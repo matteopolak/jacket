@@ -687,7 +687,7 @@ pub(super) fn export_code_in(
         out: &mut out,
     };
     let root = match body {
-        ast::CodeBody::Expr(e) => ex.expr(e),
+        ast::CodeBody::Expr(e) | ast::CodeBody::Null(e) => ex.expr(e),
         ast::CodeBody::Stmt(stmt) => match ex.stmt(stmt) {
             Some(id) => id,
             None => ex.block(std::slice::from_ref(stmt), 1, stmt.span),

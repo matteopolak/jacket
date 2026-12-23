@@ -452,7 +452,7 @@ impl Keys<'_> {
             Value::Proc(p) => self.procedure(*p),
             Value::Code(id) => {
                 let span = match self.c.pr.codes[id.0 as usize].as_ref() {
-                    crate::ast::CodeBody::Expr(e) => e.span,
+                    crate::ast::CodeBody::Expr(e) | crate::ast::CodeBody::Null(e) => e.span,
                     crate::ast::CodeBody::Stmt(s) => s.span,
                     crate::ast::CodeBody::Block(b) => b.span,
                 };

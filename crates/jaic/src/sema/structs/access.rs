@@ -123,7 +123,7 @@ impl Compiler {
                     return Ok(Operand::Type(TypeId::VOID));
                 }
 
-                let ast::CodeBody::Expr(e) = &*body else {
+                let (ast::CodeBody::Expr(e) | ast::CodeBody::Null(e)) = &*body else {
                     return err_help(
                         Code::StructOnlyCodeExpression,
                         span,
@@ -131,6 +131,15 @@ impl Compiler {
                         "use `.type` on code written as `#code expression` or `#code { ... }`, not on a single statement",
                     );
                 };
+
+                if matches!(&*body, ast::CodeBody::Null(_)) {
+                    return err(
+                        Code::CodeNullHasNoType,
+                        span,
+                        "`#code,null` holds no expression, so it has no type",
+                    );
+                }
+
                 let code_scope = self.pr.code_scopes[code.0 as usize];
                 let ty = match self.check_expr_no_emit(code_scope, e)? {
                     Operand::Const {

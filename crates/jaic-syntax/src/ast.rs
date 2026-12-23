@@ -544,6 +544,9 @@ pub enum CodeBody {
     /// An unbraced statement; unlike Block, it does not introduce a lexical scope.
     Stmt(Stmt),
     Block(Block),
+    /// `#code,null`, the empty code: it holds a `null` expression as its place, which is not
+    /// the code `#code null`.
+    Null(Expr),
 }
 
 // Procedures

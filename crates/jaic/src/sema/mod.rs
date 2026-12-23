@@ -979,9 +979,8 @@ impl Compiler {
             let made = self.ct.interp.made_codes.iter().find(|m| m.id == id);
             let from = made.map(|m| m.scope_from);
             let source = made.map(|m| m.source.clone());
-            let unscoped = from.is_none_or(|f| {
-                matches!(&*self.pr.codes[f], ast::CodeBody::Expr(e) if matches!(e.kind, ast::ExprKind::Null))
-            });
+            let unscoped =
+                from.is_none_or(|f| matches!(&*self.pr.codes[f], ast::CodeBody::Null(_)));
 
             if unscoped {
                 // Names the insertion site lacks come from where the nodes were written.

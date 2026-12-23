@@ -4675,6 +4675,20 @@
         "check": "a procedure has one variadic parameter at most",
         "code": "proc-second-variadic-parameter"
       }
+    },
+    {
+      "id": "code-null-has-no-type",
+      "source": "negative/code-null-has-no-type.jai",
+      "sha256": "465d0944254712558ccef0f68909935c2f878d7de928570c5914654e33c66928",
+      "suite": "negative",
+      "feature": "`Code.type` of a null Code",
+      "kind": "negative",
+      "target": "host",
+      "dependencies": [],
+      "negative": {
+        "check": "`#code,null` holds no expression, so it has no type",
+        "code": "code-null-has-no-type"
+      }
     }
   ]
 }

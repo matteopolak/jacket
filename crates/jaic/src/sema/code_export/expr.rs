@@ -559,10 +559,9 @@ impl Exporter<'_> {
                 rec
             }
             E::Code(body, typed) => {
-                let null =
-                    matches!(&**body, ast::CodeBody::Expr(expr) if matches!(expr.kind, E::Null));
+                let null = matches!(&**body, ast::CodeBody::Null(_));
                 let expr = match &**body {
-                    ast::CodeBody::Expr(e) => self.expr(e),
+                    ast::CodeBody::Expr(e) | ast::CodeBody::Null(e) => self.expr(e),
                     ast::CodeBody::Stmt(stmt) => match self.stmt(stmt) {
                         Some(id) => id,
                         None => self.block(std::slice::from_ref(stmt), 1, stmt.span),

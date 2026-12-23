@@ -93,7 +93,7 @@ impl Compiler {
                 && let Some(record) = &mut f.lifetimes
             {
                 let output = match &*body {
-                    ast::CodeBody::Expr(e) => vec![e.span],
+                    ast::CodeBody::Expr(e) | ast::CodeBody::Null(e) => vec![e.span],
                     ast::CodeBody::Stmt(s) => vec![s.span],
                     ast::CodeBody::Block(b) => b.stmts.iter().map(|s| s.span).collect(),
                 };
@@ -175,7 +175,7 @@ impl Compiler {
                 let statements = match &*body {
                     ast::CodeBody::Block(b) => b.stmts.as_slice(),
                     ast::CodeBody::Stmt(stmt) => std::slice::from_ref(stmt),
-                    ast::CodeBody::Expr(_) => &[],
+                    ast::CodeBody::Expr(_) | ast::CodeBody::Null(_) => &[],
                 };
 
                 let home = self.insert_home(scope, target, code_scope);
@@ -203,7 +203,9 @@ impl Compiler {
             let previous_lifetime_site = f.lifetime_enter_site(Some(span));
             let region = scope_target.map(|named| f.mark_defers(Some(named)));
             let result = match &*body {
-                ast::CodeBody::Expr(e) => self.check_expr(f, inner, e, None).map(|_| ()),
+                ast::CodeBody::Expr(e) | ast::CodeBody::Null(e) => {
+                    self.check_expr(f, inner, e, None).map(|_| ())
+                }
                 ast::CodeBody::Stmt(stmt) => self
                     .check_block_stmts(f, inner, std::slice::from_ref(stmt))
                     .and_then(|()| self.ide_require_parsed_body(stmt.span)),

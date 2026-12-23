@@ -756,6 +756,8 @@ catalog! {
             "`<…>` is not a library";
         ProcNotAllControl = "proc-not-all-control", Warning,
             "not all control paths return a value";
+        CodeNullHasNoType = "code-null-has-no-type", Error,
+            "`#code,null` has no type";
         ProcSecondVariadicParameter = "proc-second-variadic-parameter", Error,
             "a second variadic parameter";
         ProcCVariadicParameter = "proc-c-variadic-parameter", Error,

@@ -427,7 +427,7 @@ impl Compiler {
             let statements = match &*body {
                 ast::CodeBody::Block(block) => block.stmts.as_slice(),
                 ast::CodeBody::Stmt(stmt) => std::slice::from_ref(stmt),
-                ast::CodeBody::Expr(_) => &[],
+                ast::CodeBody::Expr(_) | ast::CodeBody::Null(_) => &[],
             };
 
             for stmt in statements {

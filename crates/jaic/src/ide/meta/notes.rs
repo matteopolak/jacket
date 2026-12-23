@@ -54,7 +54,7 @@ impl Compiler {
                         kind: ast::ExprKind::Code(body, _),
                         ..
                     }) => match &**body {
-                        ast::CodeBody::Expr(e) => {
+                        ast::CodeBody::Expr(e) | ast::CodeBody::Null(e) => {
                             (self.ide_snippet(e.span).trim().to_string(), e.is_atomic())
                         }
                         ast::CodeBody::Stmt(s) => {

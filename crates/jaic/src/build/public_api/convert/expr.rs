@@ -176,7 +176,7 @@ impl Convert<'_, '_> {
 
                 if self.has(at, ty, "code_flags", "NULL")? {
                     let span = self.word("null");
-                    ExprKind::Code(Arc::new(CodeBody::Expr(mk(ExprKind::Null, span))), false)
+                    ExprKind::Code(Arc::new(CodeBody::Null(mk(ExprKind::Null, span))), false)
                 } else {
                     let typed = self.has(at, ty, "code_flags", "TYPED")?;
 

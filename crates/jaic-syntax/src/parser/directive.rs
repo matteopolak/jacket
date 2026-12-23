@@ -302,7 +302,7 @@ impl Parser<'_> {
         let flags = self.parse_directive_flags()?;
         let body = if flags.iter().any(|flag| flag.name.name.as_str() == "null") {
             // `#code,null`: the empty code value.
-            CodeBody::Expr(mk(ExprKind::Null, start))
+            CodeBody::Null(mk(ExprKind::Null, start))
         } else if self.at(P::LBrace) {
             let outer = std::mem::replace(&mut self.code_in_args, self.in_list);
             let block = self.parse_block();

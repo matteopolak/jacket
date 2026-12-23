@@ -251,7 +251,9 @@ impl Compiler {
                 let code_scope = self.pr.code_scopes[code.0 as usize];
 
                 match &*body {
-                    CodeBody::Expr(inner) => self.asm_value(f, code_scope, inner, depth + 1),
+                    CodeBody::Expr(inner) | CodeBody::Null(inner) => {
+                        self.asm_value(f, code_scope, inner, depth + 1)
+                    }
                     CodeBody::Block(_) | CodeBody::Stmt(_) => err_help(
                         Code::AsmOperandMustVariableConstant,
                         e.span,

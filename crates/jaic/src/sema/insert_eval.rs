@@ -124,7 +124,7 @@ impl Compiler {
             } => Ok(match &*self.pr.codes[code.0 as usize] {
                 ast::CodeBody::Block(b) => b.stmts.clone(),
                 ast::CodeBody::Stmt(s) => vec![s.clone()],
-                ast::CodeBody::Expr(e) => vec![ast::Stmt {
+                ast::CodeBody::Expr(e) | ast::CodeBody::Null(e) => vec![ast::Stmt {
                     kind: ast::StmtKind::Expr(e.clone()),
                     span: e.span,
                     notes: crate::ast::Notes::default(),
@@ -186,7 +186,7 @@ impl Compiler {
                 value: Value::Code(code),
                 ..
             } => match &*self.pr.codes[code.0 as usize] {
-                ast::CodeBody::Expr(e) => Ok(e.clone()),
+                ast::CodeBody::Expr(e) | ast::CodeBody::Null(e) => Ok(e.clone()),
                 ast::CodeBody::Stmt(_) => err(
                     Code::InsertStatementExpression,
                     value.span,

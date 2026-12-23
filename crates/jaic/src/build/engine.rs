@@ -372,9 +372,10 @@ pub(super) fn report(
 
 /// Whether `Code` value `code` is `null`.
 pub(super) fn code_is_null(interp: &Interp, code: u64) -> bool {
-    interp.codes.get(code as usize).is_some_and(|body| {
-        matches!(&**body, crate::ast::CodeBody::Expr(e) if matches!(e.kind, crate::ast::ExprKind::Null))
-    })
+    interp
+        .codes
+        .get(code as usize)
+        .is_some_and(|body| matches!(&**body, crate::ast::CodeBody::Null(_)))
 }
 
 /// `compiler_get_nodes`: the root record of `Code` value `code` and the records of all its

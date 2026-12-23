@@ -153,7 +153,7 @@ impl Compiler {
                 ..
             } => Ok(!matches!(
                 &*self.pr.codes[code.0 as usize],
-                ast::CodeBody::Expr(e) if matches!(e.kind, ast::ExprKind::Null)
+                ast::CodeBody::Null(_)
             )),
             Operand::Const {
                 value: Value::Proc(_) | Value::Type(_) | Value::String(_),

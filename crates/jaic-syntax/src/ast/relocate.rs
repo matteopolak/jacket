@@ -215,7 +215,7 @@ impl<M: SpanMap + ?Sized> Relocator<'_, M> {
     /// A `#code` body or a quoted expression.
     pub fn code_body(&mut self, body: &mut CodeBody) {
         match body {
-            CodeBody::Expr(expr) => self.expr(expr),
+            CodeBody::Expr(expr) | CodeBody::Null(expr) => self.expr(expr),
             CodeBody::Stmt(stmt) => self.stmt(stmt),
             CodeBody::Block(block) => self.block(block),
         }
