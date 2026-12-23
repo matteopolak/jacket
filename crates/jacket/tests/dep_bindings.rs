@@ -435,7 +435,24 @@ fn a_missing_generator_is_an_error_that_says_how_to_build_it() {
     let world = World::new();
 
     world.main("#import \"Extensions/Bindings/Small\";\n");
-    let run = world.jacket(&["dep", "sync"]);
+    // The generator is looked for beside jacket, and a checkout may hold one beside the jacket
+    // the tests run, so this is a copy in a folder of its own.
+    let alone = world
+        .project
+        .root
+        .path()
+        .join(format!("jacket{}", std::env::consts::EXE_SUFFIX));
+
+    test_support::program::copy(env!("CARGO_BIN_EXE_jacket"), &alone);
+    let stdlib = test_support::repo::stdlib();
+    let run = world.project.program_env(
+        &alone,
+        &["dep", "sync"],
+        &[
+            ("JACKET_RECIPES", world.recipes.to_str().unwrap()),
+            ("JAIC_STDLIB", stdlib.to_str().unwrap()),
+        ],
+    );
 
     assert_eq!(run.code, 2, "{}{}", run.out, run.err);
     assert!(run.err.contains("build_generator.py"), "{}", run.err);

@@ -215,6 +215,11 @@ impl Project {
     }
 
     pub(crate) fn jacket_env(&self, args: &[&str], env: &[(&str, &str)]) -> Run {
+        self.program_env(Path::new(env!("CARGO_BIN_EXE_jacket")), args, env)
+    }
+
+    /// `jacket_env` with the jacket at `program`.
+    pub(crate) fn program_env(&self, program: &Path, args: &[&str], env: &[(&str, &str)]) -> Run {
         let rewrites = self.rewrites.borrow();
         let mut all: Vec<(String, String)> =
             vec![("GIT_CONFIG_COUNT".into(), (1 + rewrites.len()).to_string())];
@@ -231,7 +236,7 @@ impl Project {
             all.iter().map(|(k, v)| (k.as_str(), v.as_str())).collect();
 
         pairs.extend_from_slice(env);
-        run_in(&self.dir, &self.root, args, &pairs)
+        run_program(program, &self.dir, &self.root, args, &pairs)
     }
 
     pub(crate) fn toml(&self) -> String {
@@ -246,7 +251,19 @@ impl Project {
 }
 
 pub(crate) fn run_in(dir: &Path, root: &Path, args: &[&str], env: &[(&str, &str)]) -> Run {
-    let mut command = Command::new(env!("CARGO_BIN_EXE_jacket"));
+    let program = Path::new(env!("CARGO_BIN_EXE_jacket"));
+
+    run_program(program, dir, root, args, env)
+}
+
+fn run_program(
+    program: &Path,
+    dir: &Path,
+    root: &Path,
+    args: &[&str],
+    env: &[(&str, &str)],
+) -> Run {
+    let mut command = Command::new(program);
 
     command
         .current_dir(dir)
