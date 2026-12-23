@@ -756,6 +756,8 @@ catalog! {
             "`<…>` is not a library";
         ProcNotAllControl = "proc-not-all-control", Warning,
             "not all control paths return a value";
+        CodeTypedTakesExpression = "code-typed-takes-expression", Error,
+            "`#code,typed` takes an expression, not a statement or a block";
         CodeNullHasNoType = "code-null-has-no-type", Error,
             "`#code,null` has no type";
         ProcSecondVariadicParameter = "proc-second-variadic-parameter", Error,

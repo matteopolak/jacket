@@ -215,7 +215,7 @@ impl Compiler {
                         let body = match &expr.kind {
                             E::Code(c, typed) => {
                                 if *typed {
-                                    self.check_typed_code(caller, c)?;
+                                    self.check_typed_code(caller, c, expr.span)?;
                                 }
 
                                 c.clone()

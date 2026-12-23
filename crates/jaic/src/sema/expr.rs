@@ -962,7 +962,7 @@ impl Compiler {
             } => self.check_run(scope, body, flags, expected, span),
             E::Code(body, typed) => {
                 if *typed {
-                    self.check_typed_code(scope, body)?;
+                    self.check_typed_code(scope, body, expr.span)?;
                 }
 
                 let id = self.add_code(body.clone(), scope);

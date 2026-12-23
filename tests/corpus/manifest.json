@@ -4689,6 +4689,20 @@
         "check": "`#code,null` holds no expression, so it has no type",
         "code": "code-null-has-no-type"
       }
+    },
+    {
+      "id": "code-typed-takes-expression",
+      "source": "negative/code-typed-takes-expression.jai",
+      "sha256": "f846417dddd61840fb1836b81f8c2b365d8f3abbda79e43983928ee4b1786d62",
+      "suite": "negative",
+      "feature": "typed code",
+      "kind": "negative",
+      "target": "host",
+      "dependencies": [],
+      "negative": {
+        "check": "`#code,typed` takes an expression, not a statement or a block",
+        "code": "code-typed-takes-expression"
+      }
     }
   ]
 }

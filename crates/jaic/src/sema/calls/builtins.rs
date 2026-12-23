@@ -7,6 +7,7 @@ use super::{
 use crate::diagnostics::Code;
 use crate::intern::Sym;
 use crate::sema::code_export::Expression;
+use crate::sema::err_help;
 use crate::sema::lower::Origin;
 use crate::sema::scope;
 
@@ -725,9 +726,21 @@ impl Compiler {
         &mut self,
         scope: ScopeId,
         body: &ast::CodeBody,
+        span: Span,
     ) -> Result<()> {
-        if let ast::CodeBody::Expr(expr) = body {
-            self.check_expr_no_emit(scope, expr)?;
+        match body {
+            ast::CodeBody::Expr(expr) => {
+                self.check_expr_no_emit(scope, expr)?;
+            }
+            ast::CodeBody::Null(_) => {}
+            ast::CodeBody::Stmt(_) | ast::CodeBody::Block(_) => {
+                return err_help(
+                    Code::CodeTypedTakesExpression,
+                    span,
+                    "`#code,typed` takes an expression, not a statement or a block",
+                    "leave out `,typed` for a statement or a block",
+                );
+            }
         }
 
         Ok(())

@@ -20,7 +20,7 @@ The `#code` directive treats an expression as data in cases where the default pa
 
 ### Typed and untyped forms
 
-Without the `typed` form, the expression after `#code` is not typechecked, and identifiers inside it are left unresolved at their place of definition. The `#code,typed` form typechecks the expression in the current scope and hands its type information to code that processes the resulting `Code` value.[11][12]
+Without the `typed` form, the expression after `#code` is not typechecked, and identifiers inside it are left unresolved at their place of definition. The `#code,typed` form takes an expression, not a statement or a block; it typechecks the expression in the current scope and hands its type information to code that processes the resulting `Code` value.[11][12]
 
 ### Type member
 
