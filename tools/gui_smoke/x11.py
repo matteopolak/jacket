@@ -9,6 +9,8 @@ detected: X has no standard ping the programs here answer.
 
 import ctypes
 import ctypes.util
+import shutil
+import subprocess
 import time
 
 from desktop import Desktop
@@ -90,6 +92,24 @@ x11.XSetErrorHandler.argtypes = [ctypes.c_void_p]
 x11.XSetErrorHandler.restype = ctypes.c_void_p
 
 
+def thread_report(pid):
+    """Each thread's calls in process `pid`, or why `gdb` cannot show them and what to do about it."""
+    if not shutil.which("gdb"):
+        return "(no thread report: gdb is not installed; `sudo apt-get install gdb`)"
+    try:
+        gdb = subprocess.run(["gdb", "-nx", "--batch", "-p", str(pid), "-ex", "thread apply all backtrace 20"],
+                             capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=60)
+    except subprocess.TimeoutExpired:
+        return "(no thread report: gdb did not finish)"
+    start = gdb.stdout.find("\nThread ")
+    if start < 0:
+        reason = gdb.stderr.strip()
+        if "Operation not permitted" in reason:
+            reason += "\nto let gdb attach: `sudo sysctl kernel.yama.ptrace_scope=0`"
+        return "(no thread report)\n" + reason
+    return "\n".join(gdb.stdout[start:].strip().splitlines()[:120])
+
+
 class X11Desktop(Desktop):
     name = "linux"
 
@@ -158,6 +178,13 @@ class X11Desktop(Desktop):
 
     def responsive(self, window, timeout):
         return self.attributes(window) is not None
+
+    def describe(self, window):
+        """What each thread of the window's program is doing (from `gdb`)."""
+        pid = self.pid_of(window)
+        if pid is None:
+            return "(no thread report: the window does not say which process owns it)"
+        return thread_report(pid)
 
     def focus(self, window):
         x11.XRaiseWindow(self.display, window)

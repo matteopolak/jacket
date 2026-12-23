@@ -2617,6 +2617,8 @@ jobs:
       - uses: ./.github/actions/setup-unix
         with:
           leg: ${{ strategy.job-index }}
+          # The harness's thread report of a window that will not close.
+          apt-packages: gdb
       - name: Build jaic
         run: cargo build --release --locked -p jaic-cli
       - uses: ./.github/actions/native-libs-cache
@@ -2633,6 +2635,8 @@ jobs:
           ACTIONS: ${{ github.event_name == 'schedule' && '0' || '200' }}
         run: |
           ulimit -c 0
+          # gdb runs beside the program, not as its parent, which the kernel refuses by default.
+          sudo sysctl -q kernel.yama.ptrace_scope=0
           mkdir -p "$RUNNER_TEMP/gui-smoke"
           libs="$(python3 tools/native_libs/build_native_libs.py --print-out-dir)"
           export JAIC_NATIVE_LIBS="$libs"

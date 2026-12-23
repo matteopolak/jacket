@@ -64,6 +64,7 @@ On macOS the stand-ins are not used by programs that call the system directly.
 - The window does not close, or no window appears in `--window-timeout` seconds.
 
 A hung window's message says what state the window is in, how much processor time the program used in the next second, and where each thread is (Windows: its instruction pointer and the return addresses into the program found on its stack, with function and line when `llvm-symbolizer` is on `PATH` and the program's `.pdb` is next to it).
+A window that will not close also has each thread's calls printed: from `sample` on macOS, and from `gdb` on Linux (`apt-get install gdb`; where the kernel refuses the attach, `sysctl kernel.yama.ptrace_scope=0`).
 - The plan takes longer than `--run-timeout`.
 
 ## Drivers

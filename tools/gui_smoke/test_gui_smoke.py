@@ -1,6 +1,7 @@
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -483,6 +484,32 @@ class MacDriverTests(unittest.TestCase):
         x, _ = title_point(desktop, None, 0.5)
         self.assertGreater(desktop.width, 73.0)
         self.assertGreaterEqual(x - 799, macos.TRAFFIC_LIGHTS)
+
+
+@unittest.skipUnless(sys.platform.startswith("linux"), "needs libX11")
+class X11ThreadReportTests(unittest.TestCase):
+    def test_a_machine_without_gdb_is_told_what_to_install(self):
+        import x11
+
+        with mock.patch.object(x11.shutil, "which", lambda name: None):
+            self.assertIn("apt-get install gdb", x11.thread_report(1))
+
+    @unittest.skipUnless(shutil.which("gdb"), "needs gdb")
+    def test_the_report_shows_each_threads_calls_or_how_to_allow_it(self):
+        import x11
+
+        with subprocess.Popen(["sleep", "60"]) as child:
+            report = x11.thread_report(child.pid)
+            child.kill()
+        self.assertRegex(report, r"(?s)^Thread .*#0|ptrace_scope=0")
+
+    def test_a_failed_attach_says_how_to_allow_it(self):
+        import x11
+
+        refused = subprocess.CompletedProcess([], 1, "", "ptrace: Operation not permitted.\n")
+        with mock.patch.object(x11.shutil, "which", lambda name: "gdb"), \
+                mock.patch.object(x11.subprocess, "run", lambda *a, **k: refused):
+            self.assertIn("ptrace_scope=0", x11.thread_report(1))
 
 
 class SandboxTests(unittest.TestCase):
