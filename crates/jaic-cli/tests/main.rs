@@ -175,6 +175,8 @@ mod void_ifx;
 mod waiting_conditionals;
 #[path = "wild_pointers.rs"]
 mod wild_pointers;
+#[path = "windows_exports.rs"]
+mod windows_exports;
 #[path = "workspace_options.rs"]
 mod workspace_options;
 #[path = "workspace_targets.rs"]

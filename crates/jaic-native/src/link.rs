@@ -1,4 +1,5 @@
 //! The link driver and its inputs.
+use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -281,26 +282,13 @@ pub fn link(request: &LinkRequest) -> Result<(), String> {
             "/SUBSYSTEM:CONSOLE"
         });
 
-        // An executable with exports gets an import library and an export file beside it, which
-        // nothing links against. `link.exe` writes both; `lld-link` writes only the library.
-        if exports_procedures
-            && !dynamic_library
-            && driver == Driver::MsvcLink
-            && !extra_args.linker.iter().any(|arg| {
-                arg.to_string_lossy()
-                    .get(..8)
-                    .is_some_and(|start| start.eq_ignore_ascii_case("/IMPLIB:"))
-            })
-        {
-            cmd.arg("/NOIMPLIB");
-
-            if linker_found
-                .program
-                .file_stem()
-                .is_some_and(|stem| stem.eq_ignore_ascii_case("link"))
-            {
-                cmd.arg("/NOEXP");
-            }
+        if exports_procedures && !dynamic_library {
+            cmd.args(no_export_files(
+                driver,
+                &linker_found.program,
+                &extra_args.driver,
+                &extra_args.linker,
+            ));
         }
 
         cmd.args(&runtime.link);
@@ -508,6 +496,52 @@ fn add_framework_rpath(cmd: &mut Command) {
 
     if !named {
         cmd.arg(format!("-Wl,-rpath,{FOLDER}"));
+    }
+}
+
+/// An executable with exports gets an import library and an export file beside it, which
+/// nothing links against: the arguments that stop the linker writing them, or none where the
+/// link asks for the library itself. `link.exe` writes both; `lld-link` writes only the
+/// library. `clang-cl` passes what follows `/link` to `link.exe` unless `-fuse-ld=lld` says
+/// otherwise.
+///
+/// ```ignore
+/// let args = no_export_files(Driver::MsvcLink, Path::new("link.exe"), &[], &[]);
+/// assert_eq!(args, ["/NOIMPLIB", "/NOEXP"]);
+/// ```
+fn no_export_files(
+    driver: Driver,
+    program: &Path,
+    driver_args: &[OsString],
+    linker_args: &[OsString],
+) -> &'static [&'static str] {
+    let starts = |arg: &OsString, prefix: &str| {
+        arg.to_string_lossy()
+            .get(..prefix.len())
+            .is_some_and(|start| start.eq_ignore_ascii_case(prefix))
+    };
+
+    if driver == Driver::C
+        || driver_args
+            .iter()
+            .chain(linker_args)
+            .any(|arg| starts(arg, "/IMPLIB:"))
+    {
+        return &[];
+    }
+
+    let link_exe = if driver == Driver::ClangCl {
+        !driver_args.iter().any(|arg| starts(arg, "-fuse-ld=lld"))
+    } else {
+        program
+            .file_stem()
+            .is_some_and(|stem| stem.eq_ignore_ascii_case("link"))
+    };
+
+    if link_exe {
+        &["/NOIMPLIB", "/NOEXP"]
+    } else {
+        &["/NOIMPLIB"]
     }
 }
 
@@ -859,6 +893,33 @@ mod coverage_runtime_tests {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn an_executable_with_exports_asks_for_no_import_library_or_export_file() {
+        let args = |driver, program: &str, driver_args: &[&str], linker_args: &[&str]| {
+            let owned = |list: &[&str]| list.iter().map(OsString::from).collect::<Vec<_>>();
+
+            no_export_files(
+                driver,
+                Path::new(program),
+                &owned(driver_args),
+                &owned(linker_args),
+            )
+        };
+        let both: &[&str] = &["/NOIMPLIB", "/NOEXP"];
+        let library: &[&str] = &["/NOIMPLIB"];
+
+        assert_eq!(args(Driver::MsvcLink, "link.exe", &[], &[]), both);
+        assert_eq!(args(Driver::MsvcLink, "lld-link.exe", &[], &[]), library);
+        assert_eq!(args(Driver::ClangCl, "clang-cl.exe", &[], &[]), both);
+        assert_eq!(
+            args(Driver::ClangCl, "clang-cl.exe", &["-fuse-ld=lld"], &[]),
+            library
+        );
+        assert!(args(Driver::MsvcLink, "link.exe", &[], &["/implib:a.lib"]).is_empty());
+        assert!(args(Driver::ClangCl, "clang-cl.exe", &["/IMPLIB:a.lib"], &[]).is_empty());
+        assert!(args(Driver::C, "cc", &[], &[]).is_empty());
+    }
 
     #[cfg(target_os = "macos")]
     #[test]
