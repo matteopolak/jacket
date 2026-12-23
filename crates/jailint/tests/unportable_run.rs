@@ -69,7 +69,7 @@ fn lint_for_windows(name: &str, files: &[(&str, &str)]) -> String {
 
     let output = Command::new(env!("CARGO_BIN_EXE_jailint"))
         .current_dir(&root)
-        .args(["--color", "never", "."])
+        .args(["--color", "never", "-os", "linux", "."])
         .output()
         .unwrap();
 
@@ -122,6 +122,23 @@ fn a_run_in_a_workspace_of_a_failed_build_is_reported() {
     let shown = lint_for_windows(
         "unportable-run-child",
         &[("build.jai", build), ("spawns.jai", &spawns)],
+    );
+
+    assert!(
+        shown.contains("this `#run` calls `CreateProcessW`"),
+        "{shown}"
+    );
+}
+
+#[test]
+fn a_run_is_shown_in_a_file_only_the_other_systems_load() {
+    // The compile for the linter's own target never reads `win.jai`: only the pass for Windows
+    // has its text to show.
+    let program = "#if OS == .WINDOWS {\n#load \"win.jai\";\n}\nmain :: () {}\n";
+    let spawns = format!("{SPAWNS}\n#run spawn();\n");
+    let shown = lint_for_windows(
+        "unportable-run-loaded",
+        &[("a.jai", program), ("win.jai", &spawns)],
     );
 
     assert!(

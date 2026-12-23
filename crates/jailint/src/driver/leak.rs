@@ -175,6 +175,11 @@ pub(super) fn leak_pass(
 
     for (index, os, edges, failures, found) in runs {
         for found in found {
+            // The file may not have compiled for the linter's own target, which then left
+            // no text to show the finding in.
+            texts
+                .entry(found.lint.path.clone())
+                .or_insert_with(|| found.text.clone());
             add_run(lints, &mut reported, found);
         }
 
