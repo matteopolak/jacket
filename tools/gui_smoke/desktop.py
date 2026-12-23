@@ -7,8 +7,13 @@ imported by `gui_smoke.py` only on their own OS.
 
 import os
 import signal
+import time
 
 from plan import FRAME_SPOTS
+
+
+class Failure(Exception):
+    """A run that did not pass: the message says why."""
 
 
 class Desktop:
@@ -60,6 +65,17 @@ class Desktop:
     def button(self, name, down):
         """Press (`down`) or release the `left`, `right` or `middle` button at the pointer."""
         raise NotImplementedError
+
+    def drag(self, start, end):
+        """Drag with the left button from `start` to `end`. A window system moves or resizes a window by what it
+        sees of the pointer on the way, so the pointer goes there in steps: one jump can leave the window where it is."""
+        (x, y), (x2, y2) = start, end
+        self.move(x, y)
+        self.button("left", True)
+        for i in range(1, 9):
+            self.move(x + (x2 - x) * i // 8, y + (y2 - y) * i // 8)
+            time.sleep(0.03)
+        self.button("left", False)
 
     def wheel(self, dx, dy):
         """Scroll by `dy` notches vertically and `dx` horizontally; positive is away from the user and right."""

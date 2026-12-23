@@ -16,7 +16,7 @@ import ctypes.util
 import subprocess
 import time
 
-from desktop import Desktop
+from desktop import Desktop, Failure
 from plan import FRAME_SPOTS
 
 cg = ctypes.CDLL(ctypes.util.find_library("CoreGraphics"))
@@ -319,15 +319,16 @@ class MacDesktop(Desktop):
         width = self.screen_size()[0]
         if 0 <= x and x + 14 < width:
             return
-        grab = (max(x, 0) + min(x + w, width)) / 2
-        self.move(grab, y + TITLE_BAR / 2)
-        self.button("left", True)
-        self.move(grab + 40 - x, y + TITLE_BAR / 2)
-        self.button("left", False)
+        grab = round((max(x, 0) + min(x + w, width)) / 2)
+        title = round(y + TITLE_BAR / 2)
+        self.drag((grab, title), (round(grab + 40 - x), title))
         for _ in range(100):  # the window server applies the move later
-            if self.bounds(window)[0] >= 0:
-                break
+            x, y, w, h = self.bounds(window)
+            if 0 <= x and x + 14 < width:
+                return
             time.sleep(0.05)
+        raise Failure(f"the close button is still off the screen after a drag by the title bar: the window is at "
+                      f"x {x:.0f}, y {y:.0f}, {w:.0f} by {h:.0f} on a screen {width} wide")
 
     def request_close(self, window):
         # The close button: every titled window has one, while Cmd+Q needs an application menu.

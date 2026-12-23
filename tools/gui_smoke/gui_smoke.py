@@ -105,6 +105,7 @@ sys.path.insert(1, str(Path(__file__).resolve().parent))
 
 import apps
 import widgets
+from desktop import Failure
 from plan import FRAME_SPOTS, WINDOW_TOUR, Step, make_plan
 from toolkit.repo import ROOT
 
@@ -126,10 +127,6 @@ HOST_NOISE = (r"^ALSA lib ",)
 STALE_LIMIT = 5
 
 BUILD_MODES = {"default": [], "direct": ["-backend", "direct"], "o2": ["-O2"]}
-
-
-class Failure(Exception):
-    """A run that did not pass: the message says why."""
 
 
 class Finished(Exception):
@@ -660,12 +657,7 @@ def perform(desktop, window, step):
         desktop.resize(window, a["width"], a["height"])
     elif kind in ("drag_resize", "title_drag"):
         x, y = desktop.frame_point(window, a.get("spot", "title"))
-        desktop.move(x, y)
-        desktop.button("left", True)
-        for i in range(1, 9):
-            desktop.move(x + a["dx"] * i // 8, y + a["dy"] * i // 8)
-            time.sleep(0.03)
-        desktop.button("left", False)
+        desktop.drag((x, y), (x + a["dx"], y + a["dy"]))
     elif kind == "focus_loss":
         desktop.lose_focus(window)
     elif kind == "idle":
