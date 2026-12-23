@@ -568,10 +568,15 @@ impl<'n> Symbols<'n> {
                 .then(|| (sym.0 - first) as usize)
         };
 
-        let name = if let Some(i) = within(self.local_funcs).filter(|&i| self.funcs[i] == sym) {
-            &self.names.funcs[i]
-        } else if let Some(i) = within(self.local_globals).filter(|&i| self.globals[i] == sym) {
-            &self.names.globals[i]
+        // The names of functions and globals are in the order of their keys, not their numbers.
+        let name = if let Some(n) =
+            within(self.local_funcs).filter(|&n| self.funcs[self.names.func_order[n]] == sym)
+        {
+            &self.names.funcs[n]
+        } else if let Some(n) =
+            within(self.local_globals).filter(|&n| self.globals[self.names.global_order[n]] == sym)
+        {
+            &self.names.globals[n]
         } else if let Some(i) = (self.files.0..self.files.0 + self.files.1)
             .contains(&sym.0)
             .then(|| (sym.0 - self.files.0) as usize)
