@@ -1,3 +1,4 @@
+// test: only(.LINUX,.MACOS)
 // The macros of a header are bound when one of the headers it includes includes it back.
 #import "Basic";
 #import "String";
