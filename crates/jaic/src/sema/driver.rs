@@ -1133,6 +1133,13 @@ impl Compiler {
     pub fn prepare_compiled_output_for(&mut self, caps: &ir::Capabilities) -> Result<()> {
         self.finalize_runtime_configuration()?;
         self.bake_no_reset_globals();
+
+        // Reading a lane loop can run code, such as an `#if` in its body: before the code only
+        // compile time reaches is dropped, which that code may call and is part of.
+        if caps.vectors != ir::VectorOps::None {
+            self.read_lane_candidates();
+        }
+
         let reachable = self.out.reachable_code();
 
         // The types the kept code names are described while the code that runs their `#modify`
@@ -1170,12 +1177,6 @@ impl Compiler {
     /// Puts a vector instruction in place of each lane loop the backend has one for. With
     /// debug information a program's own procedure keeps its loop, to be stepped through.
     fn use_vector_ops(&mut self, ops: ir::VectorOps) {
-        if ops == ir::VectorOps::None {
-            return;
-        }
-
-        self.read_lane_candidates();
-
         let debug = self.options.debug_info();
 
         for lanes in &self.pr.lane_procs {
