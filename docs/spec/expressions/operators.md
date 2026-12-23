@@ -69,35 +69,35 @@ The address of a value is taken by attaching a star to the expression, and a dec
 
 The address of a field inside a global struct, or inside a struct literal, is a compile-time constant pointer. For certain values whose address is taken, the compiler allocates storage itself.[42][43]
 
-Numeric operations apply to pointers. A pointer placed as the right operand of a binary `+` is reported as invalid pointer arithmetic. The older pointer dereference operator is an error.[44][45][46]
+Numeric operations apply to pointers. An integer and a pointer can be added in either order, with the same result. The older pointer dereference operator is an error.[44][45]
 
 ## Constant expressions
 
-Constant expressions are evaluated at compile time. A unary or binary operation on constants produces a constant, so `3 + 5` is equivalent to `8`. Pointer addition or subtraction with a constant is itself constant. Code inside an expression scope runs at compile time.[47][48][49][50][51]
+Constant expressions are evaluated at compile time. A unary or binary operation on constants produces a constant, so `3 + 5` is equivalent to `8`. Pointer addition or subtraction with a constant is itself constant. Code inside an expression scope runs at compile time.[46][47][48][49][50]
 
 ## Member access and subscripts
 
-The `.` operator is binary and has precedence 10, and it accesses struct members. Member access through a pointer uses the same operator, since Jai has no separate arrow operator. The dot operator can be applied to namespaces. In `lhs.rhs`, the identifier `rhs` names a struct field, and this alone does not make the expression a dereference. Subscripting an array accepts an enum as the index.[52][53][54][55][56]
+The `.` operator is binary and has precedence 10, and it accesses struct members. Member access through a pointer uses the same operator, since Jai has no separate arrow operator. The dot operator can be applied to namespaces. In `lhs.rhs`, the identifier `rhs` names a struct field, and this alone does not make the expression a dereference. Subscripting an array accepts an enum as the index.[51][52][53][54][55]
 
 ## Casts
 
-A `Bar` pointer may be converted to a `Foo` pointer if every field of `Foo` sits first in `Bar`. A cast expression binds more loosely than a bit shift and more loosely than `&`.[57][58][59]
+A `Bar` pointer may be converted to a `Foo` pointer if every field of `Foo` sits first in `Bar`. A cast expression binds more loosely than a bit shift and more loosely than `&`.[56][57][58]
 
 ## Comma operator
 
-Inside an argument list, the comma operator changes the active context until the call returns, as if the context were pushed by hand. Operators cannot be given user-defined comma modifiers. No variable can be declared within a comma operator. The left side of a comma-separated assignment may be any expression, such as an array element.[60][61][62][63]
+Inside an argument list, the comma operator changes the active context until the call returns, as if the context were pushed by hand. Operators cannot be given user-defined comma modifiers. No variable can be declared within a comma operator. The left side of a comma-separated assignment may be any expression, such as an array element.[59][60][61][62]
 
 ## Operator overloading
 
-Programs can declare their own operators. The parser resolves each operator token as either prefix or infix and chooses the operator to match. Each operator is lowered to a call of a procedure.[64][65][66]
+Programs can declare their own operators. The parser resolves each operator token as either prefix or infix and chooses the operator to match. Each operator is lowered to a call of a procedure.[63][64][65]
 
-When no `operator *=` exists, the compiler applies `operator *` and then an implicit assignment. Using `operator *` on a type that lacks such a definition is a compile error.[67][68]
+When no `operator *=` exists, the compiler applies `operator *` and then an implicit assignment. Using `operator *` on a type that lacks such a definition is a compile error.[66][67]
 
-`#symmetric` may appear after the parameter list of an operator declaration, and the `*` operator overload mechanism is symmetric. A binary `+` for a struct can be defined through an operator declaration. Mismatched argument types for `operator +` are reported as an error.[69][70][71][72]
+`#symmetric` may appear after the parameter list of an operator declaration, and the `*` operator overload mechanism is symmetric. A binary `+` for a struct can be defined through an operator declaration. Mismatched argument types for `operator +` are reported as an error.[68][69][70][71]
 
-An operator name enclosed in single quotes may be placed between two operands as an infix operator, and named infix operators are written with a single tick. The assignment operator `=` cannot be overloaded. The compiler rejects overloading `operator .`.[73][74][75][76]
+An operator name enclosed in single quotes may be placed between two operands as an infix operator, and named infix operators are written with a single tick. The assignment operator `=` cannot be overloaded. The compiler rejects overloading `operator .`.[72][73][74][75]
 
-An `operator+` for `Quantity` values accepts two operands of the same `$Q1` type and returns that type. An `operator*` over `Quantity` values yields a `Quantity` whose unit is fixed at compile time as `#run Q1.UNIT+Q2.UNIT`.[77]
+An `operator+` for `Quantity` values accepts two operands of the same `$Q1` type and returns that type. An `operator*` over `Quantity` values yields a `Quantity` whose unit is fixed at compile time as `#run Q1.UNIT+Q2.UNIT`.[76]
 
 ```jai
 operator* :: (a: $Q1/Quantity, b: $Q2/Quantity) -> Quantity(#run Q1.UNIT+Q2.UNIT)
@@ -105,9 +105,9 @@ operator* :: (a: $Q1/Quantity, b: $Q2/Quantity) -> Quantity(#run Q1.UNIT+Q2.UNIT
 
 ## Errors
 
-An unsupported binary operator is reported by the compiler as an error. A declaration placed as the right operand of a binary operator is a parse error.[78][79]
+An unsupported binary operator is reported by the compiler as an error. A declaration placed as the right operand of a binary operator is a parse error.[77][78]
 
-Top-level expressions that are neither declarations nor certain directives are illegal. Imperative expressions placed in a data scope produce a compile error.[80][81]
+Top-level expressions that are neither declarations nor certain directives are illegal. Imperative expressions placed in a data scope produce a compile error.[79][80]
 
 [1]: @jblow-stream-2025-02-27-we-have-been-kicking-compiler-butt 0:46:33
 [2]: @understanding-types-time-2026-11-20-learning-jai-programming-episode-4 0:29:13
@@ -153,40 +153,39 @@ Top-level expressions that are neither declarations nor certain directives are i
 [42]: @jblow-stream-2020-12-03-programming-compiler-stuff-not-enough-sleep 0:36:01
 [43]: @jblow-stream-2023-05-03-compiler-q-plus-chai-ice-cream 0:59:55
 [44]: @reddit-2025-05-19-why-dont-jai-users-share-their-mt38sf7
-[45]: @jblow-stream-2021-05-15-bugsnax-from-mailbag 1:50:34
-[46]: @jblow-clips-2026-02-09-jonathan-blow-metaprogramming 0:04:15
-[47]: @jblow-stream-2021-11-12-late-night-compiler-tweaks 0:58:21
-[48]: @jblow-stream-2020-12-03-programming-compiler-stuff-maybe-ship 7:37:34
-[49]: @jblow-stream-2021-11-25-compiler-work-sorry-fake-news-marathon 2:10:36
-[50]: @jblow-stream-2020-12-03-programming-compiler-stuff-maybe-ship 7:01:19
-[51]: @jblow-2015-08-05-demo-bounds-check-here-strings-overloading 1:21:21
-[52]: @jblow-2015-04-26-char-directive-starting-operator 1:08:48
-[53]: @jblow-stream-2019-01-29-christmastream-compiler-programming-1 9:12:09
-[54]: @jblow-2015-04-26-char-directive-starting-operator 1:09:59
-[55]: @valigo-2025-02-02-jai-metaprogramming-detecting-implicit 0:55:50
-[56]: @jblow-2024-09-16-compiler-q-september-2024 2:05:27
-[57]: @valigo-2026-06-16-power-simplicity-jai 0:32:43
-[58]: @jblow-stream-2020-12-04-improve-compiler-libraries 5:50:26
-[59]: @jblow-stream-2021-03-21-spooky-halloween-documentating-snacks-starring 0:06:40
-[60]: @jblow-stream-2025-03-17-documentholio 2:56:42
-[61]: @jblow-stream-2020-12-04-game-programming-bard-situation 0:09:32
-[62]: @jblow-stream-2020-07-23-programming-ocean-antics 3:50:05
-[63]: @jblow-2015-03-10-arguments-return-values 0:35:20
-[64]: @jblow-2017-01-29-livestream-hotloaded-variable-tweak-file 2:36:04
-[65]: @jblow-stream-2021-06-24-bugsnax-little-old-place-where 0:18:13
-[66]: @jblow-2016-08-23-demo-operator-overloading 0:06:03
-[67]: @jblow-2016-08-23-demo-operator-overloading 0:11:39
-[68]: @jblow-2017-07-30-animation-blending-improvement-1 0:19:26
-[69]: @jblow-stream-2021-11-27-blast-processing 0:02:02
-[70]: @jblow-stream-2019-01-29-game-engine-programming-animation-stuff 0:27:16
-[71]: @tsoding-daily-2024-05-22-this-better-than-templeos 1:34:00
-[72]: @jblow-stream-2020-12-03-programming-compiler-stuff-maybe-ship 6:24:09
-[73]: @jblow-2016-08-23-demo-operator-overloading 0:21:20
-[74]: @jblow-stream-2019-01-29-super-stream-sunday-compiler-debugging-2 0:50:44
-[75]: @valentin-ignatev-2026-04-16-ai-jai-future-programming 0:36:54
-[76]: @jblow-2016-08-23-demo-operator-overloading 0:52:39
-[77]: @jblow-stream-2025-03-19-overtime-contingency-protocol 1:17:10
-[78]: @valigo-2025-10-28-even-amazon-cant-lay-me-off 1:53:43
-[79]: @jblow-stream-2019-01-29-night-time-compiler-crash-fixes 1:42:00
-[80]: @jblow-2017-12-20-compiler-debugging-simplification-nov-27-b 0:29:30
-[81]: @jblow-stream-2020-07-23-compiler-lets-fixing-bugs-found-by-kuemxj1hb4 2:56:13
+[45]: @jblow-clips-2026-02-09-jonathan-blow-metaprogramming 0:04:15
+[46]: @jblow-stream-2021-11-12-late-night-compiler-tweaks 0:58:21
+[47]: @jblow-stream-2020-12-03-programming-compiler-stuff-maybe-ship 7:37:34
+[48]: @jblow-stream-2021-11-25-compiler-work-sorry-fake-news-marathon 2:10:36
+[49]: @jblow-stream-2020-12-03-programming-compiler-stuff-maybe-ship 7:01:19
+[50]: @jblow-2015-08-05-demo-bounds-check-here-strings-overloading 1:21:21
+[51]: @jblow-2015-04-26-char-directive-starting-operator 1:08:48
+[52]: @jblow-stream-2019-01-29-christmastream-compiler-programming-1 9:12:09
+[53]: @jblow-2015-04-26-char-directive-starting-operator 1:09:59
+[54]: @valigo-2025-02-02-jai-metaprogramming-detecting-implicit 0:55:50
+[55]: @jblow-2024-09-16-compiler-q-september-2024 2:05:27
+[56]: @valigo-2026-06-16-power-simplicity-jai 0:32:43
+[57]: @jblow-stream-2020-12-04-improve-compiler-libraries 5:50:26
+[58]: @jblow-stream-2021-03-21-spooky-halloween-documentating-snacks-starring 0:06:40
+[59]: @jblow-stream-2025-03-17-documentholio 2:56:42
+[60]: @jblow-stream-2020-12-04-game-programming-bard-situation 0:09:32
+[61]: @jblow-stream-2020-07-23-programming-ocean-antics 3:50:05
+[62]: @jblow-2015-03-10-arguments-return-values 0:35:20
+[63]: @jblow-2017-01-29-livestream-hotloaded-variable-tweak-file 2:36:04
+[64]: @jblow-stream-2021-06-24-bugsnax-little-old-place-where 0:18:13
+[65]: @jblow-2016-08-23-demo-operator-overloading 0:06:03
+[66]: @jblow-2016-08-23-demo-operator-overloading 0:11:39
+[67]: @jblow-2017-07-30-animation-blending-improvement-1 0:19:26
+[68]: @jblow-stream-2021-11-27-blast-processing 0:02:02
+[69]: @jblow-stream-2019-01-29-game-engine-programming-animation-stuff 0:27:16
+[70]: @tsoding-daily-2024-05-22-this-better-than-templeos 1:34:00
+[71]: @jblow-stream-2020-12-03-programming-compiler-stuff-maybe-ship 6:24:09
+[72]: @jblow-2016-08-23-demo-operator-overloading 0:21:20
+[73]: @jblow-stream-2019-01-29-super-stream-sunday-compiler-debugging-2 0:50:44
+[74]: @valentin-ignatev-2026-04-16-ai-jai-future-programming 0:36:54
+[75]: @jblow-2016-08-23-demo-operator-overloading 0:52:39
+[76]: @jblow-stream-2025-03-19-overtime-contingency-protocol 1:17:10
+[77]: @valigo-2025-10-28-even-amazon-cant-lay-me-off 1:53:43
+[78]: @jblow-stream-2019-01-29-night-time-compiler-crash-fixes 1:42:00
+[79]: @jblow-2017-12-20-compiler-debugging-simplification-nov-27-b 0:29:30
+[80]: @jblow-stream-2020-07-23-compiler-lets-fixing-bugs-found-by-kuemxj1hb4 2:56:13
