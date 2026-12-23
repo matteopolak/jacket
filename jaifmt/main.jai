@@ -386,7 +386,7 @@ format_stdin :: (explicit_config: *Format_Config, range := "") -> int {
         return 2;
     }
 
-    write_string(output);
+    Args.write_output(output);
 
     return 0;
 }
