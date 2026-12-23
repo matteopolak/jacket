@@ -100,6 +100,12 @@ fn project(cmake: &CMake, tree: &Path, sources: &[PathBuf], script: Option<&Path
         let _ = writeln!(text, "include(\"{}\")", quoted(script));
     }
 
+    // As the direct build links its shared library: see `Compilers::link`.
+    let _ = writeln!(
+        text,
+        "if(UNIX AND NOT APPLE)\n  target_link_options({shared} PRIVATE -Wl,-Bsymbolic)\nendif()"
+    );
+
     let _ = writeln!(
         text,
         "file(GENERATE OUTPUT \"${{CMAKE_BINARY_DIR}}/outputs.txt\" CONTENT \

@@ -291,6 +291,10 @@ impl Compilers {
                 if system == System::Macos {
                     // Programs find it through their rpath, not the folder it was built in.
                     command.arg(format!("-Wl,-install_name,@rpath/{shared}"));
+                } else {
+                    // Its own calls stay its own: the process that loads it (the compiler, running
+                    // the program) may already hold another copy, such as the system's libzstd.
+                    command.arg("-Wl,-Bsymbolic");
                 }
             }
             Compilers::Msvc {
