@@ -1,3 +1,4 @@
+// test: only(.X64, reason = "x86-64 `#asm`")
 #import "Basic";
 
 // #asm lowers x64 instructions to plain operations on Jai variables, so these

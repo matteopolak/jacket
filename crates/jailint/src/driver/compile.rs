@@ -73,11 +73,12 @@ pub(super) struct Compiled {
 pub(super) fn compile_root(
     program: &Program,
     options: &Options,
-    os: Option<TargetOs>,
-    cpu: Option<TargetCpu>,
+    (os, cpu): (Option<TargetOs>, Option<TargetCpu>),
     report: Option<&BTreeSet<PathBuf>>,
     canon: &CanonCache,
     shared: &RunCaches,
+    // Also type-check what nothing in a module root uses, as a compile with `report` does.
+    whole: bool,
 ) -> Compiled {
     let root = &program.root;
     let main_dir = root.main_dir();
@@ -94,6 +95,22 @@ pub(super) fn compile_root(
     }
 
     copts.use_program(&jaic::sema::NativeFs, &anchored);
+
+    if whole
+        && let Root::Module {
+            entry, ..
+        } = root
+    {
+        let folder = entry.file_name().is_some_and(|name| name == "module.jai");
+        let checked = if folder {
+            entry.parent().unwrap_or(entry)
+        } else {
+            entry
+        };
+
+        copts.check_unused_in = Some(canonical(checked));
+    }
+
     let mut overlay: BTreeMap<PathBuf, Arc<[u8]>> = options.overlay.clone();
 
     // A unit test file stands for the folder's unit tests that run on the system it is compiled

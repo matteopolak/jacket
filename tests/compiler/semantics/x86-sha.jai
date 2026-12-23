@@ -1,3 +1,4 @@
+// test: only(.X64, reason = "x86-64 `#asm`")
 // Each SHA extension instruction in a block that names `SHA`. Operands are 16-byte values in
 // memory.
 //

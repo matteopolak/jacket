@@ -1,3 +1,4 @@
+// test: only(.X64, reason = "x86-64 `#asm`")
 // The SSE reciprocal and reciprocal square root instructions, scalar and packed. Hardware returns an
 // estimate that is within 1.5 * 2^-12 of the true value, so the checks allow a relative error of 0.1%.
 #import "Basic";

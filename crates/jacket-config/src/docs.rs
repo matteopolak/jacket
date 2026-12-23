@@ -403,7 +403,7 @@ const DOCS: &[(&str, &str, &str)] = &[
     (
         "lint",
         "portability",
-        "Which code must build on every operating system (`platform_leak`).",
+        "Which code must build on every operating system and CPU (`platform_leak`, `unportable_asm`).",
     ),
     (
         "lint.lifetimes",
@@ -422,13 +422,18 @@ const DOCS: &[(&str, &str, &str)] = &[
     ),
     (
         "lint.portability",
+        "cpus",
+        "The CPUs the code is built for: `x64`, `arm64`, `wasm32`. Left out, `x64` and `arm64`.",
+    ),
+    (
+        "lint.portability",
         "portable",
         "Patterns (relative to the file) of the code that must build on every target.",
     ),
     (
         "lint.portability",
         "platforms",
-        "Globs of files that build only on the operating systems listed; the most specific glob wins.",
+        "Globs of files that build only on the operating systems and CPUs listed; the most specific glob wins.",
     ),
     ("format", "indent-width", "Spaces per indent level."),
     (

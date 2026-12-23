@@ -1,3 +1,4 @@
+// test: only(.X64, reason = "x86-64 `#asm`")
 // `syscall` with rax, rdi, rsi and rdx pinned: write(fd, data, count).
 #program_export "machine_write"
 machine_write :: (fd: s64, data: *u8, count: s64) -> s64 #c_call {

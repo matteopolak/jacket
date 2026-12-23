@@ -1,3 +1,4 @@
+// test: only(.X64, reason = "x86-64 `#asm`")
 // AVX-512 #asm: op-mask (omr / k) registers and the k* instructions, compares into
 // masks, `{k}` merge/zero masking, blendm, compress/expand, ternary logic,
 // two-table permutes, mask <-> vector moves, test-into-mask, rotates,

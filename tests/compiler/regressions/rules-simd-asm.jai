@@ -1,3 +1,4 @@
+// test: only(.X64, reason = "x86-64 `#asm`")
 // Checks behaviour described in docs/spec/foreign/intrinsics.md.
 // real CPUID/XGETBV operations require an actual x86-64 host/target.
 #import "Basic";

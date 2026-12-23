@@ -102,14 +102,18 @@ The last override naming a rule or its category beats `[lint.rules]`, and comman
 
 ### Portability settings
 
-`[lint.portability]` tells `platform_leak` which code must build everywhere. A file is checked for a system unless one of these leaves the system out:
+`[lint.portability]` tells `platform_leak` which code must build everywhere, and `unportable_asm` which CPUs it is built for. A file is checked for a system or CPU unless one of these leaves it out:
 
 - the most specific `platforms` glob that matches the file;
-- a `// jailint: platforms(linux, macos)` comment before the file's first line of code.
+- a `// jailint: platforms(linux, macos)` comment before the file's first line of code;
+- for `unportable_asm`, a test header that limits the file's CPU, such as `// test: only(.X64)`.
+
+A list may name CPUs (`x64`, `arm64`, `wasm32`) beside systems. One that names no CPU means every CPU, and one that names only CPUs means every system.
 
 ```toml
 [lint.portability]
 targets = ["linux", "macos", "windows"]                  # the default
+cpus = ["x64", "arm64"]                                  # the default
 portable = ["stdlib/**"]                                 # patterns that must build on every target
 
 [lint.portability.platforms]                             # files limited to some systems
@@ -679,6 +683,9 @@ Reports an empty statement in a block, a `case`, a procedure body or at the top 
 
 ### unpaired_lock
 Reports a `@Locks` call made as a statement with an argument (`lock(*state.mutex);`) at the top level of a procedure body, when some path reaches a `return` or the end of the body without an `@Unlocks` call on the same argument or a `defer` of one.
+
+### unportable_asm
+Reports an `#asm` block in code built for a CPU that can't hold it: x86-64 blocks go under `#if CPU == .X64`, `#asm ARM64` blocks under `#if CPU == .ARM64`, each with a plain path in the `else`. Every file is compiled for each CPU of `[lint.portability] cpus`, so the findings are the same on every machine. A block that only compile time runs isn't reported. A procedure nothing calls is checked; a polymorph or `#expand` that is never used isn't.
 
 ### unportable_run
 Reports a plain `#run` that makes a call which some machine building the program can't make, such as starting a process: in a cross build it describes the target, and the compiler answers only some of the target's calls on another system. The finding names the call and the machines, with a note for each call on the way there. Calls under an `#if` or branch that the target doesn't take aren't reported, and neither is `#run,host`. Where `#run,host` would change the result (the code reads `OS`, `CPU` and the like), the finding says so. A `#run` that fails doesn't hide the ones after it, and the workspaces a failed build made are checked too. It can't see past a failed `#run` that gives a constant (`X :: #run f();`): that ends the compile, so later constants aren't checked until it's fixed.

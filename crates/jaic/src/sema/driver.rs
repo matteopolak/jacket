@@ -2,7 +2,6 @@
 //! file, run top-level directives, and lower everything reachable from the
 //! exported entry points.
 use std::path::Path;
-use std::sync::Arc;
 
 use super::scope::{EntityId, EntityKind, EntityState, Resolved, ScopeKind};
 use super::{
@@ -13,7 +12,7 @@ use crate::diagnostics::Code;
 use crate::ide::Recorder;
 use crate::lang_items;
 use crate::sema::Diagnostics;
-use crate::target::{TargetCpu, TargetOs};
+use crate::target::TargetOs;
 use crate::types::TypeKind;
 
 /// One input of a program: a file on the import file system or source text.
@@ -352,42 +351,6 @@ impl Compiler {
             .and_then(|()| self.check_asm_target());
 
         self.diag.with_deferred_errors(result)
-    }
-
-    /// An `#asm` block that goes into the program must be the target's. One that only compile
-    /// time runs is computed by the interpreter, on any machine.
-    fn check_asm_target(&self) -> Result<()> {
-        let cpu = self.options.cpu();
-        let Some(block) = self.out.asm_blocks_in_program().into_iter().find(|block| {
-            cpu != if block.source.arm {
-                TargetCpu::Arm64
-            } else {
-                TargetCpu::X64
-            }
-        }) else {
-            return Ok(());
-        };
-        let span = self
-            .pr
-            .asm_spans
-            .get(&(Arc::as_ptr(&block) as usize))
-            .copied()
-            .unwrap_or(Span::NONE);
-        let (written, guard) = if block.source.arm {
-            ("arm64", ".ARM64")
-        } else {
-            ("x86-64", ".X64")
-        };
-
-        err_help(
-            Code::AsmTargetMismatch,
-            span,
-            format!(
-                "this `#asm` block is {written} and the program is built for {}",
-                crate::target::target_name(self.options.os, self.options.cpu)
-            ),
-            format!("put it in `#if CPU == {guard}`, with a plain path in the `else`"),
-        )
     }
 
     /// Fail with the first construct recorded by `reject`, taking it off the list the others

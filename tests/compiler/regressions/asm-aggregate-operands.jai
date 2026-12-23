@@ -1,3 +1,4 @@
+// test: only(.X64, reason = "x86-64 `#asm`")
 // Ours: an array or union variable in a vector instruction is a vector register wherever the
 // instruction takes one, so two of them in one line need no memory-to-memory form.
 #import "Basic";

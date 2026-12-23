@@ -1,3 +1,4 @@
+// test: only(.X64, reason = "x86-64 `#asm`")
 // A floating-point variable is a vector register in #asm: vector instructions read and write it
 // (`addss x, y`) and movd/movq move its bits to and from an integer variable.
 #import "Basic";

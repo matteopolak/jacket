@@ -47,6 +47,7 @@ shadowed_local = "warn"
 lossy_xx = "warn"
 neg_cmp_float = "warn"
 unportable_run = "warn"
+unportable_asm = "warn"
 large_stack_array = "warn"
 todo_marker = "warn"
 detached_doc_comment = "warn"
@@ -167,6 +168,12 @@ portable = ["stdlib/**"]
 "stdlib/internal/bindings/android-commands/**" = []
 "stdlib/internal/bindings/android-random/**" = []
 "stdlib/internal/bindings/android-netdb/**" = []
+# x64 only: the hash lives in the registers of the caller's x86 `#asm` blocks.
+"stdlib/meow_hash/*.jai" = ["x64"]
+"stdlib/internal/hash/meow-lanes.jai" = ["x64"]
+# A formatter fixture and an editor screenshot that hold x86 `#asm`; no build compiles them.
+"crates/jaic-cli/tests/formatter_headers/cases.jai" = ["x64"]
+"editors/vscode/test/screenshots/workspace/simd.jai" = ["x64"]
 # Unix.
 "stdlib/POSIX/**" = ["linux", "macos"]
 "stdlib/internal/files/open-stream/**" = ["linux", "macos"]

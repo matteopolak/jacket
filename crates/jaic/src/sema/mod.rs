@@ -111,6 +111,7 @@
 pub mod value;
 
 mod asm;
+mod asm_target;
 mod bake;
 pub(in crate::sema) mod binary;
 mod block_names;
@@ -226,6 +227,15 @@ pub use diagnostics::Diagnostics;
 pub use driver::ProgramSource;
 pub use epochs::Epochs;
 pub use import_trace::{FailedAssert, ImportEdge, ImportTrace};
+
+/// An `#asm` block the program's target cannot hold.
+#[derive(Clone, Copy, Debug)]
+pub struct OffTargetAsm {
+    pub span: crate::source::Span,
+    /// Whether it is an `#asm ARM64` block; otherwise it is x86-64.
+    pub arm: bool,
+}
+
 pub use meta_state::MetaState;
 pub use module_rank::{ModuleRanking, Rank, count_importers};
 pub use modules::{

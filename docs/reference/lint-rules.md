@@ -1,6 +1,6 @@
 # Lint rules
 
-The 114 rules `jailint` and `jaic` check, by category. [jailint](../tools/jailint.md) says how to run it, configure rules and silence a finding.
+The 115 rules `jailint` and `jaic` check, by category. [jailint](../tools/jailint.md) says how to run it, configure rules and silence a finding.
 
 A rule's category sets its default level. Name a category wherever a rule name works (`[lint.rules]`, `-W`, `// jailint: allow(...)`). The compiler's warnings are reported too and take levels and `// jailint: allow(...)` comments the same way, by code (`format-extra-argument`, `deprecated_use`), or all at once as `compiler`. A rule that an editor fades or strikes through says so on its page.
 
@@ -5714,6 +5714,42 @@ main :: () {
 ```
 
 Each `#no_abc`, `#no_aoc` and `#asm` needs a comment on its own line or the line above, saying what makes it safe.
+
+### unportable_asm
+
+Finds an `#asm` block in code built for a CPU that cannot hold it.
+
+Category `restriction`, `allow` by default.
+
+Off by default; the example is shown with the rule enabled.
+
+```jai example
+first_set :: (x: u64) -> s64 {
+    n: s64;
+
+    #asm {
+        bsf.q n, x;
+    }
+
+    return n;
+}
+
+main :: () {
+    first_set(8);
+}
+```
+
+```diagnostic
+warning[unportable_asm]: this x86-64 `#asm` block does not build for arm64
+  --> example.jai:5:9
+   |
+ 5 |         bsf.q n, x;
+   |         ^^^^^^^^^^ x86-64 instructions
+   |
+   = help: put it in `#if CPU == .X64`, with a plain path in the `else`
+```
+
+Reports an `#asm` block in code built for a CPU that can't hold it: x86-64 blocks go under `#if CPU == .X64`, `#asm ARM64` blocks under `#if CPU == .ARM64`, each with a plain path in the `else`. Every file is compiled for each CPU of `[lint.portability] cpus`, so the findings are the same on every machine. A block that only compile time runs isn't reported. A procedure nothing calls is checked; a polymorph or `#expand` that is never used isn't.
 
 ### unportable_run
 

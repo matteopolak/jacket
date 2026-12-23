@@ -1,3 +1,4 @@
+// test: only(.X64, reason = "x86-64 `#asm`")
 // Independent ISA queries. Call only after real CPUID XSAVE/OSXSAVE checks.
 #program_export "xgetbv_read"
 xgetbv_read :: (index: u64, high: *u64, low: *u64) -> u64 #c_call {

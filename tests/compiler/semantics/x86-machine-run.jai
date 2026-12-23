@@ -1,3 +1,4 @@
+// test: only(.X64, reason = "x86-64 `#asm`")
 // Runs each x86-64 machine instruction from `main` and exits with the number of the first check
 // that fails (0 when all pass); optional instructions run only after their CPUID feature bit.
 #import "Basic";

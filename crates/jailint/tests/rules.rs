@@ -44,7 +44,14 @@ fn lint(file: &Path, levels: &[(&str, Level)]) -> (Vec<Lint>, String) {
 
 /// [`lint`] with other settings in `config`.
 fn lint_with(file: &Path, levels: &[(&str, Level)], config: Config) -> (Vec<Lint>, String) {
-    lint_target(file, levels, config, jaic::sema::Options::host())
+    let mut options = jaic::sema::Options::host();
+
+    // `unportable_asm`'s cases are x86-64 programs: only there do their blocks compile.
+    if levels.iter().any(|&(rule, _)| rule == "unportable_asm") {
+        jaic::target::select_os_cpu(&mut options, None, Some(jaic::target::TargetCpu::X64));
+    }
+
+    lint_target(file, levels, config, options)
 }
 
 fn lint_target(
@@ -97,10 +104,14 @@ fn lint_outcome(
     // `platform_leak`'s cases: their folder is held to every system, and POSIX is Unix only.
     config.portability = jailint::config::Portability {
         targets: Vec::new(),
+        cpus: Vec::new(),
         portable: vec!["tests/lint/platform_leak/**".parse().unwrap()],
         platforms: vec![(
             "stdlib/POSIX/**".parse().unwrap(),
-            vec![jaic::target::TargetOs::Linux, jaic::target::TargetOs::MacOS],
+            jailint::config::Platforms {
+                systems: vec![jaic::target::TargetOs::Linux, jaic::target::TargetOs::MacOS],
+                cpus: Vec::new(),
+            },
         )],
     };
 

@@ -1,3 +1,4 @@
+// test: only(.X64, reason = "x86-64 `#asm`")
 // Ours: jaic runs the x86-64 instruction an #asm statement names
 // Each x86-64 instruction that native code runs as itself, alone in an exported procedure named
 // after it, and `#expand` macros whose caller does other work.

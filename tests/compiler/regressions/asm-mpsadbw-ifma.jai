@@ -1,3 +1,4 @@
+// test: only(.X64, reason = "x86-64 `#asm`")
 // mpsadbw (SSE4.1 128-bit and AVX2 256-bit, with every immediate) and the AVX-512 IFMA
 // pmadd52luq / pmadd52huq. The 128-bit mpsadbw results come from x86-64 hardware (the
 // _mm_mpsadbw_epu8 intrinsic); the 256-bit form and IFMA, which that machine lacks, from the

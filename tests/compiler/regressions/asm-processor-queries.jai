@@ -1,3 +1,4 @@
+// test: only(.X64, reason = "x86-64 `#asm`")
 // Ours: the two instructions the standard library asks the processor about itself with. A build
 // of only these stays on Cranelift, and every backend gives the same answers.
 #import "Basic";

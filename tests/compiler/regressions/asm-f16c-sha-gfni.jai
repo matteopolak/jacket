@@ -1,3 +1,4 @@
+// test: only(.X64, reason = "x86-64 `#asm`")
 // F16C, SHA and GFNI #asm instructions against answers that do not come from the
 // implementation (compiled, the machine needs the instructions; asm-sha-hardware.jai asks for
 // SHA-NI before running it): FIPS 180-4 digests computed with the SHA message and round
