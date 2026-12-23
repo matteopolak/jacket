@@ -1,10 +1,10 @@
 //! Ours: whole Jai programs through `-backend direct` on x86-64 Linux, through the binary
 //! encoders and the ELF writer, compared with the same program
-//! built by Cranelift: exit status and standard output. A program Cranelift cannot build, or that
-//! makes no executable, is not one of the cases.
+//! built by LLVM unoptimized (and by Cranelift where it builds it): exit status and standard output.
+//! A program LLVM cannot build, or that makes no executable, is not one of the cases.
 //!
 //! `a_sample_of_programs_matches` runs a few; `every_program_matches` (ignored: it builds about
-//! 600 programs twice) runs `tests/compiler/regressions`, `tests/compiler/semantics` and the
+//! 600 programs three times) runs `tests/compiler/regressions`, `tests/compiler/semantics` and the
 //! runtime cases of `tests/corpus`; none is refused.
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -51,9 +51,10 @@ fn build_and_run(source: &Path, exe: &Path, backend: &str) -> Outcome {
     }
 }
 
-/// `Ok(true)` when the program matches, `Ok(false)` when it is not a case; else what differs.
+/// `Ok(true)` when the program matches, `Ok(false)` when it is not a case; else what differs. The
+/// reference is LLVM's unoptimized build; Cranelift's must agree too where it builds the program.
 fn compare(source: &Path, dir: &Path, n: usize) -> Result<bool, String> {
-    let reference = build_and_run(source, &dir.join(format!("ref{n}")), "cranelift");
+    let reference = build_and_run(source, &dir.join(format!("ref{n}")), "llvm");
 
     if matches!(reference, Outcome::NotBuilt(_)) {
         return Ok(false);
@@ -61,14 +62,23 @@ fn compare(source: &Path, dir: &Path, n: usize) -> Result<bool, String> {
 
     let direct = build_and_run(source, &dir.join(format!("direct{n}")), "direct");
 
-    if direct == reference {
-        Ok(true)
-    } else {
-        Err(format!(
-            "{}: cranelift {reference:?}, direct {direct:?}",
+    if direct != reference {
+        return Err(format!(
+            "{}: llvm {reference:?}, direct {direct:?}",
             source.display()
-        ))
+        ));
     }
+
+    let cranelift = build_and_run(source, &dir.join(format!("cranelift{n}")), "cranelift");
+
+    if !matches!(cranelift, Outcome::NotBuilt(_)) && cranelift != direct {
+        return Err(format!(
+            "{}: cranelift {cranelift:?}, direct {direct:?}",
+            source.display()
+        ));
+    }
+
+    Ok(true)
 }
 
 fn sources() -> Vec<PathBuf> {
@@ -158,11 +168,11 @@ fn a_sample_of_programs_matches() {
 }
 
 #[test]
-#[ignore = "builds about 600 programs twice; run with `--ignored`"]
+#[ignore = "builds about 600 programs three times; run with `--ignored`"]
 fn every_program_matches() {
     let cases = check_all(&sources());
 
-    // Cranelift builds nearly all of them; far fewer means the comparison did not run.
+    // LLVM builds nearly all of them; far fewer means the comparison did not run.
     assert!(cases > 500, "only {cases} programs were compared");
 }
 
