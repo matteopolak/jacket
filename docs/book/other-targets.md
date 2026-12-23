@@ -141,11 +141,11 @@ Hello, world!
 
 `jacket run` started the board in QEMU. `print` came out through the emulator's console, returning from `main` ends it with status 0, and a failed assert with 1.
 
-For real hardware, describe the target in `jacket.toml` with a runner that flashes it:
+For real hardware, describe the target in `jacket.toml` with a runner that flashes it, and give the program your board's linker script by calling `Embedded.link_for(*options, memory_map)` from its build file:
 
 ```toml
-[target.pico]
-triple = "thumbv6m-none-eabi"
+[target.nucleo]
+triple = "thumbv7em-none-eabihf"
 runner = "flash {exe}"     # whatever puts the program on your board
 ```
 
