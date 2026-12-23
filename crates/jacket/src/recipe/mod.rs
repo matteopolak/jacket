@@ -236,6 +236,7 @@ impl Resolved {
 impl Recipe {
     /// Reads the recipe `text` of the library `name`, with the helper files that are beside it.
     /// An unknown key anywhere in it is an error, whatever version or system would read it.
+    /// `\r\n` counts as `\n`, so a recipe writes the same declarations from every checkout.
     ///
     /// ```
     /// use jacket_dep::recipe::Recipe;
@@ -246,13 +247,15 @@ impl Recipe {
     /// assert!(error.contains("`tags`"));
     /// ```
     pub fn parse(name: &str, text: &str, helpers: &[(&str, &str)]) -> Result<Recipe, String> {
-        let file: File = toml::from_str(text).map_err(|e| format!("recipe `{name}`: {e}"))?;
+        let unix = |text: &str| text.replace("\r\n", "\n");
+        let file: File =
+            toml::from_str(&unix(text)).map_err(|e| format!("recipe `{name}`: {e}"))?;
         let recipe = Recipe {
             name: name.to_string(),
             file,
             helpers: helpers
                 .iter()
-                .map(|(name, text)| ((*name).to_string(), (*text).to_string()))
+                .map(|(name, text)| ((*name).to_string(), unix(text)))
                 .collect(),
         };
 

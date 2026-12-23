@@ -27,6 +27,29 @@ fn parse(text: &str) -> Result<Recipe, String> {
     Recipe::parse("small", text, &[])
 }
 
+/// Git checks the recipes out with `\r\n` on Windows, and the declarations must be the same everywhere.
+#[test]
+fn a_recipe_with_windows_line_ends_reads_the_same() {
+    let text = SMALL.replace(
+        "library = \"libsmall\"",
+        "library = \"libsmall\"\nhelpers = [\"small.jai\"]\npreamble = \"\"\"\nA :: 1;\nB :: 2;\n\"\"\"",
+    );
+    let helper = "C :: 3;\nD :: 4;\n";
+    let unix = Recipe::parse("small", &text, &[("small.jai", helper)]).unwrap();
+    let windows = Recipe::parse(
+        "small",
+        &text.replace('\n', "\r\n"),
+        &[("small.jai", &helper.replace('\n', "\r\n"))],
+    )
+    .unwrap();
+
+    let resolved = |recipe: Recipe| recipe.resolve("1.0", System::Linux).unwrap();
+    let (unix, windows) = (resolved(unix), resolved(windows));
+
+    assert_eq!(windows.bindings.preamble, "A :: 1;\nB :: 2;\n");
+    assert_eq!(windows.helpers, unix.helpers);
+}
+
 #[test]
 fn the_shipped_recipes_resolve_every_tested_version_on_every_system() {
     for name in Recipe::shipped_names() {
