@@ -58,7 +58,7 @@ Editor_Rig :: struct {
 
 // Starts a rig. With `share`, the editor uses the files of that rig, as a second editor that starts
 // from what the first saved.
-editor_ui_start :: (rig: *Editor_Rig, scene := true, scale := 1.0, share: *Editor_Rig = null) {
+editor_ui_start :: (rig: *Editor_Rig, scene := true, scale := 1.0, share: *Editor_Rig = null, height: float = 900) {
     if share {
         rig.layout_path = share.layout_path;
         rig.preferences_path = share.preferences_path;
@@ -69,7 +69,7 @@ editor_ui_start :: (rig: *Editor_Rig, scene := true, scale := 1.0, share: *Edito
     }
 
     rig.game = create_game(.{ window = false, threads = 0 });
-    rig.ui = headless(.{ width = 1400, height = 900, scale = scale });
+    rig.ui = headless(.{ width = 1400, height = height, scale = scale });
     rig.ed = create_editor(rig.game, *rig.ui, null, .{
         layout_path = rig.layout_path,
         preferences_path = rig.preferences_path,
@@ -173,6 +173,34 @@ editor_ui_viewport_text_stops_before_the_orientation_widget :: (t: *Test) {
         rig.ed.viewport_toolbar = null;
         expect(viewport_ui_width(rig.ed) == 0);
     }
+} @test
+
+// In a window too short for the asset pane's toolbar, list and status line the pane scrolls, and the list
+// keeps a row that can be scrolled to and takes the keyboard.
+editor_ui_a_short_asset_pane_keeps_its_list :: (t: *Test) {
+    rig: Editor_Rig;
+
+    editor_ui_start(*rig, height = 300);
+    defer editor_ui_stop(*rig);
+
+    dock_select(rig.ed.dock, "assets");
+    frame_all(*rig.ui);
+    editor_frame(rig.ed, 1.0 / 60);
+    frame_all(*rig.ui);
+
+    list := rig.ed.browser.grid;
+
+    expect(list != null);
+    expect(list.rect.w > 0 && list.rect.h > 0, tprint("the list is % by %", list.rect.w, list.rect.h));
+
+    pane := list.parent;
+    while pane && !pane.scrolls pane = pane.parent;
+
+    assert(pane != null, "nothing around the list scrolls");
+    send_mouse_move(*rig.ui, pane.rect.x + 4, pane.rect.y + 4);
+    send_scroll(*rig.ui, 0, 1000);
+    frame_all(*rig.ui);
+    expect(list.clip.h > 0, tprint("the list at % is clipped to %", list.rect.y, list.clip.h));
 } @test
 
 editor_ui_selecting_shows_the_inspector :: (t: *Test) {

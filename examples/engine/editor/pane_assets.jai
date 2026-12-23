@@ -616,7 +616,7 @@ grid_body :: (ed: *Editor) {
         return (cast(u64) ed.browser.rev << 32) | cast(u64) index;
     }, (ed: *Editor, item: *Each_Item) {
         grid_row(ed, item);
-    }, .{ row_height = row_height, overscan = 2, style = .{ grow = 1 } });
+    }, .{ row_height = row_height, overscan = 2, style = .{ grow = 1, min_height = row_height } });
 
     list.focusable = true;
     list.pointer = true;
@@ -1117,19 +1117,22 @@ build_assets_pane :: (ed: *Editor) {
         }
     });
 
-    for column(.{ grow = 1, gap = 6, padding = 8 }) {
-        asset_toolbar(ed);
+    // A pane too short for the toolbar, a row of the list and the status line scrolls.
+    for scroll(.{ grow = 1 }) {
+        for column(.{ grow = 1, gap = 6, padding = 8 }) {
+            asset_toolbar(ed);
 
-        halves := split(.HORIZONTAL, b.split, .{ min = 120, max = 360 });
+            halves := split(.HORIZONTAL, b.split, .{ min = 120, max = 360 });
 
-        b.split_node = halves.node;
-        token.node = halves.node;
+            b.split_node = halves.node;
+            token.node = halves.node;
 
-        for pane: halves {
-            if pane == 0 asset_tree(ed);
-            else asset_content(ed);
+            for pane: halves {
+                if pane == 0 asset_tree(ed);
+                else asset_content(ed);
+            }
+
+            asset_status(ed);
         }
-
-        asset_status(ed);
     }
 }
