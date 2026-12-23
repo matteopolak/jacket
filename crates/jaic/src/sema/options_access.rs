@@ -63,6 +63,7 @@ pub const FIELDS: &[(&str, Kind)] = &[
     ("msvc", Kind::Target),
     ("abi", Kind::Target),
     ("dead_code", Kind::Observed),
+    ("check_unused_in", Kind::Observed),
     ("module_entry", Kind::Observed),
     ("entry_point", Kind::Observed),
     ("runtime_entry_point", Kind::Observed),
@@ -131,6 +132,7 @@ pub fn classified(options: &Options) -> &'static [(&'static str, Kind)] {
         abi: _,
         bindings: _,
         dead_code: _,
+        check_unused_in: _,
         module_entry: _,
         entry_point: _,
         runtime_entry_point: _,
@@ -310,6 +312,13 @@ impl Options {
         bindings: jacket_config::bindings::Roots,
         preload: Option<PathBuf>,
         preload_stdlib: Option<PathBuf>,
+    }
+
+    /// `check_unused_in`. Reading it is recorded in the open frame.
+    #[inline]
+    pub fn check_unused_in(&self) -> Option<&PathBuf> {
+        observe(const { bit("check_unused_in") });
+        self.check_unused_in.as_ref()
     }
 
     /// `entry_point`. Reading it is recorded in the open frame.

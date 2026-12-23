@@ -442,6 +442,9 @@ pub struct Cli {
     /// type-check unreferenced module code too
     #[arg(name = "-no_dce", section = "Program")]
     pub no_dce: bool,
+    /// type-check unreferenced code of the modules under <dir> too, as of the program's own files
+    #[arg(name = "-check_unused_in", value = "dir")]
+    pub check_unused_in: Option<PathBuf>,
     /// the file is a module's entry: its `#module_parameters` take their defaults
     #[arg(name = "-module_entry")]
     pub module_entry: bool,

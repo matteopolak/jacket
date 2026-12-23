@@ -630,6 +630,10 @@ fn host_options(cli: &Cli, stdlib: &Path, main: &Path) -> Options {
     }
 
     options.module_entry = cli.module_entry;
+    options.check_unused_in = cli
+        .check_unused_in
+        .as_ref()
+        .map(|dir| jaic::canonicalize(dir).unwrap_or_else(|_| dir.clone()));
 
     // A `#run` that never ends must not hang a build: 0 asks for no limit.
     options.eval_step_limit = match cli.tuning.run_budget {

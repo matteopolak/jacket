@@ -473,6 +473,9 @@ pub struct Options {
     pub bindings: jacket_config::bindings::Roots,
     /// `Build_Options.dead_code_elimination`.
     pub dead_code: DeadCode,
+    /// Modules under this folder are checked like the program's own files: their declarations
+    /// are type-checked though nothing uses them (`-check_unused_in`).
+    pub check_unused_in: Option<PathBuf>,
     /// The main file is a module's `module.jai`, compiled by itself to check it: its
     /// `#module_parameters` take their defaults instead of being an error.
     pub module_entry: bool,
@@ -686,6 +689,7 @@ impl Options {
             abi: crate::target::Target::host_abi(os, cpu),
             bindings: jacket_config::bindings::Roots::default(),
             dead_code: DeadCode::default(),
+            check_unused_in: None,
             module_entry: false,
             entry_point: "main".into(),
             runtime_entry_point: true,

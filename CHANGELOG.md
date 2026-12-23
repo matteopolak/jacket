@@ -188,6 +188,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 
 #### Tools and editors
 
+- `jacket test` reports a broken declaration that nothing in a doc example calls.
 - `--help`, `--version` and listings no longer panic into `| head`; a full disk fails.
 - `jacket doc --check` checks `program=` blocks in `console-files` too.
 - `jacket run --target android`, `ios` or `web` says to use `jacket build`, not that the target is unknown.

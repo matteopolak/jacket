@@ -53,6 +53,9 @@ mod dep_versions;
 mod dep_workspace;
 #[path = "doc_batch.rs"]
 mod doc_batch;
+
+#[path = "doc_declarations.rs"]
+mod doc_declarations;
 #[path = "doc_files.rs"]
 mod doc_files;
 #[path = "doc_generated.rs"]

@@ -676,15 +676,26 @@ impl Compiler {
     fn checks_unreferenced_in(&self, module: ModuleId) -> bool {
         match self.options.dead_code() {
             DeadCode::None => true,
-            DeadCode::ModulesOnly => Some(module) == self.ns.main_module,
+            DeadCode::ModulesOnly => self.is_checked_whole(module),
             DeadCode::All => false,
         }
+    }
+
+    /// Whether `module` is the program's own, or one to check as if it were.
+    fn is_checked_whole(&self, module: ModuleId) -> bool {
+        Some(module) == self.ns.main_module
+            || self.options.check_unused_in().is_some_and(|dir| {
+                self.ns.modules[module.0 as usize]
+                    .path
+                    .as_ref()
+                    .is_some_and(|path| path.starts_with(dir))
+            })
     }
 
     /// Whether the structs of `module` are laid out though nothing names them: the program's
     /// own always (`.ALL` drops them from the output, not the check), the others under `.NONE`.
     fn checks_declared_structs_in(&self, module: ModuleId) -> bool {
-        self.options.dead_code() == DeadCode::None || Some(module) == self.ns.main_module
+        self.options.dead_code() == DeadCode::None || self.is_checked_whole(module)
     }
 
     fn unreferenced_entity_wanted(&self, id: EntityId) -> bool {
