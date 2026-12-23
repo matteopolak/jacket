@@ -243,8 +243,6 @@ main :: () {
     answer := true;
     reached := 0;
 
-    if answer;
-
     reached += 1;
     ;; // jailint: allow(unnecessary_semicolon)
     if !answer;

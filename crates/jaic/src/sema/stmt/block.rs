@@ -585,7 +585,18 @@ impl Compiler {
                 cond,
                 then_branch,
                 else_branch,
-            } => self.check_if(f, scope, cond, then_branch, else_branch.as_deref()),
+            } => {
+                if matches!(then_branch.kind, S::Empty) && else_branch.is_none() {
+                    return err_help(
+                        Code::IfWithoutBody,
+                        then_branch.span,
+                        "`if` has no body",
+                        "write the statement to run, or `{}` to run nothing",
+                    );
+                }
+
+                self.check_if(f, scope, cond, then_branch, else_branch.as_deref())
+            }
             S::Switch(boxed) => {
                 let crate::ast::SwitchStmt {
                     value,

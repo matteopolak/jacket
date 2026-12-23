@@ -249,6 +249,8 @@ catalog! {
             example = "s := tprint(\"done\\n\", n, 2);";
         AssignTargetInvalid = "assign-target-invalid", Error,
             "an assignment to something that is not a variable, member, element or dereference";
+        IfWithoutBody = "if-without-body", Error,
+            "`if` has no body";
         AssignNoValue = "assign-no-value", Error,
             "an assignment used as a value, as in `a = b = 5` or `f((x = 1))`",
             explain = "An assignment is a statement and has no value, so it cannot stand on the right of another assignment or declaration, or inside an expression. Assign on a line of its own, then use the variable.",

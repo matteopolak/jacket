@@ -14,7 +14,7 @@ if x then y;
 
 An `if` condition cannot contain a declaration. The braces of an `if` open a scope, so a name declared inside is gone after it. The implicit conversion to `bool` applies only to the condition of an `if`, where an array is converted to `bool`, and no other position performs it.[8][9][10][11][12]
 
-The language distinguishes a runtime `if` from a compile-time `if`. The condition of an `if`/`else` may be evaluated at runtime. The `if x == { case ... }` form matches integers, strings, enums, booleans, arrays and floating-point values.[13][14][15]
+The language distinguishes a runtime `if` from a compile-time `if`. The condition of an `if`/`else` may be evaluated at runtime. The `if x == { case ... }` form matches integers, strings, enums, booleans, arrays and floating-point values.[13][14][15] An `if` with no `else` whose body is only `;` is an error; `{}` is the body that does nothing.
 
 ## if expressions
 

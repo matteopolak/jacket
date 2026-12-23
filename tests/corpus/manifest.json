@@ -4605,6 +4605,20 @@
         "check": "a statement cannot stand in a struct body",
         "code": "struct-unexpected-statement-body"
       }
+    },
+    {
+      "id": "if-without-body",
+      "source": "negative/if-without-body.jai",
+      "sha256": "2de4846eeaf46f3a4ba4f3db0d508f3c2a8148c8e85ffba515ac1290dc727406",
+      "suite": "negative",
+      "feature": "an `if` needs a body or an `else`",
+      "kind": "negative",
+      "target": "host",
+      "dependencies": [],
+      "negative": {
+        "check": "`if` has no body",
+        "code": "if-without-body"
+      }
     }
   ]
 }
