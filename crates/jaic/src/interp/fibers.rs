@@ -217,6 +217,16 @@ impl Region {
         })
     }
 
+    /// Drops what `AddressSanitizer` remembers of the frames that were on this stack. A fiber never
+    /// returns, so its frames stay marked, and the next fiber's frames would land on those marks.
+    fn forget_frames(&self) {
+        if self.len > 0 {
+            let low = self.committed_low;
+
+            shadow::unpoison(low, self.base as usize + self.len - low);
+        }
+    }
+
     /// Lowest address the native stack may grow to: just above the guard.
     fn floor(&self) -> usize {
         self.base as usize + GUARD
@@ -260,9 +270,32 @@ impl Region {
 ))]
 impl Drop for Region {
     fn drop(&mut self) {
+        self.forget_frames();
+
         if self.len > 0 {
             super::host_pages::release(self.base as usize, self.len);
         }
+    }
+}
+
+/// `AddressSanitizer`'s marks on memory, which only a build under it has.
+#[cfg(all(
+    any(unix, windows),
+    any(target_arch = "x86_64", target_arch = "aarch64")
+))]
+mod shadow {
+    #[cfg(asan)]
+    pub(super) fn unpoison(low: usize, len: usize) {
+        unsafe extern "C" {
+            fn __asan_unpoison_memory_region(address: *const u8, size: usize);
+        }
+
+        // SAFETY: the runtime only writes its own shadow of the range.
+        unsafe { __asan_unpoison_memory_region(low as *const u8, len) }
+    }
+
+    #[cfg(not(asan))]
+    pub(super) fn unpoison(_low: usize, _len: usize) {
     }
 }
 
@@ -371,6 +404,8 @@ impl Interp {
                 None => return self.trap("fiber_init: could not map a stack for the interpreter"),
             },
         };
+
+        native.forget_frames();
         // The region is the guard, the native stack and, above them, the value stack.
         let low = native.base as u64;
         let top = low + (GUARD + NATIVE_STACK) as u64;

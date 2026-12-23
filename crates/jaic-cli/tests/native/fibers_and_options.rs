@@ -290,6 +290,26 @@ fn fibers_switch_stacks_like_the_interpreter() {
 
     assert!(expected.ends_with("ok\n"), "{expected}");
 
+    // An AddressSanitizer build of jaic keeps frames on the stacks themselves only when it is not
+    // looking for uses after return: then a stack prepared for a second fiber must be clean.
+    let on_stack = jaic!()
+        .arg("-interp")
+        .arg(&source)
+        .current_dir(source.parent().unwrap())
+        .env(
+            "ASAN_OPTIONS",
+            "detect_leaks=0:handle_segv=0:detect_stack_use_after_return=0",
+        )
+        .output()
+        .unwrap();
+
+    assert_eq!(
+        String::from_utf8_lossy(&on_stack.stdout),
+        expected,
+        "{}",
+        String::from_utf8_lossy(&on_stack.stderr)
+    );
+
     let builds: &[(&[&str], &str)] = &[
         (&["-O0", "-backend", "llvm"], "switch-o0"),
         (&["-O0", "-backend", "cranelift"], "switch-cranelift"),

@@ -1,10 +1,28 @@
 //! Writes the table of the libraries jacket builds (`tools/bindings/recipes/*.toml`), which the message for a
 //! library that is missing for a target reads: module name, the systems its recipe builds for, and whether it is a
 //! library of the system, which has no C code to compile.
+
+// Cargo's variables for a build script are not the user's settings `jacket_config::env` declares.
+#![allow(clippy::disallowed_methods)]
+
 use std::fmt::Write as _;
 use std::path::PathBuf;
 
+/// `cfg(asan)` for a build under `AddressSanitizer`, which the code that reuses stacks has to tell
+/// (`cfg(sanitize)` itself takes a nightly toolchain).
+fn sanitizer_cfg() {
+    println!("cargo::rustc-check-cfg=cfg(asan)");
+
+    if std::env::var_os("CARGO_CFG_SANITIZE")
+        .is_some_and(|list| list.to_string_lossy().split(',').any(|s| s == "address"))
+    {
+        println!("cargo::rustc-cfg=asan");
+    }
+}
+
 fn main() {
+    sanitizer_cfg();
+
     let folder = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../tools/bindings/recipes");
 
     println!("cargo::rerun-if-changed={}", folder.display());
