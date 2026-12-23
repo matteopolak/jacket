@@ -204,5 +204,19 @@
     "mode": "interp",
     "expected_stdout": "ok\n",
     "covers": "every compound assignment as a statement, and one evaluation of a target that has a side effect"
+  },
+  {
+    "name": "procedure-value-to-void-pointer",
+    "main": "procedure-value-to-void-pointer.jai",
+    "mode": "interp",
+    "expected_stdout": "7 true\n",
+    "covers": "a procedure value converts to *void without a cast"
+  },
+  {
+    "name": "procedure-value-to-void-pointer-native",
+    "main": "procedure-value-to-void-pointer.jai",
+    "mode": "native",
+    "expected_stdout": "7 true\n",
+    "covers": "a procedure value converts to *void without a cast"
   }
 ]

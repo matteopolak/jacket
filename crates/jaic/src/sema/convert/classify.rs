@@ -240,6 +240,10 @@ impl Compiler {
             (TypeKind::Pointer(f), TypeKind::Pointer(_)) if *f == TypeId::VOID => {
                 Some(Conversion::VoidPointer)
             }
+            // A procedure value is an address, as a procedure's name is.
+            (TypeKind::Proc(_), TypeKind::Pointer(t)) if *t == TypeId::VOID => {
+                Some(Conversion::VoidPointer)
+            }
             // A `*void` holding an address (a looked-up `WNDPROC`) is a procedure pointer too.
             (TypeKind::Pointer(f), TypeKind::Proc(_)) if *f == TypeId::VOID => {
                 Some(Conversion::VoidPointer)

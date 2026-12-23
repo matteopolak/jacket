@@ -101,6 +101,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 
 #### Language and compiler
 
+- A procedure value converts to `*void` without a cast, so a looked-up `GetProcAddress` result can be returned as one.
 - A procedure with a wrong signature, passed to a polymorphic one, reports that error instead of becoming `*void`.
 - With `-cache`, a build from a warm cache writes the same bytes as the first one.
 - Native x86-64 code runs the bit, CRC32, AES and PCLMUL instructions that `#asm` names. (#115, @nasstymatt)
