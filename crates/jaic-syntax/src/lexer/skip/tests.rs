@@ -466,9 +466,17 @@ fn what_brackets_hold_does_not_end_a_value() {
 
 #[test]
 fn a_scan_finds_the_first_stop_wherever_that_is() {
+    // Miri interprets too slowly for every place, so it takes those around the 16 bytes the
+    // scan steps at a time.
+    let places: Vec<usize> = if cfg!(miri) {
+        vec![0, 15, 16, 17, 39]
+    } else {
+        (0..40).collect()
+    };
+
     for stops in [&BODY_STOPS, &NESTED_STOPS, &VALUE_STOPS] {
         for byte in 0..=255u8 {
-            for at in 0..40 {
+            for &at in &places {
                 let mut text = [b'x'; 40];
 
                 text[at] = byte;

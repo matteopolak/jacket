@@ -60,9 +60,49 @@ fn answer(view: &StdlibView, wanted: Wanted<'_>) -> Vec<(String, u32)> {
     found
 }
 
+/// The library the index tests read. Miri takes minutes over the standard library, so under it
+/// they read one of three small modules that share names and operators.
+fn library() -> PathBuf {
+    if !cfg!(miri) {
+        return crate::paths::default_stdlib_dir();
+    }
+
+    let root = std::env::temp_dir().join(format!(
+        "jaic-index-library-{}-{:?}",
+        std::process::id(),
+        std::thread::current().id()
+    ));
+    let files = [
+        (
+            "A/module.jai",
+            "V :: struct {}\nVector3 :: struct {}\nprint :: () {}\nsin :: () {}\nfork :: () {}\n\
+             operator + :: (a: V, b: V) -> V { return a; }\n",
+        ),
+        (
+            "B/module.jai",
+            "#import \"A\";\nW :: struct {}\nprint :: () {}\nsin :: () {}\n\
+             operator + :: (a: W, b: W) -> W { return a; }\n\
+             operator [] :: (a: W, i: int) -> int { return i; }\n",
+        ),
+        (
+            "C.jai",
+            "#import \"B\";\nHash_Map :: struct {}\nprint :: () {}\n",
+        ),
+    ];
+
+    for (name, text) in files {
+        let path = root.join(name);
+
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, text).unwrap();
+    }
+
+    root
+}
+
 #[test]
 fn a_search_for_a_name_answers_as_the_whole_index() {
-    let stdlib = crate::paths::default_stdlib_dir();
+    let stdlib = library();
     let preload = crate::paths::module_entry(&stdlib.join("Preload"));
     let view = |wanted| {
         StdlibView::new(
@@ -108,7 +148,7 @@ fn a_search_for_a_name_answers_as_the_whole_index() {
 #[test]
 fn a_name_nothing_declares_reads_each_file_once_and_keeps_none() {
     let fs = Counting::default();
-    let stdlib = crate::paths::default_stdlib_dir();
+    let stdlib = library();
     let index = StdlibIndex::search(&fs, &stdlib, Wanted::Name("no_library_file_has_this_word"));
 
     assert!(index.files.is_empty());
@@ -120,7 +160,14 @@ fn a_name_nothing_declares_reads_each_file_once_and_keeps_none() {
             .is_ok_and(|p| p.starts_with("internal"))
     };
 
-    assert!(reads.len() > 100);
+    assert!(
+        reads.len()
+            > if cfg!(miri) {
+                2
+            } else {
+                100
+            }
+    );
 
     // A private module's files are read for each module that re-exports it.
     for (path, count) in reads {
