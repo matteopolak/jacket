@@ -18,7 +18,7 @@ jai build.jai
 
 No separate build tool is needed, because the compiler performs the build itself. Every piece of information the build requires lives in the program's source, so a build has no dependencies on external tools and works on another operating system wherever the compiler is available. Builds can be directed from inside the language.[10][11][12][13]
 
-A build file may use relative paths with `add_build_file`, provided the working directory is the directory it expects. The working directory is the one the compiler was started in.[14][15]
+A build file may use relative paths with `add_build_file`, provided the working directory is the directory it expects. While a build file is compiled, its `#run` code works in the folder that holds that file, wherever the compiler was started.[14][15]
 
 ## Build procedure
 

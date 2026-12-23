@@ -56,7 +56,19 @@ reads_constant :: () -> int {
     return NUM_COLUMNS + cast(int) MARGIN_X;
 }
 
+Extent :: struct {
+    x := 4;
+    y := 5;
+}
+
+EXTENT :: Extent.{ 6, 7 };
+
 main :: () {
+    // A member read from a constant struct literal is constant.
+    extent_cells: [EXTENT.x * EXTENT.y] u8;
+
+    #assert extent_cells.count == 42;
+
     assert(NUM_COLUMNS == 4 && NUM_CELLS == 8 && MARGIN_X == 7);
     assert(ASPECT > 0.77 && ASPECT < 0.78);
     assert(type_of(MARGIN_X) == s32);

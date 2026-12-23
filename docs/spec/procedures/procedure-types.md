@@ -22,7 +22,7 @@ ident11 :: #type (int) -> int;
 
 Two procedures whose signatures agree share one procedure type. Default values of arguments are excluded from procedure types, so procedures that differ only in those defaults can share a type. A signature may have polymorphic arguments or none, and procedures of either kind are interchangeable under the language semantics. Procedures of one type can be assigned to one another, and the assigned value keeps that same type.[5][6][7][8]
 
-The return type does not contribute to the identity of a procedure type. Overloads that vary solely in their result type produce a compile error when called, even if the type expected at the destination is known. Procedure type information records each argument's type and each return type. Return types therefore appear in that information even though they are not part of procedure type identity.[9][10]
+The return type is part of a procedure type, so two procedure types that differ only in their results are different types. A call is matched by its arguments alone: declaring two procedures that differ only in their results is an error. Procedure type information records each argument's type and each return type.[9][10]
 
 ## Captures
 

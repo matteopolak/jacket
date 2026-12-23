@@ -1,6 +1,6 @@
 # Types
 
-Built-in and user-defined types: integers, floats, bool, `any`, optional, aliases and `size_of`.
+Built-in and user-defined types: integers, floats, bool, `Any`, optional, aliases and `size_of`.
 
 ## Types as values
 
@@ -57,7 +57,7 @@ A literal that is not constant may appear only inside imperative scope. A float 
 
 ## Overflow
 
-Math overflow checks are enabled. Some integer operations wrap by definition of the language, so wrapping is a defined result rather than undefined behavior.[38][39]
+Arithmetic overflow checks are off unless a build turns them on, and a result that does not fit then wraps. Some integer operations wrap by definition of the language, so wrapping is a defined result rather than undefined behavior.[38][39]
 
 ## Booleans
 
@@ -69,13 +69,13 @@ value : bool = 0;
 
 Negation turns `true` into `false` and `false` into `true`. A boolean AND is true exactly when both of its operands are true. A boolean OR is false exactly when both of its operands are false. Adding a Boolean to an integer is rejected, because the language is strongly typed.[42][43][44][45]
 
-## The `any` type
+## The `Any` type
 
-The `any` type holds values whose type cannot be fixed beforehand, and it is handled at runtime. The same `any` can contain a string or a value of another type.[46][47]
+The `Any` type holds values whose type cannot be fixed beforehand, and it is handled at runtime. The same `Any` can contain a string or a value of another type.[46][47]
 
-Internally an `any` value is a two-member struct: its first member points to type information, and its second member is a void pointer to the value. Its type is reachable as `any.type`, and the value's address as `any.value`. Runtime type information is kept in one of these fields.[48][49][50]
+Internally an `Any` value is a two-member struct: its first member points to type information, and its second member is a void pointer to the value. Its type is reachable as `Any.type`, and the value's address as `Any.value`. Runtime type information is kept in one of these fields.[48][49][50]
 
-A value converted implicitly to `any` yields two pointers: one to its type data and one to the value itself. Passing an argument of type `any` does not make the procedure polymorphic. The compiler performs this implicit conversion for any value.[51][52]
+A value converted implicitly to `Any` yields two pointers: one to its type data and one to the value itself. Passing an argument of type `Any` does not make the procedure polymorphic. The compiler performs this implicit conversion for any value.[51][52]
 
 ## Distinct types
 

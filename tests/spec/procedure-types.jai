@@ -66,6 +66,10 @@ Opaque_Hooks :: struct #type_info_procedures_are_void_pointers {
 }
 
 main :: () {
+    // The return type is part of a procedure type.
+    #assert (#type (int) -> int) != (#type (int) -> float);
+    #assert (#type (int) -> int) == (#type (x: int) -> int);
+
     // Syntax: names are optional, and the missing result list means `-> ()`.
     #assert type_of(touch) == (value: *int) -> void;
     #assert type_of(touch) == #type (*int);

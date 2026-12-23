@@ -24,7 +24,7 @@ Assigning a pointer to a destination of its pointee type makes Jai dereference t
 
 Variables that already exist can be listed in a comma-separated assignment with no colon and no type. The form is handled in syntax alone, and it creates no tuple or other runtime value. One declaration may bind two variables to the two results of a single expression.[10][11][12]
 
-Each listed variable receives the value when the right-hand side is one value and not a list. A single right-hand value is accepted when it is a literal or a constant identifier. Comma-separated assignment works with every assignment operator, so a compound operator applies to each listed variable. The form `x, y = y, x` does not swap two variables.[13][14][15][16]
+Each listed variable receives the value when the right-hand side is one value and not a list. A single right-hand value is accepted when it is a literal or a constant identifier. Comma-separated assignment works with every assignment operator, so a compound operator applies to each listed variable. Every right-hand value is read before any variable is written, so `x, y = y, x` swaps two variables.[13][14][15][16]
 
 ### Compound assignment operators
 

@@ -76,6 +76,17 @@ defer_return :: () {
 }
 
 main :: () {
+    // Stacked conditions are each checked.
+    stacked_hits := 0;
+    yes := true;
+    no := false;
+
+    if yes if no stacked_hits += 1;
+    if no if yes stacked_hits += 10;
+    if yes if yes stacked_hits += 100;
+
+    assert(stacked_hits == 100);
+
     // flow.1: `for <` visits the range from its end down to its start.
     seen: [..] int;
     for < 1..3 array_add(*seen, it);

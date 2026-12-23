@@ -57,7 +57,19 @@ read_source :: (n := default_source) -> int {
     return n;
 }
 
+Margin :: struct {
+    left := 1;
+    right := 2;
+}
+
+margin_width :: (margin: Margin = Margin.{ 5, 6 }) -> int {
+    return margin.left + margin.right;
+}
+
 main :: () {
+    // A constant struct literal can be a default argument.
+    assert(margin_width() == 11 && margin_width(.{ 1, 1 }) == 2);
+
     // Default parameter values.
     names: [..] string;
 

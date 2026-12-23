@@ -22,7 +22,7 @@ The rules of the language, one page per topic. Each rule ends with numbered refe
 
 ## Types
 
-- [Types](types/types.md): Built-in and user-defined types: integers, floats, bool, `any`, optional, aliases and `size_of`.
+- [Types](types/types.md): Built-in and user-defined types: integers, floats, bool, `Any`, optional, aliases and `size_of`.
 - [Pointers](types/pointers.md): Pointers, dereferencing, relative pointers and null.
 - [Arrays and slices](types/arrays.md): Fixed, resizable and dynamic arrays, slices, bucket arrays and bounds checking.
 - [Strings](types/strings.md): The `string` type: data, comparison and conversion.

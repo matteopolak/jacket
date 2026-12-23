@@ -30,7 +30,7 @@ Supplying one parameter both by position and by name is an error. A named argume
 
 ## Struct parameter defaults
 
-Structures can have default parameters. When an instantiation supplies an argument for a struct parameter that has a default, that argument replaces the default. Struct literals cannot be used as default arguments. When an instantiation leaves out a struct parameter that has a default, the parameter takes that value. The example below creates one value with an explicit argument and one with none.[23][24][25][26][27]
+Structures can have default parameters. When an instantiation supplies an argument for a struct parameter that has a default, that argument replaces the default. A constant struct literal can be a default argument. When an instantiation leaves out a struct parameter that has a default, the parameter takes that value. The example below creates one value with an explicit argument and one with none.[23][24][25][26][27]
 
 ```jai
 p1: Has_One_Default_One_Param(5)

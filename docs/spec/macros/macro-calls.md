@@ -12,7 +12,7 @@ A macro call uses function-call syntax, not a token-level syntax extension. Duri
 
 ## Arguments
 
-Each macro argument is a run of tokens delimited by commas, and it is not a parsed expression. Wrapping an expression in parentheses makes its tokens count as one argument. Macros are polymorphic in their arguments. In a varargs list, every argument has the same type unless the `any` type is used.[6][7][8][9][10]
+Each macro argument is a parsed expression, as in a procedure call. A macro body reaches a variable of its caller only through a backtick. Macros are polymorphic in their arguments. In a varargs list, every argument has the same type unless the `Any` type is used.[6][7][8][9][10]
 
 ## Passing macros to procedures
 

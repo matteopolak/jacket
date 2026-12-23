@@ -49,7 +49,7 @@ An integer can be cast to a pointer. A pointer to `Type_Info` can be cast to `Ty
 
 ## Casts to any
 
-A cast to `any` records the type information required to handle the original value. A `Variant` converted to `Any` produces an `Any` holding the variant's own type_info, not the type_info of its base type.[36][37]
+A cast to `Any` records the type information required to handle the original value. A `Variant` converted to `Any` produces an `Any` holding the variant's own type_info, not the type_info of its base type.[36][37]
 
 [1]: @jblow-stream-2021-03-21-morning-compiler-programming 2:53:50
 [2]: @reddit-2026-03-13-how-would-you-describe-compare-jais-oa6a9hu

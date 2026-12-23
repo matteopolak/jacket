@@ -3,6 +3,7 @@
 #import "Basic";
 #import "Compiler";
 #import "String";
+#import "File_Utilities";
 
 SOURCE :: #string JAI
 #import "Basic";
@@ -131,5 +132,8 @@ check_workspaces :: () {
 main :: () {
     assert(FROM_BUILD == 17);
 }
+
+// A build file's `#run` code works in the folder that holds the file.
+#run assert(file_exists("build-system.jai"));
 
 // test.interpreter_only: true

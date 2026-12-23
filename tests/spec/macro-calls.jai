@@ -62,7 +62,18 @@ check_all :: (a: int, b: int) -> int {
     return a + b;
 }
 
+add_to_caller :: (amount: int) #expand {
+    `sum += amount;
+}
+
 main :: () {
+    // Arguments are parsed expressions; a backtick reaches the caller's variable.
+    sum := 1;
+
+    add_to_caller(2 * 3 + 4);
+
+    assert(sum == 11);
+
     x, y := 1, 2;
 
     exchange(*x, *y);

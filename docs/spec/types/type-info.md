@@ -48,9 +48,9 @@ Type info may be embedded in the executable for use at runtime, and one set of t
 
 In embedded mode, type info may be turned off. In that case it exists only at compile time, and the executable's data segment does not hold it. Type info is packed alongside the program and can be omitted while the types keep working. `Type_Info` is written into the runtime executable, except when the compiler is directed to skip it.[38][39][40]
 
-With `Build_Options.runtime_storageless_type_info` enabled, a `Type` value is essentially a number, not a pointer to `Type_Info`. Turning it on strips type information, so many features cannot be used. A type info pointer cannot be dereferenced without storage. When runtime type info is disabled, an `any` argument still holds type info as an opaque handle, and that handle cannot be followed to read the type.[41][42][43]
+With `Build_Options.runtime_storageless_type_info` enabled, a `Type` value is essentially a number, not a pointer to `Type_Info`. Turning it on strips type information, so many features cannot be used. A type info pointer cannot be dereferenced without storage. When runtime type info is disabled, an `Any` argument still holds type info as an opaque handle, and that handle cannot be followed to read the type.[41][42][43]
 
-Applied to a struct's members when that info is not needed, the directive `#type_info_none` eliminates almost all type info for those members. A warning is issued when a struct produces a large volume of `Type_Info` data. The directive `#type_info_no_size_complaint` turns that warning off.[44][45][46][47][48]
+On a struct, written before or after its braces, the directive `#type_info_none` leaves the member records out of the struct's type info. A warning is issued when a struct produces a large volume of `Type_Info` data. The directive `#type_info_no_size_complaint` turns that warning off.[44][45][46][47][48]
 
 ```jai
 #type_info_no_size_complaint

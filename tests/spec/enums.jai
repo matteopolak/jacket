@@ -184,7 +184,17 @@ rank_name :: (r: Rank) -> string {
     }
 }
 
+Starts_Late :: enum {
+    FIRST :: 3;
+    SECOND;
+}
+
 main :: () {
+    // An enum with no initial value is zero, even when no member is.
+    unset: Starts_Late;
+
+    assert(cast(int) unset == 0);
+
     // Members count up from zero, and the first member is the default.
     assert(cast(int) Shade.DARK == 0);
     assert(cast(int) Tiny.Q == 1 && cast(int) Tiny.R == 2);

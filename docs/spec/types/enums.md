@@ -6,7 +6,7 @@ Enum declarations, values, flags and `is_set`.
 
 ### Form and members
 
-An enum takes the form of a name, `::`, the keyword `enum`, and a braced list of members. Each member ends with a semicolon, and members are written with the syntax of constant declarations. A member without an explicit value is numbered from the value of the preceding member, and the first member of an enum with no assigned values is zero. An enum's default is the member listed first. The following declaration has three members without explicit values, so they take the values 0, 1 and 2.[1][2][3][4][5][6]
+An enum takes the form of a name, `::`, the keyword `enum`, and a braced list of members. Each member ends with a semicolon, and members are written with the syntax of constant declarations. A member without an explicit value is numbered from the value of the preceding member, and the first member of an enum with no assigned values is zero. An enum variable with no initial value is zero, whether or not a member has that value. The following declaration has three members without explicit values, so they take the values 0, 1 and 2.[1][2][3][4][5][6]
 
 ```jai
 Draw_Emitter_Mode :: enum {

@@ -44,7 +44,7 @@ In imperative scopes, a constant declaration may appear at the bottom of the sco
 
 At compile time, every use of a constant's name is replaced by the constant's value. After declaration, a constant's value cannot be altered.[14][15]
 
-Arithmetic on constants is folded by the compiler, so a constant multiplication inside a procedure is computed at compile time instead of at run time. String and array values are folded too. A member read from a struct literal cannot appear in a constant expression.[16][17][18]
+Arithmetic on constants is folded by the compiler, so a constant multiplication inside a procedure is computed at compile time instead of at run time. String and array values are folded too. A member read from a constant struct literal is constant.[16][17][18]
 
 ## Scope and compile-time parameters
 

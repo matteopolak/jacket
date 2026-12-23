@@ -85,7 +85,7 @@ The compiler reports an error for a call that leaves out a required argument, in
 
 ## Variable arguments
 
-For a type-safe variable-argument procedure, the compiler places each argument into an `any` struct that the procedure can query. A 64-byte static array given to a variable-argument routine is expected to be converted into an unknown-size array, with a count passed rather than all of its bytes.[57][58]
+For a type-safe variable-argument procedure, the compiler places each argument into an `Any` struct that the procedure can query. A 64-byte static array given to a variable-argument routine is expected to be converted into an unknown-size array, with a count passed rather than all of its bytes.[57][58]
 
 ## Module parameters
 

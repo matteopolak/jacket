@@ -2,6 +2,8 @@
 
 Struct constructors and destructors and when they run.
 
+jaic has no constructors or destructors: a `#constructor` or `#destructor` in a struct does not compile. This page records a design shown in the sources it cites.
+
 ## Constructors and initializers
 
 A constructor is a procedure that the user declares, and it can perform arbitrary actions. An initializer is compiler-generated, while a constructor is user-specified, so the two are different things.[1][2][3]

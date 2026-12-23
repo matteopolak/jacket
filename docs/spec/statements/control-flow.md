@@ -6,7 +6,7 @@
 
 An `if` condition does not need parentheses. A block may be empty. The parser rejects an `if` that has neither a `then` body nor an `else` body, even when a semicolon follows it (jaic does not yet: see `negative/control-flow-if-without-body`). The body of an `if` may be a single statement written without braces.[1][2][3][4]
 
-Stacked conditions are allowed syntactically, and when conditions are stacked, only the first one is checked. The `then` keyword may introduce a single statement as the body of a condition.[5][6][7]
+Stacked conditions are allowed syntactically, and when conditions are stacked, each one is checked. The `then` keyword may introduce a single statement as the body of a condition.[5][6][7]
 
 ```jai
 if x then y;
