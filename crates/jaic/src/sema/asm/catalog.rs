@@ -1,20 +1,12 @@
-//! The `#asm` instruction table as editors see it: every mnemonic the lowering accepts,
-//! with its operand forms, the CPU feature it needs on hardware and a one-line summary.
+//! The `#asm` instruction table as editors see it: every mnemonic of `jaic_isa`, with its
+//! operand forms, the CPU feature it needs on hardware and a one-line summary.
 //!
-//! Nothing here is a second list of instructions. Candidate spellings are expanded from
-//! `PATTERNS` and kept only when the lowering's own lookups (`lookup_op`, `lookup_xop`,
-//! `lookup_kop`, `lookup_vec`) accept them; forms, features and summaries are derived from
-//! the decoded semantics by exhaustive matches, so a new semantic variant does not compile
-//! until it is described here. The tests check that every spelling the lookups accept
-//! (from the string literals of the `asm` sources) is listed.
-mod decode;
-mod describe;
-mod features;
-mod forms;
-
+//! The lowering still decodes through its own lookups (`lookup_op`, `lookup_xop`,
+//! `lookup_kop`, `lookup_vec`); a test checks that they and the table take the same spellings.
 use std::sync::OnceLock;
 
-use self::decode::{Kind, build, decode};
+use jaic_isa::x64::{self, Sem, VOp};
+
 use super::{AsmReg, FEATURES, REG_CLASSES};
 
 /// One `#asm` mnemonic.
@@ -40,36 +32,35 @@ pub struct RegisterClass {
 /// Every supported mnemonic, sorted.
 pub fn instructions() -> &'static [AsmInstruction] {
     static TABLE: OnceLock<Vec<AsmInstruction>> = OnceLock::new();
-    TABLE.get_or_init(build)
+
+    TABLE.get_or_init(|| {
+        x64::instructions()
+            .map(|i| AsmInstruction {
+                mnemonic: i.name.clone(),
+                forms: i.forms(),
+                feature: i.feature,
+                description: i.description(),
+            })
+            .collect()
+    })
 }
 
 /// The entry for `name` (a `.x`/`?T` size suffix must already be stripped). Spellings the
-/// lowering accepts but the table lists differently (`addps` for an AVX-only `vpermd`
-/// written `permd`) resolve to the listed one.
+/// lowering accepts but the table lists differently (`permd` for the AVX-only `vpermd`)
+/// resolve to the listed one.
 pub fn instruction(name: &str) -> Option<&'static AsmInstruction> {
+    let listed = &x64::named(name)?.name;
     let table = instructions();
-    let find = |n: &str| {
-        table
-            .binary_search_by(|i| i.mnemonic.as_str().cmp(n))
-            .ok()
-            .map(|at| &table[at])
-    };
-    let kind = decode(name)?;
 
-    find(name)
-        .or_else(|| find(&format!("v{name}")))
-        .or_else(|| name.strip_prefix('v').and_then(find))
-        // Lenient spellings (`movzxbw`, `lock_mov`): the entry with the same semantics.
-        .or_else(|| {
-            table
-                .iter()
-                .find(|i| !i.mnemonic.starts_with("lock_") && decode(&i.mnemonic) == Some(kind))
-        })
+    table
+        .binary_search_by(|i| i.mnemonic.cmp(listed))
+        .ok()
+        .map(|at| &table[at])
 }
 
 /// Whether the lowering accepts `name` as a mnemonic.
 pub fn is_supported(name: &str) -> bool {
-    decode(name).is_some()
+    x64::named(name).is_some()
 }
 
 /// Feature modifiers accepted after `#asm` (`#asm AVX2 { ... }`).
@@ -118,17 +109,51 @@ pub fn pin_names() -> Vec<String> {
 /// The class a fresh `name:` operand declares at `operand` (0-based) of `mnemonic`, given
 /// the vector width in bytes (the `.x/.y/.z` suffix, else the block default).
 pub fn inline_register_class(mnemonic: &str, width: u64, operand: usize) -> Option<&'static str> {
-    Some(match decode(mnemonic)? {
-        Kind::Core(_) | Kind::Scalar(_) => "gpr",
-        Kind::Mask(..) => "omr",
-        Kind::Vector(op) if operand == 0 => super::vec::dst_class(op, width),
-        Kind::Vector(_) => "vec",
+    Some(match x64::named(mnemonic)?.sem() {
+        Sem::Core(_) | Sem::Scalar(_) => "gpr",
+        Sem::Mask(..) => "omr",
+        Sem::Vector(op) if operand == 0 => destination_class(op, width),
+        Sem::Vector(_) => "vec",
     })
+}
+
+/// The class of a fresh `name:` vector destination.
+fn destination_class(op: VOp, width: u64) -> &'static str {
+    match op {
+        VOp::IntCmp(..) | VOp::Testm(..) | VOp::VecToMask(_) => "omr",
+        VOp::Lanes(x64::Lane::CmpEq | x64::Lane::CmpGt, ..) if width == 64 => "omr",
+        VOp::FCmp(..) if width == 64 => "omr",
+        // The sign-bit mask lands in a general-purpose register.
+        VOp::Movmsk(_)
+        | VOp::Pextr(_)
+        | VOp::Extractps
+        | VOp::Cvt(x64::Conv::ScalarToGpr(..))
+        | VOp::Pcmpstr(_, false) => "gpr",
+        _ => "vec",
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::sema::asm::mask::lookup_kop;
+    use crate::sema::asm::model::lookup_op;
+    use crate::sema::asm::scalar::{XOp, lookup_xop};
+    use crate::sema::asm::vec::lookup_vec;
+
+    /// Whether the lowering takes `name`, by its lookups in the order it tries them.
+    fn lowering_accepts(name: &str) -> bool {
+        if let Some(base) = name.strip_prefix("lock_") {
+            return lookup_op(base).is_some()
+                || matches!(lookup_xop(base), Some(XOp::CmpxchgPair(_)));
+        }
+
+        lookup_op(name).is_some()
+            || lookup_xop(name).is_some()
+            || lookup_kop(name).is_some()
+            || lookup_vec(name).is_some()
+            || name.strip_prefix('v').and_then(lookup_vec).is_some()
+    }
 
     #[test]
     fn every_listed_mnemonic_is_accepted_and_described() {
@@ -175,16 +200,19 @@ mod tests {
         assert_eq!(vpaddd.forms[0], "vpaddd dst: vec, a: vec, b: vec/mem");
         assert_eq!(vpaddd.feature, "AVX2");
         assert_eq!(instruction("paddd").unwrap().feature, "SSE2");
+        assert_eq!(instruction("pand").unwrap().feature, "SSE2");
+        assert_eq!(instruction("vpand").unwrap().feature, "AVX2");
+        assert_eq!(instruction("rsqrtss").unwrap().mnemonic, "rsqrtss");
         // AVX-only spellings without the `v` resolve to the listed one.
         assert_eq!(instruction("permd").unwrap().mnemonic, "vpermd");
         assert_eq!(instruction("lock_add").unwrap().mnemonic, "lock_add");
         assert!(instruction("fsin").is_none());
     }
 
-    /// Every spelling the lookups accept, built from the string literals of the `asm`
-    /// sources (alone and joined with short suffixes), must be in the table.
+    /// The table and the lowering take the same spellings, checked on the string literals of
+    /// the `asm` sources (alone and joined with short suffixes).
     #[test]
-    fn the_table_covers_every_accepted_spelling() {
+    fn the_table_takes_the_spellings_the_lowering_takes() {
         let sources = [
             include_str!("../asm.rs"),
             include_str!("scalar.rs"),
@@ -222,31 +250,26 @@ mod tests {
             }
         }
 
-        let table = instructions();
-        let listed = |n: &str| {
-            table
-                .binary_search_by(|i| i.mnemonic.as_str().cmp(n))
-                .is_ok()
-        };
-        let mut missing = Vec::new();
+        let mut differ = Vec::new();
 
         for head in &literals {
             for tail in &tails {
-                let name = format!("{head}{tail}");
-                let spelled = listed(&name)
-                    || listed(&format!("v{name}"))
-                    || name.strip_prefix('v').is_some_and(listed)
-                    // `lock_` on any core instruction, and `movzx`/`movsx` with any suffix.
-                    || name.starts_with("lock_")
-                    || (name.starts_with("movzx") || name.starts_with("movsx"));
-
-                if is_supported(&name) && !spelled {
-                    missing.push(name);
+                for name in [format!("{head}{tail}"), format!("v{head}{tail}")] {
+                    if lowering_accepts(&name) != is_supported(&name) {
+                        differ.push(name);
+                    }
                 }
             }
         }
 
-        assert!(missing.is_empty(), "accepted but not listed: {missing:?}");
+        differ.sort();
+        differ.dedup();
+        assert!(differ.is_empty(), "lowering and table disagree: {differ:?}");
+
+        // And every listed spelling is one the lowering takes.
+        for i in instructions() {
+            assert!(lowering_accepts(&i.mnemonic), "{}", i.mnemonic);
+        }
     }
 
     #[test]

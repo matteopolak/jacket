@@ -173,7 +173,6 @@ SKIP: dict[str, dict[str, str]] = {
         "progress::capture::unix::tests::output_still_in_the_pseudo_terminal_survives_a_signal": PSEUDO_TERMINAL,
         "record_build::tests::": DLOPEN,
         "sema::asm::catalog::tests::every_listed_mnemonic_is_accepted_and_described": SLOW,
-        "sema::asm::catalog::tests::the_table_covers_every_accepted_spelling": SLOW,
         "sema::body_failure_tests::": DLOPEN,
         "sema::chunked::tests::at_most_one_chunk_of_room_is_unused": SLOW,
         "sema::code_export::state::tests::expression_types_are_kept_only_when_compile_time_code_can_read_them": DLOPEN,

@@ -1,11 +1,8 @@
 //! One-line descriptions of each instruction.
-use super::decode::Kind;
-use crate::ir::{BinOp, Ty};
-use crate::sema::asm::mask::KOp;
-use crate::sema::asm::scalar::{Rep, StrOp, XOp};
-use crate::sema::asm::simd::{AesOp, B2, Conv, DupKind, FmaKind, GfOp, Sat, ShaOp, U1};
-use crate::sema::asm::vec::{Cvt, Lane, Shift, VOp};
-use crate::sema::asm::{Alu, BitTest, Cond, Op, ShiftKind};
+use super::sem::{
+    AesOp, Alu, B2, BitTest, Cond, Conv, Cvt, DupKind, Fence, FmaKind, GfOp, KOp, Lane, Logic, Op,
+    Rep, Sat, Sem, ShaOp, Shift, ShiftKind, StrOp, Ty, U1, VOp, XOp,
+};
 
 fn lanes(ty: Ty) -> &'static str {
     match ty {
@@ -15,7 +12,6 @@ fn lanes(ty: Ty) -> &'static str {
         Ty::I64 => "qwords",
         Ty::F32 => "single-precision floats",
         Ty::F64 => "double-precision floats",
-        _ => "elements",
     }
 }
 
@@ -58,7 +54,7 @@ fn condition(c: Cond) -> &'static str {
     }
 }
 
-pub(super) fn describe(name: &str, kind: Kind) -> String {
+pub(crate) fn describe(name: &str, kind: Sem) -> String {
     if let Some(base) = name.strip_prefix("lock_") {
         return format!(
             "Atomic with a memory destination: {}",
@@ -67,10 +63,10 @@ pub(super) fn describe(name: &str, kind: Kind) -> String {
     }
 
     match kind {
-        Kind::Core(op) => describe_core(name, op),
-        Kind::Scalar(op) => describe_scalar(name, op),
-        Kind::Mask(op, ty) => describe_mask(op, ty),
-        Kind::Vector(op) => describe_vector(name.strip_prefix('v').unwrap_or(name), op),
+        Sem::Core(op) => describe_core(name, op),
+        Sem::Scalar(op) => describe_scalar(name, op),
+        Sem::Mask(op, ty) => describe_mask(op, ty),
+        Sem::Vector(op) => describe_vector(name.strip_prefix('v').unwrap_or(name), op),
     }
 }
 
@@ -160,13 +156,11 @@ fn describe_core(name: &str, op: Op) -> String {
             );
         }
         Op::Nop => "Do nothing.",
-        Op::Fence(crate::ir::X86Fence::Load) => {
+        Op::Fence(Fence::Load) => {
             "Execute LFENCE: order loads and instruction execution; preserve flags."
         }
-        Op::Fence(crate::ir::X86Fence::Store) => "Execute SFENCE: order stores; preserve flags.",
-        Op::Fence(crate::ir::X86Fence::Full) => {
-            "Execute MFENCE: order loads and stores; preserve flags."
-        }
+        Op::Fence(Fence::Store) => "Execute SFENCE: order stores; preserve flags.",
+        Op::Fence(Fence::Full) => "Execute MFENCE: order loads and stores; preserve flags.",
         Op::Pause => "Spin-loop hint: lets the core relax while waiting.",
         Op::Int3 => "Breakpoint: stop in the debugger.",
         Op::SetCarry(Some(false)) => "Clear the carry flag.",
@@ -308,8 +302,8 @@ fn describe_mask(op: KOp, ty: Ty) -> String {
         KOp::Mov => format!(
             "Move {bits} mask bits between mask registers, general-purpose registers and memory."
         ),
-        KOp::Bin(BinOp::And) => format!("AND two {bits}-bit masks."),
-        KOp::Bin(BinOp::Or) => format!("OR two {bits}-bit masks."),
+        KOp::Bin(Logic::And) => format!("AND two {bits}-bit masks."),
+        KOp::Bin(Logic::Or) => format!("OR two {bits}-bit masks."),
         KOp::Bin(_) => format!("Exclusive OR two {bits}-bit masks."),
         KOp::AndNot => format!("AND the second {bits}-bit mask with the inverted first."),
         KOp::Xnor => format!("Exclusive NOR of two {bits}-bit masks."),

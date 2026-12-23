@@ -677,6 +677,7 @@ dependencies = [
  "jacket-config",
  "jaic",
  "jaic-codec",
+ "jaic-isa",
  "jaic-syntax",
  "rayon",
  "rustix",
@@ -816,6 +817,10 @@ version = "0.47.0"
 dependencies = [
  "jaic",
 ]
+
+[[package]]
+name = "jaic-isa"
+version = "0.47.0"
 
 [[package]]
 name = "jaic-llvm"

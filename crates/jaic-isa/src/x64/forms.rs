@@ -1,11 +1,5 @@
 //! Operand forms of each instruction.
-use super::decode::Kind;
-use crate::ir::Ty;
-use crate::sema::asm::mask::KOp;
-use crate::sema::asm::scalar::{Rep, StrOp, XOp};
-use crate::sema::asm::simd::{AesOp, Conv, GfOp, ShaOp};
-use crate::sema::asm::vec::VOp;
-use crate::sema::asm::{Alu, Op};
+use super::sem::{AesOp, Alu, Conv, GfOp, KOp, Op, Rep, Sem, ShaOp, StrOp, Ty, VOp, XOp};
 
 // Operand forms
 
@@ -30,9 +24,9 @@ fn binary(vex: bool, imm: bool) -> Vec<&'static str> {
     }
 }
 
-pub(super) fn forms(name: &str, kind: Kind, vex: bool) -> Vec<String> {
+pub(crate) fn forms(name: &str, kind: Sem, vex: bool) -> Vec<String> {
     let shapes: Vec<&str> = match kind {
-        Kind::Core(op) => match op {
+        Sem::Core(op) => match op {
             Op::Mov => vec!["dst: gpr/mem, src: gpr/mem/imm"],
             Op::Movzx | Op::Movsx => vec!["dst: gpr, src: gpr/mem"],
             Op::Movbe => vec!["dst: gpr/mem, src: gpr/mem"],
@@ -68,7 +62,7 @@ pub(super) fn forms(name: &str, kind: Kind, vex: bool) -> Vec<String> {
                 "rcx_out: gpr, r11_out: gpr, rax_inout: gpr, args: gpr...",
             ],
         },
-        Kind::Scalar(op) => match op {
+        Sem::Scalar(op) => match op {
             XOp::Div(_) => vec![
                 "hi: gpr, lo: gpr, divisor: gpr/mem",
                 "ax: gpr, divisor: gpr/mem",
@@ -107,7 +101,7 @@ pub(super) fn forms(name: &str, kind: Kind, vex: bool) -> Vec<String> {
             XOp::Xgetbv => vec!["d: gpr, a: gpr, c: gpr"],
             XOp::Rdpid => vec!["dst: gpr"],
         },
-        Kind::Mask(op, _) => match op {
+        Sem::Mask(op, _) => match op {
             KOp::Mov => vec!["dst: omr/gpr/mem, src: omr/gpr/mem"],
             KOp::Bin(_) | KOp::AndNot | KOp::Xnor | KOp::Add | KOp::Unpack => {
                 vec!["dst: omr, a: omr, b: omr"]
@@ -116,7 +110,7 @@ pub(super) fn forms(name: &str, kind: Kind, vex: bool) -> Vec<String> {
             KOp::ShiftLeft | KOp::ShiftRight => vec!["dst: omr, src: omr, imm"],
             KOp::Test | KOp::OrTest => vec!["a: omr, b: omr"],
         },
-        Kind::Vector(op) => vector_forms(op, vex),
+        Sem::Vector(op) => vector_forms(op, vex),
     };
 
     shapes

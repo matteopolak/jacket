@@ -111,10 +111,7 @@ use self::helpers::{
     resize, select, wide_mul,
 };
 pub(super) use self::model::AsmReg;
-use self::model::{
-    Alu, AsmArgs, AsmCtx, BitTest, Cond, Flags, Imm, Op, Opd, REG_CLASSES, ShiftKind, Site,
-    lookup_op,
-};
+use self::model::{Alu, AsmArgs, AsmCtx, Flags, Imm, Opd, REG_CLASSES, ShiftKind, Site};
 use super::lower::{FnCtx, Operand};
 use super::scope::{EntityKind, Found};
 use super::{Compiler, Result, ScopeId, Span, Value, err, ir};

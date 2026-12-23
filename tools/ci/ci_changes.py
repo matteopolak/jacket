@@ -187,7 +187,7 @@ INTEL = {"platform": "macos-x64", "runner": "macos-15-intel", "architecture": "x
 
 # On macOS the fast tier runs only the crates whose tests depend on the host: the compiler, its
 # backend and the test runner.
-HOST_CRATES = "package(jaic-cli) | package(jaic-llvm) | package(jaic-native) | package(jaic-backend) | package(jaic) | package(jaic-syntax) | package(jacket)"
+HOST_CRATES = "package(jaic-cli) | package(jaic-llvm) | package(jaic-native) | package(jaic-backend) | package(jaic) | package(jaic-syntax) | package(jaic-isa) | package(jacket)"
 # The WebAssembly target tests run node on whatever the host is and build the same modules everywhere,
 # so only the Linux x64 legs run them.
 NOT_WASM = "not test(wasm_target)"
@@ -488,6 +488,7 @@ NARROW = {
         "crates/structeq-derive/src/**",
         "crates/jaic/src/**",
         "crates/jaic-syntax/src/**",
+        "crates/jaic-isa/src/**",
         "tools/differential/**",
         "tools/native_libs/**",
         "corpus/**",
