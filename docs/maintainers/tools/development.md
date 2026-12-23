@@ -45,7 +45,7 @@ mod new_feature;
 
 ## Build slot
 
-Several agents and hooks building at once swap a 16 GiB machine. Heavy cargo jobs therefore take a machine-wide slot first: an `flock` on one of `slot-0` .. `slot-N-1` under `$XDG_CACHE_HOME/jacket/build-slots/` (default `~/.cache/jacket/build-slots/`), shared by every checkout and session. The default is 2 slots.
+Several agents and hooks building at once swap a 16 GiB machine. Heavy cargo jobs therefore take a machine-wide slot first: a file lock (`flock`, or `msvcrt.locking` on Windows) on one of `slot-0` .. `slot-N-1` under `$XDG_CACHE_HOME/jacket/build-slots/` (default `~/.cache/jacket/build-slots/`), shared by every checkout and session. The default is 2 slots.
 
 The pre-commit hook (only around its builds), `tools/dev/pre_push_clippy.py check` and `tools/dev/cargo-slot` take one. Use the wrapper for any build, test or lint:
 
@@ -56,7 +56,7 @@ tools/dev/cargo-slot clippy --all-targets --locked -- -D warnings
 
 CI sets `CARGO_BUILD_WARNINGS=deny`, so a compiler warning in our crates fails every CI build, Windows and wasm included. Set it locally to check a build the same way. Code for one platform goes in a private module with one `#[cfg]` (`#[cfg(unix)] mod sys { ... }`), not in items gated one by one.
 
-While every slot is held, a job prints one line, such as `waiting for a build slot (all 2 held by pid 123: build_slot.py run -- cargo build; ...)`, and waits with no time limit. The slot is released when the job exits, however it ends; the kernel drops the lock if the job is killed. `SIGTERM` and `SIGHUP` reach the wrapped command before the wrapper exits, so a slot is not freed while its job still runs. A job started inside a job that holds a slot (a hook run by `cargo-slot`) uses that slot instead of waiting for another, through `JACKET_BUILD_SLOT_HELD`.
+While every slot is held, a job prints one line, such as `waiting for a build slot (all 2 held by pid 123: build_slot.py run -- cargo build; ...)`, and waits with no time limit. The slot is released when the job exits, however it ends; the kernel drops the lock if the job is killed. `SIGTERM` and `SIGHUP` reach the wrapped command before the wrapper exits, so a slot is not freed while its job still runs. On Windows the command runs in a job object instead: it and every process it started end when the wrapper does. A job started inside a job that holds a slot (a hook run by `cargo-slot`) uses that slot instead of waiting for another, through `JACKET_BUILD_SLOT_HELD`.
 
 | Variable | Effect |
 | --- | --- |

@@ -5,14 +5,13 @@
 when it exits, including on Ctrl-C. `tools/dev/cargo-slot <cargo args>` is `run -- cargo <args>`.
 Python code takes a slot with `with slot():`. See docs/maintainers/tools/development.md#build-slot.
 
-A slot is an `flock` on one of `slot-0` .. `slot-<N-1>` under `<cache>/jacket/build-slots/`
+A slot is a file lock (`flock`, or `msvcrt.locking` on Windows) on one of `slot-0` .. `slot-<N-1>` under `<cache>/jacket/build-slots/`
 (`$XDG_CACHE_HOME`, else `~/.cache`). The kernel drops the lock when its holder dies, so a crashed
 job never leaves a slot taken. The holder writes its pid and command into the slot file, which is
 what a waiting job prints. Waiting has no timeout.
 """
 
 import contextlib
-import fcntl
 import os
 import signal
 import subprocess
@@ -20,11 +19,44 @@ import sys
 import time
 from pathlib import Path
 
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
+
 SLOTS = 2
 # Set for the children of a job that holds a slot, so a nested job (a hook run by a wrapped
 # command) does not wait for a second slot and deadlock when all of them are held.
 HELD = "JACKET_BUILD_SLOT_HELD"
 POLL_SECONDS = 0.5
+
+
+if sys.platform == "win32":
+    import msvcrt
+
+    from bench.winjob import Job
+
+    # Windows locks are mandatory: the locked byte lies past the holder text, which a waiting job reads.
+    LOCK_OFFSET = 1 << 30
+
+    def lock(handle) -> None:
+        """Locks `handle`'s slot until it is closed; raises OSError when another job holds it."""
+        handle.seek(LOCK_OFFSET)
+        msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
+
+    def tie(child: subprocess.Popen):
+        """Ends `child` and what it starts when this process ends, so a slot is never freed while its job runs.
+        The job lives as long as the returned object."""
+        job = Job()
+        job.assign(int(child._handle))
+        return job
+else:
+    import fcntl
+
+    def lock(handle) -> None:
+        """Locks `handle`'s slot until it is closed; raises OSError when another job holds it."""
+        fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+
+    def tie(child: subprocess.Popen):
+        """Nothing to hold: `run` passes the signals that end it on to `child`."""
+        return None
 
 
 class SlotBusy(Exception):
@@ -68,7 +100,7 @@ def try_take(directory: Path, count: int, who: str):
     for index in range(count):
         handle = open(directory / f"slot-{index}", "a+", encoding="utf-8")
         try:
-            fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            lock(handle)
         except OSError:
             handle.close()
             continue
@@ -115,14 +147,17 @@ def run(command: list[str]) -> int:
     """Runs `command` in a build slot and returns its exit status (128 + signal when killed).
 
     Ctrl-C reaches the command itself, since the terminal signals the whole foreground group;
-    SIGTERM and SIGHUP are passed on, so the slot is never freed while its job still runs.
+    SIGTERM and SIGHUP are passed on, so the slot is never freed while its job still runs. Windows ends a
+    process without telling it, so there the command is in a job object that ends with this process.
     """
     with slot():
         try:
             child = subprocess.Popen(command)
         except FileNotFoundError:
             raise SystemExit(f"build-slot: {command[0]}: command not found")
-        for number in (signal.SIGTERM, signal.SIGHUP):
+        _tied = tie(child)
+        # Windows has no SIGHUP.
+        for number in filter(None, (signal.SIGTERM, getattr(signal, "SIGHUP", None))):
             signal.signal(number, lambda received, _frame: child.send_signal(received))
         while True:
             try:

@@ -61,6 +61,7 @@ class SlotTests(unittest.TestCase):
         self.assertIn("sleep 30", err)
         self.assertIn("pid ", err)
 
+    @unittest.skipIf(sys.platform == "win32", "signals a POSIX process group")
     def test_interrupt_releases_the_slot(self):
         import signal
         holder = self.spawn("sleep", "30")
