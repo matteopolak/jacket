@@ -215,14 +215,24 @@ impl Compiler {
 
     /// Whether the declarations `stmts` that come in place of the entities `found` are ones an
     /// edit in place can make: names, operators, types, polymorphic procedures and `main` are
-    /// what a check of the whole program decides the order or the reach of.
+    /// what a check of the whole program decides the order or the reach of. `text` is what
+    /// `stmts` were read from, which the compile does not have yet.
     pub(super) fn ide_check_arrivals(
         &self,
         origin: FileId,
         found: &[EntityId],
         shadowed: &[Arc<ast::Decl>],
         stmts: &[ast::Stmt],
+        text: &str,
     ) -> Result<(), DeclarationRefused> {
+        if self
+            .ed
+            .facts()
+            .is_some_and(|facts| facts.untracked_duplicates)
+        {
+            return Err(DeclarationRefused::Duplicate);
+        }
+
         // A name taken twice is settled by the edit, between declarations of one name each.
         if let Some(scopes) = self.ide_declaring_scopes(origin) {
             let mut seen: HashSet<crate::intern::Sym> = HashSet::default();
@@ -348,29 +358,23 @@ impl Compiler {
         }
 
         // The entry point's signature is checked once, at the end of a check of the program.
-        let header_text = |decl: &ast::Decl| match decl.value.get_parsed().map(|v| &v.kind) {
-            Some(ast::ExprKind::Proc(lit)) => Some(
-                self.src
-                    .sources
-                    .snippet(lit.header.span)
-                    .split_whitespace()
-                    .collect::<Vec<_>>()
-                    .join(" "),
-            ),
+        let header = |decl: &ast::Decl| match decl.value.get_parsed().map(|v| &v.kind) {
+            Some(ast::ExprKind::Proc(lit)) => Some(lit.header.span),
             _ => None,
         };
         let main_header = |decls: Vec<&ast::Decl>| {
             decls
                 .into_iter()
                 .find(|d| d.names.iter().any(|n| is_main(n.name.as_str())))
-                .and_then(header_text)
+                .and_then(header)
         };
+        let words = |header: &str| header.split_whitespace().collect::<Vec<_>>().join(" ");
+        let old_main = main_header(old_decls.iter().map(|d| &**d).collect())
+            .map(|at| words(self.src.sources.snippet(at)));
+        let new_main = main_header(new_decls.clone())
+            .map(|at| words(&text[at.start as usize..at.end as usize]));
 
-        if had_main != has_main
-            || !main_is_proc
-            || main_header(old_decls.iter().map(|d| &**d).collect())
-                != main_header(new_decls.clone())
-        {
+        if had_main != has_main || !main_is_proc || old_main != new_main {
             return Err(DeclarationRefused::EntryPoint);
         }
 

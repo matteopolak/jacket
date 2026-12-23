@@ -201,6 +201,7 @@ impl IdeFacts {
             parse_errors: _,
             shadowed: _,
             untracked_duplicates: _,
+            half_edited: _,
             enum_decls: _,
             inferred_expected: _,
             // Numbering, and what only the check that is running reads.
@@ -416,6 +417,7 @@ impl IdeFacts {
             last_using_member: _,
             probed_by: _,
             untracked_duplicates: _,
+            half_edited: _,
             // Held only while a body is checked (`forget_values`).
             assigned: _,
             // Handed to the caller as taken back by the edit that collected them.

@@ -54,6 +54,9 @@ pub struct DeclarationEdit {
 }
 
 /// Why an edit could not be made in place; the caller checks the whole program instead.
+///
+/// The compile is as it was unless `Compiler::ide_half_edited`, which a refusal found once the
+/// edit was under way leaves set, whatever its reason.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum DeclarationRefused {
     /// The compile records no editor facts, or the file is not one of its files.
@@ -71,18 +74,17 @@ pub enum DeclarationRefused {
     /// declaration in place of the old.
     SharedTree,
     /// Checking again what the edit touched asked for compile-time code to run, which a finished
-    /// compile cannot do: the compile has taken in part of the edit and answers for neither text.
+    /// compile cannot do.
     NeedsCompileTime,
     /// Compile-time code of the compile could have run a procedure the edit takes away or
     /// replaces, so what it did came from the old text. Nothing changed.
     RanAtCompileTime,
     /// As `RanAtCompileTime`, for a body the edit checks again or a declaration it makes again,
-    /// found once the edit was under way: the compile has changed and answers for neither text.
+    /// found once the edit was under way.
     DependentRanAtCompileTime,
     /// A procedure the edit declares has a signature that does not resolve (a parameter of a
     /// type that is not there). What a check of the whole program leaves of such a procedure
-    /// (its hover, the colors of its body) is not what an edit in place leaves. The compile has
-    /// changed.
+    /// (its hover, the colors of its body) is not what an edit in place leaves.
     Unresolved,
     /// A name is taken twice by something other than two declarations of one name each (an
     /// `#import`'s name, `a, b :: ...`, a declaration of a file the editor does not have open):
@@ -103,7 +105,7 @@ pub enum DeclarationRefused {
     EntryPoint,
     /// A procedure of a file the editor checks whole has a signature that did not resolve, and
     /// its header names a name the edit changes, but the declaration that made it cannot be made
-    /// again (it is not written in a file of the compile). The compile may have changed.
+    /// again (it is not written in a file of the compile).
     FailedBodies,
     /// The declaration that comes runs compile-time code or loads source: a fresh check of the
     /// program is the one that does that.
@@ -117,26 +119,11 @@ pub enum DeclarationRefused {
     /// What a check made once as the program loaded read (a static `#if`, an `#import`'s
     /// arguments, a `using`, a top-level `#run`, the types of the `Context`'s `#add_context`
     /// members) is a name the edit made again: that check is not made again by an edit, so its
-    /// facts would name the declaration that went. The compile has changed.
+    /// facts would name the declaration that went.
     ReadByDirective,
     /// The edit changes which instances of a generic struct are in use: it is described by them,
     /// or sketched when it has none, and an edit does neither again.
     Instances,
-}
-
-impl DeclarationRefused {
-    /// Whether the compile was changed before the edit was refused, so it can no longer be kept.
-    pub fn changed_compile(self) -> bool {
-        matches!(
-            self,
-            Self::NeedsCompileTime
-                | Self::DependentRanAtCompileTime
-                | Self::Unresolved
-                | Self::FailedBodies
-                | Self::ReadByDirective
-                | Self::Instances
-        )
-    }
 }
 
 /// Where what a declaration brings is noted.
@@ -210,8 +197,28 @@ impl Compiler {
         self.ct.executions > 0
     }
 
+    /// Whether a refused edit of declarations had already changed the compile, which then
+    /// answers for neither text: the caller drops it.
+    ///
+    /// ```ignore
+    /// if compiler.ide_edit_declarations(&edits).is_err() && compiler.ide_half_edited() {
+    ///     drop(compiler);
+    /// }
+    /// ```
+    pub fn ide_half_edited(&self) -> bool {
+        self.ed.facts().is_some_and(|facts| facts.half_edited)
+    }
+
+    /// Records whether an edit of declarations is under way: set as the compile starts to
+    /// change, cleared when the edit is made whole.
+    fn ide_set_half_edited(&mut self, under_way: bool) {
+        if let Some(facts) = self.ed.facts_mut() {
+            facts.half_edited = under_way;
+        }
+    }
+
     /// Applies `edits` to the finished compile and checks again the bodies that looked up a name
-    /// they touched. An edit that is refused changes nothing, nor do the ones after it.
+    /// they touched. A refused edit changes nothing unless `ide_half_edited`.
     pub fn ide_edit_declarations(
         &mut self,
         edits: &[DeclarationEdit],
@@ -267,6 +274,8 @@ impl Compiler {
         let mut edits = edits.to_vec();
         let mut at = 0;
         let mut discovered = 0;
+
+        self.ide_set_half_edited(true);
 
         while at < edits.len() {
             let edit = edits[at].clone();
@@ -564,6 +573,8 @@ impl Compiler {
 
         // A caller takes every declaration edit to reach beyond the declarations.
         let _ = self.ide_note_never_returns();
+
+        self.ide_set_half_edited(false);
 
         Ok(out)
     }
@@ -1061,7 +1072,8 @@ impl Compiler {
             (first_line, last_line),
             range.start,
         );
-        let segment = self.src.sources.add_file(source);
+        // The segment the new text is read as, added only once nothing more can refuse it.
+        let segment = FileId(self.src.sources.len() as u32);
         let recovered::Arrivals {
             stmts,
             errors: syntax_errors,
@@ -1085,7 +1097,7 @@ impl Compiler {
             return Err(DeclarationRefused::NotADeclaration);
         }
 
-        self.ide_check_arrivals(origin, &found, &shadowed, &stmts)?;
+        self.ide_check_arrivals(origin, &found, &shadowed, &stmts, text)?;
 
         if super::replace::declares_a_type_in_a_body(&stmts) {
             return Err(DeclarationRefused::Type);
@@ -1117,6 +1129,11 @@ impl Compiler {
 
         let lines = text[range.clone()].matches('\n').count() as u32 + 1;
 
+        self.ide_set_half_edited(true);
+
+        let added = self.src.sources.add_file(source);
+
+        debug_assert_eq!(added, segment);
         self.src
             .sources
             .replace_lines(file, first_line, last_line, lines);

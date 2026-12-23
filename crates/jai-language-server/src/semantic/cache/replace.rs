@@ -213,7 +213,7 @@ impl Cache {
             // A refused edit changes nothing, unless the compile took in part of it: then it
             // answers for neither text.
             Err(refused) => {
-                if refused.changed_compile() {
+                if entry.compiler.ide_half_edited() {
                     self.entries.remove(at);
                 }
 

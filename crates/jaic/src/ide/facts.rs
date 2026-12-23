@@ -345,6 +345,9 @@ pub struct IdeFacts {
     /// A name is taken twice in a way `shadowed` does not hold, so which declaration an edit
     /// leaves in the scope is not known.
     pub(crate) untracked_duplicates: bool,
+    /// An edit of declarations started to change the compile and has not finished
+    /// (`Compiler::ide_half_edited`).
+    pub(crate) half_edited: bool,
     /// Where each enum member's name is declared.
     pub(crate) enum_decls: HashMap<(crate::types::EnumId, Sym), Span>,
     /// The types an inferred member (`.NAME`) of the recorded files was expected to have, by

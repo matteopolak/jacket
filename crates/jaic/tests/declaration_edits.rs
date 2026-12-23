@@ -288,8 +288,18 @@ impl Program {
         text: &str,
         start: &str,
     ) -> Result<DeclarationsEdited, DeclarationRefused> {
+        self.rewrite_as(text, start, start)
+    }
+
+    /// `rewrite` where the new line begins with `now`, not with the old line's `start`.
+    fn rewrite_as(
+        &mut self,
+        text: &str,
+        start: &str,
+        now: &str,
+    ) -> Result<DeclarationsEdited, DeclarationRefused> {
         let span = self.declaration_span(start);
-        let at = text.find(start).unwrap();
+        let at = text.find(now).unwrap();
         let end = at + text[at..].find('\n').unwrap();
         let text: Arc<str> = text.into();
 
@@ -538,4 +548,37 @@ fn checking_a_body_again_does_not_grow_the_log_of_outer_names() {
             "edit {version}"
         );
     }
+}
+
+const POLYMORPHIC: &str = "\
+Count :: 4;
+Box :: struct (T: Type) { data: [Count] T; }
+main :: () { b: Box(int); b.data[0] = 1; }
+";
+
+/// An edit refused once the compile has changed says so, so the caller drops the compile. Two
+/// procedures that cannot be told apart are found only after the new one is declared.
+#[test]
+fn a_refusal_after_the_edit_was_made_says_the_compile_changed() {
+    let mut program = Program::new(PROGRAM);
+    let text = PROGRAM.replace(
+        "g :: () -> s64 { return 1; }",
+        "f :: (b: s64) -> s64 { return 1; }",
+    );
+    let refused = program.rewrite_as(&text, "g :: ", "f :: (b").err().unwrap();
+
+    assert!(program.compiler.ide_half_edited(), "{refused:?}");
+}
+
+/// A polymorphic struct that comes or goes is refused before the compile takes the new text in.
+#[test]
+fn replacing_a_polymorphic_struct_takes_nothing_in() {
+    let mut program = Program::new(POLYMORPHIC);
+    let text = POLYMORPHIC.replace("data: [Count] T;", "data: [Count] T; n: int;");
+    let sources = program.compiler.src.sources.len();
+    let refused = program.rewrite(&text, "Box :: ").err().unwrap();
+
+    assert_eq!(refused, DeclarationRefused::Type);
+    assert!(!program.compiler.ide_half_edited());
+    assert_eq!(program.compiler.src.sources.len(), sources);
 }
