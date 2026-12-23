@@ -1,65 +1,81 @@
-jaic Runtime Library Exception
+Jacket License Exception
 
-This exception is an additional permission under section 7 of the GNU Affero
-General Public License, version 3 ("AGPLv3"). It applies to the files in the
-`stdlib/` directory of this repository (the "Runtime
-Library"), and to any copy of them that is distributed together with jaic.
-Section 5 is a separate permission for the files of documentation sites.
+Jacket is licensed under the GNU Affero General Public License, version 3 or
+(at your option) any later version ("AGPL"). The text is in LICENSE. The
+copyright holders of Jacket also grant you the permissions below. They are
+additional permissions under section 7 of version 3 of the AGPL.
 
-1. Definitions
+0. Definitions
 
-   "Compiler" means jaic, or any other program that compiles, interprets or
-   otherwise processes Jai source code and that includes or is distributed
-   with the Runtime Library.
+   "Jacket" means the programs in this repository, among them the compiler
+   jaic, the language server, the linter, the formatter and the jacket
+   command (the "Tools"), and the Runtime Library.
 
-   "Target Program" means any program, library or other output produced,
-   in whole or in part, by running the Compiler on source code, including
-   code that the Compiler ran at compile time and whose results became part
-   of that output.
+   The "Runtime Library" is the contents of the stdlib/ directory, and any
+   copy or modified version of them.
 
-   "Independent Code" means source code written by you or by third parties
-   that is not itself the Runtime Library or a modified version of it.
+   "Support Files" are the files and fragments of code, other than the
+   Runtime Library, that a Tool places in what it makes for you as part of
+   its normal work. Examples are the page, scripts and host code of a program
+   built for the web, startup and coverage code linked into a program,
+   descriptions for debuggers, package manifests, and the files of a new
+   project. The Tools themselves, in any form, are not Support Files.
 
-2. Permission
+   A "Program" is anything made by running a Tool, or another compiler of the
+   same language, on source code. Examples are an executable, a library, an
+   object file, a package, a web page with its scripts, generated source
+   code, and the result of code run at compile time. The source of a project
+   you started with the jacket command is a Program too. A copy or a modified
+   version of a Tool is not.
 
-   You may combine the Runtime Library, unmodified or modified, with
-   Independent Code by compiling them together, importing, loading or
-   linking them, or inlining or generating code from the Runtime Library,
-   and you may convey the resulting Target Program under terms of your
-   choice, consistent with the licenses of the Independent Code. The parts
-   of a Target Program that come from the Runtime Library are not, by that
-   inclusion alone, subject to the requirements of the AGPLv3 when you
-   convey the Target Program or let users interact with it over a network.
+   A "Documentation Site" is a site made by the `jacket doc` command. "Site
+   Files" are the files that command places in every such site: the browser
+   builds of the compiler and the formatter, and the site's scripts, styles,
+   icons and page templates.
 
-3. What this exception does not cover
+1. Programs
 
-   Except as section 5 permits for documentation sites, this exception does
-   not apply to the Compiler itself, to the language
-   server, the formatter or other tools in this repository, or to the
-   Runtime Library distributed on its own as source. Modified versions of
-   those remain under the AGPLv3: if you distribute them, or let users
-   interact with a modified Compiler over a network, you must offer their
-   source under the AGPLv3 and keep the existing copyright notices.
+   You may combine the Runtime Library and Support Files, modified or not,
+   with other code to make a Program. This includes compiling, linking,
+   importing, inlining, copying and generating code from them. You may use,
+   copy and convey the Program under terms of your choice, if they are
+   consistent with the licenses of the other code. The Runtime Library and
+   Support Files in a Program do not make the AGPL apply to the Program, and
+   you need not meet the AGPL's requirements for them as parts of it,
+   including those of section 13 on use over a network.
 
-4. Modified Runtime Libraries
+2. Documentation Sites
 
-   If you modify the Runtime Library and distribute the modified Runtime
-   Library as source, you may keep this exception for your modifications or
-   remove it. Target Programs you compile with a modified Runtime Library
-   receive this permission either way.
-
-5. Documentation sites
-
-   "Site Files" means the files that `jacket doc` puts in every site it
-   makes: the browser build of jaic and of the formatter, and the site's
-   scripts, styles, icons and page templates.
-
-   You may publish and distribute Site Files as part of a site made by
-   `jacket doc`, and let people use them there, without meeting the
-   requirements of the AGPLv3 for them. The site's own content, such as your
+   You may publish, copy and convey Site Files as part of a Documentation
+   Site, and let people use them there, without meeting the AGPL's
+   requirements for them. The site's own content, such as your
    documentation, code and examples, stays under terms of your choice.
 
-   This permission covers Site Files as Jacket released them. If you modify
-   the browser build, the AGPLv3 applies to your modified version. It does
-   not cover the files used apart from such a site, and notices that
-   third-party code requires must stay with the files.
+   This permission covers Site Files as the Jacket project released them,
+   including the values and settings that `jacket doc` writes into them. The
+   AGPL applies to a browser build you have modified.
+
+3. What stays under the AGPL
+
+   This exception does not cover:
+
+   - a Tool, modified or not, except a browser build in a Documentation Site
+     under section 2;
+   - Site Files used apart from a Documentation Site;
+   - the Runtime Library or Support Files conveyed on their own and not as
+     part of a Program. The Runtime Library is also available under other
+     licenses, listed in stdlib/LICENSE.md.
+
+4. Modified versions of Jacket
+
+   If you convey a modified version of Jacket, you may extend this exception
+   to your version, but you do not have to. If you do not, remove this
+   exception from your version. A Program you make with a modified Runtime
+   Library or modified Support Files has the permission of section 1 either
+   way.
+
+5. Third-party material
+
+   Some files in Jacket come from other projects and have their own licenses.
+   This exception does not change those licenses. Notices they require must
+   stay with the files, in Programs and Documentation Sites too.

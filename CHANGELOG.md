@@ -91,7 +91,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 
 #### Tools and editors
 
-- Sites made with `jacket doc` can be published under any license: `LICENSE-EXCEPTION` now covers the browser compiler inside them.
+- `LICENSE-EXCEPTION` now covers sites made with `jacket doc` and the page and scripts of web builds: any license works.
 - Generating bindings uses the machine's libclang and says how to install a missing one.
 - The language server rechecks less after an edit, a paste, an undo or a half-typed declaration.
 - Tools built from a checkout find its `stdlib/` without `JAIC_STDLIB`.
