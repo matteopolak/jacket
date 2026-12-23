@@ -1,6 +1,6 @@
 import argparse
 import unittest
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 
 import measure
 
@@ -16,6 +16,9 @@ class PathTests(unittest.TestCase):
             self.assertEqual(Path(getattr(arguments, name)), Path.cwd() / getattr(arguments, name), name)
             self.assertTrue(Path(getattr(arguments, name)).is_absolute(), name)
         self.assertIsNone(arguments.protoc_path)
+
+    def test_a_windows_path_is_written_with_forward_slashes_since_a_backslash_starts_an_escape(self):
+        self.assertEqual(measure.jai_string(PureWindowsPath(r"D:\a\jacket\corpus")), '"D:/a/jacket/corpus"')
 
 
 if __name__ == "__main__":

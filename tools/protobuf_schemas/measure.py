@@ -37,7 +37,7 @@ TIMEOUT = 900
 
 PROGRAM = """#import "Basic";
 Proto :: #import "Extensions/Protobuf";
-Api :: #import "Extensions/Protobuf/Schema"(%SOURCE%, IMPORT_PATHS = "%IMPORTS%"%PARAMS%);
+Api :: #import "Extensions/Protobuf/Schema"(%SOURCE%, IMPORT_PATHS = %IMPORTS%%PARAMS%);
 
 round_trip :: ($T: Type, name: string) {
     value: T;
@@ -58,6 +58,11 @@ main :: () {
     print("OK\\n");
 }
 """
+
+
+def jai_string(path) -> str:
+    """`path` as a Jai string literal; forward slashes, since a backslash starts an escape."""
+    return json.dumps(str(path).replace("\\", "/"))
 
 
 @contextlib.contextmanager
@@ -102,15 +107,15 @@ def measure_variant(variant: dict, arguments, cache: Path, out: Path) -> dict:
         roots.append(cache / "descriptor")
     imports = ";".join(str(p.resolve()) for p in roots)
     if "dir" in variant:
-        source = f'DIR = "{set_root / variant["dir"]}"'
+        source = f'DIR = {jai_string(set_root / variant["dir"])}'
         probe_source = ["--dir", str(set_root / variant["dir"])]
     else:
-        source = f'PATH = "{set_root / variant["path"]}"'
+        source = f'PATH = {jai_string(set_root / variant["path"])}'
         probe_source = ["--path", str(set_root / variant["path"])]
     body = "\n".join(f'    round_trip(Api.{t}, "{t}");' for t in variant["types"])
     program = work / "prog.jai"
     program.write_text(
-        PROGRAM.replace("%SOURCE%", source).replace("%IMPORTS%", imports).replace("%PARAMS%", arguments.params).replace("%BODY%", body), encoding="utf-8"
+        PROGRAM.replace("%SOURCE%", source).replace("%IMPORTS%", jai_string(imports)).replace("%PARAMS%", arguments.params).replace("%BODY%", body), encoding="utf-8"
     )
     jaic = arguments.jaic
     threads = ["-threads", str(arguments.threads)]

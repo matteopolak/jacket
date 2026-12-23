@@ -5,7 +5,6 @@ writes only to the variant's scratch folder), never directly.
 """
 from __future__ import annotations
 
-import json
 import re
 import subprocess
 import time
@@ -16,7 +15,7 @@ import measure
 HERE = Path(__file__).resolve().parent
 JAI_PROTOBUF = HERE.parents[1] / "corpus" / "upstream" / "segcore--jai-protobuf"
 
-GEN_JP = """#import,dir "%LIB%";
+GEN_JP = """#import,dir %LIB%;
 #import "Basic";
 #import "File";
 
@@ -27,12 +26,12 @@ main :: () {
     start := current_time_monotonic();
     code, failed := generate_jai(..files, dirs);
     ms := to_float64_seconds(current_time_monotonic() - start) * 1000.0;
-    write_entire_file("%OUT%", code);
+    write_entire_file(%OUT%, code);
     print("gen_ms=% bytes=% failed=%\\n", ms, code.count, failed.count);
 }
 """
 
-PROG_JP = """#import,dir "%LIB%";
+PROG_JP = """#import,dir %LIB%;
 #import "Basic";
 
 gen :: () -> string {
@@ -142,16 +141,16 @@ def measure_jai_protobuf(variant: dict, arguments, cache: Path, work: Path) -> d
     dirs = [str(set_root), str(cache / "descriptor"), arguments.protobuf_src]
 
     def quote(items):
-        return ", ".join(json.dumps(i) for i in items)
+        return ", ".join(map(measure.jai_string, items))
 
     jp = work / "jp"
     jp.mkdir(parents=True, exist_ok=True)
     out = jp / "generated.jai"
-    (jp / "gen.jai").write_text(GEN_JP.replace("%LIB%", str(JAI_PROTOBUF)).replace("%FILES%", quote(files))
-                                .replace("%DIRS%", quote(dirs)).replace("%OUT%", str(out)), encoding="utf-8")
+    (jp / "gen.jai").write_text(GEN_JP.replace("%LIB%", measure.jai_string(JAI_PROTOBUF)).replace("%FILES%", quote(files))
+                                .replace("%DIRS%", quote(dirs)).replace("%OUT%", measure.jai_string(out)), encoding="utf-8")
     # The library puts each package in a namespace struct, so the dotted proto name works as written.
     body = "\n".join(f"    value_{i}: {t};" for i, t in enumerate(variant["types"]))
-    (jp / "prog.jai").write_text(PROG_JP.replace("%LIB%", str(JAI_PROTOBUF)).replace("%FILES%", quote(files))
+    (jp / "prog.jai").write_text(PROG_JP.replace("%LIB%", measure.jai_string(JAI_PROTOBUF)).replace("%FILES%", quote(files))
                                  .replace("%DIRS%", quote(dirs)).replace("%BODY%", body), encoding="utf-8")
     wrap, env = sandboxed(arguments, jp, [JAI_PROTOBUF, set_root, cache / "descriptor", Path(arguments.protobuf_src)])
     jaic = arguments.jaic
