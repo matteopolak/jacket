@@ -1,89 +1,65 @@
 # The language server, `jailsp`
 
-`jailsp` is the Jai language server. Any editor that speaks the Language Server Protocol can use it, and the [VS Code](vscode-extension.md), [Neovim](neovim-plugin.md), [Emacs](emacs.md), [Zed](zed-extension.md) and [Helix](other-editors.md) pages show how to connect each one. The same server runs in the browser [playground](../tools/playground.md).
+`jailsp` is the Jai language server, and any editor that speaks the Language Server Protocol can use it. There are pages for [VS Code](vscode-extension.md), [Neovim](neovim-plugin.md), [Emacs](emacs.md), [Zed](zed-extension.md) and [Helix and others](other-editors.md), and the [playground](../tools/playground.md) runs the same server in a browser. Start it with `jailsp` or `jacket lsp`, and it talks over standard input and output.
 
-Start it with `jacket lsp` or by running `jailsp`; it talks to the editor over standard input and output.
+It compiles your project with `jaic`, so what it shows you is what the compiler understood. While the text doesn't parse, whatever needs only the syntax carries on: syntax errors, highlighting, the outline, folding and links on `#import` and `#load`.
 
-## What it does
+## Feature list
 
-`jailsp` compiles the open project with `jaic`, so what it shows is what the compiler understood. While the text does not parse, the features that need only syntax keep working: syntax errors, highlighting, outline, folding and `#import` and `#load` links.
+Diagnostics are the compiler's errors and warnings, with their notes and suggested fixes, together with the findings of [`jailint`](../tools/jailint.md). Unreachable code is faded. An `#if OS == ...` branch that your target skips is checked too, by compiling for the other targets.
 
-- **Diagnostics.** Compiler errors and warnings with their notes and suggested fixes, plus [`jailint`](../tools/jailint.md) findings. Unreachable code is faded.
-- **Completion.** Names in scope and members of a value, ranked by how well their type fits. Accepting a name from a module you have not imported adds the `#import` for you. Call snippets and postfix snippets (`.if`, `.not`, `.ref`) work in clients that support snippets.
-- **Hover and signature help.** Types, doc comments written in Markdown ([doc comments](../tools/doc-comments.md)), the scope a declaration lives in, and the parameter you are typing.
-- **Navigation.** Go to definition, declaration and implementation, find references, and call and type hierarchies.
-- **Rename.** Renames a declaration and every use of it in your project. It refuses declarations outside the project's files.
-- **Inlay hints.** Inferred types of variables and constants, argument names, `#run` results, closing-brace names for long procedures, and the names and types of loop values.
-- **Semantic highlighting.** Colors that depend on what a name refers to, including format strings in `print` calls.
-- **Code actions.** Quick fixes from the compiler and from lint rules, *Add missing cases* and *Add missing fields* with tab stops, and `source.fixAll.jailint` to apply every safe fix at once. The compiler offers a fix where one edit is clear:
-  - a misspelled name, member, named argument, module or `#load` path, when one name is close;
-  - a missing `#import`, `;` or closing `}`;
-  - `and` or `or` for `&&` or `||`, `=` for `==` in a condition, and `x += 1` for `x++`;
-  - a statement after `push_context` put in braces, `#place a;` as `#overlay(a)`, and the older spellings of `#library`, `.*` and `#type`;
-  - a cast, or a value that does not fit its type.
+Completion offers the names in scope and the members of a value, ranked by how well their type fits where you are. It also offers names from modules you haven't imported and adds the `#import` when you accept one, and in clients with snippet support there are call snippets and postfix ones such as `.if`, `.not` and `.ref`. Hover and signature help show types, [doc comments](../tools/doc-comments.md) written in Markdown, the scope a declaration lives in and which parameter you're typing.
 
-  Lint rules with a fix include the unused ones: *Delete* or *Export* an unused private declaration, remove an unused variable, parameter, import, note or suppression. A fix that changes what the program means is offered but never preferred.
-- **Code lenses.** *Run test* and *Debug test* above `@test` procedures in any file, beside the code they test or in `tests/`, and *Run* and *Debug* above a program's `main`.
-- **Formatting.** Whole file, a range, or as you type, through [`jaifmt`](../tools/jaifmt.md) with the project's `[format]` settings.
-- **Linked editing.** Edits a local variable, parameter or loop name together with its uses.
-- **Expansions.** The `jai.showExpansion` command shows what an `#insert`, `#run` or macro produced. A lens above each `#insert` offers `jai.showExpansion` (*Show generated code*) and `jai.showExpansionBeside`, or says the compile has not made the text yet. The text of an `#insert` is the document as generated, at the address the compile-time debugger names it by.
-- **`jacket.toml`.** Completion, hover and checks for the project file ([details](jacket-toml-in-the-editor.md)).
+For getting around there's go to definition, declaration and implementation, find references, and call and type hierarchies. Rename changes a declaration and every use of it in your project, and refuses anything declared outside the project's files. Linked editing changes a local, a parameter or a loop name along with its uses.
 
-Code in an `#if OS == ...` branch that the current target skips is checked by compiling for the other targets.
+Inlay hints show inferred types, argument names, the results of `#run`, the names and types of loop values and, after the closing brace of a long procedure, its name. Semantic highlighting colours a name by what it refers to, format strings in `print` calls included.
 
-## What it needs
+Code actions include the fixes from the compiler and the lint rules, *Add missing cases* and *Add missing fields* with tab stops, and `source.fixAll.jailint` to apply every safe fix at once. The compiler offers a fix when a single edit is clearly right: a misspelled name, member, named argument or module path with one close match, a missing `#import`, `;` or `}`, `and` or `or` for `&&` or `||`, `=` for `==` in a condition, `x++` for `x += 1`, braces for the statement after a `push_context`, `#place a;` rewritten as `#overlay(a)`, a misspelled `#load` path, the older spellings of `#library`, `.*` and `#type`, or `,trunc` or `,force` on a cast. A lint fix can delete or export an unused private declaration and remove an unused variable, parameter, import, note or suppression. A fix that would change what the program means is offered but never marked as preferred.
 
-- The project is the nearest folder above the open file with a [`jacket.toml`](../tools/jacket.md#jackettoml). Its `[project]` table names the entry file and extra module folders. Without `entry`, `jailsp` looks for `build.jai`, `first.jai`, `main.jai` or `src/main.jai`.
-- In a folder with no `jacket.toml`, a `build.jai`, `first.jai` or `main.jai` in any subfolder is the entry of its own program, unless another entry loads it. `.git`, `target` and `node_modules` are not searched.
-- A folder below the workspace whose `jacket.toml` has a `[project]` table is a program of its own, found when the workspace opens, not when one of its files does.
-- A file in a module folder (one with a `module.jai`) belongs to the program that imports the module, by name or with `#import,dir`, so it sees what that program gives it. Of several programs that import it, the smallest answers. A module file no program imports is checked as its module alone, and any other file no program reaches is checked on its own, so both still know the builtin types.
-- Changes to `jacket.toml` take effect when you save, not while you type (saved configuration).
-- Compile-time code in your project runs under a step budget and a time limit, so a looping `#run` stops at its own line ([limits](../tools/compile-time-limits.md)). In an [untrusted workspace](workspace-trust.md) it does not run at all.
+Above a `@test` procedure there are *Run test* and *Debug test* lenses, and above a program's `main`, *Run* and *Debug*. Above each `#insert` is a lens that shows the code it generated (`jai.showExpansion`, or `jai.showExpansionBeside` to open it alongside), and the same command shows what a `#run` or a macro produced. Formatting a file, a range or as you type goes through [`jaifmt`](../tools/jaifmt.md) with the project's `[format]` settings. In `jacket.toml` there are [checks, completion and hover](jacket-toml-in-the-editor.md).
+
+## Finding your project
+
+The project is the nearest folder above the open file with a [`jacket.toml`](../tools/jacket.md#jackettoml), whose `[project]` table names the entry file and any extra module folders. Without an `entry`, the server looks for `build.jai`, `first.jai`, `main.jai` or `src/main.jai`. In a folder with no `jacket.toml` at all, every `build.jai`, `first.jai` or `main.jai` in a subfolder is the entry of its own program unless another entry loads it (`.git`, `target` and `node_modules` aren't searched). In any workspace, a subfolder whose own `jacket.toml` has a `[project]` table is a separate program, found as soon as the workspace opens.
+
+A file in a module folder, one with a `module.jai`, is checked as part of a program that imports it, so it sees what that program gives it, and when several do, the smallest one answers. A module no program imports is checked by itself, as is any other file that no program reaches, and both still know the built-in types. Edits to `jacket.toml` take effect when you save.
+
+Your project's compile-time code runs under a step budget and a time limit, so a `#run` that loops forever stops with an error on its own line ([limits](../tools/compile-time-limits.md)). In an [untrusted workspace](workspace-trust.md) it doesn't run at all.
 
 ## Settings
 
-The server reads these settings. Each editor page shows where to set them.
+Each editor's page says where to set these.
 
-| Setting | Default | Meaning |
+| Setting | Default | What it sets |
 | --- | --- | --- |
-| `completion.autoImport` | `true` | Add the `#import` when you accept a name from an unimported module. |
-| `completion.callSnippets` | `addParentheses` | `addParentheses`, `fillArguments` or `none`. |
-| `inlayHints.closingBraceMinLines` | `25` | Show the name after the closing brace of a procedure, struct or enum at least this long. `0` turns it off. |
-| `tests.codeLens` | `true` | Run and debug lenses over tests. |
-| `codeLens.run` | `true` | Run and debug lenses over `main`. |
-| `formatter.path` | empty | The `jaifmt` to use. Empty looks next to the server, then on `PATH`. |
-| `trusted` | `true` | `false` runs no compile-time code ([workspace trust](workspace-trust.md)). |
-| `compileTime.runInEditor` | `true` | In a trusted workspace, run compile-time code with the real environment, compile-time services and real processes. `false` runs it in a sandbox ([what compile-time code can do](#compile-time-code-in-the-editor)). |
-| `indexing` | asks | `programs` checks the project except its test programs, `all` checks every file and `open` checks only open files. Unset, the editor asks the first time you open a project and remembers the answer. |
+| `completion.autoImport` | `true` | whether accepting an unimported name adds its `#import` |
+| `completion.callSnippets` | `addParentheses` | what accepting a procedure inserts: `addParentheses`, `fillArguments` or `none` |
+| `inlayHints.closingBraceMinLines` | `25` | how long a procedure, struct or enum must be for its name to follow the closing brace (`0` for never) |
+| `tests.codeLens` | `true` | whether tests get run and debug lenses |
+| `codeLens.run` | `true` | whether `main` gets them |
+| `formatter.path` | empty | the `jaifmt` to use; empty means the one beside the server, then the one on `PATH` |
+| `trusted` | `true` | whether compile-time code runs ([workspace trust](workspace-trust.md)) |
+| `compileTime.runInEditor` | `true` | whether it gets the real environment, services and processes in a trusted workspace ([below](#compile-time-code-in-the-editor)) |
+| `indexing` | asks | what is checked in the background: `programs` (the project without its test programs), `all` or `open` (only open files); unset, you're asked the first time and the answer is remembered |
 
-Environment variables are in the [reference](../tools/environment.md).
+The environment variables are listed in the [reference](../tools/environment.md).
 
 ## Compile-time code in the editor
 
-In a trusted workspace the server runs your `#run` code to show its value as an inlay hint after the `#run`, and to check the code that depends on it.
+In a trusted workspace the server runs your `#run` code, both to check what depends on it and to show its value as a hint after the `#run`. It isn't the same as a build, and the differences are worth knowing. When that code fails, a note "while running compile-time code started here" marks the first line of the `#run`.
 
-- **Clock.** Reading the time gives the real time (UTC). A `#run` that reads the clock keeps the value from its last evaluation. It runs again only when its body or something it reads changes, not as time passes. Its hover says when it was evaluated, and the build uses its own time.
-- **Processes.** With `compileTime.runInEditor` on, `run_command` and `create_process` start the program for real, in the project's folder and with the server's environment, so a `#run` that runs `git rev-parse --short HEAD` shows the real revision. The value is a snapshot of that run, and the hover says what ran and when (`Ran git rev-parse --short HEAD at 14:03:22 UTC`). A program may run for five seconds and the code may read one mebibyte of its output; a program that goes over is killed and the hint shows `= (timed out)` or `= (too much output)` with no value. A program the code gives no pipe for its output has its output dropped. With the setting off, a `#run` that tries shows `= (needs the build: starts a process)` and no value, even when the code has a fallback for a failed process, because the fallback is not what the build computes. "Replace #run with its value" is not offered for a value a program produced.
-- **Environment.** With `compileTime.runInEditor` on, `getenv` reads the real environment. Off, the sandbox hides it, and a `#run` that reads a variable shows `(needs the build: reads the environment)`. "Replace #run with its value" is not offered for a value that needed the build or read the clock.
-- **Files.** Reads see your open buffers and the files on disk. Writes stay in memory and never reach the disk, and the editor produces no executables or objects.
-- **Network.** Not available; the code fails at its place.
-- **Exit.** `exit` in compile-time code ends that `#run` where it is called, as it ends the build, and is not an error: a build script that prints its usage and exits when it has no arguments shows no diagnostic. What it would have done after the call is not known to the editor. A note "while running compile-time code started here" marks the first line of the `#run`, not the whole block.
-- **Edits.** Changing a `#run` block, or a procedure it calls, runs it again, as a fresh check would. A `#run` that started a program keeps its value across every other edit: a comment, or a declaration its code does not name directly or through the declarations it names, does not start the program again. Edits made in quick succession are one check, started when typing pauses.
+The clock reads the real time, in UTC. A `#run` that read it keeps the value it got, since it only runs again when its body or something it reads changes, and hovering it says when that was. The build reads its own clock.
 
-An untrusted workspace runs none of this ([workspace trust](workspace-trust.md)).
+With `compileTime.runInEditor` on, `run_command` and `create_process` really start the program, in the project's folder and with the server's environment, so a `#run` that runs `git rev-parse --short HEAD` shows your actual revision, and the hover says what ran and when. A program gets five seconds, and the code may read one mebibyte of its output; past either it is killed and the hint reads `= (timed out)` or `= (too much output)`. Output the code gives no pipe for is dropped. `getenv` reads the real environment too.
 
-## Indexing progress
+With the setting off, there is no environment and no processes, and a `#run` that wants them shows `(needs the build: starts a process)` or `(needs the build: reads the environment)` with no value, even if your code has a fallback for the failure, because the fallback isn't what the build would compute. *Replace #run with its value* is withheld for a value that needed the build, read the clock or came from a program.
 
-During its background checks the server shows what it is doing, for example `checking 3,410/9,800 procedures`, `parsing 212/480 files` or `running #run build() (first.jai:18)`. A build metaprogram that creates workspaces shows as `compiling workspace 2 (name, from build)`. The percentage counts files read and procedures checked out of those found so far, so it can move in uneven steps. It never goes back, and it is left out when compile-time code runs, since nothing says how long that takes. Nothing shows for work that ends within half a second, and updates come at most ten times a second.
+Your compile-time code reads your open buffers and the files on disk, while what it writes itself stays in memory, and the editor produces no executable. The code has no network of its own. A program it starts with `compileTime.runInEditor` on is a real one, though, run with your permissions, so it can change your files and use the network like any other command. `exit` ends the `#run` that calls it without being an error, so a build script that prints its usage and exits when it gets no arguments shows no diagnostic, though the editor can't know what the script would have done next.
 
-VS Code shows this in the status bar item and its tooltip. Editors that show work-done progress, such as Neovim, show it in their own progress area.
+Editing a `#run` block, or a declaration it uses, directly or through others, runs it again. One that started a program keeps its value through edits to anything else, so a comment somewhere else doesn't start the program again. Edits made in quick succession are checked once, when you pause.
 
-Indexing keeps the diagnostics of each program it checks and lets go of the compile once they are made, unless an open file belongs to that program. A project of many programs therefore holds about one program's compile while it is indexed, and a program is compiled again when one of its files is opened.
+## Progress and updates
 
-## Updates
+While it works in the background the server reports what it's doing, such as `checking 3,410/9,800 procedures`, `parsing 212/480 files` or `running #run build() (first.jai:18)`. VS Code shows this in its status bar and Neovim in its progress area. The percentage counts what has been read and checked out of what has been found so far, so it can advance unevenly, but it never goes back, and it's left out while compile-time code runs.
 
-`jailsp` shows a notice in the editor when a newer release exists ([update notice](../tools/update-notice.md)).
-
-## How it works
-
-The language server internals describe sessions, caching and the protocol details.
+Indexing keeps each program's diagnostics and drops the compile that produced them unless one of your open files belongs to it, so a project with many programs holds about one compile at a time, and opening a file compiles its program again. When a newer release exists the server says so ([update notice](../tools/update-notice.md)).

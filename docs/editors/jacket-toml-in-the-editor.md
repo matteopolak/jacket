@@ -1,38 +1,24 @@
 # `jacket.toml` in the editor
 
-`jailsp` checks an open `jacket.toml`, completes its keys and paths, describes them on hover and shows where each dependency is pinned. VS Code sends `jacket.toml` buffers to the server through its document selector. Neovim does it through `filetypes` and `root_dir` in `lsp/jailsp.lua`.
+`jailsp` treats `jacket.toml` as one of your source files: it checks it as you type, completes its keys and paths, describes them on hover and shows where each dependency is pinned. VS Code and the Neovim plugin send it those buffers with no setup.
 
-## What the editor shows
+## Checking and completion
 
-- **Problems.** An error appears on the key or value for each of these:
-  - TOML that does not read
-  - a value of the wrong type
-  - a key the schema does not know, with the nearest known one
-  - anything the `[lint]` check rejects
+An error appears on the key or value for TOML that doesn't parse, a value of the wrong type, an unknown key (with the nearest known one suggested) and anything the `[lint]` check rejects, each with source `jacket` and code `config`.
 
-  Each has source `jacket` and code `config`. They update as you type.
-- **Completion.**
-  - Table names in a `[header]`.
-  - The keys of the table the cursor is in. Keys already written are left out, and a key on an empty line gets ` = `.
-  - The keys of an inline table.
-  - Inside a string, paths: `[project] entry` offers `.jai` files, `import-path` and `[test] paths` offer folders, `[package] module` offers folders that hold a `module.jai`, and `[dependencies.*] path` offers folders.
-- **Hover.** The description of the key or table under the cursor.
-- **Dependency hints.** At the end of each `[dependencies]` entry:
-  - `pinned v1.2.0`: the tag of the checked-out submodule commit, else its hash.
-  - `v1.4.0 available`: the newest release that the entry's range and `min-release-age` accept, when it is newer than the pin.
-  - `v1.5.0 in 3d`: a newer release that is still inside the release-age window, with the wait left.
-  - `can't check for updates`, with the reason: `git` or `curl` is missing, or the remote did not answer.
+Completion offers table names inside a `[header]`, the keys not yet written in the table the cursor is in, and the keys of an inline table. Inside a string it completes paths that suit the key: `.jai` files for `[project] entry`, folders for `import-path`, `[test] paths` and `[dependencies.*] path`, and folders holding a `module.jai` for `[package] module`. Hovering a key or table gives its description.
 
-## A file that does not read
+At the end of each `[dependencies]` entry there's a hint about its version:
 
-A `jacket.toml` with a problem gives no settings. `jailsp` publishes the problem and stops publishing what depends on the settings for the Jai files under it: type errors, unreachable code and lints. Syntax errors stay.
+- `pinned v1.2.0` is the tag of the submodule commit you have checked out, or its hash if it has none.
+- `v1.4.0 available` is the newest release that the entry's range and `min-release-age` accept, shown when it's newer than the pin.
+- `v1.5.0 in 3d` is a newer release still inside the release-age window, with the time left.
+- `can't check for updates` comes with the reason, such as a missing `git` or `curl`, or a remote that didn't answer.
 
-Hover, completion and navigation keep working with the entries the folder would infer, as if `[project]` were empty. Fixing the file and saving it brings the diagnostics back.
+The hints need `git` and `curl`, and read `JACKET_FORGE_API`, `GITHUB_TOKEN` and `GITLAB_TOKEN` the way `jacket dep` does. The browser playground has neither program and shows no hints.
 
-A file that is not open in the editor cannot show its problem, so the server sends it once as a `window/showMessage`.
+## A file that doesn't parse
 
-Edits to an open file update its own diagnostics at once. What the Jai files show waits for the save or the file watcher.
+A `jacket.toml` with a problem gives no settings at all, so `jailsp` reports the problem and holds back whatever depends on the settings in the Jai files under it: type errors, unreachable code and lints. Syntax errors stay. Hover, completion and navigation carry on with what the folder implies, as if `[project]` were empty, and the other diagnostics return once you fix the file and save it. If the broken file isn't open there is nowhere to show the error, so the server sends it once as a message instead.
 
-## Dependency hints without network access
-
-Hints need `git` and `curl`. The `dependency-hints` feature of `jai-language-server` is on by default. `jai-wasm` turns it off because the browser has neither. `JACKET_FORGE_API`, `GITHUB_TOKEN` and `GITLAB_TOKEN` are read as `jacket dep` reads them.
+Diagnostics in the file itself update as you type. Their effect on your Jai files waits for the save, or for the file watcher to notice.

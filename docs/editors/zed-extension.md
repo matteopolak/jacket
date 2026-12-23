@@ -1,18 +1,20 @@
 # Zed
 
-[jacket-zed](https://github.com/matteopolak/jacket-zed) is the Zed extension for Jai. It registers the Jai language for `.jai` files, highlights them with its Tree-sitter grammar, and starts the [`jailsp`](language-server.md) language server.
+[jacket-zed](https://github.com/matteopolak/jacket-zed) is the Zed extension for Jai. It registers `.jai` files, highlights them with its own Tree-sitter grammar and starts [`jailsp`](language-server.md).
 
 ## Install
 
-The extension is not in Zed's extension list yet. Install it as a dev extension.
+The extension isn't in Zed's extension list yet, so it goes in as a dev extension. Zed compiles it on your machine, which needs Rust from `rustup`, and `jailsp` has to be on your `PATH`, as it is after a [normal install](../tools/install.md). Clone the repository:
 
-1. Install Rust with `rustup` (Zed builds the extension itself), and make sure `jailsp` is on your `PATH` (a [normal install](../tools/install.md) does this).
-2. Clone the extension: `git clone https://github.com/matteopolak/jacket-zed`.
-3. In Zed, run `zed: install dev extension` and pick that folder.
+```sh
+git clone https://github.com/matteopolak/jacket-zed
+```
+
+Then run `zed: install dev extension` in Zed and pick the folder you cloned.
 
 ## Settings
 
-`jailsp` is found on `PATH`. If it isn't there, Zed shows an error that says how to install it or set the path. Zed's `settings.json`:
+If `jailsp` isn't on `PATH`, Zed shows an error saying how to install it or where to name it, which is in `settings.json`:
 
 ```json
 {
@@ -25,10 +27,6 @@ The extension is not in Zed's extension list yet. Install it as a dev extension.
 }
 ```
 
-`initialization_options` is laid over the same defaults the [VS Code extension](vscode-extension.md) sends: completion, inlay hints, tests, code lenses, formatter and compile-time limits. `trusted` is `false` unless you set it, so `jailsp` runs no compile-time code until you do ([workspace trust](workspace-trust.md)).
+`initialization_options` is laid over the defaults that the [VS Code extension](vscode-extension.md) sends for completion, inlay hints, tests, code lenses, the formatter and the compile-time limits, with one difference that matters: `trusted` is `false` here unless you set it. Until then `jailsp` runs none of the project's compile-time code ([workspace trust](workspace-trust.md)), and results that depend on a `#run` stay unknown.
 
-## What you get
-
-Highlighting, brackets, indentation, an outline of procedures and types, text objects (`vif`, `vac`, ...) and here-string language injection, plus everything `jailsp` offers: diagnostics, hover, completion, go to definition, rename, code actions, inlay hints and formatting.
-
-The grammar, its tests and the extension's own checks live in the jacket-zed repository.
+Besides highlighting, the grammar gives you bracket matching, indentation, an outline of procedures and types, text objects (`vif`, `vac` and so on) and highlighting inside here-strings. The rest comes from the server: diagnostics, hover, completion, go to definition, rename, code actions, inlay hints and formatting. The grammar and the extension's tests live in the jacket-zed repository.

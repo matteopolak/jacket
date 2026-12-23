@@ -1,29 +1,29 @@
 # Neovim plugin
 
-`editors/nvim/` is the Neovim 0.11+ plugin for Jai. It gives you the [`jailsp`](language-server.md) language server, `jaifmt` formatting, a Vim syntax file, a `:Jai` command and a toolchain downloader. It mirrors the [VS Code extension](vscode-extension.md). Install steps and settings are in [`editors/nvim/README.md`](../../editors/nvim/README.md).
+`editors/nvim/` is the Jai plugin for Neovim 0.11 and newer. It sets up the [`jailsp`](language-server.md) language server (set `lsp.enable = false` if you start the server yourself), formats with `jaifmt`, adds a `:Jai` command and can download the toolchain for you, much as the [VS Code extension](vscode-extension.md) does. How to install it and every setting are in [its README](../../editors/nvim/README.md).
+
+No configuration is needed: once installed, the plugin enables the server for `.jai` files. Call `setup` to change something, for instance to use a standard library of your own:
 
 ```lua
 require('jai').setup({
-  stdlib = { path = '/path/to/stdlib', prelude = 'Base.jai' },  -- optional
+  stdlib = { path = '/path/to/stdlib', prelude = 'Base.jai' },
 })
 ```
 
-## What you get
+## In the editor
 
-- **Language server.** `lsp/jailsp.lua` configures `jailsp`. `plugin/jai.lua` enables it with `vim.lsp.enable('jailsp')` unless `lsp.enable = false`. It also attaches to `jacket.toml` buffers, but not to other TOML files.
-- **Formatting.** Jai files are formatted on save with `jaifmt`.
-- **Syntax.** `syntax/jai.vim` is the fallback under semantic tokens.
-- **`:Jai` command.**
-  - `fix` asks for `source.fixAll.jailint`.
-  - `lint` runs `jailint` into the quickfix list.
-  - `expand`, `polymorphs` and `costs`.
-  - `run`, `build`, `check`, `install` and `restart`.
-- **Generated code.** When a build metaprogram generates code (`add_build_string`), definitions and related notes can point into it. The plugin opens that code in a read-only buffer.
-- **Updates.** A newer release shows a notice. For a toolchain from `PATH` or `server.path` it tells you to run `jacket upgrade`. For the downloaded toolchain it says to update the plugin ([update notice](../tools/update-notice.md#in-editors)).
-- **Compile-time limits.** The `compile_time.*` settings go to `jailsp`, like the VS Code `jacket.compileTime.*` settings. `jai/compileTimeLimit` notices are shown ([limits](../tools/compile-time-limits.md)).
-- **Notes' places.** `jailsp` publishes each place a diagnostic's note points to as a hint with `data.related` (see the language server). `lua/jai/related.lua` undercurls them in `JaiRelatedDiagnostic` on `DiagnosticChanged`; `diagnostics.underline_related = false` turns it off.
-- **Trust.** `trusted` (default `true`) is sent to `jailsp` and gates `:Jai run`, `build` and `check` ([workspace trust](workspace-trust.md)).
+The server's diagnostics, hover, completion and the rest arrive through Neovim's built-in LSP client, and the plugin also attaches it to `jacket.toml` buffers, though to no other TOML file. Semantic tokens colour the code, with `syntax/jai.vim` underneath for when there are none. Jai files are formatted on save if you set `format_on_save`, and `:Jai format` does it on request.
+
+`:Jai` also has `fix`, which applies `jailint`'s safe fixes, and `lint`, which puts its findings for the whole project in the quickfix list. `expand`, `polymorphs` and `costs` ask the server what an `#insert` or `#run` produced, which instances a polymorphic procedure has and which compile-time code is slowest. `run`, `build` and `check` open `jaic` in a terminal split, and `install` and `restart` look after the toolchain and the server.
+
+A diagnostic often points at more than one place, such as the call that instantiated the procedure with the error in it, and those other places get an undercurl of their own in the `JaiRelatedDiagnostic` highlight. Set `diagnostics.underline_related = false` if you'd rather not have it. When a build metaprogram generates code with `add_build_string`, going to a definition in it opens that code in a read-only buffer.
+
+The `compile_time.*` settings bound what the server will run while it checks ([limits](../tools/compile-time-limits.md)), and the plugin tells you when one has stopped something. `trusted`, which is on by default, decides whether compile-time code runs at all and whether `:Jai run`, `build` and `check` are allowed, so turn it off for code you haven't read ([workspace trust](workspace-trust.md)). A newer release shows a notice saying to run `jacket upgrade`, or to update the plugin if the toolchain is one it downloaded ([update notice](../tools/update-notice.md#in-editors)).
+
+## Neovim 0.11
+
+One thing works less well before 0.12. Neovim 0.11 doesn't let the server ask it to fetch diagnostics again, so when an edit in one file breaks or fixes another, the other file's diagnostics stay as they were until you edit that one.
 
 ## Requirements
 
-Neovim 0.11+, `curl` and `tar` for `:Jai install`, `sha256sum`, `shasum` or `openssl` on Unix, and the toolchain binaries. No Lua dependencies.
+Neovim 0.11 or newer and the toolchain. `:Jai install` also needs `curl`, `tar` and, on Unix, one of `sha256sum`, `shasum` or `openssl`. There are no Lua dependencies.
