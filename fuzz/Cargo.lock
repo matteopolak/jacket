@@ -647,6 +647,7 @@ dependencies = [
  "jaic-syntax",
  "rayon",
  "rustix",
+ "toml",
  "windows-sys",
 ]
 

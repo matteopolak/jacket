@@ -14,6 +14,9 @@ default = []
 # Tests and the language server's test builds turn it on; a shipped build leaves it out.
 testing = []
 
+[build-dependencies]
+toml = "=1.2.3"
+
 [dependencies]
 rayon.workspace = true
 find-msvc-tools.workspace = true

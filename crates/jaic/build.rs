@@ -22,23 +22,24 @@ fn main() {
     for path in paths {
         let text =
             std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
-        // The keys of the top level, which end at the first table.
-        let top = text.lines().take_while(|line| !line.starts_with('['));
-        let mut module = None;
-        let mut systems = String::from("[\"macos\", \"linux\", \"windows\"]");
+        let recipe: toml::Table =
+            toml::from_str(&text).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
+        let module = recipe
+            .get("module")
+            .and_then(toml::Value::as_str)
+            .unwrap_or_else(|| panic!("{}: no `module`", path.display()));
+        // A recipe that names no system builds for the three desktops.
+        let systems: Vec<&str> = match recipe.get("systems") {
+            None => vec!["macos", "linux", "windows"],
+            Some(systems) => systems
+                .as_array()
+                .and_then(|array| array.iter().map(toml::Value::as_str).collect())
+                .unwrap_or_else(|| panic!("{}: `systems` is not a list of names", path.display())),
+        };
+        let of_system = names_system_library(&recipe);
 
-        for line in top {
-            match line.split_once(" = ") {
-                Some(("module", value)) => module = Some(value.to_owned()),
-                Some(("systems", value)) => value.clone_into(&mut systems),
-                _ => {}
-            }
-        }
-
-        let module = module.unwrap_or_else(|| panic!("{}: no `module`", path.display()));
-        let of_system = text.lines().any(|line| line.starts_with("system-library"));
-
-        writeln!(table, "    ({module}, &{systems}, {of_system}),").expect("writing to a string");
+        writeln!(table, "    ({module:?}, &{systems:?}, {of_system}),")
+            .expect("writing to a string");
     }
 
     table.push_str("]\n");
@@ -48,4 +49,13 @@ fn main() {
     let out = PathBuf::from(std::env::var_os("OUT_DIR").expect("set by cargo"));
 
     std::fs::write(out.join("recipes.rs"), table).expect("writable OUT_DIR");
+}
+
+/// Whether any table of `recipe` has a `system-library`: it is then a library of the system.
+fn names_system_library(recipe: &toml::Table) -> bool {
+    recipe.contains_key("system-library")
+        || recipe
+            .values()
+            .filter_map(toml::Value::as_table)
+            .any(names_system_library)
 }

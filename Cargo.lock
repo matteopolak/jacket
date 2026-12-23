@@ -681,6 +681,7 @@ dependencies = [
  "rayon",
  "rustix",
  "test-support",
+ "toml",
  "windows-sys",
 ]
 
