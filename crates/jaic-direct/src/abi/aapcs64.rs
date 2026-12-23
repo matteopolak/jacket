@@ -19,7 +19,7 @@
 //!   one holding floats on Apple and Windows: `aligns_stack_16`).
 //!   Apple packs them at natural size and alignment instead: a scalar takes its size, an
 //!   aggregate its size rounded up to its alignment (at least 8), and a homogeneous float
-//!   aggregate its exact size at its own alignment. A `Conv::Jai` signature's scalars are packed
+//!   aggregate its exact size at its members' alignment. A `Conv::Jai` signature's scalars are packed
 //!   too, as LLVM and Cranelift pass them.
 //! - Apple passes every variadic argument on the stack in an 8-byte slot (16 for a 16-byte
 //!   aligned aggregate).
@@ -283,16 +283,9 @@ impl Aapcs64 {
         let wide = aligns_stack_16(self.arch(), self.apple, layout, pieces);
         let (align, used) = if self.apple && !on_stack {
             if hfa {
-                // Apple passes it as an array of its members: where no 16-byte slot is due, it
-                // takes their alignment, whatever a member aligns the struct to.
-                let element = layout.fields.first().map_or(own, |&(_, ty)| natural(ty).1);
-                let align = if wide {
-                    16
-                } else if own >= 16 {
-                    element
-                } else {
-                    own
-                };
+                // Apple passes it as an array of its members: it takes their alignment, whether
+                // the struct is packed or aligned further.
+                let align = layout.fields.first().map_or(own, |&(_, ty)| natural(ty).1);
 
                 (align, size)
             } else {

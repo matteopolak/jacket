@@ -134,6 +134,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - `jaic -interp` can pass any procedure to native code and passes Apple arm64 float structs on the stack correctly.
 - Libraries and programs built by different backends agree on procedures with many results.
 - Indexing a view with a negative count fails the bounds check on every backend.
+- On Apple arm64, `-backend direct` passes packed float structs on the stack as C does.
 - On Windows, relative source paths and `#filepath` work where real paths cannot be resolved, as in sandboxes.
 
 #### Standard library

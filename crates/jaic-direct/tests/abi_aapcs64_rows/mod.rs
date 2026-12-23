@@ -1024,6 +1024,73 @@ pub(crate) fn rows() -> Vec<Row> {
         ));
     }
 
+    // A packed float struct keeps its members' alignment on Apple's stack, a nested one too.
+    // Checked against `clang --target=arm64-apple-macos13 -S` of a C caller: eight doubles, a
+    // float, the struct, a float.
+    let packed_floats = |ty: Ty, n: u64| {
+        let size = if ty == Ty::F32 {
+            4
+        } else {
+            8
+        };
+        let fields: Vec<(u64, Ty)> = (0..n).map(|k| (k * size, ty)).collect();
+
+        A(raw(n * size, 1, &fields))
+    };
+
+    for (name, last, args, stack) in [
+        (
+            "two packed doubles on the stack, apple",
+            packed_floats(Ty::F64, 2),
+            "s0 copy(8,16,8) s24",
+            32,
+        ),
+        (
+            "three, as nested packed structs are, apple",
+            packed_floats(Ty::F64, 3),
+            "s0 copy(8,24,8) s32",
+            48,
+        ),
+        (
+            "four packed doubles on the stack, apple",
+            packed_floats(Ty::F64, 4),
+            "s0 copy(8,32,8) s40",
+            48,
+        ),
+        (
+            "three packed floats on the stack, apple",
+            packed_floats(Ty::F32, 3),
+            "s0 copy(4,12,4) s16",
+            32,
+        ),
+        (
+            "two packed floats on the stack, apple",
+            packed_floats(Ty::F32, 2),
+            "s0 copy(4,8,4) s12",
+            16,
+        ),
+    ] {
+        t.push(row(
+            name,
+            Ap,
+            cat(&[rep(&F64, 8), vec![F32, last, F32]]),
+            v.clone(),
+            h(V8, args),
+            "",
+            stack,
+        ));
+    }
+
+    // Two vector registers are left: the struct goes to the stack whole and uses them up.
+    t.push(row(
+        "three packed doubles past the registers, apple",
+        Ap,
+        cat(&[rep(&F64, 6), vec![packed_floats(Ty::F64, 3), F32]]),
+        v.clone(),
+        "v0 v1 v2 v3 v4 v5 copy(0,24,8) s24",
+        "",
+        32,
+    ));
     t.push(variadic(
         row(
             "apple variadic aligned doubles after an odd slot",
