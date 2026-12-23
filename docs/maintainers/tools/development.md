@@ -212,7 +212,7 @@ The workspace builds, tests and lints on the stable release named in `rust-toolc
 | Tool | Why | Where |
 | --- | --- | --- |
 | `rustfmt` | `rustfmt.toml` sets unstable options (import groups, doc-example formatting, impl item order) | `just fmt`, the hooks, CI's format check |
-| Miri | needs compiler internals | `tools/ci/run_miri.py`, the `miri` job of `sanitizers.yml` |
+| Miri | needs compiler internals | `tools/ci/run_miri.py`, the `miri` job of `sanitizers.yml`; `repo-checks miri-skips` fails on a skip that names no test |
 | cargo-fuzz and the sanitizers | `-Zsanitizer` and `-Zbuild-std` | `tools/fuzz/fuzz.py`, `fuzz.yml`, `fuzz-weekly.yml`, `sanitizers.yml` |
 
 The scripts select the nightly themselves (`tools/toolkit/rust.py`), so the default toolchain stays stable. Install it once with `rustup toolchain install "$(python3 tools/ci/pins.py get rust_nightly)" --profile minimal --component rustfmt --component miri --component rust-src --component llvm-tools-preview`. CI installs it with `tools/ci/install_pinned.py rust --nightly`; `--activate` also makes it the job's default for the later steps. A nightly bump changes only `rust_nightly`.

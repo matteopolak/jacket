@@ -7,7 +7,7 @@
     python3 tools/dev/dev.py editor
     python3 tools/dev/dev.py site-assets [--fix]
     python3 tools/dev/dev.py tools-scripts [--fix]
-    python3 tools/dev/dev.py repo-checks [style|paths|ci-sources|guide-files|format-free|tool-bootstrap|binaries|stdlib-docs|stdlib-sources ...]
+    python3 tools/dev/dev.py repo-checks [style|paths|ci-sources|guide-files|format-free|tool-bootstrap|binaries|miri-skips|stdlib-docs|stdlib-sources ...]
     python3 tools/dev/dev.py precommit
     python3 tools/dev/dev.py hooks
     python3 tools/dev/dev.py nvim [--unit] [-j N]
@@ -57,7 +57,8 @@ REPO_CHECKS = {"style": "check_source_style", "paths": "check_repo_paths", "ci-s
                "stdlib-docs": "check_stdlib_docs", "stdlib-sources": "check_stdlib_sources", "changelog": "check_changelog", "guide-files": "check_guide_files",
                "test-sources": "check_test_sources",
                "format-free": "check_format_free", "tool-bootstrap": "check_tool_bootstrap",
-               "foreign-declarations": "check_foreign_declarations", "binaries": "check_committed_binaries"}
+               "foreign-declarations": "check_foreign_declarations", "binaries": "check_committed_binaries",
+               "miri-skips": "check_miri_skips"}
 # Checks that need `jaic` built (they build it when it is not): `repo-checks` runs them, the pre-commit hook does not.
 BUILT_REPO_CHECKS = {"stdlib-docs", "stdlib-sources"}
 

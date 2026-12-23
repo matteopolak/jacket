@@ -754,7 +754,14 @@ mod tests {
 
         let early = std::ptr::from_ref(registry.get(BLOCK as i64 + 7).unwrap());
 
-        for _ in 0..100_000 {
+        // Miri reaches several blocks past the first, which is enough to move a list that grows by copying.
+        let more = if cfg!(miri) {
+            4 * BLOCK
+        } else {
+            100_000
+        };
+
+        for _ in 0..more {
             registry.add(Record::new(RecordTag::CodeIf));
         }
 
@@ -764,7 +771,7 @@ mod tests {
             early,
             std::ptr::from_ref(registry.get(BLOCK as i64 + 7).unwrap())
         );
-        assert!(room < 2 * BLOCK + 100_000 + BLOCK, "room for {room}");
+        assert!(room < 2 * BLOCK + more + BLOCK, "room for {room}");
         assert!(registry.get(room as i64 + 1).is_none());
     }
 

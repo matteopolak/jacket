@@ -172,7 +172,6 @@ SKIP: dict[str, dict[str, str]] = {
         "pool::tests::the_first_error_stops_the_consuming_and_comes_back": CROSSBEAM,
         "progress::capture::unix::tests::output_still_in_the_pseudo_terminal_survives_a_signal": PSEUDO_TERMINAL,
         "record_build::tests::": DLOPEN,
-        "records::tests::the_table_of_records_has_a_quarter_spare_at_most": SLOW,
         "sema::asm::catalog::tests::every_listed_mnemonic_is_accepted_and_described": SLOW,
         "sema::asm::catalog::tests::the_table_covers_every_accepted_spelling": SLOW,
         "sema::body_failure_tests::": DLOPEN,
