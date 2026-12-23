@@ -1,0 +1,23 @@
+# stb_image_resize, a single-header image resizer. docs/tools/recipes.md describes the format.
+description = "Image resizer"
+module = "Stb_Image_Resize"
+default = "0.97.1-21866938"
+
+[source]
+repository = "https://github.com/nothings/stb"
+license = ["LICENSE"]
+
+# The project makes no releases, so a version is a commit.
+[versions."0.97.1-21866938"]
+commit = "21866938dc8288aec83f31bb02e655a0d3847cd7"
+sha256 = "53acae7521c3456309e5ca44a738819040e2c458b1a8e808d2950abbea5e146c"
+url = "https://github.com/nothings/stb/archive/21866938dc8288aec83f31bb02e655a0d3847cd7.tar.gz"
+root = "stb-21866938dc8288aec83f31bb02e655a0d3847cd7"
+
+[bindings]
+headers = ["deprecated/stb_image_resize.h"]
+library = "libstb_image_resize"
+
+[build]
+exports = ["stbir_"]
+units = ["@recipe/stb_image_resize.c"]

@@ -257,6 +257,35 @@ const SHIPPED: &[Shipped] = &[
         )],
     ),
     (
+        "stb_image",
+        include_str!("../../../../tools/bindings/recipes/stb_image.toml"),
+        &[(
+            "stb_image.c",
+            include_str!("../../../../tools/bindings/recipes/stb_image.c"),
+        )],
+    ),
+    (
+        "stb_image_resize",
+        include_str!("../../../../tools/bindings/recipes/stb_image_resize.toml"),
+        &[(
+            "stb_image_resize.c",
+            include_str!("../../../../tools/bindings/recipes/stb_image_resize.c"),
+        )],
+    ),
+    (
+        "stb_image_write",
+        include_str!("../../../../tools/bindings/recipes/stb_image_write.toml"),
+        &[(
+            "stb_image_write.c",
+            include_str!("../../../../tools/bindings/recipes/stb_image_write.c"),
+        )],
+    ),
+    (
+        "stb_vorbis",
+        include_str!("../../../../tools/bindings/recipes/stb_vorbis.toml"),
+        &[],
+    ),
+    (
         "tracy",
         include_str!("../../../../tools/bindings/recipes/tracy.toml"),
         &[],
