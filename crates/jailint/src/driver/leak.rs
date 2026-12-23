@@ -112,7 +112,6 @@ pub(super) fn leak_pass(
                         mut compiler,
                         workspaces,
                         done,
-                        error,
                         ..
                     } = compile_root(
                         root,
@@ -124,12 +123,10 @@ pub(super) fn leak_pass(
                         &RunCaches::default(),
                     );
 
-                    if error.is_none() {
-                        let _ = jaic::build::finish_all(
-                            &workspaces,
-                            &mut compiler.ct.interp.step_budget,
-                        );
-                    }
+                    // Also after a failed build: the workspaces it made before failing hold
+                    // runs of their own.
+                    let _ =
+                        jaic::build::finish_all(&workspaces, &mut compiler.ct.interp.step_budget);
 
                     let mut compilers = std::mem::take(&mut *done.borrow_mut());
 

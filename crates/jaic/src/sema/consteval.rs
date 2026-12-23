@@ -880,7 +880,11 @@ impl Compiler {
                     continue;
                 }
 
-                result?;
+                // A linter wants what the later runs do, whatever this one did.
+                if !self.src.import_trace.keeps_going() {
+                    result?;
+                }
+
                 self.diag.dependencies.finished_runs.insert(index);
                 self.ct.runs_done += 1;
                 progress = true;

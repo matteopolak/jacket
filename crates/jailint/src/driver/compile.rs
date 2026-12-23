@@ -42,7 +42,7 @@ impl WorkspaceObserver for Collect {
         if self.lint {
             crate::facts::enable(compiler, self.roots.clone());
         } else {
-            compiler.keep_going_past_asserts();
+            compiler.keep_going_past_failures();
             compiler.record_run_calls();
         }
     }
@@ -158,7 +158,7 @@ pub(super) fn compile_root(
         crate::facts::enable(&mut started.compiler, roots);
         started.compiler.ed.parse_reuse = Some((shared.parses.clone(), shared.parses.begin()));
     } else {
-        started.compiler.keep_going_past_asserts();
+        started.compiler.keep_going_past_failures();
         started.compiler.record_run_calls();
     }
 

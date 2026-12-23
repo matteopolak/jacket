@@ -15,7 +15,9 @@
 //! The finding is on the `#run`, with a note for each call on the way to the one that cannot be
 //! made. Calls under an `#if` or a branch the target does not take are never made, so never
 //! reported. With the rule on, `jailint` compiles each file for every system of
-//! `[lint.portability]`, so the findings are the same on every machine. Off by default.
+//! `[lint.portability]`, so the findings are the same on every machine. A `#run` that fails does
+//! not hide the ones after it, and the workspaces a failed build made are checked too. Off by
+//! default.
 use std::sync::Arc;
 
 use jaic::interp::portability::{CallSite, Machine, UnportableCall};

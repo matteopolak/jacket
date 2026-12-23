@@ -1,7 +1,7 @@
 //! Where each `#import` and `#load` of a compile came from, and which `#assert`s failed.
 //!
 //! A tool that checks code against several targets needs more than the first error: which file
-//! asked for the file whose `#assert` failed, and (with [`Compiler::keep_going_past_asserts`])
+//! asked for the file whose `#assert` failed, and (with [`Compiler::keep_going_past_failures`])
 //! every failing `#assert` of the compile rather than the first. Import sites are noted only in
 //! that mode, so an ordinary compile pays nothing; failed asserts are always noted.
 use std::cell::RefCell;
@@ -69,8 +69,9 @@ impl ImportTrace {
 
 impl Compiler {
     /// Note a failing `#assert` and go on compiling instead of stopping at it, so one compile
-    /// finds them all. What the program does afterwards is no longer meaningful.
-    pub fn keep_going_past_asserts(&mut self) {
+    /// finds them all. A top-level `#run` that fails does not stop the ones after it either.
+    /// What the program does afterwards is no longer meaningful.
+    pub fn keep_going_past_failures(&mut self) {
         self.src.import_trace.keep_going = true;
     }
 
@@ -145,7 +146,7 @@ mod tests {
         let mut compiler = Compiler::new(options, Arc::new(fs));
 
         if keep_going {
-            compiler.keep_going_past_asserts();
+            compiler.keep_going_past_failures();
         }
 
         let result = compiler.compile_sources(&[ProgramSource::File("/p/main.jai".into())]);
