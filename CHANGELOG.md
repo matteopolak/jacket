@@ -119,6 +119,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 #### Language and compiler
 
 - A build script that exits after a failed program no longer hides that program's errors in the editor.
+- A fix preview cuts a long line around the change, as diagnostics cut source lines.
 - Error messages cut a very long source line down to the part around the mistake.
 - On Windows, environment variables set while the program runs are read back.
 - Threads started by `#run` code built for another system no longer need its native crash handler.

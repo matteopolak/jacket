@@ -3,6 +3,14 @@ use std::sync::LazyLock;
 
 use super::*;
 
+/// The changed lines without where in each the change is.
+fn marked_lines(text: &str, edits: &[(usize, usize, String)]) -> Vec<(String, char, String)> {
+    changed_lines(text, &LineIndex::new(text), edits)
+        .into_iter()
+        .map(|(n, mark, code, _)| (n, mark, code))
+        .collect()
+}
+
 const SOURCE: &str = "main :: () {\n    counter := 1;\n    print(\"%\\n\", countr);\n}\n";
 
 /// The file `name` as a path that lives for the whole test run, so labels can borrow it.
@@ -445,7 +453,7 @@ fn fix_diff_omits_unchanged_lines() {
         ];
 
         assert_eq!(
-            changed_lines(&text, &LineIndex::new(&text), &edits),
+            marked_lines(&text, &edits),
             vec![
                 ("2".into(), '-', "dead;".into()),
                 ("3".into(), '~', "new;".into()),
@@ -456,11 +464,7 @@ fn fix_diff_omits_unchanged_lines() {
     let text = "keep;\ndead;";
 
     assert_eq!(
-        changed_lines(
-            text,
-            &LineIndex::new(text),
-            &[(5, text.len(), String::new())]
-        ),
+        marked_lines(text, &[(5, text.len(), String::new())]),
         vec![("2".into(), '-', "dead;".into())]
     );
 }
@@ -503,7 +507,7 @@ fn fix_diff_handles_inline_insertions_and_blank_lines() {
 
     for (text, edits, expected) in cases {
         assert_eq!(
-            changed_lines(text, &LineIndex::new(text), &edits),
+            marked_lines(text, &edits),
             expected
                 .into_iter()
                 .map(|(n, mark, text)| (n.into(), mark, text.into()))
@@ -817,4 +821,64 @@ fn a_note_window_keeps_the_name_a_declaration_header_starts_after() {
 
     assert!(source.starts_with("query :: (xxx"), "{source}");
     assert_eq!(carets.find('^'), Some(9), "{carets}");
+}
+
+#[test]
+fn a_long_line_of_a_fix_preview_is_cut_with_the_change_in_sight() {
+    for at in [2, 150, 295] {
+        let line = long_line(at, "NAME");
+        let mut report = error_on(&line, "NAME");
+
+        report.help.push(Help {
+            message: "rename it".into(),
+            fix: Some(Fix {
+                text: &line,
+                edits: vec![(at, at + 4, "OTHER".into())],
+                lines: None,
+            }),
+        });
+
+        // A terminal's width holds the whole row; without one, the code alone is held to what a source
+        // line is, past the five columns of the gutter.
+        let plain = Style::PLAIN;
+
+        for (style, width, budget) in [
+            (ASCII_STYLE, None, 125),
+            (UNICODE_STYLE, Some(60), 60),
+            (ASCII_STYLE, Some(40), 40),
+            (plain, None, 205),
+        ] {
+            let mut report = report.clone();
+
+            report.compact = false;
+            let text = with_width(width, || report.render_with(style));
+            let preview = text.lines().find(|l| l.contains(" ~ ")).unwrap();
+
+            assert!(preview.contains("OTHER"), "{text}");
+            assert!(preview.chars().count() <= budget, "{text}");
+        }
+    }
+
+    // A removed line and the ones added in its place show the change too.
+    let line = long_line(250, "NAME");
+    let mut report = error_on(&line, "NAME");
+
+    report.help.push(Help {
+        message: "split it".into(),
+        fix: Some(Fix {
+            text: &line,
+            edits: vec![(250, 254, "OTHER;\nmore".into())],
+            lines: None,
+        }),
+    });
+    let text = with_width(None, || report.render_with(ASCII_STYLE));
+    let shown: Vec<&str> = text
+        .lines()
+        .filter(|l| l.contains(" - ") || l.contains(" + "))
+        .collect();
+
+    assert_eq!(shown.len(), 3, "{text}");
+    assert!(shown.iter().all(|l| l.chars().count() <= 125), "{text}");
+    assert!(shown[0].contains("NAME"), "{text}");
+    assert!(shown[1].contains("OTHER;"), "{text}");
 }
