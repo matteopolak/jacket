@@ -697,7 +697,7 @@ fn a_cpp_library_builds_for_web_assembly() {
     dir.write("in/small-1.0.0/small.h", "int small_answer(void);\n");
     dir.write(
         "in/small-1.0.0/small.cpp",
-        "#include <algorithm>\n#include <cstdlib>\n#include <new>\nextern \"C\" int small_answer(void) \
+        "#include <algorithm>\n#include <cstdlib>\n#include <new>\n#include <setjmp.h>\nextern \"C\" int small_answer(void) \
          { void *p = std::malloc(4); int *n = new (p) int(42); return std::max(*n, 7); }\n",
     );
 

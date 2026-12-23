@@ -25,7 +25,7 @@ macro_rules! wasm_headers {
 
 /// The headers of the functions jaic's WebAssembly runtime defines, which stand for a C and a C++
 /// library there. The stdlib's own WebAssembly libraries are built against the same files.
-const WASM_HEADERS: [(&str, &str); 28] = wasm_headers!(
+const WASM_HEADERS: [(&str, &str); 29] = wasm_headers!(
     "algorithm"
     "assert.h"
     "cassert"
@@ -49,6 +49,7 @@ const WASM_HEADERS: [(&str, &str); 28] = wasm_headers!(
     "math.h"
     "memory"
     "new"
+    "setjmp.h"
     "stdio.h"
     "stdlib.h"
     "string.h"
@@ -68,8 +69,27 @@ const WASM_FLAGS: [&str; 7] = [
     "-wasm-use-legacy-eh=true",
 ];
 
-/// The folders of the build's `dir` that hold the headers jacket writes.
-const WASM_FOLDER: &str = "libc";
+/// The C file every WebAssembly library is built with: what `setjmp` and `longjmp` become there. The linker
+/// leaves it out of a program that does not jump.
+const WASM_JUMPS: (&str, &str) = (
+    "sjlj.c",
+    include_str!("../../../../tools/native_libs/wasm/sjlj.c"),
+);
+
+/// The folder in `scratch` of the headers and the C file jacket carries for WebAssembly, named after their
+/// contents, so that a build is keyed by them.
+fn wasm_folder(scratch: &Path) -> PathBuf {
+    let whole: String = WASM_HEADERS
+        .iter()
+        .chain([&WASM_JUMPS])
+        .flat_map(|(name, text)| [*name, *text])
+        .collect();
+
+    scratch.join(format!(
+        "libc-{}",
+        &crate::sha256::hex_of(whole.as_bytes())[..12]
+    ))
+}
 
 /// The recipe tables a build for `target` takes.
 pub(crate) fn system_of(target: Target) -> Result<System, String> {
@@ -97,6 +117,8 @@ pub(super) struct Headers {
     pub args: Vec<String>,
     /// The folders it searches for them, in order.
     pub include: Vec<String>,
+    /// The C files a library for the target is built with beside its own.
+    pub units: Vec<PathBuf>,
 }
 
 fn lacks(target: Target, missing: &Missing) -> String {
@@ -213,13 +235,13 @@ fn system_arguments(
             }
         }
         TargetOs::Wasm => {
-            let folder = scratch.join(WASM_FOLDER);
+            let folder = wasm_folder(scratch);
             let fail =
                 |e: std::io::Error| Missing::new(format!("{}: {e}", folder.display()), Vec::new());
 
             std::fs::create_dir_all(&folder).map_err(fail)?;
 
-            for (name, header) in WASM_HEADERS {
+            for (name, header) in WASM_HEADERS.into_iter().chain([WASM_JUMPS]) {
                 std::fs::write(folder.join(name), header).map_err(fail)?;
             }
 
@@ -287,9 +309,16 @@ pub(super) fn headers(
         ));
     }
 
+    let units = if target.is_wasm() {
+        vec![wasm_folder(scratch).join(WASM_JUMPS.0)]
+    } else {
+        Vec::new()
+    };
+
     Ok(Headers {
         args,
         include,
+        units,
     })
 }
 
@@ -302,6 +331,7 @@ pub(super) fn own_headers(target: Target, folder: &Path) -> Headers {
             "-nostdinc++".into(),
         ],
         include: vec![text(folder)],
+        units: Vec::new(),
     }
 }
 

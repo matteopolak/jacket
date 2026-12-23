@@ -236,6 +236,8 @@ struct Builder {
     system: System,
     target: Target,
     native: bool,
+    /// As [`Headers::units`].
+    units: Vec<PathBuf>,
 }
 
 impl Builder {
@@ -273,19 +275,21 @@ impl Builder {
             system,
             target,
             native,
+            units: headers.units.clone(),
         })
     }
 
     /// Compiles the library of `resolved` into `module`, where its declarations are.
     fn build(&self, resolved: &Resolved, source: &Fetched, module: &Path) -> Result<(), String> {
         let (system, target, native) = (self.system, self.target, self.native);
-        // The recipe's C files, and the wrappers the generator wrote.
+        // The recipe's C files, the wrappers the generator wrote, and what the target needs.
         let extra: Vec<PathBuf> = resolved
             .build
             .sources
             .iter()
             .map(|name| module.join(name))
             .chain(Some(module.join(WRAPPERS)).filter(|file| file.is_file()))
+            .chain(self.units.iter().cloned())
             .collect();
         let built = match (&resolved.build.cmake, &self.cmake) {
             (Some(options), Some(tool)) => {

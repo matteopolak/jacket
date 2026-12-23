@@ -58,7 +58,7 @@ jaic game.jai -target aarch64-unknown-linux-gnu
 
 For another target only the static library is built: the shared one is for code that runs at compile time, which runs on this machine. A recipe's `systems` names what its library builds for (`macos`, `linux`, `windows`, `ios`, `android`, `wasm`; the first three when left out). Of the shipped recipes, lz4 and xxHash build for all of them, HarfBuzz for the first three and `wasm`, mimalloc for `macos` and `linux`, and Metal for `macos` and `ios`.
 
-WebAssembly has no C or C++ library. A build for it reads the headers in `tools/native_libs/wasm/cxx`, which declare the functions jaic's runtime defines and a small part of the C++ library. In `[build.wasm]`, turn off what needs more with the project's own options, as HarfBuzz's recipe does with threads and files. A library that calls `setjmp` also adds a copy of `tools/native_libs/wasm/sjlj.c` beside the recipe to its `units`.
+WebAssembly has no C or C++ library. A build for it reads the headers in `tools/native_libs/wasm/cxx`, which declare the functions jaic's runtime defines and a small part of the C++ library. In `[build.wasm]`, turn off what needs more with the project's own options, as HarfBuzz's recipe does with threads and files. `setjmp` and `longjmp` work.
 
 ## libclang
 
