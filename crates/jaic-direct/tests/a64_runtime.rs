@@ -467,11 +467,11 @@ fn readobj(flag: &str, object: &std::path::Path) -> String {
 fn windows_takes_wide_operations_from_the_runtime_and_writes_through_the_crt() {
     // A Jai program for Windows arm64: `sema` gives its 128-bit division, remainder and float
     // conversions to `Runtime_Support` (`int128_needs_runtime`), so the lowering never meets the
-    // operations it refuses there. The object, kept by a stand-in linker, is read back.
+    // operations it refuses there. The object is read back; no linker or C library of the target
+    // is needed to make it.
     let dir = test_support::TempDir::new("direct-a64-windows-wide");
     let source = dir.path().join("wide.jai");
     let kept = dir.path().join("kept.obj");
-    let linker = dir.path().join("keep.sh");
 
     std::fs::write(
         &source,
@@ -482,26 +482,10 @@ main :: () {
     f := cast(float64) a;
     print("% % % % % %\n", a / 7, a % 7, u / 3, f, cast(s128) f, cast(float32) u);
 }
+#run { b :: #import "Compiler"; o := b.get_build_options(); o.output_type = .OBJECT_FILE; b.set_build_options(o); }
 "#,
     )
     .unwrap();
-    std::fs::write(
-        &linker,
-        format!(
-            "#!/bin/sh\nfor a in \"$@\"; do case \"$a\" in *.o) cp \"$a\" '{}';; esac; done\n",
-            kept.display()
-        ),
-    )
-    .unwrap();
-
-    let chmod = std::process::Command::new("chmod")
-        .arg("+x")
-        .arg(&linker)
-        .status()
-        .unwrap();
-
-    assert!(chmod.success());
-
     let built = std::process::Command::new(test_support::toolchain::built_jaic())
         .args([
             "-backend",
@@ -510,11 +494,9 @@ main :: () {
             "-target",
             "aarch64-pc-windows-msvc",
         ])
-        .arg("-linker")
-        .arg(&linker)
         .arg(&source)
         .arg("-exe")
-        .arg(dir.path().join("wide.exe"))
+        .arg(&kept)
         .current_dir(dir.path())
         .env("JAIC_STDLIB", test_support::repo::stdlib())
         .output()
