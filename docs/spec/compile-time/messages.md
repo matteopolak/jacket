@@ -25,11 +25,11 @@ Once a `COMPLETE` message has arrived, the compiler's data structures are finish
 
 ### Phase messages
 
-Each time compilation reaches a new step of the compilation phase enum, the compiler sends a phase message. The steps include the point at which all source code has been parsed, the point at which type checking has covered everything it can, and the point at which all target code has been built. Other messages report individual stages, such as parsing a procedure, generating bytecode, or producing an executable. When custom linking is enabled, the compiler also sends a `READY_FOR_CUSTOM_LINK_COMMAND` phase message.[9][10][11][12]
+Each time compilation reaches a new step of the compilation phase enum, the compiler sends a phase message. The steps include the point at which all source code has been parsed, the point at which type checking has covered everything it can, and the point at which all target code has been built. jaic sends no message of its own for parsing a procedure, generating code or writing the executable; the phases cover those steps. When custom linking is enabled, the compiler also sends a `READY_FOR_CUSTOM_LINK_COMMAND` phase message.[9][10][11][12]
 
 ### Declaration messages
 
-A `CODE_TYPECHECKED` message is sent each time some code finishes type checking, and that code's declarations can then be inspected. A `FILE` message is sent once for each file loaded for compilation, so importing one module usually produces one or more `FILE` messages. Other messages provide the syntax tree of a type-checked procedure, with type annotations, and some report that the executable is being written.[13][14][15]
+A `TYPECHECKED` message is sent each time some code finishes type checking, and that code's declarations can then be inspected. A `FILE` message is sent once for each file loaded for compilation, so importing one module usually produces one or more `FILE` messages. A `TYPECHECKED` message carries the syntax tree of each procedure it lists, with type annotations.[13][14][15]
 
 ### Type checking completion
 
@@ -47,7 +47,7 @@ The default metaprogram begins interception by calling `compiler_begin_intercept
 
 A build script can have the compiler supply messages each time code is type checked. A metaprogram can request messages, route them to modules, and finish compilation when the message announcing completion arrives.[27][28]
 
-User code can run a routine on each message to check for errors. Messages can be intercepted while a separate file compiles. A wait for messages can also be bounded by a set time, after which the build script continues if nothing has arrived. The compiler presents non-declarations to an external program as declarations, so that program always receives a declaration.[29][30][31]
+User code can run a routine on each message to check for errors. Messages can be intercepted while a separate file compiles. jaic has no bounded form of the wait: `compiler_wait_for_message` returns when there is a message or no more can come. The compiler presents non-declarations to an external program as declarations, so that program always receives a declaration.[29][30][31]
 
 ## Ending interception
 

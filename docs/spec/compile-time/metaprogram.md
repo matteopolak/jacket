@@ -10,7 +10,7 @@ A metaprogram is a Jai program that specifies how the rest of a program is built
 
 A metaprogram runs during compilation and controls the compiler. Code can be evaluated at nearly any location in a program during compilation. Metaprogramming in Jai takes two forms: a separate stage for metaprograms and an inline form.[6][7][8][9]
 
-Handing the compiler a plain source file in the terminal runs no metaprogram by default. A command-line option can substitute a different metaprogram for the default one.[10][11]
+Handing the compiler a plain source file in the terminal runs no metaprogram by default. jaic has no default metaprogram to replace: a build file is compiled like any other source file, and `+Name` adds a plugin to the build.[10][11]
 
 ## Compiler directive
 
@@ -61,7 +61,7 @@ One metaprogram may construct a second one. A metaprogram can start new workspac
 
 ## Libraries and build output
 
-A metaprogram can build components into a library and link that library afterwards. It can find the structs that rely on a given procedure as their constructor.[47][48][49][50]
+A metaprogram can build components into a library and link that library afterwards. jaic has no constructors, so no struct relies on a procedure as one.[47][48][49][50]
 
 ## Scripting
 

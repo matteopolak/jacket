@@ -4,11 +4,11 @@ Linking, static and dynamic libraries and the C runtime.
 
 ## Linking
 
-The compiler performs linking itself but still needs interfaces to external libraries. It can be told not to link using `#no_link`, which leaves the linking step to the program. In principle, a program that makes no C calls would not require the linker at compile time, but this path is not implemented.[1][2][3]
+The compiler performs linking itself but still needs interfaces to external libraries. jaic has no `#no_link`: a build that links by itself uses a custom link command. A program that makes no C calls could in principle do without a linker, but jaic links every executable.[1][2][3]
 
 ### Executable form
 
-By default the compiler produces a dynamic executable. It can also produce statically linked executables.[4][5]
+By default the compiler produces a dynamic executable. jaic has no build option for a statically linked executable.[4][5]
 
 ## Libraries
 
@@ -26,9 +26,9 @@ Each unshared library has its own state and its own procedures, and the compiler
 
 A custom link command takes over from the default linking and fully controls the link step. An external metaprogram is required to use one.[12][13]
 
-When no custom link command is given, default linking is used, and the compiler has no knowledge of where Visual Studio library folders are located. With a custom link command providing the linking, programs compile without needing Visual Studio folders.[14][15]
+When no custom link command is given, default linking is used, and on Windows it finds an installed Visual Studio and its library folders itself. With a custom link command providing the linking, programs compile without needing Visual Studio folders.[14][15]
 
-A custom link step can place binary data into a chosen section, after which the program can look up the symbol at runtime. The compiler provides no means for a user program to signal that its custom link commands are done.[16][17]
+A custom link step can place binary data into a chosen section, after which the program can look up the symbol at runtime. A program tells the compiler that its link command is done with `compiler_custom_link_command_is_complete`.[16][17]
 
 [1]: @jblow-stream-2019-01-29-christmastream-compiler-programming-1 4:34:41
 [2]: @jblow-stream-2021-10-05-compiler-go-brrrrrrrr 3:25:10

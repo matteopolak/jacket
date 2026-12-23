@@ -3,6 +3,7 @@
 #import "Basic";
 #import "Compiler";
 #import "Metaprogram_Plugins";
+#import "String";
 
 // A plugin keeps long-term state in a struct that starts with the base plugin. Its functions
 // receive the base pointer and cast it back to reach the state.
@@ -99,6 +100,37 @@ check_plugins :: () {
 }
 
 #run check_plugins();
+
+// A test framework written this way finds tests by their names among the typechecked
+// declarations of a workspace.
+discover_tests :: () {
+    w := compiler_create_workspace("discovery");
+    options := get_build_options(w);
+    options.output_type = .NO_OUTPUT;
+    set_build_options(options, w);
+    compiler_begin_intercept(w);
+    add_build_string("test_add :: () {} helper :: () {} test_remove :: () {} main :: () { test_add(); helper(); test_remove(); }", w);
+
+    found := 0;
+
+    while true {
+        message := compiler_wait_for_message();
+
+        if message.kind == .COMPLETE break;
+
+        if message.kind != .TYPECHECKED continue;
+
+        for (cast(*Message_Typechecked) message).procedure_headers {
+            if begins_with(it.expression.name, "test") found += 1;
+        }
+    }
+
+    compiler_end_intercept(w);
+
+    assert(found == 2, "two procedures begin with test");
+}
+
+#run discover_tests();
 
 main :: () {
     print("ok\n");

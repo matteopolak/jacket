@@ -16,11 +16,11 @@ A plugin may store long-term state in a custom struct, and on entry to its funct
 
 ## Test framework
 
-When a regular Jai program is compiled, the testing framework is appended to it as a metaprogram plugin. The metaprogram plugin gives the test runner a new workspace of its own. Tests are discovered by metaprogramming: the suite scans every workspace and selects procedures whose names begin with `test`.[6][7][8]
+A test framework can be written as a metaprogram plugin and added to an ordinary program. Such a plugin can give the test runner a workspace of its own, and it discovers tests by metaprogramming: it reads the declarations of each workspace and selects procedures whose names begin with `test`. jaic builds no test framework into a program; `jacket test` is a separate tool.[6][7][8]
 
 ## Test runner
 
-The test runner produces a master executable that invokes the test executables, which are compiled separately. Each thread runs one test at a time. The test runner reads a test's result from the context once that test has finished.[9][10][11]
+A runner written this way produces a master executable that invokes the test executables, which are compiled separately. Each thread runs one test at a time. The test runner reads a test's result from the context once that test has finished.[9][10][11]
 
 [1]: @jblow-stream-2020-12-04-more-kompilerkleanup 1:21:11
 [2]: @jblow-stream-2025-07-14-compiler-game-programming 0:58:40

@@ -4,7 +4,7 @@ Targets, cross-compilation and platform selection.
 
 ## Compile targets
 
-The compiler can generate x64 machine code directly, or it can emit LLVM intermediate representation and pass it to LLVM for the remaining compilation. Only 64-bit systems are targeted, and 32-bit output is not available. The compiler runs on Linux.[1][2][3]
+The compiler can generate x64 machine code directly, or it can emit LLVM intermediate representation and pass it to LLVM for the remaining compilation. `-os` and `-cpu` name 64-bit targets; a 32-bit or big-endian target is named by its LLVM triple with `-target`, as in `-target i686-unknown-linux-gnu`. The compiler runs on Linux.[1][2][3]
 
 ## Target selection
 
