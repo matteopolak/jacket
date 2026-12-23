@@ -531,13 +531,13 @@ def prepare_mbedtls_pkparse(src: Path, tmp: Path) -> Path:
 
 def prepare_rpmalloc2(src: Path, tmp: Path) -> Path:
     """Build copy of rpmalloc 2.0 with the heap and thread exit fixes in
-    stdlib/internal/bindings/rpmalloc2/first-class-heaps.patch, which says what each one is for."""
+    tools/bindings/recipes/rpmalloc2/first-class-heaps.patch, which says what each one is for."""
     from binding_providers.prepare_rpmalloc import patch_command
     staged = tmp / 'rpmalloc2-patched'
     (staged / 'rpmalloc').mkdir(parents=True)
     for name in ('rpmalloc.c', 'rpmalloc.h', 'malloc.c'):
         shutil.copyfile(src / 'rpmalloc' / name, staged / 'rpmalloc' / name)
-    patch = ROOT / 'stdlib/internal/bindings/rpmalloc2/first-class-heaps.patch'
+    patch = ROOT / 'tools/bindings/recipes/rpmalloc2/first-class-heaps.patch'
     subprocess.run(patch_command(), input=patch.read_bytes(), cwd=staged, check=True, capture_output=True)
     return staged
 

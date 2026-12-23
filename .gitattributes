@@ -49,7 +49,7 @@
 /crates/jaic-direct/tests/snapshots/* text eol=lf
 /crates/jaic-direct/tests/abi_sysv_rows/* text eol=lf
 /crates/jaic-direct/tests/abi_aapcs64_rows/* text eol=lf
-/stdlib/internal/bindings/rpmalloc2/*.patch text eol=lf
+/tools/bindings/recipes/**/*.patch text eol=lf
 
 # The typed-query cache of the example records a hash of the migrations' bytes.
 /docs/examples/postgres/**/*.sql text eol=lf

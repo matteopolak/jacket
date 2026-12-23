@@ -1242,7 +1242,7 @@ MODULES :: Module.[
         name = "rpmalloc2",
         folder = "rpmalloc2/rpmalloc",
         headers = .["rpmalloc.h"],
-        system_includes = .["repo/stdlib/internal/bindings/rpmalloc2"],
+        system_includes = .["repo/tools/bindings/recipes/rpmalloc2"],
         forced_includes = .["symbols.h"],
         defines = .["RPMALLOC_FIRST_CLASS_HEAPS=1"],
         // The configuration record differs by system, and nothing configures the library.

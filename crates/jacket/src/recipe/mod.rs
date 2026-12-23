@@ -235,6 +235,22 @@ const SHIPPED: &[Shipped] = &[
         &[],
     ),
     (
+        "rpmalloc2",
+        include_str!("../../../../tools/bindings/recipes/rpmalloc2.toml"),
+        &[
+            (
+                "first-class-heaps.patch",
+                include_str!(
+                    "../../../../tools/bindings/recipes/rpmalloc2/first-class-heaps.patch"
+                ),
+            ),
+            (
+                "symbols.h",
+                include_str!("../../../../tools/bindings/recipes/rpmalloc2/symbols.h"),
+            ),
+        ],
+    ),
+    (
         "sdl3",
         include_str!("../../../../tools/bindings/recipes/sdl3.toml"),
         &[

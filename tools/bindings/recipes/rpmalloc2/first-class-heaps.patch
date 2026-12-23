@@ -1,4 +1,4 @@
-Fixes to the heaps of rpmalloc 2.0.1, applied when the library is built (tools/native_libs/build_native_libs.py).
+Fixes to the heaps of rpmalloc 2.0.1, applied when the library is built.
 Each is a defect in the release as it ships. First class heaps:
 
 - A heap kept a list of its huge (over 2 MiB) blocks but never took a freed one off it, so
