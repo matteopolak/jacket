@@ -5,7 +5,5 @@
  "stdlib/Basic/tests/config-negative/modules/Non_Main_Basic_Parameters/module.jai|b-hover|ENABLE_ASSERT",
  "stdlib/Basic/tests/config-negative/modules/Non_Main_Basic_Parameters/module.jai|b-hover|print",
  "tests/compiler/language/json-numeric-progress/main.jai|d-member|bits",
- "tests/compiler/language/json-numeric-progress/main.jai|d-member|text",
- "tests/compiler/regressions/for-expansion-pointer-among-poly-overloads.jai|c-blank|count",
- "tests/compiler/regressions/for-expansion-pointer-among-poly-overloads.jai|c-edit|count"
+ "tests/compiler/language/json-numeric-progress/main.jai|d-member|text"
 ]

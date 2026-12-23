@@ -18,7 +18,7 @@ use crate::sema::scope;
 use crate::sema::value::PolyStructId;
 use crate::sema::{Compiler, ProcId, ScopeId, Value};
 use crate::source::Span;
-use crate::types::{TypeId, TypeKind};
+use crate::types::{LayoutState, TypeId, TypeKind};
 
 /// The most facts one sketch may add.
 const MAX_SKETCH_REFS: usize = 20_000;
@@ -384,29 +384,42 @@ impl Compiler {
                 Some(t) => t,
                 None => self.eval_type(scope, param_ty).ok()?,
             };
-            let value = match self.ty.types.kind(self.ty.types.repr(ty)) {
-                TypeKind::Type => Value::Type(self.ide_stand_in(name.name, name.span, scope)),
-                TypeKind::Int {
-                    ..
-                }
-                | TypeKind::Enum(_) => Value::Int(0),
-                TypeKind::Float {
-                    ..
-                } => Value::float(0.0),
-                TypeKind::Bool => Value::Bool(false),
-                TypeKind::String => Value::String(Arc::from(&b""[..])),
-                TypeKind::Pointer(_) => Value::Null,
-                // `$handler: $H`: a value of a stand-in type is its (empty) zero.
-                _ if self.is_stand_in(ty) => Value::Bytes(Arc::new(
-                    crate::sema::value::Aggregate::zeroed(0, name.span).ok()?,
-                )),
-                _ => return None,
-            };
+            let value = self.ide_stand_in_value(ty, 0, name.name, name.span, scope)?;
 
             out.push((name.name, value, ty));
         }
 
         Some(out)
+    }
+
+    /// The value a sketch binds a parameter of type `ty` to (`int` for an integer or an enum),
+    /// or `None` when none can stand in for it.
+    fn ide_stand_in_value(
+        &mut self,
+        ty: TypeId,
+        int: i128,
+        name: Sym,
+        span: Span,
+        scope: ScopeId,
+    ) -> Option<Value> {
+        Some(match self.ty.types.kind(self.ty.types.repr(ty)) {
+            TypeKind::Type => Value::Type(self.ide_stand_in(name, span, scope)),
+            TypeKind::Int {
+                ..
+            }
+            | TypeKind::Enum(_) => Value::Int(int),
+            TypeKind::Float {
+                ..
+            } => Value::float(0.0),
+            TypeKind::Bool => Value::Bool(false),
+            TypeKind::String => Value::String(Arc::from(&b""[..])),
+            TypeKind::Pointer(_) => Value::Null,
+            // `$handler: $H`: a value of a stand-in type is its (empty) zero.
+            _ if self.is_stand_in(ty) => Value::Bytes(Arc::new(
+                crate::sema::value::Aggregate::zeroed(0, span).ok()?,
+            )),
+            _ => return None,
+        })
     }
 
     /// An instance of the polymorphic struct `restriction` names, its type parameters
@@ -423,8 +436,8 @@ impl Compiler {
         self.ide_sketch_struct_instance(ps, scope, span)
     }
 
-    /// An instance of the polymorphic struct `ps`, its type parameters stand-ins and its
-    /// integer ones 4; `None` when a parameter is of another kind or the instance fails.
+    /// An instance of the polymorphic struct `ps`, its type parameters stand-ins, its integer
+    /// ones 4 and the others zero; `None` when a parameter has no stand-in or the instance fails.
     fn ide_sketch_struct_instance(
         &mut self,
         ps: PolyStructId,
@@ -442,17 +455,14 @@ impl Compiler {
             }
 
             let ty = self.poly_struct_param_type(ps, i, None)?;
-            let op = match self.ty.types.kind(self.ty.types.repr(ty)) {
-                TypeKind::Type => Operand::Type(self.ide_stand_in(name.name, name.span, scope)),
-                TypeKind::Int {
-                    ..
-                } => Operand::Const {
+            let op = match self.ide_stand_in_value(ty, 4, name.name, name.span, scope)? {
+                Value::Type(t) => Operand::Type(t),
+                value => Operand::Const {
                     ty,
-                    value: Value::Int(4),
+                    value,
                     untyped: false,
                     origin: Origin::Computed,
                 },
-                _ => return None,
             };
 
             args.push((Some(name.name), op));
@@ -465,8 +475,8 @@ impl Compiler {
         Some(t)
     }
 
-    /// Check a sketch of every polymorphic struct of the recorded files that has no instance,
-    /// so its parameters and the uses of them in its body have the facts an instance gives.
+    /// Check a sketch of every polymorphic struct of the recorded files that has no instance
+    /// laid out (one only pointed at has no facts of its members), so its parameters and the uses of them in its body have the facts an instance gives.
     fn ide_sketch_structs(&mut self) {
         for i in 0..self.ty.poly_structs.len() {
             let ps = PolyStructId(i as u32);
@@ -474,7 +484,11 @@ impl Compiler {
             let (file, scope) = (p.lit.span.file, p.scope);
 
             if p.origin.is_some()
-                || !p.instances.is_empty()
+                || p.instances.values().any(|&t| {
+                    self.ty.types.as_struct(t).is_some_and(|s| {
+                        self.ty.types.struct_info(s).layout != LayoutState::Pending
+                    })
+                })
                 || p.lit.params.is_empty()
                 || self.inside_instance(scope)
                 || !self.ide_wants_pub(file)

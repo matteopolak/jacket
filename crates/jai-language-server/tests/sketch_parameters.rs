@@ -19,3 +19,22 @@ main :: () {}
     assert_eq!(result.len(), 1, "{result:?}");
     assert_eq!(result[0].range.start, at(program, "T)) ->"), "{result:?}");
 }
+
+/// A polymorph sketched with `*Box($T)` makes an instance of `Box` that nothing lays out, which
+/// must not stop `Box` being sketched: its fields would have no types.
+#[test]
+fn a_field_of_a_struct_only_pointed_at_has_its_type() {
+    let program = "Box :: struct ($T: Type) { count: int; }
+Flagged :: struct ($flag: bool) { size: int; }
+open :: (box: *Box($T)) {}
+close :: (flagged: Flagged($flag)) {}
+main :: () {}
+";
+    let s = open(program);
+
+    for field in ["count", "size"] {
+        let hover = s.hover(&uri(), at(program, field)).unwrap().unwrap();
+
+        assert_eq!(hover.contents.value, format!("{field}: int"));
+    }
+}
