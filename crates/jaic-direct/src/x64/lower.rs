@@ -16,6 +16,7 @@ use jaic_asm::{Code, Label, Prec};
 use jaic_object::{Epilogue, FrameDesc, RelocKind, SymId};
 
 use crate::abi::{ArgLoc, CallPlan, PieceTy, RetPlan};
+use crate::check::Refusal;
 use crate::func::calls::CallTarget;
 use crate::func::calls::piece_ty;
 use crate::func::cx::{Addr, AddrBase, FuncCx, Moves};
@@ -823,16 +824,16 @@ impl<E: Emit> TargetLower for X64Lower<'_, E> {
     }
 
     #[inline]
-    fn refuses(func: &Func, inst: &Inst, target: Target) -> Option<String> {
+    fn refuses(func: &Func, inst: &Inst, target: Target) -> Option<Refusal> {
         super::refuse::inst(func, inst, target)
     }
 
-    fn refuses_term(_func: &Func, _term: &Term, _target: Target) -> Option<String> {
+    fn refuses_term(_func: &Func, _term: &Term, _target: Target) -> Option<Refusal> {
         None
     }
 
-    fn refuses_func(func: &Func, target: Target) -> Option<String> {
-        super::refuse::func(func, target)
+    fn refuses_func(_func: &Func, target: Target) -> Option<Refusal> {
+        super::refuse::func(target)
     }
 
     fn code(&mut self) -> &mut dyn Code {

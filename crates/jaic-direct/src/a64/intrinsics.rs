@@ -16,6 +16,7 @@ use jaic_asm::a64::{AddSub, Cond, Emit, Gpr, Logic, Mem, Rint, ShaOp, ShiftOp, S
 
 use super::checks::Opnd;
 use super::lower::{A64Lower, F0, F1, S0, S1, call_clobbers, fpr, gpr, prec, width};
+use crate::check::{Refusal, Rule};
 use crate::func::cx::FuncCx;
 use crate::reg::{PReg, RegClass};
 use crate::symbols::Helper;
@@ -45,20 +46,22 @@ fn x86_only(op: Intrinsic) -> Option<&'static str> {
 }
 
 /// Why arm64 cannot lower `inst`, if it cannot.
-pub fn refuses(_func: &Func, inst: &IntrinsicInst, target: Target) -> Option<String> {
+pub(crate) fn refuses(_func: &Func, inst: &IntrinsicInst, target: Target) -> Option<Refusal> {
     let windows = target.os == jaic::target::TargetOs::Windows;
 
     if let Some(name) = x86_only(inst.op) {
-        return Some(format!(
-            "`{name}`, an x86-64 instruction, on {}",
-            jaic::target::target_name(target.os, target.cpu)
+        return Some(Refusal::new(
+            Rule::X86Instruction,
+            format!(
+                "`{name}`, an x86-64 instruction, on {}",
+                jaic::target::target_name(target.os, target.cpu)
+            ),
         ));
     }
 
     match inst.op {
-        Intrinsic::WideInt(op, _) => {
-            super::wide::refuses(op, windows).map(|why| format!("Intrinsic({:?}) ({why})", inst.op))
-        }
+        Intrinsic::WideInt(op, _) => super::wide::refuses(op, windows)
+            .map(|why| Refusal::new(Rule::WideInt, format!("Intrinsic({:?}) ({why})", inst.op))),
         _ => None,
     }
 }

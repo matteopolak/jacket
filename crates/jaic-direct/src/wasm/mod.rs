@@ -18,12 +18,12 @@
 //! without `+atomics`.
 use std::sync::Mutex;
 
-use jaic::abi::{ParamPlan, Passing, PieceTy, RetPlan};
 use jaic::ir::{Func, FuncId, Inst, Intrinsic, Program};
 use jaic::target::Target;
 use jaic_object::{Binding, ObjectSink, RelocTarget, SectionKind, SymId, SymKind, WasmTy};
 
 use crate::Error;
+use crate::check::{Refusal, Rule};
 use crate::symbols::{NameTable, Symbols};
 
 pub mod cfg;
@@ -58,14 +58,17 @@ impl LlvmCall {
 
 /// Why wasm cannot compile `inst`, if it cannot: what LLVM's wasm path refuses (a cycle counter),
 /// fibers (wasm code cannot switch stacks), and the instructions of other machines.
-pub fn refuses(inst: &Inst) -> Option<String> {
+pub(crate) fn refuses(inst: &Inst) -> Option<Refusal> {
     let Inst::Intrinsic(call) = inst else {
         return None;
     };
-    let why = match call.op {
-        Intrinsic::CycleCounter => "no cycle counter is visible to wasm code",
+    let (rule, why) = match call.op {
+        Intrinsic::CycleCounter => (
+            Rule::WasmCycleCounter,
+            "no cycle counter is visible to wasm code",
+        ),
         Intrinsic::FiberInit | Intrinsic::FiberSwitch | Intrinsic::FiberFree => {
-            "fibers: wasm code cannot switch stacks"
+            (Rule::WasmStacks, "fibers: wasm code cannot switch stacks")
         }
         Intrinsic::X86Timestamp {
             ..
@@ -79,70 +82,48 @@ pub fn refuses(inst: &Inst) -> Option<String> {
         | Intrinsic::CpuId
         | Intrinsic::X86Xgetbv
         | Intrinsic::X86Inst(..)
-        | Intrinsic::Syscall => "an x86 instruction",
-        Intrinsic::WideInt(op, _) if !lower::wide_int_inline(op) => {
+        | Intrinsic::Syscall => (Rule::X86Instruction, "an x86 instruction"),
+        Intrinsic::WideInt(op, _) if !lower::wide_int_inline(op) => (
+            Rule::WideInt,
             "128-bit division, remainder and float conversions call compiler-rt routines, \
-             which a WASI module does not have"
-        }
-        Intrinsic::Wide(..) => "an operation the legalizer leaves to routines",
+             which a WASI module does not have",
+        ),
+        Intrinsic::Wide(..) => (
+            Rule::WideFloat,
+            "an operation the legalizer leaves to routines",
+        ),
         _ => return None,
     };
 
-    Some(format!("Intrinsic({:?}) on wasm ({why})", call.op))
-}
-
-/// Why wasm cannot compile `func` as a whole, if it cannot.
-///
-/// A C-variadic procedure is not one: it binds its fixed parameters, and the buffer of the
-/// variadic arguments is a last parameter it never reads.
-pub fn refuses_func(func: &Func, layout: &jaic::layout::DataLayout) -> Option<String> {
-    sig_refusal(&func.sig, layout)
-}
-
-fn sig_refusal(sig: &jaic::ir::Sig, layout: &jaic::layout::DataLayout) -> Option<String> {
-    let plan = jaic::abi::SigPlan::new(sig, jaic::abi::Arch::Wasm, layout);
-    let odd = |p: &jaic::abi::Piece| matches!(p.ty, PieceTy::V2F32 | PieceTy::X87 | PieceTy::F128);
-    let bad_ret = matches!(&plan.ret, RetPlan::Registers(_, pieces) if pieces.iter().any(odd));
-    let bad_param = plan.params.iter().any(
-        |p| matches!(p, ParamPlan::Agg(_, Passing::Registers(pieces)) if pieces.iter().any(odd)),
-    );
-
-    (bad_ret || bad_param).then(|| "a C aggregate of wide floats on wasm".into())
+    Some(Refusal::new(
+        rule,
+        format!("Intrinsic({:?}) on wasm ({why})", call.op),
+    ))
 }
 
 /// Finds the first thing wasm cannot compile in `program`.
 ///
 /// # Errors
 /// [`Error::Unsupported`] naming it and the function it is in.
-pub fn scan(program: &Program, target: Target) -> Result<(), Error> {
+pub fn scan(program: &Program) -> Result<(), Error> {
     if let Some(f) = program
         .foreigns
         .iter()
         .find(|f| f.symbol.starts_with("llvm.") && LlvmCall::parse(&f.symbol).is_none())
     {
-        return Err(Error::Unsupported {
-            what: format!("the LLVM intrinsic `{}` on wasm", f.symbol),
-            place: None,
-        });
+        return Err(crate::check::unsupported(
+            Rule::LlvmIntrinsic,
+            format!("the LLVM intrinsic `{}` on wasm", f.symbol),
+        ));
     }
-
-    let layout = target.data_layout();
-    let at = |func: &Func, what: String| Error::Unsupported {
-        what,
-        place: Some(format!("in '{}'", func.display_name())),
-    };
 
     for func in program.funcs.iter().flatten() {
         for block in &func.blocks {
             for inst in &block.insts {
                 if let Some(what) = refuses(inst) {
-                    return Err(at(func, what));
+                    return Err(crate::check::at(func, what));
                 }
             }
-        }
-
-        if let Some(what) = refuses_func(func, &layout) {
-            return Err(at(func, what));
         }
     }
 

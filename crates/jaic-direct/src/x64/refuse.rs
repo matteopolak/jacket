@@ -2,10 +2,12 @@
 use jaic::ir::{Func, Inst, Intrinsic, WideIntArith, WideIntOp};
 use jaic::target::{Target, TargetCpu, TargetOs};
 
+use crate::check::{Refusal, Rule};
+
 
 /// Why `inst` is not compiled, if it is not.
 #[inline]
-pub(super) fn inst(_func: &Func, inst: &Inst, target: Target) -> Option<String> {
+pub(super) fn inst(_func: &Func, inst: &Inst, target: Target) -> Option<Refusal> {
     let Inst::Intrinsic(call) = inst else {
         return None;
     };
@@ -19,7 +21,10 @@ pub(super) fn inst(_func: &Func, inst: &Inst, target: Target) -> Option<String> 
         _ => return None,
     };
 
-    Some(format!("{} ({why})", crate::check::inst_name(inst)))
+    Some(Refusal::new(
+        Rule::WideInt,
+        format!("{} ({why})", crate::check::inst_name(inst)),
+    ))
 }
 
 /// The 128-bit operations that call routines of the C compiler's runtime library. Where the
@@ -37,12 +42,6 @@ fn needs_routine(op: WideIntOp) -> bool {
 }
 
 /// Why `func` as a whole is not compiled, if it is not.
-pub(super) fn func(func: &Func, target: Target) -> Option<String> {
-    if target.cpu != TargetCpu::X64 {
-        return Some("this target's calling convention".into());
-    }
-
-    let _ = func;
-
-    None
+pub(super) fn func(target: Target) -> Option<Refusal> {
+    (target.cpu != TargetCpu::X64).then(|| Refusal::fault("this target's calling convention"))
 }

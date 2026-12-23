@@ -14,6 +14,7 @@ use super::cx::{Addr, FuncCx, Moves};
 use super::frame::FrameLayout;
 use crate::Error;
 use crate::abi::{CallConv, CallPlan, PieceTy};
+use crate::check::Refusal;
 use crate::reg::{PReg, RegInfo};
 use crate::symbols::Symbols;
 
@@ -110,17 +111,17 @@ pub trait TargetLower: Moves {
     fn reg_info(&self) -> &'static RegInfo;
 
     /// Why this target cannot compile `inst`, if it cannot. `check::scan` asks for every instruction.
-    fn refuses(func: &Func, inst: &Inst, target: Target) -> Option<String>
+    fn refuses(func: &Func, inst: &Inst, target: Target) -> Option<Refusal>
     where
         Self: Sized;
 
     /// The same for how a block ends.
-    fn refuses_term(func: &Func, term: &Term, target: Target) -> Option<String>
+    fn refuses_term(func: &Func, term: &Term, target: Target) -> Option<Refusal>
     where
         Self: Sized;
 
     /// The same for the function as a whole (its signature, its slots).
-    fn refuses_func(func: &Func, target: Target) -> Option<String>
+    fn refuses_func(func: &Func, target: Target) -> Option<Refusal>
     where
         Self: Sized;
 

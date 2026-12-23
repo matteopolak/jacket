@@ -25,6 +25,7 @@ use jaic_object::{Epilogue, FrameDesc, SymId};
 
 use super::refusals::{refuses_definition, refuses_sig};
 use crate::abi::{ArgLoc, CallPlan, PieceTy, RetPlan};
+use crate::check::Refusal;
 use crate::func::calls::CallTarget;
 use crate::func::cx::{Addr, AddrBase, Fits, FuncCx, Moves, Src};
 use crate::func::frame::FrameLayout;
@@ -589,7 +590,7 @@ impl<E: Emit> TargetLower for A64Lower<'_, E> {
     }
 
     #[inline]
-    fn refuses(func: &Func, inst: &Inst, target: Target) -> Option<String> {
+    fn refuses(func: &Func, inst: &Inst, target: Target) -> Option<Refusal> {
         let name = || crate::check::inst_name(inst);
         let ok = match inst {
             Inst::IConst {
@@ -665,26 +666,27 @@ impl<E: Emit> TargetLower for A64Lower<'_, E> {
             } => true,
             Inst::Call(call) => match &call.callee {
                 Callee::Indirect(_, sig) => {
-                    return refuses_sig(sig, target).map(|why| format!("{} ({why})", name()));
+                    return refuses_sig(sig, target)
+                        .map(|why| Refusal::fault(format!("{} ({why})", name())));
                 }
                 _ => true,
             },
             Inst::Intrinsic(i) => return super::intrinsics::refuses(func, i, target),
         };
 
-        (!ok).then(name)
+        (!ok).then(|| Refusal::fault(name()))
     }
 
-    fn refuses_term(_func: &Func, _term: &Term, _target: Target) -> Option<String> {
+    fn refuses_term(_func: &Func, _term: &Term, _target: Target) -> Option<Refusal> {
         None
     }
 
-    fn refuses_func(func: &Func, target: Target) -> Option<String> {
+    fn refuses_func(func: &Func, target: Target) -> Option<Refusal> {
         if target.cpu != TargetCpu::Arm64 {
-            return Some("this target's calling convention".into());
+            return Some(Refusal::fault("this target's calling convention"));
         }
 
-        refuses_definition(&func.sig, target)
+        refuses_definition(&func.sig, target).map(Refusal::fault)
     }
 
     fn code(&mut self) -> &mut dyn Code {

@@ -16,13 +16,14 @@
 //! ```
 //! ## Fallback
 //!
-//! When `direct` is only the default of a build (`-unoptimized_backend direct`, and an
-//! unoptimized wasm build), nothing it refuses fails the build: every
-//! [`Error::Unsupported`], whether an option (`-sanitize`, `-coverage`, `-cpu` features,
-//! `-emit_ir`, `output_llvm_ir`, `enable_frame_pointers = false`), a target without a lowering or
-//! a declined function, leaves the program whole, LLVM
-//! writes the whole build, and the backend line says `llvm ... (fallback: direct does not support
-//! ...)`. The tests are `as_the_default_*` in `crates/jaic-cli/tests/direct_backend.rs`.
+//! Every reason to leave a build to another code generator is a [`Rule`], found by
+//! [`check_build`] from the options, the target and the program before any code is made. What
+//! fails after that ([`emit_checked`]) is a fault and stops the build. When `direct` is only the
+//! default of a build (`-unoptimized_backend direct`, and an unoptimized wasm build), a rule does
+//! not fail it: the program is whole, LLVM writes the whole build, and the backend line says
+//! `llvm ... (fallback: direct does not support ...)`. The table is in
+//! docs/tools/build-profiles.md; `tests/rules.rs` has a build for each rule, and
+//! `as_the_default_*` in `crates/jaic-cli/tests/direct_backend.rs` see LLVM write them.
 //!
 //! ## The crates
 //!
@@ -210,11 +211,15 @@ pub mod units;
 pub mod wasm;
 pub mod x64;
 
+pub use check::Rule;
+
 /// Why this backend wrote no object.
 #[derive(Debug)]
 pub enum Error {
     /// The build uses something this backend does not compile; another backend can build it.
     Unsupported {
+        /// Which of the documented rules this is.
+        rule: Rule,
         /// What, as in "does not support {what}".
         what: String,
         /// Where, as in "in 'main'".
@@ -230,9 +235,11 @@ impl Error {
     pub fn at(self, place: impl FnOnce() -> String) -> Error {
         match self {
             Error::Unsupported {
+                rule,
                 what,
                 place: None,
             } => Error::Unsupported {
+                rule,
                 what,
                 place: Some(place()),
             },
@@ -250,10 +257,12 @@ impl std::fmt::Display for Error {
             Error::Unsupported {
                 what,
                 place: None,
+                ..
             } => write!(f, "direct does not support {what}"),
             Error::Unsupported {
                 what,
                 place: Some(place),
+                ..
             } => write!(f, "direct does not support {what}, {place}"),
             Error::Failed(message) => f.write_str(message),
         }
@@ -343,7 +352,12 @@ fn object_spec(target: Target, options: &Options) -> Result<jaic_object::ObjectS
         (TargetCpu::Arm64, _) => (Format::Elf, Machine::A64),
         (TargetCpu::Wasm, _) if target.memory32 => (Format::Wasm, Machine::Wasm32),
         (TargetCpu::Wasm, _) => (Format::Wasm, Machine::Wasm64),
-        _ => return Err(check::unsupported(format!("the {:?} target", target.cpu))),
+        _ => {
+            return Err(check::unsupported(
+                check::Rule::Target,
+                format!("the {:?} target", target.cpu),
+            ));
+        }
     };
 
     // The build version LLVM's objects record: `-macos_version`, `MACOSX_DEPLOYMENT_TARGET`, else
@@ -637,19 +651,68 @@ pub fn emit_wasm_bodies(program: &Program, options: &Options) -> Result<Vec<wasm
     wasm::emit_bodies(program, target, object_spec(target, options)?, CAPABILITIES)
 }
 
-/// Compiles `program` to object files and returns their paths.
+/// A build the checks passed: what [`emit_checked`] writes. Every refusal has been made by
+/// then, so nothing after it sends the build to another code generator.
+#[derive(Debug)]
+pub struct Checked {
+    target: Target,
+}
+
+/// Decides, from the options, the target and the program and before any code is made, whether
+/// this backend writes the build.
 ///
 /// # Errors
-/// [`Error::Unsupported`] before anything is released when the build needs what this backend
-/// does not compile; `program` is then whole, for another backend. [`Error::Failed`] naming the
-/// missing object writer or encoder until those parts land.
+/// [`Error::Unsupported`] naming the [`Rule`]; `program` is then whole, for another backend.
+pub fn check_build(program: &mut Program, options: &Options) -> Result<Checked, Error> {
+    let target = prepare_mut(program, options)?;
+
+    Ok(Checked {
+        target,
+    })
+}
+
+/// [`check_build`] and [`emit_checked`].
+///
+/// # Errors
+/// Theirs.
 pub fn emit_objects(
     program: &mut Program,
     options: &Options,
     path: &Path,
 ) -> Result<Vec<PathBuf>, Error> {
+    let checked = check_build(program, options)?;
+
+    emit_checked(program, &checked, options, path)
+}
+
+/// Compiles `program` to object files and returns their paths.
+///
+/// # Errors
+/// [`Error::Failed`]: a fault here stops the build. It is never [`Error::Unsupported`], since
+/// bodies may be released by the time it is found.
+pub fn emit_checked(
+    program: &mut Program,
+    checked: &Checked,
+    options: &Options,
+    path: &Path,
+) -> Result<Vec<PathBuf>, Error> {
+    write_objects(program, checked.target, options, path).map_err(|e| match e {
+        Error::Unsupported {
+            ..
+        } => Error::Failed(format!(
+            "{e}, found after code generation began (a fault in jaic)"
+        )),
+        failed @ Error::Failed(_) => failed,
+    })
+}
+
+fn write_objects(
+    program: &mut Program,
+    target: Target,
+    options: &Options,
+    path: &Path,
+) -> Result<Vec<PathBuf>, Error> {
     if let Some(cc) = jacket_config::env::DIRECT_ASSEMBLER.get() {
-        let target = prepare_mut(program, options)?;
         let spec = object_spec(target, options)?;
 
         if target.cpu == TargetCpu::Wasm {
@@ -676,7 +739,6 @@ pub fn emit_objects(
         return Ok(vec![path.to_path_buf()]);
     }
 
-    let target = prepare_mut(program, options)?;
     let spec = object_spec(target, options)?;
 
     with_scratch(path, |scratch| {

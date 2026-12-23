@@ -782,3 +782,26 @@ fn the_declaration_line_is_mapped_at_the_entry() {
 
     assert!(table.lines().any(|l| l.starts_with(&entry_row)), "{table}");
 }
+
+/// A fault inside direct (here the assembler it was told to write through fails) stops the build,
+/// though direct is only its default: what fails once code is being made never goes to LLVM.
+#[test]
+#[cfg(all(target_os = "linux", target_arch = "x86_64"))]
+fn a_fault_inside_direct_stops_the_build() {
+    let dir = TempDir::new("direct-fault");
+    let source = dir.write("hello.jai", HELLO);
+    let exe = dir.path().join("hello");
+    let out = test_support::jaic!()
+        .env("JAIC_PROGRESS", "plain")
+        .env("JAIC_DIRECT_ASSEMBLER", "false")
+        .args(["-unoptimized_backend", "direct", "-exe"])
+        .arg(&exe)
+        .arg(&source)
+        .output()
+        .expect("jaic runs");
+    let stderr = String::from_utf8_lossy(&out.stderr);
+
+    assert!(!out.status.success(), "{stderr}");
+    assert!(!stderr.contains("llvm "), "{stderr}");
+    assert!(!exe.exists(), "no other code generator wrote the program");
+}
