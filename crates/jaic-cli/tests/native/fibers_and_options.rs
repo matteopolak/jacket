@@ -22,7 +22,6 @@ fn c_struct_return_shapes_with_cranelift() {
 
 /// The same with our own code generator (`crates/jaic-direct/src/lib.rs`).
 #[test]
-#[cfg(all(target_os = "linux", target_arch = "x86_64"))]
 fn c_struct_return_shapes_with_direct() {
     run_shapes_fixture("c-struct-returns", "returns", &["-backend", "direct"]);
 }
@@ -43,7 +42,6 @@ fn c_aggregate_abi_shapes_with_cranelift() {
 
 /// The same with our own code generator (`crates/jaic-direct/src/lib.rs`).
 #[test]
-#[cfg(all(target_os = "linux", target_arch = "x86_64"))]
 fn c_aggregate_abi_shapes_with_direct() {
     run_shapes_fixture("c-aggregate-abi", "shapes", &["-backend", "direct"]);
 }
@@ -67,7 +65,6 @@ fn c_variadic_aggregates_with_cranelift() {
 
 /// The same with our own code generator (`crates/jaic-direct/src/lib.rs`).
 #[test]
-#[cfg(all(target_os = "linux", target_arch = "x86_64"))]
 fn c_variadic_aggregates_with_direct() {
     run_shapes_fixture(
         "c-variadic-aggregates",
@@ -313,6 +310,7 @@ fn fibers_switch_stacks_like_the_interpreter() {
     let builds: &[(&[&str], &str)] = &[
         (&["-O0", "-backend", "llvm"], "switch-o0"),
         (&["-O0", "-backend", "cranelift"], "switch-cranelift"),
+        (&["-O0", "-backend", "direct"], "switch-direct"),
         (&["-O3"], "switch-o3"),
     ];
 

@@ -17,7 +17,6 @@ fn bit_intrinsics_build_in_cranelift_and_agree_with_llvm() {
 
 /// The same with our own code generator (`crates/jaic-direct/src/lib.rs`).
 #[test]
-#[cfg(all(target_os = "linux", target_arch = "x86_64"))]
 fn bit_intrinsics_agree_with_direct() {
     bit_intrinsics_agree(&["direct"]);
 }
@@ -104,7 +103,8 @@ fn the_asm_string_compares_are_named_as_llvms() {
 /// `#asm SSE4_2` block does not say the machine has SSE4.2), and the program's hashes of the
 /// hardware's answers match.
 #[test]
-#[cfg(all(target_os = "linux", target_arch = "x86_64"))]
+// arm64 has no lowering for them: LLVM builds these there.
+#[cfg(target_arch = "x86_64")]
 fn the_asm_string_compares_build_with_direct() {
     let dir = TempDir::new("native-asm-string-compare-direct");
 

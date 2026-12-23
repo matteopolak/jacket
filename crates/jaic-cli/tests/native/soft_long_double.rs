@@ -16,7 +16,6 @@ fn soft_long_double_matches_the_x87() {
 
 /// The same with our own code generator (`crates/jaic-direct/src/lib.rs`).
 #[test]
-#[cfg(target_os = "linux")]
 fn soft_long_double_matches_the_x87_with_direct() {
     soft_matches_the_x87("direct");
 }
@@ -80,7 +79,6 @@ fn soft_long_double_matches_the_x87_edge_table() {
 
 /// The same with our own code generator (`crates/jaic-direct/src/lib.rs`).
 #[test]
-#[cfg(target_os = "linux")]
 fn soft_long_double_matches_the_x87_edge_table_with_direct() {
     edge_table_with(&["direct"]);
 }
@@ -125,7 +123,6 @@ fn long_double_to_integer_saturates_on_every_backend() {
 
 /// The same with our own code generator (`crates/jaic-direct/src/lib.rs`).
 #[test]
-#[cfg(target_os = "linux")]
 fn long_double_to_integer_saturates_with_direct() {
     saturates_with(&["direct"]);
 }

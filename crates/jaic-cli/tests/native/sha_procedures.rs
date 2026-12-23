@@ -92,7 +92,6 @@ fn sha_procedures_pass_and_use_the_instructions() {
 
 /// The same with our own code generator (`crates/jaic-direct/src/lib.rs`).
 #[test]
-#[cfg(all(target_os = "linux", target_arch = "x86_64"))]
 fn sha_procedures_pass_and_use_the_instructions_with_direct() {
     sha_procedures_with(&["direct"]);
 }

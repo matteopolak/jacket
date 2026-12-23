@@ -147,7 +147,6 @@ fn wide_integer_operations_match_in_both_backends() {
 
 /// The same operations from our own code generator (`crates/jaic-direct/src/lib.rs`).
 #[test]
-#[cfg(all(target_os = "linux", target_arch = "x86_64"))]
 fn wide_integer_operations_match_with_direct() {
     let dir = TempDir::new("native-wide-int-ops-direct");
     let source = repo_root().join("tests/compiler/semantics/wide-int-ops.jai");
@@ -171,7 +170,6 @@ fn wide_integer_text_builds_with_cranelift() {
 /// The same with our own code generator, which calls the soft-numbers procedures for the wide
 /// floats and does the 128-bit integers itself.
 #[test]
-#[cfg(all(target_os = "linux", target_arch = "x86_64"))]
 fn wide_scalar_text_builds_with_direct() {
     wide_text_builds_with("direct");
 }
@@ -294,7 +292,6 @@ fn wide_integer_overflow_checks_report_each_overflow() {
 
 /// The same from our own code generator (`crates/jaic-direct/src/lib.rs`).
 #[test]
-#[cfg(all(target_os = "linux", target_arch = "x86_64"))]
 fn wide_integer_overflow_checks_report_each_overflow_with_direct() {
     overflow_checks_report_each_overflow("direct");
 }
