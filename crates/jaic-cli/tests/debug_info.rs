@@ -6,7 +6,6 @@ use std::process::Command;
 
 use test_support::TempDir;
 use test_support::jaic;
-#[cfg(not(windows))]
 use test_support::toolchain;
 
 /// Fails, naming the install command, when a tool the `direct` tests need is missing: those
@@ -958,6 +957,152 @@ fn lldb_session(dir: &str, backend: &str) {
         );
     }
 }
+
+/// cdb on a build of each backend: breakpoints by `file:line` in both files, a step over a line,
+/// backtraces with Jai names and locations, and variables, all read from the PDB.
+#[test]
+#[cfg(windows)]
+fn cdb_breaks_by_line_steps_backtraces_and_reads_variables() {
+    let Some(cdb) = toolchain::debugger("cdb") else {
+        return;
+    };
+    let mut backends = vec!["llvm"];
+
+    if jaic_cranelift::supports(jaic::target::Target::host()) {
+        backends.push("cranelift");
+    }
+
+    backends.push("direct");
+
+    for backend in backends {
+        let (dir, exe) = build(
+            &format!("debug-info-cdb-{backend}"),
+            "prog.exe",
+            &["-backend", backend],
+            None,
+            false,
+        );
+        let commands = [
+            // Source mode: `p` steps a line. `-lines` below loads the lines.
+            "l+t",
+            "l+s",
+            "bp `shapes.jai:18`",
+            "bp `main.jai:27`",
+            "g",
+            ".echo == first",
+            "kn 3",
+            "dv /t",
+            "dx v",
+            "dx k",
+            "p",
+            ".echo == stepped",
+            "kn 1",
+            "dx r",
+            "bc 0",
+            "g",
+            ".echo == second",
+            "kn 2",
+            "dv /t",
+            "dx a",
+            "dx b",
+            "dx flag",
+            "dx name",
+            "dx v",
+            "dx c",
+            "dx inner",
+            "dx s",
+            "dx f",
+            "dx counter",
+            "dx *p",
+            "q",
+        ];
+        let mut session = Command::new(&cdb);
+
+        session
+            .arg("-lines")
+            .arg("-c")
+            .arg(commands.join("; "))
+            .arg(&exe)
+            .current_dir(&*dir);
+
+        let Some(out) = test_support::process::output_within(&mut session, CDB_LIMIT) else {
+            panic!("cdb did not finish the {backend} session in {CDB_LIMIT:?}");
+        };
+
+        check_cdb(backend, &String::from_utf8_lossy(&out.stdout));
+    }
+}
+
+/// What the session above must show for every backend: cdb echoes `== first`, `== stepped` and
+/// `== second` between its stops.
+#[cfg(windows)]
+fn check_cdb(backend: &str, output: &str) {
+    // cdb pads names into columns: one space is enough to compare.
+    let text = output
+        .lines()
+        .map(|line| line.split_whitespace().collect::<Vec<_>>().join(" "))
+        .collect::<Vec<_>>()
+        .join("\n");
+    let section = |from: &str, to: &str| {
+        text.split_once(&format!("\n{from}\n"))
+            .and_then(|(_, rest)| rest.split_once(to))
+            .map_or_else(
+                || panic!("no {from:?} stop in the {backend} session:\n{output}"),
+                |(section, _)| section.to_owned(),
+            )
+    };
+    let stops = [
+        (
+            section("== first", "\n== stepped\n"),
+            &[
+                "prog!scale+",
+                "shapes.jai @ 18]",
+                "main.jai @ 22]",
+                "x : 1.000000 [Type: float]",
+                "y : 2.000000 [Type: float]",
+                "k : 2.000000 [Type: float]",
+            ][..],
+        ),
+        (
+            section("== stepped", "\n== second\n"),
+            &[
+                "shapes.jai @ 19]",
+                "x : 2.000000 [Type: float]",
+                "y : 4.000000 [Type: float]",
+            ][..],
+        ),
+        (
+            section("== second", "\nquit:"),
+            &[
+                "prog!main+",
+                "main.jai @ 27]",
+                "a : 42 [Type: __int64]",
+                "b : 3.500000 [Type: double]",
+                "flag : true [Type: bool]",
+                "name : \"hello\" [Type: string]",
+                "c : GREEN (0x1) [Type: Color]",
+                "inner : 43 [Type: __int64]",
+                "s : 60 [Type: __int64]",
+                "f : 4.000000 [Type: float]",
+                "counter : 7 [Type: __int64]",
+                "*p : 42 [Type: __int64]",
+            ][..],
+        ),
+    ];
+
+    for (shown, expected) in stops {
+        for line in expected {
+            assert!(
+                shown.contains(line),
+                "missing {line:?} in the {backend} session:\n{output}"
+            );
+        }
+    }
+}
+
+/// How long cdb gets to run one session.
+#[cfg(windows)]
+const CDB_LIMIT: std::time::Duration = std::time::Duration::from_secs(240);
 
 /// gdb on a `-backend direct` build.
 #[test]

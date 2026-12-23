@@ -2306,16 +2306,19 @@ jobs:
       - name: Native backend tests
         if: ${{ !cancelled() && steps.build.outcome == 'success' && matrix.part == 'programs' }}
         run: cargo test --locked -p jaic-cli --no-default-features --features static-llvm --test native -- --test-threads 2
-      # The natvis visualizers under cdb, loaded by hand and from the PDB (docs/targets/debugger-visualizers.md).
+      # The natvis visualizers under cdb, loaded by hand and from the PDB (docs/targets/debugger-visualizers.md),
+      # and a session with breakpoints, a step, backtraces and variables (docs/targets/debug-info.md).
       # cdb comes with the runner's Windows SDK (Debugging Tools for Windows).
-      - name: Debugger visualizers (cdb)
+      - name: Debuggers (cdb)
         if: ${{ !cancelled() && steps.build.outcome == 'success' && matrix.part == 'programs' }}
         env:
           JACKET_TEST_REQUIRE_DEBUGGERS: '1'
           DEBUGGERS: C:/Program Files (x86)/Windows Kits/10/Debuggers/${{ matrix.cpu }}
         run: |
           test -f "$DEBUGGERS/cdb.exe" || { echo "no cdb.exe in $DEBUGGERS" >&2; exit 1; }
-          PATH="$(cygpath -u "$DEBUGGERS"):$PATH" cargo test --locked -p jaic-cli --no-default-features --features static-llvm --test visualizers
+          export PATH="$(cygpath -u "$DEBUGGERS"):$PATH"
+          cargo test --locked -p jaic-cli --no-default-features --features static-llvm --test visualizers
+          cargo test --locked -p jaic-cli --no-default-features --features static-llvm --test debug_info cdb
       - name: Native File_Watcher and Windows time-zone SDK ABI fixtures
         if: ${{ !cancelled() && steps.build.outcome == 'success' && matrix.part == 'graphics' }}
         shell: pwsh
