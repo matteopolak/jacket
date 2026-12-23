@@ -67,6 +67,7 @@ NUMBER_INT, NUMBER_DOUBLE = 3, 13
 MOUSE = {"left": (1, 2, 6, 0), "right": (3, 4, 7, 1), "middle": (25, 26, 27, 2)}  # down, up, dragged, button
 MOUSE_MOVED = 5
 CLICK_STATE, SCROLL_UNIT_LINE = 1, 1
+DOUBLE_CLICK = 0.5  # seconds within which a press at the same point counts as the next click
 FLAGS = {"shift": 0x20000, "ctrl": 0x40000, "alt": 0x80000, "cmd": 0x100000}
 TITLE_BAR = 28  # points a system title bar takes at the top of a window's bounds
 MENU_BAR = 30  # points at the top of the screen that belong to the menu bar
@@ -120,6 +121,8 @@ class MacDesktop(Desktop):
         self.flags = 0
         self.position = (0.0, 0.0)
         self.down = None
+        self.pressed = None  # the last press: (button, point, time)
+        self.clicks = 1
         self.target = None  # the pid of the program under test
         self.held = set()  # keys and buttons whose press was let through
         self.sizes = {}  # window number -> the content size the program reports
@@ -244,7 +247,13 @@ class MacDesktop(Desktop):
             return
         kind = MOUSE[name][0 if down else 1]
         event = cg.CGEventCreateMouseEvent(None, kind, CGPoint(*self.position), MOUSE[name][3])
-        cg.CGEventSetIntegerValueField(event, 1, CLICK_STATE)
+        # AppKit reads how many clicks this is from the event; it does not count posted events itself.
+        if down:
+            now = time.monotonic()
+            again = self.pressed and self.pressed[:2] == (name, self.position) and now - self.pressed[2] <= DOUBLE_CLICK
+            self.clicks = self.clicks + 1 if again else 1
+            self.pressed = name, self.position, now
+        cg.CGEventSetIntegerValueField(event, CLICK_STATE, self.clicks)
         self.down = name if down else None
         self.post(event)
 

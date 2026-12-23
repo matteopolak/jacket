@@ -168,7 +168,7 @@ class HealthTests(unittest.TestCase):
 class MacEventTests(unittest.TestCase):
     """The events the macOS driver builds, read back from CoreGraphics. Nothing is posted."""
 
-    BUTTON_NUMBER, SCROLL_VERTICAL, SCROLL_HORIZONTAL = 3, 11, 12
+    CLICK_STATE, BUTTON_NUMBER, SCROLL_VERTICAL, SCROLL_HORIZONTAL = 1, 3, 11, 12
 
     def setUp(self):
         import ctypes
@@ -186,6 +186,7 @@ class MacEventTests(unittest.TestCase):
         self.desktop = desktop = macos.MacDesktop.__new__(macos.MacDesktop)
         desktop.flags, desktop.position, desktop.down, desktop.target, desktop.held = 0, (0.0, 0.0), None, None, set()
         desktop.over_target = lambda: True
+        desktop.pressed, desktop.clicks = None, 1
 
         def keep(event):
             point = cg.CGEventGetLocation(event)
@@ -203,6 +204,23 @@ class MacEventTests(unittest.TestCase):
             self.desktop.button(name, False)
             for point, fields in self.events[-2:]:
                 self.assertEqual((point, fields[0]), ((123.0, 45.0), number), name)
+
+    def test_a_maximize_is_a_double_click_on_the_title_bar(self):
+        counts, post = [], self.desktop.post
+        self.desktop.bounds = lambda _: (100.0, 40.0, 400.0, 300.0)
+
+        def count(event):
+            import macos
+
+            counts.append(macos.cg.CGEventGetIntegerValueField(event, self.CLICK_STATE))
+            post(event)
+
+        self.desktop.post = count
+        self.desktop.maximize((1, 2))
+        self.assertEqual(counts[1:], [1, 1, 2, 2])  # after the move: two presses and releases
+        self.desktop.move(10, 10)
+        self.desktop.button("left", True)
+        self.assertEqual(counts[-1], 1)
 
     def title_bar(self, left, moves):
         """A window whose left edge is at `left[0]`, moved by a drag as the window server does it (when `moves`)."""
