@@ -109,16 +109,9 @@ impl Interp {
             }
             | I::X86Xgetbv
             | I::X86Fence(_)
-            | I::X86Pause
             | I::X86Prefetch(_) => {
                 self.effects += 1;
-                let results = host_insts::execute(op, a)?;
-
-                if op == I::X86Pause && self.multi && self.host.cooperative_threads() {
-                    self.inline_poll();
-                }
-
-                results
+                host_insts::execute(op, a)?
             }
             I::CpuId => {
                 self.effects += 1;
@@ -159,7 +152,8 @@ impl Interp {
             }
             I::BlackBox => Rets::one(a[0]),
             I::BlackBoxMemory => Rets::default(),
-            I::Pause => {
+            // `pause` is a hint with no result, so every host answers it.
+            I::Pause | I::X86Pause => {
                 std::hint::spin_loop();
 
                 if self.multi && self.host.cooperative_threads() {

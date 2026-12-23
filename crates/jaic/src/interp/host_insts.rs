@@ -146,13 +146,6 @@ pub(super) fn execute(op: Intrinsic, arguments: &[u64]) -> Res<Rets> {
                 }
                 Ok(Rets::default())
             }
-            Intrinsic::X86Pause => {
-                // SAFETY: PAUSE is the x86-64 spin hint and preserves memory and flags.
-                unsafe {
-                    asm!("pause", options(nomem, nostack, preserves_flags));
-                }
-                Ok(Rets::default())
-            }
             Intrinsic::X86Prefetch(hint) => {
                 let [address] = arguments else {
                     return Err(Trap::new("invalid x86 prefetch operands"));
