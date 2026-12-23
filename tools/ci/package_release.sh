@@ -64,8 +64,11 @@ python3 tools/native_libs/package_native_libs.py --platform "$NAME" --package "$
 unset MACOSX_DEPLOYMENT_TARGET
 ls -l "$dir/native-libs/$NAME"
 # jaibindgen, the generator jacket runs for any other version or target, beside jacket. It is a Jai
-# program like jaifmt, and uses the libclang of the machine it runs on.
-LLVM_PREFIX="${LLVM_PREFIX:-$RUNNER_TEMP/llvm}" \
+# program like jaifmt, and uses the libclang of the machine it runs on. It is built against an
+# SDK with clang-c headers and libclang: the compiler's own, but on macOS x64, whose static LLVM
+# has neither, the one install_ci_llvm_macos.sh names.
+sdk="${DEVELOPER_TOOLS_LLVM_PREFIX:-${LLVM_PREFIX:-$RUNNER_TEMP/llvm}}"
+LLVM_PREFIX="$sdk" \
   python3 tools/bindings/build_generator.py --jaic "$dir/jaic$exe" --out "$dir" --release
 # The libraries jacket builds, at each recipe's default version, in bindings/<os>-<cpu> beside
 # stdlib/, where jaic looks: a program that imports one needs no generator, libclang, C compiler or
@@ -75,7 +78,7 @@ if [ "$RUNNER_OS" = "macOS" ]; then
   export MACOSX_DEPLOYMENT_TARGET=11.0
   if [ "$NAME" = macos-x64 ]; then export MACOSX_DEPLOYMENT_TARGET=10.12; fi
 fi
-LLVM_PREFIX="${LLVM_PREFIX:-$RUNNER_TEMP/llvm}" JACKET_BINDGEN="$PWD/$dir/jaibindgen$exe" \
+LLVM_PREFIX="$sdk" JACKET_BINDGEN="$PWD/$dir/jaibindgen$exe" \
   python3 tools/bindings/recipe_tests.py --fill "$dir/bindings" --jacket "$dir/jacket$exe"
 if [ -z "$MACOSX_DEPLOYMENT_TARGET_SAVED" ]; then unset MACOSX_DEPLOYMENT_TARGET; fi
 ls "$dir/bindings"/*/Extensions/Bindings

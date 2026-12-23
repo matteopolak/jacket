@@ -10,8 +10,10 @@
 # builds LLVM for osx-64: the pinned micromamba below installs the same release into the
 # runner's temp directory.
 #
-# --static (x86-64 only, for release.yml's macos-x64 archive): only the static LLVM libraries,
-# conda-forge's static zstd and libc++, and no rpath into the temp directory. Every dylib in the
+# --static (x86-64 only, for release.yml's macos-x64 archive): the static LLVM libraries,
+# conda-forge's static zstd and libc++, and no rpath into the temp directory; and beside them a
+# second environment with clang, its headers and libclang, which the bindings generator is built
+# against (DEVELOPER_TOOLS_LLVM_PREFIX). Every dylib in the first
 # environment's lib is deleted, so that llvm-sys's `-lz -lzstd -lxml2 -lc++` and rustc's `-liconv`
 # (searched in the environment's lib first) link the system's libz, libxml2 and libiconv and the
 # zstd and libc++ archives: the binary then needs nothing outside /usr/lib and /System. llvm-config itself
@@ -51,6 +53,12 @@ if [[ "$(uname -m)" == x86_64 ]]; then
     # Keep the owning package cache and its info/licenses: runtime packaging
     # resolves real per-package notices through the installed conda metadata.
     if $static; then
+        generator_sdk="$prefix-generator"
+        MAMBA_ROOT_PREFIX="$tools/root" "$tools/bin/micromamba" create --yes --quiet \
+            --prefix "$generator_sdk" --override-channels --channel conda-forge \
+            "clang=$llvm_version" "clangdev=$llvm_version" "llvm-tools=$llvm_version"
+        ls -l "$generator_sdk/include/clang-c/Index.h" "$generator_sdk/lib/libclang.dylib"
+        echo "DEVELOPER_TOOLS_LLVM_PREFIX=$generator_sdk" >> "$GITHUB_ENV"
         # Every dylib, not only those LLVM names: rustc's own `-liconv` (std on Apple) would
         # otherwise find conda's libiconv here before the system's.
         find "$prefix/lib" -maxdepth 1 -name '*.dylib' -delete -print | wc -l | xargs echo "deleted dylibs:"
