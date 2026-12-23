@@ -334,42 +334,51 @@ The handler receives `(Link, pending_bytes, data)` on the connection's fiber, af
 | Errors as values | yes | no | `HTTPServerError` | no |
 | Threads | schedulers | a request thread pool and an event loop | single-threaded | epoll threads |
 
-`benchmarks/compare/http` serves the same JSON API (`GET /items/{id}` over 1,000 items) from each server and drives it with 1, 64 and 1,024 keep-alive loopback connections in the bench sandbox. The second table is the server's resident memory at rest and with 1,024 idle connections. Compare ratios on one machine rather than absolute numbers.
+`benchmarks/compare/http` serves the same JSON API (`GET /items/{id}` over 1,000 items) from each server and drives it with 1, 64 and 1,024 keep-alive loopback connections in the bench sandbox. The servers take turns, and every figure is a ratio to Jacket's in the same round. The second table counts what failed over all rounds. A latency ratio covers only the requests a server answered, so read it beside the failures: `simplehttp` answers some of 1,024 connections quickly and leaves the rest to time out or be refused, until it dies. `hyperserve` does not build on Linux, where its dependency `wait_group` names `signal` instead of its callback's parameter.
 
 <!-- bench-results:http -->
-| Server | Connections | Requests/s | p50 | p99 | p99.9 | Connect errors | Request errors | Timeouts |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| jacket | 1 | 50,069 | 18 us | 40 us | 69 us | 0 | 0 | 0 |
-| jacket | 64 | 125,565 | 490 us | 803 us | 1.08 ms | 0 | 0 | 0 |
-| jacket | 1024 | 83,206 | 12.2 ms | 16 ms | 17.3 ms | 0 | 0 | 0 |
-| hyperserve | 1 | 32,190 | 28 us | 59 us | 90 us | 0 | 0 | 0 |
-| hyperserve | 64 | 77,161 | 825 us | 1.18 ms | 1.53 ms | 0 | 0 | 0 |
-| hyperserve | 1024 | 69,527 | 14.6 ms | 19.9 ms | 41.6 ms | 261 | 1471 | 0 |
-| simplehttp | 1 | 15,454 | 59 us | 98 us | 136 us | 0 | 0 | 0 |
-| simplehttp | 64 | 10,886 | 1.81 ms | 2.3 ms | 74.8 ms | 9316 | 4865 | 0 |
-| simplehttp | 1024 | 25,372 | 34 ms | 133 ms | 301 ms | 8 | 13574 | 0 |
-
-| Server | Resident at rest | With 1024 idle connections | Per connection |
+| Measure | jacket | hyperserve | simplehttp |
 | --- | --- | --- | --- |
-| jacket | 6.4 MiB | 28.7 MiB | 22.3 KiB |
-| hyperserve | 6.2 MiB | 28.6 MiB | 22.4 KiB |
-| simplehttp | 2.0 MiB | 68.8 MiB | 66.9 KiB |
+| requests/s, 1 connections | 1x | n/a | 0.448x (0.427 to 0.466) |
+| p50 latency, 1 connections | 1x | n/a | 2.13x (2 to 2.18) |
+| p99 latency, 1 connections | 1x | n/a | 1.88x (1.8 to 2.14) |
+| p99.9 latency, 1 connections | 1x | n/a | 1.58x (1.27 to 2.13) |
+| requests/s, 64 connections | 1x | n/a | 0.102x (0.0748 to 0.119) |
+| p50 latency, 64 connections | 1x | n/a | 0.877x (0.841 to 0.93) |
+| p99 latency, 64 connections | 1x | n/a | 0.404x (0.357 to 1.75) |
+| p99.9 latency, 64 connections | 1x | n/a | 59.2x (0.17 to 245) |
+| requests/s, 1024 connections | 1x | n/a | 0.364x (0.196 to 0.589) |
+| p50 latency, 1024 connections | 1x | n/a | 0.0112x (0.00816 to 0.0138) |
+| p99 latency, 1024 connections | 1x | n/a | 0.0175x (0.013 to 0.0862) |
+| p99.9 latency, 1024 connections | 1x | n/a | 62.8x (45.1 to 126) |
+| resident at rest | 1x | n/a | 0.628x (0.615 to 0.636) |
+| memory per idle connection | 1x | n/a | 3.18x |
 
-simplehttp died under 64 connections in 3 run(s): signal 13.
+| Server | Connections | Failed connects | Failed requests | Timeouts |
+| --- | --- | --- | --- | --- |
+| jacket | 1 | 0 | 0 | 0 |
+| jacket | 64 | 0 | 0 | 0 |
+| jacket | 1024 | 0 | 0 | 0 |
+| hyperserve | 1 | n/a | n/a | n/a |
+| hyperserve | 64 | n/a | n/a | n/a |
+| hyperserve | 1024 | n/a | n/a | n/a |
+| simplehttp | 1 | 0 | 0 | 0 |
+| simplehttp | 64 | 0 | 0 | 282 |
+| simplehttp | 1024 | 521 | 1604 | 8822 |
 
-simplehttp died under 1024 connections in 1 run(s): signal 13.
+hyperserve does not build.
 
-hyperserve at 1024 connections, first failed connect: CONNECTION_RESET
+simplehttp died under 1024 connections in 10 run(s): signal 13.
 
-hyperserve at 1024 connections, first failed request: read of the head after 0 bytes: CONNECTION_RESET
+simplehttp died with 1024 idle connections in 9 run(s): signal 13.
 
-simplehttp at 64 connections, first failed connect: CONNECTION_RESET
+simplehttp died under 64 connections in 2 run(s): signal 13.
 
-simplehttp at 64 connections, first failed request: read of the head after 0 bytes: CONNECTION_RESET
+simplehttp at 64 connections, first failed request: read of the head after 0 bytes: TIMED_OUT
 
-simplehttp at 1024 connections, first failed connect: CONNECTION_RESET
+simplehttp at 1024 connections, first failed connect: CONNECTION_REFUSED
 
-simplehttp at 1024 connections, first failed request: write: BROKEN_PIPE
+simplehttp at 1024 connections, first failed request: read of the head after 0 bytes: TIMED_OUT
 
-Median of 3 runs of 5 s over loopback, 4 server threads, 2 load threads. Apple M5, 16 GB, macOS 27.2; 2026-12-02; jacket f93816aee; `http_compare.py --servers jacket,hyperserve,simplehttp --connections 1,64,1024`.
+Ratios to jacket: requests/s higher is better, latency and memory lower. The median of 10 rounds of 5 s over loopback, then the lowest and highest; 4 server threads, 2 load threads. x86_64, Linux 6.18.44-fc-v5705; 2026-12-23; jacket 544781c0c; `http_compare.py --servers jacket,hyperserve,simplehttp --connections 1,64,1024 --rounds 10`.
 <!-- /bench-results:http -->

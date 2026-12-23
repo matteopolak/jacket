@@ -12,7 +12,7 @@ jacket install, the stdlib and the upstream sources, and writes to a scratch fol
 
     python3 tools/bench/http_compare.py --out target/compare/http.md
     python3 tools/bench/http_compare.py --servers jacket --connections 1,64
-    python3 tools/bench/http_compare.py --update-docs   # rewrites the block in docs/extensions/http-server.md
+    python3 tools/bench/http_compare.py --rounds 10 --update-docs   # rewrites the block in docs/extensions/http-server.md
 """
 from __future__ import annotations
 
@@ -31,7 +31,8 @@ from pathlib import Path
 sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from bench.doc_results import caption, update_docs
 from bench.sandbox import environment
-from bench.library_compare import ROOT, COMPARE, default_jacket, machine, native_libraries, sandbox_for, scaled
+from bench.library_compare import (
+    COMPARE, DOC_RUNS, ROOT, default_jacket, machine, native_libraries, ratio_cell, sandbox_for, scaled)
 
 SERVERS = {
     'jacket': 'jacket.jai',
@@ -164,45 +165,41 @@ class Running:
                 self.process.wait()
 
 
-def measure(name: str, args, jacket: Path, upstream: Path, project: Path, scratch: Path,
-            sandbox, env: dict[str, str], loadgen: Path, port: int) -> dict:
-    """Every run starts a fresh server, so a server that dies under load costs one run, not the rest."""
-    out: dict = {'name': name}
+def prepare(name: str, jacket: Path, upstream: Path, project: Path, scratch: Path,
+            sandbox, env: dict[str, str]) -> dict:
+    """Build one server. The result collects its samples; `error` is set when it does not build."""
     exe = scratch / f'server-{name}'
     failure = build(jacket, sandbox, project, upstream, f'servers/{SERVERS[name]}', exe, env)
     if failure:
-        out['error'] = f'does not build:\n{failure}'
-        return out
+        return {'name': name, 'error': f'does not build:\n{failure}'}
+    return {'name': name, 'exe': exe, 'samples': {}, 'rest_kib': [], 'idle_samples': [], 'crashes': {}}
 
-    out['runs'] = {}
-    out['crashes'] = {}
 
-    for connections in args.connections:
-        rounds = []
-        for _ in range(args.rounds):
-            with Running(sandbox, exe, env, port, args.server_threads) as server:
-                if not server.listening:
-                    out['error'] = 'does not start listening'
-                    return out
-                if 'rss_at_rest_kib' not in out:
-                    out['rss_at_rest_kib'] = resident_kib(server_pid(server.process.pid))
-                sampler = Sampler(server_pid(server.process.pid))
-                sampler.start()
-                result = load(sandbox, loadgen, env, port, connections, args.load_threads, args.seconds)
-                peak = sampler.finish().peak
-            if server.crash:
-                out['crashes'].setdefault(str(connections), []).append(server.crash)
-            if result is None:
-                rounds.append({'error': 'the load generator did not finish'})
-                continue
-            result['peak_rss_kib'] = peak
-            rounds.append(result)
-        good = sorted((r for r in rounds if 'requests_per_second' in r), key=lambda r: r['requests_per_second'])
-        out['runs'][connections] = good[len(good) // 2] if good else rounds[-1]
+def load_round(out: dict, connections: int, args, sandbox, env: dict[str, str], loadgen: Path, port: int) -> None:
+    """One run at `connections`, on a fresh server, so a server that dies under load costs one run."""
+    with Running(sandbox, out['exe'], env, port, args.server_threads) as server:
+        if not server.listening:
+            out['error'] = 'does not start listening'
+            return
+        if len(out['rest_kib']) <= len(out['samples'].get(connections, [])):
+            out['rest_kib'].append(resident_kib(server_pid(server.process.pid)))
+        sampler = Sampler(server_pid(server.process.pid))
+        sampler.start()
+        result = load(sandbox, loadgen, env, port, connections, args.load_threads, args.seconds)
+        peak = sampler.finish().peak
+    if server.crash:
+        out['crashes'].setdefault(str(connections), []).append(server.crash)
+    if result is None:
+        result = {'error': 'the load generator did not finish'}
+    else:
+        result['peak_rss_kib'] = peak
+    out['samples'].setdefault(connections, []).append(result)
 
-    # Memory per connection: 1024 connections each make a request and stay open for 4 s; the server's size
-    # is read in the middle of that, against its size before the first connection.
-    with Running(sandbox, exe, env, port, args.server_threads) as server:
+
+def idle_round(out: dict, args, sandbox, env: dict[str, str], loadgen: Path, port: int) -> None:
+    """Memory per connection: 1024 connections each make a request and stay open for 4 s; the server's size
+    is read in the middle of that, against its size before the first connection."""
+    with Running(sandbox, out['exe'], env, port, args.server_threads) as server:
         if server.listening:
             process = server_pid(server.process.pid)
             before = resident_kib(process)
@@ -210,13 +207,27 @@ def measure(name: str, args, jacket: Path, upstream: Path, project: Path, scratc
             sampler.start()
             held = load(sandbox, loadgen, env, port, 1024, args.load_threads, 3, hold_ms=4000)
             sampler.finish()
-            idle = {'before_kib': before, 'held_kib': sampler.settled, 'served': (held or {}).get('requests', 0)}
+            sample = {'before_kib': before, 'held_kib': sampler.settled, 'served': (held or {}).get('requests', 0)}
     # A server that died has no size to read.
     if server.crash:
         out['crashes'].setdefault('idle', []).append(server.crash)
     elif server.listening:
-        out['idle'] = idle
-    return out
+        out['idle_samples'].append(sample)
+
+
+def summarize(out: dict) -> None:
+    """The median run of each connection count (by requests/s), and of the idle measurement."""
+    if 'samples' not in out:
+        return
+    out['runs'] = {}
+    for connections, rounds in out['samples'].items():
+        good = sorted((r for r in rounds if 'requests_per_second' in r), key=lambda r: r['requests_per_second'])
+        out['runs'][connections] = good[len(good) // 2] if good else rounds[-1]
+    if out['rest_kib']:
+        out['rss_at_rest_kib'] = sorted(out['rest_kib'])[len(out['rest_kib']) // 2]
+    if out['idle_samples']:
+        by_size = sorted(out['idle_samples'], key=lambda s: s['held_kib'] - s['before_kib'])
+        out['idle'] = by_size[len(by_size) // 2]
 
 
 def report(results: list[dict], connections: list[int]) -> str:
@@ -244,6 +255,53 @@ def report(results: list[dict], connections: list[int]) -> str:
         rest = result['rss_at_rest_kib']
         per = (idle['held_kib'] - idle['before_kib']) / 1024
         lines.append(f"| {result['name']} | {rest / 1024:.1f} MiB | {idle['held_kib'] / 1024:.1f} MiB | {per:.1f} KiB |")
+    lines += notes(results)
+    return '\n'.join(lines)
+
+
+def ratio_report(results: list[dict], connections: list[int]) -> str:
+    """The docs tables: every figure of a server as a ratio to the first server's in the same round, and no
+    time or size. A round in which either server has no figure is left out."""
+    names = [r['name'] for r in results]
+
+    def row(label: str, series: list[list[float | None]]) -> str:
+        cells = []
+        for index, values in enumerate(series):
+            ratios = [mine / base for mine, base in zip(values, series[0]) if mine and base]
+            cells.append(ratio_cell(ratios, index == 0))
+        return f'| {label} | ' + ' | '.join(cells) + ' |'
+
+    lines = ['| Measure | ' + ' | '.join(names) + ' |', '| --- |' + ' --- |' * len(names)]
+    for count in connections:
+        for key, label in (('requests_per_second', 'requests/s'), ('p50_ns', 'p50 latency'),
+                           ('p99_ns', 'p99 latency'), ('p999_ns', 'p99.9 latency')):
+            series = [[run.get(key) for run in r.get('samples', {}).get(count, [])] for r in results]
+            lines.append(row(f'{label}, {count} connections', series))
+    lines.append(row('resident at rest', [r.get('rest_kib', []) for r in results]))
+    lines.append(row('memory per idle connection',
+                     [[s['held_kib'] - s['before_kib'] for s in r.get('idle_samples', [])] for r in results]))
+
+    lines += ['', '| Server | Connections | Failed connects | Failed requests | Timeouts |',
+              '| --- | --- | --- | --- | --- |']
+    for result in results:
+        for count in connections:
+            runs = [r for r in result.get('samples', {}).get(count, []) if 'requests_per_second' in r]
+            if not runs:
+                lines.append(f"| {result['name']} | {count} | n/a | n/a | n/a |")
+                continue
+            connects = sum(r['connect_errors'] for r in runs)
+            requests = sum(r['request_errors'] for r in runs)
+            timeouts = sum(r['connect_timeouts'] + r['request_timeouts'] for r in runs)
+            lines.append(f"| {result['name']} | {count} | {connects} | {requests} | {timeouts} |")
+    for result in results:
+        if 'error' in result:
+            lines.append(f"\n{result['name']} {result['error'].splitlines()[0].rstrip(':')}.")
+    return '\n'.join(lines + notes(results))
+
+
+def notes(results: list[dict]) -> list[str]:
+    """The sentences under the tables: the servers that died, and the first failure of each kind."""
+    lines = []
     for result in results:
         for where, how in (result.get('crashes') or {}).items():
             what = 'with 1024 idle connections' if where == 'idle' else f'under {where} connections'
@@ -253,7 +311,7 @@ def report(results: list[dict], connections: list[int]) -> str:
             for key, label in (('connect_why', 'connect'), ('request_why', 'request')):
                 if run.get(key):
                     lines.append(f"\n{result['name']} at {count} connections, first failed {label}: {run[key]}")
-    return '\n'.join(lines)
+    return lines
 
 
 def main(argv: list[str]) -> int:
@@ -263,7 +321,7 @@ def main(argv: list[str]) -> int:
     parser.add_argument('--servers', default='jacket,hyperserve,simplehttp,farzher')
     parser.add_argument('--connections', default='1,64,1024')
     parser.add_argument('--seconds', type=int, default=5, help='measured time of one run (after a 1 s warm-up)')
-    parser.add_argument('--rounds', type=int, default=3, help='runs per connection count; the median by requests/s is reported')
+    parser.add_argument('--rounds', type=int, default=3, help=f'runs per connection count, the servers taking turns; --update-docs needs {DOC_RUNS}')
     parser.add_argument('--server-threads', type=int, default=4, help='threads of the servers that have a setting')
     parser.add_argument('--load-threads', type=int, default=2, help='threads of the load generator')
     parser.add_argument('--port', type=int, default=18080)
@@ -273,6 +331,8 @@ def main(argv: list[str]) -> int:
                         help='write the tables between the `<!-- bench-results:http -->` markers of docs/extensions/http-server.md')
     args = parser.parse_args(argv)
     args.connections = [int(c) for c in args.connections.split(',')]
+    if args.update_docs and args.rounds < DOC_RUNS:
+        sys.exit(f'http_compare: --update-docs needs --rounds {DOC_RUNS} or more')
 
     jacket = Path(args.jacket).resolve()
     upstream = Path(args.upstream).resolve()
@@ -290,11 +350,20 @@ def main(argv: list[str]) -> int:
         if failure:
             sys.exit(f'http_compare: the load generator does not build:\n{failure}')
 
-        results = []
-        for index, name in enumerate(names):
-            print(f'  {name}', file=sys.stderr)
-            results.append(measure(name, args, jacket, upstream, project, scratch, sandbox, env,
-                                   loadgen, args.port + index))
+        results = [prepare(name, jacket, upstream, project, scratch, sandbox, env) for name in names]
+        # The servers take turns inside each round, so what changes on the machine reaches them alike.
+        for index in range(args.rounds):
+            print(f'  round {index + 1} of {args.rounds}', file=sys.stderr, flush=True)
+            for connections in args.connections:
+                for at, out in enumerate(results):
+                    if 'error' not in out:
+                        load_round(out, connections, args, sandbox, env, loadgen, args.port + at)
+            for at, out in enumerate(results):
+                if 'error' not in out:
+                    idle_round(out, args, sandbox, env, loadgen, args.port + at)
+        for out in results:
+            summarize(out)
+            out.pop('exe', None)
 
     if args.json:
         Path(args.json).write_text(json.dumps(results, indent=1), encoding='utf-8')
@@ -305,9 +374,11 @@ def main(argv: list[str]) -> int:
     print(text)
     if args.update_docs:
         command = ['http_compare.py', '--servers', args.servers, '--connections', ','.join(map(str, args.connections))]
-        what = (f'Median of {args.rounds} runs of {args.seconds} s over loopback, {args.server_threads} server threads, '
-                f'{args.load_threads} load threads.')
-        page = update_docs('http', report(results, args.connections), caption(what, shlex.join(command), machine()))
+        command += ['--rounds', str(args.rounds)]
+        what = (f'Ratios to {names[0]}: requests/s higher is better, latency and memory lower. The median of '
+                f'{args.rounds} rounds of {args.seconds} s over loopback, then the lowest and highest; '
+                f'{args.server_threads} server threads, {args.load_threads} load threads.')
+        page = update_docs('http', ratio_report(results, args.connections), caption(what, shlex.join(command), machine()))
         print(f'updated {page.relative_to(ROOT)}')
     return 0
 

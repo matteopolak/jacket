@@ -38,7 +38,7 @@ python3 tools/bench/library_compare.py hash-map --libraries hash_map,hash_table 
 python3 tools/bench/library_compare.py csv --libraries jacket,jacket_borrow,jaicsv --runs 10 --update-docs
 python3 tools/bench/library_compare.py protobuf --libraries jacket,borrow,unchecked,jai_protobuf --runs 10 --update-docs
 python3 tools/bench/library_compare.py postgres --libraries jacket,libpq --runs 10 --update-docs
-python3 tools/bench/http_compare.py --servers jacket,hyperserve,simplehttp --update-docs
+python3 tools/bench/http_compare.py --servers jacket,hyperserve,simplehttp --rounds 10 --update-docs
 ```
 Commit the pages with the change that moved the numbers.
 
@@ -345,6 +345,20 @@ def rows_of(document: dict) -> dict[str, dict[str, dict]]:
     return rows
 
 
+def ratio_cell(ratios: list[float], first: bool) -> str:
+    """The cell of a ratio table for the ratios of every run; `first` is the column the others are ratios to.
+
+        ratio_cell([2.0, 2.5, 3.0], False)   # '2.5x (2 to 3)'
+    """
+    if not ratios:
+        return 'n/a'
+    if first:
+        return '1x'
+    if len(ratios) == 1:
+        return f'{ratios[0]:.3g}x'
+    return f'{statistics.median(ratios):.3g}x ({min(ratios):.3g} to {max(ratios):.3g})'
+
+
 def ratio_table(documents: list[dict], libraries: list[str], per_item: bool = False) -> str:
     """Each library's time as a ratio to the first library's in the same run: the median over the runs, then the
     lowest and highest. It holds no times, so it says nothing about the machine's speed. `n/a` where the library
@@ -368,14 +382,7 @@ def ratio_table(documents: list[dict], libraries: list[str], per_item: bool = Fa
         for library in libraries:
             ratios = [time(row[workload][library]) / time(row[workload][libraries[0]])
                       for row in runs if library in row[workload] and libraries[0] in row[workload]]
-            if not ratios:
-                cells.append('n/a')
-            elif library == libraries[0]:
-                cells.append('1x')
-            elif len(ratios) == 1:
-                cells.append(f'{ratios[0]:.3g}x')
-            else:
-                cells.append(f'{statistics.median(ratios):.3g}x ({min(ratios):.3g} to {max(ratios):.3g})')
+            cells.append(ratio_cell(ratios, library == libraries[0]))
         lines.append(f'| {workload} | ' + ' | '.join(cells) + ' |')
     return '\n'.join(lines)
 
