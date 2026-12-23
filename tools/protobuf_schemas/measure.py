@@ -153,6 +153,13 @@ def measure_variant(variant: dict, arguments, cache: Path, out: Path) -> dict:
     return result
 
 
+def absolute_paths(arguments: argparse.Namespace) -> None:
+    """Makes the path options absolute: the measured programs run from a scratch folder."""
+    for name in ("jaic", "cache", "out", "protoc_path", "protobuf_src"):
+        if value := getattr(arguments, name):
+            setattr(arguments, name, os.path.abspath(value))
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("variants", nargs="*")
@@ -176,6 +183,7 @@ def main() -> None:
         parser.error("--protoc and --jai-protobuf need --protobuf-src or $PROTOBUF_SRC")
     if arguments.protoc and not arguments.protoc_path:
         parser.error("--protoc needs --protoc-path or $PROTOC")
+    absolute_paths(arguments)
     sys.path.insert(0, str(HERE))
     import third_party
 
