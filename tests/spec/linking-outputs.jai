@@ -65,7 +65,11 @@ build :: (name: string, source: string, type: Build_Options.Output_Type, custom 
             }
         }
 
-        if message.kind == .COMPLETE break;
+        if message.kind == .COMPLETE {
+            complete := cast(*Message_Complete) message;
+            assert(complete.error_code == .NONE, "workspace % failed: %", name, complete.error_code);
+            break;
+        }
     }
 
     compiler_end_intercept(w);
@@ -118,4 +122,5 @@ main :: () {}
 
 // test.unsupported_modes: ["wasm-interp", "wasm-native"]
 // test.interpreter_only: true
+// test.workspace_output: true
 // test.required_capabilities: ["host linker"]

@@ -493,6 +493,9 @@ def main():
         for mode in modes:
             if case.get("interpreter_only") and mode not in ("interp", "check"):
                 continue
+            # `-check` writes no outputs, so it cannot run a case about writing them.
+            if case.get("workspace_output") and mode == "check":
+                continue
             rejected = disabled_reason(case)
             # A cross-target check applies to the cases that could run on that target.
             reason = unavailable_reason(

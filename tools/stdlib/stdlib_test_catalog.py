@@ -72,7 +72,8 @@ ROW_KEYS = frozenset(
         # only repeat that, so only the `interp` mode and the sweep's interpreted run include it.
         "interpreter_only",
         # The sweep lets the case's workspaces write their output (it passes `-no_workspace_output`
-        # otherwise): the case checks the phases around writing it.
+        # otherwise): the case checks the phases around writing it, so `check` mode, which writes
+        # nothing, leaves it out.
         "workspace_output",
         # What the case checks depends on dead-code elimination (code nothing calls may be
         # broken on purpose), so the source check keeps it on instead of passing `-no_dce`.
