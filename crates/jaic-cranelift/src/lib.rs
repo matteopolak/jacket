@@ -48,13 +48,15 @@
 //!
 //! **Wide floats.** `float16`, `float128` and `long double` are not Cranelift's own. The x87 routines (`long_double_*`) widen each operand to the binary128 that holds it exactly and round once to 64 bits; their results match the processor's, NaN choice and default NaN included (`tests/compiler/native/c-long-double/soft-x87.jai`). Unnormals, pseudo-NaNs and pseudo-infinities, which the processor rejects as operands, give the default NaN, and a pseudo-denormal is read as the smallest normal's range. `soft-x87-table.jai` checks the routines against hardware results for these encodings (`crates/jaic/tests/fixtures/x87-edges.txt`). The compiler instantiates the `stdlib/internal/soft-numbers` procedures for the operations a program uses once the backend is known (`Compiler::prepare_compiled_output_for`, with `CAPABILITIES`), and `jaic::ir::legalize_func` replaces each operation with the call as the function is lowered. This holds with `-backend cranelift` and without `-backend`; a build Cranelift still cannot write (`jaic::ir::first_gap`) goes to LLVM, which ignores the procedures.
 //!
-//! **Helpers.** Instructions Cranelift has no operation for are small functions written as bytes (`data::Helper::machine_code`): the cycle counter (`rdtsc`, or `cntvct_el0` on arm64), the spin hint (`pause` or `yield`), the x86 SHA instructions (`Helper::Sha`, called only from procedures with the `sha` target feature) and the arm64 SHA instructions (`Helper::ArmSha`, for procedures with `sha2` or `sha3`). The x86-64 helpers have Microsoft x64 variants where the calling convention changes the bytes. Fibers use the same stack-switch and stack-prepare routines as LLVM builds, copied as bytes from `jaic::fiber::code`; a test in `jaic::fiber` checks the copies against the assembled routines. `sin`, `cos` and `round` call libc.
+//! **Helpers.** Instructions Cranelift has no operation for are small functions written as bytes (`data::Helper::machine_code`): the cycle counter (`rdtsc`, or `cntvct_el0` on arm64), the spin hint (`pause` or `yield`), `cpuid` and `xgetbv`, the x86 SHA instructions (`Helper::Sha`, called only from procedures with the `sha` target feature) and the arm64 SHA instructions (`Helper::ArmSha`, for procedures with `sha2` or `sha3`). The x86-64 helpers have Microsoft x64 variants where the calling convention changes the bytes. Fibers use the same stack-switch and stack-prepare routines as LLVM builds, copied as bytes from `jaic::fiber::code`; a test in `jaic::fiber` checks the copies against the assembled routines. `sin`, `cos` and `round` call libc.
+//!
+//! **`#asm`** (`asm.rs`). A block made only of `cpuid` and `xgetbv`, which `Extensions/SIMD` detects the processor with and every string search therefore reaches, calls their helpers. A block with any other instruction goes to LLVM.
 //!
 //! ## What it does not do
 //!
 //! - optimized builds (`-o`, `-od`, `-O1` and above), sanitizers, coverage, LLVM IR or bitcode output, `-cpu` features
 //! - targets other than x86-64 and arm64 on Linux and macOS, and x86-64 Windows (MSVC)
-//! - `#asm` blocks, SIMD string compares (`StringCompare`), `@Section` on procedures
+//! - `#asm` blocks other than the processor queries, SIMD string compares (`StringCompare`), `@Section` on procedures
 //! - Microsoft C++ member results
 //! - the address of a DLL's variable in a global's initializer
 //!
@@ -86,6 +88,7 @@
 //! - `cranelift-codegen`, `cranelift-frontend`, `cranelift-module`, `cranelift-object` (Apache-2.0 WITH LLVM-exception), pinned to one version; `gimli` and `object`, the versions Cranelift uses.
 //! - `jaic` (IR, ABI classification, null-check elision, thread pool) and `jaic-native` (options, link).
 mod abi;
+mod asm;
 mod checks;
 mod codeview;
 mod data;
@@ -649,7 +652,7 @@ fn uncompilable(program: &Program, inst: &jaic::ir::Inst) -> Option<String> {
             }
             _ => return None,
         },
-        Inst::Asm(_) => "an `#asm` block".to_owned(),
+        Inst::Asm(asm) if !asm::takes(asm) => "an `#asm` block".to_owned(),
         _ => return None,
     })
 }

@@ -98,6 +98,46 @@ fn a_cranelift_build_with_asm_falls_back_to_llvm() {
     );
 }
 
+/// A block of only the processor queries stays on Cranelift, with the answers LLVM gives.
+#[test]
+fn a_cranelift_build_takes_the_processor_query_blocks() {
+    if !cfg!(target_arch = "x86_64") {
+        return;
+    }
+
+    let dir = TempDir::new("native-asm-processor-queries");
+    let source = repo_root().join("tests/compiler/regressions/asm-processor-queries.jai");
+
+    for backend in ["cranelift", "llvm"] {
+        let exe = exe_path(&dir, backend);
+        let build = jaic!()
+            .env("JAIC_PROGRESS", "plain")
+            .args(["-backend", backend])
+            .arg(&source)
+            .arg("-exe")
+            .arg(&exe)
+            .current_dir(&dir)
+            .output()
+            .unwrap();
+        let stderr = String::from_utf8_lossy(&build.stderr);
+
+        assert!(build.status.success(), "{stderr}");
+        let line = test_support::status::backend(&stderr).unwrap();
+
+        assert!(
+            line.starts_with(backend) && !line.contains("fallback"),
+            "{line}"
+        );
+        let run = Command::new(&exe).output().unwrap();
+
+        assert_eq!(
+            String::from_utf8_lossy(&run.stdout).replace('\r', ""),
+            "ok\n",
+            "{backend}"
+        );
+    }
+}
+
 /// Our own code generator writes the blocks itself, and the program's hashes of the
 /// hardware's answers match.
 #[test]

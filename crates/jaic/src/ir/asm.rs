@@ -2,7 +2,9 @@
 use std::sync::Arc;
 
 use jaic_codec::{Codec, Decode, Encode, Reader};
-use jaic_isa::x64::block::{Bank, Block, Config, Error, Line, MemoryRef, Source, Variable, build};
+/// An operand of an [`AsmLine`].
+pub use jaic_isa::x64::block::Source;
+use jaic_isa::x64::block::{Bank, Block, Config, Error, Line, MemoryRef, Variable, build};
 use jaic_isa::x64::named;
 
 use super::Val;

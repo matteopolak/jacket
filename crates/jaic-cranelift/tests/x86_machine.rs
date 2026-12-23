@@ -1,4 +1,5 @@
-//! Cranelift leaves `#asm` blocks to LLVM: it reports them as unsupported, at their function.
+//! Cranelift takes `#asm` blocks of only the processor queries and leaves every other block to
+//! LLVM: it reports it as unsupported, at its function.
 use std::sync::Arc;
 
 use jaic::sema::{Compiler, Options, ProgramSource, VirtualFs};
@@ -24,34 +25,41 @@ fn program(source: &str) -> Compiler {
     c
 }
 
+fn emit(source: &str) -> Result<Vec<std::path::PathBuf>, jaic_cranelift::Error> {
+    let c = program(source);
+    let dir = TempDir::new("cranelift-asm");
+
+    jaic_cranelift::emit_objects(
+        &mut c.out.program.clone(),
+        &jaic_native::Options {
+            target: Some("x86_64-unknown-linux-gnu".parse().unwrap()),
+            ..Default::default()
+        },
+        &dir.join("asm.o"),
+    )
+}
+
+#[test]
+fn blocks_of_processor_queries_are_written() {
+    emit(include_str!("../../../tests/compiler/semantics/cpuid.jai")).unwrap();
+}
+
 #[test]
 fn a_block_is_unsupported_and_says_where() {
-    for source in [
-        include_str!("../../../tests/compiler/semantics/cpuid.jai"),
-        include_str!("../../../tests/compiler/semantics/x86-machine.jai"),
-    ] {
-        let c = program(source);
-        let dir = TempDir::new("cranelift-asm");
-        let error = jaic_cranelift::emit_objects(
-            &mut c.out.program.clone(),
-            &jaic_native::Options {
-                target: Some("x86_64-unknown-linux-gnu".parse().unwrap()),
-                ..Default::default()
-            },
-            &dir.join("asm.o"),
-        )
-        .expect_err("Cranelift has no `#asm`");
+    let error = emit(include_str!(
+        "../../../tests/compiler/semantics/x86-machine.jai"
+    ))
+    .expect_err("Cranelift has no such instruction");
 
-        assert!(
-            matches!(
-                error,
-                jaic_cranelift::Error::Unsupported {
-                    place: Some(_),
-                    ..
-                }
-            ),
-            "{error}"
-        );
-        assert!(error.to_string().contains("`#asm` block"), "{error}");
-    }
+    assert!(
+        matches!(
+            error,
+            jaic_cranelift::Error::Unsupported {
+                place: Some(_),
+                ..
+            }
+        ),
+        "{error}"
+    );
+    assert!(error.to_string().contains("`#asm` block"), "{error}");
 }

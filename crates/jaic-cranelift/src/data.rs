@@ -48,6 +48,12 @@ pub(crate) enum Helper {
     /// Reads the cycle counter: `rdtsc` on x86-64, the virtual counter on `AArch64` (the cycle
     /// counter itself is not readable from user code there).
     CycleCounter,
+    /// x86-64 `cpuid`, for an `#asm` block (`asm.rs`): `jaic.cpuid(leaf, subleaf, out)` stores
+    /// eax, ebx, ecx and edx at `out`. It returns four values, one of them in `rbx`, which the
+    /// code must keep.
+    CpuId,
+    /// x86-64 `xgetbv`, likewise: `jaic.xgetbv(index, out)` stores edx then eax at `out`.
+    Xgetbv,
     /// A spin-wait hint: `pause`, or `yield`.
     Pause,
     /// x86-64: calls the C-variadic function whose address is in the pinned register `r15`
@@ -92,6 +98,8 @@ impl Helper {
             Helper::NullFail => "jaic.null_fail",
             Helper::CycleCounter => "jaic.cycle_counter",
             Helper::Pause => "jaic.pause",
+            Helper::CpuId => "jaic.cpuid",
+            Helper::Xgetbv => "jaic.xgetbv",
             Helper::Sha(op) => match op {
                 X86Sha::Sha1Rnds4(0) => "jaic.sha1rnds4_0",
                 X86Sha::Sha1Rnds4(1) => "jaic.sha1rnds4_1",
@@ -156,6 +164,10 @@ impl Helper {
             Helper::ArmSha(op) if aarch64 => Some(Cow::Owned(machine_code::a64_sha(op))),
             Helper::Pause if aarch64 => Some(Cow::Borrowed(&machine_code::AARCH64_YIELD)),
             Helper::Pause => Some(Cow::Borrowed(&machine_code::X64_PAUSE)),
+            Helper::CpuId if win64 => Some(Cow::Borrowed(&machine_code::WIN64_CPUID)),
+            Helper::CpuId if !aarch64 => Some(Cow::Borrowed(&machine_code::X64_CPUID)),
+            Helper::Xgetbv if win64 => Some(Cow::Borrowed(&machine_code::WIN64_XGETBV)),
+            Helper::Xgetbv if !aarch64 => Some(Cow::Borrowed(&machine_code::X64_XGETBV)),
             // Only System V needs `%al` set (`Helper::VariadicCall`).
             Helper::Sha(op) if !aarch64 => Some(Cow::Owned(machine_code::x64_sha(op, win64))),
             Helper::VariadicCall if arch == Arch::X86_64 => Some(Cow::Borrowed(&X64_VARIADIC_CALL)),
@@ -176,6 +188,8 @@ impl Helper {
             Helper::NullFail
                 | Helper::CycleCounter
                 | Helper::Pause
+                | Helper::CpuId
+                | Helper::Xgetbv
                 | Helper::Sha(_)
                 | Helper::ArmSha(_)
                 | Helper::VariadicCall
@@ -194,6 +208,8 @@ impl Helper {
             Helper::Sinf | Helper::Cosf | Helper::Roundf => (&[F32], &[F32]),
             Helper::NullFail => (&[I64, I64, I64], &[]),
             Helper::CycleCounter => (&[], &[I64]),
+            Helper::CpuId => (&[I32, I32, I64], &[]),
+            Helper::Xgetbv => (&[I32, I64], &[]),
             Helper::Sha(op) => (
                 if op.sources() == 3 {
                     &[I64; 4]
@@ -865,6 +881,12 @@ fn helpers_used(program: &Program, arch: Arch) -> Vec<Helper> {
                 && callee_is_variadic(program, &call.callee)
             {
                 add(Helper::VariadicCall);
+            }
+
+            if let Inst::Asm(asm) = inst {
+                for helper in crate::asm::helpers(asm) {
+                    add(helper);
+                }
             }
 
             let Inst::Intrinsic(call) = inst else {
