@@ -2,3 +2,5 @@
 loaded_answer :: () -> int {
     return program_constant + 1;
 }
+
+Shared_Text :: #import "String";

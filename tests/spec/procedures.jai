@@ -1,4 +1,4 @@
-// Conformance for docs/language/procedures.md.
+// Conformance for docs/spec/procedures/procedures.md.
 #import "Basic";
 #import "String";
 

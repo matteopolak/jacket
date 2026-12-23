@@ -1,4 +1,4 @@
-// Conformance checks for docs/language/procedure-declarations.md.
+// Conformance checks for docs/spec/procedures/procedure-declarations.md.
 #import "Basic";
 
 // Declaration syntax: name, `::`, a parameter list, an optional `->` result type and a body.
@@ -39,7 +39,11 @@ single_named :: (n: int) -> (doubled: int) {
     return doubled;
 }
 
-with_default :: (a: int, handle: *void = null, scale := 3,) -> int {
+with_default :: (
+    a: int,
+    handle: *void = null,
+    scale := 3,
+) -> int {
     if handle return a;
 
     return a * scale;

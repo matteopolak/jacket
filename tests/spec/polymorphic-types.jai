@@ -1,4 +1,4 @@
-// Conformance checks for docs/language/polymorphic-types.md.
+// Conformance checks for docs/spec/polymorphism/polymorphic-types.md.
 #import "Basic";
 
 // Type variables: the first `$T` fixes the type, which then checks the other parameters and the
@@ -59,7 +59,8 @@ element_size :: (b: *Bag) -> int {
     return size_of(type_of(b.items[0]));
 }
 
-// A struct whose parameters all have defaults is not auto-polymorphized: the bare name means the defaults.
+// A parameter typed with a struct whose parameters all have defaults still accepts an instance
+// with other arguments; a variable of the bare name has the defaults.
 Defaulted :: struct(T: Type = int) {
     v: T;
 }
@@ -111,6 +112,10 @@ main :: () {
     d: Defaulted;
 
     assert(takes_defaulted(d) == 8, "defaults when every parameter has one");
+
+    narrow: Defaulted(u8);
+
+    assert(takes_defaulted(narrow) == 1, "another instance is accepted");
 
     print("ok\n");
 }

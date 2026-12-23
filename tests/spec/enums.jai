@@ -1,4 +1,4 @@
-// Spec conformance: docs/language/enums.md
+// Spec conformance: docs/spec/types/enums.md
 #import "Basic";
 #import "String";
 
@@ -112,6 +112,53 @@ Access :: enum_flags {
 }
 
 // Bare member names: where the context fixes the enum type, the dot can be left off.
+// Only the parameter names this enum: bare members find it all the same.
+Grant :: enum_flags {
+    GIVE;
+    TAKE;
+}
+
+grant :: (g: Grant) -> int {
+    return cast(int) g;
+}
+
+// So do those of a member's anonymous enum, in the struct's own procedures.
+Valve :: struct {
+    position: enum {
+        SHUT;
+        AJAR;
+    };
+
+    union {
+        fault: enum {
+            NONE;
+            STUCK;
+        };
+        fault_bits: int;
+    }
+
+    #if true {
+        rate: enum {
+            SLOW;
+            FAST;
+        };
+    }
+
+    describe :: () -> int {
+        now := AJAR;
+        worst := STUCK;
+        pace := FAST;
+
+        return cast(int) now * 100 + cast(int) worst * 10 + cast(int) pace;
+    }
+}
+
+// The values of a variable's anonymous enum enter the variable's scope.
+global_state: enum {
+    ASLEEP;
+    AWAKE;
+};
+
 set_cursor :: (c: Cursor, a: Access = READ) -> int {
     return cast(int) c * 10 + cast(int) a;
 }
@@ -137,7 +184,33 @@ rank_name :: (r: Rank) -> string {
     }
 }
 
+Starts_Late :: enum {
+    FIRST :: 3;
+    SECOND;
+}
+
+Step :: enum {
+    FIRST;
+    SECOND;
+    THIRD;
+}
+
 main :: () {
+    // An integer constant converts to an enum, and adding one gives a value of the enum.
+    from_constant: Step = 1;
+    moved := from_constant + 1;
+
+    assert(from_constant == .SECOND && moved == .THIRD);
+    assert(cast(bool) from_constant && !cast(bool) Step.FIRST);
+
+    // As a condition, an enum value is true when it is not zero.
+    assert(!!Step.SECOND && !Step.FIRST);
+
+    // An enum with no initial value is zero, even when no member is.
+    unset: Starts_Late;
+
+    assert(cast(int) unset == 0);
+
     // Members count up from zero, and the first member is the default.
     assert(cast(int) Shade.DARK == 0);
     assert(cast(int) Tiny.Q == 1 && cast(int) Tiny.R == 2);
@@ -198,6 +271,21 @@ main :: () {
     h: Holder;
     h.kind = .LARGE;
     assert(h.kind == .LARGE && h.kind != .SMALL);
+
+    assert(grant(GIVE | TAKE) == 3, "bare flags for a parameter nothing else names");
+    assert(Valve.describe() == 111, "a member's anonymous enum values by name");
+
+    local_state: enum {
+        IDLE;
+        BUSY;
+    };
+
+    local_state = BUSY;
+    global_state = AWAKE;
+    copied := BUSY;
+
+    assert(copied == local_state && local_state != IDLE, "anonymous enum values by name");
+    assert(global_state == AWAKE && type_of(ASLEEP) == type_of(global_state));
 
     // Bare member names work in declarations, arguments, defaults, comparisons, case labels
     // and array literals, including flag enums.

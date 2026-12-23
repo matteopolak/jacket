@@ -1,4 +1,4 @@
-// Conformance for docs/language/varargs.md.
+// Conformance for docs/spec/procedures/varargs.md.
 #import "Basic";
 
 // Declaration: `..` before the element type.

@@ -1,4 +1,4 @@
-// Conformance for docs/language/syntax-trees.md. The checks run at compile time, in `#run` blocks.
+// Conformance for docs/spec/macros/syntax-trees.md. The checks run at compile time, in `#run` blocks.
 #import "Basic";
 #import "Compiler";
 

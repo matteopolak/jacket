@@ -1,4 +1,4 @@
-// Spec conformance: docs/language/lexical.md
+// Spec conformance: docs/spec/basics/lexical.md
 #import "Basic";
 
 BIG :: 9223372036854775807;
@@ -61,6 +61,10 @@ main :: () {
 
     // Character literals: #char is a numeric literal fixed by its context.
     assert(#char "A" == 65);
+
+    inferred := #char "1";
+
+    #assert type_of(inferred) == u8;
     byte: u8 = #char "z";
 
     assert(byte == 122);

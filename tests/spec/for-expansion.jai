@@ -1,4 +1,4 @@
-// Spec conformance: docs/language/for-expansion.md
+// Spec conformance: docs/spec/statements/for-expansion.md
 #import "Basic";
 #import "Hash_Table";
 

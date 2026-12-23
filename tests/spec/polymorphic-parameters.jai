@@ -1,4 +1,4 @@
-// Conformance checks for docs/language/polymorphic-parameters.md.
+// Conformance checks for docs/spec/polymorphism/polymorphic-parameters.md.
 #import "Basic";
 
 // Compile-time parameters: `$` before a name bakes the argument; inside, its value is a constant.

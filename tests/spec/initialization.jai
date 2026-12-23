@@ -1,4 +1,4 @@
-// Spec conformance: docs/language/initialization.md
+// Spec conformance: docs/spec/basics/initialization.md
 #import "Basic";
 
 Inner :: struct {

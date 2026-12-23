@@ -1,4 +1,4 @@
-// Spec conformance: docs/language/defer.md
+// Spec conformance: docs/spec/statements/defer.md
 #import "Basic";
 
 trail: [..] int;

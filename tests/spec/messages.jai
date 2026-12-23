@@ -1,4 +1,4 @@
-// Conformance checks for docs/language/messages.md. Each check runs a workspace at compile time
+// Conformance checks for docs/spec/compile-time/messages.md. Each check runs a workspace at compile time
 // and reads its messages.
 #import "Basic";
 #import "Compiler";
@@ -142,6 +142,7 @@ check_retrieving_messages :: () {
         if message.kind == .COMPLETE completed += 1;
     }
 
+    assert(!compiler_wait_for_message(), "no messages remain after the last COMPLETE");
     compiler_end_intercept(a);
     compiler_end_intercept(b);
     assert(seen_a && seen_b, "one loop sees the messages of both workspaces");

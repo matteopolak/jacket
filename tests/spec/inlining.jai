@@ -1,4 +1,4 @@
-// Spec conformance: docs/language/inlining.md
+// Spec conformance: docs/spec/procedures/inlining.md
 #import "Basic";
 
 // Declaration: `inline` between `::` and the parameter list.

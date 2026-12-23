@@ -1,4 +1,4 @@
-// Checks the rules of docs/language/declarations.md.
+// Checks the rules of docs/spec/basics/declarations.md.
 #import "Basic";
 
 // decl.1: file-level names may be used before their declaration.

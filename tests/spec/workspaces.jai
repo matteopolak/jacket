@@ -1,4 +1,4 @@
-// Conformance for docs/language/workspaces.md. The checks run at compile time, in `#run` blocks.
+// Conformance for docs/spec/compile-time/workspaces.md. The checks run at compile time, in `#run` blocks.
 #import "Basic";
 #import "Compiler";
 
@@ -11,7 +11,7 @@ JAI
 // A program with its own global data, changed by a #run: the data belongs to the workspace.
 GLOBAL_DATA :: #string JAI
 #import "Basic";
-counter := 0;
+#no_reset counter := 0;
 #run { counter += 1; assert(counter == 1); }
 #run { counter += 1; assert(counter == 2); }
 main :: () {}

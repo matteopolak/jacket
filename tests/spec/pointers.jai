@@ -1,4 +1,4 @@
-// Conformance checks for docs/language/pointers.md.
+// Conformance checks for docs/spec/types/pointers.md.
 #import "Basic";
 
 // Pointer types: the pointee need not be sized when the pointer is declared, so a struct can point to itself.
@@ -115,6 +115,18 @@ main :: () {
     #assert NEXT == cast(*int) 0x1010;
     #assert PREV == cast(*int) 0x1008;
     #assert BYTES == cast(*u8) 0x1010;
+
+    // An integer and a pointer add in either order, scaled by the pointee's size.
+    #assert 2 + BASE == BASE + 2;
+    numbers := int.[10, 20, 30];
+    low := numbers.data;
+
+    assert(1 + low == low + 1 && (1 + low).* == 20, "integer + pointer at run time");
+
+    #run {
+        values := int.[10, 20, 30];
+        assert(2 + values.data == values.data + 2, "integer + pointer at compile time");
+    };
 
     // Relative pointers.
     // not yet: the `*~` relative pointer type is not part of the language, so its offset, range and

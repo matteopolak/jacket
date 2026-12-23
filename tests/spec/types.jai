@@ -1,4 +1,4 @@
-// Conformance for docs/language/types.md.
+// Conformance for docs/spec/types/types.md.
 #import "Basic";
 
 // Type definitions: a name for a type, a struct, procedure types with `#type`.
@@ -72,7 +72,33 @@ pick_type :: (wide: bool) -> Type {
 
 Computed :: #run pick_type(false);
 
+// An `Any` made from a variable points at it, whatever the arguments after it do.
+store :: (any: Any, n: int) {
+    (cast(*int) any.value_pointer).* = n;
+}
+
+seven :: () -> int {
+    return 7;
+}
+
+any_of_variables :: () {
+    written: int;
+    items: [2] int;
+
+    store(written, seven());
+    store(items[1], seven());
+
+    assert(written == 7 && items[1] == 7);
+}
+
 main :: () {
+    any_of_variables();
+    // An integer variable combined with a float is converted to the float type.
+    whole := 1;
+    part := 2.5;
+
+    assert(whole + part == 3.5 && whole < part);
+
     float_default();
     // Static typing: every constant, variable and expression has a type.
     x := 5;

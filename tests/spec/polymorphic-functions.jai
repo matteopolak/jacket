@@ -1,4 +1,4 @@
-// Conformance checks for docs/language/polymorphic-functions.md.
+// Conformance checks for docs/spec/polymorphism/polymorphic-functions.md.
 #import "Basic";
 
 // Generic parameters: `$T` stands for the type of parameters and of the result, and an `#assert`

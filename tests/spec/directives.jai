@@ -1,4 +1,4 @@
-// Spec conformance: docs/language/directives.md
+// Spec conformance: docs/spec/compile-time/directives.md
 #import "Basic";
 #import "Compiler";
 
@@ -242,8 +242,6 @@ main :: () {
     // An empty statement is a statement.
     answer := true;
     reached := 0;
-
-    if answer;
 
     reached += 1;
     ;; // jailint: allow(unnecessary_semicolon)

@@ -1,4 +1,4 @@
-// Conformance checks for docs/language/operators.md. Operands are runtime variables where the
+// Conformance checks for docs/spec/expressions/operators.md. Operands are runtime variables where the
 // parser's grouping, not constant folding, decides the result.
 // jailint: allow-file(bitwise_precedence, identical_operands) -- this test pins down how Jai groups operators.
 #import "Basic";

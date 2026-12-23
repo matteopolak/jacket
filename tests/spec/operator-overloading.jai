@@ -1,4 +1,4 @@
-// Conformance checks for docs/language/operator-overloading.md.
+// Conformance checks for docs/spec/expressions/operator-overloading.md.
 #import "Basic";
 #import "Bit_Array";
 

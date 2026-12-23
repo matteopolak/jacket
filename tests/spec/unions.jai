@@ -1,4 +1,4 @@
-// Conformance for docs/language/unions.md.
+// Conformance for docs/spec/types/unions.md.
 #import "Basic";
 
 // Declaration: `union` where a struct declaration would say `struct`.
@@ -88,6 +88,8 @@ area :: (item: Item) -> float64 {
 }
 
 main :: () {
+    #assert size_of(Empty_Union) == 0;
+
     // Declaration: also inside a procedure.
     Local :: union {
         x: s32;

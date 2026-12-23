@@ -1,5 +1,5 @@
-// Conformance checks for docs/language/or-operators.md. `or_else` and `or_return` are macros written
-// in user code: the call arrives as code, and the macro reads the call's last return value.
+// Conformance checks for docs/spec/macros/macros.md: macros that take a call as code and act on
+// its last return value, by giving a default or by returning from the caller.
 #import "Basic";
 
 // `or_else`: the call is taken as code and is not evaluated at the call site; when its second

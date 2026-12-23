@@ -1,4 +1,4 @@
-// Conformance for docs/language/scope-values.md.
+// Conformance for docs/spec/macros/scope-values.md.
 #import "Basic";
 
 LIMIT :: 100;

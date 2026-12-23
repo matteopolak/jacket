@@ -1,4 +1,4 @@
-// Spec conformance: docs/language/directives-insert.md
+// Spec conformance: docs/spec/compile-time/directives-insert.md
 #import "Basic";
 
 // Here strings: the text runs through the terminator word, and no semicolon follows.

@@ -1,4 +1,4 @@
-// Conformance checks for docs/language/polymorphism.md.
+// Conformance checks for docs/spec/polymorphism/polymorphism.md.
 #import "Basic";
 
 bigger :: (a: $T, b: T) -> T {

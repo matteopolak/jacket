@@ -1,4 +1,4 @@
-// Spec conformance: docs/language/macro-scope.md
+// Spec conformance: docs/spec/macros/macro-scope.md
 #import "Basic";
 
 uses := 0;

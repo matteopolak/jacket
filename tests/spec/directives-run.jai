@@ -1,4 +1,4 @@
-// Spec conformance: docs/language/directives-run.md
+// Spec conformance: docs/spec/compile-time/directives-run.md
 #import "Basic";
 #import "String";
 
@@ -84,6 +84,8 @@ STALLED :: #run,stallable 6 * 7;
 
 // `#run,host` uses the host's workspace; here the host is the only one.
 HOSTED :: #run,host 2 + 3;
+// Without a cross build a plain `#run` and `#run,host` describe the same machine.
+#assert #run,host OS == #run OS;
 
 // A `#run` inside a macro definition does not execute while the definition is processed.
 never_expanded :: () #expand {

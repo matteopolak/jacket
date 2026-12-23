@@ -1,4 +1,4 @@
-// Spec conformance: docs/language/imports.md
+// Spec conformance: docs/spec/modules/imports.md
 #import "Basic";
 
 // Import directive: the module name is searched for in the modules folder, as `Name.jai` or
@@ -19,6 +19,9 @@ Inline :: #import,string "inline_value :: 77; inline_twice :: (x: int) -> int { 
 // The module name and file path may also be written in parentheses.
 Paren :: #import("Spec_Imports_Single");
 #load("support/imports_loaded.jai");
+
+// Two loaded files may import one module under the same name.
+Shared_Text :: #import "String";
 
 // Named and selective imports: `using,only` brings just the listed names of a named import.
 using,only(trim) Str :: #import "String";

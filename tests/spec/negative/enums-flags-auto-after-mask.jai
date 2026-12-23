@@ -10,4 +10,4 @@ main :: () {
 }
 
 // test.mode: "check-fail"
-// test.diagnostic_contains: "the previous flag value 3 is not a single flag, so the next one cannot be assigned automatically"
+// test.diagnostic_contains: "give this member an explicit value, such as `:: 4`"

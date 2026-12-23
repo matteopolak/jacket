@@ -1,4 +1,4 @@
-// Checks the rules of docs/language/casts.md.
+// Checks the rules of docs/spec/types/casts.md.
 // jailint: allow-file(bool_comparison) -- this test checks the exact value a cast to bool gives.
 #import "Basic";
 

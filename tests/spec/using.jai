@@ -1,4 +1,4 @@
-// Conformance for docs/language/using.md.
+// Conformance for docs/spec/basics/using.md.
 #import "Basic";
 
 // Imports: `,only`, `,except`, `,map` and their combination.

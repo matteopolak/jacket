@@ -1,4 +1,4 @@
-// Checks the rules of docs/language/arguments.md.
+// Checks the rules of docs/spec/procedures/arguments.md.
 #import "Basic";
 
 Viewpoint :: struct {
@@ -6,6 +6,7 @@ Viewpoint :: struct {
 }
 
 Probe :: #import "Param_Probe";
+Toned :: #import "Param_Probe"(TONE = 1);
 Loud :: #import "Param_Probe"(LOUD = true, COUNT = 2);
 Loud_Again :: #import "Param_Probe"(LOUD = true, COUNT = 2);
 Traced :: #import "Param_Probe"()(TRACE = true);
@@ -125,7 +126,13 @@ as_u16 :: (x: u16) -> u16 {
     return x;
 }
 
+// An import gives an enum parameter what a declaration of the enum accepts.
+enum_parameter_from_a_number :: () {
+    assert(Toned.tone_is_fancy() && !Probe.tone_is_fancy());
+}
+
 main :: () {
+    enum_parameter_from_a_number();
     // Declaring parameters: a pointer parameter and a float parameter.
     vp := Viewpoint.{ 4 };
 

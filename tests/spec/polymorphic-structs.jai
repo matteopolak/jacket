@@ -1,4 +1,4 @@
-// Conformance checks for docs/language/polymorphic-structs.md.
+// Conformance checks for docs/spec/polymorphism/polymorphic-structs.md.
 #import "Basic";
 
 // Declaration: a struct with parameters is a type-valued function; parameters may be values.
