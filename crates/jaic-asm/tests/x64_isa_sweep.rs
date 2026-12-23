@@ -10,8 +10,8 @@ use std::process::Command;
 
 use jaic_asm::x64::table::{Address, Insn, Operand, encode, mmx, select, text};
 use jaic_isa::x64::{
-    Arg, Class, Enc, Instruction, Lane, Layout, Op, Sem, Space, VOp, instructions, lengths,
-    operands, sizes,
+    Arg, Class, Enc, Instruction, Lane, Layout, Op, Sem, Space, VOp, broadcast_element,
+    instructions, lengths, operands, sizes,
 };
 use x64_ops::llvm;
 
@@ -31,7 +31,8 @@ impl Rng {
     }
 
     fn address(&mut self) -> Address {
-        let base = Some(self.byte(16));
+        // One in eight has no base: an index and a displacement, or a displacement alone.
+        let base = (self.below(8) != 0).then(|| self.byte(16));
         let index = (self.below(2) == 0).then(|| {
             let mut index = self.byte(16);
 
@@ -49,6 +50,61 @@ impl Rng {
             disp,
         }
     }
+}
+
+/// The addresses that need a special encoding: `rsp` and `r12` take a `SIB` byte, `rbp` and
+/// `r13` a displacement, and no base has a form of its own.
+fn special_addresses() -> Vec<Address> {
+    let mut out = Vec::new();
+
+    for base in [None, Some(4), Some(5), Some(12), Some(13)] {
+        for index in [None, Some((1, 1)), Some((5, 8)), Some((13, 4))] {
+            for disp in [0, 8, -129] {
+                out.push(Address {
+                    base,
+                    index,
+                    disp,
+                });
+            }
+        }
+    }
+
+    out
+}
+
+#[test]
+#[ignore = "runs llvm-mc and llvm-objdump; run with --ignored"]
+fn every_special_address_disassembles_like_the_assembler_output() {
+    let mut cases = Vec::new();
+
+    for (name, size, length, registers) in [
+        ("mov", 8, 16, vec![Operand::Gpr(9)]),
+        ("vpaddd", 4, 32, vec![Operand::Vec(1), Operand::Vec(2)]),
+        ("vpaddd", 4, 64, vec![Operand::Vec(17), Operand::Vec(2)]),
+    ] {
+        let instruction = jaic_isa::x64::named(name).unwrap();
+
+        for address in special_addresses() {
+            let mut operands = registers.clone();
+
+            operands.push(Operand::Mem(address));
+            let enc = select(instruction, &operands, size, length, None, false)
+                .unwrap_or_else(|| panic!("no {name} {address:?}"));
+            let insn = Insn {
+                instruction,
+                enc,
+                operands: &operands,
+                size,
+                length,
+                mask: None,
+                broadcast: false,
+            };
+
+            cases.push(case(&insn));
+        }
+    }
+
+    compare("x64_isa_addresses", &cases);
 }
 
 /// What the random operands of one case may not do.
@@ -107,6 +163,21 @@ struct Case {
     theirs: String,
 }
 
+fn case(insn: &Insn<'_>) -> Case {
+    // Keep `llvm-mc` to the encoding under test: it would shorten a `VEX` form by swapping
+    // sources, and prefers `VEX` to `EVEX`.
+    let prefix = match insn.enc.space {
+        Space::Legacy => "",
+        Space::Vex => "{vex3} ",
+        Space::Evex => "{evex} ",
+    };
+
+    Case {
+        ours: encode(insn),
+        theirs: format!("{prefix}{}", text(insn)),
+    }
+}
+
 fn cases() -> Vec<Case> {
     let mut rng = Rng(0x9e37_79b9_7f4a_7c15);
     let mut out = Vec::new();
@@ -142,6 +213,14 @@ fn cases() -> Vec<Case> {
                     }
 
                     for &memory in memory_forms {
+                        // `lock` needs a memory destination.
+                        if instruction.name.starts_with("lock_")
+                            && !(matches!(shape[0], Arg::Mem(_))
+                                || memory && matches!(shape[0], Arg::RegMem(..)))
+                        {
+                            continue;
+                        }
+
                         for round in 0..4 {
                             let mut ops: Vec<Operand> = shape
                                 .iter()
@@ -156,37 +235,10 @@ fn cases() -> Vec<Case> {
                                 size,
                                 length,
                                 mask: mask(&mut rng, sem, enc, round),
-                            };
-                            // Keep `llvm-mc` to the encoding under test: it would shorten a
-                            // `VEX` form by swapping sources, and prefers `VEX` to `EVEX`.
-                            let prefix = match enc.space {
-                                Space::Legacy => "",
-                                Space::Vex => "{vex3} ",
-                                Space::Evex => "{evex} ",
+                                broadcast: false,
                             };
 
-                            out.push(Case {
-                                ours: encode(&insn),
-                                theirs: format!("{prefix}{}", text(&insn)),
-                            });
-
-                            // And what `select` picks for the same operands.
-                            let chosen = select(instruction, &ops, size, length, insn.mask)
-                                .unwrap_or_else(|| panic!("no encoding for {}", text(&insn)));
-                            let insn = Insn {
-                                enc: chosen,
-                                ..insn
-                            };
-                            let prefix = match chosen.space {
-                                Space::Legacy => "",
-                                Space::Vex => "{vex3} ",
-                                Space::Evex => "{evex} ",
-                            };
-
-                            out.push(Case {
-                                ours: encode(&insn),
-                                theirs: format!("{prefix}{}", text(&insn)),
-                            });
+                            picked(&mut out, sem, &insn, memory);
                         }
                     }
                 }
@@ -195,6 +247,37 @@ fn cases() -> Vec<Case> {
     }
 
     out
+}
+
+/// The encoding under test, what `select` picks for the same operands, and that one with its
+/// memory operand broadcast.
+fn picked(out: &mut Vec<Case>, sem: Sem, insn: &Insn<'_>, memory: bool) {
+    out.push(case(insn));
+
+    // And what `select` picks for the same operands.
+    let chosen = select(
+        insn.instruction,
+        insn.operands,
+        insn.size,
+        insn.length,
+        insn.mask,
+        false,
+    )
+    .unwrap_or_else(|| panic!("no encoding for {}", text(insn)));
+    let insn = Insn {
+        enc: chosen,
+        ..*insn
+    };
+
+    out.push(case(&insn));
+
+    // The memory operand as one repeated element.
+    if memory && broadcast_element(sem, chosen) != 0 {
+        out.push(case(&Insn {
+            broadcast: true,
+            ..insn
+        }));
+    }
 }
 
 /// A write mask for some EVEX cases: gathers and scatters always take one, and the lane-wise
@@ -338,11 +421,14 @@ fn disassemble(dir: &Path, name: &str, asm: &str) -> BTreeMap<usize, Vec<String>
 #[test]
 #[ignore = "runs llvm-mc and llvm-objdump over every encoding; run with --ignored"]
 fn every_encoding_disassembles_like_the_assembler_output() {
-    let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join("x64_isa_sweep");
+    compare("x64_isa_sweep", &cases());
+}
+
+/// Disassembles our bytes and `llvm-mc`'s for the same text.
+fn compare(name: &str, cases: &[Case]) {
+    let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join(name);
 
     std::fs::create_dir_all(&dir).unwrap();
-
-    let cases = cases();
     let mut ours = String::new();
     let mut theirs = String::from(".intel_syntax noprefix\n");
 
@@ -393,4 +479,180 @@ fn every_encoding_disassembles_like_the_assembler_output() {
             .join("\n")
     );
     println!("{} cases agree", cases.len());
+}
+
+/// One question for `llvm-mc`: does it assemble this decoration of an `EVEX` instruction?
+struct Question {
+    line: String,
+    ours: bool,
+}
+
+/// Every `EVEX` encoding with a write mask, with zeroing and with each broadcast.
+fn questions() -> Vec<Question> {
+    let mut out = Vec::new();
+
+    for instruction in instructions() {
+        if unsupported(instruction) {
+            continue;
+        }
+
+        let sem = instruction.sem();
+
+        for enc in instruction.encodings() {
+            if enc.space != Space::Evex || enc.layout == Layout::Missing {
+                continue;
+            }
+
+            let shape = operands(sem, enc);
+            let either = shape.iter().any(|a| matches!(a, Arg::RegMem(..)));
+
+            for &length in lengths(sem, enc) {
+                for &size in sizes(sem, enc) {
+                    for memory in if either {
+                        &[false, true][..]
+                    } else {
+                        &[false][..]
+                    } {
+                        let mut next = 0;
+                        let ops: Vec<Operand> = shape
+                            .iter()
+                            .map(|&arg| {
+                                next += 1;
+                                let address = Address {
+                                    base: Some(0),
+                                    index: None,
+                                    disp: 0,
+                                };
+
+                                match arg {
+                                    Arg::Reg(Class::Gpr, _) => Operand::Gpr(next),
+                                    Arg::Reg(Class::Vec, _) => Operand::Vec(next),
+                                    Arg::Reg(Class::Mask, _) => Operand::Mask(next),
+                                    Arg::RegMem(Class::Gpr, ..) if !*memory => Operand::Gpr(next),
+                                    Arg::RegMem(Class::Vec, ..) if !*memory => Operand::Vec(next),
+                                    Arg::RegMem(Class::Mask, ..) if !*memory => Operand::Mask(next),
+                                    Arg::RegMem(..) | Arg::Mem(_) => Operand::Mem(address),
+                                    Arg::Vsib(..) => Operand::Mem(Address {
+                                        index: Some((9, 1)),
+                                        ..address
+                                    }),
+                                    Arg::Imm(_) => Operand::Imm(3),
+                                    Arg::Cl => Operand::Gpr(1),
+                                    Arg::One => Operand::Imm(1),
+                                }
+                            })
+                            .collect();
+                        let has_memory = ops.iter().any(|o| matches!(o, Operand::Mem(_)));
+                        let mut ask = |mask: Option<(u8, bool)>, broadcast: bool| {
+                            let ours = select(instruction, &ops, size, length, mask, broadcast);
+                            let insn = Insn {
+                                instruction,
+                                enc,
+                                operands: &ops,
+                                size,
+                                length,
+                                mask,
+                                broadcast,
+                            };
+
+                            out.push(Question {
+                                line: format!("{{evex}} {}", text(&insn)),
+                                ours: ours.is_some(),
+                            });
+                        };
+
+                        ask(Some((1, false)), false);
+                        ask(Some((1, true)), false);
+
+                        // A gather's memory operand is never one element.
+                        if has_memory && enc.layout != Layout::Vsib {
+                            ask(None, true);
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    out
+}
+
+#[test]
+#[ignore = "asks llvm-mc about every EVEX decoration; run with --ignored"]
+fn masks_and_broadcasts_are_accepted_where_llvm_mc_accepts_them() {
+    use std::io::Write;
+    use std::process::Stdio;
+
+    let questions = questions();
+    let mut source = String::from(".intel_syntax noprefix\n");
+
+    for question in &questions {
+        source.push_str(&question.line);
+        source.push('\n');
+    }
+
+    let mut child = Command::new(llvm("llvm-mc"))
+        .args([
+            "-filetype=obj",
+            "-triple=x86_64-unknown-linux-gnu",
+            "-x86-asm-syntax=intel",
+            "-o",
+            "-",
+        ])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::null())
+        .stderr(Stdio::piped())
+        .spawn()
+        .expect("spawn llvm-mc");
+    let mut stdin = child.stdin.take().unwrap();
+    let writer = std::thread::spawn(move || {
+        let _ = stdin.write_all(source.as_bytes());
+    });
+    let out = child.wait_with_output().unwrap();
+
+    writer.join().unwrap();
+    let errors = String::from_utf8_lossy(&out.stderr);
+    // `<stdin>:12:3: error: ...`; line 1 is the syntax directive.
+    let rejected: std::collections::BTreeSet<usize> = errors
+        .lines()
+        .filter(|l| l.contains(": error:"))
+        .filter_map(|l| l.split(':').nth(1)?.parse::<usize>().ok()?.checked_sub(2))
+        .collect();
+
+    assert!(!rejected.is_empty(), "llvm-mc said nothing:\n{errors}");
+
+    let wrong: Vec<String> = questions
+        .iter()
+        .enumerate()
+        .filter(|(i, q)| q.ours == rejected.contains(i))
+        .map(|(_, q)| {
+            let verdict = if q.ours {
+                "accepts"
+            } else {
+                "refuses"
+            };
+            format!("select {verdict}: {}", q.line)
+        })
+        .collect();
+
+    if let Ok(path) = std::env::current_dir() {
+        let _ = std::fs::write(
+            path.join("../../target/evex-questions.txt"),
+            wrong.join("\n"),
+        );
+    }
+
+    assert!(
+        wrong.is_empty(),
+        "{} of {} differ:\n{}",
+        wrong.len(),
+        questions.len(),
+        wrong
+            .iter()
+            .take(60)
+            .cloned()
+            .collect::<Vec<_>>()
+            .join("\n")
+    );
+    println!("{} decorations agree", questions.len());
 }

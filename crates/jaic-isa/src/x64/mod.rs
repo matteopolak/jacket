@@ -1,7 +1,9 @@
 //! x86-64.
 mod describe;
+mod eval;
 mod forms;
 mod general;
+mod insn;
 mod mask;
 mod row;
 mod sem;
@@ -11,9 +13,14 @@ mod vector;
 use std::collections::BTreeMap;
 use std::sync::OnceLock;
 
+pub use eval::{Fault, Flags, Memory, State, flags, run};
+pub use insn::{Address, Insn, Operand};
 pub use row::{Enc, Layout, Map, NO_EXT, Pp, Row, Space, W};
 pub use sem::*;
-pub use shape::{Arg, Class, Width, lengths, operands, sizes};
+pub use shape::{
+    Arg, Class, Masking, Width, alignment, broadcast_element, lengths, masking, memory_element,
+    operands, sizes,
+};
 
 /// One spelling of a row, as a block writes it (`paddd`, `vpaddd`, `lock_add`).
 #[derive(Clone, Debug)]

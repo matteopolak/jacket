@@ -693,6 +693,7 @@ dependencies = [
  "jacket-config",
  "jaic-isa",
  "jaic-object",
+ "rustix",
 ]
 
 [[package]]

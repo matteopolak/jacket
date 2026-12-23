@@ -1719,7 +1719,7 @@ jobs:
           cargo nextest run --profile ci --locked -p jaic-cli --test debug_info direct
           cargo nextest run --profile ci --locked -p jaic-direct -p jaic-asm -p jaic-object -p jaic-codeview -p jaic-dwarf
           cargo test --locked -p jaic-direct --test x64_programs --test wasm_programs -- --include-ignored
-          cargo test --locked -p jaic-asm --test x64_isa_sweep -- --include-ignored
+          cargo test --locked -p jaic-asm --test x64_isa_sweep --test x64_isa_hardware --test x64_isa_faults -- --include-ignored
   direct-default:
     needs: changes
     if: contains(fromJSON(needs.changes.outputs.jobs), 'direct-default')

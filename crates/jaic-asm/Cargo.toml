@@ -14,5 +14,8 @@ jaic-object = { path = "../jaic-object" }
 [dev-dependencies]
 jacket-config = { path = "../jacket-config" }
 
+[target.'cfg(target_os = "linux")'.dev-dependencies]
+rustix = { workspace = true, features = ["mm"] }
+
 [lints]
 workspace = true

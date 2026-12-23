@@ -1,0 +1,46 @@
+//! One instruction with its operands: what the encoder writes and the evaluator runs.
+use super::row::Enc;
+use super::{Arg, Instruction, operands};
+
+/// A memory operand: `base + index * scale + disp`. The index of a gather is a vector register.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub struct Address {
+    pub base: Option<u8>,
+    pub index: Option<(u8, u8)>,
+    pub disp: i32,
+}
+
+/// An operand, with its register by hardware number.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Operand {
+    Gpr(u8),
+    Vec(u8),
+    Mask(u8),
+    Mem(Address),
+    Imm(i64),
+}
+
+/// An encoding's operands at a size.
+#[derive(Clone, Copy, Debug)]
+pub struct Insn<'a> {
+    pub instruction: &'a Instruction,
+    pub enc: &'a Enc,
+    /// Every operand the encoding's shape names, implicit `cl` and counts of one included.
+    pub operands: &'a [Operand],
+    /// The general-purpose operand size in bytes.
+    pub size: u16,
+    /// The vector length in bytes; 8 for the MMX form.
+    pub length: u16,
+    /// The write mask register, and whether unmasked lanes are zeroed.
+    pub mask: Option<(u8, bool)>,
+    /// The memory operand is one element, repeated to the vector length (`{1to16}`).
+    pub broadcast: bool,
+}
+
+impl Insn<'_> {
+    /// The encoding's shape, one [`Arg`] per operand.
+    #[must_use]
+    pub fn shape(&self) -> Vec<Arg> {
+        operands(self.instruction.sem(), self.enc)
+    }
+}

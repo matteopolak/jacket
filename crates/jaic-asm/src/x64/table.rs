@@ -1,41 +1,9 @@
 //! Encoding and printing the instructions of the `jaic-isa` table.
+pub use jaic_isa::x64::{Address, Insn, Operand};
 use jaic_isa::x64::{
-    Arg, Class, Enc, Instruction, Layout, Map, NO_EXT, Pp, Sem, Space, VOp, W, lengths, operands,
-    sizes,
+    Arg, Class, Enc, Instruction, Layout, Map, Masking, NO_EXT, Pp, Sem, Space, VOp, W,
+    broadcast_element, lengths, masking, operands, sizes,
 };
-
-/// A memory operand: `base + index * scale + disp`. The index of a gather is a vector register.
-#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
-pub struct Address {
-    pub base: Option<u8>,
-    pub index: Option<(u8, u8)>,
-    pub disp: i32,
-}
-
-/// An operand, with its register by hardware number.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum Operand {
-    Gpr(u8),
-    Vec(u8),
-    Mask(u8),
-    Mem(Address),
-    Imm(i64),
-}
-
-/// One instruction to encode: an encoding's operands at a size.
-#[derive(Clone, Copy, Debug)]
-pub struct Insn<'a> {
-    pub instruction: &'a Instruction,
-    pub enc: &'a Enc,
-    /// Every operand the encoding's shape names, implicit `cl` and counts of one included.
-    pub operands: &'a [Operand],
-    /// The general-purpose operand size in bytes.
-    pub size: u16,
-    /// The vector length in bytes; 8 for the MMX form.
-    pub length: u16,
-    /// The write mask register, and whether unmasked lanes are zeroed.
-    pub mask: Option<(u8, bool)>,
-}
 
 /// Picks the encoding for `operands`: the first of the instruction's encodings that takes them.
 #[must_use]
@@ -45,13 +13,32 @@ pub fn select(
     size: u16,
     length: u16,
     mask: Option<(u8, bool)>,
+    broadcast: bool,
 ) -> Option<&'static Enc> {
     let sem = instruction.sem();
     let needs_evex = mask.is_some()
+        || broadcast
         || (matches!(sem, Sem::Vector(_)) && length == 64)
         || operands_given
             .iter()
             .any(|o| matches!(o, Operand::Vec(16..)));
+    let to_memory = matches!(operands_given.first(), Some(Operand::Mem(_)));
+
+    // `k0` in `aaa` means no mask.
+    if mask.is_some_and(|(k, _)| !(1..8).contains(&k)) {
+        return None;
+    }
+
+    if broadcast && !operands_given.iter().any(|o| matches!(o, Operand::Mem(_))) {
+        return None;
+    }
+
+    // `lock` is only valid with a memory destination.
+    if instruction.name.starts_with("lock_")
+        && !matches!(operands_given.first(), Some(Operand::Mem(_)))
+    {
+        return None;
+    }
 
     instruction.encodings().find(|enc| {
         let shape = operands(sem, enc);
@@ -62,11 +49,47 @@ pub fn select(
             && (size != 1 || enc.byte || sizes(sem, enc) == [1])
             && lengths_of(sem, enc).contains(&length)
             && shape.len() == operands_given.len()
-            && shape
-                .iter()
-                .zip(operands_given)
-                .all(|(&arg, &operand)| accepts(enc, arg, operand, size))
+            && shape.iter().zip(operands_given).all(|(&arg, &operand)| {
+                accepts(enc, arg, operand, size) && encodable(enc, arg, operand, length)
+            })
+            && mask.is_none_or(|(_, zero)| match masking(sem, enc) {
+                Masking::None => false,
+                // Memory keeps what a clear mask bit leaves out.
+                Masking::Merge => !zero,
+                Masking::Zero => !(zero && to_memory),
+            })
+            && (!broadcast || broadcast_element(sem, enc) != 0)
     })
+}
+
+/// Whether the bytes have room for the operand's registers.
+fn encodable(enc: &Enc, arg: Arg, operand: Operand, length: u16) -> bool {
+    let evex = enc.space == Space::Evex;
+    let vectors = match enc.space {
+        _ if length == 8 => 8,
+        Space::Evex => 32,
+        _ => 16,
+    };
+
+    match operand {
+        Operand::Gpr(n) => n < 16,
+        Operand::Mask(n) => n < 8,
+        Operand::Vec(n) => n < vectors,
+        Operand::Mem(a) => {
+            a.base.is_none_or(|b| b < 16)
+                && a.index.is_none_or(|(index, scale)| {
+                    let exists = match arg {
+                        Arg::Vsib(..) if evex => index < 32,
+                        Arg::Vsib(..) => index < 16,
+                        // 4 in the `SIB` byte says there is no index.
+                        _ => index < 16 && index != 4,
+                    };
+
+                    exists && matches!(scale, 1 | 2 | 4 | 8)
+                })
+        }
+        Operand::Imm(_) => true,
+    }
 }
 
 /// [`lengths`], with the MMX length of the legacy integer instructions that have one.
@@ -445,6 +468,7 @@ pub fn encode(insn: &Insn<'_>) -> Vec<u8> {
                 _ => 0,
             };
             let (aaa, zero) = insn.mask.map_or((0, 0), |(k, z)| (k & 7, u8::from(z)));
+            let b_bit = u8::from(insn.broadcast);
 
             out.extend([
                 0x62,
@@ -454,7 +478,7 @@ pub fn encode(insn: &Insn<'_>) -> Vec<u8> {
                     | ((r2 ^ 1) << 4)
                     | map_bits(enc.map),
                 (w << 7) | ((!p.vvvv & 15) << 3) | 4 | pp_bits(enc.pp),
-                (zero << 7) | (length << 5) | ((v2 ^ 1) << 3) | aaa,
+                (zero << 7) | (length << 5) | (b_bit << 4) | ((v2 ^ 1) << 3) | aaa,
             ]);
         }
     }
@@ -643,7 +667,19 @@ pub fn text(insn: &Insn<'_>) -> String {
                 } else {
                     size_keyword(bytes(width))
                 };
-                format!("{keyword}{}", address_text(a, None))
+
+                if insn.broadcast {
+                    let element = broadcast_element(sem, insn.enc);
+
+                    format!(
+                        "{}{}{{1to{}}}",
+                        size_keyword(element),
+                        address_text(a, None),
+                        bytes(width) / element.max(1)
+                    )
+                } else {
+                    format!("{keyword}{}", address_text(a, None))
+                }
             }
             (Arg::Reg(_, width) | Arg::RegMem(_, width, _), Operand::Gpr(n)) => {
                 gpr_name(n, bytes(width))

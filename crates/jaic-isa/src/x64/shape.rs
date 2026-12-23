@@ -1,6 +1,6 @@
 //! The operands each encoding takes, and the sizes it comes in.
-use super::row::{Enc, Layout, Space};
-use super::sem::{Alu, B2, Conv, KOp, Op, Sem, Ty, U1, VOp, XOp};
+use super::row::{Enc, Layout, Pp, Space, W};
+use super::sem::{Alu, B2, Conv, GfOp, KOp, Lane, Op, Sem, Ty, U1, VOp, XOp};
 
 /// How wide an operand is, relative to the instruction's sizes.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -706,5 +706,223 @@ fn resized(from: Ty, to: Ty) -> Vec<Arg> {
         std::cmp::Ordering::Less => vec![VV, part(Half, Half)],
         std::cmp::Ordering::Equal => vec![VV, VM],
         std::cmp::Ordering::Greater => vec![Reg(V, Half), VM],
+    }
+}
+
+/// What a write mask may do to an instruction's result.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Masking {
+    None,
+    /// Lanes with a clear bit keep what was there.
+    Merge,
+    /// Those, or `{z}` makes them zero.
+    Zero,
+}
+
+/// The write mask an encoding takes.
+#[must_use]
+pub fn masking(sem: Sem, enc: &Enc) -> Masking {
+    let Sem::Vector(op) = sem else {
+        return Masking::None;
+    };
+
+    // Only the `EVEX` prefix has the three bits that name the mask.
+    if enc.space != Space::Evex {
+        return Masking::None;
+    }
+
+    match op {
+        VOp::FCmp(..)
+        | VOp::IntCmp(..)
+        | VOp::Testm(..)
+        | VOp::Lanes(Lane::CmpEq | Lane::CmpGt, ..)
+        | VOp::Gather(..)
+        | VOp::Scatter(..) => Masking::Merge,
+        // The streaming loads and stores move the whole line.
+        VOp::Move if matches!(enc.op, 0xe7 | 0x2a | 0x2b) => Masking::None,
+        VOp::Aes(_)
+        | VOp::Comis(_)
+        | VOp::Cvt(Conv::GprToScalar(..) | Conv::ScalarToGpr(..))
+        | VOp::MovScalarInt(_)
+        | VOp::MovHalf(_)
+        | VOp::Insertps
+        | VOp::Extractps
+        | VOp::Pinsr(_)
+        | VOp::Pextr(_)
+        | VOp::Psadbw
+        | VOp::ByteShift(_)
+        | VOp::Pclmul(_)
+        | VOp::Movhlps
+        | VOp::Movlhps
+        | VOp::BroadcastMask(_)
+        | VOp::MaskToVec(_)
+        | VOp::VecToMask(_) => Masking::None,
+        _ => Masking::Zero,
+    }
+}
+
+/// The bytes of the element an encoding can broadcast from memory, or 0.
+#[must_use]
+pub fn broadcast_element(sem: Sem, enc: &Enc) -> u16 {
+    let Sem::Vector(op) = sem else {
+        return 0;
+    };
+
+    if enc.space != Space::Evex {
+        return 0;
+    }
+
+    let wide = |ty: Ty| ty.numeric_size() >= 4;
+    let broadcasts = match op {
+        VOp::Lanes(_, ty, scalar) | VOp::Unary(_, ty, scalar) => !scalar && wide(ty),
+        VOp::FCmp(_, scalar) | VOp::Sqrt(_, scalar) | VOp::Round(_, scalar) => !scalar,
+        VOp::Fma(.., scalar) => !scalar,
+        // The count of a shift by a register is a whole `xmm`.
+        VOp::Shift(_, ty) => enc.imm == 1 && wide(ty),
+        VOp::Abs(ty)
+        | VOp::Bin(_, ty)
+        | VOp::IntCmp(ty, ..)
+        | VOp::Testm(ty, _)
+        | VOp::Perm(ty)
+        | VOp::PermTwo(ty, _)
+        | VOp::Unpack(_, ty)
+        | VOp::Pack(ty, _)
+        | VOp::Ternlog(ty)
+        | VOp::BlendMask(ty) => wide(ty),
+        VOp::Cvt(Conv::IntToFloat(..) | Conv::FloatToInt(..) | Conv::FloatToFloat(..))
+        | VOp::Pshufd
+        | VOp::Shufps
+        | VOp::Shufpd
+        | VOp::PermilImm(_)
+        | VOp::Valign(_)
+        | VOp::Shuf128(_)
+        | VOp::RotImm(..)
+        | VOp::Madd52(_)
+        | VOp::DotAcc(_)
+        | VOp::MulEven(_)
+        | VOp::Gf(GfOp::Affine(_)) => true,
+        _ => false,
+    };
+
+    match (broadcasts, enc.w) {
+        (false, _) => 0,
+        (true, W::W1) => 8,
+        (true, _) => 4,
+    }
+}
+
+/// The alignment the processor demands of the memory operand, or 0.
+#[must_use]
+pub fn alignment(sem: Sem, enc: &Enc, length: u16) -> u16 {
+    if let Sem::Scalar(XOp::CmpxchgPair(Ty::I64)) = sem {
+        return 16;
+    }
+
+    let Sem::Vector(op) = sem else {
+        return 0;
+    };
+    // The moves that say "aligned" demand it under every prefix.
+    let aligned_move = matches!(op, VOp::Move)
+        && match enc.op {
+            0x28 | 0x29 | 0x2a | 0x2b | 0xe7 => true,
+            0x6f | 0x7f => enc.pp == Pp::P66,
+            _ => false,
+        };
+
+    if aligned_move {
+        return length;
+    }
+
+    // A legacy instruction's 16-byte operand must be aligned, the unaligned moves and the
+    // string compares apart. The `VEX` and `EVEX` forms take any address.
+    let unaligned = matches!(op, VOp::Move | VOp::Pcmpstr(..));
+    let whole = operands(sem, enc)
+        .iter()
+        .any(|arg| matches!(arg, Arg::Mem(w) | Arg::RegMem(_, _, w) if w.bytes(4, length) == 16));
+
+    if enc.space == Space::Legacy && length == 16 && whole && !unaligned {
+        16
+    } else {
+        0
+    }
+}
+
+/// The bytes of one element of the memory operand, when a write mask keeps the processor from
+/// touching the unselected ones; 0 when the operand is read whole.
+#[must_use]
+pub fn memory_element(sem: Sem, enc: &Enc) -> u16 {
+    let Sem::Vector(op) = sem else {
+        return 0;
+    };
+
+    match op {
+        VOp::Move => match (enc.op, enc.pp) {
+            (0x6f | 0x7f, Pp::F2) => {
+                if enc.w == W::W1 {
+                    2
+                } else {
+                    1
+                }
+            }
+            _ => {
+                if enc.w == W::W1 {
+                    8
+                } else {
+                    4
+                }
+            }
+        },
+        // The logic operations take their lane from the prefix, not from their type.
+        VOp::Lanes(Lane::And | Lane::Or | Lane::Xor | Lane::AndNot, ..) | VOp::Ternlog(_) => {
+            if enc.w == W::W1 {
+                8
+            } else {
+                4
+            }
+        }
+        VOp::Broadcast(n) => {
+            let widest = if enc.w == W::W1 {
+                8
+            } else {
+                4
+            };
+            u16::try_from(n).map_or(widest, |n| n.min(widest))
+        }
+        // A shift count in memory is one value for every lane, and the conflict test reads
+        // across lanes.
+        VOp::Shift(..) if enc.imm == 0 => 0,
+        VOp::Unary(U1::Conflict, ..) => 0,
+        VOp::CvtDq(_) | VOp::DotAcc(_) => 4,
+        VOp::MulEven(_) | VOp::Madd52(_) => 8,
+        VOp::Gf(GfOp::Mul) => 1,
+        VOp::RotImm(..) => {
+            if enc.w == W::W1 {
+                8
+            } else {
+                4
+            }
+        }
+        VOp::Lanes(_, ty, _)
+        | VOp::Sqrt(ty, _)
+        | VOp::Abs(ty)
+        | VOp::Shift(_, ty)
+        | VOp::Bin(_, ty)
+        | VOp::Unary(_, ty, _)
+        | VOp::Round(ty, _)
+        | VOp::Fma(_, _, ty, _)
+        | VOp::FCmp(ty, _)
+        | VOp::IntCmp(ty, ..)
+        | VOp::Testm(ty, _)
+        | VOp::BlendMask(ty)
+        | VOp::MovScalarFloat(ty)
+        | VOp::Expand(ty)
+        | VOp::Compress(ty)
+        | VOp::Extend(ty, ..)
+        | VOp::Narrow(_, ty, _) => element(ty),
+        VOp::Cvt(Conv::IntToFloat(from, ..) | Conv::FloatToInt(from, ..)) => element(from),
+        VOp::Cvt(Conv::FloatToFloat(from, _) | Conv::ScalarFloat(from, _)) => element(from),
+        VOp::Half(_) => 2,
+        // Shuffles, permutes, packs and the like read the whole operand whatever the mask.
+        _ => 0,
     }
 }
