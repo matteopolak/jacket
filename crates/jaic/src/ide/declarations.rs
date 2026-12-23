@@ -428,6 +428,7 @@ impl Compiler {
                 redeclared += 1;
             }
 
+            asked.push(Owner::LooseCallees);
             self.ide_ask_again(&asked);
         }
 

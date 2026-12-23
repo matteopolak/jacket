@@ -822,3 +822,33 @@ fn an_operator_made_of_a_procedure_of_a_call_has_the_same_answers_after_blank_li
         "../../../tests/compiler/regressions/operator-procedure-of-call.jai"
     ));
 }
+
+/// A call inside `#code` is in no body: what colouring it looked up is asked again when the
+/// declaration it names is renamed.
+#[test]
+fn a_call_in_code_is_coloured_as_fresh_after_its_procedure_is_renamed() {
+    let source = "plain :: () {}\n\n#run {\n    code := #code {\n        plain();\n    };\n}\n\nmain :: () {}\n";
+    let renamed = source.replacen("plain", "other", 1);
+    let mut edited = open(source);
+    let _ = edited.semantic_tokens(&uri()).unwrap();
+
+    edited
+        .change(
+            &uri(),
+            2,
+            &[TextChange {
+                range: Some(Range {
+                    start: position(source, 0),
+                    end: position(source, "plain".len()),
+                }),
+                range_length: None,
+                text: "other".into(),
+            }],
+        )
+        .unwrap();
+
+    assert_eq!(
+        format!("{:?}", edited.semantic_tokens(&uri()).unwrap()),
+        format!("{:?}", open(&renamed).semantic_tokens(&uri()).unwrap())
+    );
+}
