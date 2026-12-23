@@ -725,7 +725,7 @@ fn a_long_line_is_cut_around_a_span_wherever_it_is() {
         let line = long_line(at, "NAME");
         let (source, carets) = snippet_of(&error_on(&line, "NAME"), None);
 
-        assert_under(&source, &carets, "NAME", 120);
+        assert_under(&source, &carets, "NAME", 200);
         assert_eq!(source.starts_with("..."), starts_cut, "{source}");
         assert_eq!(source.ends_with("..."), ends_cut, "{source}");
     }
@@ -742,9 +742,9 @@ fn the_window_follows_the_terminal_and_counts_the_indent() {
 
 #[test]
 fn a_line_that_fits_is_printed_as_it_is() {
-    let line = "x".repeat(116) + "NAME";
-
-    for width in [None, Some(124)] {
+    // With no terminal, up to what someone may have written by hand.
+    for (length, width) in [(120, Some(124)), (120, None), (200, None)] {
+        let line = "x".repeat(length - 4) + "NAME";
         let (source, _) = snippet_of(&error_on(&line, "NAME"), width);
 
         assert_eq!(source, line);
@@ -757,7 +757,7 @@ fn an_underline_longer_than_the_window_is_cut() {
     let (source, carets) = snippet_of(&error_on(&line, &line[2..302]), None);
 
     assert!(
-        source.chars().count() <= 120 && source.ends_with("..."),
+        source.chars().count() <= 200 && source.ends_with("..."),
         "{source}"
     );
     assert_eq!(carets.len(), source.len() - 3, "{carets}");
@@ -784,7 +784,7 @@ fn a_cut_line_keeps_its_tabs_and_counts_characters() {
     let column = carets.chars().position(|c| c == '^').unwrap();
     let under: String = source.chars().skip(column).take(4).collect();
 
-    assert!(source.chars().count() <= 120, "{source}");
+    assert!(source.chars().count() <= 200, "{source}");
     assert_eq!(under, "NAME", "{source}\n{carets}");
     assert!(carets.contains('\t'), "{carets:?}");
 }

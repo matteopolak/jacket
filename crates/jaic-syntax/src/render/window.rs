@@ -1,17 +1,24 @@
 //! The stretch of a source line a diagnostic prints: all of it when it fits, or else a window
 //! around the marked span with an ellipsis at each cut end.
 
-/// The widest a source line is printed where there is no terminal to fit.
-pub(super) const DEFAULT_WIDTH: usize = 120;
+/// The widest a source line is drawn where there is no terminal to fit.
+const DRAWN_WIDTH: usize = 120;
+
+/// The widest a source line of a plain message is where there is no terminal to fit. Plain messages
+/// go to logs, where nothing wraps, so this is past what anyone writes by hand: it is for generated
+/// lines.
+const PLAIN_WIDTH: usize = 200;
 
 /// A window keeps at least this many columns however narrow the terminal is.
 const MIN_WIDTH: usize = 20;
 
 /// The columns left for a source line printed after `prefix` columns of `terminal`.
-pub(super) fn budget(terminal: Option<usize>, prefix: usize) -> usize {
-    terminal.map_or(DEFAULT_WIDTH, |width| {
-        width.saturating_sub(prefix).max(MIN_WIDTH)
-    })
+pub(super) fn budget(terminal: Option<usize>, prefix: usize, plain: bool) -> usize {
+    match terminal {
+        Some(width) => width.saturating_sub(prefix).max(MIN_WIDTH),
+        None if plain => PLAIN_WIDTH,
+        None => DRAWN_WIDTH,
+    }
 }
 
 /// A line as printed, and where its columns went. Columns count characters.

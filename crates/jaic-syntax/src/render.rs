@@ -698,7 +698,7 @@ impl Renderer {
                 source,
                 (col - 1, col - 1 + width),
                 severity == Tone::Note,
-                window::budget(terminal_width(), 4),
+                window::budget(terminal_width(), 4, true),
                 ASCII.ellipsis,
             );
             let (from, to) = window.mark(col - 1, col - 1 + width);
@@ -1051,7 +1051,7 @@ impl Renderer {
                 &whole,
                 span,
                 !marks.is_empty() && marks.iter().all(|m| !m.3),
-                window::budget(terminal_width(), width + 3 + connector_width),
+                window::budget(terminal_width(), width + 3 + connector_width, self.plain),
                 g.ellipsis,
             );
             let connector = match multi.map(|m| spans[m]) {
