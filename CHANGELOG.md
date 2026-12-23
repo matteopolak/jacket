@@ -203,6 +203,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 
 #### Tools and editors
 
+- `jacket doc --check` runs the editor blocks, so one that no longer compiles fails it.
 - `jaifmt --stdin` fails when the formatted source cannot be written.
 - `jacket test` reports a broken declaration that nothing in a doc example calls.
 - `--help`, `--version` and listings no longer panic into `| head`; a full disk fails.

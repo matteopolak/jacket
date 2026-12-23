@@ -266,7 +266,7 @@ An editor block is a whole program with a `main`. It runs as written, with nothi
 - A block marked to fail that runs is an error too.
 - A block without a `main` is an error that asks for `fragment`.
 
-**Not run.** `skip_on(wasm)` (code the browser can't run: files, threads, sockets), `no_run` and `ignore` show the block with a disabled Run button that says why, and no pane. To show such a program's output, use a `console` block that runs it from `docs/examples/`. `--check` and `--no-test-examples` run nothing, and the panes wait for Run.
+**Not run.** `skip_on(wasm)` (code the browser can't run: files, threads, sockets), `no_run` and `ignore` show the block with a disabled Run button that says why, and no pane. To show such a program's output, use a `console` block that runs it from `docs/examples/`. `--check` runs the editor blocks and fails as a build does. `--no-test-examples` runs nothing, and the panes wait for Run.
 
 **In the page.**
 

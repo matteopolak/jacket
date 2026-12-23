@@ -646,8 +646,9 @@ fn site_engine<'a>(
 }
 
 /// Runs the pages' editor blocks the way the browser would and returns what each printed, by
-/// program text; `None` when one did not do what it meant to (reported on stderr). Nothing runs
-/// with `--check` or `--no-test-examples`, and the blocks then wait for the reader's Run.
+/// program text; `None` when one did not do what it meant to (reported on stderr). `--check` runs
+/// them too, so a block cannot break unnoticed. Nothing runs with `--no-test-examples`, and the
+/// blocks then wait for the reader's Run.
 fn run_page_blocks(
     args: &DocArgs,
     guides: &view::guide::Guides,
@@ -672,7 +673,7 @@ fn run_page_blocks(
         return Ok(None);
     }
 
-    if args.check || args.no_test_examples || programs.is_empty() {
+    if args.no_test_examples || programs.is_empty() {
         return Ok(Some(HashMap::default()));
     }
 

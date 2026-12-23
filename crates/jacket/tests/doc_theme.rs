@@ -182,6 +182,16 @@ mod doc {
             message.contains("/missing` leads to no written file"),
             "{message}"
         );
+
+        // `--check` runs the editor blocks, so one that does not compile fails it.
+        temp.write(
+            "broken.md",
+            "# Guide\n\n```jai editor\nmain :: () { x := y; }\n```\n",
+        );
+        let block = run(&["--check"]);
+
+        assert_eq!(block.status.code(), Some(1));
+        assert!(String::from_utf8_lossy(&block.stderr).contains("1 of 1 editor blocks failed"));
     }
 
     #[test]
