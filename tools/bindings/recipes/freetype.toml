@@ -1,0 +1,152 @@
+# FreeType, a font rasterizer. docs/tools/recipes.md describes the format.
+description = "Font rasterizer"
+module = "FreeType"
+default = "2.15.1-d23519ac"
+systems = ["macos", "linux", "windows", "wasm"]
+
+[source]
+repository = "https://github.com/freetype/freetype"
+tag = "VER-{version}"
+separator = "-"
+url = "https://github.com/freetype/freetype/archive/refs/tags/{tag}.tar.gz"
+root = "freetype-{tag}"
+license = ["LICENSE.TXT", "docs/FTL.TXT"]
+# Files that others hold the copyright of ask a binary to repeat their notice.
+notices = [
+    "include/freetype/internal/fthash.h",
+    "src/autofit/*.h",
+    "src/base/fthash.c",
+    "src/base/md5.c",
+    "src/bdf/bdf.h",
+    "src/bdf/bdferror.h",
+    "src/bdf/bdflib.c",
+    "src/pcf/pcfutil.c",
+]
+
+# Tested versions and the sha256 of their source archives.
+[versions]
+"2.12.1" = "0e72cae32751598d126cfd4bceda909f646b7231ab8c52e28abb686c20a2bea1"
+"2.13.3" = "bc5c898e4756d373e0d991bab053036c5eb2aa7c0d5c67e8662ddc6da40c4103"
+"2.14.0" = "b356b6d15ae68c535440f2b9cd4d386aea245f8cebe3f6ec931d76fd2f806313"
+"2.14.1" = "44bd69d1f0750603410cfd4f26f1c5523c5a3a087a2dfa8639b757dc7c6677be"
+"2.14.2" = "bfb1eabd7833ee0b559f450a9a9de33337e89b7f2d6a03a556c08a5fb9f0607e"
+"2.14.3" = "dc49de6b01a266eef4876a4dd34d9842c475d3e28ff2eff63bd2fb760ab56261"
+"2.15.0" = "87c7f1f8699b91e89f773f7dcfa505b044e1dae67f62a55d4e29c3afdcac4fb8"
+
+# The commit after 2.15.0 with `FT_Err_Too_Many_References`.
+[versions."2.15.1-d23519ac"]
+commit = "d23519ac7554609760987cd1731b19795758fb82"
+sha256 = "c4a71df21762a6d20ba27f29d0960608ae305d45d852f7ca3fb772482d3d13f2"
+url = "https://github.com/freetype/freetype/archive/d23519ac7554609760987cd1731b19795758fb82.tar.gz"
+root = "freetype-d23519ac7554609760987cd1731b19795758fb82"
+
+[bindings]
+headers = ["include/freetype/freetype.h", "include/freetype/tttables.h"]
+includes = ["include"]
+library = "libfreetype"
+pointer-difference = true
+# The face is the one parameter of the `FT_HAS_*` macros, which only read a member of it.
+function-macros = true
+function-macro-types = [
+    { name = "FT_HAS_KERNING", parameters = ["FT_Face"], result = "bool" },
+    { name = "FT_HAS_COLOR", parameters = ["FT_Face"], result = "bool" },
+]
+
+[build]
+exports = ["FT_", "TT_"]
+include = ["include"]
+defines = ["FT2_BUILD_LIBRARY"]
+units = [
+    "src/autofit/autofit.c",
+    "src/base/ftbase.c",
+    "src/base/ftbbox.c",
+    "src/base/ftbdf.c",
+    "src/base/ftbitmap.c",
+    "src/base/ftcid.c",
+    "src/base/ftdebug.c",
+    "src/base/ftfstype.c",
+    "src/base/ftgasp.c",
+    "src/base/ftglyph.c",
+    "src/base/ftgxval.c",
+    "src/base/ftinit.c",
+    "src/base/ftmm.c",
+    "src/base/ftotval.c",
+    "src/base/ftpatent.c",
+    "src/base/ftpfr.c",
+    "src/base/ftstroke.c",
+    "src/base/ftsynth.c",
+    "src/base/ftsystem.c",
+    "src/base/fttype1.c",
+    "src/base/ftwinfnt.c",
+    "src/bdf/bdf.c",
+    "src/cache/ftcache.c",
+    "src/cff/cff.c",
+    "src/cid/type1cid.c",
+    "src/gzip/ftgzip.c",
+    "src/hvf/hvf.c",
+    "src/lzw/ftlzw.c",
+    "src/pcf/pcf.c",
+    "src/pfr/pfr.c",
+    "src/psaux/psaux.c",
+    "src/pshinter/pshinter.c",
+    "src/psnames/psnames.c",
+    "src/raster/raster.c",
+    "src/sdf/sdf.c",
+    "src/sfnt/sfnt.c",
+    "src/smooth/smooth.c",
+    "src/svg/svg.c",
+    "src/truetype/truetype.c",
+    "src/type1/type1.c",
+    "src/type42/type42.c",
+    "src/winfonts/winfnt.c",
+]
+
+# WebAssembly here has no files: a font is loaded from memory.
+[build.wasm]
+defines = ["FT_CONFIG_OPTION_DISABLE_STREAM_SUPPORT"]
+
+[[when]]
+versions = "<2.15"
+build.units = [
+    "src/autofit/autofit.c",
+    "src/base/ftbase.c",
+    "src/base/ftbbox.c",
+    "src/base/ftbdf.c",
+    "src/base/ftbitmap.c",
+    "src/base/ftcid.c",
+    "src/base/ftdebug.c",
+    "src/base/ftfstype.c",
+    "src/base/ftgasp.c",
+    "src/base/ftglyph.c",
+    "src/base/ftgxval.c",
+    "src/base/ftinit.c",
+    "src/base/ftmm.c",
+    "src/base/ftotval.c",
+    "src/base/ftpatent.c",
+    "src/base/ftpfr.c",
+    "src/base/ftstroke.c",
+    "src/base/ftsynth.c",
+    "src/base/ftsystem.c",
+    "src/base/fttype1.c",
+    "src/base/ftwinfnt.c",
+    "src/bdf/bdf.c",
+    "src/cache/ftcache.c",
+    "src/cff/cff.c",
+    "src/cid/type1cid.c",
+    "src/gzip/ftgzip.c",
+    "src/lzw/ftlzw.c",
+    "src/pcf/pcf.c",
+    "src/pfr/pfr.c",
+    "src/psaux/psaux.c",
+    "src/pshinter/pshinter.c",
+    "src/psnames/psnames.c",
+    "src/raster/raster.c",
+    "src/sdf/sdf.c",
+    "src/sfnt/sfnt.c",
+    "src/smooth/smooth.c",
+    "src/svg/svg.c",
+    "src/truetype/truetype.c",
+    "src/type1/type1.c",
+    "src/type42/type42.c",
+    "src/winfonts/winfnt.c",
+]

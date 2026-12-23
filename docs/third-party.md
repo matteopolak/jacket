@@ -35,6 +35,7 @@ Each recipe in `tools/bindings/recipes/` builds a library from its upstream sour
 | `box3d` | erincatto/box3d | MIT |
 | `cgltf` | jkuhlmann/cgltf | MIT |
 | `enet` | lsalzman/enet | MIT |
+| `freetype` | freetype/freetype | FreeType License (or GPL-2.0, used under the FreeType License) |
 | `glfw` | glfw/glfw | zlib |
 | `harfbuzz` | harfbuzz/harfbuzz | Old MIT |
 | `imgui` | ocornut/imgui | MIT |

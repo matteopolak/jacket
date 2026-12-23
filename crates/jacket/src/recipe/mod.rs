@@ -90,6 +90,11 @@ const SHIPPED: &[Shipped] = &[
         &[],
     ),
     (
+        "freetype",
+        include_str!("../../../../tools/bindings/recipes/freetype.toml"),
+        &[],
+    ),
+    (
         "glfw",
         include_str!("../../../../tools/bindings/recipes/glfw.toml"),
         &[(
