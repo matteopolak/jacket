@@ -51,7 +51,8 @@ board_plugin :: (
         return true;
     };
 
-    plugin.add_source = (plugin: *Metaprogram_Plugin) {
+    // The options are set here: once the workspace is intercepted they can't be.
+    plugin.before_intercept = (plugin: *Metaprogram_Plugin, flags: *Intercept_Flags) {
         board_plugin := cast(*Board_Plugin) plugin;
         options := get_build_options(plugin.workspace);
 
@@ -61,6 +62,10 @@ board_plugin :: (
         board_plugin.script = copy_string(linker_script_path(options));
         add_linker_script(*options, board_plugin.script);
         set_build_options(options, plugin.workspace);
+    };
+
+    plugin.add_source = (plugin: *Metaprogram_Plugin) {
+        board_plugin := cast(*Board_Plugin) plugin;
 
         if board_plugin.tests {
             add_build_string(tprint(TEST_START, board_plugin.board), plugin.workspace);
