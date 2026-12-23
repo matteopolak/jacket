@@ -142,8 +142,32 @@ pub(in crate::interp) fn host_entropy(len: usize) -> Option<Vec<u8>> {
     Some(bytes)
 }
 
+/// `len` bytes from the operating system's secure random source, or none when it cannot be read.
+#[cfg(windows)]
+#[expect(unsafe_code, reason = "the system generator is a C call")]
+pub(in crate::interp) fn host_entropy(len: usize) -> Option<Vec<u8>> {
+    use windows_sys::Win32::Security::Cryptography::{
+        BCRYPT_USE_SYSTEM_PREFERRED_RNG, BCryptGenRandom,
+    };
+
+    let mut bytes = vec![0; len];
+    let count = u32::try_from(len).ok()?;
+    // SAFETY: `bytes` holds the `count` bytes the call fills, and the system generator takes no
+    // algorithm handle.
+    let status = unsafe {
+        BCryptGenRandom(
+            std::ptr::null_mut(),
+            bytes.as_mut_ptr(),
+            count,
+            BCRYPT_USE_SYSTEM_PREFERRED_RNG,
+        )
+    };
+
+    (status == 0).then_some(bytes)
+}
+
 /// This host has no random source of its own to give.
-#[cfg(not(unix))]
+#[cfg(not(any(unix, windows)))]
 pub(in crate::interp) fn host_entropy(_: usize) -> Option<Vec<u8>> {
     None
 }
