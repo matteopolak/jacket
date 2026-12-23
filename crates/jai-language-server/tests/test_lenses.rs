@@ -192,7 +192,10 @@ fn the_setting_turns_the_lenses_off_and_asks_the_client_to_fetch_again() {
             "jsonrpc": "2.0", "id": id, "method": "textDocument/codeLens",
             "params": { "textDocument": { "uri": "file:///proj/tests/a.jai" } },
         }));
-        reply.last().unwrap()["result"].as_array().unwrap().len()
+        // Notices the server has for the editor follow the reply.
+        let reply = reply.iter().find(|m| m["id"] == id).expect("answered");
+
+        reply["result"].as_array().expect("a list of lenses").len()
     };
 
     assert_eq!(ask(&mut send, 2), 2);
