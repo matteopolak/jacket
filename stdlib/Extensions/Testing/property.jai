@@ -301,7 +301,7 @@ Maker :: struct {
 
 check_property :: (t: *Test, slots: [] Property_Arg, invoke: (t: *Test, slots: [] Property_Arg) -> bool, count: s64, generators: [] Custom_Generator) {
     for slots {
-        problem := unsupported(it.info);
+        problem := unsupported(it.info, generators);
         if problem {
             report_failure(running_location(), tprint("@property cannot generate an argument of type %: %", type_text(it.info), problem));
             return;
@@ -479,8 +479,11 @@ type_text :: (info: *Type_Info) -> string {
     return builder_to_string(*builder,, temp);
 }
 
-// Why values of the type cannot be made, or nothing.
-unsupported :: (info: *Type_Info) -> string {
+// Why values of the type cannot be made, or nothing. A type with a generator in `custom` can
+// always be made, whatever it holds.
+unsupported :: (info: *Type_Info, custom: [] Custom_Generator) -> string {
+    for custom if it.info == info return "";
+
     if info.type == {
         case .INTEGER; #through;
         case .FLOAT; #through;
@@ -492,15 +495,15 @@ unsupported :: (info: *Type_Info) -> string {
             pointee := (cast(*Type_Info_Pointer) info).pointer_to;
             if !pointee || pointee.type == .VOID return "";
 
-            return unsupported(pointee);
+            return unsupported(pointee, custom);
         case .ARRAY;
-            return unsupported((cast(*Type_Info_Array) info).element_type);
+            return unsupported((cast(*Type_Info_Array) info).element_type, custom);
         case .VARIANT;
-            return unsupported((cast(*Type_Info_Variant) info).variant_of);
+            return unsupported((cast(*Type_Info_Variant) info).variant_of, custom);
         case .STRUCT;
             for (cast(*Type_Info_Struct) info).members {
                 if it.flags & .CONSTANT continue;
-                problem := unsupported(it.type);
+                problem := unsupported(it.type, custom);
                 if problem return problem;
             }
 

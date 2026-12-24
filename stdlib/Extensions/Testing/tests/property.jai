@@ -57,6 +57,25 @@ assume_skips_inputs :: (n: s64) {
     expect(n > 0);
 } @test @property
 
+// A type the built-in generators cannot make is made by its own, alone or in an array.
+Doubling :: struct {
+    apply: (x: s64) -> s64;
+    input: s64;
+}
+
+doubled :: (x: s64) -> s64 {
+    return x * 2;
+}
+
+doublings :: (rng: *Rng) -> Doubling {
+    return .{ doubled, rng_range(rng, -50, 50) };
+}
+
+custom_generators_make_types_the_built_in_ones_cannot :: (one: Doubling, many: [] Doubling) {
+    expect_equal(one.apply(one.input), one.input * 2);
+    for many expect_equal(it.apply(it.input), it.input * 2);
+} @test @property @generate(doublings)
+
 even_numbers :: (rng: *Rng) -> s64 {
     return rng_range(rng, -50, 50) * 2;
 }
