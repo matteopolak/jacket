@@ -5,6 +5,7 @@
 mod adopt;
 mod bindings;
 mod check;
+mod claim;
 mod commands;
 mod dedupe;
 pub mod forge;
@@ -340,6 +341,9 @@ pub struct Ctx<'a> {
     /// Rows made while the command runs (a shared copy added or removed), which its result
     /// prints with its own.
     pub rows: Vec<String>,
+    /// Held while a command changes the repository, so an interrupt waits for it to finish or
+    /// undo, and until its errors are printed.
+    pub finishing: Option<jaic_toolchain::stop_with_parent::FinishFirst>,
 }
 
 /// Runs `action` in the project at or above `cwd`, printing to the terminal, and returns the
@@ -361,6 +365,7 @@ pub fn run(action: Action, cwd: &Path) -> ExitCode {
         view: View::stdout(),
         held: Vec::new(),
         rows: Vec::new(),
+        finishing: None,
     };
     let result = commands::dispatch(action, cwd, &mut ctx);
 

@@ -630,3 +630,26 @@ fn commands_run_at_once_keep_each_other_s_changes() {
 
     assert_eq!(run.code, 0, "{}{}", run.out, run.err);
 }
+
+#[cfg(unix)]
+#[test]
+fn an_interrupted_add_is_undone() {
+    let project = Project::waived("[project]\nentry = [\"main.jai\"]\n");
+    let origin = Origin::new(&project.root, "lib", MODULE);
+    let before = project.toml();
+    // Ctrl-C reaches jacket and git together, just after git added the submodule.
+    let path = dep_support::git_shim(
+        &project.root,
+        "case \"$*\" in *\"submodule add\"*) \"$REAL\" \"$@\"; kill -INT -$PPID; sleep 5 ;; esac",
+    );
+    let run = project.jacket_env(&["dep", "add", &origin.url()], &[("PATH", &path)]);
+
+    // Ended by the interrupt: 128 + SIGINT.
+    assert_eq!(run.code, 130, "{}{}", run.out, run.err);
+    assert_eq!(project.toml(), before);
+    assert!(!project.dir.join("modules/lib").exists(), "{}", run.err);
+
+    let again = project.jacket(&["dep", "add", &origin.url()]);
+
+    assert_eq!(again.code, 0, "{}{}", again.out, again.err);
+}

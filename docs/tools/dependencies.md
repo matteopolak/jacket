@@ -106,7 +106,7 @@ Git does the authentication. `dep` runs the `git` on `PATH`, so SSH keys and cre
 
 ### Failed steps are undone
 
-Commands that change something run one at a time in a repository: the second prints `waiting for another jacket dep in this repository` and starts when the first ends.
+Commands that change something run one at a time in a repository: the second prints `waiting for another jacket dep in this repository` and starts when the first ends. Ctrl-C during `add`, `remove`, `update` or `init` waits while jacket undoes or finishes the change; press it again to stop at once.
 
 Every command takes a snapshot of `jacket.toml` and the submodule commits first. When a step fails, including sharing and nested checkouts, `dep` removes copies it added, adds back ones it removed, and moves back ones it moved.
 
