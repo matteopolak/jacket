@@ -531,3 +531,48 @@ fn a_local_repository_whose_path_holds_spaces_can_be_added() {
 
     assert_eq!(run.code, 0, "{}{}", run.out, run.err);
 }
+
+#[test]
+fn a_copy_with_work_of_your_own_is_not_removed() {
+    let (project, _origin) = added();
+    let copy = project.dir.join("modules/jaison");
+    let edited = "answer :: 43;\n";
+
+    std::fs::write(copy.join("module.jai"), edited).unwrap();
+
+    let refused = |what: &str| {
+        let run = project.jacket(&["dep", "remove", "jaison"]);
+
+        assert_eq!(run.code, 2, "{what}: {}{}", run.out, run.err);
+        assert!(run.err.contains("work of your own"), "{what}: {}", run.err);
+        assert!(project.toml().contains("jaison"), "{what}");
+        assert_eq!(
+            std::fs::read_to_string(copy.join("module.jai")).unwrap(),
+            edited
+        );
+    };
+
+    refused("an edit");
+    // A commit that no remote has is lost with the clone too.
+    dep_support::git(&copy, &["commit", "-q", "-a", "-m", "mine"]);
+    refused("a commit");
+}
+#[test]
+fn a_recorded_pin_whose_branch_is_gone_can_still_be_removed() {
+    let (project, _origin) = added();
+    let copy = project.dir.join("modules/jaison");
+
+    // The pinned commit, on no branch or tag of the clone.
+    for args in [
+        &["tag", "-d", "v1.0.0"][..],
+        &["remote", "remove", "origin"][..],
+    ] {
+        dep_support::git(&copy, args);
+    }
+
+    dep_support::git(&project.dir, &["add", "-A"]);
+    dep_support::git(&project.dir, &["commit", "-q", "-m", "pin"]);
+    let run = project.jacket(&["dep", "remove", "jaison"]);
+
+    assert_eq!(run.code, 0, "{}{}", run.out, run.err);
+}

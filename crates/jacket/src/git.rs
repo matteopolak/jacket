@@ -281,6 +281,36 @@ impl<'a> Repo<'a> {
         Ok(!text.trim().is_empty())
     }
 
+    /// Whether the checkout of the submodule at `path` holds anything that removing it would
+    /// lose: uncommitted changes, or a checked out commit that no remote or tag has.
+    pub fn own_work(&self, dir: &Path, path: &SubPath) -> Result<bool> {
+        let sub = path.under(dir);
+        let checkout = Repo::at(&sub);
+
+        if !checkout.ask(&["status", "--porcelain"])?.trim().is_empty() {
+            return Ok(true);
+        }
+
+        let head = checkout.ask(&["rev-parse", "HEAD"])?;
+        // The pin the project records is the dependency's, though no branch may hold it any more.
+        let recorded = self.ask(&["rev-parse", &format!("HEAD:{path}")]).ok();
+
+        if recorded.is_some_and(|recorded| recorded.trim() == head.trim()) {
+            return Ok(false);
+        }
+
+        let unpushed = checkout.ask(&[
+            "rev-list",
+            "--max-count=1",
+            "HEAD",
+            "--not",
+            "--remotes",
+            "--tags",
+        ])?;
+
+        Ok(!unpushed.trim().is_empty())
+    }
+
     /// The files under `targets` with staged, unstaged or untracked changes (`status -z`).
     pub fn dirty(&self, targets: &[&Path]) -> Result<Vec<String>> {
         let mut args = vec![

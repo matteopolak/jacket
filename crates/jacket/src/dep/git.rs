@@ -250,6 +250,15 @@ impl Git for RealGit {
         let repo = Repo::at(dir);
         let was_initialised = self.initialised(dir, path)?;
 
+        if was_initialised && repo.own_work(dir, path)? {
+            return Err(DepError::new(format!(
+                "{path} holds work of your own, which removing it would delete"
+            ))
+            .note(format!(
+                "commit and push it, or discard it with `git -C {path} reset --hard` and `git -C {path} clean -fd`"
+            )));
+        }
+
         repo.deinit(path)?;
 
         if let Err(error) = repo.rm(path, Removal::Submodule) {
