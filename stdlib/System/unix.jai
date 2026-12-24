@@ -185,13 +185,19 @@ get_number_of_processors :: ($type: Processors.Processor_Kind = .PERFORMANCE_LOG
 
         return 0;
     } else {
-        count := Posix_Api_Files.sysconf(Posix_Api_Files._SC_NPROCESSORS_ONLN);
-        if count <= 0 || count > 0x7fffffff {
-            native_failure("processor-count lookup failed\n");
-            return 0;
-        }
+        #if type == .ALL_LOGICAL {
+            count := Posix_Api_Files.sysconf(Posix_Api_Files._SC_NPROCESSORS_ONLN);
+            if count <= 0 || count > 0x7fffffff {
+                native_failure("processor-count lookup failed\n");
+                return 0;
+            }
 
-        return cast(s32) count;
+            return cast(s32) count;
+        } else {
+            count, success := Linux_Processors.count_processors("/sys", type);
+            if !success native_failure("processor-count lookup failed\n");
+            return count;
+        }
     }
 }
 
@@ -256,6 +262,7 @@ Posix_Api_Files :: #import "internal/bindings/posix/files";
 Posix_Api_Time :: #import "internal/bindings/posix/time";
 Posix_Api_Types :: #import "internal/bindings/posix/types";
 Posix_Api_Users :: #import "internal/bindings/posix/users";
+#if OS == .LINUX || OS == .ANDROID Linux_Processors :: #import "internal/system-info/linux-processors";
 
 libc :: #system_library "libc"; @native(external)
 

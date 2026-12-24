@@ -311,6 +311,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 #### Standard library
 
 - `Extensions/Io` on io_uring no longer drops connections accepted ahead when `io_run` ends.
+- Linux `System.get_number_of_processors` counts physical and performance processors, not all logical ones.
 - `Subtitles` loads a script with very many sections without slowing down quadratically.
 - `Extensions/UI` terminal views take input-method text, keep selections on their text and survive resizing during a drag.
 - `Extensions/UI` editors handle invalid UTF-8, tabs after accents and moves after undo; read-only ones ignore undo.
