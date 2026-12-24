@@ -53,6 +53,7 @@ extension's pinned `@resvg/resvg-js`; `--check` compares the result.
 | --- | --- | --- |
 | `backend_cost.py` | Instructions a native backend executes on real programs, whole builds and the backend alone. | tools |
 | `benchgen.py` | Generate corpus-shaped Jai programs of a requested size for compile-speed benchmarks. | CI, tools |
+| `comptime_cost.py` | Instructions jaic spends on compile-time code, split by what they were spent on. | - |
 | `contain.py` | Runs a command inside an existing AppContainer (Windows), as `sandbox-exec` does on macOS. | tools |
 | `debug_cost.py` | What `-debug_compile_time` costs, in instructions (never seconds). | - |
 | `gate.py` | Fail when the compiler allocates or executes noticeably more than the committed baseline says it should. | CI, tools |
