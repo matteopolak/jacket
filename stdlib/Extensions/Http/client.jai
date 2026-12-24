@@ -883,7 +883,10 @@ without_credentials :: (headers: [] Header_Field) -> [] Header_Field {
     list: [..] Header_Field;
 
     for headers {
-        if equal_nocase(it.name, "Authorization") || equal_nocase(it.name, "Cookie") continue;
+        if equal_nocase(it.name, "Authorization") || equal_nocase(it.name, "Proxy-Authorization") || equal_nocase(it.name, "Cookie") continue;
+
+        // The caller's `Host` names the origin that is left.
+        if equal_nocase(it.name, "Host") continue;
 
         array_add(*list, it,, temp);
     }

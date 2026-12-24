@@ -96,8 +96,9 @@ Client_Request :: struct {
 
     // Follow 301, 302, 303, 307 and 308 up to this many times (more is an error), or not at all
     // when 0: the 3xx response is returned. -1 is the client's `max_redirects`. 301, 302 and 303
-    // turn a POST into a GET without a body; 307 and 308 repeat the request. `Authorization`
-    // and `Cookie` are not sent to another host (a `cookie_jar` picks its cookies for each host).
+    // turn a POST into a GET without a body; 307 and 308 repeat the request. `Authorization`,
+    // `Proxy-Authorization`, `Cookie` and a `Host` of your own are not sent to another origin (a
+    // `cookie_jar` picks its cookies for each host).
     max_redirects := -1;
 
     // The largest body `read_text`, `read_bytes` and `read_json` accept, in bytes. `read_some`

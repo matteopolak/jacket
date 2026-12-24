@@ -13,6 +13,12 @@ reply_to :: (target: string) -> string {
     if target == "/redirect-query" return "HTTP/1.1 302 Found\r\nContent-Length: 0\r\nLocation: /target?next=http://app/home\r\n\r\n";
     if target == "/dir/page?page=1" return "HTTP/1.1 302 Found\r\nContent-Length: 0\r\nLocation: ?page=2\r\n\r\n";
 
+    if target == "/elsewhere" {
+        other := replace(base, "127.0.0.1", "localhost",, temp);
+
+        return tprint("HTTP/1.1 307 Temporary Redirect\r\nContent-Length: 0\r\nLocation: %/arrived\r\n\r\n", other);
+    }
+
     return tprint("HTTP/1.1 200 OK\r\nContent-Length: %\r\n\r\n%", target.count, target);
 }
 
@@ -98,6 +104,26 @@ query_only_location :: (api: *Client) {
     check(text == "/dir/page?page=2", "a Location of just a query: %", text);
 }
 
+// A redirect to another origin takes no credentials with it, nor the `Host` the caller wrote for the first one.
+cross_origin_redirect :: (api: *Client) {
+    headers := Header_Field.[
+        .{ name = "Host", value = "virtual.example", id = .HOST },
+        .{ name = "Proxy-Authorization", value = "Basic c2VjcmV0" },
+        .{ name = "Authorization", value = "Bearer secret" },
+        .{ name = "Cookie", value = "session=1" },
+    ];
+
+    text := answer(api, .{ url = "/elsewhere", headers = headers });
+
+    check(text == "/arrived", "followed to the other origin: %", text);
+
+    head := heads[heads.count - 1];
+
+    check(!contains(head, "c2VjcmV0"), "no Proxy-Authorization: %", head);
+    check(!contains(head, "secret") && !contains(head, "session=1"), "no Authorization or Cookie: %", head);
+    check(!contains(head, "virtual.example") && contains(head, "Host: localhost:"), "the new origin's Host: %", head);
+}
+
 main :: () {
     if !supported() return;
 
@@ -119,6 +145,7 @@ main :: () {
 
         relative_with_url_in_query(*api);
         query_only_location(*api);
+        cross_origin_redirect(*api);
 
         close_idle_connections();
         Io.close(listener);
