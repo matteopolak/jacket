@@ -63,6 +63,8 @@ The examples are `webgpu-triangle` and `webgpu-raymarch` (native only), `webgpu-
 
 `generated.jai` declares the procedures `#foreign libwgpu`: `jaic -interp` loads the shared library from the native libraries directory and built programs link the static one, with system libraries `link_always` in the per-system files. Release archives ship wgpu-native ([releases](../tools/install.md)); in a checkout run `python3 tools/bindings/fetch_wgpu_native.py`, and from a worktree point `jaic` at the checkout's libraries:
 
+On Windows, wgpu-native needs Microsoft's Visual C++ runtime, both under `jaic -interp` and in a built program, so the machine that runs either has it installed or has its DLL beside the program: `winget install Microsoft.VCRedist.2015+.x64` (`Microsoft.VCRedist.2015+.arm64` on Arm).
+
 ```sh
 JAIC_NATIVE_LIBS=<checkout>/target/native-libs/macos-arm64 jaic examples/webgpu-triangle/main.jai -interp
 ```
