@@ -694,3 +694,17 @@ fn an_indexing_operator_is_a_name_like_any_other_operator() {
         assert_eq!(grouped(src), want, "{src}");
     }
 }
+
+#[test]
+fn an_unclosed_bracket_with_commas_is_a_literal() {
+    for (src, message) in [
+        ("x := [1, 2;", "`]` in array literal"),
+        ("x := [f(a, b), 2;", "`]` in array literal"),
+        ("x : [4 int;", "after array size"),
+        ("x : [N int = .[1, 2];", "after array size"),
+    ] {
+        let error = parse_file(FileId(0), &format!("f :: () {{ {src} }}")).unwrap_err();
+
+        assert!(error.message.contains(message), "{src}: {}", error.message);
+    }
+}

@@ -1025,7 +1025,7 @@ impl Parser<'_> {
         }
 
         let Some(end) = self.bracket_end(0) else {
-            return false;
+            return self.unclosed_bracket_has_comma();
         };
 
         self.ensure(end);
@@ -1040,6 +1040,29 @@ impl Parser<'_> {
             Tok::Punct(P::LBracket) => (1..end - 1).any(|i| self.at_depth_comma(i, end - 1)),
             _ => true,
         }
+    }
+
+    /// Whether the unclosed bracket group here has a comma directly inside before the statement
+    /// ends. An array type cannot, so it is a literal missing its `]`.
+    fn unclosed_bracket_has_comma(&mut self) -> bool {
+        let mut depth = 0usize;
+
+        for i in 1.. {
+            self.ensure(i);
+
+            match self.tok_at(i) {
+                Tok::Punct(P::LBracket | P::DotBracket | P::LParen | P::LBrace | P::DotBrace) => {
+                    depth += 1;
+                }
+                Tok::Punct(P::RBracket | P::RParen | P::RBrace) if depth > 0 => depth -= 1,
+                Tok::Punct(P::Comma) if depth == 0 => return true,
+                Tok::Punct(P::Semi) if depth == 0 => break,
+                Tok::Punct(P::RBracket | P::RParen | P::RBrace) | Tok::Eof => break,
+                _ => {}
+            }
+        }
+
+        false
     }
 
     /// Whether token `i` is a comma directly inside the bracket group that ends at `last`.
