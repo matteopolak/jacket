@@ -34,7 +34,7 @@ out/assets/tiles.png
 
 | Setting | `Build_Options` |
 | --- | --- |
-| `opt_level` | `llvm_options.bitcode_optimization_setting`, `.O0` to `.O3` |
+| `opt_level` | `llvm_options.bitcode_optimization_setting`, `.O0` to `.O3`; above 0, inlining, tail calls, loop unrolling and loop vectorization on, as `-O<n>` has them (off at 0, a new workspace's values) |
 | `runtime_checks = false` | `array_bounds_check`, `null_pointer_check`, `cast_bounds_check` and `arithmetic_overflow_check` `.OFF`, `stack_trace = false` |
 | `runtime_checks = true` | bounds and null checks `.ON`, cast checks `.FATAL`, `stack_trace = true`; overflow checks stay as they were |
 | `debug_info` | `emit_debug_info` `.DEFAULT` or `.NONE` |

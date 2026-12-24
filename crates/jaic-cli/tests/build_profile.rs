@@ -98,6 +98,30 @@ fn a_build_metaprogram_is_compiled_with_the_profile() {
     succeeded(&jaic(&dir, &["build.jai", "-build_settings", RELEASE]));
 }
 
+/// `compiler_create_workspace` starts with a debug build's LLVM switches, which keep every call:
+/// an optimized profile has to replace them, as `-O2` does on the command line.
+#[test]
+fn an_optimized_profile_lets_a_created_workspace_inline() {
+    let dir = TempDir::new("build-profile-inlining");
+    let build = r#"#import "Basic";
+#import "Compiler";
+#import "Extensions/Build_Profile";
+#run {
+    set_build_options_dc(.{do_output = false});
+    options := get_build_options(compiler_create_workspace("unused"));
+    apply_build_profile(*options);
+    llvm := options.llvm_options;
+    assert(!llvm.disable_inlining);
+    assert(llvm.enable_tail_calls);
+    assert(llvm.enable_loop_unrolling);
+    assert(llvm.enable_loop_vectorization);
+}
+"#;
+
+    std::fs::write(dir.join("build.jai"), build).unwrap();
+    succeeded(&jaic(&dir, &["build.jai", "-build_settings", RELEASE]));
+}
+
 #[test]
 fn default_metaprogram_applies_the_profile_to_its_target() {
     let dir = TempDir::new("build-profile-default-metaprogram");
