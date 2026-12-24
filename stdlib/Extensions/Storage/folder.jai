@@ -12,10 +12,10 @@ folder_save :: (name: string, data: [] u8) -> Storage_Error {
 
     if Fs.failed(made) return save_error(made);
 
-    info, missing := Fs.stat(path, follow_links = false);
+    // Folders that hold nothing are not saves, so they give way to one.
+    info, stat_failure := Fs.stat(path, follow_links = false);
 
-    // Deleting leaves folders behind; one that holds no save does not stand in the way of its name.
-    if !Fs.failed(missing) && info.kind == .DIRECTORY remove_empty_folders(path);
+    if !Fs.failed(stat_failure) && info.kind == .DIRECTORY remove_empty_folders(path);
 
     return save_error(Fs.write_all(path, data));
 }
@@ -44,7 +44,7 @@ folder_delete :: (name: string) -> Storage_Error {
     // A folder, or a link to one, is not a save.
     if Fs.is_directory(path) return .NOT_FOUND;
 
-    // Folders are left in place: removing one here would fail a save that another process is making into it.
+    // Its folders stay: another save may be on its way into them.
     failure = Fs.erase(path);
 
     if Fs.failed(failure) return read_error(failure);
@@ -77,15 +77,52 @@ folder_list :: () -> [] string, Storage_Error {
 
 #scope_file
 
-// Removes `path` and the folders under it, keeping any that hold a file.
-remove_empty_folders :: (path: string) {
-    entries := Fs.list(path, .{ include_files = false, include_directories = true });
+// Removes `folder` and what is in it when that is only folders and the temporary files of saves
+// that never finished. Each folder's removal fails when it is not empty, so a save that arrives
+// meanwhile is never removed.
+remove_empty_folders :: (folder: string) {
+    Found :: struct {
+        folder: string;
+        folders: [..] string;
+        leftovers: [..] string;
+        saved: bool;
+    }
 
-    defer Fs.free_entries(entries);
+    // The walk reuses temporary storage as it goes, so the paths are not kept there.
+    found := Found.{ folder = folder };
 
-    for entries if it.kind == .DIRECTORY remove_empty_folders(Fs.join(path, it.path,, temp));
+    defer {
+        for found.folders free(it);
+        array_free(found.folders);
+        for found.leftovers free(it);
+        array_free(found.leftovers);
+    }
 
-    Fs.erase(path);
+    failure := Fs.walk(folder, .{ recursive = true, include_directories = true }, *found, (entry: *Fs.Entry, found: *Found) -> Fs.Walk_Step {
+        path := copy_string(Fs.join(found.folder, entry.path));
+
+        if entry.kind == .DIRECTORY {
+            array_add(*found.folders, path);
+        } else if entry.kind == .FILE && is_temporary_name(Fs.file_name(path)) {
+            array_add(*found.leftovers, path);
+        } else {
+            free(path);
+            found.saved = true;
+
+            return .STOP;
+        }
+
+        return .CONTINUE;
+    });
+
+    if Fs.failed(failure) || found.saved return;
+
+    for found.leftovers Fs.erase(it);
+
+    // A folder comes before what is in it, so backwards empties from the bottom.
+    for < found.folders Fs.erase(it);
+
+    Fs.erase(folder);
 }
 
 // The folder saves go in, in temporary storage, or "" when the system has no place for one.
