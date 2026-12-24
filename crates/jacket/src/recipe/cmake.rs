@@ -64,9 +64,17 @@ fn quoted(path: &Path) -> String {
 }
 
 /// The project that builds `cmake`'s two targets of the source, with the C files `sources` in
-/// both and `script` included after them. It sees the source as `JACKET_SOURCE` and each of the
+/// both and `script` included after them. With a `dll` name, for Windows, the shared library is built
+/// under it: a DLL is loaded by the name it was linked with, so a library that needs this one finds
+/// it only if the copy in the module has that name. It sees the source as `JACKET_SOURCE` and each of the
 /// recipe's `[sources]` as `JACKET_SOURCE_<name>`.
-fn project(cmake: &CMake, source: &Fetched, sources: &[PathBuf], script: Option<&Path>) -> String {
+fn project(
+    cmake: &CMake,
+    source: &Fetched,
+    sources: &[PathBuf],
+    script: Option<&Path>,
+    dll: Option<&str>,
+) -> String {
     let tree = &source.tree;
     let (fixed, shared) = (&cmake.static_target, &cmake.shared_target);
     let languages = if sources.iter().any(|unit| is_cxx(&unit.to_string_lossy())) {
@@ -112,6 +120,13 @@ fn project(cmake: &CMake, source: &Fetched, sources: &[PathBuf], script: Option<
 
     if let Some(script) = script {
         let _ = writeln!(text, "include(\"{}\")", quoted(script));
+    }
+
+    if let Some(dll) = dll {
+        let _ = writeln!(
+            text,
+            "set_target_properties({shared} PROPERTIES PREFIX \"\" OUTPUT_NAME \"{dll}\")"
+        );
     }
 
     // As the direct build links its shared library: see `Compilers::link`.
@@ -242,8 +257,10 @@ fn build_in(job: &Job, work: &Path) -> Result<(), String> {
     let script = cmake.script.as_ref().map(|name| folder.join(name));
     let file = work.join("CMakeLists.txt");
 
-    std::fs::write(&file, project(cmake, source, sources, script.as_deref()))
-        .map_err(|e| format!("{}: {e}", file.display()))?;
+    let dll = (system == System::Windows).then(|| format!("lib{}", resolved.name));
+    let text = project(cmake, source, sources, script.as_deref(), dll.as_deref());
+
+    std::fs::write(&file, text).map_err(|e| format!("{}: {e}", file.display()))?;
 
     let mut configure = Command::new(&tool.program);
 
@@ -351,6 +368,7 @@ mod tests {
             },
             &[PathBuf::from("/m/extra.c")],
             Some(Path::new("/m/x.cmake")),
+            Some("libx"),
         );
 
         for expected in [
@@ -359,6 +377,7 @@ mod tests {
             "target_sources(X-static PRIVATE \"/m/extra.c\")",
             "target_sources(X-shared PRIVATE \"/m/extra.c\")",
             "include(\"/m/x.cmake\")",
+            "set_target_properties(X-shared PROPERTIES PREFIX \"\" OUTPUT_NAME \"libx\")",
             "$<TARGET_FILE:X-static>\\n$<TARGET_FILE:X-shared>",
             // A Visual Studio project has every configuration: one of them writes the file.
             "CONDITION \"$<CONFIG:Release>\"",
