@@ -345,6 +345,9 @@ impl Compiler {
             .get(&s)
             .cloned()
             .expect("struct without source");
+
+        self.check_struct_nesting(src.scope, src.lit.span)?;
+
         let items = self.take_field_items(s, &src)?;
         let is_union = src.lit.kind == ast::StructKind::Union && src.lit.tag.is_none();
         let no_padding = src.lit.flags.has(ast::StructBits::NO_PADDING);
