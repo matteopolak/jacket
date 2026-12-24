@@ -248,16 +248,32 @@
               },
               "cwd": {
                 "type": "string",
-                "markdownDescription": "The program's working folder. Defaults to the file's folder."
+                "markdownDescription": "The program's working folder. With `jacket debug`, defaults to the folder of the `jacket.toml`, else the file's."
               },
               "bin": {
                 "type": "string",
-                "markdownDescription": "Which program to debug when a `jacket debug` build writes several."
+                "markdownDescription": "The program to debug when the build writes several, by its file name."
               },
               "stopOnEntry": {
                 "type": "boolean",
                 "default": false,
-                "markdownDescription": "Stop before the program's first instruction (`jacket debug`)."
+                "markdownDescription": "Stop as the program starts, before `main` (`jacket debug`)."
+              },
+              "env": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "default": {},
+                "markdownDescription": "Environment variables for the program, added to the editor's (`jacket debug`)."
+              },
+              "preRunCommands": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "default": [],
+                "markdownDescription": "lldb commands to run before the program starts, for example `settings set target.process.stop-on-exec false` (`jacket debug`)."
               }
             }
           }
@@ -279,6 +295,35 @@
               "request": "launch",
               "name": "Debug ${1:main.jai}",
               "file": "^\"\\${workspaceFolder}/${1:main.jai}\""
+            }
+          },
+          {
+            "label": "Jai: Debug With Arguments",
+            "description": "Debug a program with arguments, environment variables and a working folder",
+            "body": {
+              "type": "jai",
+              "request": "launch",
+              "name": "Debug ${1:main.jai}",
+              "file": "^\"\\${workspaceFolder}/${1:main.jai}\"",
+              "args": [
+                "${2:argument}"
+              ],
+              "env": {
+                "${3:NAME}": "${4:value}"
+              },
+              "cwd": "^\"\\${workspaceFolder}\""
+            }
+          },
+          {
+            "label": "Jai: Debug One Program of a Project",
+            "description": "Debug one of the programs a jacket build writes",
+            "body": {
+              "type": "jai",
+              "request": "launch",
+              "name": "Debug ${1:server}",
+              "via": "project",
+              "projectRoot": "^\"\\${workspaceFolder}\"",
+              "bin": "${1:server}"
             }
           }
         ]

@@ -18,6 +18,30 @@ main :: () {
 }
 `;
 
+const SETTINGS = `#import "Basic";
+#import "File";
+
+getenv :: (name: *u8) -> *u8 #foreign libc;
+libc :: #system_library "libc";
+
+main :: () {
+    args := get_command_line_arguments();
+    print("args %\\n", args.count);
+
+    for 1..args.count - 1 print("arg %\\n", args[it]);
+
+    print("env %\\n", to_string(getenv("GREETING".data)));
+    print("data %\\n", read_entire_file("data.txt"));
+    total := 0;
+
+    for 1..5 {
+        total += it;
+    }
+
+    print("total %\\n", total);
+}
+`;
+
 const EXAMPLE = `#import "Basic";
 
 main :: () {
@@ -44,20 +68,46 @@ async function until<T>(what: string, read: () => T | undefined): Promise<T> {
   }
 }
 
-// A "jai" configuration that names no file debugs the one in the editor: what the program printed.
-async function run(file: string): Promise<string> {
+// Starts a "jai" configuration and waits for the program to end or, with `stopped`, to stop.
+async function debugging<T>(file: string, settings: object, read: (session: vscode.DebugSession, messages: Message[]) => Promise<T>, stopped = false): Promise<T> {
   await vscode.window.showTextDocument(vscode.Uri.file(file));
   const messages: Message[] = [];
+  let running: vscode.DebugSession | undefined;
   const tracker = vscode.debug.registerDebugAdapterTrackerFactory("jai", {
-    createDebugAdapterTracker: () => ({ onDidSendMessage: (message: Message) => messages.push(message) }),
+    createDebugAdapterTracker: (s) => {
+      running = s;
+      return { onDidSendMessage: (message: Message) => messages.push(message) };
+    },
   });
   try {
-    assert.ok(await vscode.debug.startDebugging(vscode.workspace.workspaceFolders![0], { type: "jai", request: "launch", name: "Debug this file" }));
-    await until("the program to exit", () => messages.find((m) => m.event === "exited" || (m.type === "response" && m.success === false)));
-    return messages.filter((m) => m.event === "output").map((m) => m.body?.output ?? "").join("");
+    // The file is left out: the configuration debugs the one in the editor.
+    assert.ok(await vscode.debug.startDebugging(vscode.workspace.workspaceFolders![0], { type: "jai", request: "launch", name: "Debug this file", ...settings }));
+    const done = (m: Message) => m.event === (stopped ? "stopped" : "exited") || (m.type === "response" && m.success === false);
+    const last = await until("the program", () => messages.find(done));
+    assert.notEqual(last.success, false, last.message);
+    return await read(running!, messages);
   } finally {
     tracker.dispose();
+    await vscode.debug.stopDebugging(running);
   }
+}
+
+// What the program of `file` printed.
+function launch(file: string, settings: object): Promise<string> {
+  return debugging(file, settings, async (_, messages) => messages.filter((m) => m.event === "output").map((m) => m.body?.output ?? "").join(""));
+}
+
+function valueAtFirstStop(file: string, name: string): Promise<string> {
+  return debugging(
+    file,
+    {},
+    async (running, messages) => {
+      const threadId = (messages.find((m) => m.event === "stopped")!.body as { threadId: number }).threadId;
+      const frames = await running.customRequest("stackTrace", { threadId, levels: 1 });
+      return (await running.customRequest("evaluate", { expression: name, frameId: frames.stackFrames[0].id, context: "watch" })).result;
+    },
+    true,
+  );
 }
 
 describe("debugging a jacket project", function () {
@@ -73,6 +123,8 @@ describe("debugging a jacket project", function () {
     writeFileSync(path.join(project, "example.jai"), EXAMPLE);
     loose = mkdtempSync(path.join(tmpdir(), "jai-debug-"));
     writeFileSync(path.join(loose, "tool.jai"), EXAMPLE);
+    writeFileSync(path.join(project, "settings.jai"), SETTINGS);
+    writeFileSync(path.join(loose, "data.txt"), "from the folder");
   });
 
   after(async () => {
@@ -81,11 +133,40 @@ describe("debugging a jacket project", function () {
   });
 
   it("debugs an example of the project that has its own main", async () => {
-    assert.match(await run(path.join(project, "example.jai")), /the example/);
+    assert.match(await launch(path.join(project, "example.jai"), {}), /the example/);
   });
 
   it("debugs a file outside any project", async () => {
-    assert.match(await run(path.join(loose, "tool.jai")), /the example/);
+    assert.match(await launch(path.join(loose, "tool.jai"), {}), /the example/);
+  });
+
+  it("gives the program the arguments, environment and working folder of the configuration", async () => {
+    const printed = await launch(path.join(project, "settings.jai"), { args: ["one", "two words"], env: { GREETING: "hello" }, cwd: loose });
+    assert.match(printed, /args 3\r?\narg one\r?\narg two words\r?\nenv hello\r?\ndata from the folder/);
+  });
+
+  it("stops where a condition holds and at a hit count, and prints a log point", async () => {
+    const file = path.join(project, "settings.jai");
+    // The line inside the loop.
+    const line = new vscode.Location(vscode.Uri.file(file), new vscode.Position(SETTINGS.split("\n").findIndex((l) => l.includes("total += it;")), 0));
+    for (const [breakpoint, it] of [
+      [new vscode.SourceBreakpoint(line, true, "it == 4"), "4"],
+      [new vscode.SourceBreakpoint(line, true, undefined, "3"), "3"],
+    ] as const) {
+      vscode.debug.addBreakpoints([breakpoint]);
+      try {
+        assert.equal(await valueAtFirstStop(file, "it"), it);
+      } finally {
+        vscode.debug.removeBreakpoints([breakpoint]);
+      }
+    }
+    const log = new vscode.SourceBreakpoint(line, true, undefined, undefined, "adding {it}");
+    vscode.debug.addBreakpoints([log]);
+    try {
+      assert.match(await launch(file, {}), /adding 1[^]*adding 5[^]*total 15/);
+    } finally {
+      vscode.debug.removeBreakpoints([log]);
+    }
   });
 
   it("starts jacket debug for F5, stops at a breakpoint and runs to the end", async () => {

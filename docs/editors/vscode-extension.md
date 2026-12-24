@@ -22,6 +22,32 @@ The test explorer lists what `jacket test --list` finds, relisting when you save
 
 The status bar's *jacket* item shows the memory `jailsp` holds, and in brackets how much of it is in RAM when the two differ by more than about 10%, since the system compresses or swaps what's idle. Its tooltip also says the memory limit, when there is one.
 
+## Debugging settings
+
+F5 needs no `launch.json`. To keep settings, add a `jai` configuration to `.vscode/launch.json`; typing in it completes the settings and the *Jai:* snippets.
+
+```json
+{
+  "type": "jai",
+  "request": "launch",
+  "name": "Debug the game",
+  "file": "${workspaceFolder}/main.jai",
+  "args": ["--level", "2"],
+  "env": { "GAME_LOG": "1" },
+  "cwd": "${workspaceFolder}/data"
+}
+```
+
+| Setting | What it sets |
+| --- | --- |
+| `file` | the file to debug, the one in the editor when left out |
+| `args`, `env`, `cwd` | the program's arguments, environment variables and working folder |
+| `bin` | which program to debug when a build writes several |
+| `stopOnEntry` | stop before `main` |
+| `preRunCommands` | lldb commands to run before the program starts |
+
+A breakpoint's condition is an lldb expression, such as `total == 3`, and its hit count stops at that hit. A log point prints its message and lets the program run on; `{total}` in it prints the value.
+
 ## The toolchain
 
 Each tool is looked for in its setting (`jacket.server.path`, `jacket.compiler.path`, `jacket.formatter.path`), then on `PATH`, then next to `jaic`, and finally in the extension's own download. A configured path that doesn't exist is an error naming the setting. `jacket.toolchain.preferDownloaded` puts the download ahead of `PATH`, and if the `jailsp` on `PATH` is older than the one the extension expects, you're warned once.
