@@ -216,6 +216,57 @@ own_host_and_agent :: (api: *Client) {
     check(hosts == 1 && agents == 1 && contains(head, "virtual.example") && contains(head, "mine"), "one of each, the caller's: %", head);
 }
 
+// The blocks the context's allocator has handed out and not got back.
+live_blocks: int;
+counted: Allocator;
+
+counting :: (mode: Allocator_Mode, size: s64, old_size: s64, old_memory: *void, data: *void) -> *void {
+    if mode == .ALLOCATE || (mode == .RESIZE && !old_memory) live_blocks += 1;
+    if mode == .FREE && old_memory live_blocks -= 1;
+
+    return counted.proc(mode, size, old_size, old_memory, counted.data);
+}
+
+// The one-call helpers leave nothing behind when the request fails.
+failed_one_call_helpers :: () {
+    listener, _ := Io.tcp_listen("127.0.0.1:0");
+    address, _ := Io.local_address(listener);
+    url := copy_string(tprint("http://%/", Io.address_to_string(address)));
+
+    Io.close(listener);
+
+    counted = context.allocator;
+
+    new_context := context;
+
+    new_context.allocator = .{ counting, null };
+
+    push_context new_context {
+        for round: 0..1 {
+            before := live_blocks;
+
+            for 1..20 {
+                _, error := get_text(url);
+
+                check(error.kind == .TRANSPORT, "get_text: %", error_text(error));
+
+                _, json_error := get_json(url, int);
+
+                check(json_error.kind == .TRANSPORT, "get_json: %", error_text(json_error));
+
+                download_error := download(url, "never-written");
+
+                check(download_error.kind == .TRANSPORT, "download: %", error_text(download_error));
+            }
+
+            // The first round also fills the scheduler's pools.
+            if round == 1 check(live_blocks == before, "% blocks left behind by 60 failed calls", live_blocks - before);
+        }
+    }
+
+    free(url);
+}
+
 main :: () {
     if !supported() return;
 
@@ -242,6 +293,7 @@ main :: () {
         closed_while_idle(*api);
         answer_before_upload_ends(*api);
         own_host_and_agent(*api);
+        failed_one_call_helpers();
 
         close_idle_connections();
         Io.close(listener);

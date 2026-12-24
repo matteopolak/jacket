@@ -458,9 +458,9 @@ get_text :: (url: string, client: *Client = null) -> string, Client_Error {
 
     response, error := get(client, url);
 
-    if error.kind != .NONE return "", error;
-
     defer close(*response);
+
+    if error.kind != .NONE return "", error;
 
     failure := error_for_status(*response);
 
@@ -503,9 +503,9 @@ get_json :: (url: string, $T: Type, client: *Client = null) -> T, Client_Error {
 
     response, error := get(client, url);
 
-    if error.kind != .NONE return .{}, error;
-
     defer close(*response);
+
+    if error.kind != .NONE return .{}, error;
 
     failure := error_for_status(*response);
 
@@ -553,9 +553,9 @@ download :: (url: string, path: string, client: *Client = null, max_size := 1 <<
 
     response, error := send(client, .{ url = url, max_response_size = max_size });
 
-    if error.kind != .NONE return error;
-
     defer close(*response);
+
+    if error.kind != .NONE return error;
 
     failure := error_for_status(*response);
 
