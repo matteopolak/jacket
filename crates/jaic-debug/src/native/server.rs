@@ -269,6 +269,30 @@ fn pump(
     });
 }
 
+/// Answers the editor's first request with a failure that says `message`: an adapter that cannot
+/// run says why where the editor shows it, instead of ending with nothing on its stream.
+///
+/// # Errors
+/// The editor's stream cannot be read or written.
+pub fn refuse(input: impl Read, mut output: impl Write, message: &str) -> io::Result<()> {
+    let Some(request) = read_message(&mut BufReader::new(input))? else {
+        return Ok(());
+    };
+
+    write_message(
+        &mut output,
+        &json!({
+            "seq": 1,
+            "type": "response",
+            "request_seq": request["seq"],
+            "command": request["command"],
+            "success": false,
+            "message": message,
+            "body": {"error": {"id": 1, "format": message, "showUser": true}},
+        }),
+    )
+}
+
 /// Serves one session between an editor (`input`, `output`) and a started `lldb-dap`
 /// (`from_lldb`, `to_lldb`) until either stream ends. `build` is asked for the program when the
 /// editor launches, with the arguments of its request.
@@ -350,6 +374,29 @@ mod tests {
                 other => panic!("unexpected {other}"),
             }
         }
+    }
+
+    #[test]
+    fn an_adapter_that_cannot_run_says_why_in_its_first_response() {
+        let mut request = Vec::new();
+
+        write_message(
+            &mut request,
+            &json!({"seq": 7, "type": "request", "command": "initialize"}),
+        )
+        .unwrap();
+
+        let mut output = Vec::new();
+
+        refuse(&request[..], &mut output, "install lldb").unwrap();
+
+        let response = read_message(&mut BufReader::new(&output[..]))
+            .unwrap()
+            .unwrap();
+
+        assert_eq!(response["request_seq"], 7);
+        assert_eq!(response["success"], false);
+        assert_eq!(response["body"]["error"]["format"], "install lldb");
     }
 
     #[test]

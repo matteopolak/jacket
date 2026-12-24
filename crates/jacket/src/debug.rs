@@ -1,6 +1,7 @@
 //! `jacket debug`: build the program, start `lldb-dap` and serve the editor on the standard
 //! streams (`jaic_debug::native`).
 use std::ffi::OsString;
+use std::io::IsTerminal;
 use std::path::Path;
 use std::process::{ExitCode, Stdio};
 
@@ -86,6 +87,19 @@ impl Command<'_, '_> {
     }
 }
 
+/// Fails with `message` on the error stream and, for an editor on the standard streams, as the
+/// answer to its first request.
+fn fail(message: String) -> ExitCode {
+    let input = std::io::stdin();
+
+    if !input.is_terminal() {
+        // An editor that has already gone reads nothing; the error stream still says why.
+        let _ = native::refuse(input.lock(), std::io::stdout().lock(), &message);
+    }
+
+    commands::fail(message)
+}
+
 pub(crate) fn run(args: &[OsString], ctx: &compile::Context) -> ExitCode {
     let (jaic_args, program_args) = compile::split_run(args);
     let (jaic_args, bin) = match run_bin::take(jaic_args) {
@@ -121,7 +135,7 @@ pub(crate) fn run(args: &[OsString], ctx: &compile::Context) -> ExitCode {
     };
     let adapter = match lldb_dap::find() {
         Ok(adapter) => adapter,
-        Err(error) => return commands::fail(error),
+        Err(error) => return fail(error),
     };
     let mut env = crate::project_name_env(ctx);
 
@@ -138,7 +152,7 @@ pub(crate) fn run(args: &[OsString], ctx: &compile::Context) -> ExitCode {
     };
     let mut lldb = match lldb_dap::start(&adapter) {
         Ok(lldb) => lldb,
-        Err(error) => return commands::fail(error),
+        Err(error) => return fail(error),
     };
     let from_lldb = lldb.stdout.take().expect("the stream is piped");
     let to_lldb = lldb.stdin.take().expect("the stream is piped");
