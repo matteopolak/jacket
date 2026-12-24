@@ -268,7 +268,7 @@ Outside `Io.io_run`, each request runs a scheduler of its own, so temporary stri
 
 ## Serving
 
-`serve` runs `config.threads` schedulers, each with its own `SO_REUSEPORT` listener, one fiber per connection, and handlers on a connection in order. It returns a `Serve_Error` (`.INVALID_ROUTES`, `.INVALID_TLS` or `.CANNOT_LISTEN`), or kind `.NONE` after a clean stop, and prints nothing. SIGINT, SIGTERM and `shutdown(*app)` close the listener, let requests in flight finish with `Connection: close` and cut off the rest after `shutdown_timeout`. A crashing handler isn't caught, so report problems with `Http_Error`.
+`serve` runs `config.threads` schedulers, each with its own `SO_REUSEPORT` listener, one fiber per connection, and handlers on a connection in order. It returns a `Serve_Error` (`.INVALID_ROUTES`, `.INVALID_TLS` or `.CANNOT_LISTEN`), or kind `.NONE` after a clean stop, and prints nothing. SIGINT, SIGTERM and `shutdown(*app)` close the listener, let requests in flight finish with `Connection: close` and cut off the rest after `shutdown_timeout`. A crashing handler isn't caught, so report problems with `Http_Error`. A [Postgres pool](postgres.md#with-the-http-server) belongs to one scheduler, so make one per thread.
 
 An idle keep-alive connection returns its read buffer to a per-scheduler pool and waits with `Io.wait_readable`, and after a request it releases the stack pages the handler touched, so don't keep pointers into the read buffer across a wait. `bench/idle_bench.jai` measures the cost of an idle connection.
 

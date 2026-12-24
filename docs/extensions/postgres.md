@@ -62,7 +62,62 @@ SERVER UNIQUE_VIOLATION
 
 `transaction(pool_or_connection, [data,] body, options)` runs `body(tx, data)` between `BEGIN` and `COMMIT`, rolling back on a body error or a failed statement the body ignored, and rerunning it up to `options.retries` times on `40001` and `40P01`. `Transaction_Options` also sets `isolation` and `read_only`, `.{}` being read-write at the server's level. It takes a procedure rather than `#code`, so two transactions in one scope don't collide.
 
-`pool.jai` is one pool per scheduler and has no locks, so with `io_run_threads` make one per thread. `acquire` hands out the most recently used idle connection, opens more up to `max_size` and otherwise waits up to `acquire_timeout`, `release` rolls back an open transaction and closes broken or over-age connections, and a background fiber enforces `idle_timeout`, `max_lifetime` and `min_idle`.
+`pool.jai` is one pool per scheduler and has no locks, so with `io_run_threads` make one per thread ([with the Http server](#with-the-http-server)). `acquire` hands out the most recently used idle connection, opens more up to `max_size` and otherwise waits up to `acquire_timeout`, `release` rolls back an open transaction and closes broken or over-age connections, and a background fiber enforces `idle_timeout`, `max_lifetime` and `min_idle`.
+
+### With the Http server
+
+[`serve`](http-server.md#serving) runs one scheduler per thread, so each thread needs its own pool. Keep the pool in the scheduler's local storage and create it on the thread's first request:
+
+```jai no_run
+#import "Basic";
+#import "Extensions/Http";
+Io :: #import "Extensions/Io";
+Pg :: #import "Extensions/Postgres";
+
+config: Pg.Config;
+pool_key: u8; // its address is the key
+
+scheduler_pool :: () -> *Pg.Pool, Pg.Pg_Error {
+    pool := cast(*Pg.Pool) Io.scheduler_local(*pool_key);
+    if pool return pool, .{};
+
+    error: Pg.Pg_Error;
+    pool, error = Pg.create_pool(config, .{ max_size = 4 });
+    if error.kind == .NONE Io.set_scheduler_local(*pool_key, pool, null);
+
+    return pool, error;
+}
+
+user_count :: () -> string, Http_Error {
+    pool, error := scheduler_pool();
+    if error.kind != .NONE return "", internal_error("%", Pg.error_text(error));
+
+    db:, error = Pg.acquire(pool);
+    if error.kind != .NONE return "", internal_error("%", Pg.error_text(error));
+    defer Pg.release(pool, db);
+
+    result:, error = Pg.query_dynamic(db, "select count(*) from users");
+    defer Pg.free(*result);
+    if error.kind != .NONE return "", internal_error("%", Pg.error_text(error));
+
+    return tprint("%", Pg.get(*result, 0, 0, s64)), .{};
+}
+
+main :: () {
+    error: Pg.Pg_Error;
+    config, error = Pg.parse_config("", use_environment = true);
+    if error.kind != .NONE {
+        print("%\n", Pg.error_text(error));
+        return;
+    }
+
+    app: App;
+    get(*app, "/users/count", user_count);
+    serve(*app);
+}
+```
+
+The server can open `max_size` connections for each thread, so keep that product below the server's `max_connections`. The drop procedure is null because it runs outside any fiber, where the pool cannot say goodbye to the server. The connections close when the process exits.
 
 ## Pipelines, notifications and cancel
 
