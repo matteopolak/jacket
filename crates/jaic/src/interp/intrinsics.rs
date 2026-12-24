@@ -137,6 +137,8 @@ impl Interp {
                 let ret = if sandboxed && !native::memory_only_syscall(a) {
                     None
                 } else {
+                    // It may release or protect memory found accessible, as a foreign call may.
+                    super::probe::invalidate();
                     native::syscall(a)
                 };
 

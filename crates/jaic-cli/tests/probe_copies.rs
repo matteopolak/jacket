@@ -182,3 +182,34 @@ fn an_instruction_given_a_bad_pointer_reports_it() {
         }
     }
 }
+
+/// The pages an instruction found readable are forgotten when the program takes access away,
+/// through the foreign procedure or a system call of its own.
+#[test]
+fn an_instruction_reports_a_page_protected_after_it_read_it() {
+    let dir = TempDir::new("cli-probe-protected");
+    let mut protects = vec![(
+        "procedure",
+        "#if OS == .WINDOWS { old: Windows.DWORD; Windows.VirtualProtect(page, 4096, Windows.PAGE_NOACCESS, *old); } else { POSIX.mprotect(page, 4096, 0); }",
+    )];
+
+    if cfg!(all(target_os = "linux", target_arch = "x86_64")) {
+        protects.push((
+            "syscall",
+            "#asm SYSCALL_SYSRET { mov.q call: gpr === a, 10; mov.q at: gpr === di, page; mov.q size: gpr === si, 4096; mov.q access: gpr === d, 0; syscall t1:, t2:, call; }",
+        ));
+    }
+
+    for (name, protect) in protects {
+        let body = format!(
+            "page := guard_page(); p := cast(*u8x16) (ADDRESS); table: u8x16;\n\
+             r := lookup(<<p, table); print(\"%\\n\", r.lanes[0]);\n\
+             {protect}\n\
+             r = lookup(<<p, table); print(\"%\\n\", r.lanes[0]);"
+        );
+
+        for report in reports(&dir, name, &body, "page") {
+            assert!(report.contains("16 bytes at"), "{name}: {report}");
+        }
+    }
+}
