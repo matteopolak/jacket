@@ -32,6 +32,7 @@ import tempfile
 import time
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Callable
 
 sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from bindings import build_generator, sdk_check
@@ -389,11 +390,13 @@ def test_version(jacket: Path, environment: dict, recipe: Recipe, version: str) 
         return entry.get("sha256", "")
 
 
-def fill(jacket: Path, out: Path, *recipes: str, limit: float = LIMIT) -> None:
+def fill(jacket: Path, out: Path, *recipes: str, limit: float = LIMIT,
+         own: Callable[[str], dict[str, str]] = lambda name: {}) -> None:
     """Builds the default version of `recipes`, or of every recipe, into `out`, the `bindings/` of an installation.
 
     One `jacket dep fill` per recipe, each with its own `limit`, so the time allowed does not shrink as recipes are
-    added; its output goes straight to this process's, and a library another one needs comes from the cache.
+    added; its output goes straight to this process's, and a library another one needs comes from the cache. `own`
+    gives the variables that only one recipe's `jacket` has.
     """
     environment = dict(os.environ)
     if "JACKET_BINDGEN" not in environment:
@@ -402,7 +405,7 @@ def fill(jacket: Path, out: Path, *recipes: str, limit: float = LIMIT) -> None:
         print(f"filling {name}", flush=True)
         started = time.monotonic()
         try:
-            done = run_tree([str(jacket), "dep", "fill", name, "--out", str(out.resolve())], env=environment,
+            done = run_tree([str(jacket), "dep", "fill", name, "--out", str(out.resolve())], env=environment | own(name),
                             timeout=limit)
         except subprocess.TimeoutExpired:
             raise Failed(f"filling {name} took more than {limit:g} s") from None

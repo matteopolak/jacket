@@ -20,6 +20,7 @@ holders named in the recipe's `license` files or in a file its `notices` gather.
 
 import argparse
 import html
+import contextlib
 import json
 import operator
 import os
@@ -344,13 +345,22 @@ def wrapped(compiler: str, log: str, arguments: list[str]) -> int:
     return code
 
 
+def cl_reports(folder: Path, recipe: str) -> dict[str, str]:
+    """The environment in which `cl` lists below `folder` what each unit of `recipe` reads. It names a list after
+    the source file alone, so each recipe has its own folder: several have a `xxhash.c`. A library another one
+    needs is listed with the one that builds it."""
+    own = folder / recipe
+    own.mkdir(parents=True, exist_ok=True)
+    # `cl` reads options from `CL`.
+    return {"CL": f'/sourceDependencies "{own}\\\\"'}
+
+
 def wrappers(folder: Path, log: Path) -> dict[str, str]:
-    """The environment in which every compile of a build notes what it read into `log`."""
-    if os.name == "nt":
-        # `cl` reads options from `CL`; a folder gets one file per unit.
-        folder.mkdir(exist_ok=True)
-        return {"CL": f'/sourceDependencies "{folder}\\\\"'}
+    """The environment in which every compile of a build notes what it read into `log`; on Windows, see
+    [`cl_reports`], which gives it for one recipe."""
     folder.mkdir(exist_ok=True)
+    if os.name == "nt":
+        return {}
     for name in ("cc", "c++"):
         real = shutil.which(name)
         if real is None:
@@ -370,7 +380,7 @@ def read_log(log: Path, listed: Path) -> dict[str, set[str]]:
         for line in path.read_text(encoding="utf-8").splitlines():
             name, names_ = json.loads(line)
             found.setdefault(name, set()).update(names_)
-    for path in listed.glob("*.json"):
+    for path in listed.rglob("*.json"):
         data = json.loads(path.read_text(encoding="utf-8-sig"))["Data"]
         for name in [data["Source"], *data["Includes"]]:
             file = Path(name)
@@ -413,6 +423,18 @@ def unshipped_of_build(read_files: dict[str, set[str]], sources: Path) -> dict[s
     return failures
 
 
+@contextlib.contextmanager
+def with_environment(environment: dict[str, str]):
+    """Runs with `environment` as this process's, which what it starts inherits."""
+    kept = dict(os.environ)
+    os.environ.update(environment)
+    try:
+        yield
+    finally:
+        os.environ.clear()
+        os.environ.update(kept)
+
+
 def fill(jacket: Path, out: Path) -> int:
     """Builds every recipe's default version into `out` from an empty cache, then checks what was read."""
     with tempfile.TemporaryDirectory(prefix="recipe-licences-") as folder:
@@ -421,8 +443,9 @@ def fill(jacket: Path, out: Path) -> int:
         log.mkdir()
         listed = work / "compilers"
         environment = dict(os.environ, **wrappers(listed, log), XDG_CACHE_HOME=str(cache), LOCALAPPDATA=str(cache))
-        subprocess.run([sys.executable, str(ROOT / "tools/bindings/recipe_tests.py"), "--fill", str(out),
-                        "--jacket", str(jacket)], env=environment, check=True)
+        own = (lambda name: cl_reports(listed, name)) if os.name == "nt" else (lambda name: {})
+        with with_environment(environment):
+            recipe_tests.fill(jacket, out, own=own)
         sources = next(cache.rglob("recipes/sources"), None)
         if sources is None:
             raise SystemExit(f"the fill kept no sources below {cache}")

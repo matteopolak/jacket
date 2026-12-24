@@ -24,20 +24,20 @@ def recipe(name, tag, separator=""):
 
 
 FAKE_JACKET = """#!{python}
-import subprocess, sys, time
+import os, subprocess, sys, time
 name = sys.argv[3]
 if name == "slow":
     child = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"])
     print("child", child.pid, flush=True)
     time.sleep(60)
-print(name, "built", flush=True)
+print(name, "built", *filter(None, [os.environ.get("OWN")]), flush=True)
 sys.exit(1 if name == "broken" else 0)
 """
 
 
 @unittest.skipIf(os.name == "nt", "the stand-in for jacket is a script")
 class Filling(unittest.TestCase):
-    def fill(self, folder: str, *recipes: str, limit: float = 30) -> tuple[str, str]:
+    def fill(self, folder: str, *recipes: str, limit: float = 30, **options) -> tuple[str, str]:
         """What `fill` printed with its children, and the error it raised."""
         jacket = Path(folder, "jacket")
         jacket.write_text(FAKE_JACKET.format(python=sys.executable), encoding="utf-8")
@@ -49,7 +49,7 @@ class Filling(unittest.TestCase):
             os.dup2(out.fileno(), 1)
             try:
                 with contextlib.redirect_stdout(out):
-                    tests.fill(jacket, Path(folder, "out"), *recipes, limit=limit)
+                    tests.fill(jacket, Path(folder, "out"), *recipes, limit=limit, **options)
             except tests.Failed as failed:
                 error = str(failed)
             finally:
@@ -63,6 +63,13 @@ class Filling(unittest.TestCase):
         self.assertEqual(error, "")
         lines = [line.split(" in ")[0] for line in said.splitlines()]
         self.assertEqual(lines, ["filling one", "one built", "filled one", "filling two", "two built", "filled two"])
+
+    def test_each_recipe_s_jacket_has_the_variables_asked_for_it(self):
+        with tempfile.TemporaryDirectory() as folder:
+            said, error = self.fill(folder, "one", "two", own=lambda name: {"OWN": f"of-{name}"})
+        self.assertEqual(error, "")
+        self.assertIn("one built of-one\n", said)
+        self.assertIn("two built of-two\n", said)
 
     def test_a_recipe_that_fails_is_named_and_the_rest_are_not_built(self):
         with tempfile.TemporaryDirectory() as folder:

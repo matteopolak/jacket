@@ -1,3 +1,4 @@
+import json
 import os
 import shutil
 import subprocess
@@ -157,6 +158,24 @@ class Unread(unittest.TestCase):
     def test_a_library_that_is_built_must_be_seen(self):
         with self.assertRaisesRegex(SystemExit, "no compile of its source was seen"):
             self.check('[build]\nunits = ["a.c"]\n')
+
+
+class ClReports(unittest.TestCase):
+    """`cl` names the list of what a unit read after the source file alone."""
+
+    def test_two_recipes_with_a_source_of_one_name_keep_both_lists(self):
+        with tempfile.TemporaryDirectory() as folder:
+            work = Path(folder).resolve()
+            for recipe in ("one", "two"):
+                header = work / f"{recipe}.h"
+                header.write_text(f"/* Copyright (c) 2020 {recipe} Ann\n Permission is hereby granted */\n",
+                                  encoding="utf-8")
+                option = licences.cl_reports(work / "listed", recipe)["CL"]
+                written = Path(option.removeprefix('/sourceDependencies "').removesuffix('\\\\"'))
+                (written / "same.c.json").write_text(
+                    json.dumps({"Data": {"Source": str(header), "Includes": []}}), encoding="utf-8")
+            read = licences.read_log(work / "none", work / "listed")
+        self.assertEqual(sorted(who for names in read.values() for who in names), ["one ann", "two ann"])
 
 
 @unittest.skipIf(os.name == "nt" or not shutil.which("cc"), "`cl` writes its own lists; needs `cc`")
