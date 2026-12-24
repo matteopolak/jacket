@@ -807,3 +807,16 @@ fn location_of_a_code_parameter_is_where_the_code_was_written() {
         panic!("{}", error.render(&compiler.src.sources));
     }
 }
+
+#[test]
+fn a_name_under_a_failed_static_if_names_the_failure() {
+    let (compiler, result) = test_support::compiler::compile_with_stdlib(
+        "C :: undefined_thing;\n#if C > 1 { I :: 1; }\n#run { x := I; }\nmain :: () {}",
+    );
+    let error = result.unwrap_err().render(&compiler.src.sources);
+
+    assert!(
+        error.contains("unknown identifier `undefined_thing`"),
+        "{error}"
+    );
+}
