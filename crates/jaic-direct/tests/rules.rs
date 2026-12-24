@@ -2,8 +2,8 @@
 //! row in docs/tools/build-profiles.md. Each rule here has a build that meets it, refused by the
 //! check, which runs before any code is made.
 use jaic::ir::{
-    Builder, Callee, Conv, Foreign, ForeignId, Intrinsic, Program, Sig, Ty, WideArith, WideFloat,
-    WideIntArith, WideIntOp, WideOp,
+    AggLayout, Builder, CAbi, Callee, Conv, Foreign, ForeignId, Intrinsic, Program, Sig, Ty,
+    WideArith, WideFloat, WideIntArith, WideIntOp, WideOp,
 };
 use jaic::target::Target;
 use jaic_direct::{Error, Rule, check_build};
@@ -97,6 +97,36 @@ fn build(rule: Rule) -> (Program, &'static str, Options) {
                 symbol: "llvm.readcyclecounter".into(),
                 library: None,
                 sig: sig(Vec::new()),
+                is_data: false,
+            });
+            on(X64, p)
+        }
+        Rule::OverAlignedArgument => {
+            let wide = AggLayout {
+                size: 32,
+                align: 32,
+                member_align: 8,
+                fields: vec![(0, Ty::I64)],
+            };
+            let mut taking = sig(vec![Ty::Ptr]);
+
+            taking.conv = Conv::C;
+            taking.c_abi = Some(Box::new(CAbi {
+                params: vec![Some(wide)],
+                ..CAbi::default()
+            }));
+
+            let mut p = program(|b| {
+                let slot = b.slot(32, 32);
+                let at = b.slot_addr(slot);
+
+                b.call(Callee::Foreign(ForeignId(0)), vec![at], &[]);
+            });
+
+            p.foreigns.push(Foreign {
+                symbol: "take".into(),
+                library: None,
+                sig: taking,
                 is_data: false,
             });
             on(X64, p)

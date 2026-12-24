@@ -970,3 +970,41 @@ fn every_target_is_cross_built_from_this_host() {
         assert_fell_back(&backend_of(&dir, &source, flags), "sanitizers and coverage");
     }
 }
+
+/// C gets a by-value argument's copy, or its place on the stack, aligned as far as the type, which
+/// direct's frame does not reach past 16.
+#[test]
+#[cfg(all(target_os = "linux", target_arch = "x86_64"))]
+fn as_the_default_an_over_aligned_argument_falls_back_to_llvm() {
+    let dir = TempDir::new("direct-fallback-alignment");
+
+    for (name, program) in [
+        (
+            "fixed.jai",
+            "c :: #system_library \"c\";\n\
+             take :: (w: Wide) #foreign c \"abs\";\n\
+             main :: () { w: Wide; take(w); }\n",
+        ),
+        (
+            "variadic.jai",
+            "c :: #system_library \"c\";\n\
+             printf :: (format: *u8, args: ..Any) -> s32 #foreign c;\n\
+             main :: () { w: Wide; printf(\"\", w); }\n",
+        ),
+        (
+            "callback.jai",
+            "take :: (w: Wide) #c_call {}\n\
+             main :: () { p := take; w: Wide; p(w); }\n",
+        ),
+    ] {
+        let source = dir.write(
+            name,
+            format!("Wide :: struct #align 32 {{ a: s64; }}\n{program}"),
+        );
+
+        assert_fell_back(
+            &backend_of(&dir, &source, &[]),
+            "an argument aligned to 32 bytes",
+        );
+    }
+}

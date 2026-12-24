@@ -92,6 +92,7 @@ pub enum Rule {
     WideFloat,
     WideInt,
     LlvmIntrinsic,
+    OverAlignedArgument,
     X86Instruction,
     WasmStacks,
     WasmCycleCounter,
@@ -99,7 +100,7 @@ pub enum Rule {
 
 impl Rule {
     /// Every rule, in the order of the documented table.
-    pub const ALL: [Rule; 16] = [
+    pub const ALL: [Rule; 17] = [
         Rule::OptimizedBuild,
         Rule::Sanitizers,
         Rule::EmitIr,
@@ -113,6 +114,7 @@ impl Rule {
         Rule::WideFloat,
         Rule::WideInt,
         Rule::LlvmIntrinsic,
+        Rule::OverAlignedArgument,
         Rule::X86Instruction,
         Rule::WasmStacks,
         Rule::WasmCycleCounter,
@@ -134,6 +136,7 @@ impl Rule {
             Rule::WideFloat => "wide-float",
             Rule::WideInt => "wide-int",
             Rule::LlvmIntrinsic => "llvm-intrinsic",
+            Rule::OverAlignedArgument => "argument-alignment",
             Rule::X86Instruction => "x86-instruction",
             Rule::WasmStacks => "wasm-fibers",
             Rule::WasmCycleCounter => "wasm-cycle-counter",
@@ -326,6 +329,33 @@ fn call_refusal(program: &Program, inst: &Inst) -> Option<Refusal> {
     })
 }
 
+/// A call that hands C a by-value argument the frame cannot align.
+fn argument_refusal(program: &Program, inst: &Inst) -> Option<Refusal> {
+    let Inst::Call(call) = inst else {
+        return None;
+    };
+    let sig = match &call.callee {
+        Callee::Foreign(id) => &program.foreigns[id.0 as usize].sig,
+        Callee::Indirect(_, sig) => sig,
+        Callee::Func(_) => return None,
+    };
+
+    crate::abi::alignment_refusal(sig).map(|why| Refusal::new(Rule::OverAlignedArgument, why))
+}
+
+/// The same for a procedure C calls, which keeps its own copy of such an argument.
+fn scan_alignment(program: &Program) -> Result<(), Error> {
+    for func in program.funcs.iter().flatten() {
+        if let Some(why) = crate::abi::alignment_refusal(&func.sig) {
+            return Err(
+                unsupported(Rule::OverAlignedArgument, why).at(|| format!("in '{}'", func.name))
+            );
+        }
+    }
+
+    Ok(())
+}
+
 /// Finds the first thing this backend cannot compile in `program` for `target`.
 ///
 /// # Errors
@@ -368,8 +398,16 @@ pub fn scan_finding(
             ) =>
         {
             debug_assert_eq!(target.cpu, TargetCpu::X64);
-            scan_with::<X64Lower<'static, Text<'static>>>(program, target, *caps, &call_refusal)
-                .map(Some)
+            scan_alignment(program)?;
+            scan_with::<X64Lower<'static, Text<'static>>>(
+                program,
+                target,
+                *caps,
+                &|program, inst| {
+                    call_refusal(program, inst).or_else(|| argument_refusal(program, inst))
+                },
+            )
+            .map(Some)
         }
         Some(Arch::Aarch64 | Arch::Win64Arm)
             if matches!(
@@ -380,6 +418,8 @@ pub fn scan_finding(
             // arm64 lowers the SSE4.2 string compares itself (`a64/strcmp.rs`).
             let asked = crate::a64::refusals::Asked::new(program);
 
+            scan_alignment(program)?;
+
             scan_with::<A64Lower<'static, jaic_asm::a64::Text<'static>>>(
                 program,
                 target,
@@ -389,6 +429,7 @@ pub fn scan_finding(
                 },
                 &|program, inst| {
                     crate::a64::refusals::program_refusal(program, inst, target, &asked)
+                        .or_else(|| argument_refusal(program, inst))
                 },
             )
             .map(Some)

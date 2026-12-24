@@ -123,3 +123,16 @@ pub fn call_conv(arch: Arch, apple: bool) -> &'static dyn CallConv {
         _ => &wasm::Wasm,
     }
 }
+
+/// Why a C call through `sig`, or a C procedure of it, is left to LLVM: a by-value argument
+/// aligned above 16 bytes needs its copy, or its place on the stack, aligned as far, and the
+/// frame aligns those to 16.
+pub(crate) fn alignment_refusal(sig: &Sig) -> Option<String> {
+    sig.c_abi
+        .as_deref()?
+        .params
+        .iter()
+        .flatten()
+        .find(|layout| layout.align > 16)
+        .map(|layout| format!("an argument aligned to {} bytes", layout.align))
+}
