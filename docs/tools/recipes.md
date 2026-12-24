@@ -20,6 +20,8 @@ Lua's module has the function-like macros of its C API as procedures. The recipe
 
 OpenXR's module binds the loader's API and the Vulkan structures of `openxr_platform.h`, whose types are the `Vulkan` module's. A program still finds a runtime, and a headset, when it runs.
 
+RenderDoc's module is the types of its application API, with no library to build: a program loads `RENDERDOC_GetAPI` from the RenderDoc it runs under. The C++ helpers that build annotation values are left out.
+
 ## Other targets
 
 Each target has its own declarations, read from that target's headers, and its own build. `jacket dep sync --target <target>` makes them; a later `jacket dep sync` keeps them up to date. `<target>` is a word `jacket build --target` takes (`ios`, `ios-simulator`, `android`, `web`, `web64`), a `[target.NAME]` of `jacket.toml` or an LLVM triple.

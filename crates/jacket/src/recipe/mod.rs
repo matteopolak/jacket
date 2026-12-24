@@ -143,6 +143,11 @@ const SHIPPED: &[Shipped] = &[
         &[],
     ),
     (
+        "renderdoc",
+        include_str!("../../../../tools/bindings/recipes/renderdoc.toml"),
+        &[],
+    ),
+    (
         "sdl3",
         include_str!("../../../../tools/bindings/recipes/sdl3.toml"),
         &[
