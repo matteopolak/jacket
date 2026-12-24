@@ -735,6 +735,124 @@ impl Emit for Text<'_> {
         ));
     }
 
+    fn ypacked(&mut self, op: Packed, dst: Xmm, src: Xmm) {
+        if op == Packed::Movdqa {
+            self.line(format_args!("vmovdqa\t%ymm{}, %ymm{}", src.0, dst.0));
+        } else {
+            // Assemblers swap the sources of a float `+` or `*` to reach the two-byte prefix.
+            let long = if op.keeps_order() && src.0 >= 8 && dst.0 < 8 {
+                "{vex3} "
+            } else {
+                ""
+            };
+
+            self.line(format_args!(
+                "{long}v{}\t%ymm{}, %ymm{}, %ymm{}",
+                op.name(),
+                src.0,
+                dst.0,
+                dst.0
+            ));
+        }
+    }
+
+    fn ypacked_imm(&mut self, op: PackedImm, dst: Xmm, src: Xmm, imm: u8) {
+        match op {
+            PackedImm::Pshufd => {
+                self.line(format_args!(
+                    "vpshufd\t${imm}, %ymm{}, %ymm{}",
+                    src.0, dst.0
+                ));
+            }
+            PackedImm::Cmpps | PackedImm::Cmppd => {
+                let name = if op == PackedImm::Cmpps {
+                    "vcmpps"
+                } else {
+                    "vcmppd"
+                };
+
+                self.line(format_args!(
+                    "{name}\t${imm}, %ymm{}, %ymm{}, %ymm{}",
+                    src.0, dst.0, dst.0
+                ));
+            }
+        }
+    }
+
+    fn ypacked_shift(&mut self, op: PackedShift, dst: Xmm, count: u8) {
+        let name = match op {
+            PackedShift::Psllw => "vpsllw",
+            PackedShift::Psrlw => "vpsrlw",
+            PackedShift::Psllq => "vpsllq",
+            PackedShift::Psrlq => "vpsrlq",
+        };
+
+        self.line(format_args!(
+            "{name}\t${count}, %ymm{}, %ymm{}",
+            dst.0, dst.0
+        ));
+    }
+
+    fn ymovdqu_rm(&mut self, dst: Xmm, src: &Mem) {
+        let src = self.mem(src);
+
+        self.line(format_args!("vmovdqu\t{src}, %ymm{}", dst.0));
+    }
+
+    fn ymovdqu_mr(&mut self, dst: &Mem, src: Xmm) {
+        let dst = self.mem(dst);
+
+        self.line(format_args!("vmovdqu\t%ymm{}, {dst}", src.0));
+    }
+
+    fn ybroadcast(&mut self, size: Size, dst: Xmm, src: Xmm) {
+        let lane = match size {
+            Size::B1 => 'b',
+            Size::B2 => 'w',
+            Size::B4 => 'd',
+            Size::B8 => 'q',
+        };
+
+        self.line(format_args!(
+            "vpbroadcast{lane}\t%xmm{}, %ymm{}",
+            src.0, dst.0
+        ));
+    }
+
+    fn ybroadcast16(&mut self, dst: Xmm, src: &Mem) {
+        let src = self.mem(src);
+
+        self.line(format_args!("vbroadcasti128\t{src}, %ymm{}", dst.0));
+    }
+
+    fn yshufb(&mut self, dst: Xmm, order: Xmm) {
+        self.line(format_args!(
+            "vpshufb\t%ymm{}, %ymm{}, %ymm{}",
+            order.0, dst.0, dst.0
+        ));
+    }
+
+    fn ypmovmskb(&mut self, dst: Gpr, src: Xmm) {
+        let dst = reg(Size::B4, dst);
+
+        self.line(format_args!("vpmovmskb\t%ymm{}, {dst}", src.0));
+    }
+
+    fn vmov_from_gpr(&mut self, size: Size, dst: Xmm, src: Gpr) {
+        let name = if size == Size::B8 {
+            "vmovq"
+        } else {
+            "vmovd"
+        };
+        let src = reg(size, src);
+
+        self.line(format_args!("{name}\t{src}, %xmm{}", dst.0));
+    }
+
+    fn vzeroupper(&mut self) {
+        self.line(format_args!("vzeroupper"));
+    }
+
     fn packed(&mut self, op: Packed, dst: Xmm, src: Xmm) {
         self.line(format_args!("{}\t%xmm{}, %xmm{}", op.name(), src.0, dst.0));
     }

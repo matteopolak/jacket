@@ -738,12 +738,11 @@ lookup :: inline (table: u8x16, indices: Vector(u8, $N)) -> Vector(u8, N) {
 
     #if N >= 16 {
         byte_lookup(*result.lanes[0], *table.lanes[0], *indices.lanes[0], N);
-        return result;
-    }
-
-    for 0..N - 1 {
-        index := indices.lanes[it];
-        result.lanes[it] = ifx index < 16 then table.lanes[index & 15] else 0;
+    } else {
+        for 0..N - 1 {
+            index := indices.lanes[it];
+            result.lanes[it] = ifx index < 16 then table.lanes[index & 15] else 0;
+        }
     }
 
     return result;

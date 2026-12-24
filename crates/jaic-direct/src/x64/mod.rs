@@ -5,5 +5,6 @@ pub mod lower;
 mod mem;
 mod ops;
 mod refuse;
+mod regs;
 mod vector;
 mod wide;

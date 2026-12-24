@@ -197,6 +197,7 @@ fn packed_op(name: &str) -> Packed {
         "Punpcklqdq" => Packed::Punpcklqdq,
         "Punpckhbw" => Packed::Punpckhbw,
         "Packuswb" => Packed::Packuswb,
+        "Paddusb" => Packed::Paddusb,
         "Addps" => Packed::Addps,
         "Addpd" => Packed::Addpd,
         "Subps" => Packed::Subps,
@@ -418,6 +419,34 @@ pub(crate) fn run<E: Emit>(e: &mut E, call: &str) {
         "rdseed" => e.rdseed(size(a[0]), gpr(a[1])),
         "syscall" => e.syscall(),
         "packed" => e.packed(packed_op(a[0]), xmm(a[1]), xmm(a[2])),
+        "ypacked" => e.ypacked(packed_op(a[0]), xmm(a[1]), xmm(a[2])),
+        "ypacked_imm" => {
+            let op = match a[0] {
+                "Pshufd" => PackedImm::Pshufd,
+                "Cmpps" => PackedImm::Cmpps,
+                _ => PackedImm::Cmppd,
+            };
+
+            e.ypacked_imm(op, xmm(a[1]), xmm(a[2]), a[3].parse().unwrap());
+        }
+        "ypacked_shift" => {
+            let op = match a[0] {
+                "Psllw" => PackedShift::Psllw,
+                "Psrlw" => PackedShift::Psrlw,
+                "Psllq" => PackedShift::Psllq,
+                _ => PackedShift::Psrlq,
+            };
+
+            e.ypacked_shift(op, xmm(a[1]), a[2].parse().unwrap());
+        }
+        "ymovdqu_rm" => e.ymovdqu_rm(xmm(a[0]), &mem(a[1])),
+        "ymovdqu_mr" => e.ymovdqu_mr(&mem(a[0]), xmm(a[1])),
+        "ybroadcast" => e.ybroadcast(size(a[0]), xmm(a[1]), xmm(a[2])),
+        "ybroadcast16" => e.ybroadcast16(xmm(a[0]), &mem(a[1])),
+        "yshufb" => e.yshufb(xmm(a[0]), xmm(a[1])),
+        "ypmovmskb" => e.ypmovmskb(gpr(a[0]), xmm(a[1])),
+        "vmov_from_gpr" => e.vmov_from_gpr(size(a[0]), xmm(a[1]), gpr(a[2])),
+        "vzeroupper" => e.vzeroupper(),
         "packed_imm" => {
             let op = match a[0] {
                 "Pshufd" => PackedImm::Pshufd,

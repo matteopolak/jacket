@@ -245,6 +245,8 @@ pub enum Packed {
     Punpcklqdq,
     Punpckhbw,
     Packuswb,
+    /// Unsigned bytes added with saturation.
+    Paddusb,
     Addps,
     Addpd,
     Subps,
@@ -258,6 +260,36 @@ pub enum Packed {
 }
 
 impl Packed {
+    /// Float `+` and `*`, whose source order an assembler must be told to keep.
+    pub(crate) fn keeps_order(self) -> bool {
+        matches!(self, Self::Addps | Self::Addpd | Self::Mulps | Self::Mulpd)
+    }
+
+    /// Whether the two sources can be swapped with the same result, bit for bit. Float `+` and
+    /// `*` cannot: of two NaNs the processor gives the first source's.
+    pub(crate) fn commutes(self) -> bool {
+        matches!(
+            self,
+            Self::Paddb
+                | Self::Paddw
+                | Self::Paddd
+                | Self::Paddq
+                | Self::Pmullw
+                | Self::Pmuludq
+                | Self::Pand
+                | Self::Por
+                | Self::Pxor
+                | Self::Pcmpeqb
+                | Self::Pcmpeqw
+                | Self::Pcmpeqd
+                | Self::Pminub
+                | Self::Pmaxub
+                | Self::Pminsw
+                | Self::Pmaxsw
+                | Self::Paddusb
+        )
+    }
+
     /// The mandatory prefix (0 for none) and the opcode after `0F`.
     pub(crate) fn encoding(self) -> (u8, u8) {
         match self {
@@ -292,6 +324,7 @@ impl Packed {
             Self::Punpcklqdq => (0x66, 0x6c),
             Self::Punpckhbw => (0x66, 0x68),
             Self::Packuswb => (0x66, 0x67),
+            Self::Paddusb => (0x66, 0xdc),
             Self::Addps => (0x00, 0x58),
             Self::Addpd => (0x66, 0x58),
             Self::Subps => (0x00, 0x5c),
@@ -339,6 +372,7 @@ impl Packed {
             Self::Punpcklqdq => "punpcklqdq",
             Self::Punpckhbw => "punpckhbw",
             Self::Packuswb => "packuswb",
+            Self::Paddusb => "paddusb",
             Self::Addps => "addps",
             Self::Addpd => "addpd",
             Self::Subps => "subps",
@@ -565,6 +599,30 @@ pub trait Emit: crate::Code {
     fn packed(&mut self, op: Packed, dst: Xmm, src: Xmm);
     fn packed_imm(&mut self, op: PackedImm, dst: Xmm, src: Xmm, imm: u8);
     fn packed_shift(&mut self, op: PackedShift, dst: Xmm, count: u8);
+    // The same on all 32 bytes of a `ymm` register (VEX.256: AVX2). `dst` is also the first
+    // operand, as in the SSE forms. Whoever emits one emits `vzeroupper` before SSE code, a call
+    // or a return.
+    fn ypacked(&mut self, op: Packed, dst: Xmm, src: Xmm);
+    fn ypacked_imm(&mut self, op: PackedImm, dst: Xmm, src: Xmm, imm: u8);
+    fn ypacked_shift(&mut self, op: PackedShift, dst: Xmm, count: u8);
+    fn ymovdqu_rm(&mut self, dst: Xmm, src: &Mem);
+    fn ymovdqu_mr(&mut self, dst: &Mem, src: Xmm);
+
+    /// Every `size` lane of `dst` is the low one of `src`.
+    fn ybroadcast(&mut self, size: Size, dst: Xmm, src: Xmm);
+
+    /// Both halves of `dst` are the 16 bytes at `src`.
+    fn ybroadcast16(&mut self, dst: Xmm, src: &Mem);
+
+    /// `vpshufb`: each byte of `dst` picked from the same half of it by the byte of `order`.
+    fn yshufb(&mut self, dst: Xmm, order: Xmm);
+
+    fn ypmovmskb(&mut self, dst: Gpr, src: Xmm);
+
+    /// `vmovd` or `vmovq` from a general register: SSE's `movd` would mix with `ymm` code.
+    fn vmov_from_gpr(&mut self, size: Size, dst: Xmm, src: Gpr);
+
+    fn vzeroupper(&mut self);
     // atomics and string instructions
     fn lock_cmpxchg(&mut self, size: Size, dst: &Mem, src: Gpr);
     fn xchg_mr(&mut self, size: Size, dst: &Mem, src: Gpr);

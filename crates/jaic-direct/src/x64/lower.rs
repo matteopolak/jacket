@@ -7,14 +7,17 @@
 //! Failed checks (null pointers, bounds, division by zero) branch to code after the function
 //! body that reports through `Program::check_failed` and stops at `ud2`, so the hot path is a
 //! compare and a branch not taken.
+use jaic::abi::Arch;
 use jaic::ir::{
     BlockId, CallInst, CheckReason, CmpOp, Func, Inst, IntrinsicInst, LlvmIntrinsic, Term, Ty, Val,
 };
 use jaic::target::Target;
+use jaic::target_features::{Feature, FeatureSet};
 use jaic_asm::x64::{Alu, Base, Cond, Emit, Gpr, Mem, Scale, Shift, Size, Xmm};
 use jaic_asm::{Code, Label, Prec};
 use jaic_object::{Epilogue, FrameDesc, RelocKind, SymId};
 
+use super::regs::{REGS, WIN_REGS};
 use crate::abi::{ArgLoc, CallPlan, PieceTy, RetPlan};
 use crate::check::Refusal;
 use crate::func::calls::CallTarget;
@@ -24,49 +27,6 @@ use crate::func::frame::FrameLayout;
 use crate::func::lower::{Env, TargetLower};
 use crate::reg::{PReg, RegClass, RegInfo};
 use crate::symbols::SymAccess;
-
-const fn p(hw: u8) -> PReg {
-    PReg::int(hw)
-}
-
-/// System V: every allocatable register is caller-saved there.
-static REGS: RegInfo = RegInfo {
-    allocatable: [
-        &[p(0), p(1), p(2), p(6), p(7), p(8), p(9), p(10)],
-        &[
-            PReg::float(0),
-            PReg::float(1),
-            PReg::float(2),
-            PReg::float(3),
-            PReg::float(4),
-            PReg::float(5),
-            PReg::float(6),
-            PReg::float(7),
-        ],
-    ],
-    scratch: [p(11), PReg::float(15)],
-    frame: p(5),
-    stack: p(4),
-};
-
-/// Microsoft x64: `rsi`, `rdi` and `xmm6` to `xmm15` are callee-saved, so the allocator and the
-/// scratch registers stay below them.
-static WIN_REGS: RegInfo = RegInfo {
-    allocatable: [
-        &[p(0), p(1), p(2), p(8), p(9), p(10)],
-        &[
-            PReg::float(0),
-            PReg::float(1),
-            PReg::float(2),
-            PReg::float(3),
-            PReg::float(4),
-        ],
-    ],
-    scratch: [p(11), PReg::float(5)],
-    frame: p(5),
-    stack: p(4),
-};
-
 
 /// Addresses below this are never mapped: an access there is a null-pointer access.
 const FIRST_PAGE: i32 = 4096;
@@ -121,6 +81,10 @@ pub struct X64Lower<'a, E: Emit> {
     pub(super) regs: &'static RegInfo,
     /// The float scratch register.
     pub(super) xs: Xmm,
+    /// Whether this function may use AVX2: it is declared `#target_features` with it.
+    pub(super) avx2: bool,
+    /// Whether the vector piece being emitted is a `ymm` one.
+    pub(super) wide: bool,
     /// Windows: frames are probed page by page, out of line after the prologue.
     probe: Option<(Label, Label)>,
     pub(super) windows: bool,
@@ -278,6 +242,8 @@ impl<'a, E: Emit> X64Lower<'a, E> {
             env: Some(env),
             regs,
             xs: xmm(regs.scratch[1]),
+            avx2: false,
+            wide: false,
             probe: None,
             windows,
             frame_token: 0,
@@ -848,6 +814,8 @@ impl<E: Emit> TargetLower for X64Lower<'_, E> {
         self.stubs.clear();
         self.line = 0;
         self.file = func.source_file;
+        self.avx2 =
+            FeatureSet::declared(Arch::X86_64, func.target_features.as_deref()).has(Feature::Avx2);
         self.consts.clear();
         self.consts.resize(func.vals.len(), None);
 
