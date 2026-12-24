@@ -240,6 +240,10 @@ impl Compiler {
         // What only the old body used (an instance) is not what a fresh compile makes.
         taken_back.extend(self.ide_drop_unused(&used));
 
+        // An instance of a procedure without a body (`#intrinsic`) has its parameters recorded
+        // from its signature, as a check of the whole program does.
+        self.ide_note_bodiless(made);
+
         if self.ide_instances_in_use() != instances_before {
             return Err(Refused::Instances);
         }

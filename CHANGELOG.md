@@ -489,6 +489,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - Rename is refused when an unchecked `#if` branch also writes the name.
 - VS Code: *Download Toolchain* for the installed version keeps it instead of failing on Windows.
 - A parameter of a procedure without a body is coloured as a parameter.
+- Hovering an `#intrinsic` parameter keeps its type after a completion elsewhere.
 - "Extract into procedure" is not offered after `using`, where it lost names.
 - A file closed without saving can be opened again; its edits reach the program.
 - Web, Android and iOS builds are ignored by git and removed by `jacket clean`, like other builds.
