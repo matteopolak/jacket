@@ -49,6 +49,7 @@ impl Compiler {
                 is_poly,
                 poly_checked: is_poly,
                 is_macro,
+                code_insert_depth: self.code_insert_depth,
                 export,
                 ..ProcInfo::new(name, lit, scope, span)
             },

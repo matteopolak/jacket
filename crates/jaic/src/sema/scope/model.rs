@@ -66,6 +66,9 @@ pub struct Pending {
     /// Where the item sits among the declarations around it ([`Entity::order`]). `push_pending`
     /// sets it; the value a caller gives is ignored.
     pub order: u32,
+    /// How many `#insert`s produced the item, one inside another. Set by `push_pending`, as
+    /// `order` is.
+    pub code_insert_depth: u32,
 }
 
 /// A bit a lookup sets with one store, for the lint rules that ask afterwards whether it ever

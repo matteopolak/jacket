@@ -101,6 +101,8 @@ impl Compiler {
         let checking = crate::progress::enter(crate::progress::Phase::Checking);
 
         self.pr.lowering_depth += 1;
+        let nesting = self.proc(id).code_insert_depth;
+        let outer_nesting = std::mem::replace(&mut self.code_insert_depth, nesting);
         let index = self.ide_take_back_failed_body(id);
         let frame = self.ide_enter(Owner::Body(id));
         let slot = self.body_slot(id);
@@ -147,6 +149,7 @@ impl Compiler {
         }
 
         self.pr.lowering_depth -= 1;
+        self.code_insert_depth = outer_nesting;
 
         if result.is_err() {
             self.meta.export.expression_types.remove(&id);
@@ -1073,6 +1076,7 @@ impl Compiler {
             inst,
             ProcInfo {
                 is_macro,
+                code_insert_depth: self.code_insert_depth,
                 bindings: Some(scope),
                 instantiated_at: span,
                 instance_hash,

@@ -62,6 +62,7 @@ impl Compiler {
         // Just after the entities declared so far, or where the item being expanded sits.
         item.order = Expanding::order_in(self.ns.expanding, scope)
             .unwrap_or_else(|| late_order(2 * self.ns.entities.len() as u64 + 1));
+        item.code_insert_depth = self.code_insert_depth;
         self.scope_mut(scope).pending.push(item);
         self.namespace_changed(scope);
         self.unsettle(scope);
