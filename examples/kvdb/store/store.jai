@@ -75,7 +75,18 @@ store_open :: (store: *Store, path: string) -> Opened {
     opened: Opened;
     log, read_failure := F.read_text(path);
 
-    if F.failed(read_failure) log = "";
+    // Only a missing log is an empty store: after any other failure `store_compact` would write
+    // that emptiness over it.
+    if F.failed(read_failure) {
+        if read_failure.error != .NOT_FOUND {
+            opened.status = .IO_ERROR;
+            store_close(store);
+
+            return opened;
+        }
+
+        log = "";
+    }
 
     defer free(log);
 
