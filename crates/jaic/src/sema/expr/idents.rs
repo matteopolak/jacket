@@ -916,18 +916,16 @@ impl Compiler {
             Resolved::Const {
                 value,
                 ty,
-            } => Operand::Const {
-                ty,
-                value,
-                untyped: self.entity(id).untyped_const,
-                origin: if self.entity(id).own_type {
-                    Origin::Run
-                } else if self.entity(id).complement {
-                    Origin::NamedComplement
-                } else {
-                    Origin::Computed
-                },
-            },
+            } => {
+                let origin = self.constant_origin(id, &value)?;
+
+                Operand::Const {
+                    ty,
+                    value,
+                    untyped: self.entity(id).untyped_const,
+                    origin,
+                }
+            }
             Resolved::Proc(p) => Operand::Procs(vec![p]),
             Resolved::ProcSet(set) => Operand::Procs(set),
             Resolved::Global {

@@ -379,10 +379,18 @@ impl Compiler {
                     && complement.is_none()
                     && !int_constant_fits(*i, bits, signed, origin.bit_pattern())
                 {
+                    let written = match origin {
+                        Origin::NamedDecimal(name) => format!("`{name}` ({i})"),
+                        _ => i.to_string(),
+                    };
+
                     return err(
                         Code::ConstantOutOfRange,
                         span,
-                        format!("constant {i} does not fit in {}", self.ty.types.name(to)),
+                        format!(
+                            "constant {written} does not fit in {}",
+                            self.ty.types.name(to)
+                        ),
                     );
                 }
 
