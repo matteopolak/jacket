@@ -283,6 +283,8 @@ read_message :: (c: *Connection) -> type: u8, body: [] u8, Pg_Error {
 
     c.input_start += 1 + length;
 
+    if type == #char "Z" c.batch_open = false; // ReadyForQuery: the server's batch has ended
+
     if c.on_trace trace_message(c, false, type, body);
 
     return type, body, .{};

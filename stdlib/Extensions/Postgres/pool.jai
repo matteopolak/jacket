@@ -114,6 +114,9 @@ release :: (pool: *Pool, c: *Connection) {
 
     drop_notifications(c);
 
+    // Closing rolls the batch back; the next borrower's request would commit it.
+    if c.batch_open c.broken = true;
+
     if !c.broken && c.status != .IDLE {
         // The borrower's deadline or cancel may have ended the transaction's work: finish anyway.
         Io.with_grace(c.cancel_timeout, #code {

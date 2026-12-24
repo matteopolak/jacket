@@ -70,6 +70,7 @@ Connection :: struct {
     message_type: u8; // of the message being written; 0 for the startup messages
     trace_regress: bool;
     pipeline: Pipeline; // pipeline mode, when `pipeline.active`
+    batch_open: bool; // a pipeline was left with statements no sync point has ended
     statements: Statement_Cache; // prepared statements, by query (statements.jai)
     input: [..] u8;
     input_start: s64;

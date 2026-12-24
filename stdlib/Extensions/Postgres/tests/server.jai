@@ -1376,6 +1376,61 @@ test_pipeline :: () {
     assert(info.parameter_types.count == 1 && info.parameter_types[0] == 23 && info.columns.count == 1);
     Pg.free(*info);
     assert_ok(Pg.close_prepared(db, "pipe_get"), "close_prepared");
+
+    test_pipeline_without_sync();
+}
+
+// Without a sync point the server's batch is still open, or it skips everything after an error. A
+// failed batch cannot be left, and a pool hands neither kind on.
+test_pipeline_without_sync :: () {
+    other := connect_ok(config_for("postgres"));
+
+    defer Pg.close(other);
+    assert_ok(Pg.execute_script(other, "drop table if exists pipe_unsynced; create table pipe_unsynced(x int)"), "create");
+
+    pool, pool_error := Pg.create_pool(config_for("postgres"), .{ max_size = 1 });
+
+    assert_ok(pool_error, "pool");
+    defer Pg.close(pool);
+
+    Batch :: struct {
+        sql: string;
+        kind: Pg.Pipeline_Kind;
+    }
+
+    for Batch.[.{ "select 1/0", .ERROR }, .{ "insert into pipe_unsynced values (1)", .RESULT }] {
+        db, error := Pg.acquire(pool);
+
+        assert_ok(error, "acquire");
+
+        p, pipeline_error := Pg.begin_pipeline(db);
+
+        assert_ok(pipeline_error, "enter");
+        assert_ok(Pg.query_dynamic(p, it.sql), "queue");
+        assert_ok(Pg.flush(p, .SEND_AND_REQUEST), "flush");
+
+        item := next_item(p, it.kind);
+
+        Pg.free(*item);
+        // libpq leaves an open batch; after an error every later statement would be skipped.
+        assert(Pg.end_pipeline(p).kind == ifx it.kind == .ERROR then Pg.Error_Kind.USAGE else .NONE, "exit");
+        Pg.release(pool, db);
+
+        next, next_error := Pg.acquire(pool);
+
+        assert_ok(next_error, "acquire");
+
+        result, insert_error := Pg.query_dynamic(next, "insert into pipe_unsynced values (2)");
+
+        assert_ok(insert_error, "insert");
+        assert(result.rows_affected == 1, "the next borrower's insert was skipped");
+        Pg.free(*result);
+        Pg.release(pool, next);
+    }
+
+    // Only the next borrower's rows: the batch that was never synced is rolled back.
+    assert(scalar(other, "select string_agg(x::text, ',') from pipe_unsynced", string) == "2,2");
+    assert_ok(Pg.execute_script(other, "drop table pipe_unsynced"), "drop");
 }
 
 next_item :: (p: *Pg.Pipeline, kind: Pg.Pipeline_Kind, location := #caller_location) -> Pg.Pipeline_Result {

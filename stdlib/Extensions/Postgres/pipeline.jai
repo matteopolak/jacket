@@ -124,14 +124,20 @@ begin_pipeline :: (c: *Connection) -> *Pipeline, Pg_Error {
     return p, .{};
 }
 
-// Ends pipeline mode. It fails, and the pipeline stays, while results are unread.
+// Ends pipeline mode. It fails, and the pipeline stays, while results are unread, or after an error
+// without a sync point: the server would skip every later statement. Statements that succeeded
+// without one stay in an open batch, which the connection's next request ends, and a pool closes a
+// connection released with it.
 //
 // - p: the pipeline from `begin_pipeline`.
 end_pipeline :: (p: *Pipeline) -> Pg_Error {
     if !p.active return .{};
 
     if p.head < p.steps.count || p.early.count return make_error(.USAGE, "cannot exit pipeline mode with uncollected results");
+    if p.unsynced && p.aborted return make_error(.USAGE, "cannot exit pipeline mode after an error before a sync point: sync and read its result");
     if p.connection.out.count return make_error(.USAGE, "cannot exit pipeline mode with unsent statements: flush or sync first");
+
+    if p.unsynced p.connection.batch_open = true;
 
     free_pipeline(p);
 
