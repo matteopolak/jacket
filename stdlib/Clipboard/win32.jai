@@ -8,27 +8,34 @@ os_clipboard_get_text :: () -> string {
 
     handle := GetClipboardData(CF_UNICODETEXT);
 
-    assert(handle != null, "native clipboard text retrieval failed");
+    if handle == null return unreadable("native clipboard text retrieval failed");
+
     size := GlobalSize(handle);
 
-    assert(size >= 2 && size % 2 == 0, "native clipboard text storage is invalid");
+    if size < 2 || size % 2 != 0 return unreadable("native clipboard text storage is invalid");
+
     wide := cast(*u16) GlobalLock(handle);
 
-    assert(wide != null, "native clipboard text lock failed");
+    if wide == null return unreadable("native clipboard text lock failed");
+
     defer unlock_memory(handle);
     count: int = 0;
     while cast(u64) count < size / 2 && wide[count] != 0 count += 1;
 
-    assert(cast(u64) count < size / 2 && count <= 0x7fffffff, "native clipboard text is unterminated or oversized");
+    if cast(u64) count >= size / 2 || count > 0x7fffffff return unreadable("native clipboard text is unterminated or oversized");
     if count == 0 return alloc_string(0);
 
     bytes := WideCharToMultiByte(CP_UTF8, 0x80, wide, cast(s32) count, null, 0, null, null);
 
-    assert(bytes > 0, "native clipboard UTF-16 conversion failed");
+    if bytes <= 0 return unreadable("native clipboard UTF-16 conversion failed");
+
     result := alloc_string(bytes);
     written := WideCharToMultiByte(CP_UTF8, 0x80, wide, cast(s32) count, result.data, bytes, null, null);
 
-    assert(written == bytes, "native clipboard UTF-8 conversion failed");
+    if written != bytes {
+        free(result);
+        return unreadable("native clipboard UTF-8 conversion failed");
+    }
 
     return result;
 }

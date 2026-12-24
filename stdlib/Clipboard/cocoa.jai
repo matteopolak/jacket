@@ -18,10 +18,10 @@ os_clipboard_get_text :: () -> string {
     query_length := cast(Length) objc_send;
     length := query_length(value, selector("lengthOfBytesUsingEncoding:"), 4);
 
-    if !check_native(length <= 0x7fffffffffffffff, "native clipboard text exceeds string storage limits") return alloc_string(0);
+    if length > 0x7fffffffffffffff return unreadable("native clipboard text exceeds string storage limits");
     if length == 0 return alloc_string(0);
 
-    if !check_native(bytes != null, "native clipboard UTF-8 conversion failed") return alloc_string(0);
+    if bytes == null return unreadable("native clipboard UTF-8 conversion failed");
 
     return copy_string(.{ cast(int) length, bytes });
 }

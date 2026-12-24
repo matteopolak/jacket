@@ -279,6 +279,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 
 #### Standard library
 
+- Unreadable clipboard data, such as another program's image, returns an empty string and logs.
 - Reading an `Http` response into temporary storage no longer crashes the next request, and small bodies don't leak.
 - Postgres refuses `service`, `requirepeer`, nameless `verify-full` and COPY queries instead of misbehaving.
 - `Jai_Lexer` reads escapes, notes, numbers, here-strings and non-ASCII names as the compiler does.

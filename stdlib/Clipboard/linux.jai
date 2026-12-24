@@ -7,8 +7,8 @@ os_clipboard_get_text :: (win: Window) -> string {
     result := native_read(win, *bytes, *count);
 
     defer if bytes native_free(bytes);
-    if !clipboard_check(result == 0, "X11 clipboard text retrieval failed") return alloc_string(0);
-    if !clipboard_check(count <= 0x7fffffffffffffff, "X11 clipboard text exceeds string storage limits") return alloc_string(0);
+    if result != 0 return unreadable("X11 clipboard text retrieval failed");
+    if count > 0x7fffffffffffffff return unreadable("X11 clipboard text exceeds string storage limits");
 
     return copy_string(.{ cast(int) count, bytes });
 }
