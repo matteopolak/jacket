@@ -1070,7 +1070,13 @@ converse :: (client: *Client, stream: Link, method: Method, method_text: string,
 
     _, write_error := Io.write(stream.writer, out);
 
-    if write_error != .NONE return .{}, false, io_failure(write_error, "sending the request");
+    // A server may answer and close before it has taken the whole request: its answer is read before the failed
+    // write is reported. A deadline or a cancel ends the exchange here.
+    if write_error == .TIMED_OUT || write_error == .CANCELED return .{}, false, io_failure(write_error, "sending the request");
+
+    send_failure: Client_Error;
+
+    if write_error != .NONE send_failure = io_failure(write_error, "sending the request");
 
     source := take_source();
     success := false;
@@ -1108,6 +1114,8 @@ converse :: (client: *Client, stream: Link, method: Method, method_text: string,
 
     while !got_head {
         count, read_error := Io.read(stream.reader, source.buffer);
+
+        if send_failure.kind != .NONE && (read_error != .NONE || count == 0) return .{}, started, send_failure;
 
         if read_error != .NONE return .{}, started, io_failure(read_error, "reading the response");
 
@@ -1155,7 +1163,8 @@ converse :: (client: *Client, stream: Link, method: Method, method_text: string,
     source.kind = source.parser.head.body;
     source.length = source.parser.head.content_length;
     note_codings(source, headers_list);
-    source.keep_alive = source.parser.head.keep_alive;
+    // A connection the request did not get through is not used again.
+    source.keep_alive = source.parser.head.keep_alive && send_failure.kind == .NONE;
     source.held = true;
 
     response := build_response(status, reason, headers_list, note);
