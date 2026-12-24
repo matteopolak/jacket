@@ -638,6 +638,11 @@ vars! {
         summary: "Read at build time: the revision the language server coverage audit stamps into its report.",
     }
 
+    LLDB_DAP {
+        name: "JACKET_LLDB_DAP", group: Settings, readers: [Jacket],
+        default: "`lldb-dap` on `PATH`, then an LLVM install, then Xcode's",
+        summary: "The `lldb-dap` that `jacket debug` controls the program with.",
+    }
     PATH {
         name: "PATH", group: Standard, readers: [Jaic, Jacket, Jailsp, Tests],
         default: "the process's",
