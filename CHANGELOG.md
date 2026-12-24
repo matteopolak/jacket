@@ -467,6 +467,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 
 #### Examples
 
+- `music` keeps the first lyrics line of a file with a byte order mark.
 - `traceview` paints long traces without scanning every frame once per bar.
 - The editor example asks before discarding unsaved changes or overwriting a file changed outside.
 - `seek` no longer hangs on a named pipe; the chat client no longer quits on long lines.

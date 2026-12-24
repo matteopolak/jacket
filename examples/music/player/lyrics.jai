@@ -4,13 +4,16 @@ Lyric :: struct {
     sequence: s64;
 }
 
-// Multiple timestamps per line, fractional seconds, CRLF, metadata and global offset.
+// Multiple timestamps per line, fractional seconds, CRLF, a byte order mark, metadata and global offset.
 // Invalid timestamps are ignored; the last offset tag applies to the entire file.
 parse_lyrics :: (text: string) -> [..] Lyric {
     result: [..] Lyric;
     offset: s64;
+    body := text;
 
-    for split(text, "\n",, temp) {
+    if begins_with(body, "\xEF\xBB\xBF") body = slice(body, 3, body.count - 3);
+
+    for split(body, "\n",, temp) {
         line := trim(it);
         if begins_with(line, "[offset:") && ends_with(line, "]") {
             number := slice(line, 8, line.count - 9);
