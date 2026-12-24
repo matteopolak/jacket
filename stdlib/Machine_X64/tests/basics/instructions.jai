@@ -7,13 +7,17 @@ F :: #import "internal/numerics/load-fence";
 // Keep optional instructions visible for disassembly without executing them on
 // incapable CPUs. A capable CI machine exercises the same public wrappers.
 #program_export "public_rdrand"
-random_attempt :: () -> (success: bool, value: u64) #c_call {
-    return M.rdrand();
+random_attempt :: (value: *u64) -> bool #c_call {
+    success, sample := M.rdrand();
+    value.* = sample;
+    return success;
 }
 
 #program_export "public_rdseed"
-seed_attempt :: () -> (success: bool, value: u64) #c_call {
-    return M.rdseed();
+seed_attempt :: (value: *u64) -> bool #c_call {
+    success, sample := M.rdseed();
+    value.* = sample;
+    return success;
 }
 
 main :: () {
@@ -51,12 +55,14 @@ main :: () {
     assert(first > 0 && second >= first);
 
     if M.check_feature(cpu.feature_leaves, .RDRAND) {
-        success, value := random_attempt();
+        value: u64;
+        success := random_attempt(*value);
         if !success assert(value == 0);
     }
 
     if M.check_feature(cpu.feature_leaves, .RDSEED) {
-        success, value := seed_attempt();
+        value: u64;
+        success := seed_attempt(*value);
         if !success assert(value == 0);
     }
 

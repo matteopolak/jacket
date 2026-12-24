@@ -413,13 +413,13 @@ copy_selection_to_clipboard :: (state: *Text_Input_State, cut := false) {
 
 // Inserts the clipboard text at the cursor with [insert_text], replacing the selection.
 //
-// Reports a native failure and leaves the text unchanged when the result would not fit.
+// A result that would not fit is refused: the text stays as it was and the refusal is written to standard error.
 // Sources: [@jblow-stream-2025-03-19-macrodata-refinement, 1:12:16], [@jblow-stream-2023-01-31-compilermans, 2:42:46], [@jblow-stream-2022-03-13-ui-situation, 0:23:12]
 insert_clipboard_at_cursor :: (state: *Text_Input_State) {
     clipboard := clipboard_read();
 
     defer free(clipboard);
-    if !insert_text(state, clipboard) report_native_failure("Clipboard text exceeds input capacity");
+    insert_user_text(state, clipboard);
 }
 
 // Moves the cursor one character left, to the previous character boundary.
@@ -489,9 +489,13 @@ navigate_history_backward :: (state: *Text_Input_State) {
     refresh_input_from_history(state);
 }
 
-// Shows the next history entry; past the newest it restores the text saved by [activate].
+// Shows the next history entry; past the newest it restores the text saved by [activate]. Does nothing
+// when no history entry is shown.
 // Sources: [@jblow-stream-2025-03-19-macrodata-refinement, 1:12:16], [@jblow-stream-2022-07-28-pressing-keys-computer-keyboard, 2:51:35], [@jblow-stream-2022-03-13-ui-situation, 0:23:12]
 navigate_history_forward :: (state: *Text_Input_State) {
+    // Past the newest entry there is nothing to leave: the text is what the user typed.
+    if state.command_history_index >= state.command_history.count return;
+
     state.command_history_index = min(state.command_history.count, state.command_history_index + 1);
     refresh_input_from_history(state);
 }
@@ -640,7 +644,7 @@ handle_event :: (state: *Text_Input_State, event: Event) {
 // `inert_text` is the text shown while the input is inactive; when the program passes a different string
 // later, the input takes it as its new text. The state is found from the call location `loc` and
 // `identifier`, so inputs made from one call site need distinct identifiers. A null `theme` selects the
-// default theme. `input_action` can activate or deactivate the input from code.
+// default theme. `input_action` can activate or deactivate the input from code; a click outside does not deactivate it.
 //
 // Returns:
 // - result_action: what happened since the last call: `.ENTERED`, `.ESCAPED` and `.TEXT_MODIFIED`.
@@ -663,10 +667,9 @@ text_input :: (_r: Rect, inert_text: string, theme: *Text_Input_Theme, identifie
         remember_inert_text(state, inert_text);
     }
 
-    if (input_action & .ACTIVATE) != 0 || (get_status_flags(_r, *state.widget) & .PRESSED) != 0 {
-        if !state.active activate(state);
-        click_consumed = true;
-    }
+    pressed := (get_status_flags(_r, *state.widget) & .PRESSED) != 0;
+    if pressed click_consumed = true;
+    if (pressed || (input_action & .ACTIVATE) != 0) && !state.active activate(state);
 
     if (input_action & .DEACTIVATE) != 0 {
         state.active = false;
@@ -689,7 +692,8 @@ draw_text_input_background :: (r: Rect, theme: *Text_Input_Theme, state: *Text_I
     core_draw_button(r, "", *state.base, state.base.status, *theme.button_theme, null);
 }
 
-// Draws `state` in `r`: the background, then its text as a label.
+// Draws `state` in `r`: the background, then its text, with the selection and the cursor while it is active.
+// Text too wide for `r` is scrolled so that the cursor stays in view; inactive, it shows from its start.
 //
 // Does not read events or change the text. A null `theme` selects the default theme.
 // Sources: [@jblow-stream-2022-03-13-ui-situation-uzs406dpshe, 2:17:41], [@valignatev/hitboxer, ui.jai:419], [@clorl/graph.jai, main.jai:30]
@@ -697,10 +701,78 @@ draw :: (state: *Text_Input_State, r: Rect, theme: *Text_Input_Theme = null, ide
     if theme == null theme = *default_overall_theme.text_input_theme;
     state.rect = r;
     draw_text_input_background(r, theme, state, state.active, (state.pending_result_actions & .TEXT_MODIFIED) != 0);
-    if state.text.count > 0 label(r, state.text, *theme.label_theme);
+    draw_text_input_contents(r, theme, state);
 }
 
 #scope_module
+draw_text_input_contents :: (r: Rect, theme: *Text_Input_Theme, state: *Text_Input_State) {
+    text := state.text;
+    style := *theme.label_theme;
+
+    if !text.count && !state.active return;
+
+    font := style.font;
+    if font == null font = default_overall_theme.font;
+    if font == null font = default_font_for_height(r.h);
+
+    // Without the means to measure text there is nowhere to put a cursor; `label` asks for them when there is text.
+    if draw_procs.prepare_text == null || font == null {
+        label(r, text, style);
+        return;
+    }
+
+    width_of :: (font: *Font, text: string, style: *Label_Theme) -> float {
+        if !text.count return 0;
+        return cast(float) draw_procs.prepare_text(font, text, style.effects);
+    }
+
+    lo, hi := selection_range(state);
+    insert := clamp(state.insert_point, 0, text.count);
+    width := width_of(font, text, style);
+    cursor_x := width_of(font, .{ insert, text.data }, style);
+    cursor_ems := ifx insert < text.count then theme.cursor_width_inside_text else theme.cursor_width_outside_text;
+    cursor_width := max(1.0, em(cursor_ems, font));
+    margin := min(em(style.alignment_pad_ems, font), r.w / 4);
+    room := r.w - 2 * margin - cursor_width;
+    x, y := text_origin(style, font, r, width);
+
+    if width > room {
+        scroll: float = 0;
+
+        if state.active {
+            scroll = min(max(state.camera_x, cursor_x - room), cursor_x);
+            scroll = clamp(scroll, 0.0, width - room);
+        }
+
+        state.camera_x = scroll;
+        x = r.x + margin - scroll;
+    } else state.camera_x = 0;
+
+    low, high := get_y_range(font, y);
+
+    push_scissor(r);
+
+    fill :: (rect: Rect, color: Vector4) {
+        if draw_procs.set_shader_for_color != null draw_procs.set_shader_for_color(true);
+        rounded_fill(rect, 0, .{}, color);
+    }
+
+    if state.active && state.selection.active && hi > lo {
+        start := width_of(font, .{ lo, text.data }, style);
+        end := width_of(font, .{ hi, text.data }, style);
+        fill(.{ x + start, low, end - start, high - low }, theme.selection_color);
+    }
+
+    if text.count && draw_procs.draw_prepared_text != null {
+        draw_procs.prepare_text(font, text, style.effects);
+        draw_procs.draw_prepared_text(font, cast(s64) pixel(x), cast(s64) pixel(y), style.text_color, style.effects);
+    }
+
+    if state.active fill(.{ x + cursor_x, low, cursor_width, high - low }, theme.cursor_color);
+
+    pop_scissor();
+}
+
 insert_user_text :: (state: *Text_Input_State, text: string) {
     if !insert_text(state, text) {
         print("GetRect text input: rejected input because capacity was exceeded\n", to_standard_error = true);
@@ -823,7 +895,7 @@ encode_utf8 :: (cp: u32, buffer: *[4] u8) -> int {
 DEFAULT_FONT_HEIGHT_FRACTION :: 0.6;
 
 // The font file shipped beside the standard library (`internal/fonts`, under its own OFL licence).
-BUNDLED_FONT :: #run read_bundled_font();
+BUNDLED_FONT :: #run,host read_bundled_font();
 
 read_bundled_font :: () -> string {
     path := tprint("%../fonts/NotoSans-Regular.ttf", #filepath);

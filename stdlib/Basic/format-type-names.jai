@@ -64,7 +64,9 @@ render_type :: (builder: *String_Builder, info: *Type_Info, print_defaults: bool
 
                 append(builder, parameter.name);
                 append(builder, cast(u8) 61);
-                render_item(builder, item, true, false, style);
+                nesting: Print_Nesting;
+
+                render_item(builder, item, true, false, style, *nesting);
                 printed += 1;
             }
 

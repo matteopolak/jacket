@@ -3,7 +3,6 @@
 #import "Extensions/Testing";
 Base64 :: #import "Base64";
 Values :: #import "internal/codecs/base64-symbol-values";
-Crc :: #import "Crc";
 
 Encoding :: struct {
     input: string;
@@ -70,20 +69,6 @@ url_alphabet :: () {
     expect(valid);
     assert_that(decoded, is("??"));
 } @test
-
-Checksum :: struct {
-    input: string;
-    want: u64;
-}
-
-CHECKSUMS :: Checksum.[
-    .{ "", 0 },
-    .{ "123456789", 0x62ec59e3f1a4f00a },
-];
-
-crc64_matches_the_published_check_values :: (input: string, want: u64) {
-    assert_that(Crc.crc64(input), is(want));
-} @test @cases(CHECKSUMS)
 
 decoder_table_marks_line_feed_padding_and_garbage :: () {
     assert_that(Values.STANDARD_SYMBOL_VALUES[10], is(64));

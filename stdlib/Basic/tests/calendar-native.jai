@@ -1,4 +1,4 @@
-// Reviewed basic.md: POSIX normalization and -1 sentinel collision.
+// POSIX normalization, and the second before 1970, which shares its value with the calls' failure.
 #import "Basic";
 
 main :: () {
@@ -47,9 +47,8 @@ main :: () {
         }
 
         before := to_calendar(timespec_to_apollo(.{ tv_sec = -1, tv_nsec = 0 }));
-        collision := calendar_to_apollo(before);
 
-        assert(collision.low == 0 && collision.high == 0);
+        assert(compare_apollo_times(calendar_to_apollo(before), timespec_to_apollo(.{ tv_sec = -1, tv_nsec = 0 })) == 0);
     }
 
     print("ok\n");

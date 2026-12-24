@@ -15,7 +15,12 @@ main :: () {
     padded := sprint("%", formatInt(1, minimum_digits = 100));
 
     defer free(padded);
-    assert(padded.count == 64 && padded[63] == 49);
+    assert(padded.count == 100 && padded[0] == 48 && padded[99] == 49);
+
+    grouped := sprint("%", formatInt(5, minimum_digits = 70, digits_per_comma = 3, comma_string = ","));
+
+    defer free(grouped);
+    assert(grouped.count == 70 + 23 && grouped[grouped.count - 1] == 53, "%", grouped);
     print("ok\n");
 }
 

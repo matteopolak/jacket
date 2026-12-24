@@ -99,6 +99,8 @@ eat_spaces :: (_s: string) -> string {
 // number with an optional fraction and exponent (`-1.5e3`), a hexadecimal one (`0x1.8p1`), `inf`,
 // `infinity` or `nan`, in either case. The result is the value, whether a number was read and the text after it.
 //
+// The result is exact: the correctly rounded float, ties to even.
+//
 // When no number is found the result is `0`, `false` and all of `_s`. Reading stops at the first byte
 // that cannot continue the number and is not an error, so check the remainder if the whole text must be a number.
 //

@@ -2,7 +2,7 @@
 #import "Basic";
 B :: #import "Base64";
 V :: #import "internal/codecs/base64-symbol-values";
-C :: #import "Crc";
+D :: #import "Extensions/Digest";
 P :: #import "PCG";
 
 check_decode :: (encoded: string, expected: string, success: bool) {
@@ -68,10 +68,10 @@ main :: () {
 
     bytes := string.{ raw.count, raw.data };
 
-    if C.crc64("") != 0 || C.crc64("123456789") != 0x62ec59e3f1a4f00a exit(6);
+    if D.checksum(.CRC64, "") != 0 || D.checksum(.CRC64, "123456789") != 0x62ec59e3f1a4f00a exit(6);
     // Independently calculated with Python arbitrary-width arithmetic from
     // the reviewed polynomial/init/final contract, masking every step to 64 bits.
-    if C.crc64(bytes) != 0x59c3325b2927a19a exit(7);
+    if D.checksum(.CRC64, bytes) != 0x59c3325b2927a19a exit(7);
 
     encoded = B.base64url_encode(bytes);
     if encoded.count != 342 exit(18);

@@ -1,3 +1,4 @@
+// test: only(.X64, reason = "x86-64 `#asm`")
 #import "Basic";
 
 lane :: (value: __reg, $index: int) -> u64 #expand {

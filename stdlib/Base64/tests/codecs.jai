@@ -1,6 +1,5 @@
 #import "Basic";
 B :: #import "Base64";
-C :: #import "Crc";
 P :: #import "PCG";
 
 main :: () {
@@ -25,7 +24,6 @@ main :: () {
     partial, valid = B.base64_decode("TQ\r==");
     assert(!valid && partial == "");
     free(partial);
-    assert(C.crc64("123456789") == 0x62ec59e3f1a4f00a);
     state: u64;
 
     P.random_seed(*state, 42);

@@ -1,5 +1,5 @@
 // Reads an unsigned integer of `size_in_bytes` (1, 2, 4 or 8) from `pointer`.
-// Sources: [@stuart-mouse/jai-gon, serialize.jai:107], [@mintoya/open-jai, utils/stress.jai:35906]
+// Sources: [@stuart-mouse/jai-gon, serialize.jai:107]
 get_u64_from_void_pointer :: (pointer: *void, size_in_bytes: int) -> u64 {
     if size_in_bytes == 1 return (cast(*u8) pointer).*;
     if size_in_bytes == 2 return (cast(*u16) pointer).*;
@@ -11,7 +11,7 @@ get_u64_from_void_pointer :: (pointer: *void, size_in_bytes: int) -> u64 {
 }
 
 // Reads a signed integer of `size_in_bytes` (1, 2, 4 or 8) from `pointer`, sign-extended.
-// Sources: [@mintoya/open-jai, utils/stress.jai:35903], [@dmitrii-konarev/vk-engine, Source/Core/API/serialize_deserialize.jai:269]
+// Sources: [@dmitrii-konarev/vk-engine, Source/Core/API/serialize_deserialize.jai:269]
 get_s64_from_void_pointer :: (pointer: *void, size_in_bytes: int) -> s64 {
     if size_in_bytes == 1 return (cast(*s8) pointer).*;
     if size_in_bytes == 2 return (cast(*s16) pointer).*;
@@ -33,12 +33,40 @@ get_s64_from_void_pointer :: (pointer: *void, size_in_bytes: int) -> s64 {
 // defer free(text);
 // assert(text == "12");
 // ```
+// A value that reaches itself through a view or an `Any` ends: past 32 of them in a row it prints as `...`.
 // Sources: [@tsoding/markut, jai/modules/jaison/generic.jai:163], [@sjorsdonkers/toml-jai, src/serialize.jai:210], [@rluba/jaison, generic.jai:163]
 print_item_to_builder :: (builder: *String_Builder, item: Any, inside_struct_or_array := true) {
-    render_item(builder, item, inside_struct_or_array, false, formatter_style());
+    nesting: Print_Nesting;
+
+    render_item(builder, item, inside_struct_or_array, false, formatter_style(), *nesting);
 }
 
 #scope_module
+// How far inside one printed value the formatter is. A value can reach itself through a view or an `Any`, so past
+// `PRINT_FOLLOW_LIMIT` of them in a row the next prints as `...`. From then on every one prints so, at any depth: a
+// value that reaches itself along two ways would otherwise take `2^PRINT_FOLLOW_LIMIT` steps. The limit is small
+// enough for an `Extensions/Io` fiber's default stack.
+Print_Nesting :: struct {
+    follows: s32;
+    cut: bool;
+}
+
+PRINT_FOLLOW_LIMIT :: 32;
+
+// Counts one more view or `Any` and returns true, after which the caller takes it off `nesting.follows`; or writes
+// `...` and returns false.
+follow_value :: (builder: *String_Builder, nesting: *Print_Nesting) -> bool {
+    if nesting.cut || nesting.follows >= PRINT_FOLLOW_LIMIT {
+        nesting.cut = true;
+        append(builder, "...");
+        return false;
+    }
+
+    nesting.follows += 1;
+
+    return true;
+}
+
 // The index of the low word when a 16-byte scalar (`s128`, `u128`, `float128`, a padded x87
 // `long double`) is read as two `u64`s: the first on a little-endian machine, the second on a
 // big-endian one.
@@ -59,7 +87,18 @@ formatter_base_type :: (info: *Type_Info) -> *Type_Info {
     return current;
 }
 
-render_item :: (builder: *String_Builder, item: Any, inside: bool, may_be_uninitialized: bool, style: *Print_Style) {
+// Most items hold no others. They go straight to `render_leaf`, which spares each the call in between.
+render_item :: (builder: *String_Builder, item: Any, inside: bool, may_be_uninitialized: bool, style: *Print_Style, nesting: *Print_Nesting) #expand {
+    value := item;
+
+    if value.type && value.value_pointer && value.type.type != .STRUCT && value.type.type != .ARRAY && value.type.type != .ANY {
+        render_leaf(builder, value, inside, may_be_uninitialized, style, nesting);
+    } else {
+        render_nested(builder, value, inside, may_be_uninitialized, style, nesting);
+    }
+}
+
+render_nested :: (builder: *String_Builder, item: Any, inside: bool, may_be_uninitialized: bool, style: *Print_Style, nesting: *Print_Nesting) {
     info := item.type;
     if !info && !item.value_pointer {
         append(builder, "Any.{}");
@@ -76,49 +115,48 @@ render_item :: (builder: *String_Builder, item: Any, inside: bool, may_be_uninit
         return;
     }
 
-    // Integers are the most common item, so they are dispatched first.
+    // What holds other values is rendered here, so that a level of nesting costs as little stack as it can: a value that
+    // reaches itself is followed `PRINT_FOLLOW_LIMIT` deep, on a fiber's stack too.
+    formatting := !inside && (info == type_info(FormatStruct) || info == type_info(FormatArray) || info == type_info(FormatInt) || info == type_info(FormatFloat));
+
+    if !formatting {
+        if info.type == .STRUCT {
+            if formatter_struct_callback(builder, item, style) return;
+            render_struct(builder, cast(*Type_Info_Struct) info, item.value_pointer, style.default_format_struct, style, nesting);
+            return;
+        }
+
+        if info.type == .ARRAY {
+            render_array(builder, item, cast(*Type_Info_Array) info, style.default_format_array, may_be_uninitialized, style, nesting);
+            return;
+        }
+
+        if info.type == .ANY {
+            nested := (cast(*Any) item.value_pointer).*;
+
+            assert(nested.type != info || nested.value_pointer != item.value_pointer, "an Any cannot contain itself");
+            if !follow_value(builder, nesting) return;
+
+            render_item(builder, nested, inside, may_be_uninitialized, style, nesting);
+            nesting.follows -= 1;
+
+            return;
+        }
+    }
+
+    render_leaf(builder, item, inside, may_be_uninitialized, style, nesting);
+}
+
+// What `render_nested` hands on too: everything that is not itself a struct, an array or an `Any`.
+render_leaf :: (builder: *String_Builder, item: Any, inside: bool, may_be_uninitialized: bool, style: *Print_Style, nesting: *Print_Nesting) {
+    info := item.type;
+
+    // Integers and strings are the most common items, so they are dispatched first.
     if info.type == .INTEGER {
         format := style.default_format_int;
         format.value = item;
         print_integer(builder, format);
 
-        return;
-    }
-
-    if !inside && info == type_info(FormatInt) {
-        print_integer(builder, (cast(*FormatInt) item.value_pointer).*);
-        return;
-    }
-
-    if !inside && info == type_info(FormatFloat) {
-        print_float(builder, (cast(*FormatFloat) item.value_pointer).*);
-        return;
-    }
-
-    if !inside && info == type_info(FormatStruct) {
-        render_struct_format(builder, (cast(*FormatStruct) item.value_pointer).*, style);
-        return;
-    }
-
-    if !inside && info == type_info(FormatArray) {
-        format := (cast(*FormatArray) item.value_pointer).*;
-        value := format.value;
-
-        if !value.type || !value.value_pointer {
-            append(builder, "(null Any)");
-            return;
-        }
-
-        assert(value.type.type == .ARRAY, "FormatArray requires an array value");
-        render_array(builder, value, cast(*Type_Info_Array) value.type, format, may_be_uninitialized, style);
-
-        return;
-    }
-
-    if info.type == .FLOAT {
-        format := style.default_format_float;
-        format.value = item;
-        print_float(builder, format);
         return;
     }
 
@@ -139,15 +177,46 @@ render_item :: (builder: *String_Builder, item: Any, inside: bool, may_be_uninit
         return;
     }
 
-    if info.type == .BOOL {
-        if (cast(*bool) item.value_pointer).* append(builder, "true");
-        else append(builder, "false");
+    if !inside && info == type_info(FormatInt) {
+        print_integer(builder, (cast(*FormatInt) item.value_pointer).*);
         return;
     }
 
-    if info.type == .STRUCT {
-        if formatter_struct_callback(builder, item, style) return;
-        render_struct(builder, cast(*Type_Info_Struct) info, item.value_pointer, style.default_format_struct, style);
+    if !inside && info == type_info(FormatFloat) {
+        print_float(builder, (cast(*FormatFloat) item.value_pointer).*);
+        return;
+    }
+
+    if !inside && info == type_info(FormatStruct) {
+        render_struct_format(builder, (cast(*FormatStruct) item.value_pointer).*, style, nesting);
+        return;
+    }
+
+    if !inside && info == type_info(FormatArray) {
+        format := (cast(*FormatArray) item.value_pointer).*;
+        value := format.value;
+
+        if !value.type || !value.value_pointer {
+            append(builder, "(null Any)");
+            return;
+        }
+
+        assert(value.type.type == .ARRAY, "FormatArray requires an array value");
+        render_array(builder, value, cast(*Type_Info_Array) value.type, format, may_be_uninitialized, style, nesting);
+
+        return;
+    }
+
+    if info.type == .FLOAT {
+        format := style.default_format_float;
+        format.value = item;
+        print_float(builder, format);
+        return;
+    }
+
+    if info.type == .BOOL {
+        if (cast(*bool) item.value_pointer).* append(builder, "true");
+        else append(builder, "false");
         return;
     }
 
@@ -157,7 +226,7 @@ render_item :: (builder: *String_Builder, item: Any, inside: bool, may_be_uninit
         target := (cast(*Type_Info_Variant) info).variant_of;
 
         assert(target != null && target != info, "invalid variant descriptor");
-        render_item(builder, Any.{ target, item.value_pointer }, inside, may_be_uninitialized, style);
+        render_item(builder, Any.{ target, item.value_pointer }, inside, may_be_uninitialized, style, nesting);
 
         return;
     }
@@ -181,20 +250,8 @@ render_item :: (builder: *String_Builder, item: Any, inside: bool, may_be_uninit
         return;
     }
 
-    if info.type == .ARRAY {
-        render_array(builder, item, cast(*Type_Info_Array) info, style.default_format_array, may_be_uninitialized, style);
-        return;
-    }
-
     if info.type == .ENUM {
         render_enum(builder, item, cast(*Type_Info_Enum) info, style);
-        return;
-    }
-
-    if info.type == .ANY {
-        nested := (cast(*Any) item.value_pointer).*;
-        assert(nested.type != info || nested.value_pointer != item.value_pointer, "an Any cannot contain itself");
-        render_item(builder, nested, inside, may_be_uninitialized, style);
         return;
     }
 
@@ -223,6 +280,37 @@ render_item :: (builder: *String_Builder, item: Any, inside: bool, may_be_uninit
     assert(false, "unsupported reflected value kind");
 }
 
+// The index of the first '%' or escaped percent (byte 31) of `format` at or after `start`, or its count.
+literal_end :: (format: string, start: s64) -> s64 #no_aoc {
+    ONES :: 0x0101010101010101;
+    HIGH_BITS :: 0x8080808080808080;
+
+    at := start;
+
+    // Eight bytes a turn while neither byte is among them. `(x - ONES) & ~x & HIGH_BITS` is nonzero exactly when `x` has a
+    // zero byte.
+    while format.count - at >= 8 {
+        word: u64;
+
+        memcpy(*word, format.data + at, 8);
+
+        percents := word ^ (ONES * #char "%");
+        escapes := word ^ (ONES * 31);
+
+        if (((percents - ONES) & ~percents) | ((escapes - ONES) & ~escapes)) & HIGH_BITS break;
+
+        at += 8;
+    }
+
+    while at < format.count {
+        byte := format.data[at];
+        if byte == #char "%" || byte == 31 break;
+        at += 1;
+    }
+
+    return at;
+}
+
 #scope_export
 // Appends text to `builder` as `format_string` describes, and returns whether it worked. Each `%` takes
 // the next of `args` and writes it in its default form; `%1`, `%2`, ... pick an argument by position.
@@ -243,8 +331,7 @@ print_to_builder :: (builder: *String_Builder, format_string: string, args: ..An
 
     while cursor < format_string.count {
         // Literal text up to the next '%' (37) or escaped percent (31) is appended in one piece.
-        run_end := cursor;
-        while run_end < format_string.count && format_string[run_end] != #char "%" && format_string[run_end] != 31 run_end += 1;
+        run_end := literal_end(format_string, cursor);
 
         if run_end > cursor {
             append(builder, format_string.data + cursor, run_end - cursor);
@@ -280,7 +367,9 @@ print_to_builder :: (builder: *String_Builder, format_string: string, args: ..An
                 continue;
             }
 
-            render_item(builder, args[arg], false, false, style);
+            nesting: Print_Nesting;
+
+            render_item(builder, args[arg], false, false, style, *nesting);
             arg += 1;
         }
 
@@ -332,8 +421,12 @@ parse_number :: (s: string, cursor: s64) -> (end_cursor: s64, sum: s64) {
 // Sources: [@jblow-2017-01-31-game-engine-programming-console-commands-cool, 0:30:32], [@jblow-stream-2025-03-19-macrodata-refinement, 0:02:32], [@jblow-stream-2025-03-17-documentholio, 1:24:30]
 sprint :: (format_string: string, args: ..Any) -> string {
     builder: String_Builder;
+
     defer free_buffers(*builder);
-    if !print_to_builder(*builder, format_string, ..args) return "";
+    formatted := print_to_builder(*builder, format_string, ..args);
+
+    assert(formatted, "sprint: out of memory");
+
     return builder_to_string(*builder);
 } @UseResult @PrintLike @FormatsToString
 
@@ -351,7 +444,9 @@ tprint :: (format_string: string, args: ..Any) -> string {
     builder: String_Builder;
 
     defer free_buffers(*builder);
-    if !print_to_builder(*builder, format_string, ..args) return "";
+    formatted := print_to_builder(*builder, format_string, ..args);
+
+    assert(formatted, "tprint: out of memory");
 
     push_allocator(temp);
 

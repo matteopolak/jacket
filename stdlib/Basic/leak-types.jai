@@ -25,7 +25,7 @@ Leak_Summary :: struct {
     alloc_site_trace: *Packed_Stack_Trace;
     allocator_proc: Allocator_Proc; // the allocator they came from; null when they came from several
     group_info: *Group_Info;
-    child_count: s64; // other leaks reachable only through these, which are not listed on their own
+    child_count: s64; // unmarked allocations these point to, directly or not, which are not listed on their own
     child_bytes: s64;
 }
 
@@ -40,7 +40,8 @@ Leak_Report_Options :: struct {
     group_by_these_calls: [] Procedure_To_Elide;
     // An allocation that a pointer in global data or in a reachable allocation points to is not a leak.
     scan_global_memory_to_remove_leaks := true;
-    // A leak that only another leak points to is counted as that one's child instead of on its own.
+    // An unmarked allocation that a leak points to is counted as that leak's child instead of on its own, even when a
+    // non-leak also reaches it.
     scan_leaks_to_combine := true;
 }
 
@@ -49,8 +50,8 @@ Leak_Report_Options :: struct {
 // With Basic's `MEMORY_DEBUGGER` parameter off nothing is tracked and the report is empty.
 // Sources: [@jblow-stream-2023-09-12-super-morning-o-bros, 0:02:52], [@jblow-stream-2022-01-01-making-value-people, 2:08:26], [@ivo-balbaert/the_way_to_jai, examples/21/21.2_leak_detect.jai:9]
 Leak_Report :: struct {
-    // Allocations marked with [this_allocation_is_not_a_leak] or made before
-    // [allocations_before_this_call_will_not_be_considered_leaks].
+    // Allocations marked with [this_allocation_is_not_a_leak], made before
+    // [allocations_before_this_call_will_not_be_considered_leaks], or pointed to by global data.
     marked_as_non_leak_allocations: s64;
     marked_as_non_leak_bytes: s64;
     sorted_summaries: [] *Leak_Summary; // most bytes first, children included

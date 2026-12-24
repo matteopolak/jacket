@@ -1,5 +1,3 @@
-#import "Basic";
-
 // The built-in `float16`. `cast,force(u16) h` gives its raw bits and `cast,force(Float16) bits` builds one from them.
 //
 // ```jai
@@ -13,7 +11,7 @@ Float16 :: float16;
 
 // Converts a `float32` to the nearest half, rounding ties to even, as `cast(Float16)` does.
 //
-// - From 65520 up the result is infinity (or a failed assert with `ASSERT_ON_OVERFLOW`).
+// - From 65520 up the result is infinity.
 // - Tiny values become subnormals, and ones too small for that become zero.
 // - A NaN stays a NaN.
 //
@@ -27,13 +25,5 @@ Float16 :: float16;
 // ```
 // Sources: [@kevinw/peel, modules/Gizmo/module.jai:207], [@kevinw/jai-gpu, ir_pipeline/spv_binary_module.jai:757], [@dirthutgames/emberborn-voxel, src/voxel/voxel_volume.jai:45]
 float32_to_float16 :: (value: float32) -> Float16 {
-    half := cast(Float16) value;
-
-    #if ASSERT_ON_OVERFLOW {
-        // A finite value that became infinity.
-        widened: float32 = half;
-        assert(value - value != 0 || widened - widened == 0, "half float overflow");
-    }
-
-    return half;
+    return cast(Float16) value;
 }

@@ -1,4 +1,4 @@
-#if OS == .MACOS || OS == .LINUX || OS == .ANDROID || OS == .WASM {
+#if OS == .MACOS || OS == .IOS || OS == .LINUX || OS == .ANDROID || OS == .WASM {
     // Converts a C `timespec` to an `Apollo_Time`.
     // Sources: [@gmoshkin/dotfiles, jai/modules/Process_Info/macos.jai:230]
     timespec_to_apollo :: (ts: Clock_Native_Types.timespec) -> Apollo_Time {
@@ -136,13 +136,13 @@
         broken.tm_min = ct.minute;
         broken.tm_sec = ct.second;
         broken.tm_isdst = -1;
+        // `-1` is both the call's failure and the second before 1970. Only a call that worked fills in the weekday.
+        broken.tm_wday = -1;
         seconds: Clock_Native_Types.time_t;
         if ct.time_zone == .UTC seconds = Clock_Native_Time.timegm(*broken);
         else seconds = Clock_Native_Time.mktime(*broken);
 
-        // Reviewed POSIX behavior delegates normalization/DST selection to libc.
-        // Its error sentinel collides with the valid instant before the epoch.
-        if seconds == -1 return .{};
+        if seconds == -1 && broken.tm_wday == -1 return .{};
 
         instant: Clock_Native_Types.timespec;
         instant.tv_sec = seconds;
@@ -159,7 +159,7 @@ calendar_failure :: (message: string, time_zone: Time_Zone) -> Calendar_Time {
 #scope_export
 
 #scope_file
-#if OS == .MACOS || OS == .LINUX || OS == .ANDROID {
+#if OS == .MACOS || OS == .IOS || OS == .LINUX || OS == .ANDROID {
     Clock_Native_Time :: #import "internal/bindings/posix/time";
     Clock_Native_Types :: #import "internal/bindings/posix/types";
 }

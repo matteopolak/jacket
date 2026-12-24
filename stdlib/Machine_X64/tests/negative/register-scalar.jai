@@ -16,7 +16,7 @@ main :: () {
 //| register-scalar.jai:11:15: error[call-mismatch]: in call to `increment`: expected an #asm register operand, not a scalar or memory value
 //|         increment(value);
 //|                   ^^^^^
-//| register-scalar.jai:5:14: note: `increment` is declared here
+//| register-scalar.jai:5:1: note: `increment` is declared here
 //|     increment :: (r: __reg) #expand {
-//|                  ^^^^^^^^^^^^^^^^^^
+//|     ^^^^^^^^^
 //|

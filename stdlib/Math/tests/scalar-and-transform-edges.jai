@@ -1,6 +1,31 @@
 #import "Basic";
 #import "Extensions/Testing";
 
+frac_and_fmod_cycling_stay_below_their_end :: () {
+    // The exact answer is closer to the end than any other number: the one just below it is the nearest that is in range.
+    expect(M.frac(cast(float32) -1.0e-20) == 0h3f7fffff);
+    expect(M.frac(cast(float64) -1.0e-20) == 0h3fefffff_ffffffff);
+    expect(M.frac(cast(float32) -0.25) == 0.75);
+
+    for divisor: float64.[3, 0.1, 1.0e-3, 7.3, -3, -0.1, -7.3] {
+        for scale: float64.[-1.0e-30, 1.0e-30, -1.0e-17, 1.0e-17, 1, -1, 3, -3, 1234567, -1234567] {
+            for step: float64.[0, 1.0e-16, -1.0e-16] {
+                x := scale * (1 + step) * divisor;
+                wide := M.fmod_cycling(x, divisor);
+                narrow := M.fmod_cycling(cast(float) x, cast(float) divisor);
+
+                expect(ifx divisor > 0 then wide >= 0 && wide < divisor else wide <= 0 && wide > divisor, tprint("fmod_cycling(%, %) gave %", x, divisor, wide));
+                expect(ifx divisor > 0 then narrow >= 0 && narrow < cast(float) divisor else narrow <= 0 && narrow > cast(float) divisor, tprint("fmod_cycling(%, %) gave %", cast(float) x, cast(float) divisor, narrow));
+            }
+        }
+    }
+
+    expect(M.fmod_cycling(cast(float) -1.0e-10, 3.0) > 2.9999);
+    expect(M.fmod_cycling(cast(float64) -1.0e-20, 3.0) > 2.9999);
+    expect(M.fmod_cycling(cast(float64) -1, 3.0) == 2);
+    expect(M.fmod_cycling(cast(float64) 1, -3.0) == -2);
+} @test
+
 frexp_and_ldexp_are_inverses_across_the_range :: () {
     values := float64.[1, -1, 0.1, 3.5, 1.0e300, -1.0e-300, 4.9e-324, 2.2250738585072014e-308, 1.7976931348623157e308];
 
@@ -28,6 +53,26 @@ frexp_and_ldexp_pass_special_values_through :: () {
     expect(M.ldexp(cast(float64) 1, 0) == 1);
     expect(M.ldexp(cast(float64) 1, -1074) == 4.9e-324);
     expect(M.ldexp(cast(float64) 1, 1023) == 8.98846567431158e307);
+} @test
+
+// The wanted values come from exact rational arithmetic rounded once.
+ldexp_rounds_a_subnormal_result_once :: () {
+    check :: (x: float64, power: s32, wanted: float64) {
+        got := M.ldexp(x, power);
+
+        expect(got == wanted, tprint("ldexp(%, %) gave % for %", x, power, formatFloat(got, mode = .SCIENTIFIC, trailing_width = 17), formatFloat(wanted, mode = .SCIENTIFIC, trailing_width = 17)));
+        expect(M.ldexp(-x, power) == -wanted);
+    }
+
+    check(0h3FECE9BD1BF65EFF, -1030, 0h00000E74DE8DFB2F);
+    check(0h3FE56D1E0A6A9501, -1030, 0h00000AB68F05354B);
+    check(0h3FE6205F75C9B901, -1030, 0h00000B102FBAE4DD);
+    check(0h3FE00E04297DD6FF, -1030, 0h000008070214BEEB);
+    check(0h3D78000000000001, -1035, 0h0000000000000001);
+
+    // Far past both ends, in several steps.
+    expect(M.ldexp(cast(float64) 1.0e308, -2100) == 0);
+    expect(M.ldexp(cast(float64) 4.9e-324, 2097) == M.ldexp(cast(float64) 1, 1023));
 } @test
 
 signbit_sees_negative_zero_and_nan_sign :: () {
@@ -318,6 +363,56 @@ polar_decomposition_of_a_singular_matrix_stays_orthogonal :: () {
 
     q, s, det = M.polar_decomp(mirror);
     expect(M.abs(det + 1) < 0.0001);
+} @test
+
+polar_decomposition_is_orthogonal_for_flat_and_nearly_flat_matrices :: () {
+    check :: (name: string, m: M.Matrix3) {
+        q, s := M.polar_decomp(m);
+        product := M.transpose(q) * q;
+        back := q * s;
+
+        for 0..8 {
+            wanted: float = ifx it % 4 == 0 then 1 else 0;
+
+            expect(M.abs(product.floats[it] - wanted) < 0.00001, tprint("%: transpose(q) * q is %", name, product));
+            expect(M.abs(back.floats[it] - m.floats[it]) < 0.00001, tprint("%: q * s is %", name, back));
+        }
+
+        expect(s._12 == s._21 && s._13 == s._31 && s._23 == s._32, tprint("%: s is %", name, s));
+    }
+
+    a := M.xyz(1, 2, 3);
+    b := M.xyz(0.3, -0.7, 0.2);
+
+    check("rank one", M.make_matrix_from_rows(b * a.x, b * a.y, b * a.z, M.Matrix3));
+    check("rank two", M.Matrix3.{ 1, 2, 3, 4, 5, 6, 7, 8, 9 });
+    check("zero", M.Matrix3.{});
+
+    left, right: M.Quaternion;
+
+    M.set_from_axis_and_angle(*left, M.unit_vector(M.xyz(1, 2, 3)), 1.1);
+    M.set_from_axis_and_angle(*right, M.unit_vector(M.xyz(-2, 1, 1)), 0.7);
+
+    for thin: float.[0.001, 0.0001, 0.0000001] {
+        stretch := M.Matrix3_Identity;
+        stretch._22 = thin;
+        stretch._33 = thin;
+        check(tprint("thin %", thin), M.rotation_matrix(M.Matrix3, left) * stretch * M.rotation_matrix(M.Matrix3, right));
+    }
+} @test
+
+a_tiny_rotation_still_gives_a_unit_axis :: () {
+    axis := M.unit_vector(M.xyz(1, 2, 3));
+
+    for angle: float.[1.0e-18, 1.0e-20, 1.0e-22, 1.0e-30] {
+        q: M.Quaternion;
+
+        M.set_from_axis_and_angle(*q, axis, angle);
+        x, y, z, theta := M.get_axis_and_angle(q);
+
+        expect(M.abs(x * x + y * y + z * z - 1) < 0.000001, tprint("% about %: axis % % %", angle, axis, x, y, z));
+        expect(M.abs(theta - angle) <= angle * 0.001, tprint("angle % read back as %", angle, theta));
+    }
 } @test
 
 planes_from_points_and_normals :: () {

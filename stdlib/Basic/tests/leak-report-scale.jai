@@ -34,11 +34,14 @@ many_sites :: () {
     total: s64;
     ordered := true;
 
-    assert(report.sorted_summaries.count == SITES);
+    // A release build records no stack traces, so every site shares one summary there.
+    sites := ifx context.stack_trace != null then SITES else 1;
+
+    assert(report.sorted_summaries.count == sites);
 
     for summary, index: report.sorted_summaries {
         total += summary.count;
-        assert(summary.count == 2 && summary.child_count == 0);
+        assert(summary.count == SITES * 2 / sites && summary.child_count == 0);
         if index > 0 && report.sorted_summaries[index - 1].bytes < summary.bytes ordered = false;
     }
 
@@ -69,8 +72,8 @@ long_chain :: () {
 
     report := D.make_leak_report(options);
 
-    // The array, and the chain's head.
-    assert(report.sorted_summaries.count == 2);
+    // The array, and the chain's head: two sites, or one summary of both without stack traces.
+    assert(report.sorted_summaries.count == (ifx context.stack_trace != null then 2 else 1));
 
     chain_count: s64;
     chain_bytes: s64;

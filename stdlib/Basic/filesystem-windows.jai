@@ -60,6 +60,8 @@ set_working_directory :: (s: string) -> bool {
 // Ends the program now with `status` as its exit code. Deferred statements and cleanup do not run.
 // Sources: [@valigo-2025-10-26-native-desktop-programming-immediate-mode-ui, 2:31:18], [@karl-zylinski-2025-08-04-watch-odin-programmer-try-jai-live, 1:40:15], [@jblow-stream-2025-07-14-compiler-game-programming, 1:02:01]
 exit :: (status: s32) {
+    if End_Restore.on_end End_Restore.on_end();
+
     Windows_Api.ExitProcess(cast,no_check(u32) status);
 }
 
@@ -71,5 +73,6 @@ sleep_milliseconds :: (milliseconds: s32) {
 }
 
 #scope_file
+End_Restore :: #import "internal/end-restore";
 Windows_Api :: #import "internal/bindings/windows-api/kernel";
 Text :: #import "internal/files/windows-text";

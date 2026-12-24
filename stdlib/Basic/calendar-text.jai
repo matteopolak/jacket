@@ -33,7 +33,8 @@ calendar_to_iso_string :: (ct: Calendar_Time) -> string {
     bytes: [128] u8;
     count: s64;
 
-    calendar_number(bytes.data, *count, ct.year, 1);
+    // ISO 8601 writes at least four year digits, after the sign.
+    calendar_number(bytes.data, *count, ct.year, ifx ct.year < 0 then 5 else 4);
     calendar_literal(bytes.data, *count, "-");
     calendar_number(bytes.data, *count, cast(s64) ct.month_starting_at_0 + 1, 2);
     calendar_literal(bytes.data, *count, "-");

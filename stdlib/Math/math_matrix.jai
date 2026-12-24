@@ -937,7 +937,7 @@ reflect_rows :: (M: *Matrix3, u: Vector3) {
 //
 // - M: the matrix to split.
 
-// Splits a `Matrix3` into `Q * S` (the polar decomposition), returned as `(Q, S, det)`: `Q` is an orthogonal matrix (a rotation, or a rotation with a flip when the determinant is negative), `S` is symmetric positive semi-definite (the stretch), and `det` is the determinant of the input. A singular input is allowed: the missing directions of `Q` are filled in so it stays orthogonal. Computed by an iterative eigen-solver at `float` precision, so `Q * S` matches the input to about 1e-6 for well-scaled input.
+// Splits a `Matrix3` into `Q * S` (the polar decomposition), returned as `(Q, S, det)`: `Q` is an orthogonal matrix (a rotation, or a rotation with a flip when the determinant is negative), `S` is symmetric positive semi-definite (the stretch), and `det` is the determinant of the input. A singular input is allowed: the missing directions of `Q` are filled in so it stays orthogonal. Computed by rotating the columns against each other at `float64` precision, so `Q` stays orthogonal for flat input too and `Q * S` matches the input to about 1e-6 of its largest stretch.
 //
 // ```jai
 // m := Matrix3.{ 0, -2, 0, 3, 0, 0, 0, 0, 1 };
@@ -948,72 +948,141 @@ reflect_rows :: (M: *Matrix3, u: Vector3) {
 // ```
 // Sources: [@jblow-stream-2022-07-31-value-go-brrrrrrr, 0:45:50], [@jblow-stream-2020-12-03-programming-compiler-improvementing-also-chai, 3:39:08], [@ostef/linalg, matrix.jai:987]
 polar_decomp :: (M: Matrix3) -> (Q: Matrix3, S: Matrix3, det: float) {
-    // Jacobi eigensystem of M^T M: singular values, then an orthogonal completion.
-    OFF_DIAGONAL_EPSILON :: 0.00000001;
-    SINGULAR_VALUE_EPSILON :: 0.0000001;
+    // Turn pairs of columns of `M` until all three are at right angles: `M * V = W`, where `V` is a
+    // rotation, the lengths of the columns of `W` are the stretches and their directions are `U`.
+    // `M^T M` is never formed: squaring loses the small stretches.
+    RIGHT_ANGLE_EPSILON :: 1.0e-15;
+    NO_DIRECTION_EPSILON :: 1.0e-12;
 
-    c := multiply(transpose(M), M);
-    v := Matrix3_Identity;
-
-    for sweep: 0..31 {
-        for p: 0..1 for q : p + 1..2 {
-            a := c.coef[p][q];
-            if abs(a) <= OFF_DIAGONAL_EPSILON * sqrt(abs(c.coef[p][p] * c.coef[q][q])) continue;
-
-            theta := 0.5 * atan2(2 * a, c.coef[q][q] - c.coef[p][p]);
-            cs := cos(theta);
-            sn := sin(theta);
-            j := Matrix3_Identity;
-            j.coef[p][p] = cs;
-            j.coef[q][q] = cs;
-            j.coef[p][q] = sn;
-            j.coef[q][p] = -sn;
-            c = multiply(transpose(j), multiply(c, j));
-            v = multiply(v, j);
-        }
-    }
-
-    d: Matrix3;
-    invd: Matrix3;
+    w: [3][3] float64;
+    v: [3][3] float64;
 
     for i: 0..2 {
-        d.coef[i][i] = sqrt(max(c.coef[i][i], 0.0));
-        if d.coef[i][i] > SINGULAR_VALUE_EPSILON invd.coef[i][i] = 1 / d.coef[i][i];
+        v[i][i] = 1;
+        for row: 0..2 w[i][row] = M.coef[row][i];
     }
 
-    u := multiply(multiply(M, v), invd);
+    for sweep: 0..31 {
+        turned := false;
 
-    // Fill null-space directions without disturbing nonzero singular vectors.
-    for i: 0..2 if d.coef[i][i] <= SINGULAR_VALUE_EPSILON {
-        best: Vector3;
-        bestn: float = -1;
+        for p: 0..1 for q : p + 1..2 {
+            alpha := column_dot(w[p], w[p]);
+            beta := column_dot(w[q], w[q]);
+            gamma := column_dot(w[p], w[q]);
 
-        for axis: 0..2 {
-            candidate: Vector3;
-            candidate.component[axis] = 1;
+            if gamma == 0 || abs(gamma) <= RIGHT_ANGLE_EPSILON * sqrt(alpha * beta) continue;
 
-            for k: 0..2 if k != i {
-                col := xyz(u.coef[0][k], u.coef[1][k], u.coef[2][k]);
-                candidate -= col * dot(candidate, col);
-            }
+            zeta := (beta - alpha) / (2 * gamma);
+            tangent := 1 / (abs(zeta) + sqrt(1 + zeta * zeta));
 
-            nn := length_squared(candidate);
-            if nn > bestn {
-                bestn = nn;
-                best = candidate;
-            }
+            if zeta < 0 tangent = -tangent;
+
+            cs := 1 / sqrt(1 + tangent * tangent);
+            sn := cs * tangent;
+
+            turn_columns(*w[p], *w[q], cs, sn);
+            turn_columns(*v[p], *v[q], cs, sn);
+            turned = true;
         }
 
-        best = unit_vector(best);
-        for row: 0..2 u.coef[row][i] = best.component[row];
+        if !turned break;
     }
 
-    Q = multiply(u, transpose(v));
-    S = multiply(multiply(v, d), transpose(v));
+    stretch: [3] float64;
+    for i: 0..2 stretch[i] = sqrt(column_dot(w[i], w[i]));
+
+    order := int.[0, 1, 2];
+
+    for i: 1..2 {
+        k := i;
+
+        while k > 0 && stretch[order[k]] > stretch[order[k - 1]] {
+            order[k], order[k - 1] = order[k - 1], order[k];
+            k -= 1;
+        }
+    }
+
+    // Make `U` orthonormal from the largest stretch down. A column too short to have a direction
+    // takes the coordinate axis furthest from the ones before it.
+    u: [3][3] float64;
+
+    for n: 0..2 {
+        i := order[n];
+        column := w[i];
+        length := stretch[i];
+
+        if length <= NO_DIRECTION_EPSILON * stretch[order[0]] {
+            length = 0;
+
+            for axis: 0..2 {
+                candidate: [3] float64;
+                candidate[axis] = 1;
+                for 0..n - 1 remove_along(*candidate, u[order[it]]);
+
+                candidate_length := sqrt(column_dot(candidate, candidate));
+
+                if candidate_length > length {
+                    length = candidate_length;
+                    column = candidate;
+                }
+            }
+        } else {
+            for 0..n - 1 remove_along(*column, u[order[it]]);
+            length = sqrt(column_dot(column, column));
+        }
+
+        for row: 0..2 u[i][row] = column[row] / length;
+    }
+
+    for row: 0..2 {
+        for col: 0..2 {
+            turned: float64;
+            stretched: float64;
+
+            for k: 0..2 {
+                turned += u[k][row] * v[k][col];
+                stretched += v[k][row] * v[k][col] * stretch[k];
+            }
+
+            Q.coef[row][col] = cast(float) turned;
+            S.coef[row][col] = cast(float) stretched;
+        }
+    }
+
+    // `S` is symmetric by definition, whatever order the sum above rounded in.
+    S.coef[1][0] = S.coef[0][1];
+    S.coef[2][0] = S.coef[0][2];
+    S.coef[2][1] = S.coef[1][2];
     det = dot(M.v[0], cross(M.v[1], M.v[2]));
 
     return Q, S, det;
 }
+
+#scope_file
+
+column_dot :: inline (a: [3] float64, b: [3] float64) -> float64 {
+    return a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+}
+
+// Rotates the pair of columns by the angle with cosine `cs` and sine `sn`.
+turn_columns :: (a: *[3] float64, b: *[3] float64, cs: float64, sn: float64) {
+    for 0..2 {
+        x := a.*[it];
+        y := b.*[it];
+
+        a.*[it] = cs * x - sn * y;
+        b.*[it] = sn * x + cs * y;
+    }
+}
+
+// Takes from `column` its part along the unit column `unit`.
+remove_along :: (column: *[3] float64, unit: [3] float64) {
+    along := column_dot(column.*, unit);
+
+    for 0..2 column.*[it] -= unit[it] * along;
+}
+
+#scope_export
 
 // The same as [multiply]: applies `m` to the column vector `v`.
 // Sources: [@mimhufford/adventofcode, 2025/08.jai:30], [@4iwen/raytracing, main.jai:78], [@jai-toolbox/math, axis_aligned_bounding_box.jai:103]

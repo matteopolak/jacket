@@ -77,21 +77,43 @@ set :: (handle: *void) -> (success: bool, message: string) {
 #if OS == .WINDOWS {
     Windows_Api :: #import "internal/bindings/windows-api/user";
 } else #if OS == .MACOS {
-    appkit :: #system_library "AppKit"; @native(external)
-    objc :: #system_library "objc"; @native(external)
-    // NSApplicationLoad ensures AppKit is linked and initialized before class lookup.
-    NSApplicationLoad :: () -> u8 #foreign appkit;
-
+    AppKit :: #import "Objective_C/AppKit";
     Objc :: #import "internal/objc-runtime";
+
+    // NSApplicationLoad ensures AppKit is linked and initialized before class lookup.
+    NSApplicationLoad :: AppKit.NSApplicationLoad;
 
     objc_getClass :: Objc.objc_getClass;
     sel_registerName :: Objc.sel_registerName;
-    objc_retain :: Objc.objc_retain;
-    objc_release :: Objc.objc_release;
-    message_object :: (receiver: *void, selector: *void) -> *void #foreign objc "objc_msgSend";
-    message_bool :: (receiver: *void, selector: *void, argument: *void) -> u8 #foreign objc "objc_msgSend";
-    message_resize :: (receiver: *void, selector: *void, position: u64, directions: u64) -> *void #foreign objc "objc_msgSend";
-    message_void :: (receiver: *void, selector: *void) #foreign objc "objc_msgSend";
+
+    message_object :: (receiver: *void, selector: *void) -> *void #c_call {
+        send := cast((receiver: *void, selector: *void) -> *void #c_call) Objc.objc_msgSend;
+        return send(receiver, selector);
+    }
+
+    message_bool :: (receiver: *void, selector: *void, argument: *void) -> u8 #c_call {
+        send := cast((receiver: *void, selector: *void, argument: *void) -> u8 #c_call) Objc.objc_msgSend;
+        return send(receiver, selector, argument);
+    }
+
+    message_resize :: (receiver: *void, selector: *void, position: u64, directions: u64) -> *void #c_call {
+        send := cast((receiver: *void, selector: *void, position: u64, directions: u64) -> *void #c_call) Objc.objc_msgSend;
+        return send(receiver, selector, position, directions);
+    }
+
+    message_void :: (receiver: *void, selector: *void) #c_call {
+        send := cast((receiver: *void, selector: *void) #c_call) Objc.objc_msgSend;
+        send(receiver, selector);
+    }
+
+    // `retain` and `release` are messages of NSObject, which every cursor is.
+    objc_retain :: (object: *void) -> *void {
+        return message_object(object, selector_for("retain"));
+    }
+
+    objc_release :: (object: *void) {
+        message_void(object, selector_for("release"));
+    }
 
     selector_for :: (name: string) -> *void {
         c_name := to_c_string(name);

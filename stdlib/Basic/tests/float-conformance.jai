@@ -1,5 +1,8 @@
 // test: skip_on(mode = .INTERP, reason = "the interpreter checks a sample of each case class: float-conformance-sample.jai")
 // Ours: float parsing and shortest printing give the bits and digits of two published corpora.
+// This test parses, and prints the `float` vectors. The `float64` vectors, most of the work, are printed by
+// float-conformance-float64-first.jai and float-conformance-float64-second.jai, half each, so that no one test
+// takes long on an emulated target.
 // Float parsing against Nigel Tao's parse-number-fxx-test-data corpus, and shortest printing against exact
 // vectors (the `float-conformance` folder of the output directory, made by tools/conformance/float/fetch.py).
 //
@@ -14,7 +17,9 @@
 main :: () {
     full := has_environment_variable("JACKET_FLOAT_FULL");
 
-    run(EVERYTHING, ifx full then 1 else 64, EVERYTHING, EVERYTHING);
+    run_parse(EVERYTHING, ifx full then 1 else 64, EVERYTHING);
+    run_shortest(EVERYTHING, .{ width = "32" });
+    report();
 }
 
 //= stdout

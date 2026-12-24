@@ -5,11 +5,6 @@
 intro_sort :: Intro.intro_sort;
 insertion_sort :: Intro.insertion_sort;
 
-// Sorts `array` in place and returns it. Equal elements may change places.
-//
-// - f: compares two elements: a negative number when the first goes first, a positive one when it goes
-//   second, 0 for a tie.
-
 // Sorts an array in place and returns the same view, so calls can be chained.
 //
 // There are two forms. `quick_sort(array, compare)` takes a three-way comparator, `compare(a, b)` returning a
@@ -88,10 +83,6 @@ bubble_sort :: (array: [] $T, compare: (T, T) -> $R) -> [] T {
 
     return array;
 }
-
-// Sorts `array` in place by the key `f` gives for each element, and returns it.
-//
-// - f: gives the key to sort by for an element.
 
 // Sorts an array in place and returns the same view, so calls can be chained.
 //
@@ -211,8 +202,15 @@ sort_by_key :: (array: [] $T, key: (T) -> $R) {
     }
 
     by_key :: (a: Keyed, b: Keyed) -> s64 {
-        if a.key < b.key return -1;
-        if b.key < a.key return 1;
+        #if R == string {
+            order := compare_strings(a.key, b.key);
+
+            if order return order;
+        } else {
+            if a.key < b.key return -1;
+            if b.key < a.key return 1;
+        }
+
         if a.position < b.position return -1;
         if a.position > b.position return 1;
 
@@ -220,6 +218,10 @@ sort_by_key :: (array: [] $T, key: (T) -> $R) {
     }
 
     pairs := cast(*Keyed) alloc(array.count * size_of(Keyed));
+
+    assert(pairs != null, "sort_by_key: out of memory");
+
+    check_element_alignment(pairs);
 
     defer free(pairs);
 
@@ -244,3 +246,5 @@ view :: (data: *$T, count: s64) -> [] T {
     result.count = count;
     return result;
 }
+
+#import "internal/allocation/element-alignment";

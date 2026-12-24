@@ -4,7 +4,9 @@ print_sequence_to_builder :: (builder: *String_Builder, args: ..Any) {
     style := formatter_style();
 
     for item: args {
-        render_item(builder, item, true, false, style);
+        nesting: Print_Nesting;
+
+        render_item(builder, item, true, false, style, *nesting);
         if builder.failed return;
     }
 }

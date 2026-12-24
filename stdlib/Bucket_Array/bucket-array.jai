@@ -5,8 +5,9 @@
 // Storage is a list of fixed-size buckets of `items_per_bucket` slots, allocated one at a time from the
 // allocator in the `allocator` field (`context.allocator` when it is unset at the first add). Adding never
 // moves existing elements, so a pointer to an element stays valid until that element is removed or the
-// array is reset; this is what it is for. Removing leaves a hole that a later add fills, lowest free slot
-// first, so there is no gap-free order. `count` is the number of live elements.
+// array is reset; this is what it is for. Removing leaves a hole that a later add fills, so there is no
+// gap-free order. An add takes the lowest free slot of the bucket it picks, which need not be the first
+// bucket with a hole. `count` is the number of live elements.
 //
 // Elements are addressed by the `Bucket_Locator` that `bucket_array_add` returns. The `for` loop visits live
 // elements bucket by bucket, slot by slot, which is insertion order only until something has been removed.
@@ -70,10 +71,6 @@ Bucket_Locator :: struct {
     slot_index: s32;
 }
 
-// Takes a free slot, allocating a new bucket when all are full. Returns a pointer to the slot and its locator.
-//
-// - initialize: set to `false` to leave the slot's bytes as they were.
-
 // Claims a free slot and returns a pointer to it and its locator; the lower-level half of `bucket_array_add`.
 //
 // The element is set to the default value of the type, or left uninitialized with `$initialize` set to `false`, in which
@@ -96,6 +93,7 @@ find_and_occupy_empty_slot :: (array: *Bucket_Array, $initialize := true) -> *ar
     else {
         bucket = cast(*array.My_Bucket) array.allocator.proc(.ALLOCATE, size_of(array.My_Bucket), 0, null, array.allocator.data);
         assert(bucket != null, "bucket allocation failed");
+        check_element_alignment(bucket);
         memset(bucket, 0, size_of(array.My_Bucket));
         bucket.bucket_index = cast(u32) array.all_buckets.count;
         if !array.all_buckets.allocator.proc array.all_buckets.allocator = array.allocator;
@@ -122,11 +120,7 @@ find_and_occupy_empty_slot :: (array: *Bucket_Array, $initialize := true) -> *ar
     return pointer, Bucket_Locator.{ bucket.bucket_index, index };
 }
 
-// Puts `item` in a free slot and returns where it went and a pointer to it. The pointer stays valid as the array grows; use the locator to find or remove the item later.
-//
-// - item: copied into a free slot.
-
-// Stores `item` in the first free slot and returns its `Bucket_Locator` and a pointer to the stored copy.
+// Stores `item` in a free slot and returns its `Bucket_Locator` and a pointer to the stored copy.
 //
 // A new bucket is allocated when all are full; its memory is zeroed and nothing else is moved. The pointer
 // stays valid until the element is removed or the array reset.
@@ -191,7 +185,7 @@ operator *[] :: (array: Bucket_Array, index: int) -> *array.type {
 // assert(bucket_array_find(*array, locator) == "hi");
 // bucket_array_reset(*array);
 // ```
-// Sources: [@irvingwash/metal, source/asset_manager.jai:82], [@mintoya/open-jai, utils/stress.jai:3214]
+// Sources: [@irvingwash/metal, source/asset_manager.jai:82]
 bucket_array_find :: (array: *Bucket_Array, locator: Bucket_Locator) -> array.type {
     return bucket_array_find_pointer(array, locator).*;
 }
@@ -269,7 +263,8 @@ for_expansion :: (array: *$T/Bucket_Array, body: Code, flags: For_Flags) #expand
         index := array.count;
         b := array.all_buckets.count;
 
-        while b > 0 {
+        // Named so that `break` in the body leaves the whole loop, not just the current bucket.
+        while more_buckets := b > 0 {
             b -= 1;
             bucket := array.all_buckets[b];
             slot := array.items_per_bucket;
@@ -283,12 +278,12 @@ for_expansion :: (array: *$T/Bucket_Array, body: Code, flags: For_Flags) #expand
 
                 #if (flags & .POINTER) != 0 || array.always_iterate_by_pointer {
                     `it := bucket.data.data + slot;
-                    #insert (remove = {
+                    #insert (break = break more_buckets, remove = {
                         bucket_array_remove(array, Bucket_Locator.{ bucket.bucket_index, cast(s32) slot });
                     }) body;
                 } else {
                     `it := bucket.data[slot];
-                    #insert (remove = {
+                    #insert (break = break more_buckets, remove = {
                         bucket_array_remove(array, Bucket_Locator.{ bucket.bucket_index, cast(s32) slot });
                     }) body;
                 }
@@ -305,12 +300,12 @@ for_expansion :: (array: *$T/Bucket_Array, body: Code, flags: For_Flags) #expand
 
             #if (flags & .POINTER) != 0 || array.always_iterate_by_pointer {
                 `it := bucket.data.data + slot;
-                #insert (remove = {
+                #insert (break = break bucket, remove = {
                     bucket_array_remove(array, Bucket_Locator.{ bucket.bucket_index, cast(s32) slot });
                 }) body;
             } else {
                 `it := bucket.data[slot];
-                #insert (remove = {
+                #insert (break = break bucket, remove = {
                     bucket_array_remove(array, Bucket_Locator.{ bucket.bucket_index, cast(s32) slot });
                 }) body;
             }
@@ -320,3 +315,5 @@ for_expansion :: (array: *$T/Bucket_Array, body: Code, flags: For_Flags) #expand
 
 #scope_file
 Storage :: #import "internal/containers/bucket-slots";
+
+#import "internal/allocation/element-alignment";

@@ -14,6 +14,9 @@ Print_Style :: Shared_Print.Print_Style;
 // assert(tprint("%", formatFloat(3.14159, trailing_width = 2)) == "3.14");
 // ```
 //
+// Digits are exact: they are the correctly rounded digits of the float's binary value, ties to even. `.SHORTEST` prints the
+// fewest digits that read back as the same value.
+//
 // - width: the least number of characters; shorter text is padded with spaces on the left. -1 for no
 //   padding.
 // - trailing_width: digits after the decimal point; 6 when negative.

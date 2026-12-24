@@ -1,5 +1,6 @@
 #module_parameters(
     // Counts the collisions of each table, in `add_collisions` and `find_collisions`.
+    // Sources: [@gorevojd/my-jai-reflection, hash_collection_adapter.jai:5], [@stuart-mouse/jai-any-hash-table, module.jai:40]
     COUNT_COLLISIONS := false
 );
 
@@ -124,31 +125,17 @@ next_power_of_two :: inline (x: int) -> int {
 // ```
 // Sources: [@jblow-stream-2023-09-12-super-morning-o-bros, 1:43:01], [@jblow-stream-2022-04-29-hash-science, 3:04:21], [@jblow-stream-2021-11-28-delivering-bitter-herb-people, 2:41:46]
 expand :: (table: *Table, new_allocated := -1) {
-    size := new_allocated;
-    if size < 0 size = max(table.SIZE_MIN, table.allocated * 2);
-
-    size = next_power_of_two(max(size, max(table.SIZE_MIN, table.count * 100 / cast(s64) table.LOAD_FACTOR_PERCENT + 1)));
-    if !table.allocator.proc table.allocator = context.allocator;
-
-    memory := table.allocator.proc(.ALLOCATE, size * size_of(table.Entry), 0, null, table.allocator.data);
-
-    assert(memory != null, "hash table allocation failed");
-    memset(memory, 0, size * size_of(table.Entry));
     old := table.entries;
 
-    table.entries = .{ size, cast(*table.Entry) memory };
-    table.allocated = size;
-    table.count = 0;
-    table.slots_filled = 0;
-    for entry: old if entry.hash >= FIRST_VALID_HASH insert_entry(table, entry.key, entry.value, entry.hash);
-    if old.data table.allocator.proc(.FREE, 0, old.count * size_of(table.Entry), old.data, table.allocator.data);
+    rehash(table, new_allocated);
+    free_replaced(table, old);
 }
 
 // Makes sure `items` more entries can be added without the table growing again.
 //
 // Does nothing when there is room. When many removed entries fill the table, it rehashes at the size the live entries need
 // instead of doubling. `table_add` calls it with `1`; call it with a larger number before a bulk add to avoid repeated
-// growth. A negative `items` fails an assert.
+// growth. A negative `items`, or more entries than a table can size, fails an assert.
 //
 // ```jai
 // table: Table(int, int);
@@ -160,23 +147,17 @@ expand :: (table: *Table, new_allocated := -1) {
 // ```
 // Sources: [@jblow-stream-2023-09-12-super-morning-o-bros, 2:02:14], [@yanchith/editor, src/editor/font.jai:264], [@dstasio/vulkan_sandbox, source/main.jai:164]
 table_ensure_space :: (table: *Table, items: s64) {
-    assert(items >= 0);
+    old := table.entries;
 
-    if table.allocated == 0 || (table.slots_filled + items) * 100 >= table.allocated * cast(s64) table.LOAD_FACTOR_PERCENT {
-        needed := (table.count + items) * 100 / cast(s64) table.LOAD_FACTOR_PERCENT + 1;
-
-        // Removed entries still fill slots. When they outnumber the live ones, rehashing at
-        // the size the live entries need reclaims them instead of doubling the table.
-        if table.slots_filled - table.count > table.count expand(table, needed);
-        else expand(table, max(table.allocated * 2, needed));
-    }
+    make_room(table, items);
+    free_replaced(table, old);
 }
 
 // Rehashes the table so that `expected_count` entries (or the current count, if larger) fit within the load factor.
 //
 // Use it before a bulk add when the final size is known, or after many removals to rebuild a table that has
 // filled up with removed markers. It never loses entries, and invalidates pointers into the table. A negative
-// `expected_count` fails an assert.
+// `expected_count`, or one too large to size, fails an assert.
 //
 // ```jai
 // table: Table(int, int);
@@ -189,6 +170,7 @@ table_ensure_space :: (table: *Table, items: s64) {
 // Sources: [@jblow-stream-2026-06-19-compilerrrrr, 0:25:40], [@tsoding/markut, jai/modules/jaison/generic.jai:359], [@sjorsdonkers/toml-jai, src/parser.jai:421]
 table_resize :: (table: *Table, expected_count: s64) {
     assert(expected_count >= 0);
+    assert(expected_count <= MAX_SIZED_ENTRIES, TOO_LARGE);
     expand(table, max(expected_count, table.count) * 100 / cast(s64) table.LOAD_FACTOR_PERCENT + 1);
 }
 
@@ -208,8 +190,16 @@ table_resize :: (table: *Table, expected_count: s64) {
 // ```
 // Sources: [@jblow-2022-01-18-game-engine-programming-simple-package-format, 2:28:25], [@jblow-stream-2019-09-04-game-pro-gramming, 1:08:30], [@jblow-stream-2022-04-29-hash-science, 2:55:01]
 table_add :: (table: *Table, key: table.Key_Type, value: table.Value_Type) -> *table.Value_Type {
-    table_ensure_space(table, 1);
-    return insert_entry(table, key, value, valid_hash(table, key));
+    hash := valid_hash(table, key);
+    old := table.entries;
+
+    make_room(table, 1);
+
+    stored := insert_entry(table, key, value, hash);
+
+    free_replaced(table, old);
+
+    return stored;
 }
 
 // Sets the value of `key`, replacing the first entry with an equal key, or adding one if there is none. Returns a pointer to the stored value.
@@ -236,9 +226,15 @@ table_set :: (table: *Table, key: table.Key_Type, value: table.Value_Type) -> *t
         return *entry.value;
     }
 
-    table_ensure_space(table, 1);
+    old := table.entries;
 
-    return insert_entry(table, key, value, hash);
+    make_room(table, 1);
+
+    stored := insert_entry(table, key, value, hash);
+
+    free_replaced(table, old);
+
+    return stored;
 }
 
 // A pointer to the value stored for `key`, or `null` when there is none, so the value can be changed in place.
@@ -333,6 +329,8 @@ table_find_multiple :: (table: *Table, key: table.Key_Type) -> [] table.Value_Ty
 
     data := cast(*table.Value_Type) talloc(count * size_of(table.Value_Type));
 
+    check_element_alignment(data);
+
     assert(data != null);
     found: s64;
 
@@ -403,9 +401,15 @@ find_or_add :: (table: *Table, key: table.Key_Type) -> (entry: *table.Value_Type
 
     value: table.Value_Type;
 
-    table_ensure_space(table, 1);
+    old := table.entries;
 
-    return insert_entry(table, key, value, hash), true;
+    make_room(table, 1);
+
+    stored := insert_entry(table, key, value, hash);
+
+    free_replaced(table, old);
+
+    return stored, true;
 }
 
 // Removes every entry but keeps the allocated slots, so refilling the table up to its old size allocates nothing.
@@ -463,7 +467,8 @@ deinit :: (table: *Table) {
 // Lets a table be used in a `for` loop: `it` is the value and `it_index` the key.
 //
 // `for *table` gives a pointer to the value to change it in place, and `for <` goes in reverse slot order.
-// Inside the body `remove it;` deletes the current entry (it leaves a marker, as `table_remove` does). Entries
+// Inside the body `remove it;` deletes the current entry (it leaves a marker, as `table_remove` does); a second
+// one for the same entry is an assertion failure. Entries
 // come in slot order, not in the order they were added in. Do not add to the table in the body, since growth
 // moves the entries mid-loop.
 //
@@ -493,14 +498,12 @@ for_expansion :: (table: *$T/Table, body: Code, flags: For_Flags) #expand {
             #if (flags & .POINTER) != 0 {
                 `it := *entry.value;
                 #insert (remove = {
-                    entry.hash = REMOVED_HASH;
-                    table.count -= 1;
+                    remove_visited(table, entry);
                 }) body;
             } else {
                 `it := entry.value;
                 #insert (remove = {
-                    entry.hash = REMOVED_HASH;
-                    table.count -= 1;
+                    remove_visited(table, entry);
                 }) body;
             }
         }
@@ -513,14 +516,12 @@ for_expansion :: (table: *$T/Table, body: Code, flags: For_Flags) #expand {
             #if (flags & .POINTER) != 0 {
                 `it := *entry.value;
                 #insert (remove = {
-                    entry.hash = REMOVED_HASH;
-                    table.count -= 1;
+                    remove_visited(table, entry);
                 }) body;
             } else {
                 `it := entry.value;
                 #insert (remove = {
-                    entry.hash = REMOVED_HASH;
-                    table.count -= 1;
+                    remove_visited(table, entry);
                 }) body;
             }
         }
@@ -563,11 +564,71 @@ Walk_Table :: (code: Code) #expand {
 #import "Basic";
 Hash :: #import "Hash";
 
+// The most entries whose slot count can be computed: sizing multiplies a count by 100.
+MAX_SIZED_ENTRIES :: 0x7FFF_FFFF_FFFF_FFFF / 100;
+TOO_LARGE :: "Hash_Table: that many entries cannot be sized";
+
+// What `remove` does in a `for` loop over a table.
+remove_visited :: (table: *$T, entry: *T.Entry) {
+    assert(entry.hash >= FIRST_VALID_HASH, "Hash_Table: this entry was already removed");
+
+    entry.hash = REMOVED_HASH;
+    table.count -= 1;
+}
+
 // Advance at the next condition evaluation: continue advances, break does not.
 walk_probe_hash :: inline (table: $T, index: *u32, first: *bool) -> u32 {
+    // A table that has never grown has no slot to look at.
+    if table.allocated == 0 return NEVER_OCCUPIED_HASH;
+
     if first.* first.* = false;
     else index.* = cast,trunc(u32) ((cast(u64) index.* + 1) & cast(u64) (table.allocated - 1));
+
     return table.entries[index.*].hash;
+}
+
+// Moves the entries into a new array, sized as `expand` describes. The old one stays allocated, as the arguments of
+// the add that asked for room may point into it: read `table.entries` first, and give it to `free_replaced` after.
+rehash :: (table: *Table, new_allocated: s64) {
+    size := new_allocated;
+    if size < 0 size = max(table.SIZE_MIN, table.allocated * 2);
+
+    size = next_power_of_two(max(size, max(table.SIZE_MIN, table.count * 100 / cast(s64) table.LOAD_FACTOR_PERCENT + 1)));
+    if !table.allocator.proc table.allocator = context.allocator;
+
+    assert(size <= 0x7FFF_FFFF_FFFF_FFFF / size_of(table.Entry), TOO_LARGE);
+    memory := table.allocator.proc(.ALLOCATE, size * size_of(table.Entry), 0, null, table.allocator.data);
+
+    assert(memory != null, "hash table allocation failed");
+    check_element_alignment(memory);
+    memset(memory, 0, size * size_of(table.Entry));
+    old := table.entries;
+
+    table.entries = .{ size, cast(*table.Entry) memory };
+    table.allocated = size;
+    table.count = 0;
+    table.slots_filled = 0;
+    for entry: old if entry.hash >= FIRST_VALID_HASH insert_entry(table, entry.key, entry.value, entry.hash);
+}
+
+// Frees `old`, the entries before a `rehash` or `make_room`, unless the table still uses them.
+free_replaced :: inline (table: *Table, old: [] table.Entry) {
+    if old.data && old.data != table.entries.data table.allocator.proc(.FREE, 0, old.count * size_of(table.Entry), old.data, table.allocator.data);
+}
+
+// `table_ensure_space`, leaving the array it replaces (if it replaces one) as `rehash` does.
+make_room :: inline (table: *Table, items: s64) {
+    assert(items >= 0);
+    assert(items <= MAX_SIZED_ENTRIES - table.slots_filled, TOO_LARGE);
+
+    if table.allocated == 0 || (table.slots_filled + items) * 100 >= table.allocated * cast(s64) table.LOAD_FACTOR_PERCENT {
+        needed := (table.count + items) * 100 / cast(s64) table.LOAD_FACTOR_PERCENT + 1;
+
+        // Removed entries still fill slots. When they outnumber the live ones, rehashing at
+        // the size the live entries need reclaims them instead of doubling the table.
+        if table.slots_filled - table.count > table.count rehash(table, needed);
+        else rehash(table, max(table.allocated * 2, needed));
+    }
 }
 
 valid_hash :: (table: *Table, key: table.Key_Type) -> u32 {
@@ -620,3 +681,5 @@ find_entry :: (table: *Table, key: table.Key_Type, hash: u32) -> *table.Entry {
 
     return null;
 }
+
+#import "internal/allocation/element-alignment";

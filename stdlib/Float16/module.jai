@@ -8,10 +8,5 @@
 // assert(back == 1.5);
 // ```
 
-#module_parameters(
-    // Fails an assert when a finite value is too large for a half, instead of making it infinity.
-    ASSERT_ON_OVERFLOW := false
-);
-
 #scope_file
 #load "half.jai";

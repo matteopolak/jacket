@@ -220,11 +220,16 @@ advance_through_ensured_space :: (builder: *String_Builder, bytes: s64) {
 // Sources: [@jblow-stream-modern-c, 2:19:31], [@valigo-2026-05-19-world-not-ready-jai, 0:22:07], [@valigo-2024-12-26-metaprogramming-jai-implementing-odins-else-jai, 0:23:04]
 append :: (builder: *String_Builder, s: *u8, length: s64) {
     // The common case: the text fits in the buffer being filled.
-    if builder.initialized && !builder.failed && length >= 0 && length <= builder.current_buffer.allocated - builder.current_buffer.count {
-        memcpy(get_buffer_data(builder.current_buffer) + builder.current_buffer.count, s, length);
-        builder.current_buffer.count += length;
-        #if ENABLE_ASSERT builder.current_buffer.ensured_count = 0;
-        return;
+    if builder.initialized && !builder.failed && length >= 0 {
+        buffer := builder.current_buffer;
+        used := buffer.count;
+
+        if length <= buffer.allocated - used {
+            memcpy(get_buffer_data(buffer) + used, s, length);
+            buffer.count = used + length;
+            #if ENABLE_ASSERT buffer.ensured_count = 0;
+            return;
+        }
     }
 
     memory := ensure_contiguous_space(builder, length);
@@ -263,13 +268,19 @@ append :: inline (builder: *String_Builder, s: string) {
 // ```
 // Sources: [@jblow-stream-modern-c, 2:19:31], [@valigo-2026-05-19-world-not-ready-jai, 0:22:07], [@valigo-2024-12-26-metaprogramming-jai-implementing-odins-else-jai, 0:23:04]
 append :: inline (builder: *String_Builder, byte: u8) {
-    if builder.initialized && !builder.failed && builder.current_buffer.allocated > builder.current_buffer.count {
-        get_buffer_data(builder.current_buffer)[builder.current_buffer.count] = byte;
-        builder.current_buffer.count += 1;
-        #if ENABLE_ASSERT builder.current_buffer.ensured_count = 0;
-    } else {
-        append(builder, *byte, 1);
+    if builder.initialized && !builder.failed {
+        buffer := builder.current_buffer;
+        used := buffer.count;
+
+        if used < buffer.allocated {
+            get_buffer_data(buffer)[used] = byte;
+            buffer.count = used + 1;
+            #if ENABLE_ASSERT buffer.ensured_count = 0;
+            return;
+        }
     }
+
+    append(builder, *byte, 1);
 } @Opens
 
 // Appends the raw bytes of the value `pointer` points to, as they sit in memory.

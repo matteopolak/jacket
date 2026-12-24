@@ -328,7 +328,12 @@ is_finite :: (x: float) -> bool {
 frac :: inline (x: $T) -> T #modify {
     return T == float32 || T == float64;
 } {
-    return x - floor(x);
+    part := x - floor(x);
+
+    // A tiny negative `x` rounds to 1: the nearest number in range is the one below.
+    if part >= 1 return toward_zero(cast(T) 1);
+
+    return part;
 }
 
 // Remainder of `x / y` that takes the sign of `y`, so the result cycles through `0..y`. A zero
@@ -351,7 +356,13 @@ fmod_cycling :: inline (x: float64, y: float64) -> float64 {
         return FLOAT64_INFINITY;
     }
 
-    return x - floor(x / y) * y;
+    result := x - floor(x / y) * y;
+
+    // Rounding can put the quotient on the next whole number, or the result on `y` itself.
+    if (y > 0 && result < 0) || (y < 0 && result > 0) result += y;
+    if (y > 0 && result >= y) || (y < 0 && result <= y) result = toward_zero(y);
+
+    return result;
 }
 
 // Remainder of `x / divisor` that takes the sign of `divisor`, so the result cycles through
@@ -369,7 +380,12 @@ fmod_cycling :: inline (x: float64, y: float64) -> float64 {
 // ```
 // Sources: [@thegag96/raspberry-jai, src/main.jai:130], [@baileysostek/jaispritesheet, JaiSpritesheet/example/src/game.jai:123], [@ali5937/bunny_mark_simp, main.jai:127]
 fmod_cycling :: inline (x: float, divisor: float) -> float {
-    return cast(float) fmod_cycling(cast(float64) x, cast(float64) divisor);
+    result := cast(float) fmod_cycling(cast(float64) x, cast(float64) divisor);
+
+    // Narrowed, a result just inside the end rounds to it.
+    if (divisor > 0 && result >= divisor) || (divisor < 0 && result <= divisor) return toward_zero(divisor);
+
+    return result;
 }
 
 // Limits `f` to `0..1`.
@@ -545,7 +561,9 @@ ldexp :: (x: float64, pw2: s32) -> float64 {
     n := pw2;
     r := x;
 
-    // Chunking keeps the final underflow rounding in one multiplication.
+    // Steps keep the final underflow rounding in one multiplication. A step down is 2^-969, not the
+    // smallest normal 2^-1022: it leaves 53 places below the last exponent, so that a value which a
+    // step makes subnormal ends far enough down to round to zero either way.
     while n > 1023 {
         r *= 8.98846567431158e307;
         n -= 1023;
@@ -553,8 +571,8 @@ ldexp :: (x: float64, pw2: s32) -> float64 {
     }
 
     while n < -1022 {
-        r *= 2.2250738585072014e-308;
-        n += 1022;
+        r *= 0h0360_0000_0000_0000;
+        n += 969;
         if r == 0 return r;
     }
 
@@ -691,19 +709,15 @@ pow :: (x: float64, y: float64) -> float64 {
     // jailint: allow(float_equality): testing for a whole number
     if floor(y) == y && abs(y) < 2147483648.0 {
         n := cast(u32) abs(y);
-        base := x;
+        result := whole_power(x, n);
 
-        if y < 0 base = 1 / x;
+        if y > 0 return result;
 
-        result: float64 = 1;
+        // One division at the end rounds once. When the power is out of range, the inverted base still reaches the
+        // smallest results.
+        if abs(result) >= 2.2250738585072014e-308 && !isinf(result) return 1 / result;
 
-        while n > 0 {
-            if (n & 1) != 0 result *= base;
-            n >>= 1;
-            if n > 0 base *= base;
-        }
-
-        return result;
+        return whole_power(1 / x, n);
     }
 
     neg := signbit(x) != 0;
@@ -989,4 +1003,32 @@ Bits32 :: union {
 Bits64 :: union {
     f: float64;
     u: u64;
+}
+
+// The number next to `x`, which is not zero, on the side of zero.
+toward_zero :: inline (x: $T) -> T {
+    #if T == float64 Bits :: u64;
+    else Bits :: u32;
+
+    result := x;
+    bits := cast(*Bits) *result;
+
+    bits.* -= 1;
+
+    return result;
+}
+
+// `x` multiplied by itself `n` times.
+whole_power :: (x: float64, n: u32) -> float64 {
+    result: float64 = 1;
+    base := x;
+    left := n;
+
+    while left > 0 {
+        if (left & 1) != 0 result *= base;
+        left >>= 1;
+        if left > 0 base *= base;
+    }
+
+    return result;
 }

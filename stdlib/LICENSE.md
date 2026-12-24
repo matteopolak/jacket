@@ -2,7 +2,7 @@
 
 The files in this directory are yours to use under any one of these, at your option:
 
-- the GNU Affero General Public License, version 3 or later, with the jaic Runtime Library
+- the GNU Affero General Public License, version 3 or later, with the Jacket License
   Exception (`LICENSE` and `LICENSE-EXCEPTION` at the root of the Jacket repository);
 - the MIT License (`LICENSE-MIT`);
 - the Apache License, Version 2.0 (`LICENSE-APACHE`).

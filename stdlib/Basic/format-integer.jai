@@ -94,7 +94,7 @@ print_integer :: (builder: *String_Builder, format: FormatInt) #no_aoc {
     print_u64_base_n(builder, value, format);
 }
 
-// Appends `v` in `format.base` (2 to 64), padded to `format.minimum_digits` (at most 64) and with
+// Appends `v` in `format.base` (2 to 64), padded to `format.minimum_digits` and with
 // the format's digit separators; `format.value` is not read. A base outside 2 to 64 fails an assert.
 //
 // ```jai
@@ -148,20 +148,16 @@ print_u128_base_n :: (builder: *String_Builder, high: u64, low: u64, format: For
     append_digits(builder, text, start, format);
 }
 
-// Appends the digits at `text[start..]`, padded to `format.minimum_digits` (at most the size of
-// `text`) and with the format's digit separators.
+// Appends the digits at `text[start..]`, padded to `format.minimum_digits` and with the format's digit separators.
 append_digits :: (builder: *String_Builder, text: [] u8, start: s64, format: FormatInt) #no_abc {
     count := text.count - start;
-    remaining := max(count, min(format.minimum_digits, text.count));
+    remaining := max(count, format.minimum_digits);
 
     if format.digits_per_comma == 0 {
         // No separators: the padding goes in front of the digits and everything is appended at once.
-        while text.count - start < remaining {
-            start -= 1;
-            text[start] = format.padding;
-        }
+        for 1..remaining - count append(builder, format.padding);
 
-        append(builder, text.data + start, remaining);
+        append(builder, text.data + start, count);
 
         return;
     }

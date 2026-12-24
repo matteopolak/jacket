@@ -44,7 +44,7 @@ exercise :: () {
     D.deinit(*report);
 }
 
-#run exercise();
+#run,host exercise();
 
 main :: () {
     exercise();

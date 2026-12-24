@@ -18,7 +18,7 @@
 // Sources: [@jblow-2015-05-06-replacing-printf, 0:08:23], [@jblow-stream-2024-10-05-vrholio, 0:25:04], [@janpaul123-2021-02-10-jp-plays-jai-twitch-stream-2020, 1:47:23]
 array_reserve :: inline (array: *[..] $T, desired_items: s64) {
     array_reserve(cast(*Resizable_Array) array, desired_items, size_of(T));
-    assert(cast(u64) array.data % align_of(T) == 0, "allocator returned storage with insufficient alignment");
+    check_element_alignment(array.data, always = true);
 }
 
 // The untyped form of `array_reserve`, for code that only knows the element size in bytes.
@@ -59,7 +59,7 @@ maybe_grow :: inline (array: *Resizable_Array, element_size: s64) {
 // The array grows when it is full: the first allocation holds 8 elements, after that the capacity doubles,
 // or is exactly enough when a long list is added at once. Growth uses the array's own allocator, or
 // `context.allocator` when it has none yet, and may move the elements, so a pointer from an earlier call is
-// only good until the next add. Appending a view of the array to itself is fine.
+// only good until the next add. What is appended may be a view or an element of the array itself.
 //
 // ```jai
 // values: [..] int;
@@ -75,6 +75,7 @@ maybe_grow :: inline (array: *Resizable_Array, element_size: s64) {
 // Sources: [@jblow-2017-02-01-game-engine-programming-animation-playback, 2:14:30], [@jblow-2016-03-04-q-code-modification, 0:02:10], [@jblow-2015-05-21-demo-implicit-context, 0:42:10]
 array_add :: (array: *[..] $T) -> *T {
     maybe_grow(cast(*Resizable_Array) array, size_of(T));
+    check_element_alignment(array.data);
     result := array.data + array.count;
 
     Initialize(result);
@@ -93,8 +94,18 @@ array_add :: (array: *[..] $T) -> *T {
 // ```
 // Sources: [@jblow-2017-02-01-game-engine-programming-animation-playback, 2:14:30], [@jblow-2016-03-04-q-code-modification, 0:02:10], [@jblow-2015-05-21-demo-implicit-context, 0:42:10]
 array_add :: (array: *[..] $T, item: T) #no_abc {
-    maybe_grow(cast(*Resizable_Array) array, size_of(T));
-    array.data[array.count] = item;
+    if array.count < array.allocated {
+        check_element_alignment(array.data);
+        array.data[array.count] = item;
+    } else {
+        // `item` may be an element of this array, which growing moves.
+        held := item;
+
+        maybe_grow(cast(*Resizable_Array) array, size_of(T));
+        check_element_alignment(array.data);
+        array.data[array.count] = held;
+    }
+
     array.count += 1;
 } @AddsToArray @GrowsArray
 
@@ -254,14 +265,18 @@ array_view :: inline (array: [] $T, index: int, count: int) -> [] T {
 // Sources: [@mimhufford/adventofcode, 2017/17.jai:10], [@rluba/uniform, char_class.jai:131], [@jai-toolbox/graph, module.jai:143]
 array_insert_at :: (array: *[..] $T, item: T, index: int) {
     assert(index >= 0 && index <= array.count);
+    // `item` may be an element of this array, which growing and shifting both move.
+    held := item;
+
     maybe_grow(cast(*Resizable_Array) array, size_of(T));
+    check_element_alignment(array.data);
     i := array.count;
     while i > index {
         array.data[i] = array.data[i - 1];
         i -= 1;
     }
 
-    array.data[index] = item;
+    array.data[index] = held;
     array.count += 1;
 } @GrowsArray @MovesElements(insert,2)
 
@@ -350,11 +365,13 @@ array_ordered_remove_by_value :: inline (array_pointer: *[] $T, item: T) -> bool
 array_unordered_remove_by_value :: inline (array: *[] $T, item: T, $stop_after_first := false) -> s64 {
     removed: s64;
     index: s64;
+    // `item` may be an element of this array, which the removals overwrite.
+    held := item;
 
     // One pass: the last element moves into each hole and is looked at in turn, so the survivors end up where removing the
     // first match again and again would leave them.
     while index < array.count {
-        if array.*[index] != item {
+        if array.*[index] != held {
             index += 1;
             continue;
         }
@@ -543,6 +560,7 @@ array_resize :: (array: *[] $T, new_count: s64, $initialize := true) {
     memory := cast(*T) realloc(array.data, new_count * size_of(T), array.count * size_of(T));
 
     assert(memory != null || size_of(T) == 0, "array allocation failed");
+    check_element_alignment(memory);
     #if initialize if new_count > array.count initialize_elements(memory + array.count, new_count - array.count);
     array.data = memory;
     array.count = new_count;
@@ -600,8 +618,11 @@ resizable :: (a: [] $T, set_allocators := true) -> [..] T {
 // Sources: [@mimhufford/adventofcode, 2025/10.jai:79], [@rluba/uniform, program.jai:680], [@exercism/jai, exercises/shared/generator/canonical_data.jai:87]
 array_copy :: (array: [] $T) -> [] T {
     result: [] T = .{ array.count, cast(*T) alloc(array.count * size_of(T)) };
+
     assert(result.data != null || result.count == 0);
+    check_element_alignment(result.data);
     memcpy(result.data, array.data, array.count * size_of(T));
+
     return result;
 } @UseResult
 

@@ -146,7 +146,8 @@ button :: (r: Rect, text: string, theme: *Button_Theme = null, identifier: s64 =
     if disable_press status &= ~(.PRESSED | .DOWN);
 
     was_just_pressed = (status & .PRESSED) != 0;
-    was_just_released = state.is_on_state_stack && (ui_get_button_state(.MOUSE_BUTTON_LEFT) & .END) != 0;
+    // A press and its release can both arrive between two frames.
+    was_just_released = (state.is_on_state_stack || was_just_pressed) && (ui_get_button_state(.MOUSE_BUTTON_LEFT) & .END) != 0;
 
     if was_just_pressed {
         click_consumed = true;
@@ -299,7 +300,11 @@ draw_dropdown_popup :: (_state: *void) {
 
     r := state.base_rect;
 
-    occluder_start(*state.widget, .{ r.x, r.y, r.w, r.h * cast(float) (state.choices.count + 1) });
+    // The base and its entries, which lie below it, or toward higher y when that is down.
+    covered := Rect.{ r.x, r.y, r.w, r.h * cast(float) (state.choices.count + 1) };
+
+    #if !LEFT_HANDED covered.y -= r.h * cast(float) state.choices.count;
+    occluder_start(*state.widget, covered);
 
     for text, i: state.choices {
         #if LEFT_HANDED r.y += r.h;
@@ -338,26 +343,13 @@ dropdown_deactivate :: (widget: *Active_Widget) {
     state.open = false;
 }
 
-// Draws every popup requested this frame, dropdown lists first and then subwindows, and clears the requests.
+// Draws every popup requested this frame, subwindows first and then dropdown lists, and clears the requests.
 //
 // Call once at the end of the frame, after all other widgets, so that popups appear on top.
 // Sources: [@jblow-stream-2022-07-31-value-go-brrrrrrr, 1:27:44], [@konnortimmons1297/code_searcher, code_search.jai:812], [@katajisto/trueno, src/editor/editor.jai:88]
 draw_popups :: () {
-    // Lists with a higher `z` are drawn later, so over the others; equal ones stay in the order they were opened.
-    for i: 1..dropdown_popups.count - 1 {
-        j := i;
-
-        while j > 0 && dropdown_popups[j].z < dropdown_popups[j - 1].z {
-            swap(*dropdown_popups[j], *dropdown_popups[j - 1]);
-            j -= 1;
-        }
-    }
-
-    for p: dropdown_popups if p.open draw_dropdown_popup(p);
-
-    dropdown_popups.count = 0;
-
-    // Subwindows are ordered the same way, by `z` and then by when they were added or raised.
+    // Subwindows with a higher `z` are drawn later, so over the others; equal ones stay in the order they were
+    // added or raised.
     for i: 1..subwindow_popups.count - 1 {
         j := i;
 
@@ -370,6 +362,21 @@ draw_popups :: () {
     for w: subwindow_popups if w.wants_draw draw_subwindow(w);
 
     subwindow_popups.count = 0;
+
+    // Lists come last, so that one opened inside a subwindow lies over it. They are ordered the same way, by `z`
+    // and then by when they were opened.
+    for i: 1..dropdown_popups.count - 1 {
+        j := i;
+
+        while j > 0 && dropdown_popups[j].z < dropdown_popups[j - 1].z {
+            swap(*dropdown_popups[j], *dropdown_popups[j - 1]);
+            j -= 1;
+        }
+    }
+
+    for p: dropdown_popups if p.open draw_dropdown_popup(p);
+
+    dropdown_popups.count = 0;
 }
 
 // Starts a region that clips and scrolls its content, and returns its state and the area to lay content in.
@@ -655,7 +662,9 @@ slider :: (_r: Rect, value: *$T, min_value: T, max_value: T, spinbox_step: T, th
 
     entered := false;
 
-    if theme.text_editable && (ui_get_button_state(.MOUSE_BUTTON_RIGHT) & .START) != 0 && is_inside(mouse_position.x, mouse_position.y, r) state.inputting_text = true;
+    start_typing := theme.text_editable && (ui_get_button_state(.MOUSE_BUTTON_RIGHT) & .START) != 0 && is_inside(mouse_position.x, mouse_position.y, r);
+
+    if start_typing state.inputting_text = true;
 
     if state.inputting_text {
         edit_text: string;
@@ -663,7 +672,10 @@ slider :: (_r: Rect, value: *$T, min_value: T, max_value: T, spinbox_step: T, th
         #if T == float32 || T == float64 edit_text = theme.format_text_float("", "", cast(float64) value.*, theme, state, .EDITING);
         else edit_text = theme.format_text_int("", "", cast(s64) value.*, theme, state, .EDITING);
         defer free(edit_text);
-        action, result := text_input(r, edit_text, *theme.text_input_theme, child_id(loc, identifier, 4), loc, input_action = .ACTIVATE);
+        input_action: Text_Input_Action;
+        if start_typing input_action = .ACTIVATE;
+
+        action, result, input := text_input(r, edit_text, *theme.text_input_theme, child_id(loc, identifier, 4), loc, input_action = input_action);
         if (action & .ENTERED) != 0 {
             #if T == float32 || T == float64 {
                 ok, parsed := theme.parse_text_float(result, theme, state);
@@ -682,7 +694,8 @@ slider :: (_r: Rect, value: *$T, min_value: T, max_value: T, spinbox_step: T, th
             state.inputting_text = false;
         }
 
-        if (action & .ESCAPED) != 0 state.inputting_text = false;
+        // Escape, or the typing moved to another widget.
+        if !input.active state.inputting_text = false;
     }
 
     state.changed_this_frame = old != value.*;
@@ -808,7 +821,11 @@ finish_scroll :: (state: *Scrollable_Region_State, max_x: float, extent: float, 
             nib = shrink_y(nib, r.h * theme.nib_margin);
         } else {
             nib.h = min(r.h, max(theme.minimum_nib_size, r.h * ratio));
-            if max_scroll > 0 nib.y += scroll_value.* / max_scroll * (r.h - nib.h);
+            travel := ifx max_scroll > 0 then scroll_value.* / max_scroll * (r.h - nib.h) else 0.0;
+
+            // Unscrolled is at the top, which is the high end of y unless the axis points down.
+            #if LEFT_HANDED nib.y += travel;
+            else nib.y += r.h - nib.h - travel;
             nib = shrink_x(nib, r.w * theme.nib_margin);
         }
 
@@ -827,7 +844,14 @@ finish_scroll :: (state: *Scrollable_Region_State, max_x: float, extent: float, 
 
         if state.dragging {
             if horizontal && r.w > nib.w scroll_value.* = saturate((mouse_position.x - r.x - nib.w / 2) / (r.w - nib.w)) * max_scroll;
-            if !horizontal && r.h > nib.h scroll_value.* = saturate((mouse_position.y - r.y - nib.h / 2) / (r.h - nib.h)) * max_scroll;
+
+            if !horizontal && r.h > nib.h {
+                #if LEFT_HANDED from_top := mouse_position.y - r.y;
+                else from_top := r.y + r.h - mouse_position.y;
+
+                scroll_value.* = saturate((from_top - nib.h / 2) / (r.h - nib.h)) * max_scroll;
+            }
+
             if (ui_get_button_state(.MOUSE_BUTTON_LEFT) & .DOWN) == 0 state.dragging = false;
         }
     }

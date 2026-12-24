@@ -7,8 +7,7 @@
 // console screen buffer and reads its attributes back.
 #if OS == .WINDOWS {
     W :: #import "Windows";
-    Keep :: #import "Print_Color"(SAVE_RESTORE_ON_WINDOWS = false);
-    Save :: #import "Print_Color"(SAVE_RESTORE_ON_WINDOWS = true);
+    Keep :: #import "Print_Color";
 
     open_wide :: (name: string, access: u32, share: u32, creation: u32) -> W.HANDLE {
         wide: [64] u16;
@@ -69,22 +68,14 @@
         assert(early_return(console) == 0x02, "inside the block");
         assert(attributes_of(console) == 0x07, "early return restores the console");
 
-        // The two outermost-pop policies differ once the program changed the console itself.
-        W.SetConsoleTextAttribute(console, 0x07);
-        Save.push_color(.RED);
-        Save.pop_color();
-        W.SetConsoleTextAttribute(console, 0x1e);
-        Save.push_color(.GREEN);
-        Save.pop_color();
-        assert(attributes_of(console) == 0x1e, "save/restore: %", attributes_of(console));
-
+        // The outermost pop returns to the first colors, though the program changed the console itself.
         W.SetConsoleTextAttribute(console, 0x07);
         Keep.push_color(.RED);
         Keep.pop_color();
         W.SetConsoleTextAttribute(console, 0x1e);
         Keep.push_color(.GREEN);
         Keep.pop_color();
-        assert(attributes_of(console) == 0x07, "default policy: %", attributes_of(console));
+        assert(attributes_of(console) == 0x07, "after the program recolored: %", attributes_of(console));
 
         W.SetConsoleTextAttribute(console, 0x07);
         W.SetStdHandle(W.STD_OUTPUT_HANDLE, original);

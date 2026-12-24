@@ -1,6 +1,16 @@
 // The memory debugger's leak report: it is loaded only when `MEMORY_DEBUGGER` is on.
 #scope_module
-build_leak_report_locked :: (options: Leak_Report_Options, for_visualizer: bool) -> Leak_Report {
+// The program's globals, when the report scans them. Compile-time code reads them before it takes the
+// debugger's lock: the compiler may first run code that allocates, to describe the program's types.
+globals_to_scan :: (options: Leak_Report_Options, for_visualizer: bool) -> *LC.Global_Data_Info {
+    if for_visualizer || !options.scan_global_memory_to_remove_leaks return null;
+
+    runtime := LC.get_runtime_info();
+    assert(runtime.global_data_info != null, "compiler runtime global-data metadata is required for leak scanning");
+    return runtime.global_data_info;
+}
+
+build_leak_report_locked :: (options: Leak_Report_Options, for_visualizer: bool, globals: *LC.Global_Data_Info) -> Leak_Report {
     // The debugger's lock is held and the report's pool takes blocks: they are not for the debugger to record.
     push_context,defer_pop;
     context.inside_memory_debugger = true;
@@ -55,10 +65,8 @@ build_leak_report_locked :: (options: Leak_Report_Options, for_visualizer: bool)
 
     addresses := build_address_index(work, *scratch);
 
-    if !for_visualizer && options.scan_global_memory_to_remove_leaks {
-        runtime := LC.get_runtime_info();
-        assert(runtime.global_data_info != null, "compiler runtime global-data metadata is required for leak scanning");
-        for segment: runtime.global_data_info.segment_info mark_range(segment.data.data, segment.data.count, *addresses, root = true);
+    if globals {
+        for segment: globals.segment_info mark_range(segment.data.data, segment.data.count, *addresses, root = true);
     }
 
     changed := !for_visualizer;
@@ -89,11 +97,10 @@ build_leak_report_locked :: (options: Leak_Report_Options, for_visualizer: bool)
             a := item.allocation;
             if a.stops_ownership continue;
 
-            for offset: 0..a.size - size_of(*void) {
-                pointer: *void;
+            words := aligned_words(cast(*u8) a.memory, a.size);
 
-                memcpy(*pointer, cast(*u8) a.memory + offset, size_of(*void));
-                child := containing_allocation(pointer, *addresses);
+            for word: words {
+                child := containing_allocation(word, *addresses);
                 if !child || child.allocation == a || child.entry.owner continue;
                 if child.entry.exempt && !for_visualizer continue;
 
@@ -208,19 +215,12 @@ mark_debug_allocation :: (memory: *void, stop_ownership: bool) {
     }
 
     debug_unlock();
-
-    if !record && !stop_ownership {
-        log_error("memory debugger: unknown allocation marked as non-leak");
-        c_exit(1);
-    }
 }
 
 #scope_file
 RP :: #import "Pool";
 RT :: #import "Hash_Table";
 LC :: #import "Compiler";
-
-#import "internal/libc";
 
 Report_Allocation :: struct {
     allocation: *Allocation;
@@ -256,7 +256,7 @@ pool_trace_copy :: (report: *Leak_Report, trace: *Packed_Stack_Trace, options: L
     begin, end := trace_bounds(trace, options);
     count := end - begin;
     result := cast(*Packed_Stack_Trace) report_memory(report, size_of(Packed_Stack_Trace));
-    result.nodes = .{ count, cast(*Stack_Trace_Node) report_memory(report, count * size_of(Stack_Trace_Node)) };
+    result.nodes = .{ count, ifx count then cast(*Stack_Trace_Node) report_memory(report, count * size_of(Stack_Trace_Node)) else null };
     memcpy(result.nodes.data, trace.nodes.data + begin, count * size_of(Stack_Trace_Node));
     for *node, index: result.nodes node.next = ifx index + 1 < result.nodes.count then result.nodes.data + index + 1 else null;
 
@@ -558,12 +558,20 @@ containing_allocation :: (pointer: *void, index: *Address_Index) -> *Report_Allo
     return *index.work[position];
 }
 
+// The pointer-aligned words that lie wholly inside `size` bytes at `data`: what a conservative scan reads.
+// A read at any other byte joins halves of two neighbouring words, and on a 32-bit CPU such a value can
+// fall in the heap. A pointer stored unaligned, as in a `#no_padding` struct, is therefore not followed.
+aligned_words :: (data: *u8, size: s64) -> [] *void {
+    skip := cast(s64) ((size_of(*void) - cast(u64) data % size_of(*void)) % size_of(*void));
+    count := max(size - skip, 0) / size_of(*void);
+
+    return .{ count, cast(**void) (data + skip) };
+}
+
 mark_range :: (data: *u8, size: s64, index: *Address_Index, root := false) {
-    for offset: 0..size - size_of(*void) {
-        pointer: *void;
+    words := aligned_words(data, size);
 
-        memcpy(*pointer, data + offset, size_of(*void));
-
+    for pointer: words {
         // A pointer reaches the block it lies in and the range it lies in.
         if pointer {
             address := cast(u64) pointer;

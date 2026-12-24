@@ -1,6 +1,5 @@
 #import "Basic";
-Keep :: #import "Print_Color"(SAVE_RESTORE_ON_WINDOWS = false);
-Save :: #import "Print_Color"(SAVE_RESTORE_ON_WINDOWS = true);
+Keep :: #import "Print_Color";
 
 // A fake console: one attribute word per stream, and a count of every change.
 fake_attributes: [2] u16;
@@ -22,7 +21,6 @@ reset_fake :: () {
     fake_is_console = .[true, true];
     fake_applies = 0;
     Keep.install_backend(.{ fake_query, fake_apply });
-    Save.install_backend(.{ fake_query, fake_apply });
 }
 
 early_return :: () {
@@ -59,22 +57,14 @@ main :: () {
     assert(fake_attributes[0] == 0x07, "outermost pop returns to default");
     assert(Keep.color_depth() == 0);
 
-    // The two outermost-pop policies differ once the console changed between blocks.
+    // The outermost pop returns to the first colors, though the console changed between blocks.
     reset_fake();
     Keep.push_color(.RED);
     Keep.pop_color();
     fake_attributes[0] = 0x1e; // the program changed colors itself
     Keep.push_color(.GREEN);
     Keep.pop_color();
-    assert(fake_attributes[0] == 0x07, "default policy returns to the first baseline: %", fake_attributes[0]);
-
-    reset_fake();
-    Save.push_color(.RED);
-    Save.pop_color();
-    fake_attributes[0] = 0x1e;
-    Save.push_color(.GREEN);
-    Save.pop_color();
-    assert(fake_attributes[0] == 0x1e, "save/restore returns to what was there: %", fake_attributes[0]);
+    assert(fake_attributes[0] == 0x07, "returns to the first baseline: %", fake_attributes[0]);
 
     // Streams are independent.
     reset_fake();

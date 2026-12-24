@@ -107,7 +107,7 @@ set_bit :: (array: *Bit_Array, i: int) {
 // assert(!bits[1]);
 // deinit(*bits);
 // ```
-// Sources: [@tracemyers/ack, containers/pool.jai:110], [@mintoya/open-jai, utils/stress.jai:1809]
+// Sources: [@tracemyers/ack, containers/pool.jai:110]
 clear_bit :: (array: *Bit_Array, i: int) {
     assert(i >= 0 && i < array.count);
     array.slots[i / 64] &= ~((cast(s64) 1) << (i % 64));
@@ -123,7 +123,7 @@ clear_bit :: (array: *Bit_Array, i: int) {
 // assert(!bits[2]);
 // deinit(*bits);
 // ```
-// Sources: [@mintoya/open-jai, utils/stress.jai:1814]
+// Sources: [@jblow-stream-2020-07-23-compiler-lets-fixing-bugs-found-by, 2:12:08]
 toggle_bit :: (array: *Bit_Array, i: int) {
     assert(i >= 0 && i < array.count);
     array.slots[i / 64] ^= (cast(s64) 1) << (i % 64);
@@ -139,7 +139,7 @@ toggle_bit :: (array: *Bit_Array, i: int) {
 // assert(!bits[1]);
 // deinit(*bits);
 // ```
-// Sources: [@mintoya/open-jai, utils/stress.jai:13928], [@clorl/chai-8, main.jai:308]
+// Sources: [@clorl/chai-8, main.jai:308]
 set_bit_to :: (array: *Bit_Array, i: int, value: bool) {
     if value set_bit(array, i);
     else clear_bit(array, i);

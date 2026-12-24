@@ -83,8 +83,9 @@ add_allocation_to_table :: (memory: *void, size: s64, allocator: Allocator, trac
 // Allocations made before [allocations_before_this_call_will_not_be_considered_leaks] or marked
 // with [this_allocation_is_not_a_leak] are counted apart, not listed. The report allocates with the
 // context allocator; free it with [deinit]. It takes about `O(n log n)` time in the number of
-// live allocations, plus a scan of global data and of every leaked byte. [report_memory_leaks]
-// makes one and logs it.
+// live allocations, plus a scan of global data and of leaked allocations. [report_memory_leaks]
+// makes one and logs it. The scans follow only pointers stored at pointer-aligned addresses, so
+// one kept unaligned, as in a `#no_padding` struct, does not keep its allocation off the report.
 //
 // - for_visualizer: skips the scans and the exemptions and counts this frame's allocations, for the
 //   memory viewer.
@@ -105,10 +106,12 @@ add_allocation_to_table :: (memory: *void, size: s64, allocator: Allocator, trac
 // Sources: [@jblow-stream-2022-01-01-making-value-people, 2:08:26], [@aceinetx/jaixpr, main.jai:181], [@ivo-balbaert/the_way_to_jai, examples/21/21.2_leak_detect.jai:8]
 make_leak_report :: (options: Leak_Report_Options = .{}, for_visualizer := false) -> Leak_Report {
     #if MEMORY_DEBUGGER {
+        globals := globals_to_scan(options, for_visualizer);
+
         debug_acquire();
         defer debug_unlock();
 
-        return build_leak_report_locked(options, for_visualizer);
+        return build_leak_report_locked(options, for_visualizer, globals);
     } else {
         return .{};
     }
@@ -164,6 +167,13 @@ log_leak_report :: (report: Leak_Report, options: Leak_Report_Options = .{}) {
                 }
             }
         }
+    }
+
+    traced := false;
+    for report.sorted_summaries if it.alloc_site_trace && it.alloc_site_trace.nodes.count traced = true;
+
+    if report.sorted_summaries.count && !traced {
+        log_error("No leak has a stack trace, so they are not told apart by call site. A release build records none.\n");
     }
 
     log_error("Memory leaks: % allocations / % bytes\n", count, bytes);
