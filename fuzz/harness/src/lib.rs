@@ -74,6 +74,13 @@ pub const STEP_BUDGET: u64 = 1_000_000;
 /// overflow found here also overflows in the browser. (The native CLI runs on 1 GiB.)
 pub const COMPILER_STACK: usize = 256 << 20;
 
+/// How long a harness that keeps working on one input goes on for, given its target's timeout in
+/// `fuzz/targets.json`. It stops between steps, well inside that limit: an instrumented build on a
+/// busy runner takes several times as long to reach it as a release build does.
+fn input_deadline(target_timeout: u64) -> std::time::Duration {
+    std::time::Duration::from_secs(target_timeout / 3)
+}
+
 /// Run `f` on a thread with the compiler's stack and forward its panic, if any.
 fn on_compiler_stack<R: Send>(f: impl FnOnce() -> R + Send) -> R {
     std::thread::scope(|scope| {

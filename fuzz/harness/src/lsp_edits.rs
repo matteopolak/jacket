@@ -287,6 +287,8 @@ pub fn lsp_edits(data: &[u8]) {
     };
     let text = String::from_utf8_lossy(doc).into_owned();
     crate::on_compiler_stack(|| {
+        let started = std::time::Instant::now();
+        let deadline = crate::input_deadline(20);
         let mut session = Session::new(Limits::default(), jai_wasm::lsp_environment());
         let uris = [
             DocumentUri::parse("file:///workspace/main.jai").expect("valid uri"),
@@ -308,7 +310,7 @@ pub fn lsp_edits(data: &[u8]) {
             u: Unstructured::new(&ops),
         };
         for _ in 0..MAX_STEPS {
-            if script.u.is_empty() || script.step().is_err() {
+            if started.elapsed() >= deadline || script.u.is_empty() || script.step().is_err() {
                 break;
             }
         }
