@@ -247,3 +247,16 @@ ucd_graphemes_and_unbounded_reverse_context :: () {
     defer free(run);
     expect_equal(previous_grapheme(run, run.count), 80);
 } @test
+
+erasing_past_the_end_removes_the_rest :: () {
+    buffer: Text_Buffer;
+
+    defer free_buffer(*buffer);
+    set_text(*buffer, "hello world");
+    erase(*buffer, 5, 0x7FFF_FFFF_FFFF_FFFF);
+    expect_equal(buffer_to_string(*buffer,, temp), "hello");
+    replace(*buffer, 1, 0x7FFF_FFFF_FFFF_FFFF, "i");
+    expect_equal(buffer_to_string(*buffer,, temp), "hi");
+    erase(*buffer, -0x7FFF_FFFF_FFFF_FFFF, 0x7FFF_FFFF_FFFF_FFFF);
+    expect_equal(buffer_to_string(*buffer,, temp), "hi");
+} @test
