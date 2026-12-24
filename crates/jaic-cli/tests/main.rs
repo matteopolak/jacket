@@ -16,6 +16,8 @@ mod body_allocations;
 mod body_cache;
 #[path = "browser_guard.rs"]
 mod browser_guard;
+#[path = "build_file_interp.rs"]
+mod build_file_interp;
 #[path = "build_profile.rs"]
 mod build_profile;
 #[path = "build_status.rs"]

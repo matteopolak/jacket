@@ -165,6 +165,7 @@ pub mod deprecated;
 mod diagnostics;
 mod driver;
 mod dynamic_specialize;
+mod entry_point;
 mod enum_hints;
 pub(crate) mod enums;
 mod epochs;

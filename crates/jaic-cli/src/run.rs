@@ -412,14 +412,14 @@ fn compile_and_run(mut cli: Cli) -> ExitCode {
                 }
             }
 
-            if cli.plugins.is_empty() {
+            if let Some(program) = Workspaces::take_program_to_run(&workspaces) {
+                let mut program = LeakOnExit::new(*program, |c| c.ct.interp.stop_for_exit());
+                interpret(&mut program, &cli, &path, &main_dir, sandbox.as_ref())
+            } else if cli.plugins.is_empty() {
                 // The written code's checks, as the build's settings left them; compile-time
                 // code kept them all.
                 jaic::build::profile::turn_off_checks(&mut compiler, &settings);
                 interpret(&mut compiler, &cli, &path, &main_dir, sandbox.as_ref())
-            } else if let Some(program) = Workspaces::take_program_to_run(&workspaces) {
-                let mut program = LeakOnExit::new(*program, |c| c.ct.interp.stop_for_exit());
-                interpret(&mut program, &cli, &path, &main_dir, sandbox.as_ref())
             } else {
                 // The plugins asked for no output: there is no program to run.
                 ExitCode::SUCCESS
@@ -798,6 +798,10 @@ fn create_workspaces(
         // The program the plugins compile is interpreted, not written: it is the first
         // workspace the plugin metaprogram creates.
         Workspaces::run_instead_of_writing(&workspaces, Workspaces::FIRST_CREATED_WORKSPACE);
+    } else if cli.mode == Mode::Interp && Driver::current() == Driver::Jacket {
+        // Under jacket a build file is how the project is built, so running it is running
+        // what it builds.
+        Workspaces::run_built_program(&workspaces);
     }
 
     workspaces
