@@ -787,6 +787,98 @@ END
         expect(drawn > 0, "the panel is drawn at its own rect");
     } @test
 
+    // Press on a tab of the main window and move to a point, keeping the button held.
+    hold_tab :: (editor: *Editor, name: string, to_x: float, to_y: float) {
+        x, y := center(find_label(*editor.ui, name));
+
+        send_mouse_move(*editor.ui, x, y);
+        send_mouse_down(*editor.ui);
+        frame_all(*editor.ui);
+        send_mouse_move(*editor.ui, to_x, to_y);
+        frame_all(*editor.ui);
+    }
+
+    release :: (editor: *Editor) {
+        send_mouse_move(*editor.ui, 400, 300);
+        frame_all(*editor.ui);
+        send_mouse_up(*editor.ui);
+        frame_all(*editor.ui);
+    }
+
+    rebuilding_the_dragged_tab_cancels_its_drag :: () {
+        editor: Editor;
+
+        start_editor(*editor);
+        defer free(*editor.ui);
+
+        hold_tab(*editor, "Assets", 2000, 2000);
+        expect_equal(window_count(*editor.ui), 2); // the ghost
+
+        dock_pane(editor.dock, "log", "Log", *editor, (e: *Editor) {
+            label("log body");
+        });
+        frame_all(*editor.ui);
+        expect_equal(window_count(*editor.ui), 1);
+
+        release(*editor);
+        expect_equal(window_count(*editor.ui), 1);
+        expect(layout_has(*editor, "\"tabs\":[\"scene\",\"assets\",\"log\"]"));
+
+        // The next drag works.
+        drag_tab(*editor, "Assets", 900, 200);
+        expect(dock_window(editor.dock, "assets") != MAIN_WINDOW);
+    } @test
+
+    removing_the_dragged_pane_cancels_its_drag :: () {
+        editor: Editor;
+
+        start_editor(*editor);
+        defer free(*editor.ui);
+
+        hold_tab(*editor, "Assets", 400, 300);
+        dock_remove_pane(editor.dock, "assets");
+        resize(*editor.ui, 640, 480);
+        frame_all(*editor.ui);
+        release(*editor);
+
+        expect_equal(window_count(*editor.ui), 1);
+        expect(!dock_is_open(editor.dock, "assets"));
+        expect(dock_window(editor.dock, "scene") == MAIN_WINDOW);
+    } @test
+
+    closing_the_window_under_a_drag_cancels_it :: () {
+        editor: Editor;
+
+        start_editor(*editor);
+        defer free(*editor.ui);
+
+        window := dock_detach(editor.dock, "assets", 900, 0);
+
+        frame_all(*editor.ui);
+
+        over := window_rect(*editor.ui, window);
+
+        hold_tab(*editor, "Console", over.x + over.w / 2, over.h / 2);
+        dock_close_pane(editor.dock, "assets"); // the window under the pointer goes away
+        frame_all(*editor.ui);
+        dock_select(editor.dock, "scene"); // frees the closed window's layout
+        send_mouse_up(*editor.ui);
+        frame_all(*editor.ui);
+
+        expect_equal(window_count(*editor.ui), 1);
+        expect(dock_window(editor.dock, "console") == MAIN_WINDOW);
+    } @test
+
+    freeing_the_ui_while_a_tab_is_dragged_releases_everything :: () {
+        editor: Editor;
+
+        start_editor(*editor);
+        defer free(*editor.ui);
+
+        hold_tab(*editor, "Console", 2000, 2000);
+        expect_equal(window_count(*editor.ui), 2);
+    } @test
+
     theme_of :: (ui: *UI_State) -> Theme {
         push_ui(ui);
         defer pop_ui();
