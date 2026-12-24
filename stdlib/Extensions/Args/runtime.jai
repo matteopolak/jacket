@@ -274,7 +274,8 @@ store_value :: (state: *Parse_State, display: string, text: string, dest: *$V, r
             return false;
         }
 
-        if range.present && (number < range.flo || number > range.fhi) {
+        // Written so that NaN, which compares false with everything, is outside every range.
+        if range.present && !(number >= range.flo && number <= range.fhi) {
             fail(state, .OUT_OF_RANGE, display, text, "value `%` for `%` is out of range (%)", text, display, range.text);
             return false;
         }
