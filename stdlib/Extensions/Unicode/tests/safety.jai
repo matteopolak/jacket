@@ -213,3 +213,19 @@ short_characters_are_accepted_as_the_full_decoder_accepts_them :: () {
 a_value_past_the_code_space_has_a_bidi_class :: () {
     for cp: u32.[0x110000, 0x7FFF_FFFF, 0xFFFF_FFFF] assert(bidi_class(cp) == .L);
 } @test
+
+// Every offset, also one inside a character, gives the start of the cluster that holds the byte before it.
+previous_grapheme_takes_any_offset :: () {
+    text := "a\xc3\xa9\xcc\x81\xe2\x82\xac\xf0\x9f\x87\xa6\xf0\x9f\x87\xa7!";
+    starts := int.[0, 1, 5, 8, 16];
+
+    for index: 0..text.count {
+        expected := 0;
+
+        for starts if it < index expected = it;
+
+        start, error := previous_grapheme(text, index);
+
+        assert(error.kind == .NONE && start == expected, "offset % gave %, %", index, start, error.kind);
+    }
+} @test

@@ -128,7 +128,18 @@ previous_grapheme :: (text: string, index: int, options: Unicode_Options = .{}) 
     iter := segments(text, .GRAPHEME, options);
     if iter.error.kind != .NONE return index, iter.error;
 
-    safe := index;
+    // An `index` inside a character stands for the end of that character: the byte before it is part of it.
+    limit := index;
+
+    if index > 0 && index < text.count && (text[index] & 0xC0) == 0x80 {
+        lead := index - 1;
+        while lead > 0 && (text[lead] & 0xC0) == 0x80 && index - lead < 3 lead -= 1;
+
+        _, size, valid := decode(text, lead);
+        if valid && lead + size > index limit = lead + size;
+    }
+
+    safe := limit;
     right: u32;
 
     while safe > 0 {
@@ -140,7 +151,7 @@ previous_grapheme :: (text: string, index: int, options: Unicode_Options = .{}) 
 
         p := property(cp);
 
-        if safe < index {
+        if safe < limit {
             // Assume every context-sensitive joining rule can match; only a certain break is safe.
             maximal := Break_State.{ g = gclass(p), regional = 1, consonant = true, linker = true, zwj_pictographic = gclass(p) == .ZWJ };
             if !grapheme_join(*maximal, right) break;
@@ -151,10 +162,10 @@ previous_grapheme :: (text: string, index: int, options: Unicode_Options = .{}) 
     }
 
     iter.offset = safe;
-    while iter.offset < index {
+    while iter.offset < limit {
         start, end, more := next_segment(*iter);
         if !more return start, iter.error;
-        if end >= index return start, .{};
+        if end >= limit return start, .{};
     }
 
     return 0, iter.error;
