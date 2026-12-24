@@ -37,6 +37,7 @@ Each recipe in `tools/bindings/recipes/` builds a library from its upstream sour
 | `glfw` | glfw/glfw | zlib |
 | `harfbuzz` | harfbuzz/harfbuzz | Old MIT |
 | `imgui` | ocornut/imgui | MIT |
+| `ktx` | KhronosGroup/KTX-Software, with Basis Universal, astc-encoder, dfdutils, zstd and the Vulkan headers | Apache-2.0, with BSD, MIT and public-domain parts |
 | `lua` | lua.org | MIT |
 | `lz4` | lz4/lz4 | BSD 2-Clause |
 | `mimalloc` | microsoft/mimalloc | MIT |

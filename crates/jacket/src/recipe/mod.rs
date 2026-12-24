@@ -102,6 +102,14 @@ const SHIPPED: &[Shipped] = &[
         &[],
     ),
     (
+        "ktx",
+        include_str!("../../../../tools/bindings/recipes/ktx.toml"),
+        &[(
+            "ktx.version-header.patch",
+            include_str!("../../../../tools/bindings/recipes/ktx/ktx.version-header.patch"),
+        )],
+    ),
+    (
         "lua",
         include_str!("../../../../tools/bindings/recipes/lua.toml"),
         &[],

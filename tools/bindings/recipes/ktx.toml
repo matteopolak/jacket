@@ -1,0 +1,202 @@
+# KTX-Software's libktx, reading, writing and transcoding KTX 1 and 2 textures. docs/tools/recipes.md describes the format.
+description = "KTX 1 and 2 textures: load, write, Basis Universal and ASTC compression"
+module = "Ktx"
+default = "4.4.2"
+
+[source]
+repository = "https://github.com/KhronosGroup/KTX-Software"
+tag = "v{version}"
+url = "https://github.com/KhronosGroup/KTX-Software/archive/refs/tags/{tag}.tar.gz"
+root = "KTX-Software-{version}"
+# external/etcdec is under a licence that is not open source; nothing from it is compiled.
+license = [
+    "LICENSE.md",
+    "LICENSES/Apache-2.0.txt",
+    "LICENSES/BSD-1-Clause.txt",
+    "external/basisu/zstd/LICENSE",
+    "external/dfdutils/LICENSE.adoc",
+    "external/astc-encoder/LICENSE.txt",
+]
+notices = [
+    "NOTICE.md",
+    "include/*.h",
+    "lib/*.h",
+    "lib/*.c",
+    "lib/*.cpp",
+    "external/basisu/encoder/*.h",
+    "external/basisu/encoder/*.cpp",
+    "external/basisu/transcoder/*.h",
+    "external/basisu/transcoder/*.cpp",
+    "external/basisu/zstd/zstd.c",
+    "external/dfdutils/*.c",
+    "external/astc-encoder/Source/*.h",
+    "external/astc-encoder/Source/*.cpp",
+]
+patches = ["ktx.version-header.patch"]
+
+[versions]
+"4.4.2" = "9412cb45045a503005acd47d98f9e8b47154634a50b4df21e17a1dfa8971d323"
+
+[sources.vulkan-headers]
+version = "1.4.372"
+url = "https://github.com/KhronosGroup/Vulkan-Headers/archive/refs/tags/v{version}.tar.gz"
+root = "Vulkan-Headers-{version}"
+sha256 = "836b7b577972bbc7b263a0f42471dae3763f73b1c9936c07995abf53daaaa182"
+license = ["LICENSE.md"]
+
+[bindings]
+folder = "include"
+headers = ["ktx.h", "ktxvulkan.h"]
+includes = ["include"]
+# Vulkan's declarations are the `Vulkan` module's.
+system-includes = ["@vulkan-headers/include"]
+forced-includes = ["vulkan/vulkan.h"]
+defines = ["KHRONOS_STATIC"]
+imports = ["Vulkan"]
+library = "libktx"
+# `ktxTexture_Destroy`, `ktxTexture_SetImageFromMemory` and their like are macros.
+function-macros = true
+# The `FILE` that the stdio functions take.
+bind-referenced-types = true
+# Which would bind Vulkan's own again.
+omit-prefixes = ["Vk", "PFN_vk"]
+function-macro-types = [
+    { name = "ktxTexture_Destroy", parameters = ["*ktxTexture"], result = "void" },
+    { name = "ktxTexture_GetImageOffset", parameters = ["*ktxTexture", "u32", "u32", "u32", "*ktx_size_t"], result = "ktx_error_code_e" },
+    { name = "ktxTexture_GetDataSizeUncompressed", parameters = ["*ktxTexture"], result = "ktx_size_t" },
+    { name = "ktxTexture_GetImageSize", parameters = ["*ktxTexture", "u32"], result = "ktx_size_t" },
+    { name = "ktxTexture_GetLevelSize", parameters = ["*ktxTexture", "u32"], result = "ktx_size_t" },
+    { name = "ktxTexture_IterateLevels", parameters = ["*ktxTexture", "PFNKTXITERCB", "*void"], result = "ktx_error_code_e" },
+    { name = "ktxTexture_LoadImageData", parameters = ["*ktxTexture", "*u8", "ktx_size_t"], result = "ktx_error_code_e" },
+    { name = "ktxTexture_NeedsTranscoding", parameters = ["*ktxTexture"], result = "ktx_bool_t" },
+    { name = "ktxTexture_SetImageFromMemory", parameters = ["*ktxTexture", "u32", "u32", "u32", "*u8", "ktx_size_t"], result = "ktx_error_code_e" },
+    { name = "ktxTexture_SetImageFromStdioStream", parameters = ["*ktxTexture", "u32", "u32", "u32", "*FILE", "ktx_size_t"], result = "ktx_error_code_e" },
+    { name = "ktxTexture_WriteToStdioStream", parameters = ["*ktxTexture", "*FILE"], result = "ktx_error_code_e" },
+    { name = "ktxTexture_WriteToNamedFile", parameters = ["*ktxTexture", "*u8"], result = "ktx_error_code_e" },
+    { name = "ktxTexture_WriteToMemory", parameters = ["*ktxTexture", "**u8", "*ktx_size_t"], result = "ktx_error_code_e" },
+    { name = "ktxTexture_WriteToStream", parameters = ["*ktxTexture", "*ktxStream"], result = "ktx_error_code_e" },
+]
+
+[build]
+# Its C++ internals, Basis Universal and zstd stay out of the library's symbols.
+exports = ["ktx"]
+include = [
+    "include",
+    "utils",
+    "external",
+    "external/basisu",
+    "external/basisu/transcoder",
+    "external/basisu/zstd",
+    "external/dfdutils",
+    "other_include",
+]
+# No ETC software decoding: its source is not open source.
+defines = [
+    # Its older copy of Basis Universal has names of its own, so a program can link the basis-universal recipe too.
+    "basisu=ktx_basisu",
+    "basist=ktx_basist",
+    "buminiz=ktx_buminiz",
+    "jpgd=ktx_jpgd",
+    "pv_png=ktx_pv_png",
+    "LIBKTX",
+    "SUPPORT_SOFTWARE_ETC_UNPACK=0",
+    "KTX_FEATURE_KTX1",
+    "KTX_FEATURE_KTX2",
+    "KTX_FEATURE_WRITE",
+    "BASISD_SUPPORT_KTX2=1",
+    "BASISD_SUPPORT_KTX2_ZSTD=0",
+    "BASISD_SUPPORT_FXT1=0",
+    "BASISU_SUPPORT_SSE=0",
+    "BASISU_SUPPORT_OPENCL=0",
+    "LIBKTX_VERSION=v{version}",
+    "LIBKTX_DEFAULT_VERSION=v{version}",
+]
+cxxflags = ["-fexceptions", "-frtti", "-fthreadsafe-statics", "-ffp-contract=off"]
+units = [
+    "lib/astc_codec.cpp",
+    "lib/basis_transcode.cpp",
+    "lib/basis_encode.cpp",
+    "lib/miniz_wrapper.cpp",
+    "lib/checkheader.c",
+    "lib/etcunpack.cxx",
+    "lib/filestream.c",
+    "lib/glformat_str.c",
+    "lib/hashlist.c",
+    "lib/info.c",
+    "lib/memstream.c",
+    "lib/strings.c",
+    "lib/swap.c",
+    "lib/texture.c",
+    "lib/texture1.c",
+    "lib/texture2.c",
+    "lib/vkformat_check.c",
+    "lib/vkformat_check_variant.c",
+    "lib/vkformat_str.c",
+    "lib/vkformat_typesize.c",
+    "lib/writer1.c",
+    "lib/writer2.c",
+    "lib/gl_funcs.c",
+    "lib/glloader.c",
+    "lib/vk_funcs.c",
+    "lib/vkloader.c",
+    "external/dfdutils/createdfd.c",
+    "external/dfdutils/colourspaces.c",
+    "external/dfdutils/interpretdfd.c",
+    "external/dfdutils/printdfd.c",
+    "external/dfdutils/queries.c",
+    "external/dfdutils/vk2dfd.c",
+    "external/basisu/transcoder/basisu_transcoder.cpp",
+    "external/basisu/zstd/zstd.c",
+    "external/basisu/encoder/basisu_backend.cpp",
+    "external/basisu/encoder/basisu_basis_file.cpp",
+    "external/basisu/encoder/basisu_bc7enc.cpp",
+    "external/basisu/encoder/basisu_comp.cpp",
+    "external/basisu/encoder/basisu_enc.cpp",
+    "external/basisu/encoder/basisu_etc.cpp",
+    "external/basisu/encoder/basisu_frontend.cpp",
+    "external/basisu/encoder/basisu_gpu_texture.cpp",
+    "external/basisu/encoder/basisu_kernels_sse.cpp",
+    "external/basisu/encoder/basisu_opencl.cpp",
+    "external/basisu/encoder/basisu_pvrtc1_4.cpp",
+    "external/basisu/encoder/basisu_resample_filters.cpp",
+    "external/basisu/encoder/basisu_resampler.cpp",
+    "external/basisu/encoder/basisu_ssim.cpp",
+    "external/basisu/encoder/basisu_uastc_enc.cpp",
+    "external/basisu/encoder/jpgd.cpp",
+    "external/basisu/encoder/pvpngreader.cpp",
+    "external/astc-encoder/Source/astcenc_averages_and_directions.cpp",
+    "external/astc-encoder/Source/astcenc_block_sizes.cpp",
+    "external/astc-encoder/Source/astcenc_color_quantize.cpp",
+    "external/astc-encoder/Source/astcenc_color_unquantize.cpp",
+    "external/astc-encoder/Source/astcenc_compress_symbolic.cpp",
+    "external/astc-encoder/Source/astcenc_compute_variance.cpp",
+    "external/astc-encoder/Source/astcenc_decompress_symbolic.cpp",
+    "external/astc-encoder/Source/astcenc_diagnostic_trace.cpp",
+    "external/astc-encoder/Source/astcenc_entry.cpp",
+    "external/astc-encoder/Source/astcenc_find_best_partitioning.cpp",
+    "external/astc-encoder/Source/astcenc_ideal_endpoints_and_weights.cpp",
+    "external/astc-encoder/Source/astcenc_image.cpp",
+    "external/astc-encoder/Source/astcenc_integer_sequence.cpp",
+    "external/astc-encoder/Source/astcenc_mathlib.cpp",
+    "external/astc-encoder/Source/astcenc_mathlib_softfloat.cpp",
+    "external/astc-encoder/Source/astcenc_partition_tables.cpp",
+    "external/astc-encoder/Source/astcenc_percentile_tables.cpp",
+    "external/astc-encoder/Source/astcenc_pick_best_endpoint_format.cpp",
+    "external/astc-encoder/Source/astcenc_platform_isa_detection.cpp",
+    "external/astc-encoder/Source/astcenc_quantization.cpp",
+    "external/astc-encoder/Source/astcenc_symbolic_physical.cpp",
+    "external/astc-encoder/Source/astcenc_weight_align.cpp",
+    "external/astc-encoder/Source/astcenc_weight_quant_xfer_tables.cpp",
+]
+
+[build.linux]
+libraries = ["stdc++", "m", "dl", "pthread"]
+
+[build.macos]
+libraries = ["c++"]
+
+# The API is exported from the DLL. The C++ sources use exceptions, which the recipe compiler turns off.
+[build.windows]
+defines = ["KTX_API=__declspec(dllexport)"]
+cxxflags = ["/EHsc", "/GR", "/Zc:threadSafeInit", "/fp:precise"]
+
