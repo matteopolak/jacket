@@ -27,9 +27,10 @@ operator == :: (a: Window_Id, b: Window_Id) -> bool {
 // The window a UI starts with.
 MAIN_WINDOW :: Window_Id.{ 1 };
 
-// What to do when the user closes a window with its OS frame. It returns true to let the window
-// close, or false when the app handled it (for example by docking the window's panes back into the
-// main window and closing it itself). Make one with `close_handler`.
+// What to do when the user closes a window with its OS frame (see `set_close_handler` for the first
+// window). It returns true to let the window close, or false when the app handled it (for example by
+// docking the window's panes back into the main window and closing it itself). Make one with
+// `close_handler`.
 Close_Handler :: struct {
     proc: (data: *void, ui: *UI_State, window: Window_Id) -> bool;
     data: *void;
@@ -215,6 +216,9 @@ open_window :: (ui: *UI_State, options: Window_Options) -> Window_Id {
 // ```
 close :: (ui: *UI_State, window: Window_Id) {
     owner := root_ui(ui);
+
+    if window == MAIN_WINDOW ensure_first_window(owner);
+
     win := find_window(owner, window);
 
     if !win || win.closing return;
@@ -225,6 +229,35 @@ close :: (ui: *UI_State, window: Window_Id) {
     }
 
     win.closing = true;
+}
+
+// Ask `handler` when the user closes a window with its OS frame, in place of the handler it had.
+// For `MAIN_WINDOW` a refusal keeps the app running: keep what would be lost, then call
+// `close(ui, MAIN_WINDOW)`, which does not ask again.
+//
+// - ui: the UI of the first window.
+// - window: an open window; an unknown or closed one does nothing.
+// - handler: from `close_handler`; `.{}` closes without asking.
+//
+// ```jai
+// ui := headless();
+// defer free(*ui);
+// unsaved := true;
+// set_close_handler(*ui, MAIN_WINDOW, close_handler(*unsaved, (unsaved: *bool, ui: *UI_State, window: Window_Id) -> bool {
+//     return !unsaved.*;
+// }));
+// ```
+set_close_handler :: (ui: *UI_State, window: Window_Id, handler: Close_Handler) {
+    owner := root_ui(ui);
+
+    if window == MAIN_WINDOW ensure_first_window(owner);
+
+    win := find_window(owner, window);
+
+    if win {
+        win.on_close = handler;
+        hold_native_close(win);
+    }
 }
 
 // The UI that draws `window`: queue input on it and run its frames. Null for an unknown or closing window.
@@ -786,13 +819,15 @@ window_record :: (ui: *UI_State) -> *UI_Window {
     return ui.window;
 }
 
+// Lets the handler answer before the OS window goes. Only AppKit needs telling.
+hold_native_close :: (win: *UI_Window) {
+    #if OS == .MACOS {
+        if win.on_close.proc && win.native != NO_WINDOW Close_Request.ask_before_close(win.native);
+    }
+}
+
 // The user closed an OS frame: ask the app, then close.
 request_close :: (owner: *UI_State, win: *UI_Window) {
-    if win.ui == owner {
-        owner.quit = true;
-        return;
-    }
-
     if win.on_close.proc && !win.on_close.proc(win.on_close.data, owner, win.id) return;
 
     close(owner, win.id);

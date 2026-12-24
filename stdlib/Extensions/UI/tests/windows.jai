@@ -241,6 +241,34 @@
         expect(ui.quit);
     } @test
 
+    the_first_window_asks_before_the_app_ends :: () {
+        ui := headless();
+
+        defer free(*ui);
+
+        asked := 0;
+        fake := cast(Window_Type) 1001;
+
+        ui.native_window = fake;
+        set_close_handler(*ui, MAIN_WINDOW, close_handler(*asked, (n: *int, owner: *UI_State, window: Window_Id) -> bool {
+            n.* += 1;
+            return n.* > 1;
+        }));
+        frame_all(*ui);
+
+        quit: Event;
+        quit.type = .QUIT;
+        quit.window = fake;
+
+        route_event(*ui, quit);
+        expect_equal(asked, 1);
+        expect(!ui.quit);
+
+        route_event(*ui, quit);
+        expect_equal(asked, 2);
+        expect(ui.quit);
+    } @test
+
     closing_a_window_frees_its_widgets :: () {
         ui := headless();
 

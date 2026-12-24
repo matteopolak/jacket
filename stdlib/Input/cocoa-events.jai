@@ -62,6 +62,7 @@ update_window_events :: () {
 #scope_module
 Cocoa :: #import "internal/window/cocoa";
 Objc_Api :: #import "internal/bindings/objc-api";
+Close_Request :: #import "internal/window/close-request";
 
 mac_custom_cursor := false;
 window_observer: *void;
@@ -105,7 +106,7 @@ install_window_notifications :: () -> bool {
         return false;
     }
 
-    for name: string.["NSWindowDidResizeNotification", "NSWindowDidMoveNotification", "NSWindowDidBecomeKeyNotification", "NSWindowDidResignKeyNotification", "NSWindowWillCloseNotification", "NSWindowDidMiniaturizeNotification", "NSWindowDidDeminiaturizeNotification"] {
+    for name: string.["NSWindowDidResizeNotification", "NSWindowDidMoveNotification", "NSWindowDidBecomeKeyNotification", "NSWindowDidResignKeyNotification", "NSWindowWillCloseNotification", "NSWindowDidMiniaturizeNotification", "NSWindowDidDeminiaturizeNotification", Close_Request.CLOSE_REQUESTED] {
         Objc_Api.NSNotificationCenter.addObserver(center, cast(Objc_Api.id) candidate, Objc_Api.selector("windowNotification:"), cast(*Objc_Api.NSString) Cocoa.native_string(name), null);
     }
 
@@ -166,6 +167,9 @@ process_mac_notification :: (notification: *void) {
         window_minimized = true;
     } else if name == "NSWindowDidDeminiaturizeNotification" {
         window_minimized = false;
+    } else if name == Close_Request.CLOSE_REQUESTED {
+        // The window is still open: the program decides.
+        add_to_frame(*events_this_frame, Event.{ type = .QUIT, window = window });
     } else {
         event: Event;
         event.window = window;

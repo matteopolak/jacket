@@ -24,6 +24,8 @@ main :: () {
 
 `App_Options` also takes `theme`, `fonts`, `frame_limit` and `menus`. A program that opens a window needs wgpu-native, which release archives ship; in a checkout `tools/bindings/fetch_wgpu_native.py` fetches it. To screenshot the gallery, run `jaic examples/ui-gallery/main.jai -interp -- --screenshot out.png`.
 
+Closing the window ends `run_app`. To ask first, give the window a handler with `set_close_handler(ui, MAIN_WINDOW, close_handler(data, proc))` before `run_app`, on a UI you pass it: a `false` keeps the app running, and `close(ui, MAIN_WINDOW)` ends it once the answer is in.
+
 ## Signals and frames
 
 `mount(ui, app, build)` runs `build` once. Each `frame(ui)` then runs queued input, due timers and changed effects, lays out and paints only what changed, and reports whether the display list differs. `run_app` calls it only when `needs_frame` says there's something to do (input, a timer, a changed signal, a resize), so an idle window sleeps.
