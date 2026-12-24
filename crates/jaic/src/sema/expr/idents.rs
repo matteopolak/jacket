@@ -217,6 +217,29 @@ impl Compiler {
     /// The error for `name`, which nothing in `scope` declares. The help for a name that is a
     /// member of an enum is added where the error is reported (`with_name_suggestion`).
     fn unknown_identifier(&self, scope: ScopeId, name: Sym, span: Span) -> Diagnostic {
+        // `x := return;`: a statement's own word, that no declaration took as its name.
+        if matches!(
+            name.as_str(),
+            "if" | "then"
+                | "else"
+                | "case"
+                | "for"
+                | "while"
+                | "break"
+                | "continue"
+                | "return"
+                | "remove"
+                | "defer"
+                | "push_context"
+                | "using"
+        ) {
+            return Diagnostic::new(
+                Code::UnknownIdentifier,
+                span,
+                format!("`{name}` is a keyword, not a value"),
+            );
+        }
+
         let mut error = Diagnostic::new(
             Code::UnknownIdentifier,
             span,
