@@ -190,3 +190,14 @@ fn a_keyword_where_a_value_is_expected() {
         rejected(Code::UnknownIdentifier, "main :: () { x := return; }")
     );
 }
+
+#[test]
+fn a_double_question_mark() {
+    assert_snapshot!(
+        "parse-double-question-mark",
+        rejected(
+            Code::ParseExpectedToken,
+            "main :: () { a: *int; c := a ?? a; }"
+        )
+    );
+}

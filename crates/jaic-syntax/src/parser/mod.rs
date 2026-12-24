@@ -1253,6 +1253,13 @@ impl<'a> Parser<'a> {
         };
 
         let found = *self.tok();
+
+        if found == Tok::Punct(P::Question) && self.at_n(1, P::Question) {
+            return self
+                .error(Code::ParseExpectedToken, "there is no `??` operator")
+                .with_help("write `ifx a then a else b`");
+        }
+
         let error = self.error(
             Code::ParseExpectedToken,
             format!(

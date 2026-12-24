@@ -237,6 +237,11 @@ impl Parser<'_> {
             return Ok(());
         }
 
+        // A `;` before `??` would not help: there is no such operator.
+        if self.at(P::Question) && self.at_n(1, P::Question) {
+            return Err(self.expected("`;`", context));
+        }
+
         let error = self.missing_semicolon(self.expected("`;`", context));
         // While typing, a line missing only its `;` is still a whole statement: keep it, so
         // its names stay navigable, and blame the end of that line rather than the next one.

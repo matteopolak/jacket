@@ -1,0 +1,7 @@
+---
+source: crates/jaic/tests/diagnostic_messages_syntax.rs
+---
+<added string 1>:1:30: error[parse-expected-token]: there is no `??` operator
+    main :: () { a: *int; c := a ?? a; }
+                                 ^
+help: write `ifx a then a else b`
