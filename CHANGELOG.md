@@ -551,6 +551,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - `jacket build` and `run` no longer take `-plug`, `-profile` or metaprogram arguments as `-p`.
 - A test printing a stray start marker no longer crashes `jacket test`.
 - `jacket test` no longer crashes on non-breaking or ideographic spaces in doc examples.
+- `jacket test` no longer hangs on a golden argument whose variable holds its own name.
 
 #### Examples
 

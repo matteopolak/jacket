@@ -414,25 +414,31 @@ fn expand_args(
     let mut expanded = Vec::new();
 
     for arg in args {
-        let mut text = arg.replace("$TEMP", temp).replace("$DIR", dir);
+        let text = arg.replace("$TEMP", temp).replace("$DIR", dir);
+        let mut rest = text.as_str();
+        let mut done = String::new();
 
-        while let Some(start) = text.find("${") {
-            let Some(length) = text[start..].find('}') else {
+        // A value is not read again, so one that holds `${` stays as it is.
+        while let Some(start) = rest.find("${") {
+            let Some(length) = rest[start..].find('}') else {
                 return Err(format!(
                     "the argument `{arg}` has `${{` without a closing `}}`"
                 ));
             };
-            let name = &text[start + 2..start + length];
+            let name = &rest[start + 2..start + length];
             let Some(value) = env(name).filter(|v| !v.is_empty()) else {
                 return Err(format!(
                     "the argument `{arg}` needs the environment variable {name}, which is not set"
                 ));
             };
 
-            text.replace_range(start..=start + length, &value);
+            done.push_str(&rest[..start]);
+            done.push_str(&value);
+            rest = &rest[start + length + 1..];
         }
 
-        expanded.push(text);
+        done.push_str(rest);
+        expanded.push(done);
     }
 
     Ok(expanded)
@@ -967,6 +973,14 @@ pub(super) fn compile_fail(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_variable_holding_its_own_name_is_inserted_once() {
+        let env = |_: &str| Some("${X}".to_string());
+        let expanded = expand_args(&["a-${X}-${Y}".into()], "t", "d", &env).unwrap();
+
+        assert_eq!(expanded, ["a-${X}-${X}"]);
+    }
 
     #[test]
     fn a_compile_fail_test_checks_with_the_plain_layout_whatever_the_environment_says() {
