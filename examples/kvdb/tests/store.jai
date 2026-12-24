@@ -374,19 +374,29 @@ compacting_an_empty_store_gives_an_empty_log :: (t: *Test) {
     expect_equal(log_bytes(path).count, 0);
 } @test
 
-// Ours: a log that cannot be read is not an empty store, which `compact` would then write over it.
-a_log_too_large_to_read_is_an_error_and_is_left_alone :: (t: *Test) {
+// Ours: a log is read a part at a time, so one over 1 GiB is read too: here up to the zeros that follow its records.
+a_log_over_1_gib_is_read_and_left_alone :: (t: *Test) {
     path := log_path(t);
-    log, failure := F.open(path, .REPLACE);
+    store: Store;
+
+    store_open(*store, path);
+    store_put(*store, "k", "v");
+
+    written := store.log_size;
+
+    store_close(*store);
+
+    log, failure := F.open(path, .READ_WRITE);
 
     require(!F.failed(failure));
     require(!F.failed(F.truncate(*log, (1 << 30) + 1)));
     F.close(*log);
 
-    store: Store;
     opened := store_open(*store, path);
 
-    expect_equal(opened.status, Open_Status.IO_ERROR);
+    expect_equal(opened.status, Open_Status.CORRUPT);
+    expect_equal(opened.records, 1);
+    expect_equal(opened.bad_offset, written);
 
     kept, reopened := F.open(path, .READ);
 
@@ -396,6 +406,45 @@ a_log_too_large_to_read_is_an_error_and_is_left_alone :: (t: *Test) {
     size, _ := F.size(*kept);
 
     expect_equal(size, (1 << 30) + 1);
+} @test
+
+// Ours: records that cross the parts a log is read in come back whole, and a torn one after them is cut off.
+a_log_of_many_parts_replays_every_record :: (t: *Test) {
+    path := log_path(t);
+    value := alloc_string(MAX_VALUE_SIZE - 7);
+
+    defer free(value);
+
+    for *value it.* = cast(u8) (it_index % 251);
+
+    store: Store;
+
+    store_open(*store, path);
+
+    for 0..11 require_equal(store_put(*store, tprint("key%", it), value), Write_Status.OK);
+
+    whole := store.log_size;
+
+    store_close(*store);
+
+    log, failure := F.open(path, .READ_WRITE);
+
+    require(!F.failed(failure));
+    require(!F.failed(F.truncate(*log, whole - 1)));
+    F.close(*log);
+
+    opened := store_open(*store, path);
+
+    defer store_close(*store);
+
+    expect_equal(opened.status, Open_Status.RECOVERED);
+    expect_equal(opened.records, 11);
+
+    for 0..10 {
+        kept, found := store_get(*store, tprint("key%", it));
+
+        expect(found && kept == value);
+    }
 } @test
 
 #if OS == .LINUX {

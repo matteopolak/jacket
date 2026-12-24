@@ -73,29 +73,59 @@ store_open :: (store: *Store, path: string) -> Opened {
     store.path = copy_string(path);
 
     opened: Opened;
-    log, read_failure := F.read_text(path);
+    log, open_failure := F.open(path, .READ);
 
     // Only a missing log is an empty store: after any other failure `store_compact` would write
     // that emptiness over it.
-    if F.failed(read_failure) {
-        if read_failure.error != .NOT_FOUND {
-            opened.status = .IO_ERROR;
-            store_close(store);
+    if F.failed(open_failure) && open_failure.error != .NOT_FOUND {
+        opened.status = .IO_ERROR;
+        store_close(store);
 
-            return opened;
-        }
-
-        log = "";
+        return opened;
     }
 
-    defer free(log);
+    defer F.close(*log);
 
+    // The log is read a part at a time, so its size does not matter. A part holds `count` bytes
+    // of the file from `start` on, and `at` is the next record in it. It is filled again while a
+    // whole record might not fit in what is left of it, so only the last part ends in a torn one.
+    part := alloc_string(PART_SIZE);
+
+    defer free(part);
+
+    start := 0;
+    count := 0;
     at := 0;
+    ended := F.failed(open_failure);
     status := Decode_Status.OK;
     record: Record;
 
-    while at < log.count {
-        record, status = decode_record(log, at);
+    while true {
+        if !ended && count - at < LARGEST_RECORD {
+            // A part is several records long, so what is kept does not overlap where it goes.
+            memcpy(part.data, part.data + at, count - at);
+            start += at;
+            count -= at;
+            at = 0;
+
+            while !ended && count < part.count {
+                got, read_failure := F.read(*log, .{ part.count - count, part.data + count });
+
+                if F.failed(read_failure) {
+                    opened.status = .IO_ERROR;
+                    store_close(store);
+
+                    return opened;
+                }
+
+                ended = got == 0;
+                count += got;
+            }
+        }
+
+        if at >= count break;
+
+        record, status = decode_record(slice(part, 0, count), at);
 
         if status != .OK break;
 
@@ -106,13 +136,14 @@ store_open :: (store: *Store, path: string) -> Opened {
 
     opened.records = store.log_records;
 
-    torn := status == .TORN || (status == .BAD_CHECKSUM && at + record.size == log.count);
+    rest := slice(part, 0, count);
+    torn := status == .TORN || (status == .BAD_CHECKSUM && ended && at + record.size == count);
 
-    if torn && record_follows(log, at) torn = false;
+    if torn && record_follows(rest, at) torn = false;
 
     if status != .OK && !torn {
         opened.status = .CORRUPT;
-        opened.bad_offset = at;
+        opened.bad_offset = start + at;
         store_close(store);
 
         return opened;
@@ -120,9 +151,9 @@ store_open :: (store: *Store, path: string) -> Opened {
 
     if torn {
         opened.status = .RECOVERED;
-        opened.dropped_bytes = log.count - at;
+        opened.dropped_bytes = count - at;
 
-        if !cut_log(path, at) {
+        if !cut_log(path, start + at) {
             opened.status = .IO_ERROR;
             store_close(store);
 
@@ -130,7 +161,7 @@ store_open :: (store: *Store, path: string) -> Opened {
         }
     }
 
-    store.log_size = at;
+    store.log_size = start + at;
 
     if !open_log(store) {
         opened.status = .IO_ERROR;
@@ -258,6 +289,10 @@ store_compact :: (store: *Store) -> Compaction {
 }
 
 #scope_file
+
+LARGEST_RECORD :: HEADER_SIZE + MAX_KEY_SIZE + MAX_VALUE_SIZE;
+// How much of the log `store_open` holds at a time.
+PART_SIZE :: 4 * LARGEST_RECORD;
 
 // The folder `path` is in, for syncing a rename: "." for a bare file name.
 containing_folder :: (path: string) -> string {
