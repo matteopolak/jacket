@@ -33,10 +33,7 @@ Text_Edit :: struct {
     caret_rect: UI_Rect; // where the caret was last painted, in window points: anchor a popup to it; zero until painted
     caret_time: float64; // the last time the caret moved, so it is solid while moving
     marks: [..] Text_Mark; // ranges drawn with a background or an underline: see `set_marks`
-    wide_version: int = -1; // the buffer version, font and size `wide_width` was measured for
-    wide_font: Font_Id;
-    wide_size: float;
-    wide_width: float; // the width of the longest line
+    widths: *Line_Widths; // the width of each line, for the horizontal scroll range; null until one was needed
     scope: *Scope; // owns the signals below; made when a widget or a reader first watches this edit
     revision: *Signal(int); // bumped by every change; null until watched
     caret: *Signal(int);
@@ -127,6 +124,8 @@ Editor_Options :: struct {
 // free(*edit);
 // ```
 free :: (edit: *Text_Edit) {
+    drop_line_widths(edit);
+
     if edit.source {
         stop_watching(text_buffer(edit), edit);
     } else {
@@ -1366,11 +1365,11 @@ text_range_rect :: (ui: *UI_State, node: *Node, start: int, end: int) -> UI_Rect
 
 // Point `view` at the text `root` owns.
 move_view :: (view: *Text_Edit, root: *Text_Edit) {
+    drop_line_widths(view);
     view.source = root;
     view.cursor = character_start(*root.buffer, view.cursor);
     view.anchor = character_start(*root.buffer, view.anchor);
     view.goal_x = -1;
-    view.wide_version = -1; // the versions of two texts say nothing about each other
 
     watch_changes(*root.buffer, view, text_changed);
 }
@@ -1391,6 +1390,7 @@ detach_views :: (owner: *Text_Edit) {
 
         view := cast(*Text_Edit) it.data;
 
+        drop_line_widths(view);
         view.source = null;
         view.cursor = 0;
         view.anchor = 0;
@@ -1555,37 +1555,171 @@ editor_inner :: (ui: *UI_State, data: *Editor_Data, node: *Node) -> inner: UI_Re
     return inner, editor_gutter(ui, data.edit, data.options, style);
 }
 
-// The width of the longest line of `edit` in `style`, measured again only when the text or the font changed.
-editor_text_width :: (ui: *UI_State, edit: *Text_Edit, style: Text_Style) -> float {
-    if edit.wide_version == text_buffer(edit).version && edit.wide_font == style.font && abs(edit.wide_size - style.size) < 0.001 return edit.wide_width;
-
-    widest := 0;
-    index := 0;
-
-    lines := line_count(text_buffer(edit));
-
-    for line: 0..lines - 1 {
-        // From the line starts alone: looking for a line's end searches the buffer's pieces, once per line of the file.
-        next := ifx line + 1 < lines then line_start(text_buffer(edit), line + 1) else text_buffer(edit).length;
-        length := next - line_start(text_buffer(edit), line);
-
-        if length > widest {
-            widest = length;
-            index = line;
-        }
-    }
-
-    edit.wide_version = text_buffer(edit).version;
-    edit.wide_font = style.font;
-    edit.wide_size = style.size;
-    edit.wide_width = ifx widest > 0 then text_width(*ui.text, line_text(text_buffer(edit), index), style) else 0.0;
-
-    return edit.wide_width;
+// The width of one line of an editor's text.
+Line_Width :: struct {
+    width: float = -1; // -1 until measured
+    shaped: bool; // `width` is the shaped line's; otherwise the sum of its characters' advances
 }
 
-// The size of everything an editor scrolls through: the width of the gutter and the longest line, and the height of all lines.
-editor_content :: (ui: *UI_State, edit: *Text_Edit, gutter: float, style: Text_Style, metrics: Font_Metrics) -> width: float, height: float {
-    return gutter + editor_text_width(ui, edit, style) + SCROLL_MARGIN, line_count(text_buffer(edit)) * metrics.line_height;
+// The widths of the lines of one edit's text, kept in step with the text so that typing measures only the changed line.
+// It has its own block, which a text's watcher list can point at however the `Text_Edit` is moved.
+Line_Widths :: struct {
+    buffer: *Text_Buffer;
+    lines: [..] Line_Width;
+    font: Font_Id;
+    size: float;
+    widest: float;
+    unmeasured: bool; // some line has no width
+    stale: bool; // `widest` is to be found again
+}
+
+line_widths_changed :: (data: *void, offset: int, removed: int, inserted: int) {
+    cache := cast(*Line_Widths) data;
+    first := line_of_offset(cache.buffer, offset);
+    now := line_of_offset(cache.buffer, offset + inserted) - first + 1;
+    was := now - (line_count(cache.buffer) - cache.lines.count);
+    count := cache.lines.count - was + now;
+
+    // Move the lines after the change to where they are now.
+    if now > was {
+        array_resize(*cache.lines, count);
+
+        for < first + now..count - 1 cache.lines[it] = cache.lines[it - now + was];
+    } else if now < was {
+        for first + now..count - 1 cache.lines[it] = cache.lines[it + was - now];
+
+        cache.lines.count = count;
+    }
+
+    for first..first + now - 1 cache.lines[it] = .{};
+
+    cache.unmeasured = true;
+    cache.stale = true;
+}
+
+drop_line_widths :: (edit: *Text_Edit) {
+    if !edit.widths return;
+
+    stop_watching(text_buffer(edit), edit.widths);
+    array_free(edit.widths.lines);
+    free(edit.widths);
+    edit.widths = null;
+}
+
+// Give each line without a width the sum of its characters' advances: close to the shaped width, and much cheaper for
+// the lines that are never shown.
+estimate_line_widths :: (ui: *UI_State, cache: *Line_Widths, style: Text_Style) {
+    first := -1;
+    last := -1;
+
+    for cache.lines {
+        if it.width >= 0 continue;
+        if first < 0 first = it_index;
+
+        last = it_index;
+    }
+
+    cache.unmeasured = false;
+
+    if first < 0 return;
+
+    ascii: [128] float;
+
+    for *ascii it.* = -1;
+
+    // One copy of the whole stretch: fetching it line by line searches the buffer's pieces once per line.
+    start := line_start(cache.buffer, first);
+    text := text_range(cache.buffer, start, line_end(cache.buffer, last));
+    at := 0;
+
+    for line: first..last {
+        next := ifx line < last then line_start(cache.buffer, line + 1) - start else text.count;
+
+        if cache.lines[line].width < 0 {
+            width := 0.0;
+            i := at;
+
+            while i < next {
+                code: u32 = text[i];
+                size := 1;
+
+                if code >= 128 code, size = decode_at(text, i);
+
+                i += size;
+
+                if code == #char "\n" || code == #char "\r" continue;
+
+                if code < 128 {
+                    if ascii[code] < 0 ascii[code] = glyph_advance(*ui.text, code, style);
+
+                    width += ascii[code];
+                } else {
+                    width += glyph_advance(*ui.text, code, style);
+                }
+            }
+
+            cache.lines[line].width = width;
+        }
+
+        at = next;
+    }
+}
+
+// The width of the widest line of `edit` in `style`. Lines `first` to `last`, the ones on show, are measured as they
+// are drawn; the others by their characters' advances, once until they change.
+editor_text_width :: (ui: *UI_State, edit: *Text_Edit, style: Text_Style, first: int, last: int) -> float {
+    buffer := text_buffer(edit);
+    cache := edit.widths;
+
+    if !cache {
+        cache = New(Line_Widths);
+        cache.buffer = buffer;
+        edit.widths = cache;
+        watch_changes(buffer, cache, line_widths_changed);
+    }
+
+    if cache.lines.count != line_count(buffer) || cache.font != style.font || abs(cache.size - style.size) >= 0.001 {
+        cache.font = style.font;
+        cache.size = style.size;
+        array_reset_keeping_memory(*cache.lines);
+        array_resize(*cache.lines, line_count(buffer));
+
+        for *cache.lines it.* = .{};
+
+        cache.unmeasured = true;
+        cache.stale = true;
+    }
+
+    if cache.unmeasured estimate_line_widths(ui, cache, style);
+
+    for line: max(first, 0)..min(last, cache.lines.count - 1) {
+        entry := *cache.lines[line];
+
+        if entry.shaped continue;
+
+        entry.width = text_width(*ui.text, line_text(buffer, line), style);
+        entry.shaped = true;
+        cache.stale = true;
+    }
+
+    if cache.stale {
+        cache.widest = 0;
+
+        for cache.lines cache.widest = max(cache.widest, it.width);
+
+        cache.stale = false;
+    }
+
+    return cache.widest;
+}
+
+// The size of everything an editor scrolls through, in a view `view_height` high: the width of the gutter and the widest
+// line, and the height of all lines.
+editor_content :: (ui: *UI_State, edit: *Text_Edit, gutter: float, style: Text_Style, metrics: Font_Metrics, view_height: float) -> width: float, height: float {
+    first := cast(int) (edit.scroll_y / metrics.line_height);
+    last := cast(int) ((edit.scroll_y + view_height) / metrics.line_height);
+
+    return gutter + editor_text_width(ui, edit, style, first, last) + SCROLL_MARGIN, line_count(text_buffer(edit)) * metrics.line_height;
 }
 
 // The two scrollbars of an editor over `inner`, the vertical one first. The vertical bar leaves the corner free when the
@@ -1608,7 +1742,7 @@ editor_bar_input :: (ui: *UI_State, data: *Editor_Data, event: Input_Event, inne
     // character typed.
     if event.kind != .MOUSE_DOWN && event.kind != .MOUSE_MOVE && event.kind != .MOUSE_UP return false;
 
-    content_w, content_h := editor_content(ui, edit, gutter, style, metrics);
+    content_w, content_h := editor_content(ui, edit, gutter, style, metrics, inner.h);
     vertical, horizontal := editor_bar_rects(data, inner, content_w, content_h);
     x := ui.input.mouse_x;
     y := ui.input.mouse_y;
@@ -1663,7 +1797,7 @@ editor_bar_input :: (ui: *UI_State, data: *Editor_Data, event: Input_Event, inne
 // Draws the scrollbars over the text, and a tick on the vertical one for each diagnostic.
 editor_draw_bars :: (ui: *UI_State, data: *Editor_Data, node: *Node, inner: UI_Rect, gutter: float, style: Text_Style, metrics: Font_Metrics) {
     edit := data.edit;
-    content_w, content_h := editor_content(ui, edit, gutter, style, metrics);
+    content_w, content_h := editor_content(ui, edit, gutter, style, metrics, inner.h);
     hovered := interaction_of(node).hovered;
     offsets := float.[edit.scroll_y, edit.scroll_x];
 
@@ -1777,7 +1911,7 @@ editor_input :: (raw: *void, ui: *UI_State, node: *Node, event: Input_Event) {
             edit.dragging = false;
         case .SCROLL;
             if !data.field {
-                content_w, content_h := editor_content(ui, edit, gutter, style, metrics);
+                content_w, content_h := editor_content(ui, edit, gutter, style, metrics, inner.h);
 
                 edit.scroll_y = clamp(edit.scroll_y + event.dy, 0, max(content_h - inner.h, 0));
                 edit.scroll_x = clamp(edit.scroll_x + event.dx, 0, max(content_w - inner.w, 0));
