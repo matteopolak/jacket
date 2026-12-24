@@ -235,7 +235,7 @@ fn is_private(module: &str) -> bool {
 
 /// Whether the file has a procedure with a `@bench` note.
 fn holds_bench(source: &Path) -> bool {
-    std::fs::read_to_string(source).is_ok_and(|text| notes_in(&text).1)
+    std::fs::read(source).is_ok_and(|bytes| notes_in(&String::from_utf8_lossy(&bytes)).1)
 }
 
 /// The files below `dir` that hold a `@test` or `@bench` outside `tests/` and `benches/`, each
@@ -260,7 +260,11 @@ fn files_with_notes(dir: &Path, project: &Path, ignore: &[PathPattern]) -> Vec<(
     files
         .into_iter()
         .filter_map(|file| {
-            let (test, bench) = notes_in(&std::fs::read_to_string(&file).ok()?);
+            // A file that cannot be read is kept: building it says why.
+            let (test, bench) = match std::fs::read(&file) {
+                Ok(bytes) => notes_in(&String::from_utf8_lossy(&bytes)),
+                Err(_) => (true, false),
+            };
 
             (test || bench).then_some((file, bench))
         })
@@ -580,6 +584,16 @@ pub(super) fn roots(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_file_that_is_not_utf8_still_has_its_tests_found() {
+        let dir = test_support::TempDir::new("discover-latin1");
+
+        std::fs::write(dir.join("a.jai"), b"// caf\xe9\nf :: () {} @test\n").unwrap();
+        let found = files_with_notes(dir.path(), dir.path(), &[]);
+
+        assert_eq!(found, [(dir.join("a.jai"), false)]);
+    }
 
     #[test]
     fn a_path_that_leaves_the_project_is_refused() {

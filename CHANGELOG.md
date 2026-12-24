@@ -552,6 +552,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - A test printing a stray start marker no longer crashes `jacket test`.
 - `jacket test` no longer crashes on non-breaking or ideographic spaces in doc examples.
 - `jacket test` no longer hangs on a golden argument whose variable holds its own name.
+- `jacket test` finds tests in files that are not UTF-8 or cannot be read.
 
 #### Examples
 
