@@ -146,12 +146,10 @@ literal_search :: (engine: *Engine, text: string, start: int) -> found: bool, st
     d := *engine.forward;
     // Without looks, every side has the same start state and the same skip.
     index := START_INDEX(CONTEXT_EDGE, false);
-    skip := *d.skips[index];
 
-    if !skip.computed {
-        if dfa_start(d, CONTEXT_EDGE, false) == UNKNOWN return false, -1, -1;
-        skip = dfa_skip(d, index);
-    }
+    if dfa_start(d, CONTEXT_EDGE, false) == UNKNOWN return false, -1, -1;
+
+    skip := dfa_skip(d, index);
 
     if skip.state == UNKNOWN || skip.kind == .REQUIRED return false, -1, -1;
 

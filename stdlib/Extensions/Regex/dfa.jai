@@ -221,17 +221,26 @@ context_of :: inline (b: u8) -> int {
 }
 
 // The start state for the byte context `side` and anchoring, built on first use.
-dfa_start :: (d: *Dfa, side: int, anchored: bool) -> u32 {
+dfa_start :: inline (d: *Dfa, side: int, anchored: bool) -> u32 {
     index := START_INDEX(side, anchored);
     s := d.starts[index];
 
+    // Every search asks, so the state that is already there costs no call.
     if s != UNKNOWN || !d.program return s;
+
+    return dfa_build_start(d, side, anchored);
+}
+
+// Builds a start state of a lazy DFA.
+dfa_build_start :: (d: *Dfa, side: int, anchored: bool) -> u32 {
+    index := START_INDEX(side, anchored);
 
     push_allocator(d.allocator);
 
     d.next.count = 0;
     array_add(*d.next, ifx anchored then d.program.start else d.program.start_unanchored);
-    s = state_for(d, side);
+    s := state_for(d, side);
+
     if d.gave_up return UNKNOWN;
 
     d.starts[index] = s;
@@ -439,26 +448,32 @@ dfa_step_character :: (d: *Dfa, s: u32, text: string, at: int) -> u32 {
 }
 
 // The skip for an unanchored start (computing it the first time, in a lazy DFA).
-dfa_skip :: (d: *Dfa, index: int) -> *Skip {
+dfa_skip :: inline (d: *Dfa, index: int) -> *Skip {
     skip := *d.skips[index];
-    if skip.computed || !d.program return skip;
+    if !skip.computed && d.program dfa_analyze_start(d, index);
+    return skip;
+}
+
+// Finds how a lazy DFA's searches can jump along from the start state `index`.
+dfa_analyze_start :: (d: *Dfa, index: int) {
+    skip := *d.skips[index];
 
     // The analysis is as large as the program, many times over: none of it stays in temporary storage.
     auto_release_temp();
 
     skip.computed = true;
     s := d.starts[index];
-    if s == UNKNOWN || s == DEAD || d.reverse return skip;
+    if s == UNKNOWN || s == DEAD || d.reverse return;
 
     for cls: 0..d.stride - 2 {
         if d.rows[s + cast(u32) cls] == UNKNOWN dfa_compute(d, s, cls);
-        if d.gave_up return skip;
+        if d.gave_up return;
     }
 
     // A start state that matches, or leaves on every byte, has nothing to skip.
     stays := false;
     for b: 0..255 if d.rows[s + d.byte_class[b]] == s stays = true;
-    if !stays return skip;
+    if !stays return;
 
     sets: [..][256] bool;
     sets.allocator = temp;
@@ -471,7 +486,7 @@ dfa_skip :: (d: *Dfa, index: int) -> *Skip {
         sets, skip.exact = fingerprint(d.program);
     }
 
-    if !sets.count return skip;
+    if !sets.count return;
 
     // The rarest offset, and the rarest pair of offsets.
     best := -1;
@@ -504,17 +519,17 @@ dfa_skip :: (d: *Dfa, index: int) -> *Skip {
 
     if !use_pair && !use_triple && best_share > SKIP_SHARE_LIMIT {
         skip.exact = false;
-        if d.program.has_looks return skip;
+        if d.program.has_looks return;
 
         required, before, ok := required_bytes(d.program);
-        if !ok return skip;
+        if !ok return;
 
         skip.state = s;
         skip.kind = .REQUIRED;
         skip.set = make_set(required);
         skip.second = make_set(before);
 
-        return skip;
+        return;
     }
 
     skip.state = s;
@@ -533,7 +548,7 @@ dfa_skip :: (d: *Dfa, index: int) -> *Skip {
         skip.second = make_set(sets[triple_b]);
         skip.third = make_set(sets[triple_c]);
 
-        return skip;
+        return;
     }
 
     if use_pair {
@@ -543,7 +558,7 @@ dfa_skip :: (d: *Dfa, index: int) -> *Skip {
         skip.set = make_set(sets[pair_a]);
         skip.second = make_set(sets[pair_b]);
 
-        return skip;
+        return;
     }
 
     skip.offset = best;
@@ -559,8 +574,6 @@ dfa_skip :: (d: *Dfa, index: int) -> *Skip {
         skip.kind = .SET;
         skip.set = Byte_Search.make_byte_set(members);
     }
-
-    return skip;
 }
 
 // The next position at or after `i` where a match could start, or -1.
