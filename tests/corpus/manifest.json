@@ -4453,6 +4453,20 @@
       }
     },
     {
+      "id": "duplicate-default-case",
+      "source": "negative/duplicate-default-case.jai",
+      "sha256": "3bdc82d39d35ef78a7f237b4cf4f2ac2a969bcbae46c6eb01aeef18d0444108d",
+      "suite": "negative",
+      "feature": "a switch has one default case",
+      "kind": "negative",
+      "target": "host",
+      "dependencies": [],
+      "negative": {
+        "check": "Duplicate case.",
+        "code": "duplicate-case"
+      }
+    },
+    {
       "id": "scope-at-runtime",
       "source": "negative/scope-at-runtime.jai",
       "sha256": "d0eb061630017685ecb67b0ad003a00239eec1e8d05f68caa5ed7eefc2d76bba",
