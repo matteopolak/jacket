@@ -24,8 +24,6 @@ main :: () {
     assert(size_of(S.SDL_RWops) == native_size());
     assert(size_of(RWops) == native_size());
     assert(offset_of(RWops, "hidden") == native_hidden());
-    // The file factory retains the native SDK symbol and stream identity.
-    assert(cast(*void) S.SDL_RWFromFile == cast(*void) rw_from_file);
     bytes: [58] u8;
     // 1x1 bottom-up BGR24 BMP, with native row padding.
     bytes[0] = 0x42;

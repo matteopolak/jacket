@@ -6,7 +6,9 @@
 
 #assert OS == .LINUX, "X11 requires its documented native platform";
 
-#load "declarations.jai";
+// The declarations are the recipe's; `jacket dep add x11@<version>` changes their version.
+using Declarations :: #import "Extensions/Bindings/X11";
+
 #load "helpers.jai";
 #load "wrappers.jai";
 

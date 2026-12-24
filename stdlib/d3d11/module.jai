@@ -6,6 +6,7 @@
 
 #module_parameters()(
     // Includes the debug-layer interfaces, their enums and constants.
+    // Sources: [@gothamor/tokimeki-memorial-english-patch, app/src/gui.jai:35], [@rubenbala/uppies, src/main.jai:35], [@jdswebb/jai-ml, main.jai:6]
     INCLUDE_DEBUG_BINDINGS := false
 );
 

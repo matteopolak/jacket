@@ -1,4 +1,4 @@
-// test: skip_on(.ANDROID, .WASM, reason = "needs OpenGL, which has no wasm target")
+// test: skip_on(.ANDROID, .IOS, .WASM, reason = "needs OpenGL, which has no binding for Android, iOS or wasm")
 GL :: #import "GL";
 WT :: #import "Window_Type";
 

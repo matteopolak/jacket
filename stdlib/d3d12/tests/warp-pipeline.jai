@@ -55,15 +55,17 @@ main :: () {
 
     succeeded(D3D12.ID3D12Device_CreateDescriptorHeap(device, *heap_desc, *heap_iid, cast(**void) *heap), "CreateDescriptorHeap");
 
-    start: D3D12.D3D12_CPU_DESCRIPTOR_HANDLE;
-
-    D3D12.ID3D12DescriptorHeap_GetCPUDescriptorHandleForHeapStart(heap, *start);
+    start := D3D12.ID3D12DescriptorHeap_GetCPUDescriptorHandleForHeapStart(heap);
 
     check(start.ptr != 0, "heap start handle is not null");
     check(start.ptr != cast(u64) heap, "heap start handle is not the heap object");
     increment := D3D12.ID3D12Device_GetDescriptorHandleIncrementSize(device, .RTV);
 
     check(increment > 0, "RTV increment size is positive");
+
+    heap_back := D3D12.ID3D12DescriptorHeap_GetDesc(heap);
+
+    check(heap_back.Type == .RTV && heap_back.NumDescriptors == 2 && heap_back.Flags == .NONE, "heap desc round trips");
     print("rtv heap: ok\n");
 
     default_props: D3D12.D3D12_HEAP_PROPERTIES;
@@ -98,9 +100,7 @@ main :: () {
     D3D12.ID3D12Device_CreateRenderTargetView(device, texture, null, second);
     print("rtv created: ok\n");
 
-    back: D3D12.D3D12_RESOURCE_DESC;
-
-    D3D12.ID3D12Resource_GetDesc(texture, *back);
+    back := D3D12.ID3D12Resource_GetDesc(texture);
 
     check(back.Width == 64 && back.Height == 64 && back.Format == .R8G8B8A8_UNORM, "texture desc round trips");
 
@@ -111,6 +111,10 @@ main :: () {
     queue_iid := Guid.guid_from_text(D3D12.ID3D12CommandQueue_UUID);
 
     succeeded(D3D12.ID3D12Device_CreateCommandQueue(device, *queue_desc, *queue_iid, cast(**void) *queue), "CreateCommandQueue");
+
+    queue_back := D3D12.ID3D12CommandQueue_GetDesc(queue);
+
+    check(queue_back.Type == .DIRECT, "queue desc round trips");
 
     allocator: *D3D12.ID3D12CommandAllocator;
     allocator_iid := Guid.guid_from_text(D3D12.ID3D12CommandAllocator_UUID);

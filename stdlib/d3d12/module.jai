@@ -5,6 +5,7 @@
 
 #module_parameters()(
     // Includes the debug-layer interfaces, their enums and constants.
+    // Sources: [@ragnarlodbrok1992/isometric-fantasy-economic, src/graphics/renderer_d3d12.jai:7], [@52hells/d3d12-preview-jai, examples/example.jai:7], [@kevinw/peel-c94c182cff8, src/Program_Parameters_Common.jai:5]
     INCLUDE_DEBUG_BINDINGS := false
 );
 
