@@ -893,11 +893,24 @@ toml_descend_value :: (r: *Toml_Reader, node: *Toml_Value, frame: *Toml_Frame, k
 
     if step == .FINAL_ASSIGN return true;
 
+    return toml_value_header(r, child, decl, step, keys, index, op, nav);
+}
+
+// A header or dotted key that reaches the untyped value `node`, declared as `decl`: `[[x]]` appends
+// a table to the array it makes of the value, and anything else goes into the table (below a
+// `[[x]]` header, the latest element).
+toml_value_header :: (r: *Toml_Reader, node: *Toml_Value, decl: *Toml_Decl, step: Toml_Step, keys: [] string, index: int, op: Toml_Op, nav: int) -> bool {
     if step == .FINAL_ARRAY {
         if decl.child toml_free_frame(decl.child);
 
+        // A field starts out as an empty table.
+        if node.kind != .ARRAY {
+            node.* = .{};
+            node.kind = .ARRAY;
+        }
+
         decl.child = toml_new_frame();
-        array_add(*child.items, toml_new_node(.TABLE, .{ r.statement_at, r.pos }));
+        array_add(*node.items, toml_new_node(.TABLE, .{ r.statement_at, r.pos }));
 
         return true;
     }
@@ -906,12 +919,11 @@ toml_descend_value :: (r: *Toml_Reader, node: *Toml_Value, frame: *Toml_Frame, k
 
     if step == .FINAL_TABLE return true;
 
-    table := child;
+    table := node;
 
-    // Below a `[[x]]` header the keys belong to its latest element.
     if decl.kind == .ARRAY_TABLE {
-        array_add(*r.path, Toml_Path_Part.{ index = child.items.count - 1 });
-        table = child.items[child.items.count - 1];
+        array_add(*r.path, Toml_Path_Part.{ index = node.items.count - 1 });
+        table = node.items[node.items.count - 1];
     }
 
     return toml_descend_value(r, table, decl.child, keys, index + 1, op, nav);

@@ -87,7 +87,8 @@ Table_Shape :: enum u8 {
 }
 
 // How a field takes part in table headers: structs, pointers to structs, and arrays of structs.
-// Reading also lets `[[x]]` headers fill an array of `Toml_Value`; writing keeps those inline.
+// Reading also lets headers reach a `*Toml_Value` and fill an array of `Toml_Value`; writing keeps
+// those inline.
 table_shape :: (info: *Type_Info, reading := false) -> Table_Shape {
     if is_value(info) return .VALUE;
     if is_table_struct(info) return .STRUCT;
@@ -96,7 +97,7 @@ table_shape :: (info: *Type_Info, reading := false) -> Table_Shape {
     if info.type == .POINTER {
         pointee := (cast(*Type_Info_Pointer) info).pointer_to;
 
-        if is_table_struct(pointee) && !is_value(pointee) return .POINTER;
+        if is_table_struct(pointee) && (reading || !is_value(pointee)) return .POINTER;
     }
 
     if info.type == .ARRAY {
@@ -456,6 +457,12 @@ emit_step :: (g: *Gen, place: string, leaf: *Leaf) {
             print(out, "if !% % = New(type_of(%.*));\n", place, place, place);
             table = tprint("%.*", place);
             shape_info = (cast(*Type_Info_Pointer) leaf.info).pointer_to;
+        }
+
+        if is_value(shape_info) {
+            print(out, "return toml_value_header(r, %, decl, step, keys, index, op, nav);\n", address_of(table));
+
+            return;
         }
 
         print(out, "if step == .FINAL_ARRAY return toml_fail(r, .TYPE, \"key is not an array of tables\", r.statement_at);\nif !decl.child decl.child = toml_new_frame();\nif step == .FINAL_TABLE return true;\nreturn toml_descend(r, %, decl.child, keys, index + 1, op, nav%);\n", address_of(table), notes_arg(leaf, shape_info));
