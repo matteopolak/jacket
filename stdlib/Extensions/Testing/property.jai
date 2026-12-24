@@ -297,11 +297,25 @@ Maker :: struct {
     rng: *Rng;
     size: s64;
     custom: [] Custom_Generator;
+    // The structs whose values are being made, innermost first.
+    within: *Struct_Link;
+    // How many more values may go inside another value of their type, over the whole argument.
+    room: *s64;
+}
+
+// A struct inside others, the innermost first.
+Struct_Link :: struct {
+    info: *Type_Info;
+    value: *void;
+    above: *Struct_Link;
 }
 
 check_property :: (t: *Test, slots: [] Property_Arg, invoke: (t: *Test, slots: [] Property_Arg) -> bool, count: s64, generators: [] Custom_Generator) {
+    seen: [..] *Type_Info;
+    seen.allocator = temp;
+
     for slots {
-        problem := unsupported(it.info, generators);
+        problem := unsupported(it.info, generators, *seen);
         if problem {
             report_failure(running_location(), tprint("@property cannot generate an argument of type %: %", type_text(it.info), problem));
             return;
@@ -319,8 +333,13 @@ check_property :: (t: *Test, slots: [] Property_Arg, invoke: (t: *Test, slots: [
         size := 1 + (trial - 1) * (MAX_SIZE - 1) / max(count - 1, 1);
 
         rng.size = size;
-        maker := Maker.{ *rng, size, generators };
-        for slots make_value(*maker, it.info, it.pointer);
+
+        for slots {
+            room := size;
+            maker := Maker.{ rng = *rng, size = size, custom = generators, room = *room };
+
+            make_value(*maker, it.info, it.pointer);
+        }
 
         if holds(t, invoke, slots) {
             set_temporary_storage_mark(mark);
@@ -360,10 +379,11 @@ holds :: (t: *Test, invoke: (t: *Test, slots: [] Property_Arg) -> bool, slots: [
 call_property :: (t: *Test, invoke: (t: *Test, slots: [] Property_Arg) -> bool, slots: [] Property_Arg) -> bool {
     fresh: [..] Property_Arg;
     fresh.allocator = temp;
+    copied: Copied_Structs;
 
     for slots {
         block := talloc(max(it.info.runtime_size, 1));
-        deep_copy(it.info, it.pointer, block);
+        deep_copy(it.info, it.pointer, block, *copied);
         array_add(*fresh, .{ it.info, block });
     }
 
@@ -420,8 +440,9 @@ value_text :: (value: Any) -> string {
     return builder_to_string(*builder,, temp);
 }
 
-// A value on one line, the way it would be written in code: `Point.{x=1, y=2}`, `[1, 2]`.
-write_inline :: (builder: *String_Builder, value: Any) {
+// A value on one line, the way it would be written in code: `Point.{x=1, y=2}`, `[1, 2]`. A pointer
+// back to one of the structs it is in, `within`, is `<cycle>`.
+write_inline :: (builder: *String_Builder, value: Any, within: *Struct_Link = null) {
     inner := underlying(value);
     info := inner.type;
 
@@ -431,6 +452,7 @@ write_inline :: (builder: *String_Builder, value: Any) {
         case .STRUCT;
             print_type_to_builder(builder, info);
             append(builder, ".{");
+            link := Struct_Link.{ info, inner.value_pointer, within };
             first := true;
 
             for readable_members(cast(*Type_Info_Struct) info, inner.value_pointer) {
@@ -438,7 +460,7 @@ write_inline :: (builder: *String_Builder, value: Any) {
 
                 first = false;
                 print_to_builder(builder, "%=", it.name);
-                write_inline(builder, Any.{ it.type, inner.value_pointer + it.offset_in_bytes });
+                write_inline(builder, Any.{ it.type, inner.value_pointer + it.offset_in_bytes }, *link);
             }
 
             append(builder, "}");
@@ -449,7 +471,7 @@ write_inline :: (builder: *String_Builder, value: Any) {
 
             for 0..count - 1 {
                 if it > 0 append(builder, ", ");
-                write_inline(builder, element(element_type, data, it));
+                write_inline(builder, element(element_type, data, it), within);
             }
 
             append(builder, "]");
@@ -459,11 +481,20 @@ write_inline :: (builder: *String_Builder, value: Any) {
 
             if !target {
                 append(builder, "null");
-            } else if pointee && pointee.type != .VOID {
-                append(builder, "*");
-                write_inline(builder, Any.{ pointee, target });
-            } else {
+            } else if !pointee || pointee.type == .VOID {
                 append(builder, "<pointer>");
+            } else {
+                pointed := underlying(Any.{ pointee, target });
+                link := within;
+
+                while link && (link.value != target || link.info != pointed.type) link = link.above;
+
+                if link {
+                    append(builder, "<cycle>");
+                } else {
+                    append(builder, "*");
+                    write_inline(builder, pointed, within);
+                }
             }
         case;
             print_to_builder(builder, "%", inner);
@@ -479,8 +510,9 @@ type_text :: (info: *Type_Info) -> string {
 }
 
 // Why values of the type cannot be made, or nothing. A type with a generator in `custom` can
-// always be made, whatever it holds.
-unsupported :: (info: *Type_Info, custom: [] Custom_Generator) -> string {
+// always be made, whatever it holds. `seen` holds the structs already looked into, since a type can
+// reach itself.
+unsupported :: (info: *Type_Info, custom: [] Custom_Generator, seen: *[..] *Type_Info) -> string {
     for custom if it.info == info return "";
 
     if info.type == {
@@ -494,12 +526,16 @@ unsupported :: (info: *Type_Info, custom: [] Custom_Generator) -> string {
             pointee := (cast(*Type_Info_Pointer) info).pointer_to;
             if !pointee || pointee.type == .VOID return "";
 
-            return unsupported(pointee, custom);
+            return unsupported(pointee, custom, seen);
         case .ARRAY;
-            return unsupported((cast(*Type_Info_Array) info).element_type, custom);
+            return unsupported((cast(*Type_Info_Array) info).element_type, custom, seen);
         case .VARIANT;
-            return unsupported((cast(*Type_Info_Variant) info).variant_of, custom);
+            return unsupported((cast(*Type_Info_Variant) info).variant_of, custom, seen);
         case .STRUCT;
+            if array_find(seen.*, info) return "";
+
+            array_add(seen, info);
+
             s := cast(*Type_Info_Struct) info;
             if is_union(s) && !(s.textual_flags & .UNION_IS_TAGGED) && !is_plain_data(info) {
                 return "a union without a tag does not say which member it holds; give it a @generate procedure";
@@ -507,7 +543,7 @@ unsupported :: (info: *Type_Info, custom: [] Custom_Generator) -> string {
 
             for s.members {
                 if it.flags & .CONSTANT continue;
-                problem := unsupported(it.type, custom);
+                problem := unsupported(it.type, custom, seen);
                 if problem return problem;
             }
 
@@ -524,6 +560,24 @@ custom_for :: (maker: *Maker, info: *Type_Info) -> *Custom_Generator {
     for *maker.custom if it.info == info return it;
 
     return null;
+}
+
+// How many of `count` values of `info` to make here: all, unless they go inside another value of their
+// type. Those take from the argument's `room`, so a type that reaches itself still ends.
+take_room :: (maker: *Maker, info: *Type_Info, count: s64) -> s64 {
+    inner := info;
+    while inner.type == .VARIANT inner = (cast(*Type_Info_Variant) inner).variant_of;
+
+    link := maker.within;
+    while link && link.info != inner link = link.above;
+
+    if !link return count;
+
+    taken := min(count, maker.room.*);
+
+    maker.room.* -= taken;
+
+    return taken;
 }
 
 // Fills `destination` (room for a value of `info`) with a random value.
@@ -556,20 +610,23 @@ make_value :: (maker: *Maker, info: *Type_Info, destination: *void) {
             make_array(maker, cast(*Type_Info_Array) info, destination);
         case .STRUCT;
             s := cast(*Type_Info_Struct) info;
+            link := Struct_Link.{ info, destination, maker.within };
+            inner := maker.*;
+            inner.within = *link;
 
             if is_union(s) {
-                make_union(maker, s, destination);
+                make_union(*inner, s, destination);
             } else {
                 for s.members {
                     if it.flags & .CONSTANT continue;
-                    make_value(maker, it.type, destination + it.offset_in_bytes);
+                    make_value(*inner, it.type, destination + it.offset_in_bytes);
                 }
             }
         case .POINTER;
             pointee := (cast(*Type_Info_Pointer) info).pointer_to;
             target := cast(**void) destination;
 
-            if !pointee || pointee.type == .VOID || rng_chance(rng, 4) {
+            if !pointee || pointee.type == .VOID || rng_chance(rng, 4) || !take_room(maker, pointee, 1) {
                 target.* = null;
             } else {
                 // generated values intentionally live only for the current property trial.
@@ -702,7 +759,7 @@ make_array :: (maker: *Maker, info: *Type_Info_Array, destination: *void) {
         count = info.array_count;
         data = destination;
     } else {
-        count = cast(s64) rng_below(maker.rng, cast(u64) maker.size + 1);
+        count = take_room(maker, element_type, cast(s64) rng_below(maker.rng, cast(u64) maker.size + 1));
         data = talloc(max(count * stride, 1));
     }
 

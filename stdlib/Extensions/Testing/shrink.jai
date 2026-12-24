@@ -44,9 +44,21 @@ shrink :: (t: *Test, invoke: (t: *Test, slots: [] Property_Arg) -> bool, slots: 
     return steps;
 }
 
+// The structs a deep copy has copied so far, so that a pointer back to one leads to its copy.
+Copied_Structs :: struct {
+    slots: [] Copied_Struct; // Open addressing; `source == null` is an empty slot.
+    count: s64;
+}
+
+Copied_Struct :: struct {
+    info: *Type_Info; // A struct and its first member can have the same address.
+    source: *void;
+    copy: *void;
+}
+
 // Copies the value at `source` to `destination` (room for the same type) with its arrays,
 // and what pointers lead to, in new memory.
-deep_copy :: (info: *Type_Info, source: *void, destination: *void) {
+deep_copy :: (info: *Type_Info, source: *void, destination: *void, copied: *Copied_Structs) {
     copy_bytes(destination, source, info.runtime_size);
 
     if info.type == {
@@ -56,7 +68,7 @@ deep_copy :: (info: *Type_Info, source: *void, destination: *void) {
             stride := element_type.runtime_size;
             target := ifx array.array_type == .FIXED then destination else talloc(max(count * stride, 1));
 
-            for 0..count - 1 deep_copy(element_type, data + it * stride, target + it * stride);
+            for 0..count - 1 deep_copy(element_type, data + it * stride, target + it * stride, copied);
 
             if array.array_type == .VIEW {
                 (cast(*[] u8) destination).data = target;
@@ -67,25 +79,62 @@ deep_copy :: (info: *Type_Info, source: *void, destination: *void) {
                 resizable.allocator = temp;
             }
         case .STRUCT;
+            remember_copy(copied, .{ info, source, destination });
+
             for readable_members(cast(*Type_Info_Struct) info, source) {
-                deep_copy(it.type, source + it.offset_in_bytes, destination + it.offset_in_bytes);
+                deep_copy(it.type, source + it.offset_in_bytes, destination + it.offset_in_bytes, copied);
             }
         case .POINTER;
             pointee := (cast(*Type_Info_Pointer) info).pointer_to;
             target := (cast(**void) source).*;
 
             if target && pointee && pointee.type != .VOID {
-                copy := talloc(max(pointee.runtime_size, 1));
-                deep_copy(pointee, target, copy);
+                copy := copy_made(copied, underlying(Any.{ pointee, target }).type, target);
+
+                if !copy {
+                    copy = talloc(max(pointee.runtime_size, 1));
+                    deep_copy(pointee, target, copy, copied);
+                }
+
                 (cast(**void) destination).* = copy;
             }
         case .VARIANT;
-            deep_copy((cast(*Type_Info_Variant) info).variant_of, source, destination);
+            deep_copy((cast(*Type_Info_Variant) info).variant_of, source, destination, copied);
         case; // Other members deliberately do nothing.
     }
 }
 
 #scope_file
+
+// The slot of the struct at `source`, or the empty one it would go in.
+copied_slot :: (slots: [] Copied_Struct, info: *Type_Info, source: *void) -> *Copied_Struct {
+    mask := cast(u64) slots.count - 1;
+    index := hash_pointer(source) & mask;
+
+    while slots[index].source && (slots[index].source != source || slots[index].info != info) index = (index + 1) & mask;
+
+    return *slots[index];
+}
+
+remember_copy :: (copied: *Copied_Structs, entry: Copied_Struct) {
+    if (copied.count + 1) * 2 > copied.slots.count {
+        old := copied.slots;
+
+        copied.slots = NewArray(max(old.count * 2, 16), Copied_Struct,, temp);
+        for old if it.source copied_slot(copied.slots, it.info, it.source).* = it;
+    }
+
+    slot := copied_slot(copied.slots, entry.info, entry.source);
+    if !slot.source copied.count += 1;
+
+    slot.* = entry;
+}
+
+// The copy of the struct at `source`, or null when it has none yet.
+copy_made :: (copied: *Copied_Structs, info: *Type_Info, source: *void) -> *void {
+    if !copied.count return null;
+    return copied_slot(copied.slots, info, source).copy;
+}
 
 Blocks :: [..] *void;
 

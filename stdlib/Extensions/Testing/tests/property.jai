@@ -177,3 +177,112 @@ owned_lists :: (rng: *Rng) -> [] s64 {
 generated_slices_are_not_leaked :: (items: [] s64) {
     expect(items.count < 8);
 } @test @property @generate(owned_lists)
+
+// Types that reach themselves, through a pointer, a list, or another type.
+Prop_Node :: struct {
+    value: s64;
+    next: *Prop_Node;
+}
+
+Prop_Tree :: struct {
+    label: u8;
+    left, right: *Prop_Tree;
+    children: [] Prop_Tree;
+    owner: *Prop_Owner;
+}
+
+Prop_Owner :: struct {
+    trees: [..] *Prop_Tree;
+}
+
+// Enough pointers that without a limit nearly every value would never end.
+Prop_Wide :: struct {
+    edges: [26] *Prop_Wide;
+}
+
+count_trees :: (tree: *Prop_Tree) -> s64 {
+    if !tree return 0;
+
+    total := 1 + count_trees(tree.left) + count_trees(tree.right);
+    for *tree.children total += count_trees(it);
+    if tree.owner for tree.owner.trees total += count_trees(it);
+
+    return total;
+}
+
+count_wide :: (wide: *Prop_Wide) -> s64 {
+    if !wide return 0;
+
+    total := 1;
+    for wide.edges total += count_wide(it);
+
+    return total;
+}
+
+most_seen: s64;
+
+types_that_reach_themselves_are_generated :: (t: *Test) {
+    most_seen = 0;
+    run_property(t, (node: Prop_Node) {
+        length := 1;
+        next := node.next;
+
+        while next {
+            length += 1;
+            next = next.next;
+        }
+
+        most_seen = max(most_seen, length);
+    });
+    expect(most_seen >= 3, "the longest list has % nodes", most_seen);
+
+    most_seen = 0;
+    run_property(t, (tree: Prop_Tree) {
+        most_seen = max(most_seen, count_trees(*tree));
+    });
+    expect(most_seen >= 10 && most_seen <= 1000, "the largest tree has % nodes", most_seen);
+
+    most_seen = 0;
+    run_property(t, (wide: Prop_Wide) {
+        most_seen = max(most_seen, count_wide(*wide));
+    });
+    expect(most_seen >= 10 && most_seen <= 1000, "the largest wide tree has % nodes", most_seen);
+} @test
+
+a_tree_shrinks_to_one_child :: (tree: Prop_Tree) {
+    expect(tree.children.count == 0);
+} @test @property @"should_fail(children=[Prop_Tree.{label=0, left=null, right=null, children=[], owner=null}])"
+
+// A generator may return a value that leads back to itself.
+rings :: (rng: *Rng) -> Prop_Node {
+    first := New(Prop_Node);
+    last := first;
+
+    for 1..rng_range(rng, 1, 5) {
+        node := New(Prop_Node);
+        node.value = it;
+        last.next = node;
+        last = node;
+    }
+
+    last.next = first;
+
+    return first.*;
+}
+
+a_ring_stays_a_ring :: (node: Prop_Node) {
+    start := node.next;
+    next := start.next;
+    steps := 1;
+
+    while next != start && steps < 10 {
+        next = next.next;
+        steps += 1;
+    }
+
+    expect(steps >= 2 && steps <= 6, "back after % steps", steps);
+} @test @property @generate(rings)
+
+a_ring_is_printed_once :: (node: Prop_Node) {
+    expect(node.next == null);
+} @test @property @generate(rings) @should_fail(<cycle>)

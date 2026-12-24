@@ -112,6 +112,15 @@ finish_tracking :: (tracker: *Tracker, test_location: Source_Code_Location, repo
     }
 }
 
+hash_pointer :: (memory: *void) -> u64 {
+    x := cast(u64) memory;
+    x ^= x >> 33;
+    x *= 0xff51afd7ed558ccd;
+    x ^= x >> 33;
+
+    return x;
+}
+
 #scope_file
 
 Strings :: #import "String";
@@ -183,15 +192,6 @@ is_before :: (a: Source_Code_Location, b: Source_Code_Location) -> bool {
     if order return order < 0;
 
     return a.line_number < b.line_number;
-}
-
-hash_pointer :: (memory: *void) -> u64 {
-    x := cast(u64) memory;
-    x ^= x >> 33;
-    x *= 0xff51afd7ed558ccd;
-    x ^= x >> 33;
-
-    return x;
 }
 
 slot_of :: (tracker: *Tracker, memory: *void) -> s64 {

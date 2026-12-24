@@ -471,6 +471,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - UI text editors no longer leave the caret inside a UTF-8 character and corrupt it.
 - Protobuf: `merge_json` and `merge_text` keep working when a child message was decoded on its own.
 - Protobuf: `from_json` and `merge_json` fail with `.MISSING_REQUIRED` when a required field is missing, like `decode`.
+- `@property` takes types that reach themselves, and reports string arguments as they were before the property changed them.
 
 #### Bindings
 
