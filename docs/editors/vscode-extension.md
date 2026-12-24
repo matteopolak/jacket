@@ -14,7 +14,7 @@ Above each `#insert` are *Show generated code (N lines)* and *Open to the side*,
 
 ## Running and testing
 
-*Run File* runs `jacket run` on the open file, and *Build File* and *Check File* run `jaic` on it, each as a task with `jacket.run.arguments` appended. `source.fixAll.jailint` works with `editor.codeActionsOnSave`. The Run button at the top of a `.jai` editor does *Run File*, and its menu has *Debug File* and *Debug Compile-Time Code*. Debugging a built program uses the CodeLLDB extension, while compile-time debugging (`jai-compile-time`) stops at breakpoints in `#run`, metaprograms and build scripts with nothing else installed. Both work without a `launch.json`, on the open file. A file called `build.jai` is treated as a build script, and a file next to one is built through `jacket build`.
+*Run File* runs `jacket run` on the open file, and *Build File* and *Check File* run `jaic` on it, each as a task with `jacket.run.arguments` appended. `source.fixAll.jailint` works with `editor.codeActionsOnSave`. The Run button at the top of a `.jai` editor does *Run File*, and its menu has *Debug File* and *Debug Compile-Time Code*. F5 in a jacket project on Linux or macOS runs [`jacket debug`](../tools/debugging-programs.md). Debugging a file outside a project, or on Windows, uses the CodeLLDB extension. Compile-time debugging (`jai-compile-time`) stops at breakpoints in `#run`, metaprograms and build scripts with nothing else installed. Both work without a `launch.json`, on the open file. A file called `build.jai` is treated as a build script, and a file next to one is built through `jacket build`.
 
 *Run* and *Debug* also appear above the `main` of a file that is a program's entry (not in modules or loaded files, and `jacket.codeLens.run` turns them off). An entry named in `jacket.toml` is built by `jacket`, so the project's settings apply, and a file that a build script adds runs through that script. A file that nothing else builds is run with `jacket run` and debugged with `jaic -O0`.
 
@@ -68,7 +68,7 @@ corepack enable && pnpm install
 pnpm run build           # grammar, schemas, dist/extension.cjs
 pnpm run lint            # oxlint, tsc, generated files up to date
 pnpm test                # unit and grammar tests
-JAILSP=../../target/debug/jailsp JAIFMT=... JAIC=../../target/debug/jaic pnpm run test:e2e
+JAILSP=../../target/debug/jailsp JAIFMT=... JAIC=../../target/debug/jaic JACKET=../../target/debug/jacket pnpm run test:e2e
 pnpm run package         # jacket-vscode-<version>.vsix
 ```
 

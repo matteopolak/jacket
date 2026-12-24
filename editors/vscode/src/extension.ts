@@ -158,6 +158,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<{ clie
     jacket: findJacketTool,
   };
   const compileTimeProvider = new CompileTimeDebugProvider(debugHost);
+  const jaiDebugProvider = new JaiDebugProvider(debugHost);
   const tests = new JacketTests({ log, jacket: findJacketTool });
   const programTools: Tools = {
     compiler: () => {
@@ -209,7 +210,8 @@ export async function activate(context: vscode.ExtensionContext): Promise<{ clie
       }),
     ),
     tests,
-    vscode.debug.registerDebugConfigurationProvider("jai", new JaiDebugProvider(debugHost)),
+    vscode.debug.registerDebugConfigurationProvider("jai", jaiDebugProvider),
+    vscode.debug.registerDebugAdapterDescriptorFactory("jai", jaiDebugProvider),
     vscode.debug.registerDebugConfigurationProvider("jai-compile-time", compileTimeProvider),
     vscode.debug.registerDebugAdapterDescriptorFactory("jai-compile-time", compileTimeProvider),
     followCompileTimeSessions(),

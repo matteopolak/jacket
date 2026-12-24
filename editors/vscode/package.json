@@ -204,7 +204,7 @@
     "debuggers": [
       {
         "type": "jai",
-        "label": "Jai (CodeLLDB)",
+        "label": "Jai",
         "languages": [
           "jai"
         ],
@@ -214,7 +214,7 @@
               "file": {
                 "type": "string",
                 "default": "${file}",
-                "markdownDescription": "The `.jai` file to build with `jaic -O0` and debug."
+                "markdownDescription": "The `.jai` file to debug. In a jacket project on Linux or macOS `jacket debug` builds and debugs it; elsewhere it is built with `jaic -O0` and debugged with CodeLLDB."
               },
               "via": {
                 "type": "string",
@@ -236,7 +236,7 @@
               },
               "program": {
                 "type": "string",
-                "markdownDescription": "Where the executable is written. Defaults to the file's folder, named after the file."
+                "markdownDescription": "Where the executable is written. Defaults to the file's folder, named after the file. Naming it debugs with CodeLLDB."
               },
               "args": {
                 "type": "array",
@@ -249,6 +249,15 @@
               "cwd": {
                 "type": "string",
                 "markdownDescription": "The program's working folder. Defaults to the file's folder."
+              },
+              "bin": {
+                "type": "string",
+                "markdownDescription": "Which program to debug when a `jacket debug` build writes several."
+              },
+              "stopOnEntry": {
+                "type": "boolean",
+                "default": false,
+                "markdownDescription": "Stop before the program's first instruction (`jacket debug`)."
               }
             }
           }
@@ -264,7 +273,7 @@
         "configurationSnippets": [
           {
             "label": "Jai: Debug File",
-            "description": "Build a Jai file with jaic and debug it with CodeLLDB",
+            "description": "Build a Jai program and debug it",
             "body": {
               "type": "jai",
               "request": "launch",
