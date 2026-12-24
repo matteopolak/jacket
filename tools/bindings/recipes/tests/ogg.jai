@@ -14,32 +14,33 @@ main :: () {
     defer ogg_stream_clear(*writer);
 
     file: [..] u8;
+
     defer array_free(file);
 
     append :: (file: *[..] u8, page: *ogg_page) {
-        for 0..page.header_len - 1  array_add(file, page.header[it]);
-        for 0..page.body_len - 1    array_add(file, page.body[it]);
+        for 0..page.header_len - 1 array_add(file, page.header[it]);
+        for 0..page.body_len - 1 array_add(file, page.body[it]);
     }
 
     for n: 0..COUNT - 1 {
         data: [1000] u8;
 
-        for * data  it.* = cast,trunc(u8) (n * 31 + it_index);
+        for *data it.* = cast,trunc(u8) (n * 31 + it_index);
 
         packet: ogg_packet;
-        packet.packet     = data.data;
-        packet.bytes      = xx (n * 100 + 1);
-        packet.b_o_s      = xx ifx n == 0 then 1 else 0;
-        packet.e_o_s      = xx ifx n == COUNT - 1 then 1 else 0;
+        packet.packet = data.data;
+        packet.bytes = xx (n * 100 + 1);
+        packet.b_o_s = xx ifx n == 0 then 1 else 0;
+        packet.e_o_s = xx ifx n == COUNT - 1 then 1 else 0;
         packet.granulepos = n;
-        packet.packetno   = n;
+        packet.packetno = n;
 
         assert(ogg_stream_packetin(*writer, *packet) == 0);
     }
 
     page: ogg_page;
 
-    while ogg_stream_flush(*writer, *page)  append(*file, *page);
+    while ogg_stream_flush(*writer, *page) append(*file, *page);
 
     sync: ogg_sync_state;
 
@@ -67,7 +68,7 @@ main :: () {
         while ogg_stream_packetout(*reader, *packet) == 1 {
             assert(packet.bytes == read * 100 + 1);
 
-            for 0..packet.bytes - 1  assert(packet.packet[it] == cast,trunc(u8) (read * 31 + it));
+            for 0..packet.bytes - 1 assert(packet.packet[it] == cast,trunc(u8) (read * 31 + it));
 
             read += 1;
         }

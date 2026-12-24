@@ -7,7 +7,7 @@ LZ4 :: #import "Extensions/Bindings/LZ4";
 XxHash :: #import "Extensions/Bindings/XxHash";
 
 main :: () {
-    assert(Raylib.ColorToInt(.{1, 2, 3, 4}) == 0x01020304);
+    assert(Raylib.ColorToInt(.{ 1, 2, 3, 4 }) == 0x01020304);
     // Perlin noise is zero where every coordinate is whole.
     assert(Stb.stb_perlin_noise3(1, 2, 3, 0, 0, 0) == 0);
     assert(LZ4.LZ4_versionNumber() > 0);

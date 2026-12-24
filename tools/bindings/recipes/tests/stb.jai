@@ -20,36 +20,39 @@ square_font :: () -> [] u8 {
     head, hhea, hmtx, cmap, loca, glyf: [..] u8;
 
     for 1..54 array_add(*head, 0);
+
     head[18] = 1000 >> 8;
     head[19] = 1000 & 0xff;
 
     for 1..36 array_add(*hhea, 0);
-    hhea[4] = 800 >> 8;                  // ascent
+
+    hhea[4] = 800 >> 8; // ascent
     hhea[5] = 800 & 0xff;
     hhea[6] = cast(u8) (-200 >> 8 & 0xff); // descent
     hhea[7] = cast(u8) (-200 & 0xff);
-    hhea[35] = 2;                        // glyphs with their own advance
+    hhea[35] = 2; // glyphs with their own advance
 
     for 1..2 {
-        put16(*hmtx, 1000);              // advance
-        put16(*hmtx, 100);               // left side bearing
+        put16(*hmtx, 1000); // advance
+        put16(*hmtx, 100); // left side bearing
     }
 
-    put16(*cmap, 0);                     // version
-    put16(*cmap, 1);                     // one encoding:
-    put16(*cmap, 3);                     // Windows,
-    put16(*cmap, 1);                     // Unicode,
-    put32(*cmap, 12);                    // at this offset
-    put16(*cmap, 0);                     // format 0, a byte per character
+    put16(*cmap, 0); // version
+    put16(*cmap, 1); // one encoding:
+    put16(*cmap, 3); // Windows,
+    put16(*cmap, 1); // Unicode,
+    put32(*cmap, 12); // at this offset
+    put16(*cmap, 0); // format 0, a byte per character
     put16(*cmap, 262);
     put16(*cmap, 0);
     for 0..255 array_add(*cmap, 1);
 
-    put16(*glyf, 1);                     // one contour
+    put16(*glyf, 1); // one contour
     for int.[100, 0, 900, 800] put16(*glyf, it);
-    put16(*glyf, 3);                     // its last point
-    put16(*glyf, 0);                     // no instructions
-    for 1..4 array_add(*glyf, 1);        // on the curve, 16-bit steps
+
+    put16(*glyf, 3); // its last point
+    put16(*glyf, 0); // no instructions
+    for 1..4 array_add(*glyf, 1); // on the curve, 16-bit steps
     for int.[100, 800, 0, -800] put16(*glyf, it);
     for int.[0, 0, 800, 0] put16(*glyf, it);
 
@@ -58,27 +61,35 @@ square_font :: () -> [] u8 {
     put16(*loca, 0);
     put16(*loca, glyf.count / 2);
 
-    tables: [..] struct { tag: string; bytes: [] u8; };
-    array_add(*tables, .{"cmap", cmap});
-    array_add(*tables, .{"glyf", glyf});
-    array_add(*tables, .{"head", head});
-    array_add(*tables, .{"hhea", hhea});
-    array_add(*tables, .{"hmtx", hmtx});
-    array_add(*tables, .{"loca", loca});
+    Font_Table :: struct {
+        tag: string;
+        bytes: [] u8;
+    }
+
+    tables := Font_Table.[
+        .{ "cmap", cmap },
+        .{ "glyf", glyf },
+        .{ "head", head },
+        .{ "hhea", hhea },
+        .{ "hmtx", hmtx },
+        .{ "loca", loca },
+    ];
 
     font: [..] u8;
+
     put32(*font, 0x00010000);
     put16(*font, tables.count);
     for 1..3 put16(*font, 0);
 
     offset := 12 + 16 * tables.count;
 
-    for tables {
-        for cast([] u8) it.tag array_add(*font, it);
-        put32(*font, 0);                 // checksum, which stb_truetype does not read
+    for table: tables {
+        for cast([] u8) table.tag array_add(*font, it);
+
+        put32(*font, 0); // checksum, which stb_truetype does not read
         put32(*font, offset);
-        put32(*font, it.bytes.count);
-        offset += it.bytes.count;
+        put32(*font, table.bytes.count);
+        offset += table.bytes.count;
     }
 
     for table: tables {
@@ -91,9 +102,11 @@ square_font :: () -> [] u8 {
 truetype :: () {
     data := square_font();
     font: stbtt_fontinfo;
+
     assert(stbtt_InitFont(*font, data.data, 0) != 0);
 
     advance, bearing: s32;
+
     stbtt_GetCodepointHMetrics(*font, #char "A", *advance, *bearing);
     assert(advance == 1000 && bearing == 100);
 
@@ -101,6 +114,7 @@ truetype :: () {
     scale := stbtt_ScaleForPixelHeight(*font, 100);
     width, height, x, y: s32;
     bitmap := stbtt_GetCodepointBitmap(*font, scale, scale, #char "A", *width, *height, *x, *y);
+
     assert(width == 80 && height == 80, "% by %", width, height);
     assert(x == 10 && y == -80);
     assert(bitmap[40 * 80 + 40] == 255);
@@ -110,11 +124,12 @@ truetype :: () {
 rect_pack :: () {
     nodes: [64] stbrp_node;
     packer: stbrp_context;
+
     stbrp_init_target(*packer, 64, 64, nodes.data, nodes.count);
 
     rects: [4] stbrp_rect;
 
-    for * rects {
+    for *rects {
         it.id = xx it_index;
         it.w = 32;
         it.h = 32;
@@ -149,9 +164,11 @@ dxt :: () {
     }
 
     block: [8] u8;
+
     stb_compress_dxt_block(block.data, pixels.data, 0, STB_DXT_HIGHQUAL);
-    first  := block[0] + 256 * cast(u16) block[1];
+    first := block[0] + 256 * cast(u16) block[1];
     second := block[2] + 256 * cast(u16) block[3];
+
     assert(first == 0xf800 || second == 0xf800, "% %", first, second);
 }
 
@@ -159,6 +176,7 @@ lexer :: () {
     text := "width += 42;";
     storage: [128] u8;
     state: stb_lexer;
+
     // The library parses numbers with `strtod`, so it reads to a zero byte and takes no end.
     stb_c_lexer_init(*state, text.data, null, storage.data, storage.count);
 
@@ -173,6 +191,7 @@ lexer :: () {
 include :: () {
     error: [256] u8;
     result := stb_include_string("a\n#inject\nb\n", "x\n", "", "test", *error);
+
     assert(result != null, "%", to_string(error.data));
     defer stb_include_free(result);
     assert(find_index_from_left(to_string(result), "x\n") > 0);
@@ -184,14 +203,16 @@ wave :: () {
 
     // A saw wave: every sample is within its range and they are not all the same.
     hex: HexWave;
+
     hexwave_create(*hex, 1, 0, 0, 0);
     samples: [256] float32;
+
     hexwave_generate_samples(samples.data, samples.count, *hex, 0.01);
 
     low, high: float32;
 
     for samples {
-        low  = min(low, it);
+        low = min(low, it);
         high = max(high, it);
     }
 

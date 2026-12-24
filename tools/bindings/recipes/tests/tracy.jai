@@ -25,11 +25,12 @@ greet_the_client :: () -> u8 {
 greet_a_port :: () -> u8 {
     for PORT..PORT + 19 {
         peer := socket(AF_INET, .SOCK_STREAM, .TCP);
+
         defer close_and_reset(*peer);
 
         address: sockaddr_in;
         address.sin_family = AF_INET;
-        address.sin_port = htons(xx it);
+        address.sin_port = htons(cast(u16) it);
         set_loopback(*address);
 
         if connect(peer, cast(*sockaddr) *address, size_of(sockaddr_in)) != 0 continue;
@@ -57,7 +58,7 @@ set_loopback :: (address: *sockaddr_in) {
 }
 
 // Tracy keeps a pointer to a zone's record, so it is a global.
-zone_record := ___tracy_source_location_data.{function = "main", file = "tracy.jai", line = 1};
+zone_record := ___tracy_source_location_data.{ function = "main", file = "tracy.jai", line = 1 };
 
 main :: () {
     assert(socket_init());

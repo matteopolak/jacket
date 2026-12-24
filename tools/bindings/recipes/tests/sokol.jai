@@ -29,6 +29,7 @@ fetch :: () {
     assert(write_entire_file("sokol_fetch.txt", CONTENT));
 
     desc: sfetch_desc_t;
+
     sfetch_setup(*desc);
     defer sfetch_shutdown();
 
@@ -36,7 +37,7 @@ fetch :: () {
     request: sfetch_request_t;
     request.path = "sokol_fetch.txt";
     request.callback = on_response;
-    request.buffer = .{buffer.data, buffer.count};
+    request.buffer = .{ buffer.data, buffer.count };
     assert(sfetch_handle_valid(sfetch_send(*request)));
 
     // The file is read on a thread; `sfetch_dowork` runs the callback when it is done.
@@ -54,8 +55,8 @@ shape :: () {
     indices: [1024] u16;
 
     state: sshape_state_t;
-    state.vertices.buffer = .{vertices.data, vertices.count};
-    state.indices.buffer = .{indices.data, size_of(type_of(indices))};
+    state.vertices.buffer = .{ vertices.data, vertices.count };
+    state.indices.buffer = .{ indices.data, size_of(type_of(indices)) };
 
     box: sshape_box_t;
     box.width = 2;
@@ -65,7 +66,9 @@ shape :: () {
     assert(state.valid);
     assert(sshape_element_range(*state).num_elements == 36);
     for 0..35 assert(indices[it] < 24);
+
     corner := cast(*float32) vertices.data;
+
     assert(abs(corner[0]) == 1);
 }
 
@@ -87,6 +90,7 @@ letterbox :: () {
     desc: slbx_letterbox_desc;
     desc.content_aspect_ratio = 1;
     view := slbx_letterbox(1600, 900, *desc);
+
     assert(view.x == 350 && view.y == 0 && view.width == 900 && view.height == 900);
 }
 

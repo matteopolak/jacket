@@ -26,8 +26,10 @@ new_texture :: () -> *ktxTexture2 {
     info.numFaces = 1;
 
     texture: *ktxTexture2;
+
     check(ktxTexture2_Create(*info, .ALLOC_STORAGE, *texture));
     check(ktxTexture_SetImageFromMemory(cast(*ktxTexture) texture, 0, 0, 0, pixels.data, pixels.count));
+
     return texture;
 }
 
@@ -35,20 +37,24 @@ new_texture :: () -> *ktxTexture2 {
 reload :: (texture: *ktxTexture2) -> *ktxTexture2, file_size: ktx_size_t {
     bytes: *u8;
     size: ktx_size_t;
+
     check(ktxTexture_WriteToMemory(cast(*ktxTexture) texture, *bytes, *size));
     ktxTexture2_Destroy(texture);
     assert(memcmp(bytes, "\xABKTX 20\xBB".data, 8) == 0);
 
     loaded: *ktxTexture2;
+
     check(ktxTexture2_CreateFromMemory(bytes, size, .LOAD_IMAGE_DATA_BIT, *loaded));
     assert(loaded.baseWidth == SIDE && loaded.baseHeight == SIDE);
     crt_free(bytes);
+
     return loaded, size;
 }
 
 // Each channel is within `tolerance` of the source.
 compare :: (texture: *ktxTexture2, tolerance: int) {
     offset: ktx_size_t;
+
     check(ktxTexture_GetImageOffset(cast(*ktxTexture) texture, 0, 0, 0, *offset));
     decoded := ktxTexture_GetData(cast(*ktxTexture) texture) + offset;
 
@@ -62,8 +68,8 @@ main :: () {
     for y: 0..SIDE - 1 {
         for x: 0..SIDE - 1 {
             pixel := pixels.data + (y * SIDE + x) * 4;
-            pixel[0] = xx ((x + y) * 8);
-            pixel[1] = xx (255 - (x + y) * 8);
+            pixel[0] = cast(u8) ((x + y) * 8);
+            pixel[1] = cast(u8) (255 - (x + y) * 8);
             pixel[2] = 128;
             pixel[3] = 255;
         }
@@ -71,8 +77,10 @@ main :: () {
 
     // Zstandard is lossless.
     deflated := new_texture();
+
     check(ktxTexture2_DeflateZstd(deflated, 9));
     loaded, size := reload(deflated);
+
     assert(size < pixels.count);
     compare(loaded, 0);
     ktxTexture2_Destroy(loaded);
@@ -85,6 +93,7 @@ main :: () {
     params.threadCount = 1;
     check(ktxTexture2_CompressBasisEx(basis, *params));
     basis_loaded := reload(basis);
+
     assert(ktxTexture2_NeedsTranscoding(basis_loaded));
     check(ktxTexture2_TranscodeBasis(basis_loaded, .TTF_RGBA32, 0));
     compare(basis_loaded, 8);
@@ -92,8 +101,10 @@ main :: () {
 
     // ASTC, in 6x6 blocks of 16 bytes, decoded back to pixels.
     astc := new_texture();
+
     check(ktxTexture2_CompressAstc(astc, 98));
     astc_loaded := reload(astc);
+
     assert(astc_loaded.isCompressed);
     assert(astc_loaded.dataSize == 3 * 3 * 16);
     assert(astc_loaded.vkFormat == cast(u32) VkFormat.ASTC_6x6_UNORM_BLOCK);

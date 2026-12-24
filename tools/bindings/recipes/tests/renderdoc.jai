@@ -21,7 +21,9 @@ end_capture :: (device: RENDERDOC_DevicePointer, window: RENDERDOC_WindowHandle)
     return 1;
 }
 
-number_of_captures :: () -> u32 #c_call { return captures; }
+number_of_captures :: () -> u32 #c_call {
+    return captures;
+}
 
 version :: (major: *s32, minor: *s32, patch: *s32) -> void #c_call {
     major.* = 1;
