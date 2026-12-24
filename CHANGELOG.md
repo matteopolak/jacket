@@ -148,6 +148,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - **Breaking:** `CAMetalLayer`'s `presentsWithTransaction`, `EDRMetadata`, `developerHUDProperties` and `preferredDevice` are procedures of `Metal` that take the layer.
 - `Bindings_Generator` leaves out the comments of Apple SDK headers unless `keep_apple_sdk_comments` is set.
 - Byte-set and regex searches on x86-64 use SSE4.2 or AVX2 when the processor has them.
+- `Extensions/Fuzz` releases what each case allocated and did not free.
 
 #### Tools and editors
 
