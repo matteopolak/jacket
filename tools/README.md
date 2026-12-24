@@ -301,6 +301,7 @@ extension's pinned `@resvg/resvg-js`; `--check` compares the result.
 | `jaic_reduce.py` | Shrink a program on which jaic's backends disagree, keeping the disagreement. | tools |
 | `jaic_sweep.py` | Run jaic over test programs and summarize results. | CI, tools |
 | `jaigen.py` | Random program generator for differential testing (csmith-style). | CI, tools |
+| `jaigen_features.py` | Random programs built from independent feature blocks, for differential testing. | tools |
 
 ## `embedded/`
 

@@ -169,6 +169,10 @@ class SummaryTests(unittest.TestCase):
         self.assertIn("not started before the time budget ended: 2", text)
         self.assertIn("| gen-9 | DISAGREE | interp: exit 0, native: exit 0 | `tools/differential/jaigen.py 9` |", text)
 
+    def test_a_features_case_names_its_own_generator(self):
+        text = diff.summary_markdown(["features:7:1"], ["interp"], [self.entry("features-7", "DISAGREE")], 0)
+        self.assertIn("`tools/differential/jaigen_features.py 7`", text)
+
     def test_a_clean_run_says_so(self):
         text = diff.summary_markdown(["gen:1:1"], ["interp"], [self.entry("gen-1", "agree")], 0)
         self.assertIn("No divergences.", text)

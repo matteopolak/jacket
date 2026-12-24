@@ -4,7 +4,8 @@
 Usage: tools/differential/jaic_diff.py [--backends LIST] [--wasm BUNDLE] SET...
 Sets: corpus (tests/corpus/positive cases with a runtime expectation), stdlib (reviewed positive contracts), regressions (independent compiler/Extensions/ABI/graphics),
 gen:SEED:COUNT (COUNT programs from tools/differential/jaigen.py starting at
-SEED; reproduce one with `tools/differential/jaigen.py SEED`), or file paths.
+SEED; reproduce one with `tools/differential/jaigen.py SEED`), features:SEED:COUNT (the same from
+tools/differential/jaigen_features.py), or file paths.
 
 Backends:
   interp     `jaic -interp`: the interpreter on the host OS
@@ -98,7 +99,10 @@ TARGET_AWARE = re.compile(r"\.WASM\b")
 
 
 class Case:
-    def __init__(self, cid, path, root=None, args=(), skip=None):
+    def __init__(self, cid, path, root=None, args=(), skip=None, must_exit=False):
+        # A generated program with no deliberate trap: stopping with a run-time error everywhere is a
+        # mistake of the generator or of the front end, not agreement.
+        self.must_exit = must_exit
         self.id, self.path = cid, Path(path)
         # Workspace root for the wasm backend: every text file below it is visible to the program.
         self.root = Path(root) if root else self.path.parent
@@ -137,6 +141,17 @@ def cases(name, gen_dir, gen_size=1.0):
             d.mkdir(parents=True, exist_ok=True)
             (d / "main.jai").write_text(jaigen.generate(s, gen_size), encoding="utf-8")
             yield Case(f"gen-{s}", d / "main.jai")
+    elif name.startswith("features:"):
+        _, seed, count = (name.split(":") + ["1"])[:3]
+        import jaigen_features
+        for s in range(int(seed), int(seed) + int(count)):
+            d = gen_dir / f"features-{s}"
+            d.mkdir(parents=True, exist_ok=True)
+            text = jaigen_features.generate(s)
+            (d / "main.jai").write_text(text, encoding="utf-8")
+            # Module "Thread" rejects WebAssembly targets.
+            skip = {b: "no threads on wasm" for b in ["wasm", *WASM_BUILDS]} if '#import "Thread";' in text else None
+            yield Case(f"features-{s}", d / "main.jai", skip=skip, must_exit="run_traps" not in text)
     else:
         p = Path(name).resolve()
         yield Case(p.stem, p)
@@ -328,6 +343,8 @@ def verdict(case, results):
     live = {b: r for b, r in results.items() if r.status != "unsupported"}
     if len(live) < 2:
         return "skip"
+    if case.must_exit and {r.status for r in live.values()} == {"runtime error"}:
+        return "invalid"
     if {r.status for r in live.values()} == {"compile error"}:
         return "invalid"
     with_stderr = all(r.status.startswith("exit") for r in live.values())
@@ -348,6 +365,10 @@ def within_budget(run, deadline):
     return limited
 
 
+# The program that writes each kind of generated case.
+GENERATORS = {"gen": "jaigen.py", "features": "jaigen_features.py"}
+
+
 def summary_markdown(sets, backends, report, not_started):
     """A short Markdown account of a run (for a CI step summary): what ran, and each case that
     disagreed or failed to compile everywhere, with the command that regenerates it."""
@@ -356,7 +377,9 @@ def summary_markdown(sets, backends, report, not_started):
              f"- sets: {' '.join(f'`{x}`' for x in sets)}; backends: {', '.join(backends)}",
              f"- cases run: {len(report)} ({verdicts['agree']} agree, {verdicts['DISAGREE']} disagree, "
              f"{verdicts['invalid']} fail to compile everywhere, {verdicts['skip']} skipped)"]
-    seeds = [int(m.group(1)) for r in report if (m := re.fullmatch(r"gen-(\d+)", r["id"]))]
+    generated = {r["id"]: (GENERATORS[m[1]], int(m[2])) for r in report
+                 if (m := re.fullmatch(r"(gen|features)-(\d+)", r["id"]))}
+    seeds = [seed for _, seed in generated.values()]
     if seeds:
         lines.append(f"- generated seeds run: {min(seeds)} to {max(seeds)}")
     if not_started:
@@ -366,8 +389,8 @@ def summary_markdown(sets, backends, report, not_started):
         lines += ["", "| case | verdict | results | reproduce |", "| --- | --- | --- | --- |"]
         for r in bad:
             results = ", ".join(f"{b}: {x['status']}" for b, x in r["results"].items())
-            seed = re.fullmatch(r"gen-(\d+)", r["id"])
-            how = f"`tools/differential/jaigen.py {seed.group(1)}`" if seed else f"`{r['path']}`"
+            tool, seed = generated.get(r["id"], (None, None))
+            how = f"`tools/differential/{tool} {seed}`" if tool else f"`{r['path']}`"
             lines.append(f"| {r['id']} | {r['verdict']} | {results} | {how} |")
     else:
         lines += ["", "No divergences."]
@@ -461,7 +484,7 @@ def main():
     backends = chosen_backends(a)
     # Some stdlib tests call or link third-party C libraries (rpmalloc, stb_*); the corpus and
     # generated programs need none, so CI does not build them for those.
-    if any(not (s == "corpus" or s.startswith("gen:")) for s in a.sets):
+    if any(not (s == "corpus" or s.startswith(("gen:", "features:"))) for s in a.sets):
         sweep.use_native_libs()
     work = work_dir(a.keep)
     runner = Runner(a.jaic, backends, work, a.wasm, a.timeout, a.memory_limit, a.cache)

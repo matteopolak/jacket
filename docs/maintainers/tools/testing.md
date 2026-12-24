@@ -85,7 +85,7 @@ python3 tools/differential/jaic_diff.py --jaic target/release/jaic --wasm /tmp/w
 python3 tools/differential/jaic_diff.py --jaic target/release/jaic --wasm /tmp/wasm --jobs 3 gen:70000:3000
 ```
 
-Sets: `corpus`, `regressions`, `modules`, a file, or `gen:SEED:COUNT` (programs from `jaigen.py`, deterministic, defined behaviour only). Verdicts are `agree`, `DISAGREE`, `invalid` and `skip`; exit 1 on `DISAGREE` or `invalid`. Stdout must match exactly. A failure is compared as a fact only, not its wording. Run one heavy job at a time, and use seeds no earlier campaign used.
+Sets: `corpus`, `regressions`, `modules`, a file, `gen:SEED:COUNT` (programs from `jaigen.py`, deterministic, defined behaviour only) or `features:SEED:COUNT` (programs from `jaigen_features.py`: structs by value, unions, polymorphs, macros, `Any`, threads and other features in separate blocks; `--only BLOCK` reduces one). A `features` program with no deliberate trap that fails on every backend is `invalid`. Verdicts are `agree`, `DISAGREE`, `invalid` and `skip`; exit 1 on `DISAGREE` or `invalid`. Stdout must match exactly. A failure is compared as a fact only, not its wording. Run one heavy job at a time, and use seeds no earlier campaign used.
 
 - Reduce a split with `jaic_reduce.py prog.jai --jaic ... --wasm ...`.
 - A found case: reduce it, fix the wrong backend, keep the reduced program as a `tests/corpus/positive` case.
