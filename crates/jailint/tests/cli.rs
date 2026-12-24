@@ -601,6 +601,26 @@ fn unit_test_files_of_a_folder_are_compiled_together() {
     assert!(!err.contains("did not compile completely"), "{err}");
 }
 
+#[test]
+fn fix_writes_only_the_fixes_into_unit_test_files_compiled_together() {
+    let dir = TempDir::new("unit-tests-fix");
+    let source = |name: &str, body: &str| {
+        format!(
+            "#import \"Basic\";\n\n{name} :: () {{\n    x := 0;\n    {body}\n    print(\"%\\n\", x);\n}} @test\n"
+        )
+    };
+
+    std::fs::create_dir_all(dir.join("tests")).unwrap();
+    std::fs::write(dir.join("tests/a.jai"), source("first", "x = x + 1;")).unwrap();
+    std::fs::write(dir.join("tests/b.jai"), source("second", "x = x * 3;")).unwrap();
+
+    jailint(dir.path(), &["--fix", "tests"]);
+    let read = |file| std::fs::read_to_string(dir.join(file)).unwrap();
+
+    assert_eq!(read("tests/a.jai"), source("first", "x += 1;"));
+    assert_eq!(read("tests/b.jai"), source("second", "x *= 3;"));
+}
+
 /// What jailint finds in `args` run in `dir`: the findings, then the summary.
 fn findings(dir: &Path, args: &[&str]) -> String {
     let output = Command::new(env!("CARGO_BIN_EXE_jailint"))

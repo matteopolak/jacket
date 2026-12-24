@@ -98,6 +98,7 @@ pub(super) fn lint_root(root: &Program, index: usize, shared: &Shared) -> RootRe
         error,
         stopping,
         host,
+        appended,
     } = compile_root(root, options, (os, cpu), Some(report), canon, caches, false);
     let mut error = error;
     let top_complete = error.is_none();
@@ -261,10 +262,9 @@ pub(super) fn lint_root(root: &Program, index: usize, shared: &Shared) -> RootRe
 
         for (f, path) in &files {
             if owned.contains(path) {
-                texts.insert(
-                    path.to_string_lossy().into_owned(),
-                    compiler.src.sources.get(*f).text.to_string(),
-                );
+                let text = own_text(&compiler, (*f, path), appended.as_ref(), canon);
+
+                texts.insert(path.to_string_lossy().into_owned(), text);
             }
         }
 
@@ -479,6 +479,25 @@ fn compiler_warnings(
     }
 
     lints
+}
+
+/// The text of `file` as it is on disk (or in the overlay), which `--fix` writes back: without
+/// the `#load`s `compile_root` added to a unit test file.
+fn own_text(
+    compiler: &Compiler,
+    (file, path): (jaic::source::FileId, &Path),
+    appended: Option<&(PathBuf, usize)>,
+    canon: &CanonCache,
+) -> String {
+    let mut text = compiler.src.sources.get(file).text.to_string();
+
+    if let Some((entry, len)) = appended
+        && canon.get_or_insert_with(entry, canonical) == canon.get_or_insert_with(path, canonical)
+    {
+        text.truncate(*len);
+    }
+
+    text
 }
 
 /// The text of every Jai file under `dir` that `loaded` does not have, in path order.
