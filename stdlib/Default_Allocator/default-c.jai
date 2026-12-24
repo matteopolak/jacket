@@ -1,4 +1,4 @@
-// The allocator procedure, backed by the C runtime's `malloc`. It handles `.ALLOCATE`, `.RESIZE` and `.FREE`, and returns null when memory runs out.
+// The allocator procedure, backed by the C runtime's `malloc`. It handles `.ALLOCATE`, `.RESIZE` and `.FREE`, and returns null when memory runs out. It has no heaps: `.CREATE_HEAP` fails the program.
 //
 // ```jai
 // memory := cast(*u8) allocator_proc(.ALLOCATE, 8, 0, null, null);
@@ -45,6 +45,12 @@ allocator_proc :: (mode: Allocator_Mode, size: s64, old_size: s64, old_memory: *
     }
 
     if mode == .STARTUP || mode == .SHUTDOWN || mode == .THREAD_START || mode == .THREAD_STOP return null;
+
+    if mode == .CREATE_HEAP {
+        assert_helper("this target's Default_Allocator has no heaps; check get_capabilities for .CREATE_HEAP before create_heap");
+
+        return null;
+    }
 
     // Not `assert`: that is declared under Basic's `ENABLE_ASSERT`, and a program can compute that argument
     // with a `#run` that allocates through this allocator.
