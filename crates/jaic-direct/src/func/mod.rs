@@ -8,4 +8,5 @@ pub(crate) mod layout;
 pub mod locals;
 pub mod lower;
 pub mod nulls;
+pub(crate) mod parts;
 pub mod reference;

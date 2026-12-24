@@ -692,6 +692,36 @@ fn copies_and_fills_of_every_small_size() {
     }));
 }
 
+/// A struct is often copied right after its fields were written, and a load over two stores
+/// waits for both: 12 bytes (three `float32`s) move 4 at a time and 6 (three `u16`s) 2 at a time,
+/// with no 8-byte or overlapping move.
+#[test]
+fn a_short_copy_reads_no_more_than_a_field_at_once() {
+    for (size, load, count) in [(12, "movss", 3), (6, "movzwl", 3)] {
+        let p = main_only(move |b, _| {
+            let src = b.alloca(16, 16);
+            let dst = b.alloca(16, 16);
+
+            b.copy(dst, src, size);
+            let zero = b.iconst(Ty::I64, 0);
+
+            b.ret(vec![zero]);
+        });
+        let linux = Target::new(TargetOs::Linux, TargetCpu::X64);
+        let text = test_support::direct::build(Input::Program(p), linux, Via::TextAsm).unwrap();
+        let text = std::fs::read_to_string(text).unwrap();
+        let loads = |name: &str| {
+            text.lines()
+                .filter_map(|line| line.trim().split_once('\t'))
+                .filter(|(op, rest)| *op == name && !rest.starts_with('%'))
+                .count()
+        };
+
+        assert_eq!(loads(load), count, "{size}: {text}");
+        assert_eq!(loads("movsd"), 0, "{size}: {text}");
+    }
+}
+
 #[test]
 #[cfg_attr(
     not(all(target_os = "linux", target_arch = "x86_64")),
