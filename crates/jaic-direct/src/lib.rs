@@ -300,7 +300,7 @@ pub const CAPABILITIES: Capabilities = Capabilities {
     float128: false,
     x87: false,
     x87_aggregates: true,
-    quad_aggregates: false,
+    quad_aggregates: true,
     // x86-64 compares element by element (`x64/strcmp.rs`); arm64 and wasm refuse them.
     string_compare: true,
     vectors: jaic::ir::VectorOps::None,

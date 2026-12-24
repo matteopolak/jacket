@@ -3,7 +3,7 @@
 // The program says its own name, so that two programs never share saves and renaming the
 // executable loses nothing:
 //
-// ```jai
+// ```jai,skip_on(wasm)
 // Storage :: #import "Extensions/Storage"(NAME = "docs-storage");
 //
 // error := Storage.save("settings.txt", cast([] u8) "volume=7");
@@ -42,7 +42,7 @@
 
 // Why a call failed. `NONE` means it did not.
 //
-// ```jai
+// ```jai,skip_on(wasm)
 // Storage :: #import "Extensions/Storage"(NAME = "docs-storage");
 //
 // _, error := Storage.load("never-saved");
@@ -65,7 +65,7 @@ Storage_Error :: enum u8 {
 
 // Saves `data` under `name`, replacing what was there. A reader never sees half of it.
 //
-// ```jai
+// ```jai,skip_on(wasm)
 // Storage :: #import "Extensions/Storage"(NAME = "docs-storage");
 //
 // assert(Storage.save("saves/slot-1", cast([] u8) "level 3") == .NONE);
@@ -90,7 +90,7 @@ save :: (name: string, data: [] u8) -> Storage_Error #must {
 // The bytes saved under `name`. They use `context.allocator`; free them with `array_free`. The
 // bytes are empty unless the error is `.NONE`.
 //
-// ```jai
+// ```jai,skip_on(wasm)
 // Storage :: #import "Extensions/Storage"(NAME = "docs-storage");
 //
 // bytes, error := Storage.load("never-saved");
@@ -113,7 +113,7 @@ load :: (name: string) -> bytes: [] u8, error: Storage_Error {
 
 // Deletes what is saved under `name`, and the folders that are left empty.
 //
-// ```jai
+// ```jai,skip_on(wasm)
 // Storage :: #import "Extensions/Storage"(NAME = "docs-storage");
 //
 // assert(Storage.save("draft", cast([] u8) "x") == .NONE);
@@ -132,7 +132,7 @@ delete :: (name: string) -> Storage_Error {
 
 // Every saved name, sorted by its bytes. Free the result with [free_names].
 //
-// ```jai
+// ```jai,skip_on(wasm)
 // Storage :: #import "Extensions/Storage"(NAME = "docs-storage-list");
 //
 // assert(Storage.save("b", cast([] u8) "2") == .NONE);

@@ -205,13 +205,13 @@ SYSTEM_PARTS = {
 # Bindings of C libraries whose records follow the width of a pointer or of `size_t`. Each is read for the host (`declarations.jai`),
 # for every Linux CPU (`declarations/linux.jai`) and for WebAssembly's memory (`declarations/wasm.jai`), so the 32-bit
 # targets have layouts of their own.
-LAYOUT_MODULES = {'lz4', 'stb_vorbis', 'pl_mpeg', 'meshoptimizer', 'MojoShader', 'SDL'}
+LAYOUT_MODULES = {'lz4', 'stb_image', 'stb_vorbis', 'pl_mpeg', 'meshoptimizer', 'MojoShader', 'SDL'}
 
 # SDL_config.h would include the configure script's output, which a header pin lacks: the C library headers `SDL_stdinc.h`
 # needs are named here instead. SDL has no WebAssembly build.
 SDL_LINUX_DEFINES = ['-DSDL_config_h_', '-DHAVE_STDINT_H=1', '-DHAVE_STDLIB_H=1', '-DHAVE_STDIO_H=1', '-DHAVE_STRING_H=1']
 
-CPU_MERGED = {'X11', 'Windows', 'Curl', 'freetype', 'harfbuzz', 'stb_image', 'POSIX_macos', 'POSIX_ios', 'POSIX_linux', 'POSIX_android', 'WebGPU', 'ObjC_Runtime', 'SDL_syswm', 'WASI_Libc', 'WASI_Socket_Libc', *SYSTEM_PARTS, *LAYOUT_MODULES}
+CPU_MERGED = {'X11', 'Windows', 'Curl', 'freetype', 'harfbuzz', 'POSIX_macos', 'POSIX_ios', 'POSIX_linux', 'POSIX_android', 'WebGPU', 'ObjC_Runtime', 'SDL_syswm', 'WASI_Libc', 'WASI_Socket_Libc', *SYSTEM_PARTS, *LAYOUT_MODULES}
 CPU_ORDER = ['x64', 'arm64', 'x86', 'arm', 'powerpc64', 's390x', 'wasm32', 'wasm64']
 CPU_FILE = re.compile(r'^(?P<stem>.+)-(?P<cpu>x64|arm64|x86|arm|powerpc64|s390x|wasm32|wasm64)(?P<group>-[a-z0-9_]+)?\.jai$')
 
@@ -374,8 +374,8 @@ LINUX_CPUS = {
 
 # Modules that have a Linux file per CPU like `POSIX_linux`, as the folder of the stdlib each is written to. `X11` has
 # no other file; `Curl`, `freetype`, `Vulkan`, `ImGui` and `nvidia_aftermath` keep `declarations.jai` for the Mac, which only a Mac writes.
-HOST_AND_LINUX = {'Curl', 'freetype', 'stb_image', 'Vulkan', 'ImGui', 'nvidia_aftermath', *LAYOUT_MODULES}
-LINUX_MODULES = {'POSIX_linux': 'POSIX', 'Curl': 'Curl', 'freetype': 'freetype', 'stb_image': 'stb_image', 'Vulkan': 'Vulkan', 'ImGui': 'ImGui',
+HOST_AND_LINUX = {'Curl', 'freetype', 'Vulkan', 'ImGui', 'nvidia_aftermath', *LAYOUT_MODULES}
+LINUX_MODULES = {'POSIX_linux': 'POSIX', 'Curl': 'Curl', 'freetype': 'freetype', 'Vulkan': 'Vulkan', 'ImGui': 'ImGui',
                  'nvidia_aftermath': 'nvidia_aftermath', 'X11': 'X11', **{name: name for name in LAYOUT_MODULES}}
 
 # Modules with a WebAssembly file, `declarations/wasm.jai`, and the library of tools/bindings/sources.json they bind.
@@ -899,8 +899,9 @@ def generate(module, jaic, jaifmt, scratch, system, clang_arguments, aftermath, 
         staged.mkdir(exist_ok=True)
         (staged / 'SDL_syswm.h').write_text((Path(folders[0].split('=', 1)[1]) / 'include/SDL2/SDL_syswm.h').read_text(encoding='utf-8'), encoding='utf-8')
         folders.append(f'sdl_syswm={staged}')
-    if module in ('C_Runtime_Windows', 'Winsock', 'Libc_windows', 'GL_Stdio_windows', 'DirectSound'):
-        folders.append(f'mingw={mingw_header(Path(folders[0].split("=", 1)[1]), scratch)}')
+    pinned = next((folder for folder in folders if folder.startswith('mingw_w64=')), None)
+    if pinned:
+        folders.append(f'mingw={mingw_header(Path(pinned.split("=", 1)[1]), scratch)}')
     if module == 'Windows':
         (CACHE / 'windows-libraries.txt').write_text(windows_libraries(Path(folders[0].split('=', 1)[1])), encoding='utf-8')
         (CACHE / 'windows-optional-arguments.txt').write_text(

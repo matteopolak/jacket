@@ -191,7 +191,7 @@ Json_Index_Stats :: struct {
     reparsed: int; // texts that failed with an index and were parsed again to get the error
 }
 
-// How many documents were indexed and how many were not.
+// How many documents were indexed and how many were not. Texts parsed at compile time are not counted.
 index_stats :: () -> Json_Index_Stats {
     return index_counters;
 }
@@ -450,7 +450,7 @@ from_json :: ($T: Type, text: string, options := Json_Options.{}) -> T, Json_Err
         sparse_before := index_counters.sparse;
         indexed := build_index(text, *index);
 
-        if !indexed && index_counters.sparse == sparse_before index_counters.unindexable += 1;
+        if !indexed && index_counters.sparse == sparse_before count_text(*index_counters.unindexable);
 
         if indexed {
             r: Json_Reader;
@@ -464,13 +464,13 @@ from_json :: ($T: Type, text: string, options := Json_Options.{}) -> T, Json_Err
             result: T;
 
             if decode_document(*r, *result) {
-                index_counters.parsed += 1;
+                count_text(*index_counters.parsed);
 
                 return result, .{};
             }
 
             // The scalar pass below reports the error again; this one's message is not kept.
-            index_counters.reparsed += 1;
+            count_text(*index_counters.reparsed);
         }
     }
 
@@ -658,6 +658,12 @@ json_decode_tagged :: (r: *Json_Reader, out: *$T, $tag_key: string) -> bool {
     #insert -> string {
         return generate_decoder(T, tag_key);
     };
+}
+
+// Adds one to a member of `index_counters`. A `#run` leaves them alone: a variable it changes makes
+// every later `#run` of the build run again instead of being answered from the module cache.
+count_text :: inline (counter: *int) {
+    if !#compile_time counter.* += 1;
 }
 
 free_json_fields :: (value: *$T, defaults: *T) {

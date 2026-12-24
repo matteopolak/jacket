@@ -881,6 +881,12 @@ fn plain_jaic_reads_the_libraries_dep_sync_built() {
 #[test]
 fn a_module_under_a_library_is_pinned_and_built_with_it() {
     let dir = test_support::TempDir::new("nested-binding");
+    // Never this machine's own target, which the help would leave out.
+    let target = if cfg!(target_arch = "aarch64") {
+        "x86_64-unknown-linux-gnu"
+    } else {
+        "aarch64-unknown-linux-gnu"
+    };
     let program = dir.path().join("main.jai");
 
     std::fs::write(
@@ -890,12 +896,7 @@ fn a_module_under_a_library_is_pinned_and_built_with_it() {
     .unwrap();
 
     let output = std::process::Command::new(env!("CARGO_BIN_EXE_jaic"))
-        .args([
-            program.to_str().unwrap(),
-            "-check",
-            "-target",
-            "aarch64-unknown-linux-gnu",
-        ])
+        .args([program.to_str().unwrap(), "-check", "-target", target])
         .env_remove("JACKET_DRIVER")
         .env_remove("JACKET_RECIPES")
         .output()
@@ -903,7 +904,7 @@ fn a_module_under_a_library_is_pinned_and_built_with_it() {
     let said = stderr(&output);
 
     assert!(
-        said.contains("jacket builds LZ4 for aarch64-unknown-linux-gnu"),
+        said.contains(&format!("jacket builds LZ4 for {target}")),
         "{said}"
     );
 

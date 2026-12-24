@@ -346,7 +346,7 @@ A module and its items share a name (`api/Tls.html`, `api/Tls/Thing.html`). Char
 - `prelude/` is a module page too. Every program imports it, so the page says so instead of showing an `#import` line.
 - When the path is itself a module, its id is the folder name, and the modules inside it are `name/sub`.
 
-The library's own folder is passed to `jaic` as `-import_dir`, so its modules can import each other. The nearest `jacket.toml`'s `[project] import_path` follows, as for `jacket build` and `jacket test`. Then come any flags after `--`:
+The library's own folder is passed to `jaic` as `-import_dir`, so its modules can import each other. The nearest `jacket.toml`'s `[project] import-path` follows, as for `jacket build` and `jacket test`. Then come any flags after `--`:
 
 ```sh
 jacket doc lib -- -import_dir vendor

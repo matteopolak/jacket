@@ -176,7 +176,7 @@ pub use self::replace::{EditParse, Refused, Replaced};
 mod recording;
 mod references_out;
 pub use self::references_out::{StdlibReference, references_json_lines};
-mod sketch;
+pub(crate) mod sketch;
 mod span_index;
 pub use self::span_index::Found;
 mod values;

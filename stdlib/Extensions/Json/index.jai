@@ -182,7 +182,7 @@ build_index :: (text: string, index: *[..] u32) -> bool {
         dense := index.count * MIN_BYTES_PER_ENTRY > at;
 
         if (at == DENSE_CHECK_AT && dense) || (at == 32768 && (dense || index.count * 2048 < at)) {
-            index_counters.sparse += 1;
+            count_text(*index_counters.sparse);
 
             return false;
         }

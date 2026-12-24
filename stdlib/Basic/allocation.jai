@@ -224,7 +224,7 @@ New :: ($T: Type, $initialize := true, $initialized := true #deprecated "use ini
     memory := cast(*T) alloc(size_of(T));
 
     assert(memory != null);
-    assert(cast(u64) memory % align_of(T) == 0, "allocator returned storage with insufficient alignment");
+    check_element_alignment(memory, always = true);
     #if initialize && initialized Initialize(memory);
 
     return memory;
@@ -318,3 +318,7 @@ push_allocator :: (proc: Allocator_Proc, data: *void) #expand #no_debug {
     context.allocator = Allocator.{ proc, data };
     `defer context.allocator = previous_allocator;
 }
+
+#scope_module
+
+#import "internal/allocation/element-alignment";

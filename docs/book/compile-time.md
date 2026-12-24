@@ -41,6 +41,8 @@ main :: () {
 
 The second form takes a block with a return type, for when the computation doesn't deserve a name. And `#run` standing on its own at the top level, as with that `print`, does something during the build without producing a value. Compile-time code can call nearly anything, including procedures that read files, so a build can depend on whatever you like, for better or worse.
 
+Each `#run` starts with empty [temporary storage](memory.md). What an earlier one allocated there stays valid until the build ends, but `reset_temporary_storage` and marks only reach what the same `#run` allocated. A `#run` that another one needs while it runs starts with the [context](memory.md) the outer one started with, so a constant is the same whichever code asks for it first.
+
 When you build for another system, a plain `#run` describes that system and can call less. `#run,host` describes and uses your machine instead ([compile-time code in a cross build](other-targets.md#compile-time-code-in-a-cross-build)).
 
 ## `#assert`

@@ -72,7 +72,8 @@ impl Compiler {
         }
 
         self.ty.enum_member_scopes.insert(ty, members_scope);
-        let result = (|| {
+        let mut loose = None;
+        let result: Result<()> = (|| {
             let mut declarations = Vec::new();
 
             self.collect_enum_items(
@@ -100,13 +101,20 @@ impl Compiler {
                 entities.push((name, id));
             }
 
-            self.ty.types.enums[enum_id.0 as usize].members = members.into();
+            loose = self.ty.types.set_enum_members(ty, members.into());
             self.ty.enum_member_entities.insert(enum_id, entities);
-            Ok(ty)
+            Ok(())
         })();
 
         self.ty.enum_member_scopes.remove(&ty);
-        result
+        result?;
+        self.describe_again(ty, lit.span)?;
+
+        if let Some(loose) = loose {
+            self.describe_again(loose, lit.span)?;
+        }
+
+        Ok(ty)
     }
 
     /// The value of a name an enum borrows with `using`: its original member's, once resolved.

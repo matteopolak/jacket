@@ -149,11 +149,8 @@ impl Compiler {
     ) -> Result<()> {
         let mut positional = 0;
         let mut written = vec![false; frame.result_slots.len()];
-        let mut named_so_far = false;
 
         for v in values {
-            named_so_far |= v.name.is_some();
-
             let index = if let Some(n) = v.name {
                 let found = frame
                     .named_results
@@ -178,19 +175,13 @@ impl Compiler {
 
                 return Err(Box::new(self.too_many_returns(&types, values, span)));
             };
-            let addr = match frame.named_results[index] {
-                Some((_, addr)) => addr,
-                // Written by position before any name, straight into what the expansion yields.
-                None if !named_so_far => slot,
-                None => {
-                    return crate::sema::err_help(
-                        Code::ReturnValue,
-                        v.value.span,
-                        "return value has no name to assign",
-                        "name the result in the macro header, such as `-> (a: int, b: int)`",
-                    );
-                }
-            };
+
+            if written[index] {
+                return Err(Box::new(self.written_twice(index, v.value.span)));
+            }
+
+            // A result without a name is written straight into what the expansion yields.
+            let addr = frame.named_results[index].map_or(slot, |(_, addr)| addr);
             let op = self.check_expr(f, scope, &v.value, Some(ty))?;
             let op = self.convert(f, op, ty, &v.value)?;
             let (_, value) = self.rvalue(f, op, v.value.span)?;
@@ -230,13 +221,8 @@ impl Compiler {
         let types = f.return_types.clone();
         let mut positional = 0;
         let mut written = vec![false; types.len()];
-        let mut named_so_far = false;
-        // Results without a name that got a slot of their own for this `return`.
-        let mut unnamed = Vec::new();
 
         for v in values {
-            named_so_far |= v.name.is_some();
-
             let index = if let Some(n) = v.name {
                 names
                     .iter()
@@ -267,33 +253,27 @@ impl Compiler {
             let Some(&ty) = types.get(index) else {
                 return Err(Box::new(self.too_many_returns(&types, values, span)));
             };
-            let addr = match f.named_results[index] {
-                Some(addr) => addr,
-                // Written by position before any name: held where the result is returned from,
-                // as a named result is, until the `return` ends.
-                None if !named_so_far => {
-                    let addr = match f.return_outs[index] {
-                        Some(out) if self.is_memory_type(ty) => out,
-                        _ => {
-                            let size = self.size_of(ty, v.value.span)?;
-                            let align = self.align_of(ty, v.value.span)?;
 
-                            f.b.alloca(size.max(1), align)
-                        }
-                    };
+            if written[index] {
+                return Err(Box::new(self.written_twice(index, v.value.span)));
+            }
 
-                    f.named_results[index] = Some(addr);
-                    unnamed.push(index);
-                    addr
-                }
-                None => {
-                    return crate::sema::err_help(
-                        Code::ReturnValue,
-                        v.value.span,
-                        "return value has no name to assign",
-                        "name the result in the procedure header, such as `-> (a: int, b: int)`",
-                    );
-                }
+            // A result without a name is held where it is returned from, as a named one is.
+            let addr = if let Some(addr) = f.named_results[index] {
+                addr
+            } else {
+                let addr = match f.return_outs[index] {
+                    Some(out) if self.is_memory_type(ty) => out,
+                    _ => {
+                        let size = self.size_of(ty, v.value.span)?;
+                        let align = self.align_of(ty, v.value.span)?;
+
+                        f.b.alloca(size.max(1), align)
+                    }
+                };
+
+                f.named_results[index] = Some(addr);
+                addr
             };
             let op = self.check_expr(f, scope, &v.value, Some(ty))?;
             let op = self.convert(f, op, ty, &v.value)?;
@@ -304,13 +284,16 @@ impl Compiler {
         }
 
         self.require_unnamed_results(&types, &written, |i| f.named_results[i].is_some(), span)?;
-        let result = self.emit_fallthrough_return(f, span);
+        self.emit_fallthrough_return(f, span)
+    }
 
-        for index in unnamed {
-            f.named_results[index] = None;
-        }
-
-        result
+    fn written_twice(&self, index: usize, span: Span) -> Diagnostic {
+        Diagnostic::new(
+            Code::ReturnValue,
+            span,
+            format!("return value {} is given more than once", index + 1),
+        )
+        .with_help("a `return` writes each result once, by its position or by its name")
     }
 
     /// A result without a name has no value but the one a `return` writes for it.
@@ -415,7 +398,12 @@ impl Compiler {
         }
 
         if values.iter().any(|v| v.name.is_some()) {
-            return self.check_named_return(f, scope, values, span);
+            let named = f.named_results.clone();
+            let result = self.check_named_return(f, scope, values, span);
+
+            f.named_results = named;
+
+            return result;
         }
 
         let mut ops: Vec<Operand> = Vec::new();

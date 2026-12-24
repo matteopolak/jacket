@@ -77,6 +77,53 @@ fn a_recipe_that_names_a_missing_file_is_refused_when_it_is_read() {
     }
 }
 
+/// A header must keep the name its library includes it by, which another recipe's file can have too.
+#[test]
+fn a_recipe_with_a_folder_reads_its_files_there() {
+    let recipes = TempDir::new("recipe-folder");
+    let write = |path: &str, text: &str| {
+        let path = recipes.path().join(path);
+
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, text).unwrap();
+    };
+
+    write("config.h", "beside");
+    write("other.c", "beside");
+    write("small/config.h", "own");
+    write("small/notes.txt", "not a recipe's file");
+
+    let own = files_beside(recipes.path(), "small").unwrap();
+    let mut beside = files_beside(recipes.path(), "large").unwrap();
+
+    beside.sort();
+    assert_eq!(own, [("config.h".to_string(), "own".to_string())]);
+    assert_eq!(
+        beside,
+        ["config.h", "other.c"].map(|name| (name.to_string(), "beside".to_string()))
+    );
+}
+
+/// A header beside the recipe is bound when the build writes it out too, and is refused otherwise.
+#[test]
+fn a_bound_header_beside_the_recipe_is_one_of_the_builds() {
+    let text = SMALL.replace("[\"small.h\"]", "[\"small.h\", \"@recipe/more.h\"]");
+    let error = Recipe::parse("small", &text, &[("more.h", "")])
+        .err()
+        .unwrap();
+
+    assert!(
+        error.contains("`@recipe/more.h` is in `bindings.headers` and not in `build.headers`"),
+        "{error}"
+    );
+
+    let text = text.replace("[build]", "[build]\nheaders = [\"more.h\"]");
+    let recipe = Recipe::parse("small", &text, &[("more.h", "")]).unwrap();
+    let resolved = recipe.resolve("1.0", System::Linux).unwrap();
+
+    assert_eq!(resolved.bindings.headers, ["small.h", "@recipe/more.h"]);
+}
+
 /// A linked library whose name is not a Jai identifier still gets a constant with a valid one.
 #[test]
 fn a_linked_library_gets_a_valid_name() {
@@ -427,7 +474,7 @@ fn a_build_never_downloads() {
     let recipe = parse(SMALL).unwrap();
     let tools = Tools::new(dir.path().join("jaibindgen"));
     let error = Cache::new(dir.path().join("cache"))
-        .build(&recipe, "1.0.0", Some("00"), &tools, super::host())
+        .build(&recipe, "1.0.0", Some("00"), &tools, super::host(), &[])
         .unwrap_err();
 
     assert!(error.contains("is not fetched"), "{error}");
@@ -445,6 +492,7 @@ fn every_input_of_a_build_changes_its_key() {
         target: "linux-x64",
         compiler: "cc 1",
         headers_compiler: "clang 1",
+        needs: &[],
     };
     let key = resolved.key(&inputs);
     let changed = [
@@ -509,6 +557,7 @@ fn a_small_library_is_fetched_generated_and_compiled() {
                 Some(&fetched.sha256),
                 &tools,
                 super::host(),
+                &[],
             )
             .unwrap()
     };
@@ -554,6 +603,7 @@ fn a_unit_beside_the_recipe_is_compiled_and_not_bound() {
             Some(&fetched.sha256),
             &Tools::new(generator.into()),
             super::host(),
+            &[],
         )
         .unwrap();
     let declarations =
@@ -623,6 +673,7 @@ fn headers_beside_the_recipe_configure_the_build_and_the_declarations() {
             Some(&fetched.sha256),
             &Tools::new(generator.into()),
             super::host(),
+            &[],
         )
         .unwrap();
     let declarations =
@@ -664,6 +715,7 @@ fn a_patched_library_leaves_the_fetched_source_alone() {
             Some(&fetched.sha256),
             &tools,
             super::host(),
+            &[],
         )
     };
     let built = build(&good).unwrap();
@@ -683,6 +735,69 @@ fn a_patched_library_leaves_the_fetched_source_alone() {
 
     assert!(
         error.contains("`small.patch` does not apply to 1.0.0: small.h: line 1"),
+        "{error}"
+    );
+}
+
+/// WebAssembly has no C or C++ library, so the headers of what jaic's runtime defines stand for both.
+#[test]
+#[ignore = "needs a compiled jaibindgen in JACKET_TEST_BINDGEN, and the pinned clang"]
+fn a_cpp_library_builds_for_web_assembly() {
+    let dir = TempDir::new("recipe-wasm");
+    let cache = Cache::new(dir.path().join("cache"));
+
+    dir.write("in/small-1.0.0/small.h", "int small_answer(void);\n");
+    dir.write(
+        "in/small-1.0.0/small.cpp",
+        "#include <algorithm>\n#include <cstdlib>\n#include <new>\n#include <setjmp.h>\nextern \"C\" int small_answer(void) \
+         { void *p = std::malloc(4); int *n = new (p) int(42); return std::max(*n, 7); }\n",
+    );
+
+    dir.write("in/small-1.0.0/more.cpp", "#include <atomic>\n");
+
+    let address = served_at(archive_of(&dir), 1);
+    let text = SMALL
+        .replace("https://example.com", &address)
+        .replace("small.c\"", "small.cpp\"")
+        .replace("module = ", "systems = [\"wasm\"]\nmodule = ");
+    let recipe = parse(&text).unwrap();
+    let generator = jacket_config::env::TEST_BINDGEN
+        .os()
+        .expect("JACKET_TEST_BINDGEN");
+    let tools = Tools::new(generator.into());
+    let fetched = cache
+        .fetch(&recipe.resolve("1.0.0", System::Wasm).unwrap(), None)
+        .unwrap();
+
+    for target in super::target::targets(System::Wasm) {
+        let built = cache
+            .build(&recipe, "1.0.0", Some(&fetched.sha256), &tools, target, &[])
+            .unwrap();
+
+        assert!(
+            built
+                .dir
+                .join("Extensions/Bindings/Small/libsmall.a")
+                .is_file()
+        );
+    }
+
+    let lacking = parse(&text.replace("[\"small.cpp\"]", "[\"small.cpp\", \"more.cpp\"]")).unwrap();
+    let wasm32 = super::target::targets(System::Wasm)[0];
+    let error = cache
+        .build(
+            &lacking,
+            "1.0.0",
+            Some(&fetched.sha256),
+            &tools,
+            wasm32,
+            &[],
+        )
+        .err()
+        .unwrap();
+
+    assert!(
+        error.contains("WebAssembly has no C or C++ library"),
         "{error}"
     );
 }
@@ -725,6 +840,7 @@ fn a_recipes_system_folder_hides_the_machines_headers() {
             Some(&fetched.sha256),
             &Tools::new(generator.into()),
             super::host(),
+            &[],
         )
         .unwrap();
 }
@@ -762,6 +878,7 @@ fn a_cpp_header_finds_the_cpp_library() {
             Some(&fetched.sha256),
             &Tools::new(generator.into()),
             super::host(),
+            &[],
         )
         .unwrap();
     let declarations =
@@ -770,6 +887,52 @@ fn a_cpp_header_finds_the_cpp_library() {
 
     assert!(
         declarations.contains("small_answer :: () -> "),
+        "{declarations}"
+    );
+}
+
+/// A `.h` file is read as C++ without `cplusplus`, so its classes are bound like any other's.
+#[test]
+#[ignore = "needs a compiled jaibindgen in JACKET_TEST_BINDGEN"]
+fn the_methods_of_a_class_are_bound_to_the_library() {
+    let dir = TempDir::new("recipe-methods");
+    let cache = Cache::new(dir.path().join("cache"));
+
+    dir.write(
+        "in/small-1.0.0/small.h",
+        "class Small {\npublic:\n    int answer() const;\n    int value;\n};\n",
+    );
+    dir.write(
+        "in/small-1.0.0/small.cpp",
+        "#include \"small.h\"\nint Small::answer() const { return value; }\n",
+    );
+    let address = served_at(archive_of(&dir), 1);
+    let text = SMALL
+        .replace("https://example.com", &address)
+        .replace("small.c\"", "small.cpp\"");
+    let recipe = parse(&text).unwrap();
+    let generator = jacket_config::env::TEST_BINDGEN
+        .os()
+        .expect("JACKET_TEST_BINDGEN");
+    let fetched = cache
+        .fetch(&recipe.resolve("1.0.0", System::host()).unwrap(), None)
+        .unwrap();
+    let built = cache
+        .build(
+            &recipe,
+            "1.0.0",
+            Some(&fetched.sha256),
+            &Tools::new(generator.into()),
+            super::host(),
+            &[],
+        )
+        .unwrap();
+    let declarations =
+        std::fs::read_to_string(built.dir.join("Extensions/Bindings/Small/declarations.jai"))
+            .unwrap();
+
+    assert!(
+        declarations.contains("#cpp_method #foreign libsmall \""),
         "{declarations}"
     );
 }
@@ -800,7 +963,7 @@ fn a_system_library_needs_neither_its_sdk_nor_a_compiler() {
         .map(|target| {
             let target = Target::parse(target).unwrap();
             let built = cache
-                .build(&recipe, "1.0.0", Some(&fetched.sha256), &tools, target)
+                .build(&recipe, "1.0.0", Some(&fetched.sha256), &tools, target, &[])
                 .unwrap();
             let module = built.dir.join("Extensions/Bindings/Small");
 
@@ -963,6 +1126,12 @@ fn a_mistake_in_a_version_is_an_error_naming_it() {
 
         assert!(error.contains(&format!("has no `{key}`")), "{error}");
     }
+
+    // A project without tags lists commits.
+    let text = versions(format!("\"{hash}\"")).replace("tag = \"v{version}\"\n", "");
+    let error = parse(&text).unwrap_err();
+
+    assert!(error.contains("version 1.0.0 has no `commit`"), "{error}");
 }
 
 #[test]
@@ -1109,4 +1278,97 @@ fn a_mistake_in_exports_is_an_error_naming_it() {
         with("exports = [\"small_\"]\n[build.cmake]\nstatic = \"a\"\nshared = \"b\"").unwrap_err();
 
     assert!(error.contains("`exports` is for `units`"), "{error}");
+}
+
+#[test]
+fn a_mistake_in_a_dependency_is_an_error_naming_it() {
+    let with = |lines: &str| parse(&format!("{SMALL}{lines}\n")).map(drop);
+
+    with("include = [\"@base\"]\n[dependencies]\nbase = \">=1\"").unwrap();
+    // Another version can need others.
+    with("[dependencies]\nbase = \">=1\"\n[[when]]\nversions = \"<2\"\ndependencies.zip = \"^1\"")
+        .unwrap();
+
+    let source = format!(
+        "[sources.base]\nversion = \"3\"\nurl = \"https://example.com/base.tar.gz\"\n\
+         root = \"base\"\nsha256 = \"{}\"\nlicense = [\"LICENSE\"]\n",
+        "a".repeat(64)
+    );
+
+    for (lines, says) in [
+        ("[dependencies]\nsmall = \">=1\"", "names the recipe itself"),
+        (
+            "[dependencies]\nsource = \">=1\"",
+            "`@source/` would name both",
+        ),
+        (
+            &format!("{source}[dependencies]\nbase = \">=1\""),
+            "`@base/` would name both",
+        ),
+        ("[dependencies]\nbase = 3", "`base`"),
+        (
+            "include = [\"@bsae\"]\n[dependencies]\nbase = \">=1\"",
+            "`@bsae` names no source of `[sources]` and no recipe of `[dependencies]`",
+        ),
+    ] {
+        let error = with(lines).unwrap_err();
+
+        assert!(error.contains(says), "{lines}: {error}");
+    }
+
+    let cmake = SMALL.replace(
+        "units = [\"small.c\"]",
+        "[build.cmake]\nstatic = \"small\"\nshared = \"small\"\n[dependencies]\nbase = \">=1\"",
+    );
+    let error = parse(&cmake).unwrap_err();
+
+    assert!(error.contains("`[dependencies]` is for `units`"), "{error}");
+}
+
+/// The versions a release ships fit together.
+#[test]
+fn the_shipped_recipes_find_the_libraries_they_need() {
+    let all = Recipe::all().unwrap();
+
+    order(all.iter().map(Recipe::name), |name| {
+        let recipe = Recipe::find(name)?;
+        let version = recipe.shipped_version().to_string();
+
+        Ok((recipe, version))
+    })
+    .unwrap();
+}
+
+#[test]
+fn a_mistake_in_a_group_is_an_error_naming_it() {
+    let with = |lines: &str| parse(&SMALL.replace("[build]", &format!("{lines}\n[build]")));
+    let good = "[[bindings.groups]]\nname = \"calls\"\nwithout = \"No_Calls\"\nfunctions = true\n";
+
+    with(good).unwrap();
+
+    for (lines, says) in [
+        (good.replace("\"calls\"", "\"module\""), "`module` in"),
+        (good.replace("\"calls\"", "\"../up\""), "`../up` in"),
+        (good.replace("\"No_Calls\"", "\"../Up\""), "needs `without`"),
+        (
+            good.replace("without = \"No_Calls\"\n", ""),
+            "needs `without`",
+        ),
+        (
+            good.replace("functions = true\n", ""),
+            "`calls` selects nothing",
+        ),
+        (
+            format!("{good}{}", good.replace("\"calls\"", "\"more\"")),
+            "`calls` and `more` share",
+        ),
+        (
+            format!("exported = \"A :: 1;\"\n{good}"),
+            "`exported` does not work",
+        ),
+    ] {
+        let error = with(&lines).unwrap_err();
+
+        assert!(error.contains(says), "{lines}: {error}");
+    }
 }

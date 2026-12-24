@@ -33,3 +33,16 @@ units = ["src/static.c"]
 [[when]]
 versions = ">=3.2, <3.5"
 build.macos.defines = ["MI_HAS_TLS_SLOT=0"]
+
+# The headers of some releases declare functions that the release does not define.
+[[when]]
+versions = "=2.1.9"
+bindings.omit-functions = ["mi_is_redirected"]
+
+[[when]]
+versions = ">=3"
+bindings.omit-functions = ["mi_collect_reduce"]
+
+[[when]]
+versions = "=3.3.2"
+bindings.omit-functions = ["mi_collect_reduce", "mi_stats_merge", "mi_theap_set_default", "mi_uzalloc_small"]

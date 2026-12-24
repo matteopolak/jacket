@@ -196,7 +196,109 @@ macro_must :: (x: int) -> int #must #expand {
 
 ignore :: (code: Code) #expand {}
 
+// A value without a name fills its position, beside named ones.
+mixed :: () -> (int, b: int) {
+    return 1, b = 2;
+}
+
+mixed_macro :: () -> (int, b: int) #expand {
+    return 3, b = 4;
+}
+
+name_first :: () -> (int, b: int) {
+    return b = 2, 1;
+}
+
+name_first_macro :: () -> (int, b: int) #expand {
+    return b = 4, 3;
+}
+
+left_out :: () -> (int, b: int = 5) {
+    return 6;
+}
+
+left_out_macro :: () -> (int, b: int = 5) #expand {
+    return 6;
+}
+
+positional_macro :: () -> (int, int) #expand {
+    return 7, 8;
+}
+
+// Unnamed and named aggregates, the unnamed one copied before the named one it reads is overwritten.
+pairs :: () -> (Pair, b: Pair) {
+    b = .{ items = .[1, 2], label = "first" };
+    return b, b = .{ items = .[3, 4], label = "second" };
+}
+
+pairs_macro :: () -> (Pair, b: Pair) #expand {
+    b = .{ items = .[1, 2], label = "first" };
+    return b, b = .{ items = .[3, 4], label = "second" };
+}
+
+// A `defer` runs after the values are evaluated: it can change a named result, not the other.
+deferred :: () -> (int, b: int) {
+    n := 3;
+
+    defer {
+        n += 100;
+        b += 10;
+    }
+
+    return n, b = n;
+}
+
+deferred_macro :: () -> (int, b: int) #expand {
+    n := 3;
+
+    defer {
+        n += 100;
+        b += 10;
+    }
+
+    return n, b = n;
+}
+
+with_must :: () -> (int #must, b: int) {
+    return 1, b = 2;
+}
+
+check_mixed_returns :: () {
+    a, b := mixed();
+    c, d := mixed_macro();
+
+    assert(a == 1 && b == 2 && c == 3 && d == 4);
+
+    e, f := name_first();
+    g, h := name_first_macro();
+
+    assert(e == 1 && f == 2 && g == 3 && h == 4);
+
+    i, j := left_out();
+    k, l := left_out_macro();
+    m, n := positional_macro();
+
+    assert(i == 6 && j == 5 && k == 6 && l == 5 && m == 7 && n == 8);
+
+    p, q := pairs();
+    r, s := pairs_macro();
+
+    assert(p.label == "first" && p.items[1] == 2 && q.label == "second" && q.items[1] == 4);
+    assert(r.label == "first" && r.items[1] == 2 && s.label == "second" && s.items[1] == 4);
+
+    t, u := deferred();
+    v, w := deferred_macro();
+
+    assert(t == 3 && u == 13 && v == 3 && w == 13);
+
+    x, y := with_must();
+
+    assert(x == 1 && y == 2);
+}
+
 main :: () {
+    check_mixed_returns();
+    #run check_mixed_returns();
     // Return types.
     assert(half_of(5) == 2.5, "a float return");
     p := make_pair();

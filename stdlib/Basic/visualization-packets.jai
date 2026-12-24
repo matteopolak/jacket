@@ -58,7 +58,7 @@ visualization_send_definitions_locked :: () -> bool {
 visualization_send_snapshot_locked :: () {
     push_allocator(context.default_allocator);
     debug_acquire();
-    report := build_leak_report_locked(.{}, true);
+    report := build_leak_report_locked(.{}, true, null);
     events := visualization_events;
 
     visualization_events = null;

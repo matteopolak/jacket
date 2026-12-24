@@ -27,6 +27,10 @@ pub(crate) enum CompileCall {
         args: u64,
         continuation: CompileContinuation,
     },
+    /// The code reads the type table of the program so far (`Interp::ct_type_table`).
+    NeedsTypeTable {
+        continuation: CompileContinuation,
+    },
 }
 
 impl Interp {
@@ -113,6 +117,31 @@ impl Interp {
         self.specialized = Some(ty);
     }
 
+    /// The table `get_type_table()` returns to the running code. Only the compiler that owns this
+    /// run can describe the types, so the run waits for it like for a body. Code that cannot wait
+    /// (a managed thread or a native callback) gets the table made before it started.
+    pub(crate) fn current_type_table(&mut self) -> Res<(u64, u64)> {
+        let made = std::mem::take(&mut self.type_table_made);
+        let can_wait = self.compile_time
+            && self.defer_missing_bodies
+            && self.call_nesting == 1
+            && self.compiler_threads_idle();
+
+        if made || !can_wait {
+            return Ok(self.ct_type_table);
+        }
+
+        self.trap_of(
+            TrapKind::TypeTable,
+            "waiting for the type table".to_string(),
+        )
+    }
+
+    /// The compiler has made the table the waiting code reads once the run is resumed.
+    pub(crate) fn answer_type_table(&mut self) {
+        self.type_table_made = true;
+    }
+
     pub(crate) fn invalidate_callable_inspections(&mut self) {
         self.inspected_callables.clear();
     }
@@ -159,6 +188,9 @@ impl Interp {
                     continuation: self.compile_continuation(),
                 }
             }
+            Some(TrapKind::TypeTable) => CompileCall::NeedsTypeTable {
+                continuation: self.compile_continuation(),
+            },
             _ => {
                 self.callable_request = None;
                 CompileCall::Complete(result)
@@ -198,9 +230,12 @@ impl Interp {
         self.call_nesting += 1;
         let calls = continuation.calls;
         let frames = continuation.frames;
+        let clock = super::spent::code_runs();
         let result = self
             .guarded(program, calls, |this| this.resume_frames(program, frames))
             .map(Rets::into_vec);
+
+        drop(clock);
 
         self.call_nesting -= 1;
         self.defer_missing_bodies = outer;

@@ -184,6 +184,12 @@ impl Compiler {
         let Some(cache) = self.options.unit_cache.clone() else {
             return;
         };
+
+        // A compile that takes nothing from the cache leaves the library to those that do.
+        if self.its_work_is_listed() {
+            return;
+        }
+
         let epoch = self.library_epoch().unwrap_or(0);
         let modules: Vec<(ModuleId, LoadedUnit)> = self
             .ns
@@ -802,7 +808,9 @@ impl Compiler {
             _ => false,
         };
 
-        if foreign {
+        // What compile-time code gave holds only where no variable had changed: it is asked for
+        // again, and the run answered from the cache where that holds.
+        if foreign || self.epochs.run_made.contains(&id) {
             return Ok(Outcome::Unrecorded);
         }
 

@@ -1,7 +1,7 @@
 # Dear ImGui, an immediate mode UI library. docs/tools/recipes.md describes the format.
 description = "Immediate mode UI, in C++"
 module = "ImGui"
-default = "1.93.1"
+default = "1.93.2-0774d981"
 
 [source]
 repository = "https://github.com/ocornut/imgui"
@@ -21,6 +21,13 @@ notices = ["imgui_draw.cpp"]
 "1.92.8" = "fecb33d33930e12ff53a34064e9d3a06c8f7c3e04408f14cd36c80e3faac863b"
 "1.93.1" = "ab054563b427b32d3096a1bd975813d355aaabecfeb537f13cfda9d1dedfe2af"
 
+# The commit after 1.93.1 with `ImGuiTextFilter::SetFilter`.
+[versions."1.93.2-0774d981"]
+commit = "0774d9816289a6e1dbf635b4f246a4fd3376b52f"
+sha256 = "7f3b17f76c0238135675c8287163429a2448e50e4ca72b53e791395454520787"
+url = "https://github.com/ocornut/imgui/archive/0774d9816289a6e1dbf635b4f246a4fd3376b52f.tar.gz"
+root = "imgui-0774d9816289a6e1dbf635b4f246a4fd3376b52f"
+
 [bindings]
 headers = ["imgui.h"]
 includes = ["."]
@@ -39,7 +46,7 @@ string-pair-overloads = true
 [build]
 include = ["."]
 units = ["imgui.cpp", "imgui_draw.cpp", "imgui_tables.cpp", "imgui_widgets.cpp", "imgui_demo.cpp"]
+exports = ["Im"]
 
 [build.windows]
-defines = ["IMGUI_API=__declspec(dllexport)"]
 libraries = ["user32", "imm32", "shell32", "gdi32"]

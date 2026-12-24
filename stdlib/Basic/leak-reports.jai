@@ -106,10 +106,12 @@ add_allocation_to_table :: (memory: *void, size: s64, allocator: Allocator, trac
 // Sources: [@jblow-stream-2022-01-01-making-value-people, 2:08:26], [@aceinetx/jaixpr, main.jai:181], [@ivo-balbaert/the_way_to_jai, examples/21/21.2_leak_detect.jai:8]
 make_leak_report :: (options: Leak_Report_Options = .{}, for_visualizer := false) -> Leak_Report {
     #if MEMORY_DEBUGGER {
+        globals := globals_to_scan(options, for_visualizer);
+
         debug_acquire();
         defer debug_unlock();
 
-        return build_leak_report_locked(options, for_visualizer);
+        return build_leak_report_locked(options, for_visualizer, globals);
     } else {
         return .{};
     }

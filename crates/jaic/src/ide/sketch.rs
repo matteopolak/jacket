@@ -6,7 +6,10 @@
 //! member `x.name` of a `T` is a stand-in `T.name`, a comparison is a `bool`, it converts to
 //! and from every type and iterates like an array. A statement that fails anyway is skipped.
 //! The sketch is then forgotten: its errors are dropped and nothing can call it.
+mod reads;
 use std::sync::Arc;
+
+pub(crate) use reads::Sketched;
 
 use crate::ast;
 use crate::fxhash::HashMap;
@@ -67,6 +70,9 @@ impl Compiler {
         let mut i = 0;
         let count = self.pr.procs.len();
 
+        // No build runs what nothing expands or instantiates, so it has no effect outside.
+        self.ct.interp.host.confine(true);
+
         while let Some(id) = self
             .pr
             .next_from(&mut i)
@@ -99,6 +105,8 @@ impl Compiler {
         if structs {
             self.ide_sketch_structs();
         }
+
+        self.ct.interp.host.confine(false);
 
         let (entities, procs) = (self.ns.entities.len(), self.pr.procs.len());
 
@@ -147,6 +155,8 @@ impl Compiler {
         let first_new = self.pr.procs.len();
         let asserts = self.ct.asserts.len();
         let refs = self.ide_ref_mark();
+
+        self.ct.sketched = self.ide_sketched(id);
         // A sketch is ordinary checking, but with types nothing was written for: should it
         // trip an assumption, lose the sketch, not the editor's other facts.
         let checked = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
@@ -181,6 +191,8 @@ impl Compiler {
                 }
             }
         }));
+
+        self.ct.sketched = None;
         // Forget the sketch: what it queued, its errors, and the bodies that failed.
         let sketch = |p: &ProcId| (p.0 as usize) >= first_new;
 

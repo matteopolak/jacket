@@ -88,7 +88,8 @@ pub struct Build {
     pub cflags: Vec<String>,
     pub cxxflags: Vec<String>,
     /// Name prefixes of the symbols the shared library exports, for a library whose headers mark
-    /// none. Every system then exports these, what the recipe's own C files define, and no more.
+    /// none. In C++ a prefix is of the class, the namespace or the free function. Every system then
+    /// exports these, what the recipe's own C files define, and no more.
     pub exports: Vec<String>,
     /// System libraries the library needs, at its own link and at the program's.
     pub libraries: Vec<String>,
@@ -171,7 +172,7 @@ pub struct TypedefFrom {
     pub from: Vec<String>,
 }
 
-/// One `[[bindings.groups]]`: declarations written to a file of their own.
+/// One `[[bindings.groups]]`: declarations that a program can leave out.
 #[derive(Clone, Debug, Default, Deserialize, Serialize)]
 #[serde(
     default,
@@ -179,7 +180,11 @@ pub struct TypedefFrom {
     rename_all(deserialize = "kebab-case", serialize = "snake_case")
 )]
 pub struct Group {
+    /// The declarations are in the file `<name>.jai`.
     pub name: String,
+    /// The module in the library's folder that has every declaration but these.
+    #[serde(skip_serializing)]
+    pub without: String,
     pub functions: bool,
     pub unlocated_functions: bool,
     pub names: Vec<String>,
@@ -277,6 +282,5 @@ pub struct Bindings {
     pub wrapper_specifiers: String,
     pub wrapper_convention: String,
     pub groups: Vec<Group>,
-    pub remainder: String,
     pub no_layout_checks: bool,
 }

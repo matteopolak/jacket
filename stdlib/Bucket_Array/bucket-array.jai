@@ -96,6 +96,7 @@ find_and_occupy_empty_slot :: (array: *Bucket_Array, $initialize := true) -> *ar
     else {
         bucket = cast(*array.My_Bucket) array.allocator.proc(.ALLOCATE, size_of(array.My_Bucket), 0, null, array.allocator.data);
         assert(bucket != null, "bucket allocation failed");
+        check_element_alignment(bucket);
         memset(bucket, 0, size_of(array.My_Bucket));
         bucket.bucket_index = cast(u32) array.all_buckets.count;
         if !array.all_buckets.allocator.proc array.all_buckets.allocator = array.allocator;
@@ -320,3 +321,5 @@ for_expansion :: (array: *$T/Bucket_Array, body: Code, flags: For_Flags) #expand
 
 #scope_file
 Storage :: #import "internal/containers/bucket-slots";
+
+#import "internal/allocation/element-alignment";

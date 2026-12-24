@@ -1,6 +1,6 @@
 # Http client
 
-`Extensions/Http` holds both halves of HTTP, this client and the [server](http-server.md), over the [codec](http-codec.md). The client runs on fibers, pools connections per scheduler, follows redirects, speaks HTTP/1.1 and HTTP/2, and does `https://` through [Tls](tls.md). It isn't available on wasm, and `examples/http/client.jai` is a full program that uses it.
+`Extensions/Http` holds both halves of HTTP, this client and the [server](http-server.md), over the [codec](http-codec.md). The client runs on fibers, pools connections per scheduler, follows redirects, speaks HTTP/1.1 and HTTP/2, and does `https://` through [Tls](tls.md). The same calls work [in a web page](#in-a-web-page), and `examples/http/client.jai` is a full program that uses it.
 
 The program below talks to a server it starts itself, so it runs without a network. The client never notices, since it's an ordinary HTTP connection to a port on this machine:
 
@@ -146,7 +146,7 @@ TOO_LARGE
 
 `test_client` connects a client to an `App` through a pipe, which is how the server's handlers are [tested](http-server.md#testing). Outside a scheduler, `send` runs one for the call, so the whole body is read inside it.
 
-`Client_Error.kind` is `.TRANSPORT`, `.TIMED_OUT`, `.INVALID_URL`, `.INVALID_METHOD`, `.TLS`, `.REDIRECTS`, `.DECODE`, `.BODY`, `.TOO_LARGE` or `.STATUS`, and `error_text` gives one line for a log. The conventions shared with the other network modules are in the [README](README.md#conventions-of-io-tls-http-and-json).
+`Client_Error.kind` is `.TRANSPORT`, `.TIMED_OUT`, `.INVALID_URL`, `.INVALID_METHOD`, `.TLS`, `.REDIRECTS`, `.DECODE`, `.BODY`, `.TOO_LARGE`, `.STATUS`, `.FILE` or `.UNSUPPORTED` (a [web page](#in-a-web-page) only), and `error_text` gives one line for a log. The conventions shared with the other network modules are in the [README](README.md#conventions-of-io-tls-http-and-json).
 
 ## Redirects, timeouts and encodings
 
@@ -179,3 +179,68 @@ upgrade, error := client_upgrade(*api, url, headers);
 ```
 
 You supply the `Upgrade` and `Connection` headers, and a successful response must choose one of the offered protocols and contain `Connection: upgrade`. The connection leaves HTTP at once, with any bytes that arrived with the response head, and never goes back to the pool. `close(*upgrade)` releases the reply, closes the link and frees `pending` (zero a field you've taken out). On failure no link is returned and `upgrade.response` holds the reply. Wrap the call in `Io.with_deadline` to bound the handshake, and have the protocol check its own response headers, as [WebSocket](websocket.md) does.
+
+## In a web page
+
+A program built for the web, or run in the playground, calls the same procedures with the same result types, and each request is a `fetch`. A call suspends the program until the browser answers, so one request is in flight at a time, and `close` cancels what is left of a response. `read_some` takes the body as the browser receives it, `timeout` covers the whole exchange, and `max_response_size` counts decoded bytes. The other server must allow the page's origin (CORS), by sending `Access-Control-Allow-Origin` (and for a preflight `Access-Control-Allow-Methods` and `-Headers`), and a refusal looks like a network failure: `.TRANSPORT`, with the reason only in the browser's console. The server stays native.
+
+A page that `jacket build --target web` writes offers HTTP, as do the playground and the examples in these docs, and none of them sends cookies, HTTP authentication or a referrer. A page you write yourself passes `http: {}` or `http: { credentials: "same-origin" }` to the [host](../../crates/jai-wasm/js/README.md). Without it, without a browser with JSPI, or under WASI, every request is `.UNSUPPORTED`.
+
+What a browser cannot do is a `.UNSUPPORTED` error whose message names it, or doesn't compile, and is never ignored:
+
+| Asked for | In a web page |
+| --- | --- |
+| A header the browser owns: `Accept-Charset`, `Accept-Encoding`, `Access-Control-Request-*`, `Connection`, `Content-Length`, `Cookie`, `Cookie2`, `Date`, `DNT`, `Expect`, `Host`, `Keep-Alive`, `Origin`, `Referer`, `Set-Cookie`, `TE`, `Trailer`, `Transfer-Encoding`, `Upgrade`, `User-Agent`, `Via`, `Proxy-*`, `Sec-*`, or a method override naming `CONNECT`, `TRACE` or `TRACK` | `.UNSUPPORTED` |
+| `client.user_agent`, `http2 = false`, `max_idle_per_host`, `idle_timeout`, `max_open_responses` | `.UNSUPPORTED` when not left as they are |
+| `client.tls`, `client.transport`, `release_tls_config`, `http_statistics`, `test_client` | not declared, so the program doesn't compile |
+| `client_upgrade` | `.UNSUPPORTED` |
+| `max_redirects` other than 0 or the default 10 | `.UNSUPPORTED`; the browser follows redirects itself, up to 20 |
+| `max_redirects = 0` and the server redirects | `.UNSUPPORTED`, since a page can't read a redirect |
+| A body with `GET` or `HEAD` | `.UNSUPPORTED` |
+| Trailers | `response_trailers` reports none, and `complete` is false |
+| Response headers | another origin shows only those CORS allows, repeated names are joined with `, ` and `Set-Cookie` is never shown |
+| `reason` and `http2` | the reason may be empty and `http2` is false |
+
+A level editor covers both sides with one program: natively it writes the scene into the project with [File](file.md), in a browser it posts the scene to the server that does, and [Storage](storage.md) remembers what was open in either:
+
+```jai
+#import "Basic";
+#import "Extensions/Http";
+#import "Extensions/Json";
+Files :: #import "Extensions/File";
+Storage :: #import "Extensions/Storage"(NAME = "level-editor");
+
+Scene :: struct {
+    name: string;
+    tiles: int;
+}
+
+save_scene :: (scene: Scene) -> bool {
+    #if OS == .WASM {
+        api: Client;
+        api.base_url = "http://localhost:8000";
+        response, error := post(*api, "/scenes", scene);
+        defer close(*response);
+        return error.kind == .NONE && error_for_status(*response).kind == .NONE;
+    } else {
+        return !Files.failed(Files.write_all("scene.json", cast([] u8) to_json(scene)));
+    }
+}
+
+main :: () {
+    scene := Scene.{ "cave", 64 };
+    print("saved %\n", save_scene(scene));
+
+    error := Storage.save("last-scene", cast([] u8) scene.name);
+    name, loaded := Storage.load("last-scene");
+    print("% % %\n", error, loaded, cast(string) name);
+
+    Storage.delete("last-scene");
+    #if OS != .WASM Files.remove_tree("scene.json");
+}
+```
+
+```text
+saved true
+NONE NONE cave
+```

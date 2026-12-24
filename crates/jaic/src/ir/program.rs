@@ -150,6 +150,10 @@ pub struct Program {
     /// Globals holding the text of one note each, with where the note is written: an editor
     /// compile watches what compile-time code reads them (`interp::note_watch`).
     pub note_globals: crate::fxhash::HashMap<GlobalId, crate::interp::note_watch::NotePlace>,
+    /// Globals the compiler makes for its own compile-time work (a run's result, the variables of
+    /// a `#modify`, temporary storage) and those of the default allocator. What they hold says
+    /// nothing about what the program's code left behind (`Interp::state_changed`).
+    pub scratch_globals: crate::fxhash::HashSet<GlobalId>,
     /// Assembly for the whole module (`@Module_Asm` on a string constant), in source order:
     /// reset code and the like, which the program's own symbols name.
     pub module_asm: Vec<String>,
@@ -629,6 +633,14 @@ impl Program {
         self.globals.push(global);
         self.global_keys.push(key);
         GlobalId(self.globals.len() as u32 - 1)
+    }
+
+    /// [`Self::add_global`] for one in `scratch_globals`.
+    pub fn add_scratch_global(&mut self, global: Global) -> GlobalId {
+        let id = self.add_global(global);
+
+        self.scratch_globals.insert(id);
+        id
     }
 
     /// Points global `id` at `relocs` and names it again by them. For a global copied from

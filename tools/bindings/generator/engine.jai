@@ -82,7 +82,7 @@ Module :: struct @json(default, deny_unknown_fields) {
     enum_prefixes: [][2] string;
     // Typedefs written as the type they stand for.
     unwrap: [] string;
-    // Parses the headers as C++, for COM interfaces.
+    // Parses the headers as C++ whatever their extension, with the C++ library in reach; a `.h` file is read as C++ anyway.
     cplusplus: bool;
     // Parses the headers as Objective-C, so that classes and protocols are bound.
     objective_c: bool;
@@ -237,11 +237,11 @@ array_find_group :: (groups: [] Output_Group, name: string) -> bool {
 
 // Writes the declarations of `module` to `output`, led by the comment `header`. `group` is the group of
 // declarations to write, or empty for the module's own file; `wrappers` is where the C source of its wrappers
-// goes, or empty for none. Ends the program when generation fails.
+// goes, and `inline_definitions` the C++ source of what its headers define inline, or empty for none. Ends the program when generation fails.
 //
 //     add_pin("lz4", "/path/to/lz4-1.11.1");
 //     generate_module(module, "", "declarations.jai", "// Generated.\n", "", .[]);
-generate_module :: (module: *Module, group: string, output: string, header: string, wrappers: string, clang_arguments: [] string, system_include_paths: [] string = .[]) {
+generate_module :: (module: *Module, group: string, output: string, header: string, wrappers: string, clang_arguments: [] string, system_include_paths: [] string = .[], inline_definitions := "") {
     options: B.Generate_Bindings_Options;
 
     // The module's own folders come first: the machine may have another version of a header they hold.
@@ -303,6 +303,7 @@ generate_module :: (module: *Module, group: string, output: string, header: stri
     if module.record_aliases.count append(*header_builder, "\n");
 
     options.header = builder_to_string(*header_builder);
+    if inline_definitions options.inline_definitions_name = tprint("jai_%_inline_definitions", module.name);
 
     builder, ok := B.generate_bindings(options);
     if !ok || builder.failed exit(1);
@@ -313,8 +314,15 @@ generate_module :: (module: *Module, group: string, output: string, header: stri
             exit(2);
         }
 
+        forget_declarations(*state);
         options.header = wrapper_source_head(module);
         if !B.generate_static_wrappers(options, wrappers) exit(1);
+    }
+
+    if inline_definitions {
+        forget_declarations(*state);
+        options.header = inline_definitions_head(module);
+        if !B.generate_inline_definitions(options, inline_definitions) exit(1);
     }
 
     // The declarations may end in a file-scope section.
@@ -337,14 +345,37 @@ generate_module :: (module: *Module, group: string, output: string, header: stri
 wrapper_source_head :: (module: *Module) -> string {
     builder: String_Builder;
 
-    for module.defines {
-        _, name, value := split_from_left(it, #char "=");
-        print_to_builder(*builder, "#define % %\n", name, ifx value.count then value else "1");
-    }
+    append_defines(*builder, module);
 
     for module.headers if !begins_with(it, "@") print_to_builder(*builder, "#include <%>\n", it);
 
     return builder_to_string(*builder);
+}
+
+// The C++ text that precedes a module's inline definitions: its defines and the headers it includes, by their paths.
+inline_definitions_head :: (module: *Module) -> string {
+    builder: String_Builder;
+
+    append_defines(*builder, module);
+
+    for module.headers if !ends_with(it, ".c") && !ends_with(it, ".cpp") print_to_builder(*builder, "#include \"%\"\n", pinned_path(header_in_pin(module, it)));
+
+    return builder_to_string(*builder);
+}
+
+append_defines :: (builder: *String_Builder, module: *Module) {
+    for module.defines {
+        _, name, value := split_from_left(it, #char "=");
+        print_to_builder(builder, "#define % %\n", name, ifx value.count then value else "1");
+    }
+}
+
+// Forgets the declarations of the generation before, so that the headers can be read again. The arrays' own memory went
+// with that generation too: they were filled while its pool was the allocator.
+forget_declarations :: (state: *Visit_State) {
+    Initialize(*state.paired_typedefs);
+    Initialize(*state.paired_enums);
+    Initialize(*state.renamed);
 }
 
 // Stops unless `module` has a group named `group`, which may be empty.
@@ -1109,7 +1140,7 @@ visit :: (decl: *B.Declaration, scope: *B.Declaration, data: *void) -> B.Declara
     if !parent && state.module.paired_enums pair_enums_and_typedefs(state, decl);
 
     // The member functions of a C++ record and the functions of a namespace are in the library too, except a COM interface's, which are reached through its table.
-    if parent && state.module.cplusplus && !state.module.com_interfaces && decl.kind == .FUNCTION && !decl.library decl.library = state.library;
+    if parent && !state.module.com_interfaces && decl.kind == .FUNCTION && !decl.library decl.library = state.library;
 
     // The methods of an Objective-C class are sent through the runtime; the module's library only names the framework.
     if parent && (state.module.objective_c || state.module.objc_message_wrappers) && decl.kind == .FUNCTION && !decl.library decl.library = state.library;

@@ -187,6 +187,7 @@ impl Compiler {
     pub fn agg_layout(&mut self, ty: TypeId, span: Span) -> Result<ir::AggLayout> {
         let size = self.size_of(ty, span)?;
         let align = self.align_of(ty, span)?;
+        let member_align = self.member_align(ty, align);
         let mut fields = Vec::new();
 
         self.flatten_fields(ty, 0, &mut fields, span)?;
@@ -204,8 +205,21 @@ impl Compiler {
         Ok(ir::AggLayout {
             size,
             align,
+            member_align,
             fields,
         })
+    }
+
+    /// The largest alignment of the members of `ty`, or `align` when it is not a struct.
+    fn member_align(&self, ty: TypeId, align: u64) -> u64 {
+        match self.ty.types.kind(self.ty.types.repr(ty)) {
+            &TypeKind::Struct(s) if self.ty.types.wide_int(ty).is_none() => {
+                let fields = &self.ty.types.struct_info(s).fields;
+
+                fields.iter().map(|f| f.align).max().unwrap_or(1)
+            }
+            _ => align,
+        }
     }
 
     fn flatten_fields(

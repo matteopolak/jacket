@@ -2,8 +2,8 @@
 //! row in docs/tools/build-profiles.md. Each rule here has a build that meets it, refused by the
 //! check, which runs before any code is made.
 use jaic::ir::{
-    Builder, Callee, Conv, Foreign, ForeignId, Intrinsic, Program, Sig, Ty, WideArith, WideFloat,
-    WideIntArith, WideIntOp, WideOp,
+    AggLayout, Builder, CAbi, Callee, Conv, Foreign, ForeignId, Intrinsic, Program, Sig, Ty,
+    WideArith, WideFloat, WideIntArith, WideIntOp, WideOp,
 };
 use jaic::target::Target;
 use jaic_direct::{Error, Rule, check_build};
@@ -101,6 +101,36 @@ fn build(rule: Rule) -> (Program, &'static str, Options) {
             });
             on(X64, p)
         }
+        Rule::OverAlignedArgument => {
+            let wide = AggLayout {
+                size: 32,
+                align: 32,
+                member_align: 8,
+                fields: vec![(0, Ty::I64)],
+            };
+            let mut taking = sig(vec![Ty::Ptr]);
+
+            taking.conv = Conv::C;
+            taking.c_abi = Some(Box::new(CAbi {
+                params: vec![Some(wide)],
+                ..CAbi::default()
+            }));
+
+            let mut p = program(|b| {
+                let slot = b.slot(32, 32);
+                let at = b.slot_addr(slot);
+
+                b.call(Callee::Foreign(ForeignId(0)), vec![at], &[]);
+            });
+
+            p.foreigns.push(Foreign {
+                symbol: "take".into(),
+                library: None,
+                sig: taking,
+                is_data: false,
+            });
+            on(X64, p)
+        }
         Rule::X86Instruction => on(ARM64, intrinsic(Intrinsic::CpuId, 1)),
         Rule::WasmStacks => on(WASM, intrinsic(Intrinsic::FiberFree, 1)),
         Rule::WasmCycleCounter => on(WASM, intrinsic(Intrinsic::CycleCounter, 0)),
@@ -129,7 +159,10 @@ fn each_rule_has_a_build_the_check_refuses() {
 #[test]
 fn the_documented_table_lists_the_rules() {
     let page = test_support::repo::root().join("docs/tools/build-profiles.md");
-    let page = std::fs::read_to_string(&page).expect("the page");
+    // A Windows checkout ends its lines with CRLF.
+    let page = std::fs::read_to_string(&page)
+        .expect("the page")
+        .replace("\r\n", "\n");
     let (_, section) = page
         .split_once("\n## What `direct` leaves to LLVM\n")
         .expect("the section");

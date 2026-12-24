@@ -51,6 +51,8 @@ make_channel :: ($T: Type, capacity := 0) -> *Channel(T) {
     channel.allocator = context.allocator;
     if capacity > 0 channel.buffer = cast(*T) alloc(capacity * size_of(T));
 
+    check_element_alignment(channel.buffer);
+
     return channel;
 }
 
@@ -547,3 +549,7 @@ take_ready :: (channel: *Channel($T), result: *T) -> bool {
 
     return true;
 }
+
+#scope_file
+
+#import "internal/allocation/element-alignment";

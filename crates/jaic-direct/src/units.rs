@@ -108,6 +108,7 @@ fn lower_unit<T: TargetLower>(
             .unwrap_or_else(std::sync::PoisonError::into_inner)
             .take()
             .expect("each function is compiled once");
+        let started = jaic_native::slow::start();
         let func = jaic::ir::legalize_func(&body, caps, true, &|name| {
             env.program.soft_float_routines.get(name).copied()
         });
@@ -138,6 +139,11 @@ fn lower_unit<T: TargetLower>(
             )
         } else {
             let (frame, parts) = lower_func_debug(t, env, &mut analysis, &func, sym, original)?;
+
+            if let Some(started) = started {
+                record_slow(started, &body);
+            }
+
             let (code, relocs) = match t.code().product() {
                 Product::Text(text) => {
                     let at = out.text.len();
@@ -443,4 +449,11 @@ pub(crate) fn entry_line(body: &jaic::ir::Func) -> Option<u32> {
         .map(|d| d.line)
         .filter(|&line| line > 0)
         .or_else(|| jaic_dwarf::first_line(body))
+}
+
+/// Lists `body`, compiled since `started`, among the slowest functions of `-timings_raw`.
+pub(crate) fn record_slow(started: std::time::Instant, body: &Func) {
+    let instructions = body.blocks.iter().map(|b| b.insts.len()).sum();
+
+    jaic_native::slow::record(started, instructions, || body.display_name().to_string());
 }

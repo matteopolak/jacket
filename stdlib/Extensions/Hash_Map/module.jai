@@ -469,7 +469,13 @@ max_load :: inline (capacity: s64) -> s64 {
 }
 
 block_size :: inline (map: *Map) -> s64 {
-    return map.capacity + map.capacity * size_of(map.Entry);
+    return entries_offset(map, map.capacity) + map.capacity * size_of(map.Entry);
+}
+
+// The entries follow the control bytes, at the next address their alignment allows.
+entries_offset :: inline (map: *Map, capacity: s64) -> s64 {
+    #if align_of(map.Entry) > 16 return align_forward(capacity, align_of(map.Entry));
+    else return capacity;
 }
 
 // The default hash of a key: integers, enums, bools and pointers use `fx_hash`, strings use `xxh3`, and any other key (a
@@ -670,13 +676,14 @@ rebuild :: (map: *Map, new_capacity: s64) {
     old_capacity := map.capacity;
     old_size := block_size(map);
 
-    size := new_capacity + new_capacity * size_of(map.Entry);
+    size := entries_offset(map, new_capacity) + new_capacity * size_of(map.Entry);
     memory := map.allocator.proc(.ALLOCATE, size, 0, null, map.allocator.data);
 
     assert(memory != null, "hash map allocation failed");
+    check_element_alignment(memory);
 
     map.control = cast(*u8) memory;
-    map.entries = cast(*map.Entry) (map.control + new_capacity);
+    map.entries = cast(*map.Entry) (map.control + entries_offset(map, new_capacity));
     map.capacity = new_capacity;
     memset(map.control, EMPTY, new_capacity);
 
@@ -720,3 +727,5 @@ rebuild :: (map: *Map, new_capacity: s64) {
 
     if old_control map.allocator.proc(.FREE, 0, old_size, old_control, map.allocator.data);
 }
+
+#import "internal/allocation/element-alignment";

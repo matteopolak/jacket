@@ -558,7 +558,7 @@ const X86_64: bool = cfg!(target_arch = "x86_64");
 pub(super) fn skips_register(next: usize, pieces: &[Piece], layout: &AggLayout) -> bool {
     next % 2 == 1
         && cfg!(not(target_vendor = "apple"))
-        && Arch::host().is_some_and(|arch| abi::is_int_quad(arch, layout, pieces))
+        && Arch::host().is_some_and(|arch| abi::is_int_quad(arch, false, layout, pieces))
 }
 
 /// [`abi::aligns_stack_16`] for this machine.
@@ -1080,7 +1080,7 @@ fn call_with_unkept(addr: u64, args: &[u64], sig: &Sig, plan: &Plan) -> Result<R
             Passing::ByVal => {
                 if layout.align > 16 {
                     return Err(format!(
-                        "the interpreter cannot pass a {}-byte aligned struct by value",
+                        "compile-time code cannot pass a struct aligned to {} bytes to C by value; pass a pointer, or make the call in the compiled program",
                         layout.align
                     ));
                 }

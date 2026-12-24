@@ -27,6 +27,23 @@ int64_t jai_storage_size(int64_t handle);
 // Copies the bytes behind a handle into `buffer` (exactly their count) and forgets them. 1 on success.
 uint32_t jai_storage_take(int64_t handle, uint8_t *buffer, uint64_t count);
 
+// Extensions/Http in a page. A negative result is minus a `Client_Error_Kind`, and
+// `jai_http_error` then says why. `headers` is each name and value followed by a NUL. `follow` 0
+// refuses redirects. `timeout_ms` covers the whole request, 0 for none. Returns a positive handle
+// once the response head has arrived; open and read suspend the program while the page waits.
+int64_t jai_http_open(const uint8_t *method, uint64_t method_count, const uint8_t *url, uint64_t url_count, const uint8_t *headers, uint64_t headers_count, const uint8_t *body, uint64_t body_count, int64_t timeout_ms, uint32_t follow);
+int32_t jai_http_status(int64_t handle);
+// The byte count of the reason phrase and headers of a response, and a copy of them into `buffer`:
+// the reason, then each name and value, each followed by a NUL.
+int64_t jai_http_head_size(int64_t handle);
+void jai_http_head(int64_t handle, uint8_t *buffer, uint64_t count);
+// The next bytes of the body, at most `capacity`: their count, 0 at the end.
+int64_t jai_http_read(int64_t handle, uint8_t *buffer, uint64_t capacity);
+// The text of the last failure, at most `capacity` bytes; returns their count.
+uint64_t jai_http_error(uint8_t *buffer, uint64_t capacity);
+// Cancels what is left of the request and forgets the handle.
+void jai_http_close(int64_t handle);
+
 // A stream of interleaved s16 frames; 0 when the page cannot play.
 uint32_t jai_audio_open(uint32_t rate, uint32_t channels);
 // Queues `frames` whole frames at `data`; 0 when the stream is gone.

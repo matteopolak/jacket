@@ -9,9 +9,9 @@
 // compiler bundle: everything here happens in the file list. No npm install: Node's built-in
 // WebSocket speaks the Chrome DevTools Protocol (CHROME_PATH overrides discovery).
 import assert from 'node:assert/strict';
-import { waitForDevToolsPort } from './chrome_startup.ts';
+import { launchChrome, stopChrome, waitForDevToolsPort } from './chrome_startup.ts';
 import { Connection } from './cdp.ts';
-import { spawn, spawnSync } from 'node:child_process';
+import { spawnSync } from 'node:child_process';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -29,19 +29,15 @@ const chrome =
       ));
 assert(chrome, 'Install Chrome or set CHROME_PATH');
 const profile = await mkdtemp(path.join(tmpdir(), 'jacket-files-'));
-const child = spawn(
-  chrome,
-  [
-    '--headless=new',
-    '--no-sandbox',
-    '--disable-gpu',
-    '--no-first-run',
-    '--remote-debugging-port=0',
-    `--user-data-dir=${profile}`,
-    'about:blank',
-  ],
-  { stdio: ['ignore', 'ignore', 'pipe'] },
-);
+const child = launchChrome(chrome, [
+  '--headless=new',
+  '--no-sandbox',
+  '--disable-gpu',
+  '--no-first-run',
+  '--remote-debugging-port=0',
+  `--user-data-dir=${profile}`,
+  'about:blank',
+]);
 let devtools: Connection | undefined;
 let failed = false;
 try {
@@ -688,7 +684,7 @@ try {
   }
 } finally {
   devtools?.close();
-  child.kill();
-  await rm(profile, { recursive: true, force: true }).catch(() => {});
+  await stopChrome(child);
+  await rm(profile, { recursive: true, force: true });
 }
 process.exit(failed ? 1 : 0);

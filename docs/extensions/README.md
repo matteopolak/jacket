@@ -35,7 +35,7 @@
 | `Grpc` | TLS HTTP/2 RPC client/server, all four modes and typed generated services | [grpc](grpc.md) |
 | `WebSocket` | RFC 6455 messages, permessage-deflate and fiber client/server upgrades | [websocket](websocket.md) |
 | `Udp` | non-blocking IPv4 UDP datagram sockets for games and discovery | [udp](udp.md) |
-| `Http` | sans-IO HTTP/1.x codec, plus a fiber server and client | [codec](http-codec.md), [server](http-server.md), [client](http-client.md), [HTTP/2](http2.md) |
+| `Http` | sans-IO HTTP/1.x codec, a fiber server, and a client that also runs in web pages | [codec](http-codec.md), [server](http-server.md), [client](http-client.md), [HTTP/2](http2.md) |
 | `SIMD` | portable fixed-width vectors | [simd](simd.md) |
 | `Color` | typed sRGB, linear, Oklab, Oklch, HSV and HSL colors, hex codes, perceptual mixing and alpha compositing | [color](color.md) |
 | `Ease` | easing curves, CSS cubic-bezier and steps, tweens, frame-rate-independent damping and springs | [ease](ease.md) |

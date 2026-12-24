@@ -349,6 +349,7 @@ impl Interp {
                     | TrapKind::Suspended
                     | TrapKind::CompileDependency(_)
                     | TrapKind::Specialize
+                    | TrapKind::TypeTable
                     | TrapKind::Stopped
                     | TrapKind::Unknown
             )

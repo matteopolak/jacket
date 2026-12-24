@@ -314,15 +314,22 @@ impl Compiler {
             && let Some(result) = self.modify_replay(answer, what, span)
         {
             self.count_use(|u| u.modify_hit += 1);
+            self.effects_answered();
+
             return result;
         }
 
-        let globals = self.out.program.globals.len();
-        let mark = self.run_mark(globals);
+        let mark = self.run_mark();
         let before = self.effect_counts_now();
         let result = self.run_modify_block_thunk(def_scope, block, names, what, span);
 
         self.effects_modify_run(&before);
+
+        // What the block left behind is in no log.
+        if self.compile_time_state_changed() {
+            self.effects_taint();
+        }
+
         self.modify_keep(slot, &mark, what, &result);
         result
     }
@@ -363,7 +370,7 @@ impl Compiler {
         f.b.func.origin = ir::FuncOrigin::Modify;
         f.take_context_param(f.b.param(0));
         // `return false, "message"`: the optional message goes to a global (empty by default).
-        let message = self.out.program.add_global(ir::Global {
+        let message = self.out.program.add_scratch_global(ir::Global {
             name: "modify.message".into(),
             size: 16,
             align: 8,
@@ -389,7 +396,7 @@ impl Compiler {
 
         for (name, value, ty) in variables {
             let size = self.size_of(ty, span)?.max(8);
-            let global = self.out.program.add_global(ir::Global {
+            let global = self.out.program.add_scratch_global(ir::Global {
                 name: format!("modify.{name}"),
                 size,
                 align: 8,

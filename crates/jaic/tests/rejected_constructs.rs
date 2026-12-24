@@ -415,22 +415,22 @@ fn a_float_exponent_without_a_fraction_is_rejected() {
 }
 
 #[test]
-fn align_on_a_whole_struct_is_rejected() {
+fn align_after_a_struct_declaration_is_rejected() {
     let text = rejected_in_the_program_and_in_a_module(
         Code::StructAlign,
-        "S :: struct #align 64 { v: s64; }
+        "S :: struct { v: s64; } #align 64;
         main :: () { s: S; }",
-        "S :: struct #align 64 { v: s64; }
+        "S :: struct { v: s64; } #align 64;
         go :: () { s: S; }",
     );
 
     assert!(
-        text.contains("`#align` is not a directive of a struct as a whole"),
+        text.contains("`#align` after a struct declaration aligns nothing"),
         "{text}"
     );
-    assert!(text.contains("member: T #align N;"), "{text}");
+    assert!(text.contains("struct #align N"), "{text}");
     let found = rejections(
-        "S :: struct { v: s64 #align 64; }
+        "S :: struct #align 64 { v: s64 #align 64; }
         T :: struct { u: union { a: [8] u8; b: u32; } #align 1; w: u32; }
         main :: () { s: S; t: T; }",
         &[],
@@ -438,15 +438,6 @@ fn align_on_a_whole_struct_is_rejected() {
     );
 
     assert!(found.is_empty(), "{found:?}");
-    // A constant has no storage to align.
-    let text = the_error(
-        "S :: struct { v: s64; } #align 64;
-        main :: () { s: S; }",
-        &[],
-        Code::StructAlign,
-    );
-
-    assert!(text.contains("`#align` is not a directive"), "{text}");
 }
 
 #[test]

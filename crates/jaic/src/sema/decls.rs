@@ -27,7 +27,16 @@ impl Compiler {
         self.check_not_stopped(self.entity(id).span)?;
         self.out.begin_runtime_storage_dependencies();
         let target_reads = self.epochs.target_reads;
+        let run_reads = self.epochs.run_reads;
+        let changed_runs = self.ct.changed_runs;
         let result = self.resolve_entity_with_runtime_dependencies(id);
+
+        if self.epochs.run_made.contains(&id) {
+            self.effects_answered();
+        } else if self.epochs.run_reads != run_reads {
+            self.epochs.run_made.insert(id);
+            self.ct.constant_from_changed |= self.ct.changed_runs != changed_runs;
+        }
 
         if self.epochs.target_made.contains(&id) {
             self.epochs.target_reads += 1;
@@ -806,6 +815,11 @@ impl Compiler {
                 .find_map(|n| n.string_argument(SECTION_NOTE))
                 .map(str::to_string),
         });
+
+        if self.is_default_allocator_file(span.file) {
+            self.out.program.scratch_globals.insert(global);
+            self.out.allocator_globals.insert(global);
+        }
 
         self.debug_global(global, name, ty, span);
 

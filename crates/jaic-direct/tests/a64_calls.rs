@@ -18,6 +18,7 @@ fn layout(size: u64, align: u64, fields: &[(u64, Ty)]) -> AggLayout {
     AggLayout {
         size,
         align,
+        member_align: align,
         fields: fields.to_vec(),
     }
 }

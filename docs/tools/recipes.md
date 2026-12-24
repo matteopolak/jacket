@@ -56,7 +56,9 @@ jaic game.jai -target aarch64-unknown-linux-gnu
 | Android | any system | the Android NDK, named by `ANDROID_NDK_HOME` |
 | WebAssembly | any system | `clang` and `llvm-ar` from LLVM |
 
-For another target only the static library is built: the shared one is for code that runs at compile time, which runs on this machine. A recipe's `systems` names what its library builds for (`macos`, `linux`, `windows`, `ios`, `android`, `wasm`; the first three when left out). Of the shipped recipes, lz4 and xxHash build for all of them, mimalloc for `macos` and `linux`, and Metal for `macos` and `ios`.
+For another target only the static library is built: the shared one is for code that runs at compile time, which runs on this machine. A recipe's `systems` names what its library builds for (`macos`, `linux`, `windows`, `ios`, `android`, `wasm`; the first three when left out). Of the shipped recipes, lz4 and xxHash build for all of them, HarfBuzz for the first three and `wasm`, mimalloc for `macos` and `linux`, and Metal for `macos` and `ios`.
+
+WebAssembly has no C or C++ library. A build for it reads the headers in `tools/native_libs/wasm/cxx`, which declare the functions jaic's runtime defines and a small part of the C++ library. In `[build.wasm]`, turn off what needs more with the project's own options, as HarfBuzz's recipe does with threads and files. `setjmp` and `longjmp` work.
 
 ## libclang
 
@@ -106,7 +108,8 @@ An unknown key is an error.
 | `source` | `repository`, the git repository whose tags are the releases; `tag` and `url` and `root` (the archive's folder), written with `{version}` (more than once when the tag repeats it) and, in the last two, `{tag}`; `scheme` (`semver`, `calendar` or `integer`); `separator`, what the tag writes between the version's numbers (curl's `_`); `license`, the files copied beside the library; `notices`, files whose comments that state a copyright (an XML file's `<copyright>`) are gathered into `THIRD-PARTY-NOTICES.txt`, with `folder/*.ext` for a folder; `patches`, [changes to the source](#patches); `kind` (`archive`, or `sdk` for headers installed on the machine, which cannot be built yet) |
 | `versions` | the tested versions, each with the sha256 of its archive, or with [its own URL](#a-url-for-each-version) |
 | `sources.<name>` | [another pinned archive](#more-than-one-source): `version`, `url`, `root`, `sha256` and `license`, and `notices` |
-| `bindings` | `headers`, `library` (the `#library` constant) and the generator's options, named as the fields of `Module` in `tools/bindings/generator/engine.jai` with `-` for `_`; `imports`, modules the declarations import; `helpers`, hand-written Jai files beside the recipe; `system-library` and `system-headers`, for [a library of the system](#a-library-of-the-system) |
+| `dependencies` | [the recipes the library is built with](#libraries-that-need-another), each with a range of versions |
+| `bindings` | `headers`, `library` (the `#library` constant) and the generator's options, named as the fields of `Module` in `tools/bindings/generator/engine.jai` with `-` for `_`; `imports`, modules the declarations import; `helpers`, hand-written Jai files beside the recipe; `groups`, [declarations a program can leave out](#declarations-a-program-can-leave-out); `system-library` and `system-headers`, for [a library of the system](#a-library-of-the-system) |
 | `build` | `units`, `include`, `defines`, `cflags`, `cxxflags`, `unit-flags` (arguments for one unit), `libraries` and `frameworks` (linked into the shared library and into programs); `exports`, for [headers that mark no exports](#exports); `sources`, C files beside the recipe that are built into the library and read for their declarations. A unit `@recipe/<file>` is a C or C++ file beside the recipe that is only built; `headers` and `forced-includes`, for [headers beside the recipe](#headers-beside-the-recipe) |
 | `build.cmake` | builds with CMake instead of compiling `units`: `static` and `shared`, the targets of the two libraries; `options` of the configure step; `script`, a CMake file beside the recipe, included after the source's targets |
 
@@ -142,6 +145,8 @@ A commit that no tag names can be a version too, when a release lacks something 
 
 It sorts after `1.3` and before `1.3.1`. A project gets it by that name or as the default version; a range such as `^1.3` never chooses it. The range of a `[[when]]` table reads it as `1.3.1`.
 
+A project that tags no releases has no `source.tag`, and all its versions are commits. Name them after the version its source states, or after the commit's date: `2026.12.3-d4b40d87`.
+
 ### More than one source
 
 A library may need another project's headers, or code of another project built into it. Each `[sources.<name>]` is one more pinned archive, and `@<name>/…` is a path in it, in `bindings.headers`, `includes`, `system-includes` and `record-constants`, and in `build.units` and `include`. A CMake build reads its folder as `JACKET_SOURCE_<name>`.
@@ -160,6 +165,43 @@ includes = ["@vulkan-headers/include"]
 
 Its `license` files are copied beside the library as `<name>-<file>`. A source has one version for all versions of the library; a `[[when]]` table can set `sources.<name>.version` and `sources.<name>.sha256`. A name is lower-case letters, digits and `-`, and not `source`, `recipe` or `sdk`.
 
+### Declarations a program can leave out
+
+C headers have macros that leave declarations out, such as `VK_NO_PROTOTYPES`. A generated module has no parameters, so a recipe makes a second module instead. Each `[[bindings.groups]]` selects declarations by `functions` (every function), `names` or `paths` (parts of the header's path), and names the module `without` them:
+
+```toml
+[[bindings.groups]]
+name = "prototypes"
+without = "No_Prototypes"
+functions = true
+```
+
+`Extensions/Bindings/Vulkan` then has everything, and `Extensions/Bindings/Vulkan/No_Prototypes` everything but the functions. A module with a parameter chooses between the two. The two declare types of their own, so a program should use one of them.
+
+A group needs a name that is not another's, a `without`, and something to select. `exported`, `record-aliases`, `record-constants` and `wrapper-prefix` do not work with groups.
+
+### Libraries that need another
+
+A library that calls one with a recipe of its own names that recipe, and the versions it works with, in `[dependencies]`:
+
+```toml
+[dependencies]
+sdl3 = ">=3.2"
+
+[bindings]
+headers = ["include/SDL3_image/SDL_image.h"]
+includes = ["include", "@sdl3/include"]
+
+[build]
+include = ["include", "@sdl3/include"]
+```
+
+`@<recipe>/…` is a path in the other library's source, as for `[sources.<name>]`. What its headers declare is not bound again: the module imports the other one's and uses its types. The library holds only its own code, so a program has one copy of the other library, whether or not it imports that one too.
+
+`jacket dep add` adds an entry for each library that a recipe needs: the version jacket ships when it is in the range, otherwise the newest tested one that is. A `[[when]]` table can change the ranges.
+
+These are errors: a name that is no recipe, a recipe that needs itself (also through others), a range that is not one, a name that is also a source's, and `[dependencies]` in a recipe that builds with CMake.
+
 ### Headers beside the recipe
 
 Some libraries are configured by a header their user writes. `headers` names such files beside the recipe. Their folder is searched first, both when the library is built and when its declarations are read. `forced-includes` names headers that are included before anything else in both, from any include folder:
@@ -169,6 +211,8 @@ Some libraries are configured by a header their user writes. `headers` names suc
 headers = ["mbedtls_settings.h"]
 forced-includes = ["mbedtls_settings.h"]
 ```
+
+`bindings.headers` can name one of them as `@recipe/<file>` to bind its declarations too, such as those of C code beside the recipe.
 
 Neither is for CMake builds, whose `script` can set both.
 
@@ -192,7 +236,9 @@ A Windows DLL exports only what is marked. When a library's headers mark nothing
 exports = ["cgltf_"]
 ```
 
-The shared library then exports the C symbols with those prefixes, those of `sources` and of the generated wrappers, and no others, on Linux, macOS and Windows alike. A prefix that no symbol starts with is an error. It is not for CMake builds.
+The shared library then exports the C symbols with those prefixes, those of `sources` and of the generated wrappers, and no others, on Linux, macOS and Windows alike. For C++ a prefix is compared with the first part of a qualified name: `"dt"` exports `dtAllocNavMesh` and every method of `dtNavMesh`, but no templates. A prefix that no symbol starts with is an error, and so is a DLL that exports nothing. It is not for CMake builds.
+
+A C++ header defines functions inline, which a library built from its own sources has no symbols for. jacket builds one more unit into a `cplusplus` library that uses each of them, so programs can call them like the others. The module leaves out deleted functions, `static` ones, and inline ones that only the class can use. Each inline function must compile when it is used. When one does not, the build fails with the compiler's error; name it in `omit-functions` of `[bindings]`.
 
 ### A library of the system
 
@@ -223,7 +269,7 @@ jacket dep sync --target aarch64-apple-macosx11.0
 
 To add a version, [test it](#test-a-version) and add it to `versions` with the sha256 of its archive.
 
-`JACKET_RECIPES` names a folder of recipe files (`<name>.toml`) that add to or replace the shipped ones, with the files they name beside them.
+`JACKET_RECIPES` names a folder of recipe files (`<name>.toml`) that add to or replace the shipped ones, with the files they name beside them. A recipe with several such files can keep them in a folder `<name>/` next to its `.toml`. It then reads all of them there, and none beside the `.toml`.
 
 ## The generator
 
@@ -245,7 +291,7 @@ Sources and builds are under `jacket/recipes` in the user's cache folder and are
 
 ## Test a version
 
-Each recipe has a program in `tools/bindings/recipes/tests/` that calls its library. A standard library module that imports the library has its programs in `tools/bindings/recipes/<name>-<module>/tests/`; the stdlib coverage run includes them. The runner fetches a version, checks its hash, generates the declarations with their layout asserts, builds the library, then runs the program both built and interpreted. Metal's program runs on a Mac; every system checks all its declarations for each macOS and iOS target. On a Mac, `tests/metal.sdk.mm` also compares them with the installed SDK: `system-headers` must give the declarations the SDK's headers give, and each record must have the size, alignment and offsets of Apple's own. A record the SDK does not declare yet is named in the output:
+Each recipe has a program in `tools/bindings/recipes/tests/` that calls its library. A standard library module that imports the library has its programs in `tools/bindings/recipes/<name>-<module>/tests/`; the stdlib coverage run includes them. The runner fetches a version, checks its hash, generates the declarations with their layout asserts, builds the library, then runs the program both built and interpreted. On Linux it also checks that the library has a symbol for every function the module names; `omit-functions` in `[bindings]` leaves out the ones a header declares and the library lacks. Metal's program runs on a Mac; every system checks all its declarations for each macOS and iOS target. On a Mac, `tests/metal.sdk.mm` also compares them with the installed SDK: `system-headers` must give the declarations the SDK's headers give, and each record must have the size, alignment and offsets of Apple's own. A record the SDK does not declare yet is named in the output:
 
 ```sh
 cargo build -p jaic-cli -p jacket

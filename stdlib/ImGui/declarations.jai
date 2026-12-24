@@ -155,7 +155,7 @@ ImU64 :: u64;
     //   address them in the future!
     ImFontAtlas :: struct {
         Constructor :: (this: *ImFontAtlas) -> void #cpp_method #foreign imgui "??0ImFontAtlas@@QEAA@XZ";
-        Destructor :: (this: *ImFontAtlas) -> void #cpp_method #foreign imgui "??_DImFontAtlas@@QEAAXXZ";
+        Destructor :: (this: *ImFontAtlas) -> void #cpp_method #foreign imgui "??1ImFontAtlas@@QEAA@XZ";
         AddFont :: (this: *ImFontAtlas, font_cfg: *ImFontConfig) -> *ImFont #cpp_method #foreign imgui "?AddFont@ImFontAtlas@@QEAAPEAUImFont@@PEBUImFontConfig@@@Z";
         AddFontDefault :: (this: *ImFontAtlas, font_cfg: *ImFontConfig = null) -> *ImFont #cpp_method #foreign imgui "?AddFontDefault@ImFontAtlas@@QEAAPEAUImFont@@PEBUImFontConfig@@@Z";
         AddFontDefaultVector :: (this: *ImFontAtlas, font_cfg: *ImFontConfig = null) -> *ImFont #cpp_method #foreign imgui "?AddFontDefaultVector@ImFontAtlas@@QEAAPEAUImFont@@PEBUImFontConfig@@@Z";
@@ -317,7 +317,7 @@ ImU64 :: u64;
         // - If `GetPixels()` functions asserts while being called by your render loop, it could be caused
         //   by calling [ImFontAtlas]::Clear()/ClearFonts()?
         Constructor :: (this: *ImTextureData) -> void #cpp_method #foreign imgui "??0ImTextureData@@QEAA@XZ";
-        Destructor :: (this: *ImTextureData) -> void #cpp_method #foreign imgui "??_DImTextureData@@QEAAXXZ";
+        Destructor :: (this: *ImTextureData) -> void #cpp_method #foreign imgui "??1ImTextureData@@QEAA@XZ";
         Create :: (this: *ImTextureData, format: ImTextureFormat, w: s32, h: s32) -> void #cpp_method #foreign imgui "?Create@ImTextureData@@QEAAXW4ImTextureFormat@@HH@Z";
         DestroyPixels :: (this: *ImTextureData) -> void #cpp_method #foreign imgui "?DestroyPixels@ImTextureData@@QEAAXXZ";
         GetPixels :: (this: *ImTextureData) -> *void #cpp_method #foreign imgui "?GetPixels@ImTextureData@@QEAAPEAXXZ";
@@ -497,7 +497,7 @@ ImU64 :: u64;
         // the distance between your items, typically `GetTextLineHeightWithSpacing()` or
         // `GetFrameHeightWithSpacing()`.
         Constructor :: (this: *ListClipper) -> void #cpp_method #foreign imgui "??0ImGuiListClipper@@QEAA@XZ";
-        Destructor :: (this: *ListClipper) -> void #cpp_method #foreign imgui "??_DImGuiListClipper@@QEAAXXZ";
+        Destructor :: (this: *ListClipper) -> void #cpp_method #foreign imgui "??1ImGuiListClipper@@QEAA@XZ";
         Begin :: (this: *ListClipper, items_count: s32, items_height: float32 = -(1.0)) -> void #cpp_method #foreign imgui "?Begin@ImGuiListClipper@@QEAAXHM@Z";
         End :: (this: *ListClipper) -> void #cpp_method #foreign imgui "?End@ImGuiListClipper@@QEAAXXZ";
         Step :: (this: *ListClipper) -> bool #cpp_method #foreign imgui "?Step@ImGuiListClipper@@QEAA_NXZ";
@@ -1478,7 +1478,7 @@ ImU64 :: u64;
         _Count: s32; // Number of active channels (1+)
         _Channels: ImVector(ImDrawChannel); // Draw channels (not resized down so _Count might be < Channels.Size)
         Constructor :: (this: *ImDrawListSplitter) -> void #cpp_method #foreign imgui "??0ImDrawListSplitter@@QEAA@XZ";
-        Destructor :: (this: *ImDrawListSplitter) -> void #cpp_method #foreign imgui "??_DImDrawListSplitter@@QEAAXXZ";
+        Destructor :: (this: *ImDrawListSplitter) -> void #cpp_method #foreign imgui "??1ImDrawListSplitter@@QEAA@XZ";
         Clear :: (this: *ImDrawListSplitter) -> void #cpp_method #foreign imgui "?Clear@ImDrawListSplitter@@QEAAXXZ";
         ClearFreeMemory :: (this: *ImDrawListSplitter) -> void #cpp_method #foreign imgui "?ClearFreeMemory@ImDrawListSplitter@@QEAAXXZ";
         Split :: (this: *ImDrawListSplitter, draw_list: *ImDrawList, count: s32) -> void #cpp_method #foreign imgui "?Split@ImDrawListSplitter@@QEAAXPEAUImDrawList@@H@Z";
@@ -1511,7 +1511,7 @@ ImU64 :: u64;
         Scale: float32; // 4 // in // Legacy base font scale (~1.0f), multiplied by the per-window font scale which you can adjust with `SetWindowFontScale()`
         // Methods
         Constructor :: (this: *ImFont) -> void #cpp_method #foreign imgui "??0ImFont@@QEAA@XZ";
-        Destructor :: (this: *ImFont) -> void #cpp_method #foreign imgui "??_DImFont@@QEAAXXZ";
+        Destructor :: (this: *ImFont) -> void #cpp_method #foreign imgui "??1ImFont@@QEAA@XZ";
         IsGlyphInFont :: (this: *ImFont, c: ImWchar) -> bool #cpp_method #foreign imgui "?IsGlyphInFont@ImFont@@QEAA_NG@Z";
         IsLoaded :: (this: *ImFont) -> bool #cpp_method #foreign imgui "?IsLoaded@ImFont@@QEBA_NXZ";
         GetDebugName :: (this: *ImFont) -> *u8 #cpp_method #foreign imgui "?GetDebugName@ImFont@@QEBAPEBDXZ";
@@ -2983,7 +2983,7 @@ ImU64 :: u64;
         // (advanced: you may create and use your own [ImDrawListSharedData] so you can use [ImDrawList]
         // without ImGui, but that's more involved)
         Constructor :: (this: *ImDrawList, shared_data: *ImDrawListSharedData) -> void #cpp_method #foreign imgui "??0ImDrawList@@QEAA@PEAUImDrawListSharedData@@@Z";
-        Destructor :: (this: *ImDrawList) -> void #cpp_method #foreign imgui "??_DImDrawList@@QEAAXXZ";
+        Destructor :: (this: *ImDrawList) -> void #cpp_method #foreign imgui "??1ImDrawList@@QEAA@XZ";
         PushClipRect :: (this: *ImDrawList, clip_rect_min: *ImVec2, clip_rect_max: *ImVec2, intersect_with_current_clip_rect: bool) -> void #cpp_method #foreign imgui "?PushClipRect@ImDrawList@@QEAAXAEBUImVec2@@0_N@Z";
         PushClipRect :: (this: *ImDrawList, clip_rect_min: ImVec2, clip_rect_max: ImVec2, intersect_with_current_clip_rect := false) -> void {
             PushClipRect(this, *clip_rect_min, *clip_rect_max, intersect_with_current_clip_rect);

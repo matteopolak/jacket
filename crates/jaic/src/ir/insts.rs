@@ -515,6 +515,9 @@ impl CAbi {
 pub struct AggLayout {
     pub size: u64,
     pub align: u64,
+    /// The largest alignment of a member, without the struct's own `#align`: AAPCS (Linux arm64
+    /// and 32-bit ARM) places arguments by this one.
+    pub member_align: u64,
     /// Flattened scalar fields: (offset, class).
     pub fields: Vec<(u64, Ty)>,
 }

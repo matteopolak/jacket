@@ -1,6 +1,7 @@
 # HarfBuzz, a text shaper. docs/tools/recipes.md describes the format.
 description = "Text shaping"
 module = "HarfBuzz"
+systems = ["macos", "linux", "windows", "wasm"]
 default = "15.2.0"
 
 [source]
@@ -35,3 +36,7 @@ units = ["src/harfbuzz.cc"]
 
 [build.linux]
 defines = ["HAVE_PTHREAD"]
+
+# WebAssembly here has no threads, files, environment or locale, and never exits.
+[build.wasm]
+defines = ["HB_NO_MT", "HB_NO_OPEN", "HB_NO_GETENV", "HB_NO_SETLOCALE", "HB_NO_ATEXIT"]

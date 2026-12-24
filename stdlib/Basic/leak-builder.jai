@@ -1,6 +1,16 @@
 // The memory debugger's leak report: it is loaded only when `MEMORY_DEBUGGER` is on.
 #scope_module
-build_leak_report_locked :: (options: Leak_Report_Options, for_visualizer: bool) -> Leak_Report {
+// The program's globals, when the report scans them. Compile-time code reads them before it takes the
+// debugger's lock: the compiler may first run code that allocates, to describe the program's types.
+globals_to_scan :: (options: Leak_Report_Options, for_visualizer: bool) -> *LC.Global_Data_Info {
+    if for_visualizer || !options.scan_global_memory_to_remove_leaks return null;
+
+    runtime := LC.get_runtime_info();
+    assert(runtime.global_data_info != null, "compiler runtime global-data metadata is required for leak scanning");
+    return runtime.global_data_info;
+}
+
+build_leak_report_locked :: (options: Leak_Report_Options, for_visualizer: bool, globals: *LC.Global_Data_Info) -> Leak_Report {
     // The debugger's lock is held and the report's pool takes blocks: they are not for the debugger to record.
     push_context,defer_pop;
     context.inside_memory_debugger = true;
@@ -55,10 +65,8 @@ build_leak_report_locked :: (options: Leak_Report_Options, for_visualizer: bool)
 
     addresses := build_address_index(work, *scratch);
 
-    if !for_visualizer && options.scan_global_memory_to_remove_leaks {
-        runtime := LC.get_runtime_info();
-        assert(runtime.global_data_info != null, "compiler runtime global-data metadata is required for leak scanning");
-        for segment: runtime.global_data_info.segment_info mark_range(segment.data.data, segment.data.count, *addresses, root = true);
+    if globals {
+        for segment: globals.segment_info mark_range(segment.data.data, segment.data.count, *addresses, root = true);
     }
 
     changed := !for_visualizer;

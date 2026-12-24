@@ -24,7 +24,6 @@ pub(super) fn names(
         let bytes = std::fs::read(path).map_err(|e| failed(e.to_string()))?;
         let file = object::File::parse(&*bytes).map_err(|e| failed(e.to_string()))?;
         let coff = file.format() == object::BinaryFormat::Coff;
-        let mach = file.format() == object::BinaryFormat::MachO;
 
         for symbol in file.symbols() {
             // ELF and Mach-O say which symbols stay inside the library; COFF has no such thing.
@@ -37,17 +36,12 @@ pub(super) fn names(
             let Ok(name) = symbol.name() else {
                 continue;
             };
-            // Mach-O writes a `_` before every C name.
-            let name = if mach {
-                name.strip_prefix('_').unwrap_or(name)
-            } else {
-                name
-            };
+            let name = written(file.format(), name);
             let mut wanted =
                 own.contains(path) || (!wrappers.is_empty() && name.starts_with(wrappers));
 
             for (prefix, seen) in prefixes.iter().zip(&mut matched) {
-                if name.starts_with(prefix.as_str()) {
+                if outermost(name).starts_with(prefix.as_str()) {
                     *seen = true;
                     wanted = true;
                 }
@@ -66,6 +60,56 @@ pub(super) fn names(
         )),
         None => Ok(found),
     }
+}
+
+/// `symbol` as the compiler names it: Mach-O writes a `_` before every name.
+fn written(format: object::BinaryFormat, symbol: &str) -> &str {
+    if format == object::BinaryFormat::MachO {
+        symbol.strip_prefix('_').unwrap_or(symbol)
+    } else {
+        symbol
+    }
+}
+
+/// The name a prefix is compared with. A C symbol's is the symbol. That of a C++ function or
+/// variable is the first part of its qualified name: `Small` for `Small::run()`, a method of the
+/// class or a function of the namespace. What the compiler makes by itself (tables, templates and
+/// what is inside a function) has none.
+fn outermost(symbol: &str) -> &str {
+    if let Some(mangled) = symbol.strip_prefix("_Z") {
+        let name = mangled.strip_prefix('N').map_or(mangled, |nested| {
+            nested.trim_start_matches(['r', 'V', 'K', 'R', 'O'])
+        });
+        let digits = name.len() - name.trim_start_matches(|c: char| c.is_ascii_digit()).len();
+
+        return name[..digits]
+            .parse::<usize>()
+            .ok()
+            .and_then(|length| name.get(digits..digits.checked_add(length)?))
+            .unwrap_or_default();
+    }
+
+    let Some(mangled) = symbol.strip_prefix('?') else {
+        return symbol;
+    };
+    // `??0Small@@` and `??1Small@@` are the constructor and the destructor, `??H` and the like
+    // operators.
+    let qualified = match mangled.strip_prefix('?') {
+        Some(special) => special
+            .strip_prefix(|c: char| c.is_ascii_alphanumeric())
+            .unwrap_or_default(),
+        None => mangled,
+    };
+    let Some((qualified, _)) = qualified.split_once("@@") else {
+        return "";
+    };
+    let outer = qualified.rsplit('@').next().unwrap_or_default();
+
+    if qualified.contains('?') || outer.starts_with(|c: char| c.is_ascii_digit()) {
+        return "";
+    }
+
+    outer
 }
 
 /// The file the linker of `system` reads `names` from.
@@ -94,6 +138,47 @@ pub(super) fn list(system: System, names: &BTreeMap<String, bool>) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_cpp_symbol_is_known_by_the_first_part_of_its_name() {
+        for (symbol, name) in [
+            ("small_run", "small_run"),
+            // small_run(int), Small::run() const, Small::Small(), Outer::Small::run().
+            ("_Z9small_runi", "small_run"),
+            ("_ZNK5Small3runEv", "Small"),
+            ("_ZN5SmallC1Ev", "Small"),
+            ("_ZN5Outer5Small3runEv", "Outer"),
+            ("?small_run@@YAHH@Z", "small_run"),
+            ("?run@Small@@QEBAHXZ", "Small"),
+            ("??0Small@@QEAA@XZ", "Small"),
+            ("?run@Small@Outer@@QEAAHXZ", "Outer"),
+            // The table of a class, std's own, a string, a template and a function's static.
+            ("_ZTV5Small", ""),
+            ("_ZNSt6vectorIiSaIiEED1Ev", ""),
+            ("??_7Small@@6B@", ""),
+            ("??_C@_05CJBACGMB@hello@", ""),
+            ("??$run@H@Small@@QEAAHXZ", ""),
+            ("?count@?1??run@Small@@QEAAHXZ@4HA", ""),
+            ("_Z99small", ""),
+        ] {
+            assert_eq!(outermost(symbol), name, "{symbol}");
+        }
+    }
+
+    #[test]
+    fn a_mach_o_symbol_has_one_more_underscore() {
+        use object::BinaryFormat::{Elf, MachO};
+
+        for (format, symbol, name) in [
+            (MachO, "_small_run", "small_run"),
+            (MachO, "__ZN5Small3runEv", "Small"),
+            (MachO, "__ZTV5Small", ""),
+            (Elf, "_ZN5Small3runEv", "Small"),
+            (Elf, "_small_run", "_small_run"),
+        ] {
+            assert_eq!(outermost(written(format, symbol)), name, "{symbol}");
+        }
+    }
 
     #[test]
     fn each_linker_reads_the_same_names() {

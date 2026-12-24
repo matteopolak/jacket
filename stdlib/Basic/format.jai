@@ -76,11 +76,28 @@ render_item :: (builder: *String_Builder, item: Any, inside: bool, may_be_uninit
         return;
     }
 
-    // Integers are the most common item, so they are dispatched first.
+    // Integers and strings are the most common items, so they are dispatched first.
     if info.type == .INTEGER {
         format := style.default_format_int;
         format.value = item;
         print_integer(builder, format);
+
+        return;
+    }
+
+    if info.type == .STRING {
+        text := (cast(*string) item.value_pointer).*;
+
+        if inside {
+            append(builder, cast(u8) 34);
+
+            for byte: text {
+                if byte == 10 append(builder, "\\n");
+                else append(builder, byte);
+            }
+
+            append(builder, cast(u8) 34);
+        } else append(builder, text);
 
         return;
     }
@@ -119,23 +136,6 @@ render_item :: (builder: *String_Builder, item: Any, inside: bool, may_be_uninit
         format := style.default_format_float;
         format.value = item;
         print_float(builder, format);
-        return;
-    }
-
-    if info.type == .STRING {
-        text := (cast(*string) item.value_pointer).*;
-
-        if inside {
-            append(builder, cast(u8) 34);
-
-            for byte: text {
-                if byte == 10 append(builder, "\\n");
-                else append(builder, byte);
-            }
-
-            append(builder, cast(u8) 34);
-        } else append(builder, text);
-
         return;
     }
 
@@ -223,6 +223,37 @@ render_item :: (builder: *String_Builder, item: Any, inside: bool, may_be_uninit
     assert(false, "unsupported reflected value kind");
 }
 
+// The index of the first '%' or escaped percent (byte 31) of `format` at or after `start`, or its count.
+literal_end :: (format: string, start: s64) -> s64 #no_aoc {
+    ONES :: 0x0101010101010101;
+    HIGH_BITS :: 0x8080808080808080;
+
+    at := start;
+
+    // Eight bytes a turn while neither byte is among them. `(x - ONES) & ~x & HIGH_BITS` is nonzero exactly when `x` has a
+    // zero byte.
+    while format.count - at >= 8 {
+        word: u64;
+
+        memcpy(*word, format.data + at, 8);
+
+        percents := word ^ (ONES * #char "%");
+        escapes := word ^ (ONES * 31);
+
+        if (((percents - ONES) & ~percents) | ((escapes - ONES) & ~escapes)) & HIGH_BITS break;
+
+        at += 8;
+    }
+
+    while at < format.count {
+        byte := format.data[at];
+        if byte == #char "%" || byte == 31 break;
+        at += 1;
+    }
+
+    return at;
+}
+
 #scope_export
 // Appends text to `builder` as `format_string` describes, and returns whether it worked. Each `%` takes
 // the next of `args` and writes it in its default form; `%1`, `%2`, ... pick an argument by position.
@@ -243,8 +274,7 @@ print_to_builder :: (builder: *String_Builder, format_string: string, args: ..An
 
     while cursor < format_string.count {
         // Literal text up to the next '%' (37) or escaped percent (31) is appended in one piece.
-        run_end := cursor;
-        while run_end < format_string.count && format_string[run_end] != #char "%" && format_string[run_end] != 31 run_end += 1;
+        run_end := literal_end(format_string, cursor);
 
         if run_end > cursor {
             append(builder, format_string.data + cursor, run_end - cursor);

@@ -66,7 +66,8 @@ def main():
                             'to_c_string("c++"), to_c_string("-target"), to_c_string("' + triple + '")]')
         text = text.replace('native_args.data, 2,', 'native_args.data, 4,')
         fixture.write_text(text, encoding="utf-8")
-        run([jaic, fixture, "-interp", "--", work / f"{triple}.jai"], "ok\n")
+        # This copy of the module's own test, which uses private names, is outside the module's folder.
+        run([jaic, fixture, "-A", "module-private-name", "-interp", "--", work / f"{triple}.jai"], "ok\n")
 
     for optimization in [0, 2]:
         run([prefix / "bin/clang++", "-std=c++17", f"-O{optimization}", *flags,

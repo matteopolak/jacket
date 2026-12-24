@@ -175,7 +175,8 @@ impl Builder<'_> {
         let mut start = used;
 
         // Apple's arm64 keeps the next register, odd or not.
-        if !self.apple && !floats && layout.align >= 16 && start % 2 == 1 {
+        if !self.apple && abi::is_int_quad(self.arch, self.apple, layout, pieces) && start % 2 == 1
+        {
             start += 1;
         }
 
@@ -406,6 +407,7 @@ mod tests {
         AggLayout {
             size,
             align: size.clamp(1, 8),
+            member_align: size.clamp(1, 8),
             fields: (0..size / 4).map(|k| (4 * k, Ty::F32)).collect(),
         }
     }
@@ -467,6 +469,7 @@ mod tests {
             &[Some(AggLayout {
                 size: 3,
                 align: 1,
+                member_align: 1,
                 fields: vec![(0, Ty::I8), (1, Ty::I8), (2, Ty::I8)],
             })],
             None,
@@ -546,6 +549,7 @@ mod tests {
         AggLayout {
             size: members * 16,
             align: 16,
+            member_align: 16,
             fields: (0..members).map(|k| (16 * k, ty)).collect(),
         }
     }

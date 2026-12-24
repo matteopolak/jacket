@@ -357,16 +357,16 @@ pub fn run(input: Input<'_>, target: Target, via: Via) -> Result<Ran, String> {
             };
             let source = dir.write("driver.c", driver());
             let exe = dir.path().join("driver");
-            let out = Command::new(clang)
-                .arg(&source)
-                .arg(&built)
-                .arg("-lm")
-                .arg("-o")
-                .arg(&exe)
-                // `sin` and `cos` are in libm.
-                .arg("-lm")
-                .output()
-                .map_err(|e| e.to_string())?;
+            let mut link = Command::new(clang);
+
+            link.arg(&source).arg(&built).arg("-o").arg(&exe);
+
+            // `sin` and `cos` are in libm, which Windows has in its C runtime.
+            if target.os != jaic::target::TargetOs::Windows {
+                link.arg("-lm");
+            }
+
+            let out = link.output().map_err(|e| e.to_string())?;
 
             if !out.status.success() {
                 return Err(String::from_utf8_lossy(&out.stderr).into_owned());

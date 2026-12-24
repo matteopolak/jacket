@@ -23,9 +23,9 @@
 // second check catches, including changes too small or too quick for the first.
 import assert from 'node:assert/strict';
 import { pageStatus, waitForFrames } from './doc_samples.ts';
-import { waitForDevToolsPort } from './chrome_startup.ts';
+import { launchChrome, stopChrome, waitForDevToolsPort } from './chrome_startup.ts';
 import { Connection, exceptionText } from './cdp.ts';
-import { spawn, spawnSync } from 'node:child_process';
+import { spawnSync } from 'node:child_process';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -916,24 +916,20 @@ async function pagesToCheck() {
 const chrome = findChrome();
 assert(chrome, 'Install Chrome or set CHROME_PATH');
 const profile = await mkdtemp(path.join(tmpdir(), 'jacket-layout-'));
-const child = spawn(
-  chrome,
-  [
-    '--headless=new',
-    '--no-sandbox',
-    '--disable-gpu',
-    '--no-first-run',
-    '--remote-debugging-port=0',
-    // Back and Forward must rebuild the page, as they do after the page leaves the browser's cache.
-    '--disable-features=BackForwardCache',
-    '--disable-renderer-backgrounding',
-    '--disable-background-timer-throttling',
-    '--disable-backgrounding-occluded-windows',
-    `--user-data-dir=${profile}`,
-    'about:blank',
-  ],
-  { stdio: ['ignore', 'ignore', 'pipe'] },
-);
+const child = launchChrome(chrome, [
+  '--headless=new',
+  '--no-sandbox',
+  '--disable-gpu',
+  '--no-first-run',
+  '--remote-debugging-port=0',
+  // Back and Forward must rebuild the page, as they do after the page leaves the browser's cache.
+  '--disable-features=BackForwardCache',
+  '--disable-renderer-backgrounding',
+  '--disable-background-timer-throttling',
+  '--disable-backgrounding-occluded-windows',
+  `--user-data-dir=${profile}`,
+  'about:blank',
+]);
 let browser: Connection | undefined;
 const started = Date.now();
 try {
@@ -1002,11 +998,6 @@ try {
   if (failures) process.exitCode = 1;
 } finally {
   browser?.close();
-  child.kill();
-  await new Promise<void>((resolve) =>
-    !child.pid || child.exitCode !== null || child.signalCode !== null
-      ? resolve()
-      : child.once('exit', resolve),
-  );
-  await rm(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+  await stopChrome(child);
+  await rm(profile, { recursive: true, force: true });
 }

@@ -133,6 +133,7 @@ expand :: (table: *Table, new_allocated := -1) {
     memory := table.allocator.proc(.ALLOCATE, size * size_of(table.Entry), 0, null, table.allocator.data);
 
     assert(memory != null, "hash table allocation failed");
+    check_element_alignment(memory);
     memset(memory, 0, size * size_of(table.Entry));
     old := table.entries;
 
@@ -332,6 +333,8 @@ table_find_multiple :: (table: *Table, key: table.Key_Type) -> [] table.Value_Ty
     if count == 0 return .{};
 
     data := cast(*table.Value_Type) talloc(count * size_of(table.Value_Type));
+
+    check_element_alignment(data);
 
     assert(data != null);
     found: s64;
@@ -620,3 +623,5 @@ find_entry :: (table: *Table, key: table.Key_Type, hash: u32) -> *table.Entry {
 
     return null;
 }
+
+#import "internal/allocation/element-alignment";

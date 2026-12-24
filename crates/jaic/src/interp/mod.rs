@@ -185,6 +185,7 @@ mod errno;
 pub use calls::CLOSED;
 #[cfg(not(target_arch = "wasm32"))]
 pub use crash::CRASH_STATUS;
+pub use spent::compile_time_spent;
 mod addresses;
 mod arith;
 mod calls;
@@ -214,6 +215,11 @@ mod intrinsics;
     any(target_arch = "x86_64", target_arch = "aarch64")
 ))]
 pub mod native_frame;
+#[cfg(all(
+    any(unix, windows),
+    any(target_arch = "x86_64", target_arch = "aarch64")
+))]
+mod shadow;
 mod x86_inst;
 use intrinsics::wide_int_is_fast;
 mod ir_fallback;
@@ -237,6 +243,7 @@ pub mod profile;
 mod read_only;
 mod rets;
 mod sandbox;
+pub(crate) mod spent;
 mod thread_sync;
 #[cfg(not(target_arch = "wasm32"))]
 mod threads;
@@ -251,7 +258,6 @@ mod windows_native;
 #[cfg(unix)]
 mod windows_system;
 use std::collections::BTreeMap;
-use std::sync::atomic::{AtomicU64, Ordering};
 
 pub use foreign::checkout_build_hint;
 pub use heap_arena::has_heap_arena;
@@ -314,22 +320,6 @@ type Res<T> = std::result::Result<T, Trap>;
 /// A running procedure and the location it was called from (`Interp::calls`).
 type Call = (FuncId, Option<(u32, u32, u32)>);
 
-/// Nanoseconds spent inside outermost compile-time calls (`#run`, metaprograms, macros),
-/// summed over every interpreter; `-timings_raw` reports it as the `interp` phase.
-static COMPILE_TIME_NANOS: AtomicU64 = AtomicU64::new(0);
-
-static COMPILE_TIME_CALLS: AtomicU64 = AtomicU64::new(0);
-
-/// Wall time compile-time code has spent running so far and how many outermost calls that
-/// took. It includes any compilation the code itself triggers (a metaprogram building a
-/// workspace), so it overlaps `front end`.
-pub fn compile_time_spent() -> (std::time::Duration, u64) {
-    (
-        std::time::Duration::from_nanos(COMPILE_TIME_NANOS.load(Ordering::Relaxed)),
-        COMPILE_TIME_CALLS.load(Ordering::Relaxed),
-    )
-}
-
 /// A code `compiler_get_code` made.
 pub struct MadeCode {
     /// Index into `Interp::codes`.
@@ -365,6 +355,9 @@ pub struct Interp {
     stack: ValueStack,
     sp: u64,
     globals: Vec<Option<GlobalMem>>,
+    /// The writable globals in `globals` that are not scratch: what one run can leave to the
+    /// next (`state_changed`).
+    state: Vec<GlobalId>,
     /// start address -> (end, global) for address lookups.
     ranges: BTreeMap<u64, (u64, GlobalId)>,
     /// Where the `read_only` globals live: memory interpreted code may not write.
@@ -424,6 +417,8 @@ pub struct Interp {
     /// The table `get_type_table()` gives compile-time code: address and count of descriptor
     /// pointers, kept in program memory (earlier ones stay for runs still using them).
     pub ct_type_table: (u64, u64),
+    /// The compiler has just made `ct_type_table` for the call that waits for it, which runs again.
+    type_table_made: bool,
     /// `compiler_set_type_info_flags` calls (type descriptor global, flags) not applied yet.
     pub pending_type_flags: Vec<(GlobalId, u32)>,
     /// This interpreter belongs to a host twin. A `Compiler`-module operation that reads or
@@ -715,6 +710,7 @@ impl Interp {
             stack: ValueStack::default(),
             sp: 0,
             globals: Vec::new(),
+            state: Vec::new(),
             ranges: BTreeMap::new(),
             read_only,
             frames: Vec::new(),
@@ -744,6 +740,7 @@ impl Interp {
             run_arguments: Vec::new(),
             run_command_line: None,
             ct_type_table: (0, 0),
+            type_table_made: false,
             pending_type_flags: Vec::new(),
             in_host_twin: false,
             twin_declined: false,
@@ -861,6 +858,7 @@ impl Interp {
         self.frames = Vec::new();
         self.retired = Vec::new();
         self.globals = Vec::new();
+        self.state = Vec::new();
         self.ranges = BTreeMap::new();
 
         if self.window.is_some() {
@@ -870,6 +868,7 @@ impl Interp {
         }
 
         self.ct_type_table = (0, 0);
+        self.type_table_made = false;
         self.stack = ValueStack::default();
         self.sp = 0;
         #[cfg(all(

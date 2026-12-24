@@ -20,6 +20,7 @@
 //!     None,
 //!     &Tools::new("/opt/jacket/jaibindgen".into()),
 //!     Target::host(),
+//!     &[],
 //! )?;
 //! println!("{}", built.dir.join("module.jai").display());
 //! # Ok(())
@@ -31,6 +32,7 @@ mod compile;
 mod exports;
 mod fetch;
 pub mod format;
+mod needs;
 mod notices;
 mod patch;
 mod target;
@@ -38,10 +40,11 @@ use std::collections::BTreeMap;
 use std::path::Path;
 
 pub(crate) use build::holds;
-pub use build::{Built, KeyInputs, Tools};
+pub use build::{Built, KeyInputs, Needed, Tools};
 pub use fetch::{Cache, Fetched};
 use format::{Bindings, Build, Extra, Pin, Source, SourceKind};
-use jacket_config::version::{Scheme, Version, parse_range, parse_tag};
+use jacket_config::version::{Range, Scheme, Version, parse_range, parse_tag};
+pub use needs::{Chosen, order};
 use serde::{Deserialize, Serialize};
 pub(crate) use target::{host, system_of};
 use toml::{Table, Value};
@@ -262,6 +265,9 @@ struct File {
     source: Table,
     #[serde(default)]
     sources: Table,
+    /// The recipes the library is built with, each with the versions it takes.
+    #[serde(default)]
+    dependencies: Table,
     #[serde(default)]
     versions: Table,
     #[serde(default)]
@@ -288,6 +294,8 @@ struct When {
     source: Table,
     #[serde(default)]
     sources: Table,
+    #[serde(default)]
+    dependencies: Table,
     #[serde(default)]
     bindings: Table,
     #[serde(default)]
@@ -317,6 +325,8 @@ pub struct Resolved {
     pub source: Source,
     /// The other archives, `[sources]`.
     pub sources: Vec<Extra>,
+    /// The recipes of `[dependencies]`, each with the range of versions it takes.
+    pub dependencies: BTreeMap<String, String>,
     pub bindings: Bindings,
     pub build: Build,
     /// The helper files `bindings.helpers` names, as (name, text).
@@ -330,6 +340,11 @@ pub struct Resolved {
 }
 
 impl Resolved {
+    /// Whether the library is compiled from C++, or has the unit for a C++ header's inline functions.
+    pub(super) fn has_cxx(&self) -> bool {
+        self.bindings.cplusplus || self.build.units.iter().any(|unit| compile::is_cxx(unit))
+    }
+
     /// Whether the declarations bind a library of the target's system, so nothing is compiled.
     #[must_use]
     pub fn binds_system_library(&self) -> bool {
@@ -400,12 +415,13 @@ impl Recipe {
         Ok(recipe)
     }
 
-    /// Each pinned archive has a URL and a root, from its own entry or `[source]`.
+    /// Each pinned archive has a URL and a root, from its own entry or `[source]`, and the tag or the commit it is
+    /// a copy of.
     fn check_pins(&self) -> Result<(), String> {
         let name = &self.name;
 
         for system in System::ALL {
-            for version in self.pins.keys() {
+            for (version, pin) in &self.pins {
                 let resolved = self.resolve(version, system)?;
 
                 if resolved.source.kind != SourceKind::Archive {
@@ -420,6 +436,12 @@ impl Recipe {
                         ));
                     }
                 }
+
+                if pin.commit.is_empty() && resolved.tag.is_empty() {
+                    return Err(format!(
+                        "recipe `{name}`: version {version} has no `commit`, and `[source]` has no `tag`"
+                    ));
+                }
             }
         }
 
@@ -433,7 +455,7 @@ impl Recipe {
 
             match std::fs::read_to_string(&file) {
                 Ok(text) => {
-                    let helpers = files_beside(Path::new(&folder))?;
+                    let helpers = files_beside(Path::new(&folder), name)?;
                     let helpers: Vec<(&str, &str)> = helpers
                         .iter()
                         .map(|(name, text)| (name.as_str(), text.as_str()))
@@ -593,6 +615,42 @@ impl Recipe {
             .map(|(version, pin)| (version.as_str(), pin.commit.as_str()))
     }
 
+    /// The release whose options `version` has. A range leaves pre-releases out, but a listed
+    /// commit has what its next patch will have.
+    fn release_of(&self, version: &str) -> Result<Version, String> {
+        let release = match version.split_once('-') {
+            Some((next, _)) if self.commits().any(|(listed, _)| listed == version) => next,
+            _ => version,
+        };
+
+        self.parse_version(release).ok_or_else(|| {
+            let scheme = self.scheme().map_or("version", Scheme::name);
+
+            format!("`{version}` is not a {scheme} version")
+        })
+    }
+
+    /// Whether `version` is in `range`. A listed commit also counts as the release after it.
+    pub fn takes(&self, version: &str, range: &Range) -> Result<bool, String> {
+        let named = self.parse_version(version);
+        let release = self
+            .release_of(version)
+            .map_err(|e| format!("recipe `{}`: {e}", self.name))?;
+
+        Ok(range.matches(&release) || named.is_some_and(|named| range.matches(&named)))
+    }
+
+    /// Reads `text` as a range of the library's versions.
+    pub fn range(&self, text: &str) -> Result<Range, String> {
+        parse_range(self.scheme()?, text)
+            .map_err(|e| format!("version `{text}` is not a range: {e}"))
+    }
+
+    /// The recipes `version` is built with, each with the range of versions it takes.
+    pub fn dependencies(&self, version: &str) -> Result<BTreeMap<String, String>, String> {
+        Ok(self.resolve(version, System::host())?.dependencies)
+    }
+
     /// The options of `version`, spelled as upstream writes it, on `system`: the recipe's own,
     /// replaced by each `[[when]]` whose range holds the version, then extended by the system's
     /// tables.
@@ -600,14 +658,7 @@ impl Recipe {
         let name = &self.name;
         let plain = |e: String| format!("recipe `{name}`: {e}");
         let scheme = self.scheme().map_err(plain)?;
-        // A range leaves pre-releases out, but a listed commit has what its next patch will have.
-        let release = match version.split_once('-') {
-            Some((next, _)) if self.commits().any(|(listed, _)| listed == version) => next,
-            _ => version,
-        };
-        let parsed = self
-            .parse_version(release)
-            .ok_or_else(|| plain(format!("`{version}` is not a {} version", scheme.name())))?;
+        let parsed = self.release_of(version).map_err(plain)?;
         let mut matching = Vec::new();
 
         for when in &self.file.when {
@@ -622,6 +673,7 @@ impl Recipe {
         let Options {
             source,
             sources,
+            dependencies,
             bindings,
             build,
         } = self.options(matching.into_iter(), system).map_err(plain)?;
@@ -682,6 +734,7 @@ impl Recipe {
             tag,
             source,
             sources,
+            dependencies,
             bindings,
             build,
             helpers,
@@ -729,6 +782,7 @@ impl Recipe {
     ) -> Result<Options, String> {
         let mut source = self.file.source.clone();
         let mut sources = self.file.sources.clone();
+        let mut dependencies = self.file.dependencies.clone();
         let mut bindings = self.file.bindings.clone();
         let mut build = self.file.build.clone();
 
@@ -736,6 +790,7 @@ impl Recipe {
             parse_range(self.scheme()?, &when.versions)?;
             replace(&mut source, &when.source);
             replace(&mut sources, &when.sources);
+            replace(&mut dependencies, &when.dependencies);
             replace(&mut bindings, &when.bindings);
             replace(&mut build, &when.build);
         }
@@ -767,10 +822,13 @@ impl Recipe {
         }
 
         let sources = extras(&sources)?;
+        let dependencies: BTreeMap<String, String> = typed(dependencies)?;
 
-        check_paths(&sources, &bindings, &build)?;
+        self.check_dependencies(&dependencies, &sources, &build)?;
+        check_paths(&sources, &dependencies, &bindings, &build)?;
 
         check_exports(&build)?;
+        check_groups(&bindings)?;
 
         if build.cmake.is_some() && !(build.headers.is_empty() && build.forced_includes.is_empty())
         {
@@ -799,9 +857,37 @@ impl Recipe {
         Ok(Options {
             source,
             sources,
+            dependencies,
             bindings,
             build,
         })
+    }
+
+    fn check_dependencies(
+        &self,
+        dependencies: &BTreeMap<String, String>,
+        sources: &[Extra],
+        build: &Build,
+    ) -> Result<(), String> {
+        for name in dependencies.keys() {
+            if *name == self.name {
+                return Err("`[dependencies]` names the recipe itself".into());
+            }
+
+            if OWN_PINS.contains(&name.as_str()) || sources.iter().any(|s| s.name == *name) {
+                return Err(format!(
+                    "`@{name}/` would name both a dependency and another source"
+                ));
+            }
+        }
+
+        if build.cmake.is_some() && !dependencies.is_empty() {
+            return Err(
+                "`[dependencies]` is for `units`: a CMake build is not told where they are".into(),
+            );
+        }
+
+        Ok(())
     }
 
     /// The file `wanted` that is beside the recipe, as (name, text).
@@ -817,6 +903,7 @@ impl Recipe {
 struct Options {
     source: Source,
     sources: Vec<Extra>,
+    dependencies: BTreeMap<String, String>,
     bindings: Bindings,
     build: Build,
 }
@@ -875,6 +962,67 @@ fn extras(tables: &Table) -> Result<Vec<Extra>, String> {
     Ok(found)
 }
 
+/// Each group of declarations has a file and a module of its own, and declarations in it.
+fn check_groups(bindings: &Bindings) -> Result<(), String> {
+    let groups = &bindings.groups;
+
+    for (place, group) in groups.iter().enumerate() {
+        let name = &group.name;
+        let word = |text: &str, first: fn(char) -> bool| {
+            text.starts_with(first) && text.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
+        };
+
+        if !word(name, |c| c.is_ascii_lowercase()) || ["declarations", "module"].contains(&&**name)
+        {
+            return Err(format!(
+                "`{name}` in `bindings.groups` names a file, `prototypes` for `prototypes.jai`: \
+                 letters, digits and `_`, and not `declarations` or `module`"
+            ));
+        }
+
+        if !word(&group.without, |c| c.is_ascii_uppercase()) {
+            return Err(format!(
+                "the group `{name}` needs `without`, the name of the module that leaves it out, \
+                 as `No_Prototypes`"
+            ));
+        }
+
+        if let Some(same) = groups[..place]
+            .iter()
+            .find(|other| other.name == *name || other.without == group.without)
+        {
+            return Err(format!(
+                "the groups `{}` and `{name}` share a name",
+                same.name
+            ));
+        }
+
+        if !(group.functions || group.unlocated_functions)
+            && group.names.is_empty()
+            && group.paths.is_empty()
+        {
+            return Err(format!(
+                "the group `{name}` selects nothing: it needs `functions`, `names` or `paths`"
+            ));
+        }
+    }
+
+    // Each is written with every group's declarations, so a program would have it twice.
+    let once = [
+        ("exported", !bindings.exported.is_empty()),
+        ("record-aliases", !bindings.record_aliases.is_empty()),
+        ("record-constants", !bindings.record_constants.is_empty()),
+        ("wrapper-prefix", !bindings.wrapper_prefix.is_empty()),
+    ];
+
+    match once.iter().find(|(_, set)| *set) {
+        Some((key, _)) if !groups.is_empty() => {
+            Err(format!("`{key}` does not work with `bindings.groups`"))
+        }
+        _ => Ok(()),
+    }
+}
+
 /// `build.exports` holds prefixes of C names, for a library jacket compiles itself.
 fn check_exports(build: &Build) -> Result<(), String> {
     if !build.exports.is_empty() && build.cmake.is_some() {
@@ -898,11 +1046,35 @@ fn check_exports(build: &Build) -> Result<(), String> {
     Ok(())
 }
 
-/// Every `@<name>/` path names a source of the recipe's.
-fn check_paths(sources: &[Extra], bindings: &Bindings, build: &Build) -> Result<(), String> {
-    let paths = bindings
-        .headers
+/// Every `@<name>/` path names a source or a dependency of the recipe's, and a bound header of
+/// `@recipe/` is one that the build writes out.
+fn check_paths(
+    sources: &[Extra],
+    dependencies: &BTreeMap<String, String>,
+    bindings: &Bindings,
+    build: &Build,
+) -> Result<(), String> {
+    let mut own = Vec::new();
+    let mut headers = Vec::new();
+
+    for header in &bindings.headers {
+        match header.strip_prefix("@recipe/") {
+            Some(name) => own.push(name),
+            None => headers.push(header),
+        }
+    }
+
+    if let Some(name) = own
         .iter()
+        .find(|name| !build.headers.iter().any(|header| header == *name))
+    {
+        return Err(format!(
+            "`@recipe/{name}` is in `bindings.headers` and not in `build.headers`"
+        ));
+    }
+
+    let paths = headers
+        .into_iter()
         .chain(&bindings.includes)
         .chain(&bindings.system_includes)
         .chain(&bindings.record_constants)
@@ -920,8 +1092,10 @@ fn check_paths(sources: &[Extra], bindings: &Bindings, build: &Build) -> Result<
         };
         let name = rest.split('/').next().unwrap_or_default();
 
-        if !sources.iter().any(|source| source.name == name) {
-            return Err(format!("`{path}` names no source of `[sources]`"));
+        if !sources.iter().any(|source| source.name == name) && !dependencies.contains_key(name) {
+            return Err(format!(
+                "`{path}` names no source of `[sources]` and no recipe of `[dependencies]`"
+            ));
         }
     }
 
@@ -972,9 +1146,16 @@ fn pins(name: &str, versions: &Table) -> Result<BTreeMap<String, Pin>, String> {
     Ok(pins)
 }
 
-/// The files of a recipe folder that its recipes can name, as (name, text): Jai helpers, C and
-/// C++ sources and headers, `CMake` scripts and patches.
-fn files_beside(folder: &Path) -> Result<Vec<(String, String)>, String> {
+/// The files the recipe `name` of a recipe folder can name, as (name, text): Jai helpers, C and
+/// C++ sources and headers, `CMake` scripts and patches. A recipe with a folder of its own, called
+/// `name`, has them there, and the others have them beside the `.toml`.
+fn files_beside(recipes: &Path, name: &str) -> Result<Vec<(String, String)>, String> {
+    let own = recipes.join(name);
+    let folder = if own.is_dir() {
+        own.as_path()
+    } else {
+        recipes
+    };
     let entries = std::fs::read_dir(folder).map_err(|e| format!("{}: {e}", folder.display()))?;
     let mut found = Vec::new();
 

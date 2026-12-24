@@ -206,6 +206,7 @@ mod stmt;
 pub(crate) mod structs;
 mod suggestions;
 mod symbolic;
+mod temporary;
 mod trap_report;
 mod type_state;
 mod typeinfo;
@@ -939,6 +940,14 @@ impl Compiler {
             unit_gaps: Vec::new(),
             ct: CompileTime::new(layout),
         };
+
+        if let Some(root) = c.options.stdlib_root() {
+            let canonical = c.src.canon(root);
+
+            c.src
+                .sources
+                .set_library_root([root.to_path_buf(), canonical]);
+        }
 
         c.ct.interp.eval_steps = c.options.eval_step_limit();
 

@@ -19,7 +19,7 @@
 //! | return | chunks in registers, else `sret` | same | same |
 //!
 //! - `agg_layout` (`sema/procs/abi.rs`) drops repeated fields at the same offset and type, so overlaid members (`Vector2`'s `x, y` over `component: [2] float`) count once.
-//! - A 16-byte aggregate that a member aligns to 16 is placed as clang places it on `AArch64`: an even first register (Apple keeps the next one), and a 16-byte aligned stack slot (`is_int_quad`, `aligns_stack_16`).
+//! - A 16-byte aggregate aligned to 16 is placed as clang places it on `AArch64`: an even first register (Apple keeps the next one), and a 16-byte aligned stack slot (`is_int_quad`, `aligns_stack_16`). Linux goes by the members' alignment (`AggLayout::member_align`), so `struct #align 16` alone moves nothing there; Apple and Windows go by the struct's. 32-bit ARM pairs registers by the members' alignment too.
 //! - `#no_padding` and `#align 1` members are C's packed attribute. System V puts an aggregate with a misaligned member in memory however small; the others look only at size.
 //! - An aggregate needing more registers than remain goes entirely on the stack. On x86-64 `abi::RegBudget` counts registers in `lower_sig`; on `AArch64` a multi-piece aggregate is one array parameter (`ParamPlan::AggArray`) that gets all its registers or none.
 //! - Variadic calls (`args: ..Any` on a `#foreign` procedure) follow the platform's variadic rules (`classify_vararg`): Apple arm64 puts variadic arguments on the stack, Win64 duplicates doubles into integer registers. A struct passed through `...` travels by value.
@@ -189,13 +189,24 @@ impl Passing {
     }
 }
 
+/// The alignment AAPCS64 places an `AArch64` argument by. Linux takes its members' alignment (rule
+/// C.10's "natural alignment"), while Apple and Windows take the struct's, its own `#align`
+/// included.
+fn aarch64_align(arch: Arch, apple: bool, layout: &AggLayout) -> u64 {
+    if arch == Arch::Aarch64 && !apple {
+        layout.member_align
+    } else {
+        layout.align
+    }
+}
+
 /// Whether an `AArch64` argument is one 16-byte, 16-byte aligned integer quantity, which clang
 /// passes as an `i128`: AAPCS64 gives it an even first register and a 16-byte stack slot (rules
-/// C.10 and C.14), and Apple only the stack slot. A struct gets that alignment from a member.
-pub fn is_int_quad(arch: Arch, layout: &AggLayout, pieces: &[Piece]) -> bool {
+/// C.10 and C.14), and Apple only the stack slot.
+pub fn is_int_quad(arch: Arch, apple: bool, layout: &AggLayout, pieces: &[Piece]) -> bool {
     arch.is_aarch64()
         && layout.size == 16
-        && layout.align == 16
+        && aarch64_align(arch, apple, layout) == 16
         && pieces.iter().all(|p| p.ty == PieceTy::I64)
 }
 
@@ -203,8 +214,13 @@ pub fn is_int_quad(arch: Arch, layout: &AggLayout, pieces: &[Piece]) -> bool {
 /// that far does, except on `AArch64` for Apple and Windows when it holds floating-point values.
 pub fn aligns_stack_16(arch: Arch, apple: bool, layout: &AggLayout, pieces: &[Piece]) -> bool {
     let ints = pieces.iter().all(|p| p.ty == PieceTy::I64);
+    let align = if arch.is_aarch64() {
+        aarch64_align(arch, apple, layout)
+    } else {
+        layout.align
+    };
 
-    layout.align >= 16
+    align >= 16
         && match arch {
             Arch::Aarch64 => ints || !apple,
             Arch::Win64Arm => ints,
@@ -525,8 +541,14 @@ fn classify_registers(arch: Arch, layout: &AggLayout, data: &DataLayout) -> Opti
                     .filter(|&&(off, _)| off / 8 == k)
                     .map(|&(_, ty)| ty)
                     .collect();
+
+                // An eightbyte of padding alone has class NO_CLASS: it takes no register.
+                if fields.is_empty() {
+                    continue;
+                }
+
                 // An eightbyte is SSE only when every scalar in it is a float.
-                let sse = !fields.is_empty() && fields.iter().all(|t| t.is_float());
+                let sse = fields.iter().all(|t| t.is_float());
                 let ty = if !sse {
                     PieceTy::I64
                 } else if fields.contains(&Ty::F64) {
@@ -611,7 +633,7 @@ fn arm32_pieces(layout: &AggLayout) -> Vec<Piece> {
 }
 
 fn arm32_int_pieces(layout: &AggLayout) -> Vec<Piece> {
-    let (step, ty) = if layout.align > 4 {
+    let (step, ty) = if layout.member_align > 4 {
         (8, PieceTy::I64)
     } else {
         (4, PieceTy::Int(4))
@@ -665,8 +687,12 @@ fn hfa(layout: &AggLayout) -> Option<PieceTy> {
 
     let stride = first.numeric_size();
 
-    // Members must be laid out back to back, or an HFA's registers would not
-    // line up with its memory image.
+    // Members must be laid out back to back and fill the struct, or an HFA's registers would not
+    // line up with its memory image. Padding (from an `#align`) makes it an ordinary composite.
+    if layout.size != layout.fields.len() as u64 * stride {
+        return None;
+    }
+
     if layout
         .fields
         .iter()
@@ -698,6 +724,7 @@ mod tests {
         AggLayout {
             size,
             align: 8,
+            member_align: 8,
             fields: fields.to_vec(),
         }
     }
@@ -818,6 +845,7 @@ mod tests {
         let l = |size, align, fields: &[(u64, Ty)]| AggLayout {
             size,
             align,
+            member_align: align,
             fields: fields.to_vec(),
         };
         let words = |n: u64| {
@@ -884,6 +912,7 @@ mod tests {
         let l = |size, fields: &[(u64, Ty)]| AggLayout {
             size,
             align: 1,
+            member_align: 1,
             fields: fields.to_vec(),
         };
         let pair = l(3, &[(0, Ty::I16), (2, Ty::I8)]);
@@ -1194,6 +1223,7 @@ mod tests {
         let x87 = AggLayout {
             size: 16,
             align: 16,
+            member_align: 16,
             fields: vec![(0, Ty::F80)],
         };
         let one = vec![Piece {
@@ -1209,6 +1239,7 @@ mod tests {
         let tagged = AggLayout {
             size: 32,
             align: 16,
+            member_align: 16,
             fields: vec![(0, Ty::I8), (16, Ty::F80)],
         };
 
@@ -1220,6 +1251,7 @@ mod tests {
         let quad = |n: u64| AggLayout {
             size: 16 * n,
             align: 16,
+            member_align: 16,
             fields: (0..n).map(|i| (i * 16, Ty::F128)).collect(),
         };
         let p = classify_ret(Arch::Aarch64, &quad(2), &LP64).unwrap();
@@ -1247,6 +1279,7 @@ mod tests {
         let mixed = AggLayout {
             size: 32,
             align: 16,
+            member_align: 16,
             fields: vec![(0, Ty::I8), (16, Ty::F128)],
         };
 
@@ -1254,6 +1287,64 @@ mod tests {
             classify_arg(Arch::Aarch64, &mixed, &LP64),
             Passing::Indirect
         );
+    }
+
+    #[test]
+    fn a_float_struct_with_tail_padding_is_not_homogeneous() {
+        let padded = layout(16, &[(0, Ty::F32), (4, Ty::F32)]);
+
+        for arch in [Arch::Aarch64, Arch::Win64Arm] {
+            let pieces = Passing::Registers(int_pieces(16));
+
+            assert_eq!(classify_arg(arch, &padded, &LP64), pieces);
+            assert_eq!(classify_ret(arch, &padded, &LP64), Some(int_pieces(16)));
+        }
+    }
+
+    #[test]
+    fn sysv_skips_an_eightbyte_of_padding() {
+        let padded = layout(16, &[(0, Ty::I32)]);
+        let first = vec![Piece {
+            offset: 0,
+            ty: PieceTy::I64,
+        }];
+
+        assert_eq!(
+            classify_arg(Arch::X86_64, &padded, &LP64),
+            Passing::Registers(first.clone())
+        );
+        assert_eq!(classify_ret(Arch::X86_64, &padded, &LP64), Some(first));
+    }
+
+    /// `struct #align 16 { long long a, b; }`, as Clang passes it: Linux and 32-bit Arm go by the
+    /// members' alignment, Apple and Windows by the struct's.
+    #[test]
+    fn aapcs_places_a_whole_aligned_struct_by_its_members() {
+        let whole = AggLayout {
+            align: 16,
+            member_align: 8,
+            ..layout(16, &[(0, Ty::I64), (8, Ty::I64)])
+        };
+        let pieces = int_pieces(16);
+
+        for (arch, apple, quad) in [
+            (Arch::Aarch64, false, false),
+            (Arch::Aarch64, true, true),
+            (Arch::Win64Arm, false, true),
+        ] {
+            assert_eq!(
+                is_int_quad(arch, apple, &whole, &pieces),
+                quad,
+                "{arch:?} {apple}"
+            );
+            assert_eq!(
+                aligns_stack_16(arch, apple, &whole, &pieces),
+                quad,
+                "{arch:?} {apple}"
+            );
+        }
+
+        assert_eq!(arm32_int_pieces(&whole).len(), 2);
     }
 
     #[test]

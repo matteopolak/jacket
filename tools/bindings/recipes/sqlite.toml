@@ -16,6 +16,19 @@ license = ["sqlite3.h"]
 [bindings]
 headers = ["sqlite3.h"]
 library = "libsqlite3"
+# What only a build with other options has.
+omit-functions = [
+    "sqlite3_carray_bind", "sqlite3_carray_bind_v2", "sqlite3_mutex_held", "sqlite3_mutex_notheld",
+    "sqlite3_rtree_geometry_callback", "sqlite3_rtree_query_callback", "sqlite3_snapshot_cmp", "sqlite3_snapshot_free",
+    "sqlite3_snapshot_get", "sqlite3_snapshot_open", "sqlite3_snapshot_recover", "sqlite3_stmt_scanstatus",
+    "sqlite3_stmt_scanstatus_reset", "sqlite3_stmt_scanstatus_v2", "sqlite3_unlock_notify",
+]
+
+[bindings.linux]
+omit-functions = ["sqlite3_win32_set_directory", "sqlite3_win32_set_directory8", "sqlite3_win32_set_directory16"]
+
+[bindings.macos]
+omit-functions = ["sqlite3_win32_set_directory", "sqlite3_win32_set_directory8", "sqlite3_win32_set_directory16"]
 
 [build]
 include = ["."]

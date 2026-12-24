@@ -62,6 +62,10 @@ pub struct TypeState {
     pub(in crate::sema) snapshot_infos: HashSet<TypeId>,
     pub(in crate::sema) in_snapshot: bool,
     pub(in crate::sema) snapshot_key: (usize, usize, usize),
+    /// How many entities there were when the last table resolved the declared types.
+    pub(in crate::sema) snapshot_declared: usize,
+    /// The types the last table left out because the compiler was in the middle of them.
+    pub(in crate::sema) snapshot_unfinished: Vec<TypeId>,
     pub(in crate::sema) table_funcs: HashSet<ir::FuncId>,
     /// `compiler_set_type_info_flags` bits per struct (`Type_Info_Flags`).
     pub info_flags: HashMap<TypeId, u32>,
@@ -130,6 +134,8 @@ impl TypeState {
             snapshot_infos: HashSet::default(),
             in_snapshot: false,
             snapshot_key: (usize::MAX, 0, 0),
+            snapshot_declared: 0,
+            snapshot_unfinished: Vec::default(),
             table_funcs: HashSet::default(),
             info_flags: HashMap::default(),
             anonymous: HashMap::default(),

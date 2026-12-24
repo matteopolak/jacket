@@ -38,6 +38,16 @@ Deep_Copy :: (value: *$T, config: Deep_Copy_Config, preallocated_root: *void = n
 }
 
 #scope_file
+
+// Allocators promise 16 byte alignment; a struct aligned further is checked.
+check_copy_alignment :: (memory: *void, info: *Type_Info) {
+    if info.type != .STRUCT return;
+
+    alignment := cast(u64) (cast(*Type_Info_Struct) info).alignment;
+
+    if alignment > 16 assert(cast(u64) memory % alignment == 0, "the allocator returned storage for % that is not % byte aligned; use one that aligns that far", (cast(*Type_Info_Struct) info).name, alignment);
+}
+
 H :: #import "Hash_Table";
 
 clone_object :: (source: *void, info: *Type_Info, preallocated: *void, map: *Pointer_Map, config: Deep_Copy_Config, loc: Source_Code_Location) -> *void {
@@ -54,6 +64,7 @@ clone_object :: (source: *void, info: *Type_Info, preallocated: *void, map: *Poi
     if !target target = alloc(max(cast(s64) 1, info.runtime_size));
 
     assert(target != null, "Deep_Copy allocation failed");
+    check_copy_alignment(target, info);
     assert(target != source, "Deep_Copy requires distinct source and destination");
 
     if info.type == .STRUCT {
@@ -162,6 +173,7 @@ copy_array :: (target: *void, source: *void, info: *Type_Info_Array, map: *Point
     storage := cast(*u8) alloc(bytes);
 
     assert(storage != null, "Deep_Copy array allocation failed");
+    check_copy_alignment(storage, info.element_type);
     H.table_add(*map.table, original.data, storage);
     output.data = storage;
     memcpy(storage, original.data, bytes);

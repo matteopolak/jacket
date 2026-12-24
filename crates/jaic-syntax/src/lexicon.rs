@@ -468,7 +468,7 @@ pub const DIRECTIVES: &[Directive] = &[
     Directive {
         name: "align",
         role: Some(DirectiveRole::Modifier),
-        about: Some("Alignment of a member or variable"),
+        about: Some("Alignment of a struct, union, member or variable"),
     },
     Directive {
         name: "as",

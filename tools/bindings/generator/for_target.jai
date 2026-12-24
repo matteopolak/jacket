@@ -22,6 +22,8 @@ Request :: struct @json(default, deny_unknown_fields) {
     // The system the declarations are for, which chose this instance.
     os: string;
     module: Module;
+    // The group of declarations to write, or empty for the ones in none.
+    group: string;
     // The folders the module's paths start with, as {name, folder}.
     pins: [][2] string;
     // The comment that leads the declarations.
@@ -30,6 +32,8 @@ Request :: struct @json(default, deny_unknown_fields) {
     output: string;
     // The C file of wrappers to write, for a module with a `wrapper_prefix`.
     wrappers: string;
+    // The C++ file to write that has the library define what its headers define inline, for a C++ library.
+    inline_definitions: string;
     // The folders of the target's system headers, in the order clang searches them.
     system_include_paths: [] string;
     // The target and where its system is, as clang takes them.
@@ -47,5 +51,5 @@ run :: (file: string, text: string) {
 
     for request.pins add_pin(it[0], it[1]);
 
-    generate_module(*request.module, "", request.output, request.header, request.wrappers, request.clang_arguments, request.system_include_paths);
+    generate_module(*request.module, request.group, request.output, request.header, request.wrappers, request.clang_arguments, request.system_include_paths, request.inline_definitions);
 }

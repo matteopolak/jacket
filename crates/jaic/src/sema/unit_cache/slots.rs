@@ -25,7 +25,7 @@ impl Compiler {
     }
 
     /// The state of the library the unit cache is read and written for: what the options name, or
-    /// else the file system's.
+    /// else the file system's. `None` where nothing is taken from the cache.
     pub(in crate::sema) fn library_epoch(&self) -> Option<u64> {
         // A debugger stops in code that runs, and a stored answer does not run it: with one
         // attached every unit, body, run and `#modify` is made as a compile with no cache makes it.
@@ -33,9 +33,19 @@ impl Compiler {
             return None;
         }
 
+        if self.its_work_is_listed() {
+            return None;
+        }
+
         self.options
             .library_state
             .or_else(|| self.src.fs.stdlib_epoch())
+    }
+
+    /// Whether code of the build may list what this compile checked, resolved, ran or described.
+    /// What the cache answered would be missing there, so nothing is taken from it.
+    pub(in crate::sema) fn its_work_is_listed(&self) -> bool {
+        self.epochs.checking_is_reported || self.src.sources.may_list_types()
     }
 
     /// What the cache holds for `id`.
@@ -67,6 +77,8 @@ impl Compiler {
             Some(Some(body)) if !self.marks_enough(body.marks.as_ref()) => {
                 BodySlot::Missing(key, epoch)
             }
+            // What its runs gave holds only where no global had changed.
+            Some(Some(body)) if body.answers && self.compile_time_state_changed() => BodySlot::None,
             Some(Some(body)) => BodySlot::Kept(body),
             Some(None) => BodySlot::Refused,
             None => {

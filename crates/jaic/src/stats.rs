@@ -85,8 +85,11 @@ pub static MESSAGE_RECORDS: Counter = Counter::new();
 /// expression.
 pub static LITERAL_TABLE_ELEMENTS: Counter = Counter::new();
 
+/// Fault-safe copies of program memory the interpreter made: each is a system call.
+pub static PROBE_COPIES: Counter = Counter::new();
+
 /// `jaic-stat: <name> <count>` lines' contents, in the order they print.
-pub fn all() -> [(&'static str, u64); 21] {
+pub fn all() -> [(&'static str, u64); 22] {
     [
         ("pending-expansions", PENDING_EXPANSIONS.get()),
         ("type-table-passes", TYPE_TABLE_PASSES.get()),
@@ -109,5 +112,6 @@ pub fn all() -> [(&'static str, u64); 21] {
         ("lexed-bytes", crate::lexer::lexed_bytes()),
         ("message-records", MESSAGE_RECORDS.get()),
         ("literal-table-elements", LITERAL_TABLE_ELEMENTS.get()),
+        ("probe-copies", PROBE_COPIES.get()),
     ]
 }

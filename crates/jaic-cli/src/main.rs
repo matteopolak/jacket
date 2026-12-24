@@ -129,7 +129,7 @@ mod timings {
         ENABLED.store(true, Ordering::Relaxed);
         jaic::memory_limit::count_allocations(true);
         #[cfg(feature = "llvm")]
-        jaic_cranelift::track_functions();
+        jaic_native::slow::track();
     }
 
     /// What the build status line calls `phase`.
@@ -345,7 +345,8 @@ mod timings {
     }
 
     /// One `jaic-timing: <phase> <seconds> <calls>` line per phase (`tools/bench` parses them),
-    /// then `interp`: the time compile-time code ran, which overlaps `front end`. Then one
+    /// then `interp`: the time compile-time code ran, without the compiling it waited for, which
+    /// overlaps `front end`. Then one
     /// `jaic-alloc: <phase> <allocations> <bytes>` line per phase: the blocks Rust code
     /// requested during it (phases nest, so `total` holds the others), then `bodies`: what lowering
     /// procedure bodies took of `front end`, then `units`: what declaring the files of modules took of it. Then, for a build, `jaic-codegen-input: <functions>
@@ -397,7 +398,7 @@ mod timings {
 
         // The functions that took the backend longest, whichever one compiled them.
         #[cfg(feature = "llvm")]
-        for f in jaic_cranelift::slowest_functions() {
+        for f in jaic_native::slow::slowest() {
             eprintln!(
                 "jaic-slow-function: {:.6} {} {}",
                 f.seconds, f.instructions, f.name

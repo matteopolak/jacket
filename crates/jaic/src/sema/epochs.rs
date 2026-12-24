@@ -12,6 +12,10 @@ pub struct Epochs {
     pub(crate) condition_read_target: bool,
     /// The declarations whose value was made from a target read: reading one counts as one.
     pub(in crate::sema) target_made: crate::fxhash::HashSet<crate::sema::EntityId>,
+    /// Bumped each time checking takes what compile-time code gave, or a constant made from it.
+    pub(in crate::sema) run_reads: u64,
+    /// The declarations made from what compile-time code gave: reading one counts as such a run.
+    pub(in crate::sema) run_made: crate::fxhash::HashSet<crate::sema::EntityId>,
     /// Bumped whenever a name, import, `using` or expanded item becomes visible in a scope
     /// that is not a body's own (`Scope::namespace_changed`): part of `lower_epoch`.
     pub(in crate::sema) namespace_generation: u64,
@@ -46,6 +50,10 @@ pub struct Epochs {
     /// Set when a metaprogram intercepts this workspace: it may still add code, so a
     /// `#if #exists(name)` of a name nothing declares yet waits for it (`placeholders_final`).
     pub code_may_arrive: bool,
+    /// Set when a metaprogram may read what this workspace checked and ran: the contents of its
+    /// `TYPECHECKED` messages or a performance report. What the module cache spares the compiler
+    /// would be missing there, so nothing is taken from it (`library_epoch`).
+    pub checking_is_reported: bool,
     /// Set as the `#exists` of a name nothing declares is decided: nothing else can progress,
     /// so it is `false` instead of waiting for a metaprogram.
     pub exists_decided: bool,

@@ -1,5 +1,8 @@
-// <cstdlib>: the C header, for the freestanding wasm builds of C++ libraries.
+// <cstdlib>: the C header with its functions in std, for the freestanding wasm builds of C++ libraries.
 #ifndef JAI_WASM_CSTDLIB
 #define JAI_WASM_CSTDLIB
 #include <stdlib.h>
+namespace std {
+using ::malloc; using ::calloc; using ::realloc; using ::free; using ::qsort; using ::strtol; using ::strtoul; using ::getenv; using ::abort; using ::atoi; using ::abs; using ::labs;
+}
 #endif

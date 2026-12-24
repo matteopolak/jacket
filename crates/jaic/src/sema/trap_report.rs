@@ -421,6 +421,18 @@ impl Compiler {
         (!text.is_empty() && !text.contains('\n')).then(|| text.to_string())
     }
 
+    /// Whether `file` belongs to the module of the default allocator.
+    pub(crate) fn is_default_allocator_file(&self, file: FileId) -> bool {
+        self.is_library_file(file)
+            && self.src.sources.try_get(file).is_some_and(|source| {
+                source
+                    .path
+                    .to_path()
+                    .components()
+                    .any(|c| c.as_os_str() == crate::lang_items::modules::DEFAULT_ALLOCATOR)
+            })
+    }
+
     /// Whether `file` belongs to the standard library, including bootstrap support,
     /// canonical through the compiler's file system (the browser's is virtual).
     pub(crate) fn is_library_file(&self, file: FileId) -> bool {
@@ -542,6 +554,7 @@ fn help_for(kind: TrapKind) -> Option<String> {
         | TrapKind::Suspended
         | TrapKind::CompileDependency(_)
         | TrapKind::Specialize
+        | TrapKind::TypeTable
         | TrapKind::Exit(_)
         | TrapKind::ThreadExit(_) => return None,
     };

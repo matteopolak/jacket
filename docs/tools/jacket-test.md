@@ -52,7 +52,7 @@ All the unit test files make up one program, so two of them can't `#load` the sa
 ### Two layouts
 
 - **A library** (`Name/module.jai`, `Name/tests/`): the parent folder is an import folder, so tests `#import "Name"`. A library inside the standard library gets no extra import folder. `stdlib/Extensions/Name` tests write `#import "Extensions/Name"`, and `#import "Name"` finds `stdlib/Name`. Only a library root has doc tests.
-- **A project** (`tests/` beside the code, no `module.jai` in the root): `[project] import_path` folders are passed as `-import_dir`. With `import-path = ["src"]` and `src/Name/module.jai`, tests can `#import "Name"`.
+- **A project** (`tests/` beside the code, no `module.jai` in the root): `[project] import-path` folders are passed as `-import_dir`. With `import-path = ["src"]` and `src/Name/module.jai`, tests can `#import "Name"`.
 
 ### Choosing roots
 

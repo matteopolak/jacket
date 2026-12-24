@@ -127,16 +127,18 @@ def place(tree: Path, others: dict[str, Path], path: str) -> Path:
 
 
 def compiled(tree: Path, build: dict, others: dict[str, Path] | None = None) -> list[Path]:
-    """Every file of `tree`, and of the other sources, that can be compiled into the library `build` describes."""
-    others = (others or {}) | {"recipe": RECIPES}
+    """Every file of `tree`, and of the other sources, that can be compiled into the library `build` describes. The
+    recipe's own files are in the folder `others` holds as `recipe`."""
+    others = {"recipe": RECIPES} | (others or {})
+    own = others["recipe"]
     if "cmake" in build:
         return sorted(p for p in (tree / "src").rglob("*") if p.suffix in SOURCE_ENDINGS and p.is_file())
     tables = [build, *(value for value in build.values() if isinstance(value, dict))]
-    headers = [RECIPES / name for table in tables for name in table.get("headers", [])]
-    folders = [RECIPES] if headers else []
+    headers = [own / name for table in tables for name in table.get("headers", [])]
+    folders = [own] if headers else []
     folders += [place(tree, others, folder) for table in tables for folder in table.get("include", [])]
     pending = headers + [place(tree, others, unit) for table in tables for unit in table.get("units", [])]
-    pending += [RECIPES / name for table in tables for name in table.get("sources", [])]
+    pending += [own / name for table in tables for name in table.get("sources", [])]
     inside = [folder.resolve() for folder in (tree, *others.values())]
     seen: set[Path] = set()
     while pending:
@@ -161,6 +163,12 @@ def matching(tree: Path, entries: list[str]) -> list[Path]:
     return found
 
 
+def own_folder(recipe: str) -> Path:
+    """Where the files a recipe names are: in its own folder when it has one, else beside it."""
+    folder = RECIPES / recipe
+    return folder if folder.is_dir() else RECIPES
+
+
 def shipped_holders(tree: Path, source: dict) -> set[str]:
     """The holders the `license` files and gathered notices of a recipe's `source` name."""
     shipped: set[str] = set()
@@ -177,14 +185,15 @@ def shipped_holders(tree: Path, source: dict) -> set[str]:
 
 
 def uncovered(tree: Path, source: dict, build: dict,
-              others: dict[str, tuple[Path, dict]] | None = None) -> dict[str, list[str]]:
+              others: dict[str, tuple[Path, dict]] | None = None, own: Path | None = None) -> dict[str, list[str]]:
     """For each compiled file, the holders it asks to be named that the recipe's licences and
-    notices do not name. `others` holds the folder and table of each `[sources]` entry."""
+    notices do not name. `others` holds the folder and table of each `[sources]` entry, and `own` is the
+    folder of the recipe's files (`own_folder`)."""
     others = others or {}
     shipped = shipped_holders(tree, source)
     for folder, table in others.values():
         shipped |= shipped_holders(folder, table)
-    trees = {name: folder for name, (folder, _) in others.items()} | {"recipe": RECIPES}
+    trees = {name: folder for name, (folder, _) in others.items()} | {"recipe": own or RECIPES}
     found = {}
     for path in compiled(tree, build, trees):
         missing = required(path) - shipped
@@ -281,7 +290,7 @@ def check(recipe: str, version: str | None = None) -> dict[str, list[str]]:
     version = version or table["default"]
     table = of_version(table, version)
     tree = source_tree(recipe, table, version)
-    return uncovered(tree, table["source"], table.get("build", {}), other_trees(recipe, table))
+    return uncovered(tree, table["source"], table.get("build", {}), other_trees(recipe, table), own_folder(recipe))
 
 
 def names() -> list[str]:

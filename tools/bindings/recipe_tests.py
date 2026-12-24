@@ -56,6 +56,9 @@ GENERATOR = ROOT / ".work/recipes/generator"
 IMPORTERS = {"metal": ("stdlib/Metal/",), "sdl3": ("stdlib/Extensions/Audio/",)}
 # The recipes whose headers do not name the release, so their test program cannot print it.
 UNVERSIONED = {"cgltf", "metal", "spirv-reflect", "vma"}
+# The functions a header declares that the library has not on Linux, by how they start: another system's, or the
+# program's own.
+ELSEWHERE: dict[str, tuple[str, ...]] = {}
 HOST = {"darwin": "macos", "win32": "windows"}.get(sys.platform, "linux")
 # What a recipe with no `systems` builds for.
 SYSTEMS = ["macos", "linux", "windows"]
@@ -70,6 +73,7 @@ TARGETS = {
 class Recipe:
     name: str
     repository: str
+    # Empty for a project that tags no releases: its versions are commits.
     tag: str
     separator: str
     versions: list[str]
@@ -92,7 +96,7 @@ def load(name: str) -> Recipe:
     data = tomllib.loads((RECIPES / f"{name}.toml").read_text(encoding="utf-8"))
     source = data["source"]
     versions = sorted(data.get("versions", {}), key=version_key)
-    return Recipe(name, source["repository"], source["tag"], source.get("separator", ""), versions,
+    return Recipe(name, source["repository"], source.get("tag", ""), source.get("separator", ""), versions,
                   data.get("systems", SYSTEMS), "system-library" in data["bindings"],
                   tuple(source.get("license", ())))
 
@@ -108,13 +112,15 @@ def affected(changed: list[str], recipes: list[str]) -> list[str]:
     ['lz4']
     >>> affected(["tools/bindings/generator/engine.jai"], ["lz4", "raylib"])
     ['lz4', 'raylib']
+    >>> affected(["tools/bindings/recipes/vulkan/system.h"], ["raylib", "vulkan"])
+    ['vulkan']
     """
     if any(path.startswith(SHARED) for path in changed):
         return recipes
     found = []
     for name in recipes:
         own = (f"tools/bindings/recipes/{name}.", f"tools/bindings/recipes/tests/{name}.",
-               f"tools/bindings/recipes/tests/{name}-", f"tools/bindings/recipes/{name}-")
+               f"tools/bindings/recipes/tests/{name}-", f"tools/bindings/recipes/{name}-", f"tools/bindings/recipes/{name}/")
         if any(path.startswith(own + IMPORTERS.get(name, ())) for path in changed):
             found.append(name)
     return found
@@ -141,14 +147,24 @@ def newest_release(recipe: Recipe, lookup=git_lookup) -> str:
 
 
 def printed_version_matches(output: str, version: str) -> bool:
-    """Whether the test program's `version` line names `version`; a header may leave out a zero patch.
+    """Whether the test program's `version` line names `version`; a header may leave out a zero patch. The headers of a
+    commit name the release before it or the next one.
 
     >>> printed_version_matches("version 4.5\\nok\\n", "4.5.0")
     True
     >>> printed_version_matches("version 1.9.4\\nok\\n", "1.9.3")
     False
+    >>> printed_version_matches("version 2.15.0\\nok\\n", "2.15.1-d23519ac")
+    True
+    >>> [printed_version_matches(f"version {said}\\nok\\n", "1.93.2-0774d981") for said in ("1.93.2 WIP", "1.93.0")]
+    [True, False]
     """
     said = re.search(r"^version (\S+)", output, re.MULTILINE)
+    release, commit, _ = version.partition("-")
+    if commit:
+        *start, last = release.split(".")
+        before = ".".join([*start, str(int(last) - 1)])
+        return any(printed_version_matches(output, named) for named in (release, before))
     return bool(said) and (version == said[1] or version == said[1] + ".0")
 
 
@@ -207,6 +223,31 @@ def built_modules(root: Path) -> list[Path]:
     return sorted(path.parent for path in root.glob("**/Extensions/Bindings/*/module.jai"))
 
 
+def foreign_names(text: str, library: str) -> set[str]:
+    r"""The symbols of `library` that the declarations `text` name.
+
+    >>> sorted(foreign_names('a :: () -> void #c_call #foreign lib;\n b :: () -> s32 #cpp_method #foreign lib "_ZN1BC1Ei";\n'
+    ...                      'c :: () -> void #c_call #foreign other;', "lib"))
+    ['_ZN1BC1Ei', 'a']
+    """
+    pattern = rf'^\s*(\w+) :: [^\n]*#foreign {re.escape(library)}(?: "([^"]+)")?;'
+    return {symbol or name for name, symbol in re.findall(pattern, text, re.MULTILINE)}
+
+
+def check_symbols(recipe: Recipe, module: Path) -> None:
+    """The shared library has a symbol for every function the module names. It is read on Linux, whose `nm` lists what a
+    shared library exports."""
+    library = tomllib.loads((RECIPES / f"{recipe.name}.toml").read_text(encoding="utf-8"))["bindings"]["library"]
+    listed = run(["nm", "-D", "--defined-only", next(module.glob("*.so"))])
+    exported = {line.split()[-1].partition("@")[0] for line in listed.splitlines()}
+    named = set()
+    for file in module.glob("*.jai"):
+        named |= foreign_names(file.read_text(encoding="utf-8"), library)
+    missing = sorted(name for name in named - exported if not name.startswith(ELSEWHERE.get(recipe.name, ())))
+    if missing:
+        raise Failed(f"the library of {recipe.name} has no symbol for: {', '.join(missing)}")
+
+
 def check_licenses(recipe: Recipe, module: Path) -> None:
     """The licence texts of the library's own source are beside its module, wherever that is shipped."""
     for name in recipe.license:
@@ -263,6 +304,11 @@ def test_version(jacket: Path, environment: dict, recipe: Recipe, version: str) 
         run([jacket, "dep", "add", f"{recipe.name}@{exactly(version)}"], cwd=project, env=environment)
         for program in programs(recipe.name):
             test_program(jacket, project, environment, recipe, program, version)
+        if HOST == "linux" and not recipe.of_system:
+            # The record of the build (`jacket_config::bindings::Built`), whose last line is its folder.
+            (record,) = project.glob(f"modules/.bindings/{recipe.name}/*/built")
+            (module,) = built_modules(Path(record.read_text(encoding="utf-8").splitlines()[-1]))
+            check_symbols(recipe, module)
         headers = RECIPES / "tests" / f"{recipe.name}.sdk.mm"
         if HOST == "macos" and headers.is_file():
             with tempfile.TemporaryDirectory(prefix="recipe-sdk-") as work:
@@ -362,6 +408,9 @@ def main() -> int:
             recipe = load(name)
             if not recipe.tested_on(HOST):
                 lines.append(f"- {name}: does not build for {HOST}")
+                continue
+            if not recipe.tag:
+                lines.append(f"- {name}: upstream tags no releases")
                 continue
             try:
                 version = newest_release(recipe)

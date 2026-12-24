@@ -1,0 +1,191 @@
+//! The table `get_type_table()` returns to compile-time code is made when the code reads it.
+use std::fs;
+
+/// How many times the compiler described every type while it checked `source`, and what the
+/// program's compile-time code printed. `name` names the program's folder.
+fn table_passes(name: &str, source: &str) -> (u64, String) {
+    let dir = std::env::temp_dir().join(format!("type-table-{name}-{}", std::process::id()));
+
+    fs::create_dir_all(&dir).unwrap();
+    fs::write(dir.join("main.jai"), source).unwrap();
+
+    let output = test_support::jaic!()
+        .arg(dir.join("main.jai"))
+        .args(["-check", "-timings_raw", "-no_color"])
+        .env(
+            "JAIC_STDLIB",
+            concat!(env!("CARGO_MANIFEST_DIR"), "/../../stdlib"),
+        )
+        .output()
+        .unwrap();
+    let stderr = String::from_utf8_lossy(&output.stderr);
+
+    fs::remove_dir_all(&dir).ok();
+    assert!(output.status.success(), "{stderr}");
+
+    let passes = stderr
+        .lines()
+        .find_map(|line| line.strip_prefix("jaic-stat: type-table-passes "))
+        .and_then(|count| count.trim().parse().ok())
+        .unwrap_or_else(|| panic!("no `jaic-stat: type-table-passes` line in {stderr}"));
+
+    (passes, String::from_utf8_lossy(&output.stdout).into_owned())
+}
+
+/// The memory debugger's leak report reads the table, and every allocation can lead to it.
+#[test]
+fn a_run_that_could_read_the_type_table_but_does_not_makes_none() {
+    let (passes, printed) = table_passes(
+        "unread",
+        r#"
+#import "Basic";
+#import "Compiler";
+
+count_types :: (wanted: bool) -> int {
+    if wanted return get_type_table().count;
+    return 0;
+}
+
+// The first run compiles the bodies, so the second can see where its calls lead.
+#run print("%\n", count_types(false));
+#run print("%\n", count_types(false));
+
+main :: () {}
+"#,
+    );
+
+    assert_eq!(printed, "0\n0\n");
+    assert_eq!(passes, 0);
+}
+
+/// The table is as new as the call that reads it: it lists a struct the running code has just made.
+#[test]
+fn a_run_sees_the_types_made_after_it_began() {
+    let (_, printed) = table_passes(
+        "late",
+        r#"
+#import "Basic";
+#import "Compiler";
+
+Bytes :: struct(n: s64) {
+    data: [n] u8;
+}
+
+listed :: (size: s64) -> bool {
+    for get_type_table() {
+        if it.type == .STRUCT && it.runtime_size == size && (cast(*Type_Info_Struct) it).name == "Bytes" return true;
+    }
+
+    return false;
+}
+
+#run {
+    size := 1231;
+    before := listed(size);
+    made := #dynamic_specialize Bytes(n = size);
+    print("% % %\n", before, (cast(*Type_Info) made).runtime_size, listed(size));
+}
+
+main :: () {}
+"#,
+    );
+
+    assert_eq!(printed, "false 1231 true\n");
+}
+
+/// C calls the comparison, which cannot wait: its table is ready before C runs.
+#[cfg(unix)]
+#[test]
+fn a_c_callback_reads_the_type_table() {
+    let (passes, printed) = table_passes(
+        "callback",
+        r#"
+#import "Basic";
+#import "Compiler";
+
+libc :: #system_library "libc";
+qsort :: (base: *void, count: u64, size: u64, compare: (*void, *void) -> s32 #c_call) #foreign libc;
+
+Unused :: struct {
+    x: float;
+}
+
+found: bool;
+outer: *#Context;
+
+compare :: (a: *void, b: *void) -> s32 #c_call {
+    push_context outer.* {
+        for get_type_table() {
+            if it.type == .STRUCT && (cast(*Type_Info_Struct) it).name == "Unused" found = true;
+        }
+    }
+
+    return (cast(*s32) a).* - (cast(*s32) b).*;
+}
+
+#run {
+    numbers := s32.[2, 1];
+    outer = *context;
+    qsort(numbers.data, 2, 4, compare);
+    print("% % %\n", numbers[0], numbers[1], found);
+}
+
+main :: () {}
+"#,
+    );
+
+    assert_eq!(printed, "1 2 true\n");
+    assert!(passes > 0);
+}
+
+/// The run waits for the table where it reads it: what it did before is not done again. A thread
+/// cannot wait, so its table is ready before it starts.
+#[test]
+fn a_run_reads_the_type_table_after_an_effect_and_in_a_thread() {
+    let (passes, printed) = table_passes(
+        "read",
+        r#"
+#import "Basic";
+#import "Compiler";
+#import "Thread";
+
+Unused :: struct {
+    x: float;
+}
+
+listed :: () -> bool {
+    for get_type_table() {
+        if it.type == .STRUCT && (cast(*Type_Info_Struct) it).name == "Unused" return true;
+    }
+
+    return false;
+}
+
+found: bool;
+
+look :: (thread: *Thread) -> s64 {
+    found = listed();
+    return 0;
+}
+
+#run {
+    print("start\n");
+    print("% %\n", listed(), get_runtime_info().type_table.count > 0);
+}
+
+#run {
+    thread: Thread;
+    assert(thread_init(*thread, look));
+    thread_start(*thread);
+    while !thread_is_done(*thread) sleep_milliseconds(1);
+    thread_deinit(*thread);
+    print("%\n", found);
+}
+
+main :: () {}
+"#,
+    );
+
+    assert_eq!(printed, "start\ntrue true\ntrue\n");
+    assert!(passes > 0);
+}

@@ -805,3 +805,206 @@ fn a_fault_inside_direct_stops_the_build() {
     assert!(!stderr.contains("llvm "), "{stderr}");
     assert!(!exe.exists(), "no other code generator wrote the program");
 }
+
+/// C structs of binary128 `long double` go in the arm64 vector registers (AAPCS64 HFAs), so direct
+/// compiles them everywhere they appear: foreign calls, variadics, `#c_call` procedures C calls,
+/// and calls through pointers. The program is built for arm64 and run under qemu against C.
+#[test]
+#[cfg(all(target_os = "linux", target_arch = "x86_64"))]
+fn arm64_passes_binary128_structs_as_c_does() {
+    let dir = TempDir::new("direct-arm64-long-double");
+    let fixture = test_support::repo::root().join("tests/compiler/native/c-long-double");
+
+    for name in [
+        "longdouble.c",
+        "longdouble.h",
+        "types.jai",
+        "foreign_calls.jai",
+        "callbacks.jai",
+    ] {
+        std::fs::copy(fixture.join(name), dir.join(name)).expect("copy the fixture");
+    }
+
+    dir.write(
+        "pointers.jai",
+        "#import \"Basic\";\n\
+         longdouble :: #library \"liblongdouble\";\n\
+         #load \"types.jai\";\n\
+         main :: () {\n\
+             third := ld_third();\n\
+             swap := pair_swap;\n\
+             scale := box_scale;\n\
+             pair := swap(.{ 1, third });\n\
+             print(\"% % %\\n\", pair.a == third, cast(float64) pair.b, cast(float64) scale(.{ 1.5 }, 4).v);\n\
+         }\n",
+    );
+
+    const CC: &str = "aarch64-linux-gnu-gcc";
+    const HINT: &str = "install them (Debian: `apt install gcc-aarch64-linux-gnu qemu-user`)";
+    let compiled = test_support::toolchain::command(CC)
+        .args(["-shared", "-fPIC", "-o", "liblongdouble.so", "longdouble.c"])
+        .current_dir(&dir)
+        .output();
+
+    if !compiled.is_ok_and(|o| o.status.success()) {
+        test_support::toolchain::unavailable("no arm64 C compiler", HINT);
+        return;
+    }
+
+    let calls = "third 0.333333 wide true\nadd true mix 10.5\nto_double true\n\
+                 box 6 tagged 6 true pair true 1\nspill 46.25\nvsum true true\nvmix true 4\n";
+
+    for (name, expected) in [
+        ("foreign_calls", calls),
+        ("callbacks", "apply 7.5 true\nbox_apply 4.5\n"),
+        ("pointers", "true 1 6\n"),
+    ] {
+        let built = test_support::jaic!()
+            .args(["-backend", "direct", "-target", "aarch64-unknown-linux-gnu"])
+            .args(["-linker", CC, "-exe", name])
+            .arg(format!("{name}.jai"))
+            .current_dir(&dir)
+            .output()
+            .expect("jaic runs");
+
+        assert!(
+            built.status.success(),
+            "{name}: {}",
+            String::from_utf8_lossy(&built.stderr)
+        );
+
+        let ran = test_support::toolchain::command("qemu-aarch64")
+            .arg(dir.join(name))
+            .env("LD_LIBRARY_PATH", dir.path())
+            .env("QEMU_LD_PREFIX", "/usr/aarch64-linux-gnu")
+            .output()
+            .expect("qemu-aarch64 runs");
+
+        assert_eq!(String::from_utf8_lossy(&ran.stdout), expected, "{name}");
+    }
+}
+
+/// `-timings_raw` names the functions direct took longest to compile, as it does Cranelift's.
+#[test]
+fn timings_name_the_slowest_functions() {
+    let dir = TempDir::new("direct-slow-functions");
+    let source = dir.write("hello.jai", HELLO);
+    let out = test_support::jaic!()
+        .args(["-backend", "direct", "-timings_raw", "-exe"])
+        .arg(dir.path().join("hello"))
+        .arg(&source)
+        .output()
+        .expect("jaic runs");
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    let listed: Vec<&str> = stderr
+        .lines()
+        .filter_map(|line| line.strip_prefix("jaic-slow-function: "))
+        .collect();
+
+    assert!(out.status.success(), "{stderr}");
+    assert_eq!(listed.len(), 5, "{stderr}");
+    assert!(
+        listed.iter().all(|line| line.split(' ').count() >= 3),
+        "{stderr}"
+    );
+}
+
+/// Direct writes the objects of every target it lowers for from every host: each build here names
+/// it, so a refusal fails. The object needs no linker or C library of the target.
+#[test]
+// The bytes of object file headers, not a program's data.
+#[allow(clippy::disallowed_methods)]
+fn every_target_is_cross_built_from_this_host() {
+    let dir = TempDir::new("direct-backend-cross");
+    let source = dir.write(
+        "o.jai",
+        "#import \"Basic\";\nmain :: () { print(\"hello\\n\"); }\n\
+         #run { b :: #import \"Compiler\"; o := b.get_build_options(); o.output_type = .OBJECT_FILE; b.set_build_options(o); }\n",
+    );
+    // What the file starts with, and where and what it says its machine is.
+    let elf = |machine: u16| (&b"\x7fELF"[..], 18, machine.to_le_bytes().to_vec());
+    let coff = |machine: u16| (&b""[..], 0, machine.to_le_bytes().to_vec());
+    let mach_o = |cpu: u32| (&b"\xcf\xfa\xed\xfe"[..], 4, cpu.to_le_bytes().to_vec());
+    let wasm = || (&b"\0asm"[..], 4, vec![1, 0, 0, 0]);
+
+    for (target, (magic, at, machine)) in [
+        ("x86_64-unknown-linux-gnu", elf(62)),
+        ("aarch64-unknown-linux-gnu", elf(183)),
+        ("x86_64-linux-android", elf(62)),
+        ("aarch64-linux-android", elf(183)),
+        ("x86_64-pc-windows-msvc", coff(0x8664)),
+        ("aarch64-pc-windows-msvc", coff(0xaa64)),
+        ("x86_64-apple-darwin", mach_o(0x0100_0007)),
+        ("aarch64-apple-darwin", mach_o(0x0100_000c)),
+        ("wasm32-unknown-wasi", wasm()),
+        ("wasm64-unknown-wasi", wasm()),
+    ] {
+        let object = dir.path().join(format!("{target}.o"));
+        let out = test_support::jaic!()
+            .args(["-backend", "direct", "-target", target, "-quiet", "-exe"])
+            .arg(&object)
+            .arg(&source)
+            .output()
+            .expect("jaic runs");
+
+        assert!(
+            out.status.success(),
+            "{target}: {}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+
+        let bytes = std::fs::read(&object).expect("the object");
+
+        assert!(bytes.starts_with(magic), "{target}");
+        assert_eq!(&bytes[at..at + machine.len()], machine, "{target}");
+    }
+
+    // What direct refuses goes to LLVM on every host too (these two build for the host only, and
+    // `-sanitize` not for Windows).
+    let sanitize: &[&str] = &["-sanitize", "address"];
+
+    for flags in [sanitize, &["-coverage"]]
+        .into_iter()
+        .skip(usize::from(cfg!(windows)))
+    {
+        assert_fell_back(&backend_of(&dir, &source, flags), "sanitizers and coverage");
+    }
+}
+
+/// C gets a by-value argument's copy, or its place on the stack, aligned as far as the type, which
+/// direct's frame does not reach past 16.
+#[test]
+#[cfg(all(target_os = "linux", target_arch = "x86_64"))]
+fn as_the_default_an_over_aligned_argument_falls_back_to_llvm() {
+    let dir = TempDir::new("direct-fallback-alignment");
+
+    for (name, program) in [
+        (
+            "fixed.jai",
+            "c :: #system_library \"c\";\n\
+             take :: (w: Wide) #foreign c \"abs\";\n\
+             main :: () { w: Wide; take(w); }\n",
+        ),
+        (
+            "variadic.jai",
+            "c :: #system_library \"c\";\n\
+             printf :: (format: *u8, args: ..Any) -> s32 #foreign c;\n\
+             main :: () { w: Wide; printf(\"\", w); }\n",
+        ),
+        (
+            "callback.jai",
+            "take :: (w: Wide) #c_call {}\n\
+             main :: () { p := take; w: Wide; p(w); }\n",
+        ),
+    ] {
+        let source = dir.write(
+            name,
+            format!("Wide :: struct #align 32 {{ a: s64; }}\n{program}"),
+        );
+
+        assert_fell_back(
+            &backend_of(&dir, &source, &[]),
+            "an argument aligned to 32 bytes",
+        );
+    }
+}

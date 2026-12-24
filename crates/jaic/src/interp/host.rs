@@ -174,6 +174,12 @@ pub trait Host: Send {
         false
     }
 
+    /// While `on`, code reaches nothing outside the host: it starts no program, asks no
+    /// service and reads no environment, whatever the host offers otherwise.
+    fn confine(&mut self, on: bool) {
+        let _ = on;
+    }
+
     /// What compile-time code asked of this host that a sandbox fakes or refuses, so far.
     fn effects(&self) -> Effects {
         Effects::default()

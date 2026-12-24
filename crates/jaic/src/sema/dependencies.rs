@@ -179,6 +179,17 @@ impl Compiler {
                         .interp
                         .resume_for_compiler(&self.out.program, continuation);
                 }
+                CompileCall::NeedsTypeTable {
+                    continuation,
+                } => {
+                    self.refresh_type_table();
+                    self.ct.interp.answer_type_table();
+
+                    call = self
+                        .ct
+                        .interp
+                        .resume_for_compiler(&self.out.program, continuation);
+                }
                 CompileCall::NeedsSpecialization {
                     site,
                     args,
@@ -292,7 +303,8 @@ impl Compiler {
 
         debug_assert_eq!(popped, Some(procedure));
 
-        if result.is_ok() && self.reaches_type_table(function) {
+        // Code handed to a thread or to C cannot wait for the table when it reads it.
+        if callable && result.is_ok() && self.reaches_type_table(function) {
             self.refresh_type_table();
         }
 

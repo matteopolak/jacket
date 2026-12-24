@@ -95,6 +95,7 @@ fn a_call_signature_the_abi_cannot_lower_is_refused_before_lowering() {
                 ret: Some(AggLayout {
                     size: 16,
                     align: 8,
+                    member_align: 8,
                     fields: vec![(0, Ty::F32), (4, Ty::F32), (8, Ty::F32), (12, Ty::F32)],
                 }),
                 ret_indirect: false,

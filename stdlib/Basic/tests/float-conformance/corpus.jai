@@ -1,4 +1,4 @@
-// The checks of `float-conformance.jai` (every line) and `float-conformance-sample.jai` (a sample for the interpreter).
+// The checks of the `float-conformance` tests: every line natively, a sample for the interpreter.
 #import "Basic";
 #import "File";
 #import "Extensions/System";
@@ -212,7 +212,15 @@ shortest_class :: (wide: bool, bits: u64, digits: string) -> s64 {
     return ((ifx wide then 1 else 0) * 5 + place) * 4 + length;
 }
 
-check_shortest :: (path: string, sampling: Sampling) -> s64 {
+// The vectors of the shortest-printing file that one test checks: `width` is "32", "64" or empty for both, and of
+// those the run takes every `parts`th line, starting at `part`.
+Share :: struct {
+    width: string;
+    part: s64;
+    parts: s64 = 1;
+}
+
+check_shortest :: (path: string, sampling: Sampling, share: Share) -> s64 {
     text, ok := read_entire_file(path);
 
     if !ok return 0;
@@ -221,6 +229,7 @@ check_shortest :: (path: string, sampling: Sampling) -> s64 {
     counts: [CLASSES] s64;
     count: s64;
     position: s64;
+    index: s64;
 
     while position < text.count {
         it := next_line(text, *position);
@@ -229,6 +238,13 @@ check_shortest :: (path: string, sampling: Sampling) -> s64 {
 
         at: s64;
         width := field(it, *at);
+
+        if share.width && width != share.width continue;
+
+        index += 1;
+
+        if (index - 1) % share.parts != share.part continue;
+
         bits := hex_value(field(it, *at));
         digits := field(it, *at);
         exponent, exponent_ok := string_to_int(field(it, *at));
@@ -271,9 +287,19 @@ check_shortest :: (path: string, sampling: Sampling) -> s64 {
     return count;
 }
 
-// Checks the corpora: every line of the small files and `large_step` of the large ones, or `small` and `large` of the
-// lines of each class. Exits 1 on a failure or when a corpus is missing.
-run :: (small: Sampling, large_step: s64, large: Sampling, shortest_sampling: Sampling) {
+// Exits 1 when a check failed, else says `ok`.
+report :: () {
+    if failures {
+        print("% failures\n", failures);
+        exit(1);
+    }
+
+    print("ok\n");
+}
+
+// Parses every line of the small files and `large_step` of the large ones, or `small` and `large` of the lines of each
+// class. Exits 1 when the corpora are missing.
+run_parse :: (small: Sampling, large_step: s64, large: Sampling) {
     parsed: s64;
     sampled: s64;
 
@@ -285,18 +311,11 @@ run :: (small: Sampling, large_step: s64, large: Sampling, shortest_sampling: Sa
     }
 
     for LARGE sampled += check_parse(data_path(it), large_step, large);
+}
 
-    shortest := check_shortest(data_path("shortest.txt"), shortest_sampling);
-
-    if shortest == 0 {
+run_shortest :: (sampling: Sampling, share: Share) {
+    if check_shortest(data_path("shortest.txt"), sampling, share) == 0 {
         print("no shortest.txt: run python3 tools/portable/build_portable.py data\n");
         exit(1);
     }
-
-    if failures {
-        print("% failures\n", failures);
-        exit(1);
-    }
-
-    print("ok\n");
 }

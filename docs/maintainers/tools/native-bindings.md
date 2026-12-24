@@ -10,7 +10,7 @@ HarfBuzz, ImGui, lz4, mimalloc, raylib and xxHash also have a [recipe](../../too
 
 Only generated files declare foreign symbols: `#foreign`, a `#c_call` procedure with no body and a variable `#elsewhere` in a library. Hand-written code imports the generated module and names or wraps its declarations (`epoll_ctl :: inline (...) { return Posix_Poll.epoll_ctl(...); }`). Our own C code (a shim the release builds) gets a header in the repository that a generator module reads like any other: the module names the shim's library in `sources.json` (one whose `source` is `repo`) as a pin, and its headers are found in the library's `local` folder. `Audio_Output` reads `output.h` of `jai_audio_output` that way into `internal/bindings/audio-output`, which `Sound_Player` and `Extensions/Audio` both import. The helper libraries of `Debug`, `Check`, `Clipboard`, the crash handler and `Bindings_Generator` are read the same way, and their C sources include the header, so the C compiler checks that the two agree. A module whose records are laid out for one CPU only sets `no_layout_checks` in `generate.jai` to leave the layout `#assert`s out. `tools/ci/check_foreign_declarations.py` fails on a foreign declaration in any other `.jai` under `stdlib` (tests and benchmarks aside); and on a hand-written copy of a C struct or constant, which it finds by its C name; it runs in `just repo-checks` and the pre-commit hook. Its `ALLOWED` (foreign declarations) and `ALLOWED_MIRRORS` (copies) tables list the files not moved yet, each with the reason.
 
-A library whose records change size with the pointer width (`stb_image`, `freetype`, `Curl`) has a Linux file read from each CPU's C library headers, `declarations/linux.jai`, with an `#if ARCHITECTURE` block for each difference, so it also compiles on 32-bit targets.
+A library whose records change size with the pointer width (`freetype`, `Curl`) has a Linux file read from each CPU's C library headers, `declarations/linux.jai`, with an `#if ARCHITECTURE` block for each difference, so it also compiles on 32-bit targets.
 
 ## Regenerating
 
@@ -104,7 +104,7 @@ A module read for several CPUs, or for Windows and for the host, is written once
 | `Curl` on Linux | x64, arm64, x86, arm, powerpc64, s390x | `declarations/linux.jai`, `#if CPU` and `#if ARCHITECTURE` blocks |
 | `freetype` on Linux | the same six CPUs | `declarations/linux.jai`, `#if CPU` and `#if ARCHITECTURE` blocks |
 | `freetype` on WebAssembly | wasm32, wasm64 | `declarations/wasm.jai`, `#if ARCHITECTURE` blocks |
-| `SDL`, `lz4`, `stb_vorbis`, `pl_mpeg`, `meshoptimizer`, `MojoShader` | the six Linux CPUs, and WebAssembly's two memory widths for all but `SDL` | `declarations/linux.jai` and `declarations/wasm.jai`, `#if CPU` and `#if ARCHITECTURE` blocks; `declarations.jai` stays the host's reading |
+| `SDL`, `lz4`, `stb_image`, `stb_vorbis`, `pl_mpeg`, `meshoptimizer`, `MojoShader` | the six Linux CPUs, and WebAssembly's two memory widths for all but `SDL` | `declarations/linux.jai` and `declarations/wasm.jai`, `#if CPU` and `#if ARCHITECTURE` blocks; `declarations.jai` stays the host's reading |
 | `POSIX_linux` parts | the same six CPUs | `<part>/declarations/linux.jai` |
 | `POSIX_android` parts | arm64, x64 | `<part>/declarations/android.jai` |
 | `ImGui`, `nvidia_aftermath` | Windows, the six Linux CPUs, other systems | `declarations.jai`, `#if OS` and `#if CPU` blocks |

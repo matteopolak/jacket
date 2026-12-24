@@ -9,6 +9,6 @@ int *__errno_location(void);
 }
 #endif
 #define errno (*__errno_location())
-#define EINVAL 28
-#define ERANGE 68
+#define EINVAL 22
+#define ERANGE 34
 #endif

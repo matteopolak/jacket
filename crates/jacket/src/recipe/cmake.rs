@@ -13,7 +13,7 @@ use jaic::target::{Target, TargetCpu, TargetOs};
 use jaic_toolchain::package::Need;
 
 use super::Fetched;
-use super::compile::{Compilers, run};
+use super::compile::{Compilers, is_cxx, run};
 use super::format::CMake;
 use super::{Resolved, System};
 use crate::prerequisite::{missing, spawn_error};
@@ -69,8 +69,13 @@ fn quoted(path: &Path) -> String {
 fn project(cmake: &CMake, source: &Fetched, sources: &[PathBuf], script: Option<&Path>) -> String {
     let tree = &source.tree;
     let (fixed, shared) = (&cmake.static_target, &cmake.shared_target);
+    let languages = if sources.iter().any(|unit| is_cxx(&unit.to_string_lossy())) {
+        "C CXX"
+    } else {
+        "C"
+    };
     let mut text = format!(
-        "cmake_minimum_required(VERSION 3.18)\nproject(jacket_library C)\n\
+        "cmake_minimum_required(VERSION 3.18)\nproject(jacket_library {languages})\n\
          set(JACKET_SOURCE \"{tree}\")\n",
         tree = quoted(tree)
     );

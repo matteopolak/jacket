@@ -179,7 +179,7 @@ catalog! {
         FloatExponent = "float-exponent-without-fraction", Error,
             "a decimal float literal with an exponent and no fraction: `1e20`";
         StructAlign = "struct-align-directive", Error,
-            "`#align N` on a struct as a whole";
+            "`#align N` after a struct declaration, or twice on one struct";
         ForOverArrayLiteral = "for-over-array-literal", Error,
             "`for` over an array literal that names no element type";
         ArrayFromStructLiteral = "struct-literal-as-dynamic-array", Error,
@@ -865,7 +865,7 @@ catalog! {
         NoReturnValue = "no-return-value", Error,
             "no return value named `<…>`";
         ReturnValue = "return-value", Error,
-            "return value has no name to assign";
+            "return value <…> is given more than once";
         TooManyReturnValues = "too-many-return-values", Error,
             "too many return values (procedure returns <…>)";
         MissingReturnValue = "missing-return-value", Error,

@@ -56,6 +56,16 @@ impl Interp {
         trap
     }
 
+    /// `trap`, which the call at op `op` ended with. A thread that suspends goes on there.
+    #[cold]
+    fn leaving(&mut self, trap: Trap, op: usize) -> Trap {
+        if trap.suspends_frames() {
+            self.suspend_at = Some(op);
+        }
+
+        trap
+    }
+
     /// One step of the execution budget: a loop's back-edge, a call or a switch. Every infinite
     /// run passes one, so the budget is charged there and not on every block, and native
     /// threads take turns there. The common case is a decrement; every 1024th step (and an
@@ -170,6 +180,14 @@ impl Interp {
     ) -> Res<()> {
         let b = &code.blocks[block];
 
+        // Where the block starts is looked up only when it is needed: a thread switch saves it,
+        // and a suspension reports it.
+        if self.block_preempt
+            && let Some(loc) = b.loc
+        {
+            self.loc = Some(loc);
+        }
+
         if self.block_preempt
             && let Err(trap) = self.inline_preempt(program)
         {
@@ -276,6 +294,7 @@ impl Interp {
         let store_frame = |ty: Ty, off: u32, v: u64| {
             memory.store(ty, stack_base + u64::from(off), in_order(ty, v));
         };
+        let checks = self.frame_checks();
         // A resumed run has done its block's entry already.
         let (start, mut entered) = match start {
             Some(pc) => (pc, true),
@@ -289,34 +308,51 @@ impl Interp {
             ($e:expr) => {
                 match $e {
                     Ok(v) => v,
-                    Err(trap) => return Err(self.located(trap, code, cursor.index() - 1)),
+                    Err(trap) => return Err(self.located(trap, code, cursor.index())),
                 }
             };
         }
 
+        // A load or store that nothing is wrong with, or one that is looked at closely.
+        macro_rules! load {
+            ($ty:expr, $addr:expr) => {{
+                let (ty, addr) = (self.addresses().int_ty($ty), $addr);
+
+                if self.plainly_readable(&checks, addr) {
+                    in_order(ty, memory.load(ty, self.host_addr(addr)))
+                } else {
+                    tri!(self.load_checked(ty, addr))
+                }
+            }};
+        }
+
+        macro_rules! store {
+            ($ty:expr, $addr:expr, $value:expr $(,)?) => {{
+                let (ty, addr, value) = (self.addresses().int_ty($ty), $addr, $value);
+
+                if self.plainly_writable(&checks, addr) {
+                    memory.store(ty, self.host_addr(addr), in_order(ty, value));
+                } else {
+                    tri!(self.store_checked(ty, addr, value));
+                }
+            }};
+        }
+
         loop {
+            self.assert_frame_checks(&checks);
+
             if WATCH {
                 let block = code.block_at[cursor.index()];
 
                 if block != 0 && !entered {
-                    // Where the block starts is looked up only when it is needed: a thread
-                    // switch saves it, and a suspension reports it.
-                    if self.block_preempt
-                        && let Some(loc) = code.blocks[block as usize - 1].loc
-                    {
-                        self.loc = Some(loc);
-                    }
-
-                    if let Err(trap) = self.enter_block(program, func, code, block as usize - 1) {
-                        return Err(self.located(trap, code, cursor.index()));
-                    }
+                    tri!(self.enter_block(program, func, code, block as usize - 1));
                 }
 
                 entered = false;
             }
 
             let place = cursor.place();
-            let op = cursor.fetch();
+            let op = cursor.op();
 
             // The index of this op, for the paths that report or save it.
             macro_rules! here {
@@ -404,12 +440,11 @@ impl Interp {
                         dst,
                         a,
                         imm,
-                    } = *cursor.peek()
+                    } = *cursor.second()
                     else {
                         unreachable!("`fuse` pairs an add with an add")
                     };
 
-                    cursor.advance();
                     set(dst, get(a).wrapping_add(imm as i64 as u64));
                 }
                 Op::BoundsThenAddScaled {
@@ -428,12 +463,11 @@ impl Interp {
                         a,
                         b,
                         scale,
-                    } = *cursor.peek()
+                    } = *cursor.second()
                     else {
                         unreachable!("`fuse` pairs a check with an address")
                     };
 
-                    cursor.advance();
                     set(dst, get(a).wrapping_add(get(b).wrapping_mul(scale as u64)));
                 }
                 Op::LoadFrame64ThenAddScaled {
@@ -447,12 +481,11 @@ impl Interp {
                         a,
                         b,
                         scale,
-                    } = *cursor.peek()
+                    } = *cursor.second()
                     else {
                         unreachable!("`fuse` pairs a load with an address")
                     };
 
-                    cursor.advance();
                     set(dst, get(a).wrapping_add(get(b).wrapping_mul(scale as u64)));
                 }
                 Op::AddScaledThenLoad8 {
@@ -467,17 +500,15 @@ impl Interp {
                         dst,
                         base,
                         off,
-                    } = *cursor.peek()
+                    } = *cursor.second()
                     else {
                         unreachable!("`fuse` pairs an address with a load")
                     };
 
-                    cursor.advance();
-
                     let addr = get(base).wrapping_add(off as i64 as u64);
 
                     watch!(addr, 1);
-                    set(dst, tri!(self.load(Ty::I8, addr)));
+                    set(dst, load!(Ty::I8, addr));
                 }
                 Op::Load64ThenLoad64 {
                     dst,
@@ -487,23 +518,21 @@ impl Interp {
                     let addr = get(base).wrapping_add(off as i64 as u64);
 
                     watch!(addr, 8);
-                    set(dst, tri!(self.load(Ty::I64, addr)));
+                    set(dst, load!(Ty::I64, addr));
 
                     let Op::Load64 {
                         dst,
                         base,
                         off,
-                    } = *cursor.peek()
+                    } = *cursor.second()
                     else {
                         unreachable!("`fuse` pairs a load with a load")
                     };
 
-                    cursor.advance();
-
                     let addr = get(base).wrapping_add(off as i64 as u64);
 
                     watch!(addr, 8);
-                    set(dst, tri!(self.load(Ty::I64, addr)));
+                    set(dst, load!(Ty::I64, addr));
                 }
                 Op::BoundsThenLoadFrame64 {
                     index,
@@ -519,12 +548,11 @@ impl Interp {
                     let Op::LoadFrame64 {
                         dst,
                         off,
-                    } = *cursor.peek()
+                    } = *cursor.second()
                     else {
                         unreachable!("`fuse` pairs a check with a load")
                     };
 
-                    cursor.advance();
                     set(dst, load_frame(Ty::I64, off));
                 }
                 Op::LoadFrame64ThenBounds {
@@ -536,12 +564,10 @@ impl Interp {
                     let Op::BoundsCheck {
                         index,
                         count,
-                    } = *cursor.peek()
+                    } = *cursor.second()
                     else {
                         unreachable!("`fuse` pairs a load with a check")
                     };
-
-                    cursor.advance();
 
                     let (index, count) = (get(index), get(count));
 
@@ -691,7 +717,7 @@ impl Interp {
                     let addr = get(base).wrapping_add(off as i64 as u64);
 
                     watch!(addr, ty.size(self.data_layout()));
-                    set(dst, tri!(self.load(ty, addr)));
+                    set(dst, load!(ty, addr));
                 }
                 Op::LoadFrame {
                     ty,
@@ -703,7 +729,7 @@ impl Interp {
                     base,
                     off,
                     value,
-                } => tri!(self.store(ty, get(base).wrapping_add(off as i64 as u64), get(value))),
+                } => store!(ty, get(base).wrapping_add(off as i64 as u64), get(value)),
                 Op::StoreFrame {
                     ty,
                     off,
@@ -714,11 +740,11 @@ impl Interp {
                     base,
                     off,
                     imm,
-                } => tri!(self.store(
+                } => store!(
                     ty,
                     get(base).wrapping_add(off as i64 as u64),
                     imm as i64 as u64,
-                )),
+                ),
                 Op::StoreFrameImm {
                     ty,
                     off,
@@ -732,7 +758,7 @@ impl Interp {
                     let addr = get(base).wrapping_add(off as i64 as u64);
 
                     watch!(addr, 1);
-                    set(dst, tri!(self.load(Ty::I8, addr)));
+                    set(dst, load!(Ty::I8, addr));
                 }
                 Op::Load32 {
                     dst,
@@ -742,7 +768,7 @@ impl Interp {
                     let addr = get(base).wrapping_add(off as i64 as u64);
 
                     watch!(addr, 4);
-                    set(dst, tri!(self.load(Ty::I32, addr)));
+                    set(dst, load!(Ty::I32, addr));
                 }
                 Op::Load64 {
                     dst,
@@ -752,7 +778,7 @@ impl Interp {
                     let addr = get(base).wrapping_add(off as i64 as u64);
 
                     watch!(addr, 8);
-                    set(dst, tri!(self.load(Ty::I64, addr)));
+                    set(dst, load!(Ty::I64, addr));
                 }
                 Op::LoadFrame8 {
                     dst,
@@ -770,29 +796,29 @@ impl Interp {
                     base,
                     off,
                     value,
-                } => tri!(self.store(
+                } => store!(
                     Ty::I8,
                     get(base).wrapping_add(off as i64 as u64),
                     get(value),
-                )),
+                ),
                 Op::Store32 {
                     base,
                     off,
                     value,
-                } => tri!(self.store(
+                } => store!(
                     Ty::I32,
                     get(base).wrapping_add(off as i64 as u64),
                     get(value),
-                )),
+                ),
                 Op::Store64 {
                     base,
                     off,
                     value,
-                } => tri!(self.store(
+                } => store!(
                     Ty::I64,
                     get(base).wrapping_add(off as i64 as u64),
                     get(value),
-                )),
+                ),
                 Op::StoreFrame8 {
                     off,
                     value,
@@ -963,15 +989,11 @@ impl Interp {
                     );
 
                     if let Err(trap) = result {
-                        if trap.suspends_frames() {
-                            self.suspend_at = Some(here!());
-                        }
-
-                        return Err(trap);
+                        return Err(self.leaving(trap, here!()));
                     }
 
                     if self.watches_blocks() != WATCH {
-                        return Ok(Flow::Switch(cursor.index()));
+                        return Ok(Flow::Switch(cursor.next_index()));
                     }
                 }
                 Op::CallPointer {
@@ -997,15 +1019,11 @@ impl Interp {
                     );
 
                     if let Err(trap) = result {
-                        if trap.suspends_frames() {
-                            self.suspend_at = Some(here!());
-                        }
-
-                        return Err(trap);
+                        return Err(self.leaving(trap, here!()));
                     }
 
                     if self.watches_blocks() != WATCH {
-                        return Ok(Flow::Switch(cursor.index()));
+                        return Ok(Flow::Switch(cursor.next_index()));
                     }
                 }
                 Op::BoundsCheck {
@@ -1033,15 +1051,11 @@ impl Interp {
                     if let Err(trap) = regs.with(code.regs, |vals| {
                         self.exec_ir(program, inst, vals, frame, stack_base, &func.vals)
                     }) {
-                        if trap.suspends_frames() {
-                            self.suspend_at = Some(here!());
-                        }
-
-                        return Err(trap);
+                        return Err(self.leaving(trap, here!()));
                     }
 
                     if self.watches_blocks() != WATCH {
-                        return Ok(Flow::Switch(cursor.index()));
+                        return Ok(Flow::Switch(cursor.next_index()));
                     }
                 }
                 Op::Jump {
@@ -1146,6 +1160,8 @@ impl Interp {
                     _ => unreachable!("only switches and unreachable keep their IR ending"),
                 },
             }
+
+            cursor.advance();
         }
     }
 }

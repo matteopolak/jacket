@@ -63,6 +63,21 @@ class Compiled(unittest.TestCase):
             found = licences.uncovered(tree, {}, {"units": ["src/b.c"], "headers": ["config.h"]})
             self.assertEqual(list(found), ["@recipe/config.h"])
 
+    def test_a_recipe_with_a_folder_has_its_files_there(self):
+        recipes = self.tree({"config.h": "int beside;\n", "small/config.h": MIT})
+        tree = self.tree({"src/b.c": '#include "config.h"\n'})
+        with mock.patch.object(licences, "RECIPES", recipes):
+            self.assertEqual(licences.own_folder("large"), recipes)
+            build = {"units": ["src/b.c"], "headers": ["config.h"]}
+            self.assertEqual(licences.uncovered(tree, {}, build, own=licences.own_folder("small")), {"@recipe/config.h": ["ann"]})
+
+    def test_a_source_in_the_recipe_s_folder_is_read_there(self):
+        recipes = self.tree({"a.c": "int beside;\n", "small/a.c": MIT})
+        tree = self.tree({"src/b.c": "int b;\n"})
+        with mock.patch.object(licences, "RECIPES", recipes):
+            build = {"units": ["src/b.c"], "sources": ["a.c"]}
+            self.assertEqual(licences.uncovered(tree, {}, build, own=licences.own_folder("small")), {"@recipe/a.c": ["ann"]})
+
     def test_a_choice_of_the_public_domain_asks_for_nothing(self):
         dual = MIT.replace("/* ", "/* Choose whichever you prefer: public domain, or\n * ")
         tree = self.tree({"src/a.c": dual})

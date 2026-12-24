@@ -5,7 +5,9 @@
 
 #import "Basic";
 #import "POSIX";
+#import "String";
 P :: #import "Process";
+System :: #import "Extensions/System";
 Args :: #import "Extensions/Args";
 
 // Alarms the interrupted write waits through before the handler makes room for it.
@@ -100,7 +102,14 @@ interrupted :: () {
 }
 
 run_child :: (program: string, mode: string, expected_code: s32, expected_error: string) {
-    result, output, errors, timed := P.run_command(program, mode, capture_and_return_output = true);
+    // Under `--runner` the program is started by the runner, which `jacket test` names.
+    command: [..] string;
+    command.allocator = temp;
+
+    for split(System.environment_variable("JACKET_TEST_RUNNER"), "\n",, temp) if it.count array_add(*command, it);
+
+    array_add(*command, program, mode);
+    result, output, errors, timed := P.run_command(..command, capture_and_return_output = true);
 
     defer free(output);
     defer free(errors);

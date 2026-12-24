@@ -38,6 +38,7 @@ xar_add :: (array: *Xar, el: array.Element_Type) -> *array.Element_Type {
         memory := array.allocator.proc(.ALLOCATE, cap * size_of(array.Element_Type), 0, null, array.allocator.data);
         if !memory return null;
 
+        check_element_alignment(memory);
         array.chunks[chunk] = cast(*array.Element_Type) memory;
     }
 
@@ -168,3 +169,5 @@ sift :: (array: $T/Xar, root: s64, count: s64, f: (T.Element_Type, T.Element_Typ
         index = child;
     }
 }
+
+#import "internal/allocation/element-alignment";

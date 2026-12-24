@@ -43,6 +43,8 @@ pub struct Output {
     /// `#no_reset` globals with their types: compiled output starts from the values that
     /// compile-time code left in them (`prepare_compiled_output`).
     pub no_reset_globals: Vec<(ir::GlobalId, TypeId)>,
+    /// The variables of the default allocator.
+    pub allocator_globals: crate::fxhash::HashSet<ir::GlobalId>,
     /// How much code existed when `finish_program` began checking what the program does not
     /// reach: compiled output drops what was made after it and is still unreferenced.
     pub(in crate::sema) unreferenced_from: Option<driver::ProgramMark>,

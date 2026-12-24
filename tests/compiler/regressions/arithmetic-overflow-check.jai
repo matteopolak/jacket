@@ -67,6 +67,11 @@ run_cases :: () {
     for source: string.[on_proc, on_block, on_for, on_while, on_if] {
         build_with(source, FATAL);
     }
+
+    // The library's own wrapping arithmetic is not the program's overflow.
+    formatted := program("", "assert(tprint(\"item 12%\", 5) == \"item 125\");");
+
+    build_with(formatted, FATAL);
 }
 
 #run run_cases();

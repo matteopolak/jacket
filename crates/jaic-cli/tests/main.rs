@@ -28,8 +28,12 @@ mod c_call_extension;
 mod cache_edits;
 #[path = "cache_order.rs"]
 mod cache_order;
+#[path = "cache_reports.rs"]
+mod cache_reports;
 #[path = "cache_stats.rs"]
 mod cache_stats;
+#[path = "cached_constants.rs"]
+mod cached_constants;
 #[path = "callable_provenance.rs"]
 mod callable_provenance;
 #[path = "cli.rs"]
@@ -92,6 +96,8 @@ mod freestanding;
 mod host_runs;
 #[path = "http_routes.rs"]
 mod http_routes;
+#[path = "http_wasi.rs"]
+mod http_wasi;
 #[path = "insert_scope.rs"]
 mod insert_scope;
 #[path = "intercepted_front_end.rs"]
@@ -143,6 +149,8 @@ mod plugin_registration;
 mod plugins;
 #[path = "poly_instance_keys.rs"]
 mod poly_instance_keys;
+#[path = "probe_copies.rs"]
+mod probe_copies;
 #[path = "run_budget.rs"]
 mod run_budget;
 #[path = "run_executable.rs"]
@@ -165,6 +173,8 @@ mod target_runs;
 
 #[path = "terminal_output.rs"]
 mod terminal_output;
+#[path = "type_table.rs"]
+mod type_table;
 #[path = "unit_records.rs"]
 mod unit_records;
 #[path = "unwritten_output.rs"]

@@ -10,6 +10,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 
 - `Code_Block` from `compiler_get_nodes` has `parent` and `owning_statement`.
 - A call's `arguments_sorted` follows the parameters, with defaults and variadic values as `Code_Make_Varargs`.
+- `struct #align N` and `union #align N` align the whole type.
 - `-backend direct` no longer calls straight-line `inline` procedures; their bodies go at the call.
 - `Extensions/SIMD` operations compile to vector instructions in unoptimized builds too (LLVM, `direct` on x86-64).
 - `jaic -module_units -cache <dir>` rebuilds an optimized program after an edit by optimizing only the folders the edit changed.
@@ -28,6 +29,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 #### Standard library
 
 - `Extensions/Storage` saves a program's settings and save games, natively and in web pages. (#117, @max3a3)
+- `Extensions/Http`'s client runs in web pages through `fetch`, with the same calls; a server must allow the page.
 - `Extensions/Digest` computes CRC-32C with the processor's `crc32` instruction on x86-64 processors that have it.
 - `Extensions/SIMD` has `carryless_multiply` and `aes_decrypt_round`, which use the processor's instruction where it has one.
 - `Extensions/UI` has `tree_view`, `tab_strip`, `suggest_list`, `split_view`, `empty_state` and `command_palette`.
@@ -84,6 +86,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - `Module.name` for a name declared under `#scope_module` now warns (`module-private-name`).
 - **Breaking:** mistakes once accepted are now errors, such as `x / 0`, `i = j = 5` and `if x;`.
 - **Breaking:** `#code,typed` typechecks its expression where it is written.
+- **Breaking:** each `#run` starts with empty temporary storage and the context the outermost `#run` started with.
 - **Breaking:** `#code,null` has no `.type`: reading it is an error.
 - **Breaking:** a call before a later overload declared in the same body is an error.
 - **Breaking:** `#type_info_none` on a variable or a struct member is an error, not ignored.
@@ -130,11 +133,15 @@ Adds an iOS target, C library bindings at any version, a language specification 
 
 - `#bake_arguments` that fixes every polymorph variable runs the `#modify` block on the values.
 - `return 1, b = 2;` works when the first result has no name.
+- A `return` that writes one result twice is an error.
 - A named `return` that leaves out an unnamed result is a compile error, not a run-time trap.
 - Hover keeps a parameter's size after an edit to the polymorphic struct it uses.
+- Compile-time code that uses SIMD byte lookups or 128-bit integers runs faster on Windows.
 - A macro's `return` that leaves out a result is an error, instead of returning garbage.
 - A macro's named results can be assigned in its body, as a procedure's can.
 - A pinned library's second module (`Vulkan/No_Prototypes`) uses the pinned version too.
+- Opening a file no longer lets an unused macro or polymorph start programs or services.
+- Opening a file no longer runs an unused macro's compile-time code on made-up argument values.
 - A macro with results that reaches its end without `return` warns and stops, not returns garbage.
 - A missing library's error names the `jacket dep sync` command only when that command can work.
 - `jacket dep sync <file>` works with no project, and `jaic` uses what it builds.
@@ -160,6 +167,10 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - A second build with `-cache` no longer fails with `invalid Code scope` when compile-time code calls `add_build_string`.
 - A module in a Windows folder is imported by its path without a `\U` escape error.
 - With `-cache`, a build from a warm cache writes the same bytes as the first one.
+- With `-cache`, build programs get the same messages from a warm cache as from the first build.
+- `get_type_table()` lists the same types with `-cache` as without, unless only a file loaded late names it.
+- A build program that reads calls of a macro that calls itself no longer runs out of memory.
+- With a cache, a `#run` or a library constant made by one is no longer reused after a variable changed.
 - Native x86-64 code runs the bit, CRC32, AES and PCLMUL instructions that `#asm` names. (#115, @nasstymatt)
 - A polymorphic procedure or struct may have any number of instances; only endless recursion errors.
 - Inserting code that names a local into a constant is an error, not a crash.
@@ -181,6 +192,9 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - A function whose last `case` ends in `#through` gets the warning about paths without a return value.
 - `cast,no_check(float64).25` compiles, and a no-break space right after a name ends it.
 - An optimized `-shared` build writes a library instead of asking for `main`.
+- C calls pass float structs that `#align` pads, on Arm, as C does.
+- On x86-64, C calls no longer spend a register on a struct's padding.
+- On i686, C calls pass over-aligned structs where C expects them.
 - macOS arm64 programs with over 8 MiB of constants, such as a font, no longer crash or fail to build.
 - On arm64, C calls pass 16-byte-aligned structs in the registers and stack slots clang uses.
 - `jaic -interp` can pass any procedure to native code and passes Apple arm64 float structs on the stack correctly.
@@ -194,6 +208,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 #### Standard library
 
 - `Extensions/File`, `File` and `File_Utilities` work with paths past 260 characters on Windows.
+- Containers assert when an allocator misaligns storage for a type aligned above 16 bytes.
 - Managed PostgreSQL starts on Windows when an elevated user has no rights of their own on its folders.
 - `Curl` on Linux and Windows declares its polling, WebSocket and URL flags, and `harfbuzz` its version.
 - On Windows, moving the pointer over a window no longer fails with a cast overflow. (#113, @max3a3)
@@ -211,7 +226,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - `Pg.each` fetches every column its loop body can read, whatever the loop variable is called.
 - `Socket` on Android has the TCP options and interface names it has on Linux.
 - On Android, `print` and `log` write to logcat, and programs that use `Extensions/Io` load.
-- The `SDL`, `lz4`, `stb_vorbis`, `meshoptimizer` and `MojoShader` bindings compile for 32-bit Linux and WebAssembly.
+- The `SDL`, `lz4`, `stb_image`, `stb_vorbis`, `meshoptimizer` and `MojoShader` bindings compile for 32-bit Linux and WebAssembly.
 - `Extensions/UI` text is sharper and evenly spaced, and labels line up with their icons.
 - `Extensions/UI` windows keep drawing after resizing back to their previous size, and set the mouse cursor on regaining focus.
 - An idle `Extensions/UI` program on macOS sleeps until an event or timer.
@@ -228,6 +243,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 #### Bindings
 
 - `Bindings_Generator` binds a wide `long double` in records and pointers instead of stopping.
+- `ImGui` destructors link on Windows; generated C++ destructors named a symbol no library has.
 
 #### Tools and editors
 

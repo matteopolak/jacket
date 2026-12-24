@@ -77,6 +77,7 @@ fn st(fields: &[Ty]) -> AggLayout {
     AggLayout {
         size: at.next_multiple_of(align),
         align,
+        member_align: align,
         fields: out,
     }
 }
@@ -95,6 +96,7 @@ fn packed(fields: &[Ty]) -> AggLayout {
     AggLayout {
         size: at,
         align: 1,
+        member_align: 1,
         fields: out,
     }
 }
@@ -104,6 +106,7 @@ fn raw(size: u64, align: u64, fields: &[(u64, Ty)]) -> AggLayout {
     AggLayout {
         size,
         align,
+        member_align: align,
         fields: fields.to_vec(),
     }
 }

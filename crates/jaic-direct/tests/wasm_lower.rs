@@ -982,6 +982,7 @@ fn layout(size: u64, fields: &[(u64, Ty)]) -> jaic::ir::AggLayout {
     jaic::ir::AggLayout {
         size,
         align: 8,
+        member_align: 8,
         fields: fields.to_vec(),
     }
 }

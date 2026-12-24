@@ -384,5 +384,7 @@ mod tests {
         }
 
         assert!(INDEX.contains("{{wasm}}") && INDEX.contains("loader.mjs"));
+        // Extensions/Http works without a page option, and sends none of the origin's credentials.
+        assert!(LOADER.contains(r#"http: { credentials: "omit" }"#));
     }
 }

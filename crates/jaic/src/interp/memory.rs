@@ -5,7 +5,65 @@ use super::trap::{Trap, null_access};
 use super::{Interp, Res};
 use crate::ir::Ty;
 
+/// What a load or store of the running frame is compared with, worked out once for the frame:
+/// neither the addresses nor the end of the live stack change while its own ops run.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) struct FrameChecks {
+    /// How many addresses from 4096 on are plain ones (`plain_address`).
+    plain: u64,
+    /// The host address where the live stack ends, and how many bytes follow (`dead_stack`).
+    dead: u64,
+    dead_len: u64,
+}
+
 impl Interp {
+    /// The checks of the innermost frame.
+    #[inline]
+    pub(super) fn frame_checks(&self) -> FrameChecks {
+        FrameChecks {
+            plain: self.addresses.data_limit() - 4096,
+            dead: self.stack.addr().wrapping_add(self.sp),
+            dead_len: (self.stack.len() as u64 * 8).wrapping_sub(self.sp),
+        }
+    }
+
+    /// Asserts, in a debug build, that `checks` still are the innermost frame's.
+    #[inline(always)]
+    pub(super) fn assert_frame_checks(&self, checks: &FrameChecks) {
+        debug_assert_eq!(*checks, self.frame_checks(), "a call left another stack");
+    }
+
+    /// Whether `load` finds nothing wrong with `addr`, which `checks` is for. An address that
+    /// fails goes to `load`, which looks at it closely.
+    #[inline(always)]
+    pub(super) fn plainly_readable(&self, checks: &FrameChecks, addr: u64) -> bool {
+        let host = self.host_addr(addr);
+
+        addr.wrapping_sub(4096) < checks.plain
+            && host.wrapping_sub(checks.dead) >= checks.dead_len
+            && self.heap.poison(host) == 0
+    }
+
+    /// `plainly_readable` for `store`.
+    #[inline(always)]
+    pub(super) fn plainly_writable(&self, checks: &FrameChecks, addr: u64) -> bool {
+        self.plainly_readable(checks, addr) && !self.read_only.contains(self.host_addr(addr))
+    }
+
+    /// `load` for an address that is not `plainly_readable`.
+    #[cold]
+    #[inline(never)]
+    pub(super) fn load_checked(&self, ty: Ty, addr: u64) -> Res<u64> {
+        self.load(ty, addr)
+    }
+
+    /// `store` for an address that is not `plainly_writable`.
+    #[cold]
+    #[inline(never)]
+    pub(super) fn store_checked(&self, ty: Ty, addr: u64, v: u64) -> Res<()> {
+        self.store(ty, addr, v)
+    }
+
     /// The host address of program address `addr` (`AddressMap::host`).
     #[inline(always)]
     pub(crate) fn host_addr(&self, addr: u64) -> u64 {
@@ -104,6 +162,41 @@ impl Interp {
             Some(bytes) => Ok(bytes),
             None => self.unreadable(addr, len),
         }
+    }
+
+    /// Fill `out` from the operand of an interpreted instruction. A bad pointer is reported as
+    /// `fetch` reports it, but only the first access to a page costs a system call: these run
+    /// once per step of a program's inner loop.
+    pub(super) fn load_operand(&self, addr: u64, out: &mut [u8]) -> Res<()> {
+        let host = self.host_addr(addr);
+
+        if self.probe.remembered(host, out.len(), false) {
+            self.memory().read(host, out);
+        } else if self.probe.read(host, out) {
+            self.probe.remember(host, out.len(), false);
+        } else {
+            return self.unreadable(addr, out.len());
+        }
+
+        Ok(())
+    }
+
+    /// `load_operand` for the operand an instruction writes.
+    pub(super) fn store_operand(&mut self, addr: u64, bytes: &[u8]) -> Res<()> {
+        self.check_writable(addr, bytes.len())?;
+        let host = self.host_addr(addr);
+
+        if self.probe.remembered(host, bytes.len(), true) {
+            self.memory().write(host, bytes);
+        } else if self.probe.write(host, bytes) {
+            self.probe.remember(host, bytes.len(), true);
+        } else if addr < 4096 {
+            return self.null_trap(null_access("write", addr));
+        } else {
+            return Err(Trap::unwritable(addr, bytes.len()).at(self.loc));
+        }
+
+        Ok(())
     }
 
     /// The `struct timespec` at `addr` an emulated library call was given, as seconds and

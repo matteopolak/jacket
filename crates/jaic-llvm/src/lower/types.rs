@@ -226,7 +226,12 @@ impl<'ctx> Backend<'ctx, '_> {
 
                     match &passing {
                         Passing::Registers(pieces)
-                            if abi::is_int_quad(self.arch, &layout, pieces) =>
+                            if abi::is_int_quad(
+                                self.arch,
+                                self.target.is_apple(),
+                                &layout,
+                                pieces,
+                            ) =>
                         {
                             llvm_params.push(self.ctx.i128_type().into());
                             params.push(ParamPlan::AggQuad(layout));
@@ -247,9 +252,17 @@ impl<'ctx> Backend<'ctx, '_> {
                             }
                         }
                         Passing::ByVal => {
+                            // The i386 psABI places every aggregate at a multiple of 4, whatever
+                            // its own alignment.
+                            let align = if self.arch == abi::Arch::X86 {
+                                4
+                            } else {
+                                layout.align.max(8)
+                            };
+
                             attrs.push((
                                 llvm_params.len() as u32,
-                                ParamAttr::ByVal(layout.size, layout.align.max(8)),
+                                ParamAttr::ByVal(layout.size, align),
                             ));
                             llvm_params.push(self.ptr_ty().into());
                         }

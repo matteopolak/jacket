@@ -9,6 +9,8 @@
 //          messages the server sent back;
 //   `warm`: only load the compiler.
 // `storage` names the space Extensions/Storage saves in; without it the program has none.
+// Extensions/Http requests go out with no cookies, HTTP authentication or referrer, since the page
+// runs code its reader did not write.
 // `assets` (a URL) is where the program's `load_asset` calls fetch from. `modules` (a URL) is a
 // JSON map of the library's files, supplied beside every program so it can import them.
 // The reply is `{ id, result, ms }`, `{ id, ready }` for a warm-up, or `{ id, error, crashed }`.
@@ -49,6 +51,7 @@ async function answer(request) {
       engine = /** @type {Engine} */ (
         await module.createEngine(bytes, {
           storage,
+          http: {},
           ...(assets ? { assets: { base: assets } } : {}),
         })
       );

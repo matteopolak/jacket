@@ -908,7 +908,8 @@ Code_Procedure_Call :: struct {
     // any other call.
     overloads: *[] *Code_Node;
     // For a call of a `#expand` macro: a block holding one declaration per argument, then the
-    // statements of the macro's body. Null for any other call.
+    // statements of the macro's body. Null for any other call, and for a call inside the block to a macro that is already
+    // being expanded.
     macro_expansion_block: *Code_Block;
     // What `push_context` or `,,` changes in the context for the call; null when nothing is changed.
     context_modification: *Context_Modification;

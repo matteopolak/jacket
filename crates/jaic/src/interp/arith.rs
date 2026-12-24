@@ -105,17 +105,20 @@ pub(crate) fn bin_total(op: BinOp, ty: Ty, x: u64, y: u64) -> u64 {
         BinOp::SDiv | BinOp::SRem | BinOp::UDiv | BinOp::URem => {
             unreachable!("divisions go through `Interp::divide`")
         }
-        BinOp::Add
-        | BinOp::Sub
-        | BinOp::Mul
-        | BinOp::And
-        | BinOp::Or
-        | BinOp::Xor
-        | BinOp::Shl
-        | BinOp::LShr
-        | BinOp::AShr
-        | BinOp::Rotl
-        | BinOp::Rotr => int_bin(op, ty, x, y).unwrap_or_else(|_| unreachable!("cannot fail")),
+        BinOp::Add => mask(ty, x.wrapping_add(y)),
+        BinOp::Sub => mask(ty, x.wrapping_sub(y)),
+        BinOp::Mul => mask(ty, x.wrapping_mul(y)),
+        BinOp::And => mask(ty, x & y),
+        BinOp::Or => mask(ty, x | y),
+        BinOp::Xor => mask(ty, x ^ y),
+        // A shift by the width or more shifts everything out.
+        BinOp::Shl if y < u64::from(register_bits(ty)) => mask(ty, x << y),
+        BinOp::LShr if y < u64::from(register_bits(ty)) => mask(ty, x) >> y,
+        BinOp::Shl | BinOp::LShr => 0,
+        BinOp::AShr => mask(ty, (sext(ty, x) >> y.min(63)) as u64),
+        BinOp::Rotl | BinOp::Rotr => {
+            int_bin(op, ty, x, y).unwrap_or_else(|_| unreachable!("cannot fail"))
+        }
         BinOp::FAdd | BinOp::FSub | BinOp::FMul | BinOp::FDiv => {
             if ty == Ty::F32 {
                 let (a, b) = (f32::from_bits(x as u32), f32::from_bits(y as u32));
@@ -264,3 +267,60 @@ pub(super) fn conv(op: ConvOp, from: Ty, to: Ty, v: u64) -> u64 {
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+mod total_tests {
+    use super::*;
+
+    /// The 64-bit arithmetic of `bin_total` gives what the general arithmetic gives.
+    #[test]
+    fn bin_total_agrees_with_the_general_arithmetic() {
+        const WORDS: [u64; 19] = [
+            0,
+            1,
+            2,
+            7,
+            8,
+            15,
+            16,
+            31,
+            32,
+            63,
+            64,
+            65,
+            0x7f,
+            0x80,
+            0xffff,
+            0x7fff_ffff,
+            0x8000_0000,
+            1 << 63,
+            u64::MAX,
+        ];
+
+        for op in [
+            BinOp::Add,
+            BinOp::Sub,
+            BinOp::Mul,
+            BinOp::And,
+            BinOp::Or,
+            BinOp::Xor,
+            BinOp::Shl,
+            BinOp::LShr,
+            BinOp::AShr,
+            BinOp::Rotl,
+            BinOp::Rotr,
+        ] {
+            for ty in [Ty::I8, Ty::I16, Ty::I32, Ty::I64] {
+                for x in WORDS {
+                    for y in WORDS {
+                        assert_eq!(
+                            Ok(bin_total(op, ty, x, y)),
+                            int_bin(op, ty, x, y).map_err(|_| ()),
+                            "{op:?} {ty:?} {x:#x} {y:#x}"
+                        );
+                    }
+                }
+            }
+        }
+    }
+}

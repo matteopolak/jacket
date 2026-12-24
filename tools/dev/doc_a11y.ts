@@ -3,10 +3,10 @@
 // axe-core 4.10.3 predates the dependency-age policy's 14-day minimum. No transitive packages.
 import assert from 'node:assert/strict';
 import { firstGuidePath, pageStatus } from './doc_samples.ts';
-import { waitForDevToolsPort } from './chrome_startup.ts';
+import { launchChrome, stopChrome, waitForDevToolsPort } from './chrome_startup.ts';
 import { Connection, exceptionText } from './cdp.ts';
 import { createHash } from 'node:crypto';
-import { spawn, spawnSync } from 'node:child_process';
+import { spawnSync } from 'node:child_process';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -43,19 +43,15 @@ const chrome =
       ));
 assert(chrome, 'Install Chrome or set CHROME_PATH');
 const profile = await mkdtemp(path.join(tmpdir(), 'jacket-a11y-'));
-const child = spawn(
-  chrome,
-  [
-    '--headless=new',
-    '--no-sandbox',
-    '--disable-gpu',
-    '--no-first-run',
-    '--remote-debugging-port=0',
-    `--user-data-dir=${profile}`,
-    'about:blank',
-  ],
-  { stdio: ['ignore', 'ignore', 'pipe'] },
-);
+const child = launchChrome(chrome, [
+  '--headless=new',
+  '--no-sandbox',
+  '--disable-gpu',
+  '--no-first-run',
+  '--remote-debugging-port=0',
+  `--user-data-dir=${profile}`,
+  'about:blank',
+]);
 let devtools: Connection | undefined;
 try {
   const port = await waitForDevToolsPort(child, profile);
@@ -237,11 +233,6 @@ try {
   if (failures) process.exitCode = 1;
 } finally {
   devtools?.close();
-  child.kill();
-  await new Promise<void>((resolve) =>
-    !child.pid || child.exitCode !== null || child.signalCode !== null
-      ? resolve()
-      : child.once('exit', resolve),
-  );
-  await rm(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+  await stopChrome(child);
+  await rm(profile, { recursive: true, force: true });
 }

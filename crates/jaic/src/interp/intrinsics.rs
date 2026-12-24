@@ -137,6 +137,8 @@ impl Interp {
                 let ret = if sandboxed && !native::memory_only_syscall(a) {
                     None
                 } else {
+                    // It may release or protect memory found accessible, as a foreign call may.
+                    super::probe::invalidate();
                     native::syscall(a)
                 };
 
@@ -218,28 +220,26 @@ impl Interp {
             I::Wide(op, fmt) => self.wide(op, fmt, a)?.into(),
             I::WideInt(op, signed) => self.wide_int(op, signed, a)?.into(),
             I::ByteLookup(width) => {
-                let table = self.fetch(a[1], 16)?;
-                let indices = self.fetch(a[2], width as usize)?;
-                let out: Vec<u8> = indices
-                    .iter()
-                    .map(|&i| {
-                        if i < 16 {
-                            table[i as usize]
-                        } else {
-                            0
-                        }
-                    })
-                    .collect();
+                let mut table = [0u8; 16];
+                let mut indices = [0u8; 64];
+                let indices = &mut indices[..usize::from(width)];
 
-                self.put(a[0], &out)?;
+                self.load_operand(a[1], &mut table)?;
+                self.load_operand(a[2], indices)?;
+
+                for index in indices.iter_mut() {
+                    *index = table.get(usize::from(*index)).copied().unwrap_or(0);
+                }
+
+                self.store_operand(a[0], indices)?;
                 Rets::default()
             }
             I::StringCompare(ctl, explicit) => {
                 let mut x = [0u8; 16];
                 let mut y = [0u8; 16];
 
-                x.copy_from_slice(&self.fetch(a[0], 16)?);
-                y.copy_from_slice(&self.fetch(a[1], 16)?);
+                self.load_operand(a[0], &mut x)?;
+                self.load_operand(a[1], &mut y)?;
                 let r = ir::string_compare(ctl, explicit, &x, &y, a[2] as i32, a[3] as i32);
                 Rets::from(vec![r.result as u64, r.b_ends as u64, r.a_ends as u64])
             }
@@ -351,16 +351,17 @@ impl Interp {
             // program's (a device register) traps, because there is no device to answer.
             I::VolatileLoad => {
                 let width = a[1] as usize;
-                let bytes = self.fetch(a[0], width)?;
+                let mut bytes = [0u8; 8];
 
-                Rets::one(self.layout.read_uint(&bytes))
+                self.load_operand(a[0], &mut bytes[..width])?;
+                Rets::one(self.layout.read_uint(&bytes[..width]))
             }
             I::VolatileStore => {
                 let width = a[2] as usize;
                 let mut bytes = [0u8; 8];
 
                 self.layout.write_uint(&mut bytes[..width], a[1]);
-                self.put(a[0], &bytes[..width])?;
+                self.store_operand(a[0], &bytes[..width])?;
                 Rets::default()
             }
             _ => unreachable!("not a memory intrinsic"),
@@ -383,7 +384,7 @@ impl Interp {
 
             let mut out = [0u8; 16];
 
-            out[..size].copy_from_slice(&s.fetch(addr, size)?);
+            s.load_operand(addr, &mut out[..size])?;
 
             if big {
                 out[..size].reverse();
@@ -400,9 +401,7 @@ impl Interp {
                 v[..size].reverse();
             }
 
-            if !s.write(addr, &v[..size]) {
-                return Err(super::Trap::unwritable(addr, size).at(s.loc));
-            }
+            s.store_operand(addr, &v[..size])?;
 
             Ok(Vec::new())
         };
@@ -473,7 +472,7 @@ impl Interp {
 
         let mut bytes = [0u8; 16];
 
-        bytes.copy_from_slice(&self.fetch(addr, 16)?);
+        self.load_operand(addr, &mut bytes)?;
         Ok(crate::int128::from_bytes(
             bytes,
             self.layout.endian == crate::layout::Endian::Big,
@@ -488,9 +487,7 @@ impl Interp {
 
         let bytes = crate::int128::to_bytes(v, self.layout.endian == crate::layout::Endian::Big);
 
-        if !self.write(addr, &bytes) {
-            return Err(super::Trap::unwritable(addr, 16).at(self.loc));
-        }
+        self.store_operand(addr, &bytes)?;
 
         Ok(Vec::new())
     }

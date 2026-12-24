@@ -260,6 +260,11 @@ impl Interp {
         // Registered before its relocations are resolved, so globals pointing at each other
         // are made once.
         self.globals[i] = Some(mem);
+
+        if !global.read_only && !program.scratch_globals.contains(&g) {
+            self.state.push(g);
+        }
+
         self.ranges.insert(addr, (addr + global.size.max(1), g));
         self.initialize_global(program, g, addr, true)?;
 
@@ -385,6 +390,73 @@ impl Interp {
         Ok(())
     }
 
+    /// Whether a writable global holds something other than what it starts with, so that code run
+    /// now could see what earlier code did. `Program::scratch_globals` do not count, and a global
+    /// too large to compare each time counts as changed once code has used it. Once code has
+    /// started a thread the answer is always yes: the thread may write at any time. `except` is not
+    /// looked at.
+    pub fn state_changed(&mut self, program: &Program, except: Option<GlobalId>) -> bool {
+        const COMPARED: u64 = 1 << 20;
+
+        if self.multi {
+            return true;
+        }
+
+        let state = std::mem::take(&mut self.state);
+        let (mut wanted, mut held) = (Vec::new(), Vec::new());
+        let changed = state
+            .iter()
+            .copied()
+            .filter(|&g| Some(g) != except)
+            .any(|g| {
+                program.globals[g.0 as usize].size > COMPARED
+                    || !self.holds_initial(program, g, &mut wanted, &mut held)
+            });
+
+        self.state = state;
+        changed
+    }
+
+    /// Whether global `g`, which code has used, holds its initial contents. `wanted` and `held`
+    /// are room to work in.
+    fn holds_initial(
+        &mut self,
+        program: &Program,
+        g: GlobalId,
+        wanted: &mut Vec<u8>,
+        held: &mut Vec<u8>,
+    ) -> bool {
+        let Some(addr) = self.materialized_global(g) else {
+            return true;
+        };
+        let global = &program.globals[g.0 as usize];
+        let size = global.size as usize;
+
+        wanted.clear();
+        wanted.extend_from_slice(&global.init[..global.init.len().min(size)]);
+        wanted.resize(size, 0);
+
+        for r in &global.relocs {
+            let target = match r.target {
+                ir::RelocTarget::Global(t) => self.materialized_global(t),
+                ir::RelocTarget::Func(f) => Some(self.proc_value(program, f)),
+                ir::RelocTarget::Foreign(f) => self.foreign_addr(program, f).ok(),
+            };
+            let Some(target) = target else {
+                return false;
+            };
+
+            self.layout.write_ptr(
+                &mut wanted[r.offset as usize..],
+                target.wrapping_add(r.addend as u64),
+            );
+        }
+
+        held.resize(size, 0);
+        self.memory.read(self.host_addr(addr), held);
+        held == wanted
+    }
+
     /// Where global `g` lives in interpreter memory, if compile-time code has used it.
     pub fn materialized_global(&self, g: GlobalId) -> Option<u64> {
         self.globals.get(g.0 as usize)?.as_ref().map(|m| m.addr)
@@ -453,6 +525,10 @@ impl Interp {
         self.ranges
             .insert(address, (address + data.size.max(1), global));
         self.data_segment_tags.insert(global, data.segment_tag);
+
+        if !data.read_only {
+            self.state.push(global);
+        }
     }
 
     /// Live global addresses in the running program, including registrations made
