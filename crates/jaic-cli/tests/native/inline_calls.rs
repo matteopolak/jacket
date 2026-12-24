@@ -1,19 +1,18 @@
-//! `direct` puts the bodies of `inline` procedures at their calls. Cranelift calls them, so the
+//! `direct` puts the bodies of `inline` procedures at their calls, and calls the ones marked
+//! `no_inline`; unoptimized LLVM calls them, so the
 //! two must print the same output, stack traces and failure reports, and the interpreter the
 //! same output.
 use test_support::TempDir;
 use test_support::process::checked;
 
-use super::{cranelift_builds_here, exe_path, jaic, repo_root};
+use super::{exe_path, jaic, repo_root};
 
 #[test]
 fn inlined_procedures_behave_as_called_ones() {
-    if !cranelift_builds_here()
-        || !cfg!(all(
-            any(target_os = "linux", target_os = "windows"),
-            target_arch = "x86_64"
-        ))
-    {
+    if !cfg!(all(
+        any(target_os = "linux", target_os = "windows"),
+        target_arch = "x86_64"
+    )) {
         return;
     }
 
@@ -35,7 +34,7 @@ fn inlined_procedures_behave_as_called_ones() {
             );
             exe
         };
-        let (called, inlined) = (build("cranelift"), build("direct"));
+        let (called, inlined) = (build("llvm"), build("direct"));
 
         // With debug information only the library's procedures are taken.
         if !debug.is_empty() && cfg!(target_os = "linux") {

@@ -69,11 +69,6 @@ fn llvm_reads_data_past_8_mib() {
 }
 
 #[test]
-fn cranelift_reads_data_past_8_mib() {
-    build_and_run("cranelift");
-}
-
-#[test]
 fn direct_reads_data_past_8_mib() {
     build_and_run("direct");
 }

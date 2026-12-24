@@ -71,17 +71,20 @@ pub enum Request {
 /// The message for two build flavors given at once.
 pub const FLAVOR_CONFLICT: &str = "`-o`, `-od` and `-very_debug` each pick a build flavor; use one";
 
-/// `-backend llvm`, `-backend cranelift` or `-backend direct`.
+/// `-backend llvm` or `-backend direct`.
 pub fn read_backend(name: &str, text: &str) -> Result<CodegenBackend, Error> {
     match text {
         "llvm" => Ok(CodegenBackend::Llvm),
-        "cranelift" => Ok(CodegenBackend::Cranelift),
         "direct" => Ok(CodegenBackend::Direct),
-        _ => Err(Error::invalid(format!(
-            "`{name}` takes llvm, cranelift or direct, not `{text}`"
+        "cranelift" => Err(Error::invalid(format!(
+            "`{name} cranelift` is gone: the Cranelift backend was removed"
         ))
         .help(format!(
-            "`{name} cranelift` builds with the Cranelift code generator"
+            "`{name} direct` builds with jaic's own code generator, the default for unoptimized \
+             builds"
+        ))),
+        _ => Err(Error::invalid(format!(
+            "`{name}` takes llvm or direct, not `{text}`"
         ))),
     }
 }

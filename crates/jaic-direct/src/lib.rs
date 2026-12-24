@@ -92,7 +92,7 @@
 //! - `Via::Objects` is the product path (binary encoders and object writers); `same_as_interp` runs a
 //!   hand-built program through the text path and through it. Whole Jai programs run through
 //!   `crates/jaic-direct/tests/{x64,a64,wasm}_programs.rs` (a sample, and an ignored test over every
-//!   corpus, regression and semantics program) against Cranelift's build (LLVM's for wasm), and
+//!   corpus, regression and semantics program) against LLVM's build, and
 //!   `tools/differential/jaic_diff.py --backends native,native-direct` compares outputs.
 //!
 //! Every refusal test names the construct: `direct does not support Bin(Mul), in 'main'`.
@@ -184,7 +184,7 @@
 //!
 //! Where another backend disagrees with `direct` and `direct` is right, the disagreement is a
 //! named test with a minimal repro: binary128 `0 / 0` gives the Arm default NaN
-//! under `direct` and Cranelift and a different NaN under LLVM's libgcc routine
+//! under `direct` and a different NaN under LLVM's libgcc routine
 //! (`quad_nan_of_zero_by_zero_is_the_arm_default_nan`); wasm64's assembler type-checks a 64-bit
 //! `call_indirect` index against a 32-bit table (llvm/llvm-project#242985), so wasm64 text is assembled
 //! with `-Wa,--no-type-check`.
@@ -300,6 +300,12 @@ pub const CAPABILITIES: Capabilities = Capabilities {
     quad_aggregates: true,
     vectors: jaic::ir::VectorOps::None,
 };
+
+/// For the fuzz targets: the reader of the function cache's entries, which come from disk.
+#[doc(hidden)]
+pub fn check_cache_bytes(bytes: &[u8]) {
+    cache::check_entry_bytes(bytes);
+}
 
 /// Whether a lowering exists for `target`: x86-64 and arm64 on Linux, Android, macOS and Windows, and
 /// wasm32 and wasm64. These are the targets `check` scans for.

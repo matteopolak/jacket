@@ -14,12 +14,6 @@ fn c_struct_return_shapes() {
     run_shapes_fixture("c-struct-returns", "returns", &[]);
 }
 
-/// The same with the Cranelift code generator (`crates/jaic-cranelift/src/lib.rs`).
-#[test]
-fn c_struct_return_shapes_with_cranelift() {
-    run_shapes_fixture("c-struct-returns", "returns", &["-backend", "cranelift"]);
-}
-
 /// The same with our own code generator (`crates/jaic-direct/src/lib.rs`).
 #[test]
 fn c_struct_return_shapes_with_direct() {
@@ -34,12 +28,6 @@ fn c_aggregate_abi_shapes() {
     run_shapes_fixture("c-aggregate-abi", "shapes", &[]);
 }
 
-/// The same with the Cranelift code generator (`crates/jaic-cranelift/src/lib.rs`).
-#[test]
-fn c_aggregate_abi_shapes_with_cranelift() {
-    run_shapes_fixture("c-aggregate-abi", "shapes", &["-backend", "cranelift"]);
-}
-
 /// The same with our own code generator (`crates/jaic-direct/src/lib.rs`).
 #[test]
 fn c_aggregate_abi_shapes_with_direct() {
@@ -51,16 +39,6 @@ fn c_aggregate_abi_shapes_with_direct() {
 #[test]
 fn c_variadic_aggregates() {
     run_shapes_fixture("c-variadic-aggregates", "variadics", &[]);
-}
-
-/// The same with the Cranelift code generator (`crates/jaic-cranelift/src/lib.rs`).
-#[test]
-fn c_variadic_aggregates_with_cranelift() {
-    run_shapes_fixture(
-        "c-variadic-aggregates",
-        "variadics",
-        &["-backend", "cranelift"],
-    );
 }
 
 /// The same with our own code generator (`crates/jaic-direct/src/lib.rs`).
@@ -266,7 +244,7 @@ fn run_shapes_fixture(fixture_dir: &str, stem: &str, args: &[&str]) {
 }
 
 /// The fiber intrinsics (`crates/jaic/src/fiber.rs`) switch stacks the same way in the interpreter
-/// and in native code, with and without optimization, and from Cranelift's code.
+/// and in native code, with and without optimization, and from direct's code.
 #[test]
 fn fibers_switch_stacks_like_the_interpreter() {
     let dir = TempDir::new("fibers-switch");
@@ -309,17 +287,11 @@ fn fibers_switch_stacks_like_the_interpreter() {
 
     let builds: &[(&[&str], &str)] = &[
         (&["-O0", "-backend", "llvm"], "switch-o0"),
-        (&["-O0", "-backend", "cranelift"], "switch-cranelift"),
         (&["-O0", "-backend", "direct"], "switch-direct"),
         (&["-O3"], "switch-o3"),
     ];
 
     for &(flags, name) in builds {
-        // Cranelift builds for Linux and macOS only.
-        if cfg!(windows) && flags.contains(&"cranelift") {
-            continue;
-        }
-
         let exe = exe_path(&dir, name);
         let build = jaic!()
             .arg(&source)
@@ -335,9 +307,9 @@ fn fibers_switch_stacks_like_the_interpreter() {
 
         assert!(build.status.success(), "{flag}: {stderr}");
 
-        if flags.contains(&"cranelift") {
+        if flags.contains(&"direct") {
             assert!(
-                test_support::status::backend(&stderr).is_some_and(|b| b.starts_with("cranelift")),
+                test_support::status::backend(&stderr).is_some_and(|b| b.starts_with("direct")),
                 "{stderr}"
             );
         }

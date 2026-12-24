@@ -1,26 +1,15 @@
-//! Ours: a program built with the Cranelift or the `direct` code generator reads its constants, and
-//! the startup code reads the runtime configuration the object holds, and it runs: the constants are
-//! reached through relocations whose addends the linker must apply.
+//! Ours: a program built with our own code generator (`direct`) reads its constants, and the startup code reads the runtime
+//! configuration the object holds, and it runs: the constants share one data object, and a function
+//! reaches each through a relocation whose addend the linker must apply.
 use std::process::Command;
 
 use test_support::TempDir;
 
-use super::{cranelift_builds_here, exe_path, jaic};
-
-#[test]
-fn a_cranelift_build_reads_its_constants_and_runtime_configuration() {
-    if cranelift_builds_here() {
-        reads_its_constants("cranelift");
-    }
-}
+use super::{exe_path, jaic};
 
 #[test]
 fn a_direct_build_reads_its_constants_and_runtime_configuration() {
-    reads_its_constants("direct");
-}
-
-fn reads_its_constants(backend: &str) {
-    let dir = TempDir::new(&format!("native-constants-{backend}"));
+    let dir = TempDir::new("native-constants");
     let program = dir.join("constants.jai");
 
     std::fs::write(
@@ -32,7 +21,7 @@ fn reads_its_constants(backend: &str) {
     let exe = exe_path(&dir, "constants");
     let build = jaic!()
         .arg(&program)
-        .args(["-backend", backend, "-exe"])
+        .args(["-backend", "direct", "-exe"])
         .arg(&exe)
         .output()
         .unwrap();
@@ -52,30 +41,19 @@ fn reads_its_constants(backend: &str) {
     );
 }
 
-/// A Linux executable and a shared library built with Cranelift or `direct` carry no text relocations, which
+/// A Linux executable and a shared library built with direct carry no text relocations, which
 /// a position independent link has no room for: every reference to the object's own constants is
 /// relative to the instruction.
 #[test]
 #[cfg(target_os = "linux")]
-fn cranelift_builds_on_linux_have_no_text_relocations() {
-    no_text_relocations("cranelift");
-}
-
-#[test]
-#[cfg(target_os = "linux")]
 fn direct_builds_on_linux_have_no_text_relocations() {
-    no_text_relocations("direct");
-}
-
-#[cfg(target_os = "linux")]
-fn no_text_relocations(backend: &str) {
     let Ok(readelf) = Command::new("readelf").arg("--version").output() else {
         return;
     };
 
     assert!(readelf.status.success());
 
-    let dir = TempDir::new(&format!("native-textrel-{backend}"));
+    let dir = TempDir::new("native-textrel");
     let program = dir.join("textrel.jai");
 
     std::fs::write(
@@ -90,7 +68,7 @@ fn no_text_relocations(backend: &str) {
 
         build
             .arg(&program)
-            .args(["-backend", backend, "-exe"])
+            .args(["-backend", "direct", "-exe"])
             .arg(&output)
             .args(flag);
 
@@ -112,30 +90,19 @@ fn no_text_relocations(backend: &str) {
     }
 }
 
-/// A macOS executable built with Cranelift for x86-64 links without text relocations when a
+/// A macOS executable built with direct for x86-64 links without text relocations when a
 /// function rounds a float. The code generator calls the C library for `floor`, `ceil` and `trunc`
 /// where the target lacks the rounding instructions, and such a call must be relative to the
 /// instruction, as the linker accepts no absolute address in code.
 #[test]
 #[cfg(target_os = "macos")]
-fn cranelift_x86_64_builds_on_macos_round_floats_without_text_relocations() {
-    rounds_floats_on_macos("cranelift");
-}
-
-#[test]
-#[cfg(target_os = "macos")]
 fn direct_x86_64_builds_on_macos_round_floats_without_text_relocations() {
-    rounds_floats_on_macos("direct");
-}
-
-#[cfg(target_os = "macos")]
-fn rounds_floats_on_macos(backend: &str) {
     // x86-64 programs run on an arm64 Mac through Rosetta; without it the build is still checked.
     let rosetta = Command::new("/usr/bin/arch")
         .args(["-x86_64", "/usr/bin/true"])
         .status()
         .is_ok_and(|s| s.success());
-    let dir = TempDir::new(&format!("native-round-floats-{backend}"));
+    let dir = TempDir::new("native-round-floats");
     let program = dir.join("round.jai");
 
     std::fs::write(
@@ -150,7 +117,7 @@ fn rounds_floats_on_macos(backend: &str) {
         .arg(&program)
         .args([
             "-backend",
-            backend,
+            "direct",
             "-target",
             "x86_64-apple-macosx",
             "-exe",

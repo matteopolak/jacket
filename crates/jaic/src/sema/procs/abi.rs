@@ -148,10 +148,10 @@ impl Compiler {
     /// }
     /// ```
     ///
-    /// Past them, LLVM, Cranelift and the direct backend each place results differently, so
+    /// Past them, LLVM and the `direct` backend each place results differently, so
     /// code from one could not call a procedure from another (a hot-loaded library, a thunk of
     /// the interpreter). All of them return two integers or pointers and two floats in the same
-    /// registers; on Microsoft x64, Cranelift has one float register.
+    /// registers.
     pub fn result_registers(&self) -> ResultRegisters {
         let windows_x64 =
             self.options.os() == TargetOs::Windows && self.options.cpu() == TargetCpu::X64;

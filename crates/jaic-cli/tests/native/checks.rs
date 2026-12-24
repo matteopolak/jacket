@@ -241,10 +241,6 @@ fn a_negative_count_fails_every_index() {
     let dir = TempDir::new("native-negative-count");
     let mut builds: Vec<&[&str]> = vec![&[], &["-O2"]];
 
-    if jaic_cranelift::supports(jaic::target::Target::host()) {
-        builds.push(&["-backend", "cranelift"]);
-    }
-
     if cfg!(any(target_arch = "x86_64", target_arch = "aarch64")) {
         builds.push(&["-backend", "direct"]);
     }
@@ -306,19 +302,19 @@ fn write_check_case(dir: &TempDir, name: &str, body: &str) -> std::path::PathBuf
     source
 }
 
-/// Our own code generator reports each failed check exactly as Cranelift does: the same
+/// Our own code generator reports each failed check exactly as LLVM does: the same
 /// message, the file spelled the same way (`jaic::display_path`), the same output and exit
 /// status. x86-64 runs here; arm64 under `qemu-aarch64` with the cross C library.
 #[test]
 #[cfg(all(target_os = "linux", target_arch = "x86_64"))]
-fn failed_checks_match_cranelift_with_direct() {
-    checks_match_cranelift(&[("x86_64-linux-gnu", &[]), ("aarch64-linux-gnu", &[])]);
+fn failed_checks_match_llvm_with_direct() {
+    checks_match_llvm(&[("x86_64-linux-gnu", &[]), ("aarch64-linux-gnu", &[])]);
 }
 
-/// Each `CHECK_CASES` program built for each target with Cranelift and with direct, run, and
+/// Each `CHECK_CASES` program built for each target with LLVM and with direct, run, and
 /// compared; `(target, cases left out)`.
 #[cfg(all(target_os = "linux", target_arch = "x86_64"))]
-fn checks_match_cranelift(targets: &[(&str, &[&str])]) {
+fn checks_match_llvm(targets: &[(&str, &[&str])]) {
     let dir = TempDir::new("native-checks-match");
     let runner = |target: &str, exe: &std::path::Path| match target {
         "aarch64-linux-gnu" => {
@@ -349,7 +345,7 @@ fn checks_match_cranelift(targets: &[(&str, &[&str])]) {
             let source = write_check_case(&dir, name, body);
             let mut runs = Vec::new();
 
-            for backend in ["cranelift", "direct"] {
+            for backend in ["llvm", "direct"] {
                 let exe = dir.join(format!("{name}-{target}-{backend}"));
                 let build = jaic!()
                     .args(["-backend", backend, "-target", target, "-exe"])
@@ -380,13 +376,10 @@ fn checks_match_cranelift(targets: &[(&str, &[&str])]) {
                 runs[0]
                     .2
                     .starts_with(&format!("{name}.jai:{line}: error: ")),
-                "{name} for {target}: Cranelift's report {:?}",
+                "{name} for {target}: LLVM's report {:?}",
                 runs[0].2
             );
-            assert_eq!(
-                runs[0], runs[1],
-                "{name} for {target}: Cranelift, then direct"
-            );
+            assert_eq!(runs[0], runs[1], "{name} for {target}: LLVM, then direct");
         }
     }
 }

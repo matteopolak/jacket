@@ -95,15 +95,7 @@ fn build_source(
 
     assert!(out.status.success(), "build failed: {stderr}");
 
-    // A Cranelift build that LLVM wrote instead would test LLVM's debug information.
-    if args.windows(2).any(|a| a == ["-backend", "cranelift"]) {
-        assert!(
-            test_support::status::backend(&stderr).is_some_and(|b| b.starts_with("cranelift")),
-            "Cranelift did not write the build:\n{stderr}"
-        );
-    }
-
-    // The same for `direct`, which falls back to another backend for what it refuses.
+    // A `direct` build that LLVM wrote instead would test LLVM's debug information.
     if args.windows(2).any(|a| a == ["-backend", "direct"]) {
         assert!(
             test_support::status::backend(&stderr).is_some_and(|b| b.starts_with("direct")),
@@ -189,22 +181,12 @@ fn verify(tool: &Path, file: &Path) -> Result<(), String> {
     }
 }
 
-// Windows builds carry CodeView instead (`msvc_builds_write_a_pdb`, `jaic-cranelift`'s
+// Windows builds carry CodeView instead (`msvc_builds_write_a_pdb`, `jaic-direct`'s
 // `tests/codeview.rs`).
 #[cfg(not(windows))]
 #[test]
 fn dwarf_describes_procedures_variables_and_types() {
     dwarf_describes("debug-info-dwarf", "llvm");
-}
-
-/// The same for the Cranelift code generator's DWARF.
-// Windows builds carry CodeView instead (`msvc_builds_write_a_pdb`, `jaic-cranelift`'s
-// `tests/codeview.rs`).
-#[cfg(not(windows))]
-#[test]
-#[cfg(feature = "llvm")]
-fn cranelift_dwarf_describes_procedures_variables_and_types() {
-    dwarf_describes("debug-info-dwarf-cranelift", "cranelift");
 }
 
 /// The same for the `direct` code generator's DWARF.
@@ -269,7 +251,7 @@ fn describes(tool: &Path, file: &Path) {
 
 /// The members of an anonymous union or struct, and those a `using Type;` adds, are members of
 /// the type that holds them.
-// Windows builds carry CodeView instead (`msvc_builds_write_a_pdb`, `jaic-cranelift`'s
+// Windows builds carry CodeView instead (`msvc_builds_write_a_pdb`, `jaic-direct`'s
 // `tests/codeview.rs`).
 #[cfg(not(windows))]
 #[test]
@@ -320,7 +302,7 @@ fn dwarf_describes_the_members_of_anonymous_aggregates() {
 }
 
 /// Split codegen writes one compile unit per object; each must be complete on its own.
-// Windows builds carry CodeView instead (`msvc_builds_write_a_pdb`, `jaic-cranelift`'s
+// Windows builds carry CodeView instead (`msvc_builds_write_a_pdb`, `jaic-direct`'s
 // `tests/codeview.rs`).
 #[cfg(not(windows))]
 #[test]
@@ -350,120 +332,10 @@ fn dwarf_is_valid_with_split_codegen() {
     assert_eq!(info.matches("DW_TAG_compile_unit").count(), 3, "{info}");
 }
 
-/// A program with many procedures gets several compile units from Cranelift, built side by side,
-/// and the result is as valid and as complete as one unit.
-// Windows builds carry CodeView instead (`msvc_builds_write_a_pdb`, `jaic-cranelift`'s
-// `tests/codeview.rs`).
-#[cfg(not(windows))]
-#[test]
-#[cfg(feature = "llvm")]
-fn cranelift_dwarf_of_a_large_program_has_several_valid_units() {
-    let Some(tool) = dwarfdump() else {
-        toolchain::unavailable(
-            "`llvm-dwarfdump` is not installed",
-            "install LLVM and point `LLVM_PREFIX` at it",
-        );
-        return;
-    };
-    let dir = TempDir::new("debug-info-cranelift-units");
-    let mut source = String::from("#import \"Basic\";\n");
-
-    for i in 0..1500 {
-        source.push_str(&format!(
-            "step_{i} :: (x: s64) -> s64 {{ y := x + {i}; return y; }}\n"
-        ));
-    }
-
-    source.push_str("main :: () { total := 0;\n");
-
-    for i in 0..1500 {
-        source.push_str(&format!("total += step_{i}(total);\n"));
-    }
-
-    source.push_str("print(\"%\\n\", total); }\n");
-    std::fs::write(dir.join("main.jai"), source).unwrap();
-
-    let exe = dir.join("prog");
-    let out = jaic!()
-        .arg(dir.join("main.jai"))
-        .arg("-exe")
-        .arg(&exe)
-        .args(["-backend", "cranelift"])
-        .env("JAIC_PROGRESS", "plain")
-        .env("JAIC_DSYM", "1")
-        .current_dir(&*dir)
-        .output()
-        .unwrap();
-    let stderr = String::from_utf8_lossy(&out.stderr);
-
-    assert!(out.status.success(), "build failed: {stderr}");
-    assert!(
-        test_support::status::backend(&stderr).is_some_and(|b| b.starts_with("cranelift")),
-        "{stderr}"
-    );
-
-    let file = debug_file(&exe);
-
-    if let Err(text) = verify(&tool, &file) {
-        panic!("llvm-dwarfdump --verify failed:\n{text}");
-    }
-
-    let (_, info) = run_dwarfdump(&tool, &["--debug-info"], &file);
-
-    assert!(info.matches("DW_TAG_compile_unit").count() >= 2, "{info}");
-
-    for name in ["step_0", "step_749", "step_1499", "main"] {
-        assert!(
-            info.contains(&format!("DW_AT_name\t(\"{name}\")")),
-            "no {name}"
-        );
-    }
-
-    let run = Command::new(&exe).output().unwrap();
-
-    assert!(run.status.success());
-
-    // A breakpoint in a procedure of the last unit and one of the first both resolve.
-    if !lldb_available() {
-        return;
-    }
-
-    let mut lldb = toolchain::command("lldb");
-    let Some(out) = test_support::process::output_within(
-        lldb.arg("--no-lldbinit")
-            .arg("--batch")
-            .args([
-                "-o",
-                "b step_1400",
-                "-o",
-                "b step_3",
-                "-o",
-                "run",
-                "-o",
-                "bt",
-            ])
-            .args(["-o", "continue", "-o", "bt"])
-            .arg(&exe),
-        LLDB_LIMIT,
-    ) else {
-        panic!("lldb did not finish the debug session in {LLDB_LIMIT:?}");
-    };
-    let text = String::from_utf8_lossy(&out.stdout);
-
-    if text.contains("error: process launch failed") {
-        toolchain::skip("lldb cannot launch processes here");
-        return;
-    }
-
-    for expected in ["`step_3(x=", "`step_1400(x="] {
-        assert!(text.contains(expected), "missing {expected:?} in:\n{text}");
-    }
-}
-
 /// Files with the same name in different folders each get a line table entry of their own, also
 /// when one of them is the file of `main`: DWARF 5 on ELF folds a file named like the compile
 /// unit's into entry 0, and the lines of every `module.jai` would read as the main file's.
-// Windows builds carry CodeView instead (`msvc_builds_write_a_pdb`, `jaic-cranelift`'s
+// Windows builds carry CodeView instead (`msvc_builds_write_a_pdb`, `jaic-direct`'s
 // `tests/codeview.rs`).
 #[cfg(not(windows))]
 #[test]
@@ -769,7 +641,7 @@ fn intermediate_path_holds_the_kept_objects() {
 }
 
 /// The same for the `direct` code generator.
-// Windows builds carry CodeView instead (`msvc_builds_write_a_pdb`, `jaic-cranelift`'s
+// Windows builds carry CodeView instead (`msvc_builds_write_a_pdb`, `jaic-direct`'s
 // `tests/codeview.rs`).
 #[test]
 #[cfg(not(windows))]
@@ -892,13 +764,6 @@ fn lldb_breakpoints_backtraces_and_variables() {
     lldb_session("debug-info-lldb", "llvm");
 }
 
-/// The same for the Cranelift code generator's DWARF.
-#[test]
-#[cfg(all(feature = "llvm", not(windows)))]
-fn cranelift_lldb_breakpoints_backtraces_and_variables() {
-    lldb_session("debug-info-lldb-cranelift", "cranelift");
-}
-
 /// The same for the `direct` code generator's DWARF.
 #[test]
 #[cfg(not(windows))]
@@ -1018,10 +883,6 @@ fn cdb_breaks_by_line_steps_backtraces_and_reads_variables() {
         return;
     };
     let mut backends = vec!["llvm"];
-
-    if jaic_cranelift::supports(jaic::target::Target::host()) {
-        backends.push("cranelift");
-    }
 
     backends.push("direct");
 
@@ -1283,13 +1144,6 @@ fn check_gdb(backend: &str) {
 #[cfg(not(windows))]
 fn lldb_shows_caller_locals_inside_a_macro_expansion() {
     macro_locals_session("debug-info-macro-llvm", "llvm");
-}
-
-/// The same for the Cranelift code generator's DWARF.
-#[test]
-#[cfg(all(feature = "llvm", not(windows)))]
-fn cranelift_lldb_shows_caller_locals_inside_a_macro_expansion() {
-    macro_locals_session("debug-info-macro-cranelift", "cranelift");
 }
 
 /// The same for the `direct` code generator's DWARF.

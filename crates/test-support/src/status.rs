@@ -1,14 +1,14 @@
 //! Reading the status `jaic` prints on standard error (`JAIC_PROGRESS=plain`).
 
 /// The code generator a build's status names: the note on the `codegen` row, such as
-/// `cranelift 0.134.4`, without the thread count after it. `None` when the build printed no
+/// `llvm 23.1.8`, without the thread count after it. `None` when the build printed no
 /// `codegen` row or the row names no backend.
 ///
 /// ```
-/// let stderr = "> hello\n  codegen   35 ms   2%  cranelift 0.134.4 . 10 threads\n";
+/// let stderr = "> hello\n  codegen   35 ms   2%  llvm 23.1.8 . 10 threads\n";
 /// assert_eq!(
 ///     test_support::status::backend(stderr).as_deref(),
-///     Some("cranelift 0.134.4")
+///     Some("llvm 23.1.8")
 /// );
 /// assert_eq!(test_support::status::backend("> hello\n"), None);
 /// ```

@@ -103,7 +103,7 @@ fn escapes_are_stripped_and_times_masked() {
 fn headers_keep_only_their_name_and_phase_rows_are_left_out() {
     assert_eq!(
         normal(
-            "> hello  aarch64-apple-darwin . jaic 0.45.0\n  toolchain          custom stdlib\n  front end            330 ms   43%\n  codegen               53 ms    7%  cranelift 0.134.4 . 8 threads\n    lower               6.4 ms    1%\n  output             target/out/hello\n+ built debug in 0.7 s"
+            "> hello  aarch64-apple-darwin . jaic 0.45.0\n  toolchain          custom stdlib\n  front end            330 ms   43%\n  codegen               53 ms    7%  llvm 23.1.8 . 8 threads\n    lower               6.4 ms    1%\n  output             target/out/hello\n+ built debug in 0.7 s"
         ),
         "> hello  [machine]\n  output             target/out/hello\n+ built debug in [time]"
     );
@@ -393,7 +393,7 @@ fn a_shown_version_is_the_running_one_without_running_anything_again() {
         current("\x1b[2maarch64 · jaic 0.0.1\x1b[0m"),
         format!("\x1b[2maarch64 · jaic {now}\x1b[0m")
     );
-    assert_eq!(current("cranelift 0.0.1"), "cranelift 0.0.1");
+    assert_eq!(current("another 0.0.1"), "another 0.0.1");
 
     let dir = test_support::TempDir::new("doc-console");
     let path = dir.join("guide.md");

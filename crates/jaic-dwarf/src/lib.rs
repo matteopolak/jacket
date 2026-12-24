@@ -1,4 +1,4 @@
-//! DWARF for jaic's own code generators (Cranelift and `direct`): line tables,
+//! DWARF for jaic's own code generator (`direct`): line tables,
 //! procedures, lexical scopes, variables, globals and types, as LLVM's `-O0` debug information
 //! describes them (`docs/targets/debug-info.md`), written by an encoder of our own
 //! (DWARF 4: `.debug_info`, `.debug_abbrev`, `.debug_line`, `.debug_ranges`).

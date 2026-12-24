@@ -12,7 +12,6 @@ arbitrary = "1"
 jaic = { path = "../../crates/jaic" }
 jaic-asm = { path = "../../crates/jaic-asm" }
 jaic-codec = { path = "../../crates/jaic-codec" }
-jaic-cranelift = { path = "../../crates/jaic-cranelift" }
 jaic-debug = { path = "../../crates/jaic-debug" }
 jaic-native = { path = "../../crates/jaic-native" }
 jaic-object = { path = "../../crates/jaic-object" }

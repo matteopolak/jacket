@@ -70,13 +70,8 @@ fn fixture() -> Fixture {
 }
 
 /// The backends each debugger test builds with: all write DWARF, and `CodeView` on Windows.
-/// Cranelift only where it compiles for the host (not Windows on arm64).
 fn backends() -> Vec<&'static str> {
     let mut backends = vec!["llvm"];
-
-    if jaic_cranelift::supports(jaic::target::Target::host()) {
-        backends.push("cranelift");
-    }
 
     // `direct` compiles x86-64 and arm64 for Linux, macOS and Windows; the debugger tests of this
     // file run on a host that can run what it builds.

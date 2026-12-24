@@ -155,7 +155,7 @@ def report(results: dict) -> str:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     add_jaic_argument(parser, profile="release")
-    parser.add_argument("--backends", default="check,direct,direct-nodebug,cranelift,cranelift-nodebug")
+    parser.add_argument("--backends", default="check,direct,direct-nodebug,llvm,llvm-nodebug")
     parser.add_argument("--only", default="", help="workload names, comma-separated")
     parser.add_argument("--run", default="", help="workloads whose built programs also run under callgrind")
     parser.add_argument("--json", type=Path, help="also write the counts to this file")

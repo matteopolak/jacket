@@ -66,8 +66,6 @@ impl Flavor {
 pub enum CodegenBackend {
     /// LLVM: every build; the default for optimized ones.
     Llvm,
-    /// Cranelift: unoptimized native builds only (`crates/jaic-cranelift/src/lib.rs`).
-    Cranelift,
     /// jaic IR compiled by the `direct` backend, written here (`crates/jaic-direct/src/lib.rs`):
     /// the default for unoptimized builds. Named with `-backend`, a build it cannot write fails.
     Direct,
@@ -313,13 +311,12 @@ pub struct Cli {
     /// generate code as one module instead of several
     #[arg(name = "-no_split")]
     pub no_split: bool,
-    /// the code generator: direct (the default for unoptimized builds), llvm (the default for
-    /// optimized ones) or cranelift; what the default cannot build goes to llvm
-    /// (`crates/jaic-direct/src/lib.rs`, `crates/jaic-cranelift/src/lib.rs`)
+    /// the code generator: direct (the default for unoptimized builds) or llvm (the default for
+    /// optimized ones); what the default cannot build goes to llvm (`crates/jaic-direct/src/lib.rs`)
     #[arg(
         name = "-backend",
         value = "name",
-        needs = "a code generator: llvm, cranelift or direct",
+        needs = "a code generator: llvm or direct",
         parse = read_backend
     )]
     pub backend: Option<CodegenBackend>,
@@ -329,7 +326,7 @@ pub struct Cli {
     #[arg(
         name = "-unoptimized_backend",
         value = "name",
-        needs = "a code generator: llvm, cranelift or direct",
+        needs = "a code generator: llvm or direct",
         parse = read_backend
     )]
     pub unoptimized_backend: Option<CodegenBackend>,
@@ -646,13 +643,11 @@ impl Cli {
 
         match self.backend {
             Some(CodegenBackend::Llvm) => data.backend = Backend::Llvm,
-            Some(CodegenBackend::Cranelift) => data.backend = Backend::Cranelift,
             Some(CodegenBackend::Direct) => data.backend = Backend::Direct,
             None => {
                 self.backend = match data.backend {
                     Backend::Auto => None,
                     Backend::Llvm => Some(CodegenBackend::Llvm),
-                    Backend::Cranelift => Some(CodegenBackend::Cranelift),
                     Backend::Direct => Some(CodegenBackend::Direct),
                 };
             }

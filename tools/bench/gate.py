@@ -96,11 +96,11 @@ The language-server shapes (`lsp_*`) each run one scripted session: an edit in a
 
 To change a shape, edit `scalegen.SHAPES`: each has a `base` size, a `floor`, a `limit` and a `bound` that says why when the limit is above 1.3.
 
-## Cranelift and the allocation counts
+## `direct` and the allocation counts
 
-Unoptimized builds are written by Cranelift, a Rust library, unless it cannot build the program; LLVM is C++. The allocation counts see only Rust code, so the `alloc_bytes` and `alloc_blocks` of `build` workloads include Cranelift's allocations but not LLVM's. `instructions` is the cost measure for builds.
+Unoptimized builds are written by jaic's `direct` backend, in Rust, unless it cannot write the program; LLVM is C++. The allocation counts see only Rust code, so the `alloc_bytes` and `alloc_blocks` of `build` workloads include `direct`'s allocations but not LLVM's. `instructions` is the cost measure for builds.
 
-A program that uses an intrinsic Cranelift cannot compile is found before any function is compiled and goes to LLVM whole, so it costs what an LLVM build costs. When a workload's build instructions rise, look for a `(fallback: Cranelift does not support ...)` note on the `codegen` line of its `-timings` output first.
+A program that uses something `direct` cannot write is found before any function is compiled and goes to LLVM whole, so it costs what an LLVM build costs. When a workload's build instructions rise, look for a `(fallback: ...)` note on the `codegen` line of its `-timings` output first.
 
 ## Changing the gate
 

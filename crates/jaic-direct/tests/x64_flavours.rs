@@ -239,8 +239,7 @@ fn windows_wide_integers_fibers_and_writes_assemble() {
 
 /// What the x86-64 lowering refuses, by name: 128-bit division where the toolchain has no
 /// `__divti3` (Windows, Android), which sema only leaves in a build without `Runtime_Support`;
-/// with it, `Runtime_Support`'s soft procedures do the division (Cranelift refuses it there too;
-/// LLVM builds it).
+/// with it, `Runtime_Support`'s soft procedures do the division (LLVM builds it).
 #[test]
 fn wide_division_without_the_runtime_routines_is_refused_by_name() {
     use jaic::ir::{Intrinsic, WideIntArith, WideIntOp};

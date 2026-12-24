@@ -4,7 +4,7 @@
 //! ```text
 //! ❯ hello  aarch64-apple-darwin · jaic 0.45.0
 //!   front end            330 ms
-//!   codegen               53 ms  cranelift 0.134.4 · 8 threads
+//!   codegen               53 ms  llvm 23.1.8 · 8 threads
 //!   output             target/out/host/debug/hello
 //! ✓ built debug [unoptimized] in 0.76 s
 //! ```
@@ -200,8 +200,8 @@ impl Look {
     /// use jaic::progress::view::Look;
     /// let look = Look::new(false, true);
     /// assert_eq!(
-    ///     look.phase("codegen", "53 ms", "7%", "cranelift 0.134.4"),
-    ///     "  codegen                   53 ms    7%  cranelift 0.134.4"
+    ///     look.phase("codegen", "53 ms", "7%", "llvm 23.1.8"),
+    ///     "  codegen                   53 ms    7%  llvm 23.1.8"
     /// );
     /// ```
     pub fn phase(self, label: &str, time: &str, share: &str, note: &str) -> String {

@@ -1,7 +1,7 @@
 // Ours: the soft-float long double routines give the same result bits as the x87 unit
 // x87 `long double` operations on edge values (zeros, denormals, the extremes, infinities, NaNs,
 // ties) and on pseudo-random bit patterns, printed as hashes of the result bits. An LLVM build
-// computes them on the x87; a Cranelift build calls the soft-numbers routines, so the two must
+// computes them on the x87; a `direct` build calls the soft-numbers routines, so the two must
 // print the same text (crates/jaic-cli/tests/native/soft_long_double.rs compares them on x86-64).
 #import "Basic";
 

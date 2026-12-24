@@ -9,7 +9,7 @@ tools/differential/jaigen_features.py), or file paths.
 
 Backends:
   interp     `jaic -interp`: the interpreter on the host OS
-  native     `jaic` (its unoptimized default, Cranelift) and run the executable
+  native     `jaic` (its unoptimized default, `direct` with its LLVM fallback) and run the executable
   native-O2  `jaic -O2` (LLVM)
   native-direct  `jaic -backend direct` (our own code generator, crates/jaic-direct/src/lib.rs) and run the
              executable; a program it refuses by name ("direct does not support ...") is a skip; only when asked for

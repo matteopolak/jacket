@@ -5,8 +5,7 @@
 //!
 //! A generator calls [`CodeView::function`] once per compiled function and [`CodeView::finish`]
 //! once at the end. The `direct` backend's `DebugWriter` for Windows MSVC is a thin wrapper of
-//! these two (that trait lives in `jaic-direct`, which depends on this crate); Cranelift calls
-//! them through an adapter over `object::write`.
+//! these two (that trait lives in `jaic-direct`, which depends on this crate).
 //!
 //! Frame-relative variables are written against the frame pointer: `rbp` on x86-64, `x29` on
 //! arm64.

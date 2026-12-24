@@ -46,7 +46,7 @@ $ jacket run --target wasi
 ❯ calc  wasm32-unknown-wasi · jaic 0.47.0
   front end                 30 ms   12%
   prepare output           3.3 ms    1%
-  codegen                   69 ms   27%  llvm 23.1.7 (fallback: Cranelift does not support the target `wasm32-unknown-wasi` (only x86-64 and arm64 Linux and macOS, and x86-64 Windows MSVC)) · 10 threads
+  codegen                   69 ms   27%  direct · 10 threads
   link                     149 ms   59%  lld 23.1.7
   output                 target/out/wasi/debug/main.wasm
 ✓ built debug [unoptimized] in 0.26 s
@@ -85,7 +85,7 @@ $ jacket build hello.jai --target armv7-unknown-linux-gnueabihf
   sysroot                ~/Library/Caches/jacket/toolchains/armv7-unknown-linux-gnueabihf/sysroot (jacket toolchain)
   front end                 17 ms    7%
   prepare output           1.8 ms    1%
-  codegen                   40 ms   17%  llvm 23.1.7 (fallback: Cranelift does not support the target `armv7-unknown-linux-gnueabihf` (only x86-64 and arm64 Linux and macOS, and x86-64 Windows MSVC)) · 10 threads
+  codegen                   40 ms   17%  llvm 23.1.7 (fallback: direct does not support the Arm Linux target (only x86-64 and arm64 have a lowering so far)) · 10 threads
   link                     175 ms   75%  lld 23.1.7 via cc 21.0.0
   output                 target/out/armv7-unknown-linux-gnueabihf/debug/hello
 ✓ built debug [unoptimized] in 0.24 s
@@ -131,7 +131,7 @@ $ jacket run hello.jai --target Mps2_An386
     parse                  0.9 ms    1%
     type check             2.2 ms    1%
     compile-time code      3.4 ms    2%
-    codegen                 23 ms   14%  llvm 23.1.7 (fallback: Cranelift does not support the target `thumbv7em-none-eabihf` (only x86-64 and arm64 Linux and macOS, and x86-64 Windows MSVC)) · 10 threads
+    codegen                 23 ms   14%  llvm 23.1.7 (fallback: direct does not support the Arm None target (only x86-64 and arm64 have a lowering so far)) · 10 threads
     link                    96 ms   59%  lld 23.1.7
   output                 target/out/Mps2_An386/debug/hello
 ✓ built debug [unoptimized] in 0.17 s

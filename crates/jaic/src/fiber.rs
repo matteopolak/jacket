@@ -126,7 +126,7 @@ fn routines(arch: crate::abi::Arch, symbols: &str, macho: bool) -> Option<String
     Some(format!("{symbols}{tib}{routines}{note}"))
 }
 
-/// The routines as machine code, for a backend with no assembler (Cranelift): the System V
+/// The routines as machine code, for a backend with no assembler (`direct`): the System V
 /// x86-64, Microsoft x64 and AAPCS64 (no thread information block) text of `fiber/`, assembled. A routine's
 /// bytes are position-independent; `prepare`'s include the trampoline it points the new frame
 /// at. The `host` test checks them against the text the host assembles.

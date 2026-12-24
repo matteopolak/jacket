@@ -66,7 +66,6 @@ impl Capabilities {
 /// A construct a backend's [`Capabilities`] leave out.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Gap {
-    DynamicAlloca,
     /// A `float16`, `float128` or `long double` operation whose soft-numbers procedure
     /// ([`soft_routine`]) the program does not have.
     Float16(WideOp),
@@ -85,10 +84,6 @@ impl Gap {
     /// What the backend cannot compile, for a message.
     pub fn describe(&self) -> String {
         match self {
-            Gap::DynamicAlloca => {
-                "runtime-sized stack allocations (variadic arguments mixing spread arrays and values)"
-                    .to_string()
-            }
             Gap::Float16(op) => missing_routine("float16", soft_routine(*op, WideFloat::Binary16)),
             Gap::Float128(op) => {
                 missing_routine("float128", soft_routine(*op, WideFloat::Binary128))

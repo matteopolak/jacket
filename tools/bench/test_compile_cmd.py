@@ -50,10 +50,10 @@ class TimeRunsTests(unittest.TestCase):
         return built, Job(workload, Mode.BUILD), invocations
 
     def test_it_times_only_the_runs_with_the_programs_arguments_and_keys_them_by_run_mode(self):
-        built, work, invocations = self.setup('jaic.llvm', 'jaic.cranelift')
+        built, work, invocations = self.setup('jaic.llvm', 'jaic.direct')
         with mock.patch.object(JobRunner, 'measure', return_value=run(wall=2.0)) as measure:
             results = built.time_runs(work, built.compilers, invocations, {'source': {}})
-        self.assertEqual(sorted(results), ['w/run-build/jaic.cranelift', 'w/run-build/jaic.llvm'])
+        self.assertEqual(sorted(results), ['w/run-build/jaic.direct', 'w/run-build/jaic.llvm'])
         result = results['w/run-build/jaic.llvm']
         self.assertEqual((result.wall.n, result.wall.median, result.info['binary_bytes']), (2, 2.0, 100))
         # The attempt already ran each program once, so warmup=1 adds none; two timed rounds run both.
@@ -95,10 +95,10 @@ class BackendTagTests(unittest.TestCase):
     def test_a_build_is_first_run_asking_the_compiler_for_its_code_generator(self):
         built = runner('a')
         invocation = Invocation(['jaic', 'main.jai', '-o', '-', 'release'], Path('.'))
-        verbose = Run(wall=1, cpu=1, rss_mib=1, returncode=0, stdout='', stderr='  backend    cranelift 0.1\n')
+        verbose = Run(wall=1, cpu=1, rss_mib=1, returncode=0, stdout='', stderr='  backend    direct\n')
         with mock.patch.object(JobRunner, 'compile', return_value=verbose) as compile_:
             attempt = built.attempt(job(compare_output=False), built.compilers[0], invocation)
-        self.assertEqual(attempt.backend, 'cranelift')
+        self.assertEqual(attempt.backend, 'direct')
         self.assertEqual(compile_.call_args.args[1].command[:3], ['jaic', '-verbose', 'main.jai'])
         # The compiler's own flags stay before the metaprogram's arguments.
         self.assertEqual(compile_.call_args.args[1].command[-2:], ['-', 'release'])

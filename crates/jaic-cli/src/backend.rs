@@ -1,4 +1,4 @@
-//! Building workspaces and the native output backend (LLVM, or Cranelift with `-backend`).
+//! Building workspaces and the native output backend (`direct` or LLVM).
 use std::path::Path;
 
 use jaic::build::{BuildSettings, OutputBackend};
@@ -98,8 +98,6 @@ pub(crate) fn capabilities(
 
     match backend {
         Some(CodegenBackend::Direct) => jaic_direct::CAPABILITIES,
-        #[cfg(feature = "llvm")]
-        Some(CodegenBackend::Cranelift) => jaic_cranelift::CAPABILITIES,
         #[cfg(feature = "llvm")]
         None if unoptimized => capabilities(Some(UNOPTIMIZED_DEFAULT), true),
         // LLVM, which also has `<N x T>` for every element-wise vector operation.

@@ -35,7 +35,7 @@ pub(crate) struct Context {
     pub script_compile: Option<f64>,
     /// The build program's file name: the name of its group of rows.
     pub script: Option<String>,
-    /// What `tool` reported: `cranelift 0.134.4`.
+    /// What `tool` reported: `llvm 23.1.8`.
     pub backend: Option<String>,
     pub linker: Option<String>,
     pub threads: usize,
@@ -784,7 +784,7 @@ mod tests {
     fn codegen_names_the_backend_and_splits_into_its_stages() {
         let mut tracker = Tracker::default();
         let ctx = Context {
-            backend: Some("cranelift 0.134.4".into()),
+            backend: Some("llvm 23.1.8".into()),
             threads: 8,
             stages: vec![
                 StageCpu {
@@ -813,7 +813,7 @@ mod tests {
         assert!((seconds(&rows[1]) + seconds(&rows[2]) - seconds(&rows[0])).abs() < 1e-9);
         assert!(matches!(
             &rows[0],
-            Line::Phase { note, .. } if *note == ["cranelift 0.134.4", "8 threads"]
+            Line::Phase { note, .. } if *note == ["llvm 23.1.8", "8 threads"]
         ));
     }
 

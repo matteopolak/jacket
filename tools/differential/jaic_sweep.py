@@ -746,7 +746,7 @@ def main():
     ap.add_argument(
         "--backend",
         default="",
-        choices=["", "llvm", "cranelift", "direct"],
+        choices=["", "llvm", "direct"],
         help="code generator of native builds; prints which one wrote each build and why (implies --native)",
     )
     ap.add_argument(

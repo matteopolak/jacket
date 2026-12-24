@@ -4,7 +4,7 @@
 //! (`jaic_native::backend`). It exports three functions: the stamp that says which sources and
 //! compiler built it, the version of the LLVM it links, and the emit entry point. Everything else stays inside.
 //!
-//! A release `jaic` does not link LLVM. Native code generation lives in a shared library, `libjaic_backend` (`jaic_backend.dll` on Windows), that sits beside the executable and is opened the first time LLVM writes a build: an optimized build, `-backend llvm`, or one Cranelift cannot write. Cranelift is linked into `jaic`. `-check`, `-interp`, the language server, `jailint` and the browser build never open the library.
+//! A release `jaic` does not link LLVM. Native code generation lives in a shared library, `libjaic_backend` (`jaic_backend.dll` on Windows), that sits beside the executable and is opened the first time LLVM writes a build: an optimized build, `-backend llvm`, or one `direct` cannot write. `direct` is linked into `jaic`. `-check`, `-interp`, the language server, `jailint` and the browser build never open the library.
 //!
 //! ## Crates and the library boundary
 //!

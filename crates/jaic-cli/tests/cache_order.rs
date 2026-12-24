@@ -52,11 +52,6 @@ fn direct_places_the_functions_of_a_warm_build_as_the_cold_build() {
     cold_and_warm_place_functions_alike("direct");
 }
 
-#[test]
-fn cranelift_places_the_functions_of_a_warm_build_as_the_cold_build() {
-    cold_and_warm_place_functions_alike("cranelift");
-}
-
 /// Programs whose warm build makes their data in another order than the cold build, and has none
 /// of what a `#modify` the cold build ran left behind.
 const DATA_PROGRAMS: [&str; 4] = [
@@ -126,9 +121,4 @@ fn llvm_writes_a_warm_build_as_the_cold_build() {
 #[test]
 fn direct_writes_a_warm_build_as_the_cold_build() {
     cold_and_warm_write_the_same_bytes("direct");
-}
-
-#[test]
-fn cranelift_writes_a_warm_build_as_the_cold_build() {
-    cold_and_warm_write_the_same_bytes("cranelift");
 }

@@ -5,7 +5,7 @@
 //! build options and the loader for this backend as a library live in `jaic-native`, which this
 //! crate re-exports so a caller that links LLVM directly needs only this one.
 //!
-//! `jaic-llvm` translates the `jaic::ir::Program` into LLVM IR and writes object files; `jaic-native` links them with the system `cc`. A release `jaic` opens this crate as the `libjaic_backend` library (`jaic-backend`) on the first native build. Optimized builds use it, and so do unoptimized ones with `-backend llvm` or that Cranelift cannot write; `-interp` uses the interpreter and `-check` only type-checks.
+//! `jaic-llvm` translates the `jaic::ir::Program` into LLVM IR and writes object files; `jaic-native` links them with the system `cc`. A release `jaic` opens this crate as the `libjaic_backend` library (`jaic-backend`) on the first native build. Optimized builds use it, and so do unoptimized ones with `-backend llvm` or that `direct` cannot write; `-interp` uses the interpreter and `-check` only type-checks.
 //!
 //! ## Emitting an object file
 //!

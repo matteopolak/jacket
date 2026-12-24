@@ -47,7 +47,7 @@ In scope are `tests/compiler/**/*.jai` (helpers under `modules/` and `support/` 
 python3 tools/differential/jaic_sweep.py --jaic target/debug/jaic corpus negative regressions upstream examples --timeout 900
 ```
 
-Options: `--filter`, `--verbose`, `--timeout`, `--jobs`, `--memory-limit GIB` (default 3), `--native`, `--backend llvm|cranelift|direct` (implies `--native`; prints how many builds each code generator wrote and why LLVM took over), `--opt O0..O3`, `--sanitize address,undefined` ([sanitizers](../../targets/sanitizers.md)), `--headless`, `--allow-stale`.
+Options: `--filter`, `--verbose`, `--timeout`, `--jobs`, `--memory-limit GIB` (default 3), `--native`, `--backend llvm|direct` (implies `--native`; prints how many builds each code generator wrote and why LLVM took over), `--opt O0..O3`, `--sanitize address,undefined` ([sanitizers](../../targets/sanitizers.md)), `--headless`, `--allow-stale`.
 
 - The memory limit reaches `jaic` as `JAIC_MEMORY_LIMIT`; it exits 120 past it.
 - The sweep refuses a `jaic` older than the compiler sources.

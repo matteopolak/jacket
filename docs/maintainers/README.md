@@ -5,7 +5,7 @@ How the compiler, the standard library and the tools are built, tested and relea
 ## Compiler and native back ends
 
 - [Architecture and crates](compiler/architecture.md): where each part lives and how a compile flows through them.
-- The front end, interpreter, IR, language server, module cache, targets and the native back ends are described in the module docs of `crates/jaic`, `crates/jaic-syntax`, `crates/jai-language-server`, `crates/jaic-llvm`, `crates/jaic-cranelift`, `crates/jaic-direct` and `crates/jaic-native`.
+- The front end, interpreter, IR, language server, module cache, targets and the native back ends are described in the module docs of `crates/jaic`, `crates/jaic-syntax`, `crates/jai-language-server`, `crates/jaic-llvm`, `crates/jaic-direct` and `crates/jaic-native`.
 - [Targets](../targets/README.md), [embedded and freestanding targets](../targets/embedded.md) and [debug information](../targets/debug-info.md) are user pages.
 
 ## Standard library

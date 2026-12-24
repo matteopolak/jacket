@@ -34,8 +34,8 @@ class CodegenBackendTests(unittest.TestCase):
         )
         self.assertEqual(jaic_sweep.codegen_backend(stderr), "direct")
         self.assertEqual(
-            jaic_sweep.codegen_backend("  codegen   24 ms   33%  cranelift 0.134.4 \u00b7 4 threads\n"),
-            "cranelift 0.134.4",
+            jaic_sweep.codegen_backend("  codegen   24 ms   33%  direct \u00b7 4 threads\n"),
+            "direct",
         )
 
     def test_a_build_without_a_named_backend_has_none(self):

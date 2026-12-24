@@ -74,16 +74,15 @@ impl<'de> Deserialize<'de> for OptLevel {
 }
 
 /// The code generator a profile asks for.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize, Serialize)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Backend {
     /// jaic's choice: direct for an unoptimized build, llvm for an optimized one.
     #[default]
     Auto,
     Llvm,
-    Cranelift,
     /// jaic IR compiled by the `direct` backend, written here (`crates/jaic-direct/src/lib.rs`).
-    /// Only by name: `auto` never picks it.
+    /// What `auto` picks for an unoptimized build.
     Direct,
 }
 
@@ -93,16 +92,34 @@ impl Backend {
         match self {
             Self::Auto => "auto",
             Self::Llvm => "llvm",
-            Self::Cranelift => "cranelift",
             Self::Direct => "direct",
         }
     }
 
-    /// The backend `name` (`llvm`, `cranelift`, `direct`), as `-backend` takes it.
+    /// The backend `name` (`llvm`, `direct`), as `-backend` takes it.
     pub fn named(name: &str) -> Option<Self> {
-        [Self::Llvm, Self::Cranelift, Self::Direct]
+        [Self::Llvm, Self::Direct]
             .into_iter()
             .find(|backend| backend.name() == name)
+    }
+}
+
+impl<'de> Deserialize<'de> for Backend {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        use serde::de::Error;
+
+        const NAMES: &[&str] = &["auto", "llvm", "direct"];
+
+        match String::deserialize(deserializer)?.as_str() {
+            "auto" => Ok(Self::Auto),
+            "llvm" => Ok(Self::Llvm),
+            "direct" => Ok(Self::Direct),
+            "cranelift" => Err(Error::custom(
+                "the Cranelift backend was removed: use `backend = \"direct\"`, jaic's own code \
+                 generator, which `auto` picks for unoptimized builds",
+            )),
+            other => Err(Error::unknown_variant(other, NAMES)),
+        }
     }
 }
 

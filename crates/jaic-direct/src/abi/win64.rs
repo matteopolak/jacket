@@ -21,7 +21,7 @@
 //!   `xmmN` register and the caller must copy it to `[rcx, rdx, r8, r9][N]` too.
 //!
 //! A `Conv::Jai` signature has only scalars and the same slots. Two integer results are in
-//! `rax:rdx` and one float in `xmm0`, as LLVM and Cranelift return them; later results come back
+//! `rax:rdx` and one float in `xmm0`, as LLVM returns them; later results come back
 //! in 8-byte slots after the arguments, from `RetPlan::Scalars::spill`.
 use jaic::abi::{ParamPlan, Passing, RetPlan as CRet, SigPlan};
 use jaic::ir::{AggLayout, Sig, Ty};

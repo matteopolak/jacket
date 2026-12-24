@@ -1,6 +1,6 @@
 //! Ours: whole Jai programs through `-backend direct` on x86-64 Linux, through the binary
 //! encoders and the ELF writer, compared with the same program
-//! built by LLVM unoptimized (and by Cranelift where it builds it): exit status and standard output.
+//! built by LLVM unoptimized: exit status and standard output.
 //! A program LLVM cannot build, or that makes no executable, is not one of the cases.
 //!
 //! `a_sample_of_programs_matches` runs a few; `every_program_matches` (ignored: it builds about
@@ -52,7 +52,7 @@ fn build_and_run(source: &Path, exe: &Path, backend: &str) -> Outcome {
 }
 
 /// `Ok(true)` when the program matches, `Ok(false)` when it is not a case; else what differs. The
-/// reference is LLVM's unoptimized build; Cranelift's must agree too where it builds the program.
+/// reference is LLVM's unoptimized build.
 fn compare(source: &Path, dir: &Path, n: usize) -> Result<bool, String> {
     let reference = build_and_run(source, &dir.join(format!("ref{n}")), "llvm");
 
@@ -65,15 +65,6 @@ fn compare(source: &Path, dir: &Path, n: usize) -> Result<bool, String> {
     if direct != reference {
         return Err(format!(
             "{}: llvm {reference:?}, direct {direct:?}",
-            source.display()
-        ));
-    }
-
-    let cranelift = build_and_run(source, &dir.join(format!("cranelift{n}")), "cranelift");
-
-    if !matches!(cranelift, Outcome::NotBuilt(_)) && cranelift != direct {
-        return Err(format!(
-            "{}: cranelift {cranelift:?}, direct {direct:?}",
             source.display()
         ));
     }

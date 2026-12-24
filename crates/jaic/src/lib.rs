@@ -42,9 +42,9 @@
 //!
 //! ### Code generators
 //!
-//! Unoptimized builds can be written by LLVM, Cranelift (the default) or `direct`. Compare them with `python3 tools/bench/main.py compile --backends llvm,cranelift,direct`.
+//! Unoptimized builds are written by `direct` (the default) or LLVM. Compare them with `python3 tools/bench/main.py compile --backends llvm,direct`.
 //!
-//! To hand Cranelift less to compile, the IR builder does the following: `Builder::iconst` defines each integer constant once per block (it remembers the last eight and forgets them at a block change), `Builder::load` reuses the value stored by an immediately preceding store to the same address and class when nothing that can write memory came between (the slot is still written so the debugger sees it), and `NullChecks::new` stops after one pass over a function without loops.
+//! To hand the backend less to compile, the IR builder does the following: `Builder::iconst` defines each integer constant once per block (it remembers the last eight and forgets them at a block change), `Builder::load` reuses the value stored by an immediately preceding store to the same address and class when nothing that can write memory came between (the slot is still written so the debugger sees it), and `NullChecks::new` stops after one pass over a function without loops.
 //!
 //! ## Measuring and changing
 //!

@@ -1,7 +1,7 @@
 """The code generators a release's `jaic` can build with, found by asking it.
 
-`jaic -backend` names the ones it knows in its usage error. A release built without one of them fails to build with it, and one that cannot write a mode (Cranelift writes no optimized builds) has
-LLVM write it and says so under `-verbose`. So the set comes from the binary: the names from the usage error,
+`jaic -backend` names the ones it knows in its usage error. A release built without one of them fails to build with it, and one that cannot write a mode (`direct` writes no optimized builds)
+fails it or has LLVM write it and says so under `-verbose`. So the set comes from the binary: the names from the usage error,
 then each (mode, name) pair for which a one-line program is built by that very code generator.
 """
 from __future__ import annotations
@@ -23,19 +23,14 @@ TIMEOUT = 120
 def parse_names(text: str) -> list[str]:
     """The code generators in jaic's usage error for an unknown `-backend`.
 
-    >>> parse_names("error[cli-usage]: `-backend` takes llvm or cranelift, not `x`")
-    ['llvm', 'cranelift']
+    >>> parse_names("error[cli-usage]: `-backend` takes llvm or direct, not `x`")
+    ['llvm', 'direct']
     >>> parse_names('error: something else')
     []
-
-    `direct` is by name only and not a column of the wiki yet, so it is not listed:
-
-    >>> parse_names("error[cli-usage]: `-backend` takes llvm, cranelift or direct, not `x`")
-    ['llvm', 'cranelift']
     """
     found = NAMES.search(text)
     names = re.split(r',\s*|\s+or\s+', found[1]) if found else []
-    return [name for name in names if name != 'direct']
+    return names
 
 
 def build_flags(mode: str) -> list[str]:

@@ -353,7 +353,7 @@ mod timings {
     /// <instructions>`: the IR the backend wrote (each block's terminator counts as an instruction),
     /// and one `jaic-codegen-stage: <stage> <span seconds> <summed seconds> <calls>` line per
     /// stage of code generation that ran (`jaic_native::stages`). Then one `jaic-stat: <name> <count>` line per count of repeated front-end work (`jaic::stats`). Last, up to five `jaic-slow-function: <seconds> <instructions> <name>` lines: the functions
-    /// `direct` or Cranelift took longest on.
+    /// `direct` took longest on.
     fn report_raw() {
         let phases = PHASES.lock().unwrap();
 

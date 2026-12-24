@@ -1,4 +1,4 @@
-//! Native output through `jaic-llvm` (or `jaic-cranelift`) and the system linker.
+//! Native output through `jaic-direct` or `jaic-llvm` and the system linker.
 
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
@@ -18,8 +18,8 @@ mod staged;
 use staged::Staged;
 
 /// Where code generation runs: in this executable (`dynamic-llvm`, `static-llvm`), or in the
-/// library opened on the first build that writes native code (`lazy-llvm`); Cranelift's always
-/// runs here (`-backend cranelift`). Linking stays here either way.
+/// library opened on the first build that writes native code (`lazy-llvm`); `direct` always runs
+/// here. Linking stays here either way.
 mod generate {
     use std::path::{Path, PathBuf};
 
@@ -30,8 +30,7 @@ mod generate {
     /// Write `program` as `path` and, for LLVM, the objects of its other codegen units (`whole`:
     /// one object). [`crate::backend::UNOPTIMIZED_DEFAULT`] writes unoptimized builds unless a flag names
     /// another. `named`: `backend` came from `-backend` (or a profile), not from a default.
-    /// A build Cranelift cannot write goes to LLVM, and so does one `direct` cannot write when
-    /// it is only the default; the `Backend` line marks it `(fallback: ...)`. `-backend direct`
+    /// A build `direct` cannot write goes to LLVM when it is only the default; the `Backend` line marks it `(fallback: ...)`. `-backend direct`
     /// fails instead. The line shows with the other status lines, and under
     /// `-verbose` everywhere.
     pub(super) fn with(
@@ -50,12 +49,6 @@ mod generate {
         let written = match chosen {
             CodegenBackend::Llvm => Ok(None),
             CodegenBackend::Direct => direct(program, options, path, named)?.map(Some),
-            CodegenBackend::Cranelift => cranelift(program, options, path)?.map(|objects| {
-                let version = format!("cranelift {}", cranelift_version());
-
-                jaic::progress::tool("Backend", &version, true);
-                Some(objects)
-            }),
         };
         let reason = match written {
             Ok(Some(objects)) => return Ok(objects),
@@ -94,23 +87,6 @@ mod generate {
         };
 
         Ok(jaic_native::ObjectCache::new(root, build))
-    }
-
-    /// Cranelift's objects, or (inner `Err`) why it cannot write this build.
-    fn cranelift(
-        program: &mut Program,
-        options: &Options,
-        path: &Path,
-    ) -> Result<Result<Vec<PathBuf>, String>, String> {
-        match jaic_cranelift::emit_objects(program, options, path) {
-            Ok(objects) => Ok(Ok(objects)),
-            Err(
-                e @ jaic_cranelift::Error::Unsupported {
-                    ..
-                },
-            ) => Ok(Err(e.to_string())),
-            Err(jaic_cranelift::Error::Failed(message)) => Err(message),
-        }
     }
 
     /// The `direct` backend's objects compiled from jaic IR, or (inner `Err`) why it cannot
@@ -167,9 +143,6 @@ mod generate {
         Ok(Ok(objects))
     }
 
-    fn cranelift_version() -> &'static str {
-        jaic_cranelift::VERSION
-    }
 
     #[cfg(not(feature = "lazy-llvm"))]
     #[expect(
@@ -290,7 +263,7 @@ fn codegen_switches(tuning: &jaic_cli_args::tuning::Tuning) -> CodegenSwitches {
     }
 }
 
-/// Native output through `jaic-llvm` (or `jaic-cranelift`) and the system linker.
+/// Native output through `jaic-direct` or `jaic-llvm` and the system linker.
 pub(crate) struct NativeBackend {
     /// Where compiled functions are kept between builds, when the build has a cache folder.
     code_store: Option<jaic_native::CodeStore>,

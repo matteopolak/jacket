@@ -238,7 +238,7 @@ fn define_one_by_one(
 }
 
 /// Writes the names of the files whose checks were lowered (the strings a failed check's report
-/// prints), after the code that asks for them, spelled as Cranelift's and LLVM's checks spell
+/// prints), after the code that asks for them, spelled as LLVM's checks spell
 /// them (`jaic::display_path`). Files no report names get no string and no symbol.
 pub fn define_file_names(sink: &mut dyn ObjectSink<'_>, program: &Program, symbols: &Symbols<'_>) {
     let mut section = None;

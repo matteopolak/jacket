@@ -29,7 +29,7 @@ A release run that publishes nothing (a forced tag update, or a tag that is not 
 - `shipped`: every recipe's licences and notices are beside its built library, and the recipe's test programs
   build and run with the generator, the cache and the network out of reach.
 - `project`: `jacket new smoke`, `jacket build`, `jacket run` (prints `Hello from smoke!`), then `jailsp` is initialized, given the project's `main.jai` and asked for a hover on `main`; on macOS, `frameworks` then checks that a system framework opens by its relative path when built, interpreted and in `#run`, and that each shipped tool records the rpath for it.
-- `backend`: `-check` and `-interp` never load the backend library (lazy backend) and work with `JAIC_BACKEND` pointing at nothing; where an unoptimized build takes Cranelift, which is in `jaic`, it still works there; a `-backend llvm` build with that setting fails naming the code generation library, and without it loads the library and runs. An archive with no backend library beside `jaic` skips the check.
+- `backend`: `-check` and `-interp` never load the backend library (lazy backend) and work with `JAIC_BACKEND` pointing at nothing; an unoptimized build, which `direct` in `jaic` writes, still works there; a `-backend llvm` build with that setting fails naming the code generation library, and without it loads the library and runs. An archive with no backend library beside `jaic` skips the check.
 
 | Job | Runners | Installs from |
 | --- | --- | --- |
@@ -479,8 +479,8 @@ def backend(bin_dir: Path) -> None:
 
     `-timings_raw` prints a `load backend` phase when the library was opened. `-check` and `-interp` must
     not print one, and must still work with the library missing; an LLVM build must print one, and
-    fails with a message naming the library when it is missing. Where an unoptimized build uses
-    Cranelift, which is in `jaic`, it works with the library missing.
+    fails with a message naming the library when it is missing. An unoptimized build is written by
+    `direct`, which is in `jaic`, so it works with the library missing.
     """
     jaic = bin_dir / exe("jaic")
     home = jaic.resolve().parent
@@ -505,27 +505,10 @@ def backend(bin_dir: Path) -> None:
                 run([jaic, "hello.jai", flag], cwd=work, env=missing),
                 f"jaic {flag} with the backend missing",
             )
-        # Hosts Cranelift does not cover (such as arm64 Windows) build unoptimized code with LLVM,
-        # so ask jaic which backend an unoptimized build takes here.
-        probe = run(
-            [jaic, "hello.jai", "-exe", "probe", "-verbose"],
-            cwd=work,
-        )
-        backend = next(
-            (line.split(None, 2)[1:] for line in probe.stderr.splitlines() if line.split()[:1] == ["backend"]),
-            None,
-        )
-        if probe.returncode or not backend:
-            raise SystemExit(
-                f"an unoptimized build must name its backend ({probe.returncode}):\n{probe.stderr}"
-            )
-        if backend[0] == "cranelift":
-            need(
-                run([jaic, "hello.jai", "-exe", "cranelift"], cwd=work, env=missing),
-                "an unoptimized build with the backend missing",
-            )
-        else:
-            print(f"backend: unoptimized builds here use {' '.join(backend)}: Cranelift check skipped")
+        unoptimized = run([jaic, "hello.jai", "-exe", "direct", "-verbose"], cwd=work, env=missing)
+        need(unoptimized, "an unoptimized build with the backend missing")
+        if not any(line.split()[:2] == ["backend", "direct"] for line in unoptimized.stderr.splitlines()):
+            raise SystemExit(f"an unoptimized build must be written by direct:\n{unoptimized.stderr}")
         result = run(
             [jaic, "hello.jai", "-backend", "llvm", "-exe", "gone"], cwd=work, env=missing
         )

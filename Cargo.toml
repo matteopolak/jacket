@@ -10,7 +10,6 @@ members = [
     "crates/jaic-native",
     "crates/jaic-toolchain",
     "crates/jaic-llvm",
-    "crates/jaic-cranelift",
     "crates/jaic-codeview",
     "crates/jaic-object",
     "crates/jaic-asm",
@@ -148,72 +147,10 @@ opt-level = 3
 [profile.test.package.libmimalloc-sys]
 opt-level = 3
 
-# Unoptimized builds use Cranelift (crates/jaic-cranelift/src/lib.rs), and its unoptimized build
-# generates code about 17 times slower, so build it optimized in every profile, as LLVM is.
-[profile.dev.package.cranelift-bforest]
-opt-level = 3
-
-[profile.dev.package.cranelift-bitset]
-opt-level = 3
-
-[profile.dev.package.cranelift-codegen]
-opt-level = 3
-
-[profile.dev.package.cranelift-control]
-opt-level = 3
-
-[profile.dev.package.cranelift-entity]
-opt-level = 3
-
-[profile.dev.package.cranelift-frontend]
-opt-level = 3
-
-[profile.dev.package.cranelift-module]
-opt-level = 3
-
-[profile.dev.package.cranelift-object]
-opt-level = 3
-
-[profile.dev.package.regalloc2]
-opt-level = 3
-
-[profile.dev.package.wasmtime-internal-core]
-opt-level = 3
-
 [profile.dev.package.gimli]
 opt-level = 3
 
 [profile.dev.package.object]
-opt-level = 3
-
-[profile.test.package.cranelift-bforest]
-opt-level = 3
-
-[profile.test.package.cranelift-bitset]
-opt-level = 3
-
-[profile.test.package.cranelift-codegen]
-opt-level = 3
-
-[profile.test.package.cranelift-control]
-opt-level = 3
-
-[profile.test.package.cranelift-entity]
-opt-level = 3
-
-[profile.test.package.cranelift-frontend]
-opt-level = 3
-
-[profile.test.package.cranelift-module]
-opt-level = 3
-
-[profile.test.package.cranelift-object]
-opt-level = 3
-
-[profile.test.package.regalloc2]
-opt-level = 3
-
-[profile.test.package.wasmtime-internal-core]
 opt-level = 3
 
 [profile.test.package.gimli]

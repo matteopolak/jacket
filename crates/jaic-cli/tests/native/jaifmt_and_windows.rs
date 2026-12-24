@@ -788,7 +788,7 @@ fn a_native_build_reads_data_from_a_static_system_library() {
         return;
     }
 
-    for backend in ["direct", "cranelift", "llvm"] {
+    for backend in ["direct", "llvm"] {
         let dir = TempDir::new(&format!("native-static-data-{backend}"));
         let source = dir.join("static_guid.jai");
 

@@ -309,7 +309,7 @@ pub struct Symbols<'n> {
     /// The first symbol of the file names and their count.
     files: (u32, u32),
     /// Which file names a failed check's report has asked for: only those are written
-    /// ([`Symbols::used_files`]), as Cranelift writes only the ones its checks name.
+    /// ([`Symbols::used_files`]): only the ones its checks name are written.
     files_used: Vec<std::sync::atomic::AtomicBool>,
     /// The fiber routines (switch, then prepare), when the program switches fibers.
     fibers: Option<SymId>,

@@ -1,5 +1,5 @@
 //! The soft `long double` routines against the x87. LLVM computes the operations on the
-//! processor, Cranelift calls the soft-numbers procedures: the program prints hashes of the
+//! processor, direct calls the soft-numbers procedures: the program prints hashes of the
 //! result bits (edge values, denormals, infinities, NaNs and ties among them), so the two builds
 //! must print the same text. The x87 exists only on x86-64 outside Windows, so `native.rs` builds this file only
 //! there.
@@ -11,7 +11,7 @@ use super::{exe_path, jaic, repo_root};
 
 #[test]
 fn soft_long_double_matches_the_x87() {
-    soft_matches_the_x87("cranelift");
+    soft_matches_the_x87("direct");
 }
 
 /// The same with our own code generator (`crates/jaic-direct/src/lib.rs`).
@@ -74,7 +74,7 @@ fn soft_matches_the_x87(soft: &str) {
 /// (`crates/jaic/tests/fixtures/x87-edges.txt`): each must find no result that differs.
 #[test]
 fn soft_long_double_matches_the_x87_edge_table() {
-    edge_table_with(&["llvm", "cranelift"]);
+    edge_table_with(&["llvm", "direct"]);
 }
 
 /// The same with our own code generator (`crates/jaic-direct/src/lib.rs`).
@@ -115,10 +115,10 @@ fn edge_table_with(backends: &[&str]) {
 
 /// A `long double` converted to an integer saturates past the integer's range and gives 0 for NaN.
 /// `precision.jai` and `libm-calls.jai` print and assert the saturated values, so LLVM and
-/// Cranelift must print what the interpreter prints.
+/// direct must print what the interpreter prints.
 #[test]
 fn long_double_to_integer_saturates_on_every_backend() {
-    saturates_with(&["llvm", "cranelift"]);
+    saturates_with(&["llvm", "direct"]);
 }
 
 /// The same with our own code generator (`crates/jaic-direct/src/lib.rs`).

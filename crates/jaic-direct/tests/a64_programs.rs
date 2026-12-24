@@ -1,7 +1,7 @@
 //! Ours: whole Jai programs through `-backend direct` for arm64 Linux (`-target
 //! aarch64-linux-gnu`), through the binary encoder and the ELF writer, linked by jaic's cross link
 //! (`aarch64-linux-gnu-gcc`) and run natively on an arm64 host and otherwise under `qemu-aarch64 -L /usr/aarch64-linux-gnu`, compared
-//! with the same program built by LLVM unoptimized for arm64 (and by Cranelift where it builds it):
+//! with the same program built by LLVM unoptimized for arm64:
 //! exit status and standard output. A program LLVM cannot build, or that makes no executable, is not
 //! one of the cases.
 //!
@@ -91,7 +91,7 @@ fn build_and_run(source: &Path, exe: &Path, backend: &str) -> Outcome {
 }
 
 /// `Ok(true)` when the program matches, `Ok(false)` when it is not a case; else what differs. The
-/// reference is LLVM's unoptimized build; Cranelift's must agree too where it builds the program.
+/// reference is LLVM's unoptimized build.
 fn compare(source: &Path, dir: &Path, n: usize) -> Result<bool, String> {
     let reference = build_and_run(source, &dir.join(format!("ref{n}")), "llvm");
 
@@ -104,15 +104,6 @@ fn compare(source: &Path, dir: &Path, n: usize) -> Result<bool, String> {
     if direct != reference {
         return Err(format!(
             "{}: llvm {reference:?}, direct {direct:?}",
-            source.display()
-        ));
-    }
-
-    let cranelift = build_and_run(source, &dir.join(format!("cranelift{n}")), "cranelift");
-
-    if !matches!(cranelift, Outcome::NotBuilt(_)) && cranelift != direct {
-        return Err(format!(
-            "{}: cranelift {cranelift:?}, direct {direct:?}",
             source.display()
         ));
     }
@@ -345,8 +336,8 @@ fn c_long_double_matches_llvm() {
 }
 
 /// A disagreement that is not ours: binary128 `0.0 / 0.0` gives the Arm default NaN
-/// `0x7fff8000_0000...0` with `-backend direct` and `-backend cranelift`, which both call the
-/// program's soft-numbers routines, and `0x7fff_ffff_..._ffff` with LLVM, which calls libgcc's
+/// `0x7fff8000_0000...0` with `-backend direct`, which calls the
+/// program's soft-numbers routine, and `0x7fff_ffff_..._ffff` with LLVM, which calls libgcc's
 /// `__divtf3`: the aarch64 configuration of libgcc's soft-fp (`sfp-machine.h`, `_FP_NANFRAC_Q`)
 /// makes a NaN with every payload bit set. arm64 has no binary128 unit, so neither is the
 /// hardware's. `soft-x87.jai` differs from LLVM on its `divide` hashes for this reason only.
@@ -376,7 +367,6 @@ fn quad_nan_of_zero_by_zero_is_the_arm_default_nan() {
     let direct = run_in(dir.path(), "quad_nan.jai", "direct");
 
     assert_eq!(direct, Outcome::Ran(Some(0), "7fff800000000000 0\n".into()));
-    assert_eq!(run_in(dir.path(), "quad_nan.jai", "cranelift"), direct);
     assert_eq!(
         run_in(dir.path(), "quad_nan.jai", "llvm"),
         Outcome::Ran(Some(0), "7fffffffffffffff ffffffffffffffff\n".into())

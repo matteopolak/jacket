@@ -3,7 +3,7 @@
 //!
 //! Fibers use the routines of `jaic::fiber` (`fiber/aarch64-aapcs64.s`, assembled as
 //! `jaic::fiber::code::AARCH64_*`), which `data.rs` writes into the object as LLVM puts the same
-//! text into its modules and Cranelift the same bytes: `jaic_fiber_switch(from, to)` saves the
+//! text into its modules: `jaic_fiber_switch(from, to)` saves the
 //! callee-saved registers on the running stack and the stack pointer in `from`, and
 //! `jaic_fiber_prepare(top, entry, arg)` lays out the first frame of a new fiber. On Windows the
 //! switch also saves and loads the stack bounds the thread environment block keeps

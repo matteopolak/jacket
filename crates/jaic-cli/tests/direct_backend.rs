@@ -86,7 +86,7 @@ fn the_usage_error_names_direct() {
         .expect("jaic runs");
     let stderr = String::from_utf8_lossy(&out.stderr);
 
-    assert!(stderr.contains("llvm, cranelift or direct"), "{stderr}");
+    assert!(stderr.contains("llvm or direct"), "{stderr}");
 }
 
 /// A shared object direct writes links: its `.eh_frame` names each function by its section and
@@ -868,7 +868,7 @@ fn arm64_passes_binary128_structs_as_c_does() {
     }
 }
 
-/// `-timings_raw` names the functions direct took longest to compile, as it does Cranelift's.
+/// `-timings_raw` names the functions direct took longest to compile.
 #[test]
 fn timings_name_the_slowest_functions() {
     let dir = TempDir::new("direct-slow-functions");

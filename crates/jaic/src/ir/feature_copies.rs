@@ -5,7 +5,7 @@
 //! instructions. [`add_feature_copies`] gives each such caller a copy that has its features.
 
 //!
-//! Only the LLVM backend needs it. On x86-64 the direct and Cranelift backends look bytes up one at
+//! Only the LLVM backend needs it. On x86-64 the `direct` backend looks bytes up one at
 //! a time in a procedure without the features; direct inlines `lookup` itself, so one declared
 //! for AVX2 gets its instructions.
 

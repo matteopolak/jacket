@@ -4,7 +4,7 @@
 use test_support::TempDir;
 use test_support::process::checked;
 
-use super::{cranelift_builds_here, exe_path, jaic, repo_root};
+use super::{exe_path, jaic, repo_root};
 
 #[test]
 fn every_vector_operation_matches_the_interpreter() {
@@ -22,17 +22,8 @@ fn every_vector_operation_matches_the_interpreter() {
         &["-backend", "llvm", "-no_debug_info"],
     ];
 
-    if cranelift_builds_here() {
-        builds.push(&["-backend", "cranelift"]);
-    }
-
-    if cfg!(all(
-        any(target_os = "linux", target_os = "windows"),
-        target_arch = "x86_64"
-    )) {
-        builds.push(&["-backend", "direct"]);
-        builds.push(&["-backend", "direct", "-no_debug_info"]);
-    }
+    builds.push(&["-backend", "direct"]);
+    builds.push(&["-backend", "direct", "-no_debug_info"]);
 
     for (i, args) in builds.into_iter().enumerate() {
         let exe = exe_path(dir.path(), &format!("vector-ops-{i}"));
@@ -285,20 +276,8 @@ fn a_lane_loop_under_a_compile_time_condition_builds_optimized() {
 fn workspaces_with_different_backends_share_one_cache() {
     let source = repo_root().join("tests/compiler/native/vector-ops/main.jai");
     let expected = checked(jaic!().arg("-interp").arg(&source));
-    let mut backends = vec![];
 
-    if cranelift_builds_here() {
-        backends.push("cranelift");
-    }
-
-    if cfg!(all(
-        any(target_os = "linux", target_os = "windows"),
-        target_arch = "x86_64"
-    )) {
-        backends.push("direct");
-    }
-
-    for backend in backends {
+    for backend in ["llvm", "direct"] {
         for names in [["plain", "optimized"], ["optimized", "plain"]] {
             let dir = TempDir::new(&format!("vector-ops-workspaces-{backend}"));
             let workspaces: String = names

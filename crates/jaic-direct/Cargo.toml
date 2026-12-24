@@ -22,7 +22,6 @@ jaic-codec = { path = "../jaic-codec" }
 workspace = true
 
 [dev-dependencies]
-jaic-cranelift = { path = "../jaic-cranelift" }
 object = { version = "0.39", default-features = false, features = ["std", "read_core", "elf", "macho", "coff"] }
 mimalloc = { version = "=0.1.52", default-features = false }
 serde_json = "=1.0.157"

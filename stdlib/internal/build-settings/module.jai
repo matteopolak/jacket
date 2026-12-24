@@ -9,10 +9,9 @@
 // The code generator the settings ask for. It holds for the whole build, so
 // [apply_build_profile] leaves it to jaic.
 Build_Backend :: enum u8 {
-    AUTO; // Cranelift for an unoptimized workspace, LLVM for an optimized one
+    AUTO; // DIRECT for an unoptimized workspace, LLVM for an optimized one
     LLVM;
-    CRANELIFT;
-    DIRECT; // jaic IR written by the `direct` backend: only what it supports so far; AUTO never chooses it
+    DIRECT; // jaic's own code generator; what it cannot write, AUTO leaves to LLVM
 }
 
 // A build's settings: the values of the profile's `[profile.NAME]` keys (`debug`'s without one),

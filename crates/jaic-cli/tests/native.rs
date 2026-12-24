@@ -57,11 +57,6 @@ mod x86_machine;
 
 const JAIC: &str = env!("CARGO_BIN_EXE_jaic");
 
-/// Whether Cranelift writes unoptimized builds on this host (LLVM writes arm64 Windows builds).
-fn cranelift_builds_here() -> bool {
-    !cfg!(all(windows, not(target_arch = "x86_64")))
-}
-
 /// The LLVM IR a build wrote to `path`, with the IR of the other codegen units appended. A build
 /// with several units (`-codegen_units`) writes unit `n` to `x.n.ll` next to `x.ll`, so a
 /// test that looks for a definition, or for the absence of one, reads all of them.
@@ -193,13 +188,6 @@ fn build_and_run_under(
 #[test]
 fn corpus_runs_natively_like_the_interpreter() {
     corpus_runs_natively_with("native-corpus", &["-backend", "llvm"]);
-}
-
-/// The Cranelift code generator (`crates/jaic-cranelift/src/lib.rs`) builds every corpus program
-/// that LLVM does into one that behaves the same.
-#[test]
-fn corpus_runs_natively_with_cranelift() {
-    corpus_runs_natively_with("native-corpus-cranelift", &["-backend", "cranelift"]);
 }
 
 /// The same with our own code generator (`crates/jaic-direct/src/lib.rs`).
@@ -616,29 +604,17 @@ fn compiler_and_abi_regressions_run_natively() {
     regressions_run_natively_with("native-stdlib-tests", &["-backend", "llvm"]);
 }
 
-/// The same with the Cranelift code generator (`crates/jaic-cranelift/src/lib.rs`).
-#[test]
-fn compiler_and_abi_regressions_run_natively_with_cranelift() {
-    regressions_run_natively_with("native-stdlib-tests-cranelift", &["-backend", "cranelift"]);
-}
-
 /// The same with our own code generator (`crates/jaic-direct/src/lib.rs`).
 #[test]
 fn compiler_and_abi_regressions_run_natively_with_direct() {
     regressions_run_natively_with("native-stdlib-tests-direct", &["-backend", "direct"]);
 }
 
-/// The same with our own code generator (`crates/jaic-direct/src/lib.rs`).
+/// Every program of `examples/` that prints the same each run behaves the same built with
+/// `direct` as with LLVM.
 #[test]
 fn examples_run_the_same_with_direct() {
     examples_run_the_same_with("direct");
-}
-
-/// Every program of `examples/` that prints the same each run behaves the same built with
-/// Cranelift as with LLVM.
-#[test]
-fn examples_run_the_same_with_cranelift() {
-    examples_run_the_same_with("cranelift");
 }
 
 /// Build and run the deterministic programs of `examples/` with LLVM and with `backend`, and
@@ -961,11 +937,7 @@ fn asm_sha_instructions_run_where_the_processor_has_them() {
     let dir = TempDir::new("native-asm-sha");
     let source = repo_root().join("tests/compiler/regressions/asm-sha-hardware.jai");
 
-    for (name, args) in [
-        ("llvm", &[][..]),
-        ("cranelift", &["-backend", "cranelift"][..]),
-        ("direct", &["-backend", "direct"][..]),
-    ] {
+    for (name, args) in [("llvm", &[][..]), ("direct", &["-backend", "direct"][..])] {
         let output = build_and_run_with(&source, &dir, name, args).unwrap();
         let stdout = String::from_utf8_lossy(&output.stdout);
 
@@ -1106,77 +1078,6 @@ fn stack_traces() {
     assert!(!output.status.success());
 }
 
-/// `-backend cranelift` says which code generator wrote the program, and a build that needs
-/// what Cranelift does not compile is written by LLVM instead, with the reason on the same line.
-#[test]
-fn cranelift_names_itself_and_hands_llvm_what_it_cannot_build() {
-    let dir = TempDir::new("native-cranelift-fallback");
-    let hello = dir.join("hello.jai");
-
-    std::fs::write(
-        &hello,
-        "#import \"Basic\";\nmain :: () { print(\"ok\\n\"); }\n",
-    )
-    .unwrap();
-    // Cranelift has none of these blocks' instructions; each CPU has its own.
-    let asm = repo_root().join(if cfg!(target_arch = "x86_64") {
-        "tests/compiler/regressions/asm-string-compare.jai"
-    } else {
-        "tests/compiler/regressions/asm-arm64.jai"
-    });
-
-    // Cranelift builds for Linux, macOS and x64 Windows; LLVM writes arm64 Windows builds.
-    let unoptimized = if cfg!(all(windows, not(target_arch = "x86_64"))) {
-        "llvm"
-    } else {
-        "cranelift"
-    };
-
-    for (source, args, backend) in [
-        (&hello, &[][..], unoptimized),
-        (&hello, &["-o"][..], "llvm"),
-        (&asm, &[][..], "llvm"),
-    ] {
-        let exe = exe_path(&dir, "program");
-        let output = jaic!()
-            .env("JAIC_PROGRESS", "plain")
-            .args(["-backend", "cranelift"])
-            .args(args)
-            .arg(source)
-            .arg("-exe")
-            .arg(&exe)
-            .current_dir(&dir)
-            .output()
-            .unwrap();
-        let stderr = String::from_utf8_lossy(&output.stderr);
-
-        assert!(output.status.success(), "{args:?} {source:?}: {stderr}");
-        let line = test_support::status::backend(&stderr)
-            .unwrap_or_else(|| panic!("no backend on the codegen row: {stderr}"));
-        let text = line.as_str();
-
-        assert!(
-            text.starts_with(&format!("{backend} ")),
-            "{args:?} {source:?}: {line}"
-        );
-
-        if backend == "llvm" {
-            assert!(
-                text.contains(" (fallback: Cranelift does not support "),
-                "{line}"
-            );
-        }
-
-        let run = Command::new(&exe).output().unwrap();
-
-        assert_eq!(
-            String::from_utf8_lossy(&run.stdout),
-            "ok\n",
-            "{args:?} {source:?}"
-        );
-    }
-}
-
 /// `-verbose` prints the tool lines whatever the progress mode, so a pipe or a log sees them;
 /// without it nothing is printed there.
 #[test]
@@ -1218,10 +1119,6 @@ fn verbose_tool_lines_do_not_depend_on_progress() {
 /// names its own `-backend` builds with that one.
 #[test]
 fn the_harness_backend_yields_to_the_tests_own() {
-    if !cranelift_builds_here() {
-        return;
-    }
-
     let dir = TempDir::new("native-harness-backend");
     let hello = dir.join("hello.jai");
 
@@ -1233,12 +1130,12 @@ fn the_harness_backend_yields_to_the_tests_own() {
 
     // (harness backend, the test's flags, the backend that writes the build)
     for (harness, args, backend) in [
-        // Unoptimized: the harness's, where jaic alone would choose Cranelift.
+        // Unoptimized: the harness's, where jaic alone would choose direct.
         ("llvm", &[][..], "llvm"),
         // Optimized: LLVM, whatever the harness names.
-        ("cranelift", &["-o"][..], "llvm"),
+        ("direct", &["-o"][..], "llvm"),
         // The test's own `-backend` wins.
-        ("llvm", &["-backend", "cranelift"][..], "cranelift"),
+        ("llvm", &["-backend", "direct"][..], "direct"),
     ] {
         let output = test_support::command::jaic_unflagged(JAIC)
             .args(test_support::command::harness_flags(
@@ -1260,7 +1157,8 @@ fn the_harness_backend_yields_to_the_tests_own() {
             .unwrap_or_else(|| panic!("{args:?}: no backend: {stderr}"));
 
         assert!(
-            line.starts_with(&format!("{backend} ")) && !line.contains("fallback"),
+            (line == backend || line.starts_with(&format!("{backend} ")))
+                && !line.contains("fallback"),
             "{args:?}: {line}"
         );
     }

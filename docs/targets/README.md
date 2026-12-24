@@ -33,7 +33,7 @@ The install command is the one for the package manager of the machine; without o
 
 ## Code generators
 
-LLVM writes optimized builds, and any build you ask it for with `-backend llvm`. Unoptimized builds come from `direct`, jacket's own code generator, which is quicker and hands over to LLVM [what it can't write](../tools/build-profiles.md#what-direct-leaves-to-llvm). A build that names it with `-backend direct` and that it can't write fails instead of being handed over. `-backend cranelift` still builds with Cranelift. All three carry debug information and keep frame pointers.
+LLVM writes optimized builds, and any build you ask it for with `-backend llvm`. Unoptimized builds come from `direct`, jacket's own code generator, which is quicker and hands over to LLVM [what it can't write](../tools/build-profiles.md#what-direct-leaves-to-llvm). A build that names it with `-backend direct` and that it can't write fails instead of being handed over. Both carry debug information and keep frame pointers.
 
 ## Finding bugs in a native program
 

@@ -53,6 +53,24 @@ struct StoredReloc {
     addend: i64,
 }
 
+/// For the fuzz targets: a cache entry that reads writes again as it was read, and no bytes make
+/// the reader fail otherwise than by saying `None`.
+pub(crate) fn check_entry_bytes(bytes: &[u8]) {
+    let Some(stored) = jaic_codec::from_bytes::<Stored>(bytes) else {
+        return;
+    };
+    let written = jaic_codec::to_bytes(&stored);
+    let Some(back) = jaic_codec::from_bytes::<Stored>(&written) else {
+        panic!("a cache entry does not read again from what it was written as");
+    };
+
+    assert_eq!(
+        jaic_codec::to_bytes(&back),
+        written,
+        "writing it again gives other bytes"
+    );
+}
+
 /// `FrameDesc` without the function's symbol.
 #[derive(Codec)]
 struct StoredFrame {

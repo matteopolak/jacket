@@ -19,7 +19,6 @@ jaic-cli-args = { path = "../jaic-cli-args" }
 jaic-debug = { path = "../jaic-debug" }
 jacket-config = { path = "../jacket-config" }
 jaic-llvm = { path = "../jaic-llvm", optional = true, default-features = false }
-jaic-cranelift = { path = "../jaic-cranelift", optional = true }
 jaic-native = { path = "../jaic-native", optional = true }
 jaic-direct = { path = "../jaic-direct" }
 jaic-toolchain = { path = "../jaic-toolchain" }
@@ -40,9 +39,9 @@ mimalloc = { version = "=0.1.52", optional = true, default-features = false, fea
 # a build without it pays nothing for the check.
 move-realloc = []
 default = ["dynamic-llvm", "mimalloc"]
-# Native output (`jaic`): Cranelift for unoptimized builds, LLVM for the rest
-# (crates/jaic-cranelift/src/lib.rs); without it jaic only checks and interprets.
-llvm = ["dep:jaic-native", "dep:jaic-cranelift"]
+# Native output (`jaic`): `direct` for unoptimized builds, LLVM for the rest
+# (crates/jaic-direct/src/lib.rs); without it jaic only checks and interprets.
+llvm = ["dep:jaic-native"]
 # LLVM linked into the executable, as a shared library (development) or statically.
 dynamic-llvm = ["llvm", "dep:jaic-llvm", "jaic-llvm/dynamic"]
 static-llvm = ["llvm", "dep:jaic-llvm", "jaic-llvm/static", "mimalloc"]

@@ -6,7 +6,7 @@ use std::process::Command;
 
 use test_support::TempDir;
 
-use super::{cranelift_builds_here, exe_path, jaic, repo_root};
+use super::{exe_path, jaic, repo_root};
 
 /// A program that loads the fixture and exits with `check()`.
 pub(super) fn wide_scalars_program(dir: &Path) -> std::path::PathBuf {
@@ -83,7 +83,7 @@ fn wide_scalars_link_for_windows() {
 }
 
 /// Builds `source` with `backend` and returns the backend the `codegen` row names (which names the
-/// code generator that wrote the program, with the reason when `-backend cranelift` was handed
+/// code generator that wrote the program, with the reason when the build was handed
 /// to LLVM) and the executable.
 fn build_with(dir: &Path, source: &Path, backend: &str, name: &str) -> (String, PathBuf) {
     let exe = exe_path(dir, name);
@@ -118,22 +118,21 @@ fn expected_stdout(source: &Path) -> String {
 }
 
 /// Every `s128` and `u128` operation, on edge values, gives the results Python's integers give,
-/// from Cranelift and from LLVM (`tests/compiler/semantics/wide-int-ops.jai`).
+/// from `direct` and from LLVM (`tests/compiler/semantics/wide-int-ops.jai`).
 #[test]
 fn wide_integer_operations_match_in_both_backends() {
     let dir = TempDir::new("native-wide-int-ops");
     let source = repo_root().join("tests/compiler/semantics/wide-int-ops.jai");
     let expected = expected_stdout(&source);
 
-    for backend in ["cranelift", "llvm"] {
+    for backend in ["direct", "llvm"] {
         let (line, exe) = build_with(&dir, &source, backend, &format!("ops-{backend}"));
 
-        if cranelift_builds_here() || backend == "llvm" {
-            assert!(
-                line.starts_with(&format!("{backend} ")) && !line.contains("fallback"),
-                "{line}"
-            );
-        }
+        assert!(
+            (line == backend || line.starts_with(&format!("{backend} ")))
+                && !line.contains("fallback"),
+            "{line}"
+        );
 
         let run = Command::new(&exe).output().unwrap();
 
@@ -143,28 +142,6 @@ fn wide_integer_operations_match_in_both_backends() {
             "{backend}"
         );
     }
-}
-
-/// The same operations from our own code generator (`crates/jaic-direct/src/lib.rs`).
-#[test]
-fn wide_integer_operations_match_with_direct() {
-    let dir = TempDir::new("native-wide-int-ops-direct");
-    let source = repo_root().join("tests/compiler/semantics/wide-int-ops.jai");
-    let (line, exe) = build_with(&dir, &source, "direct", "ops-direct");
-    let run = Command::new(&exe).output().unwrap();
-
-    assert_eq!(line, "direct");
-    assert_eq!(
-        String::from_utf8_lossy(&run.stdout),
-        expected_stdout(&source)
-    );
-}
-
-/// `string_to_int` and printing of the 128-bit integers build with Cranelift: parsing the largest
-/// `u128` and the smallest `s128`, and `stdlib/Basic/tests/wide-scalar-printing.jai`.
-#[test]
-fn wide_integer_text_builds_with_cranelift() {
-    wide_text_builds_with("cranelift");
 }
 
 /// The same with our own code generator, which calls the soft-numbers procedures for the wide
@@ -196,14 +173,7 @@ main :: () {
     .unwrap();
     let (line, exe) = build_with(&dir, &parse, backend, "parse");
 
-    if backend == "direct" {
-        assert_eq!(line, "direct");
-    } else if cranelift_builds_here() {
-        assert!(
-            line.starts_with("cranelift ") && !line.contains("fallback"),
-            "{line}"
-        );
-    }
+    assert_eq!(line, backend);
 
     let run = Command::new(&exe).output().unwrap();
 
@@ -215,12 +185,7 @@ main :: () {
     let printing = repo_root().join("stdlib/Basic/tests/wide-scalar-printing.jai");
     let (line, exe) = build_with(&dir, &printing, backend, "printing");
 
-    // The 128-bit integers are not what Cranelift refuses there; `direct` never falls back.
-    assert!(!line.contains("`s128`"), "{line}");
-
-    if backend == "direct" {
-        assert_eq!(line, "direct");
-    }
+    assert_eq!(line, backend);
 
     let run = Command::new(&exe).output().unwrap();
     let expected = expected_stdout(&printing);
@@ -231,31 +196,14 @@ main :: () {
     );
 }
 
-/// `float16` and `float128` arithmetic is neither Cranelift's nor `direct`'s own: each operation
-/// becomes a call to a soft-numbers procedure that is instantiated once the backend is known, so
-/// the build stays in Cranelift with `-backend cranelift` and in `direct` with no `-backend`.
+/// `float16` and `float128` arithmetic is not `direct`'s own: each operation becomes a call to a
+/// soft-numbers procedure that is instantiated once the backend is known, so the build stays in
+/// `direct` with no `-backend`.
 #[test]
-fn wide_float_text_builds_without_leaving_the_fast_backends() {
-    if !cranelift_builds_here() {
-        return;
-    }
-
+fn wide_float_text_builds_without_leaving_the_fast_backend() {
     let dir = TempDir::new("native-wide-float-text");
     let source = repo_root().join("stdlib/Basic/tests/wide-scalar-printing.jai");
     let expected = expected_stdout(&source).replace('\r', "");
-    let (line, exe) = build_with(&dir, &source, "cranelift", "explicit");
-
-    assert!(
-        line.starts_with("cranelift ") && !line.contains("fallback"),
-        "{line}"
-    );
-    let run = Command::new(&exe).output().unwrap();
-
-    assert_eq!(
-        String::from_utf8_lossy(&run.stdout).replace('\r', ""),
-        expected
-    );
-
     let by_default = exe_path(&dir, "default");
     // Unflagged: a run with `JACKET_TEST_CODEGEN_UNITS` names LLVM there, and this build must name none.
     let build = test_support::command::jaic_unflagged(env!("CARGO_BIN_EXE_jaic"))
@@ -286,12 +234,6 @@ fn wide_float_text_builds_without_leaving_the_fast_backends() {
 /// 256 pairs of edge values for `u128`, 29, 28 and 104 for `s128`.
 #[test]
 fn wide_integer_overflow_checks_report_each_overflow() {
-    overflow_checks_report_each_overflow("cranelift");
-}
-
-/// The same from our own code generator (`crates/jaic-direct/src/lib.rs`).
-#[test]
-fn wide_integer_overflow_checks_report_each_overflow_with_direct() {
     overflow_checks_report_each_overflow("direct");
 }
 
@@ -333,13 +275,11 @@ fn overflow_checks_report_each_overflow(backend: &str) {
 
     assert!(build.status.success(), "{stderr}");
 
-    if backend != "cranelift" || cranelift_builds_here() {
-        assert!(
-            test_support::status::backend(&stderr)
-                .is_some_and(|b| b.starts_with(backend) && !b.contains("fallback")),
-            "{stderr}"
-        );
-    }
+    assert!(
+        test_support::status::backend(&stderr)
+            .is_some_and(|b| b.starts_with(backend) && !b.contains("fallback")),
+        "{stderr}"
+    );
 
     let run = Command::new(exe_path(&dir, "overflow-prog"))
         .output()

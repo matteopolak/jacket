@@ -74,7 +74,7 @@ fn rpaths(dir: &Path, file: &str) -> Vec<String> {
 
 #[test]
 fn a_built_program_opens_a_framework_by_its_relative_path() {
-    for backend in ["cranelift", "llvm", "direct"] {
+    for backend in ["llvm", "direct"] {
         let dir = project("framework-dlopen-built");
 
         build(dir.path(), "probe", &["-backend", backend]);

@@ -1,6 +1,6 @@
 // test: only(.X64, reason = "x86-64 `#asm`")
 // Ours: the two instructions the standard library asks the processor about itself with. A build
-// of only these stays on Cranelift, and every backend gives the same answers.
+// of only these needs no other code generator, and every backend gives the same answers.
 #import "Basic";
 
 // The highest leaf, and the processor's maker as three words of text.

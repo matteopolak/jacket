@@ -20,7 +20,7 @@
 //!   Apple packs them at natural size and alignment instead: a scalar takes its size, an
 //!   aggregate its size rounded up to its alignment (at least 8), and a homogeneous float
 //!   aggregate its exact size at its members' alignment. A `Conv::Jai` signature's scalars are packed
-//!   too, as LLVM and Cranelift pass them.
+//!   too, as LLVM passes them.
 //! - Apple passes every variadic argument on the stack in an 8-byte slot (16 for a 16-byte
 //!   aligned aggregate).
 //! - Windows passes every argument of a variadic signature, the fixed ones too, in `x0..x7` and

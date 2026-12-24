@@ -39,11 +39,11 @@ def fake_result(platform: str, scale: float = 1.0, host: dict | None = None) -> 
                                         'source': {'lines': 3, 'procs': 1, 'structs': 0}},
                         'focus/check': check,
                         'focus/build/llvm': {**ok, 'backend': 'llvm'},
-                        'focus/build/cranelift': {**ok, 'backend': 'cranelift', 'wall': stat(0.3 * scale),
+                        'focus/build/direct': {**ok, 'backend': 'direct', 'wall': stat(0.3 * scale),
                                                   'stages': {'front end': stat(0.2)}},
                         'ray-tracer/run-build/llvm': {**run, 'backend': 'llvm'},
-                        'ray-tracer/run-build/cranelift': {**run, 'backend': 'cranelift', 'wall': stat(1.2 * scale)},
-                        'jails/build/cranelift': {'status': 'failed', 'reason': 'link failed', 'backend': 'cranelift'}}}
+                        'ray-tracer/run-build/direct': {**run, 'backend': 'direct', 'wall': stat(1.2 * scale)},
+                        'jails/build/direct': {'status': 'failed', 'reason': 'link failed', 'backend': 'direct'}}}
 
 
 def write_wiki(folder: Path, results: dict[str, dict]) -> None:
@@ -111,7 +111,7 @@ class RenderTests(unittest.TestCase):
         page = wiki_page.render(self.files)
         self.assertIn('| `focus` | check | none | 900 ms | **450 ms** |', page)
         self.assertIn('| `focus` | build | llvm | 900 ms | **450 ms** |', page)
-        self.assertIn('| `focus` | build | cranelift | 600 ms | **300 ms** |', page)
+        self.assertIn('| `focus` | build | direct | 600 ms | **300 ms** |', page)
 
     def test_the_best_value_of_a_row_is_bold(self):
         page = wiki_page.render(self.files)
@@ -133,7 +133,7 @@ class RenderTests(unittest.TestCase):
         page = wiki_page.render(self.files)
         running = page[page.index('## Running'):]
         self.assertIn('| `ray-tracer` | build | llvm | 3.00 s | **1.50 s** |', running)
-        self.assertIn('| `ray-tracer` | build | cranelift | 2.40 s | **1.20 s** |', running)
+        self.assertIn('| `ray-tracer` | build | direct | 2.40 s | **1.20 s** |', running)
         self.assertNotIn('`focus`', running)
         self.assertNotIn('`ray-tracer`', page[page.index('## Compiling'):page.index('## Running')])
 
@@ -141,7 +141,7 @@ class RenderTests(unittest.TestCase):
         page = wiki_page.render(self.files)
         wall = page[page.index('### Wall time'):page.index('### CPU time')]
         self.assertLess(wall.index('`hello`'), wall.index('`focus`'))
-        self.assertLess(wall.index('| build | llvm |'), wall.index('| build | cranelift |'))
+        self.assertLess(wall.index('| build | llvm |'), wall.index('| build | direct |'))
 
     def test_the_programs_table_names_sources_and_sizes(self):
         page = wiki_page.render(self.files)
@@ -157,10 +157,10 @@ class RenderTests(unittest.TestCase):
         self.assertIn('| CPU | - | Apple M2 |', page)
         self.assertIn('| Cores / threads | 16 | 8 / 8 |', page)
         self.assertIn('| Disk | - | NVMe |', page)
-        # `focus/build/cranelift` was recorded with a front end stage only, so it has no code generation row.
-        self.assertNotIn('| `focus` | build | cranelift |', page[page.index('### Code generation'):page.index('### Link')])
-        self.assertIn('## Not recorded\n\n- linux-x64, `jails/build/cranelift`: failed, link failed\n'
-                      '- macos-arm64, `jails/build/cranelift`: failed, link failed\n', page)
+        # `focus/build/direct` was recorded with a front end stage only, so it has no code generation row.
+        self.assertNotIn('| `focus` | build | direct |', page[page.index('### Code generation'):page.index('### Link')])
+        self.assertIn('## Not recorded\n\n- linux-x64, `jails/build/direct`: failed, link failed\n'
+                      '- macos-arm64, `jails/build/direct`: failed, link failed\n', page)
 
     def test_the_page_has_no_notes_to_editors_and_no_paths(self):
         page = wiki_page.render(self.files)
@@ -206,9 +206,9 @@ class SetTests(unittest.TestCase):
 
 class BackendTests(unittest.TestCase):
     def test_names_come_from_the_usage_error(self):
-        self.assertEqual(wiki_backends.parse_names('error[cli-usage]: `-backend` takes llvm, cranelift or other, not `x`'),
-                         ['llvm', 'cranelift', 'other'])
-        self.assertEqual(wiki_backends.parse_names('`-backend` takes llvm or cranelift, not `x`'), ['llvm', 'cranelift'])
+        self.assertEqual(wiki_backends.parse_names('error[cli-usage]: `-backend` takes llvm, direct or other, not `x`'),
+                         ['llvm', 'direct', 'other'])
+        self.assertEqual(wiki_backends.parse_names('`-backend` takes llvm or direct, not `x`'), ['llvm', 'direct'])
         self.assertEqual(wiki_backends.parse_names('nothing'), [])
 
     def fake_jaic(self, folder: Path, names: str, missing: str, no_optimized: str) -> Path:
@@ -229,8 +229,8 @@ class BackendTests(unittest.TestCase):
     @unittest.skipIf(os.name == 'nt', 'the fake compiler is a shell script')
     def test_a_backend_the_release_lacks_or_cannot_use_for_a_mode_is_left_out(self):
         with tempfile.TemporaryDirectory() as folder:
-            jaic = self.fake_jaic(Path(folder), 'llvm, cranelift or other', 'other', 'cranelift')
-            self.assertEqual(wiki_backends.supported(jaic), {'build': ['llvm', 'cranelift'], 'optimized': ['llvm']})
+            jaic = self.fake_jaic(Path(folder), 'llvm, direct or other', 'other', 'direct')
+            self.assertEqual(wiki_backends.supported(jaic), {'build': ['llvm', 'direct'], 'optimized': ['llvm']})
 
     @unittest.skipIf(os.name == 'nt', 'the fake compiler is a shell script')
     def test_a_jaic_that_names_no_backends_is_refused(self):
@@ -242,7 +242,7 @@ class BackendTests(unittest.TestCase):
                 wiki_backends.supported(script)
 
     def test_the_plan_narrows_to_the_wanted_backends_and_rejects_unknown_ones(self):
-        found = {'build': ['llvm', 'cranelift'], 'optimized': ['llvm']}
+        found = {'build': ['llvm', 'direct'], 'optimized': ['llvm']}
         with mock.patch.object(wiki_backends, 'supported', return_value=found):
             self.assertEqual(wiki_record.backend_plan(Path('jaic'), 'llvm'), {'build': ['llvm'], 'optimized': ['llvm']})
             self.assertEqual(wiki_record.backend_plan(Path('jaic'), ''), found)
@@ -251,10 +251,10 @@ class BackendTests(unittest.TestCase):
 
     def test_passes_check_once_and_build_per_mode_with_the_backends_of_that_mode(self):
         keys = wiki_record.selected('')
-        plan = {'build': ['llvm', 'cranelift', 'other'], 'optimized': ['llvm']}
+        plan = {'build': ['llvm', 'direct', 'other'], 'optimized': ['llvm']}
         found = wiki_record.passes(keys, plan)
         self.assertEqual([(name, backends) for name, _mode, _keys, backends in found],
-                         [('check', []), ('build', ['llvm', 'cranelift', 'other']), ('optimized', ['llvm'])])
+                         [('check', []), ('build', ['llvm', 'direct', 'other']), ('optimized', ['llvm'])])
         self.assertTrue(all(key.endswith('/check') for key in found[0][2]))
         self.assertEqual([name for name, *_ in wiki_record.passes(keys, {'build': [], 'optimized': []})], ['check'])
 
@@ -302,9 +302,9 @@ class SandboxTests(unittest.TestCase):
     def test_the_arguments_of_a_pass_time_runs_only_and_pass_the_backends(self):
         with tempfile.TemporaryDirectory() as folder:
             args = wiki_record.compile_arguments(self.args('--repeat', '3'), Path(folder), Path('jaic'), 'build',
-                                                 ['ray-tracer/build'], 'build', ['llvm', 'cranelift'])
+                                                 ['ray-tracer/build'], 'build', ['llvm', 'direct'])
         self.assertEqual((args.modes, args.backends, args.build_once, args.repeat, args.no_sandbox),
-                         ('build', 'llvm,cranelift', True, 3, False))
+                         ('build', 'llvm,direct', True, 3, False))
 
 
 class CheckoutBuildTests(unittest.TestCase):
@@ -374,30 +374,30 @@ class PrivacyTests(unittest.TestCase):
 
     def test_a_build_another_backend_wrote_is_not_a_result_of_the_one_asked_for(self):
         report = Report('compile', {'repeat': 1, 'warmup': 0}, {'jaic': {}})
-        report.results['focus/build/jaic.cranelift'] = Result(
-            wall=Stat.of([1.0]), cpu=Stat.of([1.0]), rss_mib=Stat.of([5.0]), info={'backend_used': 'cranelift'})
-        report.results['focus/optimized/jaic.cranelift'] = Result(
+        report.results['focus/build/jaic.direct'] = Result(
+            wall=Stat.of([1.0]), cpu=Stat.of([1.0]), rss_mib=Stat.of([5.0]), info={'backend_used': 'direct'})
+        report.results['focus/optimized/jaic.direct'] = Result(
             wall=Stat.of([1.0]), cpu=Stat.of([1.0]), rss_mib=Stat.of([5.0]), info={'backend_used': 'llvm', 'fallback_reason': f'no `#asm` pause, in {Path.home()}/a.jai'})
         data = wiki_record.platform_result([report], Path(tempfile.gettempdir()), {'release': 'v0.45.0'})
-        self.assertEqual(list(data['results']), ['focus/build/cranelift'])
-        self.assertEqual(data['fallbacks'], {'focus/optimized/cranelift': 'llvm'})
-        self.assertEqual(data['fallback_reasons'], {'focus/optimized/cranelift': 'no `#asm` pause, in <path>/a.jai'})
+        self.assertEqual(list(data['results']), ['focus/build/direct'])
+        self.assertEqual(data['fallbacks'], {'focus/optimized/direct': 'llvm'})
+        self.assertEqual(data['fallback_reasons'], {'focus/optimized/direct': 'no `#asm` pause, in <path>/a.jai'})
         page = wiki_page.render({'macos-arm64': data})
-        self.assertIn('- macos-arm64, `focus/optimized/cranelift`: written by llvm, not by the code generator asked '
+        self.assertIn('- macos-arm64, `focus/optimized/direct`: written by llvm, not by the code generator asked '
                       'for (no `#asm` pause, in <path>/a.jai)', page)
 
     def test_every_result_says_which_backend_built_it(self):
         check, build, run = (Report('compile', {'repeat': 1, 'warmup': 0}, {'jaic': {}}) for _ in range(3))
         good = Result(wall=Stat.of([1.0]), cpu=Stat.of([1.0]), rss_mib=Stat.of([5.0]), info={'binary_bytes': 10})
         check.results['hello/check/jaic'] = good
-        build.results['hello/build/jaic.cranelift'] = good
+        build.results['hello/build/jaic.direct'] = good
         build.results['hello/build/jaic.llvm'] = good
         run.results['ray-tracer/run-build/jaic.other'] = good
         data = wiki_record.platform_result([build, check, run], Path(tempfile.gettempdir()), {'release': 'v0.45.0'})
         self.assertEqual({key: value['backend'] for key, value in data['results'].items()},
-                         {'hello/check': None, 'hello/build/llvm': 'llvm', 'hello/build/cranelift': 'cranelift',
+                         {'hello/check': None, 'hello/build/llvm': 'llvm', 'hello/build/direct': 'direct',
                           'ray-tracer/run-build/other': 'other'})
-        self.assertEqual(list(data['results']), ['hello/check', 'hello/build/llvm', 'hello/build/cranelift',
+        self.assertEqual(list(data['results']), ['hello/check', 'hello/build/llvm', 'hello/build/direct',
                                                  'ray-tracer/run-build/other'])
         self.assertEqual(data['results']['ray-tracer/run-build/other']['executable_bytes'], 10)
 

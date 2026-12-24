@@ -998,7 +998,7 @@ mod tests {
             Line::Phase {
                 label: "codegen".into(),
                 seconds: 0.1,
-                note: vec!["cranelift 0.134.4".into()],
+                note: vec!["llvm 23.1.8".into()],
             },
             Line::Detail {
                 label: "lower".into(),
@@ -1012,7 +1012,7 @@ mod tests {
         let block = render_block(&lines, Look::new(false, false));
 
         assert!(block[0].ends_with("75%"), "{block:?}");
-        assert!(block[1].contains("25%  cranelift 0.134.4"), "{block:?}");
+        assert!(block[1].contains("25%  llvm 23.1.8"), "{block:?}");
         assert!(block[2].contains("6%"), "{block:?}");
         assert_eq!(block[3], "  output                 target/out");
     }

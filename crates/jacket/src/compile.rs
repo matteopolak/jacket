@@ -242,7 +242,7 @@ fn builds_with_llvm(args: &Compiler, profile: &Resolved) -> bool {
     match (named, data.backend) {
         (Some(name), _) => name == "llvm",
         (None, Backend::Llvm) => true,
-        (None, Backend::Direct | Backend::Cranelift) => false,
+        (None, Backend::Direct) => false,
         (None, Backend::Auto) => {
             let has = |flags: &[&str]| flags.iter().any(|flag| args.has(flag));
             let asked = has(&[

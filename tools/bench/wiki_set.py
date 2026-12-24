@@ -7,7 +7,7 @@ STARTUP, COMPILE, RUN = 'startup', 'compile', 'run'
 GROUPS = (STARTUP, COMPILE, RUN)
 
 # The code generators, in the order the page lists them; one jaic reports others after these.
-BACKEND_ORDER = ('llvm', 'cranelift')
+BACKEND_ORDER = ('llvm', 'direct')
 
 
 @dataclass(frozen=True)
@@ -62,8 +62,8 @@ def harness_keys() -> tuple[str, ...]:
 def backend_rank(backend: str) -> tuple[int, str]:
     """Sort key of a code generator: the known ones in `BACKEND_ORDER`, then others by name; no backend first.
 
-    >>> sorted(['direct', 'zig', 'llvm', 'cranelift', ''], key=backend_rank)
-    ['', 'llvm', 'cranelift', 'direct', 'zig']
+    >>> sorted(['other', 'zig', 'llvm', 'direct', ''], key=backend_rank)
+    ['', 'llvm', 'direct', 'other', 'zig']
     """
     if not backend:
         return (-1, '')

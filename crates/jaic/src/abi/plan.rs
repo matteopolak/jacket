@@ -4,7 +4,7 @@
 //! or through a hidden pointer, the out-pointer parameter of an aggregate result is dropped, a
 //! by-value aggregate is classified (the variadic rules for a C-variadic signature) and counted
 //! against the registers left. A backend maps the plan onto its own types and adds what is its
-//! own: LLVM's attributes, Cranelift's padding for AAPCS64.
+//! own: LLVM's attributes, `direct`'s register and stack locations.
 use super::{Arch, Passing, RegBudget, classify_arg, classify_ret, classify_vararg};
 use super::{Piece, sret_takes_int_register};
 use crate::ir::{AggLayout, Conv, Sig, Ty};
@@ -105,31 +105,6 @@ impl SigPlan {
             forced_sret,
             ret_after_this,
         }
-    }
-
-    /// The first aggregate of this signature that `caps` leaves out, passed or returned in the
-    /// pieces only an x87 or a binary128 register holds.
-    pub fn gap(&self, caps: &crate::ir::Capabilities) -> Option<crate::ir::Gap> {
-        use super::PieceTy;
-        use crate::ir::Gap;
-
-        let ret = match &self.ret {
-            RetPlan::Registers(_, pieces) => pieces.as_slice(),
-            _ => &[],
-        };
-        let params = self.params.iter().filter_map(|p| match p {
-            ParamPlan::Agg(_, Passing::Registers(pieces)) => Some(pieces.iter()),
-            _ => None,
-        });
-
-        std::iter::once(ret.iter())
-            .chain(params)
-            .flatten()
-            .find_map(|piece| match piece.ty {
-                PieceTy::X87 if !caps.x87_aggregates => Some(Gap::X87Aggregate),
-                PieceTy::F128 if !caps.quad_aggregates => Some(Gap::QuadAggregate),
-                _ => None,
-            })
     }
 
     /// Whether parameter `i` is one of a C-variadic call's variadic arguments.

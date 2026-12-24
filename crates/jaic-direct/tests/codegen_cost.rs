@@ -13,7 +13,6 @@
 //! ```
 //!
 //! The last two are the product: the binary encoders and the ELF writer (`emit_objects`).
-//! `synthetic_program_cranelift_objects` is the same program through `-backend cranelift`.
 //! `synthetic_program_with_lines_*` add a line marker per statement and a debug record per
 //! function, and lower them without and with debug information (against `..._with_lines_built`).
 //!
@@ -205,20 +204,6 @@ fn synthetic_program_with_lines_to_objects() {
 #[ignore = "a measurement; see the file's comment"]
 fn synthetic_program_with_lines_to_objects_and_debug_info() {
     eprintln!("{} IR instructions", objects(TargetCpu::X64, true, true));
-}
-
-#[test]
-#[ignore = "a measurement; see the file's comment"]
-fn synthetic_program_cranelift_objects() {
-    let (mut program, insts) = program();
-    let dir = test_support::TempDir::new("direct-cost-cranelift");
-    let options = jaic_native::Options {
-        target: Some(Target::new(TargetOs::Linux, TargetCpu::X64)),
-        ..jaic_native::Options::default()
-    };
-
-    jaic_cranelift::emit_objects(&mut program, &options, &dir.path().join("p.o")).unwrap();
-    eprintln!("{insts} IR instructions");
 }
 
 #[test]

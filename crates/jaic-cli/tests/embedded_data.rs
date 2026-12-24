@@ -216,7 +216,7 @@ main :: () {
 }
 "#;
 
-    for backend in ["llvm", "cranelift", "direct"] {
+    for backend in ["llvm", "direct"] {
         let dir = TempDir::new(&format!("compile-time-globals-{backend}"));
 
         std::fs::write(dir.join("inner.jai"), LISTS).unwrap();
