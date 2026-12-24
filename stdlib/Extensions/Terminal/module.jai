@@ -84,8 +84,10 @@ Grid :: struct {
     y: int;
     save_x: int;
     save_y: int;
+    save_wrap: bool; // `wrap_pending` as saved with the cursor
     primary_x: int;
     primary_y: int;
+    primary_wrap: bool;
     top: int;
     bottom: int;
     attr: Attr;
