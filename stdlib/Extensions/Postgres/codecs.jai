@@ -1274,19 +1274,85 @@ encode_enum_array :: (value: Any) -> Param, string {
 
         if it append(*builder, ",");
 
-        append(*builder, "\"");
-
-        for label {
-            if it == #char "\"" || it == #char "\\" append(*builder, "\\");
-            print_to_builder(*builder, "%", slice(label, it_index, 1));
-        }
-
-        append(*builder, "\"");
+        append_array_text(*builder, label);
     }
 
     append(*builder, "}");
 
     return .{ data = builder_to_string(*builder) }, "";
+}
+
+// An argument for an array parameter of another type than `text[]`.
+encode_array_argument :: (value: Any) -> Param, string {
+    if is_string_list(value.type) return encode_string_array(value);
+
+    return encode_param(value);
+}
+
+// A list of strings (see `is_string_list`) as an array literal in text form, with no type, so the
+// server reads the elements as the type the statement wants: a binary `text[]` is only ever text.
+encode_string_array :: (value: Any) -> Param, string {
+    if is_nullable_info(value.type) {
+        members := (cast(*Type_Info_Struct) value.type).members;
+        list: Any;
+
+        for members {
+            at := value.value_pointer + it.offset_in_bytes;
+
+            if it.name == "null" && (cast(*bool) at).* return .{ null = true }, "";
+            if it.name == "value" list = .{ it.type, at };
+        }
+
+        return encode_string_array(list);
+    }
+
+    view := any_array_view(value);
+    element := (cast(*Type_Info_Array) value.type).element_type;
+    builder: String_Builder;
+    builder.allocator = temp;
+
+    append(*builder, "{");
+
+    for 0..view.count / element.runtime_size - 1 {
+        at := view.data + it * element.runtime_size;
+
+        if it append(*builder, ",");
+
+        text: string;
+
+        if is_nullable_info(element) {
+            item := (cast(*Nullable(string)) at).*;
+
+            if item.null {
+                append(*builder, "NULL");
+                continue;
+            }
+
+            text = item.value;
+        } else {
+            text = (cast(*string) at).*;
+        }
+
+        if contains_zero(text) return .{}, "a string parameter holds a zero byte, which Postgres text cannot store";
+
+        append_array_text(*builder, text);
+    }
+
+    append(*builder, "}");
+
+    return .{ data = builder_to_string(*builder) }, "";
+}
+
+// One element of an array literal, quoted.
+append_array_text :: (builder: *String_Builder, text: string) {
+    append(builder, "\"");
+
+    for text {
+        if it == #char "\"" || it == #char "\\" append(builder, "\\");
+        append(builder, it);
+    }
+
+    append(builder, "\"");
 }
 
 // The labels of an enum's members, in declaration order.

@@ -553,8 +553,14 @@ orm_is_nullable :: (T: Type) -> bool {
     return is_nullable_info(type_info(T));
 }
 
-// `select <every column of Target> from <its table> where "<column>" = any($1)`, or for a key on
-// several columns `where ("a", "b") in (select * from unnest($1, $2))`, one array per column.
+// The rows of `Target` whose `columns` are one of the keys given as one array per column, each row
+// with the place of its key (from 1) as `orm__key`:
+//
+//   select <every column>, orm_key.orm__key from <table> as orm_row
+//   join unnest($1 ::int8[]) with ordinality as orm_key(k0, orm__key) on orm_row."id" = orm_key.k0
+//
+// The server compares the keys, by the rules of the column's type, and says which one matched, so
+// nothing here has to compare them again.
 orm_load_sql :: (Target: Type, columns: string, keys: [] Type) -> string {
     table, problem := orm_table(Target);
 
@@ -567,43 +573,33 @@ orm_load_sql :: (Target: Type, columns: string, keys: [] Type) -> string {
     builder.allocator = temp;
 
     append(*builder, "select ");
+    for orm_columns(Target) print_to_builder(*builder, "orm_row.%, ", quote_identifier(it.name));
 
-    for orm_columns(Target) {
-        if it_index append(*builder, ", ");
-        append(*builder, quote_identifier(it.name));
-    }
-
-    print_to_builder(*builder, " from % where ", table);
+    print_to_builder(*builder, "orm_key.orm__key from % as orm_row join unnest(", table);
 
     names := split(columns, ",",, temp);
 
-    if names.count == 1 {
-        print_to_builder(*builder, "% = any(\%%)", quote_identifier(names[0]), orm_array_cast(keys[0]));
-        return builder_to_string(*builder);
-    }
-
-    append(*builder, "(");
-
     for names {
         if it_index append(*builder, ", ");
-        append(*builder, quote_identifier(it));
+
+        cast_to := parameter_cast(keys[it_index]);
+
+        // An array of no elements of the column's type gives that type to the parameter beside it.
+        if cast_to print_to_builder(*builder, "\% ::%[]", cast_to);
+        else print_to_builder(*builder, "array(select % from % limit 0) || \%", quote_identifier(it), table);
     }
 
-    append(*builder, ") in (select * from unnest(");
+    append(*builder, ") with ordinality as orm_key(");
+    for names print_to_builder(*builder, "k%, ", it_index);
 
-    for keys {
-        if it_index append(*builder, ", ");
-        print_to_builder(*builder, "\%%", orm_array_cast(it));
+    append(*builder, "orm__key) on ");
+
+    for names {
+        if it_index append(*builder, " and ");
+        print_to_builder(*builder, "orm_row.% = orm_key.k%", quote_identifier(it), it_index);
     }
-
-    append(*builder, "))");
 
     return builder_to_string(*builder);
-}
-
-orm_array_cast :: (Key: Type) -> string {
-    cast_to := parameter_cast(Key);
-    return ifx cast_to then tprint(" ::%[]", cast_to) else "";
 }
 
 // One part of a key on several columns, length-prefixed so parts cannot run together.
@@ -612,9 +608,10 @@ orm_key_part :: (builder: *String_Builder, value: $V) {
     print_to_builder(builder, "%:%;", text.count, text);
 }
 
-// The body of `load_many` and `load_one`: collect the keys, run one query, and hand each row to
-// the parents whose key it carries. A key on one column is that column's value; on several, a
-// string made of the parts. A parent or row with a null part has no key and matches nothing.
+// The body of `load_many` and `load_one`: collect the different keys, run one query, and hand each
+// row to the parents of the key the server matched it with. A key on one column is that column's
+// value; on several, a string made of the parts. A parent with a null part has no key and matches
+// nothing.
 // `project` is the `project_file` argument of the query (see `orm_project_argument`).
 orm_load_code :: (T: Type, name: string, kind: Orm_Relation_Kind, target: string, project: string) -> string {
     relation, problem := orm_relation(T, name);
@@ -664,28 +661,29 @@ orm_load_code :: (T: Type, name: string, kind: Orm_Relation_Kind, target: string
 
     append(*builder, "}\n");
 
-    // The same for a fetched row, through the related struct's columns (nullable or not).
-    append(*builder, "orm_child_key :: (row: Orm_Target) -> Orm_Key, bool {\n    key: Orm_Key;\n");
-
-    for relation.target_columns print_to_builder(*builder, "    #if orm_is_nullable(type_of(row.%1)) if row.%1.null return key, false;\n", it);
-
-    if single {
-        print_to_builder(*builder, "    #if orm_is_nullable(type_of(row.%1)) return row.%1.value, true; else return row.%1, true;\n", relation.target_columns[0]);
-    } else {
-        append(*builder, "    builder: String_Builder;\n    builder.allocator = temp;\n");
-        for relation.target_columns print_to_builder(*builder, "    #if orm_is_nullable(type_of(row.%1)) orm_key_part(*builder, row.%1.value); else orm_key_part(*builder, row.%1);\n", it);
-        append(*builder, "    return builder_to_string(*builder), true;\n");
-    }
-
-    append(*builder, "}\n");
-
     print_to_builder(*builder, "orm_loaded: %(Orm_Target);\n", ifx kind == .HAS_MANY then "Loaded_Many" else "Loaded_One");
 
     for relation.own_columns print_to_builder(*builder, "orm_keys_%1: [..] Orm_K%1;\norm_keys_%1.allocator = temp;\n", it_index);
 
-    // One array per key column, each parent with a whole key adding its parts.
-    append(*builder, "for parents {\n");
-    for relation.own_columns if own_nullable[it_index] print_to_builder(*builder, "    if it.%.null continue;\n", it);
+    // Each different key once, a part per array, and which of them each parent has (-1 for none).
+    append(*builder, #string DONE
+orm_key_at: Orm_Hash.Table(Orm_Key, s64);
+orm_key_at.allocator = temp;
+orm_parent_keys := NewArray(parents.count, s64,, temp);
+for parents {
+    orm_parent_keys[it_index] = -1;
+    key, has := orm_parent_key(it);
+    if !has continue;
+    known := Orm_Hash.table_find_pointer(*orm_key_at, key);
+    if known {
+        orm_parent_keys[it_index] = known.*;
+        continue;
+    }
+    orm_parent_keys[it_index] = orm_keys_0.count;
+    Orm_Hash.table_add(*orm_key_at, key, orm_keys_0.count);
+
+DONE);
+
     for relation.own_columns print_to_builder(*builder, "    array_add(*orm_keys_%1, it.%2%3);\n", it_index, it, ifx own_nullable[it_index] then ".value" else "");
 
     append(*builder, "}\n");
@@ -703,8 +701,14 @@ if orm_error.kind != .NONE {
     return orm_loaded, orm_error;
 }
 orm_found := NewArray(orm_rows.result.row_count, Orm_Target);
+orm_found_keys := NewArray(orm_found.count, s64,, temp);
 for * orm_found {
     orm_read_error := read_row(*orm_rows, it_index, it);
+    if orm_read_error.kind == .NONE {
+        orm_place: s64;
+        orm_place, orm_read_error = get(*orm_rows.result, it_index, orm_rows.result.columns.count - 1, s64);
+        orm_found_keys[it_index] = orm_place - 1;
+    }
     if orm_read_error.kind != .NONE {
         array_free(orm_found);
         free(*orm_rows);
@@ -717,63 +721,38 @@ DONE);
 
     if kind == .HAS_MANY {
         append(*builder, #string DONE
-// Parent key to its first index; parents sharing a key share their items.
-orm_parent: Orm_Hash.Table(Orm_Key, s64);
-orm_parent.allocator = temp;
-for parents {
-    key, has := orm_parent_key(it);
-    if has && !Orm_Hash.table_contains(*orm_parent, key) Orm_Hash.table_add(*orm_parent, key, it_index);
-}
-orm_counts := NewArray(parents.count, s64,, temp);
-for orm_found {
-    key, has := orm_child_key(it);
-    if !has continue;
-    index := Orm_Hash.table_find_pointer(*orm_parent, key);
-    if index orm_counts[index.*] += 1;
-}
-// Group the rows by parent in place, so each parent's items are one slice of `rows`.
-orm_starts := NewArray(parents.count, s64,, temp);
+orm_counts := NewArray(orm_keys_0.count, s64,, temp);
+for orm_found_keys orm_counts[it] += 1;
+// Group the rows by key in place, so the items of each are one slice of `rows`; parents sharing a
+// key share their items.
+orm_starts := NewArray(orm_counts.count, s64,, temp);
 orm_next := 0;
 for orm_counts {
     orm_starts[it_index] = orm_next;
     orm_next += it;
 }
-orm_grouped := NewArray(orm_next, Orm_Target);
+orm_grouped := NewArray(orm_found.count, Orm_Target);
 orm_fill := array_copy(orm_starts,, temp);
 for orm_found {
-    key, has := orm_child_key(it);
-    if !has continue;
-    index := Orm_Hash.table_find_pointer(*orm_parent, key);
-    if !index continue;
-    orm_grouped[orm_fill[index.*]] = it;
-    orm_fill[index.*] += 1;
+    key := orm_found_keys[it_index];
+    orm_grouped[orm_fill[key]] = it;
+    orm_fill[key] += 1;
 }
 array_free(orm_found);
 orm_loaded.rows = orm_grouped;
 orm_loaded.items = NewArray(parents.count, [] Orm_Target);
-for parents {
-    key, has := orm_parent_key(it);
-    if !has continue;
-    index := Orm_Hash.table_find_pointer(*orm_parent, key);
-    orm_loaded.items[it_index] = array_view(orm_grouped, orm_starts[index.*], orm_counts[index.*]);
-}
+for orm_parent_keys if it >= 0 orm_loaded.items[it_index] = array_view(orm_grouped, orm_starts[it], orm_counts[it]);
 return orm_loaded, .{};
 DONE);
     } else {
         append(*builder, #string DONE
-orm_found_at: Orm_Hash.Table(Orm_Key, s64);
-orm_found_at.allocator = temp;
-for orm_found {
-    key, has := orm_child_key(it);
-    if has Orm_Hash.table_set(*orm_found_at, key, it_index);
-}
+orm_row_of := NewArray(orm_keys_0.count, *Orm_Target,, temp);
+for * orm_found orm_row_of[orm_found_keys[it_index]] = it;
 orm_loaded.items = NewArray(parents.count, Nullable(Orm_Target));
-for parents {
-    orm_loaded.items[it_index].null = true;
-    key, has := orm_parent_key(it);
-    if !has continue;
-    index := Orm_Hash.table_find_pointer(*orm_found_at, key);
-    if index orm_loaded.items[it_index] = .{ value = orm_found[index.*] };
+for orm_parent_keys {
+    row := ifx it >= 0 then orm_row_of[it] else null;
+    if row orm_loaded.items[it_index].value = row.*;
+    else orm_loaded.items[it_index].null = true;
 }
 return orm_loaded, .{};
 DONE);
@@ -796,14 +775,16 @@ orm_hole :: (sql: *Orm_Sql, text: string, wrap := "", in_module := false) {
     append(*sql.builder, "% ");
 
     // `%` alone takes the type Postgres infers; with the argument's Jai type known, cast to it so
-    // an s64 compares with an int4 column.
+    // an s64 compares with an int4 column. (`parameter_cast` leaves some types to the server.)
     if index < sql.parameter_types.count {
         cast_to := parameter_cast(sql.parameter_types[index]);
         if cast_to print_to_builder(*sql.builder, "::% ", cast_to);
     }
 }
 
-// The Postgres type a parameter of type `T` is sent as, or "" to let the server infer it.
+// The Postgres type a parameter of type `T` is sent as, or "" to let the server infer it. A string is
+// inferred: it stands for a value of any type written as text, and calling it `text` would compare a
+// `citext` column by the rules of `text`.
 parameter_cast :: (T: Type) -> string {
     info := type_info(T);
 
@@ -811,7 +792,6 @@ parameter_cast :: (T: Type) -> string {
 
     if info.type == {
         case .BOOL; return "bool";
-        case .STRING; return "text";
         case .FLOAT; return ifx info.runtime_size == 4 then "float4" else "float8";
 
         case .INTEGER;
@@ -2611,7 +2591,7 @@ EVERY_ROW :: #code true;
 // Not run: it needs a PostgreSQL server.
 Loaded_Many :: struct(Item: Type) {
     items: [][] Item;
-    // Every item once; `items` are views into it.
+    // The items of every different key; `items` are views into it.
     rows: [] Item;
     result: Result;
 }

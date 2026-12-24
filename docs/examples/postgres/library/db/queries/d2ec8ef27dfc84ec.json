@@ -1,18 +1,19 @@
 {
   "format": 1,
-  "id": "39417b242b7d3624b0bc4099340007804fb6481f38191c2f58485d1b15a5d6a0",
-  "sql": "select \"id\", \"book_id\", \"member_id\", \"due\", \"returned\" from \"public\".\"loans\" where \"member_id\" = any($1 ::int8[])",
+  "id": "d2ec8ef27dfc84ec96bba2f91183f857c00e537f59132e19c7f0ddd345dc3635",
+  "sql": "select \"id\", \"book_id\", \"member_id\", \"due\", \"returned\" from \"public\".\"loans\" where ((select \"name\" from \"public\".\"members\" as orm_r0 where orm_r0.\"id\" = \"public\".\"loans\".\"member_id\") = $1 )",
   "schema_hash": "9aee4187dc19f18352621fbb3658a30267e41fd6015298fbb6d09936d892ab84",
   "server_major": 16,
   "search_path": "",
   "deps": {
-    "r:public.loans": "ceefc5e64c23cec25fb580679bcec6afc9fb2901a873439a951b4e4314deb963"
+    "r:public.loans": "ceefc5e64c23cec25fb580679bcec6afc9fb2901a873439a951b4e4314deb963",
+    "r:public.members": "da53999ff773160e6e22878fa7aede9d81ec1a5eae8abf27853ca06cfc296f63"
   },
   "deps_complete": true,
   "params": [
     {
-      "type": "bigint[]",
-      "base": "int8[]"
+      "type": "text",
+      "base": "text"
     }
   ],
   "columns": [

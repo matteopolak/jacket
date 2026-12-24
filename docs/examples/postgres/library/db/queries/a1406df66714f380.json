@@ -1,19 +1,18 @@
 {
   "format": 1,
-  "id": "abd8d095e375d40395e8eb6e916181b18637414b7e78ca53f029d0fa796051d0",
-  "sql": "select \"id\", \"book_id\", \"member_id\", \"due\", \"returned\" from \"public\".\"loans\" where ((select \"name\" from \"public\".\"members\" as orm_r0 where orm_r0.\"id\" = \"public\".\"loans\".\"member_id\") = $1 ::text )",
+  "id": "a1406df66714f3808df290c680bc01ac660a67c4bdf38e5f184b0deb1287c592",
+  "sql": "select orm_row.\"id\", orm_row.\"book_id\", orm_row.\"member_id\", orm_row.\"due\", orm_row.\"returned\", orm_key.orm__key from \"public\".\"loans\" as orm_row join unnest($1 ::int8[]) with ordinality as orm_key(k0, orm__key) on orm_row.\"member_id\" = orm_key.k0",
   "schema_hash": "9aee4187dc19f18352621fbb3658a30267e41fd6015298fbb6d09936d892ab84",
   "server_major": 16,
   "search_path": "",
   "deps": {
-    "r:public.loans": "ceefc5e64c23cec25fb580679bcec6afc9fb2901a873439a951b4e4314deb963",
-    "r:public.members": "da53999ff773160e6e22878fa7aede9d81ec1a5eae8abf27853ca06cfc296f63"
+    "r:public.loans": "ceefc5e64c23cec25fb580679bcec6afc9fb2901a873439a951b4e4314deb963"
   },
   "deps_complete": true,
   "params": [
     {
-      "type": "text",
-      "base": "text"
+      "type": "bigint[]",
+      "base": "int8[]"
     }
   ],
   "columns": [
@@ -51,6 +50,12 @@
       "base": "date",
       "nullable": true,
       "origin": "public.loans.returned"
+    },
+    {
+      "name": "orm__key",
+      "type": "bigint",
+      "base": "int8",
+      "nullable": true
     }
   ]
 }

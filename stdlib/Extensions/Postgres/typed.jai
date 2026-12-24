@@ -254,7 +254,7 @@ for_expansion :: (rows: *Rows($T), body: Code, flags: For_Flags) #expand {
 // - call: the code of the call, which lets the query text be checked while compiling. Leave the default.
 query :: (db: $D, $sql: string, args: ..Any, plan := Plan.AUTO, json := Json_Options.{}, $call := #caller_code) -> Rows(#run row_type(sql, call, 1, #insert,scope(call) #run row_table_type(sql, call, 1, #insert,scope(call) #run row_table_exists(sql, call, 1)), Row(#run row_shape(sql, call, 1)))), Pg_Error #expand {
     #run check_statement(sql, call, 1, true);
-    #insert #run arguments_code(call, 1);
+    #insert #run arguments_code(sql, call, 1);
 
     rows: Rows(#run row_type(sql, call, 1, #insert,scope(call) #run row_table_type(sql, call, 1, #insert,scope(call) #run row_table_exists(sql, call, 1)), Row(#run row_shape(sql, call, 1))));
     error: Pg_Error;
@@ -274,7 +274,7 @@ query :: (db: $D, $sql: string, args: ..Any, plan := Plan.AUTO, json := Json_Opt
 // - call: the code of the call, which lets the query text be checked while compiling. Leave the default.
 query_one :: (db: $D, $sql: string, args: ..Any, plan := Plan.AUTO, json := Json_Options.{}, $call := #caller_code) -> #run row_type(sql, call, 1, #insert,scope(call) #run row_table_type(sql, call, 1, #insert,scope(call) #run row_table_exists(sql, call, 1)), Row(#run row_shape(sql, call, 1))), Pg_Error #expand {
     #run check_statement(sql, call, 1, true);
-    #insert #run arguments_code(call, 1);
+    #insert #run arguments_code(sql, call, 1);
 
     value: #run row_type(sql, call, 1, #insert,scope(call) #run row_table_type(sql, call, 1, #insert,scope(call) #run row_table_exists(sql, call, 1)), Row(#run row_shape(sql, call, 1)));
     result, error := run_statement(db, #run rewritten_sql(sql, call, 1), #run binary_results(sql, call, 1), params, argument_error, plan, json, #run expected_columns(sql, call, 1));
@@ -307,7 +307,7 @@ query_one :: (db: $D, $sql: string, args: ..Any, plan := Plan.AUTO, json := Json
 // - call: the code of the call, which lets the query text be checked while compiling. Leave the default.
 query_opt :: (db: $D, $sql: string, args: ..Any, plan := Plan.AUTO, json := Json_Options.{}, $call := #caller_code) -> #run row_type(sql, call, 1, #insert,scope(call) #run row_table_type(sql, call, 1, #insert,scope(call) #run row_table_exists(sql, call, 1)), Row(#run row_shape(sql, call, 1))), bool, Pg_Error #expand {
     #run check_statement(sql, call, 1, true);
-    #insert #run arguments_code(call, 1);
+    #insert #run arguments_code(sql, call, 1);
 
     value: #run row_type(sql, call, 1, #insert,scope(call) #run row_table_type(sql, call, 1, #insert,scope(call) #run row_table_exists(sql, call, 1)), Row(#run row_shape(sql, call, 1)));
     result, error := run_statement(db, #run rewritten_sql(sql, call, 1), #run binary_results(sql, call, 1), params, argument_error, plan, json, #run expected_columns(sql, call, 1));
@@ -340,7 +340,7 @@ query_opt :: (db: $D, $sql: string, args: ..Any, plan := Plan.AUTO, json := Json
 // - call: the code of the call, which lets the query text be checked while compiling. Leave the default.
 execute :: (db: $D, $sql: string, args: ..Any, plan := Plan.AUTO, json := Json_Options.{}, $project_file := "", $call := #caller_code) -> s64, Pg_Error #expand {
     #run check_statement(sql, call, 1, false, project_file);
-    #insert #run arguments_code(call, 1);
+    #insert #run arguments_code(sql, call, 1, project_file);
 
     result, error := run_statement(db, #run rewritten_sql(sql, call, 1, project_file), #run binary_results(sql, call, 1, project_file), params, argument_error, plan, json, #run expected_columns(sql, call, 1, project_file));
     if error.kind != .NONE return 0, error;
@@ -372,7 +372,7 @@ execute :: (db: $D, $sql: string, args: ..Any, plan := Plan.AUTO, json := Json_O
 // Not run: it needs a PostgreSQL server.
 queue :: (p: *Pipeline, $sql: string, args: ..Any, $call := #caller_code) -> Pending(Rows(#run row_type(sql, call, 1, #insert,scope(call) #run row_table_type(sql, call, 1, #insert,scope(call) #run row_table_exists(sql, call, 1)), Row(#run row_shape(sql, call, 1))))), Pg_Error #expand {
     #run check_statement(sql, call, 1, true);
-    #insert #run arguments_code(call, 1);
+    #insert #run arguments_code(sql, call, 1);
 
     pending: Pending(Rows(#run row_type(sql, call, 1, #insert,scope(call) #run row_table_type(sql, call, 1, #insert,scope(call) #run row_table_exists(sql, call, 1)), Row(#run row_shape(sql, call, 1)))));
     pending.serial = p.queued;
@@ -389,7 +389,7 @@ queue :: (p: *Pipeline, $sql: string, args: ..Any, $call := #caller_code) -> Pen
 // - call: the code of the call, which lets the query text be checked while compiling. Leave the default.
 queue_execute :: (p: *Pipeline, $sql: string, args: ..Any, $call := #caller_code) -> Pending(s64), Pg_Error #expand {
     #run check_statement(sql, call, 1, false);
-    #insert #run arguments_code(call, 1);
+    #insert #run arguments_code(sql, call, 1);
 
     pending: Pending(s64);
     pending.serial = p.queued;
@@ -422,7 +422,7 @@ queue_execute :: (p: *Pipeline, $sql: string, args: ..Any, $call := #caller_code
 // Not run: it needs a PostgreSQL server.
 stream :: (c: *Connection, error: *Pg_Error, $sql: string, args: ..Any, batch := 1000, $call := #caller_code) -> Row_Stream(#run row_type(sql, call, 2, #insert,scope(call) #run row_table_type(sql, call, 2, #insert,scope(call) #run row_table_exists(sql, call, 2)), Row(#run row_shape(sql, call, 2)))) #expand {
     #run check_statement(sql, call, 2, true);
-    #insert #run arguments_code(call, 2);
+    #insert #run arguments_code(sql, call, 2);
 
     meta :: #run binary_results(sql, call, 2);
     out: Row_Stream(#run row_type(sql, call, 2, #insert,scope(call) #run row_table_type(sql, call, 2, #insert,scope(call) #run row_table_exists(sql, call, 2)), Row(#run row_shape(sql, call, 2))));
@@ -499,7 +499,7 @@ for_expansion :: (stream: *Row_Stream($T), body: Code, flags: For_Flags) #expand
 // - call: the code of the call, which lets the query text be checked while compiling. Leave the default.
 query_scalar :: (db: $D, $sql: string, args: ..Any, plan := Plan.AUTO, json := Json_Options.{}, $call := #caller_code) -> type_of(Scalar(#run scalar_type(sql, call, 1)).value), Pg_Error #expand {
     #run check_statement(sql, call, 1, true);
-    #insert #run arguments_code(call, 1);
+    #insert #run arguments_code(sql, call, 1);
 
     value: type_of(Scalar(#run scalar_type(sql, call, 1)).value);
     result, error := run_statement(db, #run rewritten_sql(sql, call, 1), #run binary_results(sql, call, 1), params, argument_error, plan, json, #run expected_columns(sql, call, 1));
@@ -535,7 +535,7 @@ query_scalar :: (db: $D, $sql: string, args: ..Any, plan := Plan.AUTO, json := J
 // - call: the code of the call, which lets the query text be checked while compiling. Leave the default.
 query_as :: ($T: Type, db: $D, $sql: string, args: ..Any, plan := Plan.AUTO, json := Json_Options.{}, $project_file := "", $call := #caller_code) -> Rows(T), Pg_Error #expand {
     #run check_statement_as(T, sql, call, 2, project_file);
-    #insert #run arguments_code(call, 2);
+    #insert #run arguments_code(sql, call, 2, project_file);
 
     rows: Rows(T);
     error: Pg_Error;

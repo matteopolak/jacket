@@ -169,6 +169,7 @@ expect_ok "$work/identity_test" "row type identity"
 
 # 8. The ORM: select, insert, update and delete through table structs.
 cp -R "$here/../orm" "$work/orm"
+admin -d "$database" -f "$here/../orm/citext.sql" > /dev/null
 "$jaic" "$work/orm/main.jai" -exe "$work/orm_test" || fail "build orm"
 expect_ok "$work/orm_test" "orm"
 # Pg.each fetched only what its loop body reads.

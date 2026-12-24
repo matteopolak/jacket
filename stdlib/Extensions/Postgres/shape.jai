@@ -240,8 +240,9 @@ argument_type :: (call: Code, sql_index: s64, index: s64) -> Type {
 
 // The statements that turn the arguments of a typed macro (`args`, boxed by the call) into
 // `params` and `argument_error`. Each argument whose type has an encoder is sent by it, chosen
-// here from the type at the call; an argument list spread from an array is encoded as it comes.
-arguments_code :: (call: Code, sql_index: s64) -> string {
+// here from the type at the call; an argument list spread from an array is encoded as it comes. A
+// list of strings for an array of another type than `text` goes as the text of an array.
+arguments_code :: (sql: string, call: Code, sql_index: s64, project_file := "") -> string {
     call_node := call_of(call);
     first := sql_index + 1;
     builder: String_Builder;
@@ -256,6 +257,7 @@ arguments_code :: (call: Code, sql_index: s64) -> string {
     }
 
     values := value_arguments(call_node, first);
+    parameters := prepare_query(sql, call, sql_index, project_file).entry.params;
 
     if !values.count return builder_to_string(*builder);
 
@@ -263,10 +265,13 @@ arguments_code :: (call: Code, sql_index: s64) -> string {
 
     for node: values {
         typed := node.type && has_typed_encoder(node.type);
+        // The type of an argument the ORM inserts is not known yet: `encode_array_argument` looks.
+        as_text := (!node.type || is_string_list(node.type)) && it_index < parameters.count && ends_with(parameters[it_index].base, "[]") && parameters[it_index].base != "text[]";
 
         print_to_builder(*builder, "if argument_error.kind == .NONE {\nargument_buffer[%], argument_why = ", it_index);
 
-        if typed print_to_builder(*builder, "argument_param(args[%], #run argument_type(call, %, %));\n", it_index, sql_index, it_index);
+        if as_text print_to_builder(*builder, "encode_array_argument(args[%]);\n", it_index);
+        else if typed print_to_builder(*builder, "argument_param(args[%], #run argument_type(call, %, %));\n", it_index, sql_index, it_index);
         else print_to_builder(*builder, "encode_param(args[%]);\n", it_index);
 
         append(*builder, "if argument_why argument_error = make_error(.USAGE, \"parameter $%: %\", ");
@@ -274,6 +279,17 @@ arguments_code :: (call: Code, sql_index: s64) -> string {
     }
 
     return builder_to_string(*builder);
+}
+
+// `[] string`, with `Nullable` around the elements, the array or both.
+is_string_list :: (info: *Type_Info) -> bool {
+    if is_nullable_info(info) info = nullable_value_type(info);
+    if info.type != .ARRAY return false;
+
+    element := (cast(*Type_Info_Array) info).element_type;
+    if is_nullable_info(element) element = nullable_value_type(element);
+
+    return element.type == .STRING;
 }
 
 check_arguments :: (prepared: *Prepared, first: s64) {

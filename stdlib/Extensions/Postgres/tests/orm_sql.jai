@@ -19,6 +19,8 @@ main :: () {
     test_number_literals();
     test_order_by_pruned();
     test_fragments();
+    test_parameter_types();
+    test_load_sql();
     print("ok\n");
 }
 
@@ -97,6 +99,26 @@ test_fragments :: () {
     };
 
     assert(contains(PROBLEM, "quoted"), PROBLEM);
+}
+
+// A number is cast to its own type, so an s64 compares with an int4 column. A string takes the type
+// the server infers, so it compares with a citext column by citext's rules.
+test_parameter_types :: () {
+    expect_sql(where_sql(#code it.id == n, .[s64]), "(\"id\" = % ::int8 )");
+    expect_sql(where_sql(#code it.email == name, .[string]), "(\"email\" = % )");
+    expect_sql(where_sql(#code it.email == name, .[Nullable(string)]), "(\"email\" = % )");
+    expect_sql(where_sql(#code Pg.in(it.email, names), .[[] string]), "(\"email\" = any(% ))");
+    expect_sql(where_sql(#code Pg.in(it.id, ids), .[[] s64]), "(\"id\" = any(% ::int8[] ))");
+}
+
+// The server finds which key each related row has; a list of strings is given the column's type.
+test_load_sql :: () {
+    ONE :: #run orm_load_sql(Account, "id", .[s64]);
+    TWO :: #run orm_load_sql(Account, "email,id", .[string, s32]);
+    COLUMNS :: "select orm_row.\"id\", orm_row.\"email\", orm_row.\"ratio\", orm_row.\"settings\", orm_key.orm__key from \"public\".\"accounts\" as orm_row join unnest(";
+
+    expect_sql(ONE, tprint("%% ::int8[]) with ordinality as orm_key(k0, orm__key) on orm_row.\"id\" = orm_key.k0", COLUMNS, "%"));
+    expect_sql(TWO, tprint("%array(select \"email\" from \"public\".\"accounts\" limit 0) || %, % ::int4[]) with ordinality as orm_key(k0, k1, orm__key) on orm_row.\"email\" = orm_key.k0 and orm_row.\"id\" = orm_key.k1", COLUMNS, "%", "%"));
 }
 
 //= stdout

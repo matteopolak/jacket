@@ -30,6 +30,7 @@ main :: () {
         test_select(db);
         test_json_and_sql(db);
         test_relations(db);
+        test_case_insensitive(db);
         test_writes(db);
         test_json_maybe(db);
         test_copy(db);
@@ -227,6 +228,71 @@ test_relations :: (db: *Pg.Connection) {
     Pg.free(*on_team);
     Pg.free(*team_rows);
     Pg.free(*members);
+}
+
+// A string parameter takes the type of the column it meets, so `citext` compares as `citext`: in a
+// filter, in a list, and as the key of a relation.
+test_case_insensitive :: (db: *Pg.Connection) {
+    name := "GENERAL";
+    channels, error := Pg.select(db, Channel, where = #code it.name == name);
+
+    check(error.kind == .NONE && channels.result.row_count == 1, tprint("citext == a string: % rows, %", channels.result.row_count, Pg.error_text(error)));
+    Pg.free(*channels);
+
+    names := string.["GENERAL", "RANDOM", "a \"quoted\\ name"];
+
+    channels, error = Pg.select(db, Channel, where = #code Pg.in(it.name, names), order_by = #code it.name);
+    all_channels := Pg.fetch_all(*channels);
+
+    check(error.kind == .NONE && all_channels.count == 2, tprint("citext in strings: % rows, %", all_channels.count, Pg.error_text(error)));
+    Pg.free(*channels);
+
+    counted, count_error := Pg.query_scalar(db, "select count(*) from channels where name = any(%)", names);
+
+    check(count_error.kind == .NONE && counted == 2, tprint("Pg.query with a list for citext: %, %", counted, Pg.error_text(count_error)));
+
+    labels := string.["news"];
+    messages:, error = Pg.select(db, Message, where = #code it.labels == labels);
+
+    check(error.kind == .NONE && messages.result.row_count == 1, tprint("citext[] == strings: % rows, %", messages.result.row_count, Pg.error_text(error)));
+    Pg.free(*messages);
+
+    messages, error = Pg.select(db, Message, order_by = #code it.id);
+    all_messages := Pg.fetch_all(*messages);
+
+    Pg.free(*messages);
+    check(error.kind == .NONE && all_messages.count == 3, Pg.error_text(error));
+
+    sources:, error = Pg.load_one(db, all_messages, "source");
+
+    check(error.kind == .NONE && sources.items.count == 3, Pg.error_text(error));
+    for sources.items check(!it.null && it.value.name == (ifx it_index < 2 then "General" else "random"), tprint("the channel of message %: %", it_index, it));
+
+    Pg.free(*sources);
+
+    lists:, error = Pg.load_many(db, all_channels, "messages");
+
+    check(error.kind == .NONE && lists.items.count == 2 && lists.items[0].count == 2 && lists.items[1].count == 1, tprint("messages of each channel: %, %", lists.items, Pg.error_text(error)));
+    Pg.free(*lists);
+
+    // The same through a key on two columns.
+    awards:, error = Pg.select(db, Award, order_by = #code it.id);
+    all_awards := Pg.fetch_all(*awards);
+
+    Pg.free(*awards);
+    badges:, error = Pg.load_one(db, all_awards, "badge");
+
+    check(error.kind == .NONE && badges.items.count == 3 && badges.items[0].value.title == "gold" && badges.items[1].value.title == "gold" && badges.items[2].value.title == "tin", tprint("badges by two columns: %, %", badges.items, Pg.error_text(error)));
+    Pg.free(*badges);
+
+    // A column of a type with no Jai type of its own takes a string too.
+    host := Pg.some("10.0.0.1");
+    changed:, error = Pg.update(db, Message, set = #code it.host = host, where = #code it.channel == name);
+
+    check(error.kind == .NONE && changed == 2, tprint("inet = a string: %, %", changed, Pg.error_text(error)));
+    sent:, error = Pg.insert(db, Message.{ channel = "random", host = host });
+
+    check(error.kind == .NONE && sent.host.value == "10.0.0.1", Pg.error_text(error));
 }
 
 test_writes :: (db: *Pg.Connection) {

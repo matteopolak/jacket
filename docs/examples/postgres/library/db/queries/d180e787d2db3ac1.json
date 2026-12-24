@@ -1,7 +1,7 @@
 {
   "format": 1,
-  "id": "bd2f6aca2f1df0a434a838c3ccaf37ecb3b3ce26a9c64ee23b97e6355fbd3707",
-  "sql": "select \"id\", \"title\", \"author\", \"format\", \"subtitle\", \"details\" from \"public\".\"books\" where \"id\" = any($1 ::int8[])",
+  "id": "d180e787d2db3ac1303e59af4610c564c53ccd8b9538db259ddff6b2dc26f994",
+  "sql": "select orm_row.\"id\", orm_row.\"title\", orm_row.\"author\", orm_row.\"format\", orm_row.\"subtitle\", orm_row.\"details\", orm_key.orm__key from \"public\".\"books\" as orm_row join unnest($1 ::int8[]) with ordinality as orm_key(k0, orm__key) on orm_row.\"id\" = orm_key.k0",
   "schema_hash": "9aee4187dc19f18352621fbb3658a30267e41fd6015298fbb6d09936d892ab84",
   "server_major": 16,
   "search_path": "",
@@ -58,6 +58,12 @@
       "base": "jsonb",
       "nullable": true,
       "origin": "public.books.details"
+    },
+    {
+      "name": "orm__key",
+      "type": "bigint",
+      "base": "int8",
+      "nullable": true
     }
   ]
 }
