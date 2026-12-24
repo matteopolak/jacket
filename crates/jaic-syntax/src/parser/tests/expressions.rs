@@ -708,3 +708,16 @@ fn an_unclosed_bracket_with_commas_is_a_literal() {
         assert!(error.message.contains(message), "{src}: {}", error.message);
     }
 }
+
+#[test]
+fn an_else_without_an_if_says_so() {
+    for src in ["if a { else {} }", "if a {} ; else x();"] {
+        let error = parse_file(FileId(0), &format!("f :: () {{ {src} }}")).unwrap_err();
+
+        assert!(
+            error.message.contains("`else` without an `if`"),
+            "{src}: {}",
+            error.message
+        );
+    }
+}

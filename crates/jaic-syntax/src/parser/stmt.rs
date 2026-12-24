@@ -217,6 +217,15 @@ impl Parser<'_> {
             Some(Keyword::Case) => {
                 Err(self.error(Code::ParseCaseOutsideSwitch, "`case` outside of a switch"))
             }
+            // A declaration or use of `else` is reported as the keyword it is, further on.
+            None if self.at_kw("else")
+                && matches!(
+                    self.tok_at(1),
+                    Tok::Ident(_) | Tok::Directive(_) | Tok::Punct(P::LBrace)
+                ) =>
+            {
+                Err(self.error(Code::ParseExpectedToken, "`else` without an `if`"))
+            }
             None => self.parse_terminated_simple(),
         }
     }
