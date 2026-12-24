@@ -95,4 +95,31 @@ impl Compiler {
             .facts()
             .is_some_and(|facts| facts.ran_procs.contains(&id))
     }
+
+    /// Whether compile-time code may have been given a line or column of `file` at or after byte
+    /// `from`: an edit that moves them leaves what that code made stale. A place counts when a
+    /// procedure around it ran at compile time, or when none is around it (a top-level `#run`).
+    pub fn ide_location_read_from(&self, file: crate::source::FileId, from: u32) -> bool {
+        if self.ct.executions == 0 {
+            return false;
+        }
+
+        self.ct
+            .located
+            .iter()
+            .filter(|s| s.file == file && s.start >= from)
+            .any(|s| {
+                let mut around = self
+                    .pr
+                    .ids()
+                    .filter(|&id| {
+                        let p = self.proc(id).span;
+
+                        p.file == file && p.start <= s.start && s.end <= p.end
+                    })
+                    .peekable();
+
+                around.peek().is_none() || around.any(|id| self.ide_ran_at_compile_time(id))
+            })
+    }
 }

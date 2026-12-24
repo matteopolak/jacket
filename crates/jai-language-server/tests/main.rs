@@ -390,6 +390,8 @@ mod text_work;
 mod token_splice;
 #[path = "trait_this_hang.rs"]
 mod trait_this_hang;
+#[path = "trivia_edits.rs"]
+mod trivia_edits;
 #[path = "type_hierarchy.rs"]
 mod type_hierarchy;
 #[path = "../examples/support/typing_files.rs"]

@@ -627,6 +627,20 @@ impl Compiler {
             return Err(RebaseRefused::Lost);
         }
 
+        self.ct.located = std::mem::take(&mut self.ct.located)
+            .into_iter()
+            .filter_map(|span| {
+                if !rebase.is_of(span.file) {
+                    return Some(span);
+                }
+
+                Some(Span {
+                    file,
+                    start: to_doc(span.file, span.start)?,
+                    end: to_doc(span.file, span.end)?,
+                })
+            })
+            .collect();
         self.relabel_rebase_runs(&|f| rebase.is_of(f), file);
 
         self.src.sources.replace_text(file, text);
@@ -786,6 +800,11 @@ impl Compiler {
             for (_, site) in &mut scope.using_sites {
                 r.span(site);
             }
+        }
+
+        // Where each `#insert`ed text was written.
+        for site in self.src.insert_sites.values_mut() {
+            r.span(site);
         }
 
         rekey_set(&mut self.pr.interpolated, r);
