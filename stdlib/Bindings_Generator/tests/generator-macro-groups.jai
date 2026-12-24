@@ -30,6 +30,7 @@ main :: () {
     assert(contains(text, "MODE :: enum u32 {"), "a count is an enum");
     assert(contains(text, "NET :: enum u32 {"), "macros kept with their unsigned type still form a group");
     assert(contains(text, "CLASSB :: cast(u32) (0xffff0000);"), "a value kept with its type is a member");
+    assert(contains(text, "TURN :: enum_flags u32 {"), "a shift by a sum is one bit");
     assert(!contains(text, "LONE :: enum"), "a lone macro forms no enum");
     assert(!contains(text, "TWO :: enum"), "two macros form no enum");
     assert(contains(text, "\nNO_DATA :: "), "a macro under a negating prefix stays a constant");

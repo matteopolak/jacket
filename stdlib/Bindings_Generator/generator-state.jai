@@ -23,8 +23,11 @@ Generator :: struct {
     extra_infos: H.Table(*Struct, Struct_Extra_Info);
     macros_converted_to_enum_values: H.Table(string, *Enum);
     filenames: H.Table(CXFile, string); // Lowercased, for locations.
+    apple_sdk_files: H.Table(CXFile, bool); // Whether a file is inside an Apple SDK.
     include_guards: H.Table(CXFile, string); // The macro that guards each file; empty for an unguarded one.
     position_macros: [..] string; // The macros that read the place they are used at, so no declaration has their value.
+    objc_class_names: [..] string; // The classes the headers look up in the Objective-C runtime.
+    objc_class_names_read: bool;
 
     // Macros and other declarations that need a second pass.
     enum_macros: [..] *Enum;
@@ -37,7 +40,7 @@ Generator :: struct {
     pending_bitfields: [..] *Bitfield;
     unique_objc_selectors: [..] string;
     com_uuids: [..] ComUuid;
-    function_macros: [..] Function_Macro; // With `bind_function_like_macros`, written by `binding_function_macros`.
+    function_macros: [..] Function_Macro; // With `bind_function_like_macros` and `bind_type_macros`, written by `binding_function_macros`.
 
     // The canonical types, shared by every declaration that uses them.
     type_def_void: *CType;
@@ -65,6 +68,8 @@ Generator :: struct {
     type_def_objc_id: *CType;
     type_def_objc_block_pointer: *CType;
     int128_was_referenced: bool;
+    int128_was_written: bool; // The output names a 128-bit integer, which `Basic` has.
+    limit_was_written: bool; // The output names the largest or smallest value of a type, which `Math` has.
     generated_printf_wrapper: bool; // The output needs `Basic` for a wrapper it wrote.
 
     // Printing state.
@@ -73,6 +78,7 @@ Generator :: struct {
     comment_max_width: s64; // Read from the formatter configuration the first time a comment is written.
     comment_enum: *Enum; // The enum whose value's comment is being written.
     comment_subject: string; // The C name of the declaration whose comment is being written, which the comment does not link to.
+    procedure_tables: *void; // The internal `Procedure_Tables` of this output, whose functions and flags a comment does not link to.
 
     counts: struct {
         functions: s64;

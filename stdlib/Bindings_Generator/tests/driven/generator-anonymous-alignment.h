@@ -1,9 +1,10 @@
-struct __attribute__((aligned(16))) Wide {
+struct Wide {
     union {
         struct {
-            long long first;
-            long long second;
+            int first;
+            int second;
         };
-        char bytes[16];
+        char bytes[8];
     };
+    _Alignas(16) long long last;
 };

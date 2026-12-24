@@ -1,5 +1,5 @@
 // test: only(.LINUX,.MACOS)
-// A record aligned to 16 whose first member is an anonymous union keeps that alignment: the union carries it.
+// A record whose first member is an anonymous union has its alignment from a later member: the union carries it.
 #import "Basic";
 #import "String";
 B :: #import "Bindings_Generator";

@@ -3,6 +3,13 @@
 #include <stdint.h>
 #include <stdlib.h>
 
+// Where the CPU can read a texture: only Apple's GPUs have shared ones.
+#if defined(__aarch64__)
+static const MTLStorageMode readable = MTLStorageModeShared;
+#else
+static const MTLStorageMode readable = MTLStorageModeManaged;
+#endif
+
 static id<MTLDevice> device;
 static id<MTLCommandQueue> queue;
 static id<MTLTexture> texture;
@@ -34,7 +41,7 @@ MTLRenderPassColorAttachmentDescriptor *binding_attachment_create(void) {
                                   height:8
                                mipmapped:YES];
   descriptor.usage = MTLTextureUsageRenderTarget;
-  descriptor.storageMode = MTLStorageModeShared;
+  descriptor.storageMode = readable;
   texture = [device newTextureWithDescriptor:descriptor];
   if (!texture)
     goto failure;
@@ -70,6 +77,13 @@ bool binding_attachment_finish(void) {
   if (!encoder)
     goto done;
   [encoder endEncoding];
+#if !defined(__aarch64__)
+  id<MTLBlitCommandEncoder> blit = [buffer blitCommandEncoder];
+  if (!blit)
+    goto done;
+  [blit synchronizeResource:texture];
+  [blit endEncoding];
+#endif
   [buffer commit];
   [buffer waitUntilCompleted];
   if (buffer.status != MTLCommandBufferStatusCompleted || buffer.error)

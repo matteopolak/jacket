@@ -4,6 +4,11 @@ struct DispatchFloatPair { float a, b; };
 struct DispatchEight { int a, b; };
 struct DispatchSixteen { long long a, b; };
 struct DispatchDoublePair { double a, b; };
+struct DispatchHuge { long long a, b, c, d, e, f; int g; };
+struct DispatchHugeSource {
+    virtual DispatchHuge huge(int value) { return {value, 0, 0, 0, 0, 0, 0}; }
+    virtual int take_huge(DispatchHuge value) { return static_cast<int>(value.a); }
+};
 struct DispatchBase {
     virtual int choose(int value) { return value + 10; }
     virtual int choose(float value) { return static_cast<int>(value) + 20; }

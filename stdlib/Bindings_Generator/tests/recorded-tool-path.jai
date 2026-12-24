@@ -21,14 +21,14 @@ main :: () {
 
     push_context {
         context.logger = capture;
-        path, recorded := BG.gp_configured_path(record, "tools/developer_checks/build_developer_bindings.py");
+        path, recorded := BG.gp_configured_path(record, "tools/developer_checks/build_generator_platform.py");
 
         assert(recorded && path == gone, "%", path);
     }
 
     assert(errors.count == 1, "%", errors);
     assert(contains(errors[0], "no longer exists"), "%", errors[0]);
-    assert(contains(errors[0], "PYTHONPATH=tools python3 tools/developer_checks/build_developer_bindings.py"), "%", errors[0]);
+    assert(contains(errors[0], "python3 tools/developer_checks/build_generator_platform.py"), "%", errors[0]);
     print("recorded tool path passed\n");
 }
 

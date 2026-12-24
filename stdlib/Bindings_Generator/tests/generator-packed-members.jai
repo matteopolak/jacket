@@ -20,6 +20,7 @@ main :: () {
     assert(contains(text, "a: u32 #align 1;"), "the first member");
     assert(contains(text, "b: u32 #align 1;"), "the second member");
     assert(contains(text, "#assert(align_of(packed) == 1);"), "the record is not aligned");
+    assert(contains(text, "value: s32 #align 1;") && contains(text, "rest: s16 #align 1;"), "members off their alignment in a record aligned further");
 }
 
 // Ours: generator output for packed members

@@ -31,21 +31,28 @@ release :: (original: B.Generate_Bindings_Options, normalized: B.Generate_Bindin
 
 main :: () {
     #if OS == .MACOS {
-        defaults: B.Generate_Bindings_Options;
-        native_defaults, defaults_ok := B.normalize_options(defaults);
+        // The SDK's library folder is looked for only when the options name a system library.
+        for system_libraries: 0..1 {
+            defaults: B.Generate_Bindings_Options;
 
-        defer release(defaults, native_defaults);
-        defer for path: native_defaults.system_include_paths free(path);
-        defer for path: native_defaults.system_library_search_paths free(path);
-        defer if native_defaults.extra_clang_arguments.count == 2 free(native_defaults.extra_clang_arguments[1]);
-        assert(defaults_ok && native_defaults.libraries.count == 0 && native_defaults.system_libraries.count == 0);
-        assert(native_defaults.system_include_paths.count > 0 && native_defaults.system_library_search_paths.count == 1);
-        for path: native_defaults.system_include_paths assert(FS.file_exists(path));
+            if system_libraries array_add(*defaults.system_libraries, B.Library.{ "libc", "c" });
 
-        assert(ends_with(native_defaults.system_library_search_paths[0], "/usr/lib") && FS.file_exists(native_defaults.system_library_search_paths[0]));
-        expected := ifx defaults.cpu == .ARM64 then "arm64-apple-darwin" else "x86_64-apple-darwin";
+            defer array_free(defaults.system_libraries);
+            native_defaults, defaults_ok := B.normalize_options(defaults);
 
-        assert(native_defaults.extra_clang_arguments.count == 2 && native_defaults.extra_clang_arguments[0] == "-target" && native_defaults.extra_clang_arguments[1] == expected);
+            defer release(defaults, native_defaults);
+            defer for path: native_defaults.system_include_paths free(path);
+            defer for path: native_defaults.system_library_search_paths free(path);
+            defer if native_defaults.extra_clang_arguments.count == 2 free(native_defaults.extra_clang_arguments[1]);
+            assert(defaults_ok && native_defaults.libraries.count == 0 && native_defaults.system_libraries.count == system_libraries);
+            assert(native_defaults.system_include_paths.count > 0 && native_defaults.system_library_search_paths.count == system_libraries);
+            for path: native_defaults.system_include_paths assert(FS.file_exists(path));
+            for path: native_defaults.system_library_search_paths assert(ends_with(path, "/usr/lib") && FS.file_exists(path));
+
+            expected := ifx defaults.cpu == .ARM64 then "arm64-apple-darwin" else "x86_64-apple-darwin";
+
+            assert(native_defaults.extra_clang_arguments.count == 2 && native_defaults.extra_clang_arguments[0] == "-target" && native_defaults.extra_clang_arguments[1] == expected);
+        }
     }
 
     // Explicit canonical native paths isolate option semantics from discovery.

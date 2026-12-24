@@ -1,7 +1,7 @@
 #define MODEL_BOUNDARY_VALUE 17
 #define MODEL_BOUNDARY_DEPENDENT (MODEL_BOUNDARY_VALUE + 1)
 int boundary_call();
-static int rejected_value = boundary_call();
+static int rejected_value = boundary_call() ? 7 : 0;
 typedef int AcceptedAfter;
 typedef int LoggerAccepted;
 namespace FilteredBoundary {

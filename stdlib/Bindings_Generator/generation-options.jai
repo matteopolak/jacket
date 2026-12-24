@@ -22,6 +22,8 @@ GENERATOR_DEFAULT_SYSTEM_INCLUDE_PATH :: "<default system include paths>";
 // them. `source_files` lists the headers. Options without source files produce output with no declarations,
 // which is not an error. `normalize_options` fills in the defaults that depend on the target, such as the
 // system include directories.
+//
+// A C function or function pointer declared with empty parentheses, as `int f();` is, is bound as taking no parameters.
 // Sources: [@gabrielmfern/forbear, build.jai:342], [@orangelightning219/jai-modules, assimp/generate.jai:31], [@lainlayer/xchatger, first.jai:26]
 Generate_Bindings_Options :: struct #type_info_none {
     os := TARGET_OS;
@@ -44,10 +46,37 @@ Generate_Bindings_Options :: struct #type_info_none {
     system_types_to_include: [..] string;
     log_ignored_system_declarations := false;
     flatten_namespaces: [..] string;
+    // C++ namespaces that stand for a C library, as {namespace, prefix}: the members of `MTL` are written at file scope
+    // under their C names, `MTLPixelFormat` for `MTL::PixelFormat`, with the values of its enums. A function or variable
+    // binds to the symbol of that name, and the C++ functions of the namespace's records, which the library does not
+    // have, are left out.
+    //
+    // ```jai,only(linux, macos, windows) no_run
+    // options: Generate_Bindings_Options;
+    // array_add(*options.namespace_prefixes, .["MTL", "MTL"]); // `namespace MTL { void Start(); }` is `MTLStart :: () #foreign lib;`
+    // ```
+    namespace_prefixes: [..][2] string;
+    // Reads C++ classes that wrap Objective-C objects, whose last base class is `objc_object`, as the Objective-C classes
+    // and protocols they stand for. A method that only sends a message is written as `objective_c` headers' methods are,
+    // named for its selector, and the class's other functions are left out and named in its comment. The headers name a
+    // selector with a variable set to `sel_registerName(...)`, and a class with one set to `objc_lookUpClass(...)`; a
+    // wrapper of a name they do not look up is a protocol, whose methods take any object.
+    //
+    // ```jai,only(linux, macos, windows) no_run
+    // options: Generate_Bindings_Options;
+    // options.objc_message_wrappers = true; // a method sending `setLabel:` is `setLabel :: (self: *Fence, label: *NSString)`
+    // ```
+    objc_message_wrappers := false;
+    // With `objc_message_wrappers`, the class an Objective-C class inherits from when its wrapper does not say, as {class,
+    // superclass}.
+    objc_superclasses: [..][2] string;
+    // Gives a packed record the alignment of its members when none of them moves and the size stays, for headers that pack
+    // a record only to restate one a C header declares without packing.
+    align_packed_records := false;
     default_namespace_flags: Declaration_Flags;
     strip_prefixes: [..] string;
     generate_enums_from_macros_with_prefixes: [..] string;
-    convert_macro_value_to_enum_callback: #type (decl: *Declaration) -> enum_name : string;
+    convert_macro_value_to_enum_callback: #type (decl: *Declaration) -> enum_name: string;
     strip_enum_prefixes := true;
     auto_detect_enum_prefixes := true;
     enum_prefix_delimiter := "_";
@@ -104,13 +133,22 @@ Generate_Bindings_Options :: struct #type_info_none {
     // a prefix that several typedefs stand for, and a run of macros after a typedef whose name does not mention them.
     log_unplaced_enums := true;
     // Writes a C enum as an `enum_flags` when its values are bits to combine: at least three single bits and no value
-    // that is not a combination of them.
+    // that is not a combination of them. Every `enum_flags` has an unsigned type of the size the compiler gave the enum,
+    // so flags are one type on every system, whether its compiler makes C enums signed or not.
     bit_enums_are_flags := false;
     move_struct_functions_to_global_scope := false;
     omit_global_declarations := false;
     strip_flags := Strip_Flags.FUNCTIONS_WITH_VALIST | .SYMBOLS_WITH_UNKNOWN_FOREIGN_LIBS;
     log_stripped_declarations := true;
     try_to_preserve_comments := true;
+    // Copies the comments of headers inside an Apple SDK, a folder that holds `SDKSettings.json`, as those of other
+    // headers are. They are Apple's text, so by default only the declarations of such a header are written.
+    //
+    // ```jai,only(linux, macos, windows) no_run
+    // options: Generate_Bindings_Options;
+    // options.keep_apple_sdk_comments = true; // for bindings that stay on this machine
+    // ```
+    keep_apple_sdk_comments := false;
     generate_library_declarations := true;
     generated_library_path_prefix := "";
     add_generator_command := true;
@@ -154,6 +192,8 @@ Generate_Bindings_Options :: struct #type_info_none {
     mimic_spacing_flags := Mimic_Spacing_Flags.ALL;
     get_func_args_for_printing: Get_Function_Arguments_For_Printing_Func = _default_get_func_args_for_printing;
     will_print_bindings: #type ();
+    // Called for each declaration before the output is written, to change it or to leave it out. A function-like macro or a
+    // macro that names a type comes as a `MACRO_DEFINITION` without an expression: it can only be left out.
     visitor: Declaration_Visitor;
     visitor_with_data: Declaration_Visitor_With_Data;
     visitor_data: *void;
@@ -182,19 +222,38 @@ Generate_Bindings_Options :: struct #type_info_none {
     // Writes a function-like macro as an `inline` procedure when its body gives the types of its parameters: a cast of
     // the parameter, a function or another such macro it is passed to, or a typed constant or such a macro's result it is
     // combined with. The result has the type the compiler gives a call, and a comparison is a `bool`. A macro whose types
-    // the body does not give is left out.
+    // the body does not give is left out. A comma expression runs each part and returns the last, and an assignment
+    // returns nothing. `log_unsupported` logs why a macro is left out.
     //
     // ```jai,only(linux, macos, windows) no_run
     // options: Generate_Bindings_Options;
     // options.bind_function_like_macros = true; // `#define MAJOR(v) ((unsigned) (v) >> 22)` is `MAJOR :: inline (v: u32) -> u32`
     // ```
     bind_function_like_macros := false;
+    // Writes a macro that is another name for a C type as a name for the Jai type.
+    //
+    // ```jai,only(linux, macos, windows) no_run
+    // options: Generate_Bindings_Options;
+    // options.bind_type_macros = true; // `Bool :: s32;` for `#define Bool int`
+    // ```
+    bind_type_macros := false;
     // The types of function-like macros whose body does not give them all, as Jai types. With `bind_function_like_macros`.
     function_like_macro_types: [..] Function_Like_Macro_Types;
     // A type written in place of a parameter type the body gives, as {inferred, written}: Xlib's macros cast the display
     // to `_XPrivDisplay`, and `.["_XPrivDisplay", "*Display"]` makes them take the `*Display` a program holds. The body
     // keeps the cast. With `bind_function_like_macros`.
     function_like_macro_parameter_types: [..][2] string;
+    // Writes the functions as members of structs, for a library whose functions a program looks up while it runs, as
+    // OpenGL's are. Each struct has a `bool` for each section of the headers it takes, to say whether the library has
+    // it, and a procedure pointer for each function in one. A section is `#ifndef NAME`, `#define NAME 1` and what
+    // follows until the `#endif`. A function outside the sections is a pointer too when the headers have a
+    // `PFN<NAME>PROC` type for it; the others are in every struct as foreign procedures, as every library has them.
+    //
+    // ```jai,only(linux, macos, windows) no_run
+    // options: Generate_Bindings_Options;
+    // array_add(*options.procedure_tables, .{ name = "GL_Core", sections = .["GL_VERSION_*", "GL_KHR_debug"] });
+    // ```
+    procedure_tables: [..] Procedure_Table;
     // The functions a header defines `static`, as `static inline` helpers, have no symbol in the library. With a prefix,
     // each is bound to a wrapper symbol named `<prefix><name>` instead, and `generate_static_wrappers` writes the C source
     // of the wrappers, to compile into the library. The two options after it complete a wrapper's declaration: the
@@ -217,6 +276,10 @@ Generate_Bindings_Options :: struct #type_info_none {
     static_wrapper_prefix: string;
     static_wrapper_specifiers: string;
     static_wrapper_convention: string;
+    // The name of the C++ procedure `generate_inline_definitions` writes. A program that links two libraries with such a
+    // source needs a name of its own for each. The bindings leave out the inline functions the source cannot use, such as
+    // protected and `static` ones.
+    inline_definitions_name: string;
     // Members to add to records, for names that code uses and the header lacks. Each is laid over a member the record
     // has, so both read and write the same bytes: `.{ record = "_OVERLAPPED", member = "Offset64", type = "u64", over = "Offset" }`
     // writes `#overlay (Offset) Offset64: u64`. The generator stops with a message naming the entry when the record or
@@ -234,6 +297,15 @@ Member_Overlay :: struct {
     member: string;
     type: string;
     over: string;
+}
+#scope_export
+
+// One struct of `procedure_tables`: its name, and the names of the sections it takes, in which a `*` stands for any text.
+// `!` before a name leaves the section out. Without a name to take, it takes all the others.
+#scope_module
+Procedure_Table :: struct {
+    name: string;
+    sections: [] string;
 }
 #scope_export
 

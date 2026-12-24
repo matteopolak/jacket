@@ -11,7 +11,7 @@ main :: () {
     assert(G.macro_native_mode(.INTEGER) == 19);
     assert(G.macro_native_mode(.NEGATIVE) == -35);
     assert(G.macro_native_mode(.EXPRESSION) == 57);
-    assert(cast(u64) G.WideOptions.ORIGINAL_UNSIGNED == 0xffffffffffffffff);
+    assert(cast,trunc(u64) G.WideOptions.ORIGINAL_UNSIGNED == 0xffffffffffffffff);
     assert(G.WideOptions.ORIGINAL_UNSIGNED == G.WideOptions.ORIGINAL_UNSIGNED);
     assert(G.macro_native_unsigned(.ORIGINAL_UNSIGNED) == 0xfffffffffffffffe);
     print("ok\n");

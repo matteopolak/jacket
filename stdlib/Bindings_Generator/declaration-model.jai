@@ -219,11 +219,14 @@ Binary_Operator :: struct {
     rhs: *Expression;
 }
 
-// An initializer list: one value per member.
+// An initializer list: one value per member, or per element when `is_array`. Members that the list names are in
+// `member_names`, which is empty for a list in order.
 Struct_Literal :: struct {
     #as using expression: Expression;
     kind = .STRUCT_LITERAL;
 
     type_name: string; // The struct the values initialize.
     values: [] *Expression;
+    member_names: [] string;
+    is_array: bool;
 }

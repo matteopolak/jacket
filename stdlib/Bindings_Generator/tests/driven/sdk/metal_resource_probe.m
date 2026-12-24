@@ -3,20 +3,42 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+// Where the CPU can read a texture: only Apple's GPUs have shared ones.
+#if defined(__aarch64__)
+static const MTLStorageMode readable = MTLStorageModeShared;
+#else
+static const MTLStorageMode readable = MTLStorageModeManaged;
+#endif
+
 static id<MTLDevice> device;
-static id<MTLTexture> shared_texture;
+static id<MTLTexture> own_texture;
 static id<MTLHeap> heap;
 static id<MTLTexture> heap_texture;
 
 void binding_resource_finish(void) {
   [heap_texture release];
   heap_texture = nil;
-  [shared_texture release];
-  shared_texture = nil;
+  [own_texture release];
+  own_texture = nil;
   [heap release];
   heap = nil;
   [device release];
   device = nil;
+}
+
+// Every real GPU of a Mac has heaps. The virtual one of an Intel Mac's virtual machine belongs to no
+// family and gives a heap texture no size.
+bool binding_resource_has_heaps(void) {
+  if ([device supportsFamily:MTLGPUFamilyMac2] ||
+      [device supportsFamily:MTLGPUFamilyApple1])
+    return true;
+  MTLTextureDescriptor *descriptor = [MTLTextureDescriptor
+      texture2DDescriptorWithPixelFormat:MTLPixelFormatRGBA8Unorm
+                                   width:4
+                                  height:4
+                               mipmapped:NO];
+  descriptor.storageMode = MTLStorageModePrivate;
+  return [device heapTextureSizeAndAlignWithDescriptor:descriptor].size != 0;
 }
 
 bool binding_resource_init(void) {
@@ -30,11 +52,13 @@ bool binding_resource_init(void) {
                                    width:4
                                   height:4
                                mipmapped:NO];
-  descriptor.storageMode = MTLStorageModeShared;
+  descriptor.storageMode = readable;
   descriptor.usage = MTLTextureUsageShaderRead | MTLTextureUsageRenderTarget;
-  shared_texture = [device newTextureWithDescriptor:descriptor];
-  if (!shared_texture)
+  own_texture = [device newTextureWithDescriptor:descriptor];
+  if (!own_texture)
     goto failure;
+  if (!binding_resource_has_heaps())
+    return true;
   descriptor.storageMode = MTLStorageModePrivate;
   MTLSizeAndAlign requirement =
       [device heapTextureSizeAndAlignWithDescriptor:descriptor];
@@ -59,7 +83,7 @@ failure:
 }
 
 void *binding_resource_texture(bool heap_backed) {
-  return heap_backed ? heap_texture : shared_texture;
+  return heap_backed ? heap_texture : own_texture;
 }
 NSString *binding_resource_label(void) {
   return @"clean bindings texture resource";

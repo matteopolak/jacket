@@ -16,17 +16,16 @@ get_libc_paths :: (os := OS, cpu := CPU) -> libc_path: string, libc_platform_pat
     return gp_libc_paths(os, cpu);
 }
 
-// Copies the libclang bundled with the generator into the working directory when it is missing there.
+// Copies the machine's libclang, the one the generator loads, into the working directory when it is missing there.
 //
-// The copy is also made when the local file has a different size or is older than the bundled one. Asserts on
-// an OS other than macOS, Windows and Linux, or when the bundled file is missing. Logs an error when the copy
-// fails.
+// The copy is also made when the local file has a different size or is older than that one. Asserts on an OS
+// other than macOS, Windows and Linux; stops with the install command when the machine has no libclang. Logs an
+// error when the copy fails.
 // Sources: [@ziedbha/jai-superluminal, generate.jai:36], [@ziedbha/jai-timelinefx, generate.jai:26]
 ensure_local_libclang_exists :: () {
     #if OS == .MACOS || OS == .WINDOWS || OS == .LINUX {
-        name := ifx OS == .WINDOWS then "libclang.dll" else ifx OS == .MACOS then "libclang.dylib" else "libclang.so";
-        gp_ensure_clang(tprint("%../internal/developer-tools/clang-bindings/%", #filepath, name));
-    } else assert(false, "Bindings_Generator: no bundled libclang for this OS");
+        gp_ensure_clang(gp_libclang_file());
+    } else assert(false, "Bindings_Generator: no libclang for this OS");
 }
 
 // Copies the file at `source_path` into the working directory under its own file name when that is missing.

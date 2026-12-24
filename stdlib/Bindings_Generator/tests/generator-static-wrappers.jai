@@ -41,10 +41,19 @@ main :: () {
     print("%\n", source);
     assert(found);
     assert(contains(source, "#include \"generator-static-wrappers.h\""), "the wrappers include the header");
-    assert(contains(source, "EXPORT int CALL JAI_point_sum(const Point * a, Flags32 scale) { return point_sum(a, scale); }"), "a wrapper calls its function");
-    assert(contains(source, "EXPORT void CALL JAI_point_clear(Point * p) { point_clear(p); }"), "a function with no result is called as a statement");
+    assert(contains(source, "EXPORT int CALL JAI_point_sum(const Point *a, Flags32 scale) { return point_sum(a, scale); }"), "a wrapper calls its function");
+    assert(contains(source, "EXPORT void CALL JAI_point_clear(Point *p) { point_clear(p); }"), "a function with no result is called as a statement");
     assert(contains(source, "EXPORT Point CALL JAI_point_origin(void) { return point_origin(); }"), "a function with no parameters takes void");
     assert(!contains(source, "point_count"), "a function with a symbol has no wrapper");
+
+    for string.[
+        "EXPORT int CALL JAI_first_of(const int v[3]) { return first_of(v); }",
+        "EXPORT float CALL JAI_trace(float m[2][2]) { return trace(m); }",
+        "EXPORT int CALL JAI_row_sum(int (*rows)[3], int (**more)[3]) { return row_sum(rows, more); }",
+        "EXPORT int CALL JAI_apply(int (*callback)(int, int (*)(int)), Callback last) { return apply(callback, last); }",
+        "EXPORT int CALL JAI_apply_all(int (*const callbacks[2])(int), int value) { return apply_all(callbacks, value); }",
+        "EXPORT int (*CALL JAI_chosen(int which))(int) { return chosen(which); }",
+    ] assert(contains(source, it), "missing %", it);
 }
 
 // Ours: generator output for static wrappers

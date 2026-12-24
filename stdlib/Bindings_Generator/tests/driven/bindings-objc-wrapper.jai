@@ -13,7 +13,7 @@ main :: () {
     args := get_command_line_arguments();
 
     defer array_free(args);
-    assert(args.count == 2 || args.count == 3);
+    assert(args.count == 2);
     generator: B.Generator;
     options: B.Generate_Bindings_Options;
 
@@ -47,34 +47,40 @@ main :: () {
 
         B.print_function(*output, *class_function, *owner, class_function.foreign_name);
         assert(!output.failed);
+        // Each result goes through the entry of the runtime its CPU has for it: only x64 has another one, for records of more than
+        // 16 bytes.
+        signature.return_type = generator.type_def_float64;
+        function.output_name = "halve";
+        function.foreign_name = "halve:";
+        B.print_function(*output, *function, null, function.foreign_name);
+
+        append(*output, "Pair :: struct { first: s64; second: s64; }\nTriple :: struct { first: s64; second: s64; third: s64; }\n");
+        pair := B.Struct.{ kind = .STRUCT, output_name = "Pair" };
+        pair_type := B.CType.{ type_of_struct = *pair, size = 16, alignment = 8 };
+
+        pair.type = *pair_type;
+        signature.return_type = *pair_type;
+        function.output_name = "pair";
+        function.foreign_name = "pair:";
+        B.print_function(*output, *function, null, function.foreign_name);
+        before := builder_to_string(*output, do_reset = false);
+
+        defer free(before);
+        assert(!contains(before, "_stret") && !contains(before, "_fpret"));
+        triple := B.Struct.{ kind = .STRUCT, output_name = "Triple" };
+        triple_type := B.CType.{ type_of_struct = *triple, size = 24, alignment = 8 };
+
+        triple.type = *triple_type;
+        signature.return_type = *triple_type;
+        function.output_name = "triple";
+        function.foreign_name = "triple:";
+        B.print_function(*output, *function, null, function.foreign_name);
+        assert(!output.failed);
         text := builder_to_string(*output);
 
         defer free(text);
+        assert(contains(text, "#if CPU == .X64 {") && contains(text, "objc_msgSend_stret"));
         assert(write_entire_file(args[1], text));
-
-        if args.count == 3 {
-            append(*output, "native :: #library \"independent_objc\";\nIndependentObjCResult :: struct { first: s64; second: s64; }\n");
-            signature.return_type = generator.type_def_float64;
-            function.output_name = "floating_result";
-            B.print_function(*output, *function, null, function.foreign_name);
-            assert(!output.failed);
-            record := B.Struct.{ kind = .STRUCT, output_name = "IndependentObjCResult" };
-            aggregate := B.CType.{ type_of_struct = *record, size = 16, alignment = 8 };
-
-            record.type = *aggregate;
-            signature.return_type = *aggregate;
-            function.output_name = "aggregate_result";
-            B.print_function(*output, *function, null, function.foreign_name);
-            assert(!output.failed);
-            // Force both bodies through semantic checking without executing ABI
-            // paths that are not established on every Mac architecture.
-            append(*output, "main :: () { floating_result(null, 32); aggregate_result(null, 32); }\n");
-            variants := builder_to_string(*output);
-
-            defer free(variants);
-            assert(contains(variants, "objc_msgSend_fpret") && contains(variants, "objc_msgSend_stret"));
-            assert(write_entire_file(args[2], variants));
-        }
 
         for index: 0..1 {
             invalid: String_Builder;

@@ -23,3 +23,8 @@ typedef unsigned int Flags;
 {                          \
     (screen)->width = 0;   \
 }
+// Enumerators in a body are integers, as in C: they are passed to integer parameters and compared with the enum.
+typedef enum Filter_Kind { FILTER_KIND_POINT = 0, FILTER_KIND_LINEAR = 1 } Filter_Kind;
+#define KIND_AT(bits, shift) ((Filter_Kind)(((bits) >> (shift)) & 3))
+#define PACK_LINEAR(shift) (FILTER_KIND_LINEAR << (shift))
+#define IS_LINEAR_AT(bits, shift) (KIND_AT(bits, shift) == FILTER_KIND_LINEAR)

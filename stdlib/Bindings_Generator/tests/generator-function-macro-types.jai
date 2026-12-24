@@ -23,6 +23,12 @@ generate :: (bind: bool, overrides: bool) -> string {
         array_add(*options.function_like_macro_types, .{ name = "CLEAR_SCREEN", parameters = .["*Screen_Info"] });
     }
 
+    {
+        array_add(*options.function_like_macro_types, .{ name = "KIND_AT", parameters = .["s32", "s32"] });
+        array_add(*options.function_like_macro_types, .{ name = "PACK_LINEAR", parameters = .["s32"] });
+        array_add(*options.function_like_macro_types, .{ name = "IS_LINEAR_AT", parameters = .["s32", "s32"] });
+    }
+
     builder := B.generate_bindings(options);
 
     defer free_buffers(*builder);
@@ -46,6 +52,8 @@ main :: () {
     assert(contains(text, "IS_VISIBLE :: inline (flags: Flags) -> bool {\n    return (flags & FLAG_VISIBLE) != 0;\n}"), "a typed constant types its operand, and a comparison is a bool");
     assert(contains(text, "OPEN_FOR_READING :: inline (path: *u8) -> *Thing {\n    return open_thing(path, 1);\n}"), "a function types its argument");
     assert(contains(text, "DISPLAY_FD :: inline (display: Private_Display) -> s32 {\n    return display.fd;\n}"), "the result is the member's type");
+    assert(contains(text, "PACK_LINEAR :: inline (shift: s32) -> s32 {\n    return cast(s32) (1 << shift);\n}"), "an enumerator is its integer value");
+    assert(contains(text, "IS_LINEAR_AT :: inline (bits: s32, shift: s32) -> bool {\n    return KIND_AT(bits, shift) == 1;\n}"), "an enumerator compared with an enum");
     assert(!contains(text, "SCREEN_OF"), "an index gives no type, so the macro and the one that calls it are left out");
     assert(!contains(text, "TWICE"), "an untyped literal gives no type");
     assert(!contains(text, "CLEAR_SCREEN"), "a statement list needs its types given");
@@ -55,7 +63,7 @@ main :: () {
     assert(contains(given, "DISPLAY_FD :: inline (display: *Display) -> s32 {\n    return (cast(Private_Display) display).fd;\n}"), "a parameter type written in place of the inferred one");
     assert(contains(given, "SCREEN_OF :: inline (display: *Display, index: s32) -> *Screen_Info {\n    return *(cast(Private_Display) display).screens[index];\n}"), "a given parameter type");
     assert(contains(given, "DEFAULT_SCREEN_OF :: inline (display: *Display) -> *Screen_Info {\n    return SCREEN_OF(display, (cast(Private_Display) display).default_screen);\n}"), "a macro that calls a bound one");
-    assert(contains(given, "CLEAR_SCREEN :: inline (screen: *Screen_Info) {\n    screen.width = 0;\n}"), "a statement list continued over lines, with given types");
+    assert(contains(given, "CLEAR_SCREEN :: inline (screen: *Screen_Info) {\n    screen.width = xx 0;\n}"), "a statement list continued over lines, with given types");
 }
 
 // Ours: generator output for function macro types

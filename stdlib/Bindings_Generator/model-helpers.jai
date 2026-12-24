@@ -444,7 +444,7 @@ _create_declaration :: (name: string, type: *CType, cur: CXCursor) -> *Declarati
     location: Location;
 
     fill_location(*location, cur);
-    native := clang_Cursor_getRawCommentText(cur);
+    native := gm_raw_comment(cur);
 
     defer clang_disposeString(native);
     comment: Notes.Note;
@@ -475,6 +475,7 @@ count_namespace_refs :: (children: [] CXCursor) -> int {
 #load "../internal/developer-tools/generator-canonical-construction.jai";
 #load "../internal/developer-tools/generator-model-lookup.jai";
 #load "../internal/developer-tools/generator-special-construction.jai";
+#load "../internal/developer-tools/generator-c-api-wrappers.jai";
 #load "../internal/developer-tools/generator-aggregate-construction.jai";
 #load "../internal/developer-tools/generator-template-construction.jai";
 #load "../internal/developer-tools/generator-template-defaults.jai";
@@ -493,6 +494,7 @@ deinit_generator :: (generator: *Generator) {
 
 #scope_module
 #load "../internal/developer-tools/generator-lifecycle.jai";
+#load "../internal/developer-tools/generator-exact-arithmetic.jai";
 #load "../internal/developer-tools/generator-macro-evaluation.jai";
 #load "../internal/developer-tools/generator-array-construction.jai";
 #load "../internal/developer-tools/generator-construction-state.jai";
