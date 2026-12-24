@@ -69,7 +69,8 @@ init_treemap_display :: (treemap: *Treemap) -> Treemap_Display {
 // ```
 //
 // - border_proc: called for each node to say how much room it keeps free along each edge for its own frame or label;
-//   the children are laid out inside what is left. It fills `border_values` (see `Border_Direction`). Without one every border is zero.
+//   the children are laid out inside what is left. It fills `border_values` (see `Border_Direction`). Borders wider
+//   than the node itself are shrunk to fit it. Without one every border is zero.
 // Sources: [@nick-celestin-zizic/joogle, codex_view/src/treemap.jai:86]
 recompute_if_dirty :: (display: *Treemap_Display, outer_size: Vector2, border_proc: (corner: Vector2, outer_dimensions: Vector2, node: *Treemap_Node, parent: *Display_Node, border_values: *[4] float) = null, force := false) {
     assert(display != null && display.treemap != null && !display.treemap.dirty, "Treemap display requires clean weights");
@@ -193,7 +194,18 @@ prepare_border :: (display: *Treemap_Display, node: *Treemap_Node, proc: (corner
 
     for width: item.border assert(width >= 0);
 
-    assert(item.border[0] + item.border[2] <= item.size.x && item.border[1] + item.border[3] <= item.size.y, "Treemap borders exceed rectangle");
+    fit_borders(*item.border[0], *item.border[2], item.size.x);
+    fit_borders(*item.border[1], *item.border[3], item.size.y);
+}
+
+// Shrinks two opposite borders, in proportion, to what the rectangle has room for.
+fit_borders :: (first: *float, second: *float, room: float) {
+    total := first.* + second.*;
+
+    if total <= room return;
+
+    first.* *= max(room, 0) / total;
+    second.* = max(room, 0) - first.*;
 }
 
 worst_ratio :: (sum: float64, smallest: float64, largest: float64, total: float64, short_side: float64, long_side: float64) -> float64 {

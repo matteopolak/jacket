@@ -446,6 +446,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - `Program_Print` writes files that share a name to separate outputs.
 - `print_vars` and `Program_Print` write `1.5` as `1.5`, not `0.00000015e7`.
 - Erased cells in `Extensions/Terminal` no longer keep underline or inverse.
+- `Treemap` shrinks borders wider than a small item instead of aborting.
 
 #### Bindings
 
