@@ -296,6 +296,25 @@ gltf_free :: (asset: *Gltf_Asset) {
     asset.* = .{};
 }
 
+// The error as one line: `message (path)`, or `message at byte offset` when there is no path. The
+// text is in temporary storage or is the error's own message, so use it before freeing the error.
+//
+// ```jai
+// _, error := gltf_load("{\"asset\":{\"version\":\"1.0\"}}");
+// assert(ends_with(error_text(error), "(/asset/version)"));
+// gltf_error_free(*error);
+// #import "String";
+// ```
+error_text :: (error: Gltf_Error) -> string {
+    if error.kind == .NONE return "no error";
+
+    if error.path.count return tprint("% (%)", error.message, error.path);
+
+    if error.offset return tprint("% at byte %", error.message, error.offset);
+
+    return error.message;
+}
+
 // Release an error's owned strings.
 //
 // ```jai

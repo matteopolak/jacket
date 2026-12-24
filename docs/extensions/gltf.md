@@ -53,7 +53,7 @@ INVALID /asset/version
 
 ## Loading and ownership
 
-`gltf_load` takes the bytes as a `string` and returns an owned `Gltf_Asset` and a `Gltf_Error` whose `kind` is `.NONE` on success. A failed load releases what it had, `gltf_free` releases a successful one and `gltf_error_free` an error's message and path, both resetting their argument, and core objects live in `asset.document`.
+`gltf_load` takes the bytes as a `string` and returns an owned `Gltf_Asset` and a `Gltf_Error` whose `kind` is `.NONE` on success. A failed load releases what it had, `gltf_free` releases a successful one and `gltf_error_free` an error's message and path, both resetting their argument, `error_text(error)` gives one line to print, and core objects live in `asset.document`.
 
 With no resolver the loader touches no file, so pass a `Gltf_Resolver.{ callback, user }` for external buffers and images. The callback takes a URI and a byte limit, which it must enforce while reading (the loader checks the result too), and returns bytes from `context.allocator`, also when it reports failure. `gltf_local_resolve` is one that stays inside a folder:
 
