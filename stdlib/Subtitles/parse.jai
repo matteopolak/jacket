@@ -67,6 +67,11 @@ parse_subtitles :: (data: string, short_name: string) -> bool, Subtitles {
 
     if handler.failed return false, .{};
 
+    // The names seen so far; `sections_by_name` is filled once the sections have stopped moving.
+    names: H.Table(string, bool);
+
+    defer H.deinit(*names);
+
     section_index: s64 = -1;
     instant_index: s64 = -1;
 
@@ -84,7 +89,9 @@ parse_subtitles :: (data: string, short_name: string) -> bool, Subtitles {
             embed, extra := T.break_by_spaces(rest);
 
             if name.count == 0 || extra.count != 0 return parse_failed(*subtitles, handler, "invalid section declaration");
-            for section: subtitles.all_sections if section.name == name return parse_failed(*subtitles, handler, "duplicate section name");
+            if H.table_find_pointer(*names, name) return parse_failed(*subtitles, handler, "duplicate section name");
+
+            H.table_add(*names, name, true);
 
             section := Records.Scene.{ name = name, embed = embed };
             if finalized section.flags = .FINALIZED;
