@@ -71,7 +71,7 @@ fn capacity(tag: Tag) -> u8 {
 
     match tag {
         DW_TAG_COMPILE_UNIT => 7,
-        DW_TAG_SUBPROGRAM => 7,
+        DW_TAG_SUBPROGRAM => 8,
         DW_TAG_VARIABLE | DW_TAG_MEMBER => 6,
         DW_TAG_FORMAL_PARAMETER => 5,
         DW_TAG_LEXICAL_BLOCK => 4,

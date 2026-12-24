@@ -70,6 +70,7 @@ impl Compiler {
                 name: origin.thunk_name().to_string(),
                 file: file.0,
                 line: 0,
+                result: None,
                 scopes: vec![ir::DebugScope {
                     parent: 0,
                     line: 0,

@@ -54,6 +54,7 @@ fn program() -> Program {
         name: "f".into(),
         file: 0,
         line: 10,
+        result: None,
         scopes: vec![
             DebugScope {
                 parent: 0,

@@ -128,6 +128,7 @@ fn program_with(lines: bool) -> (Program, usize) {
                 name: format!("f{i}"),
                 file: 0,
                 line: 1,
+                result: None,
                 scopes: vec![jaic::ir::DebugScope {
                     parent: 0,
                     line: 1,

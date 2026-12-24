@@ -8,6 +8,10 @@ use test_support::TempDir;
 use test_support::jaic;
 use test_support::toolchain;
 
+#[cfg(not(windows))]
+#[path = "debug_info/results.rs"]
+mod results;
+
 /// Fails, naming the install command, when a tool the `direct` tests need is missing: those
 /// tests are never skipped for lack of one.
 #[cfg(not(windows))]

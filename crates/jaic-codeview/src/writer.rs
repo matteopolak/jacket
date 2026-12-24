@@ -327,7 +327,9 @@ pub(crate) struct Writer<'p> {
     files_len: u32,
     file_ids: HashMap<u32, u32>,
     /// `void ()`, every procedure's type (as LLVM's for Jai procedures).
-    proc_type: u32,
+    /// The argument list of every procedure type: the debugger reads parameters from the
+    /// symbols.
+    no_args: u32,
     /// The compile unit's file, as an `LF_STRING_ID`.
     cu_file: u32,
 }
@@ -348,19 +350,12 @@ impl<'p> Writer<'p> {
             files: Vec::new(),
             files_len: 0,
             file_ids: HashMap::default(),
-            proc_type: 0,
+            no_args: 0,
             cu_file: 0,
         };
-        let args = w.record(Rec::new(LF_ARGLIST).u32(0));
 
-        w.proc_type = w.record(
-            Rec::new(LF_PROCEDURE)
-                .u32(T_VOID)
-                .u8(0)
-                .u8(0)
-                .u16(0)
-                .u32(args),
-        );
+        w.no_args = w.record(Rec::new(LF_ARGLIST).u32(0));
+
         let main_file = program
             .funcs
             .iter()
@@ -528,7 +523,19 @@ impl<'p> Writer<'p> {
         } else {
             source.to_string()
         };
-        let id = self.record(Rec::new(LF_FUNC_ID).u32(0).u32(self.proc_type).name(&name));
+        let result = debug
+            .and_then(|d| d.result)
+            .and_then(|key| self.ty(key))
+            .map_or(T_VOID, |t| t.reference);
+        let proc_type = self.record(
+            Rec::new(LF_PROCEDURE)
+                .u32(result)
+                .u8(0)
+                .u8(0)
+                .u16(0)
+                .u32(self.no_args),
+        );
+        let id = self.record(Rec::new(LF_FUNC_ID).u32(0).u32(proc_type).name(&name));
 
         out.begin_subsection(DEBUG_S_SYMBOLS);
         out.symbol(
