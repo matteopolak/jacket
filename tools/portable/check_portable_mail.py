@@ -145,6 +145,8 @@ def main():
                     assert email.utils.parseaddr(str(message["From"]))[1] == "sender@example.invalid"
                     assert email.utils.parseaddr(str(message["Reply-To"]))[1] == "reply@example.invalid"
                     assert {address for _, address in email.utils.getaddresses(message.get_all("To"))} == {"to@example.invalid", "second@example.invalid"}
+                    assert message["From"].addresses[0].display_name == "Zoë Sender", str(message["From"])
+                    assert message["To"].addresses[1].display_name == "Ñandú, the second <person> with a name too long for one encoded word", str(message["To"])
                     body = message.get_body(preferencelist=("html", "plain"))
                     assert body.get_content_type() == ("text/plain" if mode == "plain" else "text/html")
                     assert body.get_payload(decode=True) == "portable π body\r\n".encode()

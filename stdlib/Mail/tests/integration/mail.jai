@@ -34,9 +34,9 @@ main :: () {
     }
 
     message: M.Mail_Message;
-    message.from = "The Sender <sender@example.invalid>";
+    message.from = "Zoë Sender <sender@example.invalid>";
     message.reply_to = "<reply@example.invalid>";
-    message.to = .["<to@example.invalid>", "\"Second <Person>\" <second@example.invalid>"];
+    message.to = .["<to@example.invalid>", "\"Ñandú, the second <person> with a name too long for one encoded word\" <second@example.invalid>"];
     message.cc = .["<cc@example.invalid>"];
     message.bcc = .["<bcc@example.invalid>"];
     message.subject = "Portable stdlib: π ≈ 3.14159, and a subject long enough to need more than one encoded word";
