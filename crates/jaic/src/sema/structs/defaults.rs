@@ -395,6 +395,27 @@ impl Compiler {
         }
     }
 
+    /// Builds the body of `function` if it is an initializer that was put off and compile-time
+    /// code now calls it. A body that cannot be built at that call either is an error.
+    pub(in crate::sema) fn build_initializer_called(
+        &mut self,
+        function: ir::FuncId,
+    ) -> Result<bool> {
+        let waiting = self
+            .initializers_deferred
+            .iter()
+            .copied()
+            .find(|ty| self.ty.initializers.get(ty) == Some(&function));
+        let Some(ty) = waiting else {
+            return Ok(false);
+        };
+
+        self.build_initializer(ty, function, Span::NONE)?;
+        self.initializers_deferred.retain(|&other| other != ty);
+        self.drain_bodies()?;
+        Ok(true)
+    }
+
     /// Builds what `described_initializer` put off. A body that still fails is an error.
     pub(in crate::sema) fn build_deferred_initializers(&mut self) -> Result<()> {
         while let Some(&ty) = self.initializers_deferred.last() {

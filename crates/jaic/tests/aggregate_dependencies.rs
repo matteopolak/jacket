@@ -100,3 +100,21 @@ fn a_failing_default_of_a_struct_that_holds_its_own_type_is_reported() {
         assert!(!error.contains("never lowered"), "{source}\n{error}");
     }
 }
+
+#[test]
+fn compile_time_code_may_call_an_initializer_that_was_put_off() {
+    // The description of `Entry(*Labels)` is made while its default cannot be; the `#run` calls
+    // the initializer it names before the program ends.
+    check(
+        "entry_default :: ($T: Type) -> T { #if type_info(T).type == .ENUM { } value: T; return value; }\n\
+         Entry :: struct(V: Type) { value: V = #run entry_default(V); n := 7; }\n\
+         Labels :: struct { nested: [..] Entry(*Labels); }\n\
+         main :: () { l: Labels; e: Entry(*Labels); #assert N == 7; }\n\
+         call_it :: () -> int {\n\
+             info := cast(*Type_Info_Struct) type_info(Entry(*Labels));\n\
+             e: Entry(*Labels) = ---; e.n = 0; info.initializer(*e); return e.n;\n\
+         }\n\
+         N :: #run call_it();",
+    )
+    .unwrap();
+}
