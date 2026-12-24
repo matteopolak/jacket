@@ -97,6 +97,7 @@ Runtime_Config :: #import "internal/compiler-api/runtime-config";
 Runtime_Context_Header :: struct {
     storage: *B.Temporary_Storage_Paged_Alloc;
     allocation: *void;
+    temporary_data: *u8; // the program may point the storage elsewhere with `set_initial_data`
 }
 
 #import "internal/libc";
@@ -146,6 +147,7 @@ make_runtime_context :: (argc: s32, argv: **u8) -> *#Context #c_call {
     storage.original_size = storage.size;
     storage.overflow_allocator = ctx.allocator;
     header.storage = storage;
+    header.temporary_data = storage.data;
     ctx.temporary_storage = *storage.base;
     __command_line_arguments = .{ argc, argv };
 
@@ -165,7 +167,7 @@ free_runtime_context :: (_context: *void) #c_call {
             B.reset_temporary_storage(*storage.base);
         }
 
-        c_free(storage.original_data);
+        c_free(header.temporary_data);
         c_free(storage);
     }
 
