@@ -2380,6 +2380,17 @@ pre {
   font-size: 13px;
 }
 
+/* A compact block pads its row, not the code, so its numbers have the code's size and no padding
+   above them; the room at their left is where a line's icon sits. */
+.ex.compact .ed.num > .gut {
+  padding: 0 12px 0 24px;
+  font-size: 13px;
+}
+
+.ex.compact .ed.num .gut .dg-flag {
+  left: 24px;
+}
+
 /* An editable example: the textarea lies over the coloured code and shows through it. */
 .ed {
   position: relative;

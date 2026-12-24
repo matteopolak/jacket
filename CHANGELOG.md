@@ -281,6 +281,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - An output folder that holds the project is refused; `jacket clean` removed your `out/`, `cache/` and `run/`.
 - A playground program that waits for the page, such as with `load_asset`, no longer fails.
 - `jacket doc --check` runs the editor blocks, so one that no longer compiles fails it.
+- In `jacket doc` sites, line numbers of short examples stay beside their lines.
 - `jaifmt --stdin` fails when the formatted source cannot be written.
 - `jacket test` reports a broken declaration that nothing in a doc example calls.
 - `--help`, `--version` and listings no longer panic into `| head`; a full disk fails.
