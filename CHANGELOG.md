@@ -545,6 +545,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - On Windows, `jacket test --list` shows inserted tests after their file's own.
 - Windows: `jacket` messages name installed tools without the `\\?\` path prefix.
 - `jacket dep add` no longer calls a `git://` address a local path.
+- `jacket doc` source links work for libraries outside the standard library and for its folders.
 
 #### Examples
 

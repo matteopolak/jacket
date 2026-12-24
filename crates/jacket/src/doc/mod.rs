@@ -315,11 +315,7 @@ fn git_state_with(program: &str, dir: &Path) -> Result<Option<GitState>, String>
         // Paths are relative to the checkout's top, whatever folder it ran in.
         let path = &entry[3..];
 
-        dirty.insert(
-            path.strip_prefix(prefix.as_str())
-                .unwrap_or(path)
-                .to_owned(),
-        );
+        dirty.insert(path.to_owned());
 
         // A rename lists the old name next.
         if entry.starts_with('R') || entry.as_bytes().get(1) == Some(&b'R') {
@@ -731,6 +727,7 @@ fn build(args: &DocArgs, out: &Path, cwd: &Path) -> Result<ExitCode, String> {
         }
 
         link_sources(&mut site, &root, args.source_ref.is_none());
+        site.source_folders = (root.clone(), stdlib.clone());
 
         let overrides = args
             .theme

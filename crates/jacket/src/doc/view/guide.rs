@@ -1196,7 +1196,9 @@ impl Guides {
 
                     // A module's folder or its `module.jai` opens its API page.
                     let module = site.modules.iter().find(|m| {
-                        let file = format!("{}{}", site.source_prefix, m.file);
+                        let Some(file) = site.repo_file(&m.file) else {
+                            return false;
+                        };
 
                         file == target
                             || file

@@ -1,6 +1,7 @@
 //! The site as a whole: every module, where each page lives, and the links between them.
 use std::cell::RefCell;
 use std::collections::BTreeMap;
+use std::path::PathBuf;
 
 use super::categories::Category;
 use super::highlight;
@@ -31,6 +32,9 @@ pub(super) struct Site {
     pub repo: String,
     /// Where the library's folder is in the repository, with a trailing slash (`stdlib/`).
     pub source_prefix: String,
+    /// The library's folder, and the standard library the modules' files are relative to (a file
+    /// elsewhere is absolute). Both empty when the files are relative to the library.
+    pub source_folders: (PathBuf, PathBuf),
     /// The address of a playground elsewhere (`[doc] playground`); empty to use the site's own.
     pub playground: String,
     /// The logo's file below `assets/`, if the site has one.
@@ -173,6 +177,7 @@ impl Site {
             dirty: std::collections::BTreeSet::new(),
             repo: String::new(),
             source_prefix: String::new(),
+            source_folders: (PathBuf::new(), PathBuf::new()),
             playground,
             logo: None,
             icon: None,
@@ -322,16 +327,34 @@ impl Site {
 
         // Generated text has no file; its link leads to the `#insert` that made it.
         let (file, line) = super::model::source_place(file, line);
+        let file = self.repo_file(file)?;
         let at = match &self.commit {
-            Some(commit) if !self.dirty.contains(file) => commit,
+            Some(commit) if !self.dirty.contains(&file) => commit,
             _ if !self.source_ref.is_empty() => &self.source_ref,
             _ => return None,
         };
 
-        Some(format!(
-            "{}/blob/{at}/{}{file}#L{line}",
-            self.repo, self.source_prefix
-        ))
+        Some(format!("{}/blob/{at}/{file}#L{line}", self.repo))
+    }
+
+    /// A module's `file` as its path in the repository; `None` for a file outside it.
+    pub(super) fn repo_file(&self, file: &str) -> Option<String> {
+        let (library, stdlib) = &self.source_folders;
+
+        if library.as_os_str().is_empty() {
+            return Some(format!("{}{file}", self.source_prefix));
+        }
+
+        let depth = self
+            .source_prefix
+            .split('/')
+            .filter(|p| !p.is_empty())
+            .count();
+        let top = library.ancestors().nth(depth)?;
+        let path = stdlib.join(file);
+        let inside = path.strip_prefix(top).ok()?;
+
+        Some(inside.to_string_lossy().replace('\\', "/"))
     }
 
     /// The category of `m` that has a badge, as its index.
@@ -897,6 +920,46 @@ mod tests {
                 .collect(),
             ..Overload::default()
         }
+    }
+
+    #[test]
+    fn a_source_link_names_the_file_by_its_path_in_the_repository() {
+        let mut site = Site::new(
+            Vec::new(),
+            Vec::new(),
+            "/".into(),
+            "0.0.0".into(),
+            "main".into(),
+            String::new(),
+            false,
+        );
+
+        site.repo = "https://example.invalid/r".into();
+
+        // A library outside the standard library: the compiler's paths are absolute.
+        site.source_prefix = "lib/".into();
+        site.source_folders = ("/w/app/lib".into(), "/s/stdlib".into());
+        assert_eq!(
+            site.source_url("/w/app/lib/Foo/module.jai", 3).as_deref(),
+            Some("https://example.invalid/r/blob/main/lib/Foo/module.jai#L3")
+        );
+        // A file outside the repository has nothing to link to.
+        assert_eq!(site.source_url("/elsewhere/x.jai", 1), None);
+
+        // A folder of the standard library: paths are relative to the whole of it, and a
+        // changed file is linked at the ref instead of the commit.
+        site.source_prefix = "stdlib/Extensions/".into();
+        site.source_folders = ("/r/stdlib/Extensions".into(), "/r/stdlib".into());
+        site.commit = Some("abc".into());
+        site.dirty = ["stdlib/Extensions/Json/module.jai".to_owned()].into();
+        assert_eq!(
+            site.source_url("Extensions/Json/module.jai", 2).as_deref(),
+            Some("https://example.invalid/r/blob/main/stdlib/Extensions/Json/module.jai#L2")
+        );
+        assert_eq!(
+            site.source_url("Extensions/Csv/module.jai", 2).as_deref(),
+            Some("https://example.invalid/r/blob/abc/stdlib/Extensions/Csv/module.jai#L2")
+        );
     }
 
     #[test]
