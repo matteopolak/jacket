@@ -105,6 +105,50 @@
         expect_selected(*session, "one\ntwo");
     } @test
 
+    // Whether the line under text an input method is composing is drawn.
+    marked_underline :: (ui: *UI_State) -> bool {
+        for ui.draw.cmds if it.kind == .RECT && it.color == default_theme().accent && it.rect.h == 1 return true;
+
+        return false;
+    }
+
+    an_input_method_shows_its_text_at_the_cursor_and_sends_what_it_commits :: () {
+        session: Term.Session;
+        ui: UI_State;
+
+        selection_fixture(*session, *ui);
+        defer free(*ui);
+        defer Term.close_session(*session);
+
+        x, y := cell_point(*ui, 0);
+
+        send_mouse_move(*ui, x, y);
+        send_mouse_down(*ui);
+        frame(*ui);
+        send_mouse_up(*ui);
+        frame(*ui);
+        expect(ui.ime_active);
+
+        send_composition(*ui, "かな");
+        frame(*ui);
+        expect_equal(session.pending.count, 0);
+        expect(marked_underline(*ui));
+        expect(ui.ime_rect.h > 0);
+
+        send_composition(*ui, "仮名", commit = true);
+        frame(*ui);
+        expect_equal(string.{ session.pending.count, session.pending.data }, "仮名");
+        expect(!marked_underline(*ui));
+
+        send_composition(*ui, "か");
+        frame(*ui);
+        expect(marked_underline(*ui));
+        send_composition(*ui, "", cancel = true);
+        frame(*ui);
+        expect_equal(string.{ session.pending.count, session.pending.data }, "仮名");
+        expect(!marked_underline(*ui));
+    } @test
+
     a_drag_ends_when_the_grid_shrinks_under_it :: () {
         session: Term.Session;
 

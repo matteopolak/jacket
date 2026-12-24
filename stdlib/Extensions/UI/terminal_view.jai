@@ -65,6 +65,10 @@ terminal_view :: (session: *Term.Session, options: Terminal_Options = .{}) -> *N
 
     if options.focus focus_node(ui, node);
 
+    on_cleanup(view, (view: *Terminal_View) {
+        free(view.composition.data);
+    });
+
     // The shell is polled by a timer that re-arms itself: the effect reads `tick`, so each tick runs it again, which
     // disposes the spent timer and starts the next. A quiet shell is asked less and less often.
     effect(view, (view: *Terminal_View) {
@@ -191,6 +195,7 @@ Terminal_View :: struct {
     poll_seconds: float = POLL_BUSY_SECONDS; // the wait before the next look at the shell
     press_cell: int = -1; // the cell the left button went down on, until it is released
     press_cols, press_rows: int; // the size of the grid `press_cell` is a cell of
+    composition: string; // text an input method is composing, shown at the cursor and not yet sent
 }
 
 // The cell index (row * columns + column) under the pointer, clamped to the screen.
@@ -354,8 +359,23 @@ terminal_input :: (data: *void, ui: *UI_State, node: *Node, event: Input_Event) 
             hurry_terminal(view);
         case .KEY;
             terminal_key(view, ui, event);
+        case .COMPOSITION;
+            free(view.composition.data);
+            view.composition = "";
+
+            if event.commit Term.send_input(session, event.composition);
+            else if !event.cancel view.composition = copy_string(event.composition);
+
+            Term.scroll_view(session, -session.view_back); // the marked text is at the cursor of the live screen
+            touch_terminal(view);
+            hurry_terminal(view);
+        case .FOCUS_LOST;
+            free(view.composition.data);
+            view.composition = "";
+            ui.ime_active = false;
+            touch_terminal(view);
         case;
-            // The terminal takes no commands or composition, and nothing happens when it loses focus.
+            // The terminal takes no commands.
     }
 }
 
@@ -483,6 +503,23 @@ paint_terminal :: (ui: *UI_State, node: *Node) {
             // Synthetic bold shares the same cached glyph and preserves terminal advances.
             if c.attr.bold draw_cell_text(ui, rect.x + 0.6, rect.y, text, style, c.attr.italic);
             if c.attr.underline draw_rect(ui, .{ rect.x, rect.y + view.cell_h - 3, view.cell_w * c.width, 1 }, fg);
+        }
+    }
+
+    // Say where the cursor is, for the input method's candidates, and draw what it is composing there.
+    if interaction_of(node).focused {
+        ui.ime_active = true;
+        ui.ime_rect = cursor_rect;
+
+        if view.composition.count {
+            style := Text_Style.{ font = .MONO, size = view.size, color = theme().text };
+            width := text_width(*ui.text, view.composition, style);
+
+            draw_rect(ui, .{ cursor_rect.x, cursor_rect.y, width, view.cell_h }, theme().panel);
+            draw_text(ui, cursor_rect.x, cursor_rect.y, view.composition, style);
+            draw_rect(ui, .{ cursor_rect.x, cursor_rect.y + view.cell_h - 2, width, 1 }, theme().accent);
+
+            return;
         }
     }
 

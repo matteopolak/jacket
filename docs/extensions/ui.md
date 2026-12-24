@@ -129,7 +129,7 @@ Several widgets may show one `Text_Edit`, and then they share its caret, selecti
 
 ## Native menus and input methods
 
-These need [Desktop](desktop.md). `App_Options.menus` installs a native menu, and a pick arrives as the item's shortcut key, or as a `COMMAND` event carrying `action` when it has none (`send_menu_action` does the same in tests). Text composition arrives as `COMPOSITION` events (`send_composition`): `Text_Edit` shows the marked text over the caret without touching the buffer, and only the commit changes dirty state and undo, replacing the selection in one step, while cancel or losing focus drops it. The focused widget sets `ui.ime_active` and `ui.ime_rect` for the candidate window.
+These need [Desktop](desktop.md). `App_Options.menus` installs a native menu, and a pick arrives as the item's shortcut key, or as a `COMMAND` event carrying `action` when it has none (`send_menu_action` does the same in tests). Text composition arrives as `COMPOSITION` events (`send_composition`): `Text_Edit` shows the marked text over the caret without touching the buffer, and only the commit changes dirty state and undo, replacing the selection in one step, while cancel or losing focus drops it. The focused widget sets `ui.ime_active` and `ui.ime_rect` for the candidate window. A terminal view shows the marked text at the cursor and sends the shell what is committed.
 
 ## Widget report
 
