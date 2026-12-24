@@ -606,6 +606,8 @@ close_idle_connections :: () {
 // assert(config.native == null);
 // ```
 release_tls_config :: (config: *Tls.Tls_Config) {
+    push_allocator(pool_allocator());
+
     notice := New(Release_Notice);
 
     notice.config = config;
@@ -925,6 +927,13 @@ exchange :: (client: *Client, method: Method, url_text: string, extra: [] Header
         return .{}, client_error(.INVALID_URL, .NONE, tprint("`%`: %", url_text, what));
     }
 
+    // What the pool keeps (connections, sources, HTTP/2 state) outlives the caller's allocator,
+    // so it comes from [pool_allocator]. The response is the caller's.
+    request_note := note;
+    request_note.allocator = context.allocator;
+
+    push_allocator(pool_allocator());
+
     headers: [..] Header_Field;
 
     host_given := false;
@@ -969,7 +978,7 @@ exchange :: (client: *Client, method: Method, url_text: string, extra: [] Header
         if error.kind != .NONE return .{}, error;
 
         if conn {
-            response, reply_started, failure, retry := converse_h2(client, conn, method, method_text, url, headers, body, max_response_size, note);
+            response, reply_started, failure, retry := converse_h2(client, conn, method, method_text, url, headers, body, max_response_size, request_note);
 
             h2_conn_release(conn);
 
@@ -986,7 +995,7 @@ exchange :: (client: *Client, method: Method, url_text: string, extra: [] Header
             return .{}, failure;
         }
 
-        response, reply_started, failure := converse(client, stream, method, method_text, url, headers, body, max_response_size, note, upgrade);
+        response, reply_started, failure := converse(client, stream, method, method_text, url, headers, body, max_response_size, request_note, upgrade);
 
         if failure.kind == .NONE return response, .{};
 
@@ -1259,6 +1268,8 @@ SOURCES_KEPT :: 64;
 // to the scheduler's pool (or is freed, outside a scheduler), so a response that is held but
 // already complete costs only its state.
 release_buffer :: (source: *Body_Source) {
+    push_allocator(pool_allocator());
+
     if !source.buffer.data return;
 
     // Nothing may still point into it.
@@ -1283,6 +1294,8 @@ release_buffer :: (source: *Body_Source) {
 
 // Frees the memory of a source, or puts it back in the pool; the connection must be released first.
 discard_source :: (source: *Body_Source) {
+    push_allocator(pool_allocator());
+
     free(*source.parser);
     release_buffer(source);
 
@@ -1320,6 +1333,8 @@ discard_source :: (source: *Body_Source) {
 
 // The connection is of no further use: close it.
 drop_connection :: (source: *Body_Source) {
+    push_allocator(pool_allocator());
+
     if !source.held return;
 
     if source.h2 {
@@ -1557,6 +1572,8 @@ note_codings :: (source: *Body_Source, headers: [] Header_Field) {
 // body, so every way of reading sees the decoded bytes. The limit counts the decoded size. A coding the client cannot
 // decode, or chunked inside another coding, is an error that names it.
 undo_body :: (source: *Body_Source) -> Client_Error {
+    push_allocator(pool_allocator());
+
     source.undone = true;
 
     names: [..] string;
@@ -1727,6 +1744,8 @@ register_source :: (source: *Body_Source) {
 }
 
 unregister_source :: (source: *Body_Source) {
+    push_allocator(pool_allocator());
+
     pool := client_pool();
 
     for pool.open {
@@ -1836,7 +1855,17 @@ drain_notices :: (pool: *Client_Pool) {
     array_free(taken);
 }
 
+// Where the pool and everything it keeps come from, whatever the caller's allocator is: temporary
+// storage or an arena may end before the scheduler does. Outside a scheduler nothing is kept.
+pool_allocator :: () -> Allocator {
+    scheduler := context.io_scheduler;
+
+    return ifx scheduler then scheduler.allocator else context.allocator;
+}
+
 client_pool :: () -> *Client_Pool {
+    push_allocator(pool_allocator());
+
     pool := cast(*Client_Pool) Io.scheduler_local(*pool_key);
 
     if pool {
@@ -1857,6 +1886,8 @@ client_pool :: () -> *Client_Pool {
 }
 
 drop_pool :: (value: *void) {
+    push_allocator(pool_allocator());
+
     pool := cast(*Client_Pool) value;
 
     pool_registry_lock();
@@ -1976,6 +2007,8 @@ checkout :: (client: *Client, url: Url) -> Link, reused: bool, Client_Error {
 }
 
 drop_entry :: (pool: *Client_Pool, index: int) {
+    push_allocator(pool_allocator());
+
     entry := pool.idle[index];
 
     // Out of the pool before closing: a close can wait (io_uring), and other fibers may use the
@@ -1986,6 +2019,8 @@ drop_entry :: (pool: *Client_Pool, index: int) {
 }
 
 checkin :: (owner: *void, max_idle: int, host: string, port: u16, tls: *Tls.Tls_Config, generation: u64, stream: Link) {
+    push_allocator(pool_allocator());
+
     pool := client_pool();
 
     if max_idle <= 0 {

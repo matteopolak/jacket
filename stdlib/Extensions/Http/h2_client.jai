@@ -467,7 +467,7 @@ h2_fill_pending :: (source: *Body_Source) -> bool, Client_Error {
 
         if stream.recv.count > 0 {
             // The data stays where the connection put it, and goes back to the allocator when the next piece is taken.
-            if source.h2_block.data free(source.h2_block.data);
+            if source.h2_block.data free(source.h2_block.data,, h2_allocator(conn));
 
             source.h2_block = .{ stream.recv.count, stream.recv.data };
             source.pending = source.h2_block;
@@ -540,6 +540,8 @@ h2_source_release :: (source: *Body_Source) {
 // a link for HTTP/1.1. Requests that arrive while the first connection to a likely HTTP/2 origin is being
 // made wait for it, so that they share it instead of each making its own.
 open_connection :: (client: *Client, url: Url, max_h2_connections := 0, http2_only := false) -> conn: *H2_Conn, link: Link, reused: bool, Client_Error {
+    push_allocator(pool_allocator());
+
     pool := client_pool();
     owner := client.transport.data;
     tls := tls_config_of(client, url);
