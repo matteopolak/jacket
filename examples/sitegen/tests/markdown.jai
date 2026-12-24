@@ -44,6 +44,11 @@ headings_in_other_scripts_keep_their_letters_in_the_id :: () {
     expect_equal(html("# !!!"), "<h1>!!!</h1>\n");
 } @test
 
+a_link_address_may_hold_parentheses :: () {
+    expect_equal(html("[a](x_(y).html) z)"), "<p><a href=\"x_(y).html\">a</a> z)</p>\n");
+    expect_equal(html("![i](a(1(2)).png)"), "<p><img src=\"a(1(2)).png\" alt=\"i\"></p>\n");
+} @test
+
 a_hash_without_a_space_is_text :: () {
     expect_equal(html("#hashtag"), "<p>#hashtag</p>\n");
     expect_equal(html("####### seven"), "<p>####### seven</p>\n");
