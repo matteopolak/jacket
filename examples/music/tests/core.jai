@@ -5,7 +5,7 @@
 Audio :: #import "Extensions/Audio";
 
 lrc_timestamps_offsets_and_duplicates :: () {
-    lyrics := parse_lyrics("[ar:Someone]\r\n[00:02.50][00:01.2]hello\r\n[00:61]bad\n[00:01.200]second\n[offset:-200]\n[00:00.001]start\n");
+    lyrics := parse_lyrics("[ar:Someone]\r\n[00:02.50][00:01.2]hello\r\n[00:61]bad\n[00:01.200]second\n[offset:+200]\n[00:00.001]start\n");
 
     defer free_lyrics(*lyrics);
     expect_equal(lyrics.count, 4);
@@ -18,6 +18,11 @@ lrc_timestamps_offsets_and_duplicates :: () {
     expect_equal(lyric_at(lyrics, 999), 0);
     expect_equal(lyric_at(lyrics, 1000), 2);
     expect_equal(lyric_at(lyrics, 99999), 3);
+
+    later := parse_lyrics("[offset:-200]\n[00:01.000]later\n");
+
+    defer free_lyrics(*later);
+    expect_equal(later[0].milliseconds, 1200);
 } @test
 
 queue_repeat_shuffle_and_removal :: () {

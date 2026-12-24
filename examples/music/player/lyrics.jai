@@ -5,7 +5,8 @@ Lyric :: struct {
 }
 
 // Multiple timestamps per line, fractional seconds, CRLF, a byte order mark, metadata and global offset.
-// Invalid timestamps are ignored; the last offset tag applies to the entire file.
+// Invalid timestamps are ignored; the last offset tag applies to the entire file, and a positive one shows the lyrics
+// sooner.
 parse_lyrics :: (text: string) -> [..] Lyric {
     result: [..] Lyric;
     offset: s64;
@@ -41,7 +42,7 @@ parse_lyrics :: (text: string) -> [..] Lyric {
         for times array_add(*result, .{ it, copy_string(line), result.count });
     }
 
-    for *result it.milliseconds = max(cast(s64) 0, it.milliseconds + offset);
+    for *result it.milliseconds = max(cast(s64) 0, it.milliseconds - offset);
 
     quick_sort(result, lyric_order);
 
