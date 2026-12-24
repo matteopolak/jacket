@@ -28,7 +28,45 @@ main :: () {
     // Shift+Tab is the Tab key.
     bind_symbols(SPARE_KEY, XK_Tab, XK_ISO_Left_Tab);
     press_and_release(SPARE_KEY, ShiftMask, ShiftMask, .TAB);
+    non_latin_keys();
     print("ok\n");
+}
+
+// A layout that types other scripts still gives the text, and its keys still have codes.
+non_latin_keys :: () {
+    // The second layout group types Cyrillic; the first names the key.
+    bind_symbols(SPARE_KEY, #char "a", #char "A", XK_Cyrillic_ef, XK_Cyrillic_EF);
+    SECOND_GROUP :: 1 << 13;
+
+    text.count = 0;
+    press_and_release(SPARE_KEY, SECOND_GROUP, SECOND_GROUP, cast(Key_Code) #char "A");
+    assert(text.count == 1 && text[0] == 0x444, "Cyrillic text: %", text);
+
+    // With no Latin layout at all, a key is the one a US keyboard has in that place.
+    A_POSITION :: 38;
+    original := saved_symbols(A_POSITION);
+
+    defer bind_symbols(A_POSITION, ..original);
+    bind_symbols(A_POSITION, XK_Greek_alpha, XK_Greek_ALPHA);
+    text.count = 0;
+    press_and_release(A_POSITION, 0, 0, cast(Key_Code) #char "A");
+    assert(text.count == 1 && text[0] == 0x3b1, "Greek text: %", text);
+
+    // Symbols outside Latin-1 arrive as text too.
+    bind_symbols(SPARE_KEY, XK_EuroSign, XK_EuroSign);
+    send_key(window, SPARE_KEY, true);
+    send_key(window, SPARE_KEY, false);
+    text.count = 0;
+    codes.count = 0;
+    pump(1);
+
+    for 1..20 {
+        if text.count break;
+        pump(1);
+        sleep_milliseconds(5);
+    }
+
+    assert(text.count == 1 && text[0] == 0x20ac, "euro text: %", text);
 }
 
 press_and_release :: (keycode: u32, down_state: u32, up_state: u32, expected: Key_Code) {
