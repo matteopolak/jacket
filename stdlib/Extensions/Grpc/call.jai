@@ -153,7 +153,11 @@ open_call :: (channel: *Channel, method: Method, options := Call_Options.{}) -> 
     if failure.kind != .NONE {
         channel.active_calls -= 1;
         result := rpc_transport_status(failure);
-        if rpc_remaining(options.deadline_ms) == 0 result = .{ code = .DEADLINE_EXCEEDED, cause = .DEADLINE };
+
+        if rpc_remaining(options.deadline_ms) == 0 {
+            free_status(*result);
+            result = .{ code = .DEADLINE_EXCEEDED, cause = .DEADLINE };
+        }
 
         return .{}, result;
     }
@@ -696,7 +700,7 @@ rpc_transport_status :: (error: Http.Client_Error) -> Status {
     if error.kind == .TOO_LARGE return .{ code = .RESOURCE_EXHAUSTED, cause = .LIMIT };
     if error.kind == .TIMED_OUT return .{ code = .DEADLINE_EXCEEDED, cause = .DEADLINE };
     if error.transport == .CANCELED return .{ code = .CANCELLED, cause = .CANCELLED };
-    return .{ code = .UNAVAILABLE, cause = .TRANSPORT };
+    return .{ code = .UNAVAILABLE, cause = .TRANSPORT, message = copy_string(error.message) };
 }
 
 rpc_fail :: (state: *Call_State, code: Status_Code, cause: Local_Cause) -> Status {
@@ -713,6 +717,9 @@ rpc_terminal :: (state: *Call_State, status: Status) -> Status {
         reset := state.client || state.reading_exchange || state.unfinished_write || status.cause == .DEADLINE;
 
         if reset Http.exchange_cancel(*state.exchange);
+    } else {
+        late := status;
+        free_status(*late);
     }
 
     return clone_status(state.status);

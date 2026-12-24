@@ -81,6 +81,24 @@ exercise :: (base: string, server: *Server) {
     }
 }
 
+// Nothing listens at the address, so the status has to say what failed.
+unreachable :: () {
+    config: Tls.Tls_Config;
+    config.roots_pem = load("ca.pem");
+    config.alpn = string.["h2"];
+    assert(Tls.tls_config_init(*config).kind == .NONE);
+    defer Tls.tls_config_free(*config);
+    channel: G.Channel;
+    channel.transport.base_url = "https://localhost:1";
+    channel.transport.tls = *config;
+    defer G.close_channel(*channel);
+
+    _, status := G.open_call(*channel, METHOD);
+
+    defer G.free_status(*status);
+    assert(status.code == .UNAVAILABLE && status.message.count > 0);
+}
+
 app: App;
 
 main :: () {
@@ -96,6 +114,7 @@ main :: () {
     app.config.tls = *config;
     app.config.write_timeout = 0;
     run_server(*app, exercise);
+    Io.io_run(unreachable);
     finish();
 }
 
