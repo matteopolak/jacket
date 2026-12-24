@@ -167,10 +167,14 @@ fn what_a_build_put_in_its_cache_serves_the_next() {
 fn a_child_that_compile_time_code_forks_ends_with_the_run() {
     let dir = TempDir::new("forked-child");
 
-    for (name, fork) in [
-        ("fork", "fork()"),
-        ("forkpty", "forkpty(*terminal, null, null, null)"),
-    ] {
+    let mut forks = vec![("fork", "fork()")];
+
+    // The bindings have it from Linux's `pty.h` only.
+    if cfg!(target_os = "linux") {
+        forks.push(("forkpty", "forkpty(*terminal, null, null, null)"));
+    }
+
+    for (name, fork) in forks {
         let file = format!("{name}.jai");
 
         std::fs::write(
