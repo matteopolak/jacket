@@ -282,6 +282,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 
 #### Standard library
 
+- Enter in an `Extensions/UI` colour picker replaces text that is no colour.
 - An `Extensions/UI` tooltip goes away when the widget it names is removed.
 - Tab in an `Extensions/UI` editor fills to the next stop after accented letters and selections.
 - Moving up or down after undo in an `Extensions/UI` editor keeps the current column.

@@ -55,6 +55,27 @@
         expect(s == 0 && abs(v - 128 / 255.0) < 0.0001);
     } @test
 
+    enter_replaces_text_that_is_no_colour :: () {
+        probe: Picker_Probe;
+
+        picker_probe_start(*probe);
+        defer free(*probe.ui);
+
+        for index: int.[0, 2] { // the hex field and the green one
+            field := find_role(*probe.ui, .TEXT_FIELD, index);
+            was := copy_temporary_string(field.value);
+
+            picker_press(*probe.ui, field, 0.5, 0.5);
+            picker_clear(*probe.ui);
+            send_text(*probe.ui, "zz");
+            send_key(*probe.ui, .ENTER);
+            frame(*probe.ui);
+            expect_equal(find_role(*probe.ui, .TEXT_FIELD, index).value, was);
+        }
+
+        expect_equal(probe.changes, 0);
+    } @test
+
     hex_text_parses_with_and_without_alpha :: () {
         c, ok := parse_hex_color("#336699");
 
