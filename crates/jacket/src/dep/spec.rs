@@ -214,8 +214,15 @@ pub struct Spec {
 
 /// Splits `<spec>` at its `@`. `git@host:path` addresses keep theirs.
 pub fn parse(spec: &str) -> Result<Spec, String> {
-    let from = if spec.starts_with("git@") || spec.contains("://") && spec.contains('@') {
-        spec.find(['/', ':']).map_or(0, |i| i + 1)
+    // A URL's authority may name a user, so its version is looked for in the path.
+    let from = if let Some(scheme) = spec.find("://") {
+        let authority = scheme + "://".len();
+
+        spec[authority..]
+            .find('/')
+            .map_or(spec.len(), |i| authority + i)
+    } else if spec.starts_with("git@") {
+        spec.find(':').map_or(0, |i| i + 1)
     } else {
         0
     };
@@ -273,6 +280,19 @@ pub(super) fn refuse_reserved(name: &str, folder: Option<&str>) -> Result<(), De
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_user_in_a_url_is_not_read_as_a_version() {
+        for url in [
+            "ssh://git@example.invalid/o/r",
+            "https://me@example.invalid/o/r",
+        ] {
+            let spec = parse(url).unwrap();
+
+            assert_eq!((spec.git.to_string(), spec.at), (url.to_string(), None));
+            assert_eq!(parse(&format!("{url}@v1")).unwrap().git.to_string(), url);
+        }
+    }
 
     #[test]
     fn specs_split_at_the_version_not_at_the_ssh_user() {
