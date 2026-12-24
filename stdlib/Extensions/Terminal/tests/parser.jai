@@ -236,3 +236,25 @@ fewer_rows_under_the_alternate_screen_keep_the_primary_lines :: () {
     expect_equal(g.cells[4].code, cast(u32) #char "c");
     expect_equal(g.y, 1);
 } @test
+
+// The first two rows of a 4 by 3 screen after `bytes`, joined by a bar.
+two_rows :: (bytes: string) -> string {
+    g := make_grid(4, 3);
+
+    defer free_grid(*g);
+    feed(*g, bytes);
+    first := row_text(*g, 0);
+    second := row_text(*g, 1);
+
+    defer free(first);
+    defer free(second);
+
+    return tprint("%|%", first, second);
+}
+
+controls_that_keep_the_cursor_keep_a_pending_wrap :: () {
+    expect_equal(two_rows("abcd\x07e"), "abcd|e   ");
+    expect_equal(two_rows("abcd\x00\x0ee"), "abcd|e   ");
+    expect_equal(two_rows("abcd\x1b[6ne"), "abcd|e   ");
+    expect_equal(two_rows("abcd\x1b[ce"), "abcd|e   ");
+} @test
