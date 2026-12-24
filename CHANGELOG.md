@@ -474,6 +474,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - `@property` takes types that reach themselves, and reports string arguments as they were before the property changed them.
 - Postgres filter functions such as `Pg.lower` and `Pg.if_some` always become SQL, and are compile errors outside a filter.
 - Postgres filters keep float and `u64` literals exact.
+- Postgres: `Pg.each` sorts correctly by a column that the loop only tests for null.
 
 #### Bindings
 

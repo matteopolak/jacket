@@ -396,6 +396,9 @@ Orm_Sql :: struct {
     subqueries: s64;
     // `left join lateral ...` clauses for has-many relations a loop reads in one query.
     joins: [..] string;
+    // While `order by` is written: the columns whose name the select list gives to another value.
+    // A bare name would mean that value, so these are written with their table.
+    replaced: [..] string;
 }
 
 orm_fail :: (sql: *Orm_Sql, node: *Code_Node, message: string) {
@@ -947,6 +950,8 @@ orm_column_path :: (sql: *Orm_Sql, node: *Code_Node, path: [] string, as_documen
     }
 
     if path.count == 1 {
+        if array_find(sql.replaced, path[0]) print_to_builder(*sql.builder, "%.", sql.outer);
+
         append(*sql.builder, quote_identifier(path[0]));
         return;
     }
@@ -1633,6 +1638,7 @@ orm_build :: (T: Type, kind: Orm_Kind, where: Code, order_by: Code, set: Code, d
     sql.wraps.allocator = temp;
     sql.relation_names.allocator = temp;
     sql.joins.allocator = temp;
+    sql.replaced.allocator = temp;
     sql.parameter_types = types;
     sql.relation_types = relations;
 
@@ -1697,6 +1703,13 @@ orm_build :: (T: Type, kind: Orm_Kind, where: Code, order_by: Code, set: Code, d
         order := orm_root(order_by);
 
         if order && !is_null_code(order) {
+            if columns {
+                for split(columns, ",",, temp) {
+                    entry := orm_read_entry(it);
+                    if entry.pruned array_add(*sql.replaced, entry.name);
+                }
+            }
+
             append(*sql.builder, " order by ");
             orm_expression(*sql, order);
             if desc append(*sql.builder, " desc");

@@ -534,6 +534,24 @@ test_each :: (db: *Pg.Connection) {
 
     check(error.kind == .NONE && themes.count == 2 && themes[0] == "dark" && themes[1] == "none", Pg.error_text(error));
 
+    // The order is that of the column, not of what the loop reads of it: of the two new users, the
+    // second one inserted has the smaller document.
+    smaller := User.{ email = "smaller@example.com" };
+    smaller.settings = .{ value = .{ value = .{ theme = "a" } } };
+    larger := User.{ email = "larger@example.com" };
+    larger.settings = .{ value = .{ value = .{ theme = "b" } } };
+    larger, error = Pg.insert(db, larger);
+    smaller, error = Pg.insert(db, smaller);
+    first_ids: [..] s64;
+    first_ids.allocator = temp;
+
+    for Pg.each(db, User, *error, where = #code it.id > 2, order_by = #code it.settings, limit = 1) {
+        if !it.settings.null array_add(*first_ids, it.id);
+    }
+
+    check(error.kind == .NONE && first_ids.count == 1 && first_ids[0] == smaller.id, tprint("ordered by a pruned document: % instead of %", first_ids, smaller.id));
+    Pg.delete(db, User, where = #code it.id > 2);
+
     // A field of a to-one relation, read in the loop, comes from a subquery in the same statement.
     authors := 0;
 

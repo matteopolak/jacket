@@ -17,6 +17,7 @@ Account :: struct @pg_table(public.accounts) {
 main :: () {
     test_filter_functions();
     test_number_literals();
+    test_order_by_pruned();
     print("ok\n");
 }
 
@@ -59,6 +60,20 @@ test_number_literals :: () {
     expect_sql(where_sql(#code it.ratio < 0h7ff8000000000000), "(\"ratio\" < 'NaN'::float8)");
     expect_sql(where_sql(#code it.id < 18446744073709551615), "(\"id\" < 18446744073709551615)");
     expect_sql(where_sql(#code it.id > -5), "(\"id\" > -5)");
+}
+
+// `Pg.each` selects a document read only for its nullness as an expression under the column's name,
+// and a bare name in `order by` means that output: the sort key names the table's column.
+test_order_by_pruned :: () {
+    order_sql :: ($order: Code, $from_sql := "") -> string {
+        SQL :: #run orm_sql_text(Account, .SELECT, EVERY_ROW, order, EVERY_ROW, false, 3, 0, from_sql, .[], .[], "id,settings:");
+        return advance(SQL, find_index_from_left(SQL, " order by "));
+    }
+
+    expect_sql(order_sql(#code it.settings), " order by \"public\".\"accounts\".\"settings\" limit 3");
+    expect_sql(order_sql(#code Pg.sql("%(it.settings)")), " order by (\"public\".\"accounts\".\"settings\") limit 3");
+    expect_sql(order_sql(#code it.settings, "select * from accounts"), " order by orm_source.\"settings\" limit 3");
+    expect_sql(order_sql(#code it.id), " order by \"id\" limit 3");
 }
 
 //= stdout
