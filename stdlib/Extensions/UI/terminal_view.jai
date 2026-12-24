@@ -190,6 +190,7 @@ Terminal_View :: struct {
     scroll_rest: float; // scrolled rows not yet applied: less than one
     poll_seconds: float = POLL_BUSY_SECONDS; // the wait before the next look at the shell
     press_cell: int = -1; // the cell the left button went down on, until it is released
+    press_cols, press_rows: int; // the size of the grid `press_cell` is a cell of
 }
 
 // The cell index (row * columns + column) under the pointer, clamped to the screen.
@@ -300,6 +301,8 @@ terminal_input :: (data: *void, ui: *UI_State, node: *Node, event: Input_Event) 
             at := cell_under_pointer(view, ui, node);
 
             view.press_cell = at;
+            view.press_cols = session.grid.cols;
+            view.press_rows = session.grid.rows;
             session.selecting = false;
             session.selection_start = -1;
             session.selection_end = -1;
@@ -316,6 +319,14 @@ terminal_input :: (data: *void, ui: *UI_State, node: *Node, event: Input_Event) 
             touch_terminal(view);
         case .MOUSE_MOVE;
             if !ui.input.mouse_down || view.press_cell < 0 || ui.click_count >= 2 return;
+
+            // A resize during the drag leaves the pressed cell naming another place, or none.
+            if view.press_cols != session.grid.cols || view.press_rows != session.grid.rows {
+                view.press_cell = -1;
+                session.selecting = false;
+
+                return;
+            }
 
             at := cell_under_pointer(view, ui, node);
 

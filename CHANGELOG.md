@@ -282,6 +282,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 
 #### Standard library
 
+- Resizing a terminal view during a mouse drag no longer crashes the program on copy.
 - A read-only `Extensions/UI` text editor is no longer changed by Ctrl+Z or Ctrl+Y.
 - `Extensions/Args` reports a bad field note at your struct, not inside the library.
 - `rgb_to_hsv` no longer returns hue 360.

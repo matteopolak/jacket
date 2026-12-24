@@ -78,6 +78,36 @@
         expect_equal(string.{ session.pending.count, session.pending.data }, "\x03\x1b[A\r");
     } @test
 
+    a_drag_ends_when_the_grid_shrinks_under_it :: () {
+        session: Term.Session;
+
+        session.grid = Term.make_grid(80, 24);
+        defer Term.close_session(*session);
+        ui := headless(.{ width = 700, height = 500 });
+
+        defer free(*ui);
+        mount(*ui, *session, (s: *Term.Session) {
+            terminal_view(s, .{ font_size = 15 });
+        });
+        frame(*ui);
+        frame(*ui);
+
+        node := find_label(*ui, "terminal");
+
+        send_mouse_move(*ui, node.rect.x + node.rect.w - 30, node.rect.y + node.rect.h - 30);
+        send_mouse_down(*ui);
+        frame(*ui);
+        // The press was on a cell that the smaller grid does not have.
+        require(Term.resize(*session, 10, 3));
+        send_mouse_move(*ui, node.rect.x + 20, node.rect.y + 20);
+        frame(*ui);
+
+        text := Term.selected_text(*session);
+
+        defer free(text);
+        expect_equal(text, "");
+    } @test
+
     styled_cells_render_from_the_glyph_cache :: () {
         session: Term.Session;
 
