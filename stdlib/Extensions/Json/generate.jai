@@ -784,6 +784,8 @@ emit_decode_table :: (g: *Gen, target: string, info: *Type_Info, style: Enum_Sty
 
     print(out, "{\nfirst_% := true;\nif !json_begin_object(r) { % }\n", id, on_fail);
     print(out, "while true {\nkey_%, status_% := json_object_next(r, *first_%);\nif status_% == .ERROR { % }\nif status_% == .END break;\n", id, id, id, id, fail, id);
+    // A key with escapes is in the reader's scratch space, which reading the value uses again.
+    print(out, "if key_%.data == r.scratch.data key_% = copy_string(key_%,, temp);\n", id, id, id);
     print(out, "item_%: type_of(%.entries[0].value);\n", id, target);
     emit_decode(g, tprint("item_%", id), element, style, element_fail);
 
