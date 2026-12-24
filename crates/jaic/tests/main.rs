@@ -20,6 +20,8 @@ mod atomic_permissions;
 mod atomics;
 #[path = "bake_overloads.rs"]
 mod bake_overloads;
+#[path = "bake_partial.rs"]
+mod bake_partial;
 #[path = "black_box.rs"]
 mod black_box;
 #[path = "body_waits.rs"]
