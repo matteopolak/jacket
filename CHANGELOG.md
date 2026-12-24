@@ -164,6 +164,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - With `-cache`, a build from a warm cache writes the same bytes as the first one.
 - With `-cache`, build programs get the same messages from a warm cache as from the first build.
 - `get_type_table()` lists the same types with `-cache` as without, unless only a file loaded late names it.
+- A build program that reads calls of a macro that calls itself no longer runs out of memory.
 - With a cache, a `#run` or a library constant made by one is no longer reused after a variable changed.
 - Native x86-64 code runs the bit, CRC32, AES and PCLMUL instructions that `#asm` names. (#115, @nasstymatt)
 - A polymorphic procedure or struct may have any number of instances; only endless recursion errors.

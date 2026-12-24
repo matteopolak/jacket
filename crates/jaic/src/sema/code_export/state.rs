@@ -45,6 +45,8 @@ pub struct ExportState {
     pub(super) exporting_body: Option<ProcId>,
     /// Set while the export leaves procedure bodies out of their headers.
     pub(super) omit_bodies: bool,
+    /// The macros, as written, whose expansion is being exported, innermost last (`macro_expansion_block`).
+    pub(super) expanding: Vec<ProcId>,
     /// What checked compile-time code of the other workspaces reads of code records
     /// (`Compiler::set_node_reads`).
     pub(super) node_reads: Option<jaic_syntax::source::NodeReads>,

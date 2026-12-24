@@ -51,12 +51,26 @@ impl Exporter<'_> {
         args: &[ast::Arg],
         values: &[i64],
     ) -> i64 {
-        let Some(lit) = self.c.as_deref().map(|c| c.proc(p).lit.clone()) else {
+        let Some((lit, written)) = self.c.as_deref().map(|c| {
+            let info = c.proc(p);
+
+            (info.lit.clone(), info.generic.unwrap_or(p))
+        }) else {
             return 0;
         };
         let Some(body) = lit.body() else {
             return 0;
         };
+
+        // A macro that calls itself is written once: how often it expands is not in its text.
+        if self
+            .c
+            .as_deref()
+            .is_some_and(|c| c.meta.export.expanding.contains(&written))
+        {
+            return 0;
+        }
+
         let mut decls = Vec::new();
 
         if let Some(FieldRef::List(items)) = self.r.field(header_id, "arguments") {
@@ -119,7 +133,16 @@ impl Exporter<'_> {
 
         let previous = self.procedure.replace(p);
         let start = self.sub.len();
+
+        if let Some(c) = self.c.as_deref_mut() {
+            c.meta.export.expanding.push(written);
+        }
+
         let block = self.block_after(&decls, &body.stmts, 1, body.span);
+
+        if let Some(c) = self.c.as_deref_mut() {
+            c.meta.export.expanding.pop();
+        }
 
         // The macro's statements are not checked as part of the body that calls it, so they
         // stay out of its subexpressions, whose nodes all have types.
