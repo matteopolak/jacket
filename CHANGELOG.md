@@ -140,12 +140,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 #### Language and compiler
 
 - `#bake_arguments` that fixes every polymorph variable runs the `#modify` block on the values.
-- A float module parameter given an integer stays a float; a procedure or type is rejected.
-- VS Code's Stop ends a test started from a lens, and tests follow folder and file changes.
-- VS Code no longer reports a failed build before debugging when the build prints much output.
-- VS Code installs a newer toolchain while an older version is still running on Windows.
-- Changing an unrelated editor setting no longer undoes the indexing choice from the status bar.
-- VS Code shows generated code on go to definition, instead of saying the server is not running.
+- VS Code stops tests started from a lens, opens generated code and survives builds that print a lot.
 - In `#insert` replacements, `return` leaves the macro, and backticks and `remove` work.
 - `return 1, b = 2;` works when the first result has no name.
 - A `return` that writes one result twice is an error.
@@ -268,21 +263,16 @@ Adds an iOS target, C library bindings at any version, a language specification 
 
 #### Tools and editors
 
-- A link no longer overwrites `<name>.o` beside the output, and concurrent builds don't collide.
 - gdb knows a global variable of an LLVM-built program by its name.
-- `jaic` refuses to write an output over a source file it read, instead of destroying it.
-- `jacket` no longer takes the argument after a bare `-debug_compile_time` as its value.
+- `jaic` never overwrites a source file it read or a `<name>.o` you keep, and concurrent builds don't collide.
 - A Linux link missing a system library now names the packages to install.
-- Two `jacket dep` commands at once no longer undo each other's changes.
-- `jacket dep remove` no longer deletes uncommitted or unpushed work in a dependency's checkout.
-- `jacket test --junit` exits with 2 when the report cannot be written.
+- `jacket dep remove` keeps uncommitted and unpushed work, and `jacket dep` commands run one at a time.
 - `jacket watch` builds again after edits in import folders outside the project.
 - `jacket test`, `bench` and `doc` refuse a project whose `[toolchain] version` is another release.
 - An output folder that holds the project is refused; `jacket clean` removed your `out/`, `cache/` and `run/`.
 - A playground program that waits for the page, such as with `load_asset`, no longer fails.
 - `jacket doc --check` runs the editor blocks, so one that no longer compiles fails it.
-- `jacket doc` sites no longer scroll sideways on screens 320 pixels wide.
-- In `jacket doc` sites, line numbers of short examples stay beside their lines.
+- `jacket doc` sites fit 320 pixel screens, and short examples keep line numbers beside their lines.
 - `jaifmt --stdin` fails when the formatted source cannot be written.
 - `jacket test` reports a broken declaration that nothing in a doc example calls.
 - `--help`, `--version` and listings no longer panic into `| head`; a full disk fails.
@@ -307,7 +297,6 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - `jacket test --os android` runs the test of `Extensions/Android_App`.
 - `jacket` and `jaic` no longer replace a symbolic link with a file when rewriting it.
 - Errors from `jacket build` and `jacket run` suggest `jacket` commands, not `jaic` ones.
-- `-codegen_units` with `-backend direct` is an error; it had no effect.
 - A damaged module cache file is no longer read; what it held is compiled again.
 
 #### Examples
