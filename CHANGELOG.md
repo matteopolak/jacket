@@ -465,6 +465,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - In the browser, a second mouse button, AltGr characters and a last line without a newline arrive.
 - The playground's `current_time_consensus()` gives the real time.
 - In VS Code, answering the download question no longer leaves the language server stuck.
+- In VS Code, a `/*` in a string no longer stops comment code from being dimmed.
 
 #### Examples
 

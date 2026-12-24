@@ -37,3 +37,8 @@ it("takes the first comma-separated word of the info string as the language", ()
   const lines = ["// ```jai,ignore", "// a;", "// ```", "// ``` jai, no_run", "// b;", "// ```", "// ```jaiish", "// c;", "// ```", "// ```rust,jai", "// d;", "// ```"];
   assert.deepEqual(docCodeSpans(lines).map((s) => s.line), [1, 4]);
 });
+
+it("does not take a /* inside a string for the start of a comment", () => {
+  const spans = docCodeSpans(['pattern := "assets/*.png";', 'quoted := "\\"/*";', "/// ```jai", "/// x := 1;", "/// ```"]);
+  assert.deepEqual(spans.map((s) => s.line), [3]);
+});
