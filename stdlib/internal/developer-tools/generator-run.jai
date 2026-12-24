@@ -50,6 +50,7 @@ gr_run :: (generator: *Generator, options: Generate_Bindings_Options) -> bool {
     gr_member_aliases(generator, owner);
     if !gr_member_overlays(generator, owner, active) return false;
 
+    ii_declare_identifiers(generator, owner, input);
     gr_macros(generator, owner, active);
     binding_release_evaluation_probe();
     // Generic child preparation and grouping both change enumerator names.

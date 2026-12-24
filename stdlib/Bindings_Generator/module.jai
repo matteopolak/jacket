@@ -152,5 +152,6 @@ Get_Function_Arguments_For_Printing_Func :: #type (func: *Function, type: *Funct
 #load "../internal/developer-tools/binding-model-properties.jai";
 #load "../internal/developer-tools/binding-native-properties.jai";
 #load "../internal/developer-tools/generator-function-macros.jai";
+#load "../internal/developer-tools/generator-interface-identifiers.jai";
 #load "../internal/developer-tools/generator-procedure-tables.jai";
 #load "../internal/developer-tools/generator-printf-format.jai";

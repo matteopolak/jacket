@@ -175,6 +175,8 @@ Module :: struct @json(default, deny_unknown_fields) {
     procedure_tables: [] Procedure_Table;
     windows_headers: [] string;
     windows_defines: [] string;
+    // Reads Microsoft's attributes, such as the `uuid` of an interface, on a target of another compiler.
+    microsoft_extensions: bool;
     // The members of a record take the values of the header's initializer macro for it (`member_defaults_from_initializer_macros`).
     member_defaults: bool;
     // An enum value whose name ends so is left out (`strip_enum_values_with_suffix`).
@@ -494,6 +496,8 @@ apply_module_options :: (options: *B.Generate_Bindings_Options, module: *Module,
     if module.cplusplus {
         array_add(*options.extra_clang_arguments, "-x", "c++");
     }
+
+    if module.microsoft_extensions array_add(*options.extra_clang_arguments, "-fms-extensions");
 
     if module.objective_c {
         array_add(*options.extra_clang_arguments, "-x", "objective-c", "-fobjc-arc");

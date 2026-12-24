@@ -721,6 +721,7 @@ MODULES :: Module.[
     .{
         name = "dxc_compiler",
         cplusplus = true,
+        microsoft_extensions = true,
         includes = .["dxc-sdk/include"],
         windows_forced_includes = .["windows.h", "unknwn.h"],
         system_includes = .["mingw", "mingw_w64/mingw-w64-headers/crt", "mingw_w64/mingw-w64-headers/include"],

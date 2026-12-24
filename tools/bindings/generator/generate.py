@@ -678,30 +678,6 @@ def com_identifiers(text, include):
     return '\n' + '\n'.join(lines) + '\n' if lines else ''
 
 
-def dxc_identifiers(header):
-    """The identifiers `dxcapi.h` declares with macros and initialised constants, as `GUID` constants.
-
-    An interface's identifier is the argument of `CROSS_PLATFORM_UUIDOF`, written `<interface>_UID`; a class
-    identifier is the initialiser of a `CLSID_SCOPE const` object, kept under its own name. The generator reads
-    neither.
-    """
-    def guid(a, b, c, tail):
-        bytes_ = ', '.join(f'0x{int(part, 16):02X}' for part in tail)
-        return f'GUID.{{ 0x{int(a, 16):08X}, 0x{int(b, 16):04X}, 0x{int(c, 16):04X}, .[{bytes_}] }}'
-
-    lines = []
-    for name, text in re.findall(r'^CROSS_PLATFORM_UUIDOF\((\w+),\s*"([0-9a-fA-F-]+)"\)', header, re.M):
-        parts = text.split('-')
-        tail = [parts[3][i:i + 2] for i in (0, 2)] + [parts[4][i:i + 2] for i in range(0, 12, 2)]
-        lines.append(f'{name}_UID :: {guid(parts[0], parts[1], parts[2], tail)};')
-    declared = re.compile(r'^CLSID_SCOPE const \w+ (CLSID_\w+) = \{\s*(0x\w+),\s*(0x\w+),\s*(0x\w+),\s*\{([^}]*)\}', re.M)
-    for name, a, b, c, rest in declared.findall(header):
-        lines.append(f'{name} :: {guid(a, b, c, [part.strip() for part in rest.replace(chr(10), " ").split(",")])};')
-    for name, other in re.findall(r'^CLSID_SCOPE const \w+ (CLSID_\w+) = (CLSID_\w+);', header, re.M):
-        lines.append(f'{name} :: {other};')
-    return '\n' + '\n'.join(lines) + '\n'
-
-
 # The DLLs whose exports win when two import definitions list the same name, most used first.
 WINDOWS_DLL_ORDER = ['kernel32', 'user32', 'gdi32', 'advapi32', 'shell32', 'ole32', 'oleaut32', 'comctl32', 'comdlg32']
 
@@ -918,10 +894,7 @@ def generate(module, jaic, jaifmt, scratch, system, clang_arguments, aftermath, 
         text = raw.read_text(encoding="utf-8")
         if not raw_only and module not in PARTED:
             text = notes.add(text, notes.NOTES.get(module, {}))
-        if module == 'dxc_compiler':
-            header_text = (Path(folders[0].split('=', 1)[1]) / 'include/dxc/dxcapi.h').read_text(encoding='utf-8')
-            text += '\n#scope_export\n' + dxc_identifiers(header_text)
-        elif module in WINDOWS_ONLY:
+        if module in WINDOWS_ONLY:
             text += '\n#scope_export\n' + com_identifiers(text, Path(folders[0].split('=', 1)[1]) / 'mingw-w64-headers/include')
         return text
 
