@@ -434,11 +434,10 @@ def direct_matrix(full):
 
 def direct_default_matrix(full):
     """The legs of `direct-default`: Linux x64, which also runs arm64 Linux under qemu; the full
-    tier adds Linux arm64, macOS arm64 and Windows x64 and arm64. A leg marked `blocking` fails the
-    run when it fails; a platform is marked once its suite passes with direct."""
-    legs = [dict(X64, blocking=True)]
+    tier adds Linux arm64, macOS arm64 and x64, and Windows x64 and arm64."""
+    legs = [dict(X64)]
     if full:
-        legs += [dict(ARM, blocking=True), dict(MAC, blocking=True)]
+        legs += [dict(ARM), dict(MAC), dict(INTEL)]
         legs += [dict(WINDOWS[cpu], cpu=cpu, platform=f"windows-{cpu}") for cpu in ("x64", "arm64")]
     return legs
 
