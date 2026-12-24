@@ -216,6 +216,24 @@ file_rest_other :: (other: Rest("other")) -> string {
     return "other";
 }
 
+// An absolute-form target (RFC 9112 3.2.2) routes by its own path, not by what its query holds.
+absolute_form :: (base: string, server: *Server) {
+    targets := string.["http://a?x=/users", "HTTP://a/users/new", "http://a"];
+    bodies := string.["root", "static new", "root"];
+
+    for targets {
+        stream := raw_connect(server);
+
+        send_text(stream, tprint("GET % HTTP/1.1\r\nHost: a\r\nConnection: close\r\n\r\n", it));
+
+        responses := read_responses(stream, 1, 5000);
+        answer := ifx responses.count then responses[0].body else "";
+
+        check(answer == bodies[it_index], "% answers '%', not '%'", it, bodies[it_index], answer);
+        Io.close(stream);
+    }
+}
+
 main :: () {
     if !supported() return;
 
@@ -233,6 +251,7 @@ main :: () {
     head(*app, "/head", head_special);
 
     run_app(*app, routing);
+    run_server(*app, absolute_form);
 
     Io.io_run(conflicts);
 

@@ -1211,11 +1211,18 @@ stated_length :: (headers: [] Header_Field) -> s64, [] Header_Field, bool {
 split_target :: (request: *Request) {
     target := request.target;
 
-    if begins_with(target, "http://") || begins_with(target, "https://") {
-        rest := slice(target, ifx begins_with(target, "http://") then 7 else 8, target.count - ifx begins_with(target, "http://") then 7 else 8);
-        slash := find_index_from_left(rest, #char "/");
+    // Only origin-form starts with "/", and `*` has nothing to split; a CONNECT never routes.
+    scheme_end := find_index_from_left(target, "://");
 
-        target = ifx slash >= 0 then slice(rest, slash, rest.count - slash) else "/";
+    if scheme_end >= 0 && !begins_with(target, "/") {
+        rest := slice(target, scheme_end + 3, target.count - scheme_end - 3);
+
+        // The authority ends where the path or the query starts.
+        end := 0;
+
+        while end < rest.count && rest[end] != #char "/" && rest[end] != #char "?" end += 1;
+
+        target = slice(rest, end, rest.count - end);
     }
 
     question := find_index_from_left(target, #char "?");
@@ -1226,6 +1233,9 @@ split_target :: (request: *Request) {
     } else {
         request.path = target;
     }
+
+    // An absolute-form target may name no path at all.
+    if !request.path.count request.path = "/";
 }
 
 // The error response for a message the codec refused.
