@@ -12,6 +12,9 @@ use jaic_cli_args::cli::Cli;
 use crate::parse::shown;
 use crate::timings;
 
+mod scratch;
+use scratch::Scratch;
+
 /// Where code generation runs: in this executable (`dynamic-llvm`, `static-llvm`), or in the
 /// library opened on the first build that writes native code (`lazy-llvm`); Cranelift's always
 /// runs here (`-backend cranelift`). Linking stays here either way.
@@ -308,6 +311,8 @@ struct Prepared {
     object: PathBuf,
     /// The objects stay after linking, for the debugger.
     keep_objects: bool,
+    /// Where the objects of a build that links go (`None`: they are the output, or stay).
+    scratch: Option<Scratch>,
     target: Option<Target>,
     options: jaic_native::Options,
     /// Linker arguments beyond the metaprogram's (`-mmacosx-version-min`).
@@ -360,7 +365,13 @@ impl NativeBackend {
         }))
     }
 
-    fn prepare(&self, settings: &BuildSettings, output: &Path) -> Result<Prepared, String> {
+    /// `links`: this call links the objects and drops them, rather than handing them out.
+    fn prepare(
+        &self,
+        settings: &BuildSettings,
+        output: &Path,
+        links: bool,
+    ) -> Result<Prepared, String> {
         // Explicit CLI target wins; otherwise use the workspace's explicit LLVM
         // triple or its OS/CPU, including non-WASM child workspaces.
         let target = self.workspace_target(settings)?;
@@ -529,7 +540,9 @@ impl NativeBackend {
             intermediate.clone()
         };
 
-        if settings.output_type != OutputType::ObjectFile {
+        let ours = keep_objects || settings.intermediate_path.is_empty();
+
+        if settings.output_type != OutputType::ObjectFile && ours {
             remove_stale_objects(&kept_dir, &file_name);
         }
 
@@ -539,6 +552,30 @@ impl NativeBackend {
             kept_dir.join(beside(".o").file_name().unwrap_or_default())
         } else {
             beside(".o")
+        };
+        let cannot_write = |path: &Path, e: &std::io::Error| {
+            format!(
+                "cannot write `{}`: {}\nhelp: choose a directory you can write to with `-output_path`",
+                shown(path),
+                jaic::io_reason(e)
+            )
+        };
+        // The objects of a link are private to this process. They keep a stable path where the
+        // output records it: a PDB names its objects.
+        let windows_pdb = debug_info && target.unwrap_or_else(Target::host).os == TargetOs::Windows;
+        let private = links
+            && !keep_objects
+            && !windows_pdb
+            && !matches!(
+                settings.output_type,
+                OutputType::ObjectFile | OutputType::NoOutput
+            );
+        let scratch = private
+            .then(|| Scratch::new(&intermediate, &file_name).map_err(|e| cannot_write(&object, &e)))
+            .transpose()?;
+        let object = match &scratch {
+            Some(scratch) => scratch.path(object.file_name().unwrap_or_default()),
+            None => object,
         };
 
         // Creating the object file now finds out, with the system's reason, when that place
@@ -553,17 +590,12 @@ impl NativeBackend {
             })?;
         }
 
-        std::fs::File::create(&object).map_err(|e| {
-            format!(
-                "cannot write `{}`: {}\nhelp: choose a directory you can write to with `-output_path`",
-                shown(&object),
-                jaic::io_reason(&e)
-            )
-        })?;
+        std::fs::File::create(&object).map_err(|e| cannot_write(&object, &e))?;
         Ok(Prepared {
             output,
             object,
             keep_objects,
+            scratch,
             target,
             options,
             extra_link_args,
@@ -717,10 +749,11 @@ impl OutputBackend for NativeBackend {
             output,
             object,
             keep_objects,
+            scratch: _scratch,
             target,
             options,
             extra_link_args,
-        } = self.prepare(settings, output)?;
+        } = self.prepare(settings, output, true)?;
         let output = output.as_path();
         let whole = matches!(
             settings.output_type,
@@ -873,7 +906,7 @@ impl OutputBackend for NativeBackend {
         settings: &BuildSettings,
         output: &Path,
     ) -> Result<jaic::build::LinkObjects, String> {
-        let prepared = self.prepare(settings, output)?;
+        let prepared = self.prepare(settings, output, false)?;
         let objects = timings::time("codegen", || {
             generate::with(
                 self.codegen_for(
