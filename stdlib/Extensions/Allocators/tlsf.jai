@@ -126,6 +126,7 @@ add_pool :: (tlsf: *Tlsf, memory: *void, bytes: s64) -> bool {
 // free(*tlsf);
 // ```
 free :: (tlsf: *Tlsf) {
+    Debug_Context.allocator_released_everything(as_allocator(tlsf));
     if tlsf.owned_memory tlsf.backing.proc(.FREE, 0, 0, tlsf.owned_memory, tlsf.backing.data);
     tlsf.* = .{};
 }
@@ -203,25 +204,8 @@ allocate_aligned :: (tlsf: *Tlsf, size: s64, alignment: s64) -> *void {
 free :: (tlsf: *Tlsf, memory: *void) {
     if !memory return;
 
-    block := header_of(memory);
-
-    assert(!is_free(block), "tlsf block released twice");
-    set_free(block);
-
-    previous := block.previous;
-    if previous && is_free(previous) {
-        remove_free(tlsf, previous);
-        merge_into_previous(block);
-        block = previous;
-    }
-
-    next := next_block(block);
-    if is_free(next) {
-        remove_free(tlsf, next);
-        absorb_next(block);
-    }
-
-    insert_free(tlsf, block);
+    Debug_Context.allocator_released_range(as_allocator(tlsf), memory);
+    release_block(tlsf, memory);
 }
 
 // Changes a block's size to `new_size`, keeping its contents up to the smaller size. A block grows or shrinks in place
@@ -237,35 +221,9 @@ free :: (tlsf: *Tlsf, memory: *void) {
 // assert(bigger == block); // the free space after it was used
 // ```
 resize :: (tlsf: *Tlsf, memory: *void, new_size: s64) -> *void {
-    if !memory return allocate(tlsf, new_size);
-    if new_size < 0 || new_size > MAX_BLOCK return null;
-
-    block := header_of(memory);
-
-    assert(!is_free(block), "tlsf block resized after release");
-    wanted := block_size_for(new_size);
-    current := block_size(block);
-
-    if wanted <= current {
-        trim_block(tlsf, block, wanted);
-        return memory;
-    }
-
-    next := next_block(block);
-    if is_free(next) && current + block_size(next) >= wanted {
-        remove_free(tlsf, next);
-        absorb_next(block);
-        trim_block(tlsf, block, wanted);
-        return memory;
-    }
-
-    moved := allocate(tlsf, new_size);
-    if !moved return null;
-
-    memcpy(moved, memory, min(cast(s64) current - HEADER_SIZE, new_size));
-    free(tlsf, memory);
-
-    return moved;
+    result := resize_block(tlsf, memory, new_size);
+    if result && memory && result != memory Debug_Context.allocator_released_range(as_allocator(tlsf), memory);
+    return result;
 }
 
 // The bytes a block from `allocate` can hold: at least what was asked for.
@@ -449,10 +407,11 @@ tlsf_proc :: (mode: Allocator_Mode, requested_size: s64, old_size: s64, old_memo
     defer if tlsf.thread_safe unlock(tlsf);
 
     if mode == .ALLOCATE return allocate(tlsf, requested_size);
-    if mode == .RESIZE return resize(tlsf, old_memory, requested_size);
+    if mode == .RESIZE return resize_block(tlsf, old_memory, requested_size);
 
     if mode == .FREE {
-        free(tlsf, old_memory);
+        // `free` on the allocator has told the memory debugger already, and this runs under the lock.
+        if old_memory release_block(tlsf, old_memory);
         return null;
     }
 
@@ -466,6 +425,8 @@ tlsf_proc :: (mode: Allocator_Mode, requested_size: s64, old_size: s64, old_memo
 #import "Basic";
 
 CAPS_VERSION_STRING :: "Extensions/Allocators.Tlsf";
+
+Debug_Context :: #import "internal/basic-context";
 
 #import "Atomics";
 #import "Bit_Operations";
@@ -607,6 +568,62 @@ find_suitable :: (tlsf: *Tlsf, size: u64) -> *Block {
     second = bit_scan_forward(seconds) - 1;
 
     return tlsf.free_lists[first * SECOND_LEVELS + second];
+}
+
+// Gives the block at `memory` back to the free lists.
+release_block :: (tlsf: *Tlsf, memory: *void) {
+    block := header_of(memory);
+
+    assert(!is_free(block), "tlsf block released twice");
+    set_free(block);
+
+    previous := block.previous;
+    if previous && is_free(previous) {
+        remove_free(tlsf, previous);
+        merge_into_previous(block);
+        block = previous;
+    }
+
+    next := next_block(block);
+    if is_free(next) {
+        remove_free(tlsf, next);
+        absorb_next(block);
+    }
+
+    insert_free(tlsf, block);
+}
+
+// `resize` without the report to the memory debugger.
+resize_block :: (tlsf: *Tlsf, memory: *void, new_size: s64) -> *void {
+    if !memory return allocate(tlsf, new_size);
+    if new_size < 0 || new_size > MAX_BLOCK return null;
+
+    block := header_of(memory);
+
+    assert(!is_free(block), "tlsf block resized after release");
+    wanted := block_size_for(new_size);
+    current := block_size(block);
+
+    if wanted <= current {
+        trim_block(tlsf, block, wanted);
+        return memory;
+    }
+
+    next := next_block(block);
+    if is_free(next) && current + block_size(next) >= wanted {
+        remove_free(tlsf, next);
+        absorb_next(block);
+        trim_block(tlsf, block, wanted);
+        return memory;
+    }
+
+    moved := allocate(tlsf, new_size);
+    if !moved return null;
+
+    memcpy(moved, memory, min(cast(s64) current - HEADER_SIZE, new_size));
+    release_block(tlsf, memory);
+
+    return moved;
 }
 
 // Cuts `block` into one of `size` bytes and a block of the rest, which is returned and has no state bits set.

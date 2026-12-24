@@ -77,6 +77,7 @@
     free :: (heap: *Rpmalloc2_Heap) {
         if heap.handle == null return;
 
+        Debug_Context.allocator_released_everything(.{ rpmalloc2_proc, heap });
         rp2_rpmalloc_heap_free_all(heap.handle);
         rp2_rpmalloc_heap_release(heap.handle);
         heap.* = .{};
@@ -206,6 +207,7 @@
     }
 
     #import "Basic";
+    Debug_Context :: #import "internal/basic-context";
 
     #import "internal/bindings/rpmalloc2";
 }

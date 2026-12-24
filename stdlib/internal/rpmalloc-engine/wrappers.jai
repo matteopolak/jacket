@@ -2,6 +2,7 @@
 #scope_file
 Domain :: #import "internal/bindings/rpmalloc-domain"(Owner = rpmalloc_config_t, STATISTICS = ENABLE_STATISTICS, RAW = USE_RAW, PUBLIC_HEAPS = !USE_RAW || Build_Settings.FIRST_CLASS_HEAPS, GLOBAL_CACHE = ENABLE_GLOBAL_CACHE, THREAD_CACHE = ENABLE_THREAD_CACHE, ASSERTS = ENABLE_ASSERTS, VALIDATE_ARGS = ENABLE_VALIDATE_ARGS, ADAPTIVE = ENABLE_ADAPTIVE_THREAD_CACHE && !ENABLE_STATISTICS);
 Build_Settings :: #import "internal/bindings/rpmalloc-build";
+Debug_Context :: #import "internal/basic-context";
 
 Public_Heap_Profile :: !USE_RAW || Build_Settings.FIRST_CLASS_HEAPS;
 
@@ -678,6 +679,7 @@ callback_name :: (huge: s32, bytes: **u8, length: *u64) #c_call {
         Domain.enter(*domain_scope);
 
         defer Domain.leave(*domain_scope);
+        Debug_Context.allocator_released_everything(.{ rpmalloc_allocator_proc, heap });
         HeapBridge.free_all(cast(*void) heap);
     }
 
@@ -990,6 +992,7 @@ callback_name :: (huge: s32, bytes: **u8, length: *u64) #c_call {
             Domain.enter(*domain_scope);
 
             defer Domain.leave(*domain_scope);
+            Debug_Context.allocator_released_everything(.{ rpmalloc_allocator_proc, heap });
             HeapBridge.free_all(cast(*void) heap);
         }
 

@@ -70,6 +70,7 @@ init_in_memory :: (stack: *Stack_Allocator, memory: *void, bytes: s64) {
 // free(*stack);
 // ```
 free :: (stack: *Stack_Allocator) {
+    Debug_Context.allocator_released_everything(as_allocator(stack));
     if stack.owned_memory stack.backing.proc(.FREE, 0, 0, stack.owned_memory, stack.backing.data);
     stack.* = .{};
 }
@@ -130,6 +131,8 @@ free :: (stack: *Stack_Allocator, memory: *void) -> bool {
     assert(payload >= HEADER_SIZE && payload <= stack.top, "block does not belong to this stack allocator");
     header := header_at(stack, payload);
 
+    Debug_Context.allocator_released_range(as_allocator(stack), memory);
+
     if payload != stack.newest {
         header.size = RELEASED; // remember that it is dead for when the blocks above it pop
         return false;
@@ -173,6 +176,16 @@ mark :: (stack: *Stack_Allocator) -> Stack_Mark {
 // ```
 rewind :: (stack: *Stack_Allocator, point: Stack_Mark) {
     assert(point.top <= stack.top, "cannot rewind to a point that is already freed");
+
+    if Debug_Context.is_tracked() {
+        payload := stack.newest;
+
+        while payload > point.top {
+            Debug_Context.allocator_released_range(as_allocator(stack), stack.memory + payload);
+            payload = header_at(stack, payload).previous_newest;
+        }
+    }
+
     stack.top = point.top;
     stack.newest = point.newest;
     stack.count = point.count;
@@ -189,6 +202,7 @@ rewind :: (stack: *Stack_Allocator, point: Stack_Mark) {
 // assert(statistics(*stack).used == 0);
 // ```
 reset :: (stack: *Stack_Allocator) {
+    Debug_Context.allocator_released_everything(as_allocator(stack));
     stack.top = 0;
     stack.newest = -1;
     stack.count = 0;
@@ -318,6 +332,7 @@ stack_allocator_proc :: (mode: Allocator_Mode, requested_size: s64, old_size: s6
 #scope_file
 
 #import "Basic";
+Debug_Context :: #import "internal/basic-context";
 
 CAPS_VERSION_STRING :: "Extensions/Allocators.Stack_Allocator";
 

@@ -32,6 +32,7 @@
     // ```
     free :: (heap: Allocator) {
         assert(heap.proc == mimalloc_proc && heap.data != null, "free of a heap needs an allocator from make_heap");
+        Debug_Context.allocator_released_everything(heap);
         mi_heap_destroy(cast(*mi_heap_t) heap.data);
     }
 
@@ -126,6 +127,7 @@
     CAPS_VERSION_STRING :: "Extensions/Allocators.Mimalloc";
 
     #import "Basic";
+    Debug_Context :: #import "internal/basic-context";
 
     #import "internal/bindings/mimalloc";
 }

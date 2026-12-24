@@ -173,6 +173,10 @@ debug_release_block :: (owner: Allocator, memory: *void) {
     debug_release(owner, memory, false, true);
 }
 
+debug_release_range :: (owner: Allocator, memory: *void) {
+    debug_release(owner, memory, false, false, true);
+}
+
 debug_acquire :: () {
     while atomic_exchange(*debug_lock, cast(u32) 1) != 0 {}
 }
@@ -193,7 +197,7 @@ initialize_debugger_locked :: () {
     debug_allocations.allocator = context.default_allocator;
     debug_heaps.allocator = context.default_allocator;
     debug_blocks.allocator = context.default_allocator;
-    debug_hooks = .{ acquired = debug_record_block, released = debug_release_block, released_everything = debug_release_owned };
+    debug_hooks = .{ acquired = debug_record_block, released = debug_release_block, released_everything = debug_release_owned, released_range = debug_release_range };
     Debug_Context.register_hooks(*debug_hooks);
     debug_owners.allocator = context.default_allocator;
     Debug_Index.table_ensure_space(*debug_allocations, 1);
@@ -330,7 +334,7 @@ debug_record :: (owner: Allocator, memory: *void, size: s64, heap: bool, trace: 
     debug_unlock();
 }
 
-debug_release :: (owner: Allocator, memory: *void, heap: bool, block := false) {
+debug_release :: (owner: Allocator, memory: *void, heap: bool, block := false, ignore_other_owners := false) {
     push_context,defer_pop;
     context.inside_memory_debugger = true;
     context.logger = runtime_support_default_logger;
@@ -352,6 +356,7 @@ debug_release :: (owner: Allocator, memory: *void, heap: bool, block := false) {
 
     if record.owner.proc != owner.proc || record.owner.data != owner.data {
         debug_unlock();
+        if ignore_other_owners return;
         context.assertion_failed(#location(), "memory debugger: invalid free or allocator ownership mismatch");
         return;
     }

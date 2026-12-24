@@ -92,6 +92,7 @@ init_in_memory :: (pool: *Object_Pool($T), memory: *void, bytes: s64) -> s64 {
 // ```
 free :: (pool: *Object_Pool($T)) {
     core := *pool.core;
+    Debug_Context.allocator_released_everything(as_allocator(pool));
     if core.owned_memory core.backing.proc(.FREE, 0, 0, core.owned_memory, core.backing.data);
     core.* = .{};
 }
@@ -152,6 +153,7 @@ reset :: (pool: *Object_Pool($T)) {
     core := *pool.core;
     if core.memory == null return;
 
+    Debug_Context.allocator_released_everything(as_allocator(pool));
     memset(core.live_bits, 0, bitmap_words(core.capacity) * 8);
     core.free_head = -1;
     core.fresh = 0;
@@ -267,6 +269,7 @@ slot_pool_proc :: (mode: Allocator_Mode, requested_size: s64, old_size: s64, old
 #scope_file
 
 #import "Basic";
+Debug_Context :: #import "internal/basic-context";
 
 CAPS_VERSION_STRING :: "Extensions/Allocators.Object_Pool";
 BLOCK_ALIGNMENT :: 16;
@@ -352,6 +355,7 @@ give :: (core: *Slot_Pool, memory: *void) -> bool {
     index := slot_index(core, memory);
     if index < 0 || !bit_is_set(core, index) return false;
 
+    Debug_Context.allocator_released_range(.{ slot_pool_proc, core }, memory);
     set_bit(core, index, false);
     (cast(*s64) memory).* = core.free_head;
     core.free_head = index;
