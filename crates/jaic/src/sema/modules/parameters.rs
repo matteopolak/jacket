@@ -260,6 +260,17 @@ impl Compiler {
                 .iter()
                 .any(|&(m, ..)| m == mark)
         });
+        let written = provided.as_ref().and_then(|&(n, ..)| {
+            let mark = written_mark(n);
+
+            self.ns.modules[module.0 as usize]
+                .params
+                .iter()
+                .find_map(|(m, v, _)| match v {
+                    Value::Int(n) if *m == mark => Some(*n),
+                    _ => None,
+                })
+        });
         let provided = provided.map(|(_, v, ty)| (v, ty));
         let decl = Arc::new(ast::Decl {
             id: ast::AstId::fresh(),
@@ -410,6 +421,8 @@ impl Compiler {
         };
 
         if let Some((value, ty)) = provided {
+            self.entity_mut(id).written = written;
+
             if let Some(from) = self.literal_checked_later(param, &value, eval_scope) {
                 let later = matches!(from, TypeFrom::Written(_));
 
@@ -460,6 +473,11 @@ impl Compiler {
             };
             entity.untyped_const = untyped;
             entity.own_type = own_type;
+
+            // A typed constant is one number.
+            if !untyped {
+                entity.written = None;
+            }
         }
 
         Ok(())
@@ -482,6 +500,7 @@ impl Compiler {
         // any other value already has the type it shows (`#code main` is `Code`).
         let untyped =
             own_type || ty == TypeId::VOID && matches!(value, Value::Int(_) | Value::Float(_, _));
+        let written = self.entity(id).written.map(|n| self.ty.written.add(n));
         let mut f = self.thunk_ctx(ir::FuncOrigin::ConstInit, self.scope_file(eval_scope));
         let op = self.convert(
             &mut f,
@@ -489,10 +508,10 @@ impl Compiler {
                 ty: actual,
                 value,
                 untyped,
-                origin: if own_type {
-                    Origin::Run
-                } else {
-                    Origin::Computed
+                origin: match written {
+                    Some(n) => Origin::Unsigned(n),
+                    None if own_type => Origin::Run,
+                    None => Origin::Computed,
                 },
             },
             expected,
@@ -899,15 +918,23 @@ pub(super) fn own_type_mark(name: Sym) -> Sym {
     Sym::intern(&format!("{OWN_TYPE}{name}"))
 }
 
-pub(super) fn is_own_type_mark(name: Sym) -> bool {
-    name.as_str().starts_with(OWN_TYPE)
+/// Whether an entry of a module's arguments says something about another one.
+pub(super) fn is_mark(name: Sym) -> bool {
+    name.as_str().starts_with(OWN_TYPE) || name.as_str().starts_with(WRITTEN)
 }
 
 const OWN_TYPE: &str = "$own:";
+
+/// The entry that carries an argument's second number (`Origin::Unsigned`).
+pub(super) fn written_mark(name: Sym) -> Sym {
+    Sym::intern(&format!("{WRITTEN}{name}"))
+}
+
+const WRITTEN: &str = "$written:";
 
 /// Whether `params` set nothing but the module's program parameters.
 pub(super) fn sets_only(params: &[(Sym, Value, TypeId)], program_params: &[Sym]) -> bool {
     params
         .iter()
-        .all(|(n, ..)| is_own_type_mark(*n) || program_params.contains(n))
+        .all(|(n, ..)| is_mark(*n) || program_params.contains(n))
 }

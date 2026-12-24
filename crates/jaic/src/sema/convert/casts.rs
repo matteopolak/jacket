@@ -3,6 +3,7 @@ use super::wrap::Site;
 use super::{complement_in, int_constant_fits, int_to_float};
 use crate::diagnostics::Code;
 use crate::ir::{ConvOp, Ty};
+use crate::sema::binary::high_bit;
 use crate::sema::lower::{FnCtx, Operand, Origin};
 use crate::sema::{Compiler, Diagnostic, Result, Span, TypeId, Value, ast, ir};
 use crate::source::{Applicability, Suggestion};
@@ -322,6 +323,8 @@ impl Compiler {
         }
 
         // Constant folding of numeric casts.
+        let op = self.ty.seen_by(op, to);
+
         if let Operand::Const {
             value,
             untyped,
@@ -468,7 +471,9 @@ impl Compiler {
                 let (bits, signed) = self.ty.types.int_info(tr).unwrap();
                 Some(Value::Int(crate::int_arith::wrap(*i, bits, signed)))
             }
-            Value::Int(i) if self.ty.types.is_float(tr) => Some(Value::float(int_to_float(*i, tr))),
+            Value::Int(i) if self.ty.types.is_float(tr) => {
+                Some(Value::float(int_to_float(high_bit::read_as(from, *i), tr)))
+            }
             Value::Float(x, _) if self.ty.types.is_float(tr) => {
                 Some(Value::float(if tr == TypeId::F32 {
                     *x as f32 as f64

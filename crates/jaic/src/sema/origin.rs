@@ -32,7 +32,14 @@ pub enum Origin {
     Run,
     /// The same, read by name.
     NamedRun,
+    /// An untyped `s64` computed from a constant with the high bit set, whose arithmetic on the
+    /// numbers written gives this instead (see `binary::high_bit`).
+    Unsigned(Written),
 }
+
+/// A second number, by its place in `TypeState::written`: an `i128` here would grow every operand.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Written(pub u32);
 
 impl Origin {
     /// The constant may stand for a bit pattern of the type it meets: a hex or binary literal, a
@@ -44,7 +51,8 @@ impl Origin {
             | Origin::NamedComplement
             | Origin::Char
             | Origin::Named
-            | Origin::NamedRun => true,
+            | Origin::NamedRun
+            | Origin::Unsigned(_) => true,
             Origin::Computed | Origin::Run | Origin::NamedDecimal(_) => false,
         }
     }
@@ -71,6 +79,8 @@ impl Compiler {
 
         Ok(if entity.own_type {
             Origin::Run
+        } else if let Some(n) = entity.written {
+            Origin::Unsigned(self.ty.written.add(n))
         } else if entity.complement {
             Origin::NamedComplement
         } else if entity.untyped_const

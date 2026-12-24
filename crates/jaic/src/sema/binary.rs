@@ -2,6 +2,7 @@
 //! the lowered operation.
 mod emit;
 mod fold;
+pub(in crate::sema) mod high_bit;
 mod logical;
 mod operands;
 mod pointers;
@@ -155,7 +156,7 @@ impl Compiler {
                 ..
             },
         ) = (&lhs, &rhs)
-            && let Some(folded) = self.fold_binary(f, node, &lhs, &rhs, span)?
+            && let Some(folded) = self.fold_binary(f, node, (&lhs, &rhs), span)?
         {
             return Ok(folded);
         }

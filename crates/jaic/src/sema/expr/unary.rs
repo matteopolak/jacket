@@ -4,6 +4,7 @@ use crate::ast::{ExprKind as E, UnOp};
 use crate::diagnostics::Code;
 use crate::int_arith::wrap;
 use crate::ir::{CmpOp, Ty};
+use crate::sema::binary::high_bit;
 use crate::sema::convert::complement_in;
 use crate::sema::lower::{FnCtx, Operand, Origin};
 use crate::sema::{Compiler, Diagnostic, Result, ScopeId, Span, TypeId, Value, ast, err, ir};
@@ -420,13 +421,20 @@ impl Compiler {
 
     /// The constant `op value` folds to, if it does.
     fn fold_unary_const(
-        &self,
+        &mut self,
         op: UnOp,
         (ty, value, untyped, origin): (TypeId, &Value, bool, Origin),
         expected: Option<TypeId>,
     ) -> Option<Operand> {
         let folded = match (op, value) {
-            (UnOp::Neg, Value::Int(v)) => Some(Value::Int(v.wrapping_neg())),
+            // A sign before a literal negates the number written; a constant read by name is
+            // the number its type says.
+            (UnOp::Neg, Value::Int(v)) if matches!(origin, Origin::Literal(_)) => {
+                Some(Value::Int(v.wrapping_neg()))
+            }
+            (UnOp::Neg, Value::Int(v)) => {
+                Some(Value::Int(high_bit::read_as(ty, *v).wrapping_neg()))
+            }
             (UnOp::Neg, Value::Float(v, required)) => Some(Value::Float(-v, *required)),
             (UnOp::Not, Value::Bool(v)) => Some(Value::Bool(!v)),
             (UnOp::Not, Value::Int(v)) => Some(Value::Bool(*v == 0)),
@@ -453,6 +461,23 @@ impl Compiler {
             _ => None,
         }?;
 
+        // `~(C / 10)` of the number written, where the constant has one.
+        let (folded, written) = match (op, folded, origin) {
+            (UnOp::BitNot, Value::Int(v), Origin::Unsigned(w)) if untyped => {
+                let complement = wrap(!self.ty.written.get(w), 64, false);
+                let (value, second) =
+                    high_bit::untyped_result(high_bit::read_as(ty, v), complement);
+
+                (
+                    Value::Int(value),
+                    Some(second.map_or(Origin::Computed, |n| {
+                        Origin::Unsigned(self.ty.written.add(n))
+                    })),
+                )
+            }
+            (_, folded, _) => (folded, None),
+        };
+
         Some(Operand::Const {
             ty: if op == UnOp::Not {
                 TypeId::BOOL
@@ -464,7 +489,8 @@ impl Compiler {
             // A sign keeps the spelling of the number it applies to, a complement is a pattern
             // by its operator; any other operator leaves nothing to say.
             origin: match op {
-                UnOp::Neg => origin,
+                _ if written.is_some() => written.unwrap_or_default(),
+                UnOp::Neg if !matches!(origin, Origin::Unsigned(_)) => origin,
                 UnOp::BitNot => Origin::Complement,
                 _ => Origin::Computed,
             },

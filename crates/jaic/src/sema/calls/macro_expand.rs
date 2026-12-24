@@ -397,6 +397,10 @@ impl Compiler {
         {
             let e = self.add_const(mscope, name, param.span, value.clone(), param.ty);
 
+            let written = match origin {
+                crate::sema::lower::Origin::Unsigned(w) => Some(self.ty.written.get(*w)),
+                _ => None,
+            };
             let entity = self.entity_mut(e);
 
             entity.untyped_const = true;
@@ -405,6 +409,7 @@ impl Compiler {
                 crate::sema::lower::Origin::Run | crate::sema::lower::Origin::NamedRun
             );
             entity.complement = origin.is_complement();
+            entity.written = written;
 
             return Ok(true);
         }

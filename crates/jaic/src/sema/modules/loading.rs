@@ -3,7 +3,7 @@ use std::path::Path;
 
 use super::filesystem::find_module_in;
 use super::library_help::library_of;
-use super::parameters::{is_own_type_mark, sets_only};
+use super::parameters::{is_mark, sets_only};
 use crate::diagnostics::Code;
 use crate::ide::Recorder;
 use crate::sema::Namespaces;
@@ -444,7 +444,7 @@ impl Compiler {
         let mut used = HashSet::default();
 
         for (name, ..) in &module.params {
-            if is_own_type_mark(*name) {
+            if is_mark(*name) {
                 continue;
             }
 

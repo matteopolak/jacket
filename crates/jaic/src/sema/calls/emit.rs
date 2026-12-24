@@ -374,7 +374,10 @@ impl Compiler {
         ty: Option<TypeId>,
     ) -> Result<Operand> {
         if let Some(op) = &arg.op {
-            Ok(op.clone())
+            Ok(match ty {
+                Some(ty) => self.ty.seen_by(op.clone(), ty),
+                None => op.clone(),
+            })
         } else {
             let expr = arg.expr.as_ref().unwrap();
             self.check_expr(f, arg.scope, expr, ty)

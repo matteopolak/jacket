@@ -1,5 +1,5 @@
 //! Constant folding of binary expressions.
-use super::{Binary, num};
+use super::{Binary, high_bit, num};
 use crate::ast::BinOp;
 use crate::diagnostics::Code;
 use crate::int_arith::{DivideByZero, IntOp, int_binop};
@@ -260,8 +260,7 @@ impl Compiler {
         &mut self,
         f: &FnCtx,
         node: Binary<'_>,
-        lhs: &Operand,
-        rhs: &Operand,
+        (lhs, rhs): (&Operand, &Operand),
         span: Span,
     ) -> Result<Option<Operand>> {
         let op = node.op;
@@ -270,13 +269,13 @@ impl Compiler {
                 ty: lt,
                 value: lv,
                 untyped: lu,
-                ..
+                origin: lo,
             },
             Operand::Const {
                 ty: rt,
                 value: rv,
                 untyped: ru,
-                ..
+                origin: ro,
             },
         ) = (lhs, rhs)
         else {
@@ -284,7 +283,13 @@ impl Compiler {
         };
 
         if self.ty.wide(*lt).is_some() || self.ty.wide(*rt).is_some() {
-            return self.fold_wide(f, node, (*lt, lv), (*rt, rv));
+            let lhs = self.ty.seen_by(lhs.clone(), *rt).const_value();
+            let rhs = self.ty.seen_by(rhs.clone(), *lt).const_value();
+            let (Some(lv), Some(rv)) = (lhs, rhs) else {
+                return Ok(None);
+            };
+
+            return self.fold_wide(f, node, (*lt, &lv), (*rt, &rv));
         }
 
         if matches!(op, BinOp::Add | BinOp::Sub)
@@ -315,7 +320,14 @@ impl Compiler {
             ty
         };
         let cmp = |o| comparison(op, o);
-        let result = match (lv, rv) {
+        let (left, right, written) = high_bit::operands(
+            &self.ty.written,
+            self.ty.takes_unsigned(ty),
+            (*lt, lv, *lo),
+            (*rt, rv, *ro),
+        );
+        let mut origin = Origin::Computed;
+        let result = match (&left, &right) {
             (Value::Int(a), Value::Int(b)) if !self.ty.types.is_float(ty) => {
                 let in_type = |v: i128, operand: &Operand| match self.ty.types.int_info(ty) {
                     Some((bits, signed)) if !untyped && !is_shift && operand.is_complement() => {
@@ -349,7 +361,9 @@ impl Compiler {
                 // An untyped constant is as wide as a constant can be. A typed one may carry a
                 // non-integer type (an enum value, a `bool`); those wrap like a 64-bit signed
                 // integer.
-                let (bits, signed) = if untyped {
+                let (bits, signed) = if written.is_some() && untyped {
+                    (64, true)
+                } else if untyped {
                     (128, true)
                 } else {
                     self.ty.types.int_info(ty).unwrap_or((64, true))
@@ -358,7 +372,7 @@ impl Compiler {
                 // A logical shift reads the value's bits as unsigned, and its result has the
                 // type's sign again. An untyped constant is shifted as a 64-bit one.
                 let logical = op == BinOp::ShrLogical;
-                let shift = |int_op| {
+                let shift = |int_op, (a, b): (i128, i128), (bits, signed): (u8, bool)| {
                     if !logical {
                         return int_binop(int_op, a, b, bits, signed);
                     }
@@ -375,7 +389,21 @@ impl Compiler {
                 };
 
                 match int_op {
-                    Some(int_op) => match shift(int_op) {
+                    Some(int_op) => match shift(int_op, (a, b), (bits, signed)) {
+                        Ok(x) if untyped && let Some(written) = written => {
+                            // `1 / (C + 1)` divides by zero in `s64`, and was reported above;
+                            // here the number written is the divisor.
+                            let Ok(unsigned) = shift(int_op, written, (128, true)) else {
+                                return Err(Box::new(division_by_zero(node.b.span)));
+                            };
+                            let (value, result) = high_bit::untyped_result(x, unsigned);
+
+                            if let Some(n) = result {
+                                origin = Origin::Unsigned(self.ty.written.add(n));
+                            }
+
+                            Some(Value::Int(value))
+                        }
                         Ok(x) => Some(Value::Int(x)),
                         Err(DivideByZero) => {
                             return Err(Box::new(division_by_zero(node.b.span)));
@@ -385,9 +413,15 @@ impl Compiler {
                     None => cmp(a.cmp(&b)),
                 }
             }
-            (Value::Int(_) | Value::Float(..), Value::Int(_) | Value::Float(..)) => {
-                self.fold_float(node, (*lt, lv, *lu), (*rt, rv, *ru), ty, untyped, span)?
-            }
+            (Value::Int(_) | Value::Float(..), Value::Int(_) | Value::Float(..)) => self
+                .fold_float(
+                    node,
+                    (*lt, &left, *lu),
+                    (*rt, &right, *ru),
+                    ty,
+                    untyped,
+                    span,
+                )?,
             (Value::Bool(a), Value::Bool(b)) => match op {
                 BinOp::Eq => Some(Value::Bool(a == b)),
                 BinOp::Ne => Some(Value::Bool(a != b)),
@@ -471,7 +505,7 @@ impl Compiler {
             origin: if untyped && (lhs.has_own_type() || (!is_shift && rhs.has_own_type())) {
                 Origin::Run
             } else {
-                Origin::Computed
+                origin
             },
         }))
     }

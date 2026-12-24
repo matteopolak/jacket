@@ -317,6 +317,7 @@ impl Compiler {
             untyped_const: false,
             own_type: false,
             complement: false,
+            written: None,
             baked_argument: false,
             order: Expanding::order_in(self.ns.expanding, scope)
                 .unwrap_or_else(|| late_order(2 * u64::from(id.0) + 2)),

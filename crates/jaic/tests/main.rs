@@ -108,6 +108,8 @@ mod generic_pointers;
 mod getrect_clipboard_dependency;
 #[path = "hex_float_literals.rs"]
 mod hex_float_literals;
+#[path = "high_bit_constants.rs"]
+mod high_bit_constants;
 #[path = "host_long_double.rs"]
 mod host_long_double;
 #[path = "host_runs.rs"]

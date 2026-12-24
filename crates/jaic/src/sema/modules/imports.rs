@@ -2,7 +2,7 @@
 use std::path::Path;
 
 use super::filesystem::import_entry;
-use super::parameters::{INFERRED_PARAM, own_type_mark};
+use super::parameters::{INFERRED_PARAM, own_type_mark, written_mark};
 use crate::diagnostics::Code;
 use crate::ide::Recorder;
 use crate::sema::{
@@ -138,6 +138,7 @@ impl Compiler {
             // `.Member` (or `.A | .B`) needs the parameter's type, known only once the module is
             // read.
             let mut own_type = false;
+            let mut written = None;
             let (value, ty) = if let Some(members) = inferred_members(&arg.value) {
                 (
                     Value::String(format!("{INFERRED_PARAM}{members}").as_bytes().into()),
@@ -148,9 +149,12 @@ impl Compiler {
                 // their type along. Untyped numbers (`3`, `N` for `N :: 3`) and other
                 // scalars get `VOID` and take their type from the value. An integer with a
                 // type of its own (`N :: #run -> u32 ...`) stays untyped but keeps it.
-                let (value, ty, untyped, own) = self.eval_const_literal(from_scope, &arg.value)?;
+                let literal = self.eval_const_literal(from_scope, &arg.value)?;
+                let (value, ty, untyped, own) =
+                    (literal.value, literal.ty, literal.untyped, literal.own_type);
 
                 own_type = own;
+                written = literal.written;
 
                 let typed = own
                     || matches!(value, Value::Bytes(_))
@@ -175,6 +179,10 @@ impl Compiler {
             if own_type {
                 // Part of the instance's identity, as it changes what the module computes.
                 params.push((own_type_mark(name), Value::Bool(true), TypeId::BOOL));
+            }
+
+            if let Some(n) = written {
+                params.push((written_mark(name), Value::Int(n), TypeId::S64));
             }
         }
 

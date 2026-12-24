@@ -16,6 +16,8 @@ pub struct TypeState {
     pub(in crate::sema) taken: super::unit_cache::TakenList,
     /// The type table.
     pub types: Types,
+    /// The second numbers of constants (`Origin::Unsigned`), each once.
+    pub(in crate::sema) written: super::binary::high_bit::Numbers,
     /// Source and lexical context of nominal enums and distinct types.
     pub nominal_origins: HashMap<TypeId, (crate::source::Span, super::ScopeId)>,
     /// Polymorphic struct declarations, indexed by `PolyStructId`.
@@ -115,6 +117,7 @@ impl TypeState {
         Self {
             types: Types::new(layout),
             nominal_origins: HashMap::default(),
+            written: super::binary::high_bit::Numbers::default(),
             poly_structs: Vec::default(),
             struct_asts: HashMap::default(),
             field_types: HashMap::default(),
