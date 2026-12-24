@@ -65,8 +65,9 @@ Compaction :: struct {
 // A crash can leave half a record at the end of the log. Because every record is checksummed, the
 // replay stops at the first one that is incomplete (or complete but wrong, when it is the last
 // thing in the file: its bytes were only partly written) and truncates the log there, so the next
-// append starts on a record boundary. A bad record with more data after it cannot come from a
-// crash, so it is reported instead of silently dropping everything behind it.
+// append starts on a record boundary. A crash leaves nothing whole behind the record it cut off, so
+// a bad record with more data after it, or with a whole record anywhere behind it (a damaged size
+// can make a record seem to run past the end), is reported instead of silently dropping them.
 store_open :: (store: *Store, path: string) -> Opened {
     store.* = .{};
     store.path = copy_string(path);
@@ -96,7 +97,9 @@ store_open :: (store: *Store, path: string) -> Opened {
 
     torn := status == .TORN || (status == .BAD_CHECKSUM && at + record.size == log.count);
 
-    if status == .BAD_HEADER || (status == .BAD_CHECKSUM && !torn) {
+    if torn && record_follows(log, at) torn = false;
+
+    if status != .OK && !torn {
         opened.status = .CORRUPT;
         opened.bad_offset = at;
         store_close(store);
@@ -258,6 +261,17 @@ open_log :: (store: *Store) -> bool {
     store.log, failure = F.open(store.path, .APPEND);
 
     return !F.failed(failure);
+}
+
+// Whether a whole record with a matching checksum starts anywhere after `at`.
+record_follows :: (log: string, at: s64) -> bool {
+    for from: at + 1..log.count - HEADER_SIZE {
+        _, status := decode_record(log, from);
+
+        if status == .OK return true;
+    }
+
+    return false;
 }
 
 // Cuts the log to `kept` bytes, its valid prefix, and syncs the cut. The bytes before the cut are

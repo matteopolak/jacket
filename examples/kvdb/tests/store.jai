@@ -240,6 +240,34 @@ checksum_mismatch_in_the_middle_is_reported :: (t: *Test) {
     expect_equal(log_bytes(path), before);
 } @test
 
+// A damaged size field makes a record reach past the end of the log, which looks like a torn
+// write. The whole records behind it show that it is not, so nothing may be cut off.
+a_damaged_size_with_records_behind_it_is_corrupt :: (t: *Test) {
+    path := log_path(t);
+    store: Store;
+
+    store_open(*store, path);
+
+    ends := fill(*store, 4);
+
+    store_close(*store);
+
+    // The second record's value size, and then its key size, in the byte for 256.
+    for field: string.["value", "key"] {
+        at := ends[0] + (ifx field == "value" then 10 else 6);
+
+        flip_bit(path, at);
+
+        before := copy_string(log_bytes(path),, temp);
+        opened := store_open(*store, path);
+
+        expect_equal(opened.status, Open_Status.CORRUPT, field);
+        expect_equal(opened.bad_offset, ends[0], field);
+        expect_equal(log_bytes(path), before, field);
+        flip_bit(path, at);
+    }
+} @test
+
 an_unknown_record_kind_is_corrupt :: (t: *Test) {
     path := log_path(t);
     store: Store;
