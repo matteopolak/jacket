@@ -7,6 +7,7 @@
 //! progress (a macro expansion keeps the level of the body that expands it) and the scopes it is
 //! written in (a constant of an instance resolved later keeps the instance's level).
 use crate::diagnostics::Code;
+use crate::sema::proc_state::ModifyKey;
 use crate::sema::{Compiler, HashMap, HashSet, Result, ScopeId, Span, Sym, err};
 
 /// Most instances that may be nested, each made by the one before. Miri interprets the
@@ -23,8 +24,9 @@ pub(in crate::sema) struct InstanceDepth {
     current: u32,
     /// The level of each instance, by the scope that holds its bindings.
     scopes: HashMap<ScopeId, u32>,
-    /// The `#modify` blocks being run ([`Compiler::without_reentry`]).
-    modifying: HashSet<(ScopeId, Span)>,
+    /// The `#modify` blocks being run, with what each was run for
+    /// ([`Compiler::without_reentry`]).
+    modifying: HashSet<ModifyKey>,
 }
 
 impl Compiler {
@@ -102,24 +104,30 @@ impl Compiler {
         })
     }
 
-    /// Runs `f`, which compiles and runs the `#modify` block at `key` (its declaring scope and
-    /// span) of `name`, and reports a block that needs itself. All of a block is compiled for
-    /// every instance, so one that uses another instance of its own declaration never ends.
+    /// Runs `f`, which compiles and runs the `#modify` block of `name` for the values in `key`,
+    /// and reports a block that needs itself: all of a block is compiled for every instance, so
+    /// one that asks for the instance it is deciding never ends. It may ask for other instances
+    /// (what it names may hold one); ever new ones run into the depth limit.
     pub(in crate::sema) fn without_reentry<T>(
         &mut self,
-        key: (ScopeId, Span),
+        key: ModifyKey,
         name: impl std::fmt::Display,
         f: impl FnOnce(&mut Self) -> Result<T>,
     ) -> Result<T> {
-        if !self.pr.depth.modifying.insert(key) {
+        let at = key.0;
+
+        if !self.pr.depth.modifying.insert(key.clone()) {
             return err(
                 Code::CyclicCompileTime,
-                key.1,
+                at,
                 format!("the `#modify` block of `{name}` needs itself"),
             );
         }
 
-        let result = f(self);
+        let result = self.keeping_instance_depth(|c| {
+            c.enter_instance(Sym::intern(&name.to_string()), at)?;
+            f(c)
+        });
 
         self.pr.depth.modifying.remove(&key);
         result

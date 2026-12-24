@@ -40,11 +40,24 @@ fn code_typed_by_its_own_type_is_reported() {
 }
 
 #[test]
+fn a_modify_block_may_be_run_again_for_other_arguments() {
+    // Running the block for `S(H)` describes `H`, whose layout needs `S(int)` and so the block.
+    let source = "S :: struct(T: Type) #modify { return true; } { x: T; }\n\
+                  H :: struct { inner: S(int); }\n\
+                  main :: () { s: S(H); }";
+    let (compiler, result) = compile_with_stdlib(source);
+
+    if let Err(error) = result {
+        panic!("{}", error.render(&compiler.src.sources));
+    }
+}
+
+#[test]
 fn a_modify_block_that_needs_itself_is_reported() {
     for source in [
-        "f :: (x: $T) #modify { if T != int f(1); return true; } {} main :: () { f(1.0); }",
         "f :: (x: $T) #modify { f(2); return true; } {} main :: () { f(1.0); }",
-        "S :: struct(T: Type) #modify { if T != int { s: S(int); } return true; } { x: T; }\n\
+        "f :: (x: $T) #modify { f(2.0); return true; } {} main :: () { f(1.0); }",
+        "S :: struct(T: Type) #modify { s: S(float); return true; } { x: T; }\n\
          main :: () { s: S(float); }",
     ] {
         let error = error_of(source);
