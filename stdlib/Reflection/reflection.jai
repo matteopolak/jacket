@@ -174,7 +174,9 @@ set_enum_value :: (data: *void, info: *Type_Info_Enum, value: s64) {
 }
 
 // Reads text into the value `any` points to: a bool (`true` or `false`), an integer, a float, a quoted string or an enum
-// member name. Returns whether it worked; the value is left alone when it did not. The number must fit the type.
+// member name. Returns whether it worked; the value is left alone when it did not. The number must fit the type. In a
+// quoted string `\"` is a quote, as long as a closing quote follows, and `\\` directly before a quote is one backslash;
+// any other backslash is kept as it is.
 //
 // ```jai
 // count: u8;
@@ -279,10 +281,10 @@ set_value_from_string :: (any: Any, text: *string) -> bool {
         input := eat_spaces(text.*);
         if input.count == 0 || input[0] != #char "\"" return false;
 
-        end := S.find_index_from_left(input, cast(u8) 34, 1);
+        value, end := read_quoted(input);
         if end < 0 return false;
 
-        (cast(*string) pointer).* = copy_string(S.slice(input, 1, end - 1));
+        (cast(*string) pointer).* = value;
         text.* = S.slice(input, end + 1, input.count);
 
         return true;
@@ -306,6 +308,43 @@ set_value_from_string :: (any: Any, text: *string) -> bool {
 S :: #import "String";
 
 #scope_file
+
+// The string that opens `input` with its quote, and where its closing quote is; -1 when it has none.
+read_quoted :: (input: string) -> string, s64 {
+    builder: String_Builder;
+
+    defer free_buffers(*builder);
+
+    i := 1;
+
+    while i < input.count {
+        byte := input[i];
+
+        if byte == #char "\"" return builder_to_string(*builder), i;
+
+        if byte == #char "\\" && i + 1 < input.count {
+            next := input[i + 1];
+            before_quote := (i + 2 < input.count && input[i + 2] == #char "\"") || (i + 3 < input.count && input[i + 2] == #char "\\" && input[i + 3] == #char "\"");
+
+            if next == #char "\\" && before_quote {
+                append(*builder, byte);
+                i += 2;
+                continue;
+            }
+
+            if next == #char "\"" && S.find_index_from_left(input, cast(u8) 34, i + 2) >= 0 {
+                append(*builder, next);
+                i += 2;
+                continue;
+            }
+        }
+
+        append(*builder, byte);
+        i += 1;
+    }
+
+    return "", -1;
+}
 
 TRUE_TEXT :: "true";
 FALSE_TEXT :: "false";
