@@ -1259,6 +1259,39 @@ test_root_must_be_self_signed :: () {
     Tls.tls_config_free(*strict);
     Tls.tls_config_free(*both);
     Tls.tls_config_free(*root_only);
+
+    // Two intermediates that lead to no root do not make each other one.
+    deeper := make_chain_config(string.["deeper", "inter2", "inter"], "deeper", "");
+
+    init(*deeper);
+
+    loose := make_config("", "");
+
+    loose.roots_pem = join(load("inter2.pem"), "\n", load("inter.pem"));
+    loose.root_must_be_self_signed = true;
+
+    init(*loose);
+
+    pair = connect_pair(*deeper, *loose);
+
+    assert(pair.client.error.kind == .VERIFY, "two intermediates as the roots: %", Tls.error_text(pair.client.error));
+
+    // With the root listed the same chain is whole.
+    whole := make_config("", "");
+
+    whole.roots_pem = join(load("inter2.pem"), "\n", load("inter.pem"), "\n", load("ca.pem"));
+    whole.root_must_be_self_signed = true;
+
+    init(*whole);
+
+    pair = connect_pair(*deeper, *whole);
+
+    expect_connected(pair);
+    close_pair(*pair);
+
+    Tls.tls_config_free(*deeper);
+    Tls.tls_config_free(*loose);
+    Tls.tls_config_free(*whole);
 }
 
 test_revocation_lists :: () {

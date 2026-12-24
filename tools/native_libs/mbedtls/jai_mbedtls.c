@@ -163,6 +163,32 @@ static int same_name(const mbedtls_x509_buf *a, const mbedtls_x509_buf *b) {
     return a->len == b->len && memcmp(a->p, b->p, a->len) == 0;
 }
 
+static int self_signed(const mbedtls_x509_crt *crt) {
+    return same_name(&crt->issuer_raw, &crt->subject_raw);
+}
+
+/* Records the certificate that signed the one being checked. */
+static int note_issuer(void *data, mbedtls_x509_crt *crt, int depth, uint32_t *flags) {
+    (void) flags;
+    if (depth == 1) *(mbedtls_x509_crt **) data = crt;
+    return 0;
+}
+
+/* Whether the issuers of `crt`, one of `roots`, lead through `roots` to a self-signed certificate.
+ * The library stops at the first certificate in the list, so each step asks it for the next. The
+ * steps are bounded: two authorities can sign each other. */
+static int reaches_self_signed(mbedtls_x509_crt *crt, mbedtls_x509_crt *roots) {
+    for (int step = 0; step <= MBEDTLS_X509_MAX_INTERMEDIATE_CA; step++) {
+        if (self_signed(crt)) return 1;
+        mbedtls_x509_crt *issuer = NULL;
+        uint32_t found = 0;
+        if (mbedtls_x509_crt_verify(crt, roots, NULL, NULL, &found, note_issuer, &issuer) != 0) return 0;
+        if (!issuer || issuer == crt) return 0;
+        crt = issuer;
+    }
+    return 0;
+}
+
 /* Called by the library for every certificate of a chain it checks, the trusted one at the top
  * first. It adjusts what the library concluded as the connection asked: the name need not match,
  * the top must be a self-signed root, the leaf's issuer must have a CRL. */
@@ -183,12 +209,9 @@ static int verify_callback(void *data, mbedtls_x509_crt *crt, int depth, uint32_
         for (const mbedtls_x509_crt *c = wrapper->roots; c; c = c->next) {
             if (c == crt) trusted = 1;
         }
-        /* The library stops at the first certificate in the list; OpenSSL goes on to a root. */
-        if (trusted && !same_name(&crt->issuer_raw, &crt->subject_raw)) {
-            uint32_t found = 0;
-            if (mbedtls_x509_crt_verify(crt, (mbedtls_x509_crt *) wrapper->roots, NULL, NULL, &found, NULL, NULL) != 0) {
-                *flags |= MBEDTLS_X509_BADCERT_NOT_TRUSTED;
-            }
+        /* OpenSSL goes on to a root. */
+        if (trusted && !reaches_self_signed(crt, (mbedtls_x509_crt *) wrapper->roots)) {
+            *flags |= MBEDTLS_X509_BADCERT_NOT_TRUSTED;
         }
     }
 
