@@ -40,9 +40,10 @@ printf '%s\n' \
   | sudo tee /etc/apt/jai-ci-sources.list.d/jai-ci-llvm.list > /dev/null
 apt_update
 # libclang-rt-N-dev: the sanitizer runtimes `jaic -sanitize` links; lld-N: wasm-ld, for
-# `jaic -os wasm`.
+# `jaic -os wasm`; lldb-N: `lldb` and `lldb-dap` for the debugger tests. Ubuntu's `lldb` cannot be
+# installed beside it, and its lldb-dap is too old.
 m=$LLVM_MAJOR
-packages=("llvm-$m" "llvm-$m-tools" "llvm-$m-dev" "clang-$m" "libclang-$m-dev" "libpolly-$m-dev" "libclang-rt-$m-dev" "lld-$m")
+packages=("llvm-$m" "llvm-$m-tools" "llvm-$m-dev" "clang-$m" "libclang-$m-dev" "libpolly-$m-dev" "libclang-rt-$m-dev" "lld-$m" "lldb-$m")
 apt_prefetch "${packages[@]}"
 apt_get install --yes --no-install-recommends "${packages[@]}"
 # The release line llvm-sys was built for (the pin's major and minor).

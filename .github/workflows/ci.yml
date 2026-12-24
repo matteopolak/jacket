@@ -45,7 +45,7 @@ env:
   # What the tests of the `direct` backend and the cross-target tests run programs and debug them with
   # (Ubuntu packages): the debuggers, and on x86-64 the arm64 and i386 runners with their C libraries.
   # Every job that runs those tests installs them.
-  DEBUGGER_PACKAGES: gdb gdb-multiarch lldb
+  DEBUGGER_PACKAGES: gdb gdb-multiarch
   X64_RUNNER_PACKAGES: qemu-user gcc-aarch64-linux-gnu libc6-dev-arm64-cross libc6-dev-i386 lib32gcc-13-dev
   # GitHub refuses anonymous downloads from shared runners at times (a 403 on an archive URL), so
   # tools/toolkit/download.py authenticates to GitHub with the job's
@@ -862,13 +862,14 @@ jobs:
       - name: Build jailsp and jaifmt
         working-directory: .
         run: |
-          cargo build --locked -j 2 -p jai-language-server -p jaic-cli
+          cargo build --locked -j 2 -p jai-language-server -p jaic-cli -p jacket
           target/debug/jaic jaifmt/main.jai -exe target/jaifmt
       - name: Integration tests in VS Code
         env:
           JAILSP: ${{ github.workspace }}/target/debug/jailsp
           JAIFMT: ${{ github.workspace }}/target/jaifmt
           JAIC: ${{ github.workspace }}/target/debug/jaic
+          JACKET: ${{ github.workspace }}/target/debug/jacket
           JAIC_STDLIB: ${{ github.workspace }}/stdlib
         working-directory: editors/vscode
         run: xvfb-run -a pnpm run test:e2e
