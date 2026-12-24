@@ -44,7 +44,7 @@ use crate::ast::walk::Node;
 use crate::fxhash::{HashMap, HashSet};
 use crate::lexer::Tok;
 use crate::lints::{Edit, Fix};
-use crate::meaning::site::{FileItem, file_scope};
+use crate::meaning::site::{FileItem, file_scope, private_to_file};
 use crate::meaning::{Finding, Site, State};
 use crate::sema::Compiler;
 use crate::source::{FileId, Span};
@@ -202,12 +202,18 @@ pub fn analyze(
                     scope = *kind;
                 }
 
-                let api_export = exports_api && scope == crate::ast::ScopeKind::Export;
+                let exported =
+                    |name: &crate::ast::Ident| match private_to_file(compiler, file, name) {
+                        Some(true) => false,
+                        // Not file-private, whatever an `#if` before it says.
+                        Some(false) => scope != crate::ast::ScopeKind::Module,
+                        None => scope == crate::ast::ScopeKind::Export,
+                    };
                 let judged = match &stmt.kind {
                     S::Decl(decl) => match decl.names.as_slice() {
                         [name]
                             if library.is_none_or(|l| l.judged.contains(&file))
-                                && !api_export
+                                && (!exports_api || !exported(name))
                                 && !runs_at_compile_time(stmt)
                                 && !super::unused_private_declaration::read_from_outside(
                                     decl,

@@ -450,6 +450,16 @@ fn private_declarations_in_files_with_insert_are_left_alone() {
 }
 
 #[test]
+fn privacy_is_what_the_compiler_decided_around_static_ifs() {
+    let file = repo().join("tests/lint/unused_private_declaration/scope-in-if.jai");
+    let (lints, text) = lint(&file, &[("unused_private_declaration", Level::Warn)]);
+    let shown = rendered(&lints, &text, &file);
+
+    assert!(shown.contains("`kept_private`"), "{shown}");
+    assert!(!shown.contains("`visible_elsewhere`"), "{shown}");
+}
+
+#[test]
 fn files_generated_with_a_tool_are_skipped_by_enum_member_prefix() {
     let file = repo().join("tests/lint/enum_member_prefix/generated.jai");
     let (lints, text) = lint(&file, &[("enum_member_prefix", Level::Warn)]);
@@ -1313,64 +1323,8 @@ fn lifetime_pushed_context_copy_does_not_outlive_its_scoped_borrow() {
     assert!(findings[2].start > text.find("bad_qualified_global_container ::").unwrap());
 }
 
-#[test]
-fn lifetime_loop_declarations_clear_old_header_aliases_without_extending_borrows() {
-    let path = repo().join("tests/lint/pointer_lifetime/strict/loop-locals.jai");
-    let (findings, text) = lint_with(
-        &path,
-        &[("returned_local_address", Level::Warn)],
-        Config {
-            lifetime_mode: Some(jacket_config::LifetimeMode::Strict),
-            ..Config::default()
-        },
-    );
-
-    assert_eq!(findings.len(), 1, "{}", rendered(&findings, &text, &path));
-    assert!(findings[0].start > text.find("bad ::").unwrap());
-}
-
 #[path = "rules/return_contracts.rs"]
 mod return_contracts;
-
-#[test]
-fn lifetime_branch_feasibility_preserves_only_possible_releases() {
-    let path = repo().join("tests/lint/pointer_lifetime/strict/feasible-branches.jai");
-    let (lints, text) = lint_with(
-        &path,
-        &[("use_after_free", Level::Warn)],
-        Config {
-            lifetime_mode: Some(jacket_config::LifetimeMode::Strict),
-            ..Config::default()
-        },
-    );
-
-    assert_eq!(lints.len(), 2, "{}", rendered(&lints, &text, &path));
-    assert!(
-        lints
-            .iter()
-            .all(|l| l.start > text.find("changed_condition").unwrap())
-    );
-}
-
-#[test]
-fn lifetime_array_capacity_separates_possible_from_required_growth() {
-    let path = repo().join("tests/lint/pointer_lifetime/strict/array-capacity.jai");
-    let levels = [("pointer_lifetime", Level::Warn)];
-    let (must, text) = lint(&path, &levels);
-
-    assert_eq!(must.len(), 1, "{}", rendered(&must, &text, &path));
-    assert!(must[0].start > text.find("count_changed").unwrap());
-    let (strict, text) = lint_with(
-        &path,
-        &levels,
-        Config {
-            lifetime_mode: Some(jacket_config::LifetimeMode::Strict),
-            ..Config::default()
-        },
-    );
-
-    assert_eq!(strict.len(), 3, "{}", rendered(&strict, &text, &path));
-}
 
 #[path = "rules/accuracy.rs"]
 mod accuracy;
@@ -1380,6 +1334,9 @@ mod diagnostic_ranges;
 
 #[path = "rules/failed_bodies.rs"]
 mod failed_bodies;
+
+#[path = "rules/lifetime_flow.rs"]
+mod lifetime_flow;
 
 #[path = "rules/lifetime_returns.rs"]
 mod lifetime_returns;
