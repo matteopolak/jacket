@@ -463,8 +463,8 @@ fn build_workspace_bin(package: &str, bin: &str) -> PathBuf {
 /// deeper than the target directory suggests.
 ///
 /// ```no_run
-/// let name = jaic_native::backend::library_name();
-/// let library = test_support::toolchain::workspace_file("jaic-backend", &[], name);
+/// let library =
+///     test_support::toolchain::workspace_file("jaic-backend", &[], "libjaic_backend.so");
 /// ```
 ///
 /// # Panics
