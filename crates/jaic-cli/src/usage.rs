@@ -79,7 +79,10 @@ pub(super) fn unknown_option(option: &str) -> CliError {
         .filter(|opt| matches!(opt.kind, argdef::Kind::Flag | argdef::Kind::Value))
         .flat_map(|opt| opt.names.iter().copied());
 
-    if let Some(near) = jaic::suggest::closest(option, known) {
+    // `-output_pth=build` is a mistake in the name alone.
+    let name = option.split_once('=').map_or(option, |(name, _)| name);
+
+    if let Some(near) = jaic::suggest::closest(name, known) {
         error = error.help(format!("did you mean `{near}`?"));
     }
 

@@ -259,6 +259,13 @@ fn command_line_mistakes_explain_themselves() {
             ],
         ),
         (
+            &["ok.jai", "-outpu_path=build"],
+            &[
+                "error[cli-usage]: unknown option `-outpu_path=build`",
+                "help: did you mean `-output_path`?",
+            ],
+        ),
+        (
             &["ok.jai", "-O7"],
             &[
                 "error[cli-usage]: unknown optimization level `-O7`",
