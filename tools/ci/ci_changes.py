@@ -227,7 +227,9 @@ def test_matrix(full):
     every CPU: Linux x64 runs it whole, and a Mac runs the macOS targets, where compile-time code can
     call macOS. Tests and doc examples are checked for the host's CPU: Linux x64 and Linux arm64. The
     Jai lint of a macOS CPU is `lint-macos` on the Linux of that CPU."""
-    legs = [leg(X64, "rust", s) for s in shards(6)]
+    # The language server's scale and editor-session budgets take about eight minutes, so they run on the last share:
+    # the first one also formats, lints and checks the debuggers.
+    legs = [leg(X64, "rust", s, **({"lsp_budgets": True} if s == "6/6" else {})) for s in shards(6)]
     legs += [leg(X64, "targets", s) for s in shards(TARGETS_PARTS)]
     parts = ("jai", "lint", "portability", "lint-windows", "lint-macos", "diff")
     legs += [leg(X64, part) for part in parts]

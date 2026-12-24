@@ -740,6 +740,15 @@ class Tiers(unittest.TestCase):
                                 ("ubuntu-24.04", "lint-macos"), ("ubuntu-24.04-arm", "lint"),
                                 ("ubuntu-24.04-arm", "lint-macos")})
 
+    def test_one_linux_x64_leg_runs_the_language_server_budgets(self):
+        for full in (False, True):
+            legs = [row for row in ci_changes.test_matrix(full) if row.get("lsp_budgets")]
+            self.assertEqual([(row["runner"], row["part"]) for row in legs], [("ubuntu-24.04", "rust")], full)
+        text = (ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8")
+        for step in ("Language server scale budget", "Language server editor session budget"):
+            condition = text.split(f"- name: {step}\n")[1].split("if: ")[1].split("\n")[0]
+            self.assertIn("matrix.lsp_budgets", condition, step)
+
     def test_the_fast_tier_fits_the_macos_limit(self):
         tests = ci_changes.test_matrix(False)
         stdlib = ci_changes.stdlib_matrix(False)

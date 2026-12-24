@@ -540,7 +540,7 @@ jobs:
       # a note), so it gets this step on one leg, with a budget that slow runners meet.
       - name: Language server scale budget
         id: lsp-scale
-        if: ${{ !cancelled() && steps.setup.outcome == 'success' && matrix.runner == 'ubuntu-24.04' && contains(matrix.parts, ',rust,') && startsWith(matrix.shard, '1/') }}
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' && matrix.lsp_budgets }}
         env:
           JAILSP_ENFORCE_SCALE_BUDGET: '1'
         run: |
@@ -553,7 +553,7 @@ jobs:
       # the program, and peak memory stays within a budget per thousand lines. Counts and memory, not
       # times; the release timings are in the performance gate's editor job.
       - name: Language server editor session budget
-        if: ${{ !cancelled() && steps.setup.outcome == 'success' && matrix.runner == 'ubuntu-24.04' && contains(matrix.parts, ',rust,') && startsWith(matrix.shard, '1/') }}
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' && matrix.lsp_budgets }}
         run: |
           cargo build --locked -p jai-language-server --bin jailsp
           python3 tools/bench/lsp_editor.py --server target/debug/jailsp --rounds 2 --base-mib 350 --mib-per-kloc 12 3000 25000 60000x12
