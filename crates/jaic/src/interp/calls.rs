@@ -223,6 +223,7 @@ impl Interp {
     fn fault_trap(&self, program: &Program, fault: &super::guard::Fault, calls: usize) -> Trap {
         let faulted = self.faulted_op(program, fault, calls);
         let (loc, address, write) = match &faulted {
+            Some(op) if op.unsure => (None, op.address, Some(op.write)),
             Some(op) => (op.loc.or(self.loc), op.address, Some(op.write)),
             None => (
                 self.loc,

@@ -540,6 +540,7 @@ pub(in crate::interp) fn build(
         loc_marks,
         regs: regs.max(returned),
         value_regs,
+        shares_registers: regs != nregs,
         source: fingerprint(func),
     };
 

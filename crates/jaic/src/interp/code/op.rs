@@ -440,6 +440,8 @@ pub(in crate::interp) struct Code {
     /// The register of each IR value, for the ops that name them (`Op::Ir`, `Op::Term`); empty
     /// when every value has the register of its number.
     pub value_regs: Vec<u32>,
+    /// Whether values that are never needed together may have one register.
+    pub shares_registers: bool,
     /// `(blocks pointer, block count, value count, slot count)` of the source `Func`: a
     /// procedure replaced or rewritten since gets new code (see `Interp::frame`).
     pub source: (usize, usize, usize, usize),

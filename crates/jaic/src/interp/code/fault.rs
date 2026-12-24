@@ -21,6 +21,8 @@ struct Access {
 /// Where a fault happened, and what the op there was doing.
 pub(in crate::interp) struct Faulted {
     pub loc: Option<(u32, u32, u32)>,
+    /// Accesses at several places could be the one that faulted: `loc` is only one of them.
+    pub unsure: bool,
     pub address: u64,
     pub write: bool,
 }
@@ -42,6 +44,7 @@ impl Interp {
                 .find(|access| self.is_fault_of(access, fault))
                 .map(|access| Faulted {
                     loc: code.loc_at(op),
+                    unsure: false,
                     address: access.address,
                     write: access.write,
                 })
@@ -66,8 +69,16 @@ impl Interp {
             return None;
         }
 
-        // Without it, the first one: an earlier access to the address would have faulted.
-        (0..code.ops.len()).find_map(found)
+        // Without it, the first one: an earlier access to the address would have faulted. A register
+        // that values share may hold the address for another op than the one it seems to be of.
+        let mut candidates = (0..code.ops.len()).filter_map(found);
+        let first = candidates.next()?;
+        let unsure = code.shares_registers && candidates.any(|other| other.loc != first.loc);
+
+        Some(Faulted {
+            unsure,
+            ..first
+        })
     }
 
     fn is_fault_of(&self, access: &Access, fault: &Fault) -> bool {
@@ -224,7 +235,7 @@ mod tests {
 
     /// Two stores through one register, on lines 1 and 2, with an op on line 3 that runs an IR
     /// instruction.
-    fn two_stores() -> Code {
+    fn two_stores(shares_registers: bool) -> Code {
         let store = Op::Store64 {
             base: 0,
             off: 8,
@@ -248,6 +259,7 @@ mod tests {
             loc_marks: vec![(0, 0), (1, 1), (2, 2)],
             regs: 2,
             value_regs: Vec::new(),
+            shares_registers,
             source: (0, 0, 0, 0),
         }
     }
@@ -255,9 +267,15 @@ mod tests {
     /// The line a store to `address` is found at when a machine register holds the address of
     /// op `cursor`.
     fn line(address: u64, write: bool, cursor: Option<usize>) -> Option<u32> {
+        faulted(&two_stores(false), address, write, cursor)
+            .and_then(|op| op.loc)
+            .map(|loc| loc.1)
+    }
+
+    /// The op of `code` that `line` is the line of.
+    fn faulted(code: &Code, address: u64, write: bool, cursor: Option<usize>) -> Option<Faulted> {
         let layout = crate::layout::DataLayout::host();
         let interp = Interp::new(Box::new(crate::interp::host::NativeHost), layout);
-        let code = two_stores();
         let values = [0x1000_0000_u64, 7];
         let regs = interp
             .memory()
@@ -266,19 +284,16 @@ mod tests {
 
         registers[4] = cursor.map_or(0, |op| (&raw const code.ops[op]).addr() as u64);
 
-        interp
-            .faulted_access(
-                &code,
-                regs,
-                &Fault {
-                    // The processor names the machine's address, not the program's.
-                    address: interp.host_addr(address),
-                    write: Some(write),
-                    registers,
-                },
-            )
-            .and_then(|op| op.loc)
-            .map(|loc| loc.1)
+        interp.faulted_access(
+            code,
+            regs,
+            &Fault {
+                // The processor names the machine's address, not the program's.
+                address: interp.host_addr(address),
+                write: Some(write),
+                registers,
+            },
+        )
     }
 
     #[test]
@@ -288,6 +303,22 @@ mod tests {
         // The last byte of the access is the first of a page.
         assert_eq!(line(0x1000_000f, true, Some(1)), Some(2));
         assert_eq!(line(0x1000_0008, true, None), Some(1));
+    }
+
+    /// Without the cursor, either store may be the one whose value the register held.
+    #[test]
+    fn a_shared_register_names_no_line_when_two_could_be_meant() {
+        let mut code = two_stores(true);
+        let unsure =
+            |code: &Code, cursor| faulted(code, 0x1000_0008, true, cursor).map(|op| op.unsure);
+
+        assert_eq!(unsure(&code, None), Some(true));
+        assert_eq!(unsure(&code, Some(1)), Some(false));
+        assert_eq!(unsure(&two_stores(false), None), Some(false));
+
+        // Both at one place.
+        code.locs[1] = code.locs[0];
+        assert_eq!(unsure(&code, None), Some(false));
     }
 
     #[test]
