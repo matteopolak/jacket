@@ -71,7 +71,7 @@ class CondaNotices(unittest.TestCase):
             entry["installed_metadata_sha256"],
             sha256_file(self.meta),
         )
-        self.assertIn("clang/LICENSE.TXT", entry["staged_path"])
+        self.assertEqual(Path(entry["staged_path"]).parts[-2:], ("clang", "LICENSE.TXT"))
 
     def test_wrong_cache_version_is_rejected(self):
         self.index.write_text(json.dumps(dict(self.identity, version="22.0.0")), encoding="utf-8")
