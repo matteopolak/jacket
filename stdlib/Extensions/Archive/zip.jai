@@ -91,6 +91,7 @@ zip_index :: (a: *Archive) -> Archive_Error {
         error = admit(a, e);
         if error.kind != .NONE {
             free(e.name);
+            free(e.link);
             return error;
         }
 
@@ -113,6 +114,32 @@ zip_index :: (a: *Archive) -> Archive_Error {
         if it.record_start < finish return problem(.INVALID, "overlapping ZIP entries", it.record_start, it.name);
         finish = it.record_end;
     }
+
+    return .{};
+}
+
+// A symbolic link's target is its payload, so it is read while indexing; [admit] counts it as metadata.
+zip_link_target :: (a: *Archive, e: *Archive_Entry) -> Archive_Error {
+    if e.size < 0 || e.size > a.limits.max_metadata - a.metadata || e.size > a.limits.max_entry return problem(.LIMIT, "metadata limit", e.offset, e.name);
+
+    input, error := region(a, e.offset, e.compressed_size);
+    if error.kind != .NONE return error;
+
+    if e.method == .DEFLATE {
+        output, failure := Deflate.inflate(input.bytes, .RAW, .{ max_output = e.size });
+        free(*input);
+        if failure.kind != .NONE return problem(.INVALID, failure.message, e.offset, e.name);
+        input = .{ output, true };
+    }
+
+    defer free(*input);
+
+    if input.bytes.count != e.size || Deflate.crc32(input.bytes) != e.crc return problem(.CHECKSUM, "entry size or CRC mismatch", e.offset, e.name);
+    if !Utf8.is_valid(input.bytes) return problem(.INVALID, "invalid UTF-8 link target", e.offset, e.name);
+
+    for input.bytes if !it return problem(.INVALID, "NUL in link target", e.offset, e.name);
+
+    e.link = copy_string(cast(string) input.bytes);
 
     return .{};
 }
@@ -326,12 +353,14 @@ zip_central_entry :: (a: *Archive, d: [] u8, at: s64, start: u64, base: s64) -> 
             else if mode && mode != 0x8000 && mode != 0x1000 e.kind = .OTHER;
 
             error = zip_local(a, *e, flags, raw_name, cast(s64) start, need_size || need_packed);
+            if error.kind == .NONE && e.kind == .SYMLINK error = zip_link_target(a, *e);
         }
     }
 
     if error.kind != .NONE {
         if !error.entry.count error.entry = copy_string(name,, temp);
         free(name);
+        free(e.link);
         return .{}, 0, error;
     }
 

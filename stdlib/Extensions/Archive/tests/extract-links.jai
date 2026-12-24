@@ -240,6 +240,68 @@
         links_refused(t, .[.{ name = ".", kind = .SYMLINK, link = "a" }], "link-named-as-the-destination");
     } @test
 
+    // A ZIP made on Unix holds a link's target as the entry's data, and marks the link by its mode.
+    zip_links :: (items: [] Archive_Item) -> Archive, [] u8 {
+        bytes, error := encode_archive(items, .ZIP);
+
+        assert(error.kind == .NONE);
+
+        for 0..bytes.count - 46 {
+            if memcmp(bytes.data + it, "PK\x01\x02".data, 4) != 0 continue;
+
+            name_length := cast(int) bytes[it + 28];
+            name := cast(string) ([] u8).{ name_length, bytes.data + it + 46 };
+
+            if name_length >= 2 && name[0] == #char "l" && name[1] == #char "n" {
+                bytes[it + 40] = 0xff;
+                bytes[it + 41] = 0xa1;
+            }
+        }
+
+        archive, failure := read_archive(bytes, .ZIP);
+
+        assert(failure.kind == .NONE, failure.message);
+
+        return archive, bytes;
+    }
+
+    zip_symlinks_have_targets_and_extract :: (t: *Test) {
+        archive, bytes := zip_links(Archive_Item.[
+            .{ name = "a.txt", data = cast([] u8) "hi" },
+            .{ name = "ln", data = cast([] u8) "a.txt" },
+            .{ name = "ln2", data = cast([] u8) "./././././././././././././././a.txt", method = .DEFLATE },
+        ]);
+
+        defer free(bytes.data);
+        defer free(*archive);
+        expect(archive.entries[1].kind == .SYMLINK && archive.entries[1].link == "a.txt");
+        expect(archive.entries[2].kind == .SYMLINK && archive.entries[2].link == "./././././././././././././././a.txt");
+
+        escaping, other := zip_links(Archive_Item.[.{ name = "ln", data = cast([] u8) "../out" }]);
+
+        defer free(other.data);
+        defer free(*escaping);
+        expect(extract(*escaping, temp_dir(t)).kind == .PATH);
+
+        if !links_can_be_made(t) skip(t, "this user may not create symlinks");
+
+        dest := tprint("%/dest", temp_dir(t));
+
+        require(!Links_Fs.failed(Links_Fs.make_dir(dest)));
+        require(extract(*archive, dest).kind == .NONE);
+
+        for path: string.["ln", "ln2"] {
+            info, failure := Links_Fs.stat(Links_Fs.join(dest, path), follow_links = false);
+
+            expect(!Links_Fs.failed(failure) && info.kind == .LINK, path);
+            text, read_failure := Links_Fs.read_text(Links_Fs.join(dest, path));
+
+            defer free(text);
+
+            expect(!Links_Fs.failed(read_failure) && text == "hi", path);
+        }
+    } @test
+
     links_in_a_stripped_package :: (t: *Test) {
         if !links_can_be_made(t) skip(t, "this user may not create symlinks");
 
