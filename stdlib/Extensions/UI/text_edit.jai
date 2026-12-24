@@ -1074,10 +1074,8 @@ handle_key :: (ui: *UI_State, edit: *Text_Edit, event: Input_Event, style: Text_
                     case cast(Key_Code) #char "C"; copy_selection(ui, edit);
                     case cast(Key_Code) #char "X"; if !options.read_only cut_selection(ui, edit);
                     case cast(Key_Code) #char "V"; if !options.read_only paste_clipboard(ui, edit, single);
-                    case cast(Key_Code) #char "Z";
-                        if mods.shift redo_edit(edit);
-                        else undo_edit(edit);
-                    case cast(Key_Code) #char "Y"; if !mac redo_edit(edit);
+                    case cast(Key_Code) #char "Z"; if !options.read_only step_history(edit, again = mods.shift);
+                    case cast(Key_Code) #char "Y"; if !mac && !options.read_only redo_edit(edit);
                     case; result.handled = false;
                 }
             }
@@ -1362,6 +1360,12 @@ text_range_rect :: (ui: *UI_State, node: *Node, start: int, end: int) -> UI_Rect
 }
 
 #scope_module
+
+// Undo, or redo `again`.
+step_history :: (edit: *Text_Edit, again: bool) {
+    if again redo_edit(edit);
+    else undo_edit(edit);
+}
 
 // Point `view` at the text `root` owns.
 move_view :: (view: *Text_Edit, root: *Text_Edit) {

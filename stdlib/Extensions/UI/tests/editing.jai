@@ -36,6 +36,40 @@
         frame(ui);
     }
 
+    a_read_only_editor_is_not_changed_by_undo_or_redo :: () {
+        app: Editor_App;
+
+        defer free(*app.edit);
+        set_contents(*app.edit, "");
+        insert_text(*app.edit, "log line\n");
+        ui := headless(.{ width = 400, height = 200 });
+
+        defer free(*ui);
+        mount(*ui, *app, (app: *Editor_App) {
+            for column() text_editor(*app.edit, .{ read_only = true });
+        });
+        frame(*ui);
+        focused_editor(*ui);
+
+        command: Modifiers;
+
+        #if OS == .MACOS command.super = true;
+        else command.ctrl = true;
+
+        press(*ui, cast(Key_Code) #char "Z", command);
+        expect_equal(contents(*app.edit), "log line\n");
+
+        // Something the program undid stays undone, too.
+        require(undo_edit(*app.edit));
+        press(*ui, cast(Key_Code) #char "Y", command);
+
+        shifted := command;
+
+        shifted.shift = true;
+        press(*ui, cast(Key_Code) #char "Z", shifted);
+        expect_equal(contents(*app.edit), "");
+    } @test
+
     typing_edits_the_focused_editor :: () {
         app: Editor_App;
 
