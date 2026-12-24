@@ -1560,7 +1560,7 @@ TCPOPT_SACK :: 5; // Experimental
 TCPOPT_TIMESTAMP :: 8;
 TCPOLEN_TIMESTAMP :: 10;
 TCPOLEN_TSTAMP_APPA :: TCPOLEN_TIMESTAMP + 2; // appendix A
-TCPOPT_TSTAMP_HDR :: TCPOPT_NOP << 24 | TCPOPT_NOP << 16 | TCPOPT_TIMESTAMP << 8 | TCPOLEN_TIMESTAMP;
+TCPOPT_TSTAMP_HDR :: TCPOPT_NOP << 24 | (TCPOPT_NOP << 16) | (TCPOPT_TIMESTAMP << 8) | TCPOLEN_TIMESTAMP;
 // Default maximum segment size for TCP. With an IP MSS of 576, this is 536, but 512 is probably
 // more convenient. This should be defined as MIN(512, `IP_MSS` - sizeof (struct tcpiphdr)).
 TCP_MSS :: 512;
@@ -6327,7 +6327,7 @@ TCPOPT :: enum u32 {
     TIMESTAMP :: cast(u32) (8);
     TCPOPT_TIMESTAMP :: TIMESTAMP;
 
-    TSTAMP_HDR :: cast(u32) (NOP << 24 | NOP << 16 | TIMESTAMP << 8 | TCPOLEN_TIMESTAMP);
+    TSTAMP_HDR :: cast(u32) (NOP << 24 | (NOP << 16) | (TIMESTAMP << 8) | TCPOLEN_TIMESTAMP);
     TCPOPT_TSTAMP_HDR :: TSTAMP_HDR;
 }
 

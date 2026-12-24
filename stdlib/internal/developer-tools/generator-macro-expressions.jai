@@ -275,6 +275,16 @@ gme_append_literal :: (builder: *String_Builder, tokens: [] GME_Token, index: *i
     return true;
 }
 
+// Closes the casts in `casts` and the groups that end with the token `index`: a cast is inside the group that starts with it.
+gme_close_groups :: (builder: *String_Builder, casts: *[..] int, grouping: GME_Grouping, index: int) {
+    while casts.count && casts.*[casts.count - 1] == index {
+        append(builder, ")");
+        casts.count -= 1;
+    }
+
+    for 1..grouping.closes[index] append(builder, ")");
+}
+
 gme_macro_text :: (value: Macro_Value, enumeration: *Enum, name: string, ignore_omit: bool) -> string, bool, string {
     tokens, valid := gme_token_copy(value);
 
@@ -304,6 +314,13 @@ gme_macro_text :: (value: Macro_Value, enumeration: *Enum, name: string, ignore_
 
     defer array_free(closes);
 
+    grouping := gme_grouping(tokens, natives, start, limit, enumeration);
+
+    defer array_free(grouping.opens);
+    defer array_free(grouping.closes);
+    // The tokens before this one are written with the parentheses that close after them.
+    closed := start;
+
     // The parts of `condition ? when_true : when_false` outside any parenthesis, written `ifx condition then when_true else when_false`.
     split: GME_Conditional;
     depth := 0;
@@ -315,9 +332,9 @@ gme_macro_text :: (value: Macro_Value, enumeration: *Enum, name: string, ignore_
     while index < limit {
         token := tokens[index];
 
-        while closes.count && index > closes[closes.count - 1] {
-            append(*builder, ")");
-            closes.count -= 1;
+        while closed < index {
+            gme_close_groups(*builder, *closes, grouping, closed);
+            closed += 1;
         }
 
         if depth == 0 && token.kind == .Punctuation && (token.text == "?" || token.text == ":") {
@@ -328,6 +345,8 @@ gme_macro_text :: (value: Macro_Value, enumeration: *Enum, name: string, ignore_
         }
 
         if index > start && !token.adjacent append(*builder, " ");
+
+        for 1..grouping.opens[index] append(*builder, "(");
 
         if token.kind == .Comment {
             gme_comment(*builder, token.text);
@@ -394,9 +413,9 @@ gme_macro_text :: (value: Macro_Value, enumeration: *Enum, name: string, ignore_
         index += 1;
     }
 
-    while closes.count {
-        append(*builder, ")");
-        closes.count -= 1;
+    while closed < limit {
+        gme_close_groups(*builder, *closes, grouping, closed);
+        closed += 1;
     }
 
     if split.branch == 1 return "", false, "conditional without a second value";

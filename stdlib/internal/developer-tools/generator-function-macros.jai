@@ -432,27 +432,12 @@ fm_parse_expression :: (parser: *FM_Parser) -> *FM_Node {
     return fm_node(.TERNARY, "", condition, yes, no);
 }
 
-fm_precedence :: (op: string) -> int {
-    if op == "||" return 1;
-    if op == "&&" return 2;
-    if op == "|" return 3;
-    if op == "^" return 4;
-    if op == "&" return 5;
-    if op == "==" || op == "!=" return 6;
-    if op == "<" || op == ">" || op == "<=" || op == ">=" return 7;
-    if op == "<<" || op == ">>" return 8;
-    if op == "+" || op == "-" return 9;
-    if op == "*" || op == "/" || op == "%" return 10;
-
-    return 0;
-}
-
 fm_parse_binary :: (parser: *FM_Parser, minimum: int) -> *FM_Node {
     left := fm_parse_unary(parser);
 
     while left && parser.at < parser.tokens.count && parser.tokens[parser.at].kind == .Punctuation {
         op := parser.tokens[parser.at].text;
-        precedence := fm_precedence(op);
+        precedence := gme_c_precedence(op);
 
         if precedence < minimum || precedence == 0 break;
 
