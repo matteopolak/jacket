@@ -96,14 +96,14 @@ keymap_handle_event :: (keymap: Keymap, e: Event) -> bool {
         down = true;
     }
 
+    // A modifier key's own flag is not one of the modifiers held with it.
     flags := e.modifier_flags;
+    if key == .SHIFT flags.shift_pressed = false;
+    if key == .CTRL flags.ctrl_pressed = false;
+    if key == .ALT flags.alt_pressed = false;
+    if key == .CMD flags.cmd_meta_pressed = false;
 
     if down {
-        if key == .SHIFT flags.shift_pressed = false;
-        if key == .CTRL flags.ctrl_pressed = false;
-        if key == .ALT flags.alt_pressed = false;
-        if key == .CMD flags.cmd_meta_pressed = false;
-
         for *mapping: keymap.mappings {
             if mapping.utf32 != cast(u32) key || !mapping_modifiers_match(keymap, mapping.*, flags) continue;
 
@@ -130,7 +130,10 @@ keymap_handle_event :: (keymap: Keymap, e: Event) -> bool {
     for *mapping: keymap.mappings {
         if !mapping.toggled_on continue;
 
-        if mapping.utf32 == cast(u32) key || !mapping_modifiers_match(keymap, mapping.*, flags) {
+        // Releasing another key ends a hold only when that takes away a modifier the binding needs.
+        lost_modifier := mapping_uses_modifiers(keymap, mapping.*) && (mapping.modifier_flags.packed & ~flags.packed) != 0;
+
+        if mapping.utf32 == cast(u32) key || lost_modifier {
             mapping.toggled_on = false;
             assert(mapping.proc_index >= 0);
             proc := keymap.procs[mapping.proc_index].toggle_proc;
@@ -146,7 +149,11 @@ keymap_handle_event :: (keymap: Keymap, e: Event) -> bool {
 
 #scope_module
 mapping_modifiers_match :: (keymap: Keymap, mapping: Single_Key_Mapping, flags: Event.Modifier_Flags) -> bool {
+    return !mapping_uses_modifiers(keymap, mapping) || mapping.modifier_flags.packed == flags.packed;
+}
+
+mapping_uses_modifiers :: (keymap: Keymap, mapping: Single_Key_Mapping) -> bool {
     ignore := keymap.ignore_modifier_keys;
     if !mapping.respect_ignore_modifier_keys ignore = !ignore;
-    return ignore || mapping.modifier_flags.packed == flags.packed;
+    return !ignore;
 }
