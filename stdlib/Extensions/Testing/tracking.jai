@@ -14,16 +14,14 @@ Tracker :: struct {
     live: [] Live_Allocation; // Open addressing; `memory == null` is an empty slot.
     live_count: s64;
     bad_free: bool; // Set once, so a test fails at its first bad free only.
-    files: [FILE_CACHE_SLOTS] File_Class; // Direct-mapped by file name address; used under `lock`.
+    files: [] File_Class; // Open addressing by the address of the name, like `live`; used under `lock`.
+    file_count: s64;
 }
-
-FILE_CACHE_SLOTS :: 64;
 
 // Which part of the program a source file belongs to, remembered by the address of its name: the same few
 // files appear in every allocation's stack, and judging a path means scanning it.
 File_Class :: struct {
-    name: *u8;
-    count: s64;
+    name: *u8; // null for an empty slot
     kind: File_Kind;
 }
 
@@ -50,9 +48,11 @@ Frame :: struct {
 }
 
 start_tracking :: (parent: Allocator) -> *Tracker {
-    tracker := New(Tracker,, parent);
+    // `parent` may be the tracker of a test that runs this one: the tracker and its table are not that test's memory.
+    tracker := New(Tracker,, runner_allocator);
     tracker.parent = parent;
     tracker.active = true;
+
     return tracker;
 }
 
@@ -67,7 +67,8 @@ finish_tracking :: (tracker: *Tracker, test_location: Source_Code_Location, repo
     unlock(tracker);
     if !report_leaks || !tracker.live_count return;
 
-    // Group the leaks by the line that asked for the memory.
+    // Group the leaks by the line that asked for the memory, in the order of the lines: the table is in the order of
+    // the addresses, which differ from run to run.
     Site :: struct {
         location: Source_Code_Location;
         procedure: string;
@@ -95,7 +96,11 @@ finish_tracking :: (tracker: *Tracker, test_location: Source_Code_Location, repo
             }
         }
 
-        if !found array_add(*sites, .{ location, procedure, 1, it.size });
+        if !found {
+            at := sites.count;
+            while at > 0 && is_before(location, sites[at - 1].location) at -= 1;
+            array_insert_at(*sites, .{ location, procedure, 1, it.size }, at);
+        }
     }
 
     for sites {
@@ -105,7 +110,18 @@ finish_tracking :: (tracker: *Tracker, test_location: Source_Code_Location, repo
     }
 }
 
+hash_pointer :: (memory: *void) -> u64 {
+    x := cast(u64) memory;
+    x ^= x >> 33;
+    x *= 0xff51afd7ed558ccd;
+    x ^= x >> 33;
+
+    return x;
+}
+
 #scope_file
+
+Strings :: #import "String";
 
 lock :: (tracker: *Tracker) {
     while true {
@@ -169,13 +185,11 @@ site_of :: (allocation: Live_Allocation) -> (Source_Code_Location, string) {
     return .{ frame.info.location.fully_pathed_filename, frame.line, 0 }, frame.info.name;
 }
 
-hash_pointer :: (memory: *void) -> u64 {
-    x := cast(u64) memory;
-    x ^= x >> 33;
-    x *= 0xff51afd7ed558ccd;
-    x ^= x >> 33;
+is_before :: (a: Source_Code_Location, b: Source_Code_Location) -> bool {
+    order := Strings.compare(a.fully_pathed_filename, b.fully_pathed_filename);
+    if order return order < 0;
 
-    return x;
+    return a.line_number < b.line_number;
 }
 
 slot_of :: (tracker: *Tracker, memory: *void) -> s64 {
@@ -195,27 +209,57 @@ grow :: (tracker: *Tracker) {
     old := tracker.live;
     count := ifx old.count then old.count * 2 else 256;
     bytes := count * size_of(Live_Allocation);
-    memory := tracker.parent.proc(.ALLOCATE, bytes, 0, null, tracker.parent.data);
+    memory := runner_allocator.proc(.ALLOCATE, bytes, 0, null, runner_allocator.data);
 
     memset(memory, 0, bytes);
     tracker.live = .{ count, memory };
     for old if it.memory tracker.live[slot_of(tracker, it.memory)] = it;
-    if old.data tracker.parent.proc(.FREE, 0, old.count * size_of(Live_Allocation), old.data, tracker.parent.data);
+    if old.data runner_allocator.proc(.FREE, 0, old.count * size_of(Live_Allocation), old.data, runner_allocator.data);
 }
 
 classify_file :: (tracker: *Tracker, file: string) -> File_Kind {
-    address := cast(u64) file.data;
-    slot := *tracker.files[cast(s64) ((address >> 4) % FILE_CACHE_SLOTS)];
+    if !file.data return .PROGRAM; // Code without a file has no name to remember.
+    if (tracker.file_count + 1) * 2 > tracker.files.count grow_files(tracker);
 
-    if slot.name == file.data && slot.count == file.count return slot.kind;
+    slot := file_slot(tracker, file.data);
+
+    if slot.name return slot.kind;
 
     kind := File_Kind.PROGRAM;
     if file == #file kind = .THIS_FILE;
     else if in_stdlib(file) kind = .STDLIB;
 
-    slot.* = .{ file.data, file.count, kind };
+    slot.* = .{ file.data, kind };
+    tracker.file_count += 1;
 
     return kind;
+}
+
+// The slot of the file whose name is at `name`, or the empty one it belongs in. No file loses its slot to another: every
+// allocation asks for the files of its stack, and a file judged anew each time costs more than the rest of the tracking.
+file_slot :: (tracker: *Tracker, name: *u8) -> *File_Class {
+    mask := cast(u64) tracker.files.count - 1;
+    index := hash_pointer(name) & mask;
+
+    while true {
+        slot := *tracker.files[cast(s64) index];
+        if slot.name == name || slot.name == null return slot;
+        index = (index + 1) & mask;
+    }
+
+    return null;
+}
+
+grow_files :: (tracker: *Tracker) {
+    old := tracker.files;
+    count := ifx old.count then old.count * 2 else 64;
+    bytes := count * size_of(File_Class);
+    memory := runner_allocator.proc(.ALLOCATE, bytes, 0, null, runner_allocator.data);
+
+    memset(memory, 0, bytes);
+    tracker.files = .{ count, memory };
+    for old if it.name file_slot(tracker, it.name).* = it;
+    if old.data runner_allocator.proc(.FREE, 0, old.count * size_of(File_Class), old.data, runner_allocator.data);
 }
 
 remember :: (tracker: *Tracker, memory: *void, size: s64) {
@@ -249,12 +293,21 @@ remember :: (tracker: *Tracker, memory: *void, size: s64) {
     tracker.live_count += 1;
 }
 
-// Removes `memory` from the table; false when it was not live.
-forget :: (tracker: *Tracker, memory: *void) -> bool {
+// Adds an allocation that `forget` took out.
+put_back :: (tracker: *Tracker, allocation: Live_Allocation) {
+    if (tracker.live_count + 1) * 2 > tracker.live.count grow(tracker);
+
+    tracker.live[slot_of(tracker, allocation.memory)] = allocation;
+    tracker.live_count += 1;
+}
+
+// Removes `memory` from the table and gives what was known of it; false when it was not live.
+forget :: (tracker: *Tracker, memory: *void, removed: *Live_Allocation = null) -> bool {
     if !tracker.live.count return false;
 
     index := slot_of(tracker, memory);
     if tracker.live[index].memory != memory return false;
+    if removed removed.* = tracker.live[index];
 
     // Backward-shift deletion keeps every probe sequence unbroken.
     mask := tracker.live.count - 1;
@@ -324,9 +377,11 @@ tracking_proc :: (mode: Allocator_Mode, size: s64, old_size: s64, old_memory: *v
 
             return memory;
         case .RESIZE;
+            before: Live_Allocation;
+
             if old_memory {
                 lock(tracker);
-                known := forget(tracker, old_memory);
+                known := forget(tracker, old_memory, *before);
 
                 unlock(tracker);
 
@@ -340,6 +395,11 @@ tracking_proc :: (mode: Allocator_Mode, size: s64, old_size: s64, old_memory: *v
             if memory {
                 lock(tracker);
                 remember(tracker, memory, size);
+                unlock(tracker);
+            } else if old_memory && size > 0 {
+                // The block could not be resized and is still the program's.
+                lock(tracker);
+                put_back(tracker, before);
                 unlock(tracker);
             }
 

@@ -10,6 +10,9 @@ Case :: struct {
 }
 
 // Arguments (after `--`): --seed N, --count N (seeds per case), --only NAME, --max-len N, --list.
+// Each case runs over an allocator that releases, when the case ends, whatever it allocated with
+// `context.allocator` and did not free. A case keeps no such memory for a later one.
+//
 // Prints `CASE <name> <seed> <max_len>` before every call so the last line names the culprit when
 // the process dies, and `DONE <calls>` at the end. Returns the process exit code.
 run_cases :: (cases: [] Case) -> s32 {
@@ -63,6 +66,16 @@ run_cases :: (cases: [] Case) -> s32 {
         return 0;
     }
 
+    if only.count {
+        found := false;
+        for cases if it.name == only found = true;
+
+        if !found {
+            print("no case named %\n", only);
+            return 2;
+        }
+    }
+
     r: Rng;
     r.max_len = max_len;
     calls: s64 = 0;
@@ -77,8 +90,7 @@ run_cases :: (cases: [] Case) -> s32 {
             r.pointers = it.pointers;
             r.nullable = it.nullable;
             print("CASE % % %\n", it.name, case_seed, max_len);
-            it.run(*r);
-            case_end(*r);
+            run_case(it, *r);
             calls += 1;
         }
     }
@@ -96,8 +108,20 @@ run_cases :: (cases: [] Case) -> s32 {
 //
 //   harness corpus/ -max_len=1024 -max_total_time=60 -artifact_prefix=crashes/
 run_engine :: (cases: [] Case) -> s32 {
+    if cases.count == 0 {
+        print("no cases to fuzz\n");
+        return 2;
+    }
+
     engine_cases = cases;
     engine_only = -1;
+
+    // The engine calls back from C, where a plain `push_context` has no temporary storage: `talloc`
+    // would take from the heap and no case's end would give it back. The inputs get storage of
+    // their own, so emptying it leaves what the caller keeps in its temporary storage.
+    set_initial_data(*engine_temporary, engine_temporary_data.count, engine_temporary_data.data);
+    engine_context = context;
+    engine_context.temporary_storage = *engine_temporary;
 
     arguments := get_command_line_arguments();
     forwarded: [..] *u8;
@@ -137,7 +161,6 @@ run_engine :: (cases: [] Case) -> s32 {
 #scope_file
 
 engine_runtime :: #system_library "libc"; @native(external)
-engine_abort :: () #foreign engine_runtime "abort"; @Exits
 
 LLVMFuzzerRunDriver :: (argc: *s32, argv: ***u8, callback: (data: *u8, size: u64) -> s32 #c_call) -> s32 #foreign engine_runtime;
 
@@ -145,13 +168,62 @@ engine_cases: [] Case;
 engine_only: s64;
 engine_trace: bool;
 engine_rng: Rng;
+engine_context: #Context;
+engine_temporary: Temporary_Storage;
+engine_temporary_data: [65536] u8;
+
+// A harness keeps none of what a procedure returns, so whatever a case allocated and did not free is
+// released when it ends. Otherwise a long run grows until it is out of memory.
+run_case :: (c: Case, r: *Rng) {
+    outer := context.allocator;
+
+    case_outer = outer;
+    case_live.allocator = outer;
+    // The list of the case's own allocations outlives the case, so it stays out of what is released.
+    r.live.allocator = outer;
+
+    tracked := context;
+    tracked.allocator = .{ case_allocator_proc, null };
+
+    push_context tracked {
+        c.run(r);
+        case_end(r);
+    }
+
+    for case_live outer.proc(.FREE, 0, 0, it_index, outer.data);
+
+    table_reset(*case_live);
+}
+
+// Passes every request on to the allocator the case runs over and records what it has not freed yet.
+case_allocator_proc :: (mode: Allocator_Mode, size: s64, old_size: s64, old_memory: *void, data: *void) -> *void {
+    result := case_outer.proc(mode, size, old_size, old_memory, case_outer.data);
+
+    if mode == {
+        case .ALLOCATE;
+            if result table_set(*case_live, result, true);
+        case .RESIZE;
+            // Memory from before the case stays its owner's, wherever it moves.
+            removed := !old_memory || table_remove(*case_live, old_memory);
+
+            if result && removed table_set(*case_live, result, true);
+        case .FREE;
+            if old_memory table_remove(*case_live, old_memory);
+        case; // The other modes hand out no memory of the case's.
+    }
+
+    return result;
+}
+
+case_outer: Allocator;
+case_live: Table(*void, bool);
 
 engine_print_name :: (name: string) {
     print("CASE %\n", name);
 }
 
 engine_input :: (data: *u8, size: u64) -> s32 #c_call {
-    push_context {
+    push_context engine_context {
         r := *engine_rng;
         r.from_input = true;
         r.data = data;
@@ -171,8 +243,7 @@ engine_input :: (data: *u8, size: u64) -> s32 #c_call {
 
         r.pointers = c.pointers;
         r.nullable = c.nullable;
-        c.run(r);
-        case_end(r);
+        run_case(c, r);
     }
 
     return 0;

@@ -346,18 +346,12 @@ copy_matchers :: (matchers: [] Matcher) -> [] Matcher {
 
 // What `Any` holds, however many Any wrappers and variants are around it.
 unwrapped :: (original: Any) -> Any {
-    if !original.type return original;
-
     value := underlying(original);
     while value.type.type == .ANY {
         value = underlying((cast(*Any) value.value_pointer).*);
     }
 
     return value;
-}
-
-is_number :: (value: Any) -> bool {
-    return is_integral(value) || value.type.type == .FLOAT;
 }
 
 as_float :: (value: Any) -> float64 {
@@ -369,29 +363,9 @@ as_float :: (value: Any) -> float64 {
 
 // Whether the two can be ordered, and if so -1, 0 or 1 for `a` before, equal to or after `b`.
 order_of :: (a: Any, b: Any) -> (comparable: bool, order: s64) {
-    if is_integral(a) && is_integral(b) {
-        x := integer_value(a);
-        y := integer_value(b);
-
-        if x.negative != y.negative return true, ifx x.negative then -1 else 1;
-
-        less := x.magnitude < y.magnitude;
-        if x.negative less = x.magnitude > y.magnitude;
-        if less return true, -1;
-        if x.magnitude == y.magnitude return true, 0;
-
-        return true, 1;
-    }
-
     if is_number(a) && is_number(b) {
-        x := as_float(a);
-        y := as_float(b);
-
-        if x < y return true, -1;
-        if x > y return true, 1;
-        if x <= y && x >= y return true, 0;
-
-        return false, 0;
+        comparable, order := number_order(a, b);
+        return comparable, order;
     }
 
     if a.type.type == .STRING && b.type.type == .STRING {
@@ -570,7 +544,7 @@ holds :: (original: Any, matcher: Matcher) -> bool {
 // A value as it reads in a message: strings quoted, everything else as it prints.
 show :: (value: Any) -> string {
     shown := unwrapped(value);
-    if !shown.type return "";
+    if shown.type.type == .VOID return "an empty Any";
     if shown.type.type == .STRING return quoted((cast(*string) shown.value_pointer).*);
     return tprint("%", shown);
 }

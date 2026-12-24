@@ -150,7 +150,7 @@ resume_timer :: (b: *Bench) {
 // Returns `value` and hides it from the optimizer: the compiler cannot know the result, and
 // cannot drop the work that made it, so wrap what a bench computes and the inputs it must not
 // see through. It is an intrinsic that costs no instruction: an empty assembly block takes the
-// value and may change it (and any memory), see docs/language/intrinsics.md.
+// value and may change it (and any memory), see docs/spec/foreign/intrinsics.md.
 black_box :: (value: $T) -> T #intrinsic;
 
 // Each iteration handles `count` bytes, so the report shows a rate in bytes per second.
@@ -340,12 +340,10 @@ SHORTEST_NS :: 0.001;
     #scope_file
 
     #if OS == .LINUX {
-        libc :: #system_library "libc"; @native(external)
+        Posix_Threads :: #import "internal/bindings/posix/threads";
 
-        Posix_Types :: #import "internal/bindings/posix/types";
-
-        sched_getcpu :: () -> s32 #foreign libc;
-        sched_setaffinity :: (pid: s32, size: Posix_Types.size_t, mask: *u64) -> s32 #foreign libc;
+        sched_getcpu :: Posix_Threads.sched_getcpu;
+        sched_setaffinity :: Posix_Threads.sched_setaffinity;
     }
 
     // Keeps the benchmark on the core it is on, so it is not moved (and its caches cooled) in the
@@ -355,10 +353,12 @@ SHORTEST_NS :: 0.001;
             cpu := sched_getcpu();
             if cpu < 0 || cpu >= 1024 return -1;
 
-            mask: [16] u64;
-            mask[cpu / 64] = cast(u64) 1 << cast(u64) (cpu % 64);
+            mask: Posix_Threads.cpu_set_t;
+            Word :: type_of(mask.__bits[0]);
+            BITS :: size_of(Word) * 8;
+            mask.__bits[cpu / BITS] = cast(Word) 1 << cast(Word) (cpu % BITS);
 
-            if sched_setaffinity(0, cast(Posix_Types.size_t) size_of([16] u64), *mask[0]) != 0 return -1;
+            if sched_setaffinity(0, size_of(Posix_Threads.cpu_set_t), *mask) != 0 return -1;
 
             return cpu;
         }

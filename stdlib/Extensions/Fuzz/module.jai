@@ -17,6 +17,7 @@
 // ```
 
 #import "Basic";
+#import "Hash_Table";
 Text :: #import "Extensions/Text";
 #load "rng.jai";
 #load "values.jai";

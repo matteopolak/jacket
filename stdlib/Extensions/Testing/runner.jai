@@ -1,4 +1,4 @@
-// Running tests. The program `jacket test` builds starts in `run_tests` with the table of every
+// Running tests. The program `jacket test` builds starts in `run_registered_tests` with the table of every
 // `@test` the Discovery plugin found.
 //
 // Command line of a test program:
@@ -8,10 +8,12 @@
 //     --run NAME...          run these tests (`test` or `test/subtest`; a test named with several
 //                            subtests runs once, with each) and report to jacket
 //     --temp DIR             with --run: the I-th test's directory is DIR/I
+//     --dir DIR              change to DIR before running. `jaic -interp` starts a program in its
+//                            main file's folder; not available on wasm
 //     --accept               snapshots that differ or are new replace the stored ones
 //     --args-from-stdin      alone: block until standard input ends, then take the arguments from
 //                            it, one per line (a program that is started before it is known what
-//                            to run); not available on wasm
+//                            to run); it first writes a `waiting` record; not available on wasm
 //     --seed N               the seed property tests start from
 //     --bench NAME...        measure these benchmarks and print a `bench` record each to standard
 //                            output; --samples N, --warmup MS and --measure-ms MS change the run
@@ -20,8 +22,22 @@
 // `\x1f`, then `\x03`. A `start` record is also written to standard output, so jacket can tell
 // whose output follows.
 
-// One entry of the table `run_tests` takes: a test's name, procedure, source location and flags.
+// One test of a program's own list, for [run_tests]: a name to print and a procedure to run.
+//
+// ```jai
+// adds_up :: () {
+//     expect_equal(1 + 1, 2);
+// }
+//
+// run_tests(.[.{ "adds up", adds_up }]);
+// ```
 Test_Case :: struct {
+    name: string;
+    run: ();
+}
+
+// One entry of the table `jacket test` builds: a test's name, procedure, source location and flags.
+Registered_Test :: struct {
     name: string;
     body: (t: *Test);
     location: Source_Code_Location;
@@ -34,19 +50,51 @@ Test_Flags :: enum_flags u32 {
     CASES; // a `@cases` test: its body is `run_cases`
 }
 
-// Runs `cases` without benchmarks.
+// Runs a program's own tests one after another, prints a line for each and a summary, and exits
+// with status 1 when a check failed. A test fails as under `jacket test`, by a failed `expect` or
+// any other check of this module; the command line is the program's, and leaks are not checked.
+// A test may run a list of its own. Temporary storage goes back to where it was after each test, so
+// what the caller has there stays.
+//
+// ```jai
+// adds_up :: () {
+//     expect_equal(1 + 1, 2);
+// }
+//
+// main :: () {
+//     run_tests(.[.{ "adds up", adds_up }]);
+// }
+// ```
 //
 // - cases: the tests to run.
 run_tests :: (cases: [] Test_Case) {
-    run_tests(cases, Bench_Case.[]);
+    // Inside a test, `context.allocator` is that test's tracker.
+    if !current runner_allocator = context.allocator;
+
+    passed, failed, skipped := 0, 0, 0;
+
+    for cases {
+        mark_coverage(it.name);
+
+        entry := Registered_Test.{ name = it.name, flags = .ALLOW_LEAKS };
+        test := run_case(*entry, "", it.run);
+
+        if test.failed failed += 1;
+        else if test.skipped skipped += 1;
+        else passed += 1;
+    }
+
+    summarize(passed, failed, skipped);
 }
 
-// Runs the tests and benchmarks selected by the command line.
+// The entry point of the program `jacket test` builds: runs the tests and benchmarks its command
+// line selects.
 //
-// - cases: the tests to run.
-// - benches: the benchmarks to run.
-run_tests :: (cases: [] Test_Case, benches: [] Bench_Case) {
+// - cases: the collected tests.
+// - benches: the collected benchmarks.
+run_registered_tests :: (cases: [] Registered_Test, benches: [] Bench_Case) {
     runner_allocator = context.allocator;
+
     arguments := command_line();
 
     if arguments.count == 2 && arguments[1] == "--args-from-stdin" arguments = arguments_from_stdin(arguments[0]);
@@ -66,6 +114,9 @@ run_tests :: (cases: [] Test_Case, benches: [] Bench_Case) {
         } else if argument == "--temp" && i + 1 < arguments.count {
             i += 1;
             temp_root = arguments[i];
+        } else if argument == "--dir" && i + 1 < arguments.count {
+            i += 1;
+            enter(arguments[i]);
         } else if argument == "--accept" {
             accepting = true;
         } else if argument == "--seed" && i + 1 < arguments.count {
@@ -169,7 +220,7 @@ run_tests :: (cases: [] Test_Case, benches: [] Bench_Case) {
         if seen continue;
 
         array_add(*started, top);
-        found: *Test_Case;
+        found: *Registered_Test;
 
         for *cases if it.name == top found = it;
 
@@ -205,7 +256,7 @@ run_tests :: (cases: [] Test_Case, benches: [] Bench_Case) {
 run_example :: (body: (t: *Test)) {
     runner_allocator = context.allocator;
     quiet = true;
-    example := Test_Case.{ name = "example", body = body, flags = .ALLOW_LEAKS };
+    example := Registered_Test.{ name = "example", body = body, flags = .ALLOW_LEAKS };
     test := run_case(*example, "");
 
     if test.failed leave(1);
@@ -228,15 +279,32 @@ requested: [] string;
 current: *Test;
 // What the runner's own records (tests, subtests) come from: never a test's tracker.
 runner_allocator: Allocator;
-current_case: *Test_Case;
-previous_assertion_handler: type_of(context.assertion_failed);
+current_case: *Registered_Test;
+// The handlers `assertion_failed` stands in for, the innermost test's first. The last one stays when its test ends.
+assertion_handlers: *Assertion_Handler;
+
+Assertion_Handler :: struct {
+    proc: type_of(context.assertion_failed);
+    above: *Assertion_Handler; // of the test that runs this one's list
+}
+
+// What [intercept_failures] set, and the failed checks counted so far.
+failure_interceptor: Failure_Interceptor;
+failed_checks := 0;
 
 report_failure :: (loc: Source_Code_Location, message: string) {
+    if failure_interceptor {
+        failure_interceptor(loc, message);
+        return;
+    }
+
     test := current;
     if !test {
+        failed_checks += 1;
         // A check outside a test (in a cleanup that outlived it, or in a program that never
         // started one): say so rather than lose it.
         print("%:%: % (outside a test)\n", loc.fully_pathed_filename, loc.line_number, message, to_standard_error = true);
+
         return;
     }
 
@@ -245,6 +313,8 @@ report_failure :: (loc: Source_Code_Location, message: string) {
         trial_failed = true;
         return;
     }
+
+    failed_checks += 1;
 
     while test {
         test.failed = true;
@@ -315,10 +385,12 @@ run_subtest :: (t: *Test, name: string, body: (t: *Test), body_with_data: (t: *T
 
 #scope_file
 
+Wasm_Host :: #import "internal/bindings/wasm-host";
+
 // A program built with `-coverage` is told where each test starts, so the lines it ran can be
 // listed per test. Other builds do not mention the runtime.
 #if _JAIC_COVERAGE {
-    jaic_coverage_mark :: (name: *u8, count: s64) #foreign;
+    jaic_coverage_mark :: Wasm_Host.jaic_coverage_mark;
 }
 
 mark_coverage :: (name: string) {
@@ -364,6 +436,10 @@ read_standard_input :: () -> string {
 
 // The program's name, then the lines standard input holds.
 arguments_from_stdin :: (program: string) -> [] string {
+    // Tells jacket that the program compiled and is waiting, so a compile error is not taken
+    // for a test run that stopped.
+    write_record(false, "waiting");
+
     text := read_standard_input();
 
     arguments: [..] string;
@@ -464,7 +540,14 @@ assertion_failed :: (loc: Source_Code_Location, message: string) -> bool {
     }
 
     // Run by hand, the usual handler prints the stack trace and stops the program.
-    if !reporting && !quiet return previous_assertion_handler(loc, message);
+    // In a list that a test runs, the usual handler can lead back here, for the handler of the test above.
+    if !reporting && !quiet {
+        handler := assertion_handlers;
+        if handler.above assertion_handlers = handler.above;
+        defer assertion_handlers = handler;
+
+        return handler.proc(loc, message);
+    }
 
     // Under jacket the failure's place is the report: the test ends here, and jacket runs the
     // tests after it in a new program.
@@ -481,18 +564,25 @@ assertion_failed :: (loc: Source_Code_Location, message: string) -> bool {
     return false;
 }
 
-run_case :: (test_case: *Test_Case, temp_dir: string) -> *Test {
+// `plain`, when set, is the body of a case from a program's own list.
+run_case :: (test_case: *Registered_Test, temp_dir: string, plain: () = null) -> *Test {
     test := New(Test,, runner_allocator);
     test.name = test_case.name;
-    test.temp_dir = temp_dir;
+    test.temp_dir = copy_string(temp_dir,, runner_allocator);
+    // A test can run a list of its own.
+    outer_test, outer_case, outer_handler := current, current_case, assertion_handlers;
+    mark := get_temporary_storage_mark();
+
     current = test;
     current_case = test_case;
     begin(test.name);
-    reset_temporary_storage();
-    outer := context.allocator;
-    tracker := start_tracking(outer);
+    // The runner's own storage starts empty; a program's list runs in the storage of whoever runs it.
+    if !plain reset_temporary_storage();
 
-    previous_assertion_handler = context.assertion_failed;
+    tracker := start_tracking(context.allocator);
+
+    assertion_handlers = New(Assertion_Handler,, runner_allocator);
+    assertion_handlers.* = .{ context.assertion_failed, ifx outer_test then outer_handler else null };
 
     {
         new_context := context;
@@ -504,7 +594,8 @@ run_case :: (test_case: *Test_Case, temp_dir: string) -> *Test {
             {
                 body_context := context;
                 push_context body_context {
-                    test_case.body(test);
+                    if plain plain();
+                    else test_case.body(test);
                 }
             }
 
@@ -514,14 +605,32 @@ run_case :: (test_case: *Test_Case, temp_dir: string) -> *Test {
 
     finish_tracking(tracker, test_case.location, report_leaks = !(test_case.flags & .ALLOW_LEAKS));
     finish(test);
-    current = null;
-    current_case = null;
-    reset_temporary_storage();
+    current = outer_test;
+    current_case = outer_case;
+    if outer_test assertion_handlers = outer_handler;
+
+    if plain rewind_temporary_storage(mark);
+    else reset_temporary_storage();
 
     return test;
 }
 
-run_everything :: (cases: [] Test_Case) {
+// Gives back the temporary storage used since `mark`. A test that reset the storage itself has freed what was there
+// before it too, and then there is nothing to go back to.
+rewind_temporary_storage :: (mark: Temporary_Storage_State) {
+    now := get_temporary_storage_mark();
+    page := now.top_overflow_page;
+
+    while page && page != mark.top_overflow_page page = page.next;
+
+    if page == mark.top_overflow_page && now.total_bytes_occupied >= mark.total_bytes_occupied {
+        set_temporary_storage_mark(mark);
+    } else {
+        reset_temporary_storage();
+    }
+}
+
+run_everything :: (cases: [] Registered_Test) {
     passed, failed, skipped := 0, 0, 0;
 
     for *cases {
@@ -532,6 +641,10 @@ run_everything :: (cases: [] Test_Case) {
         else passed += 1;
     }
 
+    summarize(passed, failed, skipped);
+}
+
+summarize :: (passed: int, failed: int, skipped: int) {
     print("\n% passed, % failed, % skipped\n", passed, failed, skipped);
     if failed leave(1);
 }
@@ -546,4 +659,16 @@ indented :: (message: string) -> string {
     }
 
     return builder_to_string(*builder,, temp);
+}
+
+// `--dir`: the folder the tests read their files from.
+enter :: (folder: string) {
+    #if OS == .NONE {
+        assert(false, "`--dir` is not available on this target");
+    } else {
+        if !set_working_directory(folder) {
+            print("cannot change to the folder '%'\n", folder, to_standard_error = true);
+            leave(2);
+        }
+    }
 }

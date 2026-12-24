@@ -75,3 +75,31 @@ an_allocator_the_body_installs_does_not_reach_the_cleanups :: (t: *Test) {
 
     context.allocator = .{ unused_allocator, null };
 } @test
+
+REFUSED_SIZE :: 4321;
+
+// The allocator behind it, except that one size cannot be had by a resize.
+stubborn_proc :: (mode: Allocator_Mode, size: s64, old_size: s64, old_memory: *void, data: *void) -> *void {
+    if mode == .RESIZE && size == REFUSED_SIZE return null;
+
+    parent := cast(*Allocator) data;
+
+    return parent.proc(mode, size, old_size, old_memory, parent.data);
+}
+
+a_failed_resize_keeps_the_block :: () {
+    resize_and_free :: () {
+        memory := alloc(16);
+
+        expect_null(realloc(memory, REFUSED_SIZE, 16));
+        free(memory);
+    }
+
+    parent := context.allocator;
+    new_context := context;
+    new_context.allocator = .{ stubborn_proc, *parent };
+
+    push_context new_context {
+        run_tests(.[.{ "resize and free", resize_and_free }]);
+    }
+} @test

@@ -13,7 +13,7 @@ Shape :: enum {
 
 passing :: (value: $T, matcher: Matcher, loc := #caller_location) {
     message := explain(value, matcher);
-    if message expect(false, tprint("should have matched: %", message), loc);
+    if message expect(false, tprint("should have matched: %", message), loc = loc);
 }
 
 failing :: (value: $T, matcher: Matcher, message: string, loc := #caller_location) {
@@ -55,6 +55,19 @@ equality_of_composites_shows_the_diff :: () {
     assert_that(explain(s32.[1, 2, 3], is(s32.[1, 5, 3])), contains("[1]: got 2, want 5"));
     assert_that(explain("one\ntwo\n", is("one\n2\n")), contains("+++"));
     failing("abc", not(is("abc")), "expected \"abc\" not to equal \"abc\"");
+} @test
+
+// Lines that differ only in what does not show are still told apart.
+line_diffs_show_line_ends :: () {
+    failing("a\nb", is("a\nb\n"), "--- want\n+++ got\n  a\n  b\nwant ends with a line break, got does not");
+    failing("a\n", is("a"), "--- want\n+++ got\n  a\ngot ends with a line break, want does not");
+    failing("a\r\n", is("a\n"), "--- want\n+++ got\n+ a\\r\n- a");
+} @test
+
+// The caret counts characters, not the bytes that encode them.
+the_caret_counts_characters :: () {
+    failing("ééa", is("ééb"), "got:  \"ééa\"\nwant: \"ééb\"\n         ^ first difference at byte 4");
+    failing("né", is("nè"), "got:  \"né\"\nwant: \"nè\"\n        ^ first difference at byte 2");
 } @test
 
 comparisons :: () {
@@ -216,3 +229,22 @@ matchers_work_on_any_value :: () {
         passing(it, not(is_empty()));
     }
 } @test
+
+an_empty_any_is_a_value :: () {
+    empty: Any;
+    five: Any = 5;
+
+    expect_equal(empty, empty);
+    assert_that(empty, is(empty));
+    assert_that(empty, not(is(five)));
+    assert_that(five, not(is(empty)));
+    assert_that(empty, not(any_of(is_empty(), is_null(), is_true(), greater_than(3), near(1.0, 2.0), has_length(0), each(is(2)), contains("a"))));
+    expect_equal(explain(empty, is(five)), "expected an empty Any to equal 5");
+} @test
+
+an_empty_any_differs :: () {
+    empty: Any;
+    five: Any = 5;
+
+    expect_equal(five, empty);
+} @test @should_fail("got a s64 (5), want an empty Any")

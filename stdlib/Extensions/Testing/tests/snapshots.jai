@@ -47,6 +47,11 @@ line_endings_do_not_matter :: (t: *Test) {
     expect_snapshot(t, "carriage\r\nreturns\r\n");
 } @test
 
+a_lone_carriage_return_is_part_of_the_value :: (t: *Test) {
+    // Stored as "10%20%", which a value that overwrites its line must not match.
+    expect_snapshot(t, "10%\r20%");
+} @test @should_fail(differs)
+
 Snap_Size :: struct {
     name: string;
     size: s64;

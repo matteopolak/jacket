@@ -43,6 +43,7 @@ Field :: struct {
 
 Analysis :: struct {
     type_name: string;
+    declared: Source_Code_Location; // of the struct, where complaints are reported
     ok := true;
     quiet: bool;
     fields: [..] Field;
@@ -57,7 +58,7 @@ complain :: (analysis: *Analysis, field: string, message: string) {
     analysis.ok = false;
     if analysis.quiet return;
     where := ifx field.count then tprint("%.%", analysis.type_name, field) else analysis.type_name;
-    compiler_report(tprint("Args: %: %", where, message));
+    compiler_report(tprint("Args: %: %", where, message), analysis.declared);
 }
 
 has_note :: (member: *Type_Info_Struct_Member, note: string) -> bool {
@@ -190,6 +191,8 @@ read_field :: (analysis: *Analysis, member: *Type_Info_Struct_Member) -> Field {
         } else if begins_with(note, "range(") && ends_with(note, ")") {
             body := slice(note, 6, note.count - 7);
             found, low, high := split_from_left(body, #char ",");
+            low = trim(low);
+            high = trim(high);
 
             if !found || !is_number(low) || !is_number(high) {
                 complain(analysis, name, tprint("`@%` needs two numbers, as in `@range(1,64)`", note));
@@ -236,6 +239,7 @@ analyze :: (T: Type, has_version: bool, quiet: bool) -> Analysis { // jailint: a
     struct_info := cast(*Type_Info_Struct) type_info(T);
 
     analysis.type_name = struct_info.name;
+    analysis.declared = compiler_get_struct_location(get_current_workspace(), struct_info);
 
     for *member: struct_info.members {
         if member.flags & .CONSTANT continue;
@@ -711,9 +715,10 @@ generate_description :: (analysis: *Analysis) -> string {
 }
 
 // Warns about options with no help text. Runs in the compiler.
-warn_missing_help :: (type_name: string, field: string, text: string) {
+warn_missing_help :: (type_name: string, field: string, text: string, file: string, line: s64, character: s64) {
     if text.count return;
-    compiler_report(tprint("Args: %.%: no help text; add `%` to the Args.Help literal, or mark the field `@hidden`", type_name, field, field), mode = .WARNING);
+    message := tprint("Args: %.%: no help text; add `%` to the Args.Help literal, or mark the field `@hidden`", type_name, field, field);
+    compiler_report(file, line, character, message, mode = .WARNING);
 }
 
 generate_help_checks :: (analysis: *Analysis) -> string {
@@ -721,7 +726,8 @@ generate_help_checks :: (analysis: *Analysis) -> string {
 
     for *field: analysis.fields {
         if field.kind == .INVALID || field.kind == .SELECTOR || field.kind == .SUBCOMMAND || field.hidden continue;
-        print(*out, "#run warn_missing_help(%, %, help.%);\n", jai_quote(analysis.type_name), jai_quote(field.name), field.name);
+        at := analysis.declared;
+        print(*out, "#run warn_missing_help(%, %, help.%, %, %, %);\n", jai_quote(analysis.type_name), jai_quote(field.name), field.name, jai_quote(at.fully_pathed_filename), at.line_number, at.character_number);
     }
 
     return builder_to_string(*out);

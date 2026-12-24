@@ -1,6 +1,6 @@
 // The metaprogram plugin behind `jacket test`: `jaic tests.jai +Extensions/Testing/Discovery`.
 // It collects the program's procedures with a `@test` or `@bench` note, then adds a table of
-// the tests and an entry point, `__jacket_test_main`, that runs them (Testing's `run_tests`).
+// the tests and an entry point, `__jacket_test_main`, that runs them (Testing's `run_registered_tests`).
 // The program's own `main`, if it has one, stays as it is and does not run.
 //
 // Its option `list` is for a program that is only listed (`jacket test --list`): the
@@ -308,10 +308,29 @@ quote :: (text: string) -> string {
     return builder_to_string(*builder,, temp);
 }
 
+// The file on disk behind the name of inserted code, and how many inserts lie between them.
+inserting_file :: (name: string) -> string, depth: s64 {
+    file := name;
+    depth := 0;
+
+    while begins_with(file, "<#insert at ") && ends_with(file, ">") {
+        file = slice(file, "<#insert at ".count, file.count - "<#insert at ".count - 1);
+        depth += 1;
+    }
+
+    return file, depth;
+}
+
 finish_discovery :: (discovery: *Discovery) {
-    // Tests in the order they appear, file by file.
+    // Tests in the order they appear, file by file, with what a file inserts after its own.
     quick_sort(discovery.found, (a: Found, b: Found) -> s64 {
+        a_source, a_depth := inserting_file(a.file);
+        b_source, b_depth := inserting_file(b.file);
+
+        if a_source != b_source return compare(a_source, b_source);
+        if a_depth != b_depth return a_depth - b_depth;
         if a.file != b.file return compare(a.file, b.file);
+
         return a.line - b.line;
     });
 
@@ -390,7 +409,7 @@ registry_source :: (discovery: *Discovery) -> string {
         }
     }
 
-    append(*registry, "__jacket_tests :: __jacket_testing.Test_Case.[\n");
+    append(*registry, "__jacket_tests :: __jacket_testing.Registered_Test.[\n");
 
     for discovery.found {
         if it.kind != "test" continue;
@@ -419,7 +438,7 @@ registry_source :: (discovery: *Discovery) -> string {
     }
 
     append(*registry, "];\n#scope_export\n");
-    print_to_builder(*registry, "% :: () { __jacket_testing.run_tests(__jacket_tests, __jacket_benches); }\n", ENTRY_POINT);
+    print_to_builder(*registry, "% :: () { __jacket_testing.run_registered_tests(__jacket_tests, __jacket_benches); }\n", ENTRY_POINT);
 
     return builder_to_string(*registry);
 }

@@ -67,8 +67,8 @@ Build_Settings :: Settings.Build_Settings;
 // ```
 build_settings :: Settings.build_settings;
 
-// Writes the build's settings into `options`: the optimization level, the runtime checks and stack
-// traces, the debug information, [strip_symbols] for `strip` and, when the settings name them,
+// Writes the build's settings into `options`: the optimization level with the inlining, tail call
+// and loop switches that go with it, the runtime checks and stack traces, the debug information, [strip_symbols] for `strip` and, when the settings name them,
 // `output_path` and `intermediate_path`. Only those fields change; the rest of `options` stays as
 // it is. A workspace whose options are set from the calling workspace afterwards counts as
 // receiving the settings, so the build ends without the `unapplied-build-profile` warning.
@@ -252,6 +252,7 @@ copy_next_to_output :: (options: Build_Options, source: string, into := "") -> b
 // optional and receives `data`.
 Build_Hooks :: struct {
     data: *void;
+    import: (message: *Message_Import, data: *void);
     typechecked: (message: *Message_Typechecked, data: *void);
     phase: (message: *Message_Phase, data: *void);
     complete: (message: *Message_Complete, data: *void);
@@ -321,7 +322,9 @@ wait_for_build :: (w: Workspace, hooks := Build_Hooks.{}) -> success: bool {
 
         if message.workspace != w continue;
 
-        if message.kind == .TYPECHECKED {
+        if message.kind == .IMPORT {
+            if hooks.import hooks.import(cast(*Message_Import) message, hooks.data);
+        } else if message.kind == .TYPECHECKED {
             if hooks.typechecked hooks.typechecked(cast(*Message_Typechecked) message, hooks.data);
         } else if message.kind == .PHASE {
             if hooks.phase hooks.phase(cast(*Message_Phase) message, hooks.data);

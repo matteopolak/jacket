@@ -150,7 +150,14 @@ run_command :: (handlers: *Command_Handlers, out: *void, set: *void, state: *Par
 
             outcome := find_option(handlers, out, set, state, name, true, rest, rest.count > 0);
             if outcome == .NOT_FOUND {
+                // A short name is one byte; report the whole character a longer one starts.
+                size := 1;
+                while i + size < token.count && token[i] >= 0x80 && (token[i + size] & 0xC0) == 0x80 size += 1;
+
+                name = slice(token, i, size);
+
                 fail(state, .UNKNOWN_OPTION, tprint("-%", name), name, "unknown option `-%`", name);
+
                 return false;
             }
 
@@ -274,7 +281,8 @@ store_value :: (state: *Parse_State, display: string, text: string, dest: *$V, r
             return false;
         }
 
-        if range.present && (number < range.flo || number > range.fhi) {
+        // Written so that NaN, which compares false with everything, is outside every range.
+        if range.present && !(number >= range.flo && number <= range.fhi) {
             fail(state, .OUT_OF_RANGE, display, text, "value `%` for `%` is out of range (%)", text, display, range.text);
             return false;
         }
@@ -395,5 +403,5 @@ environment_lookup :: (state: *Parse_State, name: string) -> string {
         }
     }
 
-    return Env.environment_variable(name);
+    return Env.read_variable(name);
 }

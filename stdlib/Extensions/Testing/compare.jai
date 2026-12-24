@@ -8,16 +8,17 @@ values_equal :: (left: Any, right: Any) -> bool {
     ta := a.type;
     tb := b.type;
 
-    if ta.type == .INTEGER || ta.type == .ENUM {
-        if tb.type != .INTEGER && tb.type != .ENUM return false;
-        return integers_equal(a, b);
+    if is_integral(a) && is_integral(b) return integers_equal(a, b);
+
+    // An enum is a number beside an integer, not beside a float.
+    if is_number(a) && is_number(b) && ta.type != .ENUM && tb.type != .ENUM {
+        comparable, order := number_order(a, b);
+        return comparable && order == 0;
     }
 
     if ta.type != tb.type return false;
 
     if ta.type == {
-        case .FLOAT;
-            return float_value(a) == float_value(b); // jailint: allow(float_equality) equal means exactly equal
         case .BOOL;
             return (cast(*bool) a.value_pointer).* == (cast(*bool) b.value_pointer).*;
         case .STRING;
@@ -42,8 +43,11 @@ values_equal :: (left: Any, right: Any) -> bool {
             if ta != tb return false;
 
             info := cast(*Type_Info_Struct) ta;
-            for info.members {
-                if it.flags & .CONSTANT continue;
+            members := readable_members(info, a.value_pointer);
+
+            if !members.count && is_union(info) return memory_equal(a.value_pointer, b.value_pointer, ta.runtime_size);
+
+            for members {
                 ma := Any.{ it.type, a.value_pointer + it.offset_in_bytes };
                 mb := Any.{ it.type, b.value_pointer + it.offset_in_bytes };
                 if !values_equal(ma, mb) return false;
@@ -68,8 +72,14 @@ describe_difference :: (got: Any, want: Any) -> string {
 
     if g.type.type == .ARRAY && w.type.type == .ARRAY return array_difference(g, w);
 
-    if g.type.type != w.type.type && !(is_integral(g) && is_integral(w)) {
-        return tprint("got a % (%), want a % (%)", type_name(g), g, type_name(w), w);
+    if g.type.type != w.type.type && !(is_number(g) && is_number(w)) {
+        typed :: (value: Any) -> string {
+            if value.type.type == .VOID return "an empty Any";
+
+            return tprint("a % (%)", type_name(value), value);
+        }
+
+        return tprint("got %, want %", typed(g), typed(w));
     }
 
     builder: String_Builder;
@@ -86,8 +96,10 @@ describe_difference :: (got: Any, want: Any) -> string {
 
 #scope_module
 
-// Variants compare as what they are variants of.
+// Variants compare as what they are variants of. An empty `Any` is a `void`: it has a type then, and equals only another one.
 underlying :: (original: Any) -> Any {
+    if !original.type return .{ type_info(void), null };
+
     value := original;
     while value.type.type == .VARIANT {
         value.type = (cast(*Type_Info_Variant) value.type).variant_of;
@@ -98,6 +110,10 @@ underlying :: (original: Any) -> Any {
 
 is_integral :: (value: Any) -> bool {
     return value.type.type == .INTEGER || value.type.type == .ENUM;
+}
+
+is_number :: (value: Any) -> bool {
+    return is_integral(value) || value.type.type == .FLOAT;
 }
 
 type_name :: (value: Any) -> string {
@@ -156,6 +172,59 @@ float_value :: (value: Any) -> float64 {
     return (cast(*float64) value.value_pointer).*;
 }
 
+// -1, 0 or 1 for the number `a` below, equal to or above the number `b`, comparing the values themselves: neither is
+// converted to the other's type, so no two different numbers come out equal. NaN is not comparable.
+number_order :: (a: Any, b: Any) -> (comparable: bool, order: s64) {
+    if is_integral(a) && is_integral(b) {
+        x := integer_value(a);
+        y := integer_value(b);
+
+        if x.negative != y.negative return true, ifx x.negative then -1 else 1;
+        if x.magnitude == y.magnitude return true, 0;
+
+        return true, ifx (x.magnitude < y.magnitude) != x.negative then -1 else 1;
+    }
+
+    if is_integral(b) {
+        comparable, order := number_order(b, a);
+        return comparable, -order;
+    }
+
+    if is_integral(a) return integer_float_order(integer_value(a), float_value(b));
+
+    x := float_value(a);
+    y := float_value(b);
+
+    if x < y return true, -1;
+    if x > y return true, 1;
+
+    return x <= y && x >= y, 0;
+}
+
+integer_float_order :: (x: Integer, y: float64) -> (comparable: bool, order: s64) {
+    negative := y < 0;
+
+    if y != y return false, 0; // NaN.
+    if x.negative != negative return true, ifx x.negative then -1 else 1;
+
+    // Same sign: compare the magnitudes, the whole part of `y` first. From 2^64 up it is above every integer.
+    size := ifx negative then -y else y;
+    order: s64 = -1;
+
+    if size < 18446744073709551616.0 {
+        whole := cast,no_check(u64) size;
+
+        if x.magnitude > whole {
+            order = 1;
+        } else if x.magnitude == whole {
+            // A float with a fraction is below 2^53, where `whole` converts back exactly.
+            order = ifx size > cast(float64) whole then -1 else 0;
+        }
+    }
+
+    return true, ifx negative then -order else order;
+}
+
 memory_equal :: (a: *void, b: *void, count: s64) -> bool {
     pa := cast(*u8) a;
     pb := cast(*u8) b;
@@ -177,9 +246,7 @@ element :: (type: *Type_Info, data: *void, index: s64) -> Any {
 
 first_member_difference :: (a: Any, b: Any) -> string {
     info := cast(*Type_Info_Struct) a.type;
-    for info.members {
-        if it.flags & .CONSTANT continue;
-
+    for readable_members(info, a.value_pointer) {
         ma := Any.{ it.type, a.value_pointer + it.offset_in_bytes };
         mb := Any.{ it.type, b.value_pointer + it.offset_in_bytes };
 
@@ -194,6 +261,74 @@ first_member_difference :: (a: Any, b: Any) -> string {
     }
 
     return "";
+}
+
+is_union :: (info: *Type_Info_Struct) -> bool {
+    return (info.textual_flags & .UNION) != 0;
+}
+
+// Whether a value of the type is all numbers, so reading it any which way is harmless.
+is_plain_data :: (info: *Type_Info) -> bool {
+    if info.type == {
+        case .INTEGER; #through;
+        case .FLOAT; #through;
+        case .BOOL; #through;
+        case .ENUM;
+            return true;
+        case .VARIANT;
+            return is_plain_data((cast(*Type_Info_Variant) info).variant_of);
+        case .ARRAY;
+            array := cast(*Type_Info_Array) info;
+
+            return array.array_type == .FIXED && is_plain_data(array.element_type);
+        case .STRUCT;
+            for (cast(*Type_Info_Struct) info).members {
+                if it.flags & .CONSTANT continue;
+                if !is_plain_data(it.type) return false;
+            }
+
+            return true;
+        case; // Other members deliberately do nothing.
+    }
+
+    return false;
+}
+
+// The binding of a tagged union whose tag the value at `value` holds, or null.
+tagged_binding :: (info: *Type_Info_Struct, value: *void) -> *Type_Info_Tagged_Union_Binding {
+    tag := info.members[0];
+    bits := integer_value(Any.{ tag.type, value + tag.offset_in_bytes });
+    wanted := ifx bits.negative then cast,no_check(u64) 0 - bits.magnitude else bits.magnitude;
+    mask: u64 = 0xFFFF_FFFF_FFFF_FFFF;
+
+    if tag.type.runtime_size < 8 mask = ((cast(u64) 1) << cast(u64) (tag.type.runtime_size * 8)) - 1;
+
+    for *info.tagged_union_bindings if it.constant_value & mask == wanted & mask return it;
+
+    return null;
+}
+
+// The members of the struct value at `value` that can be read: all of a struct's, the tag and the
+// live member of a tagged union, and all of a union of plain numbers. A union that holds pointers
+// or strings without a tag has none, since nothing says which member it holds.
+readable_members :: (info: *Type_Info_Struct, value: *void) -> [] Type_Info_Struct_Member {
+    members: [..] Type_Info_Struct_Member;
+    members.allocator = temp;
+
+    if info.textual_flags & .UNION_IS_TAGGED {
+        array_add(*members, info.members[0]);
+
+        binding := tagged_binding(info, value);
+        if binding array_add(*members, info.members[binding.member_index]);
+
+        return members;
+    }
+
+    if is_union(info) && !is_plain_data(info) return members;
+
+    for info.members if !(it.flags & .CONSTANT) array_add(*members, it);
+
+    return members;
 }
 
 MAX_LISTED :: 10;
@@ -238,6 +373,10 @@ array_difference :: (got: Any, want: Any) -> string {
     return text;
 }
 
+ends_with_newline :: (s: string) -> bool {
+    return s.count > 0 && s[s.count - 1] == #char "\n";
+}
+
 has_newline :: (s: string) -> bool {
     for s if it == #char "\n" return true;
     return false;
@@ -280,8 +419,14 @@ string_difference :: (got: string, want: string) -> string {
     builder: String_Builder;
     builder.allocator = temp;
     print_to_builder(*builder, "got:  %\nwant: %\n", quoted(got), quoted(want));
-    // The caret sits under the first byte that differs in `got`'s quoted form.
-    column := quoted(slice_of(got, first)).count - 1;
+    // The caret sits under the first character that differs in `got`'s quoted form.
+    start := first;
+    while start > 0 && start < got.count && is_continuation_byte(got[start]) start -= 1;
+
+    column := 0;
+    for quoted(slice_of(got, start)) if !is_continuation_byte(it) column += 1;
+
+    column -= 1; // the closing quote
     for 1..column + "got:  ".count append(*builder, " ");
 
     print_to_builder(*builder, "^ first difference at byte %", first);
@@ -291,6 +436,32 @@ string_difference :: (got: string, want: string) -> string {
 
 slice_of :: (s: string, count: s64) -> string {
     return string.{ count, s.data };
+}
+
+is_continuation_byte :: (c: u8) -> bool {
+    return (c & 0xC0) == 0x80;
+}
+
+// A line of a diff, with the control characters that would hide a difference escaped.
+visible :: (line: string) -> string {
+    builder: String_Builder;
+    builder.allocator = temp;
+
+    for line {
+        c := it;
+        if c == {
+            case #char "\t"; append(*builder, c);
+            case #char "\r"; append(*builder, "\\r");
+            case;
+                if c < 32 || c == 127 {
+                    print_to_builder(*builder, "\\x%", formatInt(c, base = 16, minimum_digits = 2));
+                } else {
+                    append(*builder, c);
+                }
+        }
+    }
+
+    return builder_to_string(*builder,, temp);
 }
 
 lines_of :: (s: string) -> [..] string {
@@ -350,17 +521,23 @@ line_difference :: (got: string, want: string) -> string {
     j := 0;
     while i < w.count || j < g.count {
         if i < w.count && j < g.count && w[i] == g[j] {
-            print_to_builder(*builder, "  %\n", w[i]);
+            print_to_builder(*builder, "  %\n", visible(w[i]));
             i += 1;
             j += 1;
         } else if j < g.count && (i == w.count || table[i * columns + j + 1] >= table[(i + 1) * columns + j]) {
-            print_to_builder(*builder, "+ %\n", g[j]);
+            print_to_builder(*builder, "+ %\n", visible(g[j]));
             j += 1;
         } else {
-            print_to_builder(*builder, "- %\n", w[i]);
+            print_to_builder(*builder, "- %\n", visible(w[i]));
             i += 1;
         }
     }
+
+    got_ends := ends_with_newline(got);
+    want_ends := ends_with_newline(want);
+
+    if got_ends && !want_ends append(*builder, "got ends with a line break, want does not");
+    if want_ends && !got_ends append(*builder, "want ends with a line break, got does not");
 
     text := builder_to_string(*builder,, temp);
     while text && text[text.count - 1] == #char "\n" text.count -= 1;

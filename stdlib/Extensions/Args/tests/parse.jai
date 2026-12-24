@@ -135,6 +135,7 @@ test_errors :: () {
     error = cli_fails(.UNKNOWN_OPTION, "unknown option `-x`", "-x");
     error = cli_fails(.UNKNOWN_OPTION, "unknown option `-z`", "-cz");
     error = cli_fails(.UNKNOWN_OPTION, "unknown option `--no-config`", "--no-config");
+    error = cli_fails(.UNKNOWN_OPTION, "unknown option `-é`", "-cé");
     error = cli_fails(.MISSING_VALUE, "option `--jobs` needs a value", "--jobs");
     error = cli_fails(.MISSING_VALUE, "option `-j` needs a value", "-j");
     error = cli_fails(.MISSING_VALUE, "option `--color` needs a value", "--check", "--color");
@@ -204,6 +205,8 @@ test_kinds :: () {
     expect(error.kind == .OUT_OF_RANGE && error.message == "value `-4` for `--lvl` is out of range (-3..3)", tprint("%", error.message));
     kinds, error, set = parse("--tolerance=1.6");
     expect(error.kind == .OUT_OF_RANGE && error.message == "value `1.6` for `--tolerance` is out of range (0.0..1.5)", tprint("%", error.message));
+    kinds, error, set = parse("--tolerance=nan");
+    expect(error.kind == .OUT_OF_RANGE && error.message == "value `nan` for `--tolerance` is out of range (0.0..1.5)", tprint("NaN is in no range: %", error.message));
     kinds, error, set = parse("--tolerance=fast");
     expect(error.kind == .INVALID_VALUE && error.message == "invalid value `fast` for `--tolerance`: expected a number", tprint("%", error.message));
 

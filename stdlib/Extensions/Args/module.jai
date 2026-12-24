@@ -187,7 +187,7 @@ parse :: ($T: Type, $help: Help(T)) -> T, Is_Set(T) {
     out, error, set := try_parse(T, help, argv);
 
     if error.kind == .HELP || error.kind == .VERSION {
-        print("%", error.text);
+        write_output(error.text);
         terminate_process(0);
     }
 
@@ -197,6 +197,24 @@ parse :: ($T: Type, $help: Help(T)) -> T, Is_Set(T) {
     }
 
     return out, set;
+}
+
+// Writes `text` to standard output. `print` does not say when its write fails; this ends the program with
+// status 2 and the reason, so that a full disk is not taken for success. A reader that has gone (`| head`) is
+// not a failure. In WebAssembly it is `print`.
+//
+// ```jai
+// Args :: #import "Extensions/Args";
+//
+// Args.write_output("done\n");
+// ```
+write_output :: (text: string) {
+    written, reason := write_standard_output(text);
+
+    if written return;
+
+    report_output_failure(reason);
+    terminate_process(2);
 }
 
 // The completion script for `shell`, to be saved where that shell loads completions from. The
@@ -287,10 +305,8 @@ describe :: ($T: Type, $help: Help(T), program: string) -> Command_Spec {
 program_name :: (argv: [] string) -> string {
     if !argv.count return "program";
 
-    name := argv[0];
-    cut := find_index_of_any_from_right(name, "/\\");
+    name := path_filename(argv[0]);
 
-    if cut >= 0 name = slice(name, cut + 1, name.count - cut - 1);
     if ends_with(name, ".exe") name = slice(name, 0, name.count - 4);
 
     return ifx name.count then name else "program";
