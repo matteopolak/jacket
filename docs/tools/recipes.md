@@ -22,6 +22,8 @@ SDL3_ttf's module draws text with the `freetype` recipe and shapes it with the `
 
 HarfBuzz's module has `hb-ft.h`, which shapes text with a face that FreeType opened, so it is built with the `freetype` recipe.
 
+SDL3_mixer's module decodes WAV, AIFF, VOC, AU, FLAC, MP3, Ogg Vorbis and MIDI with the decoders in its source. MIDI needs TiMidity instrument files, which the library does not include. Opus, tracker modules, game console formats and WavPack need other libraries, so loading them fails.
+
 Lua's module has the function-like macros of its C API as procedures. The recipe lists the few the generator cannot read, such as `lua_register` and `luaL_newlib`. `lua_getextraspace` takes the state as a `*u8`.
 
 OpenXR's module binds the loader's API and the Vulkan structures of `openxr_platform.h`, whose types are the `Vulkan` module's. A program still finds a runtime, and a headset, when it runs.

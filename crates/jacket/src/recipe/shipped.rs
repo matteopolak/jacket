@@ -297,6 +297,14 @@ pub(super) const SHIPPED: &[Shipped] = &[
         &[],
     ),
     (
+        "sdl3-mixer",
+        include_str!("../../../../tools/bindings/recipes/sdl3-mixer.toml"),
+        &[(
+            "sdl3-mixer.dr-mp3.patch",
+            include_str!("../../../../tools/bindings/recipes/sdl3-mixer.dr-mp3.patch"),
+        )],
+    ),
+    (
         "sdl3-ttf",
         include_str!("../../../../tools/bindings/recipes/sdl3-ttf.toml"),
         &[],

@@ -1,0 +1,74 @@
+# SDL_mixer, audio files decoded and mixed into tracks. docs/tools/recipes.md describes the format.
+description = "Audio files decoded and mixed with SDL"
+module = "SDL3_mixer"
+default = "3.2.6"
+
+[source]
+repository = "https://github.com/libsdl-org/SDL_mixer"
+tag = "release-{version}"
+url = "https://github.com/libsdl-org/SDL_mixer/releases/download/{tag}/SDL3_mixer-{version}.tar.gz"
+root = "SDL3_mixer-{version}"
+patches = ["sdl3-mixer.dr-mp3.patch"]
+# TiMidity is under the LGPL or the Perl Artistic License; jacket uses it under the Artistic License.
+license = ["LICENSE.txt", "src/dr_libs/LICENSE", "src/timidity/COPYING", "src/timidity/COPYING.artistic"]
+
+[versions]
+"3.2.6" = "21ae2d101350e0aae075383c01a51aa5a66f18bf87181fd83df1707926b50569"
+
+[dependencies]
+sdl3 = ">=3.4"
+ogg = "^1.3"
+vorbis = "^1.3"
+
+[bindings]
+headers = ["include/SDL3_mixer/SDL_mixer.h"]
+includes = ["include", "@sdl3/include"]
+library = "SDL3_mixer"
+
+# The decoders in the source: WAV, AIFF, VOC, AU, FLAC (dr_flac), MP3 (dr_mp3) and MIDI (TiMidity, which plays with
+# instrument files that are not part of the library). Ogg Vorbis is read with the `vorbis` recipe's libvorbisfile,
+# since a second stb_vorbis in a program would not link with the first. Opus, tracker modules, game
+# console formats and WavPack need other libraries, so loading them fails.
+[build]
+include = ["include", "src", "@sdl3/include", "@vorbis/include", "@ogg/include"]
+units = [
+    "src/SDL_mixer.c",
+    "src/SDL_mixer_metadata_tags.c",
+    "src/SDL_mixer_spatialization.c",
+    "src/decoder_aiff.c",
+    "src/decoder_au.c",
+    "src/decoder_drflac.c",
+    "src/decoder_drmp3.c",
+    "src/decoder_flac.c",
+    "src/decoder_fluidsynth.c",
+    "src/decoder_gme.c",
+    "src/decoder_mpg123.c",
+    "src/decoder_opus.c",
+    "src/decoder_raw.c",
+    "src/decoder_sinewave.c",
+    "src/decoder_stb_vorbis.c",
+    "src/decoder_timidity.c",
+    "src/decoder_voc.c",
+    "src/decoder_vorbis.c",
+    "src/decoder_wav.c",
+    "src/decoder_wavpack.c",
+    "src/decoder_xmp.c",
+    "src/timidity/common.c",
+    "src/timidity/instrum.c",
+    "src/timidity/mix.c",
+    "src/timidity/output.c",
+    "src/timidity/playmidi.c",
+    "src/timidity/readmidi.c",
+    "src/timidity/resample.c",
+    "src/timidity/tables.c",
+    "src/timidity/timidity.c",
+]
+defines = [
+    "BUILD_SDL",
+    "DECODER_AIFF", "DECODER_AU", "DECODER_FLAC_DRFLAC", "DECODER_MIDI_TIMIDITY", "DECODER_MP3_DRMP3",
+    "DECODER_OGGVORBIS_VORBISFILE", "DECODER_VOC", "DECODER_WAV",
+]
+exports = ["MIX_"]
+
+[build.linux]
+libraries = ["m"]
