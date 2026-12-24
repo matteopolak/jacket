@@ -1,6 +1,9 @@
 // Shared readiness observation for the documentation checks; each caller owns its child/profile.
-import { readFile } from 'node:fs/promises';
+import { spawn, spawnSync } from 'node:child_process';
+import type { ChildProcess } from 'node:child_process';
+import { once } from 'node:events';
 import type { EventEmitter } from 'node:events';
+import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import type { Readable } from 'node:stream';
 import { setTimeout as delay } from 'node:timers/promises';
@@ -87,4 +90,95 @@ export async function waitForDevToolsPort(
     child.off('error', onError);
     child.stderr.off('data', onStderr);
   }
+}
+
+/** Start Chrome in a process group of its own, which is what `stopChrome` waits for.
+ *
+ *   const child = launchChrome(chrome, ['--headless=new', `--user-data-dir=${profile}`]);
+ *
+ * A terminal's Ctrl-C does not reach that group, so an interrupt of the caller is passed on to it.
+ */
+export function launchChrome(chrome: string, args: string[]) {
+  const grouped = process.platform !== 'win32';
+  const child = spawn(chrome, args, { detached: grouped, stdio: ['ignore', 'ignore', 'pipe'] });
+  if (grouped && child.pid !== undefined) {
+    const group = -child.pid;
+    const interrupted = (signal: NodeJS.Signals) => {
+      try {
+        process.kill(group, 'SIGKILL');
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code !== 'ESRCH') throw error;
+      }
+      // The listener is gone, so this ends the caller as the signal would have.
+      process.kill(process.pid, signal);
+    };
+    process.once('SIGINT', interrupted);
+    process.once('SIGTERM', interrupted);
+    child.once('exit', () => {
+      process.off('SIGINT', interrupted);
+      process.off('SIGTERM', interrupted);
+    });
+  }
+  return child;
+}
+
+/** Stop a Chrome that `launchChrome` started and wait until none of its processes is left.
+ *
+ *   await stopChrome(child);
+ *   await rm(profile, { recursive: true, force: true });
+ *
+ * The browser process exits before helpers it started have finished writing the profile, so removing
+ * the profile at its exit can fail with ENOTEMPTY. A process still there after `timeoutMs` is named in
+ * the error that fails the caller, and is then killed so that it does not outlive the run. Windows has
+ * no process groups: only the browser process is waited for there.
+ */
+export async function stopChrome(
+  child: ChildProcess,
+  { timeoutMs = 10_000 }: { timeoutMs?: number } = {},
+): Promise<void> {
+  const running = child.exitCode === null && child.signalCode === null;
+  const exited = running ? once(child, 'exit') : Promise.resolve();
+  if (process.platform === 'win32' || child.pid === undefined) {
+    child.kill();
+    const late = delay(timeoutMs, 'late', { ref: false });
+    if ((await Promise.race([exited, late])) === 'late')
+      throw new Error(`Chrome is still running ${timeoutMs}ms after it was told to stop`);
+    return;
+  }
+  const group = child.pid;
+  /** Whether a process of the group is left, after `signal` reached it. */
+  const signalled = (signal: NodeJS.Signals | 0) => {
+    try {
+      return process.kill(-group, signal);
+    } catch (error) {
+      const { code } = error as NodeJS.ErrnoException;
+      if (code === 'ESRCH') return false;
+      // macOS answers this for a group of which only unreaped processes are left.
+      if (code === 'EPERM') return true;
+      throw error;
+    }
+  };
+  const deadline = performance.now() + timeoutMs;
+  signalled('SIGTERM');
+  while (signalled(0)) {
+    if (performance.now() >= deadline) {
+      const left = processesOfGroup(group);
+      signalled('SIGKILL');
+      throw new Error(`Chrome processes still running ${timeoutMs}ms after SIGTERM:\n${left}`);
+    }
+    await delay(20);
+  }
+  await exited;
+}
+
+/** The id and name of each process of a group, one a line. */
+function processesOfGroup(group: number): string {
+  const listed = spawnSync('ps', ['-A', '-o', 'pid=,pgid=,comm='], { encoding: 'utf8' });
+  if (listed.status !== 0) return `(ps failed: ${listed.error?.message ?? listed.stderr})`;
+  return listed.stdout
+    .split('\n')
+    .map((line) => /^\s*(\d+)\s+(\d+)\s+(.*)$/.exec(line))
+    .filter((match) => match !== null && Number(match[2]) === group)
+    .map((match) => `  ${match?.[1]} ${match?.[3]}`)
+    .join('\n');
 }

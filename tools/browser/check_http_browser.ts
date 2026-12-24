@@ -9,7 +9,7 @@
 // compiler with LLVM and wasm-ld, which builds the program for `wasm32-unknown-web`. Give either or
 // both. CHROME_PATH overrides the browser.
 import assert from 'node:assert/strict';
-import { spawn, spawnSync } from 'node:child_process';
+import { spawnSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import http from 'node:http';
@@ -18,7 +18,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Connection } from '../dev/cdp.ts';
-import { waitForDevToolsPort } from '../dev/chrome_startup.ts';
+import { launchChrome, stopChrome, waitForDevToolsPort } from '../dev/chrome_startup.ts';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const option = (name: string) => {
@@ -173,11 +173,12 @@ const origin = await listen(serve);
 const other = await listen(api);
 
 const profile = path.join(scratch, 'profile');
-const child = spawn(
-  chrome,
-  ['--headless=new', '--no-sandbox', '--remote-debugging-port=0', `--user-data-dir=${profile}`],
-  { stdio: ['ignore', 'ignore', 'pipe'] },
-);
+const child = launchChrome(chrome, [
+  '--headless=new',
+  '--no-sandbox',
+  '--remote-debugging-port=0',
+  `--user-data-dir=${profile}`,
+]);
 
 try {
   const port = await waitForDevToolsPort(child, profile);
@@ -267,9 +268,7 @@ try {
   page.close();
   browser.close();
 } finally {
-  const exited = new Promise((resolve) => child.once('exit', resolve));
-  child.kill();
-  await exited;
+  await stopChrome(child);
   for (const server of servers) {
     server.closeAllConnections();
     server.close();
