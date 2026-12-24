@@ -129,7 +129,7 @@ mod timings {
         ENABLED.store(true, Ordering::Relaxed);
         jaic::memory_limit::count_allocations(true);
         #[cfg(feature = "llvm")]
-        jaic_cranelift::track_functions();
+        jaic_native::slow::track();
     }
 
     /// What the build status line calls `phase`.
@@ -397,7 +397,7 @@ mod timings {
 
         // The functions that took the backend longest, whichever one compiled them.
         #[cfg(feature = "llvm")]
-        for f in jaic_cranelift::slowest_functions() {
+        for f in jaic_native::slow::slowest() {
             eprintln!(
                 "jaic-slow-function: {:.6} {} {}",
                 f.seconds, f.instructions, f.name

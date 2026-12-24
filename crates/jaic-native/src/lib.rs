@@ -62,6 +62,7 @@ pub mod machine_code;
 #[cfg(target_os = "macos")]
 mod malloc_zone;
 mod options;
+pub mod slow;
 pub mod stages;
 mod toolchain;
 mod wasm;

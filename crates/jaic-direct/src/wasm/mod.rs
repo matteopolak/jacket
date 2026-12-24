@@ -463,6 +463,7 @@ fn lower_all<'a>(
                             .unwrap_or_else(std::sync::PoisonError::into_inner)
                             .take()
                             .expect("each function is compiled once");
+                        let started = jaic_native::slow::start();
                         let func = jaic::ir::legalize_func(&body, caps, true, &|name| {
                             shared.program.soft_float_routines.get(name).copied()
                         });
@@ -478,6 +479,11 @@ fn lower_all<'a>(
                                 &mut bin,
                                 original,
                             )?;
+
+                            if let Some(started) = started {
+                                crate::units::record_slow(started, &body);
+                            }
+
                             let debug = parts.map(|p| {
                                 let record = jaic_dwarf::FuncDebug {
                                     index: i,

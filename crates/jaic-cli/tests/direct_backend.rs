@@ -883,3 +883,28 @@ fn arm64_passes_binary128_structs_as_c_does() {
         assert_eq!(String::from_utf8_lossy(&ran.stdout), expected, "{name}");
     }
 }
+
+/// `-timings_raw` names the functions direct took longest to compile, as it does Cranelift's.
+#[test]
+fn timings_name_the_slowest_functions() {
+    let dir = TempDir::new("direct-slow-functions");
+    let source = dir.write("hello.jai", HELLO);
+    let out = test_support::jaic!()
+        .args(["-backend", "direct", "-timings_raw", "-exe"])
+        .arg(dir.path().join("hello"))
+        .arg(&source)
+        .output()
+        .expect("jaic runs");
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    let listed: Vec<&str> = stderr
+        .lines()
+        .filter_map(|line| line.strip_prefix("jaic-slow-function: "))
+        .collect();
+
+    assert!(out.status.success(), "{stderr}");
+    assert_eq!(listed.len(), 5, "{stderr}");
+    assert!(
+        listed.iter().all(|line| line.split(' ').count() >= 3),
+        "{stderr}"
+    );
+}
