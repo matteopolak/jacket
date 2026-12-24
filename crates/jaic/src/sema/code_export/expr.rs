@@ -340,6 +340,7 @@ impl Exporter<'_> {
                 let overloads = self.call_overloads(callee);
                 let callee = self.expr(callee);
                 let (unsorted, sorted) = self.args(&plain);
+                let sorted = self.sort_arguments(resolved, &plain, sorted, span);
                 let change_values: Vec<i64> = changes.iter().map(|a| self.expr(&a.value)).collect();
                 let change_names = changes
                     .iter()

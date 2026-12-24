@@ -857,7 +857,7 @@ impl Compiler {
 
 impl TypeState {
     /// The checked representation of a Jai runtime pack, distinct from C ellipses.
-    pub(super) fn jai_variadic_element(&self, ty: TypeId, span: Span) -> Result<TypeId> {
+    pub(in crate::sema) fn jai_variadic_element(&self, ty: TypeId, span: Span) -> Result<TypeId> {
         match *self.types.kind(ty) {
             TypeKind::Array {
                 elem,

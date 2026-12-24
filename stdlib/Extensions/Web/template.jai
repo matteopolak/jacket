@@ -367,14 +367,14 @@ compile_template :: (t: string, loc: Code) -> string {
 
     g.location = .{ fully_pathed_filename = root.enclosing_load.fully_pathed_filename, line_number = root.l0, character_number = root.c0 };
     call := cast(*Code_Procedure_Call) root;
-    args := call.arguments_sorted;
+    args := call.arguments_unsorted;
 
     if args.count < 2 {
         fail(*g, 0, "cannot inspect html arguments");
         return "";
     }
 
-    dest := args[0];
+    dest := args[0].expression;
     output := "";
 
     if dest.kind == .IDENT output = (cast(*Code_Ident) dest).name;
@@ -388,7 +388,7 @@ compile_template :: (t: string, loc: Code) -> string {
         return "";
     }
 
-    if args[1].kind == .LITERAL g.node = cast(*Code_Literal) args[1];
+    if args[1].expression.kind == .LITERAL g.node = cast(*Code_Literal) args[1].expression;
 
     g.output = output;
     g.module_name = "__web";
