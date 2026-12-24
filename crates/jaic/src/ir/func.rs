@@ -211,7 +211,7 @@ impl FuncOrigin {
 }
 
 /// Debug information of one procedure, for the native backend (`docs/targets/debug-info.md`).
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, jaic_codec::Codec)]
 pub struct FuncDebug {
     /// Procedure name as written (polymorph instances share it).
     pub name: String,
@@ -228,7 +228,7 @@ pub struct FuncDebug {
 }
 
 /// A lexical scope of a procedure.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, jaic_codec::Codec)]
 pub struct DebugScope {
     /// Enclosing scope (entry 0 is its own parent).
     pub parent: u32,
@@ -237,7 +237,7 @@ pub struct DebugScope {
 }
 
 /// A named local variable or parameter.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, jaic_codec::Codec)]
 pub struct DebugVar {
     pub name: String,
     /// Key into `Program::debug_types` (a `TypeId`).
@@ -254,7 +254,7 @@ pub struct DebugVar {
 }
 
 /// A global variable with debug information.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, jaic_codec::Codec)]
 pub struct DebugGlobal {
     pub global: GlobalId,
     pub name: String,
@@ -266,7 +266,7 @@ pub struct DebugGlobal {
 }
 
 /// Debug description of a Jai type, keyed by `TypeId` in `Program::debug_types`.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, jaic_codec::Codec)]
 pub struct DebugType {
     /// The type's name, as [`crate::types::Types::debug_name`] spells it; for a struct declared
     /// inside another, its own name, written into `scope`.
@@ -281,7 +281,7 @@ pub struct DebugType {
 }
 
 /// The shape of a [`DebugType`]. Types it refers to are `Program::debug_types` keys.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, jaic_codec::Codec)]
 pub enum DebugTypeKind {
     Void,
     Bool,
@@ -313,7 +313,7 @@ pub enum DebugTypeKind {
 }
 
 /// A member of a `DebugTypeKind::Struct`, at `offset` bytes.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, jaic_codec::Codec)]
 pub struct DebugField {
     pub name: String,
     pub ty: u32,
