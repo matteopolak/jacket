@@ -22,6 +22,8 @@ GENERATOR_DEFAULT_SYSTEM_INCLUDE_PATH :: "<default system include paths>";
 // them. `source_files` lists the headers. Options without source files produce output with no declarations,
 // which is not an error. `normalize_options` fills in the defaults that depend on the target, such as the
 // system include directories.
+//
+// A C function or function pointer declared with empty parentheses, as `int f();` is, is bound as taking no parameters.
 // Sources: [@gabrielmfern/forbear, build.jai:342], [@orangelightning219/jai-modules, assimp/generate.jai:31], [@lainlayer/xchatger, first.jai:26]
 Generate_Bindings_Options :: struct #type_info_none {
     os := TARGET_OS;
@@ -189,6 +191,8 @@ Generate_Bindings_Options :: struct #type_info_none {
     mimic_spacing_flags := Mimic_Spacing_Flags.ALL;
     get_func_args_for_printing: Get_Function_Arguments_For_Printing_Func = _default_get_func_args_for_printing;
     will_print_bindings: #type ();
+    // Called for each declaration before the output is written, to change it or to leave it out. A function-like macro or a
+    // macro that names a type comes as a `MACRO_DEFINITION` without an expression: it can only be left out.
     visitor: Declaration_Visitor;
     visitor_with_data: Declaration_Visitor_With_Data;
     visitor_data: *void;
@@ -217,19 +221,38 @@ Generate_Bindings_Options :: struct #type_info_none {
     // Writes a function-like macro as an `inline` procedure when its body gives the types of its parameters: a cast of
     // the parameter, a function or another such macro it is passed to, or a typed constant or such a macro's result it is
     // combined with. The result has the type the compiler gives a call, and a comparison is a `bool`. A macro whose types
-    // the body does not give is left out.
+    // the body does not give is left out. A comma expression runs each part and returns the last, and an assignment
+    // returns nothing. `log_unsupported` logs why a macro is left out.
     //
     // ```jai,only(linux, macos, windows) no_run
     // options: Generate_Bindings_Options;
     // options.bind_function_like_macros = true; // `#define MAJOR(v) ((unsigned) (v) >> 22)` is `MAJOR :: inline (v: u32) -> u32`
     // ```
     bind_function_like_macros := false;
+    // Writes a macro that is another name for a C type as a name for the Jai type.
+    //
+    // ```jai,only(linux, macos, windows) no_run
+    // options: Generate_Bindings_Options;
+    // options.bind_type_macros = true; // `Bool :: s32;` for `#define Bool int`
+    // ```
+    bind_type_macros := false;
     // The types of function-like macros whose body does not give them all, as Jai types. With `bind_function_like_macros`.
     function_like_macro_types: [..] Function_Like_Macro_Types;
     // A type written in place of a parameter type the body gives, as {inferred, written}: Xlib's macros cast the display
     // to `_XPrivDisplay`, and `.["_XPrivDisplay", "*Display"]` makes them take the `*Display` a program holds. The body
     // keeps the cast. With `bind_function_like_macros`.
     function_like_macro_parameter_types: [..][2] string;
+    // Writes the functions as members of structs, for a library whose functions a program looks up while it runs, as
+    // OpenGL's are. Each struct has a `bool` for each section of the headers it takes, to say whether the library has
+    // it, and a procedure pointer for each function in one. A section is `#ifndef NAME`, `#define NAME 1` and what
+    // follows until the `#endif`. A function outside the sections is a pointer too when the headers have a
+    // `PFN<NAME>PROC` type for it; the others are in every struct as foreign procedures, as every library has them.
+    //
+    // ```jai,only(linux, macos, windows) no_run
+    // options: Generate_Bindings_Options;
+    // array_add(*options.procedure_tables, .{ name = "GL_Core", sections = .["GL_VERSION_*", "GL_KHR_debug"] });
+    // ```
+    procedure_tables: [..] Procedure_Table;
     // The functions a header defines `static`, as `static inline` helpers, have no symbol in the library. With a prefix,
     // each is bound to a wrapper symbol named `<prefix><name>` instead, and `generate_static_wrappers` writes the C source
     // of the wrappers, to compile into the library. The two options after it complete a wrapper's declaration: the
@@ -273,6 +296,15 @@ Member_Overlay :: struct {
     member: string;
     type: string;
     over: string;
+}
+#scope_export
+
+// One struct of `procedure_tables`: its name, and the names of the sections it takes, in which a `*` stands for any text.
+// `!` before a name leaves the section out. Without a name to take, it takes all the others.
+#scope_module
+Procedure_Table :: struct {
+    name: string;
+    sections: [] string;
 }
 #scope_export
 

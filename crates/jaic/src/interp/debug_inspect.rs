@@ -176,9 +176,14 @@ impl Interp {
         match slot {
             Some(slot) => {
                 let off = *frame.offsets.get(slot.0 as usize)?;
+                let mut addr = self.program_addr(base + off);
+
+                if var.indirect {
+                    addr = self.read_ptr(addr)?;
+                }
 
                 Some(Place {
-                    addr: self.program_addr(base + off),
+                    addr,
                     ty,
                 })
             }

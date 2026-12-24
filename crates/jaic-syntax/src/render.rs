@@ -688,33 +688,24 @@ impl Renderer {
             let (start, end) = lines.line_range(line - 1).unwrap_or((0, 0));
             let source = &*printable(&label.text[start..end]);
             let first = label.start.clamp(start, end);
-            let width = label.text[first..label.end.clamp(first, end)]
-                .chars()
-                .count();
-            let width = width.clamp(1, (source.chars().count() + 1).saturating_sub(col).max(1));
+            let column = width::text(&source.chars().take(col - 1).collect::<String>());
+            let marked = width::text(&label.text[first..label.end.clamp(first, end)]);
+            let marked = marked.clamp(
+                1,
+                (width::text(source) + 1).saturating_sub(column + 1).max(1),
+            );
             // A note points at a declaration: show the line from there.
             let window = Window::new(
                 source,
-                (col - 1, col - 1 + width),
+                (column, column + marked),
                 severity == Tone::Note,
                 window::budget(terminal_width(), 4, true),
                 ASCII.ellipsis,
             );
-            let (from, to) = window.mark(col - 1, col - 1 + width);
+            let (from, to) = window.mark(column, column + marked);
 
             self.line(&format!("    {}", window.text));
-            let pad: String = window
-                .text
-                .chars()
-                .take(from)
-                .map(|c| {
-                    if c == '\t' {
-                        '\t'
-                    } else {
-                        ' '
-                    }
-                })
-                .collect();
+            let pad = width::padding(&window.text, from);
             let carets = self.paint.on(severity.color(), &"^".repeat(to - from));
 
             self.line(&format!("    {pad}{carets}"));
@@ -1092,19 +1083,8 @@ impl Renderer {
 
             for (a, b, label, primary) in marks {
                 let (a, b) = window.mark(a, b);
-                let pad: String = if self.plain {
-                    window
-                        .text
-                        .chars()
-                        .take(a)
-                        .map(|c| {
-                            if c == '\t' {
-                                '\t'
-                            } else {
-                                ' '
-                            }
-                        })
-                        .collect()
+                let pad = if self.plain {
+                    width::padding(&window.text, a)
                 } else {
                     " ".repeat(a)
                 };
@@ -1183,21 +1163,15 @@ impl Renderer {
     }
 }
 
-/// Characters `text` takes on screen (tabs as `TAB_WIDTH` spaces unless `plain`).
+/// Columns `text` takes on screen (tabs as `TAB_WIDTH` spaces unless `plain`).
 fn display_width(text: &str, plain: bool) -> usize {
-    if plain {
-        text.chars().count()
+    let tabs = if plain {
+        0
     } else {
-        text.chars()
-            .map(|c| {
-                if c == '\t' {
-                    TAB_WIDTH
-                } else {
-                    1
-                }
-            })
-            .sum()
-    }
+        text.matches('\t').count()
+    };
+
+    width::text(text) + tabs * (TAB_WIDTH - 1)
 }
 
 /// `text` with each control character but tab and line feed replaced by a picture of it (`␛` for
@@ -1268,6 +1242,9 @@ pub use links::{file_url, hyperlink, hyperlinks_with, set_hyperlinks, with_hyper
 mod fix_diff;
 mod links;
 mod terminal;
+mod width;
+#[rustfmt::skip]
+mod width_table;
 mod window;
 
 #[cfg(test)]

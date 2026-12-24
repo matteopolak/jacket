@@ -333,6 +333,9 @@ impl Compiler {
                 }
                 IdeWhat::Type(_) => IdeClass::Type,
                 IdeWhat::Module(_) => IdeClass::Module,
+                // A parameter or result name of a procedure without a body is kept as a
+                // member's, for named arguments, and is the variable it is with a body.
+                IdeWhat::Member(_) if ide.param_names.contains(&r.span) => IdeClass::Variable,
                 IdeWhat::Member(name) => match self.ty.types.kind(r.ty) {
                     TypeKind::Enum(en)
                         if self

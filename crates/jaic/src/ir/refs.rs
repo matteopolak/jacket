@@ -204,7 +204,15 @@ impl Func {
             }
 
             for var in &debug.vars {
-                (var.addr, var.arg, var.scope, var.line, var.col).hash(state);
+                (
+                    var.addr,
+                    var.arg,
+                    var.indirect,
+                    var.scope,
+                    var.line,
+                    var.col,
+                )
+                    .hash(state);
             }
         }
     }

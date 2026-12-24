@@ -222,3 +222,12 @@ shuffle_visits_each_entry_once_then_stops :: () {
     require(advance(*q, true));
     expect(current_track(*q) != last);
 } @test
+
+lrc_byte_order_mark_keeps_the_first_line :: () {
+    lyrics := parse_lyrics("\xEF\xBB\xBF[00:01]first\n[00:02]second\n");
+
+    defer free_lyrics(*lyrics);
+    require(lyrics.count == 2);
+    expect_equal(lyrics[0].text, "first");
+    expect_equal(lyrics[0].milliseconds, 1000);
+} @test

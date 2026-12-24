@@ -6917,6 +6917,8 @@ FT_HAS_COLOR :: inline (face: FT_Face) -> bool {
 }
 
 #scope_file
+#import "Math";
+
 #if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
     #assert(size_of(FT_MemoryRec_) == 16);
     #assert(align_of(FT_MemoryRec_) == 4);

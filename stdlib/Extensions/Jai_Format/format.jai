@@ -763,8 +763,14 @@ plan_lines :: (f: *Formatter) {
         e := enclosing[s];
         if e >= 0 && !is_punct(f, e, "{") continue;
 
+        // Notes on the statement's line belong to it, a block comment before one included.
         j := s + 1;
-        while f.tokens[j].kind == .NOTE && f.breaks[j] == 0 j += 1;
+        k := j;
+
+        while (f.tokens[k].kind == .NOTE || f.tokens[k].kind == .BLOCK_COMMENT) && f.breaks[k] == 0 {
+            if f.tokens[k].kind == .NOTE j = k + 1;
+            k += 1;
+        }
 
         t := f.tokens[j];
         if t.kind == .EOF || f.breaks[j] > 0 || f.verbatim[j] || trailing_comment(f, j) continue;

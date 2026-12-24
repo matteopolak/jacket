@@ -909,6 +909,22 @@ fn remove(ctx: &mut Ctx, project: &mut Project, name: &str) -> Result<()> {
         );
     }
 
+    let takers: Vec<String> = super::check::inherited(project)?
+        .into_iter()
+        .filter(|(_, taken)| taken == name)
+        .map(|(file, _)| file)
+        .collect();
+
+    if !takers.is_empty() {
+        return Err(DepError::new(format!(
+            "{name} stays while the workspace's packages take it: {}",
+            takers.join(", ")
+        ))
+        .note(format!(
+            "delete the `{name} = {{ workspace = true }}` line there, then remove it again"
+        )));
+    }
+
     if bindings::is(entry) {
         return bindings::remove(ctx, project, name);
     }

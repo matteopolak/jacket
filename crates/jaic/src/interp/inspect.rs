@@ -211,6 +211,7 @@ impl<M: Memory> ProgramTypes<'_, M> {
             DebugTypeKind::Struct {
                 fields,
                 union,
+                ..
             } => {
                 if ty.name == "string" {
                     Shape::String

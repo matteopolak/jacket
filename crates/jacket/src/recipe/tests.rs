@@ -7,6 +7,7 @@ use test_support::TempDir;
 
 use super::*;
 
+mod groups;
 mod no_build;
 
 const SMALL: &str = r#"
@@ -150,6 +151,18 @@ fn a_linked_library_gets_a_valid_name() {
     }
 }
 
+/// Where the shipped recipes' projects publish their releases: GitHub, or the site of a project whose repository mirrors
+/// it.
+const RELEASES: &[&str] = &[
+    "https://github.com/",
+    "https://www.sqlite.org/",
+    "https://downloads.xiph.org/",
+    "https://www.lua.org/",
+    "https://www.freedesktop.org/software/",
+    "https://raw.githubusercontent.com/",
+    "https://www.x.org/releases/",
+];
+
 #[test]
 fn the_shipped_recipes_resolve_every_tested_version_on_every_system() {
     for name in Recipe::shipped_names() {
@@ -164,17 +177,9 @@ fn the_shipped_recipes_resolve_every_tested_version_on_every_system() {
             for system in [System::Macos, System::Linux, System::Windows] {
                 let resolved = recipe.resolve(version, system).unwrap();
 
-                // The project's own releases: GitHub, or the site of a project whose repository mirrors it.
                 assert!(
-                    [
-                        "https://github.com/",
-                        "https://www.sqlite.org/",
-                        "https://downloads.xiph.org/",
-                        "https://www.lua.org/"
-                    ]
-                    .iter()
-                    .any(|site| resolved.url.starts_with(site)),
-                    "{}",
+                    RELEASES.iter().any(|site| resolved.url.starts_with(site)),
+                    "{name}: {}",
                     resolved.url
                 );
                 assert_eq!(resolved.sha256.as_ref().map(String::len), Some(64));
@@ -1160,6 +1165,7 @@ fn a_mistake_in_a_source_is_an_error_naming_it() {
     };
 
     source("more", "", "").unwrap();
+    source("more", "license", "notices = [\"more.h\"]\n").unwrap();
 
     for (key, _) in &keys {
         let error = source("more", key, "").unwrap_err();
@@ -1263,40 +1269,6 @@ fn the_shipped_recipes_find_the_libraries_they_need() {
         Ok((recipe, version))
     })
     .unwrap();
-}
-
-#[test]
-fn a_mistake_in_a_group_is_an_error_naming_it() {
-    let with = |lines: &str| parse(&SMALL.replace("[build]", &format!("{lines}\n[build]")));
-    let good = "[[bindings.groups]]\nname = \"calls\"\nwithout = \"No_Calls\"\nfunctions = true\n";
-
-    with(good).unwrap();
-
-    for (lines, says) in [
-        (good.replace("\"calls\"", "\"module\""), "`module` in"),
-        (good.replace("\"calls\"", "\"../up\""), "`../up` in"),
-        (good.replace("\"No_Calls\"", "\"../Up\""), "needs `without`"),
-        (
-            good.replace("without = \"No_Calls\"\n", ""),
-            "needs `without`",
-        ),
-        (
-            good.replace("functions = true\n", ""),
-            "`calls` selects nothing",
-        ),
-        (
-            format!("{good}{}", good.replace("\"calls\"", "\"more\"")),
-            "`calls` and `more` share",
-        ),
-        (
-            format!("exported = \"A :: 1;\"\n{good}"),
-            "`exported` does not work",
-        ),
-    ] {
-        let error = with(&lines).unwrap_err();
-
-        assert!(error.contains(says), "{lines}: {error}");
-    }
 }
 
 #[test]

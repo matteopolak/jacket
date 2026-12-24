@@ -96,6 +96,28 @@ impl Compiler {
     }
 }
 
+/// The result of the comparison `op` on operands that order as `o`; `None` for another operator.
+fn comparison(op: BinOp, o: std::cmp::Ordering) -> Option<Value> {
+    use std::cmp::Ordering::{Equal, Greater, Less};
+    Some(Value::Bool(match op {
+        BinOp::Eq => o == Equal,
+        BinOp::Ne => o != Equal,
+        BinOp::Lt => o == Less,
+        BinOp::Le => o != Greater,
+        BinOp::Gt => o == Greater,
+        BinOp::Ge => o != Less,
+        _ => return None,
+    }))
+}
+
+/// A numeric constant rounded to `float32`; an integer rounds once, not by way of `float64`.
+fn single_num(value: &Value) -> f64 {
+    match value {
+        Value::Int(i) => f64::from(*i as f32),
+        other => f64::from(num(other) as f32),
+    }
+}
+
 /// The error for a constant division whose divisor is zero, pointing at the divisor.
 fn division_by_zero(divisor: Span) -> Diagnostic {
     Diagnostic::new(
@@ -152,6 +174,86 @@ impl Compiler {
             }
             _ => lt,
         }
+    }
+
+    /// Folds arithmetic or a comparison on two numbers of which one is a float.
+    fn fold_float(
+        &self,
+        node: Binary<'_>,
+        (lt, lv, lu): (TypeId, &Value, bool),
+        (rt, rv, ru): (TypeId, &Value, bool),
+        ty: TypeId,
+        untyped: bool,
+        span: Span,
+    ) -> Result<Option<Value>> {
+        let op = node.op;
+        let mut precision = crate::lexer::FloatLiteralPrecision {
+            defaults_to_float64: !matches!(lv, Value::Float(..)) && !matches!(rv, Value::Float(..)),
+            ..Default::default()
+        };
+
+        for value in [lv, rv] {
+            if let Value::Float(_, p) = value {
+                precision.defaults_to_float64 |= p.defaults_to_float64;
+                precision.requires_float64 |= p.requires_float64;
+                precision.requires_float64_due_to_significant_digits |=
+                    p.requires_float64_due_to_significant_digits;
+            }
+        }
+
+        if self.ty.types.repr(ty) == TypeId::F32 && !untyped && precision.requires_float64 {
+            return err(
+                Code::BinaryFloatingLiteral,
+                span,
+                "this floating literal requires float64 precision (use an explicit cast to round it)",
+            );
+        }
+
+        // Variables of type `float32` round every operand and result to it, and so does
+        // the folded constant.
+        let is_f32 = |t: TypeId| self.ty.types.repr(t) == TypeId::F32;
+        let typed_float = [(lt, lu), (rt, ru)]
+            .into_iter()
+            .find(|&(t, untyped)| !untyped && self.ty.types.is_float(t));
+        let single = !untyped
+            && if self.ty.types.is_float(ty) {
+                is_f32(ty)
+            } else {
+                typed_float.map_or(!precision.requires_float64, |(t, _)| is_f32(t))
+            };
+        let operand = |value: &Value, ty: TypeId, untyped: bool| {
+            if single || (!untyped && is_f32(ty)) {
+                single_num(value)
+            } else {
+                num(value)
+            }
+        };
+        let a = operand(lv, lt, lu);
+        let b = operand(rv, rt, ru);
+        let float = |value: f64| {
+            let mut p = precision;
+
+            if single {
+                return Value::Float(f64::from(value as f32), p);
+            }
+
+            p.requires_float64 |= crate::lexer::has_big_float32_exponent(value);
+            Value::Float(value, p)
+        };
+
+        Ok(match op {
+            BinOp::Add => Some(float(a + b)),
+            BinOp::Sub => Some(float(a - b)),
+            BinOp::Mul => Some(float(a * b)),
+            BinOp::Div => {
+                if b == 0.0 {
+                    return Err(Box::new(division_by_zero(node.b.span)));
+                }
+
+                Some(float(a / b))
+            }
+            _ => a.partial_cmp(&b).and_then(|o| comparison(op, o)),
+        })
     }
 
     pub(in crate::sema) fn fold_binary(
@@ -212,18 +314,7 @@ impl Compiler {
         } else {
             ty
         };
-        let cmp = |o: std::cmp::Ordering| -> Option<Value> {
-            use std::cmp::Ordering::{Equal, Greater, Less};
-            Some(Value::Bool(match op {
-                BinOp::Eq => o == Equal,
-                BinOp::Ne => o != Equal,
-                BinOp::Lt => o == Less,
-                BinOp::Le => o != Greater,
-                BinOp::Gt => o == Greater,
-                BinOp::Ge => o != Less,
-                _ => return None,
-            }))
-        };
+        let cmp = |o| comparison(op, o);
         let result = match (lv, rv) {
             (Value::Int(a), Value::Int(b)) if !self.ty.types.is_float(ty) => {
                 let in_type = |v: i128, operand: &Operand| match self.ty.types.int_info(ty) {
@@ -295,51 +386,7 @@ impl Compiler {
                 }
             }
             (Value::Int(_) | Value::Float(..), Value::Int(_) | Value::Float(..)) => {
-                let mut precision = crate::lexer::FloatLiteralPrecision {
-                    defaults_to_float64: !matches!(lv, Value::Float(..))
-                        && !matches!(rv, Value::Float(..)),
-                    ..Default::default()
-                };
-
-                for value in [lv, rv] {
-                    if let Value::Float(_, p) = value {
-                        precision.defaults_to_float64 |= p.defaults_to_float64;
-                        precision.requires_float64 |= p.requires_float64;
-                        precision.requires_float64_due_to_significant_digits |=
-                            p.requires_float64_due_to_significant_digits;
-                    }
-                }
-
-                if self.ty.types.repr(ty) == TypeId::F32 && !untyped && precision.requires_float64 {
-                    return err(
-                        Code::BinaryFloatingLiteral,
-                        span,
-                        "this floating literal requires float64 precision (use an explicit cast to round it)",
-                    );
-                }
-
-                let a = num(lv);
-                let b = num(rv);
-                let float = |value| {
-                    let mut p = precision;
-
-                    p.requires_float64 |= crate::lexer::has_big_float32_exponent(value);
-                    Value::Float(value, p)
-                };
-
-                match op {
-                    BinOp::Add => Some(float(a + b)),
-                    BinOp::Sub => Some(float(a - b)),
-                    BinOp::Mul => Some(float(a * b)),
-                    BinOp::Div => {
-                        if b == 0.0 {
-                            return Err(Box::new(division_by_zero(node.b.span)));
-                        }
-
-                        Some(float(a / b))
-                    }
-                    _ => a.partial_cmp(&b).and_then(cmp),
-                }
+                self.fold_float(node, (*lt, lv, *lu), (*rt, rv, *ru), ty, untyped, span)?
             }
             (Value::Bool(a), Value::Bool(b)) => match op {
                 BinOp::Eq => Some(Value::Bool(a == b)),

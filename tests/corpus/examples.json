@@ -298,7 +298,7 @@
       "title": "HTTP server and client",
       "summary": "A notes API served and tested with Extensions/Http (native only: needs sockets).",
       "stdout_contains": [
-        "7 tests, 40 checks, all passed"
+        "7 passed, 0 failed, 0 skipped"
       ]
     },
     {
@@ -434,6 +434,24 @@
       "main": "main.jai",
       "title": "gRPC inventory service",
       "summary": "A Protobuf schema imported at compile time, unary and streaming calls over TLS, and a command line client (native only: needs Io fibers).",
+      "mode": "check",
+      "stdout_contains": []
+    },
+    {
+      "id": "chess",
+      "directory": "examples/chess",
+      "main": "main.jai",
+      "title": "Chess",
+      "summary": "Chess against the computer in a terminal: all the rules, and an alpha-beta opponent that searches on several threads (native only: starts threads).",
+      "mode": "check",
+      "stdout_contains": []
+    },
+    {
+      "id": "gltf-render",
+      "directory": "examples/gltf-render",
+      "main": "main.jai",
+      "title": "glTF renderer",
+      "summary": "Draws a glTF model into a PNG on the processor, with a depth buffer and perspective-correct textures (native only: reads and writes files).",
       "mode": "check",
       "stdout_contains": []
     },

@@ -352,7 +352,11 @@ impl<'a, 'f> Cx<'a, 'f> {
                     self.b.ins().stack_store(types::I64, value, id, 0);
                 }
 
-                self.homes.push(Some(Home::Slot(id)));
+                self.homes.push(Some(if var.indirect {
+                    Home::Pointer(id)
+                } else {
+                    Home::Slot(id)
+                }));
 
                 continue;
             }

@@ -71,7 +71,7 @@ The header is `❯ name` with what matters after it, such as the target and jaic
 ✓ created hello
 ```
 
-A build program can write several programs. `jacket run` then runs none of them and lists the command for each. `jacket run --bin NAME` picks one by its file name, without `.exe` or `.wasm`; two programs with one name are named by their paths.
+A build program can write several programs. `jacket run` then runs none of them and lists the command for each. `jacket run --bin NAME` picks one by its file name, without `.exe` or `.wasm`; two programs with one name are named by their paths. `-interp` asks the same, and interprets the one picked.
 
 `jacket run` prints the build, a `running <path>` row and then your program's output. `jacket test` prints a row as each test finishes, then a verdict and the failures, each with a line saying how to rerun it:
 

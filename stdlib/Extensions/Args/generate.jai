@@ -43,6 +43,7 @@ Field :: struct {
 
 Analysis :: struct {
     type_name: string;
+    declared: Source_Code_Location; // of the struct, where complaints are reported
     ok := true;
     quiet: bool;
     fields: [..] Field;
@@ -57,7 +58,7 @@ complain :: (analysis: *Analysis, field: string, message: string) {
     analysis.ok = false;
     if analysis.quiet return;
     where := ifx field.count then tprint("%.%", analysis.type_name, field) else analysis.type_name;
-    compiler_report(tprint("Args: %: %", where, message));
+    compiler_report(tprint("Args: %: %", where, message), analysis.declared);
 }
 
 has_note :: (member: *Type_Info_Struct_Member, note: string) -> bool {
@@ -238,6 +239,7 @@ analyze :: (T: Type, has_version: bool, quiet: bool) -> Analysis { // jailint: a
     struct_info := cast(*Type_Info_Struct) type_info(T);
 
     analysis.type_name = struct_info.name;
+    analysis.declared = compiler_get_struct_location(get_current_workspace(), struct_info);
 
     for *member: struct_info.members {
         if member.flags & .CONSTANT continue;

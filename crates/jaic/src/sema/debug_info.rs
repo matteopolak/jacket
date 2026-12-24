@@ -9,8 +9,9 @@ use super::lower::FnCtx;
 use super::scope::{EntityKind, ScopeId, ScopeKind};
 use super::{Compiler, ProcId};
 use crate::intern::Sym;
-use crate::ir::{self, DebugField, DebugType, DebugTypeKind};
+use crate::ir::{self, DebugField, DebugTagValue, DebugTags, DebugType, DebugTypeKind};
 use crate::lang_items::PreludeType;
+use crate::sema::value::Value;
 use crate::source::Span;
 use crate::types::{ArrayKind, LayoutState, StructId, TypeId, TypeKind};
 
@@ -99,6 +100,32 @@ impl Compiler {
         parent
     }
 
+    /// The debug scope of a local declared now in `scope`: a block nested in the current one,
+    /// which the rest of `scope` then belongs to, so a debugger shows the local only from here
+    /// on. Declarations with no statement between them share one.
+    fn debug_local_scope(&self, f: &mut FnCtx, scope: ScopeId, line: u32, col: u32) -> u32 {
+        let parent = self.debug_scope(f, scope, line, col);
+
+        if f.debug_opened == Some((scope, parent)) {
+            return parent;
+        }
+
+        let Some(debug) = f.b.func.debug.as_mut() else {
+            return parent;
+        };
+
+        debug.scopes.push(ir::DebugScope {
+            parent,
+            line,
+            col,
+        });
+        let opened = debug.scopes.len() as u32 - 1;
+
+        f.debug_scopes.insert(scope, opened);
+        f.debug_opened = Some((scope, opened));
+        opened
+    }
+
     /// Record a named local variable (or parameter, `arg` > 0) living at `addr`.
     pub(super) fn debug_var(
         &self,
@@ -117,7 +144,7 @@ impl Compiler {
         let scope = if arg > 0 {
             0
         } else {
-            self.debug_scope(f, scope, line, col)
+            self.debug_local_scope(f, scope, line, col)
         };
 
         if let Some(debug) = f.b.func.debug.as_mut() {
@@ -126,10 +153,52 @@ impl Compiler {
                 ty: ty.0,
                 addr,
                 arg,
+                indirect: false,
                 scope,
                 line,
                 col,
             });
+        }
+    }
+
+    /// The variable `context` of a procedure that takes one. It is the running context, so a
+    /// `push_context` block shows the context it pushed. Call it once the body is lowered.
+    pub(super) fn debug_context(&self, f: &mut FnCtx, span: Span) {
+        let Some((addr, indirect)) = f.context_home() else {
+            return;
+        };
+
+        if let Some(debug) = f.b.func.debug.as_mut() {
+            let (line, col) = self.src.sources.get(span.file).line_col(span.start);
+
+            debug.vars.push(ir::DebugVar {
+                name: "context".into(),
+                ty: ir::DebugVar::CONTEXT_TYPE,
+                addr,
+                arg: 0,
+                indirect,
+                scope: 0,
+                line,
+                col,
+            });
+        }
+    }
+
+    /// Gives each `context` variable the program's `Context`. A procedure is lowered before the
+    /// `Context` may be complete, and asking for it then would fix its members too early.
+    fn type_debug_contexts(&mut self) {
+        let Some(context) = self.ty.context_type else {
+            return;
+        };
+
+        for func in self.out.program.funcs.iter_mut().flatten() {
+            if let Some(debug) = func.debug.as_deref_mut() {
+                for var in &mut debug.vars {
+                    if var.ty == ir::DebugVar::CONTEXT_TYPE {
+                        var.ty = context.0;
+                    }
+                }
+            }
         }
     }
 
@@ -193,6 +262,7 @@ impl Compiler {
     /// Describe the types of the variables of the functions marked in `live` (all of them when
     /// `None`) and of every global (idempotent).
     pub(super) fn collect_debug_types_of(&mut self, live: Option<&[bool]>) {
+        self.type_debug_contexts();
         let mut pending: Vec<u32> = Vec::new();
 
         for (i, func) in self.out.program.funcs.iter().enumerate() {
@@ -201,7 +271,13 @@ impl Compiler {
             }
 
             if let Some(debug) = func.as_ref().and_then(|f| f.debug.as_ref()) {
-                pending.extend(debug.vars.iter().map(|v| v.ty));
+                pending.extend(
+                    debug
+                        .vars
+                        .iter()
+                        .map(|v| v.ty)
+                        .filter(|&ty| ty != ir::DebugVar::CONTEXT_TYPE),
+                );
                 pending.extend(debug.result);
             }
         }
@@ -228,10 +304,18 @@ impl Compiler {
             let ty = self.describe_debug_type(key);
 
             if let DebugTypeKind::Struct {
-                fields, ..
+                fields,
+                tags,
+                ..
             } = &ty.kind
             {
                 pending.extend(fields.iter().map(|f| f.ty));
+                pending.extend(tags.iter().flat_map(|t| &t.cases).filter_map(|(value, _)| {
+                    match value {
+                        DebugTagValue::Type(key) => Some(*key),
+                        DebugTagValue::Int(_) => None,
+                    }
+                }));
             }
 
             pending.extend(ty.scope);
@@ -345,6 +429,7 @@ impl Compiler {
                 DebugTypeKind::Struct {
                     fields,
                     union: false,
+                    tags: None,
                 }
             }
             TypeKind::Array {
@@ -366,6 +451,7 @@ impl Compiler {
                         .map(|(n, t, offset)| field(n.as_str(), t.0, offset))
                         .collect(),
                     union: false,
+                    tags: None,
                 }
             }
             TypeKind::Struct(s) => {
@@ -380,10 +466,12 @@ impl Compiler {
                     // A member of a struct in a union is not at the start, which only the
                     // description of a struct can say.
                     let union = info.is_union && fields.iter().all(|f| f.offset == 0);
+                    let tags = self.debug_tags(s, &fields);
 
                     DebugTypeKind::Struct {
                         fields,
                         union,
+                        tags,
                     }
                 } else {
                     DebugTypeKind::Void
@@ -432,6 +520,38 @@ impl Compiler {
         }
     }
 
+    /// The tags of the tagged union `s`, whose members a debugger lists as `members`. `None`
+    /// for another struct, and for tags that do not evaluate: type info reports those.
+    fn debug_tags(&mut self, s: StructId, members: &[DebugField]) -> Option<Box<DebugTags>> {
+        let fields = self.ty.types.struct_info(s).fields.clone();
+        let (flat, bindings) = self.tagged_union_members(s, &fields, Span::NONE).ok()?;
+        let place = |name: Sym| {
+            let at = members.iter().position(|f| &*f.name == name.as_str())?;
+
+            Some(at as u32)
+        };
+        let tag = place(flat.first()?.name?)?;
+        let cases: Vec<(DebugTagValue, u32)> = bindings
+            .into_iter()
+            .filter_map(|(value, member)| {
+                let value = match value {
+                    Value::Int(v) => DebugTagValue::Int(v as i64),
+                    Value::Type(t) => DebugTagValue::Type(t.0),
+                    _ => return None,
+                };
+
+                Some((value, place(flat[member].name?)?))
+            })
+            .collect();
+
+        (!cases.is_empty()).then(|| {
+            Box::new(DebugTags {
+                tag,
+                cases,
+            })
+        })
+    }
+
     /// The members a debugger lists for the struct at `offset` in the described type. One with
     /// no name (an anonymous struct or union, or `using Some_Type;`) is its own members.
     fn debug_members(&self, s: StructId, offset: u64, out: &mut Vec<DebugField>) {
@@ -439,7 +559,10 @@ impl Compiler {
             let at = offset + member.offset;
 
             match member.name {
-                Some(name) => out.push(field(name.as_str(), member.ty.0, at)),
+                Some(name) => out.push(DebugField {
+                    using: member.using,
+                    ..field(name.as_str(), member.ty.0, at)
+                }),
                 None => {
                     if let TypeKind::Struct(inner) = self.ty.types.kind(member.ty) {
                         self.debug_members(*inner, at, out);
@@ -455,5 +578,6 @@ fn field(name: &str, ty: u32, offset: u64) -> DebugField {
         name: name.into(),
         ty,
         offset,
+        using: false,
     }
 }

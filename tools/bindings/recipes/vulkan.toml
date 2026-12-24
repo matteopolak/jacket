@@ -1,0 +1,39 @@
+# Vulkan, from Khronos's headers and the system's loader. docs/tools/recipes.md describes the format.
+description = "Khronos's GPU API, by the system's Vulkan loader"
+module = "Vulkan"
+default = "1.4.372"
+systems = ["macos", "linux", "windows"]
+
+[source]
+repository = "https://github.com/KhronosGroup/Vulkan-Headers"
+tag = "v{version}"
+url = "https://github.com/KhronosGroup/Vulkan-Headers/archive/refs/tags/{tag}.tar.gz"
+root = "Vulkan-Headers-{version}"
+license = ["LICENSE.md", "LICENSES/Apache-2.0.txt", "LICENSES/MIT.txt"]
+
+# Tested versions and the sha256 of their source archives.
+[versions]
+"1.3.275" = "7161da645dbd33fd4ea61eec08e0d77389a640010acbf4afc00234f84df9b314"
+"1.4.309" = "437925ada160d86ed763d29dcb9318c1bb0d024d7deaf77bc7c170b8eb6b6f10"
+"1.4.341" = "8876aad926b2e72bdefddc34885472d5332e2d20aa3ed57313466f0bc982cf3f"
+"1.4.372" = "836b7b577972bbc7b263a0f42471dae3763f73b1c9936c07995abf53daaaa182"
+
+[bindings]
+headers = ["include/vulkan/vulkan.h"]
+includes = ["include"]
+library = "vulkan"
+system-library = "vulkan"
+
+# What `VK_NO_PROTOTYPES` leaves out in C, for a program that loads each procedure itself.
+[[bindings.groups]]
+name = "prototypes"
+without = "No_Prototypes"
+functions = true
+
+[bindings.windows]
+imports = ["Windows"]
+defines = ["VK_USE_PLATFORM_WIN32_KHR"]
+
+[bindings.system-headers]
+file = "system.h"
+names = ["stddef.h", "stdint.h", "windows.h"]

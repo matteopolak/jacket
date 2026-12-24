@@ -33,8 +33,18 @@ main :: () {
     memset(child, 0, 32);
     D.this_allocation_does_not_propagate_leak_ownership(parent);
     report = D.make_leak_report(options);
-    B.assert(report.sorted_summaries.count == 2);
-    B.assert(report.sorted_summaries[0].bytes == 32 && report.sorted_summaries[1].bytes == 16);
+    // A release build records no stack traces, so both leaks share one summary there.
+    traced := context.stack_trace != null;
+    leaked, bytes: s64;
+
+    for report.sorted_summaries {
+        leaked += it.count;
+        bytes += it.bytes;
+    }
+
+    B.assert(report.sorted_summaries.count == (ifx traced then 2 else 1) && leaked == 2 && bytes == 48);
+    if traced B.assert(report.sorted_summaries[0].bytes == 32 && report.sorted_summaries[1].bytes == 16);
+
     D.deinit(*report);
     D.free(parent);
     D.free(child);

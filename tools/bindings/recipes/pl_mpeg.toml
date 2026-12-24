@@ -1,0 +1,36 @@
+# pl_mpeg, a single-header MPEG-1 decoder. docs/tools/recipes.md describes the format.
+description = "MPEG-1 video and MP2 audio decoder"
+module = "Pl_Mpeg"
+systems = ["macos", "linux", "windows", "wasm"]
+default = "2025.12.30-c871f2be"
+
+[source]
+repository = "https://github.com/phoboslab/pl_mpeg"
+# The licence is the comment at the top of the header.
+notices = ["pl_mpeg.h"]
+
+# The project makes no releases, so a version is a commit, named by its date.
+[versions."2025.12.30-c871f2be"]
+commit = "c871f2be022ece7ef4f64230b4fb8e1fb9eb6023"
+sha256 = "7caee5a96118afde256146556f3f207b41d85b8c4f55fa5fb6b4759b06470fd1"
+url = "https://github.com/phoboslab/pl_mpeg/archive/c871f2be022ece7ef4f64230b4fb8e1fb9eb6023.tar.gz"
+root = "pl_mpeg-c871f2be022ece7ef4f64230b4fb8e1fb9eb6023"
+
+[bindings]
+headers = ["pl_mpeg.h"]
+# The header leaves its C library includes to the file that includes it.
+forced-includes = ["stddef.h", "stdint.h", "stdio.h"]
+library = "libpl_mpeg"
+# C's stream type; only pointers to it cross the API.
+preamble = "FILE :: struct {}"
+
+[build]
+exports = ["plm_"]
+units = ["@recipe/pl_mpeg.c"]
+
+# WebAssembly here has no files.
+[bindings.wasm]
+defines = ["PLM_NO_STDIO"]
+
+[build.wasm]
+defines = ["PLM_NO_STDIO"]

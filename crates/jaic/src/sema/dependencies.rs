@@ -198,6 +198,20 @@ impl Compiler {
                         .interp
                         .resume_for_compiler(&self.out.program, continuation);
                 }
+                CompileCall::NeedsCodeExport {
+                    code,
+                    continuation,
+                } => {
+                    // Without nodes to give, the call that resumes takes the plain ones.
+                    let nodes = self.export_code_typed(code);
+
+                    self.ct.interp.code_export = Some(nodes);
+
+                    call = self
+                        .ct
+                        .interp
+                        .resume_for_compiler(&self.out.program, continuation);
+                }
                 CompileCall::NeedsSpecialization {
                     site,
                     args,

@@ -51,5 +51,8 @@ run :: (file: string, text: string) {
 
     for request.pins add_pin(it[0], it[1]);
 
+    // The macros that name types are part of every library's declarations.
+    request.module.type_macros = true;
+
     generate_module(*request.module, request.group, request.output, request.header, request.wrappers, request.clang_arguments, request.system_include_paths, request.inline_definitions);
 }

@@ -383,7 +383,7 @@ reader_of :: (file: *Io_File) -> Reader {
 // });
 // ```
 reader_of :: (stream: Tcp_Stream) -> Reader {
-    return .{ cast(*void) stream.handle.fd, tcp_read_proc, tcp_close_proc, tcp_wait_proc };
+    return .{ tcp_data(stream), tcp_read_proc, tcp_close_proc, tcp_wait_proc };
 }
 
 // One end of a pipe from [make_pipe] as a [Reader]. The reader points at the pipe end, which must
@@ -439,7 +439,7 @@ writer_of :: (file: *Io_File) -> Writer {
 // }
 // ```
 writer_of :: (stream: Tcp_Stream) -> Writer {
-    return .{ cast(*void) stream.handle.fd, tcp_write_proc, tcp_close_proc };
+    return .{ tcp_data(stream), tcp_write_proc, tcp_close_proc };
 }
 
 // One end of a pipe from `make_pipe` as a `Writer`. The writer points at the pipe end, which must outlive it.
@@ -476,10 +476,23 @@ file_close_proc :: (data: *void, now: bool) -> Io_Error {
     return close(cast(*Io_File) data, now);
 }
 
+// A socket's reader and writer carry its number (32 bits on every system) and above it the
+// generation, so they are closed when the socket is. The low half is all ones for -1, a stream
+// that was never opened.
+tcp_data :: (stream: Tcp_Stream) -> *void {
+    generation := cast(u64) stream.handle.generation;
+    number := cast,trunc(u32) stream.handle.fd;
+
+    return cast(*void) (generation << 32 | number);
+}
+
 tcp_of :: (data: *void) -> Tcp_Stream {
     stream: Tcp_Stream;
+    bits := cast(u64) data;
 
-    stream.handle = .{ cast(s64) data, .SOCKET };
+    number := bits & 0xffff_ffff;
+
+    stream.handle = .{ ifx number == 0xffff_ffff then -1 else cast(s64) number, .SOCKET, cast(u32) (bits >> 32) };
 
     return stream;
 }

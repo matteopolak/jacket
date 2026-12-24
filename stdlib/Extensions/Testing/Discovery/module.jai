@@ -1,6 +1,6 @@
 // The metaprogram plugin behind `jacket test`: `jaic tests.jai +Extensions/Testing/Discovery`.
 // It collects the program's procedures with a `@test` or `@bench` note, then adds a table of
-// the tests and an entry point, `__jacket_test_main`, that runs them (Testing's `run_tests`).
+// the tests and an entry point, `__jacket_test_main`, that runs them (Testing's `run_registered_tests`).
 // The program's own `main`, if it has one, stays as it is and does not run.
 //
 // Its option `list` is for a program that is only listed (`jacket test --list`): the
@@ -390,7 +390,7 @@ registry_source :: (discovery: *Discovery) -> string {
         }
     }
 
-    append(*registry, "__jacket_tests :: __jacket_testing.Test_Case.[\n");
+    append(*registry, "__jacket_tests :: __jacket_testing.Registered_Test.[\n");
 
     for discovery.found {
         if it.kind != "test" continue;
@@ -419,7 +419,7 @@ registry_source :: (discovery: *Discovery) -> string {
     }
 
     append(*registry, "];\n#scope_export\n");
-    print_to_builder(*registry, "% :: () { __jacket_testing.run_tests(__jacket_tests, __jacket_benches); }\n", ENTRY_POINT);
+    print_to_builder(*registry, "% :: () { __jacket_testing.run_registered_tests(__jacket_tests, __jacket_benches); }\n", ENTRY_POINT);
 
     return builder_to_string(*registry);
 }

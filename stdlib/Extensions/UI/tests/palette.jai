@@ -24,6 +24,57 @@
         ];
     }
 
+    Notes :: struct {
+        edit: Text_Edit;
+    }
+
+    closing_the_palette_gives_the_focus_back :: () {
+        app: Notes;
+        ran: Ran;
+        commands := palette_commands(*ran);
+        ui := headless(.{ width = 800, height = 600 });
+
+        defer free(*app.edit);
+        defer free(*ui);
+        mount(*ui, *app, (app: *Notes) {
+            for column() text_editor(*app.edit);
+        });
+        frame(*ui);
+        click(*ui, find_role(*ui, .TEXT_EDITOR));
+        frame(*ui);
+
+        for key: Key_Code.[.ESCAPE, .ENTER] {
+            command_palette(*ui, commands);
+            frame(*ui);
+            send_key(*ui, key);
+            frame(*ui);
+            frame(*ui);
+            send_text(*ui, "x");
+            frame(*ui);
+        }
+
+        expect_equal(contents(*app.edit), "xx");
+    } @test
+
+    the_line_highlighted_on_opening_is_in_view :: () {
+        commands: [30] Palette_Command;
+
+        for *commands it.label = tprint("Command %", it_index);
+
+        ui := headless(.{ width = 800, height = 600 });
+
+        defer free(*ui);
+        frame(*ui);
+        command_palette(*ui, commands, .{ selected = 20 });
+        frame(*ui);
+        frame(*ui);
+
+        chosen := find_label(*ui, "Command 20");
+
+        require(chosen != null);
+        expect_equal(chosen.value, "selected");
+    } @test
+
     typing_narrows_the_list_and_enter_runs :: () {
         ui := headless(.{ width = 800, height = 600 });
 

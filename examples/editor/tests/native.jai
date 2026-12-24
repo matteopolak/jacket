@@ -92,3 +92,104 @@ save_as_only_changes_identity_after_success :: (t: *Test) {
     expect(old_ok);
     expect_equal(old, "original");
 } @test
+
+// An editor on a file of its own, with that file open and changed in the editor.
+changed_file :: (t: *Test, ui: *UI_State, ed: *Editor) -> string {
+    path := tprint("%/note.txt", temp_dir(t));
+
+    expect(write_entire_file(path, "one\n"));
+    state_only(ui, ed);
+    doc := open_document(ed, path);
+
+    insert_text(*doc.edit, "mine ");
+    sync_doc(doc);
+
+    return path;
+}
+
+closing_with_unsaved_changes_asks_first :: (t: *Test) {
+    ui := headless();
+    ed: Editor;
+
+    defer {
+        free(*ui);
+        close_editor(*ed);
+    }
+
+    path := changed_file(t, *ui, *ed);
+
+    expect(!may_close_window(*ed));
+    expect_equal(peek(ed.question), Question.CLOSE_UNSAVED);
+    expect(!ui.quit);
+
+    save_all_and_close(*ed);
+    expect_equal(file_text(path), "mine one\n");
+    expect(ui.quit);
+    expect(may_close_window(*ed));
+} @test
+
+discarding_closes_and_leaves_the_file :: (t: *Test) {
+    ui := headless();
+    ed: Editor;
+
+    defer {
+        free(*ui);
+        close_editor(*ed);
+    }
+
+    path := changed_file(t, *ui, *ed);
+
+    discard_and_close(*ed);
+    expect_equal(file_text(path), "one\n");
+    expect(ui.quit);
+} @test
+
+saving_over_an_outside_change_asks_first :: (t: *Test) {
+    ui := headless();
+    ed: Editor;
+
+    defer {
+        free(*ui);
+        close_editor(*ed);
+    }
+
+    path := changed_file(t, *ui, *ed);
+
+    expect(write_entire_file(path, "theirs\n"));
+
+    expect(!save_document(*ed));
+    expect_equal(peek(ed.question), Question.SAVE_OVER);
+    expect_equal(file_text(path), "theirs\n");
+
+    // Saving everything on the way out asks too.
+    save_all_and_close(*ed);
+    expect_equal(peek(ed.question), Question.SAVE_OVER);
+    expect(!ui.quit);
+
+    answer_save_over(*ed, true);
+    expect_equal(file_text(path), "mine one\n");
+
+    // What was written is what the file is expected to hold.
+    insert_text(*active_document(*ed).edit, "again ");
+    expect(save_document(*ed));
+} @test
+
+reloading_takes_the_text_on_disk :: (t: *Test) {
+    ui := headless();
+    ed: Editor;
+
+    defer {
+        free(*ui);
+        close_editor(*ed);
+    }
+
+    path := changed_file(t, *ui, *ed);
+
+    expect(write_entire_file(path, "theirs\n"));
+    expect(!save_document(*ed));
+
+    answer_save_over(*ed, false);
+    expect_equal(contents(*active_document(*ed).edit), "theirs\n");
+    expect(!is_dirty(active_document(*ed)));
+    expect_equal(file_text(path), "theirs\n");
+} @test

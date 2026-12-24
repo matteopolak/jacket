@@ -31,8 +31,11 @@ flame_uses_real_offsets_and_depth :: () {
     expect_equal(boxes[2].depth, 1);
     expect(boxes[1].x > 0.199 && boxes[1].x < 0.201);
     expect(boxes[1].width > 0.299 && boxes[1].width < 0.301);
-    expect_equal(frame_height(*trace, 0), 1.0);
-    expect_equal(frame_height(*trace, 1), 0.0);
+    heights := frame_heights(*trace);
+
+    defer array_free(heights);
+    expect_equal(heights[0], 1.0);
+    expect_equal(heights[1], 0.0);
     empty := flame_layout(*trace.frames[1]);
 
     defer array_free(empty);
@@ -86,4 +89,20 @@ search_sort_and_empty_comparison :: () {
     defer array_free(empty);
     expect_equal(empty.count, 2);
     for empty expect_equal(it.calls, 0);
+} @test
+
+// The timeline asks for every bar at once: scanning all frames once per bar is too slow here.
+frame_heights_of_a_long_trace_take_one_pass :: () {
+    trace: Trace.Trace;
+
+    defer Trace.free_trace(*trace);
+
+    for 1..200000 array_add(*trace.frames, Trace.Frame.{ duration = cast(u64) it });
+
+    heights := frame_heights(*trace);
+
+    defer array_free(heights);
+    require(heights.count == 200000);
+    expect_equal(heights[199999], 1.0);
+    expect_equal(heights[99999], 0.5);
 } @test

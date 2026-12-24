@@ -1,4 +1,4 @@
-// The patterns of `--glob`. `*` matches any run of characters except `/`, `**` any run at all,
+// The patterns of `--glob`. `*` matches any run of characters except `/`, `**` any run at all (`a/**/b` also matches `a/b`),
 // `?` one character, `[abc]` and `[a-z]` one of a set (`[!abc]` anything else). A pattern with no
 // `/` is matched against a file's name, one with a `/` against its whole path (a leading `./`
 // is ignored).
@@ -11,6 +11,7 @@
 // assert(glob_matches("src/*.jai", "./src/main.jai"));
 // assert(!glob_matches("src/*.jai", "src/deep/main.jai"));
 // assert(glob_matches("src/**.jai", "src/deep/main.jai"));
+// assert(glob_matches("src/**/*.jai", "src/main.jai"));
 // ```
 glob_matches :: (pattern: string, path: string) -> bool {
     if contains(pattern, "/") {
@@ -45,6 +46,11 @@ glob_here :: (pattern: string, text: string) -> bool {
         if c == #char "*" {
             crosses := p + 1 < pattern.count && pattern[p + 1] == #char "*";
             rest := slice(pattern, p + ifx crosses then 2 else 1, pattern.count);
+
+            // `**/` also stands for no folder at all.
+            folders := crosses && (p == 0 || pattern[p - 1] == #char "/") && begins_with(rest, "/");
+
+            if folders && glob_here(slice(rest, 1, rest.count - 1), slice(text, t, text.count - t)) return true;
 
             // Try the rest of the pattern at every place the star could end.
             for start: t..text.count {

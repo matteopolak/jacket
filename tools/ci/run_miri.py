@@ -215,6 +215,7 @@ SKIP: dict[str, dict[str, str]] = {
         "formatting::tests::a_program_that_runs_too_long_is_killed": SPAWN,
         "named_arguments::tests::incomplete_call_query_cannot_make_a_failed_body_executable": DLOPEN,
         "semantic::tests::parse_results_are_remembered_by_text": SLOW,
+        "session::awaited_compile_tests::a_compile_for_later_does_not_drop_the_one_a_request_waits_for": PRIORITY,
         "session::uri_alias_tests::alias_assembly_completion_retains_lexical_scope_names": DLOPEN,
         "session::uri_alias_tests::alias_call_hierarchy_uses_the_stored_document_records": DLOPEN,
         "session::uri_alias_tests::alias_public_hover_definition_and_completion_force_lexical_fallback": DLOPEN,

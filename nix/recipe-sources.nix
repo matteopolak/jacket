@@ -1,10 +1,13 @@
 # The source archives of every library recipe's default version, fetched as the recipe
-# (tools/bindings/recipes/*.toml) pins them, so that `jacket dep fill` needs no network.
+# (tools/bindings/recipes/*.toml) pins them, so that `jacket dep fill` needs no network. A library its
+# project publishes built is not built here, so it is left out.
 { lib, fetchurl }:
 let
   recipes = ../tools/bindings/recipes;
-  names = map (lib.removeSuffix ".toml") (
-    builtins.filter (lib.hasSuffix ".toml") (builtins.attrNames (builtins.readDir recipes))
+  names = builtins.filter (name: !((lib.importTOML (recipes + "/${name}.toml")).build or { } ? prebuilt)) (
+    map (lib.removeSuffix ".toml") (
+      builtins.filter (lib.hasSuffix ".toml") (builtins.attrNames (builtins.readDir recipes))
+    )
   );
   fetched =
     {
@@ -51,4 +54,7 @@ let
       ++ map extra (builtins.attrValues (recipe.sources or { }))
     );
 in
-lib.concatMap sources names
+{
+  inherit names;
+  sources = lib.concatMap sources names;
+}

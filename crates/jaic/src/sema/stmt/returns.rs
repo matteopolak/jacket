@@ -3,7 +3,7 @@ use crate::diagnostics::Code;
 use crate::ir::Ty;
 use crate::sema::convert::Site;
 use crate::sema::lower::{DeferAction, FnCtx, MacroFrame, Operand};
-use crate::sema::{Compiler, Diagnostic, Result, ScopeId, Span, TypeId, ast};
+use crate::sema::{Compiler, Diagnostic, Result, ScopeId, Span, TypeId, ast, err};
 use crate::source::{Applicability, Suggestion};
 
 impl Compiler {
@@ -15,6 +15,19 @@ impl Compiler {
         backtick: bool,
         span: Span,
     ) -> Result<()> {
+        // A `return` written in the deferred statement is refused where the `defer` is; one a
+        // macro, `Code` or `#insert` brought there is found here. A macro expanded by the
+        // deferred statement may still return from itself.
+        if let Some(level) = f.deferred_level
+            && (backtick || f.macros.len() <= level)
+        {
+            return err(
+                Code::ReturnInDefer,
+                span,
+                "`return` is not allowed in a deferred statement",
+            );
+        }
+
         if let Some(frame) = f.macros.last().cloned()
             && !backtick
         {
@@ -551,6 +564,14 @@ impl Compiler {
 
         let mut scalars = Vec::new();
         let mut returned = Vec::new();
+        // A named aggregate result is the caller's memory, which another value may be read from
+        // and a `defer` may write. The values are then held aside until both are done.
+        let hold = types
+            .iter()
+            .enumerate()
+            .any(|(i, &t)| self.is_memory_type(t) && f.named_results[i].is_some())
+            && (types.len() > 1 || !f.defers.is_empty());
+        let mut held = Vec::new();
 
         for (i, &ty) in types.iter().enumerate() {
             let v = if let Some(op) = ops.get(i) {
@@ -590,6 +611,14 @@ impl Compiler {
             }
 
             match f.return_outs[i] {
+                Some(out) if self.is_memory_type(ty) && hold => {
+                    let size = self.size_of(ty, span)?;
+                    let align = self.align_of(ty, span)?;
+                    let aside = f.b.alloca(size.max(1), align);
+
+                    f.b.copy(aside, v, size.max(1));
+                    held.push((ty, out, v, aside));
+                }
                 Some(out) if self.is_memory_type(ty) => {
                     self.store_value(f, ty, out, v, span)?;
                 }
@@ -625,6 +654,15 @@ impl Compiler {
                     },
                 );
             }
+        }
+
+        // The lifetime analysis is told of each value going into its result; the copies through
+        // the slot held aside are only the order the bytes move in.
+        for (ty, out, v, aside) in held {
+            let size = self.size_of(ty, span)?;
+
+            f.lifetime_store(out, v, ty, span);
+            f.b.copy(out, aside, size);
         }
 
         let mut rets = Vec::new();
@@ -718,6 +756,7 @@ impl Compiler {
                         f.restore_context_binding(*previous);
                     }
                     DeferAction::Statement(stmt) => {
+                        let level = f.deferred_level.replace(f.macros.len());
                         let inner = self.new_hidden_scope(entry.scope);
                         let saved_backtick =
                             std::mem::replace(&mut f.backtick_scope, entry.caller_scope);
@@ -727,6 +766,7 @@ impl Compiler {
 
                         f.deferred_macro = saved_macro;
                         f.backtick_scope = saved_backtick;
+                        f.deferred_level = level;
                         result?;
                     }
                 }

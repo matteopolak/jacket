@@ -454,6 +454,19 @@ fn settle(
     let mut held = None;
     let mut compiled = false;
     let next = match result {
+        Ok(Stage::Done) if !observe_checked(shared, compiler, true) => {
+            failed = true;
+
+            if intercepted {
+                events.push(Event {
+                    kind: EVENT_ERROR,
+                    ints: Vec::new(),
+                    strings: Vec::new(),
+                });
+            }
+
+            Stage::Done
+        }
         Ok(Stage::Done) => {
             // The procedures declared `#dump` are lowered; their listings go out before the
             // program is written.
@@ -505,6 +518,7 @@ fn settle(
                 held = Some(text);
                 Stage::Open
             } else {
+                observe_checked(shared, compiler, false);
                 (shared.borrow_mut().env.report)(ReportSeverity::Error, &text);
                 failed = true;
 
@@ -538,6 +552,18 @@ fn settle(
         failed,
         held,
     })
+}
+
+/// Lets the observer judge a workspace's compile (see [`WorkspaceObserver::checked`]).
+fn observe_checked(shared: &SharedWorkspaces, compiler: &mut Compiler, compiled: bool) -> bool {
+    let observer = shared.borrow_mut().env.observer.take();
+    let Some(mut observer) = observer else {
+        return true;
+    };
+    let accepted = observer.checked(compiler, compiled);
+
+    shared.borrow_mut().env.observer = Some(observer);
+    accepted
 }
 
 /// Put the step's events and stage back in the registry, and the compiler with them unless the

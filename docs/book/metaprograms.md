@@ -161,7 +161,7 @@ error[metaprogram-report]: `double` is marked @builtin, so its name must start w
    ┆
 76 │
 77 │ #run build();
-   · ──────────── while running compile-time code started here
+   · ──── while running compile-time code started here
    ╰─
 ```
 

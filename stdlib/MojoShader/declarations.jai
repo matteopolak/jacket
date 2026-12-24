@@ -1187,7 +1187,7 @@ MOJOSHADER_glMapUniformBufferMemory :: (vsf: **float32, vsi: **s32, vsb: **u8, p
 //
 // This call requires a valid [MOJOSHADER_glContext] to have been made current, or it will crash
 // your program. See [MOJOSHADER_glMakeContextCurrent].
-MOJOSHADER_glUnmapUniformBufferMemory :: (varargs_0: ..Any) -> void #c_call #foreign libmojoshader;
+MOJOSHADER_glUnmapUniformBufferMemory :: () -> void #c_call #foreign libmojoshader;
 // Set up the vector for the TEXBEM opcode. Most apps can ignore this API.
 //
 // Shader Model 1.1 through 1.3 had an instruction for "fake bump mapping" called TEXBEM. To use it,

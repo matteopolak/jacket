@@ -1,0 +1,107 @@
+# wgpu-native, WebGPU's C API over Vulkan, Metal, Direct3D 12 and OpenGL, as its project publishes it.
+# docs/tools/recipes.md describes the format.
+description = "Draws and computes on the GPU through WebGPU's C API"
+module = "WebGPU"
+default = "29.0.1.1"
+
+# The licences and the list of the crates the library is made of.
+[source]
+repository = "https://github.com/gfx-rs/wgpu-native"
+scheme = "calendar"
+tag = "v{version}"
+url = "https://github.com/gfx-rs/wgpu-native/archive/refs/tags/{tag}.tar.gz"
+root = "wgpu-native-{version}"
+license = ["LICENSE.APACHE", "LICENSE.MIT"]
+
+[bindings]
+headers = ["@prebuilt/include/webgpu/webgpu.h", "@prebuilt/include/webgpu/wgpu.h"]
+includes = ["@prebuilt/include/webgpu"]
+library = "libwgpu"
+member-defaults = true
+# `WGPUX_Force32` only makes the C enum 32 bits wide.
+strip-enum-values-with-suffix = "_Force32"
+typedef-enums-from-constants = true
+
+[build.linux]
+libraries = ["m", "dl", "pthread", "gcc_s"]
+
+[build.macos]
+libraries = ["iconv"]
+frameworks = ["Metal", "QuartzCore", "Foundation", "CoreFoundation"]
+
+[build.windows]
+libraries = [
+    "d3dcompiler", "ws2_32", "userenv", "bcrypt", "ntdll", "opengl32", "propsys", "runtimeobject", "user32", "gdi32",
+    "advapi32", "ole32", "oleaut32",
+]
+
+[build.prebuilt]
+url = "https://github.com/gfx-rs/wgpu-native/releases/download/{tag}/wgpu-{target}-release.zip"
+static = "lib/libwgpu_native.a"
+shared = "lib/libwgpu_native.so"
+cargo-lock = "Cargo.lock"
+
+[build.macos.prebuilt]
+shared = "lib/libwgpu_native.dylib"
+
+[build.windows.prebuilt]
+static = "lib/wgpu_native.lib"
+shared = "lib/wgpu_native.dll"
+import-library = "lib/wgpu_native.dll.lib"
+
+[build.prebuilt.targets]
+linux-arm64 = "linux-aarch64"
+linux-x64 = "linux-x86_64"
+macos-arm64 = "macos-aarch64"
+macos-x64 = "macos-x86_64"
+windows-arm64 = "windows-aarch64-msvc"
+windows-x64 = "windows-x86_64-msvc"
+
+# Tested versions: the sha256 of the source archive, then of the library's archive for each target.
+[versions."24.0.3.1"]
+sha256 = "aab46449dc248515a77f185c1b8bf1d55d525decae6572834d34187e8281aa61"
+[versions."24.0.3.1".prebuilt]
+linux-arm64 = "97786f622d6d4f9aaa87c27d165de8db65daf1d391e0bcc32a2dd9bb45fcd299"
+linux-x64 = "86f3eb9f74d7f1ac82ee52d9b2ab15e366ef86a932759c750b7472652836ee59"
+macos-arm64 = "f140ff27234ebfa9fcca2b492d0cb499f2e197424b9edc45134bcbad0f8d3a78"
+macos-x64 = "1fbc6930e2811b7fde7f046e5300ae5dc20c451d0c3e42a10ff71efae1f565ac"
+windows-arm64 = "b2adb3c0e7ffaccb9373b1b4156892dcec6b40778b06d88fb4d62fa386676881"
+windows-x64 = "72d3abf74e0b55f9474602e2ce7f20fd0f9b9c46be8405b45a697ec1ee343436"
+
+[versions."25.0.2.2"]
+sha256 = "cdee831cd5ca39c5f6df6a4dc556b8eb6c2f9c291c07d4f87926d264ad038b5a"
+[versions."25.0.2.2".prebuilt]
+linux-arm64 = "da6d953ba4a4c1a69e466e3c6a73c9cda4a8f079c9aa33c2da0bf84c27354c1c"
+linux-x64 = "78a2a4d90f3a0a67af2ab2634fe09873ced3baceac8822e890cdea34d8ba9834"
+macos-arm64 = "6e71efc9ef0ff4cea5e29da8a77f6cde1f50acbee6cb178284cd433e5fb308cd"
+macos-x64 = "c6dd12649f13e6fd335147e42671c752a26b25ce0a08392b12fe22576a5ace04"
+windows-arm64 = "1beb2735cb858c02cc0d49c91a2a6469bbcef50797393e5bbf3fb816e75aa76e"
+windows-x64 = "bb465aa66f288f72663905c68604e07a348189a1cfdd4665007df3eb870d47ae"
+
+[versions."27.0.4.1"]
+sha256 = "3a80d42cf4c43547100f14109e305aebaa8f282b5ff95aa520f2a2b95da1a054"
+[versions."27.0.4.1".prebuilt]
+linux-arm64 = "0d8b0172ccc811a811d6813c2d97e0a7e89926f8f618694b595a8c9f7f89e059"
+linux-x64 = "9385b8a9e4e6f0b00264757577511097104fedf6db7819aa3e34a106c3dc0a42"
+macos-arm64 = "214fa6aa3a6d011643f1dcbc5a971db6f9d110f97f94a4c0b7e1e31271ef3b00"
+macos-x64 = "57d87ce7c153623929518f02e176593856a467a8e120dd3354df20804329c63b"
+windows-arm64 = "c43c0225167ee12a0ed030ea15d7016ac7ee597c0728a2394580f7bf33e0a64d"
+windows-x64 = "cbb15ac6499476bd555190922142a466ba91ec9032cc6bef5e59063e829425ea"
+
+[versions."29.0.1.1"]
+sha256 = "6008651e1d10022d4ded15b69405b4ba88577be5d623938ba98ad241b2cbf818"
+[versions."29.0.1.1".prebuilt]
+linux-arm64 = "015fcdf1dbae82e614a783cc38017e5399ae0927a889fe9b69c9b664bc61b47a"
+linux-x64 = "95a4d90c071005a98d03eab348beaa6b07e16eb00d1dcdb9f8348f75eb97ec5a"
+macos-arm64 = "a5797a37b1adf720bcd5dcffb291edbbd5b7b14be0a3874c28e6393a655a7a3e"
+macos-x64 = "8e2f7378548ddd0e2cf21e7d864dda46e953f0af724855a33778b85ead206d41"
+windows-arm64 = "4a876421a8c1e5fe72f849b3722214280fe485cb1c56f77f8b0c82414be5b29f"
+windows-x64 = "7e67d7445c42aeb85e30f88930fd8d7d83ee769e3390aeb1ada75ebf3cf78132"
+
+# Its headers declare functions that the library does not define.
+[[when]]
+versions = "=27.0.4.1"
+bindings.omit-functions = [
+    "wgpuExternalTextureAddRef", "wgpuExternalTextureRelease", "wgpuExternalTextureSetLabel",
+    "wgpuTextureGetTextureBindingViewDimension",
+]

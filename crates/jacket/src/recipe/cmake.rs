@@ -347,6 +347,7 @@ mod tests {
                 tree: "C:\\src\\x".into(),
                 sha256: String::new(),
                 others: vec![("headers".into(), "/h".into())],
+                crates: None,
             },
             &[PathBuf::from("/m/extra.c")],
             Some(Path::new("/m/x.cmake")),

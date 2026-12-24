@@ -10,7 +10,7 @@ from pathlib import Path
 from unittest import mock
 
 from bench.sandbox import Sandbox
-from corpus import upstream_manifest
+from corpus import setup_edits
 from differential import jaic_sweep
 
 
@@ -254,7 +254,7 @@ class MissingEntryPointTests(unittest.TestCase):
             root = Path(tmp)
             with (
                 mock.patch.object(jaic_sweep, "UPSTREAM", root),
-                mock.patch.object(jaic_sweep.subprocess, "run") as run,
+                mock.patch.object(jaic_sweep.subprocess, "run", return_value=mock.Mock(returncode=0)) as run,
             ):
                 jaic_sweep.run_setup(case, "jaic")
                 run.assert_not_called()
@@ -357,20 +357,92 @@ class CoverageIngestTests(unittest.TestCase):
                     jaic_sweep.ingest_coverage(exe, Path("a/b.jai"))
 
 
-class WindowsSetupTests(unittest.TestCase):
-    def test_setup_commands_run_on_windows_hold_no_double_quote(self):
-        # The tools of Git for Windows split a command line by other rules than the sweep quotes it by.
-        for case in upstream_manifest.cases():
-            if "windows-x64" in case.get("only", []):
-                for argument in (a for command in case.get("setup", []) for a in command):
-                    self.assertNotIn('"', argument, case["id"])
+class SetupStepTests(unittest.TestCase):
+    def sweep(self, setup, files, extra=()):
+        """Runs `jaic_sweep.py upstream` over one case with `setup` in a project holding `files`; returns
+        its results row, the number of jaic runs, and the pinned project's files afterwards."""
+        cases = [{"id": "c", "path": "o--r/main.jai", "mode": "check", "setup": setup, "copy": ["o--r"]}]
+        ran = []
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            (root / "o--r").mkdir()
+            for name, data in {"main.jai": b"", **files}.items():
+                (root / "o--r" / name).write_bytes(data)
+            results = root / "results.json"
+            argv = ["jaic_sweep.py", "--jaic", "jaic", "--allow-stale", "--no-sandbox", "--results", str(results), *extra, "upstream"]
+            with (
+                mock.patch.object(jaic_sweep, "UPSTREAM", root),
+                mock.patch.object(jaic_sweep.upstream_manifest, "cases", lambda *_: cases),
+                mock.patch.object(jaic_sweep, "use_native_libs"),
+                mock.patch.object(jaic_sweep, "run_limited", lambda command, cwd, *_, **__: ran.append(command) or ("", "", 0)),
+                mock.patch.object(jaic_sweep.sys, "argv", argv),
+                contextlib.redirect_stdout(io.StringIO()),
+                contextlib.redirect_stderr(io.StringIO()),
+                self.assertRaises(SystemExit),
+            ):
+                jaic_sweep.main()
+            row = json.loads(results.read_text(encoding="utf-8"))[0]
+            after = {p.name: p.read_bytes() for p in (root / "o--r").iterdir()}
+        return row, len(ran), after
 
-    def test_sed_scripts_run_on_windows_are_not_read_as_file_patterns(self):
-        # Those tools expand an argument that holds one of these characters, which drops its backslashes.
-        for case in upstream_manifest.cases():
-            if "windows-x64" in case.get("only", []):
-                for argument in (a for command in case.get("setup", []) if command[0] == "sed" for a in command):
-                    self.assertNotRegex(argument, r"[?*\['(){}]", case["id"])
+    def test_a_step_that_fails_fails_the_case_and_nothing_is_compiled(self):
+        script = "import sys; print('no such tool'); sys.exit(3)"
+        row, compiled, _ = self.sweep([[sys.executable, "-c", script]], {})
+        self.assertEqual((row["outcome"], compiled), ("fail", 0))
+        self.assertIn("setup step 1 failed (exit 3)", row["detail"])
+        self.assertIn("no such tool", row["detail"])
+
+    def test_a_step_that_cannot_start_fails_the_case(self):
+        row, compiled, _ = self.sweep([["jaic-sweep-no-such-program"]], {})
+        self.assertEqual((row["outcome"], compiled), ("fail", 0))
+        self.assertIn("setup step 1 could not start", row["detail"])
+
+    def test_edits_and_appends_change_the_copy_and_never_the_pinned_project(self):
+        steps = [
+            {"edit": "a.jai", "replace": "old", "with": "new"},
+            {"append": "a.jai", "text": "tail\n"},
+            {"append": "made.jai", "text": "x\n"},
+        ]
+        seen = []
+        real = jaic_sweep.release_case
+
+        def release(cid, box):
+            root = jaic_sweep.WORKDIRS[cid] / "o--r"
+            seen.extend([(root / "a.jai").read_bytes(), (root / "made.jai").read_bytes()])
+            real(cid, box)
+
+        with mock.patch.object(jaic_sweep, "release_case", release):
+            row, compiled, after = self.sweep(steps, {"a.jai": b"old old\r\n"})
+        self.assertEqual((row["outcome"], compiled), ("pass", 1))
+        self.assertEqual(seen, [b"new new\r\ntail\n", b"x\n"])
+        self.assertEqual(after, {"main.jai": b"", "a.jai": b"old old\r\n"})
+
+    def test_a_text_that_is_not_there_fails_the_case(self):
+        row, compiled, _ = self.sweep([{"edit": "main.jai", "replace": "gone", "with": ""}], {})
+        self.assertEqual((row["outcome"], compiled), ("fail", 0))
+        self.assertIn("does not contain 'gone'", row["detail"])
+
+    def test_a_path_outside_the_scratch_copy_is_refused(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp).resolve()
+            root, outside = base / "copy", base / "outside.jai"
+            root.mkdir()
+            outside.write_bytes(b"old")
+            names = ["../outside.jai", str(outside)]
+            try:
+                (root / "link.jai").symlink_to(outside)
+                names.append("link.jai")
+            except OSError:
+                pass  # Windows without the privilege to make links
+            for name in names:
+                for step in ({"edit": name, "replace": "old", "with": "new"}, {"append": name, "text": "new"}):
+                    with self.assertRaisesRegex(setup_edits.SetupError, "outside"):
+                        setup_edits.apply(step, root, root)
+            self.assertEqual(outside.read_bytes(), b"old")
+
+    def test_a_misspelled_step_is_refused(self):
+        with self.assertRaisesRegex(setup_edits.SetupError, "a step is"):
+            setup_edits.apply({"edit": "a.jai", "find": "x", "with": "y"}, Path("."), Path("."))
 
 
 if __name__ == "__main__":

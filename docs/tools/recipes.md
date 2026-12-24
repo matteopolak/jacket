@@ -14,7 +14,7 @@ GLFW is built with CMake on Linux, with both its X11 and Wayland backends; a pro
 
 Building raylib on Linux also needs the X11 and OpenGL development files (on Debian and Ubuntu: `libx11-dev`, `libxrandr-dev`, `libxinerama-dev`, `libxcursor-dev`, `libxi-dev` and `libgl1-mesa-dev`).
 
-SDL3 on Linux supports the window and audio systems whose development files are installed when it is built, and fails to build without X11 or Wayland; [SDL's list of packages](https://wiki.libsdl.org/SDL3/README-linux) covers each distribution. Install them before `jacket dep sync`; to add one later, delete `jacket/recipes/builds/sdl3` in the user cache folder and sync again.
+SDL3 on Linux supports the window and audio systems whose development files are installed when it is built, and fails to build without X11 or Wayland; [SDL's list of packages](https://wiki.libsdl.org/SDL3/README-linux) covers each distribution. Install them before `jacket dep sync`; to add one later, delete `jacket/recipes/builds/sdl3` in the user cache folder and sync again. SDL2 is the same, with `sdl2` for the folder.
 
 Lua's module has the function-like macros of its C API as procedures. The recipe lists the few the generator cannot read, such as `lua_register` and `luaL_newlib`. `lua_getextraspace` takes the state as a `*u8`.
 
@@ -37,9 +37,11 @@ KTX's module is all of libktx: reading, writing, Basis Universal and ASTC compre
 
 Basis Universal's module is the C API the project ships over its C++ encoder and transcoder: `bu_` compresses and `bt_` transcodes. Its addresses are `u64`, and the data it reads is in memory from `bu_alloc` or `bt_alloc`.
 
-Stb's module is the stb libraries that no standard library module binds: rectangle packing, TrueType, Perlin noise, DXT compression, division, a C lexer, `#include` expansion and HexWave. stb publishes no releases, so its versions are commits.
+Stb's module is the stb libraries that no standard library module binds: rectangle packing, TrueType, Perlin noise, DXT compression, division, a C lexer, `#include` expansion, HexWave and the quads of a built-in font. stb publishes no releases, so its versions are commits.
 
 Sokol's module draws with OpenGL on Linux, Direct3D 11 on Windows and Metal on macOS, and plays audio through ALSA on Linux. Building it there needs the X11, OpenGL and ALSA development files (on Debian and Ubuntu: `libx11-dev`, `libxi-dev`, `libxcursor-dev`, `libgl1-mesa-dev` and `libasound2-dev`). The program calls `sapp_run` from its own `main`. sokol publishes no releases, so its versions are commits. Android, iOS and the web are not built.
+
+Recast's module is the C++ API of Recast, which builds a navigation mesh from triangles, and of Detour, which finds paths on it. `dtQueryFilter.passFilter` and `getCost` are left out, because the library has no symbol for them.
 
 ## Other targets
 
@@ -81,9 +83,9 @@ jaic game.jai -target aarch64-unknown-linux-gnu
 | Android | any system | the Android NDK, named by `ANDROID_NDK_HOME` |
 | WebAssembly | any system | `clang` and `llvm-ar` from LLVM |
 
-For another target only the static library is built: the shared one is for code that runs at compile time, which runs on this machine. A recipe's `systems` names what its library builds for (`macos`, `linux`, `windows`, `ios`, `android`, `wasm`; the first three when left out). Of the shipped recipes, lz4 and xxHash build for all of them, HarfBuzz for the first three and `wasm`, mimalloc for `macos` and `linux`, and Metal for `macos` and `ios`.
+For another target only the static library is built: the shared one is for code that runs at compile time, which runs on this machine. A recipe's `systems` names what its library builds for (`macos`, `linux`, `windows`, `ios`, `android`, `wasm`; the first three when left out). Of the shipped recipes, lz4 and xxHash build for all of them, FreeType, HarfBuzz, the stb libraries and pl_mpeg for the first three and `wasm`, mimalloc for `macos` and `linux`, and Metal for `macos` and `ios`.
 
-WebAssembly has no C or C++ library. A build for it reads the headers in `tools/native_libs/wasm/cxx`, which declare the functions jaic's runtime defines and a small part of the C++ library. In `[build.wasm]`, turn off what needs more with the project's own options, as HarfBuzz's recipe does with threads and files. `setjmp` and `longjmp` work.
+WebAssembly has no C or C++ library. A build for it reads the headers in `tools/native_libs/wasm/cxx`, which declare the functions jaic's runtime defines and a small part of the C++ library. In `[build.wasm]`, turn off what needs more with the project's own options, as HarfBuzz's recipe does with threads and files. When an option also removes functions from the headers, set it in `[bindings.wasm]` too. `setjmp` and `longjmp` work.
 
 ## libclang
 
@@ -140,11 +142,12 @@ An unknown key is an error.
 | --- | --- |
 | top level | `description`; `module`, the `<Name>` of the import; `default`, the version jacket ships, one of `versions`; `systems`, what the library builds for |
 | `source` | `repository`, the git repository whose tags are the releases; `tag` and `url` and `root` (the archive's folder), written with `{version}` (more than once when the tag repeats it) and, in the last two, `{tag}` and `{numbers}` (the version with the tag's `separator`); `scheme` (`semver`, `calendar` or `integer`); `separator`, what the tag writes between the version's numbers (curl's `_`); `license`, the files copied beside the library; `notices`, files whose comments that state a copyright (an XML file's `<copyright>`) are gathered into `THIRD-PARTY-NOTICES.txt`, with `folder/*.ext` for a folder; `patches`, [changes to the source](#patches); `kind` (`archive`, or `sdk` for headers installed on the machine, which cannot be built yet) |
-| `versions` | the tested versions, each with the sha256 of its archive, or with [its own URL](#a-url-for-each-version) |
-| `sources.<name>` | [another pinned archive](#more-than-one-source): `version`, `url`, `root`, `sha256` and `license`, and `notices` |
+| `versions` | the tested versions, each with the sha256 of its archive, or with [its own URL](#a-url-for-each-version) or [a list of files](#single-files) |
+| `sources.<name>` | [another pinned archive](#more-than-one-source): `version`, `url`, `root`, `sha256` (or `files`) and `license`, and `notices` |
 | `dependencies` | [the recipes the library is built with](#libraries-that-need-another), each with a range of versions |
 | `bindings` | `headers`, `library` (the `#library` constant) and the generator's options, named as the fields of `Module` in `tools/bindings/generator/engine.jai` with `-` for `_`; `imports`, modules the declarations import; `helpers`, hand-written Jai files beside the recipe; `groups`, [declarations a program can leave out](#declarations-a-program-can-leave-out); `system-library` and `system-headers`, for [a library of the system](#a-library-of-the-system) |
 | `build` | `units`, `include`, `defines` (which can write `{version}` and `{tag}`), `cflags`, `cxxflags`, `unit-flags` (arguments for one unit), `libraries` and `frameworks` (linked into the shared library and into programs); `exports`, for [headers that mark no exports](#exports); `sources`, C files beside the recipe that are built into the library and read for their declarations. A unit `@recipe/<file>` is a C or C++ file beside the recipe that is only built; `headers` and `forced-includes`, for [headers beside the recipe](#headers-beside-the-recipe) |
+| `build.prebuilt` | takes [the library its project publishes](#a-library-its-project-publishes) instead of compiling one |
 | `build.cmake` | builds with CMake instead of compiling `units`: `static` and `shared`, the targets of the two libraries; `options` of the configure step; `script`, a CMake file beside the recipe, included after the source's targets |
 | `packages` | for a system header, the package that has it: `"X11/Xlib.h" = { apt = "libx11-dev", dnf = "libX11-devel", pacman = "libx11" }`. A build that does not find the header prints the command that installs it for the machine's package manager |
 
@@ -170,7 +173,7 @@ Some projects' archive addresses cannot be written from the version, as SQLite's
 "3.50.0" = { sha256 = "…", url = "https://sqlite.org/2025/sqlite-autoconf-3500000.tar.gz", root = "sqlite-autoconf-3500000" }
 ```
 
-Every listed version needs a `url` and a `root`, from its entry or from `source`. With no `source.url`, only the listed versions can be used.
+Every listed version needs a `url`, and a `root` unless it lists `files`, from its entry or from `source`. With no `source.url`, only the listed versions can be used, and a range chooses among them.
 
 A commit that no tag names can be a version too, when a release lacks something the library needs. Give it a `commit`, and name it as a pre-release of the next patch, ending in the start of the commit:
 
@@ -181,6 +184,19 @@ A commit that no tag names can be a version too, when a release lacks something 
 It sorts after `1.3` and before `1.3.1`. A project gets it by that name or as the default version; a range such as `^1.3` never chooses it. The range of a `[[when]]` table reads it as `1.3.1`.
 
 A project that tags no releases has no `source.tag`, and all its versions are commits. Name them after the version its source states, or after the commit's date: `2026.12.3-d4b40d87`.
+
+### Single files
+
+When a library needs only a few files of a large repository, a version can list them, each with its sha256, instead of the hash of an archive. The `url` has `{file}` where a file's path goes:
+
+```toml
+[versions."2026.10.6-6af574a1"]
+commit = "6af574a14089ccfee87efe230ebcdd8742859813"
+url = "https://raw.githubusercontent.com/KhronosGroup/OpenGL-Registry/6af574a14089ccfee87efe230ebcdd8742859813/{file}"
+files = { "api/GL/glext.h" = "…", "api/GL/wglext.h" = "…" }
+```
+
+The files are the whole source, at the same paths as in the repository. Name the ones with the license or notices too. Only versions that list files can be used. A `[sources.<name>]` can have `files` as well.
 
 ### More than one source
 
@@ -198,7 +214,7 @@ license = ["LICENSE.md"]
 includes = ["@vulkan-headers/include"]
 ```
 
-Its `license` files are copied beside the library as `<name>-<file>`. A source has one version for all versions of the library; a `[[when]]` table can set `sources.<name>.version` and `sources.<name>.sha256`. A name is lower-case letters, digits and `-`, and not `source`, `recipe` or `sdk`.
+Its `license` files are copied beside the library as `<name>-<file>`. A source whose license is only in comments of its files has `notices` instead. A source has one version for all versions of the library; a `[[when]]` table can set `sources.<name>.version` and `sources.<name>.sha256`. A name is lower-case letters, digits and `-`, and not `source`, `recipe`, `sdk` or `prebuilt`.
 
 ### Declarations a program can leave out
 
@@ -214,6 +230,30 @@ functions = true
 `Extensions/Bindings/Vulkan` then has everything, and `Extensions/Bindings/Vulkan/No_Prototypes` everything but the functions. A module with a parameter chooses between the two. The two declare types of their own, so a program should use one of them.
 
 A group needs a name that is not another's, a `without`, and something to select. `exported`, `record-aliases`, `record-constants` and `wrapper-prefix` do not work with groups.
+
+### Functions a program looks up
+
+OpenGL's functions past version 1.1 are not in a library that programs link: a program asks the driver for the address of each. `[[bindings.procedure-tables]]` writes the functions as members of a struct instead of as foreign procedures:
+
+```toml
+[[bindings.procedure-tables]]
+name = "Core_Procedures"
+sections = ["GL_VERSION_*", "GL_KHR_debug"]
+```
+
+The headers' sections decide what is in it. A section is `#ifndef GL_KHR_debug`, `#define GL_KHR_debug 1` and what follows until the `#endif`. For each section the table takes, the struct has a `bool` with its name, which says whether the driver has it, and a procedure pointer for each function in it. A `*` stands for any text, `!` before a name leaves the section out, and a table that names no section to take takes all the others. A function outside the sections is a pointer too when the headers have a `PFN<NAME>PROC` type for it. Any other function is in every library, so it stays a foreign procedure, in the struct.
+
+The program, or a module over the generated one, makes a variable of the struct and sets its members. A recipe can have several tables. They do not work with `cplusplus`, `groups` or `wrapper-prefix`.
+
+### Interfaces of Windows
+
+A C++ header gives an interface its identifier with `__declspec(uuid("..."))`. The module has it as the `GUID` constant `<interface>_UID`, for `QueryInterface` and the functions that create objects. Only the MSVC target reads the attribute by default. Set `microsoft-extensions` so that the MinGW target reads it too:
+
+```toml
+[bindings]
+cplusplus = true
+microsoft-extensions = true
+```
 
 ### Libraries that need another
 
@@ -286,6 +326,40 @@ omit-functions = ["dtNavMesh.reserved", "scene.Node.Constructor"]
 ```
 
 A virtual method stays in the vtable, and so does a pure virtual one, which has no symbol.
+
+### A library its project publishes
+
+A project may publish its library built, as wgpu-native does. `[build.prebuilt]` names the archive for each target, and each version lists the sha256 of every archive:
+
+```toml
+[build.prebuilt]
+url = "https://github.com/gfx-rs/wgpu-native/releases/download/{tag}/wgpu-{target}-release.zip"
+static = "lib/libwgpu_native.a"
+shared = "lib/libwgpu_native.so"
+cargo-lock = "Cargo.lock"
+
+[build.windows.prebuilt]
+static = "lib/wgpu_native.lib"
+shared = "lib/wgpu_native.dll"
+import-library = "lib/wgpu_native.dll.lib"
+
+[build.prebuilt.targets]
+linux-x64 = "linux-x86_64"
+windows-x64 = "windows-x86_64-msvc"
+
+[versions."29.0.1.1"]
+sha256 = "…"
+[versions."29.0.1.1".prebuilt]
+linux-x64 = "…"
+windows-x64 = "…"
+```
+
+- `url` takes `{version}`, `{tag}` and `{target}`, which is the name `targets` gives jacket's target. The archive is a `.zip` or a `.tar`, compressed or not.
+- `static`, `shared` and, on Windows, `import-library` are paths in the archive. `@prebuilt/…` is a path in it for `bindings.headers` and `includes`.
+- `source` is still the project's source archive, for its `license` files.
+- `cargo-lock` is the path of a Rust library's `Cargo.lock` in the source. The licenses of the crates it lists are downloaded with the source and written to `THIRD-PARTY-RUST.txt` beside the library.
+
+Only the listed versions can be used, on the targets they list. Any other is an error that names the ones there are. jacket never builds such a library from source. The recipe has no `units`, `cmake`, `system-library` or `dependencies`.
 
 ### A library of the system
 

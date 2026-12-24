@@ -177,6 +177,11 @@ impl StdlibView {
         &self.index.modules[m].name
     }
 
+    /// The entry file of module `m`.
+    pub(super) fn module_entry(&self, m: usize) -> &Path {
+        &self.index.modules[m].entry
+    }
+
     /// The modules that export `name`, in no particular order.
     pub(super) fn modules_exporting_name(&self, name: &str, fs: &dyn FileSystem) -> Vec<usize> {
         let mut found: Vec<usize> = Vec::new();
@@ -883,6 +888,10 @@ fn imported_modules(text: &str) -> Vec<String> {
         })
         .collect()
 }
+
+mod target;
+
+pub(in crate::sema) use target::only_elsewhere;
 
 #[cfg(test)]
 mod tests;

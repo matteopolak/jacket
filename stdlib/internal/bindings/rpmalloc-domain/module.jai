@@ -19,7 +19,7 @@ Scope :: struct {
     borrowed: u32;
 }
 
-#assert size_of(Scope) == 80;
+#if size_of(*void) == 8 #assert size_of(Scope) == 80;
 
 ensure :: () -> bool {
     if !handle handle = cast(*Domain_Handle) Rpmalloc_Heaps.domain_create();

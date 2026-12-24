@@ -349,26 +349,47 @@ impl Compiler {
 
         if let Some((value, _)) = &provided
             && let Some(wanted) = self.module_param_class(param, eval_scope)?
-            && let Some(given) = ValueClass::of_value(value)
-            && wanted != given
-            && !(wanted == ValueClass::Float && given == ValueClass::Integer)
         {
-            let mut error = crate::diagnostics::Diagnostic::new(
-                Code::ModuleParameterInvalid,
-                param.span,
-                format!(
-                    "module parameter `{}` expects {wanted}, but the import gives {given}",
-                    name.name
-                ),
-            );
-            let import = self.ns.modules[module.0 as usize].argument_span;
+            let given = ValueClass::of_value(value);
+            let fits = given == Some(wanted)
+                || wanted == ValueClass::Float && given == Some(ValueClass::Integer);
+            let other = match value {
+                Value::Proc(_) => Some("a procedure"),
+                Value::Type(_) => Some("a type"),
+                _ => None,
+            };
+            let given = given.map(|g| g.to_string()).or(other.map(String::from));
 
-            if import != Span::NONE {
-                error = error.with_note(import, "imported here");
+            if !fits && let Some(given) = given {
+                let mut error = crate::diagnostics::Diagnostic::new(
+                    Code::ModuleParameterInvalid,
+                    param.span,
+                    format!(
+                        "module parameter `{}` expects {wanted}, but the import gives {given}",
+                        name.name
+                    ),
+                );
+                let import = self.ns.modules[module.0 as usize].argument_span;
+
+                if import != Span::NONE {
+                    error = error.with_note(import, "imported here");
+                }
+
+                return Err(Box::new(error));
             }
-
-            return Err(Box::new(error));
         }
+
+        // `NAME := 1.5` is a float, so an import that gives an integer gives that float.
+        let provided = match provided {
+            Some((Value::Int(i), _))
+                if param.ty.is_none()
+                    && param.default.as_ref().and_then(ValueClass::of_literal)
+                        == Some(ValueClass::Float) =>
+            {
+                Some((Value::float(i as f64), TypeId::VOID))
+            }
+            other => other,
+        };
 
         if let Some((value, ty)) = provided {
             // Convert the original constant rather than reconstructing a literal AST:

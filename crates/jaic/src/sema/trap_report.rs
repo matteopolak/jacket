@@ -559,6 +559,7 @@ fn help_for(kind: TrapKind) -> Option<String> {
         | TrapKind::CompileDependency(_)
         | TrapKind::Specialize
         | TrapKind::TypeTable
+        | TrapKind::CodeExport
         | TrapKind::Exit(_)
         | TrapKind::Unwound
         | TrapKind::ThreadExit(_) => return None,

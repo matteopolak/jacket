@@ -19,8 +19,8 @@
 
         require(visit_files(root, true, *run, visit_sample));
         print("sample assets: % loaded, % failures; expected-failure list empty\n", run.count, run.failures);
-        expect_equal(run.skipped, 3);
-        expect_equal(run.count, 273);
+        expect_equal(run.skipped, 2);
+        expect_equal(run.count, 274);
         expect_equal(run.failures, 0);
     } @test @slow @only(.NATIVE) @needs(.GLTF_SAMPLES) // Reads 1 GB of models, fetched on request: too much for the interpreter; the focused tests cover it.
 

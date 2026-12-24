@@ -2554,6 +2554,20 @@
       }
     },
     {
+      "id": "int-named-decimal-constant-overflow",
+      "source": "negative/int-named-decimal-constant-overflow.jai",
+      "sha256": "92b0e169150a0fcba91700659f64ff63f4cee49f254806dc8b0101e59a6eb045",
+      "suite": "negative",
+      "feature": "a named decimal constant must fit a signed type's range",
+      "kind": "negative",
+      "target": "host",
+      "dependencies": [],
+      "negative": {
+        "check": "constant `COUNT` (40000) does not fit in s16",
+        "code": "constant-out-of-range"
+      }
+    },
+    {
       "id": "int-constant-argument-overflow",
       "source": "negative/int-constant-argument-overflow.jai",
       "sha256": "70fb99ffd9a0bc6c04322cf67a9296666f05238c25ca5dbc0b92ca0b6586c090",
@@ -4436,6 +4450,62 @@
       "negative": {
         "check": "`return` is not allowed in a deferred statement",
         "code": "return-in-defer"
+      }
+    },
+    {
+      "id": "return-in-deferred-push-context",
+      "source": "negative/return-in-deferred-push-context.jai",
+      "sha256": "a1fcdc80e4a99842caed8825d9683d7270433cd2321e33e7cd46ab989c191c65",
+      "suite": "negative",
+      "feature": "a deferred push_context cannot return",
+      "kind": "negative",
+      "target": "host",
+      "dependencies": [],
+      "negative": {
+        "check": "`return` is not allowed in a deferred statement",
+        "code": "return-in-defer"
+      }
+    },
+    {
+      "id": "misplaced-through",
+      "source": "negative/misplaced-through.jai",
+      "sha256": "dddf08c0f26e4418a7bf78973e7998006a601b43d502eef93b19c6bd449c03a2",
+      "suite": "negative",
+      "feature": "#through is only a case's last statement",
+      "kind": "negative",
+      "target": "host",
+      "dependencies": [],
+      "negative": {
+        "check": "`#through` is only allowed as the last statement of a case",
+        "code": "misplaced-through"
+      }
+    },
+    {
+      "id": "duplicate-default-case",
+      "source": "negative/duplicate-default-case.jai",
+      "sha256": "3bdc82d39d35ef78a7f237b4cf4f2ac2a969bcbae46c6eb01aeef18d0444108d",
+      "suite": "negative",
+      "feature": "a switch has one default case",
+      "kind": "negative",
+      "target": "host",
+      "dependencies": [],
+      "negative": {
+        "check": "Duplicate case.",
+        "code": "duplicate-case"
+      }
+    },
+    {
+      "id": "enum-counts-past-signed-maximum",
+      "source": "negative/enum-counts-past-signed-maximum.jai",
+      "sha256": "42365556f8700e3716d232b80016ec469ee9fca5847e591f51368f1853bed2eb",
+      "suite": "negative",
+      "feature": "an enum does not count past a signed type's maximum",
+      "kind": "negative",
+      "target": "host",
+      "dependencies": [],
+      "negative": {
+        "check": "enum value 128 is out of range",
+        "code": "enum-value-out"
       }
     },
     {

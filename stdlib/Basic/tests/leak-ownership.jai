@@ -5,10 +5,13 @@ options := D.Leak_Report_Options.{ scan_global_memory_to_remove_leaks = false };
 
 // A three-link chain: root -> middle -> last. `mark_root` and `mark_middle` are 0 (unmarked), 1 (not a leak)
 // or 2 (does not propagate ownership).
+// Totals over the summaries, which hold one site each when there are stack traces and every leak when a release build
+// records none. `heaviest` is the first summary's bytes.
 Counts :: struct {
     leaks: s64;
-    first_bytes: s64;
-    first_children: s64;
+    bytes: s64;
+    children: s64;
+    heaviest: s64;
     marked: s64;
     marked_bytes: s64;
 }
@@ -29,12 +32,15 @@ chain :: (mark_root: int, mark_middle: int) -> Counts {
     if mark_middle == 2 D.this_allocation_does_not_propagate_leak_ownership(middle);
 
     report := D.make_leak_report(options);
-    result := Counts.{ leaks = report.sorted_summaries.count, marked = report.marked_as_non_leak_allocations, marked_bytes = report.marked_as_non_leak_bytes };
+    result := Counts.{ marked = report.marked_as_non_leak_allocations, marked_bytes = report.marked_as_non_leak_bytes };
 
-    if result.leaks > 0 {
-        result.first_bytes = report.sorted_summaries[0].bytes;
-        result.first_children = report.sorted_summaries[0].child_count;
+    for report.sorted_summaries {
+        result.leaks += it.count;
+        result.bytes += it.bytes;
+        result.children += it.child_count;
     }
+
+    if result.leaks > 0 result.heaviest = report.sorted_summaries[0].bytes;
 
     D.deinit(*report);
     D.free(root);
@@ -45,23 +51,28 @@ chain :: (mark_root: int, mark_middle: int) -> Counts {
 }
 
 main :: () {
+    traced := context.stack_trace != null;
     plain := chain(0, 0);
 
-    B.assert(plain.leaks == 1 && plain.first_bytes == 16 && plain.first_children == 2 && plain.marked == 0);
+    B.assert(plain.leaks == 1 && plain.bytes == 16 && plain.children == 2 && plain.marked == 0);
     // What a non-leak reaches is hidden but not counted as marked.
     root_marked := chain(1, 0);
 
     B.assert(root_marked.leaks == 0 && root_marked.marked == 1 && root_marked.marked_bytes == 16);
     middle_marked := chain(0, 1);
 
-    B.assert(middle_marked.leaks == 1 && middle_marked.first_bytes == 16 && middle_marked.first_children == 0);
+    B.assert(middle_marked.leaks == 1 && middle_marked.bytes == 16 && middle_marked.children == 0);
     B.assert(middle_marked.marked == 1 && middle_marked.marked_bytes == 32);
     root_stops := chain(2, 0);
 
-    B.assert(root_stops.leaks == 2 && root_stops.first_bytes == 32 && root_stops.first_children == 1);
+    B.assert(root_stops.leaks == 2 && root_stops.bytes == 48 && root_stops.children == 1);
+    if traced B.assert(root_stops.heaviest == 32);
+
     middle_stops := chain(0, 2);
 
-    B.assert(middle_stops.leaks == 2 && middle_stops.first_bytes == 64 && middle_stops.marked == 0);
+    B.assert(middle_stops.leaks == 2 && middle_stops.bytes == 80 && middle_stops.children == 1 && middle_stops.marked == 0);
+    if traced B.assert(middle_stops.heaviest == 64);
+
     // A child that is only reachable from a non-leak still belongs to another leaking owner.
     first := D.alloc(16);
     second := D.alloc(16);

@@ -19449,6 +19449,12 @@ SDL_GameControllerAddMappingsFromFile :: inline (file: *u8) -> s32 {
     return SDL_GameControllerAddMappingsFromRW(SDL_RWFromFile(file, "rb"), 1);
 }
 
+// There are no functions directly affecting the quit event
+SDL_QuitRequested :: inline () -> bool {
+    SDL_PumpEvents();
+    return SDL_PeepEvents(null, 0, 1, 256, 256) > 0;
+}
+
 SDL_GetEventState :: inline (type: Uint32) -> Uint8 {
     return SDL_EventState(type, SDL_QUERY);
 }

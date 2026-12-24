@@ -784,8 +784,18 @@ check_message :: (value: *$T, r: *Reader) -> bool {
     r.depth += 1;
     defer r.depth -= 1;
 
-    #if T.proto_has_required return T.proto_check(value, r);
-    else return true;
+    #if T.proto_has_required {
+        // What contains itself is left for `size_message` to report.
+        chain := *context.protobuf_chain;
+        if chain.cyclic return true;
+
+        link := Message_Link.{ address = value, type = T };
+        if !follow_message(chain, *link) return true;
+
+        defer chain.top = link.above;
+
+        return T.proto_check(value, r);
+    } else return true;
 }
 
 // Constructs special floating schema defaults during generation, preserving IEEE values.

@@ -24,6 +24,8 @@ main :: () {
 
 `App_Options` also takes `theme`, `fonts`, `frame_limit` and `menus`. A program that opens a window needs wgpu-native, which release archives ship; in a checkout `tools/bindings/fetch_wgpu_native.py` fetches it. To screenshot the gallery, run `jaic examples/ui-gallery/main.jai -interp -- --screenshot out.png`.
 
+Closing the window ends `run_app`. To ask first, give the window a handler with `set_close_handler(ui, MAIN_WINDOW, close_handler(data, proc))` before `run_app`, on a UI you pass it: a `false` keeps the app running, and `close(ui, MAIN_WINDOW)` ends it once the answer is in.
+
 ## Signals and frames
 
 `mount(ui, app, build)` runs `build` once. Each `frame(ui)` then runs queued input, due timers and changed effects, lays out and paints only what changed, and reports whether the display list differs. `run_app` calls it only when `needs_frame` says there's something to do (input, a timer, a changed signal, a resize), so an idle window sleeps.
@@ -127,7 +129,7 @@ Several widgets may show one `Text_Edit`, and then they share its caret, selecti
 
 ## Native menus and input methods
 
-These need [Desktop](desktop.md). `App_Options.menus` installs a native menu, and a pick arrives as the item's shortcut key, or as a `COMMAND` event carrying `action` when it has none (`send_menu_action` does the same in tests). Text composition arrives as `COMPOSITION` events (`send_composition`): `Text_Edit` shows the marked text over the caret without touching the buffer, and only the commit changes dirty state and undo, replacing the selection in one step, while cancel or losing focus drops it. The focused widget sets `ui.ime_active` and `ui.ime_rect` for the candidate window.
+These need [Desktop](desktop.md). `App_Options.menus` installs a native menu, and a pick arrives as the item's shortcut key, or as a `COMMAND` event carrying `action` when it has none (`send_menu_action` does the same in tests). Text composition arrives as `COMPOSITION` events (`send_composition`): `Text_Edit` shows the marked text over the caret without touching the buffer, and only the commit changes dirty state and undo, replacing the selection in one step, while cancel or losing focus drops it. The focused widget sets `ui.ime_active` and `ui.ime_rect` for the candidate window. A terminal view shows the marked text at the cursor and sends the shell what is committed.
 
 ## Widget report
 

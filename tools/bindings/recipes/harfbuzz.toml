@@ -40,3 +40,8 @@ defines = ["HAVE_PTHREAD"]
 # WebAssembly here has no threads, files, environment or locale, and never exits.
 [build.wasm]
 defines = ["HB_NO_MT", "HB_NO_OPEN", "HB_NO_GETENV", "HB_NO_SETLOCALE", "HB_NO_ATEXIT"]
+
+# It declares an experimental function that the library leaves out.
+[[when]]
+versions = "<10"
+bindings.omit-functions = ["hb_shape_justify"]

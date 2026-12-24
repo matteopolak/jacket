@@ -37,6 +37,10 @@ pub struct TestSetup {
     /// before they are built instead of after.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub before_build: bool,
+    /// The outputs describe the machine that made them (its processor), so `run` runs before every
+    /// run that needs them: a `target/` or checkout taken to another machine holds the old one's.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub every_run: bool,
     /// Arguments that make `run` check that `outputs` are what it would build now. It runs with
     /// them when the outputs exist, and exits nonzero when they are out of date.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]

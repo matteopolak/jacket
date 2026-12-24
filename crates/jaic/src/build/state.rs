@@ -172,6 +172,17 @@ pub(super) const PHASE_PRE_WRITE_EXECUTABLE: i64 = 3;
 pub(super) const PHASE_POST_WRITE_EXECUTABLE: i64 = 4;
 pub(super) const PHASE_READY_FOR_CUSTOM_LINK_COMMAND: i64 = 5;
 
+/// What `jacket run -interp` chooses among when a build file has nothing of its own to run.
+#[derive(Default)]
+pub(super) struct RunBuilt {
+    /// The command line as typed ([`jacket_config::run_bin`]).
+    pub(super) command: Vec<std::ffi::OsString>,
+    /// The `--bin` of it.
+    pub(super) bin: Option<String>,
+    /// The executables the build file builds, in order.
+    pub(super) built: Vec<std::path::PathBuf>,
+}
+
 /// The workspace registry of one top-level compilation.
 pub struct Workspaces {
     pub(super) env: BuildEnv,
@@ -179,8 +190,8 @@ pub struct Workspaces {
     /// of being written.
     pub(super) run_target: Option<i64>,
     pub(super) run_ready: bool,
-    /// Set for `-interp` without plugins: the first executable a build file builds is run.
-    pub(super) run_built_program: bool,
+    /// Set for `-interp` without plugins: the program a build file builds is run.
+    pub(super) run_built: Option<RunBuilt>,
     /// Whether the top-level program declares an entry point; `None` until it was expanded.
     pub(super) top_has_entry: Option<bool>,
     /// What the first workspace a plugin metaprogram creates starts from: the build options the

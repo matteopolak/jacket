@@ -61,6 +61,10 @@ Utf8 :: #import "Extensions/Text";
 WT :: #import "Window_Type";
 #import "Window_Creation";
 
+#if OS == .MACOS {
+    Close_Request :: #import "internal/window/close-request";
+}
+
 // Native menus, dialogs and the clipboard come from the desktop systems only.
 #if OS == .MACOS || OS == .WINDOWS || OS == .LINUX {
     #import "Extensions/Desktop";

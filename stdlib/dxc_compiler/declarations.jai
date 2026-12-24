@@ -72,6 +72,7 @@ vtable :: (obj: *IDxcIncludeHandler) -> *IDxcIncludeHandler_VTable {
     return obj.vtable;
 }
 
+IDxcIncludeHandler_UID: GUID : .{ 2137128061, 38157, 18047, .[179, 227, 60, 2, 251, 73, 24, 124] };
 // Typedef for [DxcCreateInstance] function pointer.
 //
 // This can be used with GetProcAddress to get the [DxcCreateInstance] function.
@@ -152,6 +153,8 @@ vtable :: (obj: *IDxcBlob) -> *IDxcBlob_VTable {
     return obj.vtable;
 }
 
+IDxcBlob_UID: GUID : .{ 2342910728, 20885, 16610, .[172, 88, 13, 152, 156, 58, 1, 2] };
+
 // A blob that might have a known encoding.
 IDxcBlobEncoding :: struct {
     #as using,except(vtable) idxcblob: IDxcBlob #align 8;
@@ -189,6 +192,8 @@ IUnknown_Release :: inline (this: *IDxcBlobEncoding) -> u32 {
 vtable :: (obj: *IDxcBlobEncoding) -> *IDxcBlobEncoding_VTable {
     return obj.vtable;
 }
+
+IDxcBlobEncoding_UID: GUID : .{ 1916916772, 9798, 16785, .[151, 192, 152, 233, 110, 66, 252, 104] };
 
 // A blob containing a null-terminated wide string.
 //
@@ -238,6 +243,8 @@ vtable :: (obj: *IDxcBlobWide) -> *IDxcBlobWide_VTable {
     return obj.vtable;
 }
 
+IDxcBlobWide_UID: GUID : .{ 2750959275, 4010, 18814, .[163, 156, 238, 110, 214, 11, 45, 132] };
+
 // A blob containing a UTF-8 encoded string.
 //
 // The value returned by `GetBufferSize()` is the size of the buffer, in bytes, including the
@@ -284,6 +291,7 @@ vtable :: (obj: *IDxcBlobUtf8) -> *IDxcBlobUtf8_VTable {
     return obj.vtable;
 }
 
+IDxcBlobUtf8_UID: GUID : .{ 1034303177, 47729, 16420, .[163, 1, 48, 203, 241, 37, 48, 91] };
 // IDxcBlobUtf16 is a legacy alias for [IDxcBlobWide] on Win32.
 IDxcBlobUtf16 :: IDxcBlobWide;
 
@@ -379,6 +387,8 @@ vtable :: (obj: *IDxcCompilerArgs) -> *IDxcCompilerArgs_VTable {
     return obj.vtable;
 }
 
+IDxcCompilerArgs_UID: GUID : .{ 1945108010, 28892, 17912, .[150, 144, 239, 246, 76, 2, 66, 157] };
+
 // **Deprecated:** [IDxcUtils] replaces IDxcLibrary; please use [IDxcUtils] insted.
 IDxcLibrary :: struct {
     #as using,except(vtable) iunknown: IUnknown #align 8;
@@ -471,6 +481,8 @@ vtable :: (obj: *IDxcLibrary) -> *IDxcLibrary_VTable {
     return obj.vtable;
 }
 
+IDxcLibrary_UID: GUID : .{ 3844099527, 53644, 19516, .[189, 251, 133, 22, 115, 152, 15, 231] };
+
 // The results of a DXC operation.
 //
 // **Note:** [IDxcResult] replaces IDxcOperationResult and should be used wherever possible.
@@ -526,6 +538,8 @@ vtable :: (obj: *IDxcOperationResult) -> *IDxcOperationResult_VTable {
     return obj.vtable;
 }
 
+IDxcOperationResult_UID: GUID : .{ 3470477386, 54505, 17498, .[185, 145, 202, 33, 202, 21, 125, 194] };
+
 // **Deprecated:** Please use [IDxcCompiler3] instead.
 IDxcCompiler :: struct {
     #as using,except(vtable) iunknown: IUnknown #align 8;
@@ -576,6 +590,8 @@ vtable :: (obj: *IDxcCompiler) -> *IDxcCompiler_VTable {
     return obj.vtable;
 }
 
+IDxcCompiler_UID: GUID : .{ 2350975987, 287, 17442, .[141, 112, 111, 154, 203, 141, 182, 23] };
+
 // **Deprecated:** Please use [IDxcCompiler3] instead.
 IDxcCompiler2 :: struct {
     #as using,except(vtable) idxccompiler: IDxcCompiler #align 8;
@@ -609,6 +625,8 @@ IUnknown_Release :: inline (this: *IDxcCompiler2) -> u32 {
 vtable :: (obj: *IDxcCompiler2) -> *IDxcCompiler2_VTable {
     return obj.vtable;
 }
+
+IDxcCompiler2_UID: GUID : .{ 2684725721, 47291, 17812, .[181, 201, 14, 99, 59, 236, 77, 55] };
 
 // DXC linker interface.
 //
@@ -660,6 +678,8 @@ IUnknown_Release :: inline (this: *IDxcLinker) -> u32 {
 vtable :: (obj: *IDxcLinker) -> *IDxcLinker_VTable {
     return obj.vtable;
 }
+
+IDxcLinker_UID: GUID : .{ 4055219754, 25309, 17191, .[161, 194, 66, 172, 30, 30, 120, 230] };
 
 // Various utility functions for DXC.
 //
@@ -882,6 +902,8 @@ vtable :: (obj: *IDxcUtils) -> *IDxcUtils_VTable {
     return obj.vtable;
 }
 
+IDxcUtils_UID: GUID : .{ 1174783179, 8217, 18730, .[173, 164, 101, 242, 11, 183, 214, 127] };
+
 // Specifies the kind of output to retrieve from a [IDxcResult].
 //
 // **Note:** text outputs returned from version 2 APIs are UTF-8 or UTF-16 based on the -encoding
@@ -996,6 +1018,8 @@ vtable :: (obj: *IDxcResult) -> *IDxcResult_VTable {
     return obj.vtable;
 }
 
+IDxcResult_UID: GUID : .{ 1479830746, 56807, 17559, .[148, 97, 111, 135, 175, 94, 6, 89] };
+
 // Additional outputs from a DXC operation.
 //
 // This can be used to obtain outputs that don't have an explicit [DXC_OUT_KIND]. Use
@@ -1049,6 +1073,8 @@ IUnknown_Release :: inline (this: *IDxcExtraOutputs) -> u32 {
 vtable :: (obj: *IDxcExtraOutputs) -> *IDxcExtraOutputs_VTable {
     return obj.vtable;
 }
+
+IDxcExtraOutputs_UID: GUID : .{ 832255906, 42434, 18762, .[165, 222, 72, 1, 178, 250, 249, 137] };
 
 // Interface to the DirectX Shader Compiler.
 //
@@ -1110,6 +1136,7 @@ vtable :: (obj: *IDxcCompiler3) -> *IDxcCompiler3_VTable {
     return obj.vtable;
 }
 
+IDxcCompiler3_UID: GUID : .{ 579552903, 23146, 18224, .[144, 12, 151, 2, 178, 32, 63, 84] };
 DxcValidatorFlags_Default: u32 : cast(u32) (0);
 DxcValidatorFlags_InPlaceEdit: u32 : cast(u32) (1);
 DxcValidatorFlags_RootSignatureOnly: u32 : cast(u32) (2);
@@ -1154,6 +1181,8 @@ vtable :: (obj: *IDxcValidator) -> *IDxcValidator_VTable {
     return obj.vtable;
 }
 
+IDxcValidator_UID: GUID : .{ 2800233426, 8151, 18470, .[152, 17, 40, 87, 231, 151, 244, 154] };
+
 // Interface to DXC shader validator.
 //
 // Use [DxcCreateInstance] with `CLSID_DxcValidator` to obtain an instance of this.
@@ -1192,6 +1221,8 @@ IUnknown_Release :: inline (this: *IDxcValidator2) -> u32 {
 vtable :: (obj: *IDxcValidator2) -> *IDxcValidator2_VTable {
     return obj.vtable;
 }
+
+IDxcValidator2_UID: GUID : .{ 1166942161, 45490, 18256, .[166, 225, 156, 16, 240, 59, 237, 146] };
 
 // Interface to DXC container builder.
 //
@@ -1256,6 +1287,8 @@ vtable :: (obj: *IDxcContainerBuilder) -> *IDxcContainerBuilder_VTable {
     return obj.vtable;
 }
 
+IDxcContainerBuilder_UID: GUID : .{ 860561232, 8850, 19253, .[153, 161, 37, 88, 141, 140, 23, 254] };
+
 // Interface to DxcAssembler.
 //
 // Use [DxcCreateInstance] with `CLSID_DxcAssembler` to obtain an instance of this.
@@ -1292,6 +1325,8 @@ IUnknown_Release :: inline (this: *IDxcAssembler) -> u32 {
 vtable :: (obj: *IDxcAssembler) -> *IDxcAssembler_VTable {
     return obj.vtable;
 }
+
+IDxcAssembler_UID: GUID : .{ 153057830, 7199, 18760, .[144, 75, 230, 227, 168, 167, 113, 213] };
 
 // Interface to DxcContainerReflection.
 //
@@ -1398,6 +1433,8 @@ vtable :: (obj: *IDxcContainerReflection) -> *IDxcContainerReflection_VTable {
     return obj.vtable;
 }
 
+IDxcContainerReflection_UID: GUID : .{ 3535936294, 33616, 19420, .[151, 106, 51, 28, 230, 244, 197, 76] };
+
 // An optimizer pass.
 //
 // Instances of this can be obtained via [IDxcOptimizer]::GetAvailablePass.
@@ -1451,6 +1488,8 @@ vtable :: (obj: *IDxcOptimizerPass) -> *IDxcOptimizerPass_VTable {
     return obj.vtable;
 }
 
+IDxcOptimizerPass_UID: GUID : .{ 2922174367, 52258, 17727, .[155, 107, 177, 36, 231, 165, 32, 76] };
+
 // Interface to DxcOptimizer.
 //
 // Use [DxcCreateInstance] with `CLSID_DxcOptimizer` to obtain an instance of this.
@@ -1494,6 +1533,7 @@ vtable :: (obj: *IDxcOptimizer) -> *IDxcOptimizer_VTable {
     return obj.vtable;
 }
 
+IDxcOptimizer_UID: GUID : .{ 628362798, 40122, 16411, .[145, 25, 79, 180, 47, 57, 242, 112] };
 DxcVersionInfoFlags_None: u32 : cast(u32) (0);
 DxcVersionInfoFlags_Debug: u32 : cast(u32) (1); // Matches `VS_FF_DEBUG`
 DxcVersionInfoFlags_Internal: u32 : cast(u32) (2);
@@ -1537,6 +1577,8 @@ vtable :: (obj: *IDxcVersionInfo) -> *IDxcVersionInfo_VTable {
     return obj.vtable;
 }
 
+IDxcVersionInfo_UID: GUID : .{ 2957990736, 8281, 20242, .[168, 255, 161, 224, 205, 225, 204, 126] };
+
 // Version Information.
 //
 // This interface provides version information for the object that implements it and can be obtained
@@ -1573,6 +1615,8 @@ vtable :: (obj: *IDxcVersionInfo2) -> *IDxcVersionInfo2_VTable {
     return obj.vtable;
 }
 
+IDxcVersionInfo2_UID: GUID : .{ 4217963716, 17136, 19298, .[156, 70, 152, 58, 247, 218, 124, 131] };
+
 // Version Information.
 //
 // This interface provides version information for the object that implements it and can be obtained
@@ -1607,6 +1651,8 @@ IUnknown_Release :: inline (this: *IDxcVersionInfo3) -> u32 {
 vtable :: (obj: *IDxcVersionInfo3) -> *IDxcVersionInfo3_VTable {
     return obj.vtable;
 }
+
+IDxcVersionInfo3_UID: GUID : .{ 1578362947, 40229, 18236, .[154, 210, 3, 178, 208, 180, 75, 30] };
 
 DxcArgPair :: struct {
     pName: *s16 #align 8;
@@ -1758,6 +1804,8 @@ IUnknown_Release :: inline (this: *IDxcPdbUtils) -> u32 {
 vtable :: (obj: *IDxcPdbUtils) -> *IDxcPdbUtils_VTable {
     return obj.vtable;
 }
+
+IDxcPdbUtils_UID: GUID : .{ 3871958142, 40298, 19515, .[185, 76, 82, 75, 90, 108, 52, 61] };
 
 // DxcPdbUtils interface.
 //
@@ -1912,6 +1960,30 @@ vtable :: (obj: *IDxcPdbUtils2) -> *IDxcPdbUtils2_VTable {
     return obj.vtable;
 }
 
+IDxcPdbUtils2_UID: GUID : .{ 1125505336, 62313, 20371, .[149, 162, 37, 32, 23, 204, 56, 7] };
+CLSID_DxcCompiler: CLSID : .{ 1944202643, 59086, 18419, .[181, 191, 240, 102, 79, 57, 193, 176] };
+// {EF6A8087-B0EA-4D56-9E45-D07E1A8B7806}
+CLSID_DxcLinker: GUID : .{ cast(u32) (4016734343), 45290, 19798, .[158, 69, 208, 126, 26, 139, 120, 6] };
+// {CD1F6B73-2AB0-484D-8EDC-EBE7A43CA09F}
+CLSID_DxcDiaDataSource: CLSID : .{ cast(u32) (3441388403), 10928, 18509, .[142, 220, 235, 231, 164, 60, 160, 159] };
+// {3E56AE82-224D-470F-A1A1-FE3016EE9F9D}
+CLSID_DxcCompilerArgs: CLSID : .{ 1045868162, 8781, 18191, .[161, 161, 254, 48, 22, 238, 159, 157] };
+// {6245D6AF-66E0-48FD-80B4-4D271796748C}
+CLSID_DxcLibrary: GUID : .{ 1648744111, 26336, 18685, .[128, 180, 77, 39, 23, 150, 116, 140] };
+CLSID_DxcUtils: GUID : CLSID_DxcLibrary;
+// {8CA3E215-F728-4CF3-8CDD-88AF917587A1}
+CLSID_DxcValidator: GUID : .{ cast(u32) (2359550485), 63272, 19699, .[140, 221, 136, 175, 145, 117, 135, 161] };
+// {D728DB68-F903-4F80-94CD-DCCF76EC7151}
+CLSID_DxcAssembler: GUID : .{ cast(u32) (3609779048), 63747, 20352, .[148, 205, 220, 207, 118, 236, 113, 81] };
+// {b9f54489-55b8-400c-ba3a-1675e4728b91}
+CLSID_DxcContainerReflection: GUID : .{ cast(u32) (3119858825), 21944, 16396, .[186, 58, 22, 117, 228, 114, 139, 145] };
+// {AE2CD79F-CC22-453F-9B6B-B124E7A5204C}
+CLSID_DxcOptimizer: GUID : .{ cast(u32) (2922174367), 52258, 17727, .[155, 107, 177, 36, 231, 165, 32, 76] };
+// {94134294-411f-4574-b4d0-8741e25240d2}
+CLSID_DxcContainerBuilder: GUID : .{ cast(u32) (2484290196), 16671, 17780, .[180, 208, 135, 65, 226, 82, 64, 210] };
+// {54621dfb-f2ce-457e-ae8c-ec355faeec7c}
+CLSID_DxcPdbUtils: GUID : .{ 1415716347, 62158, 17790, .[174, 140, 236, 53, 95, 174, 236, 124] };
+
 #scope_file
 #assert(size_of(IDxcIncludeHandler) == 8);
 #assert(align_of(IDxcIncludeHandler) == 8);
@@ -2013,43 +2085,3 @@ vtable :: (obj: *IDxcPdbUtils2) -> *IDxcPdbUtils2_VTable {
 #assert(offset_of(IDxcPdbUtils2, "iunknown") == 0);
 
 #scope_export
-
-IDxcBlob_UID :: GUID.{ 0x8BA5FB08, 0x5195, 0x40E2, .[0xAC, 0x58, 0x0D, 0x98, 0x9C, 0x3A, 0x01, 0x02] };
-IDxcBlobEncoding_UID :: GUID.{ 0x7241D424, 0x2646, 0x4191, .[0x97, 0xC0, 0x98, 0xE9, 0x6E, 0x42, 0xFC, 0x68] };
-IDxcBlobWide_UID :: GUID.{ 0xA3F84EAB, 0x0FAA, 0x497E, .[0xA3, 0x9C, 0xEE, 0x6E, 0xD6, 0x0B, 0x2D, 0x84] };
-IDxcBlobUtf8_UID :: GUID.{ 0x3DA636C9, 0xBA71, 0x4024, .[0xA3, 0x01, 0x30, 0xCB, 0xF1, 0x25, 0x30, 0x5B] };
-IDxcIncludeHandler_UID :: GUID.{ 0x7F61FC7D, 0x950D, 0x467F, .[0xB3, 0xE3, 0x3C, 0x02, 0xFB, 0x49, 0x18, 0x7C] };
-IDxcCompilerArgs_UID :: GUID.{ 0x73EFFE2A, 0x70DC, 0x45F8, .[0x96, 0x90, 0xEF, 0xF6, 0x4C, 0x02, 0x42, 0x9D] };
-IDxcLibrary_UID :: GUID.{ 0xE5204DC7, 0xD18C, 0x4C3C, .[0xBD, 0xFB, 0x85, 0x16, 0x73, 0x98, 0x0F, 0xE7] };
-IDxcOperationResult_UID :: GUID.{ 0xCEDB484A, 0xD4E9, 0x445A, .[0xB9, 0x91, 0xCA, 0x21, 0xCA, 0x15, 0x7D, 0xC2] };
-IDxcCompiler_UID :: GUID.{ 0x8C210BF3, 0x011F, 0x4422, .[0x8D, 0x70, 0x6F, 0x9A, 0xCB, 0x8D, 0xB6, 0x17] };
-IDxcCompiler2_UID :: GUID.{ 0xA005A9D9, 0xB8BB, 0x4594, .[0xB5, 0xC9, 0x0E, 0x63, 0x3B, 0xEC, 0x4D, 0x37] };
-IDxcLinker_UID :: GUID.{ 0xF1B5BE2A, 0x62DD, 0x4327, .[0xA1, 0xC2, 0x42, 0xAC, 0x1E, 0x1E, 0x78, 0xE6] };
-IDxcUtils_UID :: GUID.{ 0x4605C4CB, 0x2019, 0x492A, .[0xAD, 0xA4, 0x65, 0xF2, 0x0B, 0xB7, 0xD6, 0x7F] };
-IDxcResult_UID :: GUID.{ 0x58346CDA, 0xDDE7, 0x4497, .[0x94, 0x61, 0x6F, 0x87, 0xAF, 0x5E, 0x06, 0x59] };
-IDxcExtraOutputs_UID :: GUID.{ 0x319B37A2, 0xA5C2, 0x494A, .[0xA5, 0xDE, 0x48, 0x01, 0xB2, 0xFA, 0xF9, 0x89] };
-IDxcCompiler3_UID :: GUID.{ 0x228B4687, 0x5A6A, 0x4730, .[0x90, 0x0C, 0x97, 0x02, 0xB2, 0x20, 0x3F, 0x54] };
-IDxcValidator_UID :: GUID.{ 0xA6E82BD2, 0x1FD7, 0x4826, .[0x98, 0x11, 0x28, 0x57, 0xE7, 0x97, 0xF4, 0x9A] };
-IDxcValidator2_UID :: GUID.{ 0x458E1FD1, 0xB1B2, 0x4750, .[0xA6, 0xE1, 0x9C, 0x10, 0xF0, 0x3B, 0xED, 0x92] };
-IDxcContainerBuilder_UID :: GUID.{ 0x334B1F50, 0x2292, 0x4B35, .[0x99, 0xA1, 0x25, 0x58, 0x8D, 0x8C, 0x17, 0xFE] };
-IDxcAssembler_UID :: GUID.{ 0x091F7A26, 0x1C1F, 0x4948, .[0x90, 0x4B, 0xE6, 0xE3, 0xA8, 0xA7, 0x71, 0xD5] };
-IDxcContainerReflection_UID :: GUID.{ 0xD2C21B26, 0x8350, 0x4BDC, .[0x97, 0x6A, 0x33, 0x1C, 0xE6, 0xF4, 0xC5, 0x4C] };
-IDxcOptimizerPass_UID :: GUID.{ 0xAE2CD79F, 0xCC22, 0x453F, .[0x9B, 0x6B, 0xB1, 0x24, 0xE7, 0xA5, 0x20, 0x4C] };
-IDxcOptimizer_UID :: GUID.{ 0x25740E2E, 0x9CBA, 0x401B, .[0x91, 0x19, 0x4F, 0xB4, 0x2F, 0x39, 0xF2, 0x70] };
-IDxcVersionInfo_UID :: GUID.{ 0xB04F5B50, 0x2059, 0x4F12, .[0xA8, 0xFF, 0xA1, 0xE0, 0xCD, 0xE1, 0xCC, 0x7E] };
-IDxcVersionInfo2_UID :: GUID.{ 0xFB6904C4, 0x42F0, 0x4B62, .[0x9C, 0x46, 0x98, 0x3A, 0xF7, 0xDA, 0x7C, 0x83] };
-IDxcVersionInfo3_UID :: GUID.{ 0x5E13E843, 0x9D25, 0x473C, .[0x9A, 0xD2, 0x03, 0xB2, 0xD0, 0xB4, 0x4B, 0x1E] };
-IDxcPdbUtils_UID :: GUID.{ 0xE6C9647E, 0x9D6A, 0x4C3B, .[0xB9, 0x4C, 0x52, 0x4B, 0x5A, 0x6C, 0x34, 0x3D] };
-IDxcPdbUtils2_UID :: GUID.{ 0x4315D938, 0xF369, 0x4F93, .[0x95, 0xA2, 0x25, 0x20, 0x17, 0xCC, 0x38, 0x07] };
-CLSID_DxcCompiler :: GUID.{ 0x73E22D93, 0xE6CE, 0x47F3, .[0xB5, 0xBF, 0xF0, 0x66, 0x4F, 0x39, 0xC1, 0xB0] };
-CLSID_DxcLinker :: GUID.{ 0xEF6A8087, 0xB0EA, 0x4D56, .[0x9E, 0x45, 0xD0, 0x7E, 0x1A, 0x8B, 0x78, 0x06] };
-CLSID_DxcDiaDataSource :: GUID.{ 0xCD1F6B73, 0x2AB0, 0x484D, .[0x8E, 0xDC, 0xEB, 0xE7, 0xA4, 0x3C, 0xA0, 0x9F] };
-CLSID_DxcCompilerArgs :: GUID.{ 0x3E56AE82, 0x224D, 0x470F, .[0xA1, 0xA1, 0xFE, 0x30, 0x16, 0xEE, 0x9F, 0x9D] };
-CLSID_DxcLibrary :: GUID.{ 0x6245D6AF, 0x66E0, 0x48FD, .[0x80, 0xB4, 0x4D, 0x27, 0x17, 0x96, 0x74, 0x8C] };
-CLSID_DxcValidator :: GUID.{ 0x8CA3E215, 0xF728, 0x4CF3, .[0x8C, 0xDD, 0x88, 0xAF, 0x91, 0x75, 0x87, 0xA1] };
-CLSID_DxcAssembler :: GUID.{ 0xD728DB68, 0xF903, 0x4F80, .[0x94, 0xCD, 0xDC, 0xCF, 0x76, 0xEC, 0x71, 0x51] };
-CLSID_DxcContainerReflection :: GUID.{ 0xB9F54489, 0x55B8, 0x400C, .[0xBA, 0x3A, 0x16, 0x75, 0xE4, 0x72, 0x8B, 0x91] };
-CLSID_DxcOptimizer :: GUID.{ 0xAE2CD79F, 0xCC22, 0x453F, .[0x9B, 0x6B, 0xB1, 0x24, 0xE7, 0xA5, 0x20, 0x4C] };
-CLSID_DxcContainerBuilder :: GUID.{ 0x94134294, 0x411F, 0x4574, .[0xB4, 0xD0, 0x87, 0x41, 0xE2, 0x52, 0x40, 0xD2] };
-CLSID_DxcPdbUtils :: GUID.{ 0x54621DFB, 0xF2CE, 0x457E, .[0xAE, 0x8C, 0xEC, 0x35, 0x5F, 0xAE, 0xEC, 0x7C] };
-CLSID_DxcUtils :: CLSID_DxcLibrary;

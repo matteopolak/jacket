@@ -287,6 +287,13 @@ pub trait WorkspaceObserver: Send {
     /// A compiler for a new workspace, before any source is added.
     fn created(&mut self, compiler: &mut Compiler);
 
+    /// The workspace type checked (`compiled`), or is about to report the error that stopped it:
+    /// its output is not written yet. Returns false to fail a workspace that compiled, as a
+    /// denied warning does.
+    fn checked(&mut self, _compiler: &mut Compiler, _compiled: bool) -> bool {
+        true
+    }
+
     /// The workspace is done (`failed`: it did not compile); the compiler is handed over
     /// instead of being dropped.
     fn finished(&mut self, compiler: Box<Compiler>, failed: bool);

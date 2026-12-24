@@ -1,5 +1,5 @@
-use crate::sema::{Sym, ast};
-
+use crate::diagnostics::Code;
+use crate::sema::{Compiler, ProcId, Result, Span, Sym, ast, err_help};
 
 /// The variable a place expression starts from: `a` in `a`, `a.b` and `a[i].b`.
 fn root_name(expr: &ast::Expr) -> Option<Sym> {
@@ -114,4 +114,24 @@ fn needs_the_element(body: &ast::Stmt, name: Sym) -> bool {
     });
 
     found
+}
+
+impl Compiler {
+    /// Only a macro can insert a `for` loop's body: a call of another `for_expansion` would drop it.
+    pub(super) fn check_expansion_is_macro(&self, procs: &[ProcId], span: Span) -> Result<()> {
+        if let Some(&first) = procs.first()
+            && !procs.iter().any(|&p| self.proc(p).is_macro)
+        {
+            let name = self.proc(first).name;
+
+            return err_help(
+                Code::CannotIterateOver,
+                span,
+                format!("`{name}` expands a `for` loop, so it has to be a macro"),
+                format!("add `#expand` to the declaration of `{name}`"),
+            );
+        }
+
+        Ok(())
+    }
 }

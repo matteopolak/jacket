@@ -103,6 +103,60 @@ def fault_failures(result, enabled, symbols=(), overflow=False):
     return failed
 
 
+def windows_symbol_run(command, cwd, env, save):
+    """Run `command` from `cwd` and keep what it printed in `save`."""
+    result = subprocess.run(command, cwd=cwd, env=env, capture_output=True, timeout=60)
+    save_result(save, result)
+    return result
+
+
+def moved_program_failures(built, moved, library, env, symbols):
+    """A crash report after the program and its PDB were moved to `moved`, run from a third folder, with the fault
+    DLL and its PDB in `library`, found through `PATH`."""
+    moved.mkdir(parents=True, exist_ok=True)
+    for name in ["startup-crash.exe", "startup-crash.pdb", "platform_io_windows_crash.dll"]:
+        shutil.copy2(built / name, moved / name)
+    elsewhere = moved / "elsewhere"
+    elsewhere.mkdir(exist_ok=True)
+    result = windows_symbol_run(
+        [str(moved / "startup-crash.exe")],
+        elsewhere,
+        {**env, "PATH": str(library) + os.pathsep + env.get("PATH", "")},
+        moved / "actual-result",
+    )
+    failed = fault_failures(result, True, symbols)
+    return failed and f"{failed}; {result}"
+
+
+def debug_symbol_failures(output, library, env):
+    """The Debug helper's names for frames of the program and of a DLL it loads from another folder."""
+    debug = ROOT / "stdlib/Debug"
+    program = output / "windows-symbols/debug/debug-windows-symbols.exe"
+    program.parent.mkdir(parents=True, exist_ok=True)
+    built = subprocess.run(
+        [
+            "clang", "-std=c11", "-O2", "-g", "-fno-omit-frame-pointer", "-Wall", "-Wextra", "-Werror", "-I", str(debug / "debug-native"),
+            str(debug / "tests/driven/debug-windows-symbols.c"), str(debug / "debug-native/runtime-windows.c"),
+            "-ldbghelp", "-ladvapi32", "-luser32",
+            "-Wl,/PDBALTPATH:%_PDB%", "-o", str(program),
+        ],
+        cwd=ROOT,
+        env=env,
+    )
+    if built.returncode:
+        return "the program did not build"
+    elsewhere = program.parent / "elsewhere"
+    elsewhere.mkdir(exist_ok=True)
+    result = windows_symbol_run(
+        [str(program), str(library / "platform_io_fault_sdk.dll")],
+        elsewhere,
+        env,
+        program.parent / "actual-result",
+    )
+    missing = [name for name in ["sdk_call_leaf", "report", "main"] if name.encode() + b"+0x" not in result.stdout]
+    return (result.returncode or missing) and f"missing {missing}; {result}"
+
+
 def nullguard_failures(result):
     """O0 Jai near-null safety is separate from hardware-exception handling."""
     failed = []
@@ -455,7 +509,8 @@ def main():
             fault_compiler = "clang"
             triple = "aarch64" if cpu == "arm64" else "x86_64"
             fault_target = [f"--target={triple}-pc-windows-msvc"]
-            fault_linker = [f"-Wl,/IMPLIB:{fault_sdk_library}"]
+            # A PDB named without its folder, as `jaic` names a program's.
+            fault_linker = [f"-Wl,/IMPLIB:{fault_sdk_library}", "-Wl,/PDBALTPATH:%_PDB%"]
         else:
             triple = "aarch64" if cpu == "arm64" else "x86_64"
             fault_compiler = (
@@ -472,6 +527,8 @@ def main():
                 "-shared",
                 "-O2",
                 "-g",
+                # The Debug helper's stack capture follows frame pointers.
+                "-fno-omit-frame-pointer",
                 "-Wall",
                 "-Wextra",
                 "-Werror",
@@ -872,6 +929,17 @@ def main():
                 ],
                 env,
             )
+        if os.name == "nt" and args.windows_crash:
+            library = output / "windows-symbols/debug/library"
+            library.mkdir(parents=True, exist_ok=True)
+            for name in [fault_sdk_dll.name, fault_sdk_dll.with_suffix(".pdb").name]:
+                shutil.copy2(output / name, library / name)
+            named = debug_symbol_failures(output, library, env)
+            if named:
+                failures.append(f"Windows Debug helper symbols: {named}")
+                print("FAILED", failures[-1], file=sys.stderr, flush=True)
+            else:
+                print("passed Windows Debug helper symbols of a DLL elsewhere", flush=True)
         for optimized in [False, True]:
             for policy in ["off", "on", "default"]:
                 children = [
@@ -959,6 +1027,9 @@ def main():
                         )
                     if child_name.endswith(("windows-fault", "windows-symbol-fault", "windows-unicode-fault")):
                         place_file(fault_sdk_dll, crash_output / fault_sdk_dll.name)
+                        if os.name == "nt":
+                            # The compiler links the DLL there; its PDB goes with it.
+                            shutil.copy2(fault_sdk_dll.with_suffix(".pdb"), crash_output)
                     if os.name == "nt":
                         if child_name.endswith("startup-arguments"):
                             before = len(failures)
@@ -998,7 +1069,7 @@ def main():
                             print("FAILED", failures[-1], file=sys.stderr, flush=True)
                             continue
                         symbols = {
-                            "windows-symbol-fault": ("fault_leaf", "fault_middle"),
+                            "windows-symbol-fault": ("fault_leaf", "fault_middle", "sdk_fault_leaf"),
                             "windows-null-call-fault": ("null_call_leaf", "null_call_middle"),
                         }.get(child_name.rsplit("/", 1)[1], ())
                         failed = (
@@ -1012,6 +1083,19 @@ def main():
                             )
                         )
                         save_result(crash_output / "actual-result", result, failed)
+                        if enabled and child_name.endswith("windows-symbol-fault"):
+                            library = output / "windows-symbols" / label / "library"
+                            library.mkdir(parents=True, exist_ok=True)
+                            for name in [fault_sdk_dll.name, fault_sdk_dll.with_suffix(".pdb").name]:
+                                shutil.copy2(output / name, library / name)
+                            moved = moved_program_failures(
+                                crash_output, library.parent / "moved", library, env, symbols
+                            )
+                            if moved:
+                                failures.append(f"Windows symbols of a moved program ({label}): {moved}")
+                                print("FAILED", failures[-1], file=sys.stderr, flush=True)
+                            else:
+                                print("passed Windows symbols of a moved program", label, flush=True)
                         if failed:
                             failures.append(
                                 f"Windows exception diagnostic mismatch ({label}): {failed}; {result}"

@@ -11,6 +11,8 @@ use test_support::toolchain;
 
 use crate::dep_support::{Origin, Project, Run};
 
+#[path = "dep_bindings/built.rs"]
+mod built;
 #[path = "dep_bindings/machine.rs"]
 mod machine;
 
@@ -228,10 +230,14 @@ units = ["{name}.c"]
             format!("/{archive}"),
             std::fs::read(archives.join(&archive)).unwrap(),
         );
+        self.recipe(name, &[(&old, &self.hash(&archive))]);
+        self.recipe(name, changes);
+    }
+
+    /// Changes the text of a recipe.
+    fn recipe(&self, name: &str, changes: &[(&str, &str)]) {
         let file = self.recipes.join(format!("{name}.toml"));
-        let mut text = std::fs::read_to_string(&file)
-            .unwrap()
-            .replace(&old, &self.hash(&archive));
+        let mut text = std::fs::read_to_string(&file).unwrap();
 
         for (from, to) in changes {
             assert!(text.contains(from), "{from}");
@@ -299,6 +305,41 @@ units = ["{name}.c"]
 
 fn ok(run: &Run) {
     assert_eq!(run.code, 0, "{}{}", run.out, run.err);
+}
+
+/// A recipe with no address for the releases it does not list, as SQLite's, has only those it lists.
+#[test]
+fn a_range_chooses_among_the_versions_a_recipe_can_fetch() {
+    let world = World::new();
+    let hash = world.hash("small-1.0.0.tar.gz");
+    let url = format!(
+        "url = \"{}/small-{{version}}.tar.gz\"\n",
+        world.server.address
+    );
+    let own = format!("{}/small-1.0.0.tar.gz", world.server.address);
+
+    world.recipe(
+        "small",
+        &[
+            (&url, ""),
+            (
+                &format!("\"1.0.0\" = \"{hash}\""),
+                &format!("\"1.0.0\" = {{ sha256 = \"{hash}\", url = \"{own}\" }}"),
+            ),
+        ],
+    );
+    let run = world.jacket(&["dep", "add", "small@^2"]);
+
+    assert_ne!(run.code, 0);
+    assert!(
+        run.err
+            .contains("small: no version of its recipe satisfies `^2`; it has 1.0.0"),
+        "{}",
+        run.err
+    );
+
+    ok(&world.jacket(&["dep", "add", "small@^1"]));
+    assert!(world.project.toml().contains("resolved = \"1.0.0\""));
 }
 
 #[test]
@@ -731,73 +772,6 @@ fn every_missing_tool_is_listed_together() {
     );
 }
 
-/// The command jaic's help names, run as it is written, then jaic again.
-#[test]
-#[ignore = "needs a compiled jaibindgen in JACKET_TEST_BINDGEN"]
-fn a_synced_single_file_is_run_by_plain_jaic() {
-    let world = World::new();
-    let generator = jacket_config::env::TEST_BINDGEN
-        .non_empty()
-        .expect("JACKET_TEST_BINDGEN");
-    let dir = world.project.root.path().join("single");
-    let file = dir.join("one.jai");
-
-    std::fs::create_dir_all(&dir).unwrap();
-    std::fs::write(
-        &file,
-        "#import \"Basic\";\n#import \"Extensions/Bindings/Small\";\nmain :: () { print(\"%\\n\", small_answer()); }\n",
-    )
-    .unwrap();
-    let run = world.jacket_with(
-        &["dep", "sync", file.to_str().unwrap()],
-        &[("JACKET_BINDGEN", generator.to_str().unwrap())],
-    );
-
-    assert_eq!(run.code, 0, "{}{}", run.out, run.err);
-
-    let jaic = toolchain::paired_jaic(Path::new(env!("CARGO_BIN_EXE_jacket")));
-    let output = Command::new(jaic)
-        .arg(&file)
-        .arg("-interp")
-        .env("JAIC_STDLIB", test_support::repo::stdlib())
-        .output()
-        .unwrap();
-
-    assert_eq!(
-        String::from_utf8_lossy(&output.stdout),
-        "10\n",
-        "{}",
-        String::from_utf8_lossy(&output.stderr)
-    );
-}
-
-#[test]
-#[ignore = "needs a compiled jaibindgen in JACKET_TEST_BINDGEN"]
-fn a_synced_library_is_imported_and_run() {
-    let world = World::new();
-    let generator = jacket_config::env::TEST_BINDGEN
-        .non_empty()
-        .expect("JACKET_TEST_BINDGEN");
-    let env = [("JACKET_BINDGEN", generator.to_str().unwrap())];
-
-    world.main(
-        "#import \"Basic\";\n#import \"Extensions/Bindings/Small\";\n\nmain :: () {\n    print(\"answer %\\n\", small_answer());\n}\n",
-    );
-    ok(&world.jacket_with(&["dep", "sync"], &env));
-    let run = compiler(&world, &["run", "main.jai"]);
-
-    ok(&run);
-    assert!(run.out.contains("answer 10"), "{}{}", run.out, run.err);
-
-    // Another version replaces it.
-    ok(&world.jacket(&["dep", "add", "small@^1"]));
-    ok(&world.jacket_with(&["dep", "sync"], &env));
-    let run = compiler(&world, &["run", "main.jai"]);
-
-    ok(&run);
-    assert!(run.out.contains("answer 11"), "{}{}", run.out, run.err);
-}
-
 #[test]
 fn a_recipe_of_a_folder_finds_the_helpers_beside_it() {
     let world = World::new();
@@ -809,110 +783,6 @@ fn a_recipe_of_a_folder_finds_the_helpers_beside_it() {
     std::fs::write(&file, text).unwrap();
     std::fs::write(world.recipes.join("extra.jai"), "EXTRA :: 1;\n").unwrap();
     ok(&world.jacket(&["dep", "add", "small@=1.1.0"]));
-}
-
-/// A second pinned archive: a header the first one's declarations are read with, and a unit of it
-/// built into the library.
-#[test]
-#[ignore = "needs a compiled jaibindgen in JACKET_TEST_BINDGEN"]
-fn a_recipe_of_two_sources_builds_one_library() {
-    let world = World::new();
-    let generator = jacket_config::env::TEST_BINDGEN
-        .non_empty()
-        .expect("JACKET_TEST_BINDGEN");
-    let env = [("JACKET_BINDGEN", generator.to_str().unwrap())];
-    let root = world.project.root.path();
-    let more = root.join("archives").join("more-3");
-
-    std::fs::create_dir_all(&more).unwrap();
-    std::fs::write(more.join("LICENSE"), "Copyright (c) Ann\n").unwrap();
-    std::fs::write(more.join("more.h"), "int more_answer(void);\n").unwrap();
-    std::fs::write(
-        more.join("more.c"),
-        "#include \"more.h\"\nint more_answer(void) { return 30; }\n",
-    )
-    .unwrap();
-    let archive = root.join("archives").join("more-3.tar.gz");
-    let status = Command::new("tar")
-        .arg("-czf")
-        .arg(&archive)
-        .arg("-C")
-        .arg(root.join("archives"))
-        .arg("more-3")
-        .status()
-        .unwrap();
-
-    assert!(status.success());
-    world.server.files.lock().unwrap().insert(
-        "/more-3.tar.gz".to_string(),
-        std::fs::read(&archive).unwrap(),
-    );
-
-    let file = world.recipes.join("small.toml");
-    let text = std::fs::read_to_string(&file)
-        .unwrap()
-        .replace(
-            "headers = [\"small.h\"]",
-            "headers = [\"small.h\", \"@more/more.h\"]\nincludes = [\"@more\"]",
-        )
-        .replace("[\"small_\"]", "[\"small_\", \"more_\"]")
-        .replace(
-            "units = [\"small.c\"]",
-            "units = [\"small.c\", \"@more/more.c\"]\ninclude = [\"@more\"]",
-        );
-    let text = format!(
-        "{text}\n[sources.more]\nversion = \"3\"\nurl = \"{}/more-{{version}}.tar.gz\"\n\
-         root = \"more-{{version}}\"\nsha256 = \"{}\"\nlicense = [\"LICENSE\"]\n",
-        world.server.address,
-        world.hash("more-3.tar.gz"),
-    );
-
-    std::fs::write(&file, text).unwrap();
-    world.main(
-        "#import \"Basic\";\n#import \"Extensions/Bindings/Small\";\n\nmain :: () {\n    print(\"% %\\n\", small_answer(), more_answer());\n}\n",
-    );
-    ok(&world.jacket_with(&["dep", "sync"], &env));
-    let run = compiler(&world, &["run", "main.jai"]);
-
-    ok(&run);
-    assert!(run.out.contains("10 30"), "{}{}", run.out, run.err);
-}
-
-/// A program holds one copy of a library that another one needs, in code that runs at compile time and in the program,
-/// whichever of the two is called first, and also when it imports only the other one.
-#[test]
-#[ignore = "needs a compiled jaibindgen in JACKET_TEST_BINDGEN"]
-fn a_library_and_the_one_that_needs_it_share_their_state() {
-    let world = World::new();
-    let generator = jacket_config::env::TEST_BINDGEN
-        .non_empty()
-        .expect("JACKET_TEST_BINDGEN");
-    let env = [("JACKET_BINDGEN", generator.to_str().unwrap())];
-
-    world.dependent();
-
-    for (order, imports) in [
-        (["small_count", "other_count"], vec!["Small", "Other"]),
-        (["other_count", "small_count"], vec!["Other", "Small"]),
-        (["other_count", "other_count"], vec!["Other"]),
-    ] {
-        let imports: String = imports
-            .iter()
-            .map(|module| format!("#import \"Extensions/Bindings/{module}\";\n"))
-            .collect();
-
-        world.main(&format!(
-            "#import \"Basic\";\n{imports}\ncount :: () -> s32 {{\n    step: s32 = 2;\n    {}(xx *step);\n    \
-             return {}(xx *step);\n}}\n\nAT_COMPILE_TIME :: #run count();\n\nmain :: () {{\n    \
-             print(\"counts % %\\n\", AT_COMPILE_TIME, count());\n}}\n",
-            order[0], order[1]
-        ));
-        ok(&world.jacket_with(&["dep", "sync"], &env));
-        let run = compiler(&world, &["run", "main.jai"]);
-
-        ok(&run);
-        assert!(run.out.contains("counts 4 4"), "{}{}", run.out, run.err);
-    }
 }
 
 /// The library another one's recipe needs gets an entry with it, which stays when that one goes: the program may import
@@ -1062,193 +932,6 @@ fn two_recipes_whose_ranges_share_no_version_are_an_error_naming_both() {
     assert_eq!(world.project.toml(), before);
 }
 
-/// The prefix of a class exports its methods, whose symbols do not start with it.
-#[test]
-#[ignore = "needs a compiled jaibindgen in JACKET_TEST_BINDGEN"]
-fn a_recipe_s_exports_name_cpp_classes_and_functions() {
-    let world = World::new();
-    let generator = jacket_config::env::TEST_BINDGEN
-        .non_empty()
-        .expect("JACKET_TEST_BINDGEN");
-    let env = [("JACKET_BINDGEN", generator.to_str().unwrap())];
-
-    world.source(
-        "small",
-        &[
-            (
-                "small.h",
-                "class smBox {\npublic:\n    int doubled() const;\n    int value;\n};\nint smSum(int a, int b);\n",
-            ),
-            (
-                "small.cpp",
-                "#include \"small.h\"\nint hidden(int a) { return a * 2; }\n\
-                 int smBox::doubled() const { return hidden(value); }\n\
-                 int smSum(int a, int b) { return a + b; }\n",
-            ),
-        ],
-        &[
-            ("[build]", "cplusplus = true\n\n[build]"),
-            ("[\"small_\"]", "[\"smB\", \"smS\"]"),
-            ("units = [\"small.c\"]", "units = [\"small.cpp\"]"),
-        ],
-    );
-    world.main(
-        "#import \"Basic\";\n#import \"Extensions/Bindings/Small\";\n\n\
-         answer :: () -> s32 {\n    box := smBox.{ value = 5 };\n    return smSum(smBox.doubled(*box), 3);\n}\n\n\
-         AT_COMPILE_TIME :: #run answer();\n\n\
-         main :: () {\n    print(\"answers % %\\n\", AT_COMPILE_TIME, answer());\n}\n",
-    );
-    ok(&world.jacket_with(&["dep", "sync"], &env));
-    let run = compiler(&world, &["run", "main.jai"]);
-
-    ok(&run);
-    assert!(run.out.contains("answers 13 13"), "{}{}", run.out, run.err);
-}
-
-/// The library has a symbol for every function the module names, also those the header defines
-/// inline, and the module does not name the ones no program can call.
-#[test]
-#[ignore = "needs a compiled jaibindgen in JACKET_TEST_BINDGEN"]
-fn the_library_defines_what_a_cpp_header_defines_inline() {
-    let world = World::new();
-    let generator = jacket_config::env::TEST_BINDGEN
-        .non_empty()
-        .expect("JACKET_TEST_BINDGEN");
-    let env = [("JACKET_BINDGEN", generator.to_str().unwrap())];
-
-    world.source(
-        "small",
-        &[
-            (
-                "small.h",
-                "void smForget(void);\nstruct smPair {\n    int left, right;\n    smPair(int both) : left(both), right(both) {}\n\
-                 \x20   ~smPair() { smForget(); }\n    int sum() const { return left + right; }\n\
-                 \x20   int product() const;\n    void grow(int &by) { left += by; }\n\
-                 protected:\n    int guarded() { return left; }\n};\n\
-                 inline int smPair::product() const { return left * right; }\n\
-                 inline bool smOk(unsigned status) { return status == 0; }\n\
-                 void smRemoved(int) = delete;\nint smCount(void);\n",
-            ),
-            (
-                "small.cpp",
-                "#include \"small.h\"\nstatic int forgotten;\n\
-                 void smForget(void) { forgotten++; }\nint smCount(void) { return forgotten; }\n",
-            ),
-        ],
-        &[
-            ("[build]", "cplusplus = true\n\n[build]"),
-            ("[\"small_\"]", "[\"sm\"]"),
-            ("units = [\"small.c\"]", "units = [\"small.cpp\"]"),
-        ],
-    );
-    world.main(
-        "#import \"Basic\";\nSmall :: #import \"Extensions/Bindings/Small\";\n\n\
-         #assert !#exists(Small.smRemoved);\n#assert !#exists(Small.smPair.guarded);\n\n\
-         answer :: () -> s32 {\n    using Small;\n    pair: smPair = ---;\n    smPair.Constructor(*pair, 4);\n\
-         \x20   by: s32 = 1;\n    smPair.grow(*pair, *by);\n\
-         \x20   result := smPair.sum(*pair) * 100 + smPair.product(*pair);\n    if smOk(0) result += 1000;\n\
-         \x20   smPair.Destructor(*pair);\n    return result + smCount();\n}\n\n\
-         AT_COMPILE_TIME :: #run answer();\n\n\
-         main :: () {\n    print(\"answers % %\\n\", AT_COMPILE_TIME, answer());\n}\n",
-    );
-    ok(&world.jacket_with(&["dep", "sync"], &env));
-    let run = compiler(&world, &["run", "main.jai"]);
-
-    ok(&run);
-    assert!(
-        run.out.contains("answers 1921 1921"),
-        "{}{}",
-        run.out,
-        run.err
-    );
-}
-
-/// The module without a group has the other declarations, and names the group's nowhere.
-#[test]
-#[ignore = "needs a compiled jaibindgen in JACKET_TEST_BINDGEN"]
-fn a_group_is_left_out_of_a_module_of_its_own() {
-    let world = World::new();
-    let generator = jacket_config::env::TEST_BINDGEN
-        .non_empty()
-        .expect("JACKET_TEST_BINDGEN");
-    let env = [("JACKET_BINDGEN", generator.to_str().unwrap())];
-
-    world.source(
-        "small",
-        &[(
-            "small.h",
-            "typedef struct { int value; } Small_Kind;\nint small_answer(void);\n",
-        )],
-        &[(
-            "[build]",
-            "[[bindings.groups]]\nname = \"calls\"\nwithout = \"No_Calls\"\nfunctions = true\n\n[build]",
-        )],
-    );
-
-    // The library alone is named, which is what `dep sync` has to build.
-    world.main(
-        "#import \"Basic\";\nTypes :: #import \"Extensions/Bindings/Small/No_Calls\";\n\n\
-         #assert !#exists(Types.small_answer);\n\n\
-         main :: () {\n    print(\"size %\\n\", size_of(Types.Small_Kind));\n}\n",
-    );
-    ok(&world.jacket_with(&["dep", "sync"], &env));
-    let run = compiler(&world, &["run", "main.jai"]);
-
-    ok(&run);
-    assert!(run.out.contains("size 4"), "{}{}", run.out, run.err);
-
-    world.main(
-        "#import \"Basic\";\n#import \"Extensions/Bindings/Small\";\n\n\
-         main :: () {\n    print(\"% %\\n\", size_of(Small_Kind), small_answer());\n}\n",
-    );
-    let run = compiler(&world, &["run", "main.jai"]);
-
-    ok(&run);
-    assert!(run.out.contains("4 10"), "{}{}", run.out, run.err);
-}
-
-/// What a release ships works wherever it is unpacked, without the builds it was made from.
-#[test]
-#[ignore = "needs a compiled jaibindgen in JACKET_TEST_BINDGEN"]
-fn filled_libraries_find_the_ones_they_need_beside_them() {
-    let world = World::new();
-    let generator = jacket_config::env::TEST_BINDGEN
-        .non_empty()
-        .expect("JACKET_TEST_BINDGEN");
-    let env = [("JACKET_BINDGEN", generator.to_str().unwrap())];
-    let root = world.project.root.path();
-    let (made, moved) = (root.join("made"), root.join("moved"));
-
-    world.dependent();
-    ok(&world.jacket_with(
-        &["dep", "fill", "other", "--out", made.to_str().unwrap()],
-        &env,
-    ));
-    std::fs::rename(&made, &moved).unwrap();
-    std::fs::remove_dir_all(root.join("cache")).unwrap();
-    let platform = std::fs::read_dir(&moved)
-        .unwrap()
-        .map(|entry| entry.unwrap().path())
-        .find(|path| path.is_dir())
-        .unwrap();
-    let toml = world.project.toml().replace(
-        "[project]\n",
-        &format!("[project]\nimport-path = ['{}']\n", platform.display()),
-    );
-
-    std::fs::write(world.project.dir.join("jacket.toml"), toml).unwrap();
-    world.main(
-        "#import \"Basic\";\n#import \"Extensions/Bindings/Other\";\n\n\
-         count :: () -> s32 {\n    step: s32 = 2;\n    return other_count(xx *step);\n}\n\n\
-         AT_COMPILE_TIME :: #run count();\n\n\
-         main :: () {\n    print(\"counts % %\\n\", AT_COMPILE_TIME, count());\n}\n",
-    );
-    let run = compiler(&world, &["run", "main.jai"]);
-
-    ok(&run);
-    assert!(run.out.contains("counts 2 2"), "{}{}", run.out, run.err);
-}
-
 #[test]
 fn a_needed_library_that_does_not_build_for_the_system_is_an_error_naming_both() {
     let world = World::new();
@@ -1288,67 +971,4 @@ fn find(folder: &Path, name: &str) -> Option<PathBuf> {
             path if path.is_dir() => find(&path, name),
             path => (entry.file_name() == name).then_some(path),
         })
-}
-
-/// Headers that mark nothing still give a DLL its symbols: those of the named prefix, and no
-/// others, on every system.
-#[test]
-#[ignore = "needs a compiled jaibindgen in JACKET_TEST_BINDGEN"]
-fn a_recipe_s_exports_are_the_named_prefix_alone() {
-    let world = World::new();
-    let generator = jacket_config::env::TEST_BINDGEN
-        .non_empty()
-        .expect("JACKET_TEST_BINDGEN");
-    let env = [("JACKET_BINDGEN", generator.to_str().unwrap())];
-
-    world.source(
-        "small",
-        &[(
-            "small.c",
-            "int private_count = 3;\nint private_step(void) { return private_count; }\n\
-             int small_answer(void) { return 7 + private_step(); }\n",
-        )],
-        &[],
-    );
-    world.main(
-        "#import \"Basic\";\n#import \"Extensions/Bindings/Small\";\n\nmain :: () {\n    print(\"answer %\\n\", small_answer());\n}\n",
-    );
-    ok(&world.jacket_with(&["dep", "sync"], &env));
-    let run = compiler(&world, &["run", "main.jai"]);
-
-    ok(&run);
-    assert!(run.out.contains("answer 10"), "{}{}", run.out, run.err);
-
-    let shared = if cfg!(windows) {
-        "libsmall.dll"
-    } else if cfg!(target_os = "macos") {
-        "libsmall.dylib"
-    } else {
-        "libsmall.so"
-    };
-    let built = find(world.project.root.path(), shared).expect(shared);
-    let bytes = std::fs::read(built).unwrap();
-    let exported: Vec<String> = object::Object::exports(&object::File::parse(&*bytes).unwrap())
-        .unwrap()
-        .iter()
-        .map(|export| {
-            String::from_utf8_lossy(export.name())
-                .trim_start_matches('_')
-                .to_string()
-        })
-        .collect();
-
-    assert_eq!(exported, ["small_answer"]);
-
-    // A prefix that names nothing is the author's mistake.
-    world.source("small", &[], &[("[\"small_\"]", "[\"smal1_\"]")]);
-    let run = world.jacket_with(&["dep", "sync"], &env);
-
-    assert_ne!(run.code, 0);
-    assert!(
-        format!("{}{}", run.out, run.err).contains("defines no symbol"),
-        "{}{}",
-        run.out,
-        run.err
-    );
 }

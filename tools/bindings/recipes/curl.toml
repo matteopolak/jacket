@@ -1,0 +1,94 @@
+# The system's libcurl, for transfers with URLs. docs/tools/recipes.md describes the format.
+description = "Transfers with URLs, by the system's libcurl"
+module = "Curl"
+default = "8.24.0"
+systems = ["macos", "linux", "windows"]
+
+[source]
+repository = "https://github.com/curl/curl"
+tag = "curl-{version}"
+separator = "_"
+url = "https://github.com/curl/curl/releases/download/{tag}/curl-{version}.tar.gz"
+root = "curl-{version}"
+license = ["COPYING"]
+
+# Tested versions and the sha256 of their source archives. Older ones are those that systems have.
+[versions]
+"7.81.0" = "ac8e1087711084548d788ef18b9b732c8de887457b81f616fc681d1044b32f98"
+"7.88.1" = "cdb38b72e36bc5d33d5b8810f8018ece1baa29a8f215b4495e495ded82bbf3c7"
+"8.5.0" = "05fc17ff25b793a437a0906e0484b82172a9f4de02be5ed447e0cab8c3475add"
+"8.7.1" = "f91249c87f68ea00cf27c44fdfa5a78423e41e71b7d408e5901a9896d905c495"
+"8.14.1" = "6766ada7101d292b42b8b15681120acd68effa4a9660935853cf6d61f0d984d4"
+"8.24.0" = "879678355aba249bff88332d297dae28c606dbd435720faa52d166c2abf15ef4"
+
+[bindings]
+headers = ["include/curl/curl.h"]
+includes = ["include"]
+library = "libcurl"
+system-library = "curl"
+enum-prefixes = [["CURLcode", "CURLE_"]]
+
+[bindings.linux]
+exported = """
+FILE :: struct {}
+time_t :: s64;
+sa_family_t :: u16;
+socklen_t :: u32;
+fd_set :: struct {
+    __fds_bits: [1024 / (8 * size_of(*void))] #ifx size_of(*void) == 4 then s32 else s64;
+}
+sockaddr :: struct {
+    sa_family: sa_family_t;
+    sa_data: [14] u8;
+}
+"""
+
+[bindings.macos]
+imports = ["POSIX"]
+preamble = """
+socklen_t :: u32;
+fd_set :: struct {
+    fds_bits: [32] s32;
+}
+sockaddr :: struct {
+    sa_len: u8;
+    sa_family: u8;
+    sa_data: [14] u8;
+}
+"""
+
+[bindings.windows]
+preamble = """
+time_t :: s64;
+socklen_t :: s32;
+FILE :: struct {}
+SOCKET :: u64;
+fd_set :: struct {
+    fd_count: u32;
+    fd_array: [64] u64;
+}
+sockaddr :: struct {
+    sa_family: u16;
+    sa_data: [14] u8;
+}
+"""
+
+[bindings.system-headers]
+file = "system.h"
+names = [
+    "ConditionalMacros.h",
+    "inttypes.h",
+    "limits.h",
+    "stdarg.h",
+    "stdio.h",
+    "sys/param.h",
+    "sys/poll.h",
+    "sys/select.h",
+    "sys/socket.h",
+    "sys/time.h",
+    "sys/types.h",
+    "time.h",
+    "windows.h",
+    "winsock2.h",
+    "ws2tcpip.h",
+]

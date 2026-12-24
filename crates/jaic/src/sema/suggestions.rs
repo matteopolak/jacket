@@ -7,6 +7,7 @@ use std::sync::Arc;
 use super::module_rank::ModuleRanking;
 use super::name_caches::DeclaringKey;
 use super::scope::{EntityId, EntityKind, ScopeId, UsingEntry};
+use super::stdlib_index::only_elsewhere;
 use super::stdlib_index::{StdlibIndex, StdlibView, Wanted};
 use super::{Compiler, ModuleId, Sym, TypeId};
 use crate::ast::{Expr, ExprKind, StmtKind};
@@ -17,6 +18,7 @@ use crate::lexer::{P, Tok};
 use crate::sema::SourceState;
 use crate::sema::TypeState;
 use crate::source::{Applicability, FileId, ImportSuggestion, Span, Suggestion};
+use crate::target::TargetOs;
 
 /// The most modules an unknown name's help offers to import.
 const MAX_IMPORTS: usize = 4;
@@ -168,13 +170,22 @@ impl Compiler {
         // for another target or other module parameters, so adding the import would not help.
         let imported = self.imported_module_names(scope);
 
-        if let Some(at) = imports
+        let elsewhere = self
+            .caches
+            .declared_elsewhere
+            .borrow()
+            .get(wanted)
+            .map(|(module, _)| module.clone());
+
+        if let Some(module) = imports
             .iter()
-            .position(|i| i.name.is_none() && imported.contains(&i.module.as_str()))
+            .filter(|i| i.name.is_none())
+            .map(|i| i.module.as_str())
+            .chain(elsewhere.as_deref())
+            .find(|module| imported.contains(module))
         {
             d = d.with_help(format!(
-                "`{}` is imported, but does not declare `{wanted}` for this target and these module parameters",
-                imports[at].module
+                "`{module}` is imported, but does not declare `{wanted}` for this target and these module parameters"
             ));
             imports.clear();
         }
@@ -302,6 +313,15 @@ impl Compiler {
             });
         }
 
+        if imports.is_empty()
+            && let Some((module, systems)) = self.caches.declared_elsewhere.borrow().get(wanted)
+        {
+            d = d.with_help(format!(
+                "`{wanted}` is declared in the `{module}` module for {} only",
+                system_names(systems)
+            ));
+        }
+
         if imports.len() > 1 {
             let others: Vec<String> = imports[1..]
                 .iter()
@@ -416,9 +436,46 @@ impl Compiler {
         } else {
             Vec::new()
         };
-        let modules = view.modules_exporting_name(name, &*self.src.fs);
+        let mut modules = view.modules_exporting_name(name, &*self.src.fs);
 
+        self.leave_out_other_systems(&view, name, &mut modules);
         self.ranked_imports(&view, named, modules)
+    }
+
+    /// Takes out of `modules` those that declare `name` only for another system than the
+    /// target's, and remembers one of them with its systems for the help to name.
+    fn leave_out_other_systems(&self, view: &StdlibView, name: &str, modules: &mut Vec<usize>) {
+        let Some(stdlib) = self.options.stdlib_root() else {
+            return;
+        };
+        let mut elsewhere = Vec::new();
+
+        modules.retain(|&m| {
+            let systems = only_elsewhere(
+                &*self.src.fs,
+                stdlib,
+                view.module_entry(m),
+                name,
+                self.options.os,
+                self.options.cpu,
+            );
+            let here = systems.is_empty();
+
+            if !here {
+                elsewhere.push((view.module_name(m).to_string(), systems));
+            }
+
+            here
+        });
+
+        if modules.is_empty()
+            && let Some(first) = elsewhere.into_iter().min_by(|a, b| a.0.cmp(&b.0))
+        {
+            self.caches
+                .declared_elsewhere
+                .borrow_mut()
+                .insert(name.to_string(), first);
+        }
     }
 
     /// `found` followed by the modules `modules` (indexes into the standard library), best
@@ -854,5 +911,26 @@ impl Compiler {
                     .collect()
             });
         self.ty.no_member_with(ty, name, span, declared)
+    }
+}
+
+/// `systems` as written in a sentence: `macOS`, `macOS and iOS`, `Linux, macOS and iOS`.
+fn system_names(systems: &[TargetOs]) -> String {
+    let names: Vec<&str> = systems
+        .iter()
+        .map(|os| match os {
+            TargetOs::Linux => "Linux",
+            TargetOs::Windows => "Windows",
+            TargetOs::MacOS => "macOS",
+            TargetOs::IOS => "iOS",
+            TargetOs::Android => "Android",
+            TargetOs::Wasm => "WebAssembly",
+            TargetOs::None => "no system",
+        })
+        .collect();
+
+    match names.split_last() {
+        Some((last, rest)) if !rest.is_empty() => format!("{} and {last}", rest.join(", ")),
+        _ => names.concat(),
     }
 }

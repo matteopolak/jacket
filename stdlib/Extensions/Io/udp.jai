@@ -373,9 +373,7 @@ local_address :: (socket: Udp_Socket) -> Address, Io_Error {
 // ```
 close :: (socket: Udp_Socket, now := false) -> Io_Error {
     if now {
-        close_without_waiting(socket.handle);
-
-        return .NONE;
+        return close_without_waiting(socket.handle);
     }
 
     return close_handle(socket.handle);
@@ -388,7 +386,7 @@ udp_socket :: (family: Address_Family) -> Udp_Socket, Io_Error {
     if fd < 0 return .{}, error_from_result(fd);
 
     socket: Udp_Socket;
-    socket.handle = .{ fd, .SOCKET };
+    socket.handle = handle_of(fd, .SOCKET);
     socket.family = family;
 
     return socket, .NONE;

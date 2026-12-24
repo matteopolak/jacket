@@ -426,6 +426,7 @@ mod native_paths;
 mod parse;
 mod run;
 mod usage;
+mod warnings;
 
 /// Whether text on standard output is coloured, by the rules diagnostics use on standard error.
 fn stdout_color(choice: jaic::render::ColorChoice) -> bool {

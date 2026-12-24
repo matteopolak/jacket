@@ -50,23 +50,10 @@ Sockets :: #import "internal/bindings/posix/sockets";
     }
 
     socketpair :: (domain: s32, type: Kind, protocol: Sockets.IPPROTO, fds: *[2] s32) -> s32 #c_call {
-        #if OS == .ANDROID {
-            return Sockets.socketpair(domain, flagged(type), protocol, fds.data);
-        } else {
-            return Sockets.socketpair(domain, flagged(type), protocol, fds);
-        }
+        return Sockets.socketpair(domain, flagged(type), protocol, fds);
     }
 
     flagged :: (type: Kind) -> Kind #c_call {
         return cast(Kind) ((cast(u32) type) | (cast(u32) Kind.CLOEXEC));
     }
-}
-
-// `socketpair` as `POSIX` declares it: Android's takes a pointer to the first descriptor there.
-#if OS == .ANDROID {
-    posix_socketpair :: (domain: s32, type: Kind, protocol: Sockets.IPPROTO, fds: *s32) -> s32 #c_call {
-        return Sockets.socketpair(domain, flagged(type), protocol, fds);
-    }
-} else {
-    posix_socketpair :: socketpair;
 }

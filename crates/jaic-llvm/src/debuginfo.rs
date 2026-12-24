@@ -304,6 +304,7 @@ impl<'ctx, 'p> DebugInfo<'ctx, 'p> {
             DebugTypeKind::Struct {
                 fields,
                 union,
+                ..
             } => {
                 let tag = if *union {
                     DW_TAG_UNION_TYPE
@@ -746,7 +747,14 @@ impl<'ctx> FnDebug<'ctx> {
                     let _ = allocas.build_store(slot, value);
                 }
 
-                (slot, direct)
+                (
+                    slot,
+                    if var.indirect {
+                        deref
+                    } else {
+                        direct
+                    },
+                )
             } else {
                 let Ok(spill) = allocas.build_alloca(ptr_ty, "dbg.addr") else {
                     continue;

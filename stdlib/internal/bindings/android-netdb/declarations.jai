@@ -26,8 +26,6 @@ setnetent :: (__stay_open: s32) -> void #c_call #foreign libc;
 endprotoent :: () -> void #c_call #foreign libc;
 getprotoent :: () -> *protoent #c_call #foreign libc;
 setprotoent :: (__stay_open: s32) -> void #c_call #foreign libc;
-in6addr_any: in6_addr #elsewhere libc;
-in6addr_loopback: in6_addr #elsewhere libc;
 getifaddrs :: (__list_ptr: **ifaddrs) -> s32 #c_call #foreign libc;
 // [freeifaddrs(3)](http://man7.org/linux/man-pages/man3/freeifaddrs.3.html) frees a linked list of
 // `struct ifaddrs` returned by [getifaddrs].

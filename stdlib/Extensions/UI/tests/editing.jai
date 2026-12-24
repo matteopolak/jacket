@@ -36,6 +36,113 @@
         frame(ui);
     }
 
+    a_read_only_editor_is_not_changed_by_undo_or_redo :: () {
+        app: Editor_App;
+
+        defer free(*app.edit);
+        set_contents(*app.edit, "");
+        insert_text(*app.edit, "log line\n");
+        ui := headless(.{ width = 400, height = 200 });
+
+        defer free(*ui);
+        mount(*ui, *app, (app: *Editor_App) {
+            for column() text_editor(*app.edit, .{ read_only = true });
+        });
+        frame(*ui);
+        focused_editor(*ui);
+
+        command: Modifiers;
+
+        #if OS == .MACOS command.super = true;
+        else command.ctrl = true;
+
+        press(*ui, cast(Key_Code) #char "Z", command);
+        expect_equal(contents(*app.edit), "log line\n");
+
+        // Something the program undid stays undone, too.
+        require(undo_edit(*app.edit));
+        press(*ui, cast(Key_Code) #char "Y", command);
+
+        shifted := command;
+
+        shifted.shift = true;
+        press(*ui, cast(Key_Code) #char "Z", shifted);
+        expect_equal(contents(*app.edit), "");
+    } @test
+
+    tab_fills_to_the_next_stop_by_characters :: () {
+        edit: Text_Edit;
+
+        defer free(*edit);
+        set_contents(*edit, "é");
+        move_caret(*edit, 2);
+        insert_tab(*edit, 4);
+        expect_equal(contents(*edit), "é   ");
+
+        // A selection is replaced, so the stop is counted from where it starts.
+        set_contents(*edit, "abcdef");
+        move_caret(*edit, 1);
+        move_caret(*edit, 3, extend = true);
+        insert_tab(*edit, 4);
+        expect_equal(contents(*edit), "a   def");
+    } @test
+
+    vertical_movement_after_undo_starts_from_the_restored_column :: () {
+        ui := headless(.{ width = 400, height = 200 });
+        edit: Text_Edit;
+
+        defer free(*ui);
+        defer free(*edit);
+        set_contents(*edit, "a long first line\nsecond long line\nthird long line");
+        insert_text(*edit, "x"); // at the start, where undo puts the caret back
+        move_caret(*edit, 10);
+        handle_key(*ui, *edit, .{ kind = .KEY, key = .ARROW_DOWN }, .{}, .{}, 10);
+        undo_edit(*edit);
+        handle_key(*ui, *edit, .{ kind = .KEY, key = .ARROW_DOWN }, .{}, .{}, 10);
+
+        line, column := caret_position(*edit);
+
+        expect_equal(line, 1);
+        expect_equal(column, 0);
+    } @test
+
+    each_byte_that_is_no_utf8_is_a_character_of_its_own :: () {
+        edit: Text_Edit;
+
+        defer free(*edit);
+        set_contents(*edit, "caf\xe9 au");
+        move_caret(*edit, 3);
+        move_by(*edit, .CHARACTER, 1);
+        expect_equal(edit.cursor, 4);
+        move_by(*edit, .CHARACTER, -1);
+        expect_equal(edit.cursor, 3);
+
+        // A lead byte with no continuation, and continuation bytes with no lead.
+        set_contents(*edit, "\xe6b");
+        move_caret(*edit, 0);
+        delete_by(*edit, .CHARACTER, 1);
+        expect_equal(contents(*edit), "b");
+
+        set_contents(*edit, "a\x80\x80z");
+        move_caret(*edit, 4);
+
+        for want: int.[3, 2, 1, 0] {
+            move_by(*edit, .CHARACTER, -1);
+            expect_equal(edit.cursor, want);
+        }
+
+        for want: int.[1, 2, 3, 4] {
+            move_by(*edit, .CHARACTER, 1);
+            expect_equal(edit.cursor, want);
+        }
+
+        // A word step gets past them too.
+        set_contents(*edit, "\xe9\xe9 word");
+        move_caret(*edit, 0);
+        move_by(*edit, .WORD, 1);
+        expect(edit.cursor > 0);
+    } @test
+
     typing_edits_the_focused_editor :: () {
         app: Editor_App;
 

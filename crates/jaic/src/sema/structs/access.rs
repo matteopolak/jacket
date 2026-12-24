@@ -11,6 +11,16 @@ use crate::sema::{
 use crate::types::{ArrayKind, LayoutState, TypeKind};
 
 impl Compiler {
+    /// The type already found for the call `e` in `scope` (see `code_call_types`).
+    fn known_code_type(&self, e: &ast::Expr, scope: ScopeId) -> Option<TypeId> {
+        let (body, ty) = self.code_call_types.get(&(e.span, scope))?;
+        let (ast::CodeBody::Expr(known) | ast::CodeBody::Null(known)) = &**body else {
+            return None;
+        };
+
+        known.same_shape(e).then_some(*ty)
+    }
+
     /// Warns when code outside `module` names, as `Module.name`, something the module declares
     /// under `#scope_module`, unless its file lies in the module's own folder. The name still
     /// resolves.
@@ -188,6 +198,10 @@ impl Compiler {
 
                 let code_scope = self.pr.code_scopes[code.0 as usize];
 
+                if let Some(ty) = self.known_code_type(e, code_scope) {
+                    return Ok(Operand::Type(ty));
+                }
+
                 if !self.codes_being_typed.insert(code) {
                     return err(
                         Code::CyclicCompileTime,
@@ -210,7 +224,14 @@ impl Compiler {
                     other => other.ty(),
                 };
 
-                return Ok(Operand::Type(self.ty.written_type(ty)));
+                let ty = self.ty.written_type(ty);
+
+                if matches!(e.kind, ast::ExprKind::Call { .. }) {
+                    self.code_call_types
+                        .insert((e.span, code_scope), (body.clone(), ty));
+                }
+
+                return Ok(Operand::Type(ty));
             }
             Operand::Const {
                 ty, ..

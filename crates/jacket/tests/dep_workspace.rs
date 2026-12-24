@@ -232,6 +232,38 @@ fn dependencies_of_a_workspace_are_pinned_once_at_its_root() {
 
     assert_eq!(list.code, 0, "{}{}", list.out, list.err);
     assert!(list.out.contains("json"), "{}", list.out);
+
+    // A member still takes it: removing the pin would leave that line naming nothing.
+    let refused = project.jacket(&["dep", "remove", "json"]);
+
+    assert_ne!(refused.code, 0, "{}", refused.out);
+    assert!(
+        refused.err.contains("apps/app/jacket.toml"),
+        "{}",
+        refused.err
+    );
+    assert_eq!(project.toml(), toml);
+    assert!(project.dir.join("modules/json/module.jai").is_file());
+
+    // A line that names no pin, however it got there.
+    std::fs::write(
+        project.dir.join("apps/app/jacket.toml"),
+        "[dependencies]\njson = { workspace = true }\nghost = { workspace = true }\n",
+    )
+    .unwrap();
+    let check = project.jacket(&["dep", "check", "--offline"]);
+
+    assert_eq!(check.code, 1, "{}{}", check.out, check.err);
+    assert!(
+        check.err.contains("ghost") && check.err.contains("apps/app/jacket.toml"),
+        "{}",
+        check.err
+    );
+
+    std::fs::write(project.dir.join("apps/app/jacket.toml"), "").unwrap();
+    let removed = project.jacket(&["dep", "remove", "json"]);
+
+    assert_eq!(removed.code, 0, "{}{}", removed.out, removed.err);
 }
 
 /// Corpus repositories have no `jacket.toml`: their modules sit under `modules/`.

@@ -1,4 +1,7 @@
 //! Operands and the per-procedure lowering context.
+pub(crate) use super::frames::{
+    CleanupMark, DeferAction, DeferEntry, InsertReplacements, LoopFrame, LoopRemove,
+};
 pub(crate) use super::origin::Origin;
 use super::scope::BuiltinProc;
 use super::value::{LibraryId, PolyStructId};
@@ -9,6 +12,8 @@ use super::{
 use crate::diagnostics::{Code, Diagnostic};
 use crate::ir::{Builder, Ty, Val};
 use crate::types::{ArrayKind, TypeKind};
+
+mod context;
 
 /// Result of checking an expression.
 #[derive(Clone, Debug)]
@@ -192,6 +197,19 @@ impl Operand {
         }
     }
 
+    /// The same for an explicit `cast` (see [`Origin::cast_bit_pattern`]).
+    pub fn cast_bit_pattern(&self) -> bool {
+        match self {
+            Operand::Callable {
+                operand, ..
+            } => operand.cast_bit_pattern(),
+            Operand::Const {
+                origin, ..
+            } => origin.cast_bit_pattern(),
+            _ => false,
+        }
+    }
+
     pub fn untyped_int(value: i128) -> Operand {
         Operand::Const {
             ty: TypeId::S64,
@@ -220,75 +238,6 @@ pub enum Immutable {
     Iterator,
 }
 
-#[derive(Clone)]
-pub struct LoopFrame {
-    pub label: Option<Sym>,
-    pub break_block: ir::BlockId,
-    pub continue_block: ir::BlockId,
-    /// Defer depth at loop entry.
-    pub defer_depth: CleanupMark,
-    /// What `remove` does in this loop.
-    pub remove: LoopRemove,
-}
-
-#[derive(Clone)]
-pub enum LoopRemove {
-    /// A `for` over a resizable array or an array view: the address of the container, the index
-    /// slot, the element type, whether the loop runs in reverse and how the array holds its
-    /// length.
-    Array(Val, Val, TypeId, bool, ArrayKind),
-    /// `remove` is an error in this loop; the message says why.
-    Unsupported(String),
-}
-
-/// What `break`, `continue` and `remove` aimed at an inserted for-loop body become.
-#[derive(Clone)]
-pub struct InsertReplacements {
-    /// Index in `FnCtx::loops` of the body's loop frame.
-    pub loop_index: usize,
-    /// Scope of the `#insert` (the macro), where replacements are checked.
-    pub scope: ScopeId,
-    /// The expansions the `#insert` is written in, which `return` and a backtick in a
-    /// replacement refer to, and `FnCtx::caller_code_macros` there.
-    pub macros: Vec<MacroFrame>,
-    pub caller_code_macros: Option<usize>,
-    pub break_: Option<ast::Expr>,
-    pub continue_: Option<ast::Expr>,
-    pub remove: Option<ast::Expr>,
-}
-
-#[derive(Clone)]
-pub struct CleanupMark {
-    position: Arc<std::sync::atomic::AtomicUsize>,
-    serial: usize,
-}
-
-impl CleanupMark {
-    pub fn position(&self) -> usize {
-        self.position.load(std::sync::atomic::Ordering::Relaxed)
-    }
-}
-
-#[derive(Clone)]
-pub enum DeferAction {
-    Statement(ast::Stmt),
-    RestoreContext {
-        previous: Option<Val>,
-        saved_slot: Val,
-    },
-}
-
-#[derive(Clone)]
-pub struct DeferEntry {
-    pub action: DeferAction,
-    pub active: Option<Val>,
-    pub lifetime_site: Option<Span>,
-    pub scope: ScopeId,
-    /// For a `` `defer `` in a macro: the caller's scope, where backtick names in the
-    /// deferred code resolve once the macro has returned.
-    pub caller_scope: Option<ScopeId>,
-}
-
 /// State for lowering one procedure body (or a compile-time thunk).
 pub struct FnCtx {
     pub b: Builder,
@@ -305,6 +254,9 @@ pub struct FnCtx {
     pub(in crate::sema) expression_code: Option<usize>,
     /// While a `` `defer `` of a macro runs after the macro: the macro, whose body it is part of.
     pub(in crate::sema) deferred_macro: Option<ProcId>,
+    /// While a deferred statement is checked: how many macro expansions it started inside. A
+    /// `return` that leaves it, from that level or above, is refused.
+    pub(in crate::sema) deferred_level: Option<usize>,
     pub runtime_storage_constants: Vec<i64>,
     /// The stack copies lowering made to give a constant an address (`Compiler::spill_temporary`),
     /// with the expression each holds: their addresses must not leave the procedure
@@ -369,6 +321,8 @@ pub struct FnCtx {
     /// Debug scope index of each sema scope seen so far (`debug_info.rs`).
     pub debug_scopes: crate::fxhash::HashMap<ScopeId, u32>,
     /// The scope each macro expansion was called from, so its lexical block nests in the caller's.
+    /// The debug scope the last declaration opened, until a statement's position uses it.
+    pub debug_opened: Option<(ScopeId, u32)>,
     pub debug_macro_callers: crate::fxhash::HashMap<ScopeId, ScopeId>,
     /// The branch each `#if` statement of the body took, by statement span (`flow.rs`).
     /// A macro expanded in the body returned from it (a backtick `return`): the shape of the
@@ -425,92 +379,6 @@ pub struct ForBody {
 }
 
 impl FnCtx {
-    pub fn context_binding(&self) -> Option<Val> {
-        self.context
-    }
-
-    /// Restore lexical availability while compiling another control-flow path.
-    /// Runtime restoration is emitted by the cleanup action, not this method.
-    pub fn restore_context_binding(&mut self, binding: Option<Val>) {
-        self.context = binding;
-    }
-
-    /// Context selection is runtime state: caller-owned macros can push a
-    /// context on only one arm of a branch. SSA pointers chosen while walking
-    /// the syntax cannot represent that join.
-    pub fn current_context(&mut self) -> Option<Val> {
-        self.context?;
-        let slot = self.context_slot();
-
-        Some(self.b.load(Ty::Ptr, slot))
-    }
-
-    /// The context slot, made in the entry block holding the entry context (null when the
-    /// procedure takes none) the first time it is needed.
-    fn context_slot(&mut self) -> Val {
-        *self
-            .context_slot
-            .get_or_insert_with(|| self.b.entry_slot(Ty::Ptr, 8, 8, self.entry_context))
-    }
-
-    /// The context arrives in the parameter `param` (the first one): it is current from the
-    /// procedure's entry on. Call it before any code is emitted.
-    pub fn take_context_param(&mut self, param: Val) {
-        debug_assert!(self.context_slot.is_none() && self.context.is_none());
-        self.entry_context = Some(param);
-        self.context = Some(param);
-
-        if !self.type_only
-            && let Some(record) = &mut self.lifetimes
-        {
-            record.push(
-                self.b.current,
-                crate::ide::lifetimes::LifetimeEvent::ContextSet {
-                    value: param,
-                },
-            );
-        }
-    }
-
-    /// Capture an address used as a semantic place or saved for runtime restoration.
-    /// Ordinary implicit ABI context arguments need no additional sidecar event.
-    pub fn lifetime_current_context(&mut self) -> Option<Val> {
-        let value = self.current_context()?;
-
-        if !self.type_only
-            && let Some(record) = &mut self.lifetimes
-        {
-            record.push(
-                self.b.current,
-                crate::ide::lifetimes::LifetimeEvent::ContextRead {
-                    value,
-                },
-            );
-        }
-
-        Some(value)
-    }
-
-    pub fn set_context(&mut self, context: Option<Val>) {
-        let slot = self.context_slot();
-        let value = context.unwrap_or_else(|| self.b.iconst(Ty::Ptr, 0));
-
-        self.b.store(Ty::Ptr, slot, value);
-
-        if !self.type_only
-            && let Some(record) = &mut self.lifetimes
-        {
-            record.push(
-                self.b.current,
-                crate::ide::lifetimes::LifetimeEvent::ContextSet {
-                    value,
-                },
-            );
-        }
-
-        self.context = context;
-    }
-
     /// Open a cleanup region; `scope` is the scope it is the lifetime of, if it opens one.
     pub fn mark_defers(&mut self, scope: Option<ScopeId>) -> CleanupMark {
         self.cleanup_marks
@@ -609,6 +477,7 @@ impl FnCtx {
             expression_scope: None,
             expression_code: None,
             deferred_macro: None,
+            deferred_level: None,
             runtime_storage_constants: Vec::new(),
             temporaries: Vec::new(),
             context: None,
@@ -637,6 +506,7 @@ impl FnCtx {
             hoisted_consts: HashSet::default(),
             checks_off: ast::CheckBits::NONE,
             debug_scopes: HashMap::default(),
+            debug_opened: None,
             debug_macro_callers: HashMap::default(),
             macro_returned: false,
             caller_code_macros: None,

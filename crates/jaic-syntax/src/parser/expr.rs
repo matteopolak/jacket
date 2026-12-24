@@ -304,24 +304,35 @@ impl Parser<'_> {
 
         while self.at(P::Comma) && self.kw_at(1).is_some_and(is_cast_flag) {
             self.bump();
-
-            let repeated = match self.kw() {
-                Some("no_check") => std::mem::replace(&mut flags.no_check, true),
-                Some("force") => std::mem::replace(&mut flags.force, true),
-                _ => std::mem::replace(&mut flags.truncate, true),
-            };
-
-            if repeated {
-                return Err(self.error(
-                    Code::ParseExpectedToken,
-                    "this cast modifier is already set",
-                ));
-            }
-
-            self.bump();
+            self.set_cast_flag(&mut flags)?;
         }
 
         Ok(flags)
+    }
+
+    /// Reads one cast modifier into `flags`.
+    fn set_cast_flag(&mut self, flags: &mut CastFlags) -> PResult<()> {
+        let slot = match self.kw() {
+            Some("no_check") => &mut flags.no_check,
+            Some("force") => &mut flags.force,
+            Some("trunc" | "truncate") => &mut flags.truncate,
+            _ => {
+                return Err(self.expected(
+                    "a cast modifier (`no_check`, `trunc` or `force`)",
+                    "after the type",
+                ));
+            }
+        };
+
+        if std::mem::replace(slot, true) {
+            return Err(self.error(
+                Code::ParseExpectedToken,
+                "this cast modifier is already set",
+            ));
+        }
+
+        self.bump();
+        Ok(())
     }
 
     /// `inline f(x)` / `no_inline f(x)` call hints, and `inline (a: int) {..}` procedure flags.
@@ -409,11 +420,7 @@ impl Parser<'_> {
                     let mut flags = CastFlags::default();
 
                     while self.eat(P::Comma) {
-                        match self.ident("as a cast flag")?.name.as_str() {
-                            "no_check" => flags.no_check = true,
-                            "force" => flags.force = true,
-                            _ => flags.truncate = true,
-                        }
+                        self.set_cast_flag(&mut flags)?;
                     }
 
                     let end = self.expect(P::RParen, "after the type in `.(T)`")?;
@@ -1018,7 +1025,7 @@ impl Parser<'_> {
         }
 
         let Some(end) = self.bracket_end(0) else {
-            return false;
+            return self.unclosed_bracket_has_comma();
         };
 
         self.ensure(end);
@@ -1033,6 +1040,29 @@ impl Parser<'_> {
             Tok::Punct(P::LBracket) => (1..end - 1).any(|i| self.at_depth_comma(i, end - 1)),
             _ => true,
         }
+    }
+
+    /// Whether the unclosed bracket group here has a comma directly inside before the statement
+    /// ends. An array type cannot, so it is a literal missing its `]`.
+    fn unclosed_bracket_has_comma(&mut self) -> bool {
+        let mut depth = 0usize;
+
+        for i in 1.. {
+            self.ensure(i);
+
+            match self.tok_at(i) {
+                Tok::Punct(P::LBracket | P::DotBracket | P::LParen | P::LBrace | P::DotBrace) => {
+                    depth += 1;
+                }
+                Tok::Punct(P::RBracket | P::RParen | P::RBrace) if depth > 0 => depth -= 1,
+                Tok::Punct(P::Comma) if depth == 0 => return true,
+                Tok::Punct(P::Semi) if depth == 0 => break,
+                Tok::Punct(P::RBracket | P::RParen | P::RBrace) | Tok::Eof => break,
+                _ => {}
+            }
+        }
+
+        false
     }
 
     /// Whether token `i` is a comma directly inside the bracket group that ends at `last`.

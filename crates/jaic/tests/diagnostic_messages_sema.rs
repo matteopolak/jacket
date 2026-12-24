@@ -831,3 +831,15 @@ fn flags_given_to_a_bool_parameter() {
         )
     );
 }
+
+#[test]
+fn a_for_expansion_without_expand_is_rejected() {
+    let (compiler, result) = test_support::compiler::compile_with_stdlib(
+        "S :: struct {}\n\
+         for_expansion :: (s: S, body: Code, flags: For_Flags) {}\n\
+         main :: () { s: S; for s {} }",
+    );
+    let error = result.unwrap_err().render(&compiler.src.sources);
+
+    assert!(error.contains("has to be a macro"), "{error}");
+}

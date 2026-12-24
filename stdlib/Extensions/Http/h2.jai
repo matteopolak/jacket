@@ -393,12 +393,15 @@ h2_send_headers :: (conn: *H2_Conn, stream: u32, fields: [] Header_Field, end_st
 // Sends `data` on `stream`, as flow control and the peer's frame size allow, waiting for window
 // when there is none. With `end_stream` the stream ends after the last byte. False when the
 // stream or the connection is gone, or the peer stopped taking data for `write_timeout`.
-h2_send_data :: (stream: *H2_Stream, data: [] u8, end_stream: bool) -> bool {
+// With `unless_refused`, it also stops once the peer has answered in full with a status of 300 or more.
+h2_send_data :: (stream: *H2_Stream, data: [] u8, end_stream: bool, unless_refused := false) -> bool {
     conn := stream.conn;
     sent := 0;
 
     while sent < data.count || (end_stream && !stream.local_ended) {
         if conn.dead || stream.reset_by_peer || stream.reset_sent || stream.local_ended return false;
+
+        if unless_refused && stream.remote_ended && stream.status >= 300 return false;
 
         if !h2_wait_for_room(conn, stream) return false;
 

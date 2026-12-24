@@ -115,3 +115,27 @@ fn generated_items_are_documented_tagged_and_searchable() {
         "{stderr}"
     );
 }
+
+/// The types of a library's bindings are known once jacket has built it, so a build that lacks them says how to get them.
+#[test]
+fn a_type_of_a_library_that_is_not_built_names_the_command_that_builds_it() {
+    let jacket = PathBuf::from(env!("CARGO_BIN_EXE_jacket"));
+    let _ = toolchain::paired_jaic(&jacket);
+    let temp = TempDir::new("doc-not-built");
+
+    temp.write("jacket.toml", "[doc]\npath = 'lib'\nname = 'Lib'\n");
+    temp.write(
+        "lib/Packer/module.jai",
+        "// Packs files.\n\nusing Bindings :: #import \"Extensions/Bindings/Zstd\";\n\n/// Ends a stream.\nfinish :: (stream: *ZSTD_CStream) {}\n",
+    );
+    let output = run(&jacket, &temp, &["--check"]);
+    let stderr = String::from_utf8_lossy(&output.stderr);
+
+    assert_eq!(output.status.code(), Some(1), "{stderr}");
+    assert!(stderr.contains("`ZSTD_CStream`"), "{stderr}");
+    assert!(
+        stderr
+            .contains("`Extensions/Bindings/Zstd` is not built: run `jacket dep fill zstd --out "),
+        "{stderr}"
+    );
+}

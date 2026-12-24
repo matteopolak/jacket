@@ -65,6 +65,8 @@ scroll_up :: (g: *Grid, count: int = 1, record_history: bool = true) {
 record_row :: (g: *Grid, row: *Cell) {
     if g.history_limit <= 0 return;
 
+    g.scrolled += 1;
+
     // A limit changed since the ring filled leaves it to be laid out again.
     capacity := g.history_limit * g.cols;
     if g.history.count > capacity || (g.history_head != 0 && g.history.count < capacity) straighten_history(g, capacity);

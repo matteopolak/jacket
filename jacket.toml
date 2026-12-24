@@ -310,9 +310,11 @@ outputs = ["portable-tests/zip", "portable-tests/archive-fixtures"]
 [[test.setup]]
 name = "the machine fixture data"
 run = "tools/portable/build_portable.py"
-args = ["data"]
+args = ["machine"]
 mentions = ["portable-machine/"]
 outputs = ["portable-machine/cpuid.bin"]
+# The CPUID words of the processor the tests run on: `target/` may come from another one.
+every-run = true
 
 # Each suite fetches its own download, so a site that is down stops only the tests that read it.
 [[test.setup]]

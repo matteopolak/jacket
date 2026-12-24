@@ -695,6 +695,25 @@ mod tests {
     }
 
     #[test]
+    fn a_decimal_escape_holds_one_byte() {
+        assert_eq!(kinds("\"\\d000\\d255\"")[0], Val::Str(vec![0, 255]));
+
+        for src in ["\"\\d256\"", "\"a\\d999\""] {
+            let e = lex(FileId(0), src).unwrap_err();
+
+            assert_eq!(
+                e.code,
+                crate::diagnostics::Code::LexExpectedThreeDecimal,
+                "{src}"
+            );
+            assert_eq!(
+                &src[e.span.start as usize..e.span.end as usize],
+                &src[src.len() - 6..src.len() - 1]
+            );
+        }
+    }
+
+    #[test]
     fn unknown_escape_of_a_multibyte_character() {
         // Found by the `check` fuzz target: the error span ended inside the escaped character
         // (here U+FFFD, which invalid UTF-8 in a file turns into), and rendering it panicked.

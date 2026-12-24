@@ -55,6 +55,17 @@ main :: () {
 
     assert(abs(b3Dot(turned, .{ 0, 1, 0 }) - 1) < 0.001);
 
+    // A contact id goes through the three integers that a program stores it as.
+    contact: b3ContactId;
+    contact.index1 = 7;
+    contact.generation = 3;
+    values: [3] u32;
+
+    b3StoreContactId(contact, *values);
+    loaded := b3LoadContactId(*values);
+
+    assert(loaded.index1 == 7 && loaded.generation == 3);
+
     print("ok\n");
 }
 

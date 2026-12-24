@@ -161,6 +161,7 @@ run_app :: (options: App_Options, app: *$T, build: (app: *T), custom_ui: *UI_Sta
     first.native = window;
     first.renderer = renderer;
     first.scale = scale;
+    hold_native_close(first);
 
     // The renderers go before the GPU they borrow, the extra windows before the first one.
     defer {
@@ -356,6 +357,7 @@ open_native :: (owner: *UI_State, win: *UI_Window, options: Window_Options) -> b
     win.ui.size = .{ cast(float) point_w / win.ui.zoom, cast(float) point_h / win.ui.zoom };
     win.last_x = -1;
     win.last_y = -1;
+    hold_native_close(win);
     win.must_draw = true;
     refresh_geometry(win);
     watch_pixel_scale(native);

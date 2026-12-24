@@ -368,7 +368,7 @@ ACONFIGURATION :: enum u32 {
     ACONFIGURATION_GRAMMATICAL_GENDER_MASCULINE :: GRAMMATICAL_GENDER_MASCULINE;
 }
 
-AConfiguration_new :: (varargs_0: ..Any) -> *AConfiguration #c_call #foreign libandroid;
+AConfiguration_new :: () -> *AConfiguration #c_call #foreign libandroid;
 AConfiguration_delete :: (config: *AConfiguration) -> void #c_call #foreign libandroid;
 AConfiguration_fromAssetManager :: (out: *AConfiguration, am: *AAssetManager) -> void #c_call #foreign libandroid;
 AConfiguration_copy :: (dest: *AConfiguration, src: *AConfiguration) -> void #c_call #foreign libandroid;
@@ -420,7 +420,7 @@ AConfiguration_diff :: (config1: *AConfiguration, config2: *AConfiguration) -> s
 AConfiguration_match :: (base: *AConfiguration, requested: *AConfiguration) -> s32 #c_call #foreign libandroid;
 AConfiguration_isBetterThan :: (base: *AConfiguration, test: *AConfiguration, requested: *AConfiguration) -> s32 #c_call #foreign libandroid;
 ALooper :: struct {} // Native incomplete type; pointers only.
-ALooper_forThread :: (varargs_0: ..Any) -> *ALooper #c_call #foreign libandroid;
+ALooper_forThread :: () -> *ALooper #c_call #foreign libandroid;
 
 anon_enum :: enum u32 {
     ALOOPER_PREPARE_ALLOW_NON_CALLBACKS :: cast(u32) (1);
@@ -2532,7 +2532,7 @@ APP_CMD :: enum u32 {
 
 // No-op function that used to be used to prevent the linker from stripping app glue code. No longer
 // necessary, since `__attribute__`((visibility("default"))) does this for us.
-app_dummy :: (varargs_0: ..Any) -> void #c_call #foreign lib_glue;
+app_dummy :: () -> void #c_call #foreign lib_glue;
 // This is the function that application code must implement, representing the main entry to the
 // app.
 android_main :: (app: *Android_App) -> void #c_call #foreign libandroid;
@@ -2740,7 +2740,7 @@ AChoreographer_refreshRateCallback :: #type (vsyncPeriodNanos: s64, data: *void)
 // thread.
 //
 // Available since API level 24.
-AChoreographer_getInstance :: (varargs_0: ..Any) -> *AChoreographer #c_call #foreign libandroid;
+AChoreographer_getInstance :: () -> *AChoreographer #c_call #foreign libandroid;
 // Post a callback to be run when the application should begin rendering the next frame. The data
 // pointer provided will be passed to the callback function when it's called.
 //
@@ -3647,7 +3647,7 @@ ASensorList :: *ASensorRef;
 // ```c
 //     ASensorManager* sensorManager = ASensorManager_getInstance();
 // ```
-ASensorManager_getInstance :: (varargs_0: ..Any) -> *ASensorManager #c_call #foreign libandroid;
+ASensorManager_getInstance :: () -> *ASensorManager #c_call #foreign libandroid;
 // Get a reference to the sensor manager. [ASensorManager] is a singleton per package as different
 // packages may have access to different sensors.
 //
@@ -3983,7 +3983,7 @@ AOBB_STATE :: enum u32 {
 }
 
 // Obtains a new instance of [AStorageManager].
-AStorageManager_new :: (varargs_0: ..Any) -> *AStorageManager #c_call #foreign libandroid;
+AStorageManager_new :: () -> *AStorageManager #c_call #foreign libandroid;
 // Release [AStorageManager] instance.
 AStorageManager_delete :: (mgr: *AStorageManager) -> void #c_call #foreign libandroid;
 // Callback function for asynchronous calls made on OBB files.
@@ -4112,7 +4112,7 @@ ASurfaceTexture_getTimestamp :: (st: *ASurfaceTexture) -> s64 #c_call #foreign l
 // tracing is enabled.
 //
 // Available since API level 23.
-ATrace_isEnabled :: (varargs_0: ..Any) -> bool #c_call #foreign libandroid;
+ATrace_isEnabled :: () -> bool #c_call #foreign libandroid;
 // Writes a tracing message to indicate that the given section of code has begun. This call must be
 // followed by a corresponding call to [ATrace_endSection] on the same thread.
 //
@@ -4129,7 +4129,7 @@ ATrace_beginSection :: (sectionName: *u8) -> void #c_call #foreign libandroid;
 // the same thread.
 //
 // Available since API level 23.
-ATrace_endSection :: (varargs_0: ..Any) -> void #c_call #foreign libandroid;
+ATrace_endSection :: () -> void #c_call #foreign libandroid;
 // Writes a trace message to indicate that a given section of code has begun. Must be followed by a
 // call to [ATrace_endAsyncSection] with the same methodName and cookie. Unlike
 // [ATrace_beginSection] and [ATrace_endSection], asynchronous events do not need to be nested. The
@@ -10741,7 +10741,7 @@ ACameraManager :: struct {} // Native incomplete type; pointers only.
 // [ACameraManager] instance.
 //
 // Returns a [ACameraManager] instance.
-ACameraManager_create :: (varargs_0: ..Any) -> *ACameraManager #c_call #foreign libcamera2ndk;
+ACameraManager_create :: () -> *ACameraManager #c_call #foreign libcamera2ndk;
 // Delete the [ACameraManager] instance and free its resources.
 //
 // - manager: the [ACameraManager] instance to be deleted.
@@ -11982,7 +11982,7 @@ AMediaCrypto_new :: (uuid: AMediaUUID, initData: *void, initDataSize: u64) -> *A
 AMediaCrypto_delete :: (crypto: *AMediaCrypto) -> void #c_call #foreign libmediandk;
 AMediaFormat :: struct {} // Native incomplete type; pointers only.
 // Available since API level 21.
-AMediaFormat_new :: (varargs_0: ..Any) -> *AMediaFormat #c_call #foreign libmediandk;
+AMediaFormat_new :: () -> *AMediaFormat #c_call #foreign libmediandk;
 // Available since API level 21.
 AMediaFormat_delete :: (unknown0: *AMediaFormat) -> media_status_t #c_call #foreign libmediandk;
 // Human readable representation of the format. The returned string is owned by the format, and
@@ -12634,7 +12634,7 @@ AMediaDataSourceClose :: #type (userdata: *void) -> void #c_call;
 // fails.
 //
 // Available since API level 28.
-AMediaDataSource_new :: (varargs_0: ..Any) -> *AMediaDataSource #c_call #foreign libmediandk;
+AMediaDataSource_new :: () -> *AMediaDataSource #c_call #foreign libmediandk;
 // Called to get an estimate of the number of bytes that can be read from this data source starting
 // at |offset| without blocking for I/O.
 //
@@ -13114,7 +13114,7 @@ AMediaExtractor :: struct {} // Native incomplete type; pointers only.
 // Create new media extractor.
 //
 // Available since API level 21.
-AMediaExtractor_new :: (varargs_0: ..Any) -> *AMediaExtractor #c_call #foreign libmediandk;
+AMediaExtractor_new :: () -> *AMediaExtractor #c_call #foreign libmediandk;
 // Delete a previously created media extractor.
 //
 // Available since API level 21.
@@ -13366,6 +13366,8 @@ AMediaMuxer_getTrackCount :: (unknown0: *AMediaMuxer) -> s64 #c_call #foreign li
 AMediaMuxer_getTrackFormat :: (muxer: *AMediaMuxer, idx: u64) -> *AMediaFormat #c_call #foreign libmediandk;
 
 #scope_file
+#import "Math";
+
 #assert(size_of(JNIInvokeInterface) == 64);
 #assert(align_of(JNIInvokeInterface) == 8);
 #assert(offset_of(JNIInvokeInterface, "reserved0") == 0);

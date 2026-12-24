@@ -4,6 +4,7 @@
 #import "Basic";
 #import "Extensions/System";
 #import "File";
+#import "Process";
 #import "String";
 B :: #import "Bindings_Generator";
 
@@ -62,6 +63,11 @@ main :: () {
         "Jai_Function<int>::keep(&geometry::Point::dimensions);",
         "Jai_Method<geometry::Point, int>::keep(&geometry::Point::sides);",
     ] assert(contains(source, it), "the source lacks: %", it);
+
+    // The compiler takes the source, array parameters included.
+    compiled := run_command("c++", "-std=c++17", "-c", "-Wall", "-Werror", "-I", tprint("%driven", #filepath), "-o", output_path("generator-inline-definitions.o"), path);
+
+    assert(compiled.type == .EXITED && compiled.exit_code == 0, "the source does not compile");
 
     for string.["shape_count", "shape_own", "area", "faces", "guarded"] assert(!contains(source, it), "the source has: %", it);
 }

@@ -65,30 +65,31 @@ fn built(setup: &TestSetup, root: &Path, output: &Path) -> bool {
         output
     };
 
-    setup.outputs.iter().all(|file| {
-        if let Some(prefix) = file.strip_suffix('*') {
-            let path = base.join(prefix);
-            let (Some(folder), Some(stem)) = (path.parent(), path.file_name()) else {
-                return false;
-            };
+    !setup.every_run
+        && setup.outputs.iter().all(|file| {
+            if let Some(prefix) = file.strip_suffix('*') {
+                let path = base.join(prefix);
+                let (Some(folder), Some(stem)) = (path.parent(), path.file_name()) else {
+                    return false;
+                };
 
-            std::fs::read_dir(folder).is_ok_and(|entries| {
-                entries.flatten().any(|e| {
-                    e.file_name()
-                        .to_string_lossy()
-                        .starts_with(&*stem.to_string_lossy())
+                std::fs::read_dir(folder).is_ok_and(|entries| {
+                    entries.flatten().any(|e| {
+                        e.file_name()
+                            .to_string_lossy()
+                            .starts_with(&*stem.to_string_lossy())
+                    })
                 })
-            })
-        } else {
-            let path = base.join(file);
-
-            if in_project {
-                path.exists()
             } else {
-                is_newer_than(&path, &root.join(&setup.run))
+                let path = base.join(file);
+
+                if in_project {
+                    path.exists()
+                } else {
+                    is_newer_than(&path, &root.join(&setup.run))
+                }
             }
-        }
-    })
+        })
 }
 
 /// Whether the test `file`, whose code without comments ([`without_comments`]) is `code`, reads
@@ -261,7 +262,15 @@ impl Prerequisites {
             ran.push(key);
             crate::status::row(
                 "building",
-                format_args!("{} (first run in this checkout)", setup.name),
+                format_args!(
+                    "{} ({})",
+                    setup.name,
+                    if setup.every_run {
+                        "for this machine"
+                    } else {
+                        "first run in this checkout"
+                    }
+                ),
             );
 
             if let Err(error) = run_setup(&setup, python, &root, &self.stdlib) {

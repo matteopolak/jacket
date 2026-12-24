@@ -345,6 +345,9 @@ validate_meshes :: (asset: *Gltf_Asset, options: Gltf_Options) -> Gltf_Error {
     for *joint_limits it.* = 65536;
     for n: d.nodes if n.skin.state == .SET joint_limits[n.mesh.value] = min(joint_limits[n.mesh.value], d.skins[n.skin.value].joints.count);
 
+    // The extension changes what the core rules allow, so only a file that requires it may use it.
+    quantized := array_find(d.extensions_required, "KHR_mesh_quantization");
+
     for m, i: d.meshes {
         if !m.primitives.count return failure(.INVALID, "mesh has no primitives", tprint("/meshes/%/primitives", i));
 
@@ -371,10 +374,10 @@ validate_meshes :: (asset: *Gltf_Asset, options: Gltf_Options) -> Gltf_Error {
                 if count != -1 && count != a.count return failure(.INVALID, "attribute counts differ", p);
 
                 count = a.count;
-                data_error := attribute_data(asset, value, key, p);
+                data_error := attribute_data(asset, value, key, quantized, p);
                 if data_error.kind != .NONE return data_error;
 
-                format_ok := attribute_format(a, key);
+                format_ok := attribute_format(a, key, quantized);
                 if !format_ok return failure(.INVALID, "invalid attribute format or missing position bounds", tprint("%/attributes/%", p, key));
 
                 if a.buffer_view.state == .SET {
@@ -392,17 +395,8 @@ validate_meshes :: (asset: *Gltf_Asset, options: Gltf_Options) -> Gltf_Error {
             e := validate_indices(asset, prim.indices, count, p);
             if e.kind != .NONE return e;
 
-            for target, k: prim.targets for value, key: target {
-                if value >= d.accessors.count return failure(.INVALID, "morph accessor out of range", tprint("%/targets/%/%", p, k, key));
-
-                a := d.accessors[value];
-                found, _ := table_find(*prim.attributes, key);
-
-                if !found || (key == "POSITION" && (a.min.count != 3 || a.max.count != 3)) return failure(.INVALID, "morph requires base attribute and position bounds", p);
-
-                base := d.accessors[table_find_pointer(*prim.attributes, key).*];
-                if a.count != count || !morph_format(a, key, base.type) return failure(.INVALID, "invalid morph accessor", p);
-            }
+            target_error := morph_targets(asset, prim, count, quantized, p);
+            if target_error.kind != .NONE return target_error;
         }
     }
 
@@ -724,7 +718,64 @@ validate_indices :: (asset: *Gltf_Asset, indices: Json_Field(u32), count: s64, p
     return .{};
 }
 
-attribute_format :: (a: Gltf_Accessor, key: string) -> bool {
+// The smaller types KHR_mesh_quantization allows besides the core ones.
+quantized_attribute_format :: (a: Gltf_Accessor, key: string) -> bool {
+    byte_or_short := a.component_type == .BYTE || a.component_type == .SHORT;
+    small := byte_or_short || a.component_type == .UNSIGNED_BYTE || a.component_type == .UNSIGNED_SHORT;
+
+    if key == "POSITION" return a.type == .VEC3 && small && a.min.count == 3 && a.max.count == 3;
+    if key == "NORMAL" return a.type == .VEC3 && byte_or_short && a.normalized;
+    if key == "TANGENT" return a.type == .VEC4 && byte_or_short && a.normalized;
+
+    return begins_with(key, "TEXCOORD_") && a.type == .VEC2 && small;
+}
+
+// A target's displacements are `VEC3` floats, except that texture coordinates take `VEC2` and colors the base
+// attribute's type, both also as normalized integers. KHR_mesh_quantization adds bytes and shorts.
+morph_format :: (a: Gltf_Accessor, key: string, base: Gltf_Accessor_Type, quantized: bool) -> bool {
+    byte_or_short := a.component_type == .BYTE || a.component_type == .SHORT;
+    texcoord := begins_with(key, "TEXCOORD_");
+    color := begins_with(key, "COLOR_");
+
+    if texcoord || color {
+        wanted := ifx texcoord then Gltf_Accessor_Type.VEC2 else base;
+        stored := a.component_type == .FLOAT || (a.normalized && a.component_type != .UNSIGNED_INT);
+
+        return a.type == wanted && (stored || (quantized && texcoord && byte_or_short));
+    }
+
+    if a.type != .VEC3 return false;
+    if a.component_type == .FLOAT return true;
+
+    return quantized && byte_or_short && (key == "POSITION" || ((key == "NORMAL" || key == "TANGENT") && a.normalized));
+}
+
+morph_targets :: (asset: *Gltf_Asset, prim: Gltf_Primitive, count: s64, quantized: bool, p: string) -> Gltf_Error {
+    d := *asset.document;
+
+    for target, k: prim.targets for value, key: target {
+        if value >= d.accessors.count return failure(.INVALID, "morph accessor out of range", tprint("%/targets/%/%", p, k, key));
+
+        a := d.accessors[value];
+        found, _ := table_find(*prim.attributes, key);
+
+        if !found || (key == "POSITION" && (a.min.count != 3 || a.max.count != 3)) return failure(.INVALID, "morph requires base attribute and position bounds", p);
+
+        base := d.accessors[table_find_pointer(*prim.attributes, key).*];
+        if a.count != count || !morph_format(a, key, base.type, quantized) return failure(.INVALID, "invalid morph accessor", p);
+
+        if quantized && a.component_type != .FLOAT && a.buffer_view.state == .SET {
+            v := d.buffer_views[a.buffer_view.value];
+            if a.byte_offset % 4 != 0 || (reference(v.byte_stride) == -1 && element_size(a) % 4 != 0) return failure(.INVALID, "vertex data must be four-byte aligned", p);
+        }
+    }
+
+    return .{};
+}
+
+attribute_format :: (a: Gltf_Accessor, key: string, quantized: bool) -> bool {
+    if quantized && quantized_attribute_format(a, key) return true;
+
     format_ok := a.component_type != .UNSIGNED_INT;
     if key == "POSITION" format_ok = a.type == .VEC3 && a.component_type == .FLOAT && a.min.count == 3 && a.max.count == 3;
     else if key == "NORMAL" format_ok = a.type == .VEC3 && a.component_type == .FLOAT;
@@ -736,20 +787,7 @@ attribute_format :: (a: Gltf_Accessor, key: string) -> bool {
     return format_ok;
 }
 
-// A target's displacements are `VEC3` floats, except that texture coordinates take `VEC2` and colors the base
-// attribute's type, both also as normalized integers.
-morph_format :: (a: Gltf_Accessor, key: string, base: Gltf_Accessor_Type) -> bool {
-    texcoord := begins_with(key, "TEXCOORD_");
-    color := begins_with(key, "COLOR_");
-
-    if !texcoord && !color return a.type == .VEC3 && a.component_type == .FLOAT;
-
-    wanted := ifx texcoord then Gltf_Accessor_Type.VEC2 else base;
-
-    return a.type == wanted && (a.component_type == .FLOAT || (a.normalized && a.component_type != .UNSIGNED_INT));
-}
-
-attribute_data :: (asset: *Gltf_Asset, index: u32, key: string, p: string) -> Gltf_Error {
+attribute_data :: (asset: *Gltf_Asset, index: u32, key: string, quantized: bool, p: string) -> Gltf_Error {
     a := asset.document.accessors[index];
 
     if !has_data(a) || (key != "NORMAL" && key != "TANGENT" && !begins_with(key, "COLOR_")) return .{};
@@ -762,7 +800,9 @@ attribute_data :: (asset: *Gltf_Asset, index: u32, key: string, p: string) -> Gl
         if e.kind != .NONE return e;
 
         if key == "NORMAL" || key == "TANGENT" {
-            if !unit_length(.[v[0], v[1], v[2]]) || (key == "TANGENT" && v[3] != -1 && v[3] != 1) return failure(.INVALID, "invalid normal or tangent", p);
+            tolerance: float64 = ifx quantized && a.component_type == .BYTE then 0.00769 else 0.001;
+
+            if !unit_length(.[v[0], v[1], v[2]], tolerance) || (key == "TANGENT" && v[3] != -1 && v[3] != 1) return failure(.INVALID, "invalid normal or tangent", p);
         } else if begins_with(key, "COLOR_") for k: 0..rows * cols - 1 if v[k] < 0 || v[k] > 1 return failure(.INVALID, "color outside unit interval", p);
     }
 

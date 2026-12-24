@@ -112,6 +112,8 @@ when you rename.
   pseudoterminal through `Extensions/Terminal`. The status bar button, Ctrl+` and the palette toggle it; its
   shell is started on first use and a second "Open in Terminal" changes the running shell to that folder.
 
+Closing the window with unsaved changes asks whether to save them all, discard them or stay. Saving a file that changed on disk since it was read asks whether to overwrite it or reload it, so the text from outside is not lost without a word.
+
 Opening a folder replaces the file tree and watcher, retaining tabs. Save As writes successfully
 before changing identity, rejects another tab's canonical path, and closes/reopens its LSP URI.
 

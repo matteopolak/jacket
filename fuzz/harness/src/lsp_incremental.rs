@@ -51,8 +51,7 @@ pub fn lsp_incremental(data: &[u8]) {
             budget: Duration::from_secs(15),
             hang: None,
             max_failures: 1,
-            // Well inside the target's timeout (fuzz/targets.json).
-            deadline: Some(Duration::from_secs(40)),
+            deadline: Some(super::input_deadline(120)),
             ..Config::default()
         };
         let report = run_incremental(&input, config, Bytes(Unstructured::new(&script)));

@@ -17,6 +17,8 @@ use crate::wasm::emit::{Emit, Mem};
 #[derive(Clone, Copy)]
 enum Home {
     Slot(SlotId),
+    /// A slot that holds the variable's address.
+    Pointer(SlotId),
     /// The frame cell of the parameter, by its index in `State::cells`.
     Cell(usize),
     None,
@@ -71,6 +73,7 @@ impl State {
                 }
 
                 let home = match defs.get(var.addr) {
+                    Some(Def::Slot(slot)) if var.indirect => Home::Pointer(slot),
                     Some(Def::Slot(slot)) => Home::Slot(slot),
                     _ => match defs.offset_from_param(var.addr, params) {
                         Some((param, add)) => {
@@ -254,6 +257,7 @@ impl<E: Emit> Lower<'_, '_, E> {
             .iter()
             .map(|h| match *h {
                 Home::Slot(s) => Some((self.s.slot_off[s.0 as usize] as i64, false)),
+                Home::Pointer(s) => Some((self.s.slot_off[s.0 as usize] as i64, true)),
                 Home::Cell(c) => Some((state.cells[c].at as i64, true)),
                 Home::None => None,
             })

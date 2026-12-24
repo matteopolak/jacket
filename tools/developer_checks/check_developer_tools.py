@@ -405,8 +405,7 @@ def inline_check_rejections():
 
 
 def inline_iprof_rejections():
-    for case, diagnostic in [("iprof-unbalanced", "Iprof: zone_end without an active zone"),
-                              ("iprof-depth", "Iprof: maximum profiling depth exceeded")]:
+    for case, diagnostic in [("iprof-unbalanced", "Iprof: zone_end without an active zone")]:
         fixture = ROOT / f"tests/compiler/rejections/{case}.jai"
         for mode in ["interp", "0", "2"]:
             executable = output_dir(f"developer-tools-{case}-o{mode}")

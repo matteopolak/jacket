@@ -137,6 +137,7 @@ impl Compiler {
         complete: bool,
         (header, span): (Span, Span),
     ) -> Result<()> {
+        Self::check_one_default(cases)?;
         let v = self.check_expr(f, scope, value, None)?;
 
         // Constant switch (types, constants): pick the case at compile time.
