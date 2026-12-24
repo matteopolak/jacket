@@ -7,6 +7,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use jaic::sema::FileSystem;
 use jaic::sema::unit_cache::UnitCache;
 use jaic::sema::{Compiler, NativeFs, Options, ProgramSource};
+use jaic::target::TargetOs;
 
 /// The real files, in a library state that the test changes by hand, as an editor's would.
 struct Epoch(AtomicU64);
@@ -1158,5 +1159,58 @@ fn same_listing(a: &[(u64, String)], b: &[(u64, String)]) {
 
     for (x, y) in a.iter().zip(b) {
         assert_eq!(x, y, "function {:x} differs", x.0);
+    }
+}
+
+/// The described globals of `entry` built for `os`, in the order the debug information lists them.
+fn described_globals(cache: Option<&Arc<UnitCache>>, entry: &Path, os: TargetOs) -> Vec<String> {
+    let stdlib = test_support::repo::root().join("stdlib");
+    let mut options = Options {
+        os,
+        debug_info: true,
+        ..Options::host()
+    };
+
+    options.import_paths = vec![stdlib.clone()];
+    options.set_stdlib(&NativeFs, &stdlib);
+    options.unit_cache = cache.cloned();
+
+    let mut compiler = Compiler::new(options, Arc::new(Epoch(AtomicU64::new(1))));
+
+    compiler
+        .begin_sources(&[ProgramSource::File(entry.to_path_buf())])
+        .and_then(|()| compiler.finish_program())
+        .expect("the program compiles");
+    compiler
+        .prepare_compiled_output()
+        .expect("the output is prepared");
+
+    let described = (compiler.out.program.debug_globals.iter())
+        .map(|g| format!("{} at line {}", g.name, g.line))
+        .collect();
+
+    compiler.fill_unit_cache(&[]);
+    described
+}
+
+/// A body taken from the cache makes the globals it uses at another moment than checking it does,
+/// which must not show in the debug information.
+#[test]
+fn debug_information_lists_globals_alike_from_kept_bodies() {
+    let entry = test_support::repo::root().join("tests/spec/constants.jai");
+
+    for os in [TargetOs::Linux, TargetOs::Windows, TargetOs::MacOS] {
+        let cache = Arc::new(UnitCache::default());
+        let source = described_globals(None, &entry, os);
+
+        assert!(source.len() > 2, "{source:?}");
+
+        for _ in 0..3 {
+            assert_eq!(
+                described_globals(Some(&cache), &entry, os),
+                source,
+                "{os:?}"
+            );
+        }
     }
 }

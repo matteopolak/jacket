@@ -1164,6 +1164,7 @@ impl Compiler {
         // What is left is what uses the globals that are alike: name them by it, not by the
         // code that was lowered and dropped.
         self.out.program.settle_global_keys();
+        self.order_debug_globals();
 
         if let Some(described) = described {
             self.describe_program(described);
