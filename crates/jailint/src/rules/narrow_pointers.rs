@@ -68,11 +68,20 @@ pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
                     }
 
                     if let Some(k) = super::int_literal(uncast(value))
-                        && !(0..=i128::from(u32::MAX)).contains(&k)
+                        // A small negative number is a sentinel (`cast(*void) -1`): it is
+                        // all ones in a pointer of any width.
+                        && !(i128::from(i32::MIN)..=i128::from(u32::MAX)).contains(&k)
                     {
+                        let sign = if k < 0 {
+                            "-"
+                        } else {
+                            ""
+                        };
+                        let size = k.unsigned_abs();
+
                         out.push(finding(
                             e.span,
-                            format!("the address {k:#x} does not fit in a 32-bit pointer"),
+                            format!("the address {sign}{size:#x} does not fit in a 32-bit pointer"),
                             Some(
                                 "use a value below 2^32, or build the pointer from a variable"
                                     .into(),
