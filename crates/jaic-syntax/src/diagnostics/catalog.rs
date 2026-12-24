@@ -865,7 +865,7 @@ catalog! {
         NoReturnValue = "no-return-value", Error,
             "no return value named `<…>`";
         ReturnValue = "return-value", Error,
-            "return value has no name to assign";
+            "return value <…> is given more than once";
         TooManyReturnValues = "too-many-return-values", Error,
             "too many return values (procedure returns <…>)";
         MissingReturnValue = "missing-return-value", Error,

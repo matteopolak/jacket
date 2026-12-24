@@ -311,12 +311,12 @@ fn push_context_of_something_that_is_not_a_context() {
 }
 
 #[test]
-fn a_return_value_without_a_name_to_assign() {
+fn a_return_value_given_twice() {
     assert_snapshot!(
         "return-value",
         rejected(
             Code::ReturnValue,
-            "f :: () -> (int, b: int) { return b = 2, 1; }\nmain :: () { f(); }"
+            "f :: () -> (int, b: int) { return 1, b = 2, b = 3; }\nmain :: () { f(); }"
         )
     );
 }
