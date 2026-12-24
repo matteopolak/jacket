@@ -346,6 +346,23 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - `Extensions/UI`: Shift+click extends the selection, and the editor scrolls sideways to its widest line.
 - `Extensions/UI`: removing a menu's widget or a dragged tab no longer crashes, and tab drags follow the zoom.
 - A `Treemap` display lays out again after its sizes change.
+- `Extensions/Archive` reads symbolic links in ZIPs, ZIPs written to a pipe and TARs with a `./` entry.
+- `Extensions/Archive` extraction refuses a symbolic link that leaves the folder through another link of the archive.
+- `Extensions/Archive` writes ZIPs that streaming readers can read, and TAR folders whose files can be opened.
+- `gltf_load` accepts KTX2 and WebP textures, compressed meshes, morphed texture coordinates and normalized animation values.
+- `gltf_load` rejects rotation keys that are not unit quaternions, and materials whose texture coordinates are missing.
+- TOML decoding leaves a pointer null when its key is absent, and reads `[[x]]` into untyped fields and maps.
+- JSON decoding into a `Table` keeps keys with escapes when the value has escapes too.
+- `scan2` reads every value its target can hold, up to 128 bits, and refuses larger ones.
+- `Text_File_Handler` skips a UTF-8 byte order mark instead of reading it as part of the first line.
+- `Extensions/Terminal` keeps its scrollback when its limit changes, and wraps, resets and scrolls regions as terminals do.
+- `Text_Buffer` accepts a view of its own text in `insert`, `replace` and `set_text`.
+- `Regex` no longer reports empty matches inside a character, or hangs on a pattern such as `(a{0}){1000000}`.
+- `Time.parse_format` uses `%Z` to choose between the two readings of a repeated wall time.
+- `Args` completes `--option=value` in bash and rejects `nan` for a number with `@range`.
+- `Extensions/Testing` properties, comparisons and snapshots work with unions, and show differences in line ends.
+- `Extensions/Fuzz` fills one member of a union, and fails for an `--only` name that no case has.
+- `executable_formats` has the right ELF `ORDERED` and `EXCLUDE` flags and Mach-O's reserved fields.
 
 #### Bindings
 
@@ -413,6 +430,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - `jacket build --target web` gives programs in different folders separate sites.
 - `jacket toolchain add` sysroots link libraries inside the sysroot, not to host paths.
 - Ctrl-C during a `jacket watch` build no longer reports the build as failed.
+- `jaifmt` no longer indents a continued line further on every run when a comment starts the statement.
 
 #### Examples
 
