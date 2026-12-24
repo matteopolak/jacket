@@ -27,7 +27,7 @@ gltf_validate :: (asset: *Gltf_Asset, options := Gltf_Options.{}) -> Gltf_Error 
 #scope_module
 validate_storage :: (asset: *Gltf_Asset, options: Gltf_Options) -> Gltf_Error {
     d := *asset.document;
-    if d.asset.version != "2.0" || (d.asset.min_version.count && d.asset.min_version != "2.0") return failure(.INVALID, "unsupported asset version", "/asset/version");
+    if !version_2(d.asset.version) || (d.asset.min_version.count && d.asset.min_version != "2.0") return failure(.INVALID, "unsupported asset version", "/asset/version");
     if options.max_count < 0 || options.max_buffer_bytes < 0 return failure(.LIMIT, "negative limits", "/");
 
     counts := s64.[d.scenes.count, d.nodes.count, d.meshes.count, d.accessors.count, d.buffer_views.count, d.buffers.count, d.materials.count, d.textures.count, d.images.count, d.samplers.count, d.skins.count, d.animations.count, d.cameras.count];
@@ -62,6 +62,15 @@ validate_storage :: (asset: *Gltf_Asset, options: Gltf_Options) -> Gltf_Error {
     }
 
     return .{};
+}
+
+// Whether `version` is `2.` and a number. Later minor versions only add to 2.0.
+version_2 :: (version: string) -> bool {
+    if version.count < 3 || version[0] != #char "2" || version[1] != #char "." return false;
+
+    for 2..version.count - 1 if version[it] < #char "0" || version[it] > #char "9" return false;
+
+    return true;
 }
 
 validate_layout :: (asset: *Gltf_Asset, options: Gltf_Options) -> Gltf_Error {
