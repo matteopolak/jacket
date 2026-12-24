@@ -285,6 +285,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - `Soa` stores the members of unnamed structs and unions.
 - `calendar_to_iso_string` writes at least four digits for the year.
 - `calendar_to_apollo` returns the right time for 1969-12-31 23:59:59 instead of zero.
+- `Extensions/Archive` reads back very compressible files it wrote, with the default limits.
 
 #### Bindings
 

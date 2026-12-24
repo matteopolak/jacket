@@ -132,7 +132,7 @@ Archive_Limits :: struct {
     max_entries: s64 = 100000;
     max_entry: s64 = 256 << 20; // uncompressed size of one entry
     max_total: s64 = 1 << 30; // uncompressed size of all entries
-    max_ratio: s64 = 1000; // largest uncompressed-to-stored size ratio of an entry
+    max_ratio: s64 = 1032; // largest uncompressed-to-stored size ratio of an entry; DEFLATE reaches about 1032
     zip64_from: s64 = 0xffffffff; // writing ZIP: sizes and offsets from here on are ZIP64 records; lower it to test them
 }
 

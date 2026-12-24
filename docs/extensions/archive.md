@@ -64,7 +64,7 @@ On macOS and Linux, `extract` pins directory descriptors and uses `openat` with 
 | Entries | 100,000 |
 | Bytes per entry | 256 MiB |
 | Total decoded payload | 1 GiB |
-| Compression ratio | 1,000 |
+| Compression ratio | 1,032 |
 
 Gzip decoding bounds the decoded TAR by the archive and total limits.
 
