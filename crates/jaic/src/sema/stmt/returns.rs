@@ -564,6 +564,14 @@ impl Compiler {
 
         let mut scalars = Vec::new();
         let mut returned = Vec::new();
+        // A named aggregate result is the caller's memory, which another value may be read from
+        // and a `defer` may write. The values are then held aside until both are done.
+        let hold = types
+            .iter()
+            .enumerate()
+            .any(|(i, &t)| self.is_memory_type(t) && f.named_results[i].is_some())
+            && (types.len() > 1 || !f.defers.is_empty());
+        let mut held = Vec::new();
 
         for (i, &ty) in types.iter().enumerate() {
             let v = if let Some(op) = ops.get(i) {
@@ -603,6 +611,14 @@ impl Compiler {
             }
 
             match f.return_outs[i] {
+                Some(out) if self.is_memory_type(ty) && hold => {
+                    let size = self.size_of(ty, span)?;
+                    let align = self.align_of(ty, span)?;
+                    let aside = f.b.alloca(size.max(1), align);
+
+                    f.b.copy(aside, v, size.max(1));
+                    held.push((ty, out, v, aside));
+                }
                 Some(out) if self.is_memory_type(ty) => {
                     self.store_value(f, ty, out, v, span)?;
                 }
@@ -638,6 +654,15 @@ impl Compiler {
                     },
                 );
             }
+        }
+
+        // The lifetime analysis is told of each value going into its result; the copies through
+        // the slot held aside are only the order the bytes move in.
+        for (ty, out, v, aside) in held {
+            let size = self.size_of(ty, span)?;
+
+            f.lifetime_store(out, v, ty, span);
+            f.b.copy(out, aside, size);
         }
 
         let mut rets = Vec::new();
