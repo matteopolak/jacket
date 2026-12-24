@@ -7,8 +7,9 @@ use std::ffi::OsString;
 use clap::{Parser, Subcommand};
 
 /// The commands whose arguments belong to a tool.
-pub(crate) const TOOL_COMMANDS: [&str; 11] = [
-    "build", "check", "run", "watch", "lint", "fmt", "lsp", "jaic", "jailint", "jailsp", "jaifmt",
+pub(crate) const TOOL_COMMANDS: [&str; 12] = [
+    "build", "check", "run", "debug", "watch", "lint", "fmt", "lsp", "jaic", "jailint", "jailsp",
+    "jaifmt",
 ];
 
 const ABOUT: &str =
@@ -72,6 +73,10 @@ pub(crate) enum Command {
     /// `--bin NAME` picks one of several programs)
     #[command(disable_help_flag = true, trailing_var_arg = true)]
     Run(RunArgs),
+    /// Build the program and debug it: a Debug Adapter Protocol server on the standard streams,
+    /// for an editor (needs `lldb-dap`; arguments after `--` go to the program)
+    #[command(disable_help_flag = true, trailing_var_arg = true)]
+    Debug(RunArgs),
     /// Build, then build again whenever a `.jai` file changes (`--debug-meta` keeps one debugger
     /// session across the builds)
     #[command(disable_help_flag = true, trailing_var_arg = true)]

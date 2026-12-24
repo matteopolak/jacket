@@ -21,9 +21,12 @@ A command `jacket` does not know runs `jacket-<command>` from `PATH`, as `cargo`
 | `jacket build` | Compile a program: `jaic <args>`, flags untouched |
 | `jacket check` | Type-check without writing anything: `jaic -check <args>` |
 | `jacket run` | Build, then run the program; arguments after `--` go to it (`-interp` runs it in jaic, `--bin NAME` picks one of several programs) |
+| `jacket debug` | Build the program and debug it: a Debug Adapter Protocol server on the standard streams, for an editor (needs `lldb-dap`; arguments after `--` go to the program) |
 | `jacket watch` | Build, then build again whenever a `.jai` file changes (`--debug-meta` keeps one debugger session across the builds) |
 | `jacket clean` | Remove the project's output folder (`target/`); `--dry-run` shows what it holds |
 | `jacket jaic` | Run `jaic` with exactly these arguments |
+
+`jacket debug` serves an editor's debugger: [debugging a program](../tools/debugging-programs.md).
 
 #### jaic
 
@@ -724,6 +727,7 @@ Path lists use the platform separator (`:` on Linux and macOS, `;` on Windows). 
 | `JAIC_COVERAGE_DIR` | The directory a `-interp` run writes its line coverage to, one file per program. `jacket test --coverage` sets it. | the working directory | jaic |
 | `JAIC_COVERAGE_FILE` | The file a `-interp` run writes its line coverage to. | unset: the file is named for the program, in `JAIC_COVERAGE_DIR` | jaic |
 | `JAIC_DEBUG_ADDRESS_FILE` | A file `jaic -debug_compile_time` writes the address and one-time token of its debugger to, as JSON, once it listens. An editor reads it instead of scraping standard error. | unset | jaic |
+| `JAIC_DEBUG_TYPES` | A folder `jaic` writes the type information of each executable to, for a debugger of the running program. `jacket debug` sets it. | unset | jaic |
 | `JAIC_REPORT_EXE` | A file `jaic` appends the absolute path of each executable it writes to. `jacket run` and `jacket test` set it, because a metaprogram picks the name. A file that cannot be written fails the build. | unset | jaic |
 
 #### Tests and fuzzing

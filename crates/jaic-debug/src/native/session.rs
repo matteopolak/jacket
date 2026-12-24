@@ -1,7 +1,9 @@
 //! One debug session, without any input or output of its own: a request from the editor goes
 //! in, the response comes out, and `lldb-dap` is whatever implements [`Lldb`].
 use std::cell::RefCell;
+use std::path::Path;
 
+use jaic::debug_table::{Procedure, Table, Variable};
 use jaic::fxhash::HashMap;
 use jaic::interp::expression::{self, Value as Read};
 use jaic::interp::inspect::{self, Memory, Place, ProgramTypes, Scalar, Types};
@@ -19,11 +21,27 @@ pub trait Lldb {
     fn call(&mut self, command: &str, arguments: &Value) -> Result<Value, String>;
 }
 
+/// The procedure a fatal check of the language calls after its message, to be broken on
+/// (`stdlib/Runtime_Support/checks.jai`).
+pub(super) const CHECK_STOP: &str = "__jaic_check_stop";
+
+/// The frames of the check itself: [`CHECK_STOP`] and the procedure that reports the failure.
+const CHECK_FRAMES: u64 = 2;
+
+/// Where a stack frame the editor was given is, to know whose variables it has.
+#[derive(Clone)]
+struct Frame {
+    procedure: String,
+    file: String,
+    line: u32,
+}
+
 /// What a `variablesReference` given to the editor stands for.
 #[derive(Clone, Copy)]
 enum Handle {
-    /// The variables `lldb-dap` lists under a reference of its own.
-    Listed(i64),
+    /// The variables `lldb-dap` lists under a reference of its own, in the frame of this
+    /// identifier.
+    Listed(i64, i64),
     /// The members or elements of a value read here.
     Place(Place),
 }
@@ -50,7 +68,13 @@ pub enum Reply {
 pub struct Session<L: Lldb> {
     lldb: RefCell<L>,
     types: HashMap<u32, DebugType>,
+    files: Vec<String>,
+    procedures: Vec<Procedure>,
+    globals: Vec<Variable>,
+    frames: HashMap<i64, Frame>,
     handles: Vec<Handle>,
+    /// The thread stopped in a failed check.
+    failed_check: Option<i64>,
 }
 
 /// Reads the stopped program's memory through `lldb-dap`.
@@ -77,6 +101,25 @@ impl<L: Lldb> Memory for Process<'_, L> {
     }
 }
 
+/// Whether the path of a frame is the file the program was built from.
+fn same_file(built: &str, shown: &str) -> bool {
+    let canonical = |p: &str| std::fs::canonicalize(p).unwrap_or_else(|_| p.into());
+
+    built == shown || Path::new(shown).ends_with(built) || canonical(built) == canonical(shown)
+}
+
+/// A name of `lldb-dap`'s: two variables of one name in a frame are listed as
+/// `name @ file.jai:12`.
+fn declared(listed: &str) -> (&str, Option<u32>) {
+    match listed.split_once(" @ ") {
+        Some((name, place)) => (
+            name,
+            place.rsplit(':').next().and_then(|line| line.parse().ok()),
+        ),
+        None => (listed, None),
+    }
+}
+
 fn address(text: &Value) -> Option<u64> {
     let text = text.as_str()?;
 
@@ -84,13 +127,21 @@ fn address(text: &Value) -> Option<u64> {
 }
 
 impl<L: Lldb> Session<L> {
-    /// A session over `lldb`, showing values with the program's `types`.
-    pub fn new(lldb: L, types: HashMap<u32, DebugType>) -> Self {
-        Self {
+    /// A session over `lldb`, showing values with the program's types.
+    pub fn new(lldb: L, table: Table) -> Self {
+        let mut session = Self {
             lldb: RefCell::new(lldb),
-            types,
+            types: HashMap::default(),
+            files: Vec::new(),
+            procedures: Vec::new(),
+            globals: Vec::new(),
+            frames: HashMap::default(),
             handles: Vec::new(),
-        }
+            failed_check: None,
+        };
+
+        session.set_table(table);
+        session
     }
 
     /// Answers the editor's request `command`, when it is one that is answered here.
@@ -106,6 +157,7 @@ impl<L: Lldb> Session<L> {
                 Reply::Here(self.evaluate(arguments))
             }
             "scopes" => Reply::Here(self.scopes(arguments)),
+            "stackTrace" => Reply::Here(self.stack_trace(arguments)),
             _ => {
                 // What was listed at one stop means nothing once the program runs again.
                 if matches!(
@@ -113,6 +165,8 @@ impl<L: Lldb> Session<L> {
                     "continue" | "next" | "stepIn" | "stepOut" | "restartFrame"
                 ) {
                     self.handles.clear();
+                    self.frames.clear();
+                    self.failed_check = None;
                 }
 
                 Reply::Forward
@@ -126,9 +180,140 @@ impl<L: Lldb> Session<L> {
     }
 
     /// Shows values with the types of the program that was just built.
-    pub fn set_types(&mut self, types: HashMap<u32, DebugType>) {
-        self.types = types;
+    pub fn set_table(&mut self, table: Table) {
+        self.types = table.types.into_iter().collect();
+        self.files = table.files;
+        self.procedures = table.procedures;
+        self.globals = table.globals;
         self.handles.clear();
+        self.frames.clear();
+    }
+
+    /// The stack, as `lldb-dap` has it; where each frame is, is kept.
+    fn stack_trace(&mut self, arguments: &Value) -> Result<Value, String> {
+        let thread = arguments["threadId"].as_i64();
+        let hidden = if thread.is_some() && thread == self.failed_check {
+            CHECK_FRAMES
+        } else {
+            0
+        };
+        let mut arguments = arguments.clone();
+
+        // The editor's frames are those below the check's own.
+        if hidden > 0 {
+            let start = arguments["startFrame"].as_u64().unwrap_or(0);
+
+            arguments["startFrame"] = (start + hidden).into();
+        }
+
+        let mut body = self.call("stackTrace", &arguments)?;
+
+        if let Some(total) = body["totalFrames"].as_u64() {
+            body["totalFrames"] = total.saturating_sub(hidden).into();
+        }
+
+        for frame in body["stackFrames"].as_array().into_iter().flatten() {
+            let text = |v: &Value| v.as_str().unwrap_or_default().to_string();
+
+            if let Some(id) = frame["id"].as_i64() {
+                self.frames.insert(
+                    id,
+                    Frame {
+                        procedure: text(&frame["name"]),
+                        file: text(&frame["source"]["path"]),
+                        line: frame["line"]
+                            .as_u64()
+                            .and_then(|l| u32::try_from(l).ok())
+                            .unwrap_or(0),
+                    },
+                );
+            }
+        }
+
+        Ok(body)
+    }
+
+    /// Whether `thread`, stopped at a breakpoint, is in a failed check; its stack is then shown
+    /// from the frame whose check failed.
+    pub fn stopped_in_check(&mut self, thread: i64) -> bool {
+        let top = self.call(
+            "stackTrace",
+            &json!({"threadId": thread, "startFrame": 0, "levels": 1}),
+        );
+        let failed = top.is_ok_and(|body| body["stackFrames"][0]["name"] == CHECK_STOP);
+
+        if failed {
+            self.failed_check = Some(thread);
+        }
+
+        failed
+    }
+
+    /// The procedures a frame may be in: of its name and file, the nearest declared above its
+    /// line. Several are the instances of a polymorph.
+    fn procedures_of(&self, frame: i64) -> Vec<&Procedure> {
+        let Some(frame) = self.frames.get(&frame) else {
+            return Vec::new();
+        };
+        let mut found: Vec<&Procedure> = self
+            .procedures
+            .iter()
+            .filter(|p| {
+                p.name == frame.procedure
+                    && p.line <= frame.line
+                    && self
+                        .files
+                        .get(p.file as usize)
+                        .is_some_and(|file| same_file(file, &frame.file))
+            })
+            .collect();
+        let nearest = found.iter().map(|p| p.line).max();
+
+        found.retain(|p| Some(p.line) == nearest);
+        found
+    }
+
+    /// The type of a listed variable, or `None` where it cannot be told: the program's variables
+    /// of its name have different types and `lldb`'s name of the type does not choose one.
+    /// `Err` is a variable the frame has not reached, which holds nothing yet.
+    fn type_of(&self, frame: i64, listed: &Listed) -> Result<Option<u32>, ()> {
+        let (name, line) = declared(&listed.name);
+        let at = self.frames.get(&frame).map_or(0, |f| f.line);
+        let named: Vec<&Variable> = self
+            .procedures_of(frame)
+            .into_iter()
+            .flat_map(|p| &p.variables)
+            .filter(|v| v.name == name && line.is_none_or(|line| v.line == line))
+            .collect();
+        let reached = |v: &&&Variable| v.parameter || v.line < at;
+
+        if !named.is_empty() && !named.iter().any(|v| reached(&v)) {
+            return Err(());
+        }
+
+        let mut keys: Vec<u32> = named.iter().filter(reached).map(|v| v.ty).collect();
+
+        if keys.is_empty() {
+            keys = self
+                .globals
+                .iter()
+                .filter(|g| g.name == name)
+                .map(|g| g.ty)
+                .collect();
+        }
+
+        keys.sort_unstable();
+        keys.dedup();
+
+        if keys.len() > 1 {
+            keys.retain(|key| {
+                self.types
+                    .get(key)
+                    .is_some_and(|ty| ty.name == listed.type_name)
+            });
+        }
+
+        Ok((keys.len() == 1).then(|| keys[0]))
     }
 
     fn call(&self, command: &str, arguments: &Value) -> Result<Value, String> {
@@ -143,12 +328,13 @@ impl<L: Lldb> Session<L> {
     /// The scopes of a frame: `lldb-dap`'s own, under references of ours.
     fn scopes(&mut self, arguments: &Value) -> Result<Value, String> {
         let mut body = self.call("scopes", arguments)?;
+        let frame = arguments["frameId"].as_i64().unwrap_or(0);
 
         for scope in body["scopes"].as_array_mut().into_iter().flatten() {
             let reference = scope["variablesReference"].as_i64().unwrap_or(0);
 
             // Registers are not Jai values: their list stays as `lldb-dap` shows it.
-            scope["variablesReference"] = self.keep(Handle::Listed(reference)).into();
+            scope["variablesReference"] = self.keep(Handle::Listed(reference, frame)).into();
         }
 
         Ok(body)
@@ -182,13 +368,11 @@ impl<L: Lldb> Session<L> {
         }
     }
 
-    /// Where a listed variable is and what it is, when its type is one of the program's.
-    fn place(&self, listed: &Listed) -> Option<Place> {
-        let process = Process(&self.lldb);
-
+    /// Where a listed variable is and what it is, when its type is known.
+    fn place(&self, listed: &Listed, ty: Option<u32>) -> Option<Place> {
         Some(Place {
             addr: listed.addr?,
-            ty: self.program_types(&process).named(&listed.type_name)?,
+            ty: u64::from(ty?),
         })
     }
 
@@ -231,15 +415,15 @@ impl<L: Lldb> Session<L> {
         variable
     }
 
-    /// A variable `lldb-dap` listed: as a Jai value when its type is one of the program's, else
-    /// (a register, a C frame) as `lldb-dap` has it.
-    fn listed_variable(&mut self, listed: &Listed) -> Value {
-        if let Some(place) = self.place(listed) {
+    /// A variable `lldb-dap` listed: as a Jai value when its type is known, else (a register, a
+    /// C frame, a type that cannot be told apart) as `lldb-dap` has it.
+    fn listed_variable(&mut self, listed: &Listed, frame: i64, ty: Option<u32>) -> Value {
+        if let Some(place) = self.place(listed, ty) {
             return self.shown(&listed.name, place);
         }
 
         let reference = if listed.reference > 0 {
-            self.keep(Handle::Listed(listed.reference))
+            self.keep(Handle::Listed(listed.reference, frame))
         } else {
             0
         };
@@ -259,11 +443,18 @@ impl<L: Lldb> Session<L> {
             .and_then(|at| self.handles.get(at).copied())
             .ok_or("that value is gone: the program has run since it was listed")?;
         let variables: Vec<Value> = match handle {
-            Handle::Listed(of) => self
-                .listed(of)?
-                .into_iter()
-                .map(|listed| self.listed_variable(&listed))
-                .collect(),
+            Handle::Listed(of, frame) => {
+                let mut shown = Vec::new();
+
+                for listed in self.listed(of)? {
+                    // A variable not reached yet is left out.
+                    if let Ok(ty) = self.type_of(frame, &listed) {
+                        shown.push(self.listed_variable(&listed, frame, ty));
+                    }
+                }
+
+                shown
+            }
             Handle::Place(place) => {
                 let start = arguments["start"].as_u64().unwrap_or(0);
                 // No count, or zero, asks for all of them.
@@ -287,9 +478,11 @@ impl<L: Lldb> Session<L> {
         Ok(json!({"variables": variables}))
     }
 
-    /// The variables of frame `frame` by name, the first of a name being the one in scope.
-    fn locals(&self, frame: &Value) -> Result<HashMap<String, Place>, String> {
+    /// The variables of frame `frame` by name, the first of a name being the one in scope:
+    /// where it is, or, when its type cannot be told, the text `lldb-dap` has for it.
+    fn locals(&mut self, frame: &Value) -> Result<HashMap<String, Result<Place, Value>>, String> {
         let scopes = self.call("scopes", &json!({"frameId": frame}))?;
+        let id = frame.as_i64().unwrap_or(0);
         let mut locals = HashMap::default();
 
         for scope in scopes["scopes"].as_array().into_iter().flatten() {
@@ -300,9 +493,16 @@ impl<L: Lldb> Session<L> {
             };
 
             for listed in self.listed(reference)? {
-                if let Some(place) = self.place(&listed) {
-                    locals.entry(listed.name).or_insert(place);
-                }
+                let Ok(ty) = self.type_of(id, &listed) else {
+                    continue;
+                };
+                let found = self.place(&listed, ty).ok_or_else(
+                    || json!({"result": listed.value, "type": listed.type_name, "variablesReference": 0}),
+                );
+
+                locals
+                    .entry(declared(&listed.name).0.to_string())
+                    .or_insert(found);
             }
         }
 
@@ -315,9 +515,19 @@ impl<L: Lldb> Session<L> {
             Value::Null => HashMap::default(),
             frame => self.locals(frame)?,
         };
+
+        if let Some(Err(as_listed)) = locals.get(text.trim()) {
+            return Ok(as_listed.clone());
+        }
+
         let read = {
             let process = Process(&self.lldb);
-            let local = |name: &str| locals.get(name).copied();
+            let local = |name: &str| {
+                locals
+                    .get(name)
+                    .and_then(|found| found.as_ref().ok())
+                    .copied()
+            };
 
             expression::evaluate(&self.program_types(&process), &process, &local, text)?
         };
@@ -373,6 +583,9 @@ mod tests {
             self.asked.push(command.to_string());
 
             Ok(match command {
+                "stackTrace" => json!({"stackFrames": [
+                    {"id": 1, "name": "main", "line": 9, "source": {"path": "/main.jai"}},
+                ]}),
                 "scopes" => json!({"scopes": [
                     {"name": "Locals", "variablesReference": 100},
                     {"name": "Registers", "variablesReference": 200, "presentationHint": "registers"},
@@ -404,7 +617,7 @@ mod tests {
         }
     }
 
-    fn types() -> HashMap<u32, DebugType> {
+    fn types() -> Vec<(u32, DebugType)> {
         let ty = |name: &str, size, kind| DebugType {
             name: name.into(),
             size,
@@ -418,31 +631,60 @@ mod tests {
             offset,
             using: false,
         };
-        let mut types = HashMap::default();
 
-        types.insert(
-            1,
-            ty(
-                "s64",
-                8,
-                DebugTypeKind::Int {
-                    signed: true,
-                },
+        vec![
+            (
+                1,
+                ty(
+                    "s64",
+                    8,
+                    DebugTypeKind::Int {
+                        signed: true,
+                    },
+                ),
             ),
-        );
-        types.insert(
-            2,
-            ty(
-                "Point",
-                16,
-                DebugTypeKind::Struct {
-                    fields: vec![field("x", 0), field("y", 8)],
-                    union: false,
-                    tags: None,
-                },
+            (
+                2,
+                ty(
+                    "Point",
+                    16,
+                    DebugTypeKind::Struct {
+                        fields: vec![field("x", 0), field("y", 8)],
+                        union: false,
+                        tags: None,
+                    },
+                ),
             ),
-        );
-        types
+        ]
+    }
+
+    /// The frame `main` of `/main.jai`, stopped on line 9, with the variables of the script.
+    fn table() -> Table {
+        let variable = |name: &str, ty, line| Variable {
+            name: name.into(),
+            ty,
+            line,
+            parameter: false,
+        };
+
+        Table {
+            files: vec!["/main.jai".into()],
+            types: types(),
+            procedures: vec![Procedure {
+                name: "main".into(),
+                file: 0,
+                line: 3,
+                variables: vec![variable("point", 2, 4), variable("n", 1, 5)],
+            }],
+            globals: Vec::new(),
+        }
+    }
+
+    fn session() -> Session<Script> {
+        let mut session = Session::new(Script::default(), table());
+
+        ask(&mut session, "stackTrace", json!({"threadId": 1})).unwrap();
+        session
     }
 
     fn ask(
@@ -471,7 +713,7 @@ mod tests {
 
     #[test]
     fn variables_are_shown_as_the_program_types_them_and_open_into_members() {
-        let mut session = Session::new(Script::default(), types());
+        let mut session = session();
         let locals = locals(&mut session);
 
         assert_eq!(locals[0]["value"], "{x = 3, y = 4}");
@@ -494,7 +736,7 @@ mod tests {
 
     #[test]
     fn expressions_read_the_variables_of_the_frame() {
-        let mut session = Session::new(Script::default(), types());
+        let mut session = session();
         let mut result = |expression: &str| {
             ask(
                 &mut session,
@@ -506,15 +748,17 @@ mod tests {
 
         assert_eq!(result("point.x * n").unwrap(), "21");
         assert_eq!(result("point").unwrap(), "{x = 3, y = 4}");
+        // A type the program does not have is shown as `lldb-dap` shows it.
+        assert_eq!(result("file").unwrap(), "0x0");
         assert_eq!(
-            result("file").unwrap_err(),
-            "`file` is not a variable of this frame"
+            result("missing").unwrap_err(),
+            "`missing` is not a variable of this frame"
         );
     }
 
     #[test]
     fn a_reference_from_before_the_program_ran_is_refused() {
-        let mut session = Session::new(Script::default(), types());
+        let mut session = session();
         let locals = locals(&mut session);
         let old = &locals[0]["variablesReference"];
 

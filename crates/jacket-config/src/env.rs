@@ -412,6 +412,11 @@ vars! {
         default: "unset",
         summary: "A file `jaic` appends the absolute path of each executable it writes to. `jacket run` and `jacket test` set it, because a metaprogram picks the name. A file that cannot be written fails the build.",
     }
+    DEBUG_TYPES {
+        name: "JAIC_DEBUG_TYPES", group: Handoff, readers: [Jaic],
+        default: "unset",
+        summary: "A folder `jaic` writes the type information of each executable to, for a debugger of the running program. `jacket debug` sets it.",
+    }
     DEBUG_ADDRESS_FILE {
         name: "JAIC_DEBUG_ADDRESS_FILE", group: Handoff, readers: [Jaic],
         default: "unset",

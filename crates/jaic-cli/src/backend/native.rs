@@ -874,6 +874,12 @@ impl OutputBackend for NativeBackend {
         let linked = linked.and_then(|()| staged.publish());
         let output = final_output;
         let linked = linked.and_then(|()| jaic::build::report_executable(settings, output));
+        let linked = linked.and_then(|()| match jacket_config::env::DEBUG_TYPES.non_empty() {
+            Some(folder) if settings.output_type == OutputType::Executable => {
+                jaic::debug_table::Table::write(program, output, Path::new(&folder))
+            }
+            _ => Ok(()),
+        });
 
         if linked.is_ok() {
             jaic::progress::note("output", &crate::parse::shown(output));

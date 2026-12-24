@@ -4,19 +4,26 @@ use std::io::{self, BufReader, Read, Write};
 use std::path::PathBuf;
 use std::sync::mpsc::{self, Receiver, Sender};
 
+use jaic::debug_table::Table;
 use jaic::fxhash::HashMap;
-use jaic::ir::DebugType;
 use serde_json::{Value, json};
 
-use super::session::{Lldb, Reply, Session};
+use super::lldb_dap;
+use super::session::{CHECK_STOP, Lldb, Reply, Session};
 use crate::wire::{read_message, write_message};
 
 /// A program built for a session.
 pub struct Built {
     pub program: PathBuf,
     /// The types of the program, to show its values with.
-    pub types: HashMap<u32, DebugType>,
+    pub table: Table,
+    /// Arguments of the launch request to use where the editor's has none.
+    pub defaults: Value,
 }
+
+/// Builds the program a `launch` request is for. What the compiler said goes into the string,
+/// for the debug console; the error is the message of the failed request.
+pub type Build<'a> = dyn FnMut(&Value, &mut String) -> Result<Built, String> + 'a;
 
 /// Who sent a message; `None` is the end of their stream.
 enum Incoming {
@@ -93,7 +100,9 @@ struct Server<'a, W: Write> {
     seq: i64,
     /// The editor's request behind each one forwarded to `lldb-dap`.
     forwarded: HashMap<i64, (i64, String)>,
-    build: &'a mut dyn FnMut(&Value) -> Result<Built, String>,
+    /// The last error the program printed, to show at the stop of a failed check.
+    printed: String,
+    build: &'a mut Build<'a>,
 }
 
 impl<W: Write> Server<'_, W> {
@@ -128,19 +137,49 @@ impl<W: Write> Server<'_, W> {
         self.send_editor(response)
     }
 
+    /// Builds the program and names it in the `launch` arguments.
+    fn build(&mut self, arguments: &mut Value) -> Result<(), String> {
+        let mut console = String::new();
+        let built = (self.build)(arguments, &mut console);
+
+        if !console.is_empty() {
+            let output = json!({"type": "event", "event": "output", "body": {"category": "console", "output": console}});
+
+            self.send_editor(output).map_err(|e| e.to_string())?;
+        }
+
+        let built = built?;
+
+        self.session.set_table(built.table);
+
+        for (name, value) in built.defaults.as_object().into_iter().flatten() {
+            if arguments[name].is_null() {
+                arguments[name] = value.clone();
+            }
+        }
+
+        arguments["program"] = built.program.to_string_lossy().into_owned().into();
+
+        // A failed bounds, overflow or null check ends the program; stop before it does.
+        let stop = format!("breakpoint set --name {CHECK_STOP}");
+
+        match arguments["preRunCommands"].as_array_mut() {
+            Some(commands) => commands.push(stop.into()),
+            None => arguments["preRunCommands"] = json!([stop]),
+        }
+
+        Ok(())
+    }
+
     fn request(&mut self, message: &Value) -> io::Result<()> {
         let request = message["seq"].as_i64().unwrap_or(0);
         let command = message["command"].as_str().unwrap_or_default().to_string();
         let mut arguments = message["arguments"].clone();
 
-        if command == "launch" {
-            match (self.build)(&arguments) {
-                Ok(built) => {
-                    self.session.set_types(built.types);
-                    arguments["program"] = built.program.to_string_lossy().into_owned().into();
-                }
-                Err(e) => return self.respond(request, &command, Err(e)),
-            }
+        if command == "launch"
+            && let Err(e) = self.build(&mut arguments)
+        {
+            return self.respond(request, &command, Err(e));
         }
 
         match self.session.handle(&command, &arguments) {
@@ -155,8 +194,40 @@ impl<W: Write> Server<'_, W> {
         }
     }
 
+    /// Keeps the program's errors, and turns the stop of a failed check into an exception that
+    /// carries the message.
+    fn note(&mut self, event: &mut Value) {
+        if event["event"] == "output" && event["body"]["category"] == "stdout" {
+            let text = event["body"]["output"].as_str().unwrap_or_default();
+
+            if let Some(line) = text.lines().rfind(|line| line.contains(": error: ")) {
+                self.printed = line.to_string();
+            }
+        } else if event["event"] == "stopped"
+            && event["body"]["reason"] == "breakpoint"
+            && let Some(thread) = event["body"]["threadId"].as_i64()
+            && self.session.stopped_in_check(thread)
+        {
+            event["body"]["reason"] = "exception".into();
+            event["body"]["description"] = "a runtime check failed".into();
+            event["body"]["text"] = self.printed.as_str().into();
+        }
+    }
+
     fn relay(&mut self, mut message: Value) -> io::Result<()> {
+        // `lldb-dap` would restart the program it has; without the offer the editor ends the
+        // session and launches again, which builds what is on disk now.
+        for capabilities in ["/body", "/body/capabilities"] {
+            if let Some(found) = message
+                .pointer_mut(capabilities)
+                .and_then(|c| c.get_mut("supportsRestartRequest"))
+            {
+                *found = false.into();
+            }
+        }
+
         if message["type"] != "response" {
+            self.note(&mut message);
             return self.send_editor(message);
         }
 
@@ -169,13 +240,23 @@ impl<W: Write> Server<'_, W> {
 
         message["request_seq"] = request.into();
 
+        // Editors show `body.error.format` to the user; an older `lldb-dap` gives only `message`.
+        if message["success"] == false && !message["body"]["error"]["format"].is_string() {
+            let reason = outcome(&message).expect_err("the response failed");
+
+            message["body"] = json!({"error": {"id": 1, "format": reason, "showUser": true}});
+        }
+
         // What `lldb-dap` can do with its own values is not on offer for the values shown here.
         if command == "initialize" && message["success"] == true {
             if message["body"]["supportsReadMemoryRequest"] != true {
                 return self.respond(
                     request,
                     &command,
-                    Err("this lldb-dap cannot read memory: install a newer lldb".into()),
+                    Err(format!(
+                        "this lldb-dap cannot read memory\n{}",
+                        lldb_dap::INSTALL
+                    )),
                 );
             }
 
@@ -189,15 +270,43 @@ impl<W: Write> Server<'_, W> {
             }
 
             message["body"]["supportsEvaluateForHovers"] = true.into();
+            // Its exception filters are those of C++ and Objective-C.
+            message["body"]["exceptionBreakpointFilters"] = json!([]);
         }
 
         self.send_editor(message)
     }
 
     fn serve(&mut self) -> io::Result<()> {
+        let mut launched = false;
+        let served = self.exchange(&mut launched);
+
+        // An editor that is gone without a `disconnect` leaves no program behind: ending
+        // `lldb-dap` alone would let it run on.
+        if launched {
+            // A program that has already ended, or was disconnected, leaves nothing to end.
+            let _ = self
+                .session
+                .lldb()
+                .call("disconnect", &json!({"terminateDebuggee": true}));
+        }
+
+        match served {
+            // The editor closed its end while something was still on the way to it, as it may
+            // right after the response to `disconnect`.
+            Err(e) if e.kind() == io::ErrorKind::BrokenPipe => Ok(()),
+            other => other,
+        }
+    }
+
+    /// Passes messages on until either stream ends.
+    fn exchange(&mut self, launched: &mut bool) -> io::Result<()> {
         while let Some(incoming) = self.session.lldb().next() {
             match incoming {
                 Incoming::Editor(Some(message)) if message["type"] == "request" => {
+                    *launched |= message["command"] == "launch";
+                    // Ended by the editor: nothing is left for the end of the session to end.
+                    *launched &= message["command"] != "disconnect";
                     self.request(&message)?;
                 }
                 Incoming::Editor(Some(_)) => {}
@@ -230,6 +339,30 @@ fn pump(
     });
 }
 
+/// Answers the editor's first request with a failure that says `message`: an adapter that cannot
+/// run says why where the editor shows it, instead of ending with nothing on its stream.
+///
+/// # Errors
+/// The editor's stream cannot be read or written.
+pub fn refuse(input: impl Read, mut output: impl Write, message: &str) -> io::Result<()> {
+    let Some(request) = read_message(&mut BufReader::new(input))? else {
+        return Ok(());
+    };
+
+    write_message(
+        &mut output,
+        &json!({
+            "seq": 1,
+            "type": "response",
+            "request_seq": request["seq"],
+            "command": request["command"],
+            "success": false,
+            "message": message,
+            "body": {"error": {"id": 1, "format": message, "showUser": true}},
+        }),
+    )
+}
+
 /// Serves one session between an editor (`input`, `output`) and a started `lldb-dap`
 /// (`from_lldb`, `to_lldb`) until either stream ends. `build` is asked for the program when the
 /// editor launches, with the arguments of its request.
@@ -241,7 +374,7 @@ pub fn serve(
     output: impl Write,
     from_lldb: impl Read + Send + 'static,
     to_lldb: impl Write + 'static,
-    build: &mut dyn FnMut(&Value) -> Result<Built, String>,
+    build: &mut Build<'_>,
 ) -> io::Result<()> {
     let (sender, incoming) = mpsc::channel();
 
@@ -256,10 +389,11 @@ pub fn serve(
     };
 
     Server {
-        session: Session::new(wire, HashMap::default()),
+        session: Session::new(wire, Table::default()),
         editor: output,
         seq: 0,
         forwarded: HashMap::default(),
+        printed: String::new(),
         build,
     }
     .serve()
@@ -294,7 +428,16 @@ mod tests {
                 ),
                 "launch" => {
                     assert_eq!(request["arguments"]["program"], "/built/program");
+                    // A default fills what the editor left out and nothing else.
+                    assert_eq!(request["arguments"]["args"], json!(["a"]));
+                    assert_eq!(request["arguments"]["release"], true);
                     launch = seq;
+                }
+                "disconnect" => {
+                    assert_eq!(request["arguments"]["terminateDebuggee"], true);
+                    answer(seq, json!({}));
+
+                    break;
                 }
                 "configurationDone" => {
                     answer(seq, json!({}));
@@ -311,6 +454,29 @@ mod tests {
     }
 
     #[test]
+    fn an_adapter_that_cannot_run_says_why_in_its_first_response() {
+        let mut request = Vec::new();
+
+        write_message(
+            &mut request,
+            &json!({"seq": 7, "type": "request", "command": "initialize"}),
+        )
+        .unwrap();
+
+        let mut output = Vec::new();
+
+        refuse(&request[..], &mut output, "install lldb").unwrap();
+
+        let response = read_message(&mut BufReader::new(&output[..]))
+            .unwrap()
+            .unwrap();
+
+        assert_eq!(response["request_seq"], 7);
+        assert_eq!(response["success"], false);
+        assert_eq!(response["body"]["error"]["format"], "install lldb");
+    }
+
+    #[test]
     fn requests_are_relayed_under_the_editors_numbers_and_launch_builds_first() {
         let (input, mut editor) = std::io::pipe().unwrap();
         let (mut from_server, output) = std::io::pipe().unwrap();
@@ -318,12 +484,14 @@ mod tests {
         let (from_lldb, from_lldb_writer) = std::io::pipe().unwrap();
         let lldb = std::thread::spawn(move || script(to_lldb_reader, from_lldb_writer));
         let server = std::thread::spawn(move || {
-            let mut build = |arguments: &Value| {
+            let mut build = |arguments: &Value, console: &mut String| {
                 assert_eq!(arguments["release"], true);
+                console.push_str("built\n");
 
                 Ok(Built {
                     program: "/built/program".into(),
-                    types: HashMap::default(),
+                    table: Table::default(),
+                    defaults: json!({"args": ["a"], "release": false}),
                 })
             };
 
@@ -348,6 +516,10 @@ mod tests {
 
         request(11, "launch", json!({"release": true}));
         request(12, "configurationDone", json!({}));
+
+        let output = next();
+
+        assert_eq!(output["body"]["output"], "built\n");
 
         assert_eq!(next()["request_seq"], 12);
         assert_eq!(next()["request_seq"], 11);

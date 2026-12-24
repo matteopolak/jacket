@@ -29,6 +29,10 @@ mod compiler_args;
 mod completions;
 #[path = "crash_output.rs"]
 mod crash_output;
+// `jacket debug` debugs programs on Linux and macOS.
+#[cfg(unix)]
+#[path = "debug_adapter.rs"]
+mod debug_adapter;
 #[cfg(unix)]
 #[path = "debug_meta.rs"]
 mod debug_meta;

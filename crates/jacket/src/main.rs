@@ -9,6 +9,7 @@ mod android;
 mod cli;
 mod commands;
 mod compile;
+mod debug;
 mod debugger;
 mod doc;
 mod identity;
@@ -194,7 +195,7 @@ fn tool_command(command: &str, args: &[OsString], cwd: &Path) -> ExitCode {
         return commands::fail(error);
     }
 
-    if matches!(command, "build" | "check" | "run" | "watch")
+    if matches!(command, "build" | "check" | "run" | "watch" | "debug")
         && let Some(loaded) = &loaded
         && let Err(error) = dep::require_checked_out(&loaded.config, loaded.dir())
     {
@@ -243,6 +244,7 @@ fn tool_command(command: &str, args: &[OsString], cwd: &Path) -> ExitCode {
         "check" if web::selected(&args) => run_jaic(true, &web::for_check(&args), &ctx),
         "check" => run_jaic(true, &args, &ctx),
         "watch" => watch::run(&args, &ctx),
+        "debug" => debug::run(&args, &ctx),
         _ => match built_only(&args) {
             Some(error) => commands::fail(error),
             None => run_program(&args, &ctx),

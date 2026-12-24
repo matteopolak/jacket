@@ -1,4 +1,4 @@
-//! A small Debug Adapter Protocol client, to drive `jaic -debug_compile_time` in tests.
+//! A small Debug Adapter Protocol client, to drive the debug adapters in tests.
 use std::io::{BufRead, BufReader, Read, Write};
 use std::time::{Duration, Instant};
 
@@ -87,19 +87,56 @@ impl Client {
     /// When the stream ends or nothing arrives in time.
     pub fn request(&mut self, command: &str, arguments: Value) -> Value {
         let seq = self.send(command, arguments);
+
+        self.response(seq)
+    }
+
+    /// Wait for the response to the request [`Client::send`] numbered `seq`, keeping the events
+    /// that come first and dropping other responses.
+    ///
+    /// # Panics
+    /// When the stream ends or nothing arrives in time.
+    pub fn response(&mut self, seq: i64) -> Value {
         let started = Instant::now();
 
         loop {
             let message = self
                 .read()
-                .unwrap_or_else(|| panic!("the debugger closed the stream during `{command}`"));
+                .unwrap_or_else(|| panic!("the debugger closed the stream before answering {seq}"));
 
-            assert!(started.elapsed() < PATIENCE, "`{command}` timed out");
+            assert!(started.elapsed() < PATIENCE, "request {seq} timed out");
 
             if message["type"] == "event" {
                 self.events.push(message);
             } else if message["request_seq"] == seq {
                 return message;
+            }
+        }
+    }
+
+    /// Wait for the event `name` or the response to request `seq`, whichever comes first:
+    /// `Ok` is the event, `Err` the response.
+    ///
+    /// # Panics
+    /// When the stream ends first.
+    pub fn event_or_response(&mut self, name: &str, seq: i64) -> Result<Value, Value> {
+        if let Some(i) = self.events.iter().position(|e| e["event"] == name) {
+            return Ok(self.events.remove(i));
+        }
+
+        loop {
+            let message = self
+                .read()
+                .unwrap_or_else(|| panic!("the stream ended before `{name}` or {seq}"));
+
+            if message["type"] != "event" {
+                if message["request_seq"] == seq {
+                    return Err(message);
+                }
+            } else if message["event"] == name {
+                return Ok(message);
+            } else {
+                self.events.push(message);
             }
         }
     }
