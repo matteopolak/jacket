@@ -37,7 +37,7 @@ Two caches live elsewhere because every project shares them and they're keyed by
 
 ## Which builds use it
 
-`jacket build` and `jacket run` add `-output_path target/out/<platform>/<profile>`, `-intermediate_path target/cache/build/<key>` and `-cache target/cache/units` to jaic's command line, unless the command writes nothing (`-check`, `-interp`, `-deps`, `-help`) or your arguments already place the executable (`-output_path DIR`, or `-exe` with a folder). An `-intermediate_path` of yours replaces just that one.
+`jacket build` and `jacket run` add `-output_path target/out/<platform>/<profile>`, `-intermediate_path target/cache/build/<key>` and `-cache target/cache/units` to jaic's command line, unless the command writes nothing (`-check`, `-interp`, `-deps`, `-help`) or your arguments already place the executable (`-output_path DIR`, or `-exe` with a folder). An `-intermediate_path` of yours replaces just that one. `--target web`, `android`, `ios` and `ios-simulator` use `out/<target>/<profile>` and `cache/build/<target>-<profile>`.
 
 Without a `jacket.toml`, the folder is `target/` beside the entry file being built, with a `.gitignore` in it, and `jacket clean` run there empties it. A build program that sets its own `output_path` still writes its executable there, and workspaces that a metaprogram creates write wherever their options say. `jaic` run without jacket keeps writing beside its output, an unoptimized macOS build putting objects in `.build/`, unless given `-intermediate_path`.
 

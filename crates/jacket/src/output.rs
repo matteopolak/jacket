@@ -226,6 +226,19 @@ impl Session {
         Ok(dir)
     }
 
+    /// Claims the entries of a build that packages an app for `target` (web, Android, iOS): the
+    /// folder of the product and the folder of its intermediates.
+    pub(crate) fn packaged(
+        &self,
+        target: &str,
+        profile: &str,
+    ) -> Result<(PathBuf, PathBuf), String> {
+        let out = self.hold(Kind::Out, &format!("out/{target}/{profile}"))?;
+        let stage = self.hold(Kind::Build, &format!("cache/build/{target}-{profile}"))?;
+
+        Ok((out, stage))
+    }
+
     /// Claims a build's entries: its products' folder and its intermediates' folder.
     pub(crate) fn build(
         &self,
