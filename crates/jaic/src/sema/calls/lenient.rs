@@ -573,6 +573,10 @@ impl Compiler {
             });
         }
 
+        if imports.is_empty() && matches!(text, "==" | "!=") {
+            d = d.with_help("compare its members, or declare `operator ==` for the struct");
+        }
+
         d
     }
 }
