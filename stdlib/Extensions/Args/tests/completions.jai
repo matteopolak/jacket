@@ -7,6 +7,7 @@
 
 #import "Basic";
 #import "String";
+P :: #import "Process";
 
 #load "fixtures/outputs.jai";
 #load "fixtures/golden.jai";
@@ -37,6 +38,36 @@ golden :: (name: string) -> string {
     }
 
     return "";
+}
+
+// What the bash script offers for the command line `words`, the last one being completed.
+// The words are split as bash splits them, with `=` on its own.
+bash_offers :: (script: string, function: string, words: string) -> string {
+    program := tprint("%\nCOMP_WORDS=(%)\nCOMP_CWORD=$((${#COMP_WORDS[@]}-1))\n%\necho \"${COMPREPLY[*]}\"\n", script, words, function);
+    result, output := P.run_command("bash", "-c", program, capture_and_return_output = true);
+    expect(result.type == .EXITED && result.exit_code == 0, tprint("bash runs the script for %", words));
+
+    return trim(output);
+}
+
+// Runs the scripts in bash, where there is one.
+test_bash :: () {
+    #if OS != .WINDOWS {
+        script := Args.completions(Tool, TOOL_HELP, .BASH, "tool");
+        offers := bash_offers(script, "_tool", "tool --config build ''");
+
+        expect(offers == "build run remote-add", tprint("an option value is not taken for a subcommand: %", offers));
+        offers = bash_offers(script, "_tool", "tool --config = run ''");
+        expect(offers == "build run remote-add", tprint("nor is one after `=`: %", offers));
+        offers = bash_offers(script, "_tool", "tool --config build bu");
+        expect(offers == "build", tprint("a subcommand after an option value: %", offers));
+
+        script = Args.completions(Cli, HELP, .BASH, "jaifmt");
+        offers = bash_offers(script, "_jaifmt", "jaifmt --color = al");
+        expect(offers == "always", tprint("--color=al completes the value: %", offers));
+        offers = bash_offers(script, "_jaifmt", "jaifmt --color =");
+        expect(offers == "auto always never", tprint("--color= offers every value: %", offers));
+    }
 }
 
 first_difference :: (a: string, b: string) -> s64 {
@@ -73,6 +104,8 @@ main :: () {
     script := Args.completions(Kinds, KINDS_HELP, .FISH, "kinds");
 
     expect(!contains(script, "secret") && contains(script, "-l lvl") && contains(script, "-l output-dir"), "hidden options are not completed; renamed ones use their new name");
+
+    test_bash();
 
     if failures {
         print("% failures\n", failures);

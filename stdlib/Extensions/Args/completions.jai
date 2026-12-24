@@ -103,13 +103,29 @@ bash_script :: (root: *Command_Spec) -> string {
     print(*out, "    for ((i = 1; i < COMP_CWORD; i++)); do\n        case \"${cmd}:${COMP_WORDS[i]}\" in\n");
 
     for visit: visits {
+        // An option's value is skipped, or one spelled like a subcommand would select it.
+        // Bash splits `--option=value` into three words.
+        valued: [..] string;
+
+        for option: accepted_options(visit) {
+            if !takes_value(option) continue;
+
+            array_add(*valued, tprint("%:--%", command_key(root.name, visit.path), option.long));
+            if option.short array_add(*valued, tprint("%:-%", command_key(root.name, visit.path), short_text(option.short)));
+        }
+
+        if valued.count print(*out, "            %)\n                [[ \"${COMP_WORDS[i+1]}\" == \"=\" ]] && ((i++))\n                ((i++)) ;;\n", join(..valued, "|",, temp));
+
         if !visit.path.count continue;
+
         parent_path: [..] string;
         for i: 0..visit.path.count - 2 array_add(*parent_path, visit.path[i]);
+
         print(*out, "            %:%) cmd=\"%\" ;;\n", command_key(root.name, parent_path), visit.path[visit.path.count - 1], command_key(root.name, visit.path));
     }
 
-    append(*out, "        esac\n    done\n\n    case \"${cmd}:${prev}\" in\n");
+    append(*out, "        esac\n    done\n\n");
+    append(*out, "    if [[ \"$cur\" == \"=\" ]]; then\n        cur=\"\"\n    elif [[ \"$prev\" == \"=\" ]]; then\n        prev=\"${COMP_WORDS[COMP_CWORD-2]}\"\n    fi\n\n    case \"${cmd}:${prev}\" in\n");
 
     for visit: visits {
         for option: accepted_options(visit) {
