@@ -72,11 +72,11 @@ x11_handle_key :: (display: *Display, window: Window, native: *XEvent) {
 
     if native.type == KeyPress {
         repeat = code != .UNKNOWN && (input_button_states[cast(int) code] & .DOWN) != .NONE;
-        if !repeat code = x11_key_code(display, *native.xkey);
+        if !repeat code = x11_key_code(display, *native.xkey, symbol);
         pressed_codes[keycode] = code;
         repeat = (input_button_states[cast(int) code] & .DOWN) != .NONE;
     } else {
-        if code == .UNKNOWN code = x11_key_code(display, *native.xkey);
+        if code == .UNKNOWN code = x11_key_code(display, *native.xkey, symbol);
         pressed_codes[keycode] = .UNKNOWN;
     }
 
@@ -86,7 +86,10 @@ x11_handle_key :: (display: *Display, window: Window, native: *XEvent) {
 }
 
 // The code of a key is that of its unshifted symbol in the layout in use, so Shift does not change it.
-x11_key_code :: (display: *Display, key: *XKeyEvent) -> Key_Code {
+x11_key_code :: (display: *Display, key: *XKeyEvent, typed: KeySym) -> Key_Code {
+    // What a keypad key stands for depends on Num Lock, which only the symbol Xlib looked up reflects.
+    if typed >= XK_KP_Space && typed <= XK_KP_9 return get_key_code(typed);
+
     group := cast(s32) ((key.state >> 13) & 3);
     keycode := cast(u8) key.keycode;
     base := XkbKeycodeToKeysym(display, keycode, group, 0);

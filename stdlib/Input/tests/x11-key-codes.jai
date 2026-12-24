@@ -28,8 +28,29 @@ main :: () {
     // Shift+Tab is the Tab key.
     bind_symbols(SPARE_KEY, XK_Tab, XK_ISO_Left_Tab);
     press_and_release(SPARE_KEY, ShiftMask, ShiftMask, .TAB);
+    keypad_keys();
     non_latin_keys();
     print("ok\n");
+}
+
+// The keypad's keys report the codes of the keys they stand for, by Num Lock.
+keypad_keys :: () {
+    bind_symbols(SPARE_KEY, XK_KP_Enter, XK_KP_Enter);
+    press_and_release(SPARE_KEY, 0, 0, .ENTER);
+
+    operators := u64.[XK_KP_Add, XK_KP_Subtract, XK_KP_Multiply, XK_KP_Divide];
+    signs := "+-*/";
+
+    for operators {
+        bind_symbols(SPARE_KEY, it, it);
+        press_and_release(SPARE_KEY, 0, 0, cast(Key_Code) signs[it_index]);
+    }
+
+    NUM_LOCK :: Mod2Mask;
+
+    bind_symbols(SPARE_KEY, XK_KP_Home, XK_KP_7);
+    press_and_release(SPARE_KEY, NUM_LOCK, NUM_LOCK, cast(Key_Code) #char "7");
+    press_and_release(SPARE_KEY, 0, 0, .HOME);
 }
 
 // A layout that types other scripts still gives the text, and its keys still have codes.
