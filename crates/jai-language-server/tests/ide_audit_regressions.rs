@@ -236,12 +236,17 @@ fn selector_metadata_retains_overloads_and_does_not_expose_private_or_absent_nam
         }],
     )
     .unwrap();
-    assert!(
-        s.diagnostics(&uri)
-            .unwrap()
-            .iter()
-            .all(|d| d.severity != DiagnosticSeverity::Error)
-    );
+
+    // A name the module does not export is an error, and leads nowhere.
+    let errors: Vec<_> = s
+        .diagnostics(&uri)
+        .unwrap()
+        .into_iter()
+        .filter(|d| d.severity == DiagnosticSeverity::Error)
+        .collect();
+
+    assert_eq!(errors.len(), 1, "{errors:?}");
+    assert!(errors[0].message.contains("`secret`"), "{errors:?}");
 
     for name in ["secret,", "absent)"] {
         assert_eq!(
