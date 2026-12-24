@@ -149,6 +149,8 @@ menu_bar :: (menus: [] Menu_Bar_Menu) -> *Node {
     }
 
     on_cleanup(bar, (bar: *Menu_Bar_State) {
+        abandon_menu(bar.open);
+
         for bar.menus {
             free(it.label.data);
             free_items(it.items);
@@ -274,6 +276,8 @@ dropdown :: (choices: [] string, selected: *Signal(int), options: Dropdown_Optio
     for choices array_add(*state.choices, copy_string(it));
 
     on_cleanup(state, (state: *Dropdown_State) {
+        abandon_menu(state.popup);
+
         for state.choices free(it.data);
         array_free(state.choices);
         array_free(state.picks);
@@ -588,6 +592,18 @@ menu_key :: (data: *void, overlay: *Overlay, event: Input_Event) -> bool {
     }
 
     return true;
+}
+
+// The widget that a menu's handlers point into is going away: close the menu and its submenus without telling it.
+abandon_menu :: (popup: Popup) {
+    if !popup.ui return;
+
+    overlay := find_overlay(popup.ui, popup.id);
+
+    if !overlay return;
+
+    overlay.options.on_close = .{};
+    close_overlay(overlay);
 }
 
 // ---- menu bar ----
