@@ -39,9 +39,11 @@ test "$formatted" = "$(printf 'main :: () {\n    x := 1;\n}')"
 # The `*_wide` byte searches are the exception: they are AVX2 and only reached through
 # a table that picks them when the CPU has AVX2 (Extensions/Byte_Search).
 if [ "$NAME" = "linux-x64" ]; then
-  if objdump -d "$jaifmt" | awk '/>:$/ { symbol = $0; next }
+  # To a file first: piped into the test, a failing objdump would look like a clean binary.
+  objdump -d "$jaifmt" > jaifmt.asm
+  if awk '/>:$/ { symbol = $0; next }
       symbol !~ /_wide/ && /%[yz]mm|\{%k[0-7]\}/ { print symbol; print; found = 1; exit }
-      END { exit !found }'; then
+      END { exit !found }' jaifmt.asm; then
     echo "jaifmt uses instructions beyond baseline x86-64"; exit 1
   fi
 fi
