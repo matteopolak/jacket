@@ -142,6 +142,20 @@ fn an_age_that_cannot_be_checked_is_an_error_with_the_same_note() {
     assert_eq!(run.code, 2);
     assert!(run.err.contains("age can't be checked"), "{}", run.err);
 
+    // An address that names no forge is not a local path.
+    let daemon = "git://example.invalid/lib";
+
+    plain.rewrite(daemon, &local.url());
+    let run = plain.jacket(&["dep", "add", &format!("{daemon}@v1.0.0")]);
+
+    assert_eq!(run.code, 2);
+    assert!(
+        run.err
+            .contains("`git://example.invalid/lib` keeps no release times jacket can read"),
+        "{}",
+        run.err
+    );
+
     let rev = world.origin.commit("tip");
     let run = world.run(&["dep", "add", &format!("someone/lib@{}", &rev[..7])]);
 

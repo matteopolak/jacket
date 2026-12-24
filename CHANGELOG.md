@@ -540,6 +540,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - `jailint` no longer panics when a procedure stores a parameter's address outside itself.
 - On Windows, `jacket test --list` shows inserted tests after their file's own.
 - Windows: `jacket` messages name installed tools without the `\\?\` path prefix.
+- `jacket dep add` no longer calls a `git://` address a local path.
 
 #### Examples
 

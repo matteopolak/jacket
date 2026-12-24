@@ -258,6 +258,8 @@ pub(super) struct Gate {
     pub(super) entry: Dependency,
     pub(super) policy: Policy,
     pub(super) repo: Option<Repo>,
+    /// Why there is no age to check when `repo` is `None`.
+    no_record: String,
     /// The command takes `--min-release-age`, so the override note names it.
     flag: bool,
 }
@@ -290,6 +292,11 @@ impl Gate {
                 host,
                 path,
             }),
+            no_record: if url.is_local() {
+                "a local path keeps no release times".into()
+            } else {
+                format!("`{}` keeps no release times jacket can read", url.as_str())
+            },
             flag: false,
         })
     }
@@ -311,7 +318,7 @@ impl Gate {
         }
 
         let Some(repo) = &self.repo else {
-            return Verdict::Unknown("a local path keeps no release times".into());
+            return Verdict::Unknown(self.no_record.clone());
         };
 
         match forge::published(ctx.forge, ctx.cache, repo, tag, commit) {
