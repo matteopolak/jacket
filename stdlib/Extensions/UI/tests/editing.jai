@@ -381,6 +381,50 @@
     } @test
 }
 
+#if OS != .WASM {
+    horizontal_scroll_reaches_the_end_of_the_widest_line :: () {
+        app: Editor_App;
+
+        defer free(*app.edit);
+        ui := headless(.{ width = 300, height = 100 });
+
+        defer free(*ui);
+        mount(*ui, *app, editor_build);
+        frame(*ui);
+
+        // The first line is the widest; the second has more bytes.
+        builder: String_Builder;
+        for 1..400 append(*builder, "i");
+
+        append(*builder, "\n");
+        for 1..150 append(*builder, "\u65e5");
+
+        set_contents(*app.edit, builder_to_string(*builder,, temp));
+        frame(*ui);
+
+        node := find_role(*ui, .TEXT_EDITOR);
+
+        send_mouse_move(*ui, 100, 30);
+        send_scroll(*ui, 100000, 0);
+        frame(*ui);
+
+        end := text_range_rect(*ui, node, 400, 400);
+
+        expect(end.x <= node.rect.x + node.rect.w, tprint("the line ends at %, past the editor's edge %", end.x, node.rect.x + node.rect.w));
+
+        // A line that shrinks, or goes, gives up its width.
+        move_caret(*app.edit, 0);
+        move_caret(*app.edit, 401, extend = true);
+        delete_selection(*app.edit);
+        frame(*ui);
+        send_scroll(*ui, 100000, 0);
+        frame(*ui);
+
+        end = text_range_rect(*ui, node, 450, 450);
+        expect(end.x <= node.rect.x + node.rect.w && end.x > node.rect.x + node.rect.w - 40, tprint("the remaining line ends at %", end.x));
+    } @test
+}
+
 #if OS != .WASM && OS != .MACOS {
     // Windows reports AltGr as Ctrl+Alt, and the character it types follows as text.
     altgr_types_and_runs_no_shortcut :: () {
