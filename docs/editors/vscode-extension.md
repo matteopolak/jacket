@@ -48,6 +48,8 @@ F5 needs no `launch.json`. To keep settings, add a `jai` configuration to `.vsco
 
 A breakpoint's condition is an lldb expression, such as `total == 3`, and its hit count stops at that hit. A log point prints its message and lets the program run on; `{total}` in it prints the value.
 
+A failed bounds, null or cast check stops at its line with the check's message. Hover, *Watch* and the debug console read variables, indexes, arithmetic and casts. *Step Into* walks through the body of a macro of the same file.
+
 If `jacket.run.arguments` optimizes the build (`-O2`, `-release`), F5 warns that variables and breakpoints may be missing: remove the argument to debug.
 
 ## The toolchain

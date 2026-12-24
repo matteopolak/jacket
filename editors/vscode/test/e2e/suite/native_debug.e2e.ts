@@ -18,6 +18,38 @@ main :: () {
 }
 `;
 
+const CHECKS = `#import "Basic";
+
+Node :: struct {
+    value: int;
+}
+
+double :: (x: int) -> int #expand {
+    y := x * 2;
+    return y;
+}
+
+main :: () {
+    kind := get_command_line_arguments()[1];
+    numbers := int.[10, 20, 30];
+    total := double(numbers[1]);
+    #insert "total += 2;";
+
+    if kind == "bounds" {
+        index := 7;
+        total += numbers[index];
+    } else if kind == "null" {
+        node: *Node;
+        total += node.value;
+    } else if kind == "cast" {
+        small := cast(s8) (total + 100);
+        total += small;
+    }
+
+    print("total %\\n", total);
+}
+`;
+
 const SETTINGS = `#import "Basic";
 #import "File";
 
@@ -124,6 +156,7 @@ describe("debugging a jacket project", function () {
     loose = mkdtempSync(path.join(tmpdir(), "jai-debug-"));
     writeFileSync(path.join(loose, "tool.jai"), EXAMPLE);
     writeFileSync(path.join(project, "settings.jai"), SETTINGS);
+    writeFileSync(path.join(project, "checks.jai"), CHECKS);
     writeFileSync(path.join(loose, "data.txt"), "from the folder");
   });
 
@@ -166,6 +199,88 @@ describe("debugging a jacket project", function () {
       assert.match(await launch(file, {}), /adding 1[^]*adding 5[^]*total 15/);
     } finally {
       vscode.debug.removeBreakpoints([log]);
+    }
+  });
+
+  for (const [kind, message] of [
+    ["bounds", /array bounds check failed: index 7/],
+    ["null", /null/],
+    ["cast", /to `s8` overflows/],
+  ] as const) {
+    it(`stops at a failed ${kind} check with its message, on the line that failed`, async () => {
+      const file = path.join(project, "checks.jai");
+      await debugging(
+        file,
+        { args: [kind] },
+        async (running, messages) => {
+          const stop = messages.find((m) => m.event === "stopped")!.body as { reason: string; text?: string; threadId: number };
+          assert.equal(stop.reason, "exception");
+          assert.match(stop.text ?? "", message);
+          const frames = await running.customRequest("stackTrace", { threadId: stop.threadId, levels: 1 });
+          assert.equal(frames.stackFrames[0].name, "main");
+          assert.equal(frames.stackFrames[0].source.path, file);
+        },
+        true,
+      );
+    });
+  }
+
+  it("answers hover, watch and debug console expressions, and steps through a macro and inserted code", async () => {
+    const file = path.join(project, "checks.jai");
+    const lines = CHECKS.split("\n");
+    const at = (text: string) => lines.findIndex((l) => l.includes(text));
+    const breakpoint = new vscode.SourceBreakpoint(new vscode.Location(vscode.Uri.file(file), new vscode.Position(at("total := double"), 0)));
+    vscode.debug.addBreakpoints([breakpoint]);
+    try {
+      await debugging(
+        file,
+        { args: ["none"] },
+        async (running, messages) => {
+          const stops = () => messages.filter((m) => m.event === "stopped");
+          const threadId = (stops()[0].body as { threadId: number }).threadId;
+          const top = async () => (await running.customRequest("stackTrace", { threadId, levels: 1 })).stackFrames[0];
+          const frameId = (await top()).id;
+          for (const [context, expression, result] of [
+            ["hover", "numbers[1]", "20"],
+            ["watch", "numbers[0] + numbers[2] * 2", "70"],
+            ["repl", "cast(u8) numbers[2] == 30", "true"],
+          ] as const) {
+            assert.equal((await running.customRequest("evaluate", { expression, context, frameId })).result, result, expression);
+          }
+          const visited: number[] = [];
+          while (visited.at(-1) !== at('#insert "') + 1 && visited.length < 10) {
+            const before = stops().length;
+            await running.customRequest("stepIn", { threadId });
+            await until("the step", () => (stops().length > before ? true : undefined));
+            visited.push((await top()).line);
+          }
+          // Into the macro's body, back, then the inserted statement's line.
+          assert.ok(visited.includes(at("y := x * 2") + 1), `${visited}`);
+          assert.equal(visited.at(-1), at('#insert "') + 1, `${visited}`);
+        },
+        true,
+      );
+    } finally {
+      vscode.debug.removeBreakpoints([breakpoint]);
+    }
+  });
+
+  it("answers the editor with the reason when the lldb-dap it is told to use is not there", async () => {
+    await vscode.window.showTextDocument(vscode.Uri.file(path.join(project, "main.jai")));
+    const messages: Message[] = [];
+    const tracker = vscode.debug.registerDebugAdapterTrackerFactory("jai", {
+      createDebugAdapterTracker: () => ({ onDidSendMessage: (message: Message) => messages.push(message) }),
+    });
+    // The adapter is started with the extension host's environment.
+    process.env.JACKET_LLDB_DAP = path.join(loose, "lldb-dap");
+    try {
+      void vscode.debug.startDebugging(vscode.workspace.workspaceFolders![0], { type: "jai", request: "launch", name: "Debug without lldb-dap" });
+      const refused = await until("the refusal", () => messages.find((m) => m.type === "response" && m.success === false));
+      assert.match(refused.message ?? "", /JACKET_LLDB_DAP names `.*lldb-dap`, which is not a file/);
+    } finally {
+      delete process.env.JACKET_LLDB_DAP;
+      tracker.dispose();
+      await vscode.debug.stopDebugging();
     }
   });
 
