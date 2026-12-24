@@ -144,7 +144,7 @@ pub struct Program {
     pub used_global_keys: crate::fxhash::HashSet<u64>,
     /// How many globals have been made after the first with the same content key.
     pub alike_globals: crate::fxhash::HashMap<u64, u64>,
-    /// Emptied globals that nothing, debug information included, names: output leaves them out
+    /// Emptied globals, which nothing the program runs uses: output leaves them out
     /// (`output_globals`). Compile-time code makes some that a build reading a cache does not.
     pub omitted_globals: crate::fxhash::HashSet<u32>,
     /// Globals holding the text of one note each, with where the note is written: an editor

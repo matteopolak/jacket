@@ -1181,16 +1181,34 @@ fn described_globals(cache: Option<&Arc<UnitCache>>, entry: &Path, os: TargetOs)
         .begin_sources(&[ProgramSource::File(entry.to_path_buf())])
         .and_then(|()| compiler.finish_program())
         .expect("the program compiles");
+    // It lowers more library code, whose globals the program does not have.
+    compiler.fill_unit_cache(&[]);
     compiler
         .prepare_compiled_output()
         .expect("the output is prepared");
 
-    let described = (compiler.out.program.debug_globals.iter())
+    (compiler.out.program.debug_globals.iter())
         .map(|g| format!("{} at line {}", g.name, g.line))
-        .collect();
+        .collect()
+}
 
-    compiler.fill_unit_cache(&[]);
-    described
+#[test]
+fn debug_information_leaves_out_what_only_compile_time_code_uses() {
+    let dir = test_support::TempDir::new("debug-info-dead-globals");
+    let entry = dir.join("main.jai");
+
+    std::fs::write(
+        &entry,
+        "used: int = 1;\nonly_run: int = 2;\nunused: int = 3;\nf :: () -> int { return only_run; }\nN :: #run f();\nmain :: () { used += N; }\n",
+    )
+    .unwrap();
+
+    let described = described_globals(None, &entry, TargetOs::Linux);
+    let has = |line: &str| described.iter().any(|g| g == line);
+
+    assert!(has("used at line 1"), "{described:?}");
+    assert!(!has("only_run at line 2"), "{described:?}");
+    assert!(!has("unused at line 3"), "{described:?}");
 }
 
 /// A body taken from the cache makes the globals it uses at another moment than checking it does,

@@ -191,11 +191,8 @@ impl Output {
 
         program.name_emptied_globals(&globals);
 
-        let described: crate::fxhash::HashSet<u32> =
-            program.debug_globals.iter().map(|g| g.global.0).collect();
-
         program.omitted_globals = (globals.iter().enumerate())
-            .filter(|&(i, &live)| !live && !described.contains(&(i as u32)))
+            .filter(|&(_, &live)| !live)
             .map(|(i, _)| i as u32)
             .collect();
 

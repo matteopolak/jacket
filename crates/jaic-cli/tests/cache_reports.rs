@@ -351,6 +351,56 @@ fn every_program_builds_to_the_same_bytes_from_a_cache() {
     });
 }
 
+/// A library reaches little of what checking it lowers, and nothing else belongs in it.
+#[test]
+fn a_library_of_a_build_program_has_the_same_bytes_from_a_cache() {
+    let dir = test_support::TempDir::new("cache-library");
+    let main = dir.path().join("main.jai");
+    let cache = dir.path().join("cache");
+    let written = dir.path().join("written");
+
+    std::fs::write(
+        &main,
+        r##"#import "Basic";
+#import "Compiler";
+#run {
+    set_build_options_dc(.{ do_output = false });
+    w := compiler_create_workspace("library");
+    options := get_build_options(w);
+    options.output_type = .DYNAMIC_LIBRARY;
+    options.output_executable_name = "library";
+    options.output_path = "written";
+    set_build_options(options, w);
+    add_build_string("#program_export\nanswer :: () -> s32 #c_call { return 42; }\n", w);
+}
+"##,
+    )
+    .unwrap();
+
+    let library = |cache: Option<&Path>| {
+        let _ = std::fs::remove_dir_all(&written);
+
+        std::fs::create_dir(&written).unwrap();
+        let built = build(&main, dir.path(), &["-quiet"], None, cache);
+
+        assert!(built.succeeded, "{}", built.errors);
+        std::fs::read_dir(&written)
+            .unwrap()
+            .map(|entry| entry.unwrap().path())
+            .find(|path| {
+                path.extension()
+                    .is_some_and(|ext| ext == std::env::consts::DLL_EXTENSION)
+            })
+            .map(|path| std::fs::read(path).unwrap())
+            .expect("a library")
+    };
+    let expected = library(None);
+
+    for state in ["an empty", "a full"] {
+        assert!(library(Some(&cache)) == expected, "{state} cache");
+    }
+}
+
 /// What a metaprogram is told of each program is the same with what the others left in the cache.
 #[test]
 fn every_program_sends_the_same_messages_from_a_cache() {

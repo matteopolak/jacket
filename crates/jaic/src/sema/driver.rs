@@ -1149,6 +1149,15 @@ impl Compiler {
             .as_ref()
             .and_then(|r| self.take_described(&r.globals));
 
+        // A global only compile-time code uses is not in the output. Which of them exist depends
+        // on what was lowered, and a cache is filled with more than the program needs.
+        if let Some(reachable) = &reachable {
+            self.out
+                .program
+                .debug_globals
+                .retain(|g| reachable.globals[g.global.0 as usize]);
+        }
+
         // The types the kept code names are described while the code that runs their `#modify`
         // still exists: laying one out may call procedures only compile-time code reaches.
         if self.options.debug_info() {
