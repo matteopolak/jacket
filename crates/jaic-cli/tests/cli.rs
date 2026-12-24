@@ -1316,3 +1316,23 @@ fn new_syntax_nodes_carry_their_kind() {
         "{stderr}"
     );
 }
+
+#[test]
+fn check_unused_in_passes_over_the_built_ins() {
+    let dir = TempDir::new("cli-check-unused-in");
+
+    std::fs::write(dir.join("empty.jai"), "main :: () {}\n").unwrap();
+    let output = test_support::jaic!()
+        .args(["-check", "-check_unused_in"])
+        .arg(&dir)
+        .arg("empty.jai")
+        .current_dir(&dir)
+        .output()
+        .unwrap();
+
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+}
