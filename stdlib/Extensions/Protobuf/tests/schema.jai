@@ -8,7 +8,259 @@ Resolved :: #import "Extensions/Protobuf/Schema"(TEXT = "syntax='proto3'; packag
 
 Collisions :: #import "Extensions/Protobuf/Schema"(TEXT = "syntax='proto3'; message Node { Node next=1; } message Field { Node value=1; } message Map { map<string,int32> values=1; } message Variant { oneof kind { int32 n=1; string s=2; int32 type=3; int32 which=4; int32 none=5; int32 proto_x=6; int32 payload=7; } } message Reader { Field value=1; }");
 
+// A nested type, field or oneof may share its name with a type a field refers to; the reference
+// still means the type the schema resolved.
+Shadowed :: #import "Extensions/Protobuf/Schema"(TEXT = #string END
+syntax = "proto3";
+message T { int32 a = 1; }
+enum E { ZERO = 0; ONE = 1; }
+message M {
+  message T { string b = 1; }
+  message M { T inner = 1; }
+  enum E { E_NONE = 0; }
+  T inner = 1;
+  .T outer = 2;
+  M nested = 3;
+  .E choice = 4;
+  repeated .T many = 5;
+  map<int32, .T> keyed = 6;
+  oneof which { .T either = 7; }
+}
+message Named {
+  int32 T = 1;
+  .T value = 2;
+}
+END);
+
+// A leading zero makes an integer default octal, in a float field too.
+Octal :: #import "Extensions/Protobuf/Schema"(TEXT = #string END
+syntax = "proto2";
+message M {
+  optional int32 a = 1 [default = -010];
+  optional int64 b = 2 [default = 017];
+  optional double c = 3 [default = 0x10];
+  optional double d = 4 [default = 010];
+  optional uint64 e = 5 [default = 01777777777777777777777];
+  optional float f = 6 [default = 0.5];
+  optional int32 g = 7 [default = 0];
+}
+END);
+
+// Messages and packages named like the parameters and locals of the generated procedures.
+Locals :: #import "Extensions/Protobuf/Schema"(TEXT = #string END
+syntax = "proto2";
+message a { optional int32 x = 1; }
+message b { optional int32 x = 1; }
+message c { optional int32 x = 1; }
+message r { optional int32 x = 1; }
+message v { optional int32 x = 1; }
+message w { optional int32 x = 1; }
+message n { optional int32 x = 1; }
+message self { optional int32 x = 1; }
+message entry { optional int32 x = 1; }
+message item { optional int32 x = 1; }
+message key { optional int32 x = 1; }
+message value { optional int32 x = 1; }
+message options { optional int32 x = 1; }
+message request { optional int32 x = 1; }
+message status { optional int32 x = 1; }
+message kind { optional int32 x = 1; }
+message tag { optional int32 x = 1; }
+message wire { optional int32 x = 1; }
+message field { optional int32 x = 1; }
+message slot { optional int32 x = 1; }
+message data { optional int32 x = 1; }
+message M {
+  optional a f1 = 1;
+  optional b f2 = 2;
+  optional c f3 = 3;
+  optional r f4 = 4;
+  optional v f5 = 5;
+  optional w f6 = 6;
+  optional n f7 = 7;
+  optional self f8 = 8;
+  optional entry f9 = 9;
+  optional item f10 = 10;
+  optional key f11 = 11;
+  optional value f12 = 12;
+  optional options f13 = 13;
+  optional request f14 = 14;
+  optional status f15 = 15;
+  optional kind f16 = 16;
+  optional tag f17 = 17;
+  optional wire f18 = 18;
+  optional field f19 = 19;
+  optional slot f20 = 20;
+  optional data f21 = 21;
+  map<string, a> keyed = 101;
+  repeated v many = 102;
+  oneof which { w either = 103; }
+  required b needed = 104;
+}
+END);
+Packaged :: #import "Extensions/Protobuf/Schema"(TEXT = "syntax='proto3'; package r; message N { int32 x=1; } message M { N n=1; repeated N more=2; }");
+
+// Words Jai reserves as message, field and enum value names.
+Reserved :: #import "Extensions/Protobuf/Schema"(TEXT = #string END
+syntax = "proto3";
+message ifx { int32 code_of = 1; }
+message interface { int32 is_constant = 1; }
+enum E { ZERO = 0; initializer_of = 1; }
+message M { ifx ifx = 1; interface interface = 2; E code_of = 3; }
+END);
+
+// `map` is only the map type before `<`; elsewhere it names a message.
+MapNamed :: #import "Extensions/Protobuf/Schema"(TEXT = #string END
+syntax = "proto2";
+message map { optional int32 a = 1; }
+message M { optional map one = 1; repeated map many = 2; map<int32, map> keyed = 3; oneof which { map chosen = 4; } extensions 10 to 20; }
+extend M { optional map extra = 10; }
+END);
+
+// A float default may leave out the digits before or after its point.
+Points :: #import "Extensions/Protobuf/Schema"(TEXT = "syntax='proto2'; message M { optional double a=1 [default=.5]; optional float b=2 [default=5.]; optional double c=3 [default=-.5]; optional double d=4 [default=5.e2]; }");
+
+Signed :: #import "Extensions/Protobuf/Schema"(TEXT = "syntax='proto2'; message M { optional double a=1 [default=-nan]; optional float b=2 [default= -nan]; optional double c=3 [default=nan]; }");
+
+// `\u` and `\U` name code points, and two `\u` surrogates one of them.
+Unicode :: #import "Extensions/Protobuf/Schema"(TEXT = #string END
+syntax = "proto2";
+message M { optional string s = 1 [default = '\u00e9\u20AC\U0001F600\ud83d\ude00']; }
+END);
+
 #scope_export
+
+unicode_escapes :: () {
+    value: Unicode.M;
+
+    expect_equal(value.s.value, "\xc3\xa9\xe2\x82\xac\xf0\x9f\x98\x80\xf0\x9f\x98\x80");
+
+    for escape: string.["\\u12", "\\ud800", "\\udc00", "\\ud800\\u0041", "\\U00110000"] {
+        output, error := Schema.protobuf_generate(tprint("option java_package = '%';", escape));
+
+        expect(output.count == 0 && contains(error.message, "invalid unicode escape"), escape);
+        free(error.message);
+    }
+} @test
+
+negative_nan_default :: () {
+    value: Signed.M;
+
+    expect(value.a.value != value.a.value && value.b.value != value.b.value && value.c.value != value.c.value);
+    expect((cast(*u64) *value.a.value).* >> 63 == 1 && (cast(*u32) *value.b.value).* >> 31 == 1);
+    expect((cast(*u64) *value.c.value).* >> 63 == 0);
+} @test
+
+float_defaults_with_a_bare_point :: () {
+    value: Points.M;
+
+    expect_equal(value.a.value, 0.5);
+    expect_equal(value.b.value, 5.0);
+    expect_equal(value.c.value, -0.5);
+    expect_equal(value.d.value, 500.0);
+} @test
+
+message_named_map :: () {
+    value, error := Proto.decode(MapNamed.M, u8.[10, 2, 8, 5, 18, 0]);
+
+    require(error.kind == .NONE);
+    defer Proto.free_protobuf(*value);
+    expect(value.one.a.value == 5 && value.many.count == 1 && value.keyed.count == 0);
+    expect(!Proto.has(*value, MapNamed.extra));
+} @test
+
+reserved_word_names :: () {
+    text := "{\"ifx\":{\"codeOf\":1},\"interface\":{\"isConstant\":2},\"codeOf\":\"initializer_of\"}";
+    value, error := Proto.from_json(Reserved.M, text);
+
+    require(error.kind == .NONE, error.message);
+    defer Proto.free_protobuf(*value);
+    expect(value.ifx_.code_of_ == 1 && value.interface_.is_constant_ == 2 && value.code_of_ == .initializer_of_);
+
+    written := Proto.to_json(value);
+
+    defer free(written);
+    expect_equal(written, text);
+} @test
+
+types_named_like_generated_locals :: () {
+    text := "{\"f1\":{\"x\":1},\"f5\":{\"x\":5},\"keyed\":{\"k\":{\"x\":2}},\"many\":[{\"x\":3}],\"either\":{\"x\":4},\"needed\":{}}";
+    value, error := Proto.from_json(Locals.M, text);
+
+    require(error.kind == .NONE, error.message);
+    defer Proto.free_protobuf(*value);
+
+    bytes, failure := Proto.encode(value);
+
+    require(failure.kind == .NONE);
+    defer free(bytes.data);
+
+    back, decoded := Proto.decode(Locals.M, bytes);
+
+    require(decoded.kind == .NONE);
+    defer Proto.free_protobuf(*back);
+    expect(Proto.equal(value, back));
+
+    written := Proto.to_json(back);
+
+    defer free(written);
+    expect_equal(written, text);
+
+    packaged, packaged_error := Proto.decode(Packaged.r.M, u8.[10, 2, 8, 7, 18, 0]);
+
+    require(packaged_error.kind == .NONE);
+    defer Proto.free_protobuf(*packaged);
+    expect(packaged.n.x == 7 && packaged.more.count == 1);
+} @test
+
+numeric_defaults :: () {
+    value: Octal.M;
+
+    expect_equal(value.a.value, -8);
+    expect_equal(value.b.value, 15);
+    expect_equal(value.c.value, 16.0);
+    expect_equal(value.d.value, 8.0);
+    expect(value.e.value == 0xffff_ffff_ffff_ffff);
+    expect_equal(value.f.value, 0.5);
+    expect_equal(value.g.value, 0);
+
+    for text: string.["08", "02000000000000000000000"] {
+        output, error := Schema.protobuf_generate(tprint("syntax='proto2'; message M { optional uint64 a=1 [default=%]; }", text));
+
+        expect(output.count == 0 && contains(error.message, "invalid numeric default"));
+        free(error.message);
+    }
+} @test
+
+shadowed_type_names :: () {
+    text := "{\"inner\":{\"b\":\"x\"},\"outer\":{\"a\":7},\"nested\":{\"inner\":{\"b\":\"y\"}},\"choice\":\"ONE\",\"many\":[{\"a\":1}],\"keyed\":{\"2\":{\"a\":3}},\"either\":{\"a\":4}}";
+    value, error := Proto.from_json(Shadowed.M, text);
+
+    require(error.kind == .NONE, error.message);
+    defer Proto.free_protobuf(*value);
+    expect_equal(value.outer.a, 7);
+
+    bytes := Proto.encode(value);
+
+    defer free(bytes.data);
+
+    back, failure := Proto.decode(Shadowed.M, bytes);
+
+    require(failure.kind == .NONE);
+    defer Proto.free_protobuf(*back);
+    expect(Proto.equal(value, back));
+
+    written := Proto.to_json(back);
+
+    defer free(written);
+    expect_equal(written, text);
+
+    named, named_error := Proto.from_json(Shadowed.Named, "{\"T\":1,\"value\":{\"a\":2}}");
+
+    require(named_error.kind == .NONE, named_error.message);
+    defer Proto.free_protobuf(*named);
+    expect_equal(named.value.a, 2);
+} @test
 
 // An octal escape can name more than a byte holds, which is an error at its literal.
 octal_escape_past_a_byte :: () {
