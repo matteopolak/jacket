@@ -78,6 +78,11 @@ pub trait Types {
     fn size(&self, ty: TypeRef) -> u64;
     fn name(&self, ty: TypeRef) -> String;
     fn shape(&self, ty: TypeRef) -> Shape;
+
+    /// The type called `name`, for a cast in an expression.
+    fn named(&self, _name: &str) -> Option<TypeRef> {
+        None
+    }
 }
 
 /// A value found at an address.
@@ -406,6 +411,16 @@ fn read_text(memory: &impl Memory, data: u64, count: i64) -> Option<String> {
 }
 
 impl<M: Memory> Types for ProgramTypes<'_, M> {
+    fn named(&self, name: &str) -> Option<TypeRef> {
+        // The lowest key when several types share a name, so the choice does not vary.
+        self.debug_types
+            .iter()
+            .filter(|(_, ty)| ty.name == name)
+            .map(|(&key, _)| key)
+            .min()
+            .map(u64::from)
+    }
+
     fn size(&self, ty: TypeRef) -> u64 {
         if ty & INFO != 0 {
             return self.s((ty & !INFO) + 8, 8).unwrap_or(0).max(0) as u64;

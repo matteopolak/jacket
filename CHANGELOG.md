@@ -20,6 +20,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - Debuggers see what a procedure returns instead of `void`.
 - Debuggers show `context` as a variable, the pushed one inside `push_context`.
 - Debuggers show a local from its declaration on, and a macro's parameters.
+- Debugger expressions take arithmetic and casts, and skip the right side of a decided `&&` or `||`.
 
 #### Targets
 
