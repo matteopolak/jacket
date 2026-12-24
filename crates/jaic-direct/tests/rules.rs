@@ -129,7 +129,10 @@ fn each_rule_has_a_build_the_check_refuses() {
 #[test]
 fn the_documented_table_lists_the_rules() {
     let page = test_support::repo::root().join("docs/tools/build-profiles.md");
-    let page = std::fs::read_to_string(&page).expect("the page");
+    // A Windows checkout ends its lines with CRLF.
+    let page = std::fs::read_to_string(&page)
+        .expect("the page")
+        .replace("\r\n", "\n");
     let (_, section) = page
         .split_once("\n## What `direct` leaves to LLVM\n")
         .expect("the section");
