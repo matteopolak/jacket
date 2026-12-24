@@ -38,10 +38,11 @@ folder_delete :: (name: string) -> Storage_Error {
     if !root return .UNAVAILABLE;
 
     path := Fs.join(root, name,, temp);
-    info, failure := Fs.stat(path, follow_links = false);
+    _, failure := Fs.stat(path, follow_links = false);
 
     if Fs.failed(failure) return read_error(failure);
-    if info.kind == .DIRECTORY return .NOT_FOUND;
+    // A folder, or a link to one, is not a save.
+    if Fs.is_directory(path) return .NOT_FOUND;
 
     // Folders are left in place: removing one here would fail a save that another process is making into it.
     failure = Fs.erase(path);
