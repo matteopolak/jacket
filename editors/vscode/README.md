@@ -46,7 +46,7 @@ Language support for Jai from [Jacket](https://github.com/matteopolak/jacket), t
 
 ## Getting the toolchain
 
-The extension looks for `jailsp` in `jacket.server.path`, then on `PATH`, then next to `jacket.compiler.path` or the `jaic` on `PATH`. If none is found it **asks** before downloading the compiler release pinned into this extension (`jaic`, `jailsp`, `jailint`, `jaifmt` and the standard library) from [github.com/matteopolak/jacket/releases](https://github.com/matteopolak/jacket/releases), and checks it against SHA-256 checksums pinned into the extension. Set `jacket.toolchain.autoDownload` to `never` to turn this off, or `always` to skip the question. Prebuilt toolchains exist for macOS, Linux and Windows, each on x86-64 and arm64; elsewhere, build from source and set the paths.
+The extension looks for `jailsp` in `jacket.server.path`, then on `PATH`, then next to `jacket.compiler.path` or the `jaic` on `PATH`. If none is found it **asks** before downloading the compiler release pinned into this extension (`jaic`, `jailsp`, `jailint`, `jaifmt`, `jacket` and the standard library) from [github.com/matteopolak/jacket/releases](https://github.com/matteopolak/jacket/releases), and checks it against SHA-256 checksums pinned into the extension. Set `jacket.toolchain.autoDownload` to `never` to turn this off, or `always` to skip the question. Prebuilt toolchains exist for macOS, Linux and Windows, each on x86-64 and arm64; elsewhere, build from source and set the paths.
 
 ## Settings
 
@@ -59,7 +59,7 @@ The extension looks for `jailsp` in `jacket.server.path`, then on `PATH`, then n
   "jacket.stdlib.prelude": "",         // JAIC_PRELUDE; relative to stdlib, or absolute
   "jacket.stdlib.readOnly": "auto",    // auto | always | never
   "jacket.toolchain.autoDownload": "prompt",
-  "jacket.run.arguments": [],          // extra jaic arguments, such as "-O2"
+  "jacket.run.arguments": [],          // extra arguments for Run, Build, Check and debugging
   "jacket.completion.autoImport": true, // offer names from modules and files not imported yet
   "jacket.completion.callSnippets": "addParentheses", // or "fillArguments" / "none"
   "jacket.indexing": "",               // "all", "programs" (no tests) or "open"; empty asks once per project

@@ -54,7 +54,7 @@ interface Batch {
 
 const SOURCE = "jacket test";
 const DEBUG_UNAVAILABLE =
-  "Jacket: debugging tests is not available: the extension has no debug configuration for Jai programs yet. Use Run Test.";
+  "Jacket: debugging a single test is not available yet. Use Run Test.";
 const REFRESH_DELAY_MS = 500;
 
 /** The path as the filesystem spells it, so jacket's paths and the editor's meet. */
