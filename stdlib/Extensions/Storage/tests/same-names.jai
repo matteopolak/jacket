@@ -1,4 +1,5 @@
 // Two names that a file system may read as one save: what each platform does with them.
+// test: skip_on(.WASM, reason = "without a web page there is nowhere to save")
 #import "Basic";
 Storage :: #import "Extensions/Storage"(NAME = "storage-test-same-names");
 
@@ -15,8 +16,11 @@ check_pair :: (first: string, second: string, saves: int) {
     Storage.delete(first);
     Storage.delete(second);
 
-    assert(Storage.save(first, cast([] u8) "first") == .NONE);
-    assert(Storage.save(second, cast([] u8) "second") == .NONE);
+    saved := Storage.save(first, cast([] u8) "first");
+
+    assert(saved == .NONE, "saving %: %", first, saved);
+    saved = Storage.save(second, cast([] u8) "second");
+    assert(saved == .NONE, "saving %: %", second, saved);
 
     names, listed := Storage.list();
 
@@ -28,7 +32,11 @@ check_pair :: (first: string, second: string, saves: int) {
     defer array_free(bytes);
     assert(loaded == .NONE && cast(string) bytes == ifx saves == 1 then "second" else "first", "% holds %", first, cast(string) bytes);
 
-    for names assert(Storage.delete(it) == .NONE);
+    for names {
+        deleted := Storage.delete(it);
+
+        assert(deleted == .NONE, "deleting %: %", it, deleted);
+    }
 }
 
 //= stdout
