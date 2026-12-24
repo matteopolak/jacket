@@ -203,11 +203,16 @@ impl Compiler {
                 positional += 1;
                 positional - 1
             };
+
             let Some(&(ty, slot)) = frame.result_slots.get(index) else {
                 let types: Vec<TypeId> = frame.result_slots.iter().map(|s| s.0).collect();
 
                 return Err(Box::new(self.macro_too_many_returns(&types, values, span)));
             };
+
+            if let Some(n) = v.name {
+                self.ide_note_result_use(frame.proc, n, ty);
+            }
 
             if written[index] {
                 return Err(Box::new(self.written_twice(index, v.value.span)));
@@ -236,6 +241,22 @@ impl Compiler {
         f.b.jump(frame.exit_block);
 
         Ok(())
+    }
+
+    /// The name in `return name = value` is a use of the result `proc`'s header declares.
+    fn ide_note_result_use(&mut self, proc: crate::sema::ProcId, name: ast::Ident, ty: TypeId) {
+        let declared = self
+            .proc(proc)
+            .lit
+            .header
+            .returns
+            .iter()
+            .filter_map(|r| r.name)
+            .find(|d| d.name == name.name);
+
+        if let Some(declared) = declared {
+            self.ide_note_named_field(name.span, name.name, declared.span, ty);
+        }
     }
 
     /// `return second = 2, first = 1;`: values are evaluated in source order
@@ -288,9 +309,14 @@ impl Compiler {
                 positional += 1;
                 positional - 1
             };
+
             let Some(&ty) = types.get(index) else {
                 return Err(Box::new(self.too_many_returns(&types, values, span)));
             };
+
+            if let Some(n) = v.name {
+                self.ide_note_result_use(proc, n, ty);
+            }
 
             if written[index] {
                 return Err(Box::new(self.written_twice(index, v.value.span)));

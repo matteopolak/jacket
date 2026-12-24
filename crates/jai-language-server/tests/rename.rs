@@ -112,7 +112,12 @@ const EDIT_COUNTS: &[(&str, &str, &str, usize)] = &[
     // from, or of the type it is declared with: the named argument is a use of that parameter.
     (PROC_VALUES, "rest: ..int) -> int {", "more", 4),
     (PROC_VALUES, "rest: ..int) -> int =", "more", 2),
+    // `return name = value` names a result of the header, in a procedure and in a macro.
+    (NAMED_RETURNS, "first: int", "one", 2),
+    (NAMED_RETURNS, "low: int", "least", 2),
 ];
+
+const NAMED_RETURNS: &str = "two :: () -> first: int, second: int {\n    return second = 2, first = 1;\n}\n\nboth :: () -> low: int, high: int #expand {\n    return high = 2, low = 1;\n}\n\nmain :: () {\n    a, b := two();\n    c, d := both();\n}\n";
 
 const PROC_VALUES: &str = "sum :: (base: int, rest: ..int) -> int {\n    for rest base += it;\n    return base;\n}\n\nmain :: () {\n    s := sum;\n    a := s(base = 5, rest = 7, 8);\n    c := sum(1, rest = 2, 3);\n    p: (base: int, rest: ..int) -> int = sum;\n    b := p(rest = 1, base = 2);\n}\n";
 
