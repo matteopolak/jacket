@@ -128,6 +128,13 @@ const EDIT_COUNTS: &[(&str, &str, &str, usize)] = &[
         "E",
         3,
     ),
+    // A local whose name another procedure writes in a branch nothing checks.
+    (
+        "main :: () {\n    value := 1;\n    value += 2;\n}\n\nother :: () {\n    #if false {\n        value := 3;\n    }\n}\n",
+        "value :=",
+        "n",
+        2,
+    ),
 ];
 
 const NAMED_RETURNS: &str = "two :: () -> first: int, second: int {\n    return second = 2, first = 1;\n}\n\nboth :: () -> low: int, high: int #expand {\n    return high = 2, low = 1;\n}\n\nmain :: () {\n    a, b := two();\n    c, d := both();\n}\n";
@@ -238,6 +245,45 @@ const EDIT_LINES: &[(&str, &str, usize, &str, &[u32])] = &[
     // `$T`, `-> T`, `sum: T` and `T = float32`, not the struct's own `T`.
     (BAKED, "$T", 1, "E", &[4, 4, 5, 9]),
 ];
+
+/// Program, text the cursor is placed at, the name, and the first line that writes it where
+/// nothing is checked.
+const UNCHECKED_MENTIONS: &[(&str, &str, &str, u32)] = &[
+    (
+        "helper :: () {}\n\n#if false {\n    g :: () { helper(); }\n}\n\nmain :: () { helper(); }\n",
+        "helper ::",
+        "helper",
+        4,
+    ),
+    (
+        "main :: () {\n    value := 1;\n    value += 2;\n    #if false {\n        value += 3;\n        value += 4;\n    }\n}\n",
+        "value :=",
+        "value",
+        5,
+    ),
+];
+
+#[test]
+fn a_name_written_in_an_unchecked_branch_is_not_renamed() {
+    for (program, needle, name, line) in UNCHECKED_MENTIONS {
+        let s = open(program);
+        let at = at_nth(program, needle, 0, 0);
+        let refused = s.rename(&uri(), at, "renamed").unwrap_err().to_string();
+        let (place, rest) = refused
+            .split_once(", in an `#if` branch")
+            .unwrap_or_else(|| panic!("{refused}"));
+
+        assert!(
+            place.starts_with(&format!("`{name}` is also written at ")),
+            "{refused}"
+        );
+        assert!(place.ends_with(&format!(".jai:{line}")), "{refused}");
+        assert_eq!(
+            rest,
+            " this build does not check, which a rename would miss"
+        );
+    }
+}
 
 #[test]
 fn edits_land_on_the_right_lines() {
