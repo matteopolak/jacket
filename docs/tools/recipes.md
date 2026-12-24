@@ -142,8 +142,8 @@ An unknown key is an error.
 | --- | --- |
 | top level | `description`; `module`, the `<Name>` of the import; `default`, the version jacket ships, one of `versions`; `systems`, what the library builds for |
 | `source` | `repository`, the git repository whose tags are the releases; `tag` and `url` and `root` (the archive's folder), written with `{version}` (more than once when the tag repeats it) and, in the last two, `{tag}` and `{numbers}` (the version with the tag's `separator`); `scheme` (`semver`, `calendar` or `integer`); `separator`, what the tag writes between the version's numbers (curl's `_`); `license`, the files copied beside the library; `notices`, files whose comments that state a copyright (an XML file's `<copyright>`) are gathered into `THIRD-PARTY-NOTICES.txt`, with `folder/*.ext` for a folder; `patches`, [changes to the source](#patches); `kind` (`archive`, or `sdk` for headers installed on the machine, which cannot be built yet) |
-| `versions` | the tested versions, each with the sha256 of its archive, or with [its own URL](#a-url-for-each-version) |
-| `sources.<name>` | [another pinned archive](#more-than-one-source): `version`, `url`, `root`, `sha256` and `license`, and `notices` |
+| `versions` | the tested versions, each with the sha256 of its archive, or with [its own URL](#a-url-for-each-version) or [a list of files](#single-files) |
+| `sources.<name>` | [another pinned archive](#more-than-one-source): `version`, `url`, `root`, `sha256` (or `files`) and `license`, and `notices` |
 | `dependencies` | [the recipes the library is built with](#libraries-that-need-another), each with a range of versions |
 | `bindings` | `headers`, `library` (the `#library` constant) and the generator's options, named as the fields of `Module` in `tools/bindings/generator/engine.jai` with `-` for `_`; `imports`, modules the declarations import; `helpers`, hand-written Jai files beside the recipe; `groups`, [declarations a program can leave out](#declarations-a-program-can-leave-out); `system-library` and `system-headers`, for [a library of the system](#a-library-of-the-system) |
 | `build` | `units`, `include`, `defines` (which can write `{version}` and `{tag}`), `cflags`, `cxxflags`, `unit-flags` (arguments for one unit), `libraries` and `frameworks` (linked into the shared library and into programs); `exports`, for [headers that mark no exports](#exports); `sources`, C files beside the recipe that are built into the library and read for their declarations. A unit `@recipe/<file>` is a C or C++ file beside the recipe that is only built; `headers` and `forced-includes`, for [headers beside the recipe](#headers-beside-the-recipe) |
@@ -173,7 +173,7 @@ Some projects' archive addresses cannot be written from the version, as SQLite's
 "3.50.0" = { sha256 = "…", url = "https://sqlite.org/2025/sqlite-autoconf-3500000.tar.gz", root = "sqlite-autoconf-3500000" }
 ```
 
-Every listed version needs a `url` and a `root`, from its entry or from `source`. With no `source.url`, only the listed versions can be used, and a range chooses among them.
+Every listed version needs a `url`, and a `root` unless it lists `files`, from its entry or from `source`. With no `source.url`, only the listed versions can be used, and a range chooses among them.
 
 A commit that no tag names can be a version too, when a release lacks something the library needs. Give it a `commit`, and name it as a pre-release of the next patch, ending in the start of the commit:
 
@@ -184,6 +184,19 @@ A commit that no tag names can be a version too, when a release lacks something 
 It sorts after `1.3` and before `1.3.1`. A project gets it by that name or as the default version; a range such as `^1.3` never chooses it. The range of a `[[when]]` table reads it as `1.3.1`.
 
 A project that tags no releases has no `source.tag`, and all its versions are commits. Name them after the version its source states, or after the commit's date: `2026.12.3-d4b40d87`.
+
+### Single files
+
+When a library needs only a few files of a large repository, a version can list them, each with its sha256, instead of the hash of an archive. The `url` has `{file}` where a file's path goes:
+
+```toml
+[versions."2026.10.6-6af574a1"]
+commit = "6af574a14089ccfee87efe230ebcdd8742859813"
+url = "https://raw.githubusercontent.com/KhronosGroup/OpenGL-Registry/6af574a14089ccfee87efe230ebcdd8742859813/{file}"
+files = { "api/GL/glext.h" = "…", "api/GL/wglext.h" = "…" }
+```
+
+The files are the whole source, at the same paths as in the repository. Name the ones with the license or notices too. Only versions that list files can be used. A `[sources.<name>]` can have `files` as well.
 
 ### More than one source
 

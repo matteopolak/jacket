@@ -4,10 +4,11 @@
 //! <root>/sources/<name>/<version>/<sha256>/
 //! <root>/builds/<name>/<version>/<target>/<key>/Extensions/Bindings/<Module>/{module.jai, ...}
 //! ```
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU32, Ordering};
 
-use super::Resolved;
+use super::{Resolved, files};
 
 /// The cache folder.
 pub struct Cache {
@@ -108,21 +109,30 @@ impl Cache {
             return Ok(fetched);
         }
 
-        if resolved.url.is_empty() {
+        // The files of a version are named beside their hashes.
+        let unlisted = resolved.source_files.is_empty() && resolved.url.contains("{file}");
+
+        if resolved.url.is_empty() || unlisted {
             return Err(format!(
                 "the {} recipe has no `url` for {}: it takes only the versions it lists",
                 resolved.name, resolved.version
             ));
         }
 
-        let (tree, sha256) =
-            self.fetch_archive(resolved, &resolved.url, &resolved.root, expected)?;
+        let (tree, sha256) = self.fetch_source(
+            resolved,
+            &resolved.url,
+            &resolved.root,
+            &resolved.source_files,
+            expected,
+        )?;
         let others = resolved
             .sources
             .iter()
             .map(|other| {
                 let pinned = Some(other.sha256.as_str());
-                let (tree, _) = self.fetch_archive(resolved, &other.url, &other.root, pinned)?;
+                let (tree, _) =
+                    self.fetch_source(resolved, &other.url, &other.root, &other.files, pinned)?;
 
                 Ok((other.name.clone(), tree))
             })
@@ -136,12 +146,13 @@ impl Cache {
         })
     }
 
-    /// The folder and hash of the archive at `url`, unpacked for `resolved` unless it is there.
-    fn fetch_archive(
+    /// The folder and hash of the archive at `url`, unpacked for `resolved` unless it is there, or of the `files` there.
+    fn fetch_source(
         &self,
         resolved: &Resolved,
         url: &str,
         root: &str,
+        files: &BTreeMap<String, String>,
         expected: Option<&str>,
     ) -> Result<(PathBuf, String), String> {
         if let Some(sha256) = expected {
@@ -154,14 +165,23 @@ impl Cache {
 
         let dir = self.root.join("sources").join(&resolved.name);
         let staging = Staging::new(&dir, &resolved.version)?;
+
+        if let (Some(sha256), false) = (expected, files.is_empty()) {
+            let folder = staging.path().join("files");
+            let tree = self.source_tree(resolved, sha256);
+
+            files::download(files, url, &folder, |url, e| {
+                not_downloaded(resolved, url, &e)
+            })?;
+            publish(&folder, &tree)?;
+
+            return Ok((tree, sha256.to_string()));
+        }
+
         let archive = staging.path().join("archive");
         let command = "jacket dep";
-        let sha256 = crate::net::download(url, expected, &archive, command).map_err(|e| {
-            format!(
-                "could not fetch the source of {} {} from {url}\n{e}",
-                resolved.name, resolved.version
-            )
-        })?;
+        let sha256 = crate::net::download(url, expected, &archive, command)
+            .map_err(|e| not_downloaded(resolved, url, &e))?;
         let unpack = staging.path().join("unpack");
 
         std::fs::create_dir(&unpack).map_err(|e| format!("{}: {e}", unpack.display()))?;
@@ -197,6 +217,13 @@ fn hash_of<'a>(
     }
 
     Ok(pinned.or(expected))
+}
+
+fn not_downloaded(resolved: &Resolved, url: &str, error: &str) -> String {
+    format!(
+        "could not fetch the source of {} {} from {url}\n{error}",
+        resolved.name, resolved.version
+    )
 }
 
 pub(super) fn not_fetched(resolved: &Resolved) -> String {

@@ -54,6 +54,8 @@ pub struct Pin {
     pub root: String,
     /// The commit of a version that no tag names; its version ends in `-` and the commit's start.
     pub commit: String,
+    /// Instead of an archive, single files: each path with its sha256. The URL has `{file}` for the path.
+    pub files: BTreeMap<String, String>,
     /// The hash of the archive of `[build.prebuilt]` for each target.
     pub prebuilt: BTreeMap<String, String>,
 }
@@ -71,7 +73,10 @@ pub struct Extra {
     pub url: String,
     /// The folder of the archive that holds the source.
     pub root: String,
+    /// Of the archive; of the list of `files` when it has those.
     pub sha256: String,
+    /// As a version's `files`.
+    pub files: BTreeMap<String, String>,
     /// Files copied beside what is built, as `<name>-<file>`.
     pub license: Vec<String>,
     /// As `source.notices`.

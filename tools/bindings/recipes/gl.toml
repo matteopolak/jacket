@@ -11,43 +11,53 @@ notices = ["api/GL/glext.h", "api/GL/glxext.h", "api/GL/wglext.h"]
 # `KHR/khrplatform.h`.
 [sources.egl]
 version = "aa39a34729e6d20b0b982e279c351976a5c91075"
-url = "https://github.com/KhronosGroup/EGL-Registry/archive/{version}.tar.gz"
-root = "EGL-Registry-{version}"
-sha256 = "30de85cedb5be74632ac283c9a645705016e2779845fc4e15d8bea0dd0ad44c4"
+url = "https://raw.githubusercontent.com/KhronosGroup/EGL-Registry/{version}/{file}"
+files = { "api/KHR/khrplatform.h" = "7b1e01aaa7ad8f6fc34b5c7bdf79ebf5189bb09e2c4d2e79fc5d350623d11e83" }
 notices = ["api/KHR/khrplatform.h"]
 
 # `GL/gl.h`, which has OpenGL 1.0 to 1.3.
 [sources.libglvnd]
 version = "1.7.0"
-url = "https://github.com/NVIDIA/libglvnd/archive/refs/tags/v{version}.tar.gz"
-root = "libglvnd-{version}"
-sha256 = "073e7292788d4d3eeb45ea6c7bdcce9bfdb3b3eef8d7dbd47f2f30dce046ef98"
+url = "https://raw.githubusercontent.com/NVIDIA/libglvnd/v{version}/{file}"
+files = { "include/GL/gl.h" = "1989b51365b6d7d0c48ff6e8b181ef75e2cdf71bfb1626b1cc4362e2f54854a3" }
 notices = ["include/GL/gl.h"]
 
 # The registry makes no releases, so a version is a commit, named by its date.
 [versions."2022.5.30-08549e96"]
 commit = "08549e96bd581527e38b492e92f6fbdb965b5d77"
-sha256 = "4b72293d19b249f79fd4d2732bc9b7678a7eb7ada5cc747c33045b6ffb62bd3c"
-url = "https://github.com/KhronosGroup/OpenGL-Registry/archive/08549e96bd581527e38b492e92f6fbdb965b5d77.tar.gz"
-root = "OpenGL-Registry-08549e96bd581527e38b492e92f6fbdb965b5d77"
+url = "https://raw.githubusercontent.com/KhronosGroup/OpenGL-Registry/08549e96bd581527e38b492e92f6fbdb965b5d77/{file}"
+
+[versions."2022.5.30-08549e96".files]
+"api/GL/glext.h" = "2dfb3addbdb679b5d87c58f30b4c09258775acd9f4c0fdc53889ad2e4fb6e412"
+"api/GL/glxext.h" = "1649a24997d9bd448f52e3d59c67fc3985b04433251efb584b62ae2d4294ef36"
+"api/GL/wglext.h" = "bbcdef3e967aec658f024e2ca5e3f5361feebba4480051fb55ecb80170c55abc"
 
 [versions."2024.8.15-4f845dc9"]
 commit = "4f845dc97972c72cad684cc22c7bf96e6d5319a6"
-sha256 = "75849aa0ba2febb6a31ee1bd4c9aabe40165f56789dc939861a4829fa61bf2ab"
-url = "https://github.com/KhronosGroup/OpenGL-Registry/archive/4f845dc97972c72cad684cc22c7bf96e6d5319a6.tar.gz"
-root = "OpenGL-Registry-4f845dc97972c72cad684cc22c7bf96e6d5319a6"
+url = "https://raw.githubusercontent.com/KhronosGroup/OpenGL-Registry/4f845dc97972c72cad684cc22c7bf96e6d5319a6/{file}"
+
+[versions."2024.8.15-4f845dc9".files]
+"api/GL/glext.h" = "e5d3543f15ec81b157b3479e0c042de1bd4493b88f07a98cac73d2a8cec174de"
+"api/GL/glxext.h" = "e2c5d7a1b89538ee6f91d737bfb3f763aa2b07f854364df393f0d23362025271"
+"api/GL/wglext.h" = "a363aeda14c15d5582222df8849cf402f642183517322a1432b039637d5b4e21"
 
 [versions."2025.10.23-d38ff693"]
 commit = "d38ff693f3e99ac5a61e3858de76c6c02976fa67"
-sha256 = "f5f0420a4945fb5630dfade4b6524bda77c962f3d21478fb2acab3ce7774b01e"
-url = "https://github.com/KhronosGroup/OpenGL-Registry/archive/d38ff693f3e99ac5a61e3858de76c6c02976fa67.tar.gz"
-root = "OpenGL-Registry-d38ff693f3e99ac5a61e3858de76c6c02976fa67"
+url = "https://raw.githubusercontent.com/KhronosGroup/OpenGL-Registry/d38ff693f3e99ac5a61e3858de76c6c02976fa67/{file}"
+
+[versions."2025.10.23-d38ff693".files]
+"api/GL/glext.h" = "02ae17e06d22e4611c29e406ae1dd755783045fe3a704bf70c863f822137dd26"
+"api/GL/glxext.h" = "4b48cc26ded6658fe46b103912e5e3fd1fde42853de895ac0ca9374da144a071"
+"api/GL/wglext.h" = "769ecb2bd74a7b87d9e1008f191adff0c8403246874e281537930ef8243c96c9"
 
 [versions."2026.10.6-6af574a1"]
 commit = "6af574a14089ccfee87efe230ebcdd8742859813"
-sha256 = "fa80b86e5c2d91c3088b67a128d4070f2520dac6bb823f0538f4870ec9e50942"
-url = "https://github.com/KhronosGroup/OpenGL-Registry/archive/6af574a14089ccfee87efe230ebcdd8742859813.tar.gz"
-root = "OpenGL-Registry-6af574a14089ccfee87efe230ebcdd8742859813"
+url = "https://raw.githubusercontent.com/KhronosGroup/OpenGL-Registry/6af574a14089ccfee87efe230ebcdd8742859813/{file}"
+
+[versions."2026.10.6-6af574a1".files]
+"api/GL/glext.h" = "d7b6f15b1bb209e08bd6ada36983f8bb40429e66c24083aa2474d55205d97047"
+"api/GL/glxext.h" = "1bf92ab24793a640dd4f4072fddeb64da8730bde34fe42d2c7cf16a8bbe579a3"
+"api/GL/wglext.h" = "f6830dd670574c46dd58b119a21d857edc1dd161cba23e8644dffb6920999f68"
 
 [bindings]
 headers = ["@libglvnd/include/GL/gl.h", "api/GL/glext.h"]

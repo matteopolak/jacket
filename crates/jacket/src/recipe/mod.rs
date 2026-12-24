@@ -31,6 +31,7 @@ mod cmake;
 mod compile;
 mod exports;
 mod fetch;
+mod files;
 pub mod format;
 mod needs;
 mod notices;
@@ -180,6 +181,8 @@ pub struct Resolved {
     pub root: String,
     /// The hash of the source archive, when the version is one the recipe was tested with.
     pub sha256: Option<String>,
+    /// The files that are the source, each with its hash, when it is not an archive.
+    pub source_files: BTreeMap<String, String>,
     pub source: Source,
     /// The other archives, `[sources]`.
     pub sources: Vec<Extra>,
@@ -297,14 +300,22 @@ impl Recipe {
                     continue;
                 }
 
-                for (key, value) in [("url", &resolved.url), ("root", &resolved.root)] {
-                    if value.is_empty() {
+                let in_archive = pin.files.is_empty();
+
+                for (key, value, needed) in [
+                    ("url", &resolved.url, true),
+                    ("root", &resolved.root, in_archive),
+                ] {
+                    if needed && value.is_empty() {
                         return Err(format!(
                             "recipe `{name}`: version {version} has no `{key}`, and `[source]` \
                              gives none"
                         ));
                     }
                 }
+
+                files::check_url(&pin.files, &resolved.url)
+                    .map_err(|e| format!("recipe `{name}`: version {version}: {e}"))?;
 
                 if pin.commit.is_empty() && resolved.tag.is_empty() {
                     return Err(format!(
@@ -480,7 +491,9 @@ impl Recipe {
     /// one is, or what the library its project publishes for it must hash to.
     #[must_use]
     pub fn has_only_tested(&self) -> bool {
-        !self.file.source.contains_key("url") || self.file.build.contains_key("prebuilt")
+        let url = self.file.source.get("url").and_then(Value::as_str);
+
+        url.is_none_or(|url| url.contains("{file}")) || self.file.build.contains_key("prebuilt")
     }
 
     /// Whether `version` can be fetched.
@@ -622,6 +635,7 @@ impl Recipe {
             url: chosen(pin.map(|p| &p.url), &source.url),
             root: chosen(pin.map(|p| &p.root), &source.root),
             sha256: pin.map(|p| p.sha256.clone()),
+            source_files: pin.map_or_else(BTreeMap::new, |p| p.files.clone()),
             tag,
             source,
             sources,
@@ -858,14 +872,13 @@ fn extras(tables: &Table) -> Result<Vec<Extra>, String> {
             ("url", &extra.url),
             ("root", &extra.root),
         ] {
-            if value.is_empty() {
+            if value.is_empty() && (key != "root" || extra.files.is_empty()) {
                 return Err(plain(format!("has no `{key}`")));
             }
         }
 
-        if !is_sha256(&extra.sha256) {
-            return Err(plain("`sha256` is not 64 hexadecimal digits".into()));
-        }
+        extra.sha256 = files::pinned(&extra.files, &extra.sha256).map_err(plain)?;
+        files::check_url(&extra.files, &extra.url).map_err(plain)?;
 
         if extra.license.is_empty() && extra.notices.is_empty() {
             return Err(plain("has neither `license` nor `notices`".into()));
@@ -1069,7 +1082,7 @@ fn pins(name: &str, versions: &Table) -> Result<BTreeMap<String, Pin>, String> {
 
     for (version, value) in versions {
         let plain = |e: String| format!("recipe `{name}`: version {version}: {e}");
-        let pin = match value {
+        let mut pin = match value {
             Value::String(sha256) => Pin {
                 sha256: sha256.clone(),
                 ..Pin::default()
@@ -1078,9 +1091,7 @@ fn pins(name: &str, versions: &Table) -> Result<BTreeMap<String, Pin>, String> {
             _ => return Err(plain("neither a sha256 nor a table".into())),
         };
 
-        if !is_sha256(&pin.sha256) {
-            return Err(plain("`sha256` is not 64 hexadecimal digits".into()));
-        }
+        pin.sha256 = files::pinned(&pin.files, &pin.sha256).map_err(plain)?;
 
         if let Some((target, _)) = pin.prebuilt.iter().find(|(_, hash)| !is_sha256(hash)) {
             return Err(plain(format!(
