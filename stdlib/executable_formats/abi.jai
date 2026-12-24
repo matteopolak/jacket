@@ -469,6 +469,8 @@ section :: struct {
     reloff: u32;
     nreloc: u32;
     flags: u32;
+    reserved1: u32; // offset or index of the indirect symbols, by section type
+    reserved2: u32; // entry size of a stub section
 }
 
 // A section of a 64-bit Mach-O segment.
@@ -483,6 +485,9 @@ section_64 :: struct {
     reloff: u32;
     nreloc: u32;
     flags: u32;
+    reserved1: u32; // offset or index of the indirect symbols, by section type
+    reserved2: u32; // entry size of a stub section
+    reserved3: u32;
 }
 
 // Conventional segment and section names.
@@ -625,6 +630,12 @@ routines_command :: struct {
     cmdsize: u32;
     init_address: u32;
     init_module: u32;
+    reserved1: u32;
+    reserved2: u32;
+    reserved3: u32;
+    reserved4: u32;
+    reserved5: u32;
+    reserved6: u32;
 }
 
 // The Mach-O load command for the 64-bit initialization routine of a shared library.
@@ -634,6 +645,12 @@ routines_command_64 :: struct {
     cmdsize: u32;
     init_address: u64;
     init_module: u64;
+    reserved1: u64;
+    reserved2: u64;
+    reserved3: u64;
+    reserved4: u64;
+    reserved5: u64;
+    reserved6: u64;
 }
 
 // Symbol table.
@@ -807,6 +824,7 @@ encryption_info_command_64 :: struct {
     cryptoff: u32;
     cryptsize: u32;
     cryptid: u32;
+    pad: u32;
 }
 
 // The Mach-O load command that holds the minimum OS version and the SDK version.
@@ -1307,6 +1325,9 @@ Section_64 :: struct {
     reloff: u32;
     nreloc: u32;
     flags: Section_Flags;
+    reserved1: u32; // offset or index of the indirect symbols, by section type
+    reserved2: u32; // entry size of a stub section
+    reserved3: u32;
 }
 
 // The Mach-O load command for the symbol table, with the common load command fields in `base`.
