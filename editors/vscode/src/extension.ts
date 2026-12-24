@@ -22,6 +22,7 @@ import { protectsStdlib, type StdlibReadOnly } from "./stdlibReadOnly";
 import { ProgramsStatusBar } from "./programsUi";
 import { acceptedKey, probeVersion, staleMessage, staleToolchain } from "./pathVersion";
 import { withToolFolder } from "./testProcess";
+import { Lifecycle } from "./lifecycle";
 import { OfferedUpdates, type ServerSource, type UpdateAvailable, offerFor } from "./updateNotice";
 import { JacketTests, type JacketTool, type LensArgument } from "./testing";
 import { ToolchainManager, type Installed } from "./toolchainManager";
@@ -33,7 +34,7 @@ let log: vscode.LogOutputChannel;
 let serverOutput: vscode.LogOutputChannel;
 let toolchain: ToolchainManager;
 let installed: Installed | undefined;
-let lifecycle: Promise<void> = Promise.resolve();
+const lifecycle = new Lifecycle((error) => log.error(error instanceof Error ? error.stack ?? error.message : String(error)));
 /**
  * Takes `window.workDoneProgress` out of the client capabilities: jailsp then sends no generic
  * progress, and the indexing progress is only in the status item (`jai/programs`).
@@ -261,13 +262,8 @@ export async function deactivate(): Promise<void> {
   });
 }
 
-// Configuration sends and replacements share one queue: a send must finish before
-// its client stops, and overlapping restarts must never create competing clients.
 function schedule(action: () => Promise<void>): Promise<void> {
-  lifecycle = lifecycle.then(action).catch((error: unknown) => {
-    log.error(error instanceof Error ? error.stack ?? error.message : String(error));
-  });
-  return lifecycle;
+  return lifecycle.schedule(action);
 }
 
 function restart(expansions: ExpansionDocuments): Promise<void> {
@@ -326,9 +322,12 @@ async function startServer(expansions: ExpansionDocuments): Promise<void> {
   });
   if (server === undefined && !misconfigured) {
     // Nothing configured or on PATH: offer the pinned toolchain release.
-    const result = await toolchain.offer(installed);
-    if (result) installed = result;
-    server = locate(() => findServer(settings(), env, installed?.dir));
+    lifecycle.ask(toolchain.offer(installed), async (result) => {
+      // Already taken: the warning's "Download Toolchain" installs and restarts by itself.
+      if (result.dir === installed?.dir) return;
+      installed = result;
+      await restart(expansions);
+    });
   } else if (server?.source === "toolchain" && installed && installed.version !== toolchain.version) {
     // An older download: offer this extension's version; keep using the old one meanwhile.
     void toolchain.offer(installed).then(async (result) => {

@@ -464,6 +464,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - `jailint` lifetime rules no longer report a local's field that was freed and then given a new value.
 - In the browser, a second mouse button, AltGr characters and a last line without a newline arrive.
 - The playground's `current_time_consensus()` gives the real time.
+- In VS Code, answering the download question no longer leaves the language server stuck.
 
 #### Examples
 
