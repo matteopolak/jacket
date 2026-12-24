@@ -410,6 +410,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - Web, Android and iOS builds are ignored by git and removed by `jacket clean`, like other builds.
 - Interrupting `jacket dep` waits until a half-made change is undone.
 - `jacket build --target web` gives programs in different folders separate sites.
+- `jacket toolchain add` sysroots link libraries inside the sysroot, not to host paths.
 
 #### Examples
 

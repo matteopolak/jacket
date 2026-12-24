@@ -5,6 +5,72 @@ use std::path::{Path, PathBuf};
 use jaic::target::Target;
 use jaic_toolchain::{Host, cache, pins};
 
+/// A package's absolute links mean paths in the system it installs into, which here is the
+/// sysroot: left as they are, `libm.so -> /lib/...` would name the host's files.
+#[cfg(unix)]
+mod links {
+    use std::path::{Path, PathBuf};
+
+    /// Rewrites every absolute link under `sysroot` as a relative one to the same place in it.
+    pub(super) fn keep_inside(sysroot: &Path) -> Result<(), String> {
+        walk(sysroot, Path::new("")).map_err(|e| format!("{}: {e}", sysroot.display()))
+    }
+
+    fn walk(sysroot: &Path, folder: &Path) -> std::io::Result<()> {
+        for entry in std::fs::read_dir(sysroot.join(folder))? {
+            let entry = entry?;
+            let kind = entry.file_type()?;
+            let path = entry.path();
+
+            if kind.is_dir() {
+                walk(sysroot, &folder.join(entry.file_name()))?;
+            } else if kind.is_symlink() {
+                let target = std::fs::read_link(&path)?;
+
+                if let Ok(inside) = target.strip_prefix("/") {
+                    let up: PathBuf = folder.components().map(|_| "..").collect();
+
+                    std::fs::remove_file(&path)?;
+                    std::os::unix::fs::symlink(up.join(inside), &path)?;
+                }
+            }
+        }
+
+        Ok(())
+    }
+
+    #[cfg(test)]
+    mod tests {
+        #[test]
+        fn an_absolute_link_points_inside_the_sysroot() {
+            let dir = test_support::TempDir::new("sysroot-links");
+            let lib = dir.join("usr/lib");
+
+            std::fs::create_dir_all(&lib).unwrap();
+            dir.write("lib/arch/libm.so.6", "library");
+            std::os::unix::fs::symlink("/lib/arch/libm.so.6", lib.join("libm.so")).unwrap();
+            super::keep_inside(dir.path()).unwrap();
+
+            assert_eq!(
+                std::fs::read_link(lib.join("libm.so")).unwrap(),
+                std::path::Path::new("../../lib/arch/libm.so.6")
+            );
+            assert_eq!(
+                std::fs::read_to_string(lib.join("libm.so")).unwrap(),
+                "library"
+            );
+        }
+    }
+}
+
+/// Windows' `tar` makes no links that could leave the folder.
+#[cfg(not(unix))]
+mod links {
+    pub(super) fn keep_inside(_sysroot: &std::path::Path) -> Result<(), String> {
+        Ok(())
+    }
+}
+
 /// Downloads the target's packages (each checked against its pinned sha256), unpacks them into
 /// `<cache>/<triple>/sysroot` and returns that folder. `say` is told about each package.
 ///
@@ -61,6 +127,8 @@ fn unpack_all(
     }
 
     let _ = std::fs::remove_dir_all(work.join(".unpack"));
+
+    links::keep_inside(work)?;
 
     if !work.join("usr").is_dir() {
         return Err("the packages unpacked no `usr` folder".into());
