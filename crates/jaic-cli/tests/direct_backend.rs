@@ -989,3 +989,26 @@ fn as_the_default_an_over_aligned_argument_falls_back_to_llvm() {
         );
     }
 }
+
+/// `-timings_raw` says where direct's code generation went, as it does for the other backends.
+#[test]
+fn timings_report_directs_stages() {
+    let dir = TempDir::new("direct-stages");
+    let source = dir.write("hello.jai", HELLO);
+    let out = test_support::jaic!()
+        .args(["-backend", "direct", "-timings_raw", "-exe"])
+        .arg(dir.path().join("hello"))
+        .arg(&source)
+        .output()
+        .expect("jaic runs");
+    let stderr = String::from_utf8_lossy(&out.stderr);
+
+    assert!(out.status.success(), "{stderr}");
+
+    for stage in ["emit", "unit"] {
+        assert!(
+            stderr.contains(&format!("jaic-codegen-stage: {stage} ")),
+            "{stage}: {stderr}"
+        );
+    }
+}

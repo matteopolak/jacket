@@ -8,6 +8,7 @@ use std::sync::Mutex;
 use jaic::ir::{Func, FuncId, Linkage};
 use jaic_asm::x64::Text;
 use jaic_asm::{CodeReloc, Product};
+use jaic_native::stages::{self, Stage};
 use jaic_object::{
     FrameRows, ObjectSink, ObjectSpec, Piece, PieceDef, PieceReloc, SectionKind, SymId,
 };
@@ -87,6 +88,19 @@ pub struct Unit {
 }
 
 fn lower_unit<T: TargetLower>(
+    t: &mut T,
+    env: &Env<'_>,
+    bodies: &[Mutex<Option<Func>>],
+    unit: &[usize],
+    caps: jaic::ir::Capabilities,
+    rows: Option<&ObjectSpec>,
+) -> Result<Unit, Error> {
+    stages::time(Stage::Emit, || {
+        lower_bodies(t, env, bodies, unit, caps, rows)
+    })
+}
+
+fn lower_bodies<T: TargetLower>(
     t: &mut T,
     env: &Env<'_>,
     bodies: &[Mutex<Option<Func>>],
