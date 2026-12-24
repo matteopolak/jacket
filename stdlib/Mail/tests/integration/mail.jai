@@ -4,11 +4,13 @@ M :: #import "Mail";
 
 errors: s64;
 path_refused: bool;
+address_refused: bool;
 
 capture :: (message: string, data: *void, info: Log_Info) {
     assert(message.count > 0 && (info.common_flags & .ERROR) != 0);
     errors += 1;
     if contains(message, "attachment path") path_refused = true;
+    if contains(message, "Mail address") address_refused = true;
 }
 
 main :: () {
@@ -32,9 +34,9 @@ main :: () {
     }
 
     message: M.Mail_Message;
-    message.from = "<sender@example.invalid>";
+    message.from = "The Sender <sender@example.invalid>";
     message.reply_to = "<reply@example.invalid>";
-    message.to = .["<to@example.invalid>", "<second@example.invalid>"];
+    message.to = .["<to@example.invalid>", "\"Second <Person>\" <second@example.invalid>"];
     message.cc = .["<cc@example.invalid>"];
     message.bcc = .["<bcc@example.invalid>"];
     message.subject = "Portable stdlib: π ≈ 3.14159, and a subject long enough to need more than one encoded word";
@@ -48,6 +50,21 @@ main :: () {
     invalid := message;
     invalid.subject = "invalid\r\nInjected: header";
     assert(!M.mail_send(smtp, invalid) && errors > 0);
+    errors = 0;
+
+    // Text after an address would reach the server as a parameter of `RCPT TO` or `MAIL FROM`.
+    for string.["<b@example.invalid> NOTIFY=NEVER", "b@example.invalid NOTIFY=NEVER", "<b@example.invalid> x <c@example.invalid>", "<b@example.invalid", "b@example.invalid>", "Name <b@example.invalid> ORCPT=x", "<>", ""] {
+        injected := message;
+        injected.to = .[it];
+        address_refused = false;
+        assert(!M.mail_send(smtp, injected) && address_refused, "accepted the recipient '%'", it);
+        injected = message;
+        injected.from = it;
+        address_refused = false;
+        // An empty sender, `<>`, is what a bounce is sent from.
+        if it != "<>" assert(!M.mail_send(smtp, injected) && address_refused, "accepted the sender '%'", it);
+    }
+
     errors = 0;
 
     // The file's name goes into a part header, so it may not end the line.
