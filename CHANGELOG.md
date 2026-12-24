@@ -311,6 +311,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 
 #### Tools and editors
 
+- `jailint`'s `double_free` no longer counts a stored argument as freed with its storage.
 - gdb knows a global variable of an LLVM-built program by its name.
 - `jaic` never overwrites a source file it read or a `<name>.o` you keep, and concurrent builds don't collide.
 - A Linux link missing a system library now names the packages to install.

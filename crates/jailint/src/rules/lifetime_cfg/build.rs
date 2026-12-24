@@ -344,7 +344,7 @@ impl Builder<'_> {
             if callee.0 != u32::MAX && self.cx.compiler.proc_has_note(*callee, "AddsToArray"));
 
         for (dest, arg) in self.resolver.retained(event, &self.summaries.procs) {
-            if let Some(id) = self.resolver.materialize(&dest)
+            if let Some(id) = self.resolver.materialize_place(&dest)
                 && let Some(source) = resources::operand_cell(self.cx, self.places, self.cells, arg)
             {
                 let region = self.places.import(&self.resolver.places, id);

@@ -815,14 +815,28 @@ impl Resolver<'_> {
     }
 
     pub(super) fn materialize(&mut self, path: &Path) -> Option<usize> {
-        self.materialize_region(path, false)
+        let (owner, p) = self.materialize_region(path, false)?;
+
+        owner.or(Some(p))
+    }
+
+    /// The place `path` names, not the resource that owns it: where a value written through
+    /// `path` is, which a release of the owner does not release.
+    pub(super) fn materialize_place(&mut self, path: &Path) -> Option<usize> {
+        self.materialize_region(path, true).map(|(_, p)| p)
     }
 
     pub(super) fn materialize_storage(&mut self, path: &Path) -> Option<usize> {
-        self.materialize_region(path, true)
+        let (owner, p) = self.materialize_region(path, true)?;
+
+        owner.or(Some(p))
     }
 
-    fn materialize_region(&mut self, path: &Path, contents: bool) -> Option<usize> {
+    fn materialize_region(
+        &mut self,
+        path: &Path,
+        contents: bool,
+    ) -> Option<(Option<usize>, usize)> {
         let mut p = match path.root {
             Root::Local(p) => p,
             Root::Parameter(formal) => {
@@ -921,7 +935,7 @@ impl Resolver<'_> {
             }
         }
 
-        owner.or(Some(p))
+        Some((owner, p))
     }
 }
 

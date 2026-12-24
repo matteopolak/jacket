@@ -623,3 +623,23 @@ fn unused_variable_leaves_a_declaration_that_failed_to_check_alone() {
     assert_eq!(lints.len(), 1, "{}", rendered(&lints, &text, &path));
     assert_eq!(&text[lints[0].start..lints[0].end], "fine");
 }
+
+#[test]
+fn lifetime_a_stored_argument_is_not_freed_with_the_storage_it_is_stored_in() {
+    let path = repo().join("tests/lint/pointer_lifetime/strict/stored-argument-frees.jai");
+    let (lints, text) = lint(
+        &path,
+        &[
+            ("double_free", Level::Warn),
+            ("use_after_free", Level::Warn),
+        ],
+    );
+    let first_real = text.find("freed_by_the_callee ::").unwrap();
+
+    assert_eq!(lints.len(), 2, "{}", rendered(&lints, &text, &path));
+    assert!(
+        lints.iter().all(|l| l.start > first_real),
+        "{}",
+        rendered(&lints, &text, &path)
+    );
+}
