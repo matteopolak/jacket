@@ -441,6 +441,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - Windows: compile-time code in two workspaces can capture process output at the same time.
 - The kvdb example opens logs over 1 GiB and accepts a SET64 of the largest value.
 - Removing the same entry twice in one `Table` or `Map` loop asserts instead of miscounting.
+- `Program_Print` writes files that share a name to separate outputs.
 
 #### Bindings
 

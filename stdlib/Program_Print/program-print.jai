@@ -1245,8 +1245,34 @@ collect :: (message: *C.Message) {
     }
 }
 
+// `pp_<basename>.txt`, or with `_2`, `_3` and so on when a file of the same name in another folder took it.
+output_name :: (basename: string, taken: [] string) -> string {
+    name := Basic.sprint("pp_%.txt", basename);
+    number := 1;
+
+    while true {
+        used := false;
+
+        for taken if it == name used = true;
+
+        if !used return name;
+
+        number += 1;
+        Basic.free(name);
+        name = Basic.sprint("pp_%_%.txt", basename, number);
+    }
+
+    return name;
+}
+
 finish :: (bodies: bool) {
     File :: #import "File";
+    outputs: [..] string;
+
+    defer {
+        for outputs Basic.free(it);
+        Basic.array_free(outputs);
+    }
 
     for *file: files {
         builder: Basic.String_Builder;
@@ -1262,13 +1288,14 @@ finish :: (bodies: bool) {
         }
 
         basename := C.get_basename_and_path(file.name);
-        output := Basic.sprint("pp_%.txt", basename);
+        output := output_name(basename, outputs);
+
+        Basic.array_add(*outputs, output);
         text := Basic.builder_to_string(*builder);
         success := File.write_entire_file(output, text);
 
         Basic.assert(success, "Program_Print could not write %", output);
         Basic.free(text);
-        Basic.free(output);
         Basic.free_buffers(*builder);
         Basic.array_free(file.declarations);
         Basic.free(file.name);
