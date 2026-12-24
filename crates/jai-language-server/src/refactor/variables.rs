@@ -1,11 +1,12 @@
 //! Extract and inline variable.
-use jaic::ast::walk::{Node, walk};
-use jaic::ast::{BinOp, DeclKind, ExprKind as E, StmtKind as S, UnOp};
+use jaic::ast::walk::{Node, walk, walk_node};
+use jaic::ast::{BinOp, DeclKind, Expr, ExprKind as E, Stmt, StmtKind as S, UnOp};
+use jaic::intern::Sym;
 use jaic::source::{line_end, line_start};
 
 use super::exprs::{atomic, changes, contains_range, has_call, hoistable, suggest_name, type_like};
 use super::text::{fresh, indent_at, starts_line, stmt_extent};
-use super::tree::{in_list, plain_statement};
+use super::tree::{in_list, plain_statement, proc_bodies, root};
 use super::{Cx, EXTRACT, INLINE};
 use crate::CodeAction;
 
@@ -54,6 +55,12 @@ impl Cx<'_> {
         }
 
         // Moving the expression before the statement must not change when, or whether, it runs.
+        if self.calls_before(stmt, a)
+            && (has_call(e) || self.body_of(a).is_none_or(|b| self.reads(b, e, a).shared))
+        {
+            return;
+        }
+
         for (k, node) in parents[at + 1..].iter().enumerate() {
             let Some(up) = node.expr() else {
                 continue;
@@ -289,7 +296,7 @@ impl Cx<'_> {
         });
 
         // A use the walk did not reach (inside a lambda, say) cannot be checked.
-        if bad || texts.len() != uses.len() {
+        if bad || texts.len() != uses.len() || self.value_may_differ(body.stmts, value, sb, &uses) {
             return;
         }
 
@@ -303,4 +310,190 @@ impl Cx<'_> {
             edits,
         ));
     }
+
+    /// Is there a call in `stmt` that has run by the time the expression at `at` does?
+    fn calls_before(&self, stmt: &Stmt, at: usize) -> bool {
+        let mut found = false;
+
+        walk(std::slice::from_ref(stmt), &mut |n, _| {
+            if let Some(x) = n.expr()
+                && matches!(x.kind, E::Call { .. })
+                && self.ex(x).1 <= at
+            {
+                found = true;
+            }
+
+            !found
+        });
+        found
+    }
+
+    /// The statements of the procedure body around `at`.
+    fn body_of(&self, at: usize) -> Option<&[Stmt]> {
+        self.roots
+            .iter()
+            .filter(|r| r.in_proc)
+            .find(|r| self.around(r.stmts, at))
+            .map(|r| r.stmts)
+    }
+
+    fn around(&self, stmts: &[Stmt], at: usize) -> bool {
+        stmts.first().zip(stmts.last()).is_some_and(|(a, b)| {
+            stmt_extent(self.text, a).0 <= at && at <= stmt_extent(self.text, b).1
+        })
+    }
+
+    /// What `value`, at `at` in `body`, reads.
+    fn reads(&self, body: &[Stmt], value: &Expr, at: usize) -> Reads {
+        let mut names = Vec::new();
+        let mut memory = false;
+
+        walk_node(Node::Expr(value), &mut Vec::new(), &mut |n, _| {
+            match n.expr().map(|x| &x.kind) {
+                Some(E::Ident(name)) => names.push(*name),
+                Some(E::Member(..) | E::Index(..) | E::Unary(UnOp::Deref, _)) => memory = true,
+                _ => {}
+            }
+
+            true
+        });
+
+        let mut locals = Vec::new();
+        let mut addressed = false;
+
+        walk(body, &mut |n, _| {
+            match n {
+                Node::Stmt(s) => {
+                    if let S::Decl(d) = &s.kind {
+                        locals.extend(d.names.iter().map(|n| n.name));
+                    }
+                }
+                Node::Expr(x) => {
+                    if let E::Unary(UnOp::Star, inner) = &x.kind {
+                        addressed |= root(inner).is_some_and(|r| names.contains(&r));
+                    }
+                }
+            }
+
+            true
+        });
+
+        let mut procs = Vec::new();
+
+        if let Some(file) = self.roots.first() {
+            proc_bodies(file.stmts, &mut procs);
+        }
+
+        for (header, block) in procs {
+            if self.around(&block.stmts, at) {
+                locals.extend(header.params.iter().filter_map(|p| p.name).map(|n| n.name));
+            }
+        }
+
+        let shared = memory || addressed || names.iter().any(|n| !locals.contains(n));
+
+        Reads {
+            names,
+            shared,
+        }
+    }
+
+    /// Might `value`, computed at a use after `from` rather than where it is declared, be
+    /// something else: a name it reads written or declared again, or the memory it reads
+    /// (or a global) changed by an assignment or a call?
+    fn value_may_differ(
+        &self,
+        body: &[Stmt],
+        value: &Expr,
+        from: usize,
+        uses: &[(usize, usize)],
+    ) -> bool {
+        let Reads {
+            names: reads,
+            shared,
+        } = self.reads(body, value, from);
+
+        if reads.is_empty() && !shared && !has_call(value) {
+            return false;
+        }
+
+        // A use inside a loop runs again after whatever follows it there.
+        let mut to = uses.iter().map(|u| u.1).max().unwrap_or(from);
+
+        walk(body, &mut |n, _| {
+            if let Node::Stmt(s) = n
+                && matches!(s.kind, S::For(_) | S::While(_))
+            {
+                let (a, b) = stmt_extent(self.text, s);
+
+                if a >= from && uses.iter().any(|&u| contains_range((a, b), u)) {
+                    to = to.max(b);
+                }
+            }
+
+            true
+        });
+
+        let ordered = has_call(value);
+        let mut differs = false;
+
+        walk(body, &mut |n, _| {
+            match n {
+                Node::Stmt(s) if stmt_extent(self.text, s).0 >= from => {
+                    if stmt_extent(self.text, s).0 >= to {
+                        return false;
+                    }
+
+                    match &s.kind {
+                        S::Decl(d) => differs |= d.names.iter().any(|n| reads.contains(&n.name)),
+                        S::Assign {
+                            lhs, ..
+                        } => {
+                            differs |= ordered
+                                || lhs.iter().any(|l| {
+                                    root(l).is_some_and(|r| reads.contains(&r))
+                                        || (shared && !matches!(l.kind, E::Ident(_)))
+                                });
+                        }
+                        // A loop declares its own `it` and `it_index`.
+                        S::For(_) => {
+                            differs |= reads
+                                .iter()
+                                .any(|n| matches!(n.as_str(), "it" | "it_index"));
+                        }
+                        _ => {}
+                    }
+                }
+                Node::Expr(x) => {
+                    let (a, b) = self.ex(x);
+
+                    if a >= from && a < to {
+                        match &x.kind {
+                            // A call taking the use as an argument runs after it.
+                            E::Call {
+                                ..
+                            } if !uses.iter().any(|&u| contains_range((a, b), u)) => {
+                                differs |= shared || ordered;
+                            }
+                            E::Unary(UnOp::Star, inner) => {
+                                differs |= root(inner).is_some_and(|r| reads.contains(&r));
+                            }
+                            _ => {}
+                        }
+                    }
+                }
+                Node::Stmt(_) => {}
+            }
+
+            !differs
+        });
+        differs
+    }
+}
+
+/// The names a value reads, and whether another procedure or a pointer can change what it
+/// reads (memory, a global, or a local whose address is taken).
+struct Reads {
+    names: Vec<Sym>,
+    shared: bool,
 }
