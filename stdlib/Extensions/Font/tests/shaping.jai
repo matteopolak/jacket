@@ -274,3 +274,26 @@ a_long_line_is_laid_out_in_linear_time :: () {
         reset_temporary_storage();
     }
 } @test @needs(.TEST_FONT)
+
+// Ours: a size no font can be set to draws at the largest one instead of overflowing.
+a_size_past_the_largest_draws_at_the_largest :: () {
+    text: Text_System;
+
+    defer free(*text);
+    style := shaping_font(*text);
+
+    style.size = 65535;
+    widest := text_width(*text, "Ag", style);
+    tallest := font_metrics(*text, style.font, style.size).line_height;
+    zero := 0.0;
+
+    for size: float.[1.0e9, 1.0e20, cast(float) (1 / zero)] {
+        style.size = size;
+        expect_equal(text_width(*text, "Ag", style), widest);
+        expect_equal(font_metrics(*text, style.font, size).line_height, tallest);
+    }
+
+    // A size that is no number draws at the smallest.
+    style.size = cast(float) (zero / zero);
+    expect(text_width(*text, "Ag", style) < 4);
+} @test @needs(.TEST_FONT)

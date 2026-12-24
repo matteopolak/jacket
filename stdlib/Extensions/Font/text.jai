@@ -1,7 +1,8 @@
 // Fonts, glyph rasterizing (FreeType), the glyph atlas and text measuring.
 //
 // Sizes are logical points. Glyphs are rasterized at `size * scale` pixels so text is sharp on a
-// high-density display, and measured back in points. A font without a face (`face == null`) has
+// high-density display, and measured back in points. A font file is set to at most 65535 pixels; a larger
+// size draws and measures as that one. A font without a face (`face == null`) has
 // synthetic fixed metrics: layout and tests work without any font file or native library.
 
 // Names a font in a `Text_System`. `.SANS` and `.MONO` are the default interface and code fonts, which
@@ -696,7 +697,6 @@ pair_kerning :: (text: *Text_System, left: u32, right: u32, style: Text_Style) -
     if !font || !font.face return 0;
 
     pixels := pixel_size(text, style.size);
-    if pixels > 65535 return 0;
 
     text.kerning_lookups += 1;
 
@@ -1084,8 +1084,18 @@ font_index :: (text: *Text_System, font: Font_Id) -> int {
     return index;
 }
 
+// The largest size in pixels a font is set to: FreeType's limit, and what the glyph caches' keys hold.
+PIXEL_SIZE_MAX :: 65535;
+
+// `size` points in device pixels, from 1 to `PIXEL_SIZE_MAX`; a size that is no number is 1.
 pixel_size :: (text: *Text_System, size: float) -> int {
-    return max(cast(int) round_to_whole(size * text.scale), 1);
+    pixels := round_to_whole(size * text.scale);
+
+    // Compared before the cast, which not every float survives.
+    if pixels >= PIXEL_SIZE_MAX return PIXEL_SIZE_MAX;
+    if pixels >= 1 return cast(int) pixels;
+
+    return 1;
 }
 
 // The font that supplies the glyph for `code` and its glyph index there: the requested font, then the
