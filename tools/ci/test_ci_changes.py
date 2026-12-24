@@ -708,7 +708,7 @@ class Tiers(unittest.TestCase):
                 self.assertEqual([row["parts"] for row in legs], [",rust,", ",targets,diff,"])
                 self.assertEqual([row["shard"] for row in legs], ["1/1", "1/1"])
                 self.assertEqual(legs[0]["expr"], ci_changes.NOT_WASM)
-                self.assertEqual([row["timeout"] for row in legs], [150, 150, 150])
+                self.assertEqual([row["timeout"] for row in legs], [150, 150])
 
     def test_each_target_share_is_complete_and_unique(self):
         for full in (False, True):
@@ -770,11 +770,16 @@ class Tiers(unittest.TestCase):
             with self.subTest(full=full):
                 self.assertEqual(
                     sorted(ci_changes.stdlib_platforms(full)),
-                    sorted({leg["platform"] for leg in ci_changes.stdlib_matrix(full) if leg["platform"].startswith("linux")}),
+                    sorted({leg["platform"] for leg in ci_changes.stdlib_matrix(full) if leg["platform"] != "macos-arm64"}),
                 )
         text = (ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8")
         runtime = text[text.index("\n  stdlib-runtime:\n"):text.index("\n  images-ui-intel:\n")]
-        # No leg waits for another platform's build: a Linux leg fetches its own, a Mac leg builds it.
+        # No Linux or arm64 leg waits for another platform's build. Intel legs, which cannot build in time, do.
+        intel = text[text.index("\n  stdlib-runtime-intel:\n"):text.index("\n  images-ui-intel:\n")]
+        self.assertIn("needs: [changes, stdlib-build]\n", intel)
+        self.assertIn("steps: *stdlib-runtime-steps\n", intel)
+        self.assertIn("steps: &stdlib-runtime-steps\n", runtime)
+        self.assertIn('"$RUNNER_ARCH" != X64', runtime)
         self.assertIn("needs: changes\n", runtime)
         self.assertIn('--job "stdlib compiler build (${{ matrix.platform }})"', runtime)
         self.assertIn("bash tools/ci/build_stdlib_compiler.sh", runtime)

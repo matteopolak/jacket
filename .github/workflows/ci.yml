@@ -84,6 +84,7 @@ jobs:
       stdlib_changed: ${{ steps.select.outputs.stdlib_changed }}
       test_matrix: ${{ steps.select.outputs.test_matrix }}
       stdlib_matrix: ${{ steps.select.outputs.stdlib_matrix }}
+      stdlib_intel_matrix: ${{ steps.select.outputs.stdlib_intel_matrix }}
       stdlib_platforms: ${{ steps.select.outputs.stdlib_platforms }}
       sanitizer_matrix: ${{ steps.select.outputs.sanitizer_matrix }}
       direct_matrix: ${{ steps.select.outputs.direct_matrix }}
@@ -1111,8 +1112,8 @@ jobs:
           compression-level: 1
   stdlib-runtime:
     # Not `needs: stdlib-build`: that would hold every leg until every platform's build had a runner. The Linux legs
-    # start with it and wait for their own platform's; a Mac leg builds for itself, since it would otherwise queue for
-    # one of the few Macs twice.
+    # start with it and wait for their own platform's; an arm64 Mac leg builds for itself, since it would otherwise queue
+    # for one of the few Macs twice. Intel Macs are `stdlib-runtime-intel`.
     needs: changes
     if: contains(fromJSON(needs.changes.outputs.jobs), 'stdlib-runtime')
     name: stdlib runtime tests (${{ matrix.platform }}, ${{ matrix.shard }})
@@ -1134,7 +1135,7 @@ jobs:
       CARGO_INCREMENTAL: '0'
       # TOML1.1 independent reader; managed separately from the tools Python pin.
       TOML_PYTHON_VERSION: '3.15.0'
-    steps:
+    steps: &stdlib-runtime-steps
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: {persist-credentials: false}
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -1161,12 +1162,12 @@ jobs:
         run: bash tools/native_libs/ci_native_deps.sh full
       # After the native libraries, which need no compiler, so that a Linux leg waits as little as it can.
       # The artifact's paths start at `target/` (the programs' common folder); upload-artifact drops the execute bit.
-      - name: The compiler, built here on a Mac and by `stdlib-build` elsewhere
+      - name: The compiler, built here on an arm64 Mac and by `stdlib-build` elsewhere
         id: compiler
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if [[ "$RUNNER_OS" == macOS ]]; then
+          if [[ "$RUNNER_OS" == macOS && "$RUNNER_ARCH" != X64 ]]; then
             bash tools/ci/build_stdlib_compiler.sh
           else
             python3 tools/ci/wait_for_compiler.py --job "stdlib compiler build (${{ matrix.platform }})" \
@@ -1410,7 +1411,7 @@ jobs:
     # change can affect, still leaves a whole table. A pull request must not overwrite the table the others read.
     # Unix legs and Windows legs have a table each (tools/ci/ci_changes.py).
     name: record the stdlib test times
-    needs: [changes, stdlib-runtime, windows-stdlib]
+    needs: [changes, stdlib-runtime, stdlib-runtime-intel, windows-stdlib]
     if: ${{ always() && github.ref == 'refs/heads/main' && needs.changes.result == 'success' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -1440,6 +1441,29 @@ jobs:
             .work/test-times.json
             .work/test-times-windows.json
           key: jacket-test-times-${{ github.run_id }}-${{ github.run_attempt }}
+
+  stdlib-runtime-intel:
+    # The Intel legs of `stdlib-runtime`, with the same steps, after `stdlib-build`: building the compiler in the leg
+    # does not fit its time limit there, and a leg waiting inside the job would spend that limit holding a runner.
+    needs: [changes, stdlib-build]
+    # Empty unless `stdlib-runtime` is selected (ci_changes.py).
+    if: needs.changes.outputs.stdlib_intel_matrix != '[]'
+    name: stdlib runtime tests (${{ matrix.platform }}, ${{ matrix.shard }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.changes.outputs.stdlib_intel_matrix) }}
+    runs-on: macos-15-intel
+    timeout-minutes: ${{ matrix.timeout || 60 }}
+    permissions:
+      contents: read
+      actions: read # wait_for_compiler.py reads the build job's state and artifact
+    env:
+      JAIC_STDLIB: ${{ github.workspace }}/stdlib
+      CARGO_INCREMENTAL: '0'
+      # TOML1.1 independent reader; managed separately from the tools Python pin.
+      TOML_PYTHON_VERSION: '3.15.0'
+    steps: *stdlib-runtime-steps
 
   images-ui-intel:
     name: image portability and UI readback (macos-x64)

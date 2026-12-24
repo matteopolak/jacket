@@ -128,6 +128,10 @@ class CheckoutInputs(Fake):
             ji.inputs("build", self.repo, workflow, crates={}, extra={}),
         )
 
+    def test_anchored_steps_are_checkout_consumers(self):
+        text = "  one:\n    steps: &shared\n      - uses: actions/checkout@0000\n"
+        self.assertEqual(list(ji.step_uses(text)), ["actions/checkout@0000"])
+
     def test_scripts_comments_and_nested_mapping_keys_are_not_checkout(self):
         for steps in [
             "- run: echo 'uses: actions/checkout@pinned'\n",

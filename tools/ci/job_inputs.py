@@ -553,7 +553,7 @@ def step_uses(text):
         ):
             steps_indent = step_indent = field_indent = None
         if steps_indent is None:
-            if re.fullmatch(r"steps:[ \t]*(?:#.*)?", stripped):
+            if re.fullmatch(r"steps:[ \t]*(?:&[^\s#]+[ \t]*)?(?:#.*)?", stripped):
                 steps_indent = indent
             continue
         field = None
