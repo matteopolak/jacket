@@ -18,6 +18,8 @@ SDL3 on Linux supports the window and audio systems whose development files are 
 
 SDL3_image's module reads PNG and JPEG with the decoders in its source, beside the formats SDL_image handles itself. AVIF, JPEG XL, TIFF and WebP need other libraries, which the recipe does not build, so loading them fails with an error. It uses the `SDL3` module's types.
 
+HarfBuzz's module has `hb-ft.h`, which shapes text with a face that FreeType opened, so it is built with the `freetype` recipe.
+
 Lua's module has the function-like macros of its C API as procedures. The recipe lists the few the generator cannot read, such as `lua_register` and `luaL_newlib`. `lua_getextraspace` takes the state as a `*u8`.
 
 OpenXR's module binds the loader's API and the Vulkan structures of `openxr_platform.h`, whose types are the `Vulkan` module's. A program still finds a runtime, and a headset, when it runs.

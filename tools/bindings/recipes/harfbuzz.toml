@@ -23,15 +23,21 @@ notices = ["src/*.cc", "src/*.h", "src/*.hh"]
 "14.2.0" = "c652d5d94971031654ab3989891a490a895d3e3f2b71171c62692b28e94b1b93"
 "15.2.0" = "4e0a74d85b38a5ade5e4556e00d07fbfb9fa6b0ef24816949d46518fea89e2df"
 
+# `hb-ft.h`, fonts that FreeType opened, is part of the library.
+[dependencies]
+freetype = ">=2.12"
+
 [bindings]
-headers = ["src/hb.h"]
+headers = ["src/hb.h", "src/hb-ft.h"]
+includes = ["src", "@freetype/include"]
 library = "libharfbuzz"
 # The allocator the library uses, which nothing outside it needs.
 omit = ["hb_malloc", "hb_calloc", "hb_realloc", "hb_free"]
 
 [build]
 exports = ["hb_"]
-include = ["src"]
+include = ["src", "@freetype/include"]
+defines = ["HAVE_FREETYPE"]
 units = ["src/harfbuzz.cc"]
 
 [build.linux]
