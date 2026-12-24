@@ -9,7 +9,7 @@
 // ```
 // Sources: [@konnortimmons1297/code_searcher, code_search.jai:588], [@arjenwitteveen/jai-midi, examples/keys.jai:142], [@qiekn/enigmash, src/editor/editor.jai:1045]
 get_dimensions :: (win: Window, right_handed: bool) -> (x: s32, y: s32, width: s32, height: s32, success := true) {
-    if win == None return 0, 0, 0, 0, false;
+    if win == None || Connection.is_closed(win) return 0, 0, 0, 0, false;
 
     dpy := Connection.get_display();
     if !dpy return 0, 0, 0, 0, false;
@@ -31,7 +31,7 @@ get_dimensions :: (win: Window, right_handed: bool) -> (x: s32, y: s32, width: s
 // - right_handed: counts `y` up from the bottom of the window instead of down from the top.
 // Sources: [@jblow-stream-2023-07-12-treemap-viewer-part-3, 2:55:03], [@qiekn/enigmash, src/editor/editor.jai:840], [@mohankumargupta/shortcuts, shortcuts.jai:107]
 get_mouse_pointer_position :: (dpy: *Display, win: Window, right_handed: bool) -> x: int, y: int, success: bool {
-    if !dpy || win == None return 0, 0, false;
+    if !dpy || win == None || Connection.is_closed(win) return 0, 0, false;
 
     root, child: Window;
     root_x, root_y, window_x, window_y: s32;

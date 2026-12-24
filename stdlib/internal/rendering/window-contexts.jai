@@ -1,4 +1,6 @@
 prepare :: (window: WT.Window_Type, wanted_msaa: s32) -> s32 {
+    if is_closed(window) return 0;
+
     existing := find(window);
     if existing return existing.samples;
 
@@ -34,17 +36,22 @@ prepare :: (window: WT.Window_Type, wanted_msaa: s32) -> s32 {
         value.native = created;
         value.samples = actual;
 
-        if contexts.count > 0 {
+        if shared_root != null {
             Create :: #type (display: *X.Display, config: X.GLXFBConfig, shared: X.GLXContext, direct: s32, attributes: *s32) -> X.GLXContext #c_call;
             create := cast(Create) X.glXGetProcAddress("glXCreateContextAttribsARB");
 
             Basic.assert(create != null, "native GLX shared-context entry point is unavailable");
             attributes := s32.[0x2091, 3, 0x2092, 3, 0x9126, 1, 0];
 
-            value.native = create(X.x_global_display, config, contexts[0].native, 1, attributes.data);
+            value.native = create(X.x_global_display, config, shared_root, 1, attributes.data);
             X.glXDestroyContext(X.x_global_display, created);
             Basic.assert(value.native != null, "native shared GLX context creation failed");
         }
+
+        // The first context outlives its window, so that textures and shaders do too.
+        if shared_root == null shared_root = value.native;
+
+        Lifecycle.listen(close_window);
     } else #if OS == .WINDOWS {
         previous := Windows_Api.wglGetCurrentContext();
         previous_dc := Windows_Api.wglGetCurrentDC();
@@ -88,6 +95,8 @@ on_closing: Closing_Proc;
 // Selects the window's context. Returns false, selecting nothing, when the window has no context
 // (never prepared, or already closed).
 make_current :: (window: WT.Window_Type) -> bool {
+    if is_closed(window) return false;
+
     found := find(window);
     if found == null return false;
 
@@ -121,6 +130,23 @@ make_current :: (window: WT.Window_Type) -> bool {
     }
 
     return true;
+}
+
+// Whether the window is gone, so that nothing can be drawn into it or asked about it.
+is_closed :: (window: WT.Window_Type) -> bool {
+    #if OS == .LINUX return Connection.is_closed(window);
+    else return false;
+}
+
+// Selects no window: what is drawn from here on goes nowhere, and textures stay usable.
+select_none :: () {
+    #if OS == .LINUX {
+        if !shared_root return;
+
+        Basic.assert(X.glXMakeCurrent(X.x_global_display, X.None, shared_root) != 0, "GLX context selection failed");
+        // A render target still bound here would take the drawing.
+        if GL.gl.glBindFramebuffer GL.gl.glBindFramebuffer(GL.GL_FRAMEBUFFER, 0);
+    }
 }
 
 // Does nothing for a window without a context.
@@ -257,6 +283,7 @@ Lifecycle :: #import "internal/window/lifecycle";
 #if OS == .LINUX {
     X :: #import "X11";
     Link :: #import "internal/window/x11-link";
+    Connection :: #import "internal/window/connection";
 
     current_display :: X.glXGetCurrentDisplay;
     current_drawable :: X.glXGetCurrentDrawable;
@@ -367,7 +394,24 @@ owned_native :: (native: *void) -> bool {
 }
 
 close_window :: (window: WT.Window_Type) {
-    #if OS == .MACOS {
+    #if OS == .LINUX {
+        for value, index: contexts if value.window == window {
+            previous := capture();
+
+            if on_closing on_closing(window, value.native);
+            if GL.gl.glFinish GL.gl.glFinish();
+
+            if previous.native == value.native {
+                select_none();
+            } else restore(previous);
+
+            if value.native != shared_root X.glXDestroyContext(X.x_global_display, value.native);
+
+            Basic.array_unordered_remove_by_index(*contexts, index);
+
+            return;
+        }
+    } else #if OS == .MACOS {
         for value, index: contexts if value.window == window {
             previous := capture();
             identity := Cocoa.result_message(value.native, "CGLContextObj", *void);

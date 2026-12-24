@@ -25,6 +25,8 @@ find_window_info :: (window: Window_Type) -> *Window_Info {
 // Prepares `window` for drawing, remembering it on first use, and returns the sample count it got.
 // Sources: [@irvingwash/pcompa, main.jai:300], [@carterhall/ender, main.jai:65], [@baileysostek/jaispritesheet, JaiSpritesheet/example/src/game.jai:29]
 prepare_window :: (window: Window_Type, wanted_msaa: int) -> chosen_msaa: s32 {
+    if Contexts.is_closed(window) return 0;
+
     for *info: prepared_windows if info.window == window {
         backend_init(info);
         return info.msaa;
@@ -83,6 +85,15 @@ backend_init :: (info: *Window_Info) {
 // Sources: [@jblow-stream-2022-02-11-dangerous-nights-crew-florida-edition, 1:58:45], [@konnortimmons1297/code_searcher, code_search.jai:541], [@irvingwash/pcompa, main.jai:310]
 set_render_target :: (window: Window_Type, coords := Simp_Coordinate_System.RIGHT_HANDED) {
     immediate_flush();
+
+    // What is drawn for a closed window goes nowhere, rather than into the window drawn before it.
+    if Contexts.is_closed(window) {
+        immediate_state.current_window_info = .{};
+        immediate_state.texture_render_target = null;
+        Contexts.select_none();
+        return;
+    }
+
     prepare_window(window, 4);
     if !Contexts.make_current(window) return;
 
@@ -156,6 +167,8 @@ backend_set_render_target :: (texture: *Texture) {
 // Tells Simp the window may have changed size or scale. Call it once per frame before drawing.
 // Sources: [@konnortimmons1297/code_searcher, code_search.jai:561], [@irvingwash/pcompa, main.jai:213], [@arjenwitteveen/jai-midi, examples/keys.jai:89]
 update_window :: (window: Window_Type) {
+    if Contexts.is_closed(window) return;
+
     for *info: prepared_windows if info.window == window {
         _, _, width, height, ok := Windows_API.get_dimensions(window, false);
 
@@ -185,6 +198,8 @@ update_window :: (window: Window_Type) {
 // The size of the window's drawing area in window units.
 // Sources: [@jblow-stream-2023-07-12-treemap-viewer-part-3, 2:55:03], [@irvingwash/pcompa, main.jai:301], [@thegag96/raspberry-jai, src/main.jai:35]
 get_render_dimensions :: (window: Window_Type) -> (width: s32, height: s32) {
+    if Contexts.is_closed(window) return 0, 0;
+
     _, _, width, height, ok := Windows_API.get_dimensions(window, false);
     assert(ok, "native render dimension query failed");
     return width, height;
