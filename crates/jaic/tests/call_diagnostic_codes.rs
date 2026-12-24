@@ -646,3 +646,18 @@ get_cpu_cycle_count :: () -> u64 #intrinsic;
 
     assert_eq!(rendered(source, Some(TargetCpu::Wasm)), expected);
 }
+
+#[test]
+fn a_code_parameter_without_dollar_says_to_add_it() {
+    let source = r"m :: (c: ..Code) #expand { #insert c[0]; }
+main :: () { m(#code {}); }
+";
+    let message = rendered(source, None);
+
+    assert!(
+        message.contains(
+            "help: a `Code` only exists while compiling: declare the parameter `$c: ..Code`"
+        ),
+        "{message}"
+    );
+}

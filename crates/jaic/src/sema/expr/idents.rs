@@ -878,6 +878,17 @@ impl Compiler {
                         },
                     );
 
+                    if f.compile_time
+                        && matches!(
+                            self.ty.types.kind(ty),
+                            TypeKind::Array { elem, kind: ArrayKind::View } if *elem == TypeId::CODE
+                        )
+                    {
+                        error = error.with_help(format!(
+                            "a `Code` only exists while compiling: declare the parameter `${name}: ..Code`"
+                        ));
+                    }
+
                     if declared != Span::NONE {
                         error = error.with_note(declared, format!("`{name}` is declared here"));
                     }
