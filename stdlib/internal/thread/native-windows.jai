@@ -167,7 +167,10 @@ windows_thread_entry :: (data: *void) -> u32 #c_call {
     Crash.attach_crash_stack();
 
     push_context thread.starting_context {
-        result := thread.proc(thread);
+        result: s64;
+
+        if !state.dropped result = thread.proc(thread);
+
         return cast,no_check(u32) result;
     }
 }
