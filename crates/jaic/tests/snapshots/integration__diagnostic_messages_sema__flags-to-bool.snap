@@ -1,0 +1,10 @@
+---
+source: crates/jaic/tests/diagnostic_messages_sema.rs
+---
+<added string 1>:3:27: error[call-mismatch]: in call to `g`: argument of type `F` does not match parameter type `bool`
+    main :: () { f: F = .A; g(f & .B); }
+                              ^^^^^^
+<added string 1>:2:1: note: `g` is declared here
+    g :: (b: bool) {}
+    ^
+help: compare to ask whether any flag is set: `value != 0`

@@ -1,0 +1,6 @@
+---
+source: crates/jaic/tests/diagnostic_messages_syntax.rs
+---
+<added string 1>:1:19: error[unknown-identifier]: `return` is a keyword, not a value
+    main :: () { x := return; }
+                      ^^^^^^

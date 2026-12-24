@@ -64,6 +64,21 @@ fn a_live_block_and_a_reused_block_are_fine() {
     compile(&source).unwrap();
 }
 
+/// `malloc` answers a request no heap can hold with null, whatever was freed before.
+#[test]
+fn a_block_too_big_for_the_heap_is_null() {
+    for size in ["0xffff_ffff_ffff_ffd0", "0x7fff_ffff_ffff_ffd0"] {
+        let source = format!(
+            "{MALLOC}use :: () -> bool {{\n\
+                first := malloc(64); q := malloc(64); free(q);\n\
+                return malloc({size}) == null;\n\
+             }}\n#assert(#run use());\nmain :: () {{}}"
+        );
+
+        compile(&source).unwrap();
+    }
+}
+
 #[test]
 fn an_access_past_the_end_of_a_live_block_is_a_runtime_trap() {
     if !jaic::interp::has_heap_arena() {
@@ -139,4 +154,48 @@ fn the_c_string_and_copy_stand_ins_accept_what_fits_in_a_block() {
     );
 
     compile(&source).unwrap();
+}
+
+/// An access far past every block names the program's address and says that it was a write.
+#[cfg(any(target_os = "linux", target_os = "macos"))]
+#[test]
+fn an_access_far_past_the_heap_names_the_programs_address() {
+    if !jaic::interp::has_heap_arena() {
+        return;
+    }
+
+    let source = format!(
+        "{MALLOC}use :: (far: s64) {{ q := cast(*u8) malloc(16); q[far] = 9; }}\n\
+         #run use(1 << 35);\nmain :: () {{}}"
+    );
+    let error = compile(&source).expect_err("the access outside the heap must trap");
+
+    assert!(error.contains("write to address"), "{error}");
+}
+
+#[test]
+fn a_copy_or_comparison_that_runs_past_a_block_is_a_runtime_trap() {
+    if !jaic::interp::has_heap_arena() {
+        return;
+    }
+
+    for access in [
+        "memcpy(into.data, q, 64);",
+        "memcmp(into.data, q, 64);",
+        "large := cast(*[64] u8) q; into = large.*;",
+    ] {
+        let source = format!(
+            "{MALLOC}\
+             memcpy :: (dest: *void, source: *void, count: s64) #intrinsic;\n\
+             memcmp :: (a: *void, b: *void, count: s64) -> s16 #intrinsic;\n\
+             use :: () -> s64 {{\n\
+                into: [64] u8;\n\
+                q := cast(*u8) malloc(16); {access}\n\
+                return into[0];\n\
+             }}\n#run use();\nmain :: () {{}}"
+        );
+        let error = compile(&source).expect_err("the overrun must trap");
+
+        assert!(error.contains("heap buffer overflow"), "{access}: {error}");
+    }
 }

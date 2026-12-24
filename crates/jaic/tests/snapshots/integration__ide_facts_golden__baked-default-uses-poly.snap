@@ -204,6 +204,20 @@ tests/compiler/regressions/baked-default-uses-poly.jai:608..613 [..] *s64
 ## instances (0)
 ## fields (0)
 ## member_uses (0)
+## operator_homes (0)
+## passed (7)
+tests/compiler/regressions/baked-default-uses-poly.jai:204..221 ["a", "b"]
+tests/compiler/regressions/baked-default-uses-poly.jai:359..391 ["arr", "item", "compare"]
+tests/compiler/regressions/baked-default-uses-poly.jai:408..428 ["array", "item"]
+tests/compiler/regressions/baked-default-uses-poly.jai:544..563 ["arr", "item"]
+tests/compiler/regressions/baked-default-uses-poly.jai:569..588 ["arr", "item"]
+tests/compiler/regressions/baked-default-uses-poly.jai:654..686 ["status"]
+tests/compiler/regressions/baked-default-uses-poly.jai:669..685 []
+## failed_locals (0)
+## inferred_expected (0)
+## enum_decls (0)
+## filter_targets (0)
+## missing_modules (0)
 ## refused (0)
 ## receiver_sets (1)
 tests/compiler/regressions/baked-default-uses-poly.jai:608..613 [Value(T([..] *s64))]

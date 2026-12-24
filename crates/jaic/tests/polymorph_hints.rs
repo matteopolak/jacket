@@ -1,6 +1,6 @@
 //! Notes and help on calls whose polymorphic parameters cannot be inferred: where `$T` is
 //! declared, which argument failed to bind it or bound it differently, and how to give the type
-//! by name. See docs/maintainers/compiler/polymorph-reporting.md.
+//! by name. See `crates/jaic/src/ide/polymorphs.rs`.
 //!
 //! Ours: how jaic words, codes and hints its diagnostics
 use jaic::diagnostics::{Code, Diagnostic};
@@ -332,6 +332,29 @@ fn overload_notes_name_the_types_of_a_member_value_that_does_not_convert() {
 
         assert_eq!(reasons, 2, "{literal}: {notes:?}");
     }
+}
+
+#[test]
+fn a_constant_that_does_not_fit_a_member_is_given_with_its_type() {
+    let (_, error) = failure(
+        "Options :: struct { width: s32; }\n\
+         run :: (options: Options, app: *$T) {}\n\
+         W :: 640.0;\n\
+         main :: () { a: int; run(.{ width = W + 16 }, *a); }",
+    );
+    let text = error
+        .notes
+        .iter()
+        .map(|(_, n)| n.as_str())
+        .chain([error.message.as_str()])
+        .collect::<Vec<_>>()
+        .join("\n");
+
+    assert!(
+        text.contains("the value for member `width` is `float64`, and `width` is `s32`"),
+        "{text}"
+    );
+    assert!(!text.contains("not a type it can build"), "{text}");
 }
 
 #[test]

@@ -166,3 +166,60 @@ fn an_asm_block_that_never_ends() {
         )
     );
 }
+
+#[test]
+fn a_note_without_a_name() {
+    assert_snapshot!(
+        "lex-note-without-a-name",
+        rejected(Code::LexUnexpectedCharacter, "main :: () { x := 1; @\n}")
+    );
+}
+
+#[test]
+fn inline_without_a_call() {
+    assert_snapshot!(
+        "parse-inline-without-a-call",
+        rejected(Code::ParseExpectedToken, "main :: () { inline 5; }")
+    );
+}
+
+#[test]
+fn a_keyword_where_a_value_is_expected() {
+    assert_snapshot!(
+        "parse-keyword-as-value",
+        rejected(Code::UnknownIdentifier, "main :: () { x := return; }")
+    );
+}
+
+#[test]
+fn a_double_question_mark() {
+    assert_snapshot!(
+        "parse-double-question-mark",
+        rejected(
+            Code::ParseExpectedToken,
+            "main :: () { a: *int; c := a ?? a; }"
+        )
+    );
+}
+
+#[test]
+fn a_pointer_type_written_with_a_caret() {
+    assert_snapshot!(
+        "parse-caret-pointer",
+        rejected(
+            Code::ParseExpectedToken,
+            "Thing :: struct {}\nf :: (x: ^Thing) {}"
+        )
+    );
+}
+
+#[test]
+fn insert_replacements_after_the_code() {
+    assert_snapshot!(
+        "parse-insert-replacements-after-the-code",
+        rejected(
+            Code::ParseExpectedToken,
+            "each :: (body: Code) #expand { for 0..2 { #insert body(break = break); } }"
+        )
+    );
+}

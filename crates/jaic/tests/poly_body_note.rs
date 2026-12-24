@@ -1,5 +1,5 @@
 //! An error in the body of a polymorphic instance carries a note at the call that made the
-//! instance, naming what its polymorphic variables were bound to. See docs/language/polymorphism.md.
+//! instance, naming what its polymorphic variables were bound to. See docs/spec/polymorphism/polymorphism.md.
 //!
 //! Ours: how jaic words, codes and hints its diagnostics
 use jaic::diagnostics::Diagnostic;

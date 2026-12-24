@@ -181,14 +181,14 @@ fn forward_layouts_keep_filters_alignment_conditionals_and_cursor_semantics() {
         R :: struct { #overlay(data) alias:u64; using,only(data) inner:Inner; tail:u8; }
         PromotedType :: struct { #overlay(data) alias:type_of(data); using inner:Inner; }
         AnonymousType :: struct { #overlay(data) alias:type_of(data); struct { data:u64; } }
-        mapping_calls:int;
+        #no_reset mapping_calls:int;
         rename :: (names:[]string) { mapping_calls+=1; for *names if it.*=="data" it.*="mapped"; }
         Mapped :: struct { #overlay(mapped) alias:type_of(mapped); using,map(rename) inner:Inner; }
         Conditional :: struct { #overlay(anchor) alias:type_of(anchor); #if true { anchor:u64; } tail:u8; }
         Inserted :: struct { #overlay(anchor) alias:type_of(anchor); #insert "anchor:u64;"; tail:u8; }
         Qualified :: struct { #overlay(anchor) alias:Qualified.anchor; anchor:u64; tail:u8; }
         Zero :: struct { anchor:[0]u8; #overlay(anchor) alias:u64; tail:u8; }
-        Packed :: struct #no_padding { #overlay(anchor) alias:u32; lead:u8; anchor:u32; tail:u8; }
+        Packed :: struct #no_padding { #overlay(anchor) alias:u32; lead:u8; anchor:u32 #align 1; tail:u8; }
         Placed :: struct { base:u64; #place alias; value:u32; #overlay(base) alias:u64; }
         #assert offset_of(R,"alias")==0 && offset_of(R,"tail")==16;
         #assert size_of(PromotedType)==16;
@@ -315,4 +315,33 @@ fn ide_forward_anchor_navigation_and_padding_use_storage_order() {
         (layout.offset, layout.align, layout.padding),
         (Some(8), 8, 4)
     );
+}
+
+/// A constant is a member of its struct's type information wherever the body declares it, and the
+/// code that makes the constant's value sees the fields.
+#[test]
+fn type_info_lists_the_constants_of_an_if_branch() {
+    let (compiler, result) = test_support::compiler::compile_with_stdlib(
+        "Pair :: struct(T: Type) {\n\
+             x: T;\n\
+             #if T == bool { TRUE :: #run made(Pair(T)); } else { ONE :: #run made(Pair(T)); }\n\
+         }\n\
+         made :: ($V: Type) -> int #modify { return (cast(*Type_Info) V).type == .STRUCT; } {\n\
+             return (cast(*Type_Info_Struct) V).members.count;\n\
+         }\n\
+         named :: (T: Type, name: string) -> bool {\n\
+             for (cast(*Type_Info_Struct) T).members\n\
+                 if it.name == name && (it.flags & .CONSTANT) return true;\n\
+             return false;\n\
+         }\n\
+         main :: () {\n\
+             #assert #run named(Pair(u8), \"ONE\");\n\
+             #assert !#run named(Pair(u8), \"TRUE\");\n\
+             #assert #run named(Pair(bool), \"TRUE\");\n\
+         }",
+    );
+
+    if let Err(error) = result {
+        panic!("{}", error.render(&compiler.src.sources));
+    }
 }

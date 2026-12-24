@@ -1,0 +1,9 @@
+---
+source: crates/jaic/tests/diagnostic_messages_sema.rs
+---
+/modules/M/module.jai:1:20: error[module-parameter-invalid]: module parameter `A` expects integer, but the import gives string
+    #module_parameters(A: int);
+                       ^^^^^^
+/main.jai:1:1: note: imported here
+    M :: #import "M"(A="x");
+    ^^^^^^^^^^^^^^^^^^^^^^^

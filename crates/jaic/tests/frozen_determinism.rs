@@ -71,3 +71,57 @@ fn unions_in_a_frozen_value_do_not_carry_addresses() {
         "#,
     );
 }
+
+#[test]
+fn padding_in_a_frozen_value_is_zero() {
+    let globals = globals(
+        r#"
+        #import "Basic";
+        Gap :: struct { a: u8; b: u32; c: u8; #overlay(b) d: u8; }
+        Placed :: struct { a: u8; b: u64; #place a; c: u64; d: u64; }
+        Outer :: struct { first: u16; gaps: [2] Gap; last: u8; end: u8 #align 16; }
+        write_stack :: () -> s64 {
+            words: [128] s64;
+            for * words it.* = -1;
+            sum := 0;
+            for words sum += it;
+            return sum;
+        }
+        make :: () -> Outer {
+            o: Outer = ---;
+            o.first = 1; o.last = 6; o.end = 7;
+            for * o.gaps { it.a = 2; it.b = 3; it.c = 5; }
+            return o;
+        }
+        make_placed :: () -> Placed { p: Placed = ---; p.d = 9; p.c = 0x0807_0605_0403_0201; return p; }
+        view :: () -> [] Gap {
+            gaps := NewArray(2, Gap, initialized = false);
+            memset(gaps.data, 0xff, 2 * size_of(Gap));
+            for * gaps { it.a = 2; it.b = 3; it.c = 5; }
+            return gaps;
+        }
+        WRITTEN :: #run write_stack();
+        value := #run make();
+        placed := #run make_placed();
+        gaps := #run view();
+        main :: () { assert(WRITTEN < 0 && value.first == 1 && gaps.count == 2 && placed.d == 9); }
+        "#,
+    );
+    let gap = [2, 0, 0, 0, 3, 0, 0, 0, 5, 0, 0, 0];
+    let two = [gap, gap].concat();
+    let mut outer = vec![1, 0, 0, 0];
+
+    outer.extend(&two);
+    outer.extend([6, 0, 0, 0, 7]);
+    outer.resize(48, 0);
+
+    let value = globals.iter().find(|g| g.0 == "value").unwrap();
+    let frozen = globals.iter().find(|g| g.0 == "frozen").unwrap();
+
+    let placed = globals.iter().find(|g| g.0 == "placed").unwrap();
+
+    assert_eq!(value.1, outer);
+    // `c` holds what lies between `a` and `b`.
+    assert_eq!(placed.1, [1, 2, 3, 4, 5, 6, 7, 8, 9, 0, 0, 0, 0, 0, 0, 0]);
+    assert_eq!(frozen.1[..two.len()], two);
+}

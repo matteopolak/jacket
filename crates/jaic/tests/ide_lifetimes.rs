@@ -101,6 +101,22 @@ fn real_instantiations_keep_independent_choices_and_identities() {
 }
 
 #[test]
+fn published_bodies_keep_no_spare_capacity() {
+    let c = compile(POLY, true, false);
+
+    assert!(bodies(&c).next().is_some());
+
+    for body in bodies(&c) {
+        assert_eq!(body.blocks.capacity(), body.blocks.len());
+
+        for block in &body.blocks {
+            assert_eq!(block.events.capacity(), block.events.len());
+            assert_eq!(block.successors.capacity(), block.successors.len());
+        }
+    }
+}
+
+#[test]
 fn lint_facts_off_allocate_no_sidecars() {
     let c = compile(POLY, false, false);
 

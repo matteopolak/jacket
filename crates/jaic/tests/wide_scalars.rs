@@ -171,3 +171,73 @@ fn wide_float_constants_are_stored_in_the_targets_byte_order() {
         assert_eq!(init("from_bits"), [0x55, 0x35], "{cpu:?}");
     }
 }
+
+#[test]
+fn a_constant_too_large_or_small_for_float16_needs_a_cast() {
+    for constant in ["100000.0", "-100000.0", "1.0e39", "100000", "1.0e-9"] {
+        for source in [
+            format!("main :: () {{ x: float16 = {constant}; }}"),
+            format!("X :: {constant}; main :: () {{ x: float16 = X; }}"),
+            format!("f :: (h: float16) {{}} main :: () {{ f({constant}); }}"),
+            format!("main :: () {{ h: float16 = 0.5; x := h * {constant}; }}"),
+            format!("H: float16: 0.5; X :: H * {constant}; main :: () {{ x := X; }}"),
+        ] {
+            let message = rejected(&source);
+
+            assert!(
+                message.contains("does not fit in float16"),
+                "{source}: {message}"
+            );
+        }
+    }
+
+    compiles(
+        "main :: () {}
+         #assert(cast(float16) 65504.0 == 0h7BFF);
+         #assert(cast(float16) 100000.0 == 0h7C00);
+         #assert(cast(float16) 100000 == 0h7C00);
+         a: float16: 65504.0;
+         b: float16: -65504;
+         c: float16: 0.0;
+         d: float16: 0.1234567891;
+         e: float16: 0.00001;",
+    );
+}
+
+#[test]
+fn a_wider_bit_pattern_needs_a_cast_to_become_float16() {
+    for (bits, name) in [
+        ("0h3F80_0000", "float32"),
+        ("0h3FF0_0000_0000_0000", "float64"),
+    ] {
+        for source in [
+            format!("main :: () {{ x: float16 = {bits}; }}"),
+            format!("main :: () {{ h: float16 = 0.5; x := h * {bits}; }}"),
+        ] {
+            let message = rejected(&source);
+
+            assert!(message.contains(name), "{source}: {message}");
+        }
+    }
+
+    compiles("main :: () {} a: float16: 0h3C00; b :: cast(float16) 0h3F80_0000; #assert(a == b);");
+}
+
+#[test]
+fn a_float16_constant_beside_a_wider_float_constant_takes_the_wider_type() {
+    compiles(
+        "main :: () {}
+         H: float16: 0.5;
+         S: float32: 100000.0;
+         D: float64: 100000.0;
+         Q: float128: 100000.0;
+         #assert(type_of(H + S) == float32 && H + S == 100000.5);
+         #assert(type_of(S + H) == float32 && S + H == 100000.5);
+         #assert(type_of(H + D) == float64 && H + D == 100000.5);
+         #assert(type_of(D - H) == float64 && D - H == 99999.5);
+         #assert(type_of(H + Q) == float128 && H + Q == 100000.5);
+         #assert(type_of(Q + H) == float128 && Q + H == 100000.5);
+         #assert(H < S && S > H);
+         #assert(type_of(H + H) == float16);",
+    );
+}

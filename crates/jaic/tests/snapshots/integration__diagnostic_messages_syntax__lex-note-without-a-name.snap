@@ -1,0 +1,7 @@
+---
+source: crates/jaic/tests/diagnostic_messages_syntax.rs
+---
+<added string 1>:1:22: error[lex-unexpected-character]: `@` starts a note, and this one has no name
+    main :: () { x := 1; @
+                         ^
+help: write the note's name right after it, such as `@Note`, or remove the `@`

@@ -31,7 +31,7 @@ fn variables_inferred_from_hex_float_bit_patterns_keep_the_width_type() {
         #assert(cast,force(u64) a_n_z_64 == 0x8000_0000_0000_0001);
         #assert(cast,force(u64) f() == 0x8000_0000_0000_0001);
         #assert(cast,force(u32) g() == 0x3F80_0000);
-        c := ifx a_n_z_64 > 0 then 0h3FF0_0000_0000_0000 else 0h4000_0000_0000_0000;
+        c := ifx size_of(int) == 8 then 0h3FF0_0000_0000_0000 else 0h4000_0000_0000_0000;
         #assert(type_of(c) == float64);
         e := 0h3FF0_0000_0000_0000 * 2;
         #assert(type_of(e) == float64);

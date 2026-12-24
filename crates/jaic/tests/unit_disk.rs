@@ -275,7 +275,7 @@ fn compiled_code_made_by_one_run_is_read_by_the_next() {
     first.put_code("f", &[1, 2, 3]);
     // One key is written once.
     first.put_code("f", &[9]);
-    first.flush_disk(&[]);
+    first.flush_disk();
 
     let second = UnitCache::default();
 
@@ -285,9 +285,9 @@ fn compiled_code_made_by_one_run_is_read_by_the_next() {
 
     // One run's flush writes only what was made since the last.
     second.put_code("g", &[4]);
-    second.flush_disk(&[]);
+    second.flush_disk();
     second.put_code("h", &[5]);
-    second.flush_disk(&[]);
+    second.flush_disk();
 
     let third = UnitCache::default();
 
@@ -397,4 +397,97 @@ fn adding_to_a_large_store_does_not_rewrite_what_it_holds() {
             Some(Some(&b"x"[..]))
         );
     }
+}
+
+/// A code generator keeps its objects below the cache's folder. They are not of a state of the
+/// library, so a new state does not count or remove them.
+#[test]
+fn a_folder_that_is_not_the_stores_outlives_the_states() {
+    let dir = test_support::TempDir::new("unit-disk-beside");
+    let objects = open(&dir.join("objects"), 0, 1 << 20);
+
+    objects
+        .write(&[entry(Kind::Code, "unit", Some(b"object"))], &[])
+        .unwrap();
+
+    for (build, state) in (0..6).flat_map(|build| (0..6).map(move |state| (build, state))) {
+        let store = DiskStore::open(&dir, build, "t", state, 1 << 20).unwrap();
+
+        store
+            .write(&[entry(Kind::Body, "x", Some(b"kept"))], &[])
+            .unwrap();
+    }
+
+    let folders = std::fs::read_dir(&dir)
+        .unwrap()
+        .filter(|e| e.as_ref().unwrap().path().is_dir())
+        .count();
+
+    assert!(
+        folders <= 3,
+        "{folders} folders: old builds were not removed"
+    );
+    assert_eq!(
+        open(&dir.join("objects"), 0, 1 << 20).get(Kind::Code, "unit"),
+        Some(Some(&b"object"[..]))
+    );
+}
+
+/// A file whose ends are whole but whose entry is not what was written, as a crash or a failing
+/// disk leaves one: the entry is missing, never other bytes, and a merge does not make it whole
+/// again.
+#[test]
+fn a_damaged_entry_is_not_read_and_not_merged() {
+    let dir = test_support::TempDir::new("unit-disk-damaged");
+    let states = dir
+        .join(format!("{:016x}-aarch64-macos", 7))
+        .join(format!("{:016x}", 1));
+    let payload = [0x5a_u8; 64];
+
+    open(&dir, 1, 1 << 20)
+        .write(
+            &[
+                entry(Kind::Code, "damaged", Some(&payload)),
+                entry(Kind::Code, "whole", Some(b"kept")),
+            ],
+            &[],
+        )
+        .unwrap();
+
+    let segment = std::fs::read_dir(&states)
+        .unwrap()
+        .next()
+        .unwrap()
+        .unwrap()
+        .path();
+    let mut bytes = std::fs::read(&segment).unwrap();
+    let at = bytes
+        .windows(payload.len())
+        .position(|w| w == payload)
+        .unwrap();
+
+    bytes[at + 30] ^= 1;
+    std::fs::write(&segment, bytes).unwrap();
+
+    let store = open(&dir, 1, 1 << 20);
+
+    assert_eq!(store.get(Kind::Code, "damaged"), None);
+    assert_eq!(store.get(Kind::Code, "whole"), Some(Some(&b"kept"[..])));
+
+    // Enough writes to merge the damaged segment with the others, which are larger than it:
+    // the smallest are merged.
+    for n in 0..40 {
+        store
+            .write(
+                &[entry(Kind::Body, &format!("key-{n}"), Some(&[1; 512]))],
+                &[],
+            )
+            .unwrap();
+    }
+
+    let merged = open(&dir, 1, 1 << 20);
+
+    assert!(!segment.exists(), "the damaged segment was merged");
+    assert_eq!(merged.get(Kind::Code, "damaged"), None);
+    assert_eq!(merged.get(Kind::Code, "whole"), Some(Some(&b"kept"[..])));
 }

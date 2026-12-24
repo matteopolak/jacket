@@ -7,7 +7,7 @@ use jaic::{
     parser,
     records::{FieldRef, Item, Records},
     sema::code_export::export_code,
-    source::FileId,
+    source::{FileId, SourceMap},
 };
 
 fn child(records: &Records, id: i64, field: &str) -> i64 {
@@ -49,7 +49,11 @@ fn type_instantiation_flags_preserve_array_directive_and_variadic_kinds() {
         panic!("procedure")
     };
     let mut records = Records::default();
-    let (root, _) = export_code(&mut records, &CodeBody::Block(proc.body().unwrap().clone()));
+    let (root, _) = export_code(
+        &mut records,
+        &CodeBody::Block(proc.body().unwrap().clone()),
+        &SourceMap::default(),
+    );
     let declarations = list(&records, root, "statements");
 
     for (&decl, expected) in declarations.iter().zip([2, 0, 64, 8, 16, 32, 4]) {
@@ -81,7 +85,11 @@ fn static_using_arguments_are_independent_of_the_public_filter_kind() {
         panic!("procedure")
     };
     let mut records = Records::default();
-    let (root, _) = export_code(&mut records, &CodeBody::Block(proc.body().unwrap().clone()));
+    let (root, _) = export_code(
+        &mut records,
+        &CodeBody::Block(proc.body().unwrap().clone()),
+        &SourceMap::default(),
+    );
 
     for (&id, (kind, arguments)) in
         list(&records, root, "statements")
@@ -111,7 +119,11 @@ fn exported_while_syntax_retains_caller_binding_and_label_modes() {
         panic!("procedure")
     };
     let mut records = Records::default();
-    let (root, _) = export_code(&mut records, &CodeBody::Block(proc.body().unwrap().clone()));
+    let (root, _) = export_code(
+        &mut records,
+        &CodeBody::Block(proc.body().unwrap().clone()),
+        &SourceMap::default(),
+    );
 
     for (&id, (bind, tick)) in
         list(&records, root, "statements")

@@ -1,7 +1,7 @@
 ---
 source: crates/jaic/tests/asm_diagnostics.rs
 ---
-<added string 1>:1:79: error[asm-mask-operand]: `kandw` needs mask register operands
-    main :: () { x: s64 = 1; y: s64 = 2; p: *u8 = null; #asm AVX512F { k1: kmask; kandw k1, x, y; } }
-                                                                                  ^^^^^^^^^^^^^^
-help: declare mask registers with the `kmask` class, as in `k1: kmask;`
+<added string 1>:1:62: error[asm-mask-operand]: `kandw` needs mask register operands
+    main :: () { x: s64 = 1; y: s64 = 2; #asm AVX512F { k1: omr; kandw k1, x, y; } }
+                                                                 ^^^^^^^^^^^^^^
+help: declare mask registers with the `omr` class, as in `k1: omr;`

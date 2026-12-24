@@ -311,12 +311,12 @@ fn push_context_of_something_that_is_not_a_context() {
 }
 
 #[test]
-fn a_return_value_without_a_name_to_assign() {
+fn a_return_value_given_twice() {
     assert_snapshot!(
         "return-value",
         rejected(
             Code::ReturnValue,
-            "f :: () -> (int, b: int) { return b = 2, 1; }\nmain :: () { f(); }"
+            "f :: () -> (int, b: int) { return 1, b = 2, b = 3; }\nmain :: () { f(); }"
         )
     );
 }
@@ -509,6 +509,33 @@ fn more_module_arguments_than_parameters() {
     );
 }
 
+#[test]
+fn a_module_argument_given_twice_is_reported_at_the_import() {
+    assert_snapshot!(
+        "module-parameter-supplied-twice",
+        rejected_with_modules(
+            Code::ModuleParameterInvalid,
+            "M :: #import \"M\"(A=1, A=2);\nmain :: () {}",
+            &[(
+                "/modules/M/module.jai",
+                "#module_parameters(A: int, B := 0);"
+            )]
+        )
+    );
+}
+
+#[test]
+fn a_module_argument_of_the_wrong_kind_notes_the_import() {
+    assert_snapshot!(
+        "module-parameter-wrong-kind",
+        rejected_with_modules(
+            Code::ModuleParameterInvalid,
+            "M :: #import \"M\"(A=\"x\");\nmain :: () {}",
+            &[("/modules/M/module.jai", "#module_parameters(A: int);")]
+        )
+    );
+}
+
 // -- interpolated strings -------------------------------------------------------
 
 const INTERPOLATES: &str = "#import \"Basic\";
@@ -571,24 +598,30 @@ fn cross_compiled(source: &str) -> (Compiler, jaic::sema::Result<()>) {
     (compiler, result)
 }
 
+/// The runs stand at one place each of its own inserted text.
 #[test]
-fn an_isolated_host_run_that_takes_arguments() {
-    assert_snapshot!(
-        "isolated-run-host",
-        rendered(
-            Code::IsolatedRunHost,
-            cross_compiled("f :: (a: int) {}\n#run,host f(1);\nmain :: () {}")
-        )
+fn host_runs_of_two_inserted_texts_are_two_runs() {
+    let (c, result) = cross_compiled(
+        "twice :: (x: int) -> int { return x * 2; }\n\
+         #insert \"A :: #run,host twice(1);\";\n\
+         #insert \"B :: #run,host twice(5);\";\n\
+         #assert A == 2;\n#assert B == 10;\nmain :: () {}\n",
     );
+
+    if let Err(error) = result {
+        panic!("{}", error.render(&c.src.sources));
+    }
 }
 
 #[test]
-fn a_host_run_that_returns_a_procedure() {
+fn a_host_run_that_names_a_local_of_its_procedure() {
     assert_snapshot!(
         "run-host-unsupported",
         rendered(
             Code::RunHostUnsupported,
-            cross_compiled("x :: #run,host (a: int) { };\nmain :: () {}")
+            cross_compiled(
+                "x :: 5;\nf :: () { x :: 6; y :: #run,host x; #assert y == 6; }\nmain :: () { f(); }"
+            )
         )
     );
 }
@@ -600,7 +633,7 @@ fn a_run_result_of_a_distinct_type_in_a_cross_build() {
         rendered(
             Code::HostImportUnsupported,
             cross_compiled(
-                "Money :: #type,distinct int;\nx : Money : #run cast(Money) 5;\nmain :: () {}"
+                "Money :: #type,distinct int;\nx : Money : #run,host cast(Money) 5;\nmain :: () {}"
             )
         )
     );
@@ -767,4 +800,61 @@ fn a_procedure_body_that_is_not_the_workspaces() {
             (compiler, Err(error))
         )
     );
+}
+
+#[test]
+fn a_run_without_a_value_cannot_initialize_a_global() {
+    let (compiler, result) =
+        test_support::compiler::compile_with_stdlib("f :: () {}\nx := #run f();\nmain :: () {}");
+    let error = result.unwrap_err().render(&compiler.src.sources);
+
+    assert!(error.contains("expression-no-value"), "{error}");
+}
+
+#[test]
+fn location_of_a_code_parameter_is_where_the_code_was_written() {
+    let (compiler, result) = test_support::compiler::compile_with_stdlib(
+        "line_of :: (c: Code) -> s64 #expand { return #location(c).line_number; }\n\
+         main :: () {\n    x := 1;\n\n    #assert line_of(x + 1) == 5;\n}",
+    );
+
+    if let Err(error) = result {
+        panic!("{}", error.render(&compiler.src.sources));
+    }
+}
+
+#[test]
+fn a_name_under_a_failed_static_if_names_the_failure() {
+    let (compiler, result) = test_support::compiler::compile_with_stdlib(
+        "C :: undefined_thing;\n#if C > 1 { I :: 1; }\n#run { x := I; }\nmain :: () {}",
+    );
+    let error = result.unwrap_err().render(&compiler.src.sources);
+
+    assert!(
+        error.contains("unknown identifier `undefined_thing`"),
+        "{error}"
+    );
+}
+
+#[test]
+fn flags_given_to_a_bool_parameter() {
+    assert_snapshot!(
+        "flags-to-bool",
+        rejected_with_stdlib(
+            Code::CallMismatch,
+            "F :: enum_flags { A; B; }\ng :: (b: bool) {}\nmain :: () { f: F = .A; g(f & .B); }",
+        )
+    );
+}
+
+#[test]
+fn a_for_expansion_without_expand_is_rejected() {
+    let (compiler, result) = test_support::compiler::compile_with_stdlib(
+        "S :: struct {}\n\
+         for_expansion :: (s: S, body: Code, flags: For_Flags) {}\n\
+         main :: () { s: S; for s {} }",
+    );
+    let error = result.unwrap_err().render(&compiler.src.sources);
+
+    assert!(error.contains("has to be a macro"), "{error}");
 }

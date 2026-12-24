@@ -1,6 +1,7 @@
 //! A struct a variable's type names but no code needed the size of is laid out when debug
 //! information describes it, and that runs its `#modify`, whose helper only compile-time code
-//! reaches. The helper must still be there then, and the compile must finish.
+//! reaches. The helper must still be there then, and the compile must finish. An array of such a
+//! struct is sized the same way.
 //!
 //! Ours: jaic's internals: interpreter, memory, IR and compile limits
 
@@ -36,11 +37,22 @@ main :: () #program_export {
 }
 ";
 
-fn prepare() -> Result<usize, String> {
+// A view of fixed arrays: describing the element array needs the size of a struct that no code
+// asked for.
+const ARRAYS: &str = "
+Element :: struct (N: int) { value: [N] s32; }
+Holder :: struct { rows: [] [4] Element(2); }
+
+main :: () #program_export {
+    holder: Holder;
+}
+";
+
+fn prepare(source: &str) -> Result<usize, String> {
     let mut fs = VirtualFs::default();
 
     fs.insert("/prelude.jai", PRELUDE.as_bytes());
-    fs.insert("/main.jai", MAIN.as_bytes());
+    fs.insert("/main.jai", source.as_bytes());
     let mut options = Options::host();
 
     options.runtime_support = false;
@@ -74,7 +86,7 @@ fn prepare() -> Result<usize, String> {
     Ok(program
         .debug_types
         .values()
-        .filter(|t| t.name.starts_with("Inner"))
+        .filter(|t| t.name.starts_with("Inner") || t.name.starts_with("[4] Element"))
         .count())
 }
 
@@ -84,7 +96,7 @@ fn a_struct_only_debug_information_lays_out_runs_its_modify() {
 
     // A compile that waits for a body forever is the failure; the thread is left behind.
     std::thread::spawn(move || {
-        let _ = done.send(prepare());
+        let _ = done.send(prepare(MAIN));
     });
 
     let described = finished
@@ -92,4 +104,9 @@ fn a_struct_only_debug_information_lays_out_runs_its_modify() {
         .expect("the compile did not finish");
 
     assert_eq!(described, Ok(1));
+}
+
+#[test]
+fn an_array_only_debug_information_sizes_lays_out_its_element() {
+    assert_eq!(prepare(ARRAYS), Ok(1));
 }

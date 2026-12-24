@@ -223,6 +223,18 @@ tests/compiler/regressions/macro-body-constants.jai:528..532 tests/compiler/regr
 tests/compiler/regressions/macro-body-constants.jai:584..588 tests/compiler/regressions/macro-body-constants.jai:146..150
 tests/compiler/regressions/macro-body-constants.jai:704..708 tests/compiler/regressions/macro-body-constants.jai:146..150
 tests/compiler/regressions/macro-body-constants.jai:725..730 tests/compiler/regressions/macro-body-constants.jai:160..165
+## operator_homes (0)
+## passed (4)
+tests/compiler/regressions/macro-body-constants.jai:754..770 ["array", "body", "flags"]
+tests/compiler/regressions/macro-body-constants.jai:775..792 ["array", "body", "flags"]
+tests/compiler/regressions/macro-body-constants.jai:797..813 ["array", "body", "flags"]
+tests/compiler/regressions/macro-body-constants.jai:819..836 ["arg"]
+## failed_locals (0)
+## inferred_expected (1)
+tests/compiler/regressions/macro-body-constants.jai:291..298 For_Flags
+## enum_decls (0)
+## filter_targets (0)
+## missing_modules (0)
 ## refused (0)
 ## receiver_sets (6)
 tests/compiler/regressions/macro-body-constants.jai:443..448 [Value(T(*Array(s64)))]

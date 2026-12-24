@@ -1,7 +1,0 @@
----
-source: crates/jaic/tests/asm_diagnostics.rs
----
-<added string 1>:1:60: error[asm-needs-element-size]: `movs` needs an element size
-    main :: () { x: s64 = 1; y: s64 = 2; p: *u8 = null; #asm { movs x, y; } }
-                                                               ^^^^^^^^^
-help: add a size suffix, as in `movs.b`, `movs.w`, `movs.d` or `movs.q`

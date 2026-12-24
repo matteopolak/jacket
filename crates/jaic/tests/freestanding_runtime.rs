@@ -1,4 +1,4 @@
-//! `Runtime_Support` on `OS == .NONE`: no libc, no system entry point (docs/maintainers/changing/targets/embedded.md).
+//! `Runtime_Support` on `OS == .NONE`: no libc, no system entry point (`crates/jaic-native/src/freestanding.rs`).
 //!
 //! Ours: how jaic targets, hosts and links platforms, and its native runtime
 use std::sync::Arc;

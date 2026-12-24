@@ -1,7 +1,7 @@
 ---
 source: crates/jaic/tests/diagnostic_messages_sema.rs
 ---
-<added string 1>:1:42: error[return-value]: return value has no name to assign
-    f :: () -> (int, b: int) { return b = 2, 1; }
-                                             ^
-help: name the result in the procedure header, such as `-> (a: int, b: int)`
+<added string 1>:1:49: error[return-value]: return value 2 is given more than once
+    f :: () -> (int, b: int) { return 1, b = 2, b = 3; }
+                                                    ^
+help: a `return` writes each result once, by its position or by its name

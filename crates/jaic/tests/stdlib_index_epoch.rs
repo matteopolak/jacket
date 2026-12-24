@@ -151,6 +151,36 @@ fn the_library_index_can_be_built_before_a_suggestion_asks_for_it() {
     assert_eq!(indexed.load(Ordering::Relaxed), prepared);
 }
 
+/// A check reports many errors that no one is shown the help of, or that a later try drops.
+#[test]
+fn a_missing_operator_reads_the_library_only_when_its_help_is_asked_for() {
+    let indexed = Arc::new(AtomicUsize::new(0));
+    let fs: jaic::sema::SharedFs = Arc::new(Counting {
+        epoch: AtomicU64::new(4_000_000_007),
+        asked: Arc::default(),
+        stamps: Arc::default(),
+        indexed: indexed.clone(),
+    });
+    // A path no other test uses, as above: the index is not there yet.
+    let stdlib: PathBuf = test_support::repo::stdlib();
+    let name = stdlib.file_name().unwrap();
+    let stdlib = stdlib.join("..").join(name).join("..").join(name);
+    let mut options = Options::host();
+
+    options.import_paths = vec![stdlib.clone()];
+    options.set_stdlib(&*fs, &stdlib);
+    let mut compiler = Compiler::new(options, fs);
+    let program = "S :: struct { n: int; }\nmain :: () { a, b: S; c := a + b; }\n";
+    let found = compiler
+        .compile_sources(&[ProgramSource::String(program.into())])
+        .expect_err("no overload takes S");
+
+    assert_eq!(indexed.load(Ordering::Relaxed), 0, "read by the compile");
+
+    assert!(compiler.with_name_suggestion(&found).is_some());
+    assert!(indexed.load(Ordering::Relaxed) > 0, "not read for the help");
+}
+
 /// A compile over a file system with `epoch`, and how many library files the index was built from.
 fn indexing_under(epoch: u64) -> usize {
     let indexed = Arc::new(AtomicUsize::new(0));

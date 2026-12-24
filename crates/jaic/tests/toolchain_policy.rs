@@ -1,6 +1,6 @@
 //! The C runtime is described once, in `crates/jaic/src/c_runtime/`. No other source file names
 //! one of its libraries, or a symbol it renames; they ask the
-//! `Toolchain` instead (see `docs/maintainers/compiler/toolchain.md`).
+//! `Toolchain` instead (see `crates/jaic/src/c_runtime.rs`).
 //!
 //! Ours: Jacket's own tooling and the compiler/library contract
 use std::path::{Path, PathBuf};

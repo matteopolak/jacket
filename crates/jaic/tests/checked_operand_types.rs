@@ -189,7 +189,17 @@ fn arguments_boxed_for_any_keep_their_own_types() {
                     continue;
                 }
 
+                // The values for `args: ..Any` are inside one `Code_Make_Varargs`.
                 let sorted = list(&records, node, "arguments_sorted");
+                let [varargs] = sorted[..] else {
+                    continue;
+                };
+
+                if records.get(varargs).unwrap().tag != RecordTag::CodeMakeVarargs {
+                    continue;
+                }
+
+                let sorted = list(&records, varargs, "expressions");
 
                 if sorted.len() != 5 {
                     continue;

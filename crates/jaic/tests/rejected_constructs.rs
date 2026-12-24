@@ -415,22 +415,22 @@ fn a_float_exponent_without_a_fraction_is_rejected() {
 }
 
 #[test]
-fn align_on_a_whole_struct_is_rejected() {
+fn align_after_a_struct_declaration_is_rejected() {
     let text = rejected_in_the_program_and_in_a_module(
         Code::StructAlign,
-        "S :: struct #align 64 { v: s64; }
+        "S :: struct { v: s64; } #align 64;
         main :: () { s: S; }",
-        "S :: struct #align 64 { v: s64; }
+        "S :: struct { v: s64; } #align 64;
         go :: () { s: S; }",
     );
 
     assert!(
-        text.contains("`#align` is not a directive of a struct as a whole"),
+        text.contains("`#align` after a struct declaration aligns nothing"),
         "{text}"
     );
-    assert!(text.contains("member: T #align N;"), "{text}");
+    assert!(text.contains("struct #align N"), "{text}");
     let found = rejections(
-        "S :: struct { v: s64 #align 64; }
+        "S :: struct #align 64 { v: s64 #align 64; }
         T :: struct { u: union { a: [8] u8; b: u32; } #align 1; w: u32; }
         main :: () { s: S; t: T; }",
         &[],
@@ -438,15 +438,6 @@ fn align_on_a_whole_struct_is_rejected() {
     );
 
     assert!(found.is_empty(), "{found:?}");
-    // A constant has no storage to align.
-    let text = the_error(
-        "S :: struct { v: s64; } #align 64;
-        main :: () { s: S; }",
-        &[],
-        Code::StructAlign,
-    );
-
-    assert!(text.contains("`#align` is not a directive"), "{text}");
 }
 
 #[test]
@@ -494,7 +485,7 @@ fn a_struct_literal_for_a_dynamic_array_is_rejected() {
 }
 
 /// `#target_features` is an extension the standard library's own dispatch relies on: a warning in
-/// the program's files, silent in libraries.
+/// the program's files, silent in libraries, imported or loaded.
 #[test]
 fn target_features_warns_in_the_program_only() {
     let source = "f :: () -> s64 #target_features \"avx2\" { return 1; }";
@@ -528,6 +519,23 @@ fn target_features_warns_in_the_program_only() {
             .warnings
             .iter()
             .all(|w| w.code != Code::TargetFeatures)
+    );
+
+    // `#load` puts a library file's declarations in the program's module.
+    let (result, compiler) = compile(
+        "#load \"/modules/Lib/module.jai\";\nmain :: () { f(); }",
+        &[("Lib", source)],
+    );
+
+    result.expect("the loaded library file compiles");
+    assert!(
+        compiler
+            .diag
+            .warnings
+            .iter()
+            .all(|w| w.code != Code::TargetFeatures),
+        "{:?}",
+        compiler.diag.warnings
     );
 }
 
@@ -786,6 +794,8 @@ fn a_positional_literal_that_leaves_defaults_is_rejected() {
         "{text}"
     );
     assert!(text.contains("name the members you set"), "{text}");
+    // Piped output shows no caret labels, so the help has to say which members are missing.
+    assert!(text.contains("give `c` a value too"), "{text}");
 
     for source in [
         "L :: struct { a: s32; b: s32; c: u32 = 7; }

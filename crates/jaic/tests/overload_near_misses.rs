@@ -10,7 +10,7 @@ fn rendered(source: &str) -> (Diagnostic, String) {
     let Err(d) = result else {
         panic!("expected an error in:\n{source}");
     };
-    let text = d.render(&compiler.src.sources);
+    let text = compiler.render(&d);
 
     (*d, text)
 }
@@ -105,7 +105,7 @@ main :: () { m(width = 1, depth = 2); }",
 }
 
 #[test]
-fn overloads_with_no_near_miss_get_no_note() {
+fn overloads_with_no_near_miss_list_the_first_three_candidates() {
     let (d, text) = rendered(
         "n :: (s: string) {}
 n :: (b: bool, c: bool, e: bool) {}
@@ -113,7 +113,17 @@ main :: () { n(1.5); }",
     );
 
     assert!(d.message.ends_with("among 2 overloads"), "{text}");
-    assert!(notes(&d).is_empty(), "{text}");
+    assert_eq!(notes(&d), ["a candidate is declared here"; 2], "{text}");
+
+    let (d, text) = rendered(
+        "n :: (s: string) {}
+n :: (b: bool, c: bool, d: bool, e: bool) {}
+n :: (s: string, t: string, u: string) {}
+n :: (b: bool, c: bool, e: bool) {}
+main :: () { n(1.5); }",
+    );
+
+    assert_eq!(d.notes.len(), 3, "{text}");
 }
 
 #[test]
@@ -201,4 +211,21 @@ main :: () { v: [] s64; p(*v, 4); }",
             .any(|n| n.starts_with("array kind mismatch with")),
         "{text}"
     );
+}
+
+#[test]
+fn comparing_structs_with_unrelated_overloads_in_scope_keeps_the_help() {
+    for op in ["==", "!="] {
+        let (_, text) = rendered(&format!(
+            "Move :: struct {{ a, b: u8; }}
+Other :: struct {{ n: s64; }}
+operator == :: (a: Other, b: Other) -> bool {{ return a.n == b.n; }}
+main :: () {{ x, y: Move; if x {op} y {{ }} }}"
+        ));
+
+        assert!(
+            text.contains("compare its members, or declare `operator ==` for the struct"),
+            "{op}: {text}"
+        );
+    }
 }

@@ -5,12 +5,18 @@ use std::sync::Arc;
 
 use jaic::ide::{IdeFacts, IdeRoot};
 use jaic::interp::{SandboxHost, SharedHost};
-use jaic::sema::{Compiler, NativeFs, Options, ProgramSource};
+use jaic::ir::{Callee, Inst};
+use jaic::sema::{Compiler, DeadCode, NativeFs, Options, ProgramSource, VirtualFs};
 use jaic::shared::Shared;
+use jaic::target::TargetOs;
 
 /// How many times bodies were lowered for `source`, and the first error it gave.
 fn attempts(source: &str) -> (u64, Option<String>) {
-    let (count, _, error) = measure(source);
+    attempts_for(Options::host().os, source)
+}
+
+fn attempts_for(os: TargetOs, source: &str) -> (u64, Option<String>) {
+    let (count, _, error) = measure_for(os, source);
 
     (count, error)
 }
@@ -18,11 +24,16 @@ fn attempts(source: &str) -> (u64, Option<String>) {
 /// How many times bodies were lowered, how many procedures the program ended with (not those
 /// discarded), and the first error.
 fn measure(source: &str) -> (u64, usize, Option<String>) {
+    measure_for(Options::host().os, source)
+}
+
+fn measure_for(os: TargetOs, source: &str) -> (u64, usize, Option<String>) {
     let stdlib = test_support::repo::stdlib();
     let mut options = Options::host();
 
     options.import_paths = vec![stdlib.clone()];
     options.set_stdlib(&NativeFs, &stdlib);
+    options.os = os;
 
     let mut compiler = Compiler::new(options, Arc::new(NativeFs));
     let result = compiler.compile_sources(&[ProgramSource::String(source.into())]);
@@ -36,20 +47,24 @@ fn measure(source: &str) -> (u64, usize, Option<String>) {
 
 #[test]
 fn a_body_with_an_error_is_lowered_once() {
-    let program = |expr: &str| {
-        format!(
-            "broken :: () {{ x := {expr}; }}\n\
-             other :: () {{ y := 1; }}\n\
-             main :: () {{ broken(); other(); }}"
-        )
-    };
-    let (fixed, none) = attempts(&program("2"));
-    let (failing, error) = attempts(&program("nothing_declares_this"));
+    // Windows' modules finish expanding pending items while `other` is lowered, which declares
+    // nothing `broken` could be waiting for.
+    for os in [Options::host().os, TargetOs::Windows] {
+        let program = |expr: &str| {
+            format!(
+                "broken :: () {{ x := {expr}; }}\n\
+                 other :: () {{ y := 1; }}\n\
+                 main :: () {{ broken(); other(); }}"
+            )
+        };
+        let (fixed, none) = attempts_for(os, &program("2"));
+        let (failing, error) = attempts_for(os, &program("nothing_declares_this"));
 
-    assert!(none.is_none());
-    assert!(error.expect("an error").contains("nothing_declares_this"));
-    // The error is final: `broken` is not tried again because `other` was lowered.
-    assert_eq!(failing, fixed);
+        assert!(none.is_none());
+        assert!(error.expect("an error").contains("nothing_declares_this"));
+        // The error is final: `broken` is not tried again because `other` was lowered.
+        assert_eq!(failing, fixed, "{os:?}");
+    }
 }
 
 /// What the bodies of a `chain` hold besides the names they need.
@@ -238,6 +253,171 @@ fn a_retried_body_does_not_leave_an_instance_for_each_attempt_at_its_local_type(
             "{count}: instances of a generic procedure after waiting and retrying"
         );
     }
+}
+
+/// Compiles `main`, whose first attempt runs `fill` and then misses a name that a later body declares,
+/// and lists the uses of a procedure without a body.
+fn uses_without_a_body(fill: &str) -> Vec<String> {
+    let program = |declared: &str, inserted: &str| {
+        format!(
+            "anchor :: 0;\n{declared}\n\
+             waits :: () {{ N :: #run fill(); n := N + fill(); y := late; }}\n\
+             provide :: () {{ declare(); }}\n\
+             declare :: () #expand {{ #insert,scope(#scope_ident(anchor)) #code {inserted} }}\n\
+             fill :: (off := false) -> int {{ {fill} }}\n\
+             bump :: (off: bool) #expand {{ Inner :: struct {{ count: int; }} i: Inner; if off grow(*i); }}\n\
+             grow :: (h: *$H) {{ h.count += 1; }}\n\
+             Holder :: struct (T: Type) {{ count: T; }}\n\
+             main :: () {{ waits(); provide(); }}"
+        )
+    };
+    let compile = |source: String| {
+        let mut compiler = test_support::compiler::bare_compiler();
+
+        compiler
+            .compile_sources(&[ProgramSource::String(source)])
+            .expect("the program compiles");
+        compiler
+    };
+    let compiler = compile(program("", "late :: 1;"));
+    let at_once = compile(program("late :: 1;", "unused :: 1;"));
+
+    let funcs = &compiler.out.program.funcs;
+    let mut missing = Vec::new();
+
+    for func in funcs.iter().flatten() {
+        for inst in func.blocks.iter().flat_map(|block| &block.insts) {
+            let used = match inst {
+                Inst::Call(call) => match call.callee {
+                    Callee::Func(callee) => callee,
+                    _ => continue,
+                },
+                Inst::FuncAddr {
+                    func, ..
+                } => *func,
+                _ => continue,
+            };
+
+            if funcs[used.0 as usize].is_none() {
+                missing.push(format!("{} uses {used:?}", func.name));
+            }
+        }
+    }
+
+    // Every body is compiled as often as when nothing waits, and the one that waited once more.
+    assert!(
+        !missing.is_empty() || compiler.pr.body_attempts > at_once.pr.body_attempts,
+        "no attempt failed"
+    );
+
+    missing
+}
+
+/// Whatever a failed attempt compiled on the way and finished stays whole. The run does not reach the
+/// calls, so their procedures are still to be compiled when the attempt fails.
+#[test]
+fn a_body_finished_during_a_failed_attempt_keeps_the_procedures_it_uses() {
+    let mut broken = Vec::new();
+
+    for fill in [
+        // Generic, for an instance of a struct of the file that nothing used before the attempt.
+        "h: Holder(int); if off grow(*h); return h.count;",
+        // Generic, for a type of the finished body itself, and of a macro it expands.
+        "Own :: struct { count: int; } o: Own; if off grow(*o); return o.count;",
+        "bump(off); return 1;",
+        // Written in the finished body.
+        "nested :: (a: int) -> int { return a + 1; } return ifx off then nested(1) else 1;",
+        "twice := (a: int) -> int { return a * 2; }; return ifx off then twice(2) else 2;",
+    ] {
+        let missing = uses_without_a_body(fill);
+
+        if !missing.is_empty() {
+            broken.push((fill, missing));
+        }
+    }
+
+    assert!(broken.is_empty(), "{broken:#?}");
+}
+
+/// The error of a program whose body `waits` holds `body`, and then misses a name that a later body
+/// declares when `failing`. `rest` is written after it; the module `Part` has an error in a
+/// constant nothing uses.
+fn error_after_an_attempt(body: &str, rest: &str, failing: bool) -> Option<String> {
+    let mut files = VirtualFs::default();
+
+    files.insert(
+        "/modules/Part.jai",
+        b"part :: () -> int { return 1; }\nUNUSED :: nothing_declares_this;\n".as_slice(),
+    );
+
+    let mut options = Options::host();
+
+    options.runtime_support = false;
+    options.import_paths = vec!["/modules".into()];
+    options.dead_code = DeadCode::None;
+
+    let late = if failing {
+        "y := late;"
+    } else {
+        ""
+    };
+    let source = format!(
+        "anchor :: 0;\n\
+         waits :: () {{ {body} {late} }}\n\
+         provide :: () {{ declare(); }}\n\
+         declare :: () #expand {{ #insert,scope(#scope_ident(anchor)) #code late :: 1; }}\n\
+         {rest}\n\
+         main :: () {{ waits(); provide(); }}"
+    );
+    let mut compiler = Compiler::new(options, Arc::new(files));
+
+    compiler
+        .compile_sources(&[ProgramSource::String(source)])
+        .err()
+        .map(|error| error.message.clone())
+}
+
+/// An error in unused code is reported whether or not a body that failed and was tried again was the
+/// first to use what is around it.
+#[test]
+fn a_failed_attempt_hides_no_error_in_unused_code_it_was_the_first_to_reach() {
+    let mut hidden = Vec::new();
+
+    for (body, rest) in [
+        // A file.
+        (
+            "#if size_of(int) == 8 { #import \"Part\"; } n := part();",
+            "",
+        ),
+        // A struct of a file, and an instance of one.
+        (
+            "b: Box; b.count = 1;",
+            "Box :: struct { UNUSED :: nothing_declares_this; count: int; }",
+        ),
+        (
+            "b: Box(int);",
+            "Box :: struct (T: Type) { UNUSED :: nothing_declares_this; count: T; }",
+        ),
+        // A constant and a procedure in a body that a run finished.
+        (
+            "x: [#run fill()] int;",
+            "fill :: () -> int { UNUSED :: nothing_declares_this; return 1; }",
+        ),
+        (
+            "x: [#run fill()] int;",
+            "fill :: () -> int { unused :: () { x := nothing_declares_this; } return 1; }",
+        ),
+    ] {
+        let expected = error_after_an_attempt(body, rest, false);
+
+        assert!(expected.is_some(), "{body} {rest}: no error to hide");
+
+        if error_after_an_attempt(body, rest, true) != expected {
+            hidden.push((body, rest));
+        }
+    }
+
+    assert!(hidden.is_empty(), "{hidden:#?}");
 }
 
 /// Bodies waiting for `LATE`, each declaring a struct of its own to fill a `Box` with.

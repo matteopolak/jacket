@@ -177,7 +177,7 @@ fn numeric_constants_fold_to_the_target_type() {
             .replace("== 0.1", "== cast(float32) 0.1")
             .as_str(),
     );
-    holds("a : float64 = 0.1; b := cast(float32) a; #assert(cast(float64) b != a);");
+    holds("a :: 0.1; b := cast(float32) a; #assert(cast(float64) b != a);");
     holds("#assert(cast(float64) cast(float32) 16777217 == 16777216.0);");
     holds("#assert(cast(bool) 5 == true);");
     holds("#assert(cast(bool) 0 == false);");

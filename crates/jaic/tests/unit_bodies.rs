@@ -7,6 +7,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use jaic::sema::FileSystem;
 use jaic::sema::unit_cache::UnitCache;
 use jaic::sema::{Compiler, NativeFs, Options, ProgramSource};
+use jaic::target::TargetOs;
 
 /// The real files, in a library state that the test changes by hand, as an editor's would.
 struct Epoch(AtomicU64);
@@ -141,7 +142,7 @@ fn compile_with(
 }
 
 /// Compiles the program at `entry` with the library at `stdlib`, in the library state `epoch`.
-fn compile_entry(
+pub(crate) fn compile_entry(
     cache: Option<&Arc<UnitCache>>,
     entry: &Path,
     stdlib: &Path,
@@ -156,9 +157,9 @@ fn compile_entry(
 /// What a compile made besides its functions: the libraries it links, sorted, and how many
 /// globals hold the bytes `1, 2, 3`, which the library of the test takes the address of.
 #[derive(Debug, PartialEq, Eq)]
-struct Made {
-    libraries: Vec<String>,
-    address_copies: usize,
+pub(crate) struct Made {
+    pub(crate) libraries: Vec<String>,
+    pub(crate) address_copies: usize,
 }
 
 fn compile_facts(
@@ -188,7 +189,7 @@ fn compile_facts(
     // did not ask for; nothing reaches them, so what a backend is given leaves them out. It also
     // leaves out the code only compile-time code ran (the blocks of `#modify`), which a body
     // kept from an earlier compile does not make again.
-    compiler.fill_unit_cache();
+    compiler.fill_unit_cache(&[]);
     compiler
         .prepare_compiled_output()
         .expect("the output is prepared");
@@ -356,7 +357,7 @@ fn a_program_using_linear_and_simd_lists_the_same_code_from_kept_bodies() {
 }
 
 /// A library with one unit, `Mini`, whose text is `source`, next to the real prelude.
-fn mini_library(root: &Path, source: &str) -> PathBuf {
+pub(crate) fn mini_library(root: &Path, source: &str) -> PathBuf {
     let stdlib = root.join("stdlib");
     let prelude = stdlib.join("prelude");
 
@@ -662,7 +663,7 @@ fn a_second_process_reads_what_the_first_one_kept() {
     let first = open();
     let (cold, cold_uses, _) = compile_facts(Some(&first), &entry, &stdlib, 1, false);
 
-    first.flush_disk(&[]);
+    first.flush_disk();
     assert_eq!(cold_uses.hit, 0);
 
     // A cache with nothing in memory, as another process has.
@@ -1061,7 +1062,7 @@ fn debug_listing(
         .begin_sources(&[ProgramSource::File(entry.to_path_buf())])
         .and_then(|()| compiler.finish_program())
         .expect("the program compiles");
-    compiler.fill_unit_cache();
+    compiler.fill_unit_cache(&[]);
     compiler
         .prepare_compiled_output()
         .expect("the output is prepared");
@@ -1158,5 +1159,78 @@ fn same_listing(a: &[(u64, String)], b: &[(u64, String)]) {
 
     for (x, y) in a.iter().zip(b) {
         assert_eq!(x, y, "function {:x} differs", x.0);
+    }
+}
+
+/// The described globals of `entry` built for `os`, in the order the debug information lists them.
+fn described_globals(cache: Option<&Arc<UnitCache>>, entry: &Path, os: TargetOs) -> Vec<String> {
+    let stdlib = test_support::repo::root().join("stdlib");
+    let mut options = Options {
+        os,
+        debug_info: true,
+        ..Options::host()
+    };
+
+    options.import_paths = vec![stdlib.clone()];
+    options.set_stdlib(&NativeFs, &stdlib);
+    options.unit_cache = cache.cloned();
+
+    let mut compiler = Compiler::new(options, Arc::new(Epoch(AtomicU64::new(1))));
+
+    compiler
+        .begin_sources(&[ProgramSource::File(entry.to_path_buf())])
+        .and_then(|()| compiler.finish_program())
+        .expect("the program compiles");
+    // It lowers more library code, whose globals the program does not have.
+    compiler.fill_unit_cache(&[]);
+    compiler
+        .prepare_compiled_output()
+        .expect("the output is prepared");
+
+    (compiler.out.program.debug_globals.iter())
+        .map(|g| format!("{} at line {}", g.name, g.line))
+        .collect()
+}
+
+#[test]
+fn debug_information_leaves_out_what_only_compile_time_code_uses() {
+    let dir = test_support::TempDir::new("debug-info-dead-globals");
+    let entry = dir.join("main.jai");
+
+    std::fs::write(
+        &entry,
+        "used: int = 1;\nonly_run: int = 2;\nunused: int = 3;\nf :: () -> int { return only_run; }\nN :: #run f();\nmain :: () { used += N; }\n",
+    )
+    .unwrap();
+
+    let described = described_globals(None, &entry, TargetOs::Linux);
+    let has = |line: &str| described.iter().any(|g| g == line);
+
+    assert!(has("used at line 1"), "{described:?}");
+    assert!(!has("only_run at line 2"), "{described:?}");
+    assert!(!has("unused at line 3"), "{described:?}");
+}
+
+/// A body taken from the cache makes the globals it uses at another moment than checking it does,
+/// which must not show in the debug information.
+#[test]
+fn debug_information_lists_globals_alike_from_kept_bodies() {
+    let entry = test_support::repo::root().join("tests/spec/constants.jai");
+
+    for os in [TargetOs::Linux, TargetOs::Windows, TargetOs::MacOS] {
+        let cache = Arc::new(UnitCache::default());
+        let source = described_globals(None, &entry, os);
+
+        // Most of them are the default allocator's, and only an x64 host has the one written in
+        // Jai: elsewhere it is the C library's, so the count differs by host.
+        assert!(source.len() > 1, "{source:?}");
+
+        for _ in 0..3 {
+            assert_eq!(
+                described_globals(Some(&cache), &entry, os),
+                source,
+                "{os:?}"
+            );
+        }
     }
 }

@@ -1,0 +1,7 @@
+---
+source: crates/jaic/tests/diagnostic_messages_syntax.rs
+---
+<added string 1>:1:51: error[parse-expected-token]: expected the replacements of `#insert` before the code, found them after it
+    each :: (body: Code) #expand { for 0..2 { #insert body(break = break); } }
+                                                      ^^^^
+help: write `#insert (break = ...) body;`

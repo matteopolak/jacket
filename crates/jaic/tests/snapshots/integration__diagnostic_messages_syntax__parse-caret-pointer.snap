@@ -1,0 +1,7 @@
+---
+source: crates/jaic/tests/diagnostic_messages_syntax.rs
+---
+<added string 1>:2:10: error[parse-expected-token]: expected expression, found `^`
+    f :: (x: ^Thing) {}
+             ^
+help: a pointer type is written `*Thing`

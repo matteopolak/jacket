@@ -158,6 +158,7 @@ fn a_variable_a_debugger_shows_stays_where_it_is_filled() {
         .unwrap();
 
     func.debug = Some(Box::new(FuncDebug {
+        result: None,
         vars: vec![DebugVar {
             name: "tmp".into(),
             ty: 0,

@@ -36,3 +36,39 @@ fn shift_use_does_not_remove_checked_cast_errors() {
         assert!(error.message.contains(expected), "{rendered}");
     }
 }
+
+#[test]
+fn a_prefix_operator_before_a_cast_applies_to_the_casts_shift() {
+    let mut c = compiler();
+
+    if let Err(error) = c.compile_sources(&[ProgramSource::String(
+        "shifted :: (n: u64) -> u64 { return ~cast(u64) 0 << n; }
+        parenthesized :: (n: u64) -> u64 { return (~cast(u64) 0) << n; }
+        #assert(shifted(3) == 0xffff_ffff_ffff_ffff);
+        #assert(parenthesized(3) == 0xffff_ffff_ffff_fff8);
+        #assert((~cast(u64) 0 << 3) == 0xffff_ffff_ffff_ffff);"
+            .into(),
+    )]) {
+        panic!("{}", error.render(&c.src.sources));
+    }
+}
+
+#[test]
+fn a_cast_modifier_written_in_the_call_form_says_how_to_write_it() {
+    for (modifier, target) in [("trunc", "u8"), ("no_check", "s16")] {
+        let source = format!(
+            "narrow :: (v: u64) -> {target} {{ return cast({target}, {modifier}) (v & 1); }} #run narrow(1);"
+        );
+        let mut c = compiler();
+        let error = c
+            .compile_sources(&[ProgramSource::String(source)])
+            .expect_err("the modifier is not a value");
+        let rendered = error.render(&c.src.sources);
+
+        assert!(
+            rendered.contains(&format!("cast,{modifier}({target}) value")),
+            "{rendered}"
+        );
+        assert!(!rendered.contains("#import"), "{rendered}");
+    }
+}

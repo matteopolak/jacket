@@ -121,7 +121,7 @@ fn readiness_constant_run_effect_is_not_replayed() {
             ),
             (
                 "/lib/Flags/module.jai",
-                "calls:int; ready :: #run compute_ready(); compute_ready :: ()->bool {calls+=1; return true;} called_once :: ()->bool {return calls==1;}",
+                "#no_reset calls:int; ready :: #run compute_ready(); compute_ready :: ()->bool {calls+=1; return true;} called_once :: ()->bool {return calls==1;}",
             ),
         ],
         false,

@@ -1,0 +1,7 @@
+---
+source: crates/jaic/tests/asm_diagnostics.rs
+---
+<added string 1>:1:35: error[asm-target-mismatch]: this `#asm` block is arm64 and the program is built for x86_64-linux (x64)
+    main :: () { x := 1; #asm ARM64 { add x, x, x; } }
+                                      ^^^^^^^^^^^
+help: put it in `#if CPU == .ARM64`, with a plain path in the `else`

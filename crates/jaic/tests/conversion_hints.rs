@@ -268,8 +268,8 @@ fn a_value_returned_from_a_macro_without_results_is_dropped() {
     );
     let d = error_of(&source);
 
-    assert_eq!(d.message, "too many return values (procedure returns 0)");
-    assert_eq!(d.help, ["the procedure returns nothing"]);
+    assert_eq!(d.message, "too many return values (macro returns 0)");
+    assert_eq!(d.help, ["the macro returns nothing"]);
     assert_eq!(d.suggestions()[0].title, "return without a value");
     let fixed = applied(&source, &d, 0);
 
@@ -503,4 +503,21 @@ fn a_parenthesised_expression_keeps_its_parentheses() {
         "convert with `cast(s32)` if every value fits",
         "c: s32 = cast(s32) (a + 1);",
     );
+}
+
+#[test]
+fn a_chained_assignment_lists_its_variables() {
+    let message = "an assignment has no value";
+
+    fixes_to(
+        "c, d: s64; a = c = d = 12;",
+        message,
+        "to give them all the same value, write `a, c, d = 12;`",
+        "c, d: s64; a, c, d = 12;",
+    );
+    // A compound assignment in the chain changes one variable, so no list says the same.
+    let d = error_of(&program("c: s64; a = c += 12;"));
+
+    assert!(d.message.starts_with(message), "{}", d.message);
+    assert!(d.suggestions().is_empty());
 }

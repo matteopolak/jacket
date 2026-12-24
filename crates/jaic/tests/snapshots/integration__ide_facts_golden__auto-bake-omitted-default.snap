@@ -234,6 +234,26 @@ tests/compiler/regressions/auto-bake-omitted-default.jai:421..424 tests/compiler
 tests/compiler/regressions/auto-bake-omitted-default.jai:597..601 tests/compiler/regressions/auto-bake-omitted-default.jai:248..252
 tests/compiler/regressions/auto-bake-omitted-default.jai:659..662 tests/compiler/regressions/auto-bake-omitted-default.jai:202..205
 tests/compiler/regressions/auto-bake-omitted-default.jai:714..717 tests/compiler/regressions/auto-bake-omitted-default.jai:202..205
+## operator_homes (0)
+## passed (13)
+tests/compiler/regressions/auto-bake-omitted-default.jai:521..542 ["arg"]
+tests/compiler/regressions/auto-bake-omitted-default.jai:528..536 ["p"]
+tests/compiler/regressions/auto-bake-omitted-default.jai:548..575 ["arg"]
+tests/compiler/regressions/auto-bake-omitted-default.jai:555..569 ["p", "must"]
+tests/compiler/regressions/auto-bake-omitted-default.jai:581..616 ["arg"]
+tests/compiler/regressions/auto-bake-omitted-default.jai:588..610 ["p", "must"]
+tests/compiler/regressions/auto-bake-omitted-default.jai:623..644 ["arg"]
+tests/compiler/regressions/auto-bake-omitted-default.jai:630..638 ["p"]
+tests/compiler/regressions/auto-bake-omitted-default.jai:650..669 ["arg"]
+tests/compiler/regressions/auto-bake-omitted-default.jai:675..699 ["arg"]
+tests/compiler/regressions/auto-bake-omitted-default.jai:682..693 ["p", "by"]
+tests/compiler/regressions/auto-bake-omitted-default.jai:705..724 ["arg"]
+tests/compiler/regressions/auto-bake-omitted-default.jai:730..743 ["format_string"]
+## failed_locals (0)
+## inferred_expected (0)
+## enum_decls (0)
+## filter_targets (0)
+## missing_modules (0)
 ## refused (0)
 ## receiver_sets (4)
 tests/compiler/regressions/auto-bake-omitted-default.jai:387..390 [Value(T(*Parser)), Value(T(*T))]

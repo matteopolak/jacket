@@ -244,7 +244,7 @@ fn modules_discovered_by_a_late_contract_keep_their_top_level_errors() {
 #[test]
 fn late_module_runs_execute_once_and_repeated_settlement_is_idempotent() {
     let module = INTERFACE.replace("= Fallback)", "= Dep.Hooks)") + " Dep :: #import \"Dep\";";
-    let dependency = "counter:s64; #run {counter+=1;} #assert counter==1; Hooks :: struct { run :: (value:s64)->s64 {return value;} }";
+    let dependency = "#no_reset counter:s64; #run {counter+=1;} #assert counter==1; Hooks :: struct { run :: (value:s64)->s64 {return value;} }";
     let (mut compiler, result) = compile_with_dependency(
         &module,
         "main :: () { M :: #import \"Choice\"; value: M.Number; }",

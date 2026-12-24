@@ -3,8 +3,8 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use jaic::sema::{Compiler, NativeFs, Options, ProgramSource, VirtualFs};
+use jaic::source::SourceMap;
 use test_support::compiler::compile_rendered;
-
 
 #[test]
 fn exact_human_declaration_insertion_is_visible_to_the_following_statement() {
@@ -437,14 +437,14 @@ fn code_export_and_text_parse_preserve_payload_shape_without_source_heuristics()
         let StmtKind::Decl(decl) = &file.stmts[0].kind else {
             panic!("{text}: not a declaration");
         };
-        let Some(ExprKind::Code(body)) = decl.value.get().map(|value| &value.kind) else {
+        let Some(ExprKind::Code(body, _)) = decl.value.get().map(|value| &value.kind) else {
             panic!("{text}: not a code literal");
         };
 
         assert_eq!(matches!(&**body, CodeBody::Stmt(_)), statement);
         let mut records = Records::default();
         // An unavailable/replaced source spelling cannot change AST lexical shape.
-        let (root, _) = export_code(&mut records, body);
+        let (root, _) = export_code(&mut records, body, &SourceMap::default());
 
         assert_eq!(
             records.get(root).unwrap().tag,

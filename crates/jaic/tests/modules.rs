@@ -1110,7 +1110,7 @@ fn context_layout(c: &Compiler) -> Vec<(String, u64)> {
 
     info.fields
         .iter()
-        .map(|f| (f.name.map(|n| n.to_string()).unwrap_or_default(), f.offset))
+        .map(|f| (f.name.map_or_default(|n| n.to_string()), f.offset))
         .collect()
 }
 

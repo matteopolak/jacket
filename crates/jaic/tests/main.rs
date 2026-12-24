@@ -10,6 +10,8 @@ mod aggregate_dependencies;
 mod ambiguous_imported_types;
 #[path = "asm_diagnostics.rs"]
 mod asm_diagnostics;
+#[path = "asm_syscall_sandbox.rs"]
+mod asm_syscall_sandbox;
 #[path = "assignment_count.rs"]
 mod assignment_count;
 #[path = "atomic_permissions.rs"]
@@ -18,10 +20,14 @@ mod atomic_permissions;
 mod atomics;
 #[path = "bake_overloads.rs"]
 mod bake_overloads;
+#[path = "bake_partial.rs"]
+mod bake_partial;
 #[path = "black_box.rs"]
 mod black_box;
 #[path = "body_waits.rs"]
 mod body_waits;
+#[path = "broken_signature_arguments.rs"]
+mod broken_signature_arguments;
 #[path = "call_declaration_hints.rs"]
 mod call_declaration_hints;
 #[path = "call_diagnostic_codes.rs"]
@@ -66,6 +72,8 @@ mod debug_type_names;
 mod debug_types_of_unlaid_structs;
 #[path = "declaration_edits.rs"]
 mod declaration_edits;
+#[path = "declaration_notes.rs"]
+mod declaration_notes;
 #[path = "default_type.rs"]
 mod default_type;
 #[path = "deprecations.rs"]
@@ -100,6 +108,8 @@ mod generic_pointers;
 mod getrect_clipboard_dependency;
 #[path = "hex_float_literals.rs"]
 mod hex_float_literals;
+#[path = "high_bit_constants.rs"]
+mod high_bit_constants;
 #[path = "host_long_double.rs"]
 mod host_long_double;
 #[path = "host_runs.rs"]
@@ -118,6 +128,8 @@ mod ide_entry;
 mod ide_facts_golden;
 #[path = "ide_failed_resolution.rs"]
 mod ide_failed_resolution;
+#[path = "ide_kept_source.rs"]
+mod ide_kept_source;
 #[path = "ide_layout.rs"]
 mod ide_layout;
 #[path = "ide_lifetimes.rs"]
@@ -128,6 +140,8 @@ mod ide_local_scopes;
 mod ide_operator_member_references;
 #[path = "ide_operator_operands.rs"]
 mod ide_operator_operands;
+#[path = "ide_retried_body.rs"]
+mod ide_retried_body;
 #[path = "ide_span_index.rs"]
 mod ide_span_index;
 #[path = "ifx_callable_headers.rs"]
@@ -158,6 +172,8 @@ mod interp_inline;
 mod interp_lanes;
 #[path = "interp_native_frame.rs"]
 mod interp_native_frame;
+#[path = "interp_shared_registers.rs"]
+mod interp_shared_registers;
 #[path = "interp_stack_trace.rs"]
 mod interp_stack_trace;
 #[path = "interpolates.rs"]
@@ -170,6 +186,8 @@ mod ir_sink;
 mod keyword_declarations;
 #[path = "lang_items.rs"]
 mod lang_items;
+#[path = "large_overload_sets.rs"]
+mod large_overload_sets;
 #[path = "layout.rs"]
 mod layout;
 #[path = "lexer_target_tags.rs"]
@@ -180,6 +198,8 @@ mod lexicon_json;
 mod libc_stand_in_bounds;
 #[path = "library_bodies.rs"]
 mod library_bodies;
+#[path = "library_layout_asserts.rs"]
+mod library_layout_asserts;
 #[path = "library_phases.rs"]
 mod library_phases;
 #[path = "literals.rs"]
@@ -196,8 +216,18 @@ mod meaning_gate;
 mod meaning_variants;
 #[path = "meta_op_names.rs"]
 mod meta_op_names;
+#[path = "metaprogram_reports.rs"]
+mod metaprogram_reports;
 #[path = "mixed_comparisons.rs"]
 mod mixed_comparisons;
+#[path = "modify_answers.rs"]
+mod modify_answers;
+#[path = "module_parameter_defaults.rs"]
+mod module_parameter_defaults;
+#[path = "module_parameter_enums.rs"]
+mod module_parameter_enums;
+#[path = "module_private_names.rs"]
+mod module_private_names;
 #[path = "module_this.rs"]
 mod module_this;
 #[path = "module_written_defaults.rs"]
@@ -244,6 +274,8 @@ mod overload_literal_fit;
 mod overload_near_misses;
 #[path = "parser_hints.rs"]
 mod parser_hints;
+#[path = "pending_expansion.rs"]
+mod pending_expansion;
 #[path = "placed_literal_members.rs"]
 mod placed_literal_members;
 #[path = "placeholder_dependencies.rs"]
@@ -256,6 +288,8 @@ mod poly_body_note;
 mod poly_default_check;
 #[path = "poly_inference_errors.rs"]
 mod poly_inference_errors;
+#[path = "poly_proc_type_struct_argument.rs"]
+mod poly_proc_type_struct_argument;
 #[path = "poly_tracking.rs"]
 mod poly_tracking;
 #[path = "polymorph_hints.rs"]
@@ -276,6 +310,8 @@ mod pthread_names;
 mod raw_pointers;
 #[path = "readiness_preservation.rs"]
 mod readiness_preservation;
+#[path = "recursive_code.rs"]
+mod recursive_code;
 #[path = "recursive_variadic_struct.rs"]
 mod recursive_variadic_struct;
 #[path = "reflection.rs"]
@@ -284,6 +320,8 @@ mod reflection;
 mod rejected_constructs;
 #[path = "rejected_forms.rs"]
 mod rejected_forms;
+#[path = "return_in_defer.rs"]
+mod return_in_defer;
 #[path = "run_result_constants.rs"]
 mod run_result_constants;
 #[path = "runtime_config.rs"]
@@ -338,6 +376,8 @@ mod unsigned_negation;
 mod unused_struct_defaults;
 #[path = "using_clash_spans.rs"]
 mod using_clash_spans;
+#[path = "using_needs_members.rs"]
+mod using_needs_members;
 #[path = "using_parameter_writes.rs"]
 mod using_parameter_writes;
 #[path = "using_redeclaration.rs"]
@@ -368,6 +408,8 @@ fn every_test_file_is_built() {
 mod ir_codec;
 #[path = "negated_literals.rs"]
 mod negated_literals;
+#[path = "number_tables.rs"]
+mod number_tables;
 #[path = "table_memory.rs"]
 mod table_memory;
 #[path = "unit_bodies.rs"]
@@ -383,3 +425,5 @@ mod unit_roundtrip;
 
 #[path = "unit_gaps.rs"]
 mod unit_gaps;
+#[path = "unit_runs.rs"]
+mod unit_runs;

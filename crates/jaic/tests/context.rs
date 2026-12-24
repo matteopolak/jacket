@@ -62,17 +62,17 @@ fn nested_caller_contexts_restore_in_lexical_order() {
 #[test]
 fn defers_run_in_pushed_context_before_its_pop() {
     check(
-        "observed: int; test :: () -> bool { context.marker = 55; { push_copy(); defer observed = context.marker; context.marker = 91; } return observed == 91 && context.marker == 55; } #assert(test());",
+        "#no_reset observed: int; test :: () -> bool { context.marker = 55; { push_copy(); defer observed = context.marker; context.marker = 91; } return observed == 91 && context.marker == 55; } #assert(test());",
     );
     check(
-        "observed: int; test :: () -> bool { context.marker = 55; { push_context,defer_pop; defer observed = context.marker; context.marker = 91; } return observed == 91 && context.marker == 55; } #assert(test());",
+        "#no_reset observed: int; test :: () -> bool { context.marker = 55; { push_context,defer_pop; defer observed = context.marker; context.marker = 91; } return observed == 91 && context.marker == 55; } #assert(test());",
     );
 }
 
 #[test]
 fn return_and_loop_control_restore_context_before_outer_defers() {
     check(
-        "observed: int; test :: () -> int { context.marker = 55; defer observed = context.marker; { push_copy(); context.marker = 91; return context.marker; } } #assert(test() == 91); #assert(observed == 55);",
+        "#no_reset observed: int; test :: () -> int { context.marker = 55; defer observed = context.marker; { push_copy(); context.marker = 91; return context.marker; } } #assert(test() == 91); #assert(observed == 55);",
     );
     check(
         "test :: () -> bool { context.marker = 55; for i: 0..3 { if context.marker != 55 return false; push_copy(); context.marker = 91; if i < 2 continue; break; } return context.marker == 55; } #assert(test());",
@@ -92,21 +92,21 @@ fn caller_owned_cleanup_survives_nested_macro_blocks() {
         "nested_push :: () #expand { { copied := context; `push_context,defer_pop copied; } } test :: () -> bool { context.marker = 55; { nested_push(); context.marker = 91; } return context.marker == 55; } #assert(test());",
     );
     check(
-        "observed: int; install :: () #expand { { `defer observed = context.marker; } } test :: () -> bool { context.marker = 55; { install(); context.marker = 91; if observed != 0 return false; } return observed == 91; } #assert(test());",
+        "#no_reset observed: int; install :: () #expand { `defer observed = context.marker; } test :: () -> bool { context.marker = 55; { install(); context.marker = 91; if observed != 0 return false; } return observed == 91; } #assert(test());",
     );
 }
 
 #[test]
 fn conditional_macro_cleanup_only_runs_when_registered() {
     check(
-        "conditional :: (enabled: bool) #expand { if enabled { copied := context; `push_context,defer_pop copied; `defer observed += context.marker; } } observed: int; test :: (enabled: bool) -> bool { context.marker = 55; { conditional(enabled); context.marker = 91; } return context.marker == (ifx enabled then 55 else 91); } #assert(test(false)); #assert(observed == 0); #assert(test(true)); #assert(observed == 91);",
+        "#no_reset observed: int; conditional :: (enabled: bool) #expand { if enabled { copied := context; `push_context,defer_pop copied; } `defer if enabled observed += context.marker; } test :: (enabled: bool) -> bool { context.marker = 55; { conditional(enabled); context.marker = 91; } return context.marker == (ifx enabled then 55 else 91); } #assert(test(false)); #assert(observed == 0); #assert(test(true)); #assert(observed == 91);",
     );
 }
 
 #[test]
 fn explicit_context_blocks_restore_before_outer_exit_cleanup() {
     check(
-        "observed: int; test :: () -> int { context.marker = 55; defer observed = context.marker; push_context { context.marker = 91; return context.marker; } } #assert(test() == 91); #assert(observed == 55);",
+        "#no_reset observed: int; test :: () -> int { context.marker = 55; defer observed = context.marker; push_context { context.marker = 91; return context.marker; } } #assert(test() == 91); #assert(observed == 55);",
     );
 }
 

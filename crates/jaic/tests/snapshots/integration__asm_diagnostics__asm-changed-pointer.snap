@@ -1,0 +1,7 @@
+---
+source: crates/jaic/tests/asm_diagnostics.rs
+---
+<added string 1>:1:82: error[asm-operand-changed]: this operand is computed before the `#asm` block, from a variable the block has already changed
+    main :: () { s: struct { x: s64; }; p := *s; y := 0; #asm { add.q p, 8; mov.q y, p.x; } }
+                                                                                     ^^^
+help: compute the address or value first, or split the block at this line

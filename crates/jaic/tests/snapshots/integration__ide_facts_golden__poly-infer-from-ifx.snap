@@ -285,6 +285,24 @@ E(y@tests/compiler/regressions/poly-infer-from-ifx.jai:223)
 ## instances (0)
 ## fields (0)
 ## member_uses (0)
+## operator_homes (0)
+## passed (11)
+tests/compiler/regressions/poly-infer-from-ifx.jai:1036..1049 ["format_string"]
+tests/compiler/regressions/poly-infer-from-ifx.jai:263..297 ["a", "b"]
+tests/compiler/regressions/poly-infer-from-ifx.jai:304..342 ["arg"]
+tests/compiler/regressions/poly-infer-from-ifx.jai:420..456 ["a", "b"]
+tests/compiler/regressions/poly-infer-from-ifx.jai:463..499 ["arg"]
+tests/compiler/regressions/poly-infer-from-ifx.jai:594..628 ["a", "b"]
+tests/compiler/regressions/poly-infer-from-ifx.jai:635..671 ["arg"]
+tests/compiler/regressions/poly-infer-from-ifx.jai:704..738 ["a", "b"]
+tests/compiler/regressions/poly-infer-from-ifx.jai:745..784 ["arg"]
+tests/compiler/regressions/poly-infer-from-ifx.jai:894..986 ["a", "b"]
+tests/compiler/regressions/poly-infer-from-ifx.jai:993..1030 ["arg"]
+## failed_locals (0)
+## inferred_expected (0)
+## enum_decls (0)
+## filter_targets (0)
+## missing_modules (0)
 ## refused (0)
 ## receiver_sets (0)
 ## callees (11)

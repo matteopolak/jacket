@@ -85,6 +85,7 @@ impl Program {
                 removed: None,
                 added: Some((stmt, ast::ScopeKind::Export)),
                 shares_place: false,
+                after: None,
             }])
             .unwrap()
     }
@@ -169,6 +170,7 @@ fn removing_a_declaration_checks_its_dependents() {
             removed: Some(removed),
             added: None,
             shares_place: false,
+            after: None,
         }])
         .unwrap();
 
@@ -191,6 +193,7 @@ fn replacing_a_declaration_checks_its_dependents_against_the_new_one() {
             removed: Some(removed),
             added: Some((stmt, ast::ScopeKind::Export)),
             shares_place: false,
+            after: None,
         }])
         .unwrap();
 
@@ -208,6 +211,7 @@ fn an_edit_that_is_not_a_declaration_or_names_nothing_is_refused() {
         removed: None,
         added: Some((stmt, ast::ScopeKind::Export)),
         shares_place: false,
+        after: None,
     }]);
 
     assert_eq!(refused.err(), Some(DeclarationRefused::NotADeclaration));
@@ -222,6 +226,7 @@ fn an_edit_that_is_not_a_declaration_or_names_nothing_is_refused() {
         removed: Some(elsewhere),
         added: None,
         shares_place: false,
+        after: None,
     }]);
 
     assert_eq!(refused.err(), Some(DeclarationRefused::NoSuchDeclaration));
@@ -283,8 +288,18 @@ impl Program {
         text: &str,
         start: &str,
     ) -> Result<DeclarationsEdited, DeclarationRefused> {
+        self.rewrite_as(text, start, start)
+    }
+
+    /// `rewrite` where the new line begins with `now`, not with the old line's `start`.
+    fn rewrite_as(
+        &mut self,
+        text: &str,
+        start: &str,
+        now: &str,
+    ) -> Result<DeclarationsEdited, DeclarationRefused> {
         let span = self.declaration_span(start);
-        let at = text.find(start).unwrap();
+        let at = text.find(now).unwrap();
         let end = at + text[at..].find('\n').unwrap();
         let text: Arc<str> = text.into();
 
@@ -369,4 +384,236 @@ fn a_polymorphic_procedure_that_changes_makes_its_instances_again() {
     let edited = program.rewrite(text, "twice :: ").unwrap();
 
     assert!(!edited.errors.is_empty(), "{:?}", edited.errors);
+}
+
+const KEPT: &str = "\
+LIMIT :: 8;
+clamp :: (n: s64) -> s64 { if n > LIMIT return LIMIT; return n; }
+main :: () { clamp(9); }
+";
+
+/// A declaration pasted after another is what is replaced, written as the whole block the edit
+/// touched: the one before it, which did not change, stays as it is, and so does what was checked
+/// against it.
+#[test]
+fn a_declaration_pasted_after_another_leaves_it_and_its_users_alone() {
+    let mut program = Program::new(KEPT);
+    let kept = program.declaration_span("clamp :: ");
+    let pasted = "twice :: (n: s64) -> s64 { return n * 2; }\n";
+    let main_at = KEPT.find("main :: ").unwrap();
+    let text: Arc<str> = format!("{}{pasted}{}", &KEPT[..main_at], &KEPT[main_at..]).into();
+    let at = KEPT.find("clamp :: ").unwrap();
+    let block = Span {
+        end: kept.end + 1,
+        ..kept
+    };
+    let edited = program
+        .compiler
+        .ide_replace_declarations(&[kept], block, &text, at..main_at + pasted.len())
+        .unwrap();
+
+    assert!(edited.errors.is_empty(), "{:?}", edited.errors);
+    assert_eq!(edited.redeclared, 0);
+    assert!(edited.bodies.is_empty(), "{:?}", edited.bodies);
+
+    // The block it took starts where `clamp` ends.
+    let (placed, range) = edited.placed.unwrap();
+
+    assert_eq!(placed.start, kept.end);
+    assert_eq!(range.start, at + KEPT[at..].find('\n').unwrap());
+    program.proc_named("twice");
+}
+
+/// A declaration taken out of the text is taken out of the compile when nothing uses it; one a
+/// body uses is refused, and the compile is not kept.
+#[test]
+fn a_declaration_taken_out_is_dropped_and_what_uses_it_is_checked_again() {
+    let source = "\
+used :: () -> s64 { return 1; }
+alone :: () -> s64 { return 2; }
+main :: () { used(); }
+";
+    let mut program = Program::new(source);
+    let alone = program.declaration_span("alone :: ");
+    let text: Arc<str> = source
+        .replace("alone :: () -> s64 { return 2; }\n", "")
+        .into();
+    let main_at = text.find("main :: ").unwrap();
+    let block = Span {
+        end: alone.end + 1,
+        ..alone
+    };
+    let edited = program
+        .compiler
+        .ide_replace_declarations(&[alone], block, &text, alone.start as usize..main_at)
+        .unwrap();
+
+    assert!(edited.bodies.is_empty(), "{:?}", edited.bodies);
+
+    let used = program.declaration_span("used :: ");
+    let text: Arc<str> = source
+        .replace("used :: () -> s64 { return 1; }\n", "")
+        .into();
+    let removed = program
+        .compiler
+        .ide_replace_declarations(
+            &[used],
+            Span {
+                end: used.end + 1,
+                ..used
+            },
+            &text,
+            used.start as usize..used.start as usize,
+        )
+        .unwrap();
+
+    assert_eq!(removed.bodies.len(), 1, "main is checked again");
+    assert!(
+        removed.errors.iter().any(|e| e.message.contains("used")),
+        "{:?}",
+        removed.errors
+    );
+}
+
+const SKETCHED: &str = "\
+first :: () -> s64 { return 1; }
+identity :: (x: $T, y: $U) -> T { return x; }
+main :: () { first(); }
+";
+
+/// What the sketches recorded stays what the marks of the record say after a declaration in
+/// front of them is replaced: every one of those references lies in the polymorphic procedure.
+#[test]
+fn the_references_of_a_sketch_stay_marked_when_a_declaration_before_them_is_replaced() {
+    let mut program = Program::new(SKETCHED);
+
+    program.compiler.ide_sketch_polymorphs();
+
+    let first = program.declaration_span("first :: ");
+    let identity = program.declaration_span("identity :: ");
+    let text: Arc<str> = SKETCHED.replace("return 1;", "return 2;").into();
+    let main_at = text.find("identity :: ").unwrap();
+
+    program
+        .compiler
+        .ide_replace_declarations(&[first], first, &text, 0..main_at - 1)
+        .unwrap();
+
+    let facts = program.compiler.ed.facts().unwrap();
+    let run = facts.sketch_runs.first().unwrap();
+    let (from, to) = (run.from.refs, run.to.unwrap().refs);
+
+    assert!(from < to, "the sketch recorded nothing");
+
+    for r in &facts.refs[from..to] {
+        assert!(
+            r.span.file == identity.file
+                && identity.start <= r.span.start
+                && r.span.end <= identity.end,
+            "{:?} lies outside the sketched procedure",
+            r.span
+        );
+    }
+}
+
+#[test]
+fn checking_a_body_again_does_not_grow_the_log_of_outer_names() {
+    let mut program = Program::new(
+        "K :: 7;\nhelper :: () {}\nmain :: () { x := K; helper(); local :: () -> s64 { return K; } }\n\
+         edited :: () { y := K; helper(); }\n",
+    );
+    let after_compile = program.compiler.outer_uses_logged();
+    let id = program.proc_named("edited");
+
+    for version in 0..30 {
+        let body = program.compiler.proc(id).lit.body_span().unwrap();
+        let text = program.compiler.src.sources.get(body.file).text.clone();
+        let edited: Arc<str> = format!(
+            "{}{{ y := K + {version}; helper(); }}{}",
+            &text[..body.start as usize],
+            &text[body.end as usize..]
+        )
+        .into();
+        let start = body.start as usize;
+        let end = start + edited[start..].find('}').unwrap() + 1;
+        let replaced = program
+            .compiler
+            .ide_replace_body(id, &edited, start..end)
+            .unwrap();
+
+        assert!(replaced.errors.is_empty(), "{:?}", replaced.errors);
+        assert_eq!(
+            program.compiler.outer_uses_logged(),
+            after_compile,
+            "edit {version}"
+        );
+    }
+}
+
+const POLYMORPHIC: &str = "\
+Count :: 4;
+Box :: struct (T: Type) { data: [Count] T; }
+main :: () { b: Box(int); b.data[0] = 1; }
+";
+
+/// An edit refused once the compile has changed says so, so the caller drops the compile. Two
+/// procedures that cannot be told apart are found only after the new one is declared.
+#[test]
+fn a_refusal_after_the_edit_was_made_says_the_compile_changed() {
+    let mut program = Program::new(PROGRAM);
+    let text = PROGRAM.replace(
+        "g :: () -> s64 { return 1; }",
+        "f :: (b: s64) -> s64 { return 1; }",
+    );
+    let refused = program.rewrite_as(&text, "g :: ", "f :: (b").err().unwrap();
+
+    assert!(program.compiler.ide_half_edited(), "{refused:?}");
+}
+
+/// A polymorphic struct that comes or goes is refused before the compile takes the new text in.
+#[test]
+fn replacing_a_polymorphic_struct_takes_nothing_in() {
+    let mut program = Program::new(POLYMORPHIC);
+    let text = POLYMORPHIC.replace("data: [Count] T;", "data: [Count] T; n: int;");
+    let sources = program.compiler.src.sources.len();
+    let refused = program.rewrite(&text, "Box :: ").err().unwrap();
+
+    assert_eq!(refused, DeclarationRefused::Type);
+    assert!(!program.compiler.ide_half_edited());
+    assert_eq!(program.compiler.src.sources.len(), sources);
+}
+
+const CLASH: &str = "\
+twice :: (a: s64) {}
+twice :: (a: s64) {}
+g :: () -> s64 { return 1; }
+main :: () { g(); }
+lonely :: () { x: s64 = \"text\"; }
+";
+
+/// Two procedures a check cannot tell apart are reported once, and an edit that touches neither
+/// is taken in all the same: the check went on past them.
+#[test]
+fn an_edit_away_from_clashing_procedures_is_taken_in() {
+    let mut program = Program::new(CLASH);
+    let edited = program.add("unrelated :: () {}\n", "unrelated :: ");
+
+    assert!(edited.bodies.is_empty(), "{:?}", edited.bodies);
+    assert!(edited.errors.is_empty(), "{:?}", edited.errors);
+}
+
+/// An edit of the clashing name itself is for a check of the whole program.
+#[test]
+fn an_edit_of_a_clashing_name_is_refused() {
+    let mut program = Program::new(CLASH);
+    let stmt = program.statement("twice :: (a: float) {}", "twice :: ");
+    let refused = program.compiler.ide_edit_declarations(&[DeclarationEdit {
+        file: program.file,
+        removed: None,
+        added: Some((stmt, ast::ScopeKind::Export)),
+        shares_place: false,
+        after: None,
+    }]);
+
+    assert_eq!(refused.err(), Some(DeclarationRefused::Duplicate));
 }

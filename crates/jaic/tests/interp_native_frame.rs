@@ -44,3 +44,48 @@ main :: () {}
         native_frame::budget()
     );
 }
+
+/// A starts B, which hands control back; then A is freed and B asks for a procedure that nothing
+/// compiled yet, which the compiler makes from the context the chain of switches began in.
+#[test]
+fn a_fiber_outlives_the_one_that_started_it() {
+    let (c, result) = test_support::compiler::compile_with_stdlib(
+        r"
+Fiber :: struct { sp: *void; stack_low: *void; stack_high: *void; stack_dealloc: *void; }
+fiber_init :: (fiber: *Fiber, stack: *void, size: s64, entry: (data: *void) #c_call, data: *void) #intrinsic;
+fiber_switch :: (from: *Fiber, to: *Fiber) #intrinsic;
+fiber_free :: (fiber: *Fiber) #intrinsic;
+
+thread, a, b: Fiber;
+stack_a, stack_b: [65536] u8;
+answer: int;
+
+late :: (x: int) -> int { return x * 2; }
+
+run_a :: (data: *void) #c_call { fiber_switch(*a, *b); }
+run_b :: (data: *void) #c_call {
+    push_context {
+        fiber_switch(*b, *thread);
+        answer = late(21);
+        fiber_switch(*b, *thread);
+    }
+}
+
+go :: () -> int {
+    fiber_init(*a, stack_a.data, stack_a.count, run_a, null);
+    fiber_init(*b, stack_b.data, stack_b.count, run_b, null);
+    fiber_switch(*thread, *a);
+    fiber_free(*a);
+    fiber_switch(*thread, *b);
+    return answer;
+}
+
+#assert #run go() == 42;
+main :: () {}
+",
+    );
+
+    if let Err(error) = result {
+        panic!("{}", error.render(&c.src.sources));
+    }
+}

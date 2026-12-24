@@ -72,7 +72,24 @@ fn run_may_read_and_write_variables() {
 #[test]
 fn the_address_of_a_variable_is_constant() {
     accepts("G := 5; P :: *G; S :: struct { a: int; b: int; } H: S; Q :: *H.b;");
-    rejects("G := 5; A: [2]int; P :: *A[G];", "is a variable");
+    accepts("A: [2]int; p := *A[1]; P :: *A[1];");
+    accepts("S :: struct { a: int; b: [2] int; } N :: 1; H: [3] S; p := *H[N + 1].b[N];");
+    rejects("G := 5; A: [2]int; P :: *A[G];", "`G` is a variable");
+    rejects("G := 1; A: [2]int; p := *A[G];", "`G` is a variable");
+    rejects("V: [] int; p := *V[0];", "`V` is a variable");
+}
+
+#[test]
+fn a_constant_member_reached_through_the_context_is_constant() {
+    let tools = "Tools :: struct { SIZE :: 4; value: int; code :: #code x := 1; } #add_context tools: Tools;";
+
+    accepts(&format!(
+        "{tools} N :: context.tools.SIZE; main :: () {{ #insert context.tools.code; }}"
+    ));
+    rejects(
+        &format!("{tools} n := context.tools.value;"),
+        "`context` is a variable",
+    );
 }
 
 #[test]

@@ -82,7 +82,7 @@ fn gaps_of(stdlib: &Path, name: &str) -> Vec<(String, String)> {
         )];
     }
 
-    compiler.fill_unit_cache();
+    compiler.fill_unit_cache(&[]);
 
     compiler
         .unit_gaps

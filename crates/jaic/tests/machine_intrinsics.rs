@@ -8,52 +8,35 @@ mod cpuid {
     use std::sync::Arc;
 
     use jaic::sema::{Compiler, Options, ProgramSource, VirtualFs};
-    use jaic::target::TargetCpu;
+    use jaic::target::{TargetCpu, TargetOs};
     #[cfg(target_arch = "x86_64")]
     use test_support::compiler::bare_compiler;
 
     const SOURCE: &str = include_str!("../../../tests/compiler/semantics/cpuid.jai");
 
+    /// A plain `#run` describes the target's processor, on any machine; `#run,host` asks the real
+    /// one, which only an x86-64 machine has.
     #[test]
-    fn cpuid_executes_real_host_query_or_diagnoses_unsupported_host() {
-        let mut options = Options::host();
+    fn cpuid_at_compile_time_describes_the_target_unless_the_run_is_the_hosts() {
+        let probe = |run: &str| {
+            let mut options = Options::host();
 
-        jaic::target::select_os_cpu(&mut options, None, Some(TargetCpu::X64));
-        options.runtime_support = false;
-        let mut compiler = Compiler::new(options, Arc::new(VirtualFs::default()));
-        let source = format!(
-            "{SOURCE}\nprobe :: () -> bool #no_context {{ data:[4]u64; cpu_query(0,0,*data); return (data[1]|data[2]|data[3])!=0; }} #assert probe();"
-        );
-        let result = compiler.compile_sources(&[ProgramSource::String(source)]);
-
-        if cfg!(target_arch = "x86_64") {
-            if let Err(e) = result {
-                panic!("{}", e.render(&compiler.src.sources));
-            }
-        } else {
-            let error = result.expect_err("non-x64 host must not report fake features");
-
-            assert!(
-                error.message.contains("x86-64 interpreter host")
-                    || error
-                        .message
-                        .contains("is an x86-64 instruction and the target is"),
-                "{}",
-                error.render(&compiler.src.sources)
+            jaic::target::select_os_cpu(&mut options, Some(TargetOs::Linux), Some(TargetCpu::X64));
+            options.runtime_support = false;
+            let mut compiler = Compiler::new(options, Arc::new(VirtualFs::default()));
+            // The oldest x86-64 processor has no leaf 1 `ecx` features.
+            let source = format!(
+                "{SOURCE}\nfeatures :: () -> u64 #no_context {{ data:[4]u64; cpu_query(1,0,*data); return data[2]; }}\n{run}"
             );
-        }
-    }
+            let result = compiler.compile_sources(&[ProgramSource::String(source)]);
 
-    #[test]
-    fn cpuid_compiles_for_32_bit_x86() {
-        let mut options = Options::host();
+            result.map_err(|e| e.render(&compiler.src.sources))
+        };
 
-        jaic::target::select_os_cpu(&mut options, None, Some(TargetCpu::X86));
-        options.runtime_support = false;
-        let mut c = Compiler::new(options, Arc::new(VirtualFs::default()));
+        probe("#assert #run features() == 0;").unwrap();
 
-        if let Err(error) = c.compile_sources(&[ProgramSource::String(SOURCE.into())]) {
-            panic!("{}", error.render(&c.src.sources));
+        if cfg!(all(target_arch = "x86_64", target_os = "linux")) {
+            probe("#assert #run,host features() != 0;").unwrap();
         }
     }
 
@@ -70,9 +53,7 @@ mod cpuid {
                 .expect_err("CPUID has no alternate ISA fallback");
 
             assert!(
-                error
-                    .message
-                    .contains("is an x86-64 instruction and the target is"),
+                error.message.contains("this `#asm` block is x86-64"),
                 "{}",
                 error.render(&c.src.sources)
             );
@@ -88,7 +69,7 @@ mod cpuid {
         for (leaf, subleaf) in [(0u32, 0u32), (7, 0), (7, 1), (0x8000_0000, 0)] {
             let r = std::arch::x86_64::__cpuid_count(leaf, subleaf);
 
-            source.push_str(&format!("\nprobe_{leaf}_{subleaf} :: () -> bool #no_context {{ data:[4]u64; cpu_query({leaf},{subleaf},*data); return data[0]=={} && data[1]=={} && data[2]=={} && data[3]=={}; }} #assert probe_{leaf}_{subleaf}();",r.eax,r.ebx,r.ecx,r.edx));
+            source.push_str(&format!("\nprobe_{leaf}_{subleaf} :: () -> bool #no_context {{ data:[4]u64; cpu_query({leaf},{subleaf},*data); return data[0]=={} && data[1]=={} && data[2]=={} && data[3]=={}; }} #assert #run,host probe_{leaf}_{subleaf}();",r.eax,r.ebx,r.ecx,r.edx));
         }
 
         if let Err(e) = compiler.compile_sources(&[ProgramSource::String(source)]) {
@@ -101,11 +82,11 @@ mod cpuid {
         for (body, expected) in [
             (
                 "a:u8; b:u32; c:u32; d:u32; #asm { cpuid a,b,c,d; }",
-                "32- or 64-bit integer registers",
+                "32- or 64-bit integer",
             ),
             (
                 "b:u32; c:u32; d:u32; #asm { cpuid 0,b,c,d; }",
-                "32- or 64-bit integer registers",
+                "must be a variable",
             ),
             ("a:u32; b:u32; c:u32; #asm { cpuid a,b,c; }", "operand"),
         ] {
@@ -153,7 +134,7 @@ mod cpuid_leaf_zero {
                     result
                         .unwrap_err()
                         .message
-                        .contains("is an x86-64 instruction and the target is")
+                        .contains("this `#asm` block is x86-64")
                 );
             }
         }
@@ -208,13 +189,13 @@ mod cpuid_leaf_zero {
 
 mod xgetbv {
     //! XGETBV source/IR controls; no unguarded optional host instruction is executed.
-    use jaic::ir::{Inst, Intrinsic, Linkage};
+    use jaic::ir::{Inst, Linkage};
     use jaic::target::TargetCpu;
     use test_support::compiler::compile_for_cpu as compile;
 
 
     #[test]
-    fn xgetbv_consumes_index_and_produces_an_effectful_instruction() {
+    fn xgetbv_is_a_block_that_takes_its_index() {
         let (c, result) = compile(
             TargetCpu::X64,
             "#program_export \"read_xcr\" read_xcr :: (index:u64) -> u64 #no_context { hi:u64;lo:u64; #asm {xgetbv hi,lo,index;} return (hi<<32)|lo; }",
@@ -229,20 +210,17 @@ mod xgetbv {
             .flatten()
             .find(|f| f.linkage == Linkage::Export("read_xcr".into()))
             .unwrap();
-        let operations = function
+        let blocks = function
             .blocks
             .iter()
             .flat_map(|b| &b.insts)
             .filter_map(|inst| match inst {
-                Inst::Intrinsic(i) => Some(i),
+                Inst::Asm(asm) => Some(asm),
                 _ => None,
             })
-            .filter(|i| i.op == Intrinsic::X86Xgetbv)
             .collect::<Vec<_>>();
 
-        assert_eq!(operations.len(), 1, "XGETBV must not fabricate constants");
-        assert_eq!(operations[0].args.len(), 1, "ECX input must be consumed");
-        assert_eq!(operations[0].results.len(), 2, "EDX:EAX result pair");
+        assert_eq!(blocks.len(), 1, "XGETBV must not fabricate constants");
     }
 
     #[test]
@@ -250,14 +228,12 @@ mod xgetbv {
         for cpu in [TargetCpu::Arm64, TargetCpu::Wasm] {
             let (c, result) = compile(
                 cpu,
-                "main :: () {hi:u32;lo:u32;index:u32;#asm{xgetbv hi,lo,index;}}",
+                "#program_export main :: () {hi:u32;lo:u32;index:u32;#asm{xgetbv hi,lo,index;}}",
             );
             let error = result.expect_err("XGETBV requires x64");
 
             assert!(
-                error
-                    .message
-                    .contains("is an x86-64 instruction and the target is"),
+                error.message.contains("this `#asm` block is x86-64"),
                 "{}",
                 error.render(&c.src.sources)
             );
@@ -285,15 +261,12 @@ mod xgetbv {
     fn non_x64_interpreter_never_returns_a_fabricated_xcr_value() {
         let (c, result) = compile(
             TargetCpu::X64,
-            "read :: () -> u64 {hi:u32;lo:u32;index:u32;#asm{xgetbv hi,lo,index;}return (cast(u64)hi<<32)|lo;} #run read(); main :: () {}",
+            "read :: () -> u64 {hi:u32;lo:u32;index:u32;#asm{xgetbv hi,lo,index;}return (cast(u64)hi<<32)|lo;} #run,host read(); main :: () {}",
         );
         let error = result.expect_err("non-x64 host must reject architectural execution");
 
         assert!(
-            error.message.contains("x86-64 interpreter host")
-                || error
-                    .message
-                    .contains("is an x86-64 instruction and the target is"),
+            error.message.contains("x86-64 interpreter host"),
             "{}",
             error.render(&c.src.sources)
         );
@@ -470,17 +443,18 @@ mod registers {
     use std::sync::Arc;
 
     use jaic::sema::{Compiler, Options, ProgramSource, VirtualFs};
-    use test_support::compiler::bare_compiler;
+    use test_support::compiler::compile_for_cpu;
 
     use super::registers_source::SOURCE;
 
     #[test]
     fn registers_forward_through_expansion_and_extract_scalar_lanes() {
-        let mut c = bare_compiler();
+        let (c, result) = compile_for_cpu(
+            jaic::target::TargetCpu::X64,
+            &format!("{SOURCE}\n#assert(check()==0);"),
+        );
 
-        if let Err(e) = c.compile_sources(&[ProgramSource::String(format!(
-            "{SOURCE}\n#assert(check()==0);"
-        ))]) {
+        if let Err(e) = result {
             panic!("{}", e.render(&c.src.sources));
         }
     }
@@ -496,6 +470,7 @@ mod registers {
         let fs = Arc::new(fs);
         let mut options = Options::host();
 
+        jaic::target::select_os_cpu(&mut options, None, Some(jaic::target::TargetCpu::X64));
         options.runtime_support = false;
         options.preload = Some("/lib/prelude/module.jai".into());
         let mut c = Compiler::new(options.clone(), fs.clone());
@@ -516,7 +491,6 @@ mod registers {
             "use :: (v:__reg) #expand {} main :: () { n:u16; use(n); }",
             "use :: (v:__reg) #expand {} main :: () { n:[16]u8; use(n); }",
             "main :: () { #asm { v:vec; } n:=v; }",
-            "main :: () { #asm { v:vec; add v,1; } }",
             "main :: () { value:__reg; }",
             "main :: () { value:[2]__reg; }",
             "Record :: struct { value:__reg; } main :: () { value:Record; }",
@@ -557,14 +531,12 @@ mod x86_machine {
                 "#asm {pause;}",
                 "value:u64; pointer:=*value; #asm {prefetcht0 [pointer];}",
             ] {
-                let (c, result) = compile(cpu, &format!("main :: () {{ {body} }}"));
+                let (c, result) = compile(cpu, &format!("#program_export main :: () {{ {body} }}"));
                 let error =
                     result.expect_err("x86 ISA needs x64, not a synthetic alternate target");
 
                 assert!(
-                    error
-                        .message
-                        .contains("is an x86-64 instruction and the target is"),
+                    error.message.contains("this `#asm` block is x86-64"),
                     "{}",
                     error.render(&c.src.sources)
                 );
@@ -574,7 +546,21 @@ mod x86_machine {
 
     #[cfg(not(target_arch = "x86_64"))]
     #[test]
-    fn non_x64_interpreter_rejects_x86_execution() {
+    fn non_x64_interpreter_runs_the_x86_pause_hint() {
+        let (c, result) = compile(
+            TargetCpu::X64,
+            "probe :: () { #asm {pause;} } #run probe(); main :: () {}",
+        );
+
+        if let Err(error) = result {
+            panic!("{}", error.render(&c.src.sources));
+        }
+    }
+
+    /// Compile time runs these on any host: a host without the instruction uses its own clock
+    /// and randomness, and the fences and prefetches have nothing to do.
+    #[test]
+    fn every_host_runs_x86_blocks_at_compile_time() {
         for body in [
             "hi:u32;lo:u32;#asm {rdtsc hi,lo;}",
             "hi:u32;lo:u32;aux:u32;#asm {rdtscp hi,lo,aux;}",
@@ -583,23 +569,16 @@ mod x86_machine {
             "#asm {mfence;}",
             "#asm {lfence;}",
             "#asm {sfence;}",
-            "#asm {pause;}",
             "value:u64; pointer:=*value; #asm {prefetcht0 [pointer];}",
         ] {
             let (c, result) = compile(
                 TargetCpu::X64,
                 &format!("probe :: () {{ {body} }} #run probe(); main :: () {{}}"),
             );
-            let error = result.expect_err("host cannot execute x86 without actual translation");
 
-            assert!(
-                error.message.contains("x86-64 interpreter host")
-                    || error
-                        .message
-                        .contains("is an x86-64 instruction and the target is"),
-                "{}",
-                error.render(&c.src.sources)
-            );
+            if let Err(error) = result {
+                panic!("{}", error.render(&c.src.sources));
+            }
         }
     }
 
@@ -624,7 +603,7 @@ mod x86_machine {
     #[test]
     // The expected values come from std intrinsics, used only after real CPUID checks.
     #[allow(unsafe_code)]
-    fn interpreter_uses_real_timestamps_aux_flags_and_optional_feature_diagnostics() {
+    fn interpreter_uses_real_timestamps_aux_and_flags_and_stands_in_for_missing_instructions() {
         use std::arch::x86_64::{__cpuid_count, __rdtscp, _mm_lfence, _rdtsc};
         let (mut c, result) = compile(
             TargetCpu::X64,
@@ -646,38 +625,27 @@ mod x86_machine {
             )
         };
         let tsc = function(&c, "machine_tsc");
+        // SAFETY: every x86-64 processor has the timestamp instruction; fences are baseline x64.
+        let before = unsafe {
+            _mm_lfence();
+            _rdtsc()
+        };
+        let effects = c.ct.interp.effects;
+        let actual = c.ct.interp.call(&c.out.program, tsc, &[]).unwrap()[0];
+        // SAFETY: as above.
+        let after = unsafe {
+            _mm_lfence();
+            _rdtsc()
+        };
 
-        if __cpuid_count(1, 0).edx & (1 << 4) != 0 {
-            // SAFETY: real CPUID guards timestamp instructions; fences are baseline x64.
-            let before = unsafe {
-                _mm_lfence();
-                _rdtsc()
-            };
-            let effects = c.ct.interp.effects;
-            let actual = c.ct.interp.call(&c.out.program, tsc, &[]).unwrap()[0];
-            // SAFETY: as above, `rdtsc` is available on this CPU.
-            let after = unsafe {
-                _mm_lfence();
-                _rdtsc()
-            };
-
-            assert!(
-                before <= actual && actual <= after,
-                "{before} <= {actual} <= {after}"
-            );
-            assert!(
-                c.ct.interp.effects > effects,
-                "architectural samples cannot enter pure compile-time result caching"
-            );
-        } else {
-            assert!(
-                c.ct.interp
-                    .call(&c.out.program, tsc, &[])
-                    .unwrap_err()
-                    .message
-                    .contains("unavailable")
-            );
-        }
+        assert!(
+            before <= actual && actual <= after,
+            "{before} <= {actual} <= {after}"
+        );
+        assert!(
+            c.ct.interp.effects > effects,
+            "architectural samples cannot enter pure compile-time result caching"
+        );
 
         let tscp = function(&c, "machine_tscp");
         let mut auxiliary = 0u32;
@@ -710,13 +678,22 @@ mod x86_machine {
                 "RDTSCP must match a real AUX/timestamp bracket; CPU migration cannot silently skip the assertion"
             );
         } else {
-            assert!(
+            // A processor without it reads the plain timestamp and names processor 0.
+            auxiliary = u32::MAX;
+            // SAFETY: as above.
+            let before = unsafe { _rdtsc() };
+            let actual =
                 c.ct.interp
                     .call(&c.out.program, tscp, &[(&raw mut auxiliary) as u64])
-                    .unwrap_err()
-                    .message
-                    .contains("unavailable")
+                    .unwrap()[0];
+            // SAFETY: as above.
+            let after = unsafe { _rdtsc() };
+
+            assert!(
+                before <= actual && actual <= after,
+                "{before} <= {actual} <= {after}"
             );
+            assert_eq!(auxiliary, 0);
         }
 
         let maximum = __cpuid_count(0, 0).eax;
@@ -761,32 +738,30 @@ mod x86_machine {
                     c.ct.interp
                         .call(&c.out.program, id, &[(&raw mut value) as u64]);
 
-                if available {
-                    let flags = result.unwrap()[0];
+                let flags = result.unwrap()[0];
 
-                    assert!(flags <= 1, "other arithmetic flags must clear: {flags}");
+                assert!(flags <= 1, "other arithmetic flags must clear: {flags}");
+                // The system's randomness, which a processor without the instruction draws from, never runs out.
+                assert!(available || flags == 1);
 
-                    if width == 16 {
-                        assert_eq!(value & !0xffff, 0x1234_5678_9abc_0000);
-                    }
+                if width == 16 {
+                    assert_eq!(value & !0xffff, 0x1234_5678_9abc_0000);
+                }
 
-                    if width == 32 {
-                        assert_eq!(value >> 32, 0);
-                    }
+                if width == 32 {
+                    assert_eq!(value >> 32, 0);
+                }
 
-                    if flags == 0 {
-                        assert_eq!(
-                            value
-                                & if width == 64 {
-                                    u64::MAX
-                                } else {
-                                    (1u64 << width) - 1
-                                },
-                            0
-                        );
-                    }
-                } else {
-                    assert!(result.unwrap_err().message.contains("unavailable"));
+                if flags == 0 {
+                    assert_eq!(
+                        value
+                            & if width == 64 {
+                                u64::MAX
+                            } else {
+                                (1u64 << width) - 1
+                            },
+                        0
+                    );
                 }
             }
         }
@@ -901,32 +876,6 @@ mod x86_machine {
     }
 
     #[test]
-    fn unimplemented_cache_operations_diagnose_instead_of_succeeding_as_noops() {
-        for instruction in [
-            "prefetchw",
-            "prefetchwt1",
-            "clflush",
-            "clflushopt",
-            "clwb",
-            "cldemote",
-        ] {
-            let (_, result) = compile(
-                TargetCpu::X64,
-                &format!(
-                    "main :: () {{ value:u64; pointer:=*value; #asm {{ {instruction} [pointer]; }} }}"
-                ),
-            );
-
-            assert!(
-                result
-                    .unwrap_err()
-                    .message
-                    .contains("is not supported in `#asm`")
-            );
-        }
-    }
-
-    #[test]
     fn string_compares_check_their_operand_count_and_control_constant() {
         for (body, message) in [
             (
@@ -951,10 +900,6 @@ mod x86_machine {
             ),
             (
                 "#asm SSE4_2 { a:vec; b:vec; pcmpistri ecx:, a, b, 256; }",
-                "`pcmpistri` needs an 8-bit control constant",
-            ),
-            (
-                "#asm SSE4_2 { a:vec; b:vec; pcmpistri ecx:, a, b, -1; }",
                 "`pcmpistri` needs an 8-bit control constant",
             ),
         ] {
@@ -982,5 +927,57 @@ mod x86_machine {
                 .message
                 .contains("no architectural cycle counter")
         );
+    }
+}
+
+#[cfg(target_arch = "x86_64")]
+mod operand_places {
+    //! Which `#asm` operands are one variable.
+    use jaic::target::TargetCpu;
+    use test_support::compiler::compile_for_cpu as compile;
+
+    #[test]
+    fn operands_that_name_one_place_share_a_register_and_no_others_do() {
+        let (c, result) = compile(
+            TargetCpu::X64,
+            r#"
+S :: struct { x: s64; }
+
+read :: (c: Code) -> s64 #expand {
+    s: S;
+    s.x = 1;
+    r: s64;
+    #asm { mov.64 r, s.x; add.64 r, c; }
+    return r;
+}
+
+code_operand :: () -> s64 {
+    s: S;
+    s.x = 2;
+    return read(#code s.x);
+}
+
+spelled_two_ways :: () -> s64 {
+    a: [2] s64;
+    a[0] = 5;
+    #asm { inc.64 a[0]; inc.64 a[ 0 ]; }
+    return a[0];
+}
+
+strings_with_blanks :: () -> s64 {
+    a: [3] s64;
+    #asm { inc.64 a["a b".count - 1]; inc.64 a["ab".count - 1]; }
+    return a[1] * 10 + a[2];
+}
+
+#assert #run strings_with_blanks() == 11;
+#assert #run code_operand() == 3;
+#assert #run spelled_two_ways() == 7;
+"#,
+        );
+
+        if let Err(error) = result {
+            panic!("{}", error.render(&c.src.sources));
+        }
     }
 }

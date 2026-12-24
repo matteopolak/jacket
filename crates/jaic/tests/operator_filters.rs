@@ -23,7 +23,7 @@ operator [] :: (a:Index,i:int)->int { return a.data[i]; }
 operator []= :: (a:*Index,i:int,value:int) { a.data[i]=value; }
 operator *[] :: (a:*Index,i:int)->*int { return *a.data[i]; }
 operator_count :: 37;
-storage: int = 5;
+#no_reset storage: int = 5;
 #scope_file
 secret :: 91;
 Private :: struct { n:int; }

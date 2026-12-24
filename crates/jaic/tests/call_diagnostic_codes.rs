@@ -1,6 +1,6 @@
 //! Messages for errors in operators, calls, intrinsics, conversions and procedure declarations:
 //! each test pins the whole rendering (headline, snippet, notes and help) of one diagnostic code.
-//! See docs/maintainers/compiler/diagnostics.md.
+//! See `crates/jaic-syntax/src/diagnostics.rs`.
 //!
 //! Ours: how jaic words, codes and hints its diagnostics
 use jaic::target::TargetCpu;
@@ -215,6 +215,27 @@ help: a macro that expands itself needs a condition that stops it, such as an `#
 }
 
 #[test]
+fn call_macro_expansion_too_names_each_macro_of_a_cycle_once() {
+    let source = r"a :: () #expand { b(); }
+b :: () #expand { a(); }
+main :: () { a(); }
+";
+    let expected = r"<added string 1>:3:14: error[call-macro-expansion-too]: macro expansion is too deeply nested
+    main :: () { a(); }
+                 ^^^
+<added string 1>:1:19: note: in the expansion of `a`
+    a :: () #expand { b(); }
+                      ^^^
+<added string 1>:2:19: note: in the expansion of `b`
+    b :: () #expand { a(); }
+                      ^^^
+help: a macro that expands itself needs a condition that stops it, such as an `#if` on a constant
+";
+
+    assert_eq!(rendered(source, None), expected);
+}
+
+#[test]
 fn call_named_arguments() {
     let source = r"main :: () { a: [1](int) -> (); a[0](x = 1); }
 ";
@@ -292,6 +313,26 @@ help: it names the procedure a call would run, so the callee cannot be a variabl
 }
 
 #[test]
+fn a_rejected_polymorphic_overload_says_why() {
+    let source = r"f :: (a: int) {}
+f :: (data: *$T, count: int) {}
+main :: () { x: int; f(x, 1); }
+";
+    let expected = r"<added string 1>:3:22: error[call-no-overload-matches-arguments]: no overload of `f` matches these arguments among 2 overloads
+    main :: () { x: int; f(x, 1); }
+                         ^^^^^^^
+<added string 1>:1:1: note: this overload takes at most 1 argument, one fewer than the 2 given
+    f :: (a: int) {}
+    ^
+<added string 1>:2:1: note: this overload does not take them: expected a pointer, found s64
+    f :: (data: *$T, count: int) {}
+    ^
+";
+
+    assert_eq!(rendered(source, None), expected);
+}
+
+#[test]
 fn call_no_procedure_matches() {
     let source = r#"f :: (a: int) {}
 main :: () { x := #procedure_of_call f("s"); }
@@ -326,6 +367,50 @@ help: make one overload more specific than the others, or rename one of them
 ";
 
     assert_eq!(rendered(source, None), expected);
+}
+
+#[test]
+fn call_procedure_matches_possible_names_the_literal_types_that_would_choose() {
+    let source = r"f :: (n: int, x: [] u8) {}
+f :: (n: int, x: string) {}
+main :: () { p: *u8; f(1, .{4, p}); }
+";
+    let help = "help: write the literal's type to choose one: `([] u8).{...}` or `string.{...}`\n";
+
+    assert!(
+        rendered(source, None).ends_with(help),
+        "{}",
+        rendered(source, None)
+    );
+}
+
+#[test]
+fn call_procedure_matches_possible_names_element_and_enum_types_for_literals() {
+    let arrays = r"f :: (x: [] u8) {}
+f :: (x: [] u16) {}
+main :: () { f(.[1, 2]); }
+";
+    let members = r"A :: enum { ONE; }
+B :: enum { ONE; }
+f :: (x: A) {}
+f :: (x: B) {}
+main :: () { f(.ONE); }
+";
+
+    let help = "help: write the literal's type to choose one: `u8.[...]` or `u16.[...]`\n";
+
+    assert!(
+        rendered(arrays, None).ends_with(help),
+        "{}",
+        rendered(arrays, None)
+    );
+    let help = "help: write the literal's type to choose one: `A.ONE` or `B.ONE`\n";
+
+    assert!(
+        rendered(members, None).ends_with(help),
+        "{}",
+        rendered(members, None)
+    );
 }
 
 #[test]
@@ -560,4 +645,32 @@ get_cpu_cycle_count :: () -> u64 #intrinsic;
 ";
 
     assert_eq!(rendered(source, Some(TargetCpu::Wasm)), expected);
+}
+
+#[test]
+fn a_code_parameter_without_dollar_says_to_add_it() {
+    let source = r"m :: (c: ..Code) #expand { #insert c[0]; }
+main :: () { m(#code {}); }
+";
+    let message = rendered(source, None);
+
+    assert!(
+        message.contains(
+            "help: a `Code` only exists while compiling: declare the parameter `$c: ..Code`"
+        ),
+        "{message}"
+    );
+}
+
+#[test]
+fn a_variable_only_an_untyped_lambda_names_could_not_be_inferred() {
+    let source = r"f :: (g: (x: $T) -> T, y: int) -> int { return y; }
+main :: () { f(a => a, 2); }
+";
+    let message = rendered(source, None);
+
+    assert!(
+        message.contains("could not infer polymorphic type `$T`"),
+        "{message}"
+    );
 }
