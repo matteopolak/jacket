@@ -35,6 +35,9 @@ Json_Any_Proc :: #type (out: *Json_Out, input: *Json_In, bytes: [] u8, result: *
 Json_Any :: struct(T: Type) {
     run :: (out: *Json_Out, input: *Json_In, bytes: [] u8, result: *[] u8) -> bool {
         if out {
+            // Each Any level is decoded from the last one's bytes, so nothing else bounds them.
+            if out.w.depth > out.options.max_depth return json_write_fail(out, .TOO_DEEP, "messages are nested too deeply");
+
             value, error := decode(T, bytes);
 
             defer T.proto_free(*value);
@@ -100,8 +103,9 @@ Json_In :: struct {
 }
 
 // The proto3 JSON of a generated message, allocated with context.allocator. Fails with
-// `.BAD_VALUE` for a value JSON can't express (a Timestamp out of range, a NaN in a Value) and
-// `.UNKNOWN_TYPE` for an Any whose type isn't in `options.registry`.
+// `.BAD_VALUE` for a value JSON can't express (a Timestamp out of range, a NaN in a Value),
+// `.UNKNOWN_TYPE` for an Any whose type isn't in `options.registry` and `.TOO_DEEP` for an Any
+// nested deeper than `options.max_depth`.
 to_json :: (value: $T, options := Json_Options.{}) -> string, Protobuf_Error {
     builder: String_Builder;
     error := write_json(*builder, value, options);
