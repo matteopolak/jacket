@@ -759,3 +759,12 @@ fn a_procedure_body_that_is_not_the_workspaces() {
         )
     );
 }
+
+#[test]
+fn a_run_without_a_value_cannot_initialize_a_global() {
+    let (compiler, result) =
+        test_support::compiler::compile_with_stdlib("f :: () {}\nx := #run f();\nmain :: () {}");
+    let error = result.unwrap_err().render(&compiler.src.sources);
+
+    assert!(error.contains("expression-no-value"), "{error}");
+}

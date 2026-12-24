@@ -259,6 +259,11 @@ impl Compiler {
             } => Ok(value),
             Operand::Type(t) => Ok(Value::Type(t)),
             Operand::Procs(p) if p.len() == 1 => Ok(Value::Proc(p[0])),
+            Operand::Void => err(
+                Code::ExpressionNoValue,
+                span,
+                "this expression has no value, so it cannot initialize a variable",
+            ),
             other => {
                 // Conversions that need code (e.g. boxing into Any) run as a thunk.
                 let op = self.run_thunk(scratch, other, span)?.without_callable();
