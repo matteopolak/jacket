@@ -498,6 +498,11 @@ write_csv :: (out: *String_Builder, fields: [] string, options := Csv_Options.{}
         if it.count > options.max_field_bytes return .{ kind = .FIELD_LIMIT, message = "field exceeds limit" };
 
         quoted, quotes := quote_need(it, stops.data, options);
+
+        // A reader skips a byte order mark at the start of a document, so one that begins a record
+        // as data is quoted: the record may be the first.
+        if it_index == 0 && it.count >= 3 && it[0] == 0xef && it[1] == 0xbb && it[2] == 0xbf quoted = true;
+
         if it_index < flags.count flags[it_index] = quoted;
 
         extra := it.count + ifx quoted then 2 + quotes else 0;

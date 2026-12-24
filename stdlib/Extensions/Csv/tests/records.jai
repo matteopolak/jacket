@@ -53,6 +53,31 @@ roundtrip :: () {
     }
 } @test
 
+// A reader skips a byte order mark at the start of a document, so a record that starts with one as
+// data is quoted.
+leading_byte_order_mark :: () {
+    builder: String_Builder;
+    fields := string.["\xef\xbb\xbfa", "\xef\xbb\xbfb"];
+
+    expect_equal(write_csv(*builder, fields, .{ line_ending = .LF }).kind, Csv_Error_Kind.NONE);
+
+    text := builder_to_string(*builder);
+
+    defer free(text);
+
+    expect_equal(text, "\"\xef\xbb\xbfa\",\xef\xbb\xbfb\n");
+
+    reader := csv_reader(cast([] u8) text);
+
+    defer free(*reader);
+
+    row, ok := next(*reader);
+
+    expect(ok && row.count == 2);
+    expect_equal(row[0], fields[0]);
+    expect_equal(row[1], fields[1]);
+} @test
+
 quote_runs :: () {
     builder: String_Builder;
 
