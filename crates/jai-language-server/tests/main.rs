@@ -348,6 +348,8 @@ mod semantic_tokens_ranges;
 mod session_logs;
 #[path = "silent_disk_edit.rs"]
 mod silent_disk_edit;
+#[path = "sketch_asm.rs"]
+mod sketch_asm;
 #[path = "sketch_parameters.rs"]
 mod sketch_parameters;
 #[path = "snippet_actions.rs"]
