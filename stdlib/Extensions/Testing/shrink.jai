@@ -67,8 +67,7 @@ deep_copy :: (info: *Type_Info, source: *void, destination: *void) {
                 resizable.allocator = temp;
             }
         case .STRUCT;
-            for (cast(*Type_Info_Struct) info).members {
-                if it.flags & .CONSTANT continue;
+            for readable_members(cast(*Type_Info_Struct) info, source) {
                 deep_copy(it.type, source + it.offset_in_bytes, destination + it.offset_in_bytes);
             }
         case .POINTER;
@@ -127,8 +126,13 @@ smaller_values :: (info: *Type_Info, value: *void, custom: [] Custom_Generator) 
         case .ARRAY;
             smaller_arrays(*blocks, cast(*Type_Info_Array) info, value, custom);
         case .STRUCT;
-            for member: (cast(*Type_Info_Struct) info).members {
-                if member.flags & .CONSTANT continue;
+            s := cast(*Type_Info_Struct) info;
+
+            // A tag stays with the member it names.
+            tagged := (s.textual_flags & .UNION_IS_TAGGED) != 0;
+
+            for member: readable_members(s, value) {
+                if tagged && member.offset_in_bytes == s.members[0].offset_in_bytes continue;
 
                 inner := smaller_values(member.type, value + member.offset_in_bytes, custom);
 

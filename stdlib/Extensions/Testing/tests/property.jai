@@ -57,6 +57,41 @@ assume_skips_inputs :: (n: s64) {
     expect(n > 0);
 } @test @property
 
+// A union holds one member at a time: only that one is made, read, compared and shrunk.
+Prop_Tag :: enum u8 {
+    NUMBER :: 3;
+    TEXT;
+}
+
+Prop_Tagged :: union kind: Prop_Tag {
+    .NUMBER,, number: s64;
+    .TEXT,, text: string;
+}
+
+Prop_Bits :: union {
+    word: u32;
+    bytes: [4] u8;
+}
+
+unions_hold_one_member :: (tagged: Prop_Tagged, bits: Prop_Bits, list: [] Prop_Tagged) {
+    if tagged.kind == .TEXT expect(tagged.text.count >= 0);
+    else expect(tagged.kind == .NUMBER);
+
+    expect(bits.word & 0xff == bits.bytes[0]);
+    for list expect_equal(it, it);
+} @test @property
+
+a_tagged_union_shrinks_within_its_member :: (tagged: Prop_Tagged) {
+    expect(tagged.kind != .TEXT || tagged.text.count < 2, "text_too_long");
+} @test @property @should_fail(text_too_long)
+
+Prop_Raw :: union {
+    pointer: *s64;
+    address: u64;
+}
+
+a_union_of_pointers_needs_its_own_generator :: (raw: Prop_Raw) {} @test @property @should_fail(member)
+
 // A type the built-in generators cannot make is made by its own, alone or in an array.
 Doubling :: struct {
     apply: (x: s64) -> s64;

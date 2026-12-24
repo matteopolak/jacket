@@ -304,9 +304,14 @@ write_struct :: (builder: *String_Builder, value: Any, depth: s64) {
     print_type_to_builder(builder, value.type);
     append(builder, " {\n");
 
-    for info.members {
-        if it.flags & .CONSTANT continue;
+    members := readable_members(info, value.value_pointer);
 
+    if !members.count && is_union(info) {
+        write_indent(builder, depth + 1);
+        append(builder, "(untagged union)\n");
+    }
+
+    for members {
         write_indent(builder, depth + 1);
         print_to_builder(builder, "% = ", it.name);
         write_value(builder, Any.{ it.type, value.value_pointer + it.offset_in_bytes }, depth + 1);

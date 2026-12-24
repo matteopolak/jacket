@@ -43,8 +43,11 @@ values_equal :: (left: Any, right: Any) -> bool {
             if ta != tb return false;
 
             info := cast(*Type_Info_Struct) ta;
-            for info.members {
-                if it.flags & .CONSTANT continue;
+            members := readable_members(info, a.value_pointer);
+
+            if !members.count && is_union(info) return memory_equal(a.value_pointer, b.value_pointer, ta.runtime_size);
+
+            for members {
                 ma := Any.{ it.type, a.value_pointer + it.offset_in_bytes };
                 mb := Any.{ it.type, b.value_pointer + it.offset_in_bytes };
                 if !values_equal(ma, mb) return false;
@@ -235,9 +238,7 @@ element :: (type: *Type_Info, data: *void, index: s64) -> Any {
 
 first_member_difference :: (a: Any, b: Any) -> string {
     info := cast(*Type_Info_Struct) a.type;
-    for info.members {
-        if it.flags & .CONSTANT continue;
-
+    for readable_members(info, a.value_pointer) {
         ma := Any.{ it.type, a.value_pointer + it.offset_in_bytes };
         mb := Any.{ it.type, b.value_pointer + it.offset_in_bytes };
 
@@ -252,6 +253,74 @@ first_member_difference :: (a: Any, b: Any) -> string {
     }
 
     return "";
+}
+
+is_union :: (info: *Type_Info_Struct) -> bool {
+    return (info.textual_flags & .UNION) != 0;
+}
+
+// Whether a value of the type is all numbers, so reading it any which way is harmless.
+is_plain_data :: (info: *Type_Info) -> bool {
+    if info.type == {
+        case .INTEGER; #through;
+        case .FLOAT; #through;
+        case .BOOL; #through;
+        case .ENUM;
+            return true;
+        case .VARIANT;
+            return is_plain_data((cast(*Type_Info_Variant) info).variant_of);
+        case .ARRAY;
+            array := cast(*Type_Info_Array) info;
+
+            return array.array_type == .FIXED && is_plain_data(array.element_type);
+        case .STRUCT;
+            for (cast(*Type_Info_Struct) info).members {
+                if it.flags & .CONSTANT continue;
+                if !is_plain_data(it.type) return false;
+            }
+
+            return true;
+        case; // Other members deliberately do nothing.
+    }
+
+    return false;
+}
+
+// The binding of a tagged union whose tag the value at `value` holds, or null.
+tagged_binding :: (info: *Type_Info_Struct, value: *void) -> *Type_Info_Tagged_Union_Binding {
+    tag := info.members[0];
+    bits := integer_value(Any.{ tag.type, value + tag.offset_in_bytes });
+    wanted := ifx bits.negative then cast,no_check(u64) 0 - bits.magnitude else bits.magnitude;
+    mask: u64 = 0xFFFF_FFFF_FFFF_FFFF;
+
+    if tag.type.runtime_size < 8 mask = ((cast(u64) 1) << cast(u64) (tag.type.runtime_size * 8)) - 1;
+
+    for *info.tagged_union_bindings if it.constant_value & mask == wanted & mask return it;
+
+    return null;
+}
+
+// The members of the struct value at `value` that can be read: all of a struct's, the tag and the
+// live member of a tagged union, and all of a union of plain numbers. A union that holds pointers
+// or strings without a tag has none, since nothing says which member it holds.
+readable_members :: (info: *Type_Info_Struct, value: *void) -> [] Type_Info_Struct_Member {
+    members: [..] Type_Info_Struct_Member;
+    members.allocator = temp;
+
+    if info.textual_flags & .UNION_IS_TAGGED {
+        array_add(*members, info.members[0]);
+
+        binding := tagged_binding(info, value);
+        if binding array_add(*members, info.members[binding.member_index]);
+
+        return members;
+    }
+
+    if is_union(info) && !is_plain_data(info) return members;
+
+    for info.members if !(it.flags & .CONSTANT) array_add(*members, it);
+
+    return members;
 }
 
 MAX_LISTED :: 10;

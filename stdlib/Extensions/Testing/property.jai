@@ -433,8 +433,7 @@ write_inline :: (builder: *String_Builder, value: Any) {
             append(builder, ".{");
             first := true;
 
-            for (cast(*Type_Info_Struct) info).members {
-                if it.flags & .CONSTANT continue;
+            for readable_members(cast(*Type_Info_Struct) info, inner.value_pointer) {
                 if !first append(builder, ", ");
 
                 first = false;
@@ -501,7 +500,12 @@ unsupported :: (info: *Type_Info, custom: [] Custom_Generator) -> string {
         case .VARIANT;
             return unsupported((cast(*Type_Info_Variant) info).variant_of, custom);
         case .STRUCT;
-            for (cast(*Type_Info_Struct) info).members {
+            s := cast(*Type_Info_Struct) info;
+            if is_union(s) && !(s.textual_flags & .UNION_IS_TAGGED) && !is_plain_data(info) {
+                return "a union without a tag does not say which member it holds; give it a @generate procedure";
+            }
+
+            for s.members {
                 if it.flags & .CONSTANT continue;
                 problem := unsupported(it.type, custom);
                 if problem return problem;
@@ -551,9 +555,15 @@ make_value :: (maker: *Maker, info: *Type_Info, destination: *void) {
         case .ARRAY;
             make_array(maker, cast(*Type_Info_Array) info, destination);
         case .STRUCT;
-            for (cast(*Type_Info_Struct) info).members {
-                if it.flags & .CONSTANT continue;
-                make_value(maker, it.type, destination + it.offset_in_bytes);
+            s := cast(*Type_Info_Struct) info;
+
+            if is_union(s) {
+                make_union(maker, s, destination);
+            } else {
+                for s.members {
+                    if it.flags & .CONSTANT continue;
+                    make_value(maker, it.type, destination + it.offset_in_bytes);
+                }
             }
         case .POINTER;
             pointee := (cast(*Type_Info_Pointer) info).pointer_to;
@@ -570,6 +580,30 @@ make_value :: (maker: *Maker, info: *Type_Info, destination: *void) {
             make_value(maker, (cast(*Type_Info_Variant) info).variant_of, destination);
         case; // Other members deliberately do nothing.
     }
+}
+
+// One member of a union, and in a tagged union the tag that names it.
+make_union :: (maker: *Maker, info: *Type_Info_Struct, destination: *void) {
+    if info.textual_flags & .UNION_IS_TAGGED {
+        bindings := info.tagged_union_bindings;
+        if !bindings.count return;
+
+        binding := bindings[rng_below(maker.rng, cast(u64) bindings.count)];
+        tag := info.members[0];
+        member := info.members[binding.member_index];
+
+        write_integer(tag.type, destination + tag.offset_in_bytes, integer_of_bits(cast,no_check(s64) binding.constant_value));
+        make_value(maker, member.type, destination + member.offset_in_bytes);
+
+        return;
+    }
+
+    members := readable_members(info, destination);
+    if !members.count return;
+
+    member := members[rng_below(maker.rng, cast(u64) members.count)];
+
+    make_value(maker, member.type, destination + member.offset_in_bytes);
 }
 
 // A random value of the integer type: mostly small, sometimes an edge, now and then any.
