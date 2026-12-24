@@ -83,6 +83,15 @@ write_build_settings :: (options: *Build_Options) {
 
     options.llvm_options.bitcode_optimization_setting = LEVELS[profile.opt_level];
 
+    // A workspace starts with a debug build's switches, which keep every call. These are what
+    // `-O<n>` uses, and the debug values again at level 0.
+    optimized := profile.opt_level > 0;
+
+    options.llvm_options.disable_inlining = !optimized;
+    options.llvm_options.enable_tail_calls = optimized;
+    options.llvm_options.enable_loop_unrolling = optimized;
+    options.llvm_options.enable_loop_vectorization = optimized;
+
     if profile.runtime_checks {
         options.array_bounds_check = .ON;
         options.null_pointer_check = .ON;
