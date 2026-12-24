@@ -29,10 +29,18 @@ get_display :: () -> *X11.Display {
 }
 
 register_window :: (window: X11.Window, colormap: X11.Colormap) {
+    for item: closed_windows if item == window {
+        remove item;
+        break;
+    }
+
     Basic.array_add(*resources, Resource.{ window = window, colormap = colormap });
 }
 
 release_window :: (window: X11.Window) {
+    if !closed_windows.allocator.proc closed_windows.allocator = context.default_allocator;
+    if !is_closed(window) Basic.array_add(*closed_windows, window);
+
     // The id may go to another window later.
     CursorMode.release_cursor(window);
 
@@ -46,6 +54,12 @@ release_window :: (window: X11.Window) {
         Basic.array_unordered_remove_by_index(*Link.session.windows, index);
         break;
     }
+}
+
+// Whether `window` was one of the program's and is gone. Asking the X server anything about it would end the program.
+is_closed :: (window: X11.Window) -> bool {
+    for closed_windows if it == window return true;
+    return false;
 }
 
 pointer_motion :: (window: X11.Window, x: s32, y: s32) -> int, int {
@@ -85,4 +99,5 @@ Resource :: struct {
 }
 
 resources: [..] Resource;
+closed_windows: [..] X11.Window;
 connect_tried := false;
