@@ -34,6 +34,7 @@ Text_Edit :: struct {
     caret_time: float64; // the last time the caret moved, so it is solid while moving
     marks: [..] Text_Mark; // ranges drawn with a background or an underline: see `set_marks`
     widths: *Line_Widths; // the width of each line, for the horizontal scroll range; null until one was needed
+    line_anchors: *Line_Anchors; // the marks of `set_line_marks`; null while there are none
     scope: *Scope; // owns the signals below; made when a widget or a reader first watches this edit
     revision: *Signal(int); // bumped by every change; null until watched
     caret: *Signal(int);
@@ -91,6 +92,36 @@ Text_Mark :: struct {
     underline: bool; // a wavy-style underline instead of a background
 }
 
+// What a `Line_Mark` draws.
+Line_Mark_Kind :: enum {
+    DOT; // a round dot in the gutter, left of the line number
+    BACKGROUND; // a band across the whole width of the line, the gutter included
+}
+
+// A mark on one whole line of an editor, such as a breakpoint or the line a program is stopped on.
+// See `set_line_marks`.
+//
+// ```jai,no_run
+// marks := Line_Mark.[.{ line = 2, color = rgb(229, 83, 75) }];
+// edit: Text_Edit;
+// set_line_marks(*edit, marks);
+// ```
+Line_Mark :: struct {
+    line: int; // counted from 0
+    color: Color;
+    kind: Line_Mark_Kind;
+}
+
+// Runs when the user clicks the gutter of a `text_editor`, with the line (from 0) that was clicked.
+//
+// ```jai,no_run
+// options := Editor_Options.{ line_numbers = true, on_gutter_click = .{ (data: *void, line: int) {}, null } };
+// ```
+Line_Handler :: struct {
+    proc: (data: *void, line: int);
+    data: *void;
+}
+
 // Options for `text_editor` and `text_field`.
 //
 // ```jai,no_run
@@ -110,6 +141,7 @@ Editor_Options :: struct {
     on_submit: Handler; // runs when Enter is pressed in a text field
     compact: bool; // a field for a row of a list: a little padding, as tall as the row
     single_line: bool; // behave as a field: Enter submits and line breaks are refused; `text_field` sets it
+    on_gutter_click: Line_Handler; // a left click in the gutter, which then does not move the caret
 }
 
 // Release the edit: its caret, marks and signals, and its text and history when the text is its own. Freeing a view made
@@ -125,6 +157,7 @@ Editor_Options :: struct {
 // ```
 free :: (edit: *Text_Edit) {
     drop_line_widths(edit);
+    drop_line_anchors(edit);
 
     if edit.source {
         stop_watching(text_buffer(edit), edit);
@@ -1161,6 +1194,73 @@ set_marks :: (edit: *Text_Edit, marks: [] Text_Mark) {
     touch(edit);
 }
 
+// Replace the marks on whole lines: dots in the gutter and bands behind lines. Each mark stays with its
+// line's text while lines are inserted or removed above it; `line_marks` says where they are now. A line
+// outside the text is moved to the nearest line. An editor with dots has a gutter for them.
+//
+// - edit: the view to mark; views that share a text keep their own marks.
+// - marks: the new marks. They are copied.
+//
+// ```jai
+// edit: Text_Edit;
+// defer free(*edit);
+// set_contents(*edit, "one\ntwo");
+// set_line_marks(*edit, Line_Mark.[.{ line = 1, color = rgb(229, 83, 75) }]);
+// insert_text(*edit, "zero\n");
+// assert(line_marks(*edit)[0].line == 2);
+// ```
+set_line_marks :: (edit: *Text_Edit, marks: [] Line_Mark) {
+    if !marks.count {
+        drop_line_anchors(edit);
+        touch(edit);
+        return;
+    }
+
+    buffer := text_buffer(edit);
+    anchors := edit.line_anchors;
+
+    if !anchors {
+        anchors = New(Line_Anchors);
+        anchors.buffer = buffer;
+        edit.line_anchors = anchors;
+        watch_changes(buffer, anchors, line_anchors_changed);
+    }
+
+    array_reset(*anchors.list);
+
+    for marks {
+        line := clamp(it.line, 0, line_count(buffer) - 1);
+        array_add(*anchors.list, .{ text_start(buffer, line), it.color, it.kind });
+    }
+
+    touch(edit);
+}
+
+// The marks set by `set_line_marks`, on the lines they are on now.
+//
+// - edit: the view that was marked.
+// - returns: the marks, in temporary storage, in the order they were given.
+//
+// ```jai
+// edit: Text_Edit;
+// defer free(*edit);
+// set_contents(*edit, "one\ntwo");
+// set_line_marks(*edit, Line_Mark.[.{ line = 5, color = rgb(1, 2, 3), kind = .BACKGROUND }]);
+// assert(line_marks(*edit)[0].line == 1);
+// ```
+line_marks :: (edit: *Text_Edit) -> [] Line_Mark {
+    marks: [..] Line_Mark;
+    marks.allocator = temp;
+
+    if edit.line_anchors {
+        for edit.line_anchors.list {
+            array_add(*marks, .{ line_of_offset(edit.line_anchors.buffer, it.offset), it.color, it.kind });
+        }
+    }
+
+    return marks;
+}
+
 // A multi-line text editor over `edit`: line numbers, selection, scrolling, undo and the clipboard.
 // It fills the space it is given. The text lives in `edit`, which the app owns; the editor repaints
 // when `edit` changes and its handlers `on_change` and `on_submit` run after the user's edits.
@@ -1366,6 +1466,7 @@ text_range_rect :: (ui: *UI_State, node: *Node, start: int, end: int) -> UI_Rect
 // Point `view` at the text `root` owns.
 move_view :: (view: *Text_Edit, root: *Text_Edit) {
     drop_line_widths(view);
+    drop_line_anchors(view);
     view.source = root;
     view.cursor = character_start(*root.buffer, view.cursor);
     view.anchor = character_start(*root.buffer, view.anchor);
@@ -1391,6 +1492,7 @@ detach_views :: (owner: *Text_Edit) {
         view := cast(*Text_Edit) it.data;
 
         drop_line_widths(view);
+        drop_line_anchors(view);
         view.source = null;
         view.cursor = 0;
         view.anchor = 0;
@@ -1562,6 +1664,50 @@ Line_Width :: struct {
 }
 
 // The widths of the lines of one edit's text, kept in step with the text so that typing measures only the changed line.
+// The marks of `set_line_marks`, each held at the first byte of its line that is not a blank. The block
+// is the watcher's `data`, so it stays put however the `Text_Edit` is moved.
+Line_Anchors :: struct {
+    buffer: *Text_Buffer;
+    list: [..] Line_Anchor;
+}
+
+Line_Anchor :: struct {
+    offset: int;
+    color: Color;
+    kind: Line_Mark_Kind;
+}
+
+// The offset of the first byte of `line` that is not a space or a tab, or of the line's end.
+text_start :: (buffer: *Text_Buffer, line: int) -> int {
+    at := line_start(buffer, line);
+    end := line_end(buffer, line);
+
+    while at < end && (byte_at(buffer, at) == #char " " || byte_at(buffer, at) == #char "\t") at += 1;
+
+    return at;
+}
+
+line_anchors_changed :: (data: *void, offset: int, removed: int, inserted: int) {
+    anchors := cast(*Line_Anchors) data;
+
+    for *anchors.list {
+        // A line break typed right before the text pushes the mark down with it.
+        if it.offset >= offset + removed it.offset += inserted - removed;
+        else if it.offset > offset it.offset = offset;
+    }
+}
+
+drop_line_anchors :: (edit: *Text_Edit) {
+    anchors := edit.line_anchors;
+
+    if !anchors return;
+
+    stop_watching(anchors.buffer, anchors);
+    array_free(anchors.list);
+    free(anchors);
+    edit.line_anchors = null;
+}
+
 // It has its own block, which a text's watcher list can point at however the `Text_Edit` is moved.
 Line_Widths :: struct {
     buffer: *Text_Buffer;
@@ -1885,6 +2031,17 @@ editor_input :: (raw: *void, ui: *UI_State, node: *Node, event: Input_Event) {
             if result.submitted && options.on_submit.proc options.on_submit.proc(options.on_submit.data);
         case .MOUSE_DOWN; #through;
         case .MOUSE_MOVE;
+            // The gutter is not the text: a click on it goes to the handler.
+            if options.on_gutter_click.proc && !data.field && ui.input.mouse_x < inner.x + gutter && !edit.dragging {
+                line := cast(int) floor((ui.input.mouse_y - inner.y + edit.scroll_y) / metrics.line_height);
+
+                if event.kind == .MOUSE_DOWN && event.button == .LEFT && line >= 0 && line < line_count(text_buffer(edit)) {
+                    options.on_gutter_click.proc(options.on_gutter_click.data, line);
+                }
+
+                return;
+            }
+
             text_x := ui.input.mouse_x - inner.x - gutter + edit.scroll_x;
             text_y := ui.input.mouse_y - inner.y + edit.scroll_y;
             line := clamp(cast(int) floor(text_y / metrics.line_height), 0, line_count(text_buffer(edit)) - 1);
@@ -1930,8 +2087,21 @@ editor_input :: (raw: *void, ui: *UI_State, node: *Node, event: Input_Event) {
     }
 }
 
+// The room for the dots of a gutter: see `set_line_marks`.
+dot_column :: (ui: *UI_State, edit: *Text_Edit, options: Editor_Options, style: Text_Style) -> float {
+    wanted := options.on_gutter_click.proc != null;
+
+    if !wanted && edit.line_anchors {
+        for edit.line_anchors.list if it.kind == .DOT wanted = true;
+    }
+
+    if !wanted return 0;
+
+    return font_metrics(*ui.text, style.font, style.size).line_height * 0.8;
+}
+
 editor_gutter :: (ui: *UI_State, edit: *Text_Edit, options: Editor_Options, style: Text_Style) -> float {
-    if !options.line_numbers return 0;
+    if !options.line_numbers return dot_column(ui, edit, options, style);
 
     digits := 2;
     lines := line_count(text_buffer(edit));
@@ -1941,7 +2111,7 @@ editor_gutter :: (ui: *UI_State, edit: *Text_Edit, options: Editor_Options, styl
         digits += 1;
     }
 
-    return digits * glyph_advance(*ui.text, #char "0", style) + GUTTER_PADDING;
+    return dot_column(ui, edit, options, style) + digits * glyph_advance(*ui.text, #char "0", style) + GUTTER_PADDING;
 }
 
 keep_caret_visible :: (ui: *UI_State, edit: *Text_Edit, inner: UI_Rect, gutter: float, style: Text_Style, metrics: Font_Metrics, field: bool) {
@@ -2015,6 +2185,16 @@ editor_paint :: (ui: *UI_State, node: *Node) {
         le := line_end(text_buffer(edit), line);
         text := line_text(text_buffer(edit), line);
 
+        if !paint.field && edit.line_anchors {
+            for edit.line_anchors.list {
+                if line_of_offset(edit.line_anchors.buffer, it.offset) != line continue;
+
+                if it.kind == .BACKGROUND {
+                    draw_rect(ui, .{ inner.x, y, inner.w, metrics.line_height }, it.color);
+                }
+            }
+        }
+
         if !paint.field && line == caret_line && !has_selection(edit) && focused {
             draw_rect(ui, .{ inner.x + gutter, y, inner.w - gutter, metrics.line_height }, with_alpha(t.text, 0.05));
         }
@@ -2087,6 +2267,17 @@ editor_paint :: (ui: *UI_State, node: *Node) {
             number_style := style;
             number_style.color = ifx line == caret_line then t.text else t.text_muted;
             draw_text(ui, inner.x + gutter - width - 10, y, number, number_style);
+        }
+
+        if !paint.field && edit.line_anchors {
+            for edit.line_anchors.list {
+                if it.kind != .DOT || line_of_offset(edit.line_anchors.buffer, it.offset) != line continue;
+
+                column := dot_column(ui, edit, options, style);
+                size := floor(column * 0.7); // whole points, so the dot stays round when snapped
+
+                draw_rect(ui, .{ floor(inner.x + (column - size) / 2), floor(y + (metrics.line_height - size) / 2), size, size }, it.color, radius = size / 2);
+            }
         }
     }
 

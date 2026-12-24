@@ -48,6 +48,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - `Extensions/UI` text views can share one text with `share_text`, and `caret_popup` hangs a popup from the caret.
 - The `Extensions/UI` text editor, lists and `scroll` containers have scrollbars that fade, drag and page.
 - `Extensions/UI`: Tab and Shift+Tab move keyboard focus, and `stepped_zoom` and `zoom_after_key` handle the zoom shortcuts.
+- `Extensions/UI` text editors mark whole lines (`set_line_marks`) and report gutter clicks (`on_gutter_click`).
 - `Extensions/UI` programs on macOS have an application menu with About, Hide and Quit.
 - `Extensions/Terminal` is a terminal emulator without a window, and `terminal_view` in `Extensions/UI` shows a session.
 - `Extensions/Desktop` has `wait_for_events`, `watch_pointer` and `fit_window_size`, the size to open a window at.
