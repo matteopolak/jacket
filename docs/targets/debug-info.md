@@ -26,3 +26,9 @@ In VS Code, with CodeLLDB installed, a launch configuration of type `jai` builds
 On Linux the DWARF is in the executable. macOS linkers leave it in the object files: an unoptimized build keeps them in a `.build` folder beside the program, where lldb finds them (add `.build/` to `.gitignore`), and an optimized build collects it into a `.dSYM` bundle with `dsymutil`. Setting `JAIC_DSYM` writes the bundle at any level.
 
 The DWARF is version 4 on Apple targets and 5 elsewhere, except that `direct` (unoptimized builds) and Cranelift write 4 everywhere. The compile unit calls its language C99, so the expressions you give lldb are C expressions: the second element of an array view is `p xs.data[1]`.
+
+## Unions
+
+The members of an unnamed struct or union are members of the type that holds it, so `p shape.box.x` needs no name for the part in between.
+
+lldb, gdb and cdb show every member of a tagged union, so read the one the tag names. jaic records which tag value selects which member (`DebugTags` in `ir::DebugType`) for tools that read its description; DWARF and CodeView do not carry it.

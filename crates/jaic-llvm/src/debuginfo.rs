@@ -304,6 +304,7 @@ impl<'ctx, 'p> DebugInfo<'ctx, 'p> {
             DebugTypeKind::Struct {
                 fields,
                 union,
+                ..
             } => {
                 let tag = if *union {
                     DW_TAG_UNION_TYPE

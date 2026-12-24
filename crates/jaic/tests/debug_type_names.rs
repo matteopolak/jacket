@@ -11,6 +11,7 @@ use std::sync::Arc;
 use jaic::sema::{Compiler, Options, VirtualFs};
 
 const PRELUDE: &str = "Allocator :: struct { proc: *void; data: *void; }
+Type_Info :: struct { type: u32; runtime_size: s64; }
 Source_Code_Location :: struct { fully_pathed_filename: string; line_number: s64; character_number: s64; }";
 
 const MAIN: &str = "
@@ -33,10 +34,15 @@ fn prepared() -> Compiler {
 
 /// As `prepared`, with data pointers of `pointer_size` bytes when given.
 fn prepared_for(pointer_size: Option<u8>) -> Compiler {
+    compile(MAIN, pointer_size)
+}
+
+/// `prepared_for` of the program `source`.
+fn compile(source: &str, pointer_size: Option<u8>) -> Compiler {
     let mut fs = VirtualFs::default();
 
     fs.insert("/prelude.jai", PRELUDE.as_bytes());
-    fs.insert("/main.jai", MAIN.as_bytes());
+    fs.insert("/main.jai", source.as_bytes());
     let mut options = Options::host();
 
     options.runtime_support = false;
@@ -116,4 +122,74 @@ fn the_character_pointer_is_as_wide_as_the_target_pointer() {
 
         assert_eq!(pointer.size, width, "{pointer_size:?}");
     }
+}
+
+const TAGGED: &str = "
+Kind :: enum { CIRCLE; BOX; EMPTY; }
+Vec :: struct { x: float; y: float; }
+Shape :: union kind: Kind { .BOX ,, box: Vec; .CIRCLE ,, radius: float; }
+Number :: union type: Type { s64 ,, whole: s64; float ,, real: float; }
+Plain :: union { a: s64; b: float; }
+
+main :: () #program_export {
+    shape: Shape;
+    number: Number;
+    plain: Plain;
+}
+";
+
+/// A tagged union's description says which tag value selects which member, so a debugger can
+/// show only the member that holds a value.
+#[test]
+fn tagged_unions_say_which_tag_selects_which_member() {
+    use jaic::ir::{DebugTagValue, DebugTypeKind};
+
+    let compiler = compile(TAGGED, None);
+    let types = &compiler.out.program.debug_types;
+    let cases = |name: &str| {
+        let ty = types.values().find(|t| t.name == name).expect("described");
+        let DebugTypeKind::Struct {
+            fields,
+            tags,
+            ..
+        } = &ty.kind
+        else {
+            panic!("{name} is a struct");
+        };
+
+        tags.as_ref().map(|tags| {
+            let cases: Vec<(String, String)> = tags
+                .cases
+                .iter()
+                .map(|&(value, field)| {
+                    let value = match value {
+                        DebugTagValue::Int(v) => v.to_string(),
+                        DebugTagValue::Type(key) => types[&key].name.clone(),
+                    };
+
+                    (value, fields[field as usize].name.clone())
+                })
+                .collect();
+
+            (fields[tags.tag as usize].name.clone(), cases)
+        })
+    };
+    let pairs = |list: &[(&str, &str)]| -> Vec<(String, String)> {
+        list.iter()
+            .map(|(value, member)| (value.to_string(), member.to_string()))
+            .collect()
+    };
+
+    assert_eq!(
+        cases("Shape"),
+        Some(("kind".into(), pairs(&[("1", "box"), ("0", "radius")])))
+    );
+    assert_eq!(
+        cases("Number"),
+        Some((
+            "type".into(),
+            pairs(&[("s64", "whole"), ("float32", "real")])
+        ))
+    );
+    assert_eq!(cases("Plain"), None);
 }
