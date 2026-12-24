@@ -230,3 +230,20 @@ morphed_coordinates_and_colors :: () {
     check_document("{\"asset\":{\"version\":\"2.0\"},\"accessors\":[{\"componentType\":5126,\"count\":3,\"type\":\"VEC3\",\"min\":[0,0,0],\"max\":[0,0,0]},{\"componentType\":5126,\"count\":3,\"type\":\"VEC4\"},{\"componentType\":5126,\"count\":3,\"type\":\"VEC3\"}],\"meshes\":[{\"primitives\":[{\"attributes\":{\"POSITION\":0,\"COLOR_0\":1},\"targets\":[{\"COLOR_0\":2}]}]}]}", false);
     check_document("{\"asset\":{\"version\":\"2.0\"},\"accessors\":[{\"componentType\":5126,\"count\":3,\"type\":\"VEC3\",\"min\":[0,0,0],\"max\":[0,0,0]},{\"componentType\":5126,\"count\":3,\"type\":\"VEC3\"},{\"componentType\":5122,\"normalized\":true,\"count\":3,\"type\":\"VEC3\"}],\"meshes\":[{\"primitives\":[{\"attributes\":{\"POSITION\":0,\"NORMAL\":1},\"targets\":[{\"NORMAL\":2}]}]}]}", false);
 } @test
+
+// KTX2 and WebP images belong to the texture extensions that name them.
+extension_image_formats :: () {
+    check_document("{\"asset\":{\"version\":\"2.0\"},\"extensionsUsed\":[\"KHR_texture_basisu\"],\"images\":[{\"uri\":\"data:image/ktx2;base64,q0tUWCAyMLsNChoK\"}]}", true);
+    check_document("{\"asset\":{\"version\":\"2.0\"},\"images\":[{\"uri\":\"data:image/ktx2;base64,q0tUWCAyMLsNChoK\"}]}", false);
+    check_document("{\"asset\":{\"version\":\"2.0\"},\"extensionsUsed\":[\"KHR_texture_basisu\"],\"images\":[{\"uri\":\"data:image/ktx2;base64,eHh4eHh4eHh4eHh4\"}]}", false);
+    check_document("{\"asset\":{\"version\":\"2.0\"},\"extensionsUsed\":[\"KHR_texture_basisu\"],\"buffers\":[{\"byteLength\":12,\"uri\":\"data:application/octet-stream;base64,q0tUWCAyMLsNChoK\"}],\"bufferViews\":[{\"buffer\":0,\"byteLength\":12}],\"images\":[{\"bufferView\":0,\"mimeType\":\"image/ktx2\"}]}", true);
+    check_document("{\"asset\":{\"version\":\"2.0\"},\"buffers\":[{\"byteLength\":12,\"uri\":\"data:application/octet-stream;base64,q0tUWCAyMLsNChoK\"}],\"bufferViews\":[{\"buffer\":0,\"byteLength\":12}],\"images\":[{\"bufferView\":0,\"mimeType\":\"image/ktx2\"}]}", false);
+    check_document("{\"asset\":{\"version\":\"2.0\"},\"extensionsUsed\":[\"KHR_texture_basisu\"],\"buffers\":[{\"byteLength\":12,\"uri\":\"data:application/octet-stream;base64,eHh4eHh4eHh4eHh4\"}],\"bufferViews\":[{\"buffer\":0,\"byteLength\":12}],\"images\":[{\"bufferView\":0,\"mimeType\":\"image/ktx2\"}]}", false);
+    check_document("{\"asset\":{\"version\":\"2.0\"},\"extensionsUsed\":[\"EXT_texture_webp\"],\"images\":[{\"uri\":\"data:image/webp;base64,UklGRgQAAABXRUJQ\"}]}", true);
+    check_document("{\"asset\":{\"version\":\"2.0\"},\"images\":[{\"uri\":\"data:image/webp;base64,UklGRgQAAABXRUJQ\"}]}", false);
+    check_document("{\"asset\":{\"version\":\"2.0\"},\"extensionsUsed\":[\"EXT_texture_webp\"],\"images\":[{\"uri\":\"data:image/webp;base64,eHh4eHh4eHh4eHh4\"}]}", false);
+    check_document("{\"asset\":{\"version\":\"2.0\"},\"extensionsUsed\":[\"EXT_texture_webp\"],\"buffers\":[{\"byteLength\":12,\"uri\":\"data:application/octet-stream;base64,UklGRgQAAABXRUJQ\"}],\"bufferViews\":[{\"buffer\":0,\"byteLength\":12}],\"images\":[{\"bufferView\":0,\"mimeType\":\"image/webp\"}]}", true);
+    check_document("{\"asset\":{\"version\":\"2.0\"},\"buffers\":[{\"byteLength\":12,\"uri\":\"data:application/octet-stream;base64,UklGRgQAAABXRUJQ\"}],\"bufferViews\":[{\"buffer\":0,\"byteLength\":12}],\"images\":[{\"bufferView\":0,\"mimeType\":\"image/webp\"}]}", false);
+    check_document("{\"asset\":{\"version\":\"2.0\"},\"extensionsUsed\":[\"EXT_texture_webp\"],\"buffers\":[{\"byteLength\":12,\"uri\":\"data:application/octet-stream;base64,eHh4eHh4eHh4eHh4\"}],\"bufferViews\":[{\"buffer\":0,\"byteLength\":12}],\"images\":[{\"bufferView\":0,\"mimeType\":\"image/webp\"}]}", false);
+    check_document("{\"asset\":{\"version\":\"2.0\"},\"extensionsUsed\":[\"EXT_texture_webp\"],\"images\":[{\"uri\":\"data:image/png;base64,UklGRgQAAABXRUJQ\"}]}", false);
+} @test

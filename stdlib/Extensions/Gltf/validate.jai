@@ -423,7 +423,7 @@ validate_resources :: (asset: *Gltf_Asset, options: Gltf_Options) -> Gltf_Error 
         p := tprint("/images/%", i);
         if !valid_ref(image.buffer_view, d.buffer_views.count) return failure(.INVALID, "image buffer view out of range", p);
         if image.buffer_view.state != .SET && !image.uri.count && image.extensions.kind == .NULL return failure(.INVALID, "image has no source", p);
-        if image.buffer_view.state == .SET && (image.uri.count || (image.mime_type != "image/png" && image.mime_type != "image/jpeg")) return failure(.INVALID, "invalid image source", p);
+        if image.buffer_view.state == .SET && (image.uri.count || !image_type_allowed(d, image.mime_type)) return failure(.INVALID, "invalid image source", p);
     }
 
     for m, i: d.materials {
@@ -459,6 +459,17 @@ validate_resources :: (asset: *Gltf_Asset, options: Gltf_Options) -> Gltf_Error 
     }
 
     return .{};
+}
+
+// PNG and JPEG are core formats. A texture extension that the asset uses adds its own.
+image_type_allowed :: (d: *Gltf_Document, mime: string) -> bool {
+    if mime == "image/png" || mime == "image/jpeg" return true;
+
+    extension := ifx mime == "image/ktx2" then "KHR_texture_basisu" else ifx mime == "image/webp" then "EXT_texture_webp" else "";
+
+    for d.extensions_used if it == extension return true;
+
+    return false;
 }
 
 validate_animations :: (asset: *Gltf_Asset, options: Gltf_Options) -> Gltf_Error {
