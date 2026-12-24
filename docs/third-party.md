@@ -35,6 +35,7 @@ Each recipe in `tools/bindings/recipes/` builds a library from its upstream sour
 | `box3d` | erincatto/box3d | MIT |
 | `cgltf` | jkuhlmann/cgltf | MIT |
 | `curl` | curl/curl (declarations alone) | curl (MIT-like) |
+| `dxc` | microsoft/DirectXShaderCompiler (declarations alone) | University of Illinois/NCSA |
 | `enet` | lsalzman/enet | MIT |
 | `evdev` | libevdev/libevdev (declarations alone) | MIT |
 | `freetype` | freetype/freetype | FreeType License (or GPL-2.0, used under the FreeType License) |

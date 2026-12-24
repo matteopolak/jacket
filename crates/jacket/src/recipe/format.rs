@@ -291,6 +291,7 @@ pub struct Bindings {
     pub bound_paths: Vec<String>,
     pub bind_referenced_types: bool,
     pub cplusplus: bool,
+    pub microsoft_extensions: bool,
     pub com_interfaces: bool,
     pub objective_c: bool,
     pub objc_methods_only: bool,

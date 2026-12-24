@@ -41,6 +41,14 @@ pub(super) const SHIPPED: &[Shipped] = &[
         )],
     ),
     (
+        "dxc",
+        include_str!("../../../../tools/bindings/recipes/dxc.toml"),
+        &[(
+            "system.h",
+            include_str!("../../../../tools/bindings/recipes/dxc/system.h"),
+        )],
+    ),
+    (
         "enet",
         include_str!("../../../../tools/bindings/recipes/enet.toml"),
         &[],
