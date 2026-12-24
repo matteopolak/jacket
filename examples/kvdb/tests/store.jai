@@ -397,3 +397,60 @@ a_log_too_large_to_read_is_an_error_and_is_left_alone :: (t: *Test) {
 
     expect_equal(size, (1 << 30) + 1);
 } @test
+
+#if OS == .LINUX {
+    // Ours: a half written record is cut off at once, so later writes are not lost behind it.
+    a_failed_append_does_not_hide_the_writes_after_it :: (t: *Test) {
+        path := log_path(t);
+        store: Store;
+
+        require_equal(store_open(*store, path).status, Open_Status.OK);
+        require_equal(store_put(*store, "before", "kept"), Write_Status.OK);
+
+        old: Rlimit;
+
+        getrlimit(RLIMIT_FSIZE, *old);
+        signal(SIGXFSZ, SIG_IGN);
+
+        small := old;
+        small.current = 2048;
+        setrlimit(RLIMIT_FSIZE, *small);
+
+        big: [5000] u8;
+
+        for *big it.* = #char "x";
+
+        expect_equal(store_put(*store, "big", cast(string) big), Write_Status.IO_ERROR);
+        setrlimit(RLIMIT_FSIZE, *old);
+
+        expect_equal(store_put(*store, "after", "also kept"), Write_Status.OK);
+        store_close(*store);
+
+        opened := store_open(*store, path);
+
+        defer store_close(*store);
+
+        expect_equal(opened.status, Open_Status.OK);
+
+        value, found := store_get(*store, "after");
+
+        expect(found && value == "also kept");
+    } @test
+
+    #scope_file
+
+    Rlimit :: struct {
+        current: u64;
+        maximum: u64;
+    }
+
+    RLIMIT_FSIZE :: 1;
+    SIGXFSZ :: 25;
+    SIG_IGN :: 1;
+
+    libc :: #system_library "libc";
+
+    getrlimit :: (resource: s32, limit: *Rlimit) -> s32 #foreign libc;
+    setrlimit :: (resource: s32, limit: *Rlimit) -> s32 #foreign libc;
+    signal :: (number: s32, handler: u64) -> u64 #foreign libc;
+}

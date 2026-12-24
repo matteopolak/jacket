@@ -303,12 +303,25 @@ append :: (store: *Store, kind: Record_Kind, key: string, value: string) -> bool
 
     defer free(record);
 
-    if F.failed(F.write_string(*store.log, record)) || F.failed(F.sync(*store.log)) return false;
+    if F.failed(F.write_string(*store.log, record)) || F.failed(F.sync(*store.log)) {
+        drop_unfinished_record(store);
+
+        return false;
+    }
 
     store.log_size += record.count;
     store.log_records += 1;
 
     return true;
+}
+
+// Cuts off what a failed append left behind, so that the next record does not land after half a
+// one, which recovery would take for the end of the log. When that fails too the log stays closed
+// and every later write fails.
+drop_unfinished_record :: (store: *Store) {
+    F.close(*store.log);
+
+    if cut_log(store.path, store.log_size) open_log(store);
 }
 
 replay :: (store: *Store, record: Record) {
