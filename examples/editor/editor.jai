@@ -136,6 +136,7 @@ Editor :: struct {
     query_rev: *Signal(int); // the search text changed
     search_rev: *Signal(int); // the matches were found again
     quick_open_open: *Signal(bool);
+    condition_open: *Signal(bool); // the prompt for a breakpoint's condition
     prompt_kind: *Signal(Dialog_Kind);
     question: *Signal(Question);
     asked_doc: u64;
@@ -210,6 +211,7 @@ init_state :: (ed: *Editor) {
     ed.query_rev = signal(0);
     ed.search_rev = signal(0);
     ed.quick_open_open = signal(false);
+    ed.condition_open = signal(false);
     ed.prompt_kind = signal(Dialog_Kind.OPEN);
     ed.question = signal(Question.NONE);
     ed.entry_error = signal("");
@@ -666,7 +668,7 @@ replace_text :: (ed: *Editor, doc: *Document, text: string) {
         for view: doc.views array_add(*cursors, ifx view then view.cursor else 0);
 
         old := copy_string(contents(*doc.edit),, temp);
-        breakpoints := breakpoint_lines(ed, doc.path);
+        breakpoints := breakpoints_of(ed, doc.path);
 
         set_contents(*doc.edit, text);
         move_caret(*doc.edit, min(cursors[0], doc.edit.buffer.length));

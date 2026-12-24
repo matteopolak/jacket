@@ -789,7 +789,12 @@ stop_at_the_print :: (ui: *UI_State, ed: *Editor) -> bool {
     if at < 0 return false;
 
     move_caret(view(doc), at);
-    toggle_breakpoint_at_caret(ed);
+
+    line, _ := caret_position(view(doc));
+
+    // The line above never stops, and this one does: conditions reach lldb.
+    set_condition(ed, doc.path, line - 1, "point.x > 100");
+    set_condition(ed, doc.path, line, "total == 7");
     start_debugging(ed);
 
     if !wait_for_debugger(ui, ed, stopped_with_variables) || !stopped(ed) return false;

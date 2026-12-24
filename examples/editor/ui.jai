@@ -69,6 +69,10 @@ build :: (ed: *Editor) {
         }, quick_open_overlay);
 
         show(ed, (ed: *Editor) -> bool {
+            return get(ed.condition_open);
+        }, condition_overlay);
+
+        show(ed, (ed: *Editor) -> bool {
             return get(ed.question) == .CLOSE_UNSAVED;
         }, close_question);
 
@@ -340,6 +344,7 @@ fill_debug_menu :: (data: *void, items: *[..] Menu_Entry) {
     array_add(items, .{ label = "Step Out", icon = .ARROW_UP, shortcut = "Shift+F11", enabled = paused, on_select = handler(ed, step_out) });
     array_add(items, menu_separator());
     array_add(items, .{ label = "Toggle Breakpoint", shortcut = "F9", on_select = handler(ed, toggle_breakpoint_at_caret) });
+    array_add(items, .{ label = "Breakpoint Condition…", shortcut = "Shift+F9", on_select = handler(ed, edit_condition) });
     array_add(items, .{ label = "Show Debugger", on_select = handler(ed, show_debugger) });
     array_add(items, .{ label = "Show Debug Console", on_select = handler(ed, (ed: *Editor) {
         show_panel(ed, "console");
@@ -452,6 +457,9 @@ EDITOR_COMMANDS :: Editor_Command.[
     } },
     .{ label = "Toggle Breakpoint", keys = "F9", run = (ed: *Editor) {
         toggle_breakpoint_at_caret(ed);
+    } },
+    .{ label = "Breakpoint Condition…", keys = "Shift+F9", run = (ed: *Editor) {
+        edit_condition(ed);
     } },
     .{ label = "Show Debugger", run = (ed: *Editor) {
         show_debugger(ed);
@@ -601,7 +609,9 @@ global_keys :: (data: *void, ui: *UI_State, event: Input_Event) -> bool {
             pause_debugging(ed);
             return true;
         case .F9;
-            toggle_breakpoint_at_caret(ed);
+            if event.mods.shift edit_condition(ed);
+            else toggle_breakpoint_at_caret(ed);
+
             return true;
         case .F10;
             step_over(ed);
@@ -622,6 +632,7 @@ global_keys :: (data: *void, ui: *UI_State, event: Input_Event) -> bool {
     if event.key == .ESCAPE {
         set(ed.search_open, false);
         set(ed.quick_open_open, false);
+        set(ed.condition_open, false);
         set(ed.question, Question.NONE);
         clear_language_popup(ed);
     }
@@ -666,6 +677,24 @@ submit_prompt :: (ed: *Editor) {
     if use_selected_path(ed, peek(ed.prompt_kind), path) {
         set(ed.quick_open_open, false);
         set_contents(*ed.quick_open_path, "");
+    }
+}
+
+// The condition of the breakpoint that `edit_condition` named.
+condition_overlay :: (ed: *Editor) {
+    t := theme();
+
+    for row(.{ padding_x = 10, padding_y = 6, gap = 8, align = .CENTER, background = t.surface_raised }) {
+        icon(.CHEVRON_RIGHT, .{ size = t.icon_size, muted = true });
+        label("Stop only when", .{ muted = true });
+
+        field := text_field(*ed.debugger.condition, .{ placeholder = "an expression, such as i == 3; empty to stop every time", grow = 1, on_submit = handler(ed, submit_condition) });
+
+        focus_node(context.ui, field);
+
+        button("", .{ variant = .SUBTLE, icon = .CLOSE, tooltip = "Cancel (Escape)", on_click = handler(ed, (ed: *Editor) {
+            set(ed.condition_open, false);
+        }) });
     }
 }
 

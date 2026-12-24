@@ -20,6 +20,7 @@ Phase :: enum {
 Source_Breakpoints :: struct {
     path: string;
     lines: [..] int; // counted from 1, in the text the program was built from
+    conditions: [..] string; // by line; empty for a breakpoint that always stops
     verified: [..] bool; // by line, as the adapter last said
     answered: bool;
 }
@@ -129,8 +130,9 @@ start :: (client: *Client, command: [] string, directory: string, launch: string
     return true;
 }
 
-// Keep the breakpoints of `path` (lines from 1) and send them when the program is running.
-set_breakpoints :: (client: *Client, path: string, lines: [] int) {
+// Keep the breakpoints of `path` (lines from 1) and send them when the program is running. A line with a
+// condition, by the same index, stops only when the condition holds.
+set_breakpoints :: (client: *Client, path: string, lines: [] int, conditions: [] string = .[]) {
     entry: *Source_Breakpoints;
 
     for *client.breakpoints if it.path == path entry = it;
@@ -144,9 +146,15 @@ set_breakpoints :: (client: *Client, path: string, lines: [] int) {
 
     array_reset(*entry.lines);
     array_reset(*entry.verified);
+    for entry.conditions free(it);
+
+    array_reset(*entry.conditions);
     entry.answered = false;
 
-    for lines array_add(*entry.lines, it);
+    for lines {
+        array_add(*entry.lines, it);
+        array_add(*entry.conditions, ifx it_index < conditions.count && conditions[it_index].count then copy_string(conditions[it_index]) else "");
+    }
 
     client.revision += 1;
 
@@ -347,6 +355,9 @@ clear_breakpoints :: (client: *Client) {
         free(it.path);
         array_free(it.lines);
         array_free(it.verified);
+        for condition: it.conditions free(condition);
+
+        array_free(it.conditions);
     }
 
     array_reset_keeping_memory(*client.breakpoints);
@@ -545,7 +556,13 @@ send_breakpoints :: (client: *Client, entry: *Source_Breakpoints) {
     for entry.lines {
         if it_index append(*lines, ",");
 
-        print_to_builder(*lines, "{\"line\":%}", it);
+        print_to_builder(*lines, "{\"line\":%", it);
+
+        condition := entry.conditions[it_index];
+
+        if condition.count print_to_builder(*lines, ",\"condition\":%", Rpc.quote(condition));
+
+        append(*lines, "}");
     }
 
     request(client, "setBreakpoints", tprint("{\"source\":{\"path\":%},\"breakpoints\":[%]}", Rpc.quote(entry.path), builder_to_string(*lines,, temp)), path = entry.path);

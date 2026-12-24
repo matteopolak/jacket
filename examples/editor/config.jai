@@ -15,6 +15,7 @@ Group_Files :: struct @json(default) {
 Breakpoint_Lines :: struct @json(default) {
     file: string;
     lines: [] int;
+    conditions: [] string; // by line; empty stops every time
 }
 
 Config :: struct @json(default) {

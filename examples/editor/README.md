@@ -43,6 +43,7 @@ installed `lldb-dap`; when `lldb-dap` is missing, `jacket` says how to install i
 | Shift+F5 | Stop |
 | F6 | Pause |
 | F9 | Set or remove a breakpoint on the caret's line |
+| Shift+F9 | Give that breakpoint a condition |
 | F10 / F11 / Shift+F11 | Step over / into / out |
 
 The same actions are buttons in the Debug pane, entries of the Debug menu and commands in the
@@ -50,6 +51,9 @@ palette, which also has Restart Debugging. At a pause, the program's line is hig
 pane lists the call stack and the variables, and a variable with members loads them when you open it.
 Click a frame to see its line and variables. The Debug Console shows the program's output and the
 debugger's messages; type an expression in its input line to evaluate it in the selected frame.
+
+A breakpoint with a condition stops only when the expression is true, and has its own colour. lldb
+evaluates the expression in the frame that reaches the line. An empty condition stops every time.
 
 You can edit while the program is paused. Breakpoints and the highlighted line move with the text,
 and the program keeps running the code it was built from until you restart it. Breakpoints are saved

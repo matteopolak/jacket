@@ -391,6 +391,7 @@
         open_document(*ed, source);
         set_breakpoint_lines(*ed, source, int.[3]);
         set_breakpoint_lines(*ed, other, int.[1, 2]);
+        set_condition(*ed, other, 2, "n == 3");
 
         // A change that is not saved is not in the file the lines are kept for.
         doc := active_document(*ed);
@@ -411,14 +412,54 @@
         next: Editor;
 
         mounted_from(*again, *next, root, config);
+
         defer {
             free(*again);
             close_editor(*next);
         }
+
         expect_equal(breakpoint_lines(*next, source).count, 1);
         expect_equal(breakpoint_lines(*next, source)[0], 3);
         expect_equal(breakpoint_lines(*next, other).count, 2);
+        expect_equal(breakpoints_of(*next, other)[1].condition, "n == 3");
         expect(contains(saved, "lib.jai") && !contains(saved, tprint("%/lib.jai", root)));
+    } @test
+
+    a_condition_typed_at_a_breakpoint_goes_to_the_adapter_and_moves_with_its_line :: (t: *Test) {
+        session: Session;
+
+        open_session(t, *session, "normal");
+        defer close_session(*session);
+
+        click(*session.ui, find_role(*session.ui, .TEXT_EDITOR));
+        step(*session.ui);
+
+        doc := active_document(*session.ed);
+
+        move_caret(view(doc), line_start(text_buffer(view(doc)), 3));
+        key(*session, .F9, .{ shift = true });
+        send_text(*session.ui, "x > 0");
+        key(*session, .ENTER);
+        expect(!peek(session.ed.condition_open));
+        expect_equal(breakpoints(*session).count, 1);
+
+        move_caret(view(doc), 0);
+        insert_text(view(doc), "new\n");
+        sync_doc(doc);
+        step(*session.ui);
+
+        point := breakpoints_of(*session.ed, session.source)[0];
+
+        expect(point.line == 4 && point.condition == "x > 0");
+
+        start_debugging(*session.ed);
+        require(until(t, *session, paused));
+
+        log, _ := read_entire_file(session.log,, temp);
+
+        expect(contains(log, "{\"line\":5,\"condition\":\"x > 0\"}"));
+        stop_debugging(*session.ed);
+        require(until(t, *session, idle));
     } @test
 
     a_failed_build_is_read_in_the_console :: (t: *Test) {

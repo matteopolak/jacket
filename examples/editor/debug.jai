@@ -4,7 +4,12 @@
 // The breakpoints of a file no document is open on; an open document keeps its own, as line marks.
 File_Breakpoints :: struct {
     path: string;
-    lines: [..] int; // from 0
+    breakpoints: [..] Breakpoint;
+}
+
+Breakpoint :: struct {
+    line: int; // from 0
+    condition: string; // one of `Debugger.conditions`, or empty to stop every time
 }
 
 // The text of a file as the program was built from it.
@@ -17,6 +22,10 @@ Debugger :: struct {
     client: Dap.Client;
     program: string; // the `jacket` to run: `JAI_EDITOR_DEBUGGER`, else the one on PATH
     closed: [..] File_Breakpoints;
+    conditions: [..] string; // every condition written; a mark names one by its index from 1
+    condition_path: string; // the breakpoint the condition prompt is for
+    condition_line: int;
+    condition: Text_Edit; // the prompt's text
     built: [..] Built_File;
     output: Text_Edit; // the program's output and the console
     input: Text_Edit; // the line typed into the console
@@ -50,10 +59,15 @@ free_debugger :: (ed: *Editor) {
 
     for *debugger.closed {
         free(it.path);
-        array_free(it.lines);
+        array_free(it.breakpoints);
     }
 
     array_free(debugger.closed);
+    for debugger.conditions free(it);
+
+    array_free(debugger.conditions);
+    free(debugger.condition_path);
+    free(*debugger.condition);
     forget_built(debugger);
     array_free(debugger.built);
     array_free(debugger.rows);
@@ -72,20 +86,49 @@ stopped :: (ed: *Editor) -> bool {
 
 // --- Breakpoints ---
 
-// The lines (from 0) of the breakpoints in `path` as its text is now.
+// The breakpoints of `path`, on the lines its text has them on now.
+breakpoints_of :: (ed: *Editor, path: string) -> [] Breakpoint {
+    list: [..] Breakpoint;
+
+    list.allocator = temp;
+    doc := document_at(ed, path);
+
+    if doc {
+        for line_marks(*doc.edit) {
+            if it.kind != .DOT continue;
+
+            condition := "";
+
+            if it.id > 0 condition = ed.debugger.conditions[it.id - 1];
+
+            array_add(*list, .{ it.line, condition });
+        }
+    } else {
+        for ed.debugger.closed if it.path == path for point: it.breakpoints array_add(*list, point);
+    }
+
+    return list;
+}
+
+// The lines (from 0) of the breakpoints in `path`.
 breakpoint_lines :: (ed: *Editor, path: string) -> [] int {
     lines: [..] int;
 
     lines.allocator = temp;
-    doc := document_at(ed, path);
-
-    if doc {
-        for line_marks(*doc.edit) if it.kind == .DOT array_add(*lines, it.line);
-    } else {
-        for ed.debugger.closed if it.path == path for line: it.lines array_add(*lines, line);
-    }
+    for breakpoints_of(ed, path) array_add(*lines, it.line);
 
     return lines;
+}
+
+// The number a mark carries for `condition`: 0 for none.
+condition_id :: (ed: *Editor, condition: string) -> int {
+    if !condition.count return 0;
+
+    for ed.debugger.conditions if it == condition return it_index + 1;
+
+    array_add(*ed.debugger.conditions, copy_string(condition));
+
+    return ed.debugger.conditions.count;
 }
 
 // The files with a breakpoint.
@@ -95,7 +138,7 @@ breakpoint_files :: (ed: *Editor) -> [] string {
     files.allocator = temp;
 
     for ed.docs if it.path.count && breakpoint_lines(ed, it.path).count array_add(*files, it.path);
-    for ed.debugger.closed if it.lines.count && !document_at(ed, it.path) array_add(*files, it.path);
+    for ed.debugger.closed if it.breakpoints.count && !document_at(ed, it.path) array_add(*files, it.path);
 
     return files;
 }
@@ -104,41 +147,112 @@ breakpoint_files :: (ed: *Editor) -> [] string {
 toggle_breakpoint :: (ed: *Editor, path: string, line: int) {
     if !path.count return;
 
-    lines: [..] int;
+    list: [..] Breakpoint;
 
-    lines.allocator = temp;
+    list.allocator = temp;
     found := false;
 
-    for breakpoint_lines(ed, path) {
-        if it == line found = true;
-        else array_add(*lines, it);
+    for breakpoints_of(ed, path) {
+        if it.line == line found = true;
+        else array_add(*list, it);
     }
 
-    if !found array_add(*lines, line);
+    if !found array_add(*list, .{ line, "" });
 
-    set_breakpoint_lines(ed, path, lines);
+    set_breakpoints_of(ed, path, list);
+}
+
+// Make the breakpoint of `path` on `line` stop only when `condition` holds, adding it if there is none.
+// An empty condition stops every time.
+set_condition :: (ed: *Editor, path: string, line: int, condition: string) {
+    list: [..] Breakpoint;
+
+    list.allocator = temp;
+    found := false;
+    kept := "";
+
+    id := condition_id(ed, condition);
+
+    if id kept = ed.debugger.conditions[id - 1];
+
+    for breakpoints_of(ed, path) {
+        point := it;
+
+        if point.line == line {
+            point.condition = kept;
+            found = true;
+        }
+
+        array_add(*list, point);
+    }
+
+    if !found array_add(*list, .{ line, kept });
+
+    set_breakpoints_of(ed, path, list);
 }
 
 toggle_breakpoint_at_caret :: (ed: *Editor) {
-    doc := active_document(ed);
+    doc := breakpoint_document(ed);
 
     if !doc return;
-
-    if !doc.path.count || !Str.ends_with(doc.path, ".jai") {
-        set_status(ed, "Breakpoints go in .jai files");
-        return;
-    }
 
     line, _ := caret_position(view(doc));
 
     toggle_breakpoint(ed, doc.path, line);
 }
 
+// The active document, if breakpoints can go in it; says why not otherwise.
+breakpoint_document :: (ed: *Editor) -> *Document {
+    doc := active_document(ed);
+
+    if !doc return null;
+
+    if !doc.path.count || !Str.ends_with(doc.path, ".jai") {
+        set_status(ed, "Breakpoints go in .jai files");
+        return null;
+    }
+
+    return doc;
+}
+
+// Ask for the condition of the breakpoint on the caret's line, starting from the one it has.
+edit_condition :: (ed: *Editor) {
+    doc := breakpoint_document(ed);
+
+    if !doc return;
+
+    line, _ := caret_position(view(doc));
+    condition := "";
+
+    for breakpoints_of(ed, doc.path) if it.line == line condition = it.condition;
+
+    free(ed.debugger.condition_path);
+    ed.debugger.condition_path = copy_string(doc.path);
+    ed.debugger.condition_line = line;
+    set_contents(*ed.debugger.condition, condition);
+    set(ed.condition_open, true);
+}
+
+submit_condition :: (ed: *Editor) {
+    set(ed.condition_open, false);
+    set_condition(ed, ed.debugger.condition_path, ed.debugger.condition_line, contents(*ed.debugger.condition));
+}
+
+// Breakpoints without conditions on `lines` of `path`, in place of those it had.
 set_breakpoint_lines :: (ed: *Editor, path: string, lines: [] int) {
+    list: [..] Breakpoint;
+
+    list.allocator = temp;
+    for lines array_add(*list, .{ it, "" });
+
+    set_breakpoints_of(ed, path, list);
+}
+
+set_breakpoints_of :: (ed: *Editor, path: string, list: [] Breakpoint) {
     doc := document_at(ed, path);
 
     if doc {
-        mark_document(ed, doc, lines);
+        mark_document(ed, doc, list);
     } else {
         entry: *File_Breakpoints;
 
@@ -149,16 +263,16 @@ set_breakpoint_lines :: (ed: *Editor, path: string, lines: [] int) {
             entry.path = copy_string(path);
         }
 
-        array_reset(*entry.lines);
-        for lines array_add(*entry.lines, it);
+        array_reset(*entry.breakpoints);
+        for list array_add(*entry.breakpoints, it);
     }
 
     send_breakpoints(ed, path);
     bump(ed.debugger.marks_rev);
 }
 
-// Show the breakpoints (at `lines`) and the stopped line on every view of `doc`.
-mark_document :: (ed: *Editor, doc: *Document, lines: [] int) {
+// Show the breakpoints (those of `list`) and the stopped line on every view of `doc`.
+mark_document :: (ed: *Editor, doc: *Document, list: [] Breakpoint) {
     entered := enter_ui(ed);
 
     defer leave_ui(entered);
@@ -169,16 +283,19 @@ mark_document :: (ed: *Editor, doc: *Document, lines: [] int) {
 
     marks.allocator = temp;
 
-    for lines {
-        placed := Dap.verified(client, doc.path, built_line(ed, doc.path, it) + 1);
-        array_add(*marks, .{ it, ifx placed then t.error else t.text_muted, .DOT });
+    // Grey until placed; a breakpoint with a condition has its own colour.
+    for list {
+        placed := Dap.verified(client, doc.path, built_line(ed, doc.path, it.line) + 1);
+        color := ifx !placed then t.text_muted else ifx it.condition.count then t.accent else t.error;
+
+        array_add(*marks, .{ it.line, color, .DOT, condition_id(ed, it.condition) });
     }
 
     path, line := stopped_at(ed);
 
     if path == doc.path {
         color := with_alpha(ifx client.frame == 0 then t.warning else t.accent, STOP_ALPHA);
-        array_add(*marks, .{ line, color, .BACKGROUND });
+        array_add(*marks, .{ line = line, color = color, kind = .BACKGROUND });
     }
 
     for 0..doc.views.count {
@@ -190,31 +307,31 @@ mark_document :: (ed: *Editor, doc: *Document, lines: [] int) {
 
 // Mark `doc` with the breakpoints it has and the stopped line.
 remark :: (ed: *Editor, doc: *Document) {
-    if doc.path.count mark_document(ed, doc, breakpoint_lines(ed, doc.path));
+    if doc.path.count mark_document(ed, doc, breakpoints_of(ed, doc.path));
 }
 
 // A document that is closing keeps its breakpoints here.
 remember_breakpoints :: (ed: *Editor, doc: *Document) {
     if !doc.path.count return;
 
-    lines := breakpoint_lines(ed, doc.path);
+    list := breakpoints_of(ed, doc.path);
 
     // Changes that are thrown away take the lines back to where the file has them.
     if is_dirty(doc) && doc.on_disk {
-        for *lines it.* = map_line(contents(*doc.edit), doc.disk_text, it.*);
+        for *list it.line = map_line(contents(*doc.edit), doc.disk_text, it.line);
     }
 
     for *ed.debugger.closed if it.path == doc.path {
-        array_reset(*it.lines);
-        for line: lines array_add(*it.lines, line);
+        array_reset(*it.breakpoints);
+        for point: list array_add(*it.breakpoints, point);
         return;
     }
 
-    if !lines.count return;
+    if !list.count return;
 
     entry := array_add(*ed.debugger.closed);
     entry.path = copy_string(doc.path);
-    for lines array_add(*entry.lines, it);
+    for list array_add(*entry.breakpoints, it);
 }
 
 // A document that opens takes back the breakpoints kept for its file.
@@ -222,15 +339,15 @@ restore_breakpoints :: (ed: *Editor, doc: *Document) {
     for ed.debugger.closed {
         if it.path != doc.path continue;
 
-        lines: [..] int;
+        list: [..] Breakpoint;
 
-        lines.allocator = temp;
-        for line: it.lines array_add(*lines, line);
+        list.allocator = temp;
+        for point: it.breakpoints array_add(*list, point);
 
         free(it.path);
-        array_free(it.lines);
+        array_free(it.breakpoints);
         array_ordered_remove_by_index(*ed.debugger.closed, it_index);
-        mark_document(ed, doc, lines);
+        mark_document(ed, doc, list);
 
         return;
     }
@@ -239,11 +356,16 @@ restore_breakpoints :: (ed: *Editor, doc: *Document) {
 }
 
 // The text of `doc` was replaced by what is on disk: keep the breakpoints on their lines.
-move_breakpoints :: (ed: *Editor, doc: *Document, old: string, lines: [] int) {
-    moved: [..] int;
+move_breakpoints :: (ed: *Editor, doc: *Document, old: string, list: [] Breakpoint) {
+    moved: [..] Breakpoint;
 
     moved.allocator = temp;
-    for lines array_add(*moved, map_line(old, contents(*doc.edit), it));
+
+    for list {
+        line := map_line(old, contents(*doc.edit), it.line);
+
+        array_add(*moved, .{ line, it.condition });
+    }
 
     mark_document(ed, doc, moved);
 }
@@ -256,16 +378,21 @@ save_breakpoints :: (ed: *Editor) {
 
     for path: breakpoint_files(ed) {
         lines: [..] int;
+        conditions: [..] string;
         doc := document_at(ed, path);
 
-        for line: breakpoint_lines(ed, path) {
-            if doc && is_dirty(doc) && doc.on_disk array_add(*lines, map_line(contents(*doc.edit), doc.disk_text, line));
-            else array_add(*lines, line);
+        for breakpoints_of(ed, path) {
+            line := it.line;
+
+            if doc && is_dirty(doc) && doc.on_disk line = map_line(contents(*doc.edit), doc.disk_text, line);
+
+            array_add(*lines, line);
+            array_add(*conditions, ifx it.condition.count then copy_string(it.condition) else "");
         }
 
         relative, inside := Fs.relative_to(path, ed.root);
 
-        array_add(*entries, .{ copy_string(ifx inside then relative else path), lines });
+        array_add(*entries, .{ copy_string(ifx inside then relative else path), lines, conditions });
     }
 
     ed.config.breakpoints = entries;
@@ -278,7 +405,21 @@ restore_saved_breakpoints :: (ed: *Editor) {
     for entry: ed.config.breakpoints {
         path := ifx is_absolute(entry.file) then entry.file else tprint("%/%", ed.root, entry.file);
 
-        if file_exists(path) set_breakpoint_lines(ed, path, entry.lines);
+        if !file_exists(path) continue;
+
+        list: [..] Breakpoint;
+
+        list.allocator = temp;
+
+        for line: entry.lines {
+            id := 0;
+
+            if it_index < entry.conditions.count id = condition_id(ed, entry.conditions[it_index]);
+
+            array_add(*list, .{ line, ifx id then ed.debugger.conditions[id - 1] else "" });
+        }
+
+        set_breakpoints_of(ed, path, list);
     }
 }
 
@@ -368,19 +509,24 @@ stopped_at :: (ed: *Editor) -> string, int {
 // Tell the adapter the breakpoints of `path` in the program's lines.
 send_breakpoints :: (ed: *Editor, path: string) {
     lines: [..] int;
+    conditions: [..] string;
 
     lines.allocator = temp;
+    conditions.allocator = temp;
 
-    for breakpoint_lines(ed, path) {
-        line := built_line(ed, path, it) + 1;
+    for breakpoints_of(ed, path) {
+        line := built_line(ed, path, it.line) + 1;
         known := false;
 
         for found: lines if found == line known = true;
 
-        if !known array_add(*lines, line);
+        if known continue;
+
+        array_add(*lines, line);
+        array_add(*conditions, it.condition);
     }
 
-    Dap.set_breakpoints(*ed.debugger.client, path, lines);
+    Dap.set_breakpoints(*ed.debugger.client, path, lines, conditions);
 }
 
 // --- The session ---
