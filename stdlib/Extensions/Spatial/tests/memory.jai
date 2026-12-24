@@ -242,3 +242,30 @@ export_replaces_and_handles_empty :: () {
     expect(nodes.count == 19 && indices.count == 10);
     expect(size_of(Bvh_Gpu_Node) == 32);
 } @test
+
+// A float64 box is rounded outward, so the node a shader tests still holds its items.
+a_float64_tree_exports_boxes_that_hold_the_originals :: () {
+    bvh: Bvh(3, float64, int);
+    low := DVec3.{ 100000001, -100000001, 0.1 };
+    high := DVec3.{ 100000003, -100000000.5, 0.7 };
+
+    build(*bvh, Bvh_Item(3, float64, int).[.{ 0, .{ low, high } }, .{ 1, .{ DVec3.{ -1.0e300, 0, 1.0e-300 }, DVec3.{ 1.0e-300, 1, 1.0e300 } } }]);
+    defer free(*bvh);
+
+    nodes: [..] Bvh_Gpu_Node;
+    indices: [..] u32;
+
+    defer array_free(nodes);
+    defer array_free(indices);
+
+    export_gpu(*bvh, *nodes, *indices);
+
+    for node: nodes if node.count > 0 {
+        box := bvh.items[indices[node.first]].box;
+
+        for axis: 0..2 {
+            expect(cast(float64) node.min[axis] <= box.min.e[axis], tprint("min % above %", node.min[axis], box.min.e[axis]));
+            expect(cast(float64) node.max[axis] >= box.max.e[axis], tprint("max % below %", node.max[axis], box.max.e[axis]));
+        }
+    }
+} @test
