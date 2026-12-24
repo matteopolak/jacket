@@ -162,3 +162,27 @@ fn unwritten_workspace_output_warning_is_styled_and_relative() {
         "{plain:?}"
     );
 }
+
+/// A code generation that fails leaves no object file behind, empty or partial.
+#[test]
+fn a_failed_code_generation_leaves_no_object_file() {
+    let dir = TempDir::new("cli-failed-codegen-objects");
+
+    std::fs::write(dir.join("main.jai"), "main :: () {}\n").unwrap();
+
+    // The `direct` backend refuses sanitized builds once the output is prepared.
+    let output = test_support::jaic!()
+        .args(["main.jai", "-backend", "direct", "-sanitize", "address"])
+        .current_dir(&dir)
+        .output()
+        .unwrap();
+
+    assert!(!output.status.success());
+    let left: Vec<_> = std::fs::read_dir(&dir)
+        .unwrap()
+        .map(|e| e.unwrap().file_name())
+        .filter(|name| name != "main.jai")
+        .collect();
+
+    assert!(left.is_empty(), "{left:?}");
+}

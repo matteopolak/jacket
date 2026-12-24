@@ -597,6 +597,20 @@ fn remove_stale_objects(dir: &Path, file_name: &std::ffi::OsStr) {
     }
 }
 
+/// Delete what a failed code generation wrote for `output`: the first object, which [`prepare`]
+/// created empty (the output itself for an object file), and any other unit's.
+///
+/// [`prepare`]: NativeBackend::prepare
+fn discard_objects(object: &Path, output: &Path) {
+    let _ = std::fs::remove_file(object);
+
+    if object != output
+        && let (Some(dir), Some(name)) = (object.parent(), output.file_name())
+    {
+        remove_stale_objects(dir, name);
+    }
+}
+
 /// The `#program_export` names that reach the linker as arguments rather than in the objects
 /// (`Target::exports_through_linker`).
 fn linker_exports(program: &jaic::ir::Program, target: Target) -> Vec<String> {
@@ -739,7 +753,7 @@ impl OutputBackend for NativeBackend {
         });
 
         timings::codegen_stages();
-        let objects = objects?;
+        let objects = objects.inspect_err(|_| discard_objects(&object, output))?;
 
         if let Some(store) = &options.code_store {
             store.flush();
@@ -875,7 +889,8 @@ impl OutputBackend for NativeBackend {
         });
 
         timings::codegen_stages();
-        let objects = objects?;
+        let objects =
+            objects.inspect_err(|_| discard_objects(&prepared.object, &prepared.output))?;
         let libraries = jaic_native::used_libraries(program);
         let inputs = jaic_native::link_inputs(
             &libraries,
