@@ -4481,6 +4481,20 @@
       }
     },
     {
+      "id": "enum-counts-past-signed-maximum",
+      "source": "negative/enum-counts-past-signed-maximum.jai",
+      "sha256": "42365556f8700e3716d232b80016ec469ee9fca5847e591f51368f1853bed2eb",
+      "suite": "negative",
+      "feature": "an enum does not count past a signed type's maximum",
+      "kind": "negative",
+      "target": "host",
+      "dependencies": [],
+      "negative": {
+        "check": "enum value 128 is out of range",
+        "code": "enum-value-out"
+      }
+    },
+    {
       "id": "scope-at-runtime",
       "source": "negative/scope-at-runtime.jai",
       "sha256": "d0eb061630017685ecb67b0ad003a00239eec1e8d05f68caa5ed7eefc2d76bba",
