@@ -316,3 +316,15 @@ quantize_clamps_and_the_ends_are_exact :: () {
     expect(dequantize(0, -3, 9, 10) == -3 && dequantize(1023, -3, 9, 10) == 9, "ends");
     expect(quantize(1, 0, 1, 32) == 0xffffffff, "32 bits");
 } @test
+
+// The squares of these components leave float32's range; the direction is still plain.
+octahedral_directions_of_any_length :: () {
+    for axis: Vec3.[Vec3.X, Vec3.Y, Vec3.NEG_X, Vec3.NEG_Y] {
+        for scale: float32.[cast(float32) 1.0e20, cast(float32) 3.0e38, cast(float32) 1.0e-25, cast(float32) 1.0e-44] {
+            v := axis * scale;
+
+            expect(unpack_octahedral16(pack_octahedral16(v)) == axis, tprint("16 bits %", v));
+            expect(unpack_octahedral32(pack_octahedral32(v)) == axis, tprint("32 bits %", v));
+        }
+    }
+} @test
