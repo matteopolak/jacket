@@ -211,10 +211,11 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - A named `return` that leaves out an unnamed result is a compile error, not a run-time trap.
 - Hover keeps a parameter's size after an edit to the polymorphic struct it uses.
 - Compile-time code that uses SIMD byte lookups or 128-bit integers runs faster on Windows.
+- A `#modify` block that only computes runs once for the same types, so checking is faster.
 - A macro's `return` that leaves out a result is an error, instead of returning garbage.
 - A macro's named results can be assigned in its body, as a procedure's can.
-- With `-cache`, a `#modify` block that reads type information no longer rejects types it accepts.
 - `Type_Info_Struct.members` lists the constants a struct declares inside `#if` branches.
+- With `-cache`, a `#modify` block that reads type information no longer rejects types it accepts.
 - A pinned library's second module (`Vulkan/No_Prototypes`) uses the pinned version too.
 - Opening a file no longer lets an unused macro or polymorph start programs or services.
 - Opening a file no longer runs an unused macro's compile-time code on made-up argument values.

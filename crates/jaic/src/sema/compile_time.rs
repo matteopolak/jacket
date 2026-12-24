@@ -39,6 +39,8 @@ pub struct CompileTime {
     /// How many runs started where a global was changed, and whether one made a constant.
     pub(crate) changed_runs: u64,
     pub(crate) constant_from_changed: bool,
+    /// The code found to be nothing an answer cannot be kept for (`run_reached_is_known`).
+    pub(in crate::sema) cleared: super::unit_cache::Cleared,
     /// Compile-time runs that ended in a trap so far.
     pub traps: u64,
     /// Top-level `#run` expressions and the scope each is evaluated in.
@@ -80,6 +82,7 @@ impl CompileTime {
             state_changed: None,
             changed_runs: 0,
             constant_from_changed: false,
+            cleared: super::unit_cache::Cleared::default(),
             traps: 0,
             top_level_runs: Vec::default(),
             asserts: Vec::default(),

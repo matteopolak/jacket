@@ -266,6 +266,21 @@ impl Compiler {
         let key = (block.span, def_scope, values);
         let name = what.trim_matches('`');
 
+        if self.keeps_modify_answers() {
+            if let Some(result) = self.modify_answered(&key, span) {
+                return result;
+            }
+
+            let run = self.modify_run(key.clone());
+            let result = self.without_reentry(key, name, |c| {
+                c.run_modify_block_quoted(def_scope, block, names, what, span)
+            });
+
+            self.modify_ran(run, &result);
+
+            return result;
+        }
+
         if !self.ed.is_live() {
             return self.without_reentry(key, name, |c| {
                 c.run_modify_block_quoted(def_scope, block, names, what, span)

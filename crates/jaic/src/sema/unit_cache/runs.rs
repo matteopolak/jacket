@@ -16,6 +16,8 @@ use crate::intern::Sym;
 use crate::ir::{self, RelocTarget};
 use crate::sema::Span;
 use crate::sema::lower::FnCtx;
+use crate::sema::proc_state::{ModifyKey, ModifyResult};
+use crate::sema::scope::{ScopeId, ScopeKind};
 use crate::sema::{Compiler, TypeId, Value};
 
 /// A value a run gave, as far as one can be kept: the number, truth or text of a constant.
@@ -77,6 +79,16 @@ pub(in crate::sema) enum RunSlot {
     Missing(String, u64),
 }
 
+/// The functions and globals whose code, with all it reaches, an answer can be kept for.
+#[derive(Default)]
+pub(in crate::sema) struct Cleared {
+    funcs: crate::fxhash::HashSet<ir::FuncId>,
+    /// How many pointers each global held: one that gains some has to be looked at again.
+    globals: crate::fxhash::HashMap<ir::GlobalId, usize>,
+    /// Those of `funcs` that had no code yet when they were looked at.
+    missing: crate::fxhash::HashSet<ir::FuncId>,
+}
+
 /// What was counted when a run started.
 pub(in crate::sema) struct RunMark {
     counts: Counts,
@@ -116,6 +128,12 @@ impl Compiler {
             return true;
         }
 
+        self.compile_time_globals_changed()
+    }
+
+    /// Whether a global that compile-time code can write holds something other than what it
+    /// starts with.
+    fn compile_time_globals_changed(&mut self) -> bool {
         // While a run goes on its globals change under the answer.
         let running = self.ct.interp.in_run;
 
@@ -178,7 +196,10 @@ impl Compiler {
         let changed = self.compile_time_state_changed();
 
         self.ct.changed_runs += u64::from(changed);
+        self.run_mark_given(changed)
+    }
 
+    fn run_mark_given(&self, changed: bool) -> RunMark {
         let interp = &self.ct.interp;
 
         RunMark {
@@ -243,6 +264,14 @@ impl Compiler {
     /// constant addresses that bodies lowered for the run made do not count against it, as the
     /// logs of those bodies hold them.
     fn run_only_computed_in(&mut self, mark: &RunMark, logged: bool) -> bool {
+        self.run_left_nothing(mark, logged)
+            && !mark.changed
+            && !self.compile_time_state_changed()
+            && self.run_reached_is_known(mark, true)
+    }
+
+    /// Whether the run did nothing that is counted (`logged`: [`Self::run_only_computed_in`]).
+    fn run_left_nothing(&self, mark: &RunMark, logged: bool) -> bool {
         let interp = &self.ct.interp;
         let same = if logged {
             mark.counts.same_but_logged(&self.effect_counts())
@@ -250,21 +279,56 @@ impl Compiler {
             mark.counts.same_but_made(&self.effect_counts())
         };
 
-        if interp.effects != mark.effects
-            || interp.ambient != mark.ambient
-            || interp.unit_events.noted_so_far() != mark.events
-            || self.ct.traps != mark.traps
-            || !same
-        {
-            return false;
-        }
-
-        !mark.changed && !self.compile_time_state_changed() && self.run_reached_is_ours(mark)
+        same && interp.effects == mark.effects
+            && interp.ambient == mark.ambient
+            && interp.unit_events.noted_so_far() == mark.events
+            && self.ct.traps == mark.traps
     }
 
-    /// Whether everything the run could have executed is library code or code made for compile
-    /// time, and none of it reads a type descriptor that is not finished.
-    fn run_reached_is_ours(&mut self, mark: &RunMark) -> bool {
+    /// Whether nothing the run could have executed uses the allocator's variables or reads a type
+    /// descriptor that is not finished and, with `library`, all of it is library code or code made
+    /// for compile time.
+    fn run_reached_is_known(&mut self, mark: &RunMark, library: bool) -> bool {
+        let mut cleared = std::mem::take(&mut self.ct.cleared);
+        let program = &self.out.program;
+
+        // What is cleared can reach more once a function has got its code or a global a pointer.
+        if cleared
+            .missing
+            .iter()
+            .any(|f| matches!(program.funcs.get(f.0 as usize), Some(Some(_))))
+            || cleared.globals.iter().any(|(g, &pointers)| {
+                program
+                    .globals
+                    .get(g.0 as usize)
+                    .is_none_or(|g| g.relocs.len() != pointers)
+            })
+        {
+            cleared = Cleared::default();
+        }
+
+        let mut seen = Cleared::default();
+        let known = self.reached_is_known(mark, library, &cleared, &mut seen);
+
+        if known {
+            cleared.funcs.extend(seen.funcs);
+            cleared.globals.extend(seen.globals);
+            cleared.missing.extend(seen.missing);
+        }
+
+        self.ct.cleared = cleared;
+        known
+    }
+
+    /// [`Self::run_reached_is_known`], which does not look at what is `cleared` again. What it
+    /// looked at is added to `seen`.
+    fn reached_is_known(
+        &mut self,
+        mark: &RunMark,
+        library: bool,
+        cleared: &Cleared,
+        seen: &mut Cleared,
+    ) -> bool {
         let mut funcs: Vec<ir::FuncId> = (mark.funcs..self.out.program.funcs.len())
             .map(|i| ir::FuncId(i as u32))
             .collect();
@@ -273,23 +337,22 @@ impl Compiler {
         let mut unfinished = self.ty.unfinished_infos();
 
         unfinished.extend(&mark.unfinished);
-        let mut seen_funcs = crate::fxhash::HashSet::default();
-        let mut seen_globals = crate::fxhash::HashSet::default();
 
         loop {
             if let Some(f) = funcs.pop() {
-                if !seen_funcs.insert(f) {
+                if cleared.funcs.contains(&f) || !seen.funcs.insert(f) {
                     continue;
                 }
 
                 let Some(Some(func)) = self.out.program.funcs.get(f.0 as usize) else {
+                    seen.missing.insert(f);
                     continue;
                 };
                 let (origin, name, file) = (func.origin, func.name.clone(), func.source_file);
                 let mut reached: Vec<(ir::RefKind, u32)> = Vec::new();
                 let kept = func.each_ref(|kind, n| reached.push((kind, n)));
 
-                if !self.run_func_is_ours(f, origin, &name) {
+                if library && !self.run_func_is_ours(f, origin, &name) {
                     return false;
                 }
 
@@ -321,13 +384,15 @@ impl Compiler {
                     return false;
                 }
 
-                if !seen_globals.insert(g) {
+                if cleared.globals.contains_key(&g) || seen.globals.contains_key(&g) {
                     continue;
                 }
 
                 let Some(global) = self.out.program.globals.get(g.0 as usize) else {
                     continue;
                 };
+
+                seen.globals.insert(g, global.relocs.len());
 
                 for reloc in &global.relocs {
                     match reloc.target {
@@ -464,9 +529,109 @@ pub(in crate::sema) enum ModifySlot {
     Missing(String, u64),
 }
 
+/// A `#modify` block about to run whose answer the compile may keep for itself.
+pub(in crate::sema) struct ModifyRun {
+    key: ModifyKey,
+    generation: u64,
+    mark: RunMark,
+}
+
 const REJECTED: &str = "#modify rejected the arguments to ";
 
 impl Compiler {
+    /// Whether this compile keeps the answers of its own `#modify` blocks. With a unit cache that
+    /// one keeps them, the editor records what each run read, and a performance report lists every
+    /// run.
+    pub(in crate::sema) fn keeps_modify_answers(&self) -> bool {
+        self.options.unit_cache.is_none()
+            && !self.epochs.checking_is_reported
+            && !self.ed.is_live()
+            && !self.ed.type_probe
+            && !self.has_note_marks()
+            && !self.ct.interp.host.stop_requested()
+            && !self.ct.twin.recording()
+            && self.diag.dependencies.bindings.is_empty()
+    }
+
+    /// What a `#modify` block of `scope` is answered for: a name it reads may mean something else
+    /// once a scope around it has gained a declaration.
+    fn modify_generation(&self, scope: ScopeId) -> u64 {
+        let mut at = Some(scope);
+
+        while let Some(scope) = at {
+            let s = self.scope(scope);
+
+            if !matches!(
+                s.kind,
+                ScopeKind::Module | ScopeKind::File | ScopeKind::Root
+            ) {
+                return self.epochs.namespace_generation;
+            }
+
+            at = s.parent;
+        }
+
+        self.epochs.declaration_generation
+    }
+
+    /// The answer that the same block gave for the same names, when nothing it could have read
+    /// has changed.
+    pub(in crate::sema) fn modify_answered(
+        &mut self,
+        key: &ModifyKey,
+        span: Span,
+    ) -> Option<ModifyResult> {
+        let (generation, result) = self.pr.modify_answers.get(key)?;
+
+        if *generation != self.modify_generation(key.1) {
+            return None;
+        }
+
+        let result = result.clone();
+
+        if self.compile_time_globals_changed() {
+            return None;
+        }
+
+        self.effects_answered();
+        // The rejection names the call that was refused, which is not the one the run was for.
+        Some(result.map_err(|mut error| {
+            error.span = span;
+            error
+        }))
+    }
+
+    /// What the block named by `key`, about to run, counts from.
+    pub(in crate::sema) fn modify_run(&mut self, key: ModifyKey) -> ModifyRun {
+        let changed = self.compile_time_globals_changed();
+
+        ModifyRun {
+            generation: self.modify_generation(key.1),
+            mark: self.run_mark_given(changed),
+            key,
+        }
+    }
+
+    /// Keeps what the block gave when it only computed it.
+    pub(in crate::sema) fn modify_ran(&mut self, run: ModifyRun, result: &ModifyResult) {
+        let answers = match result {
+            Ok(_) => true,
+            Err(error) => error.code == crate::diagnostics::Code::ModifyRejectedArguments,
+        };
+
+        if answers
+            && !run.mark.changed
+            && run.generation == self.modify_generation(run.key.1)
+            && self.run_left_nothing(&run.mark, false)
+            && !self.compile_time_globals_changed()
+            && self.run_reached_is_known(&run.mark, false)
+        {
+            self.pr
+                .modify_answers
+                .insert(run.key, (run.generation, result.clone()));
+        }
+    }
+
     /// Looks for the answer of the block at `block_span` given the names it sees.
     pub(in crate::sema) fn modify_slot(
         &mut self,
