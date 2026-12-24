@@ -199,6 +199,33 @@ main :: () {
 }
 ```
 
+A cast takes a number. To read a member from its name, say from a file, look the name up: `enum_names` lists the members' names and `enum_values_as_s64` their numbers, in the same order.
+
+```jai
+#import "Basic";
+
+Status :: enum u16 {
+    OK :: 200;
+    NOT_FOUND :: 404;
+}
+
+status_named :: (name: string) -> Status, found: bool {
+    for enum_names(Status) {
+        if it == name return cast(Status) enum_values_as_s64(Status)[it_index], true;
+    }
+    return .OK, false;
+}
+
+main :: () {
+    status, found := status_named("NOT_FOUND");
+    print("% %\n", cast(int) status, found);
+}
+```
+
+```text
+404 true
+```
+
 When the members are options that can be combined, declare an `enum_flags` instead. Its members get one bit each, `|` joins them, and `&` asks whether one is set. The calculator takes one to say what to print besides the answer:
 
 ```jai program=calculator/structs-and-enums.jai
