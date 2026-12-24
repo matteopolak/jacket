@@ -12,7 +12,7 @@ use crate::cli::Cli;
 #[allow(clippy::doc_markdown, clippy::duplicated_attributes)]
 #[derive(Default, Args)]
 pub struct Tuning {
-    /// generate code as exactly <n> modules (1 is -no_split; only a build uses it)
+    /// generate code as exactly <n> modules (1 is -no_split; only a build uses it, and not with -backend direct)
     #[arg(
         name = "-codegen_units",
         value = "n",

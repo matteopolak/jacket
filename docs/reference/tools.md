@@ -93,7 +93,7 @@ By default jaic builds a native executable. Options may come before or after the
 | `-deps_file <file>` | after the compile, write the source files it read to the file, as -deps lists them |
 | `-emit_references <file>` | with -check, write one JSON line to the file for each use, in the program's own files, of a standard library declaration (its module, name, kind and where it is declared and used) |
 | `-no_workspace_output` | (-interp only) do not write what a metaprogram's workspaces ask for |
-| `-codegen_units <n>` | generate code as exactly &lt;n&gt; modules (1 is -no_split; only a build uses it) |
+| `-codegen_units <n>` | generate code as exactly &lt;n&gt; modules (1 is -no_split; only a build uses it, and not with -backend direct) |
 
 ##### Plugins
 
@@ -128,7 +128,7 @@ By default jaic builds a native executable. Options may come before or after the
 | `-profile` | count what the interpreter runs per procedure and print the busiest |
 | `-profile_runs` | print the compile-time runs (#run, constants, metaprograms) by the work they did |
 | `-run_budget <steps>` | steps (loop iterations and calls) one compile-time run may execute before it fails (default 1000000000; 0: no limit) |
-| `-debug_compile_time <stdio\|PORT>` | serve a debugger for compile-time code (#run, metaprograms) on 127.0.0.1, or as =stdio, or on =PORT, and wait for a Debug Adapter Protocol client (docs/tools/debugging-compile-time-code.md) |
+| `-debug_compile_time[=<stdio\|PORT>]` | serve a debugger for compile-time code (#run, metaprograms) on 127.0.0.1, or as =stdio, or on =PORT, and wait for a Debug Adapter Protocol client (docs/tools/debugging-compile-time-code.md) |
 
 ##### Performance
 
@@ -252,7 +252,8 @@ jailint [options] [paths...]
 | `--list` | List the rules and their default levels |
 | `-v, --verbose` | Show each program as it is compiled |
 | `-h, --help` | print this help |
-| `-V, --version` | print the version Files or folders to scan explicitly; without paths, use the project's entrypoints |
+| `-V, --version` | print the version |
+| `<paths>` | Files or folders to scan explicitly; without paths, use the project's entrypoints |
 
 #### Program
 

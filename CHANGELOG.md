@@ -297,6 +297,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - `jacket test --os android` runs the test of `Extensions/Android_App`.
 - `jacket` and `jaic` no longer replace a symbolic link with a file when rewriting it.
 - Errors from `jacket build` and `jacket run` suggest `jacket` commands, not `jaic` ones.
+- `-codegen_units` with `-backend direct` is an error; it had no effect.
 - A damaged module cache file is no longer read; what it held is compiled again.
 
 #### Examples

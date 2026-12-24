@@ -266,6 +266,10 @@ fn command_line_mistakes_explain_themselves() {
             ],
         ),
         (
+            &["ok.jai", "-backend", "direct", "-codegen_units", "3"],
+            &["`-codegen_units` does not apply to `-backend direct`"],
+        ),
+        (
             &["ok.jai", "-O7"],
             &[
                 "error[cli-usage]: unknown optimization level `-O7`",

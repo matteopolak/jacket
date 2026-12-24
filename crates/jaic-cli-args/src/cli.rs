@@ -579,6 +579,13 @@ impl Cli {
             ));
         }
 
+        if self.tuning.codegen_units.is_some() && self.backend == Some(CodegenBackend::Direct) {
+            return Err(
+                CliError::new("`-codegen_units` does not apply to `-backend direct`")
+                    .help("`direct` divides its own work; leave the option out"),
+            );
+        }
+
         if self.quiet && self.verbose {
             return Err(CliError::new(
                 "`-quiet` and `-verbose` contradict each other",
