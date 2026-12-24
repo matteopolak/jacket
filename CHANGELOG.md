@@ -212,6 +212,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - With LLVM, a program builds to the same bytes whatever the number of threads.
 - Compile-time code that asks for more memory than exists gets null; the editor and `jailint` no longer hang.
 - An access far outside compile-time heap memory reports the program's address and whether it wrote.
+- After a `fork`, compile-time and `-interp` programs no longer read bytes the other process copied.
 
 #### Standard library
 

@@ -138,6 +138,7 @@ SKIP: dict[str, dict[str, str]] = {
         "interp::native_frame::tests::a_call_with_a_large_frame_is_measured_at_the_stack_it_uses": ASSEMBLY,
         "interp::native::wide::arch::tests::": ASSEMBLY,
         "interp::posix::tests::the_tables_agree_with_the_stdlib_declarations": DLOPEN,
+        "interp::probe::tests::a_forked_child_does_not_read_what_its_parent_copies": "forks, which Miri does not implement",
         "interp::probe::tests::a_protected_page_in_the_middle_of_a_known_mapping_is_found": PAGE_MAP,
         "interp::probe::tests::copies_readable_memory_and_refuses_the_rest": PAGE_MAP,
         "interp::probe::tests::memory_intrinsics_preserve_overlap_and_empty_ranges": DLOPEN,
