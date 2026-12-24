@@ -132,10 +132,11 @@ impl Spec {
         for opt in options {
             for spelling in spellings(opt) {
                 let help = escape(first_line(opt));
+                let value = escape(opt.value).replace(':', "\\:");
                 let action = match (opt.kind, opt.hint) {
-                    (Kind::Value, "dir") => format!(":{}:_files -/", opt.value),
-                    (Kind::Value, "file") => format!(":{}:_files", opt.value),
-                    (Kind::Value, _) => format!(":{}: ", opt.value),
+                    (Kind::Value, "dir") => format!(":{value}:_files -/"),
+                    (Kind::Value, "file") => format!(":{value}:_files"),
+                    (Kind::Value, _) => format!(":{value}: "),
                     _ => String::new(),
                 };
 

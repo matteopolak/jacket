@@ -666,3 +666,18 @@ fn an_optional_value_is_shown_and_completed_as_optional() {
         "{fish}"
     );
 }
+
+#[test]
+fn a_value_name_is_quoted_for_zsh() {
+    #[derive(Args, Default)]
+    #[args(name = "listed", usage = "listed [options]")]
+    struct Listed {
+        /// odd
+        #[arg(name = "-odd", value = "it's:x")]
+        odd: Option<String>,
+    }
+
+    let zsh = Listed::spec().completions(Shell::Zsh);
+
+    assert!(zsh.contains(":it'\\''s\\:x: '"), "{zsh}");
+}
