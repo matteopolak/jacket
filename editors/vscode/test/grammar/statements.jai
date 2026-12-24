@@ -64,6 +64,9 @@
 //                      ^^^^^^^^^ storage.modifier.cast.jai
 //                                         ^^ keyword.operator.cast.jai
 //                                           ^^^^^^ storage.modifier.cast.jai
+  y >>=,logical 1;
+//  ^^^ keyword.operator.assignment.compound.jai
+//      ^^^^^^^ storage.modifier.shift.jai
 
   v := ifx a > b then a else b;
 //     ^^^ keyword.control.jai

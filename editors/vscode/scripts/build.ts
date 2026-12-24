@@ -168,7 +168,7 @@ const layoutKeys = {
   "case-indent": count(0, 16, undefined, "Indentation of `case` lines in `if x == {`. Default: `indent-width`."),
   "case-body-indent": count(0, 16, undefined, "Indentation of the statements under a `case`. Default: `indent-width`."),
   "max-blank-lines": count(0, 100, 2, "Consecutive blank lines kept."),
-  "max-width": count(10, 10000, 100, "Line width reported by `jaifmt --verbose`; lines are never wrapped."),
+  "max-width": count(10, 10000, 100, "Width a list written over several lines must fit to be joined onto one; `jaifmt --verbose` reports longer lines. Lines are never wrapped."),
   "brace-style": {
     type: "string",
     enum: ["same_line", "preserve"],
@@ -431,7 +431,7 @@ const jacket = {
           "runtime-checks": { type: "boolean", markdownDescription: "Bounds, null-pointer, overflow and cast checks, and stack traces; `false` is `-no_runtime_checks`. Built in: on for `debug`, off for `release` and `bench`." },
           "debug-info": { type: "boolean", markdownDescription: "Native debug information; `false` is `-no_debug_info`. Built in: on, off for `bench`." },
           strip: { type: "boolean", markdownDescription: "Leave symbols and debug information out of the linked program; wins over `debug-info`. Built in: off." },
-          backend: { type: "string", enum: ["auto", "llvm", "cranelift", "tpde"], markdownDescription: "The code generator. `auto` is jaic's choice: cranelift unoptimized, llvm optimized. `tpde` writes unoptimized x86-64 Linux builds with a jaic built with TPDE." },
+          backend: { type: "string", enum: ["auto", "llvm", "direct"], markdownDescription: "The code generator. `auto` is jaic's choice: direct unoptimized, llvm optimized. `direct` is jaic's own code generator." },
           "jaic-flags": { type: "array", items: { type: "string" }, markdownDescription: "More jaic flags, added as written before the command line's own. A set list replaces the inherited one." },
         },
       },

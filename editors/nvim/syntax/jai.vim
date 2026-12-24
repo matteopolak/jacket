@@ -20,6 +20,7 @@ syn keyword jaiStatement break continue return remove defer push_context using
 syn keyword jaiKeyword struct union enum enum_flags operator inline no_inline interface
 syn keyword jaiOperator cast xx
 syn match jaiCastFlag +\%(\<\%(cast\|xx\)\>\s*\)\@<=,\s*\%(no_check\|trunc\|truncate\|force\)\>+
+syn match jaiCastFlag +\%(>>=\=\s*\)\@<=,\s*logical\>+
 syn keyword jaiBoolean true false
 syn keyword jaiConstant null
 syn keyword jaiBuiltin it it_index context

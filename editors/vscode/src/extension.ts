@@ -1,3 +1,4 @@
+import { retire } from "./retire";
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as vscode from "vscode";
@@ -275,14 +276,9 @@ async function replaceServer(expansions: ExpansionDocuments): Promise<void> {
   const old = client;
   client = undefined;
   if (old) {
-    try {
-      // Documents opened as the old server started must not be opened after its `shutdown`.
-      await openings.get(old)?.();
-      await old.stop(5000);
-    } catch (error) {
-      log.warn(`stopping jailsp: ${String(error)}`);
-    }
-    await old.dispose();
+    // Documents opened as the old server started must not be opened after its `shutdown`.
+    await openings.get(old)?.().catch((error: unknown) => log.warn(`stopping jailsp: ${String(error)}`));
+    await retire(old, (message) => log.warn(message));
   }
   programs.starting();
   await startServer(expansions);

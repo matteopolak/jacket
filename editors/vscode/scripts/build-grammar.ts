@@ -372,6 +372,11 @@ const grammar = {
             2: { name: "storage.modifier.cast.jai" },
           },
         },
+        {
+          // `x >>,logical 1`, `x >>=,logical 1`.
+          match: `(?<=>>|>>=)\\s*,\\s*(logical)${E}`,
+          captures: { 1: { name: "storage.modifier.shift.jai" } },
+        },
         { name: "storage.type.jai", match: words(["struct", "union", "enum", "enum_flags"]) },
         { name: "storage.type.function.operator.jai", match: words(["operator"]) },
         { name: "storage.modifier.jai", match: words(["inline", "no_inline", "interface"]) },
@@ -471,6 +476,7 @@ const generated = [
   vimWords("jaiKeyword", lexicon.words.declaration),
   vimWords("jaiOperator", lexicon.words.operator),
   `syn match jaiCastFlag +\\%(\\<\\%(${vimAlternatives(lexicon.words.operator)}\\)\\>\\s*\\)\\@<=,\\s*\\%(${vimAlternatives(CAST_FLAGS)}\\)\\>+`,
+  `syn match jaiCastFlag +\\%(>>=\\=\\s*\\)\\@<=,\\s*logical\\>+`,
   vimWords("jaiBoolean", lexicon.words.boolean),
   vimWords("jaiConstant", lexicon.words.constant),
   vimWords("jaiBuiltin", lexicon.words.variable),

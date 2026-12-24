@@ -79,6 +79,12 @@ export function parseManifest(text: string): ToolchainManifest | undefined {
   }
 }
 
+/** The toolchain version of the checkout an unreleased extension is in, from the workspace's `Cargo.toml`. */
+export function checkoutVersion(cargoToml: string): string | undefined {
+  const table = /^\[workspace\.package\]\r?\n((?:(?!\[).*\r?\n?)*)/m.exec(cargoToml)?.[1];
+  return /^version\s*=\s*"([^"]+)"/m.exec(table ?? "")?.[1];
+}
+
 export function sha256(data: Uint8Array): string {
   return createHash("sha256").update(data).digest("hex");
 }
@@ -245,8 +251,12 @@ export class ToolchainStore {
     return versions.toSorted((a, b) => compareVersions(b, a));
   }
 
-  /** Removes every version but `keep`, and leftovers of interrupted downloads. */
-  async removeAllBut(keep: string): Promise<string[]> {
+  /**
+   * Removes every version but `keep`, and leftovers of interrupted downloads. A folder that
+   * cannot be removed, such as one whose server is still running on Windows, is left for the
+   * next time and named to `kept`.
+   */
+  async removeAllBut(keep: string, kept: (entry: string, error: unknown) => void = () => {}, remove = fs.rm): Promise<string[]> {
     let entries: string[];
     try {
       entries = await fs.readdir(this.root);
@@ -256,8 +266,12 @@ export class ToolchainStore {
     const removed: string[] = [];
     for (const entry of entries) {
       if (entry === keep) continue;
-      await fs.rm(path.join(this.root, entry), { recursive: true, force: true });
-      removed.push(entry);
+      try {
+        await remove(path.join(this.root, entry), { recursive: true, force: true });
+        removed.push(entry);
+      } catch (error) {
+        kept(entry, error);
+      }
     }
     return removed;
   }
@@ -318,13 +332,20 @@ export interface InstallOptions {
 
 /**
  * Downloads, verifies and unpacks the toolchain into `<storage>/toolchain/<version>`, then
- * removes older versions. Returns the folder holding the executables.
+ * removes older versions. Returns the folder holding the executables. A version already
+ * installed from the same archive, with every tool there, is kept as it is: its files may be
+ * in use (Windows does not delete a running jailsp).
  */
 export async function install(options: InstallOptions): Promise<string> {
   const { version, asset, store, fetcher, log, signal } = options;
   const expected = await expectedChecksum(fetcher, version, asset, options.pinned, log, signal);
   if (!expected) {
     throw new ToolchainError(`the release's ${MANIFEST_FILE} does not list ${asset}`, "integrity");
+  }
+  if (store.isInstalled(version, asset, expected) && TOOLS.every((tool) => existsSync(store.toolPath(version, asset, tool)))) {
+    log(`Jacket ${version} is already installed`);
+    await removeOld(store, version, log);
+    return store.binDir(version, asset);
   }
   const url = downloadUrl(version, asset);
   log(`downloading ${url}`);
@@ -349,13 +370,39 @@ export async function install(options: InstallOptions): Promise<string> {
     }
     const marker = { version, asset, sha256: actual, installed: new Date().toISOString() };
     await fs.writeFile(path.join(unpacked, INSTALLED_MARKER), JSON.stringify(marker, null, 2));
-    const target = store.versionDir(version);
-    await fs.rm(target, { recursive: true, force: true });
-    await fs.rename(unpacked, target);
+    await replace(unpacked, store.versionDir(version), path.join(staging, "replaced"));
   } finally {
     await fs.rm(staging, { recursive: true, force: true });
   }
-  const removed = await store.removeAllBut(version);
-  if (removed.length) log(`removed older toolchain folders: ${removed.join(", ")}`);
+  await removeOld(store, version, log);
   return store.binDir(version, asset);
+}
+
+async function removeOld(store: ToolchainStore, keep: string, log: (line: string) => void): Promise<void> {
+  const removed = await store.removeAllBut(keep, (entry, error) => log(`could not remove the old toolchain folder ${entry}: ${String(error)}`));
+  if (removed.length) log(`removed older toolchain folders: ${removed.join(", ")}`);
+}
+
+/**
+ * Moves the folder `unpacked` to `target`. A folder already there is moved to `aside` in one
+ * step first, so one that is in use stays whole.
+ */
+async function replace(unpacked: string, target: string, aside: string): Promise<void> {
+  if (existsSync(target)) {
+    try {
+      await fs.rename(target, aside);
+    } catch (error) {
+      throw new ToolchainError(
+        `could not replace ${target} (${(error as Error).message}); close the other VS Code windows that use this toolchain and try again`,
+        "extract",
+      );
+    }
+  }
+  try {
+    await fs.rename(unpacked, target);
+  } catch (error) {
+    // `aside` is in the staging folder, which is deleted: put the old toolchain back first.
+    if (existsSync(aside)) await fs.rename(aside, target);
+    throw new ToolchainError(`could not install into ${target} (${(error as Error).message}); try again`, "extract");
+  }
 }

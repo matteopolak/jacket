@@ -1,6 +1,6 @@
----Formatting with `jaifmt --stdin`. jailsp has no `textDocument/formatting`, so the plugin runs
----the formatter itself and applies the result as line edits, which keeps folds and marks
----outside the changed lines.
+---Formatting with `jaifmt --stdin`, for `:Jai format` and format-on-save. The plugin runs the
+---formatter itself and applies the result as line edits, which keeps folds and marks outside
+---the changed lines.
 local toolchain = require('jai.toolchain')
 
 local M = {}
@@ -21,7 +21,9 @@ end
 ---@param formatted string[]
 local function apply(bufnr, formatted)
   local before = vim.api.nvim_buf_get_lines(bufnr, 0, -1, false)
-  local hunks = vim.text.diff(table.concat(before, '\n') .. '\n', table.concat(formatted, '\n') .. '\n', { result_type = 'indices' }) --[[@as integer[][] ]]
+  -- `vim.text.diff` is `vim.diff` before Neovim 0.12.
+  local diff = vim.text and vim.text.diff or vim.diff
+  local hunks = diff(table.concat(before, '\n') .. '\n', table.concat(formatted, '\n') .. '\n', { result_type = 'indices' }) --[[@as integer[][] ]]
   for i = #hunks, 1, -1 do
     local start_a, count_a, start_b, count_b = unpack(hunks[i])
     -- A zero count means an insertion *after* line `start`.

@@ -16,6 +16,7 @@ import {
   downloadUrl,
   install,
   MANIFEST_FILE,
+  checkoutVersion,
   parseManifest,
   sha256,
   unsupportedMessage,
@@ -65,7 +66,9 @@ describe("platform to release archive", () => {
     const built = [...matrix.matchAll(/- name: ([a-z0-9-]+)/g)].map((m) => m[1]);
     assert.ok(built.length >= 4, `found ${built.join(", ")}`);
     const packaging = readFileSync(path.join(repository, "tools", "ci", "package_release.sh"), "utf8");
-    assert.match(workflow, /NAME: \$\{\{ matrix\.name \}\}/, "release.yml passes the platform name to the packaging script");
+    const leg = readFileSync(path.join(repository, ".github", "workflows", "release-leg.yml"), "utf8");
+    assert.match(workflow, /^ +name: \$\{\{ matrix\.name \}\}\n +runner:/m, "release.yml passes the platform name to release-leg.yml");
+    assert.match(leg, /NAME: \$\{\{ inputs\.name \}\}/, "release-leg.yml passes the platform name to the packaging script");
     assert.match(packaging, /dir="jacket-\$NAME"/, "package_release.sh packages jacket-<platform>");
     for (const name of built) {
       const asset = `jacket-${name}.${name.startsWith("windows") ? "zip" : "tar.gz"}`;
@@ -80,6 +83,18 @@ describe("platform to release archive", () => {
     assert.equal(
       downloadUrl("0.4.0", "jacket-linux-x64.tar.gz"),
       "https://github.com/matteopolak/jacket/releases/download/v0.4.0/jacket-linux-x64.tar.gz",
+    );
+  });
+});
+
+describe("the checkout's version", () => {
+  it("is the workspace's in Cargo.toml", () => {
+    const text = readFileSync(path.join(repository, "Cargo.toml"), "utf8");
+    assert.match(checkoutVersion(text)!, /^\d+\.\d+\.\d+$/);
+    assert.equal(checkoutVersion('[package]\nversion = "9.9.9"\n'), undefined);
+    assert.equal(
+      checkoutVersion('[workspace.package]\nedition = "2024"\nversion = "1.2.3"\n[dep]\nversion = "4.0.0"\n'),
+      "1.2.3",
     );
   });
 });
@@ -186,6 +201,44 @@ describe("install", () => {
     assert.deepEqual(requests, [downloadUrl("0.4.0", asset)], "pinned checksums need no manifest request");
     assert.equal(progress.at(-1), archive.length);
     assert.deepEqual(await store.installedVersions(), ["0.4.0"]);
+  });
+
+  it("keeps an intact install of the same archive, and replaces one that lost a tool", async () => {
+    const store = new ToolchainStore(mkdtempSync(path.join(tmpdir(), "jai-toolchain-")), "linux");
+    const { fetcher, requests } = fakeRelease({ [asset]: archive });
+    const options = { version: "0.4.0", asset, store, fetcher, pinned, log: () => {}, unpack: fakeUnpack(asset) };
+    const dir = await install(options);
+    const running = path.join(dir, "jailsp");
+    const before = statSync(running).ino;
+    assert.equal(await install(options), dir);
+    assert.equal(statSync(running).ino, before, "the files are not written again");
+    assert.equal(requests.length, 1, "nothing is downloaded again");
+
+    await fs.rm(path.join(dir, "jailint"));
+    assert.equal(await install(options), dir);
+    assert.ok(existsSync(path.join(dir, "jailint")));
+    assert.deepEqual(await fs.readdir(store.root), ["0.4.0"]);
+  });
+
+  it("puts the old install back when the new one cannot be moved into place", async (t) => {
+    const store = new ToolchainStore(mkdtempSync(path.join(tmpdir(), "jai-toolchain-")), "linux");
+    const { fetcher } = fakeRelease({ [asset]: archive });
+    const options = { version: "0.4.0", asset, store, fetcher, pinned, log: () => {}, unpack: fakeUnpack(asset) };
+    const dir = await install(options);
+    await fs.rm(path.join(dir, "jailint"));
+    const rename = fs.rename;
+    let failed = false;
+    t.mock.method(fs, "rename", async (from: string, to: string) => {
+      // The new folder, once: a scanner still has it open.
+      if (!failed && to === store.versionDir("0.4.0")) {
+        failed = true;
+        throw new Error("EPERM");
+      }
+      return rename(from, to);
+    });
+    await assert.rejects(install(options), (e: ToolchainError) => e.kind === "extract" && /EPERM/.test(e.message));
+    assert.ok(existsSync(path.join(dir, "jailsp")), "the old toolchain is still there");
+    assert.deepEqual(await fs.readdir(store.root), ["0.4.0"]);
   });
 
   it("rejects an archive that does not match the pinned checksum, leaving nothing behind", async () => {
@@ -300,5 +353,25 @@ describe("install", () => {
     });
     assert.equal(store.toolPath("0.4.0", zip, "jailsp"), path.join(dir, "jailsp.exe"));
     assert.ok(store.isInstalled("0.4.0", zip));
+  });
+});
+
+describe("removing old versions", () => {
+  it("leaves one that cannot be removed, and removes the others", async () => {
+    const store = new ToolchainStore(mkdtempSync(path.join(tmpdir(), "jai-toolchain-")), "win32");
+    for (const version of ["0.1.0", "0.2.0", "0.3.0"]) await fs.mkdir(store.versionDir(version), { recursive: true });
+    const kept: string[] = [];
+    // Windows refuses to delete the server that is still running.
+    const removed = await store.removeAllBut(
+      "0.3.0",
+      (entry) => kept.push(entry),
+      async (target, options) => {
+        if (String(target) === store.versionDir("0.1.0")) throw Object.assign(new Error("EPERM"), { code: "EPERM" });
+        await fs.rm(target, options);
+      },
+    );
+    assert.equal(kept.length, 1);
+    assert.equal(removed.length, 1);
+    assert.ok(existsSync(store.versionDir("0.3.0")));
   });
 });

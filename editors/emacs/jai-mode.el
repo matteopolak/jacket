@@ -161,6 +161,7 @@ terminating TAG."
     (,(concat "\\(?:\\_<\\(?:cast\\|xx\\)\\_>[ \t]*\\)\\(,\\)[ \t]*\\("
               (regexp-opt jai--cast-flags) "\\)\\_>")
      (2 font-lock-builtin-face))
+    (">>=?[ \t]*,[ \t]*\\(logical\\)\\_>" 1 font-lock-builtin-face)
     (,(jai--words-regexp jai--control-words) . font-lock-keyword-face)
     (,(jai--words-regexp jai--declaration-words) . font-lock-keyword-face)
     (,(jai--words-regexp jai--operator-words) . font-lock-keyword-face)

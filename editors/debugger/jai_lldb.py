@@ -278,6 +278,9 @@ def __lldb_init_module(debugger, internal_dict):
     arrays = r"^\[(\.\.)?\] "
     type_info = r"^Type_Info(_(%s))?$" % TYPE_INFO_STRUCTS
     commands = [
+        # lldb shows a one-byte integer as a character.
+        "type format add -w jai -f unsigned u8",
+        "type format add -w jai -f decimal s8",
         "type summary add -w jai -F %s.string_summary string" % module,
         "type summary add -w jai -e -x -F %s.array_summary '%s'" % (module, arrays),
         "type synthetic add -w jai -x -l %s.ArrayProvider '%s'" % (module, arrays),

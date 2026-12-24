@@ -121,7 +121,7 @@ The `compile_time` settings reach the server as `initializationOptions.compileTi
 | `run`, `build`, `check` | `jaic <file>` (with `-interp` for `run` and `-check` for `check`) in a terminal split |
 | `health` | `:checkhealth jai` |
 
-`jailsp` has no `textDocument/formatting`, so `vim.lsp.buf.format()` does nothing for Jai; use `:Jai format` or `format_on_save`. Quick fixes and the rest of the LSP features work through the usual `vim.lsp.buf.*` functions and Neovim's default mappings.
+`:Jai format` and `format_on_save` run `jaifmt` and change only the lines that differ. `vim.lsp.buf.format()` works too, through `jailsp`, which runs the same formatter. Quick fixes and the rest of the LSP features work through the usual `vim.lsp.buf.*` functions and Neovim's default mappings.
 
 ## Debugging
 

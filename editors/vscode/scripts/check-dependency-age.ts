@@ -60,7 +60,6 @@ else errors.push(`package.json: packageManager should be pnpm@<exact version>, n
 
 // The locked packages are pnpm's to age-check; only pnpm itself is looked up here.
 const names = ["pnpm"];
-let checked = 0;
 async function check(name: string) {
   const response = await fetch(REGISTRY + name.replace("/", "%2F"), {
     headers: { accept: "application/json" },
@@ -71,7 +70,6 @@ async function check(name: string) {
   }
   const meta = await response.json();
   for (const version of wanted.get(name) ?? []) {
-    checked += 1;
     const published = Date.parse(meta.time?.[version] ?? "");
     if (Number.isNaN(published)) errors.push(`${name}@${version}: no publish time`);
     else if (published > cutoff)
