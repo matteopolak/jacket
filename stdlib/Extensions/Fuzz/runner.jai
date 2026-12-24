@@ -63,6 +63,16 @@ run_cases :: (cases: [] Case) -> s32 {
         return 0;
     }
 
+    if only.count {
+        found := false;
+        for cases if it.name == only found = true;
+
+        if !found {
+            print("no case named %\n", only);
+            return 2;
+        }
+    }
+
     r: Rng;
     r.max_len = max_len;
     calls: s64 = 0;
