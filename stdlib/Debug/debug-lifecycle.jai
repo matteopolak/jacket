@@ -16,8 +16,8 @@ init :: () {
     }
 }
 
-// Installs the handler that prints a stack trace, or calls `crash_handler`, when the program
-// crashes. `interactive` is ignored; use [set_report_mode].
+// Installs the handler that prints the faulting address, or calls `crash_handler`, when the program
+// crashes, and then ends it with `Exit_Code.Exception`. `interactive` is ignored; use [set_report_mode].
 // Sources: [@jblow-stream-2021-03-25-compiler-stuff, 3:54:24], [@jblow-stream-2021-03-22-crank-session-implementing-bit-intrinsics, 5:08:35], [@jblow-stream-2019-09-04-4th-compily-compiler-programming-xkf9n3f5lby, 1:37:59]
 enable_signal_handler :: (interactive := false) {
     // This argument deliberately does not change the separate report mode.
