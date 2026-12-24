@@ -21,6 +21,7 @@ uses_component :: (kind: Command_Kind) -> bool {
 // One undoable edit.
 Command :: struct {
     kind: Command_Kind;
+    id: u64; // names the state the scene is in after this step; see `scene_step`
     label: string; // owned
     group: u64; // commands of one group are undone and redone together; 0 is none
     entity: Entity;
@@ -49,6 +50,8 @@ Undo_Stack :: struct {
     done: [..] Command;
     undone: [..] Command; // what `undo` took off `done`, newest last
     limit: s64 = 500;
+    next_id: u64 = 1;
+    base: u64; // the id of the state under the oldest step
     next_token: u64 = 1;
     drag_token: u64; // nonzero while a drag is open
     next_group: u64 = 1;
@@ -187,9 +190,28 @@ redo :: (ed: *Editor) -> bool {
     return true;
 }
 
-// Forgets the history (a new scene was loaded).
+// Forgets the history: the scene was replaced or changed behind its back, so it is in a state of its own now.
 clear_undo :: (ed: *Editor) {
+    next := ed.undo.next_id;
+
     free_undo(*ed.undo);
+    ed.undo.next_id = next;
+    ed.undo.base = new_step_id(*ed.undo);
+}
+
+// An id no step had before.
+new_step_id :: (stack: *Undo_Stack) -> u64 {
+    id := stack.next_id;
+    stack.next_id += 1;
+    return id;
+}
+
+// The id of the state the scene is in: that of the newest step that changed it. A count of steps would not do, as
+// undoing one and making another gives a different scene with as many. Steps on a struct the editor owns (render,
+// physics, navigation, theme) are undoable too but are not part of the scene.
+scene_step :: (ed: *Editor) -> u64 {
+    for < ed.undo.done if !it.raw return it.id;
+    return ed.undo.base;
 }
 
 // Records a finished command: it goes on the stack, the redo history is dropped and the oldest
@@ -198,6 +220,7 @@ push_command :: (ed: *Editor, command: Command) {
     stack := *ed.undo;
     cmd := command;
     cmd.group = stack.group;
+    cmd.id = new_step_id(stack);
 
     if stack.group_label.count {
         Basic.free(cmd.label.data);
@@ -215,6 +238,7 @@ push_command :: (ed: *Editor, command: Command) {
         if top.kind == .FIELD && top.merge_token == cmd.merge_token && top.entity == cmd.entity && top.component == cmd.component
             && top.raw == cmd.raw && top.offset == cmd.offset && top.after.count == cmd.after.count {
             memcpy(top.after.data, cmd.after.data, cmd.after.count);
+            top.id = cmd.id;
             free_command(*cmd);
             return;
         }
@@ -223,6 +247,7 @@ push_command :: (ed: *Editor, command: Command) {
     array_add(*stack.done, cmd);
 
     while stack.done.count > stack.limit {
+        if !stack.done[0].raw stack.base = stack.done[0].id;
         free_command(*stack.done[0]);
         array_ordered_remove_by_index(*stack.done, 0);
     }

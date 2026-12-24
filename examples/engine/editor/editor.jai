@@ -96,7 +96,7 @@ Editor :: struct {
     component_picks: [..] Component_Pick;
     pane_picks: [EDITOR_PANES.count] Pane_Pick;
     scene_path: string; // the open scene's file ("" until saved)
-    saved_undo_count: s64; // `scene_edit_count` when the scene was last saved or opened
+    saved_step: u64; // `scene_step` when the scene was last saved or opened
     path_edit: Text_Edit;
     path_action: Path_Action;
     path_popup: Popup;

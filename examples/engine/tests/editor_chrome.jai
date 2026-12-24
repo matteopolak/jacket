@@ -230,15 +230,15 @@ editor_chrome_scene_files_save_open_and_start_new :: (t: *Test) {
     expect(scene_is_dirty(rig.ed));
 
     // A setting of the editor's own is not a scene change.
-    saved_before := rig.ed.saved_undo_count;
+    saved_before := rig.ed.saved_step;
 
-    rig.ed.saved_undo_count = scene_edit_count(rig.ed);
+    rig.ed.saved_step = scene_step(rig.ed);
     service := navigation(rig.game);
     flags := Field.{ name = "debug", label = "show", kind = .FLAGS, size = size_of(type_of(service.debug_flags)), type = type_info(type_of(service.debug_flags)) };
     flags.enum_info = cast(*Type_Info_Enum) flags.type;
     set_field_enum(rig.ed, raw_target(*service.debug_flags, "Navigation debug"), flags, 1);
     expect(!scene_is_dirty(rig.ed));
-    rig.ed.saved_undo_count = saved_before;
+    rig.ed.saved_step = saved_before;
 
     expect(editor_save_scene(rig.ed, path));
     expect(!scene_is_dirty(rig.ed));

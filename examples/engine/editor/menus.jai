@@ -71,24 +71,16 @@ editor_save_scene :: (ed: *Editor, path: string) -> bool {
     }
 
     set_scene_path(ed, path);
-    ed.saved_undo_count = scene_edit_count(ed);
+    ed.saved_step = scene_step(ed);
     log("Saved %", path);
     fire_scene_hook(ed, .SCENE_SAVED, path);
 
     return true;
 }
 
-// Whether the scene changed since it was last opened or saved. Edits to the editor's own settings
-// (render, physics, navigation, theme) are undoable too but are not part of the scene.
+// Whether the scene changed since it was last opened or saved.
 scene_is_dirty :: (ed: *Editor) -> bool {
-    return scene_edit_count(ed) != ed.saved_undo_count;
-}
-
-// How many done commands changed the scene rather than a struct the editor owns.
-scene_edit_count :: (ed: *Editor) -> s64 {
-    count := 0;
-    for ed.undo.done if !it.raw count += 1;
-    return count;
+    return scene_step(ed) != ed.saved_step;
 }
 
 set_scene_path :: (ed: *Editor, path: string) {
@@ -99,7 +91,7 @@ set_scene_path :: (ed: *Editor, path: string) {
 
 reset_after_load :: (ed: *Editor) {
     clear_undo(ed);
-    ed.saved_undo_count = 0;
+    ed.saved_step = scene_step(ed);
     ed.selection.count = 0;
     ed.primary = NO_ENTITY;
     ed.selection_rev += 1;

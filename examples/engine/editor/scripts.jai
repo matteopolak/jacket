@@ -640,7 +640,10 @@ load_reload_state :: (ed: *Editor, path: string) -> bool {
     keep_commands(*ed.undo.done, state.done);
     keep_commands(*ed.undo.undone, state.undone);
 
-    for ed.undo.done {
+    for *ed.undo.undone it.id = new_step_id(*ed.undo);
+
+    for *ed.undo.done {
+        it.id = new_step_id(*ed.undo);
         ed.undo.next_group = max(ed.undo.next_group, it.group + 1);
         ed.undo.next_token = max(ed.undo.next_token, it.merge_token + 1);
     }
@@ -656,7 +659,7 @@ load_reload_state :: (ed: *Editor, path: string) -> bool {
     remap_handles(ed, handles, result.entities);
 
     set_scene_path(ed, state.scene_path);
-    ed.saved_undo_count = ifx state.dirty then -1 else scene_edit_count(ed);
+    ed.saved_step = ifx state.dirty then new_step_id(*ed.undo) else scene_step(ed);
 
     c := state.camera;
 

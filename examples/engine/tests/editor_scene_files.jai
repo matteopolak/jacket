@@ -124,3 +124,57 @@ scene_files_a_bad_file_changes_nothing :: (t: *Test) {
     expect(!editor_open_scene(ed, Fs.join(f.dir.path, "bad.scene")));
     expect(is_playing(ed));
 } @test
+
+scene_files_the_dirty_mark_knows_which_edit_was_saved :: (t: *Test) {
+    f: Scene_Files;
+
+    open_scene_files(*f);
+    defer close_scene_files(*f);
+    ed := f.ed;
+    e := find_entity(*f.game.world, "first");
+
+    rename_entity(ed, e, "a");
+    expect(editor_save_scene(ed, f.first));
+
+    undo(ed);
+    expect(scene_is_dirty(ed));
+    redo(ed);
+    expect(!scene_is_dirty(ed));
+
+    // As many steps as at the save, but another scene.
+    undo(ed);
+    rename_entity(ed, e, "b");
+    expect(scene_is_dirty(ed));
+
+    // A drag that goes on after a save folds into the step that was saved.
+    position := editor_field(Transform, "position");
+    where := component_target(e, component_id(Transform));
+
+    begin_drag(ed);
+    set_field_vector(ed, where, position, .{ 1, 0, 0, 0 });
+    expect(editor_save_scene(ed, f.first));
+    steps := ed.undo.done.count;
+
+    set_field_vector(ed, where, position, .{ 2, 0, 0, 0 });
+    end_drag(ed);
+    expect_equal(ed.undo.done.count, steps);
+    expect(scene_is_dirty(ed));
+} @test
+
+scene_files_the_dirty_mark_outlives_forgotten_steps :: (t: *Test) {
+    f: Scene_Files;
+
+    open_scene_files(*f);
+    defer close_scene_files(*f);
+    ed := f.ed;
+    e := find_entity(*f.game.world, "first");
+
+    // The oldest step falls off the history, so undoing everything does not reach the opened scene.
+    ed.undo.limit = 3;
+    for 1..4 rename_entity(ed, e, tprint("name %", it));
+
+    while undo(ed) {}
+
+    expect_equal(get(*f.game.world, e, Name).text, "name 1");
+    expect(scene_is_dirty(ed));
+} @test
