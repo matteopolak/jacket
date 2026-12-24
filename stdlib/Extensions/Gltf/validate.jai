@@ -399,7 +399,9 @@ validate_meshes :: (asset: *Gltf_Asset, options: Gltf_Options) -> Gltf_Error {
                 found, _ := table_find(*prim.attributes, key);
 
                 if !found || (key == "POSITION" && (a.min.count != 3 || a.max.count != 3)) return failure(.INVALID, "morph requires base attribute and position bounds", p);
-                if a.count != count || a.type != .VEC3 || a.component_type != .FLOAT return failure(.INVALID, "invalid morph accessor", p);
+
+                base := d.accessors[table_find_pointer(*prim.attributes, key).*];
+                if a.count != count || !morph_format(a, key, base.type) return failure(.INVALID, "invalid morph accessor", p);
             }
         }
     }
@@ -721,6 +723,19 @@ attribute_format :: (a: Gltf_Accessor, key: string) -> bool {
     else if begins_with(key, "WEIGHTS_") || begins_with(key, "COLOR_") format_ok = (a.type == .VEC4 || (begins_with(key, "COLOR_") && a.type == .VEC3)) && (a.component_type == .FLOAT || ((a.component_type == .UNSIGNED_BYTE || a.component_type == .UNSIGNED_SHORT) && a.normalized));
 
     return format_ok;
+}
+
+// A target's displacements are `VEC3` floats, except that texture coordinates take `VEC2` and colors the base
+// attribute's type, both also as normalized integers.
+morph_format :: (a: Gltf_Accessor, key: string, base: Gltf_Accessor_Type) -> bool {
+    texcoord := begins_with(key, "TEXCOORD_");
+    color := begins_with(key, "COLOR_");
+
+    if !texcoord && !color return a.type == .VEC3 && a.component_type == .FLOAT;
+
+    wanted := ifx texcoord then Gltf_Accessor_Type.VEC2 else base;
+
+    return a.type == wanted && (a.component_type == .FLOAT || (a.normalized && a.component_type != .UNSIGNED_INT));
 }
 
 attribute_data :: (asset: *Gltf_Asset, index: u32, key: string, p: string) -> Gltf_Error {
