@@ -223,13 +223,18 @@ render_tagged_union :: (builder: *String_Builder, info: *Type_Info_Struct, base:
         }
     }
 
-    assert(selected > 0 && selected < info.members.count, "tagged union discriminator has no member binding");
-    member := info.members[selected];
-
     append(builder, "{");
     render_item(builder, Any.{ tag.type, cast(*u8) base + tag.offset_in_bytes }, false, false, style, nesting);
-    append(builder, ", ");
-    render_item(builder, Any.{ member.type, cast(*u8) base + member.offset_in_bytes }, false, false, style, nesting);
+
+    // A tag with no member, such as the zero of a union just declared, has no value to show.
+    if selected >= 0 {
+        assert(selected > 0 && selected < info.members.count, "invalid tagged union member binding");
+        member := info.members[selected];
+
+        append(builder, ", ");
+        render_item(builder, Any.{ member.type, cast(*u8) base + member.offset_in_bytes }, false, false, style, nesting);
+    }
+
     append(builder, "}");
 }
 
