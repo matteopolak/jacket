@@ -954,10 +954,14 @@ exchange :: (client: *Client, method: Method, url_text: string, extra: [] Header
     agent_given := false;
 
     for extra {
-        if it.id == .HOST host_given = true;
-        if it.id == .USER_AGENT agent_given = true;
+        field := it;
 
-        array_add(*headers, it,, temp);
+        if field.id == .UNKNOWN field.id = lookup_header_name(field.name);
+
+        if field.id == .HOST host_given = true;
+        if field.id == .USER_AGENT agent_given = true;
+
+        array_add(*headers, field,, temp);
     }
 
     if !host_given {
