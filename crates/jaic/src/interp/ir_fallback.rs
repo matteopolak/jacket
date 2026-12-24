@@ -4,6 +4,7 @@
 //! (calls through values, intrinsics, rare shapes) stays an `Ir` op and runs here, so this
 //! is the fallback of the op loop and not a second interpreter.
 use super::arith::{bin_total, cmp, conv, divide_64, divides, mask};
+use super::code::Values;
 use super::frames::Frame;
 use super::{Interp, Res};
 use crate::ir::{self, BinOp, Callee, Inst, Program, Ty, UnOp};
@@ -20,7 +21,7 @@ impl Interp {
         &mut self,
         program: &Program,
         inst: &Inst,
-        vals: &mut [u64],
+        vals: &mut Values<'_>,
         frame: &Frame,
         stack_base: u64,
         value_types: &[Ty],
@@ -312,7 +313,7 @@ impl Interp {
 
 /// Reads an instruction's operands. Most fit in `small` on the Rust stack; longer lists use `heap`.
 pub(super) fn gather<'a>(
-    vals: &[u64],
+    vals: &Values<'_>,
     args: &[ir::Val],
     small: &'a mut [u64; 8],
     heap: &'a mut Vec<u64>,

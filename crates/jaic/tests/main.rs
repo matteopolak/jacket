@@ -170,6 +170,8 @@ mod interp_inline;
 mod interp_lanes;
 #[path = "interp_native_frame.rs"]
 mod interp_native_frame;
+#[path = "interp_shared_registers.rs"]
+mod interp_shared_registers;
 #[path = "interp_stack_trace.rs"]
 mod interp_stack_trace;
 #[path = "interpolates.rs"]

@@ -29,9 +29,10 @@ mod lower_insts;
 mod op;
 mod promote;
 mod run;
+mod share;
 
 pub(super) use self::build::{Form, build, entry_locs, fingerprint};
 pub(super) use self::fault::Faulted;
-pub(super) use self::op::{Code, CodeBlock, Op};
+pub(super) use self::op::{Code, CodeBlock, Op, Values};
 use super::mask;
 use crate::ir::inst_vals;

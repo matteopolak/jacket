@@ -497,7 +497,7 @@ fn predecessors(func: &ir::Func) -> Vec<u32> {
 }
 
 /// The registers an IR instruction run by `Op::Ir` reads and writes.
-fn ir_regs(func: &ir::Func, op: &Op, reads: &mut Vec<u32>, writes: &mut Vec<u32>) {
+pub(super) fn ir_regs(func: &ir::Func, op: &Op, reads: &mut Vec<u32>, writes: &mut Vec<u32>) {
     match *op {
         Op::Ir {
             block,

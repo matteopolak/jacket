@@ -7,6 +7,7 @@ use jaic_isa::a64 as arm;
 use jaic_isa::x64::block::{Bank, Op};
 use jaic_isa::x64::{Fault, Memory, Op as Core, Operand, Sem, State, XOp};
 
+use super::code::Values;
 use super::{Interp, Res, Trap, host_insts, native, processor};
 use crate::ir::Val;
 use crate::ir::asm::{AsmInst, Built};
@@ -271,7 +272,7 @@ impl Machine {
 
 impl Interp {
     /// Runs a block over the variables at the addresses in `args`.
-    pub(super) fn asm(&mut self, asm: &AsmInst, vals: &[u64]) -> Res<()> {
+    pub(super) fn asm(&mut self, asm: &AsmInst, vals: &Values<'_>) -> Res<()> {
         let address = |v: &Val| vals[v.0 as usize];
 
         match &asm.block.built {
@@ -324,7 +325,7 @@ impl Interp {
         clippy::disallowed_methods,
         reason = "an arm64 program's variables are little-endian, as its registers are"
     )]
-    fn asm_arm64(&mut self, asm: &AsmInst, built: &a64::Block, vals: &[u64]) -> Res<()> {
+    fn asm_arm64(&mut self, asm: &AsmInst, built: &a64::Block, vals: &Values<'_>) -> Res<()> {
         let values = self.asm_read(asm, vals, built.slots.iter().map(|s| s.bytes));
 
         if built.effects {
@@ -403,7 +404,7 @@ impl Interp {
     fn asm_read(
         &mut self,
         asm: &AsmInst,
-        vals: &[u64],
+        vals: &Values<'_>,
         lengths: impl Iterator<Item = u16>,
     ) -> Vec<[u8; 64]> {
         lengths

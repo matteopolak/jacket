@@ -247,6 +247,7 @@ mod tests {
             locs: vec![(0, 1, 1), (0, 2, 1), (0, 3, 1)],
             loc_marks: vec![(0, 0), (1, 1), (2, 2)],
             regs: 2,
+            value_regs: Vec::new(),
             source: (0, 0, 0, 0),
         }
     }

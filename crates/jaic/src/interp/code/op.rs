@@ -437,9 +437,33 @@ pub(in crate::interp) struct Code {
     pub loc_marks: Vec<(u32, u32)>,
     /// Registers a frame needs: the IR's values, and room for the most results returned.
     pub regs: usize,
+    /// The register of each IR value, for the ops that name them (`Op::Ir`, `Op::Term`); empty
+    /// when every value has the register of its number.
+    pub value_regs: Vec<u32>,
     /// `(blocks pointer, block count, value count, slot count)` of the source `Func`: a
     /// procedure replaced or rewritten since gets new code (see `Interp::frame`).
     pub source: (usize, usize, usize, usize),
+}
+
+/// The registers of a running procedure by the number of the IR value each holds, for what runs
+/// an instruction of the IR.
+pub(in crate::interp) struct Values<'a> {
+    pub regs: &'a mut [u64],
+    pub code: &'a Code,
+}
+
+impl std::ops::Index<usize> for Values<'_> {
+    type Output = u64;
+
+    fn index(&self, value: usize) -> &u64 {
+        &self.regs[self.code.value_reg(value as u32) as usize]
+    }
+}
+
+impl std::ops::IndexMut<usize> for Values<'_> {
+    fn index_mut(&mut self, value: usize) -> &mut u64 {
+        &mut self.regs[self.code.value_reg(value as u32) as usize]
+    }
 }
 
 /// The dispatch loop's place in a procedure's ops, kept as a pointer so fetching an op neither
@@ -536,6 +560,14 @@ impl Code {
         Some(self.locs[loc as usize])
     }
 
+    /// The register of the IR value numbered `value`.
+    pub(in crate::interp) fn value_reg(&self, value: u32) -> u32 {
+        self.value_regs
+            .get(value as usize)
+            .copied()
+            .unwrap_or(value)
+    }
+
     /// The op at the host address `address`, when one starts there.
     pub(in crate::interp) fn op_at(&self, address: u64) -> Option<usize> {
         let from = address.checked_sub(self.ops.as_ptr().addr() as u64)?;
@@ -569,7 +601,7 @@ impl Code {
                 inst,
                 ..
             } => match &func.blocks[block as usize].insts[inst as usize] {
-                Inst::Call(call) => call.results.iter().map(|r| r.0).collect(),
+                Inst::Call(call) => call.results.iter().map(|r| self.value_reg(r.0)).collect(),
                 _ => unreachable!("a frame suspends in a call"),
             },
             _ => unreachable!("a frame suspends in a call"),
