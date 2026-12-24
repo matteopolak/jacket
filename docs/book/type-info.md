@@ -113,7 +113,7 @@ $ jacket run tree.jai
   front end                 43 ms   45%
   compile-time code        0.7 ms    1%
   prepare output           3.5 ms    4%
-  codegen                   21 ms   22%  cranelift 0.134.4 · 10 threads
+  codegen                   21 ms   22%  direct · 10 threads
   link                      28 ms   29%  ld 27106.1 (Apple)
   output                 target/out/host/debug/tree
 ✓ built debug [unoptimized] in 0.10 s

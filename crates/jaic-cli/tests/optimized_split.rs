@@ -73,7 +73,8 @@ fn build_and_run(units: &str, level: &str) -> String {
         "out"
     });
     let build = jaic!()
-        .args(["main.jai", level, "-exe"])
+        // Only LLVM divides a build into modules, at `-O0` too.
+        .args(["main.jai", level, "-backend", "llvm", "-exe"])
         .arg(&exe)
         .args(["-codegen_units", units])
         .current_dir(&dir)

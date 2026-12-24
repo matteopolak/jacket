@@ -205,7 +205,7 @@ const DOCS: &[(&str, &str, &str)] = &[
     (
         "profile.<name>",
         "backend",
-        "The code generator: `auto` (jaic's choice: cranelift unoptimized, llvm optimized), `llvm` or `cranelift`.",
+        "The code generator: `auto` (jaic's choice: direct unoptimized, llvm optimized), `llvm`, `cranelift` or `direct`.",
     ),
     (
         "profile.<name>",
@@ -515,7 +515,7 @@ const DOCS: &[(&str, &str, &str)] = &[
     (
         "experimental",
         "codegen-units",
-        "Object files a native build is split into (`-codegen_units`; 0: automatic).",
+        "Object files a native build is split into (`-codegen_units`; 0: automatic); builds that use LLVM only.",
     ),
     (
         "output",

@@ -42,7 +42,7 @@ help: did you mean `release`?
 | `runtime-checks` | bool | `false` is `-no_runtime_checks`: no bounds, null, overflow or cast checks, no stack traces |
 | `debug-info` | bool | `false` is `-no_debug_info` |
 | `strip` | bool | no jaic flag: `true` leaves symbols and debug information out of the linked program (`strip_symbols`); it wins over `debug-info` |
-| `backend` | `"auto"`, `"llvm"`, `"cranelift"`, `"direct"` | `-backend <name>`; `auto` is cranelift unoptimized (direct for WebAssembly), llvm optimized; `direct` is otherwise experimental ([what it leaves to LLVM](#what-direct-leaves-to-llvm)) |
+| `backend` | `"auto"`, `"llvm"`, `"cranelift"`, `"direct"` | `-backend <name>`; `auto` is direct unoptimized ([what it leaves to LLVM](#what-direct-leaves-to-llvm)), llvm optimized |
 | `jaic-flags` | list of strings | passed to jaic as flags, as written |
 
 ## What `direct` leaves to LLVM

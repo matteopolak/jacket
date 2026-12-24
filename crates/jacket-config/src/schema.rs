@@ -589,7 +589,7 @@ pub struct Experimental {
     /// Parse on the checking thread (`-serial_parse`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub serial_parse: Option<bool>,
-    /// Object files a native build is split into (`-codegen_units`; 0: automatic).
+    /// Object files a native build is split into (`-codegen_units`; 0: automatic); builds that use LLVM only.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub codegen_units: Option<usize>,
 }

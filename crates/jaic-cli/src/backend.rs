@@ -82,14 +82,14 @@ pub(crate) const NO_NATIVE_BACKEND: &str =
     "this jaic was built without the `llvm` feature and cannot write native output";
 
 /// The code generator of an unoptimized build that neither `-backend` nor `-unoptimized_backend`
-/// names, for every target but wasm, where it is `direct` (`backend/native.rs`).
+/// names.
 #[cfg(feature = "llvm")]
 pub(crate) const UNOPTIMIZED_DEFAULT: jaic_cli_args::cli::CodegenBackend =
-    jaic_cli_args::cli::CodegenBackend::Cranelift;
+    jaic_cli_args::cli::CodegenBackend::Direct;
 
-/// What the backend that writes a build lowers itself: `-backend`'s, or without it Cranelift for
-/// an unoptimized build and LLVM otherwise. A build Cranelift cannot write goes to LLVM, which
-/// lowers every construct, so what Cranelift lacks is prepared for it and costs nothing there.
+/// What the backend that writes a build lowers itself: `-backend`'s, or without it `direct` for
+/// an unoptimized build and LLVM otherwise. A build `direct` cannot write goes to LLVM, which
+/// lowers every construct, so what `direct` lacks is prepared for it and costs nothing there.
 pub(crate) fn capabilities(
     backend: Option<jaic_cli_args::cli::CodegenBackend>,
     unoptimized: bool,
