@@ -76,6 +76,13 @@ main :: () {
     L.set_input_from_string(*lexer, "wh\\ ile");
     assert(L.peek_next_token(*lexer).type == .KEYWORD_WHILE);
 
+    // A backtick with no name after it is an error token of its own, and what follows lexes as usual.
+    assert(tokens(*lexer, "`1 x") == "ERROR 1 x");
+    assert(tokens(*lexer, "`\"abc\" y") == "ERROR \"abc\" y");
+    assert(tokens(*lexer, "` x") == "ERROR x");
+    assert(tokens(*lexer, "`") == "ERROR");
+    assert(lexer.reported_error);
+
     print("ok\n");
 }
 
