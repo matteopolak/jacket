@@ -34,7 +34,7 @@ impl Interp {
     pub(crate) fn holds_baton(&self) -> bool {
         self.native.shared.as_ref().is_none_or(|shared| {
             let s = shared.lock();
-            s.current.is_some() && !s.in_native
+            s.current().is_some() && !shared.holder.is_inside()
         })
     }
 
@@ -43,7 +43,7 @@ impl Interp {
         self.native
             .shared
             .as_ref()
-            .and_then(|shared| shared.lock().current)
+            .and_then(|shared| shared.lock().current())
     }
 
     /// The scheduler, made on first use (a thread, a lock, or a thunk C may call).
@@ -62,9 +62,32 @@ impl Interp {
         shared
     }
 
+    /// Runs `call`, a native call, during which other threads may take the baton and C may call
+    /// interpreted procedures back; `blocking`: it is one that waits, so they get it at once.
+    pub(in crate::interp) fn while_others_may_run<T>(
+        &mut self,
+        blocking: bool,
+        call: impl FnOnce() -> T,
+    ) -> T {
+        let interp = std::ptr::from_mut::<Interp>(self) as usize;
+        let Some(shared) = self.native.shared.as_ref().map(Arc::as_ptr) else {
+            return call();
+        };
+        // SAFETY: the interpreter keeps its scheduler until it is shut down, which its owner does
+        // when no code of it runs, and which joins its other threads first. The reference does not
+        // borrow the interpreter, which a callback uses during the call; counting it would be a
+        // good part of what a short call costs.
+        let shared = unsafe { &*shared };
+        let me = shared.enter_native(interp, blocking);
+        let result = crate::interp::native::calling_out((shared.key(), me), call);
+
+        shared.leave_native(me);
+        result
+    }
+
     /// Whether a thread is waiting for the baton.
     pub(in crate::interp) fn baton_requested(&mut self) -> bool {
-        self.shared().lock().urgent > 0
+        self.shared().holder.callback_waiting()
     }
 
     pub(super) fn with_sched<R>(&mut self, f: impl FnOnce(&mut Sched) -> R) -> R {
@@ -80,7 +103,7 @@ impl Interp {
     }
 
     pub(super) fn me(&mut self) -> usize {
-        self.with_sched(|s| s.current.unwrap_or(0))
+        self.with_sched(|s| s.current().unwrap_or(0))
     }
 
     /// Foreign procedures the thread scheduler implements itself. `None`: not one of them.
@@ -100,7 +123,7 @@ impl Interp {
             ThreadFn::Create => self.thread_create(program, arg(0), arg(2), arg(3)),
             ThreadFn::Join => self.thread_join(arg(0), arg(1)),
             ThreadFn::Detach => Ok(self.thread_detach(arg(0))),
-            ThreadFn::SelfId => Ok(self.with_sched(|s| s.handle_of(s.current.unwrap_or(0)))),
+            ThreadFn::SelfId => Ok(self.with_sched(|s| s.handle_of(s.current().unwrap_or(0)))),
             ThreadFn::SetName | ThreadFn::GetName => self.pthread_name(program, fun, args),
             ThreadFn::MutexInit => {
                 self.with_sched(|s| s.mutexes.init(arg(0)));
@@ -186,7 +209,7 @@ impl Interp {
         // adopted-slot recycling cannot invalidate the OS identity while it is used.
         let sched = shared.lock();
         let id = if setting && set_arity == 1 {
-            sched.current.unwrap_or(0)
+            sched.current().unwrap_or(0)
         } else {
             let Some(id) = sched.resolve(args[0]) else {
                 return self.trap("pthread naming requires a live scheduler thread identity");
@@ -445,12 +468,12 @@ impl Interp {
     }
 
     pub(super) fn try_lock_mutex(&mut self, addr: u64) -> bool {
-        self.with_sched(|s| s.mutexes.try_lock(addr, s.current.unwrap_or(0), 1))
+        self.with_sched(|s| s.mutexes.try_lock(addr, s.current().unwrap_or(0), 1))
     }
 
     pub(super) fn lock_mutex(&mut self, addr: u64, count: u32) -> Res<()> {
         loop {
-            if self.with_sched(|s| s.mutexes.try_lock(addr, s.current.unwrap_or(0), count)) {
+            if self.with_sched(|s| s.mutexes.try_lock(addr, s.current().unwrap_or(0), count)) {
                 return Ok(());
             }
 
@@ -461,7 +484,7 @@ impl Interp {
     /// Release one level of the mutex; `Err(EPERM)` when the caller does not hold it.
     pub(super) fn unlock_mutex(&mut self, addr: u64) -> Result<(), u64> {
         self.with_sched(|s| {
-            if s.mutexes.unlock(addr, s.current.unwrap_or(0))? {
+            if s.mutexes.unlock(addr, s.current().unwrap_or(0))? {
                 s.wake(Block::Mutex(addr));
             }
 
@@ -477,7 +500,7 @@ impl Interp {
     ) -> Res<u64> {
         // Give the mutex up completely while waiting, and take it back as it was.
         let (me, held) = self.with_sched(|s| {
-            let me = s.current.unwrap_or(0);
+            let me = s.current().unwrap_or(0);
             let held = s.mutexes.release_all(mutex, me);
 
             if held > 0 {
@@ -532,7 +555,7 @@ impl Interp {
         let mut s = shared.lock();
 
         s.expire_waits();
-        let Some(me) = s.current else {
+        let Some(me) = s.current() else {
             return Ok(());
         };
 
@@ -544,8 +567,10 @@ impl Interp {
 
         let state = self.take_exec_state();
 
-        s.interp = std::ptr::from_mut::<Interp>(self) as usize;
-        s.current = None;
+        shared
+            .holder
+            .set_interp(std::ptr::from_mut::<Interp>(self) as usize);
+        s.set_current(None);
         s.last = me;
         s.pick();
         shared.cv.notify_all();
@@ -579,10 +604,12 @@ impl Interp {
         let state = self.take_exec_state();
         let deadlocked = {
             let mut s = shared.lock();
-            let me = s.current.unwrap_or(0);
+            let me = s.current().unwrap_or(0);
 
             s.threads[me].block = reason;
-            s.interp = std::ptr::from_mut::<Interp>(self) as usize;
+            shared
+                .holder
+                .set_interp(std::ptr::from_mut::<Interp>(self) as usize);
             s.release(Some(me));
             shared.cv.notify_all();
             let mut s = shared.acquire(s, me);

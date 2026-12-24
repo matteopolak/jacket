@@ -65,25 +65,12 @@ mod native_host {
                 crate::interp::last_error::program::save();
                 result
             };
-            let Some(shared) = self
-                .native
-                .shared
-                .clone()
-                .filter(|_| scheduling != NativeScheduling::Exclusive)
-            else {
-                let result = call();
-
-                crate::interp::last_error::program::restore();
-
-                return result;
+            let result = if scheduling == NativeScheduling::Exclusive {
+                call()
+            } else {
+                self.while_others_may_run(scheduling == NativeScheduling::Blocking, call)
             };
-            let me = shared.enter_native(
-                std::ptr::from_mut::<Interp>(self) as usize,
-                scheduling == NativeScheduling::Blocking,
-            );
-            let result = native::calling_out((shared.key(), me), call);
 
-            shared.leave_native(me);
             crate::interp::last_error::program::restore();
             result
         }

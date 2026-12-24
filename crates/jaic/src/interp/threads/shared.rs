@@ -1,14 +1,15 @@
 //! Taking the baton, waiting for a turn and shutting the scheduler down.
-use std::collections::BTreeSet;
 use std::sync::{Arc, Condvar, Mutex, MutexGuard};
 use std::time::Instant;
 
 use super::pthread;
-use super::sched::{Block, DEADLOCK_GRACE, GThread, NATIVE_SLICE, Sched, Shared, WorkerCancelled};
+use super::sched::{
+    Block, DEADLOCK_GRACE, GThread, Holder, NATIVE_SLICE, Sched, Shared, WorkerCancelled,
+};
 #[cfg(windows)]
 use super::win32;
-use crate::interp::thread_sync::{CondQueues, Mutexes, Slots};
-use crate::interp::{HashMap, Interp, Program, Trap, native};
+use crate::interp::thread_sync::Slots;
+use crate::interp::{Interp, Program, Trap, native};
 
 impl Shared {
     /// A scheduler whose only thread (0, the caller) holds the baton, for a program whose
@@ -20,28 +21,13 @@ impl Shared {
         let mut slots = Slots::new(handle_size);
 
         slots.acquire();
+        let holder = Arc::new(Holder::default());
+
+        holder.set_interp(interp);
         Arc::new(Shared {
-            sched: Mutex::new(Sched {
-                threads: vec![main],
-                live: BTreeSet::from([0]),
-                current: Some(0),
-                last: 0,
-                in_native: false,
-                native_calls: 0,
-                urgent: 0,
-                callbacks: false,
-                woke: false,
-                mutexes: Mutexes::default(),
-                posix: super::posix_sync::PosixSync::default(),
-                cond_waiters: CondQueues::default(),
-                objects: HashMap::default(),
-                next_object: 0,
-                slots,
-                ending: Vec::new(),
-                interp,
-                dead: false,
-            }),
+            sched: Mutex::new(Sched::new(main, slots, holder.clone())),
             cv: Condvar::new(),
+            holder,
             wanted: Arc::default(),
         })
     }
@@ -97,7 +83,7 @@ impl Shared {
         let _error = crate::interp::last_error::keep();
 
         if urgent {
-            s.urgent += 1;
+            self.holder.callback_waits();
             self.wanted
                 .store(true, std::sync::atomic::Ordering::Release);
         }
@@ -110,13 +96,13 @@ impl Shared {
         loop {
             if s.dead || s.threads[me].cancelled {
                 if urgent {
-                    s.urgent -= 1;
+                    self.holder.callback_goes_on();
                 }
 
                 return None;
             }
 
-            if s.current == Some(me) {
+            if s.current() == Some(me) {
                 break;
             }
 
@@ -131,7 +117,7 @@ impl Shared {
 
             let mut timeout = None;
 
-            match s.current {
+            match s.current() {
                 None => {
                     if s.pick() {
                         self.cv.notify_all();
@@ -154,11 +140,11 @@ impl Shared {
                         stuck_since = None;
                     }
                 }
-                Some(holder) if s.in_native => {
+                Some(holder) if self.holder.is_inside() => {
                     s.expire_waits();
 
                     if s.runnable(me) {
-                        let call = s.native_calls;
+                        let call = self.holder.calls();
                         let now = Instant::now();
                         let long = match watched {
                             Some((c, since)) if c == call => now - since >= NATIVE_SLICE,
@@ -168,9 +154,10 @@ impl Shared {
                             }
                         };
 
-                        if urgent || long {
+                        // It may have come back since: then it is not inside C any more.
+                        if (urgent || long) && self.holder.take(holder) {
                             s.threads[holder].block = Block::Native;
-                            s.current = None;
+                            s.set_current(None);
                             s.pick();
                             self.cv.notify_all();
 
@@ -206,43 +193,52 @@ impl Shared {
         }
 
         if urgent {
-            s.urgent -= 1;
+            self.holder.callback_goes_on();
         }
 
-        s.in_native = false;
         Some(s)
     }
 
     /// Enter C with this caller's identity. Known blocking waits hand available work on now;
     /// short or opaque calls keep the existing timed-steal policy. Returns the caller's id.
+    ///
+    /// The caller holds the baton. A short call takes no lock, neither here nor on its way back
+    /// (`leave_native`), unless another thread wants the baton or took it.
     pub(in crate::interp) fn enter_native(&self, interp: usize, blocking: bool) -> usize {
-        let mut s = self.lock();
-        let caller = s.current.unwrap_or(0);
+        let caller = self.holder.slot();
 
-        s.native_calls += 1;
-        s.interp = interp;
+        self.holder.set_interp(interp);
 
         if blocking {
+            let mut s = self.lock();
+
             s.threads[caller].block = Block::Native;
             s.release(None);
             self.cv.notify_all();
-        } else {
-            s.in_native = true;
-
-            if s.urgent > 0 {
-                self.cv.notify_all();
-            }
+        } else if self.holder.go_inside(caller) {
+            self.wake_callbacks();
         }
 
         caller
     }
 
+    /// Wakes the callbacks that wait for the baton. One counts itself under the lock before it
+    /// looks at the holder, so taking the lock first keeps it from falling asleep in between.
+    fn wake_callbacks(&self) {
+        drop(self.lock());
+        self.cv.notify_all();
+    }
+
     /// Thread `me` is back from C: take the baton back, waiting for it if it was taken.
     pub(in crate::interp) fn leave_native(&self, me: usize) {
+        if self.holder.come_back(me) {
+            return;
+        }
+
         let mut s = self.lock();
 
-        if s.current == Some(me) {
-            s.in_native = false;
+        // Handed on for a blocking call, and nobody else could use it.
+        if s.current() == Some(me) {
             return;
         }
 
@@ -324,10 +320,9 @@ impl native::Gate for Shared {
         // thread that made the call; on any other thread C started, as an adopted thread.
         let nested = (gate == self.key()).then_some(caller);
         let me = match nested {
-            Some(me) if s.current == Some(me) => {
-                s.in_native = false;
-                me
-            }
+            // This thread is the one inside C, and came back for the callback.
+            Some(me) if self.holder.come_back(me) => me,
+            Some(me) if s.current() == Some(me) => me,
             Some(me) => {
                 s.threads[me].block = Block::None;
                 s = self.acquire_callback(s, me).ok_or(GONE)?;
@@ -349,7 +344,7 @@ impl native::Gate for Shared {
                 me
             }
         };
-        let interp = s.interp as *mut Interp;
+        let interp = self.holder.interp() as *mut Interp;
 
         drop(s);
         // SAFETY: this thread holds the baton, so nothing else touches the interpreter, and
@@ -359,19 +354,20 @@ impl native::Gate for Shared {
             f(&mut |func, args: &[u64]| interp.run_callback(program, func, args));
         }));
         let mut s = self.lock();
+        // A cancelled thread (`WorkerCancelled`) has lost it to another one.
+        let holds = s.current() == Some(me);
 
-        if nested.is_some() {
+        if nested.is_none() {
+            s.finish(me);
+
+            if holds {
+                s.release(None);
+            }
+
+            self.cv.notify_all();
+        } else if holds && self.holder.go_inside(me) {
             // Back to C, using the conservative short-call policy even when the outer call
             // originally handed the baton on before entering native code.
-            s.in_native = true;
-            s.native_calls += 1;
-
-            if s.urgent > 0 {
-                self.cv.notify_all();
-            }
-        } else {
-            s.finish(me);
-            s.release(None);
             self.cv.notify_all();
         }
 
@@ -438,9 +434,9 @@ mod native_handoff_tests {
             caller, 0,
             "the lease must retain the caller, not the selected peer"
         );
-        assert_eq!(sched.current, Some(1));
+        assert_eq!(sched.current(), Some(1));
         assert!(matches!(sched.threads[0].block, Block::Native));
-        assert!(!sched.in_native);
+        assert!(!shared.holder.is_inside());
     }
 
     #[test]
@@ -451,8 +447,8 @@ mod native_handoff_tests {
         assert_eq!(shared.enter_native(17, false), 0);
         let sched = shared.lock();
 
-        assert_eq!(sched.current, Some(0));
-        assert!(sched.in_native);
+        assert_eq!(sched.current(), Some(0));
+        assert!(shared.holder.is_inside());
         assert!(matches!(sched.threads[0].block, Block::None));
     }
 
@@ -517,21 +513,21 @@ mod native_handoff_tests {
 
         native::calling_out((shared.key(), caller), || {
             native::Gate::run(&*shared, std::ptr::from_ref(&program) as u64, &mut |_| {
-                assert_eq!(shared.lock().current, Some(caller));
+                assert_eq!(shared.lock().current(), Some(caller));
                 let reentrant = shared.enter_native(pointer, true);
 
-                assert_eq!(shared.lock().current, None);
+                assert_eq!(shared.lock().current(), None);
                 shared.leave_native(reentrant);
             })
         })
         .unwrap();
-        assert_eq!(shared.lock().current, Some(caller));
+        assert_eq!(shared.lock().current(), Some(caller));
         assert!(
-            shared.lock().in_native,
+            shared.holder.is_inside(),
             "returning from the callback resumes the conservative policy"
         );
         shared.leave_native(caller);
-        assert!(!shared.lock().in_native);
+        assert!(!shared.holder.is_inside());
     }
 
     #[test]
@@ -562,7 +558,7 @@ mod native_handoff_tests {
         };
         let deadline = Instant::now() + std::time::Duration::from_secs(5);
 
-        while shared.lock().current != Some(1) {
+        while shared.lock().current() != Some(1) {
             assert!(Instant::now() < deadline, "the peer never took the baton");
             std::thread::yield_now();
         }
@@ -579,12 +575,178 @@ mod native_handoff_tests {
         let shared = Shared::new(17, 8);
         let caller = shared.enter_native(17, true);
 
-        assert_eq!(shared.lock().current, None);
+        assert_eq!(shared.lock().current(), None);
         shared.leave_native(caller);
         let sched = shared.lock();
 
-        assert_eq!(sched.current, Some(0));
-        assert!(!sched.in_native);
+        assert_eq!(sched.current(), Some(0));
+        assert!(!shared.holder.is_inside());
         assert!(matches!(sched.threads[0].block, Block::None));
+    }
+
+    /// A scheduler with an interpreter behind it, and what C and the threads below do with both.
+    /// `Interp::refused_calls` stands for all the interpreter's memory: only plain reads and writes touch
+    /// it, so `ThreadSanitizer` reports a baton that two threads hold, or one handed on without
+    /// what its last holder wrote.
+    struct Handoff {
+        interp: usize,
+        shared: Arc<Shared>,
+        program: Program,
+        inside: std::sync::atomic::AtomicBool,
+    }
+
+    impl Handoff {
+        fn new(interp: &mut Interp) -> Handoff {
+            let interp = std::ptr::from_mut::<Interp>(interp) as usize;
+
+            Handoff {
+                interp,
+                shared: Shared::new(interp, 8),
+                program: Program::default(),
+                inside: std::sync::atomic::AtomicBool::new(false),
+            }
+        }
+
+        /// What the holder of the baton does: nobody else may be in here.
+        fn compute(&self) {
+            use std::sync::atomic::Ordering::Relaxed;
+
+            assert!(!self.inside.swap(true, Relaxed), "two threads run Jai code");
+            // SAFETY: the baton's holder alone uses the interpreter, which outlives the test's threads.
+            unsafe { (*(self.interp as *mut Interp)).refused_calls += 1 };
+            self.inside.store(false, Relaxed);
+        }
+
+        /// A call into C from the thread that holds the baton.
+        fn call(&self, blocking: bool, c: impl FnOnce()) {
+            let me = self.shared.enter_native(self.interp, blocking);
+
+            native::calling_out((self.shared.key(), me), c);
+            self.shared.leave_native(me);
+        }
+
+        /// C calls a Jai procedure on this thread, which itself calls C.
+        fn callback(&self) {
+            let program = std::ptr::from_ref(&self.program) as u64;
+
+            native::Gate::run(&*self.shared, program, &mut |_| {
+                self.compute();
+                self.call(false, || {});
+                self.compute();
+            })
+            .expect("the interpreter lives");
+        }
+
+        fn count(&self) -> u64 {
+            // SAFETY: as in `compute`; the other threads have ended.
+            unsafe { (*(self.interp as *mut Interp)).refused_calls }
+        }
+    }
+
+    /// Threads that C started, each of which calls back `CALLBACKS` times.
+    const THREADS: u64 = 3;
+
+    const CALLBACKS: u64 = if cfg!(debug_assertions) {
+        300
+    } else {
+        3000
+    };
+
+    /// Runs `main` on the thread that holds the baton until the threads C started are done, and
+    /// checks that no turn was lost. `main` returns how often it computed.
+    fn while_c_calls_back(main: impl Fn(&Handoff) -> u64) {
+        let mut interp = Box::new(Interp::native(crate::layout::DataLayout::host()));
+        let handoff = Handoff::new(&mut interp);
+        let mut turns = 0;
+
+        std::thread::scope(|scope| {
+            let threads: Vec<_> = (0..THREADS)
+                .map(|_| scope.spawn(|| (0..CALLBACKS).for_each(|_| handoff.callback())))
+                .collect();
+
+            while !threads
+                .iter()
+                .all(std::thread::ScopedJoinHandle::is_finished)
+            {
+                turns += main(&handoff);
+            }
+        });
+
+        assert_eq!(handoff.count(), turns + THREADS * CALLBACKS * 2);
+        assert_eq!(handoff.shared.lock().current(), Some(0));
+        assert!(!handoff.shared.holder.is_inside());
+    }
+
+    #[test]
+    fn callbacks_enter_while_the_main_thread_waits_in_c_for_their_threads() {
+        let mut interp = Box::new(Interp::native(crate::layout::DataLayout::host()));
+        let handoff = Handoff::new(&mut interp);
+
+        std::thread::scope(|scope| {
+            let threads: Vec<_> = (0..THREADS)
+                .map(|_| scope.spawn(|| (0..CALLBACKS).for_each(|_| handoff.callback())))
+                .collect();
+
+            // One call for all of them, as a join in C is: it ends only if they get the baton.
+            handoff.call(true, || {
+                for thread in threads {
+                    thread.join().unwrap();
+                }
+            });
+            handoff.compute();
+        });
+
+        assert_eq!(handoff.count(), THREADS * CALLBACKS * 2 + 1);
+    }
+
+    #[test]
+    fn callbacks_enter_when_the_main_thread_computes_and_then_calls_c() {
+        while_c_calls_back(|handoff| {
+            for _ in 0..50 {
+                handoff.compute();
+            }
+
+            handoff.call(false, || {
+                std::thread::sleep(std::time::Duration::from_micros(20));
+            });
+            50
+        });
+    }
+
+    #[test]
+    fn callbacks_enter_while_the_main_thread_is_just_leaving_c() {
+        while_c_calls_back(|handoff| {
+            // Calls that do nothing: the main thread is on its way in or out all the time.
+            handoff.call(false, || {});
+            handoff.compute();
+            1
+        });
+    }
+
+    #[test]
+    fn a_callback_on_the_calling_thread_gets_the_baton_back_from_other_callbacks() {
+        while_c_calls_back(|handoff| {
+            handoff.call(false, || {
+                handoff.callback();
+                std::thread::yield_now();
+                handoff.callback();
+            });
+            4
+        });
+    }
+
+    #[test]
+    fn a_thread_that_lost_the_baton_does_not_take_the_next_holders_mark() {
+        let shared = Shared::new(17, 8);
+
+        shared.lock().add(GThread::new(false, None));
+        let caller = shared.enter_native(17, false);
+
+        // The other thread takes the baton and is inside C itself when the first comes back.
+        assert!(shared.holder.take(caller));
+        shared.lock().set_current(Some(1));
+        assert_eq!(shared.enter_native(17, false), 1);
+        assert!(!shared.holder.come_back(caller));
+        assert!(shared.holder.come_back(1));
     }
 }

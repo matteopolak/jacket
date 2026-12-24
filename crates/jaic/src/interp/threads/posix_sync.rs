@@ -261,14 +261,14 @@ impl Interp {
                 let value = arg(1);
 
                 self.with_sched(|s| {
-                    let thread = s.current.unwrap_or(0);
+                    let thread = s.current().unwrap_or(0);
 
                     s.posix.values.insert((object, thread), value);
                 });
                 0
             }
             F::GetSpecific => self.with_sched(|s| {
-                let thread = s.current.unwrap_or(0);
+                let thread = s.current().unwrap_or(0);
 
                 s.posix.values.get(&(object, thread)).copied().unwrap_or(0)
             }),

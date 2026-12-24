@@ -283,7 +283,7 @@ impl Interp {
                     let previous = thread.suspend_count;
 
                     thread.suspend_count += 1;
-                    Ok(Some((previous, s.current == Some(id))))
+                    Ok(Some((previous, s.current() == Some(id))))
                 });
 
                 match previous {

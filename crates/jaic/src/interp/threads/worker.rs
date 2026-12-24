@@ -40,7 +40,11 @@ fn thread_main(shared: &Shared, program: usize, id: usize, func: FuncId, argumen
         s.threads[id].native_id = win32::native_thread_id(id);
         shared.cv.notify_all();
         let mut s = shared.acquire(s, id);
-        (s.interp, s.threads[id].start.take().unwrap_or_default())
+
+        (
+            shared.holder.interp(),
+            s.threads[id].start.take().unwrap_or_default(),
+        )
     };
     // SAFETY: only the thread holding the baton touches the interpreter, and the program
     // stays alive until Shared::close has cancelled/joined every managed OS entry.

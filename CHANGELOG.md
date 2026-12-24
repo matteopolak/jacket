@@ -224,6 +224,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - A named `return` that leaves out an unnamed result is a compile error, not a run-time trap.
 - Hover keeps a parameter's size after an edit to the polymorphic struct it uses.
 - Compile-time code that uses SIMD byte lookups or 128-bit integers runs faster on Windows.
+- Compile-time code calls C procedures faster when C may call it back.
 - A `#modify` block that only computes runs once for the same types, so checking is faster.
 - A macro's `return` that leaves out a result is an error, instead of returning garbage.
 - A macro's named results can be assigned in its body, as a procedure's can.
