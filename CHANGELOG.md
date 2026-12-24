@@ -118,6 +118,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 
 #### Standard library
 
+- `Extensions/File`'s `write` also takes a string.
 - `free_package` moved from `Extensions/Assets` to `Extensions/Archive`, and `jacket migrate` imports it.
 - **Breaking:** `Extensions/SDL3` and `Extensions/Raylib` are now `Extensions/Bindings/SDL3` and `Extensions/Bindings/Raylib`.
 - **Breaking:** `Extensions/Pty` is now `Extensions/Terminal`'s `Child` API: `open_session` is `open_child`, and so on.

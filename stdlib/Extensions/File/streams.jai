@@ -126,6 +126,20 @@ write :: (stream: *Stream, data: [] u8) -> Fs_Failure {
     return sys_write(stream.handle, data.data, data.count);
 }
 
+// `write` of the bytes of `text`.
+//
+// ```jai
+// folder := make_temp_dir("jai-doc-write-");
+// defer remove_temp_dir(*folder);
+//
+// stream, _ := open(join(folder.path, "a.txt"), .REPLACE);
+// defer close(*stream);
+// assert(!failed(write(*stream, "abc")));
+// ```
+write :: (stream: *Stream, text: string) -> Fs_Failure {
+    return write_string(stream, text);
+}
+
 // Writes all of `text`. (`write_text` is the whole-file form.)
 write_string :: (stream: *Stream, text: string) -> Fs_Failure {
     if !stream.handle || !stream.writable return .{ .INVALID, 0, "" };
