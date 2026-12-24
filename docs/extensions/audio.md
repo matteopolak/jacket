@@ -59,6 +59,10 @@ read 8000
 
 `open` also copies tags: `title`, `artist`, `album`, `genre`, `date`, `track` and `comment`, empty when the file has none. Vorbis takes them from its comments, and WAV from a `LIST`/`INFO` chunk before or after the samples, where the first item of a kind wins, text that isn't UTF-8 is read as Latin-1, and an item over 4096 bytes or a damaged list is skipped without failing `open`.
 
+## Writing files
+
+`Audio.write_wav(path, samples, rate, channels)` writes interleaved `s16` frames, the layout `read` returns, as a PCM WAV file. It returns false for a rate that isn't positive, for more than two channels or half a frame, and when the file can't be written.
+
 ## Output and device
 
 ```jai fragment
