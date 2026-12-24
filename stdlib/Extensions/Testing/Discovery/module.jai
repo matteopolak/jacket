@@ -308,10 +308,29 @@ quote :: (text: string) -> string {
     return builder_to_string(*builder,, temp);
 }
 
+// The file on disk behind the name of inserted code, and how many inserts lie between them.
+inserting_file :: (name: string) -> string, depth: s64 {
+    file := name;
+    depth := 0;
+
+    while begins_with(file, "<#insert at ") && ends_with(file, ">") {
+        file = slice(file, "<#insert at ".count, file.count - "<#insert at ".count - 1);
+        depth += 1;
+    }
+
+    return file, depth;
+}
+
 finish_discovery :: (discovery: *Discovery) {
-    // Tests in the order they appear, file by file.
+    // Tests in the order they appear, file by file, with what a file inserts after its own.
     quick_sort(discovery.found, (a: Found, b: Found) -> s64 {
+        a_source, a_depth := inserting_file(a.file);
+        b_source, b_depth := inserting_file(b.file);
+
+        if a_source != b_source return compare(a_source, b_source);
+        if a_depth != b_depth return a_depth - b_depth;
         if a.file != b.file return compare(a.file, b.file);
+
         return a.line - b.line;
     });
 
