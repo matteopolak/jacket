@@ -31,6 +31,9 @@ datagram_error :: (error: Io_Error, code: s64) -> Io_Error {
 
     // Windows calls an ICMP "port unreachable" a reset; elsewhere it is a refusal.
     #if OS == .WINDOWS {
+        // A send too large for one datagram completes with ERROR_INVALID_USER_BUFFER.
+        if error == .OTHER && code == 1784 return .INVALID;
+
         if error == .CONNECTION_RESET return .CONNECTION_REFUSED;
     }
 
