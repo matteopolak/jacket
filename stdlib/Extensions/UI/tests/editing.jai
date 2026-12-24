@@ -299,6 +299,28 @@
     }
 }
 
+#if OS != .WASM && OS != .MACOS {
+    // Windows reports AltGr as Ctrl+Alt, and the character it types follows as text.
+    altgr_types_and_runs_no_shortcut :: () {
+        app: Editor_App;
+
+        defer free(*app.edit);
+        ui := headless(.{ width = 400, height = 300 });
+
+        defer free(*ui);
+        mount(*ui, *app, editor_build);
+        frame(*ui);
+        set_contents(*app.edit, "a long document");
+        focused_editor(*ui);
+        move_caret(*app.edit, 15);
+
+        press(*ui, cast(Key_Code) #char "A", .{ ctrl = true, alt = true });
+        type(*ui, "\u0105");
+
+        expect_equal(contents(*app.edit), "a long document\u0105");
+    } @test
+}
+
 #if OS != .WASM {
     malformed_text_hit_testing_progresses :: () {
         ui := headless();

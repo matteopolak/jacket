@@ -489,3 +489,23 @@
         expect(underline, "an underline the width of a cell");
     } @test
 }
+
+#if OS != .WASM && OS != .MACOS {
+    altgr_sends_only_the_typed_character :: () {
+        session: Term.Session;
+
+        session.grid = Term.make_grid(12, 3);
+        defer Term.close_session(*session);
+        ui := headless(.{ width = 150, height = 90 });
+
+        defer free(*ui);
+        mount(*ui, *session, (s: *Term.Session) {
+            terminal_view(s);
+        });
+        frame(*ui);
+        send_key(*ui, cast(Key_Code) #char "Q", .{ ctrl = true, alt = true });
+        send_text(*ui, "@");
+        frame(*ui);
+        expect_equal(string.{ session.pending.count, session.pending.data }, "@");
+    } @test
+}
