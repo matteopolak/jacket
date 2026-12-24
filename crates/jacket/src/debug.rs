@@ -14,7 +14,7 @@ struct Command<'a, 'c> {
     jaic: &'a Path,
     argv: &'a [OsString],
     env: &'a [(&'static str, OsString)],
-    report: &'a Path,
+    expansion: &'a target::Expansion,
     bin: Option<&'a str>,
     program_args: &'a [OsString],
     ctx: &'a compile::Context<'c>,
@@ -23,20 +23,44 @@ struct Command<'a, 'c> {
 impl Command<'_, '_> {
     /// Builds with jaic, its output collected into `console`: the standard streams are the
     /// protocol's. `launch` is the editor's request, which may name the program.
+    ///
+    /// The output folder is claimed only while the build writes it, not while the program is
+    /// debugged: a session can last for hours, and another one must be able to start. A build
+    /// replaces a file that is running rather than writing into it.
     fn build(&self, launch: &Value, console: &mut String) -> Result<Built, String> {
-        let _ = std::fs::remove_file(self.report);
+        let mut argv = self.argv.to_vec();
+        let session = crate::open_output(&argv, self.ctx)?;
+        let build = session
+            .as_ref()
+            .map(|session| {
+                crate::place_output(session, self.jaic, self.expansion, self.ctx, &mut argv)
+            })
+            .transpose()?;
+        let report = match &build {
+            Some(build) => build.cache.dir().join("debug-exe.txt"),
+            None => {
+                std::env::temp_dir().join(format!("jacket-debug-exe-{}.txt", std::process::id()))
+            }
+        };
+        let _ = std::fs::remove_file(&report);
         let output = std::process::Command::new(self.jaic)
-            .args(self.argv)
+            .args(&argv)
             .envs(self.env.iter().map(|(name, value)| (name, value)))
+            .env(jacket_config::env::REPORT_EXE.name, &report)
             .stdin(Stdio::null())
             .output()
             .map_err(|e| tools::not_started(self.jaic, &e))?;
+        let reported = compile::reported_executables(&report);
+        let _ = std::fs::remove_file(&report);
+
+        drop(build);
+
+        if let Some(session) = &session {
+            session.finish();
+        }
 
         console.push_str(&String::from_utf8_lossy(&output.stdout));
         console.push_str(&String::from_utf8_lossy(&output.stderr));
-
-        let reported = compile::reported_executables(self.report);
-        let _ = std::fs::remove_file(self.report);
 
         if !output.status.success() {
             return Err("the build failed; the debug console has the compiler's messages".into());
@@ -79,7 +103,7 @@ pub(crate) fn run(args: &[OsString], ctx: &compile::Context) -> ExitCode {
         );
     }
 
-    let mut argv = match compile::jaic_argv(false, &expansion.args, ctx) {
+    let argv = match compile::jaic_argv(false, &expansion.args, ctx) {
         Ok(argv) => argv,
         Err(error) => return commands::fail(error),
     };
@@ -103,33 +127,11 @@ pub(crate) fn run(args: &[OsString], ctx: &compile::Context) -> ExitCode {
 
     env.extend(crate::toolchain::line::env(&jaic));
 
-    let session = match crate::open_output(&argv, ctx) {
-        Ok(session) => session,
-        Err(error) => return commands::fail(error),
-    };
-    let build = match session
-        .as_ref()
-        .map(|session| crate::place_output(session, &jaic, &expansion, ctx, &mut argv))
-        .transpose()
-    {
-        Ok(build) => build,
-        Err(error) => return commands::fail(error),
-    };
-    let report = match &build {
-        Some(build) => build.cache.dir().join("debug-exe.txt"),
-        None => std::env::temp_dir().join(format!("jacket-debug-exe-{}.txt", std::process::id())),
-    };
-
-    env.push((
-        jacket_config::env::REPORT_EXE.name,
-        report.clone().into_os_string(),
-    ));
-
     let command = Command {
         jaic: &jaic,
         argv: &argv,
         env: &env,
-        report: &report,
+        expansion: &expansion,
         bin: bin.as_deref(),
         program_args,
         ctx,
@@ -151,12 +153,6 @@ pub(crate) fn run(args: &[OsString], ctx: &compile::Context) -> ExitCode {
     // The adapter ends with its input; one that does not is not left behind.
     let _ = lldb.kill();
     let _ = lldb.wait();
-
-    if let Some(session) = &session {
-        session.finish();
-    }
-
-    drop(build);
 
     match served {
         Ok(()) => ExitCode::SUCCESS,
