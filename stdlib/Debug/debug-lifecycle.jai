@@ -34,21 +34,23 @@ disable_signal_handler :: () {
     }
 }
 
-// An assert handler that does nothing, so failed asserts are ignored.
+// An assert handler that does nothing, so failed asserts are ignored: it returns false.
 // Sources: [@valigo-2025-10-15-test-runner-from-scratch-advanced, 0:06:11], [@valigo-2025-02-02-jai-metaprogramming-detecting-implicit, 0:26:33], [@jblow-stream-2021-03-22-crank-session-implementing-bit-intrinsics, 5:08:35]
-no_assert :: (loc: Source_Code_Location, message: string) {
-    // Explicitly selected assertion suppression callback.
+no_assert :: (loc: Source_Code_Location, message: string) -> bool {
+    return false;
 }
 
-// An assert handler that prints `file:line:character: assertion failed: message` and returns.
+// An assert handler that prints `file:line:character: assertion failed: message` and returns false,
+// so the program goes on.
 // Sources: [@valigo-2025-10-15-test-runner-from-scratch-advanced, 0:06:11], [@valigo-2025-02-02-jai-metaprogramming-detecting-implicit, 0:26:33], [@jblow-stream-cutting-down-trees, 2:40:00]
-print_assert :: (loc: Source_Code_Location, message: string) {
+print_assert :: (loc: Source_Code_Location, message: string) -> bool {
     output(tprint("%:%:%: assertion failed: %\n", loc.fully_pathed_filename, loc.line_number, loc.character_number, message));
+    return false;
 }
 
-// An assert handler that prints the failure and a stack trace, then returns.
+// An assert handler that prints the failure and a stack trace, then returns false.
 // Sources: [@segcore/jai-lua, examples/main.jai:57]
-trace_assert :: (loc: Source_Code_Location, message: string) {
+trace_assert :: (loc: Source_Code_Location, message: string) -> bool {
     print_assert(loc, message);
     trace := backtrace();
 
@@ -58,6 +60,8 @@ trace_assert :: (loc: Source_Code_Location, message: string) {
         output(frame);
         output("\n");
     }
+
+    return false;
 }
 
 #scope_module
