@@ -134,7 +134,7 @@ expand :: (table: *Table, new_allocated := -1) {
 //
 // Does nothing when there is room. When many removed entries fill the table, it rehashes at the size the live entries need
 // instead of doubling. `table_add` calls it with `1`; call it with a larger number before a bulk add to avoid repeated
-// growth. A negative `items` fails an assert.
+// growth. A negative `items`, or more entries than a table can size, fails an assert.
 //
 // ```jai
 // table: Table(int, int);
@@ -156,7 +156,7 @@ table_ensure_space :: (table: *Table, items: s64) {
 //
 // Use it before a bulk add when the final size is known, or after many removals to rebuild a table that has
 // filled up with removed markers. It never loses entries, and invalidates pointers into the table. A negative
-// `expected_count` fails an assert.
+// `expected_count`, or one too large to size, fails an assert.
 //
 // ```jai
 // table: Table(int, int);
@@ -169,6 +169,7 @@ table_ensure_space :: (table: *Table, items: s64) {
 // Sources: [@jblow-stream-2026-06-19-compilerrrrr, 0:25:40], [@tsoding/markut, jai/modules/jaison/generic.jai:359], [@sjorsdonkers/toml-jai, src/parser.jai:421]
 table_resize :: (table: *Table, expected_count: s64) {
     assert(expected_count >= 0);
+    assert(expected_count <= MAX_SIZED_ENTRIES, TOO_LARGE);
     expand(table, max(expected_count, table.count) * 100 / cast(s64) table.LOAD_FACTOR_PERCENT + 1);
 }
 
@@ -565,6 +566,10 @@ Walk_Table :: (code: Code) #expand {
 #import "Basic";
 Hash :: #import "Hash";
 
+// The most entries whose slot count can be computed: sizing multiplies a count by 100.
+MAX_SIZED_ENTRIES :: 0x7FFF_FFFF_FFFF_FFFF / 100;
+TOO_LARGE :: "Hash_Table: that many entries cannot be sized";
+
 // Advance at the next condition evaluation: continue advances, break does not.
 walk_probe_hash :: inline (table: $T, index: *u32, first: *bool) -> u32 {
     // A table that has never grown has no slot to look at.
@@ -585,6 +590,7 @@ rehash :: (table: *Table, new_allocated: s64) {
     size = next_power_of_two(max(size, max(table.SIZE_MIN, table.count * 100 / cast(s64) table.LOAD_FACTOR_PERCENT + 1)));
     if !table.allocator.proc table.allocator = context.allocator;
 
+    assert(size <= 0x7FFF_FFFF_FFFF_FFFF / size_of(table.Entry), TOO_LARGE);
     memory := table.allocator.proc(.ALLOCATE, size * size_of(table.Entry), 0, null, table.allocator.data);
 
     assert(memory != null, "hash table allocation failed");
@@ -607,6 +613,7 @@ free_replaced :: (table: *Table, old: [] table.Entry) {
 // `table_ensure_space`, leaving the array it replaces (if it replaces one) as `rehash` does.
 make_room :: (table: *Table, items: s64) {
     assert(items >= 0);
+    assert(items <= MAX_SIZED_ENTRIES - table.slots_filled, TOO_LARGE);
 
     if table.allocated == 0 || (table.slots_filled + items) * 100 >= table.allocated * cast(s64) table.LOAD_FACTOR_PERCENT {
         needed := (table.count + items) * 100 / cast(s64) table.LOAD_FACTOR_PERCENT + 1;

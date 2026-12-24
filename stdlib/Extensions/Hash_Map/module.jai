@@ -242,6 +242,7 @@ contains :: (map: *Map, key: map.Key) -> bool {
 }
 
 // Room for `expected_count` entries in total, so inserting up to that many never rebuilds the map.
+// A count too large for any map to hold fails an assert.
 //
 // ```jai
 // Hash_Map :: #import "Extensions/Hash_Map";
@@ -260,7 +261,11 @@ reserve :: (map: *Map, expected_count: s64) {
     wanted := max(expected_count, map.count);
     capacity: s64 = GROUP_SIZE;
 
-    while max_load(capacity) < wanted capacity *= 2;
+    while max_load(capacity) < wanted {
+        // Doubling past this would wrap around.
+        assert(capacity <= 0x3FFF_FFFF_FFFF_FFFF, TOO_LARGE);
+        capacity *= 2;
+    }
 
     if capacity > map.capacity {
         old, old_size := rebuild(map, capacity);
@@ -412,6 +417,8 @@ GROUP_SIZE :: 16;
 
 Digest :: #import "Extensions/Digest";
 SIMD :: #import "Extensions/SIMD";
+
+TOO_LARGE :: "Hash_Map: that many entries cannot be sized";
 
 // Groups up to which a rebuild keeps its fill counts on the stack.
 REBUILD_STACK_GROUPS :: 512;
@@ -689,6 +696,7 @@ rebuild :: (map: *Map, new_capacity: s64) -> old: *u8, old_size: s64 {
     old_capacity := map.capacity;
     old_size := block_size(map);
 
+    assert(new_capacity <= 0x7FFF_FFFF_FFFF_FFFF / (1 + size_of(map.Entry)), TOO_LARGE);
     size := entries_offset(map, new_capacity) + new_capacity * size_of(map.Entry);
     memory := map.allocator.proc(.ALLOCATE, size, 0, null, map.allocator.data);
 
