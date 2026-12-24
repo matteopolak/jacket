@@ -145,6 +145,12 @@ impl Compiler {
         // Register first: descriptors may refer to themselves.
         self.ty.infos.insert(ty, g);
 
+        if self.ty.in_snapshot {
+            self.ty.snapshot_infos.insert(ty);
+        } else {
+            self.ty.snapshot_infos.remove(&ty);
+        }
+
         if let Some(s) = self.ty.types.as_struct(ty) {
             let span = self.ty.types.struct_info(s).span;
 
@@ -212,8 +218,17 @@ impl Compiler {
     /// type's members were read got it without them.
     pub(super) fn describe_again(&mut self, ty: TypeId, span: Span) -> Result<()> {
         if let Some(g) = self.ty.infos.remove(&ty) {
+            let table_only = self.ty.snapshot_infos.contains(&ty);
+
             self.ty.failed_infos.insert(ty, g);
             self.describe_type(ty, span)?;
+
+            // Who asked for it has not changed.
+            if table_only {
+                self.ty.snapshot_infos.insert(ty);
+            } else {
+                self.ty.snapshot_infos.remove(&ty);
+            }
         }
 
         Ok(())

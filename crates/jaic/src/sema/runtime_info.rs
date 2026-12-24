@@ -411,30 +411,38 @@ impl Compiler {
     /// here (a declaration that cannot be yet is left out and tried again at the next
     /// snapshot), and the result is the descriptor addresses in memory the interpreter keeps
     /// for as long as it lives. Cheap when nothing changed since the last call.
+    ///
+    /// The code that asks may be what a type still waits for: its size, a member's default, an
+    /// enum's value. That type is left out, and a later call that finds it finished makes the
+    /// table again. Describing a type can run such code too, so passes nest; each describes the
+    /// types the ones around it have not begun.
     pub fn refresh_type_table(&mut self) {
-        // Describing a type can run compile-time code, which asks again: the pass underway
-        // covers every type, and ending a second one would clear `in_snapshot` under it.
-        if self.ty.in_snapshot {
-            return;
-        }
-
         let key = (
             self.ns.entities.len(),
             self.ty.types.count(),
             self.ty.infos.len(),
         );
 
-        if key == self.ty.snapshot_key {
+        if key == self.ty.snapshot_key
+            && (self.ty.snapshot_unfinished.is_empty()
+                || self.ty.snapshot_unfinished == self.ty.unfinished())
+        {
             return;
         }
 
         crate::stats::TYPE_TABLE_PASSES.bump();
         let span = Span::NONE;
 
-        self.resolve_declared_types();
-        let before: HashSet<TypeId> = self.ty.infos.keys().copied().collect();
+        // The pass around this one has just resolved the declarations there were.
+        let first = if self.ty.in_snapshot {
+            self.ty.snapshot_declared
+        } else {
+            0
+        };
 
-        self.ty.in_snapshot = true;
+        self.resolve_declared_types(first);
+        self.ty.snapshot_declared = self.ns.entities.len();
+        let outer = std::mem::replace(&mut self.ty.in_snapshot, true);
         let mut index = 0;
 
         while index < self.ty.types.count() {
@@ -450,16 +458,17 @@ impl Compiler {
             let _ = self.describe_type(ty, span);
         }
 
-        self.ty.in_snapshot = false;
+        self.ty.in_snapshot = outer;
 
-        for &ty in self.ty.infos.keys() {
-            if !before.contains(&ty) {
-                self.ty.snapshot_infos.insert(ty);
-            }
-        }
+        self.ty.snapshot_unfinished = self.ty.unfinished();
 
-        let mut entries: Vec<(TypeId, ir::GlobalId)> =
-            self.ty.infos.iter().map(|(&t, &g)| (t, g)).collect();
+        let mut entries: Vec<(TypeId, ir::GlobalId)> = self
+            .ty
+            .infos
+            .iter()
+            .map(|(&t, &g)| (t, g))
+            .filter(|(t, _)| self.ty.snapshot_unfinished.binary_search(t).is_err())
+            .collect();
 
         entries.sort_by_key(|&(t, _)| t);
         let mut table = Vec::with_capacity(entries.len());
@@ -485,9 +494,9 @@ impl Compiler {
     }
 
     /// Resolve the plain structs and enums declared at file, module and root level, so their
-    /// types exist even when nothing named them yet.
-    fn resolve_declared_types(&mut self) {
-        let mut index = 0;
+    /// types exist even when nothing named them yet. Starts at the entity `first`.
+    fn resolve_declared_types(&mut self, first: usize) {
+        let mut index = first;
 
         while index < self.ns.entities.len() {
             let id = EntityId(index as u32);
@@ -534,11 +543,33 @@ impl Compiler {
 }
 
 impl TypeState {
+    /// The types the compiler is in the middle of, in order: their layout, their enum members or
+    /// their descriptor.
+    fn unfinished(&self) -> Vec<TypeId> {
+        let building: HashSet<TypeId> = self.building_infos.iter().map(|&(ty, _)| ty).collect();
+
+        (0..self.types.count())
+            .map(|index| TypeId(index as u32))
+            .filter(|ty| {
+                building.contains(ty)
+                    || match self.types.kind(*ty) {
+                        TypeKind::Struct(s) => {
+                            self.types.struct_info(*s).layout == LayoutState::InProgress
+                        }
+                        TypeKind::Enum(_) => self.enum_member_scopes.contains_key(ty),
+                        _ => false,
+                    }
+            })
+            .collect()
+    }
+
     /// A type the table can describe without resolving anything further: not a template or
-    /// compile-time-only entity, and a struct only once it is laid out.
+    /// compile-time-only entity, a struct only once it is laid out and an enum once
+    /// its members are known.
     fn describable_now(&self, ty: TypeId) -> bool {
         match self.types.kind(ty) {
             TypeKind::Struct(s) => self.types.struct_info(*s).layout == LayoutState::Done,
+            TypeKind::Enum(_) => !self.enum_member_scopes.contains_key(&ty),
             TypeKind::Null
             | TypeKind::CompileTimeOnly
             | TypeKind::PolyParam
