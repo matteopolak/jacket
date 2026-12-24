@@ -159,6 +159,22 @@ test('a cancelled pointer releases the buttons it held', () => {
   );
 });
 
+test('AltGr types its character, and a Ctrl shortcut types nothing', () => {
+  const canvas = mockCanvas();
+  const sent: Sent[] = [];
+  attachCanvasInput(canvas as unknown as HTMLCanvasElement, (e: Sent) => sent.push(e));
+  // AltGr is reported as Ctrl and Alt together on Windows.
+  const altGr = { getModifierState: (name: string) => name === 'AltGraph' };
+
+  canvas.fire('keydown', { code: 'KeyQ', key: '@', ctrlKey: true, altKey: true, ...altGr });
+  canvas.fire('keydown', { code: 'KeyC', key: 'c', ctrlKey: true });
+
+  assert.deepEqual(
+    sent.filter((e) => e.type === CANVAS_TEXT).map((e) => e.utf32),
+    [64],
+  );
+});
+
 test('the event kinds agree between the page, the host and Input', async () => {
   const jai = await readFile(path.join(ROOT, 'stdlib/Input/wasm-events.jai'), 'utf8');
   const kinds = Object.fromEntries(

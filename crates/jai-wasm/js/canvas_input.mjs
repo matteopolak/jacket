@@ -97,7 +97,9 @@ export function attachCanvasInput(canvas, send) {
   const key = pressed => event => {
     const code = keyCode(event);
     if (code) send({ type: CANVAS_KEY, key: code, pressed, modifiers: modifiers(event), repeat: event.repeat });
-    if (pressed && event.key?.length === 1 && !event.ctrlKey && !event.metaKey) {
+    // AltGr types characters, though Windows reports it as Ctrl and Alt.
+    const shortcut = (event.ctrlKey || event.metaKey) && !event.getModifierState?.("AltGraph");
+    if (pressed && event.key?.length === 1 && !shortcut) {
       send({ type: CANVAS_TEXT, utf32: event.key.codePointAt(0), modifiers: modifiers(event) });
     }
     // Keep the page from scrolling or tabbing away while the program has the keyboard.
