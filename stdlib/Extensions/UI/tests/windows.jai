@@ -443,4 +443,22 @@
         focus(*ui, fake, .GAINED_FOCUS);
         expect(app_focused(*ui));
     } @test
+
+    screen_positions_allow_for_the_zoom :: () {
+        ui := headless(.{ width = 800, height = 600 });
+
+        defer free(*ui);
+
+        set_zoom(*ui, 2);
+        side := open_window(*ui, .{ width = 100, height = 100, x = 900, y = 10, positioned = true });
+
+        // The first window still covers 800 by 600 system points, the second 200 by 200.
+        expect_equal(window_at(*ui, 600, 500), MAIN_WINDOW);
+        expect_equal(window_at(*ui, 1050, 150), side);
+
+        point := screen_point(window_ui(*ui, side), 10, 5);
+
+        expect_equal(point.x, 920.0);
+        expect_equal(point.y, 20.0);
+    } @test
 }
