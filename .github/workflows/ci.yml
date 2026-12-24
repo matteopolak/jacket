@@ -791,9 +791,7 @@ jobs:
           sudo apt-get install -y --no-install-recommends qemu-user gcc-arm-linux-gnueabihf libc6-dev-armhf-cross
           cargo build --locked -p jaic-cli -p jacket
           cd stdlib
-          grep -v '^#' ../tools/dev/armv7-roots.txt | while read -r root; do
-            (cd "$root" && "$GITHUB_WORKSPACE/target/debug/jacket" test --runner "qemu-arm -L /usr/arm-linux-gnueabihf" -- -target armv7-unknown-linux-gnueabihf) || exit 1
-          done
+          ../tools/ci/cross_roots.sh ../tools/dev/armv7-roots.txt "qemu-arm -L /usr/arm-linux-gnueabihf" armv7-unknown-linux-gnueabihf
       - name: Linux powerpc64 stdlib
         id: powerpc64-stdlib
         if: ${{ !cancelled() && steps.setup.outcome == 'success' && contains(matrix.parts, ',cross,') }}
