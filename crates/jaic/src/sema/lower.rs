@@ -239,6 +239,9 @@ pub struct FnCtx {
     pub(in crate::sema) expression_code: Option<usize>,
     /// While a `` `defer `` of a macro runs after the macro: the macro, whose body it is part of.
     pub(in crate::sema) deferred_macro: Option<ProcId>,
+    /// While a deferred statement is checked: how many macro expansions it started inside. A
+    /// `return` that leaves it, from that level or above, is refused.
+    pub(in crate::sema) deferred_level: Option<usize>,
     pub runtime_storage_constants: Vec<i64>,
     /// The stack copies lowering made to give a constant an address (`Compiler::spill_temporary`),
     /// with the expression each holds: their addresses must not leave the procedure
@@ -543,6 +546,7 @@ impl FnCtx {
             expression_scope: None,
             expression_code: None,
             deferred_macro: None,
+            deferred_level: None,
             runtime_storage_constants: Vec::new(),
             temporaries: Vec::new(),
             context: None,
