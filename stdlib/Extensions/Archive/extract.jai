@@ -3,7 +3,8 @@
 // Every entry is checked before anything is written. A name that is absolute, climbs out with `..` or holds `\`, `:` or NUL,
 // two entries with the same path, a file or link used as a folder, and a device or other special record fail with `.PATH` or
 // `.DUPLICATE`, and sizes past `limits` with `.LIMIT`. A symbolic link must be relative and, read from the folder it is in,
-// stay inside `dest_dir` (`..` may not go above it); no entry may be placed below a link, so no later entry is written through
+// stay inside `dest_dir` (`..` may not go above it, and may follow a name only when the archive makes that folder, so no
+// link can lead another one out); no entry may be placed below a link, so no later entry is written through
 // one. A hard link must name a file entry that comes earlier. Anything else fails with `.PATH` and nothing is written.
 //
 // `strip_components` drops that many leading folders from every name and link target, as `tar --strip-components` does; an
@@ -79,8 +80,6 @@ extract :: (a: *Archive, dest_dir: string, limits := Archive_Limits.{}, strip_co
         }
 
         if it.kind == .SYMLINK {
-            if !link_stays_inside(name, it.link) return problem(.PATH, "a link leaves the extraction folder", it.offset, it.name);
-
             link = copy_string(it.link);
         } else if it.kind == .HARDLINK {
             target, target_valid := safe_name(it.link);
@@ -114,6 +113,25 @@ extract :: (a: *Archive, dest_dir: string, limits := Archive_Limits.{}, strip_co
             found := Map.find(*seen, ancestor);
             if found && found.* != .DIRECTORY return problem(.PATH, "file or link used as parent directory", 0, it);
         }
+    }
+
+    // The folders this archive makes: what a link's target may climb out of again.
+    folders: Map.Map(string, bool);
+
+    defer Map.free(*folders);
+
+    for names {
+        if !it.count continue;
+        if a.entries[it_index].kind == .DIRECTORY Map.insert(*folders, it, true);
+
+        for c, i: it {
+            if c == #char "/" Map.insert(*folders, slice(it, 0, i), true);
+        }
+    }
+
+    for a.entries {
+        if it.kind != .SYMLINK || !names[it_index].count continue;
+        if !link_stays_inside(names[it_index], links[it_index], *folders) return problem(.PATH, "a link leaves the extraction folder", it.offset, it.name);
     }
 
     #if OS == .MACOS || OS == .IOS || OS == .LINUX {
@@ -228,13 +246,25 @@ safe_name :: (name: string) -> string, bool {
 
 // Whether the symlink target `target`, read from the folder that holds `name`, stays inside the extraction folder: relative,
 // no `\`, `:` or NUL, and never a `..` above the folder.
-link_stays_inside :: (name: string, target: string) -> bool {
+//
+// A `..` after a name in the target goes above wherever that name leads, which is only known when it is one of `folders`:
+// anything else may be a link, under this spelling or another, so it is refused. Links followed on the way down were each
+// checked the same way.
+link_stays_inside :: (name: string, target: string, folders: *Map.Map(string, bool)) -> bool {
     if !target.count || target[0] == #char "/" return false;
 
-    depth := 0;
+    path: [..] string; // the folders walked so far, from the extraction folder
 
-    for name if it == #char "/" depth += 1;
+    defer array_free(path);
+    start: s64;
 
+    for c, i: name {
+        if c != #char "/" continue;
+        array_add(*path, slice(name, start, i - start));
+        start = i + 1;
+    }
+
+    own := path.count; // the leading components that are the link's own folders
     at: s64;
 
     while at <= target.count {
@@ -249,10 +279,20 @@ link_stays_inside :: (name: string, target: string) -> bool {
         part := slice(target, at, end - at);
 
         if part == ".." {
-            if depth == 0 return false;
-            depth -= 1;
+            if !path.count return false;
+
+            if path.count > own {
+                walked := join(..path, separator = "/");
+
+                defer free(walked);
+                if !Map.find(folders, walked) return false;
+            } else {
+                own -= 1;
+            }
+
+            path.count -= 1;
         } else if part.count && part != "." {
-            depth += 1;
+            array_add(*path, part);
         }
 
         at = end + 1;
