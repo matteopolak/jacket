@@ -14,9 +14,10 @@ use std::sync::Mutex;
 use test_support::TempDir;
 
 /// `os-cpu` names; the CPU is always given, so the result does not depend on the host's.
-const TARGETS: [&str; 10] = [
+const TARGETS: [&str; 11] = [
     "linux-x64",
     "linux-arm64",
+    "linux-x86",
     "macos-x64",
     "macos-arm64",
     "windows-x64",

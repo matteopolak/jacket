@@ -269,7 +269,7 @@ x11_handle_client_message :: (display: *Display, window: Window, native: *XEvent
     protocols := XInternAtom(display, "WM_PROTOCOLS", 0);
     close_atom := XInternAtom(display, "WM_DELETE_WINDOW", 0);
 
-    if native.xclient.message_type == protocols && native.xclient.format == 32 && native.xclient.data.l[0] == cast(s64) close_atom {
+    if native.xclient.message_type == protocols && native.xclient.format == 32 && cast(Atom) native.xclient.data.l[0] == close_atom {
         event: Event;
         event.type = .QUIT;
         event.window = window;

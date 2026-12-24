@@ -101,7 +101,7 @@ work_area :: (display: *X11.Display, root: X11.Window) -> [4] int, bool {
 
     actual: X11.Atom;
     format: s32;
-    count, remaining: u64;
+    count, remaining: X11.Atom; // C's `unsigned long`.
     bytes: *u8;
 
     if X11.XGetWindowProperty(display, root, property, 0, 4, 0, X11.XA_CARDINAL, *actual, *format, *count, *remaining, *bytes) != 0 return result, false;

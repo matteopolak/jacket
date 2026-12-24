@@ -107,8 +107,9 @@ toggle_fullscreen :: (win: Window, desire_fullscreen: bool, saved: *Saved_Window
     event.xclient.window = win;
     event.xclient.message_type = state;
     event.xclient.format = 32;
-    event.xclient.data.l[0] = cast(s64) desire_fullscreen;
-    event.xclient.data.l[1] = cast(s64) fullscreen;
+    if desire_fullscreen event.xclient.data.l[0] = 1;
+
+    event.xclient.data.l[1] = cast(type_of(event.xclient.data.l[1])) fullscreen;
     event.xclient.data.l[3] = 1;
     if XSendEvent(dpy, root, 0, SubstructureRedirectMask | SubstructureNotifyMask, *event) == 0 return false, 0, 0;
 
