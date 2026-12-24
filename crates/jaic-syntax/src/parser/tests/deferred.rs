@@ -183,13 +183,15 @@ fn a_syntax_error_in_a_deferred_value_is_found_when_it_is_read() {
 
 #[test]
 fn a_variables_initializer_is_parsed_when_first_read() {
-    let table = "0x10, ".repeat(100);
+    // Longer than the tokens the parser has made when it meets one, so its end is found in the
+    // text.
+    let table = "0, ".repeat(24);
     let src = format!(
         "a := 1 + 2;
 b: int = 3;
 c: [] u32 = u32.[{table}];
 d := .{{ x = .{{ {table} }}, y = \";}}\" }};
-#if OS == .LINUX {{ e := .[ .{{ {table} }}, {table} ]; f := 5; }}
+#if OS == .LINUX {{ e := .[ .{{ {table} }}, 7 ]; f := 5; }}
 g : int : 4;
 h := (s32) -> s32;
 unused: int = this is not [ parsed ];

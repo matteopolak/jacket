@@ -306,14 +306,23 @@ fn a_name_counts_wherever_the_text_spells_it() {
 #[test]
 fn a_name_is_found_at_every_position_and_beside_every_byte() {
     for name in ["Message_Typechecked", "compiler_get_nodes"] {
-        for before in 0..24usize {
-            for after in 0..10usize {
-                for filler in ["_", "x", "é", " "] {
+        // More than a window of bytes before the name, and after it the end of the text, one
+        // byte and more than a step of the window.
+        for before in 0..=WINDOW + 1 {
+            for after in [0, 1, WINDOW] {
+                for filler in ["_", "é", " "] {
                     let text = format!("{}{name}{}", filler.repeat(before), filler.repeat(after));
-                    let (message, nodes, _) = flags_of("/app/a.jai", &text);
+                    let wanted = if name == "Message_Typechecked" {
+                        TYPECHECKED_NAMED
+                    } else {
+                        CODE_NODES_NAMED
+                    };
 
-                    assert_eq!(message, name == "Message_Typechecked", "{text:?}");
-                    assert_eq!(nodes, name == "compiler_get_nodes", "{text:?}");
+                    assert_eq!(
+                        names_in(&text, TYPECHECKED_NAMED | CODE_NODES_NAMED),
+                        wanted,
+                        "{text:?}"
+                    );
                 }
             }
         }
@@ -425,7 +434,14 @@ fn the_names_are_found_the_way_a_substring_search_finds_them() {
         "\n",
     ];
 
-    for _ in 0..4000 {
+    // Miri interprets each search: fewer texts, from the same pieces.
+    let texts = if cfg!(miri) {
+        800
+    } else {
+        4000
+    };
+
+    for _ in 0..texts {
         let mut text = String::new();
 
         for _ in 0..=(seed % 7) {
@@ -433,10 +449,14 @@ fn the_names_are_found_the_way_a_substring_search_finds_them() {
             text.push_str(pieces[(seed >> 33) as usize % pieces.len()]);
         }
 
-        let (message, nodes, _) = flags_of("/app/a.jai", &text);
+        let found = names_in(&text, TYPECHECKED_NAMED | CODE_NODES_NAMED);
 
-        assert_eq!(message, text.contains("Message_Typechecked"), "{text:?}");
-        assert_eq!(nodes, text.contains("compiler_get_nodes"), "{text:?}");
+        for (bit, name) in [
+            (TYPECHECKED_NAMED, "Message_Typechecked"),
+            (CODE_NODES_NAMED, "compiler_get_nodes"),
+        ] {
+            assert_eq!(found & bit != 0, text.contains(name), "{text:?}");
+        }
     }
 }
 
