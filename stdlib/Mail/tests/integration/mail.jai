@@ -46,6 +46,12 @@ main :: () {
     invalid.subject = "invalid\r\nInjected: header";
     assert(!M.mail_send(smtp, invalid) && errors > 0);
     errors = 0;
+
+    // The file's name goes into a part header, so it may not end the line.
+    named := message;
+    named.attachments = .["missing\"\r\nInjected: header"];
+    assert(!M.mail_send(smtp, named) && errors > 0);
+    errors = 0;
     sent := M.mail_send(smtp, message);
     if args[3] == "reject" || args[3] == "tls" || args[3] == "stall" assert(!sent && errors > 0);
     else assert(sent && errors == 0);

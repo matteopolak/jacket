@@ -145,7 +145,8 @@ mail_send :: (smtp: Mail_Server, msg: Mail_Message) -> bool {
     if !check(Curl_Api.curl_mime_encoder(body, temp_c_string("quoted-printable"))) return false;
 
     for path: msg.attachments {
-        if has_nul(path) return failure("Mail attachment path contains NUL\n");
+        // The file's name is written into the part's header as it is.
+        if !header_value(path) return failure("Mail attachment path contains an unsupported byte\n");
 
         part := Curl_Api.curl_mime_addpart(mime);
         if !part return failure("curl MIME attachment allocation failed\n");
