@@ -176,7 +176,7 @@ face_ray_aabb :: (ray: $R/Ray, box: Aabb(R.N, R.T)) -> bool, R.T {
             on_face := true;
 
             for j: 0..R.N - 1 {
-                if j != axis && (p.e[j] < box.min.e[j] - 1.0e-5 || p.e[j] > box.max.e[j] + 1.0e-5) on_face = false;
+                if j != axis && (p.e[j] < box.min.e[j] || p.e[j] > box.max.e[j]) on_face = false;
             }
 
             if on_face && (!found || t < best) {
@@ -187,6 +187,34 @@ face_ray_aabb :: (ray: $R/Ray, box: Aabb(R.N, R.T)) -> bool, R.T {
     }
 
     return found, best;
+}
+
+// Whether the ray passes the box's surface so closely that rounding decides if it hits: a box smaller by
+// the rounding of the coordinates and one larger by it answer differently. Two computations of such a
+// ray may disagree.
+grazes_aabb :: (ray: $R/Ray, box: Aabb(R.N, R.T)) -> bool {
+    scale: R.T = 1;
+
+    for i: 0..R.N - 1 {
+        scale = max(scale, abs(ray.origin.e[i]), abs(box.min.e[i]), abs(box.max.e[i]));
+    }
+
+    // 32 units in the last place of the largest coordinate.
+    epsilon: R.T = ifx R.T == float64 then 2.220446049250313e-16 else 1.1920929e-7;
+    slack := 32 * epsilon * scale;
+    smaller, larger := box, box;
+
+    for i: 0..R.N - 1 {
+        smaller.min.e[i] += slack;
+        smaller.max.e[i] -= slack;
+        larger.min.e[i] -= slack;
+        larger.max.e[i] += slack;
+    }
+
+    in_smaller := face_ray_aabb(ray, smaller);
+    in_larger := face_ray_aabb(ray, larger);
+
+    return in_smaller != in_larger;
 }
 
 // The distance from a point to a box, one axis at a time.

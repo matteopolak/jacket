@@ -18,7 +18,7 @@
 Env_Output :: #import "Extensions/System";
 Env_Output_File :: #import "File";
 
-#insert #run Env_Output_File.read_entire_file(Env_Output.output_path("noise-conformance/expected.jai"));
+#insert #run,host Env_Output_File.read_entire_file(Env_Output.output_path("noise-conformance/expected.jai"));
 
 // The inputs are float32 and the module computes in float32, so results agree with the float64
 // expected values to a few units of float32 precision.

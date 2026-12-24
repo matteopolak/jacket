@@ -26,7 +26,8 @@ Audio_Producer :: struct {
     seek: (data: *void, frame: s64) -> bool;
 }
 
-// Sizes in frames; 0 picks a default for the sample rate.
+// Sizes in frames; 0 picks a default for the sample rate. [open_device] keeps a chunk and the queue within what the
+// system takes.
 Audio_Output_Options :: struct {
     ring_frames: s64; // audio read ahead of the sink: a fifth of a second
     queue_frames: s64; // most the sink holds unplayed, and so most a pause or seek must discard: 50 ms
@@ -214,7 +215,7 @@ write :: (output: *Audio_Output, samples: [] s16) -> s64 {
     return ring_write(*output.ring, samples);
 }
 
-// Moves audio along: fills the ring from the producer, then tops the sink up to its target. Call it
+// Moves audio along: fills the ring from the producer, then tops the sink up to its target in whole chunks. Call it
 // regularly from the output's thread. While paused it still fills the ring, so [resume] has audio
 // ready, but gives the sink nothing.
 feed :: (output: *Audio_Output) {
@@ -242,8 +243,14 @@ feed :: (output: *Audio_Output) {
     if output.paused return;
 
     while true {
-        room := output.queue_frames - output.sink.queued(output.sink.data);
+        queued := output.sink.queued(output.sink.data);
+        room := output.queue_frames - queued;
+
         if room <= 0 break;
+
+        // A sink with audio left is given a whole chunk or nothing: some hold only a few pieces, however small.
+        whole := min(output.chunk_frames, output.queue_frames);
+        if queued > 0 && (room < whole || (!output.ended && ring_readable(*output.ring) < min(whole, output.ring.frames))) break;
 
         count := ring_read(*output.ring, .{ min(room, cast(s64) output.chunk_frames) * output.channels, output.scratch.data });
         if count == 0 break;

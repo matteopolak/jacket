@@ -95,3 +95,48 @@ exact_extreme_duration :: () {
         assert(ce.kind == .NONE && Exact.equal(v, copy), text);
     }
 } @test
+
+// Every offset an `Offset` holds, up to 25:59:59 either way, is read back from the text written for it.
+offsets_past_a_day_read_back :: () {
+    for seconds: s64.[86400, 90000, 93599, -86400, -93599] {
+        o, oe := Exact.offset(seconds);
+
+        assert(oe.kind == .NONE);
+        zone := Exact.time_zone_fixed(o);
+        instant, _ := Exact.timestamp_from_seconds(0);
+
+        b: String_Builder;
+
+        assert(Exact.format(*b, o).kind == .NONE);
+        text := builder_to_string(*b,, temp);
+        back, e := Exact.parse(Exact.Offset, text);
+
+        assert(e.kind == .NONE && back.seconds == seconds, text);
+
+        zb: String_Builder;
+
+        assert(Exact.format(*zb, Exact.zoned_date_time(instant, zone)).kind == .NONE);
+        text = builder_to_string(*zb,, temp);
+        zoned, ze := Exact.parse(Exact.Zoned_Date_Time, text);
+
+        assert(ze.kind == .NONE && zoned.offset.seconds == seconds && zoned.timestamp.seconds == 0, text);
+
+        pb: String_Builder;
+
+        assert(Exact.format(*pb, o, "%:z").kind == .NONE);
+        text = builder_to_string(*pb,, temp);
+        colon, pe := Exact.parse_format(Exact.Offset, "%:z", text);
+
+        assert(pe.kind == .NONE && colon.seconds == seconds, text);
+    }
+
+    // An RFC 3339 timestamp's offset stays below a day.
+    _, stamp := Exact.parse(Exact.Timestamp, "1970-01-01T00:00:00+24:00");
+
+    assert(stamp.kind == .INVALID_VALUE);
+
+    for text: string.["+26:00", "-26:00", "+99:00", "+25:60"] {
+        _, e := Exact.parse(Exact.Offset, text);
+        assert(e.kind != .NONE, text);
+    }
+} @test

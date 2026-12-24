@@ -315,6 +315,24 @@ toml_read_float :: (r: *Toml_Reader, out: *float64, message: string) -> bool {
     return true;
 }
 
+// A finite number that only an infinity is near in float32 is out of range; `inf` and `nan` in the
+// text are kept.
+toml_read_float32 :: (r: *Toml_Reader, out: *float32, message: string) -> bool {
+    start := r.pos;
+    number: float64;
+
+    if !toml_read_float(r, *number, message) return false;
+
+    narrow := cast(float32) number;
+
+    // Only an infinity or a NaN differs from itself by something other than zero.
+    if narrow - narrow != 0 && number - number == 0 return toml_fail(r, .RANGE, ifx message.count then message else "float out of range for float32", start);
+
+    out.* = narrow;
+
+    return true;
+}
+
 toml_read_datetime :: (r: *Toml_Reader, out: *Toml_Datetime, message: string) -> bool {
     start := r.pos;
     node := toml_read_leaf(r, message, "expected a date or time");
@@ -465,6 +483,8 @@ toml_skip_value :: (r: *Toml_Reader) -> bool {
         return true;
     }
 
+    if r.depth >= r.options.max_depth return toml_fail(r, .LIMIT, "value nesting limit exceeded");
+
     node := toml_read_leaf(r, "", "");
     if !node return false;
 
@@ -531,6 +551,12 @@ toml_unknown_step :: (r: *Toml_Reader, frame: *Toml_Frame, keys: [] string, inde
     step := toml_step(op, index, keys.count, nav);
 
     if !toml_enter(r, *entry.decl, step, r.statement_at) return false;
+
+    // As in a parsed tree, each key and `[[x]]` element on the way to a table's member is one level.
+    if step == .FINAL_ASSIGN || step == .FINAL_TABLE || step == .FINAL_ARRAY {
+        levels := r.path.count + ifx step == .FINAL_ARRAY then 1 else 0;
+        if levels > r.options.max_depth return toml_fail(r, .LIMIT, "table depth limit exceeded");
+    }
 
     if step == .FINAL_ASSIGN return toml_skip_value(r);
     if step == .FINAL_TABLE return true;
@@ -885,11 +911,24 @@ toml_descend_value :: (r: *Toml_Reader, node: *Toml_Value, frame: *Toml_Frame, k
 
     if step == .FINAL_ASSIGN return true;
 
+    return toml_value_header(r, child, decl, step, keys, index, op, nav);
+}
+
+// A header or dotted key that reaches the untyped value `node`, declared as `decl`: `[[x]]` appends
+// a table to the array it makes of the value, and anything else goes into the table (below a
+// `[[x]]` header, the latest element).
+toml_value_header :: (r: *Toml_Reader, node: *Toml_Value, decl: *Toml_Decl, step: Toml_Step, keys: [] string, index: int, op: Toml_Op, nav: int) -> bool {
     if step == .FINAL_ARRAY {
         if decl.child toml_free_frame(decl.child);
 
+        // A field starts out as an empty table.
+        if node.kind != .ARRAY {
+            node.* = .{};
+            node.kind = .ARRAY;
+        }
+
         decl.child = toml_new_frame();
-        array_add(*child.items, toml_new_node(.TABLE, .{ r.statement_at, r.pos }));
+        array_add(*node.items, toml_new_node(.TABLE, .{ r.statement_at, r.pos }));
 
         return true;
     }
@@ -898,12 +937,11 @@ toml_descend_value :: (r: *Toml_Reader, node: *Toml_Value, frame: *Toml_Frame, k
 
     if step == .FINAL_TABLE return true;
 
-    table := child;
+    table := node;
 
-    // Below a `[[x]]` header the keys belong to its latest element.
     if decl.kind == .ARRAY_TABLE {
-        array_add(*r.path, Toml_Path_Part.{ index = child.items.count - 1 });
-        table = child.items[child.items.count - 1];
+        array_add(*r.path, Toml_Path_Part.{ index = node.items.count - 1 });
+        table = node.items[node.items.count - 1];
     }
 
     return toml_descend_value(r, table, decl.child, keys, index + 1, op, nav);

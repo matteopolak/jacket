@@ -477,6 +477,19 @@ strings :: () {
     check(out == "\"a\xef\xbf\xbdb\"", "invalid UTF-8 is replaced when encoding");
 }
 
+// A table key with escapes is decoded into the reader's scratch space, which the value under it
+// uses again for its own escaped keys and names.
+escaped_table_keys :: () {
+    nested, error := scanned(Table(string, Table(string, int)), "{\"o\\nuter\": {\"i\\tnner\": 1}}");
+
+    check(error.kind == .NONE && table_find_pointer(*nested, "o\nuter") != null, "an escaped key keeps its text");
+    free_json(*nested);
+
+    _, bad := scanned(Table(string, Table(string, int)), "{\"o\\nuter\": {\"i\\tnner\": true}}");
+
+    check(bad.path == "\"o\\nuter\".\"i\\tnner\"", "the path names both escaped keys");
+}
+
 main :: () {
     // Every check runs on the scalar paths and again with the vector paths and the structural
     // index forced on (even for tiny texts); the results must not differ.
@@ -490,6 +503,7 @@ main :: () {
         values();
         recursion();
         strings();
+        escaped_table_keys();
     }
 
     assert(failures == 0);

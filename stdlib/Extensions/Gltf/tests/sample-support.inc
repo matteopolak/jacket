@@ -20,12 +20,6 @@ visit_sample :: (info: *File_Visit_Info, run: *Sample_Run) {
         return;
     }
 
-    // KHR_mesh_quantization changes the core attribute component rules.
-    if ends_with(info.full_name, "/MeshoptCubeTest/glTF/MeshoptCubeTest.gltf") {
-        run.skipped += 1;
-        return;
-    }
-
     bytes, ok := read_entire_file(info.full_name);
 
     assert(ok);

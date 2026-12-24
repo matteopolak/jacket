@@ -71,6 +71,71 @@ a_font_from_memory_measures_and_draws_its_glyph :: () {
     expect_equal(lit, 6); // 0x7E: the middle six pixels
 } @test
 
+// Ours: a glyph that no atlas row can hold must not be written past the atlas.
+a_glyph_larger_than_the_atlas_is_not_drawn :: () {
+    for size: int.[4, 9] {
+        text: Text_System;
+
+        defer free(*text);
+        text.atlas.width = size;
+        text.atlas.height = 17 - size; // too narrow, then too short
+
+        font, ok := load_font_data(*text, copy_string(FONT), "Tiny");
+
+        require(ok);
+
+        lines: s64;
+        previous, data := context.logger, context.logger_data;
+
+        context.logger = (message: string, data: *void, info: Log_Info) {
+            (cast(*s64) data).* += 1;
+        };
+
+        context.logger_data = *lines;
+
+        run := shaped_run(*text, "A", .{ font = font, size = 8 });
+
+        shaped_run(*text, "A", .{ font = font, size = 9 });
+
+        context.logger, context.logger_data = previous, data;
+
+        // Said once, however many such glyphs follow.
+        expect_equal(lines, 1);
+
+        expect_equal(run.width, 8.0);
+        expect_equal(run.glyphs.count, 0);
+        expect(!text.atlas.full, "clearing the atlas would not make room");
+    }
+} @test
+
+// Ours: a role that was set keeps its font when the other role, still unset, is measured.
+setting_only_the_code_font_keeps_it :: () {
+    text: Text_System;
+
+    defer free(*text);
+
+    font, ok := load_font_data(*text, copy_string(FONT), "Tiny");
+
+    require(ok);
+    set_default_font(*text, .MONO, font);
+
+    // `.SANS` has no font yet, so it draws with the one there is.
+    expect_equal(text_width(*text, "AA", .{ size = 8 }), 16.0);
+    expect_equal(text_width(*text, "AA", .{ font = .MONO, size = 8 }), 16.0);
+} @test
+
+// Ours: a negative face index names no face, though FreeType opens a handle for one to count faces.
+a_negative_face_index_is_refused :: () {
+    text: Text_System;
+
+    defer free(*text);
+
+    _, ok := load_font_data(*text, copy_string(FONT), "Tiny", -1);
+
+    expect(!ok);
+    expect_equal(text.fonts.count, 0);
+} @test
+
 bytes_that_are_not_a_font_are_refused :: () {
     text: Text_System;
 

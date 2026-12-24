@@ -11,7 +11,20 @@ Properties_Geometry :: #import "Extensions/Geometry";
 
 // ---- Rays ----
 
+a_ray_that_passes_just_outside_a_corner_misses :: () {
+    // In exact arithmetic it reaches the right face 5e-6 before it comes down to the top one.
+    ray := Ray2.{ .{ -9.024715, 8.668483 }, .{ 0.5060813, -0.86248577 } };
+    box := Aabb2.{ .{ -7.0134835, 0.06589055 }, .{ -5.8974414, 3.338842 } };
+    _, ok := raycast(ray, box);
+    found := face_ray_aabb(ray, box);
+
+    expect(!ok && !found, tprint("raycast %, faces %", ok, found));
+    expect(grazes_aabb(ray, box), "too close to the corner to compare two computations of it");
+} @test
+
 a_ray_hits_a_box_where_the_face_planes_say :: (ray: Ray3, box: Aabb3) {
+    assume(!grazes_aabb(ray, box));
+
     hit, ok := raycast(ray, box);
     found, t := face_ray_aabb(ray, box);
 
@@ -25,15 +38,21 @@ a_ray_hits_a_box_where_the_face_planes_say :: (ray: Ray3, box: Aabb3) {
 } @test @property(500) @generate(any_ray3) @generate(any_aabb3)
 
 a_float64_ray_hits_a_box_where_the_face_planes_say :: (ray: DRay3, box: DAabb3) {
+    assume(!grazes_aabb(ray, box));
+
     hit, ok := raycast(ray, box);
     found, t := face_ray_aabb(ray, box);
+
     expect(ok == found, tprint("ray % box %: raycast % but face planes %", ray, box, ok, found));
     if ok expect(abs(hit.distance - t) < 1.0e-9, tprint("distance % vs %", hit.distance, t));
 } @test @property(300) @generate(any_dray3) @generate(any_daabb3)
 
 a_2d_ray_hits_a_box_where_the_edges_say :: (ray: Ray2, box: Aabb2) {
+    assume(!grazes_aabb(ray, box));
+
     hit, ok := raycast(ray, box);
     found, t := face_ray_aabb(ray, box);
+
     expect(ok == found, tprint("ray % box %: raycast % but edges %", ray, box, ok, found));
     if ok expect(abs(hit.distance - t) < 1.0e-3, tprint("distance % vs %", hit.distance, t));
 } @test @property(500) @generate(any_ray2) @generate(any_aabb2)
@@ -42,7 +61,11 @@ a_ray_hits_a_turned_box_like_a_ray_in_its_own_frame :: (ray: Ray3, box: Obb3) {
     hit, ok := raycast(ray, box);
 
     local := Ray3.{ transpose(box.axes) * (ray.origin - box.center), transpose(box.axes) * ray.direction };
-    found, t := face_ray_aabb(local, Aabb3.{ -box.half_extents, box.half_extents });
+    faces := Aabb3.{ -box.half_extents, box.half_extents };
+
+    assume(!grazes_aabb(local, faces));
+
+    found, t := face_ray_aabb(local, faces);
 
     expect(ok == found, tprint("ray % obb %: raycast % but local faces %", ray, box, ok, found));
     if ok expect(abs(hit.distance - t) < 1.0e-3, tprint("distance % vs %", hit.distance, t));

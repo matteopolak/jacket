@@ -22,7 +22,7 @@ time_conformance :: () {
 
     data, ok := Files_Time.read_entire_file(tprint("%/time-conformance/vectors.bin", root));
 
-    assert(ok, "no zone data: build it with `PYTHONPATH=tools python3 tools/portable/build_portable.py data`");
+    assert(ok, "no zone data: build it with `python3 tools/portable/build_portable.py data`");
     defer free(data);
     cursor: s64;
     zones := vector_number(data, *cursor, 4);
@@ -36,7 +36,7 @@ time_conformance :: () {
         cursor += length;
         zone, error := Conformance_Time.time_zone_get(name, directory = tprint("%/time-conformance/zoneinfo", root));
 
-        assert(error.kind == .NONE, tprint("%: % at % (build the zone data: `PYTHONPATH=tools python3 tools/portable/build_portable.py data`)", name, error.message, error.offset));
+        assert(error.kind == .NONE, tprint("%: % at % (build the zone data: `python3 tools/portable/build_portable.py data`)", name, error.message, error.offset));
         defer Conformance_Time.time_zone_free(*zone);
         count := vector_number(data, *cursor, 4);
         for 1..count {
@@ -51,8 +51,10 @@ time_conformance :: () {
             assert(e.kind == .NONE);
             actual := Conformance_Time.offset_at(zone, instant);
 
-            assert(actual.seconds == expected, tprint("% at %: % != %", name, seconds, actual.seconds, expected));
-            assert(Conformance_Time.abbreviation_at(zone, instant) == abbreviation, tprint("% abbreviation at %", name, seconds));
+            // Format only a failure's message: this runs for every offset of every zone.
+            if actual.seconds != expected assert(false, "% at %: % != %", name, seconds, actual.seconds, expected);
+            if Conformance_Time.abbreviation_at(zone, instant) != abbreviation assert(false, "% abbreviation at %", name, seconds);
+
             cases += 1;
         }
 
@@ -70,10 +72,12 @@ time_conformance :: () {
 
             for mode: Conformance_Time.Disambiguation.[.COMPATIBLE, .EARLIER, .LATER, .REJECT] {
                 got, e := Conformance_Time.to_timestamp(zone, wall, mode);
-                if mode == .REJECT assert(e.kind == (ifx gap then .GAP else .FOLD), tprint("% reject %", name, wall_second));
-                else {
+
+                if mode == .REJECT {
+                    if e.kind != (ifx gap then .GAP else .FOLD) assert(false, "% reject %", name, wall_second);
+                } else {
                     expected := ifx mode == .LATER || (mode == .COMPATIBLE && gap) then late else early;
-                    assert(e.kind == .NONE && got.seconds == expected, tprint("% resolution % %: % != % (%)", name, wall_second, mode, got.seconds, expected, e.message));
+                    if e.kind != .NONE || got.seconds != expected assert(false, "% resolution % %: % != % (%)", name, wall_second, mode, got.seconds, expected, e.message);
                 }
             }
         }

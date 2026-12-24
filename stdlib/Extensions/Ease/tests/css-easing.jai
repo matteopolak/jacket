@@ -125,7 +125,7 @@ reference_bezier :: (x1: float64, y1: float64, x2: float64, y2: float64, x: floa
 within_pixels :: (got: float64, want: float64, label: string, loc := #caller_location) {
     // The pages allow 0.02 of a pixel on a 100px range.
     if abs(got - want) * 100 <= 0.02 return;
-    expect(false, tprint("%: got %, want %", label, got, want), loc);
+    expect(false, tprint("%: got %, want %", label, got, want), loc = loc);
 }
 
 // "cubic-bezier easing with input progress greater than 1": a keyframe cubic-bezier(0.5, 1, 0.5, 0)

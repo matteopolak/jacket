@@ -101,15 +101,24 @@ value_noise_stays_in_range :: (probe: Probe) {
 noise_stays_in_range_on_a_dense_scan :: () {
     n := make_noise(2024);
 
+    // Messages are formatted only for a failure: the scan is 120,000 checks.
     for y: 0..199 {
         for x: 0..199 {
             p := Vec2.{ cast(float32) x * 0.173 - 17, cast(float32) y * 0.211 - 23 };
             q := Vec3.{ p.x, p.y, cast(float32) (x + y) * 0.05 };
             r := Vec4.{ p.x, p.y, q.z, cast(float32) (x * y % 50) * 0.1 };
 
-            expect(in_unit_range(gradient_noise(*n, p)) && in_unit_range(gradient_noise(*n, q)) && in_unit_range(gradient_noise(*n, r)), tprint("gradient at %", r));
-            expect(in_unit_range(simplex_noise(*n, p)) && in_unit_range(simplex_noise(*n, q)) && in_unit_range(simplex_noise(*n, r)), tprint("simplex at %", r));
-            expect(in_unit_range(value_noise(*n, p)) && in_unit_range(value_noise(*n, q)) && in_unit_range(value_noise(*n, r)), tprint("value at %", r));
+            gradient_in := in_unit_range(gradient_noise(*n, p)) && in_unit_range(gradient_noise(*n, q)) && in_unit_range(gradient_noise(*n, r));
+
+            if !gradient_in expect(false, tprint("gradient at %", r));
+
+            simplex_in := in_unit_range(simplex_noise(*n, p)) && in_unit_range(simplex_noise(*n, q)) && in_unit_range(simplex_noise(*n, r));
+
+            if !simplex_in expect(false, tprint("simplex at %", r));
+
+            value_in := in_unit_range(value_noise(*n, p)) && in_unit_range(value_noise(*n, q)) && in_unit_range(value_noise(*n, r));
+
+            if !value_in expect(false, tprint("value at %", r));
         }
     }
 } @test
@@ -495,4 +504,23 @@ cellular_second_nearest_point_can_lie_beyond_the_next_cells :: () {
     }
 
     expect(beyond > 0, "no sample needed cells beyond the next ones");
+} @test
+
+// Improved noise is not clamped: in 3D and 4D a few points pass 1 by a little. The classic values
+// stay as they are, and this holds them to the documented bound.
+gradient_noise_passes_one_slightly_in_three_and_four_dimensions :: () {
+    n := make_noise(0);
+    peak := gradient_noise(*n, Vec3.{ 28.48199, 3.569186, 22.477966 });
+
+    expect(abs(peak + 1.011098) < 1.0e-5, tprint("%", peak));
+
+    rng := rng_seeded(11);
+
+    for 1..20000 {
+        p := Vec4.{ uniform(*rng, -50, 50), uniform(*rng, -50, 50), uniform(*rng, -50, 50), uniform(*rng, -50, 50) };
+        a := gradient_noise(*n, Vec3.{ p.x, p.y, p.z });
+        b := gradient_noise(*n, p);
+
+        expect(abs(a) <= 1.04 && abs(b) <= 1.04, tprint("% % at %", a, b, p));
+    }
 } @test

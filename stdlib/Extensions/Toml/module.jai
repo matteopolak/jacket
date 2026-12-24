@@ -287,7 +287,7 @@ parse_toml :: (text: string, options := Toml_Options.{}) -> Toml_Document, Toml_
 // `message="..."` (the text of the type and range errors of the field; `~` is a space), `unknown` (a
 // `[..] Toml_Unknown` field that collects ignored keys) and, on the struct, `rename_all=`,
 // `default` and `deny_unknown_fields`. A field without `default` and without an initializer
-// of its own is required.
+// of its own is required, except a pointer, which stays null when its key is absent.
 //
 // Supported field types: integers, floats (integers are accepted), bool, string, enums (by
 // name), Toml_Datetime, structs (tables), pointers (optional values), `[..] T`, `[] T` and

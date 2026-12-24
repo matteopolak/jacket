@@ -304,13 +304,25 @@ from_rotation_arc :: ($Q: Type, from: Vec(3, Q.T), to: Vec(3, Q.T)) -> Q #modify
     if !is_quaternion(Q) return false, tprint("Linear: from_rotation_arc gives a Quat or DQuat, not %", short_name(Q));
     return true, "";
 } {
-    d := dot(from, to);
-    if d > 1 - 1.0e-6 return Q.IDENTITY;
-    if d < -1 + 1.0e-6 return from_axis_angle(Q, any_perpendicular(from), cast(Q.T) Math.PI64);
-
+    // The half angle's cosine and sine are in proportion to `1 + d` and `cross(from, to)`. Past a
+    // quarter turn `1 + d` cancels, so both come from `from + to`, which stays exact.
+    w := 1 + dot(from, to);
     c := cross(from, to);
 
-    return normalize(Q.{ c.x, c.y, c.z, 1 + d });
+    if w < 1 {
+        sum := from + to;
+
+        w = length_squared(sum) / 2;
+        c = cross(from, sum);
+
+        #if Q.T == float32 epsilon := EPSILON;
+        else epsilon := DEPSILON;
+
+        // Opposite up to rounding: `c` has no direction to give.
+        if length_squared(c) <= 16 * epsilon * epsilon return from_axis_angle(Q, any_perpendicular(from), cast(Q.T) Math.PI64);
+    }
+
+    return normalize(Q.{ c.x, c.y, c.z, w });
 }
 
 // Spherical interpolation from `a` to `b` (both unit) at `t` in [0, 1]: constant angular speed

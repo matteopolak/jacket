@@ -20,7 +20,7 @@ their path, so the import says the code is jaic-only:
 | `#import "Extensions/Vt";` | Streaming DEC ANSI terminal byte parser; [UTF-8, CSI, OSC and DCS callbacks](../../docs/extensions/vt.md), without a screen |
 | `#import "Extensions/Variant";` | A tagged union with named cases, like a Rust enum (`Variant(struct { email: string; phone: string; })`, `Variant(Leaf, *Branch)`, a `void` case for "nothing", `.which`, `set`, `get_pointer`); Json encodes and decodes it |
 | `#import "Extensions/WebSocket";` | RFC 6455 framing, permessage-deflate and Http upgrades on Io fibers ([docs](../../docs/extensions/websocket.md)) |
-| `#import "Extensions/Http";` | HTTP/1.1: a strict sans-IO codec (builds for wasm), plus on fibers a router-based server whose handlers declare typed extractors checked against the route at compile time, and a client with a connection pool, both over TLS for HTTPS |
+| `#import "Extensions/Http";` | HTTP/1.1: a strict sans-IO codec (builds for wasm), plus on fibers a router-based server whose handlers declare typed extractors checked against the route at compile time, and a client with a connection pool, both over TLS for HTTPS; the client also runs in web pages through `fetch` |
 | `#import "Extensions/SIMD";` | Portable fixed-width vectors (`u8x16`, `f32x4`, ...) with masks, shuffles and table lookups, the same on every target |
 | `#import "Extensions/Linear";` | Vectors, matrices, quaternions, affine transforms and camera projections for games, generic over size and element type ([docs](../../docs/extensions/linear.md)) |
 | `#import "Extensions/Color";` | Typed sRGB, linear, Oklab, Oklch, HSV and HSL colors, hex codes, perceptual mixing and alpha compositing ([docs](../../docs/extensions/color.md)) |
@@ -31,9 +31,10 @@ their path, so the import says the code is jaic-only:
 | `#import "Extensions/Pack";` | Half floats, normalized integers, packed color words, octahedral vectors, quaternions in 32 bits and a bit packer ([docs](../../docs/extensions/pack.md)) |
 | `#import "Extensions/System";` | Environment variables, `run` for programs with captured output and exit status, shared libraries, host and user name ([docs](../../docs/extensions/system.md)) |
 | `#import "Extensions/Text";` | Strict UTF-8, vectorized search, trim, split, join, replace, ASCII case and whole-number parsing ([docs](../../docs/extensions/text.md)) |
-| `#import "Extensions/Allocators";` | Per-frame arenas, a stack allocator, a constant-time general allocator and mimalloc as a `context.allocator` ([docs](../../docs/extensions/allocators.md)) |
+| `#import "Extensions/Allocators";` | Per-frame arenas, a stack allocator, a constant-time general allocator, object and handle pools, an offset allocator for GPU buffers, and mimalloc and rpmalloc 2.0 as a `context.allocator` ([docs](../../docs/extensions/allocators.md)) |
 | `#import "Extensions/Android_App";` | The window, assets and system log of an Android native activity, on top of `Android` ([docs](../../docs/extensions/android-app.md)) |
-| `#import "Extensions/File";` | Files, folders and paths in one module: atomic whole-file writes, streams, sorted listings and walks, copy and move, temp files and memory mapping ([docs](../../docs/extensions/file.md)) |
+| `#import "Extensions/Storage"(NAME = "my-game");` | What a program saves for its user, as bytes under names: files natively, IndexedDB in a web page ([docs](../../docs/extensions/storage.md)) |
+| `#import "Extensions/File";` | Files, folders and paths in one module: atomic whole-file writes, streams, sorted listings and walks, copy and move, temp files, memory mapping and standard input ([docs](../../docs/extensions/file.md)) |
 | `#import "Extensions/Digest";` | MD5, SHA-1 and SHA-2 in Jai, checksums and fast hashes, one shape for one-shot, incremental and file digests ([docs](../../docs/extensions/digest.md)) |
 | `#import "Extensions/Hash_Map";` | An opt-in hash map that stores each key once and probes sixteen slots per step (`Map.insert`, `find`, `get`, `entry`, `delete`) |
 | `#import "Extensions/Jai_Format";` | The Jai source formatter behind `jaifmt` (text in, text out) |

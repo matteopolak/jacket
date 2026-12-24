@@ -34,7 +34,7 @@ time_zone_get :: (name: string, options: Time_Options = .{}, directory: string =
     if !valid_options(options) || name.count == 0 || name.count > options.max_text return .{}, .{ .INVALID_VALUE, "invalid zone name", -1 };
 
     dir := directory;
-    if dir.count == 0 dir = Env.environment_variable("TZDIR");
+    if dir.count == 0 dir, _ = Env.read_variable("TZDIR");
 
     if dir.count == 0 {
         #if OS != .WINDOWS dir = "/usr/share/zoneinfo";
@@ -80,7 +80,7 @@ time_zone_get :: (name: string, options: Time_Options = .{}, directory: string =
     return z, .{};
 }
 
-// Uses TZ, otherwise /etc/localtime; Windows without TZ returns UNSUPPORTED.
+// Uses TZ (a POSIX rule, a zone name or a path from the root), otherwise /etc/localtime; Windows without TZ returns UNSUPPORTED.
 //
 // ```jai,no_run
 // zone, error := time_zone_system();
@@ -91,34 +91,23 @@ time_zone_get :: (name: string, options: Time_Options = .{}, directory: string =
 // }
 // ```
 time_zone_system :: (options: Time_Options = .{}) -> Time_Zone, Time_Error {
-    text := Env.environment_variable("TZ");
-    if text.count == 0 && Env.has_environment_variable("TZ") return time_zone_utc(), .{};
+    text, set := Env.read_variable("TZ");
+    if text.count == 0 && set return time_zone_utc(), .{};
 
     if text.count != 0 {
-        if text[0] == 58 return time_zone_get(slice(text, 1, text.count - 1), options);
+        named := text;
+        if text[0] == 58 named = slice(text, 1, text.count - 1);
+        if named.count != 0 && named[0] == 47 return zone_from_path(named, options);
+        if text[0] == 58 return time_zone_get(named, options);
+
         zone, e := time_zone_from_posix(text, options);
         if e.kind == .NONE return zone, e;
+
         return time_zone_get(text, options);
     }
 
     #if OS == .WINDOWS return .{}, .{ .UNSUPPORTED, "Windows system zone without TZ is not supported yet", -1 };
-    else {
-        bytes, e := read_zone_file("/etc/localtime", options);
-        if e.kind != .NONE return .{}, e;
-
-        defer free(bytes.data);
-        name: string;
-        canonical, ok := Files.get_absolute_path("/etc/localtime");
-
-        defer free(canonical);
-
-        if ok {
-            at := find_index_from_left(canonical, "/zoneinfo/");
-            if at >= 0 name = slice(canonical, at + 10, canonical.count - at - 10);
-        }
-
-        return time_zone_from_tzif(name, bytes, options);
-    }
+    else return zone_from_path("/etc/localtime", options);
 }
 
 // Copies validated TZif v1-v4 rules and POSIX footer within bounded storage.
@@ -317,7 +306,7 @@ Atomics :: #import "Atomics";
 
 Files :: #import "File";
 
-Env :: #import "Extensions/System";
+Env :: #import "internal/environment";
 
 String :: #import "String";
 
@@ -445,6 +434,25 @@ valid_options :: (o: Time_Options) -> bool {
 
 zone_within_limits :: (r: *Zone_Rules, o: Time_Options) -> bool {
     return r.source.count <= o.max_tzif_bytes && r.count <= o.max_transitions && r.types <= o.max_types && r.chars <= o.max_abbreviation_bytes;
+}
+
+// A zone file at a path, named by what follows `zoneinfo/` where its links lead.
+zone_from_path :: (path: string, options: Time_Options) -> Time_Zone, Time_Error {
+    bytes, e := read_zone_file(path, options);
+    if e.kind != .NONE return .{}, e;
+
+    defer free(bytes.data);
+    name: string;
+    canonical, ok := Files.get_absolute_path(path);
+
+    defer free(canonical);
+
+    if ok {
+        at := find_index_from_left(canonical, "/zoneinfo/");
+        if at >= 0 name = slice(canonical, at + 10, canonical.count - at - 10);
+    }
+
+    return time_zone_from_tzif(name, bytes, options);
 }
 
 read_zone_file :: (path: string, o: Time_Options) -> [] u8, Time_Error {

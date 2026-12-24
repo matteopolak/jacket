@@ -35,6 +35,10 @@ main :: () {
     urn, urn_error := U.parse_uuid(tprint("urn:uuid:%", CANONICAL));
 
     expect(urn_error.kind == .NONE && urn == id, "urn:uuid: form parses");
+    // RFC 8141: `urn` and the namespace name are case-insensitive.
+    shouted, shouted_error := U.parse_uuid(tprint("URN:UUID:%", CANONICAL));
+
+    expect(shouted_error.kind == .NONE && shouted == id, "an uppercase URN prefix parses");
     braced, braced_error := U.parse_uuid(tprint("{%}", CANONICAL));
 
     expect(braced_error.kind == .NONE && braced == id, "braced form parses");

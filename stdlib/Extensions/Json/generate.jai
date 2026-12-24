@@ -215,6 +215,11 @@ owner_type :: (base: string, owner: string) -> string {
 
 // ---- encoding ----
 
+// Whether writing a value of type `info` can follow further pointers, views or tables.
+json_can_reach :: (info: *Type_Info) -> bool {
+    return info.type == .STRUCT || info.type == .ARRAY || info.type == .POINTER || info.type == .VARIANT;
+}
+
 emit_encode :: (g: *Gen, value: string, info: *Type_Info, style: Enum_Style) {
     out := *g.out;
 
@@ -252,15 +257,31 @@ emit_encode :: (g: *Gen, value: string, info: *Type_Info, style: Enum_Style) {
             id := next_id(g);
 
             print(out, "{\npointer_% := %;\nif !pointer_% json_write_null(w);\nelse {\n", id, value, id);
+
+            nests := json_can_reach(pointee);
+
+            if nests print(out, "link_% := Json_Link.{ cast(*void) pointer_%, type_of(pointer_%.*), 1, null, null, 0 };\nif json_follow(w, *link_%) {\n", id, id, id, id);
+
             emit_encode(g, tprint("pointer_%.*", id), pointee, style);
-            print(out, "}\n}\n");
+
+            if nests print(out, "json_unfollow(w, *link_%);\n}\n", id);
+
+            append(out, "}\n}\n");
         case .ARRAY;
             array := cast(*Type_Info_Array) info;
             id := next_id(g);
 
+            // Only a view's or a resizable array's elements can lie behind the value itself.
+            follows := array.array_type != .FIXED && json_can_reach(array.element_type);
+
+            if follows print(out, "{\nlink_% := Json_Link.{ cast(*void) %.data, type_of(%), %.count, null, null, 0 };\nif json_follow(w, *link_%) ", id, value, value, value, id);
+
             print(out, "{\njson_begin_array(w);\nfirst_% := true;\nfor index_%: 0..%.count - 1 {\njson_item(w, *first_%);\n", id, id, value, id);
             emit_encode(g, tprint("%[index_%]", value, id), array.element_type, style);
-            print(out, "}\njson_end_array(w, first_%);\n}\n", id);
+            print(out, "}\njson_end_array(w, first_%);\n", id);
+
+            if follows print(out, "json_unfollow(w, *link_%);\n}\n}\n", id);
+            else append(out, "}\n");
         case .STRUCT;
             if is_json_value(info) {
                 print(out, "json_write_value(w, %);\n", address_of(value));
@@ -285,9 +306,16 @@ emit_encode :: (g: *Gen, value: string, info: *Type_Info, style: Enum_Style) {
 
                 id := next_id(g);
 
+                follows := json_can_reach(element);
+
+                if follows print(out, "{\nlink_% := Json_Link.{ cast(*void) %, type_of(%), 1, null, null, 0 };\nif json_follow(w, *link_%) ", id, address_of(value), value, id);
+
                 print(out, "{\njson_begin_object(w);\nfirst_% := true;\nfor entry_%, key_%: % {\njson_key_dynamic(w, *first_%, key_%);\n", id, id, id, value, id, id);
                 emit_encode(g, tprint("entry_%", id), element, style);
-                print(out, "}\njson_end_object(w, first_%);\n}\n", id);
+                print(out, "}\njson_end_object(w, first_%);\n", id);
+
+                if follows print(out, "json_unfollow(w, *link_%);\n}\n}\n", id);
+                else append(out, "}\n");
             } else {
                 print(out, "json_encode(w, %);\n", address_of(value));
             }
@@ -481,7 +509,8 @@ emit_leaf_encode :: (g: *Gen, leaf: *Leaf) {
 // structs. It serves two callers. A decoder that fails frees what it had stored so far (it knows
 // those values are its own, so it frees against zero). The public `free_json` frees a finished
 // value and compares each field with the type's default value first, so a field that kept a
-// default such as `name := "guest"` is left alone.
+// default such as `name := "guest"` is left alone. A decoder writes into a value that may already
+// hold what an enclosing struct declared, so it compares with a copy taken before it wrote.
 
 // Writes the statements that free what `target` owns and reset it (see `emit_free_value`).
 emit_free :: (g: *Gen, out: *String_Builder, target: string, info: *Type_Info, default: string) {
@@ -490,21 +519,26 @@ emit_free :: (g: *Gen, out: *String_Builder, target: string, info: *Type_Info, d
 
 emit_free_struct :: (g: *Gen, out: *String_Builder, target: string, info: *Type_Info, default: string) {
     if is_json_value(info) {
-        print(out, "free_json(%);\n", address_of(target));
+        if default.count {
+            // A declared tree is its literals: only one that was replaced is released.
+            print(out, "if %.text.data != (%).text.data || %.items.data != (%).items.data || %.members.data != (%).members.data free_json(%);\n", target, default, target, default, target, default, address_of(target));
+            print(out, "% = %;\n", target, default);
+        } else {
+            print(out, "free_json(%);\n", address_of(target));
+        }
     } else if is_variant(info) {
         emit_free_variant(g, out, target, info, default);
     } else if is_maybe(info) {
         inner := maybe_value(info);
 
         if owns_memory(inner) {
-            if default.count print(out, "if %.state == .SET && (%).state != .SET {\n", target, default);
-            else print(out, "if %.state == .SET {\n", target);
-
-            emit_free(g, out, tprint("%.value", target), inner, "");
+            print(out, "if %.state == .SET {\n", target);
+            emit_free(g, out, tprint("%.value", target), inner, ifx default.count then tprint("(%).value", default) else "");
             print(out, "}\n");
         }
 
-        print(out, "%.state = .MISSING;\n", target);
+        if default.count print(out, "%.state = (%).state;\n", target, default);
+        else print(out, "%.state = .MISSING;\n", target);
     } else if is_hash_table(info) {
         emit_free_table(g, out, target, info, emit_free_struct);
     } else {
@@ -688,8 +722,14 @@ emit_decode_array :: (g: *Gen, target: string, array: *Type_Info_Array, style: E
     // What a failure inside the array releases: the elements read so far and their storage.
     cleanup: String_Builder;
 
+    // A fixed array is decoded in place, over what it held before: only the elements read so far
+    // are released, back to that.
+    before := "";
+
     if array.array_type == .FIXED {
-        emit_free_elements(g, *cleanup, target, array.element_type, emit_free_struct);
+        if owns_memory(array.element_type) before = tprint("before_%", id);
+
+        emit_free_elements(g, *cleanup, target, array.element_type, emit_free_struct, before, tprint("index_%", id));
     } else if array.array_type == .VIEW {
         emit_free_elements(g, *cleanup, tprint("list_%", id), array.element_type, emit_free_struct);
         print(*cleanup, "array_reset(*list_%);\n", id);
@@ -703,6 +743,8 @@ emit_decode_array :: (g: *Gen, target: string, array: *Type_Info_Array, style: E
 
     if array.array_type == .VIEW print(out, "{\nlist_%: [..] type_of(%[0]);\n", id, target);
     else print(out, "{\n");
+
+    if before.count print(out, "% := %;\n", before, target);
 
     print(out, "first_% := true;\nindex_% := 0;\nif !json_begin_array(r) { % }\n", id, id, fail);
 
@@ -756,6 +798,8 @@ emit_decode_table :: (g: *Gen, target: string, info: *Type_Info, style: Enum_Sty
 
     print(out, "{\nfirst_% := true;\nif !json_begin_object(r) { % }\n", id, on_fail);
     print(out, "while true {\nkey_%, status_% := json_object_next(r, *first_%);\nif status_% == .ERROR { % }\nif status_% == .END break;\n", id, id, id, id, fail, id);
+    // A key with escapes is in the reader's scratch space, which reading the value uses again.
+    print(out, "if key_%.data == r.scratch.data key_% = copy_string(key_%,, temp);\n", id, id, id);
     print(out, "item_%: type_of(%.entries[0].value);\n", id, target);
     emit_decode(g, tprint("item_%", id), element, style, element_fail);
 
@@ -818,7 +862,7 @@ generate_decoder :: (T: Type, tag_key := "", style := Enum_Style.{}) -> string {
         if leaf.skip_deserializing || leaf.with.count || !owns_memory(leaf.info) continue;
 
         print(*cleanup, "if seen[%] == 2 {\n", it_index);
-        emit_free(*g, *cleanup, tprint("out.%", leaf.path), leaf.info, "");
+        emit_free(*g, *cleanup, tprint("out.%", leaf.path), leaf.info, tprint("before.%", leaf.path));
         print(*cleanup, "}\n");
     }
 
@@ -826,14 +870,16 @@ generate_decoder :: (T: Type, tag_key := "", style := Enum_Style.{}) -> string {
 
     if count print(out, "seen: [%] u8;\n", count);
     // One procedure, not a copy of the cleanup at every `return false`.
-    if cleaned.count print(out, "cleanup :: (out: *T, seen: [] u8) {\n%}\ndone := false;\ndefer if !done cleanup(out, seen);\n", cleaned);
+    if tag_key.count print(out, "tagged := false;\n");
+    if cleaned.count print(out, "cleanup :: (out: *T, before: *T, seen: [] u8) {\n%}\nbefore := out.*;\ndone := false;\ndefer if !done cleanup(out, *before, seen);\n", cleaned);
 
     print(out, "first := true;\nwhile true {\nkey, status := json_object_next(r, *first);\nif status == .ERROR return false;\nif status == .END break;\n");
 
     chain := false;
 
+    // The variant has read the tag already; only that there is one of it is left to check.
     if tag_key.count {
-        print(out, "if % { if !json_skip_value(r) return false; }\n", key_match(tag_key));
+        print(out, "if % { if !json_pass_tag(r, *tagged, key) return false; }\n", key_match(tag_key));
         chain = true;
     }
 
@@ -849,7 +895,7 @@ generate_decoder :: (T: Type, tag_key := "", style := Enum_Style.{}) -> string {
         // A repeated key fails, or with duplicate_keys = .LAST releases the earlier value.
         print(out, "if seen[%] != 0 {\nif !r.duplicate_last { json_duplicate_field(r, key); return false; }\n", it_index);
 
-        if !leaf.with.count && owns_memory(leaf.info) emit_free(*g, out, tprint("out.%", leaf.path), leaf.info, "");
+        if !leaf.with.count && owns_memory(leaf.info) emit_free(*g, out, tprint("out.%", leaf.path), leaf.info, tprint("before.%", leaf.path));
 
         print(out, "}\nseen[%] = 1;\n", it_index);
 

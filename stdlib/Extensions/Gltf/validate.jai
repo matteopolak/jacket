@@ -27,7 +27,7 @@ gltf_validate :: (asset: *Gltf_Asset, options := Gltf_Options.{}) -> Gltf_Error 
 #scope_module
 validate_storage :: (asset: *Gltf_Asset, options: Gltf_Options) -> Gltf_Error {
     d := *asset.document;
-    if d.asset.version != "2.0" || (d.asset.min_version.count && d.asset.min_version != "2.0") return failure(.INVALID, "unsupported asset version", "/asset/version");
+    if !version_2(d.asset.version) || (d.asset.min_version.count && d.asset.min_version != "2.0") return failure(.INVALID, "unsupported asset version", "/asset/version");
     if options.max_count < 0 || options.max_buffer_bytes < 0 return failure(.LIMIT, "negative limits", "/");
 
     counts := s64.[d.scenes.count, d.nodes.count, d.meshes.count, d.accessors.count, d.buffer_views.count, d.buffers.count, d.materials.count, d.textures.count, d.images.count, d.samplers.count, d.skins.count, d.animations.count, d.cameras.count];
@@ -64,13 +64,32 @@ validate_storage :: (asset: *Gltf_Asset, options: Gltf_Options) -> Gltf_Error {
     return .{};
 }
 
+// Whether `version` is `2.` and a number. Later minor versions only add to 2.0.
+version_2 :: (version: string) -> bool {
+    if version.count < 3 || version[0] != #char "2" || version[1] != #char "." return false;
+
+    for 2..version.count - 1 if version[it] < #char "0" || version[it] > #char "9" return false;
+
+    return true;
+}
+
 validate_layout :: (asset: *Gltf_Asset, options: Gltf_Options) -> Gltf_Error {
     d := *asset.document;
+    // Accessors may read the same bytes, so their total, not the buffers', is the work a document asks for.
+    expanded: s64;
+
     for a, i: d.accessors {
         p := tprint("/accessors/%", i);
         size, rows, cols := layout(a);
 
         if !size || !rows || !a.count || a.count > options.max_count return failure(.INVALID, "invalid accessor type or count", p);
+
+        read := cast(s64) a.count * size * rows * cols;
+
+        if read > options.max_buffer_bytes - expanded return failure(.LIMIT, "accessor values exceed the buffer budget", p);
+
+        expanded += read;
+
         if a.normalized && (a.component_type == .UNSIGNED_INT || a.component_type == .FLOAT) return failure(.INVALID, "component cannot be normalized", tprint("%/normalized", p));
         if !valid_ref(a.buffer_view, d.buffer_views.count) return failure(.INVALID, "buffer view index out of range", tprint("%/bufferView", p));
         if a.buffer_view.state == .NULL return failure(.INVALID, "null buffer view", p);
@@ -110,6 +129,8 @@ validate_layout :: (asset: *Gltf_Asset, options: Gltf_Options) -> Gltf_Error {
     }
 
     for a, i: d.accessors {
+        if !has_data(a) continue;
+
         cursor := Gltf_Cursor.{ asset = asset, accessor = i };
         size, rows, cols := layout(a);
         column := rows * size;
@@ -144,6 +165,12 @@ validate_hierarchy :: (asset: *Gltf_Asset, options: Gltf_Options) -> Gltf_Error 
     parents := asset.parents;
     for *parents it.* = -1;
 
+    // Many nodes may share a mesh, so its primitives are read once.
+    has_joints: [..] bool;
+
+    array_resize(*has_joints, d.meshes.count);
+    defer array_free(has_joints);
+
     for n, i: d.nodes {
         p := tprint("/nodes/%", i);
         if !valid_ref(n.mesh, d.meshes.count) return failure(.INVALID, "mesh index out of range", tprint("%/mesh", p));
@@ -156,21 +183,18 @@ validate_hierarchy :: (asset: *Gltf_Asset, options: Gltf_Options) -> Gltf_Error 
 
         if n.skin.state == .SET && n.mesh.state != .SET return failure(.INVALID, "skin requires mesh", p);
 
-        if n.skin.state == .SET && n.mesh.state == .SET {
+        if n.skin.state == .SET && n.mesh.state == .SET && !has_joints[n.mesh.value] {
             for prim: d.meshes[n.mesh.value].primitives {
                 found, _ := table_find(*prim.attributes, "JOINTS_0");
                 if !found return failure(.INVALID, "skinned primitive needs joint attributes", p);
             }
+
+            has_joints[n.mesh.value] = true;
         }
 
         if n.weights.count && (n.mesh.state != .SET || !d.meshes[n.mesh.value].primitives.count || n.weights.count != d.meshes[n.mesh.value].primitives[0].targets.count) return failure(.INVALID, "node weights require matching morph targets", p);
 
-        if n.rotation.count {
-            length: float64;
-            for n.rotation length += cast(float64) it * it;
-            // Squared bounds correspond to a 0.001 error in vector length.
-            if length < 0.998001 || length > 1.002001 return failure(.INVALID, "rotation must be a unit quaternion", p);
-        }
+        if n.rotation.count && !unit_length(n.rotation) return failure(.INVALID, "rotation must be a unit quaternion", p);
 
         for child, j: n.children {
             if child >= d.nodes.count return failure(.INVALID, "node index out of range", tprint("%/children/%", p, j));
@@ -200,10 +224,35 @@ validate_hierarchy :: (asset: *Gltf_Asset, options: Gltf_Options) -> Gltf_Error 
     defer array_free(roots);
     for node: queue roots[node] = ifx parents[node] < 0 then node else roots[parents[node]];
 
-    return validate_skins(asset, parents, roots);
+    // Numbered parent first, a node's descendants follow it without a gap.
+    sizes, places, next: [..] s64;
+
+    defer array_free(sizes);
+    defer array_free(places);
+    defer array_free(next);
+    array_resize(*sizes, d.nodes.count);
+    array_resize(*places, d.nodes.count);
+    array_resize(*next, d.nodes.count);
+
+    for < node: queue {
+        sizes[node] += 1;
+        if parents[node] >= 0 sizes[parents[node]] += sizes[node];
+    }
+
+    free_place: s64;
+
+    for node: queue {
+        place := ifx parents[node] < 0 then *free_place else *next[parents[node]];
+
+        places[node] = place.*;
+        next[node] = place.* + 1;
+        place.* += sizes[node];
+    }
+
+    return validate_skins(asset, parents, roots, sizes, places);
 }
 
-validate_skins :: (asset: *Gltf_Asset, parents: [] s64, roots: [] s64) -> Gltf_Error {
+validate_skins :: (asset: *Gltf_Asset, parents: [] s64, roots: [] s64, sizes: [] s64, places: [] s64) -> Gltf_Error {
     d := *asset.document;
     seen: [..] bool;
 
@@ -221,7 +270,7 @@ validate_skins :: (asset: *Gltf_Asset, parents: [] s64, roots: [] s64) -> Gltf_E
         duplicate := first_duplicate(skin.joints, seen);
         if duplicate >= 0 return failure(.INVALID, "skin joints must be unique", tprint("/skins/%/joints/%", i, duplicate));
 
-        if skin.skeleton.state == .SET && !skeleton_covers(skin, parents) return failure(.INVALID, "skeleton is not an ancestor of every joint", tprint("/skins/%/skeleton", i));
+        if skin.skeleton.state == .SET && !skeleton_covers(skin, sizes, places) return failure(.INVALID, "skeleton is not an ancestor of every joint", tprint("/skins/%/skeleton", i));
     }
 
     return validate_scenes(asset, parents, roots);
@@ -245,25 +294,53 @@ first_duplicate :: (joints: [] u32, seen: [] bool) -> s64 {
     return duplicate;
 }
 
-// Whether every joint is the skin's skeleton node or one of its descendants. Parents must be acyclic.
-skeleton_covers :: (skin: Gltf_Skin, parents: [] s64) -> bool {
-    for joint: skin.joints {
-        node: s64 = joint;
-        while node >= 0 && node != skin.skeleton.value node = parents[node];
-        if node < 0 return false;
-    }
+// Whether every joint is the skin's skeleton node or one of its descendants.
+skeleton_covers :: (skin: Gltf_Skin, sizes: [] s64, places: [] s64) -> bool {
+    first := places[skin.skeleton.value];
+    end := first + sizes[skin.skeleton.value];
+
+    for joint: skin.joints if places[joint] < first || places[joint] >= end return false;
 
     return true;
 }
 
 validate_scenes :: (asset: *Gltf_Asset, parents: [] s64, roots: [] s64) -> Gltf_Error {
     d := *asset.document;
-    queue: [..] u32;
 
-    defer array_free(queue);
+    // Scenes may share trees, so what a tree needs is found once: for each root, a list of the other
+    // roots that hold the joints of its skinned nodes.
+    Need :: struct {
+        root: s64;
+        node: s64; // the first skinned node that needs it
+        next: s64;
+    }
+
+    needs: [..] Need;
+    first: [..] s64;
+    known_needs: Table(u64, bool);
+
+    defer array_free(needs);
+    defer array_free(first);
+    defer table_reset(*known_needs);
+    array_resize(*first, d.nodes.count);
+    for *first it.* = -1;
+
+    for n, i: d.nodes if n.skin.state == .SET {
+        // The hierarchy pass proved all joints share this root.
+        root := roots[d.skins[n.skin.value].joints[0]];
+        if root == roots[i] continue;
+
+        key := ((cast(u64) roots[i]) << 32) | cast(u64) root;
+        found, _ := table_find(*known_needs, key);
+
+        if found continue;
+
+        table_add(*known_needs, key, true);
+        array_add(*needs, .{ root, i, first[roots[i]] });
+        first[roots[i]] = needs.count - 1;
+    }
 
     for scene, i: d.scenes {
-        queue.count = 0;
         seen: Table(u32, bool);
 
         defer table_reset(*seen);
@@ -276,37 +353,87 @@ validate_scenes :: (asset: *Gltf_Asset, parents: [] s64, roots: [] s64) -> Gltf_
             if found || parents[node] != -1 return failure(.INVALID, "scene must contain distinct roots", p);
 
             table_add(*seen, node, true);
-            array_add(*queue, node);
         }
 
-        head: s64;
-        while head < queue.count {
-            node := queue[head];
+        for scene.nodes {
+            at := first[it];
 
-            head += 1;
-            n := d.nodes[node];
-            for n.children array_add(*queue, it);
-            if n.skin.state != .SET continue;
+            while at >= 0 {
+                need := needs[at];
+                reachable, _ := table_find(*seen, cast(u32) need.root);
 
-            // The hierarchy pass proved all joints share this root.
-            root := roots[d.skins[n.skin.value].joints[0]];
-            reachable, _ := table_find(*seen, cast(u32) root);
+                if !reachable return failure(.INVALID, "skin joint is absent from scene", tprint("/nodes/%/skin", need.node));
 
-            if !reachable return failure(.INVALID, "skin joint is absent from scene", tprint("/nodes/%/skin", node));
+                at = need.next;
+            }
         }
     }
 
     return .{};
 }
 
+// Every texture of the primitive's material reads a `TEXCOORD_n` set the primitive has.
+material_texture_coordinates :: (d: *Gltf_Document, prim: Gltf_Primitive, p: string) -> Gltf_Error {
+    if prim.material.state != .SET return .{};
+
+    material := d.materials[prim.material.value];
+
+    infos := (*Gltf_Texture_Info).[material.normal_texture, material.occlusion_texture, material.emissive_texture, null, null];
+
+    if material.pbr_metallic_roughness {
+        infos[3] = material.pbr_metallic_roughness.base_color_texture;
+        infos[4] = material.pbr_metallic_roughness.metallic_roughness_texture;
+    }
+
+    for info: infos if info {
+        found, _ := table_find(*prim.attributes, tprint("TEXCOORD_%", info.tex_coord));
+        if !found return failure(.INVALID, "material needs texture coordinates the primitive lacks", tprint("%/material", p));
+    }
+
+    return .{};
+}
+
+// What `validate_meshes` has read already. Many primitives may share an accessor, and its values are read once.
+Mesh_Reads :: struct {
+    attributes: [..] Attribute_Rules; // for each accessor, the rules its values passed
+    index_limits: [..] s64; // for each accessor, one more than its largest index; 0 before it is read
+    skins: Table(string, s64); // for each combination of joint and weight accessors, its largest joint
+    skin_bytes: s64; // the size of all those combinations
+
+    seen: [..] s64; // for each joint, the last vertex that used it
+    vertices: s64;
+}
+
+Attribute_Rules :: enum_flags u8 {
+    NORMAL;
+    TANGENT;
+    COLOR;
+}
+
+free_mesh_reads :: (reads: *Mesh_Reads) {
+    array_free(reads.attributes);
+    array_free(reads.index_limits);
+    array_free(reads.seen);
+    table_reset(*reads.skins);
+}
+
 validate_meshes :: (asset: *Gltf_Asset, options: Gltf_Options) -> Gltf_Error {
     d := *asset.document;
+    reads: Mesh_Reads;
+
+    defer free_mesh_reads(*reads);
+    array_resize(*reads.attributes, d.accessors.count);
+    array_resize(*reads.index_limits, d.accessors.count);
+
     joint_limits: [..] s64;
 
     array_resize(*joint_limits, d.meshes.count);
     defer array_free(joint_limits);
     for *joint_limits it.* = 65536;
     for n: d.nodes if n.skin.state == .SET joint_limits[n.mesh.value] = min(joint_limits[n.mesh.value], d.skins[n.skin.value].joints.count);
+
+    // The extension changes what the core rules allow, so only a file that requires it may use it.
+    quantized := array_find(d.extensions_required, "KHR_mesh_quantization");
 
     for m, i: d.meshes {
         if !m.primitives.count return failure(.INVALID, "mesh has no primitives", tprint("/meshes/%/primitives", i));
@@ -334,10 +461,10 @@ validate_meshes :: (asset: *Gltf_Asset, options: Gltf_Options) -> Gltf_Error {
                 if count != -1 && count != a.count return failure(.INVALID, "attribute counts differ", p);
 
                 count = a.count;
-                data_error := attribute_data(asset, value, key, p);
+                data_error := attribute_data(asset, *reads, value, key, quantized, p);
                 if data_error.kind != .NONE return data_error;
 
-                format_ok := attribute_format(a, key);
+                format_ok := attribute_format(a, key, quantized);
                 if !format_ok return failure(.INVALID, "invalid attribute format or missing position bounds", tprint("%/attributes/%", p, key));
 
                 if a.buffer_view.state == .SET {
@@ -346,21 +473,17 @@ validate_meshes :: (asset: *Gltf_Asset, options: Gltf_Options) -> Gltf_Error {
                 }
             }
 
-            skin_error := skin_attributes(asset, prim, joint_limits[i], count, p);
+            material_error := material_texture_coordinates(d, prim, p);
+            if material_error.kind != .NONE return material_error;
+
+            skin_error := skin_attributes(asset, *reads, prim, joint_limits[i], count, options, p);
             if skin_error.kind != .NONE return skin_error;
 
-            e := validate_indices(asset, prim.indices, count, p);
+            e := validate_indices(asset, *reads, prim.indices, count, p);
             if e.kind != .NONE return e;
 
-            for target, k: prim.targets for value, key: target {
-                if value >= d.accessors.count return failure(.INVALID, "morph accessor out of range", tprint("%/targets/%/%", p, k, key));
-
-                a := d.accessors[value];
-                found, _ := table_find(*prim.attributes, key);
-
-                if !found || (key == "POSITION" && (a.min.count != 3 || a.max.count != 3)) return failure(.INVALID, "morph requires base attribute and position bounds", p);
-                if a.count != count || a.type != .VEC3 || a.component_type != .FLOAT return failure(.INVALID, "invalid morph accessor", p);
-            }
+            target_error := morph_targets(asset, prim, count, quantized, p);
+            if target_error.kind != .NONE return target_error;
         }
     }
 
@@ -377,11 +500,13 @@ validate_resources :: (asset: *Gltf_Asset, options: Gltf_Options) -> Gltf_Error 
         if (sampler.mag_filter.state == .SET && !known(sampler.mag_filter.value)) || (sampler.min_filter.state == .SET && !known(sampler.min_filter.value)) || !known(sampler.wrap_s) || !known(sampler.wrap_t) return failure(.INVALID, "invalid sampler filter or wrap mode", tprint("/samplers/%", i));
     }
 
+    types := image_types(d);
+
     for image, i: d.images {
         p := tprint("/images/%", i);
         if !valid_ref(image.buffer_view, d.buffer_views.count) return failure(.INVALID, "image buffer view out of range", p);
         if image.buffer_view.state != .SET && !image.uri.count && image.extensions.kind == .NULL return failure(.INVALID, "image has no source", p);
-        if image.buffer_view.state == .SET && (image.uri.count || (image.mime_type != "image/png" && image.mime_type != "image/jpeg")) return failure(.INVALID, "invalid image source", p);
+        if image.buffer_view.state == .SET && (image.uri.count || !image_type_allowed(types, image.mime_type)) return failure(.INVALID, "invalid image source", p);
     }
 
     for m, i: d.materials {
@@ -396,6 +521,11 @@ validate_resources :: (asset: *Gltf_Asset, options: Gltf_Options) -> Gltf_Error 
         }
     }
 
+    affine: [..] bool; // accessors whose matrices passed already
+
+    array_resize(*affine, d.accessors.count);
+    defer array_free(affine);
+
     for s, i: d.skins {
         p := tprint("/skins/%", i);
         if !s.joints.count || !valid_ref(s.skeleton, d.nodes.count) || !valid_ref(s.inverse_bind_matrices, d.accessors.count) return failure(.INVALID, "invalid skin reference", p);
@@ -404,7 +534,9 @@ validate_resources :: (asset: *Gltf_Asset, options: Gltf_Options) -> Gltf_Error 
         if s.inverse_bind_matrices.state == .SET {
             a := d.accessors[s.inverse_bind_matrices.value];
             if a.type != .MAT4 || a.component_type != .FLOAT || a.count < s.joints.count return failure(.INVALID, "invalid inverse bind matrices", p);
+            if !has_data(a) || affine[s.inverse_bind_matrices.value] continue;
 
+            affine[s.inverse_bind_matrices.value] = true;
             cursor := Gltf_Cursor.{ asset = asset, accessor = s.inverse_bind_matrices.value };
 
             for 0..cast(s64) a.count - 1 {
@@ -418,8 +550,34 @@ validate_resources :: (asset: *Gltf_Asset, options: Gltf_Options) -> Gltf_Error 
     return .{};
 }
 
+// PNG and JPEG are core formats. A texture extension that the asset uses adds its own.
+Image_Types :: struct {
+    ktx2: bool;
+    webp: bool;
+}
+
+image_types :: (d: *Gltf_Document) -> Image_Types {
+    return .{ array_find(d.extensions_used, "KHR_texture_basisu"), array_find(d.extensions_used, "EXT_texture_webp") };
+}
+
+image_type_allowed :: (types: Image_Types, mime: string) -> bool {
+    if mime == "image/png" || mime == "image/jpeg" return true;
+
+    return (types.ktx2 && mime == "image/ktx2") || (types.webp && mime == "image/webp");
+}
+
 validate_animations :: (asset: *Gltf_Asset, options: Gltf_Options) -> Gltf_Error {
     d := *asset.document;
+
+    // Many samplers and channels may share an accessor, and its values are read once.
+    times_read: [..] bool;
+    keys_read: [2][..] bool; // rotations, and rotations of a cubic spline
+
+    defer array_free(times_read);
+    defer for keys_read array_free(it);
+    array_resize(*times_read, d.accessors.count);
+    for *keys_read array_resize(it, d.accessors.count);
+
     for anim, i: d.animations {
         p := tprint("/animations/%", i);
         if !anim.channels.count || !anim.samplers.count return failure(.INVALID, "empty animation", p);
@@ -427,20 +585,10 @@ validate_animations :: (asset: *Gltf_Asset, options: Gltf_Options) -> Gltf_Error
         for s, j: anim.samplers {
             if s.input >= d.accessors.count || s.output >= d.accessors.count return failure(.INVALID, "animation accessor out of range", tprint("%/samplers/%", p, j));
 
-            a := d.accessors[s.input];
-            if a.min.count != 1 || a.max.count != 1 || (s.interpolation == .CUBICSPLINE && a.count < 2) return failure(.INVALID, "animation input requires bounds and sufficient keyframes", p);
+            e := animation_times(asset, s, times_read[s.input], p);
+            if e.kind != .NONE return e;
 
-            cursor := Gltf_Cursor.{ asset = asset, accessor = s.input };
-            previous: float32 = -1;
-
-            for 0..cast(s64) a.count - 1 {
-                v, _, e := gltf_next_floats(*cursor);
-                if e.kind != .NONE return e;
-                if v[0] <= previous || v[0] < 0 return failure(.INVALID, "animation times must be nonnegative and increase", p);
-                previous = v[0];
-            }
-
-            if a.type != .SCALAR || a.component_type != .FLOAT || !known(s.interpolation) return failure(.INVALID, "invalid animation input or interpolation", p);
+            times_read[s.input] = true;
         }
 
         targets: Table(u64, bool);
@@ -477,11 +625,59 @@ validate_animations :: (asset: *Gltf_Asset, options: Gltf_Options) -> Gltf_Error
                     if multiplier == 0 return failure(.INVALID, "weights require morph targets", cp);
                 }
 
-                if output.type != expected_type || output.component_type != .FLOAT || output.count != cast(s64) input.count * multiplier return failure(.INVALID, "animation output format or count mismatch", cp);
+                // Rotations and weights may also be normalized integers.
+                quantized := output.normalized && (path == .ROTATION || path == .WEIGHTS) && output.component_type != .UNSIGNED_INT;
+
+                if output.type != expected_type || (output.component_type != .FLOAT && !quantized) || output.count != cast(s64) input.count * multiplier return failure(.INVALID, "animation output format or count mismatch", cp);
+
+                spline := sampler.interpolation == .CUBICSPLINE;
+
+                if path == .ROTATION && has_data(output) && !keys_read[cast(s64) spline][sampler.output] {
+                    keys_read[cast(s64) spline][sampler.output] = true;
+                    e := rotation_keys(asset, sampler.output, spline, cp);
+                    if e.kind != .NONE return e;
+                }
             }
 
             if !known(path) || (path == .POINTER && channel.target.extensions.kind == .NULL) return failure(.INVALID, "invalid animation target path", cp);
         }
+    }
+
+    return .{};
+}
+
+// A sampler's times rise from zero or later. `times_read`: whether another sampler had the same times checked.
+animation_times :: (asset: *Gltf_Asset, s: Gltf_Animation_Sampler, times_read: bool, p: string) -> Gltf_Error {
+    a := asset.document.accessors[s.input];
+    if a.min.count != 1 || a.max.count != 1 || (s.interpolation == .CUBICSPLINE && a.count < 2) return failure(.INVALID, "animation input requires bounds and sufficient keyframes", p);
+
+    cursor := Gltf_Cursor.{ asset = asset, accessor = s.input };
+    previous: float32 = -1;
+    keys: s64 = ifx has_data(a) && !times_read then cast(s64) a.count else 0;
+
+    for 0..keys - 1 {
+        v, _, e := gltf_next_floats(*cursor);
+        if e.kind != .NONE return e;
+        if v[0] <= previous || v[0] < 0 return failure(.INVALID, "animation times must be nonnegative and increase", p);
+        previous = v[0];
+    }
+
+    if a.type != .SCALAR || a.component_type != .FLOAT || !known(s.interpolation) return failure(.INVALID, "invalid animation input or interpolation", p);
+
+    return .{};
+}
+
+// Every key of a rotation channel is a unit quaternion. A cubic spline stores an in-tangent, the key and an out-tangent.
+rotation_keys :: (asset: *Gltf_Asset, output: u32, spline: bool, path: string) -> Gltf_Error {
+    cursor := Gltf_Cursor.{ asset = asset, accessor = output };
+
+    for element: 0..cast(s64) asset.document.accessors[output].count - 1 {
+        q, _, e := gltf_next_floats(*cursor);
+        if e.kind != .NONE return e;
+        if spline && element % 3 != 1 continue;
+
+        // The tolerance of the Khronos validator, which admits keys quantized to 8 bits.
+        if !unit_length(.[q[0], q[1], q[2], q[3]], 0.00769) return failure(.INVALID, "rotation must be a unit quaternion", path);
     }
 
     return .{};
@@ -494,7 +690,7 @@ validate_cameras :: (asset: *Gltf_Asset, options: Gltf_Options) -> Gltf_Error {
 
         if camera.type == .PERSPECTIVE && camera.perspective && !camera.orthographic {
             c := camera.perspective;
-            valid = c.yfov > 0 && c.yfov < PI && c.znear > 0 && (c.zfar.state == .MISSING || c.zfar.value > c.znear) && (c.aspect_ratio.state == .MISSING || c.aspect_ratio.value > 0);
+            valid = c.yfov > 0 && c.znear > 0 && (c.zfar.state == .MISSING || c.zfar.value > c.znear) && (c.aspect_ratio.state == .MISSING || c.aspect_ratio.value > 0);
         } else if camera.type == .ORTHOGRAPHIC && camera.orthographic && !camera.perspective {
             c := camera.orthographic;
             valid = c.xmag != 0 && c.ymag != 0 && c.znear >= 0 && c.zfar > c.znear;
@@ -504,6 +700,20 @@ validate_cameras :: (asset: *Gltf_Asset, options: Gltf_Options) -> Gltf_Error {
     }
 
     return .{};
+}
+
+// Whether an accessor's values come from the asset. Without a buffer view or sparse replacements they are zeros
+// that stand in for what an extension supplies, such as decompressed mesh data, and value rules do not apply.
+has_data :: (a: Gltf_Accessor) -> bool {
+    return a.buffer_view.state == .SET || a.sparse != null;
+}
+
+// Whether the vector's length is one, to within `tolerance`.
+unit_length :: (v: [] float32, tolerance: float64 = 0.001) -> bool {
+    length: float64;
+    for v length += cast(float64) it * it;
+
+    return length >= (1 - tolerance) * (1 - tolerance) && length <= (1 + tolerance) * (1 + tolerance);
 }
 
 valid_ref :: (r: Json_Field(u32), count: s64) -> bool {
@@ -612,24 +822,94 @@ bound :: (value: float64, kind: Gltf_Component) -> float64 {
     return value;
 }
 
-validate_indices :: (asset: *Gltf_Asset, indices: Json_Field(u32), count: s64, p: string) -> Gltf_Error {
+validate_indices :: (asset: *Gltf_Asset, reads: *Mesh_Reads, indices: Json_Field(u32), count: s64, p: string) -> Gltf_Error {
     d := *asset.document;
 
     if indices.state == .SET && count >= 0 {
         a := d.accessors[indices.value];
+        if !has_data(a) return .{};
+
+        limit := *reads.index_limits[indices.value];
+
+        if limit.* {
+            if limit.* > count return failure(.INVALID, "index exceeds vertex count or is primitive restart", p);
+            return .{};
+        }
+
         cursor := Gltf_Cursor.{ asset = asset, accessor = indices.value };
+        largest: s64;
 
         for 0..cast(s64) a.count - 1 {
             index, _, e := gltf_next_index(*cursor);
             if e.kind != .NONE return e;
             if index >= count || index == 0xffffffff || (a.component_type == .UNSIGNED_BYTE && index == 255) || (a.component_type == .UNSIGNED_SHORT && index == 65535) return failure(.INVALID, "index exceeds vertex count or is primitive restart", p);
+            largest = max(largest, cast(s64) index);
+        }
+
+        limit.* = largest + 1;
+    }
+
+    return .{};
+}
+
+// The smaller types KHR_mesh_quantization allows besides the core ones.
+quantized_attribute_format :: (a: Gltf_Accessor, key: string) -> bool {
+    byte_or_short := a.component_type == .BYTE || a.component_type == .SHORT;
+    small := byte_or_short || a.component_type == .UNSIGNED_BYTE || a.component_type == .UNSIGNED_SHORT;
+
+    if key == "POSITION" return a.type == .VEC3 && small && a.min.count == 3 && a.max.count == 3;
+    if key == "NORMAL" return a.type == .VEC3 && byte_or_short && a.normalized;
+    if key == "TANGENT" return a.type == .VEC4 && byte_or_short && a.normalized;
+
+    return begins_with(key, "TEXCOORD_") && a.type == .VEC2 && small;
+}
+
+// A target's displacements are `VEC3` floats, except that texture coordinates take `VEC2` and colors the base
+// attribute's type, both also as normalized integers. KHR_mesh_quantization adds bytes and shorts.
+morph_format :: (a: Gltf_Accessor, key: string, base: Gltf_Accessor_Type, quantized: bool) -> bool {
+    byte_or_short := a.component_type == .BYTE || a.component_type == .SHORT;
+    texcoord := begins_with(key, "TEXCOORD_");
+    color := begins_with(key, "COLOR_");
+
+    if texcoord || color {
+        wanted := ifx texcoord then Gltf_Accessor_Type.VEC2 else base;
+        stored := a.component_type == .FLOAT || (a.normalized && a.component_type != .UNSIGNED_INT);
+
+        return a.type == wanted && (stored || (quantized && texcoord && byte_or_short));
+    }
+
+    if a.type != .VEC3 return false;
+    if a.component_type == .FLOAT return true;
+
+    return quantized && byte_or_short && (key == "POSITION" || ((key == "NORMAL" || key == "TANGENT") && a.normalized));
+}
+
+morph_targets :: (asset: *Gltf_Asset, prim: Gltf_Primitive, count: s64, quantized: bool, p: string) -> Gltf_Error {
+    d := *asset.document;
+
+    for target, k: prim.targets for value, key: target {
+        if value >= d.accessors.count return failure(.INVALID, "morph accessor out of range", tprint("%/targets/%/%", p, k, key));
+
+        a := d.accessors[value];
+        found, _ := table_find(*prim.attributes, key);
+
+        if !found || (key == "POSITION" && (a.min.count != 3 || a.max.count != 3)) return failure(.INVALID, "morph requires base attribute and position bounds", p);
+
+        base := d.accessors[table_find_pointer(*prim.attributes, key).*];
+        if a.count != count || !morph_format(a, key, base.type, quantized) return failure(.INVALID, "invalid morph accessor", p);
+
+        if quantized && a.component_type != .FLOAT && a.buffer_view.state == .SET {
+            v := d.buffer_views[a.buffer_view.value];
+            if a.byte_offset % 4 != 0 || (reference(v.byte_stride) == -1 && element_size(a) % 4 != 0) return failure(.INVALID, "vertex data must be four-byte aligned", p);
         }
     }
 
     return .{};
 }
 
-attribute_format :: (a: Gltf_Accessor, key: string) -> bool {
+attribute_format :: (a: Gltf_Accessor, key: string, quantized: bool) -> bool {
+    if quantized && quantized_attribute_format(a, key) return true;
+
     format_ok := a.component_type != .UNSIGNED_INT;
     if key == "POSITION" format_ok = a.type == .VEC3 && a.component_type == .FLOAT && a.min.count == 3 && a.max.count == 3;
     else if key == "NORMAL" format_ok = a.type == .VEC3 && a.component_type == .FLOAT;
@@ -641,10 +921,13 @@ attribute_format :: (a: Gltf_Accessor, key: string) -> bool {
     return format_ok;
 }
 
-attribute_data :: (asset: *Gltf_Asset, index: u32, key: string, p: string) -> Gltf_Error {
+attribute_data :: (asset: *Gltf_Asset, reads: *Mesh_Reads, index: u32, key: string, quantized: bool, p: string) -> Gltf_Error {
     a := asset.document.accessors[index];
 
-    if key != "NORMAL" && key != "TANGENT" && !begins_with(key, "COLOR_") return .{};
+    if !has_data(a) || (key != "NORMAL" && key != "TANGENT" && !begins_with(key, "COLOR_")) return .{};
+
+    rule := ifx key == "NORMAL" then Attribute_Rules.NORMAL else ifx key == "TANGENT" then .TANGENT else .COLOR;
+    if reads.attributes[index] & rule return .{};
 
     cursor := Gltf_Cursor.{ asset = asset, accessor = index };
     _, rows, cols := layout(a);
@@ -654,11 +937,13 @@ attribute_data :: (asset: *Gltf_Asset, index: u32, key: string, p: string) -> Gl
         if e.kind != .NONE return e;
 
         if key == "NORMAL" || key == "TANGENT" {
-            length := cast(float64) v[0] * v[0] + cast(float64) v[1] * v[1] + cast(float64) v[2] * v[2];
-            // Squared bounds correspond to a 0.001 error in vector length.
-            if length < 0.998001 || length > 1.002001 || (key == "TANGENT" && v[3] != -1 && v[3] != 1) return failure(.INVALID, "invalid normal or tangent", p);
+            tolerance: float64 = ifx quantized && a.component_type == .BYTE then 0.00769 else 0.001;
+
+            if !unit_length(.[v[0], v[1], v[2]], tolerance) || (key == "TANGENT" && v[3] != -1 && v[3] != 1) return failure(.INVALID, "invalid normal or tangent", p);
         } else if begins_with(key, "COLOR_") for k: 0..rows * cols - 1 if v[k] < 0 || v[k] > 1 return failure(.INVALID, "color outside unit interval", p);
     }
+
+    reads.attributes[index] |= rule;
 
     return .{};
 }
@@ -689,12 +974,17 @@ trs_matrix :: (m: [] float32) -> bool {
     return true;
 }
 
-skin_attributes :: (asset: *Gltf_Asset, prim: Gltf_Primitive, joint_limit: s64, count: s64, p: string) -> Gltf_Error {
+skin_attributes :: (asset: *Gltf_Asset, reads: *Mesh_Reads, prim: Gltf_Primitive, joint_limit: s64, count: s64, options: Gltf_Options, p: string) -> Gltf_Error {
     joints, weights: [..] Gltf_Cursor;
 
     defer array_free(joints);
     defer array_free(weights);
     integer_only := true;
+    all_data := true;
+    sets: String_Builder;
+    bytes: s64;
+
+    defer free_buffers(*sets);
 
     for value, key: prim.attributes {
         joint := begins_with(key, "JOINTS_");
@@ -709,21 +999,38 @@ skin_attributes :: (asset: *Gltf_Asset, prim: Gltf_Primitive, joint_limit: s64, 
         if !paired return failure(.INVALID, "joint and weight sets must match", p);
         if !joint continue;
 
+        if !has_data(asset.document.accessors[value]) || !has_data(asset.document.accessors[other]) all_data = false;
+
         array_add(*joints, .{ asset = asset, accessor = value });
         array_add(*weights, .{ asset = asset, accessor = other });
         kind := asset.document.accessors[other].component_type;
         if kind == .FLOAT integer_only = false;
+
+        print(*sets, "%:%,", value, other);
+        bytes += count * (element_size(asset.document.accessors[value]) + element_size(asset.document.accessors[other]));
     }
 
-    if !joints.count return .{};
+    if !joints.count || !all_data return .{};
 
-    seen: [..] s64;
+    combination := builder_to_string(*sets,, temp);
+    known_before, largest := table_find(*reads.skins, combination);
 
-    array_resize(*seen, joint_limit);
-    defer array_free(seen);
-    for *seen it.* = -1;
+    if known_before {
+        if largest >= joint_limit return failure(.INVALID, "joint index exceeds skin", p);
+        return .{};
+    }
 
-    for vertex: 0..count - 1 {
+    // Accessors combine in more ways than there are accessors.
+    if bytes > options.max_buffer_bytes - reads.skin_bytes return failure(.LIMIT, "joint and weight sets exceed the buffer budget", p);
+
+    reads.skin_bytes += bytes;
+    if !reads.seen.count array_resize(*reads.seen, 65536); // a joint index has at most 16 bits
+
+    seen := reads.seen;
+
+    for 0..count - 1 {
+        reads.vertices += 1;
+        vertex := reads.vertices;
         sum: float64;
         quantized_sum, nonzero: s64;
 
@@ -737,6 +1044,8 @@ skin_attributes :: (asset: *Gltf_Asset, prim: Gltf_Primitive, joint_limit: s64, 
             for lane: 0..3 {
                 index := cast(s64) jv[lane];
                 if index >= joint_limit return failure(.INVALID, "joint index exceeds skin", p);
+
+                largest = max(largest, index);
                 if wv[lane] < 0 return failure(.INVALID, "negative skin weight", p);
 
                 sum += wv[lane];
@@ -754,6 +1063,8 @@ skin_attributes :: (asset: *Gltf_Asset, prim: Gltf_Primitive, joint_limit: s64, 
         normalized := ifx integer_only then quantized_sum == 65535 else abs(sum - 1.0) <= 2.0e-7 * nonzero;
         if !normalized return failure(.INVALID, "skin weights must sum to one", p);
     }
+
+    table_add(*reads.skins, combination, largest);
 
     return .{};
 }

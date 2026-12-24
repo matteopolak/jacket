@@ -423,3 +423,69 @@ stereo_frames_stay_together :: () {
         expect_equal(sink.heard[i * 2 + 1], cast,trunc(s16) i);
     }
 } @test
+
+// A sink that holds at most eight pieces, each until it has played whole, as a macOS audio queue does.
+Slot_Sink :: struct {
+    pieces: [8] s64; // unplayed frames of each, the oldest first
+    used: s64;
+    smallest: s64 = 1000000;
+}
+
+slot_put :: (data: *void, samples: [] s16) -> bool {
+    sink := cast(*Slot_Sink) data;
+    if sink.used == sink.pieces.count return false;
+
+    sink.pieces[sink.used] = samples.count;
+    sink.used += 1;
+    sink.smallest = min(sink.smallest, samples.count);
+
+    return true;
+}
+
+slot_queued :: (data: *void) -> s64 {
+    sink := cast(*Slot_Sink) data;
+    total: s64;
+
+    for 0..sink.used - 1 total += sink.pieces[it];
+
+    return total;
+}
+
+slot_play :: (sink: *Slot_Sink, frames: s64) {
+    left := frames;
+
+    while left > 0 && sink.used > 0 {
+        step := min(left, sink.pieces[0]);
+
+        sink.pieces[0] -= step;
+        left -= step;
+
+        if sink.pieces[0] > 0 break;
+
+        for 1..sink.used - 1 sink.pieces[it - 1] = sink.pieces[it];
+
+        sink.used -= 1;
+    }
+}
+
+// Ours: a sink that drains a little between feeds is topped up in whole chunks, not in slivers that use up its pieces.
+a_slowly_draining_sink_is_given_whole_chunks :: () {
+    sink: Slot_Sink;
+    ramp := Ramp.{ limit = 100000 };
+    output := Out.make_output(.{ *sink, slot_put, slot_queued, fake_clear_nothing, fake_pause_nothing, null }, as_producer(*ramp), 48000, 1);
+
+    defer Out.close_output(*output);
+
+    for 0..499 {
+        Out.feed(*output);
+        require(!Out.has_failed(*output), "the sink ran out of pieces");
+        slot_play(*sink, 30);
+    }
+
+    expect_equal(sink.smallest, 480);
+    expect(slot_queued(*sink) >= 1440);
+} @test
+
+fake_clear_nothing :: (data: *void) {}
+
+fake_pause_nothing :: (data: *void, paused: bool) {}

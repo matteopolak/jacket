@@ -66,7 +66,7 @@
             path := tprint("%/%.gltf", root, name);
             bytes, ok := read_entire_file(path);
 
-            require(ok, "run `PYTHONPATH=tools python3 tools/portable/build_portable.py data` first");
+            require(ok, "run `python3 tools/portable/build_portable.py data` first");
             defer free(bytes);
             slash := find_index_from_right(path, #char "/");
             folder := slice(path, 0, slash);

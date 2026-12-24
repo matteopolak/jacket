@@ -418,12 +418,14 @@ rule_in_year :: (rule: Zone_Rule, year: s64, offset: s64) -> s64 {
     return (date_days(.{ cast(s16) year, 1, 1 }) + ordinal) * 86400 + rule.seconds - offset;
 }
 
-// Records the latest of year's two rule events that is not after seconds.
+// Records the latest of year's two rule events that is not after seconds. A start wins a tie, in
+// whichever order the years are scanned: summer time all year has each year's end at the instant of
+// the next one's start.
 posix_scan :: (p: Posix_Rules, year: s64, seconds: s64, last: *s64, dst: *bool) {
     start := rule_in_year(p.start, year, p.standard);
     end := rule_in_year(p.end, year, p.daylight);
 
-    if start <= seconds && start > last.* {
+    if start <= seconds && start >= last.* {
         last.* = start;
         dst.* = true;
     }

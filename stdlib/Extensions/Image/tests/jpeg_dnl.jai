@@ -100,6 +100,15 @@ main :: () {
 
         defer array_free(duplicate);
         rejected(duplicate, "duplicate DNL");
+
+        // A stray byte before a marker is skipped, as `decode_image` and `read_image_info` skip it everywhere.
+        stray := insert(source, scan, .[0]);
+
+        defer array_free(stray);
+        stray_image, stray_error := decode_image(stray, .{ format = .JPEG, max_pixels = DEFAULT_MAX_PIXELS });
+
+        defer free(*stray_image);
+        check(stray_error.kind == .NONE && stray_image.height == original.height, tprint("a stray byte before the scan: %", error_text(stray_error)));
         misplaced := insert(source, scan, marker);
 
         defer array_free(misplaced);

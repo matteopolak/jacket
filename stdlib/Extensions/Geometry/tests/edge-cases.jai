@@ -367,3 +367,98 @@ float64_shapes_work_the_same_way :: () {
 
     expect(contains(f, DVec3.{ 0, 0, -5 }), "frustum");
 } @test
+
+a_far_away_ray_still_tells_a_hit_from_a_miss :: () {
+    sphere := Sphere3.{ center = Vec3.ZERO, radius = 1 };
+    capsule := Capsule3.{ a = Vec3.{ 0, 0, -1 }, b = Vec3.{ 0, 0, 1 }, radius = 1 };
+
+    for distance: float32.[1000, 10000] {
+        for offset: float32.[1.1, 1.5, 2, 3] {
+            ray := Ray3.{ origin = Vec3.{ -distance, offset, 0 }, direction = Vec3.X };
+            _, on_sphere := raycast(ray, sphere);
+            _, on_capsule := raycast(ray, capsule);
+
+            expect(!on_sphere && !on_capsule, tprint("from % passing at %", distance, offset));
+        }
+
+        for offset: float32.[0, 0.5, 0.9] {
+            ray := Ray3.{ origin = Vec3.{ -distance, offset, 0 }, direction = Vec3.X };
+            wanted := distance - cast(float32) sqrt(cast(float32) (1 - offset * offset));
+            hit, ok := raycast(ray, sphere);
+
+            expect(ok && abs(hit.distance - wanted) < 0.01, tprint("sphere from % at %: %", distance, offset, hit));
+            hit, ok = raycast(ray, capsule);
+            expect(ok && abs(hit.distance - wanted) < 0.01, tprint("capsule from % at %: %", distance, offset, hit));
+        }
+    }
+} @test
+
+a_triangle_with_corners_on_one_line_meets_as_a_segment_or_a_point :: () {
+    line :: (from: float32, to: float32, y: float32) -> Triangle3 {
+        return .{ Vec3.{ from, y, 0 }, Vec3.{ (from + to) / 2, y, 0 }, Vec3.{ to, y, 0 } };
+    }
+
+    line2 :: (from: float32, to: float32) -> Triangle2 {
+        return .{ Vec2.{ from, 0 }, Vec2.{ from, 0 }, Vec2.{ to, 0 } };
+    }
+
+    far_point := line(100, 100, 0);
+    real := Triangle3.{ Vec3.ZERO, Vec3.X, Vec3.Y };
+    box := Aabb3.{ min = Vec3.ZERO, max = Vec3.ONE };
+
+    expect(!overlaps(line(0, 1, 0), line(5, 6, 0)), "two pieces of one line");
+    expect(!overlaps(line(0, 1, 0), line(0, 1, 5)), "parallel lines");
+    expect(!overlaps(line(0, 0, 0), far_point), "two points");
+    expect(!overlaps(line(0, 0, 0), far_point, 0.1), "two points with a tolerance");
+    expect(overlaps(line(0, 0, 0), far_point, 100), "two points within the tolerance");
+    expect(!overlaps(far_point, real) && !overlaps(real, far_point), "a point and a triangle");
+    expect(!overlaps(line(5, 6, 0), real), "a line in a triangle's plane");
+    expect(!overlaps(line(5, 6, 0), box) && !overlaps(far_point, box), "a box");
+    expect(!overlaps(line2(0, 1), line2(5, 6)), "2D pieces of one line");
+    expect(!overlaps(line2(100, 100), line2(0, 0)), "2D points");
+
+    expect(overlaps(line(0, 2, 0), line(1, 3, 0)), "pieces that share a part");
+    expect(overlaps(line(0.25, 0.25, 0.25), real), "a point inside a triangle");
+    expect(overlaps(line(-1, 2, 0.25), real), "a line across a triangle");
+    expect(overlaps(line(0.5, 2, 0.5), box) && overlaps(line(0.5, 0.5, 0.5), box), "a line and a point in a box");
+    expect(overlaps(line2(0, 2), line2(1, 3)), "2D pieces that share a part");
+
+    // Corners that are on one line only up to rounding.
+    slope := Vec3.{ 0.1, 0.7, 0.3 };
+    near := Triangle3.{ slope, slope * 2, slope * 3 };
+    beyond := Triangle3.{ slope * 7, slope * 8, slope * 9 };
+
+    expect(!overlaps(near, beyond), "rounded corners");
+
+    big := Triangle3.{ Vec3.ZERO, Vec3.X * 1.0e10, Vec3.Y * 1.0e10 };
+
+    expect(overlaps(big, Aabb3.{ min = Vec3.{ -1, -1, -1 }, max = Vec3.ONE }), "a large triangle is not a line");
+} @test
+
+a_moved_sphere_is_enclosed_under_a_stretch_after_a_rotation_and_under_a_shear :: () {
+    sheared := Mat4.IDENTITY;
+    sheared.cols[1].x = 2;
+    maps := Mat4.[
+        scale(Mat4, Vec3.{ 3, 1, 1 }) * rotation_z(Mat4, 0.785),
+        sheared,
+        rotation_y(Mat4, 0.4) * sheared * scale(Mat4, Vec3.{ 1, 4, 2 }),
+    ];
+
+    for m, m_index: maps {
+        moved := transform(Sphere3.{ center = Vec3.ZERO, radius = 1 }, m);
+        reach: float32 = 0;
+
+        for i: 0..90 for j : 0..180 {
+            latitude := cast(float32) (i - 45) * PI / 90;
+            longitude := cast(float32) j * PI / 90;
+            point := Vec3.{ cos(latitude) * cos(longitude), cos(latitude) * sin(longitude), sin(latitude) };
+            reach = max(reach, length(transform_point(m, point)));
+        }
+
+        expect(moved.radius >= reach * 0.999999, tprint("map %: radius % but points reach %", m_index, moved.radius, reach));
+    }
+
+    stretched := transform(Sphere3.{ center = Vec3.ZERO, radius = 1 }, maps[0]);
+
+    expect(abs(stretched.radius - 3) < 1.0e-5, tprint("a stretch after a rotation is exact: %", stretched.radius));
+} @test

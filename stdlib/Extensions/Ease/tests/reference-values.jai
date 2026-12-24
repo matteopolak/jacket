@@ -48,14 +48,14 @@ Spring_Case :: struct {
 
 generated_within :: (got: float64, want: float64, tolerance: float64, label: string, loc := #caller_location) {
     if abs(got - want) <= tolerance return;
-    expect(false, tprint("%: got %, want % (tolerance %)", label, got, want, tolerance), loc);
+    expect(false, tprint("%: got %, want % (tolerance %)", label, got, want, tolerance), loc = loc);
 }
 
 Env_Output :: #import "Extensions/System";
 Env_Output_File :: #import "File";
 
 // The tables, written by tools/conformance/ease/generate.py into the output directory when the tests run.
-#insert #run Env_Output_File.read_entire_file(Env_Output.output_path("ease-conformance/cases.jai"));
+#insert #run,host Env_Output_File.read_entire_file(Env_Output.output_path("ease-conformance/cases.jai"));
 
 curves_match_reference_values :: () {
     for GENERATED_CURVES {

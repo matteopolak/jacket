@@ -537,7 +537,9 @@ unit_guess :: (a: $T, b: T, base: Span, u: Unit, sign: s64) -> s64 {
     return max(ifx u == .WEEK then days / 7 else days, 0);
 }
 
-difference_raw :: (a: $T, b: T, largest: Unit, stop: Unit, policy: Disambiguation) -> Span, Time_Error {
+// The difference from a to b in units from `largest` down to `stop`. Weeks are left as days
+// unless they are the largest unit or `weeks` keeps them below the months.
+difference_raw :: (a: $T, b: T, largest: Unit, stop: Unit, policy: Disambiguation, weeks := false) -> Span, Time_Error {
     result: Span;
     sign := wide_compare(value_ns(b), value_ns(a));
 
@@ -546,7 +548,7 @@ difference_raw :: (a: $T, b: T, largest: Unit, stop: Unit, policy: Disambiguatio
     #if T != Timestamp {
         for < i: cast(s64) stop..cast(s64) largest {
             u := cast(Unit) i;
-            if u < .DAY || (u == .WEEK && largest != .WEEK) continue;
+            if u < .DAY || (u == .WEEK && largest != .WEEK && !weeks) continue;
 
             // Find the largest count that does not pass b. Counts that fit are monotonic, so
             // start at the calendar estimate (usually within one of the answer), widen
@@ -647,7 +649,7 @@ difference :: (a: $T, b: T, largest: Unit, smallest: Unit, mode: Rounding, incre
 
     if largest > .YEAR || small > largest || increment < 1 return .{}, .{ .INVALID_VALUE, "invalid difference units or increment", -1 };
 
-    result, e := difference_raw(a, b, largest, small, policy);
+    result, e := difference_raw(a, b, largest, small, policy, small == .WEEK);
     if e.kind != .NONE return .{}, e;
 
     if small < .DAY {
@@ -704,7 +706,16 @@ difference :: (a: $T, b: T, largest: Unit, smallest: Unit, mode: Rounding, incre
     else {
         end, ee := add_with(a, result, policy);
         if ee.kind != .NONE return .{}, ee;
-        return difference_raw(a, end, largest, .NANOSECOND, policy);
+
+        balanced, balance_error := difference_raw(a, end, largest, .NANOSECOND, policy, small == .WEEK);
+
+        // Weeks that fill a month become that month; nothing is left below the weeks.
+        if small == .WEEK {
+            balanced.days = 0;
+            clear_clock(*balanced);
+        }
+
+        return balanced, balance_error;
     }
 }
 

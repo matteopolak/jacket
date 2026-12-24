@@ -23,6 +23,7 @@
 //
 // - An empty `Aabb` overlaps nothing.
 // - A [Triangle] is a flat region; two triangles in one plane overlap where they share area.
+// - A [Triangle] whose corners are on one line is the segment or point they span, and meets as one.
 // - Two [Segment]s in 3D, or a segment and a box, triangle or plane, overlap only when they meet
 //   exactly, which rounding rarely allows. Use `overlaps(a, b, tolerance)`, which takes a distance.
 // - A shape with a negative radius or half size overlaps nothing.
@@ -203,7 +204,14 @@ box_overlaps :: (a: $A, b: $B) -> bool {
 
     #if shape_kind(A) == .AABB && shape_kind(B) == .AABB {
         return all(less_eq(a.min, b.max)) && all(less_eq(b.min, a.max));
-    } else #if shape_kind(B) == .AABB || shape_kind(B) == .OBB || shape_kind(B) == .TRIANGLE {
+    } else #if shape_kind(B) == .TRIANGLE {
+        if is_flat(b) {
+            span := span_of(b);
+            return segment_distance_squared(span.a, span.b, a) <= 0;
+        }
+
+        return separating_axis_overlap(convex_of(a), convex_of(b));
+    } else #if shape_kind(B) == .AABB || shape_kind(B) == .OBB {
         return separating_axis_overlap(convex_of(a), convex_of(b));
     } else #if shape_kind(B) == .CAPSULE {
         r := b.radius;
@@ -243,8 +251,60 @@ triangle_overlaps :: (a: $A, b: $B) -> bool {
         low, high := extent_on(a, b.normal);
         return low <= b.offset && b.offset <= high;
     } else {
+        // The separating axes come from the edges and the face, which a line or a point lacks.
+        if is_flat(a) {
+            span := span_of(a);
+
+            if is_flat(b) return segment_distance_squared(span.a, span.b, span_of(b)) <= 0;
+            return segment_distance_squared(span.a, span.b, b) <= 0;
+        }
+
+        if is_flat(b) {
+            span := span_of(b);
+            return segment_distance_squared(span.a, span.b, a) <= 0;
+        }
+
         return separating_axis_overlap(convex_of(a), convex_of(b));
     }
+}
+
+// Whether the triangle's corners are on one line, up to the rounding of its edges.
+is_flat :: (triangle: $S) -> bool {
+    u := triangle.b - triangle.a;
+    w := triangle.c - triangle.a;
+    u_largest := max_element(abs(u));
+    w_largest := max_element(abs(w));
+
+    if u_largest == 0 || w_largest == 0 return true;
+
+    // Scaled first, so that no product below overflows or vanishes.
+    u /= u_largest;
+    w /= w_largest;
+
+    #if S.N == 2 {
+        area := perp_dot(u, w);
+        area_squared := area * area;
+    } else {
+        area_squared := length_squared(cross(u, w));
+    }
+
+    #if S.T == float32 epsilon := EPSILON;
+    else epsilon := DEPSILON;
+
+    // The square of the sine of the angle between the edges, against that of a few roundings.
+    return area_squared <= 64 * epsilon * epsilon * length_squared(u) * length_squared(w);
+}
+
+// The longest side of a triangle: the segment a flat one covers.
+span_of :: (triangle: $S) -> Segment(S.N, S.T) {
+    ab := distance_squared(triangle.a, triangle.b);
+    bc := distance_squared(triangle.b, triangle.c);
+    ca := distance_squared(triangle.c, triangle.a);
+
+    if ab >= bc && ab >= ca return .{ triangle.a, triangle.b };
+    if bc >= ca return .{ triangle.b, triangle.c };
+
+    return .{ triangle.c, triangle.a };
 }
 
 // Whether the shape holds no point: an empty box, or a negative radius or half size. Nothing

@@ -3,7 +3,8 @@
 // crates/jai-wasm/js/audio_host.mjs). The public procedures are the same everywhere.
 //
 // A program that already uses SDL3 can play through SDL3's audio instead, with
-// `#import "Extensions/Audio"(SDL3 = true);`. SDL3 is never needed otherwise.
+// `#import "Extensions/Audio"(SDL3 = true);`, with SDL3 built by `jacket dep sync`. SDL3 is never
+// needed otherwise.
 //
 // Pause and seek reach the device before they return. After [pause] the device stops pulling at
 // once. [seek] clears what is queued; what the system already handed to the hardware (a few

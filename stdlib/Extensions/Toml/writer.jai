@@ -880,7 +880,15 @@ toml_write_unsigned :: (w: *Toml_Writer, value: u64) {
     toml_write_integer(w, cast(s64) value);
 }
 
+// A field with no date or time kind is left out (see `write_condition`); one that has to be
+// written all the same has no TOML spelling, as a null pointer has none. Its kind also says which
+// member of the node is live, so no other kind may reach the value writer.
 toml_write_datetime :: (w: *Toml_Writer, value: *Toml_Datetime) {
+    if value.kind != .LOCAL_DATE && value.kind != .LOCAL_TIME && value.kind != .LOCAL_DATETIME && value.kind != .OFFSET_DATETIME {
+        toml_write_fail(w, .OUTPUT, "a Toml_Datetime without a date or time kind is not a TOML value");
+        return;
+    }
+
     node: Toml_Value;
 
     node.kind = value.kind;

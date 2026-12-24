@@ -270,19 +270,23 @@ closest_between_segments :: (a1: $V/Vec, b1: V, a2: V, b2: V) -> V, V {
     d1 := b1 - a1;
     d2 := b2 - a2;
     r := a1 - a2;
-    a := dot(d1, d1);
     e := dot(d2, d2);
-    f := dot(d2, r);
-    c := dot(d1, r);
-    b := dot(d1, d2);
-    denominator := a * e - b * b;
 
-    if denominator > 0 {
-        s := (b * f - c * e) / denominator;
+    if e > 0 {
+        f := dot(d2, r);
+        b := dot(d1, d2);
+        // The parts of `d1` and `r` across the second segment. For segments at a small angle, the square of that angle
+        // is lost in `dot(d1, d1) * e - b * b`, which holds only the rounding of its two terms.
+        across := d1 - d2 * (b / e);
+        length_squared := dot(across, across);
 
-        if s >= 0 && s <= 1 {
-            t := (b * s + f) / e;
-            if t >= 0 && t <= 1 keep_nearer(a1 + d1 * s, a2 + d2 * t, *best_p, *best_q, *best);
+        if length_squared > 0 {
+            s := -dot(across, r - d2 * (f / e)) / length_squared;
+
+            if s >= 0 && s <= 1 {
+                t := (b * s + f) / e;
+                if t >= 0 && t <= 1 keep_nearer(a1 + d1 * s, a2 + d2 * t, *best_p, *best_q, *best);
+            }
         }
     }
 

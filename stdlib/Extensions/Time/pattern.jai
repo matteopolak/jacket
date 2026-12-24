@@ -38,26 +38,7 @@ parse_format :: ($T: Type, pattern: string, text: string, options: Time_Options 
         }
 
         if d == 122 || d == 99 {
-            if d == 99 v.offset = read_offset(*r);
-            else {
-                sign := peek(*r);
-                if sign != 43 && sign != 45 text_fail(*r);
-                else r.at += 1;
-
-                h := read_number(*r, 2);
-                m := read_number(*r, 2);
-                sec: s64;
-
-                if peek(*r) >= 48 && peek(*r) <= 57 sec = read_number(*r, 2);
-
-                off, e := offset((h * 3600 + m * 60 + sec) * (ifx sign == 45 then -1 else 1));
-
-                if m > 59 || sec > 59 || e.kind != .NONE text_fail(*r, .INVALID_VALUE, "invalid numeric offset");
-
-                v.offset = off;
-            }
-
-            v.has_offset = true;
+            read_pattern_offset(*r, *v, d);
             continue;
         }
 
@@ -102,7 +83,7 @@ parse_format :: ($T: Type, pattern: string, text: string, options: Time_Options 
             if peek(*r) == 45 || peek(*r) == 43 {
                 if peek(*r) == 45 sign = -1;
                 r.at += 1;
-                if d != 115 width = 6;
+                if d != 115 width = signed_year_width(*r, pattern, p.at);
             }
         }
 
@@ -143,6 +124,24 @@ Pattern_Fields :: struct {
     stamp: Timestamp;
     name: string;
     abbreviation: string;
+}
+
+// A signed year is read as `%Y` writes it, in four digits, or in the six of ISO text. Six can only
+// be told apart where the pattern does not go on with more digits.
+signed_year_width :: (r: *Text_Reader, pattern: string, next: s64) -> s64 {
+    at := next;
+
+    if at < pattern.count && pattern[at] == #char "%" {
+        at += 1;
+        if at < pattern.count && (pattern[at] == #char "-" || pattern[at] == #char "_") at += 1;
+        if at < pattern.count && contains("YmdeHIMSfjGVusI", pattern[at]) return 4;
+    } else if at < pattern.count && pattern[at] >= #char "0" && pattern[at] <= #char "9" return 4;
+
+    end := r.at;
+
+    while end < r.text.count && r.text[end] >= #char "0" && r.text[end] <= #char "9" end += 1;
+
+    return ifx end - r.at == 6 then 6 else 4;
 }
 
 pattern_fields :: (v: $T) -> Pattern_Fields {
@@ -250,6 +249,7 @@ Pattern_Parse :: struct {
     weekday: s64;
     seen_weekday: bool;
     has_offset: bool;
+    zulu: bool; // the offset read was `Z` alone
     offset: Offset;
     name: string;
     abbreviation: string;
@@ -268,10 +268,14 @@ set_pattern_number :: (r: *Text_Reader, v: *Pattern_Parse, d: u8, n: s64) {
         return;
     }
 
-    if v.seen[i] && v.values[i] != n text_fail(r, .INVALID_VALUE, "conflicting pattern fields");
+    if v.seen[i] && v.values[i] != n conflicting_fields(r);
 
     v.values[i] = n;
     v.seen[i] = true;
+}
+
+conflicting_fields :: (r: *Text_Reader) {
+    text_fail(r, .INVALID_VALUE, "conflicting pattern fields");
 }
 
 read_variable_checked :: (r: *Text_Reader) -> s64 {
@@ -318,9 +322,12 @@ finish_pattern :: ($T: Type, v: *Pattern_Parse, r: *Text_Reader, options: Time_O
             zone = z;
         }
     } else if v.has_offset zone = time_zone_fixed(v.offset);
-    else if v.abbreviation == "UTC" || v.abbreviation == "GMT" {
+    else if universal_abbreviation(v.abbreviation) {
         v.has_offset = true;
     } else if v.abbreviation.count != 0 return .{}, .{ .INVALID_VALUE, "abbreviation requires an explicit zone", r.at };
+
+    // Without rules there is one offset, and UTC or GMT says it is zero.
+    if zone.kind != .RULES && universal_abbreviation(v.abbreviation) && v.has_offset && v.offset.seconds != 0 return .{}, .{ .INVALID_VALUE, "conflicting abbreviation", r.at };
 
     #if T == Time_Zone {
         if v.name.count == 0 && !v.has_offset return .{}, .{ .INVALID_VALUE, "zone field required", r.at };
@@ -388,6 +395,9 @@ finish_pattern :: ($T: Type, v: *Pattern_Parse, r: *Text_Reader, options: Time_O
         hour = h;
     }
 
+    // With `%H`, or no hour at all, the half of the day read has to be the hour's. An epoch's hour is checked below.
+    if v.ampm >= 0 && (v.seen[3] || !v.seen[11]) && hour / 12 != v.ampm return .{}, .{ .INVALID_VALUE, "hour conflicts with AM or PM", r.at };
+
     clock, e := time_of_day(hour, v.values[4], v.values[5], v.values[6]);
     if e.kind != .NONE {
         e.offset = r.at;
@@ -437,15 +447,21 @@ finish_pattern :: ($T: Type, v: *Pattern_Parse, r: *Text_Reader, options: Time_O
             }
 
             instant = ts;
+
+            // In a fold, the abbreviation says which reading is meant.
+            if !v.has_offset && v.abbreviation.count != 0 && abbreviation_at(zone, ts) != v.abbreviation {
+                later, le := to_timestamp(zone, .{ d, t }, .LATER);
+                if le.kind == .NONE && abbreviation_at(zone, later) == v.abbreviation instant = later;
+            }
         }
 
-        if v.has_offset && offset_at(zone, instant).seconds != v.offset.seconds return .{}, .{ .OFFSET_CONFLICT, "conflicting offset", r.at };
-        if v.abbreviation.count != 0 && abbreviation_at(zone, instant) != v.abbreviation return .{}, .{ .INVALID_VALUE, "conflicting abbreviation", r.at };
+        if v.has_offset && !v.zulu && offset_at(zone, instant).seconds != v.offset.seconds return .{}, .{ .OFFSET_CONFLICT, "conflicting offset", r.at };
+        if v.abbreviation.count != 0 && !abbreviation_names(v.abbreviation, zone, instant) return .{}, .{ .INVALID_VALUE, "conflicting abbreviation", r.at };
         if v.seen[11] && has_date && compare(to_civil(zone, instant).date, d) != 0 return .{}, .{ .INVALID_VALUE, "conflicting epoch date", r.at };
 
         if v.seen[11] {
             wall := to_civil(zone, instant);
-            if (v.seen[3] || v.seen[12]) && wall.time.hour != t.hour || v.seen[4] && wall.time.minute != t.minute || v.seen[5] && wall.time.second != t.second return .{}, .{ .INVALID_VALUE, "conflicting epoch clock", r.at };
+            if v.ampm >= 0 && wall.time.hour / 12 != v.ampm || (v.seen[3] || v.seen[12]) && wall.time.hour != t.hour || v.seen[4] && wall.time.minute != t.minute || v.seen[5] && wall.time.second != t.second return .{}, .{ .INVALID_VALUE, "conflicting epoch clock", r.at };
         }
 
         #if T == Timestamp return instant, .{};
@@ -458,6 +474,17 @@ finish_pattern :: ($T: Type, v: *Pattern_Parse, r: *Text_Reader, options: Time_O
     return .{}, .{ .UNSUPPORTED, "unsupported pattern type", r.at };
 }
 
+universal_abbreviation :: (name: string) -> bool {
+    return name == "UTC" || name == "GMT";
+}
+
+// Whether `%Z` text fits the zone at an instant. UTC and fixed zones have no names of their own
+// besides offset zero's.
+abbreviation_names :: (name: string, zone: Time_Zone, instant: Timestamp) -> bool {
+    if zone.kind != .RULES && universal_abbreviation(name) return offset_at(zone, instant).seconds == 0;
+    return abbreviation_at(zone, instant) == name;
+}
+
 read_pattern_word :: (r: *Text_Reader, v: *Pattern_Parse, d: u8) {
     which: s64 = -1;
 
@@ -467,7 +494,10 @@ read_pattern_word :: (r: *Text_Reader, v: *Pattern_Parse, d: u8) {
             break;
         }
 
-        if which >= 0 v.ampm = which;
+        if which >= 0 {
+            if v.ampm >= 0 && v.ampm != which conflicting_fields(r);
+            v.ampm = which;
+        }
     } else if d == 97 || d == 65 {
         for word, i: WEEKDAYS {
             part := word;
@@ -480,6 +510,7 @@ read_pattern_word :: (r: *Text_Reader, v: *Pattern_Parse, d: u8) {
         }
 
         if which >= 0 {
+            if v.seen_weekday && v.weekday != which + 1 conflicting_fields(r);
             v.weekday = which + 1;
             v.seen_weekday = true;
         }
@@ -501,6 +532,40 @@ read_pattern_word :: (r: *Text_Reader, v: *Pattern_Parse, d: u8) {
 
 }
 
+// `%z` is a signed `hhmm[ss]` and `%:z` the ISO form, which may be `Z`.
+read_pattern_offset :: (r: *Text_Reader, v: *Pattern_Parse, d: u8) {
+    read: Offset;
+    zulu := false;
+
+    if d == 99 {
+        zulu = peek(r) == 90 || peek(r) == 122;
+        read = read_offset(r);
+    } else {
+        sign := peek(r);
+        if sign != 43 && sign != 45 text_fail(r);
+        else r.at += 1;
+
+        h := read_number(r, 2);
+        m := read_number(r, 2);
+        sec: s64;
+
+        if peek(r) >= 48 && peek(r) <= 57 sec = read_number(r, 2);
+
+        off, e := offset((h * 3600 + m * 60 + sec) * (ifx sign == 45 then -1 else 1));
+
+        if m > 59 || sec > 59 || e.kind != .NONE text_fail(r, .INVALID_VALUE, "invalid numeric offset");
+
+        read = off;
+    }
+
+    if v.has_offset && v.offset.seconds != read.seconds conflicting_fields(r);
+
+    // Any numeric offset makes a claim about local time that `Z` does not.
+    v.zulu = zulu && (v.zulu || !v.has_offset);
+    v.offset = read;
+    v.has_offset = true;
+}
+
 read_pattern_zone :: (r: *Text_Reader, v: *Pattern_Parse, d: u8) {
     begin := r.at;
 
@@ -512,6 +577,10 @@ read_pattern_zone :: (r: *Text_Reader, v: *Pattern_Parse, d: u8) {
 
     word := string.{ r.at - begin, r.text.data + begin };
     if word.count == 0 text_fail(r);
+
+    previous := ifx d == 81 then v.name else v.abbreviation;
+    if previous.count != 0 && previous != word conflicting_fields(r);
+
     if d == 81 v.name = word;
     else v.abbreviation = word;
 

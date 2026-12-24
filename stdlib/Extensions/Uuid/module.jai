@@ -51,7 +51,7 @@ parse_uuid :: (text: string) -> Uuid, Uuid_Error {
     start := 0;
     size := text.count;
 
-    if size == 45 && slice(text, 0, 9) == "urn:uuid:" start = 9;
+    if size == 45 && equal_nocase(slice(text, 0, 9), "urn:uuid:") start = 9;
     else if size == 38 && text[0] == #char "{" {
         if text[37] != #char "}" return .{}, .{ .SYNTAX, "expected closing brace", 37 };
         start = 1;

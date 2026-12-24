@@ -40,6 +40,34 @@ expect :: (ok: bool, message: string) {
     if !ok fail(message);
 }
 
+// Ours: flags are a number in JSON, so they are one in text too.
+Access :: enum_flags u8 {
+    READ;
+    WRITE;
+}
+
+check_flags :: () {
+    Grant :: struct {
+        access: Access;
+        more: [..] Access;
+        maybe: *Access;
+    }
+
+    grant, error := from_query(Grant, pairs("access", "3", "more", "1", "more", "2", "maybe", "2"));
+
+    expect(error.kind == .NONE, tprint("flags: %", error_text(error)));
+    expect(grant.access == .READ | .WRITE && grant.more.count == 2 && grant.more[1] == .WRITE && grant.maybe.* == .WRITE, "flags from pairs");
+    free_json(*grant);
+
+    both, both_error := from_param(Access, "3");
+
+    expect(both_error.kind == .NONE && both == .READ | .WRITE, "from_param flags");
+
+    _, wide := from_param(Access, "256");
+
+    expect(wide.kind == .OUT_OF_RANGE, tprint("too wide: %", error_text(wide)));
+}
+
 main :: () {
     search, error := from_query(Search, pairs("q", "jai", "pageSize", "50", "tags", "a", "tags", "b", "ratio", "0.5", "exact", "true", "colour", "blue", "ids", "3", "ids", "4", "other", "ignored"));
 
@@ -125,6 +153,8 @@ main :: () {
 
     expect(word_error.kind == .NONE && word == "he said \"x\"", "from_param string");
     free_json(*word);
+
+    check_flags();
 
     print("ok\n");
 }

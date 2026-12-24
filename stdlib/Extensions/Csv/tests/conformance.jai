@@ -15,11 +15,11 @@ spectrum :: () {
     for name: cases {
         data, found := read_entire_file(tprint("%/csv-conformance/csvs/%.csv", base, name));
 
-        require(found, "run PYTHONPATH=tools python3 tools/portable/build_portable.py data");
+        require(found, "run python3 tools/portable/build_portable.py data");
         defer free(data);
         json, got := read_entire_file(tprint("%/csv-conformance/json/%.json", base, name));
 
-        require(got, "run PYTHONPATH=tools python3 tools/portable/build_portable.py data");
+        require(got, "run python3 tools/portable/build_portable.py data");
         defer free(json);
         expected, error := from_json(Json_Value, json);
 

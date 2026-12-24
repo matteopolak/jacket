@@ -145,6 +145,19 @@ main :: () {
     _, failure_ok = Image.decode_ico_entry(cast([] u8) bytes, 0);
     ok = failure_ok.kind == .NONE;
     assert(!ok);
+    // An entry that names no bytes at all.
+    empty := u8.[0, 0, 1, 0, 1, 0, 1, 1, 0, 0, 1, 0, 32, 0, 0, 0, 0, 0, 22, 0, 0, 0];
+
+    _, failure_ok = Image.decode_ico_entry(empty, 0);
+    assert(failure_ok.kind != .NONE);
+    // Two entries as long as the format can say.
+    huge: [6 + 2 * 16] u8;
+
+    huge[2] = 1;
+    huge[4] = 2;
+    memset(huge.data + 6, 0xff, 2 * 16);
+    _, failure_ok = Image.decode_ico(huge);
+    assert(failure_ok.kind != .NONE);
     print("ok\n");
 }
 

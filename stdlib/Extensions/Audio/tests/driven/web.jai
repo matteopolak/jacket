@@ -1,5 +1,5 @@
 // Run by tools/bindings/test_audio_host.ts in the browser engine with a fake AudioContext: the page
-// side of Extensions/Audio. The program opens a stereo device, writes a ramp, and reports
+// side of Extensions/Audio. The program opens a stereo device, writes a ramp of two chunks, and reports
 // the queue through pause, resume, clear and close.
 #import "Basic";
 #import "Extensions/Audio";
@@ -12,9 +12,9 @@ main :: () {
         return;
     }
 
-    frames: [100 * 2] s16;
+    frames: [160 * 2] s16;
 
-    for f: 0..99 {
+    for f: 0..159 {
         frames[f * 2] = cast(s16) (f * 100);
         frames[f * 2 + 1] = cast(s16) (-f * 100);
     }

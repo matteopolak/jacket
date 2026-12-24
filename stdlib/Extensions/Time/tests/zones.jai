@@ -162,3 +162,31 @@ all_tzif_versions :: () {
         }
     }
 } @test
+
+// Summer time all year: each year's ends at the instant the next one's starts, on either side of
+// Greenwich, and the start wins.
+posix_summer_time_all_year :: () {
+    for text: string.["EET-2EEST,0/0,J365/25", "EST5EDT,0/0,J365/25", "<+13>-13<+14>,0/0,J365/25", "<-11>11<-10>,0/0,J365/25"] {
+        zone, e := Zone_Test.time_zone_from_posix(text);
+
+        assert(e.kind == .NONE, text);
+        defer Zone_Test.time_zone_free(*zone);
+
+        june, _ := Zone_Test.timestamp_from_seconds(1718409600); // 2024-06-15T00:00:00Z
+        summer := Zone_Test.offset_at(zone, june).seconds;
+        name := Zone_Test.abbreviation_at(zone, june);
+
+        // Every half hour for two days around the start of 2025.
+        for step: -48..48 {
+            instant, _ := Zone_Test.timestamp_from_seconds(1735689600 + step * 1800);
+
+            assert(Zone_Test.offset_at(zone, instant).seconds == summer, "% %", text, step);
+            assert(Zone_Test.abbreviation_at(zone, instant) == name, "% %", text, step);
+
+            wall := Zone_Test.to_civil(zone, instant);
+            back, be := Zone_Test.to_timestamp(zone, wall, .REJECT);
+
+            assert(be.kind == .NONE && back.seconds == instant.seconds, "% %", text, step);
+        }
+    }
+} @test

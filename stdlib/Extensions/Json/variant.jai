@@ -520,9 +520,9 @@ emit_decode_variant :: (g: *Gen, target: string, info: *Type_Info, style: Enum_S
         case .ADJACENT;
             emit_find_tag(g, id, style.tag, tags, on_fail);
 
-            print(out, "if !json_begin_object(r) { % }\nfirst_% := true;\nread_% := false;\n", on_fail, id, id);
+            print(out, "if !json_begin_object(r) { % }\nfirst_% := true;\nread_% := false;\ntagged_% := false;\n", on_fail, id, id, id);
             print(out, "while true {\nkey_%, status_% := json_object_next(r, *first_%);\nif status_% == .ERROR { % }\nif status_% == .END break;\n", id, id, id, id, fail, id);
-            print(out, "if % { if !json_skip_value(r) { % } }\n", key_match(style.tag, tprint("key_%", id)), fail);
+            print(out, "if % { if !json_pass_tag(r, *tagged_%, key_%) { % } }\n", key_match(style.tag, tprint("key_%", id)), id, id, fail);
             print(out, "else if % {\n", key_match(style.content, tprint("key_%", id)));
             print(out, "if read_% { if !r.duplicate_last { json_duplicate_field(r, key_%); % }\n", id, id, fail);
             append(out, release);
@@ -554,18 +554,33 @@ emit_decode_variant :: (g: *Gen, target: string, info: *Type_Info, style: Enum_S
 // Tries each case in order on the same text: a case that fails leaves nothing behind (its decoder
 // freed what it allocated), the reader goes back, and the next case gets its turn. Each attempt is
 // a procedure of its own so that its failures can simply return.
+//
+// Decoding a case reads everything under the value, so a struct that the object's keys and kinds of
+// value already rule out (`generate_case_filter`) waits: it is decoded only when no other case
+// matched, for its reason in the message. Where two cases only differ further down, both are
+// decoded, and what was learned about the values below is kept (see `Json_Attempted`).
 emit_decode_untagged :: (g: *Gen, target: string, id: int, cases: [] *Type_Info, style: Enum_Style, on_fail: string) {
     out := *g.out;
     names: String_Builder;
+    values := 0; // cases other than `void`
+    first := -1;
 
     for cases {
         if it_index append(*names, ", ");
+
         append(*names, case_name(it));
+
+        if is_void_case(it) continue;
+
+        values += 1;
+
+        if first < 0 first = it_index;
     }
 
     name := tprint("Variant(%)", builder_to_string(*names,, temp));
 
-    print(out, "mark_% := json_mark(r);\nwhy_%: String_Builder;\nwhy_%.allocator = temp;\ndone_% := false;\n", id, id, id, id);
+    // The first case's attempt procedure tells this set of attempts apart.
+    key := tprint("cast(*void) attempt_%_%", id, first);
 
     for case_info, k: cases {
         // `null` was taken as the `void` case before any attempt.
@@ -586,17 +601,117 @@ emit_decode_untagged :: (g: *Gen, target: string, id: int, cases: [] *Type_Info,
 
         append(out, builder_to_string(*inside.out,, temp));
         print(out, "return true;\n}\n");
+    }
+
+    print(out, "json_peek(r);\nmark_% := json_mark(r);\nknown_% := json_recall_attempts(r, %, mark_%);\n", id, id, key, id);
+    print(out, "reasons_%: [%] string;\nruled_out_%: [%] bool;\ndone_% := false;\n", id, cases.count, id, cases.count, id);
+    // The cases the value may match, then the ones it cannot.
+    print(out, "for pass_%: 0..1 {\n", id);
+
+    for case_info, k: cases {
+        if is_void_case(case_info) continue;
 
         slot := tprint("slot_%_%", id, k);
 
-        print(out, "if !done_% {\n", id);
+        print(out, "if !done_% && known_%.failed <= % {\n", id, id, k);
+
+        if values > 1 && can_filter(case_info) print(out, "if pass_% == 0 ruled_out_%[%] = !json_case_fits(r, mark_%, CT_%_%);\n", id, id, k, id, id, k);
+
+        print(out, "if ruled_out_%[%] == (pass_% == 1) {\n", id, k, id);
         print(out, "memset(%.payload.data, 0, %.payload.count);\n", target, target);
         append(out, case_pointer(g, slot, target, k));
         print(out, "init_%_%: CT_%_%;\n%.* = init_%_%;\n", id, k, id, k, slot, id, k);
-        print(out, "if attempt_%_%(r, %) {\n%.which = cast(type_of(%.which)) %;\ndone_% = true;\n} else json_note_attempt(r, *why_%, %, mark_%);\n}\n", id, k, slot, target, target, k, id, id, jai_quote(case_name(case_info)), id);
+        print(out, "r.attempting += 1;\nheld := attempt_%_%(r, %);\nr.attempting -= 1;\n", id, k, slot);
+        print(out, "if held {\n%.which = cast(type_of(%.which)) %;\ndone_% = true;\njson_remember_attempts(r, %, mark_%, known_%, %, \"\");\n} else if !json_note_attempt(r, *reasons_%[%], %, mark_%) {\n%\n}\n}\n}\n", target, target, k, id, key, id, id, k, id, k, jai_quote(case_name(case_info)), id, on_fail);
     }
 
-    print(out, "if !done_% {\njson_fail_at(r, .TYPE, tprint(\"no variant of `%` matched: %\", builder_to_string(*why_%,, temp)), mark_%.pos);\n%\n}\n", id, name, "%", id, id, on_fail);
+    print(out, "}\nif !done_% {\nmessage_% := known_%.message;\nif !message_%.count {\n", id, id, id, id);
+    // No case may have read the whole value: text that is not JSON is not a mismatch.
+    print(out, "if !json_check_value(r, mark_%) { % }\n", id, on_fail);
+    print(out, "message_% = tprint(\"no variant of `%` matched: %\", json_join_reasons(reasons_%));\njson_remember_attempts(r, %, mark_%, known_%, %, message_%);\n}\n", id, name, "%", id, key, id, id, cases.count, id);
+    print(out, "json_fail_at(r, .TYPE, message_%, mark_%.pos);\n%\n}\n", id, id, on_fail);
+}
+
+// Whether reading `info` starts by looking for members that a look at the object can check: a
+// struct the generated decoder reads by its fields.
+can_filter :: (info: *Type_Info) -> bool {
+    return info.type == .STRUCT && !is_json_value(info) && !is_hash_table(info) && !is_maybe(info) && !is_variant(info);
+}
+
+// The body of `json_could_be` for T: false only when decoding a T from the value at the reader is
+// certain to fail, from its keys and the first byte of each scalar or array, without reading
+// anything under it. An error in the text answers true, so the decoder reports it with its path.
+generate_case_filter :: (T: Type) -> string {
+    plan := analyze(T);
+
+    // A bad declaration is the decoder's to report.
+    if !plan.ok || plan.transparent return "return true;";
+
+    builder: String_Builder;
+    count := plan.leaves.count;
+
+    print(*builder, "if json_peek(r) != #char \"{\" return false;\nif !json_begin_object(r) return true;\n");
+
+    if count print(*builder, "seen: [%] bool;\n", count);
+
+    print(*builder, "first := true;\nwhile true {\nkey, status := json_object_next(r, *first);\nif status == .ERROR return true;\nif status == .END break;\n");
+
+    chain := false;
+
+    for leaf: plan.leaves {
+        if leaf.skip_deserializing continue;
+
+        print(*builder, "%if % ", ifx chain then "else " else "", key_match(leaf.key));
+        for alias: leaf.aliases print(*builder, "|| (%) ", key_match(alias));
+
+        print(*builder, "{\nseen[%] = true;\n", it_index);
+
+        wanted := ifx leaf.with.count then "" else first_byte_test(leaf.info, leaf.style);
+
+        if wanted.count print(*builder, "c := json_peek(r);\nif !(%) return false;\n", wanted);
+
+        print(*builder, "}\n");
+        chain = true;
+    }
+
+    unknown := ifx plan.deny_unknown then "return false;" else "if r.deny_unknown return false;";
+
+    if chain print(*builder, "else { % }\n", unknown);
+    else print(*builder, "%\n", unknown);
+
+    print(*builder, "if !json_skip_value(r) return true;\n}\n");
+
+    for leaf: plan.leaves {
+        if leaf.skip_deserializing || leaf.optional continue;
+
+        print(*builder, "if !seen[%] && !r.missing_default return false;\n", it_index);
+    }
+
+    print(*builder, "return true;\n");
+
+    return builder_to_string(*builder,, temp);
+}
+
+// What the first byte `c` of a value of this type has to be, or "" when more than one kind of
+// value can be read into it.
+first_byte_test :: (info: *Type_Info, style: Enum_Style) -> string {
+    NUMBER :: "c == #char \"-\" || (c >= #char \"0\" && c <= #char \"9\")";
+    STRING :: "c == #char \"\\\"\"";
+
+    if info.type == {
+        case .INTEGER; return NUMBER;
+        case .FLOAT; return NUMBER;
+        case .BOOL; return "c == #char \"t\" || c == #char \"f\"";
+        case .STRING; return STRING;
+        case .ARRAY; return "c == #char \"[\"";
+        case .ENUM;
+            flags := ((cast(*Type_Info_Enum) info).enum_type_flags & .FLAGS) != 0;
+
+            return ifx style.as_number || flags then NUMBER else STRING;
+        case; // Other members deliberately do nothing.
+    }
+
+    return "";
 }
 
 // ---- run time ----
@@ -637,6 +752,7 @@ json_decode_unit_tagged :: (r: *Json_Reader, tag_key: string) -> bool {
     if !json_begin_object(r) return false;
 
     first := true;
+    tagged := false;
 
     while true {
         name, status := json_object_next(r, *first);
@@ -644,7 +760,13 @@ json_decode_unit_tagged :: (r: *Json_Reader, tag_key: string) -> bool {
         if status == .ERROR return false;
         if status == .END return true;
 
-        if name != tag_key && r.deny_unknown {
+        if name == tag_key {
+            if !json_pass_tag(r, *tagged, name) return false;
+
+            continue;
+        }
+
+        if r.deny_unknown {
             json_unknown_field(r, name);
 
             return false;
@@ -656,44 +778,183 @@ json_decode_unit_tagged :: (r: *Json_Reader, tag_key: string) -> bool {
     return true;
 }
 
+// Skips the value of a tag the variant has already read, at the member `key`. A second one is a
+// repeated key, which only `duplicate_keys = .LAST` allows.
+json_pass_tag :: (r: *Json_Reader, seen: *bool, key: string) -> bool {
+    if seen.* && !r.duplicate_last {
+        json_duplicate_field(r, key);
+
+        return false;
+    }
+
+    seen.* = true;
+
+    return json_skip_value(r);
+}
+
 // Looks in the object at the reader for the member `key`, which must be a string, and returns it
-// (valid until the next read). The reader is left wherever the search ended: rewind it. `found` is
+// (valid until the next read): the first one, or with `duplicate_keys = .LAST` the last. The reader is left wherever the search ended: rewind it. `found` is
 // false when the object has no such member, and `ok` false after an error was recorded.
 json_find_tag :: (r: *Json_Reader, key: string) -> tag: string, found: bool, ok: bool {
     if !json_begin_object(r) return "", false, false;
 
     first := true;
+    last := "";
+    present := false;
 
     while true {
         name, status := json_object_next(r, *first);
 
         if status == .ERROR return "", false, false;
-        if status == .END return "", false, true;
+        if status == .END return last, present, true;
 
         if name == key {
             tag, ok := json_read_name(r);
 
-            return tag, ok, ok;
-        }
+            if !ok || !r.duplicate_last return tag, ok, ok;
 
-        if !json_skip_value(r) return "", false, false;
+            last = copy_string(tag,, temp);
+            present = true;
+        } else if !json_skip_value(r) {
+            return "", false, false;
+        }
     }
 
     return "", false, false;
 }
 
+// A value one set of untagged attempts was made on. The depth is for a tree that holds the same
+// arrays in two places.
+Json_Attempt_Place :: struct {
+    cases: *void; // one of the attempt procedures
+    pos: int;
+    cur: *Json_Value;
+    depth: int;
+}
+
+// What is known about an untagged variant there: the cases before `failed` do not match, and when
+// none does, `message` says why. A document reads the same every time, so neither is tried again:
+// without this each level of nested untagged variants would multiply the work of the level below.
+Json_Attempted :: struct {
+    keep: bool; // whether this place can be read again, and has a subtree worth not repeating
+    failed: int;
+    message: string;
+}
+
+attempt_hash :: (place: Json_Attempt_Place) -> u32 {
+    mixed := (cast(u64) place.pos) ^ (cast(u64) place.cur) ^ ((cast(u64) place.cases) << 20) ^ ((cast(u64) place.depth) << 48);
+
+    return cast,no_check(u32) ((mixed * 0x9e37_79b9_7f4a_7c15) >> 32);
+}
+
+attempt_same :: (a: Json_Attempt_Place, b: Json_Attempt_Place) -> bool {
+    return a.cases == b.cases && a.pos == b.pos && a.cur == b.cur && a.depth == b.depth;
+}
+
+// Only inside another attempt can the reader come back, and only an object or an array has
+// anything under it, so elsewhere nothing is stored.
+json_recall_attempts :: (r: *Json_Reader, cases: *void, mark: Json_Mark) -> Json_Attempted {
+    if !r.attempting return .{};
+
+    c := json_peek(r);
+
+    if c != #char "{" && c != #char "[" return .{};
+
+    found := table_find_pointer(*r.attempted, Json_Attempt_Place.{ cases, mark.pos, mark.cur, mark.depth });
+
+    if found return found.*;
+
+    return .{ keep = true };
+}
+
+json_remember_attempts :: (r: *Json_Reader, cases: *void, mark: Json_Mark, known: Json_Attempted, failed: int, message: string) {
+    if !known.keep return;
+
+    table_set(*r.attempted, Json_Attempt_Place.{ cases, mark.pos, mark.cur, mark.depth }, .{ true, failed, message });
+}
+
+// The most of one case's reason that goes into the message of a variant no case matched. A reason
+// can hold the reasons of nested variants, one per case, so all of each would double with depth.
+ATTEMPT_REASON_BYTES :: 256;
+
+// Reads past the value at the reader and comes back; false with the error recorded when the text
+// is not JSON or goes past a limit.
+json_check_value :: (r: *Json_Reader, mark: Json_Mark) -> bool {
+    if !json_skip_value(r) return false;
+
+    json_rewind(r, mark);
+
+    return true;
+}
+
+// Whether the value at the reader may decode as a T (see `generate_case_filter`). The reader is
+// left where it was.
+json_case_fits :: (r: *Json_Reader, mark: Json_Mark, $T: Type) -> bool {
+    fits := json_could_be(r, T);
+
+    if r.error.kind != .NONE {
+        r.error = .{};
+        fits = true;
+    }
+
+    json_rewind(r, mark);
+
+    return fits;
+}
+
+json_could_be :: (r: *Json_Reader, $T: Type) -> bool {
+    #insert -> string {
+        return generate_case_filter(T);
+    };
+}
+
+// The reasons of the cases, in the order the variant declares them.
+json_join_reasons :: (reasons: [] string) -> string {
+    builder: String_Builder;
+    builder.allocator = temp;
+
+    for reasons {
+        if !it.count continue;
+
+        if builder_string_length(*builder) > 0 append(*builder, "; ");
+
+        append(*builder, it);
+    }
+
+    return builder_to_string(*builder,, temp);
+}
+
 // An attempt at one case of an untagged variant failed: note why in `why`, forget the error and
-// go back to where the attempt began.
-json_note_attempt :: (r: *Json_Reader, why: *String_Builder, name: string, mark: Json_Mark) {
-    error := finish_error(r);
+// go back to where the attempt began. False, keeping the error and its place, when the fault is
+// the document's (not JSON, or past a limit): every case would have to read the same text.
+json_note_attempt :: (r: *Json_Reader, why: *string, name: string, mark: Json_Mark) -> bool {
+    if r.error.kind == .SYNTAX || r.error.kind == .LIMIT return false;
 
-    if why.initialized && builder_string_length(why) > 0 append(why, "; ");
+    message := r.error.message;
+    path := render_path(r);
 
-    print(why, "`%`: %", name, error.message);
-    if error.path.count print(why, " (at %)", error.path);
+    builder: String_Builder;
+    builder.allocator = temp;
+
+    if message.count > ATTEMPT_REASON_BYTES {
+        cut := ATTEMPT_REASON_BYTES;
+
+        // Not inside a character.
+        while cut && (message[cut] & 0xc0) == 0x80 cut -= 1;
+
+        print(*builder, "`%`: %...", name, slice(message, 0, cut));
+    } else {
+        print(*builder, "`%`: %", name, message);
+    }
+
+    if path.count print(*builder, " (at %)", path);
+
+    why.* = builder_to_string(*builder,, temp);
 
     r.error = .{};
     json_rewind(r, mark);
+
+    return true;
 }
 
 // Whether two variants of the same type hold the same bytes.

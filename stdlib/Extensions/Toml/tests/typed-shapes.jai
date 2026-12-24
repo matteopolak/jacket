@@ -19,6 +19,10 @@ Shapes :: struct {
     items: [] Item; @toml(default)
 }
 
+Defaults :: struct {
+    items: [] Item = Item.[.{ name = "default" }, .{ name = "other" }]; @toml(default)
+}
+
 Stats :: struct {
     live: int;
 }
@@ -84,6 +88,16 @@ main :: () {
     check("[[items]]\nname = 'a'\n[[items.points]]\nx = 1\n[[items.points]]\nx = 'z'\n", .TYPE, "$[\"items\"][0][\"points\"][1][\"x\"]");
     check("items = [{ name = 'a', points = [{ x = 1 }] }]\n", .NONE);
     check("[items]\nname = 'a'\n", .TYPE);
+
+    // What a `[[x]]` header starts takes the place of the default, as an assigned array does.
+    for string.["[[items]]\nname = 'a'\n", "items = [{ name = 'a' }]\n"] {
+        given, given_error := from_toml(Defaults, it);
+
+        assert(given_error.kind == .NONE, given_error.message);
+        assert(given.items.count == 1 && given.items[0].name == "a", tprint("% gave % items", it, given.items.count));
+        free_toml(*given);
+    }
+
     print("ok\n");
 }
 

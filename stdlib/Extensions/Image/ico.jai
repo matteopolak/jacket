@@ -79,9 +79,27 @@ ico_decode :: (data: [] u8, entry: s64) -> image: Image, ok: bool, error: string
 
     first_error: string;
 
+    // Entries may name the same bytes. Those of a sound file add up to less than the file, so an entry
+    // that would take the bytes read for nothing past that is left out, as is one that failed already.
+    left := data.count;
+    failed: Table(u64, bool);
+
+    defer table_reset(*failed);
+
     for key: keys {
-        image, ok, message := ico_decode_entry(data, 65535 - (key & 0xffff));
+        index := 65535 - (key & 0xffff);
+        length := ico_dword(data, 6 + index * 16 + 8);
+        offset := ico_dword(data, 6 + index * 16 + 12);
+        place := ((cast(u64) length) << 32) | cast(u64) offset;
+        known, _ := table_find(*failed, place);
+
+        if known || (length > left && first_error.count) continue;
+
+        image, ok, message := ico_decode_entry(data, index);
         if ok return image, true, "";
+
+        table_add(*failed, place, true);
+        if offset <= data.count && length <= data.count - offset left -= length;
 
         if first_error.count == 0 first_error = message;
     }
@@ -91,6 +109,7 @@ ico_decode :: (data: [] u8, entry: s64) -> image: Image, ok: bool, error: string
 
 #scope_file
 Sort :: #import "Sort";
+#import "Hash_Table";
 
 ico_decode_entry :: (data: [] u8, chosen: s64) -> image: Image, ok: bool, error: string {
     at := 6 + chosen * 16;
@@ -147,8 +166,10 @@ scale_channel :: (pixel: u32, channel: Channel) -> u8 {
 }
 
 dib_decode :: (payload: [] u8) -> image: Image, ok: bool, error: string {
+    if payload.count < 40 return .{}, false, "unsupported ICO DIB header";
+
     header := ico_dword(payload, 0);
-    if payload.count < 40 || (header != 40 && header != 52 && header != 56 && header != 108 && header != 124) {
+    if (header != 40 && header != 52 && header != 56 && header != 108 && header != 124) {
         return .{}, false, "unsupported ICO DIB header";
     }
 
@@ -176,7 +197,10 @@ dib_decode :: (payload: [] u8) -> image: Image, ok: bool, error: string {
         masks: [4] u32;
 
         if compression == 3 {
-            if payload.count < 52 return .{}, false, "truncated ICO DIB header";
+            // A header of 56 bytes or more holds a fourth mask, for alpha, after the three colours'.
+            masks_end := ifx header >= 56 then 56 else 52;
+
+            if payload.count < masks_end return .{}, false, "truncated ICO DIB header";
 
             for i: 0..2 masks[i] = cast(u32) ico_dword(payload, 40 + 4 * i);
             if header >= 56 masks[3] = cast(u32) ico_dword(payload, 52);

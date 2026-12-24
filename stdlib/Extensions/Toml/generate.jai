@@ -87,7 +87,8 @@ Table_Shape :: enum u8 {
 }
 
 // How a field takes part in table headers: structs, pointers to structs, and arrays of structs.
-// Reading also lets `[[x]]` headers fill an array of `Toml_Value`; writing keeps those inline.
+// Reading also lets headers reach a `*Toml_Value` and fill an array of `Toml_Value`; writing keeps
+// those inline.
 table_shape :: (info: *Type_Info, reading := false) -> Table_Shape {
     if is_value(info) return .VALUE;
     if is_table_struct(info) return .STRUCT;
@@ -96,7 +97,7 @@ table_shape :: (info: *Type_Info, reading := false) -> Table_Shape {
     if info.type == .POINTER {
         pointee := (cast(*Type_Info_Pointer) info).pointer_to;
 
-        if is_table_struct(pointee) && !is_value(pointee) return .POINTER;
+        if is_table_struct(pointee) && (reading || !is_value(pointee)) return .POINTER;
     }
 
     if info.type == .ARRAY {
@@ -218,6 +219,9 @@ toml_finish_leaf :: (plan: *Plan, leaf: *Leaf, member: *Type_Info_Struct_Member,
         ok = false;
     }
 
+    // A pointer is an optional value: the writer omits a null one.
+    if member.type.type == .POINTER leaf.optional = true;
+
     return ok;
 }
 
@@ -292,6 +296,12 @@ emit_read :: (g: *Gen, target: string, info: *Type_Info, leaf: *Leaf) {
         case .FLOAT;
             if info.runtime_size != 4 && info.runtime_size != 8 {
                 fail(g, "only float32 and float64 are supported");
+
+                return;
+            }
+
+            if info.runtime_size == 4 {
+                print(out, "if !toml_read_float32(r, %, %) return false;\n", address_of(target), message);
 
                 return;
             }
@@ -458,6 +468,12 @@ emit_step :: (g: *Gen, place: string, leaf: *Leaf) {
             shape_info = (cast(*Type_Info_Pointer) leaf.info).pointer_to;
         }
 
+        if is_value(shape_info) {
+            print(out, "return toml_value_header(r, %, decl, step, keys, index, op, nav);\n", address_of(table));
+
+            return;
+        }
+
         print(out, "if step == .FINAL_ARRAY return toml_fail(r, .TYPE, \"key is not an array of tables\", r.statement_at);\nif !decl.child decl.child = toml_new_frame();\nif step == .FINAL_TABLE return true;\nreturn toml_descend(r, %, decl.child, keys, index + 1, op, nav%);\n", address_of(table), notes_arg(leaf, shape_info));
 
         return;
@@ -477,6 +493,10 @@ emit_step :: (g: *Gen, place: string, leaf: *Leaf) {
     }
 
     print(out, "if step == .FINAL_ARRAY {\nif decl.child {\nif %.count {\nelement_mark := toml_path_index(r, %.count - 1);\nif !toml_finish(r, *%[%.count - 1], decl.child, decl.span.start) return false;\nr.path.count = element_mark;\n}\ntoml_free_frame(decl.child);\n}\n", place, place, place, place);
+    // The first header starts the array: what the field held before is a default, and not the declaration's to grow.
+    if shape == .VIEW print(out, "if !decl.child % = .{};\n", place);
+    else print(out, "if !decl.child %.count = 0;\n", place);
+
     print(out, "decl.child = toml_new_frame();\n");
 
     if shape == .VIEW {
@@ -672,7 +692,13 @@ emit_free :: (g: *Gen, target: string, info: *Type_Info, default: string) {
 
 emit_free_struct :: (g: *Gen, out: *String_Builder, target: string, info: *Type_Info, default: string) {
     if is_value(info) {
-        print(out, "toml_free_tree(%);\n", address_of(target));
+        if default.count {
+            // A declared tree is its literals: only one that was replaced is released.
+            print(out, "if %.text.data != (%).text.data || %.items.data != (%).items.data || %.members.data != (%).members.data || %.temporal.fraction.data != (%).temporal.fraction.data toml_free_tree(%);\n", target, default, target, default, target, default, target, default, address_of(target));
+            print(out, "% = %;\n", target, default);
+        } else {
+            print(out, "toml_free_tree(%);\n", address_of(target));
+        }
     } else if is_hash_table(info) {
         emit_free_table(g, out, target, info, emit_free_struct);
     } else {

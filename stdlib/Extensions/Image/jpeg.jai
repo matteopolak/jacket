@@ -270,13 +270,9 @@ jpeg_resolve_height :: (data: *u8, end: s64, at: s64, declared: s32) -> height: 
     bytes := string.{ end, data };
 
     while at < end {
-        if entropy {
-            at = Byte_Search.find(bytes, 0xFF, at);
-            if at < 0 break;
-        }
-
-        if at >= end break;
-        if data[at] != 0xFF return 0, -1, "bad JPEG marker framing";
+        // Bytes between a segment and the next marker are skipped, as the decoder does.
+        at = Byte_Search.find(bytes, 0xFF, at);
+        if at < 0 break;
         while at < end && data[at] == 0xFF at += 1;
         if at >= end break;
 

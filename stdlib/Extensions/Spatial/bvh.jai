@@ -26,16 +26,27 @@
 // assert(bvh.items.count == 3);
 // ```
 build :: (bvh: *$B/Bvh, items: [] Bvh_Item(B.N, B.T, B.Handle), options: Bvh_Options = .{}, allocator: Allocator = context.allocator) {
+    // `items` may be a view of the tree's own items, which freeing the tree would take with it.
+    source := items;
+    copy: [] Bvh_Item(B.N, B.T, B.Handle);
+
+    defer array_free(copy);
+
+    if items.data >= bvh.items.data && items.data < bvh.items.data + bvh.items.allocated {
+        copy = array_copy(items);
+        source = copy;
+    }
+
     if bvh.allocator.proc free(bvh);
 
     bvh.* = .{};
     bvh.allocator = allocator;
     push_allocator(allocator);
 
-    array_reserve(*bvh.items, items.count);
-    array_reserve(*bvh.leaves, items.count);
+    array_reserve(*bvh.items, source.count);
+    array_reserve(*bvh.leaves, source.count);
 
-    for items {
+    for source {
         slot, added := Hash_Map.entry(*bvh.slots, it.handle);
 
         assert(added, "Spatial: build needs unique handles");
@@ -177,13 +188,15 @@ insert :: (bvh: *$B/Bvh, handle: B.Handle, box: Aabb(B.N, B.T)) -> bool {
     if !added return false;
 
     index := bvh.items.count;
+    // `box` may be a box of this tree, which adding to the lists below can move.
+    own_box := box;
 
     slot.* = index;
-    array_add(*bvh.items, .{ handle, box });
+    array_add(*bvh.items, .{ handle, own_box });
 
     leaf := alloc_node(bvh);
 
-    bvh.nodes[leaf].box = box;
+    bvh.nodes[leaf].box = own_box;
     bvh.nodes[leaf].item = cast(s32) index;
     array_add(*bvh.leaves, leaf);
     insert_leaf(bvh, leaf);
@@ -414,7 +427,8 @@ query_frustum :: (bvh: *$B/Bvh, frustum: $F/Frustum_Of, results: *[..] B.Handle)
         }
 
         if node.left < 0 {
-            array_add(results, bvh.items[node.item].handle);
+            // A node inside the volume is not classified, so an empty box is turned away here.
+            if !is_empty(node.box) array_add(results, bvh.items[node.item].handle);
         } else {
             stack[top] = node.right;
             inside[top] = wholly;
@@ -535,7 +549,8 @@ visit_boxes :: (bvh: *$B/Bvh, callback: (box: Aabb(B.N, B.T), leaf: bool, data: 
 // the handle and box are there. A leaf holds at most `leaf_size` items, since every subtree of
 // that many items or fewer becomes one leaf: 1, the default, is the tree as it is, and larger
 // sizes give a smaller tree whose leaves are scanned. Editing the tree changes its item order,
-// so export again after edits. The boxes are `float32` in any `T`.
+// so export again after edits. The boxes are `float32` in any `T`: a `float64` bound that `float32`
+// cannot hold is rounded outward, so each node still holds its items.
 //
 // ```jai
 // #import "Extensions/Geometry";
@@ -605,8 +620,8 @@ export_gpu :: (bvh: *$B/Bvh, nodes: *[..] Bvh_Gpu_Node, indices: *[..] u32, leaf
         out: Bvh_Gpu_Node;
 
         for axis: 0..B.N - 1 {
-            out.min[axis] = cast(float32) node.box.min.e[axis];
-            out.max[axis] = cast(float32) node.box.max.e[axis];
+            out.min[axis] = float32_at_most(node.box.min.e[axis]);
+            out.max[axis] = -float32_at_most(-node.box.max.e[axis]);
         }
 
         if sizes[work.node] <= leaf_size {
@@ -1094,4 +1109,24 @@ search_ray :: (bvh: *$B/Bvh, ray: Ray(B.N, B.T), callback: (B.Handle, Ray(B.N, B
     }
 
     return best_handle, ifx found then best else cast(B.T) 0, found;
+}
+
+#scope_file
+
+// The largest `float32` not above `x`.
+float32_at_most :: (x: $T) -> float32 {
+    result := cast,no_check(float32) x;
+
+    #if T == float64 {
+        if cast(float64) result > x {
+            // One step toward negative infinity; the steps go the other way below zero.
+            bits := cast(*u32) *result;
+
+            if result > 0 bits.* -= 1;
+            else if result < 0 bits.* += 1;
+            else bits.* = 0x8000_0001;
+        }
+    }
+
+    return result;
 }

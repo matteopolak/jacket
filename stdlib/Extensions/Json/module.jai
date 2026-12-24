@@ -16,7 +16,7 @@
 // text := to_json(ada); // pretty: to_json(ada, pretty = true)
 // user, error := from_json(User, text); // error.kind == .NONE on success
 // value, value_error := from_json(Json_Value, text); // when the shape is unknown
-// free_json(*user); // also for a Json_Value and a Json_Error
+// free_json(*user); // also for a Json_Value; a Json_Error owns nothing
 // ```
 //
 // Credits: the attribute names and the encoding rules are modelled on serde and serde_json
@@ -191,7 +191,7 @@ Json_Index_Stats :: struct {
     reparsed: int; // texts that failed with an index and were parsed again to get the error
 }
 
-// How many documents were indexed and how many were not.
+// How many documents were indexed and how many were not. Texts parsed at compile time are not counted.
 index_stats :: () -> Json_Index_Stats {
     return index_counters;
 }
@@ -280,6 +280,9 @@ error_text :: (error: Json_Error) -> string {
 //
 // - pretty: indents with two spaces and puts members on their own lines.
 //
+// A pointer, view or table that leads back to a value being written is written as `null`, and an error is logged.
+// A value reached twice without such a way back is written twice.
+//
 // ```jai
 // Point :: struct {
 //     x: int;
@@ -314,7 +317,8 @@ write_json :: (builder: *String_Builder, value: $T, pretty := false) {
 
 // Where a document comes from when it is not in memory yet: `fill` puts the next piece of text in
 // `buffer` and returns how many bytes it wrote (0 at the end), and a non-empty string when the
-// source failed (what went wrong). `data` is handed to it as it is. Json does not know what the
+// source failed (what went wrong). A count below zero or past the end of `buffer` is a failed
+// source too. `data` is handed to it as it is. Json does not know what the
 // pieces come from; `Io.read_json` makes one from an `Io.Reader`.
 //
 // ```jai,no_run
@@ -393,10 +397,15 @@ from_json :: ($T: Type, source: Json_Source, options := Json_Options.{}) -> T, J
     while true {
         if text.count == text.allocated array_reserve(*text, max(4096, text.count * 2));
 
-        count, failure := source.fill(source.data, .{ text.allocated - text.count, text.data + text.count });
+        target: [] u8 = .{ text.allocated - text.count, text.data + text.count };
+        count, failure := source.fill(source.data, target);
 
         if failure.count {
             return empty, Json_Error.{ kind = .READ, message = copy_string(failure,, temp), line = 1, column = 1 };
+        }
+
+        if count < 0 || count > target.count {
+            return empty, Json_Error.{ kind = .READ, message = "the source returned an invalid count", line = 1, column = 1 };
         }
 
         if count == 0 break;
@@ -450,7 +459,7 @@ from_json :: ($T: Type, text: string, options := Json_Options.{}) -> T, Json_Err
         sparse_before := index_counters.sparse;
         indexed := build_index(text, *index);
 
-        if !indexed && index_counters.sparse == sparse_before index_counters.unindexable += 1;
+        if !indexed && index_counters.sparse == sparse_before count_text(*index_counters.unindexable);
 
         if indexed {
             r: Json_Reader;
@@ -464,13 +473,13 @@ from_json :: ($T: Type, text: string, options := Json_Options.{}) -> T, Json_Err
             result: T;
 
             if decode_document(*r, *result) {
-                index_counters.parsed += 1;
+                count_text(*index_counters.parsed);
 
                 return result, .{};
             }
 
             // The scalar pass below reports the error again; this one's message is not kept.
-            index_counters.reparsed += 1;
+            count_text(*index_counters.reparsed);
         }
     }
 
@@ -658,6 +667,12 @@ json_decode_tagged :: (r: *Json_Reader, out: *$T, $tag_key: string) -> bool {
     #insert -> string {
         return generate_decoder(T, tag_key);
     };
+}
+
+// Adds one to a member of `index_counters`. A `#run` leaves them alone: a variable it changes makes
+// every later `#run` of the build run again instead of being answered from the module cache.
+count_text :: inline (counter: *int) {
+    if !#compile_time counter.* += 1;
 }
 
 free_json_fields :: (value: *$T, defaults: *T) {

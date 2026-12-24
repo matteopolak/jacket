@@ -67,3 +67,27 @@ a_new_euler_is_the_identity :: () {
     expect(from_euler(Quat, .YXZ, 0, 0, 0) == Quat.IDENTITY, "zero angles");
     expect(from_euler(Mat4, .ZYX, 0, 0, 0) == Mat4.IDENTITY, "zero angles matrix");
 } @test
+
+// Close to gimbal lock the three angles still build the rotation they were read from, to the
+// accuracy of the element type, and within rounding of it the third angle is zero.
+euler_angles_near_gimbal_lock :: ($T: Type, epsilon: T) {
+    M :: Mat(3, T);
+
+    for order: ORDERS {
+        for offset: float64.[0.1, 0.003, 0.0014, 0.001, 0.0001, 0.000001, 0] {
+            for side: float64.[1, -1] {
+                middle := cast(T) (side * (DHALF_PI - offset));
+                m := from_euler(M, order, cast(T) 0.5, middle, cast(T) 0.7);
+                a, b, c := to_euler(m, order);
+
+                expect(approx_equal(m, from_euler(M, order, a, b, c), epsilon), tprint("% at % from the pole: (%, %, %)", order, offset, a, b, c));
+                if offset == 0 expect(c == 0, tprint("% at the pole has third angle %", order, c));
+            }
+        }
+    }
+}
+
+angles_near_gimbal_lock :: () {
+    euler_angles_near_gimbal_lock(float32, 2.0e-6);
+    euler_angles_near_gimbal_lock(float64, 1.0e-14);
+} @test

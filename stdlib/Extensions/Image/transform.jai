@@ -15,7 +15,7 @@
 // ```
 resize :: (image: Image, width: s32, height: s32, filter := Resize_Filter.BILINEAR) -> Image {
     if !image_is_valid(image) || width <= 0 || height <= 0 return .{};
-    if cast(s64) width * height * bytes_per_pixel(image.format) > 0x7fffffff * 8 return .{};
+    if cast(s64) width * height > 0x7fffffff * 8 / bytes_per_pixel(image.format) return .{};
 
     if filter == .NEAREST return resize_nearest(image, width, height);
 
@@ -335,22 +335,19 @@ make_taps :: (source: s32, target: s32, filter: Resize_Filter) -> Taps {
             taps.first[o] = cast(s32) i0;
             taps.count[o] = cast(s32) (i1 - i0 + 1);
 
-            total := 0;
-            heaviest := 0;
-            begin := list.count;
+            // Each weight is the difference of two rounded running totals, so rounding errors do not
+            // collect in one sample and the weights add up to one at any ratio.
+            total: s32;
 
             for i: i0..i1 {
-                left := max(cast(float64) i, lo);
                 right := min(cast(float64) i + 1, hi);
-                w := cast(s32) (max(right - left, 0.0) / scale * WEIGHT_ONE + 0.5);
+                reached := cast(s32) (max(right - lo, 0.0) / scale * WEIGHT_ONE + 0.5);
 
-                array_add(*list, w);
-                total += w;
-                if w > list[begin + heaviest] heaviest = list.count - 1 - begin;
+                if i == i1 reached = WEIGHT_ONE;
+
+                array_add(*list, reached - total);
+                total = reached;
             }
-
-            // Make the weights sum to exactly one.
-            list[begin + heaviest] += cast(s32) (WEIGHT_ONE - total);
         }
     }
 

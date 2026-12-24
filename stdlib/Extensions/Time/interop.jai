@@ -81,7 +81,7 @@ date_time_to_calendar :: (value: Date_Time) -> Basic.Calendar_Time, Time_Error {
 // T :: #import "Extensions/Time";
 //
 // Event :: struct {
-//     day: Date; @json(with=time_json)
+//     day: T.Date; @json(with=time_json)
 //     time_json_encode :: T.time_json_encode;
 //     time_json_decode :: T.time_json_decode;
 // }
@@ -118,7 +118,7 @@ time_json_encode :: (writer: *Json_Writer, value: *$T/ .[Date, Time_Of_Day, Date
 // T :: #import "Extensions/Time";
 //
 // Event :: struct {
-//     day: Date; @json(with=time_json)
+//     day: T.Date; @json(with=time_json)
 //     time_json_encode :: T.time_json_encode;
 //     time_json_decode :: T.time_json_decode;
 // }

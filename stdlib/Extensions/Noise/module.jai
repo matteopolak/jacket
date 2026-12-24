@@ -17,7 +17,8 @@
 //   bubbles or pits, `f2 - f1` like cracks, scales or stone walls, and `id` gives each cell a
 //   stable random number.
 //
-// The first three return a number in [-1, 1]. [Cellular] results are distances in cell units.
+// The first three return a number in [-1, 1], except that gradient noise in 3D and 4D is not clamped
+// and reaches about 1.04 in magnitude at rare points. [Cellular] results are distances in cell units.
 //
 // ## Layers and warping
 //
@@ -82,7 +83,7 @@
 //   octave finer than a pixel only adds aliasing.
 // - Layers are normalized: [fbm], [ridged] and [turbulence] divide by the total weight, so adding
 //   octaves does not make the result larger. `fbm` is in [-1, 1], `ridged` and `turbulence` in
-//   [0, 1].
+//   [0, 1]; with 3D or 4D gradient noise, `fbm` and `turbulence` can pass those ends by up to 0.04.
 // - Precision: points are `float32`. Far from the origin (beyond a few thousand cells) the spacing
 //   between samples gets coarse, and coordinates past 1e9 are clamped. Sample around a nearby
 //   origin for large worlds.

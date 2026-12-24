@@ -2,7 +2,8 @@
 // the coordinates of other noise.
 
 // Which basic noise [fbm], [ridged], [turbulence] and [warp] layer. `GRADIENT` is [gradient_noise],
-// `SIMPLEX` is [simplex_noise] and `VALUE` is [value_noise]. All three give values in [-1, 1].
+// `SIMPLEX` is [simplex_noise] and `VALUE` is [value_noise]. All three give values in [-1, 1], but
+// for the rare points where 3D and 4D [gradient_noise] reach about 1.04 in magnitude.
 Noise_Kind :: enum u8 {
     GRADIENT;
     SIMPLEX;
@@ -32,7 +33,7 @@ Fractal :: struct {
 // ---- Sampling ----
 
 // One evaluation of the chosen basic noise at a 2D, 3D or 4D point: the same as calling
-// [gradient_noise], [simplex_noise] or [value_noise] directly. Range [-1, 1].
+// [gradient_noise], [simplex_noise] or [value_noise] directly, with its range.
 //
 // ```jai
 // #import "Extensions/Linear";
@@ -50,8 +51,8 @@ sample_noise :: (n: *Noise, p: $V/Vec, kind := Noise_Kind.GRADIENT) -> float32 #
 
 // Fractal Brownian motion: the sum of `fractal.octaves` layers of noise, each sampled at
 // `lacunarity` times the frequency of the one before and weighted `gain` times as much. The result
-// is divided by the total weight, so it stays in [-1, 1] however many octaves you use. Use it for
-// terrain heights, clouds and any natural-looking variation.
+// is divided by the total weight, so it keeps the range of the basic noise however many octaves you
+// use. Use it for terrain heights, clouds and any natural-looking variation.
 //
 // ```jai
 // #import "Extensions/Linear";
@@ -84,8 +85,8 @@ ridged :: (n: *Noise, p: $V/Vec, fractal := Fractal.{}, kind := Noise_Kind.GRADI
 }
 
 // Turbulence: the sum of the absolute values of the octaves, which turns every zero crossing into
-// a crease. It looks like billowing smoke or marble veins. The result is in [0, 1]; subtract 0.5
-// to center it.
+// a crease. It looks like billowing smoke or marble veins. The result is in [0, 1] (up to about 1.04
+// with 3D or 4D gradient noise); subtract 0.5 to center it.
 //
 // ```jai
 // #import "Extensions/Linear";
@@ -132,7 +133,7 @@ ridged_tiled :: (n: *Noise, p: $V/Vec, period: Vec(V.N, s32), fractal := Fractal
     return layered_tiled(n, p, period, fractal, kind, .RIDGED);
 }
 
-// A repeating [turbulence]; the same rules as [fbm_tiled]. The result is in [0, 1].
+// A repeating [turbulence]; the same rules as [fbm_tiled]. The range is that of [turbulence].
 //
 // ```jai
 // #import "Extensions/Linear";
@@ -152,7 +153,8 @@ turbulence_tiled :: (n: *Noise, p: $V/Vec, period: Vec(V.N, s32), fractal := Fra
 // Moves `p` by an amount that is itself noise: each coordinate is shifted by `strength` times an
 // [fbm] sample taken at its own unrelated place in the noise. Feed the result to another noise
 // call to bend straight features into swirls and rivers. The shift of each coordinate is in
-// [-strength, strength], so the warped point is never farther than `strength` from `p` along any axis.
+// [-strength, strength], so the warped point is never farther than `strength` from `p` along any axis
+// (4% farther at rare points with 3D or 4D gradient noise).
 // `fractal` and `kind` choose the noise that moves the point; two octaves are enough.
 //
 // ```jai

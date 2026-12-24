@@ -63,11 +63,12 @@ generate_csv :: (T: Type, mode: Csv_Generation) -> string {
             print(*out, "array_add(*r.columns, member_column(*r.core, %, %));\n", key, order);
         } else if mode == .FREE_BORROWED {
             // Strings may be slices of the input, which the row does not own; a copy made for a cell
-            // with doubled quotes (or an empty one at the end) is the row's, and so is a pointer.
+            // with doubled quotes (or an empty one at the end) is the row's, and so is a pointer. An empty cell
+            // leaves a pointer null, which is not its default when the member has one.
             if member.type.type == .STRING {
                 print(*out, "if value.%.data != defaults.%.data && !slice_of_input(reader, value.%) free_cell(*value.%);\n", member.name, member.name, member.name, member.name);
             } else if member.type.type == .POINTER {
-                if leaf.type == .STRING print(*out, "if value.% != defaults.% && !slice_of_input(reader, value.%.*) free_cell(value.%);\n", member.name, member.name, member.name, member.name);
+                if leaf.type == .STRING print(*out, "if value.% && value.% != defaults.% && !slice_of_input(reader, value.%.*) free_cell(value.%);\n", member.name, member.name, member.name, member.name, member.name);
 
                 print(*out, "if value.% != defaults.% free_pointer(*value.%);\n", member.name, member.name, member.name);
             }

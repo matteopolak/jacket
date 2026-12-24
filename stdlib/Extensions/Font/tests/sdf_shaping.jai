@@ -19,6 +19,20 @@ a_synthetic_run_has_one_cluster_per_character :: () {
     expect_equal(run.glyphs.count, 0); // a synthetic font draws nothing
 } @test
 
+// As in point-sized text, a tab is as wide as four spaces and draws nothing.
+a_tab_is_four_spaces_wide :: () {
+    text: Text_System;
+
+    defer free(*text);
+    add_synthetic_font(*text);
+
+    run := shaped_sdf_run(*text, "a\tb", .[.{ 0, .SANS }]);
+
+    require(run.clusters.count == 3);
+    expect_near(run.clusters[1].width, 2.4, 0.0001);
+    expect_near(run.clusters[2].x, 3.0, 0.0001);
+} @test
+
 the_same_string_and_fonts_give_the_cached_run :: () {
     text: Text_System;
 

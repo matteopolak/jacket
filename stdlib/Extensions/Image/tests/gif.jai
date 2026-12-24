@@ -8,7 +8,7 @@ Env_Output :: #import "Extensions/System";
 Env_Output_File :: #import "File";
 CT :: #import "Extensions/Testing";
 
-#insert #run Env_Output_File.read_entire_file(Env_Output.output_path("image-conformance/gif_cases.jai"));
+#insert #run,host Env_Output_File.read_entire_file(Env_Output.output_path("image-conformance/gif_cases.jai"));
 
 find_case :: (name: string) -> string {
     for GIF_CASES if it.name == name return it.gif;

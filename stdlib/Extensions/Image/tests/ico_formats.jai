@@ -8,7 +8,7 @@ Env_Output :: #import "Extensions/System";
 Env_Output_File :: #import "File";
 CT :: #import "Extensions/Testing";
 
-#insert #run Env_Output_File.read_entire_file(Env_Output.output_path("image-conformance/ico_cases.jai"));
+#insert #run,host Env_Output_File.read_entire_file(Env_Output.output_path("image-conformance/ico_cases.jai"));
 
 main :: () {
     for case: ICO_CASES {
@@ -50,6 +50,38 @@ main :: () {
 
         free(*image);
     }
+
+    // A 56-byte header cut after the three colour masks, before the alpha mask it promises.
+    cut: [..] u8;
+
+    put :: (a: *[..] u8, v: s64, n: int) {
+        for 0..n - 1 array_add(a, cast,trunc(u8) (v >> (8 * it)));
+    }
+
+    put(*cut, 0, 2);
+    put(*cut, 1, 2);
+    put(*cut, 1, 2);
+    put(*cut, 0x0000_0101, 4);
+    put(*cut, 1, 2);
+    put(*cut, 32, 2);
+    put(*cut, 52, 4);
+    put(*cut, 22, 4);
+    put(*cut, 56, 4);
+    put(*cut, 1, 4);
+    put(*cut, 2, 4);
+    put(*cut, 1, 2);
+    put(*cut, 32, 2);
+    put(*cut, 3, 4);
+
+    for 0..4 put(*cut, 0, 4);
+
+    put(*cut, 0x00ff_0000, 4);
+    put(*cut, 0x0000_ff00, 4);
+    put(*cut, 0x0000_00ff, 4);
+    _, cut_failure := decode_ico(cut);
+
+    check(cut_failure.kind != .NONE, "a DIB header cut before its alpha mask is an error");
+    array_free(cut);
 
     finish();
 }

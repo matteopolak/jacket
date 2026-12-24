@@ -1,6 +1,7 @@
 #import "Basic";
 #import "File";
 #import "Math";
+#import "File_Utilities";
 #import "Extensions/Testing";
 Audio :: #import "Extensions/Audio";
 
@@ -106,6 +107,30 @@ vorbis_file_seek_preserves_stereo :: () {
     expect(energy > 0);
 } @test @skip_on(.WASM)
 
+vorbis_opens_a_name_outside_ascii_past_260_characters :: (t: *Test) {
+    folder := temp_dir(t);
+
+    for 1..8 {
+        folder = tprint("%/a-folder-with-a-rather-long-name", folder);
+        require(make_directory_if_it_does_not_exist(folder));
+    }
+
+    path := tprint("%/ton élan 音.ogg", folder);
+    bytes, read := read_entire_file(tprint("%../../../Sound_Player/tests/fixtures/tone.ogg", #filepath));
+
+    defer free(bytes);
+
+    require(read && write_entire_file(path, bytes) && path.count > 260);
+    r: Audio.Reader;
+
+    require(Audio.open(*r, path));
+    defer Audio.close(*r);
+    expect_equal(r.frames, 4416);
+    output: [512] s16;
+
+    expect_equal(Audio.read(*r, output), 256);
+} @test @skip_on(.WASM)
+
 integer_pcm_widths_preserve_stereo :: (t: *Test) {
     for width: s64.[1, 2, 3, 4] {
         path := tprint("%/pcm%.wav", temp_dir(t), width);
@@ -165,4 +190,53 @@ ima_rejects_an_invalid_step_index :: (t: *Test) {
     output: [4] s16;
 
     expect_equal(Audio.read(*r, output), -1);
+} @test
+
+written_wav_reads_back :: (t: *Test) {
+    path := tprint("%/out.wav", temp_dir(t));
+    samples := s16.[0, 1, -1, 32767, -32768, 1000];
+
+    for channels: 1..2 {
+        require(Audio.write_wav(path, samples, 22050, channels));
+        r: Audio.Reader;
+
+        require(Audio.open(*r, path));
+        defer Audio.close(*r);
+        expect_equal(r.rate, 22050);
+        expect_equal(r.channels, channels);
+        expect_equal(r.frames, samples.count / channels);
+        output: [6] s16;
+
+        expect_equal(Audio.read(*r, output), samples.count / channels);
+        for output expect_equal(it, samples[it_index]);
+    }
+} @test
+
+write_wav_refuses_what_could_not_be_read :: (t: *Test) {
+    path := tprint("%/no.wav", temp_dir(t));
+    samples := s16.[1, 2, 3];
+
+    expect(!Audio.write_wav(path, samples, 22050, 2)); // half a frame
+    expect(!Audio.write_wav(path, samples, 0));
+    expect(!Audio.write_wav(path, samples, 22050, 3));
+    expect(!file_exists(path));
+} @test
+
+// What `write_wav` writes, `open` reads, samples or none.
+a_wav_with_no_samples_opens :: (t: *Test) {
+    path := tprint("%/empty.wav", temp_dir(t));
+    none: [] s16;
+
+    require(Audio.write_wav(path, none, 8000));
+
+    reader: Audio.Reader;
+
+    require(Audio.open(*reader, path));
+    defer Audio.close(*reader);
+
+    expect_equal(reader.frames, 0);
+
+    samples: [8] s16;
+
+    expect_equal(Audio.read(*reader, samples), 0);
 } @test

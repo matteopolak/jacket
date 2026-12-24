@@ -174,6 +174,10 @@ main :: () {
     // Invalid requests.
     check(resize(image, 0, 4).pixels.count == 0, "resize to zero width");
     check(resize(image, 4, -1).pixels.count == 0, "resize to negative height");
+    largest: s32 = 0x7fff_ffff;
+
+    check(make_image(largest, largest, .RGBA8).pixels.count == 0, "image with more bytes than an s64 counts");
+    check(resize(image, largest, largest, .NEAREST).pixels.count == 0, "resize to more bytes than an s64 counts");
     check(resize(Image.{}, 4, 4).pixels.count == 0, "resize of an empty image");
     check(rotate_90(Image.{}).pixels.count == 0, "rotate of an empty image");
     empty := Image.{};
@@ -181,6 +185,26 @@ main :: () {
     flip_vertical(*empty);
     flip_horizontal(*empty);
     premultiply_alpha(*empty);
+
+    // A box filter over many samples weighs each the same: one white pixel in thousands is black,
+    // and a row that is white in its second half comes out half as bright.
+    for width: s32.[5000, 40000] {
+        lone := make_image(width, 1, .GRAY8);
+        lone.pixels[0] = 255;
+        halves := make_image(width, 1, .GRAY8);
+
+        for width / 2..width - 1 halves.pixels[it] = 255;
+
+        small := resize(lone, 1, 1, .BOX);
+
+        check(small.pixels[0] == 0, tprint("box of one white pixel in %", width));
+        free(*small);
+        small = resize(halves, 1, 1, .BOX);
+        check(small.pixels[0] >= 127 && small.pixels[0] <= 128, tprint("box of a half white row of %", width));
+        free(*small);
+        free(*halves);
+        free(*lone);
+    }
 
     finish();
 }

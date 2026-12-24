@@ -222,7 +222,72 @@ value_arrays :: () {
     check("[[rows]]\na = 1\n[rows]\n", .DUPLICATE);
 }
 
+// An untyped field, map entry or optional value is whatever the document says it is, so a
+// header can also make it an array of tables.
+Untyped :: struct {
+    extra: Toml_Value; @toml(default)
+    maybe: *Toml_Value;
+    others: Table(string, Toml_Value); @toml(default)
+}
+
+untyped_tables :: () {
+    stats: Stats;
+
+    {
+        push_allocator(count_live, *stats);
+        source := "[[extra]]\nid = 1\n[extra.deep]\nz = 3\n[[extra]]\nid = 2\n\n[maybe]\na = 1\n\n[[others.rows]]\nid = 4\n[others.rows.deep]\nz = 5\n[[others.rows]]\n";
+        value, error := from_toml(Untyped, source);
+
+        assert(error.kind == .NONE, tprint("%: %", error.line, error.message));
+        assert(value.extra.kind == .ARRAY && value.extra.items.count == 2 && get(value.extra.items[1], "id").integer == 2);
+        assert(get(get(value.extra.items[0], "deep"), "z").integer == 3);
+        assert(value.maybe && get(value.maybe, "a").integer == 1);
+
+        rows := table_find_pointer(*value.others, "rows");
+
+        assert(rows.kind == .ARRAY && rows.items.count == 2 && get(get(rows.items[0], "deep"), "z").integer == 5);
+        free_toml(*value);
+
+        list, list_error := from_toml(Untyped, "[[maybe]]\nid = 1\n");
+
+        assert(list_error.kind == .NONE && list.maybe.kind == .ARRAY && list.maybe.items.count == 1, list_error.message);
+        free_toml(*list);
+
+        _, repeated := from_toml(Untyped, "extra = []\n[[extra]]\n");
+
+        assert(repeated.kind == .DUPLICATE);
+
+        _, redefined := from_toml(Untyped, "[[extra]]\n[extra]\n");
+
+        assert(redefined.kind == .DUPLICATE);
+    }
+
+    assert(stats.live == 0, tprint("leaked % allocations", stats.live));
+}
+
+// A pointer is an optional value: the writer omits a null one, and reading leaves it null.
+absent_pointers :: () {
+    Optional :: struct {
+        id: int;
+        count: *int;
+        server: *Server;
+    }
+
+    text, write_error := to_toml(Optional.{ id = 1 });
+
+    assert(write_error.kind == .NONE && text == "id = 1\n", text);
+    defer free(text);
+
+    value, error := from_toml(Optional, text);
+
+    assert(error.kind == .NONE, tprint("%: %", error.message, toml_error_path(*error)));
+    assert(value.id == 1 && !value.count && !value.server);
+    free_toml(*value);
+}
+
 main :: () {
+    absent_pointers();
+    untyped_tables();
     maps();
     value_arrays();
     values();

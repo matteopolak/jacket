@@ -18,6 +18,64 @@
         return Files.file_name(path) == "DejaVuSans.ttf";
     }
 
+    // Ours: a table said to be longer than its file is refused before memory is taken for it.
+    a_table_longer_than_the_file_takes_no_memory :: () {
+        folder, failure := Files.make_temp_dir("jai-fonts-long-");
+
+        require(!Files.failed(failure));
+
+        defer Files.remove_temp_dir(*folder);
+
+        bytes := u8.[
+            0, 1, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, // a TrueType font with one table:
+            0x6E, 0x61, 0x6D, 0x65, 0, 0, 0, 0, 0, 0, 0, 28, 0xFF, 0xFF, 0xFF, 0xF0, // `name`, four gigabytes
+            0, 0, 0, 0, 0, 0, 0, 0,
+        ];
+        path := Files.join(folder.path, "long.ttf");
+
+        expect(write_entire_file(path, bytes.data, bytes.count));
+        context.temporary_storage.high_water_mark = 0;
+
+        _, ok := font_info(path);
+
+        expect(!ok);
+        expect(context.temporary_storage.high_water_mark < 1_000_000);
+    } @test
+
+    a_weight_names_the_heavier_face_of_a_role :: () {
+        expect(weighted(.SANS, .REGULAR) == Font_Id.SANS);
+        expect(weighted(.SANS, .SEMIBOLD) == Font_Id.SANS_SEMIBOLD);
+        expect(weighted(.MONO, .SEMIBOLD) == Font_Id.MONO_SEMIBOLD);
+
+        text: Text_System;
+
+        defer free(*text);
+
+        // With no heavier face loaded, a heavier style draws in the regular font.
+        regular := text_width(*text, "Heading", .{ font = .SANS, size = 16 });
+        heavy := text_width(*text, "Heading", .{ font = .SANS_SEMIBOLD, size = 16 });
+
+        expect_equal(heavy, regular);
+    } @test
+
+    #if OS == .MACOS {
+        system_fonts_load_a_heavier_face :: () {
+            text: Text_System;
+
+            defer free(*text);
+
+            expect_equal(load_system_fonts(*text), "");
+
+            regular := text_width(*text, "Heading", .{ font = .SANS, size = 16 });
+            heavy := text_width(*text, "Heading", .{ font = .SANS_SEMIBOLD, size = 16 });
+            code := text_width(*text, "Heading", .{ font = .MONO, size = 16 });
+            heavy_code := text_width(*text, "Heading", .{ font = .MONO_SEMIBOLD, size = 16 });
+
+            expect(heavy > regular);
+            expect_equal(code, heavy_code); // a monospace face keeps its advance
+        } @test
+    }
+
     loading_a_file_twice_gives_one_handle :: (t: *Test) {
         text: Text_System;
 
@@ -387,6 +445,25 @@
 
         expect(!space.visible);
         expect(space.advance > 0);
+    } @test @needs(.TEST_FONT)
+
+    // Twenty points at one scale and ten at twice it are the same pixels, but not the same points.
+    metrics_follow_the_scale :: (t: *Test) {
+        text: Text_System;
+
+        defer free(*text);
+
+        font, ok := load_font(*text, test_font_path());
+
+        expect(ok);
+
+        whole := font_metrics(*text, font, 20);
+
+        set_scale(*text, 2);
+
+        half := font_metrics(*text, font, 10);
+
+        expect_equal(half.line_height, whole.line_height / 2);
     } @test @needs(.TEST_FONT)
 
     a_missing_glyph_draws_notdef :: (t: *Test) {

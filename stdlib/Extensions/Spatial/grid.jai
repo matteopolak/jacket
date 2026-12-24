@@ -40,6 +40,7 @@ free :: (grid: *$G/Grid) {
     for *bucket: grid.spare array_reset(bucket);
 
     array_reset(*grid.spare);
+    array_reset(*grid.large);
     Hash_Map.free(*grid.cells);
     Hash_Map.free(*grid.slots);
     array_reset(*grid.items);
@@ -66,6 +67,7 @@ clear :: (grid: *$G/Grid) {
 
     Hash_Map.clear(*grid.cells);
     Hash_Map.clear(*grid.slots);
+    array_reset_keeping_memory(*grid.large);
     array_reset_keeping_memory(*grid.items);
     grid.count = 0;
 }
@@ -265,6 +267,12 @@ query :: (grid: *$G/Grid, shape: $S, results: *[..] G.Handle) {
             if overlaps(shape, item.box) array_add(results, item.handle);
         }
     }
+
+    for grid.large {
+        item := *grid.items[it];
+
+        if overlaps(shape, item.box) array_add(results, item.handle);
+    }
 }
 
 // Adds to `results` the handle of every item whose box touches the ball of the given center and
@@ -302,6 +310,9 @@ cell_range :: (cell_size: $T, box: Aabb($N, T)) -> Vec(N, s32), Vec(N, s32) {
     return low, high;
 }
 
+// An item over more cells than this goes in `grid.large` instead of into each cell.
+MAX_ITEM_CELLS :: 4096;
+
 // The cell holding coordinate `x`, kept within about a billion cells of the origin.
 cell_coordinate :: inline (x: $T, cell_size: T) -> s32 {
     cell := Math.floor(x / cell_size);
@@ -314,7 +325,10 @@ cell_total :: (low: Vec($N, s32), high: Vec(N, s32)) -> s64 {
 
     for i: 0..N - 1 {
         if high.e[i] < low.e[i] return 0;
-        total *= cast(s64) high.e[i] - cast(s64) low.e[i] + 1;
+        extent := cast(s64) high.e[i] - cast(s64) low.e[i] + 1;
+
+        // Three axes of `s32` cells can pass the range of `s64`: hold at its largest value.
+        total = ifx total > Math.S64_MAX / extent then Math.S64_MAX else total * extent;
     }
 
     return total;
@@ -358,8 +372,14 @@ cell_key :: (cell: Vec($N, s32)) -> u64 {
 // Adds item `index` to the bucket of each of its cells.
 link_cells :: (grid: *$G/Grid, index: int) {
     item := grid.items[index];
+    total := cell_total(item.low, item.high);
 
-    for k: 0..cell_total(item.low, item.high) - 1 {
+    if total > MAX_ITEM_CELLS {
+        array_add(*grid.large, cast(s32) index);
+        return;
+    }
+
+    for k: 0..total - 1 {
         bucket, added := Hash_Map.entry(*grid.cells, cell_key(cell_at(item.low, item.high, k)));
 
         if added && grid.spare.count > 0 {
@@ -381,8 +401,21 @@ keep_bucket :: (grid: *$G/Grid, bucket: *[..] s32) {
 // Takes item `index` out of the bucket of each of its cells, dropping buckets that empty.
 unlink_cells :: (grid: *$G/Grid, index: int) {
     item := grid.items[index];
+    total := cell_total(item.low, item.high);
 
-    for k: 0..cell_total(item.low, item.high) - 1 {
+    if total > MAX_ITEM_CELLS {
+        for grid.large {
+            if it == index {
+                grid.large[it_index] = grid.large[grid.large.count - 1];
+                grid.large.count -= 1;
+                break;
+            }
+        }
+
+        return;
+    }
+
+    for k: 0..total - 1 {
         key := cell_key(cell_at(item.low, item.high, k));
         bucket := Hash_Map.find(*grid.cells, key);
 
@@ -406,8 +439,20 @@ unlink_cells :: (grid: *$G/Grid, index: int) {
 // Renames item `from` to `to` in the bucket of each of its cells.
 relink_cells :: (grid: *$G/Grid, from: int, to: int) {
     item := grid.items[from];
+    total := cell_total(item.low, item.high);
 
-    for k: 0..cell_total(item.low, item.high) - 1 {
+    if total > MAX_ITEM_CELLS {
+        for grid.large {
+            if it == from {
+                grid.large[it_index] = cast(s32) to;
+                break;
+            }
+        }
+
+        return;
+    }
+
+    for k: 0..total - 1 {
         bucket := Hash_Map.find(*grid.cells, cell_key(cell_at(item.low, item.high, k)));
         if !bucket continue;
 

@@ -1,20 +1,56 @@
 // Fonts, glyph rasterizing (FreeType), the glyph atlas and text measuring.
 //
 // Sizes are logical points. Glyphs are rasterized at `size * scale` pixels so text is sharp on a
-// high-density display, and measured back in points. A font without a face (`face == null`) has
-// synthetic fixed metrics: layout and tests work without any font file or native library.
+// high-density display, and measured back in points. A font file is set to at most 65535 pixels; a larger
+// size draws and measures as that one. A glyph too large for the atlas is measured but not drawn. A font without a
+// face (`face == null`) has synthetic fixed metrics: layout and tests work without any font file or native library.
 
 // Names a font in a `Text_System`. `.SANS` and `.MONO` are the default interface and code fonts, which
-// `load_system_fonts` fills; every other value comes from `load_font` or `load_font_data`. An id
-// belongs to the text system that made it.
+// `load_system_fonts` fills; `.SANS_SEMIBOLD` and `.MONO_SEMIBOLD` are their heavier faces, which draw as the
+// regular font until a heavier face of the same family is found. Every other value comes from
+// `load_font` or `load_font_data`. An id belongs to the text system that made it.
 //
 // ```jai
 // style := Text_Style.{ font = .MONO, size = 14 };
 // assert(style.font == .MONO);
+// heading := Text_Style.{ font = .SANS_SEMIBOLD, size = 16 };
+// assert(heading.font != style.font);
 // ```
 Font_Id :: enum u32 {
     SANS; // the interface font
     MONO; // the code font
+    SANS_SEMIBOLD; // the interface font in a heavier weight, for titles and emphasis
+    MONO_SEMIBOLD; // the code font in a heavier weight
+}
+
+// How heavy a font draws. `.SEMIBOLD` is the face of the font's family nearest weight 600 (the bold face when
+// the family has no semibold), found when the system fonts load; a family with no heavier face draws as regular.
+//
+// ```jai
+// assert(weighted(.SANS, .SEMIBOLD) == Font_Id.SANS_SEMIBOLD);
+// assert(weighted(.MONO, .REGULAR) == Font_Id.MONO);
+// ```
+Font_Weight :: enum u8 {
+    REGULAR;
+    SEMIBOLD;
+}
+
+// The font `font` in `weight`: `.SANS` and `.MONO` become their heavier faces, and a font from `load_font`
+// stays itself.
+//
+// - font: the font to draw.
+// - weight: how heavy to draw it.
+//
+// ```jai
+// style := Text_Style.{ font = weighted(.SANS, .SEMIBOLD), size = 16 };
+// assert(style.font == .SANS_SEMIBOLD);
+// ```
+weighted :: (font: Font_Id, weight: Font_Weight) -> Font_Id {
+    if weight == .REGULAR return font;
+    if font == .SANS return .SANS_SEMIBOLD;
+    if font == .MONO return .MONO_SEMIBOLD;
+
+    return font;
 }
 
 // How text is drawn.
@@ -54,7 +90,14 @@ Glyph :: struct {
     u1: float;
     v1: float;
     visible: bool; // false: nothing to draw (a space)
+    font: int; // the position in `Text_System.fonts` of the font that drew it
+    index: u32; // its glyph index in that font
+    pixels: int; // the pixel size it was rasterized at
 }
+
+// How many positions across a pixel a glyph is drawn at. A glyph is rasterized once for each of them, so text
+// placed between two pixels keeps its even spacing instead of snapping to a whole pixel.
+SUBPIXEL_PHASES :: 4;
 
 // Vertical metrics in points.
 Font_Metrics :: struct {
@@ -84,6 +127,8 @@ Text_System :: struct {
     fonts: [..] *Font; // every loaded font; a `Font_Id` past MONO names one by position
     sans: int = -1; // the position in `fonts` of SANS, or -1 before one is set
     mono: int = -1; // the same for MONO; -1 makes MONO the sans font
+    sans_strong: int = -1; // the position in `fonts` of SANS_SEMIBOLD; -1 draws it in the regular font
+    mono_strong: int = -1; // the same for MONO_SEMIBOLD
     fallbacks: [..] int; // positions in `fonts` searched, in order, for a glyph the font lacks
     glyphs: Table(u64, Glyph);
     metrics: Table(u64, Font_Metrics);
@@ -93,9 +138,11 @@ Text_System :: struct {
     sdf_atlas: Atlas = .{ width = SDF_ATLAS_SIZE, height = SDF_ATLAS_SIZE }; // for `get_sdf_glyph`
     scale: float = 1; // device pixels per point
     runs: Table(u64, *Shaped_Run); // strings already shaped, by font, size and text
+    runs_shaped: s64; // strings `shaped_run` has had to shape, not found among `runs`
     sdf_runs: Table(u64, *Sdf_Run); // strings already shaped for SDF glyphs, by text, fonts and direction
     shaping: *hb_buffer_t; // the buffer HarfBuzz shapes in, made on first use
     run_allocator: Allocator; // where shaped runs are made; set before the first run, or `context.allocator` is used
+    oversized_glyph_logged: bool; // a glyph the atlas cannot hold has been reported
     glyph_lookups: int; // `get_glyph` calls since the system was made, for tests and benches
     kerning_lookups: int; // `pair_kerning` calls that reached the cache
 }
@@ -134,7 +181,7 @@ load_font :: (text: *Text_System, path: string, face_index: int = 0) -> Font_Id,
 // - data: the font file's bytes. The call takes ownership: it copies them and frees `data`, even on
 //   failure.
 // - name: a label for the font, copied.
-// - face_index: which face of a `.ttc` collection.
+// - face_index: which face of a `.ttc` collection, from 0. A negative one is refused.
 //
 // ```jai,no_run
 // text: Text_System;
@@ -145,6 +192,12 @@ load_font :: (text: *Text_System, path: string, face_index: int = 0) -> Font_Id,
 // font, ok := load_font_data(*text, data, "Inter");
 // ```
 load_font_data :: (text: *Text_System, data: string, name: string = "", face_index: int = 0) -> Font_Id, bool {
+    // To FreeType a negative index asks how many faces there are; the handle it gives draws nothing.
+    if face_index < 0 {
+        free(data.data);
+        return .SANS, false;
+    }
+
     for text.fonts {
         if it.face && it.face_index == face_index && string.{ it.data.count, it.data.data } == data {
             free(data.data);
@@ -199,8 +252,13 @@ set_default_font :: (text: *Text_System, role: Font_Id, font: Font_Id) {
 
     index := font_index(text, font);
 
-    if role == .SANS text.sans = index;
-    else text.mono = index;
+    if role == .SANS {
+        text.sans = index;
+        text.sans_strong = -1;
+    } else {
+        text.mono = index;
+        text.mono_strong = -1;
+    }
 
     forget_glyphs(text);
 }
@@ -283,15 +341,16 @@ system_font_files :: () -> sans: [] string, mono: [] string, fallback: [] string
     mono_paths.allocator = temp;
     fallback_paths.allocator = temp;
 
-    sans := environment_variable("JAI_UI_FONT");
-    mono := environment_variable("JAI_UI_MONO_FONT");
+    sans, _ := Env.read_variable("JAI_UI_FONT");
+    mono, _ := Env.read_variable("JAI_UI_MONO_FONT");
 
     if sans.count array_add(*sans_paths, sans);
     if mono.count array_add(*mono_paths, mono);
 
     #if OS == .MACOS || OS == .WASM {
-        array_add(*sans_paths, "/System/Library/Fonts/Helvetica.ttc");
+        array_add(*sans_paths, "/System/Library/Fonts/HelveticaNeue.ttc");
         array_add(*sans_paths, "/System/Library/Fonts/SFNS.ttf");
+        array_add(*sans_paths, "/System/Library/Fonts/Helvetica.ttc");
         array_add(*mono_paths, "/System/Library/Fonts/Menlo.ttc");
         array_add(*mono_paths, "/System/Library/Fonts/SFNSMono.ttf");
         array_add(*fallback_paths, "/System/Library/Fonts/Apple Symbols.ttf");
@@ -309,10 +368,16 @@ system_font_files :: () -> sans: [] string, mono: [] string, fallback: [] string
     #if OS != .MACOS && OS != .WINDOWS {
         array_add(*sans_paths, "/usr/share/fonts/opentype/inter/Inter-Regular.otf");
         array_add(*sans_paths, "/usr/share/fonts/inter/Inter-Regular.otf");
+        array_add(*sans_paths, "/usr/share/fonts/truetype/noto/NotoSans-Regular.ttf");
+        array_add(*sans_paths, "/usr/share/fonts/noto/NotoSans-Regular.ttf");
+        array_add(*sans_paths, "/usr/share/fonts/truetype/ubuntu/Ubuntu-R.ttf");
         array_add(*sans_paths, "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf");
         array_add(*sans_paths, "/usr/share/fonts/dejavu/DejaVuSans.ttf");
         array_add(*sans_paths, "/usr/share/fonts/TTF/DejaVuSans.ttf");
         array_add(*sans_paths, "/usr/share/fonts/liberation/LiberationSans-Regular.ttf");
+        array_add(*mono_paths, "/usr/share/fonts/truetype/noto/NotoSansMono-Regular.ttf");
+        array_add(*mono_paths, "/usr/share/fonts/noto/NotoSansMono-Regular.ttf");
+        array_add(*mono_paths, "/usr/share/fonts/truetype/ubuntu/UbuntuMono-R.ttf");
         array_add(*mono_paths, "/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf");
         array_add(*mono_paths, "/usr/share/fonts/dejavu/DejaVuSansMono.ttf");
         array_add(*mono_paths, "/usr/share/fonts/TTF/DejaVuSansMono.ttf");
@@ -320,6 +385,106 @@ system_font_files :: () -> sans: [] string, mono: [] string, fallback: [] string
     }
 
     return sans_paths, mono_paths, fallback_paths;
+}
+
+#scope_module
+
+// Files that may hold a heavier face of the interface font or the code font, tried after the faces in the
+// font's own file. A file is used only when its family is the one `load_system_fonts` chose.
+strong_font_files :: (sans: bool) -> [] string {
+    paths: [..] string;
+    paths.allocator = temp;
+
+    #if OS != .MACOS && OS != .WINDOWS {
+        if sans {
+            array_add(*paths, "/usr/share/fonts/opentype/inter/Inter-SemiBold.otf");
+            array_add(*paths, "/usr/share/fonts/inter/Inter-SemiBold.otf");
+            array_add(*paths, "/usr/share/fonts/opentype/inter/Inter-Bold.otf");
+            array_add(*paths, "/usr/share/fonts/inter/Inter-Bold.otf");
+            array_add(*paths, "/usr/share/fonts/truetype/noto/NotoSans-SemiBold.ttf");
+            array_add(*paths, "/usr/share/fonts/noto/NotoSans-SemiBold.ttf");
+            array_add(*paths, "/usr/share/fonts/truetype/noto/NotoSans-Bold.ttf");
+            array_add(*paths, "/usr/share/fonts/noto/NotoSans-Bold.ttf");
+            array_add(*paths, "/usr/share/fonts/truetype/ubuntu/Ubuntu-B.ttf");
+            array_add(*paths, "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf");
+            array_add(*paths, "/usr/share/fonts/dejavu/DejaVuSans-Bold.ttf");
+            array_add(*paths, "/usr/share/fonts/TTF/DejaVuSans-Bold.ttf");
+            array_add(*paths, "/usr/share/fonts/liberation/LiberationSans-Bold.ttf");
+        } else {
+            array_add(*paths, "/usr/share/fonts/truetype/noto/NotoSansMono-Bold.ttf");
+            array_add(*paths, "/usr/share/fonts/noto/NotoSansMono-Bold.ttf");
+            array_add(*paths, "/usr/share/fonts/truetype/ubuntu/UbuntuMono-B.ttf");
+            array_add(*paths, "/usr/share/fonts/truetype/dejavu/DejaVuSansMono-Bold.ttf");
+            array_add(*paths, "/usr/share/fonts/dejavu/DejaVuSansMono-Bold.ttf");
+            array_add(*paths, "/usr/share/fonts/TTF/DejaVuSansMono-Bold.ttf");
+            array_add(*paths, "/usr/share/fonts/liberation/LiberationMono-Bold.ttf");
+        }
+    }
+
+    #if OS == .WINDOWS {
+        if sans {
+            array_add(*paths, "C:/Windows/Fonts/seguisb.ttf");
+            array_add(*paths, "C:/Windows/Fonts/segoeuib.ttf");
+            array_add(*paths, "C:/Windows/Fonts/arialbd.ttf");
+        } else {
+            array_add(*paths, "C:/Windows/Fonts/consolab.ttf");
+            array_add(*paths, "C:/Windows/Fonts/courbd.ttf");
+        }
+    }
+
+    return paths;
+}
+
+// The heavier face of the font at position `base` in `fonts`, loaded: the upright face of its family nearest
+// weight 600 that is at least 600, found among the faces of the font's own file and then `strong_font_files`.
+// -1 when the family has none, so a heavier style draws in the regular font instead of a smeared copy.
+find_strong_face :: (text: *Text_System, base: int, sans: bool) -> int {
+    font := text.fonts[base];
+
+    if !font.face || !font.name.count return -1;
+
+    own, own_ok := font_info(font.name, font.face_index);
+    if !own_ok return -1;
+
+    defer free(*own);
+
+    best_path := "";
+    best_index := 0;
+    best_weight := 0;
+
+    candidates: [..] string;
+    candidates.allocator = temp;
+    array_add(*candidates, font.name);
+    for strong_font_files(sans) array_add(*candidates, it);
+
+    for path: candidates {
+        count := ifx path == font.name then own.face_count else 1;
+
+        for face_index: 0..count - 1 {
+            info, ok := font_info(path, face_index);
+            if !ok continue;
+
+            defer free(*info);
+
+            if info.italic || info.weight < 600 || !same_name(info.family, own.family) continue;
+
+            nearer := abs(info.weight - 600) < abs(best_weight - 600);
+            heavier := abs(info.weight - 600) == abs(best_weight - 600) && info.weight > best_weight;
+
+            if best_weight == 0 || nearer || heavier {
+                best_path = path;
+                best_index = face_index;
+                best_weight = info.weight;
+            }
+        }
+    }
+
+    if best_weight == 0 return -1;
+
+    loaded, loaded_ok := load_font(text, best_path, best_index);
+    if !loaded_ok return -1;
+
+    return font_index(text, loaded);
 }
 
 #scope_module
@@ -362,6 +527,8 @@ load_fonts_from :: (text: *Text_System, sans_paths: [] string, mono_paths: [] st
 
     text.sans = font_index(text, sans);
     text.mono = font_index(text, mono);
+    text.sans_strong = find_strong_face(text, text.sans, true);
+    text.mono_strong = find_strong_face(text, text.mono, false);
     array_reset(*text.fallbacks);
 
     for fallback_paths {
@@ -401,11 +568,17 @@ forget_glyphs :: (text: *Text_System) {
     table_reset(*text.kerning);
 }
 
-font_id :: (index: int) -> Font_Id {
-    return cast(Font_Id) (index + 2);
-}
+// `Font_Id` values below this name a role; the rest name a loaded font by position.
+FIRST_LOADED_FONT :: 4;
 
 #scope_export
+
+// The id of the font at `index` in `text.fonts`, for a program that looks through the loaded fonts.
+//
+// - index: a position in `text.fonts`.
+font_id :: (index: int) -> Font_Id {
+    return cast(Font_Id) (index + FIRST_LOADED_FONT);
+}
 
 // Release every font and the glyph cache.
 //
@@ -450,6 +623,7 @@ free :: (text: *Text_System) {
 set_scale :: (text: *Text_System, scale: float) {
     text.scale = max(scale, 0.25);
     clear_runs(text);
+    table_reset(*text.metrics);
 }
 
 // Ascent, descent and line height of a font at `size` points.
@@ -525,7 +699,6 @@ pair_kerning :: (text: *Text_System, left: u32, right: u32, style: Text_Style) -
     if !font || !font.face return 0;
 
     pixels := pixel_size(text, style.size);
-    if pixels > 65535 return 0;
 
     text.kerning_lookups += 1;
 
@@ -817,6 +990,39 @@ get_glyph_by_index :: (text: *Text_System, index: int, glyph_index: u32, pixels:
 
 #scope_export
 
+// `glyph` drawn `phase / SUBPIXEL_PHASES` of a pixel to the right of the pixel it is placed on, rasterized on first use.
+// Phase 0 is `glyph` itself.
+//
+// - text: the text system holding the fonts and atlas.
+// - glyph: a glyph of a shaped run.
+// - phase: 0 to `SUBPIXEL_PHASES` - 1.
+//
+// ```jai,no_run
+// text: Text_System;
+// defer free(*text);
+// assert(load_system_fonts(*text) == "");
+// run := shaped_run(*text, "a", .{ size = 12 });
+// half := glyph_at_phase(*text, run.glyphs[0].glyph, 2); // the "a" half a pixel to the right
+// assert(half.visible);
+// ```
+glyph_at_phase :: (text: *Text_System, glyph: Glyph, phase: int) -> Glyph {
+    if phase <= 0 || !glyph.visible return glyph;
+
+    assert(phase < SUBPIXEL_PHASES, "glyph_at_phase: phase % is not below %", phase, SUBPIXEL_PHASES);
+
+    key := (cast(u64) 1 << 63) | (cast(u64) glyph.font << 40) | (cast(u64) glyph.pixels << 24) | (cast(u64) phase << 21) | glyph.index;
+    found := table_find_pointer(*text.glyphs, key);
+
+    if found return found.*;
+
+    shifted := rasterize_index(text, glyph.font, glyph.index, glyph.pixels, phase);
+
+    // A full atlas gives an empty glyph that the next frame retries; do not keep it.
+    if !text.atlas.full table_set(*text.glyphs, key, shifted);
+
+    return shifted;
+}
+
 // Forget the cached glyphs and clear the atlases that ran out of room (the coverage atlas and the SDF
 // atlas). Called at the start of a frame. Returns whether either was cleared.
 //
@@ -856,26 +1062,42 @@ clear_atlas :: (atlas: *Atlas) {
 // loaded at all the system gets a synthetic one so every call works. An id past the loaded fonts is a
 // bug (it came from another text system, or the font was never loaded), so it stops with a message.
 font_index :: (text: *Text_System, font: Font_Id) -> int {
-    if font == .SANS || font == .MONO {
-        index := ifx font == .MONO && text.mono >= 0 then text.mono else text.sans;
+    if cast(int) font < FIRST_LOADED_FONT {
+        mono := font == .MONO || font == .MONO_SEMIBOLD;
+        index := ifx mono && text.mono >= 0 then text.mono else text.sans;
+
+        if index < 0 index = text.mono;
 
         if index < 0 {
             add_synthetic_font(text);
             index = text.sans;
         }
 
+        if font == .SANS_SEMIBOLD && text.sans_strong >= 0 return text.sans_strong;
+        if font == .MONO_SEMIBOLD && text.mono_strong >= 0 return text.mono_strong;
+
         return index;
     }
 
-    index := cast(int) font - 2;
+    index := cast(int) font - FIRST_LOADED_FONT;
 
     assert(index < text.fonts.count, "Font_Id % names no font: this text system has % fonts", cast(int) font, text.fonts.count);
 
     return index;
 }
 
+// The largest size in pixels a font is set to: FreeType's limit, and what the glyph caches' keys hold.
+PIXEL_SIZE_MAX :: 65535;
+
+// `size` points in device pixels, from 1 to `PIXEL_SIZE_MAX`; a size that is no number is 1.
 pixel_size :: (text: *Text_System, size: float) -> int {
-    return max(cast(int) round_to_whole(size * text.scale), 1);
+    pixels := round_to_whole(size * text.scale);
+
+    // Compared before the cast, which not every float survives.
+    if pixels >= PIXEL_SIZE_MAX return PIXEL_SIZE_MAX;
+    if pixels >= 1 return cast(int) pixels;
+
+    return 1;
 }
 
 // The font that supplies the glyph for `code` and its glyph index there: the requested font, then the
@@ -906,10 +1128,13 @@ find_glyph :: (text: *Text_System, code: u32, primary: int) -> int, FT_UInt {
 }
 
 // Copies `bitmap` into the next free place of `atlas` and returns the place. Fills the atlas row by
-// row; when it has no room it is marked `full` and the result is false.
+// row; when it has no room it is marked `full` and the result is false. A bitmap larger than the atlas
+// is refused without marking it, since clearing would not make room.
 atlas_add :: (atlas: *Atlas, bitmap: FT_Bitmap) -> x: int, y: int, ok: bool {
     width := cast(int) bitmap.width;
     height := cast(int) bitmap.rows;
+
+    if width + 1 > atlas.width || height + 1 > atlas.height return 0, 0, false;
 
     if atlas.pen_x + width + 1 > atlas.width {
         atlas.pen_x = 0;
@@ -960,27 +1185,53 @@ rasterize :: (text: *Text_System, code: u32, primary: int, pixels: int) -> Glyph
     return rasterize_index(text, chosen, face_index, pixels);
 }
 
-// The glyph with index `face_index` in font `chosen`, rasterized into the atlas.
-rasterize_index :: (text: *Text_System, chosen: int, face_index: FT_UInt, pixels: int) -> Glyph {
+// The glyph with index `face_index` in font `chosen`, rasterized into the atlas, shifted right by
+// `phase / SUBPIXEL_PHASES` of a pixel.
+//
+// Hinting is light: it fits the outline to the pixel rows and leaves it alone across, so a glyph keeps the
+// width the shaper measured and the shifted copies of it stay even.
+rasterize_index :: (text: *Text_System, chosen: int, face_index: FT_UInt, pixels: int, phase: int = 0) -> Glyph {
     glyph: Glyph;
     font := text.fonts[chosen];
+
+    glyph.font = chosen;
+    glyph.index = face_index;
+    glyph.pixels = pixels;
 
     if !font.face return glyph;
 
     FT_Set_Pixel_Sizes(font.face, 0, cast(FT_UInt) pixels);
 
-    if FT_Load_Glyph(font.face, face_index, FT_LOAD_DEFAULT) != 0 return glyph;
+    shift := FT_Vector.{ x = cast(FT_Pos) (phase * 64 / SUBPIXEL_PHASES), y = 0 };
+
+    if phase != 0 FT_Set_Transform(font.face, null, *shift);
+
+    loaded := FT_Load_Glyph(font.face, face_index, FT_LOAD_TARGET_LIGHT);
+
+    if phase != 0 FT_Set_Transform(font.face, null, null);
+
+    if loaded != 0 return glyph;
 
     slot := font.face.glyph;
 
     glyph.advance = round_to_whole(cast(float) slot.advance.x / 64.0);
+
+    atlas := *text.atlas;
+
+    // One the atlas can never hold is not rendered: FreeType would first fill a bitmap of up to 65535 pixels a
+    // side, gigabytes of it, only for `atlas_add` to refuse it.
+    if slot.metrics.width >= cast(FT_Pos) (atlas.width * 64) || slot.metrics.height >= cast(FT_Pos) (atlas.height * 64) {
+        if !text.oversized_glyph_logged log_error("Extensions/Font: a glyph at % pixels is larger than the % by % glyph atlas; it is measured but not drawn", pixels, atlas.width, atlas.height);
+        text.oversized_glyph_logged = true;
+
+        return glyph;
+    }
 
     if FT_Render_Glyph(slot, FT_Render_Mode.NORMAL) != 0 return glyph;
 
     bitmap := slot.bitmap;
     if bitmap.width == 0 || bitmap.rows == 0 return glyph;
 
-    atlas := *text.atlas;
     x, y, ok := atlas_add(atlas, bitmap);
 
     if !ok return glyph;
@@ -1223,6 +1474,7 @@ shaped_run :: (text: *Text_System, string_to_shape: string, style: Text_Style) -
 
     run.font = style.font;
     run.size = style.size;
+    text.runs_shaped += 1;
     shape(text, run, string_to_shape, style);
 
     if keep {
@@ -1490,18 +1742,22 @@ shape_piece :: (text: *Text_System, run: *Shaped_Run, s: string, piece: Shaping_
         pen += advance;
     }
 
-    // A cluster ends where the next one in the text starts, or at the end of the piece.
-    clusters := array_view(run.clusters, first_cluster, run.clusters.count - first_cluster);
-
-    for *cluster: clusters {
-        cluster.end = piece.end;
-
-        for clusters {
-            if it.start > cluster.start && it.start < cluster.end cluster.end = it.start;
-        }
-    }
+    end_clusters(array_view(run.clusters, first_cluster, run.clusters.count - first_cluster), rtl, piece.end);
 
     return pen;
+}
+
+// Ends each cluster of one piece where the next one in the text starts, or at `end`. The clusters are in
+// the order they show, so their starts only rise, or in right-to-left text only fall.
+end_clusters :: (clusters: [] Text_Cluster, rtl: bool, end: int) {
+    next := end;
+
+    for 0..clusters.count - 1 {
+        cluster := *clusters[ifx rtl then it else clusters.count - 1 - it];
+
+        cluster.end = next;
+        next = cluster.start;
+    }
 }
 
 run_key :: (s: string, style: Text_Style) -> u64 {

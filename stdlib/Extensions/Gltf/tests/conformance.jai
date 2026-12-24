@@ -14,13 +14,13 @@
 
         root := tprint("%/gltf-conformance/samples/Models", base);
 
-        require(file_exists(root), "run `PYTHONPATH=tools python3 tools/conformance/gltf/fetch.py --samples` first");
+        require(file_exists(root), "run `python3 tools/conformance/gltf/fetch.py --samples` first");
         run: Sample_Run;
 
         require(visit_files(root, true, *run, visit_sample));
         print("sample assets: % loaded, % failures; expected-failure list empty\n", run.count, run.failures);
-        expect_equal(run.skipped, 3);
-        expect_equal(run.count, 267);
+        expect_equal(run.skipped, 2);
+        expect_equal(run.count, 274);
         expect_equal(run.failures, 0);
     } @test @slow @only(.NATIVE) @needs(.GLTF_SAMPLES) // Reads 1 GB of models, fetched on request: too much for the interpreter; the focused tests cover it.
 
@@ -78,7 +78,7 @@
         // Extension semantics and their extension-specific validator fixtures are not checked.
         root := tprint("%/gltf-conformance/validator/test/base/data", base);
 
-        require(file_exists(root), "run `PYTHONPATH=tools python3 tools/portable/build_portable.py data` first");
+        require(file_exists(root), "run `python3 tools/portable/build_portable.py data` first");
         run: Cross_Check;
 
         require(visit_files(root, true, *run, check_invalid));

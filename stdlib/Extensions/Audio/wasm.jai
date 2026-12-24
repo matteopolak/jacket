@@ -60,20 +60,22 @@ close_device :: (device: *Audio_Device) {
 
 #scope_file
 
+Wasm_Host :: #import "internal/bindings/wasm-host";
+
 // Host procedures (no library: the sandbox resolves them by name).
-jai_host_provides :: (name: *u8, count: u64) -> u32 #foreign;
+jai_host_provides :: Wasm_Host.jai_host_provides;
 // A stream of interleaved s16 frames; 0 when the page cannot play.
-jai_audio_open :: (rate: u32, channels: u32) -> u32 #foreign;
+jai_audio_open :: Wasm_Host.jai_audio_open;
 // Queues `frames` whole frames at `data`; 0 when the stream is gone.
-jai_audio_put :: (handle: u32, data: *s16, frames: u64) -> u32 #foreign;
+jai_audio_put :: Wasm_Host.jai_audio_put;
 // Frames queued and not yet played.
-jai_audio_queued :: (handle: u32) -> u64 #foreign;
+jai_audio_queued :: Wasm_Host.jai_audio_queued;
 // Drops every queued frame.
-jai_audio_clear :: (handle: u32) #foreign;
+jai_audio_clear :: Wasm_Host.jai_audio_clear;
 // Stops (1) or restarts (0) playing; queued frames stay.
-jai_audio_pause :: (handle: u32, paused: u32) #foreign;
+jai_audio_pause :: Wasm_Host.jai_audio_pause;
 // Stops the stream and frees it.
-jai_audio_close :: (handle: u32) #foreign;
+jai_audio_close :: Wasm_Host.jai_audio_close;
 
 host_has :: (name: string) -> bool {
     return jai_host_provides(name.data, cast(u64) name.count) != 0;

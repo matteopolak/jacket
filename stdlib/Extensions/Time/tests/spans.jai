@@ -133,3 +133,42 @@ rounding_follows_disambiguation :: () {
     assert(te.kind == .NONE && ee.kind == .NONE);
     assert(tie.days == 1 && early.days == 2);
 } @test
+
+// With weeks as the smallest unit, months and years keep the weeks below them.
+weeks_below_months_and_years :: () {
+    a := ST.Date.{ 2024, 1, 1 };
+    b := ST.Date.{ 2024, 2, 22 }; // one month and 21 days
+
+    for mode: ST.Rounding.[.TRUNC, .HALF_EXPAND, .CEIL] {
+        span, e := ST.until(a, b, .MONTH, .WEEK, mode);
+        assert(e.kind == .NONE && span.months == 1 && span.weeks == 3 && span.days == 0);
+    }
+
+    year, ye := ST.until(a, ST.Date.{ 2025, 1, 16 }, .YEAR, .WEEK);
+
+    assert(ye.kind == .NONE && year.years == 1 && year.months == 0 && year.weeks == 2 && year.days == 0);
+
+    back, be := ST.since(a, b, .MONTH, .WEEK);
+
+    assert(be.kind == .NONE && back.months == -1 && back.weeks == -3 && back.days == 0);
+
+    rounded, re := ST.span_round(.{ days = 52 }, .WEEK, .MONTH, .HALF_EXPAND, relative = a);
+
+    assert(re.kind == .NONE && rounded.months == 1 && rounded.weeks == 3 && rounded.days == 0);
+
+    // Weeks that round up to the length of a month become that month, with nothing below the weeks.
+    up, ue := ST.until(a, ST.Date.{ 2024, 3, 1 }, .MONTH, .WEEK, .CEIL);
+
+    assert(ue.kind == .NONE && up.months == 2 && up.weeks == 0 && up.days == 0);
+    carried, ce := ST.until(a, ST.Date.{ 2024, 2, 29 }, .MONTH, .WEEK, .CEIL); // 1 month, 28 days: 4 weeks is short of March
+
+    assert(ce.kind == .NONE && carried.months == 1 && carried.weeks == 4 && carried.days == 0);
+    bubbled, bu := ST.until(ST.Date.{ 2023, 1, 1 }, ST.Date.{ 2023, 2, 27 }, .MONTH, .WEEK, .CEIL); // 4 weeks is all of February
+
+    assert(bu.kind == .NONE && bubbled.months == 2 && bubbled.weeks == 0 && bubbled.days == 0);
+
+    // Weeks as the largest unit are unchanged.
+    weeks, we := ST.until(a, b, .WEEK, .WEEK);
+
+    assert(we.kind == .NONE && weeks.weeks == 7 && weeks.days == 0);
+} @test
