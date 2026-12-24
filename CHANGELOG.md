@@ -366,6 +366,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - Requests no longer stay unanswered while the server compiles over and over.
 - A file not open that returns to its earlier text on disk loses the old error.
 - "Extract into variable" declares the type the value has in place, or is not offered.
+- "Add missing fields" leaves out fields it has no value for, instead of writing invalid code.
 - A file closed without saving can be opened again; its edits reach the program.
 
 #### Examples

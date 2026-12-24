@@ -1032,3 +1032,13 @@ fn a_number_whose_type_nothing_says_is_not_extracted() {
 
     declined(text, select(text, "200"), "Extract into variable");
 }
+
+#[test]
+fn missing_fields_are_only_those_with_a_value_to_write() {
+    let text = "T :: enum {}\nS :: struct {\n    a: int;\n    fixed: [4] int;\n    grows: [..] int;\n    view: [] int;\n    anything: Any;\n    kind: Type;\n}\nmain :: () {\n    s := S.{a = 1};\n}\n";
+    let out = run(text, cursor(text, "S.{", 3), "Add missing fields");
+
+    assert!(out.contains("view = .[]"), "{out}");
+    assert!(out.contains("S.{a = 1, view = .[]}"), "{out}");
+    assert!(!out.contains("---"), "{out}");
+}

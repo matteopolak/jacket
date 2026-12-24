@@ -7,6 +7,7 @@ use crate::sema::value::ProcId;
 use crate::sema::{Compiler, Value};
 use crate::source::FileId;
 use crate::source::Span;
+use crate::types::ArrayKind;
 use crate::types::TypeId;
 use crate::types::TypeKind;
 
@@ -220,7 +221,7 @@ impl Compiler {
                         .fields
                         .iter()
                         .filter(|f| !f.using && !f.as_ && !f.overlay)
-                        .filter_map(|f| Some((f.name?.to_string(), self.ide_placeholder(f.ty))))
+                        .filter_map(|f| Some((f.name?.to_string(), self.ide_placeholder(f.ty)?)))
                         .collect(),
                 })
             }
@@ -228,9 +229,10 @@ impl Compiler {
         }
     }
 
-    /// A value of type `t` to write where one is wanted.
-    fn ide_placeholder(&self, t: TypeId) -> String {
-        match self.ty.types.kind(t) {
+    /// A value of type `t` to write where one is wanted, when there is one to write for every
+    /// such type.
+    fn ide_placeholder(&self, t: TypeId) -> Option<String> {
+        Some(match self.ty.types.kind(t) {
             TypeKind::Bool => "false".into(),
             TypeKind::Int {
                 ..
@@ -241,15 +243,14 @@ impl Compiler {
             TypeKind::String => "\"\"".into(),
             TypeKind::Pointer(_) | TypeKind::Proc(_) | TypeKind::Null => "null".into(),
             TypeKind::Struct(_) => ".{}".into(),
+            // A fixed array wants all its elements, and a resizable one has no literal.
             TypeKind::Array {
+                kind: ArrayKind::View,
                 ..
             } => ".[]".into(),
-            TypeKind::Enum(e) => match self.ty.types.enum_info(*e).members.first() {
-                Some((n, _)) => format!(".{n}"),
-                None => "---".into(),
-            },
-            _ => "---".into(),
-        }
+            TypeKind::Enum(e) => format!(".{}", self.ty.types.enum_info(*e).members.first()?.0),
+            _ => return None,
+        })
     }
 
     pub(in crate::ide) fn ide_bindings_text(&self, inst: ProcId) -> String {
