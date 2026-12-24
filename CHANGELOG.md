@@ -213,6 +213,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - Compile-time code that asks for more memory than exists gets null; the editor and `jailint` no longer hang.
 - An access far outside compile-time heap memory reports the program's address and whether it wrote.
 - After a `fork`, compile-time and `-interp` programs no longer read bytes the other process copied.
+- A child that a `#run` makes with `forkpty` or `daemon` ends with the run instead of hanging.
 
 #### Standard library
 

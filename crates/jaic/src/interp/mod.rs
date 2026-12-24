@@ -490,7 +490,7 @@ pub struct Interp {
     /// edit. `code_export_cursor` counts the ones this run took; it starts over on each run.
     pub code_exports: HashMap<usize, Vec<(i64, Vec<i64>)>>,
     pub code_export_cursor: HashMap<usize, usize>,
-    /// Set in the child process after compile-time code calls `fork`.
+    /// Set in the child process after compile-time code forks.
     forked_child: bool,
     /// Stack trace node data per procedure (`Stack_Trace_Procedure_Info`), built on first call.
     /// `Stack_Trace_Procedure_Info` addresses by `FuncId` (0 = not made yet).
