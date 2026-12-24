@@ -554,7 +554,8 @@ theme_to_json :: (theme: Theme, pretty := true) -> string {
 }
 
 // Read a theme written by `theme_to_json`. A field the text leaves out keeps its value in `base`; a
-// field that is not a theme field, or has the wrong kind of value, is an error.
+// field that is not a theme field, or has the wrong kind of value, is an error. So is a size that is
+// negative or over 4096 points.
 //
 // - text: the JSON text.
 // - base: the theme the text changes. By default the dark theme.
@@ -568,6 +569,8 @@ theme_to_json :: (theme: Theme, pretty := true) -> string {
 // assert(loaded.background == default_theme().background);
 //
 // _, error = theme_from_json("{\"acent\": \"#FF5500\"}");
+// assert(error != "");
+// _, error = theme_from_json("{\"font_size\": -5}");
 // assert(error != "");
 // ```
 theme_from_json :: (text: string, base: Theme = default_theme()) -> Theme, string {
@@ -601,7 +604,11 @@ theme_from_json :: (text: string, base: Theme = default_theme()) -> Theme, strin
 
             if member.value.kind != .NUMBER return base, tprint("theme JSON: \"%\" is a size, written as a number", member.key);
 
-            <<cast(*float) (cast(*u8) *result + it.offset) = cast(float) Json.as_float64(*member.value);
+            size, _ := Json.as_float64(*member.value);
+
+            if !(size >= 0 && size <= MAX_THEME_SIZE) return base, tprint("theme JSON: \"%\" is from 0 to % points: %", member.key, MAX_THEME_SIZE, size);
+
+            <<cast(*float) (cast(*u8) *result + it.offset) = cast(float) size;
         }
 
         if !found return base, tprint("theme JSON: \"%\" is not a theme field", member.key);
@@ -672,6 +679,9 @@ fill_roles :: (theme: *Theme) {
     if theme.syntax_decorator.a == 0 theme.syntax_decorator = theme.syntax_directive;
     if theme.syntax_format_specifier.a == 0 theme.syntax_format_specifier = theme.syntax_operator;
 }
+
+// The largest size a theme file may set, in points: beyond any screen, and within what text can be drawn at.
+MAX_THEME_SIZE :: 4096;
 
 Theme_Field :: struct {
     name: string;
