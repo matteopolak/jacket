@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Fetch the parse-number-fxx-test-data float corpus and write shortest-printing vectors for Basic.
 
-They go to `target/float-conformance/`, where `stdlib/Basic/tests/float-conformance.jai` reads them.
+They go to `target/float-conformance/`, where the `float-conformance` tests of `stdlib/Basic/tests` read them.
 `tools/portable/build_portable.py data` runs this too (the small files); `--full` adds the large ones.
 
 The corpus is Nigel Tao's, at a pinned commit, Apache-2.0 (kept as `LICENSE`). A line has the

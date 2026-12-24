@@ -37,4 +37,4 @@ jobs:
       - name: Parse and print every line
         env:
           JACKET_FLOAT_FULL: '1'
-        run: target/debug/jacket test --path stdlib/Basic float-conformance
+        run: target/debug/jacket test --path stdlib/Basic float-conformance float-conformance-float64-first float-conformance-float64-second

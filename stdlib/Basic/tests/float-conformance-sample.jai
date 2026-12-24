@@ -17,11 +17,14 @@
 
 main :: () {
     if has_environment_variable("JACKET_FLOAT_FULL") {
-        run(EVERYTHING, 1, EVERYTHING, EVERYTHING);
-        return;
+        run_parse(EVERYTHING, 1, EVERYTHING);
+        run_shortest(EVERYTHING, .{});
+    } else {
+        run_parse(.{ first = 8, every = 64 }, 1, .{ first = 8, every = 2048 });
+        run_shortest(.{ first = 8, every = 16 }, .{});
     }
 
-    run(.{ first = 8, every = 64 }, 1, .{ first = 8, every = 2048 }, .{ first = 8, every = 16 });
+    report();
 }
 
 //= stdout
