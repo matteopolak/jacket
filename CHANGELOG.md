@@ -282,6 +282,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 
 #### Standard library
 
+- Removing a focused `Extensions/UI` editor turns the input method off.
 - An `Extensions/UI` command palette opening past its first lines scrolls to the highlighted one.
 - Closing the `Extensions/UI` command palette returns the keyboard focus to where it was.
 - Enter in an `Extensions/UI` colour picker replaces text that is no colour.

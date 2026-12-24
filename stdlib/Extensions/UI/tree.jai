@@ -865,7 +865,11 @@ destroy_node :: (node: *Node) {
     if ui.hover == node ui.hover = null;
     if ui.pressed == node ui.pressed = null;
     if ui.other_pressed == node ui.other_pressed = null;
-    if ui.focus == node ui.focus = null;
+
+    if ui.focus == node {
+        ui.focus = null;
+        ui.ime_active = false; // no FOCUS_LOST reaches a node that is going
+    }
 
     // Its tooltip goes too: the popup reads the node's text.
     if ui.tooltip.node == node {
