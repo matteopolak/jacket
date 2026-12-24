@@ -320,3 +320,31 @@ relative_cursor_moves_stop_at_the_scroll_region :: () {
     feed(*g, "\x1b[6;1H\x1b[9B");
     expect_equal(g.y, 5);
 } @test
+
+// The first character of each scrollback row, oldest first.
+history_rows :: (g: *Grid) -> string {
+    b: String_Builder;
+
+    for 0..g.history.count / g.cols - 1 append(*b, cast(u8) history_cell(g, it * g.cols).code);
+
+    return builder_to_string(*b,, temp);
+}
+
+the_scrollback_stays_in_order_when_its_limit_changes :: () {
+    g := make_grid(2, 1);
+
+    defer free_grid(*g);
+    g.history_limit = 3;
+    for 0..4 feed(*g, tprint("\r%\n", it));
+
+    expect_equal(history_rows(*g), "234");
+    g.history_limit = 5;
+    for 5..6 feed(*g, tprint("\r%\n", it));
+
+    expect_equal(history_rows(*g), "23456");
+    feed(*g, "\r7\n");
+    expect_equal(history_rows(*g), "34567");
+    g.history_limit = 2;
+    feed(*g, "\r8\n");
+    expect_equal(history_rows(*g), "78");
+} @test

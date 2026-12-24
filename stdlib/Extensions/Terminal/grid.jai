@@ -65,13 +65,30 @@ scroll_up :: (g: *Grid, count: int = 1, record_history: bool = true) {
 record_row :: (g: *Grid, row: *Cell) {
     if g.history_limit <= 0 return;
 
-    if g.history.count < g.history_limit * g.cols {
+    // A limit changed since the ring filled leaves it to be laid out again.
+    capacity := g.history_limit * g.cols;
+    if g.history.count > capacity || (g.history_head != 0 && g.history.count < capacity) straighten_history(g, capacity);
+
+    if g.history.count < capacity {
         for x: 0..g.cols - 1 array_add(*g.history, row[x]);
     } else {
         // Recycle the oldest row instead of copying the entire scrollback on each LF.
         for x: 0..g.cols - 1 g.history[g.history_head + x] = row[x];
         g.history_head = (g.history_head + g.cols) % g.history.count;
     }
+}
+
+// Puts the scrollback in order from its oldest row, keeping the newest `capacity` cells at most.
+straighten_history :: (g: *Grid, capacity: int) {
+    kept := min(g.history.count, capacity);
+    cells := NewArray(kept, Cell, initialize = false);
+
+    defer array_free(cells);
+    for *cells it.* = history_cell(g, g.history.count - kept + it_index);
+
+    g.history.count = 0;
+    g.history_head = 0;
+    for cells array_add(*g.history, it);
 }
 
 scroll_down :: (g: *Grid, count: int = 1) {
