@@ -35,11 +35,15 @@ impl<E: Emit> X64Lower<'_, E> {
                     let d = gpr(cx.def_reuse(self, dst, a));
 
                     match op {
+                        BinOp::Mul if imm == 1 => {}
                         BinOp::Mul => self.e.imul_rri(size, d, d, imm),
                         _ => self.e.alu_ri(alu_of(op), size, d, imm),
                     }
 
-                    self.ext(ty, d);
+                    // Nothing was written over `d` when the factor is one: it holds `ty` already.
+                    if !(op == BinOp::Mul && imm == 1) {
+                        self.ext_result(ty, d);
+                    }
 
                     return;
                 }
@@ -52,7 +56,7 @@ impl<E: Emit> X64Lower<'_, E> {
                     _ => self.e.alu_rr(alu_of(op), size, d, rb),
                 }
 
-                self.ext(ty, d);
+                self.ext_result(ty, d);
             }
             BinOp::SDiv | BinOp::SRem | BinOp::UDiv | BinOp::URem => {
                 self.divide(cx, dst, op, ty, a, b);
@@ -60,6 +64,14 @@ impl<E: Emit> X64Lower<'_, E> {
             BinOp::Shl | BinOp::LShr | BinOp::AShr | BinOp::Rotl | BinOp::Rotr => {
                 self.shift(cx, dst, op, ty, a, b);
             }
+        }
+    }
+
+    /// [`Self::ext`] for `r` as an operation of [`arith_size`] left it: a 32-bit one has cleared
+    /// the upper half.
+    fn ext_result(&mut self, ty: Ty, r: Gpr) {
+        if ty != Ty::I32 {
+            self.ext(ty, r);
         }
     }
 
@@ -172,6 +184,18 @@ impl<E: Emit> X64Lower<'_, E> {
                 }
                 _ if c >= u64::from(bits) => {
                     self.e.alu_rr(Alu::Xor, Size::B4, d, d);
+                }
+                // At 32 bits the shift itself leaves the upper half clear.
+                BinOp::Shl | BinOp::LShr if ty == Ty::I32 => {
+                    let s = if op == BinOp::Shl {
+                        Shift::Shl
+                    } else {
+                        Shift::Shr
+                    };
+
+                    self.e.shift_ri(s, Size::B4, d, c as u8);
+
+                    return;
                 }
                 BinOp::Shl => self.e.shift_ri(Shift::Shl, Size::B8, d, c as u8),
                 _ => {
