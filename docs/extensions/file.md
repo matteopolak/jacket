@@ -199,6 +199,8 @@ A `.SHARED` lock goes with other shared locks and an `.EXCLUSIVE` one, the defau
 
 The module runs on Linux, macOS, Windows, WebAssembly (WASI) and the interpreter's sandboxed files. On wasm `map` returns `UNSUPPORTED`, and `set_modified`, `set_permissions`, `same_file`, `disk_space`, `executable_path` and the lock and link calls don't exist, so code that uses them doesn't compile. In the interpreter's wasm sandbox `open` with `.CREATE_NEW` doesn't refuse an existing file, because its `fopen` ignores the `x` mode; `Extensions/Wasi_Runtime` honours it.
 
+On Windows paths past 260 characters work here and in `File` and `File_Utilities`, but the current folder and a new program keep that limit: `set_working_directory` returns `false` for such a folder, and `Process` fails to start a program whose own path or working directory is that long.
+
 ## Older module names
 
 `File_Ops`, `Directory_List`, `File_Map` and `Environment`'s `temp_directory` were folded into this module:
