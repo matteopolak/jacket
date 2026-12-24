@@ -142,7 +142,7 @@ proto_lex :: (s: *proto_Schema) { // jailint: allow(cognitive_complexity)
             tok.kind = .IDENT;
             while i < size && words[data[i]] i += 1;
             tok.text = .{ i - start, data + start };
-        } else if proto_digit(c) {
+        } else if proto_digit(c) || (c == #char "." && i + 1 < size && proto_digit(data[i + 1])) {
             tok.kind = .NUMBER;
 
             while i < s.text.count {
@@ -206,6 +206,27 @@ proto_lex :: (s: *proto_Schema) { // jailint: allow(cognitive_complexity)
                         if !count proto_schema_fail(s, tok, "expected hex escape digits");
 
                         byte = cast(u8) value;
+                    } else if byte == #char "u" || byte == #char "U" {
+                        code, ok := proto_unicode_escape(s.text, *i, ifx byte == #char "u" then 4 else 8);
+
+                        // A high surrogate is only half of a code point: its pair must follow.
+                        if ok && code >= 0xd800 && code <= 0xdbff && i + 1 < s.text.count && s.text[i] == 92 && s.text[i + 1] == #char "u" {
+                            i += 2;
+                            low, paired := proto_unicode_escape(s.text, *i, 4);
+                            ok = paired && low >= 0xdc00 && low <= 0xdfff;
+                            code = 0x10000 + ((code - 0xd800) << 10) + (low - 0xdc00);
+                        }
+
+                        if !ok || code > 0x10ffff || (code >= 0xd800 && code <= 0xdfff) proto_schema_fail(s, tok, "invalid unicode escape");
+                        else {
+                            encoded: [4] u8;
+                            utf8 := string.{ encoded.count, encoded.data };
+
+                            Unicode.character_utf32_to_utf8(cast(u32) code, *utf8);
+                            append(*b, utf8);
+                        }
+
+                        continue;
                     } else if byte >= #char "0" && byte <= #char "7" {
                         value := cast(s64) byte - #char "0";
                         count := 1;
@@ -281,6 +302,20 @@ proto_qualified :: (s: *proto_Schema) -> string {
     }
 
     return builder_to_string(*b);
+}
+
+// The value of the `digits` hex digits of a unicode escape at `i`, which moves past them.
+proto_unicode_escape :: (text: string, i: *s64, digits: s64) -> s64, bool {
+    value: s64;
+
+    for 1..digits {
+        if i.* >= text.count || proto_hex_digit(text[i.*]) < 0 return 0, false;
+
+        value = value * 16 + proto_hex_digit(text[i.*]);
+        i.* += 1;
+    }
+
+    return value, true;
 }
 
 proto_number :: (s: *proto_Schema) -> s64 {

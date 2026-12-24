@@ -13,6 +13,7 @@ proto_Node :: struct {
     name: string;
     full: string;
     jai: string;
+    ref: string; // how generated code refers to it (proto_name_references)
     parent: *proto_Node;
     children: [..] *proto_Node;
     fields: [..] *proto_Field;
@@ -254,12 +255,15 @@ proto_parse_field :: (s: *proto_Schema, node: *proto_Node, oneof: string = "", e
         field.optional = true;
     }
 
-    if oneof.count && (field.repeated || field.optional || proto_peek(s).text == "map") {
+    // `map` starts a map type only before `<`; alone it names a message or enum.
+    is_map := proto_peek(s).text == "map" && s.tokens[s.pos + 1].text == "<";
+
+    if oneof.count && (field.repeated || field.optional || is_map) {
         proto_schema_fail(s, field.token, "repeated, optional and map fields are not allowed in a oneof");
         return;
     }
 
-    if extending.count && (field.required || proto_peek(s).text == "map") {
+    if extending.count && (field.required || is_map) {
         proto_schema_fail(s, field.token, "extensions cannot be required or maps");
         return;
     }
@@ -268,9 +272,9 @@ proto_parse_field :: (s: *proto_Schema, node: *proto_Node, oneof: string = "", e
 
     key: string;
     value: string;
-    is_map := proto_eat(s, "map");
 
     if is_map {
+        proto_take(s);
         if field.repeated || field.optional proto_schema_fail(s, field.token, "map cannot have a field label");
 
         proto_expect(s, "<");

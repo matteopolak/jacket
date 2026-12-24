@@ -147,6 +147,7 @@ proto_generate_schema :: () -> string {
 #import "Compiler";
 #import "File";
 #import "File_Utilities";
+Unicode :: #import "Unicode";
 Sorting :: #import "Sort";
 
 proto_symbols :: #import "Extensions/Hash_Map";

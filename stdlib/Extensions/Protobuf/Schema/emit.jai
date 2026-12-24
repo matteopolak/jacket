@@ -9,6 +9,8 @@ proto_emit_schema :: (s: *proto_Schema, b: *String_Builder) {
 
     if s.options.grpc append(b, "#assert OS != .WASM \"generated gRPC services require native Io\";\nproto_g :: #import \"Extensions/Grpc\";\nproto_h :: #import \"Extensions/Http\";\nproto_i :: #import \"Extensions/Io\";\n");
 
+    for s.nodes if it.ref != it.jai proto_emit(b, "% :: %;\n", it.ref, it.jai);
+
     append(b, "#scope_export\n");
     proto_emit_packages(s, b);
     proto_emit_registry(s, b);
@@ -185,7 +187,7 @@ proto_emit_map_entry :: (s: *proto_Schema, b: *String_Builder, f: *proto_Field, 
 }
 
 proto_emit_size :: (s: *proto_Schema, b: *String_Builder, node: *proto_Node) {
-    proto_emit(b, "proto_size :: (v: *%, c: *[..] u32) -> s64 {\nslot := c.count;\nproto_b.array_add(c, 0);\nn: s64;\n", node.jai);
+    proto_emit(b, "proto_size :: (v: *%, c: *[..] u32) -> s64 {\nslot := c.count;\nproto_b.array_add(c, 0);\nn: s64;\n", node.ref);
 
     for f: node.fields {
         if f.map_entry && s.options.map != .CUSTOM {
@@ -200,7 +202,7 @@ proto_emit_size :: (s: *proto_Schema, b: *String_Builder, node: *proto_Node) {
 }
 
 proto_emit_encode :: (s: *proto_Schema, b: *String_Builder, node: *proto_Node) {
-    proto_emit(b, "proto_encode :: (v: *%, w: *proto_r.Writer) {\n", node.jai);
+    proto_emit(b, "proto_encode :: (v: *%, w: *proto_r.Writer) {\n", node.ref);
 
     for f: node.fields {
         if f.map_entry && s.options.map != .CUSTOM {
@@ -268,7 +270,7 @@ proto_emit_item_free :: (b: *String_Builder, f: *proto_Field, expr: string) {
 }
 
 proto_emit_free :: (s: *proto_Schema, b: *String_Builder, node: *proto_Node) {
-    proto_emit(b, "proto_free :: proto_r.free_message;\nproto_release :: (v: *%) {\n", node.jai);
+    proto_emit(b, "proto_free :: proto_r.free_message;\nproto_release :: (v: *%) {\n", node.ref);
     for name: node.oneofs proto_emit(b, "proto_r.free_oneof(*v.%);\n", proto_jai_name(name));
 
     for f: node.fields {
@@ -305,7 +307,7 @@ proto_emit_equal :: (s: *proto_Schema, b: *String_Builder, node: *proto_Node) {
         return;
     }
 
-    proto_emit(b, "proto_equal :: (a: *%, b: *%) -> bool {\nreturn true", node.jai, node.jai);
+    proto_emit(b, "proto_equal :: (a: *%, b: *%) -> bool {\nreturn true", node.ref, node.ref);
     for name: node.oneofs proto_emit(b, "\n&& proto_r.equal_oneof(*a.%, *b.%)", proto_jai_name(name), proto_jai_name(name));
 
     for f: node.fields {
@@ -324,7 +326,7 @@ proto_emit_equal :: (s: *proto_Schema, b: *String_Builder, node: *proto_Node) {
 }
 
 proto_emit_equal_custom :: (s: *proto_Schema, b: *String_Builder, node: *proto_Node) {
-    proto_emit(b, "proto_equal :: (a: *%, b: *%) -> bool {\n", node.jai, node.jai);
+    proto_emit(b, "proto_equal :: (a: *%, b: *%) -> bool {\n", node.ref, node.ref);
     for name: node.oneofs proto_emit(b, "if !proto_r.equal_oneof(*a.%, *b.%) return false;\n", proto_jai_name(name), proto_jai_name(name));
 
     for f: node.fields {
@@ -378,7 +380,7 @@ proto_emit_read_value :: (b: *String_Builder, f: *proto_Field, expr: string, pat
     if proto_is_message(f) {
         reader := "read_message";
         if f.features.message == "DELIMITED" reader = "read_group";
-        proto_emit(b, "if !% % = proto_b.New(%);\nif !proto_r.%(r, %) return proto_r.field_error(r, \"%\");\n", expr, expr, f.target.jai, reader, expr, path);
+        proto_emit(b, "if !% % = proto_b.New(%);\nif !proto_r.%(r, %) return proto_r.field_error(r, \"%\");\n", expr, expr, f.target.ref, reader, expr, path);
     } else proto_emit(b, "if !proto_r.read_scalar(r, *%, .%) return proto_r.field_error(r, \"%\");\n", expr, proto_field_kind(f), path);
 }
 
@@ -421,7 +423,7 @@ proto_emit_read_field :: (s: *proto_Schema, b: *String_Builder, node: *proto_Nod
         else proto_emit(b, "ok = proto_r.read_scalar(r, *item, .%);\n", proto_field_kind(f));
 
         append(b, "if !ok {\n");
-        if proto_is_message(f) proto_emit(b, "%.proto_free(*item);\n", f.target.jai);
+        if proto_is_message(f) proto_emit(b, "%.proto_free(*item);\n", f.target.ref);
         else proto_emit_item_free(b, f, "item");
 
         proto_emit(b, "return proto_r.field_error(r, \"%\", v.%.count);\n}\nproto_b.array_add(*v.%, item);\n", f.name, f.jai, f.jai);
@@ -448,12 +450,12 @@ proto_emit_merge :: (s: *proto_Schema, b: *String_Builder, node: *proto_Node) {
     for node.fields if (it.map_entry && s.options.map == .CUSTOM) special = true;
 
     if special {
-        proto_emit(b, "proto_read :: inline (v: *%, r: *proto_r.Reader, $field: s64, wire: u64) -> bool {\n", node.jai);
+        proto_emit(b, "proto_read :: inline (v: *%, r: *proto_r.Reader, $field: s64, wire: u64) -> bool {\n", node.ref);
         for node.fields if (it.map_entry && s.options.map == .CUSTOM) proto_emit_read_field(s, b, node, it);
         append(b, "return false;\n}\n");
     }
 
-    proto_emit(b, "proto_merge :: (v: *%, r: *proto_r.Reader) -> bool {\nold_extra := r.extra;\nr.extra = *v.proto_extra;\ndefer r.extra = old_extra;\nwhile proto_r.remaining(r) > 0 {\nr.tag_start = r.pos;\ntag := proto_r.read_tag(r);\nif r.error.kind != .NONE return false;\nif tag & 7 == 4 return proto_r.end_group(r, tag);\nif tag == {\n", node.jai);
+    proto_emit(b, "proto_merge :: (v: *%, r: *proto_r.Reader) -> bool {\nold_extra := r.extra;\nr.extra = *v.proto_extra;\ndefer r.extra = old_extra;\nwhile proto_r.remaining(r) > 0 {\nr.tag_start = r.pos;\ntag := proto_r.read_tag(r);\nif r.error.kind != .NONE return false;\nif tag & 7 == 4 return proto_r.end_group(r, tag);\nif tag == {\n", node.ref);
 
     for f: node.fields {
         proto_emit(b, "case %", f.number * 8 + proto_field_wire(f));
@@ -493,7 +495,7 @@ proto_emit_extension_checks :: (b: *String_Builder, node: *proto_Node) {
         if f.wire_kind != "STRING" && !(proto_is_message(f) && f.target.verifies) continue;
 
         element := "string";
-        if f.target element = f.target.jai;
+        if f.target element = f.target.ref;
 
         proto_emit(b, "if number == % return proto_r.check_extension(r, tag, .%, %, %);\n", f.number, proto_field_kind(f), element, proto_quote(e.full));
     }
@@ -672,6 +674,7 @@ proto_default_value :: (f: *proto_Field) -> string {
     } else if value == "inf" value = proto_schema_format("cast(%) #run proto_r.float_default(false, false)", proto_field_type(f));
     else if value == "-inf" value = proto_schema_format("cast(%) #run proto_r.float_default(true, false)", proto_field_type(f));
     else if value == "nan" value = proto_schema_format("cast(%) #run proto_r.float_default(false, true)", proto_field_type(f));
+    else if value == "-nan" value = proto_schema_format("cast(%) #run proto_r.float_default(true, true)", proto_field_type(f));
 
     return value;
 }
@@ -682,12 +685,12 @@ proto_emit_extension :: (b: *String_Builder, node: *proto_Node) {
     f := node.fields[0];
     element := proto_field_type(f);
 
-    if f.target element = f.target.jai;
+    if f.target element = f.target.ref;
 
     mode := "Extension";
     if f.repeated mode = "Repeated_Extension";
 
-    proto_emit(b, "% :: proto_r.%(%, %, .%).{number = %, name = %", proto_jai_name(node.name), mode, f.extendee.jai, element, proto_field_kind(f), f.number, proto_quote(node.full));
+    proto_emit(b, "% :: proto_r.%(%, %, .%).{number = %, name = %", proto_jai_name(node.name), mode, f.extendee.ref, element, proto_field_kind(f), f.number, proto_quote(node.full));
     if f.repeated && proto_packable(f) && f.packed append(b, ", packed = true");
 
     value := proto_default_value(f);
@@ -697,7 +700,7 @@ proto_emit_extension :: (b: *String_Builder, node: *proto_Node) {
 }
 
 proto_emit_check :: (s: *proto_Schema, b: *String_Builder, node: *proto_Node) {
-    proto_emit(b, "proto_check :: (v: *%, r: *proto_r.Reader) -> bool {\n", node.jai);
+    proto_emit(b, "proto_check :: (v: *%, r: *proto_r.Reader) -> bool {\n", node.ref);
 
     for f: node.fields {
         if f.required {
@@ -792,7 +795,7 @@ proto_emit_json_support :: (s: *proto_Schema, b: *String_Builder, node: *proto_N
     }
 
     // JSON prints and reads the extensions this schema declares as `[full.name]` keys.
-    for node.extensions proto_emit(b, "proto_extension_% :: %;\n", it_index, it.jai);
+    for node.extensions proto_emit(b, "proto_extension_% :: %;\n", it_index, it.ref);
 
     if s.options.map != .CUSTOM return;
 
@@ -835,12 +838,14 @@ proto_emit_service :: (_s: *proto_Schema, b: *String_Builder, service: *proto_Se
     for method: service.methods {
         name := method.jai;
 
+        proto_emit(b, "proto_method_% :: %;\n", name, name);
+
         proto_emit(b, "% :: proto_g.Method.{ path = \"/%/%\", client_streaming = %, server_streaming = % };\n", name, service.full, method.name, ifx method.client_streaming then "true" else "false", ifx method.server_streaming then "true" else "false");
 
         for client: bool.[true, false] {
             suffix := ifx client then "Client" else "Server";
-            input := ifx client then method.input.jai else method.output.jai;
-            output := ifx client then method.output.jai else method.input.jai;
+            input := ifx client then method.input.ref else method.output.ref;
+            output := ifx client then method.output.ref else method.input.ref;
             pointer := ifx client then "" else "*";
             call_arg := ifx client then "*self.call" else "self.call";
 
@@ -867,10 +872,10 @@ proto_emit_service :: (_s: *proto_Schema, b: *String_Builder, service: *proto_Se
             append(b, "}\n");
         }
 
-        proto_emit(b, "%_open :: (channel: *proto_g.Channel, options := proto_g.Call_Options.{}) -> %_Client, proto_g.Status { call, status := proto_g.open_call(channel, %, options); return .{ call }, status; }\n", name, name, name);
+        proto_emit(b, "%_open :: (channel: *proto_g.Channel, options := proto_g.Call_Options.{}) -> %_Client, proto_g.Status { call, status := proto_g.open_call(channel, proto_method_%, options); return .{ call }, status; }\n", name, name, name);
 
         if !method.client_streaming && !method.server_streaming {
-            proto_emit(b, "%_call :: (channel: *proto_g.Channel, request: %, options := proto_g.Call_Options.{}) -> %, proto_g.Status {\n", name, method.input.jai, method.output.jai);
+            proto_emit(b, "%_call :: (channel: *proto_g.Channel, request: %, options := proto_g.Call_Options.{}) -> %, proto_g.Status {\n", name, method.input.ref, method.output.ref);
             proto_emit(b, "client, status := %_open(channel, options); if status.code != .OK return .{}, status; defer %_Client.close(*client);\n", name, name);
             proto_emit(b, "status = %_Client.send(*client, request); proto_g.free_status(*status);\n", name);
             proto_emit(b, "status = %_Client.close_send(*client); proto_g.free_status(*status);\n", name);
@@ -888,7 +893,7 @@ proto_emit_service :: (_s: *proto_Schema, b: *String_Builder, service: *proto_Se
         name := method.jai;
         proto_emit(b, "%_serve :: (request: *proto_h.Request, handlers: *Handlers) -> proto_h.Response {\n", name);
         proto_emit(b, "invoke :: (raw: *proto_g.Call, data: *void) -> proto_g.Status { handlers := cast(*Handlers) data; if !handlers.% return .{ code = .UNIMPLEMENTED }; typed := %_Server.{ raw }; return handlers.%(*typed, handlers.state); }\n", name, name, name);
-        proto_emit(b, "return proto_g.serve_call(request, %, invoke, handlers, handlers.options); }\n", name);
+        proto_emit(b, "return proto_g.serve_call(request, proto_method_%, invoke, handlers, handlers.options); }\n", name);
     }
 
     append(b, "register :: (app: *proto_h.App, handlers: *Handlers) {\n");
