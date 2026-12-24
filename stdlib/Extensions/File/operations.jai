@@ -460,7 +460,7 @@ replace :: (from: string, to: string) -> Fs_Failure {
     // assert(!failed(close(*file)));
     // ```
     lock :: (stream: *Stream, mode := Lock_Mode.EXCLUSIVE) -> Fs_Failure {
-        if !stream.handle return .{ .INVALID, 0, "" };
+        if !stream.handle || stream.is_standard_input return .{ .INVALID, 0, "" };
 
         _, failure := sys_lock(stream.handle, mode, true);
 
@@ -484,7 +484,7 @@ replace :: (from: string, to: string) -> Fs_Failure {
     // assert(!failed(close(*first)) && !failed(close(*second)));
     // ```
     try_lock :: (stream: *Stream, mode := Lock_Mode.EXCLUSIVE) -> bool, Fs_Failure {
-        if !stream.handle return false, .{ .INVALID, 0, "" };
+        if !stream.handle || stream.is_standard_input return false, .{ .INVALID, 0, "" };
 
         return sys_lock(stream.handle, mode, false);
     }
@@ -503,7 +503,7 @@ replace :: (from: string, to: string) -> Fs_Failure {
     // assert(!failed(close(*file)));
     // ```
     unlock :: (stream: *Stream) -> Fs_Failure {
-        if !stream.handle return .{ .INVALID, 0, "" };
+        if !stream.handle || stream.is_standard_input return .{ .INVALID, 0, "" };
 
         return sys_unlock(stream.handle);
     }

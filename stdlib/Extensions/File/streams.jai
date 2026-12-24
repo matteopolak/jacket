@@ -31,14 +31,44 @@ open :: (path: string, mode := Open_Mode.READ) -> Stream, Fs_Failure {
     return stream, .{};
 }
 
+// The program's standard input, to read what is typed at the keyboard or piped in, with `read_line` or `read`. It
+// fails with `UNSUPPORTED` on wasm and `NOT_FOUND` when the program has no standard input (a Windows program without
+// a console). Text is UTF-8, also from a Windows console, where Ctrl+Z at the start of a line ends the input.
+// `close` leaves the program's standard input open. The stream takes no more from the system than it returns, so a
+// program started afterwards reads on from there. Do not mix it with other readers of standard input, such as the C
+// library's `scanf`.
+//
+// ```jai
+// input, failure := standard_input();
+// if !failed(failure) {
+//     name, ok := read_line(*input);
+//     if ok print("Hello, %.\n", name);
+// }
+// ```
+standard_input :: () -> Stream, Fs_Failure {
+    handle, failure := sys_standard_input();
+
+    if failed(failure) return .{}, failure;
+
+    stream: Stream;
+    stream.handle = handle;
+    stream.readable = true;
+    stream.is_standard_input = true;
+
+    return stream, .{};
+}
+
 // Flushes and closes `stream` and leaves it closed. Closing a closed stream does nothing and succeeds. The stream is
 // closed even when this reports a failure, which then means some bytes did not reach the system.
 close :: (stream: *Stream) -> Fs_Failure {
     if !stream.handle return .{};
 
     handle := stream.handle;
+    standard := stream.is_standard_input;
 
     stream.* = .{};
+
+    if standard return .{};
 
     return sys_close(handle);
 }
@@ -48,6 +78,8 @@ close :: (stream: *Stream) -> Fs_Failure {
 read :: (stream: *Stream, into: [] u8) -> s64, Fs_Failure {
     if !stream.handle || !stream.readable return 0, .{ .INVALID, 0, "" };
     if into.count == 0 return 0, .{};
+
+    if stream.is_standard_input return sys_read_standard_input(into.data, into.count);
 
     before_read(stream);
 
@@ -107,6 +139,7 @@ write_string :: (stream: *Stream, text: string) -> Fs_Failure {
 // position. A position past the end is allowed: a write there leaves zeros in between.
 seek :: (stream: *Stream, offset: s64, from: Seek_From) -> s64, Fs_Failure {
     if !stream.handle return -1, .{ .INVALID, 0, "" };
+    if stream.is_standard_input return -1, .{ .UNSUPPORTED, 0, "" };
 
     stream.last_was_write = false;
 
@@ -158,6 +191,7 @@ truncate :: (stream: *Stream, length: s64) -> Fs_Failure {
 // is `sync`.
 flush :: (stream: *Stream) -> Fs_Failure {
     if !stream.handle return .{ .INVALID, 0, "" };
+    if stream.is_standard_input return .{};
 
     return sys_flush(stream.handle);
 }
@@ -167,6 +201,7 @@ flush :: (stream: *Stream) -> Fs_Failure {
 // report success without writing; nothing here can see that.
 sync :: (stream: *Stream) -> Fs_Failure {
     if !stream.handle return .{ .INVALID, 0, "" };
+    if stream.is_standard_input return .{ .UNSUPPORTED, 0, "" };
 
     // Windows flushes only a handle that can write; a stream opened to read has nothing of its own to flush.
     #if OS == .WINDOWS {

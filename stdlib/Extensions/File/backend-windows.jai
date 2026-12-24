@@ -14,6 +14,7 @@ W_ACCESS_DENIED :: 5;
 W_NOT_SAME_DEVICE :: 17;
 W_FILE_EXISTS :: 80;
 W_INVALID_PARAMETER :: 87;
+W_BROKEN_PIPE :: 109;
 W_BUFFER_OVERFLOW :: 111;
 W_INSUFFICIENT_BUFFER :: 122;
 W_DIR_NOT_EMPTY :: 145;
@@ -155,6 +156,92 @@ sys_read :: (handle: *void, data: *void, count: s64) -> s64, Fs_Failure {
     }
 
     return total, .{};
+}
+
+sys_standard_input :: () -> *void, Fs_Failure {
+    handle := Windows_Api.GetStdHandle(.STD_INPUT_HANDLE);
+
+    if !handle || handle == Windows_Api.INVALID_HANDLE_VALUE return null, .{ .NOT_FOUND, 0, "" };
+
+    return handle, .{};
+}
+
+// A console is read as UTF-16, whatever code page it uses; a pipe or a file gives its bytes unchanged.
+sys_read_standard_input :: (data: *void, count: s64) -> s64, Fs_Failure {
+    handle, failure := sys_standard_input();
+
+    if failed(failure) return 0, failure;
+
+    mode: u32;
+
+    if Windows_Api.GetConsoleMode(handle, *mode) != 0 return read_console(handle, data, count);
+
+    got: u32;
+
+    if Windows_Api.ReadFile(handle, data, cast(u32) min(count, 1 << 30), *got, null) == 0 {
+        // The writer of a pipe closed it: that is its end.
+        if Windows_Api.GetLastError() == W_BROKEN_PIPE return 0, .{};
+
+        return 0, system_failure("");
+    }
+
+    return got, .{};
+}
+
+// What a console gave that the caller had no room for, as UTF-8, and the half of a surrogate pair still waiting for the
+// other. Every standard input stream shares them, as they share the console.
+CONSOLE_UNITS :: 256;
+
+console_bytes: [CONSOLE_UNITS * 3 + 3] u8;
+console_start: s64;
+console_end: s64;
+console_high: u16;
+console_in_line: bool;
+
+read_console :: (handle: HANDLE, data: *void, count: s64) -> s64, Fs_Failure {
+    while console_start == console_end {
+        units: [CONSOLE_UNITS + 1] u16 = ---;
+        held := 0;
+
+        if console_high {
+            units[0] = console_high;
+            held = 1;
+        }
+
+        got: u32;
+
+        if Windows_Api.ReadConsoleW(handle, units.data + held, CONSOLE_UNITS, *got, null) == 0 return 0, system_failure("");
+        if got == 0 return 0, .{};
+
+        // Ctrl+Z at the start of a line is the console's end of input.
+        if !console_in_line && units[held] == 0x1A return 0, .{};
+
+        total := held + cast(s64) got;
+
+        console_in_line = units[total - 1] != #char "\n";
+        console_high = 0;
+
+        if units[total - 1] >= 0xD800 && units[total - 1] <= 0xDBFF {
+            console_high = units[total - 1];
+            total -= 1;
+        }
+
+        if total == 0 continue;
+
+        bytes := Windows_Api.WideCharToMultiByte(65001, 0, units.data, cast(s32) total, console_bytes.data, console_bytes.count, null, null);
+
+        if bytes <= 0 return 0, system_failure("");
+
+        console_start = 0;
+        console_end = bytes;
+    }
+
+    give := min(count, console_end - console_start);
+
+    memcpy(data, console_bytes.data + console_start, give);
+    console_start += give;
+
+    return give, .{};
 }
 
 sys_write :: (handle: *void, data: *void, count: s64) -> Fs_Failure {

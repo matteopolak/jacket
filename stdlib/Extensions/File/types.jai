@@ -123,6 +123,8 @@ Stream :: struct {
     appending: bool;
     // The last use was a write, so a read must first reposition (the C library's rule for a stream used both ways).
     last_was_write: bool;
+    // The program's standard input (`standard_input`): read straight from the system, and left open by `close`.
+    is_standard_input: bool;
 }
 
 // Whether `stream` is open.

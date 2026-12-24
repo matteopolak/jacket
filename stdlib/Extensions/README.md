@@ -34,7 +34,7 @@ their path, so the import says the code is jaic-only:
 | `#import "Extensions/Allocators";` | Per-frame arenas, a stack allocator, a constant-time general allocator, object and handle pools, an offset allocator for GPU buffers, and mimalloc and rpmalloc 2.0 as a `context.allocator` ([docs](../../docs/extensions/allocators.md)) |
 | `#import "Extensions/Android_App";` | The window, assets and system log of an Android native activity, on top of `Android` ([docs](../../docs/extensions/android-app.md)) |
 | `#import "Extensions/Storage"(NAME = "my-game");` | What a program saves for its user, as bytes under names: files natively, IndexedDB in a web page ([docs](../../docs/extensions/storage.md)) |
-| `#import "Extensions/File";` | Files, folders and paths in one module: atomic whole-file writes, streams, sorted listings and walks, copy and move, temp files and memory mapping ([docs](../../docs/extensions/file.md)) |
+| `#import "Extensions/File";` | Files, folders and paths in one module: atomic whole-file writes, streams, sorted listings and walks, copy and move, temp files, memory mapping and standard input ([docs](../../docs/extensions/file.md)) |
 | `#import "Extensions/Digest";` | MD5, SHA-1 and SHA-2 in Jai, checksums and fast hashes, one shape for one-shot, incremental and file digests ([docs](../../docs/extensions/digest.md)) |
 | `#import "Extensions/Hash_Map";` | An opt-in hash map that stores each key once and probes sixteen slots per step (`Map.insert`, `find`, `get`, `entry`, `delete`) |
 | `#import "Extensions/Jai_Format";` | The Jai source formatter behind `jaifmt` (text in, text out) |

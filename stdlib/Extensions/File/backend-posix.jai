@@ -141,6 +141,31 @@ sys_write :: (handle: *void, data: *void, count: s64) -> Fs_Failure {
     return .{};
 }
 
+// Standard input has no `FILE` here: the C library would read ahead into its own buffer.
+sys_standard_input :: () -> *void, Fs_Failure {
+    #if OS == .WASM {
+        return null, .{ .UNSUPPORTED, 0, "" };
+    } else {
+        // `read` needs no handle; `Stream` needs one that is not null.
+        return cast(*void) 1, .{};
+    }
+}
+
+sys_read_standard_input :: (data: *void, count: s64) -> s64, Fs_Failure {
+    #if OS == .WASM {
+        return 0, .{ .UNSUPPORTED, 0, "" };
+    } else {
+        while true {
+            got := cast(s64) P.read(0, data, xx min(count, TRANSFER_LIMIT));
+
+            if got >= 0 return got, .{};
+            if Errno.errno() != Errno.EINTR return 0, system_failure("");
+        }
+
+        return 0, .{};
+    }
+}
+
 sys_seek :: (handle: *void, offset: s64, from: Seek_From) -> s64, Fs_Failure {
     file := cast(*P.FILE) handle;
     whence: s32 = 0;

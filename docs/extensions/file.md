@@ -81,6 +81,29 @@ start
 
 `flush` hands buffered bytes to the system, which makes them visible to other readers, while `sync` asks the device to keep them (`fsync`, or `FlushFileBuffers` on Windows). A new file also needs `sync_directory` on its folder before its name is safe from a power cut, and on macOS `fsync` doesn't wait for the drive's own cache. `truncate` cuts or zero-extends a file without moving the position.
 
+## Standard input
+
+`standard_input` is a `Stream` of what is typed at the keyboard or piped into the program. `read_line` gives one line at a time, without its ending, and `false` when the input ends: Ctrl+D on Linux and macOS, Ctrl+Z and Enter in a Windows console.
+
+```jai
+#import "Basic";
+F :: #import "Extensions/File";
+
+main :: () {
+    input, failure := F.standard_input();
+
+    if F.failed(failure) return;
+
+    print("Your name? ");
+
+    name, ok := F.read_line(*input);
+
+    if ok print("Hello, %.\n", name);
+}
+```
+
+It fails with `UNSUPPORTED` on wasm.
+
 ## Folders
 
 `list` returns the entries of a folder as paths relative to it, in byte order, so the result is the same on every machine. It lists only direct children unless you ask for `recursive`, and can leave hidden names out or stop after `limit` entries, telling you in a third result whether it cut anything off. `walk` visits the same entries through a callback that can skip a folder or stop, and `glob` picks entries by pattern:
