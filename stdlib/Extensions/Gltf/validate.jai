@@ -175,12 +175,7 @@ validate_hierarchy :: (asset: *Gltf_Asset, options: Gltf_Options) -> Gltf_Error 
 
         if n.weights.count && (n.mesh.state != .SET || !d.meshes[n.mesh.value].primitives.count || n.weights.count != d.meshes[n.mesh.value].primitives[0].targets.count) return failure(.INVALID, "node weights require matching morph targets", p);
 
-        if n.rotation.count {
-            length: float64;
-            for n.rotation length += cast(float64) it * it;
-            // Squared bounds correspond to a 0.001 error in vector length.
-            if length < 0.998001 || length > 1.002001 return failure(.INVALID, "rotation must be a unit quaternion", p);
-        }
+        if n.rotation.count && !unit_length(n.rotation) return failure(.INVALID, "rotation must be a unit quaternion", p);
 
         for child, j: n.children {
             if child >= d.nodes.count return failure(.INVALID, "node index out of range", tprint("%/children/%", p, j));
@@ -488,10 +483,31 @@ validate_animations :: (asset: *Gltf_Asset, options: Gltf_Options) -> Gltf_Error
                 }
 
                 if output.type != expected_type || output.component_type != .FLOAT || output.count != cast(s64) input.count * multiplier return failure(.INVALID, "animation output format or count mismatch", cp);
+
+                if path == .ROTATION && has_data(output) {
+                    e := rotation_keys(asset, sampler.output, sampler.interpolation == .CUBICSPLINE, cp);
+                    if e.kind != .NONE return e;
+                }
             }
 
             if !known(path) || (path == .POINTER && channel.target.extensions.kind == .NULL) return failure(.INVALID, "invalid animation target path", cp);
         }
+    }
+
+    return .{};
+}
+
+// Every key of a rotation channel is a unit quaternion. A cubic spline stores an in-tangent, the key and an out-tangent.
+rotation_keys :: (asset: *Gltf_Asset, output: u32, spline: bool, path: string) -> Gltf_Error {
+    cursor := Gltf_Cursor.{ asset = asset, accessor = output };
+
+    for element: 0..cast(s64) asset.document.accessors[output].count - 1 {
+        q, _, e := gltf_next_floats(*cursor);
+        if e.kind != .NONE return e;
+        if spline && element % 3 != 1 continue;
+
+        // The tolerance of the Khronos validator, which admits keys quantized to 8 bits.
+        if !unit_length(.[q[0], q[1], q[2], q[3]], 0.00769) return failure(.INVALID, "rotation must be a unit quaternion", path);
     }
 
     return .{};
@@ -514,6 +530,20 @@ validate_cameras :: (asset: *Gltf_Asset, options: Gltf_Options) -> Gltf_Error {
     }
 
     return .{};
+}
+
+// Whether an accessor's values come from the asset. Without a buffer view or sparse replacements they are zeros
+// that stand in for what an extension supplies, such as decompressed mesh data.
+has_data :: (a: Gltf_Accessor) -> bool {
+    return a.buffer_view.state == .SET || a.sparse != null;
+}
+
+// Whether the vector's length is one, to within `tolerance`.
+unit_length :: (v: [] float32, tolerance: float64 = 0.001) -> bool {
+    length: float64;
+    for v length += cast(float64) it * it;
+
+    return length >= (1 - tolerance) * (1 - tolerance) && length <= (1 + tolerance) * (1 + tolerance);
 }
 
 valid_ref :: (r: Json_Field(u32), count: s64) -> bool {
@@ -664,9 +694,7 @@ attribute_data :: (asset: *Gltf_Asset, index: u32, key: string, p: string) -> Gl
         if e.kind != .NONE return e;
 
         if key == "NORMAL" || key == "TANGENT" {
-            length := cast(float64) v[0] * v[0] + cast(float64) v[1] * v[1] + cast(float64) v[2] * v[2];
-            // Squared bounds correspond to a 0.001 error in vector length.
-            if length < 0.998001 || length > 1.002001 || (key == "TANGENT" && v[3] != -1 && v[3] != 1) return failure(.INVALID, "invalid normal or tangent", p);
+            if !unit_length(.[v[0], v[1], v[2]]) || (key == "TANGENT" && v[3] != -1 && v[3] != 1) return failure(.INVALID, "invalid normal or tangent", p);
         } else if begins_with(key, "COLOR_") for k: 0..rows * cols - 1 if v[k] < 0 || v[k] > 1 return failure(.INVALID, "color outside unit interval", p);
     }
 
