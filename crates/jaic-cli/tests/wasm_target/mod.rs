@@ -966,3 +966,17 @@ fn a_library_without_a_wasm_build_fails_the_link() {
 
     assert!(imports(&dir.path().join("host.wasm")).contains(&"page.beep".to_string()));
 }
+
+/// A build for wasm runs a thunk for the address, inside the default of `Context` itself.
+#[test]
+fn wasm_builds_a_context_default_that_is_the_address_of_a_variable() {
+    let dir = TempDir::new("wasm-context-pointer");
+    let name = "add-context-pointer-to-global.jai";
+
+    std::fs::copy(
+        repo_root().join("tests/compiler/regressions").join(name),
+        dir.join(name),
+    )
+    .unwrap();
+    jaic(&dir, &[name, "-os", "wasm", "-backend", "llvm"]);
+}
