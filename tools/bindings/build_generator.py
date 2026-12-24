@@ -100,7 +100,6 @@ def build(jaic: Path, out: Path, release: bool = False) -> Path:
             raise SystemExit("set LLVM_PREFIX to the folder of an LLVM install")
         run([sys.executable, ROOT / "tools/ci/package_bindings_helpers.py", "--platform", f"windows-{cpu}",
              "--llvm-prefix", prefix, "--out", libraries])
-        shutil.copy2(libraries / "generator_platform.dll", out / "generator_platform.dll")
     else:
         run([sys.executable, CHECKS / "build_generator_platform.py"])
         # The helper just built is in the checkout's stdlib, whichever jaic compiles.
