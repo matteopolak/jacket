@@ -116,7 +116,9 @@ Link_Check :: enum u8 {
     SHAPE; // only the shape of the link: it must not end in `.html` or `/`
 }
 
-// Reports sorted, unique internal-link problems with the API site's resolution rules. The list
+// Reports sorted, unique internal-link problems with the API site's resolution rules. A link with
+// a scheme (`https:`, `mailto:`) or starting with `//` leaves the site and isn't checked, and a
+// relative link starts at its page's folder, as in a browser. The list
 // and its strings are in temporary storage: print or copy them before the next reset.
 // ```jai
 // w: Site_Writer;
@@ -146,9 +148,12 @@ check_links :: (w: *Site_Writer, check := Link_Check.RESOLVE) -> [] string {
         if !ends_with(path, ".html") continue;
 
         for link: links {
+            absolute := w.base_url.count > 0 && begins_with(link, w.base_url);
+            if begins_with(link, "//") && !(absolute && begins_with(w.base_url, "//")) continue;
+
             inside := link;
-            if begins_with(link, w.base_url) inside = advance(link, w.base_url.count);
-            else if link.count == 0 || begins_with(link, "#") || contains(link, "://") || begins_with(link, "/") continue;
+            if absolute inside = advance(link, w.base_url.count);
+            else if link.count == 0 || link[0] == #char "#" || link[0] == #char "?" || link[0] == #char "/" || has_scheme(link) continue;
 
             end := inside.count;
 
@@ -164,8 +169,15 @@ check_links :: (w: *Site_Writer, check := Link_Check.RESOLVE) -> [] string {
             else if ends_with(target, "/") message = tprint("%: link `%` ends in /", path, link);
             else if check == .RESOLVE {
                 file := target;
-                if target.count == 0 file = "index.html";
-                else if !Maps.find(*w.files, file) file = tprint("%.html", target);
+
+                if !absolute {
+                    inside_site: bool;
+                    file, inside_site = from_folder_of(path, target);
+                    if !inside_site continue;
+                }
+
+                if file.count == 0 file = "index.html";
+                else if !Maps.find(*w.files, file) file = tprint("%.html", file);
                 if !Maps.find(*w.files, file) message = tprint("%: link `%` leads to no written file", path, link);
             }
 
@@ -186,6 +198,42 @@ Maps :: #import "Extensions/Hash_Map";
 Threads :: #import "Thread";
 Files :: #import "File";
 Sorting :: #import "Sort";
+
+// `scheme:` before any `/`, `?` or `#`: a URL of its own, not a path in the site.
+has_scheme :: (link: string) -> bool {
+    for c, i: link {
+        if c == #char ":" return i > 0;
+
+        letter := (c | 32) >= #char "a" && (c | 32) <= #char "z";
+        if letter continue;
+        if i == 0 || !(c >= #char "0" && c <= #char "9" || c == #char "+" || c == #char "-" || c == #char ".") break;
+    }
+
+    return false;
+}
+
+// The path `link` names from the page at `page`, in temporary storage; false when `..` climbs out
+// of the site.
+from_folder_of :: (page: string, link: string) -> string, bool {
+    parts: [..] string;
+    parts.allocator = temp;
+    slash := find_index_from_right(page, #char "/");
+
+    if slash >= 0 {
+        folders := split(slice(page, 0, slash), "/",, temp);
+        for folders array_add(*parts, it);
+    }
+
+    names := split(link, "/",, temp);
+    for names {
+        if it == ".." {
+            if parts.count == 0 return "", false;
+            parts.count -= 1;
+        } else if it != "." array_add(*parts, it);
+    }
+
+    return join(..parts, separator = "/",, temp), true;
+}
 
 writer_error :: (w: *Site_Writer, what: string, path: string) -> bool {
     Threads.lock(*w.mutex);

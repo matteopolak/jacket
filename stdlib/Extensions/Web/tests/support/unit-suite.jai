@@ -157,6 +157,27 @@ link_rules_and_assets :: () {
     expect_equal(w.errors.count, 1);
 } @test
 
+links_out_of_the_site_are_left_alone_and_relative_ones_start_at_the_page :: () {
+    w: Site_Writer;
+
+    init(*w, "unused", "/", true);
+
+    defer free(*w);
+    out: Out;
+
+    defer free(*out);
+    html(*out, "<a href=\"mailto:a@b.c\"></a><a href=\"tel:1\"></a><img src=\"data:image/png;base64,AA==\"><script src=\"//cdn.test/x.js\"></script>");
+    html(*out, "<a href=\"setup\"></a><a href=\"./setup\"></a><a href=\"../top\"></a><a href=\"?q=1\"></a><a href=\"top\"></a>");
+    write_page(*w, "guide/intro", *out);
+    write_file(*w, "guide/setup.html", "");
+    write_file(*w, "top.html", "");
+
+    problems := check_links(*w);
+
+    expect_equal(problems.count, 1);
+    expect_equal(problems[0], "guide/intro.html: link `top` leads to no written file");
+} @test
+
 render_page :: (out: *Out, n: *int, w: *Site_Writer) {
     html(out, "<p>{n.*}</p><a href=\"/d/\">home</a>");
     write_page(w, tprint("%", n.*), out);
