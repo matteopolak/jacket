@@ -245,6 +245,19 @@ test_writes :: (db: *Pg.Connection) {
     check(error.kind == .NONE && all.count == 1 && all[0].score == 6 && all[0].display_name.null, Pg.error_text(error));
     Pg.free(*users);
 
+    // A filter function is SQL even where it does not read `it`.
+    kept := "ORM@example.com";
+    others:, error = Pg.select(db, User, where = #code Pg.lower(it.email) != Pg.lower(kept));
+
+    check(error.kind == .NONE && others.result.row_count == 2, tprint("lower of a parameter: % rows", others.result.row_count));
+    Pg.free(*others);
+
+    wanted := Pg.some(inserted.id);
+
+    users, error = Pg.select(db, User, where = #code Pg.if_some(wanted, #code Pg.sql("%(it.id) = %wanted")));
+    check(error.kind == .NONE && users.result.row_count == 1, tprint("a fragment inside if_some: % rows", users.result.row_count));
+    Pg.free(*users);
+
     gone:, error = Pg.delete(db, User, where = #code it.id == inserted.id);
 
     check(error.kind == .NONE && gone == 1, Pg.error_text(error));

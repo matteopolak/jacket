@@ -26,7 +26,7 @@ The examples use the same [lending library](../examples/postgres/library), with 
 
 Inside a filter `it` is the row, and `it.title` is a column. An expression that doesn't mention `it`, such as `wanted`, is a parameter, evaluated in your scope each time the statement runs and cast to its Jai type's SQL type. Literals stay literals, and an enum literal like `.audio` takes its enum from the column it is compared with. The operators `&&`, `||`, `!`, comparisons and arithmetic become their SQL counterparts, with `== null` turning into `is null`.
 
-For what Jai has no operator for, there are calls that exist only inside filters: `Pg.like` and `ilike`, `in` for `= any(...)`, `lower` and `upper`, and for `jsonb` columns `contains`, `has_key` and `json_path`. A JSON column can also be followed into, as in `it.details.pages`, which reads the key with `->>` using the names the struct's `@json` notes give it:
+For what Jai has no operator for, there are calls that exist only inside filters: `Pg.like` and `ilike`, `in` for `= any(...)`, `lower` and `upper`, and for `jsonb` columns `contains`, `has_key` and `json_path`. They always become SQL, so `Pg.lower(wanted)` is lowered by the server although it doesn't mention `it`, and calling one outside a filter is a compile error. A JSON column can also be followed into, as in `it.details.pages`, which reads the key with `->>` using the names the struct's `@json` notes give it:
 
 ```jai fragment program=../examples/postgres/library/orm.jai
     min_pages := 300;

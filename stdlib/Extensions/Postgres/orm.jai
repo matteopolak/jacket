@@ -202,8 +202,9 @@ free :: (loaded: *Loaded_One) {
     loaded.* = .{};
 }
 
-// What the filters may call; they only mean something inside `where`, as SQL. Two more have no
-// procedure here, because their names are common ones:
+// What the filters may call. Inside `where` each one is SQL, whatever its arguments are; as Jai it
+// has nothing to compute, so a call anywhere else is a compile error. Two more have no procedure here,
+// because their names are common ones:
 //
 // - `Pg.contains(it.settings, value)`: `@>`, the jsonb column (or a document inside it) contains
 //   `value`, sent as json.
@@ -215,7 +216,9 @@ free :: (loaded: *Loaded_One) {
 //
 // - value: the text to test.
 // - pattern: the `like` pattern.
-like :: (value: string, pattern: string) -> bool {
+like :: (value: $T, pattern: string) -> bool #modify {
+    return false, ONLY_IN_A_FILTER;
+} {
     return false;
 }
 
@@ -223,7 +226,9 @@ like :: (value: string, pattern: string) -> bool {
 //
 // - value: the text to test.
 // - pattern: the `like` pattern.
-ilike :: (value: string, pattern: string) -> bool {
+ilike :: (value: $T, pattern: string) -> bool #modify {
+    return false, ONLY_IN_A_FILTER;
+} {
     return false;
 }
 
@@ -231,21 +236,27 @@ ilike :: (value: string, pattern: string) -> bool {
 //
 // - value: the value to look for.
 // - values: the values it may be.
-in :: (value: $T, values: [] T) -> bool {
+in :: (value: $T, values: [] T) -> bool #modify {
+    return false, ONLY_IN_A_FILTER;
+} {
     return false;
 }
 
 // `lower(value)`.
 //
 // - value: the text.
-lower :: (value: string) -> string {
+lower :: (value: $T) -> string #modify {
+    return false, ONLY_IN_A_FILTER;
+} {
     return "";
 }
 
 // `upper(value)`.
 //
 // - value: the text.
-upper :: (value: string) -> string {
+upper :: (value: $T) -> string #modify {
+    return false, ONLY_IN_A_FILTER;
+} {
     return "";
 }
 
@@ -254,7 +265,9 @@ upper :: (value: string) -> string {
 //
 // - value: the optional value.
 // - condition: the filter used when `value` is set.
-if_some :: (value: $T, condition: Code) -> bool {
+if_some :: (value: $T, condition: Code) -> bool #modify {
+    return false, ONLY_IN_A_FILTER;
+} {
     return false;
 }
 
@@ -262,7 +275,9 @@ if_some :: (value: $T, condition: Code) -> bool {
 //
 // - document: the jsonb column.
 // - key: the top-level key.
-has_key :: (document: $T, key: string) -> bool {
+has_key :: (document: $T, key: string) -> bool #modify {
+    return false, ONLY_IN_A_FILTER;
+} {
     return false;
 }
 
@@ -270,11 +285,18 @@ has_key :: (document: $T, key: string) -> bool {
 //
 // - document: the jsonb column.
 // - path: the jsonpath.
-json_path :: (document: $T, path: string) -> bool {
+json_path :: (document: $T, path: string) -> bool #modify {
+    return false, ONLY_IN_A_FILTER;
+} {
     return false;
 }
 
 #scope_module
+
+ONLY_IN_A_FILTER :: "this has a meaning only as SQL, in the code given to Pg.select, Pg.update, Pg.delete or Pg.each";
+
+// The filter functions with a procedure above, and `sql`. (`contains` always names a column.)
+FILTER_FUNCTIONS :: string.["like", "ilike", "in", "lower", "upper", "if_some", "has_key", "json_path", "sql"];
 
 Orm_Print :: #import "Program_Print";
 Orm_Hash :: #import "Hash_Table"; // jailint: allow(unused_import) the code load_many and load_one generate uses it
@@ -405,8 +427,9 @@ is_ident :: (node: *Code_Node, name: string) -> bool {
     return node && node.kind == .IDENT && (cast(*Code_Ident) node).name == name;
 }
 
-// Whether `node` reads `it` anywhere.
-mentions_it :: (node: *Code_Node) -> bool {
+// Whether `node` has a meaning only as SQL: it reads `it` or calls a filter function somewhere.
+// Anything else is a Jai value, passed as a parameter.
+needs_sql :: (node: *Code_Node) -> bool {
     if !node return false;
 
     if node.kind == {
@@ -415,24 +438,26 @@ mentions_it :: (node: *Code_Node) -> bool {
 
         case .BINARY_OPERATOR;
             binary := cast(*Code_Binary_Operator) node;
-            if binary.operator_type == #char "." return mentions_it(binary.left);
+            if binary.operator_type == #char "." return needs_sql(binary.left);
 
-            return mentions_it(binary.left) || mentions_it(binary.right);
+            return needs_sql(binary.left) || needs_sql(binary.right);
 
         case .UNARY_OPERATOR;
-            return mentions_it((cast(*Code_Unary_Operator) node).subexpression);
+            return needs_sql((cast(*Code_Unary_Operator) node).subexpression);
 
         case .PROCEDURE_CALL;
             call := cast(*Code_Procedure_Call) node;
-            for call.arguments_unsorted if mentions_it(it.expression) return true;
+            if array_find(FILTER_FUNCTIONS, called_name(call)) return true;
+
+            for call.arguments_unsorted if needs_sql(it.expression) return true;
 
             return false;
 
         case .CAST;
-            return mentions_it((cast(*Code_Cast) node).expression);
+            return needs_sql((cast(*Code_Cast) node).expression);
 
         case .DIRECTIVE_CODE;
-            return mentions_it((cast(*Code_Directive_Code) node).expression);
+            return needs_sql((cast(*Code_Directive_Code) node).expression);
         case; // Other members deliberately do nothing.
     }
 
@@ -817,13 +842,7 @@ parameter_cast :: (T: Type) -> string {
 orm_expression :: (sql: *Orm_Sql, node: *Code_Node) {
     if sql.problem return;
 
-    // A fragment names its columns inside its text.
-    if node.kind == .PROCEDURE_CALL && called_name(cast(*Code_Procedure_Call) node) == "sql" {
-        orm_call(sql, cast(*Code_Procedure_Call) node);
-        return;
-    }
-
-    if !mentions_it(node) {
+    if !needs_sql(node) {
         if node.kind == .LITERAL {
             orm_literal(sql, cast(*Code_Literal) node);
             return;
@@ -1431,6 +1450,11 @@ orm_json_operator :: (sql: *Orm_Sql, call: *Code_Procedure_Call, name: string) {
 
     if name == {
         case "contains";
+            if needs_sql(value) {
+                orm_fail(sql, value, "Pg.contains takes a Jai value to look for, not SQL");
+                return;
+            }
+
             append(*sql.builder, " @> ");
             orm_parameter(sql, value, "orm_json_value");
             append(*sql.builder, "::jsonb");
