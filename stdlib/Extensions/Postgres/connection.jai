@@ -66,6 +66,11 @@ Connection :: struct {
     reader: Io.Reader;
     writer: Io.Writer;
     out: [..] u8;
+    // Resetting a pooled connection for its next borrower (pool.jai).
+    used: bool; // something ran since it was borrowed
+    reset_due: bool; // the next request carries the reset
+    reset_queued: bool; // it is at the front of `out`
+    reset_unread: bool; // its answer comes before the request's
     message_start: s64;
     message_type: u8; // of the message being written; 0 for the startup messages
     trace_regress: bool;

@@ -1238,13 +1238,74 @@ test_pool :: () {
 
     // Left in a transaction: rolled back before it goes back.
     // (Separate calls: a BEGIN in a script pulls the statements before it into the transaction.)
-    assert(Pg.execute_script(c, "create temp table pool_check (x int)").kind == .NONE);
+    assert(Pg.execute_script(c, "drop table if exists pool_check; create table pool_check (x int)").kind == .NONE);
     assert(Pg.execute_script(c, "begin; insert into pool_check values (1)").kind == .NONE);
     assert(c.status == .IN_TRANSACTION);
     Pg.release(pool, c);
     c = acquire_ok(pool);
     assert(c == a && c.status == .IDLE);
     assert(scalar(c, "select count(*) from pool_check", s64) == 0);
+    assert(Pg.execute_script(c, "drop table pool_check").kind == .NONE);
+
+    // What a borrower sets on the session is gone for the next one; prepared statements stay.
+    before := scalar(c, "select current_setting('search_path')", string);
+
+    typed, typed_error := Pg.query_cached(c, "select $1::int + 1", 1);
+
+    assert_ok(typed_error, "a prepared query");
+    Pg.free(*typed);
+    prepared := Pg.statement_cache_count(c);
+
+    assert(prepared > 0);
+
+    assert(Pg.execute_script(c, "set search_path = pg_catalog; set statement_timeout = 12345").kind == .NONE);
+    assert(Pg.execute_script(c, "listen pool_channel; create temp table pool_temp (x int)").kind == .NONE);
+    assert(Pg.execute_script(c, "select pg_advisory_lock(4242)").kind == .NONE);
+    assert(Pg.execute_script(c, "create role pool_role; set role pool_role").kind == .NONE);
+    assert(Pg.execute_script(c, "declare pool_cursor cursor with hold for select 1").kind == .NONE);
+    Pg.release(pool, c);
+    c = acquire_ok(pool);
+    assert(c == a);
+
+    assert(scalar(c, "select current_setting('search_path')", string) == before);
+    assert(scalar(c, "select current_setting('statement_timeout')", string) != "12345ms");
+    assert(scalar(c, "select count(*) from pg_listening_channels()", s64) == 0, "still listening");
+    assert(scalar(c, "select count(*) from pg_locks where locktype = 'advisory' and pid = pg_backend_pid()", s64) == 0, "lock still held");
+    assert(scalar(c, "select count(*) from pg_class where relname = 'pool_temp'", s64) == 0, "temporary table left");
+    assert(scalar(c, "select current_user = session_user", bool), "role left");
+    assert(scalar(c, "select count(*) from pg_cursors where name = 'pool_cursor'", s64) == 0, "cursor left");
+    assert(Pg.statement_cache_count(c) == prepared);
+
+    typed, typed_error = Pg.query_cached(c, "select $1::int + 1", 2);
+    assert_ok(typed_error, "the prepared query after a reset");
+    Pg.free(*typed);
+    assert(Pg.execute_script(c, "drop role pool_role").kind == .NONE);
+
+    // Session authorization too, and a connection that ran nothing is left alone.
+    assert(Pg.execute_script(c, "create role pool_other; set session authorization pool_other").kind == .NONE);
+    Pg.release(pool, c);
+    c = acquire_ok(pool);
+    assert(scalar(c, "select session_user::text", string) == "postgres");
+    assert(Pg.execute_script(c, "drop role pool_other").kind == .NONE);
+
+    // A pipeline or a transaction as the first request carries the reset too.
+    assert(Pg.execute_script(c, "set search_path = pg_catalog").kind == .NONE);
+    Pg.release(pool, c);
+    c = acquire_ok(pool);
+    pipe, pipe_error := Pg.begin_pipeline(c);
+
+    assert_ok(pipe_error, "enter");
+    assert_ok(Pg.query_dynamic(pipe, "select current_setting('search_path')"), "queue");
+    assert_ok(Pg.sync(pipe), "sync");
+    row := next_item(pipe, .RESULT);
+    path, path_error := Pg.get(*row.result, 0, 0, string);
+
+    assert_ok(path_error, "get");
+    assert(path == before, "%", path);
+    Pg.free(*row);
+    row = next_item(pipe, .SYNC);
+    Pg.free(*row);
+    assert_ok(Pg.end_pipeline(pipe), "exit");
 
     // A dead connection fails its health check and is replaced.
     dead_pid := c.backend_pid;

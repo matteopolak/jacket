@@ -117,6 +117,9 @@ begin_pipeline :: (c: *Connection) -> *Pipeline, Pg_Error {
     if c.busy return null, make_error(.USAGE, "the connection is in use by another fiber; borrow one per fiber from a pool");
     if !Io.in_scheduler() return null, make_error(.USAGE, "Postgres calls must run on a fiber: call them inside Io.io_run");
 
+    c.used = true;
+    queue_session_reset(c);
+
     p := *c.pipeline;
     p.* = .{ connection = c, active = true };
     start_result(p);

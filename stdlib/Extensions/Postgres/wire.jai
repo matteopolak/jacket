@@ -151,6 +151,11 @@ send :: (c: *Connection) -> Pg_Error {
     if c.broken return make_error(.CLOSED, "the connection was broken by an earlier failure");
     if !c.out.count return .{};
 
+    if c.reset_queued {
+        c.reset_queued = false;
+        c.reset_unread = true;
+    }
+
     _, io := Io.write(c.writer, c.out);
 
     c.out.count = 0;
@@ -262,6 +267,18 @@ read_u64 :: (at: *u8) -> u64 {
 
 // - c: the connection to read from.
 read_message :: (c: *Connection) -> type: u8, body: [] u8, Pg_Error {
+    if c.reset_unread {
+        error := read_session_reset(c);
+        if error.kind != .NONE return 0, .[], error;
+    }
+
+    type, body, error := read_one_message(c);
+
+    return type, body, error;
+}
+
+// The next message as it arrives, the answer to a session reset included.
+read_one_message :: (c: *Connection) -> type: u8, body: [] u8, Pg_Error {
     if c.broken return 0, .[], make_error(.CLOSED, "the connection was broken by an earlier failure");
 
     error := fill(c, HEADER_BYTES);
