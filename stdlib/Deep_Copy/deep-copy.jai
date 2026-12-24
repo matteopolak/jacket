@@ -7,7 +7,8 @@ Trace :: #import "internal/deep-copy-trace";
 // appear more than once are copied once, so shared and cyclic data keeps its shape. A reference that
 // needs more bytes than the copy already made from its address holds (a longer view, or a struct
 // that starts with an already copied one) gets a longer copy of its own, separate from the shorter
-// one. The copy is allocated with `context.allocator`.
+// one. The copy is allocated with `context.allocator`. Data may be nested to any depth: the values
+// still to be visited are kept in a list, not on the stack.
 //
 // - preallocated_root: memory to build the copy of `value` in, instead of a new allocation.
 // - pointer_map: shares the record of copied pointers across calls.
@@ -36,7 +37,25 @@ Deep_Copy :: (value: *$T, config: Deep_Copy_Config, preallocated_root: *void = n
 
     defer if !pointer_map H.deinit(*local_map.table);
 
-    return cast(*T) clone_object(value, type_info(T), preallocated_root, map, config, loc);
+    work: [..] Pending;
+
+    defer array_free(work);
+
+    root := clone_object(value, type_info(T), preallocated_root, map, *work, 1, loc);
+
+    while work.count {
+        next := pop(*work);
+
+        // The rest of a run of elements waits below everything this element leads to.
+        if next.following > 0 {
+            size := next.info.runtime_size;
+            array_add(*work, .{ cast(*u8) next.target + size, cast(*u8) next.source + size, next.info, next.following - 1, next.depth });
+        }
+
+        copy_value(next, map, *work, config, loc);
+    }
+
+    return cast(*T) root;
 }
 
 #scope_file
@@ -52,7 +71,16 @@ check_copy_alignment :: (memory: *void, info: *Type_Info) {
 
 H :: #import "Hash_Table";
 
-clone_object :: (source: *void, info: *Type_Info, preallocated: *void, map: *Pointer_Map, config: Deep_Copy_Config, loc: Source_Code_Location) -> *void {
+// A value whose bytes are already in `target`, with what it refers to still to be copied.
+Pending :: struct {
+    target: *void;
+    source: *void;
+    info: *Type_Info;
+    following: s64; // Elements of the same type right after this one.
+    depth: s64;
+}
+
+clone_object :: (source: *void, info: *Type_Info, preallocated: *void, map: *Pointer_Map, work: *[..] Pending, depth: s64, loc: Source_Code_Location) -> *void {
     if !source return null;
 
     assert(info != null && info.runtime_size >= 0);
@@ -77,23 +105,26 @@ clone_object :: (source: *void, info: *Type_Info, preallocated: *void, map: *Poi
 
     record_copy(map, source, target, info.runtime_size);
     memcpy(target, source, info.runtime_size);
-    copy_value(target, source, info, map, config, loc);
+    array_add(work, .{ target, source, info, 0, depth });
 
     return target;
 }
 
-copy_value :: (target: *void, source: *void, info: *Type_Info, map: *Pointer_Map, config: Deep_Copy_Config, loc: Source_Code_Location) {
-    depth := record_visit();
+copy_value :: (pending: Pending, map: *Pointer_Map, work: *[..] Pending, config: Deep_Copy_Config, loc: Source_Code_Location) {
+    target, source, info := pending.target, pending.source, pending.info;
+    depth := pending.depth;
+
+    record_visit(depth);
 
     defer {
         #if DC_DEBUG {
             lock_statistics();
             defer unlock_statistics();
-            Trace.visit_depth -= 1;
+            Trace.visit_depth -= depth;
         }
     }
 
-    #if DC_DEBUG && DEBUG_PRINT print("Deep_Copy depth % kind %\n", depth, cast(s64) info.type);
+    #if DC_DEBUG && DEBUG_PRINT print("Deep_Copy depth % kind %\n", Trace.visit_depth, cast(s64) info.type);
 
     if info.type == .STRING {
         input := (cast(*string) source).*;
@@ -117,20 +148,21 @@ copy_value :: (target: *void, source: *void, info: *Type_Info, map: *Pointer_Map
         pointer := cast(*Type_Info_Pointer) info;
         if config.follow_struct_pointers && pointer.pointer_to.type == .STRUCT {
             original := (cast(**void) source).*;
-            (cast(**void) target).* = clone_object(original, pointer.pointer_to, null, map, config, loc);
+            (cast(**void) target).* = clone_object(original, pointer.pointer_to, null, map, work, depth + 1, loc);
         }
     } else if info.type == .ARRAY {
-        copy_array(target, source, cast(*Type_Info_Array) info, map, config, loc);
+        copy_array(target, source, cast(*Type_Info_Array) info, map, work, depth + 1);
     } else if info.type == .STRUCT {
         structure := cast(*Type_Info_Struct) info;
 
         assert((structure.textual_flags & .UNION) == 0, "Deep_Copy does not support overlapping unions");
 
-        for member: structure.members {
+        // Pushed last to first, so they are visited in declaration order.
+        for < member: structure.members {
             if (member.flags & (.CONSTANT | .IMPORTED | .OVERLAY)) != 0 continue;
             assert(member.type != null && member.offset_in_bytes >= 0 && member.offset_in_bytes <= info.runtime_size);
             assert(member.type.runtime_size >= 0 && member.type.runtime_size <= info.runtime_size - member.offset_in_bytes);
-            copy_value(cast(*u8) target + member.offset_in_bytes, cast(*u8) source + member.offset_in_bytes, member.type, map, config, loc);
+            array_add(work, .{ cast(*u8) target + member.offset_in_bytes, cast(*u8) source + member.offset_in_bytes, member.type, 0, depth + 1 });
         }
     } else {
         assert(info.type == .INTEGER || info.type == .FLOAT || info.type == .BOOL ||
@@ -139,7 +171,7 @@ copy_value :: (target: *void, source: *void, info: *Type_Info, map: *Pointer_Map
     }
 }
 
-copy_array :: (target: *void, source: *void, info: *Type_Info_Array, map: *Pointer_Map, config: Deep_Copy_Config, loc: Source_Code_Location) {
+copy_array :: (target: *void, source: *void, info: *Type_Info_Array, map: *Pointer_Map, work: *[..] Pending, depth: s64) {
     assert(info.array_type != .FIXED, "Deep_Copy does not support fixed arrays");
     original := cast(*Array_View_64) source;
     output := cast(*Array_View_64) target;
@@ -182,10 +214,7 @@ copy_array :: (target: *void, source: *void, info: *Type_Info_Array, map: *Point
     output.data = storage;
     memcpy(storage, original.data, bytes);
 
-    for index: 0..original.count - 1 {
-        offset := index * element_size;
-        copy_value(storage + offset, original.data + offset, info.element_type, map, config, loc);
-    }
+    if original.count > 0 array_add(work, .{ storage, original.data, info.element_type, original.count - 1, depth });
 }
 
 // The copy already made from `source`, when it holds at least `bytes`.
@@ -213,15 +242,12 @@ unlock_statistics :: () {
     assert(released);
 }
 
-record_visit :: () -> int {
+record_visit :: (depth: s64) {
     lock_statistics();
     defer unlock_statistics();
     helper_count += 1;
 
-    #if DC_DEBUG {
-        Trace.visit_depth += 1;
-        return Trace.visit_depth;
-    } else return 0;
+    #if DC_DEBUG Trace.visit_depth += depth;
 }
 
 record_elapsed :: (seconds: float64) {
