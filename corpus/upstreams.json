@@ -2099,7 +2099,7 @@
       "selection": "recent-source",
       "file_count": 24,
       "cases": [
-        {"id": "jai-xml-tests", "only": ["macos-x64", "linux-x64", "windows-x64"], "only_reason": "parsing.jai searches with x86-64 #asm on every CPU", "path": "smari--jai-xml/test.jai", "mode": "run", "copy": ["smari--jai-xml"], "setup": [["sed", "-i.bak", "-e", "/^#load .module.jai/s/#load/#import,file/", "-e", "s/^#import .Sort.;/& &/", "-e", "/^#import .Sort/s/Sort/String/2", "test.jai"]]},
+        {"id": "jai-xml-tests", "only": ["macos-x64", "linux-x64", "windows-x64"], "only_reason": "parsing.jai searches with x86-64 #asm on every CPU", "path": "smari--jai-xml/test.jai", "mode": "run", "copy": ["smari--jai-xml"], "setup": [{"edit": "test.jai", "replace": "#load \"module.jai\"", "with": "#import,file \"module.jai\""}, {"edit": "test.jai", "replace": "#import \"Sort\";", "with": "#import \"Sort\"; #import \"String\";"}]},
         {"id": "jai-xml-continue-iter", "only": ["macos-x64", "linux-x64", "windows-x64"], "only_reason": "parsing.jai searches with x86-64 #asm on every CPU", "path": "smari--jai-xml/examples/continue_iter.jai", "mode": "run"},
         {"id": "jai-xml-traverse-check", "only": ["macos-x64", "linux-x64", "windows-x64"], "only_reason": "parsing.jai searches with x86-64 #asm on every CPU", "path": "smari--jai-xml/examples/traverse.jai", "mode": "run"},
         {"id": "jai-xml-traverse-bf-with-callbacks-check", "only": ["macos-x64", "linux-x64", "windows-x64"], "only_reason": "parsing.jai searches with x86-64 #asm on every CPU", "path": "smari--jai-xml/examples/traverse_bf_with_callbacks.jai", "mode": "run"},
@@ -2161,7 +2161,7 @@
       "file_count": 7,
       "cases": [
         {"id": "star-enumerated-array-module", "path": "rezich--Enumerated_Array/module.jai", "mode": "check", "copy": ["rezich--Enumerated_Array"], "why_check": "build program: its job is to drive a compile, not to print a result"},
-        {"id": "star-enumerated-array-examples-skill-tree", "path": "rezich--Enumerated_Array/examples/skill_tree.jai", "mode": "check", "copy": ["rezich--Enumerated_Array"], "setup": [["sh", "-c", "perl -pi -e 's/\\(#import \"Compiler\"\\)\\.set_build/Compiler_.set_build/' skill_tree.jai && echo 'Compiler_ :: #import \"Compiler\";' >> skill_tree.jai"]], "why_check": "build program: its job is to drive a compile, not to print a result"}
+        {"id": "star-enumerated-array-examples-skill-tree", "path": "rezich--Enumerated_Array/examples/skill_tree.jai", "mode": "check", "copy": ["rezich--Enumerated_Array"], "setup": [{"edit": "skill_tree.jai", "replace": "(#import \"Compiler\").set_build", "with": "Compiler_.set_build"}, {"append": "skill_tree.jai", "text": "Compiler_ :: #import \"Compiler\";\n"}], "why_check": "build program: its job is to drive a compile, not to print a result"}
       ]
     },
     {
@@ -2497,8 +2497,8 @@
       "selection": "recent-source",
       "file_count": 20,
       "cases": [
-        {"id": "star-physics-avbd-2d-module", "path": "de-senk--Physics_AVBD_2D/module.jai", "mode": "check", "copy": ["de-senk--Physics_AVBD_2D"], "setup": [["sed", "-i.bak", "s/Swap(/swap(/g", "src/maths.jai"]], "why_check": "library or module file with no entry point to run"},
-        {"id": "star-physics-avbd-2d-examples-paper-example-src-main", "disabled": "needs-older-version: imgui_sdl_gl.jai:294 assigns `null` to `io.Fonts.TexID`, which is a pointer before ImGui 1.92 renamed it `TexRef` (an `ImTextureRef`); the code is written for the ImGui before 1.92.", "path": "de-senk--Physics_AVBD_2D/examples/paper_example/src/main.jai", "mode": "check", "copy": ["de-senk--Physics_AVBD_2D"], "setup": [["ln", "-s", "de-senk--Physics_AVBD_2D", "../../../../Physics_AVBD_2D"], ["sed", "-i.bak", "s/Swap(/swap(/g", "../../../src/maths.jai"]], "why_check": "reads files or input, or its output varies between runs"}
+        {"id": "star-physics-avbd-2d-module", "path": "de-senk--Physics_AVBD_2D/module.jai", "mode": "check", "copy": ["de-senk--Physics_AVBD_2D"], "setup": [{"edit": "src/maths.jai", "replace": "Swap(", "with": "swap("}], "why_check": "library or module file with no entry point to run"},
+        {"id": "star-physics-avbd-2d-examples-paper-example-src-main", "disabled": "needs-older-version: imgui_sdl_gl.jai:294 assigns `null` to `io.Fonts.TexID`, which is a pointer before ImGui 1.92 renamed it `TexRef` (an `ImTextureRef`); the code is written for the ImGui before 1.92.", "path": "de-senk--Physics_AVBD_2D/examples/paper_example/src/main.jai", "mode": "check", "copy": ["de-senk--Physics_AVBD_2D"], "setup": [["ln", "-s", "de-senk--Physics_AVBD_2D", "../../../../Physics_AVBD_2D"], {"edit": "../../../src/maths.jai", "replace": "Swap(", "with": "swap("}], "why_check": "reads files or input, or its output varies between runs"}
       ]
     },
     {
@@ -2650,7 +2650,7 @@
       "file_count": 12,
       "cases": [
         {"id": "star-jai-wgpu-native-wgpu-module", "path": "SogoCZE--jai_wgpu_native/wgpu/module.jai", "mode": "check", "why_check": "library or module file with no entry point to run"},
-        {"id": "star-jai-wgpu-native-hello-triangle", "only": ["macos-arm64", "windows-x64"], "only_reason": "helpers.jai asserts that the OS is Windows or macOS", "path": "SogoCZE--jai_wgpu_native/examples/hello_triangle/main.jai", "mode": "check", "copy": ["SogoCZE--jai_wgpu_native"], "setup": [["perl", "-pi", "-e", "s/new_context: Context;/new_context: #Context;/", "helpers.jai"]], "why_check": "build program: its job is to drive a compile, not to print a result"}
+        {"id": "star-jai-wgpu-native-hello-triangle", "only": ["macos-arm64", "windows-x64"], "only_reason": "helpers.jai asserts that the OS is Windows or macOS", "path": "SogoCZE--jai_wgpu_native/examples/hello_triangle/main.jai", "mode": "check", "copy": ["SogoCZE--jai_wgpu_native"], "setup": [{"edit": "helpers.jai", "replace": "new_context: Context;", "with": "new_context: #Context;"}], "why_check": "build program: its job is to drive a compile, not to print a result"}
       ]
     },
     {
@@ -2661,9 +2661,9 @@
       "selection": "recent-source",
       "file_count": 20,
       "cases": [
-        {"id": "star-orange-xiangqi-build", "path": "danieltan1517--orange-xiangqi/build.jai", "mode": "check", "args": ["-", "ai", "cpu"], "copy": ["danieltan1517--orange-xiangqi"], "setup": [["sed", "-i.bak", "s/\\] = = get_attackers/] = get_attackers/", "board.jai"]], "why_check": "build program: its job is to drive a compile, not to print a result"},
-        {"id": "star-orange-xiangqi-build-ui", "path": "danieltan1517--orange-xiangqi/build.jai", "mode": "check", "args": ["-", "ui"], "copy": ["danieltan1517--orange-xiangqi"], "setup": [["sed", "-i.bak", "s/\\] = = get_attackers/] = get_attackers/", "board.jai"]], "why_check": "build program: its job is to drive a compile, not to print a result"},
-        {"id": "star-orange-xiangqi-tests", "path": "danieltan1517--orange-xiangqi/tests.jai", "mode": "check", "copy": ["danieltan1517--orange-xiangqi"], "setup": [["sed", "-i.bak", "s/\\] = = get_attackers/] = get_attackers/", "board.jai"]], "why_check": "casts a negative int to u64, which the checked cast rejects"}
+        {"id": "star-orange-xiangqi-build", "path": "danieltan1517--orange-xiangqi/build.jai", "mode": "check", "args": ["-", "ai", "cpu"], "copy": ["danieltan1517--orange-xiangqi"], "setup": [{"edit": "board.jai", "replace": "] = = get_attackers", "with": "] = get_attackers"}], "why_check": "build program: its job is to drive a compile, not to print a result"},
+        {"id": "star-orange-xiangqi-build-ui", "path": "danieltan1517--orange-xiangqi/build.jai", "mode": "check", "args": ["-", "ui"], "copy": ["danieltan1517--orange-xiangqi"], "setup": [{"edit": "board.jai", "replace": "] = = get_attackers", "with": "] = get_attackers"}], "why_check": "build program: its job is to drive a compile, not to print a result"},
+        {"id": "star-orange-xiangqi-tests", "path": "danieltan1517--orange-xiangqi/tests.jai", "mode": "check", "copy": ["danieltan1517--orange-xiangqi"], "setup": [{"edit": "board.jai", "replace": "] = = get_attackers", "with": "] = get_attackers"}], "why_check": "casts a negative int to u64, which the checked cast rejects"}
       ]
     },
     {
@@ -2710,7 +2710,7 @@
       "file_count": 27,
       "cases": [
         {"id": "star-clipman-first", "disabled": "unpinned-dependency: src/modules/mybasic.jai:226 imports the `curl` folder, which the repository does not contain (checked on Windows); the build program also needs Windows_Resources.", "path": "farzher--clipman/first.jai", "mode": "check"},
-        {"id": "star-clipman-src-main", "path": "farzher--clipman/src/main.jai", "mode": "check", "args": ["-os", "windows", "-cpu", "x64", "-I", "modules"], "copy": ["farzher--clipman"], "setup": [["perl", "-pi", "-e", "s/context\\.input_handler\\.window_proc = clipman_window_proc;//", "main.jai"]], "why_check": "targets windows, which this host cannot run", "disabled": "upstream-broken: modules/mybasic.jai:226 loads `curl`, which the repository does not contain."}
+        {"id": "star-clipman-src-main", "path": "farzher--clipman/src/main.jai", "mode": "check", "args": ["-os", "windows", "-cpu", "x64", "-I", "modules"], "copy": ["farzher--clipman"], "setup": [{"edit": "main.jai", "replace": "context.input_handler.window_proc = clipman_window_proc;", "with": ""}], "why_check": "targets windows, which this host cannot run", "disabled": "upstream-broken: modules/mybasic.jai:226 loads `curl`, which the repository does not contain."}
       ]
     },
     {
@@ -2792,7 +2792,7 @@
       "selection": "recent-source",
       "file_count": 36,
       "cases": [
-        {"id": "star-6502-simulator-first", "disabled": "upstream-broken: a #run writes enum member names into type info, which is read-only", "path": "QuattroMusic--6502-Simulator/first.jai", "mode": "check", "args": ["-os", "windows", "-cpu", "x64", "-add", "DEBUG :: true;"], "copy": ["QuattroMusic--6502-Simulator"], "setup": [["perl", "-pi", "-e", "s/(\"base must to be a power of two\")\\s*$/$1;\\n/", "src/utils.jai"], ["perl", "-pi", "-e", "s/#place r; data: u32;/#place r; data: u32 = 0;/", "first.jai"], ["bash", "-c", "grep -rlw Swap src first.jai | xargs perl -pi -e 's/\\bSwap\\(/swap(/g'"], ["perl", "-pi", "-e", "s/#if wrap if/#if wrap != 0 if/", "src/engine/rendering.jai"], ["perl", "-pi", "-e", "s/for row: start_row \\.\\. cast\\(s64, end_row\\)/for row: cast(s64, start_row) .. cast(s64, end_row)/; s/for cursor_start_row \\.\\. \\(/for cast(s64, cursor_start_row) .. (/", "src/gui.jai"], ["perl", "-pi", "-e", "s/then 0x8000 else 0xFFFC/then cast(u16) 0x8000 else cast(u16) 0xFFFC/", "src/6502.jai"], ["bash", "-c", "grep -rl clipboard_ src | xargs perl -pi -e 's/\\bclipboard_get_text\\(vp\\.window\\)/os_clipboard_get_text()/g; s/\\bclipboard_set_text\\(vp\\.window, /os_clipboard_set_text(/g'"]]},
+        {"id": "star-6502-simulator-first", "disabled": "upstream-broken: a #run writes enum member names into type info, which is read-only", "path": "QuattroMusic--6502-Simulator/first.jai", "mode": "check", "args": ["-os", "windows", "-cpu", "x64", "-add", "DEBUG :: true;"], "copy": ["QuattroMusic--6502-Simulator"], "setup": [["perl", "-pi", "-e", "s/(\"base must to be a power of two\")\\s*$/$1;\\n/", "src/utils.jai"], {"edit": "first.jai", "replace": "#place r; data: u32;", "with": "#place r; data: u32 = 0;"}, ["bash", "-c", "grep -rlw Swap src first.jai | xargs perl -pi -e 's/\\bSwap\\(/swap(/g'"], {"edit": "src/engine/rendering.jai", "replace": "#if wrap if", "with": "#if wrap != 0 if"}, {"edit": "src/gui.jai", "replace": "for row: start_row .. cast(s64, end_row)", "with": "for row: cast(s64, start_row) .. cast(s64, end_row)"}, {"edit": "src/gui.jai", "replace": "for cursor_start_row .. (", "with": "for cast(s64, cursor_start_row) .. ("}, {"edit": "src/6502.jai", "replace": "then 0x8000 else 0xFFFC", "with": "then cast(u16) 0x8000 else cast(u16) 0xFFFC"}, ["bash", "-c", "grep -rl clipboard_ src | xargs perl -pi -e 's/\\bclipboard_get_text\\(vp\\.window\\)/os_clipboard_get_text()/g; s/\\bclipboard_set_text\\(vp\\.window, /os_clipboard_set_text(/g'"]]},
         {"id": "star-6502-simulator-build", "disabled": "upstream-broken: intrinsics.jai:6, 18, 220 and 234 add two u8 operands that the +Check plugin reports", "path": "QuattroMusic--6502-Simulator/build.jai", "mode": "check", "args": ["-os", "windows", "-cpu", "x64"]}
       ]
     },
@@ -2805,7 +2805,7 @@
       "file_count": 11,
       "cases": [
         {"id": "star-butterytaskbar2-first", "disabled": "needs-platform: Windows_Resources exports nothing off Windows, so `set_icon_by_data` (first.jai:141) exists only on a Windows host", "path": "LuisThiamNye--ButteryTaskbar2/first.jai", "mode": "check", "copy": ["LuisThiamNye--ButteryTaskbar2"], "setup": [["sh", "-c", "printf \"LOCAL_ENV_ICON_FILE_PATH :: \\\"\\\";\\n\" > local_environment.jai"]]},
-        {"id": "star-butterytaskbar2-main", "path": "LuisThiamNye--ButteryTaskbar2/check_main.jai", "mode": "check", "args": ["-os", "windows", "-cpu", "x64"], "copy": ["LuisThiamNye--ButteryTaskbar2"], "setup": [["sh", "-c", "printf \"RELEASE_MODE :: false;\\nBUILD_DATE_STRING :: \\\"x\\\";\\nUSE_DEFAULT_ICON :: true;\\n#load \\\"main.jai\\\";\\n\" > check_main.jai; sed -i \"\" \"s/, *TEMP_ALLOCATOR_POISON_FREED_MEMORY=!RELEASE_MODE//\" main.jai; sed -i \"\" \"s/utf8_to_wide_new/utf8_to_wide/g\" *.jai"]]}
+        {"id": "star-butterytaskbar2-main", "path": "LuisThiamNye--ButteryTaskbar2/check_main.jai", "mode": "check", "args": ["-os", "windows", "-cpu", "x64"], "copy": ["LuisThiamNye--ButteryTaskbar2"], "setup": [{"append": "check_main.jai", "text": "RELEASE_MODE :: false;\nBUILD_DATE_STRING :: \"x\";\nUSE_DEFAULT_ICON :: true;\n#load \"main.jai\";\n"}, {"edit": "main.jai", "replace": ", TEMP_ALLOCATOR_POISON_FREED_MEMORY=!RELEASE_MODE", "with": ""}, {"edit": "config.jai", "replace": "utf8_to_wide_new", "with": "utf8_to_wide"}, {"edit": "main.jai", "replace": "utf8_to_wide_new", "with": "utf8_to_wide"}]}
       ]
     },
     {
@@ -3080,7 +3080,7 @@
       "selection": "recent-source",
       "file_count": 296,
       "cases": [
-        {"id": "star-jai-steam-example-build", "disabled": "needs-build-script: ../steam.jai:19 inserts `Cannot_Generate_This_Codeblock_Without_A_Build_Script`; the module's own build program writes that code.", "path": "onelivesleft--jai-steam/example/build.jai", "mode": "check", "copy": ["onelivesleft--jai-steam"], "args": ["-I", "../../modules"], "setup": [["sh", "-c", "mkdir -p ../../modules && ln -s ../onelivesleft--jai-steam ../../modules/Steam"], ["sed", "-i.bak", "s/case .COMPILATION_PHASE;/case .PHASE;/", "../src/build.jai"]], "why_check": "build program: its job is to drive a compile, not to print a result"},
+        {"id": "star-jai-steam-example-build", "disabled": "needs-build-script: ../steam.jai:19 inserts `Cannot_Generate_This_Codeblock_Without_A_Build_Script`; the module's own build program writes that code.", "path": "onelivesleft--jai-steam/example/build.jai", "mode": "check", "copy": ["onelivesleft--jai-steam"], "args": ["-I", "../../modules"], "setup": [["sh", "-c", "mkdir -p ../../modules && ln -s ../onelivesleft--jai-steam ../../modules/Steam"]], "why_check": "build program: its job is to drive a compile, not to print a result"},
         {"id": "star-jai-steam-example-random-names", "path": "onelivesleft--jai-steam/example/random_names.jai", "mode": "check", "copy": ["onelivesleft--jai-steam"], "args": ["-I", "../../modules"], "setup": [["sh", "-c", "mkdir -p ../../modules && ln -s ../onelivesleft--jai-steam ../../modules/Steam"]], "why_check": "library or module file with no entry point to run"},
         {"id": "star-jai-steam-example-spacewar", "path": "onelivesleft--jai-steam/example/spacewar.jai", "mode": "check", "copy": ["onelivesleft--jai-steam"], "args": ["-I", "../../modules"], "setup": [["sh", "-c", "mkdir -p ../../modules && ln -s ../onelivesleft--jai-steam ../../modules/Steam"]], "disabled": "needs-build-script: the module only works when compiled through example/build.jai (steam_build_step supplies the callback block that steam.jai:19 inserts); see star-jai-steam-example-build."}
       ]
@@ -3259,9 +3259,9 @@
       "selection": "recent-source",
       "file_count": 27,
       "cases": [
-        {"id": "star-jai-sokol-examples-learnopengl-1-rendering", "path": "judah-caruso--jai-sokol/examples/LearnOpenGL/1-rendering.jai", "mode": "check", "copy": ["judah-caruso--jai-sokol"], "setup": [["sed", "-i.bak", "s/c_context: Context;/c_context: #Context;/", "1-rendering.jai"]], "why_check": "run attempt fails: 1-rendering.jai:28:5: error: runtime error: foreign procedure `sapp_run` is not available here (library `mac/s"},
-        {"id": "star-jai-sokol-examples-learnopengl-2-hello-triangle", "path": "judah-caruso--jai-sokol/examples/LearnOpenGL/2-hello-triangle.jai", "mode": "check", "copy": ["judah-caruso--jai-sokol"], "setup": [["sed", "-i.bak", "s/c_context: Context;/c_context: #Context;/", "2-hello-triangle.jai"]], "why_check": "run attempt fails: 2-hello-triangle.jai:30:5: error: runtime error: foreign procedure `sapp_run` is not available here (library `"},
-        {"id": "star-jai-sokol-examples-samples-debugtext-sapp", "path": "judah-caruso--jai-sokol/examples/Samples/debugtext-sapp.jai", "mode": "check", "copy": ["judah-caruso--jai-sokol"], "setup": [["sed", "-i.bak", "s/c_context: Context;/c_context: #Context;/", "debugtext-sapp.jai"]], "why_check": "run attempt fails: debugtext-sapp.jai:87:5: error: runtime error: foreign procedure `sapp_run` is not available here (library `ma"}
+        {"id": "star-jai-sokol-examples-learnopengl-1-rendering", "path": "judah-caruso--jai-sokol/examples/LearnOpenGL/1-rendering.jai", "mode": "check", "copy": ["judah-caruso--jai-sokol"], "setup": [{"edit": "1-rendering.jai", "replace": "c_context: Context;", "with": "c_context: #Context;"}], "why_check": "run attempt fails: 1-rendering.jai:28:5: error: runtime error: foreign procedure `sapp_run` is not available here (library `mac/s"},
+        {"id": "star-jai-sokol-examples-learnopengl-2-hello-triangle", "path": "judah-caruso--jai-sokol/examples/LearnOpenGL/2-hello-triangle.jai", "mode": "check", "copy": ["judah-caruso--jai-sokol"], "setup": [{"edit": "2-hello-triangle.jai", "replace": "c_context: Context;", "with": "c_context: #Context;"}], "why_check": "run attempt fails: 2-hello-triangle.jai:30:5: error: runtime error: foreign procedure `sapp_run` is not available here (library `"},
+        {"id": "star-jai-sokol-examples-samples-debugtext-sapp", "path": "judah-caruso--jai-sokol/examples/Samples/debugtext-sapp.jai", "mode": "check", "copy": ["judah-caruso--jai-sokol"], "setup": [{"edit": "debugtext-sapp.jai", "replace": "c_context: Context;", "with": "c_context: #Context;"}], "why_check": "run attempt fails: debugtext-sapp.jai:87:5: error: runtime error: foreign procedure `sapp_run` is not available here (library `ma"}
       ]
     },
     {
@@ -3648,9 +3648,9 @@
       "selection": "recent-source",
       "file_count": 10,
       "cases": [
-        {"id": "star-miniaudio-jai-module", "only": ["macos-arm64", "windows-x64"], "only_reason": "the module has no Linux backend: it compiles `#assert(false)` there", "path": "kooparse--miniaudio-jai/module.jai", "mode": "check", "copy": ["kooparse--miniaudio-jai"], "setup": [["sh", "-c", "printf 'OSType :: u32;\\nOSStatus :: s32;\\n' >> macos/core_audio.jai"]], "why_check": "library or module file with no entry point to run"},
+        {"id": "star-miniaudio-jai-module", "only": ["macos-arm64", "windows-x64"], "only_reason": "the module has no Linux backend: it compiles `#assert(false)` there", "path": "kooparse--miniaudio-jai/module.jai", "mode": "check", "copy": ["kooparse--miniaudio-jai"], "setup": [{"append": "macos/core_audio.jai", "text": "OSType :: u32;\nOSStatus :: s32;\n"}], "why_check": "library or module file with no entry point to run"},
         {"id": "star-miniaudio-jai-module-windows", "path": "kooparse--miniaudio-jai/module.jai", "mode": "check", "args": ["-os", "windows", "-cpu", "x64"], "why_check": "targets windows, which this host cannot run"},
-        {"id": "star-miniaudio-jai-examples-example", "only": ["macos-arm64", "windows-x64"], "only_reason": "the module has no Linux backend: it compiles `#assert(false)` there", "path": "kooparse--miniaudio-jai/examples/example.jai", "mode": "check", "copy": ["kooparse--miniaudio-jai"], "setup": [["sh", "-c", "printf 'OSType :: u32;\\nOSStatus :: s32;\\n' >> ../macos/core_audio.jai"]], "why_check": "run attempt fails: example.jai:9:5: error: runtime error: foreign procedure `ma_engine_init` is not available here (library `maco"}
+        {"id": "star-miniaudio-jai-examples-example", "only": ["macos-arm64", "windows-x64"], "only_reason": "the module has no Linux backend: it compiles `#assert(false)` there", "path": "kooparse--miniaudio-jai/examples/example.jai", "mode": "check", "copy": ["kooparse--miniaudio-jai"], "setup": [{"append": "../macos/core_audio.jai", "text": "OSType :: u32;\nOSStatus :: s32;\n"}], "why_check": "run attempt fails: example.jai:9:5: error: runtime error: foreign procedure `ma_engine_init` is not available here (library `maco"}
       ]
     },
     {
@@ -3751,8 +3751,8 @@
       "file_count": 1790,
       "cases": [
         {"id": "star-raylib-jai-universal-module", "path": "CyanMARgh--raylib-jai-universal/module.jai", "mode": "check", "disabled": "upstream-broken: src/extra.jai:143 has an unknown identifier `Context`."},
-        {"id": "star-raylib-jai-universal-examples-audio-test", "path": "CyanMARgh--raylib-jai-universal/examples/audio_test.jai", "mode": "check", "copy": ["CyanMARgh--raylib-jai-universal"], "setup": [["sed", "-i.bak", "s/message = //", "../module.jai"], ["sed", "-i.bak", "s/\\*Context;/*#Context;/", "../src/extra.jai"]], "why_check": "run attempt fails: audio_test.jai:5:2: error: runtime error: foreign procedure `InitWindow` is not available here (library `macos"},
-        {"id": "star-raylib-jai-universal-examples-lighting-and-particles", "path": "CyanMARgh--raylib-jai-universal/examples/lighting_and_particles.jai", "mode": "check", "copy": ["CyanMARgh--raylib-jai-universal"], "setup": [["sed", "-i.bak", "s/message = //", "../module.jai"], ["sed", "-i.bak", "s/\\*Context;/*#Context;/", "../src/extra.jai"]], "disabled": "upstream-broken: examples/particle_system.jai:14 passes an int (s64) variable `size` to glVertexAttribPointer's GLint parameter."}
+        {"id": "star-raylib-jai-universal-examples-audio-test", "path": "CyanMARgh--raylib-jai-universal/examples/audio_test.jai", "mode": "check", "copy": ["CyanMARgh--raylib-jai-universal"], "setup": [{"edit": "../module.jai", "replace": "message = ", "with": ""}, {"edit": "../src/extra.jai", "replace": "*Context;", "with": "*#Context;"}], "why_check": "run attempt fails: audio_test.jai:5:2: error: runtime error: foreign procedure `InitWindow` is not available here (library `macos"},
+        {"id": "star-raylib-jai-universal-examples-lighting-and-particles", "path": "CyanMARgh--raylib-jai-universal/examples/lighting_and_particles.jai", "mode": "check", "copy": ["CyanMARgh--raylib-jai-universal"], "setup": [{"edit": "../module.jai", "replace": "message = ", "with": ""}, {"edit": "../src/extra.jai", "replace": "*Context;", "with": "*#Context;"}], "disabled": "upstream-broken: examples/particle_system.jai:14 passes an int (s64) variable `size` to glVertexAttribPointer's GLint parameter."}
       ]
     },
     {

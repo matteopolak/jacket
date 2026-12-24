@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import Protocol
 
 from bench import benchgen
-from corpus import upstream_manifest
+from corpus import setup_edits, upstream_manifest
 from bench.dialects import Mode
 from repo_output import host_platform, output_dir, upstream_root
 from bench.results import ROOT
@@ -169,14 +169,21 @@ class CorpusProject:
         return CORPUS / self.project
 
     def materialize(self, scratch: Path) -> Path:
-        for case in self.setup_cases():
-            for command in case.get('setup', []):
+        for case, command in self.setup_steps():
+            if not isinstance(command, dict):
                 try:
                     subprocess.run(command, cwd=(CORPUS / case['path']).parent, capture_output=True,
                                    stdin=subprocess.DEVNULL)
                 except OSError:
                     pass  # `available()` reports a missing tool; a setup that cannot start changes nothing
-        copy = copy_in(self.directory, scratch, CORPUS / Path(self.project).parts[0])
+        name = Path(self.project).parts[0]
+        made = not (scratch / 'sources' / name).exists()
+        copy = copy_in(self.directory, scratch, CORPUS / name)
+        # Edits go to the copy, once.
+        for case, step in self.setup_steps():
+            if made and isinstance(step, dict):
+                top = scratch / 'sources' / name
+                setup_edits.apply(step, (top.parent / case['path']).parent, top)
         if self.driver:
             shutil.copy(self.driver, copy / self.driver.name)
         # The corpus has a project's text, not its prebuilt binaries; they come from the built native
@@ -213,12 +220,15 @@ class CorpusProject:
         cases = upstream_manifest.cases(ROOT / 'corpus' / 'upstreams.json')
         return [case for case in cases if case['id'] in self.setup_ids]
 
+    def setup_steps(self) -> list[tuple[dict, list[str] | dict]]:
+        return [(case, step) for case in self.setup_cases() for step in case.get('setup', [])]
+
     def missing_tools(self) -> list[str]:
         """Programs the setup commands need that are not installed: each command's own program, and for a
         `sh -c` script the compiler and archiver it calls."""
         needed: list[str] = []
-        for case in self.setup_cases():
-            for command in case.get('setup', []):
+        for _, command in self.setup_steps():
+            if not isinstance(command, dict):
                 needed.append(command[0])
                 if command[0] in ('sh', 'bash') and '-c' in command:
                     script = command[command.index('-c') + 1]
