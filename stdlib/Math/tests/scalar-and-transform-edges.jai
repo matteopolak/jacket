@@ -356,6 +356,20 @@ polar_decomposition_is_orthogonal_for_flat_and_nearly_flat_matrices :: () {
     }
 } @test
 
+a_tiny_rotation_still_gives_a_unit_axis :: () {
+    axis := M.unit_vector(M.xyz(1, 2, 3));
+
+    for angle: float.[1.0e-18, 1.0e-20, 1.0e-22, 1.0e-30] {
+        q: M.Quaternion;
+
+        M.set_from_axis_and_angle(*q, axis, angle);
+        x, y, z, theta := M.get_axis_and_angle(q);
+
+        expect(M.abs(x * x + y * y + z * z - 1) < 0.000001, tprint("% about %: axis % % %", angle, axis, x, y, z));
+        expect(M.abs(theta - angle) <= angle * 0.001, tprint("angle % read back as %", angle, theta));
+    }
+} @test
+
 planes_from_points_and_normals :: () {
     plane := M.normalized_plane_from_points(M.xyz(0, 0, 2), M.xyz(1, 0, 2), M.xyz(0, 1, 2));
 

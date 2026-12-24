@@ -225,9 +225,15 @@ set_from_axis_and_angle :: inline (q: *Quaternion, x: float, y: float, z: float,
 // ```
 // Sources: [@autols/autolib, physics.jai:610]
 get_axis_and_angle :: (q: Quaternion) -> x: float64, y: float64, z: float64, theta: float64 {
-    s := sqrt(cast(float64) (q.x * q.x + q.y * q.y + q.z * q.z));
+    // Widened before squaring: the squares of a tiny rotation are below the range of `float`.
+    x := cast(float64) q.x;
+    y := cast(float64) q.y;
+    z := cast(float64) q.z;
+    s := sqrt(x * x + y * y + z * z);
+
     if s == 0 return 1, 0, 0, 0;
-    return q.x / s, q.y / s, q.z / s, 2 * atan2(s, cast(float64) q.w);
+
+    return x / s, y / s, z / s, 2 * atan2(s, cast(float64) q.w);
 }
 
 // Negates the vector part. For a unit quaternion this is the inverse rotation.
