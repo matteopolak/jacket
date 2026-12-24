@@ -150,7 +150,14 @@ run_command :: (handlers: *Command_Handlers, out: *void, set: *void, state: *Par
 
             outcome := find_option(handlers, out, set, state, name, true, rest, rest.count > 0);
             if outcome == .NOT_FOUND {
+                // A short name is one byte; report the whole character a longer one starts.
+                size := 1;
+                while i + size < token.count && token[i] >= 0x80 && (token[i + size] & 0xC0) == 0x80 size += 1;
+
+                name = slice(token, i, size);
+
                 fail(state, .UNKNOWN_OPTION, tprint("-%", name), name, "unknown option `-%`", name);
+
                 return false;
             }
 
