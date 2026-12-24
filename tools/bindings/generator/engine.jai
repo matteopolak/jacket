@@ -74,7 +74,8 @@ Module :: struct @json(default, deny_unknown_fields) {
     bound_paths: [] string;
     // Enum values keep the C names and are visible in the module itself, as C programs use them.
     c_enums: bool;
-    // Functions to leave out by name, for a function that a record of the same name stays beside.
+    // Functions to leave out by name, for a function that a record of the same name stays beside, and methods as
+    // `Class.method`. A virtual method stays in the vtable.
     omit_functions: [] string;
     // Enums are enums, and their values are also visible in the module itself under their C names.
     typed_enums: bool;
@@ -963,6 +964,11 @@ leave_out :: (state: *Visit_State, decl: *B.Declaration, parent: *B.Declaration)
         return true;
     }
 
+    if parent && names_method(state.module.omit_functions, decl) && ((cast(*B.Function) decl).flags & .VIRTUAL) == 0 {
+        decl.decl_flags |= .OMIT_FROM_OUTPUT;
+        return true;
+    }
+
     if !parent && in_shared_header(state.module, decl) {
         decl.decl_flags |= .OMIT_FROM_OUTPUT;
         return true;
@@ -985,6 +991,27 @@ leave_out :: (state: *Visit_State, decl: *B.Declaration, parent: *B.Declaration)
     if parent && state.module.com_interfaces && decl.kind == .FUNCTION && ((cast(*B.Function) decl).flags & .VIRTUAL) == 0 {
         decl.decl_flags |= .OMIT_FROM_OUTPUT;
         return true;
+    }
+
+    return false;
+}
+
+// Whether `names` has the method `decl`, written as `Class.method` with the namespaces and classes around the class first.
+names_method :: (names: [] string, decl: *B.Declaration) -> bool {
+    if decl.kind != .FUNCTION return false;
+
+    for name: names {
+        rest := name;
+        scope := decl;
+
+        while scope && ends_with(rest, scope.name) {
+            rest.count -= scope.name.count;
+            scope = scope.parent;
+            if !rest return scope == null;
+            if rest[rest.count - 1] != #char "." break;
+
+            rest.count -= 1;
+        }
     }
 
     return false;
@@ -1140,7 +1167,7 @@ visit :: (decl: *B.Declaration, scope: *B.Declaration, data: *void) -> B.Declara
     if !parent && state.module.paired_enums pair_enums_and_typedefs(state, decl);
 
     // The member functions of a C++ record and the functions of a namespace are in the library too, except a COM interface's, which are reached through its table.
-    if parent && !state.module.com_interfaces && decl.kind == .FUNCTION && !decl.library decl.library = state.library;
+    if parent && !state.module.com_interfaces && decl.kind == .FUNCTION && !decl.library && !names_method(state.module.omit_functions, decl) decl.library = state.library;
 
     // The methods of an Objective-C class are sent through the runtime; the module's library only names the framework.
     if parent && (state.module.objective_c || state.module.objc_message_wrappers) && decl.kind == .FUNCTION && !decl.library decl.library = state.library;

@@ -864,14 +864,20 @@ fn the_methods_of_a_class_are_bound_to_the_library() {
 
     dir.write(
         "in/small-1.0.0/small.h",
-        "class Small {\npublic:\n    int answer() const;\n    int value;\n};\n",
+        "class Small {\npublic:\n    int answer() const;\n    int missing();\n    \
+         virtual int absent();\n    int value;\n};\n",
     );
     dir.write(
         "in/small-1.0.0/small.cpp",
         "#include \"small.h\"\nint Small::answer() const { return value; }\n",
     );
     let address = served_at(archive_of(&dir), 1);
-    let text = exporting("Small", &address).replace("small.c\"", "small.cpp\"");
+    let text = exporting("Small", &address)
+        .replace("small.c\"", "small.cpp\"")
+        .replace(
+            "[bindings]",
+            "[bindings]\nomit-functions = [\"Small.missing\", \"Small.absent\"]",
+        );
     let recipe = parse(&text).unwrap();
     let generator = jacket_config::env::TEST_BINDGEN
         .os()
@@ -897,6 +903,11 @@ fn the_methods_of_a_class_are_bound_to_the_library() {
         declarations.contains("#cpp_method #foreign libsmall \""),
         "{declarations}"
     );
+
+    // The library has no code for the two that the recipe names; the virtual one is still in the vtable.
+    assert!(!declarations.contains("missing"), "{declarations}");
+    assert!(declarations.contains("absent: #type"), "{declarations}");
+    assert!(!declarations.contains("virtual_absent"), "{declarations}");
 }
 
 /// What a Windows machine without Microsoft's compiler is told.

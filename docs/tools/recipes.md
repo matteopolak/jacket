@@ -269,7 +269,16 @@ exports = ["cgltf_"]
 
 The shared library then exports the C symbols with those prefixes, those of `sources` and of the generated wrappers, and no others, on Linux, macOS and Windows alike. For C++ a prefix is compared with the first part of a qualified name: `"dt"` exports `dtAllocNavMesh` and every method of `dtNavMesh`, but no templates. A prefix that no symbol starts with is an error, and so is a DLL that exports nothing. It is not for CMake builds.
 
-A C++ header defines functions inline, which a library built from its own sources has no symbols for. jacket builds one more unit into a `cplusplus` library that uses each of them, so programs can call them like the others. The module leaves out deleted functions, `static` ones, and inline ones that only the class can use. Each inline function must compile when it is used. When one does not, the build fails with the compiler's error; name it in `omit-functions` of `[bindings]`.
+A C++ header defines functions inline, which a library built from its own sources has no symbols for. jacket builds one more unit into a `cplusplus` library that uses each of them, so programs can call them like the others. The module leaves out deleted functions, private ones, `static` ones, and inline ones that only the class can use. Each inline function must compile when it is used. When one does not, the build fails with the compiler's error; name it in `omit-functions` of `[bindings]`.
+
+A header can also declare a method that the library never defines. Name it as `Class.method`, or `space.Class.method` in a namespace. A constructor's method is `Constructor`:
+
+```toml
+[bindings]
+omit-functions = ["dtNavMesh.reserved", "scene.Node.Constructor"]
+```
+
+A virtual method stays in the vtable, and so does a pure virtual one, which has no symbol.
 
 ### A library of the system
 
