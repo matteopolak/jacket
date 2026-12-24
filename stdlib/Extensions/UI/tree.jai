@@ -335,6 +335,7 @@ free :: (ui: *UI_State) {
         while ui.windows.count > 1 release_window(ui, ui.windows[ui.windows.count - 1]);
         if ui.windows.count release_window_record(ui.windows[0]);
         array_free(ui.windows);
+        ui.windows.count = 0; // cleanups below may still ask after a window
     }
 
     if ui.initialized && !ui.owner {

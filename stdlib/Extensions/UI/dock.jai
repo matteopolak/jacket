@@ -8,6 +8,9 @@
 //
 // A structure change builds the panes of the dock's windows again; picking another tab builds only
 // that group. Keep what a pane must remember in the app's own signals, not in its widgets.
+//
+// A tab drag is cancelled, and the dock stays as it is, when the dragged tab is built again (a pane
+// added, retitled or selected in its group) or closed, or a window or group the drag is over goes away.
 
 // Where a pane goes relative to a group: into its tabs, or beside it.
 //
@@ -622,6 +625,8 @@ dock_load :: (dock: *Dock, text: string) -> string {
     }
 
     // Everything parsed: now replace what is there.
+    cancel_drag(dock);
+
     for dock.areas {
         if it != dock.areas[0] retire_area(dock, it);
     }
@@ -752,6 +757,7 @@ Dock_Drag :: struct {
     pane: *Dock_Pane;
     pressed: bool;
     active: bool;
+    tab: *Tab_Ref; // the pressed tab; the drag ends with its widgets
     press: Vec2; // where the press was, on the screen
     target_area: *Dock_Area;
     target: *Dock_Node;
@@ -780,6 +786,12 @@ Group_Data :: struct {
     dock: *Dock;
     area: *Dock_Area;
     group: *Dock_Node;
+    node: *Node;
+}
+
+Built_Overlay :: struct {
+    dock: *Dock;
+    area: *Dock_Area;
     node: *Node;
 }
 
@@ -1024,6 +1036,8 @@ append_to_main :: (dock: *Dock, pane: *Dock_Pane) {
 
 // Take a pane out of its group. Returns whether the tree changed shape: its group went away.
 take_pane :: (dock: *Dock, pane: *Dock_Pane) -> bool {
+    if dock.drag.pane == pane cancel_drag(dock);
+
     group := locate(dock, pane);
 
     if !group return false;
@@ -1050,6 +1064,8 @@ take_pane :: (dock: *Dock, pane: *Dock_Pane) -> bool {
 
 // Cut an empty group out of its tree: its sibling takes the place of their split.
 unlink_group :: (area: *Dock_Area, group: *Dock_Node) {
+    if area.dock.drag.target == group cancel_drag(area.dock);
+
     split := group.parent;
 
     if !split {
@@ -1231,6 +1247,8 @@ open_area :: (dock: *Dock, root: *Dock_Node, rect: UI_Rect) -> Window_Id {
 
 // The user closed a window of the dock: its panes go back to the main window.
 redock_area :: (dock: *Dock, area: *Dock_Area) {
+    cancel_drag_over(dock, area);
+
     panes: [..] *Dock_Pane;
 
     defer array_free(panes);
@@ -1247,6 +1265,7 @@ redock_area :: (dock: *Dock, area: *Dock_Area) {
 
 // A window that is going away: its area waits to be freed until nothing can touch it.
 retire_area :: (dock: *Dock, area: *Dock_Area) {
+    cancel_drag_over(dock, area);
     free_tree(area.root);
     area.root = null;
     clear_views(area);
@@ -1361,6 +1380,17 @@ build_area :: (area: *Dock_Area) -> *Node {
     overlay.paint_data = area;
     overlay.paint_size = .{ 1, 1 };
     area.overlay = overlay;
+
+    // Cleanups run newest first: the area lets go of the overlay before the node is freed. A closed
+    // area may already be gone, so it is looked for among the dock's.
+    built := scoped_new(Built_Overlay);
+    built.dock = area.dock;
+    built.area = area;
+    built.node = overlay;
+
+    on_cleanup(built, (built: *Built_Overlay) {
+        for built.dock.areas if it == built.area && it.overlay == built.node it.overlay = null;
+    });
 
     effect(data, (data: *Area_Data) {
         area := data.area;
@@ -1581,6 +1611,11 @@ build_group_header :: (data: *Group_Data, group: *Dock_Node, view: *Group_View) 
         ref.dock = data.dock;
         ref.pane = pane;
 
+        // A freed tab gets no release, so its drag ends here.
+        on_cleanup(ref, (ref: *Tab_Ref) {
+            if ref.dock.drag.tab == ref cancel_drag(ref.dock);
+        });
+
         tab_node := tab(pane.title, index == group.active, .{
             closable = true,
             on_select = handler(ref, (ref: *Tab_Ref) {
@@ -1662,7 +1697,8 @@ tab_input :: (data: *void, ui: *UI_State, node: *Node, event: Input_Event) {
 
     if event.kind == {
         case .MOUSE_DOWN;
-            drag.* = .{};
+            cancel_drag(dock);
+            drag.tab = ref;
             drag.pane = ref.pane;
             drag.pressed = true;
             drag.press = screen_point(ui, ui.input.mouse_x, ui.input.mouse_y);
@@ -1809,7 +1845,8 @@ zone_at :: (view: Group_View, x: float, y: float) -> Dock_Zone, int, UI_Rect {
     return zone, -1, taken;
 }
 
-finish_drag :: (dock: *Dock, point: Vec2) {
+// Forget the drag: close its ghost window and take its preview off the screen.
+cancel_drag :: (dock: *Dock) {
     hide_ghost(dock);
 
     drag := dock.drag;
@@ -1818,6 +1855,17 @@ finish_drag :: (dock: *Dock, point: Vec2) {
 
     if drag.target_area invalidate_overlay(drag.target_area);
     if drag.pointer_area invalidate_overlay(drag.pointer_area);
+}
+
+// Cancel a drag that is over an area that is going away.
+cancel_drag_over :: (dock: *Dock, area: *Dock_Area) {
+    if dock.drag.target_area == area || dock.drag.pointer_area == area cancel_drag(dock);
+}
+
+finish_drag :: (dock: *Dock, point: Vec2) {
+    drag := dock.drag;
+
+    cancel_drag(dock);
 
     if !drag.active return;
 
