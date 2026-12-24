@@ -99,6 +99,29 @@ pub(super) fn bindings(files: &[PathBuf], import_dirs: &[PathBuf]) -> Reached {
     }
 }
 
+/// The shipped recipes whose module `files` import and that is in none of `folders`, in the layout of
+/// `jacket dep fill --out`.
+pub fn not_built(
+    files: &[PathBuf],
+    stdlib: &Path,
+    folders: &[PathBuf],
+) -> Result<Vec<crate::recipe::Recipe>, String> {
+    let imported = bindings(files, &[stdlib.to_path_buf()]).bindings;
+    let mut recipes = crate::recipe::Recipe::all()?;
+
+    recipes.retain(|recipe| {
+        let import = recipe.import();
+
+        import
+            .strip_prefix(PREFIX)
+            .is_some_and(|module| imported.contains(module))
+            && !folders
+                .iter()
+                .any(|dir| dir.join(&import).join("module.jai").is_file())
+    });
+    Ok(recipes)
+}
+
 /// What a file is read with.
 #[derive(Clone)]
 enum Parameters {
