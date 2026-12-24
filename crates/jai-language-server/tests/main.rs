@@ -312,6 +312,8 @@ mod reindex_scope;
 mod related_documents;
 #[path = "rename.rs"]
 mod rename;
+#[path = "reopened_buffer.rs"]
+mod reopened_buffer;
 #[path = "replaced_declaration_segment.rs"]
 mod replaced_declaration_segment;
 #[path = "replay.rs"]

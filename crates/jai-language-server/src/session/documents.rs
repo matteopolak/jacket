@@ -119,11 +119,7 @@ impl Session {
                 .read(Path::new(uri.path()))
                 .is_some_and(|bytes| String::from_utf8_lossy(&bytes) == text);
 
-        if unchanged {
-            self.touch();
-        } else {
-            self.buffer_changed(Path::new(uri.path()), true);
-        }
+        let path = PathBuf::from(uri.path());
 
         if crate::lints::is_config(&uri) {
             let on_disk = self.config_on_disk(Path::new(uri.path()));
@@ -159,6 +155,14 @@ impl Session {
         };
 
         map.insert(uri, document);
+
+        // After the document is in: what is worked out from the open files is made again.
+        if unchanged {
+            self.touch();
+        } else {
+            self.buffer_changed(&path, true);
+        }
+
         self.rebuild();
         Ok(())
     }
@@ -413,13 +417,17 @@ impl Session {
                 .is_some_and(|bytes| String::from_utf8_lossy(&bytes) == *doc.text)
         });
 
+        // The document goes first: what is worked out from the open files is made again.
+        let config = self.lint_configs.remove(uri).is_some();
+        let closed = self.documents.remove(uri);
+
         if unchanged {
             self.touch();
         } else {
             self.buffer_changed(Path::new(uri.path()), true);
         }
 
-        if self.lint_configs.remove(uri).is_some() {
+        if config {
             self.index.borrow_mut().config_changed();
             let saved = self.saved_configs.remove(uri);
 
@@ -434,7 +442,7 @@ impl Session {
             return Ok(());
         }
 
-        let closed = self.documents.remove(uri).ok_or(Error::MissingDocument)?;
+        let closed = closed.ok_or(Error::MissingDocument)?;
 
         self.parses.closed(uri);
         self.parses.free(closed);
