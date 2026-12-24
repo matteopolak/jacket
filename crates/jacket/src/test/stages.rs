@@ -282,6 +282,10 @@ pub(super) fn prepare(
         jacket_config::test_roots::ignore_patterns(&l.config)
     });
 
+    if let Some(missing) = args.path.iter().find(|p| !cwd.join(p).exists()) {
+        return Err(fail(format!("{} does not exist", missing.display())));
+    }
+
     for dir in discover::roots(&args.path, test_paths, project_dir, cwd) {
         match discover::Root::read(
             dir,

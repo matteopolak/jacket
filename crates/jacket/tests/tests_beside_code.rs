@@ -177,3 +177,17 @@ fn the_testing_constant_is_true_in_tests_and_false_in_a_build() {
 
     assert!(ok, "{text}");
 }
+
+#[test]
+fn a_path_that_does_not_exist_is_an_error_beside_one_that_does() {
+    let project = project();
+    let out = Command::new(env!("CARGO_BIN_EXE_jacket"))
+        .args(["test", "--path", "util", "--path", "utli"])
+        .current_dir(&project)
+        .output()
+        .unwrap();
+    let errors = String::from_utf8_lossy(&out.stderr);
+
+    assert_eq!(out.status.code(), Some(2), "{errors}");
+    assert!(errors.contains("utli does not exist"), "{errors}");
+}
