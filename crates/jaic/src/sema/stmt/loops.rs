@@ -1092,7 +1092,7 @@ impl Compiler {
                 let takes = self.src.sources.snippet(param.extent()).trim().to_string();
 
                 d = d.with_note(
-                    header.span,
+                    self.declared_name_span(header.span),
                     format!("this `for_expansion` iterates over `{takes}`, not `{ty}`"),
                 );
             }

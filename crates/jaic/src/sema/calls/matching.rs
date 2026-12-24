@@ -66,7 +66,10 @@ impl Compiler {
             header.file == span.file && header.start < span.end && span.start < header.end;
 
         if header != Span::NONE && !overlaps {
-            d.notes.push((header, format!("`{name}` is declared here")));
+            let declared = self.declared_name_span(header);
+
+            d.notes
+                .push((declared, format!("`{name}` is declared here")));
         }
 
         if d.code == Code::ArgumentCount {

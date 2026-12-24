@@ -225,7 +225,10 @@ impl Compiler {
                     && site.start <= primary.start
                     && primary.end <= site.end)
             {
-                d = d.with_note(site, "while running compile-time code started here");
+                d = d.with_note(
+                    self.src.directive_word(site),
+                    "while running compile-time code started here",
+                );
             }
 
             return d;
@@ -276,7 +279,10 @@ impl Compiler {
         if let Some(site) = site
             && site != span
         {
-            d = d.with_note(site, "while running compile-time code started here");
+            d = d.with_note(
+                self.src.directive_word(site),
+                "while running compile-time code started here",
+            );
         }
 
         // The runtime's own entry procedures and other compiler-made code are left out.
@@ -706,6 +712,24 @@ impl SourceState {
             end: site.start + head.len() as u32,
             ..site
         }
+    }
+
+    /// The `#run` (or other directive word) that `site` starts with; all of `site` otherwise.
+    fn directive_word(&self, site: Span) -> Span {
+        if (site.file.0 as usize) >= self.sources.len() {
+            return site;
+        }
+
+        let word = self.sources.snippet(site).strip_prefix('#').map(|rest| {
+            1 + rest
+                .find(|c: char| !c.is_alphanumeric() && c != '_')
+                .unwrap_or(rest.len())
+        });
+
+        word.map_or(site, |len| Span {
+            end: site.start + len as u32,
+            ..site
+        })
     }
 
     /// The statement at `loc`: from its column to the end of that line (without a trailing

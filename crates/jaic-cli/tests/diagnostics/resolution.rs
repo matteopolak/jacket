@@ -158,7 +158,7 @@ fn mismatches_point_at_the_value_and_say_what_was_expected() {
             "f :: (a: int, b: float) {}\nmain :: () {\n    f(1, 2.0, 3);\n}\n",
             &[
                 "m.jai:3:15: error[argument-count]: in call to `f`: too many arguments: it takes at most 2",
-                "m.jai:1:6: note: `f` is declared here",
+                "m.jai:1:1: note: `f` is declared here",
             ],
         ),
         (

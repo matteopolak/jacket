@@ -72,6 +72,8 @@ mod debug_type_names;
 mod debug_types_of_unlaid_structs;
 #[path = "declaration_edits.rs"]
 mod declaration_edits;
+#[path = "declaration_notes.rs"]
+mod declaration_notes;
 #[path = "default_type.rs"]
 mod default_type;
 #[path = "deprecations.rs"]
