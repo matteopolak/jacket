@@ -62,6 +62,8 @@ mod default_metaprogram;
 mod deferred_calls;
 #[path = "deps.rs"]
 mod deps;
+#[path = "destroyed_workspaces.rs"]
+mod destroyed_workspaces;
 #[path = "diagnostic_codes.rs"]
 mod diagnostic_codes;
 #[path = "diagnostic_conversion_hints.rs"]

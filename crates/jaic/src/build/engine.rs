@@ -224,11 +224,8 @@ pub(super) fn add_source(
     let mut reg = shared.borrow_mut();
     let ws = reg.workspace(id)?;
 
-    if ws.stage == Stage::Done {
-        return Err(trap(format!(
-            "workspace `{}` has already been compiled; add its sources before it completes",
-            ws.name
-        )));
+    if let Some(why) = ws.closed() {
+        return Err(trap(why));
     }
 
     let source = if file {

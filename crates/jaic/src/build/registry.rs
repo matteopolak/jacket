@@ -183,10 +183,13 @@ impl Workspaces {
         let ws = self.ws(id)?;
 
         ws.pending.clear();
-
-        if matches!(ws.stage, Stage::Open | Stage::Parsed) {
-            ws.stage = Stage::Done;
-        }
+        ws.events.clear();
+        ws.destroyed = true;
+        // Whatever was still ahead of it, down to the program being written, does not happen.
+        ws.stage = Stage::Done;
+        ws.link = None;
+        ws.awaiting_write = false;
+        ws.failed_load = None;
 
         Ok(())
     }
