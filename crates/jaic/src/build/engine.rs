@@ -234,10 +234,7 @@ pub(super) fn add_source(
     let source = if file {
         let fs = reg.env.fs.clone();
         // Resolved now: the metaprogram may change directory before it compiles.
-        let cwd = interp.host.working_directory().map_or_else(
-            || std::env::current_dir().unwrap_or_default(),
-            PathBuf::from,
-        );
+        let cwd = working_directory(interp);
         let path = fs.canonical(&cwd.join(interp.host.host_path(&value)));
 
         if !fs.is_file(&path) {
@@ -270,6 +267,21 @@ pub(super) fn add_source(
     }
 
     Ok(())
+}
+
+fn working_directory(interp: &Interp) -> PathBuf {
+    interp.host.working_directory().map_or_else(
+        || std::env::current_dir().unwrap_or_default(),
+        PathBuf::from,
+    )
+}
+
+/// `value` as the metaprogram reads it now, from its working directory.
+pub(super) fn absolute_path(interp: &Interp, value: &str) -> String {
+    working_directory(interp)
+        .join(interp.host.host_path(value))
+        .to_string_lossy()
+        .into_owned()
 }
 
 /// A module folder relative to a sandbox's own working directory: the process's is elsewhere.

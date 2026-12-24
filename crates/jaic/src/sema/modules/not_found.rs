@@ -152,10 +152,14 @@ impl Compiler {
             };
         }
 
-        let searched: Vec<String> = dirs
+        let mut searched: Vec<String> = dirs
             .iter()
             .map(|d| format!("    {}", self.src.canon(d).display()))
             .collect();
+        let mut listed = crate::fxhash::HashSet::default();
+
+        // A workspace's `import_path` may spell a default folder another way.
+        searched.retain(|line| listed.insert(line.clone()));
 
         d = d.with_note(
             Span::NONE,

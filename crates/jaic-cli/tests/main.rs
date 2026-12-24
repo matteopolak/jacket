@@ -153,6 +153,8 @@ mod plugins;
 mod poly_instance_keys;
 #[path = "probe_copies.rs"]
 mod probe_copies;
+#[path = "provided_imports.rs"]
+mod provided_imports;
 #[path = "run_budget.rs"]
 mod run_budget;
 #[path = "run_executable.rs"]

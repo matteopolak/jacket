@@ -265,16 +265,28 @@ pub(super) fn provide_import(cx: &Call, interp: &mut Interp) -> Result<Rets, Tra
     }
 
     let ty = cx.schema().pointed(cx.binding.parameters[1])?;
+    let kind = match cx.arg(2) {
+        0 => ProvidedKind::ShortName,
+        1 => ProvidedKind::PathToFile,
+        2 => ProvidedKind::PathToDirectory,
+        _ => ProvidedKind::FullText,
+    };
+    let mut value = cx.string(interp, 3)?;
+
+    // Resolved now, as `add_build_file` does: the metaprogram may change directory before the
+    // workspace loads it.
+    if matches!(
+        kind,
+        ProvidedKind::PathToFile | ProvidedKind::PathToDirectory
+    ) {
+        value = engine::absolute_path(interp, &value);
+    }
+
     let offer = ProvidedImport {
         host: cx.text(interp, ty, cx.arg(1), "host_module_name")?,
         target: cx.text(interp, ty, cx.arg(1), "target_module_name")?,
-        kind: match cx.arg(2) {
-            0 => ProvidedKind::ShortName,
-            1 => ProvidedKind::PathToFile,
-            2 => ProvidedKind::PathToDirectory,
-            _ => ProvidedKind::FullText,
-        },
-        value: cx.string(interp, 3)?,
+        kind,
+        value,
     };
     let ws = cx.workspace(0)?;
 
