@@ -866,8 +866,8 @@ fn extras(tables: &Table) -> Result<Vec<Extra>, String> {
             return Err(plain("`sha256` is not 64 hexadecimal digits".into()));
         }
 
-        if extra.license.is_empty() {
-            return Err(plain("has no `license`".into()));
+        if extra.license.is_empty() && extra.notices.is_empty() {
+            return Err(plain("has neither `license` nor `notices`".into()));
         }
 
         extra.url = extra.url.replace("{version}", &extra.version);

@@ -199,7 +199,7 @@ license = ["LICENSE.md"]
 includes = ["@vulkan-headers/include"]
 ```
 
-Its `license` files are copied beside the library as `<name>-<file>`. A source has one version for all versions of the library; a `[[when]]` table can set `sources.<name>.version` and `sources.<name>.sha256`. A name is lower-case letters, digits and `-`, and not `source`, `recipe`, `sdk` or `prebuilt`.
+Its `license` files are copied beside the library as `<name>-<file>`. A source whose license is only in comments of its files has `notices` instead. A source has one version for all versions of the library; a `[[when]]` table can set `sources.<name>.version` and `sources.<name>.sha256`. A name is lower-case letters, digits and `-`, and not `source`, `recipe`, `sdk` or `prebuilt`.
 
 ### Declarations a program can leave out
 

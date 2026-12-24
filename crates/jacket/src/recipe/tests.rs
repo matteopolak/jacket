@@ -1164,6 +1164,7 @@ fn a_mistake_in_a_source_is_an_error_naming_it() {
     };
 
     source("more", "", "").unwrap();
+    source("more", "license", "notices = [\"more.h\"]\n").unwrap();
 
     for (key, _) in &keys {
         let error = source("more", key, "").unwrap_err();
