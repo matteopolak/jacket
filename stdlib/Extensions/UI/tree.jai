@@ -1043,6 +1043,10 @@ touch_structure :: (node: *Node) {
 set_focus :: (ui: *UI_State, node: *Node) {
     if ui.focus == node return;
 
+    // Also reached between frames: the signals set below, and the handler's, belong to this UI's graph.
+    push_ui(ui);
+    defer pop_ui();
+
     old := ui.focus;
 
     ui.focus = node;

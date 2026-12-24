@@ -359,6 +359,28 @@
     } @test
 }
 
+#if OS != .WASM {
+    focus_leaves_an_editor_between_frames :: () {
+        app: Editor_App;
+
+        defer free(*app.edit);
+        ui := headless(.{ width = 400, height = 300 });
+
+        defer free(*ui);
+        mount(*ui, *app, editor_build);
+        frame(*ui);
+        focused_editor(*ui);
+        send_composition(*ui, "abc");
+        frame(*ui);
+
+        focus_node(*ui, null);
+
+        expect(ui.focus == null);
+        expect(!app.edit.composing);
+        frame(*ui);
+    } @test
+}
+
 #if OS != .WASM && OS != .MACOS {
     // Windows reports AltGr as Ctrl+Alt, and the character it types follows as text.
     altgr_types_and_runs_no_shortcut :: () {
