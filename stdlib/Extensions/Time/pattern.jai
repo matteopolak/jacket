@@ -102,7 +102,7 @@ parse_format :: ($T: Type, pattern: string, text: string, options: Time_Options 
             if peek(*r) == 45 || peek(*r) == 43 {
                 if peek(*r) == 45 sign = -1;
                 r.at += 1;
-                if d != 115 width = 6;
+                if d != 115 width = signed_year_width(*r, pattern, p.at);
             }
         }
 
@@ -143,6 +143,24 @@ Pattern_Fields :: struct {
     stamp: Timestamp;
     name: string;
     abbreviation: string;
+}
+
+// A signed year is read as `%Y` writes it, in four digits, or in the six of ISO text. Six can only
+// be told apart where the pattern does not go on with more digits.
+signed_year_width :: (r: *Text_Reader, pattern: string, next: s64) -> s64 {
+    at := next;
+
+    if at < pattern.count && pattern[at] == #char "%" {
+        at += 1;
+        if at < pattern.count && (pattern[at] == #char "-" || pattern[at] == #char "_") at += 1;
+        if at < pattern.count && contains("YmdeHIMSfjGVusI", pattern[at]) return 4;
+    } else if at < pattern.count && pattern[at] >= #char "0" && pattern[at] <= #char "9" return 4;
+
+    end := r.at;
+
+    while end < r.text.count && r.text[end] >= #char "0" && r.text[end] <= #char "9" end += 1;
+
+    return ifx end - r.at == 6 then 6 else 4;
 }
 
 pattern_fields :: (v: $T) -> Pattern_Fields {
