@@ -814,6 +814,10 @@ catalog! {
             "`return` is not allowed in a deferred statement",
             explain = "A deferred statement runs while its scope is already being left, so it cannot leave the procedure by itself. Move the `return` out of the `defer`.",
             example = "main :: () {\n    defer return;\n}";
+        MisplacedThrough = "misplaced-through", Error,
+            "`#through` is only allowed as the last statement of a case",
+            explain = "`#through` makes a case fall into the next one, and it is decided where the case is written: inside an `if`, a block or an `#if` it cannot do that. Write it as the case's own last statement, or give each branch of the `#if` its own cases.",
+            example = "main :: () {\n    n := 1;\n    if n == {\n        case 1;\n            if n > 0 { #through; }\n        case 2;\n    }\n}";
         ModuleParametersOnlyAllowed = "module-parameters-only-allowed", Error,
             "#module_parameters is only allowed at file scope";
         StatementsNotSupport = "statements-not-support", Error,

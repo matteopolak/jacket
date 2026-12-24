@@ -735,12 +735,13 @@ impl Compiler {
                 "#module_parameters is only allowed at file scope",
                 "move it to the top level of the module file, outside any procedure",
             ),
-            S::Placeholder(_)
-            | S::Scope(_)
-            | S::Place(_)
-            | S::Through
-            | S::Directive(_)
-            | S::Empty => Ok(()),
+            S::Through => crate::sema::err_help(
+                Code::MisplacedThrough,
+                span,
+                "`#through` is only allowed as the last statement of a case",
+                "write it in the case itself, outside any `if`, block or `#if`",
+            ),
+            S::Placeholder(_) | S::Scope(_) | S::Place(_) | S::Directive(_) | S::Empty => Ok(()),
         };
 
         if result.is_ok()

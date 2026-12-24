@@ -41,7 +41,7 @@ read_operator :: (source: string, pos: int) -> op: Operator, found: bool, next: 
 }
 ```
 
-A case ends where the next one begins, without anything like a `break` at the bottom. When you do want two values to share a body, as `x` and `*` do here, you write `#through;` to carry on into the following case. Case values have to be constants, and they aren't limited to numbers: strings work too, and a bare `case;` catches whatever wasn't listed.
+A case ends where the next one begins, without anything like a `break` at the bottom. When you do want two values to share a body, as `x` and `*` do here, you write `#through;` as the case's last statement to carry on into the following case. Case values have to be constants, and they aren't limited to numbers: strings work too, and a bare `case;` catches whatever wasn't listed.
 
 ```jai
 #import "Basic";

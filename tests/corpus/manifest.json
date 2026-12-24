@@ -4439,6 +4439,20 @@
       }
     },
     {
+      "id": "misplaced-through",
+      "source": "negative/misplaced-through.jai",
+      "sha256": "dddf08c0f26e4418a7bf78973e7998006a601b43d502eef93b19c6bd449c03a2",
+      "suite": "negative",
+      "feature": "#through is only a case's last statement",
+      "kind": "negative",
+      "target": "host",
+      "dependencies": [],
+      "negative": {
+        "check": "`#through` is only allowed as the last statement of a case",
+        "code": "misplaced-through"
+      }
+    },
+    {
       "id": "scope-at-runtime",
       "source": "negative/scope-at-runtime.jai",
       "sha256": "d0eb061630017685ecb67b0ad003a00239eec1e8d05f68caa5ed7eefc2d76bba",
