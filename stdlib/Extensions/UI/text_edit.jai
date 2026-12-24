@@ -1760,7 +1760,7 @@ editor_input :: (raw: *void, ui: *UI_State, node: *Node, event: Input_Event) {
                 } else if ui.click_count == 2 {
                     select_word_at(edit, offset);
                 } else {
-                    move_caret(edit, offset, ui.input.mods.shift);
+                    move_caret(edit, offset, event.mods.shift);
                 }
             } else if edit.dragging && ui.click_count == 1 {
                 edit.cursor = offset;
