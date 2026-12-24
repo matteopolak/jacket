@@ -187,6 +187,35 @@ class CrashReportTests(unittest.TestCase):
         self.assertIsNone(crash.summary(self.REPORT[:-20], 41))
 
 
+class CloseTests(unittest.TestCase):
+    """A program with unsaved changes may ask before it closes; the harness answers as a user would."""
+
+    def run_asked(self, labels):
+        clicks = []
+        desktop = FakeDesktop([[5]], [5])
+        desktop.client_rect = lambda window: (100, 200, 800, 600)
+        desktop.focus = lambda window: None
+        desktop.move = lambda x, y: clicks.append((x, y))
+        desktop.button = lambda name, down: clicks.append((name, down))
+        run = fake_run(desktop, 5)
+        run.app = apps.App("fake", "x.jai", widgets=True)
+        buttons = [{"id": label, "kind": "BUTTON", "label": label, "rect": [0, 0, 80, 20], "point": [40, 10 + 30 * i],
+                    "state": "visible", "flags": []} for i, label in enumerate(labels)]
+        with tempfile.TemporaryDirectory() as folder:
+            run.report_path = Path(folder) / "report.json"
+            run.report_path.write_text(json.dumps({"version": widgets.REPORT_VERSION, "events": 1, "windows": [
+                {"handle": 5, "width": 800, "height": 600, "focus": "", "widgets": buttons}]}), encoding="utf-8")
+            return run.discard_unsaved(), clicks
+
+    def test_the_button_that_discards_is_clicked(self):
+        answered, clicks = self.run_asked(["Save all", "Discard changes", "Cancel"])
+        self.assertTrue(answered)
+        self.assertEqual(clicks, [(140, 240), ("left", True), ("left", False)])
+
+    def test_a_program_that_asks_nothing_is_not_clicked(self):
+        self.assertEqual(self.run_asked(["Save all", "Open File"]), (False, []))
+
+
 @unittest.skipUnless(sys.platform == "darwin", "needs CoreGraphics")
 class MacEventTests(unittest.TestCase):
     """The events the macOS driver builds, read back from CoreGraphics. Nothing is posted."""

@@ -102,6 +102,10 @@ RULES = [
 ]
 
 
+# The answer to a program that asks, when its window is closed, whether to lose unsaved changes.
+DISCARD_LABEL = "Discard changes"
+
+
 def forbidden(widget, platform):
     """Why `widget` is left alone, or None."""
     return next((rule.reason for rule in RULES if rule.matches(widget, platform)), None)

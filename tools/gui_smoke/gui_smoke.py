@@ -29,7 +29,7 @@ Run it on a desktop you are not using: it moves the real pointer and types into 
 2. Starts it with the arguments in `apps.py`, with `--dlls` folders on `PATH` and, for OpenGL examples, `opengl32.dll` from them beside the program.
 3. Waits for a window owned by the program's process, then for `settle` seconds.
 4. Runs a plan made from `--seed` and the app's name: a pointer sweep over a 6 by 4 grid, a left click in each grid cell, a visit to every part of the frame (title bar, each edge and corner), one of each window operation (maximise, minimise, resize, drag an edge, drag the title bar, lose the focus), then `--budget` random steps, then a restore and a close.
-5. Closes the window with the keyboard (Alt+F4 on Windows, Cmd+Q on macOS, `WM_DELETE_WINDOW` on X11); a second request follows if the program is still running after 10 seconds.
+5. Closes the window with the keyboard (Alt+F4 on Windows, Cmd+Q on macOS, `WM_DELETE_WINDOW` on X11); a second request follows if the program is still running after 10 seconds. A program that reports its widgets and asks about unsaved changes first is answered with its `Discard changes` button.
 
 The random steps are pointer moves (a little beyond the client area too), clicks of all three buttons with up to three clicks, drags, long presses, wheel turns in both directions, keys and key combinations, text in many scripts and with characters outside the Basic Multilingual Plane, input-method compositions, moves to the frame, maximise, minimise, resizes by size and by dragging an edge, a drag of the title bar, and a loss of focus. Clicks, long presses and drags start inside the client area, since just outside it are the title bar's buttons and the close button ends the program. Keys that open file dialogs or end a program (Escape, Ctrl+O, Ctrl+N, Ctrl+S, Ctrl+W, Ctrl+Q) are never random. A window the program opens besides its own is dismissed.
 
@@ -492,7 +492,7 @@ class Run:
         stuck = ""
         for attempt in ("the keyboard", "WM_CLOSE"):
             try:
-                self.process.wait(timeout=10)
+                self.wait_for_exit(10)
                 break
             except subprocess.TimeoutExpired:
                 self.note(f"still running after a close from {attempt}")
@@ -504,6 +504,36 @@ class Run:
         if self.process.returncode != 0:
             code = self.process.returncode
             raise Failure(f"exited with {code} after the window closed\n" + self.output_tail() + stuck + self.signal_report(code))
+
+    def wait_for_exit(self, seconds):
+        """Wait for the program to end, answering once if it asks about unsaved changes first."""
+        deadline = time.monotonic() + seconds
+        answered = not self.app.widgets
+        while True:
+            try:
+                self.process.wait(timeout=max(min(deadline - time.monotonic(), 0.2), 0))
+                return
+            except subprocess.TimeoutExpired:
+                if time.monotonic() >= deadline:
+                    raise
+            answered = answered or self.discard_unsaved()
+
+    def discard_unsaved(self):
+        """Press the button that discards unsaved changes, when the latest widget report shows one."""
+        try:
+            report = widgets.parse_report(self.report_path.read_text(encoding="utf-8"))
+            button = next((w for w in report.widgets
+                           if w.kind == "BUTTON" and w.label == widgets.DISCARD_LABEL and w.visible), None)
+            if button is None:
+                return False
+            self.note("the program asks about unsaved changes: discarding them")
+            self.desktop.move(*self.screen_point(button))
+            time.sleep(0.03)
+            self.tap("left")
+        except (OSError, UnicodeDecodeError, ValueError, widgets.ReportError):
+            # The program is writing the report, or its window went as it exited.
+            return False
+        return True
 
     def judge_output(self):
         self.out.close()
