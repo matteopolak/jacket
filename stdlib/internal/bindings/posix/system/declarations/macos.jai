@@ -5255,6 +5255,8 @@ dif_instr_t :: enum u32 {
 dt_node :: struct {} // Native incomplete type; pointers only.
 
 #scope_file
+#import "Math";
+
 #assert(size_of(ctlname) == 16);
 #assert(align_of(ctlname) == 8);
 #assert(offset_of(ctlname, "ctl_name") == 0);

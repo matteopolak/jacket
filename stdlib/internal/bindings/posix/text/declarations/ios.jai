@@ -801,7 +801,7 @@ FTS :: struct {
     fts_pathlen: s32;
     fts_nitems: s32;
     using anonymous_0: union {
-        fts_compar: (varargs_0: ..Any) -> s32 #c_call #align 8;
+        fts_compar: () -> s32 #c_call #align 8;
         fts_compar_b: Block;
     };
     fts_options: s32;

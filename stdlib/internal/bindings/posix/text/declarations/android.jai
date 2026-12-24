@@ -624,7 +624,7 @@ FTS :: struct {
     fts_rfd: s32; // fd for root
     fts_pathlen: u64; // sizeof(path)
     fts_nitems: s32; // elements in the sort array
-    fts_compar: (varargs_0: ..Any) -> s32 #c_call; // compare function
+    fts_compar: () -> s32 #c_call; // compare function
     fts_options: s32; // [fts_open] options, global flags
 }
 
@@ -995,6 +995,8 @@ iswctype_l :: (__wc: wint_t, __transform: wctype_t, __l: locale_t) -> s32 #c_cal
 re_guts :: struct {} // Native incomplete type; pointers only.
 
 #scope_file
+#import "Math";
+
 #assert(size_of(lconv) == 96);
 #assert(align_of(lconv) == 8);
 #assert(offset_of(lconv, "decimal_point") == 0);

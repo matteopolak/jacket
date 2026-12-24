@@ -752,7 +752,7 @@ PSYMBOLSERVEROPENPROC :: #type () -> WINBOOL #c_call;
 PSYMBOLSERVERCLOSEPROC :: #type () -> WINBOOL #c_call;
 PSYMBOLSERVERSETOPTIONSPROC :: #type (unknown0: u64, unknown1: u64) -> WINBOOL #c_call;
 PSYMBOLSERVERCALLBACKPROC :: #type (action: u64, data: u64, _context: u64) -> WINBOOL #c_call;
-PSYMBOLSERVERGETOPTIONSPROC :: #type (varargs_0: ..Any) -> u64 #c_call;
+PSYMBOLSERVERGETOPTIONSPROC :: #type () -> u64 #c_call;
 PSYMBOLSERVERPINGPROC :: #type (unknown0: LPCSTR) -> WINBOOL #c_call;
 FindDebugInfoFile :: (FileName: PCSTR, SymbolPath: PCSTR, DebugFilePath: PSTR) -> HANDLE #c_call #foreign dbghelp;
 FindDebugInfoFileEx :: (FileName: PCSTR, SymbolPath: PCSTR, DebugFilePath: PSTR, Callback: PFIND_DEBUG_FILE_CALLBACK = null, CallerData: PVOID = null) -> HANDLE #c_call #foreign dbghelp;

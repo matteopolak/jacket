@@ -7225,6 +7225,8 @@ CGLGetCurrentContext :: () -> CGLContextObj #c_call #foreign opengl;
 cssm_kr_profile :: struct {} // Native incomplete type; pointers only.
 
 #scope_file
+#import "Math";
+
 #assert(size_of(wide) == 8);
 #assert(align_of(wide) == 2);
 #assert(offset_of(wide, "lo") == 0);
