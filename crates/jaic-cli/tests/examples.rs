@@ -53,6 +53,7 @@ const PROGRAMS: &[(&str, &[&str], &str)] = &[
     ("ui-gallery/main.jai", NATIVE, NO_WINDOW),
     ("kvdb/main.jai", NATIVE, NO_FIBERS),
     ("chat/main.jai", NATIVE, NO_FIBERS),
+    ("inventory/main.jai", NATIVE, NO_FIBERS),
     ("mirror/main.jai", NATIVE, NO_FIBERS),
     ("sitegen/main.jai", NATIVE, NO_FILES),
     ("seek/main.jai", NATIVE, NO_FILES),

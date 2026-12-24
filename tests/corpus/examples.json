@@ -429,6 +429,15 @@
       "stdout_contains": []
     },
     {
+      "id": "inventory",
+      "directory": "examples/inventory",
+      "main": "main.jai",
+      "title": "gRPC inventory service",
+      "summary": "A Protobuf schema imported at compile time, unary and streaming calls over TLS, and a command line client (native only: needs Io fibers).",
+      "mode": "check",
+      "stdout_contains": []
+    },
+    {
       "id": "mirror",
       "directory": "examples/mirror",
       "main": "main.jai",
