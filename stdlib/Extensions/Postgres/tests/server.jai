@@ -42,6 +42,8 @@ main :: () {
         test_values(.TEXT);
         step("test_values");
         test_values(.BINARY);
+        step("test_binary_types");
+        test_binary_types();
         step("test_arrays");
         test_arrays();
         step("test_json(.TEXT)");
@@ -530,6 +532,73 @@ SQL;
 
 Theme_Only :: struct {
     theme: string;
+}
+
+// Binary values are bytes: reading one as another type converts it, as the text format would, or
+// fails, and never reinterprets the bytes.
+test_binary_types :: () {
+    db := connect_ok(config_for("postgres"));
+
+    defer Pg.close(db);
+
+    reads :: (db: *Pg.Connection, sql: string, expected: $T, location := #caller_location) {
+        result, error := Pg.query_binary(db, sql);
+
+        defer Pg.free(*result);
+        assert_ok(error, sql, location);
+        value, decode_error := Pg.get(*result, 0, 0, T);
+
+        assert_ok(decode_error, sql, location);
+        assert(value == expected, "% read as %, expected %", sql, value, expected, loc = location);
+    }
+
+    refused :: (db: *Pg.Connection, sql: string, $T: Type, location := #caller_location) {
+        result, error := Pg.query_binary(db, sql);
+
+        defer Pg.free(*result);
+        assert_ok(error, sql, location);
+        value, decode_error := Pg.get(*result, 0, 0, T);
+
+        assert(decode_error.kind == .DECODE, "% was read as %: %", sql, T, value, loc = location);
+    }
+
+    reads(db, "select 5::int2", cast(float64) 5);
+    reads(db, "select -5::int4", cast(float64) -5);
+    reads(db, "select 5::int8", cast(float32) 5);
+    reads(db, "select 4294967295::oid", cast(float64) 4294967295);
+    reads(db, "select 2.5::float4", cast(float64) 2.5);
+    reads(db, "select -12.5::numeric", cast(float64) -12.5);
+    reads(db, "select 0.00::numeric", cast(float64) 0);
+    reads(db, "select 'pg_class'::regclass", cast(u32) 1259);
+    reads(db, "select '4294967295'::xid", cast(s64) 4294967295);
+    reads(db, "select '18446744073709551'::xid8", cast(s64) 18446744073709551);
+
+    floats, error := Pg.query_binary(db, "select '{1,2}'::int8[]");
+
+    assert_ok(error, "int8[]");
+    values, decode_error := Pg.get(*floats, 0, 0, [] float64);
+
+    assert_ok(decode_error, "int8[] as floats");
+    assert(values.count == 2 && values[0] == 1 && values[1] == 2, "%", values);
+    Pg.free(*floats);
+
+    refused(db, "select 1.5::float4", s32);
+    refused(db, "select 2.5::float8", s64);
+    refused(db, "select '2000-01-02'::date", s32);
+    refused(db, "select '2000-01-02'::date", float64);
+    refused(db, "select '00:00:01'::time", s64);
+    refused(db, "select 'ab'::text", s16);
+    refused(db, "select 'abcd'::text", s32);
+    refused(db, "select 'a'::text", bool);
+    refused(db, "select 'abcd'::text", float32);
+    refused(db, "select '1 day'::interval", Pg.Sql_Uuid);
+    refused(db, "select '00000000-0000-0000-0000-000000000001'::uuid", Pg.Sql_Interval);
+    refused(db, "select 1::int4", Pg.Sql_Date);
+    refused(db, "select 1::int8", Pg.Timestamp);
+    refused(db, "select 1::int8", Pg.Sql_Time);
+    refused(db, "select '2000-01-01 00:00:00+00'::timestamptz", Pg.Local_Timestamp);
+    refused(db, "select 1::int8", Pg.Numeric);
+    refused(db, "select '{1.5}'::float8[]", [] s64);
 }
 
 test_arrays :: () {

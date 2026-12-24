@@ -279,8 +279,8 @@ copy_read_fields :: (info: *Type_Info, columns: [] string) -> [] Copy_Read_Field
     return fields, .{};
 }
 
-// Binary values rarely depend on the OID. A string needs a text type, and a json document is told
-// from a jsonb one by the version byte jsonb starts with.
+// COPY sends no types, so most members are decoded as their own type says (OID 0). A json document
+// is told from a jsonb one by the version byte jsonb starts with.
 copy_read_oid :: (info: *Type_Info, json_text: bool) -> u32 {
     inner := info;
 
@@ -290,7 +290,7 @@ copy_read_oid :: (info: *Type_Info, json_text: bool) -> u32 {
 
     if is_json_info(inner) || inner == type_info(Json_Raw) return xx ifx json_text then Oid.JSON else Oid.JSONB;
 
-    return xx Oid.TEXT;
+    return 0;
 }
 
 decode_copy_rows :: (copied: *Copy_Rows($Row), fields: [] Copy_Read_Field, expected: s64) -> Pg_Error {

@@ -70,6 +70,45 @@ enum_from_label :: (text: string, out: *$T) -> bool {
     return found;
 }
 
+// Whether a binary value of type `oid` has the layout of one of `types`. COPY sends no types (0),
+// so there the layout is what the program says it is.
+binary_is :: (oid: u32, types: ..Oid) -> bool {
+    if !oid return true;
+
+    for types if oid == xx it return true;
+
+    return false;
+}
+
+// The other types that hold an unsigned integer: xid, cid, xid8 and the `reg` types (regproc,
+// regprocedure, regoper, regoperator, regclass, regtype, regconfig, regdictionary, regnamespace,
+// regrole, regcollation).
+IDENTIFIER_OIDS :: u32.[28, 29, 5069, 24, 2202, 2203, 2204, 2205, 2206, 3734, 3769, 4089, 4096, 4191];
+
+// Whether a binary value of type `oid` is an unsigned integer: an object id, a transaction id or
+// a `reg` type.
+is_binary_identifier :: (oid: u32) -> bool {
+    if oid == xx Oid.OID return true;
+
+    for IDENTIFIER_OIDS if it == oid return true;
+
+    return false;
+}
+
+// The integer a binary int2, int4, int8 or object id holds.
+decode_binary_integer :: (bytes: [] u8, oid: u32) -> s64, bool {
+    identifier := is_binary_identifier(oid);
+
+    if !identifier && !binary_is(oid, .INT2, .INT4, .INT8) return 0, false;
+
+    if bytes.count == 2 return cast,no_check(s16) read_u16(bytes.data), true;
+    if bytes.count == 4 && identifier return read_u32(bytes.data), true;
+    if bytes.count == 4 return cast,no_check(s32) read_u32(bytes.data), true;
+    if bytes.count == 8 return cast,no_check(s64) read_u64(bytes.data), true;
+
+    return 0, false;
+}
+
 // Decodes one non-null value into `out`. Returns "" on success, otherwise why it failed.
 decode :: (bytes: [] u8, format: Format, oid: u32, out: *$T, json: *Json_Layers = null) -> string {
     text := cast(string) bytes;
@@ -77,6 +116,7 @@ decode :: (bytes: [] u8, format: Format, oid: u32, out: *$T, json: *Json_Layers 
 
     #if T == bool {
         if binary {
+            if !binary_is(oid, .BOOL) return tprint("a binary % is not a bool", type_name(oid));
             if bytes.count != 1 return "a binary bool is one byte";
             out.* = bytes[0] != 0;
         } else {
@@ -95,11 +135,9 @@ decode :: (bytes: [] u8, format: Format, oid: u32, out: *$T, json: *Json_Layers 
         value: s64;
 
         if binary {
-            if bytes.count == 2 value = cast,no_check(s16) read_u16(bytes.data);
-            else if bytes.count == 4 && oid == xx Oid.OID value = read_u32(bytes.data);
-            else if bytes.count == 4 value = cast,no_check(s32) read_u32(bytes.data);
-            else if bytes.count == 8 value = cast,no_check(s64) read_u64(bytes.data);
-            else return tprint("a binary % is not an integer", type_name(oid));
+            valid: bool;
+            value, valid = decode_binary_integer(bytes, oid);
+            if !valid return tprint("a binary % is not an integer", type_name(oid));
         } else {
             valid: bool;
             rest: string;
@@ -125,14 +163,27 @@ decode :: (bytes: [] u8, format: Format, oid: u32, out: *$T, json: *Json_Layers 
         value: float64;
 
         if binary {
-            if bytes.count == 4 {
+            if bytes.count == 4 && binary_is(oid, .FLOAT4) {
                 bits := read_u32(bytes.data);
                 value = (cast(*float32) *bits).*;
-            } else if bytes.count == 8 {
+            } else if bytes.count == 8 && binary_is(oid, .FLOAT8) {
                 bits := read_u64(bytes.data);
                 value = (cast(*float64) *bits).*;
+            } else if oid == xx Oid.NUMERIC {
+                number: Numeric;
+                why := decode_numeric_binary(bytes, *number);
+
+                if why return why;
+
+                valid: bool;
+                value, valid = numeric_to_float64(number);
+                if !valid return tprint("\"%\" is not a number", number.text);
             } else {
-                return tprint("a binary % is not a float", type_name(oid));
+                // Integers convert, as their text does.
+                integer, valid := decode_binary_integer(bytes, oid);
+                if !oid || !valid return tprint("a binary % is not a float", type_name(oid));
+
+                value = cast(float64) integer;
             }
         } else {
             if text == "NaN" value = FLOAT64_NAN;
@@ -182,7 +233,7 @@ decode :: (bytes: [] u8, format: Format, oid: u32, out: *$T, json: *Json_Layers 
                 document, why := json_document(bytes, format, oid);
                 if why return why;
                 text = document;
-            } else if !is_text_like(oid) {
+            } else if oid && !is_text_like(oid) {
                 return tprint("binary % is not text; read it as [] u8, or use text results", type_name(oid));
             }
         }
@@ -205,6 +256,7 @@ decode :: (bytes: [] u8, format: Format, oid: u32, out: *$T, json: *Json_Layers 
         return "";
     } else #if T == Sql_Uuid {
         if binary {
+            if !binary_is(oid, .UUID) return tprint("a binary % is not a uuid", type_name(oid));
             if bytes.count != 16 return "a binary uuid is 16 bytes";
             memcpy(out.bytes.data, bytes.data, 16);
         } else {
@@ -216,8 +268,15 @@ decode :: (bytes: [] u8, format: Format, oid: u32, out: *$T, json: *Json_Layers 
         return "";
     } else #if T == Timestamp || T == Local_Timestamp {
         if binary {
+            // A wall-clock reading is not an instant's, but an instant can be read from either.
+            fits := binary_is(oid, .TIMESTAMP);
+
+            #if T == Timestamp fits = binary_is(oid, .TIMESTAMP, .TIMESTAMPTZ);
+            if !fits return tprint("a binary % is not a %", type_name(oid), T);
             if bytes.count != 8 return "a binary timestamp is 8 bytes";
+
             out.microseconds = cast,no_check(s64) read_u64(bytes.data);
+
             return "";
         }
 
@@ -228,6 +287,7 @@ decode :: (bytes: [] u8, format: Format, oid: u32, out: *$T, json: *Json_Layers 
         return "";
     } else #if T == Sql_Date {
         if binary {
+            if !binary_is(oid, .DATE) return tprint("a binary % is not a date", type_name(oid));
             if bytes.count != 4 return "a binary date is 4 bytes";
             out.days = cast,no_check(s32) read_u32(bytes.data);
             return "";
@@ -241,6 +301,7 @@ decode :: (bytes: [] u8, format: Format, oid: u32, out: *$T, json: *Json_Layers 
         return "";
     } else #if T == Sql_Time {
         if binary {
+            if !binary_is(oid, .TIME) return tprint("a binary % is not a time", type_name(oid));
             if bytes.count != 8 return "a binary time is 8 bytes";
             out.microseconds = cast,no_check(s64) read_u64(bytes.data);
             return "";
@@ -254,6 +315,7 @@ decode :: (bytes: [] u8, format: Format, oid: u32, out: *$T, json: *Json_Layers 
         return "";
     } else #if T == Sql_Interval {
         if binary {
+            if !binary_is(oid, .INTERVAL) return tprint("a binary % is not an interval", type_name(oid));
             if bytes.count != 16 return "a binary interval is 16 bytes";
 
             out.microseconds = cast,no_check(s64) read_u64(bytes.data);
@@ -278,8 +340,13 @@ decode :: (bytes: [] u8, format: Format, oid: u32, out: *$T, json: *Json_Layers 
 
         return "";
     } else #if T == Numeric {
-        if binary return decode_numeric_binary(bytes, out);
+        if binary {
+            if !binary_is(oid, .NUMERIC) return tprint("a binary % is not a numeric", type_name(oid));
+            return decode_numeric_binary(bytes, out);
+        }
+
         out.text = text;
+
         return "";
     } else #if type_info(T).type == .ARRAY {
         if binary return decode_array_binary(bytes, out, json);
