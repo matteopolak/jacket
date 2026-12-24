@@ -1663,10 +1663,13 @@ gm_is_memberwise_construction :: (cur: CXCursor, arguments: s64) -> bool {
     return fields > 0 && fields == arguments && clang_Cursor_getNumArguments(constructor) == arguments;
 }
 
-// Does `cur` copy or move an object of a record type into a new one, with no declaration of its own? Xcode's libclang
-// shows the implicit copy of a default argument `Vec2(0, 1)` as a call with no name and the one argument.
+// Does `cur` copy or move an object of a record type into a new one? The constructor can have no declaration of its own:
+// Xcode's libclang shows the implicit copy of a default argument `Vec2(0, 1)` as a call with no name and the one argument.
 gm_is_copy_construction :: (cur: CXCursor, argument: CXCursor) -> bool {
-    if cur.kind != .CallExpr || clang_Cursor_isNull(clang_getCursorReferenced(cur)) == 0 return false;
+    if cur.kind != .CallExpr return false;
+
+    constructor := clang_getCursorReferenced(cur);
+    if clang_Cursor_isNull(constructor) == 0 && (constructor.kind != .Constructor || !clang_CXXMethod_isDefaulted(constructor)) return false;
 
     type := clang_getCanonicalType(clang_getCursorType(cur));
 

@@ -1231,8 +1231,11 @@ visit :: (decl: *B.Declaration, scope: *B.Declaration, data: *void) -> B.Declara
 
     if decl.kind == .FUNCTION && !decl.library bind_function_library(state, decl);
 
-    // A global variable lives in the library: bind it there instead of declaring new storage.
-    if decl.kind == .DECLARATION && !decl.library && decl.storage_class != .Static {
+    // A global variable lives in the library: bind it there instead of declaring new storage. A constant whose value the
+    // header gives needs no storage.
+    has_value := (decl.decl_flags & .IS_CONST) != 0 && decl.expression != null;
+
+    if decl.kind == .DECLARATION && !decl.library && !has_value && decl.storage_class != .Static {
         decl.library = state.library;
         decl.foreign_name = decl.name;
     }
