@@ -226,7 +226,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 
 - `Jai_Lexer` reads escapes, notes, numbers, here-strings and non-ASCII names as the compiler does.
 - `Program_Print` keeps the result names of `return name = value`, cast modifiers, quoted notes and `#as`.
-- `Extensions/File`, `File` and `File_Utilities` work with paths past 260 characters on Windows.
+- `Extensions/File`, `File`, `File_Utilities`, `Io.open_file` and `Simp` images work with long Windows paths.
 - Containers assert when an allocator misaligns storage for a type aligned above 16 bytes.
 - Managed PostgreSQL starts on Windows when an elevated user has no rights of their own on its folders.
 - `Curl` on Linux and Windows declares its polling, WebSocket and URL flags, and `harfbuzz` its version.
