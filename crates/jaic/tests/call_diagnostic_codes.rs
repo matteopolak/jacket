@@ -313,6 +313,26 @@ help: it names the procedure a call would run, so the callee cannot be a variabl
 }
 
 #[test]
+fn a_rejected_polymorphic_overload_says_why() {
+    let source = r"f :: (a: int) {}
+f :: (data: *$T, count: int) {}
+main :: () { x: int; f(x, 1); }
+";
+    let expected = r"<added string 1>:3:22: error[call-no-overload-matches-arguments]: no overload of `f` matches these arguments among 2 overloads
+    main :: () { x: int; f(x, 1); }
+                         ^^^^^^^
+<added string 1>:1:6: note: this overload takes at most 1 argument, one fewer than the 2 given
+    f :: (a: int) {}
+         ^^^^^^^^
+<added string 1>:2:6: note: this overload does not take them: expected a pointer, found s64
+    f :: (data: *$T, count: int) {}
+         ^^^^^^^^^^^^^^^^^^^^^^^
+";
+
+    assert_eq!(rendered(source, None), expected);
+}
+
+#[test]
 fn call_no_procedure_matches() {
     let source = r#"f :: (a: int) {}
 main :: () { x := #procedure_of_call f("s"); }
