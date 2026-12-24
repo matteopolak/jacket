@@ -1117,6 +1117,8 @@ impl Compiler {
         (it_name, index_name): (Sym, Sym),
         (span, iterated): (Span, Span),
     ) -> Result<()> {
+        self.check_expansion_is_macro(&procs, span)?;
+
         // The body becomes a Code value; names declared with backticks land in the loop scope.
         let loop_scope = self.new_hidden_scope(scope);
         let body_stmt = Arc::new((*for_.body).clone());
