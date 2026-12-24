@@ -75,3 +75,21 @@ main :: () {
     print("%\n", clamp_count(12) + copy_of(1) + siblings(true) + later() + outer());
     print("%\n", grid_sum(.[.[1, 2], .[3]]));
 }
+
+// Only `result` is new in each turn: `error` is assigned.
+parse :: () -> int, bool {
+    return 1, true;
+}
+
+sum_until_error :: (count: int) -> int {
+    total := 0;
+    error: bool;
+
+    for 1..count {
+        result:, error = parse();
+        if !error break;
+        total += result;
+    }
+
+    return total;
+}

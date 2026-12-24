@@ -52,8 +52,13 @@ fn stmts_scoped(stmts: &[Stmt], v: &mut impl Scopes) {
 fn stmt(s: &Stmt, v: &mut impl Scopes) {
     match &s.kind {
         S::Decl(d) if d.kind == DeclKind::Var && !d.backtick => {
-            for name in &d.names {
-                v.variable(d, name);
+            let existing = d.existing();
+
+            for (i, name) in d.names.iter().enumerate() {
+                // `a:, b = f();` declares `a` and assigns to the `b` there is.
+                if existing.get(i) != Some(&true) {
+                    v.variable(d, name);
+                }
             }
         }
         S::Using(u) => v.using(s, u),
