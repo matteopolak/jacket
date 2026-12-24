@@ -466,6 +466,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - `scan` reads `%b` when punctuation follows the value.
 - `quick_sort` sorts by a string key.
 - Stripping the extension of a path that ends in `..` leaves it whole.
+- `delete_directory_tree` no longer empties what a link points to, however the link is named.
 
 #### Bindings
 

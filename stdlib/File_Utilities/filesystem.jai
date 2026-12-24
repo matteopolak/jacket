@@ -448,6 +448,23 @@ Visit_Options :: struct {
     follow: bool;
 }
 
+#scope_module
+
+// Whether `path` is itself a link. It asks the path, so it holds however the name is spelled.
+path_is_link :: (path: string) -> bool {
+    if !Native_Path.is_valid(path) return false;
+
+    name := to_c_string(path);
+
+    defer free(name);
+
+    stat: Posix_Api_Files.stat_t;
+
+    return Posix_Api_Files.lstat(name, *stat) == 0 && Posix_Api_Files.S_ISLNK(stat.st_mode);
+}
+
+#scope_file
+
 walk_directory :: (path: string, recursive: bool, user_data: $T, proc: (info: *File_Visit_Info, user_data: T), options: Visit_Options, ancestors: *[..] Directory_Identity) -> bool {
     if !Native_Path.is_valid(path) return false;
 

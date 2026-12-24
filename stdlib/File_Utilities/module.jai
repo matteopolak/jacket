@@ -58,9 +58,13 @@
     // Sources: [@nulldonut/tm, modules/task/module.jai:125]
     delete_directory_tree :: (path: string) -> bool {
         trimmed := path;
-        while trimmed.count > 1 && (trimmed[trimmed.count - 1] == #char "/" || trimmed[trimmed.count - 1] == #char "\\") trimmed.count -= 1;
 
-        if is_symlink(trimmed) return F.file_delete(trimmed) || F.delete_directory(trimmed);
+        // `\` is an ordinary byte of a name, except on Windows.
+        separators := ifx OS == .WINDOWS then "/\\" else "/";
+
+        while trimmed.count > 1 && S.is_any(trimmed[trimmed.count - 1], separators) trimmed.count -= 1;
+
+        if path_is_link(trimmed) return F.file_delete(trimmed) || F.delete_directory(trimmed);
 
         directory, found := is_directory(trimmed);
         if !found || !directory return false;
@@ -83,28 +87,6 @@ S :: #import "String";
 
     collect_entry :: (info: *File_Visit_Info, entries: *[..] Tree_Entry) {
         array_add(entries, .{ copy_string(info.full_name), info.is_directory, info.is_symlink });
-    }
-
-    Link_Search :: struct {
-        name: string;
-        found: bool;
-    }
-
-    note_link :: (info: *File_Visit_Info, search: *Link_Search) {
-        if info.short_name == search.name search.found = true;
-    }
-
-    // Whether `path` is itself a link, found among the links of its parent folder.
-    is_symlink :: (path: string) -> bool {
-        search := Link_Search.{ name = S.path_filename(path) };
-        if search.name.count == 0 return false;
-
-        parent := S.path_strip_filename(path);
-        if parent.count == 0 parent = ".";
-
-        visit_files(parent, false, *search, note_link, visit_files = false, visit_directories = false, visit_symlinks = true, follow_directory_symlinks = false);
-
-        return search.found;
     }
 
     remove_tree :: (path: string) -> bool {

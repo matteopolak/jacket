@@ -247,6 +247,31 @@ directory_identity :: (path: string) -> Windows_Api.FILE_ID_INFO, bool {
     return identity, success;
 }
 
+#scope_module
+
+// Whether `path` is itself a symbolic link or a junction. It asks the path, so it holds however the name is
+// spelled, also when the folder above cannot be listed.
+path_is_link :: (path: string) -> bool {
+    name := Text.utf16_path(path);
+    if !name return false;
+
+    defer free(name);
+
+    flags: u32 = Windows_Api.FILE_FLAG_BACKUP_SEMANTICS | Windows_Api.FILE_FLAG_OPEN_REPARSE_POINT;
+    handle := Windows_Api.CreateFileW(name, 0, Windows_Api.FILE_SHARE_READ | Windows_Api.FILE_SHARE_WRITE | Windows_Api.FILE_SHARE_DELETE, null, Windows_Api.OPEN_EXISTING, flags, null);
+
+    if handle == Windows_Api.INVALID_HANDLE_VALUE return false;
+
+    defer Windows_Api.CloseHandle(handle);
+
+    tag: Windows_Api.FILE_ATTRIBUTE_TAG_INFO;
+    if Windows_Api.GetFileInformationByHandleEx(handle, .FileAttributeTagInfo, *tag, size_of(Windows_Api.FILE_ATTRIBUTE_TAG_INFO)) == 0 return false;
+
+    return (tag.FileAttributes & Windows_Api.FILE_ATTRIBUTE_REPARSE_POINT) != 0 && (tag.ReparseTag == 0xa000000c || tag.ReparseTag == 0xa0000003);
+}
+
+#scope_file
+
 walk_directory :: (path: string, recursive: bool, user_data: $T, proc: (info: *File_Visit_Info, user_data: T), options: Visit_Options, ancestors: *[..] Windows_Api.FILE_ID_INFO) -> bool {
     identity, valid := directory_identity(path);
     if !valid return false;
