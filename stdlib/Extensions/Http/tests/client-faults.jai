@@ -46,6 +46,13 @@ serve_connection :: (stream: Io.Tcp_Stream) {
 
         array_add(*heads, head);
 
+        if contains(head, " /too-large ") {
+            Io.write(stream, "HTTP/1.1 413 Content Too Large\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
+            Io.sleep(200);
+
+            return;
+        }
+
         for 0..seen.count - end - 5 seen[it] = seen[it + end + 4];
 
         seen.count -= end + 4;
@@ -175,6 +182,22 @@ closed_while_idle :: (api: *Client) {
     check(begins_with(text, "TRANSPORT") && heads.count == before + 1, "a POST that got no answer: % (% requests)", text, heads.count - before);
 }
 
+// A server that answers and closes before the upload is over: its answer is the result, not the failed write.
+answer_before_upload_ends :: (api: *Client) {
+    close_idle_connections();
+
+    big := NewArray(8 * 1024 * 1024, u8);
+
+    defer array_free(big);
+
+    response, error := send(api, .{ method = .POST, url = "/too-large", body = big });
+
+    defer close(*response);
+
+    check(error.kind == .NONE && response.status == 413, "the early answer: % %", response.status, error_text(error));
+    check(http_statistics().idle_connections == 0, "and the connection is not kept");
+}
+
 main :: () {
     if !supported() return;
 
@@ -199,6 +222,7 @@ main :: () {
         cross_origin_redirect(*api);
         unsolicited_answer(*api);
         closed_while_idle(*api);
+        answer_before_upload_ends(*api);
 
         close_idle_connections();
         Io.close(listener);
