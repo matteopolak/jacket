@@ -1933,8 +1933,8 @@ Elf_Section_Flags :: enum_flags u64 {
     TLS :: 0x0400;
     MASKOS :: 0x0ff00000;
     MASKPROC :: 0xf0000000;
-    ORDERED :: 0x4000000;
-    EXCLUDE :: 0x8000000;
+    ORDERED :: 0x40000000;
+    EXCLUDE :: 0x80000000;
 }
 
 // The `type` of a program header.
