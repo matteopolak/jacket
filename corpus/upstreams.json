@@ -2099,7 +2099,7 @@
       "selection": "recent-source",
       "file_count": 24,
       "cases": [
-        {"id": "jai-xml-tests", "only": ["macos-x64", "linux-x64", "windows-x64"], "only_reason": "parsing.jai searches with x86-64 #asm on every CPU", "path": "smari--jai-xml/test.jai", "mode": "run", "copy": ["smari--jai-xml"], "setup": [["sed", "-i.bak", "s|^#load \\(.\\)module\\.jai.;|#import,file \\1module.jai\\1;|", "test.jai"], ["sh", "-c", "printf '#import \\042String\\042;\\n' >> test.jai"]]},
+        {"id": "jai-xml-tests", "only": ["macos-x64", "linux-x64", "windows-x64"], "only_reason": "parsing.jai searches with x86-64 #asm on every CPU", "path": "smari--jai-xml/test.jai", "mode": "run", "copy": ["smari--jai-xml"], "setup": [["sed", "-i.bak", "-e", "/^#load .module.jai/s/#load/#import,file/", "-e", "s/^#import .Sort.;/& &/", "-e", "/^#import .Sort/s/Sort/String/2", "test.jai"]]},
         {"id": "jai-xml-continue-iter", "only": ["macos-x64", "linux-x64", "windows-x64"], "only_reason": "parsing.jai searches with x86-64 #asm on every CPU", "path": "smari--jai-xml/examples/continue_iter.jai", "mode": "run"},
         {"id": "jai-xml-traverse-check", "only": ["macos-x64", "linux-x64", "windows-x64"], "only_reason": "parsing.jai searches with x86-64 #asm on every CPU", "path": "smari--jai-xml/examples/traverse.jai", "mode": "run"},
         {"id": "jai-xml-traverse-bf-with-callbacks-check", "only": ["macos-x64", "linux-x64", "windows-x64"], "only_reason": "parsing.jai searches with x86-64 #asm on every CPU", "path": "smari--jai-xml/examples/traverse_bf_with_callbacks.jai", "mode": "run"},
