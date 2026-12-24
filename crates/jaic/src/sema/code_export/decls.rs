@@ -5,7 +5,7 @@ use crate::builtin_keys::SyntaxKey;
 use crate::records::{FieldRef, Item, Record, RecordTag};
 use crate::sema::scope::Resolved;
 use crate::sema::{Span, Sym, TypeId, Value, ast};
-use crate::types::TypeKind;
+use crate::types::{LayoutState, TypeKind};
 
 impl Exporter<'_> {
     /// A declaration inside a body or struct, with its type once the body was lowered.
@@ -578,6 +578,21 @@ impl Exporter<'_> {
             | i64::from(lit.flags.bits().bits())
             | (i64::from(lit.tag.is_some()) * 0x40);
         let alignment = self.opt_expr(lit.flags.align.as_ref());
+        // The value of `#align`: the laid out type's, or the one written as a number.
+        let align_value = lit.flags.align.as_ref().map_or(0, |written| {
+            let laid_out = defined.and_then(|ty| {
+                let types = &self.c.as_ref()?.ty.types;
+                let info = types.struct_info(types.as_struct(ty)?);
+
+                (info.layout == LayoutState::Done).then_some(info.align as i64)
+            });
+            let literal = match &written.kind {
+                ast::ExprKind::Int(n, ..) => n.get() as i64,
+                _ => 0,
+            };
+
+            laid_out.unwrap_or(literal)
+        });
         let tag = lit.tag.as_ref().map_or(0, |tag| {
             let ty = tag.ty.as_deref().map_or(0, |ty| self.type_inst(ty));
             let value = tag.value.as_deref().map_or(0, |value| self.expr(value));
@@ -604,6 +619,7 @@ impl Exporter<'_> {
         rec.ptr("block", block)
             .ptr("arguments_block", arguments)
             .ptr(SyntaxKey::Alignment, alignment)
+            .int("alignment", align_value)
             .ptr(SyntaxKey::UnionTag, tag)
             .refs("modify_directives", modify)
             .refs("notes", notes)
