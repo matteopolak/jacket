@@ -37,6 +37,16 @@ main :: () {
     assert(tokens(*lexer, "#string ÉND\nx\nÉND") == "\"x\n\"");
     assert(!lexer.reported_error);
 
+    // A byte order mark, a `#!` first line and no-break spaces are blanks.
+    assert(tokens(*lexer, "\xEF\xBB\xBFx;") == "x ;");
+    assert(tokens(*lexer, "#!/usr/bin/env jai\nx;") == "x ;");
+    assert(tokens(*lexer, "\xEF\xBB\xBF#!jai\ny") == "y");
+    assert(tokens(*lexer, "a\xC2\xA0b\xC2\xA0") == "a b");
+    assert(tokens(*lexer, "x #!") == "x # !");
+    L.set_input_from_string(*lexer, "#!jai\ny");
+    assert(L.peek_next_token(*lexer).l0 == 2 && L.peek_next_token(*lexer).c0 == 1);
+    assert(!lexer.reported_error);
+
     print("ok\n");
 }
 

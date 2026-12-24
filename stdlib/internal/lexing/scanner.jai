@@ -38,10 +38,17 @@ intern_name :: (lexer: *J.Lexer, name: string, token_to_fill: *J.Token) -> J.Poo
 // Skips spaces, control bytes and comments, then lexes the next token. At the end of the input it
 // returns an `.END_OF_INPUT` token.
 scan_next_token :: (lexer: *J.Lexer) -> *J.Token {
+    if lexer.input_cursor == 0 skip_file_prologue(lexer);
+
     while true {
         c := look(lexer, 0);
         if c >= 0 && c <= 32 {
             eat_character(lexer);
+            continue;
+        }
+
+        if no_break_space_at(lexer, 0) {
+            eat_characters(lexer, 2);
             continue;
         }
 
@@ -121,6 +128,12 @@ scan_next_token :: (lexer: *J.Lexer) -> *J.Token {
     close_token_span(lexer, result);
 
     return result;
+}
+
+// Skips a byte order mark and a `#!` line at the start of the input.
+skip_file_prologue :: (lexer: *J.Lexer) {
+    if matches_text(lexer, "\xEF\xBB\xBF") eat_characters(lexer, 3);
+    if matches_text(lexer, "#!") skip_line(lexer);
 }
 
 // Consumes `count` characters.

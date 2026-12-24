@@ -217,6 +217,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 
 #### Standard library
 
+- `Jai_Lexer` skips a byte order mark, a `#!` line and no-break spaces.
 - `Jai_Lexer` reads non-ASCII names as one identifier.
 - `Program_Print` keeps the modifiers of `xx,no_check`, `xx,trunc` and `xx,force`.
 - `Program_Print` quotes a note that has spaces or a stray bracket.
