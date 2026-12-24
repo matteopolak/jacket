@@ -382,6 +382,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - An `Http` response's own `Date` and `Server` headers replace the server's instead of being sent beside them.
 - A `Grpc` call that cannot reach its server says why in its status message.
 - A `Simp.Bitmap` filled in by hand, with `stride` 0, uploads and saves as tightly packed rows.
+- In the browser, `load_asset` reads files with `#`, `?` or `%` in their names.
 
 #### Bindings
 
@@ -452,6 +453,8 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - `jaifmt` no longer indents a continued line further on every run when a comment starts the statement.
 - `jacket run -interp` with a build file runs the program it builds, instead of nothing.
 - lldb shows `u8` and `s8` values as numbers, not characters.
+- `jailint` lifetime rules no longer report a local's field that was freed and then given a new value.
+- In the browser, a second mouse button, AltGr characters and a last line without a newline arrive.
 
 #### Examples
 
