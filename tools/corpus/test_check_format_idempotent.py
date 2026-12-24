@@ -1,8 +1,10 @@
 import os
 import stat
+import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 import check_format_idempotent as check
 
@@ -27,6 +29,15 @@ class IdempotentTests(unittest.TestCase):
             count, unstable = check.unstable_files(fake, source)
             self.assertEqual(count, 2)
             self.assertEqual(unstable, [Path("a/drift.jai")])
+
+    def test_an_empty_corpus_fails(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            fake = Path(tmp) / "jaifmt"
+            fake.write_text(FAKE)
+            fake.chmod(fake.stat().st_mode | stat.S_IXUSR)
+            argv = ["check", "--jaifmt", str(fake), "--upstream", tmp]
+            with mock.patch.object(sys, "argv", argv), self.assertRaisesRegex(SystemExit, "no .jai file"):
+                check.main()
 
     def test_symlinks_are_not_followed(self):
         with tempfile.TemporaryDirectory() as tmp:

@@ -73,6 +73,8 @@ def main() -> int:
     if not args.upstream.is_dir():
         sys.exit(f"{args.upstream} not found; fetch it with `python3 tools/fetch_upstreams.py`")
     count, unstable = unstable_files(args.jaifmt, args.upstream)
+    if count == 0:
+        sys.exit(f"no .jai file under {args.upstream}; fetch it with `python3 tools/fetch_upstreams.py`")
     print(f"{count} files, {len(unstable)} change on the second run")
     for path in unstable:
         print(f"  {path}")
