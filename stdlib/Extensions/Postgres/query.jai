@@ -817,6 +817,22 @@ send_copy_data :: (c: *Connection, hooks: *Script_Hooks, copy: *Copy_Info) -> Pg
 
     COPY_CHUNK :: 64 * 1024; // flush when this much is waiting
 
+    // The server can talk while it takes the rows (notices, or the error that ends the COPY), and
+    // stops taking them once nobody reads it. A second fiber takes what it says into the input
+    // buffer, for the caller to read after the data.
+    reading: Io.Wait_Group;
+
+    Io.add(*reading);
+    reader := Io.spawn(buffer_input, Input_Reader.{ c, *reading });
+
+    // Nothing else may read until that fiber has ended, so a cancel or deadline waits for it.
+    defer {
+        Io.cancel(reader);
+        Io.with_grace(Io.NO_DEADLINE, #code {
+            Io.wait(*reading);
+        });
+    }
+
     while true {
         data, done, failure := hooks.copy_in(hooks, copy);
 
@@ -845,6 +861,31 @@ send_copy_data :: (c: *Connection, hooks: *Script_Hooks, copy: *Copy_Info) -> Pg
     end_message(c);
 
     return send(c);
+}
+
+Input_Reader :: struct {
+    connection: *Connection;
+    done: *Io.Wait_Group;
+}
+
+// Appends what arrives to the input buffer until it is canceled or a read fails; the next
+// `read_message` meets the failure again.
+buffer_input :: (job: Input_Reader) {
+    c := job.connection;
+
+    defer Io.done(job.done);
+
+    // Waiting takes nothing off the connection, so a cancel there loses no bytes.
+    while !(Io.can_wait_readable(c.reader) && Io.wait_readable(c.reader) != .NONE) {
+        reserve_for(*c.input, c.input.count + 16 * 1024);
+
+        room := [] u8.{ c.input.allocated - c.input.count, c.input.data + c.input.count };
+        got, io := Io.read(c.reader, room);
+
+        if io != .NONE || got == 0 break;
+
+        c.input.count += got;
+    }
 }
 
 // "INSERT 0 5" is 5, "UPDATE 3" is 3, "CREATE TABLE" is 0.

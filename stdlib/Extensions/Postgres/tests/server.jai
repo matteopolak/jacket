@@ -58,6 +58,8 @@ main :: () {
         test_scripts_and_status();
         step("test_run_script");
         test_run_script();
+        step("test_copy_in_notices");
+        test_copy_in_notices();
         step("test_startup_parameters");
         test_startup_parameters();
         step("test_notices_and_describe");
@@ -952,6 +954,46 @@ test_copy_as_query :: () {
     error = Pg.execute_script(db, "rollback");
     assert(error.kind == .NONE);
     assert(scalar(db, "select 5", s64) == 5);
+}
+
+// A server that talks while it takes COPY data, here a notice for every row, stops taking more once
+// nobody reads what it says: copy_in reads while it sends.
+test_copy_in_notices :: () {
+    db := connect_ok(config_for("postgres"));
+
+    defer Pg.close(db);
+    assert_ok(Pg.execute_script(db, "create temp table noisy(x int, s text); create function pg_temp.note() returns trigger language plpgsql as $$ begin raise notice 'row % %', new.x, new.s; return new; end $$; create trigger note before insert on noisy for each row execute function pg_temp.note()"), "create");
+
+    notices: s64;
+
+    db.user_data = *notices;
+    db.on_notice = (c: *Pg.Connection, notice: *Pg.Pg_Error) {
+        (cast(*s64) c.user_data).* += 1;
+    };
+
+    Row :: struct {
+        x: s32;
+        s: string;
+    }
+
+    pad: [200] u8;
+
+    for *pad it.* = #char "x";
+
+    rows: [..] Row;
+
+    defer array_free(rows);
+    for 1..100_000 array_add(*rows, .{ cast(s32) it, cast(string) pad });
+
+    stored: s64;
+    error: Pg.Pg_Error;
+
+    Io.with_deadline(60_000, #code {
+        stored, error = Pg.copy_in(db, "copy noisy(x, s) from stdin (format binary)", rows);
+    });
+
+    assert_ok(error, "copy_in with a notice for every row");
+    assert(stored == rows.count && notices == rows.count, "% rows, % notices", stored, notices);
 }
 
 test_startup_parameters :: () {
