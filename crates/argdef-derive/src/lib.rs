@@ -201,7 +201,7 @@ fn option(
                         self.#ident = Some(new);
                     })
                 } else {
-                    quote!(self.#ident = Some(#set))
+                    quote!(self.#ident = ::core::option::Option::Some(#set))
                 }
             }
             Shape::Vec(_) => quote!(self.#ident.push(#set)),
@@ -218,7 +218,10 @@ fn option(
             quote!(#with(self, name, v)?;)
         } else {
             let (inner, wrap): (&Type, fn(&Tokens, &syn::Ident) -> Tokens) = match &shape {
-                Shape::Option(t) => (t, |p, f| quote!(self.#f = Some(#p);)),
+                Shape::Option(t) => (
+                    t,
+                    |p, f| quote!(self.#f = ::core::option::Option::Some(#p);),
+                ),
                 Shape::Vec(t) => (t, |p, f| quote!(self.#f.push(#p);)),
                 Shape::Plain | Shape::Bool => (&field.ty, |p, f| quote!(self.#f = #p;)),
             };
@@ -513,7 +516,7 @@ fn expand(input: &DeriveInput) -> syn::Result<Tokens> {
                 id: usize,
                 name: &str,
                 input: ::argdef::Input<'_>,
-            ) -> Result<(), ::argdef::Error> {
+            ) -> ::core::result::Result<(), ::argdef::Error> {
                 match id {
                     #(#arms)*
                     _ => {
@@ -522,7 +525,7 @@ fn expand(input: &DeriveInput) -> syn::Result<Tokens> {
                         let _ = rel;
                     }
                 }
-                Ok(())
+                ::core::result::Result::Ok(())
             }
         }
     ))

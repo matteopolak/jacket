@@ -610,3 +610,30 @@ fn a_bare_option_takes_a_value_only_after_an_equals_sign() {
     assert_eq!(some.files, ["a.jai"]);
     assert!(parse(&["a.jai"]).unwrap().tuning.debug.is_none());
 }
+
+/// The derive names `Result`, `Some` and `Ok` by their full paths, so a module's own aliases of
+/// those names don't reach the code it writes.
+mod aliased_prelude {
+    #![allow(dead_code, non_snake_case)]
+    use argdef::Args;
+
+    type Result<T> = core::result::Result<T, std::fmt::Error>;
+
+    fn Ok() {
+    }
+
+    fn Some() {
+    }
+
+    #[derive(Args, Default)]
+    pub(super) struct Aliased {
+        /// a flag
+        #[arg(name = "-out", value = "file")]
+        out: Option<String>,
+    }
+}
+
+#[test]
+fn a_struct_derives_beside_aliases_of_prelude_names() {
+    assert!(aliased_prelude::Aliased::parse(&["-out".to_string(), "x".to_string()]).is_ok());
+}
