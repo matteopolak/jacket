@@ -642,6 +642,48 @@ response_before_next_body :: (base: string, server: *Server) {
     Io.close(stream);
 }
 
+DOWNLOAD_SIZE :: 8_000_000;
+
+download :: () -> Response {
+    body := NewArray(DOWNLOAD_SIZE, u8,, temp);
+
+    for *body it.* = #char "d";
+
+    return bytes_response(body, "application/octet-stream");
+}
+
+// A client still sending while the server closes gets the whole response: the unread bytes must not
+// turn the close into a reset that drops what is queued.
+close_with_unread_input :: (base: string, server: *Server) {
+    stream := raw_connect(server);
+
+    send_text(stream, "GET /download HTTP/1.1\r\nHost: t\r\nConnection: close\r\n\r\n");
+    Io.sleep(200);
+    send_text(stream, "\r\n");
+
+    received := 0;
+    last := Io.Io_Error.NONE;
+    buffer: [16 * 1024] u8;
+
+    Io.with_deadline(20_000, #code {
+        while true {
+            count, error := Io.read(stream, buffer);
+
+            if error != .NONE || count == 0 {
+                last = error;
+
+                break;
+            }
+
+            received += count;
+        }
+    });
+
+    check(last == .NONE && received > DOWNLOAD_SIZE, "the whole response, then a clean end: % bytes, %", received, last);
+
+    Io.close(stream);
+}
+
 run_with :: (config: Server_Config, test: Server_Test) {
     local: App;
 
@@ -652,6 +694,7 @@ run_with :: (config: Server_Config, test: Server_Test) {
     post(*local, "/text", echo_text);
     get(*local, "/slow/{ms}", slow);
     get(*local, "/blob", blob);
+    get(*local, "/download", download);
 
     run_server(*local, test);
 }
@@ -671,6 +714,7 @@ main :: () {
     run_with(plain, crowd);
     run_with(plain, unread_pipeline);
     run_with(plain, response_before_next_body);
+    run_with(plain, close_with_unread_input);
 
     small: Server_Config;
 
