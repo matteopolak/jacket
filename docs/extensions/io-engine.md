@@ -230,6 +230,31 @@ got ping then pong
 
 A datagram arrives whole or not at all, and it may be lost, repeated or reordered, so put a deadline on a wait for a reply. A receive of 0 bytes is an empty datagram. A datagram larger than the buffer gives `.TRUNCATED` with the first bytes and the sender, and the rest is lost. A connected socket hears only its peer and may return `.CONNECTION_REFUSED` when nobody listens there. A socket from `udp_bind` doesn't report that. `send_to` takes an address of the socket's family. Broadcast and multicast aren't supported.
 
+## Ctrl+C
+
+A server ends cleanly by asking for SIGINT and SIGTERM as a flag: `catch_interrupts()` installs the handler once, and `interrupted()` is true after either signal. Code then closes what it has open and returns, so `defer`s run and buffered output is written. `request_interrupt()` sets the flag by hand. Windows has no such signals, so there the flag only changes by hand. [Http](http-server.md)'s `serve` does this itself.
+
+```jai
+#import "Basic";
+Io :: #import "Extensions/Io";
+
+main :: () {
+    Io.catch_interrupts();
+    Io.io_run(() {
+        Io.spawn(() {
+            Io.sleep(10);
+            Io.request_interrupt(); // a real server gets this from Ctrl+C
+        });
+        while !Io.interrupted() Io.sleep(5);
+    });
+    print("stopped\n");
+}
+```
+
+```text
+stopped
+```
+
 ## Sockets and files
 
 `connect_unix(path)` and `unix_listen(path, backlog, replace)` return the same `Tcp_Stream` and `Tcp_Listener`, the listen failing with `.ADDRESS_IN_USE` if the file exists unless `replace`, and closing never removes it; Windows doesn't support them. `resolve_all(host, port)` resolves with `getaddrinfo` on helper threads (up to 8), returning up to 16 addresses with IPv6 and IPv4 alternating (RFC 8305), lookups of one name sharing a job, and `resolve` gives one, IPv4 preferred. `connect("host:port")` and `connect(host, port)` try the first address at once and the next after 250 ms or when an attempt fails, the first connection winning and the others closed, and if all fail you get the last error. `with_deadline` and `cancel` end the whole call. io_uring and Windows do file IO in the kernel, while epoll and kqueue can't tell when a regular file would block, so reads and writes over 32 KiB go to a file thread pool and shorter ones run inline.
