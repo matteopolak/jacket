@@ -55,7 +55,7 @@ pub(crate) struct Target<'a> {
 }
 
 pub(crate) fn run(options: &Options) -> ExitCode {
-    let exe = match std::env::current_exe().and_then(|exe| exe.canonicalize()) {
+    let exe = match std::env::current_exe().and_then(jaic::canonicalize) {
         Ok(exe) => exe,
         Err(error) => return fail(format!("cannot find the running jacket: {error}")),
     };

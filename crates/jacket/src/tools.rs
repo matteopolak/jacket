@@ -27,9 +27,14 @@ pub(crate) fn not_installed(tool: &str, command: &str) -> String {
 pub(crate) fn not_started(program: &Path, error: &std::io::Error) -> String {
     format!(
         "could not start `{}`: {}",
-        program.display(),
+        shown(program).display(),
         jaic::io_reason(error)
     )
+}
+
+/// `program` as a message names it: without the `\\?\` form Windows gives a resolved path.
+fn shown(program: &Path) -> PathBuf {
+    jaic::canonicalize(program).unwrap_or_else(|_| program.to_path_buf())
 }
 
 /// [`locate`], printing why it failed.
@@ -46,7 +51,7 @@ pub(crate) fn require(tool: &str, command: &str) -> Option<PathBuf> {
 fn missing(program: &OsStr, error: &std::io::Error) -> ExitCode {
     crate::status::error(format_args!(
         "could not start `{}`: {}\nnote: jacket starts only the tools that sit next to its own executable, never ones on PATH; install a release with install.sh or install.ps1 (docs/tools/install.md)",
-        program.to_string_lossy(),
+        shown(Path::new(program)).display(),
         jaic::io_reason(error)
     ));
     ExitCode::from(127)
