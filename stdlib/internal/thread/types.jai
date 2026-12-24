@@ -136,6 +136,7 @@ Thread :: struct {
 }
 
 // What a `Thread_Group` procedure returns after one piece of work: `.CONTINUE` for more, `.STOP` to end that worker.
+// Work queued to a worker that stops goes to the others.
 // Sources: [@mimhufford/adventofcode, 2017/14.jai:9], [@ivo-balbaert/the_way_to_jai, examples/31/31.3_thread_groups.jai:4], [@neichler-digital/1brc-ai-results, projects/jai/performance-aware/main.jai:194]
 Thread_Continue_Status :: enum {
     STOP :: 0;
@@ -213,6 +214,8 @@ Thread_Continue_Status :: enum {
             completed: Work_List;
             group: *Thread_Group;
             worker_index: s32;
+            // Set once the worker takes no more work. Guarded by `available.mutex`.
+            stopped: bool;
         }
         // A thread group's queue of work. Internal to `Thread_Group`.
         Work_List :: struct {

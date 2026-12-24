@@ -84,15 +84,6 @@ add_work :: (group: *Thread_Group, work: *void, logging_name := "") {
         index = old;
     }
 
-    selected := index;
-    attempts: s64;
-
-    while read_done(*group.worker_info[selected].thread) {
-        selected = cast(s32) ((selected + 1) % group.worker_info.count);
-        attempts += 1;
-        assert(attempts < group.worker_info.count, "no live worker remains");
-    }
-
     entry := cast(*Work_Entry) group.allocator.proc(.ALLOCATE, size_of(Work_Entry), 0, null, group.allocator.data);
 
     assert(entry != null);
@@ -100,10 +91,10 @@ add_work :: (group: *Thread_Group, work: *void, logging_name := "") {
     entry.work = work;
     entry.logging_name = logging_name;
     entry.issue_time = group.time_proc();
-    entry.work_list_index = selected;
     add_outstanding(group, 1);
-    append_work(*group.worker_info[selected].available, entry);
-    signal(*group.worker_info[selected].available.semaphore);
+    selected, queued := queue_on_live_worker(group, entry, index);
+
+    assert(queued, "no live worker remains");
 
     if group.logging {
         message := sprint("% queued %\n", group.name, logging_name);
@@ -232,13 +223,65 @@ init_work_list :: (list: *Work_List) {
 // Publish one entry. The caller wakes only queues with a consumer waiting for notifications.
 append_work :: (list: *Work_List, entry: *Work_Entry) {
     lock(*list.mutex);
+    append_locked(list, entry);
+    unlock(*list.mutex);
+}
+
+// `append_work` for a caller that holds the list's mutex.
+append_locked :: (list: *Work_List, entry: *Work_Entry) {
     entry.next = null;
     if list.last list.last.next = entry;
     else list.first = entry;
 
     list.last = entry;
     list.count += 1;
-    unlock(*list.mutex);
+}
+
+// Queues `entry` on the first worker from `first` on that has not stopped, and returns its index. Returns false when all have.
+queue_on_live_worker :: (group: *Thread_Group, entry: *Work_Entry, first: s32) -> s32, bool {
+    for 0..group.worker_info.count - 1 {
+        index := cast(s32) ((first + it) % group.worker_info.count);
+        worker := *group.worker_info[index];
+
+        lock(*worker.available.mutex);
+        live := !worker.stopped;
+
+        if live {
+            entry.work_list_index = index;
+            append_locked(*worker.available, entry);
+        }
+
+        unlock(*worker.available.mutex);
+
+        if live {
+            signal(*worker.available.semaphore);
+            return index, true;
+        }
+    }
+
+    return first, false;
+}
+
+// Closes the queue of a worker that is ending and moves what is in it to workers that are not. With none left it
+// stays queued, to be freed by `shutdown`.
+hand_over_queue :: (worker: *Thread_Group.Worker_Info) {
+    group := worker.group;
+
+    lock(*worker.available.mutex);
+    worker.stopped = true;
+    unlock(*worker.available.mutex);
+
+    while true {
+        entry := take_work(*worker.available);
+        if !entry break;
+
+        _, queued := queue_on_live_worker(group, entry, worker.worker_index);
+
+        if !queued {
+            append_work(*worker.available, entry);
+            break;
+        }
+    }
 }
 
 take_work :: (list: *Work_List) -> *Work_Entry {
@@ -311,6 +354,10 @@ group_worker :: (thread: *Thread) -> s64 {
                 lock(*group.idle_mutex);
                 wake_all(*group.idle_changed);
                 unlock(*group.idle_mutex);
+
+                // Workers being shut down wait for the last piece of work before they end.
+                _, ending := compare_and_swap(*group.should_exit, false, false);
+                if ending for *other: group.worker_info signal(*other.available.semaphore);
             }
 
             if status == .STOP break;
@@ -318,7 +365,8 @@ group_worker :: (thread: *Thread) -> s64 {
             continue;
         }
 
-        if exiting break;
+        // While work is left, a worker that stops may still hand it over, so stay for it.
+        if exiting && add_outstanding(group, 0) == 0 break;
 
         status := wait_for(*worker.available.semaphore, -1);
         if status == .ERROR {
@@ -326,6 +374,8 @@ group_worker :: (thread: *Thread) -> s64 {
             break;
         }
     }
+
+    hand_over_queue(worker);
 
     return 0;
 }
