@@ -193,6 +193,7 @@ use std::path::{Path, PathBuf};
 use jaic::ir::{Capabilities, Program};
 use jaic::target::{Target, TargetCpu, TargetOs};
 use jaic_native::Options;
+use jaic_native::stages::{self, Stage};
 
 pub mod a64;
 pub mod abi;
@@ -473,7 +474,9 @@ fn lower_into<'a>(
         }
     }
 
-    let symbols = symbols::Symbols::declare(sink, program, names, target);
+    let symbols = stages::time(Stage::Unit, || {
+        symbols::Symbols::declare(sink, program, names, target)
+    });
     let arch = target.arch().expect("`prepare` checked the architecture");
     let debug_info = binary.as_ref().and_then(|b| b.debug_info);
     let is_binary = binary.is_some();
@@ -603,7 +606,7 @@ fn compile_binary(
         unwind.finish(&mut *sink)?;
     }
 
-    sink.finish(path)?;
+    stages::time(Stage::Unit, || sink.finish(path))?;
     Ok(())
 }
 
