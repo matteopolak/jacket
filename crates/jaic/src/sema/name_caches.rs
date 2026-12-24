@@ -76,6 +76,9 @@ pub struct NameCaches {
     /// What a lookup starting at a file or module scope found under a name, with the
     /// `declaration_generation` that holds for. Only answers that nothing but the namespace can change.
     pub(in crate::sema) scope_hits: HashMap<(ScopeId, Sym), ScopeHit>,
+    /// Whether a declared constant is written as a number (`Compiler::written_in_decimal`),
+    /// decided once: its declaration does not change, and nor do those it names.
+    pub(in crate::sema) decimal_constants: HashMap<EntityId, bool>,
     /// The imports of a scope with many that a lookup has to ask (`Compiler::import_plan`), with
     /// the `declaration_generation` and import count they were made for.
     pub(in crate::sema) import_plans: HashMap<ScopeId, (u64, usize, Arc<[u32]>)>,

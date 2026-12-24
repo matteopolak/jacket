@@ -87,6 +87,19 @@ impl Compiler {
     /// names of such constants. Anything else (hex, binary, shifts, bit operators, `#char`) says
     /// which bits it holds.
     fn written_in_decimal(&mut self, id: EntityId) -> Result<bool> {
+        // Remembered: a constant that names another twice would otherwise double the walk at
+        // every level.
+        if let Some(&known) = self.caches.decimal_constants.get(&id) {
+            return Ok(known);
+        }
+
+        let known = self.declared_in_decimal(id)?;
+
+        self.caches.decimal_constants.insert(id, known);
+        Ok(known)
+    }
+
+    fn declared_in_decimal(&mut self, id: EntityId) -> Result<bool> {
         let entity = self.entity(id);
         let EntityKind::Decl {
             decl,
