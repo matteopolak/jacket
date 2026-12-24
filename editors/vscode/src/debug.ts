@@ -1,7 +1,7 @@
-// "Jai" debug configurations. A jacket project on Linux or macOS is debugged by `jacket debug`,
-// which builds it and speaks the Debug Adapter Protocol (see `nativeDebug.ts`). Otherwise the file
-// is built with `jaic -O0` (DWARF is on by default) and the executable handed to CodeLLDB
-// (`vadimcn.vscode-lldb`), which reads jaic's debug info.
+// "Jai" debug configurations. On Linux and macOS a program is debugged by `jacket debug`, which
+// builds it and speaks the Debug Adapter Protocol (see `nativeDebug.ts`). On Windows, and for a
+// configuration naming `program`, the file is built with `jaic -O0` (debug information is on by
+// default) and the executable handed to CodeLLDB (`vadimcn.vscode-lldb`).
 import { runBuild } from "./buildRun";
 import * as fs from "node:fs";
 import * as os from "node:os";
@@ -32,9 +32,10 @@ export class JaiDebugProvider implements vscode.DebugConfigurationProvider, vsco
 
   /** Completes the empty configuration VS Code passes when there is no launch.json. */
   resolveDebugConfiguration(folder: vscode.WorkspaceFolder | undefined, config: vscode.DebugConfiguration): vscode.DebugConfiguration {
-    const open = vscode.window.activeTextEditor?.document.fileName;
+    const document = vscode.window.activeTextEditor?.document;
+    const open = document?.fileName;
     if (config.type === undefined) {
-      const project = projectConfiguration(open, folder?.uri.fsPath, process.platform, fs.existsSync);
+      const project = projectConfiguration(open, folder?.uri.fsPath, process.platform, fs.existsSync, document?.getText());
       if (project) return { ...config, ...project };
     }
     return completeConfiguration(config, "jai", open, fs.existsSync);

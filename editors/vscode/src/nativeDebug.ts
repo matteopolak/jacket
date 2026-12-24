@@ -28,8 +28,9 @@ export function projectRootOf(folder: string, exists: (candidate: string) => boo
 }
 
 /**
- * The `jacket debug` a configuration stands for: a jacket project on Linux or macOS. Undefined
- * leaves it to CodeLLDB: a file outside a project, Windows, or a configuration naming `program`.
+ * The `jacket debug` a configuration stands for, on Linux and macOS: in the folder of the file's
+ * `jacket.toml`, else the file's own. Undefined leaves it to CodeLLDB: Windows, or a configuration
+ * naming `program`.
  */
 export function jacketDebug(config: NativeConfiguration, platform: NodeJS.Platform, exists: (candidate: string) => boolean): JacketDebug | undefined {
   if (platform === "win32" || config.program !== undefined) return undefined;
@@ -39,20 +40,24 @@ export function jacketDebug(config: NativeConfiguration, platform: NodeJS.Platfo
     return projectRoot === undefined ? undefined : { ...(target === undefined ? {} : { target }), projectRoot };
   }
   if (target === undefined) return undefined;
-  const root = projectRootOf(path.dirname(target), exists);
-  return root === undefined ? undefined : { target, projectRoot: config.projectRoot ?? root };
+  const folder = path.dirname(target);
+  return { target, projectRoot: config.projectRoot ?? projectRootOf(folder, exists) ?? folder };
 }
 
 /**
  * What F5 debugs with no launch.json in a jacket project: the project, as `jacket run` would run
- * it, whichever of its files is open. `open` is the file in the editor, `folder` the workspace's.
+ * it, unless the file in the editor (`open`, holding `text`) has a `main` of its own, such as an
+ * example. `folder` is the workspace's.
  */
 export function projectConfiguration(
   open: string | undefined,
   folder: string | undefined,
   platform: NodeJS.Platform,
   exists: (candidate: string) => boolean,
+  text = "",
 ): { type: "jai"; request: "launch"; name: string; via: "project"; projectRoot: string } | undefined {
+  // The open file is then the program: `completeConfiguration` names it.
+  if (open?.endsWith(".jai") && /^main[ \t]*::/m.test(text)) return undefined;
   const start = open === undefined ? folder : path.dirname(open);
   const root = start === undefined || platform === "win32" ? undefined : projectRootOf(start, exists);
   return root === undefined ? undefined : { type: "jai", request: "launch", name: `Debug ${path.basename(root)}`, via: "project", projectRoot: root };

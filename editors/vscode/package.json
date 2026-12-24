@@ -214,7 +214,7 @@
               "file": {
                 "type": "string",
                 "default": "${file}",
-                "markdownDescription": "The `.jai` file to debug. In a jacket project on Linux or macOS `jacket debug` builds and debugs it; elsewhere it is built with `jaic -O0` and debugged with CodeLLDB."
+                "markdownDescription": "The `.jai` file to debug. On Linux and macOS `jacket debug` builds and debugs it; on Windows it is built with `jaic -O0` and debugged with CodeLLDB."
               },
               "via": {
                 "type": "string",
@@ -392,7 +392,7 @@
           },
           {
             "label": "Jai: Debug Compile Time, Then Program",
-            "description": "Debug the compile-time code, then the program it built with CodeLLDB",
+            "description": "Debug the compile-time code, then the program it built",
             "body": {
               "type": "jai-compile-time",
               "request": "launch",

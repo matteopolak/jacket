@@ -18,6 +18,13 @@ main :: () {
 }
 `;
 
+const EXAMPLE = `#import "Basic";
+
+main :: () {
+    print("the example\\n");
+}
+`;
+
 interface Message {
   type?: string;
   event?: string;
@@ -37,20 +44,48 @@ async function until<T>(what: string, read: () => T | undefined): Promise<T> {
   }
 }
 
+// A "jai" configuration that names no file debugs the one in the editor: what the program printed.
+async function run(file: string): Promise<string> {
+  await vscode.window.showTextDocument(vscode.Uri.file(file));
+  const messages: Message[] = [];
+  const tracker = vscode.debug.registerDebugAdapterTrackerFactory("jai", {
+    createDebugAdapterTracker: () => ({ onDidSendMessage: (message: Message) => messages.push(message) }),
+  });
+  try {
+    assert.ok(await vscode.debug.startDebugging(vscode.workspace.workspaceFolders![0], { type: "jai", request: "launch", name: "Debug this file" }));
+    await until("the program to exit", () => messages.find((m) => m.event === "exited" || (m.type === "response" && m.success === false)));
+    return messages.filter((m) => m.event === "output").map((m) => m.body?.output ?? "").join("");
+  } finally {
+    tracker.dispose();
+  }
+}
+
 describe("debugging a jacket project", function () {
   // `jacket debug` debugs programs on Linux and macOS; Windows keeps CodeLLDB.
   let project: string;
+  let loose: string;
 
   before(function () {
     if (process.platform === "win32") this.skip();
     project = mkdtempSync(path.join(tmpdir(), "jai-debug-"));
     writeFileSync(path.join(project, "jacket.toml"), '[project]\nentry = "main.jai"\n');
     writeFileSync(path.join(project, "main.jai"), PROGRAM);
+    writeFileSync(path.join(project, "example.jai"), EXAMPLE);
+    loose = mkdtempSync(path.join(tmpdir(), "jai-debug-"));
+    writeFileSync(path.join(loose, "tool.jai"), EXAMPLE);
   });
 
   after(async () => {
     await vscode.commands.executeCommand("workbench.action.closeAllEditors");
-    if (project) rmSync(project, { recursive: true, force: true });
+    for (const folder of [project, loose]) if (folder) rmSync(folder, { recursive: true, force: true });
+  });
+
+  it("debugs an example of the project that has its own main", async () => {
+    assert.match(await run(path.join(project, "example.jai")), /the example/);
+  });
+
+  it("debugs a file outside any project", async () => {
+    assert.match(await run(path.join(loose, "tool.jai")), /the example/);
   });
 
   it("starts jacket debug for F5, stops at a breakpoint and runs to the end", async () => {
