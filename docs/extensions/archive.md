@@ -43,7 +43,7 @@ TAR covers ustar prefixes, pax `path`, `linkpath`, `size` and fractional `mtime`
 
 ## Writing
 
-`write_archive` takes byte views and writes to an `Archive_Writer` without seeking, using ZIP data descriptors and buffering one compressed entry and the central directory, while `encode_archive` buffers the whole output and returns bytes to release with `free(bytes.data)`. An `Archive_Writer` is a pointer and a `write_proc(data, bytes) -> bool`, so it needs no I/O layer, and writing to an [`Io`](io-engine.md) file or socket is a `write_proc` that forwards to `Io.write`. TAR output is ustar with pax for long paths and large sizes; long link targets and times outside the ustar range are rejected.
+`write_archive` takes byte views and writes to an `Archive_Writer` without seeking, buffering one compressed entry and the central directory, while `encode_archive` buffers the whole output and returns bytes to release with `free(bytes.data)`. An `Archive_Writer` is a pointer and a `write_proc(data, bytes) -> bool`, so it needs no I/O layer, and writing to an [`Io`](io-engine.md) file or socket is a `write_proc` that forwards to `Io.write`. TAR output is ustar with pax for long paths and large sizes; long link targets and times outside the ustar range are rejected.
 
 ## Extracting
 

@@ -163,9 +163,14 @@ zip_write :: (w: *Archive_Output, items: [] Archive_Item, zip64_from: s64) -> Ar
 
         put(h, 0, 0x04034b50, 4);
         put(h, 4, ifx wide then 45 else 20, 2);
-        put(h, 6, 0x808, 2);
+        // Bit 11: the name is UTF-8. The sizes are known here, so no data descriptor follows the data; a reader that
+        // streams could not tell where a stored entry with one ends.
+        put(h, 6, 0x800, 2);
         put(h, 8, cast(u64) it.method, 2);
         put(h, 12, 33, 2);
+        put(h, 14, cast(u64) crc, 4);
+        put(h, 18, compressed, 4);
+        put(h, 22, size, 4);
         put(h, 26, cast(u64) it.name.count, 2);
 
         if wide {
@@ -188,19 +193,12 @@ zip_write :: (w: *Archive_Output, items: [] Archive_Item, zip64_from: s64) -> Ar
         }
 
         emit(w, packed);
-        descriptor: [24] u8;
-
-        put(descriptor, 0, 0x08074b50, 4);
-        put(descriptor, 4, cast(u64) crc, 4);
-        put(descriptor, 8, compressed, ifx wide then 8 else 4);
-        put(descriptor, ifx wide then 16 else 12, size, ifx wide then 8 else 4);
-        emit(w, slice(descriptor, 0, ifx wide then 24 else 16));
         ch: [46] u8;
 
         put(ch, 0, 0x02014b50, 4);
         put(ch, 4, 0x32d, 2);
         put(ch, 6, ifx wide || wide_offset then 45 else 20, 2);
-        put(ch, 8, 0x808, 2);
+        put(ch, 8, 0x800, 2);
         put(ch, 10, cast(u64) it.method, 2);
         put(ch, 14, 33, 2);
         put(ch, 16, cast(u64) crc, 4);
