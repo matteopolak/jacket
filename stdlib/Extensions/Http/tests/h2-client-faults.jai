@@ -25,6 +25,7 @@ Mode :: enum {
     TRAILERS;
     REFUSE_FIRST;
     GOAWAY_AFTER_THREE;
+    ANSWER_EARLY;
 }
 
 // What the fake server does, and what it saw.
@@ -219,6 +220,21 @@ handle_connection :: (handling: Handling) {
         id := frame.header.stream;
 
         if script.mode == {
+            case .ANSWER_EARLY;
+                // The whole response, then RST_STREAM NO_ERROR: the rest of the upload is not wanted.
+                head: [..] u8;
+                head.allocator = temp;
+
+                hpack_encode_start(*encoder, *head);
+                hpack_encode_field(*encoder, *head, ":status", "413");
+
+                reply: [..] u8;
+                reply.allocator = temp;
+
+                h2_put_headers(*reply, id, head, true, 16384);
+                h2_put_rst_stream(*reply, id, .NO_ERROR);
+                put(tls, reply);
+
             case .TRAILERS;
                 respond(tls, *encoder, id, path);
                 script.answered[index] += 1;
@@ -451,12 +467,38 @@ goaway :: (script: *Script, bodies: [] string, statuses: [] int) {
     check(script.requests.count == 2 && script.requests[1] == 2, "and the two above the last stream id were sent again: % requests", ifx script.requests.count == 2 then script.requests[1] else -1);
 }
 
+// A response that ends before the upload does is the result of the request.
+answered_early :: () {
+    script: Script;
+    client_config: Tls.Tls_Config;
+
+    script.mode = .ANSWER_EARLY;
+
+    api: Client;
+
+    api.base_url = begin_script(*script, *client_config);
+    api.tls = *client_config;
+
+    big := NewArray(1024 * 1024, u8);
+
+    defer array_free(big);
+
+    response, error := send(*api, .{ method = .POST, url = "/upload", body = big, timeout = 5000 });
+
+    check(error.kind == .NONE && response.status == 413, "the early response: % %", response.status, error_text(error));
+
+    close(*response);
+    close_idle_connections();
+    Io.close(script.listener);
+}
+
 main :: () {
     entry :: (_: *void) {
         run_script(.TRAILERS, string.["/trailer-empty", "/trailer-pseudo", "/trailer-open", "/trailer-upper", "/valid", "/trailer-length", "/trailer-name", "/trailer-value", "/trailer-framing", "/head-name", "/head-value"], trailers);
         run_script(.REFUSE_FIRST, string.["/refused"], refused);
         run_script(.GOAWAY_AFTER_THREE, string.["/r0", "/r1", "/r2"], goaway);
         exchange_not_replayed();
+        answered_early();
     }
 
     Io.io_run(entry, null);
