@@ -129,6 +129,7 @@ SKIP: dict[str, dict[str, str]] = {
         "interp::guard::tests::a_closure_that_does_not_fault_returns_its_value": SIGNALS,
         "interp::guard::tests::a_wild_read_and_write_come_back_as_faults": PROTECTION,
         "interp::guard::tests::panics_pass_through_the_guard": SIGNALS,
+        "interp::guard::tests::the_stack_a_fault_skipped_is_left_unmarked": PROTECTION,
         "interp::guard::tests::the_thread_keeps_running_and_guards_nest": PROTECTION,
         "interp::intrinsics::tests::overflow_intrinsics_match_checked_arithmetic_at_the_edges": DLOPEN,
         "interp::intrinsics::tests::wide_floats_are_stored_in_the_programs_byte_order": DLOPEN,
