@@ -1,5 +1,8 @@
-// Each SHA extension instruction in a block that names `SHA`, and the same instruction in a
-// block that does not. Operands are 16-byte values in memory.
+// test: only(.X64, reason = "x86-64 `#asm`")
+// Each SHA extension instruction in a block that names `SHA`. Operands are 16-byte values in
+// memory.
+//
+// Ours: jaic's x86-64 machine instruction encoding
 #program_export "sha1rnds4_hw"
 sha1rnds4_hw :: (abcd: *u32, we: *u32) #c_call {
     #asm SHA {
@@ -70,15 +73,3 @@ sha256msg2_hw :: (a: *u32, b: *u32) #c_call {
         movdqu.x [a], s;
     }
 }
-
-// Without `SHA` the instruction is computed with ordinary operations.
-#program_export "sha256msg1_plain"
-sha256msg1_plain :: (a: *u32, b: *u32) #c_call {
-    #asm {
-        movdqu.x s:, [a];
-        movdqu.x w:, [b];
-        sha256msg1 s, w;
-        movdqu.x [a], s;
-    }
-}
-// Ours: jaic's x86-64 machine instruction encoding

@@ -1,5 +1,4 @@
-// Compile-time code runs on the compiler's host whatever target is selected, so a plain `#run`
-// reads the host's monotonic clock (the target's clock identifiers mean something else there).
+// A plain `#run` of a cross build reads the monotonic clock with the target's clock identifiers.
 #import "Basic";
 
 #run {

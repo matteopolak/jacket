@@ -5,7 +5,7 @@
 #import "File_Utilities";
 #import "String";
 
-#run {
+#run,host {
     options := get_build_options();
     paths := options.import_path;
 

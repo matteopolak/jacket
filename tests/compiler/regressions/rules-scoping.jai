@@ -1,4 +1,4 @@
-// Checks behaviour described in docs/language/scopes.md.
+// Checks behaviour described in docs/spec/basics/scopes.md.
 #import "Basic";
 using RS :: #import "Rules_Scoping";
 

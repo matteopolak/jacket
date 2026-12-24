@@ -1,4 +1,4 @@
-// Claims of docs/language/compiler-interface.md, checked from compile-time code.
+// Claims of docs/spec/compile-time/compiler-interface.md, checked from compile-time code.
 #import "Basic";
 #import "Compiler";
 #import "String";
@@ -29,7 +29,7 @@ check_options :: () -> bool {
     assert(fresh.os_target == OS && fresh.cpu_target == CPU, "compiler.3: target default");
     assert(fresh.temporary_storage_size == defaults.temporary_storage_size, "compiler.3: temporary storage default");
 
-    // compiler.7: a new workspace's import_path lists the folders #import searches, as docs/language/build-system.md says.
+    // compiler.7: a new workspace's import_path lists the folders #import searches, as docs/spec/modules/build-system.md says.
     assert(fresh.import_path.count == own.import_path.count && fresh.import_path.count > 0, "compiler.7: default import_path lists the #import folders");
 
     // compiler.4: get_build_options returns what set_build_options stored.
@@ -129,11 +129,8 @@ check_messages :: () -> bool {
         if message.kind == .COMPLETE break;
     }
 
-    // compiler.8: once everything finished, waiting again keeps returning COMPLETE.
-    again := compiler_wait_for_message();
-
-    assert(again.kind == .COMPLETE, "compiler.8: COMPLETE repeats");
-    assert((cast(*Message_Complete) again).error_code == .NONE, "compiler.8: with the last error code");
+    // compiler.8: once everything finished, there are no messages left.
+    assert(!compiler_wait_for_message(), "compiler.8: null after the last COMPLETE");
     compiler_end_intercept(w);
 
     return true;

@@ -1,3 +1,4 @@
+// test: only(.X64, reason = "x86-64 `#asm`")
 // A `name:` destination of a vector instruction whose result is a general-purpose value
 // (sign masks, lane extracts, float-to-integer conversions) declares a general-purpose register.
 #import "Basic";

@@ -46,7 +46,27 @@ check_lookup64 :: (table: *[16] u8, indices: *[64] u8) {
     }
 }
 
+// The result may be written over the table or over the indices: both are read as they were.
+check_overlap :: () {
+    table, indices: [16] u8;
+
+    for 0..15 {
+        table[it] = cast(u8) it;
+        indices[it] = cast(u8) (15 - it);
+    }
+
+    byte_lookup(table.data, table.data, indices.data, 16);
+    for 0..15 if table[it] != cast(u8) (15 - it) fail("over the table", it, table[it]);
+
+    for 0..15 table[it] = cast(u8) it;
+
+    byte_lookup(indices.data, table.data, indices.data, 16);
+    for 0..15 if indices[it] != cast(u8) (15 - it) fail("over the indices", it, indices[it]);
+}
+
 main :: () {
+    check_overlap();
+
     table: [16] u8;
     for 0..15 table[it] = cast(u8) (it * 7 + 3);
 

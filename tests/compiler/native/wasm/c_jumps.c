@@ -1,9 +1,7 @@
 /* setjmp and longjmp in C code linked into a wasm program, compiled with
    `-mexception-handling -mllvm -wasm-enable-sjlj` and tools/native_libs/wasm/sjlj.c: each line is
    one check. */
-typedef unsigned long long jmp_buf[8];
-int setjmp(jmp_buf env);
-_Noreturn void longjmp(jmp_buf env, int value);
+#include "../../../../tools/native_libs/wasm/cxx/setjmp.h"
 
 static int depth_reached;
 

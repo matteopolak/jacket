@@ -1,12 +1,12 @@
-// Compile-time code runs on the compiler's host whatever target is selected, so file system
-// queries in a plain `#run` see the host's files, not the target's `stat` layout or Win32 calls.
-// The directory below is made relative to the program's directory.
+// `#run,host` in a cross build sees the machine compiling: its files, not the target's `stat`
+// layout or Win32 calls, and its processor. The directory below is made relative to the program's
+// directory.
 #import "Basic";
 #import "File";
 #import "File_Utilities";
 SIMD :: #import "Extensions/SIMD";
 
-#run {
+#run,host {
     assert(file_exists(#file), "this file exists");
     assert(!file_exists("/no/such/path/for/this/test"), "a missing path does not exist");
 

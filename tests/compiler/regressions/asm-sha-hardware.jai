@@ -1,3 +1,4 @@
+// test: only(.X64, reason = "x86-64 `#asm`")
 // The SHA extension instructions as instructions: the SHA-1 and SHA-256 digests of
 // asm-f16c-sha-gfni.jai in `#asm SHA` blocks, which a native build runs as the real instructions.
 // They run only where cpuid reports SHA-NI; anywhere else the program says why it did not.

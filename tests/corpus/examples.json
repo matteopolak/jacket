@@ -1,5 +1,5 @@
 {
-  "comment": "Example workspaces, one folder each under examples/. `tools/differential/jaic_sweep.py examples` runs every case natively with its `args` (`mode: check` only compiles it; `exit_code` is the status a program is expected to return), and tools/browser/check_scripting_wasm.ts and tools/browser/check_browser_release.ts run the bundled ones in the wasm engine under `budget` interpreter steps, the hosted playground's limit. Each line of stdout_contains must appear in stdout; stdout_excludes must not. A case with `bundle: true` is listed in the browser bundle's examples.json, in this order, with its `title` and one-sentence `summary`: tools/browser/build_scripting_wasm.py copies its directory to <id>/ together with examples/jacket.toml (docs/maintainers/browser-bundle.md). Every folder of examples/ needs a case.",
+  "comment": "Example workspaces, one folder each under examples/. `tools/differential/jaic_sweep.py examples` runs every case natively with its `args` (`mode: check` only compiles it; `exit_code` is the status a program is expected to return), and tools/browser/check_scripting_wasm.ts and tools/browser/check_browser_release.ts run the bundled ones in the wasm engine under `budget` interpreter steps, the hosted playground's limit. Each line of stdout_contains must appear in stdout; stdout_excludes must not. A case with `bundle: true` is listed in the browser bundle's examples.json, in this order, with its `title` and one-sentence `summary`: tools/browser/build_scripting_wasm.py copies its directory to <id>/ together with examples/jacket.toml (crates/jai-wasm/build.rs). Every folder of examples/ needs a case.",
   "cases": [
     {
       "id": "basics",
@@ -298,7 +298,7 @@
       "title": "HTTP server and client",
       "summary": "A notes API served and tested with Extensions/Http (native only: needs sockets).",
       "stdout_contains": [
-        "7 tests, 40 checks, all passed"
+        "7 passed, 0 failed, 0 skipped"
       ]
     },
     {
@@ -406,11 +406,61 @@
       "stdout_contains": []
     },
     {
+      "id": "ios-hello",
+      "bundle": false,
+      "directory": "examples/ios-hello",
+      "main": "main.jai",
+      "title": "iOS hello",
+      "summary": "A UIKit app that logs a line and clears the screen to red with Metal; build it with jacket build --target ios-simulator (iOS only).",
+      "mode": "check",
+      "args": [
+        "-os",
+        "ios"
+      ],
+      "stdout_contains": []
+    },
+    {
       "id": "chat",
       "directory": "examples/chat",
       "main": "main.jai",
       "title": "Fiber chat",
       "summary": "Multi-room chat with persisted history, terminal client, bot, load tool, shared-memory stats and mention digests.",
+      "mode": "check",
+      "stdout_contains": []
+    },
+    {
+      "id": "inventory",
+      "directory": "examples/inventory",
+      "main": "main.jai",
+      "title": "gRPC inventory service",
+      "summary": "A Protobuf schema imported at compile time, unary and streaming calls over TLS, and a command line client (native only: needs Io fibers).",
+      "mode": "check",
+      "stdout_contains": []
+    },
+    {
+      "id": "chess",
+      "directory": "examples/chess",
+      "main": "main.jai",
+      "title": "Chess",
+      "summary": "Chess against the computer in a terminal: all the rules, and an alpha-beta opponent that searches on several threads (native only: starts threads).",
+      "mode": "check",
+      "stdout_contains": []
+    },
+    {
+      "id": "gltf-render",
+      "directory": "examples/gltf-render",
+      "main": "main.jai",
+      "title": "glTF renderer",
+      "summary": "Draws a glTF model into a PNG on the processor, with a depth buffer and perspective-correct textures (native only: reads and writes files).",
+      "mode": "check",
+      "stdout_contains": []
+    },
+    {
+      "id": "mirror",
+      "directory": "examples/mirror",
+      "main": "main.jai",
+      "title": "Folder synchroniser",
+      "summary": "Keeps two folders the same, here or over TCP, with a three-way plan, conflict copies and a watch mode (native only: needs files and Io fibers).",
       "mode": "check",
       "stdout_contains": []
     },

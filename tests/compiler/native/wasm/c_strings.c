@@ -11,8 +11,10 @@ char *strcat(char *to, const char *from);
 char *strrchr(const char *s, int c);
 char *strstr(const char *haystack, const char *needle);
 long strtol(const char *s, char **end, int base);
+unsigned long strtoul(const char *s, char **end, int base);
 void qsort(void *base, size_t count, size_t size, int (*compare)(const void *, const void *));
-int *__errno_location(void);
+#include "../../../../tools/native_libs/wasm/cxx/errno.h"
+#include "../../../../tools/native_libs/wasm/cxx/math.h"
 
 static int by_value(const void *a, const void *b) {
     int x = *(const int *) a, y = *(const int *) b;
@@ -43,6 +45,15 @@ int c_strings_failures(int *first) {
     CHECK(strncmp("glyph", "glyphs", 6) < 0);
     CHECK(strncmp("a", "b", 0) == 0);
 
+    CHECK(ldexp(0.75, 4) == 12 && ldexp(-3, -1) == -1.5);
+    CHECK(ldexp(1, 1023) == 0x1p1023 && ldexp(1, 1024) == HUGE_VAL && ldexp(0x1p-1074, 2097) == 0x1p1023);
+    CHECK(ldexp(1, -1074) == 0x1p-1074 && ldexp(1, -1076) == 0 && ldexp(0x1p1023, -2097) == 0x1p-1074);
+    CHECK(ldexp(0x1.8p0, -1074) == 0x1p-1073 && ldexp(0x1.4p1, -1074) == 0x1p-1073); /* ties go to even */
+    int power;
+    CHECK(frexp(12, &power) == 0.75 && power == 4);
+    CHECK(frexp(-0x1p-1074, &power) == -0.5 && power == -1073);
+    CHECK(frexp(0, &power) == 0 && power == 0);
+
     char buffer[16];
     CHECK(strcpy(buffer, "cmap") == buffer && strcmp(buffer, "cmap") == 0);
     CHECK(strcat(buffer, " table") == buffer && strcmp(buffer, "cmap table") == 0);
@@ -70,13 +81,24 @@ int c_strings_failures(int *first) {
     CHECK(strtol("+7", &end, 10) == 7);
     const char *none = "  px";
     CHECK(strtol(none, &end, 10) == 0 && end == none);
+    errno = 0;
+    CHECK(strtol("1", &end, 1) == 0 && errno == EINVAL);
     CHECK(strtol("0x", &end, 16) == 0 && *end == 'x'); /* "0", then not a hex prefix */
-    *__errno_location() = 0;
+    errno = 0;
     long big = strtol("99999999999999999999", &end, 10);
-    CHECK(big == (long) (~0ul >> 1) && *__errno_location() == 34);
-    *__errno_location() = 0;
+    CHECK(big == (long) (~0ul >> 1) && errno == ERANGE);
+    errno = 0;
     long small = strtol("-99999999999999999999", &end, 10);
-    CHECK(small == -(long) (~0ul >> 1) - 1 && *__errno_location() == 34 && *end == 0);
+    CHECK(small == -(long) (~0ul >> 1) - 1 && errno == ERANGE && *end == 0);
+
+    CHECK(strtoul(" 0x1Fz", &end, 0) == 31 && *end == 'z');
+    CHECK(strtoul("-1", &end, 10) == ~0ul && *end == 0);
+    CHECK(strtoul(none, &end, 10) == 0 && end == none);
+    errno = 0;
+    CHECK(strtoul(sizeof(long) == 4 ? "4294967295" : "18446744073709551615", &end, 10) == ~0ul && errno == 0);
+    CHECK(strtoul(sizeof(long) == 4 ? "4294967296" : "18446744073709551616", &end, 10) == ~0ul && errno == ERANGE);
+    errno = 0;
+    CHECK(strtoul("-99999999999999999999", &end, 10) == ~0ul && errno == ERANGE && *end == 0);
 
     int values[9] = { 5, -1, 9, 3, 3, 0, 12, -7, 8 };
     qsort(values, 9, sizeof(int), by_value);

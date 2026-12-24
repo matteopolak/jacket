@@ -66,11 +66,9 @@ main :: () {
 
     assert(n == 101);
 
-    w: Wrapper = {
-        inner = {
-            a = 6,
-        }
-    };
+    w: Wrapper = { inner = {
+        a = 6,
+    } };
 
     assert(w.inner.a == 6 && w.inner.b == 5);
 }

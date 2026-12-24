@@ -199,10 +199,187 @@
     "covers": "LINK-style linker arguments set in build options reach the Windows linker; elsewhere the program builds and runs"
   },
   {
-    "name": "assignment-as-value",
-    "main": "../regressions/assignment-as-value.jai",
+    "name": "compound-assignment",
+    "main": "../regressions/compound-assignment.jai",
     "mode": "interp",
     "expected_stdout": "ok\n",
-    "covers": "an assignment as the value of another assignment or inside parentheses: plain and compound operators, one evaluation of the target"
+    "covers": "every compound assignment as a statement, and one evaluation of a target that has a side effect"
+  },
+  {
+    "name": "procedure-value-to-void-pointer",
+    "main": "procedure-value-to-void-pointer.jai",
+    "mode": "interp",
+    "expected_stdout": "7 true\n",
+    "covers": "a procedure value converts to *void without a cast"
+  },
+  {
+    "name": "procedure-value-to-void-pointer-native",
+    "main": "procedure-value-to-void-pointer.jai",
+    "mode": "native",
+    "expected_stdout": "7 true\n",
+    "covers": "a procedure value converts to *void without a cast"
+  },
+  {
+    "name": "evaluated-once",
+    "main": "cases/evaluated-once/main.jai",
+    "mode": "interp",
+    "expected_stdout": "ok\n",
+    "covers": "operands and targets written once are evaluated once, in the order written"
+  },
+  {
+    "name": "constant-truth",
+    "main": "cases/constant-truth/main.jai",
+    "mode": "interp",
+    "expected_stdout": "ok\n",
+    "covers": "a constant float or string holds in a condition as the value would"
+  },
+  {
+    "name": "array-view-cast",
+    "main": "cases/array-view-cast.jai",
+    "mode": "check_error",
+    "expected_stderr_contains": "cannot cast [4] u32 to [] u8",
+    "expected_error_reason": "a fixed array casts to a view of its own elements only",
+    "covers": "a fixed array is not a view of another element type"
+  },
+  {
+    "name": "assigned-argument",
+    "main": "cases/assigned-argument.jai",
+    "mode": "check_error",
+    "expected_stderr_contains": "Can't assign to an immutable argument.",
+    "expected_error_reason": "an argument may only be read",
+    "covers": "`name=` in a multiple declaration cannot write an argument"
+  },
+  {
+    "name": "shift-and-cast",
+    "main": "cases/shift-and-cast/main.jai",
+    "mode": "interp",
+    "expected_stdout": "ok\n",
+    "covers": "a shift count and a cast to bool read the whole value"
+  },
+  {
+    "name": "compile-time-results",
+    "main": "cases/compile-time-results/main.jai",
+    "mode": "interp",
+    "expected_stdout": "",
+    "covers": "a `#run` result agrees with the same code at run time"
+  },
+  {
+    "name": "compile-time-results-native",
+    "main": "cases/compile-time-results/main.jai",
+    "mode": "native",
+    "expected_stdout": "",
+    "covers": "a `#run` result holds in the built program, where compile-time memory is gone"
+  },
+  {
+    "name": "constant-types",
+    "main": "cases/constant-types/main.jai",
+    "mode": "interp",
+    "expected_stdout": "ok\n",
+    "covers": "the type of computed and literal constants does not depend on their order"
+  },
+  {
+    "name": "baked-polymorphic",
+    "main": "cases/baked-polymorphic/main.jai",
+    "mode": "interp",
+    "expected_stdout": "6 true 8\n3\n",
+    "covers": "a polymorphic procedure given for a constant procedure parameter"
+  },
+  {
+    "name": "results-as-written",
+    "main": "cases/results-as-written/main.jai",
+    "mode": "interp",
+    "expected_stdout": "ok\n",
+    "covers": "overload choice, argument order and name binding give what the program says (interp)"
+  },
+  {
+    "name": "results-as-written-native",
+    "main": "cases/results-as-written/main.jai",
+    "mode": "native",
+    "expected_stdout": "ok\n",
+    "covers": "overload choice, argument order and name binding give what the program says (native)"
+  },
+  {
+    "name": "bake-variadic-element",
+    "main": "cases/bake-variadic-element/main.jai",
+    "mode": "check_error",
+    "expected_stderr_contains": "expected `[] s64`, found `s64`",
+    "expected_error_reason": "A baked variadic parameter takes an array of its elements."
+  },
+  {
+    "name": "c-varargs-spread",
+    "main": "cases/c-varargs-spread/main.jai",
+    "mode": "check_error",
+    "expected_stderr_contains": "a runtime spread cannot determine a C variadic ABI",
+    "expected_error_reason": "A spread cannot fill a C ellipsis, through a procedure value either."
+  },
+  {
+    "name": "procedure-as-int-pointer",
+    "main": "cases/procedure-as-int-pointer/main.jai",
+    "mode": "check_error",
+    "expected_stderr_contains": "expected `*s64`",
+    "expected_error_reason": "A procedure is a `*void`, not a pointer to any type."
+  },
+  {
+    "name": "enum-as-s128",
+    "main": "cases/enum-as-s128/main.jai",
+    "mode": "check_error",
+    "expected_stderr_contains": "expected `s128`",
+    "expected_error_reason": "An enum needs a cast to become an integer, 128-bit ones too."
+  },
+  {
+    "name": "insert-unbalanced-expression",
+    "main": "cases/insert-unbalanced-expression/main.jai",
+    "mode": "check_error",
+    "expected_stderr_contains": "found `)`",
+    "expected_error_reason": "Inserted text is one whole expression."
+  },
+  {
+    "name": "union-heap-string",
+    "main": "cases/union-heap-string/main.jai",
+    "mode": "check_error",
+    "expected_stderr_contains": "memory allocated while compiling",
+    "expected_error_reason": "A union's string into compile-time memory cannot be kept."
+  },
+  {
+    "name": "static-case-type",
+    "main": "cases/static-case-type/main.jai",
+    "mode": "check_error",
+    "expected_stderr_contains": "expected `s64`, found `string`",
+    "expected_error_reason": "A case of another type than the #if value."
+  },
+  {
+    "name": "static-case-twice",
+    "main": "cases/static-case-twice/main.jai",
+    "mode": "check_error",
+    "expected_stderr_contains": "Duplicate case",
+    "expected_error_reason": "Two equal cases of a #if switch."
+  },
+  {
+    "name": "using-only-enum",
+    "main": "cases/using-only-enum/main.jai",
+    "mode": "check_error",
+    "expected_stderr_contains": "type `E` has no member `Nope`",
+    "expected_error_reason": "using,only names a member the aggregate does not have."
+  },
+  {
+    "name": "using-only-struct",
+    "main": "cases/using-only-struct/main.jai",
+    "mode": "check_error",
+    "expected_stderr_contains": "type `S` has no member `Nope`",
+    "expected_error_reason": "using,only names a member the aggregate does not have."
+  },
+  {
+    "name": "builtin-extra-argument",
+    "main": "cases/builtin-extra-argument/main.jai",
+    "mode": "check_error",
+    "expected_stderr_contains": "takes one argument by position",
+    "expected_error_reason": "A builtin takes no extra or named argument."
+  },
+  {
+    "name": "base-pointer-pointers",
+    "main": "cases/base-pointer-pointers/main.jai",
+    "mode": "check_error",
+    "expected_stderr_contains": "holds more than the pointer's type describes",
+    "expected_error_reason": "Pointers past a base type cannot be kept."
   }
 ]

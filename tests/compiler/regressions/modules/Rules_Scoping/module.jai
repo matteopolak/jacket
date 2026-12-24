@@ -1,4 +1,4 @@
-// Helper module for tests/compiler/regressions/rules-scoping.jai (docs/language/scopes.md): visibility
+// Helper module for tests/compiler/regressions/rules-scoping.jai (docs/spec/basics/scopes.md): visibility
 // directives across two files and conditional loads.
 #load "second.jai";
 

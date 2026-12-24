@@ -1,3 +1,4 @@
+// test: only(.X64, reason = "x86-64 `#asm`")
 // General-purpose #asm instructions beyond the core ALU set: division, string
 // instructions, accumulator widening, double and through-carry shifts, BMI1/BMI2,
 // ADX, CRC32, parity, lahf/sahf, xlat and cmpxchg16b. The expected values were
@@ -336,7 +337,8 @@ main :: () {
 
     // cmpxchg16b: d:a against [mem]; on a match c:b is stored.
     {
-        cell: [2] u64 = .[0x1111, 0x2222];
+        // `cmpxchg16b` faults on an operand that is not aligned to 16 bytes.
+        cell: [2] u64 #align 16 = .[0x1111, 0x2222];
         pcell := cell.data;
         d: u64 = 0x2222;
         a: u64 = 0x1111;

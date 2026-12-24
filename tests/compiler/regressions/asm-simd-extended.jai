@@ -1,3 +1,4 @@
+// test: only(.X64, reason = "x86-64 `#asm`")
 // SSE..AVX2, FMA, AES and PCLMULQDQ #asm instructions beyond the core vector set:
 // saturating and multiply-high arithmetic, horizontal ops, unpacks, shuffles,
 // permutes, blends, inserts/extracts, sign/zero extension, packs, conversions,

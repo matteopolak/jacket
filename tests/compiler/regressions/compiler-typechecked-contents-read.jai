@@ -1,5 +1,5 @@
 // A metaprogram that reads TYPECHECKED contents gets them in full
-// (docs/language/compiler-interface.md).
+// (docs/spec/compile-time/compiler-interface.md).
 #import "Basic";
 #import "Compiler";
 

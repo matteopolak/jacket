@@ -1,4 +1,4 @@
-// Self-checking program for the claims in docs/language/arrays.md.
+// Self-checking program for the claims in docs/spec/types/arrays.md.
 #import "Basic";
 
 first_of :: (p: *int) -> int {

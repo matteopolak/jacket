@@ -1,4 +1,4 @@
-// Self-checking program for the claims in docs/language/procedures.md.
+// Self-checking program for the claims in docs/spec/procedures/procedures.md.
 #import "Basic";
 #import "Compiler";
 #import "String";

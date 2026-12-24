@@ -1,3 +1,4 @@
+// test: only(.X64, reason = "x86-64 `#asm`")
 // Vector #asm instructions are lowered lane by lane: moves, float and integer arithmetic,
 // compares, shifts, shuffles, conversions, broadcasts, masks and gathers.
 #import "Basic";

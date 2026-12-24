@@ -37,7 +37,7 @@ check_results :: () -> int {
     return total;
 }
 
-TOTAL :: #run -> int {
+TOTAL :: #run,host -> int {
     threads := start_all();
 
     for threads {

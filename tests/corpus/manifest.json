@@ -1931,7 +1931,7 @@
       "target": "host",
       "dependencies": [],
       "negative": {
-        "check": "#asm division fault: the divisor is zero",
+        "check": "#asm division by zero, or a quotient too wide",
         "code": "runtime-trap"
       }
     },
@@ -2550,6 +2550,34 @@
       "dependencies": [],
       "negative": {
         "check": "constant 40000 does not fit in s16",
+        "code": "constant-out-of-range"
+      }
+    },
+    {
+      "id": "int-named-decimal-constant-overflow",
+      "source": "negative/int-named-decimal-constant-overflow.jai",
+      "sha256": "92b0e169150a0fcba91700659f64ff63f4cee49f254806dc8b0101e59a6eb045",
+      "suite": "negative",
+      "feature": "a named decimal constant must fit a signed type's range",
+      "kind": "negative",
+      "target": "host",
+      "dependencies": [],
+      "negative": {
+        "check": "constant `COUNT` (40000) does not fit in s16",
+        "code": "constant-out-of-range"
+      }
+    },
+    {
+      "id": "int-high-bit-constant-overflow",
+      "source": "negative/int-high-bit-constant-overflow.jai",
+      "sha256": "2d8813fa7d028494dcea242a71f99812a36b26a09c01a93890bc8b4732d563ca",
+      "suite": "negative",
+      "feature": "a constant computed from a high-bit s64 must fit an unsigned type",
+      "kind": "negative",
+      "target": "host",
+      "dependencies": [],
+      "negative": {
+        "check": "constant 1844674407370955161 does not fit in u32",
         "code": "constant-out-of-range"
       }
     },
@@ -4015,7 +4043,7 @@
       "dependencies": [],
       "negative": {
         "check": "`x` is already declared in this scope",
-        "code": "proc-already-declared-scope"
+        "code": "already-declared-scope"
       }
     },
     {
@@ -4355,6 +4383,48 @@
       }
     },
     {
+      "id": "baked-number-parameter-given-type",
+      "source": "negative/baked-number-parameter-given-type.jai",
+      "sha256": "5fffffb7e9a6817e596230f58813c9e685287bb4d7a3d6d528aaac1df014144f",
+      "suite": "negative",
+      "feature": "a type is no value of a constant number parameter",
+      "kind": "negative",
+      "target": "host",
+      "dependencies": [],
+      "negative": {
+        "check": "does not match parameter type",
+        "code": "call-mismatch"
+      }
+    },
+    {
+      "id": "baked-type-parameter-given-number",
+      "source": "negative/baked-type-parameter-given-number.jai",
+      "sha256": "23041efd62bb91e96ae887bec426055bb68ef98417d83e8d74df71706b11f2a2",
+      "suite": "negative",
+      "feature": "a number is no value of a `$T: Type` parameter",
+      "kind": "negative",
+      "target": "host",
+      "dependencies": [],
+      "negative": {
+        "check": "does not match parameter type",
+        "code": "call-mismatch"
+      }
+    },
+    {
+      "id": "baked-string-parameter-given-procedure",
+      "source": "negative/baked-string-parameter-given-procedure.jai",
+      "sha256": "b974a54760b8f42f29b93bab72aa9a9519922cb6691e83db2377ff59e16d6ec5",
+      "suite": "negative",
+      "feature": "a procedure is no value of a constant string parameter",
+      "kind": "negative",
+      "target": "host",
+      "dependencies": [],
+      "negative": {
+        "check": "does not match parameter type",
+        "code": "call-mismatch"
+      }
+    },
+    {
       "id": "library-not-at-top-level",
       "source": "negative/library-not-at-top-level.jai",
       "sha256": "84891d31460b6581b858b77fabb461d5bc387f476abd30d94fd81753b9505639",
@@ -4436,6 +4506,62 @@
       "negative": {
         "check": "`return` is not allowed in a deferred statement",
         "code": "return-in-defer"
+      }
+    },
+    {
+      "id": "return-in-deferred-push-context",
+      "source": "negative/return-in-deferred-push-context.jai",
+      "sha256": "a1fcdc80e4a99842caed8825d9683d7270433cd2321e33e7cd46ab989c191c65",
+      "suite": "negative",
+      "feature": "a deferred push_context cannot return",
+      "kind": "negative",
+      "target": "host",
+      "dependencies": [],
+      "negative": {
+        "check": "`return` is not allowed in a deferred statement",
+        "code": "return-in-defer"
+      }
+    },
+    {
+      "id": "misplaced-through",
+      "source": "negative/misplaced-through.jai",
+      "sha256": "dddf08c0f26e4418a7bf78973e7998006a601b43d502eef93b19c6bd449c03a2",
+      "suite": "negative",
+      "feature": "#through is only a case's last statement",
+      "kind": "negative",
+      "target": "host",
+      "dependencies": [],
+      "negative": {
+        "check": "`#through` is only allowed as the last statement of a case",
+        "code": "misplaced-through"
+      }
+    },
+    {
+      "id": "duplicate-default-case",
+      "source": "negative/duplicate-default-case.jai",
+      "sha256": "3bdc82d39d35ef78a7f237b4cf4f2ac2a969bcbae46c6eb01aeef18d0444108d",
+      "suite": "negative",
+      "feature": "a switch has one default case",
+      "kind": "negative",
+      "target": "host",
+      "dependencies": [],
+      "negative": {
+        "check": "Duplicate case.",
+        "code": "duplicate-case"
+      }
+    },
+    {
+      "id": "enum-counts-past-signed-maximum",
+      "source": "negative/enum-counts-past-signed-maximum.jai",
+      "sha256": "42365556f8700e3716d232b80016ec469ee9fca5847e591f51368f1853bed2eb",
+      "suite": "negative",
+      "feature": "an enum does not count past a signed type's maximum",
+      "kind": "negative",
+      "target": "host",
+      "dependencies": [],
+      "negative": {
+        "check": "enum value 128 is out of range",
+        "code": "enum-value-out"
       }
     },
     {
@@ -4562,6 +4688,272 @@
       "negative": {
         "check": "#dynamic_specialize needs a polymorphic struct, found a procedure",
         "code": "call-dynamic-specialize"
+      }
+    },
+    {
+      "id": "assign-no-value",
+      "source": "negative/assign-no-value.jai",
+      "sha256": "d089ac105451cd57b2909a7003f1ed476d954d6faf72c7c6e55ab95f9bac78ba",
+      "suite": "negative",
+      "feature": "chained assignment",
+      "kind": "negative",
+      "target": "host",
+      "dependencies": [],
+      "negative": {
+        "check": "an assignment has no value",
+        "code": "assign-no-value"
+      }
+    },
+    {
+      "id": "spread-not-variadic",
+      "source": "negative/spread-not-variadic.jai",
+      "sha256": "bd2f9e657a544b485bec1e21cbc3e3d4d9be2795092dd3f49948287a4c4be681",
+      "suite": "negative",
+      "feature": "`..` argument to a fixed parameter",
+      "kind": "negative",
+      "target": "host",
+      "dependencies": [],
+      "negative": {
+        "check": "`..` spreads into a variadic parameter, and this parameter is not one",
+        "code": "spread-not-variadic"
+      }
+    },
+    {
+      "id": "struct-unexpected-statement-body",
+      "source": "negative/struct-unexpected-statement-body.jai",
+      "sha256": "4bd956a248bb93b97518fcb922b8c0343bac9aae4852285ebc028dd2abe4c9d9",
+      "suite": "negative",
+      "feature": "statements in struct bodies",
+      "kind": "negative",
+      "target": "host",
+      "dependencies": [],
+      "negative": {
+        "check": "a statement cannot stand in a struct body",
+        "code": "struct-unexpected-statement-body"
+      }
+    },
+    {
+      "id": "if-without-body",
+      "source": "negative/if-without-body.jai",
+      "sha256": "2de4846eeaf46f3a4ba4f3db0d508f3c2a8148c8e85ffba515ac1290dc727406",
+      "suite": "negative",
+      "feature": "an `if` needs a body or an `else`",
+      "kind": "negative",
+      "target": "host",
+      "dependencies": [],
+      "negative": {
+        "check": "`if` has no body",
+        "code": "if-without-body"
+      }
+    },
+    {
+      "id": "foreign-polymorphic",
+      "source": "negative/foreign-polymorphic.jai",
+      "sha256": "d44790c074dfa4d120a895046b6a96ec98a92135cdc4a29e7fd28c840e0bbee9",
+      "suite": "negative",
+      "feature": "a `#foreign` procedure is one symbol",
+      "kind": "negative",
+      "target": "host",
+      "dependencies": [],
+      "negative": {
+        "check": "a `#foreign` procedure cannot be polymorphic",
+        "code": "foreign-polymorphic"
+      }
+    },
+    {
+      "id": "member-without-instance",
+      "source": "negative/member-without-instance.jai",
+      "sha256": "3dd13c099b3d7737719dc6c565b97087d0349d04fb995c7ead27036f32e2f298",
+      "suite": "negative",
+      "feature": "struct members need an instance",
+      "kind": "negative",
+      "target": "host",
+      "dependencies": [],
+      "negative": {
+        "check": "`x` is a member of `S`, not a constant: it has no value here",
+        "code": "member-without-instance"
+      }
+    },
+    {
+      "id": "size-of-variable",
+      "source": "negative/size-of-variable.jai",
+      "sha256": "5acca37c639917a82ca5fd995d51dd1ef05ca07d7eeb78294adbe4dec83cf182",
+      "suite": "negative",
+      "feature": "`size_of` takes a type",
+      "kind": "negative",
+      "target": "host",
+      "dependencies": [],
+      "negative": {
+        "check": "`size_of` takes a type, and this is a value",
+        "code": "size-of-variable"
+      }
+    },
+    {
+      "id": "proc-second-variadic-parameter",
+      "source": "negative/proc-second-variadic-parameter.jai",
+      "sha256": "91d2fe8ec4118be82d43a9a8c0bccbd7bb70079d98473ab7ce05360f6e93b269",
+      "suite": "negative",
+      "feature": "one variadic parameter per procedure",
+      "kind": "negative",
+      "target": "host",
+      "dependencies": [],
+      "negative": {
+        "check": "a procedure has one variadic parameter at most",
+        "code": "proc-second-variadic-parameter"
+      }
+    },
+    {
+      "id": "code-null-has-no-type",
+      "source": "negative/code-null-has-no-type.jai",
+      "sha256": "465d0944254712558ccef0f68909935c2f878d7de928570c5914654e33c66928",
+      "suite": "negative",
+      "feature": "`Code.type` of a null Code",
+      "kind": "negative",
+      "target": "host",
+      "dependencies": [],
+      "negative": {
+        "check": "`#code,null` holds no expression, so it has no type",
+        "code": "code-null-has-no-type"
+      }
+    },
+    {
+      "id": "code-typed-takes-expression",
+      "source": "negative/code-typed-takes-expression.jai",
+      "sha256": "f846417dddd61840fb1836b81f8c2b365d8f3abbda79e43983928ee4b1786d62",
+      "suite": "negative",
+      "feature": "typed code",
+      "kind": "negative",
+      "target": "host",
+      "dependencies": [],
+      "negative": {
+        "check": "`#code,typed` takes an expression, not a statement or a block",
+        "code": "code-typed-takes-expression"
+      }
+    },
+    {
+      "id": "call-before-later-overload",
+      "source": "negative/call-before-later-overload.jai",
+      "sha256": "8f3954453feb7fe5fe9f9c0ba137bdf750d422eae3775907a17b6608bfd761eb",
+      "suite": "negative",
+      "feature": "overload order in a body",
+      "kind": "negative",
+      "target": "host",
+      "dependencies": [],
+      "negative": {
+        "check": "`f` is called before an overload of it that this body declares later",
+        "code": "call-before-later-overload"
+      }
+    },
+    {
+      "id": "type-info-none-placement",
+      "source": "negative/type-info-none-placement.jai",
+      "sha256": "f9e49bcf4874ba44c3ed2ecd68f6773c877146fd257b903e271f75a4e8f26041",
+      "suite": "negative",
+      "feature": "directive placement",
+      "kind": "negative",
+      "target": "host",
+      "dependencies": [],
+      "negative": {
+        "check": "`#type_info_none` goes on a struct or a procedure, not on a variable or a member",
+        "code": "type-info-none-placement"
+      }
+    },
+    {
+      "id": "library-flag",
+      "source": "negative/library-flag.jai",
+      "sha256": "efa743243776273f99c25e7af2bbdaa51b9e7df34b9a56ced484e9a04e471511",
+      "suite": "negative",
+      "feature": "library directive flags",
+      "kind": "negative",
+      "target": "host",
+      "dependencies": [],
+      "negative": {
+        "check": "`#system_library` has no flag `nonsense`; its flags are `system`, `no_dll`, `no_static_library` and `link_always`",
+        "code": "library-flag"
+      }
+    },
+    {
+      "id": "binary-integer-minus-pointer",
+      "source": "negative/binary-integer-minus-pointer.jai",
+      "sha256": "b6b06b56dfcfb19f420ddb36000c16bb9a3c7eae57cfbdeb454d7471920f0a08",
+      "suite": "negative",
+      "feature": "pointer arithmetic",
+      "kind": "negative",
+      "target": "host",
+      "dependencies": [],
+      "negative": {
+        "check": "a pointer cannot be subtracted from an integer",
+        "code": "binary-integer-minus-pointer"
+      }
+    },
+    {
+      "id": "global-reads-context",
+      "source": "negative/global-reads-context.jai",
+      "sha256": "f4f0d6694bdf3fceff6e60432ce71f48ae45d623251335782627c1919725c5d4",
+      "suite": "negative",
+      "feature": "global initial values",
+      "kind": "negative",
+      "target": "host",
+      "dependencies": [],
+      "negative": {
+        "check": "but `context` is a variable",
+        "code": "expected-constant-found-variable"
+      }
+    },
+    {
+      "id": "struct-using-procedure",
+      "source": "negative/struct-using-procedure.jai",
+      "sha256": "d60155a50cc25add39073d5f2aa12a112eca75f0f8ed643058d887ce49b2bf6c",
+      "suite": "negative",
+      "feature": "struct members",
+      "kind": "negative",
+      "target": "host",
+      "dependencies": [],
+      "negative": {
+        "check": "`using` needs a struct, an enum or a pointer to one",
+        "code": "using-needs-struct"
+      }
+    },
+    {
+      "id": "global-reads-variable",
+      "source": "negative/global-reads-variable.jai",
+      "sha256": "36982fd366950aaffefa214314582b9f0ce454e10c513a214f32e06b9392e37b",
+      "suite": "negative",
+      "feature": "global initial values",
+      "kind": "negative",
+      "target": "host",
+      "dependencies": [],
+      "negative": {
+        "check": "but `x` is a variable",
+        "code": "expected-constant-found-variable"
+      }
+    },
+    {
+      "id": "backtick-defer-nested",
+      "source": "negative/backtick-defer-nested.jai",
+      "sha256": "bdaed01799834d9ae1828feda85fbbb8e9e7195073be26f6b22b36d5cb67fa1c",
+      "suite": "negative",
+      "feature": "macro defer",
+      "kind": "negative",
+      "target": "host",
+      "dependencies": [],
+      "negative": {
+        "check": "a `` `defer `` has to be a statement of the macro's own body",
+        "code": "backtick-defer-nested"
+      }
+    },
+    {
+      "id": "struct-value-after-name",
+      "source": "negative/struct-value-after-name.jai",
+      "sha256": "979ff23e1bebb8732b0c7919985c4633be4eb9f89fa14d97d15594da11c1354c",
+      "suite": "negative",
+      "feature": "struct literals",
+      "kind": "negative",
+      "target": "host",
+      "dependencies": [],
+      "negative": {
+        "check": "a value with no name follows a named one in a struct literal",
+        "code": "struct-value-after-name"
       }
     }
   ]

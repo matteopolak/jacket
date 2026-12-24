@@ -1,3 +1,4 @@
+// test: only(.X64, reason = "x86-64 `#asm`")
 reg :: __reg;
 
 extract :: (operand: reg, $lane: int) -> u64 #expand {

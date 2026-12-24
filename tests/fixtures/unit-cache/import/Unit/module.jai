@@ -18,6 +18,20 @@ Color :: enum u8 {
     GREEN;
 }
 
+using Shape :: enum u8 {
+    ROUND :: 3;
+    // The value of one member reads another.
+    SQUARE :: ROUND + 4; @Marker
+}
+
+Point :: struct {
+    x, y: s32;
+}
+
+libc :: #library,system "libc";
+origin: Point #elsewhere libc;
+corner: *Point #elsewhere libc "jacket_corner";
+
 add :: (a: s64, b: s64) -> s64 {
     return a + b;
 }

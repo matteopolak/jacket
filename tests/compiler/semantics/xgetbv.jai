@@ -1,3 +1,4 @@
+// test: only(.X64, reason = "x86-64 `#asm`")
 // Independent ISA queries. Call only after real CPUID XSAVE/OSXSAVE checks.
 #program_export "xgetbv_read"
 xgetbv_read :: (index: u64, high: *u64, low: *u64) -> u64 #c_call {
@@ -38,27 +39,25 @@ xgetbv_flags :: (index: u32, lhs: u64, rhs: u64) -> bool #c_call {
     hi: u64;
     lo: u64;
     carry_before: u8;
-    carry_after: u8;
     zero_before: u8;
-    zero_after: u8;
     sign_before: u8;
-    sign_after: u8;
     overflow_before: u8;
-    overflow_after: u8;
     parity_before: u8;
-    parity_after: u8;
+    // The flags afterwards go to memory: a block has no more variables than registers.
+    after: [5] u8;
+    out := after.data;
 
     #asm {
         cmp lhs, rhs;
         setc carry_before; setz zero_before; sets sign_before;
         seto overflow_before; setp parity_before;
         xgetbv hi, lo, index;
-        setc carry_after; setz zero_after; sets sign_after;
-        seto overflow_after; setp parity_after;
+        setc [out]; setz [out + 1]; sets [out + 2];
+        seto [out + 3]; setp [out + 4];
     }
 
-    return carry_before == carry_after && zero_before == zero_after
-        && sign_before == sign_after && overflow_before == overflow_after
-        && parity_before == parity_after;
+    return carry_before == after[0] && zero_before == after[1]
+        && sign_before == after[2] && overflow_before == after[3]
+        && parity_before == after[4];
 }
 // Ours: jaic's x86-64 inline assembly and CPUID support

@@ -10,6 +10,7 @@ pair :: () -> int, int {
 }
 
 // A body may shadow its parameters.
+// jailint: allow(unused_parameter): the body means its own `dest`.
 shadow :: (dest: int, value: int) -> int {
     // jailint: allow(redundant_alias)
     // jailint: allow(shadowed_local): this regression checks declaration shadowing and scope.

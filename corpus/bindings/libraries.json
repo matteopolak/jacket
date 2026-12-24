@@ -1,6 +1,6 @@
 {
   "format": 1,
-  "description": "Pinned C libraries that tools/corpus/bindings_corpus.py generates bindings for, checked against clang at each target. Read docs/tools/bindings-corpus.md.",
+  "description": "Pinned C libraries that tools/corpus/bindings_corpus.py generates bindings for, checked against clang at each target. Read tools/corpus/bindings_corpus.py.",
   "triples": {
     "x86_64-linux-gnu": {
       "os": "linux",

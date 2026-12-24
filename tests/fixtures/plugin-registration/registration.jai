@@ -1,9 +1,9 @@
 // Independent registrar primitive for the library owner; no servicing guarantee.
 Factory :: #type () -> *C.Metaprogram_Plugin;
-factory_slots: [..] Factory;
-registration_epoch: int;
-registration_count: int;
-registration_active: bool;
+#no_reset factory_slots: [..] Factory;
+#no_reset registration_epoch: int;
+#no_reset registration_count: int;
+#no_reset registration_active: bool;
 
 begin_registration :: (count: int) -> int {
     assert(!registration_active && count >= 0);

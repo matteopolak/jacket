@@ -1,5 +1,5 @@
 // Ours: what jaic returns for the llvm.bitreverse and llvm.bswap intrinsics
-// The bit-reversing and byte-swapping `#intrinsic "llvm.*"` procedures, in Cranelift and in LLVM
+// The bit-reversing and byte-swapping `#intrinsic "llvm.*"` procedures, in `direct` and in LLVM
 // (crates/jaic-cli/tests/native/llvm_intrinsics.rs builds this with both and compares).
 #import "Basic";
 

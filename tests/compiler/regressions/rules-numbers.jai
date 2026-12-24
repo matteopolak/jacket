@@ -1,4 +1,4 @@
-// Self-checking program for the claims in docs/language/types.md.
+// Self-checking program for the claims in docs/spec/types/types.md.
 #import "Basic";
 
 which :: (x: float32) -> int {

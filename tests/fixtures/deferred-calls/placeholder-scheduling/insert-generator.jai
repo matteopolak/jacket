@@ -3,7 +3,7 @@ C :: #import "Compiler";
 
 #placeholder Source;
 binding_scope :: #code Source;
-prefixes: int;
+#no_reset prefixes: int;
 
 generate :: () -> string {
     prefixes += 1;

@@ -5,6 +5,7 @@
 
 libc :: #system_library "libc";
 snprintf :: (buf: *u8, n: u64, fmt: *u8, args: ..Any) -> s32 #foreign libc;
+sprintf :: (buf: *u8, fmt: *u8, args: ..Any) -> s32 #foreign libc;
 
 #if OS != .WINDOWS {
     fcntl :: (fd: s32, cmd: s32, args: ..Any) -> s32 #foreign libc;
@@ -37,6 +38,15 @@ main :: () {
     n = snprintf(buf.data, buf.count, "%d %.1f %d %.1f %d %.1f %d %.1f %d", cast(s32) 1, 2.5, cast(s32) 3, 4.5, cast(s32) 5, 6.5, cast(s32) 7, 8.5, cast(s32) 9);
     text = to_string(buf.data, n);
     assert(text == "1 2.5 3 4.5 5 6.5 7 8.5 9", "snprintf gave '%'", text);
+
+    // Win64 copies a variadic float into an integer register, which must not be where the
+    // address of the procedure being called is.
+    count := 7;
+    ratio := 1.5;
+
+    n = sprintf(buf.data, "%lld %.1f", count, ratio);
+    text = to_string(buf.data, n);
+    assert(text == "7 1.5", "sprintf gave '%'", text);
 
     // fcntl's third argument is variadic: FD_CLOEXEC must actually be set.
     #if OS != .WINDOWS {

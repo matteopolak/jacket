@@ -1,3 +1,4 @@
+// test: only(.X64, reason = "x86-64 `#asm`")
 #import "Basic";
 
 // #asm lowers x64 instructions to plain operations on Jai variables, so these
@@ -323,8 +324,30 @@ test_bits :: () {
     assert(sw64 == 0x8877665544332211, "bswap.q");
     sw16: u16 = 0xff00;
 
+    // The processor's `bswap` has no 16-bit form: jaic rotates by eight.
     #asm { bswap.w sw16; }
     assert(sw16 == 0x00ff, "bswap.w");
+    both: u16 = 0x1234;
+    wide: u64 = 0xaaaa_bbbb_cccc_5678;
+
+    #asm {
+        bswap both;
+        bswap.w wide;
+    }
+
+    // The size comes from a 16-bit variable without a suffix, and the rest of a wider one stays.
+    assert(both == 0x3412 && wide == 0xaaaa_bbbb_cccc_7856, "bswap of 16 bits");
+    // The order that is allowed: an operand reads its address before the block changes it.
+    items := s64.[10, 20];
+    at := 0;
+    item: s64;
+
+    #asm {
+        mov.q item, items[at];
+        add.q at, 1;
+    }
+
+    assert(item == 10 && at == 1, "address before the change");
 
     a: u64 = 0b1100;
     d: u64 = ---;

@@ -8,8 +8,8 @@ rebuild :: (code: Code) -> Code {
 main :: () {
     #insert #run rebuild(#code {
         R :: struct #no_padding {
-            a: u8;
             b: u32;
+            a: u8;
         }
 
         U :: union {

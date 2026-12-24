@@ -53,5 +53,25 @@ callback: (int) -> int;
     assert(header.procedure_flags & .TYPE_ONLY == 0);
 }
 
+countdown :: ($n: int) #expand {
+    #if n > 0 countdown(n - 1);
+}
+
+// A macro that calls itself is written once: the call inside it has no block.
+#run {
+    root := compiler_get_nodes(#code countdown(3));
+    block := (cast(*Code_Procedure_Call) root).macro_expansion_block;
+
+    assert(block != null);
+    assert(block.statements.count == 2);
+    condition := cast(*Code_If) block.statements[1];
+
+    assert(condition.kind == .IF);
+    inner := cast(*Code_Procedure_Call) condition.then_block.statements[0];
+
+    assert(inner.kind == .PROCEDURE_CALL);
+    assert(inner.macro_expansion_block == null);
+}
+
 main :: () {}
 // Cites: [@dbechrd/jai-assertive, module.jai:115], [@absolute-bajoding-2026-11-19-computers-dont-need-line-numbers-humans, 0:04:53]

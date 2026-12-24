@@ -1,7 +1,7 @@
 // Every operation on `s128` and `u128` over edge values (zero, one, the limits, values straddling
 // 2^64, negatives): each operation prints a checksum of its results over all pairs (or all
 // values), and a few results print in full. The expected output comes from Python's integers
-// (see crates/jaic-cli/tests/native/wide_scalars.rs, which builds this with Cranelift and LLVM).
+// (see crates/jaic-cli/tests/native/wide_scalars.rs, which builds this with `direct` and LLVM).
 #import "Basic";
 
 HIGHS :: u64.[

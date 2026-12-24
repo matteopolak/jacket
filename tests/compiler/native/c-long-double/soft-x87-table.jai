@@ -3,7 +3,7 @@
 // come from the hardware (`crates/jaic/examples/x87_edges_generate.rs`): NaN choice and payloads,
 // the default NaN, unsupported encodings, denormals, pseudo-denormals, infinities and the
 // extremes. The program takes the table's path and prints how many results differ, so an LLVM
-// build (the processor) and a Cranelift build (the soft-numbers routines) both print
+// build (the processor) and a `direct` build (the soft-numbers routines) both print
 // `checked 3888 differ 0` (crates/jaic-cli/tests/native/soft_long_double.rs).
 #import "Basic";
 #import "File";

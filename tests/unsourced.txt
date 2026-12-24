@@ -25,7 +25,6 @@ crates/jaic/tests/operator_literal_operands.rs
 crates/jaic/tests/placed_literal_members.rs
 crates/jaic/tests/pointer_subscript.rs
 crates/jaic/tests/poly_default_check.rs
-crates/jaic/tests/polymorphic_type_values.rs
 crates/jaic/tests/procedure_type_defaults.rs
 crates/jaic/tests/recursive_variadic_struct.rs
 crates/jaic/tests/rejected_forms.rs
@@ -78,7 +77,6 @@ tests/compiler/metaprograms/constant-array-address.jai
 tests/compiler/metaprograms/empty-generated-field.jai
 tests/compiler/metaprograms/protobuf-format-field.jai
 tests/compiler/regressions/apollo-time-less-or-equal.jai
-tests/compiler/regressions/assignment-as-value.jai
 tests/compiler/regressions/bare-enum-member-names.jai
 tests/compiler/regressions/builtin-type-name-in-nested-scope.jai
 tests/compiler/regressions/cast-leading-dot-float.jai
@@ -87,6 +85,7 @@ tests/compiler/regressions/cast-to-bool-nonzero.jai
 tests/compiler/regressions/compiler-make-procedure-live.jai
 tests/compiler/regressions/compiler-struct-location.jai
 tests/compiler/regressions/compiler-workspace-ids.jai
+tests/compiler/regressions/compound-assignment.jai
 tests/compiler/regressions/conditional-for-flags.jai
 tests/compiler/regressions/const-string-cast-to-array.jai
 tests/compiler/regressions/constant-element-address.jai

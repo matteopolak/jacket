@@ -1,6 +1,6 @@
-// Values a `#run` computes reach the program unchanged: numbers, strings, arrays, enums and
+// Values a `#run,host` computes reach the program unchanged: numbers, strings, arrays, enums and
 // structs holding them. When this file is compiled for another OS or CPU than the compiler's
-// (`jaic -check -os linux`), the `#run` code is compiled for the machine running the compiler
+// (`jaic -check -os linux`), the `#run,host` code is compiled for the machine running the compiler
 // and the results are matched with the program's own declarations by name and layout.
 #import "Basic";
 
@@ -47,9 +47,9 @@ host_sees_itself :: () -> bool {
     return OS == BUILD_OS && CPU == BUILD_CPU && !IS_CROSS_COMPILING;
 }
 
-TABLE :: #run build_table();
-SEES_ITSELF :: #run host_sees_itself();
-SQUARES :: #run squares();
+TABLE :: #run,host build_table();
+SEES_ITSELF :: #run,host host_sees_itself();
+SQUARES :: #run,host squares();
 
 squares :: () -> [4] s32 {
     result: [4] s32;
@@ -70,7 +70,7 @@ pick_operation :: () -> Operation {
     return .{ "double", double };
 }
 
-OPERATION :: #run pick_operation();
+OPERATION :: #run,host pick_operation();
 
 #assert SEES_ITSELF;
 #assert TABLE.entries.count == 3;
@@ -89,5 +89,5 @@ main :: () {
 }
 
 // test.unsupported_modes: ["wasm-interp", "wasm-native"]
-// test.required_capabilities: ["native host compiler: plain #run executes on the host twin"]
-// Ours: how jaic carries #run results across OS and CPU targets
+// test.required_capabilities: ["native host compiler: #run,host executes on the host twin"]
+// Ours: how jaic carries #run,host results across OS and CPU targets

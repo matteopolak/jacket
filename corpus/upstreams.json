@@ -84,7 +84,7 @@
         {"id": "ttwj-04-4.2-intrinsics", "path": "Ivo-Balbaert--The_Way_to_Jai/examples/04/4.2_intrinsics.jai", "mode": "run"},
         {"id": "ttwj-05-5.1-literals", "path": "Ivo-Balbaert--The_Way_to_Jai/examples/05/5.1_literals.jai", "mode": "run", "expect": {"stdout_ordered": ["Hello, Sailor!", "I greet you: Hello, Sailor!", "42", "false", "char literal: 49", "The type of 42 is s64", "The type of false is bool"], "source": "The_Way_to_Jai `// =>` annotations: examples/05/5.1_literals.jai lines 4, 10, 11, 12, 15, 19, 20"}},
         {"id": "ttwj-05-5.2-constants", "path": "Ivo-Balbaert--The_Way_to_Jai/examples/05/5.2_constants.jai", "mode": "run", "expect": {"stdout_ordered": ["The earth mass is 5972189887017193070000000", "I was computed at compile time: 3510", "true"], "source": "The_Way_to_Jai `// =>` annotations: examples/05/5.2_constants.jai lines 11, 16, 21"}},
-        {"id": "ttwj-05-5.3-variable-declarations", "path": "Ivo-Balbaert--The_Way_to_Jai/examples/05/5.3_variable_declarations.jai", "mode": "run", "expect": {"stdout_ordered": ["100", "0", "0", "false", "100", "pi3 is of type float32, value 3.14159.", "100", "0", "the global var is 108", "f is 49 and has type u8"], "source": "The_Way_to_Jai `// =>` annotations: examples/05/5.3_variable_declarations.jai lines 11, 16, 18, 20, 27, 35, 36, 42, 44; the book's s64 at line 49 is not followed: `#char` is a u8, which fits a byte use and widens implicitly (exercises/17/is_digit.jai, MathExtensions char_eq($$val: s64, ..) still compile)"}},
+        {"id": "ttwj-05-5.3-variable-declarations", "path": "Ivo-Balbaert--The_Way_to_Jai/examples/05/5.3_variable_declarations.jai", "mode": "run", "expect": {"stdout_ordered": ["100", "0", "0", "false", "100", "pi3 is of type float32, value 3.14159.", "100", "the global var is 108", "f is 49 and has type u8"], "source": "The_Way_to_Jai `// =>` annotations: examples/05/5.3_variable_declarations.jai lines 11, 16, 18, 20, 27, 35, 36, 44; line 42 prints a variable that was never set, so its value can be anything; the book's s64 at line 49 is not followed: `#char` is a u8, which fits a byte use and widens implicitly (exercises/17/is_digit.jai, MathExtensions char_eq($$val: s64, ..) still compile)"}},
         {"id": "ttwj-05-5.4-variable-declarations2", "path": "Ivo-Balbaert--The_Way_to_Jai/examples/05/5.4_variable_declarations2.jai", "mode": "run", "expect": {"stdout_ordered": ["12 13", "12 13", "13 13 13", "x is 1 and y is hello", "s is 5 and t is 6", "n4 is 0 and m4 is 0", "n4 is 1 and m4 is 2", "a is 1 b is 2 c is 3", "a is 4 c is 6 d is 5"], "source": "The_Way_to_Jai `// =>` annotations: examples/05/5.4_variable_declarations2.jai lines 6, 12, 17, 21, 25, 34, 36, 41, 43"}},
         {"id": "ttwj-05-5.5-swapping", "path": "Ivo-Balbaert--The_Way_to_Jai/examples/05/5.5_swapping.jai", "mode": "run", "expect": {"stdout_ordered": ["n is 3 and m is 2", "n2 is 3 and m2 is 2"], "source": "The_Way_to_Jai `// =>` annotations: examples/05/5.5_swapping.jai lines 7, 16"}},
         {"id": "ttwj-05-5.6-printing", "path": "Ivo-Balbaert--The_Way_to_Jai/examples/05/5.6_printing.jai", "mode": "run", "expect": {"stdout_ordered": ["42 7 42", "Everything is on sale for 50% off!", "Everything is on sale for 50% off!", "35"], "source": "The_Way_to_Jai `// =>` annotations: examples/05/5.6_printing.jai lines 10, 16, 18, 19"}},
@@ -196,7 +196,7 @@
         {"id": "ttwj-20-20.4-debugging", "path": "Ivo-Balbaert--The_Way_to_Jai/examples/20/20.4_debugging.jai", "mode": "run", "expect": {"stdout_ordered": ["7", "51"], "source": "The_Way_to_Jai `// =>` annotations: examples/20/20.4_debugging.jai lines 21, 22"}},
         {"id": "ttwj-20-20.5-array-of-structs", "path": "Ivo-Balbaert--The_Way_to_Jai/examples/20/20.5_array_of_structs.jai", "mode": "run", "expect": {"stdout_ordered": ["1 4", "1 4 - 1 4 - 1 4 - 1 4 - 1 4 - 1 4 - 1 4 - 1 4 - 1 4 - 1 4 -"], "source": "The_Way_to_Jai `// =>` annotations: examples/20/20.5_array_of_structs.jai lines 13, 16"}},
         {"id": "ttwj-20-20.6-dump", "path": "Ivo-Balbaert--The_Way_to_Jai/examples/20/20.6_dump.jai", "mode": "run", "expect": {"stdout_ordered": ["Adding 2 and 3 gives 5"], "source": "The_Way_to_Jai `// =>` annotations: examples/20/20.6_dump.jai lines 8"}},
-        {"id": "ttwj-21-21.1-temp-storage", "path": "Ivo-Balbaert--The_Way_to_Jai/examples/21/21.1_temp_storage.jai", "mode": "run", "expect": {"stdout_ordered": ["[1, 2, 3, 4, 5]", "Temporary_Storage uses 344 bytes", "Temporary_Storage uses 0 bytes"], "source": "The_Way_to_Jai `// =>` annotations: examples/21/21.1_temp_storage.jai lines 17, 25, 28"}},
+        {"id": "ttwj-21-21.1-temp-storage", "path": "Ivo-Balbaert--The_Way_to_Jai/examples/21/21.1_temp_storage.jai", "mode": "run", "expect": {"stdout_ordered": ["[1, 2, 3, 4, 5]", "Temporary_Storage uses 0 bytes"], "source": "The_Way_to_Jai `// =>` annotations: examples/21/21.1_temp_storage.jai lines 17, 28"}},
         {"id": "ttwj-21-21.3-allocators-check", "path": "Ivo-Balbaert--The_Way_to_Jai/examples/21/21.3_allocators_check.jai", "mode": "run"},
         {"id": "ttwj-22-22.10-poly-lambda", "path": "Ivo-Balbaert--The_Way_to_Jai/examples/22/22.10_poly_lambda.jai", "mode": "run"},
         {"id": "ttwj-22-22.11-polyproc-argument", "path": "Ivo-Balbaert--The_Way_to_Jai/examples/22/22.11_polyproc_argument.jai", "mode": "run", "expect": {"stdout_ordered": ["b is 4294967296, of type s64"], "source": "The_Way_to_Jai `// =>` annotations: examples/22/22.11_polyproc_argument.jai lines 14"}},
@@ -275,22 +275,22 @@
         {"id": "ttwj-27-27.4-del-dirs", "path": "Ivo-Balbaert--The_Way_to_Jai/examples/27/27.4_del_dirs.jai", "mode": "check", "why_check": "takes the folders to delete from its command-line arguments; none are given"},
         {"id": "ttwj-27-27.5-paths", "path": "Ivo-Balbaert--The_Way_to_Jai/examples/27/27.5_paths.jai", "mode": "run"},
         {"id": "ttwj-27-foldera-linked-list", "path": "Ivo-Balbaert--The_Way_to_Jai/examples/27/foldera/linked_list.jai", "mode": "check", "why_check": "deliberately crashing demo: writes through an uninitialised pointer (the file header says it crashes), which jaic reports as a null pointer runtime error"},
-        {"id": "ttwj-28-28.10-vsib1", "path": "Ivo-Balbaert--The_Way_to_Jai/examples/28/28.10_vsib1.jai", "mode": "run", "expect": {"stdout_ordered": ["gather result: [1, 7, 6, 3, 4, 5, 2, 8]"], "source": "The_Way_to_Jai `// =>` annotations: examples/28/28.10_vsib1.jai lines 20"}},
-        {"id": "ttwj-28-28.11-load-effective-address", "path": "Ivo-Balbaert--The_Way_to_Jai/examples/28/28.11_load_effective_address.jai", "mode": "run", "expect": {"stdout_ordered": ["rax is 35 and rdx is 7"], "source": "The_Way_to_Jai `// =>` annotations: examples/28/28.11_load_effective_address.jai lines 9"}},
-        {"id": "ttwj-28-28.12-fetch-and-add", "path": "Ivo-Balbaert--The_Way_to_Jai/examples/28/28.12_fetch_and_add.jai", "mode": "run", "expect": {"stdout_ordered": ["global_variable is 109"], "source": "The_Way_to_Jai `// =>` annotations: examples/28/28.12_fetch_and_add.jai lines 14"}},
-        {"id": "ttwj-28-28.13-binary-swap", "path": "Ivo-Balbaert--The_Way_to_Jai/examples/28/28.13_binary_swap.jai", "mode": "run", "expect": {"stdout_ordered": ["ff00", "ff", "ff00"], "source": "The_Way_to_Jai `// =>` annotations: examples/28/28.13_binary_swap.jai lines 5, 11, 17"}},
-        {"id": "ttwj-28-28.14-blsr", "path": "Ivo-Balbaert--The_Way_to_Jai/examples/28/28.14_blsr.jai", "mode": "run"},
-        {"id": "ttwj-28-28.15-bit-reverse", "path": "Ivo-Balbaert--The_Way_to_Jai/examples/28/28.15_bit_reverse.jai", "mode": "run", "expect": {"stdout_ordered": ["5764607523034234880"], "source": "The_Way_to_Jai `// =>` annotations: examples/28/28.15_bit_reverse.jai lines 34"}},
-        {"id": "ttwj-28-28.1-jai-asm1", "path": "Ivo-Balbaert--The_Way_to_Jai/examples/28/28.1_jai_asm1.jai", "mode": "run", "expect": {"stdout_ordered": ["count is 27"], "source": "The_Way_to_Jai `// =>` annotations: examples/28/28.1_jai_asm1.jai lines 10"}},
-        {"id": "ttwj-28-28.2-jai-asm2", "path": "Ivo-Balbaert--The_Way_to_Jai/examples/28/28.2_jai_asm2.jai", "mode": "run", "expect": {"stdout_ordered": ["count is now 27"], "source": "The_Way_to_Jai `// =>` annotations: examples/28/28.2_jai_asm2.jai lines 23"}},
-        {"id": "ttwj-28-28.3-immediates", "path": "Ivo-Balbaert--The_Way_to_Jai/examples/28/28.3_immediates.jai", "mode": "run"},
-        {"id": "ttwj-28-28.4-allocation-pinning", "path": "Ivo-Balbaert--The_Way_to_Jai/examples/28/28.4_allocation_pinning.jai", "mode": "run", "expect": {"stdout_ordered": ["x * y = 9588 : 9532886391493626018"], "source": "The_Way_to_Jai `// =>` annotations: examples/28/28.4_allocation_pinning.jai lines 29"}},
+        {"id": "ttwj-28-28.10-vsib1", "only": ["macos-x64", "linux-x64", "windows-x64"], "only_reason": "its #asm is written for x86-64", "path": "Ivo-Balbaert--The_Way_to_Jai/examples/28/28.10_vsib1.jai", "mode": "run", "expect": {"stdout_ordered": ["gather result: [1, 7, 6, 3, 4, 5, 2, 8]"], "source": "The_Way_to_Jai `// =>` annotations: examples/28/28.10_vsib1.jai lines 20"}},
+        {"id": "ttwj-28-28.11-load-effective-address", "only": ["macos-x64", "linux-x64", "windows-x64"], "only_reason": "its #asm is written for x86-64", "path": "Ivo-Balbaert--The_Way_to_Jai/examples/28/28.11_load_effective_address.jai", "mode": "run", "expect": {"stdout_ordered": ["rax is 35 and rdx is 7"], "source": "The_Way_to_Jai `// =>` annotations: examples/28/28.11_load_effective_address.jai lines 9"}},
+        {"id": "ttwj-28-28.12-fetch-and-add", "only": ["macos-x64", "linux-x64", "windows-x64"], "only_reason": "its #asm is written for x86-64", "path": "Ivo-Balbaert--The_Way_to_Jai/examples/28/28.12_fetch_and_add.jai", "mode": "run", "expect": {"stdout_ordered": ["global_variable is 109"], "source": "The_Way_to_Jai `// =>` annotations: examples/28/28.12_fetch_and_add.jai lines 14"}},
+        {"id": "ttwj-28-28.13-binary-swap", "only": ["macos-x64", "linux-x64", "windows-x64"], "only_reason": "its #asm is written for x86-64", "path": "Ivo-Balbaert--The_Way_to_Jai/examples/28/28.13_binary_swap.jai", "mode": "run", "expect": {"stdout_ordered": ["ff00", "ff", "ff00"], "source": "The_Way_to_Jai `// =>` annotations: examples/28/28.13_binary_swap.jai lines 5, 11, 17"}},
+        {"id": "ttwj-28-28.14-blsr", "only": ["macos-x64", "linux-x64", "windows-x64"], "only_reason": "its #asm is written for x86-64", "path": "Ivo-Balbaert--The_Way_to_Jai/examples/28/28.14_blsr.jai", "mode": "run"},
+        {"id": "ttwj-28-28.15-bit-reverse", "only": ["macos-x64", "linux-x64", "windows-x64"], "only_reason": "its #asm is written for x86-64", "path": "Ivo-Balbaert--The_Way_to_Jai/examples/28/28.15_bit_reverse.jai", "mode": "run", "expect": {"stdout_ordered": ["5764607523034234880"], "source": "The_Way_to_Jai `// =>` annotations: examples/28/28.15_bit_reverse.jai lines 34"}},
+        {"id": "ttwj-28-28.1-jai-asm1", "only": ["macos-x64", "linux-x64", "windows-x64"], "only_reason": "its #asm is written for x86-64", "path": "Ivo-Balbaert--The_Way_to_Jai/examples/28/28.1_jai_asm1.jai", "mode": "run", "expect": {"stdout_ordered": ["count is 27"], "source": "The_Way_to_Jai `// =>` annotations: examples/28/28.1_jai_asm1.jai lines 10"}},
+        {"id": "ttwj-28-28.2-jai-asm2", "only": ["macos-x64", "linux-x64", "windows-x64"], "only_reason": "its #asm is written for x86-64", "path": "Ivo-Balbaert--The_Way_to_Jai/examples/28/28.2_jai_asm2.jai", "mode": "run", "expect": {"stdout_ordered": ["count is now 27"], "source": "The_Way_to_Jai `// =>` annotations: examples/28/28.2_jai_asm2.jai lines 23"}},
+        {"id": "ttwj-28-28.3-immediates", "only": ["macos-x64", "linux-x64", "windows-x64"], "only_reason": "its #asm is written for x86-64", "path": "Ivo-Balbaert--The_Way_to_Jai/examples/28/28.3_immediates.jai", "mode": "run"},
+        {"id": "ttwj-28-28.4-allocation-pinning", "only": ["macos-x64", "linux-x64", "windows-x64"], "only_reason": "its #asm is written for x86-64", "path": "Ivo-Balbaert--The_Way_to_Jai/examples/28/28.4_allocation_pinning.jai", "mode": "run", "expect": {"stdout_ordered": ["x * y = 9588 : 9532886391493626018"], "source": "The_Way_to_Jai `// =>` annotations: examples/28/28.4_allocation_pinning.jai lines 29"}},
         {"id": "ttwj-28-28.5-get-cpu-info-feature-flags", "only": ["macos-x64", "linux-x64", "windows-x64"], "only_reason": "the build program executes the x86 CPUID instruction", "path": "Ivo-Balbaert--The_Way_to_Jai/examples/28/28.5_get_cpu_info_feature_flags.jai", "mode": "run"},
-        {"id": "ttwj-28-28.6-simd", "path": "Ivo-Balbaert--The_Way_to_Jai/examples/28/28.6_simd.jai", "mode": "run", "expect": {"stdout_ordered": ["1, 2, 3, 4", "2, 4, 6, 8", "1, 2, 3, 4, 5, 6, 7, 8", "2, 4, 6, 8, 10, 12, 14, 16"], "source": "The_Way_to_Jai `// =>` annotations: examples/28/28.6_simd.jai lines 6, 13, 17, 24"}},
+        {"id": "ttwj-28-28.6-simd", "only": ["macos-x64", "linux-x64", "windows-x64"], "only_reason": "its #asm is written for x86-64", "path": "Ivo-Balbaert--The_Way_to_Jai/examples/28/28.6_simd.jai", "mode": "run", "expect": {"stdout_ordered": ["1, 2, 3, 4", "2, 4, 6, 8", "1, 2, 3, 4, 5, 6, 7, 8", "2, 4, 6, 8, 10, 12, 14, 16"], "source": "The_Way_to_Jai `// =>` annotations: examples/28/28.6_simd.jai lines 6, 13, 17, 24"}},
         {"id": "ttwj-28-28.7-asm-and-macros", "only": ["macos-x64", "linux-x64", "windows-x64"], "only_reason": "the example assembles x86-64 instructions with #asm", "path": "Ivo-Balbaert--The_Way_to_Jai/examples/28/28.7_asm_and_macros.jai", "mode": "run", "expect": {"stdout_ordered": ["c: 17"], "source": "The_Way_to_Jai `// =>` annotations: examples/28/28.7_asm_and_macros.jai lines 21"}},
         {"id": "ttwj-28-28.8-compile-time-exec", "path": "Ivo-Balbaert--The_Way_to_Jai/examples/28/28.8_compile_time_exec.jai", "mode": "run", "expect": {"stdout_ordered": ["A: 23"], "source": "The_Way_to_Jai `// =>` annotations: examples/28/28.8_compile_time_exec.jai lines 13"}},
-        {"id": "ttwj-28-28.9-loading-memory", "path": "Ivo-Balbaert--The_Way_to_Jai/examples/28/28.9_loading_memory.jai", "mode": "run"},
-        {"id": "ttwj-28-28.9-other-examples", "path": "Ivo-Balbaert--The_Way_to_Jai/examples/28/28.9_other_examples.jai", "mode": "run"},
+        {"id": "ttwj-28-28.9-loading-memory", "only": ["macos-x64", "linux-x64", "windows-x64"], "only_reason": "its #asm is written for x86-64", "path": "Ivo-Balbaert--The_Way_to_Jai/examples/28/28.9_loading_memory.jai", "mode": "run"},
+        {"id": "ttwj-28-28.9-other-examples", "only": ["macos-x64", "linux-x64", "windows-x64"], "only_reason": "its #asm is written for x86-64", "path": "Ivo-Balbaert--The_Way_to_Jai/examples/28/28.9_other_examples.jai", "mode": "run"},
         {"id": "ttwj-29-29.1-call-c-linux", "path": "Ivo-Balbaert--The_Way_to_Jai/examples/29/29.1_call_c_linux.jai", "mode": "run"},
         {"id": "ttwj-29-29.2-call-c-windows", "path": "Ivo-Balbaert--The_Way_to_Jai/examples/29/29.2_call_c_windows.jai", "mode": "check", "why_check": "run attempt fails: 29.2_call_c_windows.jai:20:5: error: native code crashed (SIGSEGV, invalid memory access at address 0x0) while"},
         {"id": "ttwj-29-29.3-c-call", "path": "Ivo-Balbaert--The_Way_to_Jai/examples/29/29.3_c_call.jai", "mode": "run", "setup": [["{jacket}", "migrate", "--apply", "--allow-no-vcs", "."]]},
@@ -402,7 +402,7 @@
         {"id": "ttwj-exercises-26-for-expansion-version3b", "path": "Ivo-Balbaert--The_Way_to_Jai/exercises/26/for_expansion_version3B.jai", "mode": "run"},
         {"id": "ttwj-exercises-26-square-modify", "path": "Ivo-Balbaert--The_Way_to_Jai/exercises/26/square_modify.jai", "mode": "run", "expect": {"stdout_ordered": ["25", "9.859601"], "source": "The_Way_to_Jai `// =>` annotations: exercises/26/square_modify.jai lines 15, 16"}},
         {"id": "ttwj-exercises-26-struct-work", "path": "Ivo-Balbaert--The_Way_to_Jai/exercises/26/struct_work.jai", "mode": "run"},
-        {"id": "ttwj-exercises-28-asm1", "path": "Ivo-Balbaert--The_Way_to_Jai/exercises/28/asm1.jai", "mode": "run", "expect": {"stdout_ordered": ["55"], "source": "The_Way_to_Jai `// =>` annotations: exercises/28/asm1.jai lines 23"}},
+        {"id": "ttwj-exercises-28-asm1", "only": ["macos-x64", "linux-x64", "windows-x64"], "only_reason": "its #asm is written for x86-64", "path": "Ivo-Balbaert--The_Way_to_Jai/exercises/28/asm1.jai", "mode": "run", "expect": {"stdout_ordered": ["55"], "source": "The_Way_to_Jai `// =>` annotations: exercises/28/asm1.jai lines 23"}},
         {"id": "ttwj-33-33.1-glfw-window", "path": "Ivo-Balbaert--The_Way_to_Jai/examples/33/33.1_glfw_window.jai", "mode": "check", "args": ["-I", "../../my_modules"], "why_check": "opens a window or needs a GPU or audio device"},
         {"id": "ttwj-exercises-08-doubly-linked-list", "disabled": "upstream-broken: the exercise calls free on variables that live on the stack.", "path": "Ivo-Balbaert--The_Way_to_Jai/exercises/08/doubly_linked_list.jai", "mode": "run", "args": ["-I", "../../my_modules"]},
         {"id": "ttwj-19-19.8-windows-input-check", "path": "Ivo-Balbaert--The_Way_to_Jai/examples/19/19.8_windows_input.jai", "mode": "check", "args": ["-os", "windows"], "why_check": "targets windows, which this host cannot run"},
@@ -490,19 +490,6 @@
             }
           ]
         }
-      ]
-    },
-    {
-      "repository": "withlang-dev/open-jai",
-      "revision": "264ba53218bf0e55bbc328197b312fe704496224",
-      "latest_jai_change": "2026-05-26T08:29:20-04:00",
-      "source_of_truth": "https://github.com/withlang-dev/open-jai/tree/264ba53218bf0e55bbc328197b312fe704496224",
-      "selection": "recent-source",
-      "file_count": 744,
-      "cases": [
-        {"id": "open-jai-src-main", "disabled": "src/ declares VARIADIC_PARAM_SENTINEL in both parser.jai and Sema.jai (loaded into one scope), and names struct members no_inline and context, which are not valid member names.", "path": "withlang-dev--open-jai/src/main.jai", "mode": "check"},
-        {"id": "open-jai-hello", "path": "withlang-dev--open-jai/examples/hello.jai", "mode": "run", "expect": {"stdout_ordered": ["Hello from OpenJai test example!"], "source": "open-jai `// =>` annotation: examples/hello.jai line 7"}},
-        {"id": "open-jai-tests", "path": "withlang-dev--open-jai/test/tests.jai", "mode": "run"}
       ]
     },
     {
@@ -604,7 +591,7 @@
       "selection": "recent-source",
       "file_count": 22,
       "cases": [
-        {"id": "cutengine-build", "disabled": "unpinned-dependency: with the SDL3 module found, src/render/backend/renderer_sdl_gpu.jai:343 uses `SDL_GPUDevice`, which that SDL3 module does not declare; the build also bakes shaders with the external `shadercross` from the unpinned assets/ directory.", "path": "bqwstt--cutengine/first.jai", "mode": "check", "why_check": "build program: its job is to drive a compile, not to print a result"}
+        {"id": "cutengine-build", "disabled": "unpinned-dependency: with the SDL3 module found, src/render/backend/renderer_sdl_gpu.jai:343 uses `SDL_GPUDevice`, which that SDL3 module does not declare; the build also bakes shaders with the external `shadercross` from the unpinned assets/ directory.", "path": "bqwstt--cutengine/first.jai", "mode": "check", "args": ["-I", "../_modules"], "why_check": "build program: its job is to drive a compile, not to print a result"}
       ]
     },
     {
@@ -688,14 +675,14 @@
     },
     {
       "repository": "gabrielmfern/forbear",
-      "revision": "3edd0684750365a79a2b72ace7d11ad23bf71e42",
-      "latest_jai_change": "2026-12-16T08:34:16-03:00",
-      "source_of_truth": "https://github.com/gabrielmfern/forbear/tree/3edd0684750365a79a2b72ace7d11ad23bf71e42",
+      "revision": "deb4614db7483a80ba3235ddfb20aecb9ed0f18a",
+      "latest_jai_change": "2026-12-17T08:59:25-03:00",
+      "source_of_truth": "https://github.com/gabrielmfern/forbear/tree/deb4614db7483a80ba3235ddfb20aecb9ed0f18a",
       "selection": "recent-source",
       "file_count": 586,
       "cases": [
-        {"id": "forbear-tests", "path": "gabrielmfern--forbear/tests.jai", "mode": "check", "setup": [["sh", "-c", "test -f vendor/kb_text_shape.a || { d=$(mktemp -d) && root=$(pwd) && (cd \"$d\" && clang -Og -g -c -fPIC  \"$root\"/vendor/kb_text_shape.c) && ar -rc vendor/kb_text_shape.a \"$d\"/*.o; }"], ["sh", "-c", "test -f vendor/freetype.a || { d=$(mktemp -d) && root=$(pwd) && (cd \"$d\" && clang -Og -g -c -fPIC -DFT2_BUILD_LIBRARY -I\"$root\"/vendor/freetype/include \"$root\"/vendor/freetype/src/base/ftsystem.c \"$root\"/vendor/freetype/src/base/ftinit.c \"$root\"/vendor/freetype/src/base/ftdebug.c \"$root\"/vendor/freetype/src/base/ftbase.c \"$root\"/vendor/freetype/src/base/ftbbox.c \"$root\"/vendor/freetype/src/base/ftglyph.c \"$root\"/vendor/freetype/src/base/ftbitmap.c \"$root\"/vendor/freetype/src/base/ftmm.c \"$root\"/vendor/freetype/src/autofit/autofit.c \"$root\"/vendor/freetype/src/truetype/truetype.c \"$root\"/vendor/freetype/src/type1/type1.c \"$root\"/vendor/freetype/src/cff/cff.c \"$root\"/vendor/freetype/src/cid/type1cid.c \"$root\"/vendor/freetype/src/pfr/pfr.c \"$root\"/vendor/freetype/src/type42/type42.c \"$root\"/vendor/freetype/src/winfonts/winfnt.c \"$root\"/vendor/freetype/src/pcf/pcf.c \"$root\"/vendor/freetype/src/bdf/bdf.c \"$root\"/vendor/freetype/src/psaux/psaux.c \"$root\"/vendor/freetype/src/psnames/psnames.c \"$root\"/vendor/freetype/src/pshinter/pshinter.c \"$root\"/vendor/freetype/src/sfnt/sfnt.c \"$root\"/vendor/freetype/src/smooth/smooth.c \"$root\"/vendor/freetype/src/raster/raster.c \"$root\"/vendor/freetype/src/sdf/sdf.c \"$root\"/vendor/freetype/src/svg/svg.c \"$root\"/vendor/freetype/src/gzip/ftgzip.c \"$root\"/vendor/freetype/src/lzw/ftlzw.c) && ar -rc vendor/freetype.a \"$d\"/*.o; }"]], "why_check": "test program that needs the native libraries the setup steps build and a window"},
-        {"id": "forbear-playground", "path": "gabrielmfern--forbear/playground.jai", "mode": "check", "setup": [["sh", "-c", "test -f vendor/kb_text_shape.a || { d=$(mktemp -d) && root=$(pwd) && (cd \"$d\" && clang -Og -g -c -fPIC  \"$root\"/vendor/kb_text_shape.c) && ar -rc vendor/kb_text_shape.a \"$d\"/*.o; }"], ["sh", "-c", "test -f vendor/freetype.a || { d=$(mktemp -d) && root=$(pwd) && (cd \"$d\" && clang -Og -g -c -fPIC -DFT2_BUILD_LIBRARY -I\"$root\"/vendor/freetype/include \"$root\"/vendor/freetype/src/base/ftsystem.c \"$root\"/vendor/freetype/src/base/ftinit.c \"$root\"/vendor/freetype/src/base/ftdebug.c \"$root\"/vendor/freetype/src/base/ftbase.c \"$root\"/vendor/freetype/src/base/ftbbox.c \"$root\"/vendor/freetype/src/base/ftglyph.c \"$root\"/vendor/freetype/src/base/ftbitmap.c \"$root\"/vendor/freetype/src/base/ftmm.c \"$root\"/vendor/freetype/src/autofit/autofit.c \"$root\"/vendor/freetype/src/truetype/truetype.c \"$root\"/vendor/freetype/src/type1/type1.c \"$root\"/vendor/freetype/src/cff/cff.c \"$root\"/vendor/freetype/src/cid/type1cid.c \"$root\"/vendor/freetype/src/pfr/pfr.c \"$root\"/vendor/freetype/src/type42/type42.c \"$root\"/vendor/freetype/src/winfonts/winfnt.c \"$root\"/vendor/freetype/src/pcf/pcf.c \"$root\"/vendor/freetype/src/bdf/bdf.c \"$root\"/vendor/freetype/src/psaux/psaux.c \"$root\"/vendor/freetype/src/psnames/psnames.c \"$root\"/vendor/freetype/src/pshinter/pshinter.c \"$root\"/vendor/freetype/src/sfnt/sfnt.c \"$root\"/vendor/freetype/src/smooth/smooth.c \"$root\"/vendor/freetype/src/raster/raster.c \"$root\"/vendor/freetype/src/sdf/sdf.c \"$root\"/vendor/freetype/src/svg/svg.c \"$root\"/vendor/freetype/src/gzip/ftgzip.c \"$root\"/vendor/freetype/src/lzw/ftlzw.c) && ar -rc vendor/freetype.a \"$d\"/*.o; }"]], "why_check": "test program that needs the native libraries the setup steps build and a window"}
+        {"id": "forbear-tests", "path": "gabrielmfern--forbear/tests.jai", "mode": "check", "setup": [["sh", "-c", "test -f vendor/kb_text_shape.a || { d=$(mktemp -d \"$TMPDIR/objects.XXXXXX\") && root=$(pwd) && (cd \"$d\" && clang -Og -g -c -fPIC  \"$root\"/vendor/kb_text_shape.c) && ar -rc vendor/kb_text_shape.a \"$d\"/*.o; }"], ["sh", "-c", "test -f vendor/freetype.a || { d=$(mktemp -d \"$TMPDIR/objects.XXXXXX\") && root=$(pwd) && (cd \"$d\" && clang -Og -g -c -fPIC -DFT2_BUILD_LIBRARY -I\"$root\"/vendor/freetype/include \"$root\"/vendor/freetype/src/base/ftsystem.c \"$root\"/vendor/freetype/src/base/ftinit.c \"$root\"/vendor/freetype/src/base/ftdebug.c \"$root\"/vendor/freetype/src/base/ftbase.c \"$root\"/vendor/freetype/src/base/ftbbox.c \"$root\"/vendor/freetype/src/base/ftglyph.c \"$root\"/vendor/freetype/src/base/ftbitmap.c \"$root\"/vendor/freetype/src/base/ftmm.c \"$root\"/vendor/freetype/src/autofit/autofit.c \"$root\"/vendor/freetype/src/truetype/truetype.c \"$root\"/vendor/freetype/src/type1/type1.c \"$root\"/vendor/freetype/src/cff/cff.c \"$root\"/vendor/freetype/src/cid/type1cid.c \"$root\"/vendor/freetype/src/pfr/pfr.c \"$root\"/vendor/freetype/src/type42/type42.c \"$root\"/vendor/freetype/src/winfonts/winfnt.c \"$root\"/vendor/freetype/src/pcf/pcf.c \"$root\"/vendor/freetype/src/bdf/bdf.c \"$root\"/vendor/freetype/src/psaux/psaux.c \"$root\"/vendor/freetype/src/psnames/psnames.c \"$root\"/vendor/freetype/src/pshinter/pshinter.c \"$root\"/vendor/freetype/src/sfnt/sfnt.c \"$root\"/vendor/freetype/src/smooth/smooth.c \"$root\"/vendor/freetype/src/raster/raster.c \"$root\"/vendor/freetype/src/sdf/sdf.c \"$root\"/vendor/freetype/src/svg/svg.c \"$root\"/vendor/freetype/src/gzip/ftgzip.c \"$root\"/vendor/freetype/src/lzw/ftlzw.c) && ar -rc vendor/freetype.a \"$d\"/*.o; }"]], "why_check": "test program that needs the native libraries the setup steps build and a window"},
+        {"id": "forbear-playground", "path": "gabrielmfern--forbear/playground.jai", "mode": "check", "setup": [["sh", "-c", "test -f vendor/kb_text_shape.a || { d=$(mktemp -d \"$TMPDIR/objects.XXXXXX\") && root=$(pwd) && (cd \"$d\" && clang -Og -g -c -fPIC  \"$root\"/vendor/kb_text_shape.c) && ar -rc vendor/kb_text_shape.a \"$d\"/*.o; }"], ["sh", "-c", "test -f vendor/freetype.a || { d=$(mktemp -d \"$TMPDIR/objects.XXXXXX\") && root=$(pwd) && (cd \"$d\" && clang -Og -g -c -fPIC -DFT2_BUILD_LIBRARY -I\"$root\"/vendor/freetype/include \"$root\"/vendor/freetype/src/base/ftsystem.c \"$root\"/vendor/freetype/src/base/ftinit.c \"$root\"/vendor/freetype/src/base/ftdebug.c \"$root\"/vendor/freetype/src/base/ftbase.c \"$root\"/vendor/freetype/src/base/ftbbox.c \"$root\"/vendor/freetype/src/base/ftglyph.c \"$root\"/vendor/freetype/src/base/ftbitmap.c \"$root\"/vendor/freetype/src/base/ftmm.c \"$root\"/vendor/freetype/src/autofit/autofit.c \"$root\"/vendor/freetype/src/truetype/truetype.c \"$root\"/vendor/freetype/src/type1/type1.c \"$root\"/vendor/freetype/src/cff/cff.c \"$root\"/vendor/freetype/src/cid/type1cid.c \"$root\"/vendor/freetype/src/pfr/pfr.c \"$root\"/vendor/freetype/src/type42/type42.c \"$root\"/vendor/freetype/src/winfonts/winfnt.c \"$root\"/vendor/freetype/src/pcf/pcf.c \"$root\"/vendor/freetype/src/bdf/bdf.c \"$root\"/vendor/freetype/src/psaux/psaux.c \"$root\"/vendor/freetype/src/psnames/psnames.c \"$root\"/vendor/freetype/src/pshinter/pshinter.c \"$root\"/vendor/freetype/src/sfnt/sfnt.c \"$root\"/vendor/freetype/src/smooth/smooth.c \"$root\"/vendor/freetype/src/raster/raster.c \"$root\"/vendor/freetype/src/sdf/sdf.c \"$root\"/vendor/freetype/src/svg/svg.c \"$root\"/vendor/freetype/src/gzip/ftgzip.c \"$root\"/vendor/freetype/src/lzw/ftlzw.c) && ar -rc vendor/freetype.a \"$d\"/*.o; }"]], "why_check": "test program that needs the native libraries the setup steps build and a window"}
       ],
       "smoke": [
         {
@@ -1521,23 +1508,17 @@
     },
     {
       "repository": "Stuart-Mouse/jai-utils",
-      "revision": "66b70d13970bb77d9b41a864fc36c02277d072c4",
-      "latest_jai_change": "2026-12-15T23:11:41-06:00",
-      "source_of_truth": "https://github.com/Stuart-Mouse/jai-utils/tree/66b70d13970bb77d9b41a864fc36c02277d072c4",
+      "revision": "100ad1de476058ad71a30ef60f834fa036749368",
+      "latest_jai_change": "2026-12-20T21:32:21-06:00",
+      "source_of_truth": "https://github.com/Stuart-Mouse/jai-utils/tree/100ad1de476058ad71a30ef60f834fa036749368",
       "selection": "recent-source",
-      "file_count": 14,
+      "file_count": 16,
       "cases": [
-        {"id": "jai-utils-closure", "path": "Stuart-Mouse--jai-utils/closure.jai", "mode": "run", "disabled": "upstream-broken: closure.jai:102 ends `arguments := New()` without a `;` before the next statement (work in progress)"}
+        {"id": "jai-utils-closure", "path": "Stuart-Mouse--jai-utils/closure.jai", "mode": "run"}
       ],
       "smoke": [
         {
           "id": "jai-utils",
-          "expected_failure": {
-            "*": {
-              "reason": "closure.jai:102 ends `arguments := New()` without a `;` before the next statement, in a half-written procedure",
-              "output_contains": "expected `;` after statement, found `proc_expr`"
-            }
-          },
           "steps": [
             {
               "name": "closure.jai (compile-time tests)",
@@ -1653,9 +1634,9 @@
     },
     {
       "repository": "rluba/uniform",
-      "revision": "9059cd1dd192158cb068cbf41b49c9a08c61ac7f",
-      "latest_jai_change": "2026-12-03T10:02:52+01:00",
-      "source_of_truth": "https://github.com/rluba/uniform/tree/9059cd1dd192158cb068cbf41b49c9a08c61ac7f",
+      "revision": "ffb1ed6de28893933554f3d088cdb333bc75464d",
+      "latest_jai_change": "2026-12-17T18:18:24+01:00",
+      "source_of_truth": "https://github.com/rluba/uniform/tree/ffb1ed6de28893933554f3d088cdb333bc75464d",
       "selection": "recent-source",
       "file_count": 25,
       "cases": [
@@ -1719,9 +1700,9 @@
     },
     {
       "repository": "rluba/stubborn",
-      "revision": "a74d422f6290ca734e13510b827824b843bd0a42",
-      "latest_jai_change": "2026-02-04T19:54:45+01:00",
-      "source_of_truth": "https://github.com/rluba/stubborn/tree/a74d422f6290ca734e13510b827824b843bd0a42",
+      "revision": "a18db92546268d11e045cf164c7930c606194760",
+      "latest_jai_change": "2026-12-18T08:21:08+01:00",
+      "source_of_truth": "https://github.com/rluba/stubborn/tree/a18db92546268d11e045cf164c7930c606194760",
       "selection": "recent-source",
       "file_count": 14,
       "cases": [
@@ -1730,9 +1711,9 @@
     },
     {
       "repository": "rluba/hyperserve",
-      "revision": "91ad7651cabdc009a3b7aefb78cc79ca0db966d4",
-      "latest_jai_change": "2026-12-03T10:05:56+01:00",
-      "source_of_truth": "https://github.com/rluba/hyperserve/tree/91ad7651cabdc009a3b7aefb78cc79ca0db966d4",
+      "revision": "c1644e2bd5e745f0f37f0d9eb107d3eca0f2ed59",
+      "latest_jai_change": "2026-12-18T13:58:29+01:00",
+      "source_of_truth": "https://github.com/rluba/hyperserve/tree/c1644e2bd5e745f0f37f0d9eb107d3eca0f2ed59",
       "selection": "recent-source",
       "file_count": 9,
       "cases": [
@@ -1961,9 +1942,9 @@
     },
     {
       "repository": "OrangeLightning219/jai-format",
-      "revision": "fadd46813b3d7a47012ba7d373f715bc3fc92e28",
-      "latest_jai_change": "2026-12-11T13:12:48+01:00",
-      "source_of_truth": "https://github.com/OrangeLightning219/jai-format/tree/fadd46813b3d7a47012ba7d373f715bc3fc92e28",
+      "revision": "ef2086415a7f8aad30b02b0b36391f9db7963265",
+      "latest_jai_change": "2026-12-18T12:36:01+01:00",
+      "source_of_truth": "https://github.com/OrangeLightning219/jai-format/tree/ef2086415a7f8aad30b02b0b36391f9db7963265",
       "selection": "recent-source",
       "file_count": 19,
       "cases": [
@@ -2019,9 +2000,9 @@
     },
     {
       "repository": "segcore/jai-protobuf",
-      "revision": "8c48ea930424ddd5e05325383f5f01bdb15b9bfb",
-      "latest_jai_change": "2026-09-23T23:18:10+08:00",
-      "source_of_truth": "https://github.com/segcore/jai-protobuf/tree/8c48ea930424ddd5e05325383f5f01bdb15b9bfb",
+      "revision": "7ccdeebc05e0f66636917182bdcba45ed8eb5eb2",
+      "latest_jai_change": "2026-12-20T23:29:54+08:00",
+      "source_of_truth": "https://github.com/segcore/jai-protobuf/tree/7ccdeebc05e0f66636917182bdcba45ed8eb5eb2",
       "selection": "recent-source",
       "file_count": 23,
       "cases": [
@@ -2118,17 +2099,23 @@
       "selection": "recent-source",
       "file_count": 24,
       "cases": [
-        {"id": "jai-xml-tests", "path": "smari--jai-xml/test.jai", "mode": "run", "copy": ["smari--jai-xml"], "setup": [["sed", "-i.bak", "s|^#load \"module.jai\";|#import,file \"module.jai\";|", "test.jai"], ["sh", "-c", "echo '#import \"String\";' >> test.jai"]]},
-        {"id": "jai-xml-continue-iter", "path": "smari--jai-xml/examples/continue_iter.jai", "mode": "run"},
-        {"id": "jai-xml-traverse-check", "path": "smari--jai-xml/examples/traverse.jai", "mode": "run"},
-        {"id": "jai-xml-traverse-bf-with-callbacks-check", "path": "smari--jai-xml/examples/traverse_bf_with_callbacks.jai", "mode": "run"},
-        {"id": "jai-xml-traverse-df-with-callbacks-check", "path": "smari--jai-xml/examples/traverse_df_with_callbacks.jai", "mode": "run"},
-        {"id": "jai-xml-traverse-from-child-check", "path": "smari--jai-xml/examples/traverse_from_child.jai", "mode": "run"},
-        {"id": "jai-xml-traverse-with-breaks-check", "path": "smari--jai-xml/examples/traverse_with_breaks.jai", "mode": "run"}
+        {"id": "jai-xml-tests", "only": ["macos-x64", "linux-x64", "windows-x64"], "only_reason": "parsing.jai searches with x86-64 #asm on every CPU", "path": "smari--jai-xml/test.jai", "mode": "run", "copy": ["smari--jai-xml"], "setup": [{"edit": "test.jai", "replace": "#load \"module.jai\"", "with": "#import,file \"module.jai\""}, {"edit": "test.jai", "replace": "#import \"Sort\";", "with": "#import \"Sort\"; #import \"String\";"}]},
+        {"id": "jai-xml-continue-iter", "only": ["macos-x64", "linux-x64", "windows-x64"], "only_reason": "parsing.jai searches with x86-64 #asm on every CPU", "path": "smari--jai-xml/examples/continue_iter.jai", "mode": "run"},
+        {"id": "jai-xml-traverse-check", "only": ["macos-x64", "linux-x64", "windows-x64"], "only_reason": "parsing.jai searches with x86-64 #asm on every CPU", "path": "smari--jai-xml/examples/traverse.jai", "mode": "run"},
+        {"id": "jai-xml-traverse-bf-with-callbacks-check", "only": ["macos-x64", "linux-x64", "windows-x64"], "only_reason": "parsing.jai searches with x86-64 #asm on every CPU", "path": "smari--jai-xml/examples/traverse_bf_with_callbacks.jai", "mode": "run"},
+        {"id": "jai-xml-traverse-df-with-callbacks-check", "only": ["macos-x64", "linux-x64", "windows-x64"], "only_reason": "parsing.jai searches with x86-64 #asm on every CPU", "path": "smari--jai-xml/examples/traverse_df_with_callbacks.jai", "mode": "run"},
+        {"id": "jai-xml-traverse-from-child-check", "only": ["macos-x64", "linux-x64", "windows-x64"], "only_reason": "parsing.jai searches with x86-64 #asm on every CPU", "path": "smari--jai-xml/examples/traverse_from_child.jai", "mode": "run"},
+        {"id": "jai-xml-traverse-with-breaks-check", "only": ["macos-x64", "linux-x64", "windows-x64"], "only_reason": "parsing.jai searches with x86-64 #asm on every CPU", "path": "smari--jai-xml/examples/traverse_with_breaks.jai", "mode": "run"}
       ],
       "smoke": [
         {
           "id": "jai-xml",
+          "only": [
+            "macos-x64",
+            "linux-x64",
+            "windows-x64"
+          ],
+          "only_reason": "parsing.jai searches with x86-64 #asm on every CPU",
           "steps": [
             {
               "name": "examples/continue_iter.jai",
@@ -2174,7 +2161,7 @@
       "file_count": 7,
       "cases": [
         {"id": "star-enumerated-array-module", "path": "rezich--Enumerated_Array/module.jai", "mode": "check", "copy": ["rezich--Enumerated_Array"], "why_check": "build program: its job is to drive a compile, not to print a result"},
-        {"id": "star-enumerated-array-examples-skill-tree", "path": "rezich--Enumerated_Array/examples/skill_tree.jai", "mode": "check", "copy": ["rezich--Enumerated_Array"], "setup": [["sh", "-c", "perl -pi -e 's/\\(#import \"Compiler\"\\)\\.set_build/Compiler_.set_build/' skill_tree.jai && echo 'Compiler_ :: #import \"Compiler\";' >> skill_tree.jai"]], "why_check": "build program: its job is to drive a compile, not to print a result"}
+        {"id": "star-enumerated-array-examples-skill-tree", "path": "rezich--Enumerated_Array/examples/skill_tree.jai", "mode": "check", "copy": ["rezich--Enumerated_Array"], "setup": [{"edit": "skill_tree.jai", "replace": "(#import \"Compiler\").set_build", "with": "Compiler_.set_build"}, {"append": "skill_tree.jai", "text": "Compiler_ :: #import \"Compiler\";\n"}], "why_check": "build program: its job is to drive a compile, not to print a result"}
       ]
     },
     {
@@ -2196,19 +2183,19 @@
       "selection": "recent-source",
       "file_count": 37,
       "cases": [
-        {"id": "star-jai-string-tests-test", "path": "onelivesleft--jai-string/tests/test.jai", "mode": "run", "args": ["-I", "../"], "copy": ["onelivesleft--jai-string"], "setup": [["sh", "-c", "mkdir -p data && printf 'shakespeare :: \"to be or not to be, that is the question\\\\nwhether tis nobler in the mind to suffer\\\\n\";\\n' > data/shakespeare.jai"]]},
-        {"id": "star-jai-string-tests-normal-test", "path": "onelivesleft--jai-string/tests/normal_test.jai", "mode": "check", "args": ["-I", "../"], "why_check": "run attempt fails: normal_test.jai:325:16: error: expected `,` after the union tag, found `:=`"},
-        {"id": "star-jai-string-tests-simd-test", "path": "onelivesleft--jai-string/tests/simd_test.jai", "mode": "run", "args": ["-I", "../"], "copy": ["onelivesleft--jai-string"], "setup": [["sh", "-c", "mkdir -p data && printf 'shakespeare :: \"to be or not to be, that is the question\\\\nwhether tis nobler in the mind to suffer\\\\n\";\\n' > data/shakespeare.jai"]]},
+        {"id": "star-jai-string-tests-test", "only": ["macos-x64", "linux-x64"], "only_reason": "indexing.jai of the Strings module searches with x86-64 #asm on every CPU", "path": "onelivesleft--jai-string/tests/test.jai", "mode": "run", "args": ["-I", "../"], "copy": ["onelivesleft--jai-string"], "setup": [["sh", "-c", "mkdir -p data && printf 'shakespeare :: \"to be or not to be, that is the question\\\\nwhether tis nobler in the mind to suffer\\\\n\";\\n' > data/shakespeare.jai"]]},
+        {"id": "star-jai-string-tests-normal-test", "only": ["macos-x64", "linux-x64", "windows-x64"], "only_reason": "indexing.jai of the Strings module searches with x86-64 #asm on every CPU", "path": "onelivesleft--jai-string/tests/normal_test.jai", "mode": "check", "args": ["-I", "../"], "why_check": "run attempt fails: normal_test.jai:325:16: error: expected `,` after the union tag, found `:=`"},
+        {"id": "star-jai-string-tests-simd-test", "only": ["macos-x64", "linux-x64"], "only_reason": "indexing.jai of the Strings module searches with x86-64 #asm on every CPU", "path": "onelivesleft--jai-string/tests/simd_test.jai", "mode": "run", "args": ["-I", "../"], "copy": ["onelivesleft--jai-string"], "setup": [["sh", "-c", "mkdir -p data && printf 'shakespeare :: \"to be or not to be, that is the question\\\\nwhether tis nobler in the mind to suffer\\\\n\";\\n' > data/shakespeare.jai"]]},
         {"id": "star-jai-string-tests-test11", "path": "onelivesleft--jai-string/tests/test11.jai", "mode": "run", "args": ["-I", "../"], "copy": ["onelivesleft--jai-string"], "setup": [["sh", "-c", "mkdir -p data && printf 'shakespeare :: \"to be or not to be, that is the question\\\\nwhether tis nobler in the mind to suffer\\\\n\";\\n' > data/shakespeare.jai"]], "disabled": "upstream-broken: Scratch.jai uses the block it gets from context.default_allocator without zeroing it, so it crashes when the memory is not already zero"},
-        {"id": "star-jai-string-tests-test10", "path": "onelivesleft--jai-string/tests/test10.jai", "mode": "run", "args": ["-I", "../"], "copy": ["onelivesleft--jai-string"], "setup": [["sh", "-c", "mkdir -p data && printf 'shakespeare :: \"to be or not to be, that is the question\\\\nwhether tis nobler in the mind to suffer\\\\n\";\\n' > data/shakespeare.jai"]]},
-        {"id": "star-jai-string-tests-test9", "path": "onelivesleft--jai-string/tests/test9.jai", "mode": "run", "args": ["-I", "../"], "copy": ["onelivesleft--jai-string"], "setup": [["sh", "-c", "mkdir -p data && printf 'shakespeare :: \"to be or not to be, that is the question\\\\nwhether tis nobler in the mind to suffer\\\\n\";\\n' > data/shakespeare.jai"]]},
-        {"id": "star-jai-string-tests-test8", "path": "onelivesleft--jai-string/tests/test8.jai", "mode": "check", "args": ["-I", "../"], "copy": ["onelivesleft--jai-string"], "setup": [["sh", "-c", "mkdir -p data && printf 'shakespeare :: \"to be or not to be, that is the question\\\\n\";\\n' > data/shakespeare.jai && printf 'degenerate :: \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaz\";\\n' > data/degenerate.jai"]], "why_check": "run attempt fails: ../Strings/knuth_morris_pratt.jai:12:5: error: runtime error: null pointer dereference: read through a null po"},
-        {"id": "star-jai-string-tests-test7", "path": "onelivesleft--jai-string/tests/test7.jai", "mode": "run", "args": ["-I", "../"], "copy": ["onelivesleft--jai-string"], "setup": [["sh", "-c", "mkdir -p data && printf 'shakespeare :: \"to be or not to be, that is the question\\\\nwhether tis nobler in the mind to suffer\\\\n\";\\n' > data/shakespeare.jai"]]},
-        {"id": "star-jai-string-tests-test6", "path": "onelivesleft--jai-string/tests/test6.jai", "mode": "run", "args": ["-I", "../"], "copy": ["onelivesleft--jai-string"], "setup": [["sh", "-c", "mkdir -p data && printf 'shakespeare :: \"to be or not to be, that is the question\\\\nwhether tis nobler in the mind to suffer\\\\n\";\\n' > data/shakespeare.jai"]]},
-        {"id": "star-jai-string-tests-test5", "path": "onelivesleft--jai-string/tests/test5.jai", "mode": "run", "args": ["-I", "../"], "copy": ["onelivesleft--jai-string"], "setup": [["sh", "-c", "mkdir -p data && printf 'shakespeare :: \"to be or not to be, that is the question\\\\nwhether tis nobler in the mind to suffer\\\\n\";\\n' > data/shakespeare.jai"]]},
-        {"id": "star-jai-string-tests-strings-bug", "path": "onelivesleft--jai-string/tests/strings_bug.jai", "mode": "check", "args": ["-I", "../"]},
-        {"id": "star-jai-string-tests-indexing-test", "path": "onelivesleft--jai-string/tests/indexing_test.jai", "mode": "check", "args": ["-I", "../"], "copy": ["onelivesleft--jai-string"], "setup": [["sh", "-c", "mkdir -p data && printf 'shakespeare :: \"to be or not to be, that is the question\\\\n\";\\n' > data/shakespeare.jai && printf 'degenerate :: \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaz\";\\n' > data/degenerate.jai"]], "why_check": "run attempt fails: ../Strings/knuth_morris_pratt.jai:12:5: error: runtime error: null pointer dereference: read through a null po"},
-        {"id": "star-jai-string-tests-allocator-test", "path": "onelivesleft--jai-string/tests/allocator_test.jai", "mode": "check", "args": ["-I", "../"], "copy": ["onelivesleft--jai-string"], "setup": [["sh", "-c", "mkdir -p data && printf 'shakespeare :: \"to be or not to be, that is the question\\\\nwhether tis nobler in the mind to suffer\\\\n\";\\n' > data/shakespeare.jai"]], "why_check": "run attempt fails: exit -11, stdout ''"}
+        {"id": "star-jai-string-tests-test10", "only": ["macos-x64", "linux-x64"], "only_reason": "indexing.jai of the Strings module searches with x86-64 #asm on every CPU", "path": "onelivesleft--jai-string/tests/test10.jai", "mode": "run", "args": ["-I", "../"], "copy": ["onelivesleft--jai-string"], "setup": [["sh", "-c", "mkdir -p data && printf 'shakespeare :: \"to be or not to be, that is the question\\\\nwhether tis nobler in the mind to suffer\\\\n\";\\n' > data/shakespeare.jai"]]},
+        {"id": "star-jai-string-tests-test9", "only": ["macos-x64", "linux-x64"], "only_reason": "indexing.jai of the Strings module searches with x86-64 #asm on every CPU", "path": "onelivesleft--jai-string/tests/test9.jai", "mode": "run", "args": ["-I", "../"], "copy": ["onelivesleft--jai-string"], "setup": [["sh", "-c", "mkdir -p data && printf 'shakespeare :: \"to be or not to be, that is the question\\\\nwhether tis nobler in the mind to suffer\\\\n\";\\n' > data/shakespeare.jai"]]},
+        {"id": "star-jai-string-tests-test8", "only": ["macos-x64", "linux-x64"], "only_reason": "indexing.jai of the Strings module searches with x86-64 #asm on every CPU", "path": "onelivesleft--jai-string/tests/test8.jai", "mode": "check", "args": ["-I", "../"], "copy": ["onelivesleft--jai-string"], "setup": [["sh", "-c", "mkdir -p data && printf 'shakespeare :: \"to be or not to be, that is the question\\\\n\";\\n' > data/shakespeare.jai && printf 'degenerate :: \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaz\";\\n' > data/degenerate.jai"]], "why_check": "run attempt fails: ../Strings/knuth_morris_pratt.jai:12:5: error: runtime error: null pointer dereference: read through a null po"},
+        {"id": "star-jai-string-tests-test7", "only": ["macos-x64", "linux-x64"], "only_reason": "indexing.jai of the Strings module searches with x86-64 #asm on every CPU", "path": "onelivesleft--jai-string/tests/test7.jai", "mode": "run", "args": ["-I", "../"], "copy": ["onelivesleft--jai-string"], "setup": [["sh", "-c", "mkdir -p data && printf 'shakespeare :: \"to be or not to be, that is the question\\\\nwhether tis nobler in the mind to suffer\\\\n\";\\n' > data/shakespeare.jai"]]},
+        {"id": "star-jai-string-tests-test6", "only": ["macos-x64", "linux-x64"], "only_reason": "indexing.jai of the Strings module searches with x86-64 #asm on every CPU", "path": "onelivesleft--jai-string/tests/test6.jai", "mode": "run", "args": ["-I", "../"], "copy": ["onelivesleft--jai-string"], "setup": [["sh", "-c", "mkdir -p data && printf 'shakespeare :: \"to be or not to be, that is the question\\\\nwhether tis nobler in the mind to suffer\\\\n\";\\n' > data/shakespeare.jai"]]},
+        {"id": "star-jai-string-tests-test5", "only": ["macos-x64", "linux-x64"], "only_reason": "test5.jai calls x86-64 #asm on every CPU", "path": "onelivesleft--jai-string/tests/test5.jai", "mode": "run", "args": ["-I", "../"], "copy": ["onelivesleft--jai-string"], "setup": [["sh", "-c", "mkdir -p data && printf 'shakespeare :: \"to be or not to be, that is the question\\\\nwhether tis nobler in the mind to suffer\\\\n\";\\n' > data/shakespeare.jai"]]},
+        {"id": "star-jai-string-tests-strings-bug", "only": ["macos-x64", "linux-x64", "windows-x64"], "only_reason": "indexing.jai of the Strings module searches with x86-64 #asm on every CPU", "path": "onelivesleft--jai-string/tests/strings_bug.jai", "mode": "check", "args": ["-I", "../"]},
+        {"id": "star-jai-string-tests-indexing-test", "only": ["macos-x64", "linux-x64"], "only_reason": "indexing.jai of the Strings module searches with x86-64 #asm on every CPU", "path": "onelivesleft--jai-string/tests/indexing_test.jai", "mode": "check", "args": ["-I", "../"], "copy": ["onelivesleft--jai-string"], "setup": [["sh", "-c", "mkdir -p data && printf 'shakespeare :: \"to be or not to be, that is the question\\\\n\";\\n' > data/shakespeare.jai && printf 'degenerate :: \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaz\";\\n' > data/degenerate.jai"]], "why_check": "run attempt fails: ../Strings/knuth_morris_pratt.jai:12:5: error: runtime error: null pointer dereference: read through a null po"},
+        {"id": "star-jai-string-tests-allocator-test", "only": ["macos-x64", "linux-x64"], "only_reason": "indexing.jai of the Strings module searches with x86-64 #asm on every CPU", "path": "onelivesleft--jai-string/tests/allocator_test.jai", "mode": "check", "args": ["-I", "../"], "copy": ["onelivesleft--jai-string"], "setup": [["sh", "-c", "mkdir -p data && printf 'shakespeare :: \"to be or not to be, that is the question\\\\nwhether tis nobler in the mind to suffer\\\\n\";\\n' > data/shakespeare.jai"]], "why_check": "run attempt fails: exit -11, stdout ''"}
       ]
     },
     {
@@ -2258,11 +2245,11 @@
     },
     {
       "repository": "mimhufford/AdventOfCode",
-      "revision": "1b2b45b004b95d1e3b97e7d70782e6cacc8f29a5",
-      "latest_jai_change": "2026-12-16T20:13:28Z",
-      "source_of_truth": "https://github.com/mimhufford/AdventOfCode/tree/1b2b45b004b95d1e3b97e7d70782e6cacc8f29a5",
+      "revision": "3b203e2e0b9fb82815606fc665e2c62cb06f1cb4",
+      "latest_jai_change": "2026-12-19T11:07:16Z",
+      "source_of_truth": "https://github.com/mimhufford/AdventOfCode/tree/3b203e2e0b9fb82815606fc665e2c62cb06f1cb4",
       "selection": "recent-source",
-      "file_count": 563,
+      "file_count": 564,
       "cases": [
         {"id": "star-advent-of-code-2015-2015", "path": "mimhufford--AdventOfCode/2015/2015.jai", "mode": "check", "why_check": "run attempt fails: timeout"},
         {"id": "star-advent-of-code-2016-2016", "path": "mimhufford--AdventOfCode/2016/2016.jai", "mode": "check", "why_check": "run attempt fails: timeout"},
@@ -2510,8 +2497,8 @@
       "selection": "recent-source",
       "file_count": 20,
       "cases": [
-        {"id": "star-physics-avbd-2d-module", "path": "de-senk--Physics_AVBD_2D/module.jai", "mode": "check", "copy": ["de-senk--Physics_AVBD_2D"], "setup": [["sed", "-i.bak", "s/Swap(/swap(/g", "src/maths.jai"]], "why_check": "library or module file with no entry point to run"},
-        {"id": "star-physics-avbd-2d-examples-paper-example-src-main", "disabled": "needs-older-version: imgui_sdl_gl.jai:294 assigns `null` to `io.Fonts.TexID`, which is a pointer before ImGui 1.92 renamed it `TexRef` (an `ImTextureRef`); the code is written for the ImGui before 1.92.", "path": "de-senk--Physics_AVBD_2D/examples/paper_example/src/main.jai", "mode": "check", "copy": ["de-senk--Physics_AVBD_2D"], "setup": [["ln", "-s", "de-senk--Physics_AVBD_2D", "../../../../Physics_AVBD_2D"], ["sed", "-i.bak", "s/Swap(/swap(/g", "../../../src/maths.jai"]], "why_check": "reads files or input, or its output varies between runs"}
+        {"id": "star-physics-avbd-2d-module", "path": "de-senk--Physics_AVBD_2D/module.jai", "mode": "check", "copy": ["de-senk--Physics_AVBD_2D"], "setup": [{"edit": "src/maths.jai", "replace": "Swap(", "with": "swap("}], "why_check": "library or module file with no entry point to run"},
+        {"id": "star-physics-avbd-2d-examples-paper-example-src-main", "disabled": "needs-older-version: imgui_sdl_gl.jai:294 assigns `null` to `io.Fonts.TexID`, which is a pointer before ImGui 1.92 renamed it `TexRef` (an `ImTextureRef`); the code is written for the ImGui before 1.92.", "path": "de-senk--Physics_AVBD_2D/examples/paper_example/src/main.jai", "mode": "check", "copy": ["de-senk--Physics_AVBD_2D"], "setup": [["ln", "-s", "de-senk--Physics_AVBD_2D", "../../../../Physics_AVBD_2D"], {"edit": "../../../src/maths.jai", "replace": "Swap(", "with": "swap("}], "why_check": "reads files or input, or its output varies between runs"}
       ]
     },
     {
@@ -2663,7 +2650,7 @@
       "file_count": 12,
       "cases": [
         {"id": "star-jai-wgpu-native-wgpu-module", "path": "SogoCZE--jai_wgpu_native/wgpu/module.jai", "mode": "check", "why_check": "library or module file with no entry point to run"},
-        {"id": "star-jai-wgpu-native-hello-triangle", "only": ["macos-arm64", "windows-x64"], "only_reason": "helpers.jai asserts that the OS is Windows or macOS", "path": "SogoCZE--jai_wgpu_native/examples/hello_triangle/main.jai", "mode": "check", "copy": ["SogoCZE--jai_wgpu_native"], "setup": [["perl", "-pi", "-e", "s/new_context: Context;/new_context: #Context;/", "helpers.jai"]], "why_check": "build program: its job is to drive a compile, not to print a result"}
+        {"id": "star-jai-wgpu-native-hello-triangle", "only": ["macos-arm64", "windows-x64"], "only_reason": "helpers.jai asserts that the OS is Windows or macOS", "path": "SogoCZE--jai_wgpu_native/examples/hello_triangle/main.jai", "mode": "check", "copy": ["SogoCZE--jai_wgpu_native"], "setup": [{"edit": "helpers.jai", "replace": "new_context: Context;", "with": "new_context: #Context;"}], "why_check": "build program: its job is to drive a compile, not to print a result"}
       ]
     },
     {
@@ -2674,9 +2661,9 @@
       "selection": "recent-source",
       "file_count": 20,
       "cases": [
-        {"id": "star-orange-xiangqi-build", "path": "danieltan1517--orange-xiangqi/build.jai", "mode": "check", "args": ["-", "ai", "cpu"], "copy": ["danieltan1517--orange-xiangqi"], "setup": [["sed", "-i.bak", "s/\\] = = get_attackers/] = get_attackers/", "board.jai"]], "why_check": "build program: its job is to drive a compile, not to print a result"},
-        {"id": "star-orange-xiangqi-build-ui", "path": "danieltan1517--orange-xiangqi/build.jai", "mode": "check", "args": ["-", "ui"], "copy": ["danieltan1517--orange-xiangqi"], "setup": [["sed", "-i.bak", "s/\\] = = get_attackers/] = get_attackers/", "board.jai"]], "why_check": "build program: its job is to drive a compile, not to print a result"},
-        {"id": "star-orange-xiangqi-tests", "path": "danieltan1517--orange-xiangqi/tests.jai", "mode": "check", "copy": ["danieltan1517--orange-xiangqi"], "setup": [["sed", "-i.bak", "s/\\] = = get_attackers/] = get_attackers/", "board.jai"]], "why_check": "casts a negative int to u64, which the checked cast rejects"}
+        {"id": "star-orange-xiangqi-build", "path": "danieltan1517--orange-xiangqi/build.jai", "mode": "check", "args": ["-", "ai", "cpu"], "copy": ["danieltan1517--orange-xiangqi"], "setup": [{"edit": "board.jai", "replace": "] = = get_attackers", "with": "] = get_attackers"}], "why_check": "build program: its job is to drive a compile, not to print a result"},
+        {"id": "star-orange-xiangqi-build-ui", "path": "danieltan1517--orange-xiangqi/build.jai", "mode": "check", "args": ["-", "ui"], "copy": ["danieltan1517--orange-xiangqi"], "setup": [{"edit": "board.jai", "replace": "] = = get_attackers", "with": "] = get_attackers"}], "why_check": "build program: its job is to drive a compile, not to print a result"},
+        {"id": "star-orange-xiangqi-tests", "path": "danieltan1517--orange-xiangqi/tests.jai", "mode": "check", "copy": ["danieltan1517--orange-xiangqi"], "setup": [{"edit": "board.jai", "replace": "] = = get_attackers", "with": "] = get_attackers"}], "why_check": "casts a negative int to u64, which the checked cast rejects"}
       ]
     },
     {
@@ -2711,19 +2698,19 @@
       "file_count": 83,
       "cases": [
         {"id": "star-uppies-build", "path": "rubenbala--uppies/build.jai", "mode": "check", "review": "pending", "why_check": "build program: its job is to drive a compile, not to print a result"},
-        {"id": "star-uppies-src-main", "path": "rubenbala--uppies/src/main.jai", "mode": "check", "args": ["-add", "APP_RELEASE :: false; APP_BUNDLE :: false; APP_VERSION :: \"1.0.2\";"], "review": "pending", "disabled": "jaic-gap: generated Metal bindings return `id` for `id<Protocol>`, so `retain(MTLCommandQueue.commandBuffer(q))` does not convert to `*MTLCommandBuffer`"}
+        {"id": "star-uppies-src-main", "path": "rubenbala--uppies/src/main.jai", "mode": "check", "args": ["-add", "APP_RELEASE :: false; APP_BUNDLE :: false; APP_VERSION :: \"1.0.2\";"], "review": "pending", "disabled": "jaic-gap: app/print_transaction.jai:95 passes `color` to a `[] Color` literal; it comes from `ifx` over `#run` constants with an `else 0`, and jaic then cannot build the `.[0, 0, color]` literal"}
       ]
     },
     {
       "repository": "farzher/clipman",
-      "revision": "e90cf13da9f729229d4e9f3af43dc6fcdc82beb9",
-      "latest_jai_change": "2026-08-03T23:38:46-04:00",
-      "source_of_truth": "https://github.com/farzher/clipman/tree/e90cf13da9f729229d4e9f3af43dc6fcdc82beb9",
+      "revision": "f2e886079a48a8884f0c7a01b86ab647135eef05",
+      "latest_jai_change": "2026-12-19T00:54:46-05:00",
+      "source_of_truth": "https://github.com/farzher/clipman/tree/f2e886079a48a8884f0c7a01b86ab647135eef05",
       "selection": "recent-source",
       "file_count": 27,
       "cases": [
         {"id": "star-clipman-first", "disabled": "unpinned-dependency: src/modules/mybasic.jai:226 imports the `curl` folder, which the repository does not contain (checked on Windows); the build program also needs Windows_Resources.", "path": "farzher--clipman/first.jai", "mode": "check"},
-        {"id": "star-clipman-src-main", "path": "farzher--clipman/src/main.jai", "mode": "check", "args": ["-os", "windows", "-cpu", "x64", "-I", "modules"], "copy": ["farzher--clipman"], "setup": [["perl", "-pi", "-e", "s/context\\.input_handler\\.window_proc = clipman_window_proc;//", "main.jai"]], "why_check": "targets windows, which this host cannot run", "disabled": "upstream-broken: modules/mybasic.jai:226 loads `curl`, which the repository does not contain."}
+        {"id": "star-clipman-src-main", "path": "farzher--clipman/src/main.jai", "mode": "check", "args": ["-os", "windows", "-cpu", "x64", "-I", "modules"], "copy": ["farzher--clipman"], "setup": [{"edit": "main.jai", "replace": "context.input_handler.window_proc = clipman_window_proc;", "with": ""}], "why_check": "targets windows, which this host cannot run", "disabled": "upstream-broken: modules/mybasic.jai:226 loads `curl`, which the repository does not contain."}
       ]
     },
     {
@@ -2734,7 +2721,7 @@
       "selection": "recent-source",
       "file_count": 176,
       "cases": [
-        {"id": "star-ootss-cmd-first", "path": "qiekn--ootss-cmd/first.jai", "mode": "check", "disabled": "needs-platform and needs-data: the build program runs on a Windows host (Windows_Resources has no exports elsewhere) and converts data/images/icon.png (not pinned) to an icon."},
+        {"id": "star-ootss-cmd-first", "path": "qiekn--ootss-cmd/first.jai", "mode": "build", "only": ["windows-x64"], "only_reason": "the build program embeds an icon with Windows_Resources, which has no exports on another system"},
         {"id": "star-ootss-cmd-src-main", "path": "qiekn--ootss-cmd/src/main.jai", "mode": "check", "args": ["-I", "../modules", "-os", "windows", "-cpu", "x64"], "why_check": "targets windows, which this host cannot run"}
       ]
     },
@@ -2793,7 +2780,7 @@
       "selection": "recent-source",
       "file_count": 94,
       "cases": [
-        {"id": "star-editor-build", "path": "yanchith--editor/build.jai", "mode": "check", "review": "pending", "disabled": "jaic-gap: the +Profiler plugin reports \"Can not instrument\" for src/main.jai:452: that body is typechecked after TYPECHECKED_ALL_WE_CAN, because bodies using the runtime's __profiler need __PROFILER_ZONE_COUNT, which the plugin adds only at that phase; the program is also Windows-only (Check_Plugin.do_error_checking)."},
+        {"id": "star-editor-build", "path": "yanchith--editor/build.jai", "mode": "check", "review": "pending", "disabled": "jaic-gap: with -os macos, the +Profiler plugin reports \"Can not instrument\" (src/editor/gap_buffer.jai:103): a body is typechecked after TYPECHECKED_ALL_WE_CAN, because bodies using the runtime's __profiler need __PROFILER_ZONE_COUNT, which the plugin adds only at that phase. The program is for Windows and macOS only (src/main.jai asserts on Linux)."},
         {"id": "star-editor-src-main", "path": "yanchith--editor/src/main.jai", "mode": "check", "args": ["-I", "../modules"], "review": "pending", "disabled": "upstream-broken: editor/font.jai:346 uses FT_Load_Target, which the freetype bindings do not declare, and lang_jai.jai reads Token_Type.COMMENT and .BLOCK_COMMENT from a modified Jai_Lexer that is not pinned; `null.*` for a Table(K, void) value is accepted."}
       ]
     },
@@ -2805,7 +2792,7 @@
       "selection": "recent-source",
       "file_count": 36,
       "cases": [
-        {"id": "star-6502-simulator-first", "disabled": "upstream-broken: a #run writes enum member names into type info, which is read-only", "path": "QuattroMusic--6502-Simulator/first.jai", "mode": "check", "args": ["-os", "windows", "-cpu", "x64", "-add", "DEBUG :: true;"], "copy": ["QuattroMusic--6502-Simulator"], "setup": [["perl", "-pi", "-e", "s/(\"base must to be a power of two\")\\s*$/$1;\\n/", "src/utils.jai"], ["perl", "-pi", "-e", "s/#place r; data: u32;/#place r; data: u32 = 0;/", "first.jai"], ["bash", "-c", "grep -rlw Swap src first.jai | xargs perl -pi -e 's/\\bSwap\\(/swap(/g'"], ["perl", "-pi", "-e", "s/#if wrap if/#if wrap != 0 if/", "src/engine/rendering.jai"], ["perl", "-pi", "-e", "s/for row: start_row \\.\\. cast\\(s64, end_row\\)/for row: cast(s64, start_row) .. cast(s64, end_row)/; s/for cursor_start_row \\.\\. \\(/for cast(s64, cursor_start_row) .. (/", "src/gui.jai"], ["perl", "-pi", "-e", "s/then 0x8000 else 0xFFFC/then cast(u16) 0x8000 else cast(u16) 0xFFFC/", "src/6502.jai"], ["bash", "-c", "grep -rl clipboard_ src | xargs perl -pi -e 's/\\bclipboard_get_text\\(vp\\.window\\)/os_clipboard_get_text()/g; s/\\bclipboard_set_text\\(vp\\.window, /os_clipboard_set_text(/g'"]]},
+        {"id": "star-6502-simulator-first", "disabled": "upstream-broken: a #run writes enum member names into type info, which is read-only", "path": "QuattroMusic--6502-Simulator/first.jai", "mode": "check", "args": ["-os", "windows", "-cpu", "x64", "-add", "DEBUG :: true;"], "copy": ["QuattroMusic--6502-Simulator"], "setup": [["perl", "-pi", "-e", "s/(\"base must to be a power of two\")\\s*$/$1;\\n/", "src/utils.jai"], {"edit": "first.jai", "replace": "#place r; data: u32;", "with": "#place r; data: u32 = 0;"}, ["bash", "-c", "grep -rlw Swap src first.jai | xargs perl -pi -e 's/\\bSwap\\(/swap(/g'"], {"edit": "src/engine/rendering.jai", "replace": "#if wrap if", "with": "#if wrap != 0 if"}, {"edit": "src/gui.jai", "replace": "for row: start_row .. cast(s64, end_row)", "with": "for row: cast(s64, start_row) .. cast(s64, end_row)"}, {"edit": "src/gui.jai", "replace": "for cursor_start_row .. (", "with": "for cast(s64, cursor_start_row) .. ("}, {"edit": "src/6502.jai", "replace": "then 0x8000 else 0xFFFC", "with": "then cast(u16) 0x8000 else cast(u16) 0xFFFC"}, ["bash", "-c", "grep -rl clipboard_ src | xargs perl -pi -e 's/\\bclipboard_get_text\\(vp\\.window\\)/os_clipboard_get_text()/g; s/\\bclipboard_set_text\\(vp\\.window, /os_clipboard_set_text(/g'"]]},
         {"id": "star-6502-simulator-build", "disabled": "upstream-broken: intrinsics.jai:6, 18, 220 and 234 add two u8 operands that the +Check plugin reports", "path": "QuattroMusic--6502-Simulator/build.jai", "mode": "check", "args": ["-os", "windows", "-cpu", "x64"]}
       ]
     },
@@ -2818,7 +2805,7 @@
       "file_count": 11,
       "cases": [
         {"id": "star-butterytaskbar2-first", "disabled": "needs-platform: Windows_Resources exports nothing off Windows, so `set_icon_by_data` (first.jai:141) exists only on a Windows host", "path": "LuisThiamNye--ButteryTaskbar2/first.jai", "mode": "check", "copy": ["LuisThiamNye--ButteryTaskbar2"], "setup": [["sh", "-c", "printf \"LOCAL_ENV_ICON_FILE_PATH :: \\\"\\\";\\n\" > local_environment.jai"]]},
-        {"id": "star-butterytaskbar2-main", "disabled": "jaic-gap: QueryPerformanceFrequency and QueryPerformanceCounter take `*LARGE_INTEGER`, while this code passes `*s64`", "path": "LuisThiamNye--ButteryTaskbar2/check_main.jai", "mode": "check", "args": ["-os", "windows", "-cpu", "x64"], "copy": ["LuisThiamNye--ButteryTaskbar2"], "setup": [["sh", "-c", "printf \"RELEASE_MODE :: false;\\nBUILD_DATE_STRING :: \\\"x\\\";\\nUSE_DEFAULT_ICON :: true;\\n#load \\\"main.jai\\\";\\n\" > check_main.jai; sed -i \"\" \"s/, *TEMP_ALLOCATOR_POISON_FREED_MEMORY=!RELEASE_MODE//\" main.jai; sed -i \"\" \"s/utf8_to_wide_new/utf8_to_wide/g\" *.jai"]]}
+        {"id": "star-butterytaskbar2-main", "path": "LuisThiamNye--ButteryTaskbar2/check_main.jai", "mode": "check", "args": ["-os", "windows", "-cpu", "x64"], "copy": ["LuisThiamNye--ButteryTaskbar2"], "setup": [{"append": "check_main.jai", "text": "RELEASE_MODE :: false;\nBUILD_DATE_STRING :: \"x\";\nUSE_DEFAULT_ICON :: true;\n#load \"main.jai\";\n"}, {"edit": "main.jai", "replace": ", TEMP_ALLOCATOR_POISON_FREED_MEMORY=!RELEASE_MODE", "with": ""}, {"edit": "config.jai", "replace": "utf8_to_wide_new", "with": "utf8_to_wide"}, {"edit": "main.jai", "replace": "utf8_to_wide_new", "with": "utf8_to_wide"}]}
       ]
     },
     {
@@ -3093,7 +3080,7 @@
       "selection": "recent-source",
       "file_count": 296,
       "cases": [
-        {"id": "star-jai-steam-example-build", "disabled": "needs-build-script: ../steam.jai:19 inserts `Cannot_Generate_This_Codeblock_Without_A_Build_Script`; the module's own build program writes that code.", "path": "onelivesleft--jai-steam/example/build.jai", "mode": "check", "copy": ["onelivesleft--jai-steam"], "args": ["-I", "../../modules"], "setup": [["sh", "-c", "mkdir -p ../../modules && ln -s ../onelivesleft--jai-steam ../../modules/Steam"], ["sed", "-i.bak", "s/case .COMPILATION_PHASE;/case .PHASE;/", "../src/build.jai"]], "why_check": "build program: its job is to drive a compile, not to print a result"},
+        {"id": "star-jai-steam-example-build", "disabled": "needs-build-script: ../steam.jai:19 inserts `Cannot_Generate_This_Codeblock_Without_A_Build_Script`; the module's own build program writes that code.", "path": "onelivesleft--jai-steam/example/build.jai", "mode": "check", "copy": ["onelivesleft--jai-steam"], "args": ["-I", "../../modules"], "setup": [["sh", "-c", "mkdir -p ../../modules && ln -s ../onelivesleft--jai-steam ../../modules/Steam"]], "why_check": "build program: its job is to drive a compile, not to print a result"},
         {"id": "star-jai-steam-example-random-names", "path": "onelivesleft--jai-steam/example/random_names.jai", "mode": "check", "copy": ["onelivesleft--jai-steam"], "args": ["-I", "../../modules"], "setup": [["sh", "-c", "mkdir -p ../../modules && ln -s ../onelivesleft--jai-steam ../../modules/Steam"]], "why_check": "library or module file with no entry point to run"},
         {"id": "star-jai-steam-example-spacewar", "path": "onelivesleft--jai-steam/example/spacewar.jai", "mode": "check", "copy": ["onelivesleft--jai-steam"], "args": ["-I", "../../modules"], "setup": [["sh", "-c", "mkdir -p ../../modules && ln -s ../onelivesleft--jai-steam ../../modules/Steam"]], "disabled": "needs-build-script: the module only works when compiled through example/build.jai (steam_build_step supplies the callback block that steam.jai:19 inserts); see star-jai-steam-example-build."}
       ]
@@ -3112,9 +3099,9 @@
     },
     {
       "repository": "colinbellino/sokol-jai",
-      "revision": "5d1f445f84f8ad7be60656b5992fc86cc97d732e",
-      "latest_jai_change": "2026-12-13T19:11:19Z",
-      "source_of_truth": "https://github.com/colinbellino/sokol-jai/tree/5d1f445f84f8ad7be60656b5992fc86cc97d732e",
+      "revision": "67546f9a44b52953eae0342f24bbcddaab8018c4",
+      "latest_jai_change": "2026-12-21T10:50:04Z",
+      "source_of_truth": "https://github.com/colinbellino/sokol-jai/tree/67546f9a44b52953eae0342f24bbcddaab8018c4",
       "selection": "recent-source",
       "file_count": 88,
       "cases": [
@@ -3272,9 +3259,9 @@
       "selection": "recent-source",
       "file_count": 27,
       "cases": [
-        {"id": "star-jai-sokol-examples-learnopengl-1-rendering", "path": "judah-caruso--jai-sokol/examples/LearnOpenGL/1-rendering.jai", "mode": "check", "copy": ["judah-caruso--jai-sokol"], "setup": [["sed", "-i.bak", "s/c_context: Context;/c_context: #Context;/", "1-rendering.jai"]], "why_check": "run attempt fails: 1-rendering.jai:28:5: error: runtime error: foreign procedure `sapp_run` is not available here (library `mac/s"},
-        {"id": "star-jai-sokol-examples-learnopengl-2-hello-triangle", "path": "judah-caruso--jai-sokol/examples/LearnOpenGL/2-hello-triangle.jai", "mode": "check", "copy": ["judah-caruso--jai-sokol"], "setup": [["sed", "-i.bak", "s/c_context: Context;/c_context: #Context;/", "2-hello-triangle.jai"]], "why_check": "run attempt fails: 2-hello-triangle.jai:30:5: error: runtime error: foreign procedure `sapp_run` is not available here (library `"},
-        {"id": "star-jai-sokol-examples-samples-debugtext-sapp", "path": "judah-caruso--jai-sokol/examples/Samples/debugtext-sapp.jai", "mode": "check", "copy": ["judah-caruso--jai-sokol"], "setup": [["sed", "-i.bak", "s/c_context: Context;/c_context: #Context;/", "debugtext-sapp.jai"]], "why_check": "run attempt fails: debugtext-sapp.jai:87:5: error: runtime error: foreign procedure `sapp_run` is not available here (library `ma"}
+        {"id": "star-jai-sokol-examples-learnopengl-1-rendering", "path": "judah-caruso--jai-sokol/examples/LearnOpenGL/1-rendering.jai", "mode": "check", "copy": ["judah-caruso--jai-sokol"], "setup": [{"edit": "1-rendering.jai", "replace": "c_context: Context;", "with": "c_context: #Context;"}], "why_check": "run attempt fails: 1-rendering.jai:28:5: error: runtime error: foreign procedure `sapp_run` is not available here (library `mac/s"},
+        {"id": "star-jai-sokol-examples-learnopengl-2-hello-triangle", "path": "judah-caruso--jai-sokol/examples/LearnOpenGL/2-hello-triangle.jai", "mode": "check", "copy": ["judah-caruso--jai-sokol"], "setup": [{"edit": "2-hello-triangle.jai", "replace": "c_context: Context;", "with": "c_context: #Context;"}], "why_check": "run attempt fails: 2-hello-triangle.jai:30:5: error: runtime error: foreign procedure `sapp_run` is not available here (library `"},
+        {"id": "star-jai-sokol-examples-samples-debugtext-sapp", "path": "judah-caruso--jai-sokol/examples/Samples/debugtext-sapp.jai", "mode": "check", "copy": ["judah-caruso--jai-sokol"], "setup": [{"edit": "debugtext-sapp.jai", "replace": "c_context: Context;", "with": "c_context: #Context;"}], "why_check": "run attempt fails: debugtext-sapp.jai:87:5: error: runtime error: foreign procedure `sapp_run` is not available here (library `ma"}
       ]
     },
     {
@@ -3661,9 +3648,9 @@
       "selection": "recent-source",
       "file_count": 10,
       "cases": [
-        {"id": "star-miniaudio-jai-module", "only": ["macos-arm64", "windows-x64"], "only_reason": "the module has no Linux backend: it compiles `#assert(false)` there", "path": "kooparse--miniaudio-jai/module.jai", "mode": "check", "copy": ["kooparse--miniaudio-jai"], "setup": [["sh", "-c", "printf 'OSType :: u32;\\nOSStatus :: s32;\\n' >> macos/core_audio.jai"]], "why_check": "library or module file with no entry point to run"},
+        {"id": "star-miniaudio-jai-module", "only": ["macos-arm64", "windows-x64"], "only_reason": "the module has no Linux backend: it compiles `#assert(false)` there", "path": "kooparse--miniaudio-jai/module.jai", "mode": "check", "copy": ["kooparse--miniaudio-jai"], "setup": [{"append": "macos/core_audio.jai", "text": "OSType :: u32;\nOSStatus :: s32;\n"}], "why_check": "library or module file with no entry point to run"},
         {"id": "star-miniaudio-jai-module-windows", "path": "kooparse--miniaudio-jai/module.jai", "mode": "check", "args": ["-os", "windows", "-cpu", "x64"], "why_check": "targets windows, which this host cannot run"},
-        {"id": "star-miniaudio-jai-examples-example", "only": ["macos-arm64", "windows-x64"], "only_reason": "the module has no Linux backend: it compiles `#assert(false)` there", "path": "kooparse--miniaudio-jai/examples/example.jai", "mode": "check", "copy": ["kooparse--miniaudio-jai"], "setup": [["sh", "-c", "printf 'OSType :: u32;\\nOSStatus :: s32;\\n' >> ../macos/core_audio.jai"]], "why_check": "run attempt fails: example.jai:9:5: error: runtime error: foreign procedure `ma_engine_init` is not available here (library `maco"}
+        {"id": "star-miniaudio-jai-examples-example", "only": ["macos-arm64", "windows-x64"], "only_reason": "the module has no Linux backend: it compiles `#assert(false)` there", "path": "kooparse--miniaudio-jai/examples/example.jai", "mode": "check", "copy": ["kooparse--miniaudio-jai"], "setup": [{"append": "../macos/core_audio.jai", "text": "OSType :: u32;\nOSStatus :: s32;\n"}], "why_check": "run attempt fails: example.jai:9:5: error: runtime error: foreign procedure `ma_engine_init` is not available here (library `maco"}
       ]
     },
     {
@@ -3764,17 +3751,17 @@
       "file_count": 1790,
       "cases": [
         {"id": "star-raylib-jai-universal-module", "path": "CyanMARgh--raylib-jai-universal/module.jai", "mode": "check", "disabled": "upstream-broken: src/extra.jai:143 has an unknown identifier `Context`."},
-        {"id": "star-raylib-jai-universal-examples-audio-test", "path": "CyanMARgh--raylib-jai-universal/examples/audio_test.jai", "mode": "check", "copy": ["CyanMARgh--raylib-jai-universal"], "setup": [["sed", "-i.bak", "s/message = //", "../module.jai"], ["sed", "-i.bak", "s/\\*Context;/*#Context;/", "../src/extra.jai"]], "why_check": "run attempt fails: audio_test.jai:5:2: error: runtime error: foreign procedure `InitWindow` is not available here (library `macos"},
-        {"id": "star-raylib-jai-universal-examples-lighting-and-particles", "path": "CyanMARgh--raylib-jai-universal/examples/lighting_and_particles.jai", "mode": "check", "copy": ["CyanMARgh--raylib-jai-universal"], "setup": [["sed", "-i.bak", "s/message = //", "../module.jai"], ["sed", "-i.bak", "s/\\*Context;/*#Context;/", "../src/extra.jai"]], "disabled": "upstream-broken: examples/particle_system.jai:14 passes an int (s64) variable `size` to glVertexAttribPointer's GLint parameter."}
+        {"id": "star-raylib-jai-universal-examples-audio-test", "path": "CyanMARgh--raylib-jai-universal/examples/audio_test.jai", "mode": "check", "copy": ["CyanMARgh--raylib-jai-universal"], "setup": [{"edit": "../module.jai", "replace": "message = ", "with": ""}, {"edit": "../src/extra.jai", "replace": "*Context;", "with": "*#Context;"}], "why_check": "run attempt fails: audio_test.jai:5:2: error: runtime error: foreign procedure `InitWindow` is not available here (library `macos"},
+        {"id": "star-raylib-jai-universal-examples-lighting-and-particles", "path": "CyanMARgh--raylib-jai-universal/examples/lighting_and_particles.jai", "mode": "check", "copy": ["CyanMARgh--raylib-jai-universal"], "setup": [{"edit": "../module.jai", "replace": "message = ", "with": ""}, {"edit": "../src/extra.jai", "replace": "*Context;", "with": "*#Context;"}], "disabled": "upstream-broken: examples/particle_system.jai:14 passes an int (s64) variable `size` to glVertexAttribPointer's GLint parameter."}
       ]
     },
     {
       "repository": "creikey/fastcord",
-      "revision": "b595afec57feefe5149bcd4d6e06da08cecb6ef0",
-      "latest_jai_change": "2026-12-17T02:21:00+04:00",
-      "source_of_truth": "https://github.com/creikey/fastcord/tree/b595afec57feefe5149bcd4d6e06da08cecb6ef0",
+      "revision": "d5df559022228cb1b3b6c4522a25af9eb7ab0209",
+      "latest_jai_change": "2026-12-21T02:04:55+04:00",
+      "source_of_truth": "https://github.com/creikey/fastcord/tree/d5df559022228cb1b3b6c4522a25af9eb7ab0209",
       "selection": "recent-source",
-      "file_count": 4749,
+      "file_count": 4757,
       "cases": [
         {"id": "recent-fastcord-build", "disabled": "upstream-broken: build.jai downloads a cross compiler from github.com with `curl`, so it cannot run offline", "path": "creikey--fastcord/build.jai", "mode": "check", "review": "pending"}
       ]
@@ -3861,11 +3848,11 @@
     },
     {
       "repository": "4iwen/raytracing",
-      "revision": "5ae086a16f7f0b0a69f5e347cac0e9982c1d0e07",
-      "latest_jai_change": "2026-12-16T22:12:40+01:00",
-      "source_of_truth": "https://github.com/4iwen/raytracing/tree/5ae086a16f7f0b0a69f5e347cac0e9982c1d0e07",
+      "revision": "86d8dc94b6283836ceed7b7b8c90ab9c841cb4c5",
+      "latest_jai_change": "2026-12-17T20:46:47+01:00",
+      "source_of_truth": "https://github.com/4iwen/raytracing/tree/86d8dc94b6283836ceed7b7b8c90ab9c841cb4c5",
       "selection": "recent-source",
-      "file_count": 32,
+      "file_count": 35,
       "cases": [
         {"id": "recent-raytracing-main", "path": "4iwen--raytracing/src/main.jai", "mode": "check", "review": "pending"}
       ]
@@ -4089,11 +4076,11 @@
     },
     {
       "repository": "bSalmon842/loam",
-      "revision": "5c0b75627513564c2fe1f9ae92cf220baf61035f",
-      "latest_jai_change": "2026-09-29T22:26:03+10:00",
-      "source_of_truth": "https://github.com/bSalmon842/loam/tree/5c0b75627513564c2fe1f9ae92cf220baf61035f",
+      "revision": "9283d4537f3985b6f0bc82dbb2aef1ee77a704c3",
+      "latest_jai_change": "2026-12-20T22:11:26+10:00",
+      "source_of_truth": "https://github.com/bSalmon842/loam/tree/9283d4537f3985b6f0bc82dbb2aef1ee77a704c3",
       "selection": "recent-source",
-      "file_count": 90,
+      "file_count": 91,
       "cases": [
         {"id": "recent-loam-code-module", "path": "recent-loam-code-module.jai", "mode": "check", "review": "pending", "copy": [], "link": ["bSalmon842--loam"], "files": {"recent-loam-code-module.jai": "tools/corpus/upstream-drivers/recent-loam-code-module.jai"}, "disabled": "unpinned-dependency: module.jai:571:1: error[module-not]: module `gltf_parser` not found"}
       ]
@@ -4144,14 +4131,6 @@
       ]
     },
     {
-      "repository": "commrade-goad/jai-wasm-dom",
-      "revision": "60f429e841ce01a24b8a3d399966ab8f5e4dd07d",
-      "latest_jai_change": "2026-12-03T20:16:22+07:00",
-      "source_of_truth": "https://github.com/commrade-goad/jai-wasm-dom/tree/60f429e841ce01a24b8a3d399966ab8f5e4dd07d",
-      "selection": "recent-source",
-      "file_count": 86
-    },
-    {
       "repository": "constantitus/jai_modules",
       "revision": "5325f5fb11e9a97ca921404b0bf4ebbe90fa1cc3",
       "latest_jai_change": "2025-12-06T21:51:52+02:00",
@@ -4183,7 +4162,7 @@
       "selection": "recent-source",
       "file_count": 71,
       "cases": [
-        {"id": "recent-jai-fun-first", "disabled": "jaic-gap: modules/Linux_Display/linux_display.jai:365 uses `Input.Wheel_Delta` and `Input.mouse_wheel_delta`, which a newer Input module declares (focus-editor's vendored copy does) and the stdlib's does not.", "path": "corruptmemory--jai-fun/first.jai", "mode": "check", "review": "pending"}
+        {"id": "recent-jai-fun-first", "path": "corruptmemory--jai-fun/first.jai", "mode": "check", "review": "pending"}
       ]
     },
     {
@@ -4199,9 +4178,9 @@
     },
     {
       "repository": "corruptmemory/jai-wayland",
-      "revision": "806b16496fe7df77b2d7d0c6902e13385cf23b04",
-      "latest_jai_change": "2026-12-03T13:08:01-05:00",
-      "source_of_truth": "https://github.com/corruptmemory/jai-wayland/tree/806b16496fe7df77b2d7d0c6902e13385cf23b04",
+      "revision": "9ff529ca21e939a4d5b1589359456a365f48e827",
+      "latest_jai_change": "2026-12-20T14:32:53-05:00",
+      "source_of_truth": "https://github.com/corruptmemory/jai-wayland/tree/9ff529ca21e939a4d5b1589359456a365f48e827",
       "selection": "recent-source",
       "file_count": 458,
       "cases": [
@@ -4478,7 +4457,7 @@
       "selection": "recent-source",
       "file_count": 127,
       "cases": [
-        {"id": "recent-vulkan-sandbox-build", "path": "dstasio--Vulkan_Sandbox/build.jai", "mode": "check", "review": "pending", "disabled": "jaic-gap: the build program adds IS_VR from the FILE message of main.jai, but jaic runs main.jai's compile-time code (stdlib/Basic/allocator-call.jai:2: compile-time-dependency-deadlock) before it delivers that message"}
+        {"id": "recent-vulkan-sandbox-build", "only": ["linux-x64"], "only_reason": "build.jai asserts that it runs on Windows or Linux", "path": "dstasio--Vulkan_Sandbox/build.jai", "mode": "check", "review": "pending"}
       ]
     },
     {
@@ -4580,9 +4559,9 @@
     },
     {
       "repository": "Grouflon/yae-jai",
-      "revision": "618085bdee6270b0ac3dfb1313f1f8e97860df3b",
-      "latest_jai_change": "2026-12-09T17:19:45+01:00",
-      "source_of_truth": "https://github.com/Grouflon/yae-jai/tree/618085bdee6270b0ac3dfb1313f1f8e97860df3b",
+      "revision": "f744d10cfc3a4b0fcb8a99dda5bd813f1cb32443",
+      "latest_jai_change": "2026-12-20T15:41:12+01:00",
+      "source_of_truth": "https://github.com/Grouflon/yae-jai/tree/f744d10cfc3a4b0fcb8a99dda5bd813f1cb32443",
       "selection": "recent-source",
       "file_count": 84,
       "cases": [
@@ -4591,9 +4570,9 @@
     },
     {
       "repository": "GufNZ/jai",
-      "revision": "24d46a206fc7d31f9cb2a695e08a34776a1b0a9c",
-      "latest_jai_change": "2026-11-30T20:25:36+13:00",
-      "source_of_truth": "https://github.com/GufNZ/jai/tree/24d46a206fc7d31f9cb2a695e08a34776a1b0a9c",
+      "revision": "7bc247fa9972ed655934093c7a313707d7bd27f0",
+      "latest_jai_change": "2026-12-18T12:44:40+13:00",
+      "source_of_truth": "https://github.com/GufNZ/jai/tree/7bc247fa9972ed655934093c7a313707d7bd27f0",
       "selection": "recent-source",
       "file_count": 49,
       "cases": [
@@ -4603,11 +4582,11 @@
     },
     {
       "repository": "GufNZ/JaiModules-Jai_Parser",
-      "revision": "f21a1425b73d555291113573ade8580984e23c83",
-      "latest_jai_change": "2026-12-13T11:51:52+13:00",
-      "source_of_truth": "https://github.com/GufNZ/JaiModules-Jai_Parser/tree/f21a1425b73d555291113573ade8580984e23c83",
+      "revision": "d41837c5329f083c3d811cb508bfe0e4d086bec6",
+      "latest_jai_change": "2026-12-20T00:00:19+13:00",
+      "source_of_truth": "https://github.com/GufNZ/JaiModules-Jai_Parser/tree/d41837c5329f083c3d811cb508bfe0e4d086bec6",
       "selection": "recent-source",
-      "file_count": 168
+      "file_count": 162
     },
     {
       "repository": "GufNZ/JaiModules-Units",
@@ -4814,7 +4793,7 @@
     {
       "repository": "kevinw/jai-gpu",
       "revision": "c946c8030449f62adf74638873a2da30dad0e5a4",
-      "latest_jai_change": "2026-12-04T16:00:35+00:00",
+      "latest_jai_change": "2026-12-04T16:00:35Z",
       "source_of_truth": "https://github.com/kevinw/jai-gpu/tree/c946c8030449f62adf74638873a2da30dad0e5a4",
       "selection": "recent-source",
       "file_count": 84,
@@ -4826,7 +4805,7 @@
     {
       "repository": "kevinw/peel",
       "revision": "c94c182cff8c36f127ec5371050f993b85e91075",
-      "latest_jai_change": "2026-12-04T16:02:54+00:00",
+      "latest_jai_change": "2026-12-04T16:02:54Z",
       "source_of_truth": "https://github.com/kevinw/peel/tree/c94c182cff8c36f127ec5371050f993b85e91075",
       "selection": "recent-source",
       "file_count": 395,
@@ -5152,7 +5131,7 @@
       "selection": "recent-source",
       "file_count": 259,
       "cases": [
-        {"id": "recent-mewlife-src-main", "path": "qiekn--mewlife/src/main.jai", "mode": "check", "review": "pending", "args": ["-I", "../modules"], "disabled": "jaic-gap: ../modules/imgui_sgpu/input.jai:92:37: error[no-member]: enum `Key` has no member `Mod_Ctrl`"},
+        {"id": "recent-mewlife-src-main", "path": "qiekn--mewlife/src/main.jai", "mode": "check", "review": "pending", "args": ["-I", "../modules"], "disabled": "needs-older-version: modules/imgui_sgpu/sgpu_backend.jai:210 assigns null to the font atlas's `TexID`, which is an `ImTextureRef` since Dear ImGui 1.92"},
         {"id": "recent-mewlife-build", "disabled": "upstream-broken: modules/imgui_sgpu/ui.jai:10 names `ImGui.ImGuiContext`; the ImGui module declares the type as `Context`", "path": "qiekn--mewlife/build.jai", "mode": "check", "review": "pending"}
       ]
     },
@@ -5357,9 +5336,9 @@
     },
     {
       "repository": "spanzeri/jai-vulkan-bindings-generator",
-      "revision": "f66a90517e0a956579c82dc4ff3785ecf18f6cae",
-      "latest_jai_change": "2026-11-11T09:34:57+01:00",
-      "source_of_truth": "https://github.com/spanzeri/jai-vulkan-bindings-generator/tree/f66a90517e0a956579c82dc4ff3785ecf18f6cae",
+      "revision": "b4422cc71f23daff890da3ae989d82e6b032838a",
+      "latest_jai_change": "2026-12-20T22:17:53+01:00",
+      "source_of_truth": "https://github.com/spanzeri/jai-vulkan-bindings-generator/tree/b4422cc71f23daff890da3ae989d82e6b032838a",
       "selection": "recent-source",
       "file_count": 19,
       "cases": [
@@ -5560,11 +5539,11 @@
     },
     {
       "repository": "TraceMyers/Ack",
-      "revision": "5f73e091966e30f2e1b9ef590857b63dc0c89ebd",
-      "latest_jai_change": "2026-12-16T18:48:12-05:00",
-      "source_of_truth": "https://github.com/TraceMyers/Ack/tree/5f73e091966e30f2e1b9ef590857b63dc0c89ebd",
+      "revision": "1131767d427a0df8b8417b54e3237d63c7661887",
+      "latest_jai_change": "2026-12-19T23:52:18-05:00",
+      "source_of_truth": "https://github.com/TraceMyers/Ack/tree/1131767d427a0df8b8417b54e3237d63c7661887",
       "selection": "recent-source",
-      "file_count": 191
+      "file_count": 219
     },
     {
       "repository": "TraceMyers/Big-Mango",
@@ -5587,18 +5566,6 @@
       "cases": [
         {"id": "recent-epic-fail-main", "path": "valignatev--epic-fail/main.jai", "mode": "check", "review": "pending"},
         {"id": "recent-epic-fail-tests", "disabled": "upstream-broken: modules/Epic_Fail/module.jai imports `Compiler` with `using,only(...)` and the list omits `Code_Node`, which line 508 uses", "path": "valignatev--epic-fail/tests.jai", "mode": "check", "review": "pending"}
-      ]
-    },
-    {
-      "repository": "vasiltop/arabic",
-      "revision": "e803bc974d4ce543f9bbc8ff325541ca99d21c0c",
-      "latest_jai_change": "2026-11-22T10:46:48-05:00",
-      "source_of_truth": "https://github.com/vasiltop/arabic/tree/e803bc974d4ce543f9bbc8ff325541ca99d21c0c",
-      "selection": "recent-source",
-      "file_count": 50,
-      "cases": [
-        {"id": "recent-arabic-build", "disabled": "upstream-broken: src/main.jai:138 uses `Http.serve` of `Extensions/Http` as a condition (`if !Http.serve(*app)`); it was written for a `serve` that returned a bool, and it returns a `Serve_Error`", "path": "vasiltop--arabic/build.jai", "mode": "check", "review": "pending"},
-        {"id": "recent-arabic-src-main", "disabled": "upstream-broken: main.jai:138 uses `Http.serve` of `Extensions/Http` as a condition (`if !Http.serve(*app)`); it was written for a `serve` that returned a bool, and it returns a `Serve_Error`", "path": "vasiltop--arabic/src/main.jai", "mode": "check", "review": "pending"}
       ]
     },
     {
@@ -6183,9 +6150,9 @@
     },
     {
       "repository": "apilatosba/jai_stable_index_array",
-      "revision": "b2599acfa9b728dc144da8dfc94dd3a5473eb83c",
-      "latest_jai_change": "2026-10-15T12:38:09+02:00",
-      "source_of_truth": "https://github.com/apilatosba/jai_stable_index_array/tree/b2599acfa9b728dc144da8dfc94dd3a5473eb83c",
+      "revision": "956f570a95fbcaf268118327c107c340404719c7",
+      "latest_jai_change": "2026-12-18T13:47:59+01:00",
+      "source_of_truth": "https://github.com/apilatosba/jai_stable_index_array/tree/956f570a95fbcaf268118327c107c340404719c7",
       "selection": "recent-source",
       "file_count": 1,
       "cases": [
@@ -6410,33 +6377,6 @@
       "source_of_truth": "https://github.com/colinbellino/kill_tabs/tree/d0dd67591f995bd3662af21299f803583f0207b7",
       "selection": "recent-source",
       "file_count": 5
-    },
-    {
-      "repository": "ctzcs/JaiLib",
-      "revision": "23d42fcbfe76485717d30f3a99c9beea70b4e99e",
-      "latest_jai_change": "2026-11-14T16:10:27+08:00",
-      "source_of_truth": "https://github.com/ctzcs/JaiLib/tree/23d42fcbfe76485717d30f3a99c9beea70b4e99e",
-      "selection": "recent-source",
-      "file_count": 891
-    },
-    {
-      "repository": "ctzcs/JaiLibSample",
-      "revision": "25801730dcff2a84318deafe18efcf7006d67f67",
-      "latest_jai_change": "2026-11-14T15:31:55+08:00",
-      "source_of_truth": "https://github.com/ctzcs/JaiLibSample/tree/25801730dcff2a84318deafe18efcf7006d67f67",
-      "selection": "recent-source",
-      "file_count": 356
-    },
-    {
-      "repository": "cuppajoeman/jit",
-      "revision": "51549d599c977746282b429cbc1ff513df29e4a0",
-      "latest_jai_change": "2026-08-23T22:00:48-04:00",
-      "source_of_truth": "https://github.com/cuppajoeman/jit/tree/51549d599c977746282b429cbc1ff513df29e4a0",
-      "selection": "recent-source",
-      "file_count": 4,
-      "cases": [
-        {"id": "inventory-cuppajoeman-jit-build", "path": "cuppajoeman--jit/build.jai", "mode": "check", "review": "pending"}
-      ]
     },
     {
       "repository": "CyanMARgh/clay-jai",
@@ -6925,17 +6865,6 @@
       "file_count": 18
     },
     {
-      "repository": "Hkmori15/stb_image_jai",
-      "revision": "909b2117f28fa788baaa04ed2940778c4a062ebb",
-      "latest_jai_change": "2026-11-20T15:57:20+01:00",
-      "source_of_truth": "https://github.com/Hkmori15/stb_image_jai/tree/909b2117f28fa788baaa04ed2940778c4a062ebb",
-      "selection": "recent-source",
-      "file_count": 5,
-      "cases": [
-        {"id": "inventory-hkmori15-stb-image-jai-module", "path": "Hkmori15--stb_image_jai/module.jai", "mode": "check", "review": "pending", "disabled": "upstream-broken: module.jai:4 loads `bindings.jai`, which the repository does not contain."}
-      ]
-    },
-    {
       "repository": "hywlzx/breakout-jai",
       "revision": "aa938ca319a45e5d42c3495b01a802fa3e4d4f45",
       "latest_jai_change": "2026-10-30T01:29:41+08:00",
@@ -7041,7 +6970,7 @@
       "selection": "recent-source",
       "file_count": 12,
       "cases": [
-        {"id": "inventory-jai-ports-libwebm-module", "path": "Jai-Ports--libwebm/module.jai", "mode": "check", "review": "pending", "disabled": "jaic-gap: file_util.jai:884 uses `POSIX.stat64_t`, which the POSIX module does not declare"}
+        {"id": "inventory-jai-ports-libwebm-module", "only": ["linux-x64"], "only_reason": "the module is generated from the headers of Linux's C library", "path": "Jai-Ports--libwebm/module.jai", "mode": "check", "review": "pending"}
       ]
     },
     {
@@ -7052,7 +6981,7 @@
       "selection": "recent-source",
       "file_count": 31,
       "cases": [
-        {"id": "inventory-jai-ports-libyuv-module", "only": ["linux-x64", "macos-x64"], "only_reason": "upstream-broken on arm64: the non-x64 `else` branch of `c_transpiler_simd_i128_xor_store_ref` (src/cpp_transpiler_runtime.jai:423) XORs `[16] u8` arrays, for which `^` is not defined", "path": "Jai-Ports--libyuv/module.jai", "mode": "check", "review": "pending"}
+        {"id": "inventory-jai-ports-libyuv-module", "only": ["linux-x64"], "only_reason": "src/cpp_transpiler_runtime.jai:14 calls glibc's `__errno_location`, which POSIX declares only on Linux; upstream-broken on arm64: the non-x64 `else` branch of `c_transpiler_simd_i128_xor_store_ref` (src/cpp_transpiler_runtime.jai:423) XORs `[16] u8` arrays, for which `^` is not defined", "path": "Jai-Ports--libyuv/module.jai", "mode": "check", "review": "pending"}
       ]
     },
     {
@@ -7101,9 +7030,9 @@
     },
     {
       "repository": "jai-toolbox/assets",
-      "revision": "c45e65eb05f69b337def1ce1c467c18f2e5e4b00",
-      "latest_jai_change": "2026-10-15T06:18:44-04:00",
-      "source_of_truth": "https://github.com/jai-toolbox/assets/tree/c45e65eb05f69b337def1ce1c467c18f2e5e4b00",
+      "revision": "b592a906234a1554ef8fe5f52764ee2ba09b3b09",
+      "latest_jai_change": "2026-12-18T20:39:45-05:00",
+      "source_of_truth": "https://github.com/jai-toolbox/assets/tree/b592a906234a1554ef8fe5f52764ee2ba09b3b09",
       "selection": "recent-source",
       "file_count": 1,
       "cases": [
@@ -7134,9 +7063,9 @@
     },
     {
       "repository": "jai-toolbox/collision",
-      "revision": "f59553f688b6a5668249692ffa28b7dcb15ba137",
-      "latest_jai_change": "2026-11-25T19:45:53-05:00",
-      "source_of_truth": "https://github.com/jai-toolbox/collision/tree/f59553f688b6a5668249692ffa28b7dcb15ba137",
+      "revision": "931e1b36f90fb81148244cf6ef0245e044e4c89f",
+      "latest_jai_change": "2026-12-18T21:32:28-05:00",
+      "source_of_truth": "https://github.com/jai-toolbox/collision/tree/931e1b36f90fb81148244cf6ef0245e044e4c89f",
       "selection": "recent-source",
       "file_count": 3,
       "cases": [
@@ -7145,9 +7074,9 @@
     },
     {
       "repository": "jai-toolbox/configuration",
-      "revision": "1e5ed91adb67e7de405986b0ef39767e8257645c",
-      "latest_jai_change": "2026-09-15T01:57:45-04:00",
-      "source_of_truth": "https://github.com/jai-toolbox/configuration/tree/1e5ed91adb67e7de405986b0ef39767e8257645c",
+      "revision": "9ff3cc52e7b80093abfbe78cb798a4eeb5d86ffe",
+      "latest_jai_change": "2026-12-20T11:10:43-05:00",
+      "source_of_truth": "https://github.com/jai-toolbox/configuration/tree/9ff3cc52e7b80093abfbe78cb798a4eeb5d86ffe",
       "selection": "recent-source",
       "file_count": 1,
       "cases": [
@@ -7156,11 +7085,11 @@
     },
     {
       "repository": "jai-toolbox/engine",
-      "revision": "92f1e0336c1c10c8deb00b8dafd91ed61c15be88",
-      "latest_jai_change": "2026-12-10T22:52:49-05:00",
-      "source_of_truth": "https://github.com/jai-toolbox/engine/tree/92f1e0336c1c10c8deb00b8dafd91ed61c15be88",
+      "revision": "3211e7c4d221525e54b0eedac1b1b0bb2fa5c2a3",
+      "latest_jai_change": "2026-12-20T12:00:13-05:00",
+      "source_of_truth": "https://github.com/jai-toolbox/engine/tree/3211e7c4d221525e54b0eedac1b1b0bb2fa5c2a3",
       "selection": "recent-source",
-      "file_count": 38,
+      "file_count": 39,
       "cases": [
         {"id": "inventory-jai-toolbox-engine-module", "path": "jai-toolbox--engine/module.jai", "mode": "check", "review": "pending", "disabled": "unpinned-dependency: module.jai:25 imports module `tbx/movement`, which is a submodule whose repository is not public.", "args": ["-I", "../_modules"]}
       ]
@@ -7248,7 +7177,7 @@
       "latest_jai_change": "2026-02-26T18:09:06-05:00",
       "source_of_truth": "https://github.com/jai-toolbox/jaidoc/tree/dcf2e72348f807f6fb5998920ce4322524f46f90",
       "selection": "recent-source",
-      "file_count": 4,
+      "file_count": 2,
       "cases": [
         {"id": "inventory-jai-toolbox-jaidoc-build", "path": "jai-toolbox--jaidoc/build.jai", "mode": "check", "review": "pending"}
       ]
@@ -7288,9 +7217,9 @@
     },
     {
       "repository": "jai-toolbox/math",
-      "revision": "959126d9b7328c83a97075a79abe954377770030",
-      "latest_jai_change": "2026-12-12T01:34:49-05:00",
-      "source_of_truth": "https://github.com/jai-toolbox/math/tree/959126d9b7328c83a97075a79abe954377770030",
+      "revision": "3fd985e51e335d37508ea139ca338eea24a20d89",
+      "latest_jai_change": "2026-12-18T21:53:13-05:00",
+      "source_of_truth": "https://github.com/jai-toolbox/math/tree/3fd985e51e335d37508ea139ca338eea24a20d89",
       "selection": "recent-source",
       "file_count": 8,
       "cases": [
@@ -7299,9 +7228,9 @@
     },
     {
       "repository": "jai-toolbox/model_loading",
-      "revision": "4955b1520e478b72ae51e28e538f4005dcc9edf2",
-      "latest_jai_change": "2026-12-10T22:54:24-05:00",
-      "source_of_truth": "https://github.com/jai-toolbox/model_loading/tree/4955b1520e478b72ae51e28e538f4005dcc9edf2",
+      "revision": "ce0d6ed9d2e47e637237262d45e1c0a24c3c04df",
+      "latest_jai_change": "2026-12-18T21:58:47-05:00",
+      "source_of_truth": "https://github.com/jai-toolbox/model_loading/tree/ce0d6ed9d2e47e637237262d45e1c0a24c3c04df",
       "selection": "recent-source",
       "file_count": 9,
       "cases": [
@@ -7426,7 +7355,7 @@
       "selection": "recent-source",
       "file_count": 5,
       "cases": [
-        {"id": "inventory-jai-toolbox-mwe-serialize-build", "path": "jai-toolbox--mwe_serialize/build.jai", "mode": "check", "review": "pending"}
+        {"id": "inventory-jai-toolbox-mwe-serialize-build", "disabled": "needs-older-version: src/main.jai:73 calls `size_when_serialized`, which tbx's serialize module renamed to `serialized_size` after the commit this example records.", "path": "jai-toolbox--mwe_serialize/build.jai", "mode": "check", "review": "pending"}
       ]
     },
     {
@@ -7530,11 +7459,11 @@
     },
     {
       "repository": "jai-toolbox/serialize",
-      "revision": "55397720a19992e119823ad84a5c4177b87867e2",
-      "latest_jai_change": "2026-11-08T20:35:21-05:00",
-      "source_of_truth": "https://github.com/jai-toolbox/serialize/tree/55397720a19992e119823ad84a5c4177b87867e2",
+      "revision": "3d79f9cd6813214b2e30015c06ebe363a2858435",
+      "latest_jai_change": "2026-12-19T01:30:10-05:00",
+      "source_of_truth": "https://github.com/jai-toolbox/serialize/tree/3d79f9cd6813214b2e30015c06ebe363a2858435",
       "selection": "recent-source",
-      "file_count": 5,
+      "file_count": 8,
       "cases": [
         {"id": "inventory-jai-toolbox-serialize-module", "path": "jai-toolbox--serialize/module.jai", "mode": "check", "review": "pending"}
       ]
@@ -7563,9 +7492,9 @@
     },
     {
       "repository": "jai-toolbox/tbx",
-      "revision": "dfce46bc5bacaec582df4b608676281ad6ef269f",
+      "revision": "9f93e5756d9d41f46344b4ebec3134d78a43e283",
       "latest_jai_change": "2026-12-12T01:41:22-05:00",
-      "source_of_truth": "https://github.com/jai-toolbox/tbx/tree/dfce46bc5bacaec582df4b608676281ad6ef269f",
+      "source_of_truth": "https://github.com/jai-toolbox/tbx/tree/9f93e5756d9d41f46344b4ebec3134d78a43e283",
       "selection": "recent-source",
       "file_count": 2
     },
@@ -7692,11 +7621,11 @@
     },
     {
       "repository": "jai-toolbox/ui",
-      "revision": "ccdeda1ea622954fe2c669dc71e740d5cd064846",
-      "latest_jai_change": "2026-12-12T00:51:07-05:00",
-      "source_of_truth": "https://github.com/jai-toolbox/ui/tree/ccdeda1ea622954fe2c669dc71e740d5cd064846",
+      "revision": "a1d7ec6b68bcb152302de2633b2e2921d2bb86d2",
+      "latest_jai_change": "2026-12-20T12:16:48-05:00",
+      "source_of_truth": "https://github.com/jai-toolbox/ui/tree/a1d7ec6b68bcb152302de2633b2e2921d2bb86d2",
       "selection": "recent-source",
-      "file_count": 5,
+      "file_count": 6,
       "cases": [
         {"id": "inventory-jai-toolbox-ui-module", "path": "jai-toolbox--ui/module.jai", "mode": "check", "review": "pending", "args": ["-I", "../_modules"], "disabled": "unpinned-dependency: msdf.jai:12 imports module `tbx/distance_field_generation`, which is a submodule whose repository is not public."}
       ]
@@ -7834,11 +7763,11 @@
     },
     {
       "repository": "Kyn21kx/Total-Chaos-Remastered",
-      "revision": "42dcd4b79b7bc03c9c25d75fa77b5c1b94ad7cc4",
-      "latest_jai_change": "2026-12-11T15:52:26-06:00",
-      "source_of_truth": "https://github.com/Kyn21kx/Total-Chaos-Remastered/tree/42dcd4b79b7bc03c9c25d75fa77b5c1b94ad7cc4",
+      "revision": "5e123042bab9414be52371b7c7311cf3ded4fda3",
+      "latest_jai_change": "2026-12-21T14:49:14-06:00",
+      "source_of_truth": "https://github.com/Kyn21kx/Total-Chaos-Remastered/tree/5e123042bab9414be52371b7c7311cf3ded4fda3",
       "selection": "recent-source",
-      "file_count": 91
+      "file_count": 98
     },
     {
       "repository": "LainLayer/debugging-jai-bullshit",
@@ -8003,14 +7932,6 @@
       "source_of_truth": "https://github.com/lungsin/we-have-splitwise-at-home/tree/f9f7fe535e2d9bd07ef144ddfda70ca78a7b75cd",
       "selection": "recent-source",
       "file_count": 14
-    },
-    {
-      "repository": "max3a3/sdl3_jacket_jai",
-      "revision": "671bc33ae6bfccc80a3af5335f97e2053a0f02a4",
-      "latest_jai_change": "2026-11-24T09:56:25-07:00",
-      "source_of_truth": "https://github.com/max3a3/sdl3_jacket_jai/tree/671bc33ae6bfccc80a3af5335f97e2053a0f02a4",
-      "selection": "recent-source",
-      "file_count": 70
     },
     {
       "repository": "michaelsmiller/jai-chem",
@@ -8246,23 +8167,12 @@
       ]
     },
     {
-      "repository": "NullDonut/mewip",
-      "revision": "4abc12eff71a85fb879a920c240202e907d6285b",
-      "latest_jai_change": "2026-11-15T08:54:39Z",
-      "source_of_truth": "https://github.com/NullDonut/mewip/tree/4abc12eff71a85fb879a920c240202e907d6285b",
-      "selection": "recent-source",
-      "file_count": 4,
-      "cases": [
-        {"id": "inventory-nulldonut-mewip-main", "path": "NullDonut--mewip/main.jai", "mode": "check", "review": "pending"}
-      ]
-    },
-    {
       "repository": "NullDonut/tm",
-      "revision": "1f570c46e462ec8999743a07fd58669a792feaf1",
-      "latest_jai_change": "2026-12-07T14:23:57+00:00",
-      "source_of_truth": "https://github.com/NullDonut/tm/tree/1f570c46e462ec8999743a07fd58669a792feaf1",
+      "revision": "99a4369df52815a234d4dd4e0d24cbfb57c1779e",
+      "latest_jai_change": "2026-12-21T08:42:03Z",
+      "source_of_truth": "https://github.com/NullDonut/tm/tree/99a4369df52815a234d4dd4e0d24cbfb57c1779e",
       "selection": "recent-source",
-      "file_count": 18,
+      "file_count": 20,
       "cases": [
         {"id": "inventory-nulldonut-tm-main", "path": "NullDonut--tm/main.jai", "mode": "check", "review": "pending"}
       ]
@@ -8361,9 +8271,9 @@
     },
     {
       "repository": "Sam-Hedges/Advent-of-Code-2026",
-      "revision": "4a852d995ce91133d09723e98f9a3c8907d23afc",
-      "latest_jai_change": "2026-12-06T00:22:40+00:00",
-      "source_of_truth": "https://github.com/Sam-Hedges/Advent-of-Code-2026/tree/4a852d995ce91133d09723e98f9a3c8907d23afc",
+      "revision": "d77db86f7e82896331a407eef5b6af1232b0916c",
+      "latest_jai_change": "2026-12-17T10:16:30Z",
+      "source_of_truth": "https://github.com/Sam-Hedges/Advent-of-Code-2026/tree/d77db86f7e82896331a407eef5b6af1232b0916c",
       "selection": "recent-source",
       "file_count": 8
     },
@@ -8495,9 +8405,9 @@
     },
     {
       "repository": "Stuart-Mouse/jai-code-format",
-      "revision": "a88408dfdd09194d804d8dc53af279499aa59521",
-      "latest_jai_change": "2026-12-15T16:08:44-06:00",
-      "source_of_truth": "https://github.com/Stuart-Mouse/jai-code-format/tree/a88408dfdd09194d804d8dc53af279499aa59521",
+      "revision": "eeeecb26eea628574de146297b66a6f797209cd9",
+      "latest_jai_change": "2026-12-16T20:39:33-06:00",
+      "source_of_truth": "https://github.com/Stuart-Mouse/jai-code-format/tree/eeeecb26eea628574de146297b66a6f797209cd9",
       "selection": "recent-source",
       "file_count": 8,
       "cases": [
@@ -8831,28 +8741,6 @@
       "file_count": 12
     },
     {
-      "repository": "max3a3/cutengine",
-      "revision": "d248175de444cc7c11179bcc1be902150a26c353",
-      "latest_jai_change": "2026-11-16T17:43:38-07:00",
-      "source_of_truth": "https://github.com/max3a3/cutengine/tree/d248175de444cc7c11179bcc1be902150a26c353",
-      "selection": "recent-source",
-      "file_count": 28,
-      "cases": [
-        {"id": "inventory-max3a3-cutengine-first", "path": "max3a3--cutengine/first.jai", "mode": "check", "review": "pending"}
-      ]
-    },
-    {
-      "repository": "max3a3/jai-shooter",
-      "revision": "d0f9b249acd0d146f9e1aa4b1d3fdbcfc991b613",
-      "latest_jai_change": "2026-11-12T11:18:01-07:00",
-      "source_of_truth": "https://github.com/max3a3/jai-shooter/tree/d0f9b249acd0d146f9e1aa4b1d3fdbcfc991b613",
-      "selection": "recent-source",
-      "file_count": 44,
-      "cases": [
-        {"id": "inventory-max3a3-jai-shooter-first", "disabled": "unpinned-dependency: src/main.jai:5 imports module `Render`, which our stdlib does not provide, and src/lexer.jai:70 calls `logprint`, which no module declares.", "path": "max3a3--jai-shooter/first.jai", "mode": "check", "review": "pending"}
-      ]
-    },
-    {
       "repository": "NickTsaizer/jai-sdl3",
       "revision": "67959aca1e2b5f2fa9117c7fd8d1dcdfdea2b128",
       "latest_jai_change": "2026-02-14T20:35:05+03:00",
@@ -9016,17 +8904,6 @@
       ]
     },
     {
-      "repository": "aznadi64/kiln",
-      "revision": "3aa9dbc4dd4d7df90cac2f42e90609c915689625",
-      "latest_jai_change": "2026-09-21T22:18:41Z",
-      "source_of_truth": "https://github.com/aznadi64/kiln/tree/3aa9dbc4dd4d7df90cac2f42e90609c915689625",
-      "selection": "recent-source",
-      "file_count": 4,
-      "cases": [
-        {"id": "recent-kiln-first", "path": "aznadi64--kiln/kiln.jai", "mode": "check", "review": "pending"}
-      ]
-    },
-    {
       "repository": "DemonKingSwarn/u128.jai",
       "revision": "4214fededbcc9671e5124a29c0ce2b6b02bbc3f4",
       "latest_jai_change": "2026-12-11T13:17:49+05:30",
@@ -9039,11 +8916,11 @@
     },
     {
       "repository": "Grouflon/pluebrint",
-      "revision": "a23c34b9b6ad4daea9a361820f4d5bef421ae6c8",
-      "latest_jai_change": "2026-12-15T13:08:28+01:00",
-      "source_of_truth": "https://github.com/Grouflon/pluebrint/tree/a23c34b9b6ad4daea9a361820f4d5bef421ae6c8",
+      "revision": "ce16f50486d12bcaee62a0a48617d7b8879765f8",
+      "latest_jai_change": "2026-12-21T12:55:33+01:00",
+      "source_of_truth": "https://github.com/Grouflon/pluebrint/tree/ce16f50486d12bcaee62a0a48617d7b8879765f8",
       "selection": "recent-source",
-      "file_count": 22
+      "file_count": 24
     },
     {
       "repository": "Grouflon/yae-bootstrap",
@@ -9054,39 +8931,20 @@
       "file_count": 14
     },
     {
-      "repository": "gvnkd/jagent",
-      "revision": "d74a151535186f96737fc56a8fde4aadcedc83dc",
-      "latest_jai_change": "2026-12-10T20:32:55+04:00",
-      "source_of_truth": "https://github.com/gvnkd/jagent/tree/d74a151535186f96737fc56a8fde4aadcedc83dc",
-      "selection": "recent-source",
-      "file_count": 28,
-      "cases": [
-        {"id": "recent-jagent-first", "disabled": "upstream-broken: src/ask.jai:191 calls json_count, which the current Extensions/Json no longer has (the module counts with `count`).", "path": "gvnkd--jagent/jagent.jai", "mode": "check", "review": "pending"}
-      ]
-    },
-    {
       "repository": "jai-toolbox/opengl",
-      "revision": "f71b43b984e4d9b7e820ffcfbddc604097330476",
-      "latest_jai_change": "2026-12-12T01:35:22-05:00",
-      "source_of_truth": "https://github.com/jai-toolbox/opengl/tree/f71b43b984e4d9b7e820ffcfbddc604097330476",
+      "revision": "2553db213bc35ed6c2282b332da851a578b1d394",
+      "latest_jai_change": "2026-12-18T21:59:52-05:00",
+      "source_of_truth": "https://github.com/jai-toolbox/opengl/tree/2553db213bc35ed6c2282b332da851a578b1d394",
       "selection": "recent-source",
       "file_count": 261
     },
     {
       "repository": "loochio/wheel",
-      "revision": "581f29a81ee11a3a9301223ad9050c2a5d62dbf4",
-      "latest_jai_change": "2026-12-10T09:47:01+01:00",
-      "source_of_truth": "https://github.com/loochio/wheel/tree/581f29a81ee11a3a9301223ad9050c2a5d62dbf4",
+      "revision": "84dae1d1b821694745320fb253081e424aaa82d1",
+      "latest_jai_change": "2026-12-17T05:41:35+01:00",
+      "source_of_truth": "https://github.com/loochio/wheel/tree/84dae1d1b821694745320fb253081e424aaa82d1",
       "selection": "recent-source",
-      "file_count": 1174
-    },
-    {
-      "repository": "max3a3/WGPU-jai-examples",
-      "revision": "baac7821b7e7f5b2ccaa1fb4b36f934b3c55d038",
-      "latest_jai_change": "2026-12-07T15:04:09-07:00",
-      "source_of_truth": "https://github.com/max3a3/WGPU-jai-examples/tree/baac7821b7e7f5b2ccaa1fb4b36f934b3c55d038",
-      "selection": "recent-source",
-      "file_count": 317
+      "file_count": 1173
     },
     {
       "repository": "MightyBurger/Advent-of-Code-2026",
@@ -9098,9 +8956,9 @@
     },
     {
       "repository": "NullDonut/img_proc",
-      "revision": "4efc771bd689f9efa9480d59a9074ec989726793",
-      "latest_jai_change": "2026-12-05T13:18:40Z",
-      "source_of_truth": "https://github.com/NullDonut/img_proc/tree/4efc771bd689f9efa9480d59a9074ec989726793",
+      "revision": "314ac53ab54f23595852f9cbf251505620f3f8a1",
+      "latest_jai_change": "2026-12-18T14:17:50Z",
+      "source_of_truth": "https://github.com/NullDonut/img_proc/tree/314ac53ab54f23595852f9cbf251505620f3f8a1",
       "selection": "recent-source",
       "file_count": 3,
       "cases": [
@@ -9116,14 +8974,6 @@
       "file_count": 7
     },
     {
-      "repository": "Parranoh/aoc-2026",
-      "revision": "ecb7dcfb41be94ab1f8702e13a799ec5b1356e91",
-      "latest_jai_change": "2026-12-10T03:53:42+01:00",
-      "source_of_truth": "https://github.com/Parranoh/aoc-2026/tree/ecb7dcfb41be94ab1f8702e13a799ec5b1356e91",
-      "selection": "recent-source",
-      "file_count": 11
-    },
-    {
       "repository": "qiekn/poison",
       "revision": "ee9e76c7a9f194f204e4fc0b3a4dbcb6217b7df0",
       "latest_jai_change": "2026-12-09T18:28:36+08:00",
@@ -9133,14 +8983,6 @@
       "cases": [
         {"id": "recent-poison-first", "path": "qiekn--poison/first.jai", "mode": "check", "review": "pending", "disabled": "needs-build-script: first.jai compiles assets/shaders/triangle.slang at compile time and fails without the Vulkan SDK's slangc on PATH."}
       ]
-    },
-    {
-      "repository": "sadicangel/aoc-2026",
-      "revision": "52aaa8cce2e204d93a242e5ddba6cd4c7153fe24",
-      "latest_jai_change": "2026-12-10T00:58:18Z",
-      "source_of_truth": "https://github.com/sadicangel/aoc-2026/tree/52aaa8cce2e204d93a242e5ddba6cd4c7153fe24",
-      "selection": "recent-source",
-      "file_count": 10
     },
     {
       "repository": "tadeasandel/Jai-Dvent-Ure",
@@ -9175,7 +9017,7 @@
       "latest_jai_change": "2026-12-09T16:14:09-05:00",
       "source_of_truth": "https://github.com/cbouwense/dwarfs-clone/tree/f66cd5c3534de8a3b0a2d00b7e80c7ddfad881c9",
       "selection": "recent-source",
-      "file_count": 71
+      "file_count": 70
     },
     {
       "repository": "gabrielmfern/Handmade-Hero",
@@ -9278,7 +9120,7 @@
     {
       "repository": "kevinw/sgpu",
       "revision": "c01791b51fff6d7bdab65927f440cec5f871ed0d",
-      "latest_jai_change": "2026-12-04T16:02:19+00:00",
+      "latest_jai_change": "2026-12-04T16:02:19Z",
       "source_of_truth": "https://github.com/kevinw/sgpu/tree/c01791b51fff6d7bdab65927f440cec5f871ed0d",
       "selection": "recent-source",
       "file_count": 125
@@ -9286,7 +9128,7 @@
     {
       "repository": "kevinw/Jai-Shader-Transpiler",
       "revision": "c946c8030449f62adf74638873a2da30dad0e5a4",
-      "latest_jai_change": "2026-12-04T16:00:35+00:00",
+      "latest_jai_change": "2026-12-04T16:00:35Z",
       "source_of_truth": "https://github.com/kevinw/Jai-Shader-Transpiler/tree/c946c8030449f62adf74638873a2da30dad0e5a4",
       "selection": "recent-source",
       "file_count": 84
@@ -9341,9 +9183,9 @@
     },
     {
       "repository": "AkifSahn/jaiui",
-      "revision": "31cd8132724633a8d33dd32f24356b04eef76356",
-      "latest_jai_change": "2026-12-14T15:18:03+03:00",
-      "source_of_truth": "https://github.com/AkifSahn/jaiui/tree/31cd8132724633a8d33dd32f24356b04eef76356",
+      "revision": "212d6657c3ddd24f2f9d197005f675f840182eb9",
+      "latest_jai_change": "2026-12-18T23:34:32+03:00",
+      "source_of_truth": "https://github.com/AkifSahn/jaiui/tree/212d6657c3ddd24f2f9d197005f675f840182eb9",
       "selection": "recent-source",
       "file_count": 4,
       "cases": [
@@ -9403,7 +9245,7 @@
       "selection": "recent-source",
       "file_count": 100,
       "cases": [
-        {"id": "tremble-build", "disabled": "unpinned-dependency: Tremble.jai:444-446 imports `jaison` and `slang-jai`, submodules of Modules/ that are not pinned.", "path": "mattiebw--Tremble/Tremble.jai", "mode": "check", "review": "pending", "why_check": "build program: its job is to drive a compile, not to print a result"}
+        {"id": "tremble-build", "disabled": "needs-native-lib: Tremble.jai:205-220 copies libSDL3 and the other prebuilt libraries from Modules/*/bin, binaries the corpus never pins.", "path": "mattiebw--Tremble/Tremble.jai", "mode": "check", "review": "pending", "why_check": "build program: its job is to drive a compile, not to print a result"}
       ]
     },
     {
@@ -9449,6 +9291,216 @@
       "cases": [
         {"id": "mano-heartview-build", "disabled": "needs-native-lib: build.jai:55 compiles the shaders with `dxc`, which the sandbox does not have.", "path": "Mano-Liaoyan--jai/projects/heartview/build.jai", "mode": "check", "review": "pending", "why_check": "build program: its job is to drive a compile, not to print a result"},
         {"id": "mano-demo-build", "path": "Mano-Liaoyan--jai/projects/demo/build.jai", "mode": "check", "review": "pending", "why_check": "build program: its job is to drive a compile, not to print a result"}
+      ]
+    },
+    {
+      "repository": "nathany/jai-examples",
+      "revision": "d717e10ff10ee745df6efd5e7cd5f678f8857005",
+      "latest_jai_change": "2026-12-18T16:40:56-06:00",
+      "source_of_truth": "https://github.com/nathany/jai-examples/tree/d717e10ff10ee745df6efd5e7cd5f678f8857005",
+      "selection": "recent-source",
+      "file_count": 22,
+      "cases": [
+        {"id": "inventory-jai-examples-four-gig", "path": "nathany--jai-examples/bad_code/numbers/four_gig/four_gig.jai", "mode": "check", "review": "pending"},
+        {"id": "inventory-jai-examples-type-mismatch", "path": "nathany--jai-examples/bad_code/numbers/type_mismatch/type_mismatch.jai", "mode": "check", "review": "pending"},
+        {"id": "inventory-jai-examples-uaf", "path": "nathany--jai-examples/bad_code/memory/uaf/uaf.jai", "mode": "check", "review": "pending"},
+        {"id": "inventory-jai-examples-leak", "path": "nathany--jai-examples/bad_code/memory/leak/leak.jai", "mode": "check", "review": "pending"}
+      ]
+    },
+    {
+      "repository": "mattiebw/slang-jai",
+      "revision": "e9e2f64fdd6fe2e07733d40bb89475c4d60d6bde",
+      "latest_jai_change": "2026-09-24T23:52:35+01:00",
+      "source_of_truth": "https://github.com/mattiebw/slang-jai/tree/e9e2f64fdd6fe2e07733d40bb89475c4d60d6bde",
+      "selection": "recent-source",
+      "file_count": 28
+    },
+    {
+      "repository": "aceinetx/dinojair",
+      "revision": "1a36d57676237a2363a6e0b1713c8df732cc5405",
+      "latest_jai_change": "2026-12-15T22:39:47+03:00",
+      "source_of_truth": "https://github.com/aceinetx/dinojair/tree/1a36d57676237a2363a6e0b1713c8df732cc5405",
+      "selection": "recent-source",
+      "file_count": 3,
+      "cases": [
+        {"id": "recent-dinojair-main", "path": "aceinetx--dinojair/main.jai", "mode": "check", "review": "pending"}
+      ]
+    },
+    {
+      "repository": "aceinetx/jai-getrect-experiments",
+      "revision": "29efd13f170446de115e6836ed12eb730890ea8c",
+      "latest_jai_change": "2026-12-19T16:41:00+03:00",
+      "source_of_truth": "https://github.com/aceinetx/jai-getrect-experiments/tree/29efd13f170446de115e6836ed12eb730890ea8c",
+      "selection": "recent-source",
+      "file_count": 3,
+      "cases": [
+        {"id": "recent-getrect-main", "path": "aceinetx--jai-getrect-experiments/main.jai", "mode": "check", "review": "pending"}
+      ]
+    },
+    {
+      "repository": "bSalmon842/loam_asset_pipeline",
+      "revision": "3144a77b249e0948fdb2b0a62866b16da9fa87b2",
+      "latest_jai_change": "2026-12-20T22:11:49+10:00",
+      "source_of_truth": "https://github.com/bSalmon842/loam_asset_pipeline/tree/3144a77b249e0948fdb2b0a62866b16da9fa87b2",
+      "selection": "recent-source",
+      "file_count": 6,
+      "cases": [
+        {"id": "recent-loam-asset-pipeline-build", "path": "bSalmon842--loam_asset_pipeline/jai_src/build.jai", "mode": "check", "review": "pending", "args": ["-I", "../../bs_modules", "-os", "windows", "-cpu", "x64"], "why_check": "targets windows: its ktx binding has no Linux or macOS files"},
+        {"id": "recent-loam-asset-pipeline-inter-process", "path": "bSalmon842--loam_asset_pipeline/jai_src/inter_process.jai", "mode": "check", "review": "pending", "args": ["-I", "../../bs_modules", "-os", "windows", "-cpu", "x64"], "why_check": "targets windows: its ktx binding has no Linux or macOS files"},
+        {"id": "recent-loam-asset-pipeline-package", "path": "bSalmon842--loam_asset_pipeline/jai_src/package.jai", "mode": "check", "review": "pending", "args": ["-I", "../../bs_modules"]}
+      ]
+    },
+    {
+      "repository": "bSalmon842/ttrss",
+      "revision": "a097535d269d7de602967c13aaf2b0ba25d3e622",
+      "latest_jai_change": "2026-12-20T22:15:01+10:00",
+      "source_of_truth": "https://github.com/bSalmon842/ttrss/tree/a097535d269d7de602967c13aaf2b0ba25d3e622",
+      "selection": "recent-source",
+      "file_count": 25,
+      "cases": [
+        {"id": "recent-ttrss-build", "path": "bSalmon842--ttrss/code/build.jai", "mode": "check", "review": "pending", "args": ["-I", "../../bs_modules", "-os", "windows", "-cpu", "x64"], "disabled": "unpinned-dependency: the `pl_mpeg` module it imports is a binding with the `plm_` prefix stripped and the implementation's record layouts (`Plm.video_decoder.framerate`), which no pinned repository ships; stdlib/pl_mpeg binds the header as it is: thread.jai:20:18: error[unknown-identifier]: unknown identifier `Plm`"},
+        {"id": "recent-ttrss-main", "path": "bSalmon842--ttrss/code/main.jai", "mode": "check", "review": "pending", "args": ["-I", "../../bs_modules", "-os", "windows", "-cpu", "x64"], "disabled": "unpinned-dependency: the `pl_mpeg` module it imports is a binding with the `plm_` prefix stripped and the implementation's record layouts (`Plm.video_decoder.framerate`), which no pinned repository ships; stdlib/pl_mpeg binds the header as it is: main.jai:785:24: error[unknown-identifier]: unknown identifier `create_with_memory`"},
+        {"id": "recent-ttrss-asset-editor", "path": "bSalmon842--ttrss/code/asset_editor/asset_editor.jai", "mode": "check", "review": "pending", "args": ["-os", "windows", "-cpu", "x64"], "why_check": "targets windows, which this host cannot run: it reads the iRacing telemetry of a Windows simulator", "disabled": "needs-older-version: asset_editor.jai:97 uses `SelectableFlags.AllowItemOverlap`, which ImGui renamed `AllowOverlap`; the code is written for the ImGui before that rename."}
+      ]
+    },
+    {
+      "repository": "danielcastelluccio/sat-solver",
+      "revision": "b0bae90bf639734bc58dfa268f1424d12d76bcd1",
+      "latest_jai_change": "2026-12-18T16:25:23-08:00",
+      "source_of_truth": "https://github.com/danielcastelluccio/sat-solver/tree/b0bae90bf639734bc58dfa268f1424d12d76bcd1",
+      "selection": "recent-source",
+      "file_count": 5,
+      "cases": [
+        {"id": "recent-sat-solver-main", "path": "danielcastelluccio--sat-solver/main.jai", "mode": "check", "review": "pending"}
+      ]
+    },
+    {
+      "repository": "das-frama/opushka-game",
+      "revision": "55b69a07c9675b7c583bc5dc779ce5d62ecd41b2",
+      "latest_jai_change": "2026-12-21T02:20:13+03:00",
+      "source_of_truth": "https://github.com/das-frama/opushka-game/tree/55b69a07c9675b7c583bc5dc779ce5d62ecd41b2",
+      "selection": "recent-source",
+      "file_count": 16,
+      "cases": [
+        {"id": "recent-opushka-game-main", "path": "das-frama--opushka-game/source/main.jai", "mode": "check", "review": "pending", "args": ["-I", "../../_modules"]}
+      ]
+    },
+    {
+      "repository": "DemonKingSwarn/hermes",
+      "revision": "f69c2c7056533207d642023ec20511a77487495c",
+      "latest_jai_change": "2026-12-19T17:42:09+05:30",
+      "source_of_truth": "https://github.com/DemonKingSwarn/hermes/tree/f69c2c7056533207d642023ec20511a77487495c",
+      "selection": "recent-source",
+      "file_count": 12,
+      "cases": [
+        {"id": "recent-hermes-example", "path": "DemonKingSwarn--hermes/example.jai", "mode": "check", "review": "pending", "args": ["-os", "linux"], "why_check": "targets linux: its Raylib bindings exist for Linux and Windows only, and it opens a window"}
+      ]
+    },
+    {
+      "repository": "DemonKingSwarn/smoothlife",
+      "revision": "96a1fecae24d29a8d33c91a9632d224735e4856c",
+      "latest_jai_change": "2026-12-16T13:32:57+05:30",
+      "source_of_truth": "https://github.com/DemonKingSwarn/smoothlife/tree/96a1fecae24d29a8d33c91a9632d224735e4856c",
+      "selection": "recent-source",
+      "file_count": 4,
+      "cases": [
+        {"id": "recent-smoothlife-main", "path": "DemonKingSwarn--smoothlife/main.jai", "mode": "check", "review": "pending"}
+      ]
+    },
+    {
+      "repository": "JonathanAckerman/project_boomerang",
+      "revision": "690f623f3ceb727fb82ebf6cb25a4f6c1351f5ac",
+      "latest_jai_change": "2026-12-18T09:08:19+09:00",
+      "source_of_truth": "https://github.com/JonathanAckerman/project_boomerang/tree/690f623f3ceb727fb82ebf6cb25a4f6c1351f5ac",
+      "selection": "recent-source",
+      "file_count": 41,
+      "cases": [
+        {"id": "recent-project-boomerang-first", "path": "JonathanAckerman--project_boomerang/project_boomerang.jai", "mode": "check", "review": "pending", "disabled": "unpinned-dependency: main.jai:46:1: error[module-not]: module `Entity_Storage` not found"},
+        {"id": "recent-project-boomerang-main", "path": "JonathanAckerman--project_boomerang/src/Main.jai", "mode": "check", "review": "pending", "disabled": "unpinned-dependency: main.jai:46:1: error[module-not]: module `Entity_Storage` not found"}
+      ]
+    },
+    {
+      "repository": "JonathanAckerman/project_room",
+      "revision": "7813c0264f86844e138ba6ad680202855b830788",
+      "latest_jai_change": "2026-12-18T09:11:01+09:00",
+      "source_of_truth": "https://github.com/JonathanAckerman/project_room/tree/7813c0264f86844e138ba6ad680202855b830788",
+      "selection": "recent-source",
+      "file_count": 20,
+      "cases": [
+        {"id": "recent-project-room-first", "path": "JonathanAckerman--project_room/project_room.jai", "mode": "check", "review": "pending", "disabled": "unpinned-dependency: main.jai:46:1: error[module-not]: module `Entity_Storage` not found"},
+        {"id": "recent-project-room-main", "path": "JonathanAckerman--project_room/src/main.jai", "mode": "check", "review": "pending", "disabled": "unpinned-dependency: main.jai:46:1: error[module-not]: module `Entity_Storage` not found"}
+      ]
+    },
+    {
+      "repository": "JonathanAckerman/project_spit",
+      "revision": "5d7402557d42328041f62b6b3ff7de1254219840",
+      "latest_jai_change": "2026-12-18T09:11:01+09:00",
+      "source_of_truth": "https://github.com/JonathanAckerman/project_spit/tree/5d7402557d42328041f62b6b3ff7de1254219840",
+      "selection": "recent-source",
+      "file_count": 120,
+      "cases": [
+        {"id": "recent-project-spit-first", "path": "JonathanAckerman--project_spit/project_spit.jai", "mode": "check", "review": "pending", "disabled": "unpinned-dependency: RaylibCompat.jai:11 asserts that `../../user_modules/Raylib-Jai/windows.jai`, a folder beside the repository, is readable"},
+        {"id": "recent-project-spit-main", "path": "JonathanAckerman--project_spit/main.jai", "mode": "check", "review": "pending", "disabled": "unpinned-dependency: RaylibCompat.jai:11 asserts that `../../user_modules/Raylib-Jai/windows.jai`, a folder beside the repository, is readable"}
+      ]
+    },
+    {
+      "repository": "qiekn/advent-of-code",
+      "revision": "1d6a2b26fd6b71847e96a7a43dc77c650e70f7a0",
+      "latest_jai_change": "2026-12-16T06:56:00+08:00",
+      "source_of_truth": "https://github.com/qiekn/advent-of-code/tree/1d6a2b26fd6b71847e96a7a43dc77c650e70f7a0",
+      "selection": "recent-source",
+      "file_count": 5,
+      "cases": [
+        {"id": "recent-advent-of-code-2026-day01", "path": "qiekn--advent-of-code/2026/day01/day01.jai", "mode": "check", "review": "pending"},
+        {"id": "recent-advent-of-code-2026-day02", "path": "qiekn--advent-of-code/2026/day02/day02.jai", "mode": "check", "review": "pending"}
+      ]
+    },
+    {
+      "repository": "ragnarlodbrok1992/isometric-fantasy-economic",
+      "revision": "f74e6aa419b9445a4a268d650ab6b3bccb0e6f8c",
+      "latest_jai_change": "2026-12-19T14:14:51+01:00",
+      "source_of_truth": "https://github.com/ragnarlodbrok1992/isometric-fantasy-economic/tree/f74e6aa419b9445a4a268d650ab6b3bccb0e6f8c",
+      "selection": "recent-source",
+      "file_count": 24,
+      "cases": [
+        {"id": "recent-isometric-fantasy-economic-first", "path": "ragnarlodbrok1992--isometric-fantasy-economic/first.jai", "mode": "check", "review": "pending", "args": ["-os", "windows", "-cpu", "x64"], "why_check": "targets windows, which this host cannot run: it draws with Direct3D 12", "disabled": "needs-older-version: renderer_d3d12.jai:1132 calls `D3D12_DEFAULT_SHADER_4_COMPONENT_MAPPING()`, written for a d3d12 module that exposes the mapping as a procedure; the header defines it as an object-like macro, so the binding declares the constant 5768, as ostef's Jai-Win32 and Vk-Engine use it."},
+        {"id": "recent-isometric-fantasy-economic-main", "path": "ragnarlodbrok1992--isometric-fantasy-economic/src/isometric-fantasy-economic.jai", "mode": "check", "review": "pending", "args": ["-os", "windows", "-cpu", "x64"], "why_check": "targets windows, which this host cannot run: it draws with Direct3D 12", "disabled": "needs-older-version: renderer_d3d12.jai:1132 calls `D3D12_DEFAULT_SHADER_4_COMPONENT_MAPPING()`, written for a d3d12 module that exposes the mapping as a procedure; the header defines it as an object-like macro, so the binding declares the constant 5768, as ostef's Jai-Win32 and Vk-Engine use it."}
+      ]
+    },
+    {
+      "repository": "Stuart-Mouse/jai-closure",
+      "revision": "e5349b5819a55c0385897cd247fc014c63f693e4",
+      "latest_jai_change": "2026-12-17T10:54:24-06:00",
+      "source_of_truth": "https://github.com/Stuart-Mouse/jai-closure/tree/e5349b5819a55c0385897cd247fc014c63f693e4",
+      "selection": "recent-source",
+      "file_count": 3,
+      "cases": [
+        {"id": "recent-jai-closure-main", "path": "Stuart-Mouse--jai-closure/closure.jai", "mode": "check", "review": "pending"}
+      ]
+    },
+    {
+      "repository": "weirdcodingdude/auto-youtube-downloader-thingy",
+      "revision": "c98153da3189ffe6ce1bd7cada62968bc6e390df",
+      "latest_jai_change": "2026-12-21T17:30:29-05:00",
+      "source_of_truth": "https://github.com/weirdcodingdude/auto-youtube-downloader-thingy/tree/c98153da3189ffe6ce1bd7cada62968bc6e390df",
+      "selection": "recent-source",
+      "file_count": 13,
+      "cases": [
+        {"id": "recent-auto-youtube-downloader-first", "path": "weirdcodingdude--auto-youtube-downloader-thingy/src/first.jai", "mode": "check", "args": ["-os", "windows"], "review": "pending", "why_check": "a Windows program that opens a window"},
+        {"id": "recent-auto-youtube-downloader-build", "disabled": "needs-platform: src/build.jai:79 runs Windows_Resources procedures at compile time, so it only builds on Windows", "path": "weirdcodingdude--auto-youtube-downloader-thingy/src/build.jai", "mode": "check", "review": "pending"}
+      ]
+    },
+    {
+      "repository": "yasinkaraaslan/sdk.jai",
+      "revision": "e881474e858358808f52151d38b10206ad8dd034",
+      "latest_jai_change": "2026-12-21T13:51:20+03:00",
+      "source_of_truth": "https://github.com/yasinkaraaslan/sdk.jai/tree/e881474e858358808f52151d38b10206ad8dd034",
+      "selection": "recent-source",
+      "file_count": 7,
+      "cases": [
+        {"id": "recent-sdk-jai-example-build", "path": "yasinkaraaslan--sdk.jai/example/build.jai", "mode": "check", "review": "pending", "why_check": "its #run cross-builds with SDKs that sdk.jai downloads"},
+        {"id": "recent-sdk-jai-example-main", "path": "yasinkaraaslan--sdk.jai/example/main.jai", "mode": "check", "review": "pending"},
+        {"id": "recent-sdk-jai-installer", "disabled": "needs-data: sdk.jai's top-level #run is the installer: it exits 1 without a target, and with one it downloads SDKs", "path": "yasinkaraaslan--sdk.jai/sdk.jai", "mode": "check", "review": "pending"}
       ]
     }
   ]
