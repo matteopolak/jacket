@@ -73,7 +73,8 @@ def main():
     values = run([executable]).splitlines()
     if len(values) != len(expressions):
         raise RuntimeError("Native ABI probe did not return every requested value")
-    jai = ['#import "Basic";', 'B :: #import "Bindings_Generator";', 'main :: () {']
+    # This program checks the module's private declarations from outside the module's folder.
+    jai = ['// jailint: allow-file(module-private-name)', '#import "Basic";', 'B :: #import "Bindings_Generator";', 'main :: () {']
     for (_, expression), value in zip(expressions, values):
         jai.append(f'    assert(({expression}) == {int(value)});')
     jai += ['    print("ok\\n");', '}']
