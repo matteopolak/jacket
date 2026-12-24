@@ -16,14 +16,18 @@ pub struct Roots {
     /// The folder holding each module that sits in a subfolder of its repository, so that
     /// `#import "<folder name>"` finds it from anywhere in the program.
     pub modules: Vec<PathBuf>,
+    /// The builds of the libraries built from recipes, one per target.
+    pub bindings: crate::bindings::Roots,
 }
 
-/// Where each dependency of `config` is, relative to `base` (the folder holding the
-/// `jacket.toml`): its `path`, else `modules/<name>`.
+/// Where each git dependency of `config` is, relative to `base` (the folder holding the
+/// `jacket.toml`): its `path`, else `modules/<name>`. A library built from a recipe
+/// (`bindings`) has no folder in the project.
 pub fn dependency_dirs(base: &Path, config: &Config) -> Vec<(String, PathBuf)> {
     config
         .dependencies
         .iter()
+        .filter(|(_, entry)| entry.bindings.is_none())
         .map(|(name, entry)| {
             let path = entry
                 .path
@@ -246,8 +250,8 @@ pub fn dependency_roots(
         Some(base.to_path_buf())
     };
 
-    if let Some(root) = workspace_root {
-        for member in crate::workspace::members(files, &root).unwrap_or_default() {
+    if let Some(root) = &workspace_root {
+        for member in crate::workspace::members(files, root).unwrap_or_default() {
             if let Some(parent) = member.dir.parent()
                 && !roots.modules.iter().any(|seen| seen == parent)
             {
@@ -258,8 +262,10 @@ pub fn dependency_roots(
 
     let mut copies: BTreeMap<&str, Vec<&str>> = BTreeMap::new();
 
-    for key in config.dependencies.keys() {
-        copies.entry(import_name(key)).or_default().push(key);
+    for (key, entry) in &config.dependencies {
+        if entry.bindings.is_none() {
+            copies.entry(import_name(key)).or_default().push(key);
+        }
     }
 
     let dirs = dependency_dirs(base, config);
@@ -347,6 +353,19 @@ pub fn dependency_roots(
             roots.packages.push((dir.clone(), paths));
         }
     }
+
+    // The libraries built from recipes. In a workspace their records and pins are the root's.
+    let root = workspace_root.as_deref().unwrap_or(base);
+    let mut entries = config.dependencies.clone();
+
+    if root != base
+        && let Ok(text) = files.read(&root.join(FILE_NAME))
+        && let Ok((found, _)) = crate::parse_lenient(&text)
+    {
+        entries.extend(found.workspace.dependencies);
+    }
+
+    roots.bindings = crate::bindings::roots(files, root, &entries);
 
     Ok(roots)
 }
@@ -487,7 +506,12 @@ mod tests {
 
         let error = dependency_roots(&Denied, Path::new("/p"), &config()).unwrap_err();
 
-        assert!(error.to_string().contains("modules/dep/jacket.toml"));
+        assert_eq!(error.path, PathBuf::from("/p/modules/dep/jacket.toml"));
+        assert!(
+            error
+                .to_string()
+                .contains(&error.path.display().to_string())
+        );
         assert!(error.message.contains("could not be read"));
     }
 
@@ -604,8 +628,7 @@ foo = { git = "x/foo", tag = "v1.4.0", shared = true }
             .packages
             .iter()
             .find(|(dir, _)| dir.ends_with(package))
-            .map(|(_, paths)| paths.clone())
-            .unwrap_or_default()
+            .map_or_default(|(_, paths)| paths.clone())
     }
 
     #[test]

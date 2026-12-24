@@ -236,8 +236,11 @@ fn the_whole_install_is_replaced() {
             .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
             .collect();
 
+        // The lock file stays, for the reason `swap::lock` gives.
         assert!(
-            !left.iter().any(|n| n.contains(".jacket-")),
+            !left
+                .iter()
+                .any(|n| n.contains(".jacket-") && n != "install.jacket-lock"),
             "leftovers {left:?}"
         );
     }
@@ -510,4 +513,59 @@ fn the_latest_version_is_the_tag_without_its_prefix() {
     let odd = Fake::new(&s.0, "nightly", "new");
 
     assert!(latest_version(&odd).is_err());
+}
+
+/// A [`Fake`] that runs something while the download is being unpacked.
+struct Midway<'a> {
+    fake: &'a Fake,
+    midway: &'a dyn Fn(),
+}
+
+impl Source for Midway<'_> {
+    fn release_json(&self, tag: Option<&str>) -> Result<String, String> {
+        self.fake.release_json(tag)
+    }
+
+    fn download(&self, url: &str, dest: &Path) -> Result<(), String> {
+        self.fake.download(url, dest)
+    }
+
+    fn extract(&self, archive: &Path, dest: &Path) -> Result<(), String> {
+        self.fake.extract(archive, dest)?;
+        (self.midway)();
+        Ok(())
+    }
+}
+
+#[test]
+fn a_second_upgrade_leaves_a_running_one_alone() {
+    let s = Scratch::new();
+    let exe = make_install(&s.0.join("install"), "old");
+    let fake = Fake::new(&s.0, "v0.22.0", "new");
+    let midway = || {
+        let check = Options {
+            check: true,
+            ..Options::default()
+        };
+
+        run(&exe, "0.21.0", &fake, Mode::native(), &check, true).unwrap();
+        let error = run(&exe, "0.21.0", &fake, Mode::native(), &yes(), true).unwrap_err();
+
+        assert!(error.contains("another `jacket upgrade`"), "{error}");
+    };
+    let source = Midway {
+        fake: &fake,
+        midway: &midway,
+    };
+    let target = Target {
+        exe: &exe,
+        current: "0.21.0",
+        asset: ASSET,
+        source: &source,
+        mode: Mode::native(),
+        confirm: &|_| true,
+    };
+
+    upgrade(&target, &yes()).unwrap();
+    assert_eq!(read(&exe).as_deref(), Some("new"));
 }

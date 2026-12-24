@@ -14,6 +14,9 @@ const NEW: &str =
 
 /// A scratch directory of its own, so tests do not share files. It is a project root, so the
 /// migration covers this folder and never one that holds the temporary directory.
+#[path = "migrate/moved.rs"]
+mod moved;
+
 fn scratch(name: &str) -> test_support::TempDir {
     let dir = test_support::TempDir::new(&format!("jacket-test-{name}"));
 
@@ -690,18 +693,6 @@ main :: () {
 }
 
 #[test]
-fn a_removed_module_gets_a_note_and_no_rewrite() {
-    let old = "#import \"Basic\";\n#import \"Render\";\nmain :: () {}\n";
-    let (after, shown) = migrated("migrate-removed-module", old);
-
-    assert_eq!(after, old);
-    assert!(
-        shown.contains("main.jai:2:1: removed-modules: the `Render` module was removed"),
-        "{shown}"
-    );
-}
-
-#[test]
 fn the_long_double_module_becomes_float128() {
     assert_migrates(
         "migrate-long-double",
@@ -1173,4 +1164,55 @@ main :: () {
 
     assert_eq!(after, old, "{shown}");
     assert!(shown.contains("several names"), "{shown}");
+}
+
+#[test]
+fn a_file_loaded_from_outside_the_work_tree_is_guarded_by_its_own_repository() {
+    let old = "helper :: (p: *int) -> int {\n    return <<p;\n}\n";
+    let new = "helper :: (p: *int) -> int {\n    return p.*;\n}\n";
+    let shared = repository("migrate-shared", old);
+    let load = format!(
+        "#load \"{}\";\n",
+        shared
+            .join("main.jai")
+            .display()
+            .to_string()
+            .replace('\\', "/")
+    );
+    let dir = repository("migrate-loads-outside", &format!("{OLD}{load}"));
+    // Committed in a repository of its own, so git can give it back.
+    let out = migrate(&dir, &["--apply"]);
+
+    assert!(out.status.success(), "{}", text(&out));
+    assert_eq!(
+        std::fs::read_to_string(shared.join("main.jai")).unwrap(),
+        new
+    );
+    // A change in that repository is one the migration would mix with its own.
+    git(&dir, &["checkout", "-q", "."]);
+    std::fs::write(shared.join("main.jai"), format!("{old}// mine\n")).unwrap();
+    let out = migrate(&dir, &["--apply"]);
+
+    assert_eq!(out.status.code(), Some(2), "{}", text(&out));
+    assert!(
+        text(&out).contains("commit or stash them first"),
+        "{}",
+        text(&out)
+    );
+}
+
+#[test]
+fn apply_leaves_a_file_git_ignores_alone() {
+    let dir = scratch("migrate-ignored");
+
+    git(&dir, &["init", "-q"]);
+    std::fs::write(dir.join(".gitignore"), "main.jai\n").unwrap();
+    std::fs::write(dir.join("main.jai"), OLD).unwrap();
+    git(&dir, &["add", "-A"]);
+    git(&dir, &["commit", "-q", "-m", "init"]);
+
+    let out = migrate(&dir, &["--apply", "main.jai"]);
+
+    assert!(!out.status.success(), "{}", text(&out));
+    assert_eq!(std::fs::read_to_string(dir.join("main.jai")).unwrap(), OLD);
 }

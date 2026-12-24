@@ -67,6 +67,12 @@ fn build_writes_the_module_the_page_and_the_assets() {
     let (ok, text) = jacket(&root, &["build", "--target", "web"]);
 
     assert!(ok, "{text}");
+    // Python's server takes the type of a `.mjs` file from the registry on Windows, and a browser
+    // refuses a script sent as plain text.
+    assert!(
+        text.contains("npx serve ") && !text.contains("http.server"),
+        "{text}"
+    );
 
     let out = root.join("target/out/web/debug");
     let module = std::fs::read(out.join("toy.wasm")).unwrap();
@@ -216,4 +222,55 @@ fn web64_builds_a_memory64_module() {
     let (ok, text) = jacket(&root, &["check", "--target", "web64"]);
 
     assert!(ok, "{text}");
+}
+
+#[test]
+fn a_web_build_registers_its_output_folder() {
+    if !toolchain::buildable("wasm32-unknown-web") {
+        return;
+    }
+
+    let root = project("web-folder");
+    let (ok, text) = jacket(&root, &["build", "--target", "web"]);
+
+    assert!(ok, "{text}");
+    assert!(root.join("target/.gitignore").is_file(), "git sees target/");
+
+    let (ok, text) = jacket(&root, &["clean"]);
+
+    assert!(ok, "{text}");
+    assert!(!root.join("target").exists(), "{text}");
+}
+
+/// Programs in different folders of one project get sites of their own, so building one does not
+/// remove another's.
+#[test]
+fn programs_in_different_folders_do_not_share_a_site() {
+    if !toolchain::buildable("wasm32-unknown-web") {
+        return;
+    }
+
+    let root = TempDir::new("web-folders");
+
+    std::fs::write(root.join("jacket.toml"), "").unwrap();
+
+    for name in ["one", "two"] {
+        let folder = root.join("examples").join(name);
+
+        std::fs::create_dir_all(&folder).unwrap();
+        std::fs::write(folder.join("main.jai"), "main :: () {}\n").unwrap();
+        let (ok, text) = jacket(&folder, &["build", "--target", "web", "main.jai"]);
+
+        assert!(ok, "{text}");
+    }
+
+    let out = root.join("target/out/web/debug/examples");
+
+    for name in ["one", "two"] {
+        assert!(
+            out.join(name).join(format!("{name}.wasm")).is_file(),
+            "{name}"
+        );
+        assert!(out.join(name).join("index.html").is_file(), "{name}");
+    }
 }

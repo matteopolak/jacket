@@ -12,9 +12,9 @@ mod compile;
 mod debugger;
 mod doc;
 mod identity;
+mod ios;
 mod migrate;
 mod output;
-mod parallel;
 mod profile;
 mod project;
 mod shown;
@@ -37,7 +37,8 @@ use std::process::ExitCode;
 use clap::Parser;
 use cli::{Cli, Command, TOOL_COMMANDS};
 use jacket_config::Disk;
-use jacket_dep::{deb, dep, git, markup, net, prerequisite};
+use jacket_config::run_bin;
+use jacket_dep::{deb, dep, git, markup, net, parallel, prerequisite, staging};
 
 fn main() -> ExitCode {
     jaic_toolchain::stop_with_parent::install();
@@ -92,7 +93,10 @@ fn run(args: Vec<OsString>) -> ExitCode {
     } else {
         args
     };
-    let cli = Cli::parse_from(std::iter::once(OsString::from("jacket")).chain(args));
+    let cli = match Cli::try_parse_from(std::iter::once(OsString::from("jacket")).chain(args)) {
+        Ok(cli) => cli,
+        Err(error) => clap_exit(&error),
+    };
 
     match cli.command {
         Command::Test(test) => test::run(&test, &cwd, None),
@@ -100,10 +104,12 @@ fn run(args: Vec<OsString>) -> ExitCode {
         Command::New {
             name,
             lib,
-        } => commands::new(&name, lib),
+            no_git,
+        } => commands::new(&name, lib, !no_git),
         Command::Init {
             lib,
-        } => commands::init(lib),
+            no_git,
+        } => commands::init(lib, !no_git),
         Command::Doc(args) => doc::run(&args, &cwd),
         Command::Config {
             action,
@@ -139,6 +145,21 @@ fn run(args: Vec<OsString>) -> ExitCode {
         // Handled above, before clap saw them.
         _ => ExitCode::from(2),
     }
+}
+
+/// Ends as `error` says. Help and the version are the output asked for, which clap would otherwise drop
+/// without a word when it cannot be written.
+fn clap_exit(error: &clap::Error) -> ! {
+    if error.use_stderr() {
+        error.exit();
+    }
+
+    let printed = error
+        .print()
+        .and_then(|()| std::io::Write::flush(&mut std::io::stdout()));
+
+    jaic::stdout::finish_or_exit(printed, 1);
+    std::process::exit(0);
 }
 
 /// `command` is one of [`TOOL_COMMANDS`]; `args` are everything after it.
@@ -183,13 +204,7 @@ fn tool_command(command: &str, args: &[OsString], cwd: &Path) -> ExitCode {
 
     match command {
         "lint" => return run_tool(tools::JAILINT, "lint", args),
-        "fmt" => {
-            return run_tool(
-                tools::JAIFMT,
-                "fmt",
-                &workspace::fmt_args(args, loaded.as_ref()),
-            );
-        }
+        "fmt" => return run_tool(tools::JAIFMT, "fmt", args),
         "lsp" => return run_tool(tools::JAILSP, "lsp", args),
         _ => {}
     }
@@ -200,7 +215,7 @@ fn tool_command(command: &str, args: &[OsString], cwd: &Path) -> ExitCode {
     };
 
     if selected.print {
-        print!("{}", selected.resolved.show());
+        jaic::stdout::write_or_exit(&selected.resolved.show(), 1);
         return ExitCode::SUCCESS;
     }
 
@@ -214,14 +229,41 @@ fn tool_command(command: &str, args: &[OsString], cwd: &Path) -> ExitCode {
 
     match command {
         "build" if android::selected(&args) => android::build(&args, &ctx),
+        "build" if ios::selected(&args) => ios::build(&args, &ctx),
         "build" if web::selected(&args) => web::build(&args, &ctx),
         "build" => run_jaic(false, &args, &ctx),
         "check" if android::selected(&args) => run_jaic(true, &android::for_check(&args), &ctx),
+        "check" if ios::selected(&args) => run_jaic(true, &ios::for_check(&args), &ctx),
         "check" if web::selected(&args) => run_jaic(true, &web::for_check(&args), &ctx),
         "check" => run_jaic(true, &args, &ctx),
         "watch" => watch::run(&args, &ctx),
-        _ => run_program(&args, &ctx),
+        _ => match built_only(&args) {
+            Some(error) => commands::fail(error),
+            None => run_program(&args, &ctx),
+        },
     }
+}
+
+/// The error for `jacket run` with a `--target` whose app only `jacket build` can make: nothing
+/// here installs it on a device or serves its page.
+fn built_only(args: &[OsString]) -> Option<String> {
+    let (name, app, next) = [
+        ("android", "Android apps", "install the APK with `adb`"),
+        ("ios", "iOS apps", "install the `.app` on the device"),
+        (
+            "ios-simulator",
+            "iOS apps",
+            "install the `.app` with `xcrun simctl`",
+        ),
+        ("web", "web pages", "serve the folder it names"),
+        ("web64", "web pages", "serve the folder it names"),
+    ]
+    .into_iter()
+    .find(|(name, ..)| target_words::selected(args, name))?;
+
+    Some(format!(
+        "`jacket run` doesn't start {app}\nhelp: `jacket build --target {name}`, then {next}"
+    ))
 }
 
 /// Starts `tool` with `args`, or says it cannot be found.
@@ -241,7 +283,7 @@ fn run_jaic(check: bool, args: &[OsString], ctx: &compile::Context) -> ExitCode 
         match tools::status(jaic.as_os_str(), argv, env) {
             Ok(code) => ExitCode::from(code),
             Err(error) => {
-                crate::status::error(format_args!("could not start `jaic`: {error}"));
+                crate::status::error(tools::not_started(jaic, &error));
                 ExitCode::from(127)
             }
         }
@@ -271,7 +313,7 @@ pub(crate) fn build_with(
     ) else {
         return ExitCode::from(127);
     };
-    let expansion = match target::expand(args, ctx.loaded.map(|loaded| &loaded.config)) {
+    let expansion = match target::expand_command(args, ctx.loaded.map(|loaded| &loaded.config)) {
         Ok(expansion) => expansion,
         Err(error) => return commands::fail(error),
     };
@@ -304,21 +346,29 @@ pub(crate) fn build_with(
     code
 }
 
-/// The project's output folder, open, when this build writes output jacket places there: a
-/// project build whose arguments name no output folder of their own.
+/// The output folder, open, when this build writes output jacket places there: a build whose
+/// arguments name no output folder of their own. A project's folder is beside its `jacket.toml`;
+/// without one it is beside the entry file.
 fn open_output(
     argv: &[OsString],
     ctx: &compile::Context,
 ) -> Result<Option<output::Session>, String> {
-    let Some(loaded) = ctx.loaded else {
-        return Ok(None);
-    };
-
     if !compile::placement(argv).output {
         return Ok(None);
     }
 
-    output::Session::open(loaded.dir(), Some(&loaded.config), ctx.cwd).map(Some)
+    if let Some(loaded) = ctx.loaded {
+        return output::Session::open(loaded.dir(), Some(&loaded.config), ctx.cwd).map(Some);
+    }
+
+    let Some(input) = compile::named_input(argv) else {
+        return Ok(None);
+    };
+    let Some(dir) = ctx.cwd.join(input).parent().map(Path::to_path_buf) else {
+        return Ok(None);
+    };
+
+    output::Session::open(&dir, None, ctx.cwd).map(Some)
 }
 
 /// Claims the build's entries in `session` and adds the flags that send jaic's output there.
@@ -343,13 +393,15 @@ fn place_output<'a>(
     Ok(build)
 }
 
-/// `JACKET_PROJECT`: the name jaic's build status gives the project (its directory's).
+/// What every `jaic` jacket starts is told: `JACKET_DRIVER`, so its suggestions are `jacket`
+/// commands, and `JACKET_PROJECT`, the name its build status gives the project (its directory's).
 fn project_name_env(ctx: &compile::Context) -> Vec<(&'static str, OsString)> {
-    ctx.loaded
+    let project = ctx
+        .loaded
         .and_then(|loaded| loaded.dir().file_name())
-        .map(|name| (jacket_config::env::PROJECT.name, name.to_os_string()))
-        .into_iter()
-        .collect()
+        .map(|name| (jacket_config::env::PROJECT.name, name.to_os_string()));
+
+    tools::driver_env().into_iter().chain(project).collect()
 }
 
 /// Why `jacket run` cannot start `exe`: `target` has no runner. A triple named on the command line
@@ -377,13 +429,25 @@ fn no_runner(target: &target::Target, exe: &Path, cwd: &Path) -> String {
     )
 }
 
+/// The command line as typed.
+fn typed_command() -> Vec<OsString> {
+    std::iter::once(OsString::from("jacket"))
+        .chain(std::env::args_os().skip(1))
+        .collect()
+}
+
 /// `jacket run`: build with jaic, then start the executable with the arguments after `--`.
 fn run_program(args: &[OsString], ctx: &compile::Context) -> ExitCode {
     let (jaic_args, program_args) = compile::split_run(args);
-    let expansion = match target::expand(jaic_args, ctx.loaded.map(|loaded| &loaded.config)) {
-        Ok(expansion) => expansion,
+    let (jaic_args, bin) = match run_bin::take(jaic_args) {
+        Ok(taken) => taken,
         Err(error) => return commands::fail(error),
     };
+    let expansion =
+        match target::expand_command(&jaic_args, ctx.loaded.map(|loaded| &loaded.config)) {
+            Ok(expansion) => expansion,
+            Err(error) => return commands::fail(error),
+        };
     let mut argv = match compile::jaic_argv(false, &expansion.args, ctx) {
         Ok(argv) => argv,
         Err(error) => return commands::fail(error),
@@ -397,6 +461,19 @@ fn run_program(args: &[OsString], ctx: &compile::Context) -> ExitCode {
     let mut env = project_name_env(ctx);
 
     if runs_itself {
+        // Interpreting a build file, jaic chooses the program, by this command line.
+        if argv.iter().any(|a| a == "-interp") {
+            let words: Vec<String> = typed_command()
+                .iter()
+                .map(|word| word.to_string_lossy().into_owned())
+                .collect();
+
+            env.push((
+                jacket_config::env::RUN_COMMAND.name,
+                words.join("\n").into(),
+            ));
+        }
+
         return tools::exec_with_env(jaic.as_os_str(), &argv, &env);
     }
 
@@ -427,7 +504,7 @@ fn run_program(args: &[OsString], ctx: &compile::Context) -> ExitCode {
         report.clone().into_os_string(),
     ));
     let started = tools::status(jaic.as_os_str(), &argv, &env);
-    let reported = compile::reported_executable(&report);
+    let reported = compile::reported_executables(&report);
     let _ = std::fs::remove_file(&report);
 
     // The intermediates are done with; the products stay claimed while the program runs.
@@ -444,12 +521,17 @@ fn run_program(args: &[OsString], ctx: &compile::Context) -> ExitCode {
         Ok(0) => {}
         Ok(code) => return ExitCode::from(code),
         Err(error) => {
-            crate::status::error(format_args!("could not start `jaic`: {error}"));
+            crate::status::error(tools::not_started(&jaic, &error));
             return ExitCode::from(127);
         }
     }
 
-    let exe = match reported {
+    let typed = typed_command();
+    let exe = match reported.and_then(|all| {
+        run_bin::choose(all, bin.as_deref(), &typed, |exe| {
+            crate::shown::path(exe, ctx.cwd)
+        })
+    }) {
         Ok(exe) => exe,
         Err(error) => return commands::fail(error),
     };
@@ -469,7 +551,9 @@ fn run_program(args: &[OsString], ctx: &compile::Context) -> ExitCode {
         Err(message) => return commands::fail(message),
     };
     let Some(command) = target.command(&exe) else {
-        if target.triple.is_none() && target.board.is_none() {
+        let named_only = target.triple.is_none() && target.board.is_none();
+
+        if named_only || target.runs_on(jaic::target::Target::host()) {
             return start(exe.as_os_str(), program_args);
         }
 

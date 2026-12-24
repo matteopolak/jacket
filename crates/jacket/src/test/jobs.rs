@@ -84,11 +84,13 @@ pub(super) fn run_jobs(
         return;
     }
 
+    // More workers than jobs would only wait, and a large `-j` is more than the system starts.
+    let threads = threads.clamp(1, jobs.len());
     let queue = Mutex::new(VecDeque::from(jobs));
     let (tx, rx) = mpsc::channel();
 
     std::thread::scope(|scope| {
-        for _ in 0..threads.max(1) {
+        for _ in 0..threads {
             let tx = tx.clone();
             let queue = &queue;
 
@@ -120,7 +122,7 @@ fn send_done(plan: &Plan, tx: &mpsc::Sender<Message>, outcome: Outcome) {
         plan.stop.store(true, Ordering::Relaxed);
     }
 
-    let _ = tx.send(Message::Done(outcome));
+    let _ = tx.send(Message::Done(Box::new(outcome)));
 }
 
 fn run_job(plan: &Plan, job: &Job, tx: &mpsc::Sender<Message>) {
@@ -296,7 +298,7 @@ fn run_unit(plan: &Plan, cases: &[usize], live: &mut dyn FnMut(Live)) -> Vec<Out
         };
         // The first run of a root under `--interp` is the process that found its tests.
         let warm = if run_dir.is_none() {
-            build::warm_start(built, &names, &temp, &run_flags)
+            build::warm_start(built, &names, &temp, cwd, &run_flags)
         } else {
             None
         };

@@ -1,5 +1,5 @@
 //! `jacket test --coverage`: which lines of the code under test the tests ran.
-//! See docs/tools/jacket-test.md and docs/maintainers/tools/coverage.md.
+//! See `docs/tools/jacket-test.md` and `tools/coverage/report.py`.
 //!
 //! Every program the tests run (the unit-test program of a root, each golden program and each
 //! doc example) is built with `jaic -coverage`, which numbers its basic blocks and makes each
@@ -477,25 +477,33 @@ impl Coverage {
         self.read_programs()?;
 
         let mut lines = self.files.lock().expect("lock").clone();
-        let entries = self.entries.lock().expect("lock").clone();
-        let listed = procedures::list((&self.jaic, &self.stdlib), &self.include, &self.jaic_flags)?;
+        let mut entries = self.entries.lock().expect("lock").clone();
+        let (listed, tests) =
+            procedures::list((&self.jaic, &self.stdlib), &self.include, &self.jaic_flags)?;
         let listed: Vec<&procedures::Procedure> = listed
             .iter()
             .filter(|p| self.reported(&p.file.to_string_lossy()).is_some())
+            .filter(|p| !procedures::is_test(p, &tests))
             .collect();
+
+        // The tests written beside the code are not the code under test.
+        procedures::remove_tests(&mut lines, &tests);
+        procedures::remove_tests(&mut entries, &tests);
         let unbuilt = procedures::unreferenced(&lines, &listed);
         let functions = procedures::functions(&listed, &lines, &entries);
 
         procedures::add_never_run(&mut lines, &unbuilt);
 
-        let (tests, covered_by) = self.attributed();
+        let (names, mut covered_by) = self.attributed();
+
+        procedures::remove_tests(&mut covered_by, &tests);
 
         Ok(Measured {
             unbuilt: unbuilt.len(),
             data: Data {
                 lines,
                 functions,
-                tests,
+                tests: names,
                 covered_by,
             },
         })

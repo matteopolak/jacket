@@ -14,15 +14,17 @@ mod coverage_plan;
 mod deps;
 mod deps_store;
 mod diff;
-mod discover;
+pub(crate) mod discover;
 pub(crate) mod doctest;
 pub(crate) mod exec;
 mod filter;
 mod golden;
 mod jobs;
+mod library_location;
 mod listing_cache;
 mod outcome;
 mod partition;
+pub(crate) use deps_store::is_entry as is_deps_entry;
 pub(crate) use outcome::{Outcome, Status};
 pub(crate) mod options;
 mod prerequisites;
@@ -100,8 +102,8 @@ impl Case {
             .then_some("it runs a host program; a board target runs unit tests only")
     }
 
-    /// Whether it only compiles, so it runs on any target (compile-fail tests, `no_run` and
-    /// `compile_fail` doc tests).
+    /// Whether it only compiles, so it runs on any target (compile-fail tests, golden tests
+    /// marked `check_only`, `no_run` and `compile_fail` doc tests).
     fn compiles_only(&self, roots: &[discover::Root], check_only: bool) -> bool {
         match self.doc {
             Some(doc) => {
@@ -111,7 +113,7 @@ impl Case {
                         doctest::Mode::Run | doctest::Mode::ShouldFail
                     )
             }
-            None => check_only || self.kind == Kind::CompileFail,
+            None => check_only || self.options.check_only || self.kind == Kind::CompileFail,
         }
     }
 }
@@ -164,7 +166,7 @@ struct Plan {
 pub(crate) enum Message {
     Started(usize),
     Slow(usize, Duration),
-    Done(Outcome),
+    Done(Box<Outcome>),
 }
 
 fn fail(message: impl std::fmt::Display) -> ExitCode {
@@ -383,6 +385,14 @@ fn take_forwarded_modes(args: &mut TestArgs) -> Result<(), String> {
 
     args.interp |= forwarded.interp;
     args.jaic_args = forwarded.without_modes(std::mem::take(&mut args.jaic_args));
+
+    let forwarded: Vec<std::ffi::OsString> = args.jaic_args.iter().map(Into::into).collect();
+    let names_a_machine = args.target.is_some() || args.os.is_some() || args.cpu.is_some();
+
+    if !names_a_machine && !crate::target::names_a_machine(&forwarded) {
+        args.target = crate::target::default_target();
+    }
+
     Ok(())
 }
 
@@ -454,6 +464,7 @@ fn run_once(
     } = prep;
     let Chosen {
         selected,
+        narrowed,
         owned,
         built,
         coverage,
@@ -515,6 +526,17 @@ fn run_once(
 
     if selected.is_empty() {
         let _ = std::fs::remove_dir_all(&work);
+
+        if narrowed {
+            crate::status::row("note", "the changed files affect no test; nothing to run");
+            reporter.run_started(0, settings.jobs);
+
+            // The report files of a run are written for an empty one too.
+            return match reporter.summary(&[], &[], 0, std::time::Duration::ZERO, false) {
+                Ok(()) => ExitCode::SUCCESS,
+                Err(error) => fail(error),
+            };
+        }
 
         return fail(if bench {
             "no benchmarks match"
@@ -613,7 +635,7 @@ fn settings(
     cwd: &Path,
     config_dir: Option<&Path>,
 ) -> Result<(Settings, Vec<String>), String> {
-    let mut run_settings = config.map(jacket_config::Test::run).unwrap_or_default();
+    let mut run_settings = config.map_or_default(jacket_config::Test::run);
 
     if let Some(over) = config.and_then(|c| c.profile.get(profile)) {
         run_settings = run_settings.overlaid(over);
@@ -960,24 +982,32 @@ fn execute(
                 }
 
                 reporter.finished(&plan.cases[outcome.case], &outcome);
-                outcomes.push(outcome);
+                outcomes.push(*outcome);
             }
         });
     }
 
+    // Tests finish in any order; the report that follows is the same from run to run.
+    outcomes.sort_by_key(|outcome| outcome.case);
     let not_run = plan.cases.len() - outcomes.len();
     let failed = outcomes
         .iter()
         .any(|o| o.status.fails(plan.settings.flaky_fails));
 
-    reporter.summary(
+    let reported = reporter.summary(
         &plan.cases,
         &outcomes,
         not_run,
         started.elapsed(),
         plan.settings.flaky_fails,
     );
-    let mut coverage_failed = false;
+    let mut report_failed = false;
+
+    if let Err(error) = reported {
+        crate::status::error(format_args!("{error}"));
+        report_failed = true;
+    }
+
     let mut coverage_dropped = false;
 
     if let Some(coverage) = &plan.coverage {
@@ -985,7 +1015,7 @@ fn execute(
             Ok(verdict) => coverage_dropped = verdict == coverage::Verdict::Dropped,
             Err(error) => {
                 crate::status::error(format_args!("{error}"));
-                coverage_failed = true;
+                report_failed = true;
             }
         }
     }
@@ -1007,7 +1037,7 @@ fn execute(
 
     if failed || coverage_dropped {
         ExitCode::from(1)
-    } else if coverage_failed {
+    } else if report_failed {
         ExitCode::from(2)
     } else {
         ExitCode::SUCCESS

@@ -34,6 +34,23 @@ pub(crate) struct Store {
     compiler: String,
 }
 
+/// The extension of a dependency list.
+const EXTENSION: &str = "deps";
+
+/// Whether `name`, a file of the store's folder, is one `jacket test` writes there: an entry, or
+/// one still under the name it is written with before its rename.
+pub(crate) fn is_entry(name: &str) -> bool {
+    let kinds = [EXTENSION, super::listing_cache::EXTENSION];
+    let entry = Path::new(name)
+        .extension()
+        .is_some_and(|ext| kinds.iter().any(|kind| ext == *kind));
+    let unfinished = name.starts_with('.')
+        && name.ends_with(".tmp")
+        && kinds.iter().any(|kind| name.contains(&format!(".{kind}.")));
+
+    entry || unfinished
+}
+
 /// The error for an I/O failure on `path` of the store.
 fn store_error(path: &Path, error: &std::io::Error) -> String {
     format!(
@@ -107,7 +124,7 @@ impl Store {
             let path = entry.path();
             let old = path
                 .extension()
-                .is_some_and(|ext| ext == "deps" || ext == super::listing_cache::EXTENSION)
+                .is_some_and(|ext| ext == EXTENSION || ext == super::listing_cache::EXTENSION)
                 && std::fs::File::options().write(true).open(&path).is_ok()
                 && entry
                     .metadata()
@@ -186,7 +203,7 @@ impl Store {
         } else {
             "alone"
         });
-        self.dir.join(format!("{}.deps", hash.finish()))
+        self.dir.join(format!("{}.{EXTENSION}", hash.finish()))
     }
 
     /// Makes `entry` ready for a compile that writes it: the folder exists and no list from an

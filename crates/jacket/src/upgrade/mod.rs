@@ -55,7 +55,7 @@ pub(crate) struct Target<'a> {
 }
 
 pub(crate) fn run(options: &Options) -> ExitCode {
-    let exe = match std::env::current_exe().and_then(|exe| exe.canonicalize()) {
+    let exe = match std::env::current_exe().and_then(jaic::canonicalize) {
         Ok(exe) => exe,
         Err(error) => return fail(format!("cannot find the running jacket: {error}")),
     };
@@ -214,8 +214,6 @@ pub(crate) fn upgrade(target: &Target, options: &Options) -> Result<Outcome, Str
         return Err(managed.advice().to_owned());
     }
 
-    swap::clean_stale(install);
-
     let wanted = options.version.as_deref().map(Version::tag).transpose()?;
     let release = Release::parse(&target.source.release_json(wanted.as_deref())?)?;
     let latest = Version::parse(&release.tag)?;
@@ -225,6 +223,13 @@ pub(crate) fn upgrade(target: &Target, options: &Options) -> Result<Outcome, Str
     let up_to_date = latest == current || (wanted.is_none() && latest < current);
 
     if up_to_date {
+        // What an earlier upgrade could not delete goes now, unless another one is at work.
+        if !options.check
+            && let Ok(_lock) = swap::lock(install)
+        {
+            swap::clean_stale(install);
+        }
+
         let run = crate::status::Run::begin("upgrade", &format!("jacket {}", target.current));
 
         run.ok("already up to date");
@@ -273,6 +278,9 @@ pub(crate) fn upgrade(target: &Target, options: &Options) -> Result<Outcome, Str
         return Ok(Outcome::Declined);
     }
 
+    let _lock = swap::lock(install)?;
+
+    swap::clean_stale(install);
     let staging = swap::sibling(install, swap::NEW_SUFFIX);
     let result = install_release(
         &run,

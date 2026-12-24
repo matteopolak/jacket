@@ -13,10 +13,12 @@ use std::process::{Child, ChildStdin, Command, ExitCode, Stdio};
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::time::Duration;
 
+use jaic_cli_args::arguments::Compiler;
 use serde_json::{Value, json};
 
 use crate::compile::{self, Context};
-use crate::test::watch::{Stamps, scan, wait_for_change};
+use crate::test::discover::import_folders;
+use crate::test::watch::{Stamps, canonical, scan, wait_for_change};
 
 /// Sequence numbers this process gives its own requests to a build start here, far from the
 /// client's, so a response is known as ours.
@@ -36,8 +38,6 @@ pub(crate) fn run(args: &[OsString], ctx: &Context) -> ExitCode {
     );
     let (tx, rx) = channel();
 
-    watch_folder(&root, &tx);
-
     if debug {
         let tx = tx.clone();
 
@@ -45,14 +45,41 @@ pub(crate) fn run(args: &[OsString], ctx: &Context) -> ExitCode {
     }
 
     let mut proxy = Proxy::new(tx, rx, debug);
+    let mut watching = false;
+
+    // Set by a command line that only asks about the compiler, which builds nothing to watch.
+    let mut answered = false;
 
     loop {
         let code = crate::build_with(false, args, ctx, &mut |jaic, argv, env, _| {
+            answered = Compiler::read(argv).asks_about_compiler();
+
+            // Before the build reads them, so an edit while it runs is seen.
+            if !watching {
+                watching = true;
+                watch(watched_folders(&root, argv, ctx), &proxy.tx);
+            }
+
             proxy.build(jaic, argv, env)
         });
 
+        if answered {
+            return code;
+        }
+
+        // A build that never started the compiler still has the project to watch.
+        if !watching {
+            watching = true;
+            watch(watched_folders(&root, &[], ctx), &proxy.tx);
+        }
+
         if proxy.client_gone {
             return code;
+        }
+
+        // An interrupt ends this process from another thread; say nothing while it does.
+        while jaic_toolchain::stop_with_parent::stopping() {
+            std::thread::park();
         }
 
         if !debug {
@@ -107,9 +134,27 @@ enum Msg {
     Changed,
 }
 
-/// Looks at `root` for changed `.jai` files and says so on `tx`, until the process ends.
-fn watch_folder(root: &Path, tx: &Sender<Msg>) {
-    let folders: BTreeSet<PathBuf> = std::iter::once(crate::test::watch::canonical(root)).collect();
+/// What a build with `argv` reads: the project (`root`), its `-import_dir` folders, and the folder
+/// of the file it compiles when that is outside the project.
+fn watched_folders(root: &Path, argv: &[OsString], ctx: &Context) -> BTreeSet<PathBuf> {
+    let flags: Vec<String> = argv
+        .iter()
+        .map(|arg| arg.to_string_lossy().into_owned())
+        .collect();
+    let root = canonical(root);
+    let input = compile::named_input(argv)
+        .and_then(|input| ctx.cwd.join(input).parent().map(canonical))
+        .filter(|folder| !folder.starts_with(&root));
+
+    import_folders(&flags)
+        .into_iter()
+        .chain(input)
+        .chain(std::iter::once(root))
+        .collect()
+}
+
+/// Looks at `folders` for changed `.jai` files and says so on `tx`, until the process ends.
+fn watch(folders: BTreeSet<PathBuf>, tx: &Sender<Msg>) {
     let mut stamps: Stamps = scan(&folders);
     let tx = tx.clone();
 
@@ -207,7 +252,7 @@ impl Proxy {
                 Ok(0) => ExitCode::SUCCESS,
                 Ok(code) => ExitCode::from(code),
                 Err(error) => {
-                    crate::status::error(format_args!("could not start `jaic`: {error}"));
+                    crate::status::error(crate::tools::not_started(jaic, &error));
                     ExitCode::from(127)
                 }
             };
@@ -232,7 +277,7 @@ impl Proxy {
         {
             Ok(child) => child,
             Err(error) => {
-                crate::status::error(format_args!("could not start `jaic`: {error}"));
+                crate::status::error(crate::tools::not_started(jaic, &error));
                 return ExitCode::from(127);
             }
         };
@@ -567,8 +612,7 @@ impl Proxy {
                 let key = source_key(&request["arguments"]["source"]);
                 let lines: Vec<Value> = request["arguments"]["breakpoints"]
                     .as_array()
-                    .map(|list| list.iter().map(|b| b["line"].clone()).collect())
-                    .unwrap_or_default();
+                    .map_or_default(|list| list.iter().map(|b| b["line"].clone()).collect());
                 let reuse = self.client_ids.get(&key).cloned().unwrap_or_default();
                 let mut ids = Vec::new();
                 let mut list = Vec::new();

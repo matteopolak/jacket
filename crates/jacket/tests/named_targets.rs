@@ -1,6 +1,7 @@
 //! `--target NAME` and `jacket toolchain`, with a compiler that only records its arguments.
+// Unix only: the stand-in compiler is a shell script, and Windows starts only an `.exe` by the
+// name `jaic`.
 #![cfg(unix)]
-use std::os::unix::fs::PermissionsExt;
 use std::process::{Command, Output};
 
 use test_support::TempDir;
@@ -17,11 +18,10 @@ fn project() -> (TempDir, std::path::PathBuf) {
     std::fs::write(root.join("jacket.toml"), PROJECT).unwrap();
     let compiler = root.join("jaic");
 
-    std::fs::write(&compiler, COMPILER).unwrap();
-    std::fs::set_permissions(&compiler, std::fs::Permissions::from_mode(0o755)).unwrap();
+    test_support::program::write(&compiler, COMPILER);
     let jacket = root.join("jacket");
 
-    std::fs::copy(env!("CARGO_BIN_EXE_jacket"), &jacket).unwrap();
+    test_support::program::copy(env!("CARGO_BIN_EXE_jacket"), &jacket);
     (root, jacket)
 }
 
@@ -42,6 +42,30 @@ fn jacket(root: &TempDir, bin: &std::path::Path, args: &[&str]) -> (Output, Vec<
     );
 
     (output, seen)
+}
+
+#[test]
+fn jacket_target_is_the_target_of_commands_that_name_none() {
+    let (root, bin) = project();
+    let built_for = |args: &[&str]| {
+        let log = root.join("args.txt");
+        let output = Command::new(&bin)
+            .current_dir(&root)
+            .args(args)
+            .env("TARGET_LOG", &log)
+            .env("JACKET_TARGET", "x86_64-pc-windows-gnu")
+            .output()
+            .unwrap();
+
+        assert!(output.status.success(), "{output:?}");
+        std::fs::read_to_string(&log).unwrap()
+    };
+
+    assert!(built_for(&["build", "m.jai"]).contains("-target\nx86_64-pc-windows-gnu\n"));
+    let named = built_for(&["build", "m.jai", "--target", "pico"]);
+
+    assert!(named.contains("-target\nthumbv6m-none-eabi\n"), "{named}");
+    assert!(!named.contains("windows"), "{named}");
 }
 
 #[test]
@@ -122,4 +146,30 @@ fn the_toolchain_command_lists_tables_and_boards() {
         "{text}"
     );
     assert!(row("Qemu_Virt_Aarch64").contains("built in"), "{text}");
+}
+
+#[test]
+fn run_says_which_app_targets_it_only_builds() {
+    let (root, bin) = project();
+
+    for (target, app) in [
+        ("android", "Android apps"),
+        ("ios", "iOS apps"),
+        ("ios-simulator", "iOS apps"),
+        ("web", "web pages"),
+        ("web64", "web pages"),
+    ] {
+        let (output, seen) = jacket(&root, &bin, &["run", "m.jai", "--target", target]);
+        let errors = String::from_utf8_lossy(&output.stderr);
+
+        assert!(!output.status.success() && seen.is_empty(), "{errors}");
+        assert!(
+            errors.contains(&format!("`jacket run` doesn't start {app}")),
+            "{errors}"
+        );
+        assert!(
+            errors.contains(&format!("jacket build --target {target}")),
+            "{errors}"
+        );
+    }
 }

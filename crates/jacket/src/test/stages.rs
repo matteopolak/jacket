@@ -39,6 +39,13 @@ pub(super) fn configure(args: &TestArgs, cwd: &Path, bench: bool) -> Result<Conf
         Ok(loaded) => loaded,
         Err(error) => return Err(fail(error)),
     };
+
+    if let Some(loaded) = &loaded
+        && let Err(error) = project::check_toolchain(loaded)
+    {
+        return Err(fail(error));
+    }
+
     let build_profile = match crate::profile::for_tests(
         args.profile.as_deref(),
         args.release,
@@ -274,14 +281,17 @@ pub(super) fn prepare(
     let ignore = loaded.as_ref().map_or_else(Vec::new, |l| {
         jacket_config::test_roots::ignore_patterns(&l.config)
     });
-    let import_dirs = jaic_cli_args::arguments::import_dirs(&toolchain.flags);
+
+    if let Some(missing) = args.path.iter().find(|p| !cwd.join(p).exists()) {
+        return Err(fail(format!("{} does not exist", missing.display())));
+    }
 
     for dir in discover::roots(&args.path, test_paths, project_dir, cwd) {
         match discover::Root::read(
             dir,
             &stdlib,
             &jaic,
-            &import_dirs,
+            &toolchain.flags,
             &mut doc_files,
             !bench,
             &discover::Scan {
@@ -352,6 +362,9 @@ pub(super) fn prepare(
 /// The tests a run keeps: built, filtered, narrowed by `--changed` and cut to its part.
 pub(super) struct Chosen {
     pub(super) selected: Vec<Case>,
+    /// `--changed` narrowed some cases to the ones a change can affect, so keeping none of them
+    /// is a result, not a mistake.
+    pub(super) narrowed: bool,
     /// Under `--check-only`, the roots whose tests this part checks.
     pub(super) owned: Option<std::collections::BTreeSet<usize>>,
     pub(super) built: Vec<Option<Built>>,
@@ -483,8 +496,13 @@ pub(super) fn choose(
     let compile_coverage = coverage.as_ref().map(coverage::Coverage::run_dir);
 
     toolchain.coverage_dir.clone_from(&compile_coverage);
+    // The host's flags cannot compile the tests of a module that only builds for another system,
+    // and the interpreter cannot load that system's libraries, so a check of another target only
+    // type-checks to find the tests.
     let listing = if list && args.list_target {
         Some(build::Listing::Target)
+    } else if args.check_only && !list && (toolchain.os != host_os() || *cpu != host_cpu()) {
+        Some(build::Listing::Check)
     } else if list || args.check_only {
         Some(build::Listing::Host)
     } else {
@@ -577,6 +595,8 @@ pub(super) fn choose(
         }
     }
 
+    let narrowed = !args.changed.is_empty() && !selected.is_empty();
+
     if !args.changed.is_empty() {
         let ctx = deps::Context {
             roots,
@@ -609,6 +629,7 @@ pub(super) fn choose(
 
     Ok(Chosen {
         selected,
+        narrowed,
         owned,
         built,
         coverage,

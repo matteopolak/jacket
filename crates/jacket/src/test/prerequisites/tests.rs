@@ -126,8 +126,10 @@ fn a_missing_fixture_or_helper_is_built_only_for_the_tests_that_read_it() {
     std::fs::create_dir_all(stdlib.join("Debug/tests")).unwrap();
     std::fs::create_dir_all(stdlib.join("Zip/tests")).unwrap();
     std::fs::create_dir_all(root.join("tools/portable")).unwrap();
+    std::fs::create_dir_all(root.join("tools/conformance")).unwrap();
     std::fs::create_dir_all(root.join("tools/developer_checks")).unwrap();
     std::fs::write(root.join("tools/portable/build_portable.py"), "").unwrap();
+    std::fs::write(root.join("tools/conformance/fetch.py"), "").unwrap();
     std::fs::write(
         root.join("tools/developer_checks/build_developer_debug.py"),
         "",
@@ -222,11 +224,11 @@ fn a_missing_fixture_or_helper_is_built_only_for_the_tests_that_read_it() {
 
         assert_eq!(names(files), [what], "{file}");
 
-        let outputs = repo_setups()
+        let setup = repo_setups()
             .into_iter()
             .find(|setup| setup.name == what)
-            .unwrap_or_else(|| panic!("jacket.toml has no setup named {what}"))
-            .outputs;
+            .unwrap_or_else(|| panic!("jacket.toml has no setup named {what}"));
+        let (outputs, every_run) = (setup.outputs, setup.every_run);
 
         assert!(!outputs.is_empty(), "{what} names no outputs");
 
@@ -235,7 +237,8 @@ fn a_missing_fixture_or_helper_is_built_only_for_the_tests_that_read_it() {
 
             std::fs::create_dir_all(path.parent().unwrap()).unwrap();
             std::fs::write(&path, "").unwrap();
-            let built = i + 1 == outputs.len();
+            // What describes the machine is made again however many of its files are there.
+            let built = i + 1 == outputs.len() && !every_run;
 
             assert_eq!(names(files).is_empty(), built, "{file} after {output_file}");
         }
@@ -323,6 +326,32 @@ fn a_test_file_that_cannot_be_read_is_an_error_naming_it() {
 }
 
 #[test]
+fn outputs_that_describe_the_machine_are_built_again_for_every_run_that_needs_them() {
+    let dir = test_support::TempDir::new("every-run");
+
+    dir.write("tools/make.py", "");
+    dir.write("stdlib/A/tests/a.jai", "a :: \"one/\"; b :: \"two/\";");
+    // Both outputs are there, as after the checkout or its `target/` came from another machine.
+    dir.write("target/one/x", "");
+    dir.write("target/two/x", "");
+
+    let setups = setup(
+        "[[test.setup]]\nname = \"one\"\nrun = \"tools/make.py\"\nmentions = [\"one/\"]\noutputs = [\"one/x\"]\nevery-run = true\n\
+         [[test.setup]]\nname = \"two\"\nrun = \"tools/make.py\"\nmentions = [\"two/\"]\noutputs = [\"two/x\"]\n",
+    );
+    let files = [dir.join("stdlib/A/tests/a.jai")];
+    let mut prerequisites = Prerequisites::new(&setups, dir.path(), &dir.join("stdlib"));
+    let needed = prerequisites
+        .needed(&files, &dir.join("target"), false)
+        .unwrap();
+
+    assert_eq!(
+        needed.iter().map(|s| s.name.as_str()).collect::<Vec<_>>(),
+        ["one"]
+    );
+}
+
+#[test]
 fn a_test_file_is_read_once_for_every_setup_and_phase() {
     let root = std::env::temp_dir().join(format!("jacket-once-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
@@ -359,8 +388,6 @@ fn a_test_file_is_read_once_for_every_setup_and_phase() {
 #[cfg(unix)]
 #[test]
 fn a_program_that_is_not_a_python_script_runs_as_it_is() {
-    use std::os::unix::fs::PermissionsExt;
-
     let root = std::env::temp_dir().join(format!("jacket-program-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
     let stdlib = root.join("stdlib");
@@ -370,12 +397,10 @@ fn a_program_that_is_not_a_python_script_runs_as_it_is() {
 
     let program = root.join("tools/make.sh");
 
-    std::fs::write(
+    test_support::program::write(
         &program,
         "#!/bin/sh\nmkdir -p target/made && echo \"$1 $MADE_BY\" > target/made/out\n",
-    )
-    .unwrap();
-    std::fs::set_permissions(&program, std::fs::Permissions::from_mode(0o755)).unwrap();
+    );
     let setups = setup(
         "[[test.setup]]\nname = \"made data\"\nrun = \"tools/make.sh\"\nargs = [\"hello\"]\n\
          mentions = [\"made/\"]\noutputs = [\"made/out\"]\nenv = { MADE_BY = \"{project}\" }\n",
@@ -458,6 +483,22 @@ fn every_generated_directory_the_stdlib_tests_read_has_a_setup() {
     }
 
     assert!(unbuilt.is_empty(), "no setup builds: {unbuilt:?}");
+}
+
+/// A site that refuses a download stops only the tests that read it.
+#[test]
+fn each_set_of_published_vectors_has_its_own_download() {
+    let mut arguments = BTreeSet::new();
+
+    for setup in repo_setups() {
+        if setup.run.ends_with("tools/conformance/fetch.py") {
+            assert_eq!(setup.args.len(), 1, "{}", setup.name);
+            assert_eq!(setup.mentions.len(), 1, "{}", setup.name);
+            assert!(arguments.insert(setup.args), "{}", setup.name);
+        }
+    }
+
+    assert!(arguments.len() > 1, "{arguments:?}");
 }
 
 #[test]

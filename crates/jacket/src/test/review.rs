@@ -75,9 +75,9 @@ fn describe(pending: &Pending) -> String {
 }
 
 fn accept(pending: &Pending) -> std::io::Result<()> {
-    // Renaming over a file fails on Windows.
-    let _ = std::fs::remove_file(&pending.stored);
-    std::fs::rename(&pending.new, &pending.stored)
+    // Written rather than renamed over, which would put a file where a linked snapshot is.
+    jacket_config::fs::write_atomic(&pending.stored, std::fs::read(&pending.new)?)?;
+    std::fs::remove_file(&pending.new)
 }
 
 /// Lists the pending snapshots of `roots`; in a terminal, asks about each.
@@ -202,6 +202,25 @@ mod tests {
 
     fn snapshots(root: &Path) -> PathBuf {
         root.join("tests/__snapshots__/file")
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn accepting_into_a_linked_snapshot_keeps_the_link() {
+        let root = scratch("linked");
+        let folder = snapshots(&root);
+
+        std::fs::write(root.join("shared"), "old\n").expect("write");
+        std::os::unix::fs::symlink(root.join("shared"), folder.join("a.snap")).expect("link");
+        std::fs::write(folder.join("a.snap.new"), "new\n").expect("write");
+
+        accept(&pending(std::slice::from_ref(&root))[0]).expect("accept");
+        assert!(folder.join("a.snap").is_symlink());
+        assert_eq!(
+            std::fs::read_to_string(root.join("shared")).expect("read"),
+            "new\n"
+        );
+        assert!(!folder.join("a.snap.new").exists());
     }
 
     #[test]

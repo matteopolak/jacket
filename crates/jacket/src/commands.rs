@@ -92,11 +92,49 @@ fn valid_name(name: &str) -> bool {
         && !name.starts_with('-')
 }
 
-pub(crate) fn new(name: &str, lib: bool) -> ExitCode {
+/// Whether `dir` (which may not exist yet) is in no git repository, so one is to be made.
+fn needs_repository(dir: &Path) -> Result<bool, String> {
+    use crate::git::{Failure, Repo};
+
+    let dir =
+        std::path::absolute(dir).map_err(|e| format!("cannot read {}: {e}", dir.display()))?;
+
+    // A `.git` entry is enough: git may refuse to read a repository another user owns.
+    if dir.ancestors().any(|d| d.join(".git").exists()) {
+        return Ok(false);
+    }
+
+    let Some(existing) = dir.ancestors().find(|d| d.is_dir()) else {
+        return Ok(true);
+    };
+
+    match Repo::at(existing).top() {
+        Ok(_) => Ok(false),
+        Err(Failure::Failed {
+            said,
+        }) if said.contains("not a git repository") => Ok(true),
+        // A bare repository, or the inside of a `.git` folder: there is no work tree to add to.
+        Err(Failure::Failed {
+            said,
+        }) => Err(format!(
+            "git could not tell whether this is in a repository: {said}\nhelp: pass `--no-git` to make the project without one"
+        )),
+        Err(Failure::Missing) => Err(format!(
+            "{}\nhelp: pass `--no-git` to make the project without a repository; `jacket dep` needs one",
+            crate::prerequisite::missing(&jaic_toolchain::package::Need::Git, "git", "jacket new")
+        )),
+        Err(Failure::Unusable(why)) => Err(format!("cannot run git: {why}")),
+    }
+}
+
+pub(crate) fn new(name: &str, lib: bool, git: bool) -> ExitCode {
     let dir = PathBuf::from(name);
-    let name = dir
-        .file_name()
-        .map_or(String::new(), |n| n.to_string_lossy().into_owned());
+    let Some(last) = dir.file_name() else {
+        return fail(format!(
+            "`{name}` does not name a new directory\nhelp: `jacket init` creates a project in the current directory"
+        ));
+    };
+    let name = last.to_string_lossy().into_owned();
 
     if !valid_name(&name) {
         return fail(format!(
@@ -104,14 +142,18 @@ pub(crate) fn new(name: &str, lib: bool) -> ExitCode {
         ));
     }
 
+    if let Some(why) = jacket_config::fs::windows_refuses(&name) {
+        return fail(format!("`{name}` is not a project name: {why}"));
+    }
+
     if dir.exists() {
         return fail(format!("`{}` already exists", dir.display()));
     }
 
-    finish_scaffold(&dir, &name, lib, true)
+    finish_scaffold(&dir, &name, lib, git, true)
 }
 
-pub(crate) fn init(lib: bool) -> ExitCode {
+pub(crate) fn init(lib: bool, git: bool) -> ExitCode {
     let Ok(dir) = std::env::current_dir() else {
         return fail("cannot read the current directory");
     };
@@ -125,6 +167,10 @@ pub(crate) fn init(lib: bool) -> ExitCode {
         ));
     }
 
+    if let Some(why) = jacket_config::fs::windows_refuses(&name) {
+        return fail(format!("`{name}` is not a project name: {why}"));
+    }
+
     for file in [FILE_NAME, "build.jai", "main.jai", "module.jai"] {
         if dir.join(file).exists() {
             return fail(format!(
@@ -133,10 +179,16 @@ pub(crate) fn init(lib: bool) -> ExitCode {
         }
     }
 
-    finish_scaffold(&dir, &name, lib, false)
+    finish_scaffold(&dir, &name, lib, git, false)
 }
 
-fn finish_scaffold(dir: &Path, name: &str, lib: bool, enter: bool) -> ExitCode {
+fn finish_scaffold(dir: &Path, name: &str, lib: bool, git: bool, enter: bool) -> ExitCode {
+    // Asked before anything is written, so a failure leaves no half-made project behind.
+    let repository = match git.then(|| needs_repository(dir)).transpose() {
+        Ok(needed) => needed == Some(true),
+        Err(message) => return fail(message),
+    };
+
     let kind = if lib {
         "library"
     } else {
@@ -144,7 +196,16 @@ fn finish_scaffold(dir: &Path, name: &str, lib: bool, enter: bool) -> ExitCode {
     };
     let run = crate::status::Run::begin(name, &format!("new {kind}"));
 
-    match scaffold(dir, name, lib) {
+    let made = scaffold(dir, name, lib).and_then(|mut made| {
+        if repository {
+            crate::git::Repo::at(dir).init().map_err(|e| e.message)?;
+            made.push(".git");
+        }
+
+        Ok(made)
+    });
+
+    match made {
         Ok(made) => {
             let next = if lib {
                 "jacket check"
@@ -204,7 +265,7 @@ pub(crate) fn toolchain(action: Option<ToolchainAction>, cwd: &Path) -> ExitCode
             };
         }
         Some(ToolchainAction::List) => {
-            print!("{}", crate::toolchain::add::list());
+            jaic::stdout::write_or_exit(&crate::toolchain::add::list(), 1);
             return ExitCode::SUCCESS;
         }
         Some(ToolchainAction::Remove {
@@ -228,7 +289,7 @@ pub(crate) fn toolchain(action: Option<ToolchainAction>, cwd: &Path) -> ExitCode
         }
     };
 
-    print!("{}", report.text);
+    jaic::stdout::write_or_exit(&report.text, 1);
 
     if report.complete {
         ExitCode::SUCCESS
@@ -247,21 +308,27 @@ fn config_show(cwd: &Path) -> ExitCode {
     let loaded = match project::load(cwd) {
         Ok(Some(loaded)) => loaded,
         Ok(None) => {
-            println!(
-                "# no jacket.toml above {}; every setting has its default",
-                cwd.display()
+            jaic::stdout::write_or_exit(
+                &format!(
+                    "# no jacket.toml above {}; every setting has its default\n",
+                    cwd.display()
+                ),
+                1,
             );
             return ExitCode::SUCCESS;
         }
         Err(error) => return fail(error),
     };
 
-    println!("# effective configuration from {}", loaded.file().display());
-    println!("# CLI flags override it; settings not listed have their defaults\n");
-
     match toml::to_string(&loaded.config) {
         Ok(text) => {
-            print!("{text}");
+            let header = format!(
+                "# effective configuration from {}\n# CLI flags override it; settings not listed have \
+                 their defaults\n\n",
+                loaded.file().display()
+            );
+
+            jaic::stdout::write_or_exit(&(header + &text), 1);
             ExitCode::SUCCESS
         }
         Err(error) => fail(error),
@@ -292,7 +359,10 @@ pub(crate) fn clean(args: &crate::cli::CleanArgs, cwd: &Path) -> ExitCode {
         }
     }
 
-    let folder = crate::output::folder(project_dir, config, cwd);
+    let folder = match crate::output::folder(project_dir, config, cwd) {
+        Ok(folder) => folder,
+        Err(error) => return fail(error),
+    };
     let shown = crate::shown::path(&folder, cwd);
     let run = crate::status::Run::begin(
         "clean",
@@ -401,44 +471,109 @@ fn report_cleaned(run: &crate::status::Run, cleaned: &jacket_output::Cleaned, sh
 /// `--user-cache`: jaic's cache and jacket's (test inputs, the doc theme), shared by every
 /// project, a row each. Their sizes come from walking them, since no index covers them. Returns
 /// the bytes removed (or that would be).
+///
+/// jacket's folder goes whole. `JAIC_CACHE_DIR` and `JACKET_TEST_DEPS_DIR` can name any folder,
+/// so from those only what the tools write goes.
 fn clean_user_caches(run: &crate::status::Run, dry_run: bool) -> Result<u64, String> {
-    use jacket_output::size::show;
+    let jaic = jacket_config::jaic_cache_dir()
+        .map_err(|error| format!("cannot find jaic's cache folder: {error}"))?;
+    let jacket = jacket_config::user_cache_dir()
+        .map_err(|error| format!("cannot find jacket's cache folder: {error}"))?
+        .join("jacket");
+    let mut total = 0;
 
-    let mut dirs = Vec::new();
+    total += clean_entries(
+        run,
+        "jaic",
+        &jaic,
+        jacket_config::is_jaic_cache_entry,
+        dry_run,
+    )?;
 
-    match jacket_config::jaic_cache_dir() {
-        Ok(dir) => dirs.push(("jaic", dir)),
-        Err(error) => return Err(format!("cannot find jaic's cache folder: {error}")),
-    }
-
-    match jacket_config::user_cache_dir() {
-        Ok(root) => dirs.push(("jacket", root.join("jacket"))),
-        Err(error) => return Err(format!("cannot find jacket's cache folder: {error}")),
+    if jacket.exists() {
+        total += remove_cached(
+            run,
+            "jacket",
+            &jacket,
+            std::slice::from_ref(&jacket),
+            dry_run,
+        )?;
     }
 
     if let Some(dir) = jacket_config::env::TEST_DEPS_DIR.non_empty() {
-        dirs.push(("test deps", PathBuf::from(dir)));
+        let dir = PathBuf::from(dir);
+
+        total += clean_entries(run, "test deps", &dir, crate::test::is_deps_entry, dry_run)?;
     }
 
-    let mut total = 0;
-
-    for (label, dir) in dirs {
-        if !dir.exists() {
-            continue;
-        }
-
-        let bytes = jacket_output::measure(&dir);
-
-        if !dry_run {
-            std::fs::remove_dir_all(&dir)
-                .map_err(|error| format!("cannot remove {}: {error}", dir.display()))?;
-        }
-
-        total += bytes;
-        run.row(label, &format!("{:<10} {}", show(bytes), dir.display()));
+    // A cache folder of its own has nothing left in it; one with other files stays.
+    if !dry_run && jacket_config::env::CACHE_DIR.non_empty().is_none() {
+        let _ = std::fs::remove_dir(&jaic);
     }
 
     Ok(total)
+}
+
+/// Removes the entries of `dir` that `ours` names, in one row. Returns their bytes.
+fn clean_entries(
+    run: &crate::status::Run,
+    label: &str,
+    dir: &Path,
+    ours: fn(&str) -> bool,
+    dry_run: bool,
+) -> Result<u64, String> {
+    let failed = |error: std::io::Error| format!("cannot read {}: {error}", dir.display());
+    let entries = match std::fs::read_dir(dir) {
+        Ok(entries) => entries,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(0),
+        Err(error) => return Err(failed(error)),
+    };
+    let mut found = Vec::new();
+
+    for entry in entries {
+        let entry = entry.map_err(failed)?;
+
+        if entry.file_name().to_str().is_some_and(ours) {
+            found.push(entry.path());
+        }
+    }
+
+    if found.is_empty() {
+        return Ok(0);
+    }
+
+    remove_cached(run, label, dir, &found, dry_run)
+}
+
+/// Removes `paths` (not with `dry_run`), and prints the row of `dir`. Returns their bytes.
+fn remove_cached(
+    run: &crate::status::Run,
+    label: &str,
+    dir: &Path,
+    paths: &[PathBuf],
+    dry_run: bool,
+) -> Result<u64, String> {
+    let mut bytes = 0;
+
+    for path in paths {
+        bytes += jacket_output::measure(path);
+
+        if !dry_run {
+            // A link is removed, not what it leads to.
+            let removed = if std::fs::symlink_metadata(path).is_ok_and(|meta| meta.is_dir()) {
+                std::fs::remove_dir_all(path)
+            } else {
+                std::fs::remove_file(path)
+            };
+
+            removed.map_err(|error| format!("cannot remove {}: {error}", path.display()))?;
+        }
+    }
+
+    let size = jacket_output::size::show(bytes);
+
+    run.row(label, &format!("{size:<10} {}", dir.display()));
+    Ok(bytes)
 }
 
 // ---- version ---------------------------------------------------------------------------------
@@ -476,7 +611,7 @@ fn tool_version(tool: &str) -> String {
 pub(crate) fn explain(code: Option<&str>) -> ExitCode {
     use jaic::diagnostics::Code;
     let Some(name) = code else {
-        print!("{}", explain_list());
+        jaic::stdout::write_or_exit(&explain_list(), 1);
         return ExitCode::SUCCESS;
     };
     // `error[type-mismatch]` pasted whole is fine too.
@@ -487,12 +622,12 @@ pub(crate) fn explain(code: Option<&str>) -> ExitCode {
         .trim_end_matches(']');
 
     if let Some(code) = Code::parse(name) {
-        print!("{}", explain_one(code));
+        jaic::stdout::write_or_exit(&explain_one(code), 1);
         return ExitCode::SUCCESS;
     }
 
     if let Some(rule) = jailint::RULES.iter().find(|r| r.name == name) {
-        print!("{}", rule.explanation());
+        jaic::stdout::write_or_exit(&rule.explanation(), 1);
         return ExitCode::SUCCESS;
     }
 
@@ -627,12 +762,16 @@ pub(crate) fn completions(shell: argdef::Shell, tool: CompletionTool) -> ExitCod
             };
             let mut command = crate::cli::Cli::command();
 
-            clap_complete::generate(shell, &mut command, "jacket", &mut std::io::stdout());
+            // Into memory first: `generate` panics when its writer fails.
+            let mut script = Vec::new();
+
+            clap_complete::generate(shell, &mut command, "jacket", &mut script);
+            jaic::stdout::write_or_exit(&String::from_utf8_lossy(&script), 1);
         }
         CompletionTool::Jaic => {
-            print!(
-                "{}",
-                <jaic_cli_args::cli::Cli as argdef::Args>::spec().completions(shell)
+            jaic::stdout::write_or_exit(
+                &<jaic_cli_args::cli::Cli as argdef::Args>::spec().completions(shell),
+                1,
             );
         }
     }
@@ -640,24 +779,17 @@ pub(crate) fn completions(shell: argdef::Shell, tool: CompletionTool) -> ExitCod
     ExitCode::SUCCESS
 }
 
-/// Print the version of jacket and of each tool it runs. A reader that leaves early (`| grep -q`)
-/// ends the output without an error.
+/// Print the version of jacket and of each tool it runs.
 pub(crate) fn version() -> ExitCode {
-    use std::io::Write;
+    let lines: String = std::iter::once(format!("jacket {}\n", env!("CARGO_PKG_VERSION")))
+        .chain(
+            tools::ALL
+                .iter()
+                .map(|tool| format!("{tool}: {}\n", tool_version(tool))),
+        )
+        .collect();
 
-    let mut out = std::io::stdout().lock();
-    let lines = std::iter::once(format!("jacket {}", env!("CARGO_PKG_VERSION"))).chain(
-        tools::ALL
-            .iter()
-            .map(|tool| format!("{tool}: {}", tool_version(tool))),
-    );
-
-    for line in lines {
-        if writeln!(out, "{line}").is_err() {
-            break;
-        }
-    }
-
+    jaic::stdout::write_or_exit(&lines, 1);
     ExitCode::SUCCESS
 }
 

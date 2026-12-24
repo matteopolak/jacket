@@ -8,16 +8,9 @@ use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 
 use jacket_config::Loaded;
+use jacket_dep::target_triples;
 
 use crate::compile::{self, Context};
-
-/// The target triple of a web build: the WebAssembly program a page runs, with 32-bit memory, which
-/// every browser with WebGPU can run.
-const TRIPLE: &str = "wasm32-unknown-web";
-
-/// The triple of a `--target web64` build, whose memory is 64-bit (Memory64: Chrome, Firefox and
-/// Edge, not Safari).
-const TRIPLE_64: &str = "wasm64-unknown-web";
 
 /// The page and its loader, with the program's name in them.
 const INDEX: &str = include_str!("page/index.html");
@@ -71,9 +64,9 @@ pub(crate) fn selected(args: &[OsString]) -> bool {
 /// The triple a command line asks for: `web64` is the Memory64 build, `web` the 32-bit one.
 fn triple(args: &[OsString]) -> &'static str {
     if crate::target_words::selected(args, "web64") {
-        TRIPLE_64
+        target_triples::WEB64
     } else {
-        TRIPLE
+        target_triples::WEB
     }
 }
 
@@ -113,7 +106,7 @@ pub(crate) fn build(args: &[OsString], ctx: &Context) -> std::process::ExitCode 
             crate::status::row(
                 "serve",
                 format!(
-                    "python3 -m http.server -d {}",
+                    "npx serve {}",
                     crate::shown::path(made.index.parent().unwrap_or(Path::new(".")), ctx.cwd)
                 ),
             );
@@ -133,16 +126,18 @@ fn try_build(args: &[OsString], ctx: &Context) -> Result<Made, String> {
         .ok_or("`--target web` needs a program: name a .jai file, or run it in a project with an entry")?;
     let project = ctx.loaded.map_or(ctx.cwd, Loaded::dir);
     let named = program_name(&main, ctx.loaded, compile::named_input(&rest).is_some());
-    let root = crate::output::folder(project, ctx.loaded.map(|l| &l.config), ctx.cwd);
-    let out = root.join("out").join("web").join(&ctx.profile.name);
-    let stage = root.join("cache").join("web").join(&ctx.profile.name);
-    let wasm_name = format!("{named}.wasm");
-    let mut argv = compile::jaic_argv(false, &rest, ctx)?;
+    let session = crate::output::Session::open(project, ctx.loaded.map(|l| &l.config), ctx.cwd)?;
+    let (out, stage) = session.packaged("web", &ctx.profile.name)?;
+    let site = site_folder(&main, project, ctx);
+    let (out, stage) = (out.join(&site), stage.join(&site));
 
     for folder in [&out, &stage] {
         std::fs::create_dir_all(folder)
-            .map_err(|e| format!("cannot write `{}`: {e}", folder.display()))?;
+            .map_err(|e| format!("cannot create `{}`: {e}", folder.display()))?;
     }
+
+    let wasm_name = format!("{named}.wasm");
+    let mut argv = compile::jaic_argv(false, &rest, ctx)?;
 
     // What the build wrote is what it finds below, not a module an earlier build left.
     for module in modules(&out)? {
@@ -154,9 +149,11 @@ fn try_build(args: &[OsString], ctx: &Context) -> Result<Made, String> {
     argv.push(out.clone().into());
     argv.extend(["-intermediate_path".into(), stage.clone().into()]);
 
-    let env = [(jacket_config::env::PROJECT.name, OsString::from(&named))];
+    let mut env = vec![(jacket_config::env::PROJECT.name, OsString::from(&named))];
+
+    env.extend(crate::tools::driver_env());
     let code = crate::tools::status(jaic.as_os_str(), &argv, &env)
-        .map_err(|e| format!("could not start `jaic`: {e}"))?;
+        .map_err(|e| crate::tools::not_started(&jaic, &e))?;
 
     if code != 0 {
         return Err("`jaic` failed".into());
@@ -246,6 +243,28 @@ fn program_name(main: &Path, loaded: Option<&Loaded>, named: bool) -> String {
     };
 
     name.unwrap_or_else(|| "game".into())
+}
+
+/// Where under `out/web/<profile>` the site of the program `main` goes, so that programs in
+/// different folders do not replace each other's: nowhere further for the project's entry or a
+/// program in the project folder, else the program's folder as it is in the project (its name, for
+/// one outside it).
+fn site_folder(main: &Path, project: &Path, ctx: &Context) -> PathBuf {
+    let real = |path: &Path| jaic::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
+    let main = real(main);
+
+    if compile::entry(ctx).is_some_and(|entry| real(&entry) == main) {
+        return PathBuf::new();
+    }
+
+    let Some(folder) = main.parent() else {
+        return PathBuf::new();
+    };
+
+    match folder.strip_prefix(real(project)) {
+        Ok(inside) => inside.to_path_buf(),
+        Err(_) => folder.file_name().map_or_else(PathBuf::new, PathBuf::from),
+    }
 }
 
 /// The folder whose files the game loads: `assets/` in the project, else beside the program.
@@ -389,5 +408,7 @@ mod tests {
         }
 
         assert!(INDEX.contains("{{wasm}}") && INDEX.contains("loader.mjs"));
+        // Extensions/Http works without a page option, and sends none of the origin's credentials.
+        assert!(LOADER.contains(r#"http: { credentials: "omit" }"#));
     }
 }

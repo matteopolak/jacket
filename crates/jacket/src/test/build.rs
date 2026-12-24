@@ -213,7 +213,8 @@ impl Drop for Warm {
     }
 }
 
-/// Flags of a root: its import folder when it is a library outside `stdlib`.
+/// Flags of a root: its `modules` folder, as a build of a program in the root would search, and
+/// its import folder when it is a library. A root inside `stdlib` gets neither.
 ///
 /// A library inside the standard library is found through it already. Adding its parent would
 /// let a sibling hide a base module: in the tests of `stdlib/Extensions/File`,
@@ -227,12 +228,19 @@ pub(super) fn root_flags(dir: &Path, library: bool, stdlib: &Path) -> Vec<String
     let canonical =
         |path: &Path| std::fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
 
-    match dir.parent() {
-        Some(parent) if library && !canonical(dir).starts_with(canonical(stdlib)) => {
-            vec!["-import_dir".into(), path_text(parent)]
-        }
-        _ => Vec::new(),
+    if canonical(dir).starts_with(canonical(stdlib)) {
+        return Vec::new();
     }
+
+    let modules = dir.join("modules");
+    let parent = dir.parent().filter(|_| library);
+
+    parent
+        .map(Path::to_path_buf)
+        .into_iter()
+        .chain(modules.is_dir().then_some(modules))
+        .flat_map(|folder| ["-import_dir".into(), path_text(&folder)])
+        .collect()
 }
 
 pub(super) fn path_text(path: &Path) -> String {
@@ -311,8 +319,13 @@ pub(super) fn compile_output(output: &std::process::Output) -> String {
 /// Which compile-time target to use while listing test and subtest declarations.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Listing {
+    /// The interpreter runs the program for the host.
     Host,
+    /// The interpreter runs the program for the selected target.
     Target,
+    /// The program is only type-checked for the selected target, so nothing of another system
+    /// loads. The cases of `@cases` tests are not named, since naming them takes a run.
+    Check,
 }
 
 /// Builds the unit tests of `files` in `work` (a fresh folder). A listing discovers declarations
@@ -439,11 +452,20 @@ fn interpreted(
         options,
     } = *input;
     let list = listing.is_some();
+    let check = listing == Some(Listing::Check);
+    // A listing that runs nothing names no cases, so it is kept apart from one of the same
+    // target that does.
+    let mut key = root_flags.to_vec();
+
+    if check {
+        key.push("-check".into());
+    }
+
     // A listing does not depend on the target or the part of a split, so what an earlier run
     // found is used while no file it read has changed. A run that measures coverage needs the
     // compile to happen.
     let cache = (list && !toolchain.coverage && toolchain.coverage_dir.is_none())
-        .then(|| toolchain.deps_entry(Program::Text(loads), root_flags, true));
+        .then(|| toolchain.deps_entry(Program::Text(loads), &key, true));
 
     if let Some(found) = cache
         .as_deref()
@@ -466,11 +488,16 @@ fn interpreted(
     // A run under `--coverage` needs its own process to report what it ran.
     let waits = warm && !list && !targets_wasm(toolchain) && !toolchain.coverage;
     // The caller resolved one view for declarations and dependency queries together.
-    let mut args = vec![path_text(root), "-interp".into(), "-quiet".into()];
+    let mode = if check {
+        "-check"
+    } else {
+        "-interp"
+    };
+    let mut args = vec![path_text(root), mode.into(), "-quiet".into()];
 
     args.extend(toolchain.flags.iter().cloned());
     args.extend(root_flags.iter().cloned());
-    args.extend(toolchain.deps_args(Program::Text(loads), root_flags, true)?);
+    args.extend(toolchain.deps_args(Program::Text(loads), &key, true)?);
     args.push(PLUGIN.into());
     args.extend(options.iter().cloned());
 
@@ -479,12 +506,11 @@ fn interpreted(
         args.push("list".into());
     }
 
-    args.push("--".into());
-
+    // What follows `--` is the arguments of the program, which a check does not run.
     if waits {
-        args.push("--args-from-stdin".into());
-    } else {
-        args.push("--list".into());
+        args.extend(["--".into(), "--args-from-stdin".into()]);
+    } else if !check {
+        args.extend(["--".into(), "--list".into()]);
     }
 
     let mut process = exec::start(&Invocation {
@@ -495,10 +521,12 @@ fn interpreted(
         pipe_input: waits,
     })
     .map_err(|e| format!("could not start `{}`: {e}", toolchain.jaic.display()))?;
-    let found = process.records(waits.then_some("discovered"));
+    // A process that waits says so once its program has compiled; what `discovered` follows was
+    // printed before the test bodies were checked.
+    let found = process.records(waits.then_some("waiting"));
 
     // A process that ends first did not compile.
-    if !discovered(&found) {
+    if !discovered(&found) || (waits && !found.iter().any(|fields| fields[0] == "waiting")) {
         return Err(process.failure());
     }
 
@@ -568,17 +596,40 @@ fn root_text(files: &[PathBuf], modules: &[Module]) -> String {
     }
 
     for module in modules {
-        text.push_str(&format!("#import {};\n", literal(Path::new(&module.name))));
+        match own_folder(modules, module) {
+            Some(folder) => text.push_str(&format!("#import,dir {};\n", literal(&folder))),
+            None => text.push_str(&format!("#import {};\n", literal(Path::new(&module.name)))),
+        }
     }
 
     text
+}
+
+/// The folder to import `module` from when its name is also another library's: an import by
+/// name finds only one of them.
+fn own_folder(modules: &[Module], module: &Module) -> Option<PathBuf> {
+    let shared = modules.iter().filter(|m| m.name == module.name).count() > 1;
+
+    module
+        .import_dir
+        .as_ref()
+        .filter(|_| shared)
+        .map(|folder| folder.join(&module.name))
 }
 
 /// The Discovery options that name the libraries with tests of their own.
 fn module_options(modules: &[Module]) -> Vec<String> {
     modules
         .iter()
-        .map(|module| format!("module={}", module.name))
+        .map(|module| {
+            let name = own_folder(modules, module).map_or_else(
+                || module.name.clone(),
+                // Spelled as the import spells it, or nothing matches on Windows.
+                |folder| jacket_config::slashed(&folder),
+            );
+
+            format!("module={name}")
+        })
         .collect()
 }
 
@@ -724,12 +775,23 @@ fn targets_wasm(toolchain: &Toolchain) -> bool {
 }
 
 /// The arguments that follow the program's own: the seed, `--accept`, and `--run` with `names`,
-/// each with its temporary folder under `temp` (`temp/0`, `temp/1`, ...).
-fn run_arguments(names: &[String], temp: &Path, run: &RunFlags) -> Vec<String> {
+/// each with its temporary folder under `temp` (`temp/0`, `temp/1`, ...). `folder` is where the
+/// tests run under `--interp`, which starts a program in its main file's folder (the build folder)
+/// whatever folder the process was started in, so the program has to change to it itself.
+fn run_arguments(
+    names: &[String],
+    temp: &Path,
+    folder: Option<&Path>,
+    run: &RunFlags,
+) -> Vec<String> {
     let mut tail = vec!["--seed".to_string(), run.seed.to_string()];
 
     if run.accept {
         tail.push("--accept".to_string());
+    }
+
+    if let Some(folder) = folder {
+        tail.extend(["--dir".to_string(), path_text(folder)]);
     }
 
     tail.push("--run".to_string());
@@ -760,12 +822,14 @@ pub(super) fn invocation(
         args.push("--".into());
         (toolchain.jaic.clone(), args)
     } else {
-        let extra = run_arguments(names, temp, run);
+        let extra = run_arguments(names, temp, None, run);
         program_and_args(&built.program, &toolchain.runner, &extra)
     };
 
     if toolchain.interp {
-        args.append(&mut run_arguments(names, temp, run));
+        let folder = (!targets_wasm(toolchain)).then_some(cwd);
+
+        args.append(&mut run_arguments(names, temp, folder, run));
     }
 
     Invocation {
@@ -785,12 +849,13 @@ pub(super) fn warm_start(
     built: &Built,
     names: &[String],
     temp: &Path,
+    folder: &Path,
     run: &RunFlags,
 ) -> Option<Started> {
     let mut warm = built.warm.lock().ok()?.take()?;
     let mut process = warm.process.take()?;
     // One argument per line; the process reads to the end of its input.
-    let mut text = run_arguments(names, temp, run).join("\n");
+    let mut text = run_arguments(names, temp, Some(folder), run).join("\n");
 
     text.push('\n');
 
@@ -1189,33 +1254,30 @@ mod tests {
             accept: false,
         };
         let names = ["a".to_string(), "b/c".to_string()];
-        let process = warm_start(&built, &names, Path::new("/t"), &run).unwrap();
+        let process = warm_start(&built, &names, Path::new("/t"), Path::new("/f"), &run).unwrap();
 
         // Closing its input is what lets the process go on: it ends once it has read them all.
         process.finish().unwrap();
         assert_eq!(
             std::fs::read_to_string(&received).unwrap(),
-            "--seed\n7\n--run\na\nb/c\n--temp\n/t\n"
+            "--seed\n7\n--dir\n/f\n--run\na\nb/c\n--temp\n/t\n"
         );
         // The process is spoken for: the next run starts its own.
         assert!(built.warm.lock().unwrap().is_none());
-        assert!(warm_start(&built, &names, Path::new("/t"), &run).is_none());
+        assert!(warm_start(&built, &names, Path::new("/t"), Path::new("/f"), &run).is_none());
         let _ = std::fs::remove_dir_all(&dir);
     }
 
     /// A compiler that prints `discovered` and, told to wait for arguments, does not end.
     #[cfg(unix)]
     fn waiting_jaic(dir: &Path) -> PathBuf {
-        use std::os::unix::fs::PermissionsExt;
         std::fs::create_dir_all(dir).unwrap();
         let jaic = dir.join("jaic");
 
-        std::fs::write(
+        test_support::program::write(
             &jaic,
-            "#!/bin/sh\nprintf '\\002discovered\\003'\ncase \"$*\" in *--args-from*) exec sleep 30;; esac\n",
-        )
-        .unwrap();
-        std::fs::set_permissions(&jaic, std::fs::Permissions::from_mode(0o755)).unwrap();
+            "#!/bin/sh\nprintf '\\002discovered\\003\\002waiting\\003'\ncase \"$*\" in *--args-from*) exec sleep 30;; esac\n",
+        );
         jaic
     }
 

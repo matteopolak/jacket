@@ -221,6 +221,11 @@ impl<'a> Repo<'a> {
         self.ask(args).map(drop)
     }
 
+    /// Makes this folder a repository (`git init`).
+    pub fn init(&self) -> Result<()> {
+        self.tell(&["init", "--quiet"])
+    }
+
     /// Whether `git` runs at all.
     pub fn version(&self) -> Result<()> {
         self.tell(&["--version"])
@@ -281,13 +286,65 @@ impl<'a> Repo<'a> {
         Ok(!text.trim().is_empty())
     }
 
-    /// The files under `targets` with staged, unstaged or untracked changes (`status -z`).
+    /// Whether the checkout of the submodule at `path` holds anything that removing it would
+    /// lose: uncommitted changes, or a commit of any branch or stash that no remote or tag has.
+    pub fn own_work(&self, dir: &Path, path: &SubPath) -> Result<bool> {
+        let sub = path.under(dir);
+        let status = [
+            "status",
+            "--porcelain",
+            "--untracked-files=normal",
+            "--ignore-submodules=none",
+        ];
+
+        if !Repo::at(&sub).ask(&status)?.trim().is_empty() {
+            return Ok(true);
+        }
+
+        self.unpushed(path, &Repo::at(&sub), &[])
+    }
+
+    /// As [`Repo::unpushed`], for `clone` at a git folder whose checkout may be gone.
+    pub fn unpushed_git_dir(&self, path: &SubPath, clone: &Repo) -> Result<bool> {
+        self.unpushed(path, clone, &["--git-dir=.", "--work-tree=."])
+    }
+
+    /// Whether `clone`, the submodule at `path`, has a commit of its own on a branch or stash,
+    /// or one `HEAD` was at; `at` are the options that open it.
+    fn unpushed(&self, path: &SubPath, clone: &Repo, at: &[&str]) -> Result<bool> {
+        // The pin the project records is the dependency's, though no branch may hold it any more.
+        let pins: Vec<CommitId> = [format!("HEAD:./{path}"), format!(":./{path}")]
+            .iter()
+            .filter_map(|spec| self.ask(&["rev-parse", "--verify", "--quiet", spec]).ok())
+            .filter_map(|id| clone.commit_of(&Revision::from(&CommitId::parse(id.trim()).ok()?)))
+            .collect();
+        let ask = |args: &[&str]| clone.ask(&[at, args].concat());
+        // A commit made on a detached `HEAD` is on no branch once something else is checked out.
+        let visited = ask(&["log", "--walk-reflogs", "--format=%H", "HEAD", "--"])?;
+        let mut args = vec!["rev-list", "--max-count=1", "HEAD", "--all"];
+
+        args.extend(visited.split_whitespace());
+        args.extend(["--not", "--remotes", "--tags"]);
+        args.extend(pins.iter().map(CommitId::as_str));
+        args.push("--");
+        Ok(!ask(&args)?.trim().is_empty())
+    }
+
+    /// The git folder of the checkout in this folder.
+    pub fn git_dir(&self) -> Result<PathBuf> {
+        self.ask(&["rev-parse", "--absolute-git-dir"])
+            .map(|text| PathBuf::from(text.trim()))
+    }
+
+    /// The files under `targets` with staged or unstaged changes, untracked or ignored
+    /// (`status -z`).
     pub fn dirty(&self, targets: &[&Path]) -> Result<Vec<String>> {
         let mut args = vec![
             "status",
             "--porcelain=v1",
             "-z",
             "--untracked-files=all",
+            "--ignored=matching",
             "--",
         ];
         let targets: Vec<String> = targets.iter().map(|t| t.display().to_string()).collect();
@@ -435,6 +492,17 @@ pub fn cause(said: &str) -> Vec<&str> {
         .collect()
 }
 
+/// The line of git's `lines` that says why: ssh's, else git's first `fatal:` or `error:`, since
+/// what follows it repeats or advises; else the last.
+fn headline<'a>(lines: &[&'a str]) -> &'a str {
+    ["ssh:", "fatal:", "error:"]
+        .iter()
+        .find_map(|start| lines.iter().find(|l| l.starts_with(start)))
+        .or_else(|| lines.last())
+        .copied()
+        .unwrap_or("no output")
+}
+
 /// A failed command as an error: git's own words, or the install note when git is missing.
 pub fn failed(failure: &Failure, args: &[&str]) -> GitError {
     let command = args.first().copied().unwrap_or("");
@@ -446,10 +514,7 @@ pub fn failed(failure: &Failure, args: &[&str]) -> GitError {
             said,
         } => {
             let lines = cause(said);
-            let mut error = GitError::new(format!(
-                "`git {command}` failed: {}",
-                lines.last().copied().unwrap_or("no output")
-            ));
+            let mut error = GitError::new(format!("`git {command}` failed: {}", headline(&lines)));
 
             if lines.len() > 1 {
                 error = error.note(format!("git said:\n{}", lines.join("\n")));
@@ -470,13 +535,13 @@ pub fn reach(failure: &Failure, url: &dyn std::fmt::Display) -> GitError {
         } => said,
     };
     let lines = cause(said);
-    let last = lines.last().copied().unwrap_or("no output");
+    let why = headline(&lines);
     let mut error = if is_denied(said) {
-        GitError::new(format!("git was not allowed to read {url}: {last}")).note(
+        GitError::new(format!("git was not allowed to read {url}: {why}")).note(
             "check the address, then that git can sign in to that host: an SSH key loaded in your agent, or a credential helper",
         )
     } else {
-        GitError::new(format!("could not reach {url}: {last}"))
+        GitError::new(format!("could not reach {url}: {why}"))
             .note("check the address and your network connection, then try again")
     };
 
@@ -618,6 +683,12 @@ mod tests {
 
         assert!(long.message.ends_with("fatal: last"));
         assert!(long.notes[0].contains("error: first"));
+        let refused = failed(
+            &said("error: your changes would be overwritten:\n\tm.jai\nAborting"),
+            &["checkout"],
+        );
+
+        assert!(refused.message.ends_with("would be overwritten:"));
     }
 
     #[test]

@@ -7,7 +7,7 @@
 //! build. Each is claimed for the build's length, so two builds wait for each other only when
 //! they write the same entry.
 use std::ffi::OsString;
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 
 use jacket_config::Config;
 use jacket_output::{Claim, Folder, Kind};
@@ -20,14 +20,52 @@ pub(crate) const DEFAULT_DIR: &str = "target";
 pub(crate) const DEFAULT_MAX_SIZE: u64 = 5 << 30;
 
 /// The output folder: `JACKET_TARGET_DIR` (from `cwd`), else `[output] dir` (from the project),
-/// else `target/` in the project.
-pub(crate) fn folder(project_dir: &Path, config: Option<&Config>, cwd: &Path) -> PathBuf {
-    folder_from(
-        jacket_config::env::TARGET_DIR.non_empty(),
-        project_dir,
-        config,
-        cwd,
-    )
+/// else `target/` in the project. A folder that holds the project is an error: git ignores
+/// everything in the output folder, and `jacket clean` removes `out/`, `cache/` and `run/` from it.
+pub(crate) fn folder(
+    project_dir: &Path,
+    config: Option<&Config>,
+    cwd: &Path,
+) -> Result<PathBuf, String> {
+    let env = jacket_config::env::TARGET_DIR.non_empty();
+    let source = if env.is_some() {
+        jacket_config::env::TARGET_DIR.name
+    } else {
+        "`[output] dir` in jacket.toml"
+    };
+    let folder = folder_from(env, project_dir, config, cwd);
+
+    if resolved(project_dir).starts_with(resolved(&folder)) {
+        return Err(format!(
+            "the output folder `{}` holds the project itself\nhelp: set {source} to a folder of its own, such as `{DEFAULT_DIR}`",
+            folder.display()
+        ));
+    }
+
+    Ok(folder)
+}
+
+/// `path` without `.`, `..` or links, as far as it exists.
+fn resolved(path: &Path) -> PathBuf {
+    let mut out = PathBuf::new();
+
+    for part in path.components() {
+        match part {
+            Component::CurDir => {}
+            Component::ParentDir => {
+                out.pop();
+            }
+            part => {
+                out.push(part);
+
+                if let Ok(real) = out.canonicalize() {
+                    out = real;
+                }
+            }
+        }
+    }
+
+    out
 }
 
 fn folder_from(
@@ -79,7 +117,19 @@ pub(crate) fn platform(target: Option<&crate::target::Target>, args: &[OsString]
             .map(String::from)
     };
     let os = value("-os").unwrap_or_else(|| crate::test::host_os().to_string());
-    let cpu = value("-cpu").unwrap_or_else(|| crate::test::host_cpu().to_string());
+    // jaic's own default for an OS named without a CPU (`jaic::target::select_os_cpu`).
+    let cpu = match os.as_str() {
+        "wasm" => "wasm".to_string(),
+        "ios" | "none" => value("-cpu").unwrap_or_else(|| "arm64".to_string()),
+        _ => value("-cpu").unwrap_or_else(|| {
+            let cpu = if os == crate::test::host_os() {
+                crate::test::host_cpu()
+            } else {
+                "x64"
+            };
+            cpu.to_string()
+        }),
+    };
 
     if os == crate::test::host_os() && cpu == crate::test::host_cpu() {
         "host".to_string()
@@ -135,7 +185,7 @@ impl Session {
         cwd: &Path,
     ) -> Result<Session, String> {
         let cap = max_size(config)?;
-        let index = Folder::open(&folder(project_dir, config, cwd))?;
+        let index = Folder::open(&folder(project_dir, config, cwd)?)?;
 
         Ok(Session {
             index,
@@ -174,6 +224,19 @@ impl Session {
         // The index releases and measures it when it closes.
         std::mem::forget(claim);
         Ok(dir)
+    }
+
+    /// Claims the entries of a build that packages an app for `target` (web, Android, iOS): the
+    /// folder of the product and the folder of its intermediates.
+    pub(crate) fn packaged(
+        &self,
+        target: &str,
+        profile: &str,
+    ) -> Result<(PathBuf, PathBuf), String> {
+        let out = self.hold(Kind::Out, &format!("out/{target}/{profile}"))?;
+        let stage = self.hold(Kind::Build, &format!("cache/build/{target}-{profile}"))?;
+
+        Ok((out, stage))
     }
 
     /// Claims a build's entries: its products' folder and its intermediates' folder.
@@ -373,8 +436,11 @@ mod tests {
 
         assert_eq!(
             platform(None, &os(&["m.jai", "-os", other])),
-            format!("{other}-{}", crate::test::host_cpu())
+            format!("{other}-x64")
         );
+        // The CPU of another OS is the one jaic picks for it, not this machine's.
+        assert_eq!(platform(None, &os(&["m.jai", "-os", "wasm"])), "wasm-wasm");
+        assert_eq!(platform(None, &os(&["m.jai", "-os", "ios"])), "ios-arm64");
         let pico = crate::target::Target {
             name: "pico".into(),
             ..crate::target::Target::default()

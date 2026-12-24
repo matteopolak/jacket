@@ -24,6 +24,7 @@ src/main.jai or module.jai), and `[experimental]` settings become jaic flags unl
 `--profile NAME` (`--release` for `--profile release`) picks a build profile, `debug` by default;
 its settings become jaic flags unless you pass flags that choose them. `--print-profile` prints
 the profile's settings instead of building. These three are jacket's and never reach jaic.
+When a build writes several programs, `jacket run` lists them and runs none; `--bin NAME` picks one.
 `--debug-meta[=stdio|PORT]` starts a debugger session for the compile-time code (the build
 script, its metaprogram and every `#run`): jaic prints its address and waits for a client
 (docs/tools/debugging-compile-time-code.md). It reaches jaic as `-debug_compile_time`.
@@ -67,9 +68,10 @@ pub(crate) enum Command {
     /// Type-check without writing anything: `jaic -check <args>`
     #[command(disable_help_flag = true, trailing_var_arg = true)]
     Check(Passthrough),
-    /// Build, then run the program; arguments after `--` go to it (`-interp` runs it in jaic)
+    /// Build, then run the program; arguments after `--` go to it (`-interp` runs it in jaic,
+    /// `--bin NAME` picks one of several programs)
     #[command(disable_help_flag = true, trailing_var_arg = true)]
-    Run(Passthrough),
+    Run(RunArgs),
     /// Build, then build again whenever a `.jai` file changes (`--debug-meta` keeps one debugger
     /// session across the builds)
     #[command(disable_help_flag = true, trailing_var_arg = true)]
@@ -90,12 +92,18 @@ pub(crate) enum Command {
         /// A library (module.jai) instead of a program
         #[arg(long)]
         lib: bool,
+        /// Do not start a git repository (one is started unless the folder is already in one)
+        #[arg(long)]
+        no_git: bool,
     },
     /// Create a project in the current directory
     Init {
         /// A library (module.jai) instead of a program
         #[arg(long)]
         lib: bool,
+        /// Do not start a git repository (one is started unless the folder is already in one)
+        #[arg(long)]
+        no_git: bool,
     },
     /// Build the tests once, then run each in its own process (`-os`/`-cpu` as in jaic; flags
     /// after `--` go to jaic)
@@ -103,7 +111,7 @@ pub(crate) enum Command {
     /// Build and measure the `@bench` procedures (optimized by default; the options of `test`
     /// select and build them)
     Bench(BenchArgs),
-    /// Build the standard library's API documentation as a static website
+    /// Build API documentation as a static website
     Doc(DocArgs),
     /// Show the configuration
     Config {
@@ -272,7 +280,8 @@ pub(crate) struct TestArgs {
     /// examples), and write them as lcov
     #[arg(long, conflicts_with_all = ["list", "review"])]
     pub coverage: bool,
-    /// Where `--coverage` writes its report [default: target/lcov.info, or target/coverage.html]
+    /// Where `--coverage` writes its report [default: lcov.info or coverage.html
+    /// in target/out/coverage]
     #[arg(long, value_name = "FILE", requires = "coverage")]
     pub coverage_out: Option<std::path::PathBuf>,
     /// The report's format
@@ -355,7 +364,7 @@ pub(crate) struct TestArgs {
     #[arg(long)]
     pub interp: bool,
     /// Target OS, as jaic's -os (also spelt `-os`)
-    #[arg(long, value_name = "OS", value_parser = ["linux", "windows", "macos", "wasm", "android"])]
+    #[arg(long, value_name = "OS", value_parser = ["linux", "windows", "macos", "ios", "wasm", "android"])]
     pub os: Option<String>,
     /// Target CPU, as jaic's -cpu (also spelt `-cpu`)
     #[arg(long, value_name = "CPU", value_parser = parse_cpu)]
@@ -427,9 +436,12 @@ pub(crate) struct DocArgs {
     pub og_image: Option<String>,
     /// A library to document: a module (a folder with `module.jai`) or a folder of modules.
     /// Settings come from `[doc]` in its `jacket.toml` [default: `[doc] path` of the nearest
-    /// `jacket.toml`, else the standard library]
+    /// `jacket.toml`, else that file's folder; the standard library outside a project]
     #[arg(value_name = "PATH")]
     pub path: Option<std::path::PathBuf>,
+    /// Document the standard library, from inside a project too
+    #[arg(long, conflicts_with = "path")]
+    pub stdlib: bool,
     /// Where to write the site [default: `out/doc` in the project's output folder]
     #[arg(long, value_name = "DIR")]
     pub out: Option<std::path::PathBuf>,
@@ -461,12 +473,16 @@ pub(crate) struct DocArgs {
     /// `<URL>/blob/<ref>/<file>` [default: none, and no Source links]
     #[arg(long, value_name = "URL")]
     pub repo: Option<String>,
-    /// A browser bundle (`tools/browser/build_scripting_wasm.py --output DIR`) to copy into the
-    /// site, so the Run buttons and the playground work; without it they say how to build one.
-    /// The examples are then tested in that compiler under Node, given the library's own modules (an error
-    /// without `node`)
-    #[arg(long, value_name = "DIR")]
+    /// A browser compiler bundle you built (`tools/browser/build_scripting_wasm.py --output DIR`)
+    /// to copy into the site in place of this jacket's own playground. The examples are then
+    /// tested in that compiler under Node, given the library's own modules (an error without
+    /// `node`)
+    #[arg(long, value_name = "DIR", conflicts_with = "no_playground")]
     pub runtime: Option<std::path::PathBuf>,
+    /// Build the site without the playground: the Run buttons and the Playground page say it is
+    /// not there, and nothing is downloaded
+    #[arg(long)]
+    pub no_playground: bool,
     /// Where "open in playground" and the Playground link go, over `[doc] playground`
     /// [default: the site's own playground page]
     #[arg(long, value_name = "URL")]
@@ -569,6 +585,16 @@ pub(crate) fn test_args(args: Vec<OsString>) -> Vec<OsString> {
             arg
         })
         .collect()
+}
+
+/// `jacket run`, as help and completions show it; `run_program` reads the arguments itself.
+#[derive(clap::Args, Debug)]
+pub(crate) struct RunArgs {
+    /// Run the program of this name when the build writes several
+    #[arg(long, value_name = "NAME")]
+    pub bin: Option<String>,
+    #[command(flatten)]
+    pub rest: Passthrough,
 }
 
 /// Arguments for a tool; clap never reads them.

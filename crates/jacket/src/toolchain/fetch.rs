@@ -5,44 +5,10 @@
 //! The real work is done by `curl` and `tar`, through [`crate::net`] as in `jacket upgrade`.
 use std::path::Path;
 
-use crate::net::Curl;
-use crate::upgrade::checksum::sha256_file;
 
-/// Saves `url` as `dest`, unless `dest` already holds a file with the sha256 `sha256`. A
-/// download whose hash differs is deleted and is an error.
+/// [`jacket_dep::net::download`] of a pinned file for `jacket toolchain add`.
 pub(super) fn pinned(url: &str, sha256: &str, dest: &Path) -> Result<(), String> {
-    if dest.is_file() && sha256_file(dest).is_ok_and(|hash| hash == sha256) {
-        return Ok(());
-    }
-
-    let curl = Curl::get(url, "jacket toolchain add").retry(3);
-
-    if let Some(parent) = dest.parent() {
-        std::fs::create_dir_all(parent).map_err(|e| format!("{}: {e}", parent.display()))?;
-    }
-
-    // Appended, not swapped: `llvm-18.1` would otherwise download to `llvm-18.part`.
-    let mut partial = dest.as_os_str().to_os_string();
-
-    partial.push(".part");
-    let partial = std::path::PathBuf::from(partial);
-
-    if let Err(error) = curl.output(&partial).run() {
-        let _ = std::fs::remove_file(&partial);
-        return Err(error);
-    }
-
-    let hash = sha256_file(&partial).map_err(|e| format!("{}: {e}", partial.display()))?;
-
-    if hash != sha256 {
-        let _ = std::fs::remove_file(&partial);
-
-        return Err(format!(
-            "{url} has the sha256 {hash}, not the pinned {sha256}; nothing was installed"
-        ));
-    }
-
-    std::fs::rename(&partial, dest).map_err(|e| format!("{}: {e}", dest.display()))
+    jacket_dep::net::download(url, Some(sha256), dest, "jacket toolchain add").map(|_| ())
 }
 
 /// Unpacks the tar archive `archive` (`.tar`, `.tar.xz`, `.tar.gz`) into the existing folder
@@ -70,6 +36,7 @@ pub(super) fn unpack_deb(deb: &Path, scratch: &Path, dest: &Path) -> Result<(), 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::upgrade::checksum::sha256_file;
 
     #[test]
     fn a_download_is_refused_unless_it_is_https() {

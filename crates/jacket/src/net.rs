@@ -7,7 +7,7 @@
 //! own traits over these (`upgrade::net::Source`, `dep::forge::Forge`) so tests run offline.
 use std::io::Write;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
+use std::process::{Command, Output, Stdio};
 
 use jaic_toolchain::package::Need;
 
@@ -15,6 +15,15 @@ use crate::prerequisite::spawn_error;
 
 /// The `User-Agent` of every request.
 const USER_AGENT: &str = concat!("jacket/", env!("CARGO_PKG_VERSION"));
+
+/// How many seconds a connection may take to open.
+const CONNECT_SECONDS: &str = "30";
+
+/// How many seconds a transfer may go without a byte before it counts as failed, which [`Curl::retry`] tries again.
+const STALLED_SECONDS: &str = "60";
+
+/// How many files [`download_all`] fetches at once.
+const TRANSFERS: &str = "8";
 
 /// One request run by `curl`. HTTPS only unless [`Curl::allow_http`]; an HTTP error status is a
 /// failure unless [`Curl::include`] asks for the status and headers instead.
@@ -124,15 +133,11 @@ impl<'a> Curl<'a> {
     fn arguments(&self) -> Result<(Vec<String>, Option<String>), String> {
         let url = self.url;
 
-        if self.https_only && !url.starts_with("https://") {
-            return Err(format!("refusing to fetch {url}: only https URLs are used"));
-        }
-
-        let mut args: Vec<String> = ["--silent", "--show-error"].map(String::from).to_vec();
-
         if self.https_only {
-            args.extend(["--proto", "=https", "--tlsv1.2"].map(String::from));
+            require_https(url)?;
         }
+
+        let mut args = limits(self.https_only);
 
         if self.include {
             args.push("--include".into());
@@ -190,42 +195,84 @@ impl<'a> Curl<'a> {
     /// Runs the request; the body (or with [`Curl::include`] the whole answer), empty when
     /// saved to a file. A failure says what `curl` printed.
     pub fn run(&self) -> Result<Vec<u8>, String> {
-        let (args, config) = self.arguments()?;
-        let mut child = Command::new("curl");
+        let (mut args, config) = self.arguments()?;
 
-        jacket_config::console::hidden(&mut child);
-        let mut child = child
-            .args(&args)
-            .arg(self.url)
-            .stdin(if config.is_some() {
-                Stdio::piped()
-            } else {
-                Stdio::null()
-            })
-            .stdout(Stdio::piped())
-            .stderr(Stdio::piped())
-            .spawn()
-            .map_err(|e| spawn_error(&e, &Need::Curl, "curl", self.command))?;
+        args.push(self.url.into());
+        let output = run_curl(&args, config.as_deref(), self.command)?;
 
-        if let (Some(config), Some(mut stdin)) = (config, child.stdin.take()) {
-            stdin
-                .write_all(config.as_bytes())
-                .map_err(|e| format!("could not give curl its settings: {e}"))?;
-        }
-
-        let output = child
-            .wait_with_output()
-            .map_err(|e| format!("curl failed: {e}"))?;
-
-        if output.status.success() {
+        if output.status.success() && self.output.is_none_or(Path::exists) {
             Ok(output.stdout)
         } else {
-            Err(format!(
-                "could not fetch {}: {}",
-                self.url,
-                String::from_utf8_lossy(&output.stderr).trim()
-            ))
+            Err(format!("could not fetch {}: {}", self.url, ending(&output)))
         }
+    }
+}
+
+fn require_https(url: &str) -> Result<(), String> {
+    if url.starts_with("https://") {
+        Ok(())
+    } else {
+        Err(format!("refusing to fetch {url}: only https URLs are used"))
+    }
+}
+
+/// The arguments every `curl` gets. Without the limits a server that stops answering holds the
+/// request for ever.
+fn limits(https_only: bool) -> Vec<String> {
+    let mut args = vec![
+        "--silent",
+        "--show-error",
+        "--connect-timeout",
+        CONNECT_SECONDS,
+        "--speed-limit",
+        "1",
+        "--speed-time",
+        STALLED_SECONDS,
+    ];
+
+    if https_only {
+        args.extend(["--proto", "=https", "--tlsv1.2"]);
+    }
+
+    args.into_iter().map(String::from).collect()
+}
+
+/// Runs `curl` with `args`, and `config` as its standard input, for `command`.
+fn run_curl(args: &[String], config: Option<&str>, command: &str) -> Result<Output, String> {
+    let mut curl = Command::new("curl");
+
+    jacket_config::console::hidden(&mut curl);
+    let mut child = curl
+        .args(args)
+        .stdin(if config.is_some() {
+            Stdio::piped()
+        } else {
+            Stdio::null()
+        })
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .map_err(|e| spawn_error(&e, &Need::Curl, "curl", command))?;
+
+    if let (Some(config), Some(mut stdin)) = (config, child.stdin.take()) {
+        stdin
+            .write_all(config.as_bytes())
+            .map_err(|e| format!("could not give curl its settings: {e}"))?;
+    }
+
+    child
+        .wait_with_output()
+        .map_err(|e| format!("curl failed: {e}"))
+}
+
+/// Why a `curl` failed: what it printed, or how it ended when it printed nothing. Some builds exit
+/// 0 after an HTTP error when `--retry` is given (and print the error), so a caller that asked for
+/// a file also checks that it is there.
+fn ending(output: &Output) -> String {
+    match String::from_utf8_lossy(&output.stderr).trim() {
+        "" if output.status.success() => "curl wrote no file".into(),
+        "" => format!("curl stopped with {}", output.status),
+        printed => printed.to_string(),
     }
 }
 
@@ -282,6 +329,235 @@ fn system_tar(root: Option<std::ffi::OsString>) -> Result<PathBuf, String> {
     Ok(Path::new(&root).join("System32").join("tar.exe"))
 }
 
+/// A file to download, which must have the hash `sha256`.
+pub struct Pinned<'a> {
+    pub url: String,
+    pub sha256: &'a str,
+    pub dest: PathBuf,
+}
+
+/// Saves `url` as `dest` for `command` and returns its sha256, unless `dest` already holds a file
+/// with the hash `sha256`. A download whose hash differs from `sha256` is deleted and is an error;
+/// without one the hash is for the caller to record. Only https, or a server on this machine.
+pub fn download(
+    url: &str,
+    sha256: Option<&str>,
+    dest: &Path,
+    command: &str,
+) -> Result<String, String> {
+    if let Some(pinned) = sha256 {
+        let file = Pinned {
+            url: url.into(),
+            sha256: pinned,
+            dest: dest.into(),
+        };
+
+        download_all(&[file], command)?;
+
+        return Ok(pinned.to_string());
+    }
+
+    let partial = Partial::new(dest)?;
+
+    transfer(&[(url, &partial.0)], command)?;
+    let hash = partial.hash()?;
+
+    partial.publish(dest)?;
+    Ok(hash)
+}
+
+/// [`download`] of each of `files`, by one `curl` that opens few connections, however many files
+/// there are. Files already there with their hash are left alone.
+///
+/// ```ignore
+/// let file = Pinned { url: "https://example.com/a.h".into(), sha256: HASH, dest: folder.join("a.h") };
+/// download_all(&[file], "jacket dep")?;
+/// ```
+pub fn download_all(files: &[Pinned], command: &str) -> Result<(), String> {
+    let mut wanted = Vec::new();
+
+    for file in files {
+        let there = file.dest.is_file()
+            && crate::sha256::of_file(&file.dest).is_ok_and(|hash| hash == file.sha256);
+
+        if !there {
+            wanted.push((file, Partial::new(&file.dest)?));
+        }
+    }
+
+    if wanted.is_empty() {
+        return Ok(());
+    }
+
+    let transfers: Vec<_> = wanted
+        .iter()
+        .map(|(file, partial)| (file.url.as_str(), partial.0.as_path()))
+        .collect();
+
+    transfer(&transfers, command)?;
+
+    for (file, partial) in &wanted {
+        let hash = partial.hash()?;
+
+        if hash != file.sha256 {
+            return Err(format!(
+                "{} has the sha256 {hash}, not the pinned {}; nothing was installed",
+                file.url, file.sha256
+            ));
+        }
+    }
+
+    for (file, partial) in wanted {
+        partial.publish(&file.dest)?;
+    }
+
+    Ok(())
+}
+
+/// The file a download is written to before it has its name, which no other download writes. It is
+/// removed when dropped, unless published.
+struct Partial(PathBuf);
+
+impl Partial {
+    fn new(dest: &Path) -> Result<Self, String> {
+        if let Some(parent) = dest.parent() {
+            std::fs::create_dir_all(parent).map_err(|e| format!("{}: {e}", parent.display()))?;
+        }
+
+        Ok(Self(crate::staging::own_name(dest)))
+    }
+
+    fn hash(&self) -> Result<String, String> {
+        crate::sha256::of_file(&self.0).map_err(|e| format!("{}: {e}", self.0.display()))
+    }
+
+    fn publish(self, dest: &Path) -> Result<(), String> {
+        std::fs::rename(&self.0, dest).map_err(|e| format!("{}: {e}", dest.display()))
+    }
+}
+
+impl Drop for Partial {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_file(&self.0);
+    }
+}
+
+/// Downloads each address to its file with one `curl`, and stops at the first that fails.
+fn transfer(files: &[(&str, &Path)], command: &str) -> Result<(), String> {
+    let on_this_machine = |url: &str| url.starts_with("http://127.0.0.1:");
+    let https_only = !files.iter().all(|(url, _)| on_this_machine(url));
+    let mut config = String::new();
+
+    for (url, path) in files {
+        if https_only {
+            require_https(url)?;
+        }
+
+        let path = path
+            .to_str()
+            .ok_or_else(|| format!("{}: the path is not valid Unicode", path.display()))?;
+
+        config.push_str(&format!(
+            "url = {}\noutput = {}\n",
+            quoted(url)?,
+            quoted(path)?
+        ));
+    }
+
+    let mut args = limits(https_only);
+
+    args.extend(
+        [
+            "--fail",
+            "--fail-early",
+            "--location",
+            "--retry",
+            "3",
+            "--parallel",
+            "--parallel-max",
+            TRANSFERS,
+            "--write-out",
+            "%{urlnum}\\t%{exitcode}\\t%{errormsg}\\n",
+            "--user-agent",
+            USER_AGENT,
+            "--config",
+            "-",
+        ]
+        .map(String::from),
+    );
+
+    let output = run_curl(&args, Some(&config), command)?;
+
+    if !output.status.success() {
+        let urls: Vec<_> = files.iter().map(|(url, _)| *url).collect();
+
+        return Err(failed_transfer(&urls, &output));
+    }
+
+    match files.iter().find(|(_, path)| !path.exists()) {
+        Some((url, _)) => Err(format!("could not fetch {url}: {}", ending(&output))),
+        None => Ok(()),
+    }
+}
+
+/// What to say of a `curl` that failed to download `urls`: the address that failed and why, or
+/// how `curl` itself ended.
+fn failed_transfer(urls: &[&str], output: &Output) -> String {
+    /// The exit code of a transfer that stopped because another one failed.
+    const STOPPED_BY_ANOTHER: &str = "42";
+
+    let report = String::from_utf8_lossy(&output.stdout);
+    let failed = report.lines().find_map(|line| {
+        let mut parts = line.splitn(3, '\t');
+        let url = urls.get(parts.next()?.parse::<usize>().ok()?)?;
+        let code = parts.next()?;
+
+        (code != "0" && code != STOPPED_BY_ANOTHER).then_some((url, code, parts.next()?))
+    });
+
+    match (failed, urls) {
+        (Some((url, code, why)), _) => format!("could not fetch {url}: curl: ({code}) {why}"),
+        (None, [url]) => format!("could not fetch {url}: {}", ending(output)),
+        (None, _) => format!(
+            "could not fetch {} files, the first {}: {}",
+            urls.len(),
+            urls[0],
+            ending(output)
+        ),
+    }
+}
+
+/// `text` as a quoted value of a `curl` config file.
+fn quoted(text: &str) -> Result<String, String> {
+    if text.contains(char::is_control) {
+        return Err(format!("{text:?} has a control character"));
+    }
+
+    Ok(format!(
+        "\"{}\"",
+        text.replace('\\', "\\\\").replace('"', "\\\"")
+    ))
+}
+
+/// Unpacks `archive`, a `.zip` or what [`untar`] takes, into the existing folder `dest`, for
+/// `command`.
+pub(crate) fn unpack(archive: &Path, dest: &Path, command: &str) -> Result<(), String> {
+    let failed = |e: String| format!("could not unpack {}: {e}", archive.display());
+    let mut start = Vec::new();
+    let mut file = std::fs::File::open(archive).map_err(|e| failed(e.to_string()))?;
+
+    std::io::Read::read_to_end(&mut std::io::Read::take(&mut file, 4), &mut start)
+        .map_err(|e| failed(e.to_string()))?;
+
+    if !crate::unzip::is_zip(&start) {
+        return untar(archive, dest, command);
+    }
+
+    let bytes = std::fs::read(archive).map_err(|e| failed(e.to_string()))?;
+
+    crate::unzip::unzip(&bytes, dest).map_err(failed)
+}
+
 /// Unpacks `archive` (`.tar`, `.tar.gz`, `.tar.xz`, and `.zip` on Windows) into the existing
 /// folder `dest`, for `command`.
 pub fn untar(archive: &Path, dest: &Path, command: &str) -> Result<(), String> {
@@ -311,6 +587,137 @@ pub fn untar(archive: &Path, dest: &Path, command: &str) -> Result<(), String> {
 mod tests {
     use super::*;
 
+    /// Answers `requests` requests at once: 404 for a path with `missing`, else with the path.
+    fn echo(requests: usize) -> String {
+        use std::io::{Read, Write};
+
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let address = listener.local_addr().unwrap();
+
+        std::thread::spawn(move || {
+            for _ in 0..requests {
+                let mut stream = listener.accept().unwrap().0;
+
+                std::thread::spawn(move || {
+                    let mut request = [0; 4096];
+                    let length = stream.read(&mut request).unwrap();
+                    let request = String::from_utf8_lossy(&request[..length]).into_owned();
+                    let path = request.split(' ').nth(1).unwrap();
+                    let status = if path.contains("missing") {
+                        "404 Not Found"
+                    } else {
+                        "200 OK"
+                    };
+
+                    // curl drops the other connections once a file fails.
+                    let _ = write!(
+                        stream,
+                        "HTTP/1.1 {status}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{path}",
+                        path.len()
+                    );
+                });
+            }
+        });
+
+        format!("http://{address}")
+    }
+
+    #[test]
+    fn many_files_are_downloaded_to_their_own_paths() {
+        let dir = test_support::TempDir::new("download-all");
+        let server = echo(20);
+        let hashes: Vec<_> = (0..20)
+            .map(|n| crate::sha256::hex_of(format!("/{n}").as_bytes()))
+            .collect();
+        let files: Vec<_> = hashes
+            .iter()
+            .enumerate()
+            .map(|(n, sha256)| Pinned {
+                url: format!("{server}/{n}"),
+                sha256,
+                dest: dir.join(format!("a \"folder\" {}/{n}", n % 3).replace('"', QUOTE)),
+            })
+            .collect();
+
+        download_all(&files, "jacket test").unwrap();
+
+        for (n, file) in files.iter().enumerate() {
+            assert_eq!(
+                std::fs::read_to_string(&file.dest).unwrap(),
+                format!("/{n}")
+            );
+        }
+
+        // The server answers no more: the files are there.
+        download_all(&files, "jacket test").unwrap();
+    }
+
+    /// A character of a path that `curl` needs escaped and the system allows.
+    const QUOTE: &str = if cfg!(windows) {
+        "'"
+    } else {
+        "\""
+    };
+
+    #[test]
+    fn a_file_that_fails_is_named_and_nothing_is_left() {
+        let dir = test_support::TempDir::new("download-all-failed");
+        let server = echo(3);
+        let hash = crate::sha256::hex_of(b"/a");
+        let files = ["a", "missing", "b"].map(|name| Pinned {
+            url: format!("{server}/{name}"),
+            sha256: &hash,
+            dest: dir.join(name),
+        });
+        let error = download_all(&files, "jacket test").unwrap_err();
+
+        assert!(
+            error.starts_with(&format!("could not fetch {server}/missing: curl: (22) ")),
+            "{error}"
+        );
+        assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 0);
+    }
+
+    #[test]
+    fn a_curl_that_ends_without_a_report_says_how() {
+        let ended = Command::new("curl")
+            .arg("--no-such-option")
+            .output()
+            .unwrap();
+        let silent = Output {
+            stderr: Vec::new(),
+            ..ended.clone()
+        };
+        let status = ended.status;
+
+        assert_eq!(
+            failed_transfer(&["https://h/f"], &silent),
+            format!("could not fetch https://h/f: curl stopped with {status}")
+        );
+        assert_eq!(
+            failed_transfer(&["https://h/f", "https://h/g"], &silent),
+            format!("could not fetch 2 files, the first https://h/f: curl stopped with {status}")
+        );
+        assert!(failed_transfer(&["https://h/f"], &ended).contains("no-such-option"));
+    }
+
+    #[test]
+    fn one_plain_address_among_several_is_refused() {
+        let error = transfer(
+            &[
+                ("http://127.0.0.1:1/a", Path::new("a")),
+                ("https://example.com/b", Path::new("b")),
+            ],
+            "jacket test",
+        )
+        .unwrap_err();
+
+        assert_eq!(
+            error,
+            "refusing to fetch http://127.0.0.1:1/a: only https URLs are used"
+        );
+    }
+
     fn args(curl: &Curl) -> Vec<String> {
         curl.arguments().unwrap().0
     }
@@ -336,6 +743,19 @@ mod tests {
         );
         assert!(secure.contains(&"--fail".to_string()));
         assert!(secure.contains(&"--location".to_string()));
+    }
+
+    #[test]
+    fn a_request_gives_up_on_a_server_that_stops_answering() {
+        let args = args(&Curl::get("https://example.com/a", "jacket test"));
+
+        for pair in [
+            ["--connect-timeout", CONNECT_SECONDS],
+            ["--speed-limit", "1"],
+            ["--speed-time", STALLED_SECONDS],
+        ] {
+            assert!(args.windows(2).any(|w| w == pair), "{pair:?} in {args:?}");
+        }
     }
 
     #[test]
@@ -403,5 +823,19 @@ mod tests {
             system_tar(Some("/win".into())).unwrap(),
             Path::new("/win").join("System32").join("tar.exe")
         );
+    }
+
+    /// Another process downloading the same file writes its own bytes; they are not this one's.
+    #[test]
+    fn a_download_leaves_another_ones_partial_file_alone() {
+        let url = format!("{}/mine", echo(1));
+        let dir = test_support::TempDir::new("download-partial");
+        let other = dir.write("f.part", "theirs");
+        let dest = dir.join("f");
+
+        download(&url, None, &dest, "jacket test").unwrap();
+
+        assert_eq!(std::fs::read_to_string(dest).unwrap(), "/mine");
+        assert_eq!(std::fs::read_to_string(other).unwrap(), "theirs");
     }
 }

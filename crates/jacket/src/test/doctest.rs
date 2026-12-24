@@ -116,12 +116,32 @@ fn parse_records(text: &str) -> Vec<DocComment> {
 }
 
 /// The command line of `jaic -doc_comments` for the library in `dir`, which finds imported
-/// modules in `import_dirs` as the compiler does.
-fn doc_comments_args(dir: &Path, import_dirs: &[PathBuf]) -> Vec<OsString> {
-    let mut args = Vec::new();
+/// modules where the compiler does with `flags`, those of the tests.
+fn doc_comments_args(dir: &Path, flags: &[String]) -> Vec<OsString> {
+    let roots = jaic_cli_args::arguments::module_roots(flags);
+    let mut args: Vec<OsString> = Vec::new();
 
-    for import_dir in import_dirs {
+    for import_dir in roots.imports {
         args.extend(["-import_dir".into(), import_dir.into()]);
+    }
+
+    for (platform, built) in roots.binding_dirs {
+        let mut value = OsString::from(format!("{platform}="));
+
+        value.push(built);
+        args.extend(["-bindings_dir".into(), value]);
+    }
+
+    for library in roots.pinned_bindings {
+        args.extend(["-pinned_binding".into(), library.into()]);
+    }
+
+    for (package, dir) in roots.package_imports {
+        let mut value = package.into_os_string();
+
+        value.push("=");
+        value.push(dir);
+        args.extend(["-package_import_dir".into(), value]);
     }
 
     args.extend(["-doc_comments".into(), dir.into()]);
@@ -129,8 +149,8 @@ fn doc_comments_args(dir: &Path, import_dirs: &[PathBuf]) -> Vec<OsString> {
 }
 
 /// Every doc block of the library `module` in `dir`, as `jaic -doc_comments` finds its docs. A
-/// file in `seen` was read for an earlier library and is not read again. `import_dirs` are the
-/// `-import_dir` folders the tests are compiled with.
+/// file in `seen` was read for an earlier library and is not read again. `flags` are the
+/// compiler flags of the tests.
 ///
 /// Fails when `jaic` cannot be started or cannot read the docs: a library whose examples were
 /// not read has not been tested.
@@ -138,12 +158,12 @@ pub(crate) fn blocks(
     dir: &Path,
     module: &str,
     (jaic, stdlib): (&Path, &Path),
-    import_dirs: &[PathBuf],
+    flags: &[String],
     seen: &mut BTreeSet<PathBuf>,
 ) -> Result<Vec<Block>, String> {
     let output = Command::new(jaic)
         .env(jacket_config::env::STDLIB.name, stdlib)
-        .args(doc_comments_args(dir, import_dirs))
+        .args(doc_comments_args(dir, flags))
         .output_one_start();
     let records = match output {
         Ok(output) if output.status.success() => {
@@ -257,7 +277,8 @@ pub(crate) fn fenced(lines: &[&str]) -> Vec<(usize, Block)> {
 
         while i < lines.len() && lines[i].trim() != "```" {
             let line = lines[i];
-            let cut = line.len() - line.trim_start().len();
+            // Only ASCII blanks, so the cut never falls inside a wider space.
+            let cut = line.len() - line.trim_start_matches([' ', '\t']).len();
 
             code.push_str(&line[cut.min(indent)..]);
             code.push('\n');
@@ -307,11 +328,24 @@ pub(crate) fn has_main(code: &str) -> bool {
         .any(|l| !l.starts_with([' ', '\t']) && declared(l) == Some("main"))
 }
 
+/// Whether `code` imports `module`, as `#import "M";` or under a name, `App :: #import "M"(...);`.
 fn imports(code: &str, module: &str) -> bool {
     code.lines().any(|l| {
         let l = l.trim();
-        l.starts_with("#import") && l.contains(&format!("\"{module}\""))
+        let import = match l.split_once("::") {
+            Some((name, rest)) if is_identifier(name.trim()) => rest.trim_start(),
+            _ => l,
+        };
+
+        import.starts_with("#import") && import.contains(&format!("\"{module}\""))
     })
+}
+
+fn is_identifier(text: &str) -> bool {
+    text.chars()
+        .next()
+        .is_some_and(|c| c.is_alphabetic() || c == '_')
+        && text.chars().all(|c| c.is_alphanumeric() || c == '_')
 }
 
 /// The program that runs `block` of the library `module`, and for each of its lines the doc comment line it came from (0 for a line
@@ -615,8 +649,9 @@ fn relabel(text: &str, lines: &[u32], file: &Path) -> String {
         let line: usize = rest[digits_at..digits_at + digits].parse().unwrap_or(0);
         // The path before the name runs back to a space or the start of the line.
         let path_at = rest[..at]
-            .rfind(|c: char| c.is_whitespace())
-            .map_or(0, |n| n + 1);
+            .char_indices()
+            .rfind(|(_, c)| c.is_whitespace())
+            .map_or(0, |(n, c)| n + c.len_utf8());
 
         match line.checked_sub(1).and_then(|i| lines.get(i)) {
             Some(&from) if from > 0 => {
@@ -923,16 +958,28 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_doc_comments_are_read_with_the_projects_import_dirs() {
-        let args = doc_comments_args(Path::new("lib"), &["/a".into(), "/b".into()]);
+    fn the_doc_comments_are_read_with_the_projects_module_folders() {
+        let flags = [
+            "-O1",
+            "-I",
+            "/a",
+            "-bindings_dir",
+            "linux-x64=/b",
+            "-package_import_dir",
+            "/p=/d",
+        ]
+        .map(String::from);
+        let args = doc_comments_args(Path::new("lib"), &flags);
 
         assert_eq!(
             args,
             [
                 "-import_dir",
                 "/a",
-                "-import_dir",
-                "/b",
+                "-bindings_dir",
+                "linux-x64=/b",
+                "-package_import_dir",
+                "/p=/d",
                 "-doc_comments",
                 "lib"
             ]
@@ -998,6 +1045,17 @@ mod tests {
             reported_failures("t", "exited with status 1\n")
                 .0
                 .is_empty()
+        );
+    }
+
+    #[test]
+    fn wide_spaces_in_examples_and_output_are_not_cut_in_half() {
+        let blocks = fenced(&[" ```jai", "\u{3000}x := 1;", " ```"]);
+
+        assert_eq!(blocks[0].1.code, "\u{3000}x := 1;\n");
+        assert_eq!(
+            relabel("\u{3000}x/doc.jai:1", &[7], Path::new("m.jai")),
+            "\u{3000}m.jai:7"
         );
     }
 
@@ -1128,5 +1186,31 @@ mod tests {
         assert!(!text.contains("#import \"M\";\n#import \"M\""));
         assert!(text.contains("main :: () {}\n"));
         assert!(text.contains("{\n    main();\n}"));
+    }
+
+    #[test]
+    fn a_named_import_of_the_module_is_not_imported_again() {
+        // The module asserts on its parameters, so a second import with the defaults would fail the example.
+        let block = Block {
+            name: "M#1".into(),
+            file: "/m/module.jai".into(),
+            line: 4,
+            code: "App :: #import \"M\"(MAIN = run);\nmain :: () {}\nrun :: () {}\n".into(),
+            mode: Mode::Run,
+            options: TestOptions::default(),
+            problems: Vec::new(),
+        };
+        let text = generate(&block, "M").0;
+
+        assert_eq!(text.matches("#import \"M\"").count(), 1, "{text}");
+        assert!(text.contains("App :: #import \"M\"(MAIN = run);"));
+
+        // A declaration that only mentions the module is not an import of it.
+        let other = Block {
+            code: "name :: \"#import M\";\nmain :: () {}\n".into(),
+            ..block
+        };
+
+        assert!(generate(&other, "M").0.contains("#import \"M\";\n"));
     }
 }

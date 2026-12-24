@@ -4,6 +4,7 @@
 //! The rewriting is `jailint::migrate`; this is the command around it: a dry run that prints
 //! the diff by default, `--apply` to write, and the guard that keeps `--apply` from changing a
 //! file version control could not give back.
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
@@ -30,15 +31,20 @@ pub(crate) fn run(args: &MigrateArgs, cwd: &Path) -> ExitCode {
 fn list() {
     let width = MIGRATIONS.iter().map(|m| m.name.len()).max().unwrap_or(0);
 
-    for m in MIGRATIONS {
-        let note = if m.ambiguous {
-            " (only with --only)"
-        } else {
-            ""
-        };
+    let list: String = MIGRATIONS
+        .iter()
+        .map(|m| {
+            let note = if m.ambiguous {
+                " (only with --only)"
+            } else {
+                ""
+            };
 
-        println!("{:width$}  {}{note}", m.name, m.summary);
-    }
+            format!("{:width$}  {}{note}\n", m.name, m.summary)
+        })
+        .collect();
+
+    jaic::stdout::write_or_exit(&list, 1);
 }
 
 fn migrate(args: &MigrateArgs, cwd: &Path) -> Result<ExitCode, String> {
@@ -89,7 +95,7 @@ fn migrate(args: &MigrateArgs, cwd: &Path) -> Result<ExitCode, String> {
         source: None,
         paths,
         import_dirs: Vec::new(),
-        stdlib: jaic::canonicalize(&stdlib).unwrap_or(stdlib),
+        stdlib: jaic::canonicalize(&stdlib).unwrap_or_else(|_| stdlib.clone()),
         config,
         jobs: 0,
         verbose: false,
@@ -113,6 +119,7 @@ fn migrate(args: &MigrateArgs, cwd: &Path) -> Result<ExitCode, String> {
     );
 
     show(&plan, cwd)?;
+    unbuilt_libraries(&plan, &start, &stdlib);
     let status = if plan.rejected.is_empty() {
         ExitCode::SUCCESS
     } else {
@@ -157,6 +164,68 @@ fn migrate(args: &MigrateArgs, cwd: &Path) -> Result<ExitCode, String> {
         ),
     );
     Ok(status)
+}
+
+/// A rewritten import can name a library jacket builds, which nothing has built yet when the
+/// installation does not ship it: say what builds it.
+fn unbuilt_libraries(plan: &Plan, start: &Path, stdlib: &Path) {
+    const FOLDER: &str = "Extensions/Bindings/";
+
+    let target = jaic::sema::Options::host().target();
+    let built = crate::project::load(start)
+        .ok()
+        .flatten()
+        .and_then(|loaded| {
+            jacket_config::packages::dependency_roots(
+                &jacket_config::Disk,
+                loaded.dir(),
+                &loaded.config,
+            )
+            .ok()
+        });
+    let dirs: Vec<PathBuf> = jaic::project::shipped_bindings_dir(stdlib, target)
+        .into_iter()
+        .chain(jaic::project::default_bindings_dir(stdlib))
+        .chain(
+            built
+                .iter()
+                .flat_map(|roots| roots.bindings.built.iter())
+                .filter(|(platform, _)| {
+                    Some(platform.as_str()) == target.bindings_platform().as_deref()
+                })
+                .map(|(_, dir)| dir.clone()),
+        )
+        .collect();
+    let mut missing: Vec<&str> = jaic::moved_modules::MOVED_MODULES
+        .iter()
+        .filter_map(|row| row.to.strip_prefix(FOLDER))
+        .filter(|library| {
+            let import = format!("\"{FOLDER}{library}\"");
+
+            plan.files
+                .iter()
+                .any(|file| file.after.contains(&import) && !file.before.contains(&import))
+                && !dirs
+                    .iter()
+                    .any(|dir| dir.join(FOLDER).join(library).join("module.jai").is_file())
+        })
+        .collect();
+
+    if missing.is_empty() {
+        return;
+    }
+
+    missing.sort_unstable();
+    eprintln!(
+        "{}",
+        Style::stderr().tagged(
+            "help",
+            &format!(
+                "jacket builds {}: run `jacket dep sync` before the next build",
+                missing.join(" and ")
+            )
+        )
+    );
 }
 
 /// The closing line: a failure when a migration was rejected, else `text`.
@@ -293,29 +362,40 @@ fn line_column(text: &str, offset: usize) -> (usize, usize) {
 /// must be tracked by git with no staged or unstaged changes. `--allow-dirty` and
 /// `--allow-no-vcs` lift the two halves.
 fn guard(targets: &[&Path], args: &MigrateArgs) -> Result<(), String> {
-    let dir = targets[0].parent().unwrap_or(Path::new("."));
-    let Some(top) = git_toplevel(dir)? else {
-        if args.allow_no_vcs {
-            return Ok(());
-        }
+    // A `#load` can reach another repository, or a submodule, which only its own git can answer
+    // for.
+    let mut trees: BTreeMap<PathBuf, Vec<&Path>> = BTreeMap::new();
 
-        return Err(format!(
-            "`{}` is not in a git repository, so these edits could not be undone\nhelp: commit the code to git first, or pass --allow-no-vcs",
-            dir.display()
-        ));
-    };
+    for target in targets {
+        let dir = target.parent().unwrap_or(Path::new("."));
+
+        match git_toplevel(dir)? {
+            Some(top) => trees.entry(top).or_default().push(target),
+            None if args.allow_no_vcs => {}
+            None => {
+                return Err(format!(
+                    "`{}` is not in a git repository, so these edits could not be undone\nhelp: commit the code to git first, or pass --allow-no-vcs",
+                    dir.display()
+                ));
+            }
+        }
+    }
 
     if args.allow_dirty {
         return Ok(());
     }
 
-    let dirty = dirty_files(&top, targets)?;
+    let mut list = Vec::new();
 
-    if dirty.is_empty() {
-        return Ok(());
+    for (top, targets) in &trees {
+        let dirty = dirty_files(top, targets)?;
+
+        list.extend(dirty.iter().map(|p| format!("  {}", p.display())));
     }
 
-    let list: Vec<String> = dirty.iter().map(|p| format!("  {}", p.display())).collect();
+    if list.is_empty() {
+        return Ok(());
+    }
 
     Err(format!(
         "these files have changes git has not committed, which the migration would mix with its own:\n{}\nhelp: commit or stash them first, or pass --allow-dirty",

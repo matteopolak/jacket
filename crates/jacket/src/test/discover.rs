@@ -18,7 +18,7 @@
 //! directory is in, when it is in some), else the project's folder. Run from a folder below the
 //! project that has its own `tests/` (or `module.jai`), `jacket test` tests that folder.
 use std::collections::BTreeSet;
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 
 use jacket_config::test_roots::{ignored, names_root};
 use jacket_config::{PathPattern, relative_text};
@@ -164,7 +164,7 @@ pub(super) fn notes_in(text: &str) -> (bool, bool) {
 
 /// The folders among jaic `flags` that `-import_dir` and `-I` name, as they are on disk. What
 /// counts as an option is the compiler's: see `jaic_cli_args::arguments::import_dirs`.
-pub(super) fn import_folders(flags: &[String]) -> Vec<PathBuf> {
+pub(crate) fn import_folders(flags: &[String]) -> Vec<PathBuf> {
     jaic_cli_args::arguments::import_dirs(flags)
         .iter()
         .map(|dir| super::watch::canonical(dir))
@@ -235,7 +235,7 @@ fn is_private(module: &str) -> bool {
 
 /// Whether the file has a procedure with a `@bench` note.
 fn holds_bench(source: &Path) -> bool {
-    std::fs::read_to_string(source).is_ok_and(|text| notes_in(&text).1)
+    std::fs::read(source).is_ok_and(|bytes| notes_in(&String::from_utf8_lossy(&bytes)).1)
 }
 
 /// The files below `dir` that hold a `@test` or `@bench` outside `tests/` and `benches/`, each
@@ -260,7 +260,11 @@ fn files_with_notes(dir: &Path, project: &Path, ignore: &[PathPattern]) -> Vec<(
     files
         .into_iter()
         .filter_map(|file| {
-            let (test, bench) = notes_in(&std::fs::read_to_string(&file).ok()?);
+            // A file that cannot be read is kept: building it says why.
+            let (test, bench) = match std::fs::read(&file) {
+                Ok(bytes) => notes_in(&String::from_utf8_lossy(&bytes)),
+                Err(_) => (true, false),
+            };
 
             (test || bench).then_some((file, bench))
         })
@@ -276,16 +280,9 @@ fn owning_library(file: &Path, root: &Path) -> Option<PathBuf> {
         .map(Path::to_path_buf)
 }
 
-/// Whether `source` ends with expected output (a block that does not read counts, so the
-/// run reports it), or says in its header what the diagnostics contain
-/// (`compile_fail("text")`), which needs none.
+/// Whether the file is a golden test (see [`jaic::test_notes::is_golden`]).
 pub(super) fn is_golden(source: &Path) -> bool {
-    let text = std::fs::read_to_string(source).unwrap_or_default();
-
-    jaic::test_expectations::Expectations::is_present(&text)
-        || super::options::header_notes(&text)
-            .iter()
-            .any(|n| n.starts_with("compile_fail("))
+    jaic::test_notes::is_golden(&std::fs::read_to_string(source).unwrap_or_default())
 }
 
 /// Gives every doc test of the library in `dir` the notes of the `// test:` lines that open its
@@ -321,7 +318,7 @@ impl Root {
         dir: PathBuf,
         stdlib: &Path,
         jaic: &Path,
-        import_dirs: &[PathBuf],
+        flags: &[String],
         seen: &mut BTreeSet<PathBuf>,
         doc_tests: bool,
         scan: &Scan<'_>,
@@ -353,7 +350,7 @@ impl Root {
         let library = dir.join("module.jai").is_file();
         let module = module_name(&dir, stdlib).unwrap_or_else(|| label.clone());
         let mut docs = if library && doc_tests && !is_private(&module) {
-            super::doctest::blocks(&dir, &module, (jaic, stdlib), import_dirs, seen)?
+            super::doctest::blocks(&dir, &module, (jaic, stdlib), flags, seen)?
         } else {
             Vec::new()
         };
@@ -386,17 +383,23 @@ impl Root {
                 })
             };
 
-            match modules.iter_mut().find(|m| m.name == name) {
+            let import_dir = if library == dir || in_stdlib.is_some() {
+                None
+            } else {
+                library.parent().map(Path::to_path_buf)
+            };
+
+            // Libraries with one folder name in different places are each their own.
+            match modules
+                .iter_mut()
+                .find(|m| m.name == name && m.import_dir == import_dir)
+            {
                 Some(found) => {
                     found.bench |= has_bench;
                     found.files.push(file);
                 }
                 None => modules.push(Module {
-                    import_dir: if library == dir || in_stdlib.is_some() {
-                        None
-                    } else {
-                        library.parent().map(Path::to_path_buf)
-                    },
+                    import_dir,
                     name,
                     bench: has_bench,
                     files: vec![file],
@@ -428,7 +431,9 @@ impl Root {
             let notes = super::options::header_notes(&source);
             let (options, _) = super::options::TestOptions::default().with_notes(&notes);
 
-            options.skip_reason(target, have).is_none()
+            // `needs` asks what the machine has, which only a run knows.
+            jaic::test_notes::file_skip_reason(&source, target).is_none()
+                && options.needs.iter().all(|need| have.contains(need))
         };
 
         self.unit.retain(&runs);
@@ -458,7 +463,7 @@ fn is_test_root(dir: &Path) -> bool {
 
 /// The folders `[test] paths` names, as absolute paths under `project`, sorted.
 ///
-/// A plain path is that folder. A pattern is every test root it matches exactly, found below
+/// A path that leads out of the project is an error. A plain path is that folder. A pattern is every test root it matches exactly, found below
 /// its plain leading folders. The walk skips hidden entries, `tests/` folders, and folders
 /// `ignore` matches (paths relative to `project`).
 pub(super) fn expand(
@@ -470,6 +475,13 @@ pub(super) fn expand(
 
     for text in patterns {
         let pattern = PathPattern::new(text).map_err(|e| e.to_string())?;
+
+        if !stays_inside(project, pattern.literal_prefix()) {
+            return Err(format!(
+                "`{text}` is outside the project\nhelp: name folders of the project at {}",
+                project.display()
+            ));
+        }
 
         if pattern.is_literal() {
             found.insert(project.join(text));
@@ -503,6 +515,24 @@ pub(super) fn expand(
     }
 
     Ok(found.into_iter().collect())
+}
+
+/// Whether `path`, taken from the folder `project`, names something in it: `.` and `..` are
+/// followed as written, not through links.
+fn stays_inside(project: &Path, path: &str) -> bool {
+    let mut at = PathBuf::new();
+
+    for part in project.join(path).components() {
+        match part {
+            Component::CurDir => {}
+            Component::ParentDir => {
+                at.pop();
+            }
+            part => at.push(part),
+        }
+    }
+
+    at.starts_with(project)
 }
 
 /// The nearest folder from `cwd` up to, but not including, `project` that holds tests of its own
@@ -560,6 +590,31 @@ pub(super) fn roots(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_file_that_is_not_utf8_still_has_its_tests_found() {
+        let dir = test_support::TempDir::new("discover-latin1");
+
+        std::fs::write(dir.join("a.jai"), b"// caf\xe9\nf :: () {} @test\n").unwrap();
+        let found = files_with_notes(dir.path(), dir.path(), &[]);
+
+        assert_eq!(found, [(dir.join("a.jai"), false)]);
+    }
+
+    #[test]
+    fn a_path_that_leaves_the_project_is_refused() {
+        let project = std::env::temp_dir().join("jacket-outside/project");
+
+        for path in ["..", "../other", "lib/../../other", "../*", "/elsewhere"] {
+            let error = expand(&[path.to_string()], &project, &[]).unwrap_err();
+
+            assert!(error.contains("outside the project"), "{path}: {error}");
+        }
+
+        for path in [".", "lib", "lib/../src", "../project/lib"] {
+            assert!(expand(&[path.to_string()], &project, &[]).is_ok(), "{path}");
+        }
+    }
 
     #[test]
     fn notes_count_only_in_code() {

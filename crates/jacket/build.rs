@@ -29,7 +29,10 @@ fn collect(root: &Path, dir: &Path, files: &mut Vec<String>) {
     }
 }
 
+include!("../apple_rpath.rs");
+
 fn main() {
+    apple_rpath();
     let root = std::env::current_dir().unwrap().join("src/doc/site");
 
     println!("cargo:rerun-if-changed={}", root.display());

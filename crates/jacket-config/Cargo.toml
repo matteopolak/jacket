@@ -11,10 +11,10 @@ description = "The jacket.toml schema and its lookup."
 serde = { version = "=1.0.228", features = ["derive"] }
 serde_ignored = "=0.1.14"
 semver = "=1.0.28"
-toml = "=1.2.1"
+toml = "=1.2.3"
 
 [dev-dependencies]
-serde_json = "=1.0.154"
+serde_json = "=1.0.157"
 
 [lints]
 workspace = true

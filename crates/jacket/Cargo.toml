@@ -28,19 +28,23 @@ jaic = { path = "../jaic" }
 jaic-debug = { path = "../jaic-debug" }
 jaic-cli-args = { path = "../jaic-cli-args" }
 jaic-toolchain = { path = "../jaic-toolchain" }
-clap = { version = "=4.6.7", features = ["derive"] }
-clap_complete = { version = "=4.6.11", default-features = false }
+clap = { version = "=4.6.10", features = ["derive"] }
+clap_complete = { version = "=4.6.12", default-features = false }
 serde = { version = "=1.0.228", features = ["derive"] }
-serde_json = "=1.0.154"
-toml = "=1.2.1"
+serde_json = "=1.0.157"
+toml = "=1.2.3"
+# Reads the `.zip` archives that recipes name.
+miniz_oxide = { version = "0.9", default-features = false, features = ["with-alloc"] }
 regex-lite = "=0.1.9"
 semver = "=1.0.28"
 pulldown-cmark = { workspace = true, features = ["html"] }
-sha2 = "=0.11.1"
+sha2 = "=0.11.3"
 similar = { version = "=2.7.0", default-features = false, features = ["text"] }
 
 [dev-dependencies]
 jaic-toolchain = { path = "../jaic-toolchain", features = ["testing"] }
+# The tests read the DLLs that jacket builds.
+object = { version = "0.39", default-features = false, features = ["pe"] }
 test-support = { path = "../test-support" }
 
 [lints]

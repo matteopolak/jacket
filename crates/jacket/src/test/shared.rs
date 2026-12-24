@@ -300,14 +300,25 @@ fn settle(
         return;
     }
 
+    // Each doc example is a module of the batch: have what nothing in it calls checked too, as
+    // when it is built alone.
+    let mut flags = root_flags.to_vec();
+
+    if matches!(flavor, Flavor::Doc) {
+        flags.extend(["-check_unused_in".to_string(), dir.display().to_string()]);
+    }
+
     let result = match kind {
-        Group::Run => golden::executable(&path, root_flags, toolchain, dir, cwd).map(Some),
+        Group::Run => golden::executable(&path, &flags, toolchain, dir, cwd).map(Some),
         Group::Check => toolchain
             .jaic_command()
             .arg(&path)
-            .args(["-check", "-no_dce", "-quiet"])
+            .args(match flavor {
+                Flavor::Doc => &["-check", "-quiet"][..],
+                Flavor::Golden => &["-check", "-no_dce", "-quiet"],
+            })
             .args(&toolchain.flags)
-            .args(root_flags)
+            .args(&flags)
             .current_dir(dir)
             .output_one_start()
             .map_err(|error| error.to_string())

@@ -137,6 +137,18 @@ impl Target {
         (flags, plugin)
     }
 
+    /// Whether this machine runs the target's programs as they are. Windows runs those of its own
+    /// CPU whichever C library they link, Microsoft's or MinGW-w64's.
+    pub(crate) fn runs_on(&self, host: jaic::target::Target) -> bool {
+        let Some(Ok(target)) = self.triple.as_deref().map(jaic::target::Target::parse) else {
+            return false;
+        };
+
+        target == host
+            || (target.os == jaic::target::TargetOs::Windows
+                && (target.os, target.cpu) == (host.os, host.cpu))
+    }
+
     /// This target with `{sysroot}` in its runner filled in. Only running needs the sysroot, so
     /// a build never looks for one.
     pub(crate) fn with_sysroot(mut self) -> Result<Self, String> {
@@ -202,6 +214,55 @@ pub(crate) fn all(config: Option<&Config>) -> Vec<Target> {
 pub(crate) struct Expansion {
     pub args: Vec<OsString>,
     pub target: Option<Target>,
+}
+
+/// [`expand`] for a build command: one that names no target is for `JACKET_TARGET`, when set.
+pub(crate) fn expand_command(
+    args: &[OsString],
+    config: Option<&Config>,
+) -> Result<Expansion, String> {
+    expand_or(args, config, default_target().as_deref())
+}
+
+/// The target `JACKET_TARGET` names, for commands that name none.
+pub(crate) fn default_target() -> Option<String> {
+    jacket_config::env::TARGET
+        .non_empty()
+        .map(|name| name.to_string_lossy().into_owned())
+}
+
+/// Whether jaic's `args` say what machine to build for.
+pub(crate) fn names_a_machine(args: &[OsString]) -> bool {
+    args.iter()
+        .map(|arg| arg.to_string_lossy())
+        .take_while(|arg| arg != "-" && arg != "--")
+        .any(|arg| {
+            let name = arg.split_once('=').map_or(&*arg, |(name, _)| name);
+
+            matches!(
+                name,
+                "-target" | "--target" | "-os" | "--os" | "-cpu" | "--cpu"
+            )
+        })
+}
+
+fn expand_or(
+    args: &[OsString],
+    config: Option<&Config>,
+    default: Option<&str>,
+) -> Result<Expansion, String> {
+    let Some(default) = default.filter(|_| !names_a_machine(args)) else {
+        return expand(args, config);
+    };
+    let mut named = os_args(["--target", default]);
+
+    named.extend(args.iter().cloned());
+    expand(&named, config).map_err(|error| {
+        format!(
+            "{error}\nnote: `{}` names it",
+            jacket_config::env::TARGET.name
+        )
+    })
 }
 
 /// Resolves the `--target`/`-target` of jaic's `args`. A name `jacket toolchain` lists is
@@ -459,6 +520,48 @@ mod tests {
                 .target
                 .is_none()
         );
+    }
+
+    #[test]
+    fn the_default_target_is_for_commands_that_name_no_machine() {
+        let gnu = "x86_64-pc-windows-gnu";
+        let project = config(PROJECT);
+        let with = |words: &[&str]| expand_or(&os(words), Some(&project), Some(gnu)).unwrap();
+
+        assert_eq!(
+            with(&["m.jai", "--", "-os"]).args,
+            os(&["-target", gnu, "m.jai", "--", "-os"])
+        );
+        assert_eq!(
+            with(&["m.jai", "--target", "pico"]).args,
+            os(&["m.jai", "-target", "thumbv6m-none-eabi"])
+        );
+
+        for named in [&["m.jai", "-os", "linux"][..], &["m.jai", "-cpu=arm64"]] {
+            assert_eq!(with(named).args, os(named));
+        }
+
+        let error = expand_or(&os(&["m.jai"]), None, Some("nowhere")).unwrap_err();
+
+        assert!(error.contains("`JACKET_TARGET` names it"), "{error}");
+    }
+
+    #[test]
+    fn windows_runs_mingw_programs_of_its_own_cpu() {
+        let runs = |triple: &str, host: &str| {
+            Target {
+                triple: Some(triple.to_string()),
+                ..Target::default()
+            }
+            .runs_on(jaic::target::Target::parse(host).unwrap())
+        };
+        let windows = "x86_64-pc-windows-msvc";
+
+        assert!(runs(windows, windows));
+        assert!(runs("x86_64-pc-windows-gnu", windows));
+        assert!(!runs("aarch64-pc-windows-gnullvm", windows));
+        assert!(!runs("x86_64-pc-windows-gnu", "x86_64-unknown-linux-gnu"));
+        assert!(!runs("x86_64-unknown-linux-musl", windows));
     }
 
     #[test]

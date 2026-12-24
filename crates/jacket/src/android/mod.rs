@@ -17,14 +17,14 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use jacket_config::Loaded;
+use jacket_dep::target_triples::ANDROID_ABIS;
+pub(crate) use manifest::identifiers;
 
 use crate::compile::{self, Context};
 
 /// The API level apps are built to run on: jaic's `ANDROID_API_LEVEL`.
 const MIN_SDK: u32 = jaic::target::ANDROID_API_LEVEL;
 
-/// What a built app is called on Android and where its CPUs' libraries go in the APK.
-const ABIS: [(&str, &str); 2] = [("arm64-v8a", "arm64"), ("x86_64", "x64")];
 
 /// Whether `args` ask for the Android target (`--target android`, `-target android`).
 pub(crate) fn selected(args: &[OsString]) -> bool {
@@ -116,23 +116,13 @@ fn try_build(args: &[OsString], bundle: bool, ctx: &Context) -> Result<Made, Str
     let project = loaded.dir();
     let name = project_name(loaded);
     let (package, library) = manifest::identifiers(&name);
-    let out = crate::output::folder(project, Some(&loaded.config), ctx.cwd)
-        .join("out")
-        .join("android")
-        .join(&ctx.profile.name);
-    let stage = crate::output::folder(project, Some(&loaded.config), ctx.cwd)
-        .join("cache")
-        .join("android")
-        .join(&ctx.profile.name);
+    let session = crate::output::Session::open(project, Some(&loaded.config), ctx.cwd)?;
+    let (out, stage) = session.packaged("android", &ctx.profile.name)?;
     let rest = without_target(args);
-
-    std::fs::create_dir_all(&out).map_err(|e| format!("cannot write `{}`: {e}", out.display()))?;
-    std::fs::create_dir_all(&stage)
-        .map_err(|e| format!("cannot write `{}`: {e}", stage.display()))?;
 
     let mut libraries = Vec::new();
 
-    for (abi, cpu) in ABIS {
+    for (abi, cpu) in ANDROID_ABIS {
         let lib_dir = stage.join("lib").join(abi);
         let file = format!("lib{library}.so");
         let mut argv = compile::jaic_argv(false, &rest, ctx)?;
@@ -160,9 +150,11 @@ fn try_build(args: &[OsString], bundle: bool, ctx: &Context) -> Result<Made, Str
         std::fs::create_dir_all(stage.join("obj").join(abi)).map_err(|e| e.to_string())?;
         crate::status::row("building", format!("{abi} ({cpu})"));
 
-        let env = [(jacket_config::env::PROJECT.name, OsString::from(&name))];
+        let mut env = vec![(jacket_config::env::PROJECT.name, OsString::from(&name))];
+
+        env.extend(crate::tools::driver_env());
         let code = crate::tools::status(jaic.as_os_str(), &argv, &env)
-            .map_err(|e| format!("could not start `jaic`: {e}"))?;
+            .map_err(|e| crate::tools::not_started(&jaic, &e))?;
 
         if code != 0 {
             return Err(format!("`jaic` failed for {abi}"));
@@ -323,7 +315,7 @@ fn sign_bundle(key: &Path, unsigned: &Path, signed: &Path) -> Result<(), String>
 }
 
 /// The name of the project: `[package] name`, else its folder's.
-fn project_name(loaded: &Loaded) -> String {
+pub(crate) fn project_name(loaded: &Loaded) -> String {
     loaded
         .config
         .package

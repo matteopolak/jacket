@@ -85,9 +85,7 @@ impl State {
 
     /// The state in `path`; the default when it is missing or unreadable.
     pub fn read(path: &Path) -> State {
-        std::fs::read_to_string(path)
-            .map(|text| State::parse(&text))
-            .unwrap_or_default()
+        std::fs::read_to_string(path).map_or_default(|text| State::parse(&text))
     }
 
     /// Writes the state to `path`, through a sibling file so a reader never sees half of it.

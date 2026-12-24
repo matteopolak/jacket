@@ -360,9 +360,7 @@ impl Reporter {
     /// The source line `line` of `file`, trimmed, when the file can be read.
     fn source_line(&mut self, file: &str, line: u32) -> Option<String> {
         let lines = self.sources.entry(file.to_string()).or_insert_with(|| {
-            std::fs::read_to_string(file)
-                .map(|t| t.lines().map(String::from).collect())
-                .unwrap_or_default()
+            std::fs::read_to_string(file).map_or_default(|t| t.lines().map(String::from).collect())
         });
         let text = lines.get((line as usize).checked_sub(1)?)?.trim();
         // A doc example's line is a comment line: show the code.
@@ -456,7 +454,7 @@ impl Reporter {
         not_run: usize,
         elapsed: Duration,
         flaky_fails: bool,
-    ) {
+    ) -> Result<(), String> {
         let count = |s: Status| outcomes.iter().filter(|o| o.status == s).count();
         let counts = [
             ("passed", count(Status::Pass)),
@@ -469,11 +467,10 @@ impl Reporter {
             ("not run", not_run),
         ];
 
-        if let Some(path) = self.junit.clone()
-            && let Err(error) = std::fs::write(&path, junit(cases, outcomes, elapsed))
-        {
-            crate::status::warning(format_args!("cannot write {}: {error}", path.display()));
-        }
+        let written = self.junit.as_ref().map_or(Ok(()), |path| {
+            std::fs::write(path, junit(cases, outcomes, elapsed))
+                .map_err(|error| format!("cannot write {}: {error}", path.display()))
+        });
 
         if self.format == OutputFormat::Json {
             let mut value =
@@ -485,7 +482,7 @@ impl Reporter {
 
             self.json(&value);
 
-            return;
+            return written;
         }
 
         let failing: Vec<&Outcome> = outcomes
@@ -565,6 +562,8 @@ impl Reporter {
                 );
             }
         }
+
+        written
     }
 }
 

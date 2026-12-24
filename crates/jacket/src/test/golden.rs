@@ -75,14 +75,18 @@ fn expectations(source: &Path) -> Result<Expectations, String> {
     })
 }
 
-/// Rewrites the expected output in `source` with `change`; false when the file did not take it.
-fn rewrite(source: &Path, change: impl FnOnce(&mut Expectations)) -> bool {
-    let Ok(mut found) = expectations(source) else {
-        return false;
-    };
+/// Rewrites the expected output in `source` with `change`.
+fn rewrite(source: &Path, change: impl FnOnce(&mut Expectations)) -> Result<(), String> {
+    let mut found = expectations(source)?;
 
     change(&mut found);
-    std::fs::write(source, found.render()).is_ok()
+    std::fs::write(source, found.render()).map_err(|e| {
+        format!(
+            "cannot rewrite {}: {}",
+            file_name(source),
+            jaic::io_reason(&e)
+        )
+    })
 }
 
 /// Compares `got` to the expected output of `stream` in `source` (or to any alternative of it),
@@ -114,8 +118,9 @@ fn expect_text(
             return;
         }
 
-        if rewrite(source, |found| found.set_output(stream, got)) {
-            checked.accept(source);
+        match rewrite(source, |found| found.set_output(stream, got)) {
+            Ok(()) => checked.accept(source),
+            Err(problem) => checked.problems.push(problem),
         }
 
         return;
@@ -414,25 +419,31 @@ fn expand_args(
     let mut expanded = Vec::new();
 
     for arg in args {
-        let mut text = arg.replace("$TEMP", temp).replace("$DIR", dir);
+        let text = arg.replace("$TEMP", temp).replace("$DIR", dir);
+        let mut rest = text.as_str();
+        let mut done = String::new();
 
-        while let Some(start) = text.find("${") {
-            let Some(length) = text[start..].find('}') else {
+        // A value is not read again, so one that holds `${` stays as it is.
+        while let Some(start) = rest.find("${") {
+            let Some(length) = rest[start..].find('}') else {
                 return Err(format!(
                     "the argument `{arg}` has `${{` without a closing `}}`"
                 ));
             };
-            let name = &text[start + 2..start + length];
+            let name = &rest[start + 2..start + length];
             let Some(value) = env(name).filter(|v| !v.is_empty()) else {
                 return Err(format!(
                     "the argument `{arg}` needs the environment variable {name}, which is not set"
                 ));
             };
 
-            text.replace_range(start..=start + length, &value);
+            done.push_str(&rest[..start]);
+            done.push_str(&value);
+            rest = &rest[start + length + 1..];
         }
 
-        expanded.push(text);
+        done.push_str(rest);
+        expanded.push(done);
     }
 
     Ok(expanded)
@@ -669,12 +680,15 @@ pub(super) fn golden(
     };
     let want_code = expected.exit().unwrap_or(0);
 
-    if accept && expected.exit().is_some() {
+    // A program a signal ended has no status to accept.
+    if accept && expected.exit().is_some() && code.is_some() {
         if let Some(code) = code
             && code != want_code
-            && rewrite(source, |found| found.set_exit(code))
         {
-            checked.accept(source);
+            match rewrite(source, |found| found.set_exit(code)) {
+                Ok(()) => checked.accept(source),
+                Err(problem) => checked.problems.push(problem),
+            }
         }
     } else if code != Some(want_code) {
         checked.problems.push(format!(
@@ -725,7 +739,8 @@ pub(super) fn golden(
 
 /// `text` with `dir` written `$DIR`, `stdlib` (and the compiler's `<stdlib>`) `$STDLIB`, `project`
 /// (the folder with `jacket.toml`) `$ROOT` and the `imports` folders `$IMPORT1`, `$IMPORT2`, ... in the order given,
-/// separators as `/`. Paths outside all of them stay as printed.
+/// separators as `/`. Paths outside all of them stay as printed. A location in a library source
+/// (a `.jai` file under `$STDLIB` or `$IMPORTn`) loses its line and column, which change with the library.
 pub(super) fn normalize_paths(
     text: &str,
     dir: &Path,
@@ -790,6 +805,7 @@ pub(super) fn normalize_paths(
                 },
             }
         })
+        .map(super::library_location::without_lines)
         .collect::<Vec<_>>()
         .join("\n")
         + if text.ends_with('\n') {
@@ -857,6 +873,30 @@ pub(super) struct Folders<'a> {
     pub project: &'a Path,
 }
 
+/// The command that type-checks the compile-fail test `source` from `dir`. Its diagnostics are
+/// compared with text written once, so their layout and colours are fixed here and do not follow
+/// the environment of whoever runs the tests (`JAIC_DIAGNOSTICS`, `LANG`, a terminal).
+fn compile_fail_command(
+    source: &Path,
+    root_flags: &[String],
+    toolchain: &Toolchain,
+    dir: &Path,
+) -> std::process::Command {
+    let mut command = toolchain.jaic_command();
+
+    command
+        .arg(source)
+        .arg("-check")
+        .arg("-quiet")
+        .arg("-no_color")
+        .args(&toolchain.flags)
+        .args(root_flags)
+        .env("NO_COLOR", "1")
+        .env(jacket_config::env::DIAGNOSTICS.name, "plain")
+        .current_dir(dir);
+    command
+}
+
 /// Type-checks the compile-fail test `source`: it must fail, printing its expected diagnostics (or, with
 /// `compile_fail(text)`, diagnostics that contain the text). Missing expected diagnostics are written from
 /// what the compiler printed when `create_missing` (`--create-missing`), else it fails.
@@ -872,17 +912,7 @@ pub(super) fn compile_fail(
     // From the test's folder, diagnostics name the file without a path.
     let dir = source.parent().unwrap_or(Path::new("."));
     let mut checked = Checked::default();
-    let output = toolchain
-        .jaic_command()
-        .arg(source)
-        .arg("-check")
-        .arg("-quiet")
-        .arg("-no_color")
-        .args(&toolchain.flags)
-        .args(root_flags)
-        .env("NO_COLOR", "1")
-        .current_dir(dir)
-        .output_one_start();
+    let output = compile_fail_command(source, root_flags, toolchain, dir).output_one_start();
     let output = match output {
         Ok(output) => output,
         Err(error) => {
@@ -935,8 +965,11 @@ pub(super) fn compile_fail(
             accept,
             &mut checked,
         );
-    } else if create_missing && rewrite(source, |found| found.set_output(Stream::Stderr, &got)) {
-        checked.created.push(source.to_path_buf());
+    } else if create_missing {
+        match rewrite(source, |found| found.set_output(Stream::Stderr, &got)) {
+            Ok(()) => checked.created.push(source.to_path_buf()),
+            Err(problem) => checked.problems.push(problem),
+        }
     } else {
         checked.problems.push(format!(
             "{} has no expected diagnostics; `jacket test --create-missing` writes them from these diagnostics:\n{got}",
@@ -953,6 +986,48 @@ mod tests {
     use super::*;
 
     #[test]
+    fn a_variable_holding_its_own_name_is_inserted_once() {
+        let env = |_: &str| Some("${X}".to_string());
+        let expanded = expand_args(&["a-${X}-${Y}".into()], "t", "d", &env).unwrap();
+
+        assert_eq!(expanded, ["a-${X}-${X}"]);
+    }
+
+    #[test]
+    fn a_compile_fail_test_checks_with_the_plain_layout_whatever_the_environment_says() {
+        let dir = test_support::TempDir::new("golden-layout");
+        let jaic = dir.join("jaic");
+
+        std::fs::write(&jaic, "compiler").unwrap();
+        let toolchain = Toolchain {
+            deps: std::sync::Arc::new(
+                super::super::deps_store::Store::at(dir.join("store"), &jaic).unwrap(),
+            ),
+            jaic,
+            stdlib: PathBuf::from("/stdlib"),
+            flags: Vec::new(),
+            interp: false,
+            runner: Vec::new(),
+            os: "linux".into(),
+            coverage: false,
+            coverage_dir: None,
+            check_only: false,
+            environment_flags: 0,
+        };
+        let command = compile_fail_command(Path::new("bad.jai"), &[], &toolchain, &dir);
+        let env = |name: &str| {
+            command
+                .get_envs()
+                .find(|(key, _)| *key == name)
+                .and_then(|(_, value)| value)
+                .map(|value| value.to_string_lossy().into_owned())
+        };
+
+        assert_eq!(env("JAIC_DIAGNOSTICS").as_deref(), Some("plain"));
+        assert_eq!(env("NO_COLOR").as_deref(), Some("1"));
+    }
+
+    #[test]
     fn paths_become_placeholders() {
         let text = "/r/tests/compile_fail/bad.jai:3:1: error: x\n/s/Basic/module.jai:9: note\n";
 
@@ -964,7 +1039,7 @@ mod tests {
                 Path::new("/r"),
                 &[]
             ),
-            "$DIR/bad.jai:3:1: error: x\n$STDLIB/Basic/module.jai:9: note\n"
+            "$DIR/bad.jai:3:1: error: x\n$STDLIB/Basic/module.jai: note\n"
         );
         assert_eq!(
             normalize_paths(
@@ -1022,7 +1097,7 @@ mod tests {
 
         assert_eq!(
             normalize_paths(text, dir, Path::new("/s"), Path::new("/r"), &[]),
-            "$ROOT/src/lib.jai:4:2: error: x\n$ROOT/tests/other/a.jai:1:1: note\n$DIR/bad.jai:3:1: e\n$STDLIB/Basic/module.jai:9: note\n/elsewhere/f.jai:1:1: e\n"
+            "$ROOT/src/lib.jai:4:2: error: x\n$ROOT/tests/other/a.jai:1:1: note\n$DIR/bad.jai:3:1: e\n$STDLIB/Basic/module.jai: note\n/elsewhere/f.jai:1:1: e\n"
         );
         // The stdlib inside the project stays `$STDLIB`, and `\` after `$ROOT` becomes `/`.
         assert_eq!(
@@ -1033,7 +1108,7 @@ mod tests {
                 Path::new("C:\\r"),
                 &[]
             ),
-            "$STDLIB/B/m.jai:1: e\n$ROOT/src/lib.jai:2: e\n"
+            "$STDLIB/B/m.jai: e\n$ROOT/src/lib.jai:2: e\n"
         );
     }
 
@@ -1050,7 +1125,7 @@ mod tests {
                 Path::new("/r"),
                 &[]
             ),
-            "$STDLIB/Basic/scalar.jai:129:10: note: x\n$STDLIB/Basic/module.jai:9: note\n"
+            "$STDLIB/Basic/scalar.jai: note: x\n$STDLIB/Basic/module.jai: note\n"
         );
     }
 
@@ -1073,9 +1148,7 @@ mod tests {
 
         assert_eq!(
             normalize_paths(&text, dir, Path::new("/s"), Path::new("/r"), &imports),
-            format!(
-                "$IMPORT2/x.jai:1:1: error: x\n$IMPORT1/y/z.jai:2:2: note\n{libs}/ab/q.jai:3:3: e\n"
-            )
+            format!("$IMPORT2/x.jai: error: x\n$IMPORT1/y/z.jai: note\n{libs}/ab/q.jai:3:3: e\n")
         );
     }
 
@@ -1092,7 +1165,7 @@ mod tests {
         let canonical = real.canonicalize().unwrap();
         let dir = base.join("real/case").canonicalize().unwrap();
         let printed = format!("{}/Basic/module.jai:9: note\n", canonical.display());
-        let want = "$STDLIB/Basic/module.jai:9: note\n";
+        let want = "$STDLIB/Basic/module.jai: note\n";
         // The library as given: canonical, through a symlink, or with a `..`; and the compiler
         // printing the symlink's spelling for a library named through it.
         let linked = base.join("link/stdlib");
@@ -1191,6 +1264,24 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn a_golden_that_cannot_be_rewritten_is_a_problem() {
+        let mut checked = Checked::default();
+
+        // It reads, and nobody, root included, can write it.
+        expect_text(
+            Path::new("/proc/version"),
+            Stream::Stdout,
+            "changed\n",
+            "standard output",
+            true,
+            &mut checked,
+        );
+        assert!(checked.accepted.is_empty());
+        assert!(!checked.problems.is_empty(), "the run passed");
+    }
+
     #[test]
     fn accepting_rewrites_the_block_in_place() {
         let (dir, source) = scratch(
@@ -1218,7 +1309,7 @@ mod tests {
             true,
             &mut checked,
         );
-        assert!(rewrite(&source, |found| found.set_exit(2)));
+        rewrite(&source, |found| found.set_exit(2)).unwrap();
         assert_eq!(checked.accepted, std::slice::from_ref(&source));
         assert_eq!(
             std::fs::read_to_string(&source).unwrap(),

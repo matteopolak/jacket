@@ -15,9 +15,7 @@ fn unit_test_coverage_includes_compile_time_generators() {
     }
 
     let root = scratch("compile-coverage");
-    let Some(exe) = archive(&root) else {
-        return;
-    };
+    let exe = archive(&root);
     let project = root.join("project");
 
     std::fs::create_dir_all(project.join("tests")).unwrap();
@@ -72,9 +70,7 @@ fn a_line_after_an_assert_is_covered_when_it_runs() {
     }
 
     let root = scratch("coverage-after-assert");
-    let Some(exe) = archive(&root) else {
-        return;
-    };
+    let exe = archive(&root);
     let project = root.join("project");
 
     std::fs::create_dir_all(project.join("tests")).unwrap();
@@ -117,6 +113,63 @@ fn a_line_after_an_assert_is_covered_when_it_runs() {
     }
 }
 
+/// A test written beside the code is not the code under test: its lines are left out of the
+/// report, and the code it runs is reported.
+#[test]
+fn the_lines_of_a_test_beside_the_code_are_not_reported() {
+    if cfg!(windows) {
+        test_support::toolchain::skip("native coverage is supported on macOS and Linux hosts only");
+        return;
+    }
+
+    if test_support::toolchain::require("llvm-dwarfdump").is_none() {
+        return;
+    }
+
+    let root = scratch("coverage-test-beside-code");
+    let exe = archive(&root);
+    let project = root.join("project");
+
+    std::fs::create_dir_all(&project).unwrap();
+    std::fs::write(
+        project.join("module.jai"),
+        "#import \"Extensions/Testing\";\nadd :: (v: s64) -> s64 {\n    return v + 1;\n}\n\nadds :: () {\n    expect(add(1) == 2);\n} @test\n",
+    )
+    .unwrap();
+    let out = jacket(
+        &exe,
+        &project,
+        &["test", "--coverage", "--coverage-out", "coverage.lcov"],
+    );
+
+    assert!(
+        out.status.success(),
+        "{}{}",
+        String::from_utf8_lossy(&out.stdout),
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let report = std::fs::read_to_string(project.join("coverage.lcov"))
+        .unwrap()
+        .replace('\\', "/");
+    let own = report
+        .split("end_of_record")
+        .find(|record| record.contains("/module.jai\n"))
+        .unwrap_or_else(|| panic!("module.jai is reported: {report}"));
+    let ran = |line: u32| {
+        own.lines()
+            .any(|l| l.starts_with(&format!("DA:{line},")) && !l.ends_with(",0"))
+    };
+
+    assert!(ran(3), "the code under test ran: {own}");
+
+    for line in 6..=8 {
+        assert!(
+            !own.lines().any(|l| l.starts_with(&format!("DA:{line},"))),
+            "line {line} of the test is not reported: {own}"
+        );
+    }
+}
+
 /// The lines a copy made by `fork` runs before it replaces itself with another program count: the
 /// library starts programs that way, and the copy never reaches the exit that writes the report.
 #[test]
@@ -131,9 +184,7 @@ fn lines_run_by_a_forked_copy_are_covered() {
     }
 
     let root = scratch("coverage-forked-copy");
-    let Some(exe) = archive(&root) else {
-        return;
-    };
+    let exe = archive(&root);
     let project = root.join("project");
 
     std::fs::create_dir_all(project.join("tests")).unwrap();

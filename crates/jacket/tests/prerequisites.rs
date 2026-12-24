@@ -20,7 +20,7 @@ impl Machine {
             .join("bin")
             .join(format!("jacket{}", std::env::consts::EXE_SUFFIX));
 
-        std::fs::copy(env!("CARGO_BIN_EXE_jacket"), exe).unwrap();
+        test_support::program::copy(env!("CARGO_BIN_EXE_jacket"), exe);
         Machine {
             dir,
         }
@@ -98,19 +98,18 @@ fn toolchain_add_without_curl_stops_before_touching_the_cache() {
     );
 }
 
+// Unix only: taking write permission from a folder does not stop a write on Windows.
 #[cfg(unix)]
 #[test]
 fn toolchain_add_with_an_unwritable_cache_names_the_folder_and_the_variable() {
     let machine = Machine::new("cache");
 
     // A file where the cache folder should be.
-    use std::os::unix::fs::PermissionsExt;
 
     for tool in ["curl", "tar"] {
         let stub = machine.path().join(tool);
 
-        std::fs::write(&stub, "#!/bin/sh\nexit 0\n").unwrap();
-        std::fs::set_permissions(&stub, std::fs::Permissions::from_mode(0o755)).unwrap();
+        test_support::program::write(&stub, "#!/bin/sh\nexit 0\n");
     }
 
     let blocker = machine.dir.join("blocker");
@@ -172,18 +171,14 @@ fn test_with_a_runner_that_is_not_installed_stops_before_building() {
     assert_missing(&text, "wasmtime", "jacket test");
 }
 
-#[cfg(unix)]
 fn stub(machine: &Machine, tool: &str) {
-    use std::os::unix::fs::PermissionsExt;
     let path = machine.path().join(tool);
 
-    std::fs::write(&path, "#!/bin/sh\nexit 0\n").unwrap();
-    std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).unwrap();
+    test_support::program::write(&path, "#!/bin/sh\nexit 0\n");
 }
 
 /// A `jaifmt` on `PATH` is not used when none sits beside `jacket`: the command fails with the
 /// install note.
-#[cfg(unix)]
 #[test]
 fn fmt_does_not_use_a_jaifmt_on_path() {
     let machine = Machine::new("path-jaifmt");
@@ -196,7 +191,6 @@ fn fmt_does_not_use_a_jaifmt_on_path() {
 }
 
 /// A `jaic` on `PATH` is not one of the tools `jacket` has: `jacket version` reports none.
-#[cfg(unix)]
 #[test]
 fn version_does_not_report_a_jaic_on_path() {
     let machine = Machine::new("path-jaic");
@@ -208,6 +202,7 @@ fn version_does_not_report_a_jaic_on_path() {
     assert!(text.contains("jaic: not found"), "{text}");
 }
 
+// Unix only: the installed layout is copied without the `.exe` names Windows needs.
 #[cfg(unix)]
 #[test]
 fn upgrade_without_tar_stops_before_downloading_or_asking() {

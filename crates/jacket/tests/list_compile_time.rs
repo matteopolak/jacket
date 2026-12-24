@@ -25,9 +25,7 @@ plain :: () {
 #[test]
 fn list_does_not_run_compile_time_tests() {
     let root = scratch("ct");
-    let Some(exe) = archive(&root) else {
-        return;
-    };
+    let exe = archive(&root);
     let project = root.join("project");
 
     std::fs::create_dir_all(project.join("tests")).expect("create tests");
@@ -53,9 +51,7 @@ fn list_does_not_run_compile_time_tests() {
 #[test]
 fn list_deps_prints_the_files_the_test_program_reads() {
     let root = scratch("deps");
-    let Some(exe) = archive(&root) else {
-        return;
-    };
+    let exe = archive(&root);
     let project = root.join("project");
 
     std::fs::create_dir_all(project.join("tests")).expect("create tests");

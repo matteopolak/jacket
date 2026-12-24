@@ -22,6 +22,7 @@
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 
+use jacket_config::profile::Backend;
 use jacket_config::profile::Resolved;
 use jacket_config::{Files, Loaded};
 use jaic_cli_args::arguments::Compiler;
@@ -53,6 +54,15 @@ pub(crate) fn entry(ctx: &Context) -> Option<PathBuf> {
                 .and_then(|p| p.entry.0.first())
                 .map(|e| base.join(e))
         })
+}
+
+/// Whether what is compiled is a library's `module.jai`, which jaic is told about so that the
+/// module's `#module_parameters` take their defaults.
+fn compiles_module_entry(args: &[OsString], ctx: &Context) -> bool {
+    named_input(args)
+        .map(PathBuf::from)
+        .or_else(|| entry(ctx))
+        .is_some_and(|input| jaic::paths::is_module_entry(&input))
 }
 
 /// A flag the project supplies.
@@ -114,7 +124,8 @@ pub(crate) fn place_profile(
 }
 
 /// What `[project]` and `[experimental]` ask of the compiler, in command-line order.
-fn supplied(loaded: &Loaded) -> Result<Vec<Supplied>, String> {
+/// `llvm`: LLVM writes the build, the only one `-codegen_units` divides.
+fn supplied(loaded: &Loaded, llvm: bool) -> Result<Vec<Supplied>, String> {
     let mut out: Vec<Supplied> = loaded
         .config
         .project
@@ -139,6 +150,22 @@ fn supplied(loaded: &Loaded) -> Result<Vec<Supplied>, String> {
         out.push(Supplied {
             flag: "-import_dir".into(),
             value: Some(dir.to_string_lossy().into_owned()),
+            unless: None,
+        });
+    }
+
+    for (platform, dir) in roots.bindings.built {
+        out.push(Supplied {
+            flag: "-bindings_dir".into(),
+            value: Some(format!("{platform}={}", dir.display())),
+            unless: None,
+        });
+    }
+
+    for library in roots.bindings.pinned {
+        out.push(Supplied {
+            flag: "-pinned_binding".into(),
+            value: Some(library),
             unless: None,
         });
     }
@@ -171,7 +198,7 @@ fn supplied(loaded: &Loaded) -> Result<Vec<Supplied>, String> {
         });
     }
 
-    if let Some(n) = experimental.codegen_units {
+    if llvm && let Some(n) = experimental.codegen_units {
         out.push(Supplied {
             flag: "-codegen_units".into(),
             value: Some(n.to_string()),
@@ -205,6 +232,35 @@ pub(crate) fn absolute_flag_paths(flags: &mut [String], cwd: &Path) {
     }
 }
 
+/// Whether LLVM writes what `args` build with `profile`: `-backend` or the profile's backend,
+/// and without either, an optimized build. What a metaprogram sets for its workspaces is not
+/// known here.
+fn builds_with_llvm(args: &Compiler, profile: &Resolved) -> bool {
+    let data = profile.data();
+    let named = args.option("-backend").and_then(|arg| arg.value.as_deref());
+
+    match (named, data.backend) {
+        (Some(name), _) => name == "llvm",
+        (None, Backend::Llvm) => true,
+        (None, Backend::Direct) => false,
+        (None, Backend::Auto) => {
+            let has = |flags: &[&str]| flags.iter().any(|flag| args.has(flag));
+            let asked = has(&[
+                "-O1",
+                "-O2",
+                "-O3",
+                "-o",
+                "-optimized",
+                "-od",
+                "-optimized_debug",
+            ]);
+            let unoptimized = has(&["-O0", "-very_debug"]);
+
+            asked || (!unoptimized && data.opt_level.0 > 0)
+        }
+    }
+}
+
 /// The flags the project adds in front of `args` (jaic's arguments, user-written): its import
 /// folders, each `[experimental]` setting the arguments do not already carry, then each setting
 /// of `profile` they do not choose themselves. `build`, `check`, `run` and `test` all take their
@@ -218,7 +274,7 @@ pub(crate) fn project_flags(
 ) -> Result<Vec<OsString>, String> {
     let read = Compiler::read(args);
     let mut all = match loaded {
-        Some(loaded) => supplied(loaded)?,
+        Some(loaded) => supplied(loaded, builds_with_llvm(&read, profile))?,
         None => Vec::new(),
     };
     let mut out: Vec<OsString> = Vec::new();
@@ -263,6 +319,11 @@ pub(crate) fn jaic_argv(
     }
 
     argv.extend(project_flags(args, ctx.loaded, ctx.profile)?);
+
+    if compiles_module_entry(args, ctx) && !Compiler::read(args).has("-module_entry") {
+        argv.push("-module_entry".into());
+    }
+
     argv.extend(debug_meta(args));
     Ok(argv)
 }
@@ -329,10 +390,10 @@ pub(crate) fn split_run(args: &[OsString]) -> (&[OsString], &[OsString]) {
     }
 }
 
-/// The executable a successful jaic build wrote, read from the `JAIC_REPORT_EXE` file `report`
-/// (its last line). A metaprogram can pick the name, so jacket never guesses it: a missing or
-/// empty report, or a path that is not a file, is an error.
-pub(crate) fn reported_executable(report: &Path) -> Result<PathBuf, String> {
+/// The executables a successful jaic build wrote, in the order written, read from the
+/// `JAIC_REPORT_EXE` file `report`. A metaprogram can pick the names, so jacket never guesses
+/// them: a missing or empty report, or a path that is not a file, is an error.
+pub(crate) fn reported_executables(report: &Path) -> Result<Vec<PathBuf>, String> {
     let text = std::fs::read_to_string(report).map_err(|error| {
         if error.kind() == std::io::ErrorKind::NotFound {
             "jaic did not report the executable it wrote\nnote: the build wrote none; a metaprogram may have turned the output off".to_string()
@@ -344,22 +405,42 @@ pub(crate) fn reported_executable(report: &Path) -> Result<PathBuf, String> {
             )
         }
     })?;
-    let Some(line) = text.lines().rfind(|line| !line.trim().is_empty()) else {
+    let mut written: Vec<PathBuf> = Vec::new();
+
+    let reported: Vec<PathBuf> = text
+        .lines()
+        .filter(|line| !line.trim().is_empty())
+        .map(|line| PathBuf::from(line.trim()))
+        .collect();
+    let Some(last) = reported.last() else {
         return Err(format!(
             "jaic did not report the executable it wrote: `{}` is empty",
             report.display()
         ));
     };
-    let exe = PathBuf::from(line.trim());
 
-    if exe.is_file() {
-        Ok(exe)
-    } else {
-        Err(format!(
+    if !last.is_file() {
+        return Err(format!(
             "jaic reported writing `{}`, but there is no such file",
-            exe.display()
-        ))
+            last.display()
+        ));
     }
+
+    // A build may delete a program it wrote and used itself, so an earlier one can be gone.
+    for exe in reported {
+        if exe.is_file() && !written.contains(&exe) {
+            written.push(exe);
+        }
+    }
+
+    Ok(written)
+}
+
+/// The executable a build of one program wrote: the last one reported.
+pub(crate) fn reported_executable(report: &Path) -> Result<PathBuf, String> {
+    let mut written = reported_executables(report)?;
+
+    Ok(written.pop().expect("the list is not empty"))
 }
 
 #[cfg(test)]
@@ -389,8 +470,18 @@ mod tests {
 
         assert!(error.contains("but there is no such file"), "{error}");
         std::fs::write(&exe, "").unwrap();
+        let other = dir.join("other");
+
+        std::fs::write(&other, "").unwrap();
+        std::fs::write(
+            &report,
+            format!("{0}\n{1}\n{0}\n", exe.display(), other.display()),
+        )
+        .unwrap();
+        assert_eq!(reported_executables(&report).unwrap(), [exe.clone(), other]);
+        // A probe the build ran and deleted is no program to choose.
         std::fs::write(&report, format!("/old/one\n{}\n", exe.display())).unwrap();
-        assert_eq!(reported_executable(&report).unwrap(), exe);
+        assert_eq!(reported_executables(&report).unwrap(), [exe]);
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -545,7 +636,7 @@ mod tests {
         );
 
         assert_eq!(
-            argv(false, &[], Some(&with), vec!["/w/m.jai"]),
+            argv(false, &["-O2"], Some(&with), vec!["/w/m.jai"]),
             [
                 "/w/m.jai",
                 "-import_dir",
@@ -554,7 +645,8 @@ mod tests {
                 "2",
                 "-serial_parse",
                 "-codegen_units",
-                "4"
+                "4",
+                "-O2"
             ]
         );
         assert_eq!(
@@ -574,6 +666,26 @@ mod tests {
                 "-no_split"
             ]
         );
+    }
+
+    #[test]
+    fn codegen_units_reach_only_the_builds_llvm_writes() {
+        let with = loaded("[experimental]\ncodegen-units = 4\n");
+        let passed = |args: &[&str], profile: &Resolved| {
+            project_flags(&os(args), Some(&with), profile)
+                .unwrap()
+                .iter()
+                .any(|a| a == "-codegen_units")
+        };
+        let debug = crate::profile::debug();
+        let release = crate::profile::resolve(None, "release").unwrap();
+
+        assert!(!passed(&[], &debug));
+        assert!(!passed(&["-backend", "direct"], &release));
+        assert!(!passed(&["-O0"], &release));
+        assert!(passed(&[], &release));
+        assert!(passed(&["-O2"], &debug));
+        assert!(passed(&["-backend", "llvm"], &debug));
     }
 
     #[test]

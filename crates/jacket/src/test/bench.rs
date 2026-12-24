@@ -371,7 +371,12 @@ pub(super) fn run(run: &Run) -> ExitCode {
         println!("{document:#}");
     }
 
-    if let Some(name) = &args.save_baseline {
+    // A run whose every benchmark failed measured nothing to put in place of a saved baseline.
+    if let Some(name) = args
+        .save_baseline
+        .as_ref()
+        .filter(|_| !(failed && results.is_empty()))
+    {
         let path = baseline_path(run.baselines, name);
         let saved = path
             .parent()

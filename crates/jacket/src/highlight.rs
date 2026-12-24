@@ -300,7 +300,7 @@ fn tokens(
 
             match found {
                 Some((len, href, _)) if len <= path.len() && path.is_char_boundary(len) => {
-                    let class = role.map(|r| format!(" class=\"{r}\"")).unwrap_or_default();
+                    let class = role.map_or_default(|r| format!(" class=\"{r}\""));
 
                     out.push_str(&format!(
                         "<a href=\"{}\"{class}>{}</a>{}",
@@ -784,7 +784,8 @@ fn shell_line(line: &str) -> String {
             continue;
         }
 
-        let mut end = i;
+        // The first character is this word's whatever it is, such as the `$` of `$(date)`.
+        let mut end = i + 1;
 
         while end < chars.len()
             && !chars[end].is_whitespace()
@@ -915,6 +916,14 @@ fn toml_line(line: &str) -> String {
 #[cfg(test)]
 mod other_tests {
     use super::other;
+
+    #[test]
+    fn shell_keeps_a_dollar_that_names_no_variable() {
+        let html = other("sh", "$ echo $(date) $? $1 $").unwrap();
+
+        assert!(html.starts_with("$ "), "{html}");
+        assert!(html.contains("$(date)") && html.contains("$?"), "{html}");
+    }
 
     #[test]
     fn shell_marks_commands_flags_strings_and_comments() {

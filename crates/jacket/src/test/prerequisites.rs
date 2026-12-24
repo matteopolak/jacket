@@ -65,30 +65,31 @@ fn built(setup: &TestSetup, root: &Path, output: &Path) -> bool {
         output
     };
 
-    setup.outputs.iter().all(|file| {
-        if let Some(prefix) = file.strip_suffix('*') {
-            let path = base.join(prefix);
-            let (Some(folder), Some(stem)) = (path.parent(), path.file_name()) else {
-                return false;
-            };
+    !setup.every_run
+        && setup.outputs.iter().all(|file| {
+            if let Some(prefix) = file.strip_suffix('*') {
+                let path = base.join(prefix);
+                let (Some(folder), Some(stem)) = (path.parent(), path.file_name()) else {
+                    return false;
+                };
 
-            std::fs::read_dir(folder).is_ok_and(|entries| {
-                entries.flatten().any(|e| {
-                    e.file_name()
-                        .to_string_lossy()
-                        .starts_with(&*stem.to_string_lossy())
+                std::fs::read_dir(folder).is_ok_and(|entries| {
+                    entries.flatten().any(|e| {
+                        e.file_name()
+                            .to_string_lossy()
+                            .starts_with(&*stem.to_string_lossy())
+                    })
                 })
-            })
-        } else {
-            let path = base.join(file);
-
-            if in_project {
-                path.exists()
             } else {
-                is_newer_than(&path, &root.join(&setup.run))
+                let path = base.join(file);
+
+                if in_project {
+                    path.exists()
+                } else {
+                    is_newer_than(&path, &root.join(&setup.run))
+                }
             }
-        }
-    })
+        })
 }
 
 /// Whether the test `file`, whose code without comments ([`without_comments`]) is `code`, reads
@@ -149,13 +150,26 @@ impl Prerequisites {
     }
 
     /// The setups the `files` need whose outputs are missing, in the output directory `output`
-    /// (or in the project). Nothing for a setup whose script is not in the project, as in a
-    /// package without the build scripts.
+    /// (or in the project).
     fn needed(
         &mut self,
         files: &[PathBuf],
         output: &Path,
         early: bool,
+    ) -> Result<Vec<TestSetup>, String> {
+        let root = self.project.clone();
+
+        self.needed_where(files, early, |setup| !built(setup, &root, output))
+    }
+
+    /// The setups the `files` need that are `wanted`: those whose outputs are missing, or those
+    /// whose outputs are there to be checked. Nothing for a setup whose script is not in the project, as in a
+    /// package without the build scripts.
+    fn needed_where(
+        &mut self,
+        files: &[PathBuf],
+        early: bool,
+        wanted: impl Fn(&TestSetup) -> bool,
     ) -> Result<Vec<TestSetup>, String> {
         let pending: Vec<usize> = (0..self.setups.len())
             .filter(|&i| {
@@ -164,7 +178,7 @@ impl Prerequisites {
                 (!early || setup.before_build)
                     && !self.failed.iter().any(|(done, _)| done.name == setup.name)
                     && self.project.join(&setup.run).is_file()
-                    && !built(setup, &self.project, output)
+                    && wanted(setup)
             })
             .collect();
 
@@ -232,8 +246,12 @@ impl Prerequisites {
         let root = self.project.clone();
         let output = output_dir(&root);
         let mut ran: Vec<(String, Vec<String>)> = Vec::new();
+        let missing = self.needed(files, &output, early)?;
+        let checked = self.needed_where(files, early, |setup| {
+            !setup.check.is_empty() && built(setup, &root, &output)
+        })?;
 
-        for setup in self.needed(files, &output, early)? {
+        for setup in missing {
             // One script builds several outputs; a run that was due for two of them is one run.
             let key = (setup.run.clone(), setup.args.clone());
 
@@ -244,32 +262,60 @@ impl Prerequisites {
             ran.push(key);
             crate::status::row(
                 "building",
-                format_args!("{} (first run in this checkout)", setup.name),
+                format_args!(
+                    "{} ({})",
+                    setup.name,
+                    if setup.every_run {
+                        "for this machine"
+                    } else {
+                        "first run in this checkout"
+                    }
+                ),
             );
 
             if let Err(error) = run_setup(&setup, python, &root, &self.stdlib) {
-                if !allow {
-                    return Err(format!(
-                        "{error}\nnote: or pass --allow-missing-prerequisites to skip the tests that need {}",
-                        setup.name
-                    ));
-                }
+                self.refuse(&setup, &error, "could not be built", allow)?;
+            }
+        }
 
-                crate::status::warning(format_args!(
-                    "{error}\nnote: the tests that need {} are skipped (--allow-missing-prerequisites)",
-                    setup.name
-                ));
-                let reason = format!(
-                    "missing test prerequisite: {} could not be built ({})",
-                    setup.name, setup.run
-                );
+        for setup in checked {
+            if let Err(error) = check_setup(&setup, python, &root, &self.stdlib) {
+                self.refuse(&setup, &error, "is out of date", allow)?;
+            }
+        }
 
-                // Every setup that runs the same program the same way fails with it.
-                for other in self.setups.clone() {
-                    if other.run == setup.run && other.args == setup.args {
-                        self.failed.push((other, reason.clone()));
-                    }
-                }
+        Ok(())
+    }
+
+    /// Stops the run with `error` about `setup`, or with `allow` skips the tests that need it,
+    /// giving `what` as the reason.
+    fn refuse(
+        &mut self,
+        setup: &TestSetup,
+        error: &str,
+        what: &str,
+        allow: bool,
+    ) -> Result<(), String> {
+        if !allow {
+            return Err(format!(
+                "{error}\nnote: or pass --allow-missing-prerequisites to skip the tests that need {}",
+                setup.name
+            ));
+        }
+
+        crate::status::warning(format_args!(
+            "{error}\nnote: the tests that need {} are skipped (--allow-missing-prerequisites)",
+            setup.name
+        ));
+        let reason = format!(
+            "missing test prerequisite: {} {what} ({})",
+            setup.name, setup.run
+        );
+
+        // Every setup that runs the same program the same way fails with it.
+        for other in self.setups.clone() {
+            if other.run == setup.run && other.args == setup.args {
+                self.failed.push((other, reason.clone()));
             }
         }
 
@@ -277,32 +323,61 @@ impl Prerequisites {
     }
 }
 
-/// Runs the program of `setup` in the project `root`.
-fn run_setup(setup: &TestSetup, python: &str, root: &Path, stdlib: &Path) -> Result<(), String> {
-    let script = setup.run.ends_with(".py");
-    let envs: Vec<(String, String)> = setup
+/// The command that builds what `setup` makes, as typed in the project.
+fn by_hand(setup: &TestSetup, root: &Path) -> String {
+    let envs: String = setup
         .env
         .iter()
         .map(|(name, value)| {
-            (
-                name.clone(),
-                value.replace("{project}", &root.display().to_string()),
+            format!(
+                "{name}={} ",
+                value.replace("{project}", &root.display().to_string())
             )
         })
         .collect();
-    let by_hand = format!(
-        "{}{}{} {}",
-        envs.iter()
-            .map(|(name, value)| format!("{name}={value} "))
-            .collect::<String>(),
-        if script {
-            "python3 "
-        } else {
-            ""
-        },
-        setup.run,
-        setup.args.join(" ")
-    );
+    let python = if setup.run.ends_with(".py") {
+        "python3 "
+    } else {
+        ""
+    };
+
+    format!("{envs}{python}{} {}", setup.run, setup.args.join(" "))
+        .trim_end()
+        .to_string()
+}
+
+/// Runs the program of `setup` with its `check` arguments.
+fn check_setup(setup: &TestSetup, python: &str, root: &Path, stdlib: &Path) -> Result<(), String> {
+    let args: Vec<String> = setup.args.iter().chain(&setup.check).cloned().collect();
+    let output = start_setup(setup, &args, python, root, stdlib)?;
+
+    if !output.status.success() {
+        return Err(format!(
+            "{} is out of date: {}\nhelp: run `{}`",
+            setup.name,
+            String::from_utf8_lossy(&output.stderr).trim(),
+            by_hand(setup, root)
+        ));
+    }
+
+    Ok(())
+}
+
+/// Runs the program of `setup` with `args` in the project `root`.
+fn start_setup(
+    setup: &TestSetup,
+    args: &[String],
+    python: &str,
+    root: &Path,
+    stdlib: &Path,
+) -> Result<std::process::Output, String> {
+    let script = setup.run.ends_with(".py");
+    let envs = setup.env.iter().map(|(name, value)| {
+        (
+            name,
+            value.replace("{project}", &root.display().to_string()),
+        )
+    });
     let mut command = Command::new(if script {
         python.into()
     } else {
@@ -313,8 +388,8 @@ fn run_setup(setup: &TestSetup, python: &str, root: &Path, stdlib: &Path) -> Res
         command.arg(root.join(&setup.run));
     }
 
-    let output = command
-        .args(&setup.args)
+    command
+        .args(args)
         .envs(envs)
         .env(jacket_config::env::STDLIB.name, stdlib)
         .current_dir(root)
@@ -334,16 +409,21 @@ fn run_setup(setup: &TestSetup, python: &str, root: &Path, stdlib: &Path) -> Res
             format!(
                 "{reason}\nnote: or build {} yourself: {}",
                 setup.name,
-                by_hand.trim_end()
+                by_hand(setup, root)
             )
-        })?;
+        })
+}
+
+/// Runs the program of `setup` in the project `root`.
+fn run_setup(setup: &TestSetup, python: &str, root: &Path, stdlib: &Path) -> Result<(), String> {
+    let output = start_setup(setup, &setup.args, python, root, stdlib)?;
 
     if !output.status.success() {
         return Err(format!(
             "could not build {}: {}\nhelp: run `{}` to see the failure",
             setup.name,
             String::from_utf8_lossy(&output.stderr).trim(),
-            by_hand.trim_end()
+            by_hand(setup, root)
         ));
     }
 
@@ -612,7 +692,7 @@ impl Source {
 
         match self {
             Source::Stdlib => format!(
-                "native libraries not built ({list}): PYTHONPATH=tools python3 tools/native_libs/build_native_libs.py"
+                "native libraries not built ({list}): python3 tools/native_libs/build_native_libs.py"
             ),
             Source::Provided => {
                 let recipes: Vec<String> = names
@@ -626,15 +706,15 @@ impl Source {
                     .collect();
 
                 format!(
-                    "native libraries with their own build script not built ({}); `PYTHONPATH=tools python3 tools/native_libs/package_native_libs.py --dry-run --platform <platform> --package <dir> --llvm-prefix <dir>` prints each command",
+                    "native libraries with their own build script not built ({}); `python3 tools/native_libs/package_native_libs.py --dry-run --platform <platform> --package <dir> --llvm-prefix <dir>` prints each command",
                     recipes.join(", ")
                 )
             }
             Source::WindowDrivers => format!(
-                "test-driver probe libraries not built ({list}): PYTHONPATH=tools python3 tools/window_render/window_render_native.py, then add target/window-native to JAIC_NATIVE_LIBS"
+                "test-driver probe libraries not built ({list}): python3 tools/window_render/window_render_native.py, then add target/window-native to JAIC_NATIVE_LIBS"
             ),
             Source::BindingProbes => format!(
-                "test-driver probe libraries not built ({list}): PYTHONPATH=tools python3 tools/native_libs/build_ci_native_bindings.py --output target/production-bindings/native, then add that directory to JAIC_NATIVE_LIBS"
+                "test-driver probe libraries not built ({list}): python3 tools/native_libs/build_ci_native_bindings.py --output target/production-bindings/native, then add that directory to JAIC_NATIVE_LIBS"
             ),
         }
     }
@@ -689,13 +769,13 @@ pub(super) fn missing(outcomes: &[&Outcome]) -> Vec<String> {
 
     if debug_helper {
         lines.push(format!(
-            "`{DEBUG_HELPER}` not built: PYTHONPATH=tools python3 tools/developer_checks/build_developer_debug.py"
+            "`{DEBUG_HELPER}` not built: python3 tools/developer_checks/build_developer_debug.py"
         ));
     }
 
     if fixtures {
         lines.push(
-            "a test could not open a file; if it reads generated fixtures, build them: PYTHONPATH=tools python3 tools/portable/build_portable.py data"
+            "a test could not open a file; if it reads generated fixtures, build them: python3 tools/portable/build_portable.py data"
                 .into(),
         );
     }
@@ -794,14 +874,16 @@ mod local_prerequisite_tests {
             "{error}"
         );
         assert!(error.contains("build_developer_debug.py"), "{error}");
-        // Windows points to the download page; the others to their package manager.
-        let advice = if cfg!(windows) {
-            "\nnote: download it from "
-        } else {
-            "\nnote: install Python 3 "
-        };
+        // Which command, or the download page, depends on the package managers of the host.
+        let missing = std::io::Error::from(std::io::ErrorKind::NotFound);
+        let advice = crate::prerequisite::spawn_error(
+            &missing,
+            &jaic_toolchain::package::Need::Python,
+            "/nowhere/python3",
+            "jacket test",
+        );
 
-        assert!(error.contains(advice), "{error}");
+        assert!(error.starts_with(&advice), "{error}");
         #[cfg(unix)]
         {
             let error = prerequisites
@@ -812,22 +894,56 @@ mod local_prerequisite_tests {
                 error.contains("could not build the Debug native helper"),
                 "{error}"
             );
-            assert!(
-                error.contains(&format!(
-                    "PYTHONPATH={}/tools python3 tools/developer_checks",
-                    root.display()
-                )),
-                "{error}"
-            );
+            assert!(error.contains("python3 tools/developer_checks"), "{error}");
         }
         let _ = std::fs::remove_dir_all(&root);
     }
 
     #[cfg(unix)]
     #[test]
-    fn a_failed_setup_skips_the_tests_that_need_it_only_when_allowed() {
-        use std::os::unix::fs::PermissionsExt;
+    fn an_output_built_from_other_sources_stops_the_run_and_names_the_command() {
+        let root = test_support::TempDir::new("jacket-stale-setup");
+        let stdlib = root.join("stdlib");
 
+        root.write("source", "one");
+        root.write("stdlib/A/tests/needs.jai", "helper :: 1;");
+        std::fs::create_dir_all(root.join("tools")).unwrap();
+        test_support::program::write(
+            root.join("tools/build.sh"),
+            "#!/bin/sh\nif [ \"$1\" = --check ]; then\n  cmp -s source out/built && exit 0\n  \
+             echo 'out/built was made from another source' >&2\n  exit 1\nfi\n\
+             mkdir -p out && cp source out/built\n",
+        );
+        let setups = jacket_config::parse(
+            "[[test.setup]]\nname = \"the helper\"\nrun = \"tools/build.sh\"\n\
+             mentions = [\"helper\"]\noutputs = [\"out/built\"]\nroot = \"project\"\n\
+             check = [\"--check\"]\n",
+        )
+        .unwrap()
+        .test
+        .setup;
+        let files = [stdlib.join("A/tests/needs.jai")];
+        let prepare = |allow| {
+            let mut prerequisites = Prerequisites::new(&setups, root.path(), &stdlib);
+            let result = prerequisites.prepare(&files, allow);
+
+            result.map(|()| prerequisites.unavailable(&files[0]).unwrap())
+        };
+
+        assert_eq!(prepare(false), Ok(None));
+        assert_eq!(prepare(false), Ok(None));
+        root.write("source", "two");
+        let error = prepare(false).unwrap_err();
+
+        assert!(error.contains("the helper is out of date"), "{error}");
+        assert!(error.contains("made from another source"), "{error}");
+        assert!(error.contains("run `tools/build.sh`"), "{error}");
+        assert!(prepare(true).unwrap().unwrap().contains("the helper"));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_failed_setup_skips_the_tests_that_need_it_only_when_allowed() {
         let root = std::env::temp_dir().join(format!("jacket-refused-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
         let stdlib = root.join("stdlib");
@@ -837,8 +953,7 @@ mod local_prerequisite_tests {
 
         let program = root.join("tools/download.sh");
 
-        std::fs::write(&program, "#!/bin/sh\necho 'HTTP Error 403' >&2\nexit 1\n").unwrap();
-        std::fs::set_permissions(&program, std::fs::Permissions::from_mode(0o755)).unwrap();
+        test_support::program::write(&program, "#!/bin/sh\necho 'HTTP Error 403' >&2\nexit 1\n");
         let setups = jacket_config::parse(
             "[[test.setup]]\nname = \"the downloaded cases\"\nrun = \"tools/download.sh\"\n\
              mentions = [\"downloaded/\"]\noutputs = [\"downloaded/cases\"]\n",

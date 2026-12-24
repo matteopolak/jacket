@@ -205,7 +205,7 @@ const DOCS: &[(&str, &str, &str)] = &[
     (
         "profile.<name>",
         "backend",
-        "The code generator: `auto` (jaic's choice: cranelift unoptimized, llvm optimized), `llvm`, `cranelift` or `tpde` (unoptimized x86-64 Linux builds; a jaic built with the `tpde` feature).",
+        "The code generator: `auto` (jaic's choice: direct unoptimized, llvm optimized), `llvm` or `direct`.",
     ),
     (
         "profile.<name>",
@@ -339,6 +339,21 @@ const DOCS: &[(&str, &str, &str)] = &[
         "runner",
         "The command that runs the built program, with `{exe}` standing for its path.",
     ),
+    (
+        "target.<name>",
+        "stack-size",
+        "The program's stack in bytes, for a target that reserves it at link time.",
+    ),
+    (
+        "target.<name>",
+        "entry",
+        "The symbol the program starts at, when it is not the linker's default.",
+    ),
+    (
+        "target.<name>",
+        "gc-sections",
+        "Whether the linker drops what nothing uses.",
+    ),
     ("lint", "lifetimes", "Settings of the lifetime rules."),
     (
         "lint",
@@ -403,7 +418,7 @@ const DOCS: &[(&str, &str, &str)] = &[
     (
         "lint",
         "portability",
-        "Which code must build on every operating system (`platform_leak`).",
+        "Which code must build on every operating system and CPU (`platform_leak`, `unportable_asm`).",
     ),
     (
         "lint.lifetimes",
@@ -422,13 +437,18 @@ const DOCS: &[(&str, &str, &str)] = &[
     ),
     (
         "lint.portability",
+        "cpus",
+        "The CPUs the code is built for: `x64`, `arm64`, `wasm32`. Left out, `x64` and `arm64`.",
+    ),
+    (
+        "lint.portability",
         "portable",
         "Patterns (relative to the file) of the code that must build on every target.",
     ),
     (
         "lint.portability",
         "platforms",
-        "Globs of files that build only on the operating systems listed; the most specific glob wins.",
+        "Globs of files that build only on the operating systems and CPUs listed; the most specific glob wins.",
     ),
     ("format", "indent-width", "Spaces per indent level."),
     (
@@ -446,7 +466,7 @@ const DOCS: &[(&str, &str, &str)] = &[
         "max-blank-lines",
         "The most consecutive blank lines kept.",
     ),
-    ("format", "max-width", "The column lists and calls wrap at."),
+    ("format", "max-width", "The column a joined list must fit."),
     (
         "format",
         "brace-style",
@@ -510,7 +530,7 @@ const DOCS: &[(&str, &str, &str)] = &[
     (
         "experimental",
         "codegen-units",
-        "Object files a native build is split into (`-codegen_units`).",
+        "Object files a native build is split into (`-codegen_units`; 0: automatic); builds that use LLVM only.",
     ),
     (
         "output",
@@ -706,6 +726,11 @@ const DOCS: &[(&str, &str, &str)] = &[
     ),
     (
         "doc",
+        "spec",
+        "A spec: a contents file like a book's, with its own header link and sidebar; its Jai blocks are not editors.",
+    ),
+    (
+        "doc",
         "files",
         "Files published as they are at the site root under their own names.",
     ),
@@ -818,6 +843,16 @@ const DOCS: &[(&str, &str, &str)] = &[
     ),
     (
         "test.setup",
+        "every-run",
+        "The outputs describe this machine, so the program runs before every run that needs them.",
+    ),
+    (
+        "test.setup",
+        "check",
+        "Arguments that make the program exit nonzero when the outputs are out of date.",
+    ),
+    (
+        "test.setup",
         "env",
         "Environment variables for the program; `{project}` is the folder with this file.",
     ),
@@ -858,5 +893,15 @@ const DOCS: &[(&str, &str, &str)] = &[
         "doc.book",
         "name",
         "The header link, sidebar heading and folder of the book. Default `Learn`.",
+    ),
+    (
+        "doc.spec",
+        "file",
+        "The contents file: its `##` headings are parts and its links to Markdown files the pages, in order.",
+    ),
+    (
+        "doc.spec",
+        "name",
+        "The header link, sidebar heading and folder of the specification. Default `Specification`.",
     ),
 ];

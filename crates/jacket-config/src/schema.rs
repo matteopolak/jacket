@@ -1,8 +1,11 @@
 //! The `jacket.toml` schema. Every section is optional and every key in it too. Keys the schema
 //! does not know are errors (see [`crate::parse`]), never kept.
+mod dependency;
+
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
+pub use dependency::{Dependency, Resolver};
 use serde::{Deserialize, Serialize};
 
 use crate::pattern::PathPattern;
@@ -58,83 +61,6 @@ pub struct Config {
     /// `[workspace]`: the member packages of a repository, and the settings they share.
     #[serde(default, skip_serializing_if = "Workspace::is_empty")]
     pub workspace: Workspace,
-}
-
-/// One `[dependencies]` entry: where the module comes from and what was asked for. The
-/// submodule's commit is what builds; this records the request.
-#[derive(Clone, Debug, Default, PartialEq, Deserialize, Serialize)]
-#[serde(rename_all = "kebab-case")]
-pub struct Dependency {
-    /// `user/repo` (GitHub), `host/path` (HTTPS), or a full URL or `git@...` address.
-    #[serde(default)]
-    pub git: String,
-    /// A version range (`^1.2`, `>=1.0, <2.0`); the newest allowed tag is pinned.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub version: Option<String>,
-    /// An exact tag.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub tag: Option<String>,
-    /// A commit, for a repository with no usable tags.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub rev: Option<String>,
-    /// The submodule folder, relative to the project. Default `modules/<name>`.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub path: Option<String>,
-    /// The folder of the repository that holds `module.jai`. Default: its `[package] module`,
-    /// else the root.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub module: Option<String>,
-    /// How tags are read: `semver` (default), `calendar` or `integer`.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub scheme: Option<String>,
-    /// A fixed text stripped from tags before they are read (`alpha-`).
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub tag_prefix: Option<String>,
-    /// Replaces `[resolver] min_release_age` for this entry (`"0"` waives it and the jitter).
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub min_release_age: Option<String>,
-    /// Written by `jacket dep` under `[resolver] dedupe`: another package asks for this one and
-    /// it is shared, so it is removed with the last package that needs it.
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    pub shared: bool,
-    /// `{ workspace = true }`: take this entry from `[workspace.dependencies]`. The other keys
-    /// may not be set, except `version`, which narrows the pinned one.
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    pub workspace: bool,
-}
-
-/// `[resolver]`: the release-age policy and the experimental shared-dependency mode.
-#[derive(Clone, Debug, Default, PartialEq, Deserialize, Serialize)]
-#[serde(rename_all = "kebab-case")]
-pub struct Resolver {
-    /// How long ago a version must have been published (`3d`, `12h`, `0`). Default:
-    /// [`Resolver::DEFAULT_MIN_RELEASE_AGE`]; `0` turns the policy off, and the jitter with it.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub min_release_age: Option<String>,
-    /// Adds a per-version offset in `[0, jitter]` to the age, so a bad release reaches projects
-    /// in stages. Default: [`Resolver::DEFAULT_RELEASE_AGE_JITTER`]; ignored when
-    /// `min-release-age` is `0`.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub release_age_jitter: Option<String>,
-    /// Random text the jitter is hashed from, written by `jacket dep init` and the first
-    /// `jacket dep add`. Without one the jitter is hashed from the package and version alone.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub seed: Option<String>,
-    /// Solve every package's ranges together and share one copy per compatible version group (default `true`).
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub dedupe: Option<bool>,
-}
-
-impl Resolver {
-    /// `min-release-age` when none is set.
-    pub const DEFAULT_MIN_RELEASE_AGE: &'static str = "2w";
-    /// `release-age-jitter` when none is set.
-    pub const DEFAULT_RELEASE_AGE_JITTER: &'static str = "3d";
-
-    /// Whether no key is set.
-    pub fn is_empty(&self) -> bool {
-        *self == Self::default()
-    }
 }
 
 /// `[package]`: this project as a dependency of others.
@@ -339,17 +265,22 @@ pub struct Lint {
     pub portability: Portability,
 }
 
-/// The code that is meant to build on every operating system, for `platform_leak`.
+/// The code that is meant to build on every operating system, for `platform_leak`, and the
+/// CPUs it is built for, for `unportable_asm`.
 #[derive(Clone, Debug, Default, PartialEq, Deserialize, Serialize)]
 pub struct Portability {
     /// The operating systems portable code is built for: `linux`, `macos`, `windows`. Left out,
     /// all three.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub targets: Vec<String>,
+    /// The CPUs the code is built for: `x64`, `arm64`, `wasm32`. Left out, `x64` and `arm64`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub cpus: Vec<String>,
     /// Patterns (relative to the file) of the code that must build on every target.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub portable: Vec<PathPattern>,
-    /// Globs of files that build only on the operating systems listed (none: on no target). When
+    /// Globs of files that build only on the operating systems and CPUs listed (none: on no
+    /// target; no CPU named: on every CPU). When
     /// several match a file, the most specific one (the most characters besides `*` and `?`)
     /// decides.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
@@ -658,7 +589,7 @@ pub struct Experimental {
     /// Parse on the checking thread (`-serial_parse`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub serial_parse: Option<bool>,
-    /// Object files a native build is split into (`-codegen_units`).
+    /// Object files a native build is split into (`-codegen_units`; 0: automatic); builds that use LLVM only.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub codegen_units: Option<usize>,
 }
@@ -748,6 +679,10 @@ pub struct Doc {
     /// sidebar of its own.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub book: Option<DocBook>,
+    /// A spec: the same shape as a book, with a header link and sidebar of its own, but its Jai
+    /// blocks are not editors unless they say `editor`, and its sidebar groups start folded.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub spec: Option<DocBook>,
     /// Files published as they are at the site root under their own names (`install.sh`),
     /// relative to jacket.toml.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -1053,7 +988,7 @@ pub fn known_keys(table: &str) -> &'static [&'static str] {
         ],
         "lint.lifetimes" => &["mode"],
         "lint.freestanding" => &["max-frame-bytes"],
-        "lint.portability" => &["targets", "portable", "platforms"],
+        "lint.portability" => &["targets", "cpus", "portable", "platforms"],
         "format" => FORMAT_KEYS,
         "experimental" => &["parse-threads", "serial-parse", "codegen-units"],
         "output" => &["dir", "max-size"],
@@ -1094,6 +1029,7 @@ pub fn known_keys(table: &str) -> &'static [&'static str] {
             "page",
             "section",
             "book",
+            "spec",
             "files",
             "format",
         ],
@@ -1109,14 +1045,23 @@ pub fn known_keys(table: &str) -> &'static [&'static str] {
             "outputs",
             "root",
             "before-build",
+            "every-run",
+            "check",
             "env",
         ],
         "doc.page" => &["file", "name"],
         "doc.section" => &["file", "name"],
-        "doc.book" => &["file", "name"],
+        "doc.book" | "doc.spec" => &["file", "name"],
         profile if profile.starts_with("test.profile.") => TEST_RUN_KEYS,
         profile if profile.starts_with("profile.") => crate::profile::KEYS,
-        target if target.starts_with("target.") => &["triple", "board", "runner"],
+        target if target.starts_with("target.") => &[
+            "triple",
+            "board",
+            "runner",
+            "stack-size",
+            "entry",
+            "gc-sections",
+        ],
         _ => &[],
     }
 }
@@ -1256,6 +1201,7 @@ pub fn tables() -> Vec<String> {
         "doc.page",
         "doc.section",
         "doc.book",
+        "doc.spec",
         "target.<name>",
         "dependencies.<name>",
         "resolver",

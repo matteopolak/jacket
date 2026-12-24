@@ -1,7 +1,7 @@
 //! `jacket lint` leaves the linter's notes to `jailint`, which prints them itself, and reports a
 //! configuration error once, itself, before it starts `jailint`.
+// Unix only: the stand-in `jailint` is a shell script.
 #![cfg(unix)]
-use std::os::unix::fs::PermissionsExt;
 use std::path::PathBuf;
 use std::process::{Command, Output};
 
@@ -16,16 +16,13 @@ fn lint(name: &str, config: &str) -> Output {
     std::fs::create_dir_all(&bin).expect("create the archive directory");
     let jacket = bin.join("jacket");
 
-    std::fs::copy(env!("CARGO_BIN_EXE_jacket"), &jacket).expect("copy jacket");
+    test_support::program::copy(env!("CARGO_BIN_EXE_jacket"), &jacket);
     let stand_in = bin.join("jailint");
 
-    std::fs::write(
+    test_support::program::write(
         &stand_in,
         "#!/bin/sh\necho 'jailint: warning: note from the linter' >&2\n",
-    )
-    .expect("write the stand-in");
-    std::fs::set_permissions(&stand_in, std::fs::Permissions::from_mode(0o755))
-        .expect("make it run");
+    );
     let project: PathBuf = root.join("project");
 
     std::fs::create_dir_all(&project).expect("create the project");

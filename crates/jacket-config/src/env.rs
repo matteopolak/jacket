@@ -8,6 +8,43 @@
 //!
 //! The tests keep the table honest: every `"JAIC_*"`, `"JACKET_*"` and `"JAI_*"` string literal in
 //! the Rust sources must be a declared name, and names are unique.
+//!
+//! Every environment variable the Rust tools read is declared once, in `jacket_config::env` (`crates/jacket-config/src/env.rs`). Each entry has the name, the meaning, what happens when the variable is unset, and which programs read it. The reference page is generated from that table.
+//!
+//! The table lives in `jacket-config` because every tool already depends on it: `jaic`, `jailint`, `jailsp`, `jacket`, the test harnesses and the fuzz harness. `jacket` does not depend on `jaic`.
+//!
+//! ## Rules for variables
+//!
+//! - A variable that is set must name something that works. A missing folder (`JAIC_STDLIB`, `JAIC_NATIVE_LIBS`, `LLVM_PREFIX`, `SDKROOT`) or a value that does not parse (`MACOSX_DEPLOYMENT_TARGET`) is an error that names the variable and the fix. The reader never moves on to the next place in its search.
+//! - Path-valued variables are resolved once, where they are read. `JACKET_OUTPUT_DIR` is the one relative path that is not taken from the working directory. A relative value is below the checkout the standard library is in. That holds for the `native-libs/` lookup, the test prerequisites and the `--coverage` report alike. `--coverage-out` is taken from the working directory.
+//! - The registry covers what the Rust binaries and the installers (`install.sh`, `install.ps1`) read. Stdlib programs and CI scripts read their own variables (`JAI_IO_*`, `JACKET_PG_*`, ...) from Jai and shell code; `JAI_UI_REPORT`, which the GUI tests depend on, is listed too.
+//! - Setting a variable (`std::env::set_var`) is not covered by the lint. It is `unsafe` in edition 2024, and each use already carries a safety comment.
+//!
+//! ## Reading a variable
+//!
+//! A variable is a constant, read through methods that name the intent:
+//!
+//! ```rust,ignore
+//! use jacket_config::env;
+//!
+//! let dir = env::STDLIB.non_empty();          // set and not empty
+//! let seed = env::SYM_SCRAMBLE.get();          // Option<String>
+//! if env::DSYM.is_set() { .. }
+//! ```
+//! - `get` and `os` return the value.
+//! - `non_empty` treats `VAR=` as unset. PowerShell 7.5 passes an empty value for an unset one.
+//! - `is_set` asks only whether the variable exists.
+//! - `env::lookup(name)` is for code that is handed a name to look up, such as the `env` closure that the colour and status rules take so tests can supply their own. It panics on a name that is not declared.
+//! - `env::for_program(name)` is for the one case where the name belongs to the program being compiled (`getenv` in compile-time code).
+//!
+//! ## Keeping the table complete
+//!
+//! Two checks keep the table complete:
+//!
+//! - Clippy's `disallowed-methods` (root `clippy.toml`) rejects `std::env::var`, `var_os`, `vars` and `vars_os` everywhere except `env.rs`, which carries the one `#![allow(clippy::disallowed_methods)]`. The build scripts that read cargo's own variables (`build.rs` of `jaic-cli`, `jai-wasm`, `jacket`, `jaic-native` and `jaic-llvm`) allow it too, because they cannot depend on the crate they build; two call sites in `crates/jaic` do the same with a stated reason.
+//! - A test in `env.rs` scans the Rust sources for quoted `"JAIC_*"`, `"JACKET_*"` and `"JAI_*"` names, such as a `Command::env("JAIC_STDLIB", ..)` in a test or a message. It fails on a name that is not declared, so a typo in a place that is not a read still fails.
+//!
+//! Variables that are not ours (`PATH`, `NO_COLOR`, `CI`, ...) are declared too, in the *Standard variables* group, so the reference page shows everything the tools consult.
 #![allow(clippy::disallowed_methods)]
 
 use std::ffi::OsString;
@@ -30,6 +67,8 @@ pub enum Reader {
     Fuzz,
     /// The installers, `install.sh` and `install.ps1`.
     Installer,
+    /// A program built with `Extensions/UI`, as it runs.
+    UiProgram,
 }
 
 impl Reader {
@@ -43,6 +82,7 @@ impl Reader {
             Reader::Tests => "tests",
             Reader::Fuzz => "fuzzing",
             Reader::Installer => "installers",
+            Reader::UiProgram => "UI programs",
         }
     }
 }
@@ -142,6 +182,26 @@ macro_rules! vars {
 }
 
 vars! {
+    UI_REPORT {
+        name: "JAI_UI_REPORT", group: Testing, readers: [UiProgram],
+        default: "unset: no report",
+        summary: "A file a program built with `Extensions/UI` writes its clickable and focusable widgets to, each time it settles; `tools/gui_smoke` reads it.",
+    }
+    BINDGEN {
+        name: "JACKET_BINDGEN", group: Settings, readers: [Jacket],
+        default: "the `jaibindgen` beside `jacket`",
+        summary: "The compiled bindings generator `jacket dep sync` builds libraries with.",
+    }
+    LIBCLANG_PREFIX {
+        name: "JACKET_LIBCLANG_PREFIX", group: Settings, readers: [Jacket],
+        default: "unset: the machine's",
+        summary: "The LLVM install whose libclang `jacket` and the bindings generator load, when `LLVM_PREFIX` names none. A packaged toolchain can set it (the Nix package does on macOS): unlike `LLVM_PREFIX` it changes nothing about linking.",
+    }
+    RECIPES {
+        name: "JACKET_RECIPES", group: Settings, readers: [Jacket, Jaic],
+        default: "unset: only the recipes jacket ships",
+        summary: "A folder of recipe files (`<name>.toml`) that add to or replace the recipes jacket ships.",
+    }
     INSTALL_VERSION {
         name: "JAI_VERSION", group: Settings, readers: [Installer],
         default: "unset: the latest release",
@@ -172,6 +232,11 @@ vars! {
         default: "No lifetime coverage counters.",
         summary: "Print per-file body, CFG, candidate and rejection counts for the lifetime rules.",
     }
+    REGIONS {
+        name: "JAILSP_REGIONS", group: Settings, readers: [Jailsp],
+        default: "on (Unix only)",
+        summary: "Set to `off` to make the language server allocate each compile from the system allocator instead of its own region, to compare memory use.",
+    }
     STDLIB {
         name: "JAIC_STDLIB", group: Settings, readers: [Jaic, Jacket, Jailint, Jailsp, Tests],
         default: "the `stdlib/` next to the executable (through symlinks)",
@@ -185,7 +250,7 @@ vars! {
     NATIVE_LIBS {
         name: "JAIC_NATIVE_LIBS", group: Settings, readers: [Jaic],
         default: "`native-libs/<os>-<cpu>` beside the library, else under `target/`",
-        summary: "A path list of directories holding the prebuilt third-party native libraries (SDL3, FreeType, ...), replacing the default search. A folder that does not exist is an error.",
+        summary: "A path list of directories holding the prebuilt third-party native libraries (FreeType, mbedTLS, ...), replacing the default search. A folder that does not exist is an error.",
     }
     LINKER {
         name: "JAIC_LINKER", group: Settings, readers: [Jaic],
@@ -227,6 +292,16 @@ vars! {
         default: "unset",
         summary: "The older name of `ANDROID_HOME`, read when that one is not set.",
     }
+    IOS_IDENTITY {
+        name: "JACKET_IOS_IDENTITY", group: Settings, readers: [Jacket],
+        default: "unset: `jacket build --target ios` stops and says how to name one (the simulator app is signed ad hoc and needs none)",
+        summary: "The code-signing identity (a name such as `Apple Development: Your Name (TEAMID)`, or its SHA-1) that signs an app built for an iOS device. Jacket never makes certificates.",
+    }
+    IOS_PROFILE {
+        name: "JACKET_IOS_PROFILE", group: Settings, readers: [Jacket],
+        default: "`ios/embedded.mobileprovision` beside `jacket.toml`",
+        summary: "The provisioning profile (`.mobileprovision`) an app built for an iOS device carries and is signed with. The profile names the app's bundle identifier, the devices and the entitlements; download it from your Apple developer account.",
+    }
     MEMORY_LIMIT {
         name: "JAIC_MEMORY_LIMIT", group: Settings, readers: [Jaic],
         default: "unset: the program's own `malloc` calls stop at the machine's physical memory",
@@ -267,11 +342,6 @@ vars! {
         default: "unset: macOS debug builds keep their object files for the debugger",
         summary: "When set, a macOS debug build writes a `.dSYM` bundle instead of keeping its object files.",
     }
-    NO_HOST_TWIN {
-        name: "JAIC_NO_HOST_TWIN", group: Settings, readers: [Jaic],
-        default: "unset: compile-time code that needs the host's types gets a host twin",
-        summary: "Any value but `0` turns the host twin off, which makes compile-time code with foreign calls fail the way it would without one.",
-    }
     SYM_SCRAMBLE {
         name: "JAIC_SYM_SCRAMBLE", group: Settings, readers: [Jaic],
         default: "unset",
@@ -296,6 +366,11 @@ vars! {
         name: "JACKET_OUTPUT_DIR", group: Settings, readers: [Jaic, Jacket],
         default: "`target/` in the project",
         summary: "Relocates the build output directory (the `native-libs/` lookup and `jacket test --coverage` reports follow it). A relative path is below the checkout the tools and standard library are in, not the working directory.",
+    }
+    TARGET {
+        name: "JACKET_TARGET", group: Settings, readers: [Jacket],
+        default: "this machine's",
+        summary: "The target `jacket build`, `check`, `run`, `test` and `bench` build for when the command names none with `--target`, `-os` or `-cpu`: a name under `[target]` in `jacket.toml` or an LLVM triple. On a Windows machine with MinGW-w64 and no Visual Studio, `x86_64-pc-windows-gnu`.",
     }
     TARGET_DIR {
         name: "JACKET_TARGET_DIR", group: Settings, readers: [Jacket],
@@ -352,6 +427,16 @@ vars! {
         default: "the main file's name",
         summary: "The project name `jaic` shows in its header line; `jacket` sets it.",
     }
+    DRIVER {
+        name: "JACKET_DRIVER", group: Handoff, readers: [Jaic],
+        default: "unset: jaic words its suggestions as `jaic` command lines",
+        summary: "Set to `jacket` when `jacket` started this `jaic`, so the commands and options `jaic` suggests are the `jacket` ones a user can type. `jacket` sets it.",
+    }
+    RUN_COMMAND {
+        name: "JACKET_RUN_COMMAND", group: Handoff, readers: [Jaic],
+        default: "unset",
+        summary: "The `jacket run -interp` command line, its words one per line. `jaic` takes `--bin` from it when a build file builds several programs, and repeats it in the choice it asks for. `jacket` sets it.",
+    }
     TOOLCHAIN {
         name: "JACKET_TOOLCHAIN", group: Handoff, readers: [Jaic],
         default: "unset",
@@ -387,10 +472,20 @@ vars! {
         default: "unset: scratch directories are removed",
         summary: "When set, test scratch directories are kept after the test.",
     }
+    TEST_BINARIES_BUILT {
+        name: "JAIC_TEST_BINARIES_BUILT", group: Testing, readers: [Tests],
+        default: "unset: a test that needs a binary of the workspace builds it",
+        summary: "Set by `tools/dev/dev.py test` when it runs the whole workspace, so that tests use the binaries that run built instead of replacing them while other tests start them.",
+    }
     TEST_REQUIRE_TOOLS {
         name: "JACKET_TEST_REQUIRE_TOOLS", group: Testing, readers: [Tests],
         default: "unset: a test whose tool is missing skips",
         summary: "When set, a Rust test whose external tool (a linker, `llvm-pdbutil`, a cross compiler) is missing fails instead of skipping. CI sets it.",
+    }
+    BUNDLETOOL_JAR {
+        name: "BUNDLETOOL_JAR", group: Testing, readers: [Tests],
+        default: "`bundletool/bundletool.jar` in `ANDROID_HOME`, else the Android tests that need it skip (fail with `JACKET_TEST_REQUIRE_TOOLS`)",
+        summary: "The bundletool jar the Android tests validate the app bundle with (`tools/ci/install_android_sdk.py` installs it).",
     }
     TEST_REQUIRE_DEBUGGERS {
         name: "JACKET_TEST_REQUIRE_DEBUGGERS", group: Testing, readers: [Tests],
@@ -400,7 +495,12 @@ vars! {
     TEST_CODEGEN_UNITS {
         name: "JACKET_TEST_CODEGEN_UNITS", group: Testing, readers: [Tests],
         default: "unset",
-        summary: "Passes `-codegen_units N` to the native build tests, to run them split into several modules.",
+        summary: "Runs the native build tests with the builds LLVM writes divided into N modules.",
+    }
+    TEST_BINDGEN {
+        name: "JACKET_TEST_BINDGEN", group: Testing, readers: [Tests],
+        default: "unset: the end-to-end recipe test is not run",
+        summary: "A compiled `jaibindgen` (`tools/bindings/generator/jaibindgen.jai`) for the test that fetches, generates and compiles a recipe's library.",
     }
     TEST_BACKEND {
         name: "JACKET_TEST_BACKEND", group: Testing, readers: [Tests],
@@ -432,10 +532,20 @@ vars! {
         default: "`1/1`",
         summary: "`K/N`: the stdlib-by-target check takes every Nth module and target pair from the Kth, so CI can split it.",
     }
+    STDLIB_TARGETS_OS {
+        name: "JACKET_STDLIB_TARGETS_OS", group: Testing, readers: [Tests],
+        default: "unset: every target",
+        summary: "An operating system (`macos`): the stdlib-by-target check takes only its targets, as CI does on a Mac.",
+    }
     DATABASE_URL {
         name: "JACKET_DATABASE_URL", group: Testing, readers: [Tests],
         default: "unset: the Postgres tests skip",
         summary: "A PostgreSQL connection URL for the typed-query tests.",
+    }
+    TEST_REQUIRE_DATABASE {
+        name: "JACKET_TEST_REQUIRE_DATABASE", group: Testing, readers: [Tests],
+        default: "unset: a Postgres test without `JACKET_DATABASE_URL` skips",
+        summary: "When set, a Postgres test fails instead of skipping when `JACKET_DATABASE_URL` is unset or empty. Only the CI job that starts a database sets it.",
     }
     CORPUS_ROOT {
         name: "JAIC_CORPUS_ROOT", group: Testing, readers: [Tests],
@@ -476,6 +586,11 @@ vars! {
         name: "JAIC_TEST_LIBRARY_MARKER", group: Testing, readers: [Tests],
         default: "unset",
         summary: "A file the native-link test's library writes to, to show it was loaded.",
+    }
+    TEST_STOP_WITH_PARENT_HELPER {
+        name: "JAIC_TEST_STOP_WITH_PARENT_HELPER", group: Testing, readers: [Tests],
+        default: "unset",
+        summary: "Makes a `jaic-toolchain` test run as the program that starts a child and is then killed.",
     }
     WASM_TEST {
         name: "JAIC_WASM_TEST", group: Testing, readers: [Tests],
@@ -552,6 +667,11 @@ vars! {
         name: "LOCALAPPDATA", group: Standard, readers: [Jacket],
         default: "unset",
         summary: "The Windows user cache root; jacket caches its compiled documentation theme here.",
+    }
+    CMAKE_GENERATOR {
+        name: "CMAKE_GENERATOR", group: Standard, readers: [Jacket],
+        default: "CMake's own choice",
+        summary: "The build system CMake writes, for a library `jacket dep sync` builds with it.",
     }
     CI {
         name: "CI", group: Standard, readers: [Jaic, Jacket, Jailsp, Tests],
@@ -654,9 +774,9 @@ vars! {
         summary: "The LLVM install to use when the `llvm-sys` variable above is unset. CI sets both. A folder with no `bin/` is an error.",
     }
     MACOSX_DEPLOYMENT_TARGET {
-        name: "MACOSX_DEPLOYMENT_TARGET", group: Standard, readers: [Jaic],
+        name: "MACOSX_DEPLOYMENT_TARGET", group: Standard, readers: [Jaic, Jacket],
         default: "the SDK's",
-        summary: "The macOS version native output targets, and the minimum version jaic passes `ld`.",
+        summary: "The macOS version native output targets, and the minimum version jaic passes `ld`. `jacket` builds recipes for it.",
     }
     SDKROOT {
         name: "SDKROOT", group: Standard, readers: [Jaic],
@@ -746,6 +866,57 @@ pub fn lookup(name: &str) -> Option<String> {
     var.get()
 }
 
+/// The names to take out of the environment of a build a test starts, given the `environment`
+/// the test run has: when its Rust or C flags name a sanitizer, `RUSTFLAGS`, `RUSTDOCFLAGS` and the
+/// C flags of a target, and none otherwise. A sanitizer cannot instrument the proc macros of the
+/// program the test builds, which a build without `--target` compiles with the same flags, and
+/// that program is not what the sanitizer tests. Coverage flags stay: the built program's
+/// coverage is wanted.
+///
+/// ```
+/// let sanitized = vec![
+///     ("RUSTFLAGS".to_string(), "-Zsanitizer=address".to_string()),
+///     ("PATH".to_string(), "/bin".to_string()),
+/// ];
+/// let coverage = vec![(
+///     "RUSTFLAGS".to_string(),
+///     "-C instrument-coverage".to_string(),
+/// )];
+///
+/// assert_eq!(
+///     jacket_config::env::sanitizer_flags_in(sanitized),
+///     ["RUSTFLAGS"]
+/// );
+/// assert!(jacket_config::env::sanitizer_flags_in(coverage).is_empty());
+/// ```
+pub fn sanitizer_flags_in(environment: impl IntoIterator<Item = (String, String)>) -> Vec<String> {
+    let instrumenting = |name: &str| {
+        matches!(
+            name,
+            "RUSTFLAGS" | "CARGO_ENCODED_RUSTFLAGS" | "RUSTDOCFLAGS" | "CARGO_ENCODED_RUSTDOCFLAGS"
+        ) || name.starts_with("CFLAGS_")
+            || name.starts_with("CXXFLAGS_")
+    };
+    let all: Vec<(String, String)> = environment.into_iter().collect();
+
+    if !all
+        .iter()
+        .any(|(name, value)| instrumenting(name) && value.contains("sanitize"))
+    {
+        return Vec::new();
+    }
+
+    all.into_iter()
+        .map(|(name, _)| name)
+        .filter(|name| instrumenting(name))
+        .collect()
+}
+
+/// [`sanitizer_flags_in`] for the environment of this process.
+pub fn sanitizer_flags() -> Vec<String> {
+    sanitizer_flags_in(std::env::vars())
+}
+
 /// The value of a variable a program being compiled asks for (`getenv` in compile-time code):
 /// any name.
 pub fn for_program(name: &str) -> Option<String> {
@@ -772,6 +943,34 @@ mod tests {
         assert_eq!(
             output_dir_below(root, Some("out".into())),
             Some(std::path::PathBuf::from("/checkout/out"))
+        );
+    }
+
+    #[test]
+    fn only_a_sanitizer_run_loses_its_flags() {
+        let run = |flags: &str| {
+            [
+                ("RUSTFLAGS", flags),
+                ("CFLAGS_aarch64_apple_darwin", "-fsanitize=thread"),
+                ("RUSTDOCFLAGS", "-Zsanitizer=thread"),
+                ("PATH", "/bin"),
+                ("RUST_BACKTRACE", "1"),
+            ]
+            .map(|(name, value)| (name.to_string(), value.to_string()))
+        };
+
+        assert_eq!(
+            sanitizer_flags_in(run("-Zsanitizer=thread -Cdebuginfo=1")),
+            ["RUSTFLAGS", "CFLAGS_aarch64_apple_darwin", "RUSTDOCFLAGS"]
+        );
+        // Coverage flags alone are not a sanitizer, but another variable naming one still is.
+        assert_eq!(sanitizer_flags_in(run("-C instrument-coverage")).len(), 3);
+        assert!(
+            sanitizer_flags_in([(
+                "RUSTFLAGS".to_string(),
+                "-C instrument-coverage".to_string()
+            )])
+            .is_empty()
         );
     }
 
@@ -860,7 +1059,10 @@ mod tests {
         let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
 
         for script in ["install.sh", "install.ps1"] {
-            let text = std::fs::read_to_string(root.join(script)).unwrap();
+            // What a script sets for other programs needs no declaration.
+            let text = std::fs::read_to_string(root.join(script))
+                .unwrap()
+                .replace("SetEnvironmentVariable('JAI_", "");
             let mut names = BTreeSet::new();
 
             for word in text.split(|c: char| !(c.is_ascii_uppercase() || c == '_')) {
