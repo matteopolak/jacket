@@ -31,6 +31,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 #### Standard library
 
 - `Extensions/Io` does UDP: `udp_bind`, `udp_connect`, `send_to`, `receive_from`; receives report `.TRUNCATED`.
+- `set_close_handler` lets a program ask before its first window closes.
 - `Extensions/Storage` saves a program's settings and save games, natively and in web pages. (#117, @max3a3)
 - `Extensions/Http`'s client runs in web pages through `fetch`, with the same calls; a server must allow the page.
 - `Extensions/Http` reads and sets cookies with safe defaults, and `Client.cookie_jar` keeps them between requests.
@@ -463,6 +464,8 @@ Adds an iOS target, C library bindings at any version, a language specification 
 
 #### Examples
 
+- The editor example asks before discarding unsaved changes or overwriting a file changed outside.
+- `seek` no longer hangs on a named pipe; the chat client no longer quits on long lines.
 - The engine redraws shadow maps only when the light's view or what casts them changes.
 - The engine no longer reads freed memory, shares or leaks arrays when duplicating and destroying entities.
 - Adding or despawning with an `Entity` read from the engine's own tables no longer hits the wrong entity.

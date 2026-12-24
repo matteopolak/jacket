@@ -97,11 +97,19 @@ save_document_as :: (ed: *Editor, path: string) -> bool {
         return false;
     }
 
-    if !write_entire_file(full, contents(view(doc))) {
+    if full == doc.path && changed_outside(doc) {
+        ask_save_over(ed, doc);
+        return false;
+    }
+
+    text := contents(view(doc));
+
+    if !write_entire_file(full, text) {
         set_status(ed, tprint("Could not save %", path));
         return false;
     }
 
+    note_disk(doc, text);
     doc.saved_version = doc.edit.buffer.version;
     change_document_path(ed, doc, full);
     if doc.lsp_version >= 0 Lsp.send(*ed.language, "textDocument/didSave", tprint("{\"textDocument\":{\"uri\":%}}", Lsp.quote(Lsp.uri(doc.path))));
