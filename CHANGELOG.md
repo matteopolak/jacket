@@ -178,6 +178,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 
 #### Language and compiler
 
+- A sign-bit flag reads negative, and named decimal constants no longer wrap.
 - A struct whose inserted `Code` declares it again is an error, not a hang.
 - A note about a declaration underlines its name, not the whole header.
 - `inline 5;` is an error: `inline` needs a call or a procedure.
@@ -187,6 +188,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - `jaifmt --stdin` says why it refuses input, and accepts empty input.
 - A `main` private to its file is an error under `jaic -interp` too, and the error says so.
 - Nested quick lambdas and macro calls no longer double compile time with each level.
+- A float module parameter given an integer stays a float.
 - Error carets line up after wide characters.
 - `jailint` no longer offers to delete a declaration after an `#if` that holds `#scope_file`.
 - `#bake_arguments` that fixes every polymorph variable runs the `#modify` block on the values.
@@ -200,20 +202,9 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - Debuggers show the members of anonymous structs and unions, and of `using Type;`.
 - The language server no longer stops answering after an edit that leaves a file's text unchanged.
 - The editor's inline, extract, rename and `#run` replacement actions no longer change what the code does.
-- A `\d` string escape above 255 is an error instead of wrapping to another byte.
-- `x.(T, name)` rejects a misspelled cast modifier instead of truncating.
-- `using` on a number is rejected for globals and types too, not only for locals.
-- Baking the same parameter twice with `#bake_arguments` is an error.
-- A `for_expansion` without `#expand` is an error instead of silently dropping the loop body.
-- A `#through` that is not a case's last statement is an error instead of doing nothing.
-- A second `case;` in a switch is an error instead of replacing the first.
-- `return` under a deferred `push_context` is an error, as under `defer` itself.
-- A float module parameter given an integer stays a float; a procedure or type is rejected.
-- A `return` that a macro, `Code` or `#insert` brings into a `defer` is rejected.
-- An enum member that would count past a signed type's maximum is an error instead of wrapping.
-- A flag in the sign bit of a signed `enum_flags` reads as negative in constants too.
+- Now errors: string escapes above 255, misspelled cast modifiers, `using` on a number, duplicate `case;`, misplaced `#through`.
+- Also errors: parameters baked twice, `for_expansion` without `#expand`, `return` in deferred code, enum members past their type's maximum.
 - Returning named struct results in another order, or past a `defer`, gives the values written.
-- A named decimal constant no longer silently wraps into a smaller signed operand or variable.
 - `return 1, b = 2;` works when the first result has no name.
 - A `return` that writes one result twice is an error.
 - A named `return` that leaves out an unnamed result is a compile error, not a run-time trap.
@@ -296,27 +287,16 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - A linker that exits 0 without writing the program is now an error.
 - An invalid build option value names the field instead of reporting an internal error.
 - Errors about a `+Plugin` argument name the plugin and the option at fault.
-- An empty path, as in `-exe=`, is a usage error.
 - A call that two imported modules both answer says how to name one import, not to rename a procedure.
 - Errors for a rejected polymorphic overload, a keyword used as a name and a mismatch under `cast` say why.
 - An optimized profile inlines again in the workspaces a build file creates.
 
 #### Standard library
 
-- `Extensions/UI` terminal views take text from input methods.
-- Terminal selections stay on their text as output scrolls, and copy without trailing blanks.
-- An `Extensions/UI` editor moves and deletes past bytes that are not UTF-8.
+- `Extensions/UI` terminal views take input-method text, keep selections on their text and survive resizing during a drag.
+- `Extensions/UI` editors handle invalid UTF-8, tabs after accents and moves after undo; read-only ones ignore undo.
 - Closing a second `Extensions/UI` window with a popup open no longer corrupts memory.
-- Removing a focused `Extensions/UI` editor turns the input method off.
-- An `Extensions/UI` command palette opening past its first lines scrolls to the highlighted one.
-- Closing the `Extensions/UI` command palette returns the keyboard focus to where it was.
-- Enter in an `Extensions/UI` colour picker replaces text that is no colour.
-- An `Extensions/UI` tooltip goes away when the widget it names is removed.
-- Tab in an `Extensions/UI` editor fills to the next stop after accented letters and selections.
-- Moving up or down after undo in an `Extensions/UI` editor keeps the current column.
-- A minimized window no longer logs a zero-size warning for every `Extensions/UI` widget.
-- Resizing a terminal view during a mouse drag no longer crashes the program on copy.
-- A read-only `Extensions/UI` text editor is no longer changed by Ctrl+Z or Ctrl+Y.
+- `Extensions/UI` command palettes scroll to the highlighted line and give focus back; tooltips leave with their widget.
 - `Extensions/Args` reports a bad field note at your struct, not inside the library.
 - `rgb_to_hsv` no longer returns hue 360.
 - Unreadable clipboard data, such as another program's image, returns an empty string and logs.
@@ -492,8 +472,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - Renaming a `$T` polymorph variable also renames it inside `#modify`.
 - Rename is refused when an unchecked `#if` branch also writes the name.
 - VS Code: *Download Toolchain* for the installed version keeps it instead of failing on Windows.
-- A parameter of a procedure without a body is coloured as a parameter.
-- Hovering an `#intrinsic` parameter keeps its type after a completion elsewhere.
+- Parameters of procedures without a body are coloured and hovered as parameters.
 - "Extract into procedure" is not offered after `using`, where it lost names.
 - A file closed without saving can be opened again; its edits reach the program.
 - Web, Android and iOS builds are ignored by git and removed by `jacket clean`, like other builds.
@@ -510,13 +489,8 @@ Adds an iOS target, C library bindings at any version, a language specification 
 
 #### Examples
 
-- `game2d` resolves `--pack` and `--save` against the current directory.
-- The `chip8` assembler accepts a tab after the mnemonic.
-- `imageview` exports to `.PNG` and `.JPG`, and a small cache no longer blanks thumbnails.
-- `music` keeps the first lyrics line of a file with a byte order mark.
-- `traceview` paints long traces without scanning every frame once per bar.
+- Fixes in the `game2d`, `chip8`, `imageview`, `music`, `traceview`, `seek` and chat examples.
 - The editor example asks before discarding unsaved changes or overwriting a file changed outside.
-- `seek` no longer hangs on a named pipe; the chat client no longer quits on long lines.
 - The engine redraws shadow maps only when the light's view or what casts them changes.
 - The engine no longer reads freed memory, shares or leaks arrays when duplicating and destroying entities.
 - Adding or despawning with an `Entity` read from the engine's own tables no longer hits the wrong entity.
