@@ -736,8 +736,8 @@ scan_heredoc :: (lexer: *J.Lexer) -> *J.Token {
                     continue;
                 }
 
-                if c == #char "\r" && !cr && i + 1 < content.count && content[i + 1] == 10 continue;
-                if c == 10 && cr && (i == 0 || content[i - 1] != #char "\r") Basic.append(*builder, cast(u8) 13);
+                if c == #char "\r" continue;
+                if c == 10 && cr Basic.append(*builder, cast(u8) 13);
 
                 Basic.append(*builder, c);
             }

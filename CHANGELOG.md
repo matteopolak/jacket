@@ -217,6 +217,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 
 #### Standard library
 
+- `Jai_Lexer` drops stray carriage returns from here-strings, as compiling them does.
 - `Jai_Lexer` no longer loses a character after a bad `#string` header.
 - `Jai_Lexer` lexes `1.foo` and `1else` as a number followed by separate tokens.
 - `Jai_Lexer` no longer says small decimals such as `0.000000001` require `float64`.

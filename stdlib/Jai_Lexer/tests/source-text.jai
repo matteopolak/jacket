@@ -124,6 +124,10 @@ main :: () {
     assert(error.type == .ERROR && error.l0 == 1 && error.c0 == 3);
     assert(lexer.reported_error);
 
+    // A carriage return is never part of a here-string, except as half of the ending `,cr` asks for.
+    assert(tokens(*lexer, "#string END\n a\r b\r\nEND\n") == "\" a b\n\"");
+    assert(tokens(*lexer, "#string,cr END\n a\r b\r\nEND\n") == "\" a b\r\n\"");
+
     print("ok\n");
 }
 
