@@ -468,6 +468,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - `quick_sort` sorts by a string key.
 - Stripping the extension of a path that ends in `..` leaves it whole.
 - `delete_directory_tree` no longer empties what a link points to, however the link is named.
+- UI text editors no longer leave the caret inside a UTF-8 character and corrupt it.
 
 #### Bindings
 
@@ -581,6 +582,8 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - Moving the camera in an engine scene no longer makes its global illumination converge again.
 - The kvdb example no longer loses records after a failed write, an unreadable log or a damaged record size.
 - The sitegen example keeps `C#` headings and addresses with parentheses, and never reads its own output back.
+- The engine editor asks before dropping unsaved changes, saves the scene from before Play, and keeps undo history correct.
+- The editor example no longer discards later edits, overwrites files unasked or corrupts text through late language server answers.
 
 ## [0.47.0] - 2026-12-19
 

@@ -421,7 +421,7 @@ language_key :: (ed: *Editor, event: Input_Event) {
 
         if !doc return;
 
-        at := on_character(contents(*doc.edit), ed.back_cursor);
+        at := min(ed.back_cursor, doc.edit.buffer.length);
         select_range(doc, at, at);
     }
 }
@@ -455,7 +455,7 @@ format_document :: (ed: *Editor) {
 
     select_all(view(doc));
     insert_text(view(doc), formatted);
-    at := on_character(formatted, cursor);
+    at := min(cursor, doc.edit.buffer.length);
 
     select_range(doc, at, at);
     set_status(ed, "Document formatted");

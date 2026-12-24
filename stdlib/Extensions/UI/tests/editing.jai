@@ -87,6 +87,20 @@
         expect_equal(contents(*edit), "a   def");
     } @test
 
+    a_caret_moved_into_a_character_stands_at_its_start :: () {
+        edit: Text_Edit;
+
+        defer free(*edit);
+        set_contents(*edit, "aé€");
+        move_caret(*edit, 2);
+        expect_equal(edit.cursor, 1);
+        move_caret(*edit, 5, extend = true);
+        expect_equal(edit.cursor, 3);
+        expect_equal(edit.anchor, 1);
+        insert_text(*edit, "x");
+        expect_equal(contents(*edit), "ax€");
+    } @test
+
     vertical_movement_after_undo_starts_from_the_restored_column :: () {
         ui := headless(.{ width = 400, height = 200 });
         edit: Text_Edit;

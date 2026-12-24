@@ -673,23 +673,14 @@ replace_text :: (doc: *Document, text: string) {
         for view: doc.views array_add(*cursors, ifx view then view.cursor else 0);
 
         set_contents(*doc.edit, text);
-        move_caret(*doc.edit, on_character(text, cursors[0]));
+        move_caret(*doc.edit, min(cursors[0], doc.edit.buffer.length));
 
-        for view, index: doc.views if view move_caret(view, on_character(text, cursors[index + 1]));
+        for view, index: doc.views if view move_caret(view, min(cursors[index + 1], doc.edit.buffer.length));
 
     }
 
     doc.saved_version = doc.edit.buffer.version;
     sync_doc(doc);
-}
-
-// The offset of the character of `text` that byte `at` is in, or of its end.
-on_character :: (text: string, at: int) -> int {
-    at = clamp(at, 0, text.count);
-
-    while at > 0 && at < text.count && (text[at] & 0xC0) == 0x80 at -= 1;
-
-    return at;
 }
 
 // --- Questions before something is lost ---
