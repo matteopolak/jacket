@@ -305,7 +305,7 @@ arrange_children :: (ui: *UI_State, node: *Node) {
     }
 
     if node.list {
-        arrange_virtual(ui, node, space, child_clip);
+        arrange_virtual(ui, node, inner, space, child_clip);
         return;
     }
 
@@ -388,12 +388,15 @@ arrange_proportional :: (ui: *UI_State, node: *Node, inner: UI_Rect, children: [
     }
 }
 
-// Place the rows built. `space` is the rectangle of the content, already moved up by the scroll.
-arrange_virtual :: (ui: *UI_State, node: *Node, space: UI_Rect, clip: UI_Rect) {
+// Place the rows built. `space` is the rectangle of the content; a row's place in the view is worked out from `inner`
+// in 64 bits, since the offsets of a long list and the scroll are far larger than the difference between them.
+arrange_virtual :: (ui: *UI_State, node: *Node, inner: UI_Rect, space: UI_Rect, clip: UI_Rect) {
     v := node.list;
+    top := cast(float64) inner.y - node.scroll_y;
 
     for v.rows {
-        rect := UI_Rect.{ space.x, space.y + offset_of(v, peek(it.item.index)), space.w, it.node.natural.y };
+        y := cast(float) (top + offset_of(v, peek(it.item.index)));
+        rect := UI_Rect.{ space.x, y, space.w, it.node.natural.y };
         arrange(ui, it.node, rect, clip);
     }
 }
