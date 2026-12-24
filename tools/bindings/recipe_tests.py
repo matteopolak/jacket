@@ -27,6 +27,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -34,6 +35,7 @@ sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parent
 from bindings import build_generator, sdk_check
 from bindings.sources import git_lookup, version_key
 from toolkit.host import exe_name
+from toolkit.process import run_tree
 from toolkit.repo import ROOT, cargo_binary
 import tomllib
 
@@ -49,6 +51,8 @@ SHARED = (
     "crates/jacket/src/dep/",
     ".github/workflows/recipes.yml",
 )
+# The seconds one command may take, and so the building of one library.
+LIMIT = 1200
 # Where the generator is compiled when none is named.
 GENERATOR = ROOT / ".work/recipes/generator"
 # The standard library modules that import a recipe's library. Their programs are in `recipes/<name>-<module>/tests/`,
@@ -183,8 +187,9 @@ class Failed(Exception):
 
 def run(command: list, **options) -> str:
     """The output of `command`; a failure carries it."""
-    done = subprocess.run([str(part) for part in command], capture_output=True, text=True, encoding="utf-8",
-                          errors="replace", timeout=1200, **options)
+    # `run_tree` so that a command stopped for its time takes the compilers it started with it.
+    done = run_tree([str(part) for part in command], capture_output=True, text=True, encoding="utf-8",
+                    errors="replace", timeout=LIMIT, **options)
     if done.returncode:
         raise Failed(f"`{' '.join(str(part) for part in command)}` exited {done.returncode}\n{done.stdout}{done.stderr}")
     return done.stdout
@@ -317,12 +322,26 @@ def test_version(jacket: Path, environment: dict, recipe: Recipe, version: str) 
         return entry.get("sha256", "")
 
 
-def fill(jacket: Path, out: Path, *recipes: str) -> None:
-    """Builds the default version of `recipes`, or of every recipe, into `out`, the `bindings/` of an installation."""
+def fill(jacket: Path, out: Path, *recipes: str, limit: float = LIMIT) -> None:
+    """Builds the default version of `recipes`, or of every recipe, into `out`, the `bindings/` of an installation.
+
+    One `jacket dep fill` per recipe, each with its own `limit`, so the time allowed does not shrink as recipes are
+    added; its output goes straight to this process's, and a library another one needs comes from the cache.
+    """
     environment = dict(os.environ)
     if "JACKET_BINDGEN" not in environment:
         environment["JACKET_BINDGEN"] = str(build_generator.build(jacket.parent / exe_name("jaic"), GENERATOR))
-    print(run([jacket, "dep", "fill", *recipes, "--out", out.resolve()], env=environment), end="")
+    for name in recipes or names():
+        print(f"filling {name}", flush=True)
+        started = time.monotonic()
+        try:
+            done = run_tree([str(jacket), "dep", "fill", name, "--out", str(out.resolve())], env=environment,
+                            timeout=limit)
+        except subprocess.TimeoutExpired:
+            raise Failed(f"filling {name} took more than {limit:g} s") from None
+        if done.returncode:
+            raise Failed(f"filling {name} failed: `jacket dep fill {name}` exited {done.returncode}")
+        print(f"filled {name} in {time.monotonic() - started:.0f} s", flush=True)
 
 
 def test_filled(jacket: Path) -> list[str]:
