@@ -84,11 +84,13 @@ pub(super) fn run_jobs(
         return;
     }
 
+    // More workers than jobs would only wait, and a large `-j` is more than the system starts.
+    let threads = threads.clamp(1, jobs.len());
     let queue = Mutex::new(VecDeque::from(jobs));
     let (tx, rx) = mpsc::channel();
 
     std::thread::scope(|scope| {
-        for _ in 0..threads.max(1) {
+        for _ in 0..threads {
             let tx = tx.clone();
             let queue = &queue;
 

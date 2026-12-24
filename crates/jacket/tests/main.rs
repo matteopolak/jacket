@@ -114,6 +114,8 @@ mod run_installed;
 mod stopped_run_children;
 #[path = "target_catalogue.rs"]
 mod target_catalogue;
+#[path = "test_outputs.rs"]
+mod test_outputs;
 #[path = "tests_beside_code.rs"]
 mod tests_beside_code;
 #[path = "toolchain_pin.rs"]
