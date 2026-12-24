@@ -28,6 +28,16 @@ impl Parens {
 }
 
 impl Expr {
+    /// Whether two expressions are built the same way, as [`crate::parser::same_shape`] says of
+    /// statements.
+    pub fn same_shape(&self, other: &Expr) -> bool {
+        let read = crate::parser::Compare {
+            read_deferred: true,
+        };
+
+        self.struct_eq(other, &read)
+    }
+
     /// The expression was written inside parentheses.
     pub fn parenthesized(&self) -> bool {
         self.parens.is_some()

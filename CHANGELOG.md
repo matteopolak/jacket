@@ -186,6 +186,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - `a, b := ifx c then f() else g();` gives each name its own value, not the first one twice.
 - `jaifmt --stdin` says why it refuses input, and accepts empty input.
 - A `main` private to its file is an error under `jaic -interp` too, and the error says so.
+- Nested quick lambdas and macro calls no longer double compile time with each level.
 - `jailint` no longer offers to delete a declaration after an `#if` that holds `#scope_file`.
 - `#bake_arguments` that fixes every polymorph variable runs the `#modify` block on the values.
 - VS Code stops tests started from a lens, opens generated code and survives builds that print a lot.

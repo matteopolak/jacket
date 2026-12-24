@@ -79,15 +79,34 @@ impl Compiler {
         body: &ast::Expr,
         span: Span,
     ) -> ProcId {
-        if let Some(&p) = self.pr.anonymous_procs.get(&(header.id, scope)) {
+        // A lambda in a lambda's body is one procedure however often the body is checked:
+        // another one each time would double the work at every level of nesting.
+        let written = self.lambda_body_written_in(scope);
+
+        if let Some(&p) = self.pr.anonymous_procs.get(&(header.id, written)) {
             return p;
         }
 
         let name = Sym::intern("lambda");
         let p = self.new_source_proc(name, lambda_lit(header, body), scope, span);
 
-        self.pr.anonymous_procs.insert((header.id, scope), p);
+        self.pr.anonymous_procs.insert((header.id, written), p);
         p
+    }
+
+    /// The signature scope of the expression lambda whose body `scope` checks, else `scope`.
+    /// Such a body declares nothing, so every check of it sees the same names.
+    fn lambda_body_written_in(&self, scope: ScopeId) -> ScopeId {
+        let mut at = scope;
+
+        while let ScopeKind::Block = self.scope(at).kind
+            && self.scope_all_names(at).is_empty()
+            && let Some(parent) = self.scope(at).parent
+        {
+            at = parent;
+        }
+
+        self.pr.lambda_bodies.get(&at).copied().unwrap_or(scope)
     }
 
     /// A lambda expression. With an expected procedure type the lambda is
@@ -143,10 +162,40 @@ impl Compiler {
         }
 
         if let Some(ret) = ret {
+            // The instance that learnt this result type from its body is the one asked for:
+            // a second would check the body, and every lambda in it, all over again.
+            if let Some(learnt) = self.lambda_returning(proc, &bindings, ret, span)? {
+                return Ok(learnt);
+            }
+
             bindings.push((Sym::intern(LAMBDA_RETURN), Value::Type(ret), TypeId::TYPE));
         }
 
         self.instantiate(proc, bindings, span)
+    }
+
+    /// The instance of `proc` for `bindings` that inferred its result type, when that is `ret`.
+    fn lambda_returning(
+        &mut self,
+        proc: ProcId,
+        bindings: &[(Sym, Value, TypeId)],
+        ret: TypeId,
+        span: Span,
+    ) -> Result<Option<ProcId>> {
+        let key: Vec<_> = bindings
+            .iter()
+            .map(|(_, v, t)| crate::sema::instance_key_value(v, *t))
+            .collect();
+        let Some(&learnt) = self.proc(proc).instances.get(key.as_slice()) else {
+            return Ok(None);
+        };
+        let ty = self.proc_type(learnt, span)?;
+        let returns_it = matches!(
+            self.ty.types.kind(ty),
+            TypeKind::Proc(info) if info.returns.first().copied().unwrap_or(TypeId::VOID) == ret
+        );
+
+        Ok(returns_it.then_some(learnt))
     }
 
     /// The result type of a lambda procedure: the one given to the instance, the type of the
@@ -205,6 +254,10 @@ impl Compiler {
         scratch.take_context_param(scratch.b.param(0));
         let module = self.scope(scope).module;
         let body_scope = self.new_scope(ScopeKind::Proc, Some(scope), module, None);
+
+        if !block {
+            self.pr.lambda_bodies.insert(body_scope, scope);
+        }
 
         for param in params {
             let Some(name) = param.name else {

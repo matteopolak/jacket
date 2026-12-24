@@ -883,6 +883,10 @@ pub struct Compiler {
     code_insert_depth: u32,
     /// The `Code` values whose `.type` is being checked, to find one that needs its own.
     codes_being_typed: HashSet<value::CodeId>,
+    /// The type of a call held by Code, by where it is written and the scope it is checked in.
+    /// `-> code.type` asks for it and `#insert code` checks the call again, so asking afresh
+    /// each time would double the work at every level of nested macro calls.
+    code_call_types: HashMap<(Span, ScopeId), (Arc<ast::CodeBody>, TypeId)>,
     /// The part of a unit's key that the options fix for the whole compile, written once.
     unit_key_target: std::sync::OnceLock<String>,
     /// The units `fill_unit_cache` could not store, each with why.
@@ -966,6 +970,7 @@ impl Compiler {
             initializers_deferred: Vec::new(),
             code_insert_depth: 0,
             codes_being_typed: HashSet::default(),
+            code_call_types: HashMap::default(),
             unit_key_target: std::sync::OnceLock::new(),
             unit_gaps: Vec::new(),
             ct: CompileTime::new(layout),

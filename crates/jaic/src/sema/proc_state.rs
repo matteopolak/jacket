@@ -109,6 +109,9 @@ pub struct ProcState {
     pub exports: Vec<ProcId>,
     /// Procedure literals and anonymous types, per (AST node, scope).
     pub anonymous_procs: HashMap<(ast::AstId, ScopeId), ProcId>,
+    /// The scopes an expression lambda's body is checked in (to learn its type, then to lower
+    /// it), with the instance's signature scope they stand for.
+    pub lambda_bodies: HashMap<ScopeId, ScopeId>,
     /// User-written calls being emitted, innermost last: `#caller_code` evaluates to the
     /// innermost one. Only calls to procedures that use `#caller_code` are recorded.
     pub calls_in_flight: Vec<(Arc<ast::Expr>, ScopeId)>,
