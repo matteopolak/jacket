@@ -238,3 +238,19 @@ assert(
 console.log(
   'PASS: real WebAssembly language server (expansions, inlay hints, code actions, format strings, import links)',
 );
+
+// The interpreter's calls use the JavaScript stack: recursion deeper than it allows either is
+// reported by the compiler or leaves the instance unusable, which the error has to say.
+const deep = await createEngine(await readFile(path));
+try {
+  const result = deep.play(
+    {
+      'main.jai':
+        'deep :: (n: int) -> int { if n == 0 return 0; return deep(n - 1) + 1; } main :: () { deep(100000); }',
+    },
+    'main.jai',
+  );
+  assert.match(result.diagnostics[0]?.message ?? '', /stack overflow/);
+} catch (error) {
+  assert.equal((error as { compilerCrashed?: boolean }).compilerCrashed, true, String(error));
+}
