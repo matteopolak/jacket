@@ -22,6 +22,8 @@ GENERATOR_DEFAULT_SYSTEM_INCLUDE_PATH :: "<default system include paths>";
 // them. `source_files` lists the headers. Options without source files produce output with no declarations,
 // which is not an error. `normalize_options` fills in the defaults that depend on the target, such as the
 // system include directories.
+//
+// A C function or function pointer declared with empty parentheses, as `int f();` is, is bound as taking no parameters.
 // Sources: [@gabrielmfern/forbear, build.jai:342], [@orangelightning219/jai-modules, assimp/generate.jai:31], [@lainlayer/xchatger, first.jai:26]
 Generate_Bindings_Options :: struct #type_info_none {
     os := TARGET_OS;

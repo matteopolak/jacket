@@ -987,7 +987,8 @@ gm_build_function_type :: (cur: CXCursor, native: CXType, function: *Function, a
         Generator_Session.append_owned(session, *result.arguments, argument);
     }
 
-    if clang_isFunctionTypeVariadic(native) != 0 result.flags |= .VARIADIC;
+    // libclang calls `f()` variadic.
+    if native.kind != .FunctionNoProto && clang_isFunctionTypeVariadic(native) != 0 result.flags |= .VARIADIC;
     if accurate && gm_is_inline(cur) result.flags |= .INLINE;
 
     if accurate {
