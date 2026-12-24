@@ -293,6 +293,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - A linker that exits 0 without writing the program is now an error.
 - An invalid build option value names the field instead of reporting an internal error.
 - Errors about a `+Plugin` argument name the plugin and the option at fault.
+- An empty path, as in `-exe=`, is a usage error.
 - A call that two imported modules both answer says how to name one import, not to rename a procedure.
 - Errors for a rejected polymorphic overload, a keyword used as a name and a mismatch under `cast` say why.
 - An optimized profile inlines again in the workspaces a build file creates.
