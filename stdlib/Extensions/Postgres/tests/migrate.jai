@@ -171,6 +171,41 @@ test_migrate :: (port: u16) {
     assert(notices.count == 0, "the migrations sent notices: %", notices);
 
     test_in_caller_transaction(db);
+    reset(db);
+    test_search_path(db);
+}
+
+// A migration may change `search_path` (a pg_dump script empties it). The run still records it in
+// the same table, and the next migration and the caller get the path the connection had.
+test_search_path :: (db: *Pg.Connection) {
+    migration :: (version: s64, name: string, sql: string, transaction := true) -> Pg.Migration {
+        return .{ version = version, name = name, sql = sql, sha256 = name, transaction = transaction };
+    }
+
+    migrations := Pg.Migration.[
+        migration(1, "0001_dump", "select pg_catalog.set_config('search_path', '', false); create table public.mig_teams(id int)"),
+        migration(2, "0002_elsewhere", "create schema mig_app; set search_path = mig_app"),
+        migration(3, "0003_after", "alter table mig_teams add column name text"),
+        migration(4, "0004_alone", "set search_path = mig_app", false),
+        migration(5, "0005_after", "create table mig_partial(id int)"),
+    ];
+
+    applied, error := Pg.migrate(db, migrations);
+
+    assert(error.kind == .NONE && applied == 5, "% %", applied, Pg.error_text(error));
+    applied, error = Pg.migrate(db, migrations);
+    assert(error.kind == .NONE && applied == 0, "% %", applied, Pg.error_text(error));
+
+    result:, error = Pg.query_dynamic(db, "select to_regclass('public.mig_partial') is not null, (select count(*) from public.jacket_migrations)");
+
+    assert(error.kind == .NONE, "%", Pg.error_text(error));
+    public_table, _ := Pg.get(*result, 0, 0, bool);
+    rows, _ := Pg.get(*result, 0, 1, s64);
+
+    assert(public_table && rows == 5, "% %", public_table, rows);
+    Pg.free(*result);
+    error = Pg.execute_script(db, "drop schema mig_app");
+    assert(error.kind == .NONE, "%", Pg.error_text(error));
 }
 
 // Each migration begins and ends a transaction, which would end the caller's: a failing one would

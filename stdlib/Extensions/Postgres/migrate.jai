@@ -151,13 +151,19 @@ migrate_reporting :: (c: *Connection, migrations: [] Migration, failure: *Migrat
     refusal := check_status(status, options);
     if refusal.kind != .NONE return 0, refusal;
 
+    // A migration may set `search_path` (a pg_dump script empties it); each one starts, and the
+    // run ends, with the connection's own.
+    path:, error = search_path(c);
+
+    if error.kind != .NONE return 0, error;
+
     applied := 0;
 
     for migration: migrations {
         state := status[it_index].state;
         if state != .PENDING && state != .OUT_OF_ORDER continue;
 
-        error = apply_migration(c, migration, it_index, failure);
+        error = apply_migration(c, migration, it_index, path, failure);
         if error.kind != .NONE return applied, error;
 
         applied += 1;
@@ -339,7 +345,28 @@ check_status :: (status: [] Migration_Status, options: Migrate_Options) -> Pg_Er
     return .{};
 }
 
-apply_migration :: (c: *Connection, migration: Migration, index: s64, failure: *Migration_Failure) -> Pg_Error {
+// The connection's `search_path`, in temporary storage.
+search_path :: (c: *Connection) -> string, Pg_Error {
+    result, error := query_dynamic(c, "select current_setting('search_path')");
+
+    if error.kind != .NONE return "", error;
+
+    defer free(*result);
+
+    path, _ := get(*result, 0, 0, string);
+
+    return copy_temporary_string(path), .{};
+}
+
+set_search_path :: (c: *Connection, path: string) -> Pg_Error {
+    result, error := query_dynamic(c, "select set_config('search_path', $1, false)", path);
+
+    free(*result);
+
+    return error;
+}
+
+apply_migration :: (c: *Connection, migration: Migration, index: s64, path: string, failure: *Migration_Failure) -> Pg_Error {
     started := current_time_monotonic();
 
     if migration.transaction {
@@ -347,6 +374,7 @@ apply_migration :: (c: *Connection, migration: Migration, index: s64, failure: *
         if error.kind != .NONE return error;
 
         error = execute_script(c, migration.sql);
+        if error.kind == .NONE error = set_search_path(c, path);
         if error.kind == .NONE error = record_migration(c, migration, started);
         if error.kind == .NONE error = execute_script(c, "commit");
 
@@ -375,9 +403,13 @@ apply_migration :: (c: *Connection, migration: Migration, index: s64, failure: *
 
         if error.kind != .NONE {
             failure.* = migration_failure(migration.name, index, migration.sql, it, error);
+            set_search_path(c, path); // the statement's own error is the one to report
             return failed_migration(migration, error);
         }
     }
+
+    error := set_search_path(c, path);
+    if error.kind != .NONE return error;
 
     return record_migration(c, migration, started);
 }
