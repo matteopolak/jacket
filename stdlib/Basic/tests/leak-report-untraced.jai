@@ -31,7 +31,8 @@ main :: () {
     memset(traced, 0, 16);
     report := D.make_leak_report(options);
 
-    B.assert(!S.contains(report_text(report), "No leak has a stack trace"));
+    // A release build records no traces, so there the line is expected.
+    B.assert(S.contains(report_text(report), "No leak has a stack trace") == !context.stack_trace);
     D.deinit(*report);
     D.free(traced);
 
