@@ -1050,6 +1050,44 @@ fn a_linker_that_writes_no_output_is_an_error() {
     );
 }
 
+/// A `+Name` that cannot be used says which argument is wrong.
+#[test]
+fn plugin_argument_errors_name_the_argument() {
+    let dir = TempDir::new("native-plugin-arguments");
+
+    std::fs::create_dir(dir.join("modules")).unwrap();
+    std::fs::write(
+        dir.join("modules/Quiet.jai"),
+        "#import \"Compiler\";\n#import \"Basic\";\n\
+         get_plugin :: () -> *Metaprogram_Plugin { return New(Metaprogram_Plugin); }\n",
+    )
+    .unwrap();
+    std::fs::write(dir.join("m.jai"), "main :: () {}\n").unwrap();
+
+    for (arguments, message) in [
+        (
+            &["+Basic"][..],
+            "`+Basic`: module `Basic` is not a plugin, as it has no `get_plugin`",
+        ),
+        (
+            &["+Quiet", "bogus"],
+            "`+Quiet` takes no options, but `bogus` follows it",
+        ),
+    ] {
+        let build = jaic!()
+            .arg("m.jai")
+            .args(["-import_dir", "modules"])
+            .args(arguments)
+            .current_dir(dir.path())
+            .output()
+            .unwrap();
+        let stderr = String::from_utf8_lossy(&build.stderr);
+
+        assert!(!build.status.success(), "{stderr}");
+        assert!(stderr.contains(message), "{stderr}");
+    }
+}
+
 /// An output that is a link is written through, as the linker itself would, and one that is a
 /// device or a pipe is written to and left as it is.
 #[cfg(unix)]
