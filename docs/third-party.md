@@ -38,6 +38,7 @@ Each recipe in `tools/bindings/recipes/` builds a library from its upstream sour
 | `enet` | lsalzman/enet | MIT |
 | `evdev` | libevdev/libevdev (declarations alone) | MIT |
 | `freetype` | freetype/freetype | FreeType License (or GPL-2.0, used under the FreeType License) |
+| `gl` | KhronosGroup/OpenGL-Registry, with KhronosGroup/EGL-Registry and NVIDIA/libglvnd (declarations alone) | MIT |
 | `glfw` | glfw/glfw | zlib |
 | `harfbuzz` | harfbuzz/harfbuzz | Old MIT |
 | `imgui` | ocornut/imgui | MIT |

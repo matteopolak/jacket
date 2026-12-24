@@ -716,7 +716,8 @@ impl Recipe {
         let has_library =
             compiles || build.prebuilt.is_some() || !bindings.system_library.is_empty();
 
-        if bindings.library.is_empty() == has_library {
+        // A system the recipe does not build for may have no library named.
+        if bindings.library.is_empty() == has_library && self.builds_for(system).is_ok() {
             return Err(
                 "`bindings.library` names what is compiled or published or the `system-library`, \
                  and a recipe with none of them binds types only and names none"

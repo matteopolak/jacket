@@ -65,6 +65,18 @@ fn a_recipe_that_compiles_binds_no_system_library() {
     assert!(error.contains("compiles nothing"), "{error}");
 }
 
+#[test]
+fn each_system_of_a_recipe_names_its_library() {
+    let own = SYSTEM.replace("system-library = \"SmallKit\"\n", "")
+        + "[bindings.macos]\nsystem-library = \"SmallKit\"\n";
+    let error = Recipe::parse("small", &own, SYSTEM_HEADERS).err().unwrap();
+
+    assert!(error.contains("on ios: `bindings.library`"), "{error}");
+    let mac_only = own.replace("[\"macos\", \"ios\"]", "[\"macos\"]");
+
+    Recipe::parse("small", &mac_only, SYSTEM_HEADERS).unwrap();
+}
+
 /// A system library's declarations are written on any machine, from the recipe's own headers.
 #[test]
 #[ignore = "needs a compiled jaibindgen in JACKET_TEST_BINDGEN"]

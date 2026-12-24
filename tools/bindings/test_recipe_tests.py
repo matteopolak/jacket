@@ -144,6 +144,10 @@ class Targets(unittest.TestCase):
     def test_only_a_library_of_the_system_is_checked_for_targets_that_are_not_this_machine(self):
         self.assertEqual(tests.load("metal").targets, [*tests.TARGETS["macos"], *tests.TARGETS["ios"]])
         self.assertEqual(tests.load("lz4").targets, [])
+        # Each system names the library in a table of its own.
+        self.assertTrue(tests.load("gl").of_system)
+        # RenderDoc's header has no library: the program asks the running RenderDoc.
+        self.assertFalse(tests.load("renderdoc").of_system)
 
 
 class Licences(unittest.TestCase):

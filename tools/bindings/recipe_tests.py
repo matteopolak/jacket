@@ -62,7 +62,7 @@ GENERATOR = ROOT / ".work/recipes/generator"
 # a test root of its own, which tools/ci/stdlib_coverage.sh also runs.
 IMPORTERS = {"metal": ("stdlib/Metal/",), "sdl3": ("stdlib/Extensions/Audio/",)}
 # The recipes whose headers do not name the release, so their test program cannot print it.
-UNVERSIONED = {"cgltf", "evdev", "ktx", "mbedtls", "metal", "mojoshader", "ogg", "pl_mpeg", "recast", "renderdoc",
+UNVERSIONED = {"cgltf", "evdev", "gl", "ktx", "mbedtls", "metal", "mojoshader", "ogg", "pl_mpeg", "recast", "renderdoc",
                "sokol", "spirv-cross", "spirv-reflect", "stb", "stb_image", "stb_image_resize", "stb_image_write",
                "stb_vorbis", "tracy", "vma", "x11"}
 # The recipes whose headers name the release without its patch number.
@@ -108,12 +108,18 @@ class Recipe:
         return self.of_system or system in self.systems
 
 
+def names_system_library(bindings: dict) -> bool:
+    """Whether `[bindings]`, or its table for one of the systems, names a library of the system."""
+    tables = [bindings, *(value for value in bindings.values() if isinstance(value, dict))]
+    return any("system-library" in table for table in tables)
+
+
 def load(name: str) -> Recipe:
     data = tomllib.loads((RECIPES / f"{name}.toml").read_text(encoding="utf-8"))
     source = data["source"]
     versions = sorted(data.get("versions", {}), key=version_key)
     return Recipe(name, source["repository"], source.get("tag", ""), source.get("separator", ""), versions,
-                  data.get("systems", SYSTEMS), "system-library" in data["bindings"],
+                  data.get("systems", SYSTEMS), names_system_library(data["bindings"]),
                   tuple(source.get("license", ())), "prebuilt" in data.get("build", {}))
 
 

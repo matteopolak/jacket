@@ -59,6 +59,14 @@ pub(super) const SHIPPED: &[Shipped] = &[
         &[],
     ),
     (
+        "gl",
+        include_str!("../../../../tools/bindings/recipes/gl.toml"),
+        &[(
+            "system.h",
+            include_str!("../../../../tools/bindings/recipes/gl/system.h"),
+        )],
+    ),
+    (
         "glfw",
         include_str!("../../../../tools/bindings/recipes/glfw.toml"),
         &[(
