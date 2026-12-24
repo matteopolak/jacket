@@ -944,14 +944,11 @@ fn every_target_is_cross_built_from_this_host() {
     }
 
     // What direct refuses goes to LLVM on every host too (these two build for the host only, and
-    // `-sanitize` not for Windows).
-    let sanitize: &[&str] = &["-sanitize", "address"];
-
-    for flags in [sanitize, &["-coverage"]]
-        .into_iter()
-        .skip(usize::from(cfg!(windows)))
-    {
-        assert_fell_back(&backend_of(&dir, &source, flags), "sanitizers and coverage");
+    // neither for Windows).
+    if !cfg!(windows) {
+        for flags in [&["-sanitize", "address"][..], &["-coverage"][..]] {
+            assert_fell_back(&backend_of(&dir, &source, flags), "sanitizers and coverage");
+        }
     }
 }
 
