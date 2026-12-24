@@ -1,0 +1,374 @@
+//! The two streams of a session: the editor's and `lldb-dap`'s, read into one queue.
+use std::collections::VecDeque;
+use std::io::{self, BufReader, Read, Write};
+use std::path::PathBuf;
+use std::sync::mpsc::{self, Receiver, Sender};
+
+use jaic::fxhash::HashMap;
+use jaic::ir::DebugType;
+use serde_json::{Value, json};
+
+use super::session::{Lldb, Reply, Session};
+use crate::wire::{read_message, write_message};
+
+/// A program built for a session.
+pub struct Built {
+    pub program: PathBuf,
+    /// The types of the program, to show its values with.
+    pub types: HashMap<u32, DebugType>,
+}
+
+/// Who sent a message; `None` is the end of their stream.
+enum Incoming {
+    Editor(Option<Value>),
+    Lldb(Option<Value>),
+}
+
+/// The streams of a session.
+struct Wire {
+    incoming: Receiver<Incoming>,
+    /// What arrived while a response of `lldb-dap` was awaited.
+    waiting: VecDeque<Incoming>,
+    to_lldb: Box<dyn Write>,
+    seq: i64,
+}
+
+impl Wire {
+    /// Sends `lldb-dap` a request and returns its number.
+    fn send(&mut self, command: &str, arguments: &Value) -> io::Result<i64> {
+        self.seq += 1;
+        write_message(
+            &mut self.to_lldb,
+            &json!({"seq": self.seq, "type": "request", "command": command, "arguments": arguments}),
+        )?;
+
+        Ok(self.seq)
+    }
+
+    fn next(&mut self) -> Option<Incoming> {
+        self.waiting
+            .pop_front()
+            .or_else(|| self.incoming.recv().ok())
+    }
+}
+
+/// The body of a response, or its message.
+fn outcome(response: &Value) -> Result<Value, String> {
+    if response["success"] == true {
+        return Ok(response["body"].clone());
+    }
+
+    Err(response["body"]["error"]["format"]
+        .as_str()
+        .or_else(|| response["message"].as_str())
+        .unwrap_or("lldb-dap refused the request")
+        .to_string())
+}
+
+impl Lldb for Wire {
+    fn call(&mut self, command: &str, arguments: &Value) -> Result<Value, String> {
+        let gone = || "lldb-dap has ended".to_string();
+        let seq = self.send(command, arguments).map_err(|_| gone())?;
+
+        loop {
+            match self.incoming.recv().map_err(|_| gone())? {
+                Incoming::Lldb(Some(message))
+                    if message["type"] == "response" && message["request_seq"] == seq =>
+                {
+                    return outcome(&message);
+                }
+                Incoming::Lldb(None) => {
+                    self.waiting.push_back(Incoming::Lldb(None));
+                    return Err(gone());
+                }
+                other => self.waiting.push_back(other),
+            }
+        }
+    }
+}
+
+struct Server<'a, W: Write> {
+    session: Session<Wire>,
+    editor: W,
+    seq: i64,
+    /// The editor's request behind each one forwarded to `lldb-dap`.
+    forwarded: HashMap<i64, (i64, String)>,
+    build: &'a mut dyn FnMut(&Value) -> Result<Built, String>,
+}
+
+impl<W: Write> Server<'_, W> {
+    fn send_editor(&mut self, mut message: Value) -> io::Result<()> {
+        self.seq += 1;
+        message["seq"] = self.seq.into();
+        write_message(&mut self.editor, &message)
+    }
+
+    fn respond(
+        &mut self,
+        request: i64,
+        command: &str,
+        result: Result<Value, String>,
+    ) -> io::Result<()> {
+        let mut response = json!({
+            "type": "response",
+            "request_seq": request,
+            "command": command,
+            "success": result.is_ok(),
+        });
+
+        match result {
+            Ok(body) => response["body"] = body,
+            // Editors show `body.error.format` to the user.
+            Err(message) => {
+                response["body"] = json!({"error": {"id": 1, "format": message, "showUser": true}});
+                response["message"] = message.into();
+            }
+        }
+
+        self.send_editor(response)
+    }
+
+    fn request(&mut self, message: &Value) -> io::Result<()> {
+        let request = message["seq"].as_i64().unwrap_or(0);
+        let command = message["command"].as_str().unwrap_or_default().to_string();
+        let mut arguments = message["arguments"].clone();
+
+        if command == "launch" {
+            match (self.build)(&arguments) {
+                Ok(built) => {
+                    self.session.set_types(built.types);
+                    arguments["program"] = built.program.to_string_lossy().into_owned().into();
+                }
+                Err(e) => return self.respond(request, &command, Err(e)),
+            }
+        }
+
+        match self.session.handle(&command, &arguments) {
+            Reply::Here(result) => self.respond(request, &command, result),
+            Reply::Forward => match self.session.lldb().send(&command, &arguments) {
+                Ok(seq) => {
+                    self.forwarded.insert(seq, (request, command));
+                    Ok(())
+                }
+                Err(e) => self.respond(request, &command, Err(format!("lldb-dap has ended: {e}"))),
+            },
+        }
+    }
+
+    fn relay(&mut self, mut message: Value) -> io::Result<()> {
+        if message["type"] != "response" {
+            return self.send_editor(message);
+        }
+
+        let Some((request, command)) = message["request_seq"]
+            .as_i64()
+            .and_then(|seq| self.forwarded.remove(&seq))
+        else {
+            return Ok(());
+        };
+
+        message["request_seq"] = request.into();
+
+        // What `lldb-dap` can do with its own values is not on offer for the values shown here.
+        if command == "initialize" && message["success"] == true {
+            if message["body"]["supportsReadMemoryRequest"] != true {
+                return self.respond(
+                    request,
+                    &command,
+                    Err("this lldb-dap cannot read memory: install a newer lldb".into()),
+                );
+            }
+
+            for absent in [
+                "supportsSetVariable",
+                "supportsCompletionsRequest",
+                "supportsDataBreakpoints",
+                "supportsValueFormattingOptions",
+            ] {
+                message["body"][absent] = false.into();
+            }
+
+            message["body"]["supportsEvaluateForHovers"] = true.into();
+        }
+
+        self.send_editor(message)
+    }
+
+    fn serve(&mut self) -> io::Result<()> {
+        while let Some(incoming) = self.session.lldb().next() {
+            match incoming {
+                Incoming::Editor(Some(message)) if message["type"] == "request" => {
+                    self.request(&message)?;
+                }
+                Incoming::Editor(Some(_)) => {}
+                Incoming::Lldb(Some(message)) => self.relay(message)?,
+                Incoming::Editor(None) | Incoming::Lldb(None) => break,
+            }
+        }
+
+        Ok(())
+    }
+}
+
+fn pump(
+    reader: impl Read + Send + 'static,
+    to: Sender<Incoming>,
+    from: fn(Option<Value>) -> Incoming,
+) {
+    std::thread::spawn(move || {
+        let mut reader = BufReader::new(reader);
+
+        loop {
+            // A stream that stops making sense is over, as one that ends is.
+            let message = read_message(&mut reader).ok().flatten();
+            let ended = message.is_none();
+
+            if to.send(from(message)).is_err() || ended {
+                break;
+            }
+        }
+    });
+}
+
+/// Serves one session between an editor (`input`, `output`) and a started `lldb-dap`
+/// (`from_lldb`, `to_lldb`) until either stream ends. `build` is asked for the program when the
+/// editor launches, with the arguments of its request.
+///
+/// # Errors
+/// The editor's stream cannot be written.
+pub fn serve(
+    input: impl Read + Send + 'static,
+    output: impl Write,
+    from_lldb: impl Read + Send + 'static,
+    to_lldb: impl Write + 'static,
+    build: &mut dyn FnMut(&Value) -> Result<Built, String>,
+) -> io::Result<()> {
+    let (sender, incoming) = mpsc::channel();
+
+    pump(input, sender.clone(), Incoming::Editor);
+    pump(from_lldb, sender, Incoming::Lldb);
+
+    let wire = Wire {
+        incoming,
+        waiting: VecDeque::new(),
+        to_lldb: Box::new(to_lldb),
+        seq: 0,
+    };
+
+    Server {
+        session: Session::new(wire, HashMap::default()),
+        editor: output,
+        seq: 0,
+        forwarded: HashMap::default(),
+        build,
+    }
+    .serve()
+}
+
+#[cfg(test)]
+mod tests {
+    use std::io::{PipeReader, PipeWriter};
+
+    use super::*;
+
+    /// An `lldb-dap` that answers `initialize`, holds the answer to `launch` until
+    /// `configurationDone` as the real one may, and then reports a stop.
+    fn script(requests: PipeReader, mut out: PipeWriter) {
+        let mut requests = BufReader::new(requests);
+        let mut launch = 0;
+
+        while let Some(request) = read_message(&mut requests).ok().flatten() {
+            let mut answer = |seq: i64, body: Value| {
+                write_message(
+                    &mut out,
+                    &json!({"type": "response", "request_seq": seq, "success": true, "body": body}),
+                )
+                .unwrap();
+            };
+            let seq = request["seq"].as_i64().unwrap();
+
+            match request["command"].as_str().unwrap() {
+                "initialize" => answer(
+                    seq,
+                    json!({"supportsReadMemoryRequest": true, "supportsSetVariable": true}),
+                ),
+                "launch" => {
+                    assert_eq!(request["arguments"]["program"], "/built/program");
+                    launch = seq;
+                }
+                "configurationDone" => {
+                    answer(seq, json!({}));
+                    answer(launch, json!({}));
+                    write_message(
+                        &mut out,
+                        &json!({"type": "event", "event": "stopped", "body": {"threadId": 1}}),
+                    )
+                    .unwrap();
+                }
+                other => panic!("unexpected {other}"),
+            }
+        }
+    }
+
+    #[test]
+    fn requests_are_relayed_under_the_editors_numbers_and_launch_builds_first() {
+        let (input, mut editor) = std::io::pipe().unwrap();
+        let (mut from_server, output) = std::io::pipe().unwrap();
+        let (to_lldb_reader, to_lldb) = std::io::pipe().unwrap();
+        let (from_lldb, from_lldb_writer) = std::io::pipe().unwrap();
+        let lldb = std::thread::spawn(move || script(to_lldb_reader, from_lldb_writer));
+        let server = std::thread::spawn(move || {
+            let mut build = |arguments: &Value| {
+                assert_eq!(arguments["release"], true);
+
+                Ok(Built {
+                    program: "/built/program".into(),
+                    types: HashMap::default(),
+                })
+            };
+
+            serve(input, output, from_lldb, to_lldb, &mut build).unwrap();
+        });
+        let mut from_server = BufReader::new(&mut from_server);
+        let mut request = |seq: i64, command: &str, arguments: Value| {
+            write_message(
+                &mut editor,
+                &json!({"seq": seq, "type": "request", "command": command, "arguments": arguments}),
+            )
+            .unwrap();
+        };
+        let mut next = || read_message(&mut from_server).unwrap().unwrap();
+
+        request(10, "initialize", json!({}));
+
+        let initialized = next();
+
+        assert_eq!(initialized["request_seq"], 10);
+        assert_eq!(initialized["body"]["supportsSetVariable"], false);
+
+        request(11, "launch", json!({"release": true}));
+        request(12, "configurationDone", json!({}));
+
+        assert_eq!(next()["request_seq"], 12);
+        assert_eq!(next()["request_seq"], 11);
+        assert_eq!(next()["event"], "stopped");
+
+        // A reference nothing gave out is refused here, without asking lldb-dap.
+        request(13, "variables", json!({"variablesReference": 9}));
+
+        let refused = next();
+
+        assert_eq!(refused["success"], false);
+        assert!(
+            refused["body"]["error"]["format"]
+                .as_str()
+                .unwrap()
+                .contains("is gone"),
+            "{refused}"
+        );
+
+        drop(editor);
+        server.join().unwrap();
+        lldb.join().unwrap();
+    }
+}
