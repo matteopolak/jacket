@@ -18,6 +18,30 @@
         return Files.file_name(path) == "DejaVuSans.ttf";
     }
 
+    // Ours: a table said to be longer than its file is refused before memory is taken for it.
+    a_table_longer_than_the_file_takes_no_memory :: () {
+        folder, failure := Files.make_temp_dir("jai-fonts-long-");
+
+        require(!Files.failed(failure));
+
+        defer Files.remove_temp_dir(*folder);
+
+        bytes := u8.[
+            0, 1, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, // a TrueType font with one table:
+            0x6E, 0x61, 0x6D, 0x65, 0, 0, 0, 0, 0, 0, 0, 28, 0xFF, 0xFF, 0xFF, 0xF0, // `name`, four gigabytes
+            0, 0, 0, 0, 0, 0, 0, 0,
+        ];
+        path := Files.join(folder.path, "long.ttf");
+
+        expect(write_entire_file(path, bytes.data, bytes.count));
+        context.temporary_storage.high_water_mark = 0;
+
+        _, ok := font_info(path);
+
+        expect(!ok);
+        expect(context.temporary_storage.high_water_mark < 1_000_000);
+    } @test
+
     a_weight_names_the_heavier_face_of_a_role :: () {
         expect(weighted(.SANS, .REGULAR) == Font_Id.SANS);
         expect(weighted(.SANS, .SEMIBOLD) == Font_Id.SANS_SEMIBOLD);
