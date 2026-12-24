@@ -52,6 +52,8 @@ pub static REDECLARATION_ENTRIES: Counter = Counter::new();
 pub static VARIANT_PROBES: Counter = Counter::new();
 /// Tokens and directives looked at to tell whether a block holds an `#insert`.
 pub static INSERT_PROBES: Counter = Counter::new();
+/// Tokens a lint looked through for the uses of a name.
+pub static NAME_PROBES: Counter = Counter::new();
 /// Times the standard library's index was asked for to suggest an import.
 pub static STDLIB_INDEX_READS: Counter = Counter::new();
 

@@ -43,6 +43,11 @@ path = "tests/main.rs"
 name = "lint_each"
 path = "tests/lint_each.rs"
 
+# Reads process-wide work counters, so no other test may share its process.
+[[test]]
+name = "name_scan_scaling"
+path = "tests/name_scan_scaling.rs"
+
 # Installs a counting allocator for the whole process, so no other test may share its binary.
 [[test]]
 name = "lifetime_allocations"
