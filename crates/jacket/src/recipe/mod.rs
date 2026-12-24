@@ -168,6 +168,11 @@ const SHIPPED: &[Shipped] = &[
         ],
     ),
     (
+        "spirv-cross",
+        include_str!("../../../../tools/bindings/recipes/spirv-cross.toml"),
+        &[],
+    ),
+    (
         "spirv-reflect",
         include_str!("../../../../tools/bindings/recipes/spirv-reflect.toml"),
         &[],
