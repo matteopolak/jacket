@@ -4,7 +4,7 @@
 // passes a vector in. A C++ function that takes or returns one, or a record holding one, is therefore called through a
 // wrapper in the unit of `generate_inline_definitions`, which takes pointers. The same wrapper stands in for a virtual
 // method whose table slot cannot be typed, and takes a template instance by value: an instance C++ has not needed yet
-// has no layout for the compiler to classify.
+// has no layout for the compiler to classify. A constructor or destructor the headers define goes through one too.
 #scope_module
 #import "Basic";
 
@@ -87,12 +87,27 @@ gm_signature_holds_instance :: (type: *Function_Type) -> bool {
     return false;
 }
 
+// Whether `function` is a constructor or destructor the headers define. A compiler need not write a symbol for one,
+// never writes one for a function forced inline, and neither has an address to ask for it with.
+gm_is_header_lifetime_function :: (function: *Function) -> bool {
+    options := gp_current_options();
+    if !options || !options.inline_definitions_name return false;
+    if !(function.type.type_of_function.flags & .INLINE) || function.flags & .PURE_VIRTUAL return false;
+
+    cursor := gm_declaration_cursor(cast(*Declaration) function);
+    if clang_Cursor_isNull(cursor) != 0 || (cursor.kind != .Constructor && cursor.kind != .Destructor) return false;
+
+    return !gm_has_no_definition_to_keep(function);
+}
+
 // Whether `function` can only, or best, be called through a wrapper that takes pointers.
 gm_needs_value_wrapper :: (function: *Function) -> bool {
     if !function || !function.type || !function.type.type_of_function return false;
 
     type := function.type.type_of_function;
-    if type.flags & (.OBJC_METHOD | .OBJC_CLASS_METHOD | .DESTRUCTOR) return false;
+    if type.flags & (.OBJC_METHOD | .OBJC_CLASS_METHOD) return false;
+    if gm_is_header_lifetime_function(function) && !gm_value_wrapper_refusal(function) return true;
+    if type.flags & .DESTRUCTOR return false;
     if gm_signature_holds_vector(type) return true;
     // Without a wrapper an instance is passed as the plain record its fields make, which is right for a trivial one.
     if gm_signature_holds_instance(type) && !gm_value_wrapper_refusal(function) return true;

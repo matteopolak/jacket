@@ -709,6 +709,8 @@ binding_inline_collect :: (declaration: *Declaration, raw_data: *void) -> bool {
 
     if gm_needs_value_wrapper(function) && !(function.decl_flags & (.PRIVATE | .PROTECTED)) && !gm_value_wrapper_refusal(function) {
         if !array_find(collection.wrapped, function) array_add(*collection.wrapped, function);
+        // The wrapper of a constructor or destructor is its one use.
+        if gm_is_header_lifetime_function(function) return true;
     }
 
     if !(function.type.type_of_function.flags & .INLINE) || function.flags & (.VIRTUAL | .PURE_VIRTUAL) || gm_has_no_definition_to_keep(function) return true;
@@ -772,7 +774,8 @@ binding_value_wrapper_definition :: (builder: *String_Builder, function: *Functi
     count := clang_getNumArgTypes(native);
     constructor := cursor.kind == .Constructor;
     method := cursor.kind == .CXXMethod || cursor.kind == .ConversionFunction;
-    object := constructor || (method && clang_CXXMethod_isStatic(cursor) == 0);
+    destructor := cursor.kind == .Destructor;
+    object := constructor || destructor || (method && clang_CXXMethod_isStatic(cursor) == 0);
     result := clang_getResultType(native);
     canonical_result := clang_getCanonicalType(result).kind;
     nothing := constructor || canonical_result == .Void;
@@ -832,6 +835,10 @@ binding_value_wrapper_definition :: (builder: *String_Builder, function: *Functi
     if constructor {
         append(builder, "::new (Jai_Place{ self }) ");
         append_native_c_type(builder, clang_getCursorType(parent), policy);
+    } else if destructor {
+        append(builder, "using Jai_Class = ");
+        append_native_c_type(builder, clang_getCursorType(parent), policy);
+        append(builder, ";\n    self->Jai_Class::~Jai_Class");
     } else {
         spelling := clang_getCursorSpelling(cursor);
 

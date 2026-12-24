@@ -56,8 +56,9 @@ main :: () {
         "Jai_Function<bool, Shape_Status>::keep(&shape_ok);",
         "Jai_Function<int, int>::keep(&shape_twice);",
         "Jai_Function<float, float>::keep(&shape_twice);",
-        "::new (Jai_Place{ at }) geometry::Point();",
-        "::new (Jai_Place{ at }) geometry::Point(jai_value<int>(at));",
+        // A constructor and a destructor are called in an exported wrapper.
+        "::new (Jai_Place{ self }) geometry::Point();",
+        "::new (Jai_Place{ self }) geometry::Point(a0);",
         "->Jai_Class::~Jai_Class();",
         "Jai_Method<geometry::Point, int>::keep_const(&geometry::Point::sum);",
         "Jai_Function<int>::keep(&geometry::Point::dimensions);",

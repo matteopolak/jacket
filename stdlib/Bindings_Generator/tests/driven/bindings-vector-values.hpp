@@ -58,6 +58,24 @@ template <> inline int lane<2>(Vec value) { return int(value.f[2]) + 200; }
 template <typename T> inline T twin(T value) { return value + value; }
 template <> inline int twin<int>(int value) { return value * 2; }
 
+// Lifetime functions no compiler writes a symbol for, which C++ can only use in place.
+#if defined(_MSC_VER)
+#define ALWAYS __forceinline
+#else
+#define ALWAYS inline __attribute__((always_inline))
+#endif
+struct Counted {
+    int value;
+    ALWAYS Counted(int start) : value(start) {}
+    ALWAYS ~Counted() { value = -1; }
+};
+
+// A base with no objects of its own, whose virtual destructor a derived one inlines.
+struct Shape {
+    virtual ~Shape() {}
+    virtual int corners() const = 0;
+};
+
 struct Listener {
     Listener() {}
     virtual ~Listener() = default;

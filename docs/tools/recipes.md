@@ -320,7 +320,7 @@ A C++ header defines functions inline, which a library built from its own source
 
 A member whose C++ type has no Jai form is its bytes, with the type's alignment, and a comment says so. The record and what uses it stay.
 
-A SIMD vector (`__m128`, `float32x4_t`) is an array of its elements with C's alignment, and `Lanes :: [4] float32` for a typedef of one. No Jai procedure type passes it in the registers C++ does, so a function that takes or returns a vector, or a class holding one, by value is called through a wrapper that jacket builds into the same unit, which takes pointers. The module's procedure has the function's own signature. Such a function is left out of a C library, and a callback or table slot with one is an untyped `*void`. A template instance passed by value, such as a span, goes through such a wrapper too.
+A SIMD vector (`__m128`, `float32x4_t`) is an array of its elements with C's alignment, and `Lanes :: [4] float32` for a typedef of one. No Jai procedure type passes it in the registers C++ does, so a function that takes or returns a vector, or a class holding one, by value is called through a wrapper that jacket builds into the same unit, which takes pointers. The module's procedure has the function's own signature. Such a function is left out of a C library, and a callback or table slot with one is an untyped `*void`. A template instance passed by value, such as a span, goes through such a wrapper too. So does a constructor or destructor the headers define, which a compiler need not write a symbol for.
 
 A header can also declare a method that the library never defines. Name it as `Class.method`, or `space.Class.method` in a namespace. A constructor's method is `Constructor`:
 

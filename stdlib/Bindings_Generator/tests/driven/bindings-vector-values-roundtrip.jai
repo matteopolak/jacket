@@ -41,6 +41,13 @@ main :: () {
     readonly.size = 3;
     assert(seq.total(readonly) == 6, "and goes in by value");
 
+    counted: Counted;
+
+    Counted.Constructor(*counted, 5);
+    assert(counted.value == 5, "a constructor the header forces inline runs");
+    Counted.Destructor(*counted);
+    assert(counted.value == -1, "and so does its destructor");
+
     listener: Listener;
 
     Listener.Constructor(*listener);
