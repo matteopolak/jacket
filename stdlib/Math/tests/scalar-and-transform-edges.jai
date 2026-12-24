@@ -320,6 +320,42 @@ polar_decomposition_of_a_singular_matrix_stays_orthogonal :: () {
     expect(M.abs(det + 1) < 0.0001);
 } @test
 
+polar_decomposition_is_orthogonal_for_flat_and_nearly_flat_matrices :: () {
+    check :: (name: string, m: M.Matrix3) {
+        q, s := M.polar_decomp(m);
+        product := M.transpose(q) * q;
+        back := q * s;
+
+        for 0..8 {
+            wanted: float = ifx it % 4 == 0 then 1 else 0;
+
+            expect(M.abs(product.floats[it] - wanted) < 0.00001, tprint("%: transpose(q) * q is %", name, product));
+            expect(M.abs(back.floats[it] - m.floats[it]) < 0.00001, tprint("%: q * s is %", name, back));
+        }
+
+        expect(s._12 == s._21 && s._13 == s._31 && s._23 == s._32, tprint("%: s is %", name, s));
+    }
+
+    a := M.xyz(1, 2, 3);
+    b := M.xyz(0.3, -0.7, 0.2);
+
+    check("rank one", M.make_matrix_from_rows(b * a.x, b * a.y, b * a.z, M.Matrix3));
+    check("rank two", M.Matrix3.{ 1, 2, 3, 4, 5, 6, 7, 8, 9 });
+    check("zero", M.Matrix3.{});
+
+    left, right: M.Quaternion;
+
+    M.set_from_axis_and_angle(*left, M.unit_vector(M.xyz(1, 2, 3)), 1.1);
+    M.set_from_axis_and_angle(*right, M.unit_vector(M.xyz(-2, 1, 1)), 0.7);
+
+    for thin: float.[0.001, 0.0001, 0.0000001] {
+        stretch := M.Matrix3_Identity;
+        stretch._22 = thin;
+        stretch._33 = thin;
+        check(tprint("thin %", thin), M.rotation_matrix(M.Matrix3, left) * stretch * M.rotation_matrix(M.Matrix3, right));
+    }
+} @test
+
 planes_from_points_and_normals :: () {
     plane := M.normalized_plane_from_points(M.xyz(0, 0, 2), M.xyz(1, 0, 2), M.xyz(0, 1, 2));
 
