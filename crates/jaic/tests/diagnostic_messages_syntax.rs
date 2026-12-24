@@ -182,3 +182,11 @@ fn inline_without_a_call() {
         rejected(Code::ParseExpectedToken, "main :: () { inline 5; }")
     );
 }
+
+#[test]
+fn a_keyword_where_a_value_is_expected() {
+    assert_snapshot!(
+        "parse-keyword-as-value",
+        rejected(Code::UnknownIdentifier, "main :: () { x := return; }")
+    );
+}
