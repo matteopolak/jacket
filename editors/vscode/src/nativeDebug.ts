@@ -1,0 +1,64 @@
+// Which "jai" launches `jacket debug` serves, and how it is started. Pure, so the unit tests can
+// load it without the editor.
+import * as path from "node:path";
+import type { Via } from "./compileTimeDebug";
+
+/** The parts of a "jai" launch configuration that choose the debugger. */
+export interface NativeConfiguration {
+  file?: string;
+  via?: Via;
+  target?: string;
+  projectRoot?: string;
+  /** Where CodeLLDB's build writes the executable; naming it chooses CodeLLDB. */
+  program?: string;
+}
+
+/** `jacket debug [target]`, run in the project's folder. */
+export interface JacketDebug {
+  target?: string;
+  projectRoot: string;
+}
+
+/** The nearest folder at or above `folder` that has a `jacket.toml`. */
+export function projectRootOf(folder: string, exists: (candidate: string) => boolean): string | undefined {
+  for (let at = folder; ; at = path.dirname(at)) {
+    if (exists(path.join(at, "jacket.toml"))) return at;
+    if (path.dirname(at) === at) return undefined;
+  }
+}
+
+/**
+ * The `jacket debug` a configuration stands for: a jacket project on Linux or macOS. Undefined
+ * leaves it to CodeLLDB: a file outside a project, Windows, or a configuration naming `program`.
+ */
+export function jacketDebug(config: NativeConfiguration, platform: NodeJS.Platform, exists: (candidate: string) => boolean): JacketDebug | undefined {
+  if (platform === "win32" || config.program !== undefined) return undefined;
+  const target = config.target ?? config.file;
+  if (config.via === "project" || config.via === "script") {
+    const projectRoot = config.projectRoot ?? (target === undefined ? undefined : path.dirname(target));
+    return projectRoot === undefined ? undefined : { ...(target === undefined ? {} : { target }), projectRoot };
+  }
+  if (target === undefined) return undefined;
+  const root = projectRootOf(path.dirname(target), exists);
+  return root === undefined ? undefined : { target, projectRoot: config.projectRoot ?? root };
+}
+
+/**
+ * What F5 debugs with no launch.json in a jacket project: the project, as `jacket run` would run
+ * it, whichever of its files is open. `open` is the file in the editor, `folder` the workspace's.
+ */
+export function projectConfiguration(
+  open: string | undefined,
+  folder: string | undefined,
+  platform: NodeJS.Platform,
+  exists: (candidate: string) => boolean,
+): { type: "jai"; request: "launch"; name: string; via: "project"; projectRoot: string } | undefined {
+  const start = open === undefined ? folder : path.dirname(open);
+  const root = start === undefined || platform === "win32" ? undefined : projectRootOf(start, exists);
+  return root === undefined ? undefined : { type: "jai", request: "launch", name: `Debug ${path.basename(root)}`, via: "project", projectRoot: root };
+}
+
+/** The arguments of `jacket` for a session: the adapter speaks the protocol on its standard streams. */
+export function jacketDebugArguments(debug: JacketDebug, extra: readonly string[]): string[] {
+  return ["debug", ...(debug.target === undefined ? [] : [debug.target]), ...extra];
+}

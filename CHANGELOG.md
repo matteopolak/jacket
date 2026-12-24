@@ -85,7 +85,8 @@ Adds an iOS target, C library bindings at any version, a language specification 
 #### Tools and editors
 
 - The guide has a chapter on windows, input and drawing.
-- `jacket debug` debugs programs in an editor with Jai values, on Linux and macOS.
+- `jacket debug`, and F5 in VS Code, debug programs with Jai values on Linux and macOS.
+- `jacket debug` debugs a program in an editor over `lldb-dap`, on Linux and macOS.
 - The docs have a Specification section: language rules by topic, with keyword, directive and operator indexes.
 - `jacket doc` sites get a working playground with no setup; `--no-playground` leaves it out.
 - `jaifmt` puts a list with a trailing comma on one line per item, and joins one without it. (#114, @sstadick)

@@ -21,7 +21,7 @@ A polymorphic procedure has one line of source and a function for each instance,
 
 ## Editors
 
-In VS Code, with CodeLLDB installed, a launch configuration of type `jai` builds the file and runs it under lldb; [the extension's page](../../editors/vscode/README.md) has its settings. Neovim uses `lldb-dap` through nvim-dap, configured as in [its page](../../editors/nvim/README.md#debugging).
+In VS Code a launch configuration of type `jai` debugs a jacket project with [`jacket debug`](../tools/debugging-programs.md), and a file outside one with CodeLLDB; [the extension's page](../../editors/vscode/README.md) has its settings. Neovim uses `lldb-dap` through nvim-dap, configured as in [its page](../../editors/nvim/README.md#debugging).
 
 ## Where it ends up
 
