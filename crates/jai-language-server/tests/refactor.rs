@@ -1050,3 +1050,10 @@ fn an_ifx_that_reads_the_name_it_declares_over_is_left_alone() {
 
     declined(text, cursor(text, "x := ifx", 6), "Convert ifx to if/else");
 }
+
+#[test]
+fn a_procedure_is_not_extracted_from_under_a_using() {
+    let text = "S :: struct { a: int; }\nmain :: () {\n    s: S;\n    using s;\n    a += 1;\n}\n";
+
+    declined(text, select(text, "a += 1;"), "Extract into procedure");
+}

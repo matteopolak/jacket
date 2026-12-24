@@ -52,6 +52,11 @@ impl Cx<'_> {
         }
 
         let mut visible: Vec<Local> = Vec::new();
+        // `using` makes names no declaration says: which ones the selection reads is not known.
+        let mut using = header
+            .params
+            .iter()
+            .any(|p| p.using || p.using_filter.is_some());
 
         for p in &header.params {
             let Some(name) = p.name else {
@@ -74,6 +79,25 @@ impl Cx<'_> {
         let Some((list, i, j)) = self.descend(&body.stmts, &mut visible) else {
             return;
         };
+
+        walk(&body.stmts, &mut |n, _| {
+            if let Node::Stmt(s) = n
+                && (s.span.start as usize) < a
+            {
+                using |= match &s.kind {
+                    S::Using(_) => true,
+                    S::Decl(d) => d.using || d.using_filter().is_some(),
+                    _ => false,
+                };
+            }
+
+            true
+        });
+
+        if using {
+            return;
+        }
+
         let selected = &list[i..=j];
         let (first, last) = (
             stmt_extent(self.text, &selected[0]).0,
