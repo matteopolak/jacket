@@ -4,6 +4,8 @@ Design only, no product code. Compiler tried: commit `12d5a83d2`; on Windows, re
 
 ## Decisions for the owner
 
+**Decided 2026-12-24: the recommended choice on all six.** Build on lldb. Fix the debug information first, as its own step. Linux and macOS first, while Windows keeps cdb and Visual Studio with our visualizers. Use the installed lldb and say how to get it. Expressions call the program's procedures only in the debug console. VS Code first, then `examples/editor`. Building starts after `direct` is the default for debug builds and is not part of the coming release.
+
 **Part of it already exists.** `jaic -debug_compile_time` stops inside `#run`, build scripts and generated code, and VS Code already uses it. What is missing is the same quality for the running program, and one session that covers both.
 
 1. **Do we build on lldb or write our own debugger?**
