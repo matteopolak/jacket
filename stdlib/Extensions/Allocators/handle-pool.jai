@@ -117,6 +117,8 @@ init_in_memory :: (pool: *Handle_Pool($T), memory: *void, bytes: s64) -> s64 {
 
     setup(pool, memory, bytes, NO_SLOT - 1);
 
+    if pool.capacity == 0 pool.* = .{ generation_limit = pool.generation_limit };
+
     return pool.capacity;
 }
 

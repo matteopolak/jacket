@@ -80,6 +80,8 @@ init_in_memory :: (pool: *Object_Pool($T), memory: *void, bytes: s64) -> s64 {
 
     setup(*pool.core, memory, bytes, slot_size_of(T), MAX_SLOTS);
 
+    if pool.core.capacity == 0 pool.core = .{};
+
     return pool.core.capacity;
 }
 

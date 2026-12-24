@@ -189,6 +189,9 @@ rewind :: (stack: *Stack_Allocator, point: Stack_Mark) {
     stack.top = point.top;
     stack.newest = point.newest;
     stack.count = point.count;
+
+    // Blocks released out of order before the mark was taken may now be on top.
+    while stack.newest >= 0 && header_at(stack, stack.newest).size == RELEASED pop_newest(stack);
 }
 
 // Frees everything.

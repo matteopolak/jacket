@@ -301,7 +301,6 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - `from_toml` applies `max_depth` to ignored keys as `parse_toml` does.
 - `Extensions/Storage`: deleting no longer fails another process's save into the same folder.
 - `to_s128` of a `u64` with the top bit set keeps its value.
-- `Offset_Allocator`'s `largest_free` is a size that `allocate` accepts.
 
 #### Bindings
 
