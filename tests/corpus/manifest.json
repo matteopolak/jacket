@@ -4043,7 +4043,7 @@
       "dependencies": [],
       "negative": {
         "check": "`x` is already declared in this scope",
-        "code": "proc-already-declared-scope"
+        "code": "already-declared-scope"
       }
     },
     {
