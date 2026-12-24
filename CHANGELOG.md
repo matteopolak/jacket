@@ -12,7 +12,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - `struct #align N` and `union #align N` align the whole type.
 - A call's `arguments_sorted` follows the parameters, with defaults and variadic values as `Code_Make_Varargs`.
 - `-backend direct` no longer calls straight-line `inline` procedures; their bodies go at the call.
-- `Extensions/SIMD` operations compile to vector instructions in unoptimized builds too (LLVM, `direct` on x86-64 and wasm).
+- `Extensions/SIMD` operations compile to vector instructions in unoptimized builds too (LLVM, `direct`).
 - `-backend direct` uses AVX2 and wasm `simd128` in `#target_features` procedures that name them.
 - `jaic -module_units -cache <dir>` rebuilds an optimized program after an edit by optimizing only the folders the edit changed.
 - Compile-time debugging steps by statement, shows columns, and links frames in `#insert` text to their `#insert`.

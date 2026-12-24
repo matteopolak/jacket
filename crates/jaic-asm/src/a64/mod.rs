@@ -6,10 +6,12 @@ use crate::{Label, Prec};
 
 mod asm;
 pub mod block;
+mod neon;
 pub mod table;
 mod text;
 
 pub use asm::Asm;
+pub use neon::Neon;
 pub use text::Text;
 
 /// A general register: 0 to 30 are `x0` to `x30`; 31 is the stack pointer or the zero register,
@@ -639,6 +641,31 @@ pub trait Emit: crate::Code {
     fn cnt_8b(&mut self, dst: Fpr, src: Fpr);
 
     fn addv_8b(&mut self, dst: Fpr, src: Fpr);
+
+    // vectors: all 128 bits, in lanes of 1, 2, 4 or 8 bytes
+    /// `dst = a op b` on lanes of `lane` bytes; see [`Neon`] for the sizes each operation takes.
+    fn neon(&mut self, op: Neon, lane: u8, dst: Fpr, a: Fpr, b: Fpr);
+
+    /// `not dst.16b, src.16b`.
+    fn neon_not(&mut self, dst: Fpr, src: Fpr);
+
+    /// The low `lane` bytes of `src` in every lane.
+    fn neon_dup(&mut self, lane: u8, dst: Fpr, src: Gpr);
+
+    /// Lane 0 of `src`, of 4 or 8 bytes, in every lane.
+    fn neon_dup_lane(&mut self, lane: u8, dst: Fpr, src: Fpr);
+
+    /// 64-bit lane `index` (0 or 1) of `src`.
+    fn neon_umov_d(&mut self, dst: Gpr, src: Fpr, index: u8);
+
+    /// Sets 64-bit lane `index` of `dst`, keeping the other.
+    fn neon_ins_d(&mut self, dst: Fpr, index: u8, src: Gpr);
+
+    /// `dst[i] = indices[i] < 16 ? table[indices[i]] : 0`, on 16 bytes.
+    fn neon_tbl(&mut self, dst: Fpr, table: Fpr, indices: Fpr);
+
+    /// Each byte of `src` shifted right by 7 with its sign: all ones or zeros.
+    fn neon_sign_bytes(&mut self, dst: Fpr, src: Fpr);
 }
 
 #[cfg(test)]

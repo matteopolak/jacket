@@ -3,8 +3,10 @@ use std::fmt::Write;
 
 use jaic_object::SymId;
 
+use super::neon;
 use super::{
-    AddSub, Barrier, Cond, Emit, Extend, FArith, Fpr, Gpr, Logic, Mem, Rint, ShiftOp, Size, Width,
+    AddSub, Barrier, Cond, Emit, Extend, FArith, Fpr, Gpr, Logic, Mem, Neon, Rint, ShiftOp, Size,
+    Width,
 };
 use crate::{AsmError, Code, Label, Prec, Product};
 
@@ -894,6 +896,62 @@ impl Emit for Text<'_> {
 
     fn addv_8b(&mut self, dst: Fpr, src: Fpr) {
         self.line(format_args!("addv\tb{}, v{}.8b", dst.0, src.0));
+    }
+
+    fn neon(&mut self, op: Neon, lane: u8, dst: Fpr, a: Fpr, b: Fpr) {
+        let (name, shape) = (op.name(), op.arrangement(lane));
+
+        self.line(format_args!(
+            "{name}\tv{}.{shape}, v{}.{shape}, v{}.{shape}",
+            dst.0, a.0, b.0
+        ));
+    }
+
+    fn neon_not(&mut self, dst: Fpr, src: Fpr) {
+        self.line(format_args!("mvn\tv{}.16b, v{}.16b", dst.0, src.0));
+    }
+
+    fn neon_dup(&mut self, lane: u8, dst: Fpr, src: Gpr) {
+        let size = if lane == 8 {
+            Size::X
+        } else {
+            Size::W
+        };
+        let (shape, src) = (neon::arrangement(lane), reg(size, src, false));
+
+        self.line(format_args!("dup\tv{}.{shape}, {src}", dst.0));
+    }
+
+    fn neon_dup_lane(&mut self, lane: u8, dst: Fpr, src: Fpr) {
+        let (shape, element) = (neon::arrangement(lane), neon::element(lane));
+
+        self.line(format_args!(
+            "dup\tv{}.{shape}, v{}.{element}[0]",
+            dst.0, src.0
+        ));
+    }
+
+    fn neon_umov_d(&mut self, dst: Gpr, src: Fpr, index: u8) {
+        let dst = reg(Size::X, dst, false);
+
+        self.line(format_args!("mov\t{dst}, v{}.d[{index}]", src.0));
+    }
+
+    fn neon_ins_d(&mut self, dst: Fpr, index: u8, src: Gpr) {
+        let src = reg(Size::X, src, false);
+
+        self.line(format_args!("mov\tv{}.d[{index}], {src}", dst.0));
+    }
+
+    fn neon_tbl(&mut self, dst: Fpr, table: Fpr, indices: Fpr) {
+        self.line(format_args!(
+            "tbl\tv{}.16b, {{v{}.16b}}, v{}.16b",
+            dst.0, table.0, indices.0
+        ));
+    }
+
+    fn neon_sign_bytes(&mut self, dst: Fpr, src: Fpr) {
+        self.line(format_args!("sshr\tv{}.16b, v{}.16b, #7", dst.0, src.0));
     }
 }
 

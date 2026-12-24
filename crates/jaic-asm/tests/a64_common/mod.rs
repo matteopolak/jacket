@@ -4,8 +4,8 @@
 #![allow(clippy::too_many_lines, reason = "one arm per Emit method")]
 
 use jaic_asm::a64::{
-    AddSub, Barrier, Cond, Emit, Extend, FArith, Fpr, Gpr, Logic, Mem, Rint, ShiftOp, Size, Text,
-    Width,
+    AddSub, Barrier, Cond, Emit, Extend, FArith, Fpr, Gpr, Logic, Mem, Neon, Rint, ShiftOp, Size,
+    Text, Width,
 };
 use jaic_asm::{Code, Label, Prec, Product};
 use jaic_object::SymId;
@@ -87,6 +87,40 @@ pub(crate) const METHODS: &[&str] = &[
     "nop",
     "cnt_8b",
     "addv_8b",
+    "neon",
+    "neon_not",
+    "neon_dup",
+    "neon_dup_lane",
+    "neon_umov_d",
+    "neon_ins_d",
+    "neon_tbl",
+    "neon_sign_bytes",
+];
+
+const NEON: [Neon; 23] = [
+    Neon::Add,
+    Neon::Sub,
+    Neon::Mul,
+    Neon::SMin,
+    Neon::UMin,
+    Neon::SMax,
+    Neon::UMax,
+    Neon::CmEq,
+    Neon::CmGt,
+    Neon::CmGe,
+    Neon::CmHi,
+    Neon::CmHs,
+    Neon::And,
+    Neon::Orr,
+    Neon::Eor,
+    Neon::Bsl,
+    Neon::Addp,
+    Neon::FAdd,
+    Neon::FSub,
+    Neon::FMul,
+    Neon::FCmEq,
+    Neon::FCmGt,
+    Neon::FCmGe,
 ];
 
 const CONDS: [Cond; 16] = [
@@ -728,6 +762,56 @@ pub(crate) fn replay<E: Emit>(e: &mut E, call: &str) {
             let (d, x) = (a.fpr(), a.fpr());
 
             e.cnt_8b(d, x);
+        }
+        "neon" => {
+            let name = a.next();
+            let op = *NEON
+                .iter()
+                .find(|op| format!("{op:?}") == name)
+                .expect("a vector operation");
+            let lane = a.int() as u8;
+            let (d, x, y) = (a.fpr(), a.fpr(), a.fpr());
+
+            e.neon(op, lane, d, x, y);
+        }
+        "neon_not" => {
+            let (d, x) = (a.fpr(), a.fpr());
+
+            e.neon_not(d, x);
+        }
+        "neon_dup" => {
+            let lane = a.int() as u8;
+            let d = a.fpr();
+
+            e.neon_dup(lane, d, a.gpr());
+        }
+        "neon_dup_lane" => {
+            let lane = a.int() as u8;
+            let (d, x) = (a.fpr(), a.fpr());
+
+            e.neon_dup_lane(lane, d, x);
+        }
+        "neon_umov_d" => {
+            let d = a.gpr();
+            let x = a.fpr();
+
+            e.neon_umov_d(d, x, a.int() as u8);
+        }
+        "neon_ins_d" => {
+            let d = a.fpr();
+            let index = a.int() as u8;
+
+            e.neon_ins_d(d, index, a.gpr());
+        }
+        "neon_tbl" => {
+            let (d, t, i) = (a.fpr(), a.fpr(), a.fpr());
+
+            e.neon_tbl(d, t, i);
+        }
+        "neon_sign_bytes" => {
+            let (d, x) = (a.fpr(), a.fpr());
+
+            e.neon_sign_bytes(d, x);
         }
         "addv_8b" => {
             let (d, x) = (a.fpr(), a.fpr());
