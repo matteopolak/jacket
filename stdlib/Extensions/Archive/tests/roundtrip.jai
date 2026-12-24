@@ -314,3 +314,17 @@ tar_folder_default_mode :: (t: *Test) {
     expect(a.entries[0].mode == 0x1ED);
     expect(a.entries[1].mode == 0x1A4);
 } @test
+
+// A reader that streams cannot find the end of a stored entry from a data descriptor (Java's `ZipInputStream` refuses
+// one), so the local header holds the CRC and sizes.
+zip_local_headers_hold_the_sizes :: (t: *Test) {
+    bytes, error := encode_archive(Archive_Item.[.{ name = "a", data = cast([] u8) "stored" }], .ZIP);
+
+    require(error.kind == .NONE);
+    defer free(bytes.data);
+    expect(bytes[6] == 0 && bytes[7] == 8, "UTF-8 names and no data descriptor");
+
+    for 14..17 expect(bytes[it] == bytes[30 + 1 + 6 + 16 + it - 14], "the CRC of the central header");
+
+    expect(bytes[18] == 6 && bytes[22] == 6);
+} @test
