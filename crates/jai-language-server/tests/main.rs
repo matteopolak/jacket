@@ -18,6 +18,8 @@ mod baked_default_names;
 mod bare_enum_members;
 #[path = "bare_polymorph_after_edit.rs"]
 mod bare_polymorph_after_edit;
+#[path = "bodiless_parameters.rs"]
+mod bodiless_parameters;
 #[path = "body_edit_in_built_program.rs"]
 mod body_edit_in_built_program;
 #[path = "build_exits_on_failure.rs"]

@@ -488,6 +488,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - Renaming a `$T` polymorph variable also renames it inside `#modify`.
 - Rename is refused when an unchecked `#if` branch also writes the name.
 - VS Code: *Download Toolchain* for the installed version keeps it instead of failing on Windows.
+- A parameter of a procedure without a body is coloured as a parameter.
 - "Extract into procedure" is not offered after `using`, where it lost names.
 - A file closed without saving can be opened again; its edits reach the program.
 - Web, Android and iOS builds are ignored by git and removed by `jacket clean`, like other builds.
