@@ -358,7 +358,14 @@ upload_bitmap :: (texture: *Texture, bitmap: *Bitmap) -> bool {
     if !known return false;
     if (flags & .Render_Target) != 0 && description.compressed return false;
 
-    if GL.gl.glGetString(GL.GL_VERSION) == null {
+    // macOS crashes on a GL call made before there is a context; elsewhere the call answers null.
+    #if OS == .MACOS {
+        has_context := Contexts.current_native() != null;
+    } else {
+        has_context := GL.gl.glGetString(GL.GL_VERSION) != null;
+    }
+
+    if !has_context {
         context.logger("Simp: no OpenGL context is current: call set_render_target before loading a texture\n", context.logger_data, Log_Info.{ common_flags = .ERROR });
         return false;
     }
