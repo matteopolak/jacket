@@ -20,6 +20,8 @@ fn code_that_inserts_itself_is_reported() {
         "A :: #code 1 + #insert A; main :: () { x := #insert A; }",
         "A :: #code #insert b; b :: #code #insert A; main :: () { #insert A; }",
         "main :: () { A :: #code { #insert A; }; #insert A; }",
+        "main :: () { A :: #code { defer #insert A; }; #insert A; }",
+        "S :: struct { A :: #code { #insert A; }; #insert A; } main :: () { s: S; }",
     ] {
         let error = error_of(source);
 

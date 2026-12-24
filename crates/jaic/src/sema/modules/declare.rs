@@ -910,7 +910,9 @@ impl Compiler {
                 let stmts =
                     self.eval_insert_stmts(file_scope_for_eval(self, scope, file_scope), value)?;
 
-                self.declare_stmts(scope, file_scope, &stmts, vis)?;
+                self.within_code_insert(value.span, |c| {
+                    c.declare_stmts(scope, file_scope, &stmts, vis)
+                })?;
             }
             ast::StmtKind::Using(boxed) => {
                 let crate::ast::UsingStmt {

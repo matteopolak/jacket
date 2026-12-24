@@ -78,18 +78,27 @@ impl Compiler {
             }
         };
 
+        self.within_code_insert(value.span, |c| c.check_expr(f, at, &inserted, expected))
+    }
+
+    /// Runs `check`, which checks what the `#insert` at `at` produced, one `#insert` deeper.
+    pub(super) fn within_code_insert<T>(
+        &mut self,
+        at: Span,
+        check: impl FnOnce(&mut Self) -> Result<T>,
+    ) -> Result<T> {
         let depth = self.code_insert_depth;
 
-        self.enter_code_insert(value.span)?;
+        self.enter_code_insert(at)?;
 
-        let result = self.check_expr(f, at, &inserted, expected);
+        let result = check(self);
 
         self.code_insert_depth = depth;
         result
     }
 
     /// Code may insert itself (`A :: #code { #insert A; }`), so what is checked inside one
-    /// `#insert` is bounded. `check_insert` and `check_insert_expr` restore the depth.
+    /// `#insert` is bounded. The caller restores the depth.
     pub(super) fn enter_code_insert(&mut self, at: Span) -> Result<()> {
         const MAX_CODE_INSERT_DEPTH: u32 = 256;
 
