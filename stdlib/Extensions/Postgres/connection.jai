@@ -102,6 +102,13 @@ connect :: (config: Config) -> *Connection, Pg_Error {
         array_add(*hosts, .{ config.host, config.hostaddr, config.port });
     }
 
+    if config.ssl_mode == .VERIFY_FULL {
+        for hosts {
+            // Checked before `connect_host` fills in localhost, which would be the wrong name.
+            if it.hostaddr && !it.host return null, make_error(.CONFIG, HOST_NAME_REQUIRED);
+        }
+    }
+
     if config.load_balance_hosts == .RANDOM shuffle_hosts(hosts);
 
     // `prefer-standby` looks for a standby among all the hosts first, then takes any.

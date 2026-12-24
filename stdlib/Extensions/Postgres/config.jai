@@ -144,8 +144,9 @@ Host_Port :: struct {
 // sslpassword, sslcertmode, sslcrl, sslcrldir, sslsni, sslkeylogfile, ssl_min_protocol_version,
 // ssl_max_protocol_version, channel_binding,
 // application_name, fallback_application_name, options, connect_timeout (seconds), client_encoding,
-// replication and require_auth. libpq's other keywords are accepted and ignored. Errors read like
-// libpq's.
+// replication and require_auth. `service` and `requirepeer` are errors, and libpq's other keywords
+// are accepted and ignored. `sslmode=verify-full` with `hostaddr` needs a `host` to check the
+// certificate against. Errors read like libpq's.
 //
 // With `use_environment` the keywords that were not given come from `PGHOST`, `PGPORT`,
 // `PGUSER`, `PGPASSWORD`, `PGDATABASE` and the other variables libpq reads; otherwise only the
@@ -182,6 +183,10 @@ config_from_conninfo :: (info: Conninfo, use_environment := false) -> Config, Pg
     value :: (keyword: string) -> string #expand {
         return conninfo_value(info, keyword, use_environment);
     }
+
+    // libpq honors these; ignoring them would connect to another server or skip a check.
+    if value("service") return failed(*config, "the \"service\" option is not supported: no service file is read, so give the connection parameters directly");
+    if value("requirepeer") return failed(*config, "the \"requirepeer\" option is not supported: the user of the server's Unix socket is not checked");
 
     config.user = copy_string(value("user"));
     config.password = copy_string(value("password"));
@@ -264,6 +269,13 @@ config_from_conninfo :: (info: Conninfo, use_environment := false) -> Config, Pg
         case "";
         case;
             return failed(*config, "invalid sslmode value: \"%\"", mode);
+    }
+
+    if config.ssl_mode == .VERIFY_FULL {
+        for addresses {
+            // Checked before `host` defaults to localhost, which would be the wrong name.
+            if it && (it_index >= host_names.count || !host_names[it_index]) return failed(*config, HOST_NAME_REQUIRED);
+        }
     }
 
     attrs := value("target_session_attrs");
@@ -439,6 +451,9 @@ free :: (config: *Config) {
 }
 
 #scope_module
+
+// libpq's text.
+HOST_NAME_REQUIRED :: "host name must be specified for a verified SSL connection";
 
 parse_ssl_protocol :: (text: string) -> Ssl_Protocol_Version, bool {
     lower := to_lower_copy(text,, temp);

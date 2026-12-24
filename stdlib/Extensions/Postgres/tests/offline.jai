@@ -37,6 +37,7 @@ main :: () {
     test_urls();
     test_conninfo();
     test_conninfo_empty();
+    test_refused_options();
     test_require_auth();
     test_saslprep();
     test_scram();
@@ -353,6 +354,44 @@ test_conninfo :: () {
     _, found = Pg.conninfo_get(info, "port");
     assert(!found);
     Pg.free(*info);
+}
+
+// Options the client cannot honor are refused, not ignored, and `verify-full` needs a name to check.
+test_refused_options :: () {
+    refused :: (text: string, mentions: string) {
+        _, error := Pg.parse_config(text);
+        assert(error.kind == .CONFIG && contains(Pg.error_text(error), mentions), "% gave % %", text, error.kind, Pg.error_text(error));
+    }
+
+    refused("service=prod", "service");
+    refused("postgres:///app?service=prod", "service");
+    refused("host=/tmp requirepeer=postgres", "requirepeer");
+    refused("hostaddr=127.0.0.1 sslmode=verify-full", "host name must be specified");
+    refused("host=db, hostaddr=127.0.0.1,127.0.0.2 sslmode=verify-full", "host name must be specified");
+
+    set_variable("PGSERVICE", "prod");
+    config, error := Pg.parse_config("", use_environment = true);
+
+    assert(error.kind == .CONFIG && contains(Pg.error_text(error), "service"));
+    set_variable("PGSERVICE", "");
+
+    for string.["host=db hostaddr=127.0.0.1 sslmode=verify-full", "hostaddr=127.0.0.1 sslmode=verify-ca", "service='' host=db"] {
+        config, error = Pg.parse_config(it);
+        assert(error.kind == .NONE, "% gave %", it, Pg.error_text(error));
+        Pg.free(*config);
+    }
+
+    // A config built by hand is checked when it connects.
+    Io.io_run(() {
+        by_hand: Pg.Config;
+        by_hand.host = "";
+        by_hand.hostaddr = "127.0.0.1";
+        by_hand.ssl_mode = .VERIFY_FULL;
+        by_hand.user = "app";
+        db, error := Pg.connect(by_hand);
+
+        assert(!db && error.kind == .CONFIG && contains(Pg.error_text(error), "host name must be specified"), Pg.error_text(error));
+    });
 }
 
 test_require_auth :: () {

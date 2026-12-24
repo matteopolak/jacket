@@ -80,6 +80,8 @@ main :: () {
         test_statement_timeout();
         step("test_copy_out");
         test_copy_out();
+        step("test_copy_as_query");
+        test_copy_as_query();
         step("test_listener");
         test_listener();
         step("test_multiple_hosts");
@@ -853,6 +855,33 @@ SQL;
     // Without hooks COPY FROM STDIN fails cleanly.
     error = Pg.execute_script(db, "copy s from stdin");
     assert(error.code == .QUERY_CANCELED);
+    assert(scalar(db, "select 5", s64) == 5);
+}
+
+// `query_dynamic` cannot feed or collect a COPY: it says so, and the connection stays usable.
+test_copy_as_query :: () {
+    db := connect_ok(config_for("postgres"));
+
+    defer Pg.close(db);
+
+    error := Pg.execute_script(db, "create temp table refused(id int); insert into refused values (1)");
+
+    assert(error.kind == .NONE);
+
+    for string.["copy refused from stdin", "copy refused to stdout", "copy (select generate_series(1, 10000)) to stdout"] {
+        _, error = Pg.query_dynamic(db, it);
+        assert(error.kind == .USAGE, "% gave % %", it, error.kind, Pg.error_text(error));
+        assert(scalar(db, "select count(*) from refused", s64) == 1);
+    }
+
+    // Inside a transaction the refused COPY FROM STDIN fails the transaction, and rollback ends it.
+    error = Pg.execute_script(db, "begin");
+    assert(error.kind == .NONE);
+    _, error = Pg.query_binary(db, "copy refused from stdin");
+
+    assert(error.kind == .USAGE && db.status == .FAILED);
+    error = Pg.execute_script(db, "rollback");
+    assert(error.kind == .NONE);
     assert(scalar(db, "select 5", s64) == 5);
 }
 

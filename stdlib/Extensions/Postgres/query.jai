@@ -42,7 +42,7 @@ Result :: struct {
 // those, and one-dimensional arrays of them.
 //
 // - c: the connection.
-// - sql: one statement, with `$1`, `$2`, ... for the parameters.
+//   A COPY to or from the client is a `.USAGE` error: use `copy_in`, `copy_out` or `run_script`.
 // - args: the parameter values, `$1` first.
 query_dynamic :: (c: *Connection, sql: string, args: ..Any) -> Result, Pg_Error {
     values := args; // `sql` is not a print format: keep it and `args` out of one call
@@ -517,6 +517,10 @@ run_encoded :: (c: *Connection, sql: string, params: [] Param, argument_error: P
 
 #scope_file
 
+copy_refused :: () -> Pg_Error {
+    return make_error(.USAGE, "a query cannot send or receive COPY data: use copy_in, copy_out or run_script");
+}
+
 // One trip to the server for a statement. `again` asks the caller to repeat it: the statement it
 // used from the cache had gone stale.
 exchange :: (c: *Connection, sql: string, params: [] Param, types: [] u32, result_format: Format, cache: bool, expected: string, may_retry: bool) -> Result, Pg_Error, again: bool {
@@ -568,7 +572,28 @@ exchange :: (c: *Connection, sql: string, params: [] Param, types: [] u32, resul
             case #char "3"; #through;
             case #char "t"; #through;
             case #char "I"; #through;
-            case #char "s";
+            case #char "s"; #through;
+            // The data and end of a COPY TO STDOUT, which is refused below.
+            case #char "d"; #through;
+            case #char "c";
+
+            case #char "G";
+                // COPY FROM STDIN waits for data. The server ignored the Sync already sent, so
+                // another one follows the CopyFail.
+                if failure.kind == .NONE failure = copy_refused();
+
+                begin_message(c, #char "f");
+                put_cstring(*c.out, "COPY is not supported here");
+                end_message(c);
+                put_sync(c);
+                error = send(c);
+                if error.kind != .NONE {
+                    free(*result);
+                    return .{}, error, false;
+                }
+
+            case #char "H";
+                if failure.kind == .NONE failure = copy_refused();
 
             case #char "n";
                 use.described = true;

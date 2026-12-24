@@ -241,6 +241,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 #### Standard library
 
 - Reading an `Http` response into temporary storage no longer crashes the next request, and small bodies don't leak.
+- Postgres refuses `service`, `requirepeer`, nameless `verify-full` and COPY queries instead of misbehaving.
 - `Jai_Lexer` reads escapes, notes, numbers, here-strings and non-ASCII names as the compiler does.
 - `Program_Print` keeps the result names of `return name = value`, cast modifiers, quoted notes and `#as`.
 - `Extensions/File`, `File`, `File_Utilities`, `Io.open_file` and `Simp` images work with long Windows paths.
