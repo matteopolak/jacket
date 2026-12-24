@@ -365,6 +365,10 @@ array_difference :: (got: Any, want: Any) -> string {
     return text;
 }
 
+ends_with_newline :: (s: string) -> bool {
+    return s.count > 0 && s[s.count - 1] == #char "\n";
+}
+
 has_newline :: (s: string) -> bool {
     for s if it == #char "\n" return true;
     return false;
@@ -407,8 +411,14 @@ string_difference :: (got: string, want: string) -> string {
     builder: String_Builder;
     builder.allocator = temp;
     print_to_builder(*builder, "got:  %\nwant: %\n", quoted(got), quoted(want));
-    // The caret sits under the first byte that differs in `got`'s quoted form.
-    column := quoted(slice_of(got, first)).count - 1;
+    // The caret sits under the first character that differs in `got`'s quoted form.
+    start := first;
+    while start > 0 && start < got.count && is_continuation_byte(got[start]) start -= 1;
+
+    column := 0;
+    for quoted(slice_of(got, start)) if !is_continuation_byte(it) column += 1;
+
+    column -= 1; // the closing quote
     for 1..column + "got:  ".count append(*builder, " ");
 
     print_to_builder(*builder, "^ first difference at byte %", first);
@@ -418,6 +428,32 @@ string_difference :: (got: string, want: string) -> string {
 
 slice_of :: (s: string, count: s64) -> string {
     return string.{ count, s.data };
+}
+
+is_continuation_byte :: (c: u8) -> bool {
+    return (c & 0xC0) == 0x80;
+}
+
+// A line of a diff, with the control characters that would hide a difference escaped.
+visible :: (line: string) -> string {
+    builder: String_Builder;
+    builder.allocator = temp;
+
+    for line {
+        c := it;
+        if c == {
+            case #char "\t"; append(*builder, c);
+            case #char "\r"; append(*builder, "\\r");
+            case;
+                if c < 32 || c == 127 {
+                    print_to_builder(*builder, "\\x%", formatInt(c, base = 16, minimum_digits = 2));
+                } else {
+                    append(*builder, c);
+                }
+        }
+    }
+
+    return builder_to_string(*builder,, temp);
 }
 
 lines_of :: (s: string) -> [..] string {
@@ -477,17 +513,23 @@ line_difference :: (got: string, want: string) -> string {
     j := 0;
     while i < w.count || j < g.count {
         if i < w.count && j < g.count && w[i] == g[j] {
-            print_to_builder(*builder, "  %\n", w[i]);
+            print_to_builder(*builder, "  %\n", visible(w[i]));
             i += 1;
             j += 1;
         } else if j < g.count && (i == w.count || table[i * columns + j + 1] >= table[(i + 1) * columns + j]) {
-            print_to_builder(*builder, "+ %\n", g[j]);
+            print_to_builder(*builder, "+ %\n", visible(g[j]));
             j += 1;
         } else {
-            print_to_builder(*builder, "- %\n", w[i]);
+            print_to_builder(*builder, "- %\n", visible(w[i]));
             i += 1;
         }
     }
+
+    got_ends := ends_with_newline(got);
+    want_ends := ends_with_newline(want);
+
+    if got_ends && !want_ends append(*builder, "got ends with a line break, want does not");
+    if want_ends && !got_ends append(*builder, "want ends with a line break, got does not");
 
     text := builder_to_string(*builder,, temp);
     while text && text[text.count - 1] == #char "\n" text.count -= 1;

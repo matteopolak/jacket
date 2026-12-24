@@ -57,6 +57,19 @@ equality_of_composites_shows_the_diff :: () {
     failing("abc", not(is("abc")), "expected \"abc\" not to equal \"abc\"");
 } @test
 
+// Lines that differ only in what does not show are still told apart.
+line_diffs_show_line_ends :: () {
+    failing("a\nb", is("a\nb\n"), "--- want\n+++ got\n  a\n  b\nwant ends with a line break, got does not");
+    failing("a\n", is("a"), "--- want\n+++ got\n  a\ngot ends with a line break, want does not");
+    failing("a\r\n", is("a\n"), "--- want\n+++ got\n+ a\\r\n- a");
+} @test
+
+// The caret counts characters, not the bytes that encode them.
+the_caret_counts_characters :: () {
+    failing("ééa", is("ééb"), "got:  \"ééa\"\nwant: \"ééb\"\n         ^ first difference at byte 4");
+    failing("né", is("nè"), "got:  \"né\"\nwant: \"nè\"\n        ^ first difference at byte 2");
+} @test
+
 comparisons :: () {
     passing(6, greater_than(5));
     passing(-1, greater_than(cast(s8) -2));
