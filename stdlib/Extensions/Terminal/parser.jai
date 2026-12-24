@@ -35,7 +35,8 @@ terminal_action :: (data: *void, action: Vt.Vt_Action) {
         if byte == 10 || byte == 11 || byte == 12 linefeed(g);
         if byte == 13 g.x = 0;
 
-        g.wrap_pending = false;
+        // Only a control that places the cursor forgets a wrap; a bell or a NUL after a full line does not.
+        if byte >= 8 && byte <= 13 g.wrap_pending = false;
     } else if action.kind == .CSI_DISPATCH {
         if action.intermediates == " " {
             if byte == #char "q" && action.private_marker == 0 set_cursor_style(g, ifx action.params.count > 0 then action.params[0].value else 0);
@@ -107,7 +108,8 @@ set_cursor_style :: (g: *Grid, style: int) {
 csi :: (g: *Grid, final: u8) {
     n := max(1, g.params[0]);
 
-    if final != #char "m" && !g.private_mode g.wrap_pending = false;
+    // Attributes and reports leave the cursor where it is, so a wrap stays pending.
+    if final != #char "m" && final != #char "n" && final != #char "c" && !g.private_mode g.wrap_pending = false;
 
     if g.private_mode {
         if final == #char "h" || final == #char "l" {
