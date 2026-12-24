@@ -650,7 +650,13 @@ struct Jai_Place { void *at; };
 template <typename T> struct Jai_Bare { using type = T; };
 template <typename T> struct Jai_Bare<T &> { using type = T; };
 template <typename T> struct Jai_Bare<T &&> { using type = T; };
-template <typename T> JAI_KEEPS T jai_value(void *at) { return static_cast<T>(*static_cast<typename Jai_Bare<T>::type *>(at)); }
+// As a parameter, an array or a function is a pointer.
+template <typename F> struct Jai_Parameter;
+template <typename T> struct Jai_Parameter<void(T)> { using type = T; };
+template <typename T> JAI_KEEPS typename Jai_Parameter<void(T)>::type jai_value(void *at) {
+    using Passed = typename Jai_Parameter<void(T)>::type;
+    return static_cast<Passed>(*static_cast<typename Jai_Bare<Passed>::type *>(at));
+}
 
 template <typename R, typename... A> struct Jai_Function {
     static JAI_KEEPS void keep(R (*function)(A...)) { R (*volatile kept)(A...) = function; (void) kept; }
