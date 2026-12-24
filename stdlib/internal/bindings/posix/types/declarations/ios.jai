@@ -699,20 +699,20 @@ USER_ADDR_NULL :: cast(u64) 0x0;
         __svl_b: u16;
     }
 
-    __darwin_arm_sve_z_state :: struct {
-        __z: [16][256] u8 #align 4;
+    __darwin_arm_sve_z_state :: struct #align 4 {
+        __z: [16][256] u8;
     }
 
-    __darwin_arm_sve_p_state :: struct {
-        __p: [16][32] u8 #align 4;
+    __darwin_arm_sve_p_state :: struct #align 4 {
+        __p: [16][32] u8;
     }
 
-    __darwin_arm_sme_za_state :: struct {
-        __za: [4096] u8 #align 4;
+    __darwin_arm_sme_za_state :: struct #align 4 {
+        __za: [4096] u8;
     }
 
-    __darwin_arm_sme2_state :: struct {
-        __zt0: [64] u8 #align 4;
+    __darwin_arm_sme2_state :: struct #align 4 {
+        __zt0: [64] u8;
     }
 
     __arm_legacy_debug_state :: struct {
@@ -1709,8 +1709,8 @@ wctype_t :: u32;
 os_function_t :: #type (unknown0: *void) -> void #c_call;
 os_block_t :: Block;
 
-secure_boot_cryptex_args :: struct #no_padding {
-    sbc_version: u32 #align 4;
+secure_boot_cryptex_args :: struct #no_padding #align 4 {
+    sbc_version: u32;
     sbc_4cc: u32;
     sbc_authentic_manifest_fd: s32;
     sbc_user_manifest_fd: s32;
@@ -1808,8 +1808,8 @@ OSSpinLockTry :: (__lock: *OSSpinLock) -> bool #c_call #foreign libc;
 OSSpinLockLock :: (__lock: *OSSpinLock) -> void #c_call #foreign libc;
 OSSpinLockUnlock :: (__lock: *OSSpinLock) -> void #c_call #foreign libc;
 
-OSQueueHead :: struct {
-    opaque1: *void #align 16;
+OSQueueHead :: struct #align 16 {
+    opaque1: *void;
     opaque2: s64;
 }
 

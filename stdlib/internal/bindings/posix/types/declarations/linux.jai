@@ -1402,8 +1402,8 @@ cookie_close_function_t :: #type (__cookie: *void) -> s32 #c_call;
 cookie_io_functions_t :: _IO_cookie_io_functions_t;
 
 #if ARCHITECTURE == .POWERPC64 {
-    __vector128 :: struct {
-        u: [4] u32 #align 16;
+    __vector128 :: struct #align 16 {
+        u: [4] u32;
     }
 } else #if ARCHITECTURE == .S390X {
     __vector128 :: struct {

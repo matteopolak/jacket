@@ -2595,8 +2595,8 @@ tcp_ao_getsockopt :: struct {
     pkt_bad: u64;
 }
 
-tcp_ao_repair :: struct {
-    snt_isn: __be32 #align 8;
+tcp_ao_repair :: struct #align 8 {
+    snt_isn: __be32;
     rcv_isn: __be32;
     snd_sne: u32;
     rcv_sne: u32;

@@ -227,8 +227,8 @@ ARM_CACHE_ALIGNMENT_SIZE :: 128;
 
     PARM64_NT_NEON128 :: *_ARM64_NT_NEON128;
 
-    _ARM64_NT_CONTEXT :: struct {
-        ContextFlags: u32 #align 16;
+    _ARM64_NT_CONTEXT :: struct #align 16 {
+        ContextFlags: u32;
         Cpsr: u32;
         using anonymous_0: union {
             using anonymous_0_0: struct {
@@ -327,8 +327,8 @@ ARM_CACHE_ALIGNMENT_SIZE :: 128;
     CONTEXT_EXCEPTION_ACTIVE :: 0x08000000;
     CONTEXT_UNWOUND_TO_CALL :: CONTEXT_ARM64_UNWOUND_TO_CALL;
 
-    _CONTEXT :: struct {
-        ContextFlags: u32 #align 16;
+    _CONTEXT :: struct #align 16 {
+        ContextFlags: u32;
         Cpsr: u32;
         using anonymous_0: union {
             using anonymous_0_0: struct {
@@ -3809,8 +3809,8 @@ EXCEPTION_ROUTINE :: #type (ExceptionRecord: *_EXCEPTION_RECORD, EstablisherFram
 KSPIN_LOCK :: u64;
 PKSPIN_LOCK :: *KSPIN_LOCK;
 
-_M128A :: struct {
-    Low: u64 #align 16;
+_M128A :: struct #align 16 {
+    Low: u64;
     High: s64;
 }
 
@@ -3931,7 +3931,7 @@ _ARM64_NT_NEON128 :: union {
 
 ARM64_NT_NEON128 :: _ARM64_NT_NEON128;
 
-_ARM64EC_NT_CONTEXT :: struct {
+_ARM64EC_NT_CONTEXT :: struct #align 16 {
     using anonymous_0: union {
         using anonymous_0_0: struct {
             AMD64_P1Home: DWORD64 #align 8;
@@ -4029,7 +4029,7 @@ _ARM64EC_NT_CONTEXT :: struct {
             AMD64_LastExceptionToRip: DWORD64;
             AMD64_LastExceptionFromRip: DWORD64;
         };
-    } #align 16;
+    };
 }
 
 ARM64EC_NT_CONTEXT :: _ARM64EC_NT_CONTEXT;
@@ -6451,8 +6451,8 @@ _MEMORY_BASIC_INFORMATION32 :: struct {
 MEMORY_BASIC_INFORMATION32 :: _MEMORY_BASIC_INFORMATION32;
 PMEMORY_BASIC_INFORMATION32 :: *_MEMORY_BASIC_INFORMATION32;
 
-_MEMORY_BASIC_INFORMATION64 :: struct {
-    BaseAddress: u64 #align 16;
+_MEMORY_BASIC_INFORMATION64 :: struct #align 16 {
+    BaseAddress: u64;
     AllocationBase: u64;
     AllocationProtect: u32;
     __alignment1: u32;
@@ -8873,18 +8873,18 @@ RtlUnwind :: (TargetFrame: PVOID = null, TargetIp: PVOID = null, ExceptionRecord
 RtlPcToFileHeader :: (PcValue: PVOID, BaseOfImage: *PVOID) -> PVOID #c_call #foreign kernel32;
 RtlUnwindEx :: (TargetFrame: PVOID = null, TargetIp: PVOID = null, ExceptionRecord: PEXCEPTION_RECORD = null, ReturnValue: PVOID, ContextRecord: PCONTEXT, HistoryTable: PUNWIND_HISTORY_TABLE = null) -> void #c_call #foreign kernel32;
 
-_SLIST_ENTRY :: struct {
-    Next: *_SLIST_ENTRY #align 16;
+_SLIST_ENTRY :: struct #align 16 {
+    Next: *_SLIST_ENTRY;
 }
 
 SLIST_ENTRY :: _SLIST_ENTRY;
 PSLIST_ENTRY :: *_SLIST_ENTRY;
 
-_SLIST_HEADER :: union {
+_SLIST_HEADER :: union #align 16 {
     using anonymous_0: struct {
         Alignment: u64 #align 8;
         Region: u64;
-    } #align 16;
+    };
     Header8: struct {
         __bitfield_anonymous_1: u64 #align 8;
         /*

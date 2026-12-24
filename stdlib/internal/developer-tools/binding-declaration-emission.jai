@@ -928,8 +928,14 @@ binding_struct_body :: (builder: *String_Builder, record: *Struct, existing: *[.
     if extra_info && extra_info.explicit_layout append(builder, " #no_padding");
     if explicit_alignment > 0 alignment = explicit_alignment;
 
-    // A struct as a whole takes no `#align`; its first data member carries the alignment instead.
+    // Arm passes a record by the alignment of its members, so one that C aligns as a whole is aligned as a whole
+    // here too. The first data member of any other carries the record's alignment.
     pending_alignment := alignment;
+
+    if alignment > 0 && array_find(gm_current_session().aligned_as_a_whole, cast(*void) record) {
+        print_to_builder(builder, " #align %", alignment);
+        pending_alignment = 0;
+    }
 
     append(builder, " {\n");
     generator.tab_depth += 1;

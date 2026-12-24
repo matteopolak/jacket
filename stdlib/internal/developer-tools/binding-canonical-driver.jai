@@ -451,8 +451,6 @@ binding_print_section :: (builder: *String_Builder, sections: *[..] Binding_Sect
         return true;
     }
 
-    gm_report_arm_alignment(generator, declaration);
-
     if fragment.failed {
         builder.failed = true;
         return false;

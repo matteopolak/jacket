@@ -930,7 +930,7 @@ VM_PROT_TPRO :: cast(s32) 0x200;
     processor_cpu_stat_data_t :: processor_cpu_stat;
     processor_cpu_stat_t :: *processor_cpu_stat;
 
-    processor_cpu_stat64 :: struct #no_padding {
+    processor_cpu_stat64 :: struct #no_padding #align 4 {
         irq_ex_cnt: u64 #align 4;
         ipi_cnt: u64 #align 4;
         timer_cnt: u64 #align 4;

@@ -64,9 +64,8 @@
 //
 // ## Records aligned as a whole
 //
-// An `aligned` attribute on a whole C record does not change how Arm places an argument of it, but the Jai struct carries
-// the alignment on a member, which does. The generator warns about each function, method and
-// callback type that takes such a record by value on an Arm target; pass it by pointer through C code.
+// A record that an `aligned` attribute aligns as a whole becomes `struct #align N`, so C and Jai pass it by value the
+// same way on Arm. A member's own alignment stays on the member.
 //
 // ## `long double`
 //
