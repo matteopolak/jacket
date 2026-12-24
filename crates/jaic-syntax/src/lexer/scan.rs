@@ -449,8 +449,13 @@ impl<'a> Lexer<'a> {
 
     /// Skips a byte order mark and a `#!` line at the start of the text.
     pub(super) fn begin(&mut self) {
+        // A range lexed again may begin further on, where `#!` is no shebang.
+        if self.at != 0 {
+            return;
+        }
+
         // Skip a UTF-8 byte order mark.
-        if self.at == 0 && self.src.starts_with(&[0xEF, 0xBB, 0xBF]) {
+        if self.src.starts_with(&[0xEF, 0xBB, 0xBF]) {
             self.at = 3;
         }
 
