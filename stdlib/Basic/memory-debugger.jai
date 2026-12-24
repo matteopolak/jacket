@@ -339,10 +339,25 @@ debug_release :: (owner: Allocator, memory: *void, heap: bool, block := false, i
     context.inside_memory_debugger = true;
     context.logger = runtime_support_default_logger;
 
+    record := detach_debug_allocation(owner, memory, heap, block, ignore_other_owners);
+
+    if !record return;
+
+    debug_acquire();
+    released := record;
+
+    if heap released = take_owned_locked(owner, released);
+
+    count_and_finish_release_locked(record, released);
+}
+
+// Takes the record of what `owner` holds at `memory` out of the registry and returns it, or null when there is none
+// to take.
+detach_debug_allocation :: (owner: Allocator, memory: *void, heap: bool, block: bool, ignore_other_owners: bool) -> *Allocation {
     // An allocator that ignores `.FREE` still takes its blocks back when it says so.
     if !heap && !block {
         caps := cast(Allocator_Caps) cast(u64) owner.proc(.CAPS, 0, 0, null, owner.data);
-        if (caps & .FREE) == 0 return;
+        if (caps & .FREE) == 0 return null;
     }
 
     debug_acquire();
@@ -351,27 +366,69 @@ debug_release :: (owner: Allocator, memory: *void, heap: bool, block := false, i
     // External/raw allocations are outside this registry's instrumentation.
     if !record {
         debug_unlock();
-        return;
+        return null;
     }
 
     if record.owner.proc != owner.proc || record.owner.data != owner.data {
         debug_unlock();
-        if ignore_other_owners return;
+        if ignore_other_owners return null;
         context.assertion_failed(#location(), "memory debugger: invalid free or allocator ownership mismatch");
-        return;
+        return null;
     }
 
     unlink_debug_allocation_locked(record);
-    released := record;
+    debug_unlock();
 
-    #if VISUALIZE_MEMORY_DEBUGGER if !heap {
+    return record;
+}
+
+// Reports `record` as freed, along with the rest of `released`, then drops the lock.
+count_and_finish_release_locked :: (record: *Allocation, released: *Allocation) {
+    #if VISUALIZE_MEMORY_DEBUGGER if !record.heap {
         frame_frees += 1;
         frame_freed_bytes += cast(u64) record.size;
     }
 
-    if heap released = take_owned_locked(owner, released);
-
     finish_release_locked(released);
+}
+
+// Sets aside the record of a range about to be resized: the allocator may hand its address out again before the
+// resize returns. Null when there is nothing to set aside. Give the result to `finish_debug_resize`.
+begin_debug_resize :: (owner: Allocator, memory: *void) -> *Allocation {
+    if Debug_Context.is_active() return null;
+
+    push_context,defer_pop;
+    context.inside_memory_debugger = true;
+    context.logger = runtime_support_default_logger;
+
+    return detach_debug_allocation(owner, memory, false, false, false);
+}
+
+// Forgets the record from `begin_debug_resize` when the range was resized, and puts it back when the resize failed.
+finish_debug_resize :: (record: *Allocation, resized: bool) {
+    if !record return;
+
+    push_context,defer_pop;
+    context.inside_memory_debugger = true;
+    context.logger = runtime_support_default_logger;
+    debug_acquire();
+
+    if resized {
+        count_and_finish_release_locked(record, record);
+        return;
+    }
+
+    link_debug_allocation_locked(record);
+    debug_unlock();
+}
+
+link_debug_allocation_locked :: (record: *Allocation) {
+    record.next = debug_records;
+    if debug_records debug_records.previous = record;
+
+    debug_records = record;
+    Debug_Index.table_add(debug_index_for(record.heap, record.block), record.memory, record);
+    if !record.heap && !record.block link_owned_locked(record);
 }
 
 // Unlinks every live range `owner` holds onto the front of `released` and returns the new head. Costs the number
