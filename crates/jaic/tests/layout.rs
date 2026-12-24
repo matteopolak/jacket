@@ -316,3 +316,32 @@ fn ide_forward_anchor_navigation_and_padding_use_storage_order() {
         (Some(8), 8, 4)
     );
 }
+
+/// A constant is a member of its struct's type information wherever the body declares it, and the
+/// code that makes the constant's value sees the fields.
+#[test]
+fn type_info_lists_the_constants_of_an_if_branch() {
+    let (compiler, result) = test_support::compiler::compile_with_stdlib(
+        "Pair :: struct(T: Type) {\n\
+             x: T;\n\
+             #if T == bool { TRUE :: #run made(Pair(T)); } else { ONE :: #run made(Pair(T)); }\n\
+         }\n\
+         made :: ($V: Type) -> int #modify { return (cast(*Type_Info) V).type == .STRUCT; } {\n\
+             return (cast(*Type_Info_Struct) V).members.count;\n\
+         }\n\
+         named :: (T: Type, name: string) -> bool {\n\
+             for (cast(*Type_Info_Struct) T).members\n\
+                 if it.name == name && (it.flags & .CONSTANT) return true;\n\
+             return false;\n\
+         }\n\
+         main :: () {\n\
+             #assert #run named(Pair(u8), \"ONE\");\n\
+             #assert !#run named(Pair(u8), \"TRUE\");\n\
+             #assert #run named(Pair(bool), \"TRUE\");\n\
+         }",
+    );
+
+    if let Err(error) = result {
+        panic!("{}", error.render(&compiler.src.sources));
+    }
+}

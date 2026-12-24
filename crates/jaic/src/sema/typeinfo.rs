@@ -164,6 +164,15 @@ impl Compiler {
 
         self.ty.building_infos.push((ty, g));
 
+        // The constants of its `#if` branches are declared before they are looked for. A branch
+        // that is wrong stays the error of the code that looks a name up in the struct.
+        if let Some(s) = self.ty.types.as_struct(ty)
+            && let Some(scope) = self.ty.struct_asts.get(&s).map(|src| src.scope)
+            && let Err(error) = self.expand_pending(scope)
+        {
+            self.diag.deferred_errors.push(error);
+        }
+
         // A struct's constants can run code that reads this descriptor (a `#run`, or a
         // `#modify` of a procedure it calls): that code gets the fields, which come first.
         if let Some(s) = self.ty.types.as_struct(ty)
