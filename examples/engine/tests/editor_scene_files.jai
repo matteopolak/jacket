@@ -178,3 +178,104 @@ scene_files_the_dirty_mark_outlives_forgotten_steps :: (t: *Test) {
     expect_equal(get(*f.game.world, e, Name).text, "name 1");
     expect(scene_is_dirty(ed));
 } @test
+
+scene_files_undo_while_playing_stops_at_the_edits_from_before :: (t: *Test) {
+    f: Scene_Files;
+
+    open_scene_files(*f);
+    defer close_scene_files(*f);
+    ed := f.ed;
+    world := *f.game.world;
+    e := find_entity(world, "first");
+
+    rename_entity(ed, e, "a");
+    rename_entity(ed, e, "b");
+
+    editor_play(ed);
+    expect(!can_undo(ed));
+    expect_equal(undo_label(ed), "");
+    expect(!undo(ed));
+
+    rename_entity(ed, e, "while playing");
+    expect(can_undo(ed));
+    expect(undo(ed));
+    expect(!undo(ed));
+    expect_equal(get(world, e, Name).text, "b");
+
+    editor_stop(ed);
+    expect_equal(ed.undo.done.count, 2);
+    expect(undo(ed));
+    expect_equal(get(world, e, Name).text, "a");
+    expect(undo(ed));
+    expect_equal(get(world, e, Name).text, "first");
+} @test
+
+// Many edits while playing push the history past its limit: only their own steps are forgotten.
+scene_files_edits_while_playing_do_not_push_out_the_history :: (t: *Test) {
+    f: Scene_Files;
+
+    open_scene_files(*f);
+    defer close_scene_files(*f);
+    ed := f.ed;
+    world := *f.game.world;
+    e := find_entity(world, "first");
+
+    ed.undo.limit = 3;
+    rename_entity(ed, e, "a");
+    rename_entity(ed, e, "b");
+
+    editor_play(ed);
+    for 1..6 rename_entity(ed, e, tprint("play %", it));
+
+    editor_stop(ed);
+    expect_equal(ed.undo.done.count, 2);
+    expect_equal(get(world, e, Name).text, "b");
+    expect(undo(ed));
+    expect(undo(ed));
+    expect_equal(get(world, e, Name).text, "first");
+} @test
+
+// Applying a prefab forgets the history. Edits made after that while playing still go with the game.
+scene_files_stop_drops_edits_made_after_the_history_was_forgotten :: (t: *Test) {
+    f: Scene_Files;
+
+    open_scene_files(*f);
+    defer close_scene_files(*f);
+    ed := f.ed;
+    e := find_entity(*f.game.world, "first");
+
+    rename_entity(ed, e, "a");
+    rename_entity(ed, e, "b");
+    editor_play(ed);
+    clear_undo(ed);
+    rename_entity(ed, e, "c");
+    expect(can_undo(ed));
+    editor_stop(ed);
+
+    expect_equal(ed.undo.done.count, 0);
+    expect_equal(get(*f.game.world, e, Name).text, "b");
+} @test
+
+// A drag that is still open when play starts must not change the step from before play.
+scene_files_a_drag_across_play_leaves_the_step_before_it :: (t: *Test) {
+    f: Scene_Files;
+
+    open_scene_files(*f);
+    defer close_scene_files(*f);
+    ed := f.ed;
+    world := *f.game.world;
+    e := find_entity(world, "first");
+    position := editor_field(Transform, "position");
+    where := component_target(e, component_id(Transform));
+
+    begin_drag(ed);
+    set_field_vector(ed, where, position, .{ 1, 0, 0, 0 });
+    editor_play(ed);
+    set_field_vector(ed, where, position, .{ 7, 0, 0, 0 });
+    end_drag(ed);
+    editor_stop(ed);
+
+    undo(ed);
+    redo(ed);
+    expect_equal(get(world, e, Transform).position.x, 1.0);
+} @test

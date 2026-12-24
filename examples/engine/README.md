@@ -434,7 +434,8 @@ onto the dock to put it back. Drag a divider to resize. The layout is saved to `
   View > Zoom In, Zoom Out and Actual Size and the command palette do the same. The zoom is kept in the preferences
   and works in every window, including detached panes.
 
-Play runs the game in place, and Stop puts the scene back as it was.
+Play runs the game in place, and Stop puts the scene back as it was. Undo while playing stops at the edits
+made before Play.
 
 With no arguments the editor opens `games/showcase`, a project with a scene each for rendering, terrain, physics,
 navigation, 2D and multiplayer. Its scripts are built in on the first start, and the editor restarts into the

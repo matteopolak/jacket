@@ -490,14 +490,12 @@ fill_edit_menu :: (data: *void, items: *[..] Menu_Entry) {
     ed := cast(*Editor) data;
     has_selection := ed.selection.count > 0;
 
-    undo_label := "Undo";
-
-    if ed.undo.done.count undo_label = tprint("Undo %", ed.undo.done[ed.undo.done.count - 1].label);
+    undo_text := ifx can_undo(ed) then tprint("Undo %", undo_label(ed)) else "Undo";
 
     redo_label := "Redo";
     if ed.undo.undone.count redo_label = tprint("Redo %", ed.undo.undone[ed.undo.undone.count - 1].label);
 
-    array_add(items, .{ label = undo_label, icon = .UNDO, shortcut = "Ctrl+Z", enabled = ed.undo.done.count > 0, on_select = handler(ed, (ed: *Editor) {
+    array_add(items, .{ label = undo_text, icon = .UNDO, shortcut = "Ctrl+Z", enabled = can_undo(ed), on_select = handler(ed, (ed: *Editor) {
         undo(ed);
     }) });
     array_add(items, .{ label = redo_label, icon = .REDO, shortcut = "Ctrl+Y", enabled = ed.undo.undone.count > 0, on_select = handler(ed, (ed: *Editor) {

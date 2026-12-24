@@ -69,7 +69,7 @@ Editor :: struct {
     snapshot: string;
     snapshot_entities: [..] Entity;
     snapshot_time: Game_Time;
-    undo_mark: s64;
+    undo_mark: s64; // how many steps the history had when play started
     has_snapshot: bool;
     hooks: Editor_Hooks;
     physics_bytes: [..] u8;

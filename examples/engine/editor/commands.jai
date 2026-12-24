@@ -89,7 +89,13 @@ free_undo :: (stack: *Undo_Stack) {
 
 // Whether there is something to undo.
 can_undo :: (ed: *Editor) -> bool {
-    return ed.undo.done.count > 0;
+    return ed.undo.done.count > undo_floor(ed);
+}
+
+// How many of the oldest steps cannot be undone now. While playing these are the ones from before Play: they made the
+// scene that Stop brings back.
+undo_floor :: (ed: *Editor) -> s64 {
+    return ifx ed.has_snapshot then ed.undo_mark else 0;
 }
 
 // Whether there is something to redo.
@@ -99,7 +105,7 @@ can_redo :: (ed: *Editor) -> bool {
 
 // The label of the edit `undo` would take back, or "".
 undo_label :: (ed: *Editor) -> string {
-    if !ed.undo.done.count return "";
+    if !can_undo(ed) return "";
     return ed.undo.done[ed.undo.done.count - 1].label;
 }
 
@@ -153,16 +159,17 @@ end_group :: (ed: *Editor) {
 // Takes back the last edit (and the rest of its group). Returns false when there is nothing to undo.
 undo :: (ed: *Editor) -> bool {
     stack := *ed.undo;
-    if !stack.done.count return false;
+    if !can_undo(ed) return false;
 
+    floor := undo_floor(ed);
     group := stack.done[stack.done.count - 1].group;
 
-    while stack.done.count {
+    while stack.done.count > floor {
         command := pop(*stack.done);
         apply_command(ed, *command, false);
         array_add(*stack.undone, command);
 
-        if group == 0 || stack.done.count == 0 || stack.done[stack.done.count - 1].group != group break;
+        if group == 0 || stack.done.count == floor || stack.done[stack.done.count - 1].group != group break;
     }
 
     after_scene_change(ed, true);
@@ -197,6 +204,7 @@ clear_undo :: (ed: *Editor) {
     free_undo(*ed.undo);
     ed.undo.next_id = next;
     ed.undo.base = new_step_id(*ed.undo);
+    ed.undo_mark = 0; // no step from before Play is left
 }
 
 // An id no step had before.
@@ -215,9 +223,11 @@ scene_step :: (ed: *Editor) -> u64 {
 }
 
 // Records a finished command: it goes on the stack, the redo history is dropped and the oldest
-// entries past the limit are forgotten. The command's memory now belongs to the stack.
+// entries past the limit are forgotten. The command's memory now belongs to the stack. While playing the steps from
+// before Play stay as they are, so the limit counts the ones made since.
 push_command :: (ed: *Editor, command: Command) {
     stack := *ed.undo;
+    floor := undo_floor(ed);
     cmd := command;
     cmd.group = stack.group;
     cmd.id = new_step_id(stack);
@@ -232,7 +242,7 @@ push_command :: (ed: *Editor, command: Command) {
     stack.undone.count = 0;
 
     // A field edit in the middle of a drag folds into the entry the drag started.
-    if cmd.kind == .FIELD && cmd.merge_token != 0 && stack.done.count {
+    if cmd.kind == .FIELD && cmd.merge_token != 0 && stack.done.count > floor {
         top := *stack.done[stack.done.count - 1];
 
         if top.kind == .FIELD && top.merge_token == cmd.merge_token && top.entity == cmd.entity && top.component == cmd.component
@@ -246,10 +256,12 @@ push_command :: (ed: *Editor, command: Command) {
 
     array_add(*stack.done, cmd);
 
-    while stack.done.count > stack.limit {
-        if !stack.done[0].raw stack.base = stack.done[0].id;
-        free_command(*stack.done[0]);
-        array_ordered_remove_by_index(*stack.done, 0);
+    while stack.done.count - floor > stack.limit {
+        oldest := *stack.done[floor];
+
+        if floor == 0 && !oldest.raw stack.base = oldest.id;
+        free_command(oldest);
+        array_ordered_remove_by_index(*stack.done, floor);
     }
 }
 
