@@ -85,6 +85,22 @@ class GrantTests(unittest.TestCase):
         self.assertEqual([call.args[0][-1] for call in change.call_args_list],
                          [f'*{one}:(OI)(CI)(RX)', f'*{other}:(OI)(CI)(RX)'])
 
+    def test_only_the_names_in_the_folders_above_are_granted_once(self):
+        done = mock.Mock(returncode=0)
+        with tempfile.TemporaryDirectory() as top, mock.patch.dict(winsandbox.READERS, clear=True), \
+                mock.patch('atexit.register'), mock.patch.object(Path, 'home', return_value=Path('/nobody')), \
+                mock.patch.object(winsandbox, 'change_access', return_value=done) as change:
+            first, second = Path(top).resolve() / 'one', Path(top).resolve() / 'two'
+            above = winsandbox.folders_above(first)
+            self.assertEqual(above[0], Path(top).resolve())
+            sids = winsandbox.name_capabilities(first)
+            self.assertEqual(winsandbox.name_capabilities(second), sids)
+        self.assertEqual([call.args[0][1:] for call in change.call_args_list],
+                         [[str(folder), '/grant', f'*{sid}:(S,RD)'] for folder, sid in zip(above, sids, strict=True)])
+
+    def test_no_name_in_the_users_profile_is_granted(self):
+        self.assertEqual(winsandbox.folders_above(Path.home() / 'src' / 'llvm'), [])
+
     def test_a_drive_root_or_the_home_folder_is_never_granted(self):
         with self.assertRaises(winsandbox.ContainerError):
             winsandbox.reject_broad(Path(Path.home().anchor))
@@ -537,6 +553,27 @@ class AppContainerTests(unittest.TestCase):
             finally:
                 sandbox.close()
         self.assertEqual(done.stdout.strip(), 'tool', done.stderr)
+
+    def test_a_program_learns_the_long_name_of_what_it_reads(self):
+        if Path.home().resolve() in ROOT.resolve().parents:
+            self.skipTest('needs a checkout outside the profile, whose names a sandbox never lists')
+        with tempfile.TemporaryDirectory(dir=ROOT) as install, tempfile.TemporaryDirectory() as folder:
+            secret = Path(install) / 'beside'
+            (Path(install) / 'llvm').mkdir()
+            secret.write_text('closed', encoding='utf-8')
+            scratch, tool = Path(folder), Path(install) / 'llvm' / 'a long name.txt'
+            tool.write_text('tool', encoding='utf-8')
+            sandbox = Sandbox(reads=[Path(sys.base_prefix), tool.parent], writes=[scratch])
+            script = ('import ctypes\nlong = ctypes.create_unicode_buffer(1000)\n'
+                      f'ctypes.windll.kernel32.GetLongPathNameW({str(tool)!r}, long, 1000)\nprint(long.value)\n'
+                      f'open({str(secret)!r})')
+            try:
+                done = subprocess.run(sandbox.wrap([PYTHON, '-c', script]), cwd=scratch, env=environment(scratch),
+                                      capture_output=True, text=True, encoding='utf-8', timeout=60)
+            finally:
+                sandbox.close()
+        self.assertEqual(done.stdout.strip(), str(tool), done.stderr)
+        self.assertIn('PermissionError', done.stderr)
 
     def test_killing_the_launcher_kills_the_command(self):
         with tempfile.TemporaryDirectory() as folder:

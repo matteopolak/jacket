@@ -6,7 +6,8 @@ other files, and can read only what their SIDs or `ALL APPLICATION PACKAGES` are
 and Program Files already are. With `icacls`, the harness grants the container SID modify access to the
 run's scratch folder and takes it away when the sandbox closes. Each folder or file to read (the
 compilers' installs, the stdlib, the workload copies) is granted once per run to a capability SID of its
-own (`read_capability`), which the containers that may read it hold.
+own (`read_capability`), which the containers that may read it hold, with one for the names in each folder
+above it (`name_capabilities`).
 
 A program that loads user32 (most do) also needs to open the session's window station and desktop. An
 interactive desktop admits AppContainers; the window station of a service session, such as an ssh login,
@@ -98,6 +99,11 @@ def grant_command(path: Path, sid: str, write: bool) -> list[str]:
     return ['icacls', str(path), '/grant', f'*{sid}:{flags}({rights})']
 
 
+def list_command(folder: Path, sid: str) -> list[str]:
+    """`icacls` arguments that let the container list the names in `folder`, and read nothing in it."""
+    return ['icacls', str(folder), '/grant', f'*{sid}:(S,RD)']
+
+
 def revoke_command(path: Path, sid: str) -> list[str]:
     return ['icacls', str(path), '/remove:g', f'*{sid}']
 
@@ -141,6 +147,10 @@ READERS: dict[str, str] = {}
 _READERS_LOCK = threading.Lock()
 
 
+def new_capability() -> str:
+    return 'S-1-15-3-1024-' + '-'.join(str(secrets.randbits(32)) for _ in range(8))
+
+
 def read_capability(path: Path) -> str:
     """The capability SID that may read `path`, granted the first time it is asked for and revoked when
     this process exits.
@@ -156,13 +166,44 @@ def read_capability(path: Path) -> str:
         sid = READERS.get(key)
         if sid is None:
             reject_broad(path)
-            sid = 'S-1-15-3-1024-' + '-'.join(str(secrets.randbits(32)) for _ in range(8))
+            sid = new_capability()
             # A read grant can fail on a folder everyone already reads (Program Files, a protected
             # install): a container reads it through ALL APPLICATION PACKAGES, so that is not an error.
             if change_access(grant_command(path, sid, False)).returncode == 0:
                 atexit.register(revoke, path, sid)
             READERS[key] = sid
     return sid
+
+
+def folders_above(path: Path) -> list[Path]:
+    """The folders whose names a container that reads `path` may list, nearest first. None for a path in the
+    user's profile, whose names stay hidden. Windows itself lets every container list the system drive."""
+    path = Path(path).resolve()
+    if Path.home().resolve() in path.parents:
+        return []
+    return [parent for parent in path.parents if str(parent) != os.environ.get('SystemDrive', '') + '\\']
+
+
+def name_capabilities(path: Path) -> list[str]:
+    """The capability SIDs that may list the names in each folder above `path`, granted like `read_capability`'s and
+    not inherited: what is in those folders stays closed.
+
+    Windows finds a file's long path name by listing every folder above it, and LLVM's programs ask for their own
+    when they start: without this, a `clang` outside Program Files ends with `permission denied`.
+    """
+    sids = []
+    for folder in folders_above(path):
+        key = f'names in {folder}'
+        with _READERS_LOCK:
+            sid = READERS.get(key)
+            if sid is None:
+                sid = READERS[key] = new_capability()
+                # Only its owner or an administrator can change a drive's access list. A program that needs the
+                # names then says so itself.
+                if change_access(list_command(folder, sid)).returncode == 0:
+                    atexit.register(revoke, folder, sid)
+        sids.append(sid)
+    return sids
 
 
 def revoke(path: Path, sid: str) -> None:
@@ -197,7 +238,8 @@ class AppContainer:
             change_window_access(self.sid_pointer, winapi.GRANT_ACCESS)
             self.window_grants = True
             # A path listed twice is one capability: `CreateProcess` refuses a repeated one.
-            self.capabilities = list(dict.fromkeys(read_capability(path) for path in map(Path, reads) if path.exists()))
+            self.capabilities = list(dict.fromkeys(sid for path in map(Path, reads) if path.exists()
+                                                   for sid in (read_capability(path), *name_capabilities(path))))
             for path in writes:
                 self.grant(path)
             self.security = winapi.security_capabilities(self.sid_pointer, self.capabilities)
