@@ -89,7 +89,7 @@ parse_arguments :: ($T: Type, flags := Default_Argument_Flags, help_triggers: []
 
         if option name = S.slice(arg, prefix.count, arg.count);
 
-        if !free_only for trigger: help_triggers if name == trigger {
+        if option for trigger: help_triggers if name == trigger {
             show_help(T, flags, help_triggers);
             return false, values, assigned, free_args;
         }
