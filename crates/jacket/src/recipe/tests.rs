@@ -23,6 +23,13 @@ library = "libsmall"
 units = ["small.c"]
 "#;
 
+/// `SMALL` fetched from `address`, with a library that exports the names that start with `prefix`, which a Windows DLL needs.
+fn exporting(prefix: &str, address: &str) -> String {
+    SMALL
+        .replace("https://example.com", address)
+        .replace("[build]", &format!("[build]\nexports = [\"{prefix}\"]"))
+}
+
 fn parse(text: &str) -> Result<Recipe, String> {
     Recipe::parse("small", text, &[])
 }
@@ -401,7 +408,7 @@ fn served_at(body: Vec<u8>, requests: usize) -> String {
 fn served_to(body: Vec<u8>, requests: usize) -> Recipe {
     let address = served_at(body, requests);
 
-    parse(&SMALL.replace("https://example.com", &address)).unwrap()
+    parse(&exporting("small_", &address)).unwrap()
 }
 
 /// Serves `body` to one request.
@@ -583,9 +590,7 @@ fn a_unit_beside_the_recipe_is_compiled_and_not_bound() {
 
     dir.write("in/small-1.0.0/small.h", "int small_answer(void);\n");
     let address = served_at(archive_of(&dir), 1);
-    let text = SMALL
-        .replace("https://example.com", &address)
-        .replace("\"small.c\"", "\"@recipe/answer.cpp\"");
+    let text = exporting("small_", &address).replace("\"small.c\"", "\"@recipe/answer.cpp\"");
     let unit = "extern \"C\" {\n#include \"small.h\"\n\
                 int small_hidden(void) { return 42; }\n\
                 int small_answer(void) { return small_hidden(); }\n}\n";
@@ -647,7 +652,7 @@ fn headers_beside_the_recipe_configure_the_build_and_the_declarations() {
         "#include <small.h>\nint small_answer(void) { return sizeof(Small); }\n",
     );
     let address = served_at(archive_of(&dir), 1);
-    let text = SMALL.replace("https://example.com", &address).replace(
+    let text = exporting("own_", &address).replace(
         "[build]",
         "[build]\nheaders = [\"config.h\", \"names.h\"]\nforced-includes = [\"names.h\"]",
     );
@@ -691,9 +696,8 @@ fn a_patched_library_leaves_the_fetched_source_alone() {
     let dir = TempDir::new("recipe-patched");
     let cache = Cache::new(dir.path().join("cache"));
     let address = served_at(archive(&dir), 1);
-    let text = SMALL
-        .replace("https://example.com", &address)
-        .replace("[source]", "[source]\npatches = [\"small.patch\"]");
+    let text =
+        exporting("small_", &address).replace("[source]", "[source]\npatches = [\"small.patch\"]");
     let generator = jacket_config::env::TEST_BINDGEN
         .os()
         .expect("JACKET_TEST_BINDGEN");
@@ -822,8 +826,7 @@ fn a_recipes_system_folder_hides_the_machines_headers() {
         "int small_answer(void) { return 42; }\n",
     );
     let address = served_at(archive_of(&dir), 1);
-    let text = SMALL
-        .replace("https://example.com", &address)
+    let text = exporting("small_", &address)
         .replace("[build]", "system-includes = [\"include\"]\n\n[build]");
     let recipe = parse(&text).unwrap();
     let generator = jacket_config::env::TEST_BINDGEN
@@ -861,9 +864,7 @@ fn a_cpp_header_finds_the_cpp_library() {
         "int small_answer(void) { return 42; }\n",
     );
     let address = served_at(archive_of(&dir), 1);
-    let text = SMALL
-        .replace("https://example.com", &address)
-        .replace("[build]", "cplusplus = true\n\n[build]");
+    let text = exporting("small_", &address).replace("[build]", "cplusplus = true\n\n[build]");
     let recipe = parse(&text).unwrap();
     let generator = jacket_config::env::TEST_BINDGEN
         .os()
@@ -907,9 +908,7 @@ fn the_methods_of_a_class_are_bound_to_the_library() {
         "#include \"small.h\"\nint Small::answer() const { return value; }\n",
     );
     let address = served_at(archive_of(&dir), 1);
-    let text = SMALL
-        .replace("https://example.com", &address)
-        .replace("small.c\"", "small.cpp\"");
+    let text = exporting("Small", &address).replace("small.c\"", "small.cpp\"");
     let recipe = parse(&text).unwrap();
     let generator = jacket_config::env::TEST_BINDGEN
         .os()
