@@ -232,3 +232,61 @@ fn a_using_enum_and_a_foreign_variable_load_without_being_read() {
         assert!(stubbed.contains(&name), "{name} is not among {stubbed:?}");
     }
 }
+
+/// Two files of a unit may import a module under one name when both name the same module, and
+/// the answer is the same whether the unit is read from source or from its records.
+#[test]
+fn a_named_import_repeated_in_a_unit_is_checked_as_from_source() {
+    let compile = |second: &str, imported: bool| {
+        let mut fs = VirtualFs::default();
+
+        fs.insert(ENTRY, "#load \"a.jai\";\n#load \"b.jai\";\n".as_bytes());
+        fs.insert(
+            "/modules/Unit/a.jai",
+            "using M :: #import \"Inner\";\nfirst :: M.INNER + INNER;\n".as_bytes(),
+        );
+        fs.insert(
+            "/modules/Unit/b.jai",
+            format!("M :: #import \"{second}\";\nsecond :: M.INNER;\n").as_bytes(),
+        );
+        fs.insert("/modules/Inner/module.jai", "INNER :: 9;\n".as_bytes());
+        fs.insert("/modules/Other/module.jai", "INNER :: 1;\n".as_bytes());
+        fs.insert(
+            "/app/main.jai",
+            "#import \"Unit\";\nmain :: () { a := first + second; }\n".as_bytes(),
+        );
+
+        let fs: SharedFs = Arc::new(fs);
+        let mut compiler = Compiler::new(options(), fs.clone());
+
+        compiler
+            .parse_sources(&[ProgramSource::File("/app/main.jai".into())])
+            .expect("loads");
+
+        if imported {
+            let records = export_unit(options(), fs, Path::new(ENTRY)).map_err(|_| "no records")?;
+
+            compiler
+                .import_unit(&records, Path::new(ENTRY))
+                .map_err(|_| "no import")?;
+        }
+
+        let result = compiler
+            .settle_parsed()
+            .and_then(|()| compiler.finish_program());
+
+        Ok::<_, &str>(match result {
+            Ok(()) => "ok".to_owned(),
+            Err(error) => error.message.clone(),
+        })
+    };
+
+    assert_eq!(compile("Inner", false), Ok("ok".to_owned()));
+    assert_eq!(compile("Inner", true), Ok("ok".to_owned()));
+
+    let refused = compile("Other", false).expect("compiles from source");
+
+    assert!(refused.contains("`M`"), "{refused}");
+    // A unit that does not compile has no records to read it from.
+    assert_ne!(compile("Other", true), Ok("ok".to_owned()));
+}
