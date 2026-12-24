@@ -378,6 +378,14 @@ impl Interp {
 
         match value {
             Value::Place(place) => Ok(self.variable_of(program, expression, place)),
+            Value::Pointer {
+                addr, ..
+            } => Ok(VariableInfo {
+                name: expression.to_string(),
+                value: expression::scalar_text(&Scalar::Pointer(addr)),
+                type_name: "*void".into(),
+                ..VariableInfo::default()
+            }),
             Value::Scalar(scalar) => Ok(VariableInfo {
                 name: expression.to_string(),
                 value: expression::scalar_text(&scalar),
