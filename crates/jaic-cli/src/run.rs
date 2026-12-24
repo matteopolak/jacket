@@ -338,6 +338,13 @@ fn compile_and_run(mut cli: Cli) -> ExitCode {
         });
     }
 
+    for file in [&cli.deps_file, &cli.emit_references].into_iter().flatten() {
+        if let Err(message) = jaic::build::check_not_a_source(&compiler, file) {
+            print_error(&message);
+            return ExitCode::from(1);
+        }
+    }
+
     if let Some(file) = &cli.deps_file
         && let Err(error) = write_deps_file(file, &compiler, &workspaces.borrow())
     {

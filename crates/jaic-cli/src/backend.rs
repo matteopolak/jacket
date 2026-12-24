@@ -170,6 +170,17 @@ pub(super) fn build(
     }
 
     let mut backend = native_backend(cli, compiler.options.unit_cache.clone());
+
+    for path in [
+        Some(backend.output_file(&settings, &output)?),
+        cli.emit_ir.clone(),
+    ]
+    .iter()
+    .flatten()
+    {
+        jaic::build::check_not_a_source(compiler, path)?;
+    }
+
     let caps = backend.capabilities(&settings);
 
     timings::time("prepare output", || {

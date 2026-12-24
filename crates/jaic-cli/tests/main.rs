@@ -135,6 +135,8 @@ mod n_bit_targets;
 mod named_import_run_context;
 #[path = "native_link_always.rs"]
 mod native_link_always;
+#[path = "output_over_sources.rs"]
+mod output_over_sources;
 #[path = "overload_resolution.rs"]
 mod overload_resolution;
 #[path = "overloads.rs"]

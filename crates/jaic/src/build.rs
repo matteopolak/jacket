@@ -32,7 +32,7 @@ pub use self::calls::call;
 use self::drive::step;
 pub use self::meta_op::{LANGUAGE_VERSION, MetaOp, TOP_LEVEL_WORKSPACE, compiler_version};
 use self::option_snapshot::Snapshot;
-pub use self::output::{finish_all, hand_over_kept, report_executable};
+pub use self::output::{check_not_a_source, finish_all, hand_over_kept, report_executable};
 pub use self::registry::{
     SETTINGS_PRELUDE, WASI_RUNTIME_IMPORT, WEB_RUNTIME_IMPORT, dead_code_setting,
     entry_point_setting, import_rules, processor_setting, take_live_requests, take_own_sources,
