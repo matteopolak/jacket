@@ -116,7 +116,8 @@
         step(*session.ui);
         expect_equal(breakpoints(*session)[0], 4);
 
-        // A closed file keeps it, and shows it again.
+        // A file saved and closed keeps it, and shows it again.
+        expect(save_document(*session.ed));
         close_document(*session.ed, doc);
         step(*session.ui);
         expect_equal(breakpoints(*session)[0], 4);
@@ -267,6 +268,112 @@
         expect_equal(text, "theirs\n");
         expect(!debugging(*session.ed));
         expect(peek(session.ed.question) == .SAVE_OVER);
+    } @test
+
+    restart_ends_the_session_and_starts_another_without_waiting :: (t: *Test) {
+        session: Session;
+
+        open_session(t, *session, "normal");
+        defer close_session(*session);
+
+        start_debugging(*session.ed);
+        require(until(t, *session, paused));
+        restart_debugging(*session.ed);
+        expect(session.ed.debugger.client.phase == .ENDING);
+        require(until(t, *session, (session: *Session) -> bool {
+            text, _ := read_entire_file(session.log,, temp);
+
+            return find_index_from_right(text, "\"command\":\"initialize\"") > find_index_from_left(text, "\"command\":\"disconnect\"");
+        }));
+        require(until(t, *session, paused));
+        stop_debugging(*session.ed);
+        require(until(t, *session, idle));
+    } @test
+
+    lines_of_a_file_saved_and_closed_during_a_session_stay_those_of_the_build :: (t: *Test) {
+        session: Session;
+
+        open_session(t, *session, "normal");
+        defer close_session(*session);
+
+        other := tprint("%/lib.jai", session.ed.root);
+
+        write_entire_file(other, PROGRAM);
+        open_document(*session.ed, other);
+        step(*session.ui);
+        start_debugging(*session.ed);
+        require(until(t, *session, paused));
+
+        open_document(*session.ed, other);
+
+        doc := active_document(*session.ed);
+
+        move_caret(view(doc), 0);
+        insert_text(view(doc), "new\nnew\n");
+        sync_doc(doc);
+        expect(save_document(*session.ed));
+        expect_equal(built_line(*session.ed, doc.path, 5), 3);
+        close_document(*session.ed, doc);
+        expect_equal(built_line(*session.ed, other, 5), 3);
+        expect_equal(shown_line(*session.ed, other, 3), 5);
+        stop_debugging(*session.ed);
+        require(until(t, *session, idle));
+    } @test
+
+    discarding_changes_puts_breakpoints_back_on_the_lines_of_the_file :: (t: *Test) {
+        session: Session;
+
+        open_session(t, *session, "normal");
+        defer close_session(*session);
+
+        doc := active_document(*session.ed);
+
+        set_breakpoint_lines(*session.ed, session.source, int.[3]);
+        move_caret(view(doc), 0);
+        insert_text(view(doc), "new\nnew\n");
+        sync_doc(doc);
+        step(*session.ui);
+        close_document(*session.ed, doc);
+        expect_equal(breakpoints(*session)[0], 3);
+    } @test
+
+    saving_as_during_a_session_moves_the_breakpoints_in_the_adapter :: (t: *Test) {
+        session: Session;
+
+        open_session(t, *session, "normal");
+        defer close_session(*session);
+
+        set_breakpoint_lines(*session.ed, session.source, int.[3]);
+        start_debugging(*session.ed);
+        require(until(t, *session, paused));
+        change_document_path(*session.ed, active_document(*session.ed), tprint("%/other.jai", session.ed.root));
+        require(until(t, *session, (session: *Session) -> bool {
+            text, _ := read_entire_file(session.log,, temp);
+
+            return contains(text, "other.jai\"},\"breakpoints\":[{\"line\":4}]") && contains(text, "main.jai\"},\"breakpoints\":[]");
+        }));
+        stop_debugging(*session.ed);
+        require(until(t, *session, idle));
+    } @test
+
+    the_console_keeps_no_history_of_old_output :: (t: *Test) {
+        session: Session;
+
+        open_session(t, *session, "normal");
+        defer close_session(*session);
+
+        entered := enter_ui(*session.ed);
+
+        defer leave_ui(entered);
+
+        chunk := alloc_string(MOST_CONSOLE / 2,, temp);
+
+        for 0..chunk.count - 1 chunk[it] = #char "a";
+
+        for 0..5 append_console(*session.ed.debugger, chunk);
+
+        expect(session.ed.debugger.output.buffer.length <= MOST_CONSOLE);
+        expect(session.ed.debugger.output.buffer.added.count <= 2 * MOST_CONSOLE);
     } @test
 
     a_failed_build_is_read_in_the_console :: (t: *Test) {

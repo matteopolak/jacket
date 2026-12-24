@@ -139,6 +139,8 @@ change_document_path :: (ed: *Editor, doc: *Document, full: string) {
     bump(doc.diagnostics_rev);
     clear_language_popup(ed);
 
+    old := copy_string(doc.path,, temp);
+
     free(doc.path);
     free(doc.name);
     doc.path = replacement;
@@ -148,4 +150,11 @@ change_document_path :: (ed: *Editor, doc: *Document, full: string) {
     bump(ed.docs_rev);
     mark_tree_dirty(ed);
     sync_language(ed);
+
+    // The breakpoints went with the document.
+    if debugging(ed) {
+        if old.count send_breakpoints(ed, old);
+
+        send_breakpoints(ed, doc.path);
+    }
 }

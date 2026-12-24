@@ -21,6 +21,7 @@ Debugger :: struct {
     output: Text_Edit; // the program's output and the console
     input: Text_Edit; // the line typed into the console
     rows: [..] int; // the variables shown, top to bottom: indexes into `client.variables`
+    restarting: bool; // start again as soon as the session has ended
     jumped: int; // the `client.epoch` and frame whose line was last shown
     seen: int; // `client.revision` as last drawn
     phase: Dap.Phase; // as last drawn
@@ -198,6 +199,11 @@ remember_breakpoints :: (ed: *Editor, doc: *Document) {
 
     lines := breakpoint_lines(ed, doc.path);
 
+    // Changes that are thrown away take the lines back to where the file has them.
+    if is_dirty(doc) && doc.on_disk {
+        for *lines it.* = map_line(contents(*doc.edit), doc.disk_text, it.*);
+    }
+
     for *ed.debugger.closed if it.path == doc.path {
         array_reset(*it.lines);
         for line: lines array_add(*it.lines, line);
@@ -279,27 +285,37 @@ remember_built :: (ed: *Editor, path: string) -> string {
     return text;
 }
 
-// The line (from 0) of the program's text that line `line` of the editor's text is.
-built_line :: (ed: *Editor, path: string, line: int) -> int {
+// The text of `path` in the editor, or on disk when no document is open on it ("" when it cannot be read).
+current_text :: (ed: *Editor, path: string) -> string {
     doc := document_at(ed, path);
 
-    if !debugging(ed) || !doc return line;
+    if doc return contents(*doc.edit);
+
+    text, ok := read_entire_file(path,, temp);
+
+    return ifx ok then text else "";
+}
+
+// The line (from 0) of the program's text that line `line` of the editor's text is.
+built_line :: (ed: *Editor, path: string, line: int) -> int {
+    if !debugging(ed) return line;
 
     text := remember_built(ed, path);
+    now := current_text(ed, path);
 
-    if !text.count return line;
+    if !text.count || !now.count return line;
 
-    return map_line(contents(*doc.edit), text, line);
+    return map_line(now, text, line);
 }
 
 // The line (from 0) of the editor's text that line `line` of the program's text is.
 shown_line :: (ed: *Editor, path: string, line: int) -> int {
-    doc := document_at(ed, path);
     text := remember_built(ed, path);
+    now := current_text(ed, path);
 
-    if !doc || !text.count return line;
+    if !text.count || !now.count return line;
 
-    return map_line(text, contents(*doc.edit), line);
+    return map_line(text, now, line);
 }
 
 // The file and line (from 0, in the editor's text) of the selected frame, or "" when the program runs.
@@ -396,6 +412,9 @@ start_debugging :: (ed: *Editor) {
 
     started := Dap.start(client, command, ed.root, "{}");
 
+    // What the files hold now is what gets built.
+    if started for ed.docs if it.path.count remember_built(ed, it.path);
+
     if started set_status(ed, tprint("%Building for the debugger", ifx saved then "Saved your changes. " else ""));
     else set_status(ed, client.ended);
 
@@ -405,12 +424,27 @@ start_debugging :: (ed: *Editor) {
 }
 
 stop_debugging :: (ed: *Editor) {
+    ed.debugger.restarting = false;
     Dap.stop(*ed.debugger.client);
     refresh_debugger(ed);
 }
 
+// End the session; the next one starts when it has ended, without holding up the window.
 restart_debugging :: (ed: *Editor) {
-    Dap.shutdown(*ed.debugger.client);
+    if !debugging(ed) {
+        start_debugging(ed);
+        return;
+    }
+
+    stop_debugging(ed);
+    ed.debugger.restarting = true;
+    start_again(ed);
+}
+
+start_again :: (ed: *Editor) {
+    if !ed.debugger.restarting || debugging(ed) return;
+
+    ed.debugger.restarting = false;
     start_debugging(ed);
 }
 
@@ -496,6 +530,7 @@ refresh_debugger :: (ed: *Editor) {
 
     bump(debugger.marks_rev);
     bump(debugger.rev);
+    start_again(ed);
 }
 
 append_console :: (debugger: *Debugger, text: string) {
@@ -504,16 +539,22 @@ append_console :: (debugger: *Debugger, text: string) {
     move_caret(edit, edit.buffer.length);
     insert_text(edit, text);
 
-    excess := edit.buffer.length - MOST_CONSOLE;
+    // The buffer keeps what was typed into it for undo, so it is rewritten before that grows without end.
+    if edit.buffer.length <= MOST_CONSOLE && edit.buffer.added.count <= MOST_CONSOLE return;
 
-    if excess > 0 {
-        cut := line_start(text_buffer(edit), line_of_offset(text_buffer(edit), excess) + 1);
+    all := contents(edit);
+    cut := max(all.count - MOST_CONSOLE, 0);
 
-        move_caret(edit, 0);
-        move_caret(edit, cut, true);
-        delete_selection(edit);
-        move_caret(edit, edit.buffer.length);
+    // Start on a line, or at least on a character.
+    if cut {
+        newline := find_index_from_left(all, #char "\n", cut);
+
+        if newline >= 0 && newline + 1 < all.count cut = newline + 1;
+        else while cut < all.count && (all[cut] & 0xC0) == 0x80 cut += 1;
     }
+
+    set_contents(edit, copy_string(slice(all, cut, all.count - cut),, temp));
+    move_caret(edit, edit.buffer.length);
 }
 
 // The variables in view: each open variable is followed by its members.

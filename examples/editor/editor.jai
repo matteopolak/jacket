@@ -616,6 +616,9 @@ save_document :: (ed: *Editor) -> bool {
 write_document :: (ed: *Editor, doc: *Document) -> bool {
     text := contents(*doc.edit);
 
+    // What the file held before is what the debugged program was built from.
+    if debugging(ed) remember_built(ed, doc.path);
+
     if !write_entire_file(doc.path, text) {
         set_status(ed, tprint("Could not save %", doc.path));
         return false;
@@ -767,6 +770,9 @@ close_document :: (ed: *Editor, doc: *Document) {
     remember_breakpoints(ed, doc);
 
     array_ordered_remove_by_index(*ed.docs, index);
+
+    if doc.path.count && debugging(ed) send_breakpoints(ed, doc.path);
+
     doc.retired_at = ed.ui.reactive.flush_id;
     array_add(*ed.retired, doc);
     bump(ed.docs_rev);
