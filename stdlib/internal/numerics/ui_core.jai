@@ -108,16 +108,35 @@ ui_init :: (default_font := "", procs: *Draw_Procs = null) {
 ui_get_button_state :: (key: Key_Code) -> Key_Current_State {
     index := cast(int) key;
     assert(index >= 0 && index < button_states.count);
+    note_input_read();
     return button_states[index];
 }
 
 // Clears the per-frame key edges (`.START` and `.END`) and the recorded wheel movement, keeping `.DOWN`.
 //
+// Input that arrived since widgets last looked at the input is kept for this one frame, so events may be fed
+// before or after [ui_per_frame_update].
+//
 // Called by [ui_per_frame_update]; call it directly only when driving the frame yourself.
 // Sources: [@jblow-2023-05-15-treemap-viewer-part-4, 2:54:11], [@jblow-2023-05-15-treemap-viewer-part-4, 2:54:11]
 windows_per_frame_update :: () {
-    for *s: button_states s.* &= .DOWN;
-    wheel_records.count = 0;
+    for *s: button_states {
+        kept := s.* & .DOWN;
+        if press_serials[it_index] > read_serial kept |= s.* & .START;
+        if release_serials[it_index] > read_serial kept |= s.* & .END;
+        s.* = kept;
+    }
+
+    i := 0;
+    while i < wheel_records.count {
+        record := *wheel_records[i];
+        if record.serial > read_serial {
+            record.notches = record.unread;
+            i += 1;
+        } else array_unordered_remove_by_index(*wheel_records, i);
+    }
+
+    read_serial = input_serial;
 }
 
 // Makes `window` the target of subsequent widget calls and refreshes the mouse position for it.
@@ -179,6 +198,8 @@ ui_per_frame_update :: (window: Window_Type, _render_target_width: s32, _render_
 // Sources: [@jblow-stream-2021-07-30-harvey-dent-can-we-trust-him-envti7swcmu, 0:26:08], [@valignatev/hitboxer, ui.jai:422], [@segcore/jai-protobuf, tools/protobuf-explorer.jai:315]
 get_status_flags :: (r: Rect, widget_if_querying_outside_of_render_time: *Active_Widget = null, ignore := Hit_Test_Skips.NOTHING) -> Status_Flags {
     result: Status_Flags;
+
+    note_input_read();
     if !mouse_valid || !is_inside(mouse_position.x, mouse_position.y, r) return result;
     if (ignore & .SCISSOR) == 0 && !is_visible_in_scissor(mouse_position.x, mouse_position.y) return result;
     if events_occluded(widget_if_querying_outside_of_render_time) return result;
@@ -202,20 +223,29 @@ has_focus :: (rect: Rect) -> bool {
 
 // Feeds one input event to the library.
 //
-// Call it for every input event. Events for a window other than the current one are ignored. Records key and
+// Call it for every input event, before or after [ui_per_frame_update]; either way the frame's widgets see it
+// once. Events for a window other than the current one are ignored. Records key and
 // mouse button transitions and wheel notches, treats touches as the left mouse button at the touch position,
 // and forwards the event to the active widgets of that window.
 // Sources: [@jblow-stream-2022-03-13-ui-situation, 0:25:46], [@konnortimmons1297/code_searcher, code_search.jai:584], [@arjenwitteveen/jai-midi, examples/keys.jai:99]
 getrect_handle_event :: (event: Event) {
     if event.window != current_window return;
 
+    // The edges this event sets are stamped below, after the widgets have had the event: what they read
+    // while handling it does not count as the frame having seen the input.
+    pressed, released := -1, -1;
+    wheel_record: *Wheel_Record;
+
     if event.type == .KEYBOARD {
         index := cast(int) event.key_code;
         if index >= 0 && index < button_states.count {
-            if event.key_pressed != 0 button_states[index] |= .START | .DOWN;
-            else {
+            if event.key_pressed != 0 {
+                button_states[index] |= .START | .DOWN;
+                pressed = index;
+            } else {
                 button_states[index] &= ~ .DOWN;
                 button_states[index] |= .END;
+                released = index;
             }
         }
     }
@@ -228,25 +258,37 @@ getrect_handle_event :: (event: Event) {
         notches := cast(float64) event.wheel_delta / scale;
         key := ifx notches > 0 then Key_Code.MOUSE_WHEEL_UP else Key_Code.MOUSE_WHEEL_DOWN;
         button_states[cast(int) key] |= .START;
-        found := false;
+        pressed = cast(int) key;
 
         for *record: wheel_records if record.window == event.window {
-            record.notches += notches;
-            found = true;
+            wheel_record = record;
             break;
         }
 
-        if !found array_add(*wheel_records, .{ event.window, notches });
+        if !wheel_record {
+            wheel_record = array_add(*wheel_records);
+            wheel_record.window = event.window;
+        }
+
+        if wheel_record.serial <= read_serial wheel_record.unread = 0;
+
+        wheel_record.notches += notches;
+        wheel_record.unread += notches;
     }
 
     if event.type == .TOUCH {
         mouse_position = .{ event.touch_x, event.touch_y };
         mouse_valid = true;
-        if event.touch_type == .PRESSED button_states[cast(int) Key_Code.MOUSE_BUTTON_LEFT] |= .START | .DOWN;
+
+        if event.touch_type == .PRESSED {
+            button_states[cast(int) Key_Code.MOUSE_BUTTON_LEFT] |= .START | .DOWN;
+            pressed = cast(int) Key_Code.MOUSE_BUTTON_LEFT;
+        }
 
         if event.touch_type == .RELEASED {
             button_states[cast(int) Key_Code.MOUSE_BUTTON_LEFT] &= ~ .DOWN;
             button_states[cast(int) Key_Code.MOUSE_BUTTON_LEFT] |= .END;
+            released = cast(int) Key_Code.MOUSE_BUTTON_LEFT;
         }
     }
 
@@ -256,11 +298,20 @@ getrect_handle_event :: (event: Event) {
 
     defer array_free(snapshot);
 
+    dispatching_event = true;
+
     for w: snapshot {
         still_registered := array_find(active_widgets, w);
         if !still_registered continue;
         if w.window == event.window && w.serial_events_proc != null w.serial_events_proc(w, one);
     }
+
+    dispatching_event = false;
+
+    input_serial += 1;
+    if pressed >= 0 press_serials[pressed] = input_serial;
+    if released >= 0 release_serials[released] = input_serial;
+    if wheel_record wheel_record.serial = input_serial;
 }
 
 // Registers `widget` as active, so that it receives events and is kept alive across frames.
@@ -546,11 +597,20 @@ native_pointers_initialized: bool;
 Wheel_Record :: struct {
     window: Window_Type;
     notches: float64;
+    unread: float64; // What arrived since the input was last read.
+    serial: u64; // The latest event that added to it.
 }
 
 wheel_records: [..] Wheel_Record;
 
+// Marks the input fed so far as seen by the frame, so that the next frame drops it.
+note_input_read :: () {
+    if !dispatching_event read_serial = input_serial;
+}
+
 take_wheel_notches :: () -> float64 {
+    note_input_read();
+
     for *record: wheel_records if record.window == current_window {
         value := record.notches;
         record.notches = 0;
@@ -560,7 +620,7 @@ take_wheel_notches :: () -> float64 {
     value: float64;
     if (ui_get_button_state(.MOUSE_WHEEL_UP) & .START) != 0 value += 1;
     if (ui_get_button_state(.MOUSE_WHEEL_DOWN) & .START) != 0 value -= 1;
-    if value != 0 array_add(*wheel_records, .{ current_window, 0 });
+    if value != 0 array_add(*wheel_records, .{ window = current_window });
 
     return value;
 }
@@ -598,6 +658,11 @@ render_height: s32;
 mouse_position: Vector2;
 mouse_valid: bool;
 button_states: [1024] Key_Current_State;
+press_serials: [1024] u64;
+release_serials: [1024] u64;
+input_serial: u64;
+read_serial: u64;
+dispatching_event: bool;
 click_consumed: bool;
 active_widgets: [..] *Active_Widget;
 grabbing_widgets: [..] *Active_Widget;
