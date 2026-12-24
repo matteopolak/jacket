@@ -4,7 +4,7 @@ use std::sync::Arc;
 use super::constants::node;
 use super::{Exporter, Typechecked};
 use crate::builtin_keys::SyntaxKey;
-use crate::records::{FieldRef, Item, RecordTag, Records};
+use crate::records::{Field, FieldRef, Item, RecordTag, Records};
 use crate::sema::{Compiler, ProcId, ScopeId, Span, Sym, ast, procs};
 
 /// The directives reported to metaprograms as text in `Code_Procedure_Header.flags`.
@@ -265,7 +265,13 @@ impl Exporter<'_> {
                     | (i64::from(param.auto_bake) * 0x4000)
                     | (i64::from(param.discard) * 4);
 
-                arg.int("flags", flags);
+                // Beside what the declaration already says, such as `#scope` modifiers.
+                let written = match arg.field("flags") {
+                    Some(FieldRef::Int(written)) => written,
+                    _ => 0,
+                };
+
+                arg.set("flags", Field::Item(Item::Int(written | flags)));
             }
 
             if param.variadic {

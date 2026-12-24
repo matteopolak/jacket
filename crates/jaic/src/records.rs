@@ -429,6 +429,13 @@ impl Record {
     }
 
     fn push(&mut self, name: Name, kind: i64, value: i64) {
+        // A reader takes the first field of a name, so a second one is lost.
+        debug_assert!(
+            self.slots.iter().all(|slot| slot.name != name),
+            "a {} was given the field `{}` twice",
+            self.tag,
+            NAMES.read().unwrap().list[usize::from(name.0)]
+        );
         self.slots.push(Slot {
             name,
             kind: kind as u8,
@@ -441,8 +448,7 @@ impl Record {
         self.extra.len() as i64 - 1
     }
 
-    /// Adds an integer field. Setting the same name again adds a second field; use `set` to
-    /// replace.
+    /// Adds an integer field. A name is added once; use `set` to replace its value.
     pub fn int(&mut self, name: impl FieldKey, v: i64) -> &mut Self {
         self.push(name.name(), KIND_INT, v);
         self
