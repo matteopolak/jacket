@@ -234,6 +234,35 @@ timeouts :: (base: string, server: *Server) {
     check(elapsed < 1500, "a trickled head was cut off at the header timeout: % ms, % bytes sent", elapsed, sent);
     Io.close(stream);
 
+    // Empty lines before a request line do not start the header timeout again.
+    stream = raw_connect(server);
+    started = current_time_monotonic();
+
+    for 1..40 {
+        _, error := Io.write(stream, "\r\n");
+        if error != .NONE break;
+        Io.sleep(50);
+
+        if elapsed_milliseconds(started) > 1200 break;
+    }
+
+    responses = read_responses(stream, 1, 200);
+    check(responses.count == 1 && responses[0].status == 408, "empty lines were cut off at the header timeout: %", responses.count);
+    check(closes_within(stream, 100), "and the connection is closed");
+    Io.close(stream);
+
+    // One stray empty line after a request (some clients send one after a body) does not turn
+    // the idle wait into the header timeout.
+    stream = raw_connect(server);
+    send_text(stream, "GET /ping HTTP/1.1\r\nHost: t\r\n\r\n\r\n");
+    responses = read_responses(stream, 1, 3000);
+    check(responses.count == 1 && responses[0].status == 200, "a request before a stray line");
+    Io.sleep(400);
+    send_text(stream, "GET /ping HTTP/1.1\r\nHost: t\r\n\r\n");
+    responses = read_responses(stream, 1, 3000);
+    check(responses.count == 1 && responses[0].status == 200, "the connection waited its idle timeout: %", responses.count);
+    Io.close(stream);
+
     // A body that stops.
     stream = raw_connect(server);
     send_text(stream, "POST /text HTTP/1.1\r\nHost: t\r\nContent-Length: 10\r\n\r\n123");

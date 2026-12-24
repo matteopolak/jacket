@@ -750,7 +750,9 @@ serve_connection :: (connection: *Connection) { // jailint: allow(cognitive_comp
                     trim(*out, RETAIN_OUTPUT);
                 }
 
-                idle := idle(parser);
+                // One empty line before a request is let by (RFC 9112 2.2): some clients send one after a body. Anything
+                // more, empty lines included, is the start of a request and runs against `header_timeout`.
+                idle := idle(parser) && parser.skipped_lines <= 1;
 
                 connection.idle = idle;
 
