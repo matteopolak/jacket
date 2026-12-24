@@ -298,6 +298,7 @@ extension's pinned `@resvg/resvg-js`; `--check` compares the result.
 | `determinism.py` | Check that the compiler's observable output does not depend on threads, unit counts or hash order. | CI |
 | `jaic_diff.py` | Differential testing: run each program through every jaic backend and require the same result. | CI, tools |
 | `jaic_meta.py` | Metamorphic testing: change a program in a way that must not change its result, and compare. | CI, tools |
+| `jaic_rebuild.py` | A build is reproducible, and a cached build after an edit equals a clean one. | - |
 | `jaic_reduce.py` | Shrink a program on which jaic's backends disagree, keeping the disagreement. | tools |
 | `jaic_sweep.py` | Run jaic over test programs and summarize results. | CI, tools |
 | `jaigen.py` | Random program generator for differential testing (csmith-style). | CI, tools |

@@ -96,6 +96,8 @@ Sets: `corpus`, `regressions`, `modules`, a file, `gen:SEED:COUNT` (programs fro
 
 `.github/workflows/differential.yml` runs `gen:` programs through `interp`, `native`, `native-O2` and `native-direct` every night on Linux, and on Sundays on macOS too. A second step runs other seeds through `interp` and the four wasm builds. Each day uses its own block of seeds, so a night checks programs no earlier night did. Start it by hand with `gh workflow run differential.yml -f minutes=30 -f seed=4000000`; an empty seed derives the block from the date.
 
+`tools/differential/jaic_rebuild.py SEED COUNT` builds feature programs and edited copies of them: two clean builds must be byte-identical, and a `-cache` build after the edit must equal the clean one.
+
 `--time-budget SECONDS` stops `jaic_diff.py` from starting new programs after that long and reports how many it left. `--summary FILE` writes a Markdown account of the run: cases run, the seed range, and for each divergence its reproduce command (`tools/differential/jaigen.py SEED`). The job puts it in the run summary and, on a divergence, uploads the programs and `results.json`. Reduce a divergence with `jaic_reduce.py`.
 
 The same workflow also runs the metamorphic tests: programs changed in ways that must not change the result. `tools/differential/jaic_meta.py` compares each variant with its original under `jaic -check` and `-interp`; `--build "-backend direct"` runs them as builds with those flags instead, so a code generator is what is compared.
