@@ -180,7 +180,8 @@ write_request_head :: (out: *[..] u8, method: string, target: string, headers: [
 // - status: the status code.
 // - headers: sent as given. Framing headers are added for you, so passing one is an error.
 // - body_length: the body size in bytes, 0 for none, or -1 when it is not known yet.
-// - options: version, reason phrase, request method, keep-alive, and the `Date` and `Server` values.
+// - options: version, reason phrase, request method, keep-alive, and the `Date` and `Server` values,
+//   each left out when `headers` already has one.
 //
 // ```jai
 // out: [..] u8;
@@ -222,13 +223,17 @@ write_response_head :: (out: *[..] u8, status: int, headers: [] Header_Field, bo
     put(out, reason);
     put(out, "\r\n");
 
-    if options.date.count > 0 && find_bad_value_byte(options.date.data, 0, options.date.count) < 0 {
+    // A response that brings its own, such as one passed on from another server, keeps it.
+    _, dated := find_header(headers, "Date");
+    _, named := find_header(headers, "Server");
+
+    if !dated && options.date.count > 0 && find_bad_value_byte(options.date.data, 0, options.date.count) < 0 {
         put(out, "Date: ");
         put(out, options.date);
         put(out, "\r\n");
     }
 
-    if options.server.count > 0 && find_bad_value_byte(options.server.data, 0, options.server.count) < 0 {
+    if !named && options.server.count > 0 && find_bad_value_byte(options.server.data, 0, options.server.count) < 0 {
         put(out, "Server: ");
         put(out, options.server);
         put(out, "\r\n");

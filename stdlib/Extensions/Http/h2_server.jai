@@ -459,9 +459,11 @@ h2_send_response :: (ctx: *H2_Server_Stream, response: *Response) {
 
     array_add(*fields, status);
 
-    if config.server_name.count > 0 array_add(*fields, .{ name = "server", value = config.server_name });
+    _, dated := find_header(response.headers, "Date");
+    _, named := find_header(response.headers, "Server");
 
-    array_add(*fields, .{ name = "date", value = http_date_now(*conn.server.dates) });
+    if !named && config.server_name.count > 0 array_add(*fields, .{ name = "server", value = config.server_name });
+    if !dated array_add(*fields, .{ name = "date", value = http_date_now(*conn.server.dates) });
 
     head_only := request.method == .HEAD;
     length: s64 = response.body.count;
