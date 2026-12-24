@@ -88,7 +88,7 @@ impl Compiler {
         let modified = self.run_struct_modify(
             item.def_scope,
             name,
-            &item.lit.modify,
+            &item.lit,
             item.params.clone(),
             item.span,
         )?;
@@ -773,7 +773,7 @@ impl Compiler {
                 });
                 params
             } else {
-                self.run_struct_modify(def_scope, name, &lit.modify, params, span)?
+                self.run_struct_modify(def_scope, name, &lit, params, span)?
             };
 
             key = modified.iter().map(|(_, v, _)| v.clone()).collect();

@@ -182,12 +182,16 @@ impl Compiler {
 
         let scope = self.proc(proc).scope;
         let what = format!("`{}`", self.proc(proc).name);
-        // A parameter is declared where the header writes it (`$n: int`, `x: $T`, `-> $R`).
-        let declared: Vec<(Sym, Span)> = header
-            .params
-            .iter()
-            .filter_map(|p| p.name.map(|n| (n.name, n.span)))
-            .collect();
+        // A variable is declared where the header writes it (`x: $T`, `-> $R`, `$n: int`), as
+        // in the body.
+        let mut declared = self.poly_binders(header);
+
+        declared.extend(
+            header
+                .params
+                .iter()
+                .filter_map(|p| p.name.map(|n| (n.name, n.span))),
+        );
         let names = ModifyNames {
             variables,
             constants,
@@ -216,17 +220,23 @@ impl Compiler {
         &mut self,
         def_scope: ScopeId,
         name: Sym,
-        blocks: &[ast::Block],
+        lit: &ast::StructLit,
         mut bindings: Vec<(Sym, Value, TypeId)>,
         span: Span,
     ) -> Result<Vec<(Sym, Value, TypeId)>> {
         let what = format!("`{name}`");
 
-        for block in blocks {
+        let declared: Vec<(Sym, Span)> = lit
+            .params
+            .iter()
+            .filter_map(|p| p.name.map(|n| (n.name, n.span)))
+            .collect();
+
+        for block in &lit.modify {
             let names = ModifyNames {
                 variables: bindings,
                 constants: Vec::new(),
-                declared: Vec::new(),
+                declared: declared.clone(),
             };
 
             bindings = self.run_modify_block(def_scope, block, names, &what, span)?;

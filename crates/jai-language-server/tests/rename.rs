@@ -115,6 +115,19 @@ const EDIT_COUNTS: &[(&str, &str, &str, usize)] = &[
     // `return name = value` names a result of the header, in a procedure and in a macro.
     (NAMED_RETURNS, "first: int", "one", 2),
     (NAMED_RETURNS, "low: int", "least", 2),
+    // A polymorph variable a `#modify` block reads, of a procedure and of a struct.
+    (
+        "f :: (x: $K) -> K\n#modify {\n    return K == int;\n}\n{\n    y: K = x;\n    return y;\n}\n\nmain :: () {\n    f(1);\n}\n",
+        "K)",
+        "E",
+        4,
+    ),
+    (
+        "S :: struct ($K: Type)\n#modify { return K == int; }\n{\n    v: K;\n}\n\nmain :: () {\n    a: S(int);\n}\n",
+        "K:",
+        "E",
+        3,
+    ),
 ];
 
 const NAMED_RETURNS: &str = "two :: () -> first: int, second: int {\n    return second = 2, first = 1;\n}\n\nboth :: () -> low: int, high: int #expand {\n    return high = 2, low = 1;\n}\n\nmain :: () {\n    a, b := two();\n    c, d := both();\n}\n";
