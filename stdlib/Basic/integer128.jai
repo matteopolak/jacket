@@ -257,6 +257,9 @@ to_s128 :: (a: $T) -> S128 #modify {
 } {
     #if size_of(T) == 16 {
         return .{ cast,no_check(u64) a, cast,no_check(s64) (a >> 64) };
+    } else #if !type_info(T).signed {
+        // The top bit of an unsigned value is part of it, not a sign.
+        return .{ cast,no_check(u64) a, 0 };
     } else {
         return .{ cast,no_check(u64) a, (cast,no_check(s64) a) >> 63 };
     }

@@ -21,7 +21,7 @@ main :: () {
     assert(positive.low == 0xffffffff && positive.high == 0);
     unsigned_high := to_s128(cast(u64) 0xffffffffffffffff);
 
-    assert(unsigned_high.low == 0xffffffffffffffff && unsigned_high.high == -1);
+    assert(unsigned_high.low == 0xffffffffffffffff && unsigned_high.high == 0);
     q, r, error := signed_divide_with_remainder(to_s128(-9), to_s128(2));
 
     assert(!error && q.low == 0xfffffffffffffffc && q.high == -1);
