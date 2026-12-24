@@ -284,6 +284,31 @@ describe("debugging a jacket project", function () {
     }
   });
 
+  it("debugs the program from the Debug lens above its main", async () => {
+    const file = vscode.Uri.file(path.join(loose, "tool.jai"));
+    await vscode.window.showTextDocument(file);
+    const deadline = Date.now() + 60_000;
+    let lens: vscode.Command | undefined;
+    // The lenses come once the language server has checked the file.
+    while (!lens) {
+      assert.ok(Date.now() < deadline, "no Debug lens");
+      const lenses = await vscode.commands.executeCommand<vscode.CodeLens[]>("vscode.executeCodeLensProvider", file, 100);
+      lens = lenses.find((l) => l.command?.command === "jai.debugProgram")?.command;
+      if (!lens) await new Promise((resolve) => setTimeout(resolve, 100));
+    }
+    const messages: Message[] = [];
+    const tracker = vscode.debug.registerDebugAdapterTrackerFactory("jai", {
+      createDebugAdapterTracker: () => ({ onDidSendMessage: (message: Message) => messages.push(message) }),
+    });
+    try {
+      await vscode.commands.executeCommand(lens.command, ...(lens.arguments ?? []));
+      await until("the program to exit", () => messages.find((m) => m.event === "exited"));
+      assert.match(messages.map((m) => m.body?.output ?? "").join(""), /the example/);
+    } finally {
+      tracker.dispose();
+    }
+  });
+
   it("starts jacket debug for F5, stops at a breakpoint and runs to the end", async () => {
     const workspace = vscode.workspace.workspaceFolders![0];
     const file = vscode.Uri.file(path.join(project, "main.jai"));
