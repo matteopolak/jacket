@@ -1149,7 +1149,11 @@ enum_json_name :: ($T: Type, number: s64, names: [] string) -> string, bool {
 
 // Sets `out` to the member of `T` that `text` names, the reverse of `enum_json_name`.
 enum_from_json_name :: ($T: Type, text: string, names: [] string, out: *T) -> bool {
-    #insert #run enum_from_json_name_code(T);
+    value, found := Utf8.enum_from_name(T, text, names);
+
+    if found out.* = value;
+
+    return found;
 }
 
 enum_json_name_code :: (T: Type) -> string {
@@ -1162,20 +1166,6 @@ enum_json_name_code :: (T: Type) -> string {
     }
 
     append(*b, "return \"\", false;");
-
-    return builder_to_string(*b);
-}
-
-enum_from_json_name_code :: (T: Type) -> string {
-    info := cast(*Type_Info_Enum) type_info(T);
-    b: String_Builder;
-    b.allocator = temp;
-
-    for info.values {
-        print(*b, "if text == (ifx names.count then names[%] else %) {\n    out.* = cast(T) %;\n    return true;\n}\n", it_index, json_jai_literal(info.names[it_index], false,, temp), it);
-    }
-
-    append(*b, "return false;");
 
     return builder_to_string(*b);
 }

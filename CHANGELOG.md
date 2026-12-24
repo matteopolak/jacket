@@ -49,6 +49,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - `Extensions/Digest` has `CRC64`, and `Extensions/Build_Profile`'s `Build_Hooks` has an `import` hook.
 - The `Http` client and server decode `gzip` and `deflate` transfer codings and refuse the ones they cannot decode.
 - `Process` can capture a child's output inside a Windows AppContainer.
+- `Extensions/Text` has `enum_from_name`, the enum member a string names.
 - `Extensions/File` has `standard_input`, a stream of what is typed or piped in, Windows consoles included.
 
 #### Bindings

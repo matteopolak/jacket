@@ -59,22 +59,15 @@ Format :: enum u16 {
 
 #scope_module
 
-// Sets `out` to the member of `T` whose Postgres label is `text`: a comparison per member, written
-// for `T` when the program compiles.
+// Sets `out` to the member of `T` whose Postgres label is `text`.
 enum_from_label :: (text: string, out: *$T) -> bool {
-    #insert -> string {
-        info := cast(*Type_Info_Enum) type_info(T);
-        builder: String_Builder;
-        builder.allocator = temp;
+    LABELS :: #run enum_labels(type_info(T));
 
-        for info.values {
-            print_to_builder(*builder, "if text == % {\n    out.* = cast,no_check(T) %;\n    return true;\n}\n", jai_string(enum_label(info.names[it_index]),, temp), it);
-        }
+    value, found := Text.enum_from_name(T, text, LABELS);
 
-        return builder_to_string(*builder);
-    };
+    if found out.* = value;
 
-    return false;
+    return found;
 }
 
 // Decodes one non-null value into `out`. Returns "" on success, otherwise why it failed.
@@ -1223,6 +1216,16 @@ encode_enum_array :: (value: Any) -> Param, string {
     append(*builder, "}");
 
     return .{ data = builder_to_string(*builder) }, "";
+}
+
+// The labels of an enum's members, in declaration order.
+enum_labels :: (info: *Type_Info) -> [] string {
+    names := (cast(*Type_Info_Enum) info).names;
+    labels := NewArray(names.count, string,, temp);
+
+    for names labels[it_index] = enum_label(it);
+
+    return labels;
 }
 
 // The label of a Jai enum value, as a Postgres enum spells it.
