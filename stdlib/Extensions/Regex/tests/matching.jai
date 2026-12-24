@@ -225,6 +225,11 @@ linear :: () {
     caps, found := Regex.captures(*re, "aaab");
 
     check(found && Regex.group(caps, 1) == "aaa", "(a*)*b captures");
+
+    // Repeating what compiles to nothing costs nothing, however large the count.
+    empty := compiled("(?:(?:a{0}){4294967295}){4294967295}b");
+
+    check(Regex.is_match(*empty, "b"), "huge repeats of an empty pattern");
 }
 
 // Which patterns have a one-pass capture table, and that the captures they give are right.

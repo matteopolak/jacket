@@ -314,8 +314,13 @@ compile_repeat :: (c: *Compiler, node: *Node, next: u32) -> u32 {
     }
 
     for 1..mandatory {
-        at = compile_node(c, child, at);
+        body := compile_node(c, child, at);
+
         if c.too_big return 0;
+        // A child that adds no instruction, as `a{0}` does, adds none however often it repeats.
+        if body == at break;
+
+        at = body;
     }
 
     return at;
