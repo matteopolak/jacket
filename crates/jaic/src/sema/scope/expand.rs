@@ -235,7 +235,9 @@ impl Compiler {
                 let budget_traps = self.ct.interp.budget_traps;
                 let in_progress = self.epochs.in_progress_misses;
                 let order = self.scope(scope).pending[i].order;
+                let nesting = self.scope(scope).pending[i].code_insert_depth;
                 let item = Directive::Item(scope, i as u32);
+                let outer_nesting = std::mem::replace(&mut self.code_insert_depth, nesting);
 
                 self.epochs.expanding.push(self.scope(scope).module);
                 let result = self.expanding(order, scope, file_scope, |c| {
@@ -245,6 +247,7 @@ impl Compiler {
                 });
 
                 self.epochs.expanding.pop();
+                self.code_insert_depth = outer_nesting;
                 // Retry only unresolved semantic work. A generator that executed
                 // and failed is terminal, even while its enclosing body is lowering.
                 // Compile-time code that spent its whole budget fails the same way every time.

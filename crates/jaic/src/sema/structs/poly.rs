@@ -253,6 +253,7 @@ impl Compiler {
                             stalled_at: None,
                             stalled_misses: 0,
                             order: 0,
+                            code_insert_depth: 0,
                         },
                     );
                 }
