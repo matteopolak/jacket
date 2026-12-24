@@ -515,7 +515,7 @@ const DOCS: &[(&str, &str, &str)] = &[
     (
         "experimental",
         "codegen-units",
-        "Object files a native build is split into (`-codegen_units`).",
+        "Object files a native build is split into (`-codegen_units`; 0: automatic).",
     ),
     (
         "output",

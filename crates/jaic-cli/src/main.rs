@@ -827,6 +827,17 @@ mod tests {
     }
 
     #[test]
+    fn zero_codegen_units_is_automatic_under_every_backend() {
+        let c = cli(&["a.jai", "-codegen_units", "0"]);
+
+        assert_eq!(c.tuning.codegen_units, None);
+        // Automatic asks nothing of `direct`, which refuses a number of units.
+        let c = cli(&["a.jai", "-codegen_units", "0", "-backend", "direct"]);
+
+        assert_eq!(c.tuning.codegen_units, None);
+    }
+
+    #[test]
     fn no_check_bindings_reaches_only_the_standard_librarys_check() {
         let stdlib = test_support::repo::stdlib();
         let own = std::env::temp_dir().join(format!("jaic-check-{}", std::process::id()));

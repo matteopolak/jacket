@@ -583,6 +583,9 @@ impl Cli {
             ));
         }
 
+        // As `-j 0`: no number asked for.
+        self.tuning.codegen_units = self.tuning.codegen_units.filter(|&n| n != 0);
+
         if self.tuning.codegen_units.is_some() && self.backend == Some(CodegenBackend::Direct) {
             return Err(
                 CliError::new("`-codegen_units` does not apply to `-backend direct`")

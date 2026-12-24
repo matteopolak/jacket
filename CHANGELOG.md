@@ -150,6 +150,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - `jailint` warns when the result of `Io.lock` is ignored.
 - `jacket new` and `init` start a git repository outside one; `--no-git` leaves it out.
 - `jacket doc` in a project documents it; `--stdlib` documents the standard library.
+- `-codegen_units 0` chooses the number of modules automatically, like `-j 0`.
 
 ### Fixed
 
