@@ -17,6 +17,12 @@ update_window_events :: () {
         XNextEvent(display, *native);
         if Hooks.filter && Hooks.filter(display, *native) continue;
 
+        // Xlib keeps its own copy of the keyboard layout, which has to follow the server's.
+        if native.type == MappingNotify {
+            XRefreshKeyboardMapping(*native.xmapping);
+            continue;
+        }
+
         window := native.xany.window;
         if !Link.window_is_ours(display, window) continue;
 
@@ -39,6 +45,7 @@ update_window_events :: () {
 
 #scope_module
 #import "X11";
+Unicode :: #import "Unicode";
 Link :: #import "internal/window/x11-link";
 Hooks :: #import "internal/input/x11-hooks";
 Cursor :: #import "internal/input/cursor-mode";
@@ -75,7 +82,7 @@ x11_handle_key :: (display: *Display, window: Window, native: *XEvent) {
 
     if code != .UNKNOWN x11_button(window, code, native.type == KeyPress, repeat, flags);
 
-    if native.type == KeyPress x11_text_input(window, bytes.data, count, flags);
+    if native.type == KeyPress x11_text_input(display, window, *native.xkey, .{ count, bytes.data }, flags);
 }
 
 // The code of a key is that of its unshifted symbol in the layout in use, so Shift does not change it.
@@ -88,20 +95,100 @@ x11_key_code :: (display: *Display, key: *XKeyEvent) -> Key_Code {
     // Some layouts, such as French, have the digits of the number row on Shift.
     if shifted >= #char "0" && shifted <= #char "9" && !(base >= #char "a" && base <= #char "z") return cast(Key_Code) shifted;
 
-    return get_key_code(base);
+    code := get_key_code(base);
+    if code != .UNKNOWN || !is_other_script(base) return code;
+
+    // A key that types another script, such as Cyrillic or Greek, is named by another layout of the keyboard, or else
+    // by what a US keyboard has in its place.
+    for other: 0..3 {
+        code = get_key_code(XkbKeycodeToKeysym(display, keycode, cast(s32) other, 0));
+        if code != .UNKNOWN return code;
+    }
+
+    return us_key_code(key.keycode);
 }
 
-x11_text_input :: (window: Window, bytes: *u8, count: s32, flags: Event.Modifier_Flags) {
-    for index: 0..count - 1 {
-        if bytes[index] <= 31 || bytes[index] == 127 continue;
+// Whether a key symbol is a letter of a script other than Latin: the older symbol sets from Katakana to Hangul, or a
+// Unicode symbol from the Greek block up.
+is_other_script :: (symbol: KeySym) -> bool {
+    if symbol >= 0x4a1 && symbol <= 0xeff return true;
+    if symbol >= 0x1001e00 && symbol <= 0x1001eff return false;
+    return symbol >= 0x1000370 && symbol <= 0x110ffff;
+}
 
-        event: Event;
-        event.type = .TEXT_INPUT;
-        event.window = window;
-        event.utf32 = bytes[index];
-        event.modifier_flags = flags;
-        add_to_frame(*events_this_frame, event);
+// The code at this place on a US keyboard, by the key codes of the Linux input layer.
+us_key_code :: (keycode: u32) -> Key_Code {
+    for row: US_ROWS {
+        if keycode >= row.first && keycode < row.first + cast(u32) row.keys.count return cast(Key_Code) row.keys[keycode - row.first];
     }
+
+    return .UNKNOWN;
+}
+
+x11_text_input :: (display: *Display, window: Window, key: *XKeyEvent, latin1: string, flags: Event.Modifier_Flags) {
+    ic := text_context(display);
+
+    if !ic {
+        // Without an input context Xlib only gives Latin-1.
+        for latin1 x11_text_character(window, it, flags);
+        return;
+    }
+
+    bytes: [128] u8;
+    status: s32;
+    symbol: KeySym;
+    count := Xutf8LookupString(ic, key, bytes.data, bytes.count, *symbol, *status);
+
+    if status != XLookupChars && status != XLookupBoth return;
+
+    offset := 0;
+
+    while offset < count {
+        character, length, converted := Unicode.character_utf8_to_utf32(bytes.data + offset, count - offset, true);
+        if converted != .CONVERSION_OK break;
+
+        x11_text_character(window, character, flags);
+        offset += length;
+    }
+}
+
+x11_text_character :: (window: Window, character: u32, flags: Event.Modifier_Flags) {
+    if character <= 31 || character == 127 return;
+
+    event: Event;
+    event.type = .TEXT_INPUT;
+    event.window = window;
+    event.utf32 = character;
+    event.modifier_flags = flags;
+    add_to_frame(*events_this_frame, event);
+}
+
+// The context that turns key presses into text in any script. It uses the input method built into Xlib, not one the
+// user's session may run: that one needs every event offered to it first, which `Extensions/Desktop` does for programs
+// that compose text. Null when Xlib cannot open it.
+text_context :: (display: *Display) -> XIC {
+    if text_context_tried return input_context;
+
+    text_context_tried = true;
+
+    // The modifiers are the program's, so they are put back. Xlib returns null before any were set.
+    current := XSetLocaleModifiers(null);
+    length: s64;
+
+    while current && current[length] length += 1;
+
+    previous := Basic.to_c_string(string.{ length, current });
+
+    defer Basic.free(previous);
+    XSetLocaleModifiers("@im=none");
+
+    method := XOpenIM(display, null, null, null);
+
+    XSetLocaleModifiers(previous);
+
+    if method input_context = XCreateIC(method, XNInputStyle.data, cast(u64) (XIMPreeditNothing | XIMStatusNothing), cast(*void) null);
+
+    return input_context;
 }
 
 x11_handle_mouse_button :: (window: Window, native: *XEvent) {
@@ -217,6 +304,21 @@ x11_button :: (window: Window, code: Key_Code, down: bool, repeat: bool, flags: 
 
 // The code each X key code went down as, until it is released.
 pressed_codes: [256] Key_Code;
+
+input_context: XIC;
+text_context_tried: bool;
+
+US_Row :: struct {
+    first: u32;
+    keys: string;
+}
+
+US_ROWS :: US_Row.[
+    .{ 10, "1234567890-=" },
+    .{ 24, "QWERTYUIOP[]" },
+    .{ 38, "ASDFGHJKL;'`" },
+    .{ 51, "\\ZXCVBNM,./" },
+];
 
 // Core X11 pointer button numbers past the three standard buttons.
 X11_WHEEL_DOWN :: 5;
