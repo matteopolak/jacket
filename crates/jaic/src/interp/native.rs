@@ -558,7 +558,7 @@ const X86_64: bool = cfg!(target_arch = "x86_64");
 pub(super) fn skips_register(next: usize, pieces: &[Piece], layout: &AggLayout) -> bool {
     next % 2 == 1
         && cfg!(not(target_vendor = "apple"))
-        && Arch::host().is_some_and(|arch| abi::is_int_quad(arch, layout, pieces))
+        && Arch::host().is_some_and(|arch| abi::is_int_quad(arch, false, layout, pieces))
 }
 
 /// [`abi::aligns_stack_16`] for this machine.

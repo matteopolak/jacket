@@ -940,6 +940,7 @@ fn an_odd_sized_aggregate_is_not_read_past_its_end() {
     let seven = AggLayout {
         size: 7,
         align: 1,
+        member_align: 1,
         fields: (0..7).map(|i| (i, Ty::I8)).collect(),
     };
     let c_sig = |params: &[Ty], returns: &[Ty], abi: Option<CAbi>| Sig {
@@ -1162,6 +1163,7 @@ fn an_x87_result_goes_through_st0() {
     let x87 = AggLayout {
         size: 16,
         align: 16,
+        member_align: 16,
         fields: vec![(0, Ty::F80)],
     };
     let ret_sig = Sig {

@@ -191,6 +191,7 @@ mod tests {
         AggLayout {
             size,
             align: 8.min(size.max(1)),
+            member_align: 8.min(size.max(1)),
             fields: (0..size / step).map(|k| (k * step, field)).collect(),
         }
     }

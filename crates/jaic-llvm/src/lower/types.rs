@@ -226,7 +226,12 @@ impl<'ctx> Backend<'ctx, '_> {
 
                     match &passing {
                         Passing::Registers(pieces)
-                            if abi::is_int_quad(self.arch, &layout, pieces) =>
+                            if abi::is_int_quad(
+                                self.arch,
+                                self.target.is_apple(),
+                                &layout,
+                                pieces,
+                            ) =>
                         {
                             llvm_params.push(self.ctx.i128_type().into());
                             params.push(ParamPlan::AggQuad(layout));

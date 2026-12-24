@@ -361,7 +361,8 @@ impl Aapcs64 {
         }
 
         // C.10: a 16-byte aligned aggregate starts at an even register.
-        if !self.apple && is_int_quad(self.arch(), layout, pieces) && cur.ints % 2 == 1 {
+        if !self.apple && is_int_quad(self.arch(), self.apple, layout, pieces) && cur.ints % 2 == 1
+        {
             cur.ints += 1;
         }
 
