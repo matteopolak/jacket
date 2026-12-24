@@ -48,8 +48,8 @@ path_extension :: (path: string) -> (extension: string, found_extension: bool) {
     return slice(file, dot + 1, file.count), true;
 } @UseResult
 
-// `path` without the extension of its last component and the dot before it. A path with no extension is
-// returned unchanged. The result points into `path`.
+// `path` without the extension of its last component and the dot before it. A path with no extension, and
+// one that ends in `..`, is returned unchanged. The result points into `path`.
 //
 // ```jai
 // assert(path_strip_extension("dir/name.ext") == "dir/name");
@@ -59,7 +59,7 @@ path_extension :: (path: string) -> (extension: string, found_extension: bool) {
 path_strip_extension :: (path: string) -> string {
     file := path_filename(path);
     dot := scan_last(file, cast(u8) 46);
-    if dot <= 0 return path;
+    if dot <= 0 || file == ".." return path;
     return slice(path, 0, path.count - file.count + dot);
 } @UseResult
 
@@ -78,7 +78,8 @@ path_decomp :: (name: string) -> (path: string, basename: string, extension: str
     ext, found := path_extension(file);
     base := file;
 
-    if found base = slice(file, 0, file.count - ext.count - 1);
+    // `..` names a folder: it keeps both dots.
+    if found && file != ".." base = slice(file, 0, file.count - ext.count - 1);
 
     return directory, base, ext, file;
 }

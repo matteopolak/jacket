@@ -465,6 +465,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - `set_value_from_string` reads a string that holds a quote written `\"`.
 - `scan` reads `%b` when punctuation follows the value.
 - `quick_sort` sorts by a string key.
+- Stripping the extension of a path that ends in `..` leaves it whole.
 
 #### Bindings
 
