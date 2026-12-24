@@ -40,7 +40,8 @@ Text_File_Handler :: struct {
 }
 
 // Starts reading `_file_data`. `_short_name` and `_full_path` only label the messages the handler reports.
-// The text is not copied, so it must outlive the reading; `deinit` does not free it.
+// The text is not copied, so it must outlive the reading; `deinit` does not free it. A UTF-8 byte order
+// mark at its start is passed over.
 //
 // Anything the handler held before is released and `failed` is cleared. With `do_version_number` set
 // the first line that is not a comment or blank is read as a header `[n]`; if it is missing or is not
@@ -255,7 +256,10 @@ processed_line :: (handler: *Text_File_Handler, trim: bool) -> string, bool {
     return "", false;
 }
 
+// Passes over a byte order mark, which some editors write and is not part of the first line, then reads the header.
 read_version :: (handler: *Text_File_Handler, loc: Source_Code_Location) {
+    if S.begins_with(handler.file_data, "\xEF\xBB\xBF") S.advance(*handler.file_data, 3);
+
     if !handler.do_version_number return;
 
     line, found := consume_next_line(handler);
