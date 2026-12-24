@@ -198,6 +198,24 @@ answer_before_upload_ends :: (api: *Client) {
     check(http_statistics().idle_connections == 0, "and the connection is not kept");
 }
 
+// A `Host` or `User-Agent` of the caller's replaces the client's, with or without a field id.
+own_host_and_agent :: (api: *Client) {
+    headers := Header_Field.[.{ name = "host", value = "virtual.example" }, .{ name = "User-Agent", value = "mine" }];
+
+    answer(api, .{ url = "/own", headers = headers });
+
+    head := heads[heads.count - 1];
+    hosts := 0;
+    agents := 0;
+
+    for split(head, "\r\n") {
+        if begins_with_nocase(it, "Host:") hosts += 1;
+        if begins_with_nocase(it, "User-Agent:") agents += 1;
+    }
+
+    check(hosts == 1 && agents == 1 && contains(head, "virtual.example") && contains(head, "mine"), "one of each, the caller's: %", head);
+}
+
 main :: () {
     if !supported() return;
 
@@ -223,6 +241,7 @@ main :: () {
         unsolicited_answer(*api);
         closed_while_idle(*api);
         answer_before_upload_ends(*api);
+        own_host_and_agent(*api);
 
         close_idle_connections();
         Io.close(listener);
