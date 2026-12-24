@@ -29,7 +29,7 @@ from pathlib import Path
 
 sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from bench import scalegen
-from bench.gate import FLAGS, IREFS
+from bench.gate import FLAGS, IREFS, write_summary
 from toolkit.cli import add_jaic_argument
 from toolkit.repo import ROOT, cargo_binary
 
@@ -176,6 +176,17 @@ def results_for(shapes, measured) -> list[Result]:
     return results
 
 
+def table_of(results: list[Result]) -> str:
+    rows = ["| shape | exponent | last step | limit | floor | largest |\n|---|---:|---:|---:|---:|---:|"]
+    for r in results:
+        if r.error:
+            rows.append(f"| {r.name} | error | | {r.limit} | | |")
+        else:
+            rows.append(f"| {r.name} | {r.exponent:.2f} | {r.last:.2f} | {r.limit:.2f} | {r.floor[1] / 1e6:,.0f}M | "
+                        f"{r.points[-1][1] / 1e6:,.0f}M |")
+    return "\n".join(rows)
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     add_jaic_argument(parser, profile="release")
@@ -209,19 +220,15 @@ def main() -> int:
     with tempfile.TemporaryDirectory(prefix="scaling-") as scratch:
         measured = run_jobs(jobs_for(args.jaic, args.session, args.stdlib, Path(scratch).resolve(), shapes, args.counter), args.jobs)
     results = results_for(shapes, measured)
-    print("| shape | exponent | last step | limit | floor | largest |\n|---|---:|---:|---:|---:|---:|")
-    for r in results:
-        if r.error:
-            print(f"| {r.name} | error | | {r.limit} | | |")
-        else:
-            print(f"| {r.name} | {r.exponent:.2f} | {r.last:.2f} | {r.limit:.2f} | {r.floor[1] / 1e6:,.0f}M | "
-                  f"{r.points[-1][1] / 1e6:,.0f}M |")
+    table = table_of(results)
+    print(table)
     if args.verbose:
         for r in results:
             print(r.line())
     failed = [r for r in results if r.failed]
     for r in failed:
         print(f"SCALING {r.line()}\n  guards: {r.why}", file=sys.stderr)
+    write_summary("Scaling", [r.line() for r in failed], table)
     return 1 if failed else 0
 
 

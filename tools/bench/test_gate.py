@@ -38,6 +38,16 @@ class Comparison(unittest.TestCase):
         self.assertEqual(gate.compare({"w": {"alloc_blocks": 1000}}, {"w": {"alloc_blocks": 1030}}, 2.0)[0], [])
 
 
+class Summary(unittest.TestCase):
+    def test_the_failing_rows_come_before_the_table(self):
+        text = gate.summary("Gate", ["w alloc_blocks: 1 -> 2"], "| table |")
+        self.assertLess(text.index("w alloc_blocks: 1 -> 2"), text.index("| table |"))
+        self.assertIn("1 failing", text)
+
+    def test_a_pass_has_only_the_table(self):
+        self.assertNotIn("failing", gate.summary("Gate", [], "| table |"))
+
+
 class Instructions(unittest.TestCase):
     def test_a_missing_valgrind_fails_unless_instructions_are_skipped(self):
         with mock.patch.object(gate.shutil, "which", return_value=None):

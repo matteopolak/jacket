@@ -379,6 +379,21 @@ def table(rows) -> str:
     return "\n".join(out)
 
 
+def summary(title: str, failing: list[str], table_text: str) -> str:
+    """The job summary: what failed first, then every row."""
+    lines = [f"## {title}", ""]
+    if failing:
+        lines += [f"**{len(failing)} failing**", "", *(f"- {line}" for line in failing), ""]
+    return "\n".join([*lines, table_text, ""])
+
+
+def write_summary(title: str, failing: list[str], table_text: str) -> None:
+    """Append `summary` to the file GitHub Actions shows for the job, when there is one."""
+    if path := os.environ.get("GITHUB_STEP_SUMMARY"):
+        with open(path, "a", encoding="utf-8") as handle:
+            handle.write(summary(title, failing, table_text))
+
+
 def wants_instructions(skip: bool) -> bool:
     """Whether to count instructions; exits with an install hint when valgrind is missing and `skip` is false."""
     if skip:
@@ -424,6 +439,7 @@ def main() -> int:
             else:
                 failures.append(text)
         if failures:
+            write_summary(f"Performance gate ({key})", [text.split("\n")[0] for text in failures], "")
             raise SystemExit(f"{len(failures)} workloads failed:\n\n" + "\n\n".join(failures))
     data = json.loads(args.baseline.read_text(encoding='utf-8')) if args.baseline.exists() else {"format": 1, "platforms": {}}
     if args.update:
@@ -441,9 +457,7 @@ def main() -> int:
     regressions, improvements, rows = compare(baseline, current, args.threshold)
     report = table(rows)
     print(report)
-    if os.environ.get("GITHUB_STEP_SUMMARY"):
-        with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as summary:
-            summary.write(f"## Performance gate ({key})\n\n{report}\n")
+    write_summary(f"Performance gate ({key})", regressions, report)
     for line in improvements:
         print(f"improved, consider updating the baseline: {line}", file=sys.stderr)
     for line in regressions:
