@@ -33,6 +33,12 @@ main :: () {
         assert(text == expected_months[month]);
     }
 
+    early := Calendar_Time.{ year = 33, time_zone = .UTC };
+
+    assert(calendar_to_iso_string(early) == "0033-01-01T00:00:00.000Z");
+    early.year = -5;
+    assert(calendar_to_iso_string(early) == "-0005-01-01T00:00:00.000Z");
+
     print("ok\n");
 }
 
