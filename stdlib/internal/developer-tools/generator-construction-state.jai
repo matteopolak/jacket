@@ -2,21 +2,27 @@
 #import "Basic";
 
 gm_dependency_view_valid :: (view: $View) -> bool {
-    return view.count >= 0 && view.count <= 0x7fffffffffffffff / size_of(view.data[0]) && (view.count == 0 || view.data != null);
+    return view.count >= 0 && view.count <= 0x7fffffffffffffff / size_of(type_of(view.data[0])) && (view.count == 0 || view.data != null);
 }
 
 // Temporary traversal state only; the Generator retains the sole canonical
 // registry. A shared worklist covers type/expression cycles without recursion.
 gm_declaration_depends_on :: (candidate: *Declaration, declaration: *Declaration) -> bool { // jailint: allow(cognitive_complexity)
+    // Each call visits the types and expressions of one declaration, and a rejection calls this for every pair: the context's
+    // allocator may be the generator's pool, which frees nothing until the end.
+    mark := get_temporary_storage_mark();
+
+    defer set_temporary_storage_mark(mark);
+
     parents: [..] *Declaration;
     types, seen_types: [..] *CType;
     expressions, seen_expressions: [..] *Expression;
 
-    defer array_free(parents);
-    defer array_free(types);
-    defer array_free(seen_types);
-    defer array_free(expressions);
-    defer array_free(seen_expressions);
+    parents.allocator = temp;
+    types.allocator = temp;
+    seen_types.allocator = temp;
+    expressions.allocator = temp;
+    seen_expressions.allocator = temp;
 
     parent := candidate;
     while parent {

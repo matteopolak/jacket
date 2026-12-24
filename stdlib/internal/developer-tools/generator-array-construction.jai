@@ -1,6 +1,14 @@
 #scope_module
 #import "Basic";
 
+// Whether the variable `cur` is an array that is a constant of its own file: only the header has its values.
+gm_is_constant_array :: (cur: CXCursor) -> bool {
+    // The canonical type of an array of constants is a constant array.
+    native := clang_getCanonicalType(clang_getCursorType(cur));
+
+    return cur.kind == .VarDecl && native.kind == .ConstantArray && clang_Cursor_getStorageClass(cur) == .Static && clang_isConstQualifiedType(native) != 0;
+}
+
 // Whether the expression `child` of the declaration `cur` is written after the declared name, where an initializer
 // is. An expression before it belongs to the declared type, such as the `3` of `Stack<int, 3> items;`.
 gm_follows_declared_name :: (cur: CXCursor, child: CXCursor) -> bool {

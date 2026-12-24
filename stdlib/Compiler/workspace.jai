@@ -192,6 +192,8 @@ compiler_set_workspace_status :: (status: Workspace_Status, w: Workspace = -1) #
 
 // Blocks until the compiler has a message for an intercepted workspace, and returns it. Check `kind` and cast to the matching `Message_*` type. The last message of a build is `.COMPLETE`.
 //
+// Returns null once every intercepted workspace has sent its `COMPLETE`.
+//
 // ```jai
 // #run {
 //     w := compiler_create_workspace("messages");

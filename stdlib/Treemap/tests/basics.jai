@@ -92,6 +92,16 @@ main :: () {
     for node: root.children total += area(*display, node);
 
     assert(near(total, 8000));
+    // Ours: a size change that was weighed is laid out again without `force`.
+    T.recompute_if_dirty(*display, .{ 100, 80 });
+    before := area(*display, first);
+
+    first.size = 100;
+    tree.dirty = true;
+    T.recompute_if_dirty(*tree);
+    T.recompute_if_dirty(*display, .{ 100, 80 });
+    assert(area(*display, first) > 2 * before);
+
     array_free(display.nodes);
 
     for *node: tree.nodes {

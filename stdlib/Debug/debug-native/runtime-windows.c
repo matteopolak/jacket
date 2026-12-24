@@ -10,15 +10,14 @@
 #include <stdlib.h>
 #include <string.h>
 #include <wchar.h>
+#include "debug.h"
+#include "../../internal/runtime/crash-native/windows-symbol-folders.h"
 
 #define EXPORT __declspec(dllexport)
 #define SYMBOL_CHARS 1024
 #define FRAME_BYTES (SYMBOL_CHARS * 4 + 40)
 
-typedef struct {
-  int64_t count;
-  unsigned char *data;
-} Trace_String;
+typedef developer_debug_string Trace_String;
 
 _Static_assert(sizeof(Trace_String) == 16, "64-bit Jai string ABI");
 _Static_assert(sizeof(WCHAR) == 2, "Windows Unicode ABI");
@@ -57,35 +56,14 @@ static int initialize_symbols_locked(void) {
   HANDLE process = OpenProcess(PROCESS_QUERY_INFORMATION | PROCESS_VM_READ,
                                FALSE, GetCurrentProcessId());
   if (!process) { windows_error("OpenProcess"); return 0; }
-  WCHAR *path = malloc(32768 * sizeof(*path));
-  if (!path) {
-    fprintf(stderr, "Debug: symbol search path allocation failed\n");
-    if (!CloseHandle(process)) windows_error("CloseHandle");
-    return 0;
-  }
-  DWORD path_size = GetModuleFileNameW(NULL, path, 32768);
-  if (!path_size || path_size >= 32768) {
-    windows_error("GetModuleFileNameW");
-    free(path);
-    if (!CloseHandle(process)) windows_error("CloseHandle");
-    return 0;
-  }
-  WCHAR *separator = wcsrchr(path, L'\\');
-  if (!separator) {
-    fprintf(stderr, "Debug: executable directory is unavailable\n");
-    free(path);
-    if (!CloseHandle(process)) windows_error("CloseHandle");
-    return 0;
-  }
-  if (separator == path + 2 && path[1] == L':') separator[1] = 0;
-  else *separator = 0;
-  if (!SymInitializeW(process, path, TRUE)) {
+  // Each lookup lists the modules itself. Listing them here reads their symbols, which then fails for good, before
+  // their folders are on the search path.
+  SymSetOptions(SymGetOptions() | SYMOPT_DEFERRED_LOADS);
+  if (!SymInitializeW(process, NULL, FALSE)) {
     windows_error("SymInitializeW");
-    free(path);
     if (!CloseHandle(process)) windows_error("CloseHandle");
     return 0;
   }
-  free(path);
   if (atexit(cleanup_symbols) != 0) {
     fprintf(stderr, "Debug: cannot register DbgHelp cleanup\n");
     if (!SymCleanup(process)) windows_error("SymCleanup");
@@ -115,6 +93,11 @@ EXPORT Trace_String *developer_debug_symbols(void *const *trace, int64_t count) 
   }
   AcquireSRWLockExclusive(&symbol_lock);
   bool success = initialize_symbols_locked() != 0;
+  // A library loaded after the session started is listed here.
+  if (success && !(SymRefreshModuleList(symbol_process) && add_module_folders_to_symbol_path(symbol_process))) {
+    windows_error("setting the symbol search path");
+    success = false;
+  }
   unsigned char *text = (unsigned char *)(result + count);
   for (int64_t i = 0; success && i < count; ++i) {
     symbol->SizeOfStruct = sizeof(*symbol);

@@ -9,11 +9,9 @@
 // The code generator the settings ask for. It holds for the whole build, so
 // [apply_build_profile] leaves it to jaic.
 Build_Backend :: enum u8 {
-    AUTO; // Cranelift for an unoptimized workspace, LLVM for an optimized one
+    AUTO; // DIRECT for an unoptimized workspace, LLVM for an optimized one
     LLVM;
-    CRANELIFT;
-    TPDE; // jaic IR written by TPDE: unoptimized x86-64 Linux builds only
-    DIRECT; // jaic IR written by the `direct` backend: only what it supports so far; AUTO never chooses it
+    DIRECT; // jaic's own code generator; what it cannot write, AUTO leaves to LLVM
 }
 
 // A build's settings: the values of the profile's `[profile.NAME]` keys (`debug`'s without one),
@@ -84,6 +82,15 @@ write_build_settings :: (options: *Build_Options) {
 
     options.llvm_options.bitcode_optimization_setting = LEVELS[profile.opt_level];
 
+    // A workspace starts with a debug build's switches, which keep every call. These are what
+    // `-O<n>` uses, and the debug values again at level 0.
+    optimized := profile.opt_level > 0;
+
+    options.llvm_options.disable_inlining = !optimized;
+    options.llvm_options.enable_tail_calls = optimized;
+    options.llvm_options.enable_loop_unrolling = optimized;
+    options.llvm_options.enable_loop_vectorization = optimized;
+
     if profile.runtime_checks {
         options.array_bounds_check = .ON;
         options.null_pointer_check = .ON;
@@ -153,6 +160,12 @@ add_linker_arguments :: (options: *Build_Options, arguments: ..string) {
 
     combined.data = context.allocator.proc(.ALLOCATE, count * size_of(string), 0, null, context.allocator.data);
     combined.count = count;
+
+    if !combined.data && count {
+        context.assertion_failed(#location(), "add_linker_arguments: out of memory");
+
+        return;
+    }
 
     for before combined[it_index] = it;
     for arguments combined[before.count + it_index] = it;

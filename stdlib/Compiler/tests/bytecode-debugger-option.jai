@@ -3,7 +3,7 @@
 C :: #import "Compiler";
 
 // A build asking for the interactive bytecode debugger warns and builds normally.
-#run {
+#run { // jailint: allow(metaprogram-warning) the warning is what is tested
     w := C.compiler_create_workspace("debugger option");
     options := C.get_build_options(w);
     options.output_type = .NO_OUTPUT;

@@ -8,18 +8,14 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include "generator-platform.h"
 #if defined(_WIN32)
 #include <windows.h>
 #else
 #include <dlfcn.h>
+#include <pthread.h>
+#include <sys/stat.h>
 #include <unistd.h>
-#endif
-
-/* A Windows DLL exports only what is marked; elsewhere every non-static function is visible. */
-#if defined(_WIN32)
-#define GP_EXPORT __declspec(dllexport)
-#else
-#define GP_EXPORT
 #endif
 
 #if defined(_WIN32)
@@ -112,3 +108,5 @@ GP_EXPORT void gp_library_close(void *handle) {
 GP_EXPORT const char *gp_environment(const char *name) {
     return getenv(name);
 }
+
+#include "generator-platform-libclang.c"

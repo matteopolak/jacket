@@ -414,13 +414,17 @@ Build_Options :: struct {
     llvm_options: LLVM_Options;
     x64_options: X64_Options;
 
+    // A system version, such as 12.0: `Build_Options.Os_Version.{12, 0}`.
+    Os_Version :: struct {
+        major: s32;
+        minor: s32;
+    }
+
     using Commonly_Propagated: struct {
         os_target: Operating_System_Tag = OS;
         cpu_target: CPU_Tag = CPU;
-        minimum_os_version: struct {
-            major: s32;
-            minor: s32;
-        };
+        // The oldest system version the program runs on (macOS and iOS).
+        minimum_os_version: Os_Version;
         context_size_max: s32 = 4096;
 
         array_bounds_check: enum u8 {
@@ -895,14 +899,17 @@ Code_Procedure_Call :: struct {
     procedure_expression: *Code_Node;
     // The arguments in the order they were written.
     arguments_unsorted: [] Code_Argument;
-    // The arguments in the order of the procedure's parameters.
+    // One value per parameter of the procedure, in its order: an omitted argument is the parameter's default, and
+    // the values for a variadic parameter are one [Code_Make_Varargs]. The defaults and that node are not written
+    // at the call, so neither is in a message's `all` or in a declaration's `subexpressions`.
     arguments_sorted: [] *Code_Node;
     resolved_procedure_expression: *Code_Node;
     // For a call of a name that has several overloads: the headers of every candidate. Null for
     // any other call.
     overloads: *[] *Code_Node;
     // For a call of a `#expand` macro: a block holding one declaration per argument, then the
-    // statements of the macro's body. Null for any other call.
+    // statements of the macro's body. Null for any other call, and for a call inside the block to a macro that is already
+    // being expanded.
     macro_expansion_block: *Code_Block;
     // What `push_context` or `,,` changes in the context for the call; null when nothing is changed.
     context_modification: *Context_Modification;
@@ -917,6 +924,8 @@ Code_Procedure_Call :: struct {
         INLINE_YES :: 0x1;
         // `no_inline f()`.
         INLINE_NO :: 0x2;
+        // Set on a node before inserting its code: the expression is the procedure the call resolves to,
+        // as with `#procedure_of_call`, and nothing is called.
         RETURNS_PROCEDURE_POINTER_ONLY :: 0x10;
         NO_DEBUG :: 0x100;
         IS_MODULE_PARAMETERS :: 0x200;
@@ -956,6 +965,11 @@ Code_Block :: struct {
     statements: [] *Code_Node;
     // The struct whose body this block is; null for any other block.
     belongs_to_struct: *Code_Struct;
+    // The block around this one; null for the outermost block of what was read.
+    parent: *Code_Block;
+    // The node whose body this block is: an `if` for its branches, a `case`, a loop, a procedure
+    // body; null for a block that stands among other statements.
+    owning_statement: *Code_Node;
 
     Block_Type :: enum u32 {
         UNINITIALIZED :: 0;
@@ -1576,11 +1590,12 @@ Code_Extract :: struct {
     from: *Code_Node;
 }
 
-// A variable argument list made from `expressions`.
+// A variable argument list made from `expressions`, each of `element_type`.
 // Sources: [@electro593/just-an-idea, server/src/modules/Ast_Visitor.jai:238], [@gufnz/jaimodules-ast_utils, module.jai:62], [@acoto87/jai-modules, meta/module.jai:146]
 Code_Make_Varargs :: struct {
     using #as base: Code_Node = .{ kind = .MAKE_VARARGS };
     expressions: [] *Code_Node;
+    element_type: *Type_Info;
 }
 
 // The overload a call resolved to: `result` stands in for `source_expression`.

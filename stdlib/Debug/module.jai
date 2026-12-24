@@ -14,6 +14,7 @@
 
 #module_parameters(
     // Reports a failed assert in an interactive window, not only on the console.
+    // Sources: [@kevinw/peel-c94c182cff8, src/host.jai:387], [@piggybankstudios/myjai, build.jai:122]
     USE_GRAPHICS := true
 );
 

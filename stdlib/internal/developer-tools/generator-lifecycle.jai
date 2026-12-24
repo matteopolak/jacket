@@ -225,8 +225,11 @@ gm_lifecycle_clear_model :: (generator: *Generator) {
     GM_Table.table_reset(*generator.unwrapped_typedefs);
     GM_Table.table_reset(*generator.extra_infos);
     GM_Table.table_reset(*generator.filenames);
+    GM_Table.table_reset(*generator.apple_sdk_files);
     GM_Table.table_reset(*generator.include_guards);
     array_reset(*generator.position_macros);
+    array_reset(*generator.objc_class_names);
+    generator.objc_class_names_read = false;
 }
 
 gm_deinit_generator :: (generator: *Generator) {

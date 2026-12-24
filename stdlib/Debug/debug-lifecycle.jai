@@ -16,8 +16,9 @@ init :: () {
     }
 }
 
-// Installs the handler that prints a stack trace, or calls `crash_handler`, when the program
-// crashes. `interactive` is ignored; use [set_report_mode].
+// Installs the handler that prints the faulting address, or calls `crash_handler`, when the program
+// crashes, and then ends it with `Exit_Code.Exception`. `interactive` is ignored; use [set_report_mode].
+// On Linux and macOS a stack overflow reaches the handler only on the thread that first installed it.
 // Sources: [@jblow-stream-2021-03-25-compiler-stuff, 3:54:24], [@jblow-stream-2021-03-22-crank-session-implementing-bit-intrinsics, 5:08:35], [@jblow-stream-2019-09-04-4th-compily-compiler-programming-xkf9n3f5lby, 1:37:59]
 enable_signal_handler :: (interactive := false) {
     // This argument deliberately does not change the separate report mode.
@@ -34,21 +35,23 @@ disable_signal_handler :: () {
     }
 }
 
-// An assert handler that does nothing, so failed asserts are ignored.
+// An assert handler that does nothing, so failed asserts are ignored: it returns false.
 // Sources: [@valigo-2025-10-15-test-runner-from-scratch-advanced, 0:06:11], [@valigo-2025-02-02-jai-metaprogramming-detecting-implicit, 0:26:33], [@jblow-stream-2021-03-22-crank-session-implementing-bit-intrinsics, 5:08:35]
-no_assert :: (loc: Source_Code_Location, message: string) {
-    // Explicitly selected assertion suppression callback.
+no_assert :: (loc: Source_Code_Location, message: string) -> bool {
+    return false;
 }
 
-// An assert handler that prints `file:line:character: assertion failed: message` and returns.
+// An assert handler that prints `file:line:character: assertion failed: message` and returns false,
+// so the program goes on.
 // Sources: [@valigo-2025-10-15-test-runner-from-scratch-advanced, 0:06:11], [@valigo-2025-02-02-jai-metaprogramming-detecting-implicit, 0:26:33], [@jblow-stream-cutting-down-trees, 2:40:00]
-print_assert :: (loc: Source_Code_Location, message: string) {
+print_assert :: (loc: Source_Code_Location, message: string) -> bool {
     output(tprint("%:%:%: assertion failed: %\n", loc.fully_pathed_filename, loc.line_number, loc.character_number, message));
+    return false;
 }
 
-// An assert handler that prints the failure and a stack trace, then returns.
+// An assert handler that prints the failure and a stack trace, then returns false.
 // Sources: [@segcore/jai-lua, examples/main.jai:57]
-trace_assert :: (loc: Source_Code_Location, message: string) {
+trace_assert :: (loc: Source_Code_Location, message: string) -> bool {
     print_assert(loc, message);
     trace := backtrace();
 
@@ -58,6 +61,8 @@ trace_assert :: (loc: Source_Code_Location, message: string) {
         output(frame);
         output("\n");
     }
+
+    return false;
 }
 
 #scope_module
@@ -77,20 +82,24 @@ trace_assert :: (loc: Source_Code_Location, message: string) {
 #import "Basic";
 Runtime :: #import "Runtime_Support";
 
-lifecycle_native :: #library "debug-native/developer_tools_debug"; @native(developer)
-Lifecycle_Callback :: #type (trace: *string, count: s64, data: *void) #c_call;
-lifecycle_enable :: (callback: Lifecycle_Callback, data: *void, count: s64) -> s32 #foreign lifecycle_native "developer_debug_enable_handlers";
-lifecycle_disable :: () -> s32 #foreign lifecycle_native "developer_debug_disable_handlers";
-#if OS == .WINDOWS lifecycle_initialize :: () -> s32 #foreign lifecycle_native "developer_debug_initialize";
-#if OS == .WINDOWS lifecycle_output :: (text: *u8, count: s64) -> s32 #foreign lifecycle_native "developer_debug_output";
+Debug_Native :: #import "internal/bindings/debug-native";
+End_Restore :: #import "internal/end-restore";
+
+lifecycle_enable :: Debug_Native.developer_debug_enable_handlers;
+lifecycle_disable :: Debug_Native.developer_debug_disable_handlers;
+#if OS == .WINDOWS lifecycle_initialize :: Debug_Native.developer_debug_initialize;
+#if OS == .WINDOWS lifecycle_output :: Debug_Native.developer_debug_output;
 
 deliver_crash :: (trace: *string, count: s64, data: *void) #c_call {
     // Native storage is a byte snapshot; restore into target-aligned Jai storage.
     snapshot: #Context = ---;
 
     memcpy(*snapshot, data, size_of(#Context));
+    // It points into the frame that installed the handler, which has returned by now.
+    snapshot.stack_trace = null;
 
     push_context snapshot {
+        if End_Restore.on_end End_Restore.on_end();
 
         if crash_handler crash_handler(.{ count, trace });
         else for frame: ([] string).{ count, trace } {

@@ -72,8 +72,7 @@ perform_build :: (output_basename: string, files: ..string, type: Build_Type, de
     success := true;
 
     if type == .OBJ_FILE {
-        success = U.atomic_file_replace_or_just_rename_if_destination_file_does_not_exist(objects[0], output);
-        if !success remember_system_failure("BuildCpp object output move failed", failure);
+        success = move_output(objects[0], output, "BuildCpp object output move failed", failure);
     } else {
         args: [..] string;
 
@@ -111,8 +110,7 @@ perform_build :: (output_basename: string, files: ..string, type: Build_Type, de
 
         success = execute(args, directory, failure);
         if success {
-            success = U.atomic_file_replace_or_just_rename_if_destination_file_does_not_exist(staged, output);
-            if !success remember_system_failure("BuildCpp linked output move failed", failure);
+            success = move_output(staged, output, "BuildCpp linked output move failed", failure);
 
             #if OS == .WINDOWS {
                 if success && debug {
@@ -123,8 +121,7 @@ perform_build :: (output_basename: string, files: ..string, type: Build_Type, de
                     if U.file_exists(symbols) {
                         destination := sprint("%.pdb", basename);
                         defer free(destination);
-                        success = U.atomic_file_replace_or_just_rename_if_destination_file_does_not_exist(symbols, destination);
-                        if !success remember_system_failure("BuildCpp debug symbols output move failed", failure);
+                        success = move_output(symbols, destination, "BuildCpp debug symbols output move failed", failure);
                     }
                 }
 
@@ -136,8 +133,7 @@ perform_build :: (output_basename: string, files: ..string, type: Build_Type, de
                     if U.file_exists(import_library) {
                         destination := sprint("%.lib", basename);
                         defer free(destination);
-                        success = U.atomic_file_replace_or_just_rename_if_destination_file_does_not_exist(import_library, destination);
-                        if !success remember_system_failure("BuildCpp import library output move failed", failure);
+                        success = move_output(import_library, destination, "BuildCpp import library output move failed", failure);
                     }
                 }
             }
@@ -243,7 +239,7 @@ perform_universal :: (lib_path: string, files: ..string, type: Build_Type, debug
 
         args := string.["lipo", "-create", arm_output, x64_output, "-output", staged];
         if !execute(args, "", failure) return false;
-        if !U.atomic_file_replace_or_just_rename_if_destination_file_does_not_exist(staged, lib_path) return remember_system_failure("BuildCpp universal output move failed", failure);
+        if !move_output(staged, lib_path, "BuildCpp universal output move failed", failure) return false;
 
         return true;
     }
@@ -351,6 +347,16 @@ is_cpp :: (file: string) -> bool {
 }
 
 #scope_module
+// Moves a finished file into place. A failure names both paths and what [describe_held] finds, since
+// the error code alone does not say which of the two another process has open.
+move_output :: (from: string, to: string, message: string, failure: *string) -> bool {
+    if U.atomic_file_replace_or_just_rename_if_destination_file_does_not_exist(from, to) return true;
+
+    code, description := Sys.get_error_value_and_string();
+
+    return remember_failure(tprint("% (error %: %) from '%' to '%'%%", message, cast(s64) code, S.trim(description, " \r\n"), from, to, describe_held(from), describe_held(to)), failure);
+}
+
 // Like `remember_failure`, with the error the operating system gave to the call that just failed, as in `message (error 13: Permission denied)`.
 remember_system_failure :: (message: string, failure: *string) -> bool {
     code, description := Sys.get_error_value_and_string();

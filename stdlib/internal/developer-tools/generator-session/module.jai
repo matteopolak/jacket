@@ -49,8 +49,12 @@ Session :: struct {
     target_os: Operating_System_Tag;
     allocator: Allocator;
     allocations: [..] Owned_Allocation;
+    // The `u8` of the arrays that stand in for a `long double` wider than 8 bytes; an array of it is one.
+    extended_float_byte: *void;
     arrays: [..] Owned_Array;
     scope_states: [..] Scope_State;
+    // Records that C aligns beyond their members with an attribute on the whole record.
+    aligned_as_a_whole: [..] *void;
     parse_input: *Parse_Input;
     lifecycle_owned: bool;
     // Sticky native/input failure is separate from local semantic rejection.
@@ -60,9 +64,12 @@ Session :: struct {
     live: bool;
 }
 
+// The host's instance of the generator, which declares `context.generator` for every instance: this is its options type,
+// by which an instance knows whether it is that one.
+Host_Options :: Canonical_Generator.Generate_Bindings_Options;
+
 Canonical_Generator :: #import "Bindings_Generator";
 
-#add_context generator: *Canonical_Generator.Generator;
 #add_context _bindings_generator_options: *void;
 #add_context _bindings_generator_session: *Session;
 
@@ -71,7 +78,7 @@ activate :: session_activate;
 session_activate :: (generator: *void, options: *void = null, owner: *Session = null) {
     assert(generator != null);
     assert(!owner || (owner.live && owner.generator == generator));
-    context.generator = cast(*Canonical_Generator.Generator) generator;
+    context.generator = cast(type_of(context.generator)) generator;
     context._bindings_generator_options = options;
     context._bindings_generator_session = owner;
 }

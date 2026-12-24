@@ -12,6 +12,7 @@
 // `USAGE_MODE` says what an importer does with the module: record a build (`.WRITE`, the
 // default) or read a recorded one back (`.READ`), or both. Every declaration is available in
 // every mode.
+// Sources: [@nick-celestin-zizic/joogle, codex_view/src/main.jai:348]
 #module_parameters(USAGE_MODE := Usage_Mode.WRITE) {
     // What an importer uses the module for: `READ` to read a recorded build, `WRITE` to record one.
     // Sources: [@jblow-2023-05-15-treemap-viewer-part-4, 0:56:03], [@jblow-stream-2022-07-11-bananas-resurrection, 1:48:00], [@jblow-stream-2022-07-07-bananas-resurrections, 1:32:58]

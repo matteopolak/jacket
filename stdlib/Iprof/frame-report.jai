@@ -117,6 +117,16 @@ create_report :: () -> *Report {
         if !row.zone.highlevel row.zone.highlevel = row;
     }
 
+    // `select_parent` asks for the cursor on its zone, wherever this report put that zone's own row.
+    if update_cursor {
+        for row, i: profile_report.records if row.zone == pending_cursor_zone && row.prefix == #char "-" {
+            row_cursor = i;
+            break;
+        }
+
+        update_cursor = false;
+    }
+
     row_cursor = max(cast(s64) 0, min(row_cursor, profile_report.records.count - 1));
     pending_cursor_zone = ifx profile_report.records.count > 0 then profile_report.records[row_cursor].zone else null;
     profile_report.hilight = row_cursor;
@@ -147,17 +157,20 @@ select :: () {
     shown_quantity = .CALL_GRAPH;
 }
 
-// Moves the selection to the parent of the selected zone in the call graph.
+// Moves the selection to the parent of the selected zone in the call graph, the one with the most time when
+// there are several. It stays where it is on a zone with no parent.
 // Sources: [@c4llv07e/jai_projects, graph.jai:335]
 select_parent :: () {
     if !profile_report return;
 
-    for row: profile_report.records {
-        if row.prefix == #char "-" && row.zone == zone_under_cursor break;
-        if row.zone != zone_under_cursor pending_cursor_zone = row.zone;
-    }
+    // The graph lists the parents first, the one with the most time last.
+    parent: *Zone;
+    for row: profile_report.records if row.prefix == #char "<" && row.zone != zone_under_cursor parent = row.zone;
 
-    if pending_cursor_zone zone_under_cursor = pending_cursor_zone;
+    if parent {
+        zone_under_cursor = parent;
+        pending_cursor_zone = parent;
+    }
 
     update_cursor = true;
 }

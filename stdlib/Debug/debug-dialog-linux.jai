@@ -70,7 +70,7 @@ ask_assert_response :: (loc: Source_Code_Location, message: string) -> Assert_Re
             if key == X.XK_a || key == X.XK_A || key == X.XK_Escape return .Abort;
         }
 
-        if event.type == X.ClientMessage && event.xclient.message_type == protocols && event.xclient.format == 32 && cast(u64) event.xclient.data.l[0] == close_atom return .Abort;
+        if event.type == X.ClientMessage && event.xclient.message_type == protocols && event.xclient.format == 32 && cast(X.Atom) event.xclient.data.l[0] == close_atom return .Abort;
     }
 
     return .Abort;

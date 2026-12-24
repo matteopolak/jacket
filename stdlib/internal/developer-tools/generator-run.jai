@@ -46,9 +46,11 @@ gr_run :: (generator: *Generator, options: Generate_Bindings_Options) -> bool {
     clang_visitChildren(clang_getTranslationUnitCursor(generator.translation_unit), handle_toplevel_cursors, *captured);
     for declaration: generator.global_scope.members visit_declarations(gr_prepare_declaration, null, declaration);
 
+    gm_drop_restated_declarations(generator);
     gr_member_aliases(generator, owner);
     if !gr_member_overlays(generator, owner, active) return false;
 
+    ii_declare_identifiers(generator, owner, input);
     gr_macros(generator, owner, active);
     binding_release_evaluation_probe();
     // Generic child preparation and grouping both change enumerator names.
@@ -70,6 +72,11 @@ gr_run :: (generator: *Generator, options: Generate_Bindings_Options) -> bool {
     if active.visitor {
         for declaration: generator.global_scope.members visit_declarations(active.visitor, declaration);
     }
+
+    fm_visit_macros(generator, active);
+
+    // After the visitors, which may mark an enum as flags.
+    for declaration: generator.global_scope.members visit_declarations(gr_prepare_flags, owner, declaration);
 
     for declaration: generator.global_scope.members visit_declarations(omit_unnecessary_typedefs_and_macros, null, declaration);
 
@@ -192,6 +199,8 @@ gr_prepare_declaration :: (declaration: *Declaration, _parent: *Declaration, _da
         declaration.decl_flags |= options.default_namespace_flags;
         namespace := cast(*Namespace) declaration;
         for name: options.flatten_namespaces if name == namespace.name || name == namespace.output_name namespace.flags |= .FLATTEN;
+        // The names the prefix completes are the C library's, which are at file scope.
+        for options.namespace_prefixes if it[0] == namespace.name namespace.flags |= .FLATTEN;
     }
 
     if declaration.kind == .FUNCTION {
@@ -261,6 +270,12 @@ gr_prepare_enum_names :: (declaration: *Declaration, _parent: *Declaration, _dat
 
         compute_enum_names(enumeration);
     }
+
+    return .RECURSE;
+}
+
+gr_prepare_flags :: (declaration: *Declaration, _parent: *Declaration, data: *void) -> Declaration_Visit_Result {
+    if declaration.kind == .ENUM gr_unsigned_flags(gp_current_generator(), cast(*Generator_Session.Session) data, cast(*Enum) declaration);
 
     return .RECURSE;
 }
@@ -855,11 +870,15 @@ gr_system_ignored :: (cur: CXCursor, options: *Generate_Bindings_Options) -> boo
         filename := clang_getFileName(file);
 
         defer clang_disposeString(filename);
-        // The options hold the fragments in lower case: paths are compared without regard to case.
+        // The options hold the fragments in lower case and with `/`: paths are compared without regard to case or separator.
         path := GR_String.copy_string(to_string(clang_getCString(filename)));
 
         defer free(path);
         for byte, index: path if byte >= #char "A" && byte <= #char "Z" path.data[index] = byte + (#char "a" - #char "A");
+
+        #if OS == .WINDOWS {
+            for byte, index: path if byte == #char "\\" path.data[index] = #char "/";
+        }
 
         for fragment: options.path_fragments_to_treat_as_non_system_paths {
             if fragment && GR_String.contains(path, fragment) return false;
@@ -884,6 +903,8 @@ gr_toplevel :: (cur: CXCursor, parent: CXCursor) -> CXChildVisitResult {
     objc_class := cur.kind == .ObjCInterfaceDecl || cur.kind == .ObjCProtocolDecl || cur.kind == .ObjCCategoryDecl;
     if gm_cursor_kind(cur) == .NONE && cur.kind != .MacroDefinition && !objc_class return .Continue;
 
+    if gm_defines_restated_member(cur) return .Continue;
+
     // The canonical macro constructor distinguishes builtin and caller -D
     // definitions. A missing source-file handle alone cannot distinguish them.
     effective_parent := parent;
@@ -892,6 +913,14 @@ gr_toplevel :: (cur: CXCursor, parent: CXCursor) -> CXChildVisitResult {
     }
 
     ignored_system := gr_system_ignored(cur, options);
+
+    // The C++ library's namespace is thousands of templates that no binding declares: a type of it is read when a
+    // declaration names it, and `system_types_to_include` reads all of it.
+    if cur.kind == .Namespace && gm_in_cpp_library(cur) {
+        generator.counts.ignored_system_declarations += 1;
+        return .Continue;
+    }
+
     // Retain the ordinary omitted-system model, but do not construct unused
     // extended-floating declarations that this generator cannot represent.
     if ignored_system && gm_ignored_extended_declaration(cur) {

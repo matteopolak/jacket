@@ -50,6 +50,12 @@ floating :: (builder: *Basic.String_Builder, literal: *C.Code_Literal) -> bool {
         return true;
     }
 
+    // A literal that `float32` can hold is written as a person would, with the fewest digits that read back as it.
+    if !(literal.value_flags & .REQUIRES_FLOAT64) && value != 0 {
+        shortest(builder, value);
+        return true;
+    }
+
     coefficient: [64] u8;
     count, fraction, exponent: int;
     after_point, negative_exponent: bool;
@@ -137,6 +143,77 @@ floating :: (builder: *Basic.String_Builder, literal: *C.Code_Literal) -> bool {
 }
 
 #scope_file
+
+// Writes the finite, nonzero `value` with the fewest digits that read back as it: in full from 0.0000001 up to 1e21,
+// with an exponent outside that.
+shortest :: (builder: *Basic.String_Builder, value: float64) {
+    spelled: string;
+
+    for width: 0..16 {
+        if spelled Basic.free(spelled);
+
+        spelled = Basic.sprint("%", Basic.formatFloat(value, trailing_width = width, mode = .SCIENTIFIC, zero_removal = .NO));
+        read, ok := Basic.string_to_float64(spelled);
+
+        // jailint: allow(float_equality): the digits are enough exactly when they give the same value
+        if ok && read == value break;
+    }
+
+    defer Basic.free(spelled);
+
+    digits: [32] u8;
+    count, exponent: int;
+    i := 0;
+
+    if spelled[i] == #char "-" {
+        Basic.append(builder, "-");
+        i += 1;
+    }
+
+    while i < spelled.count && spelled[i] != #char "e" {
+        if spelled[i] != #char "." {
+            digits[count] = spelled[i];
+            count += 1;
+        }
+
+        i += 1;
+    }
+
+    negative := false;
+
+    for i + 1..spelled.count - 1 {
+        if spelled[it] == #char "-" negative = true;
+        else if spelled[it] != #char "+" exponent = exponent * 10 + cast(int) (spelled[it] - #char "0");
+    }
+
+    if negative exponent = -exponent;
+
+    while count > 1 && digits[count - 1] == #char "0" count -= 1;
+
+    if exponent < -7 || exponent >= 21 {
+        Basic.append(builder, digits[0]);
+        Basic.append(builder, ".");
+
+        if count == 1 Basic.append(builder, "0");
+
+        for 1..count - 1 Basic.append(builder, digits[it]);
+
+        Basic.print_to_builder(builder, "e%", exponent);
+    } else if exponent < 0 {
+        Basic.append(builder, "0.");
+
+        for 1..-exponent - 1 Basic.append(builder, "0");
+        for 0..count - 1 Basic.append(builder, digits[it]);
+    } else {
+        for 0..exponent Basic.append(builder, ifx it < count then digits[it] else cast(u8) #char "0");
+
+        Basic.append(builder, ".");
+
+        if count <= exponent + 1 Basic.append(builder, "0");
+
+        for exponent + 1..count - 1 Basic.append(builder, digits[it]);
+    }
+}
 
 WANTED_DIGITS_REQUIRES_FLOAT64 :: 9;
 WANTED_DIGITS_DEFAULTS_TO_FLOAT64 :: 8;

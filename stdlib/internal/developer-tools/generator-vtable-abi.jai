@@ -46,7 +46,7 @@ gm_vtable_value_type :: (type: *CType, depth := 0) -> bool {
     if type.type_of_struct {
         record := type.type_of_struct;
 
-        if type.size <= 0 || type.size > 32 || type.alignment <= 0 || type.alignment > 8 return false;
+        if type.size <= 0 || type.alignment <= 0 || type.alignment > 8 return false;
 
         cursor := gm_declaration_cursor(cast(*Declaration) record);
         if clang_Cursor_isNull(cursor) != 0 || !gm_build_declaration(cursor, clang_getCursorSemanticParent(cursor), false) return false;

@@ -276,12 +276,14 @@ cpp_expression :: (builder: *String_Builder, expression: *Expression, scope: *De
     if expression.kind == .STRUCT_LITERAL {
         node := cast(*Struct_Literal) expression;
         if node.values.count < 0 || (node.values.count > 0 && !node.values.data) return false;
+        if node.member_names && node.member_names.count != node.values.count return false;
 
         append(builder, node.type_name);
         append(builder, "{");
 
         for value, index: node.values {
             if index > 0 append(builder, ", ");
+            if node.member_names print_to_builder(builder, ".% = ", node.member_names[index]);
             if !cpp_expression(builder, value, scope, depth + 1) return false;
         }
 

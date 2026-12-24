@@ -31,8 +31,7 @@ verify_elsewhere_binding :: (header: *Code_Procedure_Header, os: Operating_Syste
     if header.procedure_flags & .CPP_METHOD receiver = 1;
     if receiver > procedure.argument_types.count return binding_problem(header, "C++ method has no receiver argument");
 
-    char_signed := !(cpu == .ARM64 && (os == .LINUX || os == .ANDROID || os == .NN_SWITCH2));
-    signature := binding_parse(header.foreign_function_name.data, header.foreign_function_name.count, cast(s32) windows, cast(s32) ifx windows then 4 else 8, cast(s32) char_signed);
+    signature := binding_parse(header.foreign_function_name.data, header.foreign_function_name.count, cast(s32) windows, cast(s32) ifx windows then 4 else 8);
 
     if !signature return binding_problem(header, "native signature parser returned no result");
 
@@ -42,9 +41,12 @@ verify_elsewhere_binding :: (header: *Code_Procedure_Header, os: Operating_Syste
     }
 
     if signature.status != 0 return binding_problem(header, tprint("could not parse foreign signature (%)", to_string(signature.error)));
-    if signature.argument_count != procedure.argument_types.count - receiver return binding_problem(header, "foreign argument count does not match Jai declaration");
 
-    for index: 0..signature.argument_count - 1 {
+    count := binding_argument_count(signature.arguments, signature.argument_count, procedure.argument_types.count - receiver);
+
+    if count != procedure.argument_types.count - receiver return binding_problem(header, "foreign argument count does not match Jai declaration");
+
+    for index: 0..count - 1 {
         if !binding_same_type(signature.arguments[index], procedure.argument_types[index + receiver])
             return binding_problem(header, tprint("foreign argument % type does not match Jai declaration", index + 1));
     }
@@ -72,48 +74,20 @@ finish_error_checking :: () {
 #import "Basic";
 #import "Compiler";
 
-// Kind codes the native signature reader writes.
-Binding_Native_Kind :: enum s32 {
-    VOID;
-    BOOL;
-    SIGNED;
-    UNSIGNED;
-    FLOAT;
-    POINTER;
-    NAMED;
-    FIXED_ARRAY;
-    PROCEDURE;
-}
+// The records and the reader of the helper library, from its header `check-native/check.h`.
+Check_Native :: #import "internal/bindings/check-native";
 
-Binding_Native_Type :: struct {
-    kind: Binding_Native_Kind;
-    bytes: s32;
-    child: *Binding_Native_Type;
-    name: *u8;
-    extent: s64;
-    arguments: **Binding_Native_Type;
-    argument_count: s64;
-}
+Binding_Native_Type :: Check_Native.developer_check_type;
+Binding_Signature :: Check_Native.developer_check_signature;
+binding_parse :: Check_Native.developer_check_parse;
 
-Binding_Signature :: struct {
-    result: *Binding_Native_Type;
-    arguments: **Binding_Native_Type;
-    argument_count: s64;
-    used_bytes: s64;
-    status: s32;
-    error: *u8;
-}
-
-// These mirror the native parser's records, so they have the host's layout. With narrower
-// pointers (a wasm32 target) `verify_elsewhere_binding` has already returned: the target is not
-// one the parser supports.
+// The records have a 64-bit host's layout. With narrower pointers (a wasm32 target) `verify_elsewhere_binding` has
+// already returned: the target is not one the parser supports.
 #if size_of(*void) == 8 {
     #assert size_of(Binding_Native_Type) == 48;
     #assert size_of(Binding_Signature) == 48;
 }
 
-binding_native :: #library "check-native/developer_tools_check"; @native(developer)
-binding_parse :: (name: *u8, count: s64, windows: s32, long_bytes: s32, char_signed: s32) -> *Binding_Signature #foreign binding_native "developer_check_parse";
 binding_pool_peak: s64;
 binding_pool_total: s64;
 binding_target_reported: bool;
@@ -136,6 +110,24 @@ binding_base_type :: (type: *Type_Info) -> *Type_Info {
     return null;
 }
 
+// Whether the C++ type `native` is the Jai type `name`, whose name leaves the namespaces out.
+binding_same_name :: (native: string, name: string) -> bool {
+    if native == name return true;
+
+    start := native.count - name.count;
+    if !name || start < 2 || native[start - 1] != #char ":" || native[start - 2] != #char ":" return false;
+
+    return string.{ name.count, native.data + start } == name;
+}
+
+// How many of a C++ function's `count` parameters a Jai declaration with `declared` arguments has to match. The type of
+// a `#c_call` procedure does not record a trailing `..Any`, so C's `...` may have no argument to compare with.
+binding_argument_count :: (arguments: **Binding_Native_Type, count: s64, declared: s64) -> s64 {
+    if count > 0 && declared == count - 1 && arguments[count - 1].kind == .OTHER && arguments[count - 1].bytes < 0 return declared;
+
+    return count;
+}
+
 binding_same_returns :: (native: *Binding_Native_Type, returns: [] *Type_Info, depth := 0) -> bool {
     if returns.count == 0 return native && native.kind == .VOID;
     return returns.count == 1 && binding_same_type(native, returns[0], depth + 1);
@@ -154,6 +146,21 @@ binding_same_type :: (native: *Binding_Native_Type, type: *Type_Info, depth := 0
         return (cast(*Type_Info_Integer) type).signed == (native.kind == .SIGNED);
     }
 
+    if native.kind == .CHAR return type.type == .INTEGER && type.runtime_size == native.bytes;
+
+    if native.kind == .OTHER {
+        if type.type != .ARRAY return false;
+
+        array := cast(*Type_Info_Array) type;
+
+        // `..Any` for C's `...`, and the bytes the generator writes for a wide `long double`.
+        if native.bytes < 0 return array.array_type == .VIEW && array.element_type.type == .ANY;
+
+        element := cast(*Type_Info_Integer) array.element_type;
+
+        return native.bytes > 0 && array.array_type == .FIXED && array.array_count == native.bytes && element.type == .INTEGER && element.runtime_size == 1;
+    }
+
     if native.kind == .FLOAT return type.type == .FLOAT && type.runtime_size == native.bytes;
 
     if native.kind == .POINTER {
@@ -165,8 +172,8 @@ binding_same_type :: (native: *Binding_Native_Type, type: *Type_Info, depth := 0
 
     if native.kind == .NAMED {
         if !native.name return false;
-        if type.type == .STRUCT return (cast(*Type_Info_Struct) type).name == to_string(native.name);
-        if type.type == .ENUM return (cast(*Type_Info_Enum) type).name == to_string(native.name);
+        if type.type == .STRUCT return binding_same_name(to_string(native.name), (cast(*Type_Info_Struct) type).name);
+        if type.type == .ENUM return binding_same_name(to_string(native.name), (cast(*Type_Info_Enum) type).name);
         return false;
     }
 
@@ -180,7 +187,9 @@ binding_same_type :: (native: *Binding_Native_Type, type: *Type_Info, depth := 0
         if type.type != .PROCEDURE return false;
 
         procedure := cast(*Type_Info_Procedure) type;
-        if !(procedure.procedure_flags & .IS_C_CALL) || procedure.argument_types.count != native.argument_count return false;
+        count := binding_argument_count(native.arguments, native.argument_count, procedure.argument_types.count);
+
+        if !(procedure.procedure_flags & .IS_C_CALL) || procedure.argument_types.count != count return false;
         if !binding_same_returns(native.child, procedure.return_types, depth + 1) return false;
         for argument, index: procedure.argument_types if !binding_same_type(native.arguments[index], argument, depth + 1) return false;
 

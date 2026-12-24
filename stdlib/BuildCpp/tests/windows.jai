@@ -85,7 +85,7 @@ WINDOWS_HOST :: #run,host -> bool {
     return OS == .WINDOWS;
 };
 
-#if WINDOWS_HOST #run run_contract();
+#if WINDOWS_HOST #run,host run_contract();
 
 check_cleanup :: (info: *U.File_Visit_Info, data: *void) {
     assert(!S.contains(info.full_name, ".build-"));

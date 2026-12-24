@@ -9,6 +9,7 @@
 
 #module_parameters(
     // Checks each `#elsewhere` procedure against the library that provides it.
+    // Sources: [@jblow-stream-2023-10-22-delivering-value-people, 0:24:34], [@alecgoncharow/tinyrenderer-jai, build.jai:254]
     CHECK_BINDINGS := true
 );
 

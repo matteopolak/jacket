@@ -11,7 +11,7 @@
 // 5. Read the result with `create_report()`, then `log_text_report(report)` or `save_csv_report(report, path)`.
 //
 // Zones, the open-zone stack and the history are process globals, so zones cannot be opened from
-// several threads.
+// several threads. Automatic zones on threads other than the one that started the profiler are left out.
 //
 // ```jai,skip_on(wasm)
 // #import "Iprof"(IMPORT_MODE = .CLIENT, MANUAL_MODE = true, USE_GRAPHICS = false, DO_HISTORY = false);
@@ -41,12 +41,16 @@
 
 #module_parameters(
     // `.METAPROGRAM` profiles the program that imports it; `.CLIENT` is for a program that reports to a profiler.
+    // Sources: [@katajisto/trueno, first.jai:4]
     IMPORT_MODE := Import_Mode.METAPROGRAM,
     // Zones are started and stopped by hand, with no automatic ones.
+    // Sources: [@jblow-stream-2025-04-24-late-night-codeimprovementing, 0:00:24], [@jblow-stream-2023-10-22-delivering-value-people, 0:25:35], [@jblow-stream-2023-05-13-highlight-compiler-q-plus-chai-ice, 0:18:09]
     MANUAL_MODE := false,
     // Includes the graphical report.
+    // Sources: [@jblow-stream-2025-04-24-late-night-codeimprovementing, 0:00:24], [@jblow-stream-2023-10-22-delivering-value-people, 0:25:35], [@jblow-stream-2023-07-21-quality-craftsmanship, 1:59:49]
     USE_GRAPHICS := true,
     // Keeps the history of each value across frames.
+    // Sources: [@jblow-stream-2025-04-24-late-night-codeimprovementing, 0:00:24], [@jblow-stream-2023-10-22-delivering-value-people, 0:25:35]
     DO_HISTORY := true
 );
 

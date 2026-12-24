@@ -65,6 +65,31 @@ execute_default_build :: () {
     }
 
     defer if absolute_source.data free(absolute_source);
+    // The options take the executable's folder apart from its name.
+    exe_folder: string;
+
+    defer if exe_folder.data free(exe_folder);
+
+    if request.explicit_exe {
+        name := request.options.output_executable_name;
+        separator := -1;
+
+        for name if it == #char "/" || it == #char "\\" separator = it_index;
+
+        if separator >= 0 {
+            folder := S.slice(name, 0, separator + 1);
+
+            if request.explicit_path && !is_absolute_path(folder) {
+                exe_folder = S.join(request.options.output_path, "/", folder);
+            } else {
+                exe_folder = copy_string(folder);
+            }
+
+            request.options.output_path = exe_folder;
+            request.options.output_executable_name = S.slice(name, separator + 1, name.count - separator - 1);
+        }
+    }
+
     paths: [..] string;
     owned_paths: [..] string;
 

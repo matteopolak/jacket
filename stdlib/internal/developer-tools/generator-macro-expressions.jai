@@ -119,6 +119,7 @@ gme_call_expression :: (cur: CXCursor, expect_type_ref: bool) -> *Expression {
 GME_Token :: struct {
     text: string;
     kind: CXTokenKind;
+    native: CXToken;
     file: CXFile;
     start: u32;
     end: u32;
@@ -134,11 +135,18 @@ gme_token_copy :: (value: Macro_Value) -> [..] GME_Token, bool {
     if !unit return result, false;
 
     for token: value.tokens {
+        if clang_getTokenKind(token) == .Comment {
+            file: CXFile;
+            clang_getSpellingLocation(clang_getTokenLocation(unit, token), *file, null, null, null);
+            if gm_comments_left_out(file) continue;
+        }
+
         native := clang_getTokenSpelling(unit, token);
         item: GME_Token;
         item.text = copy_string(to_string(clang_getCString(native)));
         clang_disposeString(native);
         item.kind = clang_getTokenKind(token);
+        item.native = token;
         range := clang_getTokenExtent(unit, token);
         end_file: CXFile;
 
@@ -267,12 +275,28 @@ gme_append_literal :: (builder: *String_Builder, tokens: [] GME_Token, index: *i
     return true;
 }
 
+// Closes the casts in `casts` and the groups that end with the token `index`: a cast is inside the group that starts with it.
+gme_close_groups :: (builder: *String_Builder, casts: *[..] int, grouping: GME_Grouping, index: int) {
+    while casts.count && casts.*[casts.count - 1] == index {
+        append(builder, ")");
+        casts.count -= 1;
+    }
+
+    for 1..grouping.closes[index] append(builder, ")");
+}
+
 gme_macro_text :: (value: Macro_Value, enumeration: *Enum, name: string, ignore_omit: bool) -> string, bool, string {
     tokens, valid := gme_token_copy(value);
 
     defer gme_free_tokens(*tokens);
     if !valid return "", false, "invalid or unavailable native token view";
     if tokens.count == 0 return "", false, "empty expression";
+
+    // `tokens` as libclang has them, by the same indexes: a comment that is left out is in neither.
+    natives := NewArray(tokens.count, CXToken);
+
+    defer array_free(natives);
+    for tokens natives[it_index] = it.native;
 
     builder: String_Builder;
 
@@ -290,6 +314,13 @@ gme_macro_text :: (value: Macro_Value, enumeration: *Enum, name: string, ignore_
 
     defer array_free(closes);
 
+    grouping := gme_grouping(tokens, natives, start, limit, enumeration);
+
+    defer array_free(grouping.opens);
+    defer array_free(grouping.closes);
+    // The tokens before this one are written with the parentheses that close after them.
+    closed := start;
+
     // The parts of `condition ? when_true : when_false` outside any parenthesis, written `ifx condition then when_true else when_false`.
     split: GME_Conditional;
     depth := 0;
@@ -301,9 +332,9 @@ gme_macro_text :: (value: Macro_Value, enumeration: *Enum, name: string, ignore_
     while index < limit {
         token := tokens[index];
 
-        while closes.count && index > closes[closes.count - 1] {
-            append(*builder, ")");
-            closes.count -= 1;
+        while closed < index {
+            gme_close_groups(*builder, *closes, grouping, closed);
+            closed += 1;
         }
 
         if depth == 0 && token.kind == .Punctuation && (token.text == "?" || token.text == ":") {
@@ -315,6 +346,8 @@ gme_macro_text :: (value: Macro_Value, enumeration: *Enum, name: string, ignore_
 
         if index > start && !token.adjacent append(*builder, " ");
 
+        for 1..grouping.opens[index] append(*builder, "(");
+
         if token.kind == .Comment {
             gme_comment(*builder, token.text);
         } else if token.kind == .Literal {
@@ -323,13 +356,13 @@ gme_macro_text :: (value: Macro_Value, enumeration: *Enum, name: string, ignore_
             fragment: String_Builder;
 
             defer free_buffers(*fragment);
-            converted, end := maybe_append_cast(*fragment, value.tokens, index, enumeration);
+            converted, end := maybe_append_cast(*fragment, natives, index, enumeration);
             if converted {
                 if end < index || end >= limit return "", false, "cast helper returned an invalid token extent";
                 if end + 1 < limit && tokens[end + 1].text == "&" return "", false, "prefix address-of after a cast";
 
                 text := builder_to_string(*fragment);
-                first := gme_skip_casts(value.tokens, end + 1, limit, enumeration);
+                first := gme_skip_casts(natives, end + 1, limit, enumeration);
 
                 operand_end := gme_cast_operand_end(tokens, first, limit);
 
@@ -352,6 +385,9 @@ gme_macro_text :: (value: Macro_Value, enumeration: *Enum, name: string, ignore_
             for pair: TOKENS_TO_REPLACE if pair[0] == token.text {
                 append(*builder, pair[1]);
                 replacement = true;
+                // The smallest unsigned value is written as a zero.
+                if pair[1] != "0" gp_current_generator().limit_was_written = true;
+
                 break;
             }
 
@@ -380,9 +416,9 @@ gme_macro_text :: (value: Macro_Value, enumeration: *Enum, name: string, ignore_
         index += 1;
     }
 
-    while closes.count {
-        append(*builder, ")");
-        closes.count -= 1;
+    while closed < limit {
+        gme_close_groups(*builder, *closes, grouping, closed);
+        closed += 1;
     }
 
     if split.branch == 1 return "", false, "conditional without a second value";
@@ -428,6 +464,11 @@ gme_float32_literal :: (text: string) -> bool {
 // The index of the last token of the operand of a cast whose operand starts at `first`: a parenthesized group or one
 // name or literal. Returns -1 when the operand is anything else, such as a call or a prefix operator.
 gme_cast_operand_end :: (tokens: [] GME_Token, first: int, limit: int) -> int {
+    first := first;
+
+    // `(uint64_t)-1 >> 1` casts the -1.
+    while first < limit && (tokens[first].text == "-" || tokens[first].text == "+" || tokens[first].text == "~" || tokens[first].text == "!") first += 1;
+
     if first >= limit return -1;
 
     if tokens[first].text == "(" {
@@ -636,6 +677,14 @@ gme_check_macro :: (declaration: *Declaration) {
         return;
     }
 
+    // C's types give the operators another value than the untyped constants of Jai do: `(-1U / 2)` is 2147483647. A name stands
+    // for a constant that is right by itself.
+    if evaluated.literal_kind != .STRING && evaluated.literal_kind != .NULL && !gm_macro_probe_is_exact && !gme_is_name(literal.macro_value) {
+        gme_keep_value(declaration, evaluated, native_type);
+
+        return;
+    }
+
     text, converted, conversion_reason := gme_macro_text(literal.macro_value, null, declaration.name, false);
 
     defer free(text);
@@ -668,6 +717,23 @@ gme_pointer_cast_macro :: (value: Macro_Value, name: string, pointer_typed: bool
 
     defer free(text);
     return converted && (begins_with(text, "cast(*") || begins_with(text, "cast,trunc(*") || (pointer_typed && (begins_with(text, "cast(") || begins_with(text, "cast,trunc("))));
+}
+
+// Whether the macro is one name, which parentheses can enclose.
+gme_is_name :: (value: Macro_Value) -> bool {
+    tokens, ok := gme_token_copy(value);
+
+    defer gme_free_tokens(*tokens);
+    if !ok return false;
+
+    names := 0;
+
+    for token: tokens {
+        if token.kind == .Identifier names += 1;
+        else if token.text != "(" && token.text != ")" && token.kind != .Comment return false;
+    }
+
+    return names == 1;
 }
 
 // Whether the macro takes the complement of an integer whose C type has a width an untyped constant lacks: the

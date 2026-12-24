@@ -16,12 +16,13 @@ forward_to_outer_logger :: (text: string, data: *void, info: Log_Info) {
     }
 }
 
-// What `binding_canonical_output` writes: the Jai bindings, the C++ adapters of `generate_bridge` or the C wrappers of
-// `generate_static_wrappers`.
+// What `binding_canonical_output` writes: the Jai bindings, the C++ adapters of `generate_bridge`, the C wrappers of
+// `generate_static_wrappers` or the C++ unit of `generate_inline_definitions`.
 Binding_Output_Kind :: enum {
     JAI;
     CPP_BRIDGE;
     STATIC_WRAPPERS;
+    INLINE_DEFINITIONS;
 }
 
 binding_canonical_output :: (input: Generate_Bindings_Options, report: bool, kind: Binding_Output_Kind) -> String_Builder, bool {
@@ -57,6 +58,7 @@ binding_canonical_output :: (input: Generate_Bindings_Options, report: bool, kin
     if kind == {
         case .CPP_BRIDGE; binding_emit_canonical_bridge(*result, *generator, *state.options);
         case .STATIC_WRAPPERS; binding_emit_static_wrappers(*result, *generator, *state.options);
+        case .INLINE_DEFINITIONS; binding_emit_inline_definitions(*result, *generator, *state.options);
         case; binding_emit_canonical_jai(*result, *generator, *state.options);
     }
 
@@ -236,6 +238,51 @@ append_native_c_type :: (builder: *String_Builder, type: CXType, policy: CXPrint
     append(builder, text);
 }
 
+// Writes the C declaration of `declarator`, a name or a function's name and parameters, with the type `type`.
+append_native_c_declaration :: (builder: *String_Builder, type: CXType, declarator: string, policy: CXPrintingPolicy) {
+    spelled: String_Builder;
+
+    append_native_c_type(*spelled, type, policy);
+
+    if spelled.failed {
+        builder.failed = true;
+        return;
+    }
+
+    text := builder_to_string(*spelled, allocator = temp);
+    at := declarator_place(text);
+    before := trim_right(slice(text, 0, at));
+
+    append(builder, before);
+    if !ends_with(before, "*") && !ends_with(before, "(") append(builder, " ");
+
+    append(builder, declarator);
+    append(builder, slice(text, at, text.count - at));
+}
+
+// Where the name goes in the C type `text`: after the pointers of the innermost `(*`, else in front of the brackets of an
+// array, else at the end.
+declarator_place :: (text: string) -> int {
+    at := find_index_from_left(text, "(*");
+
+    if at < 0 {
+        bracket := find_index_from_left(text, #char "[");
+        return ifx bracket < 0 then text.count else bracket;
+    }
+
+    // `int (*(*)(int))(char)` holds the name in its second `(*`.
+    while starts_with_at(text, at, "(*") {
+        at += 2;
+        while at < text.count && text[at] != #char "(" && text[at] != #char ")" && text[at] != #char "[" at += 1;
+    }
+
+    return at;
+}
+
+starts_with_at :: (text: string, at: int, prefix: string) -> bool {
+    return at + prefix.count <= text.count && slice(text, at, prefix.count) == prefix;
+}
+
 binding_static_wrapper :: (builder: *String_Builder, function: *Function, options: *Generate_Bindings_Options) -> bool {
     cursor := gm_declaration_cursor(cast(*Declaration) function);
     if clang_Cursor_isNull(cursor) != 0 {
@@ -254,13 +301,15 @@ binding_static_wrapper :: (builder: *String_Builder, function: *Function, option
 
     if options.static_wrapper_specifiers print_to_builder(builder, "% ", options.static_wrapper_specifiers);
 
-    append_native_c_type(builder, result, policy);
-    append(builder, " ");
-    if options.static_wrapper_convention print_to_builder(builder, "% ", options.static_wrapper_convention);
+    // The function's name and parameters, which a result such as `int (*)(int)` goes around.
+    declarator: String_Builder;
 
-    print_to_builder(builder, "%%(", options.static_wrapper_prefix, function.name);
+    defer free_buffers(*declarator);
+    if options.static_wrapper_convention print_to_builder(*declarator, "% ", options.static_wrapper_convention);
 
-    if count <= 0 append(builder, "void");
+    print_to_builder(*declarator, "%%(", options.static_wrapper_prefix, function.name);
+
+    if count <= 0 append(*declarator, "void");
 
     names: [..] string;
 
@@ -279,13 +328,15 @@ binding_static_wrapper :: (builder: *String_Builder, function: *Function, option
 
         array_add(*names, ifx text then copy_string(text) else sprint("argument%", it));
 
-        if it append(builder, ", ");
+        if it append(*declarator, ", ");
 
-        append_native_c_type(builder, clang_getArgType(native, cast(u32) it), policy);
-        print_to_builder(builder, " %", names[it]);
+        append_native_c_declaration(*declarator, clang_getArgType(native, cast(u32) it), names[it], policy);
     }
 
-    append(builder, ") { ");
+    append(*declarator, ")");
+    append_native_c_declaration(builder, result, builder_to_string(*declarator, allocator = temp), policy);
+
+    append(builder, " { ");
     if !(function.type.type_of_function.return_type.flags & .VOID) append(builder, "return ");
 
     print_to_builder(builder, "%(", function.name);
@@ -377,6 +428,7 @@ binding_generated_checks :: (builder: *String_Builder, records: [] *Struct) {
 
 // One top-level declaration as printed, and which of the records and bitfield units collected so far it brought.
 Binding_Section :: struct {
+    declaration: *Declaration;
     text: string;
     first_record: int;
     end_record: int;
@@ -386,6 +438,7 @@ Binding_Section :: struct {
 
 binding_print_section :: (builder: *String_Builder, sections: *[..] Binding_Section, generator: *Generator, declaration: *Declaration, existing: *[..] *Declaration, records: *[..] *Struct) -> bool {
     section: Binding_Section;
+    section.declaration = declaration;
     fragment: String_Builder;
 
     defer free_buffers(*fragment);
@@ -490,6 +543,9 @@ binding_member_named_as_type :: (declaration: *Declaration, data: *void) -> bool
 binding_emit_canonical_jai :: (builder: *String_Builder, generator: *Generator, options: *Generate_Bindings_Options) {
     if options.will_print_bindings options.will_print_bindings();
 
+    generator.int128_was_written = false;
+    generator.limit_was_written = false;
+
     append(builder, "// Generated by Bindings_Generator.\n");
 
     if options.add_generator_command {
@@ -525,6 +581,16 @@ binding_emit_canonical_jai :: (builder: *String_Builder, generator: *Generator, 
         return;
     }
 
+    tables: Procedure_Tables;
+
+    // Before a comment is written, which links to no name that is only a member of a table.
+    if options.procedure_tables.count {
+        pt_read(*tables, generator);
+        generator.procedure_tables = *tables;
+    }
+
+    defer generator.procedure_tables = null;
+
     for declaration: generator.flattened_global_scope_members {
         if should_be_omitted(declaration, declaration.parent) continue;
 
@@ -554,17 +620,185 @@ binding_emit_canonical_jai :: (builder: *String_Builder, generator: *Generator, 
     }
 
     for section: sections {
+        if options.procedure_tables.count && pt_holds(*tables, section.declaration) continue;
+
         append(builder, section.text);
         binding_section_helpers(builder, generator, section, records, existing, *used);
         if builder.failed return;
     }
 
+    for options.procedure_tables if !pt_write(*tables, builder, it, sections) return;
+
     binding_function_macros(builder, generator, options, existing);
 
     append(builder, "\n#scope_file\n");
-    if generator.generated_printf_wrapper || generator.int128_was_referenced append(builder, "#import \"Basic\";\n");
+    if generator.generated_printf_wrapper || generator.int128_was_written append(builder, "#import \"Basic\";\n");
+    if generator.limit_was_written append(builder, "#import \"Math\";\n");
     if options.generate_library_declarations binding_generated_libraries(builder, generator, options);
     if options.generate_compile_time_struct_checks binding_generated_checks(builder, records);
 
     append(builder, options.footer);
+}
+
+INLINE_DEFINITIONS_HEAD :: #string CPP
+
+// A function that is not optimized keeps every call and address in it, so the compiler has to write what they name.
+#if defined(_MSC_VER) && !defined(__clang__)
+#pragma optimize("", off)
+#define JAI_KEEPS
+#elif defined(__clang__)
+#define JAI_KEEPS __attribute__((noinline, optnone))
+#else
+#define JAI_KEEPS __attribute__((noinline, optimize("O0")))
+#endif
+
+namespace {
+struct Jai_Place { void *at; };
+template <typename T> struct Jai_Bare { using type = T; };
+template <typename T> struct Jai_Bare<T &> { using type = T; };
+template <typename T> struct Jai_Bare<T &&> { using type = T; };
+// As a parameter, an array or a function is a pointer.
+template <typename F> struct Jai_Parameter;
+template <typename T> struct Jai_Parameter<void(T)> { using type = T; };
+template <typename T> JAI_KEEPS typename Jai_Parameter<void(T)>::type jai_value(void *at) {
+    using Passed = typename Jai_Parameter<void(T)>::type;
+    return static_cast<Passed>(*static_cast<typename Jai_Bare<Passed>::type *>(at));
+}
+
+template <typename R, typename... A> struct Jai_Function {
+    static JAI_KEEPS void keep(R (*function)(A...)) { R (*volatile kept)(A...) = function; (void) kept; }
+};
+template <typename C, typename R, typename... A> struct Jai_Method {
+    static JAI_KEEPS void keep(R (C::*method)(A...)) { R (C::*volatile kept)(A...) = method; (void) kept; }
+    static JAI_KEEPS void keep_const(R (C::*method)(A...) const) { R (C::*volatile kept)(A...) const = method; (void) kept; }
+};
+}
+inline void *operator new(decltype(sizeof(0)), Jai_Place place) noexcept { return place.at; }
+inline void operator delete(void *, Jai_Place) noexcept {}
+
+CPP
+
+Inline_Collection :: struct {
+    functions: [..] *Function;
+}
+
+// The functions a C++ header defines inline that the bindings name.
+binding_inline_collect :: (declaration: *Declaration, raw_data: *void) -> bool {
+    collection := cast(*Inline_Collection) raw_data;
+
+    if declaration.kind != .FUNCTION return true;
+
+    function := cast(*Function) declaration;
+    if !function.type || !function.type.type_of_function return false;
+    if !(function.type.type_of_function.flags & .INLINE) || function.flags & (.VIRTUAL | .PURE_VIRTUAL) || gm_has_no_definition_to_keep(function) return true;
+    if !array_find(collection.functions, function) array_add(*collection.functions, function);
+
+    return true;
+}
+
+// The C++ unit that has the library define the functions its headers define inline.
+binding_emit_inline_definitions :: (builder: *String_Builder, generator: *Generator, options: *Generate_Bindings_Options) {
+    collection: Inline_Collection;
+
+    defer array_free(collection.functions);
+
+    for declaration: generator.flattened_global_scope_members if !binding_walk_output(declaration, binding_inline_collect, *collection) {
+        fail_type_emission(builder);
+        return;
+    }
+
+    if !collection.functions.count return;
+
+    append(builder, options.header);
+    append(builder, INLINE_DEFINITIONS_HEAD);
+    print_to_builder(builder, "extern JAI_KEEPS void %(void *at);\nJAI_KEEPS void %(void *at) {\n    (void) at;\n", options.inline_definitions_name, options.inline_definitions_name);
+
+    for collection.functions if !binding_inline_definition(builder, it) return;
+
+    append(builder, "}\n");
+    append(builder, options.footer);
+}
+
+// One statement that uses `function`: a constructor and a destructor have no address, so they are called.
+binding_inline_definition :: (builder: *String_Builder, function: *Function) -> bool {
+    cursor := gm_declaration_cursor(cast(*Declaration) function);
+    if clang_Cursor_isNull(cursor) != 0 {
+        log_error("Bindings_Generator: inline function % has no native declaration\n", function.name);
+        builder.failed = true;
+        return false;
+    }
+
+    native := clang_getCursorType(cursor);
+    policy := clang_getCursorPrintingPolicy(cursor);
+
+    defer if policy clang_PrintingPolicy_dispose(policy);
+
+    parent := clang_getCursorSemanticParent(cursor);
+    count := clang_getNumArgTypes(native);
+
+    if cursor.kind == .Constructor {
+        append(builder, "    ::new (Jai_Place{ at }) ");
+        append_native_c_type(builder, clang_getCursorType(parent), policy);
+        append(builder, "(");
+
+        for 0..count - 1 {
+            if it append(builder, ", ");
+            append(builder, "jai_value<");
+            append_native_c_type(builder, clang_getArgType(native, cast(u32) it), policy);
+            append(builder, ">(at)");
+        }
+
+        append(builder, ");\n");
+
+        return !builder.failed;
+    }
+
+    if cursor.kind == .Destructor {
+        append(builder, "    { using Jai_Class = ");
+        append_native_c_type(builder, clang_getCursorType(parent), policy);
+        append(builder, "; static_cast<Jai_Class *>(at)->Jai_Class::~Jai_Class(); }\n");
+
+        return !builder.failed;
+    }
+
+    is_method := (cursor.kind == .CXXMethod || cursor.kind == .ConversionFunction) && clang_CXXMethod_isStatic(cursor) == 0;
+
+    append(builder, ifx is_method then "    Jai_Method<" else "    Jai_Function<");
+
+    if is_method {
+        append_native_c_type(builder, clang_getCursorType(parent), policy);
+        append(builder, ", ");
+    }
+
+    append_native_c_type(builder, clang_getResultType(native), policy);
+
+    for 0..count - 1 {
+        append(builder, ", ");
+        append_native_c_type(builder, clang_getArgType(native, cast(u32) it), policy);
+    }
+
+    append(builder, ifx is_method && clang_CXXMethod_isConst(cursor) != 0 then ">::keep_const(&" else ">::keep(&");
+    append_native_scope(builder, parent);
+
+    spelling := clang_getCursorSpelling(cursor);
+
+    defer clang_disposeString(spelling);
+    append(builder, to_string(clang_getCString(spelling)));
+    append(builder, ");\n");
+
+    return !builder.failed;
+}
+
+// The namespaces and classes around a name, as `Outer::Inner::`.
+append_native_scope :: (builder: *String_Builder, scope: CXCursor) {
+    if scope.kind == .TranslationUnit || clang_Cursor_isNull(scope) != 0 return;
+
+    append_native_scope(builder, clang_getCursorSemanticParent(scope));
+
+    spelling := clang_getCursorSpelling(scope);
+
+    defer clang_disposeString(spelling);
+    text := to_string(clang_getCString(spelling));
+    // `extern "C++" { ... }` is a scope without a name.
+    if (scope.kind == .Namespace || scope.kind == .StructDecl || scope.kind == .ClassDecl || scope.kind == .UnionDecl) && text print_to_builder(builder, "%::", text);
 }

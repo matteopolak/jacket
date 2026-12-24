@@ -89,29 +89,29 @@ environment_tool :: (name: string, fallback: string) -> string {
 create_intermediate_directory :: (basename: string) -> string, bool {
     for 0..63 {
         random: [4] u32;
-        if random_bytes(null, cast(*u8) random.data, cast(u32) size_of(random), 2) < 0 return .{}, false;
+        if Windows_Crypto.BCryptGenRandom(null, cast(*u8) random.data, cast(u32) size_of(type_of(random)), .BCRYPT_USE_SYSTEM_PREFERRED_RNG) < 0 return .{}, false;
 
         path := sprint("%.build-%-%-%-%", basename, random[0], random[1], random[2], random[3]);
-        wide, converted := Wide.utf8_to_wide(path);
+        wide := Wide_Path.utf16_path(path);
 
         defer free(wide);
-        if converted && Windows_Api.CreateDirectoryW(wide, null) != 0 return path, true;
+        if wide && Windows_Api.CreateDirectoryW(wide, null) != 0 return path, true;
 
         error := Windows_Api.GetLastError();
 
         free(path);
-        if !converted || cast(u32) error != WIN32_ALREADY_EXISTS return .{}, false;
+        if !wide || cast(u32) error != WIN32_ALREADY_EXISTS return .{}, false;
     }
 
     return .{}, false;
 }
 
 cleanup_file :: (path: string, failure: *string) -> bool {
-    wide, converted := Wide.utf8_to_wide(path);
+    wide := Wide_Path.utf16_path(path);
 
     defer free(wide);
 
-    if converted {
+    if wide {
         if Windows_Api.DeleteFileW(wide) != 0 return true;
         error := cast(u32) Windows_Api.GetLastError();
         if error == 2 || error == 3 return true;
@@ -415,16 +415,40 @@ append_link_arguments :: (args: *[..] string, compiler: string, staged: string, 
     return true;
 }
 
+// Says whether another process has the file `path` open, by asking for it with no sharing. Empty for a
+// path that names no file. A virus scanner or indexer that reads a new file shows up here.
+describe_held :: (path: string) -> string {
+    wide := Wide_Path.utf16_path(path);
+
+    defer free(wide);
+    if !wide return "";
+
+    attributes := Windows_Api.GetFileAttributesW(wide);
+    if attributes == Windows_Api.INVALID_FILE_ATTRIBUTES || attributes & Windows_Api.FILE_ATTRIBUTE_DIRECTORY return "";
+
+    handle := Windows_Api.CreateFileW(wide, Windows_Api.GENERIC_READ, 0);
+    if handle != Windows_Api.INVALID_HANDLE_VALUE {
+        Windows_Api.CloseHandle(handle);
+        return tprint("\n'%' could be opened with no sharing just after the failure", path);
+    }
+
+    error := cast(u32) Windows_Api.GetLastError();
+    if error == WIN32_SHARING_VIOLATION return tprint("\n'%' is open in another process", path);
+
+    return tprint("\n'%' cannot be opened (error %)", path, error);
+}
+
 #scope_file
 WIN32_ALREADY_EXISTS :: 183;
+WIN32_SHARING_VIOLATION :: 32;
 
-bcrypt :: #system_library "bcrypt"; @native(external)
-random_bytes :: (algorithm: *void, buffer: *u8, count: u32, flags: u32) -> s32 #foreign bcrypt "BCryptGenRandom";
+Windows_Crypto :: #import "internal/bindings/windows-api/crypto";
 
 #scope_file
 #import "Basic";
 Windows_Api :: #import "internal/bindings/windows-api/kernel";
 Wide :: #import "Windows_Utf8";
+Wide_Path :: #import "internal/files/windows-text";
 U :: #import "File_Utilities";
 S :: #import "String";
 Process :: #import "Process";

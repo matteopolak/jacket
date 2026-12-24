@@ -341,6 +341,15 @@ gr_group_is_flags :: (group: *Inferred_Macro_Group, own_bits := false) -> bool {
     return combined * 4 <= single;
 }
 
+// The bits a value of `enumeration` sets. Microsoft's compiler makes every C enum signed, so a value in the top bit
+// reads negative there and positive elsewhere; both are the same bit.
+gr_flag_bits :: (value: s64, enumeration: *Enum) -> s64 {
+    integer := strip_type(enumeration.type, typedefs = true, enums = true);
+    if value >= 0 || !integer || integer.size < 1 || integer.size >= 8 return value;
+
+    return value & ((cast(s64) 1 << (integer.size * 8)) - 1);
+}
+
 // Marks the C enum `enumeration` as flags when its values, all integer literals, are bits to combine. An enum named
 // for its flags (`SDL_WindowFlags`) may have combinations that add bits of their own.
 gr_infer_flag_enum :: (enumeration: *Enum) {
@@ -355,7 +364,7 @@ gr_infer_flag_enum :: (enumeration: *Enum) {
 
         literal := cast(*Literal) value.expression;
 
-        if literal.literal_kind == .INTEGER array_add(*group.values, literal.int_value);
+        if literal.literal_kind == .INTEGER array_add(*group.values, gr_flag_bits(literal.int_value, enumeration));
         else if literal.literal_kind == .UNSIGNED_INTEGER array_add(*group.values, cast(s64) literal.uint_value);
         else return;
     }
@@ -436,13 +445,13 @@ gr_peek :: (parser: *Integer_Parser, symbol: string) -> bool {
 }
 
 gr_parse_or :: (parser: *Integer_Parser) -> s64, bool {
-    value, ok := gr_parse_sum(parser);
+    value, ok := gr_parse_shift(parser);
     if !ok return 0, false;
 
     while gr_peek(parser, "|") && !gr_peek(parser, "||") {
         parser.at += 1;
 
-        other, other_ok := gr_parse_sum(parser);
+        other, other_ok := gr_parse_shift(parser);
         if !other_ok return 0, false;
 
         value |= other;
@@ -451,8 +460,24 @@ gr_parse_or :: (parser: *Integer_Parser) -> s64, bool {
     return value, true;
 }
 
+gr_parse_shift :: (parser: *Integer_Parser) -> s64, bool {
+    value, ok := gr_parse_sum(parser);
+    if !ok return 0, false;
+
+    while gr_peek(parser, "<<") {
+        parser.at += 2;
+
+        amount, amount_ok := gr_parse_sum(parser);
+        if !amount_ok || amount < 0 || amount > 62 return 0, false;
+
+        value <<= amount;
+    }
+
+    return value, true;
+}
+
 gr_parse_sum :: (parser: *Integer_Parser) -> s64, bool {
-    value, ok := gr_parse_shift(parser);
+    value, ok := gr_parse_unary(parser);
     if !ok return 0, false;
 
     while gr_peek(parser, "+") || gr_peek(parser, "-") {
@@ -460,26 +485,10 @@ gr_parse_sum :: (parser: *Integer_Parser) -> s64, bool {
 
         parser.at += 1;
 
-        other, other_ok := gr_parse_shift(parser);
+        other, other_ok := gr_parse_unary(parser);
         if !other_ok return 0, false;
 
         value = ifx minus then value - other else value + other;
-    }
-
-    return value, true;
-}
-
-gr_parse_shift :: (parser: *Integer_Parser) -> s64, bool {
-    value, ok := gr_parse_unary(parser);
-    if !ok return 0, false;
-
-    while gr_peek(parser, "<<") {
-        parser.at += 2;
-
-        amount, amount_ok := gr_parse_unary(parser);
-        if !amount_ok || amount < 0 || amount > 62 return 0, false;
-
-        value <<= amount;
     }
 
     return value, true;
@@ -560,4 +569,42 @@ gr_integer_literal :: (word: string) -> s64, bool {
     }
 
     return value, true;
+}
+
+// Gives a flags enum an unsigned type of the size the compiler gave it, so it is the same type whatever sign the system's
+// compiler picks, and writes a value that was negative as its bits.
+gr_unsigned_flags :: (generator: *Generator, owner: *Generator_Session.Session, enumeration: *Enum) {
+    if !(enumeration.flags & .IS_ENUM_FLAGS) || !enumeration.type return;
+
+    integer := strip_type(enumeration.type, typedefs = true, enums = true);
+    if !integer || !(integer.number_flags & .SIGNED) || integer.number_flags & .FLOAT return;
+
+    unsigned: *CType;
+
+    if integer.size == {
+        case 1; unsigned = generator.type_def_u8;
+        case 2; unsigned = generator.type_def_u16;
+        case 4; unsigned = generator.type_def_u32;
+        case 8; unsigned = generator.type_def_u64;
+        case; return;
+    }
+
+    for value: enumeration.enumerates {
+        if !value || !value.expression || value.expression.kind != .LITERAL continue;
+
+        literal := cast(*Literal) value.expression;
+        if literal.literal_kind != .INTEGER || literal.int_value >= 0 continue;
+
+        // A macro may share the value, so it is not changed in place.
+        bits := Generator_Session.new_owned(owner, Literal);
+        bits.* = literal.*;
+        bits.literal_kind = .UNSIGNED_INTEGER;
+        bits.uint_value = cast,no_check(u64) gr_flag_bits(literal.int_value, enumeration);
+
+        if integer.size == 8 bits.uint_value = (cast(*u64) *literal.int_value).*;
+
+        value.expression = cast(*Expression) bits;
+    }
+
+    enumeration.type = unsigned;
 }

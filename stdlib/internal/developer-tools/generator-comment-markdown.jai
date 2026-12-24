@@ -106,6 +106,10 @@ ge_is_linkable :: (declaration: *Declaration) -> bool {
     kind := declaration.kind;
 
     if (declaration.decl_flags & .OMIT_FROM_OUTPUT) != 0 return false;
+
+    tables := cast(*Procedure_Tables) gp_current_generator().procedure_tables;
+
+    if tables && pt_holds(tables, declaration) return false;
     if kind == .MACRO_DEFINITION return declaration.macro_value_result == .KEEP;
 
     return kind == .FUNCTION || kind == .STRUCT || kind == .ENUM || kind == .TYPEDEF;
@@ -759,12 +763,16 @@ ge_code_language :: (rest: string, fallback: string) -> string {
     close := find_index_from_left(rest, #char "}");
     if close < 3 return fallback;
 
-    language := to_lower_copy(slice(rest, 2, close - 2));
-    if language == "py" return "python";
-    if language == "c" || language == "cpp" || language == "cs" || language == "java" || language == "js" || language == "json" || language == "xml" || language == "sh" || language == "bash" || language == "python" || language == "glsl" || language == "hlsl" || language == "asm" || language == "yaml" || language == "rust" || language == "objc" return language;
+    language := slice(rest, 2, close - 2);
+    if equal_nocase(language, "py") return "python";
+
+    for CODE_LANGUAGES if equal_nocase(language, it) return it;
 
     return fallback;
 }
+
+// The fence languages Doxygen files name that Markdown renderers know by the same name.
+CODE_LANGUAGES :: string.["c", "cpp", "cs", "java", "js", "json", "xml", "sh", "bash", "python", "glsl", "hlsl", "asm", "yaml", "rust", "objc"];
 
 // The opening of the fence at `bodies[index]`, which names no language: `c` when the lines in it read as C, else `text`.
 ge_fence_opening :: (bodies: [] string, index: int) -> string {
@@ -889,6 +897,9 @@ ge_plain_label :: (text: string) -> string, string, bool {
     while end < text.count && is_alpha(text[end]) end += 1;
 
     word := to_lower_copy(slice(text, 0, end));
+
+    defer free(word);
+
     if !(word == "note" || word == "notes" || word == "warning" || word == "warnings" || word == "important" || word == "caution" || word == "attention" || word == "deprecated") return "", "", false;
 
     pos := end;
@@ -1415,6 +1426,10 @@ ge_cs_line :: (state: *Comment_State, bodies: [] string, index: int, blocks: boo
         previous_blank = true;
     }
 
+    // A title indented by a tab after `//` is a line of text, not code, when a fence is drawn around it.
+    low, high := ge_fence_bounds(text);
+    if code_indent && !state.fenced && !state.code && (low > 0 || high < text.count) code_indent = false;
+
     // The decoration of a header's section titles carries no text, and would be joined to the line next to it.
     if !state.code && !state.fenced && !(code_indent && previous_blank) {
         plain := ge_strip_comment_fences(text);
@@ -1507,6 +1522,37 @@ ge_comment_markdown :: (raw: string, width: int, blocks: bool) -> string {
     ge_cs_end_see(*state);
     ge_cs_flush(*state);
 
-    // Ignore delimiter-only edge lines, not meaningful empty lines within the doc.
-    return trim(builder_to_string(*state.output), "\n\r");
+    return ge_collapse_blank_lines(builder_to_string(*state.output));
+}
+
+// `text` with no empty line at its start or end and never more than one empty line in a row, fenced code included.
+// A line of only spaces is empty.
+//
+// ```
+// ge_collapse_blank_lines("\n\na\n\n\n\nb\n\n")   // "a\n\nb"
+// ```
+ge_collapse_blank_lines :: (text: string) -> string {
+    result: String_Builder;
+    previous_blank := true;
+    pending := false;
+
+    for raw: split(text, "\n") {
+        line := trim_right(raw, " \t\r");
+
+        if !line.count {
+            // A blank line is written when the next line with text arrives, so none ends the text.
+            if !previous_blank pending = true;
+            previous_blank = true;
+            continue;
+        }
+
+        if pending append(*result, "\n");
+        if builder_string_length(*result) append(*result, "\n");
+
+        append(*result, line);
+        pending = false;
+        previous_blank = false;
+    }
+
+    return builder_to_string(*result);
 }

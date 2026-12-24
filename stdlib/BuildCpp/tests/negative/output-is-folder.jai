@@ -6,7 +6,7 @@ B :: #import "BuildCpp";
 F :: #import "File";
 #import "Extensions/System";
 
-#run {
+#run,host {
     directory := output_path("portable-tests/cpp-output-folder");
 
     assert(F.make_directory_if_it_does_not_exist(directory, true));

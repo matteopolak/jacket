@@ -24,17 +24,17 @@ Header_Record :: struct #no_padding {
     optimization_type: Optimization_Type;
     // Zero. Keeps the counts at fixed offsets.
     unused_flags: [7] u8;
-    num_modules: s32;
-    num_files: s32;
-    num_procedures: s32;
+    num_modules: s32 #align 1;
+    num_files: s32 #align 1;
+    num_procedures: s32 #align 1;
     // Zero. Keeps `reserved` at a fixed offset.
     unused_counts: [6] u8;
     reserved: [256] u8;
-    project_name: Relative_String(s16);
-    executable_name: Relative_String(s16);
+    project_name: Relative_String(s16) #align 1;
+    executable_name: Relative_String(s16) #align 1;
     // The strings are stored in the order project, executable, comment, url.
-    url_or_generation_command: Relative_String(s16);
-    comment: Relative_String(s16);
+    url_or_generation_command: Relative_String(s16) #align 1;
+    comment: Relative_String(s16) #align 1;
     // Zero. Pads the header to 332 bytes.
     unused_end: [2] u8;
 }

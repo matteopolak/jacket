@@ -29,6 +29,7 @@ launch_program :: (path: string, args: [] string) {
     defer free(errors);
 
     if status.type == .EXITED && status.exit_code == 0 && !timed_out return;
+    if status.type == .FAILED_TO_LAUNCH return; // `create_process` has logged the program and the reason.
 
     message := sprint("Autorun process failed: type %, exit %, signal %\n", cast(s64) status.type, status.exit_code, status.signal);
 

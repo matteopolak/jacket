@@ -1,2 +1,2 @@
-// How many copy helpers are running inside one another; Deep_Copy counts it while its `DC_DEBUG` parameter is on.
+// How deep in the copied data the value being copied is; Deep_Copy keeps it while its `DC_DEBUG` parameter is on.
 visit_depth := 0;

@@ -193,6 +193,10 @@ binding_ordinary_declaration :: (builder: *String_Builder, declaration: *Declara
         }
     }
 
+    if field_alignment == 0 && declaration.field_alignment > 0 && scope && scope.kind == .STRUCT && gm_is_extended_float_storage(type) {
+        field_alignment = declaration.field_alignment;
+    }
+
     if field_alignment > 0 print_to_builder(builder, " #align %", field_alignment);
     if declaration.bitfield_width > 0 print_to_builder(builder, " /* % bits */", declaration.bitfield_width);
 
@@ -315,8 +319,7 @@ binding_string_pair_overload :: (builder: *String_Builder, function: *Function, 
 binding_function_declaration :: (builder: *String_Builder, function: *Function, scope: *Declaration, foreign_name: string) -> bool {
     if !looks_like_valid_identifier(function.output_name) return false;
 
-    // A virtual method with no library has no symbol to link; it is called through its vtable slot.
-    if function.flags & .VIRTUAL && !function.library return true;
+    if function.flags & .VIRTUAL && !binding_prints_virtual_function(function) return true;
 
     type := function.type.type_of_function;
     if type.flags & (.OBJC_METHOD | .OBJC_CLASS_METHOD) {
@@ -524,15 +527,16 @@ binding_objc_function :: (builder: *String_Builder, function: *Function, scope: 
     print_to_builder(builder, "% :: ", function.output_name);
     if !jai_model_function(builder, *outer, scope, 0, 0) return false;
 
-    print_to_builder(builder, " {\n % :: #library,system \"objc\";\n % :: () #foreign % ", runtime_name, send_name, runtime_name);
+    print_to_builder(builder, " {\n % :: #library,system \"objc\";\n ", runtime_name);
     result := strip_type(signature.return_type, typedefs = true);
-    entry := "objc_msgSend";
+    send := tprint("% :: () #foreign % \"objc_msgSend\";", send_name, runtime_name);
 
-    if result && result.type_of_struct entry = "objc_msgSend_stret";
-    else if result && (result.number_flags & .FLOAT) != 0 entry = "objc_msgSend_fpret";
+    // On x64 a record of more than 16 bytes is returned through a pointer to it, which another entry of the runtime takes.
+    // arm64 has the one entry for every result.
+    if result && result.type_of_struct && result.size > 16 print_to_builder(builder, "#if CPU == .X64 { % :: () #foreign % \"objc_msgSend_stret\"; } else { % }", send_name, runtime_name, send);
+    else append(builder, send);
 
-    emit_model_quoted(builder, entry);
-    print_to_builder(builder, ";\n % :: (name: *u8) -> *void #foreign % ", register_name, runtime_name);
+    print_to_builder(builder, "\n % :: (name: *u8) -> *void #foreign % ", register_name, runtime_name);
     emit_model_quoted(builder, "sel_registerName");
 
     if class_method {
@@ -924,8 +928,14 @@ binding_struct_body :: (builder: *String_Builder, record: *Struct, existing: *[.
     if extra_info && extra_info.explicit_layout append(builder, " #no_padding");
     if explicit_alignment > 0 alignment = explicit_alignment;
 
-    // A struct as a whole takes no `#align`; its first data member carries the alignment instead.
+    // Arm passes a record by the alignment of its members, so one that C aligns as a whole is aligned as a whole
+    // here too. The first data member of any other carries the record's alignment.
     pending_alignment := alignment;
+
+    if alignment > 0 && array_find(gm_current_session().aligned_as_a_whole, cast(*void) record) {
+        print_to_builder(builder, " #align %", alignment);
+        pending_alignment = 0;
+    }
 
     append(builder, " {\n");
     generator.tab_depth += 1;
@@ -978,6 +988,13 @@ binding_struct_body :: (builder: *String_Builder, record: *Struct, existing: *[.
             member_alignment = alignment;
         }
 
+        // A packed record can also be more aligned than its members and still hold one where its type does not fall.
+        if field.kind == .DECLARATION && alignment > 0 && field.bit_offset_in_parent > 0 && binding_carries_alignment(record, field) {
+            offset := field.bit_offset_in_parent / 8;
+
+            if field.field_alignment > 0 && offset % field.field_alignment != 0 member_alignment = min(offset & -offset, alignment);
+        }
+
         // A non-virtual member function has no part in the record's layout, so one that cannot be written
         // is left out. A virtual one holds a table slot, so the record cannot be written without it.
         if field.kind == .FUNCTION && (cast(*Function) field).flags & .VIRTUAL == 0 {
@@ -1021,8 +1038,12 @@ binding_member_alignment :: (field: *Declaration) -> int {
     return field.explicit_field_alignment;
 }
 
-// A virtual method is declared in its record only when a library defines it; otherwise it is called through the vtable.
+// A virtual method is declared in its record only when a library defines it; otherwise it is called through the vtable. A
+// library need not define a private one or a pure virtual one, but it does define a pure virtual destructor.
 binding_prints_virtual_function :: (function: *Function) -> bool {
+    if function != null && (function.decl_flags & .PRIVATE) != 0 return false;
+    if function != null && (function.flags & .PURE_VIRTUAL) != 0 && function.name != "Destructor" return false;
+
     return function != null && (function.flags & .VIRTUAL) != 0 && function.library != null && (function.decl_flags & .OMIT_FROM_OUTPUT) == 0;
 }
 

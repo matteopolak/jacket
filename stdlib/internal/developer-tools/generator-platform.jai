@@ -71,22 +71,17 @@ gp_nm_path :: () -> string {
     return "";
 }
 
-// A C compiler to ask for its system include directories, and whether it is clang (only clang
-// takes --target): the path recorded when the helpers were built from a checkout, else clang or
-// cc on PATH.
-gp_compiler_path :: () -> string, bool {
-    configured, configured_ok := gp_configured_path(tprint("%clang-bindings/compiler-path.txt", #filepath), "tools/developer_checks/build_developer_bindings.py");
-    if configured_ok return configured, true;
+// The clang of the install the generator's libclang is from. Another one would name the built-in headers of its own
+// version, and two versions of those do not mix.
+gp_compiler_path :: () -> string {
+    folder := GP_String.path_strip_filename(gp_libclang_file());
 
-    found := gp_find_program(.["clang"]);
-    if found return found, true;
+    #if OS == .WINDOWS return tprint("%clang.exe", folder);
 
-    if OS == .MACOS {
-        found = gp_xcrun_find("clang");
-        if found return found, true;
-    }
+    // By name: `lib/..` is another install's folder where `lib` is a link into it.
+    install := GP_String.path_strip_filename(GP_String.slice(folder, 0, folder.count - 1));
 
-    return gp_find_program(.["cc", "gcc"]), false;
+    return tprint("%bin/clang", install);
 }
 
 // The path a checkout's build recorded in `file`, when there is one. A recorded program that no
@@ -102,7 +97,7 @@ gp_configured_path :: (file: string, rebuild: string) -> string, bool {
     if !ok || !gp_valid_text(contents) return "", false;
 
     if !GP_FS.file_exists(contents) {
-        log_error("Bindings_Generator: % names %, which no longer exists.\nRecord the current toolchain again with: PYTHONPATH=tools python3 %\n", file, contents, rebuild);
+        log_error("Bindings_Generator: % names %, which no longer exists.\nRecord the current toolchain again with: python3 %\n", file, contents, rebuild);
     }
 
     return copy_temporary_string(contents), true;
@@ -415,6 +410,11 @@ gp_ensure_clang :: (source: string) {
     if !GP_FS.copy_file(source, basename) log_error("Bindings_Generator: failed to copy libclang from % to %\n", source, basename);
 }
 
+// The path of the machine's libclang, the one the generator loads.
+gp_libclang_file :: () -> string {
+    return to_string(gp_libclang_path());
+}
+
 gp_env :: (name: string) -> string {
     cname := to_c_string(name);
     defer free(cname);
@@ -550,9 +550,11 @@ GP_Process :: #import "Process";
 GP_String :: #import "String";
 GP_FS :: #import "File_Utilities";
 
-gp_native :: #library "generator_platform"; @native(packaged)
-gp_write_temp :: (data: *void, size: u64, path: *u8, capacity: u64) -> s32 #foreign gp_native;
-gp_library_open :: (path: *u8) -> *void #foreign gp_native;
-gp_library_symbol :: (handle: *void, name: *u8) -> s32 #foreign gp_native;
-gp_library_close :: (handle: *void) #foreign gp_native;
-gp_environment :: (name: *u8) -> *u8 #foreign gp_native;
+// The helper library, from its header `generator-platform.h`.
+GP_Native :: #import "internal/bindings/generator-platform";
+
+gp_write_temp :: GP_Native.gp_write_temp;
+gp_library_open :: GP_Native.gp_library_open;
+gp_library_symbol :: GP_Native.gp_library_symbol;
+gp_environment :: GP_Native.gp_environment;
+gp_libclang_path :: GP_Native.gp_libclang_path;

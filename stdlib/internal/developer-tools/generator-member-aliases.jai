@@ -54,7 +54,7 @@ gr_member_alias_of_macro :: (owner: *Generator_Session.Session, declaration: *De
 
         if !valid {
             array_free(result.path);
-            return result, false;
+            return .{}, false;
         }
     }
 

@@ -1,5 +1,6 @@
 #scope_module
 #import "Basic";
+GM_FS :: #import "File_Utilities";
 
 gm_construction_error :: (message: string) {
     log_error("Bindings_Generator: %\n", message);
@@ -28,10 +29,83 @@ gm_native_text :: (native: CXString) -> string {
     return Generator_Session.copy_text(session, to_string(clang_getCString(native)));
 }
 
+// The symbol of a function, method, constructor or destructor, as the library that defines it writes it. A member of a
+// template has none.
+gm_symbol_name :: (cur: CXCursor) -> string {
+    name := gm_native_text(clang_Cursor_getMangling(cur));
+    if !name return name;
+
+    if gm_itanium_abi() {
+        // That is the constructor of a whole object. Compilers write only the one of a base for a class no program can
+        // make an object of.
+        if cur.kind != .Constructor || !clang_CXXRecord_isAbstract(clang_getCursorSemanticParent(cur)) return name;
+    } else {
+        // For Microsoft's ABI that is the function that also destroys virtual bases. Compilers write it only for classes
+        // that have some, which the generator refuses.
+        if cur.kind != .Destructor return name;
+    }
+
+    // The first name of the set is the one of a base, and the destructor's own.
+    names := clang_Cursor_getCXXManglings(cur);
+    if !names return name;
+
+    defer clang_disposeStringSet(names);
+    if !names.Count return name;
+
+    return Generator_Session.copy_text(gm_current_session(), to_string(clang_getCString(names.Strings[0])));
+}
+
 gm_cursor_name :: (cur: CXCursor) -> string {
     text := get_name_for_cursor(cur);
     defer free(text);
     return Generator_Session.copy_text(gm_current_session(), text);
+}
+
+// Whether `file` is inside an Apple SDK: a folder above it holds `SDKSettings.json`, as the root of each one does.
+gm_in_apple_sdk :: (file: CXFile) -> bool {
+    generator := gp_current_generator();
+    if !generator || !file return false;
+
+    known, inside := GM_Table.table_find(*generator.apple_sdk_files, file);
+    if known return inside;
+
+    native := clang_getFileName(file);
+
+    defer clang_disposeString(native);
+    path := to_string(clang_getCString(native));
+
+    for < byte, index: path {
+        if byte != #char "/" && byte != #char "\\" continue;
+
+        if GM_FS.file_exists(tprint("%/SDKSettings.json", slice(path, 0, index))) {
+            inside = true;
+            break;
+        }
+    }
+
+    GM_Table.table_add(*generator.apple_sdk_files, file, inside);
+
+    return inside;
+}
+
+// Whether the comments of `file` are left out of the output: see `keep_apple_sdk_comments`.
+gm_comments_left_out :: (file: CXFile) -> bool {
+    options := gp_current_options();
+    return options && !options.keep_apple_sdk_comments && gm_in_apple_sdk(file);
+}
+
+// The comment libclang attaches to `cur`, as the header has it, or an empty text when it has none or the header's
+// comments are left out. The caller disposes of it.
+gm_raw_comment :: (cur: CXCursor) -> CXString {
+    range := clang_Cursor_getCommentRange(cur);
+
+    if clang_Range_isNull(range) == 0 {
+        file: CXFile;
+        clang_getExpansionLocation(clang_getRangeStart(range), *file, null, null, null);
+        if gm_comments_left_out(file) return .{};
+    }
+
+    return clang_Cursor_getRawCommentText(cur);
 }
 
 gm_comment_source_location :: (cur: CXCursor, declaration: Location) -> Location {
@@ -51,9 +125,10 @@ gm_comment_space :: (byte: u8) -> bool {
     return byte == #char " " || byte == #char "\t" || byte == #char "\r" || byte == #char "\n";
 }
 
-// The comment of the macro at `cur`, read from its header: the comment that ends right before the macro's line and
-// starts its own line, as a block or as lines of `//`, else the comment that follows the macro on its line. A libclang
-// that does not attach comments to macros, as the one in Xcode does not, gives none. `offset` is where the comment starts.
+// The comment of the macro at `cur`, read from its header: the comment that follows the macro on its line, else the
+// one that ends right before the macro's line and starts its own, as a block or as lines of `//`. A libclang that does
+// not attach comments to macros, as the one in Xcode does not, gives none; the order is that of one that does, so the
+// output does not depend on which libclang generated it. `offset` is where the comment starts.
 gm_macro_source_comment :: (cur: CXCursor) -> text: string, file: CXFile, offset: u32 {
     generator := gm_active_generator();
     if !generator || !generator.translation_unit return "", null, 0;
@@ -73,6 +148,23 @@ gm_macro_source_comment :: (cur: CXCursor) -> text: string, file: CXFile, offset
     line_start := cast(s64) start;
 
     while line_start > 0 && source[line_start - 1] != #char "\n" line_start -= 1;
+
+    index := cast(s64) end;
+
+    while index < source.count && (source[index] == #char " " || source[index] == #char "\t") index += 1;
+
+    if index + 1 < source.count && source[index] == #char "/" {
+        finish := index + 2;
+
+        if source[index + 1] == #char "*" {
+            while finish + 1 < source.count && !(source[finish] == #char "*" && source[finish + 1] == #char "/") finish += 1;
+            if finish + 1 < source.count return gm_text_slice(source, index, finish + 2 - index), file, cast(u32) index;
+        } else if source[index + 1] == #char "/" {
+            while finish < source.count && source[finish] != #char "\n" finish += 1;
+
+            return gm_text_slice(source, index, finish - index), file, cast(u32) index;
+        }
+    }
 
     stop := line_start;
 
@@ -115,24 +207,7 @@ gm_macro_source_comment :: (cur: CXCursor) -> text: string, file: CXFile, offset
 
     if first >= 0 return gm_text_slice(source, first, last - first), file, cast(u32) first;
 
-    index := cast(s64) end;
-
-    while index < source.count && (source[index] == #char " " || source[index] == #char "\t") index += 1;
-
-    if index + 1 >= source.count || source[index] != #char "/" return "", null, 0;
-
-    finish := index + 2;
-
-    if source[index + 1] == #char "*" {
-        while finish + 1 < source.count && !(source[finish] == #char "*" && source[finish + 1] == #char "/") finish += 1;
-        if finish + 1 >= source.count return "", null, 0;
-
-        finish += 2;
-    } else if source[index + 1] == #char "/" {
-        while finish < source.count && source[finish] != #char "\n" finish += 1;
-    } else return "", null, 0;
-
-    return gm_text_slice(source, index, finish - index), file, cast(u32) index;
+    return "", null, 0;
 }
 
 // The `count` bytes of `text` from `from`.
@@ -148,7 +223,7 @@ gm_fill_macro_source_comment :: (comment: *Notes.Note, cur: CXCursor, location: 
     text, file, offset := gm_macro_source_comment(cur);
     text = trim(text);
 
-    if !text return;
+    if !text || gm_comments_left_out(file) return;
 
     comment.text = Generator_Session.copy_text(session, text);
     generator := gm_active_generator();
@@ -159,7 +234,7 @@ gm_fill_macro_source_comment :: (comment: *Notes.Note, cur: CXCursor, location: 
 }
 
 gm_fill_native_comment :: (comment: *Notes.Note, cur: CXCursor, location: Location) {
-    native := clang_Cursor_getRawCommentText(cur);
+    native := gm_raw_comment(cur);
 
     defer clang_disposeString(native);
     text := trim(to_string(clang_getCString(native)));
@@ -196,7 +271,7 @@ gm_fill_parameter_comment :: (comment: *Notes.Note, cur: CXCursor) {
     offset: u32;
 
     clang_getSpellingLocation(clang_getRangeEnd(clang_getCursorExtent(cur)), *file, null, null, *offset);
-    if !file return;
+    if !file || gm_comments_left_out(file) return;
 
     size: u64;
     data := clang_getFileContents(generator.translation_unit, file, *size);
@@ -723,6 +798,13 @@ gm_build_type :: (native: CXType, cur: CXCursor, accurate: bool, depth: int, sup
     result.alignment = clang_Type_getAlignOf(native);
 
     if native.kind == .Pointer || native.kind == .LValueReference || native.kind == .RValueReference {
+        if native.kind == .Pointer && gm_points_to_uncallable(cur, native) {
+            result.* = gm_active_generator().type_def_ptr_void.*;
+            result.flags &= ~CType.Flags.SHARED;
+
+            return gm_apply_qualifiers(result, native);
+        }
+
         pointee := gm_build_type(clang_getPointeeType(native), cur, false, depth + 1, supplied, use_supplied, array_dimension);
         if !pointee return null;
 
@@ -752,6 +834,8 @@ gm_build_type :: (native: CXType, cur: CXCursor, accurate: bool, depth: int, sup
         return result;
     }
 
+    if native.kind == .LongDouble return gm_apply_qualifiers(gm_extended_float_storage(native), native);
+
     spelling := clang_getTypeSpelling(native);
 
     defer clang_disposeString(spelling);
@@ -775,13 +859,10 @@ gm_build_function_type :: (cur: CXCursor, native: CXType, function: *Function, a
     if !session return null;
 
     objc := accurate && (cur.kind == .ObjCInstanceMethodDecl || cur.kind == .ObjCClassMethodDecl);
-    if native.kind != .FunctionProto && native.kind != .FunctionNoProto && !objc {
-        gm_construction_error("function type construction needs a native function type");
-        return null;
-    }
-
     result := Generator_Session.new_owned(session, Function_Type);
     return_native := ifx objc then clang_getCursorResultType(cur) else clang_getResultType(native);
+
+    if gm_refuses_signature(cur, native, return_native, objc) return null;
 
     result.return_type = gm_build_type(return_native, cur, true, depth + 1, supplied, use_supplied, return_array_dimension);
     if !result.return_type return null;
@@ -898,7 +979,7 @@ gm_build_function_type :: (cur: CXCursor, native: CXType, function: *Function, a
             argument.output_name = Generator_Session.copy_text(session, argument.name);
             // No proven parameter view: source-dependent bounds must diagnose,
             // never accidentally borrow an enclosing field's dimension zero.
-            argument.type = gm_build_type(clang_getArgType(native, cast(u32) i), clang_getNullCursor(), false, depth + 1, fallback_children, true);
+            argument.type = gm_parameter_type(gm_build_type(clang_getArgType(native, cast(u32) i), clang_getNullCursor(), false, depth + 1, fallback_children, true));
         }
 
         if !argument || !argument.type return null;
@@ -913,8 +994,9 @@ gm_build_function_type :: (cur: CXCursor, native: CXType, function: *Function, a
         Generator_Session.append_owned(session, *result.arguments, argument);
     }
 
-    if clang_isFunctionTypeVariadic(native) != 0 result.flags |= .VARIADIC;
-    if accurate && clang_Cursor_isFunctionInlined(cur) != 0 result.flags |= .INLINE;
+    // libclang calls `f()` variadic.
+    if native.kind != .FunctionNoProto && clang_isFunctionTypeVariadic(native) != 0 result.flags |= .VARIADIC;
+    if accurate && gm_is_inline(cur) result.flags |= .INLINE;
 
     if accurate {
         if cur.kind == .CXXMethod result.flags |= .CPP_METHOD;
@@ -927,6 +1009,11 @@ gm_build_function_type :: (cur: CXCursor, native: CXType, function: *Function, a
     }
 
     return result;
+}
+
+// Whether a header defines the function inline, on its declaration or, as `inline int Shape::sides() { ... }`, apart from it.
+gm_is_inline :: (cur: CXCursor) -> bool {
+    return clang_Cursor_isFunctionInlined(cur) != 0 || clang_Cursor_isFunctionInlined(clang_getCursorDefinition(cur)) != 0;
 }
 
 gm_cursor_kind :: (cur: CXCursor) -> C_Kind {
@@ -949,6 +1036,26 @@ gm_build_expected :: (cur: CXCursor, kind: C_Kind, type_only := false) -> *Decla
     return gm_build_declaration(cur, clang_getCursorSemanticParent(cur), false, type_only);
 }
 
+// The type C passes for a parameter written with `type`: for an array, a pointer. `int pair[2]` and a `typedef float Mat4[16]`
+// keep their length as a pointer to the array; with no length it points to the element.
+gm_parameter_type :: (type: *CType) -> *CType {
+    array := ifx type then gm_underlying(type);
+    if !array || !array.array_element_type || is_va_list(type) return type;
+
+    sized := array.array_element_count >= 0 && !array.array_element_count_expression;
+    // A typedef of an array with no length is written as the pointer it is here.
+    if !sized && array != type return type;
+
+    pointer := Generator_Session.new_owned(gm_current_session(), CType);
+    pointer.pointer_to = ifx sized then type else array.array_element_type;
+    if sized pointer.flags |= .INSERTED;
+
+    pointer.size = gm_pointer_size();
+    pointer.alignment = pointer.size;
+
+    return pointer;
+}
+
 gm_build_variable :: (cur: CXCursor, parent: CXCursor, is_argument: bool, function: *Function) -> *Declaration, Declaration_Flags {
     if gm_cursor_kind(cur) != .DECLARATION {
         gm_construction_error("variable construction needs a field, parameter or variable cursor");
@@ -963,17 +1070,14 @@ gm_build_variable :: (cur: CXCursor, parent: CXCursor, is_argument: bool, functi
     if declaration && is_argument && function declaration.parent = cast(*Declaration) function;
 
     if declaration && is_argument && declaration.type {
-        if declaration.type.array_element_type {
-            // `int pair[2]` keeps its length as a pointer to the array; with no length it points to its element.
-            sized := declaration.type.array_element_count >= 0 && !declaration.type.array_element_count_expression;
-            pointer := Generator_Session.new_owned(gm_current_session(), CType);
-            pointer.pointer_to = ifx sized then declaration.type else declaration.type.array_element_type;
-            if sized pointer.flags |= .INSERTED;
-
-            pointer.size = gm_pointer_size();
-            pointer.alignment = pointer.size;
-            declaration.type = pointer;
+        // C passes a union marked `transparent_union` as its first member, so the parameter takes that member's type.
+        member := gm_transparent_union_member(clang_getCursorType(cur));
+        if clang_Cursor_isNull(member) == 0 {
+            passed := gm_build_type(clang_getCursorType(member), member, true, 0);
+            if passed declaration.type = passed;
         }
+
+        declaration.type = gm_parameter_type(declaration.type);
 
         type := declaration.type;
         if (type.flags & .REFERENCE) != 0 && type.pointer_to && (type.pointer_to.flags & .CONST) != 0 && (!function || (function.flags & .VIRTUAL) == 0) flags |= .NEEDS_ARGUMENT_WRAPPER;
@@ -987,10 +1091,35 @@ gm_build_variable :: (cur: CXCursor, parent: CXCursor, is_argument: bool, functi
     return declaration, flags;
 }
 
+// The first member of the union `native` names when the union is marked `transparent_union`, else the null cursor. The
+// public libclang API has no query for the attribute; the union's printed declaration spells it.
+gm_transparent_union_member :: (native: CXType) -> CXCursor {
+    canonical := clang_getCanonicalType(native);
+    if canonical.kind != .Record return clang_getNullCursor();
+
+    record := clang_getTypeDeclaration(canonical);
+    if record.kind != .UnionDecl || clang_Cursor_hasAttrs(record) == 0 return clang_getNullCursor();
+
+    printed := clang_getCursorPrettyPrinted(record, null);
+
+    defer clang_disposeString(printed);
+    text := to_string(clang_getCString(printed));
+    if !contains(text, "transparent_union") return clang_getNullCursor();
+
+    children := native_children(record);
+
+    defer array_free(children);
+    for child: children if child.kind == .FieldDecl return child;
+
+    return clang_getNullCursor();
+}
+
 gm_record_categories :: (record: *Struct, cur: CXCursor) {
     if cur.kind == .UnionDecl record.flags |= .IS_UNION;
     if clang_Cursor_isAnonymous(cur) != 0 record.flags |= .IS_ANON;
     if clang_CXXRecord_isAbstract(cur) != 0 record.flags |= .IS_ABSTRACT;
+
+    if gm_restates_c_record(cur) return;
 
     children := native_children(cur);
 
@@ -1017,6 +1146,24 @@ gm_c_file_scope_tag :: (cur: CXCursor, parent: CXCursor) -> bool {
     return clang_Cursor_isAnonymous(cur) == 0;
 }
 
+// Whether `cur` is in the C++ library's namespace, `std`, read from an ignored system header. `system_types_to_include`
+// with `std` takes it for the headers' own.
+gm_in_cpp_library :: (cur: CXCursor) -> bool {
+    outermost := cur;
+    scope := cur;
+
+    while clang_Cursor_isNull(scope) == 0 && scope.kind != .TranslationUnit && clang_isInvalid(scope.kind) == 0 {
+        if scope.kind == .Namespace outermost = scope;
+        scope = clang_getCursorSemanticParent(scope);
+    }
+
+    if outermost.kind != .Namespace || gm_cursor_name(outermost) != "std" return false;
+
+    options := gm_active_options();
+
+    return options != null && gr_system_ignored(outermost, options);
+}
+
 gm_build_declaration :: (cur: CXCursor, parent: CXCursor, only_structs: bool, type_only := false) -> *Declaration { // jailint: allow(cognitive_complexity)
     cur := cur;
     session := gm_current_session();
@@ -1029,6 +1176,12 @@ gm_build_declaration :: (cur: CXCursor, parent: CXCursor, only_structs: bool, ty
 
     kind := gm_cursor_kind(cur);
     if only_structs && (kind == .FUNCTION || kind == .DECLARATION || kind == .MACRO_DEFINITION) return null;
+
+    // The templates of an ignored system header are built when a declaration names an instance, and a C library that a
+    // namespace stands for has none.
+    is_template := cur.kind == .ClassTemplate || (kind == .STRUCT && clang_Cursor_isNull(clang_getSpecializedCursorTemplate(cur)) == 0);
+    if is_template && (only_structs || gm_namespace_prefix(cur)) return null;
+    if gm_namespace_prefix(cur) && gm_uses_template_instance(cur) return null;
 
     if kind == .STRUCT && clang_Cursor_isNull(clang_getSpecializedCursorTemplate(cur)) == 0 {
         log_error("Bindings_Generator: unsupported native record specialization\n");
@@ -1061,6 +1214,8 @@ gm_build_declaration :: (cur: CXCursor, parent: CXCursor, only_structs: bool, ty
     if (kind == .STRUCT || kind == .ENUM) && clang_Cursor_isNull(definition) == 0 cur = definition;
 
     declaration: *Declaration;
+    enum_alias: *Declaration;
+
     if found declaration = existing;
     else if kind == .STRUCT declaration = cast(*Declaration) Generator_Session.new_owned(session, Struct);
     else if kind == .ENUM declaration = cast(*Declaration) Generator_Session.new_owned(session, Enum);
@@ -1074,14 +1229,31 @@ gm_build_declaration :: (cur: CXCursor, parent: CXCursor, only_structs: bool, ty
     if !found {
         declaration.kind = kind;
         declaration.name = gm_cursor_name(cur);
+
+        if kind == .ENUM && !declaration.name.count {
+            alias := gm_enum_typedef(cur);
+            if clang_Cursor_isNull(alias) == 0 enum_alias = gm_build_declaration(alias, clang_getCursorSemanticParent(alias), false);
+
+            if enum_alias {
+                declaration.name = Generator_Session.copy_text(session, enum_alias.name);
+                declaration.location = enum_alias.location;
+            }
+        }
+
+        if declaration.name && !enum_alias && !begins_with(declaration.name, "operator") {
+            prefix := gm_namespace_prefix(cur);
+            if prefix declaration.name = Generator_Session.copy_text(session, tprint("%1%2", prefix, declaration.name));
+        }
+
         // Parameters of a function type are never prepared like top-level declarations, so their output
         // name must already avoid Jai's reserved names (`context`).
         declaration.output_name = Generator_Session.copy_text(session, avoid_reserved_names(declaration.name));
-        fill_location(*declaration.location, cur);
+        if !enum_alias fill_location(*declaration.location, cur);
+
         gm_fill_native_comment(*declaration.comment, cur, declaration.location);
         declaration.storage_class = clang_Cursor_getStorageClass(cur);
         if cur.kind == .ClassTemplate declaration.decl_flags |= .TEMPLATE;
-        if clang_isConstQualifiedType(clang_getCursorType(cur)) != 0 || cur.kind == .EnumConstantDecl declaration.decl_flags |= .IS_CONST;
+        if clang_isConstQualifiedType(clang_getCursorType(cur)) != 0 || cur.kind == .EnumConstantDecl || gm_is_constant_array(cur) declaration.decl_flags |= .IS_CONST;
     }
 
     if !found GM_Table.table_add(*generator.declarations_by_cursor, canonical, declaration);
@@ -1096,9 +1268,16 @@ gm_build_declaration :: (cur: CXCursor, parent: CXCursor, only_structs: bool, ty
         declaration.type = Generator_Session.new_owned(session, CType);
         declaration.type.type_of_struct = cast(*Struct) declaration;
         declaration.type.flags |= .SHARED;
-        declaration.type.size = clang_Type_getSizeOf(clang_getCursorType(cur));
-        declaration.type.alignment = clang_Type_getAlignOf(clang_getCursorType(cur));
-        gm_record_categories(cast(*Struct) declaration, cur);
+
+        if gm_is_message_wrapper(cur) {
+            // The layout of an Objective-C object belongs to the runtime.
+            record := cast(*Struct) declaration;
+            record.flags |= ifx gm_is_objc_class_name(generator, record.name) then Struct.Flags.OBJC_INTERFACE else .OBJC_PROTOCOL;
+        } else {
+            declaration.type.size = clang_Type_getSizeOf(clang_getCursorType(cur));
+            declaration.type.alignment = clang_Type_getAlignOf(clang_getCursorType(cur));
+            gm_record_categories(cast(*Struct) declaration, cur);
+        }
     }
 
     if clang_Cursor_isNull(parent) == 0 && parent.kind != .TranslationUnit && !c_file_scope_tag {
@@ -1111,11 +1290,18 @@ gm_build_declaration :: (cur: CXCursor, parent: CXCursor, only_structs: bool, ty
     }
 
     if kind == .ENUM && !declaration.type {
-        declaration.type = gm_build_type(clang_getEnumDeclIntegerType(cur), cur, false, 0);
+        // The enum takes the place of the typedef that names it, and its integer type is the typedef's.
+        if enum_alias {
+            declaration.type = enum_alias.type;
+            enum_alias.decl_flags |= .OMIT_FROM_OUTPUT;
+        } else declaration.type = gm_build_type(clang_getEnumDeclIntegerType(cur), cur, false, 0);
+
         if !declaration.type return null;
     }
 
-    if type_only && (kind == .STRUCT || kind == .ENUM || kind == .NAMESPACE) {
+    in_cpp_library := (kind == .STRUCT || kind == .NAMESPACE) && gm_in_cpp_library(cur);
+
+    if (type_only && (kind == .STRUCT || kind == .ENUM || kind == .NAMESPACE)) || (in_cpp_library && kind == .NAMESPACE) {
         completed = true;
         return declaration;
     }
@@ -1181,8 +1367,9 @@ gm_build_declaration :: (cur: CXCursor, parent: CXCursor, only_structs: bool, ty
 
             declaration.output_name = Generator_Session.copy_text(session, output);
         } else {
-            declaration.foreign_name = gm_native_text(clang_Cursor_getMangling(cur));
+            declaration.foreign_name = gm_symbol_name(cur);
             if !declaration.foreign_name return null;
+            if gm_namespace_prefix(cur) declaration.foreign_name = Generator_Session.copy_text(session, declaration.name);
         }
 
         if cur.kind == .Constructor || cur.kind == .Destructor {
@@ -1222,7 +1409,10 @@ gm_build_declaration :: (cur: CXCursor, parent: CXCursor, only_structs: bool, ty
         if cur.kind == .EnumConstantDecl {
             literal := Generator_Session.new_owned(session, Literal);
 
-            if declaration.parent && declaration.parent.type && (declaration.parent.type.number_flags & .SIGNED) != 0 {
+            // The type can be a typedef, as in `enum Level : int32_t`.
+            storage := ifx declaration.parent then gm_underlying(declaration.parent.type);
+
+            if storage && (storage.number_flags & .SIGNED) != 0 {
                 literal.literal_kind = .INTEGER;
                 literal.int_value = clang_getEnumConstantDeclValue(cur);
             } else {
@@ -1232,15 +1422,22 @@ gm_build_declaration :: (cur: CXCursor, parent: CXCursor, only_structs: bool, ty
 
             literal.location = declaration.location;
             declaration.expression = cast(*Expression) literal;
-        } else if declaration.bitfield_width < 0 && !(declaration.type.array_element_type && declaration.type.array_element_count >= 0) {
+        } else if declaration.bitfield_width < 0 && (gm_is_constant_array(cur) || !(declaration.type.array_element_type && declaration.type.array_element_count >= 0)) {
             children := native_children(cur);
 
             defer array_free(children);
 
             for child: children if clang_isExpression(child.kind) != 0 && gm_array_bound_position(cur, child) < 0 && gm_follows_declared_name(cur, child) {
+                if gm_is_set_at_startup(cur, child) {
+                    declaration.decl_flags |= .OMIT_FROM_OUTPUT;
+                    break;
+                }
+
                 errors_before := session.model_errors;
 
-                declaration.expression = gm_build_expression(child, cur);
+                if declaration.type.array_element_type && child.kind == .StringLiteral declaration.expression = gm_string_array_expression(child, cur);
+                else declaration.expression = gm_build_expression(child, cur);
+
                 if !declaration.expression {
                     if !session.failed && session.model_errors == errors_before gm_construction_error("unrepresentable native initializer expression");
                     return null;
@@ -1256,16 +1453,26 @@ gm_build_declaration :: (cur: CXCursor, parent: CXCursor, only_structs: bool, ty
     }
 
     if kind == .ENUM {
-        declaration.type = gm_build_type(clang_getEnumDeclIntegerType(cur), cur, false, 0);
-        if !declaration.type return null;
-
         if declaration.type.size > 8 {
             gm_construction_error("enum values wider than 64 bits need an exact literal representation");
             return null;
         }
     }
 
+    if kind == .STRUCT && (cast(*Struct) declaration).flags & (.OBJC_INTERFACE | .OBJC_PROTOCOL) {
+        gm_build_message_wrapper(cast(*Struct) declaration, cur);
+        if session.failed return null;
+
+        session.scope_states[scope_index].stage = .FULL;
+        completed = true;
+
+        return declaration;
+    }
+
+    options := gm_active_options();
+    restates_c := gm_restates_c_record(cur);
     children: [..] CXCursor;
+
     if kind == .NAMESPACE children = gm_namespace_children(cur);
     else children = native_children(cur);
 
@@ -1289,6 +1496,10 @@ gm_build_declaration :: (cur: CXCursor, parent: CXCursor, only_structs: bool, ty
             continue;
         }
 
+        // What a record of the C++ library holds is the library's own: a header that names one needs its name, its
+        // parameters and its size.
+        if in_cpp_library continue;
+
         if kind == .STRUCT && child.kind == .CXXBaseSpecifier {
             if !gm_cpp_base(cast(*Struct) declaration, child) return null;
             continue;
@@ -1297,10 +1508,16 @@ gm_build_declaration :: (cur: CXCursor, parent: CXCursor, only_structs: bool, ty
         if clang_isDeclaration(child.kind) == 0 continue;
         if child.kind == .CXXAccessSpecifier continue;
 
+        // The C record has none of the functions its C++ header adds.
+        if restates_c && gm_cursor_kind(child) == .FUNCTION continue;
+
         // A static data member lives outside the record, so it adds no field to the layout.
         if kind == .STRUCT && child.kind == .VarDecl continue;
 
-        child_types_only := only_structs && kind == .NAMESPACE;
+        // A header can reopen a namespace of a system header, as `std` is reopened to specialize `std::hash`; what the system
+        // header declares in it stays out unless the options ask for the namespace.
+        ignored_system := kind == .NAMESPACE && options != null && !array_find(options.system_types_to_include, declaration.name) && gr_system_ignored(child, options);
+        child_types_only := (only_structs || ignored_system) && kind == .NAMESPACE;
         errors_before := session.model_errors;
         child_declaration := create_declaration(child, cur, child_types_only);
 
@@ -1326,6 +1543,8 @@ gm_build_declaration :: (cur: CXCursor, parent: CXCursor, only_structs: bool, ty
             return null;
         }
 
+        if ignored_system gr_mark_system(child, child_declaration, options);
+
         if kind == .STRUCT && !gm_c_file_scope_tag(child, cur) {
             st := cast(*Struct) declaration;
 
@@ -1346,6 +1565,10 @@ gm_build_declaration :: (cur: CXCursor, parent: CXCursor, only_structs: bool, ty
         if kind == .ENUM gm_append_scope_member(session, *(cast(*Enum) declaration).enumerates, child_declaration);
         if kind == .NAMESPACE gm_append_scope_member(session, *(cast(*Namespace) declaration).declarations, child_declaration);
     }
+
+    if kind == .STRUCT && gm_aligned_as_a_whole(cur, children) Generator_Session.append_owned(session, *session.aligned_as_a_whole, declaration);
+
+    if kind == .STRUCT && options && options.align_packed_records gm_align_packed_record(cast(*Struct) declaration);
 
     if scope_index >= 0 session.scope_states[scope_index].stage = ifx only_structs && kind == .NAMESPACE then .TYPES_ONLY else .FULL;
 
@@ -1462,10 +1685,13 @@ gm_is_memberwise_construction :: (cur: CXCursor, arguments: s64) -> bool {
     return fields > 0 && fields == arguments && clang_Cursor_getNumArguments(constructor) == arguments;
 }
 
-// Does `cur` copy or move an object of a record type into a new one, with no declaration of its own? Xcode's libclang
-// shows the implicit copy of a default argument `Vec2(0, 1)` as a call with no name and the one argument.
+// Does `cur` copy or move an object of a record type into a new one? The constructor can have no declaration of its own:
+// Xcode's libclang shows the implicit copy of a default argument `Vec2(0, 1)` as a call with no name and the one argument.
 gm_is_copy_construction :: (cur: CXCursor, argument: CXCursor) -> bool {
-    if cur.kind != .CallExpr || clang_Cursor_isNull(clang_getCursorReferenced(cur)) == 0 return false;
+    if cur.kind != .CallExpr return false;
+
+    constructor := clang_getCursorReferenced(cur);
+    if clang_Cursor_isNull(constructor) == 0 && (constructor.kind != .Constructor || !clang_CXXMethod_isDefaulted(constructor)) return false;
 
     type := clang_getCanonicalType(clang_getCursorType(cur));
 
@@ -1486,7 +1712,17 @@ gm_build_expression :: (cur: CXCursor, parent: CXCursor) -> *Expression {
 
     defer array_free(expressions);
     for child: children if clang_isExpression(child.kind) != 0 array_add(*expressions, child);
+
+    // The casts are not written, so an expression that depends on them is its value: `(float) 1 / 3`, `(uint64_t) -1`.
+    if !gm_arithmetic_is_exact(cur, false) {
+        value := gm_native_literal(cur, parent, false);
+        if value return cast(*Expression) value;
+    }
+
     if (cur.kind == .UnexposedExpr || cur.kind == .CStyleCastExpr || cur.kind == .CompoundLiteralExpr) && expressions.count > 0 return gm_build_expression(expressions[expressions.count - 1], cur);
+
+    // The type of the cast matters to the value, as in `static_cast<size_t>(-1)`.
+    if cur.kind == .CXXStaticCastExpr return cast(*Expression) gm_native_literal(cur, parent);
 
     // A call the compiler can evaluate to a float, as `NAN` is (`__builtin_nanf("")`), is that value.
     if cur.kind == .CallExpr && clang_getCanonicalType(clang_getCursorType(cur)).kind == .Float {
@@ -1531,6 +1767,10 @@ gm_build_expression :: (cur: CXCursor, parent: CXCursor) -> *Expression {
 
         return cast(*Expression) result;
     }
+
+    // A shape with no spelling here, such as `on ? 2 : 3`, still has the value the compiler gives it.
+    value := gm_native_literal(cur, parent, false);
+    if value return cast(*Expression) value;
 
     gm_construction_error(tprint("unsupported or malformed native expression shape: % `%`", gm_native_text(clang_getCursorKindSpelling(cur.kind)), gm_native_text(clang_getCursorSpelling(cur))));
 

@@ -75,6 +75,33 @@ generate_static_wrappers :: (_options: Generate_Bindings_Options, filename: stri
     return true;
 }
 
+// Writes to `filename` a C++ source that has a library define the functions its headers define inline.
+//
+// A compiler writes an inline function only into code that uses it, so the bindings name symbols that a library built from
+// its own sources does not have. The source uses each of them in one procedure, `options.inline_definitions_name`, that
+// nothing calls. Compile it with the library; it starts with `options.header`, which includes the headers. No file is
+// written when the headers define none. Returns false, with an error logged, when the options have no name, generation
+// fails or the file cannot be written.
+generate_inline_definitions :: (_options: Generate_Bindings_Options, filename: string) -> success: bool {
+    if !_options.inline_definitions_name {
+        log_error("Bindings_Generator: inline definitions need inline_definitions_name\n");
+        return false;
+    }
+
+    result, ok := binding_output(_options, false, .INLINE_DEFINITIONS);
+
+    defer free_buffers(*result);
+    if !ok return false;
+    if !builder_string_length(*result) return true;
+
+    if !write_entire_file(filename, *result, false) {
+        log_error("Bindings_Generator: could not write inline definitions %\n", filename);
+        return false;
+    }
+
+    return true;
+}
+
 // Writes to `filename` the C++ source of wrappers that give the C++ functions of `options` C-callable names.
 //
 // Wraps the functions that have a library and a mangled native name. Private, protected and deprecated
@@ -96,6 +123,7 @@ generate_bridge :: (_options: Generate_Bindings_Options, filename: string) -> su
 
 #scope_file
 #load "binding-canonical-driver.jai";
+#load "generator-whole-alignment.jai";
 
 binding_output :: (_options: Generate_Bindings_Options, log_results: bool, kind: Binding_Output_Kind) -> generated_result: String_Builder, success: bool {
     return binding_canonical_output(_options, log_results, kind);
@@ -156,22 +184,27 @@ looks_like_valid_identifier :: (identifier: string) -> bool {
 }
 
 // The directories the C compiler searches for `triple`'s system headers. `arguments` are the clang arguments of the
-// parse: `-nostdinc` and `-nostdlibinc` take the compiler's own directories out of the list, as they do out of the parse.
+// parse: `-nostdinc` and `-nostdlibinc` take the compiler's own directories out of the list, as they do out of the parse,
+// and the language they name (`-x c++`) puts its library's directories first.
 binding_probe_include_paths :: (triple: string, arguments: [] string = .{}) -> [] string {
     result: [..] string;
 
-    compiler_path, compiler_is_clang := gp_compiler_path();
+    compiler_path := gp_compiler_path();
+    language := "c";
 
-    if !compiler_path {
-        log_error("Bindings_Generator: no C compiler found to ask for the system include directories.\nLooked for: %clang-bindings/compiler-path.txt, clang and cc on PATH%\nInstall clang (macOS: xcode-select --install) or put one on PATH.\n", #filepath, ifx OS == .MACOS then ", xcrun --find clang" else "");
-        return .{};
+    for argument: arguments {
+        if argument == "-x" && it_index + 1 < arguments.count language = arguments[it_index + 1];
+        else if argument.count > 2 && S.begins_with(argument, "-x") language = S.slice(argument, 2, argument.count - 2);
     }
 
     command: [..] string;
 
     defer array_free(command);
-    array_add(*command, compiler_path, "-E", "-x", "c", "-", "-v", ifx compiler_is_clang then tprint("--target=%", triple) else "-w");
-    if compiler_is_clang for argument: arguments if argument == "-nostdinc" || argument == "-nostdlibinc" array_add(*command, argument);
+    // An Apple clang finds the selected SDK's headers only when xcrun starts it.
+    if OS == .MACOS array_add(*command, "/usr/bin/xcrun");
+
+    array_add(*command, compiler_path, "-E", "-x", language, "-", "-v", tprint("--target=%", triple));
+    for argument: arguments if argument == "-nostdinc" || argument == "-nostdlibinc" array_add(*command, argument);
 
     status, output, errors, timed_out := P.run_command(..command, capture_and_return_output = true);
 
