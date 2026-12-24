@@ -1,4 +1,6 @@
 //! Declared golden deadlines reach the actual runner, including interpreter execution.
+// Unix only: the stand-in compiler is a shell script, and Windows starts only an `.exe` by the
+// name `jaic`.
 #![cfg(unix)]
 use std::process::Command;
 

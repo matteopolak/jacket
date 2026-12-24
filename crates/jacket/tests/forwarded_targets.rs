@@ -1,5 +1,7 @@
 //! A controlled compiler fixture proves selection, build arguments and execution routing
 //! together, without compiling or executing a foreign native binary.
+// Unix only: the stand-in compiler is a shell script, and Windows starts only an `.exe` by the
+// name `jaic`.
 #![cfg(unix)]
 use std::process::Command;
 

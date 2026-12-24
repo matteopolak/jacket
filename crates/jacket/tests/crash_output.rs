@@ -1,6 +1,5 @@
 //! A test program killed by a signal: `jacket test` shows the tail of its output and the crash
 //! handler's report, so a crash can be read from a CI log alone.
-#![cfg(unix)]
 use std::path::Path;
 use std::process::Command;
 
@@ -15,6 +14,8 @@ main :: () {
 }
 "#;
 
+// Unix only: Windows has no signals, and a fault there is reported as an exception.
+#[cfg(unix)]
 #[test]
 fn golden_killed_by_a_signal_shows_output_and_native_stack() {
     let _ = toolchain::paired_jaic(Path::new(env!("CARGO_BIN_EXE_jacket")));
@@ -81,15 +82,26 @@ fn the_native_stack_lists_the_faulting_frame_once() {
         String::from_utf8_lossy(&out.stdout),
         String::from_utf8_lossy(&out.stderr)
     );
-    // The address column of each frame line: `0   program  0x1000 symbol + 8`.
+    // The address of each frame line. Linux writes `program(+0x19)[0x5577]`, macOS
+    // `0   program  0x1000 symbol + 8` and Windows `0x00007ff6 symbol + 0x1be`.
     let stack: Vec<&str> = text
         .lines()
         .skip_while(|line| !line.contains("native stack:"))
         .skip(1)
-        .filter_map(|line| line.split_whitespace().nth(2))
+        .take_while(|line| line.contains("0x"))
+        .filter_map(|line| match line.rsplit_once('[') {
+            Some((_, address)) => Some(address.trim_end_matches(']')),
+            None => line.split_whitespace().find(|word| word.starts_with("0x")),
+        })
         .collect();
 
-    assert!(text.contains("crash signal 11 at 0x"), "{text}");
+    let report = if cfg!(windows) {
+        "Windows exception 0x00000000c0000005 at 0x"
+    } else {
+        "crash signal 11 at 0x"
+    };
+
+    assert!(text.contains(report), "{text}");
     assert!(!stack.is_empty(), "{text}");
 
     for pair in stack.windows(2) {

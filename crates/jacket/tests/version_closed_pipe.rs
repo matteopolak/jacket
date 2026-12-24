@@ -1,7 +1,6 @@
 //! What only prints (`version`, listings, completions) ends quietly when the reader of its output has
 //! gone, as with `jacket version | grep -q jacket`, and fails when it cannot be written.
 // Ours: a reader that leaves early must not turn the rest of the output into a panic.
-#![cfg(unix)]
 use std::process::{Command, Stdio};
 
 #[test]
@@ -24,7 +23,6 @@ fn version_ends_without_a_panic_when_nothing_reads_its_output() {
 
 /// A listing piped into a reader that leaves early (`| head`) is not a crash; a write that fails
 /// for any other reason, such as a full disk, is an error.
-#[cfg(unix)]
 #[test]
 fn a_listing_fails_only_when_the_write_itself_does() {
     use std::process::{Command, Stdio};

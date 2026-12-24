@@ -1,5 +1,7 @@
 //! Stopping `jacket test` stops the compiler and the programs it started, not only itself.
 // Ours: a run that is interrupted or killed must not leave a compiler allocating in the background.
+// Unix only: the stand-in compiler is a shell script, and Windows starts only an `.exe` by the
+// name `jaic`.
 #![cfg(unix)]
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};

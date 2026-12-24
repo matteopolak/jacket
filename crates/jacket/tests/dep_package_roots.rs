@@ -1,5 +1,7 @@
 //! A dependency's own `import-path` reaches the compiler as `-package_import_dir`, with a
 //! compiler that only records its arguments.
+// Unix only: the stand-in compiler is a shell script, and Windows starts only an `.exe` by the
+// name `jaic`.
 #![cfg(unix)]
 use std::process::Command;
 

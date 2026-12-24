@@ -1,5 +1,6 @@
 //! `jacket lint` leaves the linter's notes to `jailint`, which prints them itself, and reports a
 //! configuration error once, itself, before it starts `jailint`.
+// Unix only: the stand-in `jailint` is a shell script.
 #![cfg(unix)]
 use std::path::PathBuf;
 use std::process::{Command, Output};

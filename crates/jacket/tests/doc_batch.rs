@@ -1,5 +1,7 @@
 //! The doc examples and golden programs of a library are built as one program, run one case per
 //! process, and a case that does not compile is built alone without hiding the others.
+// Unix only: the stand-in compiler is a shell script, and Windows starts only an `.exe` by that
+// name.
 #![cfg(unix)]
 use std::process::Command;
 

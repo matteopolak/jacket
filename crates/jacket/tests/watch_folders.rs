@@ -1,4 +1,6 @@
 //! `jacket watch` sees edits in every folder the build reads, not the project folder alone.
+// Unix only: the stand-in compiler is a shell script, and Windows starts only an `.exe` by the
+// name `jaic`.
 #![cfg(unix)]
 use std::io::{BufRead, BufReader};
 use std::process::{Command, Stdio};

@@ -147,20 +147,18 @@ fn a_replaced_copy_is_not_touched_when_the_remote_cannot_be_read() {
     );
 }
 
-#[cfg(unix)]
 #[test]
 fn an_add_that_fails_after_the_clone_leaves_no_submodule_behind() {
     if dep_support::cannot_deny_writes() {
         return;
     }
 
-    use std::os::unix::fs::PermissionsExt;
     let (project, origin) = released();
     let file = project.dir.join("jacket.toml");
-    let mut mode = std::fs::metadata(&file).unwrap().permissions();
+    let mut permissions = std::fs::metadata(&file).unwrap().permissions();
 
-    mode.set_mode(0o444);
-    std::fs::set_permissions(&file, mode).unwrap();
+    permissions.set_readonly(true);
+    std::fs::set_permissions(&file, permissions).unwrap();
     let run = project.jacket(&["dep", "add", &format!("{}@v1.0.0", origin.url())]);
 
     assert_eq!(run.code, 2, "{}{}", run.out, run.err);
@@ -322,6 +320,7 @@ fn a_removed_remote_is_reported_with_its_address_by_update_list_check_and_sync()
     assert!(run.err.contains(&url), "{}", run.err);
 }
 
+// Unix only: the stand-in `ssh` is a shell script.
 #[cfg(unix)]
 #[test]
 fn a_refused_login_says_so_and_names_the_address() {
@@ -356,6 +355,7 @@ fn listing_with_no_ssh_setting_anywhere_finishes() {
     assert_eq!(run.code, 0, "{}{}", run.out, run.err);
 }
 
+// Unix only: the stand-in `ssh` is a shell script.
 #[cfg(unix)]
 #[test]
 fn ssh_from_the_projects_git_config_runs_without_prompting() {

@@ -1,6 +1,8 @@
 //! The project output folder (`docs/tools/output-folder.md`): where `jacket build` and `run` put
 //! their output, the size limit, and `jacket clean`, with a compiler that records its arguments
 //! and writes an executable and an object file where they say.
+// Unix only: the stand-in compiler is a shell script, and Windows starts only an `.exe` by the
+// name `jaic`.
 #![cfg(unix)]
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};

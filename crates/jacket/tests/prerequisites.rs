@@ -98,6 +98,7 @@ fn toolchain_add_without_curl_stops_before_touching_the_cache() {
     );
 }
 
+// Unix only: taking write permission from a folder does not stop a write on Windows.
 #[cfg(unix)]
 #[test]
 fn toolchain_add_with_an_unwritable_cache_names_the_folder_and_the_variable() {
@@ -170,7 +171,6 @@ fn test_with_a_runner_that_is_not_installed_stops_before_building() {
     assert_missing(&text, "wasmtime", "jacket test");
 }
 
-#[cfg(unix)]
 fn stub(machine: &Machine, tool: &str) {
     let path = machine.path().join(tool);
 
@@ -179,7 +179,6 @@ fn stub(machine: &Machine, tool: &str) {
 
 /// A `jaifmt` on `PATH` is not used when none sits beside `jacket`: the command fails with the
 /// install note.
-#[cfg(unix)]
 #[test]
 fn fmt_does_not_use_a_jaifmt_on_path() {
     let machine = Machine::new("path-jaifmt");
@@ -192,7 +191,6 @@ fn fmt_does_not_use_a_jaifmt_on_path() {
 }
 
 /// A `jaic` on `PATH` is not one of the tools `jacket` has: `jacket version` reports none.
-#[cfg(unix)]
 #[test]
 fn version_does_not_report_a_jaic_on_path() {
     let machine = Machine::new("path-jaic");
@@ -204,6 +202,7 @@ fn version_does_not_report_a_jaic_on_path() {
     assert!(text.contains("jaic: not found"), "{text}");
 }
 
+// Unix only: the installed layout is copied without the `.exe` names Windows needs.
 #[cfg(unix)]
 #[test]
 fn upgrade_without_tar_stops_before_downloading_or_asking() {

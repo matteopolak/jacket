@@ -1,4 +1,6 @@
 //! Ctrl-C while `jacket watch` is building ends it without calling the build a failure.
+// Unix only: the test interrupts a process group and reads the status a signal gives. On Windows
+// a console event ends `jacket` at once, with no status or message of its own.
 #![cfg(unix)]
 
 use std::io::{BufRead, BufReader, Read};

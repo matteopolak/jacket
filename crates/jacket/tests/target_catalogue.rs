@@ -1,5 +1,4 @@
 //! Selected-target discovery must match the cases that conditional compilation makes runnable.
-#![cfg(unix)]
 use std::collections::BTreeSet;
 use std::path::Path;
 use std::process::Command;

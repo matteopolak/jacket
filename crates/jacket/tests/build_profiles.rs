@@ -1,5 +1,7 @@
 //! `--profile`, `--release` and `--print-profile`, with a compiler that only records its
 //! arguments.
+// Unix only: the stand-in compiler is a shell script, and Windows starts only an `.exe` by the
+// name `jaic`.
 #![cfg(unix)]
 use std::process::{Command, Output};
 

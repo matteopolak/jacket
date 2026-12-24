@@ -1,5 +1,6 @@
 //! `jacket fmt` starts `jaifmt` with the arguments as written and its exit status, and reads no
 //! configuration itself.
+// Unix only: the stand-in `jaifmt` is a shell script.
 #![cfg(unix)]
 use std::process::Command;
 

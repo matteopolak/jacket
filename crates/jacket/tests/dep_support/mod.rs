@@ -29,6 +29,12 @@ pub(crate) fn cannot_deny_writes() -> bool {
     root
 }
 
+/// Windows refuses to write a read-only file, whoever asks.
+#[cfg(windows)]
+pub(crate) fn cannot_deny_writes() -> bool {
+    false
+}
+
 pub(crate) fn git(dir: &Path, args: &[&str]) -> String {
     let output = Command::new("git")
         .current_dir(dir)
@@ -301,6 +307,9 @@ fn run_program(
 
 /// A `git` that runs the real one after `before` (shell, with `$REAL` and the arguments), put
 /// first on `PATH`; returns that `PATH` for `jacket_env`.
+///
+/// Unix only, as are the tests that use it: the stand-in is a shell script, and Windows starts
+/// only an `.exe` by the name `git`.
 #[cfg(unix)]
 pub(crate) fn git_shim(root: &Path, before: &str) -> String {
     let real = Command::new("sh")
