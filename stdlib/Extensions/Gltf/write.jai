@@ -18,7 +18,16 @@
 // assert(glb.count > 12 && glb[0] == #char "g" && glb[1] == #char "l");
 // ```
 gltf_write :: (asset: *Gltf_Asset, binary := false, options := Gltf_Options.{}) -> string, Gltf_Error {
+    // Validation builds `parents`. A hand-built asset has none, and no call of its own to free
+    // one that appeared here.
+    had_parents := asset.parents.count > 0;
     e := gltf_validate(asset, options);
+
+    if !had_parents {
+        array_free(asset.parents);
+        asset.parents = type_of(asset.parents).{};
+    }
+
     if e.kind != .NONE return "", e;
 
     // A typed copy keeps ownership and optional-field presence independent of the caller.
