@@ -166,9 +166,7 @@ draw_graph :: (sx: float, sy: float, requested_width: float, requested_height: f
         best_distance: float = 1.0e30;
 
         hovered_graph_sample = -1;
-        prior_zone_under_cursor := zone_under_cursor;
-
-        zone_under_cursor = null;
+        hovered: *Zone;
         mouse_sample: s64 = -1;
 
         if profile_mouse_valid && mouse_x >= sx && mouse_x <= sx + width && mouse_y >= sy && mouse_y <= sy + height {
@@ -190,7 +188,7 @@ draw_graph :: (sx: float, sy: float, requested_width: float, requested_height: f
             zone := node.zone;
             color := ifx config.graph_colors.count > 0 then config.graph_colors[n % config.graph_colors.count] else config.zone_text_color_cold;
 
-            if zone == prior_zone_under_cursor color = config.selected_graph_color;
+            if zone == zone_under_cursor color = config.selected_graph_color;
 
             previous: Vector2;
 
@@ -206,7 +204,7 @@ draw_graph :: (sx: float, sy: float, requested_width: float, requested_height: f
                     distance := Graph_Math.abs(point.y - cast(float) profile_mouse_y);
                     if distance < best_distance {
                         best_distance = distance;
-                        zone_under_cursor = zone;
+                        hovered = zone;
                     }
                 }
 
@@ -238,10 +236,12 @@ draw_graph :: (sx: float, sy: float, requested_width: float, requested_height: f
             config.draw_line(mouse_a, mouse_a, mouse_b, mouse_b, config.graph_time_cursor_color);
         }
 
-        if zone_under_cursor {
-            name_width := config.text_width(zone_under_cursor.name);
+        // The zone under the cursor changes only when the mouse is on the graph, so the call graph stays open otherwise.
+        if hovered {
+            zone_under_cursor = hovered;
+            name_width := config.text_width(hovered.name);
             config.draw_rectangle(sx, sy, sx + name_width, sy + cast(float) config.font_character_height, config.graph_zone_under_cursor_background_color);
-            config.draw_text(sx, sy, zone_under_cursor.name, config.graph_zone_under_cursor_text_color);
+            config.draw_text(sx, sy, hovered.name, config.graph_zone_under_cursor_text_color);
         }
     } else config.draw_text(sx, sy, "Iprof history disabled", config.title_text_color);
 }
