@@ -1,4 +1,5 @@
 // test: only(.LINUX,.MACOS)
+// test: skip_on(mode = .INTERP, reason = "the interpreter reports its own stack overflow")
 // Ours: a stack overflow on the thread that installed the crash handler still reaches it.
 #import "Basic";
 D :: #import "Debug"(USE_GRAPHICS = false);
