@@ -188,3 +188,14 @@ accessors_without_data :: () {
     check_document("{\"asset\":{\"version\":\"2.0\"},\"meshes\":[{\"primitives\":[{\"attributes\":{\"POSITION\":0,\"JOINTS_0\":1,\"WEIGHTS_0\":2,\"JOINTS_1\":1}}]}],\"accessors\":[{\"componentType\":5126,\"count\":3,\"type\":\"VEC3\",\"min\":[0,0,0],\"max\":[1,1,1]},{\"componentType\":5121,\"count\":3,\"type\":\"VEC4\"},{\"componentType\":5126,\"count\":3,\"type\":\"VEC4\"}]}", false);
     check_document("{\"asset\":{\"version\":\"2.0\"},\"meshes\":[{\"primitives\":[{\"attributes\":{\"NORMAL\":0}}]}],\"accessors\":[{\"componentType\":5126,\"count\":3,\"type\":\"VEC2\"}]}", false);
 } @test
+
+// A later 2.x file still loads unless its `minVersion` asks for more than 2.0.
+later_minor_versions :: () {
+    check_document("{\"asset\":{\"version\":\"2.1\"}}", true);
+    check_document("{\"asset\":{\"version\":\"2.10\",\"minVersion\":\"2.0\"}}", true);
+    check_document("{\"asset\":{\"version\":\"2.1\",\"minVersion\":\"2.1\"}}", false);
+    check_document("{\"asset\":{\"version\":\"3.0\"}}", false);
+    check_document("{\"asset\":{\"version\":\"2\"}}", false);
+    check_document("{\"asset\":{\"version\":\"2.\"}}", false);
+    check_document("{\"asset\":{\"version\":\"2.x\"}}", false);
+} @test
