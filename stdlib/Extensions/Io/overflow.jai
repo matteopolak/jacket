@@ -5,8 +5,9 @@
 // handler was installed before.
 //
 // The handler must not run on the overflowing stack, so each scheduler thread gets an alternate
-// signal stack. Its first word is the thread's Scheduler, which is how the handler, knowing
-// nothing else, finds the running fiber and its guard. Windows runs a vectored exception handler
+// signal stack. It starts with an `Alternate_Header` naming the thread's Scheduler, which is how the
+// handler, knowing nothing else, finds the running fiber and its guard. A thread with no scheduler
+// has no such stack (or another library's), so the header carries a mark. Windows runs a vectored exception handler
 // on the overflowing stack itself, which stacks.jai leaves room for; the handler finds the
 // Scheduler in a thread-local slot.
 
@@ -123,6 +124,13 @@
     else set_alternate_stack :: POSIX_Signals.sigaltstack;
 
     ALT_STACK_BYTES :: 64 * 1024;
+    // "JAIFIBER": the alternate signal stack is one of this module's.
+    ALT_MARK :: 0x4A41_4946_4942_4552;
+
+    Alternate_Header :: struct {
+        mark: u64;
+        scheduler: *Scheduler;
+    }
 
     SIGNAL_SEGV :: 11;
 
@@ -154,7 +162,8 @@
         }
 
         scheduler.alt_memory = alloc(ALT_STACK_BYTES);
-        (cast(**Scheduler) scheduler.alt_memory).* = scheduler;
+        header := cast(*Alternate_Header) scheduler.alt_memory;
+        header.* = .{ ALT_MARK, scheduler };
 
         stack: POSIX_Signals.stack_t;
         stack.ss_sp = scheduler.alt_memory;
@@ -165,6 +174,7 @@
     // Restores the thread's previous alternate signal stack and frees this one.
     unguard_overflow :: (scheduler: *Scheduler) {
         set_alternate_stack(*scheduler.alt_previous, null);
+        (cast(*Alternate_Header) scheduler.alt_memory).mark = 0;
         free(scheduler.alt_memory);
         scheduler.alt_memory = null;
     }
@@ -183,7 +193,11 @@
 
         set_alternate_stack(null, *alternate);
 
-        scheduler := (cast(**Scheduler) alternate.ss_sp).*;
+        header := cast(*Alternate_Header) alternate.ss_sp;
+        scheduler: *Scheduler;
+
+        if header && header.mark == ALT_MARK scheduler = header.scheduler;
+
         if scheduler && scheduler.current {
             fiber := scheduler.current;
             address := fault_address(info);
