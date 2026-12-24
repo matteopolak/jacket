@@ -17,6 +17,10 @@
 // How much of an unsent frame queue a sender tolerates before it waits for the writer.
 H2_QUEUE_LIMIT :: 256 * 1024;
 
+// Answers to the peer's own frames (PING and SETTINGS acknowledgements, refusals) that may wait for
+// the writer. A peer that keeps asking and reads nothing is told to calm down.
+H2_QUEUED_REPLIES :: 1024;
+
 // Unacknowledged connection-level bytes that are returned to the peer in one WINDOW_UPDATE.
 H2_UPDATE_BATCH :: 16 * 1024;
 
@@ -83,6 +87,7 @@ H2_Conn :: struct {
     last_peer_stream: u32; // the highest stream id the peer opened
     next_stream: u32 = 1; // the id of the next stream we open (client)
     open_remote: int; // streams the peer opened and that are not closed
+    queued_replies: int; // see H2_QUEUED_REPLIES
     open_local: int; // streams we opened and that are not closed
     admission_changed: *Io.Condition; // client pool capacity; null on servers
 
@@ -261,6 +266,7 @@ h2_writer :: (conn: *H2_Conn) {
 
         conn.out = conn.spare;
         conn.out.count = 0;
+        conn.queued_replies = 0;
         conn.spare = batch;
 
         error: Io.Io_Error;
@@ -480,6 +486,8 @@ h2_refuse_stream :: (conn: *H2_Conn, id: u32, code: H2_Error) {
 
     h2_put_rst_stream(*conn.out, id, code);
 
+    conn.queued_replies += 1;
+
     Io.notify_one(*conn.wake_writer);
 }
 
@@ -617,6 +625,8 @@ h2_read_loop :: (conn: *H2_Conn) {
         }
 
         code := h2_dispatch(conn, header, payload);
+
+        if code == .NO_ERROR && conn.queued_replies > H2_QUEUED_REPLIES code = .ENHANCE_YOUR_CALM;
 
         if code != .NO_ERROR {
             h2_terminate(conn, code);
@@ -895,6 +905,8 @@ h2_on_settings :: (conn: *H2_Conn, header: H2_Frame_Header, payload: [] u8) -> H
 
     h2_put_settings_ack(*conn.out);
 
+    conn.queued_replies += 1;
+
     Io.notify_one(*conn.wake_writer);
 
     // Windows may have opened, and a new frame size may let a waiting sender continue.
@@ -909,6 +921,8 @@ h2_on_ping :: (conn: *H2_Conn, header: H2_Frame_Header, payload: [] u8) -> H2_Er
 
     if (header.flags & H2_ACK) == 0 && !conn.dead {
         h2_put_ping(*conn.out, payload, true);
+
+        conn.queued_replies += 1;
 
         Io.notify_one(*conn.wake_writer);
     }

@@ -78,6 +78,10 @@ bad_header :: () -> Response {
     return with_header(text("x"), "x-echo", "a\r\nset-cookie: evil=1");
 }
 
+bad_header :: () -> Response {
+    return with_header(text("x"), "x-echo", "a\r\nset-cookie: evil=1");
+}
+
 sized_head :: () -> Response {
     return with_header(status_only(200), "Content-Length", "1234");
 }
@@ -1101,6 +1105,53 @@ response_injection :: (base: string, server: *Server) {
     check(header_of(result, "x-echo") == "", "is not sent: '%'", header_of(result, "x-echo"));
 }
 
+// A handler's header value may not end its line: the answer is HTTP/1.1's 500.
+response_injection :: (base: string, server: *Server) {
+    peer := connect_peer(server);
+
+    defer disconnect(peer);
+
+    handshake(peer);
+
+    result := fetch(peer, "GET", "/bad-header");
+
+    check(result.status == 500, "a header with CR LF: %", result.status);
+    check(header_of(result, "x-echo") == "", "is not sent: '%'", header_of(result, "x-echo"));
+}
+
+// Frames that must be answered cannot pile up without bound while the peer reads nothing.
+ping_flood :: (base: string, server: *Server) {
+    peer := connect_peer(server);
+
+    defer disconnect(peer);
+
+    handshake(peer);
+
+    pings: [..] u8;
+
+    defer array_reset(*pings);
+
+    for 1..1000 h2_put_ping(*pings, u8.[1, 2, 3, 4, 5, 6, 7, 8], false);
+
+    refused := false;
+
+    for 1..2000 {
+        error: Io.Io_Error;
+
+        Io.with_deadline(5000, #code {
+            _, error = Io.write(Tls.writer_of(peer.tls), pings);
+        });
+
+        if error != .NONE {
+            refused = true;
+
+            break;
+        }
+    }
+
+    check(refused, "the server gives up on a peer that floods it and reads nothing");
+}
+
 main :: () {
     if !supported() return;
 
@@ -1113,6 +1164,7 @@ main :: () {
     get(*app, "/big", big);
     get(*app, "/streamed", streamed);
     get(*app, "/missing", missing);
+    get(*app, "/bad-header", bad_header);
     get(*app, "/bad-header", bad_header);
     get(*app, "/sized", ping);
     head(*app, "/sized", sized_head);
@@ -1140,6 +1192,8 @@ main :: () {
     run_server(*app, negotiation);
     run_server(*app, bad_preface);
     run_server(*app, response_injection);
+    run_server(*app, response_injection);
+    run_server(*app, ping_flood);
     run_server(*app, shutdown);
 
     get(*small_app, "/sleepy", sleepy);
