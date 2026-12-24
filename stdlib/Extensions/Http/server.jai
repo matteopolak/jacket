@@ -167,6 +167,8 @@ Connection :: struct {
     previous: *Connection;
     server: *Server;
     stream: Link;
+    socket: Io.Tcp_Stream; // the socket under `stream`, when `over_tcp`
+    over_tcp: bool;
     fiber: Io.Fiber_Handle;
     secure: bool; // the TLS handshake is still to be done (`config.tls`)
     idle: bool; // waiting for the first byte of a request: safe to cut off
@@ -453,18 +455,24 @@ accept_loop :: (server: *Server) {
             continue;
         }
 
-        adopt(server, tcp_link(stream), server.tls != null);
+        adopt(server, tcp_link(stream), server.tls != null, *stream);
     }
 }
 
 // Serves `stream` on a new fiber of the running scheduler. With `secure` the fiber first does the
 // TLS handshake (`config.tls`) on it.
-adopt :: (server: *Server, stream: Link, secure := false) {
+adopt :: (server: *Server, stream: Link, secure := false, socket: *Io.Tcp_Stream = null) {
     connection := New(Connection);
 
     connection.server = server;
     connection.stream = stream;
     connection.secure = secure;
+
+    if socket {
+        connection.socket = socket.*;
+        connection.over_tcp = true;
+    }
+
     connection.next = server.connections;
 
     if server.connections server.connections.previous = connection;
@@ -669,7 +677,15 @@ serve_connection :: (connection: *Connection) { // jailint: allow(cognitive_comp
         }
     }
 
-    defer close(stream);
+    // Set once the connection's last response is written.
+    answered_last := false;
+
+    defer {
+        // A TLS stream cannot yet end its sending side alone.
+        if answered_last && connection.over_tcp && !connection.secure linger(connection.socket, stream);
+
+        close(stream);
+    }
 
     peer := stream.peer;
     write_error: Io.Io_Error;
@@ -751,6 +767,7 @@ serve_connection :: (connection: *Connection) { // jailint: allow(cognitive_comp
 
                         if timeout <= 0 {
                             send_failure(server, stream, *out, http_error(408, "the request head was not received in time"));
+                            answered_last = true;
 
                             return;
                         }
@@ -825,6 +842,7 @@ serve_connection :: (connection: *Connection) { // jailint: allow(cognitive_comp
 
                 if error == .TIMED_OUT && !idle {
                     send_failure(server, stream, *out, http_error(408, "the request head was not received in time"));
+                    answered_last = true;
 
                     return;
                 }
@@ -853,6 +871,7 @@ serve_connection :: (connection: *Connection) { // jailint: allow(cognitive_comp
 
         if event.kind == .ERROR {
             send_failure(server, stream, *out, parse_failure(parser));
+            answered_last = true;
 
             return;
         }
@@ -972,6 +991,8 @@ serve_connection :: (connection: *Connection) { // jailint: allow(cognitive_comp
                 _, write_error = Io.write(stream.writer, out);
             });
 
+            answered_last = write_error == .NONE;
+
             return;
         }
 
@@ -980,6 +1001,29 @@ serve_connection :: (connection: *Connection) { // jailint: allow(cognitive_comp
 }
 
 LARGE_BODY :: 64 * 1024;
+
+// How long, and for how many bytes, a connection being closed goes on reading what its client sends.
+LINGER_MS :: 5000;
+LINGER_BYTES :: 1024 * 1024;
+
+// Ends the sending side, then reads and drops what the client still sends until it closes. Closing
+// with bytes unread resets the connection, which can lose the response (RFC 9112 9.6).
+linger :: no_inline (socket: Io.Tcp_Stream, stream: Link) {
+    if Io.shutdown_write(socket) != .NONE return;
+
+    buffer: [4096] u8;
+    left := LINGER_BYTES;
+
+    Io.with_deadline(LINGER_MS, #code {
+        while left > 0 {
+            count, error := Io.read(stream.reader, buffer);
+
+            if error != .NONE || count == 0 break;
+
+            left -= count;
+        }
+    });
+}
 
 // A connection whose last two requests began less than this many milliseconds apart keeps its read
 // buffer while it waits for the next one, for at most this long. Waiting without a buffer costs a
