@@ -53,6 +53,37 @@ Everything that waits has to run on a fiber inside `io_run`. A wait blocks only 
 
 Each fiber's stack has a guard region, and overflowing it ends the program with `fatal: fiber stack overflow` (exit code 139), reported on POSIX by a signal handler on an alternate stack. Windows delivers the exception on the overflowing stack, so the guard holds 128 KiB of ordinary memory for the dispatcher below a `PAGE_GUARD` page and a vectored handler (`overflow.jai`) reports it; without that room the process ends with a bare `0xC0000005`.
 
+A `Wait_Group` counts fibers so that one can wait for the rest. `add` the count before spawning them, each calls `done` as it finishes, and `wait` blocks until the count is back to zero:
+
+```jai
+#import "Basic";
+Io :: #import "Extensions/Io";
+
+finished: Io.Wait_Group;
+total: int;
+
+main :: () {
+    Io.io_run(() {
+        numbers := int.[1, 2, 3];
+        Io.add(*finished, numbers.count);
+        for *numbers Io.spawn(work, it);
+
+        Io.wait(*finished);
+        print("total %\n", total);
+    });
+}
+
+work :: (number: *int) {
+    Io.sleep(number.*);
+    total += number.*;
+    Io.done(*finished);
+}
+```
+
+```text
+total 6
+```
+
 ## Readers, writers and deadlines
 
 `Reader` and `Writer` are small vtables, so sources can be added, a TLS stream being one, and `reader_of` and `writer_of` wrap `*Io_File`, `Tcp_Stream` and `*Pipe_Stream`. They offer `read` (0 is the end), `read_full`, `write` (all of it), `write_some`, `close`, `wait_readable` (returns when a read wouldn't wait, which the HTTP server uses to keep idle connections without buffers), `read_all`, `read_file`, `write_file` and `read_json`. A reader and writer over one TCP stream share the connection, so close only one.
