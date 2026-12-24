@@ -37,6 +37,9 @@ struct Frame {
 }
 
 /// What a `variablesReference` given to the editor stands for.
+/// The most members or elements one request lists.
+const MOST_CHILDREN: u64 = 10_000;
+
 /// What a list of `lldb-dap`'s holds, which says where the types of its entries come from.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Scope {
@@ -473,20 +476,29 @@ impl<L: Lldb> Session<L> {
             Handle::Place(place) => {
                 let start = arguments["start"].as_u64().unwrap_or(0);
                 // No count, or zero, asks for all of them.
-                let count = arguments["count"]
-                    .as_u64()
-                    .filter(|&count| count > 0)
-                    .unwrap_or(u64::MAX);
-                let children = {
+                let asked = arguments["count"].as_u64().filter(|&count| count > 0);
+                // A huge array, or a view whose count is garbage, is not listed whole.
+                let count = asked.unwrap_or(u64::MAX).min(MOST_CHILDREN);
+                let (children, total) = {
                     let process = Process(&self.lldb);
+                    let types = self.program_types(&process);
 
-                    inspect::children(&self.program_types(&process), &process, place, start, count)
+                    (
+                        inspect::children(&types, &process, place, start, count),
+                        inspect::child_count(&types, &process, place).0,
+                    )
                 };
-
-                children
+                let mut shown: Vec<Value> = children
                     .into_iter()
                     .map(|child| self.shown(&child.name, child.place))
-                    .collect()
+                    .collect();
+                let left = total.saturating_sub(start.saturating_add(count));
+
+                if left > 0 && asked.is_none_or(|asked| asked > count) {
+                    shown.push(json!({"name": "...", "value": format!("{left} more"), "variablesReference": 0}));
+                }
+
+                shown
             }
         };
 

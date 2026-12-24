@@ -526,6 +526,45 @@ fn an_argument_that_is_not_utf_8_is_refused() {
     );
 }
 
+/// A view that says it has far more elements than memory could hold.
+const GARBAGE_VIEW: &str = r#"#import "Basic";
+
+main :: () {
+    bytes: [] u8;
+    byte: u8;
+    bytes.data = *byte;
+    bytes.count = 1_000_000_000_000;
+    print("%\n", bytes.count);
+}
+"#;
+
+#[test]
+fn a_view_with_a_huge_count_is_listed_in_part() {
+    let temp = project("jacket-debug-huge", GARBAGE_VIEW);
+    let mut debugger = Debugger::start(&temp);
+
+    debugger.launch(json!([{"line": 8}]));
+
+    let (thread, _) = debugger.stopped();
+    let (frame, ..) = debugger.frame(&thread);
+    let view = debugger
+        .client
+        .ok("evaluate", json!({"expression": "bytes", "frameId": frame}));
+    let listed = debugger.client.ok(
+        "variables",
+        json!({"variablesReference": view["variablesReference"]}),
+    );
+    let listed = listed["variables"].as_array().expect("variables");
+
+    assert!(listed.len() <= 10_001, "{}", listed.len());
+    assert!(
+        listed.last().is_some_and(|last| last["name"] == "..."),
+        "{:?}",
+        listed.last()
+    );
+    debugger.disconnect();
+}
+
 #[test]
 fn a_variable_not_reached_yet_is_not_shown() {
     let temp = project("jacket-debug-unreached", PROGRAM);
