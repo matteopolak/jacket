@@ -69,11 +69,9 @@ fn direct_builds_on_linux_have_no_text_relocations() {
 
 #[cfg(target_os = "linux")]
 fn no_text_relocations(backend: &str) {
-    let Ok(readelf) = Command::new("readelf").arg("--version").output() else {
+    if test_support::toolchain::require("readelf").is_none() {
         return;
-    };
-
-    assert!(readelf.status.success());
+    }
 
     let dir = TempDir::new(&format!("native-textrel-{backend}"));
     let program = dir.join("textrel.jai");
