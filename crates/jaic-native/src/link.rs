@@ -328,8 +328,7 @@ pub fn link(request: &LinkRequest) -> Result<(), String> {
         }
 
         if sanitize.coverage {
-            let source =
-                std::env::temp_dir().join(format!("jaic-coverage-{}.c", std::process::id()));
+            let source = temporary_file("c");
 
             std::fs::write(&source, COVERAGE_RUNTIME)
                 .map_err(|e| format!("could not write `{}`: {e}", source.display()))?;
@@ -367,7 +366,7 @@ pub fn link(request: &LinkRequest) -> Result<(), String> {
 
         // The debugger visualizers go into the PDB, where Visual Studio, WinDbg and cdb load them
         // (docs/targets/debugger-visualizers.md).
-        let file = natvis_file();
+        let file = temporary_file("natvis");
 
         std::fs::write(&file, NATVIS)
             .map_err(|e| format!("could not write `{}`: {e}", file.display()))?;
@@ -619,12 +618,20 @@ fn stage_import_dlls(args: &[LinkArg], output: &Path) -> Result<(), String> {
 /// The natvis file every PDB carries (`editors/debugger/jai.natvis`).
 const NATVIS: &str = include_str!("../../../editors/debugger/jai.natvis");
 
-/// A temporary path for the natvis file of one link: links can run at once in one process.
-fn natvis_file() -> PathBuf {
+/// A temporary path for a file of one link: links can run at once in one process.
+fn temporary_file(extension: &str) -> PathBuf {
     static NEXT: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
     let n = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
 
-    std::env::temp_dir().join(format!("jaic-{}-{n}.natvis", std::process::id()))
+    std::env::temp_dir().join(format!("jaic-{}-{n}.{extension}", std::process::id()))
+}
+
+#[cfg(test)]
+mod temporary_files {
+    #[test]
+    fn each_link_of_a_process_has_its_own() {
+        assert_ne!(super::temporary_file("c"), super::temporary_file("c"));
+    }
 }
 
 /// The C runtime a `-coverage` build links (`runtime/coverage.c`).
