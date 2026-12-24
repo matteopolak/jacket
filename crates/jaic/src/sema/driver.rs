@@ -26,6 +26,9 @@ pub enum ProgramSource {
     /// metaprogram). Unlike [`ProgramSource::String`] it may import the standard library's `internal/`
     /// modules.
     Generated(String),
+    /// The `+Plugin` metaprogram: generated like [`ProgramSource::Generated`], under a name of
+    /// its own, so an error in it says where its imports and calls came from.
+    Plugins(String),
     /// Source text added to a module of the workspace (`add_build_string` with a message).
     ModuleString(String, u32),
     /// Source added using a FILE message as the lexical scope selector.
@@ -33,6 +36,9 @@ pub enum ProgramSource {
     /// Source added to the running compiler using one of its Code values.
     CodeString(String, value::CodeId),
 }
+
+/// What diagnostics call the source of [`ProgramSource::Plugins`].
+pub(super) const PLUGINS_LABEL: &str = "+Plugin metaprogram";
 
 /// How many functions, globals and foreign symbols the program had at one point.
 #[derive(Clone, Copy, Debug)]
@@ -254,10 +260,16 @@ impl Compiler {
 
         match source {
             ProgramSource::File(path) => self.load_file(path, m, Span::NONE),
-            ProgramSource::String(text) | ProgramSource::Generated(text) => {
-                let label = format!("added string {}", self.src.added);
+            ProgramSource::String(text)
+            | ProgramSource::Generated(text)
+            | ProgramSource::Plugins(text) => {
+                let label = if matches!(source, ProgramSource::Plugins(_)) {
+                    PLUGINS_LABEL.to_string()
+                } else {
+                    format!("added string {}", self.src.added)
+                };
                 let scope = self.ns.modules[m.0 as usize].scope;
-                let generated = matches!(source, ProgramSource::Generated(_));
+                let generated = !matches!(source, ProgramSource::String(_));
 
                 self.load_string_from(&label, text, scope, generated)
             }

@@ -1273,6 +1273,8 @@ impl Compiler {
         let (line, col) = file.line_col(span.start);
         let path = file.path.to_string();
         let _ = f;
+
+        self.note_located(span);
         let value = self.build_location_value(ty, &path, line as i64, col as i64, span)?;
 
         Ok(Operand::Const {

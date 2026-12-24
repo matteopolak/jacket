@@ -551,23 +551,28 @@ connect_unix :: (path: string) -> Tcp_Stream, Io_Error {
 
         if length == 0 return stream, .INVALID;
 
-        fd := sys_socket(AF_UNIX, sockets_nonblocking());
+        fiber := current_fiber();
+
+        fiber.platform_code = 0;
+        if fiber.canceled return stream, .CANCELED;
+        if fiber.deadline != 0 && now_nanoseconds() >= fiber.deadline return stream, .TIMED_OUT;
+
+        fd := sys_socket(AF_UNIX, true);
         if fd < 0 return stream, error_from_result(fd);
 
         handle := handle_of(fd, .SOCKET);
 
-        op := begin_op(.CONNECT, handle);
-        op.address = storage;
-        op.address_length = length;
+        // A Unix connect is over at once, so it needs no engine. Made to wait, a full backlog would hang: no readiness
+        // event says there is room. Linux answers `E_AGAIN` where other systems refuse.
+        result := sys_connect(fd, *storage, length);
 
-        error := await_op(op);
+        if result >= 0 && !sockets_nonblocking() result = sys_set_blocking(fd);
 
-        end_op(op);
-
-        if error != .NONE {
+        if result < 0 {
             discard_handle(handle);
+            fiber.platform_code = cast(s32) -result;
 
-            return stream, error;
+            return stream, ifx result == -E_AGAIN then Io_Error.CONNECTION_REFUSED else error_from_code(-result);
         }
 
         stream.handle = handle;
@@ -1465,8 +1470,18 @@ close_without_waiting :: (handle: Handle) -> Io_Error {
     scheduler := context.io_scheduler;
     engine := scheduler.engine;
 
-    if engine.backend == .EPOLL || engine.backend == .KQUEUE poll_close(scheduler, engine, handle.fd);
-    else if engine.backend == .IO_URING && handle.kind == .SOCKET uring_listener_abandoned(scheduler, engine, handle.fd);
+    // What is queued on the number must be over, or bound to its file, before another file can take it.
+    if engine.backend == .IO_URING uring_close_now(scheduler, engine, handle);
+
+    #if OS == .WINDOWS {
+        if engine.backend != .EPOLL && handle.kind == .FILE && engine.iocp ring_wait_idle(scheduler, engine);
+    }
+
+    if engine.backend == .EPOLL || engine.backend == .KQUEUE {
+        poll_close(scheduler, engine, handle.fd);
+
+        if handle.kind == .FILE && pool_close(handle.fd) return .NONE;
+    }
 
     sys_close_handle(handle);
 

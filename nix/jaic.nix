@@ -6,6 +6,7 @@
   stdenv,
   callPackage,
   fetchurl,
+  linkFarm,
   makeWrapper,
   python3,
   cmake,
@@ -44,7 +45,7 @@ let
   sharedLibrary = stdenv.hostPlatform.extensions.sharedLibrary;
   # What the build reads as an LLVM install, and on macOS what the installed wrappers name.
   sdk = callPackage ./libclang.nix { };
-  recipes = import ./recipe-sources.nix { inherit lib fetchurl; };
+  recipes = import ./recipe-sources.nix { inherit lib fetchurl linkFarm; };
   # What raylib and SDL3 are built against on Linux; both load the libraries of the running
   # system at run time.
   windowLibraries = lib.optionals stdenv.hostPlatform.isLinux [
@@ -153,9 +154,20 @@ stdenv.mkDerivation {
     ''}
     ${lib.concatMapStrings (source: ''
       tree=$XDG_CACHE_HOME/jacket/recipes/sources/${source.name}/${source.version}/${source.sha256}
-      mkdir -p "$(dirname "$tree")" $TMPDIR/unpack/${source.name}
-      tar -xf ${source.archive} -C $TMPDIR/unpack/${source.name}
-      mv $TMPDIR/unpack/${source.name}/${source.root} "$tree"
+      mkdir -p "$(dirname "$tree")"
+      ${
+        if source ? folder then
+          ''
+            cp -rL ${source.folder} "$tree"
+            chmod -R u+w "$tree"
+          ''
+        else
+          ''
+            mkdir -p $TMPDIR/unpack/${source.name}
+            tar -xf ${source.archive} -C $TMPDIR/unpack/${source.name}
+            mv $TMPDIR/unpack/${source.name}/${source.root} "$tree"
+          ''
+      }
     '') recipes.sources}
     # The build script links against the developer copy of libclang it puts into the source
     # tree's stdlib/.

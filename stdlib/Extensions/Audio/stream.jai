@@ -24,6 +24,8 @@ Reader :: struct {
     } else {
         vorbis: *V.stb_vorbis;
     }
+    // The bytes the Vorbis decoder reads, mapped from the file.
+    #if OS == .WINDOWS content: Map_File_Info;
     channels: s32;
     rate: s32;
     frames: s64;
@@ -70,11 +72,24 @@ open :: (r: *Reader, path: string) -> bool {
             return false;
         } else {
             error: s32;
-            c_path := to_c_string(path);
 
-            defer free(c_path);
-            r.vorbis = V.stb_vorbis_open_filename(c_path, *error, null);
-            if !r.vorbis return false;
+            #if OS == .WINDOWS {
+                // The decoder opens a name with the C library, which reads it in the system's code page and stops at
+                // 260 characters. `File` takes any path, so the decoder reads the file's bytes.
+                mapped: bool;
+                r.content, mapped = map_entire_file_start(path);
+                if mapped && r.content.data.count <= 0x7fffffff r.vorbis = V.stb_vorbis_open_memory(r.content.data.data, cast(s32) r.content.data.count, *error, null);
+            } else {
+                c_path := to_c_string(path);
+
+                defer free(c_path);
+                r.vorbis = V.stb_vorbis_open_filename(c_path, *error, null);
+            }
+
+            if !r.vorbis {
+                close(r);
+                return false;
+            }
 
             info := V.stb_vorbis_get_info(r.vorbis);
 
@@ -174,6 +189,8 @@ close :: (r: *Reader) {
     #if OS != .WASM {
         if r.vorbis V.stb_vorbis_close(r.vorbis);
     }
+
+    #if OS == .WINDOWS map_entire_file_end(*r.content);
 
     if r.opened file_close(*r.file);
 

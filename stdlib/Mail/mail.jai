@@ -24,8 +24,9 @@ Mail_Server :: struct {
 
 // One email for `mail_send`.
 //
-// `from` and each address in `to`, `cc` and `bcc` are the envelope addresses, usually written in angle brackets such as
-// `<me@example.com>`. At least one recipient across the three lists is needed, and `bcc` recipients get the message without
+// `from` and each entry of `to`, `cc` and `bcc` is one address, bare or in angle brackets, with a name before them if you
+// like: `me@example.com`, `<me@example.com>` or `Me <me@example.com>`. The address alone goes into the envelope and the
+// whole entry into the header, a name outside ASCII as RFC 2047 encoded words. An entry with anything else after the address is refused. At least one recipient across the three lists is needed, and `bcc` recipients get the message without
 // being named in its headers. `body` is sent as UTF-8 text, or as HTML when `html` is set. Each entry of `attachments`
 // is the path of a file that is read when the message is sent and added as a base64 attachment. Headers (`from`,
 // `reply_to`, `subject`, the recipients) and attachment paths may not contain NUL, CR or LF. A `subject` outside ASCII is
@@ -82,6 +83,9 @@ mail_send :: (smtp: Mail_Server, msg: Mail_Message) -> bool {
     if smtp.port < 0 || smtp.port > 65535 || msg.body.count < 0 || msg.to.count + msg.cc.count + msg.bcc.count == 0
         return failure("invalid Mail port, body or recipient list\n");
 
+    sender, sender_ok := envelope_address(msg.from);
+    if !sender_ok return failure("Mail address of the sender is not one address\n");
+
     R.one_time_init(*global_guard, #code {
         global_status = Curl_Api.curl_global_init(cast(Native_Long) Curl_Api.CURL_GLOBAL_DEFAULT);
     });
@@ -124,7 +128,7 @@ mail_send :: (smtp: Mail_Server, msg: Mail_Message) -> bool {
         if !check(Curl_Api.curl_easy_setopt(easy, .PASSWORD, temp_c_string(smtp.password))) return false;
     }
 
-    if !check(Curl_Api.curl_easy_setopt(easy, .MAIL_FROM, temp_c_string(msg.from))) return false;
+    if !check(Curl_Api.curl_easy_setopt(easy, .MAIL_FROM, temp_c_string(sender))) return false;
     if !add_recipients(*recipients, msg.to) || !add_recipients(*recipients, msg.cc) || !add_recipients(*recipients, msg.bcc) return false;
     if !check(Curl_Api.curl_easy_setopt(easy, .MAIL_RCPT, recipients)) return false;
     if !add_date(*headers) return false;
@@ -204,10 +208,96 @@ append_list :: (list: **Curl_Api.curl_slist, value: string) -> bool {
     return true;
 }
 
+// The address `value` names for the envelope, in angle brackets and temporary storage: what stands inside the brackets
+// that end it, or all of it when it has none. Fails unless that is one address, since anything after it would reach the
+// server as a parameter of `MAIL FROM` or `RCPT TO`. `<>`, the sender of a bounce, is an address with nothing in it.
+envelope_address :: (value: string) -> address: string, ok: bool, name: string {
+    quoted := false;
+    opening := -1;
+    closing := -1;
+    i := 0;
+
+    while i < value.count {
+        byte := value[i];
+
+        if quoted {
+            if byte == #char "\\" i += 1;
+            else if byte == #char "\"" quoted = false;
+        } else if byte == #char "\"" {
+            quoted = true;
+        } else if byte == #char "<" {
+            if opening >= 0 return "", false;
+            opening = i;
+        } else if byte == #char ">" {
+            if closing >= 0 return "", false;
+            closing = i;
+        }
+
+        i += 1;
+    }
+
+    if quoted return "", false;
+
+    address := value;
+    name: string;
+
+    if opening >= 0 || closing >= 0 {
+        if opening < 0 || closing != value.count - 1 return "", false;
+
+        address = .{ closing - opening - 1, value.data + opening + 1 };
+        name = .{ opening, value.data };
+        while name && (name[0] == #char " " || name[0] == #char "\t") name = advance(name);
+        while name && (name[name.count - 1] == #char " " || name[name.count - 1] == #char "\t") name.count -= 1;
+    } else if !address {
+        return "", false;
+    }
+
+    // Spaces may only stand inside a quoted local part.
+    quoted = false;
+    i = 0;
+
+    while i < address.count {
+        byte := address[i];
+
+        if byte == #char "\"" quoted = !quoted;
+        else if quoted && byte == #char "\\" i += 1;
+        else if !quoted && (byte <= 32 || byte == 127) return "", false;
+
+        i += 1;
+    }
+
+    return tprint("<%>", address), true, name;
+}
+
+// `value`, a sender or recipient `envelope_address` accepted, as a header names it: a name outside ASCII becomes
+// encoded words with the address on the next line. In temporary storage when it differs.
+header_address :: (value: string) -> string {
+    address, _, name := envelope_address(value);
+    if is_ascii(name) return value;
+
+    // Quotes and their escapes belong to the header's syntax, not to the name: encoded words stand without them.
+    if name.count > 1 && name[0] == #char "\"" && name[name.count - 1] == #char "\"" {
+        plain: [..] u8;
+        plain.allocator = temp;
+
+        for i: 1..name.count - 2 {
+            if name[i] == #char "\\" && i < name.count - 2 continue;
+            array_add(*plain, name[i]);
+        }
+
+        name = cast(string) plain;
+    }
+
+    return tprint("%\r\n %", encoded_words(name), address);
+}
+
 add_recipients :: (list: **Curl_Api.curl_slist, values: [] string) -> bool {
     for value: values {
         if !header_value(value) return failure("Mail recipient contains an unsupported byte\n");
-        if !append_list(list, value) return false;
+
+        address, ok := envelope_address(value);
+        if !ok || address == "<>" return failure("Mail address of a recipient is not one address\n");
+        if !append_list(list, address) return false;
     }
 
     return true;
@@ -224,14 +314,15 @@ add_date :: (list: **Curl_Api.curl_slist) -> bool {
     return append_list(list, tprint("Date: %, % % % %:%:% +0000", DAYS[now.day_of_week_starting_at_0], formatInt(day, minimum_digits = 2), MONTHS[now.month_starting_at_0], now.year, formatInt(now.hour, minimum_digits = 2), formatInt(now.minute, minimum_digits = 2), formatInt(now.second, minimum_digits = 2)));
 }
 
+is_ascii :: (value: string) -> bool {
+    for byte: value if byte >= 0x80 return false;
+    return true;
+}
+
 // `value` as it may stand in a header: itself when it is ASCII, else RFC 2047 encoded words on folded lines.
 // The result is in temporary storage.
 encoded_words :: (value: string) -> string {
-    ascii := true;
-
-    for byte: value if byte >= 0x80 ascii = false;
-
-    if ascii return value;
+    if is_ascii(value) return value;
 
     // 39 bytes make 52 of base64 and a word of 64, which fits a 78 column line after "Subject: ".
     WORD_BYTES :: 39;
@@ -264,11 +355,18 @@ add_header :: (list: **Curl_Api.curl_slist, name: string, values: [] string) -> 
     append(*builder, name);
     append(*builder, ": ");
 
-    // The values were checked by `mail_send`; an encoded subject has folds of its own.
+    // The values were checked by `mail_send`; encoded words have folds of their own.
     for value, index: values {
-        if name != "Subject" && !header_value(value) return failure("Mail header contains an unsupported byte\n");
-        if index > 0 append(*builder, ", ");
-        append(*builder, value);
+        entry := value;
+
+        if name != "Subject" {
+            if !header_value(value) return failure("Mail header contains an unsupported byte\n");
+            entry = header_address(value);
+        }
+
+        if index > 0 append(*builder, ifx entry.data == value.data then ", " else ",\r\n ");
+
+        append(*builder, entry);
     }
 
     if builder.failed return failure("Mail header allocation failed\n");

@@ -107,7 +107,7 @@ pub use marks::{MarkEntity, MarkImport, MarkLocal, MarkSpan, StoredMarks};
 pub use memory::{CacheStats, Lookup, UnitCache, UnitKey, UnitUses};
 pub(in crate::sema) use program_files::FileKeys as ProgramFileKeys;
 pub(in crate::sema) use recheck::{Taken, TakenList, TakenRun};
-pub(in crate::sema) use runs::{ModifySlot, RunSlot};
+pub(in crate::sema) use runs::{Cleared, ModifySlot, RunSlot};
 pub use runs::{RunSnapshot, StoredModify, StoredValue};
 pub(in crate::sema) use slots::BodySlot;
 

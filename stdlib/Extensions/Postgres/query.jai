@@ -722,6 +722,11 @@ begin_request :: (c: *Connection, sql: string) -> Pg_Error {
 
     c.busy = true;
 
+    // An empty request only asks whether the connection is alive.
+    if sql.count c.used = true;
+
+    queue_session_reset(c);
+
     return .{};
 }
 

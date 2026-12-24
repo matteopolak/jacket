@@ -194,14 +194,22 @@ thread_is_done :: (thread: *Thread, milliseconds: s32 = 0) -> bool {
     }
 } @CompletesBorrower(0)
 
-// Cleans up after a thread that has finished. Wait for it first with `thread_is_done(*thread, -1)`; after this the `Thread`
-// can be reused or dropped.
+// Cleans up after a thread that has finished, or one that was never started, whose procedure then never runs. Wait for a
+// started thread first with `thread_is_done(*thread, -1)`; after this the `Thread` can be reused or dropped.
 // Sources: [@electro593/just-an-idea, server/src/modules/Json_Rpc.jai:64], [@arjenwitteveen/jai-midi, platforms/linux.jai:151], [@ivo-balbaert/the_way_to_jai, examples/31/31.1_basic_threads.jai:14]
 thread_deinit :: (thread: *Thread) {
-    // What is reported when the thread is still running or was never started.
+    // What is reported when the thread is still running or was never set up.
     UNFINISHED :: "thread_deinit needs a thread that has finished: wait for it first with thread_is_done(*thread, -1), which blocks until it ends";
 
     state := lookup_thread(thread);
+
+    // The system thread exists from `thread_init` on and waits to be started, so it is let go to end by itself.
+    if state && state.native_created && !state.started {
+        state.dropped = true;
+        thread_start(thread);
+
+        if state.started thread_is_done(thread, -1);
+    }
 
     #if OS == .WINDOWS {
         if !windows_thread_check(state != null && read_done(thread), UNFINISHED) return;
@@ -263,6 +271,8 @@ Thread_State :: struct {
     allocator: Allocator;
     initial_mark: Temporary_Storage_State;
     started: bool;
+    // Released by `thread_deinit` without ever being started: it ends without running its procedure.
+    dropped: bool;
     native_created: bool;
     joined: bool;
     alive_initialized: bool;
@@ -359,7 +369,10 @@ release_thread_state :: (state: *Thread_State) {
                     context.logger("thread name could not be set\n", context.logger_data, Log_Info.{ common_flags = .WARNING });
             }
 
-            result := thread.proc(thread);
+            result: s64;
+
+            if !state.dropped result = thread.proc(thread);
+
             completed := compare_and_swap(*thread.is_done, false, true);
 
             assert(completed, "thread completion was already recorded");

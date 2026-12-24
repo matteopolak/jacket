@@ -326,17 +326,28 @@ impl DataLayout {
     }
 
     /// Store the low `bytes.len()` bytes of `value` in the target's byte order.
+    #[allow(
+        clippy::disallowed_methods,
+        reason = "the byte order is the target's: both are here"
+    )]
     pub fn write_uint(&self, bytes: &mut [u8], value: u64) {
         debug_assert!((1..=8).contains(&bytes.len()));
-        let n = bytes.len();
 
-        for (i, byte) in bytes.iter_mut().enumerate() {
-            let place = match self.endian {
-                Endian::Little => i,
-                Endian::Big => n - 1 - i,
+        // Nearly every value is a whole word, which is one store.
+        if let Ok(word) = <&mut [u8; 8]>::try_from(&mut *bytes) {
+            *word = match self.endian {
+                Endian::Little => value.to_le_bytes(),
+                Endian::Big => value.to_be_bytes(),
             };
 
-            *byte = (value >> (8 * place)) as u8;
+            return;
+        }
+
+        let n = bytes.len();
+
+        match self.endian {
+            Endian::Little => bytes.copy_from_slice(&value.to_le_bytes()[..n]),
+            Endian::Big => bytes.copy_from_slice(&value.to_be_bytes()[8 - n..]),
         }
     }
 

@@ -303,6 +303,11 @@ Body_Frame :: struct {
     out: *[..] u8; // the connection's response buffer (flushed before `100 Continue`)
     collected: *[..] u8; // where `read_all` joins pieces
     config: *Server_Config;
+    write_credit: *s64; // the connection's, for `paced_write`
+
+    // What the client has sent of the body and how long it was waited for, against `min_data_rate`.
+    received: s64;
+    waited: s64;
 
     limit: s64; // -1: none
     length: s64 = -1; // declared, or -1
@@ -497,11 +502,8 @@ flush_responses :: (frame: *Body_Frame) -> Http_Error {
 
     if out.count == 0 return .{};
 
-    write_error: Io.Io_Error;
-
-    Io.with_deadline(within(frame.config.write_timeout), #code {
-        _, write_error = Io.write(frame.link.writer, out.*);
-    });
+    config := frame.config;
+    write_error := paced_write(frame.link.writer, out.*, config.write_timeout, config.min_data_rate, config.data_rate_grace, frame.write_credit);
 
     out.count = 0;
 
@@ -516,8 +518,6 @@ flush_responses :: (frame: *Body_Frame) -> Http_Error {
 
 // Reads from the connection into the read buffer; everything the parser had is used up.
 fill :: no_inline (frame: *Body_Frame) -> Http_Error {
-    config := frame.config;
-
     // The read below overwrites the buffer a `read_all` view points into.
     if frame.hold.count > 0 {
         append_bytes(frame.collected, frame.hold.data, frame.hold.count);
@@ -536,9 +536,14 @@ fill :: no_inline (frame: *Body_Frame) -> Http_Error {
     count: s64;
     error: Io.Io_Error;
 
-    Io.with_deadline(within(config.body_timeout), #code {
+    start := now_ms();
+
+    Io.with_deadline(body_limit(frame), #code {
         count, error = Io.read(frame.link.reader, frame.buffer);
     });
+
+    frame.waited += now_ms() - start;
+    frame.received += count;
 
     if error == .TIMED_OUT return refuse(frame, http_error(408, "the request body was not received in time"));
 
@@ -551,6 +556,15 @@ fill :: no_inline (frame: *Body_Frame) -> Http_Error {
     frame.pending.* = .{ count, frame.buffer.data };
 
     return .{};
+}
+
+// The deadline for the next wait for body bytes: `body_timeout`, or what `min_data_rate` still allows if less.
+body_limit :: (frame: *Body_Frame) -> s64 {
+    config := frame.config;
+
+    if config.min_data_rate <= 0 return within(config.body_timeout);
+
+    return paced_limit(config.body_timeout, config.data_rate_grace + rate_time(frame.received, config.min_data_rate) - frame.waited);
 }
 
 // After the handler: reads and drops what it left of the body. False when the connection cannot

@@ -55,10 +55,11 @@ Tls_Config :: struct {
     // trusted by giving that CA, or an intermediate (see `root_must_be_self_signed`).
     roots_pem: string;
 
-    // Client with `roots_pem`: certificate revocation lists as PEM (any number, or one DER). The
-    // server's certificate must be covered: if no list in here was issued by its issuer, or one
-    // lists the certificate, the connection fails. Lists for the other certificates of a chain are
-    // used when present.
+    // Certificate revocation lists as PEM (any number, or one DER), for the server's certificate on a
+    // client and for the clients' on a server with `client_auth`. That certificate must be covered:
+    // if no list in here was issued by its issuer, or one lists the certificate, the connection
+    // fails. Lists for the other certificates of a chain are used when present. A client on macOS or
+    // Windows needs `roots_pem` with it.
     crl_pem: string;
 
     // The protocols to offer (client) or accept (server) through ALPN, most preferred first:
@@ -78,7 +79,7 @@ Tls_Config :: struct {
     // macOS and Windows the name is simply not passed on.
     verify_name := true;
 
-    // Client with `roots_pem`: the chain must end in a self-signed certificate from `roots_pem`.
+    // With `roots_pem`, or on a server with `client_auth`: the chain must end in a self-signed certificate of the roots.
     // Otherwise any certificate listed there is a trust anchor, intermediate CAs included (the
     // library's rule); OpenSSL-based clients need the root, and this option gives that behaviour.
     root_must_be_self_signed := false;
@@ -92,7 +93,8 @@ Tls_Config :: struct {
     max_version := Tls_Version.TLS_1_3;
 
     // Replaces mbedTLS's check of the peer's chain (`roots_pem` and the system roots are then not
-    // used for verification). The system verifiers of macOS and Windows are this mechanism too.
+    // used for verification, and `crl_pem` is not either). The system verifiers of macOS and Windows are
+    // this mechanism too.
     verify_proc: Tls_Verify_Proc;
     verify_data: *void;
 
@@ -396,6 +398,14 @@ build_client :: (config: *Tls_Config, native: *Tls_Native, min: mbedtls_ssl_prot
         native.name_in_library = config.verify_name;
         jai_tls_conf_verify(conf, native.roots, native.crl, cast(s32) ifx config.verify_name then 0 else 1, cast(s32) ifx config.root_must_be_self_signed then 1 else 0);
     } else #if SYSTEM_VERIFIER {
+        if native.crl {
+            jai_tls_conf_free(conf);
+
+            native.client_error = make_error(.CONFIG, "crl_pem needs roots_pem here: the system's verifier does not read it");
+
+            return .{};
+        }
+
         // The operating system's verifier has the last word (see trust_*.jai).
         mbedtls_ssl_conf_authmode(conf, MBEDTLS_SSL_VERIFY_OPTIONAL);
 
@@ -467,7 +477,9 @@ build_server :: (config: *Tls_Config, native: *Tls_Native, min: mbedtls_ssl_prot
         }
 
         mbedtls_ssl_conf_authmode(conf, MBEDTLS_SSL_VERIFY_REQUIRED);
-        mbedtls_ssl_conf_ca_chain(conf, trust, null);
+        mbedtls_ssl_conf_ca_chain(conf, trust, native.crl);
+        // A client's certificate names no host; the rest is checked as a server's is.
+        jai_tls_conf_verify(conf, trust, native.crl, 1, cast(s32) ifx config.root_must_be_self_signed then 1 else 0);
     } else {
         mbedtls_ssl_conf_authmode(conf, MBEDTLS_SSL_VERIFY_NONE);
     }

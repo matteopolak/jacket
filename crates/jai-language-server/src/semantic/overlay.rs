@@ -20,6 +20,8 @@ pub(crate) struct Reads {
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 struct FileRead {
     content: bool,
+    /// Compile-time code opened it (`#run read_entire_file`).
+    by_code: bool,
     /// What the text read says (`meaning_stamp`), when it was read.
     stamp: Option<u64>,
     exists: Option<bool>,
@@ -52,6 +54,12 @@ impl Reads {
     /// file the compile only tested for or sits beside (in a folder it listed) cannot.
     pub(crate) fn reads_content(&self, path: &Path) -> bool {
         self.files.get(path).is_some_and(|read| read.content)
+    }
+
+    /// Whether compile-time code read this file's text: what it made of it can depend on any
+    /// byte, comments included.
+    pub(crate) fn read_by_code(&self, path: &Path) -> bool {
+        self.files.get(path).is_some_and(|read| read.by_code)
     }
 
     /// Whether `other` read the same files and listed the same folders, whatever the files said.
@@ -185,6 +193,8 @@ pub(super) struct OverlayFs {
     /// What was asked so far; shared with the analysis, since queries after the compile can
     /// load more.
     pub(super) reads: Shared<Reads>,
+    /// This is the file system compile-time code sees, not the compiler's own.
+    pub(super) for_code: bool,
 }
 
 impl OverlayFs {
@@ -214,6 +224,7 @@ impl FileSystem for OverlayFs {
             files: self.files.clone(),
             canonical: self.canonical.clone(),
             reads: Shared::default(),
+            for_code: self.for_code,
         }))
     }
 
@@ -229,6 +240,7 @@ impl FileSystem for OverlayFs {
         let read = reads.files.entry(key.clone()).or_default();
 
         read.content = true;
+        read.by_code |= self.for_code;
         read.stamp = bytes.as_deref().map(|bytes| meaning_stamp(&key, bytes));
         bytes
     }

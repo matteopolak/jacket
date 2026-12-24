@@ -151,6 +151,8 @@ main :: () {
 
 A parameter that can't be read is answered with 400, 413, 415 or 422. The decoded structs follow [Json](json.md)'s notes and rules, and they live in temporary storage, which resets after each response. That's why the field is called `temporary` and isn't `using`ed: `store.users[0] = body.temporary` ought to look wrong in review. A handler that keeps a string or an array must copy it, as `create_user` does. `Path`, `Rest` and `Header` keep theirs in `value`, which lasts until the response is written.
 
+`Path` and `Rest` values are percent-decoded and nothing removes `..` from them; `%2F` puts a `/` in a `Path` value too. Don't join one to a folder yourself: [`folder_response` and `folder_path`](#static-files) refuse names that leave the folder.
+
 What a handler returns becomes the response:
 
 | Returns | Response |
@@ -381,11 +383,14 @@ An idle keep-alive connection returns its read buffer to a per-scheduler pool an
 | `header_timeout` / `body_timeout` | 10000 / 30000 |
 | `idle_timeout` / `write_timeout` | 60000 / 30000 |
 | `shutdown_timeout` | 10000 |
+| `min_data_rate` / `data_rate_grace` | 240 bytes a second / 10000 |
 | `max_body_size` | 1 MiB |
 | `max_head_size`, `max_headers`, `max_line_size` | 64 KiB, 100, 8 KiB |
 | `max_requests_per_connection` | 10000 |
 | `read_buffer_size` | 16 KiB |
 | `server_name`, `log_requests`, `handle_signals`, `tls` | `"jaic"`, false, true, null |
+
+`body_timeout` and `write_timeout` limit each read and write. `min_data_rate` limits the whole transfer, so a client can't hold a connection by moving a few bytes inside each timeout: after `data_rate_grace`, a request body must have arrived, and a response must have been taken, at that rate on average. Only time the server spends waiting for the client counts, so an event stream with nothing to send and an upgraded connection such as a WebSocket are not cut. A slow sender gets 408, a slow reader is disconnected (over HTTP/2 its stream is reset). 0 turns the minimum off, which a server needs when a client is meant to send one request body in sparse pieces. An `Http2_Exchange`, which gRPC uses, reads at its own pace and is not measured on the way in.
 
 ## HTTPS and HTTP/2
 

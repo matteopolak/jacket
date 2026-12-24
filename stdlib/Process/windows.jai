@@ -20,13 +20,16 @@ init_named_pipe_pair :: (pipe: *Process.Pipe, is_input: bool) -> success: bool, 
 // when there is no program name, when `process` is in use, when the command line is too long or the program cannot be started.
 // The program is searched for the way `CreateProcess` does, so give a full path or a name with `.exe`.
 //
-// - `working_directory`, if not empty, becomes the child's current directory.
+// - `working_directory`, if not empty, becomes the child's current directory. Windows takes a full path of at most 258
+//   characters; a longer one fails and is logged.
 // - With `capture_and_return_output` the child's output and error are pipes you read from the `Process`; without it the child
 //   shares this program's own. Its input is always a pipe.
 // - With `kill_process_if_parent_exits` (the default) the child is in a job object that kills it if this program ends; turn it
 //   off for a child that should live on.
 //
 // A child that fills an output pipe nobody reads blocks until someone does, so read with `read_from_process` while it runs.
+//
+// A program the system cannot start gives `false`, after logging its name and the system's reason with the `.ERROR` flag.
 //
 // ```jai,only(windows)
 // process: Process;

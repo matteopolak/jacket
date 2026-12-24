@@ -306,6 +306,9 @@ Stream_Frame :: struct {
     link: Link;
     out: *[..] u8;
     write_timeout: s64;
+    min_data_rate: s64;
+    data_rate_grace: s64;
+    write_credit: s64;
     failed: bool;
     h2: *H2_Stream; // the body goes out as DATA frames of this stream instead of to `link`
 }
@@ -317,13 +320,7 @@ string_bytes :: (text: string) -> [] u8 {
 flush :: (frame: *Stream_Frame, data: [] u8) -> bool {
     if frame.h2 return h2_send_data(frame.h2, data, false);
 
-    error: Io.Io_Error;
-
-    Io.with_deadline(within(frame.write_timeout), #code {
-        _, error = Io.write(frame.link.writer, data);
-    });
-
-    return error == .NONE;
+    return paced_write(frame.link.writer, data, frame.write_timeout, frame.min_data_rate, frame.data_rate_grace, *frame.write_credit) == .NONE;
 }
 
 // Opens the file of a `file_response` and learns its size; false, with `error` the response to
@@ -377,6 +374,9 @@ send_source :: no_inline (server: *Server, link: Link, out: *[..] u8, source: *R
     frame.link = link;
     frame.out = out;
     frame.write_timeout = config.write_timeout;
+    frame.min_data_rate = config.min_data_rate;
+    frame.data_rate_grace = config.data_rate_grace;
+    frame.write_credit = config.data_rate_grace;
     frame.stream.chunked = chunked;
 
     // The head goes out first, with whatever the connection still owed.

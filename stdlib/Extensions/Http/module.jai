@@ -69,6 +69,7 @@
     #load "date_native.jai";
     #load "message.jai";
     #load "router.jai";
+    #load "pace.jai";
     #load "body.jai";
     #load "stream.jai";
     #load "extract.jai";

@@ -1,7 +1,7 @@
 //! The dispatch loop that executes a procedure's ops.
 use super::super::arith::divide_64;
 use super::super::{Frame, Interp, Res, Trap, TrapKind, bin_total, cmp_shifted, mask};
-use super::op::{Code, Cursor, NO_LOC, Op};
+use super::op::{Code, Cursor, NO_LOC, Op, Values};
 use crate::ir::{self, Term, Ty, UnOp};
 use crate::program_memory::Registers;
 
@@ -1059,8 +1059,13 @@ impl Interp {
 
                     let inst = &func.blocks[block as usize].insts[inst as usize];
 
-                    if let Err(trap) = regs.with(code.regs, |vals| {
-                        self.exec_ir(program, inst, vals, frame, stack_base, &func.vals)
+                    if let Err(trap) = regs.with(code.regs, |regs| {
+                        let mut vals = Values {
+                            regs,
+                            code,
+                        };
+
+                        self.exec_ir(program, inst, &mut vals, frame, stack_base, &func.vals)
                     }) {
                         return Err(self.leaving(trap, here!()));
                     }
@@ -1156,7 +1161,7 @@ impl Interp {
                         cases,
                         default,
                     } => {
-                        let v = mask(*ty, get(value.0));
+                        let v = mask(*ty, get(code.value_reg(value.0)));
                         let target = cases
                             .iter()
                             .find(|(c, _)| mask(*ty, *c) == v)

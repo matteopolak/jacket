@@ -51,12 +51,22 @@ Pool_Link :: struct {
     queue_fd: s64 = -1;
 }
 
+Pool_Call :: struct {
+    fd: s64;
+    busy: bool;
+    // Its file was closed meanwhile: the number is kept until the call is over, so that it cannot reach the file that
+    // would take the number next.
+    close_after: bool;
+}
+
 File_Pool :: struct {
     allocator: Allocator;
     mutex: Thread.Mutex;
     work: Thread.Semaphore;
     head: *Op;
     tail: *Op;
+    // The calls workers are inside.
+    running: [POOL_MAX_THREADS] Pool_Call;
     workers: [POOL_MAX_THREADS] Thread.Thread;
     started: s64;
     // Schedulers using it.
@@ -228,6 +238,85 @@ env_number :: (name: *u8, fallback: s64) -> s64 {
         return true;
     }
 
+    // Puts a finished operation on its scheduler's list and wakes it.
+    pool_report :: (op: *Op) {
+        link := op.link;
+
+        Thread.lock(*link.mutex);
+
+        if link.done_tail link.done_tail.next = op;
+        else link.done_head = op;
+
+        link.done_tail = op;
+
+        pool_notify(link);
+        Thread.unlock(*link.mutex);
+    }
+
+    // For a file that is being closed: its operations still waiting for a worker end canceled. True if a worker is
+    // inside a call on it, in which case that worker closes `fd` and the caller must not.
+    pool_close :: (fd: s64) -> bool {
+        pool_lock();
+
+        pool := file_pool;
+
+        if !pool {
+            pool_unlock();
+
+            return false;
+        }
+
+        Thread.lock(*pool.mutex);
+        pool_unlock();
+
+        canceled: *Op;
+        kept: *Op;
+        op := pool.head;
+
+        pool.head = null;
+        pool.tail = null;
+
+        while op {
+            next := op.next;
+
+            if op.handle.fd == fd {
+                op.next = canceled;
+                canceled = op;
+            } else {
+                op.next = null;
+
+                if kept kept.next = op;
+                else pool.head = op;
+
+                kept = op;
+                pool.tail = op;
+            }
+
+            op = next;
+        }
+
+        running := false;
+
+        for *pool.running if it.busy && it.fd == fd {
+            it.close_after = true;
+            running = true;
+        }
+
+        Thread.unlock(*pool.mutex);
+
+        // Their workers' signals stay and find nothing to do.
+        while canceled {
+            next := canceled.next;
+
+            canceled.next = null;
+            canceled.result = -E_CANCELED;
+            pool_report(canceled);
+            canceled = next;
+        }
+
+        return running;
+    }
+
     // A worker: takes operations off the queue, makes the call, reports to the owner.
     pool_worker :: (thread: *Thread.Thread) -> s64 {
         pool := cast(*File_Pool) thread.data;
@@ -246,6 +335,18 @@ env_number :: (name: *u8, fallback: s64) -> s64 {
                 op.next = null;
             }
 
+            call: *Pool_Call;
+
+            if op {
+                // Never full: there are no more calls than workers.
+                for *pool.running if !it.busy {
+                    call = it;
+                    break;
+                }
+
+                call.* = .{ op.handle.fd, true, false };
+            }
+
             quitting := pool.quitting;
 
             Thread.unlock(*pool.mutex);
@@ -259,17 +360,21 @@ env_number :: (name: *u8, fallback: s64) -> s64 {
             if op.kind == .READ op.result = sys_read(op.handle.fd, op.buffer, op.length, op.offset);
             else op.result = sys_write(op.handle.fd, op.buffer, op.length, op.offset);
 
-            link := op.link;
+            Thread.lock(*pool.mutex);
 
-            Thread.lock(*link.mutex);
+            call.busy = false;
+            close_now := call.close_after;
 
-            if link.done_tail link.done_tail.next = op;
-            else link.done_head = op;
+            // The last of the calls on a closed file closes it.
+            if close_now for pool.running if it.busy && it.fd == call.fd close_now = false;
 
-            link.done_tail = op;
+            fd := call.fd;
 
-            pool_notify(link);
-            Thread.unlock(*link.mutex);
+            Thread.unlock(*pool.mutex);
+
+            if close_now sys_close(fd);
+
+            pool_report(op);
         }
 
         return 0;
@@ -421,6 +526,10 @@ env_number :: (name: *u8, fallback: s64) -> s64 {
     }
 } else {
     pool_submit :: (scheduler: *Scheduler, engine: *Engine, op: *Op) -> bool {
+        return false;
+    }
+
+    pool_close :: (fd: s64) -> bool {
         return false;
     }
 

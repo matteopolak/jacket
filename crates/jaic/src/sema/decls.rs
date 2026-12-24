@@ -436,11 +436,16 @@ impl Compiler {
         let ty = match expected {
             Some(t) => t,
             None if untyped => {
+                let written = match origin {
+                    Origin::Unsigned(w) => Some(self.ty.written.get(w)),
+                    _ => None,
+                };
                 let entity = self.entity_mut(id);
 
                 entity.untyped_const = true;
                 entity.own_type = matches!(origin, Origin::Run | Origin::NamedRun);
                 entity.complement = origin.is_complement();
+                entity.written = written;
                 self.ty.default_untyped(ty, &value)
             }
             None => ty,

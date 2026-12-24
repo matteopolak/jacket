@@ -62,7 +62,11 @@ connection_loop :: (connection: Connection) {
         line, error := Io.read_line(*reader);
 
         if error == .INVALID {
-            write_line(connection.stream, "ERR the request line is too long");
+            // Not `tprint`: a fiber has little temporary storage.
+            refusal := sprint("ERR the request line is longer than % bytes", MAX_LINE);
+
+            write_line(connection.stream, refusal);
+            free(refusal);
 
             break;
         }

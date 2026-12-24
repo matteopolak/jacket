@@ -3,7 +3,7 @@
 use super::value::Aggregate;
 use super::{Arc, Compiler, Result, Span, TypeId, Value, err, ir};
 use crate::diagnostics::Code;
-use crate::types::{ArrayKind, TypeKind};
+use crate::types::{ArrayKind, Field, StructInfo, TypeKind};
 
 /// The `count` elements of `elem` (`bytes` in all) that a pointer freezes to, read at `p` in the
 /// interpreter's memory.
@@ -74,6 +74,17 @@ impl Compiler {
         }
     }
 
+    /// Zero what a view at `offset` has after its data pointer, up to `size`: with addresses of
+    /// four bytes, four that nothing writes.
+    fn clear_after_data(&self, agg: &mut Aggregate, offset: u64, size: u64) {
+        let view = self.ty.types.builtins().view;
+        let from = offset + view.data + self.options.layout().ptr_bytes();
+
+        if let Some(bytes) = agg.bytes.get_mut(from as usize..(offset + size) as usize) {
+            bytes.fill(0);
+        }
+    }
+
     /// Store the pointer `p` in a frozen value at `offset`.
     fn put_frozen_ptr(&self, agg: &mut Aggregate, offset: u64, p: u64) {
         self.options
@@ -119,6 +130,8 @@ impl Compiler {
                         span,
                     )?;
                 }
+
+                self.clear_padding(agg, offset, &info);
             }
             TypeKind::Array {
                 elem,
@@ -147,6 +160,12 @@ impl Compiler {
                     span,
                 )?;
                 let esize = self.size_of(elem, span)?;
+                let after_data = match kind {
+                    ArrayKind::Resizable => layout.resizable.allocated,
+                    _ => layout.view.size,
+                };
+
+                self.clear_after_data(agg, offset, after_data);
 
                 // Only the elements in use: the unused capacity of a resizable array is memory the
                 // program never wrote, so copying it would put whatever the interpreter's heap held
@@ -188,6 +207,7 @@ impl Compiler {
                     span,
                 )?;
 
+                self.clear_after_data(agg, offset, layout.view.size);
                 self.freeze_pointer(
                     agg,
                     offset + layout.view.data,
@@ -301,6 +321,43 @@ impl Compiler {
         }
 
         Ok(())
+    }
+
+    /// Zero the bytes of the struct at `offset` that no member holds. Compile-time code never
+    /// wrote them, so they are what its stack held before, addresses of this run of the compiler
+    /// among them, and would differ in the output from one build to the next.
+    fn clear_padding(&self, agg: &mut Aggregate, offset: u64, info: &StructInfo) {
+        let mut held = 0;
+        let mut hold = |start: u64, end: u64| {
+            if start > held {
+                let gap = (offset + held) as usize..(offset + start) as usize;
+
+                if let Some(bytes) = agg.bytes.get_mut(gap) {
+                    bytes.fill(0);
+                }
+            }
+
+            held = held.max(end);
+        };
+        let end = |field: &Field| field.offset + self.ty.types.size_of(field.ty);
+
+        if info.fields.is_sorted_by_key(|field| field.offset) {
+            for field in info.fields.iter() {
+                hold(field.offset, end(field));
+            }
+        } else {
+            // `#overlay` and `#place` put a member before the one declared above it, where it can
+            // hold what looks like a gap.
+            let mut fields: Vec<&Field> = info.fields.iter().collect();
+
+            fields.sort_unstable_by_key(|field| field.offset);
+
+            for field in fields {
+                hold(field.offset, end(field));
+            }
+        }
+
+        hold(info.size, info.size);
     }
 
     /// A union has no single type for its bytes, so each aligned word that is an address into

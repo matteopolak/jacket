@@ -1097,10 +1097,7 @@ jobs:
           native-libs: 'false'
           font: 'false'
       - name: Build production compiler and lint tools
-        run: |
-          cargo build --locked -p jaic-cli -p jailint
-          cargo build --locked --release -p jaic-cli -p jacket
-          target/debug/jaic jaifmt/main.jai -O2 -exe target/jaifmt
+        run: bash tools/ci/build_stdlib_compiler.sh
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: stdlib-compiler-${{ matrix.platform }}
@@ -1114,7 +1111,10 @@ jobs:
           retention-days: 1
           compression-level: 1
   stdlib-runtime:
-    needs: [changes, stdlib-build]
+    # Not `needs: stdlib-build`: that would hold every leg until every platform's build had a runner. The Linux legs
+    # start with it and wait for their own platform's; a Mac leg builds for itself, since it would otherwise queue for
+    # one of the few Macs twice.
+    needs: changes
     if: contains(fromJSON(needs.changes.outputs.jobs), 'stdlib-runtime')
     name: stdlib runtime tests (${{ matrix.platform }}, ${{ matrix.shard }})
     strategy:
@@ -1127,6 +1127,9 @@ jobs:
         include: ${{ fromJSON(needs.changes.outputs.stdlib_matrix) }}
     runs-on: ${{ fromJSON('{"macos-arm64":"macos-15","macos-x64":"macos-15-intel","linux-x64":"ubuntu-24.04","linux-arm64":"ubuntu-24.04-arm"}')[matrix.platform] }}
     timeout-minutes: ${{ matrix.timeout || 60 }}
+    permissions:
+      contents: read
+      actions: read # wait_for_compiler.py reads the build job's state and artifact
     env:
       JAIC_STDLIB: ${{ github.workspace }}/stdlib
       CARGO_INCREMENTAL: '0'
@@ -1148,14 +1151,8 @@ jobs:
           # stdlib/SDL/tests/geometry-timer.jai uses Homebrew's.
           brew: freetype sdl2 mingw-w64
           alsa: 'true'
+          rust-cache-key: ${{ runner.os == 'macOS' && 'stdlib-runtime' || '' }}
       - uses: ./.github/actions/setup-node
-      # The artifact's paths start at `target/` (the programs' common folder); upload-artifact drops the execute bit.
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: stdlib-compiler-${{ matrix.platform }}
-          path: ${{ github.workspace }}/target
-      - name: Mark the downloaded programs executable
-        run: chmod +x target/debug/jaic target/debug/jailint target/release/jaic target/release/jacket target/jaifmt
       - uses: ./.github/actions/native-libs-cache
         with:
           helpers: 'true'
@@ -1163,6 +1160,20 @@ jobs:
         if: ${{ matrix.jacket_test || matrix.coverage }}
       - name: Build private native dependencies from source
         run: bash tools/native_libs/ci_native_deps.sh full
+      # After the native libraries, which need no compiler, so that a Linux leg waits as little as it can.
+      # The artifact's paths start at `target/` (the programs' common folder); upload-artifact drops the execute bit.
+      - name: The compiler, built here on a Mac and by `stdlib-build` elsewhere
+        id: compiler
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [[ "$RUNNER_OS" == macOS ]]; then
+            bash tools/ci/build_stdlib_compiler.sh
+          else
+            python3 tools/ci/wait_for_compiler.py --job "stdlib compiler build (${{ matrix.platform }})" \
+              --artifact stdlib-compiler-${{ matrix.platform }} --out target
+            chmod +x target/debug/jaic target/debug/jailint target/release/jaic target/release/jacket target/jaifmt
+          fi
       - name: Write Metal's declarations for every macOS and iOS target
         if: runner.os == 'macOS'
         run: python3 tools/bindings/recipe_tests.py metal --fill bindings --jacket target/release/jacket
@@ -1175,7 +1186,7 @@ jobs:
           "${run[@]}" python3 -u tools/stdlib/stdlib_runtime.py --jaic target/release/jaic --platform ${{ matrix.platform }} --shard ${{ contains(matrix.shard, '/') && matrix.shard || '1/1' }} \
             --modes ${{ matrix.modes }} --strict --timeout 600
       - name: Stdlib tests, native O2
-        if: ${{ always() && !cancelled() && matrix.o2 }}
+        if: ${{ !cancelled() && steps.compiler.outcome == 'success' && matrix.o2 }}
         run: |
           ulimit -c 0
           run=()
@@ -1186,14 +1197,14 @@ jobs:
         # The files each test program read (jacket's test-deps store), which `--changed` consults
         # instead of compiling every program again. One cache per platform and share; main saves,
         # other refs only restore (the pattern of .github/actions/apt-cache).
-        if: ${{ always() && !cancelled() && matrix.jacket_test && github.ref == 'refs/heads/main' }}
+        if: ${{ !cancelled() && steps.compiler.outcome == 'success' && matrix.jacket_test && github.ref == 'refs/heads/main' }}
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ runner.temp }}/jacket-test-deps
           key: jacket-test-deps-${{ matrix.platform }}-${{ matrix.jacket_test }}-${{ github.sha }}
           restore-keys: jacket-test-deps-${{ matrix.platform }}-${{ matrix.jacket_test }}-
       - name: Dependency lists of the jacket test programs (restore only)
-        if: ${{ always() && !cancelled() && matrix.jacket_test && github.ref != 'refs/heads/main' }}
+        if: ${{ !cancelled() && steps.compiler.outcome == 'success' && matrix.jacket_test && github.ref != 'refs/heads/main' }}
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ runner.temp }}/jacket-test-deps
@@ -1207,7 +1218,7 @@ jobs:
         # platform's tooling legs (tools/ci/stdlib_jacket_test.sh). `stdlib_changed` is the list of
         # changed files when only stdlib modules changed on a branch: only the tests they can
         # affect run, then the partition splits those.
-        if: ${{ always() && !cancelled() && matrix.jacket_test }}
+        if: ${{ !cancelled() && steps.compiler.outcome == 'success' && matrix.jacket_test }}
         env:
           JACKET_TEST_CHANGED: ${{ needs.changes.outputs.stdlib_changed }}
           WASM: ${{ matrix.wasm }}
@@ -1219,7 +1230,7 @@ jobs:
         run: bash tools/ci/stdlib_jacket_test.sh
       - name: Example project tests
         # The tests of examples/ and the README's project, built and interpreted, once per platform.
-        if: ${{ always() && !cancelled() && matrix.shard == 'suites' }}
+        if: ${{ !cancelled() && steps.compiler.outcome == 'success' && matrix.shard == 'suites' }}
         env:
           # Linux has Mesa's lavapipe; the macOS runners are VMs whose Metal device may be missing.
           JACKET_NEEDS: ${{ runner.os == 'Linux' && 'gpu' || '' }}
@@ -1227,7 +1238,7 @@ jobs:
       - name: Example smoke programs
         # imageview, traceview, term and the editor build and run `--smoke`. Their GPU frames render on lavapipe, and
         # `JACKET_NEEDS=gpu` makes a missing adapter a failure instead of a skip.
-        if: ${{ always() && !cancelled() && matrix.shard == 'suites' && runner.os == 'Linux' }}
+        if: ${{ !cancelled() && steps.compiler.outcome == 'success' && matrix.shard == 'suites' && runner.os == 'Linux' }}
         env:
           JAIC: ${{ github.workspace }}/target/release/jaic
           JACKET_NEEDS: gpu
@@ -1241,7 +1252,7 @@ jobs:
       - name: Replay the stored stdlib fuzz cases
         # Every case under fuzz/regressions/stdlib, interpreted, so a fixed bug stays fixed
         # (tools/fuzz/check_targets.py; the nightly fuzzing is fuzz.yml).
-        if: ${{ always() && !cancelled() && matrix.shard == 'suites' && matrix.platform == 'linux-x64' }}
+        if: ${{ !cancelled() && steps.compiler.outcome == 'success' && matrix.shard == 'suites' && matrix.platform == 'linux-x64' }}
         # The cases run in a sandbox (tools/bench/sandbox.py); Ubuntu 24.04 restricts the unprivileged
         # user namespaces bubblewrap needs.
         run: |
@@ -1260,7 +1271,7 @@ jobs:
       - name: glTF sample models
         # The 1.1 GB Khronos sample set is fetched here only, into a cache of its own so the shared
         # pinned-downloads cache stays small; every other run skips the test (`needs(.GLTF_SAMPLES)`).
-        if: ${{ always() && !cancelled() && matrix.gltf_samples }}
+        if: ${{ !cancelled() && steps.compiler.outcome == 'success' && matrix.gltf_samples }}
         run: |
           XDG_CACHE_HOME="$RUNNER_TEMP/gltf-samples" python3 -B tools/conformance/gltf/fetch.py --samples
           target/release/jacket test -q --path stdlib/Extensions/Gltf --needs gltf_samples
@@ -1268,11 +1279,11 @@ jobs:
         # `jacket test --coverage` over the whole standard library, natively: the per-module table goes to
         # the job summary and the step fails when a module covers over 0.5 points fewer lines than
         # tools/ci/coverage-baseline.json (docs/tools/jacket-test.md says how to record it again).
-        if: ${{ always() && !cancelled() && matrix.coverage }}
+        if: ${{ !cancelled() && steps.compiler.outcome == 'success' && matrix.coverage }}
         run: bash tools/ci/stdlib_coverage.sh
       - name: Keep the measured coverage baseline and its line data
         # The lcov file shows which lines a drop in the per-module table came from.
-        if: ${{ always() && !cancelled() && matrix.coverage }}
+        if: ${{ !cancelled() && steps.compiler.outcome == 'success' && matrix.coverage }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: coverage-baseline
@@ -1283,7 +1294,7 @@ jobs:
       - name: NEW producer behavior suites against production
         # The suite legs run the suites `matrix.suites` names, two groups at a time; the independent
         # suites share no scratch directory across groups (GROUPS in check_stdlib_suites.py).
-        if: ${{ always() && !cancelled() && matrix.suites }}
+        if: ${{ !cancelled() && steps.compiler.outcome == 'success' && matrix.suites }}
         env:
           SUITES: ${{ matrix.suites }}
           TOOLING_PART: ${{ matrix.tooling_part }}
@@ -1292,19 +1303,19 @@ jobs:
         # Renders offscreen, runs a compute shader, uploads a texture, maps buffers and checks
         # an error scope (stdlib/Extensions/WebGPU/tests/driven/headless.jai). Linux has Mesa's lavapipe; the macOS
         # runners are VMs whose Metal device may be missing, so there no adapter is a skip.
-        if: ${{ always() && !cancelled() && matrix.shard == 'suites' }}
+        if: ${{ !cancelled() && steps.compiler.outcome == 'success' && matrix.shard == 'suites' }}
         run: |
           require=()
           [[ "$RUNNER_OS" == Linux ]] && require=(--require-adapter)
           python3 -u tools/bindings/run_webgpu_native.py --jaic target/debug/jaic "${require[@]}"
       - name: UI image blend and stretch readback
-        if: ${{ always() && !cancelled() && matrix.shard == 'suites' }}
+        if: ${{ !cancelled() && steps.compiler.outcome == 'success' && matrix.shard == 'suites' }}
         run: |
           require=()
           [[ "$RUNNER_OS" == Linux ]] && require=(--require-adapter)
           python3 -u tools/bindings/run_webgpu_native.py --test ui-images --jaic target/debug/jaic "${require[@]}"
       - name: UI drawn offscreen on a GPU (texture pane, shapes, shared device)
-        if: ${{ always() && !cancelled() && matrix.shard == 'suites' }}
+        if: ${{ !cancelled() && steps.compiler.outcome == 'success' && matrix.shard == 'suites' }}
         run: |
           require=()
           [[ "$RUNNER_OS" == Linux ]] && require=(--require-adapter)
@@ -1312,7 +1323,7 @@ jobs:
       - name: WebGPU in a window (surface, configure, present, read back)
         # stdlib/Extensions/WebGPU/tests/driven/window.jai opens a Window_Creation window and presents frames to its
         # surface: on Linux an X11 surface on Xvfb, presented by lavapipe through Vulkan's Xlib WSI.
-        if: ${{ always() && !cancelled() && matrix.shard == 'suites' }}
+        if: ${{ !cancelled() && steps.compiler.outcome == 'success' && matrix.shard == 'suites' }}
         run: |
           run=() require=()
           [[ "$RUNNER_OS" == Linux ]] && run=(xvfb-run -a -s "-screen 0 1280x1024x24") require=(--require-adapter)
@@ -1348,7 +1359,7 @@ jobs:
         if: ${{ !cancelled() && matrix.platform == 'linux-x64' && startsWith(matrix.tooling_part, '1/') }}
         run: python3 tools/stdlib/toml/differential.py --own target/toml-conformance/decoder --rust target/release/examples/toml-rust --report target/toml-compare/differential.json
       - name: Keep independent TOML comparison outcomes
-        if: ${{ always() && !cancelled() && matrix.platform == 'linux-x64' && startsWith(matrix.tooling_part, '1/') }}
+        if: ${{ !cancelled() && steps.compiler.outcome == 'success' && matrix.platform == 'linux-x64' && startsWith(matrix.tooling_part, '1/') }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: toml-independent-comparisons
@@ -1362,12 +1373,12 @@ jobs:
           python3 tools/stdlib/toml/run_wasi.py --jaic target/release/jaic --cache target/toml-wasi-conformance --report target/toml-wasi-conformance/statements.json --record-statements || status=1
           exit "$status"
       - name: Require both WASI TOML profiles
-        if: ${{ always() && !cancelled() && matrix.platform == 'linux-x64' && startsWith(matrix.tooling_part, '1/') }}
+        if: ${{ !cancelled() && steps.compiler.outcome == 'success' && matrix.platform == 'linux-x64' && startsWith(matrix.tooling_part, '1/') }}
         run: |
           test -s target/toml-wasi-conformance/default.json
           test -s target/toml-wasi-conformance/statements.json
       - name: Keep complete WASI TOML case outcomes
-        if: ${{ always() && !cancelled() && matrix.platform == 'linux-x64' && startsWith(matrix.tooling_part, '1/') }}
+        if: ${{ !cancelled() && steps.compiler.outcome == 'success' && matrix.platform == 'linux-x64' && startsWith(matrix.tooling_part, '1/') }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: toml-wasi-conformance-${{ matrix.platform }}
@@ -1378,12 +1389,12 @@ jobs:
             target/toml-wasi-conformance/adapter.wasm
           if-no-files-found: error
       - name: Require both TOML conformance profiles
-        if: ${{ always() && !cancelled() && ((startsWith(matrix.platform, 'linux-') && startsWith(matrix.tooling_part, '1/')) || (startsWith(matrix.platform, 'macos-') && matrix.shard == 'suites')) }}
+        if: ${{ !cancelled() && steps.compiler.outcome == 'success' && ((startsWith(matrix.platform, 'linux-') && startsWith(matrix.tooling_part, '1/')) || (startsWith(matrix.platform, 'macos-') && matrix.shard == 'suites')) }}
         run: |
           test -s target/toml-conformance/default.json
           test -s target/toml-conformance/statements.json
       - name: Keep complete TOML case outcomes
-        if: ${{ always() && !cancelled() && ((startsWith(matrix.platform, 'linux-') && startsWith(matrix.tooling_part, '1/')) || (startsWith(matrix.platform, 'macos-') && matrix.shard == 'suites')) }}
+        if: ${{ !cancelled() && steps.compiler.outcome == 'success' && ((startsWith(matrix.platform, 'linux-') && startsWith(matrix.tooling_part, '1/')) || (startsWith(matrix.platform, 'macos-') && matrix.shard == 'suites')) }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: toml-conformance-${{ matrix.platform }}
@@ -1451,10 +1462,7 @@ jobs:
           brew: freetype sdl2 mingw-w64
       - uses: ./.github/actions/setup-node
       - name: Build production compiler and lint tools
-        run: |
-          cargo build --locked -p jaic-cli -p jailint
-          cargo build --locked --release -p jaic-cli -p jacket
-          target/debug/jaic jaifmt/main.jai -O2 -exe target/jaifmt
+        run: bash tools/ci/build_stdlib_compiler.sh
       - uses: ./.github/actions/native-libs-cache
         with:
           helpers: 'true'

@@ -662,6 +662,47 @@ fn module_units_after_a_late_edit_are_the_clean_build() {
     edits_agree(&EDITS[EDITS.len() / 2..], &["-O2", "-module_units"]);
 }
 
+/// A library procedure made for a type of the program goes by a number that says where the type
+/// is written: a cached build after an edit above the type names it as a clean build does.
+#[test]
+fn a_library_procedure_for_a_type_that_moved_has_the_name_of_the_clean_build() {
+    let dir = test_support::TempDir::new("cache-moved-type");
+    let dir = std::fs::canonicalize(dir.path()).unwrap();
+    let library = library(&dir);
+    let cache = dir.join("cache");
+    let write = |above: &str| {
+        let program = format!(
+            "#import \"Basic\";\n\
+             above :: () {{ print(\"{above}\\n\"); }}\n\
+             Moved :: struct {{ x: float64; y: u32; }}\n\
+             main :: () {{ all: [..] Moved; array_add(*all, .{{}}); \
+             array_ordered_remove_by_index(*all, 0); print(\"%\\n\", all.count); }}\n"
+        );
+
+        std::fs::write(dir.join("program.jai"), program).unwrap();
+    };
+    let instances = |built: &Built| -> Vec<String> {
+        built
+            .functions
+            .iter()
+            .filter(|name| name.contains("array_ordered_remove"))
+            .cloned()
+            .collect()
+    };
+
+    write("short");
+    let before = build(&dir, &library, Some(&cache), &[]);
+
+    write("a longer text");
+    let cached = build(&dir, &library, Some(&cache), &[]);
+    let alone = build(&dir, &library, None, &[]);
+
+    assert_eq!(alone.text, "0\n");
+    assert!(!instances(&alone).is_empty(), "{:?}", alone.functions);
+    assert_ne!(instances(&alone), instances(&before));
+    assert_eq!(cached.functions, alone.functions);
+}
+
 /// How many objects a `-module_units` build took from the cache and how many it made.
 fn objects(dir: &Path, library: &Path, cache: &Path, scramble: Option<&str>) -> (u64, u64) {
     let mut command = test_support::jaic!();

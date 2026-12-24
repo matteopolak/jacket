@@ -2340,6 +2340,28 @@ test_unix_sockets :: () {
 
         assert(refused_error == .CONNECTION_REFUSED, "stale socket: %", refused_error);
 
+        // A listener whose backlog is full refuses at once, on every engine.
+        unlink_test_socket(temp_c_string(path));
+
+        small, small_error := Io.unix_listen(path, backlog = 0);
+
+        assert(small_error == .NONE, "unix_listen: %", small_error);
+
+        waiting: [2] Io.Tcp_Stream;
+        full_error: Io.Io_Error;
+
+        Io.with_deadline(5000, #code {
+            for *waiting {
+                it.*, full_error = Io.connect_unix(path);
+                if full_error != .NONE break;
+            }
+        });
+
+        assert(full_error == .CONNECTION_REFUSED, "a full backlog: %", full_error);
+        for waiting Io.close(it);
+
+        Io.close(small);
+
         // Without `replace` an existing file blocks the bind.
         _, stale_error := Io.unix_listen(path);
 

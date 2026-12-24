@@ -10,6 +10,9 @@
 // or Back back where it was, and opens the outline lists of the sections on screen. site.js
 // calls it again for a swapped-in page.
 (function () {
+  // The browser may paint a long page before all of it is parsed. The outline stays unseen until
+  // jacketPage has opened its lists, so no row of it moves on screen.
+  document.documentElement.classList.add('placing');
   // Whether the reader has moved a sidebar, and whether it listens, by sidebar.
   /** @type {WeakMap<Element, { moved: boolean, watched: boolean }>} */
   var watching = new WeakMap();
@@ -155,6 +158,7 @@
       }
     }
     tocLists();
+    document.documentElement.classList.remove('placing');
   };
   // Adds the fold buttons to the outline and opens the lists of the sections on screen, the same
   // ones site.js keeps open while scrolling.

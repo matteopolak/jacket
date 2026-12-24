@@ -1140,7 +1140,10 @@ fn entrypoint_storage(cx: &Cx, body: &LifetimeBody, kind: Origin) -> bool {
     let Origin::Stack(scope) = kind else {
         return false;
     };
-    let mut scope = &cx.compiler.ns.scopes[scope.0 as usize];
+    // A by-value parameter's copy has no scope in the table: it ends with the call.
+    let Some(mut scope) = cx.compiler.ns.scopes.get(scope.0 as usize) else {
+        return false;
+    };
 
     if scope.kind == jaic::sema::scope::ScopeKind::Block
         && let Some(parent) = scope.parent

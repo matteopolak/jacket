@@ -97,6 +97,10 @@ acquire :: (pool: *Pool) -> *Connection, Pg_Error {
 // Gives a connection back. One left inside a transaction is rolled back first; a broken one, or
 // one past `max_lifetime`, is closed instead.
 //
+// The next borrower gets a session as it was after login: settings, the role, `listen`s, advisory
+// locks, temporary tables and cursors of this one are undone, by statements sent along with that
+// borrower's first request. Statements the library prepared and cached are kept.
+//
 // - pool: the pool.
 // - c: a connection from `acquire` on this pool.
 release :: (pool: *Pool, c: *Connection) {
@@ -125,6 +129,12 @@ release :: (pool: *Pool, c: *Connection) {
         });
     }
 
+    // What the borrower left on the session is undone ahead of the next one's first request.
+    if c.used {
+        c.used = false;
+        c.reset_due = true;
+    }
+
     if pool.closed || c.broken || c.status != .IDLE || expired(pool, c) {
         drop(pool, c);
         return;
@@ -132,6 +142,45 @@ release :: (pool: *Pool, c: *Connection) {
 
     array_add(*pool.idle, .{ c, now_milliseconds() });
     Io.notify_one(*pool.changed);
+}
+
+// `set session authorization default` also leaves a role set with `set role`, and `reset all` puts back
+// the settings the connection logged in with.
+SESSION_RESET :: "set session authorization default; reset all; close all; unlisten *; select pg_advisory_unlock_all(); discard sequences; discard temp";
+
+// Puts the reset of a connection that is due one at the front of `out`, which is empty between requests.
+queue_session_reset :: (c: *Connection) {
+    if !c.reset_due return;
+
+    c.reset_due = false;
+    c.reset_queued = true;
+    begin_message(c, #char "Q");
+    put_cstring(*c.out, SESSION_RESET);
+    end_message(c);
+}
+
+// Reads the answer to the reset up to its ReadyForQuery. A connection the server would not reset is
+// not used further.
+read_session_reset :: (c: *Connection) -> Pg_Error {
+    failure: Pg_Error;
+
+    while true {
+        type, body, error := read_one_message(c);
+        if error.kind != .NONE return error;
+
+        // What the last borrower was listening for is not this one's.
+        if type == #char "A" continue;
+        if handle_async(c, type, body) continue;
+
+        if type == #char "E" && failure.kind == .NONE failure = parse_server_error(body);
+        if type == #char "Z" break;
+    }
+
+    c.reset_unread = false;
+
+    if failure.kind != .NONE c.broken = true;
+
+    return failure;
 }
 
 // A round trip that runs nothing: an empty Sync. Fails if the connection is dead.

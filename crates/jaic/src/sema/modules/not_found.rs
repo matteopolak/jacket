@@ -6,7 +6,9 @@ use super::library_help::{library_help, library_of};
 use crate::diagnostics::Code;
 use crate::moved_modules::moved_module;
 use crate::sema::SourceState;
+use crate::sema::driver::PLUGINS_LABEL;
 use crate::sema::{Compiler, Diagnostic, PathBuf, Span};
+use crate::source::SourcePath;
 use crate::target::Target;
 
 impl Compiler {
@@ -111,8 +113,20 @@ impl Compiler {
 
         available.sort();
         available.dedup();
-        let d = Diagnostic::new(Code::ModuleNot, span, format!("module `{name}` not found"))
-            .with_label("no module of this name");
+        // The `+Plugin` metaprogram's imports are the names on the command line.
+        let asked = if span != Span::NONE
+            && self.src.sources.get(span.file).path == SourcePath::virtual_source(PLUGINS_LABEL)
+        {
+            format!(", which `+{name}` asks for")
+        } else {
+            String::new()
+        };
+        let d = Diagnostic::new(
+            Code::ModuleNot,
+            span,
+            format!("module `{name}` not found{asked}"),
+        )
+        .with_label("no module of this name");
         let mut d = match self.with_extension_help(d, name, span) {
             Ok(d) => return d,
             Err(d) => d,

@@ -61,7 +61,7 @@ Hand-written policy in `ci_changes.py`:
 
 **Jacket partitions.** `jacket_test` gives each platform a complete, disjoint set of `time:K/N` shares, balanced by the seconds in the test-times table (restored from the CI cache, see Test times); `all` is one full share. The job-count limits of the fast and full tiers still apply.
 
-**Compiler build.** `stdlib-build` (the job named "stdlib compiler build") builds `jaic`, `jacket`, `jailint` and `jaifmt` once per platform in `stdlib_platforms` (debug and release) and uploads them as `stdlib-compiler-<platform>`; each `stdlib-runtime` leg downloads them into `target/` (the artifact's paths start there) and marks them executable. Add a program a leg needs to the artifact's `path` list, not to a leg's own `cargo build`. `stdlib_platforms` is empty when `stdlib-runtime` is not selected, which skips the build.
+**Compiler build.** `stdlib-build` (the job named "stdlib compiler build") builds `jaic`, `jacket`, `jailint` and `jaifmt` (`tools/ci/build_stdlib_compiler.sh`) once per Linux platform in `stdlib_platforms` and uploads them as `stdlib-compiler-<platform>`. The Linux `stdlib-runtime` legs start with it and fetch the artifact with `tools/ci/wait_for_compiler.py` into `target/`; they do not wait for another platform's build. A Mac leg runs the script itself: a build job of its own would queue for one of the few Macs before the leg queues again. Add a program a leg needs to the artifact's `path` list and to the script, not to a leg's own `cargo build`. `stdlib_platforms` is empty when `stdlib-runtime` is not selected, which skips the build.
 
 **Windows compiler build.** `windows-stdlib-build` builds `jaic.exe` and `jacket.exe` once per CPU and uploads them as `windows-stdlib-compiler-<cpu>`; the `windows-stdlib` legs start with it, set up as it compiles, and fetch the artifact with `tools/ci/wait_for_compiler.py` (failing if the build job fails or takes over 40 minutes) into `target/<triple>/release/`. The list of builds is `windows_stdlib_builds` in `ci_changes.py`.
 
@@ -345,9 +345,9 @@ def stdlib_matrix(full):
 
 
 def stdlib_platforms(full):
-    """The platforms `stdlib-runtime` runs on, in matrix order: `stdlib-build` builds the compiler once
-    for each and its legs download it."""
-    return list(dict.fromkeys(leg["platform"] for leg in stdlib_matrix(full)))
+    """The platforms `stdlib-build` builds the compiler for, once each, in matrix order: the Linux platforms
+    `stdlib-runtime` runs on, whose legs download it. A Mac leg builds its own."""
+    return list(dict.fromkeys(leg["platform"] for leg in stdlib_matrix(full) if not leg["platform"].startswith("macos")))
 
 
 def sanitizer_matrix(full, macos):

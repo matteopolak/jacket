@@ -5,6 +5,19 @@ use super::{Compiler, Result, ScopeId, TypeId, Value, ast, err, ir};
 use crate::diagnostics::Code;
 use crate::types::TypeKind;
 
+/// A constant expression's value, as an argument of an `#import` passes it on.
+pub(in crate::sema) struct ConstLiteral {
+    pub value: Value,
+    /// `VOID` when it has none.
+    pub ty: TypeId,
+    /// An untyped literal (`3`, `N` for `N :: 3`), which converts to any numeric type it fits.
+    pub untyped: bool,
+    /// An untyped integer with a type of its own (`Origin::Run`).
+    pub own_type: bool,
+    /// The second number of a constant that has one (`Origin::Unsigned`).
+    pub written: Option<i128>,
+}
+
 impl Compiler {
     /// Evaluates `expr` in `scope` as a constant integer; a bool gives 0 or 1. Fails with `ExpectedConstantInteger` for anything else.
     pub fn eval_int(&mut self, scope: ScopeId, expr: &ast::Expr) -> Result<i128> {
@@ -40,21 +53,27 @@ impl Compiler {
         scope: ScopeId,
         expr: &ast::Expr,
     ) -> Result<(Value, TypeId)> {
-        let (value, ty, ..) = self.eval_const_literal(scope, expr)?;
-        Ok((value, ty))
+        let literal = self.eval_const_literal(scope, expr)?;
+        Ok((literal.value, literal.ty))
     }
 
-    /// `eval_const_typed`, plus whether the value is an untyped literal constant (`3`,
-    /// `N` for `N :: 3`), which converts to any numeric type it fits.
-    pub fn eval_const_literal(
+    /// `eval_const_typed`, with what else is known about the constant.
+    pub(in crate::sema) fn eval_const_literal(
         &mut self,
         scope: ScopeId,
         expr: &ast::Expr,
-    ) -> Result<(Value, TypeId, bool, bool)> {
+    ) -> Result<ConstLiteral> {
+        let literal = |value, ty| ConstLiteral {
+            value,
+            ty,
+            untyped: false,
+            own_type: false,
+            written: None,
+        };
         let op = self.eval_const_or_run(scope, expr, None)?;
 
         match op {
-            Operand::Type(t) => Ok((Value::Type(t), TypeId::VOID, false, false)),
+            Operand::Type(t) => Ok(literal(Value::Type(t), TypeId::VOID)),
             constant @ Operand::Const {
                 ..
             } => {
@@ -63,17 +82,24 @@ impl Compiler {
                     value,
                     ty,
                     untyped,
-                    ..
+                    origin,
                 } = constant
                 else {
                     unreachable!("matched as a constant")
                 };
 
-                Ok((value, ty, untyped, own))
+                Ok(ConstLiteral {
+                    value,
+                    ty,
+                    untyped,
+                    own_type: own,
+                    written: match origin {
+                        crate::sema::lower::Origin::Unsigned(w) => Some(self.ty.written.get(w)),
+                        _ => None,
+                    },
+                })
             }
-            Operand::Procs(p) if p.len() == 1 => {
-                Ok((Value::Proc(p[0]), TypeId::VOID, false, false))
-            }
+            Operand::Procs(p) if p.len() == 1 => Ok(literal(Value::Proc(p[0]), TypeId::VOID)),
             other => err(
                 Code::InternalError,
                 expr.span,

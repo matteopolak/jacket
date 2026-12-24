@@ -756,16 +756,19 @@ class Tiers(unittest.TestCase):
         for leg in ci_changes.stdlib_matrix(True):
             self.assertFalse(leg.get("platform_only"), leg)
 
-    def test_the_compiler_is_built_once_for_each_stdlib_platform(self):
+    def test_the_compiler_is_built_once_for_each_linux_stdlib_platform(self):
         for full in (False, True):
             with self.subTest(full=full):
                 self.assertEqual(
                     sorted(ci_changes.stdlib_platforms(full)),
-                    sorted({leg["platform"] for leg in ci_changes.stdlib_matrix(full)}),
+                    sorted({leg["platform"] for leg in ci_changes.stdlib_matrix(full) if leg["platform"].startswith("linux")}),
                 )
         text = (ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8")
         runtime = text[text.index("\n  stdlib-runtime:\n"):text.index("\n  images-ui-intel:\n")]
-        self.assertIn("needs: [changes, stdlib-build]", runtime)
+        # No leg waits for another platform's build: a Linux leg fetches its own, a Mac leg builds it.
+        self.assertIn("needs: changes\n", runtime)
+        self.assertIn('--job "stdlib compiler build (${{ matrix.platform }})"', runtime)
+        self.assertIn("bash tools/ci/build_stdlib_compiler.sh", runtime)
         self.assertNotIn("cargo build", runtime)
 
     def test_each_mac_runs_few_long_jobs_in_the_full_tier(self):

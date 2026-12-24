@@ -17,7 +17,7 @@ cd "$(dirname "$0")"
 
 # A word list on purpose: it is split into file names below.
 base="ca.pem ca.key other_ca.pem other_ca.key server.pem server.key rsa.pem rsa.key wrong_name.pem wrong_name.key expired.pem expired.key unknown.pem unknown.key client.pem client.key"
-extra="inter.pem inter.key deep.pem deep.key inter2.pem inter2.key deeper.pem deeper.key uri.pem uri.key revoked.pem revoked.key ca.crl other_ca.crl client_encrypted.key"
+extra="inter.pem inter.key deep.pem deep.key inter2.pem inter2.key deeper.pem deeper.key uri.pem uri.key revoked.pem revoked.key revoked_client.pem revoked_client.key ca.crl other_ca.crl client_encrypted.key"
 forms="ec_params.pem ec_params.key ec_explicit.pem ec_explicit.key"
 names="$base $extra $forms"
 
@@ -126,19 +126,22 @@ leaf deeper inter2 "$SERVER_NAMES" serverAuth
 # A leaf that names "localhost" in a URI entry only; its dNSName is another host.
 leaf uri ca "DNS:other.test,URI:localhost" serverAuth
 
-# A leaf of ca.pem that its CRL lists as revoked; other_ca's CRL lists nothing.
+# A server's and a client's leaf of ca.pem that its CRL lists as revoked; other_ca's CRL lists nothing.
 leaf revoked ca "$SERVER_NAMES" serverAuth
+leaf revoked_client ca "DNS:client.test" clientAuth
 
-# crl CA OUT [REVOKED]: the revocation list of CA, listing the certificate REVOKED if given.
+# crl CA OUT [REVOKED...]: the revocation list of CA, listing the certificates REVOKED.
 crl() {
     dir="$work/crl_$1"
     mkdir -p "$dir"
     : > "$dir/index.txt"
     echo 01 > "$dir/crlnumber"
-    if [ -n "${3:-}" ]; then
-        serial=$(openssl x509 -in "$3" -noout -serial | sed 's/^serial=//')
-        printf 'R\t21200101000000Z\t200101000000Z\t%s\tunknown\t/CN=revoked.test\n' "$serial" > "$dir/index.txt"
-    fi
+    authority=$1; list=$2
+    shift 2
+    for certificate; do
+        serial=$(openssl x509 -in "$certificate" -noout -serial | sed 's/^serial=//')
+        printf 'R\t21200101000000Z\t200101000000Z\t%s\tunknown\t/CN=%s\n' "$serial" "$certificate" >> "$dir/index.txt"
+    done
     cat > "$dir/ca.cnf" <<CONF
 [ca]
 default_ca = test
@@ -148,10 +151,10 @@ crlnumber = $dir/crlnumber
 default_md = sha256
 default_crl_days = 36500
 CONF
-    openssl ca -config "$dir/ca.cnf" -cert "$1.pem" -keyfile "$1.key" -gencrl \
-        -crl_lastupdate "$START" -crl_nextupdate "$END" -out "$2" 2>/dev/null
+    openssl ca -config "$dir/ca.cnf" -cert "$authority.pem" -keyfile "$authority.key" -gencrl \
+        -crl_lastupdate "$START" -crl_nextupdate "$END" -out "$list" 2>/dev/null
 }
-crl ca ca.crl revoked.pem
+crl ca ca.crl revoked.pem revoked_client.pem
 crl other_ca other_ca.crl
 
 # A key that is encrypted with the password "secret" (PKCS#8, PBES2 with PBKDF2 and AES-256).

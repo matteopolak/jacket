@@ -2,6 +2,7 @@
 C :: #import "Compiler";
 P :: #import "Program_Print";
 F :: #import "File";
+U :: #import "File_Utilities";
 
 #run,host {
     w := C.compiler_create_workspace("print contract");
@@ -47,8 +48,24 @@ F :: #import "File";
 
     for loaded {
         output := sprint("pp_%.txt", C.get_basename_and_path(it));
+
         F.file_delete(output);
         free(output);
+
+        // Files that share a name were written to numbered outputs.
+        number := 2;
+
+        while true {
+            numbered := sprint("pp_%_%.txt", C.get_basename_and_path(it), number);
+
+            defer free(numbered);
+
+            if !U.file_exists(numbered) break;
+
+            F.file_delete(numbered);
+            number += 1;
+        }
+
         free(it);
     }
 

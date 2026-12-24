@@ -1,7 +1,7 @@
 //! Turning a procedure's IR into ops: the builder state, folding and operand selection.
 use super::super::mask;
 use super::op::{Code, CodeBlock, NO_LOC, Op};
-use super::{flow, promote};
+use super::{flow, promote, share};
 use crate::interp::addresses::AddressMap;
 use crate::ir::{self, BinOp, GlobalId, Inst, Ty, Val, inst_vals, term_uses};
 use crate::layout::DataLayout;
@@ -180,6 +180,41 @@ pub(in crate::interp) fn fingerprint(func: &ir::Func) -> (usize, usize, usize, u
         func.vals.len(),
         func.slots.len(),
     )
+}
+
+/// Makes the jumps, which named blocks, name the first op of those. Returns the most results that
+/// a return leaves in the first registers.
+fn aim_at_ops(ops: &mut [Op], blocks: &[CodeBlock]) -> usize {
+    let mut returned = 0;
+
+    for op in ops {
+        match op {
+            Op::Jump {
+                target,
+            }
+            | Op::Branch {
+                target, ..
+            }
+            | Op::BranchCmp {
+                target, ..
+            }
+            | Op::BranchCmpImm {
+                target, ..
+            }
+            | Op::BranchTest {
+                target, ..
+            } => *target = blocks[*target as usize].start,
+            Op::RetN {
+                n, ..
+            } => returned = returned.max(*n as usize),
+            Op::Ret1 {
+                ..
+            } => returned = returned.max(1),
+            _ => {}
+        }
+    }
+
+    returned
 }
 
 /// What is known about a value defined once.
@@ -463,35 +498,14 @@ pub(in crate::interp) fn build(
     }
 
     let (locs, loc_marks) = lower_locs(&mut ops, &mut b.pool, &mut blocks, form.debug);
-    // Endings named blocks; now they name ops.
-    let mut regs = nregs;
+    let returned = aim_at_ops(&mut ops, &blocks);
 
-    for op in &mut ops {
-        match op {
-            Op::Jump {
-                target,
-            }
-            | Op::Branch {
-                target, ..
-            }
-            | Op::BranchCmp {
-                target, ..
-            }
-            | Op::BranchCmpImm {
-                target, ..
-            }
-            | Op::BranchTest {
-                target, ..
-            } => *target = blocks[*target as usize].start,
-            Op::RetN {
-                n, ..
-            } => regs = regs.max(*n as usize),
-            Op::Ret1 {
-                ..
-            } => regs = regs.max(1),
-            _ => {}
-        }
-    }
+    // A debugger finds the parameters in the registers the entry puts them in.
+    let (regs, value_regs) = if form.debug {
+        (nregs, Vec::new())
+    } else {
+        share::share(func, &b.defs, &mut ops, &mut b.pool, &blocks, nregs)
+    };
 
     let mut block_at = vec![0u32; ops.len() + 1];
 
@@ -524,7 +538,8 @@ pub(in crate::interp) fn build(
         pool: b.pool,
         locs,
         loc_marks,
-        regs,
+        regs: regs.max(returned),
+        value_regs,
         source: fingerprint(func),
     };
 

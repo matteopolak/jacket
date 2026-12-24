@@ -234,6 +234,35 @@ timeouts :: (base: string, server: *Server) {
     check(elapsed < 1500, "a trickled head was cut off at the header timeout: % ms, % bytes sent", elapsed, sent);
     Io.close(stream);
 
+    // Empty lines before a request line do not start the header timeout again.
+    stream = raw_connect(server);
+    started = current_time_monotonic();
+
+    for 1..40 {
+        _, error := Io.write(stream, "\r\n");
+        if error != .NONE break;
+        Io.sleep(50);
+
+        if elapsed_milliseconds(started) > 1200 break;
+    }
+
+    responses = read_responses(stream, 1, 200);
+    check(responses.count == 1 && responses[0].status == 408, "empty lines were cut off at the header timeout: %", responses.count);
+    check(closes_within(stream, 100), "and the connection is closed");
+    Io.close(stream);
+
+    // One stray empty line after a request (some clients send one after a body) does not turn
+    // the idle wait into the header timeout.
+    stream = raw_connect(server);
+    send_text(stream, "GET /ping HTTP/1.1\r\nHost: t\r\n\r\n\r\n");
+    responses = read_responses(stream, 1, 3000);
+    check(responses.count == 1 && responses[0].status == 200, "a request before a stray line");
+    Io.sleep(400);
+    send_text(stream, "GET /ping HTTP/1.1\r\nHost: t\r\n\r\n");
+    responses = read_responses(stream, 1, 3000);
+    check(responses.count == 1 && responses[0].status == 200, "the connection waited its idle timeout: %", responses.count);
+    Io.close(stream);
+
     // A body that stops.
     stream = raw_connect(server);
     send_text(stream, "POST /text HTTP/1.1\r\nHost: t\r\nContent-Length: 10\r\n\r\n123");
@@ -713,6 +742,131 @@ handler_closes :: (base: string, server: *Server) {
     Io.close(stream);
 }
 
+// A body sent a byte at a time, each inside `body_timeout`, is refused once the average falls under `min_data_rate`.
+trickled_body :: (base: string, server: *Server) {
+    stream := raw_connect(server);
+
+    send_text(stream, "POST /text HTTP/1.1\r\nHost: t\r\nContent-Length: 1000\r\n\r\n");
+
+    sent := 0;
+
+    while sent < 100 {
+        _, error := Io.write(stream, "x");
+
+        if error != .NONE break;
+
+        sent += 1;
+        Io.sleep(50);
+    }
+
+    responses := read_responses(stream, 1, 5000);
+
+    check(responses.count == 1 && responses[0].status == 408, "a trickled body: % responses after % bytes", responses.count, sent);
+
+    Io.close(stream);
+}
+
+// The average counts, not each piece: a body at twice the rate for longer than the grace period is taken whole.
+steady_body :: (base: string, server: *Server) {
+    stream := raw_connect(server);
+
+    send_text(stream, "POST /text HTTP/1.1\r\nHost: t\r\nContent-Length: 1000\r\n\r\n");
+
+    for 1..10 {
+        send_text(stream, "0123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789");
+        Io.sleep(100);
+    }
+
+    responses := read_responses(stream, 1, 5000);
+
+    check(responses.count == 1 && responses[0].status == 200, "a steady body: %", responses.count);
+
+    Io.close(stream);
+}
+
+HUGE_SIZE :: 64_000_000;
+
+huge :: () -> Response {
+    body := NewArray(HUGE_SIZE, u8,, temp);
+
+    memset(body.data, #char "h", body.count);
+
+    return bytes_response(body, "application/octet-stream");
+}
+
+// With no `write_timeout`, a client that takes nothing is still dropped by the rate.
+unread_response :: (base: string, server: *Server) {
+    stream := raw_connect(server);
+
+    send_text(stream, "GET /huge HTTP/1.1\r\nHost: t\r\n\r\n");
+    Io.sleep(2500);
+
+    received := 0;
+    buffer: [16 * 1024] u8;
+
+    Io.with_deadline(20_000, #code {
+        while received < HUGE_SIZE {
+            count, error := Io.read(stream, buffer);
+
+            if error != .NONE || count == 0 break;
+
+            received += count;
+        }
+    });
+
+    check(received < HUGE_SIZE, "a client that does not read was not cut off: % bytes", received);
+
+    Io.close(stream);
+}
+
+quiet_events :: (stream: *Stream, data: *void) {
+    for 1..3 {
+        if !send_chunk(stream, "data: tick\n\n") return;
+
+        Io.sleep(700);
+    }
+}
+
+events :: () -> Response {
+    return stream_response(quiet_events, null, "text/event-stream");
+}
+
+late_echo :: (link: Link, pending: [] u8, data: *void) {
+    buffer: [32] u8;
+    count, error := Io.read(link.reader, buffer);
+
+    if error == .NONE Io.write(link.writer, string.{ count, buffer.data });
+}
+
+hold_route :: (request: *Request) -> Response {
+    return upgrade_response("example", late_echo);
+}
+
+// Neither a stream that has nothing to send nor an upgraded connection that is silent is measured.
+quiet_streams :: (base: string, server: *Server) {
+    stream := raw_connect(server);
+
+    send_text(stream, "GET /events HTTP/1.1\r\nHost: t\r\nConnection: close\r\n\r\n");
+
+    sent := read_until_closed(stream, 10_000);
+    last := find_index_from_right(sent, "data: tick");
+
+    check(last >= 0 && last != find_index_from_left(sent, "data: tick") && ends_with(sent, "0\r\n\r\n"), "the whole event stream: %", sent);
+
+    Io.close(stream);
+
+    stream = raw_connect(server);
+    send_text(stream, "GET /hold HTTP/1.1\r\nHost: t\r\nConnection: Upgrade\r\nUpgrade: example\r\n\r\n");
+    Io.sleep(1000);
+    send_text(stream, "still here");
+
+    sent = read_until_closed(stream, 5000);
+
+    check(contains(sent, "still here"), "a quiet upgraded connection: %", sent);
+
+    Io.close(stream);
+}
+
 run_with :: (config: Server_Config, test: Server_Test) {
     local: App;
 
@@ -725,6 +879,9 @@ run_with :: (config: Server_Config, test: Server_Test) {
     get(*local, "/blob", blob);
     get(*local, "/download", download);
     get(*local, "/goodbye", goodbye);
+    get(*local, "/huge", huge);
+    get(*local, "/events", events);
+    get(*local, "/hold", hold_route);
 
     run_server(*local, test);
 }
@@ -765,6 +922,31 @@ main :: () {
 
     run_with(quick, timeouts);
     run_with(quick, busy_then_idle);
+
+    // Only the minimum rate is short.
+    paced: Server_Config;
+
+    paced.min_data_rate = 500;
+    paced.data_rate_grace = 500;
+
+    run_with(paced, trickled_body);
+    run_with(paced, steady_body);
+    run_with(paced, quiet_streams);
+
+    reading: Server_Config;
+
+    reading.write_timeout = 0;
+    reading.min_data_rate = 100_000_000;
+    reading.data_rate_grace = 500;
+
+    run_with(reading, unread_response);
+
+    unpaced: Server_Config;
+
+    unpaced.min_data_rate = 0;
+    unpaced.data_rate_grace = 0;
+
+    run_with(unpaced, steady_body);
 
     cap: Server_Config;
 

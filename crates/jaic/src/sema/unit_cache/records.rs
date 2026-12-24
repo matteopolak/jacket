@@ -333,6 +333,7 @@ pub struct EntityRecord {
     /// The untyped constant has a type of its own (`X :: #run -> u32 {...}`).
     pub own_type: bool,
     pub complement: bool,
+    pub written: Option<i128>,
     pub outcome: Outcome,
 }
 

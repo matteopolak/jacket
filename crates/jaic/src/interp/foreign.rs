@@ -984,11 +984,13 @@ impl Interp {
         let parked = self.debug_park_current();
         let mine = self.take_exec_state();
         let loc = mine.loc;
-        // A crash in C names `symbol` and this thread's interpreted call stack.
-        let crash_report = CallGuard::enter(symbol, &mine, program, self.addresses);
-        let result = self.call_unlocked(addr, args, sig, scheduling, plan);
+        let result = {
+            // A crash in C names `symbol` and this thread's interpreted call stack.
+            let _crash_report = CallGuard::enter(symbol, &mine, program, self.addresses);
 
-        drop(crash_report);
+            self.call_unlocked(addr, args, sig, scheduling, plan)
+        };
+
         self.put_exec_state(mine);
 
         if let Some(me) = parked {

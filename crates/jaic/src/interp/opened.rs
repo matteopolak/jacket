@@ -74,6 +74,20 @@ fn settled(path: &Path) -> PathBuf {
     })
 }
 
+/// Whether Windows takes `name` for a device or a pipe, as in `\\.\pipe\x`. It is no file, and even
+/// asking the system about a pipe connects to it, which takes the end the program meant to open.
+fn names_a_device_or_pipe(name: &str) -> bool {
+    let mut parts = name.split(['\\', '/']);
+    let (Some(""), Some(""), Some(server)) = (parts.next(), parts.next(), parts.next()) else {
+        return false;
+    };
+
+    server == "."
+        || parts
+            .next()
+            .is_some_and(|share| share.eq_ignore_ascii_case("pipe"))
+}
+
 /// How a call says that it did what it was asked.
 #[derive(Clone, Copy)]
 enum Success {
@@ -224,7 +238,8 @@ impl Interp {
     fn opened_path(&self, address: u64, wide: bool) -> Option<PathBuf> {
         let named = self
             .opened_text(address, wide)
-            .filter(|path| !path.is_empty())?;
+            .filter(|path| !path.is_empty())
+            .filter(|path| !(cfg!(windows) && names_a_device_or_pipe(path)))?;
         let path = self.host.host_path(&named);
 
         if path.is_absolute() {
@@ -247,6 +262,34 @@ impl Interp {
             self.wide_string(address).ok()
         } else {
             self.c_string(address).ok()
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::names_a_device_or_pipe;
+
+    #[test]
+    fn pipes_and_devices_are_told_from_files() {
+        for name in [
+            r"\\.\pipe\LOCAL\x",
+            "//./pipe/x",
+            r"\\.\NUL",
+            r"\\?\pipe\x",
+            r"\\server\PIPE\x",
+        ] {
+            assert!(names_a_device_or_pipe(name), "{name}");
+        }
+
+        for name in [
+            r"C:\pipe\x",
+            r"\\?\C:\x",
+            r"\\server\share\pipe",
+            "/tmp/pipe/x",
+            "x",
+        ] {
+            assert!(!names_a_device_or_pipe(name), "{name}");
         }
     }
 }

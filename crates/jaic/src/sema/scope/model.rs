@@ -422,6 +422,8 @@ pub struct Entity {
     pub own_type: bool,
     /// An untyped constant declared as a complement, which stays one when read by name.
     pub complement: bool,
+    /// The second number of a constant that has one (`Origin::Unsigned`).
+    pub written: Option<i128>,
     /// A parameter `#bake_arguments` fixed, bound as a constant in the copy's scope. The copy's
     /// body is the original's source, so its uses of the name are those of the parameter.
     pub baked_argument: bool,

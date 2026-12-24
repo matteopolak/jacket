@@ -309,10 +309,12 @@ impl TypeState {
         ty: TypeId,
         bit_pattern: bool,
     ) -> TypeId {
+        let seen = self.seen_by(lit.clone(), ty);
+
         if let Operand::Const {
             value: Value::Int(v),
             ..
-        } = lit
+        } = &seen
             && let Some((bits, signed)) = self.types.int_info(ty)
             && !crate::sema::convert::int_constant_fits(*v, bits, signed, bit_pattern)
             && !(bit_pattern && crate::sema::convert::int_fits(*v, bits, signed))
@@ -344,7 +346,7 @@ impl TypeState {
     /// An untyped integer literal operand of integer type `ty`, wrapped to `ty`'s bits when
     /// it only fits as a bit pattern.
     pub(in crate::sema) fn literal_as_bits(&self, op: Operand, ty: TypeId) -> Operand {
-        match op {
+        match self.seen_by(op, ty) {
             Operand::Const {
                 value: Value::Int(v),
                 untyped: true,

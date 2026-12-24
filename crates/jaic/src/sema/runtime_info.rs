@@ -581,6 +581,20 @@ impl Compiler {
 }
 
 impl TypeState {
+    /// The descriptors that code run now may read before they hold all they will.
+    pub(in crate::sema) fn unfinished_infos(&self) -> Vec<crate::ir::GlobalId> {
+        self.building_infos
+            .iter()
+            .map(|&(_, g)| g)
+            .chain(self.failed_infos.values().copied())
+            .chain(
+                self.enum_member_scopes
+                    .keys()
+                    .filter_map(|ty| self.infos.get(ty).copied()),
+            )
+            .collect()
+    }
+
     /// The types the compiler is in the middle of, in order: their layout, their enum members or
     /// their descriptor.
     fn unfinished(&self) -> Vec<TypeId> {

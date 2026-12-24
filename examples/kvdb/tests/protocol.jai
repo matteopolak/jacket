@@ -293,9 +293,8 @@ Bulk :: struct {
     server: Server;
     rows: s64;
     value_ok: bool;
+    refusal_ok: bool;
 }
-
-BIG_VALUE_SIZE :: 600 * 1000;
 
 bulk_session :: (bulk: *Bulk) {
     error: Io.Io_Error;
@@ -319,8 +318,8 @@ bulk_session :: (bulk: *Bulk) {
     bulk.rows = rows.count - 1;
     free_reply(rows);
 
-    // A value of 600 kB, written and read back through the protocol in one line each way.
-    big := alloc_string(BIG_VALUE_SIZE);
+    // The largest value, written and read back through the protocol in one line each way.
+    big := alloc_string(MAX_VALUE_SIZE);
 
     defer free(big);
 
@@ -344,6 +343,23 @@ bulk_session :: (bulk: *Bulk) {
 
     bulk.value_ok = reply.count == 1 && reply[0].count == "VALUE64 ".count + encoded.count && ends_with(reply[0], encoded);
 
+    // A line past the limit is refused by name, and the server closes that connection.
+    long := alloc_string(MAX_LINE + 1);
+
+    defer free(long);
+
+    for *long it.* = #char "a";
+
+    other, other_error := connect_client(Io.address_to_string(address));
+
+    require(other_error == .NONE, "connecting again");
+
+    refusal, _ := call(*other, long);
+
+    bulk.refusal_ok = refusal.count == 1 && refusal[0] == tprint("ERR the request line is longer than % bytes", MAX_LINE);
+    free_reply(refusal);
+    close_client(*other);
+
     shutdown_reply, _ := call(*client, "SHUTDOWN");
 
     free_reply(shutdown_reply);
@@ -365,11 +381,12 @@ large_replies_and_requests_work :: (t: *Test) {
     Io.io_run(bulk_session, *bulk);
 
     expect_equal(bulk.rows, 1000);
-    expect(bulk.value_ok, "the 600 kB value came back whole");
+    expect(bulk.value_ok, "the largest value came back whole");
+    expect(bulk.refusal_ok, "a line past the limit is refused with the limit");
 
     value, found := store_get(*store, "big");
 
-    expect(found && value.count == BIG_VALUE_SIZE);
+    expect(found && value.count == MAX_VALUE_SIZE);
 } @test
 
 cut_off_session :: (bulk: *Bulk) {

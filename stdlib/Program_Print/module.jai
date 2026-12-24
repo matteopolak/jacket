@@ -2,7 +2,7 @@
 //
 // - [print_expression] writes one expression into a `String_Builder`.
 // - [print_declaration] returns a declaration as a string.
-// - [get_plugin] is a metaprogram plugin that writes a `pp_<file>.txt` for every file the build loads.
+// - [get_plugin] is a metaprogram plugin that writes a `pp_<file>.txt` for every file the build loads (`pp_<file>_2.txt` and so on for files of one name).
 //
 // ```jai
 // Compiler :: #import "Compiler";

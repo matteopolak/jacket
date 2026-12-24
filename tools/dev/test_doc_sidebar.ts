@@ -28,6 +28,7 @@ function classes() {
   return {
     contains: (name: string) => values.has(name),
     add: (name: string) => values.add(name),
+    remove: (name: string) => values.delete(name),
   };
 }
 
@@ -76,7 +77,7 @@ function page(wide: boolean, key = 'modules') {
   const context = {
     window: {} as JacketWindow,
     MutationObserver: Observer,
-    document: { documentElement: {}, querySelector: () => sidebar },
+    document: { documentElement: { classList: classes() }, querySelector: () => sidebar },
     matchMedia: () => ({ matches: wide }),
     sessionStorage: { getItem: () => JSON.stringify({ k: 'modules', o: ['Core'], t: 19 }) },
   };
@@ -166,7 +167,7 @@ test('the early outline selects its first section when all headings are below th
       observe() {}
     },
     document: {
-      documentElement: {},
+      documentElement: { classList: classes() },
       querySelector: (selector: string) => (selector === '.toc' ? toc : null),
       querySelectorAll: () => [],
       createElement: () => button,
@@ -174,7 +175,10 @@ test('the early outline selects its first section when all headings are below th
     },
   };
   vm.runInNewContext(source, context);
+  const root = context.document.documentElement.classList;
+  assert(root.contains('placing'), 'the outline is unseen while the page is parsed');
   context.window.jacketPage(false);
+  assert(!root.contains('placing'), 'the outline shows once its lists are open');
   assert(
     group.classList.contains('open'),
     'early and deferred outlines must select the same first section',

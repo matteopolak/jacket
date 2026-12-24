@@ -108,6 +108,8 @@ mod generic_pointers;
 mod getrect_clipboard_dependency;
 #[path = "hex_float_literals.rs"]
 mod hex_float_literals;
+#[path = "high_bit_constants.rs"]
+mod high_bit_constants;
 #[path = "host_long_double.rs"]
 mod host_long_double;
 #[path = "host_runs.rs"]
@@ -170,6 +172,8 @@ mod interp_inline;
 mod interp_lanes;
 #[path = "interp_native_frame.rs"]
 mod interp_native_frame;
+#[path = "interp_shared_registers.rs"]
+mod interp_shared_registers;
 #[path = "interp_stack_trace.rs"]
 mod interp_stack_trace;
 #[path = "interpolates.rs"]
@@ -214,8 +218,12 @@ mod meta_op_names;
 mod metaprogram_reports;
 #[path = "mixed_comparisons.rs"]
 mod mixed_comparisons;
+#[path = "modify_answers.rs"]
+mod modify_answers;
 #[path = "module_parameter_defaults.rs"]
 mod module_parameter_defaults;
+#[path = "module_parameter_enums.rs"]
+mod module_parameter_enums;
 #[path = "module_private_names.rs"]
 mod module_private_names;
 #[path = "module_this.rs"]

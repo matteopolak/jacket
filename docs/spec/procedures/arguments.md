@@ -97,6 +97,8 @@ For a type-safe variable-argument procedure, the compiler places each argument i
 #module_parameters (DEBUG_MODE := false, CACHE_LINE_SIZE : $32 = 64);
 ```
 
+A parameter whose default is a member of an enum, such as `E := Kind.X`, has that enum's type, and an import gives it what a declaration of that type accepts: a member (`E=.Y`) or a number, while a string or a boolean is a type error. A default the import replaces is not evaluated.
+
 ### Scope and evaluation
 
 Module parameter declarations are in their own higher scope, so they never rely on the module's other variables. The module may define its parameter types, and other code can obtain those types before the rest of the module is compiled.[63][64]

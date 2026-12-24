@@ -17,10 +17,10 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - `-backend direct` uses AVX2 and wasm `simd128` in `#target_features` procedures that name them.
 - `jaic -module_units -cache <dir>` rebuilds an optimized program after an edit by optimizing only the folders the edit changed.
 - Compile-time debugging steps by statement, shows columns, and links frames in `#insert` text to their `#insert`.
-- Debugger expressions take arithmetic and casts, and skip the right side of a decided `&&` or `||`.
 - Debuggers see what a procedure returns instead of `void`.
 - Debuggers show `context` as a variable, the pushed one inside `push_context`.
 - Debuggers show a local from its declaration on, and a macro's parameters.
+- Debugger expressions take arithmetic and casts, and skip the right side of a decided `&&` or `||`.
 
 #### Targets
 
@@ -84,8 +84,9 @@ Adds an iOS target, C library bindings at any version, a language specification 
 
 #### Tools and editors
 
-- `jacket debug`, and F5 in VS Code, debug programs with Jai values on Linux and macOS.
 - The guide has a chapter on windows, input and drawing.
+- `jacket debug`, and F5 in VS Code, debug programs with Jai values on Linux and macOS.
+- `jacket debug` debugs a program in an editor over `lldb-dap`, on Linux and macOS.
 - The docs have a Specification section: language rules by topic, with keyword, directive and operator indexes.
 - `jacket doc` sites get a working playground with no setup; `--no-playground` leaves it out.
 - `jaifmt` puts a list with a trailing comma on one line per item, and joins one without it. (#114, @sstadick)
@@ -163,12 +164,15 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - `Bindings_Generator` leaves out the comments of Apple SDK headers unless `keep_apple_sdk_comments` is set.
 - Byte-set and regex searches on x86-64 use SSE4.2 or AVX2 when the processor has them.
 - `Extensions/Fuzz` releases what each case allocated and did not free.
+- `Deep_Copy` copies fixed array members, and what they point to, instead of asserting.
+- `thread_deinit` releases a thread that was never started instead of asserting.
 
 #### Tools and editors
 
 - `LICENSE-EXCEPTION` now covers sites made with `jacket doc` and the page and scripts of web builds: any license works.
 - Generating bindings uses the machine's libclang and says how to install a missing one.
 - The language server rechecks less after an edit, a paste, an undo or a half-typed declaration.
+- Editing only blank lines or comments no longer makes the language server check the program again.
 - Tools built from a checkout find its `stdlib/` without `JAIC_STDLIB`.
 - `jacket migrate` rewrites imports of moved modules and their renamed names.
 - `jailint` warns when the result of `Io.lock` is ignored.
@@ -183,8 +187,11 @@ Adds an iOS target, C library bindings at any version, a language specification 
 
 #### Language and compiler
 
-- The compile-time debugger hides a local on the statement that declares it, before it has a value.
 - A sign-bit flag reads negative, and named decimal constants no longer wrap.
+- Padding in a struct that `#run` returns is zero, so building the same program again gives the same bytes.
+- Printing deeply nested values on a fiber no longer overflows the interpreter's stack.
+- `0xFFFF_FFFF_FFFF_FFFF > 0` is false: constant folding reads high-bit `s64` constants as negative.
+- The compile-time debugger hides a local on the statement that declares it, before it has a value.
 - A struct whose inserted `Code` declares it again is an error, not a hang.
 - A note about a declaration underlines its name, not the whole header.
 - `inline 5;` is an error: `inline` needs a call or a procedure.
@@ -197,6 +204,8 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - A float module parameter given an integer stays a float.
 - Error carets line up after wide characters.
 - A lambda that writes its parameter types binds `$T` from them.
+- A named return value can be declared with `: =`.
+- Simp logs why a texture loaded before a render target fails.
 - `jailint` no longer offers to delete a declaration after an `#if` that holds `#scope_file`.
 - `#bake_arguments` that fixes every polymorph variable runs the `#modify` block on the values.
 - VS Code stops tests started from a lens, opens generated code and survives builds that print a lot.
@@ -212,13 +221,17 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - Now errors: string escapes above 255, misspelled cast modifiers, `using` on a number, duplicate `case;`, misplaced `#through`.
 - Also errors: parameters baked twice, `for_expansion` without `#expand`, `return` in deferred code, enum members past their type's maximum.
 - Returning named struct results in another order, or past a `defer`, gives the values written.
+- A module parameter defaulted to an enum member has that enum's type.
 - `return 1, b = 2;` works when the first result has no name.
 - A `return` that writes one result twice is an error.
 - A named `return` that leaves out an unnamed result is a compile error, not a run-time trap.
 - Hover keeps a parameter's size after an edit to the polymorphic struct it uses.
 - Compile-time code that uses SIMD byte lookups or 128-bit integers runs faster on Windows.
+- A `#modify` block that only computes runs once for the same types, so checking is faster.
 - A macro's `return` that leaves out a result is an error, instead of returning garbage.
 - A macro's named results can be assigned in its body, as a procedure's can.
+- `Type_Info_Struct.members` lists the constants a struct declares inside `#if` branches.
+- With `-cache`, a `#modify` block that reads type information no longer rejects types it accepts.
 - A pinned library's second module (`Vulkan/No_Prototypes`) uses the pinned version too.
 - Opening a file no longer lets an unused macro or polymorph start programs or services.
 - Opening a file no longer runs an unused macro's compile-time code on made-up argument values.
@@ -308,6 +321,15 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - `Extensions/Args` reports a bad field note at your struct, not inside the library.
 - `rgb_to_hsv` no longer returns hue 360.
 - Unreadable clipboard data, such as another program's image, returns an empty string and logs.
+- The Http server drops clients that send or read more slowly than a configurable minimum rate.
+- A pooled Postgres connection no longer passes settings, locks or temporary tables to its next borrower.
+- `create_process` logs the program and the system's reason when it cannot start it.
+- `Extensions/Io` on io_uring no longer drops connections accepted ahead when `io_run` ends.
+- `Io.connect_unix` refuses at once when the listener's backlog is full, instead of hanging.
+- `Mail` encodes sender and recipient names outside ASCII.
+- `Mail` sends only the address in the envelope, refusing text that would add SMTP parameters.
+- `Extensions/Http`: empty lines before a request no longer hold a server connection past `header_timeout`.
+- `Extensions/Tls`: a server with `client_auth` refuses client certificates revoked by `crl_pem`.
 - `Extensions/Io`: a closed socket or file can no longer reach whichever one reuses its number.
 - `Extensions/Http` reads a server's answer while uploading, so an early refusal isn't lost or waited out.
 - Reading an `Http` response into temporary storage no longer crashes the next request, and small bodies don't leak.
@@ -423,6 +445,13 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - `parse_arguments` takes a negative number such as `-5` as a free argument.
 - Text at huge sizes no longer renders, at gigabytes each, glyphs the atlas cannot hold.
 - Extensions/Geometry finds where nearly parallel segments meet instead of reporting them apart.
+- On Windows, a working folder too long to start a program in is logged as the reason.
+- `Extensions/Audio` opens Vorbis files with long or non-ASCII paths on Windows.
+- Windows: compile-time code in two workspaces can capture process output at the same time.
+- The kvdb example opens logs over 1 GiB and accepts a SET64 of the largest value.
+- Removing the same entry twice in one `Table` or `Map` loop asserts instead of miscounting.
+- `Program_Print` writes files that share a name to separate outputs.
+- `print_vars` and `Program_Print` write `1.5` as `1.5`, not `0.00000015e7`.
 
 #### Bindings
 
@@ -499,6 +528,8 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - In the browser, a second mouse button, AltGr characters and a last line without a newline arrive.
 - The playground's `current_time_consensus()` gives the real time.
 - `dep remove` refuses while a workspace member takes the dependency, and `dep check` reports leftovers.
+- A docs site page’s outline no longer jumps while a long page loads.
+- `jailint` no longer panics when a procedure stores a parameter's address outside itself.
 
 #### Examples
 

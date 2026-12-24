@@ -398,3 +398,11 @@ fn lifetime_cleanup_queries_distinguish_storage_from_reusable_headers() {
         assert!(findings[0].start < text.find("good_pool ::").unwrap());
     }
 }
+
+#[test]
+fn lifetime_a_stored_parameter_address_is_reported() {
+    let path = repo().join("tests/lint/pointer_lifetime/strict/stored-parameter.jai");
+    let (findings, text) = lint(&path, &[("returned_local_address", Level::Warn)]);
+
+    assert_eq!(findings.len(), 1, "{}", rendered(&findings, &text, &path));
+}

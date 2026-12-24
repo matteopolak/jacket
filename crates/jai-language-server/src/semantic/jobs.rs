@@ -16,6 +16,7 @@ use std::time::Instant;
 use jaic::interrupt::Stop;
 use jaic::parser::SharedParseReuse;
 use jaic::paths::CanonCache;
+use jaic::sema::Compiler;
 use jaic::target::TargetOs;
 
 use super::closed_syntax::closed_syntax;
@@ -77,7 +78,10 @@ impl Job {
         // this compile, which has declared them with what they load: no compile of their own.
         compiled.compiler.fill_unit_cache(&compiled.errors);
 
-        compiled.calls = open_calls(&compiled, open.keys());
+        let compilers =
+            std::iter::once(&compiled.compiler).chain(compiled.others.iter().map(|p| &p.compiler));
+
+        compiled.calls = open_calls(compilers, open.keys());
         compiled.parses = super::parses::parses(&open);
 
         Some(compiled)
@@ -86,16 +90,14 @@ impl Job {
 
 /// The calls resolved in each of `open`, from the first program that compiled it: the root's
 /// own, then the ones its metaprogram built.
-fn open_calls<'a>(
-    compiled: &Compiled,
+pub(super) fn open_calls<'a, 'c>(
+    compilers: impl Iterator<Item = &'c Compiler> + Clone,
     open: impl Iterator<Item = &'a PathBuf>,
 ) -> BTreeMap<PathBuf, Arc<crate::hierarchy::FileCalls>> {
     open.filter_map(|path| {
-        let calls = std::iter::once(&compiled.compiler)
-            .chain(compiled.others.iter().map(|p| &p.compiler))
-            .find_map(|compiler| {
-                crate::hierarchy::file_calls(compiler, find_file(compiler, path)?)
-            })?;
+        let calls = compilers.clone().find_map(|compiler| {
+            crate::hierarchy::file_calls(compiler, find_file(compiler, path)?)
+        })?;
 
         Some((path.clone(), Arc::new(calls)))
     })

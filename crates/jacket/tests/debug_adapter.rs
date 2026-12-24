@@ -79,6 +79,8 @@ impl Debugger {
 
         assert_eq!(capabilities["supportsConditionalBreakpoints"], true);
         assert_eq!(capabilities["supportsSetVariable"], false);
+        // Restarting is a new launch, which builds again.
+        assert_ne!(capabilities["supportsRestartRequest"], true);
         assert_eq!(capabilities["exceptionBreakpointFilters"], json!([]));
 
         Self {

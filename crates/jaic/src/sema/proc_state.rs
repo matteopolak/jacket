@@ -174,6 +174,9 @@ pub struct ProcState {
     /// once compile-time code no longer runs (`Compiler::release_lowered_code`), a body checked
     /// again (`Compiler::ide_replace_body`) is answered from it.
     pub(in crate::sema) modify_results: HashMap<ModifyKey, ModifyResult>,
+    /// What each `#modify` block that only computed returned in a compile with no unit cache, and
+    /// the count of declarations (`Compiler::modify_generation`) it holds for.
+    pub(in crate::sema) modify_answers: HashMap<ModifyKey, (u64, ModifyResult)>,
 }
 
 /// A `#modify` block (where it is written and the scope it runs in) and the values of its

@@ -445,6 +445,7 @@ impl Out {
         self.bool(e.untyped_const);
         self.bool(e.own_type);
         self.bool(e.complement);
+        self.opt(e.written.as_ref(), |out, n| out.i128(*n));
 
         match &e.outcome {
             Outcome::Resolved(a) => {
@@ -868,6 +869,7 @@ impl In<'_> {
             untyped_const: self.bool()?,
             own_type: self.bool()?,
             complement: self.bool()?,
+            written: self.opt(Self::i128)?,
             outcome: match self.u8()? {
                 0 => Outcome::Resolved(self.answer()?),
                 1 => Outcome::Failed(self.diagnostic()?),

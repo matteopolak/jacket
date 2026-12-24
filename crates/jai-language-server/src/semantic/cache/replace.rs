@@ -1,5 +1,6 @@
 //! Replacing the part of a kept compile that an edit lies in.
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 use jaic::source::{FileId, Span};
 
@@ -8,8 +9,10 @@ use super::body_edit::{
 };
 use super::fallback::DeclarationFallback;
 use super::inputs::Inputs;
+use super::trivia::Trivia;
 use super::{Cache, CompileKind, CompileRecord};
-use crate::semantic::{Analysis, Buffers};
+use crate::semantic::jobs::open_calls;
+use crate::semantic::{Analysis, Buffers, common_ends};
 
 impl Cache {
     /// Keeps `parse`, made ahead of the text with `key`, for a body of it to be replaced from.
@@ -117,6 +120,124 @@ impl Cache {
         };
 
         self.log_replacement(|| record);
+        Some(at)
+    }
+
+    /// Make a kept compile of `root` answer for `inputs` when they differ from what it read only
+    /// in the white space and comments of one open file: the compile's spans move to the new
+    /// text and nothing is checked again. Otherwise `None`.
+    pub(super) fn replace_trivia(
+        &mut self,
+        root: &Path,
+        dirs: &[PathBuf],
+        given: &Buffers,
+        inputs: &Inputs,
+    ) -> Option<usize> {
+        let (at, path, edit, new) = (0..self.entries.len()).rev().find_map(|at| {
+            let a = &self.entries[at];
+
+            if !a.takes_edits_in_place(root, dirs) || !a.files.keys().eq(inputs.files.keys()) {
+                return None;
+            }
+
+            let mut differing = inputs.files.iter().filter(|(path, new)| {
+                let old = &a.files[*path];
+
+                !(Arc::ptr_eq(old, new) || old == *new)
+            });
+            let (path, new) = differing.next()?;
+
+            // A program a metaprogram built from the file is checked again.
+            if differing.next().is_some()
+                || a.reads.borrow().read_by_code(path)
+                || a.others
+                    .iter()
+                    .any(|p| crate::semantic::compile::find_file(&p.compiler, path).is_some())
+            {
+                return None;
+            }
+
+            let old = std::str::from_utf8(&a.files[path]).ok()?;
+            let edit = Trivia::between(old, std::str::from_utf8(new).ok()?)?;
+
+            Some((at, path.clone(), edit, new.clone()))
+        })?;
+        let new = std::str::from_utf8(&new).ok()?;
+        let entry = &mut self.entries[at];
+        let file = entry.file(&path)?;
+
+        // What earlier edits replaced goes into the file first.
+        if !settle(entry) {
+            self.entries.remove(at);
+
+            return None;
+        }
+
+        let old = entry.compiler.src.sources.get(file).text.clone();
+
+        if old.as_bytes() != &*entry.files[&path] {
+            return None;
+        }
+
+        let from = common_ends(old.as_bytes(), new.as_bytes()).0 as u32;
+
+        // Lines and columns below the edit that compile-time code was given stay as they were.
+        if let Some((was, now)) = edit.token_from(from)
+            && jaic::source::LineIndex::new(&old).line_byte_col(was as usize)
+                != jaic::source::LineIndex::new(new).line_byte_col(now as usize)
+            && entry.compiler.ide_location_read_from(file, from)
+        {
+            return None;
+        }
+
+        // Settling retired the file's segments: only spans of the file itself are left.
+        let to_new = |id, offset| (id == file).then(|| edit.to_new(offset));
+
+        match entry
+            .compiler
+            .ide_rebase_file(file, Arc::from(new), &to_new)
+        {
+            Ok(()) => {}
+            Err(jaic::ide::RebaseRefused::NoTree) => return None,
+            // Some spans moved and some did not.
+            Err(jaic::ide::RebaseRefused::Lost) => {
+                self.entries.remove(at);
+
+                return None;
+            }
+        }
+
+        for error in entry
+            .errors
+            .iter_mut()
+            .chain(entry.handed.values_mut().flatten())
+        {
+            error.spans_mut(&mut |span| {
+                if span.file == file {
+                    span.start = edit.to_new(span.start);
+                    span.end = edit.to_new(span.end);
+                }
+            });
+        }
+
+        // The calls resolved beside the compile name places in the file as it was.
+        let compilers =
+            std::iter::once(&entry.compiler).chain(entry.others.iter().map(|p| &p.compiler));
+
+        entry.calls = open_calls(compilers, entry.calls.keys());
+        entry.enriched = None;
+        entry.lints.clear();
+        entry.summaries.moved(file);
+        entry.found.borrow_mut().clear();
+        entry.key = inputs.key;
+        entry.files = inputs.files.clone();
+        entry.quick = Some((inputs.quick, given.clone()));
+        self.log_replacement(|| CompileRecord {
+            root: root.to_path_buf(),
+            kind: CompileKind::Trivia,
+            files: vec![path],
+            seconds: 0.0,
+        });
         Some(at)
     }
 

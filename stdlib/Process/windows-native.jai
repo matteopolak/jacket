@@ -43,7 +43,7 @@ native_launch :: (child: *Process, arguments: [] string, working_directory := ""
     directory: *u16;
 
     if working_directory.count > 0 {
-        directory = Text.to_utf16(working_directory); // `CreateProcessW` takes no `\\?\` folder
+        directory = Text.to_utf16(working_directory); // a `\\?\` form would not lift Windows' limit
         if !directory return false;
     }
 
@@ -65,6 +65,11 @@ native_launch :: (child: *Process, arguments: [] string, working_directory := ""
         if attributes_initialized Windows_Api.DeleteProcThreadAttributeList(attribute_memory);
         free(attribute_memory);
     }
+
+    // Declared after the other clean-up so that it runs first, while the error of the failed call is still the last one.
+    failure: u32;
+
+    defer if !committed report_launch_failure(arguments[0], failure);
 
     flags: u32 = 4; // CREATE_SUSPENDED, until job ownership has been established.
     inherit: Windows_Api.BOOL;
@@ -119,16 +124,21 @@ native_launch :: (child: *Process, arguments: [] string, working_directory := ""
     if block.count flags |= 0x400; // CREATE_UNICODE_ENVIRONMENT
 
     process: Windows_Api.PROCESS_INFORMATION;
-    if Windows_Api.CreateProcessW(null, command, null, null, inherit, flags, ifx block.count then block.data else null, directory, *startup.info, *process) == 0 return false;
+    if Windows_Api.CreateProcessW(null, command, null, null, inherit, flags, ifx block.count then block.data else null, directory, *startup.info, *process) == 0 {
+        if Windows_Api.GetLastError() == 267 Text.log_refused_working_folder(working_directory); // ERROR_DIRECTORY
+        return false;
+    }
 
     result.info = process;
 
     if valid_handle(result.job_handle) && Windows_Api.AssignProcessToJobObject(result.job_handle, result.info.hProcess) == 0 {
+        failure = Windows_Api.GetLastError();
         terminate_and_wait(result.info.hProcess);
         return false;
     }
 
     if Windows_Api.ResumeThread(process.hThread) == -1 {
+        failure = Windows_Api.GetLastError();
         terminate_and_wait(result.info.hProcess);
         return false;
     }
@@ -474,8 +484,9 @@ pipe_pair :: (stream: *Process.Pipe, is_input: bool) -> bool, Windows_Api.HANDLE
         serial = old;
     }
 
-    // Under `LOCAL\`: the only pipe names a process in an AppContainer may create.
-    name := Text.to_utf16(tprint("\\\\.\\pipe\\LOCAL\\cleanroom-io-%-%", Windows_Api.GetCurrentProcessId(), serial));
+    // Under `LOCAL\`: the only pipe names a process in an AppContainer may create. The counter's address is in the name
+    // because one process can hold several programs, each with its own count: those a compiler runs at compile time.
+    name := Text.to_utf16(tprint("\\\\.\\pipe\\LOCAL\\cleanroom-io-%-%-%", Windows_Api.GetCurrentProcessId(), cast(u64) *pipe_counter, serial));
 
     defer free(name);
     access: u32 = 1; // PIPE_ACCESS_INBOUND: parent reads child's output.
@@ -598,3 +609,14 @@ ERROR_INSUFFICIENT_BUFFER :: 122;
 ERROR_OPERATION_ABORTED :: 995;
 ERROR_IO_INCOMPLETE :: 996;
 ERROR_NOT_FOUND :: 1168;
+
+// Logs why `program` could not be started, and leaves the system's error as the last one for the caller. `code` is that
+// error, or 0 when the last one still is.
+report_launch_failure :: (program: string, code: u32) {
+    if !code code = Windows_Api.GetLastError();
+
+    message := tprint("cannot run %: %\n", program, System.get_error_string(code));
+
+    context.logger(message, context.logger_data, Log_Info.{ common_flags = .ERROR });
+    Windows_Api.SetLastError(xx code);
+}

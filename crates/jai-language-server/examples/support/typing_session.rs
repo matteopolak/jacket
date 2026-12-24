@@ -117,6 +117,9 @@ pub(crate) struct Config {
     /// The incremental checker runs only the scenario that adds, removes and replaces top-level
     /// declarations (`declaration_edits`), which a kept compile takes in place.
     pub declarations_only: bool,
+    /// The incremental checker runs only the scenario that edits white space and comments
+    /// (`comment_edits`).
+    pub comments_only: bool,
 }
 
 impl Default for Config {
@@ -132,6 +135,7 @@ impl Default for Config {
             max_failures: 1,
             deadline: None,
             declarations_only: false,
+            comments_only: false,
         }
     }
 }

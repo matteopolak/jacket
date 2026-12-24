@@ -2568,6 +2568,20 @@
       }
     },
     {
+      "id": "int-high-bit-constant-overflow",
+      "source": "negative/int-high-bit-constant-overflow.jai",
+      "sha256": "2d8813fa7d028494dcea242a71f99812a36b26a09c01a93890bc8b4732d563ca",
+      "suite": "negative",
+      "feature": "a constant computed from a high-bit s64 must fit an unsigned type",
+      "kind": "negative",
+      "target": "host",
+      "dependencies": [],
+      "negative": {
+        "check": "constant 1844674407370955161 does not fit in u32",
+        "code": "constant-out-of-range"
+      }
+    },
+    {
       "id": "int-constant-argument-overflow",
       "source": "negative/int-constant-argument-overflow.jai",
       "sha256": "70fb99ffd9a0bc6c04322cf67a9296666f05238c25ca5dbc0b92ca0b6586c090",

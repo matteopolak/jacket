@@ -4,6 +4,7 @@ use super::wrap::Site;
 use super::{complement_in, int_constant_fits, int_to_float};
 use crate::diagnostics::{BoolRole, Code, Data};
 use crate::sema::TypeState;
+use crate::sema::binary::high_bit;
 use crate::sema::lower::{FnCtx, Operand, Origin};
 use crate::sema::modules::INFERRED_PARAM;
 use crate::sema::{Compiler, Diagnostic, ProcId, Result, Span, TypeId, Value, err};
@@ -322,6 +323,15 @@ impl Compiler {
         span: Span,
     ) -> Result<Option<Operand>> {
         let tr = self.ty.types.repr(to);
+        // A constant with a second reading gives it to the types that take one.
+        let written;
+        let value = match origin {
+            Origin::Unsigned(w) if self.ty.takes_unsigned(to) => {
+                written = Value::Int(self.ty.written.get(w));
+                &written
+            }
+            _ => value,
+        };
 
         if let Some(fmt) = self.ty.types.wide_float(to) {
             if self.ty.types.wide_float(ty).is_none()
@@ -397,7 +407,7 @@ impl Compiler {
                 Value::Int(complement.unwrap_or(*i))
             }
             Value::Int(i) if self.ty.types.is_float(tr) && untyped => {
-                Value::float(int_to_float(*i, tr))
+                Value::float(int_to_float(high_bit::read_as(ty, *i), tr))
             }
             Value::Float(x, precision)
                 if self.ty.types.is_float(tr)

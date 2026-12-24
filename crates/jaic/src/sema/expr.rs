@@ -136,13 +136,21 @@ impl Compiler {
     }
 
     /// A procedure name casts like the procedure value it denotes, and has that value's type as
-    /// an expression (`cast(*void) Module.procedure`).
+    /// an expression (`cast(*void) Module.procedure`). An integer is not a `target` for one.
     fn cast_procedure_operand(
         &mut self,
         f: &mut FnCtx,
         op: Operand,
-        span: crate::source::Span,
+        target: TypeId,
+        (span, cast): (crate::source::Span, crate::source::Span),
     ) -> Result<Operand> {
+        if self.ty.types.is_integer(target)
+            && (matches!(op, Operand::Procs(_))
+                || matches!(self.ty.types.kind(op.ty()), TypeKind::Proc(_)))
+        {
+            self.reject_procedure_cast_to_integer(cast, target);
+        }
+
         let Operand::Procs(_) = op else {
             return Ok(op);
         };
@@ -206,6 +214,10 @@ impl Compiler {
 
         if matches!(expr.kind, E::Ident(..) | E::Member(..)) {
             result = result.map(Operand::named_constant);
+        }
+
+        if let (Ok(op), Some(expected)) = (&mut result, expected) {
+            self.ty.read_for(op, expected);
         }
 
         if result.is_err() && matches!(expr.kind, E::Member(..)) {
@@ -790,6 +802,7 @@ impl Compiler {
                 let op = self.check_expr(f, scope, value, operand_expected);
                 let op = self.say_what_cast_covers(op, span, ty.is_some().then_some(target), value);
                 let op = self.modifier_as_value(value, target, op)?;
+                let op = self.ty.seen_by(op, target);
 
                 if self.ed.is_live() {
                     self.ide_note_cast(span, target, &op);
@@ -799,14 +812,7 @@ impl Compiler {
                     self.warn_cast_shift_precedence(span, value, op.ty(), target);
                 }
 
-                if self.ty.types.is_integer(target)
-                    && (matches!(op, Operand::Procs(_))
-                        || matches!(self.ty.types.kind(op.ty()), TypeKind::Proc(_)))
-                {
-                    self.reject_procedure_cast_to_integer(span, target);
-                }
-
-                let op = self.cast_procedure_operand(f, op, value.span)?;
+                let op = self.cast_procedure_operand(f, op, target, (value.span, span))?;
                 let op = if flags.no_check || flags.truncate || flags.force {
                     op
                 } else {
@@ -1063,6 +1069,8 @@ impl Compiler {
             }
             E::Line => {
                 let (line, _) = self.src.sources.get(span.file).line_col(span.start);
+
+                self.note_located(span);
                 Ok(Operand::untyped_int(line as i128))
             }
             E::ProcedureName(_) => {

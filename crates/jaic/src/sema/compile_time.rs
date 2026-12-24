@@ -32,6 +32,9 @@ pub struct CompileTime {
     pub(crate) temporary: super::temporary::Temporary,
     /// The polymorphic procedure an editor is sketching (`ide::sketch`).
     pub(crate) sketched: Option<crate::ide::sketch::Sketched>,
+    /// Where the program was given a line or column number of its own source (`#location`,
+    /// `#line`, an exported node's place), for `Compiler::ide_location_read_from`.
+    pub(crate) located: crate::fxhash::HashSet<crate::source::Span>,
     /// Compile-time code run so far, of any kind.
     pub(crate) executions: u64,
     /// What `compile_time_state_changed` found, and the count of `executions` it holds for.
@@ -39,6 +42,8 @@ pub struct CompileTime {
     /// How many runs started where a global was changed, and whether one made a constant.
     pub(crate) changed_runs: u64,
     pub(crate) constant_from_changed: bool,
+    /// The code found to be nothing an answer cannot be kept for (`run_reached_is_known`).
+    pub(in crate::sema) cleared: super::unit_cache::Cleared,
     /// Compile-time runs that ended in a trap so far.
     pub traps: u64,
     /// Top-level `#run` expressions and the scope each is evaluated in.
@@ -76,10 +81,12 @@ impl CompileTime {
             context_building: false,
             temporary: super::temporary::Temporary::default(),
             sketched: None,
+            located: crate::fxhash::HashSet::default(),
             executions: 0,
             state_changed: None,
             changed_runs: 0,
             constant_from_changed: false,
+            cleared: super::unit_cache::Cleared::default(),
             traps: 0,
             top_level_runs: Vec::default(),
             asserts: Vec::default(),
@@ -99,5 +106,14 @@ impl Drop for Compiler {
     /// program, sources and types: stop and join them before any field is dropped.
     fn drop(&mut self) {
         self.ct.interp.shutdown();
+    }
+}
+
+impl super::Compiler {
+    /// Note that the program was given the line or column of `span`, in an editor's compile.
+    pub(crate) fn note_located(&mut self, span: crate::source::Span) {
+        if self.ed.facts().is_some() {
+            self.ct.located.insert(span);
+        }
     }
 }

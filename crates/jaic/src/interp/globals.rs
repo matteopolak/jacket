@@ -402,19 +402,21 @@ impl Interp {
             return true;
         }
 
-        let state = std::mem::take(&mut self.state);
+        let mut state = std::mem::take(&mut self.state);
         let (mut wanted, mut held) = (Vec::new(), Vec::new());
-        let changed = state
-            .iter()
-            .copied()
-            .filter(|&g| Some(g) != except)
-            .any(|g| {
-                program.globals[g.0 as usize].size > COMPARED
-                    || !self.holds_initial(program, g, &mut wanted, &mut held)
-            });
+        let changed = state.iter().position(|&g| {
+            Some(g) != except
+                && (program.globals[g.0 as usize].size > COMPARED
+                    || !self.holds_initial(program, g, &mut wanted, &mut held))
+        });
+
+        // What has changed mostly stays so: the next look finds it first.
+        if let Some(at) = changed {
+            state.swap(0, at);
+        }
 
         self.state = state;
-        changed
+        changed.is_some()
     }
 
     /// Puts every global that [`Self::state_changed`] looks at back to what it starts with. What

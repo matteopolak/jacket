@@ -776,7 +776,15 @@ impl Parser<'_> {
         } else {
             None
         };
-        let (ty, default) = if name.is_some() && self.eat(P::ColonEq) {
+        // `y := v`, or the same written `y: = v`.
+        let inferred = name.is_some()
+            && (self.eat(P::ColonEq)
+                || (self.at(P::Colon) && matches!(self.tok_at(1), Tok::Punct(P::Eq)) && {
+                    self.bump();
+                    self.bump();
+                    true
+                }));
+        let (ty, default) = if inferred {
             (None, Some(self.parse_expr()?))
         } else {
             if name.is_some() {

@@ -39,6 +39,11 @@ H2_Stream :: struct {
     refs := 1; // the connection's table; whoever uses the stream adds one
 
     send_window: s64; // what we may still send
+    // Against the connection's `min_data_rate`: what waiting on the peer may still take, and the connection's totals
+    // when this stream last waited. Streams share the link, so progress on any of them counts.
+    write_credit: s64;
+    sent_mark: s64;
+    received_mark: s64;
     recv_window: s64; // what the peer may still send
     unacked: s64; // bytes the user took that the peer has not been told about
 
@@ -131,6 +136,11 @@ H2_Conn :: struct {
     write_timeout: s64;
     idle_timeout: s64;
     body_timeout: s64;
+    min_data_rate: s64; // bytes a second the peer must take (servers); see pace.jai
+    data_rate_grace: s64;
+    write_credit: s64;
+    data_sent: s64; // DATA bytes of every stream, what the rate of a flow-controlled stream is measured by
+    data_received: s64; // likewise for request bodies
     max_header_list: s64;
     max_headers: int;
 
@@ -272,9 +282,7 @@ h2_writer :: (conn: *H2_Conn) {
 
         error: Io.Io_Error;
 
-        Io.with_deadline(within(conn.write_timeout), #code {
-            _, error = Io.write(conn.link.writer, conn.spare);
-        });
+        error = paced_write(conn.link.writer, conn.spare, conn.write_timeout, conn.min_data_rate, conn.data_rate_grace, *conn.write_credit);
 
         conn.spare.count = 0;
 
@@ -410,10 +418,22 @@ h2_send_data :: (stream: *H2_Stream, data: [] u8, end_stream: bool, unless_refus
 
         if left > 0 && count <= 0 {
             error: Io.Io_Error;
+            start: s64;
+            limit := within(conn.write_timeout);
 
-            Io.with_deadline(within(conn.write_timeout), #code {
+            if conn.min_data_rate > 0 {
+                start = now_ms();
+                limit = paced_limit(conn.write_timeout, stream.write_credit);
+            }
+
+            Io.with_deadline(limit, #code {
                 error = Io.wait(*stream.changed);
             });
+
+            if conn.min_data_rate > 0 {
+                stream.write_credit = paced_credit(stream.write_credit, conn.data_sent - stream.sent_mark, now_ms() - start, conn.min_data_rate, conn.data_rate_grace);
+                stream.sent_mark = conn.data_sent;
+            }
 
             if error != .NONE {
                 h2_reset_stream(conn, stream, .CANCEL);
@@ -430,6 +450,7 @@ h2_send_data :: (stream: *H2_Stream, data: [] u8, end_stream: bool, unless_refus
 
         h2_put_data(*conn.out, stream.id, .{ count, data.data + sent }, last);
 
+        conn.data_sent += count;
         stream.send_window -= count;
         conn.send_window -= count;
         sent += count;
@@ -557,6 +578,9 @@ h2_stream_new :: (conn: *H2_Conn, id: u32) -> *H2_Stream {
     stream.id = id;
     stream.conn = conn;
     stream.send_window = conn.remote.initial_window_size;
+    stream.write_credit = conn.data_rate_grace;
+    stream.sent_mark = conn.data_sent;
+    stream.received_mark = conn.data_received;
     stream.recv_window = conn.local.initial_window_size;
     stream.refs = 1;
 
@@ -748,6 +772,7 @@ h2_on_data :: (conn: *H2_Conn, header: H2_Frame_Header, payload: [] u8) -> H2_Er
     append_bytes(*stream.recv, data.data, data.count);
 
     stream.received += data.count;
+    conn.data_received += data.count;
 
     if (header.flags & H2_END_STREAM) != 0 {
         if stream.declared >= 0 && stream.declared != stream.received {

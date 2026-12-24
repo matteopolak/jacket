@@ -107,6 +107,28 @@ vorbis_file_seek_preserves_stereo :: () {
     expect(energy > 0);
 } @test @skip_on(.WASM)
 
+vorbis_opens_a_name_outside_ascii_past_260_characters :: (t: *Test) {
+    folder := temp_dir(t);
+
+    for 1..8 {
+        folder = tprint("%/a-folder-with-a-rather-long-name", folder);
+        require(make_directory_if_it_does_not_exist(folder));
+    }
+
+    path := tprint("%/ton élan 音.ogg", folder);
+    bytes, read := read_entire_file(tprint("%../../../Sound_Player/tests/fixtures/tone.ogg", #filepath));
+    defer free(bytes);
+
+    require(read && write_entire_file(path, bytes) && path.count > 260);
+    r: Audio.Reader;
+
+    require(Audio.open(*r, path));
+    defer Audio.close(*r);
+    expect_equal(r.frames, 4416);
+    output: [512] s16;
+    expect_equal(Audio.read(*r, output), 256);
+} @test @skip_on(.WASM)
+
 integer_pcm_widths_preserve_stereo :: (t: *Test) {
     for width: s64.[1, 2, 3, 4] {
         path := tprint("%/pcm%.wav", temp_dir(t), width);

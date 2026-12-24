@@ -300,6 +300,15 @@ MAX_TRANSFER :: 0x4000_0000;
         return fd;
     }
 
+    // Undoes `O_NONBLOCK`, for an engine that does the waiting itself.
+    sys_set_blocking :: (fd: s64) -> s64 {
+        flags := c_fcntl(cast(s32) fd, F_GETFL);
+        if flags < 0 return -cast(s64) errno_now();
+        if c_fcntl(cast(s32) fd, F_SETFL, flags & ~O_NONBLOCK) < 0 return -cast(s64) errno_now();
+
+        return 0;
+    }
+
     sys_set_option :: (fd: s64, level: s32, name: s32, value: s32) -> s64 {
         copy := value;
 

@@ -210,7 +210,9 @@ impl Image<'_> {
         self.put_ptr(p + self.view.data, data)
     }
 
-    /// The low `size` bytes (at most 8) of `value`, in the target's byte order.
+    /// The low `size` bytes (at most 8) of `value`, in the target's byte order. Most of what a
+    /// record holds is written here.
+    #[inline(always)]
     fn put_int(&mut self, p: u64, value: u64, size: usize) -> Result<(), Trap> {
         let mut bytes = [0; 8];
 

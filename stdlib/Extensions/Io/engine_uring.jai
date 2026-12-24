@@ -496,27 +496,22 @@ Accept_Wait :: struct {
         if !slot.op accept_free(state, slot);
     }
 
-    // `close(now = true)`: the descriptor is closed without waiting, so the multishot request has
-    // to be canceled by hand or it would keep the socket open.
-    uring_listener_abandoned :: (scheduler: *Scheduler, engine: *Engine, fd: s64) {
-        state := engine.uring;
-        slot := accept_slot(state, fd);
+    // `close(now = true)`: the descriptor is closed without waiting. Requests still in the submission queue name it by
+    // number, so they go to the kernel first, and every request on it is canceled, a multishot accept among them.
+    uring_close_now :: (scheduler: *Scheduler, engine: *Engine, handle: Handle) {
+        if handle.kind == .SOCKET uring_listener_closing(scheduler, engine, handle.fd);
 
-        if !slot return;
+        ring := *engine.uring.ring;
 
-        had_request := slot.op != null;
-
-        uring_listener_closing(scheduler, engine, fd);
-
-        if !had_request return;
+        if !scheduler.pending && !Uring.sq_pending(ring) return;
 
         sqe := uring_entry(scheduler, engine);
         sqe.opcode = cast(u8) Uring.io_uring_op.ASYNC_CANCEL;
-        sqe.fd = cast(s32) fd;
+        sqe.fd = cast(s32) handle.fd;
         sqe.cancel_flags = Uring.IORING_ASYNC_CANCEL_FD | Uring.IORING_ASYNC_CANCEL_ALL;
         sqe.user_data = UNTRACKED;
 
-        Uring.submit(*engine.uring.ring);
+        Uring.submit(ring);
     }
 
     // `base` moved forward by `bytes`.
@@ -537,7 +532,7 @@ Accept_Wait :: struct {
     // Does nothing: the io_uring engine exists only on Linux.
     uring_listener_closing :: (scheduler: *Scheduler, engine: *Engine, fd: s64) {}
     // Does nothing: the io_uring engine exists only on Linux.
-    uring_listener_abandoned :: (scheduler: *Scheduler, engine: *Engine, fd: s64) {}
+    uring_close_now :: (scheduler: *Scheduler, engine: *Engine, handle: Handle) {}
     // Does nothing: the io_uring engine exists only on Linux.
     uring_submit :: (scheduler: *Scheduler, engine: *Engine, op: *Op) {}
     // Does nothing: the io_uring engine exists only on Linux.

@@ -516,6 +516,8 @@ impl Compiler {
         {
             let (line, col) = self.src.sources.get(span.file).line_col(span.start);
 
+            // A stack trace names it.
+            self.note_located(span);
             f.b.func.trace = Some(ir::TraceInfo {
                 name: self.proc(id).name.to_string(),
                 file: span.file.0,

@@ -728,6 +728,12 @@ impl Compiler {
                 ..
             } if self.ty.types.is_integer(param) => {
                 let (bits, signed) = self.ty.types.int_info(param).unwrap();
+                let v = match origin {
+                    crate::sema::lower::Origin::Unsigned(w) if self.ty.takes_unsigned(param) => {
+                        &self.ty.written.get(*w)
+                    }
+                    _ => v,
+                };
 
                 let complement =
                     origin.is_complement() && convert::complement_in(*v, bits, signed).is_some();

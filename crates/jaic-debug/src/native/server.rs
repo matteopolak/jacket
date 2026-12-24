@@ -215,6 +215,17 @@ impl<W: Write> Server<'_, W> {
     }
 
     fn relay(&mut self, mut message: Value) -> io::Result<()> {
+        // `lldb-dap` would restart the program it has; without the offer the editor ends the
+        // session and launches again, which builds what is on disk now.
+        for capabilities in ["/body", "/body/capabilities"] {
+            if let Some(found) = message
+                .pointer_mut(capabilities)
+                .and_then(|c| c.get_mut("supportsRestartRequest"))
+            {
+                *found = false.into();
+            }
+        }
+
         if message["type"] != "response" {
             self.note(&mut message);
             return self.send_editor(message);

@@ -110,7 +110,7 @@ impl Parser<'_> {
 
         self.in_aggregate_body = outer;
         let stmts = stmts?;
-        let end = self.ide_close_block(start, "to end the block")?;
+        let end = self.ide_close_block(start, "to close the block")?;
 
         Ok(Block {
             stmts,
