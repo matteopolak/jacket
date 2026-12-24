@@ -59,7 +59,7 @@ fn program(request: &str) -> String {
 
 #[test]
 fn a_pending_answer_is_unknown_until_it_arrives() {
-    let jaic = test_support::toolchain::built_jaic();
+    let jaic = test_support::toolchain::private_jaic();
     let dir = test_support::lsp::project("services-pending", &[]);
     let gate = dir.path().join("gate");
     let request = format!("hold:{}", jacket_config::slashed(&gate));
@@ -96,7 +96,7 @@ fn an_answer_a_compile_collects_still_counts_as_an_arrival() {
     let dir = test_support::lsp::project("services-collected", &[]);
     let gate = dir.path().join("gate");
     let services = EditorServices::new(Services::new(ServiceConfig {
-        jaic: Some(test_support::toolchain::built_jaic()),
+        jaic: Some(test_support::toolchain::private_jaic()),
         timeout: HELD,
         ..ServiceConfig::default()
     }));
@@ -127,7 +127,7 @@ fn an_answer_a_compile_collects_still_counts_as_an_arrival() {
 fn a_service_that_never_answers_fails_at_its_time_limit() {
     let dir = test_support::lsp::project("services-silent", &[]);
     let services = Services::new(ServiceConfig {
-        jaic: Some(test_support::toolchain::built_jaic()),
+        jaic: Some(test_support::toolchain::private_jaic()),
         timeout: Duration::from_secs(1),
         // The second call comes before the back-off ends, however long this test is off the CPU.
         backoff_min: HELD,
@@ -155,7 +155,7 @@ fn a_service_that_never_answers_fails_at_its_time_limit() {
 
 #[test]
 fn an_unavailable_service_reports_nothing_in_the_editor() {
-    let jaic = test_support::toolchain::built_jaic();
+    let jaic = test_support::toolchain::private_jaic();
     let dir = test_support::lsp::project(
         "services-gone",
         &[("main.jai", &program("gone:no database"))],
@@ -174,7 +174,7 @@ fn an_unavailable_service_reports_nothing_in_the_editor() {
 
 #[test]
 fn an_untrusted_workspace_never_asks() {
-    let jaic = test_support::toolchain::built_jaic();
+    let jaic = test_support::toolchain::private_jaic();
     let dir = test_support::lsp::project("services-untrusted", &[("main.jai", &program("late"))]);
     let mut s = session_with_services(jaic, &dir);
 
