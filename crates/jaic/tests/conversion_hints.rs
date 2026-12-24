@@ -268,8 +268,8 @@ fn a_value_returned_from_a_macro_without_results_is_dropped() {
     );
     let d = error_of(&source);
 
-    assert_eq!(d.message, "too many return values (procedure returns 0)");
-    assert_eq!(d.help, ["the procedure returns nothing"]);
+    assert_eq!(d.message, "too many return values (macro returns 0)");
+    assert_eq!(d.help, ["the macro returns nothing"]);
     assert_eq!(d.suggestions()[0].title, "return without a value");
     let fixed = applied(&source, &d, 0);
 

@@ -553,15 +553,6 @@ impl Compiler {
             None => format!("in the expansion of `{name}`"),
         };
 
-        if matches!(
-            error.code,
-            Code::MissingReturnValue | Code::MissingReturnValue2
-        ) {
-            error.help.push(format!(
-                "`{name}` expands to a `return` from the procedure that calls it, and that procedure must return a value"
-            ));
-        }
-
         // Macros that expand themselves, or each other, report each place once, not once per
         // level.
         let note = (error.span, note);
