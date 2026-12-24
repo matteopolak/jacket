@@ -319,8 +319,7 @@ binding_string_pair_overload :: (builder: *String_Builder, function: *Function, 
 binding_function_declaration :: (builder: *String_Builder, function: *Function, scope: *Declaration, foreign_name: string) -> bool {
     if !looks_like_valid_identifier(function.output_name) return false;
 
-    // A virtual method with no library has no symbol to link; it is called through its vtable slot.
-    if function.flags & .VIRTUAL && !function.library return true;
+    if function.flags & .VIRTUAL && !binding_prints_virtual_function(function) return true;
 
     type := function.type.type_of_function;
     if type.flags & (.OBJC_METHOD | .OBJC_CLASS_METHOD) {
@@ -1026,8 +1025,12 @@ binding_member_alignment :: (field: *Declaration) -> int {
     return field.explicit_field_alignment;
 }
 
-// A virtual method is declared in its record only when a library defines it; otherwise it is called through the vtable.
+// A virtual method is declared in its record only when a library defines it; otherwise it is called through the vtable. A
+// library need not define a private one or a pure virtual one, but it does define a pure virtual destructor.
 binding_prints_virtual_function :: (function: *Function) -> bool {
+    if function != null && (function.decl_flags & .PRIVATE) != 0 return false;
+    if function != null && (function.flags & .PURE_VIRTUAL) != 0 && function.name != "Destructor" return false;
+
     return function != null && (function.flags & .VIRTUAL) != 0 && function.library != null && (function.decl_flags & .OMIT_FROM_OUTPUT) == 0;
 }
 

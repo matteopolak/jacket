@@ -97,6 +97,8 @@ modifiers_check_omission :: (func: *Function) {
 
     if gm_is_deleted(func) {
         reason = "deleted function";
+    } else if func.decl_flags & .PRIVATE && !(func.flags & .VIRTUAL) {
+        reason = "private function";
     } else if options.strip_flags & .FUNCTIONS_WITH_VALIST && function_has_a_valist_arg(func) {
         reason = "va_list parameter";
     } else if options.strip_flags & .SYMBOLS_WITH_UNKNOWN_FOREIGN_LIBS && !(func.flags & (.VIRTUAL | .PURE_VIRTUAL)) && !(flags & .OBJC_METHOD) && function_is_missing_foreign_library(func) {
