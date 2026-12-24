@@ -3,6 +3,7 @@
 // closing under a waiting reader, deadlines, cancellation and a transfer big enough to make the
 // buffer compact. Nothing here touches the network.
 #import "Basic";
+#import "Overwriting_Allocator";
 Io :: #import "Extensions/Io";
 
 pattern :: (position: int) -> u8 {
@@ -215,6 +216,33 @@ test_deadline_and_cancel :: () {
     Io.close(far);
 }
 
+// Both ends are closed after a write woke the reader and before it runs: it still returns `.CLOSED`,
+// so the pipe's memory outlives the second `close`. The allocator overwrites what is freed.
+test_both_closed_before_the_reader_runs :: () {
+    // Zeroes, so that a `closed` flag read from freed memory reads as open.
+    poisoning := get_overwriting_allocator(overwrite_byte = 0);
+    near, far: *Io.Pipe_Stream;
+
+    {
+        push_allocator(poisoning);
+        near, far = Io.make_pipe();
+    }
+
+    reader: Closer;
+
+    reader.end = far;
+
+    Io.spawn(read_once, *reader);
+    Io.sleep(5);
+
+    Io.write(near, "x");
+    Io.close(near);
+    Io.close(far);
+    Io.sleep(5);
+
+    assert(reader.finished && reader.error == .CLOSED, "a read on a closed pipe: % %", reader.error, reader.count);
+}
+
 Timed_Reader :: struct {
     end: *Io.Pipe_Stream;
     group: *Io.Wait_Group;
@@ -360,6 +388,7 @@ test_all :: () {
     test_end_of_stream();
     test_half_close();
     test_close_wakes_reader();
+    test_both_closed_before_the_reader_runs();
     test_deadline_and_cancel();
     test_write_between_deadline_and_wakeup();
     test_large_transfer();
