@@ -855,8 +855,6 @@ impl Compiler {
         true
     }
 
-    /// An `#align N` value. Generated bindings use odd values (`#align 9`), so only the range is
-    /// checked: it runs from 0 to 4096.
     /// The alignment `#align` gives a whole struct: a power of two that is at least `natural`,
     /// the alignment its members need. `unpadded` is the size of a `#no_padding` struct, which
     /// is not rounded up and so has to be a multiple of it already.
@@ -893,6 +891,8 @@ impl Compiler {
         Ok(n)
     }
 
+    /// An `#align N` value. Generated bindings use odd values (`#align 9`), so only the range is
+    /// checked: it runs from 0 to 4096.
     pub(super) fn eval_align(&mut self, scope: ScopeId, expr: &ast::Expr) -> Result<u64> {
         const MAX_ALIGN: i128 = 4096;
         let n = self.eval_int(scope, expr)?;
