@@ -1187,6 +1187,19 @@ impl<'a> Lexer<'a> {
                                 self.at += 1;
                             }
 
+                            if v > u32::from(u8::MAX) {
+                                let escape = &self.text[escape_start..self.at];
+                                let error = self
+                                    .err(
+                                        Code::LexExpectedThreeDecimal,
+                                        escape_start,
+                                        &format!("`{escape}` is larger than 255, the largest byte"),
+                                    )
+                                    .with_help("`\\d` writes one byte, from `\\d000` to `\\d255`");
+
+                                self.soft_err(error)?;
+                            }
+
                             out.push(v as u8);
                         }
                         b'u' | b'U' => {
