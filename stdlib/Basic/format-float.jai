@@ -415,30 +415,34 @@ padded_integer :: (value: float64) -> string {
 
     defer free(scientific);
 
+    digits: [32] u8;
+    count: s64;
+    exponent_value: s64;
+    seen_exponent := false;
+
+    // The value is at least 2^53, so its exponent is positive.
+    for byte: scientific {
+        if byte == #char "e" || byte == #char "E" {
+            seen_exponent = true;
+        } else if byte >= #char "0" && byte <= #char "9" {
+            if seen_exponent {
+                exponent_value = exponent_value * 10 + cast(s64) (byte - 48);
+            } else {
+                digits[count] = byte;
+                count += 1;
+            }
+        }
+    }
+
     builder: String_Builder;
 
     defer free_buffers(*builder);
 
-    digits: s64;
-    exponent_value: s64;
-    seen_exponent := false;
-    negative_exponent := false;
-
-    for byte: scientific {
-        if seen_exponent {
-            if byte == #char "-" negative_exponent = true;
-            else if byte >= #char "0" && byte <= #char "9" exponent_value = exponent_value * 10 + cast(s64) (byte - 48);
-        } else if byte == #char "e" || byte == #char "E" {
-            seen_exponent = true;
-        } else if byte >= #char "0" && byte <= #char "9" {
-            append(*builder, byte);
-            digits += 1;
-        }
-    }
-
-    if negative_exponent exponent_value = -exponent_value;
-
-    formatter_repeat(*builder, 48, max(cast(s64) 0, exponent_value + 1 - digits));
+    // A value below 10^17 has fewer digits than were asked for: the rest are the zeros of its fraction.
+    append(*builder, .{ min(count, exponent_value + 1), digits.data });
+    formatter_repeat(*builder, 48, max(cast(s64) 0, exponent_value + 1 - count));
+    // The fraction a smaller value prints, for `zero_removal` to keep or remove.
+    append(*builder, ".000000");
 
     return builder_to_string(*builder);
 }
