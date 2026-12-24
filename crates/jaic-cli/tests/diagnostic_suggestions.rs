@@ -154,3 +154,20 @@ fn a_scope_member_declared_before_the_call_is_found() {
 
     assert!(!plain.contains("error["), "{plain}");
 }
+
+#[test]
+fn a_loop_label_that_is_the_index_says_loops_are_named_by_their_value() {
+    let output = check(
+        "loop-label",
+        "main :: () {\n    a: [..] int;\n    for x, i: a remove i;\n}\n",
+        "",
+    );
+
+    assert_in_order(
+        &output,
+        &[
+            "error[remove-no-enclosing]: remove: no enclosing loop named `i`",
+            "help: a loop is named by its value, not its index: the innermost one here is `x`",
+        ],
+    );
+}
