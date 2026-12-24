@@ -1002,6 +1002,58 @@ stream_limit :: (base: string, server: *Server) {
     check(result.status == 200, "and a stream can be opened again once they have ended");
 }
 
+// The method, target and host a request over HTTP/1.1 could not have are malformed over HTTP/2 too, and so is a
+// `host` that names something else than `:authority`.
+request_targets_and_hosts :: (base: string, server: *Server) {
+    peer := connect_peer(server);
+
+    defer disconnect(peer);
+
+    handshake(peer);
+
+    refused :: (peer: *Peer, method: string, path: string, authority: string, hosts: [] string, what: string) {
+        extra: [..] Header_Field;
+        extra.allocator = temp;
+
+        for hosts array_add(*extra, .{ name = "host", value = it });
+
+        id := peer.next_id;
+
+        peer.next_id += 2;
+        request_on(peer, id, method, path, extra, true, authority);
+        expect_reset(peer, id, .PROTOCOL_ERROR, what);
+    }
+
+    refused(peer, "GET", "/ping", "localhost", .["localhost", "localhost"], "two host fields");
+    refused(peer, "GET", "/ping", "good.example", .["evil.example"], "a host that is not the authority");
+    refused(peer, "GET", "/ping", "user@localhost", .[], "userinfo in the authority");
+    refused(peer, "GET", "/ping", "", .["a b"], "a space in the host");
+    refused(peer, "GET", "/ping?a b", "localhost", .[], "a space in the path");
+    refused(peer, "GET", "ping", "localhost", .[], "a path with no leading slash");
+    refused(peer, "GET", "*", "localhost", .[], "an asterisk for GET");
+    refused(peer, "GET", "/ping#top", "localhost", .[], "a fragment in the path");
+    refused(peer, "GE T", "/ping", "localhost", .[], "a method that is not a token");
+
+    result := fetch(peer, "GET", "/ping", .[.{ name = "host", value = "LocalHost" }]);
+
+    check(result.status == 200, "a host equal to the authority is fine: %", result.status);
+
+    // A CONNECT names the host to connect to (RFC 9113 section 8.5). Without one it has no target.
+    for fields: ([] Header_Field).[
+        .[.{ name = ":method", value = "CONNECT" }],
+        .[.{ name = ":method", value = "CONNECT" }, .{ name = ":authority", value = "" }],
+        .[.{ name = ":method", value = "CONNECT" }, .{ name = ":authority", value = "localhost" }, .{ name = ":path", value = "" }],
+    ] {
+        nowhere := connect_peer(server);
+
+        handshake(nowhere);
+
+        send_headers(nowhere, 1, fields, true);
+        expect_reset(nowhere, 1, .PROTOCOL_ERROR, tprint("CONNECT without a target %", it_index));
+        disconnect(nowhere);
+    }
+}
+
 // An HTTP/1.1 client on the same server, and a client that offers only h2 or nothing.
 negotiation :: (base: string, server: *Server) {
     config: Tls.Tls_Config;
@@ -1213,6 +1265,7 @@ main :: () {
     run_server(*app, negotiation);
     run_server(*app, bad_preface);
     run_server(*app, response_injection);
+    run_server(*app, request_targets_and_hosts);
     run_server(*app, ping_flood);
     run_server(*app, shutdown);
 
