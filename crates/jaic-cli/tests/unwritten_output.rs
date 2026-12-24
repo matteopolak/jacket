@@ -186,3 +186,27 @@ fn a_failed_code_generation_leaves_no_object_file() {
 
     assert!(left.is_empty(), "{left:?}");
 }
+
+/// An IR file that cannot be written is named in the error.
+#[cfg(feature = "llvm")]
+#[test]
+fn an_ir_file_that_cannot_be_written_is_named() {
+    let dir = TempDir::new("cli-unwritable-ir");
+
+    std::fs::write(dir.join("main.jai"), "main :: () {}\n").unwrap();
+    let output = test_support::jaic!()
+        .args([
+            "main.jai",
+            "-backend",
+            "llvm",
+            "-emit_ir",
+            "missing/main.ll",
+        ])
+        .current_dir(&dir)
+        .output()
+        .unwrap();
+    let stderr = String::from_utf8_lossy(&output.stderr);
+
+    assert!(!output.status.success(), "{stderr}");
+    assert!(stderr.contains("main.ll`"), "{stderr}");
+}
