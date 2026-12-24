@@ -38,6 +38,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - `Extensions/Http`'s `folder_response` serves one folder's files and refuses every way out of it.
 - `Extensions/Http` and `Extensions/Testing` share `expect`, `expect_equal`, `run_tests` and `Test_Case`, so both import.
 - `Extensions/Digest` computes CRC-32C with the processor's `crc32` instruction on x86-64 processors that have it.
+- `POSIX` has `forkpty`, `openpty` and `login_tty` on macOS and iOS.
 - `Extensions/SIMD` has `carryless_multiply` and `aes_decrypt_round`, which use the processor's instruction where it has one.
 - `Extensions/UI` has `tree_view`, `tab_strip`, `suggest_list`, `split_view`, `empty_state` and `command_palette`.
 - `Extensions/UI` has type sizes, semibold text (`Text_Options.weight`), wrapping labels (`Text_Options.wrap_width`) and file icons.

@@ -8,6 +8,7 @@ libc :: #library,system "c"; @native(external)
 
 #scope_export
 
+using Posix_Files :: #import "internal/bindings/posix/files";
 using Posix_Types :: #import "internal/bindings/posix/types";
 
 IOCPARM_MASK :: 0x1fff;
@@ -263,6 +264,15 @@ CEOT :: CEOF;
 CBRK :: CEOL;
 CRPRNT :: CREPRINT;
 CFLUSH :: CDISCARD;
+PIDLOCK_NONBLOCK :: 1;
+PIDLOCK_USEHOSTNAME :: 2;
+FPARSELN_UNESCESC :: 0x01;
+FPARSELN_UNESCCONT :: 0x02;
+FPARSELN_UNESCCOMM :: 0x04;
+FPARSELN_UNESCREST :: 0x08;
+FPARSELN_UNESCALL :: 0x0f;
+OPENDEV_PART :: 0x01;
+OPENDEV_BLCK :: 0x04;
 
 winsize :: struct {
     ws_row: u16 #align 2;
@@ -306,6 +316,17 @@ tcsendbreak :: (unknown0: s32, unknown1: s32) -> s32 #c_call #foreign libc;
 cfmakeraw :: (unknown0: *termios) -> void #c_call #foreign libc;
 cfsetspeed :: (unknown0: *termios, unknown1: speed_t) -> s32 #c_call #foreign libc;
 tcgetsid :: (unknown0: s32) -> pid_t #c_call #foreign libc;
+login_tty :: (unknown0: s32) -> s32 #c_call #foreign libc;
+logwtmp :: (unknown0: *u8, unknown1: *u8, unknown2: *u8) -> void #c_call #foreign libc;
+opendev :: (unknown0: *u8, unknown1: s32, unknown2: s32, unknown3: **u8) -> s32 #c_call #foreign libc;
+openpty :: (unknown0: *s32, unknown1: *s32, unknown2: *u8, unknown3: *termios, unknown4: *winsize) -> s32 #c_call #foreign libc;
+fparseln :: (unknown0: *FILE, unknown1: *u64, unknown2: *u64, unknown3: *[3] u8, unknown4: s32) -> *u8 #c_call #foreign libc;
+forkpty :: (unknown0: *s32, unknown1: *u8, unknown2: *termios, unknown3: *winsize) -> pid_t #c_call #foreign libc;
+pidlock :: (unknown0: *u8, unknown1: s32, unknown2: *pid_t, unknown3: *u8) -> s32 #c_call #foreign libc;
+ttylock :: (unknown0: *u8, unknown1: s32, unknown2: *pid_t) -> s32 #c_call #foreign libc;
+ttyunlock :: (unknown0: *u8) -> s32 #c_call #foreign libc;
+ttyaction :: (tty: *u8, act: *u8, user: *u8) -> s32 #c_call #foreign libc;
+ttymsg :: (unknown0: *iovec, unknown1: s32, unknown2: *u8, unknown3: s32) -> *u8 #c_call #foreign libc;
 
 #scope_file
 #assert(size_of(winsize) == 8);
