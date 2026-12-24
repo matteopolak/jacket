@@ -7,9 +7,9 @@ FLOAT_TEXT_STORAGE :: 48;
 // "00" through "99", for writing decimal digits two at a time.
 DECIMAL_PAIRS :: "00010203040506070809101112131415161718192021222324252627282930313233343536373839404142434445464748495051525354555657585960616263646566676869707172737475767778798081828384858687888990919293949596979899";
 
-// The text `portable_float(value, conversion, precision, round_up)` returns, written into `storage`;
+// The text `portable_float(value, conversion, precision)` returns, written into `storage`;
 // `ok` is false when the value or precision is too large for the integer arithmetic here.
-fast_float_text :: (value: float64, conversion: u8, precision: s64, storage: *[FLOAT_TEXT_STORAGE] u8, round_up := false) -> text: string, ok: bool {
+fast_float_text :: (value: float64, conversion: u8, precision: s64, storage: *[FLOAT_TEXT_STORAGE] u8) -> text: string, ok: bool {
     bits := (cast(*u64) *value).*;
     exponent := cast(s64) ((bits >> 52) & 0x7ff);
     mantissa := bits & 0x000f_ffff_ffff_ffff;
@@ -17,13 +17,12 @@ fast_float_text :: (value: float64, conversion: u8, precision: s64, storage: *[F
     if exponent != 0 mantissa |= 0x0010_0000_0000_0000;
 
     binary := ifx exponent == 0 then -1074 else exponent - 1075;
-    rounding := ifx round_up then Rounding.UP else .NEAREST;
     digits: [20] u8;
 
     if conversion == #char "f" {
         if precision < 0 || precision >= FIVE_POWERS.count return "", false;
 
-        scaled, ok := scaled_round(mantissa, binary, precision, rounding);
+        scaled, ok := scaled_round(mantissa, binary, precision, .NEAREST);
         if !ok return "", false;
 
         count := write_digits(*digits, scaled, 1);
@@ -39,7 +38,7 @@ fast_float_text :: (value: float64, conversion: u8, precision: s64, storage: *[F
 
     if mantissa != 0 {
         ok: bool;
-        scaled, power, ok = leading_digits(mantissa, binary, significant, rounding);
+        scaled, power, ok = leading_digits(mantissa, binary, significant);
         if !ok return "", false;
     }
 
@@ -152,8 +151,7 @@ scaled_round :: (mantissa: u64, binary: s64, decimal: s64, rounding: Rounding) -
 finish_round :: (quotient: u64, remainder: Remainder, rounding: Rounding) -> value: u64, ok: bool {
     up: bool;
 
-    if rounding == .UP up = remainder != .NONE;
-    else if rounding == .NEAREST up = remainder == .ABOVE_HALF || (remainder == .HALF && (quotient & 1) != 0);
+    if rounding == .NEAREST up = remainder == .ABOVE_HALF || (remainder == .HALF && (quotient & 1) != 0);
 
     if !up return quotient, true;
     if quotient == 0xffff_ffff_ffff_ffff return 0, false;
@@ -172,14 +170,14 @@ compare_with_half :: (high: u64, low: u64, half_high: u64, half_low: u64) -> Rem
 
 // The first `significant` digits of mantissa * 2^binary (mantissa != 0) as an integer, and the
 // decimal exponent of the first digit.
-leading_digits :: (mantissa: u64, binary: s64, significant: s64, rounding: Rounding) -> digits: u64, power: s64, ok: bool {
+leading_digits :: (mantissa: u64, binary: s64, significant: s64) -> digits: u64, power: s64, ok: bool {
     top := binary + 63 - leading_zero_bits(mantissa);
     // The value lies in [2^top, 2^(top + 1)), so its decimal exponent is floor(top * log10(2)) or
     // one more; (top * 78913) >> 18 is that floor across the float64 range.
     power := (top * 78913) >> 18;
     limit := TEN_POWERS[significant];
 
-    scaled, ok := scaled_round(mantissa, binary, significant - 1 - power, rounding);
+    scaled, ok := scaled_round(mantissa, binary, significant - 1 - power, .NEAREST);
 
     if !ok return 0, 0, false;
 
@@ -194,7 +192,7 @@ leading_digits :: (mantissa: u64, binary: s64, significant: s64, rounding: Round
 
     if low_estimate {
         power += 1;
-        scaled, ok = scaled_round(mantissa, binary, significant - 1 - power, rounding);
+        scaled, ok = scaled_round(mantissa, binary, significant - 1 - power, .NEAREST);
         if !ok return 0, 0, false;
     }
 
@@ -333,203 +331,110 @@ trimmed_fraction :: (text: string) -> string {
 }
 
 #scope_module
-// Whether the `g` text of `value` with `significant` digits (rounded up with `round_up`) parses back
-// to `value` as a float64, or with `wide` false as the float32 `value` came from. The text is the
-// exact decimal D * 10^E, which parses back exactly when it lies inside `value`'s rounding interval:
-// half a unit either side, a quarter below for a normal power of two, with the ends included when
-// the significand is even. `known` is false when the integers do not fit.
-digits_read_back :: (value: float64, wide: bool, significant: s64, round_up: bool, power_of_two: bool) -> matches: bool, known: bool {
-    bits := (cast(*u64) *value).*;
-    exponent := cast(s64) ((bits >> 52) & 0x7ff);
-    mantissa := bits & 0x000f_ffff_ffff_ffff;
+// The text of the shortest decimal that reads back as the positive finite `value`, as a float64, or with `wide` false
+// as the float32 it came from, in `storage`: laid out as `g` with as many significant digits as it has. Of the
+// decimals that short, it is the one nearest the value. This is Raffaello Giulietti's Schubfach method: the value and
+// the two ends of its rounding interval are scaled by a power of ten into 64-bit integers, rounded to odd.
+shortest_text :: (value: float64, wide: bool, storage: *[FLOAT_TEXT_STORAGE] u8) -> string {
+    digits: [20] u8;
 
-    if exponent != 0 mantissa |= 0x0010_0000_0000_0000;
-    if mantissa == 0 return true, true;
+    significand, binary, closer_below := split_float(value, wide);
 
-    binary := ifx exponent == 0 then -1074 else exponent - 1075;
-    rounding := ifx round_up then Rounding.UP else .NEAREST;
+    if significand == 0 return fixed_text(storage, digits, write_digits(*digits, 0, 1), 0);
 
-    if significant < 1 || significant > 19 return false, false;
+    decimal, scale := shortest_decimal(significand, binary, closer_below);
 
-    digits, power, ok := leading_digits(mantissa, binary, significant, rounding);
-    if !ok return false, false;
-
-    m, b := own_significand(value, wide);
-
-    return inside_interval(digits, power - significant + 1, m, b, power_of_two);
-}
-
-// Whether the `g` text of a positive value reads back as `value`. Used when `digits_read_back`
-// cannot decide; the comparison is exact at any magnitude.
-text_reads_back :: (text: string, value: float64, wide: bool, power_of_two: bool) -> bool {
-    digits: u64;
-    decimal: s64;
-    seen_point := false;
-    at := 0;
-
-    while at < text.count && text[at] != #char "e" {
-        byte := text[at];
-
-        at += 1;
-
-        if byte == #char "." {
-            seen_point = true;
-            continue;
-        }
-
-        digits = digits * 10 + cast(u64) (byte - #char "0");
-        if seen_point decimal -= 1;
+    while decimal % 10 == 0 {
+        decimal /= 10;
+        scale += 1;
     }
 
-    if at < text.count {
-        negative := text[at + 1] == #char "-";
-        written: s64;
+    count := write_digits(*digits, decimal, 1);
+    power := scale + count - 1;
 
-        for i: at + 2..text.count - 1 written = written * 10 + cast(s64) (text[i] - #char "0");
+    if power < -4 || power >= count return scientific_text(storage, digits, count, power);
 
-        decimal += ifx negative then -written else written;
-    }
-
-    m, b := own_significand(value, wide);
-    if digits == 0 return m == 0;
-
-    matches, known := inside_interval(digits, decimal, m, b, power_of_two);
-    if known return matches;
-
-    // Same comparison as `inside_interval`, in big integers.
-    lower: u64 = ifx power_of_two then cast(u64) 1 else 2;
-    twos := min(decimal, b - 2);
-    fives := min(decimal, 0);
-
-    candidate := nat_from(digits);
-    top := nat_from(4 * m + 2);
-    bottom := nat_from(4 * m - lower);
-
-    defer {
-        array_free(candidate.words);
-        array_free(top.words);
-        array_free(bottom.words);
-    }
-
-    nat_multiply_five_power(*candidate, decimal - fives);
-    nat_shift(*candidate, decimal - twos);
-    nat_multiply_five_power(*top, -fives);
-    nat_shift(*top, b - 2 - twos);
-    nat_multiply_five_power(*bottom, -fives);
-    nat_shift(*bottom, b - 2 - twos);
-
-    above_bottom := nat_compare(candidate, bottom);
-    below_top := nat_compare(candidate, top);
-
-    if above_bottom > 0 && below_top < 0 return true;
-    if above_bottom == 0 || below_top == 0 return (m & 1) == 0;
-
-    return false;
+    return fixed_text(storage, digits, count, count - power - 1);
 }
 
 #scope_file
-// The significand and binary exponent of `value` in its own type, so the value is m * 2^b.
-own_significand :: (value: float64, wide: bool) -> m: u64, b: s64 {
+// The significand and binary exponent of `value` in its own type, so the value is significand * 2^binary.
+// `closer_below` is set for a normal power of two, whose neighbour below is half as far as the one above.
+split_float :: (value: float64, wide: bool) -> significand: u64, binary: s64, closer_below: bool {
+    significand: u64;
+    field, stored, bias: s64;
+
     if wide {
         bits := (cast(*u64) *value).*;
-        field := cast(s64) ((bits >> 52) & 0x7ff);
-        m := bits & 0x000f_ffff_ffff_ffff;
 
-        if field != 0 m |= 0x0010_0000_0000_0000;
+        field = cast(s64) ((bits >> 52) & 0x7ff);
+        significand = bits & 0x000f_ffff_ffff_ffff;
+        stored = 52;
+        bias = 1075;
+    } else {
+        single := cast(float32) value;
+        bits := (cast(*u32) *single).*;
 
-        return m, ifx field == 0 then -1074 else field - 1075;
+        field = cast(s64) ((bits >> 23) & 0xff);
+        significand = cast(u64) (bits & 0x7f_ffff);
+        stored = 23;
+        bias = 150;
     }
 
-    single := cast(float32) value;
-    narrow := (cast(*u32) *single).*;
-    field := cast(s64) ((narrow >> 23) & 0xff);
-    m := cast(u64) (narrow & 0x7f_ffff);
+    if field == 0 return significand, 1 - bias, false;
 
-    if field != 0 m |= 0x80_0000;
-
-    return m, ifx field == 0 then -149 else field - 150;
+    return significand | (cast(u64) 1 << stored), field - bias, significand == 0 && field > 1;
 }
 
-// Whether digits * 10^decimal lies in the rounding interval of m * 2^b, in 128-bit integers;
-// `known` is false when the scaled numbers do not fit.
-inside_interval :: (digits: u64, decimal: s64, m: u64, b: s64, power_of_two: bool) -> matches: bool, known: bool {
-    // In units of 2^(b - 2): the value is 4m, half a unit is 2, and a quarter unit is 1.
-    lower: u64 = ifx power_of_two then cast(u64) 1 else 2;
+// The digits and power of ten of the shortest decimal in the rounding interval of significand * 2^binary.
+shortest_decimal :: (significand: u64, binary: s64, closer_below: bool) -> digits: u64, power: s64 {
+    // In quarters of the unit in the last place: the interval is two either side, one below for `closer_below`.
+    middle := 4 * significand;
+    lowest := middle - ifx closer_below then cast(u64) 1 else 2;
+    highest := middle + 2;
 
-    // Divide both sides by the smaller power of two and of five they share, leaving integers.
-    twos := min(decimal, b - 2);
-    fives := min(decimal, 0);
+    // floor(log10(2^binary)), of three quarters of it for the narrower interval.
+    power := (binary * 1262611 - (ifx closer_below then 524031 else 0)) >> 22;
+    // 10^-power as floor(10^-power * 2^k) + 1 in 128 bits, and the shift that lines it up with the value.
+    index := 2 * (-power - FIVE_POWER_LOWEST);
+    scale_low := FIVE_POWER_WORDS[index + 1] + 1;
+    scale_high := FIVE_POWER_WORDS[index] + ifx scale_low == 0 then cast(u64) 1 else 0;
+    shift := binary + ((-power * 1741647) >> 19) + 1;
 
-    if decimal - fives >= FIVE_POWERS.count || -fives >= FIVE_POWERS.count return false, false;
+    // An even significand reads back from the ends of the interval too.
+    open := significand & 1;
+    low := round_to_odd(scale_high, scale_low, lowest << shift) + open;
+    exact := round_to_odd(scale_high, scale_low, middle << shift);
+    high := round_to_odd(scale_high, scale_low, highest << shift) - open;
 
-    candidate_high, candidate_low := multiply_64bits_with_overflow(digits, FIVE_POWERS[decimal - fives]);
-    scale := FIVE_POWERS[-fives];
-    value_high, value_low := multiply_64bits_with_overflow(4 * m, scale);
-    upper := 2 * scale;
-    below := lower * scale;
+    whole := exact >> 2;
 
-    candidate_ok := shift_wide(*candidate_high, *candidate_low, decimal - twos);
-    value_ok := shift_wide(*value_high, *value_low, b - 2 - twos);
+    if whole >= 10 {
+        tens := whole / 10;
+        below_fits := low <= 40 * tens;
+        above_fits := 40 * tens + 40 <= high;
 
-    if !candidate_ok || !value_ok return false, false;
-
-    // The gaps are at most 2 * 5^27 < 2^64 before shifting, and stay below the value after it.
-    upper_high: u64;
-    upper_low := upper;
-    below_high: u64;
-    below_low := below;
-
-    if !shift_wide(*upper_high, *upper_low, b - 2 - twos) || !shift_wide(*below_high, *below_low, b - 2 - twos) return false, false;
-
-    // value + upper must not wrap; value - below cannot go negative since 4m >= 4 > 2.
-    top_high, top_low := add_wide(value_high, value_low, upper_high, upper_low);
-    if top_high < value_high return false, false;
-
-    bottom_high, bottom_low := subtract_wide(value_high, value_low, below_high, below_low);
-    even := (m & 1) == 0;
-
-    above_bottom := compare_wide(candidate_high, candidate_low, bottom_high, bottom_low);
-    below_top := compare_wide(candidate_high, candidate_low, top_high, top_low);
-
-    if above_bottom > 0 && below_top < 0 return true, true;
-    if above_bottom == 0 || below_top == 0 return even, true;
-
-    return false, true;
-}
-
-// Shifts the 128-bit (high, low) left by `amount`; false when bits would be lost.
-shift_wide :: (high: *u64, low: *u64, amount: s64) -> bool {
-    if amount == 0 return true;
-    if amount < 0 || amount >= 128 return high.* == 0 && low.* == 0 && amount >= 0;
-
-    if amount >= 64 {
-        if high.* != 0 || low.* >> (128 - amount) != 0 return false;
-        high.* = low.* << (amount - 64);
-        low.* = 0;
-        return true;
+        if below_fits != above_fits return tens + (ifx above_fits then cast(u64) 1 else 0), power + 1;
     }
 
-    if high.* >> (64 - amount) != 0 return false;
+    below_fits := low <= 4 * whole;
+    above_fits := 4 * whole + 4 <= high;
 
-    high.* = (high.* << amount) | (low.* >> (64 - amount));
-    low.* <<= amount;
+    if below_fits != above_fits return whole + (ifx above_fits then cast(u64) 1 else 0), power;
 
-    return true;
+    half := 4 * whole + 2;
+    up := exact > half || (exact == half && (whole & 1) != 0);
+
+    return whole + (ifx up then cast(u64) 1 else 0), power;
 }
 
-add_wide :: (a_high: u64, a_low: u64, b_high: u64, b_low: u64) -> high: u64, low: u64 {
-    low := a_low + b_low;
-    carry: u64 = ifx low < a_low then cast(u64) 1 else 0;
-    return a_high + b_high + carry, low;
-}
+// The top word of the 192-bit product of (high:low) and `value`, with its last bit set when anything below was.
+round_to_odd :: (high: u64, low: u64, value: u64) -> u64 {
+    low_high, _ := multiply_64bits_with_overflow(low, value);
+    top, middle := multiply_64bits_with_overflow(high, value);
+    sum := middle + low_high;
 
-subtract_wide :: (a_high: u64, a_low: u64, b_high: u64, b_low: u64) -> high: u64, low: u64 {
-    borrow: u64 = ifx a_low < b_low then cast(u64) 1 else 0;
-    return a_high - b_high - borrow, a_low - b_low;
-}
+    if sum < middle top += 1;
 
-compare_wide :: (a_high: u64, a_low: u64, b_high: u64, b_low: u64) -> s64 {
-    if a_high != b_high return ifx a_high < b_high then -1 else 1;
-    if a_low != b_low return ifx a_low < b_low then -1 else 1;
-    return 0;
+    return top | (ifx sum > 1 then cast(u64) 1 else 0);
 }

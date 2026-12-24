@@ -334,7 +334,7 @@ extension's pinned `@resvg/resvg-js`; `--check` compares the result.
 | `gen_themes.py` | Generate the bundled colour themes of Extensions/UI from their upstream palettes. | tools |
 | `gen_unicode.py` | Generate compact normalization, segmentation, terminal column width, line breaking and bidi tables from the shared pinned UCD. | tools |
 | `generate_doc_since.py` | Record the release each documented standard-library item first appeared in, for `jacket doc`. | tools |
-| `generate_float_powers.py` | Emit the 128-bit significands of the powers of five used by float parsing. | tools |
+| `generate_float_powers.py` | Emit the 128-bit significands of the powers of five used by float parsing and printing. | tools |
 | `generate_jai_lexer_contract.py` | Emit the Jai_Lexer module's token types and its keyword and punctuation tables from the compiler's lexer. | tools |
 | `generate_reference_docs.py` | Write the reference pages under docs/reference/ from the tools' own definitions. | tools |
 | `generate_tools_index.py` | Write tools/README.md: every entry-point script under tools/ with its purpose and who runs it. | CI, tools |

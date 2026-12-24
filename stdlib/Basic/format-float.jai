@@ -73,10 +73,8 @@ emit_float :: (builder: *String_Builder, format: FormatFloat) {
     storage: [FLOAT_TEXT_STORAGE] u8;
     integer_limit: float64 = 9007199254740992.0;
 
-    power_of_two := fraction == 0 && exponent > 1;
-
     if format.mode == .SHORTEST {
-        raw = shortest_text(value, wide, power_of_two);
+        text = shortest_text(value, wide, *storage);
     } else if format.mode == .DECIMAL && format.trailing_width < 0 && value >= integer_limit {
         raw = padded_integer(value);
     } else {
@@ -369,45 +367,6 @@ lay_out_float :: (builder: *String_Builder, format: FormatFloat, text: string, p
     formatter_repeat(builder, 32, trailing_spaces);
 }
 
-// The fewest significant digits that read back as `value`, as printed by the `g` conversion.
-//
-// It checks each try against the rounding interval with integer arithmetic and never calls the parser, so a program
-// that prints does not compile the parsing code. Keep it that way.
-shortest_text :: (value: float64, wide: bool, power_of_two: bool) -> string {
-    limit := ifx wide then 17 else 9;
-    low := 1;
-    high := limit;
-    matched_digits := 0;
-    matched_up := false;
-
-    // A digit count that round-trips keeps doing so with more digits, so the smallest one is
-    // found by bisection instead of trying every count from one.
-    while low < high {
-        middle := (low + high) / 2;
-        matches, rounded_up := reads_back(value, middle, wide, power_of_two);
-
-        if matches {
-            matched_digits = middle;
-            matched_up = rounded_up;
-            high = middle;
-        } else low = middle + 1;
-    }
-
-    if matched_digits != low {
-        matches, rounded_up := reads_back(value, low, wide, power_of_two);
-        matched_digits = ifx matches then low else 0;
-        matched_up = rounded_up;
-    }
-
-    assert(matched_digits > 0, "shortest float conversion failed to round-trip");
-    storage: [FLOAT_TEXT_STORAGE] u8;
-    text, owned := candidate_text(value, matched_digits, matched_up, *storage);
-
-    if owned return text;
-
-    return copy_string(text);
-}
-
 // A value too large to hold fractional digits keeps its first 18 significant digits and the rest
 // are zeros, so the digits past that precision are not the exact integer the bits encode.
 padded_integer :: (value: float64) -> string {
@@ -445,35 +404,6 @@ padded_integer :: (value: float64) -> string {
     append(*builder, ".000000");
 
     return builder_to_string(*builder);
-}
-
-// Whether the text of `value` with `digits` significant digits reads back as `value`, and whether
-// that text was rounded up. Normal powers of two have a smaller interval below than above: the
-// nearest decimal can miss below while its ceiling still fits.
-reads_back :: (value: float64, digits: s64, wide: bool, power_of_two: bool) -> matches: bool, rounded_up: bool {
-    if candidate_reads_back(value, digits, wide, false, power_of_two) return true, false;
-    if power_of_two && candidate_reads_back(value, digits, wide, true, power_of_two) return true, true;
-    return false, false;
-}
-
-candidate_reads_back :: (value: float64, digits: s64, wide: bool, round_up: bool, power_of_two: bool) -> bool {
-    matches, known := digits_read_back(value, wide, digits, round_up, power_of_two);
-    if known return matches;
-
-    storage: [FLOAT_TEXT_STORAGE] u8;
-    text, owned := candidate_text(value, digits, round_up, *storage);
-
-    defer if owned free(text);
-
-    return text_reads_back(text, value, wide, power_of_two);
-}
-
-// The `g` text with `digits` significant digits: in `storage`, or allocated (`owned`) when it
-// needs the big-integer path.
-candidate_text :: (value: float64, digits: s64, round_up: bool, storage: *[FLOAT_TEXT_STORAGE] u8) -> text: string, owned: bool {
-    text, fast := fast_float_text(value, 103, digits, storage, round_up);
-    if fast return text, false;
-    return portable_float(value, 103, digits, round_up), true;
 }
 
 // What `portable_float` returns, in a new allocation, without its big integers when possible.

@@ -1,6 +1,6 @@
 // Exact integer arithmetic is shared by decimal rendering and binary rounding.
 #scope_module
-portable_float :: (value: float64, conversion: u8, precision: s64, round_up := false) -> string {
+portable_float :: (value: float64, conversion: u8, precision: s64) -> string {
     bits := (cast(*u64) *value).*;
     exponent := cast(s64) ((bits >> 52) & 0x7ff);
     mantissa := bits & 0x000fffffffffffff;
@@ -9,12 +9,12 @@ portable_float :: (value: float64, conversion: u8, precision: s64, round_up := f
 
     binary_scale := ifx exponent == 0 then -1074 else exponent - 1023 - 52;
 
-    return portable_decimal(0, mantissa, binary_scale, conversion, precision, round_up);
+    return portable_decimal(0, mantissa, binary_scale, conversion, precision);
 }
 
 // The `f`, `e` or `g` text of the magnitude (high:low) * 2^binary_scale, from its exact decimal
 // digits: what [portable_float] does for a float64, for any binary format up to 128 bits.
-portable_decimal :: (mantissa_high: u64, mantissa_low: u64, binary_scale: s64, conversion: u8, precision: s64, round_up := false) -> string {
+portable_decimal :: (mantissa_high: u64, mantissa_low: u64, binary_scale: s64, conversion: u8, precision: s64) -> string {
     high := mantissa_high;
     mantissa := mantissa_low;
 
@@ -48,13 +48,13 @@ portable_decimal :: (mantissa_high: u64, mantissa_low: u64, binary_scale: s64, c
     p := precision;
 
     if conversion == #char "f" {
-        rounded := round_decimal(exact, exact.count - decimal_scale + p, round_up);
+        rounded := round_decimal(exact, exact.count - decimal_scale + p);
         defer free(rounded);
         return decimal_layout(rounded, p);
     }
 
     significant := ifx conversion == #char "g" then max(p, cast(s64) 1) else p + 1;
-    rounded := round_decimal(exact, significant, round_up);
+    rounded := round_decimal(exact, significant);
 
     defer free(rounded);
     decimal_exponent := ifx high == 0 && mantissa == 0 then 0 else exact.count - decimal_scale - 1;
@@ -391,7 +391,7 @@ nat_decimal :: (value: *Natural) -> string {
 }
 
 #scope_file
-round_decimal :: (digits: string, keep: s64, round_up: bool) -> string {
+round_decimal :: (digits: string, keep: s64) -> string {
     retained := max(keep, cast(s64) 0);
     up := false;
 
@@ -407,15 +407,6 @@ round_decimal :: (digits: string, keep: s64, round_up: bool) -> string {
                 up = true;
                 break;
             }
-        }
-    }
-
-    if round_up {
-        up = false;
-
-        for i: max(keep, cast(s64) 0)..digits.count - 1 if digits[i] != #char "0" {
-            up = true;
-            break;
         }
     }
 
