@@ -26,16 +26,27 @@
 // assert(bvh.items.count == 3);
 // ```
 build :: (bvh: *$B/Bvh, items: [] Bvh_Item(B.N, B.T, B.Handle), options: Bvh_Options = .{}, allocator: Allocator = context.allocator) {
+    // `items` may be a view of the tree's own items, which freeing the tree would take with it.
+    source := items;
+    copy: [] Bvh_Item(B.N, B.T, B.Handle);
+
+    defer array_free(copy);
+
+    if items.data >= bvh.items.data && items.data < bvh.items.data + bvh.items.allocated {
+        copy = array_copy(items);
+        source = copy;
+    }
+
     if bvh.allocator.proc free(bvh);
 
     bvh.* = .{};
     bvh.allocator = allocator;
     push_allocator(allocator);
 
-    array_reserve(*bvh.items, items.count);
-    array_reserve(*bvh.leaves, items.count);
+    array_reserve(*bvh.items, source.count);
+    array_reserve(*bvh.leaves, source.count);
 
-    for items {
+    for source {
         slot, added := Hash_Map.entry(*bvh.slots, it.handle);
 
         assert(added, "Spatial: build needs unique handles");
@@ -177,13 +188,15 @@ insert :: (bvh: *$B/Bvh, handle: B.Handle, box: Aabb(B.N, B.T)) -> bool {
     if !added return false;
 
     index := bvh.items.count;
+    // `box` may be a box of this tree, which adding to the lists below can move.
+    own_box := box;
 
     slot.* = index;
-    array_add(*bvh.items, .{ handle, box });
+    array_add(*bvh.items, .{ handle, own_box });
 
     leaf := alloc_node(bvh);
 
-    bvh.nodes[leaf].box = box;
+    bvh.nodes[leaf].box = own_box;
     bvh.nodes[leaf].item = cast(s32) index;
     array_add(*bvh.leaves, leaf);
     insert_leaf(bvh, leaf);
