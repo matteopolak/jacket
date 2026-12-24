@@ -94,9 +94,12 @@ fn valid_name(name: &str) -> bool {
 
 pub(crate) fn new(name: &str, lib: bool) -> ExitCode {
     let dir = PathBuf::from(name);
-    let name = dir
-        .file_name()
-        .map_or(String::new(), |n| n.to_string_lossy().into_owned());
+    let Some(last) = dir.file_name() else {
+        return fail(format!(
+            "`{name}` does not name a new directory\nhelp: `jacket init` creates a project in the current directory"
+        ));
+    };
+    let name = last.to_string_lossy().into_owned();
 
     if !valid_name(&name) {
         return fail(format!(
