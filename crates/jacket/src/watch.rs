@@ -242,7 +242,7 @@ impl Proxy {
                 Ok(0) => ExitCode::SUCCESS,
                 Ok(code) => ExitCode::from(code),
                 Err(error) => {
-                    crate::status::error(format_args!("could not start `jaic`: {error}"));
+                    crate::status::error(crate::tools::not_started(jaic, &error));
                     ExitCode::from(127)
                 }
             };
@@ -267,7 +267,7 @@ impl Proxy {
         {
             Ok(child) => child,
             Err(error) => {
-                crate::status::error(format_args!("could not start `jaic`: {error}"));
+                crate::status::error(crate::tools::not_started(jaic, &error));
                 return ExitCode::from(127);
             }
         };

@@ -122,6 +122,8 @@ mod project_modules;
 mod run_bin;
 #[path = "run_installed.rs"]
 mod run_installed;
+#[path = "start_failure.rs"]
+mod start_failure;
 #[path = "stopped_run_children.rs"]
 mod stopped_run_children;
 #[path = "target_catalogue.rs"]

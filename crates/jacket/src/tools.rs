@@ -23,6 +23,15 @@ pub(crate) fn not_installed(tool: &str, command: &str) -> String {
     )
 }
 
+/// Why `program` did not start, naming it by its path.
+pub(crate) fn not_started(program: &Path, error: &std::io::Error) -> String {
+    format!(
+        "could not start `{}`: {}",
+        program.display(),
+        jaic::io_reason(error)
+    )
+}
+
 /// [`locate`], printing why it failed.
 pub(crate) fn require(tool: &str, command: &str) -> Option<PathBuf> {
     match locate(tool, command) {
