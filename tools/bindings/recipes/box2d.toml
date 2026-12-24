@@ -14,9 +14,16 @@ license = ["LICENSE"]
 "3.2.0" = "ffec747b27a2267016f8d0240d658c82d187fb2271fa0f69fcbe53fbc067180d"
 
 [bindings]
-headers = ["include/box2d/box2d.h"]
+folder = "include"
+headers = ["box2d/box2d.h"]
 includes = ["include"]
 library = "libbox2d"
+# The vector and rotation math the headers define `static inline` is bound through C wrappers the generator
+# writes.
+wrapper-prefix = "JAI_B2_"
+wrapper-specifiers = "B2_API"
+# Their C array parameters come out of the generator's wrapper source as `uint32_t[3] values`, which is not C.
+omit = ["b2StoreContactId", "b2LoadContactId"]
 
 [build]
 include = ["include", "src"]
