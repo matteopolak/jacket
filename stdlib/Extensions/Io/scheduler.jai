@@ -138,6 +138,9 @@ Fiber :: struct {
 Fiber_Handle :: struct {
     fiber: *Fiber;
     generation: u64;
+    // The `io_run` the fiber belongs to, and its thread. The fiber's memory goes when that returns.
+    run: u64;
+    thread: u32;
 }
 
 #scope_module
@@ -148,7 +151,12 @@ Timer :: struct {
     fiber: *Fiber;
 }
 
+// How many schedulers the process has started.
+runs: u64;
+
 Scheduler :: struct {
+    // Which `io_run` of the process this is, counted from 1.
+    run: u64;
     // The thread's own stack, which the scheduler loop runs on.
     ctx: Fiber_Context;
     thread_index: u32;
@@ -347,9 +355,16 @@ sleep :: (milliseconds: s64) -> Io_Error {
 // ```
 cancel :: (handle: Fiber_Handle) {
     fiber := handle.fiber;
-    if !fiber || fiber.generation != handle.generation || fiber.state == .FREE || fiber.state == .DEAD return;
+    if !fiber return;
 
-    assert(fiber.scheduler.thread_index == context.thread_index, "Io: a fiber can only be canceled from its own thread");
+    assert(handle.thread == context.thread_index, "Io: a fiber can only be canceled from its own thread");
+
+    // Once the run that made the handle has returned, there is no fiber to look at.
+    scheduler := context.io_scheduler;
+
+    if !scheduler || scheduler.run != handle.run return;
+    if fiber.generation != handle.generation || fiber.state == .FREE || fiber.state == .DEAD return;
+
     cancel_fiber(fiber);
 }
 
@@ -397,7 +412,7 @@ in_scheduler :: () -> bool {
 current :: () -> Fiber_Handle {
     fiber := current_fiber();
 
-    return .{ fiber, fiber.generation };
+    return .{ fiber, fiber.generation, fiber.scheduler.run, fiber.scheduler.thread_index };
 }
 
 // Gives the memory of the running fiber's stack that no frame uses any more back to the system: the
@@ -549,7 +564,7 @@ start_fiber :: (scheduler: *Scheduler, block: Spawn_Block) -> Fiber_Handle {
     fiber.state = .READY;
     push_ready(scheduler, fiber);
 
-    return .{ fiber, fiber.generation };
+    return .{ fiber, fiber.generation, scheduler.run, scheduler.thread_index };
 }
 
 // The first code of every fiber, on its own stack and without a context.
@@ -780,6 +795,7 @@ run_scheduler :: (block: Spawn_Block) {
 
     scheduler := New(Scheduler);
     scheduler.thread_index = context.thread_index;
+    scheduler.run = cast(u64) Atomics.atomic_add(*runs, 1) + 1;
     scheduler.allocator = context.allocator;
 
     guard_overflow(scheduler);

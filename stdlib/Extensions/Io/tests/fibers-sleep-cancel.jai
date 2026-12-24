@@ -319,6 +319,25 @@ spawns_when_canceled :: () {
     Io.spawn(late);
 }
 
+// A handle kept after its `io_run` returned names nothing: the run's memory is gone, and `cancel`
+// must not look there (the sanitized run of this test reports it when it does).
+test_cancel_after_the_run :: () {
+    Kept :: struct {
+        handle: Io.Fiber_Handle;
+    }
+
+    kept: Kept;
+
+    Io.io_run((kept: *Kept) {
+        kept.handle = Io.spawn(() {});
+    }, *kept);
+
+    Io.cancel(kept.handle);
+    Io.io_run((kept: *Kept) {
+        Io.cancel(kept.handle);
+    }, *kept);
+}
+
 root :: () {
     test_sleep_order();
     test_sleep_while_busy();
@@ -337,6 +356,7 @@ main :: () {
     Io.io_run(root);
     assert(leftovers_finished == 5, "leftovers ended: %", leftovers_finished);
     assert(late_finished == 1, "late fibers ended: %", late_finished);
+    test_cancel_after_the_run();
     print("ok\n");
 }
 

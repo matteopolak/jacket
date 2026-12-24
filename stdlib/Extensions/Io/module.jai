@@ -71,6 +71,7 @@
 #scope_module
 #import "Basic";
 Io_Errors :: #import "internal/io-error";
+Atomics :: #import "Atomics";
 Text :: #import "Extensions/Text";
 #load "ownership.jai";
 Json :: #import "Extensions/Json";
