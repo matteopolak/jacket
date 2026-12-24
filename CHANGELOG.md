@@ -314,6 +314,24 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - `from_toml` applies `max_depth` to ignored keys as `parse_toml` does.
 - `Extensions/Storage`: deleting no longer fails another process's save into the same folder.
 - `to_s128` of a `u64` with the top bit set keeps its value.
+- The Tls client checks the host only against a certificate's DNS names and refuses names with a zero byte.
+- A Tls server with `client_auth` runs `verify_proc`, and a certificate that fails says every reason.
+- `mail_send` dates each message, encodes subjects outside ASCII and refuses line breaks in attachment names.
+- Postgres login checks that the server knows the password, and pools never reuse a connection with unfinished work.
+- Postgres `copy_in` no longer hangs on many notices, and refuses anything but `COPY FROM STDIN`.
+- Postgres `migrate` applies scripts that change `search_path`, and refuses to run inside a transaction.
+- Reading a binary Postgres value as another type converts it or fails, instead of giving a wrong value.
+- `Io.read_file` reads files without a size, such as those in `/proc`, and paths with a zero byte are refused.
+- `io_run` ends when a canceled fiber starts another, and pipes can be closed while a read waits.
+- `Extensions/Storage` lists saves in linked folders, never deletes a link to one, and replaces folders left by killed saves.
+- An Http server closes on `Connection: close`, and a download is no longer cut off when the client keeps sending.
+- An Http server routes absolute-form targets, answers 404 for a folder and limits what pipelining clients make it hold.
+- The Http server refuses over HTTP/2 the hosts, targets and headers it refuses over HTTP/1.1.
+- The Http client returns a response that arrives before the upload ends, over HTTP/1.1 and HTTP/2.
+- The Http client keeps the path for a query-only redirect, and sends no `Proxy-Authorization` to another origin.
+- The Http client no longer takes an idle connection's stray data for the next answer.
+- Protobuf `to_json` and `to_text` handle deeply nested `Any` values, and the generator reads all default values.
+- A Grpc server reports its own limit and decoding errors instead of `CANCELLED`.
 
 #### Bindings
 
