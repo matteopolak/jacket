@@ -113,6 +113,17 @@ impl WorkspaceDiagnostics {
             .collect()
     }
 
+    /// What the text of `path` said each time a snapshot's compile read it.
+    pub(super) fn stamps_of<'a>(
+        &'a self,
+        path: &'a Path,
+    ) -> impl Iterator<Item = Option<u64>> + 'a {
+        self.roots
+            .values()
+            .filter(|s| s.dependencies.reads_content(path))
+            .map(|s| s.dependencies.stamp_of(path))
+    }
+
     pub(super) fn invalidate(&mut self, path: &Path, topology: bool) {
         let mut reach = false;
         let mut in_program = false;

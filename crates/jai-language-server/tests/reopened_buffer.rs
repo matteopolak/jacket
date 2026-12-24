@@ -53,3 +53,26 @@ fn a_file_closed_unsaved_and_opened_again_still_reaches_its_program() {
     replace(&mut s, &ub, 2, RENAMED);
     assert_eq!(errors(&s, &um), 1);
 }
+
+#[test]
+fn a_closed_file_put_back_to_its_last_good_text_loses_the_error() {
+    let dir = project(
+        "revert-on-disk",
+        &[("main.jai", MAIN), ("a.jai", A), ("b.jai", B)],
+    );
+    let um = uri_of(&dir.join("main.jai"));
+    let b = dir.join("b.jai");
+    let mut s = session();
+
+    s.open(um.clone(), 1, MAIN.into()).unwrap();
+    assert_eq!(errors(&s, &um), 0);
+
+    for _ in 0..2 {
+        std::fs::write(&b, RENAMED).unwrap();
+        s.saved_file_changed(&b, false);
+        assert_eq!(errors(&s, &um), 1);
+        std::fs::write(&b, B).unwrap();
+        s.saved_file_changed(&b, false);
+        assert_eq!(errors(&s, &um), 0);
+    }
+}

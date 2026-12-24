@@ -391,7 +391,7 @@ impl Session {
 
     /// Whether a change of `path` on disk alters nothing the compiles hold: an open document's
     /// buffer is what they read, and a file whose text is the one every finished compile read
-    /// (the hash its build recorded) is the same file.
+    /// (the hash its build recorded, and what each kept compile read) is the same file.
     fn disk_change_is_invisible(&self, path: &Path) -> bool {
         // The compiles read an open source file from its buffer, but a settings file from the
         // text last saved: saving it changes what they read.
@@ -410,6 +410,21 @@ impl Session {
         };
         let key = self.key(env, path);
         let hash = crate::semantic::text_hash(&bytes);
+
+        // A build's record is of the last time it ran: a compile kept since may have read
+        // another text, and what it found is of that text.
+        let stale = |read: &Option<u64>| *read != Some(hash);
+
+        if self.semantic.borrow().stamps_of(&key).iter().any(stale)
+            || self
+                .workspace_diagnostics
+                .borrow()
+                .stamps_of(&key)
+                .any(|read| stale(&read))
+        {
+            return false;
+        }
+
         let index = self.index.borrow();
         let mut seen = false;
 
