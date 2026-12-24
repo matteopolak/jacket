@@ -82,6 +82,32 @@ impl Compiler {
         calls.into_iter().map(|c| self.ide_call_info(&c)).collect()
     }
 
+    /// The type of the parameter each argument is passed to, for the calls of `file` that
+    /// touch `within`: (the argument's span, the type spelled in full). A variadic argument has
+    /// the element's type. Calls that several overloads fitted equally well are left out.
+    pub fn ide_argument_types(&self, file: FileId, within: Range<u32>) -> Vec<(Span, String)> {
+        let Some(ide) = self.ed.facts() else {
+            return Vec::new();
+        };
+
+        ide.calls_within(file, within)
+            .filter(|c| !c.ambiguous)
+            .flat_map(|c| {
+                c.args.iter().filter_map(|a| {
+                    let ty = self.proc(c.chosen).sig.as_ref()?.params.get(a.param)?.ty;
+                    let ty = match self.ty.types.kind(ty) {
+                        TypeKind::Array {
+                            elem, ..
+                        } if a.variadic && !a.spread => *elem,
+                        _ => ty,
+                    };
+
+                    Some((a.span, self.ty.types.full_name(ty)))
+                })
+            })
+            .collect()
+    }
+
     /// Calls recorded in `file`, each as its span and the span of the procedure it chose:
     /// what `ide_calls` resolves, without describing the candidates.
     pub fn ide_call_targets(&self, file: FileId) -> Vec<(Span, Span)> {

@@ -970,3 +970,65 @@ fn refactorings_edit_only_what_they_change() {
         "Extract into procedure",
     );
 }
+
+// Extract into variable: the value keeps the type it has where it is.
+
+const TYPED: &str = "Color :: enum { RED; GREEN; }
+SIZE :: 200;
+narrow :: (v: u8) {}
+paint :: (c: Color) {}
+wide :: (v: float64) {}
+plain :: (v: int) {}
+many :: (v: ..u8) {}
+total :: () -> u16 {
+    return 300;
+}
+main :: () {
+    n: u8 = 1;
+    narrow(200);
+    narrow(SIZE);
+    paint(.GREEN);
+    wide(0.5);
+    plain(12);
+    many(7, 8);
+    n = 250;
+    m := n + 9;
+}
+";
+
+#[test]
+fn an_extracted_value_is_declared_with_the_type_of_its_place() {
+    for (marker, from, declaration) in [
+        ("200);", 0, "value: u8 = 200;"),
+        ("SIZE);", 0, "value: u8 = SIZE;"),
+        (".GREEN);", 0, "value: Color = .GREEN;"),
+        ("0.5);", 0, "value: float64 = 0.5;"),
+        ("12);", 0, "value := 12;"),
+        ("8);", 0, "value: u8 = 8;"),
+        ("250;", 0, "value: u8 = 250;"),
+        ("9;", 0, "value: u8 = 9;"),
+        ("300;", 0, "value: u16 = 300;"),
+    ] {
+        let at = TYPED.rfind(marker).unwrap() + from;
+        let length = marker.trim_end_matches([';', ')']).len();
+        let range = Range {
+            start: position(TYPED, at),
+            end: position(TYPED, at + length),
+        };
+        let list = actions(TYPED, range);
+        let action = titled(&list, "Extract into variable")
+            .unwrap_or_else(|| panic!("{marker}: not offered"));
+        let out = apply(TYPED, action);
+
+        compiles(&out);
+
+        assert!(out.contains(declaration), "{marker}: {out}");
+    }
+}
+
+#[test]
+fn a_number_whose_type_nothing_says_is_not_extracted() {
+    let text = "S :: struct { a: u8; }\nmain :: () {\n    s: S;\n    s.a = 200;\n}\n";
+
+    declined(text, select(text, "200"), "Extract into variable");
+}

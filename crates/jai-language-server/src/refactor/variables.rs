@@ -1,6 +1,6 @@
 //! Extract and inline variable.
 use jaic::ast::walk::{Node, walk, walk_node};
-use jaic::ast::{BinOp, DeclKind, Expr, ExprKind as E, Stmt, StmtKind as S, UnOp};
+use jaic::ast::{BinOp, DeclKind, Expr, ExprKind as E, ProcHeader, Stmt, StmtKind as S, UnOp};
 use jaic::intern::Sym;
 use jaic::source::{line_end, line_start};
 
@@ -9,6 +9,28 @@ use super::text::{fresh, indent_at, starts_line, stmt_extent};
 use super::tree::{in_list, plain_statement, proc_bodies, root};
 use super::{Cx, EXTRACT, INLINE};
 use crate::CodeAction;
+
+/// The sort of a value that takes its type from where it is written.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Literal {
+    Int,
+    Float,
+    /// A name that may be a constant's.
+    Name,
+    Other,
+}
+
+impl Literal {
+    /// The sort of a value made of two.
+    fn and(self, other: Self) -> Self {
+        match (self, other) {
+            (Self::Other, _) | (_, Self::Other) => Self::Other,
+            (Self::Name, _) | (_, Self::Name) => Self::Name,
+            (Self::Float, _) | (_, Self::Float) => Self::Float,
+            _ => Self::Int,
+        }
+    }
+}
 
 impl Cx<'_> {
     // Extract into variable
@@ -120,6 +142,9 @@ impl Cx<'_> {
             _ => {}
         }
 
+        let Some(annotation) = self.annotation(e, &parents, stmt, extent) else {
+            return;
+        };
         let name = fresh(self.text, &suggest_name(e));
         let indent = indent_at(self.text, sa);
         let value = self.slice(extent);
@@ -127,12 +152,201 @@ impl Cx<'_> {
             self.edit(
                 line_start(self.text, sa),
                 line_start(self.text, sa),
-                format!("{indent}{name} := {value};{}", self.nl),
+                match annotation {
+                    Some(ty) => format!("{indent}{name}: {ty} = {value};{}", self.nl),
+                    None => format!("{indent}{name} := {value};{}", self.nl),
+                },
             ),
             self.edit(a, b, name),
         ];
 
         out.extend(self.action("Extract into variable".into(), EXTRACT, edits));
+    }
+
+    /// The type the new variable's declaration has to write: `Some(None)` when `:=` gives
+    /// the value the type it has where it is, `None` when that type is not known.
+    fn annotation(
+        &self,
+        e: &Expr,
+        parents: &[Node<'_>],
+        stmt: &Stmt,
+        extent: (usize, usize),
+    ) -> Option<Option<String>> {
+        let Some(sort) = self.takes_its_type(e) else {
+            return Some(None);
+        };
+        let ty = self.type_where_it_is(e, parents, stmt, extent);
+        let plain = match (sort, ty.as_deref()) {
+            (Literal::Int, Some("s64" | "int" | "Any")) => true,
+            (Literal::Float, Some("float32" | "float" | "Any")) => true,
+            // A name declared elsewhere, which may be a constant: `:=` does when nothing
+            // here says otherwise.
+            (Literal::Name, None | Some("Any")) => true,
+            // An index is an `int` anyway.
+            (Literal::Int, None) => parents
+                .last()
+                .is_some_and(|n| matches!(n.expr().map(|e| &e.kind), Some(E::Index(..)))),
+            _ => false,
+        };
+
+        if plain {
+            Some(None)
+        } else {
+            ty.filter(|ty| ty != "Any" && !ty.contains('$')).map(Some)
+        }
+    }
+
+    /// What sort of value `e` is when its type comes from where it is written: a number, an
+    /// untyped constant, `.MEMBER`, `null`, `xx` and what is made of only those.
+    fn takes_its_type(&self, e: &Expr) -> Option<Literal> {
+        match &e.kind {
+            E::Int(..) | E::Char(_) => Some(Literal::Int),
+            E::Float(..) => Some(Literal::Float),
+            E::InferredMember(..)
+            | E::Null
+            | E::Cast {
+                ty: None, ..
+            } => Some(Literal::Other),
+            E::Unary(UnOp::Neg | UnOp::BitNot, a) => self.takes_its_type(a),
+            E::Binary(op, a, b)
+                if !matches!(op, BinOp::Eq | BinOp::Ne | BinOp::And | BinOp::Or) =>
+            {
+                Some(self.takes_its_type(a)?.and(self.takes_its_type(b)?))
+            }
+            E::Ifx {
+                then_value: Some(a),
+                else_value: Some(b),
+                ..
+            } => Some(self.takes_its_type(a)?.and(self.takes_its_type(b)?)),
+            // Not a local of this code: an untyped constant takes its type from its place,
+            // and writing that type is right for anything else the name may be.
+            E::Ident(_) if self.variable_type(e).is_none() => Some(Literal::Name),
+            _ => None,
+        }
+    }
+
+    /// The type the context gives `e`: the parameter it is passed to, the other side of an
+    /// operator, the variable it is assigned to or the result it is returned as.
+    fn type_where_it_is(
+        &self,
+        e: &Expr,
+        parents: &[Node<'_>],
+        stmt: &Stmt,
+        extent: (usize, usize),
+    ) -> Option<String> {
+        if let Some(ty) = self.parameter_type(extent) {
+            return Some(ty);
+        }
+
+        if let Some(Expr {
+            kind: E::Binary(op, a, b),
+            ..
+        }) = parents.last().and_then(|n| n.expr())
+            && !matches!(op, BinOp::Shl | BinOp::Shr | BinOp::And | BinOp::Or)
+        {
+            let other = if self.ex(a) == self.ex(e) {
+                b
+            } else {
+                a
+            };
+
+            return self.variable_type(other);
+        }
+
+        match &stmt.kind {
+            S::Assign {
+                lhs,
+                rhs,
+                ..
+            } if lhs.len() == 1 && rhs.len() == 1 && self.ex(&rhs[0]) == extent => {
+                self.variable_type(&lhs[0])
+            }
+            S::Return {
+                values, ..
+            } => {
+                let at = values.iter().position(|v| self.ex(&v.value) == extent)?;
+
+                self.procedure_around(extent)?
+                    .returns
+                    .get(at)?
+                    .ty
+                    .as_ref()
+                    .map(|t| self.slice(self.ex(t)).to_string())
+            }
+            _ => None,
+        }
+    }
+
+    /// The header of the innermost procedure whose body holds `extent`.
+    fn procedure_around(&self, extent: (usize, usize)) -> Option<&ProcHeader> {
+        let mut best: Option<(usize, &ProcHeader)> = None;
+
+        walk(&self.file.stmts, &mut |n, _| {
+            if let Node::Expr(x) = n
+                && let E::Proc(lit) = &x.kind
+                && let Some(body) = lit.body()
+            {
+                let (a, b) = (body.span.start as usize, body.span.end as usize);
+
+                if a <= extent.0 && extent.1 <= b && best.is_none_or(|(size, _)| b - a < size) {
+                    best = Some((b - a, &lit.header));
+                }
+            }
+
+            true
+        });
+
+        best.map(|(_, header)| header)
+    }
+
+    /// The declared type of the parameter the argument at `extent` is passed to.
+    fn parameter_type(&self, extent: (usize, usize)) -> Option<String> {
+        self.session
+            .checked(self.uri, |a, placement| {
+                placement
+                    .parts(extent.0..extent.1)
+                    .into_iter()
+                    .flat_map(|(part, range)| a.compiler.ide_argument_types(part, range))
+                    .find(|(span, _)| placement.to_doc_range(*span) == Some(extent))
+                    .map(|(_, ty)| ty)
+            })
+            .flatten()
+    }
+
+    /// The type of the variable or parameter `e` names.
+    fn variable_type(&self, e: &Expr) -> Option<String> {
+        let E::Ident(name) = e.kind else {
+            return None;
+        };
+        let used = e.span.start as usize;
+
+        if let Some(header) = self.procedure_around(self.ex(e))
+            && let Some(p) = header
+                .params
+                .iter()
+                .find(|p| p.name.is_some_and(|n| n.name == name))
+        {
+            return p.ty.as_ref().map(|t| self.slice(self.ex(t)).to_string());
+        }
+
+        let mut found = None;
+
+        for root in &self.roots {
+            walk(root.stmts, &mut |n, _| {
+                if let Node::Stmt(s) = n
+                    && let S::Decl(d) = &s.kind
+                    && d.kind == DeclKind::Var
+                    && let Some(index) = d.names.iter().position(|n| n.name == name)
+                    && (d.names[index].span.start as usize) < used
+                {
+                    found = self.type_of_decl(d, index);
+                }
+
+                true
+            });
+        }
+
+        found
     }
 
     // Inline variable

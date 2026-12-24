@@ -365,6 +365,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - `jacket new` and `dep add` refuse names Windows reserves, such as `CON`.
 - Requests no longer stay unanswered while the server compiles over and over.
 - A file not open that returns to its earlier text on disk loses the old error.
+- "Extract into variable" declares the type the value has in place, or is not offered.
 - A file closed without saving can be opened again; its edits reach the program.
 
 #### Examples

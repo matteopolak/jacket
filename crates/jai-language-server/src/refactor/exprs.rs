@@ -50,6 +50,7 @@ pub(super) fn hoistable(e: &Expr) -> bool {
         | E::Str(_)
         | E::Bool(_)
         | E::Null
+        | E::InferredMember(..)
         | E::Binary(..)
         | E::Call {
             ..
