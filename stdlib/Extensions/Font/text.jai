@@ -1108,10 +1108,13 @@ find_glyph :: (text: *Text_System, code: u32, primary: int) -> int, FT_UInt {
 }
 
 // Copies `bitmap` into the next free place of `atlas` and returns the place. Fills the atlas row by
-// row; when it has no room it is marked `full` and the result is false.
+// row; when it has no room it is marked `full` and the result is false. A bitmap larger than the atlas
+// is refused without marking it, since clearing would not make room.
 atlas_add :: (atlas: *Atlas, bitmap: FT_Bitmap) -> x: int, y: int, ok: bool {
     width := cast(int) bitmap.width;
     height := cast(int) bitmap.rows;
+
+    if width + 1 > atlas.width || height + 1 > atlas.height return 0, 0, false;
 
     if atlas.pen_x + width + 1 > atlas.width {
         atlas.pen_x = 0;

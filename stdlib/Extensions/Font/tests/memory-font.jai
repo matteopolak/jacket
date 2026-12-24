@@ -71,6 +71,27 @@ a_font_from_memory_measures_and_draws_its_glyph :: () {
     expect_equal(lit, 6); // 0x7E: the middle six pixels
 } @test
 
+// Ours: a glyph that no atlas row can hold must not be written past the atlas.
+a_glyph_larger_than_the_atlas_is_not_drawn :: () {
+    for size: int.[4, 9] {
+        text: Text_System;
+
+        defer free(*text);
+        text.atlas.width = size;
+        text.atlas.height = 17 - size; // too narrow, then too short
+
+        font, ok := load_font_data(*text, copy_string(FONT), "Tiny");
+
+        require(ok);
+
+        run := shaped_run(*text, "A", .{ font = font, size = 8 });
+
+        expect_equal(run.width, 8.0);
+        expect_equal(run.glyphs.count, 0);
+        expect(!text.atlas.full, "clearing the atlas would not make room");
+    }
+} @test
+
 bytes_that_are_not_a_font_are_refused :: () {
     text: Text_System;
 
