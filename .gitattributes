@@ -56,3 +56,6 @@
 
 # The generated editor lexicon is compared byte for byte with what the compiler writes.
 /editors/lexicon.json text eol=lf
+
+# jacket test's goldens are split on blank lines and compared with what jacket prints.
+/crates/jacket/tests/golden/** text eol=lf
