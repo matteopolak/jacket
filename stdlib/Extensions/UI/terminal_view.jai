@@ -347,7 +347,7 @@ terminal_input :: (data: *void, ui: *UI_State, node: *Node, event: Input_Event) 
 
 terminal_key :: (view: *Terminal_View, ui: *UI_State, event: Input_Event) {
     session := view.session;
-    shortcut := primary_held(event.mods);
+    shortcut := command_held(event.mods);
 
     #if OS != .MACOS shortcut = shortcut && event.mods.shift;
 
@@ -359,7 +359,12 @@ terminal_key :: (view: *Terminal_View, ui: *UI_State, event: Input_Event) {
     } else if shortcut && event.key == cast(Key_Code) #char "V" {
         if ui.hooks.clipboard_get Term.paste_text(session, ui.hooks.clipboard_get());
     } else {
-        Term.send_key(session, event.key, event.mods.ctrl);
+        // AltGr's character arrives as text.
+        ctrl := event.mods.ctrl;
+
+        #if OS != .MACOS ctrl = ctrl && !event.mods.alt;
+
+        Term.send_key(session, event.key, ctrl);
     }
 
     touch_terminal(view); // typing returns to the live screen

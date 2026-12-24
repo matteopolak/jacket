@@ -1014,7 +1014,7 @@ handle_key :: (ui: *UI_State, edit: *Text_Edit, event: Input_Event, style: Text_
     mac := OS == .MACOS;
     word := ifx mac then mods.alt else mods.ctrl;
     line_unit := mac && mods.super;
-    command := primary_held(mods);
+    command := command_held(mods);
 
     result.handled = true;
 

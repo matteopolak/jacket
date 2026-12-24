@@ -309,6 +309,16 @@ send_composition :: (ui: *UI_State, text: string, commit: bool = false, cancel: 
 
 #scope_module
 
+// Whether `mods` make a key a shortcut of the widget that has the keyboard. Windows reports AltGr as Ctrl+Alt, and that
+// pair types characters, so it is none.
+command_held :: (mods: Modifiers) -> bool {
+    #if OS != .MACOS {
+        if mods.alt return false;
+    }
+
+    return primary_held(mods);
+}
+
 free_input :: (input: *Input_State) {
     for input.events free(it.composition.data);
     array_free(input.events);
