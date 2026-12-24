@@ -428,6 +428,7 @@ binding_generated_checks :: (builder: *String_Builder, records: [] *Struct) {
 
 // One top-level declaration as printed, and which of the records and bitfield units collected so far it brought.
 Binding_Section :: struct {
+    declaration: *Declaration;
     text: string;
     first_record: int;
     end_record: int;
@@ -437,6 +438,7 @@ Binding_Section :: struct {
 
 binding_print_section :: (builder: *String_Builder, sections: *[..] Binding_Section, generator: *Generator, declaration: *Declaration, existing: *[..] *Declaration, records: *[..] *Struct) -> bool {
     section: Binding_Section;
+    section.declaration = declaration;
     fragment: String_Builder;
 
     defer free_buffers(*fragment);
@@ -607,11 +609,18 @@ binding_emit_canonical_jai :: (builder: *String_Builder, generator: *Generator, 
         array_free(used);
     }
 
+    tables: Procedure_Tables;
+    if options.procedure_tables.count pt_read(*tables, sections, generator);
+
     for section: sections {
+        if options.procedure_tables.count && pt_holds(*tables, section.declaration) continue;
+
         append(builder, section.text);
         binding_section_helpers(builder, generator, section, records, existing, *used);
         if builder.failed return;
     }
+
+    for options.procedure_tables if !pt_write(*tables, builder, it, sections) return;
 
     binding_function_macros(builder, generator, options, existing);
 

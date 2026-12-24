@@ -242,6 +242,17 @@ Generate_Bindings_Options :: struct #type_info_none {
     // to `_XPrivDisplay`, and `.["_XPrivDisplay", "*Display"]` makes them take the `*Display` a program holds. The body
     // keeps the cast. With `bind_function_like_macros`.
     function_like_macro_parameter_types: [..][2] string;
+    // Writes the functions as members of structs, for a library whose functions a program looks up while it runs, as
+    // OpenGL's are. Each struct has a `bool` for each section of the headers it takes, to say whether the library has
+    // it, and a procedure pointer for each function in one. A section is `#ifndef NAME`, `#define NAME 1` and what
+    // follows until the `#endif`. A function outside the sections is a pointer too when the headers have a
+    // `PFN<NAME>PROC` type for it; the others are in every struct as foreign procedures, as every library has them.
+    //
+    // ```jai,only(linux, macos, windows) no_run
+    // options: Generate_Bindings_Options;
+    // array_add(*options.procedure_tables, .{ name = "GL_Core", sections = .["GL_VERSION_*", "GL_KHR_debug"] });
+    // ```
+    procedure_tables: [..] Procedure_Table;
     // The functions a header defines `static`, as `static inline` helpers, have no symbol in the library. With a prefix,
     // each is bound to a wrapper symbol named `<prefix><name>` instead, and `generate_static_wrappers` writes the C source
     // of the wrappers, to compile into the library. The two options after it complete a wrapper's declaration: the
@@ -285,6 +296,15 @@ Member_Overlay :: struct {
     member: string;
     type: string;
     over: string;
+}
+#scope_export
+
+// One struct of `procedure_tables`: its name, and the names of the sections it takes, in which a `*` stands for any text.
+// `!` before a name leaves the section out. Without a name to take, it takes all the others.
+#scope_module
+Procedure_Table :: struct {
+    name: string;
+    sections: [] string;
 }
 #scope_export
 
