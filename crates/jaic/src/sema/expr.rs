@@ -788,6 +788,7 @@ impl Compiler {
                     || (self.ty.types.wide_float(target).is_some() && is_decimal_literal(value)))
                 .then_some(target);
                 let op = self.check_expr(f, scope, value, operand_expected);
+                let op = self.say_what_cast_covers(op, span, ty.is_some().then_some(target), value);
                 let op = self.modifier_as_value(value, target, op)?;
 
                 if self.ed.is_live() {
