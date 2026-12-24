@@ -41,7 +41,7 @@ read_controls :: (r: *Renderer, player: Vec2, use_gamepad: bool) -> Controls {
         x, y, ok := get_mouse_pointer_position(r.window, false);
 
         if ok {
-            target := Vec2.{ cast(float) x / r.scale, cast(float) y / r.scale };
+            target := Vec2.{ (x - r.offset.x) / r.scale, (y - r.offset.y) / r.scale };
 
             controls.aim = normalize(target - player);
         }

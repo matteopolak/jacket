@@ -185,6 +185,8 @@ game_run :: (game: *Game) {
         // Simp re-reads the window's size and scale only when one of them changed.
         if get_window_resizes().count || Desktop.scale_events.count update_window(game.renderer.window);
 
+        for get_window_resizes() if it.window == game.renderer.window renderer_fit(*game.renderer, it.width, it.height);
+
         update_gamepad();
 
         reloaded := assets_poll(*game.assets, *game.renderer);

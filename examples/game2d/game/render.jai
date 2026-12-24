@@ -1,6 +1,7 @@
 // Drawing with Simp. Everything is a textured quad from one of two sheets (sprites and font), so a
 // frame is two batches. The world is VIEW_W x VIEW_H units; `scale` turns units into pixels, and the
-// same code draws into a window or into an offscreen texture that the smoke test reads back.
+// same code draws into a window or into an offscreen texture that the smoke test reads back. A resized window scales
+// the world to fit and centres it.
 
 // The game's text and effect colors, as hex constants.
 ICE :: hex(0xb3e6ffff);
@@ -15,6 +16,7 @@ Renderer :: struct {
     target: Texture;
     offscreen: bool;
     scale: float = 4;
+    offset: Vec2; // where the world's top left corner is, in window units
     shake: Vec2;
     clear: Srgba8 = hex(0x080814ff);
 }
@@ -36,6 +38,12 @@ renderer_open_window :: (r: *Renderer, scale: s64) -> bool {
     Desktop.watch_pixel_scale(r.window);
 
     return true;
+}
+
+// Makes the world as large as a `width` by `height` window holds and centres it.
+renderer_fit :: (r: *Renderer, width: s64, height: s64) {
+    r.scale = min(cast(float) width / VIEW_W, cast(float) height / VIEW_H);
+    r.offset = .{ (width - VIEW_W * r.scale) / 2, (height - VIEW_H * r.scale) / 2 };
 }
 
 // A texture to draw into, for the smoke test. It still needs a window for the OpenGL context.
@@ -127,8 +135,8 @@ simp_color :: (c: Srgba8) -> Vector4 {
 // A quad of `size` world units centred on (x, y), turned by `angle` radians.
 quad :: (r: *Renderer, x: float, y: float, w: float, h: float, angle: float, uv0: Vector2, uv1: Vector2, color: Srgba8) {
     s := r.scale;
-    cx := (x + r.shake.x) * s;
-    cy := (y + r.shake.y) * s;
+    cx := r.offset.x + (x + r.shake.x) * s;
+    cy := r.offset.y + (y + r.shake.y) * s;
     hw := w * s / 2;
     hh := h * s / 2;
     c := cos(angle);

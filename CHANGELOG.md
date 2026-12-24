@@ -447,6 +447,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - `print_vars` and `Program_Print` write `1.5` as `1.5`, not `0.00000015e7`.
 - Erased cells in `Extensions/Terminal` no longer keep underline or inverse.
 - `Treemap` shrinks borders wider than a small item instead of aborting.
+- The `game2d` example follows the window when it is resized.
 
 #### Bindings
 
