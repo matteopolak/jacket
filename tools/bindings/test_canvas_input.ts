@@ -115,6 +115,50 @@ test('a canvas sends keys, text, pointer, buttons, wheel and focus', () => {
   assert.equal(canvas.listeners.size, 0);
 });
 
+// A browser sends `pointerdown` for the first button only: the others arrive as `pointermove` with
+// that `button`, and so does a release while another button stays down.
+test('a second mouse button is pressed and released while the first is held', () => {
+  const canvas = mockCanvas();
+  const sent: Sent[] = [];
+  attachCanvasInput(canvas as unknown as HTMLCanvasElement, (e: Sent) => sent.push(e));
+  const at = { clientX: 0, clientY: 0, pointerId: 1 };
+
+  canvas.fire('pointerdown', { ...at, button: 0, buttons: 1 });
+  canvas.fire('pointermove', { ...at, button: 2, buttons: 3 });
+  canvas.fire('pointermove', { ...at, button: -1, buttons: 3 });
+  canvas.fire('pointermove', { ...at, button: 0, buttons: 2 });
+  canvas.fire('pointerup', { ...at, button: 2, buttons: 0 });
+
+  assert.deepEqual(
+    sent.filter((e) => e.type === CANVAS_KEY).map((e) => [e.key, e.pressed]),
+    [
+      [168, true],
+      [170, true],
+      [168, false],
+      [170, false],
+    ],
+  );
+});
+
+test('a cancelled pointer releases the buttons it held', () => {
+  const canvas = mockCanvas();
+  const sent: Sent[] = [];
+  attachCanvasInput(canvas as unknown as HTMLCanvasElement, (e: Sent) => sent.push(e));
+  const at = { clientX: 0, clientY: 0, pointerId: 1 };
+
+  canvas.fire('pointerdown', { ...at, button: 0, buttons: 1 });
+  canvas.fire('pointercancel', { ...at, button: -1, buttons: 0 });
+  canvas.fire('pointercancel', { ...at, button: -1, buttons: 0 });
+
+  assert.deepEqual(
+    sent.filter((e) => e.type === CANVAS_KEY).map((e) => [e.key, e.pressed]),
+    [
+      [168, true],
+      [168, false],
+    ],
+  );
+});
+
 test('the event kinds agree between the page, the host and Input', async () => {
   const jai = await readFile(path.join(ROOT, 'stdlib/Input/wasm-events.jai'), 'utf8');
   const kinds = Object.fromEntries(

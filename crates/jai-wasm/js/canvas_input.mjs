@@ -32,6 +32,8 @@ const NAMED_KEYS = {
 
 // DOM `MouseEvent.button` to `Key_Code`: left, middle, right, back, forward.
 const MOUSE_BUTTONS = [168, 169, 170, 173, 174];
+// The bit of `MouseEvent.buttons` for each of those `button` numbers.
+const BUTTON_BITS = [1, 4, 2, 8, 16];
 
 // The `Key_Code` of a keyboard event, or 0 for a key Input has no code for.
 export function keyCode(event) {
@@ -104,15 +106,29 @@ export function attachCanvasInput(canvas, send) {
   on(canvas, "keydown", key(true));
   on(canvas, "keyup", key(false));
 
-  const button = pressed => event => {
-    const code = MOUSE_BUTTONS[event.button];
-    if (pressed) canvas.focus();
-    send({ type: CANVAS_POINTER, ...canvasPoint(canvas, event) });
-    if (code) send({ type: CANVAS_KEY, key: code, pressed, modifiers: modifiers(event), ...canvasPoint(canvas, event) });
+  // The `button` numbers that are down, so a cancelled pointer can let them go.
+  const held = new Set();
+  const button = (number, pressed, event) => {
+    const code = MOUSE_BUTTONS[number];
+    if (!code) return;
+    if (pressed) held.add(number);
+    else held.delete(number);
+    send({ type: CANVAS_KEY, key: code, pressed, modifiers: modifiers(event), ...canvasPoint(canvas, event) });
   };
-  on(canvas, "pointerdown", event => { canvas.setPointerCapture?.(event.pointerId); button(true)(event); });
-  on(canvas, "pointerup", button(false));
-  on(canvas, "pointermove", event => send({ type: CANVAS_POINTER, ...canvasPoint(canvas, event) }));
+  const pointer = event => send({ type: CANVAS_POINTER, ...canvasPoint(canvas, event) });
+  on(canvas, "pointerdown", event => {
+    canvas.setPointerCapture?.(event.pointerId);
+    canvas.focus();
+    pointer(event);
+    button(event.button, true, event);
+  });
+  on(canvas, "pointerup", event => { pointer(event); button(event.button, false, event); });
+  on(canvas, "pointermove", event => {
+    pointer(event);
+    // While one button is down, another's press and release arrive as moves that name it.
+    if (event.button >= 0) button(event.button, (event.buttons & BUTTON_BITS[event.button]) !== 0, event);
+  });
+  on(canvas, "pointercancel", event => { for (const number of [...held]) button(number, false, event); });
   on(canvas, "contextmenu", event => event.preventDefault());
   on(canvas, "wheel", event => {
     event.preventDefault();
