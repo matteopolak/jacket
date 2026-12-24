@@ -36,10 +36,14 @@ const TOOLS: [&str; 7] = [
     "ld64.lld",
 ];
 
-/// A linker stand-in that keeps the objects it is given (`KEEP`): the link itself is done by the
-/// test, with tools that need no SDK.
+/// A linker stand-in that keeps the objects it is given (`KEEP`) and writes an empty program: the
+/// link itself is done by the test, with tools that need no SDK.
 const KEEP_LINKER: &str = "#!/bin/sh\n\
-    for a in \"$@\"; do case \"$a\" in *.o|*.obj) cp \"$a\" \"$KEEP/\" ;; esac; done\n";
+    for a in \"$@\"; do\n\
+      case \"$a\" in *.o|*.obj) cp \"$a\" \"$KEEP/\" ;; *[/-][Oo][Uu][Tt]:*) : >\"${a#*:}\" ;; esac\n\
+      if [ \"$last\" = -o ]; then : >\"$a\"; fi\n\
+      last=$a\n\
+    done\n";
 
 /// The assembler `JAIC_DIRECT_ASSEMBLER` runs: clang for the target (`TRIPLE`).
 const ASSEMBLER: &str = "#!/bin/sh\nexec \"$CLANG\" --target=\"$TRIPLE\" \"$@\"\n";

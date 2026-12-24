@@ -100,10 +100,13 @@ pub fn link_failure(program: &std::path::Path, out: &std::process::Output) -> St
 /// output. The objects are deleted after linking, so without `/DEBUG` the debug information is
 /// lost. `/DEBUG` would otherwise also turn on incremental linking (an `.ilk` file and padded
 /// code) and keep unreferenced functions; both are turned back off to match a build without it.
-pub(super) fn pdb_args(output: &Path) -> [String; 4] {
+pub(super) fn pdb_args(output: &Path) -> [String; 5] {
     [
         "/DEBUG".to_string(),
         format!("/PDB:{}", pdb_path(output).display()),
+        // The program names its PDB without the folder, which is where it was linked, not
+        // where it ends up.
+        "/PDBALTPATH:%_PDB%".to_string(),
         "/INCREMENTAL:NO".to_string(),
         "/OPT:REF".to_string(),
     ]

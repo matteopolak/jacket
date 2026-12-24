@@ -253,6 +253,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - Compile-time code that asks for more memory than exists gets null; the editor and `jailint` no longer hang.
 - Compile-time code that calls `fork` or `forkpty` no longer mixes up the processes' memory or hangs.
 - A static library named `alpha` is written as `alpha.a`, where `#library` finds it.
+- A linker that exits 0 without writing the program is now an error.
 
 #### Standard library
 

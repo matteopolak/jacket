@@ -1016,3 +1016,105 @@ fn a_later_workspace_links_the_static_library_by_library_name() {
 
     assert_eq!(String::from_utf8_lossy(&run.stdout), "42\n");
 }
+
+/// A linker that succeeds without writing anything is an error, and an earlier build's program
+/// stays.
+#[cfg(unix)]
+#[test]
+fn a_linker_that_writes_no_output_is_an_error() {
+    let dir = TempDir::new("native-silent-linker");
+    let source = dir.join("a.jai");
+    let exe = dir.join("o");
+
+    std::fs::write(&source, "main :: () {}\n").unwrap();
+    std::fs::write(&exe, "the earlier build").unwrap();
+    let build = jaic!()
+        .arg(&source)
+        .arg("-exe")
+        .arg(&exe)
+        .args(["-linker", "true"])
+        .output()
+        .unwrap();
+    let stderr = String::from_utf8_lossy(&build.stderr);
+
+    assert!(!build.status.success(), "{stderr}");
+    assert!(stderr.contains("the linker wrote no output"), "{stderr}");
+    assert_eq!(std::fs::read(&exe).unwrap(), b"the earlier build");
+    assert_eq!(
+        std::fs::read_dir(dir.path())
+            .unwrap()
+            .filter(|e| e.as_ref().unwrap().path().is_dir())
+            .count(),
+        0,
+        "the private folder is removed"
+    );
+}
+
+/// An output that is a link is written through, as the linker itself would, and one that is a
+/// device or a pipe is written to and left as it is.
+#[cfg(unix)]
+#[test]
+fn an_output_that_is_not_a_plain_file_is_not_replaced() {
+    use std::os::unix::fs::{FileTypeExt, symlink};
+
+    let dir = TempDir::new("native-output-links");
+
+    std::fs::write(
+        dir.join("a.jai"),
+        "#import \"Basic\";\nmain :: () { print(\"ran\\n\"); }\n",
+    )
+    .unwrap();
+    std::fs::create_dir(dir.join("real")).unwrap();
+    std::fs::write(dir.join("real/old"), "the earlier build").unwrap();
+    symlink("real/old", dir.join("to-file")).unwrap();
+    symlink("real/new", dir.join("to-nothing")).unwrap();
+    symlink("/dev/null", dir.join("to-device")).unwrap();
+    let made = std::process::Command::new("mkfifo")
+        .arg(dir.join("pipe"))
+        .status()
+        .unwrap();
+
+    assert!(made.success());
+    let build = |output: &str| {
+        let out = jaic!()
+            .arg("a.jai")
+            .args(["-exe", output])
+            .current_dir(dir.path())
+            .output()
+            .unwrap();
+
+        (
+            out.status.success(),
+            String::from_utf8_lossy(&out.stderr).into_owned(),
+        )
+    };
+    let kind = |name: &str| {
+        std::fs::symlink_metadata(dir.join(name))
+            .unwrap()
+            .file_type()
+    };
+
+    for (link, target) in [("to-file", "real/old"), ("to-nothing", "real/new")] {
+        let (ok, stderr) = build(link);
+
+        assert!(ok, "{stderr}");
+        assert!(kind(link).is_symlink(), "{link}");
+        let ran = std::process::Command::new(dir.join(target))
+            .output()
+            .unwrap();
+
+        assert_eq!(ran.stdout, b"ran\n", "{link}");
+    }
+
+    let (ok, stderr) = build("to-device");
+
+    assert!(ok, "{stderr}");
+    assert!(kind("to-device").is_symlink());
+    // A reader, so a linker that opens the pipe to write does not wait for one.
+    let pipe = dir.join("pipe");
+    let reader = std::thread::spawn(move || std::fs::read(pipe));
+
+    build("pipe");
+    assert!(kind("pipe").is_fifo(), "the pipe was replaced");
+    drop(reader);
+}

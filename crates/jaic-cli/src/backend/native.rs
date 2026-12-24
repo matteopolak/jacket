@@ -14,6 +14,8 @@ use crate::timings;
 
 mod scratch;
 use scratch::Scratch;
+mod staged;
+use staged::Staged;
 
 /// Where code generation runs: in this executable (`dynamic-llvm`, `static-llvm`), or in the
 /// library opened on the first build that writes native code (`lazy-llvm`); Cranelift's always
@@ -818,6 +820,9 @@ impl OutputBackend for NativeBackend {
 
         link_args.extend(extra_link_args);
         let cross_library_dirs = cross_library_dirs(target);
+        let staged = Staged::new(output).inspect_err(|_| discard_objects(&object, output))?;
+        let final_output = output;
+        let output = staged.output();
         let linked = timings::time("link", || match settings.output_type {
             OutputType::ObjectFile | OutputType::NoOutput => unreachable!(),
             OutputType::Executable | OutputType::DynamicLibrary if wasm => {
@@ -871,6 +876,8 @@ impl OutputBackend for NativeBackend {
             }
             OutputType::StaticLibrary => jaic_native::archive(&objects, output, target),
         });
+        let linked = linked.and_then(|()| staged.publish());
+        let output = final_output;
         let linked = linked.and_then(|()| jaic::build::report_executable(settings, output));
 
         if linked.is_ok() {
