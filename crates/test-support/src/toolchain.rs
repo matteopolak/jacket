@@ -496,11 +496,24 @@ pub fn workspace_bin(package: &str, bin: &str) -> PathBuf {
 /// Runs `cargo build` for the binary `bin` of `package` in the target directory and profile of
 /// the running test and returns its path.
 fn build_workspace_bin(package: &str, bin: &str) -> PathBuf {
-    workspace_file(
-        package,
-        &["--bin", bin],
-        &format!("{bin}{}", std::env::consts::EXE_SUFFIX),
-    )
+    let file_name = format!("{bin}{}", std::env::consts::EXE_SUFFIX);
+    let declared = jacket_config::env::TEST_BINARIES_BUILT
+        .non_empty()
+        .is_some()
+        && jacket_config::env::sanitizer_flags().is_empty();
+
+    if let Some(built) = built_by_the_run(&profile_dir(), &file_name, declared) {
+        return built;
+    }
+
+    workspace_file(package, &["--bin", bin], &file_name)
+}
+
+/// The binary `file_name` of `profile_dir`, when the run that started the tests `declared` it
+/// built the whole workspace. Building it again for one package resolves other features, so cargo
+/// would replace the file while other test processes start it.
+fn built_by_the_run(profile_dir: &Path, file_name: &str, declared: bool) -> Option<PathBuf> {
+    Some(profile_dir.join(file_name)).filter(|file| declared && file.is_file())
 }
 
 /// The file `file_name` that `cargo build -p package <args>` writes in the target directory and
@@ -837,6 +850,18 @@ pub fn node() -> Option<Command> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_binary_the_run_built_is_used_as_it_is() {
+        let dir = crate::TempDir::new("prebuilt-bin");
+
+        dir.write("jaic", "");
+        let found = |declared, name| super::built_by_the_run(dir.path(), name, declared);
+
+        assert_eq!(found(true, "jaic"), Some(dir.join("jaic")));
+        assert_eq!(found(false, "jaic"), None);
+        assert_eq!(found(true, "jailsp"), None);
+    }
+
     use super::*;
 
     #[test]

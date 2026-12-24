@@ -644,8 +644,11 @@ def cmd_test(args) -> int:
         # nextest filterset, applied on top of the profile's default filter).
         part = ["--partition", args.partition] if args.partition else []
         filterset = ["-E", args.expr] if args.expr else []
+        # nextest builds every binary of the workspace before the first test starts. A test that built one
+        # again for its package alone would replace the file under the other tests.
+        built = {**os.environ, "JAIC_TEST_BINARIES_BUILT": "1"} if scope == ["--workspace"] else None
         failed |= bool(run(["cargo", "nextest", "run", "--profile", "ci", "-j", args.jobs, "--locked", "--no-fail-fast",
-                            *profile, *part, *filterset, *scope, *args.filter]))
+                            *profile, *part, *filterset, *scope, *args.filter], env=built))
         # nextest does not run doctests; the first partition runs them.
         if not args.partition or args.partition.split(":")[-1].startswith("1/"):
             failed |= bool(run(["cargo", "test", "--doc", "-j", args.jobs, "--locked", *scope]))
