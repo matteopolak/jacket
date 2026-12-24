@@ -150,13 +150,50 @@ TOO_LARGE
 
 ## Redirects, timeouts and encodings
 
-Up to `max_redirects` (10) redirects with status 301, 302, 303, 307 or 308 are followed. A 303, and a 301 or 302 answering a POST, turn into a GET, and `Authorization` and `Cookie` are dropped when the scheme, host or port changes. `timeout` covers the whole exchange, redirects and body reads included, and 0 means no limit.
+Up to `max_redirects` (10) redirects with status 301, 302, 303, 307 or 308 are followed. A 303, and a 301 or 302 answering a POST, turn into a GET, and `Authorization` and `Cookie` are dropped when the scheme, host or port changes. A [cookie jar](#cookies) picks its cookies again for each URL. `timeout` covers the whole exchange, redirects and body reads included, and 0 means no limit.
 
 The default transport tries every address of a host, IPv6 included, and takes whichever family answers first, and a URL may name an IPv6 literal such as `http://[::1]:8080/`.
 
 Transfer codings are decoded however you read the body. A response sent as `Transfer-Encoding: gzip, chunked` (or `deflate` or `x-gzip`) is de-chunked and then decoded last coding first. When the last coding isn't `chunked`, the body ends where the server closes the connection (RFC 9112 6.3) and the connection isn't reused. Such a body is collected before the first read and `max_response_size` counts the decoded bytes, so a small compressed body that expands past it is `.TOO_LARGE`. A coding the client can't decode, chunked inside another coding, or data that isn't in its coding is a `.DECODE` error that names the coding, so you never get undecoded bytes.
 
 A response holds its connection until its body is read or `close(*response)` runs. Small answers are buffered and give the connection back at once, and past `max_open_responses` unread large ones the oldest is closed.
+
+## Cookies
+
+A client ignores cookies until you give it a `Cookie_Jar`. The jar stores the `Set-Cookie` headers of every response, redirects included, and sends them back by the rules of RFC 6265. Free it with `free(*jar)`.
+
+```jai
+#import "Basic";
+#import "Extensions/Http";
+
+main :: () {
+    jar: Cookie_Jar;
+    defer free(*jar);
+
+    api: Client;
+    api.cookie_jar = *jar;
+
+    // The client does this for each response.
+    assert(store_cookie(*jar, "https://www.example.com/login", "id=1; Domain=example.com; Path=/; Secure"));
+
+    assert(cookies_for(*jar, "https://api.example.com/").count == 1);
+    assert(cookies_for(*jar, "http://api.example.com/").count == 0);
+    assert(cookies_for(*jar, "https://example.org/").count == 0);
+}
+```
+
+- A cookie without `Domain` goes back only to the host that set it.
+- A `Domain` that does not cover that host is refused.
+- `Path`, `Max-Age` and `Expires` are honoured.
+- A `Secure` cookie goes over HTTPS, and over HTTP only to `localhost`, `127.0.0.1` or `::1`.
+- A plain HTTP response can't set a `Secure` cookie or replace one.
+- A request with its own `Cookie` header is sent as written.
+- The jar keeps at most 50 cookies for a domain and 3000 in all.
+- The jar is not synchronized, so use it from one thread.
+
+There is no public suffix list. A `Domain` of one label, such as `com`, is refused. A shared suffix of two labels, such as `co.uk`, is not recognized. Don't share a jar between sites under such a suffix that don't trust each other.
+
+`SameSite` is a rule for browsers, so the jar ignores it. In a web page the browser keeps the cookies and there is no `cookie_jar`.
 
 ## The pool
 

@@ -229,6 +229,56 @@ data: tick 3
 
 ```
 
+## Cookies
+
+`request_cookie(request, "session")` reads one cookie and `request_cookies(request)` reads all of them. A cookie comes from the network, so check it before you trust it.
+
+`set_cookie(*response, name, value)` adds a `Set-Cookie` header with `Path=/`, `HttpOnly`, `Secure` and `SameSite=Lax`. `Cookie_Options` turns a protection off, or sets `path`, `domain`, `max_age` or `same_site`. `remove_cookie` deletes a cookie, given the `path` and `domain` it was set with.
+
+Both return false, and add nothing, for a cookie that is unsafe or that browsers would drop. That covers a name or value that could add a header or an attribute. A value with spaces or other special bytes has to be encoded first. A `Secure` cookie needs HTTPS, except on `localhost`.
+
+```jai
+#import "Basic";
+#import "Extensions/Http";
+
+login :: () -> Response {
+    response := text("welcome");
+
+    if !set_cookie(*response, "session", "f3a9c1", .{ max_age = 3600 }) return status_only(500);
+
+    return response;
+}
+
+me :: (request: *Request) -> string {
+    session, found := request_cookie(request, "session");
+
+    return ifx found then tprint("session %", session) else "not signed in";
+}
+
+main :: () {
+    app: App;
+    defer free(*app);
+
+    get(*app, "/login", login);
+    get(*app, "/me", me);
+
+    jar: Cookie_Jar;
+    defer free(*jar);
+
+    api := test_client(*app);
+    api.cookie_jar = *jar;
+
+    first, _ := get(api, "/login");
+    close(*first);
+
+    second, _ := get(api, "/me");
+    body, _ := read_text(*second);
+    defer free(body);
+
+    assert(body == "session f3a9c1");
+}
+```
+
 ## Testing
 
 `test_client(*app)` is the ordinary [client](http-client.md) connected to the app through a pipe in memory. Parsing, framing, keep-alive, limits, middleware and error mapping are the same code a real connection runs, and the client and server fibers share one thread, so no test needs to sleep. The expectations (`expect_status`, `expect_json`, `expect_problem`, `expect_header`, `expect_text`, `expect_redirect`, `expect_equal` and others) record a failure with the request and body and carry on, and `run_tests` exits 1 if any failed.

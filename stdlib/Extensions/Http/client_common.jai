@@ -97,7 +97,7 @@ Client_Request :: struct {
     // Follow 301, 302, 303, 307 and 308 up to this many times (more is an error), or not at all
     // when 0: the 3xx response is returned. -1 is the client's `max_redirects`. 301, 302 and 303
     // turn a POST into a GET without a body; 307 and 308 repeat the request. `Authorization`
-    // and `Cookie` are not sent to another host.
+    // and `Cookie` are not sent to another host (a `cookie_jar` picks its cookies for each host).
     max_redirects := -1;
 
     // The largest body `read_text`, `read_bytes` and `read_json` accept, in bytes. `read_some`
@@ -283,6 +283,10 @@ Client :: struct {
         // (a config the client makes once for the whole program). A config of your own must have gone
         // through `Tls.tls_config_init` and must outlive the client's connections.
         tls: *Tls.Tls_Config;
+
+        // Keeps the cookies servers set and sends them back (cookie_jar.jai); null: cookies are
+        // ignored. A web page's cookies are the browser's business.
+        cookie_jar: *Cookie_Jar;
     }
 
     // Sent for a request that does not set `User-Agent`.

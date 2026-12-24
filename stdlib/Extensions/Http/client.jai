@@ -976,6 +976,21 @@ exchange :: (client: *Client, method: Method, url_text: string, extra: [] Header
         array_add(*headers, agent,, temp);
     }
 
+    if client.cookie_jar {
+        _, given := find_header(extra, "Cookie");
+        cookies := ifx given then "" else jar_header(client.cookie_jar, url);
+
+        if cookies.count {
+            cookie: Header_Field;
+
+            cookie.name = "Cookie";
+            cookie.value = cookies;
+            cookie.id = .COOKIE;
+
+            array_add(*headers, cookie,, temp);
+        }
+    }
+
     method_text := method_name(method);
 
     idempotent := !upgrade && (method == .GET || method == .HEAD || method == .PUT || method == .DELETE || method == .OPTIONS);
@@ -992,7 +1007,11 @@ exchange :: (client: *Client, method: Method, url_text: string, extra: [] Header
 
             h2_conn_release(conn);
 
-            if failure.kind == .NONE return response, .{};
+            if failure.kind == .NONE {
+                if client.cookie_jar jar_receive(client.cookie_jar, url, response.headers);
+
+                return response, .{};
+            }
 
             // A stream the server refused, or a connection that was going away: another try is safe, as it is for a
             // request that can be repeated when a connection that sat in the pool turns out to be gone.
@@ -1007,7 +1026,11 @@ exchange :: (client: *Client, method: Method, url_text: string, extra: [] Header
 
         response, reply_started, failure := converse(client, stream, method, method_text, url, headers, body, max_response_size, request_note, upgrade);
 
-        if failure.kind == .NONE return response, .{};
+        if failure.kind == .NONE {
+            if client.cookie_jar jar_receive(client.cookie_jar, url, response.headers);
+
+            return response, .{};
+        }
 
         close(stream);
 
