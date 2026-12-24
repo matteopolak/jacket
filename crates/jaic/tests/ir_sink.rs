@@ -164,6 +164,7 @@ fn a_variable_a_debugger_shows_stays_where_it_is_filled() {
             ty: 0,
             addr,
             arg: 0,
+            indirect: false,
             scope: 0,
             line: 1,
             col: 1,

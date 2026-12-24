@@ -247,10 +247,18 @@ pub struct DebugVar {
     pub addr: Val,
     /// 1-based parameter position; 0 for a local.
     pub arg: u32,
+    /// `addr` is a slot that holds the variable's address, not the variable.
+    pub indirect: bool,
     /// Index into `FuncDebug::scopes`.
     pub scope: u32,
     pub line: u32,
     pub col: u32,
+}
+
+impl DebugVar {
+    /// The `ty` of the `context` variable until the program's `Context` is complete and
+    /// `collect_debug_types` puts it in.
+    pub const CONTEXT_TYPE: u32 = u32::MAX;
 }
 
 /// A global variable with debug information.
