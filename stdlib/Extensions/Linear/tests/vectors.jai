@@ -213,3 +213,17 @@ angles_of_very_long_and_very_short_vectors :: () {
     expect(approx_equal(angle_between(DVec3.X * 1.0e200, DVec3.Y * 1.0e-200), cast(float64) PI / 2, 1.0e-6), "float64");
     expect(signed_angle(Vec2.ZERO, Vec2.X) == 0, "a zero vector");
 } @test
+
+turning_short_and_float64_vectors_keeps_to_their_plane :: () {
+    for scale: float32.[1.0e-30, 1.0e-4, 1, 1.0e10] {
+        turned := rotate_towards(Vec3.X * scale, Vec3.Y * scale, 0.25);
+
+        expect(approx_equal(turned / scale, Vec3.{ cos(cast(float32) 0.25), sin(cast(float32) 0.25), 0 }, 1.0e-6), tprint("at %: %", scale, turned / scale));
+    }
+
+    a := DVec3.X;
+    b := normalize(DVec3.{ 1, 0, 1.0e-7 });
+    turned := rotate_towards(a, b, 1);
+
+    expect(approx_equal(turned, b, 1.0e-12), tprint("float64: %", turned));
+} @test

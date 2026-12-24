@@ -675,12 +675,23 @@ rotate_towards :: (a: $V/Vec, b: V, max_angle: V.T) -> V #modify {
     return has_lanes(V, 3, "rotate_towards");
 } {
     T :: V.T;
-    between := angle_between(a, b);
-    angle := scalar_clamp(max_angle, between - cast(T) (2 * Math.PI64), between);
-    axis := convert(Vec(3, T), cross(a, b));
+    u := largest_element_to_one(a);
+    w := largest_element_to_one(b);
+    axis := convert(Vec(3, T), cross(u, w));
 
-    if length_squared(axis) < 1.0e-12 axis = convert(Vec(3, T), any_perpendicular(a));
-    else axis = normalize(axis);
+    #if T == float32 epsilon := EPSILON;
+    else epsilon := DEPSILON;
+
+    // The arc tangent keeps small angles, which the arc cosine of [angle_between] rounds away.
+    between := Math.atan2(length(axis), u.x * w.x + u.y * w.y + u.z * w.z);
+    angle := scalar_clamp(max_angle, between - cast(T) (2 * Math.PI64), between);
+
+    // Parallel up to rounding: the sine of the angle between them is a few epsilons or less.
+    if length_squared(axis) <= 64 * epsilon * epsilon * length_squared(u) * length_squared(w) {
+        axis = convert(Vec(3, T), any_perpendicular(u));
+    } else {
+        axis = normalize(axis);
+    }
 
     return from_axis_angle(Quat_Of(T), axis, angle) * a;
 }

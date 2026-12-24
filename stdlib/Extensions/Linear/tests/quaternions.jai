@@ -255,3 +255,25 @@ quaternion_operators :: () {
     expect(convert(DQuat, q) == DQuat.{ 1, 2, 3, 4 }, "to DQuat");
     expect(size_of(Quat) == 16 && size_of(DQuat) == 32, "sizes");
 } @test
+
+rotation_arcs_reach_nearly_equal_and_nearly_opposite_directions :: () {
+    for angle: float64.[1.0e-9, 1.0e-6, 0.001, 0.5, 3.1, PI64 - 1.0e-7] {
+        from := normalize(DVec3.{ 1, 2, -1 });
+        to := rotation_axis_angle_for_test(DQuat, DVec3.{ 2, -1, 0 }, angle) * from;
+        q := from_rotation_arc(DQuat, from, to);
+
+        expect(is_normalized(q) && length(q * from - to) < 1.0e-12, tprint("float64, %: off by %", angle, length(q * from - to)));
+    }
+
+    for angle: float32.[0.0002, 0.001, 3.1406, 3.1414] {
+        from := Vec3.X;
+        to := rotation_z(Quat, angle) * from;
+        q := from_rotation_arc(Quat, from, to);
+
+        expect(is_normalized(q) && length(q * from - to) < 2.0e-6, tprint("float32, %: off by %", angle, length(q * from - to)));
+    }
+} @test
+
+rotation_axis_angle_for_test :: ($Q: Type, axis: Vec(3, Q.T), angle: Q.T) -> Q {
+    return from_axis_angle(Q, normalize(axis), angle);
+}
