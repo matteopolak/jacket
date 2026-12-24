@@ -434,17 +434,29 @@ main :: () {
             .filter(|line| line.starts_with("define ") && line.contains(name))
             .count()
     };
+    // As above, macOS builds have SSSE3 already, so a procedure that asks for it needs no copy.
+    let baseline_has_ssse3 = cfg!(target_vendor = "apple");
 
     for opt in ["-O0", "-O2"] {
         let ir = emit_ir_of(BUILD_HAS_IT, opt);
 
         assert_eq!(definitions(&ir, "@twice."), 1, "{ir}");
-        assert!(!with_callees(&ir, "with_sse2").contains("pshuf"), "{ir}");
+        assert_eq!(
+            with_callees(&ir, "with_sse2").contains("pshuf"),
+            baseline_has_ssse3,
+            "{ir}"
+        );
 
         let ir = emit_ir_of(RECURSIVE_AND_TAKEN, opt);
 
-        assert_eq!(definitions(&ir, "@again."), 2, "{ir}");
-        assert_eq!(definitions(&ir, "@once."), 2, "{ir}");
+        let copies = if baseline_has_ssse3 {
+            1
+        } else {
+            2
+        };
+
+        assert_eq!(definitions(&ir, "@again."), copies, "{ir}");
+        assert_eq!(definitions(&ir, "@once."), copies, "{ir}");
         assert!(
             with_callees(&ir, "with_ssse3").contains("pshuf.b.128"),
             "{ir}"
