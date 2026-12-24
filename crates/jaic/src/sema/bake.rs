@@ -6,8 +6,8 @@
 //! procedure, so the body and the remaining parameter types see them by name.
 use super::lower::Operand;
 use super::{
-    Arc, Compiler, ConstArg, Diagnostic, EntityId, Result, ScopeId, Span, Sym, TypeId, Value, ast,
-    calls, err, procs, value,
+    Arc, Compiler, ConstArg, Diagnostic, EntityId, ProcId, Result, ScopeId, Span, Sym, TypeId,
+    Value, ast, calls, err, procs, value,
 };
 use crate::diagnostics::Code;
 
@@ -94,6 +94,11 @@ impl Compiler {
                     Some(body) => ast::ProcLit::new(Arc::new(header), Some(body)),
                     None => lit.with_header(Arc::new(header)),
                 });
+                let consts_kept = if lit.header.modify.is_empty() {
+                    Vec::new()
+                } else {
+                    consts.clone()
+                };
                 let baked_scope = self.const_scope(def_scope, consts, span);
                 let fixed: Vec<EntityId> = self
                     .scope_all_names(baked_scope)
@@ -121,7 +126,17 @@ impl Compiler {
                     }
                 }
 
-                let baked = self.new_proc(name, lit, baked_scope, span);
+                let mut baked = self.new_proc(name, lit.clone(), baked_scope, span);
+
+                // Baking every variable leaves no instantiation to run `#modify` at.
+                if !lit.header.modify.is_empty() {
+                    self.check_proc_modify(proc)?;
+                    self.refresh_implicit_poly(baked)?;
+
+                    if !self.proc(baked).is_poly {
+                        baked = self.modify_baked(baked, def_scope, &lit, consts_kept, span)?;
+                    }
+                }
 
                 if poly_args.is_empty() || partial {
                     return Ok(Operand::Procs(vec![baked]));
@@ -191,6 +206,39 @@ impl Compiler {
                 "#bake_arguments needs a single procedure or a polymorphic struct",
             ),
         }
+    }
+
+    /// Run the `#modify` blocks of a copy whose variables `#bake_arguments` all fixed: they may
+    /// refuse the values, or change them, which makes the copy over with the new ones.
+    fn modify_baked(
+        &mut self,
+        baked: ProcId,
+        def_scope: ScopeId,
+        lit: &Arc<ast::ProcLit>,
+        consts: Vec<ConstArg>,
+        span: Span,
+    ) -> Result<ProcId> {
+        let mut bindings = consts.clone();
+
+        for block in &lit.header.modify {
+            bindings = self.run_modify(baked, &lit.header, block, bindings, span)?;
+        }
+
+        let changed = bindings.iter().any(|(name, value, ty)| {
+            consts.iter().any(|(n, v, t)| {
+                n == name
+                    && super::instance_key_value(v, *t) != super::instance_key_value(value, *ty)
+            })
+        });
+
+        if !changed {
+            return Ok(baked);
+        }
+
+        let scope = self.const_scope(def_scope, bindings, span);
+        let name = self.proc(baked).name;
+
+        Ok(self.new_proc(name, lit.clone(), scope, span))
     }
 
     /// The constant a baked argument stands for, of the parameter's `declared` type when it has
