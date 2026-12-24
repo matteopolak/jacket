@@ -294,9 +294,12 @@ pub(crate) fn library(dir: &Path) -> PathBuf {
     let mut files: Vec<PathBuf> = listed.lines().map(PathBuf::from).collect();
     let mut copied = 0;
 
-    // An optimized build's settings are read by the metaprogram the compiler adds itself.
-    for file in std::fs::read_dir(real.join("internal/build-settings")).unwrap() {
-        files.push(file.unwrap().path());
+    // An optimized build's settings are read by the metaprogram the compiler adds itself, and a
+    // Windows program links the crash provider built into the library: `-deps` lists neither.
+    for dir in ["internal/build-settings", "internal/runtime/crash-native"] {
+        for file in std::fs::read_dir(real.join(dir)).unwrap() {
+            files.push(file.unwrap().path());
+        }
     }
 
     for file in files {
