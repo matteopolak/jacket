@@ -356,6 +356,67 @@ fn gdb_pretty_printers() {
     }
 }
 
+/// lldb takes a one-byte integer for a character, so without a format a pixel reads `'\x87'`.
+#[test]
+#[cfg(not(windows))]
+fn lldb_shows_one_byte_integers_as_numbers() {
+    let Some(lldb) = toolchain::debugger("lldb") else {
+        return;
+    };
+    let dir = TempDir::new("visualizers-lldb-bytes");
+    let source = "#import \"Basic\";\n\
+                  main :: () {\n\
+                  u: u8 = 135;\n\
+                  s: s8 = -5;\n\
+                  print(\"% %\\n\", u, s); // stop\n\
+                  }\n";
+
+    std::fs::write(dir.join("bytes.jai"), source).unwrap();
+    let out = test_support::jaic!()
+        .args(["bytes.jai", "-exe", "prog", "-O0"])
+        .env("JAIC_STDLIB", repo().join("stdlib"))
+        .current_dir(dir.path())
+        .output()
+        .unwrap();
+
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let mut command = Command::new(&lldb);
+
+    command
+        .current_dir(dir.path())
+        .args(["--batch", "--no-lldbinit", "-o"])
+        .arg(format!(
+            "command script import {}",
+            script("jai_lldb.py").display()
+        ))
+        .args([
+            "-o",
+            "breakpoint set --file bytes.jai --line 5",
+            "-o",
+            "run",
+        ])
+        .args(["-o", "frame variable u s", "prog"]);
+
+    let Some(text) = run(&mut command, "lldb") else {
+        return;
+    };
+
+    if !text.contains("stop reason") {
+        unusable(
+            "lldb",
+            &format!("it did not stop at the breakpoint:\n{text}"),
+        );
+        return;
+    }
+
+    assert!(text.contains("u = 135\n"), "{text}");
+    assert!(text.contains("s = -5\n"), "{text}");
+}
+
 #[test]
 #[cfg(windows)]
 fn cdb_natvis() {
