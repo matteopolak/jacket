@@ -45,6 +45,8 @@ int longest(const Span<const char *const> &names);
 struct Pair {
     int left, right;
 };
+// Declared and never defined, so no C++ can use it.
+inline int missing(int value);
 // Array parameters of a type the namespace holds.
 inline int across(const Pair pairs[2], const Pair grid[2][3]) { return pairs[1].left + grid[1][2].right; }
 }

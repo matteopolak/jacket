@@ -73,12 +73,14 @@ gm_is_deleted :: (func: *Function) -> bool {
 
 // Whether no C++ outside the class can have the compiler write the inline function `func`: it is private or protected, a
 // constructor of a class with no objects of its own, a member of a template, variadic, or `static`. A trivial constructor
-// or destructor has no code.
+// or destructor has no code. Neither can it for one the headers declare and never define.
 gm_has_no_definition_to_keep :: (func: *Function) -> bool {
     cursor := gm_declaration_cursor(cast(*Declaration) func);
     if clang_Cursor_isNull(cursor) != 0 return true;
 
     if func.decl_flags & (.PRIVATE | .PROTECTED | .TEMPLATE) return true;
+    // An inline function is defined wherever it is used, so one the headers never define cannot be used.
+    if clang_Cursor_isNull(clang_getCursorDefinition(cursor)) != 0 return true;
     // Every file that includes the header has a `static` function of its own.
     if cursor.kind == .FunctionDecl && func.storage_class == .Static return true;
     if func.type.type_of_function.flags & .VARIADIC || clang_Type_getCXXRefQualifier(clang_getCursorType(cursor)) != .None return true;
