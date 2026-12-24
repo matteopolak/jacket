@@ -68,8 +68,9 @@ native_launch :: (child: *Process, arguments: [] string, working_directory := ""
 
     // Declared after the other clean-up so that it runs first, while the error of the failed call is still the last one.
     failure: u32;
+    explained := false; // The reason is logged already.
 
-    defer if !committed report_launch_failure(arguments[0], failure);
+    defer if !committed && !explained report_launch_failure(arguments[0], failure);
 
     flags: u32 = 4; // CREATE_SUSPENDED, until job ownership has been established.
     inherit: Windows_Api.BOOL;
@@ -125,7 +126,13 @@ native_launch :: (child: *Process, arguments: [] string, working_directory := ""
 
     process: Windows_Api.PROCESS_INFORMATION;
     if Windows_Api.CreateProcessW(null, command, null, null, inherit, flags, ifx block.count then block.data else null, directory, *startup.info, *process) == 0 {
-        if Windows_Api.GetLastError() == 267 Text.log_refused_working_folder(working_directory); // ERROR_DIRECTORY
+        failure = Windows_Api.GetLastError();
+
+        if failure == 267 && Text.log_refused_working_folder(working_directory, arguments[0]) { // ERROR_DIRECTORY
+            explained = true;
+            Windows_Api.SetLastError(xx failure); // The logger may have changed it.
+        }
+
         return false;
     }
 
@@ -615,7 +622,12 @@ ERROR_NOT_FOUND :: 1168;
 report_launch_failure :: (program: string, code: u32) {
     if !code code = Windows_Api.GetLastError();
 
-    message := tprint("cannot run %: %\n", program, System.get_error_string(code));
+    // The system's text ends in a line break of its own.
+    reason := System.get_error_string(code);
+
+    while reason.count && (reason[reason.count - 1] == #char "\n" || reason[reason.count - 1] == #char "\r") reason.count -= 1;
+
+    message := tprint("cannot run %: %\n", program, reason);
 
     context.logger(message, context.logger_data, Log_Info.{ common_flags = .ERROR });
     Windows_Api.SetLastError(xx code);
