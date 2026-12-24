@@ -72,7 +72,7 @@ pub const STOP_POLL_TOKENS: u32 = 1024;
 const SCAN_UNIT: usize = 64;
 
 /// A long scan pays into the countdown once per this many bytes, not per byte.
-const SCAN_CHUNK: usize = 4096;
+pub(super) const SCAN_CHUNK: usize = 4096;
 
 /// The offset just past the closing quote of a string whose body starts at `at`.
 pub(super) fn skip_string(src: &[u8], mut at: usize) -> usize {
@@ -1086,8 +1086,7 @@ impl<'a> Lexer<'a> {
                 rest.iter().position(|&c| c == b'"' || c == b'\\')
             };
             let Some(run) = run else {
-                out.extend_from_slice(rest);
-                self.at += rest.len();
+                self.push_quoted_run(&mut out, rest.len());
 
                 if self.at >= self.src.len() {
                     return Err(self.err(
@@ -1100,8 +1099,7 @@ impl<'a> Lexer<'a> {
                 continue;
             };
 
-            out.extend_from_slice(&rest[..run]);
-            self.at += run;
+            self.push_quoted_run(&mut out, run);
             let Some(&c) = self.src.get(self.at) else {
                 return Err(self.err(
                     Code::LexUnterminatedStringLiteral,
@@ -1148,6 +1146,7 @@ impl<'a> Lexer<'a> {
                         b'%' => out.push(0x1f),
                         b'\\' | b'"' | b'\'' => out.push(e),
                         b'\n' => {}
+                        b'\r' if self.peek(0) == b'\n' => self.at += 1,
                         b'x' => {
                             let v = self.hex_digits(2, escape_start, e)?;
 
@@ -1236,6 +1235,24 @@ impl<'a> Lexer<'a> {
                 _ => out.push(c),
             }
         }
+    }
+
+    /// Appends the next `len` bytes of a quoted string and passes them. A line ending in the
+    /// string is `\n`, so the `\r` of a CRLF is left out.
+    fn push_quoted_run(&mut self, out: &mut Vec<u8>, len: usize) {
+        let src = self.src;
+        let end = self.at + len;
+        let mut from = self.at;
+
+        for at in self.at..end {
+            if src[at] == b'\r' && src.get(at + 1) == Some(&b'\n') {
+                out.extend_from_slice(&src[from..at]);
+                from = at + 1;
+            }
+        }
+
+        out.extend_from_slice(&src[from..end]);
+        self.at = end;
     }
 
     /// The `n` hex digits after an escape `\x`, `\u` or `\U` (`escape`) that starts at `start`.

@@ -31,6 +31,8 @@ A constant string is declared with `::` in a data scope. The data member of a co
 a_string :: "Hello, Sailor!";
 ```
 
+A double-quoted string may span lines. Each line ending in it is `\n`, also in a file with CRLF line endings.
+
 ## Relative-pointer strings
 
 jaic does not implement relative pointers yet: `~` is rejected by the parser, so the rule below describes Jai but is not checked by the spec tests.

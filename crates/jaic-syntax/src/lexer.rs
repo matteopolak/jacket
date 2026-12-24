@@ -584,6 +584,25 @@ mod tests {
     }
 
     #[test]
+    fn a_quoted_string_holds_newlines_in_a_crlf_file() {
+        let t = kinds("s :: \"a\r\nb\r\n\\\r\nc\\r\\n\r\";");
+
+        assert_eq!(t[2], Val::Str(b"a\nb\nc\r\n\r".to_vec()));
+
+        // A CRLF split between two chunks of the scan is still one `\n`.
+        for padding in scan::SCAN_CHUNK - 3..scan::SCAN_CHUNK + 3 {
+            let text = "x".repeat(padding);
+            let t = kinds(&format!("s :: \"{text}\r\n\";"));
+
+            assert_eq!(
+                t[2],
+                Val::Str(format!("{text}\n").into_bytes()),
+                "{padding}"
+            );
+        }
+    }
+
+    #[test]
     fn here_string_names_may_follow_blank_lines_and_comments() {
         for src in [
             "s :: #string\n        END\nbody\nEND;",

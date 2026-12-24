@@ -152,6 +152,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 
 #### Language and compiler
 
+- A string literal spanning lines in a CRLF file holds `\n`, not `\r\n`.
 - `a, b := ifx c then f() else g();` gives each name its own value, not the first one twice.
 - `jaifmt --stdin` says why it refuses input, and accepts empty input.
 - `#bake_arguments` that fixes every polymorph variable runs the `#modify` block on the values.
