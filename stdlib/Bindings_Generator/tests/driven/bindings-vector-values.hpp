@@ -44,6 +44,13 @@ Span<int> head(Span<int> all, int count);
 int longest(const Span<const char *const> &names);
 }
 
+// A function template is no function, and neither is one of its specializations.
+template <int N> inline int lane(Vec value) { return int(value.f[N]); }
+template <> inline int lane<1>(Vec value) { return int(value.f[1]) + 100; }
+template <> inline int lane<2>(Vec value) { return int(value.f[2]) + 200; }
+template <typename T> inline T twin(T value) { return value + value; }
+template <> inline int twin<int>(int value) { return value * 2; }
+
 struct Listener {
     Listener() {}
     virtual ~Listener() = default;

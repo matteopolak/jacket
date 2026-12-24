@@ -449,6 +449,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 
 #### Bindings
 
+- C++ libraries whose headers specialize a function template build.
 - A C++ function that passes a template instance by value no longer stops bindings generation.
 - Bindings no longer fail on a virtual method they cannot type; its table slot is untyped.
 - C++ constructors and destructors defined in a header link when Clang builds the library.

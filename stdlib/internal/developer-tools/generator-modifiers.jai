@@ -90,6 +90,16 @@ gm_has_no_definition_to_keep :: (func: *Function) -> bool {
     return clang_CXXMethod_isDefaulted(cursor) != 0 && clang_isPODType(clang_getCursorType(parent)) != 0;
 }
 
+// Whether `func` is a `template <>` of a function template. It shares its name, and often its whole signature, with the
+// template's other specializations, so neither a program nor other C++ can name it without the template arguments.
+gm_specializes_function_template :: (func: *Function) -> bool {
+    cursor := gm_declaration_cursor(cast(*Declaration) func);
+    if cursor.kind != .FunctionDecl && cursor.kind != .CXXMethod return false;
+
+    specialized := clang_getSpecializedCursorTemplate(cursor);
+    return clang_Cursor_isNull(specialized) == 0 && specialized.kind == .FunctionTemplate;
+}
+
 modifiers_check_omission :: (func: *Function) {
     options := modifiers_options();
     flags := func.type.type_of_function.flags;
@@ -97,6 +107,8 @@ modifiers_check_omission :: (func: *Function) {
 
     if gm_is_deleted(func) {
         reason = "deleted function";
+    } else if gm_specializes_function_template(func) {
+        reason = "specialization of a function template";
     } else if func.decl_flags & .PRIVATE && !(func.flags & .VIRTUAL) {
         reason = "private function";
     } else if options.strip_flags & .FUNCTIONS_WITH_VALIST && function_has_a_valist_arg(func) {
