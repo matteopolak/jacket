@@ -13,8 +13,8 @@ pub struct RepoUrl(String);
 
 impl Source {
     /// Reads a repository address. Fails on empty text, text that starts with `-` (git would
-    /// read it as an option), and text with whitespace or control characters; nothing else is
-    /// checked.
+    /// read it as an option), text with control characters, and text with whitespace unless it
+    /// is a local path; nothing else is checked.
     pub fn parse(text: &str) -> Result<Self, String> {
         let text = text.trim();
 
@@ -22,7 +22,13 @@ impl Source {
             return Err("a repository is empty".into());
         }
 
-        if text.starts_with('-') || text.chars().any(|c| c.is_control() || c.is_whitespace()) {
+        let local = RepoUrl(text.to_string()).is_local();
+
+        if text.starts_with('-')
+            || text
+                .chars()
+                .any(|c| c.is_control() || (c.is_whitespace() && !local))
+        {
             return Err(format!("`{text}` is not a repository address"));
         }
 

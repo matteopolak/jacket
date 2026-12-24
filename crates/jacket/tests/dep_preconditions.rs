@@ -512,3 +512,22 @@ fn the_reason_a_repository_cannot_be_read_is_git_s_cause() {
     assert!(first.contains("fatal: "), "{}", run.err);
     assert!(first.contains("nothing.git"), "{}", run.err);
 }
+
+#[test]
+fn a_local_repository_whose_path_holds_spaces_can_be_added() {
+    let project = Project::waived("[project]\nentry = [\"main.jai\"]\n");
+    let origin = Origin::new(
+        &project.root.join("has spaces"),
+        "jaison",
+        &[("module.jai", "parse :: () {}\n")],
+    );
+
+    origin.tag("v1.0.0");
+    let run = project.jacket(&["dep", "add", &format!("{}@v1.0.0", origin.url())]);
+
+    assert_eq!(run.code, 0, "{}{}", run.out, run.err);
+    assert!(project.dir.join("modules/jaison/module.jai").is_file());
+    let run = project.jacket(&["dep", "check"]);
+
+    assert_eq!(run.code, 0, "{}{}", run.out, run.err);
+}
