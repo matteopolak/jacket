@@ -18,8 +18,8 @@ translate_event :: (ui: *UI_State, event: Event) {
                 if event.key_code == .MOUSE_BUTTON_RIGHT button = .RIGHT;
                 if event.key_code == .MOUSE_BUTTON_MIDDLE button = .MIDDLE;
 
-                if event.key_pressed send_mouse_down(ui, button);
-                else send_mouse_up(ui, button);
+                if event.key_pressed send_mouse_down(ui, button, mods);
+                else send_mouse_up(ui, button, mods);
             } else if event.key_pressed {
                 send_key(ui, event.key_code, mods, event.repeat);
             }

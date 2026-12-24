@@ -125,6 +125,7 @@ send_mouse_move :: (ui: *UI_State, x: float, y: float) {
 //
 // - ui: the UI to queue the event on.
 // - button: which button went down.
+// - mods: the modifiers held, so Shift+click extends a selection.
 //
 // ```jai
 // ui := headless(.{ width = 320, height = 200 });
@@ -145,14 +146,15 @@ send_mouse_move :: (ui: *UI_State, x: float, y: float) {
 // frame(*ui);
 // assert(count == 1);
 // ```
-send_mouse_down :: (ui: *UI_State, button: Mouse_Button = .LEFT) {
-    array_add(*ui.input.events, .{ kind = .MOUSE_DOWN, button = button });
+send_mouse_down :: (ui: *UI_State, button: Mouse_Button = .LEFT, mods: Modifiers = .{}) {
+    array_add(*ui.input.events, .{ kind = .MOUSE_DOWN, button = button, mods = mods });
 }
 
 // Queue a button release at the position of the last queued move.
 //
 // - ui: the UI to queue the event on.
 // - button: which button was released.
+// - mods: the modifiers held.
 //
 // ```jai
 // ui := headless(.{ width = 320, height = 200 });
@@ -173,8 +175,8 @@ send_mouse_down :: (ui: *UI_State, button: Mouse_Button = .LEFT) {
 // frame(*ui);
 // assert(count == 1);
 // ```
-send_mouse_up :: (ui: *UI_State, button: Mouse_Button = .LEFT) {
-    array_add(*ui.input.events, .{ kind = .MOUSE_UP, button = button });
+send_mouse_up :: (ui: *UI_State, button: Mouse_Button = .LEFT, mods: Modifiers = .{}) {
+    array_add(*ui.input.events, .{ kind = .MOUSE_UP, button = button, mods = mods });
 }
 
 // Queue wheel or trackpad scrolling; positive `dy` scrolls the content up (towards its end).
@@ -368,6 +370,7 @@ process_input :: (ui: *UI_State) {
                 }
             case .MOUSE_DOWN;
                 set_keyboard_mode(ui, false);
+                input.mods = event.mods;
                 if overlay_mouse_down(ui, event.button) continue;
 
                 if event.button != .LEFT {
@@ -389,6 +392,8 @@ process_input :: (ui: *UI_State) {
 
                 route_to_pressed(ui, event);
             case .MOUSE_UP;
+                input.mods = event.mods;
+
                 if event.button != .LEFT {
                     release_other_button(ui, event);
                     continue;

@@ -299,6 +299,66 @@
     }
 }
 
+#if OS != .WASM {
+    WT :: #import "Window_Type";
+
+    // An event as a window system reports it.
+    deliver :: (ui: *UI_State, type: Event_Type, key: Key_Code, down: bool, shift: bool, character: u32 = 0) {
+        event: Event;
+        event.type = type;
+        event.key_code = key;
+        event.key_pressed = cast(u32) down;
+        event.shift_pressed = shift;
+        event.utf32 = character;
+        event.window = WT.INVALID_WINDOW;
+        route_event(ui, event);
+    }
+
+    shift_click_extends_and_a_later_plain_click_does_not :: () {
+        app: Editor_App;
+
+        defer free(*app.edit);
+        ui := headless(.{ width = 400, height = 300 });
+
+        defer free(*ui);
+        mount(*ui, *app, editor_build);
+        frame(*ui);
+        set_contents(*app.edit, "hello world");
+        focused_editor(*ui);
+        move_caret(*app.edit, 0);
+        node := find_role(*ui, .TEXT_EDITOR);
+        at := text_range_rect(*ui, node, 8, 9);
+
+        send_mouse_move(*ui, at.x + 1, at.y + 2);
+
+        // X11 reports a Shift press with the state from before it; the button's state has it.
+        ui.now += 2;
+        deliver(*ui, .KEYBOARD, .SHIFT, true, false);
+        deliver(*ui, .KEYBOARD, .MOUSE_BUTTON_LEFT, true, true);
+        deliver(*ui, .KEYBOARD, .MOUSE_BUTTON_LEFT, false, true);
+        frame(*ui);
+        start, end := selection_range(*app.edit);
+
+        expect_equal(start, 0);
+        expect_equal(end, 8);
+
+        // Typing a capital leaves no Shift behind for the next click.
+        ui.now += 2;
+        deliver(*ui, .KEYBOARD, cast(Key_Code) #char "H", true, true);
+        deliver(*ui, .TEXT_INPUT, .UNKNOWN, false, true, #char "H");
+        frame(*ui);
+        move_caret(*app.edit, 0);
+        at = text_range_rect(*ui, node, 3, 4);
+        send_mouse_move(*ui, at.x + 1, at.y + 2);
+        deliver(*ui, .KEYBOARD, .MOUSE_BUTTON_LEFT, true, false);
+        deliver(*ui, .KEYBOARD, .MOUSE_BUTTON_LEFT, false, false);
+        frame(*ui);
+        start, end = selection_range(*app.edit);
+        expect_equal(start, 3);
+        expect_equal(end, 3);
+    } @test
+}
+
 #if OS != .WASM && OS != .MACOS {
     // Windows reports AltGr as Ctrl+Alt, and the character it types follows as text.
     altgr_types_and_runs_no_shortcut :: () {
