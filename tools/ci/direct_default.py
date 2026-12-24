@@ -10,7 +10,7 @@ Parts (`--parts`, comma-separated, default every part the platform has):
 - `stdlib`: the stdlib runtime tests built as native programs (tools/stdlib/stdlib_runtime.py
   --backend direct).
 - `examples`, `corpus`, `regressions`: tools/differential/jaic_sweep.py --native --backend direct.
-- `diff`: tools/differential/jaic_diff.py, `native` against `native-direct`, over the corpus and the
+- `diff`: tools/differential/jaic_diff.py, `native-llvm` against `native-direct`, over the corpus and the
   regressions: the same programs give the same results.
 - `bench`: the gate's workloads (tools/bench/backend_cost.py) built in the tools/bench sandbox with
   `-backend direct`. The upstream projects come from `tools/bench/gate.py --fetch`; a missing one
@@ -207,7 +207,7 @@ def main() -> int:
             elif part == "diff":
                 report = scratch / "diff.json"
                 ok, out = run([sys.executable, "-u", "tools/differential/jaic_diff.py", "--jaic", str(jaic),
-                               "--backends", "native,native-direct", "--json", str(report), "corpus",
+                               "--backends", "native-llvm,native-direct", "--json", str(report), "corpus",
                                "regressions"], env)
                 out += report_text(report)
             elif part == "bench":

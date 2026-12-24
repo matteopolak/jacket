@@ -95,7 +95,7 @@ jobs:
             case "$RUNNER_NAME" in macos*) FIRST_SEED=$(( FIRST_SEED + 2500 )) ;; esac
           fi
           mkdir -p target/differential
-          python3 tools/differential/jaic_diff.py --jaic target/debug/jaic --backends interp,native,native-O2,native-direct \
+          python3 tools/differential/jaic_diff.py --jaic target/debug/jaic --backends interp,native-llvm,native-O2,native-direct \
             --jobs "$(getconf _NPROCESSORS_ONLN)" --time-budget "$(( MINUTES * 60 ))" \
             --keep target/differential/work --json target/differential/results.json \
             --summary "$GITHUB_STEP_SUMMARY" "gen:$FIRST_SEED:2500"
