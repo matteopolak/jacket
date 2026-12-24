@@ -56,6 +56,25 @@
         expect_equal(contents(*app.edit), "xx");
     } @test
 
+    the_line_highlighted_on_opening_is_in_view :: () {
+        commands: [30] Palette_Command;
+
+        for *commands it.label = tprint("Command %", it_index);
+
+        ui := headless(.{ width = 800, height = 600 });
+
+        defer free(*ui);
+        frame(*ui);
+        command_palette(*ui, commands, .{ selected = 20 });
+        frame(*ui);
+        frame(*ui);
+
+        chosen := find_label(*ui, "Command 20");
+
+        require(chosen != null);
+        expect_equal(chosen.value, "selected");
+    } @test
+
     typing_narrows_the_list_and_enter_runs :: () {
         ui := headless(.{ width = 800, height = 600 });
 

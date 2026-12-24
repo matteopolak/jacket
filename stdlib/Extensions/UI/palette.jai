@@ -249,6 +249,9 @@ build_palette :: (data: *void, overlay: *Overlay) {
             return (cast(u64) state.shown[index] << 20) | cast(u64) index;
         }, palette_row, .{ row_height = palette_row_height(), style = .{ height = palette_row_height() * min(max(state.shown.count, 1), state.lines) } });
 
+        // A list that opens past its first lines starts scrolled to the highlighted one.
+        state.list.scroll_y = max(peek(state.selected) - state.lines + 1, 0) * palette_row_height();
+
         // The list is as tall as its lines, up to `lines` of them.
         bind(state.list, state, (state: *Palette_State, list: *Node) {
             get(state.revision);
