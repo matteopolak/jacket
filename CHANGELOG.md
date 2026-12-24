@@ -57,7 +57,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - `jacket dep add` adds SDL3, raylib, lz4, xxHash, mimalloc, HarfBuzz or ImGui at any version ([recipes](docs/tools/recipes.md)).
 - Such a library is imported as `Extensions/Bindings/<Name>`.
 - `jacket dep add` also adds game libraries: GLFW, miniaudio, ufbx, ENet, zstd, Box2D, SQLite, cgltf, Opus, SPIRV-Reflect, VMA.
-- `jacket dep add` also adds Lua, SPIRV-Cross, OpenXR, RenderDoc, Tracy, Box3D, KTX.
+- `jacket dep add` also adds Lua, SPIRV-Cross, OpenXR, RenderDoc, Tracy, Box3D, KTX, Basis Universal.
 - Releases ship these libraries already built at their default versions; other versions build on your machine.
 - `jacket dep sync --target` builds a library's bindings for another system or CPU.
 - `pl_mpeg` binds the MPEG-1 video and MP2 audio decoder.

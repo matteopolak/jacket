@@ -35,6 +35,8 @@ update :: () {
 
 KTX's module is all of libktx: reading, writing, Basis Universal and ASTC compression, and the OpenGL and Vulkan uploads. Its ETC software decoder is left out, because its licence is not open source, so an upload to a GPU without ETC fails. Memory the library returns, as `ktxTexture_WriteToMemory` does, is freed with the C library's `free`; on Windows with `HeapFree` on the process heap.
 
+Basis Universal's module is the C API the project ships over its C++ encoder and transcoder: `bu_` compresses and `bt_` transcodes. Its addresses are `u64`, and the data it reads is in memory from `bu_alloc` or `bt_alloc`.
+
 ## Other targets
 
 Each target has its own declarations, read from that target's headers, and its own build. `jacket dep sync --target <target>` makes them; a later `jacket dep sync` keeps them up to date. `<target>` is a word `jacket build --target` takes (`ios`, `ios-simulator`, `android`, `web`, `web64`), a `[target.NAME]` of `jacket.toml` or an LLVM triple.

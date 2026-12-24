@@ -290,6 +290,15 @@ fn a_root_can_write_the_numbers_as_the_tag_does() {
 }
 
 #[test]
+fn another_basis_universal_release_names_its_own_folder() {
+    let recipe = Recipe::shipped("basis-universal").unwrap();
+    let resolved = recipe.resolve("2.60", System::Linux).unwrap();
+
+    assert_eq!(resolved.root, "basis_universal-2_60");
+    assert!(resolved.url.ends_with("/v2_60.tar.gz"), "{}", resolved.url);
+}
+
+#[test]
 fn a_tag_can_write_the_version_twice() {
     let recipe = Recipe::shipped("metal").unwrap();
 

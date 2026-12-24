@@ -61,6 +61,11 @@ type Shipped = (
 /// The recipes jacket ships.
 const SHIPPED: &[Shipped] = &[
     (
+        "basis-universal",
+        include_str!("../../../../tools/bindings/recipes/basis-universal.toml"),
+        &[],
+    ),
+    (
         "box2d",
         include_str!("../../../../tools/bindings/recipes/box2d.toml"),
         &[],
