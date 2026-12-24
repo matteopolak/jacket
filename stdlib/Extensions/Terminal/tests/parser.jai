@@ -272,3 +272,18 @@ moving_the_cursor_forgets_or_restores_a_pending_wrap :: () {
     expect_equal(two_rows("abcd\x1b[?1049hX"), "X   |    ");
     expect_equal(two_rows("abcd\x1b[?1049h\x1b[?1049le"), "abcd|e   ");
 } @test
+
+a_reset_clears_the_modes_a_program_left_behind :: () {
+    g := make_grid(4, 2);
+
+    defer free_grid(*g);
+    feed(*g, "ab\x1b7\x1b[?1049h\x1b[?25l\x1b[?2004h\x1b[?1h\x1b[5 qzz\x1bc");
+    expect(!g.alternate && g.cursor_visible && !g.bracketed && !g.application_cursor);
+    expect(g.cursor_shape == .BLOCK && g.cursor_blink);
+    expect_equal(two_rows("ab\x1b7\x1bc\x1b8X"), "X   |    ");
+
+    text := row_text(*g, 0);
+
+    defer free(text);
+    expect_equal(text, "    ");
+} @test
