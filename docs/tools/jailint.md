@@ -733,7 +733,7 @@ Reports a procedure, struct, enum, constant or variable declared after `#scope_f
 `--fix` deletes the declaration with the comments directly above it and one blank line, except a variable whose initializer calls something. The editor also offers to export it, putting `#scope_export` before it (in place of a `#scope_file` right above) and `#scope_file` after it, so that no other declaration changes scope, the latter omitted when the file ends there or another scope directive follows.
 
 ### unused_result
-Reports a discarded result of a procedure declared `@UseResult`, as many in `Basic`, `String` and `Math` are. Your own `trim` is left alone unless it carries the note.
+Reports a discarded result of a procedure declared `@UseResult`, as many in `Basic`, `String` and `Math` are. Your own `trim` is left alone unless it carries the note. A call that passes a pointer may change what it points to, so it is left alone, unless the procedure is also noted `@Locks`, as `Io.lock` is.
 
 ### unused_suppression
 Reports a name in a `// jailint: allow(...)`, `allow-file(...)` or `@jailint_allow(...)` that silenced nothing, on the name or on the whole note.

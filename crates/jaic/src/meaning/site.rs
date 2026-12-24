@@ -344,12 +344,13 @@ impl<'a> Site<'a> {
         };
         let procs = c.ide_procs_named_at(name_span);
         // Of an overload set, the one this call chose says what the call means.
-        let noted = match c.ide_resolved_overload(name_span, &procs) {
-            Some(chosen) => c.proc_has_note(chosen, "UseResult"),
-            None => !procs.is_empty() && procs.iter().all(|&p| c.proc_has_note(p, "UseResult")),
+        let chosen = c.ide_resolved_overload(name_span, &procs);
+        let noted = |note: &str| match chosen {
+            Some(chosen) => c.proc_has_note(chosen, note),
+            None => !procs.is_empty() && procs.iter().all(|&p| c.proc_has_note(p, note)),
         };
 
-        if !noted {
+        if !noted("UseResult") {
             return None;
         }
 
@@ -364,6 +365,7 @@ impl<'a> Site<'a> {
             by_pointer: args
                 .iter()
                 .any(|a| a.spread || self.ty(&a.value).is_none_or(|t| types.is_pointer(t))),
+            locks: noted("Locks"),
             same_type: args.first().is_some_and(|a| self.ty(&a.value) == result),
         })
     }

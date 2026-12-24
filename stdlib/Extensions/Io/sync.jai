@@ -287,6 +287,8 @@ Fiber_Mutex :: struct {
 }
 
 // Takes the lock, waiting for whoever holds it. Pair it with [unlock].
+// Check the result: `.CANCELED` and `.TIMED_OUT` mean the lock was not taken, so do not unlock.
+// Ignoring the result is a warning.
 //
 // ```jai
 // Io :: #import "Extensions/Io";
@@ -313,7 +315,7 @@ lock :: (mutex: *Fiber_Mutex) -> Io_Error {
 
     // `unlock` hands the lock over, so a woken waiter already holds it.
     return wait_on(scheduler, fiber, *mutex.waiters, *waiter);
-} @Locks
+} @Locks @UseResult
 
 // Takes the lock if it is free, without waiting; returns whether it did.
 //

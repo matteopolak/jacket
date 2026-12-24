@@ -2188,7 +2188,7 @@ main :: () {
 }
 ```
 
-Reports a discarded result of a procedure declared `@UseResult`, as many in `Basic`, `String` and `Math` are. Your own `trim` is left alone unless it carries the note.
+Reports a discarded result of a procedure declared `@UseResult`, as many in `Basic`, `String` and `Math` are. Your own `trim` is left alone unless it carries the note. A call that passes a pointer may change what it points to, so it is left alone, unless the procedure is also noted `@Locks`, as `Io.lock` is.
 
 ### unused_suppression
 

@@ -142,6 +142,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - The language server rechecks less after an edit, a paste, an undo or a half-typed declaration.
 - Tools built from a checkout find its `stdlib/` without `JAIC_STDLIB`.
 - `jacket migrate` rewrites imports of moved modules and their renamed names.
+- `jailint` warns when the result of `Io.lock` is ignored.
 
 ### Fixed
 

@@ -7,7 +7,8 @@
 //! Fires on an expression statement that calls a procedure declared with the note
 //! `@UseResult` (the library marks its value-returning `String`, `Basic` and `Math`
 //! procedures; a program marks its own the same way), when the call returns a value and no
-//! argument is a pointer (`normalize(*v)` normalizes in place).
+//! argument is a pointer (`normalize(*v)` normalizes in place). A procedure that is also noted
+//! `@Locks` is reported whatever its arguments: its result says whether the lock was taken.
 use crate::ast::walk::{Node, walk};
 use crate::ast::{Expr, ExprKind as E, StmtKind as S};
 use crate::intern::Sym;
@@ -54,12 +55,26 @@ pub fn check(site: &Site, _: &State, out: &mut Vec<Finding>) {
                 return true;
             };
 
-            if !call.returns || call.by_pointer {
+            if !call.returns || (call.by_pointer && !call.locks) {
                 return true;
             }
 
             let name = site.whole_src(&**callee).trim();
             let text = site.whole_src(e).trim();
+
+            if call.locks {
+                out.push(finding(
+                    e.span,
+                    format!(
+                        "the result of `{name}` is discarded; the lock may not have been taken"
+                    ),
+                    "check the result before going on".into(),
+                    Vec::new(),
+                ));
+
+                return true;
+            }
+
             let mut edits = Vec::new();
             let help = match args.first() {
                 Some(first)

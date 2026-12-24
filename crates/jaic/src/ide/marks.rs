@@ -64,6 +64,8 @@ pub struct Discard {
     pub returns: bool,
     /// An argument is a pointer (or a spread), so the call may change what it points to.
     pub by_pointer: bool,
+    /// The procedure is noted `@Locks`: its result says whether the lock was taken.
+    pub locks: bool,
     /// The first argument has the type of the call's result.
     pub same_type: bool,
 }

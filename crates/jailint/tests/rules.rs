@@ -429,6 +429,19 @@ fn generated_files_are_skipped_by_unused_rules() {
 }
 
 #[test]
+fn an_ignored_lock_result_is_reported() {
+    let file = repo().join("tests/lint/unused_result/locks.jai");
+    let (lints, text) = lint(&file, &[("unused_result", Level::Warn)]);
+    let shown = rendered(&lints, &text, &file);
+
+    assert_eq!(lints.len(), 1, "{shown}");
+    assert!(
+        shown.contains("the lock may not have been taken"),
+        "{shown}"
+    );
+}
+
+#[test]
 fn private_declarations_in_files_with_insert_are_left_alone() {
     let file = repo().join("tests/lint/unused_private_declaration/insert.jai");
     let (lints, text) = lint(&file, &[("unused_private_declaration", Level::Warn)]);

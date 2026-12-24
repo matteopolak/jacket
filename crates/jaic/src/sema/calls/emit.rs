@@ -80,17 +80,21 @@ impl Compiler {
         let grows = lifetime_call && self.proc_has_note(proc, crate::sema::GROWS_ARRAY_NOTE);
         // A call a rule reads (a `@UseResult` procedure) is summed up before its arguments are
         // consumed.
-        let watched = self
-            .marks_wants_call(proc, span)
-            .then(|| self.summarize_call(&args));
+        let watched = self.marks_wants_call(proc, span).then(|| {
+            (
+                self.summarize_call(&args),
+                self.proc_has_note(proc, "Locks"),
+            )
+        });
         let result = self.emit_call_inner(f, scope, c, args, span);
 
-        if let (Some((by_pointer, first)), Ok(op)) = (watched, &result) {
+        if let (Some(((by_pointer, first), locks)), Ok(op)) = (watched, &result) {
             self.marks_call(
                 span,
                 crate::ide::marks::Discard {
                     returns: !header.returns.is_empty(),
                     by_pointer,
+                    locks,
                     same_type: first == Some(op.ty()),
                 },
             );

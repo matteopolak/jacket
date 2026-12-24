@@ -159,7 +159,7 @@ test_cancel :: () {
 
     mutex: Io.Fiber_Mutex;
 
-    Io.lock(*mutex);
+    assert(Io.lock(*mutex) == .NONE);
     never: Io.Wait_Group;
 
     Io.add(*never, 1);
