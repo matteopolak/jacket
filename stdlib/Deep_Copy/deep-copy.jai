@@ -4,7 +4,8 @@ Trace :: #import "internal/deep-copy-trace";
 
 #scope_export
 // Copies `value` and everything it points to, and returns the copy (null for null). Pointers that
-// appear more than once are copied once, so shared and cyclic data keeps its shape. A reference that
+// appear more than once are copied once, so shared and cyclic data keeps its shape; the elements of a fixed array are
+// copied like any other member. A reference that
 // needs more bytes than the copy already made from its address holds (a longer view, or a struct
 // that starts with an already copied one) gets a longer copy of its own, separate from the shorter
 // one. The copy is allocated with `context.allocator`. Data may be nested to any depth: the values
@@ -172,7 +173,12 @@ copy_value :: (pending: Pending, map: *Pointer_Map, work: *[..] Pending, config:
 }
 
 copy_array :: (target: *void, source: *void, info: *Type_Info_Array, map: *Pointer_Map, work: *[..] Pending, depth: s64) {
-    assert(info.array_type != .FIXED, "Deep_Copy does not support fixed arrays");
+    // The elements of a fixed array are part of the value, so their bytes are in `target` already.
+    if info.array_type == .FIXED {
+        if info.array_count > 0 array_add(work, .{ target, source, info.element_type, info.array_count - 1, depth });
+        return;
+    }
+
     original := cast(*Array_View_64) source;
     output := cast(*Array_View_64) target;
     capacity := original.count;
