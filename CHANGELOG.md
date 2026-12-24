@@ -332,6 +332,17 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - The Http client no longer takes an idle connection's stray data for the next answer.
 - Protobuf `to_json` and `to_text` handle deeply nested `Any` values, and the generator reads all default values.
 - A Grpc server reports its own limit and decoding errors instead of `CANCELLED`.
+- `Sound_Player` frees streams that played past either end and starts one at the `rate_scale` it was given.
+- X11 keys and gamepad buttons no longer stick or let go when the layout, focus or window changes.
+- On X11, text arrives in any script, and keypad and non-Latin keys report key codes.
+- Closing a `Simp` window in the middle of a frame no longer ends the program on Linux.
+- GetRect text inputs draw their caret and selection, scroll long text and refuse a paste that does not fit.
+- Typing into a GetRect slider no longer blocks other widgets, and input fed early reaches the same frame.
+- `Simp` draws glyphs larger than an atlas page, and `Extensions/Font` no longer crashes on huge sizes or damaged files.
+- `Extensions/UI` keeps the focused widget when you switch windows, and AltGr types characters without running shortcuts.
+- `Extensions/UI`: Shift+click extends the selection, and the editor scrolls sideways to its widest line.
+- `Extensions/UI`: removing a menu's widget or a dragged tab no longer crashes, and tab drags follow the zoom.
+- A `Treemap` display lays out again after its sizes change.
 
 #### Bindings
 
@@ -394,6 +405,8 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - VS Code: *Download Toolchain* for the installed version keeps it instead of failing on Windows.
 - "Extract into procedure" is not offered after `using`, where it lost names.
 - A file closed without saving can be opened again; its edits reach the program.
+- Web, Android and iOS builds are ignored by git and removed by `jacket clean`, like other builds.
+- Interrupting `jacket dep` waits until a half-made change is undone.
 
 #### Examples
 
@@ -411,6 +424,8 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - Engine games play sound again after the audio device goes away and returns.
 - Engine games exit with an error when they cannot open a window or find a graphics device.
 - Moving the camera in an engine scene no longer makes its global illumination converge again.
+- The kvdb example no longer loses records after a failed write, an unreadable log or a damaged record size.
+- The sitegen example keeps `C#` headings and addresses with parentheses, and never reads its own output back.
 
 ## [0.47.0] - 2026-12-19
 
