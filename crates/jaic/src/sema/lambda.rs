@@ -330,7 +330,9 @@ impl Compiler {
         bindings: &mut Vec<(Sym, Value, TypeId)>,
         span: Span,
     ) -> Result<()> {
-        // `(x: $T) -> T` with nothing else to bind `T`: the lambda has no types to give it,
+        self.bind_from_written_types(pattern, (arg.0, arg.1), def_scope, bindings)?;
+
+        // `(x: $T) -> T` with nothing else to bind `T`: the lambda writes no type to give it,
         // which the check for unbound variables says.
         let unbound = |name: &Sym| !bindings.iter().any(|(bound, ..)| bound == name);
 
@@ -350,6 +352,41 @@ impl Compiler {
         };
 
         self.match_pattern(pattern, ty, bindings, def_scope)
+    }
+
+    /// `(a: int) => ...` given for `(x: $T) -> T`: the types the lambda writes bind the
+    /// pattern's variables, as arguments of those types would.
+    fn bind_from_written_types(
+        &mut self,
+        pattern: &ast::Expr,
+        (scope, lambda): (ScopeId, &ast::ProcHeader),
+        def_scope: ScopeId,
+        bindings: &mut Vec<(Sym, Value, TypeId)>,
+    ) -> Result<()> {
+        let E::ProcType(wanted) = &pattern.kind else {
+            return Ok(());
+        };
+
+        if wanted.params.len() != lambda.params.len() {
+            return Ok(());
+        }
+
+        for (wanted, written) in wanted.params.iter().zip(&lambda.params) {
+            let (Some(wanted), Some(written)) = (&wanted.ty, &written.ty) else {
+                continue;
+            };
+
+            // A parameter written without a type holds a variable of its own.
+            if poly_names(wanted).is_empty() || !poly_names(written).is_empty() {
+                continue;
+            }
+
+            let ty = self.eval_type(scope, written)?;
+
+            self.match_pattern(wanted, ty, bindings, def_scope)?;
+        }
+
+        Ok(())
     }
 
     /// The instance of a lambda for a procedure type pattern such as `(T) -> $R`, and its type:
