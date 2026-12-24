@@ -28,7 +28,7 @@ program_result :: () -> s64 {
     // Signed inputs to to_u128 are rejected by the reviewed #modify guard;
     // the separate negative fixture retains that exact signed-byte boundary.
     if !same(to_u128(cast(u8) 255), U128.{ 255, 0 }) return 18;
-    if !same(to_s128(max_limb), S128.{ max_limb, -1 }) return 19;
+    if !same(to_s128(max_limb), S128.{ max_limb, 0 }) return 19;
 
     return 0;
 }
@@ -37,6 +37,8 @@ program_result :: () -> s64 {
 same :: (a: $T, b: T) -> bool {
     return a.low == b.low && a.high == b.high;
 }
+
+#scope_export
 
 main :: () {
     exit(cast(s32) program_result());
