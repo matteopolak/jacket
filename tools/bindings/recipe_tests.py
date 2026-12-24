@@ -369,7 +369,9 @@ def test_version(jacket: Path, environment: dict, recipe: Recipe, version: str) 
         # `jacket dep` works in a git repository.
         run(["git", "init", "-q", project])
         run([jacket, "dep", "add", f"{recipe.name}@{exactly(version)}"], cwd=project, env=environment)
-        for other in imported(recipe.name, modules()):
+        # A recipe's dependencies are added with it.
+        added = tomllib.loads((project / "jacket.toml").read_text(encoding="utf-8"))["dependencies"]
+        for other in set(imported(recipe.name, modules())) - set(added):
             default = tomllib.loads((RECIPES / f"{other}.toml").read_text(encoding="utf-8"))["default"]
             run([jacket, "dep", "add", f"{other}@{exactly(default)}"], cwd=project, env=environment)
         for program in programs(recipe.name):
