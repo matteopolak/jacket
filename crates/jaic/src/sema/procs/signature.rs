@@ -470,7 +470,7 @@ impl Compiler {
                 if let Some(&(_, first)) = seen.iter().find(|(n, _)| *n == name.name) {
                     return Err(Box::new(
                         Diagnostic::new(
-                            Code::ProcAlreadyDeclaredScope,
+                            Code::AlreadyDeclaredScope,
                             name.span,
                             format!("`{}` is already declared in this scope", name.name),
                         )

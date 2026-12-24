@@ -243,7 +243,7 @@ impl Compiler {
 
             if !discard && self.declares_local(target, name.name) {
                 let mut d = Diagnostic::new(
-                    Code::ProcAlreadyDeclaredScope,
+                    Code::AlreadyDeclaredScope,
                     name.span,
                     format!("`{}` is already declared in this scope", name.name),
                 )

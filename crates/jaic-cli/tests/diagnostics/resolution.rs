@@ -186,7 +186,7 @@ fn mismatches_point_at_the_value_and_say_what_was_expected() {
         (
             "main :: () { x := 1; x := 2; }\n",
             &[
-                "m.jai:1:22: error[proc-already-declared-scope]: `x` is already declared in this scope",
+                "m.jai:1:22: error[already-declared-scope]: `x` is already declared in this scope",
                 "m.jai:1:14: note: `x` is first declared here",
                 "help: to change its value, assign with `x = ...`",
             ],

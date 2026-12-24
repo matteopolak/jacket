@@ -768,8 +768,6 @@ catalog! {
             "polymorphic procedure `<…>` needs arguments to determine its types";
         ProcSignatureDependsItself = "proc-signature-depends-itself", Error,
             "signature of `<…>` depends on itself";
-        ProcAlreadyDeclaredScope = "proc-already-declared-scope", Error,
-            "`<…>` is already declared in this scope";
         ProcTwoProceduresName = "proc-two-procedures-name", Error,
             "two procedures with this name have identical parameter types";
     }
