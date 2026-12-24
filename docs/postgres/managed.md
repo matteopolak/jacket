@@ -24,7 +24,7 @@ The first build on a machine downloads the release, which takes longer than late
 Io :: #import "Extensions/Io";
 Pg :: #import "Extensions/Postgres";
 
-using Pg; // `for` over rows looks for its `for_expansion` here
+using,only(for_expansion) Pg; // `for` over rows looks for it here
 
 main :: () {
     settings: Pg.Managed_Settings;
