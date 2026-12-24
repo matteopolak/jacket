@@ -171,3 +171,25 @@ fn a_loop_label_that_is_the_index_says_loops_are_named_by_their_value() {
         ],
     );
 }
+
+#[test]
+fn a_statement_keyword_declared_as_a_name_says_it_is_a_keyword() {
+    for (name, source) in [
+        (
+            "keyword-member",
+            "S :: struct { remove: (x: int); }\nmain :: () {}\n",
+        ),
+        ("keyword-local", "main :: () {\n    remove := 1;\n}\n"),
+        ("keyword-constant", "for :: 1;\nmain :: () {}\n"),
+    ] {
+        let output = check(name, source, "");
+
+        assert_in_order(
+            &output,
+            &[
+                "is a keyword and cannot be declared",
+                "always starts a statement; use another name",
+            ],
+        );
+    }
+}
