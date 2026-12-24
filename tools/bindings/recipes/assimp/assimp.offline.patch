@@ -1,0 +1,76 @@
+config.h.in is read as config.h, which the CMake build writes after the declarations are generated: the one
+line it configures, double precision, is left off as the build has it. tinyusdz, which the USD importer is, is
+taken from the recipe's pinned source instead of being cloned while CMake configures.
+--- a/include/assimp/config.h.in
++++ b/include/assimp/config.h.in
+@@ -1182,6 +1182,6 @@
+  * Property type: Bool. Default value: undefined.
+  */
+ 
+-#cmakedefine ASSIMP_DOUBLE_PRECISION 1
++/* #undef ASSIMP_DOUBLE_PRECISION */
+ 
+ #endif // !! AI_CONFIG_H_INC
+--- a/include/assimp/defs.h
++++ b/include/assimp/defs.h
+@@ -52,7 +52,7 @@
+ #  pragma GCC system_header
+ #endif
+ 
+-#include <assimp/config.h>
++#include <assimp/config.h.in>
+ 
+ //////////////////////////////////////////////////////////////////////////
+ /**
+--- a/include/assimp/matrix4x4.h
++++ b/include/assimp/matrix4x4.h
+@@ -53,7 +53,7 @@
+ 
+ #include <assimp/vector3.h>
+ #include <assimp/defs.h>
+-#include <assimp/config.h>
++#include <assimp/config.h.in>
+ 
+ #ifdef __cplusplus
+ 
+--- a/code/CMakeLists.txt
++++ b/code/CMakeLists.txt
+@@ -1006,37 +1006,7 @@
+         ADD_DEFINITIONS( -DASSIMP_USD_VERBOSE_LOGS)
+     endif ()
+ 
+-    # Note: ALWAYS specify a git commit hash (or tag) instead of a branch name; using a branch
+-    #       name can lead to non-deterministic (unpredictable) results since the code is potentially
+-    #       in flux
+-    # "dev" branch, 14 Mar 2025
+-    set(TINYUSDZ_GIT_TAG "6050eef932f7d2788656d63297aa488fb0961ed1")
+-    message("****")
+-    message("\n\n**** Cloning tinyusdz repo, git tag ${TINYUSDZ_GIT_TAG}\n\n")
+-
+-    # Patch required to build arm32 on android
+-    set(TINYUSDZ_PATCHFILE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/../contrib/tinyusdz/patches/tinyusdz.patch")
+-    set(TINYUSDZ_PATCH_CMD git apply ${TINYUSDZ_PATCHFILE_PATH})
+-
+-    # Note: CMake's "FetchContent" (which executes at configure time) is much better for this use case
+-    #       than "ExternalProject" (which executes at build time); we just want to clone a repo and
+-    #       block (wait) as long as necessary until cloning is complete, so we immediately have full
+-    #       access to the cloned source files
+-    include(FetchContent)
+-    set(FETCHCONTENT_QUIET on) # Turn off to troubleshoot repo clone problems
+-    set(FETCHCONTENT_UPDATES_DISCONNECTED on) # Prevent other ABIs from re-cloning/re-patching etc
+-    FetchContent_Declare(
+-            tinyusdz_repo
+-            EXCLUDE_FROM_ALL TRUE
+-            GIT_REPOSITORY "https://github.com/lighttransport/tinyusdz"
+-            GIT_TAG        ${TINYUSDZ_GIT_TAG}
+-            PATCH_COMMAND  ${TINYUSDZ_PATCH_CMD}
+-    )
+-    FetchContent_MakeAvailable(tinyusdz_repo)
+-    message("**** Finished cloning tinyusdz repo")
+-    message("****")
+-
+-    set(Tinyusdz_SRC_ABSPATH "${CMAKE_BINARY_DIR}/_deps/tinyusdz_repo-src/src")
++    set(Tinyusdz_SRC_ABSPATH "${JACKET_SOURCE_tinyusdz}/src")
+     set(Tinyusdz_SRCS
+             ${Tinyusdz_SRC_ABSPATH}/ascii-parser.cc
+             ${Tinyusdz_SRC_ABSPATH}/ascii-parser-basetype.cc

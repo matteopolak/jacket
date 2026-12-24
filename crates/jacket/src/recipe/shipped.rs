@@ -10,6 +10,20 @@ type Shipped = (
 /// The recipes jacket ships.
 pub(super) const SHIPPED: &[Shipped] = &[
     (
+        "assimp",
+        include_str!("../../../../tools/bindings/recipes/assimp.toml"),
+        &[
+            (
+                "assimp.cmake",
+                include_str!("../../../../tools/bindings/recipes/assimp/assimp.cmake"),
+            ),
+            (
+                "assimp.offline.patch",
+                include_str!("../../../../tools/bindings/recipes/assimp/assimp.offline.patch"),
+            ),
+        ],
+    ),
+    (
         "basis-universal",
         include_str!("../../../../tools/bindings/recipes/basis-universal.toml"),
         &[],

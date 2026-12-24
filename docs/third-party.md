@@ -30,6 +30,7 @@ Each recipe in `tools/bindings/recipes/` builds a library from its upstream sour
 
 | Recipe | Upstream | License |
 | --- | --- | --- |
+| `assimp` | assimp/assimp, with the code of its `contrib` folder that it builds and lighttransport/tinyusdz | BSD 3-Clause, with MIT, Apache-2.0, BSD 2-Clause, zlib, Boost and public-domain parts |
 | `basis-universal` | BinomialLLC/basis_universal, with zstd | Apache-2.0, with BSD and MIT parts |
 | `box2d` | erincatto/box2d | zlib |
 | `box3d` | erincatto/box3d | MIT |

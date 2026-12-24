@@ -1,0 +1,99 @@
+# Assimp, which reads 3D model files of many formats, through its C API. docs/tools/recipes.md describes the format.
+description = "Loads and writes 3D models: OBJ, glTF, FBX, COLLADA, USD and many more"
+module = "Assimp"
+default = "6.0.6"
+
+[source]
+repository = "https://github.com/assimp/assimp"
+tag = "v{version}"
+url = "https://github.com/assimp/assimp/archive/refs/tags/{tag}.tar.gz"
+root = "assimp-{version}"
+license = [
+    "LICENSE",
+    "contrib/clipper/License.txt",
+    "contrib/earcut-hpp/LICENSE",
+    "contrib/openddlparser/LICENSE",
+    "contrib/poly2tri/LICENSE",
+    "contrib/pugixml/LICENSE.md",
+    "contrib/rapidjson/license.txt",
+    "contrib/utf8cpp/doc/LICENSE",
+    "contrib/zip/UNLICENSE",
+    "contrib/zlib/LICENSE",
+]
+notices = [
+    "code/AssetLib/M3D/m3d.h",
+    "contrib/Open3DGC/*.h",
+    "contrib/stb/*.h",
+    "contrib/unzip/*.h",
+    "contrib/zip/src/*.h",
+]
+patches = ["assimp.offline.patch"]
+
+[versions]
+"6.0.6" = "5f7ed412b76575621df0525a762b31da5874afff352b3a890c6308db4ac7204c"
+
+# The USD importer. Assimp's build clones this commit; the recipe pins it instead.
+[sources.tinyusdz]
+version = "6050eef932f7d2788656d63297aa488fb0961ed1"
+url = "https://github.com/lighttransport/tinyusdz/archive/{version}.tar.gz"
+root = "LightUSD-{version}"
+sha256 = "5a9aa6702a1d922d9ef12f52ea7a7a4f11425fb03e210dd0fdd2c3a000d56e4b"
+license = ["LICENSE", "src/lz4/LICENSE"]
+
+[bindings]
+folder = "include"
+headers = [
+    "assimp/defs.h",
+    "assimp/types.h",
+    "assimp/vector2.h",
+    "assimp/vector3.h",
+    "assimp/color4.h",
+    "assimp/matrix3x3.h",
+    "assimp/matrix4x4.h",
+    "assimp/quaternion.h",
+    "assimp/aabb.h",
+    "assimp/mesh.h",
+    "assimp/material.h",
+    "assimp/texture.h",
+    "assimp/light.h",
+    "assimp/camera.h",
+    "assimp/anim.h",
+    "assimp/metadata.h",
+    "assimp/scene.h",
+    "assimp/importerdesc.h",
+    "assimp/cfileio.h",
+    "assimp/cimport.h",
+    "assimp/cexport.h",
+    "assimp/postprocess.h",
+    "assimp/version.h",
+    "assimp/GltfMaterial.h",
+    "assimp/config.h.in",
+]
+includes = ["include"]
+library = "libassimp"
+
+[build]
+# The headers mark the API; what else the static library holds is Assimp's own.
+
+[build.cmake]
+static = "assimp"
+shared = "jacket_assimp_shared"
+script = "assimp.cmake"
+options = [
+    "-DBUILD_SHARED_LIBS=OFF",
+    "-DASSIMP_BUILD_TESTS=OFF",
+    "-DASSIMP_BUILD_ASSIMP_TOOLS=OFF",
+    "-DASSIMP_INSTALL=OFF",
+    "-DASSIMP_WARNINGS_AS_ERRORS=OFF",
+    "-DASSIMP_BUILD_USE_CCACHE=OFF",
+    "-DASSIMP_IGNORE_GIT_HASH=ON",
+    "-DASSIMP_BUILD_ZLIB=ON",
+    "-DASSIMP_BUILD_M3D_IMPORTER=ON",
+    "-DASSIMP_BUILD_USD_IMPORTER=ON",
+]
+
+[build.linux]
+libraries = ["stdc++", "m", "pthread"]
+
+[build.macos]
+libraries = ["c++"]

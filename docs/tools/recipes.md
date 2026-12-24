@@ -43,6 +43,8 @@ Sokol's module draws with OpenGL on Linux, Direct3D 11 on Windows and Metal on m
 
 Recast's module is the C++ API of Recast, which builds a navigation mesh from triangles, and of Detour, which finds paths on it. `dtQueryFilter.passFilter` and `getCost` are left out, because the library has no symbol for them.
 
+Assimp's module is its C API, which loads and writes 3D models. Every importer and exporter the project builds by default is in it, with the M3D and USD importers it leaves off; USD is read by [tinyusdz](https://github.com/lighttransport/tinyusdz) at the commit Assimp builds, and Assimp calls the support experimental. Draco-compressed glTF meshes, VRML (its converter is under the GPL) and Cinema 4D files (which need Maxon's SDK) are not read.
+
 ## Other targets
 
 Each target has its own declarations, read from that target's headers, and its own build. `jacket dep sync --target <target>` makes them; a later `jacket dep sync` keeps them up to date. `<target>` is a word `jacket build --target` takes (`ios`, `ios-simulator`, `android`, `web`, `web64`), a `[target.NAME]` of `jacket.toml` or an LLVM triple.
