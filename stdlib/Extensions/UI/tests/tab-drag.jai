@@ -283,4 +283,49 @@
 
         expect_equal(strips.left.picked, 2);
     } @test
+
+    // Two documents whose key and revision give the same number when added up as `key * 31 + revision`.
+    Renamed :: struct {
+        names: [2] string;
+        revisions: [2] u64;
+        changed: *Signal(int);
+    }
+
+    a_revised_tab_never_shows_another_documents_tab :: () {
+        docs: Renamed;
+        docs.names = .["one.txt", "two.txt"];
+
+        ui := headless(.{ width = 500, height = 100 });
+
+        defer free(*ui);
+
+        mount(*ui, *docs, (d: *Renamed) {
+            d.changed = signal(0);
+
+            model := Tab_Strip_Model.{ data = d };
+
+            model.count = (data: *void) -> int {
+                get((cast(*Renamed) data).changed);
+                return 2;
+            };
+
+            model.item = (data: *void, i: int) -> Tab_Item {
+                d := cast(*Renamed) data;
+                return .{ key = cast(u64) i + 1, label = d.names[i], revision = d.revisions[i] };
+            };
+
+            tab_strip(model);
+        });
+        frame(*ui);
+
+        docs.names[0] = "renamed.txt";
+        docs.revisions[0] = 31;
+        set(docs.changed, 1);
+        frame(*ui);
+
+        expect(find_label(*ui, "renamed.txt") != null);
+        expect(find_label(*ui, "one.txt") == null);
+        expect(find_label(*ui, "two.txt") != null);
+        expect(find_label(*ui, "renamed.txt").rect.x < find_label(*ui, "two.txt").rect.x);
+    } @test
 }
