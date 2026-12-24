@@ -879,6 +879,63 @@ END
         expect_equal(window_count(*editor.ui), 2);
     } @test
 
+    dragging_between_windows_works_when_zoomed :: () {
+        editor: Editor;
+
+        start_editor(*editor);
+        defer free(*editor.ui);
+
+        set_zoom(*editor.ui, 2);
+        window := dock_detach(editor.dock, "assets", 900, 0);
+
+        frame_all(*editor.ui);
+
+        // The centre of the second window on the screen, in the main window's UI points.
+        rect := window_rect(*editor.ui, window);
+        x := (rect.x + rect.w * 2 / 2) / 2;
+        y := (rect.y + rect.h * 2 / 2) / 2;
+
+        hold_tab(*editor, "Console", x, y);
+
+        // The preview and the tab's ghost are drawn inside the second window.
+        found := false;
+
+        for window_ui(*editor.ui, window).draw.cmds {
+            if is_preview(it) found = it.rect.x >= 0 && it.rect.x + it.rect.w <= rect.w && it.rect.y + it.rect.h <= rect.h;
+        }
+
+        expect(found);
+
+        send_mouse_up(*editor.ui);
+        frame_all(*editor.ui);
+
+        expect(dock_window(editor.dock, "console") == window);
+        expect_equal(window_count(*editor.ui), 2);
+    } @test
+
+    popping_out_when_zoomed_opens_beside_the_button :: () {
+        editor: Editor;
+
+        start_editor(*editor);
+        defer free(*editor.ui);
+
+        set_zoom(*editor.ui, 2);
+        frame_all(*editor.ui);
+
+        group := find_label(*editor.ui, "viewport body").parent.parent;
+        // The main window's content starts at the screen's corner; a UI point is two of its points.
+        corner := Vec2.{ (group.rect.x + 30) * 2, (group.rect.y + 30) * 2 };
+        button := find(*editor.ui, .{ label = "Pop out", index = 1 });
+
+        click(*editor.ui, button);
+        frame_all(*editor.ui);
+
+        rect := window_rect(*editor.ui, dock_window(editor.dock, "viewport"));
+
+        expect_near(rect.x, corner.x, 1);
+        expect_near(rect.y, corner.y, 1);
+    } @test
+
     theme_of :: (ui: *UI_State) -> Theme {
         push_ui(ui);
         defer pop_ui();

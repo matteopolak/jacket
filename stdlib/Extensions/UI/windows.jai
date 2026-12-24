@@ -306,7 +306,9 @@ window_ids :: (ui: *UI_State) -> [] Window_Id {
     return ids;
 }
 
-// Where a window's content is on the screen and how big it is, in points.
+// Where a window's content is on the screen and how big it is. The two halves are in different
+// units when the UI is zoomed: `x` and `y` are screen positions in the system's points, `w` and `h`
+// are the window's size in its own UI points, which cover `ui_zoom` system points each.
 //
 // - ui: the UI of the first window.
 // - window: which window.
@@ -533,10 +535,10 @@ place_window :: (ui: *UI_State, window: Window_Id, rect: UI_Rect) {
     }
 }
 
-// The screen position of a point in a window's content.
+// The screen position, in the system's points, of a point in a window's content.
 //
 // - ui: the UI of any window.
-// - x: horizontal position in the window, in points.
+// - x: horizontal position in the window, in UI points.
 // - y: vertical position in the window.
 //
 // ```jai
@@ -548,14 +550,14 @@ place_window :: (ui: *UI_State, window: Window_Id, rect: UI_Rect) {
 // ```
 screen_point :: (ui: *UI_State, x: float, y: float) -> Vec2 {
     win := window_record(ui);
-    return .{ win.x + x, win.y + y };
+    return .{ win.x + x * ui.zoom, win.y + y * ui.zoom };
 }
 
 // The window whose content covers a screen position, preferring the one opened last, or
 // `Window_Id.{}` when none does.
 //
 // - ui: the UI of any window.
-// - x: horizontal screen position in points.
+// - x: horizontal screen position, in the system's points (see `screen_point`).
 // - y: vertical screen position.
 //
 // ```jai
@@ -574,7 +576,7 @@ window_at :: (ui: *UI_State, x: float, y: float) -> Window_Id {
     for < owner.windows {
         if it.closing continue;
 
-        rect := UI_Rect.{ it.x, it.y, it.ui.size.x, it.ui.size.y };
+        rect := UI_Rect.{ it.x, it.y, it.ui.size.x * it.ui.zoom, it.ui.size.y * it.ui.zoom };
 
         if contains(rect, x, y) return it.id;
     }

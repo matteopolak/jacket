@@ -1631,7 +1631,7 @@ build_group_header :: (data: *Group_Data, group: *Dock_Node, view: *Group_View) 
             ui := context.ui;
             point := screen_point(ui, ui.input.mouse_x, ui.input.mouse_y);
 
-            corner := detach_corner(point);
+            corner := detach_corner(ref.dock, point);
             detach_pane(ref.dock, ref.pane, corner.x, corner.y);
         });
 
@@ -1651,9 +1651,9 @@ build_group_header :: (data: *Group_Data, group: *Dock_Node, view: *Group_View) 
 
         area := area_of(ref.dock, group);
         view := find_view(area, group);
-        corner := window_rect(ref.dock.ui, area.window);
+        corner := screen_point(window_ui(ref.dock.ui, area.window), view.node.rect.x + 30, view.node.rect.y + 30);
 
-        detach_pane(ref.dock, ref.pane, corner.x + view.node.rect.x + 30, corner.y + view.node.rect.y + 30);
+        detach_pane(ref.dock, ref.pane, corner.x, corner.y);
     }) });
 
     set_label(pop, "Pop out");
@@ -1743,9 +1743,7 @@ aim :: (dock: *Dock, point: Vec2) {
 
     if area {
         drag.pointer_area = area;
-        origin := window_rect(dock.ui, window);
-        x := point.x - origin.x;
-        y := point.y - origin.y;
+        x, y := window_point(dock, window, point);
 
         for area.groups {
             if !it.node || !contains(it.node.rect, x, y) continue;
@@ -1766,27 +1764,40 @@ aim :: (dock: *Dock, point: Vec2) {
     else hide_ghost(dock);
 }
 
+// A screen point in the UI points of a window, the reverse of `screen_point`.
+window_point :: (dock: *Dock, window: Window_Id, point: Vec2) -> float, float {
+    origin := window_rect(dock.ui, window);
+    zoom := ui_zoom(dock.ui);
+
+    return (point.x - origin.x) / zoom, (point.y - origin.y) / zoom;
+}
+
 // The window under a screen point, leaving out the drag's ghost window.
 window_under :: (dock: *Dock, point: Vec2) -> Window_Id {
     ids := window_ids(dock.ui);
 
     for < ids {
         if it == dock.drag.ghost continue;
-        if contains(window_rect(dock.ui, it), point.x, point.y) return it;
+        rect := window_rect(dock.ui, it);
+        x, y := window_point(dock, it, point);
+
+        if contains(.{ 0, 0, rect.w, rect.h }, x, y) return it;
     }
 
     return .{};
 }
 
 // Where a pane dropped at a screen point opens its window: the pointer rests on its tab.
-detach_corner :: (point: Vec2) -> Vec2 {
-    return .{ point.x - 40, point.y - 12 };
+detach_corner :: (dock: *Dock, point: Vec2) -> Vec2 {
+    zoom := ui_zoom(dock.ui);
+
+    return .{ point.x - 40 * zoom, point.y - 12 * zoom };
 }
 
 // Open the ghost window, or move it to follow the pointer.
 show_ghost :: (dock: *Dock, point: Vec2) {
     drag := *dock.drag;
-    corner := detach_corner(point);
+    corner := detach_corner(dock, point);
     rect := UI_Rect.{ corner.x, corner.y, GHOST_SIZE.x, GHOST_SIZE.y };
 
     if drag.ghost != .{} && window_ui(dock.ui, drag.ghost) {
@@ -1872,7 +1883,7 @@ finish_drag :: (dock: *Dock, point: Vec2) {
     if drag.target {
         move_pane(dock, drag.pane, drag.target, drag.zone, drag.index);
     } else if window_under(dock, point) == .{} {
-        corner := detach_corner(point);
+        corner := detach_corner(dock, point);
         detach_pane(dock, drag.pane, corner.x, corner.y);
     }
 }
@@ -1893,11 +1904,11 @@ dock_overlay_paint :: (ui: *UI_State, node: *Node) {
     }
 
     if drag.pointer_area == area {
-        origin := window_rect(area.dock.ui, area.window);
+        x, y := window_point(area.dock, area.window, drag.point);
         style := Text_Style.{ size = t.font_size, color = t.text };
         width := shaped_width(*ui.text, drag.pane.title, style);
         height := font_metrics(*ui.text, .SANS, t.font_size).line_height;
-        pill := UI_Rect.{ drag.point.x - origin.x + 12, drag.point.y - origin.y + 10, width + 2 * t.padding, height + 2 * t.tab_padding };
+        pill := UI_Rect.{ x + 12, y + 10, width + 2 * t.padding, height + 2 * t.tab_padding };
 
         draw_shadow(ui, pill, t.radius_small + 1, 10, t.shadow, 0, 3);
         draw_rect(ui, pill, with_alpha(t.surface_overlay, 0.92), t.radius_small + 1, 1, t.outline);
