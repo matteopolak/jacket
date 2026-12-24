@@ -1,6 +1,7 @@
 #import "Basic";
 #import "File";
 #import "Math";
+#import "File_Utilities";
 #import "Extensions/Testing";
 Audio :: #import "Extensions/Audio";
 
@@ -165,4 +166,34 @@ ima_rejects_an_invalid_step_index :: (t: *Test) {
     output: [4] s16;
 
     expect_equal(Audio.read(*r, output), -1);
+} @test
+
+written_wav_reads_back :: (t: *Test) {
+    path := tprint("%/out.wav", temp_dir(t));
+    samples := s16.[0, 1, -1, 32767, -32768, 1000];
+
+    for channels: 1..2 {
+        require(Audio.write_wav(path, samples, 22050, channels));
+        r: Audio.Reader;
+
+        require(Audio.open(*r, path));
+        defer Audio.close(*r);
+        expect_equal(r.rate, 22050);
+        expect_equal(r.channels, channels);
+        expect_equal(r.frames, samples.count / channels);
+        output: [6] s16;
+
+        expect_equal(Audio.read(*r, output), samples.count / channels);
+        for output expect_equal(it, samples[it_index]);
+    }
+} @test
+
+write_wav_refuses_what_could_not_be_read :: (t: *Test) {
+    path := tprint("%/no.wav", temp_dir(t));
+    samples := s16.[1, 2, 3];
+
+    expect(!Audio.write_wav(path, samples, 22050, 2)); // half a frame
+    expect(!Audio.write_wav(path, samples, 0));
+    expect(!Audio.write_wav(path, samples, 22050, 3));
+    expect(!file_exists(path));
 } @test

@@ -127,6 +127,48 @@ open :: (r: *Reader, path: string) -> bool {
     return true;
 }
 
+// Writes interleaved signed 16-bit samples as a PCM WAV file, replacing what was there. Returns
+// false, having written nothing, unless `rate` is positive, `channels` is 1 or 2 and the samples
+// are whole frames; also when the file cannot be written.
+//
+// ```jai
+// #import "File";
+// tone: [800] s16;
+// for *tone it.* = cast(s16) ifx it_index % 20 < 10 then 8000 else -8000;
+// assert(write_wav("tone.wav", tone, 8000));
+// defer file_delete("tone.wav");
+// ```
+write_wav :: (path: string, samples: [] s16, rate: int, channels := 1) -> bool {
+    if rate <= 0 || rate > 0x7fff_ffff / 4 || channels < 1 || channels > 2 || samples.count % channels return false;
+
+    size := samples.count * 2;
+    if size > 0xffff_ffff - 36 return false;
+
+    bytes := NewArray(44 + size, u8, false);
+
+    defer array_free(bytes);
+
+    put :: (bytes: [] u8, at: int, value: int, count: int) {
+        for 0..count - 1 bytes[at + it] = cast,trunc(u8) (value >> (8 * it));
+    }
+
+    memcpy(bytes.data, "RIFF".data, 4);
+    put(bytes, 4, 36 + size, 4);
+    memcpy(bytes.data + 8, "WAVEfmt ".data, 8);
+    put(bytes, 16, 16, 4);
+    put(bytes, 20, 1, 2); // PCM
+    put(bytes, 22, channels, 2);
+    put(bytes, 24, rate, 4);
+    put(bytes, 28, rate * channels * 2, 4);
+    put(bytes, 32, channels * 2, 2);
+    put(bytes, 34, 16, 2);
+    memcpy(bytes.data + 36, "data".data, 4);
+    put(bytes, 40, size, 4);
+    for samples put(bytes, 44 + it_index * 2, it, 2);
+
+    return write_entire_file(path, bytes.data, bytes.count);
+}
+
 // Releases file handles, comments and block buffers. Safe after a failed open or repeated close.
 close :: (r: *Reader) {
     #if OS != .WASM {
