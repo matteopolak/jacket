@@ -67,7 +67,7 @@ So `jacket test` in `examples/kvdb` tests `kvdb` when only `examples/` has a `ja
 
 With several roots, test names get the root's folder as a prefix (`Bit_Array::finds_the_first_set`). `--list` prints the roots that have tests. `--roots` prints every root and runs nothing, for scripts.
 
-An entry of `[test] paths` is a folder or a [path pattern](jailint.md#path-patterns). `stdlib/**` is every folder below `stdlib`.
+An entry of `[test] paths` is a folder or a [path pattern](jailint.md#path-patterns). `stdlib/**` is every folder below `stdlib`. An entry that leads out of the project, such as `../other`, is an error.
 
 - A pattern selects each folder it matches that has a `tests/` folder or a `module.jai`. Nested ones (`stdlib/Android` and `stdlib/Android/Toolchain`) are both roots.
 - The search skips hidden folders, `tests/` folders, and anything `[format] ignore` or `[lint] exclude` match.

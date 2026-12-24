@@ -18,7 +18,7 @@
 //! directory is in, when it is in some), else the project's folder. Run from a folder below the
 //! project that has its own `tests/` (or `module.jai`), `jacket test` tests that folder.
 use std::collections::BTreeSet;
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 
 use jacket_config::test_roots::{ignored, names_root};
 use jacket_config::{PathPattern, relative_text};
@@ -453,7 +453,7 @@ fn is_test_root(dir: &Path) -> bool {
 
 /// The folders `[test] paths` names, as absolute paths under `project`, sorted.
 ///
-/// A plain path is that folder. A pattern is every test root it matches exactly, found below
+/// A path that leads out of the project is an error. A plain path is that folder. A pattern is every test root it matches exactly, found below
 /// its plain leading folders. The walk skips hidden entries, `tests/` folders, and folders
 /// `ignore` matches (paths relative to `project`).
 pub(super) fn expand(
@@ -465,6 +465,13 @@ pub(super) fn expand(
 
     for text in patterns {
         let pattern = PathPattern::new(text).map_err(|e| e.to_string())?;
+
+        if !stays_inside(project, pattern.literal_prefix()) {
+            return Err(format!(
+                "`{text}` is outside the project\nhelp: name folders of the project at {}",
+                project.display()
+            ));
+        }
 
         if pattern.is_literal() {
             found.insert(project.join(text));
@@ -498,6 +505,24 @@ pub(super) fn expand(
     }
 
     Ok(found.into_iter().collect())
+}
+
+/// Whether `path`, taken from the folder `project`, names something in it: `.` and `..` are
+/// followed as written, not through links.
+fn stays_inside(project: &Path, path: &str) -> bool {
+    let mut at = PathBuf::new();
+
+    for part in project.join(path).components() {
+        match part {
+            Component::CurDir => {}
+            Component::ParentDir => {
+                at.pop();
+            }
+            part => at.push(part),
+        }
+    }
+
+    at.starts_with(project)
 }
 
 /// The nearest folder from `cwd` up to, but not including, `project` that holds tests of its own
@@ -555,6 +580,21 @@ pub(super) fn roots(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_path_that_leaves_the_project_is_refused() {
+        let project = std::env::temp_dir().join("jacket-outside/project");
+
+        for path in ["..", "../other", "lib/../../other", "../*", "/elsewhere"] {
+            let error = expand(&[path.to_string()], &project, &[]).unwrap_err();
+
+            assert!(error.contains("outside the project"), "{path}: {error}");
+        }
+
+        for path in [".", "lib", "lib/../src", "../project/lib"] {
+            assert!(expand(&[path.to_string()], &project, &[]).is_ok(), "{path}");
+        }
+    }
 
     #[test]
     fn notes_count_only_in_code() {
