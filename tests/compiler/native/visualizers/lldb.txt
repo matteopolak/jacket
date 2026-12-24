@@ -1,4 +1,5 @@
 (lldb) frame variable
+(Context) context = {...}
 (string) text = "hello"
 (string) empty_text = ""
 (string) quoted = "say \"hi\"\n"
