@@ -128,9 +128,70 @@ porting_known_or_widened :: (node: *Code_Node) -> bool {
     return from != null && to != null && from.type == .INTEGER && to.runtime_size > from.runtime_size;
 }
 
+// The type `node` has before any implicit conversion, or null where the node doesn't say.
+porting_declared_type :: (node: *Code_Node) -> *Type_Info {
+    if node.kind == .IDENT {
+        declaration := (cast(*Code_Ident) node).resolved_declaration;
+        return ifx declaration then porting_base_type(declaration.type) else null;
+    }
+
+    if node.kind == .PROCEDURE_CALL {
+        callee := (cast(*Code_Procedure_Call) node).resolved_procedure_expression;
+        type := ifx callee then porting_base_type(callee.type) else null;
+
+        if !type || type.type != .PROCEDURE return null;
+
+        returns := (cast(*Type_Info_Procedure) type).return_types;
+
+        return ifx returns.count > 0 then porting_base_type(returns[0]) else null;
+    }
+
+    if node.kind != .BINARY_OPERATOR return null;
+
+    binary := cast(*Code_Binary_Operator) node;
+    owner := porting_base_type(binary.left.type);
+
+    if !owner return null;
+
+    if binary.operator_type == .ARRAY_SUBSCRIPT {
+        if owner.type != .ARRAY return null;
+        return porting_base_type((cast(*Type_Info_Array) owner).element_type);
+    }
+
+    if binary.operator_type != cast(Operator_Type) #char "." || binary.right.kind != .IDENT return null;
+    if owner.type == .POINTER owner = porting_base_type((cast(*Type_Info_Pointer) owner).pointer_to);
+    if !owner || owner.type != .STRUCT return null;
+
+    return porting_member_type(cast(*Type_Info_Struct) owner, (cast(*Code_Ident) binary.right).name);
+}
+
+// The type of the member `name`, also looking through `using` and unnamed members.
+porting_member_type :: (info: *Type_Info_Struct, name: string) -> *Type_Info {
+    for info.members {
+        if it.name == name return porting_base_type(it.type);
+        if !(it.flags & .USING) && it.name continue;
+
+        inner := porting_base_type(it.type);
+        if !inner || inner.type != .STRUCT continue;
+
+        found := porting_member_type(cast(*Type_Info_Struct) inner, name);
+        if found return found;
+    }
+
+    return null;
+}
+
 porting_implicit_array :: (node: *Code_Node) -> bool {
     if !node return false;
     if is_of_fixed_array_type(node) return true;
+
+    // A converted array carries the pointer type itself, with no cast around it, so compare with the type it
+    // was declared as.
+    if porting_pointer(node) {
+        declared := porting_declared_type(node);
+        if declared && declared.type == .ARRAY && (cast(*Type_Info_Array) declared).array_type == .FIXED return true;
+    }
+
     if node.kind != .CAST return false;
 
     cast_node := cast(*Code_Cast) node;
