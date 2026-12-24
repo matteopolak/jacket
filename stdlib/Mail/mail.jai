@@ -280,8 +280,16 @@ header_address :: (value: string) -> string {
         plain: [..] u8;
         plain.allocator = temp;
 
+        escaped := false;
+
         for i: 1..name.count - 2 {
-            if name[i] == #char "\\" && i < name.count - 2 continue;
+            // The character after a backslash stands for itself, a backslash too.
+            if !escaped && name[i] == #char "\\" && i < name.count - 2 {
+                escaped = true;
+                continue;
+            }
+
+            escaped = false;
             array_add(*plain, name[i]);
         }
 

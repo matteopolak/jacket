@@ -132,7 +132,7 @@ def main():
                 else:
                     assert sender == b"<sender@example.invalid>"
                     assert authenticated == (mode == "auth")
-                    assert set(recipients) == {b"<to@example.invalid>", b"<second@example.invalid>", b"<cc@example.invalid>", b"<bcc@example.invalid>"}
+                    assert set(recipients) == {b"<to@example.invalid>", b"<second@example.invalid>", b"<cc@example.invalid>", b"<co@example.invalid>", b"<bcc@example.invalid>"}
                     assert payload is not None
                     message = email.parser.BytesParser(policy=email.policy.default).parsebytes(payload)
                     assert str(message["Subject"]) == "Portable stdlib: π ≈ 3.14159, and a subject long enough to need more than one encoded word"
@@ -147,6 +147,7 @@ def main():
                     assert {address for _, address in email.utils.getaddresses(message.get_all("To"))} == {"to@example.invalid", "second@example.invalid"}
                     assert message["From"].addresses[0].display_name == "Zoë Sender", str(message["From"])
                     assert message["To"].addresses[1].display_name == "Ñandú, the second <person> with a name too long for one encoded word", str(message["To"])
+                    assert message["Cc"].addresses[1].display_name == 'Zoë \\ "Co"', str(message["Cc"])
                     body = message.get_body(preferencelist=("html", "plain"))
                     assert body.get_content_type() == ("text/plain" if mode == "plain" else "text/html")
                     assert body.get_payload(decode=True) == "portable π body\r\n".encode()
