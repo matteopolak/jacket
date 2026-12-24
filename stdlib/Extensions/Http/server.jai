@@ -936,7 +936,8 @@ serve_connection :: (connection: *Connection) { // jailint: allow(cognitive_comp
         served_here += 1;
         server.served += 1;
 
-        keep_alive := head.keep_alive && !server.stopping && reusable;
+        // A handler closes the connection by answering `Connection: close`.
+        keep_alive := head.keep_alive && !server.stopping && reusable && !says_close(response.headers);
 
         if config.max_requests_per_connection > 0 && served_here >= config.max_requests_per_connection keep_alive = false;
 

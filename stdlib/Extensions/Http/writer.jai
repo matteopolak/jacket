@@ -20,7 +20,7 @@ Response_Options :: struct {
     version := Version.HTTP_1_1;
     reason: string; // empty for the standard phrase of the status
     request_method := Method.GET; // HEAD responses and CONNECT tunnels carry no body
-    keep_alive := true; // false adds `Connection: close`
+    keep_alive := true; // false adds `Connection: close`, unless the headers already say it
     date: string; // when not empty, sent as the Date header (see Date_Cache)
     server: string; // when not empty, sent as the Server header
 }
@@ -238,7 +238,8 @@ write_response_head :: (out: *[..] u8, status: int, headers: [] Header_Field, bo
 
     kind := Body_Kind.NONE;
     framing_headers := true;
-    keep_alive := options.keep_alive;
+    closing := says_close(headers);
+    keep_alive := options.keep_alive && !closing;
 
     if status < HTTP_OK || status == HTTP_NO_CONTENT framing_headers = false;
     if options.request_method == .CONNECT && status >= HTTP_OK && status < HTTP_MULTIPLE_CHOICES framing_headers = false;
@@ -268,7 +269,7 @@ write_response_head :: (out: *[..] u8, status: int, headers: [] Header_Field, bo
     if options.request_method == .HEAD || status == HTTP_NOT_MODIFIED kind = .NONE;
 
     if options.version == .HTTP_1_1 {
-        if !keep_alive put(out, "Connection: close\r\n");
+        if !keep_alive && !closing put(out, "Connection: close\r\n");
     } else if keep_alive {
         put(out, "Connection: keep-alive\r\n");
     }
@@ -441,6 +442,18 @@ put_headers :: (out: *[..] u8, headers: [] Header_Field) {
         put(out, it.value);
         put(out, "\r\n");
     }
+}
+
+// Whether a `Connection` header asks for the connection to close.
+says_close :: (headers: [] Header_Field) -> bool {
+    for header: headers {
+        id := header.id;
+        if id == .UNKNOWN id = lookup_header_name(header.name);
+
+        if id == .CONNECTION && has_token(header.value, "close") return true;
+    }
+
+    return false;
 }
 
 // Every header has a token name and a value without control bytes (a CR or LF in a value would
