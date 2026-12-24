@@ -947,7 +947,14 @@ fn remove(ctx: &mut Ctx, project: &mut Project, name: &str) -> Result<()> {
         .filter(|(other, e)| other.as_str() != name && path_of(other, e).is_ok_and(|p| p == path))
         .count();
     let before = Snapshot::take(ctx, project)?;
-    let (text, _) = manifest::remove_dependency(&project.text, project.table, name);
+    let (text, found) = manifest::remove_dependency(&project.text, project.table, name);
+
+    if !found {
+        return Err(DepError::new(format!(
+            "`{name}` is not written as a `{name} = ...` line in jacket.toml, so it cannot be removed from it"
+        ))
+        .note("write it as one `name = { ... }` line under its table, then remove it again"));
+    }
 
     project.save(text)?;
     // The entry stays until the submodule is gone, and a package that cannot be shared without it

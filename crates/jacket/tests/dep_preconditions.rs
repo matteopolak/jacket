@@ -653,3 +653,29 @@ fn an_interrupted_add_is_undone() {
 
     assert_eq!(again.code, 0, "{}{}", again.out, again.err);
 }
+
+#[test]
+fn an_entry_written_as_a_table_is_not_reported_removed() {
+    let (project, _origin) = added();
+    let toml = project.toml();
+    let entry = toml.lines().find(|l| l.starts_with("jaison = ")).unwrap();
+    let fields = entry
+        .trim_start_matches("jaison = {")
+        .trim_end_matches('}')
+        .split(", ")
+        .map(str::trim)
+        .collect::<Vec<_>>()
+        .join("\n");
+    let table = format!(
+        "{}\n[dependencies.jaison]\n{fields}\n",
+        toml.replace(&format!("{entry}\n"), "")
+    );
+
+    std::fs::write(project.dir.join("jacket.toml"), &table).unwrap();
+    let run = project.jacket(&["dep", "remove", "jaison"]);
+
+    assert_eq!(run.code, 2, "{}{}", run.out, run.err);
+    assert!(run.err.contains("write it as one"), "{}", run.err);
+    assert_eq!(project.toml(), table);
+    assert!(project.dir.join("modules/jaison/module.jai").is_file());
+}
