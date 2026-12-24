@@ -13,6 +13,9 @@
 //!   which happens however the tool ends, including from Task Manager. Ctrl+C, Ctrl+Break and a
 //!   closing console end the tool, and with it the job.
 //!
+//! A tool in the middle of a change it has to complete or undo holds [`finish_first`]: the first
+//! interrupt then waits for it, and a second one does not.
+//!
 //! ```no_run
 //! jaic_toolchain::stop_with_parent::install();
 //! let child = std::process::Command::new("sleep")
@@ -36,11 +39,31 @@ pub fn track(pid: u32) {
     imp::track(pid);
 }
 
+/// Puts off the end of this process by an interrupt while the value lives: the programs it runs
+/// get a terminal's interrupt and fail, the tool undoes what it had changed, and dropping the
+/// value then ends the process as the signal would have. A second interrupt ends it at once.
+#[must_use]
+pub fn finish_first() -> FinishFirst {
+    install();
+    imp::hold();
+    FinishFirst(())
+}
+
+/// The guard [`finish_first`] returns.
+#[derive(Debug)]
+pub struct FinishFirst(());
+
+impl Drop for FinishFirst {
+    fn drop(&mut self) {
+        imp::release();
+    }
+}
+
 #[cfg(unix)]
 #[allow(unsafe_code)]
 mod imp {
     use std::os::raw::{c_int, c_void};
-    use std::sync::atomic::{AtomicBool, AtomicI32, Ordering};
+    use std::sync::atomic::{AtomicBool, AtomicI32, AtomicUsize, Ordering};
     use std::sync::{Mutex, Once, PoisonError};
     use std::time::{Duration, Instant};
 
@@ -67,12 +90,16 @@ mod imp {
     static CHILDREN: Mutex<Vec<u32>> = Mutex::new(Vec::new());
     static WAKE: AtomicI32 = AtomicI32::new(-1);
     static LEADER: AtomicBool = AtomicBool::new(false);
+    static HELD: AtomicUsize = AtomicUsize::new(0);
+    static SIGNALS: AtomicUsize = AtomicUsize::new(0);
     static INSTALL: Once = Once::new();
 
     /// Runs in the signal: it only writes the number to the pipe the stopping thread reads.
     extern "C" fn on_signal(sig: c_int) {
         let fd = WAKE.load(Ordering::Relaxed);
         let byte = sig as u8;
+
+        SIGNALS.fetch_add(1, Ordering::SeqCst);
 
         // SAFETY: `write` is async-signal-safe and `byte` outlives the call.
         unsafe {
@@ -82,6 +109,19 @@ mod imp {
 
     pub(super) fn install() {
         INSTALL.call_once(install_handlers);
+    }
+
+    pub(super) fn hold() {
+        HELD.fetch_add(1, Ordering::SeqCst);
+    }
+
+    pub(super) fn release() {
+        if HELD.fetch_sub(1, Ordering::SeqCst) == 1 && SIGNALS.load(Ordering::SeqCst) > 0 {
+            // The interrupt that waited ends the process now, with its status.
+            loop {
+                std::thread::park();
+            }
+        }
     }
 
     pub(super) fn track(pid: u32) {
@@ -137,6 +177,10 @@ mod imp {
 
         // SAFETY: reads one byte into `byte`.
         while unsafe { read(fd, (&raw mut byte).cast(), 1) } != 1 {}
+
+        while HELD.load(Ordering::SeqCst) > 0 && SIGNALS.load(Ordering::SeqCst) < 2 {
+            std::thread::sleep(Duration::from_millis(10));
+        }
 
         let children = CHILDREN.lock().unwrap_or_else(PoisonError::into_inner);
 
@@ -196,6 +240,7 @@ mod imp {
 mod imp {
     use std::mem::{size_of, zeroed};
     use std::sync::Once;
+    use std::sync::atomic::{AtomicUsize, Ordering};
 
     use windows_sys::Win32::Foundation::{FALSE, TRUE};
     use windows_sys::Win32::System::Console::{
@@ -214,6 +259,19 @@ mod imp {
     const INTERRUPTED: u32 = 0xC000_013A;
 
     static INSTALL: Once = Once::new();
+    static HELD: AtomicUsize = AtomicUsize::new(0);
+    static INTERRUPTS: AtomicUsize = AtomicUsize::new(0);
+
+    pub(super) fn hold() {
+        HELD.fetch_add(1, Ordering::SeqCst);
+    }
+
+    pub(super) fn release() {
+        if HELD.fetch_sub(1, Ordering::SeqCst) == 1 && INTERRUPTS.load(Ordering::SeqCst) > 0 {
+            // SAFETY: ends the process, as the interrupt that waited would have.
+            unsafe { ExitProcess(INTERRUPTED) }
+        }
+    }
 
     pub(super) fn install() {
         INSTALL.call_once(|| {
@@ -248,6 +306,14 @@ mod imp {
 
     /// Ends the process, which closes the job and so kills every program it started.
     unsafe extern "system" fn on_console_event(kind: u32) -> BOOL {
+        // The first Ctrl+C waits for a change in progress; the second does not.
+        if matches!(kind, CTRL_C_EVENT | CTRL_BREAK_EVENT)
+            && HELD.load(Ordering::SeqCst) > 0
+            && INTERRUPTS.fetch_add(1, Ordering::SeqCst) == 0
+        {
+            return TRUE;
+        }
+
         match kind {
             CTRL_C_EVENT | CTRL_BREAK_EVENT | CTRL_CLOSE_EVENT | CTRL_LOGOFF_EVENT
             | CTRL_SHUTDOWN_EVENT => {

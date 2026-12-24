@@ -113,6 +113,7 @@ pub fn lookup(
         view: super::view::View::plain(),
         held: Vec::new(),
         rows: Vec::new(),
+        finishing: None,
     };
     let found = standing(&mut ctx, dir, name, entry, resolver).map_err(describe);
 
@@ -277,6 +278,7 @@ mod tests {
             view: crate::dep::view::View::plain(),
             held: Vec::new(),
             rows: Vec::new(),
+            finishing: None,
         };
         let entry = Dependency {
             git: "someone/jaison".into(),
