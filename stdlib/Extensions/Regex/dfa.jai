@@ -255,7 +255,7 @@ dfa_find_end :: (d: *Dfa, text: string, start: int, anchored: bool, earliest: bo
     if s == UNKNOWN return -1, true;
 
     skip: *Skip;
-    skip_state := UNKNOWN;
+    skip_state: u32 = UNKNOWN;
 
     if !anchored {
         skip = dfa_skip(d, START_INDEX(side, false));
@@ -266,6 +266,9 @@ dfa_find_end :: (d: *Dfa, text: string, start: int, anchored: bool, earliest: bo
     i := start;
     count := text.count;
     fence := -1; // REQUIRED skips: the last required byte walked back from
+    data := text.data;
+    classes := d.byte_class.data;
+    trans := d.trans.data; // read again after anything that may add a state
 
     while i < count {
         if s == skip_state {
@@ -276,20 +279,55 @@ dfa_find_end :: (d: *Dfa, text: string, start: int, anchored: bool, earliest: bo
             }
 
             if skip.exact return i + skip.checks, false;
+        } else {
+            // Most bytes lead to an ordinary state: go through those four at a time. Every
+            // state's row is inside the table, so the steps need no bounds checks.
+            while i + 4 <= count {
+                a: u32 = trans[s + classes[data[i]]];
+                if !is_plain(a, skip_state) break;
+
+                b: u32 = trans[a + classes[data[i + 1]]];
+                if !is_plain(b, skip_state) {
+                    s = a;
+                    i += 1;
+                    break;
+                }
+
+                c: u32 = trans[b + classes[data[i + 2]]];
+                if !is_plain(c, skip_state) {
+                    s = b;
+                    i += 2;
+                    break;
+                }
+
+                e: u32 = trans[c + classes[data[i + 3]]];
+                if !is_plain(e, skip_state) {
+                    s = c;
+                    i += 3;
+                    break;
+                }
+
+                s = e;
+                i += 4;
+            }
+
+            if i >= count break;
         }
 
-        n := d.trans[s + d.byte_class[text[i]]];
+        n := trans[s + classes[data[i]]];
         if n == DEAD return last, false;
 
         if n >= MATCH_BIT {
             if n == UNKNOWN {
-                n = dfa_compute(d, s, d.byte_class[text[i]]);
+                n = dfa_compute(d, s, classes[data[i]]);
                 if d.gave_up return -1, true;
+                trans = d.trans.data;
             }
 
             if n == QUIT {
                 n = dfa_step_character(d, s, text, i);
                 if d.gave_up return -1, true;
+                trans = d.trans.data;
             }
 
             if n & MATCH_BIT {
@@ -331,21 +369,42 @@ dfa_find_start :: (d: *Dfa, text: string, bound: int, end: int) -> start: int, g
 
     last := -1;
     i := end;
+    data := text.data;
+    classes := d.byte_class.data;
+    trans := d.trans.data; // read again after anything that may add a state
 
     while true {
+        // The ordinary steps: a state already built, past `bound`, with or without a match. A
+        // dead state, an unbuilt one and QUIT are left to the step below.
+        while i > bound + 1 {
+            n := trans[s + classes[data[i - 1]]];
+            if n == DEAD || n >= QUIT break;
+
+            if n & MATCH_BIT {
+                last = i;
+                n &= ~cast(u32) MATCH_BIT;
+                if n == DEAD break;
+            }
+
+            s = n;
+            i -= 1;
+        }
+
         // At `bound` the step only settles looks and reports a match; past the start of the text
         // that is the end-of-text column.
-        cls: int = ifx i > 0 then d.byte_class[text[i - 1]] else d.stride - 1;
-        n := d.trans[s + cast(u32) cls];
+        cls: int = ifx i > 0 then classes[data[i - 1]] else d.stride - 1;
+        n := trans[s + cast(u32) cls];
 
         if n == UNKNOWN {
             n = dfa_compute(d, s, cls);
             if d.gave_up return -1, true;
+            trans = d.trans.data;
         }
 
         if n == QUIT {
             n = dfa_step_character(d, s, text, i - 1);
             if d.gave_up return -1, true;
+            trans = d.trans.data;
         }
 
         if n & MATCH_BIT last = i;
@@ -358,6 +417,12 @@ dfa_find_start :: (d: *Dfa, text: string, bound: int, end: int) -> start: int, g
     }
 
     return last, false;
+}
+
+// Whether a transition leads to an ordinary state: built, live, no match before the byte, and
+// not the one the search can skip from.
+is_plain :: inline (n: u32, skip_state: u32) -> bool {
+    return n - 1 < MATCH_BIT - 1 && n != skip_state;
 }
 
 // The step over non-ASCII byte text[at] in a DFA with a Unicode \b, through the column that
