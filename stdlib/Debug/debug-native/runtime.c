@@ -167,6 +167,25 @@ static const int handled_signals[] = {SIGSEGV, SIGTRAP, SIGFPE, SIGBUS, SIGILL};
 static struct sigaction previous_actions[5];
 static int action_installed[5];
 
+/* A stack overflow leaves no room to run the handler on the faulting stack. An
+   alternate stack belongs to one thread, here the first to install the handlers,
+   and is kept for the life of the process. One the program set up is left alone.
+   Without it the handlers still serve every other fault. */
+#define CRASH_STACK_BYTES (256 * 1024)
+static void *crash_stack;
+
+static void provide_crash_stack(void) {
+  stack_t current;
+  if (crash_stack) return;
+  if (sigaltstack(NULL, &current) != 0) { perror("Debug signal stack query"); return; }
+  if (!(current.ss_flags & SS_DISABLE)) return;
+  void *memory = malloc(CRASH_STACK_BYTES);
+  if (!memory) { perror("Debug signal stack allocation"); return; }
+  stack_t stack = {.ss_sp = memory, .ss_size = CRASH_STACK_BYTES, .ss_flags = 0};
+  if (sigaltstack(&stack, NULL) != 0) { perror("Debug signal stack"); free(memory); return; }
+  crash_stack = memory;
+}
+
 static void fatal_signal(int signal_number, siginfo_t *info, void *opaque) {
   (void)signal_number;
   (void)info;
@@ -221,7 +240,8 @@ int32_t developer_debug_enable_handlers(Crash_Callback callback, const void *dat
   struct sigaction action;
   memset(&action, 0, sizeof(action));
   action.sa_sigaction = fatal_signal;
-  action.sa_flags = SA_SIGINFO;
+  action.sa_flags = SA_SIGINFO | SA_ONSTACK;
+  provide_crash_stack();
   if (sigemptyset(&action.sa_mask) != 0) { perror("Debug signal mask"); success = 0; }
   for (size_t i = 0; success && i < 5; ++i)
     if (sigaddset(&action.sa_mask, handled_signals[i]) != 0) {
