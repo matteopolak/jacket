@@ -164,7 +164,43 @@ impl Compiler {
             d = self.with_namespace_suggestions(d, wanted, span, &namespaces);
         }
 
+        // A module this file already imports does not declare the name here: its declaration is
+        // for another target or other module parameters, so adding the import would not help.
+        let imported = self.imported_module_names(scope);
+
+        if let Some(at) = imports
+            .iter()
+            .position(|i| i.name.is_none() && imported.contains(&i.module.as_str()))
+        {
+            d = d.with_help(format!(
+                "`{}` is imported, but does not declare `{wanted}` for this target and these module parameters",
+                imports[at].module
+            ));
+            imports.clear();
+        }
+
         Some(self.with_import_suggestions(d, wanted, &imports, None))
+    }
+
+    /// The names of the modules imported into `scope` or a scope around it.
+    fn imported_module_names(&self, scope: ScopeId) -> Vec<&str> {
+        let mut names = Vec::new();
+        let mut at = Some(scope);
+
+        while let Some(id) = at {
+            let scope = self.scope(id);
+
+            names.extend(
+                scope
+                    .imports
+                    .iter()
+                    .filter_map(|entry| entry.module)
+                    .map(|module| self.ns.modules[module.0 as usize].name.as_str()),
+            );
+            at = scope.parent;
+        }
+
+        names
     }
 
     /// The name of an enum, visible from `scope` and already declared, that has a member
