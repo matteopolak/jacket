@@ -114,6 +114,9 @@ tls_connect :: (config: *Tls_Config, reader: Io.Reader, writer: Io.Writer, serve
         return null, make_error(.CONFIG, "tls_connect needs the server's name to check its certificate against");
     }
 
+    // The library takes the name as a C string: a zero byte would cut it short.
+    for server_name if it == 0 return null, make_error(.CONFIG, "the server name has a zero byte in it");
+
     stream, error := open_stream(native.client, reader, writer);
 
     if error.kind != .NONE return null, error;

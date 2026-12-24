@@ -1107,6 +1107,11 @@ test_names_outside_dns_entries :: () {
     expect_connected(pair);
     close_pair(*pair);
 
+    // A zero byte would cut the name short for the library.
+    pair = connect_pair(*uri, *client_config, "other.test\0.evil.test");
+
+    assert(pair.client.error.kind == .CONFIG, "a zero byte: %", Tls.error_text(pair.client.error));
+
     Tls.tls_config_free(*uri);
     Tls.tls_config_free(*client_config);
 }
