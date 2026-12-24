@@ -137,6 +137,8 @@ mod version_closed_pipe;
 #[cfg(unix)]
 #[path = "watch_folders.rs"]
 mod watch_folders;
+#[path = "watch_interrupt.rs"]
+mod watch_interrupt;
 #[path = "web_build.rs"]
 mod web_build;
 #[path = "workspace_cli.rs"]
