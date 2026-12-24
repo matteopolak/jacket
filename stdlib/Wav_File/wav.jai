@@ -72,7 +72,7 @@ get_wav_header :: (file_data: string) -> (format: Waveformatex, samples: string,
             result.wBitsPerSample = cast,no_check(s16) read_u16(bytes + 14);
             if available >= 18 result.cbSize = cast,no_check(s16) read_u16(bytes + 16);
             // The extensible form carries the encoding in a GUID; PCM written that way is reported as PCM.
-            if cast,no_check(u16) result.wFormatTag == EXTENSIBLE && available >= 40 && cast(u16) result.cbSize >= 22 && is_pcm_guid(bytes + 24) result.wFormatTag = WAVE_FORMAT_PCM;
+            if cast,no_check(u16) result.wFormatTag == EXTENSIBLE && available >= 40 && cast,no_check(u16) result.cbSize >= 22 && is_pcm_guid(bytes + 24) result.wFormatTag = WAVE_FORMAT_PCM;
             if result.wFormatTag != WAVE_FORMAT_PCM && result.wFormatTag != WAVE_FORMAT_DVI_ADPCM return result, data, false, details;
 
             if result.wFormatTag == WAVE_FORMAT_DVI_ADPCM {

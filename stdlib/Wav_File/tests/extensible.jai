@@ -23,6 +23,12 @@ main :: () {
     _, _, float := get_wav_header(extensible(3));
 
     assert(!float);
+
+    // An extension size with the top bit set is a large size, not a negative one.
+    large := extensible(1);
+    large[37] = 0x80;
+    _, _, large_ok := get_wav_header(large);
+    assert(large_ok);
     print("ok\n");
 }
 
