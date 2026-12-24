@@ -225,6 +225,28 @@ binding_emit_static_wrappers :: (builder: *String_Builder, generator: *Generator
 
 // Writes `type` as C spells it, with no `::` in front of the names of the global scope.
 append_native_c_type :: (builder: *String_Builder, type: CXType, policy: CXPrintingPolicy) {
+    // Clang qualifies no name inside an array type, so the element is written by itself and the lengths after it.
+    lengths: [..] s64;
+    lengths.allocator = temp;
+    element := type;
+
+    while element.kind == .ConstantArray || element.kind == .IncompleteArray {
+        array_add(*lengths, ifx element.kind == .ConstantArray then clang_getArraySize(element) else -1);
+        element = clang_getArrayElementType(element);
+    }
+
+    // The lengths of an array of function pointers go inside the element's spelling, so Clang writes the whole type.
+    if lengths && clang_getPointeeType(clang_getCanonicalType(element)).kind != .FunctionProto {
+        append_native_c_type(builder, element, policy);
+
+        for lengths {
+            if it < 0 append(builder, "[]");
+            else print_to_builder(builder, "[%]", it);
+        }
+
+        return;
+    }
+
     spelling := clang_getFullyQualifiedName(type, policy, 0);
 
     defer clang_disposeString(spelling);

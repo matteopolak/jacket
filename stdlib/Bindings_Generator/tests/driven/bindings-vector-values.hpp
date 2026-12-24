@@ -42,6 +42,11 @@ template <typename T> struct Span {
 int total(Span<const int> values);
 Span<int> head(Span<int> all, int count);
 int longest(const Span<const char *const> &names);
+struct Pair {
+    int left, right;
+};
+// Array parameters of a type the namespace holds.
+inline int across(const Pair pairs[2], const Pair grid[2][3]) { return pairs[1].left + grid[1][2].right; }
 }
 
 // A function template is no function, and neither is one of its specializations.
