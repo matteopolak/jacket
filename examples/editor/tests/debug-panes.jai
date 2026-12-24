@@ -392,6 +392,7 @@
         set_breakpoint_lines(*ed, source, int.[3]);
         set_breakpoint_lines(*ed, other, int.[1, 2]);
         set_condition(*ed, other, 2, "n == 3");
+        Dap.add_watch(*ed.debugger.client, "total + 1");
 
         // A change that is not saved is not in the file the lines are kept for.
         doc := active_document(*ed);
@@ -422,6 +423,7 @@
         expect_equal(breakpoint_lines(*next, source)[0], 3);
         expect_equal(breakpoint_lines(*next, other).count, 2);
         expect_equal(breakpoints_of(*next, other)[1].condition, "n == 3");
+        expect_equal(next.debugger.client.watches[0].expression, "total + 1");
         expect(contains(saved, "lib.jai") && !contains(saved, tprint("%/lib.jai", root)));
     } @test
 
@@ -440,7 +442,7 @@
         key(*session, .F9, .{ shift = true });
         send_text(*session.ui, "x > 0");
         key(*session, .ENTER);
-        expect(!peek(session.ed.condition_open));
+        expect(!peek(session.ed.debug_prompt_open));
         expect_equal(breakpoints(*session).count, 1);
 
         move_caret(view(doc), 0);
@@ -460,6 +462,38 @@
         expect(contains(log, "{\"line\":5,\"condition\":\"x > 0\"}"));
         stop_debugging(*session.ed);
         require(until(t, *session, idle));
+    } @test
+
+    a_watch_shows_its_value_at_each_stop_until_it_is_removed :: (t: *Test) {
+        session: Session;
+
+        open_session(t, *session, "normal");
+        defer close_session(*session);
+
+        ask_watch(*session.ed);
+        step(*session.ui);
+        send_text(*session.ui, "point.x * n");
+        key(*session, .ENTER);
+        expect(shows(*session, "point.x * n"));
+
+        ask_watch(*session.ed);
+        step(*session.ui);
+        send_text(*session.ui, "boom");
+        key(*session, .ENTER);
+
+        start_debugging(*session.ed);
+        require(until(t, *session, (session: *Session) -> bool {
+            return shows(session, "point.x * n = 21") && shows(session, "boom = boom is not a variable of this frame");
+        }));
+        expect(!contains(console(*session), "boom"));
+
+        click(*session.ui, find_label(*session.ui, "Remove this watch"));
+        step(*session.ui);
+        expect_equal(session.ed.debugger.client.watches.count, 1);
+        expect(!shows(*session, "point.x * n = 21"));
+        stop_debugging(*session.ed);
+        require(until(t, *session, idle));
+        expect(shows(*session, "boom"));
     } @test
 
     a_failed_build_is_read_in_the_console :: (t: *Test) {

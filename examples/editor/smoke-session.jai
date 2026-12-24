@@ -825,6 +825,8 @@ debugger_smoke :: (ui: *UI_State, ed: *Editor, root: string) {
     open_document(ed, tprint("%/main.jai", project));
     step(ui);
 
+    Dap.add_watch(*ed.debugger.client, "point.x + total");
+
     paused := stop_at_the_print(ui, ed);
     client := *ed.debugger.client;
     output := contents(*ed.debugger.output);
@@ -845,6 +847,9 @@ debugger_smoke :: (ui: *UI_State, ed: *Editor, root: string) {
     }
 
     check(named(client, "total") == "7", "a local has its value");
+    check(wait_for_debugger(ui, ed, (ed: *Editor) -> bool {
+        return ed.debugger.client.watches[0].value == "10";
+    }), "a watch is evaluated at the stop");
     check(named(client, "y") == "4", "a struct opens into its members");
 
     Dap.evaluate(client, "point.x * total");

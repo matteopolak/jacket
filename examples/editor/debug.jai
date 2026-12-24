@@ -7,6 +7,11 @@ File_Breakpoints :: struct {
     breakpoints: [..] Breakpoint;
 }
 
+Debug_Prompt :: enum {
+    CONDITION;
+    WATCH;
+}
+
 Breakpoint :: struct {
     line: int; // from 0
     condition: string; // one of `Debugger.conditions`, or empty to stop every time
@@ -25,7 +30,8 @@ Debugger :: struct {
     conditions: [..] string; // every condition written; a mark names one by its index from 1
     condition_path: string; // the breakpoint the condition prompt is for
     condition_line: int;
-    condition: Text_Edit; // the prompt's text
+    prompt_text: Text_Edit;
+    prompt: Debug_Prompt; // what the prompt asks for
     built: [..] Built_File;
     output: Text_Edit; // the program's output and the console
     input: Text_Edit; // the line typed into the console
@@ -67,7 +73,7 @@ free_debugger :: (ed: *Editor) {
 
     array_free(debugger.conditions);
     free(debugger.condition_path);
-    free(*debugger.condition);
+    free(*debugger.prompt_text);
     forget_built(debugger);
     array_free(debugger.built);
     array_free(debugger.rows);
@@ -226,16 +232,34 @@ edit_condition :: (ed: *Editor) {
 
     for breakpoints_of(ed, doc.path) if it.line == line condition = it.condition;
 
+    ed.debugger.prompt = .CONDITION;
     free(ed.debugger.condition_path);
     ed.debugger.condition_path = copy_string(doc.path);
     ed.debugger.condition_line = line;
-    set_contents(*ed.debugger.condition, condition);
-    set(ed.condition_open, true);
+    set_contents(*ed.debugger.prompt_text, condition);
+    set(ed.debug_prompt_open, true);
 }
 
-submit_condition :: (ed: *Editor) {
-    set(ed.condition_open, false);
-    set_condition(ed, ed.debugger.condition_path, ed.debugger.condition_line, contents(*ed.debugger.condition));
+// Ask for an expression to watch.
+ask_watch :: (ed: *Editor) {
+    ed.debugger.prompt = .WATCH;
+    set_contents(*ed.debugger.prompt_text, "");
+    show_debugger(ed);
+    set(ed.debug_prompt_open, true);
+}
+
+submit_debug_prompt :: (ed: *Editor) {
+    set(ed.debug_prompt_open, false);
+
+    text := contents(*ed.debugger.prompt_text);
+
+    if ed.debugger.prompt == {
+        case .CONDITION;
+            set_condition(ed, ed.debugger.condition_path, ed.debugger.condition_line, text);
+        case .WATCH;
+            Dap.add_watch(*ed.debugger.client, text);
+            refresh_debugger(ed);
+    }
 }
 
 // Breakpoints without conditions on `lines` of `path`, in place of those it had.
@@ -396,11 +420,21 @@ save_breakpoints :: (ed: *Editor) {
     }
 
     ed.config.breakpoints = entries;
+
+    free_json(*ed.config.watches);
+
+    watches: [..] string;
+
+    for ed.debugger.client.watches array_add(*watches, copy_string(it.expression));
+
+    ed.config.watches = watches;
 }
 
 // Take back the breakpoints the configuration kept for this folder.
 restore_saved_breakpoints :: (ed: *Editor) {
-    if !ed.config.breakpoints.count || absolute_path(ed.config.files_root) != absolute_path(ed.root) return;
+    if absolute_path(ed.config.files_root) != absolute_path(ed.root) return;
+
+    for ed.config.watches Dap.add_watch(*ed.debugger.client, it);
 
     for entry: ed.config.breakpoints {
         path := ifx is_absolute(entry.file) then entry.file else tprint("%/%", ed.root, entry.file);
@@ -831,10 +865,58 @@ build_debug_pane :: (ed: *Editor) {
             tree_view(stack_model(ed), .{ grow = 1, padding = 4 });
         }
 
+        for row(.{ padding_x = 8, align = .CENTER }) {
+            label("WATCH", .{ grow = 1, weight = .SEMIBOLD, size = small_size() });
+            button("", .{ variant = .SUBTLE, icon = .PLUS, tooltip = "Add a watch", on_click = handler(ed, ask_watch) });
+        }
+
+        for column() {
+            each(ed, watch_count, watch_row);
+        }
+
         for column(.{ grow = 2 }) {
             label("VARIABLES", .{ weight = .SEMIBOLD, size = small_size(), padding = 8 });
             tree_view(variables_model(ed), .{ grow = 1, padding = 4 });
         }
+    }
+}
+
+watch_count :: (ed: *Editor) -> int {
+    get(ed.debugger.rev);
+
+    return ed.debugger.client.watches.count;
+}
+
+Watch_Row :: struct {
+    ed: *Editor;
+    index: int;
+}
+
+watch_row :: (ed: *Editor, item: *Each_Item) {
+    watch := scoped_new(Watch_Row);
+    watch.ed = ed;
+    watch.index = cast(int) item.key;
+
+    for row(.{ padding_x = 8, gap = 4, align = .CENTER }) {
+        label(watch, (watch: *Watch_Row) -> string {
+            get(watch.ed.debugger.rev);
+
+            watches := watch.ed.debugger.client.watches;
+
+            if watch.index >= watches.count return "";
+
+            value := watches[watch.index].value;
+
+            if !value.count return watches[watch.index].expression;
+
+            return tprint("% = %", watches[watch.index].expression, value);
+        }, .{ grow = 1 });
+        close := button("", .{ variant = .SUBTLE, icon = .CLOSE, tooltip = "Remove this watch", on_click = handler(watch, (watch: *Watch_Row) {
+            Dap.remove_watch(*watch.ed.debugger.client, watch.index);
+            refresh_debugger(watch.ed);
+        }) });
+
+        set_label(close, "Remove this watch");
     }
 }
 

@@ -28,6 +28,7 @@ Config :: struct @json(default) {
     group_files: [] Group_Files; // the open documents of each group, reopened on start when `files_root` is the folder being opened
     files_root: string; // the folder `group_files` and `breakpoints` belong to
     breakpoints: [] Breakpoint_Lines;
+    watches: [] string; // the expressions the debugger evaluates at every stop
     last_root: string;
     ui_zoom: float = 1; // how big the interface is: 1 is the normal size, see `set_zoom`
 }

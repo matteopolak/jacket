@@ -55,6 +55,12 @@ Variable :: struct {
     children: [..] int;
 }
 
+// An expression that is evaluated in the selected frame at every stop.
+Watch :: struct {
+    expression: string;
+    value: string; // what it last gave, or why it could not be evaluated; empty before the first stop
+}
+
 Pending :: struct {
     seq: int;
     command: string;
@@ -81,6 +87,7 @@ Client :: struct {
     scopes: [..] int;
     opened: [..] string; // the paths of the open variables, opened again at the next stop
     first_scope_closed: bool; // the locals were closed by hand
+    watches: [..] Watch;
     stop_reason: string;
     exit_code: int;
     exited: bool;
@@ -227,6 +234,7 @@ select_frame :: (client: *Client, index: int) {
     clear_variables(client);
     client.revision += 1;
     request(client, "scopes", tprint("{\"frameId\":%}", client.frames[index].id));
+    for client.watches evaluate_watch(client, it_index);
 }
 
 // Open or close a variable, listing its members the first time.
@@ -250,6 +258,27 @@ toggle :: (client: *Client, node: int) {
     client.revision += 1;
 
     if variable.open && !variable.fetched request_members(client, node);
+}
+
+// Evaluate `expression` at every stop from now on. One that is already watched is not added again.
+add_watch :: (client: *Client, expression: string) {
+    if !expression.count return;
+
+    for client.watches if it.expression == expression return;
+
+    array_add(*client.watches, .{ copy_string(expression), "" });
+    client.revision += 1;
+
+    if client.phase == .STOPPED evaluate_watch(client, client.watches.count - 1);
+}
+
+remove_watch :: (client: *Client, index: int) {
+    if index < 0 || index >= client.watches.count return;
+
+    free(client.watches[index].expression);
+    free(client.watches[index].value);
+    array_ordered_remove_by_index(*client.watches, index);
+    client.revision += 1;
 }
 
 // Run a line of the debug console in the selected frame.
@@ -340,6 +369,9 @@ shutdown :: (client: *Client) {
     for client.opened free(it);
 
     array_free(client.opened);
+    while client.watches.count remove_watch(client, 0);
+
+    array_free(client.watches);
 
     // Counters go on, so that a reader sees the change.
     revision, epoch := client.revision, client.epoch;
@@ -364,6 +396,25 @@ clear_breakpoints :: (client: *Client) {
 }
 
 #scope_file
+
+evaluate_watch :: (client: *Client, index: int) {
+    if client.frame < 0 || client.frame >= client.frames.count return;
+
+    expression := client.watches[index].expression;
+    frame := client.frames[client.frame].id;
+
+    request(client, "evaluate", tprint("{\"expression\":%,\"context\":\"watch\",\"frameId\":%}", Rpc.quote(expression), frame), path = "watch", text = expression);
+}
+
+set_watch_value :: (client: *Client, expression: string, value: string) {
+    for *client.watches {
+        if it.expression != expression continue;
+
+        free(it.value);
+        it.value = ifx value.count then copy_string(value) else "";
+        client.revision += 1;
+    }
+}
 
 now_milliseconds :: () -> int {
     return to_milliseconds(current_time_monotonic());
@@ -440,6 +491,8 @@ stop_now :: (client: *Client, why: string) {
     array_reset(*client.pending);
     clear_frames(client);
     clear_threads(client);
+    for client.watches set_watch_value(client, it.expression, "");
+
     free(client.launch);
     free(client.stop_reason);
     free(client.ended);
@@ -753,6 +806,12 @@ response :: (client: *Client, message: *Json_Value) {
 
             list_members(client, pending.node, ok, Rpc.get(body, "variables"), reason(message));
         case "evaluate";
+            if pending.path == "watch" {
+                if !stale set_watch_value(client, pending.text, ifx ok then Rpc.text(Rpc.get(body, "result")) else first_line(reason(message)));
+
+                return;
+            }
+
             if !ok {
                 say(client, tprint("%\n", reason(message)));
                 return;

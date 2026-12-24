@@ -136,7 +136,7 @@ Editor :: struct {
     query_rev: *Signal(int); // the search text changed
     search_rev: *Signal(int); // the matches were found again
     quick_open_open: *Signal(bool);
-    condition_open: *Signal(bool); // the prompt for a breakpoint's condition
+    debug_prompt_open: *Signal(bool); // the prompt for a condition or a watch
     prompt_kind: *Signal(Dialog_Kind);
     question: *Signal(Question);
     asked_doc: u64;
@@ -211,7 +211,7 @@ init_state :: (ed: *Editor) {
     ed.query_rev = signal(0);
     ed.search_rev = signal(0);
     ed.quick_open_open = signal(false);
-    ed.condition_open = signal(false);
+    ed.debug_prompt_open = signal(false);
     ed.prompt_kind = signal(Dialog_Kind.OPEN);
     ed.question = signal(Question.NONE);
     ed.entry_error = signal("");

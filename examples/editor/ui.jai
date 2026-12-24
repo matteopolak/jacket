@@ -69,8 +69,8 @@ build :: (ed: *Editor) {
         }, quick_open_overlay);
 
         show(ed, (ed: *Editor) -> bool {
-            return get(ed.condition_open);
-        }, condition_overlay);
+            return get(ed.debug_prompt_open);
+        }, debug_prompt_overlay);
 
         show(ed, (ed: *Editor) -> bool {
             return get(ed.question) == .CLOSE_UNSAVED;
@@ -345,6 +345,7 @@ fill_debug_menu :: (data: *void, items: *[..] Menu_Entry) {
     array_add(items, menu_separator());
     array_add(items, .{ label = "Toggle Breakpoint", shortcut = "F9", on_select = handler(ed, toggle_breakpoint_at_caret) });
     array_add(items, .{ label = "Breakpoint Condition…", shortcut = "Shift+F9", on_select = handler(ed, edit_condition) });
+    array_add(items, .{ label = "Add Watch…", on_select = handler(ed, ask_watch) });
     array_add(items, .{ label = "Show Debugger", on_select = handler(ed, show_debugger) });
     array_add(items, .{ label = "Show Debug Console", on_select = handler(ed, (ed: *Editor) {
         show_panel(ed, "console");
@@ -460,6 +461,9 @@ EDITOR_COMMANDS :: Editor_Command.[
     } },
     .{ label = "Breakpoint Condition…", keys = "Shift+F9", run = (ed: *Editor) {
         edit_condition(ed);
+    } },
+    .{ label = "Add Watch…", run = (ed: *Editor) {
+        ask_watch(ed);
     } },
     .{ label = "Show Debugger", run = (ed: *Editor) {
         show_debugger(ed);
@@ -632,7 +636,7 @@ global_keys :: (data: *void, ui: *UI_State, event: Input_Event) -> bool {
     if event.key == .ESCAPE {
         set(ed.search_open, false);
         set(ed.quick_open_open, false);
-        set(ed.condition_open, false);
+        set(ed.debug_prompt_open, false);
         set(ed.question, Question.NONE);
         clear_language_popup(ed);
     }
@@ -681,19 +685,23 @@ submit_prompt :: (ed: *Editor) {
 }
 
 // The condition of the breakpoint that `edit_condition` named.
-condition_overlay :: (ed: *Editor) {
+debug_prompt_overlay :: (ed: *Editor) {
     t := theme();
 
     for row(.{ padding_x = 10, padding_y = 6, gap = 8, align = .CENTER, background = t.surface_raised }) {
         icon(.CHEVRON_RIGHT, .{ size = t.icon_size, muted = true });
-        label("Stop only when", .{ muted = true });
+        label(ed, (ed: *Editor) -> string {
+            get(ed.debug_prompt_open);
 
-        field := text_field(*ed.debugger.condition, .{ placeholder = "an expression, such as i == 3; empty to stop every time", grow = 1, on_submit = handler(ed, submit_condition) });
+            return ifx ed.debugger.prompt == .WATCH then "Watch" else "Stop only when";
+        }, .{ muted = true });
+
+        field := text_field(*ed.debugger.prompt_text, .{ placeholder = "an expression, such as i == 3", grow = 1, on_submit = handler(ed, submit_debug_prompt) });
 
         focus_node(context.ui, field);
 
         button("", .{ variant = .SUBTLE, icon = .CLOSE, tooltip = "Cancel (Escape)", on_click = handler(ed, (ed: *Editor) {
-            set(ed.condition_open, false);
+            set(ed.debug_prompt_open, false);
         }) });
     }
 }

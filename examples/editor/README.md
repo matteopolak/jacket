@@ -55,6 +55,9 @@ debugger's messages; type an expression in its input line to evaluate it in the 
 A breakpoint with a condition stops only when the expression is true, and has its own colour. lldb
 evaluates the expression in the frame that reaches the line. An empty condition stops every time.
 
+To watch an expression, press the + beside WATCH or run "Add Watch…". It is evaluated in the selected
+frame at every stop, and saved in the configuration with the breakpoints.
+
 You can edit while the program is paused. Breakpoints and the highlighted line move with the text,
 and the program keeps running the code it was built from until you restart it. Breakpoints are saved
 in the configuration with the open files and come back on the next start of the same folder.
