@@ -795,8 +795,12 @@ parameter_cast :: (T: Type) -> string {
         case .FLOAT; return ifx info.runtime_size == 4 then "float4" else "float8";
 
         case .INTEGER;
-            if info.runtime_size == 8 return "int8";
-            if info.runtime_size == 4 return "int4";
+            // The sizes `scalar_oid` sends: an unsigned type goes to the next wider signed one.
+            size := info.runtime_size;
+            if !(cast(*Type_Info_Integer) info).signed size *= 2;
+
+            if size >= 8 return "int8";
+            if size == 4 return "int4";
 
             return "int2";
 

@@ -96,6 +96,15 @@ test_select :: (db: *Pg.Connection) {
     check(error.kind == .NONE && users.result.row_count == 1, tprint("a division by 2.0: % rows, %", users.result.row_count, Pg.error_text(error)));
     Pg.free(*users);
 
+    // Unsigned parameters keep their large values.
+    large: u32 = 4_000_000_000;
+    half: u16 = 40_000;
+    larges := u32.[1, 4_000_000_000];
+
+    users, error = Pg.select(db, User, where = #code it.id < large && it.score < half && Pg.in(it.id, larges));
+    check(error.kind == .NONE && users.result.row_count == 1, tprint("unsigned parameters: % rows, %", users.result.row_count, Pg.error_text(error)));
+    Pg.free(*users);
+
     // A json field, by its document key.
     users, error = Pg.select(db, User, where = #code it.settings.theme == "dark" && it.settings.font_size > 10);
     all = Pg.fetch_all(*users);

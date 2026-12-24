@@ -105,6 +105,13 @@ test_fragments :: () {
 // the server infers, so it compares with a citext column by citext's rules.
 test_parameter_types :: () {
     expect_sql(where_sql(#code it.id == n, .[s64]), "(\"id\" = % ::int8 )");
+    // An unsigned number goes to the next wider signed type, which holds all of its values. (A u64
+    // stays an int8, which keeps an index on such a column in use; above S64_MAX it is refused.)
+    expect_sql(where_sql(#code it.id == n, .[u8]), "(\"id\" = % ::int2 )");
+    expect_sql(where_sql(#code it.id == n, .[u16]), "(\"id\" = % ::int4 )");
+    expect_sql(where_sql(#code it.id == n, .[u32]), "(\"id\" = % ::int8 )");
+    expect_sql(where_sql(#code it.id == n, .[u64]), "(\"id\" = % ::int8 )");
+    expect_sql(where_sql(#code Pg.in(it.id, ids), .[[] u16]), "(\"id\" = any(% ::int4[] ))");
     expect_sql(where_sql(#code it.email == name, .[string]), "(\"email\" = % )");
     expect_sql(where_sql(#code it.email == name, .[Nullable(string)]), "(\"email\" = % )");
     expect_sql(where_sql(#code Pg.in(it.email, names), .[[] string]), "(\"email\" = any(% ))");

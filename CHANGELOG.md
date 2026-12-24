@@ -477,6 +477,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - Postgres: `Pg.each` sorts correctly by a column that the loop only tests for null.
 - Postgres: `%%` inside a quoted string in `Pg.sql` is one percent sign.
 - Postgres string parameters compare with `citext`, `inet` and other columns by the type of the column.
+- Large `u16` and `u32` Postgres parameters no longer fail.
 
 #### Bindings
 
