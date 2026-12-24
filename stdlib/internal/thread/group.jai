@@ -290,7 +290,11 @@ group_worker :: (thread: *Thread) -> s64 {
     if group.worker_start group.worker_start(group, thread, worker.worker_index);
 
     while true {
+        // Read before looking for work: whatever was queued before `shutdown` set the flag is then found.
+        _, exiting := compare_and_swap(*group.should_exit, false, false);
+
         entry := take_work(*worker.available);
+
         if !entry for index: worker.work_steal_indices {
             entry = take_work(*group.worker_info[index].available);
             if entry break;
@@ -314,7 +318,6 @@ group_worker :: (thread: *Thread) -> s64 {
             continue;
         }
 
-        _, exiting := compare_and_swap(*group.should_exit, false, false);
         if exiting break;
 
         status := wait_for(*worker.available.semaphore, -1);
