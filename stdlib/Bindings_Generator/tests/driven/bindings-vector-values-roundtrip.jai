@@ -27,6 +27,20 @@ main :: () {
     offset(*a, b);
     assert(a.f[0] == 11, "a reference is still a pointer");
 
+    storage := s32.[1, 2, 3];
+    values := storage.data;
+    all: seq.Span(s32);
+    all.data = values;
+    all.size = 3;
+    some := seq.head(all, 2);
+
+    assert(some.size == 2 && some.data == values, "a template instance comes back by value");
+
+    readonly: seq.Span(s32);
+    readonly.data = values;
+    readonly.size = 3;
+    assert(seq.total(readonly) == 6, "and goes in by value");
+
     listener: Listener;
 
     Listener.Constructor(*listener);

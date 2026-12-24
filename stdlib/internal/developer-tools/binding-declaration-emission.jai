@@ -887,6 +887,9 @@ binding_value_type_supported :: (type: *CType) -> bool {
         }
 
         if !type.type_of_struct return true;
+        // An instance of a template is laid out by its fields; the template it is made from has no size, and neither does
+        // an instance C++ has not needed yet.
+        if type.template_instantiation_params.count > 0 return true;
         if type.size == cast(s64) CXTypeLayoutError.Incomplete || type.alignment == cast(s64) CXTypeLayoutError.Incomplete return false;
 
         canonical := type.type_of_struct.type;

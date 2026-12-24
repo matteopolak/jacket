@@ -133,7 +133,18 @@ print_namespace :: (builder: *String_Builder, ns: *Namespace) {
                 continue;
             }
 
-            print_declaration_to_builder(*fragment, declaration, cast(*Declaration) ns);
+            member: String_Builder;
+
+            defer free_buffers(*member);
+            print_declaration_to_builder(*member, declaration, cast(*Declaration) ns);
+
+            // A function or variable that cannot be written is left out, as at file scope.
+            if member.failed && (declaration.kind == .FUNCTION || declaration.kind == .DECLARATION) {
+                log("Bindings_Generator: warning: skipped the % `%` of `%`, which cannot be written\n", declaration.kind, declaration.name, ns.name);
+                continue;
+            }
+
+            commit_type_fragment(*fragment, *member, !member.failed);
 
             if fragment.failed {
                 valid = false;

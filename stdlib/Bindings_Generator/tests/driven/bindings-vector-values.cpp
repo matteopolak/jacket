@@ -14,3 +14,11 @@ float volume(Box box) {
     return (box.high.f[0] - box.low.f[0]) * (box.high.f[1] - box.low.f[1]) * (box.high.f[2] - box.low.f[2]);
 }
 void offset(Vec &value, Vec by) { value = value.plus(by); }
+
+int seq::total(Span<const int> values) {
+    int sum = 0;
+    for (unsigned long long i = 0; i < values.size; i++) sum += values.data[i];
+    return sum;
+}
+seq::Span<int> seq::head(Span<int> all, int count) { return Span<int>{all.data, (unsigned long long) count}; }
+int seq::longest(const Span<const char *const> &names) { return (int) names.size; }

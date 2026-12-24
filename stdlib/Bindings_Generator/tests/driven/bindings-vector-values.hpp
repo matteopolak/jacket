@@ -34,6 +34,16 @@ Box box_around(Vec center, float half);
 float volume(Box box);
 void offset(Vec &value, Vec by);
 
+namespace seq {
+template <typename T> struct Span {
+    T *data;
+    unsigned long long size;
+};
+int total(Span<const int> values);
+Span<int> head(Span<int> all, int count);
+int longest(const Span<const char *const> &names);
+}
+
 struct Listener {
     Listener() {}
     virtual ~Listener() = default;

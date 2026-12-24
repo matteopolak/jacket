@@ -3,7 +3,8 @@
 // A vector is written as an array with C's alignment, which lays it out as C does but is not passed in the registers C
 // passes a vector in. A C++ function that takes or returns one, or a record holding one, is therefore called through a
 // wrapper in the unit of `generate_inline_definitions`, which takes pointers. The same wrapper stands in for a virtual
-// method whose table slot cannot be typed.
+// method whose table slot cannot be typed, and takes a template instance by value: an instance C++ has not needed yet
+// has no layout for the compiler to classify.
 #scope_module
 #import "Basic";
 
@@ -72,13 +73,29 @@ gm_signature_holds_vector :: (type: *Function_Type) -> bool {
     return false;
 }
 
-// Whether `function` can only be called through a wrapper that takes pointers.
+// Whether a value of `type` is an instance of a template, whose way through registers is the compiler's to say.
+gm_holds_instance :: (type: *CType) -> bool {
+    while type && type.type_of_typedef type = type.type_of_typedef.type;
+
+    return type != null && !type.pointer_to && type.template_instantiation_params.count > 0;
+}
+
+gm_signature_holds_instance :: (type: *Function_Type) -> bool {
+    if gm_holds_instance(type.return_type) return true;
+    for argument: type.arguments if argument && gm_holds_instance(argument.type) return true;
+
+    return false;
+}
+
+// Whether `function` can only, or best, be called through a wrapper that takes pointers.
 gm_needs_value_wrapper :: (function: *Function) -> bool {
     if !function || !function.type || !function.type.type_of_function return false;
 
     type := function.type.type_of_function;
     if type.flags & (.OBJC_METHOD | .OBJC_CLASS_METHOD | .DESTRUCTOR) return false;
     if gm_signature_holds_vector(type) return true;
+    // Without a wrapper an instance is passed as the plain record its fields make, which is right for a trivial one.
+    if gm_signature_holds_instance(type) && !gm_value_wrapper_refusal(function) return true;
 
     return (function.flags & .VIRTUAL) != 0 && gm_metadata_native_abi() && !gm_vtable_signature(type);
 }
