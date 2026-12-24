@@ -507,7 +507,7 @@ impl Interp {
 
             if !matches!(
                 trap.kind,
-                Some(TrapKind::CompileDependency(_) | TrapKind::Specialize)
+                Some(TrapKind::CompileDependency(_) | TrapKind::Specialize | TrapKind::TypeTable)
             ) {
                 return trap;
             }

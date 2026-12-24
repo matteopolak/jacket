@@ -173,6 +173,8 @@ mod target_runs;
 
 #[path = "terminal_output.rs"]
 mod terminal_output;
+#[path = "type_table.rs"]
+mod type_table;
 #[path = "unit_records.rs"]
 mod unit_records;
 #[path = "unwritten_output.rs"]

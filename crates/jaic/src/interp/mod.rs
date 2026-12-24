@@ -417,6 +417,8 @@ pub struct Interp {
     /// The table `get_type_table()` gives compile-time code: address and count of descriptor
     /// pointers, kept in program memory (earlier ones stay for runs still using them).
     pub ct_type_table: (u64, u64),
+    /// The compiler has just made `ct_type_table` for the call that waits for it, which runs again.
+    type_table_made: bool,
     /// `compiler_set_type_info_flags` calls (type descriptor global, flags) not applied yet.
     pub pending_type_flags: Vec<(GlobalId, u32)>,
     /// This interpreter belongs to a host twin. A `Compiler`-module operation that reads or
@@ -738,6 +740,7 @@ impl Interp {
             run_arguments: Vec::new(),
             run_command_line: None,
             ct_type_table: (0, 0),
+            type_table_made: false,
             pending_type_flags: Vec::new(),
             in_host_twin: false,
             twin_declined: false,
@@ -865,6 +868,7 @@ impl Interp {
         }
 
         self.ct_type_table = (0, 0);
+        self.type_table_made = false;
         self.stack = ValueStack::default();
         self.sp = 0;
         #[cfg(all(

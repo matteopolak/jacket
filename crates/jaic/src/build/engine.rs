@@ -415,15 +415,15 @@ pub(super) fn code_nodes(
 }
 
 /// `get_type_table`: (address, count) of the descriptors of every type of workspace `id`'s
-/// program so far. The running workspace's table was made when its compile-time run began;
+/// program so far. The running workspace's compiler makes its table while the call waits;
 /// another workspace's compiler is between steps, so it makes one now.
 pub(super) fn type_table(
     shared: &SharedWorkspaces,
-    interp: &Interp,
+    interp: &mut Interp,
     id: i64,
 ) -> Result<(u64, u64), Trap> {
     if id < 0 || id == shared.borrow().current_id() {
-        return Ok(interp.ct_type_table);
+        return interp.current_type_table();
     }
 
     let taken = shared.borrow_mut().workspace(id)?.compiler.take();

@@ -351,7 +351,6 @@ impl Compiler {
         self.out.program.funcs[id.0 as usize] = Some(func);
         // The entry thunk is ready. Callee bodies are compiled when execution
         // actually requests them; taking a procedure value does not need a body.
-        let nested = self.pr.lowering_depth > 0;
         let mut deferred = None;
         let ctx = self.compile_time_context(span)?;
 
@@ -360,10 +359,6 @@ impl Compiler {
         // item once more, re-entrantly and for each thunk below it: exponential in their depth.
         if self.ty.context_type.is_some() {
             self.enable_stack_traces(span);
-        }
-
-        if !nested && self.reaches_type_table(id) {
-            self.refresh_type_table();
         }
 
         self.ct.interp.compile_time = true;
