@@ -92,6 +92,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 
 - `examples/mirror` synchronises two folders, locally or over TCP, with a watch mode.
 - `examples/inventory` is a gRPC service and client with all four call kinds.
+- A software renderer example that draws glTF models into PNG files.
 - A chess example: a computer opponent on threads, move generation and tests.
 - The Jacket editor has docked panes, tabs, nested splits, a file tree, a command palette, a terminal and colour themes.
 - The Jacket editor shows completions, hover text and diagnostics from the language server, and renames symbols with F2.

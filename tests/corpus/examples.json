@@ -447,6 +447,15 @@
       "stdout_contains": []
     },
     {
+      "id": "gltf-render",
+      "directory": "examples/gltf-render",
+      "main": "main.jai",
+      "title": "glTF renderer",
+      "summary": "Draws a glTF model into a PNG on the processor, with a depth buffer and perspective-correct textures (native only: reads and writes files).",
+      "mode": "check",
+      "stdout_contains": []
+    },
+    {
       "id": "mirror",
       "directory": "examples/mirror",
       "main": "main.jai",
