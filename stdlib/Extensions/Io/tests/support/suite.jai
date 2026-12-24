@@ -2,6 +2,7 @@
 // fiber inside `io_run`, on whichever backend that scheduler has, so `backends.jai` can run all of
 // them once per backend. Nothing here may depend on the machine's network beyond loopback.
 #import "Basic";
+#load "udp.jai";
 Io :: #import "Extensions/Io";
 Atomics :: #import "Atomics";
 Files :: #import "Extensions/File";
@@ -2378,6 +2379,7 @@ run_all :: () {
     last_backend = Io.backend_name();
 
     run_tcp();
+    run_udp();
     run_timeouts();
     run_files();
     test_threads_share_a_port();

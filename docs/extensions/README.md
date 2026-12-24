@@ -59,7 +59,7 @@
 | `Text_Buffer` | piece-table text buffer with lines, undo and redo, grapheme and word movement | [text-buffer](text-buffer.md) |
 | `UI` | native windows with our own WebGPU rendering, text from `Font`, layout and a retained widget tree built once and updated by signals, with `for` containers; headless for tests | [ui](ui.md), [reactive](ui-reactive.md), [editor example](../../examples/editor/README.md) |
 | `Desktop` | native menus, file dialogs and IME composition for `Window_Creation` windows on macOS and Windows; `@experimental` | [desktop](desktop.md) |
-| `Io` | fibers, channels, TCP, files, deadlines over a completion engine | [io-engine](io-engine.md) |
+| `Io` | fibers, channels, TCP, UDP, files, deadlines over a completion engine | [io-engine](io-engine.md) |
 | `Io_Uring` | Linux io_uring bindings and a `Ring` helper | [io-uring](io-uring.md) |
 | `Tls` | TLS 1.2/1.3 on vendored mbedTLS over any `Io.Reader`/`Io.Writer` | [tls](tls.md) |
 | `Service` | compile-time services: long-lived worker programs `#run` code asks (pending answers in the editor) | [service](service.md) |

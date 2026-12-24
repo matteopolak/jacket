@@ -101,7 +101,7 @@ Accept_Wait :: struct {
         probe: Uring.Probe;
         probed := Uring.probe_ops(ring, *probe);
 
-        needed := Uring.io_uring_op.[.ACCEPT, .CONNECT, .RECV, .SEND, .READ, .WRITE, .CLOSE, .ASYNC_CANCEL, .POLL_ADD, .SENDMSG_ZC];
+        needed := Uring.io_uring_op.[.ACCEPT, .CONNECT, .RECV, .SEND, .READ, .WRITE, .CLOSE, .ASYNC_CANCEL, .POLL_ADD, .SENDMSG, .RECVMSG, .SENDMSG_ZC];
         usable := probed == 0 && (ring.features & Uring.IORING_FEAT_EXT_ARG) != 0;
 
         for needed {
@@ -205,6 +205,12 @@ Accept_Wait :: struct {
                 // One shot; the result is the events that fired, which `wait_readable` ignores.
                 Uring.prep_rw(sqe, .POLL_ADD, fd, null, 0, 0);
                 sqe.poll32_events = POLLIN;
+
+            case .SEND_TO;
+                Uring.prep_rw(sqe, .SENDMSG, fd, *(cast(*Datagram) op.buffer).message, 1, 0);
+
+            case .RECV_FROM;
+                Uring.prep_rw(sqe, .RECVMSG, fd, *(cast(*Datagram) op.buffer).message, 1, 0);
         }
 
         sqe.user_data = cast(u64) cast(*void) op;

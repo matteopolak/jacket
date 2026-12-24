@@ -49,6 +49,9 @@ Op_Kind :: enum u8 {
     // Completes (with 0) when a `RECV` would not wait: bytes, the end of the stream or an error
     // are there. Takes no buffer and consumes nothing. Sockets only.
     WAIT_READABLE;
+    // One datagram; `buffer` points at its [Datagram] (udp_engine.jai).
+    SEND_TO;
+    RECV_FROM;
 }
 
 // Where an [Op] is: on the free list, submitted, or finished.

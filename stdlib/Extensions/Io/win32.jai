@@ -36,6 +36,8 @@
     SIO_GET_EXTENSION_FUNCTION_POINTER :: 0xC800_0006;
     SO_UPDATE_ACCEPT_CONTEXT :: 0x700B;
     SO_UPDATE_CONNECT_CONTEXT :: 0x7010;
+    SIO_UDP_CONNRESET :: 0x9800_000C;
+    SIO_UDP_NETRESET :: 0x9800_000F;
 
     // Completion keys of the packets that belong to no operation.
     KEY_OPERATION :: 0;
@@ -130,8 +132,14 @@
 
     // A socket that completion packets will be reported for: overlapped, not inherited, and tied
     // to the running scheduler's port.
-    sys_socket :: (family: s32, nonblocking: bool) -> s64 {
-        socket := Winsock.WSASocketW(family, .STREAM, .TCP, null, 0, Winsock.WSA_FLAG_OVERLAPPED | Winsock.WSA_FLAG_NO_HANDLE_INHERIT);
+    sys_socket :: (family: s32, nonblocking: bool, datagram := false) -> s64 {
+        FLAGS :: Winsock.WSA_FLAG_OVERLAPPED | Winsock.WSA_FLAG_NO_HANDLE_INHERIT;
+
+        socket: SOCKET;
+
+        if datagram socket = Winsock.WSASocketW(family, .DGRAM, .UDP, null, 0, FLAGS);
+        else socket = Winsock.WSASocketW(family, .STREAM, .TCP, null, 0, FLAGS);
+
         if socket == Winsock.INVALID_SOCKET return -wsa_error();
 
         port := current_scheduler().engine.iocp.port;

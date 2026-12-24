@@ -32,6 +32,8 @@ Io_Error :: enum u8 {
     UNSUPPORTED;
     // The name could not be resolved.
     RESOLVE_FAILED;
+    // A UDP datagram was larger than the buffer; its first bytes are there.
+    TRUNCATED;
     // Anything else; see `platform_code()`.
     OTHER;
 }

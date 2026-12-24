@@ -28,6 +28,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 
 #### Standard library
 
+- `Extensions/Io` does UDP: `udp_bind`, `udp_connect`, `send_to`, `receive_from`; receives report `.TRUNCATED`.
 - `Extensions/Storage` saves a program's settings and save games, natively and in web pages. (#117, @max3a3)
 - `Extensions/Http`'s client runs in web pages through `fetch`, with the same calls; a server must allow the page.
 - `Extensions/Http` reads and sets cookies with safe defaults, and `Client.cookie_jar` keeps them between requests.

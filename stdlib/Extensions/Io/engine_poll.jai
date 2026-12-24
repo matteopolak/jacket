@@ -113,7 +113,7 @@ EPOLLOUT :: 0x4;
 
 // Whether `op` waits for the descriptor to become writable.
 poll_wants_write :: (op: *Op) -> bool {
-    return op.kind == .SEND || op.kind == .WRITE || op.kind == .CONNECT;
+    return op.kind == .SEND || op.kind == .SEND_TO || op.kind == .WRITE || op.kind == .CONNECT;
 }
 
 // `poll_attempt` plus what epoll remembers about the result (see the header).
@@ -184,6 +184,14 @@ poll_attempt :: (op: *Op, ready := false) -> bool {
         case .SEND;
             op.wants_write = true;
             result = sys_send(fd, op.buffer, op.length);
+
+        case .SEND_TO;
+            op.wants_write = true;
+            result = sys_send_datagram(fd, cast(*Datagram) op.buffer);
+
+        case .RECV_FROM;
+            op.wants_write = false;
+            result = sys_receive_datagram(fd, cast(*Datagram) op.buffer);
 
         case .READ;
             op.wants_write = false;

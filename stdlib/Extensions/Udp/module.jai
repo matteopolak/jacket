@@ -1,6 +1,6 @@
 // Non-blocking UDP datagram sockets over IPv4, a thin layer on `Socket` for games and discovery protocols.
-// `Extensions/Io` has no UDP, so this module is the supported way to send and receive datagrams. Calls never block:
-// poll `udp_receive` once per frame (or from a fiber that yields between polls).
+// Calls never block: poll `udp_receive` once per frame. A program on `Extensions/Io` fibers uses its `udp_bind` instead,
+// where a receive waits without polling.
 //
 // ```jai
 // #import "Extensions/Udp";

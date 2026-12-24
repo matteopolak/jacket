@@ -117,7 +117,7 @@ New here? [Install Jacket](#installing), then read [the book](book/README.md).
 
 ### Networking and services
 
-- [`Io`](extensions/io-engine.md): fibers, channels, TCP, files and deadlines over one completion engine, and [`Io_Uring`](extensions/io-uring.md) on Linux.
+- [`Io`](extensions/io-engine.md): fibers, channels, TCP, UDP, files and deadlines over one completion engine, and [`Io_Uring`](extensions/io-uring.md) on Linux.
 - [`Tls`](extensions/tls.md): TLS 1.2 and 1.3.
 - [`Http`](extensions/http-codec.md): an HTTP/1 codec, [server](extensions/http-server.md), [client](extensions/http-client.md) and [HTTP/2](extensions/http2.md).
 - [`WebSocket`](extensions/websocket.md) and [`Grpc`](extensions/grpc.md).

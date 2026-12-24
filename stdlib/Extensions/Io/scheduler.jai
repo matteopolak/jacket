@@ -55,6 +55,7 @@ error_text :: (error: Io_Error) -> string {
         case .IS_A_DIRECTORY; return "is a directory";
         case .UNSUPPORTED; return "not supported on this system";
         case .RESOLVE_FAILED; return "the name could not be resolved";
+        case .TRUNCATED; return "the datagram was larger than the buffer";
         case .OTHER; return "an operating system error";
     }
 

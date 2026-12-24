@@ -143,6 +143,7 @@ E_UNSUPPORTED :: 0x7fff_0001;
 AF_INET :: 2;
 AF_UNIX :: 1;
 SOCK_STREAM :: 1;
+SOCK_DGRAM :: 2;
 IPPROTO_TCP :: 6;
 TCP_NODELAY :: 1;
 F_GETFL :: 3;
@@ -285,8 +286,8 @@ MAX_TRANSFER :: 0x4000_0000;
         return 0;
     }
 
-    sys_socket :: (family: s32, nonblocking: bool) -> s64 {
-        fd := c_socket(family, SOCK_STREAM, 0);
+    sys_socket :: (family: s32, nonblocking: bool, datagram := false) -> s64 {
+        fd := c_socket(family, cast(s32) ifx datagram then SOCK_DGRAM else SOCK_STREAM, 0);
         if fd < 0 return -cast(s64) errno_now();
 
         result := prepare_socket(fd, nonblocking);

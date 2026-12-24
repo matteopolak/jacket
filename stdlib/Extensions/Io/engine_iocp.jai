@@ -176,6 +176,10 @@ Iocp_State :: struct {
 
                 return iocp_started(op, result == 0, wsa_error());
 
+            case .SEND_TO; #through;
+            case .RECV_FROM;
+                return iocp_datagram(op);
+
             case .READ; #through;
             case .WRITE;
                 if state.ring != 0 && op.handle.kind == .FILE return ring_submit(scheduler, engine, op);
@@ -362,6 +366,10 @@ Iocp_State :: struct {
                 // A failed connection is readable too: the receive that follows reports why.
                 result = ifx error == E_CANCELED then -error else 0;
 
+            case .RECV_FROM;
+                result = iocp_datagram_result(op, error, bytes);
+
+            case .SEND_TO; #through;
             case .RECV; #through;
             case .SEND; #through;
             case .READ; #through;

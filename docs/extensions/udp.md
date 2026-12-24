@@ -1,6 +1,6 @@
 # UDP
 
-`Extensions/Udp` is non-blocking IPv4 UDP datagram sockets, a thin layer over `Socket` that never blocks so a game can poll it once a frame. [Io](io-engine.md) has no UDP.
+`Extensions/Udp` is non-blocking IPv4 UDP datagram sockets, a thin layer over `Socket` that never blocks so a game can poll it once a frame. A program on fibers uses [Io's UDP](io-engine.md#udp), where a receive waits without polling.
 
 ```jai
 #import "Basic";

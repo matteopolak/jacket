@@ -1,6 +1,6 @@
 # Io
 
-`Extensions/Io` runs cooperative fibers on a per-thread scheduler and gives them IO that reads like blocking calls on top of a completion engine: TCP, Unix sockets, files, name lookups, deadlines and cancellation, with `Channel(T)`, `Wait_Group`, `Fiber_Mutex`, `Condition` and `with_grace` for the fibers, and a common `Reader` and `Writer` over files, TCP and pipes. The engine is io_uring or epoll on Linux, kqueue on macOS and completion ports on Windows, with IoRing for files where it exists. The module uses fiber intrinsics and is a compile error on wasm, and the rules it shares with TLS, HTTP and Json are in the [README](README.md#conventions-of-io-tls-http-and-json).
+`Extensions/Io` runs cooperative fibers on a per-thread scheduler and gives them IO that reads like blocking calls on top of a completion engine: TCP, UDP, Unix sockets, files, name lookups, deadlines and cancellation, with `Channel(T)`, `Wait_Group`, `Fiber_Mutex`, `Condition` and `with_grace` for the fibers, and a common `Reader` and `Writer` over files, TCP and pipes. The engine is io_uring or epoll on Linux, kqueue on macOS and completion ports on Windows, with IoRing for files where it exists. The module uses fiber intrinsics and is a compile error on wasm, and the rules it shares with TLS, HTTP and Json are in the [README](README.md#conventions-of-io-tls-http-and-json).
 
 ```jai
 #import "Basic";
@@ -94,13 +94,50 @@ hello
 
 `with_deadline` limits every IO call and `sleep` in its block, the earlier one winning when they nest, and an expired deadline fails a call before it starts. The body is a `#code` argument, so assign to variables declared before it and don't `return` inside. Blocking channel, wait group, mutex and `Condition` operations return `.TIMED_OUT` when their budget expires, though one that's ready completes without waiting. `cancel(fiber)` ends the fiber's current IO with `.CANCELED` and fails later IO the same way, `with_grace(ms, #code {...})` runs cleanup after a deadline or cancel with its own limit, a cancel arriving meanwhile applying when the outermost grace ends, and a `notify_one` or `notify_all` with no waiter is lost, so loop on your own state. `lock` returns without taking the mutex on `.CANCELED` or `.TIMED_OUT`, so check its result before `unlock`; jailint warns when you ignore it. A budget too large for the scheduler's nanosecond clock saturates rather than wrapping.
 
+## UDP
+
+`udp_bind("127.0.0.1:0")` opens a socket for any peer, with `send_to` and `receive_from`. `udp_connect("host:port")` opens one for a single peer, with `send` and `receive`. `close` and `local_address` work as on TCP, and so do `with_deadline` and `cancel`.
+
+```jai
+#import "Basic";
+Io :: #import "Extensions/Io";
+
+main :: () {
+    Io.io_run(() {
+        server, error := Io.udp_bind("127.0.0.1:0");
+        assert(error == .NONE);
+        defer Io.close(server);
+
+        address, _ := Io.local_address(server);
+        client, failure := Io.udp_connect(address);
+        assert(failure == .NONE);
+        defer Io.close(client);
+
+        Io.send(client, "ping");
+        buffer: [1500] u8;
+        count, from, _ := Io.receive_from(server, buffer);
+        Io.send_to(server, "pong", from);
+
+        print("got % then ", string.{ count, buffer.data });
+        count, _ = Io.receive(client, buffer);
+        print("%\n", string.{ count, buffer.data });
+    });
+}
+```
+
+```text
+got ping then pong
+```
+
+A datagram arrives whole or not at all, and it may be lost, repeated or reordered, so put a deadline on a wait for a reply. A receive of 0 bytes is an empty datagram. A datagram larger than the buffer gives `.TRUNCATED` with the first bytes and the sender, and the rest is lost. A connected socket hears only its peer and may return `.CONNECTION_REFUSED` when nobody listens there. A socket from `udp_bind` doesn't report that. `send_to` takes an address of the socket's family. Broadcast and multicast aren't supported.
+
 ## Sockets and files
 
 `connect_unix(path)` and `unix_listen(path, backlog, replace)` return the same `Tcp_Stream` and `Tcp_Listener`, the listen failing with `.ADDRESS_IN_USE` if the file exists unless `replace`, and closing never removes it; Windows doesn't support them. `resolve_all(host, port)` resolves with `getaddrinfo` on helper threads (up to 8), returning up to 16 addresses with IPv6 and IPv4 alternating (RFC 8305), lookups of one name sharing a job, and `resolve` gives one, IPv4 preferred. `connect("host:port")` and `connect(host, port)` try the first address at once and the next after 250 ms or when an attempt fails, the first connection winning and the others closed, and if all fail you get the last error. `with_deadline` and `cancel` end the whole call. io_uring and Windows do file IO in the kernel, while epoll and kqueue can't tell when a regular file would block, so reads and writes over 32 KiB go to a file thread pool and shorter ones run inline.
 
 ## Backends and tuning
 
-`JAI_IO_BACKEND=io_uring|epoll|kqueue|iocp|ioring` asks for a backend before `io_run`, an unknown name or one the system can't give stopping the program with the reason; unset, the best is chosen and `backend_reason()` says why it isn't io_uring (or ioring). `JAI_IO_FILE_THREADS` (4, at most 16, 0 for all inline) and `JAI_IO_FILE_INLINE` (32768 bytes) tune the file pool of epoll and kqueue, the module parameters `STACK_BYTES` (256 KiB), `POOL_LIMIT` (1024) and `TEMPORARY_BYTES` (2048) set fiber sizes, as in `#import "Extensions/Io"(STACK_BYTES = 64 * 1024)`, and `backend()`, `backend_name()`, `capabilities()` and `io_statistics()` report. UDP (see [Udp](udp.md)), provided buffers, zero-copy send and a DNS timeout aren't supported.
+`JAI_IO_BACKEND=io_uring|epoll|kqueue|iocp|ioring` asks for a backend before `io_run`, an unknown name or one the system can't give stopping the program with the reason; unset, the best is chosen and `backend_reason()` says why it isn't io_uring (or ioring). `JAI_IO_FILE_THREADS` (4, at most 16, 0 for all inline) and `JAI_IO_FILE_INLINE` (32768 bytes) tune the file pool of epoll and kqueue, the module parameters `STACK_BYTES` (256 KiB), `POOL_LIMIT` (1024) and `TEMPORARY_BYTES` (2048) set fiber sizes, as in `#import "Extensions/Io"(STACK_BYTES = 64 * 1024)`, and `backend()`, `backend_name()`, `capabilities()` and `io_statistics()` report. Provided buffers, zero-copy send and a DNS timeout aren't supported.
 
 ## The engine
 
