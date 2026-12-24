@@ -67,6 +67,8 @@ impl Compiler {
             Some(Some(body)) if !self.marks_enough(body.marks.as_ref()) => {
                 BodySlot::Missing(key, epoch)
             }
+            // What its runs gave holds only where no global had changed.
+            Some(Some(body)) if body.answers && self.compile_time_state_changed() => BodySlot::None,
             Some(Some(body)) => BodySlot::Kept(body),
             Some(None) => BodySlot::Refused,
             None => {

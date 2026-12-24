@@ -206,6 +206,7 @@ mod stmt;
 pub(crate) mod structs;
 mod suggestions;
 mod symbolic;
+mod temporary;
 mod trap_report;
 mod type_state;
 mod typeinfo;

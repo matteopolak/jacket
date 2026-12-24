@@ -4,8 +4,9 @@
 //! A run is answered from memory only when everything it could have depended on is in its key
 //! (the code of the thunk, the options, the library state) and everything it did was a
 //! computation: it made no output, read no clock, called no foreign procedure outside the pure
-//! list, used no compiler operation, wrote no global that outlives a run, and ran no code of
-//! the program being compiled. Any doubt is a refusal, and a refusal is remembered.
+//! list, used no compiler operation, left every global as it found it, and ran no code of the
+//! program being compiled. It is used only while no global has changed
+//! (`compile_time_state_changed`), as the run could read one. Any doubt is a refusal, and a refusal is remembered.
 use std::sync::Arc;
 
 use super::bodies::{Counts, InstArg, SymArg};
@@ -84,7 +85,8 @@ pub(in crate::sema) struct RunMark {
     events: u64,
     traps: u64,
     funcs: usize,
-    globals: usize,
+    /// Whether earlier code had changed a global.
+    changed: bool,
 }
 
 impl Compiler {
@@ -97,7 +99,48 @@ impl Compiler {
             || self.has_note_marks()
             || self.ed.type_probe
             || self.ed.refuse_untrusted(span)
-            || self.ct.interp.host.stop_requested())
+            || self.ct.interp.host.stop_requested()
+            // An answer is made where no global had changed, and holds only there.
+            || self.compile_time_state_changed())
+    }
+
+    /// Whether compile-time code has left a global (the context, a variable, an array literal)
+    /// holding something other than what it starts with: a run made now could read it. Once a
+    /// constant was made like that the answer stays yes, as it keeps its value when the global is
+    /// put back.
+    pub(in crate::sema) fn compile_time_state_changed(&mut self) -> bool {
+        // With no cache nothing is kept or answered, so there is nothing to look for.
+        if self.options.unit_cache.is_none() || self.ct.constant_from_changed {
+            return true;
+        }
+
+        // While a run goes on its globals change under the answer.
+        let running = self.ct.interp.run_effects.is_some();
+
+        if let Some((executions, changed)) = self.ct.state_changed
+            && !running
+            && executions == self.ct.executions
+        {
+            return changed;
+        }
+
+        let changed = self.ct.interp.state_changed(&self.out.program, None);
+
+        self.ct.state_changed = (!running).then_some((self.ct.executions, changed));
+        changed
+    }
+
+    /// Whether a constant made by a run starting now makes every kept answer doubtful. Inside
+    /// another run the context always differs (where the run is, the allocator it pushed), and
+    /// that alone does not count.
+    fn changed_for_a_constant(&mut self) -> bool {
+        let context = self
+            .ct
+            .context_global
+            .filter(|_| self.ct.interp.run_effects.is_some());
+
+        self.options.unit_cache.is_some()
+            && (context.is_none() || self.ct.interp.state_changed(&self.out.program, context))
     }
 
     /// Looks for the answer of the run of `f`, which gives values of types `tys`.
@@ -135,8 +178,14 @@ impl Compiler {
         }
     }
 
-    /// What the run counts from, with the globals made from `globals` on the run's own.
-    pub(in crate::sema) fn run_mark(&self, globals: usize) -> RunMark {
+    /// What the run counts from.
+    pub(in crate::sema) fn run_mark(&mut self) -> RunMark {
+        let changed = self.compile_time_state_changed();
+
+        if changed && self.changed_for_a_constant() {
+            self.ct.changed_runs += 1;
+        }
+
         let interp = &self.ct.interp;
 
         RunMark {
@@ -146,7 +195,7 @@ impl Compiler {
             events: interp.unit_events.noted_so_far(),
             traps: self.ct.traps,
             funcs: self.out.program.funcs.len(),
-            globals,
+            changed,
         }
     }
 
@@ -177,6 +226,8 @@ impl Compiler {
     /// need not repeat; any other run did something the logs do not hold. This is the single
     /// point a `#run` of a body is recorded at.
     pub(in crate::sema) fn effects_run_done(&mut self, mark: &RunMark) {
+        self.effects_answered();
+
         if self.pr.effects.is_empty() {
             return;
         }
@@ -214,12 +265,11 @@ impl Compiler {
             return false;
         }
 
-        self.run_reached_is_ours(mark)
+        !mark.changed && !self.compile_time_state_changed() && self.run_reached_is_ours(mark)
     }
 
     /// Whether everything the run could have executed is library code or code made for compile
-    /// time, and every global it could have touched is read-only, reset after each run or made
-    /// by the run itself.
+    /// time.
     fn run_reached_is_ours(&mut self, mark: &RunMark) -> bool {
         let mut funcs: Vec<ir::FuncId> = (mark.funcs..self.out.program.funcs.len())
             .map(|i| ir::FuncId(i as u32))
@@ -237,11 +287,23 @@ impl Compiler {
                 let Some(Some(func)) = self.out.program.funcs.get(f.0 as usize) else {
                     continue;
                 };
-                let (origin, name) = (func.origin, func.name.clone());
+                let (origin, name, file) = (func.origin, func.name.clone(), func.source_file);
                 let mut reached: Vec<(ir::RefKind, u32)> = Vec::new();
                 let kept = func.each_ref(|kind, n| reached.push((kind, n)));
 
                 if !self.run_func_is_ours(f, origin, &name) {
+                    return false;
+                }
+
+                // The allocator's variables follow every allocation made before.
+                let allocator = self.is_default_allocator_file(crate::source::FileId(file));
+
+                if !allocator
+                    && reached.iter().any(|&(kind, n)| {
+                        kind == ir::RefKind::Global
+                            && self.out.allocator_globals.contains(&ir::GlobalId(n))
+                    })
+                {
                     return false;
                 }
 
@@ -264,15 +326,6 @@ impl Compiler {
                 let Some(global) = self.out.program.globals.get(g.0 as usize) else {
                     continue;
                 };
-
-                // A global the run did not make and a run does not reset keeps what the run
-                // wrote to it for the next one.
-                if !global.read_only
-                    && g.0 < mark.globals as u32
-                    && !self.out.program.reset_globals.contains(&g)
-                {
-                    return false;
-                }
 
                 for reloc in &global.relocs {
                     match reloc.target {

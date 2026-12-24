@@ -12,6 +12,10 @@ pub struct Epochs {
     pub(crate) condition_read_target: bool,
     /// The declarations whose value was made from a target read: reading one counts as one.
     pub(in crate::sema) target_made: crate::fxhash::HashSet<crate::sema::EntityId>,
+    /// Bumped each time checking takes what compile-time code gave, or a constant made from it.
+    pub(in crate::sema) run_reads: u64,
+    /// The declarations made from what compile-time code gave: reading one counts as such a run.
+    pub(in crate::sema) run_made: crate::fxhash::HashSet<crate::sema::EntityId>,
     /// Bumped whenever a name, import, `using` or expanded item becomes visible in a scope
     /// that is not a body's own (`Scope::namespace_changed`): part of `lower_epoch`.
     pub(in crate::sema) namespace_generation: u64,

@@ -370,6 +370,9 @@ pub struct Interp {
     stack: ValueStack,
     sp: u64,
     globals: Vec<Option<GlobalMem>>,
+    /// The writable globals in `globals` that are not scratch: what one run can leave to the
+    /// next (`state_changed`).
+    state: Vec<GlobalId>,
     /// start address -> (end, global) for address lookups.
     ranges: BTreeMap<u64, (u64, GlobalId)>,
     /// Where the `read_only` globals live: memory interpreted code may not write.
@@ -720,6 +723,7 @@ impl Interp {
             stack: ValueStack::default(),
             sp: 0,
             globals: Vec::new(),
+            state: Vec::new(),
             ranges: BTreeMap::new(),
             read_only,
             frames: Vec::new(),
@@ -866,6 +870,7 @@ impl Interp {
         self.frames = Vec::new();
         self.retired = Vec::new();
         self.globals = Vec::new();
+        self.state = Vec::new();
         self.ranges = BTreeMap::new();
 
         if self.window.is_some() {

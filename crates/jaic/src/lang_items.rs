@@ -49,6 +49,9 @@ pub mod modules {
     /// The module that defines program entry, assertions and crash handling.
     pub const RUNTIME_SUPPORT: &str = "Runtime_Support";
 
+    /// The allocator a context starts with.
+    pub const DEFAULT_ALLOCATOR: &str = "Default_Allocator";
+
     /// The `Runtime_Support` type compile-time code keeps its temporary storage in.
     pub const TEMPORARY_STORAGE: &str = "Temporary_Storage";
 

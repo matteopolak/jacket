@@ -126,6 +126,9 @@ pub struct StoredBody {
     pub globals: Vec<GlobalRef>,
     /// What the compile's context looked like: bodies take its size.
     pub context: u64,
+    /// Whether the answer of compile-time code is part of the body. It was made where no global
+    /// had changed, and holds only there.
+    pub answers: bool,
 }
 
 /// What a body is made of besides its function, and the numbers of this compile its function
@@ -206,6 +209,8 @@ pub(in crate::sema) struct EffectLog {
     /// and compiled output drops them.
     pub run_funcs: Vec<std::ops::Range<usize>>,
     pub run_executions: u64,
+    /// Whether compile-time code ran or was answered from the cache.
+    pub answers: bool,
     /// The globals made for the static storage of an aggregate constant's address while the
     /// body was lowered (`Output::const_addr_globals`), which a replay finds again by what they
     /// hold.
@@ -302,6 +307,7 @@ impl Compiler {
             globals: self.out.program.globals.len(),
             run_funcs: Vec::new(),
             run_executions: 0,
+            answers: false,
             addr_globals: Vec::new(),
             inner_needs: Vec::new(),
             inner_vars: Vec::new(),
@@ -317,6 +323,18 @@ impl Compiler {
         for log in &mut self.pr.effects {
             log.run_funcs.push(before.funcs..after.funcs);
             log.run_executions += after.executions - before.executions;
+        }
+
+        self.effects_answered();
+    }
+
+    /// Records that what compile-time code gave was used, in every body being lowered and for the
+    /// declaration being resolved.
+    pub(in crate::sema) fn effects_answered(&mut self) {
+        self.epochs.run_reads += 1;
+
+        for log in &mut self.pr.effects {
+            log.answers = true;
         }
     }
 
@@ -1105,6 +1123,7 @@ impl Compiler {
             needs: parts.needs,
             globals: parts.globals,
             context: parts.context,
+            answers: log.answers,
         };
 
         if !by_bytes {

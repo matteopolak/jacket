@@ -84,6 +84,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - `Module.name` for a name declared under `#scope_module` now warns (`module-private-name`).
 - **Breaking:** mistakes once accepted are now errors, such as `x / 0`, `i = j = 5` and `if x;`.
 - **Breaking:** `#code,typed` typechecks its expression where it is written.
+- **Breaking:** each `#run` starts with empty temporary storage, whatever earlier ones allocated there.
 - **Breaking:** `#code,null` has no `.type`: reading it is an error.
 - **Breaking:** a call before a later overload declared in the same body is an error.
 - **Breaking:** `#type_info_none` on a variable or a struct member is an error, not ignored.
@@ -161,6 +162,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - A second build with `-cache` no longer fails with `invalid Code scope` when compile-time code calls `add_build_string`.
 - A module in a Windows folder is imported by its path without a `\U` escape error.
 - With `-cache`, a build from a warm cache writes the same bytes as the first one.
+- With a cache, a `#run` or a library constant made by one is no longer reused after a variable changed.
 - Native x86-64 code runs the bit, CRC32, AES and PCLMUL instructions that `#asm` names. (#115, @nasstymatt)
 - A polymorphic procedure or struct may have any number of instances; only endless recursion errors.
 - Inserting code that names a local into a constant is an error, not a crash.

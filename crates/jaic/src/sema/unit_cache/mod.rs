@@ -55,7 +55,7 @@
 //!
 //! ## Compile-time answers
 //!
-//! A `#run` is answered from the cache only when everything it could depend on is in its key (the code of the thunk, the options, the library state) and everything it did was a computation: no output, no clock, no foreign procedure outside the pure list, no compiler operation, no global that outlives the run, and no code of the program being compiled. Any doubt is a refusal, and a refusal is remembered.
+//! A `#run` is answered from the cache only when everything it could depend on is in its key (the code of the thunk, the options, the library state) and everything it did was a computation: no output, no clock, no foreign procedure outside the pure list, no compiler operation, no global left changed, and no code of the program being compiled. It is used only while no global has changed, as the run could read one. Temporary storage is not part of that: each run has its own (`sema/temporary.rs`). A constant made by a run is left out of its unit and made again, its run answered from the cache where that holds. Any doubt is a refusal, and a refusal is remembered.
 //!
 //! ## Disk store
 //!

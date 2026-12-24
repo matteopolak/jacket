@@ -802,7 +802,9 @@ impl Compiler {
             _ => false,
         };
 
-        if foreign {
+        // What compile-time code gave holds only where no variable had changed: it is asked for
+        // again, and the run answered from the cache where that holds.
+        if foreign || self.epochs.run_made.contains(&id) {
             return Ok(Outcome::Unrecorded);
         }
 

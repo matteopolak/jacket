@@ -30,6 +30,8 @@ mod cache_edits;
 mod cache_order;
 #[path = "cache_stats.rs"]
 mod cache_stats;
+#[path = "cached_constants.rs"]
+mod cached_constants;
 #[path = "callable_provenance.rs"]
 mod callable_provenance;
 #[path = "cli.rs"]

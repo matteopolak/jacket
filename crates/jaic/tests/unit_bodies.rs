@@ -141,7 +141,7 @@ fn compile_with(
 }
 
 /// Compiles the program at `entry` with the library at `stdlib`, in the library state `epoch`.
-fn compile_entry(
+pub(crate) fn compile_entry(
     cache: Option<&Arc<UnitCache>>,
     entry: &Path,
     stdlib: &Path,
@@ -156,9 +156,9 @@ fn compile_entry(
 /// What a compile made besides its functions: the libraries it links, sorted, and how many
 /// globals hold the bytes `1, 2, 3`, which the library of the test takes the address of.
 #[derive(Debug, PartialEq, Eq)]
-struct Made {
-    libraries: Vec<String>,
-    address_copies: usize,
+pub(crate) struct Made {
+    pub(crate) libraries: Vec<String>,
+    pub(crate) address_copies: usize,
 }
 
 fn compile_facts(
@@ -356,7 +356,7 @@ fn a_program_using_linear_and_simd_lists_the_same_code_from_kept_bodies() {
 }
 
 /// A library with one unit, `Mini`, whose text is `source`, next to the real prelude.
-fn mini_library(root: &Path, source: &str) -> PathBuf {
+pub(crate) fn mini_library(root: &Path, source: &str) -> PathBuf {
     let stdlib = root.join("stdlib");
     let prelude = stdlib.join("prelude");
 

@@ -121,7 +121,6 @@ impl Compiler {
             }
         };
         let mut out = Vec::new();
-        let globals_at_start = self.out.program.globals.len();
 
         for operand in values {
             let parameters = self.callable_operand_parameters(&operand)?;
@@ -132,7 +131,7 @@ impl Compiler {
             // Another run can use the result.
             self.note_opened(ty);
 
-            let g = self.out.program.add_global(ir::Global {
+            let g = self.out.program.add_scratch_global(ir::Global {
                 name: "run.result".into(),
                 size: size.max(1),
                 align,
@@ -152,7 +151,7 @@ impl Compiler {
 
         let tys: Vec<TypeId> = out.iter().map(|(ty, ..)| *ty).collect();
         let slot = self.run_slot(&f, &tys, span);
-        let mark = self.run_mark(globals_at_start);
+        let mark = self.run_mark();
         let verify = self.options.verify_stored_bodies;
         let mut values = Vec::new();
 
@@ -162,6 +161,7 @@ impl Compiler {
             values.extend(snapshot.values.iter().map(StoredValue::value));
         } else if let (RunSlot::Kept(kept), false) = (&slot, verify) {
             self.count_use(|u| u.run_hit += 1);
+            self.effects_answered();
             values.extend(kept.iter().map(StoredValue::value));
         } else {
             let host_before = self.ct.interp.host.effects();
@@ -404,7 +404,7 @@ impl Compiler {
             .get(&span)
             .map(|&run| (run, self.ct.interp.call_depth()));
         let outer_run = std::mem::replace(&mut self.ct.interp.run_calls.run, plain_run);
-        let mut result = self.call_with_dependencies(id, &[ctx], &mut deferred);
+        let mut result = self.call_with_own_storage(id, ctx, &mut deferred);
 
         elapsed += self.meta.perf.finish_run(clock);
 
@@ -452,7 +452,7 @@ impl Compiler {
             stalls += 1;
             let clock = self.meta.perf.start_run();
 
-            result = self.call_with_dependencies(id, &[ctx], &mut deferred);
+            result = self.call_with_own_storage(id, ctx, &mut deferred);
             elapsed += self.meta.perf.finish_run(clock);
         }
 
@@ -661,85 +661,54 @@ impl Compiler {
             section: None,
         });
 
-        // Temporary storage backed by a static buffer.
+        // The record of temporary storage. Each run is given its own (`temporary_enter`).
         if let Some(rs) = self.ns.runtime_support
             && let Ok(ts_ty) = self.module_type(rs, lang_items::modules::TEMPORARY_STORAGE, span)
         {
             let ts_size = self.size_of(ts_ty, span)?;
-            // 1 MiB, or a sixteenth of the address space when that is less: a 16-bit target's
-            // window is 48 KiB.
-            let buf_size = (1u64 << 20).min(self.options.layout().address_space() / 16);
-            let buf = self.out.program.add_global(ir::Global {
-                name: "compile_time_temporary".into(),
-                size: buf_size,
-                align: 16,
-                init: Vec::new(),
-                relocs: Vec::new(),
-                read_only: false,
-                export: None,
-                section: None,
-            });
+            // As much as a program has unless its options say otherwise: few runs need more than
+            // some kilobytes, and what does not fit goes to pages of the allocator's. A sixteenth
+            // of the address space when that is less: a 16-bit target's window is 48 KiB.
+            let page = super::DEFAULT_TEMPORARY_STORAGE_SIZE
+                .cast_unsigned()
+                .min(self.options.layout().address_space() / 16);
+            let mut offset = |name| -> Result<u64> {
+                let member = self.find_member(ts_ty, Sym::intern(name), span)?;
 
-            self.ct.temporary_buffer = Some(buf);
-            let mut agg = Aggregate {
-                bytes: vec![0; ts_size as usize],
-                relocs: Vec::new(),
+                Ok(member.map_or(0, |(path, _)| flat_offset(&path)))
             };
+            let (data, total, size) = (
+                offset("data")?,
+                offset("total_bytes_occupied")?,
+                offset("size")?,
+            );
+            let mut init = vec![0; ts_size as usize];
 
-            for (field, value) in [
-                ("data", None),
-                ("original_data", None),
-                ("size", Some(buf_size)),
-                ("original_size", Some(buf_size)),
-            ] {
-                if let Some((path, _)) = self.find_member(ts_ty, Sym::intern(field), span)? {
-                    let off: u64 = path
-                        .iter()
-                        .map(|s| {
-                            if let structs::PathStep::Offset(o) = s {
-                                *o
-                            } else {
-                                0
-                            }
-                        })
-                        .sum();
+            self.options
+                .layout
+                .write_u64(&mut init[size as usize..], page);
 
-                    match value {
-                        Some(v) => self
-                            .options
-                            .layout
-                            .write_u64(&mut agg.bytes[off as usize..], v),
-                        None => agg.relocs.push(ir::Reloc {
-                            offset: off,
-                            target: ir::RelocTarget::Global(buf),
-                            addend: 0,
-                        }),
-                    }
-                }
-            }
-
-            let ts = self.out.program.add_global(ir::Global {
+            let ts = self.out.program.add_scratch_global(ir::Global {
                 name: "compile_time_temporary_storage".into(),
                 size: ts_size,
                 align: 8,
-                init: agg.bytes,
-                relocs: agg.relocs,
+                init: init.clone(),
+                relocs: Vec::new(),
                 read_only: false,
                 export: None,
                 section: None,
             });
 
+            self.ct.temporary.record = Some(super::temporary::Record {
+                global: ts,
+                start: init.into(),
+                data,
+                total,
+                page,
+            });
+
             if let Some((path, _)) = self.find_member(ty, Sym::intern("temporary_storage"), span)? {
-                let off: u64 = path
-                    .iter()
-                    .map(|s| {
-                        if let structs::PathStep::Offset(o) = s {
-                            *o
-                        } else {
-                            0
-                        }
-                    })
-                    .sum();
+                let off = flat_offset(&path);
                 let global = &mut self.out.program.globals[g.0 as usize];
 
                 if global.init.len() < size as usize {
@@ -1253,3 +1222,13 @@ mod tests;
 #[cfg(test)]
 #[path = "default_probe_tests.rs"]
 mod default_probe_tests;
+
+/// How far into a struct the member at `path` is, when no pointer is followed on the way.
+fn flat_offset(path: &[structs::PathStep]) -> u64 {
+    path.iter()
+        .map(|step| match step {
+            structs::PathStep::Offset(offset) => *offset,
+            structs::PathStep::Deref => 0,
+        })
+        .sum()
+}

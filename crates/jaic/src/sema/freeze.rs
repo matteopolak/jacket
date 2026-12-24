@@ -321,7 +321,7 @@ impl Compiler {
             }
 
             if let Some((g, off)) = self.ct.interp.global_at(p)
-                && self.ct.temporary_buffer != Some(g)
+                && !self.ct.temporary.holds(g)
             {
                 self.clear_frozen_ptr(agg, at);
                 agg.relocs.push(ir::Reloc {
@@ -359,7 +359,7 @@ impl Compiler {
         }
 
         if let Some((g, off)) = self.ct.interp.global_at(p)
-            && self.ct.temporary_buffer != Some(g)
+            && !self.ct.temporary.holds(g)
         {
             agg.relocs.push(ir::Reloc {
                 offset,

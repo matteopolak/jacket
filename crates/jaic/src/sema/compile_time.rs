@@ -26,11 +26,15 @@ pub struct CompileTime {
     /// The `#Context`'s defaults are being computed for `context`. Code they run (a default
     /// `*global` is run to get its address) runs with no context, as early bootstrap code does.
     pub(crate) context_building: bool,
-    /// The global behind compile-time temporary storage. It starts empty in the program, so a
-    /// pointer into it is frozen by copying what it points at, not by relocating to the global.
-    pub(crate) temporary_buffer: Option<ir::GlobalId>,
+    /// The temporary storage of compile-time runs.
+    pub(crate) temporary: super::temporary::Temporary,
     /// Compile-time code run so far, of any kind.
     pub(crate) executions: u64,
+    /// What `compile_time_state_changed` found, and the count of `executions` it holds for.
+    pub(crate) state_changed: Option<(u64, bool)>,
+    /// How many runs started where a global was changed, and whether one made a constant.
+    pub(crate) changed_runs: u64,
+    pub(crate) constant_from_changed: bool,
     /// Compile-time runs that ended in a trap so far.
     pub traps: u64,
     /// Top-level `#run` expressions and the scope each is evaluated in.
@@ -65,8 +69,11 @@ impl CompileTime {
             context: None,
             context_global: None,
             context_building: false,
-            temporary_buffer: None,
+            temporary: super::temporary::Temporary::default(),
             executions: 0,
+            state_changed: None,
+            changed_runs: 0,
+            constant_from_changed: false,
             traps: 0,
             top_level_runs: Vec::default(),
             asserts: Vec::default(),
