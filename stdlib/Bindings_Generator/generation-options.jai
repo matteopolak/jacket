@@ -219,7 +219,8 @@ Generate_Bindings_Options :: struct #type_info_none {
     // Writes a function-like macro as an `inline` procedure when its body gives the types of its parameters: a cast of
     // the parameter, a function or another such macro it is passed to, or a typed constant or such a macro's result it is
     // combined with. The result has the type the compiler gives a call, and a comparison is a `bool`. A macro whose types
-    // the body does not give is left out.
+    // the body does not give is left out. A comma expression runs each part and returns the last, and an assignment
+    // returns nothing. `log_unsupported` logs why a macro is left out.
     //
     // ```jai,only(linux, macos, windows) no_run
     // options: Generate_Bindings_Options;
