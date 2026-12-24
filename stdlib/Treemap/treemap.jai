@@ -37,7 +37,9 @@ recompute_if_dirty :: (treemap: *Treemap) {
     assert(treemap != null);
     if !treemap.dirty return;
     if treemap.root weigh(treemap.root);
+
     treemap.dirty = false;
+    treemap.revision += 1;
 }
 
 // Makes a display for laying out `treemap`.
@@ -73,7 +75,7 @@ recompute_if_dirty :: (display: *Treemap_Display, outer_size: Vector2, border_pr
     assert(display != null && display.treemap != null && !display.treemap.dirty, "Treemap display requires clean weights");
     assert(outer_size.x >= 0 && outer_size.y >= 0 && Math.is_finite(outer_size.x) && Math.is_finite(outer_size.y));
     // jailint: allow(float_equality): unchanged size: nothing to lay out again
-    if !force && !display.dirty && display.outer_size.x == outer_size.x && display.outer_size.y == outer_size.y && display.nodes.count == display.treemap.nodes.count return;
+    if !force && !display.dirty && display.outer_size.x == outer_size.x && display.outer_size.y == outer_size.y && display.revision == display.treemap.revision return;
 
     array_resize(*display.nodes, display.treemap.nodes.count);
     for *node: display.nodes node.* = .{};
@@ -89,6 +91,7 @@ recompute_if_dirty :: (display: *Treemap_Display, outer_size: Vector2, border_pr
     }
 
     display.dirty = false;
+    display.revision = display.treemap.revision;
 }
 
 // Lays out the descendants of `root` inside its rectangle, less its border.

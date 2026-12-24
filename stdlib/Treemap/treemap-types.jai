@@ -19,6 +19,7 @@ Treemap :: struct {
     nodes: Bucket_Array(Treemap_Node, 1024);
     root: *Treemap_Node;
     dirty := true;
+    revision: s64; // counts the weighings, so a display knows that its layout is old
 }
 
 // Where one node landed: its top-left `corner`, its `size`, and the `border` taken from its edges.
@@ -37,6 +38,7 @@ Treemap_Display :: struct {
     treemap: *Treemap;
     outer_size: Vector2;
     dirty := true;
+    revision: s64; // the treemap's `revision` when it was laid out
 }
 
 // Indexes into a node's four `border` widths.
