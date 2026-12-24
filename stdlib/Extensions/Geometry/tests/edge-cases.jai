@@ -392,3 +392,45 @@ a_far_away_ray_still_tells_a_hit_from_a_miss :: () {
         }
     }
 } @test
+
+a_triangle_with_corners_on_one_line_meets_as_a_segment_or_a_point :: () {
+    line :: (from: float32, to: float32, y: float32) -> Triangle3 {
+        return .{ Vec3.{ from, y, 0 }, Vec3.{ (from + to) / 2, y, 0 }, Vec3.{ to, y, 0 } };
+    }
+
+    line2 :: (from: float32, to: float32) -> Triangle2 {
+        return .{ Vec2.{ from, 0 }, Vec2.{ from, 0 }, Vec2.{ to, 0 } };
+    }
+
+    far_point := line(100, 100, 0);
+    real := Triangle3.{ Vec3.ZERO, Vec3.X, Vec3.Y };
+    box := Aabb3.{ min = Vec3.ZERO, max = Vec3.ONE };
+
+    expect(!overlaps(line(0, 1, 0), line(5, 6, 0)), "two pieces of one line");
+    expect(!overlaps(line(0, 1, 0), line(0, 1, 5)), "parallel lines");
+    expect(!overlaps(line(0, 0, 0), far_point), "two points");
+    expect(!overlaps(line(0, 0, 0), far_point, 0.1), "two points with a tolerance");
+    expect(overlaps(line(0, 0, 0), far_point, 100), "two points within the tolerance");
+    expect(!overlaps(far_point, real) && !overlaps(real, far_point), "a point and a triangle");
+    expect(!overlaps(line(5, 6, 0), real), "a line in a triangle's plane");
+    expect(!overlaps(line(5, 6, 0), box) && !overlaps(far_point, box), "a box");
+    expect(!overlaps(line2(0, 1), line2(5, 6)), "2D pieces of one line");
+    expect(!overlaps(line2(100, 100), line2(0, 0)), "2D points");
+
+    expect(overlaps(line(0, 2, 0), line(1, 3, 0)), "pieces that share a part");
+    expect(overlaps(line(0.25, 0.25, 0.25), real), "a point inside a triangle");
+    expect(overlaps(line(-1, 2, 0.25), real), "a line across a triangle");
+    expect(overlaps(line(0.5, 2, 0.5), box) && overlaps(line(0.5, 0.5, 0.5), box), "a line and a point in a box");
+    expect(overlaps(line2(0, 2), line2(1, 3)), "2D pieces that share a part");
+
+    // Corners that are on one line only up to rounding.
+    slope := Vec3.{ 0.1, 0.7, 0.3 };
+    near := Triangle3.{ slope, slope * 2, slope * 3 };
+    beyond := Triangle3.{ slope * 7, slope * 8, slope * 9 };
+
+    expect(!overlaps(near, beyond), "rounded corners");
+
+    big := Triangle3.{ Vec3.ZERO, Vec3.X * 1.0e10, Vec3.Y * 1.0e10 };
+
+    expect(overlaps(big, Aabb3.{ min = Vec3.{ -1, -1, -1 }, max = Vec3.ONE }), "a large triangle is not a line");
+} @test
