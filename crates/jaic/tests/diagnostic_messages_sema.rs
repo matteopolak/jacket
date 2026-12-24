@@ -820,3 +820,14 @@ fn a_name_under_a_failed_static_if_names_the_failure() {
         "{error}"
     );
 }
+
+#[test]
+fn flags_given_to_a_bool_parameter() {
+    assert_snapshot!(
+        "flags-to-bool",
+        rejected_with_stdlib(
+            Code::CallMismatch,
+            "F :: enum_flags { A; B; }\ng :: (b: bool) {}\nmain :: () { f: F = .A; g(f & .B); }",
+        )
+    );
+}
