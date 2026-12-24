@@ -287,6 +287,8 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - `calendar_to_apollo` returns the right time for 1969-12-31 23:59:59 instead of zero.
 - `Extensions/Archive` reads back very compressible files it wrote, with the default limits.
 - `Extensions/Gltf` limits what accessors sharing bytes can expand to.
+- Printing or `to_json` of a value that reaches itself ends at a depth limit instead of crashing.
+- `Extensions/Web`: values in `href` and other URL attributes can no longer make `javascript:` URLs.
 
 #### Bindings
 

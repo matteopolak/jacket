@@ -28,6 +28,29 @@ Template :: struct {
         array_add(*out.recorder.offsets, .{ out.recorder.start, count });
         array_add(*out.links, string.{ count, out.recorder.bytes.data + out.recorder.start });
     }
+    // Starts the value of an attribute that holds a URL.
+    url_begin :: (out: *Out) {
+        out.recorder.url_start = out.data.count;
+        out.recorder.url_holed = false;
+    }
+    // Ends it. A URL that a hole took part in and that would run a script becomes `about:invalid`.
+    url_end :: (out: *Out, attribute: string) {
+        if !out.recorder.url_holed return;
+
+        url := slice(as_string(out), out.recorder.url_start, out.data.count - out.recorder.url_start);
+
+        if !runs_script(url) return;
+
+        log_error("Extensions/Web: a script URL in `%` was replaced with about:invalid", attribute);
+
+        out.data.count = out.recorder.url_start;
+        append(out, "about:invalid");
+
+        if out.record_links && (attribute == "href" || attribute == "src") {
+            out.recorder.bytes.count = out.recorder.start;
+            piece(out, "about:invalid");
+        }
+    }
     // Appends a typed template hole. An unsupported type is reported at byte `offset` of the
     // template `source`, which starts at `start`.
     value :: (out: *Out, v: $T, $attribute: bool, $raw: bool, $link: bool, $hole: string, $source: string, $offset: int, $start: Source_Code_Location) {
@@ -37,6 +60,8 @@ Template :: struct {
         } else #if raw {
             #run report_hole(tprint("Web: hole `{%}` has type %; script/style holes require Html", hole, T), start, source, offset);
         } else #if T == string {
+            // `Html` is the caller's word that the value is safe; anything else is checked.
+            #if attribute out.recorder.url_holed = true;
             #if attribute escape_attribute(out, v);
             else escape_text(out, v);
             #if link piece(out, v);
@@ -48,6 +73,53 @@ Template :: struct {
             #run report_hole(tprint("Web: hole `{%}` has unsupported type %", hole, T), start, source, offset);
         }
     }
+}
+
+// Whether a browser would run script for the URL `url`, read as it reads one: leading spaces and control characters
+// are dropped, tabs and line breaks are ignored anywhere, and the scheme's case does not matter. `data:` URLs are
+// refused unless they are a picture (not SVG), sound, video or a font.
+runs_script :: (url: string) -> bool {
+    start := 0;
+
+    while start < url.count && url[start] <= 32 start += 1;
+
+    scheme: [16] u8;
+    count := 0;
+    i := start;
+
+    while i < url.count {
+        c := url[i];
+
+        i += 1;
+
+        if c == 9 || c == 10 || c == 13 continue;
+        if c == #char ":" break;
+        if !word(c) && c != #char "+" && c != #char "." return false;
+        if count == scheme.count return false;
+
+        if c >= #char "A" && c <= #char "Z" c += 32;
+
+        scheme[count] = c;
+        count += 1;
+    }
+
+    name := string.{ count, scheme.data };
+
+    if name == "javascript" || name == "vbscript" return true;
+    if name != "data" return false;
+
+    media := lower(slice(url, i, min(url.count - i, 32)));
+
+    for string.["image/", "audio/", "video/", "font/"] if begins_with(media, it) return begins_with(media, "image/svg");
+
+    return true;
+}
+
+// Attributes whose value a browser loads or follows as a URL.
+url_attribute :: (name: string) -> bool {
+    for string.["href", "src", "xlink:href", "action", "formaction", "data", "poster", "cite", "background", "ping", "manifest", "icon", "codebase"] if it == name return true;
+
+    return false;
 }
 
 Mode :: enum {
@@ -72,6 +144,7 @@ Scan :: struct {
     closing: bool;
     self_closing: bool;
     link: bool;
+    url: bool; // inside the value of an attribute that holds a URL
     tags: [..] string;
 }
 
@@ -239,23 +312,29 @@ scan_byte :: (g: *Generator, text: string, i: int) {
         if c == #char "\"" || c == #char "'" {
             s.quote = c;
             s.mode = .QUOTED;
-            recording := s.attribute == "href" || s.attribute == "src";
-            if recording {
+            if url_attribute(s.attribute) {
                 B.append(*g.literal, c);
                 flush(g);
-                s.link = true;
-                print_to_builder(*g.code, "%.Template.begin(%);\n", g.module_name, g.output);
+                s.url = true;
+                print_to_builder(*g.code, "%.Template.url_begin(%);\n", g.module_name, g.output);
+
+                if s.attribute == "href" || s.attribute == "src" {
+                    s.link = true;
+                    print_to_builder(*g.code, "%.Template.begin(%);\n", g.module_name, g.output);
+                }
 
                 return;
             }
         } else if !space(c) s.mode = .UNQUOTED;
     } else if s.mode == .QUOTED {
         if c == s.quote {
-            if s.link {
+            if s.url {
                 flush(g);
-                print_to_builder(*g.code, "%.Template.finish(%);\n", g.module_name, g.output);
+                print_to_builder(*g.code, "%.Template.url_end(%, %);\n", g.module_name, g.output, quoted(s.attribute));
+                if s.link print_to_builder(*g.code, "%.Template.finish(%);\n", g.module_name, g.output);
             }
 
+            s.url = false;
             s.link = false;
             s.quote = 0;
             s.attribute = "";
