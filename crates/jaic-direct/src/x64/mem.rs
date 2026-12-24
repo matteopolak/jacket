@@ -3,6 +3,7 @@ use jaic_asm::Prec;
 use jaic_asm::x64::{Alu, Base, Emit, Gpr, Mem, Shift, Size};
 
 use super::lower::{UNROLL, X64Lower, plus};
+use crate::func::parts::copy_parts;
 
 impl<E: Emit> X64Lower<'_, E> {
     pub(super) fn at(r: Gpr) -> Mem {
@@ -94,45 +95,23 @@ impl<E: Emit> X64Lower<'_, E> {
                 at += 16;
             }
 
-            let left = size - at;
+            for (from, width) in copy_parts(at as u64, size as u64) {
+                let (src, dst) = (plus(src, from as i32), plus(dst, from as i32));
 
-            // The tail as one or two overlapping moves.
-            let (width, prec) = match left {
-                0 => return,
-                9..=15 => {
-                    let last = size - 16;
+                match width {
+                    8 | 4 => {
+                        let prec = if width == 8 {
+                            Prec::F64
+                        } else {
+                            Prec::F32
+                        };
 
-                    if size >= 16 {
-                        self.e.movdqu_rm(self.xs, &plus(src, last));
-                        self.e.movdqu_mr(&plus(dst, last), self.xs);
-
-                        return;
+                        self.e.fmov_rm(prec, self.xs, &src);
+                        self.e.fmov_mr(prec, &dst, self.xs);
                     }
-
-                    (8, Prec::F64)
+                    2 => self.small_copy(Size::B2, &dst, &src),
+                    _ => self.small_copy(Size::B1, &dst, &src),
                 }
-                8 => (8, Prec::F64),
-                4..=7 => (4, Prec::F32),
-                _ => (0, Prec::F32),
-            };
-
-            if width == 0 {
-                if left >= 2 {
-                    self.small_copy(Size::B2, &plus(dst, at), &plus(src, at));
-                    self.small_copy(Size::B2, &plus(dst, size - 2), &plus(src, size - 2));
-                } else {
-                    self.small_copy(Size::B1, &plus(dst, at), &plus(src, at));
-                }
-
-                return;
-            }
-
-            self.e.fmov_rm(prec, self.xs, &plus(src, at));
-            self.e.fmov_mr(prec, &plus(dst, at), self.xs);
-
-            if left > width {
-                self.e.fmov_rm(prec, self.xs, &plus(src, size - width));
-                self.e.fmov_mr(prec, &plus(dst, size - width), self.xs);
             }
 
             return;

@@ -5,6 +5,7 @@ use jaic_asm::a64::{AddSub, Cond, Emit, Gpr, Mem, Size, Width};
 
 use super::lower::{A64Lower, F0, S0, S1, S2, bits, call_clobbers, fpr, gpr, masked, prec, size};
 use crate::func::cx::{Addr, FuncCx, Moves};
+use crate::func::parts::copy_parts;
 use crate::reg::PReg;
 use crate::symbols::Helper;
 
@@ -216,15 +217,20 @@ impl<E: Emit> A64Lower<'_, E> {
             left = n % 16;
         }
 
-        let mut done = 0i32;
+        let mut done = 0;
 
-        for w in [Width::B16, Width::B8, Width::B4, Width::B2, Width::B1] {
-            while left >= u64::from(w.bytes()) {
-                self.e.fload(w, F0, &Mem::offset(S0, done));
-                self.e.fstore(w, F0, &Mem::offset(S1, done));
-                done += w.bytes() as i32;
-                left -= u64::from(w.bytes());
-            }
+        while left >= 16 {
+            self.e.fload(Width::B16, F0, &Mem::offset(S0, done as i32));
+            self.e.fstore(Width::B16, F0, &Mem::offset(S1, done as i32));
+            done += 16;
+            left -= 16;
+        }
+
+        for (from, width) in copy_parts(done, done + left) {
+            let w = part_width(width);
+
+            self.e.fload(w, F0, &Mem::offset(S0, from as i32));
+            self.e.fstore(w, F0, &Mem::offset(S1, from as i32));
         }
     }
 
@@ -276,17 +282,21 @@ impl<E: Emit> A64Lower<'_, E> {
             left -= 16;
         }
 
+        if let Some(src) = src {
+            for (_, width) in copy_parts(n - left, n) {
+                let w = part_width(width);
+
+                self.e.load(w, S0, &Mem::offset(src, at));
+                self.e.store(w, S0, &Mem::offset(dst, at));
+                at += width as i32;
+            }
+
+            return;
+        }
+
         for w in [Width::B8, Width::B4, Width::B2, Width::B1] {
             if left >= u64::from(w.bytes()) {
-                let value = match src {
-                    Some(s) => {
-                        self.e.load(w, S0, &Mem::offset(s, at));
-                        S0
-                    }
-                    None => Gpr::ZR,
-                };
-
-                self.e.store(w, value, &Mem::offset(dst, at));
+                self.e.store(w, Gpr::ZR, &Mem::offset(dst, at));
                 at += w.bytes() as i32;
                 left -= u64::from(w.bytes());
             }
@@ -383,5 +393,15 @@ impl<E: Emit> A64Lower<'_, E> {
         self.switch_range(&cases[..mid], default);
         self.e.bind(upper);
         self.switch_range(&cases[mid + 1..], default);
+    }
+}
+
+/// The register width of a copy's part of `bytes` bytes (8, 4, 2 or 1).
+fn part_width(bytes: u32) -> Width {
+    match bytes {
+        8 => Width::B8,
+        4 => Width::B4,
+        2 => Width::B2,
+        _ => Width::B1,
     }
 }
