@@ -120,6 +120,10 @@ pub struct ProcState {
     /// The most recently emitted call that has `#must` results: call span, procedure name, and
     /// which results are `#must`.
     pub last_call_must: Option<(Span, Sym, Vec<bool>)>,
+    /// `ifx` expressions whose branches give different numbers of values, by their span: the
+    /// branch to report and the two counts. Such an `ifx` is one value, so only a place that
+    /// wants several reports it.
+    pub ifx_mismatches: HashMap<Span, (Span, usize, usize)>,
     /// The base of the member access being checked, where `Struct.field` names a type.
     pub member_base: Option<Span>,
     /// Macro parameters bound to a constant argument the macro never writes: reading them

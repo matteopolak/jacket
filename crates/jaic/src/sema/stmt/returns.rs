@@ -30,7 +30,13 @@ impl Compiler {
             for (i, v) in values.iter().enumerate() {
                 let expected = frame.result_slots.get(i).map(|s| s.0);
 
-                match self.check_expr(f, scope, &v.value, expected)? {
+                let op = self.check_expr(f, scope, &v.value, expected)?;
+
+                if values.len() == 1 && frame.result_slots.len() > 1 {
+                    self.check_ifx_value_counts(v.value.span)?;
+                }
+
+                match op {
                     // `return two();`: each result of the call fills one of the macro's.
                     Operand::Multi(vals) if values.len() == 1 => {
                         ops.extend(vals.into_iter().take(frame.result_slots.len()));
@@ -412,6 +418,10 @@ impl Compiler {
 
         for (i, v) in values.iter().enumerate() {
             let op = self.check_expr(f, scope, &v.value, types.get(i).copied())?;
+
+            if values.len() == 1 && types.len() > 1 {
+                self.check_ifx_value_counts(v.value.span)?;
+            }
 
             match op {
                 // Extra results of a returned call are dropped, like in a declaration.

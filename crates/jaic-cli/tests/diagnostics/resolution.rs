@@ -940,3 +940,37 @@ fn a_module_under_a_library_is_pinned_and_built_with_it() {
     assert!(check(&[]).status.success(), "{}", stderr(&check(&[])));
     assert!(!check(&["-pinned_binding", "tiny"]).status.success());
 }
+
+#[test]
+fn ifx_branches_that_give_several_values_must_agree() {
+    let dir = TempDir::new("ifx-value-counts");
+
+    for (body, expected) in [
+        (
+            "a, b := ifx c then two() else 5;",
+            "the `then` branch of this `ifx` gives 2 values and the `else` branch gives 1 value",
+        ),
+        (
+            "a, b: int; a, b = ifx c then 1 else two();",
+            "the `then` branch of this `ifx` gives 1 value and the `else` branch gives 2 values",
+        ),
+        (
+            "a, b := ifx true then two() else 5;",
+            "the `then` branch of this `ifx` gives 2 values and the `else` branch gives 1 value",
+        ),
+        (
+            "a, b := ifx c then two() else other();",
+            "the `else` value is `string`",
+        ),
+    ] {
+        let source = format!(
+            "two :: () -> int, int {{ return 1, 2; }}\nother :: () -> int, string {{ return 1, \"\"; }}\nmain :: () {{ c := true; {body} }}\n"
+        );
+        let output = jaic_on(&dir, "i.jai", &source, "-check", &[]);
+
+        assert_in_order(
+            &stderr(&output),
+            &["error[branches-ifx-different]", expected],
+        );
+    }
+}

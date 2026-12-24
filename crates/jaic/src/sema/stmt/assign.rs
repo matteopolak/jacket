@@ -792,7 +792,11 @@ impl Compiler {
         let rhs = std::slice::from_ref(source);
         let mut values: Vec<AssignedValue<'_>> = Vec::new();
 
-        match self.check_expr(f, scope, &rhs[0], None)? {
+        let value = self.check_expr(f, scope, &rhs[0], None)?;
+
+        self.check_ifx_value_counts(rhs[0].span)?;
+
+        match value {
             Operand::Multi(v) => {
                 for operand in v {
                     let (ty, val) = self.rvalue(f, operand, rhs[0].span)?;
