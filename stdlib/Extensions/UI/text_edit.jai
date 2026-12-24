@@ -462,12 +462,27 @@ caret_position :: (edit: *Text_Edit) -> line: int, column: int {
 // edit: Text_Edit;
 // defer free(*edit);
 // set_contents(*edit, "abc");
-// move_caret(*edit, 100); // clamped
+// move_caret(*edit, 100); // clamped; an offset inside a character goes back to its start
 // assert(edit.cursor == 3);
 // ```
 move_caret :: (edit: *Text_Edit, offset: int, extend: bool = false) {
     defer touch(edit);
-    edit.cursor = clamp(offset, 0, text_buffer(edit).length);
+    text := contents(edit);
+    at := clamp(offset, 0, text.count);
+    start := at;
+
+    // Back over at most three continuation bytes (10xxxxxx) to what may lead them.
+    while start > 0 && at - start < 3 && start < text.count && text[start] & 0xC0 == 0x80 start -= 1;
+
+    // It holds `at` only when it promises that many bytes; a byte that is no UTF-8 is a character of its own.
+    if start < at {
+        lead := text[start];
+        length := ifx lead >= 0xF0 then 4 else ifx lead >= 0xE0 then 3 else ifx lead >= 0xC0 then 2 else 1;
+
+        if start + length > at at = start;
+    }
+
+    edit.cursor = at;
     if !extend edit.anchor = edit.cursor;
 
     edit.goal_x = -1;

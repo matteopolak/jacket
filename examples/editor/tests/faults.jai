@@ -429,3 +429,41 @@ a_capability_that_is_false_is_not_one :: (t: *Test) {
     expect(ed.language.semantic_tokens);
     expect(!ed.language.semantic_delta && !ed.language.semantic_range);
 } @test
+
+altgr_types_and_runs_no_command :: (t: *Test) {
+    #if OS != .MACOS {
+        ui := headless(.{ width = 900, height = 600 });
+        ed: Editor;
+
+        defer {
+            free(*ui);
+            close_editor(*ed);
+        }
+
+        faults_editor(t, *ui, *ed);
+        send_key(*ui, cast(Key_Code) #char "W", .{ ctrl = true, alt = true });
+        frame(*ui);
+        expect_equal(ed.docs.count, 1);
+    }
+} @test
+
+a_name_can_change_only_its_case :: (t: *Test) {
+    ui := headless(.{ width = 900, height = 600 });
+    ed: Editor;
+
+    defer {
+        free(*ui);
+        close_editor(*ed);
+    }
+
+    faults_editor(t, *ui, *ed);
+    write_entire_file(tprint("%/readme", ed.root), "x");
+    set_target(*ed, tprint("%/readme", ed.root), false);
+    push_ui(*ui);
+    renamed := rename_entry(*ed, "README");
+
+    pop_ui();
+    expect(renamed);
+    expect(file_exists(tprint("%/README", ed.root)));
+    expect(!file_exists(tprint("%/README.renaming", ed.root)));
+} @test

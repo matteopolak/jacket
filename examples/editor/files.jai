@@ -170,7 +170,7 @@ rename_entry :: (ed: *Editor, name: string) -> bool {
         return false;
     }
 
-    failure := Fs.move(from, to);
+    failure := ifx compare_names(to, from) == 0 then rename_case(from, to) else Fs.move(from, to);
 
     if Fs.failed(failure) {
         set(ed.entry_error, tprint("Could not rename %: %", file_name_of(from), Fs.describe(failure)));
@@ -199,6 +199,21 @@ rename_entry :: (ed: *Editor, name: string) -> bool {
     set_status(ed, tprint("Renamed to %", name));
 
     return true;
+}
+
+// Rename `from` to the same name in another case. Where the file system ignores case `to` is `from` itself, so it goes by
+// way of a third name; where it does not, an existing `to` is another file and stays.
+rename_case :: (from: string, to: string) -> Fs.Fs_Failure {
+    between := tprint("%.renaming", from);
+    failure := Fs.move(from, between);
+
+    if Fs.failed(failure) return failure;
+
+    failure = Fs.move(between, to);
+
+    if Fs.failed(failure) Fs.move(between, from);
+
+    return failure;
 }
 
 // Move the target to the trash. Open documents stay open: saving one puts the file back.

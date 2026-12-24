@@ -361,7 +361,7 @@ go_back :: (ed: *Editor) {
 
     if !doc return;
 
-    at := on_character(contents(*doc.edit), ed.back_cursor);
+    at := min(ed.back_cursor, doc.edit.buffer.length);
 
     select_range(doc, at, at);
 }
@@ -573,7 +573,12 @@ global_keys :: (data: *void, ui: *UI_State, event: Input_Event) -> bool {
         if event.mods.ctrl && !event.mods.shift && event.key != cast(Key_Code) #char "`" && ui.focus && ui.focus.label == "terminal" return false;
     }
 
-    if primary_held(event.mods) {
+    // Windows reports AltGr, which types characters, as Ctrl+Alt: with Alt only the shortcut that asks for it is one.
+    alt_typing := false;
+
+    #if OS != .MACOS alt_typing = event.mods.alt && event.key != cast(Key_Code) #char "\\";
+
+    if primary_held(event.mods) && !alt_typing {
         if event.key == {
             case cast(Key_Code) #char "S";
                 if event.mods.shift request_path(ed, ui, .SAVE);

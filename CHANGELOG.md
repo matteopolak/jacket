@@ -183,6 +183,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 
 ### Fixed
 
+- UI text editors no longer leave the caret inside a UTF-8 character and corrupt it.
 #### Language and compiler
 
 - The compile-time debugger hides a local on the statement that declares it, before it has a value.
