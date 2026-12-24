@@ -1,18 +1,14 @@
-//! Ours: a program built with the Cranelift code generator reads its constants, and the startup code reads the runtime
+//! Ours: a program built with our own code generator (`direct`) reads its constants, and the startup code reads the runtime
 //! configuration the object holds, and it runs: the constants share one data object, and a function
 //! reaches each through a relocation whose addend the linker must apply.
 use std::process::Command;
 
 use test_support::TempDir;
 
-use super::{cranelift_builds_here, exe_path, jaic};
+use super::{exe_path, jaic};
 
 #[test]
-fn a_cranelift_build_reads_its_constants_and_runtime_configuration() {
-    if !cranelift_builds_here() {
-        return;
-    }
-
+fn a_direct_build_reads_its_constants_and_runtime_configuration() {
     let dir = TempDir::new("native-constants");
     let program = dir.join("constants.jai");
 
@@ -25,7 +21,7 @@ fn a_cranelift_build_reads_its_constants_and_runtime_configuration() {
     let exe = exe_path(&dir, "constants");
     let build = jaic!()
         .arg(&program)
-        .args(["-backend", "cranelift", "-exe"])
+        .args(["-backend", "direct", "-exe"])
         .arg(&exe)
         .output()
         .unwrap();
@@ -45,17 +41,15 @@ fn a_cranelift_build_reads_its_constants_and_runtime_configuration() {
     );
 }
 
-/// A Linux executable and a shared library built with Cranelift carry no text relocations, which
+/// A Linux executable and a shared library built with direct carry no text relocations, which
 /// a position independent link has no room for: every reference to the object's own constants is
 /// relative to the instruction.
 #[test]
 #[cfg(target_os = "linux")]
-fn cranelift_builds_on_linux_have_no_text_relocations() {
-    let Ok(readelf) = Command::new("readelf").arg("--version").output() else {
+fn direct_builds_on_linux_have_no_text_relocations() {
+    if test_support::toolchain::require("readelf").is_none() {
         return;
-    };
-
-    assert!(readelf.status.success());
+    }
 
     let dir = TempDir::new("native-textrel");
     let program = dir.join("textrel.jai");
@@ -72,7 +66,7 @@ fn cranelift_builds_on_linux_have_no_text_relocations() {
 
         build
             .arg(&program)
-            .args(["-backend", "cranelift", "-exe"])
+            .args(["-backend", "direct", "-exe"])
             .arg(&output)
             .args(flag);
 
@@ -94,13 +88,13 @@ fn cranelift_builds_on_linux_have_no_text_relocations() {
     }
 }
 
-/// A macOS executable built with Cranelift for x86-64 links without text relocations when a
+/// A macOS executable built with direct for x86-64 links without text relocations when a
 /// function rounds a float. The code generator calls the C library for `floor`, `ceil` and `trunc`
 /// where the target lacks the rounding instructions, and such a call must be relative to the
 /// instruction, as the linker accepts no absolute address in code.
 #[test]
 #[cfg(target_os = "macos")]
-fn cranelift_x86_64_builds_on_macos_round_floats_without_text_relocations() {
+fn direct_x86_64_builds_on_macos_round_floats_without_text_relocations() {
     // x86-64 programs run on an arm64 Mac through Rosetta; without it the build is still checked.
     let rosetta = Command::new("/usr/bin/arch")
         .args(["-x86_64", "/usr/bin/true"])
@@ -121,7 +115,7 @@ fn cranelift_x86_64_builds_on_macos_round_floats_without_text_relocations() {
         .arg(&program)
         .args([
             "-backend",
-            "cranelift",
+            "direct",
             "-target",
             "x86_64-apple-macosx",
             "-exe",

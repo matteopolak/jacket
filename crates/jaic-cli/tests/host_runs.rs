@@ -48,7 +48,7 @@ fn workspace_host_clock_produces_a_linux_x64_object() {
 }
 
 #[test]
-fn compile_time_clock_reads_the_host_for_every_target_os() {
+fn compile_time_code_reads_a_clock_for_every_target_os() {
     let source = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
         .join("../../tests/fixtures/host-runs/cross-target-compile-time-clock.jai");
 
@@ -58,6 +58,32 @@ fn compile_time_clock_reads_the_host_for_every_target_os() {
                 .arg(&source)
                 .args(["-check", "-os", os, "-cpu", "x64"]),
         );
+    }
+}
+
+/// A plain `#run` of a cross build asks for the time and memory, and the standard library's
+/// embedded files are read with `#run,host`: both check from every machine for every target.
+#[test]
+fn a_cross_build_checks_from_any_machine() {
+    let tests = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../tests/fixtures/host-runs");
+
+    // GetRect draws with GL, which Android lacks.
+    let cases: [(&str, &[&str]); 2] = [
+        (
+            "cross-target-compile-time-host-calls.jai",
+            &["linux", "macos", "windows", "android"],
+        ),
+        ("cross-target-ui-assets.jai", &["linux", "macos", "windows"]),
+    ];
+
+    for (source, systems) in cases {
+        for os in systems {
+            success(
+                test_support::jaic!()
+                    .arg(tests.join(source))
+                    .args(["-check", "-os", os]),
+            );
+        }
     }
 }
 
@@ -102,8 +128,40 @@ fn host_run_fixture(name: &str) -> PathBuf {
 }
 
 #[test]
-fn plain_run_sees_the_host_when_cross_compiling() {
+fn a_host_run_sees_the_host_when_cross_compiling() {
     check_for_foreign_targets(&host_run_fixture("cross-target-compile-time-host.jai"));
+}
+
+#[test]
+fn a_host_run_is_written_in_a_struct_a_using_block_inserted_text_or_a_macro() {
+    check_for_foreign_targets(&host_run_fixture(
+        "cross-target-compile-time-host-scopes.jai",
+    ));
+}
+
+/// The host compiler sees the file, so a name that the struct around a run declares is refused
+/// there, not answered with the file's declaration of the same name.
+#[test]
+fn a_host_run_does_not_read_the_files_declaration_for_a_structs_own() {
+    let dir = test_support::TempDir::new("host-run-shadowed-name");
+    let source = "N :: 1;\nsame :: (n: int) -> int { return n; }\n\
+                  S :: struct { N :: 2; M :: #run,host same(N); }\n\
+                  main :: () { x := S.M; }\n";
+
+    std::fs::write(dir.join("t.jai"), source).unwrap();
+    let os = if cfg!(windows) {
+        "linux"
+    } else {
+        "windows"
+    };
+    let output = test_support::jaic!()
+        .args(["-check", "-os", os, "t.jai"])
+        .current_dir(&dir)
+        .output()
+        .unwrap();
+    let stderr = String::from_utf8_lossy(&output.stderr);
+
+    assert!(stderr.contains("run-host-unsupported"), "{stderr}");
 }
 
 #[test]
@@ -117,16 +175,6 @@ fn results_of_a_run_convert_to_the_target_program() {
 #[test]
 fn build_programs_start_processes_and_drive_workspaces_when_cross_compiling() {
     check_for_foreign_targets(&host_run_fixture("cross-target-metaprogram.jai"));
-}
-
-#[test]
-fn a_run_that_returns_code_stays_on_the_target_compiler() {
-    check_for_foreign_targets(&host_run_fixture("cross-target-code-result.jai"));
-}
-
-#[test]
-fn a_run_that_returns_a_nested_enum_stays_on_the_target_compiler() {
-    check_for_foreign_targets(&host_run_fixture("cross-target-local-enum-result.jai"));
 }
 
 #[test]
@@ -256,7 +304,7 @@ fn type_descriptors_in_a_run_result_are_the_targets_own() {
 }
 
 #[test]
-fn compile_time_file_system_and_cpu_detection_read_the_host_for_every_target() {
+fn a_host_run_reads_the_hosts_files_and_processor_for_every_target() {
     // The compiler runs with the program's directory as its working directory, so the program is
     // copied next to the directories it makes.
     let original = host_run_fixture("cross-target-compile-time-files.jai");
@@ -276,10 +324,46 @@ fn compile_time_file_system_and_cpu_detection_read_the_host_for_every_target() {
 }
 
 #[test]
+fn a_host_run_may_be_the_first_to_use_a_modules_code_value() {
+    let directory = TempDir::new("cross-target-module-code");
+    let source = directory.join("main.jai");
+    let (os, cpu) = foreign_targets()[0];
+    let check = |run: &str| {
+        let text = format!("#import \"Lazy\";\n#run,host {{ {run} }}\nmain :: () {{}}\n");
+
+        std::fs::write(&source, text).unwrap();
+        test_support::jaic!()
+            .arg(&source)
+            .args(["-check", "-no_color", "-os", os, "-cpu", cpu])
+            .arg("-import_dir")
+            .arg(&directory)
+            .output()
+            .unwrap()
+    };
+
+    std::fs::write(
+        directory.join("Lazy.jai"),
+        "ANSWER :: #insert TEXT;\nTEXT :: #code 40 + 2;\n",
+    )
+    .unwrap();
+
+    let modules = check("x: [ANSWER] int;");
+
+    assert!(
+        modules.status.success(),
+        "{}",
+        String::from_utf8_lossy(&modules.stderr)
+    );
+
+    let own = check("c := #code 40 + 2;");
+
+    assert!(String::from_utf8_lossy(&own.stderr).contains("run-host-unsupported"));
+}
+
+#[test]
 fn compile_time_code_in_a_target_only_file_loads_no_target_libraries() {
     // The fixture loads a file per OS; each declares a library no machine has and runs code
-    // that allocates. The file of the target OS is not part of the host program, so its run stays
-    // on the target compiler, which loads no native libraries of its own.
+    // that allocates, which loads no native libraries of its own.
     for (os, cpu) in foreign_targets() {
         success(
             test_support::jaic!()
@@ -289,21 +373,10 @@ fn compile_time_code_in_a_target_only_file_loads_no_target_libraries() {
     }
 }
 
-#[test]
-fn a_run_in_a_branch_only_the_target_takes_stays_on_the_target() {
-    for (os, cpu) in foreign_targets() {
-        success(
-            test_support::jaic!()
-                .arg(host_run_fixture("cross-target-only-branch.jai"))
-                .args(["-check", "-os", os, "-cpu", cpu]),
-        );
-    }
-}
-
 // The fixture calls `sysconf`, which only a Unix host's C library has.
 #[cfg(unix)]
 #[test]
-fn a_run_on_the_target_compiler_asks_the_hosts_c_library_with_the_targets_constants() {
+fn compile_time_code_asks_the_hosts_c_library_with_the_targets_constants() {
     // `get_number_of_processors` calls `sysconf` with the target's `_SC_NPROCESSORS_ONLN`, a
     // different number on Linux and on macOS.
     for (os, cpu) in foreign_targets() {
@@ -318,9 +391,8 @@ fn a_run_on_the_target_compiler_asks_the_hosts_c_library_with_the_targets_consta
 }
 
 #[test]
-fn a_run_naming_a_member_only_the_target_exports_is_checked_on_the_target() {
-    // `Check` exports its porting checks on Windows only. On another host the twin's `Check`
-    // lacks them, and the run falls back to the target compiler, which runs the check.
+fn a_run_uses_a_member_only_the_target_exports() {
+    // `Check` exports its porting checks on Windows only.
     let output = test_support::jaic!()
         .arg(
             PathBuf::from(env!("CARGO_MANIFEST_DIR"))
@@ -335,30 +407,6 @@ fn a_run_naming_a_member_only_the_target_exports_is_checked_on_the_target() {
         stderr.contains("fixed array used as a pointer in assignment"),
         "{stderr}"
     );
-}
-
-#[test]
-fn an_error_reported_while_the_host_twin_loads_is_the_native_builds_error() {
-    let check = |target: &[&str]| {
-        let output = test_support::jaic!()
-            .arg(host_run_fixture("cross-target-load-time-report.jai"))
-            .arg("-check")
-            .args(target)
-            .output()
-            .unwrap();
-
-        assert!(!output.status.success(), "{target:?}");
-        let text = |bytes: &[u8]| String::from_utf8_lossy(bytes).into_owned();
-        (text(&output.stdout), text(&output.stderr))
-    };
-    let native = check(&[]);
-
-    assert!(native.0.starts_with("generated on "), "{native:?}");
-
-    for (os, cpu) in foreign_targets() {
-        // The code runs once, on the host, and its report reads as in a native build.
-        assert_eq!(check(&["-os", os, "-cpu", cpu]), native, "{os} {cpu}");
-    }
 }
 
 #[test]
@@ -378,4 +426,90 @@ fn a_target_only_foreign_procedure_is_unavailable_at_compile_time() {
             "{os} {cpu}: {stderr}"
         );
     }
+}
+
+/// The library behind `File_Watcher` on macOS is built on Macs only: a plain `#run` elsewhere
+/// says so and names `#run,host`, which watches with this machine's own `File_Watcher`.
+#[cfg(not(target_os = "macos"))]
+#[test]
+fn a_watch_in_a_run_built_for_macos_points_to_run_host() {
+    let directory = TempDir::new("host-watch");
+    let check = |run: &str| {
+        std::fs::write(
+            directory.join("watch.jai"),
+            format!(
+                "#import \"Basic\";\n#import \"File_Watcher\";\n\
+                 changed :: (w: *File_Watcher(void), c: *File_Change, d: *void) {{}}\n\
+                 {run} {{\n    w: File_Watcher(void);\n    assert(init(*w, changed));\n    \
+                 assert(add_directories(*w, \".\"));\n    deinit(*w);\n}}\nmain :: () {{}}\n"
+            ),
+        )
+        .unwrap();
+
+        test_support::jaic!()
+            .args(["-check", "watch.jai", "-os", "macos"])
+            .current_dir(directory.path())
+            .output()
+            .unwrap()
+    };
+    let plain = check("#run");
+    let stderr = String::from_utf8_lossy(&plain.stderr);
+
+    assert!(!plain.status.success(), "{stderr}");
+    assert!(
+        stderr.contains("`File_Watcher` for macOS uses a library that only a Mac has")
+            && stderr.contains("`#run,host`")
+            && !stderr.contains("just build"),
+        "{stderr}"
+    );
+
+    let host = check("#run,host");
+
+    assert!(
+        host.status.success(),
+        "{}",
+        String::from_utf8_lossy(&host.stderr)
+    );
+}
+
+#[cfg(unix)]
+#[test]
+fn starting_a_windows_process_is_unavailable_at_compile_time_elsewhere() {
+    let output = test_support::jaic!()
+        .arg(host_run_fixture("cross-target-windows-process.jai"))
+        .args(["-check", "-os", "windows", "-cpu", "x64"])
+        .output()
+        .unwrap();
+    let stderr = String::from_utf8_lossy(&output.stderr);
+
+    assert!(!output.status.success());
+    assert!(
+        stderr.contains("foreign procedure `CreateProcessW` is not available here"),
+        "{stderr}"
+    );
+}
+
+/// An unknown name in code the host compiler checked for a cross build is reported with its
+/// suggestion, not looked up in the target compiler's scopes.
+#[test]
+fn an_error_from_the_host_compiler_is_reported_when_cross_compiling() {
+    let dir = test_support::TempDir::new("host-run-unknown-name");
+    let source =
+        "#run,host {\n    #import \"Basic\";\n    print(\"x\");\n    { if missing() {} }\n}\n";
+
+    std::fs::write(dir.join("t.jai"), source).unwrap();
+    let os = if cfg!(windows) {
+        "linux"
+    } else {
+        "windows"
+    };
+    let output = test_support::jaic!()
+        .args(["-check", "-os", os, "t.jai"])
+        .current_dir(&dir)
+        .output()
+        .unwrap();
+    let stderr = String::from_utf8_lossy(&output.stderr);
+
+    assert!(stderr.contains("unknown identifier `missing`"), "{stderr}");
+    assert!(!stderr.contains("internal"), "{stderr}");
 }

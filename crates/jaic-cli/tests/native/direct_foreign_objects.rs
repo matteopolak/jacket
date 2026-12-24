@@ -1,5 +1,5 @@
 //! Ours: `-backend direct`'s Windows x64 and macOS x86-64 objects, read back on a host where
-//! neither runs (docs/maintainers/native/direct-backend.md, "Windows and macOS objects").
+//! neither runs (`crates/jaic-direct/src/lib.rs`, "Windows and macOS objects").
 //!
 //! Every corpus program is built twice for the target: through the binary encoders and object
 //! writers (the product), and as assembly text that clang's assembler (llvm-mc) turns into an
@@ -36,10 +36,14 @@ const TOOLS: [&str; 7] = [
     "ld64.lld",
 ];
 
-/// A linker stand-in that keeps the objects it is given (`KEEP`): the link itself is done by the
-/// test, with tools that need no SDK.
+/// A linker stand-in that keeps the objects it is given (`KEEP`) and writes an empty program: the
+/// link itself is done by the test, with tools that need no SDK.
 const KEEP_LINKER: &str = "#!/bin/sh\n\
-    for a in \"$@\"; do case \"$a\" in *.o|*.obj) cp \"$a\" \"$KEEP/\" ;; esac; done\n";
+    for a in \"$@\"; do\n\
+      case \"$a\" in *.o|*.obj) cp \"$a\" \"$KEEP/\" ;; *[/-][Oo][Uu][Tt]:*) : >\"${a#*:}\" ;; esac\n\
+      if [ \"$last\" = -o ]; then : >\"$a\"; fi\n\
+      last=$a\n\
+    done\n";
 
 /// The assembler `JAIC_DIRECT_ASSEMBLER` runs: clang for the target (`TRIPLE`).
 const ASSEMBLER: &str = "#!/bin/sh\nexec \"$CLANG\" --target=\"$TRIPLE\" \"$@\"\n";
@@ -72,12 +76,9 @@ fn tool(name: &str, args: &[&std::ffi::OsStr]) -> String {
 }
 
 fn script(dir: &Path, name: &str, text: &str) -> PathBuf {
-    use std::os::unix::fs::PermissionsExt;
-
     let path = dir.join(name);
 
-    std::fs::write(&path, text).unwrap();
-    std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).unwrap();
+    test_support::program::write(&path, text);
     path
 }
 

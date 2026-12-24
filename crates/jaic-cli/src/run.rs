@@ -1,22 +1,26 @@
 //! Running a request: the compile, interpret and write steps.
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::sync::Arc;
 
+use jacket_config::driver::Driver;
 use jaic::build::{BuildEnv, BuildSettings, OutputBackend, OutputType, Workspaces};
 use jaic::interp::{NativeHost, SandboxHost, SharedHost};
 use jaic::sema::{Compiler, DeadCode, NativeFs, Options, ProgramSource, SharedFs};
 use jaic::shared::Shared;
 use jaic::target::TargetOs;
 use jaic_cli_args::cli::{Cli, Mode};
-use jaic_cli_args::options::{NO_MAIN_STATUS, NO_NATIVE_BACKEND_STATUS};
+use jaic_cli_args::options::NO_NATIVE_BACKEND_STATUS;
 use jaic_cli_args::tuning;
 
 use super::backend::{BuildFailure, NO_NATIVE_BACKEND, build, native_backend};
 use super::leak::{LeakOnExit, flush_sandbox};
+use super::missing_main::missing_main;
 use super::native_paths::native_lib_dirs;
 use super::parse::{check_input, print_cli_error, print_error, shown};
 use super::timings;
+use super::warnings::{Judge, Shown, WorkspaceWarnings};
 
 /// Compile-time runs listed by `-profile_runs`.
 const RUN_COST_ROWS: usize = 25;
@@ -125,7 +129,7 @@ fn compile_and_run(mut cli: Cli) -> ExitCode {
 
     if let Err(error) = check_input(&cli.file) {
         // An input that cannot be read is a failure of the command (1), not a mistake in
-        // its arguments (2); see docs/maintainers/compiler/diagnostics.md.
+        // its arguments (2); see crates/jaic-syntax/src/diagnostics.rs.
         print_cli_error(error);
         return ExitCode::from(1);
     }
@@ -214,7 +218,16 @@ fn compile_and_run(mut cli: Cli) -> ExitCode {
         }
     }
 
-    let workspaces = create_workspaces(&cli, &options, &fs, &shared_sandbox);
+    let reported = Shown::default();
+    let judge = match Judge::new(&cli.levels, &path, cli.quiet) {
+        Ok(judge) => judge,
+        Err(e) => {
+            super::parse::print_cli_error(e);
+            return ExitCode::from(1);
+        }
+    };
+    let observer = WorkspaceWarnings::new(&judge, reported.clone());
+    let workspaces = create_workspaces(&cli, &options, &fs, &shared_sandbox, observer);
     // With `+Plugin` the top-level program is the plugins' metaprogram: it runs on the host, and
     // the target is the program's, which the workspace it creates starts from.
     let top_level = if cli.plugins.is_empty() {
@@ -268,6 +281,7 @@ fn compile_and_run(mut cli: Cli) -> ExitCode {
         wasi,
         &shared_sandbox,
         &workspaces,
+        (&judge, &reported),
     ) {
         return ExitCode::from(1);
     }
@@ -287,6 +301,11 @@ fn compile_and_run(mut cli: Cli) -> ExitCode {
 
     if workspaces.borrow().any_failed() {
         return ExitCode::from(1);
+    }
+
+    if let Err(message) = Workspaces::check_built_choice(&workspaces, &compiler) {
+        print_error(&message);
+        return ExitCode::from(2);
     }
 
     if cli.verbose {
@@ -332,8 +351,15 @@ fn compile_and_run(mut cli: Cli) -> ExitCode {
                 compiler.fill_unit_cache_as_resolved(CACHE_FILL_SHARE);
             }
 
-            cache.flush_disk(&compiler.library_files());
+            cache.flush_disk();
         });
+    }
+
+    for file in [&cli.deps_file, &cli.emit_references].into_iter().flatten() {
+        if let Err(message) = jaic::build::check_not_a_source(&compiler, file) {
+            print_error(&message);
+            return ExitCode::from(1);
+        }
     }
 
     if let Some(file) = &cli.deps_file
@@ -368,7 +394,7 @@ fn compile_and_run(mut cli: Cli) -> ExitCode {
         let cache = std::sync::Arc::new(jaic::sema::unit_cache::UnitCache::default());
 
         compiler.options.unit_cache = Some(cache.clone());
-        compiler.fill_unit_cache();
+        compiler.fill_unit_cache(&[]);
 
         let stats = cache.stats();
 
@@ -392,14 +418,24 @@ fn compile_and_run(mut cli: Cli) -> ExitCode {
             jaic::progress::finish("compiled", "", "");
             jaic::progress::after("running", &shown(&path));
 
-            if cli.plugins.is_empty() {
+            // Without a `main` the file's work is its compile-time code, which has run. A `main`
+            // that `#scope_file` hides was meant to run, so that is an error, as in a build.
+            if cli.plugins.is_empty() && settings.do_output && compiler.private_main().is_some() {
+                let created = workspaces.borrow().created_workspaces();
+
+                if let Some(code) = missing_main(&compiler, &path, &settings, created) {
+                    return code;
+                }
+            }
+
+            if let Some(program) = Workspaces::take_program_to_run(&workspaces) {
+                let mut program = LeakOnExit::new(*program, |c| c.ct.interp.stop_for_exit());
+                interpret(&mut program, &cli, &path, &main_dir, sandbox.as_ref())
+            } else if cli.plugins.is_empty() {
                 // The written code's checks, as the build's settings left them; compile-time
                 // code kept them all.
                 jaic::build::profile::turn_off_checks(&mut compiler, &settings);
                 interpret(&mut compiler, &cli, &path, &main_dir, sandbox.as_ref())
-            } else if let Some(program) = Workspaces::take_program_to_run(&workspaces) {
-                let mut program = LeakOnExit::new(*program, |c| c.ct.interp.stop_for_exit());
-                interpret(&mut program, &cli, &path, &main_dir, sandbox.as_ref())
             } else {
                 // The plugins asked for no output: there is no program to run.
                 ExitCode::SUCCESS
@@ -415,6 +451,10 @@ fn compile_and_run(mut cli: Cli) -> ExitCode {
             let code = write_program(&mut compiler, &cli, &path, settings, created);
 
             if code == ExitCode::SUCCESS {
+                // The output that was written says what the build was: a metaprogram's
+                // workspace sets its own options.
+                let optimized = jaic::progress::written_optimized().unwrap_or(optimized);
+
                 if optimized {
                     jaic::progress::finish("built", "optimized", "");
                 } else {
@@ -503,18 +543,37 @@ fn unusual_toolchain() -> Option<String> {
         parts.push(note);
     }
 
-    if jacket_config::env::STDLIB
-        .get()
-        .is_some_and(|s| !s.is_empty())
-    {
-        parts.push("custom stdlib".to_string());
-    }
+    let source = jaic::paths::stdlib_source();
 
-    if cfg!(debug_assertions) {
+    parts.extend(stdlib_note(source));
+
+    if development_build(cfg!(debug_assertions), source) {
         parts.push("development build".to_string());
     }
 
     (!parts.is_empty()).then(|| parts.join(", "))
+}
+
+/// Whether the toolchain row says `development build`: a debug build, unless it runs from an
+/// installation's layout (`jacket doc` runs its captures that way).
+fn development_build(debug: bool, source: jaic::paths::StdlibSource) -> bool {
+    debug && source != jaic::paths::StdlibSource::Executable
+}
+
+/// What the toolchain row says of where the standard library comes from: nothing for the
+/// installed one beside the executable.
+///
+/// ```text
+/// stdlib_note(StdlibSource::Checkout) == Some("stdlib from checkout")
+/// ```
+fn stdlib_note(source: jaic::paths::StdlibSource) -> Option<String> {
+    use jaic::paths::StdlibSource;
+
+    match source {
+        StdlibSource::Variable => Some("custom stdlib (JAIC_STDLIB)".to_string()),
+        StdlibSource::Checkout => Some("stdlib from checkout".to_string()),
+        StdlibSource::Executable => None,
+    }
 }
 
 /// Resolve the main file and move into its directory. Like `jai`, the program runs from the
@@ -522,7 +581,11 @@ fn unusual_toolchain() -> Option<String> {
 /// paths given on the command line stay relative to the original directory, so they are made
 /// absolute first. Returns the main file and its directory.
 fn enter_main_directory(cli: &mut Cli) -> Result<(PathBuf, PathBuf), ExitCode> {
-    let path = jaic::canonicalize(&cli.file).unwrap_or_else(|_| PathBuf::from(&cli.file));
+    // Absolute even where the file's real path cannot be resolved (Windows inside an
+    // `AppContainer`): the directory changes below, and a relative name would then miss.
+    let file = Path::new(&cli.file);
+    let path = jaic::paths::real_or_absolute(file, jaic::canonicalize(file))
+        .unwrap_or_else(|| file.to_path_buf());
     let absolute = |p: &PathBuf| std::path::absolute(p).unwrap_or_else(|_| p.clone());
 
     cli.shared.imports = cli.shared.imports.iter().map(absolute).collect();
@@ -532,6 +595,11 @@ fn enter_main_directory(cli: &mut Cli) -> Result<(PathBuf, PathBuf), ExitCode> {
         .iter()
         .map(|(package, dir)| (absolute(package), absolute(dir)))
         .collect();
+
+    for (_, dir) in &mut cli.shared.binding_dirs {
+        *dir = absolute(dir);
+    }
+
     cli.output_path = cli.output_path.as_ref().map(absolute);
     cli.intermediate_path = cli.intermediate_path.as_ref().map(absolute);
     cli.sysroot = cli.sysroot.as_ref().map(absolute);
@@ -552,8 +620,12 @@ fn enter_main_directory(cli: &mut Cli) -> Result<(PathBuf, PathBuf), ExitCode> {
     }
 
     cli.emit_ir = cli.emit_ir.as_ref().map(absolute);
-    let main_dir = path.parent().map(PathBuf::from).unwrap_or_default();
+    let main_dir = path.parent().map_or_default(PathBuf::from);
     let started_in = std::env::current_dir().unwrap_or_default();
+
+    if cli.mode == Mode::Interp {
+        jaic::set_interpreted_working_directory(&started_in);
+    }
 
     jaic::set_display_base(started_in);
 
@@ -582,17 +654,71 @@ pub(super) fn compiler_options(cli: &Cli, stdlib: &Path, main: &Path) -> Result<
     Ok(options)
 }
 
+/// The builds `jacket dep sync` recorded for `main`: in its project, else beside it.
+fn recorded_bindings(
+    main: &Path,
+    project: Option<&jacket_config::Location>,
+) -> jacket_config::bindings::Roots {
+    let files = jacket_config::Disk;
+    let main = jaic::canonicalize(main).unwrap_or_else(|_| main.to_path_buf());
+    let Some(project) = project else {
+        let beside = main.parent().unwrap_or(&main);
+
+        return jacket_config::bindings::roots(&files, beside, &BTreeMap::new());
+    };
+    // A settings file that does not read is jacket's to report.
+    let Ok(loaded) = jacket_config::load_at(&files, project.clone()) else {
+        return jacket_config::bindings::Roots::default();
+    };
+    let root = loaded.workspace_root.as_deref().unwrap_or(&project.dir);
+    let mut entries = loaded.config.dependencies.clone();
+
+    entries.extend(loaded.config.workspace.dependencies.clone());
+    jacket_config::bindings::roots(&files, root, &entries)
+}
+
+/// `path` as a shell takes it.
+fn shell_word(path: &Path) -> String {
+    let text = path.display().to_string();
+
+    if text.contains(' ') {
+        format!("\"{text}\"")
+    } else {
+        text
+    }
+}
+
 /// [`compiler_options`] for the machine jaic runs on, whatever the target.
 fn host_options(cli: &Cli, stdlib: &Path, main: &Path) -> Options {
     let mut inputs = jaic::project::ProgramInputs::for_file(&NativeFs, main, stdlib);
 
-    inputs.extra.extend(cli.shared.imports.iter().cloned());
-    inputs.packages = jaic::sema::PackageImports::grouped(&cli.shared.package_imports);
+    cli.shared.add_roots(&mut inputs);
+
+    // Run directly, jaic reads what `jacket dep sync` built; jacket passes it on the command line.
+    let project = jacket_config::locate(
+        &jacket_config::Disk,
+        &jaic::canonicalize(main).unwrap_or_else(|_| main.to_path_buf()),
+    );
+
+    if inputs.bindings.built.is_empty() && inputs.bindings.pinned.is_empty() {
+        inputs.bindings = recorded_bindings(main, project.as_ref());
+    }
+
+    if Driver::current() == Driver::Jaic || project.is_none() {
+        inputs.bindings.sync_file = Some(shell_word(main));
+    }
+
     let mut options = Options::for_program(&NativeFs, main, &inputs);
 
     if cli.no_dce {
         options.dead_code = DeadCode::None;
     }
+
+    options.module_entry = cli.module_entry;
+    options.check_unused_in = cli
+        .check_unused_in
+        .as_ref()
+        .map(|dir| jaic::canonicalize(dir).unwrap_or_else(|_| dir.clone()));
 
     // A `#run` that never ends must not hang a build: 0 asks for no limit.
     options.eval_step_limit = match cli.tuning.run_budget {
@@ -605,6 +731,8 @@ fn host_options(cli: &Cli, stdlib: &Path, main: &Path) -> Options {
     options.eval_step_flag = Some("-run_budget");
     // Native output and a compile-time debugger have a use for variable and type descriptions.
     options.debug_info = cli.mode == Mode::Build || cli.tuning.debug_compile_time.is_some();
+
+    options.names_without_positions = cli.tuning.module_units;
 
     if cli.backtrace_on_crash && options.os != TargetOs::Wasm {
         options.backtrace_on_crash = true;
@@ -623,6 +751,7 @@ fn create_workspaces(
     options: &Options,
     fs: &SharedFs,
     shared_sandbox: &Shared<SandboxHost>,
+    observer: WorkspaceWarnings,
 ) -> jaic::build::SharedWorkspaces {
     // What workspaces created by metaprograms ask for is written by a build and `-interp` alike:
     // `-interp` differs only in interpreting the top-level program instead of compiling it.
@@ -641,11 +770,13 @@ fn create_workspaces(
         fs: fs.clone(),
         options: options.clone(),
         backend,
-        unwritten_output_hint: (cli.mode == Mode::Check && !cli.quiet).then(|| {
-            jaic::build::UnwrittenOutputHint {
+        // Under `jacket check` nobody expects output: the command says it only checks.
+        unwritten_output_hint: (cli.mode == Mode::Check
+            && !cli.quiet
+            && jacket_config::driver::Driver::current() == jacket_config::driver::Driver::Jaic)
+            .then(|| jaic::build::UnwrittenOutputHint {
                 main_file: cli.file.clone(),
-            }
-        }),
+            }),
         command_line: cli.command_line.clone(),
         make_host: Box::new(move |os, narrow| {
             if os == TargetOs::Wasm || narrow {
@@ -666,7 +797,7 @@ fn create_workspaces(
                 jaic::build::ReportSeverity::Info => jaic::progress::report(text),
             }
         }),
-        observer: None,
+        observer: Some(Box::new(observer)),
     });
     let requested = requested_settings(cli, options);
 
@@ -684,6 +815,23 @@ fn create_workspaces(
         // The program the plugins compile is interpreted, not written: it is the first
         // workspace the plugin metaprogram creates.
         Workspaces::run_instead_of_writing(&workspaces, Workspaces::FIRST_CREATED_WORKSPACE);
+    } else if cli.mode == Mode::Interp && Driver::current() == Driver::Jacket {
+        // Under jacket a build file is how the project is built, so running it is running
+        // what it builds.
+        let command = jacket_config::env::RUN_COMMAND
+            .non_empty()
+            .map_or_else(Vec::new, |words| {
+                words
+                    .to_string_lossy()
+                    .lines()
+                    .map(std::ffi::OsString::from)
+                    .collect()
+            });
+
+        // jacket refused a `--bin` without a name before it started us.
+        if let Err(message) = Workspaces::run_built_program(&workspaces, command) {
+            print_error(&message);
+        }
     }
 
     workspaces
@@ -784,7 +932,7 @@ fn print_deps(compiler: &Compiler, workspaces: &Workspaces) {
         out.push('\n');
     }
 
-    print!("{out}");
+    jaic::stdout::write_or_exit(&out, 1);
 }
 
 /// `-deps_file`: the same list as `-deps`, one file per line, written to `path` through a
@@ -830,30 +978,9 @@ fn compile_front_end(
     wasi: bool,
     shared_sandbox: &Shared<SandboxHost>,
     workspaces: &jaic::build::SharedWorkspaces,
+    (judge, reported): (&Judge, &Shown),
 ) -> bool {
-    // The rules a flag allows stay off for the compile. A rule no flag names takes its level
-    // from `jacket.toml`, which is read before the compile only when such a rule could be
-    // allowed there, so a rule the file allows does none of its work either.
-    let flagged = jaic::meaning::LintSet::from_levels(&cli.levels);
-    let settled: Option<jaic::diagnostics::Levels> = if flagged
-        .rules()
-        .iter()
-        .any(|i| !cli.levels.set_by_name(i.name))
-    {
-        match project_lint_levels(path) {
-            Ok(settings) => settings.map(|s| cli.levels.clone().with_settings(s)),
-            Err(e) => {
-                super::parse::print_cli_error(e);
-                return false;
-            }
-        }
-    } else {
-        None
-    };
-    let levels = settled.as_ref().unwrap_or(&cli.levels);
-    let set = jaic::meaning::LintSet::from_levels(levels);
-
-    jaic::meaning::enable(compiler, &set);
+    judge.enable(compiler);
 
     let compiled = if cli.plugins.is_empty() {
         // The settings prelude first, so the build's settings are in place before the program's
@@ -881,6 +1008,7 @@ fn compile_front_end(
         timings::time("front end", || {
             let compiled = compiler.compile_sources(&sources);
 
+            timings::set_script(path);
             timings::set_workspaces(workspaces.borrow().created_workspaces());
             compiled
         })
@@ -888,8 +1016,9 @@ fn compile_front_end(
         let source = cli.plugin_metaprogram(path, wasi);
 
         timings::time("front end", || {
-            let compiled = compiler.compile_sources(&[ProgramSource::Generated(source)]);
+            let compiled = compiler.compile_sources(&[ProgramSource::Plugins(source)]);
 
+            timings::set_script(path);
             timings::set_workspaces(workspaces.borrow().created_workspaces());
             compiled
         })
@@ -900,102 +1029,26 @@ fn compile_front_end(
         flush_sandbox(shared_sandbox);
     }
 
-    // The warnings as `-A`, `-W`, `-D` and `[lint]` and the `// jailint: allow(...)` comments leave
-    // them. A warning a level allows is dropped before its file is read for comments.
-    let mut silencer = jaic::suppress::Silencer::default();
-    let state = jaic::meaning::State::default();
-    let mut found = jaic::meaning::check(
-        compiler,
-        &set,
-        levels,
-        &state,
-        &mut silencer,
-        compiled.is_ok(),
-    );
-
-    // After every rule has been through the comments: what no finding used is stale. The
-    // compiler's warnings are never judged, so they need not have been through them.
-    found.extend(jaic::meaning::judge_suppressions(
-        compiler, levels, &state, &silencer,
-    ));
-    // A warning no flag names takes its level from the file, which is read here if it was not
-    // before the compile.
-    let settled_late;
-    let levels = if settled.is_none()
-        && compiler
-            .diag
-            .warnings
-            .iter()
-            .any(|w| !cli.levels.set_by_flag(w.code))
-    {
-        match project_lint_levels(path) {
-            Ok(Some(settings)) => {
-                settled_late = cli.levels.clone().with_settings(settings);
-                &settled_late
-            }
-            Ok(None) => &cli.levels,
-            Err(e) => {
-                super::parse::print_cli_error(e);
-                return false;
-            }
+    let judged = match judge.report(compiler, compiled.is_ok(), reported) {
+        Ok(judged) => judged,
+        Err(e) => {
+            super::parse::print_cli_error(e);
+            return false;
         }
-    } else {
-        levels
     };
-    let warnings: Vec<_> = compiler
-        .diag
-        .warnings
-        .iter()
-        .filter_map(|w| {
-            let path = levels
-                .has_overrides()
-                .then(|| {
-                    let source = compiler.src.sources.try_get(w.span.file)?;
-
-                    Some(compiler.src.fs.canonical(Path::new(source.path.as_file()?)))
-                })
-                .flatten();
-            let leveled = levels.apply_at(w.clone(), path.as_deref())?;
-
-            // A comment silences a warning whatever level it has, so a denied one too.
-            (!silencer.silences(compiler, w)).then_some(leveled)
-        })
-        .collect();
-
-    found.sort_by(|(_, a), (_, b)| (&a.path, a.start).cmp(&(&b.path, b.start)));
-    let denied = warnings
-        .iter()
-        .any(|w| w.severity == jaic::diagnostics::Severity::Error)
-        || found
-            .iter()
-            .any(|(_, l)| l.level == jaic::diagnostics::Level::Deny);
-
-    if !cli.quiet || denied {
-        for warning in &warnings {
-            if !cli.quiet || warning.severity == jaic::diagnostics::Severity::Error {
-                jaic::progress::report_warning(&compiler.render(warning));
-            }
-        }
-
-        for (file, lint) in &found {
-            if !cli.quiet || lint.level == jaic::diagnostics::Level::Deny {
-                jaic::progress::report_warning(&jaic::meaning::render_lint(compiler, *file, lint));
-            }
-        }
-    }
 
     let failure = compiled.as_ref().err().map(|d| d.code);
-    let shown = warnings.iter().map(|w| w.code).filter(|_| !cli.quiet);
+    let codes = judged.codes.iter().copied();
 
     if let Err(d) = compiled {
         jaic::progress::report_error(&compiler.render(&d));
-        explain_hint(failure.into_iter().chain(shown));
+        explain_hint(failure.into_iter().chain(codes));
 
         return false;
     }
 
-    explain_hint(shown);
-    !denied
+    explain_hint(codes);
+    !judged.denied
 }
 
 /// When stderr is a terminal, one line pointing at `jacket explain` for the first of `codes`
@@ -1055,37 +1108,6 @@ fn interpret(
             ExitCode::from(1)
         }
     }
-}
-
-/// The error for a program with no usable `main`, or `None` when it has one or its output is
-/// not an executable. `created` is how many workspaces the file's compile-time code made: a file
-/// with no `main` that made one is a build file that forgot to turn its own output off.
-fn missing_main(
-    compiler: &Compiler,
-    path: &Path,
-    settings: &BuildSettings,
-    created: usize,
-) -> Option<ExitCode> {
-    if settings.output_type != OutputType::Executable || !compiler.misses_main() {
-        return None;
-    }
-
-    let file = shown(path);
-    let help = if created > 0 {
-        format!(
-            "`{file}` built another workspace, so it is a build file: add \
-             `set_build_options_dc(.{{do_output = false}});` to its `#run` so it writes no program of its own"
-        )
-    } else {
-        format!(
-            "add `main :: () {{ ... }}` as the program's starting point, or use `jaic {file} -check` to only check the code"
-        )
-    };
-
-    print_error(&format!(
-        "`{file}` has no `main` procedure, so there is no program to write\nhelp: {help}"
-    ));
-    Some(ExitCode::from(NO_MAIN_STATUS))
 }
 
 /// A build: write the top-level program unless the metaprogram turned its output off.
@@ -1216,34 +1238,6 @@ fn print_unit_records(
     }
 }
 
-/// The `[lint]` levels of the `jacket.toml` nearest the program's main file, if there is one, so
-/// `jaic`, `jacket build` and the language server agree on which warnings are shown. Read only
-/// when a warning has a level the flags did not decide, so a compile with nothing to say, or
-/// with every rule allowed on the command line, never looks for the file.
-fn project_lint_levels(
-    path: &Path,
-) -> Result<Option<jaic::lints::LintLevels>, jaic_cli_args::options::CliError> {
-    let dir = path
-        .parent()
-        .filter(|p| !p.as_os_str().is_empty())
-        .unwrap_or(Path::new("."));
-    // Without Windows' verbatim prefix, as the paths of the files the levels are asked about.
-    let dir = jaic::canonicalize(dir).unwrap_or_else(|_| dir.to_path_buf());
-    let Some(location) = jacket_config::locate(&jacket_config::Disk, &dir) else {
-        return Ok(None);
-    };
-    // Not checked: the problems a check finds are `jailint`'s to report, and running them
-    // compiles every path pattern of the file.
-    let loaded = jacket_config::load_at(&jacket_config::Disk, location)
-        .map_err(|e| jaic_cli_args::options::CliError::new(e.to_string()))?;
-
-    jaic::lints::LintLevels::from_lint(&loaded.config.lint, loaded.dir())
-        .map(Some)
-        .map_err(|e| {
-            jaic_cli_args::options::CliError::new(format!("in `{}`, {e}", loaded.file().display()))
-        })
-}
-
 /// The cache of `root` for the library at `library`, which `options` then use: what an earlier
 /// compile kept for this build of the compiler, this target and this state of the library.
 /// `None` when the folder cannot be made.
@@ -1277,3 +1271,31 @@ const CACHE_FILL_SHARE: u64 = 60;
 
 /// About how many bytes a cache folder may hold.
 const CACHE_LIMIT: u64 = 512 << 20;
+
+#[cfg(test)]
+mod tests {
+    use jaic::paths::StdlibSource;
+
+    use super::{development_build, stdlib_note};
+
+    #[test]
+    fn a_debug_build_in_an_installation_layout_is_not_a_development_build() {
+        assert!(development_build(true, StdlibSource::Checkout));
+        assert!(development_build(true, StdlibSource::Variable));
+        assert!(!development_build(true, StdlibSource::Executable));
+        assert!(!development_build(false, StdlibSource::Checkout));
+    }
+
+    #[test]
+    fn the_toolchain_row_names_a_library_that_is_not_the_installed_one() {
+        assert_eq!(stdlib_note(StdlibSource::Executable), None);
+        assert_eq!(
+            stdlib_note(StdlibSource::Checkout).as_deref(),
+            Some("stdlib from checkout")
+        );
+        assert_eq!(
+            stdlib_note(StdlibSource::Variable).as_deref(),
+            Some("custom stdlib (JAIC_STDLIB)")
+        );
+    }
+}

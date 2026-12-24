@@ -98,6 +98,30 @@ fn a_build_metaprogram_is_compiled_with_the_profile() {
     succeeded(&jaic(&dir, &["build.jai", "-build_settings", RELEASE]));
 }
 
+/// `compiler_create_workspace` starts with a debug build's LLVM switches, which keep every call:
+/// an optimized profile has to replace them, as `-O2` does on the command line.
+#[test]
+fn an_optimized_profile_lets_a_created_workspace_inline() {
+    let dir = TempDir::new("build-profile-inlining");
+    let build = r#"#import "Basic";
+#import "Compiler";
+#import "Extensions/Build_Profile";
+#run {
+    set_build_options_dc(.{do_output = false});
+    options := get_build_options(compiler_create_workspace("unused"));
+    apply_build_profile(*options);
+    llvm := options.llvm_options;
+    assert(!llvm.disable_inlining);
+    assert(llvm.enable_tail_calls);
+    assert(llvm.enable_loop_unrolling);
+    assert(llvm.enable_loop_vectorization);
+}
+"#;
+
+    std::fs::write(dir.join("build.jai"), build).unwrap();
+    succeeded(&jaic(&dir, &["build.jai", "-build_settings", RELEASE]));
+}
+
 #[test]
 fn default_metaprogram_applies_the_profile_to_its_target() {
     let dir = TempDir::new("build-profile-default-metaprogram");
@@ -480,6 +504,37 @@ fn build_program_reads_relative_files_from_the_callers_folder() {
     assert_eq!(String::from_utf8_lossy(&ran.stdout), "44\n", "{ran:?}");
 }
 
+/// The `import` hook receives each import of the workspace, with the module's name.
+#[test]
+fn wait_for_build_passes_imports_to_their_hook() {
+    let dir = TempDir::new("build-profile-import-hook");
+    let build = r#"#import "Basic";
+#import "Compiler";
+#import "Extensions/Build_Profile";
+
+on_import :: (message: *Message_Import, data: *void) {
+    if message.module_name == "Math" then (cast(*int) data).* += 1;
+}
+
+#run {
+    set_build_options_dc(.{do_output = false});
+    options := get_build_options();
+    options.output_type = .NO_OUTPUT;
+    seen := 0;
+    assert(build_program(.["main.jai"], options, .{ data = *seen, import = on_import }));
+    print("imports of Math: %\n", seen);
+}
+"#;
+
+    std::fs::write(dir.join("main.jai"), "#import \"Math\";\nmain :: () {}\n").unwrap();
+    std::fs::write(dir.join("build.jai"), build).unwrap();
+    let output = jaic(&dir, &["build.jai"]);
+    let stdout = String::from_utf8_lossy(&output.stdout);
+
+    assert!(output.status.success(), "{output:?}");
+    assert!(stdout.contains("imports of Math: 1"), "{stdout}");
+}
+
 /// `build_program` builds the program and `copy_next_to_output` puts a folder of assets next to
 /// it.
 #[test]
@@ -524,4 +579,28 @@ fn a_build_program_copies_its_assets_next_to_the_output() {
     let ran = run(&out.join("main"));
 
     assert_eq!(String::from_utf8_lossy(&ran.stdout), "44\n", "{ran:?}");
+}
+
+/// An optimized build's settings prelude reads the options and sets them again, which must not
+/// turn `-shared` back into an executable.
+#[test]
+fn an_optimized_shared_library_needs_no_main() {
+    let dir = TempDir::new("build-profile-shared");
+    let library = r#"#import "Basic";
+#import "Compiler";
+#run assert(get_build_options().output_type == .DYNAMIC_LIBRARY);
+#program_export "answer"
+answer :: () -> s32 #c_call { return 42; }
+"#;
+
+    std::fs::write(dir.join("lib.jai"), library).unwrap();
+
+    for flag in ["-O2", "-o"] {
+        succeeded(&jaic(&dir, &["lib.jai", "-shared", flag]));
+    }
+
+    succeeded(&jaic(
+        &dir,
+        &["lib.jai", "-shared", "-build_settings", RELEASE],
+    ));
 }

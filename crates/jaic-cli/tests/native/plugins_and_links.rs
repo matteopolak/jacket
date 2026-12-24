@@ -215,12 +215,7 @@ fn ensure_debug_helper() -> Result<(), String> {
 
     let script = repo_root().join("tools/developer_checks/build_developer_debug.py");
 
-    // The script imports its helpers from `tools/`.
-    match Command::new("python3")
-        .env("PYTHONPATH", repo_root().join("tools"))
-        .arg(script)
-        .output()
-    {
+    match Command::new("python3").arg(script).output() {
         Ok(out) if out.status.success() => Ok(()),
         Ok(out) => Err(String::from_utf8_lossy(&out.stderr).trim().to_string()),
         Err(error) => Err(format!(
@@ -239,7 +234,7 @@ fn backtrace_sees_compiled_callers() {
     }
 
     if let Err(reason) = ensure_debug_helper() {
-        eprintln!("skipping: the native Debug helper is not built and {reason}");
+        test_support::toolchain::unavailable("the native Debug helper is not built", &reason);
         return;
     }
 
@@ -554,6 +549,42 @@ fn custom_link_command_with_several_codegen_units() {
     assert_eq!(String::from_utf8_lossy(&ran.stdout), "started at start\n");
 }
 
+/// A program that imports `Clipboard` without using it starts on a machine without X11. One that
+/// uses it is linked with libX11, which only the C code behind `Clipboard` calls.
+#[cfg(target_os = "linux")]
+#[test]
+fn only_a_program_that_uses_the_clipboard_needs_x11() {
+    let dir = TempDir::new("native-clipboard-x11");
+
+    for (name, main, needed) in [
+        ("unused", "", false),
+        ("used", "os_clipboard_set_text(\"copied\");", true),
+    ] {
+        let source = dir.join(format!("{name}.jai"));
+        let exe = dir.join(name);
+
+        std::fs::write(
+            &source,
+            format!("#import \"Clipboard\";\nmain :: () {{ {main} }}\n"),
+        )
+        .unwrap();
+        let output = jaic!().arg(&source).arg("-exe").arg(&exe).output().unwrap();
+
+        assert!(
+            output.status.success(),
+            "{name}: {}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        let program = std::fs::read(&exe).unwrap();
+
+        assert_eq!(
+            program.windows(9).any(|bytes| bytes == b"libX11.so"),
+            needed,
+            "{name}"
+        );
+    }
+}
+
 /// `backtrace_on_crash` decides whether the program installs the crash handler, and
 /// `minimum_os_version` is the oldest macOS the program says it runs on.
 #[cfg(unix)]
@@ -644,7 +675,10 @@ fn library_search_directory_added_by_a_metaprogram() {
         .current_dir(&dir)
         .output()
     else {
-        eprintln!("skipping: no C compiler");
+        test_support::toolchain::unavailable(
+            "no C compiler",
+            "install `cc` (Debian: `apt install clang`)",
+        );
         return;
     };
 
@@ -930,4 +964,202 @@ fn a_later_workspace_links_the_dynamic_library_by_library_name() {
     let run = Command::new(dir.join("program")).output().unwrap();
 
     assert_eq!(String::from_utf8_lossy(&run.stdout), "Hello Sailor!\n");
+}
+
+/// A static library named `alpha` is written as `alpha.a`, so a later workspace's
+/// `#library "alpha"` finds it.
+#[cfg(unix)]
+#[test]
+fn a_later_workspace_links_the_static_library_by_library_name() {
+    let dir = TempDir::new("native-static-library-link");
+
+    std::fs::write(
+        dir.join("lib.jai"),
+        "#program_export\nanswer :: () -> s32 #c_call { return 42; }\n",
+    )
+    .unwrap();
+    std::fs::write(
+        dir.join("main.jai"),
+        "#import \"Basic\";\nalpha :: #library \"alpha\";\n\
+         answer :: () -> s32 #foreign alpha;\n\n\
+         main :: () { print(\"%\\n\", answer()); }\n",
+    )
+    .unwrap();
+    std::fs::write(
+        dir.join("meta.jai"),
+        BUILD_LIBRARY_THEN_PROGRAM
+            .replace(".DYNAMIC_LIBRARY", ".STATIC_LIBRARY")
+            .replace("\"made\"", "\"alpha\"")
+            .replace(
+                "MAIN_WORKSPACE",
+                "w2 := compiler_create_workspace();\n\
+                 \x20   options2 := get_build_options(w2);\n\
+                 \x20   options2.output_executable_name = \"program\";\n\
+                 \x20   set_build_options(options2, w2);\n\
+                 \x20   add_build_file(\"main.jai\", w2);",
+            ),
+    )
+    .unwrap();
+    let output = jaic!()
+        .args(["meta.jai", "-interp"])
+        .current_dir(&dir)
+        .output()
+        .unwrap();
+
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert!(dir.join("alpha.a").is_file());
+    let run = Command::new(dir.join("program")).output().unwrap();
+
+    assert_eq!(String::from_utf8_lossy(&run.stdout), "42\n");
+}
+
+/// A linker that succeeds without writing anything is an error, and an earlier build's program
+/// stays.
+#[cfg(unix)]
+#[test]
+fn a_linker_that_writes_no_output_is_an_error() {
+    let dir = TempDir::new("native-silent-linker");
+    let source = dir.join("a.jai");
+    let exe = dir.join("o");
+
+    std::fs::write(&source, "main :: () {}\n").unwrap();
+    std::fs::write(&exe, "the earlier build").unwrap();
+    let build = jaic!()
+        .arg(&source)
+        .arg("-exe")
+        .arg(&exe)
+        .args(["-linker", "true"])
+        .output()
+        .unwrap();
+    let stderr = String::from_utf8_lossy(&build.stderr);
+
+    assert!(!build.status.success(), "{stderr}");
+    assert!(stderr.contains("the linker wrote no output"), "{stderr}");
+    assert_eq!(std::fs::read(&exe).unwrap(), b"the earlier build");
+    assert_eq!(
+        std::fs::read_dir(dir.path())
+            .unwrap()
+            .filter(|e| {
+                let name = e.as_ref().unwrap().file_name();
+
+                name.to_string_lossy().starts_with(".jaic-link-")
+            })
+            .count(),
+        0,
+        "the private folder is removed"
+    );
+}
+
+/// A `+Name` that cannot be used says which argument is wrong.
+#[test]
+fn plugin_argument_errors_name_the_argument() {
+    let dir = TempDir::new("native-plugin-arguments");
+
+    std::fs::create_dir(dir.join("modules")).unwrap();
+    std::fs::write(
+        dir.join("modules/Quiet.jai"),
+        "#import \"Compiler\";\n#import \"Basic\";\n\
+         get_plugin :: () -> *Metaprogram_Plugin { return New(Metaprogram_Plugin); }\n",
+    )
+    .unwrap();
+    std::fs::write(dir.join("m.jai"), "main :: () {}\n").unwrap();
+
+    for (arguments, message) in [
+        (
+            &["+Basic"][..],
+            "`+Basic`: module `Basic` is not a plugin, as it has no `get_plugin`",
+        ),
+        (
+            &["+Quiet", "bogus"],
+            "`+Quiet` takes no options, but `bogus` follows it",
+        ),
+    ] {
+        let build = jaic!()
+            .arg("m.jai")
+            .args(["-import_dir", "modules"])
+            .args(arguments)
+            .current_dir(dir.path())
+            .output()
+            .unwrap();
+        let stderr = String::from_utf8_lossy(&build.stderr);
+
+        assert!(!build.status.success(), "{stderr}");
+        assert!(stderr.contains(message), "{stderr}");
+    }
+}
+
+/// An output that is a link is written through, as the linker itself would, and one that is a
+/// device or a pipe is written to and left as it is.
+#[cfg(unix)]
+#[test]
+fn an_output_that_is_not_a_plain_file_is_not_replaced() {
+    use std::os::unix::fs::{FileTypeExt, symlink};
+
+    let dir = TempDir::new("native-output-links");
+
+    std::fs::write(
+        dir.join("a.jai"),
+        "#import \"Basic\";\nmain :: () { print(\"ran\\n\"); }\n",
+    )
+    .unwrap();
+    std::fs::create_dir(dir.join("real")).unwrap();
+    std::fs::write(dir.join("real/old"), "the earlier build").unwrap();
+    symlink("real/old", dir.join("to-file")).unwrap();
+    symlink("real/new", dir.join("to-nothing")).unwrap();
+    symlink("/dev/null", dir.join("to-device")).unwrap();
+    let made = std::process::Command::new("mkfifo")
+        .arg(dir.join("pipe"))
+        .status()
+        .unwrap();
+
+    assert!(made.success());
+    let build = |output: &str| {
+        let out = jaic!()
+            .arg("a.jai")
+            .args(["-exe", output])
+            .current_dir(dir.path())
+            .output()
+            .unwrap();
+
+        (
+            out.status.success(),
+            String::from_utf8_lossy(&out.stderr).into_owned(),
+        )
+    };
+    let kind = |name: &str| {
+        std::fs::symlink_metadata(dir.join(name))
+            .unwrap()
+            .file_type()
+    };
+
+    for (link, target) in [("to-file", "real/old"), ("to-nothing", "real/new")] {
+        let (ok, stderr) = build(link);
+
+        assert!(ok, "{stderr}");
+        assert!(kind(link).is_symlink(), "{link}");
+        let ran = std::process::Command::new(dir.join(target))
+            .output()
+            .unwrap();
+
+        assert_eq!(ran.stdout, b"ran\n", "{link}");
+    }
+
+    let (ok, stderr) = build("to-device");
+
+    assert!(ok, "{stderr}");
+    assert!(kind("to-device").is_symlink());
+    // A reader, so a linker that opens the pipe to write does not wait for one.
+    let pipe = dir.join("pipe");
+    let reader = std::thread::spawn(move || std::fs::read(pipe));
+    let (ok, stderr) = build("pipe");
+
+    assert!(ok, "{stderr}");
+    assert!(kind("pipe").is_fifo(), "the pipe was replaced");
+    let written = reader.join().unwrap().unwrap();
+
+    assert!(written.len() > 1000, "{} bytes", written.len());
 }

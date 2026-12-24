@@ -7,7 +7,7 @@ use std::process::Command;
 use test_support::process::checked;
 use test_support::{TempDir, toolchain};
 
-use super::{cranelift_builds_here, exe_path, jaic, repo_root};
+use super::{exe_path, jaic, repo_root};
 
 const ARM: [&str; 14] = [
     "sha1c",
@@ -46,8 +46,7 @@ fn mnemonics(exe: &std::path::Path) -> Vec<String> {
         .collect()
 }
 
-/// Builds the test for `target` (the host when `None`) with `backend`. Cranelift must write the build
-/// where it supports the target; elsewhere (arm64 Windows) LLVM writes it and the build says so.
+/// Builds the test for `target` (the host when `None`) with `backend`, which must not fall back.
 fn build(backend: &str, target: Option<&str>, dir: &TempDir, name: &str) -> std::path::PathBuf {
     let source = repo_root().join("stdlib/Extensions/SIMD/tests/sha.jai");
     let exe = exe_path(dir, name);
@@ -71,15 +70,8 @@ fn build(backend: &str, target: Option<&str>, dir: &TempDir, name: &str) -> std:
     let stderr = String::from_utf8_lossy(&build.stderr);
 
     assert!(build.status.success(), "{backend} {target:?}: {stderr}");
-    let falls_back = backend == "cranelift" && target.is_none() && !cranelift_builds_here();
-
-    assert_eq!(
-        stderr.contains("fallback: Cranelift does not support the target"),
-        falls_back,
-        "{backend} {target:?}: {stderr}"
-    );
     assert!(
-        falls_back || !stderr.contains("fallback"),
+        !stderr.contains("fallback"),
         "{backend} {target:?}: {stderr}"
     );
     exe
@@ -87,14 +79,7 @@ fn build(backend: &str, target: Option<&str>, dir: &TempDir, name: &str) -> std:
 
 #[test]
 fn sha_procedures_pass_and_use_the_instructions() {
-    sha_procedures_with(&["llvm", "cranelift"]);
-}
-
-/// The same with our own code generator (docs/maintainers/native/direct-backend.md).
-#[test]
-#[cfg(all(target_os = "linux", target_arch = "x86_64"))]
-fn sha_procedures_pass_and_use_the_instructions_with_direct() {
-    sha_procedures_with(&["direct"]);
+    sha_procedures_with(&["llvm", "direct"]);
 }
 
 /// [`sha_procedures_pass_and_use_the_instructions`] for each of `backends`.

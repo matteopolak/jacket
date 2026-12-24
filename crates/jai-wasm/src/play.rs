@@ -304,6 +304,8 @@ fn run_styled(
         PathBuf::from(STDLIB_ROOT)
     };
     let host = Shared::new(SandboxHost::with_files(fs.clone(), WORKSPACE_ROOT));
+
+    host.borrow_mut().wall_clock = crate::host_bridge::wall_clock();
     // Metaprogram workspaces are checked (no output backend in the browser).
     let workspace_host = host.clone();
     let reports = host.clone();
@@ -425,11 +427,10 @@ mod tests {
     fn supplied_library_fixture() -> BTreeMap<String, Vec<u8>> {
         let mut files: BTreeMap<_, _> = stdlib_sources()
             .into_iter()
-            .map(|(name, bytes)| {
-                (
-                    format!("library/{}", name.strip_prefix("stdlib/").unwrap()),
-                    bytes.to_vec(),
-                )
+            .filter_map(|(name, bytes)| {
+                let name = name.strip_prefix("stdlib/")?;
+
+                Some((format!("library/{name}"), bytes.to_vec()))
             })
             .collect();
 
@@ -459,6 +460,45 @@ mod tests {
         }
 
         files
+    }
+
+    /// The bundle leaves out the declarations for Windows and Linux; no module may need them here.
+    #[test]
+    fn no_bundled_binding_loads_a_file_of_another_system() {
+        let modules: Vec<_> = INDEX
+            .iter()
+            .filter_map(|(name, ..)| {
+                name.strip_prefix("bindings/any/")?
+                    .strip_suffix("/module.jai")
+            })
+            .collect();
+
+        assert!(!modules.is_empty());
+
+        for (name, ..) in INDEX {
+            assert!(
+                !name.starts_with("bindings/any/")
+                    || !(name.ends_with("/windows.jai") || name.ends_with("/linux.jai")),
+                "{name}"
+            );
+        }
+
+        for module in modules {
+            let program = format!("Bound :: #import \"{module}\"; main :: () {{}}");
+            let files = BTreeMap::from([("main.jai".into(), program.into_bytes())]);
+            let limits = PlayOptions {
+                compile_only: true,
+                ..PlayOptions::default()
+            };
+            let result = run_with_library(&files, "main.jai", limits, &PlayIo::default(), None);
+
+            assert!(
+                result.diagnostics.iter().all(|d| {
+                    !d.message.contains("windows.jai") && !d.message.contains("linux.jai")
+                }),
+                "{module}: {result:?}"
+            );
+        }
     }
 
     #[test]
@@ -1132,6 +1172,16 @@ mod tests {
 
         assert_eq!(r.exit_code, Some(0), "{}\n{:?}", r.rendered, r.stderr);
         assert_eq!(r.stdout, "[one][][two words][last]\n");
+    }
+
+    /// A module that wraps a library finds its declarations beside the bundled standard library.
+    #[test]
+    fn a_module_that_wraps_a_library_is_found() {
+        let r = single(
+            "#import \"Basic\";\n#import \"xxHash\";\nmain :: () {\n    print(\"%\\n\", XXH_VERSION_NUMBER);\n}\n",
+        );
+
+        assert_eq!(r.stdout, "700\n", "{:?}\n{}", r.diagnostics, r.rendered);
     }
 
     /// The C process-exit bridge retains output and returns the supplied status.

@@ -21,8 +21,7 @@ fn language_contract_programs() {
         let source = root.join(text("main"));
         let flags: Vec<&str> = case["flags"]
             .as_array()
-            .map(|flags| flags.iter().filter_map(|flag| flag.as_str()).collect())
-            .unwrap_or_default();
+            .map_or_default(|flags| flags.iter().filter_map(|flag| flag.as_str()).collect());
         let executable = dir.join(name);
         let mut command = test_support::jaic!();
 

@@ -12,22 +12,16 @@ use crate::play::{STDLIB_ROOT, program_options, virtual_fs};
 const INPUT_LIMIT: usize = 1024 * 1024;
 const OUTPUT_LIMIT: usize = 2 * 1024 * 1024;
 
+#[derive(Default)]
 struct Bridge {
-    session: JsonSession,
+    /// Files beside the program that it can import, as `play` takes them: workspace paths and
+    /// their contents.
+    library: BTreeMap<String, Vec<u8>>,
+    /// Made by the first message, once every library file is known.
+    session: Option<JsonSession>,
     input: Vec<u8>,
     output: Vec<u8>,
     diagnostic: Vec<u8>,
-}
-
-impl Default for Bridge {
-    fn default() -> Self {
-        Self {
-            session: JsonSession::new(Limits::browser(), lsp_environment()),
-            input: Vec::new(),
-            output: Vec::new(),
-            diagnostic: Vec::new(),
-        }
-    }
 }
 
 impl Bridge {
@@ -54,12 +48,37 @@ impl Bridge {
         self.input.as_ptr() as usize
     }
 
+    /// Adds the library file held in the input: its path, a NUL and its contents.
+    fn add_file(&mut self) -> u32 {
+        if self.session.is_some() {
+            return self.fail("library files come before the first language message");
+        }
+
+        let mut path = std::mem::take(&mut self.input);
+        let Some(end) = path.iter().position(|byte| *byte == 0) else {
+            return self.fail("a library file needs a path and a NUL before its contents");
+        };
+        let contents = path.split_off(end + 1);
+
+        path.pop();
+
+        let Ok(path) = String::from_utf8(path) else {
+            return self.fail("a library file's path must be UTF-8");
+        };
+
+        self.library.insert(path, contents);
+        0
+    }
+
     fn dispatch(&mut self) -> u32 {
         let bytes = std::mem::take(&mut self.input);
         let Ok(text) = std::str::from_utf8(&bytes) else {
             return self.fail("language request must be UTF-8");
         };
-        let messages = match self.session.handle_json(text) {
+        let session = self.session.get_or_insert_with(|| {
+            JsonSession::new(Limits::browser(), lsp_environment(&self.library))
+        });
+        let messages = match session.handle_json(text) {
             Ok(messages) => messages,
             Err(error) => return self.fail(error),
         };
@@ -91,9 +110,10 @@ impl Bridge {
     }
 }
 
-/// Hover and completion type-check against the bundled stdlib, as the playground compiles.
-pub fn lsp_environment() -> Environment {
-    let fs = Arc::new(virtual_fs(&BTreeMap::new()));
+/// Hover and completion type-check against the bundled stdlib and the `library` files, as the
+/// playground compiles.
+pub fn lsp_environment(library: &BTreeMap<String, Vec<u8>>) -> Environment {
+    let fs = Arc::new(virtual_fs(library));
     let option_fs = fs.clone();
 
     Environment {
@@ -129,6 +149,14 @@ pub extern "C" fn jai_lsp_reset() -> u32 {
 #[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
 pub extern "C" fn jai_lsp_input(len: u32) -> usize {
     with(0, |bridge| bridge.reserve(len as usize))
+}
+
+/// Takes the bytes written by `jai_lsp_input` as a file programs can import: its workspace path
+/// (`modules/Shapes/module.jai`), a NUL and its contents. Every file comes before the first
+/// message.
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn jai_lsp_add_file() -> u32 {
+    with(1, Bridge::add_file)
 }
 
 #[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
@@ -220,6 +248,47 @@ mod tests {
         put(bridge, message.as_bytes());
         assert_eq!(bridge.dispatch(), 0);
         String::from_utf8(bridge.output.clone()).unwrap()
+    }
+
+    #[test]
+    fn a_program_imports_the_library_files_it_was_given() {
+        let open = |text: &str| {
+            serde_json::json!({
+                "jsonrpc": "2.0",
+                "method": "textDocument/didOpen",
+                "params": {"textDocument": {
+                    "uri": "file:///workspace/main.jai",
+                    "languageId": "jai",
+                    "version": 1,
+                    "text": text,
+                }},
+            })
+            .to_string()
+        };
+        let start =
+            r#"{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"capabilities":{}}}"#;
+        let text = "#import \"Shapes\";\nmain :: () { a: s64 = area(2, 3); }\n";
+        let mut alone = Bridge::default();
+
+        send(&mut alone, start);
+        let published = send(&mut alone, &open(text));
+
+        assert!(published.contains("Shapes"), "{published}");
+
+        let mut bridge = Bridge::default();
+
+        put(
+            &mut bridge,
+            b"modules/Shapes/module.jai\0area :: (w: s64, h: s64) -> s64 { return w * h; }\n",
+        );
+        assert_eq!(bridge.add_file(), 0);
+        send(&mut bridge, start);
+        let published = send(&mut bridge, &open(text));
+
+        assert!(!published.contains(r#""severity":1"#), "{published}");
+        // The program is already being checked against the files it has.
+        put(&mut bridge, b"modules/Late/module.jai\0");
+        assert_eq!(bridge.add_file(), 1);
     }
 
     #[test]

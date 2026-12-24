@@ -12,7 +12,7 @@
 // Usage:
 //   const host = createWebGPUHost({ canvas, output, onSurface });
 //   const engine = await createEngine(bytes, { host }); await engine.playAsync(files, "main.jai");
-// host.input(event) queues a canvas event (see `pollEvent`), host.resize(w, h) sizes the canvas.
+// host.input(event) queues a canvas event (see `pollEvent`), host.resize(w, h) reports the canvas's new size in pixels (a CANVAS_RESIZE event).
 // onSurface({ width, height }) is called when the program configures its surface (the page can
 // show the canvas then), onSurface(null) when it unconfigures it.
 //
@@ -25,6 +25,12 @@ import { CALLBACKS, ENUMS, FUNCTIONS, RECORD, STRUCTS as LAYOUTS } from "./webgp
 
 const MAX64 = 0xFFFF_FFFF_FFFF_FFFFn;
 // The byte size of each scalar kind for a program whose pointers are `pointer` bytes wide.
+// Canvas event kinds this host reads; keep in step with the CANVAS_ constants in canvas_input.mjs and
+// stdlib/Input/wasm-events.jai (tools/bindings/test_canvas_input.ts checks all three agree).
+const CANVAS_KEY = 1;
+const CANVAS_POINTER = 6;
+const CANVAS_RESIZE = 7;
+
 const sizes = pointer => ({ u16: 2, u32: 4, i32: 4, f32: 4, bool: 4, u64: 8, f64: 8, flags: 8, usize: pointer, ptr: pointer, str: 2 * pointer, nstr: 2 * pointer, ostr: 2 * pointer });
 const FROM_JS = Object.fromEntries(Object.entries(ENUMS).map(([name, table]) => [
   name, new Map(Object.entries(table).map(([value, js]) => [js, Number(value)])),
@@ -665,14 +671,15 @@ export function createWebGPUHost({ canvas, gpu = globalThis.navigator?.gpu, outp
     futures: [...new Set(futureFunctions)],
     output,
     // `event`: { type, key, pressed, modifiers, x, y, utf32, repeat } (stdlib/Input/wasm.jai).
-    input(event) {
-      // A pointer move and a button carry the pointer's position.
-      if (event.type === 6 || (event.type === 1 && event.x !== undefined)) pointer = { x: event.x ?? 0, y: event.y ?? 0 };
-      events.push(event);
-    },
-    resize(width, height) {
-      size = { width, height };
-      events.push({ type: 5, x: width, y: height });
-    },
+    input,
+    // The canvas now has `width` by `height` pixels: the same as `input({ type: CANVAS_RESIZE, x, y })`.
+    resize: (width, height) => input({ type: CANVAS_RESIZE, x: width, y: height }),
   };
+  function input(event) {
+    // A pointer move and a button carry the pointer's position.
+    if (event.type === CANVAS_POINTER || (event.type === CANVAS_KEY && event.x !== undefined)) pointer = { x: event.x ?? 0, y: event.y ?? 0 };
+    // A resize is also the canvas size `jai_canvas_size` reports from now on.
+    if (event.type === CANVAS_RESIZE) size = { width: event.x ?? 0, height: event.y ?? 0 };
+    events.push(event);
+  }
 }

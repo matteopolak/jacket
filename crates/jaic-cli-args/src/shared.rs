@@ -15,8 +15,8 @@ pub const COLOR_NAMES: &[&str] = &["--color"];
 #[allow(clippy::doc_markdown, clippy::duplicated_attributes)]
 #[derive(Clone, Debug, Default, Args)]
 pub struct SharedFlags {
-    /// target OS: linux, windows, macos, wasm or android
-    #[arg(name = "-os", value = "os", needs = "an OS name: linux, windows, macos, wasm or android", parse = read_os, tag = "target", section = "Program")]
+    /// target OS: linux, windows, macos, ios, wasm or android
+    #[arg(name = "-os", value = "os", needs = "an OS name: linux, windows, macos, ios, wasm or android", parse = read_os, tag = "target", section = "Program")]
     pub os: Option<TargetOs>,
     /// target CPU: x64 or arm64
     #[arg(name = "-cpu", value = "cpu", needs = "a CPU name: x64 or arm64", parse = read_cpu, tag = "target")]
@@ -43,6 +43,16 @@ pub struct SharedFlags {
     /// also look for modules in <dir>, for the files under <package> only (repeatable)
     #[arg(name = "-package_import_dir", synopsis = "-package_import_dir <package>=<dir>", needs = "a package folder and a directory, as <package>=<dir>", parse = read_package_import)]
     pub package_imports: Vec<(PathBuf, PathBuf)>,
+    /// a build of a library's bindings, used when the target is <platform> (repeatable)
+    #[arg(name = "-bindings_dir", synopsis = "-bindings_dir <platform>=<dir>", needs = "a platform and a directory, as <platform>=<dir>", parse = read_binding_dir)]
+    pub binding_dirs: Vec<(String, PathBuf)>,
+    /// never use the build of <library> that the installation ships (repeatable)
+    #[arg(
+        name = "-pinned_binding",
+        synopsis = "-pinned_binding <library>",
+        needs = "a library"
+    )]
+    pub pinned_bindings: Vec<String>,
     /// add the code to the target program (repeatable)
     #[arg(
         name = "-add",
@@ -84,7 +94,7 @@ pub fn read_os(name: &str, text: &str) -> Result<TargetOs, Error> {
             error = error.help(format!("did you mean `{name} {near}`?"));
         }
 
-        error.help("the OS names are linux, windows, macos and wasm")
+        error.help("the OS names are linux, windows, macos, ios, wasm and android")
     })
 }
 
@@ -97,6 +107,34 @@ pub fn read_cpu(name: &str, text: &str) -> Result<TargetCpu, Error> {
     }
 }
 
+impl SharedFlags {
+    /// Adds every folder the flags search for modules to `inputs`, so that what reads one
+    /// file finds modules where a compile of it would.
+    ///
+    /// ```
+    /// use jaic_cli_args::shared::SharedFlags;
+    ///
+    /// let mut inputs = jaic::project::ProgramInputs::for_file(
+    ///     &jaic::sema::NativeFs,
+    ///     "a.jai".as_ref(),
+    ///     "stdlib".as_ref(),
+    /// );
+    /// let flags = SharedFlags {
+    ///     imports: vec!["vendor".into()],
+    ///     ..SharedFlags::default()
+    /// };
+    ///
+    /// flags.add_roots(&mut inputs);
+    /// assert_eq!(inputs.extra.last().unwrap(), std::path::Path::new("vendor"));
+    /// ```
+    pub fn add_roots(&self, inputs: &mut jaic::project::ProgramInputs) {
+        inputs.extra.extend(self.imports.iter().cloned());
+        inputs.packages = jaic::sema::PackageImports::grouped(&self.package_imports);
+        inputs.bindings.built.clone_from(&self.binding_dirs);
+        inputs.bindings.pinned.clone_from(&self.pinned_bindings);
+    }
+}
+
 /// Reads a `-package_import_dir` value, `<package>=<dir>`, into the package folder and the
 /// folder to search for it; both halves must be non-empty.
 pub fn read_package_import(name: &str, text: &str) -> Result<(PathBuf, PathBuf), Error> {
@@ -106,6 +144,18 @@ pub fn read_package_import(name: &str, text: &str) -> Result<(PathBuf, PathBuf),
         }
         _ => Err(Error::invalid(format!(
             "`{name}` needs <package>=<dir>, not `{text}`"
+        ))),
+    }
+}
+
+/// Reads a `-bindings_dir` value, `<platform>=<dir>`; both halves must be non-empty.
+pub fn read_binding_dir(name: &str, text: &str) -> Result<(String, PathBuf), Error> {
+    match text.split_once('=') {
+        Some((platform, dir)) if !platform.is_empty() && !dir.is_empty() => {
+            Ok((platform.to_string(), PathBuf::from(dir)))
+        }
+        _ => Err(Error::invalid(format!(
+            "`{name}` needs <platform>=<dir>, not `{text}`"
         ))),
     }
 }
@@ -173,7 +223,7 @@ mod tests {
         assert!(parse(&["--color", "sometimes"]).is_err());
         assert_eq!(
             parse(&["-os"]).unwrap_err().message,
-            "`-os` needs an OS name: linux, windows, macos, wasm or android"
+            "`-os` needs an OS name: linux, windows, macos, ios, wasm or android"
         );
     }
 

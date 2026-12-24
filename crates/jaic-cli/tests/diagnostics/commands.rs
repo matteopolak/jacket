@@ -232,7 +232,9 @@ fn command_line_mistakes_explain_themselves() {
         (&["-check"], &["error[cli-usage]: no file to compile"]),
         (
             &["ok.jai", "-os"],
-            &["error[cli-usage]: `-os` needs an OS name: linux, windows, macos, wasm or android"],
+            &[
+                "error[cli-usage]: `-os` needs an OS name: linux, windows, macos, ios, wasm or android",
+            ],
         ),
         (
             &["ok.jai", "-os", "linus"],
@@ -255,6 +257,17 @@ fn command_line_mistakes_explain_themselves() {
                 "error[cli-usage]: unknown option `-timing_raw`",
                 "help: did you mean `-timings_raw`?",
             ],
+        ),
+        (
+            &["ok.jai", "-outpu_path=build"],
+            &[
+                "error[cli-usage]: unknown option `-outpu_path=build`",
+                "help: did you mean `-output_path`?",
+            ],
+        ),
+        (
+            &["ok.jai", "-backend", "direct", "-codegen_units", "3"],
+            &["`-codegen_units` does not apply to `-backend direct`"],
         ),
         (
             &["ok.jai", "-O7"],
@@ -296,6 +309,7 @@ fn command_line_mistakes_explain_themselves() {
             &[
                 "error[cli-usage]: `--` hands arguments to the program, which only `-interp` runs",
                 "help: use `jaic ok.jai -interp -- ...`",
+                "help: arguments for the metaprogram go after a lone `-`, as in `jaic ok.jai - release`",
             ],
         ),
         (
@@ -602,4 +616,25 @@ fn rich_layouts_on_request() {
         ],
     );
     assert!(!msvc.contains('\x1b') && !msvc.contains('│'), "{msvc}");
+}
+
+#[test]
+fn a_main_private_to_its_file_is_reported_by_a_build_and_a_run() {
+    let dir = TempDir::new("cli-private-main");
+
+    std::fs::write(dir.join("p.jai"), "#scope_file\nmain :: () {}\n").unwrap();
+
+    for args in [&["p.jai"][..], &["-interp", "p.jai"]] {
+        let output = jaic(&dir, args, &[]);
+        let text = stderr(&output);
+
+        assert_eq!(output.status.code(), Some(3), "{args:?}: {text}");
+        assert_in_order(
+            &text,
+            &[
+                "error[cli-failure]: `p.jai` has no `main` procedure",
+                "help: `main` in `p.jai` is private to its file (`#scope_file`)",
+            ],
+        );
+    }
 }

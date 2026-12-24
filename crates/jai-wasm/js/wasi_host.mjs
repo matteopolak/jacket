@@ -13,6 +13,23 @@
 const ESUCCESS = 0, EBADF = 8, EINVAL = 28, ENOENT = 44, ENOSYS = 52;
 const CLOCK_REALTIME = 0, CLOCK_MONOTONIC = 1;
 
+// Splits what a program writes into lines, each stream on its own, and calls `emit(line, stream)` for
+// each. `flush()` passes on what still has no newline, for a program that has ended.
+export function lineOutput(emit) {
+  const pending = new Map();
+  return {
+    write(text, stream = "stdout") {
+      const lines = ((pending.get(stream) ?? "") + text).split("\n");
+      pending.set(stream, lines.pop());
+      for (const line of lines) emit(line, stream);
+    },
+    flush() {
+      for (const [stream, rest] of pending) if (rest) emit(rest, stream);
+      pending.clear();
+    },
+  };
+}
+
 // Thrown by proc_exit to unwind the program.
 export class ProgramExit extends Error {
   constructor(code) { super(`the program exited with ${code}`); this.code = code; }

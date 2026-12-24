@@ -144,3 +144,139 @@ fn an_insert_that_inserts_itself_is_a_warning_not_a_silent_stop() {
         "{json}"
     );
 }
+
+/// The model of `Gen`, whose insert asks `Thing` for its text, with `Thing` in `modules` and
+/// jaic told where by `flags`.
+fn model_using_thing(tag: &str, thing: &str, flags: impl FnOnce(&std::path::Path) -> [String; 2]) {
+    let dir = TempDir::new(tag);
+    let module = dir.path().join("Gen");
+    let found = dir.path().join("elsewhere");
+
+    std::fs::create_dir_all(&module).unwrap();
+    std::fs::create_dir_all(found.join(thing)).unwrap();
+    std::fs::write(
+        found.join(thing).join("module.jai"),
+        "declaration :: () -> string { return \"FROM_THING :: 1;\"; }\n",
+    )
+    .unwrap();
+    std::fs::write(
+        module.join("module.jai"),
+        format!("T :: #import \"{thing}\";\n\n#insert #run T.declaration();\n"),
+    )
+    .unwrap();
+    let output = test_support::jaic!()
+        .env("JAIC_STDLIB", stdlib())
+        .args(flags(&found))
+        .arg("-doc_model")
+        .arg(&module)
+        .output()
+        .unwrap();
+    let json: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
+
+    assert_eq!(json["unexpanded"].as_array().unwrap().len(), 0, "{json}");
+    assert!(
+        json["items"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|i| i["name"] == "FROM_THING"),
+        "{json}"
+    );
+}
+
+#[test]
+fn an_insert_finds_a_library_of_a_bindings_dir() {
+    let platform = jaic::target::Target::host().bindings_platform().unwrap();
+
+    model_using_thing("doc-model-bindings", "Extensions/Bindings/Thing", |dir| {
+        [
+            "-bindings_dir".into(),
+            format!("{platform}={}", dir.display()),
+        ]
+    });
+}
+
+#[test]
+fn an_insert_finds_a_module_of_its_package_import_dir() {
+    model_using_thing("doc-model-package", "Thing", |dir| {
+        // The package is the library's own folder.
+        let package = dir.parent().unwrap().join("Gen");
+
+        [
+            "-package_import_dir".into(),
+            format!("{}={}", package.display(), dir.display()),
+        ]
+    });
+}
+
+#[test]
+fn a_foreign_call_of_an_insert_says_the_doc_build_runs_none() {
+    let (_dir, json) = model(
+        "doc-model-foreign",
+        "zlib :: #library,system \"libz\";\nzlibVersion :: () -> *u8 #foreign zlib;\n\n\
+         make :: () -> string { zlibVersion(); return \"a :: 1;\\n\"; }\n\n#insert #run make();\n",
+    );
+    let reason = json["unexpanded"][0]["reason"].as_str().unwrap();
+
+    assert!(
+        reason
+            .contains("`jacket doc` does not run foreign code, so `zlibVersion` cannot be called"),
+        "{reason}"
+    );
+    assert!(!reason.contains("was not found"), "{reason}");
+}
+
+/// `-doc_comments` follows an alias into a library built in a `-bindings_dir`.
+#[test]
+fn an_alias_of_a_built_library_has_its_docs() {
+    let dir = TempDir::new("doc-comments-bindings");
+    let platform = jaic::target::Target::host().bindings_platform().unwrap();
+    let write = |name: &str, text: &str| {
+        let path = dir.path().join(name);
+
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, text).unwrap();
+    };
+
+    write(
+        "built/Extensions/Bindings/Thing/module.jai",
+        "/// Does the thing.\nthing :: () {}\n",
+    );
+    write(
+        "Gen/module.jai",
+        "Lib :: #import \"Extensions/Bindings/Thing\";\nalias :: Lib.thing;\n",
+    );
+    let output = test_support::jaic!()
+        .env("JAIC_STDLIB", stdlib())
+        .arg("-bindings_dir")
+        .arg(format!("{platform}={}", dir.path().join("built").display()))
+        .arg("-doc_comments")
+        .arg(dir.path().join("Gen"))
+        .output()
+        .unwrap();
+    let said = String::from_utf8_lossy(&output.stdout);
+
+    assert!(said.contains("Does the thing."), "{said}");
+}
+
+/// The module being documented is imported by its path, which is written into a string: a folder
+/// name with a backslash in it (every path, on Windows) must not read as an escape.
+#[cfg(unix)]
+#[test]
+fn an_insert_of_a_module_in_a_folder_with_a_backslash_is_followed() {
+    let dir = TempDir::new("doc-model-slash");
+    let module = dir.path().join("back\\Under").join("Gen");
+
+    std::fs::create_dir_all(&module).unwrap();
+    std::fs::write(module.join("module.jai"), "#insert \"a :: 1;\";\n").unwrap();
+    // No `-import_dir` holds it, so it is imported by its path.
+    let output = test_support::jaic!()
+        .env("JAIC_STDLIB", stdlib())
+        .arg("-doc_model")
+        .arg(&module)
+        .output()
+        .unwrap();
+    let json: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
+
+    assert_eq!(json["unexpanded"].as_array().unwrap().len(), 0, "{json}");
+}

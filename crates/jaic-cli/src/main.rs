@@ -74,6 +74,12 @@ mod timings {
 
     /// The time of the phases that ran inside each phase still open, so a row shows only its own.
     static NESTED: Mutex<Vec<f64>> = Mutex::new(Vec::new());
+    /// When the front end began, to tell how long a build program took to compile before it ran.
+    static FRONT_END_START: Mutex<Option<Instant>> = Mutex::new(None);
+
+    /// The build program's file name, once a build program made workspaces.
+    static SCRIPT: Mutex<Option<String>> = Mutex::new(None);
+
     /// Workspaces a build program created.
     static WORKSPACES: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
 
@@ -123,7 +129,7 @@ mod timings {
         ENABLED.store(true, Ordering::Relaxed);
         jaic::memory_limit::count_allocations(true);
         #[cfg(feature = "llvm")]
-        jaic_cranelift::track_functions();
+        jaic_native::slow::track();
     }
 
     /// What the build status line calls `phase`.
@@ -173,6 +179,10 @@ mod timings {
 
     /// Tell the rows how many workspaces the build program created, so the front end is named
     /// for what it is.
+    pub(crate) fn set_script(path: &std::path::Path) {
+        *SCRIPT.lock().unwrap() = path.file_name().map(|n| n.to_string_lossy().into_owned());
+    }
+
     pub(crate) fn set_workspaces(count: usize) {
         WORKSPACES.store(count, Ordering::Relaxed);
     }
@@ -198,6 +208,11 @@ mod timings {
 
         NESTED.lock().unwrap().push(0.0);
         let (start, before) = (Instant::now(), tally());
+
+        if phase == "front end" {
+            *FRONT_END_START.lock().unwrap() = Some(start);
+        }
+
         let result = f();
         let (elapsed, allocated) = (start.elapsed(), tally().since(before));
         let inside = {
@@ -283,6 +298,11 @@ mod timings {
             interp_total: jaic::interp::compile_time_spent().0.as_secs_f64(),
             workspaces: WORKSPACES.load(Ordering::Relaxed),
             workspace_times: jaic::progress::workspace_times(),
+            programs: jaic::progress::programs::runs(),
+            script: SCRIPT.lock().unwrap().clone(),
+            script_compile: jaic::progress::programs::first_compile_time_run()
+                .zip(*FRONT_END_START.lock().unwrap())
+                .map(|(ran, began)| ran.saturating_duration_since(began).as_secs_f64()),
             backend: jaic::progress::tool_note("backend"),
             linker: jaic::progress::tool_note("linker"),
             threads: std::thread::available_parallelism().map_or(1, usize::from),
@@ -300,6 +320,13 @@ mod timings {
                     label,
                     seconds,
                 } => jaic::progress::detail_row(&label, seconds),
+                Line::Member {
+                    group,
+                    tag,
+                    label,
+                    seconds,
+                    note,
+                } => jaic::progress::member_row(&group, &tag, &label, seconds, note),
                 Line::Info {
                     label,
                     value,
@@ -317,15 +344,16 @@ mod timings {
         eprint!("{}", jaic::alloc_profile::report());
     }
 
-    /// One `jaic-timing: <phase> <seconds> <calls>` line per phase (tools/bench parses them),
-    /// then `interp`: the time compile-time code ran, which overlaps `front end`. Then one
+    /// One `jaic-timing: <phase> <seconds> <calls>` line per phase (`tools/bench` parses them),
+    /// then `interp`: the time compile-time code ran, without the compiling it waited for, which
+    /// overlaps `front end`. Then one
     /// `jaic-alloc: <phase> <allocations> <bytes>` line per phase: the blocks Rust code
     /// requested during it (phases nest, so `total` holds the others), then `bodies`: what lowering
     /// procedure bodies took of `front end`, then `units`: what declaring the files of modules took of it. Then, for a build, `jaic-codegen-input: <functions>
     /// <instructions>`: the IR the backend wrote (each block's terminator counts as an instruction),
     /// and one `jaic-codegen-stage: <stage> <span seconds> <summed seconds> <calls>` line per
     /// stage of code generation that ran (`jaic_native::stages`). Then one `jaic-stat: <name> <count>` line per count of repeated front-end work (`jaic::stats`). Last, up to five `jaic-slow-function: <seconds> <instructions> <name>` lines: the functions
-    /// the Cranelift backend took longest on.
+    /// `direct` took longest on.
     fn report_raw() {
         let phases = PHASES.lock().unwrap();
 
@@ -370,7 +398,7 @@ mod timings {
 
         // The functions that took the backend longest, whichever one compiled them.
         #[cfg(feature = "llvm")]
-        for f in jaic_cranelift::slowest_functions() {
+        for f in jaic_native::slow::slowest() {
             eprintln!(
                 "jaic-slow-function: {:.6} {} {}",
                 f.seconds, f.instructions, f.name
@@ -393,10 +421,12 @@ mod timings {
 
 mod backend;
 mod leak;
+mod missing_main;
 mod native_paths;
 mod parse;
 mod run;
 mod usage;
+mod warnings;
 
 /// Whether text on standard output is coloured, by the rules diagnostics use on standard error.
 fn stdout_color(choice: jaic::render::ColorChoice) -> bool {
@@ -407,6 +437,21 @@ fn stdout_color(choice: jaic::render::ColorChoice) -> bool {
         jacket_config::env::lookup,
     )
     .color
+}
+
+/// Where the documentation commands look for modules. No project is read for the library: the
+/// flags name every folder.
+fn doc_inputs(shared: &jaic_cli_args::shared::SharedFlags) -> jaic::project::ProgramInputs {
+    let mut inputs = jaic::project::ProgramInputs {
+        configured: Vec::new(),
+        extra: Vec::new(),
+        packages: Vec::new(),
+        bindings: jacket_config::bindings::Roots::default(),
+        stdlib: jaic::paths::default_stdlib_dir(),
+    };
+
+    shared.add_roots(&mut inputs);
+    inputs
 }
 
 fn main() -> ExitCode {
@@ -437,15 +482,15 @@ fn main() -> ExitCode {
     let cli = match parse(&args) {
         Ok(Request::Compile(cli)) => *cli,
         Ok(Request::Help) => {
-            println!("{}", usage_text(stdout_color(color)));
+            jaic::stdout::write_or_exit(&format!("{}\n", usage_text(stdout_color(color))), 1);
             return ExitCode::SUCCESS;
         }
         Ok(Request::Completions(shell)) => {
-            print!("{}", <Cli as argdef::Args>::spec().completions(shell));
+            jaic::stdout::write_or_exit(&<Cli as argdef::Args>::spec().completions(shell), 1);
             return ExitCode::SUCCESS;
         }
         Ok(Request::Version) => {
-            println!("jaic {}", env!("CARGO_PKG_VERSION"));
+            jaic::stdout::write_or_exit(concat!("jaic ", env!("CARGO_PKG_VERSION"), "\n"), 1);
             return ExitCode::SUCCESS;
         }
         Ok(Request::Stdlib) => {
@@ -456,41 +501,42 @@ fn main() -> ExitCode {
                 return ExitCode::from(1);
             }
 
-            println!("{}", stdlib.display());
+            jaic::stdout::write_or_exit(&format!("{}\n", stdlib.display()), 1);
 
             return ExitCode::SUCCESS;
         }
-        Ok(Request::DocComments(dir, import_dirs)) => {
+        Ok(Request::DocComments(dir, shared)) => {
+            let inputs = doc_inputs(&shared);
             let docs = jaic::doc_comments::library_docs(
                 std::path::Path::new(&dir),
-                &jaic::paths::default_stdlib_dir(),
-                &import_dirs,
+                &inputs.stdlib,
+                &jaic::doc_inserts::library_dirs(&inputs),
             );
 
-            print!("{}", jaic::doc_comments::records(&docs));
+            jaic::stdout::write_or_exit(&jaic::doc_comments::records(&docs), 1);
 
             return ExitCode::SUCCESS;
         }
-        Ok(Request::DocGaps(dir, import_dirs)) => {
+        Ok(Request::DocGaps(dir, shared)) => {
+            let inputs = doc_inputs(&shared);
             let gaps = jaic::doc_comments::gaps(
                 std::path::Path::new(&dir),
-                &jaic::paths::default_stdlib_dir(),
-                &import_dirs,
+                &inputs.stdlib,
+                &jaic::doc_inserts::library_dirs(&inputs),
             );
 
-            print!("{}", jaic::doc_comments::gap_records(&gaps));
+            jaic::stdout::write_or_exit(&jaic::doc_comments::gap_records(&gaps), 1);
 
             return ExitCode::SUCCESS;
         }
-        Ok(Request::DocModel(dir, import_dirs)) => {
-            print!(
-                "{}",
-                jaic::doc_inserts::model_json(
-                    std::path::Path::new(&dir),
-                    &jaic::paths::default_stdlib_dir(),
-                    &import_dirs,
-                )
+        Ok(Request::DocModel(dir, shared)) => {
+            let inputs = doc_inputs(&shared);
+
+            jaic::stdout::write_or_exit(
+                &jaic::doc_inserts::model_json(std::path::Path::new(&dir), &inputs),
+                1,
             );
+
             return ExitCode::SUCCESS;
         }
         Ok(Request::Procedures(dirs, os, cpu)) => {
@@ -498,11 +544,20 @@ fn main() -> ExitCode {
             let dirs: Vec<std::path::PathBuf> = std::env::split_paths(&dirs).collect();
             let found = jaic::procedures::library_procedures(
                 &dirs,
+                &[jaic::paths::default_stdlib_dir()],
                 os.unwrap_or(host_os),
                 cpu.unwrap_or(host_cpu),
             );
 
-            print!("{}", jaic::procedures::records(&found));
+            jaic::stdout::write_or_exit(&jaic::procedures::records(&found), 1);
+
+            let tests = jaic::procedures::test_procedures(
+                &dirs,
+                os.unwrap_or(host_os),
+                cpu.unwrap_or(host_cpu),
+            );
+
+            jaic::stdout::write_or_exit(&jaic::procedures::test_records(&tests), 1);
 
             return ExitCode::SUCCESS;
         }
@@ -531,14 +586,23 @@ fn main() -> ExitCode {
     }
     #[cfg(not(target_os = "macos"))]
     {
+        let (done, code) = std::sync::mpsc::channel();
         let worker = std::thread::Builder::new()
             .stack_size(1 << 30)
-            .spawn(move || run(cli));
+            .spawn(move || {
+                let _ = done.send(run(cli));
 
-        match worker.map(std::thread::JoinHandle::join) {
-            Ok(Ok(code)) => code,
-            _ => ExitCode::from(101),
-        }
+                // The process exits now. A thread that ends has its heap swept first.
+                loop {
+                    std::thread::park();
+                }
+            });
+
+        // A panic ends the thread without a code.
+        worker
+            .ok()
+            .and_then(|_| code.recv().ok())
+            .unwrap_or(ExitCode::from(101))
     }
 }
 
@@ -559,8 +623,7 @@ fn install_panic_hook() {
             .unwrap_or_else(|| "unknown panic".into());
         let at = info
             .location()
-            .map(|l| format!(" (at {}:{})", l.file(), l.line()))
-            .unwrap_or_default();
+            .map_or_default(|l| format!(" (at {}:{})", l.file(), l.line()));
         let report = jaic::render::Report::new(
             jaic::diagnostics::Code::InternalError,
             format!("internal compiler error: {message}"),
@@ -766,6 +829,17 @@ mod tests {
     }
 
     #[test]
+    fn zero_codegen_units_is_automatic_under_every_backend() {
+        let c = cli(&["a.jai", "-codegen_units", "0"]);
+
+        assert_eq!(c.tuning.codegen_units, None);
+        // Automatic asks nothing of `direct`, which refuses a number of units.
+        let c = cli(&["a.jai", "-codegen_units", "0", "-backend", "direct"]);
+
+        assert_eq!(c.tuning.codegen_units, None);
+    }
+
+    #[test]
     fn no_check_bindings_reaches_only_the_standard_librarys_check() {
         let stdlib = test_support::repo::stdlib();
         let own = std::env::temp_dir().join(format!("jaic-check-{}", std::process::id()));
@@ -830,7 +904,7 @@ mod tests {
         let text = c.added_sources();
 
         assert_eq!(text[0], "x :: 1;");
-        assert_eq!(text[1], "#run {\nf();\n};\n");
+        assert_eq!(text[1], "#run {\nf()\n;\n};\n");
         assert_eq!(text[2], "#run {\ng();\n};\n");
     }
 

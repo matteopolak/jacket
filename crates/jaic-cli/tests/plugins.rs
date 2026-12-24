@@ -249,3 +249,24 @@ fn test_discovery_lists_the_tests_of_the_first_typechecked_message() {
 
     assert!(stdout.contains("1 passed, 0 failed"), "{stdout}");
 }
+
+/// An error in what jaic generates for `+Plugin` names the argument it came from, not an added
+/// string.
+#[test]
+fn an_unknown_plugin_names_the_argument() {
+    let dir = TempDir::new("cli-plug-unknown");
+
+    dir.write("m.jai", "main :: () {}\n");
+    let output = test_support::jaic!()
+        .args(["m.jai", "-check", "+Nope"])
+        .current_dir(dir.path())
+        .output()
+        .unwrap();
+    let stderr = String::from_utf8_lossy(&output.stderr);
+
+    assert!(
+        stderr.contains("module `Nope` not found, which `+Nope` asks for"),
+        "{stderr}"
+    );
+    assert!(stderr.contains("<+Plugin metaprogram>"), "{stderr}");
+}

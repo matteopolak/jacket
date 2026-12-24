@@ -79,7 +79,7 @@ impl Spec {
         let words: Vec<&str> = options.iter().flat_map(|o| spellings(o)).collect();
         let mut cases = String::new();
 
-        for opt in options.iter().filter(|o| o.kind == Kind::Value) {
+        for opt in options.iter().filter(|o| o.kind == Kind::Value && !o.bare) {
             let action = match opt.hint {
                 "file" => format!("{function}_reply compgen -f -- \"$cur\""),
                 "dir" => format!("{function}_reply compgen -d -- \"$cur\""),
@@ -132,12 +132,21 @@ impl Spec {
         for opt in options {
             for spelling in spellings(opt) {
                 let help = escape(first_line(opt));
+                let value = escape(opt.value).replace(':', "\\:");
                 let action = match (opt.kind, opt.hint) {
-                    (Kind::Value, "dir") => format!(":{}:_files -/", opt.value),
-                    (Kind::Value, "file") => format!(":{}:_files", opt.value),
-                    (Kind::Value, _) => format!(":{}: ", opt.value),
+                    (Kind::Value, "dir") => format!(":{value}:_files -/"),
+                    (Kind::Value, "file") => format!(":{value}:_files"),
+                    (Kind::Value, _) => format!(":{value}: "),
                     _ => String::new(),
                 };
+
+                // A value that may be left out is only ever written in the option's own word.
+                if opt.bare {
+                    specs.push_str(&format!("    '{spelling}[{help}]' \\\n"));
+                    specs.push_str(&format!("    '{spelling}=-[{help}]{action}' \\\n"));
+
+                    continue;
+                }
 
                 specs.push_str(&format!("    '{spelling}[{help}]{action}' \\\n"));
 
@@ -178,6 +187,7 @@ impl Spec {
                     }
                 };
                 let value = match (opt.kind, opt.hint) {
+                    (Kind::Value, _) if opt.bare => "",
                     (Kind::Value, "file") => " -r -F",
                     (Kind::Value, "dir") => " -r -f -a '(__fish_complete_directories)'",
                     (Kind::Value, _) => " -x",

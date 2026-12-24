@@ -158,7 +158,7 @@ fn mismatches_point_at_the_value_and_say_what_was_expected() {
             "f :: (a: int, b: float) {}\nmain :: () {\n    f(1, 2.0, 3);\n}\n",
             &[
                 "m.jai:3:15: error[argument-count]: in call to `f`: too many arguments: it takes at most 2",
-                "m.jai:1:6: note: `f` is declared here",
+                "m.jai:1:1: note: `f` is declared here",
             ],
         ),
         (
@@ -186,7 +186,7 @@ fn mismatches_point_at_the_value_and_say_what_was_expected() {
         (
             "main :: () { x := 1; x := 2; }\n",
             &[
-                "m.jai:1:22: error[proc-already-declared-scope]: `x` is already declared in this scope",
+                "m.jai:1:22: error[already-declared-scope]: `x` is already declared in this scope",
                 "m.jai:1:14: note: `x` is first declared here",
                 "help: to change its value, assign with `x = ...`",
             ],
@@ -255,6 +255,24 @@ fn modify_without_polymorph_variables_is_reported_at_the_block() {
     }
 }
 
+/// An error in the body of a procedure `#modify` calls is at its statement, and the call that
+/// needed the body is a note.
+#[test]
+fn an_error_in_a_body_modify_calls_stays_at_its_statement() {
+    let dir = TempDir::new("modify-calls-a-wrong-body");
+    let source = "never :: (T: Type) -> bool {\n    return false, \"no\";\n}\nf :: (x: $T) #modify never(T) {\n}\nmain :: () {\n    f(1);\n}\n";
+    let output = jaic_on(&dir, "m.jai", source, "-check", &[]);
+
+    assert_eq!(output.status.code(), Some(1));
+    assert_in_order(
+        &stderr(&output),
+        &[
+            "m.jai:2:5: error[too-many-return-values]: too many return values",
+            "m.jai:7:5: note: in call to `f`",
+        ],
+    );
+}
+
 /// The help line for importing the `Extensions` folder itself: every module in `stdlib/Extensions`
 /// (a folder with a `module.jai`, or a `.jai` file) by its path, sorted.
 fn extension_modules_hint() -> String {
@@ -286,13 +304,13 @@ fn extension_modules_hint() -> String {
 }
 
 /// jaic's own modules live in stdlib/Extensions and are imported by that path: a bare name
-/// (or the folder) says which import to write, and a removed `long double` module names the
-/// built-in types that replace it.
+/// (or the folder) says which import to write, a removed `long double` module names the built-in
+/// types that replace it, and a moved module names where it is now and `jacket migrate`.
 #[test]
 fn an_extension_module_without_its_path_names_the_extensions_import() {
     let dir = TempDir::new("extension-module-path");
     let folder = extension_modules_hint();
-    let cases: [(&str, &str); 4] = [
+    let cases: [(&str, &str); 6] = [
         (
             "Csv",
             "help: `Csv` is a jaic extension (not part of the base library), imported by its path: `#import \"Extensions/Csv\";`",
@@ -306,6 +324,14 @@ fn an_extension_module_without_its_path_names_the_extensions_import() {
             "help: `Extensions/Long_Double` was removed: use the built-in `float128`",
         ),
         ("Extensions", &folder),
+        (
+            "Extensions/SDL3",
+            "help: `Extensions/SDL3` moved to `Extensions/Bindings/SDL3`: `jacket migrate` rewrites the import",
+        ),
+        (
+            "Raylib",
+            "help: `Raylib` moved to `Extensions/Bindings/Raylib`: `jacket migrate` rewrites the import",
+        ),
     ];
 
     for (i, (name, help)) in cases.iter().enumerate() {
@@ -545,6 +571,28 @@ fn require_in_a_procedure_that_returns_a_value_points_at_the_call() {
 }
 
 #[test]
+fn a_bare_return_that_leaves_only_the_macro_is_not_said_to_leave_the_caller() {
+    let dir = TempDir::new("macro-own-return");
+    let output = jaic_on(
+        &dir,
+        "r.jai",
+        "m :: () -> int #expand {\n    return;\n}\nmain :: () { x := m(); }\n",
+        "-check",
+        &[],
+    );
+    let text = stderr(&output);
+
+    assert_in_order(
+        &text,
+        &[
+            "r.jai:4:19: error[missing-return-value-2]: missing return value",
+            "help: the macro returns `s64`",
+        ],
+    );
+    assert!(!text.contains("procedure"), "{text}");
+}
+
+#[test]
 fn a_main_that_cannot_be_the_entry_point_is_an_error_in_every_mode() {
     let cases = [
         (
@@ -633,4 +681,318 @@ fn a_main_inserted_by_compile_time_code_is_the_entry_point() {
 
     assert_eq!(output.status.code(), Some(0), "{}", stderr(&output));
     assert_eq!(String::from_utf8_lossy(&output.stdout), "late\n");
+}
+
+/// A library the installation ships built (`bindings/<os>-<cpu>` beside the standard library) is
+/// imported with no entry, and nothing in the project.
+#[cfg(unix)]
+#[test]
+fn a_library_shipped_beside_the_stdlib_is_imported() {
+    let install = test_support::TempDir::new("shipped-library");
+    let os = if cfg!(target_os = "macos") {
+        "macos"
+    } else {
+        "linux"
+    };
+    let cpu = if cfg!(target_arch = "aarch64") {
+        "arm64"
+    } else {
+        "x64"
+    };
+    let module = install
+        .path()
+        .join(format!("bindings/{os}-{cpu}/Extensions/Bindings/Tiny"));
+
+    std::fs::create_dir_all(&module).unwrap();
+    std::fs::write(
+        module.join("module.jai"),
+        "tiny_answer :: () -> int { return 42; }\n",
+    )
+    .unwrap();
+    std::os::unix::fs::symlink(
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../stdlib"),
+        install.path().join("stdlib"),
+    )
+    .unwrap();
+
+    let program = install.path().join("main.jai");
+
+    std::fs::write(
+        &program,
+        "#import \"Basic\";\n#import \"Extensions/Bindings/Tiny\";\nmain :: () { print(\"%\\n\", tiny_answer()); }\n",
+    )
+    .unwrap();
+
+    let output = std::process::Command::new(env!("CARGO_BIN_EXE_jaic"))
+        .arg(&program)
+        .arg("-interp")
+        .env("JAIC_STDLIB", install.path().join("stdlib"))
+        .output()
+        .unwrap();
+
+    assert_eq!(
+        String::from_utf8_lossy(&output.stdout),
+        "42\n",
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+}
+
+/// A module of the standard library imports a library the installation ships, which a checkout holds only once it has
+/// been filled: the help is the command that fills it. A project's own import is built by the project.
+#[cfg(unix)]
+#[test]
+fn a_shipped_library_a_checkout_lacks_names_the_command_that_builds_it() {
+    let install = test_support::TempDir::new("unfilled-checkout");
+
+    std::os::unix::fs::symlink(
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../stdlib"),
+        install.path().join("stdlib"),
+    )
+    .unwrap();
+
+    let said = |module: &str| {
+        let program = install.path().join("main.jai");
+
+        std::fs::write(
+            &program,
+            format!("#import \"{module}\";\nmain :: () {{}}\n"),
+        )
+        .unwrap();
+
+        let output = std::process::Command::new(env!("CARGO_BIN_EXE_jaic"))
+            .arg(&program)
+            .args(["-check", "-target", "aarch64-apple-macosx11.0"])
+            .env("JAIC_STDLIB", install.path().join("stdlib"))
+            .output()
+            .unwrap();
+
+        assert!(!output.status.success());
+        stderr(&output)
+    };
+    let fill = format!(
+        "jacket dep fill metal --out {}",
+        install.path().join("bindings").display()
+    );
+    let imported = said("Metal");
+
+    assert!(imported.contains(&fill), "{imported}");
+    assert!(!imported.contains("jacket dep sync"), "{imported}");
+
+    let direct = said("Extensions/Bindings/Metal");
+
+    assert!(direct.contains("jacket dep sync"), "{direct}");
+}
+
+/// Each target has its own build of a library: the project's for it, else the shipped one,
+/// which never stands for a version the project pins.
+#[test]
+fn a_build_of_a_library_serves_only_its_own_target() {
+    let dir = test_support::TempDir::new("bindings-per-target");
+    let tiny = |folder: &str, value: &str| {
+        let module = dir.path().join(folder).join("Extensions/Bindings/Tiny");
+
+        std::fs::create_dir_all(&module).unwrap();
+        std::fs::write(module.join("module.jai"), format!("WHICH :: {value};\n")).unwrap();
+        dir.path().join(folder)
+    };
+    let arm = format!("linux-arm64={}", tiny("arm", "1").display());
+    let x64 = format!("linux-x64={}", tiny("x64", "2").display());
+    let program = dir.path().join("main.jai");
+
+    std::fs::write(
+        &program,
+        "#import \"Extensions/Bindings/Tiny\";\n#assert WHICH == ifx CPU == .ARM64 then 1 else 2;\nmain :: () {}\n",
+    )
+    .unwrap();
+
+    let check = |target: &str, extra: &[&str]| {
+        std::process::Command::new(env!("CARGO_BIN_EXE_jaic"))
+            .arg(&program)
+            .args(["-check", "-target", target])
+            .args(extra)
+            .output()
+            .unwrap()
+    };
+    let both = ["-bindings_dir", &arm, "-bindings_dir", &x64];
+
+    for target in ["aarch64-unknown-linux-gnu", "x86_64-unknown-linux-gnu"] {
+        let output = check(target, &both);
+
+        assert!(output.status.success(), "{target}: {}", stderr(&output));
+    }
+
+    // This target has no build of its own.
+    let (absent, built) = if cfg!(target_arch = "x86_64") {
+        ("aarch64-unknown-linux-gnu", &both[2..])
+    } else {
+        ("x86_64-unknown-linux-gnu", &both[..2])
+    };
+    let output = check(absent, built);
+    let said = stderr(&output);
+
+    // No recipe writes `Tiny`, so no command is suggested for it.
+    assert!(!output.status.success(), "{said}");
+    assert!(said.contains("jacket has no recipe for `Tiny`"), "{said}");
+    assert!(!said.contains("jacket dep sync"), "{said}");
+}
+
+/// Run directly, jaic reads what `jacket dep sync` recorded: in the file's project, else beside the file. A library
+/// with no build yet names the command with the file, which needs no project.
+#[test]
+fn plain_jaic_reads_the_libraries_dep_sync_built() {
+    let dir = test_support::TempDir::new("synced-single");
+    // Never this machine's own target, which the command would leave out.
+    let (target, platform) = if cfg!(target_arch = "aarch64") {
+        ("x86_64-unknown-linux-gnu", "linux-x64")
+    } else {
+        ("aarch64-unknown-linux-gnu", "linux-arm64")
+    };
+    let program = dir.path().join("main.jai");
+    let check = || {
+        std::process::Command::new(env!("CARGO_BIN_EXE_jaic"))
+            .args([program.to_str().unwrap(), "-check", "-target", target])
+            .env_remove("JACKET_DRIVER")
+            .env_remove("JACKET_RECIPES")
+            .output()
+            .unwrap()
+    };
+
+    std::fs::write(
+        &program,
+        "#import \"Extensions/Bindings/Zstd\";\nmain :: () {}\n",
+    )
+    .unwrap();
+
+    let said = stderr(&check());
+
+    assert!(
+        said.contains(&format!(
+            "run `jacket dep sync {} --target {target}`",
+            program.display()
+        )),
+        "{said}"
+    );
+
+    let built = dir.path().join("built");
+    let module = built.join("Extensions/Bindings/Zstd");
+
+    std::fs::create_dir_all(&module).unwrap();
+    std::fs::write(module.join("module.jai"), "").unwrap();
+
+    let record = jacket_config::bindings::Built {
+        version: "1.11.1".into(),
+        sha256: "ab".into(),
+        shipped: true,
+        target: target.into(),
+        dir: built,
+    };
+    let file = jacket_config::bindings::Built::file(dir.path(), "zstd", platform);
+
+    std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+    std::fs::write(file, record.to_text()).unwrap();
+
+    let output = check();
+
+    assert!(output.status.success(), "{}", stderr(&output));
+}
+
+/// A recipe can write a second module under its own (`Extensions/Bindings/LZ4/Extra`). It is the same library: a
+/// version the project pins keeps the shipped build of both out, and the help names the library.
+#[cfg(unix)]
+#[test]
+fn a_module_under_a_library_is_pinned_and_built_with_it() {
+    let dir = test_support::TempDir::new("nested-binding");
+    // Never this machine's own target, which the help would leave out.
+    let target = if cfg!(target_arch = "aarch64") {
+        "x86_64-unknown-linux-gnu"
+    } else {
+        "aarch64-unknown-linux-gnu"
+    };
+    let program = dir.path().join("main.jai");
+
+    std::fs::write(
+        &program,
+        "#import \"Extensions/Bindings/LZ4/Extra\";\nmain :: () {}\n",
+    )
+    .unwrap();
+
+    let output = std::process::Command::new(env!("CARGO_BIN_EXE_jaic"))
+        .args([program.to_str().unwrap(), "-check", "-target", target])
+        .env_remove("JACKET_DRIVER")
+        .env_remove("JACKET_RECIPES")
+        .output()
+        .unwrap();
+    let said = stderr(&output);
+
+    assert!(
+        said.contains(&format!("jacket builds LZ4 for {target}")),
+        "{said}"
+    );
+
+    // The shipped one of this machine serves only while no version is pinned.
+    let platform = jaic::target::Target::host().bindings_platform().unwrap();
+    let extra = dir.path().join(format!(
+        "bindings/{platform}/Extensions/Bindings/Tiny/Extra"
+    ));
+    let stdlib = dir.path().join("stdlib");
+
+    std::fs::create_dir_all(&extra).unwrap();
+    std::fs::write(extra.join("module.jai"), "").unwrap();
+    std::os::unix::fs::symlink(
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../stdlib"),
+        &stdlib,
+    )
+    .unwrap();
+    std::fs::write(
+        &program,
+        "#import \"Extensions/Bindings/Tiny/Extra\";\nmain :: () {}\n",
+    )
+    .unwrap();
+
+    let check = |flags: &[&str]| {
+        std::process::Command::new(env!("CARGO_BIN_EXE_jaic"))
+            .args([program.to_str().unwrap(), "-check"])
+            .args(flags)
+            .env("JAIC_STDLIB", &stdlib)
+            .output()
+            .unwrap()
+    };
+
+    assert!(check(&[]).status.success(), "{}", stderr(&check(&[])));
+    assert!(!check(&["-pinned_binding", "tiny"]).status.success());
+}
+
+#[test]
+fn ifx_branches_that_give_several_values_must_agree() {
+    let dir = TempDir::new("ifx-value-counts");
+
+    for (body, expected) in [
+        (
+            "a, b := ifx c then two() else 5;",
+            "the `then` branch of this `ifx` gives 2 values and the `else` branch gives 1 value",
+        ),
+        (
+            "a, b: int; a, b = ifx c then 1 else two();",
+            "the `then` branch of this `ifx` gives 1 value and the `else` branch gives 2 values",
+        ),
+        (
+            "a, b := ifx true then two() else 5;",
+            "the `then` branch of this `ifx` gives 2 values and the `else` branch gives 1 value",
+        ),
+        (
+            "a, b := ifx c then two() else other();",
+            "the `else` value is `string`",
+        ),
+    ] {
+        let source = format!(
+            "two :: () -> int, int {{ return 1, 2; }}\nother :: () -> int, string {{ return 1, \"\"; }}\nmain :: () {{ c := true; {body} }}\n"
+        );
+        let output = jaic_on(&dir, "i.jai", &source, "-check", &[]);
+
+        assert_in_order(
+            &stderr(&output),
+            &["error[branches-ifx-different]", expected],
+        );
+    }
 }

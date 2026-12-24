@@ -1,7 +1,7 @@
 //! The help on name-resolution errors: a name a namespaced import provides, members a module
 //! lacks, members a type lacks and named arguments no parameter matches. Each help is a
 //! suggestion (`jaic::source::Suggestion`), so the rich layouts show the changed code under it.
-//! See docs/maintainers/compiler/diagnostics.md.
+//! See `crates/jaic-syntax/src/diagnostics.rs`.
 use std::path::Path;
 
 use test_support::TempDir;
@@ -95,16 +95,24 @@ fn a_name_no_namespaced_import_exports_still_suggests_the_import() {
 
 #[test]
 fn a_name_a_module_re_exports_from_a_private_module_suggests_that_module() {
-    // `POSIX` declares its names in the parts of `internal/bindings/posix`, which it imports with `using`.
+    // `POSIX` and `Windows` declare their names in modules of `internal/bindings`, which they
+    // import with `using`.
+    let (name, module) = if cfg!(windows) {
+        ("GetCurrentProcessId", "Windows")
+    } else {
+        ("getpid", "POSIX")
+    };
     let output = check(
         "re-exported-name",
-        "main :: () {\n    id := getpid();\n}\n",
+        &format!("main :: () {{\n    id := {name}();\n}}\n"),
         "",
     );
 
     assert_in_order(
         &output,
-        &["help: `getpid` is declared in the `POSIX` module: add `#import \"POSIX\";`"],
+        &[&format!(
+            "help: `{name}` is declared in the `{module}` module: add `#import \"{module}\";`"
+        )],
     );
 }
 
@@ -257,4 +265,105 @@ fn a_named_argument_far_from_every_parameter_lists_them() {
             "help: its parameters are `count`, `name`",
         ],
     );
+}
+
+#[test]
+fn a_member_of_a_hidden_outer_it_says_which_it_is_meant() {
+    let source = "P :: struct { x: int; }\nmain :: () {\n    ps: [2] P;\n    for * ps {\n        for 1..2 it.x += 1;\n    }\n}\n";
+
+    assert_in_order(
+        &check("hidden-it", source, ""),
+        &[
+            "error[no-member]: type `s64` has no member `x`",
+            "t.jai:4:5: note: `it` is the inner loop's, which hides the one of this loop that has `x`",
+        ],
+    );
+
+    // An outer `it` without the member is not the one meant.
+    let source = "main :: () {\n    for 1..2 {\n        for 1..2 it.x += 1;\n    }\n}\n";
+
+    assert!(!check("plain-it", source, "").contains("hides"));
+}
+
+#[test]
+fn a_call_two_modules_both_answer_is_qualified_by_naming_one_import() {
+    let out = check(
+        "ambiguous-across-modules",
+        "#import \"String\";\n#import \"Extensions/Digest\";\nmain :: () {\n    x := equal(\"a\", \"b\");\n}\n",
+        "",
+    );
+
+    assert_in_order(
+        &out,
+        &[
+            "error[call-procedure-matches-possible]",
+            "help: `equal` is declared by both `String` and `Extensions/Digest`: import one under a name, as in `Digest :: #import \"Extensions/Digest\";`, and call `Digest.equal`",
+        ],
+    );
+    assert!(!out.contains("rename one of them"), "{out}");
+}
+
+#[test]
+fn a_name_an_imported_module_lacks_on_this_target_gets_no_second_import() {
+    let dir = TempDir::new("imported-for-another-target");
+
+    std::fs::write(
+        dir.join("t.jai"),
+        "#import \"Window_Creation\";\nmain :: () {\n    window := create_window(1, 1, \"t\");\n}\n",
+    )
+    .unwrap();
+    let output = test_support::jaic!()
+        .args(["-check", "-os", "wasm", "t.jai", "-no_color"])
+        .current_dir(dir.path())
+        .output()
+        .unwrap();
+    let text = String::from_utf8_lossy(&output.stderr);
+
+    assert!(
+        text.contains(
+            "`Window_Creation` is imported, but does not declare `create_window` for this target"
+        ),
+        "{text}"
+    );
+    assert!(!text.contains("add `#import"), "{text}");
+}
+
+#[test]
+fn a_name_the_target_does_not_have_is_not_offered_as_an_import() {
+    // `POSIX` declares `kqueue` for Apple systems, `epoll_create1` for Linux and Android.
+    for (name, os, has, lacks) in [
+        ("kqueue", "linux", "macos", "macOS and iOS"),
+        ("epoll_create1", "macos", "linux", "Linux and Android"),
+    ] {
+        let dir = TempDir::new(name);
+
+        std::fs::write(
+            dir.join("t.jai"),
+            format!("main :: () {{ x := {name}; }}\n"),
+        )
+        .unwrap();
+
+        let help = |os: &str| {
+            let output = test_support::jaic!()
+                .args(["-check", "t.jai", "-no_color", "-os", os])
+                .current_dir(&dir)
+                .output()
+                .unwrap();
+
+            String::from_utf8_lossy(&output.stderr).into_owned()
+        };
+        let other = help(os);
+
+        assert!(
+            other.contains(&format!(
+                "help: `{name}` is declared in the `POSIX` module for {lacks} only"
+            )),
+            "{other}"
+        );
+        assert!(!other.contains("#import"), "{other}");
+
+        let here = help(has);
+
+        assert!(here.contains("add `#import \"POSIX\";`"), "{here}");
+    }
 }

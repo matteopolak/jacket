@@ -128,7 +128,10 @@ fn c_structs_by_value() {
 
     for step in &mut steps {
         let Ok(output) = step.current_dir(&dir).output() else {
-            eprintln!("skipping: no C compiler");
+            test_support::toolchain::unavailable(
+                "no C compiler",
+                "install `cc` (Debian: `apt install clang`)",
+            );
             return;
         };
 
@@ -162,13 +165,12 @@ fn c_structs_by_value() {
     }
 
     let run_native = |name: &str| {
-        let output = build_and_run(&dir.join(format!("{name}.jai")), &dir, name).unwrap();
+        let output = llvm_run(&dir.join(format!("{name}.jai")), &dir, name).unwrap();
         String::from_utf8_lossy(&output.stdout).into_owned()
     };
 
     assert_eq!(run_native("foreign_calls"), calls);
     assert_eq!(run_native("callbacks"), callbacks);
-    tpde_runs(&dir, &[("foreign_calls", calls), ("callbacks", callbacks)]);
     direct_runs(&dir, &[("foreign_calls", calls), ("callbacks", callbacks)]);
 
     // Windows: the interpreter loads the fixture as `libstructs.dll` (built after the native
@@ -212,7 +214,7 @@ fn c_structs_by_value() {
 /// `#c_call` procedures C reads from memory instead of its arguments (a struct field, a global, a
 /// `qsort` comparator in a struct), called by C on the interpreter's thread and on threads C
 /// starts, and called back through the stored pointer by Jai code. `jaic -interp` gives such
-/// procedures native thunk addresses (docs/maintainers/compiler/interpreter.md). Skipped when no C compiler
+/// procedures native thunk addresses (`crates/jaic/src/interp/mod.rs`). Skipped when no C compiler
 /// is installed.
 #[test]
 fn c_call_procedures_stored_in_memory() {
@@ -273,16 +275,107 @@ fn c_call_procedures_stored_in_memory() {
         String::from_utf8_lossy(&output.stderr)
     );
     assert_eq!(String::from_utf8_lossy(&output.stdout), expected);
-    let output = build_and_run(&dir.join("stored.jai"), &dir, "stored").unwrap();
+    let output = llvm_run(&dir.join("stored.jai"), &dir, "stored").unwrap();
 
     assert_eq!(String::from_utf8_lossy(&output.stdout), expected);
     direct_runs(&dir, &[("stored", expected)]);
 }
 
+/// Procedure values of either convention passed between a program and a library built by jaic:
+/// scalars, aggregates, several results, the context, and calls on the library's threads. The two
+/// are built by different backends (LLVM with the direct backend, either way round),
+/// and `jaic -interp` calls each build of the library. A procedure the interpreter cannot run for
+/// native code is named, where it is passed or called.
+#[test]
+fn jai_procedures_cross_a_library_boundary() {
+    let fixture = repo_root().join("tests/compiler/native/jai-callbacks");
+    let dir = TempDir::new("native-jai-callbacks");
+
+    for name in [
+        "shared.jai",
+        "plugin.jai",
+        "host.jai",
+        "uncallable_argument.jai",
+        "uncallable_stored.jai",
+    ] {
+        std::fs::copy(fixture.join(name), dir.join(name)).unwrap();
+    }
+
+    let lib = if cfg!(target_os = "macos") {
+        "libplugin.dylib"
+    } else if cfg!(windows) {
+        "libplugin.dll"
+    } else {
+        "libplugin.so"
+    };
+    let run = |args: &[&str]| jaic!().args(args).current_dir(&dir).output().unwrap();
+    let succeeded = |args: &[&str]| {
+        let output = run(args);
+
+        assert!(
+            output.status.success(),
+            "{args:?}\n{}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        String::from_utf8(output.stdout).unwrap()
+    };
+    let exe = exe_path(&dir, "host");
+    let mut expected = None;
+
+    for (library, program) in [("direct", "llvm"), ("llvm", "direct")] {
+        succeeded(&["-shared", "-backend", library, "plugin.jai", "-exe", lib]);
+        succeeded(&[
+            "host.jai",
+            "-backend",
+            program,
+            "-exe",
+            exe.to_str().unwrap(),
+        ]);
+        let native = Command::new(&exe).current_dir(&dir).output().unwrap();
+        let native = String::from_utf8(native.stdout).unwrap();
+        let expected = expected.get_or_insert_with(|| native.clone());
+
+        assert_eq!(&native, expected, "{library} library, {program} program");
+        assert_eq!(
+            &succeeded(&["-interp", "host.jai"]),
+            expected,
+            "interpreted, {library} library"
+        );
+    }
+
+    let expected = expected.unwrap();
+
+    // Each part calls every procedure of a table, so all of them print the same results.
+    for part in [
+        "the library calls the program\n",
+        "the program calls the library\n",
+        "a thread of the library calls the program\n",
+        "three floats 11 12 13\n",
+        "context tag 41\n",
+        "notified 99\necho true 4 1\n",
+    ] {
+        assert!(expected.contains(part), "{part:?} not in\n{expected}");
+    }
+
+    // `long double` is wider than `float64` on these hosts only.
+    if cfg!(all(target_os = "linux", target_arch = "x86_64")) {
+        for program in ["uncallable_argument.jai", "uncallable_stored.jai"] {
+            let output = run(&["-interp", program]);
+            let stderr = String::from_utf8_lossy(&output.stderr);
+
+            assert_eq!(String::from_utf8_lossy(&output.stdout), "before\n");
+            assert!(
+                stderr.contains("`takes_long_double`: a procedure passing a long double"),
+                "{stderr}"
+            );
+        }
+    }
+}
+
 /// A `#c_call` procedure that a thread C started calls may block on Jai threads under `jaic -interp`
 /// (a mutex, a condition variable, a join, a sleep), callbacks nest in C calls on every kind of
 /// thread, and a Jai thread keeps running while another one waits in a long C call; the output
-/// matches the native build (docs/maintainers/compiler/interpreter.md). Deadlocks among Jai threads,
+/// matches the native build (`crates/jaic/src/interp/mod.rs`). Deadlocks among Jai threads,
 /// and between a C thread's callback and a Jai thread, are reported. Skipped when no C compiler
 /// is installed.
 #[test]
@@ -350,7 +443,7 @@ fn c_thread_callbacks_block_on_jai_threads() {
         String::from_utf8_lossy(&output.stdout).replace('\r', ""),
         expected
     );
-    let output = build_and_run(&dir.join("blocking.jai"), &dir, "blocking").unwrap();
+    let output = llvm_run(&dir.join("blocking.jai"), &dir, "blocking").unwrap();
 
     assert_eq!(
         String::from_utf8_lossy(&output.stdout).replace('\r', ""),
@@ -496,6 +589,64 @@ fn c_callbacks_from_the_top_of_a_stack() {
     );
 }
 
+/// More `#c_call` procedures than the interpreter has entry points built in (4096): C reaches each
+/// one, those past them through entry points made at run time.
+#[test]
+fn every_one_of_thousands_of_callbacks_is_the_one_c_calls() {
+    use std::fmt::Write as _;
+
+    const COUNT: usize = 4200;
+
+    let dir = TempDir::new("native-many-callbacks");
+    let mut source = String::from(
+        "#import \"Basic\";\n\
+         libc :: #system_library \"libc\";\n\
+         Compare :: #type (a: *void, b: *void) -> s32 #c_call;\n\
+         qsort :: (base: *void, count: u64, size: u64, compare: Compare) #foreign libc;\n\
+         called: s64;\n",
+    );
+
+    for i in 0..COUNT {
+        writeln!(
+            source,
+            "f{i} :: (a: *void, b: *void) -> s32 #c_call {{ called = {i}; return 0; }}"
+        )
+        .unwrap();
+    }
+
+    let names: Vec<String> = (0..COUNT).map(|i| format!("f{i}")).collect();
+
+    write!(
+        source,
+        "all :: Compare.[{}];\n\
+         main :: () {{\n\
+             pair := s64.[1, 2];\n\
+             for f, i: all {{\n\
+                 called = -1;\n\
+                 qsort(pair.data, 2, 8, f);\n\
+                 assert(called == i, \"% ran for %\", called, i);\n\
+             }}\n\
+             print(\"%\\n\", all.count);\n\
+         }}\n",
+        names.join(", ")
+    )
+    .unwrap();
+    std::fs::write(dir.join("many.jai"), source).unwrap();
+
+    let output = jaic!()
+        .args(["-interp", "many.jai"])
+        .current_dir(&dir)
+        .output()
+        .unwrap();
+
+    assert_eq!(
+        String::from_utf8_lossy(&output.stdout),
+        format!("{COUNT}\n"),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+}
+
 /// The interpreter's crash report on Windows (its vectored exception handler; see
 /// `crash_in_native_code_names_the_foreign_call` in diagnostics.rs for Unix). It is here because
 /// this suite is the one that runs on native Windows hosts. A crash on a thread C started is
@@ -629,6 +780,17 @@ fn sanitized_builds_report_memory_errors() {
 
     assert!(!cross.status.success());
     assert!(String::from_utf8_lossy(&cross.stderr).contains("cross builds"));
+
+    // `-coverage` is refused by its own name, not only as a sanitizer.
+    let cross = jaic!()
+        .args(["errors.jai", "-coverage", "-os", "windows"])
+        .current_dir(&dir)
+        .output()
+        .unwrap();
+    let stderr = String::from_utf8_lossy(&cross.stderr);
+
+    assert!(!cross.status.success());
+    assert!(stderr.contains("-coverage"), "{stderr}");
 }
 
 /// `-sanitize address,fuzzer` links libFuzzer's engine after the program's objects, so that a
@@ -679,6 +841,110 @@ fn fuzzer_engine_runs_a_case_of_the_program() {
 
     assert!(run.status.success(), "{stderr}");
     assert!(stderr.contains("Done 20 runs"), "{stderr}");
+}
+
+/// Each engine input has temporary storage, emptied after it: without it `talloc` falls back to
+/// the heap, which nothing frees, and a long run dies out of memory between inputs.
+#[test]
+fn fuzzer_engine_inputs_have_temporary_storage() {
+    if cfg!(windows) {
+        return;
+    }
+
+    let dir = TempDir::new("native-fuzzer-temp");
+
+    std::fs::write(
+        dir.join("engine.jai"),
+        "#import \"Basic\";\n\
+         #import \"Extensions/Fuzz\";\n\
+         touch :: (r: *Rng) {\n\
+             assert(context.temporary_storage != null, \"an input without temporary storage\");\n\
+             assert(context.temporary_storage.total_bytes_occupied == 0, \"storage of the input before\");\n\
+             talloc(4096);\n\
+         }\n\
+         main :: () {\n\
+             cases := Case.[.{ name = \"touch\", run = touch }];\n\
+             tprint(\"main's own\");\n\
+             exit(run_engine(cases));\n\
+         }\n",
+    )
+    .unwrap();
+    let exe = exe_path(&dir, "engine");
+    let built = jaic!()
+        .args(["-backend", "llvm"])
+        .args(["engine.jai", "-sanitize", "address,fuzzer", "-exe"])
+        .arg(&exe)
+        .current_dir(&dir)
+        .output()
+        .unwrap();
+
+    assert!(
+        built.status.success(),
+        "{}",
+        String::from_utf8_lossy(&built.stderr)
+    );
+
+    let run = Command::new(&exe)
+        .args(["-runs=20", "-max_len=16"])
+        .env("ASAN_OPTIONS", "detect_leaks=0")
+        .current_dir(&dir)
+        .output()
+        .unwrap();
+    let stderr = String::from_utf8_lossy(&run.stderr);
+    let stdout = String::from_utf8_lossy(&run.stdout);
+
+    assert!(run.status.success(), "{stdout}{stderr}");
+    assert!(stderr.contains("Done 20 runs"), "{stderr}");
+}
+
+/// An engine run with no cases says so and exits, instead of picking a case from an empty table
+/// (a division by zero that libFuzzer reports as "fuzz target exited").
+#[test]
+fn fuzzer_engine_without_cases_refuses_to_run() {
+    if cfg!(windows) {
+        return;
+    }
+
+    let dir = TempDir::new("native-fuzzer-no-cases");
+
+    std::fs::write(
+        dir.join("engine.jai"),
+        "#import \"Basic\";\n\
+         #import \"Extensions/Fuzz\";\n\
+         main :: () {\n\
+             cases: [] Case;\n\
+             exit(run_engine(cases));\n\
+         }\n",
+    )
+    .unwrap();
+    let exe = exe_path(&dir, "engine");
+    let built = jaic!()
+        .args(["-backend", "llvm"])
+        .args(["engine.jai", "-sanitize", "address,fuzzer", "-exe"])
+        .arg(&exe)
+        .current_dir(&dir)
+        .output()
+        .unwrap();
+
+    assert!(
+        built.status.success(),
+        "{}",
+        String::from_utf8_lossy(&built.stderr)
+    );
+
+    let run = Command::new(&exe)
+        .args(["-runs=5"])
+        .env("ASAN_OPTIONS", "detect_leaks=0")
+        .current_dir(&dir)
+        .output()
+        .unwrap();
+
+    assert_eq!(run.status.code(), Some(2));
+    assert!(
+        String::from_utf8_lossy(&run.stdout).contains("no cases to fuzz"),
+        "{}",
+        String::from_utf8_lossy(&run.stdout)
+    );
 }
 
 /// `#cpp_return_type_is_non_pod`: a C++ class with a copy constructor or destructor comes back
@@ -734,7 +1000,10 @@ fn cpp_non_pod_results_use_the_hidden_pointer() {
     }
 
     let Ok(output) = compile.current_dir(&dir).output() else {
-        eprintln!("skipping: no C++ compiler");
+        test_support::toolchain::unavailable(
+            "no C++ compiler",
+            "install `c++` (Debian: `apt install clang`)",
+        );
         return;
     };
 
@@ -750,7 +1019,7 @@ fn cpp_non_pod_results_use_the_hidden_pointer() {
         .unwrap();
 
     assert_eq!(String::from_utf8_lossy(&interp.stdout), "41\n");
-    let native = build_and_run(&dir.join("non_pod.jai"), &dir, "non_pod").unwrap();
+    let native = llvm_run(&dir.join("non_pod.jai"), &dir, "non_pod").unwrap();
 
     assert_eq!(
         String::from_utf8_lossy(&native.stdout),
@@ -838,7 +1107,10 @@ fn cpp_non_pod_callback_results() {
     }
 
     let Ok(output) = compile.current_dir(&dir).output() else {
-        eprintln!("skipping: no C++ compiler");
+        test_support::toolchain::unavailable(
+            "no C++ compiler",
+            "install `c++` (Debian: `apt install clang`)",
+        );
         return;
     };
 
@@ -859,7 +1131,7 @@ fn cpp_non_pod_callback_results() {
         "{}",
         String::from_utf8_lossy(&interp.stderr)
     );
-    let native = build_and_run(
+    let native = llvm_run(
         &dir.join("non_pod_callbacks.jai"),
         &dir,
         "non_pod_callbacks",
@@ -919,7 +1191,10 @@ fn c_long_double() {
         cc.current_dir(&dir).output()
     };
     let Ok(output) = compile(&[]) else {
-        eprintln!("skipping: no C compiler");
+        test_support::toolchain::unavailable(
+            "no C compiler",
+            "install `cc` (Debian: `apt install clang`)",
+        );
         return;
     };
 
@@ -951,21 +1226,13 @@ fn c_long_double() {
     }
 
     let run_native = |name: &str| {
-        let output = build_and_run(&dir.join(format!("{name}.jai")), &dir, name).unwrap();
+        let output = llvm_run(&dir.join(format!("{name}.jai")), &dir, name).unwrap();
         String::from_utf8_lossy(&output.stdout).into_owned()
     };
 
     assert_eq!(run_native("libm-foreign"), "ok\n");
     assert_eq!(run_native("foreign_calls"), calls);
     assert_eq!(run_native("callbacks"), callbacks);
-    tpde_runs(
-        &dir,
-        &[
-            ("libm-foreign", "ok\n"),
-            ("foreign_calls", calls),
-            ("callbacks", callbacks),
-        ],
-    );
     direct_runs(
         &dir,
         &[
@@ -1024,38 +1291,17 @@ fn c_long_double() {
     assert!(soft == hard, "soft-float x87 differs from the hardware");
 }
 
-/// Build each `(name, expected)` program in `dir` with tpde, where this jaic has it, and
-/// check what it prints (docs/maintainers/native/tpde-backend.md).
-fn tpde_runs(dir: &Path, programs: &[(&str, &str)]) {
-    if !cfg!(all(
-        feature = "tpde",
-        target_os = "linux",
-        target_arch = "x86_64"
-    )) {
-        return;
-    }
-
-    for &(name, expected) in programs {
-        let source = dir.join(format!("{name}.jai"));
-        let output =
-            build_and_run_with(&source, dir, &format!("{name}-tpde"), &["-backend", "tpde"])
-                .unwrap();
-
-        assert_eq!(
-            String::from_utf8_lossy(&output.stdout),
-            expected,
-            "{name} with tpde"
-        );
-    }
+/// [`build_and_run`] with LLVM, which no longer writes unoptimized builds unless it is named.
+pub(super) fn llvm_run(
+    source: &Path,
+    dir: &Path,
+    name: &str,
+) -> Result<std::process::Output, String> {
+    build_and_run_with(source, dir, name, &["-backend", "llvm"])
 }
 
-/// Build each `(name, expected)` program in `dir` with our own code generator on x86-64 Linux,
-/// and check what it prints (docs/maintainers/native/direct-backend.md).
-fn direct_runs(dir: &Path, programs: &[(&str, &str)]) {
-    if !cfg!(all(target_os = "linux", target_arch = "x86_64")) {
-        return;
-    }
-
+/// Build each `(name, expected)` program in `dir` with our own code generator and check what it prints (`crates/jaic-direct/src/lib.rs`).
+pub(super) fn direct_runs(dir: &Path, programs: &[(&str, &str)]) {
     for &(name, expected) in programs {
         let source = dir.join(format!("{name}.jai"));
         let output = build_and_run_with(
@@ -1089,26 +1335,13 @@ fn c_variadic_calls() {
         String::from_utf8_lossy(&output.stderr)
     );
 
-    if cfg!(all(
-        feature = "tpde",
-        target_os = "linux",
-        target_arch = "x86_64"
-    )) {
-        let output =
-            build_and_run_with(&source, &dir, "varargs-tpde", &["-backend", "tpde"]).unwrap();
+    // Our own code generator (crates/jaic-direct/src/lib.rs).
+    let output =
+        build_and_run_with(&source, &dir, "varargs-direct", &["-backend", "direct"]).unwrap();
 
-        assert_eq!(String::from_utf8_lossy(&output.stdout), "ok\n", "with tpde");
-    }
-
-    // Our own code generator (docs/maintainers/native/direct-backend.md).
-    if cfg!(all(target_os = "linux", target_arch = "x86_64")) {
-        let output =
-            build_and_run_with(&source, &dir, "varargs-direct", &["-backend", "direct"]).unwrap();
-
-        assert_eq!(
-            String::from_utf8_lossy(&output.stdout),
-            "ok\n",
-            "with direct"
-        );
-    }
+    assert_eq!(
+        String::from_utf8_lossy(&output.stdout).replace('\r', ""),
+        "ok\n",
+        "with direct"
+    );
 }

@@ -104,11 +104,18 @@ pub(crate) fn parse<T: Args, S: AsRef<OsStr>>(spec: &Spec, args: &[S]) -> Result
                 continue;
             }
 
+            // An empty path names nothing: `-exe=` is `-exe` with its value left out.
+            let empty_path = matches!(opt.hint, "file" | "dir");
+
             if opt.os {
                 let value = match inline {
                     Some(value) => OsString::from(value),
                     None => rest.next().ok_or_else(missing)?.to_os_string(),
                 };
+
+                if empty_path && value.is_empty() {
+                    return Err(missing());
+                }
 
                 out.apply(opt.id, name, Input::Os(&value))?;
             } else {
@@ -120,6 +127,10 @@ pub(crate) fn parse<T: Args, S: AsRef<OsStr>>(spec: &Spec, args: &[S]) -> Result
 
                     text.to_string()
                 };
+
+                if empty_path && value.is_empty() {
+                    return Err(missing());
+                }
 
                 out.apply(opt.id, name, Input::Value(&value))?;
             }

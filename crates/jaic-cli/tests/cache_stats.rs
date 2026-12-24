@@ -1,5 +1,5 @@
 //! `-cache_stats` says which imported modules a module cache could not serve, and why
-//! (docs/maintainers/compiler/module-cache.md#detection).
+//! (`crates/jaic/src/sema/unit_cache/mod.rs`).
 use std::path::PathBuf;
 
 fn fixture() -> PathBuf {

@@ -6,6 +6,7 @@ use std::process::{Command, Output, Stdio};
 
 use test_support::{TempDir, toolchain};
 
+use super::checks::{NEGATIVE_COUNT_INDICES, negative_count_program, negative_count_report};
 use super::{corpus_cases, matches, repo_root};
 
 mod web;
@@ -80,6 +81,53 @@ fn imports(module: &Path) -> Vec<String> {
 
 /// Hello world under WASI: stdout, stderr, stdin, arguments, the environment and the exit code
 /// all go through `wasi_snapshot_preview1`, the only module the program imports.
+/// As `native::checks::a_negative_count_fails_every_index`, for the wasm builds of LLVM and
+/// direct.
+#[test]
+fn wasm_a_negative_count_fails_every_index() {
+    let dir = TempDir::new("wasm-negative-count");
+
+    for index in NEGATIVE_COUNT_INDICES {
+        std::fs::write(dir.join("neg.jai"), negative_count_program(index)).unwrap();
+
+        for backend in ["llvm", "direct"] {
+            let args = [
+                "neg.jai", "-os", "wasm", "-backend", backend, "-exe", "neg.wasm",
+            ];
+
+            if jaic(dir.path(), &args).is_none() {
+                return;
+            }
+
+            let checked = wasi_run(&dir.join("neg.wasm"), &[], "");
+            let report = format!("neg.jai:8: error: {}", negative_count_report(index));
+
+            assert!(!checked.status.success(), "{backend}, index {index}");
+            assert!(
+                text(&checked.stderr).contains(&report),
+                "{backend}, index {index}: {:?}",
+                text(&checked.stderr)
+            );
+
+            let mut release = args.to_vec();
+
+            release.push("-no_runtime_checks");
+            jaic(dir.path(), &release);
+            let ran = wasi_run(&dir.join("neg.wasm"), &[], "");
+
+            assert!(
+                ran.status.success(),
+                "{backend} without checks, index {index}"
+            );
+            assert_eq!(
+                text(&ran.stdout),
+                format!("read {}\n", 5 + index),
+                "{backend}"
+            );
+        }
+    }
+}
+
 #[test]
 fn wasm_hello_reads_stdin_and_exits_with_its_status() {
     let dir = TempDir::new("wasm-hello");
@@ -241,6 +289,32 @@ fn wasm_examples_run_as_wasi_commands() {
                 "{id}: missing {line:?} in:\n{stdout}"
             );
         }
+    }
+}
+
+/// The WebGPU examples that run in a page build for the 32-bit web target, where the C `size_t`
+/// of `wgpuQueueWriteBuffer` and its kin is 32 bits wide (the other tests here build 64-bit
+/// modules, which accept a 64-bit size).
+#[test]
+fn webgpu_examples_build_for_the_web() {
+    if !toolchain::buildable("wasm32-unknown-web") {
+        return;
+    }
+
+    for (id, main) in [("textured-cube", "main.jai"), ("raymarch-gpu", "main.jai")] {
+        let folder = repo_root().join("examples").join(id);
+        let dir = TempDir::new(&format!("web-example-{id}"));
+        let module = dir.join(format!("{id}.wasm"));
+
+        let output = test_support::jaic!()
+            .args([main, "-target", "wasm32-unknown-web", "-exe"])
+            .arg(&module)
+            .current_dir(&folder)
+            .output()
+            .unwrap();
+
+        assert!(output.status.success(), "{id}: {}", text(&output.stderr));
+        assert!(module.exists(), "{id}: no module was written");
     }
 }
 
@@ -850,4 +924,59 @@ fn c_code_in_a_wasm_program_can_longjmp() {
         assert!(run.status.success(), "{triple}: {}", text(&run.stderr));
         assert_eq!(text(&run.stdout), "all passed\n", "{triple}");
     }
+}
+
+/// A library jacket builds from source has no host import to fall back on: the link fails and says
+/// so, where it used to write a module that no page or WASI runtime could load. A host import of the
+/// program's own still links.
+#[test]
+fn a_library_without_a_wasm_build_fails_the_link() {
+    if node().is_none() || !toolchain::buildable("wasm64-unknown-unknown") {
+        return;
+    }
+
+    let dir = TempDir::new("wasm-missing-library");
+
+    std::fs::write(
+        dir.path().join("image.jai"),
+        "stb :: #import \"stb_image\";\nmain :: () { stb.stbi_image_free(null); }\n",
+    )
+    .unwrap();
+
+    let output = test_support::jaic!()
+        .args(["image.jai", "-os", "wasm"])
+        .current_dir(dir.path())
+        .output()
+        .unwrap();
+    let stderr = text(&output.stderr);
+
+    assert!(!output.status.success(), "{stderr}");
+    assert!(
+        stderr.contains("`stb_image` has no WebAssembly build"),
+        "{stderr}"
+    );
+    assert!(!dir.path().join("image.wasm").exists(), "{stderr}");
+
+    std::fs::write(
+        dir.path().join("host.jai"),
+        "page :: #system_library \"page\";\nbeep :: () #c_call #foreign page;\nmain :: () { beep(); }\n",
+    )
+    .unwrap();
+    jaic(dir.path(), &["host.jai", "-os", "wasm"]).unwrap();
+
+    assert!(imports(&dir.path().join("host.wasm")).contains(&"page.beep".to_string()));
+}
+
+/// A build for wasm runs a thunk for the address, inside the default of `Context` itself.
+#[test]
+fn wasm_builds_a_context_default_that_is_the_address_of_a_variable() {
+    let dir = TempDir::new("wasm-context-pointer");
+    let name = "add-context-pointer-to-global.jai";
+
+    std::fs::copy(
+        repo_root().join("tests/compiler/regressions").join(name),
+        dir.join(name),
+    )
+    .unwrap();
+    jaic(&dir, &[name, "-os", "wasm", "-backend", "llvm"]);
 }

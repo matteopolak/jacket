@@ -8,28 +8,14 @@ use super::{build_and_run, build_and_run_with, exe_path, jaic, read_ir_parts, re
 /// Every struct shape a C function can return (integer, float and mixed eightbytes, homogeneous
 /// float aggregates, arrays, nested structs, unions, memory-class results), returned by C to Jai
 /// and by `#c_call` Jai procedures to C, in the interpreter and in native builds. The fixture is
-/// generated; see docs/maintainers/native/c-abi.md. Skipped when no C compiler is installed.
+/// generated; see `crates/jaic/src/abi.rs`. Skipped when no C compiler is installed.
 #[test]
 fn c_struct_return_shapes() {
     run_shapes_fixture("c-struct-returns", "returns", &[]);
 }
 
-/// The same with the Cranelift code generator (docs/maintainers/native/cranelift-backend.md).
+/// The same with our own code generator (`crates/jaic-direct/src/lib.rs`).
 #[test]
-fn c_struct_return_shapes_with_cranelift() {
-    run_shapes_fixture("c-struct-returns", "returns", &["-backend", "cranelift"]);
-}
-
-/// The same with TPDE (docs/maintainers/native/tpde-backend.md).
-#[test]
-#[cfg(all(feature = "tpde", target_os = "linux", target_arch = "x86_64"))]
-fn c_struct_return_shapes_with_tpde() {
-    run_shapes_fixture("c-struct-returns", "returns", &["-backend", "tpde"]);
-}
-
-/// The same with our own code generator (docs/maintainers/native/direct-backend.md).
-#[test]
-#[cfg(all(target_os = "linux", target_arch = "x86_64"))]
 fn c_struct_return_shapes_with_direct() {
     run_shapes_fixture("c-struct-returns", "returns", &["-backend", "direct"]);
 }
@@ -42,22 +28,8 @@ fn c_aggregate_abi_shapes() {
     run_shapes_fixture("c-aggregate-abi", "shapes", &[]);
 }
 
-/// The same with the Cranelift code generator (docs/maintainers/native/cranelift-backend.md).
+/// The same with our own code generator (`crates/jaic-direct/src/lib.rs`).
 #[test]
-fn c_aggregate_abi_shapes_with_cranelift() {
-    run_shapes_fixture("c-aggregate-abi", "shapes", &["-backend", "cranelift"]);
-}
-
-/// The same with TPDE (docs/maintainers/native/tpde-backend.md).
-#[test]
-#[cfg(all(feature = "tpde", target_os = "linux", target_arch = "x86_64"))]
-fn c_aggregate_abi_shapes_with_tpde() {
-    run_shapes_fixture("c-aggregate-abi", "shapes", &["-backend", "tpde"]);
-}
-
-/// The same with our own code generator (docs/maintainers/native/direct-backend.md).
-#[test]
-#[cfg(all(target_os = "linux", target_arch = "x86_64"))]
 fn c_aggregate_abi_shapes_with_direct() {
     run_shapes_fixture("c-aggregate-abi", "shapes", &["-backend", "direct"]);
 }
@@ -69,26 +41,8 @@ fn c_variadic_aggregates() {
     run_shapes_fixture("c-variadic-aggregates", "variadics", &[]);
 }
 
-/// The same with the Cranelift code generator (docs/maintainers/native/cranelift-backend.md).
+/// The same with our own code generator (`crates/jaic-direct/src/lib.rs`).
 #[test]
-fn c_variadic_aggregates_with_cranelift() {
-    run_shapes_fixture(
-        "c-variadic-aggregates",
-        "variadics",
-        &["-backend", "cranelift"],
-    );
-}
-
-/// The same with TPDE (docs/maintainers/native/tpde-backend.md).
-#[test]
-#[cfg(all(feature = "tpde", target_os = "linux", target_arch = "x86_64"))]
-fn c_variadic_aggregates_with_tpde() {
-    run_shapes_fixture("c-variadic-aggregates", "variadics", &["-backend", "tpde"]);
-}
-
-/// The same with our own code generator (docs/maintainers/native/direct-backend.md).
-#[test]
-#[cfg(all(target_os = "linux", target_arch = "x86_64"))]
 fn c_variadic_aggregates_with_direct() {
     run_shapes_fixture(
         "c-variadic-aggregates",
@@ -100,13 +54,14 @@ fn c_variadic_aggregates_with_direct() {
 /// Run a C ABI fixture in the interpreter and natively, built with the extra `jaic` arguments
 /// `args`.
 fn run_shapes_fixture(fixture_dir: &str, stem: &str, args: &[&str]) {
-    let fixture = repo_root().join("tests/compiler/native").join(fixture_dir);
+    let fixture = test_support::generated::native_fixture(fixture_dir);
+    let fixture = fixture.path();
     let dir = TempDir::new(&format!("native-{fixture_dir}{}", args.join("")));
     // The C file and every program (`<stem>.jai`, or `<stem>_N.jai` when a fixture is split
     // to stay under the interpreter's callback thunk limit).
     let mut programs = Vec::new();
 
-    for entry in std::fs::read_dir(&fixture).unwrap() {
+    for entry in std::fs::read_dir(fixture).unwrap() {
         let name = entry.unwrap().file_name().to_string_lossy().into_owned();
         let program = name.ends_with(".jai") && name.starts_with(stem);
 
@@ -145,7 +100,10 @@ fn run_shapes_fixture(fixture_dir: &str, stem: &str, args: &[&str]) {
 
     for step in &mut steps {
         let Ok(output) = step.current_dir(&dir).output() else {
-            eprintln!("skipping: no C compiler");
+            test_support::toolchain::unavailable(
+                "no C compiler",
+                "install `cc` (Debian: `apt install clang`)",
+            );
             return;
         };
 
@@ -285,8 +243,8 @@ fn run_shapes_fixture(fixture_dir: &str, stem: &str, args: &[&str]) {
     }
 }
 
-/// The fiber intrinsics (docs/maintainers/compiler/fibers.md) switch stacks the same way in the interpreter
-/// and in native code, with and without optimization, and from Cranelift's and TPDE's code.
+/// The fiber intrinsics (`crates/jaic/src/fiber.rs`) switch stacks the same way in the interpreter
+/// and in native code, with and without optimization, and from direct's code.
 #[test]
 fn fibers_switch_stacks_like_the_interpreter() {
     let dir = TempDir::new("fibers-switch");
@@ -307,25 +265,33 @@ fn fibers_switch_stacks_like_the_interpreter() {
 
     assert!(expected.ends_with("ok\n"), "{expected}");
 
+    // An AddressSanitizer build of jaic keeps frames on the stacks themselves only when it is not
+    // looking for uses after return: then a stack prepared for a second fiber must be clean.
+    let on_stack = jaic!()
+        .arg("-interp")
+        .arg(&source)
+        .current_dir(source.parent().unwrap())
+        .env(
+            "ASAN_OPTIONS",
+            "detect_leaks=0:handle_segv=0:detect_stack_use_after_return=0",
+        )
+        .output()
+        .unwrap();
+
+    assert_eq!(
+        String::from_utf8_lossy(&on_stack.stdout),
+        expected,
+        "{}",
+        String::from_utf8_lossy(&on_stack.stderr)
+    );
+
     let builds: &[(&[&str], &str)] = &[
         (&["-O0", "-backend", "llvm"], "switch-o0"),
-        (&["-O0", "-backend", "cranelift"], "switch-cranelift"),
+        (&["-O0", "-backend", "direct"], "switch-direct"),
         (&["-O3"], "switch-o3"),
-        (&["-O0", "-backend", "tpde"], "switch-tpde"),
     ];
-    // TPDE writes x86-64 Linux builds only, and only in a jaic built with it.
-    let tpde = cfg!(all(
-        feature = "tpde",
-        target_os = "linux",
-        target_arch = "x86_64"
-    ));
 
     for &(flags, name) in builds {
-        // Cranelift builds for Linux and macOS only.
-        if (cfg!(windows) && flags.contains(&"cranelift")) || (!tpde && flags.contains(&"tpde")) {
-            continue;
-        }
-
         let exe = exe_path(&dir, name);
         let build = jaic!()
             .arg(&source)
@@ -341,16 +307,9 @@ fn fibers_switch_stacks_like_the_interpreter() {
 
         assert!(build.status.success(), "{flag}: {stderr}");
 
-        if flags.contains(&"cranelift") {
+        if flags.contains(&"direct") {
             assert!(
-                test_support::status::backend(&stderr).is_some_and(|b| b.starts_with("cranelift")),
-                "{stderr}"
-            );
-        }
-
-        if flags.contains(&"tpde") {
-            assert!(
-                test_support::status::backend(&stderr).is_some_and(|b| b.starts_with("tpde")),
+                test_support::status::backend(&stderr).is_some_and(|b| b.starts_with("direct")),
                 "{stderr}"
             );
         }
@@ -392,9 +351,21 @@ fn fibers_switch_stacks_on_i686() {
         "{}",
         String::from_utf8_lossy(&build.stderr)
     );
-    let run = Command::new(qemu).arg(&exe).output().unwrap();
+    let mut emulator = Command::new(qemu);
 
-    assert!(run.status.success());
+    // A host that is not x86 has no 32-bit loader of its own: the emulator runs the program
+    // against the cross C library.
+    if let Some(sysroot) = toolchain::emulator_sysroot("i686-unknown-linux-gnu") {
+        emulator.arg("-L").arg(sysroot);
+    }
+
+    let run = emulator.arg(&exe).output().unwrap();
+
+    assert!(
+        run.status.success(),
+        "{}",
+        String::from_utf8_lossy(&run.stderr)
+    );
     let stdout = String::from_utf8_lossy(&run.stdout);
 
     assert!(stdout.ends_with("hops 3\nok\n"), "{stdout}");

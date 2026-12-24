@@ -1,44 +1,45 @@
 //! The formatter build, Windows runtime programs and PDBs.
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::process::Command;
 
 use test_support::{TempDir, toolchain};
 
 use super::{build_and_run, build_and_run_with, exe_path, formatter_fixtures, jaic, repo_root};
 
-/// Whether a Windows crash runtime library is anywhere jaic looks for one: beside its source, in
-/// the compiler's cache of built runtimes, or in a `native-libs` folder under the build output.
-fn windows_crash_runtime_exists() -> bool {
-    const NAMES: [&str; 6] = [
-        "platform_io_windows_crash.lib",
-        "platform_io_windows_crash.a",
-        "libplatform_io_windows_crash.a",
-        "platform_io_windows_crash.dll.a",
-        "libplatform_io_windows_crash.dll.a",
-        "platform_io_windows_crash.dll",
-    ];
+/// `jaifmt --stdin` says why it refuses input, on standard error.
+fn refuses_with_a_reason(exe: &Path) {
+    let mut child = Command::new(exe)
+        .arg("--stdin")
+        .stdin(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::piped())
+        .spawn()
+        .unwrap();
 
-    let holds = |dir: &Path| NAMES.iter().any(|name| dir.join(name).is_file());
-    let subfolders = |dir: PathBuf| -> Vec<PathBuf> {
-        std::fs::read_dir(dir)
-            .into_iter()
-            .flatten()
-            .flatten()
-            .map(|entry| entry.path())
-            .collect()
-    };
-    let target = jacket_config::env::OUTPUT_DIR
-        .os()
-        .map_or_else(|| repo_root().join("target"), PathBuf::from);
-    let mut places = vec![repo_root().join("stdlib/internal/runtime/crash-native")];
+    std::io::Write::write_all(&mut child.stdin.take().unwrap(), b"f :: () {").unwrap();
+    let refused = child.wait_with_output().unwrap();
+    let why = String::from_utf8_lossy(&refused.stderr);
 
-    places.extend(subfolders(target.join("native-libs")));
+    assert_eq!(refused.status.code(), Some(2), "{why}");
+    assert!(why.contains("<stdin>:1:"), "{why}");
+}
 
-    if let Ok(cache) = jacket_config::user_cache_dir() {
-        places.extend(subfolders(cache.join("jaic/crash-runtime")));
+/// `jaifmt --stdin --check` writes nothing and exits 1 for unformatted input.
+fn checks_standard_input(exe: &Path) {
+    for (input, code) in [("x :: 1;\n", 0), ("x   ::   1;\n", 1)] {
+        let mut child = Command::new(exe)
+            .args(["--stdin", "--check"])
+            .stdin(std::process::Stdio::piped())
+            .stdout(std::process::Stdio::piped())
+            .stderr(std::process::Stdio::piped())
+            .spawn()
+            .unwrap();
+
+        std::io::Write::write_all(&mut child.stdin.take().unwrap(), input.as_bytes()).unwrap();
+        let checked = child.wait_with_output().unwrap();
+
+        assert_eq!(checked.status.code(), Some(code), "{input:?}");
+        assert!(checked.stdout.is_empty(), "{input:?}");
     }
-
-    places.iter().any(|dir| holds(dir))
 }
 
 /// `jaifmt/` builds natively and behaves as documented: `--stdin` formats to stdout,
@@ -125,6 +126,10 @@ fn jaifmt_builds_and_formats() {
         format_stdin(b"main::(){x:=1;}"),
         "main :: () {\n    x := 1;\n}\n"
     );
+    assert_eq!(format_stdin(b""), "");
+
+    refuses_with_a_reason(&exe);
+    checks_standard_input(&exe);
 
     let messy = "main :: () {\nx:=1;\n}\n";
     let bad_source = "f :: () { x := (1; }\n";
@@ -500,13 +505,6 @@ fn windows_runtime_program() {
             continue;
         }
 
-        if !windows_crash_runtime_exists() {
-            eprintln!(
-                "skipping {cpu}: the Windows crash runtime (platform_io_windows_crash) is not built here; `tools/native_libs/windows_cross.py` builds it"
-            );
-            continue;
-        }
-
         let name = format!("cross-{cpu}");
         let build = jaic!()
             .arg(&source)
@@ -524,6 +522,9 @@ fn windows_runtime_program() {
 
         assert_eq!(&image[..2], b"MZ");
         let pe = u32::from_le_bytes(image[0x3c..0x40].try_into().unwrap()) as usize;
+
+        // No time of the link, so that two builds of one program are the same bytes.
+        assert_eq!(image[pe + 8..pe + 12], [0; 4], "{cpu}: the time stamp");
 
         assert_eq!(&image[pe..pe + 4], b"PE\0\0");
         assert_eq!(
@@ -663,4 +664,129 @@ fn pdb_is_written(args: &[&str], name: &str) {
         String::from_utf8_lossy(&build.stderr)
     );
     assert!(!pdb.exists(), "-no_debug_info still wrote a PDB");
+}
+
+/// An MSVC executable that exports a procedure links without the import library and export file
+/// the linker would write for it: the output folder holds the program and its PDB.
+#[test]
+fn an_executable_with_a_program_export_leaves_no_import_library() {
+    if !cfg!(all(windows, target_env = "msvc")) {
+        return;
+    }
+
+    let dir = TempDir::new("native-exe-exports");
+    let source = dir.join("with_export.jai");
+
+    std::fs::write(
+        &source,
+        "#import \"Basic\";\n\
+         #program_export\n\
+         exported :: () -> s32 #no_context { return 42; }\n\
+         main :: () { print(\"%\\n\", exported()); }\n",
+    )
+    .unwrap();
+    let output = build_and_run_with(&source, &dir, "with_export", &[]).unwrap();
+
+    assert_eq!(
+        String::from_utf8_lossy(&output.stdout).replace('\r', ""),
+        "42\n"
+    );
+
+    for extension in ["lib", "exp"] {
+        let left = dir.join(format!("with_export.{extension}"));
+
+        assert!(!left.exists(), "the linker left {}", left.display());
+    }
+}
+
+/// A static system library that no DLL stands behind (`Uuid.lib`, which holds the GUIDs of the
+/// Windows interfaces) gives the interpreter the data it defines; a symbol it does not define is
+/// reported by name.
+#[test]
+fn the_interpreter_reads_data_from_a_static_system_library() {
+    if !cfg!(all(windows, target_env = "msvc")) {
+        return;
+    }
+
+    let dir = TempDir::new("native-static-data");
+    let header = "#import \"Basic\";\n\
+         GUID :: struct { a: u32; b: u16; c: u16; d: [8] u8; }\n\
+         uuid :: #library,system \"uuid\";\n";
+
+    std::fs::write(
+        dir.join("guid.jai"),
+        format!(
+            "{header}IID_IUnknown: GUID #elsewhere uuid;\n\
+             main :: () {{ print(\"% %\\n\", IID_IUnknown.d[0], IID_IUnknown.d[7]); }}\n"
+        ),
+    )
+    .unwrap();
+    std::fs::write(
+        dir.join("absent.jai"),
+        format!(
+            "{header}No_Such_Guid_In_Uuid: GUID #elsewhere uuid;\n\
+             main :: () {{ print(\"%\\n\", No_Such_Guid_In_Uuid.a); }}\n"
+        ),
+    )
+    .unwrap();
+
+    let run = |file: &str| {
+        jaic!()
+            .args([file, "-interp"])
+            .current_dir(&dir)
+            .output()
+            .unwrap()
+    };
+    let found = run("guid.jai");
+
+    assert!(
+        found.status.success(),
+        "{}",
+        String::from_utf8_lossy(&found.stderr)
+    );
+    // The GUID of IUnknown is 00000000-0000-0000-C000-000000000046.
+    assert_eq!(
+        String::from_utf8_lossy(&found.stdout).replace('\r', ""),
+        "192 70\n"
+    );
+
+    let absent = run("absent.jai");
+    let text = String::from_utf8_lossy(&absent.stderr);
+
+    assert!(!absent.status.success());
+    assert!(text.contains("No_Such_Guid_In_Uuid"), "{text}");
+}
+
+/// Data a static system library defines (`Uuid.lib`'s GUIDs) is referenced by its own name, not
+/// through `__imp_` as a DLL's variables are, so a native build links and reads it, with each
+/// code generator.
+#[test]
+fn a_native_build_reads_data_from_a_static_system_library() {
+    if !cfg!(all(windows, target_env = "msvc")) {
+        return;
+    }
+
+    for backend in ["direct", "llvm"] {
+        let dir = TempDir::new(&format!("native-static-data-{backend}"));
+        let source = dir.join("static_guid.jai");
+
+        std::fs::write(
+            &source,
+            "#import \"Basic\";\n\
+             GUID :: struct { a: u32; b: u16; c: u16; d: [8] u8; }\n\
+             uuid :: #library,system \"uuid\";\n\
+             IID_IUnknown: GUID #elsewhere uuid;\n\
+             main :: () { print(\"% % % %\\n\", IID_IUnknown.a, IID_IUnknown.d[0], IID_IUnknown.d[7], size_of(GUID)); }\n",
+        )
+        .unwrap();
+        let output = build_and_run_with(&source, &dir, "static_guid", &["-backend", backend])
+            .unwrap_or_else(|e| panic!("{backend}: {e}"));
+
+        // 00000000-0000-0000-C000-000000000046
+        assert_eq!(
+            String::from_utf8_lossy(&output.stdout).replace('\r', ""),
+            "0 192 70 16\n",
+            "{backend}"
+        );
+    }
 }

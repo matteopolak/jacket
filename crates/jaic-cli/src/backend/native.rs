@@ -1,4 +1,4 @@
-//! Native output through `jaic-llvm` (or `jaic-cranelift`) and the system linker.
+//! Native output through `jaic-direct` or `jaic-llvm` and the system linker.
 
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
@@ -12,9 +12,14 @@ use jaic_cli_args::cli::Cli;
 use crate::parse::shown;
 use crate::timings;
 
+mod scratch;
+use scratch::Scratch;
+mod staged;
+use staged::Staged;
+
 /// Where code generation runs: in this executable (`dynamic-llvm`, `static-llvm`), or in the
-/// library opened on the first build that writes native code (`lazy-llvm`); Cranelift's always
-/// runs here (`-backend cranelift`). Linking stays here either way.
+/// library opened on the first build that writes native code (`lazy-llvm`); `direct` always runs
+/// here. Linking stays here either way.
 mod generate {
     use std::path::{Path, PathBuf};
 
@@ -23,38 +28,32 @@ mod generate {
     use jaic_native::{OptLevel, Options};
 
     /// Write `program` as `path` and, for LLVM, the objects of its other codegen units (`whole`:
-    /// one object). Cranelift writes unoptimized builds unless `-backend llvm` or `-backend tpde`
-    /// was given; a build it cannot write goes to LLVM, and the `Backend` line marks it
-    /// `(fallback: ...)`. TPDE compiles jaic IR, and a build it cannot write fails: it is only
-    /// ever asked for by name. The line shows with the other status lines, and under `-verbose`
-    /// everywhere.
+    /// one object). [`crate::backend::UNOPTIMIZED_DEFAULT`] writes unoptimized builds unless a flag names
+    /// another. `named`: `backend` came from `-backend` (or a profile), not from a default.
+    /// A build `direct` cannot write goes to LLVM when it is only the default; the `Backend` line marks it `(fallback: ...)`. `-backend direct`
+    /// fails instead. The line shows with the other status lines, and under
+    /// `-verbose` everywhere.
     pub(super) fn with(
         backend: Option<CodegenBackend>,
+        named: bool,
         program: &mut Program,
         options: &Options,
         path: &Path,
         whole: bool,
     ) -> Result<Vec<PathBuf>, String> {
         let chosen = backend.unwrap_or(if options.opt_level == OptLevel::O0 {
-            CodegenBackend::Cranelift
+            crate::backend::UNOPTIMIZED_DEFAULT
         } else {
             CodegenBackend::Llvm
         });
-        let reason = match chosen {
-            CodegenBackend::Llvm => None,
-            CodegenBackend::Tpde => return tpde(program, options, path),
-            CodegenBackend::Direct => return direct(program, options, path),
-            CodegenBackend::Cranelift => match cranelift(program, options, path)? {
-                Ok(objects) => {
-                    jaic::progress::tool(
-                        "Backend",
-                        &format!("cranelift {}", cranelift_version()),
-                        true,
-                    );
-                    return Ok(objects);
-                }
-                Err(reason) => Some(reason),
-            },
+        let written = match chosen {
+            CodegenBackend::Llvm => Ok(None),
+            CodegenBackend::Direct => direct(program, options, path, named)?.map(Some),
+        };
+        let reason = match written {
+            Ok(Some(objects)) => return Ok(objects),
+            Ok(None) => None,
+            Err(reason) => Some(reason),
         };
         let objects = if whole {
             object(program, options, path).map(|()| vec![path.into()])?
@@ -70,25 +69,29 @@ mod generate {
         Ok(objects)
     }
 
-    /// Cranelift's objects, or (inner `Err`) why it cannot write this build.
-    fn cranelift(
-        program: &mut Program,
-        options: &Options,
-        path: &Path,
-    ) -> Result<Result<Vec<PathBuf>, String>, String> {
-        match jaic_cranelift::emit_objects(program, options, path) {
-            Ok(objects) => Ok(Ok(objects)),
-            Err(
-                e @ jaic_cranelift::Error::Unsupported {
-                    ..
-                },
-            ) => Ok(Err(e.to_string())),
-            Err(jaic_cranelift::Error::Failed(message)) => Err(message),
-        }
+    /// The objects this build's LLVM code generator keeps under `root`. They are its own: it is
+    /// named by the contents of the file it is in.
+    #[cfg_attr(not(feature = "lazy-llvm"), expect(clippy::unnecessary_wraps))]
+    pub(super) fn object_cache(root: PathBuf) -> Result<jaic_native::ObjectCache, String> {
+        use jaic::sema::unit_cache::disk;
+
+        let folder = jacket_config::jaic_cache_dir().ok();
+        let build = disk::build_stamp(folder.as_deref());
+        #[cfg(feature = "lazy-llvm")]
+        let build = {
+            let library = backend()?.path();
+            let stamp = disk::remembered_stamp(folder.as_deref().unwrap_or(&root), library)
+                .ok_or_else(|| format!("could not read `{}`", library.display()))?;
+
+            build.rotate_left(32) ^ stamp
+        };
+
+        Ok(jaic_native::ObjectCache::new(root, build))
     }
 
-    /// The `direct` backend's objects compiled from jaic IR (`-backend direct`). A build it cannot
-    /// write fails, naming the first instruction it refuses: it is only ever asked for by name.
+    /// The `direct` backend's objects compiled from jaic IR, or (inner `Err`) why it cannot
+    /// write this build and LLVM should: the program is then whole. With `named` there is no
+    /// such answer, and the build fails naming the first instruction it refuses.
     ///
     /// `direct` has no assembler for text, so the program's module assembly (`@Module_Asm`) goes
     /// to LLVM's, the one `-backend llvm` parses it with, as an object of its own.
@@ -96,44 +99,50 @@ mod generate {
         program: &mut Program,
         options: &Options,
         path: &Path,
-    ) -> Result<Vec<PathBuf>, String> {
+        named: bool,
+    ) -> Result<Result<Vec<PathBuf>, String>, String> {
         let module_asm = std::mem::take(&mut program.module_asm);
-        let objects = jaic_direct::emit_objects(program, options, path).map_err(|e| e.to_string());
-        let mut objects = objects?;
+        // Only the check can leave the build to LLVM: what fails once code is being made stops it.
+        let checked = match jaic_direct::check_build(program, options) {
+            Ok(checked) => checked,
+            Err(
+                e @ jaic_direct::Error::Unsupported {
+                    ..
+                },
+            ) if !named => {
+                program.module_asm = module_asm;
+                return Ok(Err(e.to_string()));
+            }
+            Err(e) => return Err(e.to_string()),
+        };
+
+        // Said rather than ignored: the count would hold had LLVM written this build.
+        if options.codegen.units.is_some() && !options.codegen.units_of_llvm {
+            return Err(
+                "`-codegen_units` does not apply to `direct`, which writes unoptimized builds\n\
+                 help: build with `-O2`, or name `-backend llvm`"
+                    .into(),
+            );
+        }
+
+        let mut objects = jaic_direct::emit_checked(program, &checked, options, path)
+            .map_err(|e| e.to_string())?;
 
         if !module_asm.is_empty() {
-            let assembly = Program {
+            let mut assembly = Program {
                 module_asm,
                 ..Program::default()
             };
             let asm_path = path.with_extension("module-asm.o");
 
-            object(&assembly, options, &asm_path)?;
+            object(&mut assembly, options, &asm_path)?;
             objects.push(asm_path);
         }
 
         jaic::progress::tool("Backend", "direct", true);
-        Ok(objects)
+        Ok(Ok(objects))
     }
 
-    /// TPDE's objects compiled from jaic IR (`-backend tpde`). A build it cannot write fails:
-    /// nothing else writes it instead.
-    #[cfg(feature = "tpde")]
-    fn tpde(program: &Program, options: &Options, path: &Path) -> Result<Vec<PathBuf>, String> {
-        let objects = jaic_tpde::emit_objects(program, options, path).map_err(|e| e.to_string())?;
-
-        jaic::progress::tool("Backend", "tpde", true);
-        Ok(objects)
-    }
-
-    #[cfg(not(feature = "tpde"))]
-    fn tpde(_: &Program, _: &Options, _: &Path) -> Result<Vec<PathBuf>, String> {
-        Err("this jaic was built without TPDE\nhelp: build jaic-cli with `--features tpde`, or use `-backend llvm` or `-backend cranelift`".into())
-    }
-
-    fn cranelift_version() -> &'static str {
-        jaic_cranelift::VERSION
-    }
 
     #[cfg(not(feature = "lazy-llvm"))]
     #[expect(
@@ -151,25 +160,33 @@ mod generate {
 
     /// Write `program` as the one object file `path`.
     #[cfg(not(feature = "lazy-llvm"))]
-    fn object(program: &Program, options: &Options, path: &Path) -> Result<(), String> {
+    fn object(program: &mut Program, options: &Options, path: &Path) -> Result<(), String> {
         jaic_llvm::emit_object(program, options, path)
     }
 
     /// Write `program` as `path` and the objects of its other codegen units.
     #[cfg(not(feature = "lazy-llvm"))]
-    fn objects(program: &Program, options: &Options, path: &Path) -> Result<Vec<PathBuf>, String> {
+    fn objects(
+        program: &mut Program,
+        options: &Options,
+        path: &Path,
+    ) -> Result<Vec<PathBuf>, String> {
         jaic_llvm::emit_objects(program, options, path)
     }
 
     /// Write `program` as the one object file `path`.
     #[cfg(feature = "lazy-llvm")]
-    fn object(program: &Program, options: &Options, path: &Path) -> Result<(), String> {
+    fn object(program: &mut Program, options: &Options, path: &Path) -> Result<(), String> {
         backend()?.emit_object(program, options, path)
     }
 
     /// Write `program` as `path` and the objects of its other codegen units.
     #[cfg(feature = "lazy-llvm")]
-    fn objects(program: &Program, options: &Options, path: &Path) -> Result<Vec<PathBuf>, String> {
+    fn objects(
+        program: &mut Program,
+        options: &Options,
+        path: &Path,
+    ) -> Result<Vec<PathBuf>, String> {
         backend()?.emit_objects(program, options, path)
     }
 
@@ -189,6 +206,7 @@ pub(crate) fn native_backend(
 ) -> NativeBackend {
     NativeBackend {
         code_store: cache.map(jaic_native::CodeStore::new),
+        objects: cli.tuning.cache.clone().filter(|_| cli.tuning.module_units),
         codegen: cli.backend,
         unoptimized_codegen: cli.unoptimized_backend,
         emit_ir: cli.emit_ir.clone(),
@@ -215,6 +233,8 @@ pub(crate) fn native_backend(
 #[derive(Clone, Default)]
 struct CodegenSwitches {
     units: Option<usize>,
+    units_of_llvm: bool,
+    module_units: bool,
     split_units: Option<usize>,
     verify_ir: bool,
     o0_passes: Option<String>,
@@ -225,6 +245,8 @@ impl CodegenSwitches {
     fn codegen(&self) -> jaic_native::Codegen {
         jaic_native::Codegen {
             units: self.units,
+            units_of_llvm: self.units_of_llvm,
+            module_units: self.module_units,
             split_units: self.split_units,
             verify_ir: self.verify_ir.then_some(true),
             o0_passes: self.o0_passes.clone(),
@@ -235,17 +257,21 @@ impl CodegenSwitches {
 
 fn codegen_switches(tuning: &jaic_cli_args::tuning::Tuning) -> CodegenSwitches {
     CodegenSwitches {
-        units: tuning.codegen_units,
+        units: tuning.codegen_units.or(tuning.llvm_units),
+        units_of_llvm: tuning.codegen_units.is_none(),
+        module_units: tuning.module_units,
         split_units: tuning.split_units,
         verify_ir: tuning.verify_ir,
         o0_passes: tuning.o0_passes.clone(),
     }
 }
 
-/// Native output through `jaic-llvm` (or `jaic-cranelift`) and the system linker.
+/// Native output through `jaic-direct` or `jaic-llvm` and the system linker.
 pub(crate) struct NativeBackend {
     /// Where compiled functions are kept between builds, when the build has a cache folder.
     code_store: Option<jaic_native::CodeStore>,
+    /// The cache folder, where the objects of a `-module_units` build are kept as well.
+    objects: Option<PathBuf>,
     /// `-backend`: which code generator writes the objects; `None` picks by optimization level.
     codegen: Option<jaic_cli_args::cli::CodegenBackend>,
     /// `-unoptimized_backend`: the code generator of an unoptimized build `-backend` leaves open.
@@ -273,6 +299,8 @@ struct Prepared {
     object: PathBuf,
     /// The objects stay after linking, for the debugger.
     keep_objects: bool,
+    /// Where the objects of a build that links go (`None`: they are the output, or stay).
+    scratch: Option<Scratch>,
     target: Option<Target>,
     options: jaic_native::Options,
     /// Linker arguments beyond the metaprogram's (`-mmacosx-version-min`).
@@ -325,7 +353,13 @@ impl NativeBackend {
         }))
     }
 
-    fn prepare(&self, settings: &BuildSettings, output: &Path) -> Result<Prepared, String> {
+    /// `links`: this call links the objects and drops them, rather than handing them out.
+    fn prepare(
+        &self,
+        settings: &BuildSettings,
+        output: &Path,
+        links: bool,
+    ) -> Result<Prepared, String> {
         // Explicit CLI target wins; otherwise use the workspace's explicit LLVM
         // triple or its OS/CPU, including non-WASM child workspaces.
         let target = self.workspace_target(settings)?;
@@ -360,13 +394,11 @@ impl NativeBackend {
         // Objects, IR and bitcode go to `intermediate_path` when it is set, else next to the
         // output.
         let file_name = output.file_name().unwrap_or_default().to_os_string();
-        let intermediate = if settings.intermediate_path.is_empty() {
-            output.parent().map(Path::to_path_buf).unwrap_or_default()
-        } else {
-            let dir = PathBuf::from(&settings.intermediate_path);
-
+        let intermediate = if let Some(dir) = settings.intermediate_dir() {
             create_dir(&dir, "intermediate")?;
             dir
+        } else {
+            output.parent().map_or_default(Path::to_path_buf)
         };
         let beside = |suffix: &str| {
             let mut name = file_name.clone();
@@ -395,8 +427,9 @@ impl NativeBackend {
             jaic_native::Sanitize::parse(&self.sanitize)?
         };
         let macos = target.unwrap_or_else(Target::host).is_apple();
-        let macos_version = (macos && !settings.minimum_os_version.is_empty())
-            .then(|| settings.minimum_os_version.clone());
+        let macos_version = (target.unwrap_or_else(Target::host).is_macos()
+            && !settings.minimum_os_version.is_empty())
+        .then(|| settings.minimum_os_version.clone());
         let mut extra_link_args = Vec::new();
 
         if let Some(version) = &macos_version {
@@ -454,6 +487,12 @@ impl NativeBackend {
             features: non_empty(&settings.llvm_features),
             codegen,
             code_store: self.code_store.clone(),
+            object_cache: self
+                .objects
+                .clone()
+                .filter(|_| opt_level != OptLevel::O0)
+                .map(generate::object_cache)
+                .transpose()?,
         };
         // An unoptimized macOS executable or library keeps its objects, in `.build/` beside the
         // output (or in the intermediate directory): the debugger reads the DWARF from them
@@ -489,7 +528,9 @@ impl NativeBackend {
             intermediate.clone()
         };
 
-        if settings.output_type != OutputType::ObjectFile {
+        let ours = keep_objects || settings.intermediate_path.is_empty();
+
+        if settings.output_type != OutputType::ObjectFile && ours {
             remove_stale_objects(&kept_dir, &file_name);
         }
 
@@ -499,6 +540,30 @@ impl NativeBackend {
             kept_dir.join(beside(".o").file_name().unwrap_or_default())
         } else {
             beside(".o")
+        };
+        let cannot_write = |path: &Path, e: &std::io::Error| {
+            format!(
+                "cannot write `{}`: {}\nhelp: choose a directory you can write to with `-output_path`",
+                shown(path),
+                jaic::io_reason(e)
+            )
+        };
+        // The objects of a link are private to this process. They keep a stable path where the
+        // output records it: a PDB names its objects.
+        let windows_pdb = debug_info && target.unwrap_or_else(Target::host).os == TargetOs::Windows;
+        let private = links
+            && !keep_objects
+            && !windows_pdb
+            && !matches!(
+                settings.output_type,
+                OutputType::ObjectFile | OutputType::NoOutput
+            );
+        let scratch = private
+            .then(|| Scratch::new(&intermediate, &file_name).map_err(|e| cannot_write(&object, &e)))
+            .transpose()?;
+        let object = match &scratch {
+            Some(scratch) => scratch.path(object.file_name().unwrap_or_default()),
+            None => object,
         };
 
         // Creating the object file now finds out, with the system's reason, when that place
@@ -513,17 +578,12 @@ impl NativeBackend {
             })?;
         }
 
-        std::fs::File::create(&object).map_err(|e| {
-            format!(
-                "cannot write `{}`: {}\nhelp: choose a directory you can write to with `-output_path`",
-                shown(&object),
-                jaic::io_reason(&e)
-            )
-        })?;
+        std::fs::File::create(&object).map_err(|e| cannot_write(&object, &e))?;
         Ok(Prepared {
             output,
             object,
             keep_objects,
+            scratch,
             target,
             options,
             extra_link_args,
@@ -557,34 +617,31 @@ fn remove_stale_objects(dir: &Path, file_name: &std::ffi::OsStr) {
     }
 }
 
-/// The `#program_export` names that reach the linker as arguments rather than in the objects
-/// (`Target::exports_through_linker`).
-fn linker_exports(program: &jaic::ir::Program, target: Target) -> Vec<String> {
-    program
-        .funcs
-        .iter()
-        .flatten()
-        .filter_map(|f| match &f.linkage {
-            jaic::ir::Linkage::Export(name) if target.exports_through_linker(name) => {
-                Some(name.clone())
-            }
-            _ => None,
-        })
-        .collect()
+/// Delete what a failed code generation wrote for `output`: the first object, which [`prepare`]
+/// created empty (the output itself for an object file), and any other unit's.
+///
+/// [`prepare`]: NativeBackend::prepare
+fn discard_objects(object: &Path, output: &Path) {
+    let _ = std::fs::remove_file(object);
+
+    if object != output
+        && let (Some(dir), Some(name)) = (object.parent(), output.file_name())
+    {
+        remove_stale_objects(dir, name);
+    }
 }
 
 /// Where the libraries built for `target` are, when it is not the host.
 fn cross_library_dirs(target: Option<Target>) -> Vec<PathBuf> {
     target
         .filter(|target| *target != Target::host())
-        .map(|target| {
+        .map_or_default(|target| {
             jaic_toolchain::native_libs::cross_lib_dirs(
                 &jaic_toolchain::System,
                 &jaic::default_stdlib_dir(),
                 target,
             )
         })
-        .unwrap_or_default()
 }
 
 impl NativeBackend {
@@ -592,7 +649,7 @@ impl NativeBackend {
     /// `-unoptimized_backend` names; `None` leaves the choice to `generate::with`.
     fn codegen_for(&self, unoptimized: bool) -> Option<jaic_cli_args::cli::CodegenBackend> {
         self.codegen
-            .or(self.unoptimized_codegen.filter(|_| unoptimized))
+            .or_else(|| unoptimized.then_some(self.unoptimized_codegen).flatten())
     }
 }
 
@@ -603,12 +660,28 @@ impl OutputBackend for NativeBackend {
             BitcodeOptimization::O0 | BitcodeOptimization::Unset
         );
 
-        super::capabilities(self.codegen_for(unoptimized), unoptimized)
+        // `direct` leaves instrumented builds to LLVM, which then takes the IR as it takes its
+        // own: the calls of `inline` procedures, whose lines coverage counts, stay calls.
+        let codegen = if self.codegen.is_none() && !self.sanitize.is_empty() {
+            Some(jaic_cli_args::cli::CodegenBackend::Llvm)
+        } else {
+            self.codegen_for(unoptimized)
+        };
+        let mut caps = super::capabilities(codegen, unoptimized);
+
+        if codegen.or(unoptimized.then_some(crate::backend::UNOPTIMIZED_DEFAULT))
+            == Some(jaic_cli_args::cli::CodegenBackend::Direct)
+        {
+            caps.vectors = jaic::ir::VectorOps::Pieces;
+        }
+
+        caps
     }
 
-    // Windows wants `.exe`/`.dll`/`.lib`; a name that does not end in it gets the platform's
-    // (`21.3_check` becomes `21.3_check.exe`), unless `append_executable_filename_extension`
-    // is off (by the metaprogram, or by an `-exe` path with its own extension).
+    // Windows wants `.exe`/`.dll`/`.lib`, the others `.so`, `.dylib` or `.a`; a name that does not
+    // end in it gets the platform's (`21.3_check` becomes `21.3_check.exe`), unless
+    // `append_executable_filename_extension` is off (by the metaprogram, or by an `-exe` path
+    // with its own extension).
     fn output_file(&self, settings: &BuildSettings, output: &Path) -> Result<PathBuf, String> {
         use jaic::target::OutputKind;
 
@@ -640,18 +713,25 @@ impl OutputBackend for NativeBackend {
             output,
             object,
             keep_objects,
+            scratch: _scratch,
             target,
             options,
             extra_link_args,
-        } = self.prepare(settings, output)?;
+        } = self.prepare(settings, output, true)?;
         let output = output.as_path();
         let whole = matches!(
             settings.output_type,
             OutputType::ObjectFile | OutputType::NoOutput
         );
-        let exports = linker_exports(program, target.unwrap_or_else(Target::host));
+        // Read before the backend releases what it has written.
+        let exports: Vec<String> = target
+            .unwrap_or_else(Target::host)
+            .dll_exports(&program.funcs, &program.globals, true)
+            .into_iter()
+            .collect();
+        let exports_symbols = program.exports_symbols();
 
-        if let Some(name) = exports.first()
+        if let Some(name) = exports.first().map(|name| name.trim_end_matches(",DATA"))
             && matches!(
                 settings.output_type,
                 OutputType::ObjectFile | OutputType::StaticLibrary
@@ -667,6 +747,7 @@ impl OutputBackend for NativeBackend {
         let objects = timings::time("codegen", || {
             generate::with(
                 self.codegen_for(options.opt_level == jaic_native::OptLevel::O0),
+                self.codegen.is_some(),
                 program,
                 &options,
                 &object,
@@ -675,10 +756,16 @@ impl OutputBackend for NativeBackend {
         });
 
         timings::codegen_stages();
-        let objects = objects?;
+        let objects = objects.inspect_err(|_| discard_objects(&object, output))?;
 
         if let Some(store) = &options.code_store {
             store.flush();
+        }
+
+        if let Some(cache) = &options.object_cache {
+            let (kept, made) = cache.counts();
+
+            jaic::progress::tool("Objects", &format!("{kept} kept, {made} made"), true);
         }
 
         if whole {
@@ -700,6 +787,9 @@ impl OutputBackend for NativeBackend {
 
         link_args.extend(extra_link_args);
         let cross_library_dirs = cross_library_dirs(target);
+        let staged = Staged::new(output).inspect_err(|_| discard_objects(&object, output))?;
+        let final_output = output;
+        let output = staged.output();
         let linked = timings::time("link", || match settings.output_type {
             OutputType::ObjectFile | OutputType::NoOutput => unreachable!(),
             OutputType::Executable | OutputType::DynamicLibrary if wasm => {
@@ -743,10 +833,16 @@ impl OutputBackend for NativeBackend {
                     debug_info,
                     cross_library_dirs: &cross_library_dirs,
                     exports: &exports,
+                    exports_symbols,
+                    unoptimized: options.opt_level == jaic_native::OptLevel::O0,
                 })
             }
             OutputType::StaticLibrary => jaic_native::archive(&objects, output, target),
         });
+        let linked = linked
+            .map_err(|error| staged.in_place(&error))
+            .and_then(|()| staged.publish());
+        let output = final_output;
         let linked = linked.and_then(|()| jaic::build::report_executable(settings, output));
 
         if linked.is_ok() {
@@ -783,10 +879,11 @@ impl OutputBackend for NativeBackend {
         settings: &BuildSettings,
         output: &Path,
     ) -> Result<jaic::build::LinkObjects, String> {
-        let prepared = self.prepare(settings, output)?;
+        let prepared = self.prepare(settings, output, false)?;
         let objects = timings::time("codegen", || {
             generate::with(
                 self.codegen_for(prepared.options.opt_level == jaic_native::OptLevel::O0),
+                self.codegen.is_some(),
                 program,
                 &prepared.options,
                 &prepared.object,
@@ -795,7 +892,8 @@ impl OutputBackend for NativeBackend {
         });
 
         timings::codegen_stages();
-        let objects = objects?;
+        let objects =
+            objects.inspect_err(|_| discard_objects(&prepared.object, &prepared.output))?;
         let libraries = jaic_native::used_libraries(program);
         let inputs = jaic_native::link_inputs(
             &libraries,

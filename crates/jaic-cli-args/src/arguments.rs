@@ -5,7 +5,7 @@ use argdef::Args;
 use jaic::target::Selection;
 
 use crate::cli::Cli;
-use crate::shared::{read_cpu, read_os};
+use crate::shared::{SharedFlags, read_binding_dir, read_cpu, read_os, read_package_import};
 
 /// Target selection and host arguments with compiler target/mode options removed.
 #[derive(Debug)]
@@ -174,6 +174,41 @@ pub fn import_dirs(args: &[impl AsRef<std::ffi::OsStr>]) -> Vec<PathBuf> {
         .filter(|token| token.opt.is_some_and(|opt| opt.tag == "import"))
         .filter_map(|token| token.value.as_deref().map(PathBuf::from))
         .collect()
+}
+
+/// The flags among the compiler arguments that say where modules are found: the import folders,
+/// the packages' own folders and the libraries' builds. Read as [`import_dirs`] reads them.
+///
+/// ```
+/// let args = ["-I", "a", "-bindings_dir", "linux-x64=b"].map(String::from);
+/// let roots = jaic_cli_args::arguments::module_roots(&args);
+/// assert_eq!(roots.binding_dirs, [("linux-x64".to_owned(), "b".into())]);
+/// ```
+pub fn module_roots(args: &[impl AsRef<std::ffi::OsStr>]) -> SharedFlags {
+    let mut out = SharedFlags {
+        imports: import_dirs(args),
+        ..SharedFlags::default()
+    };
+
+    for token in &Cli::spec().scan(args).tokens {
+        let Some(value) = token.value.as_deref() else {
+            continue;
+        };
+
+        // A value jaic would refuse is left for jaic to report.
+        match token.name {
+            "-package_import_dir" => out
+                .package_imports
+                .extend(read_package_import(token.name, value).ok()),
+            "-bindings_dir" => out
+                .binding_dirs
+                .extend(read_binding_dir(token.name, value).ok()),
+            "-pinned_binding" => out.pinned_bindings.push(value.to_owned()),
+            _ => {}
+        }
+    }
+
+    out
 }
 
 /// The compiler arguments up to the first `-` or `--`, read with the option table: an option's

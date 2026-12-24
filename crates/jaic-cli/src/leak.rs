@@ -1,5 +1,9 @@
 //! Skipping teardown work at exit.
+use std::mem::ManuallyDrop;
+
+use jaic::build::WorkspaceObserver;
 use jaic::interp::SandboxHost;
+use jaic::sema::Compiler;
 use jaic::shared::Shared;
 
 /// A value the process never tears down: it exits right after, and freeing a large compiler
@@ -40,6 +44,36 @@ impl<T> Drop for LeakOnExit<T> {
         }
 
         std::mem::forget(self.value.take());
+    }
+}
+
+/// Keeps the compiler of the workspace finished last until another workspace needs the memory, so
+/// that a build whose workspaces are all done exits without freeing it.
+#[derive(Default)]
+pub(super) struct FreeWhenNeeded {
+    /// Workspaces with a compiler that are not finished.
+    compiling: usize,
+    /// Never dropped by itself: the process exits.
+    last: Option<ManuallyDrop<Box<Compiler>>>,
+}
+
+impl WorkspaceObserver for FreeWhenNeeded {
+    fn created(&mut self, _compiler: &mut Compiler) {
+        drop(self.last.take().map(ManuallyDrop::into_inner));
+        self.compiling += 1;
+    }
+
+    fn finished(&mut self, mut compiler: Box<Compiler>, _failed: bool) {
+        self.compiling = self.compiling.saturating_sub(1);
+
+        // Threads its compile-time code started end with the workspace.
+        compiler.ct.interp.shutdown();
+
+        if self.compiling == 0 {
+            let before = self.last.replace(ManuallyDrop::new(compiler));
+
+            drop(before.map(ManuallyDrop::into_inner));
+        }
     }
 }
 

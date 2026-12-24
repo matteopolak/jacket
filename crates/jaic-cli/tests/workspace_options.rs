@@ -194,7 +194,7 @@ fn dynamic_updates_and_optimization_reset_are_visible_in_the_selected_workspace(
 }
 
 #[test]
-fn isolated_cross_target_host_keeps_a_separate_options_registry() {
+fn a_cross_builds_host_run_does_not_change_the_targets_options() {
     let dir = directory("host-isolation");
     let source = dir.join("host.jai");
 
@@ -203,15 +203,15 @@ fn isolated_cross_target_host_keeps_a_separate_options_registry() {
         r#"
         C :: #import "Compiler"; #import "Basic";
         #run { o:=C.get_build_options(); o.user_data_u64=441; C.set_build_options(o); }
-        ISOLATED :: #run,host -> u64 {
+        SEEN :: #run,host -> u64 {
             Local :: #import "Compiler";
             o:=Local.get_build_options();
-            if o.user_data_u64 != 0 return 777;
+            if o.user_data_u64 != 441 return 777;
             o.user_data_u64=99;
             Local.set_build_options(o);
             return Local.get_build_options().user_data_u64;
         }
-        #assert ISOLATED==99;
+        #assert SEEN==99;
         #run { assert(C.get_build_options().user_data_u64==441); }
         main :: () {}
     "#,

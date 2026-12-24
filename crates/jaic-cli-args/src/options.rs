@@ -59,11 +59,11 @@ pub enum Request {
     /// Print a shell completion script.
     Completions(Shell),
     /// Print the doc comments of the library in a folder.
-    DocComments(String, Vec<std::path::PathBuf>),
+    DocComments(String, Box<crate::shared::SharedFlags>),
     /// Print which public declarations of the library in a folder have docs and an example.
-    DocGaps(String, Vec<std::path::PathBuf>),
+    DocGaps(String, Box<crate::shared::SharedFlags>),
     /// Print the documentation model of the library in a folder as JSON.
-    DocModel(String, Vec<std::path::PathBuf>),
+    DocModel(String, Box<crate::shared::SharedFlags>),
     /// Print the procedures of the library folders (a path list) for a target.
     Procedures(String, Option<TargetOs>, Option<TargetCpu>),
 }
@@ -71,18 +71,20 @@ pub enum Request {
 /// The message for two build flavors given at once.
 pub const FLAVOR_CONFLICT: &str = "`-o`, `-od` and `-very_debug` each pick a build flavor; use one";
 
-/// `-backend llvm`, `-backend cranelift`, `-backend tpde` or `-backend direct`.
+/// `-backend llvm` or `-backend direct`.
 pub fn read_backend(name: &str, text: &str) -> Result<CodegenBackend, Error> {
     match text {
         "llvm" => Ok(CodegenBackend::Llvm),
-        "cranelift" => Ok(CodegenBackend::Cranelift),
-        "tpde" => Ok(CodegenBackend::Tpde),
         "direct" => Ok(CodegenBackend::Direct),
-        _ => Err(Error::invalid(format!(
-            "`{name}` takes llvm, cranelift, tpde or direct, not `{text}`"
+        "cranelift" => Err(Error::invalid(format!(
+            "`{name} cranelift` is gone: the Cranelift backend was removed"
         ))
         .help(format!(
-            "`{name} cranelift` builds with the experimental Cranelift code generator"
+            "`{name} direct` builds with jaic's own code generator, the default for unoptimized \
+             builds"
+        ))),
+        _ => Err(Error::invalid(format!(
+            "`{name}` takes llvm or direct, not `{text}`"
         ))),
     }
 }

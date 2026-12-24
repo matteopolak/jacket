@@ -273,6 +273,7 @@ fn link_wasm(dir: &crate::TempDir, built: &Path, target: Target) -> Result<PathB
         "-msign-ext",
         "-mnontrapping-fptoint",
         "-mmultivalue",
+        "-msimd128",
     ];
     let program = if built.extension().is_some_and(|e| e == "o") {
         built.to_path_buf()
@@ -357,16 +358,16 @@ pub fn run(input: Input<'_>, target: Target, via: Via) -> Result<Ran, String> {
             };
             let source = dir.write("driver.c", driver());
             let exe = dir.path().join("driver");
-            let out = Command::new(clang)
-                .arg(&source)
-                .arg(&built)
-                .arg("-lm")
-                .arg("-o")
-                .arg(&exe)
-                // `sin` and `cos` are in libm.
-                .arg("-lm")
-                .output()
-                .map_err(|e| e.to_string())?;
+            let mut link = Command::new(clang);
+
+            link.arg(&source).arg(&built).arg("-o").arg(&exe);
+
+            // `sin` and `cos` are in libm, which Windows has in its C runtime.
+            if target.os != jaic::target::TargetOs::Windows {
+                link.arg("-lm");
+            }
+
+            let out = link.output().map_err(|e| e.to_string())?;
 
             if !out.status.success() {
                 return Err(String::from_utf8_lossy(&out.stderr).into_owned());
@@ -401,10 +402,16 @@ pub fn run(input: Input<'_>, target: Target, via: Via) -> Result<Ran, String> {
         return Err(format!("no runner for {target} programs on {host}"));
     };
     let output = command.args(args).output().map_err(|e| e.to_string())?;
+    let mut stdout = String::from_utf8_lossy(&output.stdout).into_owned();
+
+    // The C driver's `printf` writes in text mode: the lines of a Windows program end in CRLF.
+    if cfg!(windows) && target == host {
+        stdout = stdout.replace("\r\n", "\n");
+    }
 
     Ok(Ran {
         status: output.status.code(),
-        stdout: String::from_utf8_lossy(&output.stdout).into_owned(),
+        stdout,
         stderr: String::from_utf8_lossy(&output.stderr).into_owned(),
     })
 }

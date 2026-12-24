@@ -199,6 +199,7 @@ fn retained_member_and_real_library_bodies_are_modifiable() {
         "tests/compiler/metaprograms/profiler-enum-modify.jai",
         "tests/compiler/metaprograms/profiler-index-modify.jai",
         "tests/compiler/metaprograms/profiler-declared-type-modify.jai",
+        "tests/compiler/metaprograms/modify-plain-directives.jai",
     ] {
         let output = test_support::jaic!()
             .env("JAIC_STDLIB", root.join("stdlib"))
@@ -267,6 +268,11 @@ fn catalogue_programs_run_or_reject_as_recorded() {
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
     let cases: &[(&str, &[&str], Expect)] = &[
         (
+            "rejections/assert-after-compile-time-malloc.jai",
+            &[],
+            Reject("#assert failed: the program's own assert"),
+        ),
+        (
             "rejections/codex-get-pointer.jai",
             &[],
             Reject("no overload of `get` matches"),
@@ -287,6 +293,11 @@ fn catalogue_programs_run_or_reject_as_recorded() {
             Reject("member `original_context_value` is declared more than once"),
         ),
         ("metaprograms/binary-result-type.jai", &[], Run(0, "")),
+        (
+            "metaprograms/binary-result-type-static-if.jai",
+            &[],
+            Run(0, ""),
+        ),
         (
             "metaprograms/binary-result-type-procedure-cast.jai",
             &[],

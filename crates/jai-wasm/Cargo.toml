@@ -13,7 +13,7 @@ crate-type = ["cdylib", "rlib"]
 [dependencies]
 jai-language-server = { path = "../jai-language-server", default-features = false }
 jaic = { path = "../jaic" }
-serde_json = "=1.0.154"
+serde_json = "=1.0.157"
 miniz_oxide = { version = "0.9", default-features = false, features = ["with-alloc"] }
 
 # Export-name attributes are the only permitted unsafe syntax, in the play_exports.rs and

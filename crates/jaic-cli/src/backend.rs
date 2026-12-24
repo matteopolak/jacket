@@ -1,5 +1,5 @@
-//! Building workspaces and the native output backend (LLVM, or Cranelift with `-backend`).
-use std::path::{Path, PathBuf};
+//! Building workspaces and the native output backend (`direct` or LLVM).
+use std::path::Path;
 
 use jaic::build::{BuildSettings, OutputBackend};
 use jaic::builtin_keys::MachineCodeOptimization;
@@ -81,9 +81,15 @@ impl From<String> for BuildFailure {
 pub(crate) const NO_NATIVE_BACKEND: &str =
     "this jaic was built without the `llvm` feature and cannot write native output";
 
-/// What the backend that writes a build lowers itself: `-backend`'s, or without it Cranelift for
-/// an unoptimized build and LLVM otherwise. A build Cranelift cannot write goes to LLVM, which
-/// lowers every construct, so what Cranelift lacks is prepared for it and costs nothing there.
+/// The code generator of an unoptimized build that neither `-backend` nor `-unoptimized_backend`
+/// names.
+#[cfg(feature = "llvm")]
+pub(crate) const UNOPTIMIZED_DEFAULT: jaic_cli_args::cli::CodegenBackend =
+    jaic_cli_args::cli::CodegenBackend::Direct;
+
+/// What the backend that writes a build lowers itself: `-backend`'s, or without it `direct` for
+/// an unoptimized build and LLVM otherwise. A build `direct` cannot write goes to LLVM, which
+/// lowers every construct, so what `direct` lacks is prepared for it and costs nothing there.
 pub(crate) fn capabilities(
     backend: Option<jaic_cli_args::cli::CodegenBackend>,
     unoptimized: bool,
@@ -91,17 +97,14 @@ pub(crate) fn capabilities(
     use jaic_cli_args::cli::CodegenBackend;
 
     match backend {
-        #[cfg(feature = "tpde")]
-        Some(CodegenBackend::Tpde) => jaic_tpde::CAPABILITIES,
-        // Refused later, with the way to build it.
-        #[cfg(not(feature = "tpde"))]
-        Some(CodegenBackend::Tpde) => jaic::ir::Capabilities::ALL,
         Some(CodegenBackend::Direct) => jaic_direct::CAPABILITIES,
         #[cfg(feature = "llvm")]
-        Some(CodegenBackend::Cranelift) => jaic_cranelift::CAPABILITIES,
-        #[cfg(feature = "llvm")]
-        None if unoptimized => jaic_cranelift::CAPABILITIES,
-        _ => jaic::ir::Capabilities::ALL,
+        None if unoptimized => capabilities(Some(UNOPTIMIZED_DEFAULT), true),
+        // LLVM, which also has `<N x T>` for every element-wise vector operation.
+        _ => jaic::ir::Capabilities {
+            vectors: jaic::ir::VectorOps::All,
+            ..jaic::ir::Capabilities::ALL
+        },
     }
 }
 
@@ -127,7 +130,7 @@ pub(super) fn build(
     let dir = cli
         .output_path
         .clone()
-        .unwrap_or_else(|| PathBuf::from(&settings.output_path));
+        .unwrap_or_else(|| settings.output_dir());
     let output = dir.join(name);
 
     // `-exe` names a file: an extension written there is kept as it is (`-exe bin/app.out`).
@@ -165,6 +168,17 @@ pub(super) fn build(
     }
 
     let mut backend = native_backend(cli, compiler.options.unit_cache.clone());
+
+    for path in [
+        Some(backend.output_file(&settings, &output)?),
+        cli.emit_ir.clone(),
+    ]
+    .iter()
+    .flatten()
+    {
+        jaic::build::check_not_a_source(compiler, path)?;
+    }
+
     let caps = backend.capabilities(&settings);
 
     timings::time("prepare output", || {
@@ -178,6 +192,7 @@ pub(super) fn build(
     }
 
     backend.write_output(&mut compiler.out.program, &settings, &output)?;
+    jaic::progress::output_written(settings.is_optimized());
 
     if cli.verbose {
         eprintln!("jaic: wrote {}", shown(&output));

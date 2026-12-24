@@ -1,5 +1,5 @@
 //! `export_unit` writes the same records under every `JAIC_*_SCRAMBLE` seed
-//! ([module cache](../../../docs/maintainers/compiler/module-cache.md#step-a-writing-and-loading-a-unit)).
+//! (module cache (`crates/jaic/src/sema/unit_cache/mod.rs`)).
 //! The records name things symbolically, so the order types, procedures and symbols were
 //! numbered in cannot show in them.
 use std::path::PathBuf;
@@ -210,8 +210,8 @@ fn every_unit_a_program_loads_can_be_read_from_the_store() {
 }
 
 /// A struct of a stored unit is read and laid out when something names it, not when the unit is
-/// declared: a program that names none of `Basic`'s structs lays out fewer than the same program
-/// compiled from source, which lays out every top-level struct of every unit it loads.
+/// declared, as one compiled from source is: a program that names none of `Basic`'s structs lays
+/// out no more from the store than from source.
 #[test]
 fn a_stored_units_structs_are_laid_out_only_when_named() {
     let dir = std::env::temp_dir().join(format!("jaic-unit-structs-{}", std::process::id()));
@@ -254,9 +254,27 @@ fn a_stored_units_structs_are_laid_out_only_when_named() {
 
     println!("struct layouts: {from_source} from source, {from_store} from the store");
     assert!(
-        from_store * 2 < from_source,
+        from_store <= from_source,
         "{from_store} layouts from the store, {from_source} from source"
     );
 
     std::fs::remove_dir_all(&dir).ok();
+}
+
+#[test]
+fn a_pointer_to_a_polymorphic_struct_of_another_unit_is_recorded_by_name() {
+    let fixture = root().join("tests/fixtures/unit-cache/poly-struct");
+    let output = test_support::jaic!()
+        .args(["-dev_unit_records", "-import_dir"])
+        .arg(&fixture)
+        .arg(fixture.join("Holds_Box/module.jai"))
+        .output()
+        .unwrap();
+
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert!(String::from_utf8_lossy(&output.stdout).contains("PolyStruct"));
 }

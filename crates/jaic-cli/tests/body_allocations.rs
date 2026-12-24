@@ -375,6 +375,68 @@ fn looking_for_a_variant_does_not_go_through_every_procedure_of_the_file() {
     );
 }
 
+/// Whether a procedure is overloaded is known at the second declaration of its name: 100 overloads took 10 000
+/// looks when each went through all of them, and 400 took 160 000.
+#[test]
+fn asking_whether_a_procedure_is_overloaded_does_not_go_through_every_overload() {
+    const OVERLOADS: u64 = 100;
+
+    let mut source = String::new();
+    let mut calls = String::new();
+
+    for i in 0..OVERLOADS {
+        source.push_str(&format!(
+            "S{i} :: struct {{ a: s64; }}\nf :: (x: S{i}, y: s64) -> s64 {{ z := 1; return x.a; }}\n"
+        ));
+        calls.push_str(&format!("    v{i}: S{i}; f(v{i}, 2);\n"));
+    }
+
+    source.push_str(&format!("main :: () {{\n{calls}}}\n"));
+    counts(&source, "total");
+
+    let probes = stat("shared-name-probes");
+
+    println!("{probes} declarations looked at");
+    // The program's own, and those of the few procedures every program has.
+    assert!(
+        probes <= 3 * OVERLOADS,
+        "{probes} declarations looked at for {OVERLOADS} overloads"
+    );
+}
+
+/// What calls need to know about a large overload set is worked out again while a type in it is still to be
+/// made, and then kept: 200 calls worked it out 403 times when the answer from before was the one found again.
+#[test]
+fn a_large_overload_set_asked_for_too_early_is_worked_out_once_more_and_kept() {
+    const OVERLOADS: usize = 40;
+    const CALLS: usize = 200;
+
+    let mut source = String::from(
+        "#insert #run make();\n\
+         make :: () -> string { v: S0; f(v, 1); return \"Made :: struct { a: s64; }\"; }\n\
+         f :: (x: Made, y: s64) -> s64 { return 1; }\n",
+    );
+    let mut calls = String::new();
+
+    for i in 0..OVERLOADS {
+        source.push_str(&format!(
+            "S{i} :: struct {{ a: s64; }}\nf :: (x: S{i}, y: s64) -> s64 {{ return x.a + y; }}\n"
+        ));
+    }
+
+    for i in 0..CALLS {
+        calls.push_str(&format!("    v{i}: S{}; f(v{i}, 2);\n", i % OVERLOADS));
+    }
+
+    source.push_str(&format!("main :: () {{\n{calls}}}\n"));
+    counts(&source, "total");
+
+    let answers = stat("large-set-answers");
+
+    println!("{answers} answers worked out");
+    assert!(answers <= 10, "{answers} answers worked out");
+}
+
 /// Whether a block holds an `#insert` is looked up in the places the file's directives are written, not by going
 /// through the block's tokens for each variable: 300 unused variables took 300 looks, as many as there are variables,
 /// where a scan of the block takes one for each of its tokens.
@@ -572,4 +634,17 @@ fn a_loaded_file_is_not_read_again_for_variants() {
 
     println!("{visited} nodes visited for {PROCEDURES} procedures");
     assert!(visited < 12 * PROCEDURES, "{visited} nodes visited");
+}
+
+/// Whether `a - b` makes a float is found by trying it, which runs no `#modify`: a try that finds
+/// no operator is no error, so nothing looks through the standard library for a module to suggest.
+#[test]
+fn trying_an_operator_does_not_read_the_standard_librarys_index() {
+    let source = "Vec :: struct (T: Type) { x: T; }
+operator - :: (a: Vec($T), b: Vec(T)) -> Vec(T) #modify { return T == float; } { return .{a.x - b.x}; }
+main :: () { v: Vec(float); w := v - v; if w.x != 0 return; }
+";
+
+    counts_beside(source, &[], "total");
+    assert_eq!(stat("stdlib-index-reads"), 0);
 }

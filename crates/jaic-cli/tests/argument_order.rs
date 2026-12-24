@@ -1,5 +1,7 @@
 //! Arguments are evaluated left to right: a variable read as an argument has the value it had
-//! before the calls among the arguments to its right ran, at run time and at compile time.
+//! before the calls among the arguments to its right ran, at run time and at compile time. An
+//! `Any` made from it (a `..Any` argument) points at the variable instead, so it shows what the
+//! variable holds when the `Any` is read.
 use std::process::Command;
 
 use test_support::TempDir;
@@ -51,7 +53,7 @@ probe :: () {
 main :: () { probe(); }
 "#;
 
-const EXPECTED: &str = "f a=1 b=0\nf a=1 b=0\nf a=1 b=0\ng a=2 b=2 c=3\nf a=2 b=3\nh p=(1,2) b=0\ns text=before b=0\n1 0 2\nf a=1 b=0\n";
+const EXPECTED: &str = "f a=1 b=0\nf a=1 b=0\nf a=1 b=0\ng a=2 b=2 c=3\nf a=2 b=3\nh p=(1,2) b=0\ns text=before b=0\n2 0 2\nf a=1 b=0\n";
 
 fn source(name: &str, extra: &str) -> (TempDir, std::path::PathBuf) {
     let dir = TempDir::new("argument-order");

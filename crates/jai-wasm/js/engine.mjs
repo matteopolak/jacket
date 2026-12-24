@@ -9,10 +9,26 @@
 // (`crypto.getRandomValues`); a host function of the same name takes its place.
 //
 // `assets` (optional) lets Extensions/Assets fetch files: `{ base, limit }`. `load_asset(path)`
-// fetches `path` resolved against the `base` URL (a directory), with no credentials and no
-// redirects, refusing paths that leave it and responses over `limit` bytes (16 MiB by default).
+// fetches `path` resolved against the `base` URL (a directory), refusing paths that leave it and
+// responses over `limit` bytes (16 MiB by default). The request carries the page's own credentials
+// (cookies, for hosts such as GitHub Codespaces port forwarding that authenticate every request)
+// and follows redirects, but only the files of `base` are handed over: when a redirect ended
+// anywhere else, on another origin or outside `base`, the response is dropped.
+// `storage` (optional) lets Extensions/Storage keep what a program saves, in IndexedDB:
+// `{ space, limit, quota }`. `space` names a set of saves; a program only ever reads and writes the
+// space the page gives it, so pages that run other people's code give each its own. It is read at
+// every call, so a page that keeps one engine can change it between runs. `limit` bounds one value
+// (16 MiB by default) and `quota` the values and names of a whole space (64 MiB).
+// `http` (optional) lets the client of Extensions/Http make requests with `fetch`:
+// `{ credentials, maxOpen }`. `credentials` is fetch's: "omit" (the default) sends neither cookies
+// nor HTTP authentication and no referrer, so pages that run other people's code leave it out;
+// "same-origin" and "include" send the page's. The browser's CORS rules apply in every case.
+// `maxOpen` bounds the responses a program holds unread (64 by default). It needs JSPI: without it
+// the functions are not offered.
+// `library` (optional) maps workspace paths (`modules/Shapes/module.jai`) to the text of files the
+// programs `lsp` is asked about can import. `play` takes such files with the program's own.
 // The engine also answers `jai_host_provides` for every function it and `host` offer.
-export async function createEngine(wasmBytes, { host, assets } = {}) {
+export async function createEngine(wasmBytes, { host, assets, storage, http, library } = {}) {
   const module = await WebAssembly.compile(wasmBytes);
   const unknown = WebAssembly.Module.imports(module).filter(i => i.module !== "jai_host");
   if (unknown.length !== 0) throw new Error("This runtime build unexpectedly requires host imports.");
@@ -57,6 +73,8 @@ export async function createEngine(wasmBytes, { host, assets } = {}) {
     },
   };
   if (assets?.base !== undefined) Object.assign(builtins, assetFunctions(assets, view, address));
+  if (storage !== undefined) Object.assign(builtins, storageFunctions(storage, view, address));
+  if (http !== undefined && jspi) Object.assign(builtins, httpFunctions(http, view, address));
   const imports = { jai_host: {
     call(name, nameLength, args, count, results, resultCount) {
       const functions = { ...builtins, ...host?.functions };
@@ -86,13 +104,14 @@ export async function createEngine(wasmBytes, { host, assets } = {}) {
       host?.output?.(utf8.decode(view(Uint8Array, data, address(length), "output")), toStderr ? "stderr" : "stdout");
     },
     now_ms: () => performance.now(),
+    wall_ms: () => Date.now(),
   } };
   instance = await WebAssembly.instantiate(module, imports);
   const api = instance.exports;
   const runAsync = jspi ? WebAssembly.promising(api.jai_play_run) : null;
   const encoder = new TextEncoder();
   const decoder = new TextDecoder();
-  const lspExports = ["reset", "input", "dispatch", "output_len", "output_ptr", "diagnostic_len", "diagnostic_ptr"];
+  const lspExports = ["reset", "input", "add_file", "dispatch", "output_len", "output_ptr", "diagnostic_len", "diagnostic_ptr"];
   const supportsLsp = lspExports.every(name => typeof api[`jai_lsp_${name}`] === "function");
   // A response is decoded where the module left it: one copy, not a call per byte.
   function readLanguage(kind, limit) {
@@ -102,7 +121,20 @@ export async function createEngine(wasmBytes, { host, assets } = {}) {
     return new TextDecoder("utf-8", { fatal: true }).decode(view(Uint8Array, api[`jai_lsp_${kind}_ptr`](), length, "language response"));
   }
   function languageCheck(status) { if (status !== 0) throw new Error(readLanguage("diagnostic", 2 * 1024 * 1024) || "Language boundary rejected the request."); }
-  if (supportsLsp) languageCheck(api.jai_lsp_reset());
+  function languagePush(bytes) {
+    const at = api.jai_lsp_input(bytes.length);
+    if (address(at) === 0) languageCheck(1);
+    view(Uint8Array, at, bytes.length, "language input").set(bytes);
+  }
+  if (supportsLsp) {
+    languageCheck(api.jai_lsp_reset());
+    // `library` maps workspace paths to the text of files every program can import, for the
+    // language server; `play` takes them among its files.
+    for (const [path, text] of Object.entries(library ?? {})) {
+      languagePush(encoder.encode(`${path}\0${text}`));
+      languageCheck(api.jai_lsp_add_file());
+    }
+  }
   if (!["reset", "input", "finish_file", "run", "output_len", "output_ptr", "error_len", "error_ptr"].every(name => typeof api[`jai_play_${name}`] === "function")) throw new Error("Compiler module is missing the playground bridge.");
   function playRead(kind) {
     const length = api[`jai_play_${kind}_len`]();
@@ -146,8 +178,11 @@ export async function createEngine(wasmBytes, { host, assets } = {}) {
       if (stdin !== undefined) playPush(4, String(stdin));
   }
   function crashed(error) {
-    if (!(error instanceof WebAssembly.RuntimeError)) return error;
-    const crash = new Error(`The compiler crashed: ${panicMessage() || error.message}`);
+    // A call stack that ran out unwinds through the module as a trap does (`InternalError` in Firefox).
+    const overflow = (error instanceof RangeError && /call stack/i.test(error.message)) || /too much recursion/i.test(error?.message);
+    if (!(error instanceof WebAssembly.RuntimeError) && !overflow) return error;
+    const reason = overflow ? "the program recursed too deeply for this browser's call stack" : panicMessage() || error.message;
+    const crash = new Error(`The compiler crashed: ${reason}`);
     crash.compilerCrashed = true; // the instance is unusable; callers must create a new engine
     return crash;
   }
@@ -174,10 +209,8 @@ export async function createEngine(wasmBytes, { host, assets } = {}) {
       const text = JSON.stringify(message);
       if (typeof text !== "string" || text.length > 1024 * 1024) throw new Error("Language message byte limit exceeded.");
       const bytes = encoder.encode(text); if (bytes.length > 1024 * 1024) throw new Error("Language message byte limit exceeded.");
-      const at = api.jai_lsp_input(bytes.length);
-      if (address(at) === 0) languageCheck(1);
-      view(Uint8Array, at, bytes.length, "language input").set(bytes);
-      languageCheck(api.jai_lsp_dispatch());
+      languagePush(bytes);
+      try { languageCheck(api.jai_lsp_dispatch()); } catch (error) { throw crashed(error); }
       const result = JSON.parse(readLanguage("output", 2 * 1024 * 1024)); if (!Array.isArray(result)) throw new Error("Invalid language response envelope."); return result;
     } } : {})
   };
@@ -192,15 +225,20 @@ export function assetFunctions({ base, limit = 16 * 1024 * 1024 }, view, address
   const decoder = new TextDecoder("utf-8", { fatal: true });
   const held = new Map();
   let next = 1;
-  // The same rule as asset_path_is_relative in stdlib/Extensions/Assets/module.jai.
+  // The same rule as stays_inside in stdlib/internal/relative-path/module.jai.
   const relative = path => path.length > 0 && !/[\\:\0]/.test(path) && path.split("/").every(part => part !== "" && part !== "..");
   async function fetchAsset(path) {
     if (!relative(path)) return 0;
-    const url = new URL(path, root);
+    // `#`, `?` and `%` are characters of a file name here, not URL syntax.
+    const url = new URL(path.split("/").map(encodeURIComponent).join("/"), root);
     if (url.origin !== root.origin || !url.pathname.startsWith(root.pathname)) return 0;
     try {
-      const response = await fetch(url, { credentials: "omit", redirect: "error" });
+      const response = await fetch(url, { credentials: "same-origin", redirect: "follow" });
       if (!response.ok) return 0;
+      if (response.redirected) {
+        const final = new URL(response.url);
+        if (final.origin !== root.origin || !final.pathname.startsWith(root.pathname)) return 0;
+      }
       const declared = Number(response.headers.get("content-length") ?? 0);
       if (declared > limit) return 0;
       const bytes = new Uint8Array(await response.arrayBuffer());
@@ -223,5 +261,263 @@ export function assetFunctions({ base, limit = 16 * 1024 * 1024 }, view, address
       view(Uint8Array, at, bytes.length, "asset buffer").set(bytes);
       return 1;
     },
+  };
+}
+
+// The values of `Storage_Error` in stdlib/Extensions/Storage.
+const STORAGE = { ok: 0, notFound: 1, badName: 2, full: 3, unavailable: 4, failed: 5 };
+
+// Extensions/Storage in the browser. Saves are kept in the IndexedDB database `jacket-storage`
+// under `[space, program, name]`, their sizes in a second store so that a quota check reads no
+// value. `jai_storage_load` and `_list` resolve to a handle (or minus the error) whose bytes
+// `jai_storage_size` and `jai_storage_take` hand over once.
+export function storageFunctions(options, view, address) {
+  const { limit = 16 * 1024 * 1024, quota = 64 * 1024 * 1024 } = options;
+  for (const [key, value] of [["limit", limit], ["quota", quota]]) {
+    if (!Number.isSafeInteger(value) || value < 0) throw new RangeError(`storage.${key} must be a byte count.`);
+  }
+  const decoder = new TextDecoder("utf-8", { fatal: true });
+  const encoder = new TextEncoder();
+  const held = new Map();
+  let next = 1;
+  let database = null;
+
+  const space = () => {
+    const value = options.space;
+    if (value !== undefined && typeof value !== "string") throw new TypeError("storage.space must be text.");
+    return value || null;
+  };
+  // Null when this context has no IndexedDB or refuses to open it.
+  function open() {
+    database ??= new Promise(resolve => {
+      if (!globalThis.indexedDB) return resolve(null);
+      const request = globalThis.indexedDB.open("jacket-storage", 1);
+      request.onupgradeneeded = () => {
+        request.result.createObjectStore("files");
+        request.result.createObjectStore("sizes");
+      };
+      request.onsuccess = () => {
+        request.result.onversionchange = () => { request.result.close(); database = null; };
+        resolve(request.result);
+      };
+      request.onerror = () => { database = null; resolve(null); };
+    });
+    return database;
+  }
+  const reply = request => new Promise((resolve, reject) => {
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+  });
+  const committed = transaction => new Promise((resolve, reject) => {
+    transaction.oncomplete = () => resolve();
+    transaction.onabort = () => reject(transaction.error ?? new DOMException("aborted", "AbortError"));
+  });
+  // Runs `body(files, sizes)` in one transaction; its result once the transaction is committed, or
+  // the error's value. `body` may only await requests of its own transaction.
+  async function transact(mode, body, failure) {
+    const name = space();
+    const db = name === null ? null : await open();
+    if (db === null) return failure(STORAGE.unavailable);
+    try {
+      const transaction = db.transaction(["files", "sizes"], mode, { durability: "strict" });
+      const end = committed(transaction);
+      end.catch(() => {});
+      const result = await body(transaction.objectStore("files"), transaction.objectStore("sizes"), name);
+      await end;
+      return result;
+    } catch (error) {
+      return failure(error?.name === "QuotaExceededError" ? STORAGE.full : STORAGE.failed);
+    }
+  }
+  // Every key of the space, or of one program in it: arrays sort after strings.
+  const within = (...prefix) => IDBKeyRange.bound(prefix, [...prefix, []]);
+  const text = (at, length) => decoder.decode(view(Uint8Array, at, address(length), "storage name"));
+  // The program and name a call gives, or null when either is not UTF-8.
+  function key(args) {
+    try {
+      return [text(args[0], args[1]), args.length > 2 ? text(args[2], args[3]) : undefined];
+    } catch { return null; }
+  }
+  function hold(bytes) {
+    held.set(next, bytes);
+    return next++;
+  }
+  const compareBytes = (a, b) => {
+    const shared = Math.min(a.length, b.length);
+    for (let i = 0; i < shared; i++) if (a[i] !== b[i]) return a[i] - b[i];
+    return a.length - b.length;
+  };
+
+  return {
+    jai_storage_save(args) {
+      const found = key(args);
+      if (found === null) return STORAGE.badName;
+      const [program, name] = found;
+      // Copied now: the program's memory can move while the database answers.
+      const bytes = view(Uint8Array, args[4], address(args[5]), "storage data").slice();
+      if (bytes.length > limit) return STORAGE.full;
+      return transact("readwrite", async (files, sizes, inSpace) => {
+        const [keys, costs] = await Promise.all([reply(sizes.getAllKeys(within(inSpace))), reply(sizes.getAll(within(inSpace)))]);
+        let used = 0;
+        for (let i = 0; i < keys.length; i++) {
+          const [, ownProgram, other] = keys[i];
+          if (ownProgram === program && other === name) continue;
+          // One save cannot be a folder of another, as on a file system.
+          if (ownProgram === program && (other.startsWith(`${name}/`) || name.startsWith(`${other}/`))) return STORAGE.badName;
+          used += costs[i];
+        }
+        const cost = bytes.length + encoder.encode(name).length;
+        if (used + cost > quota) return STORAGE.full;
+        files.put(bytes, [inSpace, program, name]);
+        sizes.put(cost, [inSpace, program, name]);
+        return STORAGE.ok;
+      }, error => error);
+    },
+    jai_storage_load(args) {
+      const found = key(args);
+      if (found === null) return -STORAGE.badName;
+      return transact("readonly", async (files, _sizes, inSpace) => {
+        const bytes = await reply(files.get([inSpace, ...found]));
+        return bytes === undefined ? -STORAGE.notFound : hold(bytes);
+      }, error => -error);
+    },
+    jai_storage_delete(args) {
+      const found = key(args);
+      if (found === null) return STORAGE.badName;
+      return transact("readwrite", async (files, sizes, inSpace) => {
+        const full = [inSpace, ...found];
+        if (await reply(sizes.getKey(full)) === undefined) return STORAGE.notFound;
+        files.delete(full);
+        sizes.delete(full);
+        return STORAGE.ok;
+      }, error => error);
+    },
+    jai_storage_list(args) {
+      const found = key(args);
+      if (found === null) return -STORAGE.badName;
+      return transact("readonly", async (_files, sizes, inSpace) => {
+        const keys = await reply(sizes.getAllKeys(within(inSpace, found[0])));
+        const names = keys.map(k => encoder.encode(`${k[2]}\0`)).sort(compareBytes);
+        const bytes = new Uint8Array(names.reduce((sum, n) => sum + n.length, 0));
+        let at = 0;
+        for (const one of names) { bytes.set(one, at); at += one.length; }
+        return hold(bytes);
+      }, error => -error);
+    },
+    jai_storage_size: ([handle]) => held.get(Number(handle))?.length ?? 0,
+    jai_storage_take([handle, at, length]) {
+      const bytes = held.get(Number(handle));
+      if (!bytes || address(length) !== bytes.length) return 0;
+      held.delete(Number(handle));
+      view(Uint8Array, at, bytes.length, "storage buffer").set(bytes);
+      return 1;
+    },
+  };
+}
+
+// The values of `Client_Error_Kind` in stdlib/Extensions/Http that the page reports.
+const HTTP = { transport: 1, timedOut: 2, invalidUrl: 3, unsupported: 12 };
+
+// The client of Extensions/Http in the browser: one `fetch` per handle, its body handed over as
+// the program reads it, so the browser stops receiving while the program does not. A failed call
+// returns minus a `Client_Error_Kind` and `jai_http_error` then gives the reason.
+export function httpFunctions({ credentials = "omit", maxOpen = 64 }, view, address) {
+  if (!["omit", "same-origin", "include"].includes(credentials)) throw new RangeError("http.credentials must be omit, same-origin or include.");
+  if (!Number.isSafeInteger(maxOpen) || maxOpen < 1) throw new RangeError("http.maxOpen must be a positive count.");
+  const decoder = new TextDecoder("utf-8", { fatal: true });
+  const encoder = new TextEncoder();
+  const open = new Map();
+  let next = 1;
+  let lastError = "";
+  const fail = (kind, message) => { lastError = message; return -kind; };
+  const copy = (at, length) => view(Uint8Array, at, address(length), "request").slice();
+  function release(handle) {
+    const request = open.get(handle);
+    if (!request) return;
+    open.delete(handle);
+    clearTimeout(request.timer);
+    request.controller.abort();
+  }
+  // Why a fetch or a read of its body failed. A browser does not say whether the network or CORS refused,
+  // so the message says what a server has to send.
+  function failure(request, error) {
+    if (request.timedOut) return fail(HTTP.timedOut, "the request took longer than its timeout");
+    return fail(HTTP.transport, "the server could not be reached, or did not allow this page (CORS; the browser's console says which): "
+      + "it must send Access-Control-Allow-Origin, and answer a preflight with Access-Control-Allow-Methods and -Headers"
+      + ` (${error?.message ?? error})`);
+  }
+  async function start(method, url, headers, body, timeout, follow) {
+    if (open.size >= maxOpen) return fail(HTTP.transport, `${maxOpen} responses are open: close one first`);
+    const request = { controller: new AbortController(), timedOut: false, rest: null };
+    if (timeout > 0) request.timer = setTimeout(() => { request.timedOut = true; request.controller.abort(); }, Math.min(timeout, 0x7fffffff));
+    try {
+      const response = await fetch(url, {
+        method, headers, body, credentials, redirect: follow ? "follow" : "manual",
+        referrerPolicy: credentials === "omit" ? "no-referrer" : undefined, signal: request.controller.signal,
+      });
+      if (response.type === "opaqueredirect") {
+        clearTimeout(request.timer);
+        request.controller.abort();
+        return fail(HTTP.unsupported, "the server answered with a redirect, which a browser does not let a page read");
+      }
+      request.response = response;
+      request.reader = response.body?.getReader() ?? null;
+      const head = [response.statusText];
+      for (const [name, value] of response.headers) head.push(name, value);
+      request.head = encoder.encode(head.map(part => `${part}\0`).join(""));
+      const handle = next++;
+      open.set(handle, request);
+      return handle;
+    } catch (error) {
+      clearTimeout(request.timer);
+      return failure(request, error);
+    }
+  }
+  async function read(handle, at, capacity) {
+    const request = open.get(handle);
+    if (!request) return fail(HTTP.transport, "the request is closed");
+    try {
+      while (!request.rest?.length) {
+        const { done, value } = request.reader ? await request.reader.read() : { done: true };
+        // A browser ends an aborted body with an error; an empty one that timed out must too.
+        if (done && request.timedOut) return failure(request, "aborted");
+        if (done) { clearTimeout(request.timer); return 0; }
+        request.rest = value;
+      }
+    } catch (error) { return failure(request, error); }
+    const part = request.rest.subarray(0, capacity);
+    view(Uint8Array, at, part.length, "response buffer").set(part);
+    request.rest = request.rest.subarray(part.length);
+    return part.length;
+  }
+  return {
+    jai_http_open([method, methodLength, url, urlLength, headers, headersLength, body, bodyLength, timeout, follow]) {
+      let target;
+      let verb;
+      const fields = [];
+      try {
+        verb = decoder.decode(copy(method, methodLength));
+        target = new URL(decoder.decode(copy(url, urlLength)));
+        const parts = decoder.decode(copy(headers, headersLength)).split("\0");
+        for (let at = 0; at + 1 < parts.length; at += 2) fields.push([parts[at], parts[at + 1]]);
+        new Headers(fields);
+      } catch (error) { return fail(HTTP.invalidUrl, `the request cannot be sent: ${error.message}`); }
+      if (target.protocol !== "http:" && target.protocol !== "https:") return fail(HTTP.invalidUrl, "only http:// and https:// URLs can be requested");
+      const bytes = address(bodyLength) === 0 ? undefined : copy(body, bodyLength);
+      return start(verb, target, fields, bytes, Number(BigInt.asIntN(64, timeout)), Number(BigInt.asUintN(32, follow)) !== 0);
+    },
+    jai_http_status: ([handle]) => open.get(Number(handle))?.response.status ?? 0,
+    jai_http_head_size: ([handle]) => open.get(Number(handle))?.head.length ?? 0,
+    jai_http_head([handle, at, length]) {
+      const head = open.get(Number(handle))?.head;
+      if (head && address(length) === head.length) view(Uint8Array, at, head.length, "response head").set(head);
+    },
+    jai_http_read: ([handle, at, capacity]) => read(Number(handle), at, address(capacity)),
+    jai_http_error([at, capacity]) {
+      const bytes = encoder.encode(lastError).subarray(0, address(capacity));
+      view(Uint8Array, at, bytes.length, "error buffer").set(bytes);
+      return bytes.length;
+    },
+    jai_http_close([handle]) { release(Number(handle)); },
   };
 }

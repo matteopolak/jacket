@@ -1,6 +1,6 @@
 //! How `jaic` prints the suggestions of a diagnostic (`jaic::source::Suggestion`): each is a
 //! `help:` line, with the changed code under it in the rich layouts. Diagnostics without a
-//! suggestion keep their plain `help:` lines. See docs/maintainers/compiler/diagnostics.md.
+//! suggestion keep their plain `help:` lines. See `crates/jaic-syntax/src/diagnostics.rs`.
 
 use test_support::TempDir;
 
@@ -153,4 +153,60 @@ fn a_scope_member_declared_before_the_call_is_found() {
     );
 
     assert!(!plain.contains("error["), "{plain}");
+}
+
+#[test]
+fn a_loop_label_that_is_the_index_says_loops_are_named_by_their_value() {
+    let output = check(
+        "loop-label",
+        "main :: () {\n    a: [..] int;\n    for x, i: a remove i;\n}\n",
+        "",
+    );
+
+    assert_in_order(
+        &output,
+        &[
+            "error[remove-no-enclosing]: remove: no enclosing loop named `i`",
+            "help: a loop is named by its value, not its index: the innermost one here is `x`",
+        ],
+    );
+}
+
+#[test]
+fn a_statement_keyword_declared_as_a_name_says_it_is_a_keyword() {
+    for (name, source) in [
+        (
+            "keyword-member",
+            "S :: struct { remove: (x: int); }\nmain :: () {}\n",
+        ),
+        ("keyword-local", "main :: () {\n    remove := 1;\n}\n"),
+        ("keyword-constant", "for :: 1;\nmain :: () {}\n"),
+    ] {
+        let output = check(name, source, "");
+
+        assert_in_order(
+            &output,
+            &[
+                "is a keyword and cannot be declared",
+                "always starts a statement; use another name",
+            ],
+        );
+    }
+}
+
+#[test]
+fn a_module_member_that_is_only_there_with_a_prefix_is_named() {
+    let output = check(
+        "prefixed-member",
+        "Io :: #import \"Extensions/Io\";\n\nmain :: () {\n    Io.listen(\"127.0.0.1:0\");\n}\n",
+        "",
+    );
+
+    assert_in_order(
+        &output,
+        &[
+            "module `Extensions/Io` has no exported member `listen`",
+            "help: it declares `tcp_listen` and `unix_listen`",
+        ],
+    );
 }

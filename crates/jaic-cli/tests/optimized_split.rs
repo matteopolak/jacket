@@ -73,7 +73,8 @@ fn build_and_run(units: &str, level: &str) -> String {
         "out"
     });
     let build = jaic!()
-        .args(["main.jai", level, "-exe"])
+        // Only LLVM divides a build into modules, at `-O0` too.
+        .args(["main.jai", level, "-backend", "llvm", "-exe"])
         .arg(&exe)
         .args(["-codegen_units", units])
         .current_dir(&dir)
@@ -238,4 +239,35 @@ main :: () {
     let null = run("null");
 
     assert!(!null.status.success());
+}
+
+/// How a program is divided into modules decides what is inlined where, so the division must not
+/// follow the number of threads: a program builds to the same bytes on every machine.
+#[test]
+fn a_program_builds_to_the_same_bytes_with_one_and_eight_threads() {
+    let dir = TempDir::new("llvm-threads");
+    let source = test_support::repo::path("examples/basics/main.jai");
+
+    for level in ["-O0", "-O2"] {
+        // The same path each time: a debug build records it.
+        let exe = dir.join(format!("program{}", std::env::consts::EXE_SUFFIX));
+        let build = |threads: &str| {
+            let out = jaic!()
+                .args(["-backend", "llvm", level, "-quiet", "-threads", threads])
+                .arg("-exe")
+                .arg(&exe)
+                .arg(&source)
+                .output()
+                .unwrap();
+
+            assert!(
+                out.status.success(),
+                "{level}: {}",
+                String::from_utf8_lossy(&out.stderr)
+            );
+            std::fs::read(&exe).unwrap()
+        };
+
+        assert!(build("1") == build("8"), "{level}");
+    }
 }

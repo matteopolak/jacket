@@ -1,17 +1,10 @@
 //! The x86-64 `#asm` machine instructions (`pause`, fences, prefetch, `rdtsc`, `rdtscp`, `rdrand`,
-//! `rdseed` and, on Linux, `syscall`) in programs Cranelift writes, which run on an x86-64 host
+//! `rdseed` and, on Linux, `syscall`) in programs direct writes, which run on an x86-64 host
 //! (`tests/compiler/semantics/x86-machine-run.jai`).
 #[cfg(target_arch = "x86_64")]
 #[test]
-fn x86_machine_instructions_run_in_cranelift_builds() {
-    x86_machine_instructions_run(&[("cranelift", "run-cranelift"), ("llvm", "run-llvm")]);
-}
-
-/// The same with our own code generator (docs/maintainers/native/direct-backend.md).
-#[cfg(all(target_os = "linux", target_arch = "x86_64"))]
-#[test]
-fn x86_machine_instructions_run_in_direct_builds() {
-    x86_machine_instructions_run(&[("direct", "run-direct")]);
+fn x86_machine_instructions_run_in_native_builds() {
+    x86_machine_instructions_run(&[("direct", "run-direct"), ("llvm", "run-llvm")]);
 }
 
 /// Builds the program with each `(backend, name)` and runs it.
@@ -27,7 +20,6 @@ fn x86_machine_instructions_run(builds: &[(&str, &str)]) {
     let source = repo_root().join("tests/compiler/semantics/x86-machine-run.jai");
 
     for &(backend, name) in builds {
-        // Cranelift builds for Linux and macOS, and for x86-64 Windows.
         let exe = exe_path(&dir, name);
         let build = jaic!()
             .env("JAIC_PROGRESS", "plain")
@@ -50,7 +42,7 @@ fn x86_machine_instructions_run(builds: &[(&str, &str)]) {
 
             assert!(
                 codegen.contains(backend) && !stderr.contains("fallback"),
-                "{stderr}"
+                "{backend}: {stderr}"
             );
         }
 

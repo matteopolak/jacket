@@ -1,5 +1,7 @@
 //! Typing inside a procedure body keeps the diagnostics of the rest of the file: the playground's
 //! language server answers as a fresh check of the same text does.
+use std::collections::BTreeMap;
+
 use jai_language_server::{DocumentUri, Limits, Position, Range, Session, TextChange};
 
 const PROGRAM: &str = "\
@@ -26,7 +28,10 @@ main :: () {
 
 fn session(text: &str) -> (Session, DocumentUri) {
     let uri = DocumentUri::parse("file:///workspace/main.jai").unwrap();
-    let mut session = Session::new(Limits::default(), jai_wasm::lsp_environment());
+    let mut session = Session::new(
+        Limits::default(),
+        jai_wasm::lsp_environment(&BTreeMap::new()),
+    );
 
     session.set_check_time_limit(0.0);
     session.open(uri.clone(), 1, text.into()).unwrap();

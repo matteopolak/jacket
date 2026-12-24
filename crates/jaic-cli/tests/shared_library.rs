@@ -86,6 +86,53 @@ fn shared_keeps_the_exports_of_an_imported_module_nothing_names() {
     );
 }
 
+/// The address of an exported procedure is what a loader finds, not a place in the library's own
+/// code: a program may define the same name, so an ELF linker refuses any other reference.
+#[cfg(unix)]
+#[test]
+fn a_shared_library_takes_the_address_of_its_own_export() {
+    let dir = TempDir::new("shared-library-address");
+
+    std::fs::write(
+        dir.path().join("answer.jai"),
+        "#program_export\nanswer :: () -> s32 #c_call #no_context { return 42; }\n\
+         #program_export\naddress :: () -> *void #c_call #no_context { return cast(*void) answer; }\n",
+    )
+    .unwrap();
+    std::fs::write(
+        dir.path().join("host.c"),
+        "#include <dlfcn.h>\nint main(void) {\n\
+         void *library = dlopen(\"./libanswer.so\", RTLD_NOW);\n\
+         void *(*address)(void) = library ? (void *(*)(void))dlsym(library, \"address\") : 0;\n\
+         return !address || address() != dlsym(library, \"answer\");\n}\n",
+    )
+    .unwrap();
+
+    let run = |command: &mut Command| {
+        let output = command.current_dir(dir.path()).output().unwrap();
+
+        assert!(
+            output.status.success(),
+            "{command:?}\n{}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+    };
+
+    run(Command::new("cc").args(["host.c", "-o", "host", "-ldl"]));
+
+    for backend in ["direct", "llvm"] {
+        run(test_support::jaic!().args([
+            "-backend",
+            backend,
+            "-shared",
+            "-exe",
+            "libanswer.so",
+            "answer.jai",
+        ]));
+        run(&mut Command::new(dir.path().join("host")));
+    }
+}
+
 #[test]
 fn without_shared_the_same_program_has_no_main() {
     let dir = TempDir::new("no-shared-library");

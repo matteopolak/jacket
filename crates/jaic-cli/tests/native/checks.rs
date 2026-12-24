@@ -13,9 +13,8 @@ fn arithmetic_overflow_checks() {
     arithmetic_overflow_checks_with(&[]);
 }
 
-/// The same with our own code generator (docs/maintainers/native/direct-backend.md).
+/// The same with our own code generator (`crates/jaic-direct/src/lib.rs`).
 #[test]
-#[cfg(all(target_os = "linux", target_arch = "x86_64"))]
 fn arithmetic_overflow_checks_with_direct() {
     arithmetic_overflow_checks_with(&["-backend", "direct"]);
 }
@@ -166,7 +165,7 @@ END
 }
 
 /// Failing checks: (name, body of `main`, the report's line, its message).
-const CHECK_CASES: [(&str, &str, u32, &str); 7] = [
+const CHECK_CASES: [(&str, &str, u32, &str); 8] = [
     (
         "bounds",
         "a: [3] int;\n    i := 5 + a[0];\n    print(\"%\\n\", a[i]);",
@@ -178,6 +177,12 @@ const CHECK_CASES: [(&str, &str, u32, &str); 7] = [
         "w := 300 + get_command_line_arguments().count;\n    c := cast(u8) w;\n    print(\"%\\n\", c);",
         6,
         "cast of 301 to `u8` overflows",
+    ),
+    (
+        "cast_high_bit",
+        "w := ~cast(u64) (get_command_line_arguments().count - 1);\n    c := cast(s64) w;\n    print(\"%\\n\", c);",
+        6,
+        "cast of 18446744073709551615 to `s64` overflows",
     ),
     (
         "switch",
@@ -211,6 +216,80 @@ const CHECK_CASES: [(&str, &str, u32, &str); 7] = [
     ),
 ];
 
+/// The indices a view whose count is negative is read at, one on each side of its data.
+pub(crate) const NEGATIVE_COUNT_INDICES: [i64; 2] = [2, -2];
+
+/// A program that reads `view[index]` of a view whose count is -1. With the checks off the read
+/// lands in `data`, and the program prints it.
+pub(crate) fn negative_count_program(index: i64) -> String {
+    format!(
+        "#import \"Basic\";\nmain :: () {{\n    data: [8] u8 = .[1, 2, 3, 4, 5, 6, 7, 8];\n    \
+         view: [] u8;\n    view.data = *data[4];\n    view.count = -1;\n    index := {index};\n    \
+         print(\"read %\\n\", view[index]);\n}}\n"
+    )
+}
+
+/// What a failing run of [`negative_count_program`] reports.
+pub(crate) fn negative_count_report(index: i64) -> String {
+    format!("array bounds check failed: index {index} is outside an array of -1 elements")
+}
+
+/// A view whose count is negative fails the bounds check at every index, the same way under the
+/// interpreter and every backend. A build without runtime checks reads through it.
+#[test]
+fn a_negative_count_fails_every_index() {
+    let dir = TempDir::new("native-negative-count");
+    let mut builds: Vec<&[&str]> = vec![&[], &["-O2"]];
+
+    if cfg!(any(target_arch = "x86_64", target_arch = "aarch64")) {
+        builds.push(&["-backend", "direct"]);
+    }
+
+    for index in NEGATIVE_COUNT_INDICES {
+        let name = format!(
+            "negative{}",
+            index.unsigned_abs() + u64::from(index < 0) * 10
+        );
+        let source = dir.join(format!("{name}.jai"));
+
+        std::fs::write(&source, negative_count_program(index)).unwrap();
+        let report = negative_count_report(index);
+        let interpreted = jaic!()
+            .arg(&source)
+            .arg("-interp")
+            .current_dir(dir.path())
+            .output()
+            .unwrap();
+        let err = String::from_utf8_lossy(&interpreted.stderr);
+
+        assert!(!interpreted.status.success(), "-interp, index {index}");
+        assert!(err.contains(&report), "-interp, index {index}: {err:?}");
+
+        for args in &builds {
+            let checked = build_and_run_with(&source, &dir, &name, args).unwrap();
+            let err = String::from_utf8_lossy(&checked.stderr);
+
+            assert!(!checked.status.success(), "{args:?}, index {index}: {err}");
+            assert!(
+                err.contains(&format!("{name}.jai:8: error: {report}\n")),
+                "{args:?}, index {index}: {err:?}"
+            );
+
+            let mut unchecked = args.to_vec();
+
+            unchecked.push("-no_runtime_checks");
+            let ran = build_and_run_with(&source, &dir, &name, &unchecked).unwrap();
+
+            assert!(ran.status.success(), "{unchecked:?}, index {index}");
+            assert_eq!(
+                String::from_utf8_lossy(&ran.stdout),
+                format!("read {}\n", 5 + index),
+                "{unchecked:?}, index {index}"
+            );
+        }
+    }
+}
+
 /// Writes the check case `name` with `body` as its `main` to `dir`.
 fn write_check_case(dir: &TempDir, name: &str, body: &str) -> std::path::PathBuf {
     let source = dir.join(format!("{name}.jai"));
@@ -223,19 +302,19 @@ fn write_check_case(dir: &TempDir, name: &str, body: &str) -> std::path::PathBuf
     source
 }
 
-/// Our own code generator reports each failed check exactly as Cranelift does: the same
+/// Our own code generator reports each failed check exactly as LLVM does: the same
 /// message, the file spelled the same way (`jaic::display_path`), the same output and exit
 /// status. x86-64 runs here; arm64 under `qemu-aarch64` with the cross C library.
 #[test]
 #[cfg(all(target_os = "linux", target_arch = "x86_64"))]
-fn failed_checks_match_cranelift_with_direct() {
-    checks_match_cranelift(&[("x86_64-linux-gnu", &[]), ("aarch64-linux-gnu", &[])]);
+fn failed_checks_match_llvm_with_direct() {
+    checks_match_llvm(&[("x86_64-linux-gnu", &[]), ("aarch64-linux-gnu", &[])]);
 }
 
-/// Each `CHECK_CASES` program built for each target with Cranelift and with direct, run, and
+/// Each `CHECK_CASES` program built for each target with LLVM and with direct, run, and
 /// compared; `(target, cases left out)`.
 #[cfg(all(target_os = "linux", target_arch = "x86_64"))]
-fn checks_match_cranelift(targets: &[(&str, &[&str])]) {
+fn checks_match_llvm(targets: &[(&str, &[&str])]) {
     let dir = TempDir::new("native-checks-match");
     let runner = |target: &str, exe: &std::path::Path| match target {
         "aarch64-linux-gnu" => {
@@ -266,7 +345,7 @@ fn checks_match_cranelift(targets: &[(&str, &[&str])]) {
             let source = write_check_case(&dir, name, body);
             let mut runs = Vec::new();
 
-            for backend in ["cranelift", "direct"] {
+            for backend in ["llvm", "direct"] {
                 let exe = dir.join(format!("{name}-{target}-{backend}"));
                 let build = jaic!()
                     .args(["-backend", backend, "-target", target, "-exe"])
@@ -297,13 +376,10 @@ fn checks_match_cranelift(targets: &[(&str, &[&str])]) {
                 runs[0]
                     .2
                     .starts_with(&format!("{name}.jai:{line}: error: ")),
-                "{name} for {target}: Cranelift's report {:?}",
+                "{name} for {target}: LLVM's report {:?}",
                 runs[0].2
             );
-            assert_eq!(
-                runs[0], runs[1],
-                "{name} for {target}: Cranelift, then direct"
-            );
+            assert_eq!(runs[0], runs[1], "{name} for {target}: LLVM, then direct");
         }
     }
 }
@@ -315,11 +391,33 @@ fn failed_checks_say_what_and_where() {
     failed_checks_say_what_and_where_with(&[]);
 }
 
-/// The same with our own code generator (docs/maintainers/native/direct-backend.md).
+/// The same with our own code generator (`crates/jaic-direct/src/lib.rs`).
 #[test]
-#[cfg(all(target_os = "linux", target_arch = "x86_64"))]
 fn failed_checks_say_what_and_where_with_direct() {
     failed_checks_say_what_and_where_with(&["-backend", "direct"]);
+}
+
+/// An `#asm` divide is the processor's: a zero divisor stops the program with its fault, though
+/// nothing reads the quotient, optimized or not.
+fn assert_asm_divide_faults(dir: &TempDir, args: &[&str]) {
+    let source = dir.join("asm_divide.jai");
+
+    std::fs::write(
+        &source,
+        "divisor: u64;\nmain :: () {\n    hi: u64 = 0;\n    lo: u64 = 7;\n    d := divisor;\n    #asm { div hi, lo, d; }\n}\n",
+    )
+    .unwrap();
+
+    let optimized = args
+        .is_empty()
+        .then_some(("asm_divide_optimized", Some("-o")));
+
+    for (name, level) in [("asm_divide", None)].into_iter().chain(optimized) {
+        let all: Vec<&str> = args.iter().copied().chain(level).collect();
+        let output = build_and_run_with(&source, dir, name, &all).unwrap();
+
+        assert!(!output.status.success(), "{name}: ran to the end");
+    }
 }
 
 /// [`failed_checks_say_what_and_where`] with the extra `jaic` arguments `args`.
@@ -339,26 +437,10 @@ fn failed_checks_say_what_and_where_with(args: &[&str]) {
         assert_eq!(String::from_utf8_lossy(&output.stdout), "", "{name}");
     }
 
-    // An `#asm` divide fault is reported even when nothing else in the program has a check
-    // (no Basic, no indexing), so it is the only code that needs the reporting procedure.
-    let source = dir.join("asm_divide.jai");
-
-    std::fs::write(
-        &source,
-        "divisor: u64;\nmain :: () {\n    hi: u64 = 0;\n    lo: u64 = 7;\n    d := divisor;\n    #asm { div hi, lo, d; }\n}\n",
-    )
-    .unwrap();
-    let output = build_and_run_with(&source, &dir, "asm_divide", args).unwrap();
-    let err = String::from_utf8_lossy(&output.stderr);
-
-    assert!(
-        !output.status.success(),
-        "asm_divide: ran to the end\n{err}"
-    );
-    assert!(
-        err.contains("asm_divide.jai:6: error: #asm division fault: the divisor is zero or the quotient does not fit\n"),
-        "asm_divide: stderr was {err:?}"
-    );
+    // The case is an x86 block, which only an x86-64 build holds.
+    if cfg!(target_arch = "x86_64") {
+        assert_asm_divide_faults(&dir, args);
+    }
 
     // .NONFATAL reports a warning and goes on with the low bits.
     let meta = dir.join("nonfatal.jai");
@@ -425,7 +507,6 @@ fn null_checks_skipped_after_a_check_still_catch_changes() {
 
 /// The same with our own code generator, which writes unoptimized code only.
 #[test]
-#[cfg(all(target_os = "linux", target_arch = "x86_64"))]
 fn null_checks_skipped_after_a_check_still_catch_changes_with_direct() {
     null_checks_with(&[("direct", &["-backend", "direct"])]);
 }

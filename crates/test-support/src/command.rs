@@ -2,8 +2,8 @@
 //! every build.
 //!
 //! - `JACKET_TEST_CODEGEN_UNITS=N` (the CI sweep that divides every native build into parts,
-//!   docs/maintainers/native/llvm-backend.md) adds `-codegen_units N -backend llvm`, since only
-//!   LLVM divides a build.
+//!   `crates/jaic-llvm/src/lib.rs`) adds `-dev_llvm_units N -backend llvm`, since only
+//!   LLVM divides a build. A test that names `direct` gets an undivided one.
 //! - Otherwise `JACKET_TEST_BACKEND=NAME` adds `-unoptimized_backend NAME`, so the suite runs with
 //!   that code generator as the default of unoptimized builds, as a user would have it: a build
 //!   that asks for optimization (`-o`, `-O2`, a metaprogram's) stays with LLVM. `jaic` itself
@@ -59,7 +59,7 @@ pub fn jaic_unflagged(exe: impl AsRef<OsStr>) -> Command {
 pub fn harness_flags(units: Option<&OsStr>, backend: Option<&OsStr>) -> Vec<OsString> {
     match (units, backend) {
         (Some(units), _) => vec![
-            "-codegen_units".into(),
+            "-dev_llvm_units".into(),
             units.to_os_string(),
             "-backend".into(),
             "llvm".into(),
@@ -92,7 +92,7 @@ mod tests {
 
     #[test]
     fn codegen_units_pin_llvm_over_the_backend() {
-        let expected = ["-codegen_units", "4", "-backend", "llvm"];
+        let expected = ["-dev_llvm_units", "4", "-backend", "llvm"];
 
         assert_eq!(flags(Some("4"), None), expected);
         assert_eq!(flags(Some("4"), Some("direct")), expected);

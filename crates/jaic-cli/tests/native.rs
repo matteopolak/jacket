@@ -10,6 +10,8 @@ use test_support::jaic;
 use test_support::repo::root as repo_root;
 
 mod abi_layout;
+#[path = "native/asm_bad_pointers.rs"]
+mod asm_bad_pointers;
 #[path = "native/c_abi.rs"]
 mod c_abi;
 // Linked against the NDK and run on a Linux x86-64 kernel.
@@ -18,6 +20,8 @@ mod c_abi;
 mod c_abi_android;
 #[path = "native/c_abi_msvc.rs"]
 mod c_abi_msvc;
+#[path = "native/c_narrow.rs"]
+mod c_narrow;
 #[path = "native/checks.rs"]
 mod checks;
 #[path = "native/constants.rs"]
@@ -29,6 +33,8 @@ mod direct_foreign_objects;
 #[path = "native/fibers_and_options.rs"]
 mod fibers_and_options;
 mod formatter_fixtures;
+#[path = "native/formatter_headers.rs"]
+mod formatter_headers;
 #[path = "native/jaifmt_and_windows.rs"]
 mod jaifmt_and_windows;
 #[path = "native/llvm_intrinsics.rs"]
@@ -38,9 +44,13 @@ mod plugins_and_links;
 #[path = "native/sha_procedures.rs"]
 mod sha_procedures;
 // Windows' `long double` is a `double`: there is no x87 to compare with.
+#[path = "native/inline_calls.rs"]
+mod inline_calls;
 #[cfg(all(target_arch = "x86_64", not(windows)))]
 #[path = "native/soft_long_double.rs"]
 mod soft_long_double;
+#[path = "native/vector_ops.rs"]
+mod vector_ops;
 mod wasm_target;
 #[path = "native/wide_scalars.rs"]
 mod wide_scalars;
@@ -48,11 +58,6 @@ mod wide_scalars;
 mod x86_machine;
 
 const JAIC: &str = env!("CARGO_BIN_EXE_jaic");
-
-/// Whether Cranelift writes unoptimized builds on this host (LLVM writes arm64 Windows builds).
-fn cranelift_builds_here() -> bool {
-    !cfg!(all(windows, not(target_arch = "x86_64")))
-}
 
 /// The LLVM IR a build wrote to `path`, with the IR of the other codegen units appended. A build
 /// with several units (`-codegen_units`) writes unit `n` to `x.n.ll` next to `x.ll`, so a
@@ -108,13 +113,18 @@ fn corpus_cases() -> Vec<Case> {
 }
 
 fn matches(case: &Case, output: &std::process::Output) -> bool {
+    matches_printing(case, output, &case.stdout)
+}
+
+/// [`matches`], with `stdout` in place of the case's.
+fn matches_printing(case: &Case, output: &std::process::Output, stdout: &str) -> bool {
     let status = match &case.error {
         Some(error) => {
             !output.status.success() && String::from_utf8_lossy(&output.stderr).contains(error)
         }
         None => output.status.code() == Some(case.exit_code),
     };
-    status && String::from_utf8_lossy(&output.stdout) == case.stdout
+    status && String::from_utf8_lossy(&output.stdout) == stdout
 }
 
 /// The path of executable `name` in `dir` (`name.exe` on Windows, where `jaic` adds it).
@@ -134,6 +144,17 @@ fn build_and_run_with(
     name: &str,
     args: &[&str],
 ) -> Result<std::process::Output, String> {
+    build_and_run_under(source, dir, name, args, None)
+}
+
+/// [`build_and_run_with`], the program run by `emulator` when this host cannot run it itself.
+fn build_and_run_under(
+    source: &Path,
+    dir: &Path,
+    name: &str,
+    args: &[&str],
+    emulator: Option<&str>,
+) -> Result<std::process::Output, String> {
     let exe = exe_path(dir, name);
     let build = jaic!()
         .args(args)
@@ -151,7 +172,17 @@ fn build_and_run_with(
         ));
     }
 
-    quiet_crash::quiet(&mut Command::new(&exe))
+    let mut program = match emulator {
+        Some(emulator) => {
+            let mut command = Command::new(emulator);
+
+            command.arg(&exe);
+            command
+        }
+        None => Command::new(&exe),
+    };
+
+    quiet_crash::quiet(&mut program)
         .output()
         .map_err(|e| e.to_string())
 }
@@ -161,50 +192,68 @@ fn corpus_runs_natively_like_the_interpreter() {
     corpus_runs_natively_with("native-corpus", &["-backend", "llvm"]);
 }
 
-/// The Cranelift code generator (docs/maintainers/native/cranelift-backend.md) builds every corpus program
-/// that LLVM does into one that behaves the same.
+/// The same with our own code generator (`crates/jaic-direct/src/lib.rs`).
 #[test]
-fn corpus_runs_natively_with_cranelift() {
-    corpus_runs_natively_with("native-corpus-cranelift", &["-backend", "cranelift"]);
-}
-
-/// The same with TPDE (docs/maintainers/native/tpde-backend.md).
-#[test]
-#[cfg(all(feature = "tpde", target_os = "linux", target_arch = "x86_64"))]
-fn corpus_runs_natively_with_tpde() {
-    corpus_runs_natively_with("native-corpus-tpde", &["-backend", "tpde"]);
-}
-
-/// The same with our own code generator (docs/maintainers/native/direct-backend.md).
-#[test]
-#[cfg(all(target_os = "linux", target_arch = "x86_64"))]
 fn corpus_runs_natively_with_direct() {
     corpus_runs_natively_with("native-corpus-direct", &["-backend", "direct"]);
 }
 
 /// The same for x86-64 Android with our own code generator: linked statically against the NDK's
 /// bionic, so the program runs on this Linux kernel without Android's dynamic linker. Needs the
-/// Android NDK (docs/targets/android.md: `ANDROID_NDK_HOME`); without it every build fails
+/// Android NDK (`docs/targets/android.md`: `ANDROID_NDK_HOME`); without it every build fails
 /// saying how to install it.
 #[test]
 #[cfg(all(target_os = "linux", target_arch = "x86_64"))]
 #[ignore = "needs the Android NDK (docs/targets/android.md); run with --run-ignored all"]
 fn corpus_runs_natively_for_android_with_direct() {
-    corpus_runs_natively_with(
-        "native-corpus-android-direct",
+    corpus_runs_on_android_with_direct("x86_64-linux-android", None);
+}
+
+/// The same for arm64 Android, the programs run under `qemu-aarch64`.
+#[test]
+#[cfg(all(target_os = "linux", target_arch = "x86_64"))]
+#[ignore = "needs the Android NDK (docs/targets/android.md) and qemu-aarch64; run with --run-ignored all"]
+fn corpus_runs_natively_for_arm64_android_with_direct() {
+    corpus_runs_on_android_with_direct("aarch64-linux-android", Some("qemu-aarch64"));
+}
+
+/// The corpus built by direct for the Android `triple` against static bionic. Its output is read
+/// as logcat would show it (`c_abi_android::logged`).
+#[cfg(all(target_os = "linux", target_arch = "x86_64"))]
+fn corpus_runs_on_android_with_direct(triple: &str, emulator: Option<&str>) {
+    let dir = TempDir::new("native-corpus-android-liblog");
+    let liblog = c_abi_android::static_liblog(dir.path(), triple);
+
+    corpus_runs_natively_under(
+        &format!("native-corpus-direct-{triple}"),
         &[
             "-backend",
             "direct",
             "-target",
-            "x86_64-linux-android",
+            triple,
             "-link_arg",
             "-static",
+            "-link_arg",
+            &liblog,
         ],
+        emulator,
+        |case| c_abi_android::logged(&case.stdout),
     );
 }
 
 /// Every corpus case the interpreter passes, built natively with `args` and run, passes too.
 fn corpus_runs_natively_with(scratch: &str, args: &[&str]) {
+    corpus_runs_natively_under(scratch, args, None, |case| case.stdout.clone());
+}
+
+/// [`corpus_runs_natively_with`], each program run by `emulator` when one is given and expected to
+/// print `shown` of its case.
+fn corpus_runs_natively_under(
+    scratch: &str,
+    args: &[&str],
+    emulator: Option<&str>,
+    shown: fn(&Case) -> String,
+) {
     let dir = TempDir::new(scratch);
     let (mut checked, mut failures) = (0, Vec::new());
 
@@ -223,8 +272,8 @@ fn corpus_runs_natively_with(scratch: &str, args: &[&str]) {
 
         checked += 1;
 
-        match build_and_run_with(&case.source, &dir, &case.id, args) {
-            Ok(native) if matches(&case, &native) => {}
+        match build_and_run_under(&case.source, &dir, &case.id, args, emulator) {
+            Ok(native) if matches_printing(&case, &native, &shown(&case)) => {}
             Ok(native) => failures.push(format!(
                 "{}: native exit {:?}, stdout {:?} (expected exit {}, stdout {:?})",
                 case.id,
@@ -557,45 +606,17 @@ fn compiler_and_abi_regressions_run_natively() {
     regressions_run_natively_with("native-stdlib-tests", &["-backend", "llvm"]);
 }
 
-/// The same with the Cranelift code generator (docs/maintainers/native/cranelift-backend.md).
+/// The same with our own code generator (`crates/jaic-direct/src/lib.rs`).
 #[test]
-fn compiler_and_abi_regressions_run_natively_with_cranelift() {
-    regressions_run_natively_with("native-stdlib-tests-cranelift", &["-backend", "cranelift"]);
-}
-
-/// The same with TPDE (docs/maintainers/native/tpde-backend.md).
-#[test]
-#[cfg(all(feature = "tpde", target_os = "linux", target_arch = "x86_64"))]
-fn compiler_and_abi_regressions_run_natively_with_tpde() {
-    regressions_run_natively_with("native-stdlib-tests-tpde", &["-backend", "tpde"]);
-}
-
-/// The same with our own code generator (docs/maintainers/native/direct-backend.md).
-#[test]
-#[cfg(all(target_os = "linux", target_arch = "x86_64"))]
 fn compiler_and_abi_regressions_run_natively_with_direct() {
     regressions_run_natively_with("native-stdlib-tests-direct", &["-backend", "direct"]);
 }
 
-/// The same with our own code generator (docs/maintainers/native/direct-backend.md).
+/// Every program of `examples/` that prints the same each run behaves the same built with
+/// `direct` as with LLVM.
 #[test]
-#[cfg(all(target_os = "linux", target_arch = "x86_64"))]
 fn examples_run_the_same_with_direct() {
     examples_run_the_same_with("direct");
-}
-
-/// Every program of `examples/` that prints the same each run behaves the same built with
-/// Cranelift as with LLVM.
-#[test]
-fn examples_run_the_same_with_cranelift() {
-    examples_run_the_same_with("cranelift");
-}
-
-/// The same with TPDE (docs/maintainers/native/tpde-backend.md).
-#[test]
-#[cfg(all(feature = "tpde", target_os = "linux", target_arch = "x86_64"))]
-fn examples_run_the_same_with_tpde() {
-    examples_run_the_same_with("tpde");
 }
 
 /// Build and run the deterministic programs of `examples/` with LLVM and with `backend`, and
@@ -653,6 +674,8 @@ fn regressions_run_natively_with(scratch: &str, args: &[&str]) {
         "run-result-frozen-values",
         "hash-table-remove-while-iterating",
         "signed-bit-pattern-constants",
+        "named-decimal-constants",
+        "any-of-a-variable-beside-a-call",
         "for-iterator-value-semantics",
         "case-constant-forms",
         "ifx-target-type",
@@ -685,7 +708,7 @@ fn regressions_run_natively_with(scratch: &str, args: &[&str]) {
         "bake-arguments-context",
         "run-result-untyped-integer",
         "many-results",
-        "assignment-as-value",
+        "compound-assignment",
     ] {
         // This tests the POSIX process sentinel ABI; Windows has its own SDK regressions.
         if cfg!(windows) && name == "proc-sentinel-constant" {
@@ -752,16 +775,90 @@ fn stdin_lines_are_read_natively() {
     );
 }
 
-/// `#asm` lowers to portable IR (the x86 SHA extensions only run as instructions where the procedure
-/// names them and the machine has them), so the instruction tests (expectations recorded on x86 hardware, or
-/// hand-computed for AVX-512) must also pass in compiled code on any host, arm64 included.
+/// The instruction tests (expectations recorded on x86 hardware, or hand-computed for AVX-512)
+/// in compiled code, whose instructions run as written. A test whose instructions this processor
+/// lacks is computed instead, and says so.
 #[test]
 fn asm_instructions_run_natively() {
-    asm_instructions_run_natively_with("native-asm-tests", &[], &ASM_TESTS);
+    // Another processor cannot hold these blocks; it computes them for x86-64 instead.
+    if !cfg!(target_arch = "x86_64") {
+        for name in ASM_TESTS {
+            assert_runs_interpreted_for_x64(name);
+        }
+
+        return;
+    }
+
+    let (here, lacking): (Vec<&str>, Vec<&str>) = ASM_TESTS
+        .into_iter()
+        .partition(|name| processor_has_the_instructions_of(name));
+
+    asm_instructions_run_natively_with("native-asm-tests", &[], &here);
+
+    for name in lacking {
+        eprintln!("{name}: this processor lacks its instructions, so it was not run natively");
+        assert_runs_interpreted_for_x64(name);
+    }
+}
+
+/// Whether this processor has what `name` of `ASM_TESTS` needs beyond AVX2, FMA, AES and
+/// PCLMULQDQ, which every x86-64 machine the tests run on has.
+fn processor_has_the_instructions_of(name: &str) -> bool {
+    #[cfg(target_arch = "x86_64")]
+    {
+        let avx512 = || {
+            std::arch::is_x86_feature_detected!("avx512f")
+                && std::arch::is_x86_feature_detected!("avx512bw")
+                && std::arch::is_x86_feature_detected!("avx512dq")
+                && std::arch::is_x86_feature_detected!("avx512vl")
+                && std::arch::is_x86_feature_detected!("avx512cd")
+                && std::arch::is_x86_feature_detected!("avx512vpopcntdq")
+        };
+
+        match name {
+            "asm-avx512-masks" => avx512(),
+            "asm-f16c-sha-gfni" => {
+                avx512()
+                    && std::arch::is_x86_feature_detected!("f16c")
+                    && std::arch::is_x86_feature_detected!("gfni")
+                    && std::arch::is_x86_feature_detected!("sha")
+            }
+            _ => true,
+        }
+    }
+
+    #[cfg(not(target_arch = "x86_64"))]
+    {
+        let _ = name;
+        false
+    }
+}
+
+/// `rbx` survives a block with `cpuid`, on the LLVM and the direct backend. Only x86-64 has the
+/// register and the instruction.
+#[cfg(target_arch = "x86_64")]
+#[test]
+fn asm_cpuid_keeps_rbx() {
+    let name = "asm-rbx-survives";
+
+    asm_instructions_run_natively_with("native-asm-rbx", &[], &[name]);
+    asm_instructions_run_natively_with("direct-asm-rbx", &["-backend", "direct"], &[name]);
+}
+
+/// Values live around a block that takes registers of each class are unchanged, those C keeps
+/// across a call included, with the optimized LLVM build and the direct backend, which has no
+/// optimized one. Each host runs the blocks of its own CPU.
+#[test]
+fn asm_keeps_the_values_around_a_block() {
+    let name = "asm-live-values";
+
+    asm_instructions_run_natively_with("native-asm-live", &["-o"], &[name]);
+    asm_instructions_run_natively_with("direct-asm-live", &["-backend", "direct"], &[name]);
 }
 
 /// The `#asm` instruction tests, in `tests/compiler/regressions`; the last two are string compares.
-const ASM_TESTS: [&str; 7] = [
+const ASM_TESTS: [&str; 8] = [
+    "asm-aggregate-operands",
     "asm-reciprocal-estimates",
     "asm-scalar-extended",
     "asm-simd-extended",
@@ -771,6 +868,70 @@ const ASM_TESTS: [&str; 7] = [
     "asm-string-compare-operands",
 ];
 
+/// `#asm ARM64` on every host: compile time computes each instruction.
+#[test]
+fn asm_arm64_runs_at_compile_time() {
+    let source = repo_root().join("tests/compiler/regressions/asm-arm64.jai");
+    let output = jaic!()
+        .args(["-check", "-os", "linux", "-cpu", "arm64"])
+        .arg(&source)
+        .output()
+        .unwrap();
+
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+}
+
+/// The same program built for arm64 and run under `qemu-aarch64`: LLVM, and direct placing the
+/// words itself.
+#[test]
+#[cfg(all(target_os = "linux", target_arch = "x86_64"))]
+fn asm_arm64_runs_under_emulation() {
+    let dir = TempDir::new("native-asm-arm64");
+
+    for (name, program, args) in [
+        ("default", "asm-arm64", &[][..]),
+        ("optimized", "asm-arm64", &["-o"][..]),
+        ("direct", "asm-arm64", &["-backend", "direct"][..]),
+        ("live-optimized", "asm-live-values", &["-o"][..]),
+        (
+            "live-direct",
+            "asm-live-values",
+            &["-backend", "direct"][..],
+        ),
+    ] {
+        let source = repo_root().join(format!("tests/compiler/regressions/{program}.jai"));
+        let exe = dir.join(name);
+        let build = jaic!()
+            .args(args)
+            .args(["-target", "aarch64-linux-gnu", "-exe"])
+            .arg(&exe)
+            .arg(&source)
+            .current_dir(dir.path())
+            .output()
+            .unwrap();
+
+        assert!(
+            build.status.success(),
+            "{name}: {}",
+            String::from_utf8_lossy(&build.stderr)
+        );
+        let run = Command::new("qemu-aarch64")
+            .args(["-L", "/usr/aarch64-linux-gnu"])
+            .arg(&exe)
+            .output()
+            .expect(
+                "arm64 runs need qemu-aarch64 and the arm64 C library \
+                 (Debian: `apt install qemu-user gcc-aarch64-linux-gnu libc6-dev-arm64-cross`)",
+            );
+
+        assert_eq!(String::from_utf8_lossy(&run.stdout), "ok\n", "{name}");
+    }
+}
+
 /// The SHA extension instructions run as instructions with each backend where the processor has
 /// them (x86-64 with SHA-NI, as GitHub's runners do). Elsewhere the program says why it did not
 /// run them, and so does the test.
@@ -779,10 +940,7 @@ fn asm_sha_instructions_run_where_the_processor_has_them() {
     let dir = TempDir::new("native-asm-sha");
     let source = repo_root().join("tests/compiler/regressions/asm-sha-hardware.jai");
 
-    for (name, args) in [
-        ("llvm", &[][..]),
-        ("cranelift", &["-backend", "cranelift"][..]),
-    ] {
+    for (name, args) in [("llvm", &[][..]), ("direct", &["-backend", "direct"][..])] {
         let output = build_and_run_with(&source, &dir, name, args).unwrap();
         let stdout = String::from_utf8_lossy(&output.stdout);
 
@@ -796,18 +954,6 @@ fn asm_sha_instructions_run_where_the_processor_has_them() {
             eprintln!("{name}: SHA instructions not run: {}", stdout.trim_end());
         }
     }
-}
-
-/// The same with TPDE (docs/maintainers/native/tpde-backend.md), except the string compares, which it
-/// refuses.
-#[test]
-#[cfg(all(feature = "tpde", target_os = "linux", target_arch = "x86_64"))]
-fn asm_instructions_run_natively_with_tpde() {
-    asm_instructions_run_natively_with(
-        "native-asm-tests-tpde",
-        &["-backend", "tpde"],
-        &ASM_TESTS[..5],
-    );
 }
 
 /// Build and run the `#asm` instruction tests `names` with the extra `jaic` arguments `args`.
@@ -831,16 +977,27 @@ fn asm_instructions_run_natively_with(scratch: &str, args: &[&str], names: &[&st
 #[test]
 fn asm_string_compares_run_interpreted() {
     for name in ["asm-string-compare", "asm-string-compare-operands"] {
-        let source = repo_root().join(format!("tests/compiler/regressions/{name}.jai"));
-        let output = jaic!().arg("-interp").arg(&source).output().unwrap();
-
-        assert_eq!(
-            String::from_utf8_lossy(&output.stdout),
-            "ok\n",
-            "{name}: {}",
-            String::from_utf8_lossy(&output.stderr)
-        );
+        assert_runs_interpreted_for_x64(name);
     }
+}
+
+/// Run the `#asm` test `name` interpreted, as a program for x86-64, on any host.
+fn assert_runs_interpreted_for_x64(name: &str) {
+    let source = repo_root().join(format!("tests/compiler/regressions/{name}.jai"));
+    let output = jaic!()
+        .args(["-interp", "-cpu", "x64"])
+        .arg(&source)
+        // The program computes every part rather than asking the host what it has.
+        .args(["--", "emulated"])
+        .output()
+        .unwrap();
+
+    assert_eq!(
+        String::from_utf8_lossy(&output.stdout),
+        "ok\n",
+        "{name}: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
 }
 
 /// Workspaces a `#run` creates without adding any source have nothing to compile: `jaic`
@@ -924,139 +1081,6 @@ fn stack_traces() {
     assert!(!output.status.success());
 }
 
-/// `-backend cranelift` says which code generator wrote the program, and a build that needs
-/// what Cranelift does not compile is written by LLVM instead, with the reason on the same line.
-#[test]
-fn cranelift_names_itself_and_hands_llvm_what_it_cannot_build() {
-    let dir = TempDir::new("native-cranelift-fallback");
-    let hello = dir.join("hello.jai");
-
-    std::fs::write(
-        &hello,
-        "#import \"Basic\";\nmain :: () { print(\"ok\\n\"); }\n",
-    )
-    .unwrap();
-    // `#asm` string compares (`Capabilities::string_compare`) are LLVM's.
-    let asm = repo_root().join("tests/compiler/regressions/asm-string-compare.jai");
-
-    // Cranelift builds for Linux, macOS and x64 Windows; LLVM writes arm64 Windows builds.
-    let unoptimized = if cfg!(all(windows, not(target_arch = "x86_64"))) {
-        "llvm"
-    } else {
-        "cranelift"
-    };
-
-    for (source, args, backend) in [
-        (&hello, &[][..], unoptimized),
-        (&hello, &["-o"][..], "llvm"),
-        (&asm, &[][..], "llvm"),
-    ] {
-        let exe = exe_path(&dir, "program");
-        let output = jaic!()
-            .env("JAIC_PROGRESS", "plain")
-            .args(["-backend", "cranelift"])
-            .args(args)
-            .arg(source)
-            .arg("-exe")
-            .arg(&exe)
-            .current_dir(&dir)
-            .output()
-            .unwrap();
-        let stderr = String::from_utf8_lossy(&output.stderr);
-
-        assert!(output.status.success(), "{args:?} {source:?}: {stderr}");
-        let line = test_support::status::backend(&stderr)
-            .unwrap_or_else(|| panic!("no backend on the codegen row: {stderr}"));
-        let text = line.as_str();
-
-        assert!(
-            text.starts_with(&format!("{backend} ")),
-            "{args:?} {source:?}: {line}"
-        );
-
-        if backend == "llvm" {
-            assert!(
-                text.contains(" (fallback: Cranelift does not support "),
-                "{line}"
-            );
-        }
-
-        let run = Command::new(&exe).output().unwrap();
-
-        assert_eq!(
-            String::from_utf8_lossy(&run.stdout),
-            "ok\n",
-            "{args:?} {source:?}"
-        );
-    }
-}
-
-/// `-backend tpde` fails on what TPDE cannot write, naming TPDE and the target, and never
-/// hands the build to another code generator. A jaic built without TPDE says so.
-#[test]
-fn tpde_refuses_what_it_cannot_build() {
-    let dir = TempDir::new("native-tpde-refusals");
-    let hello = dir.join("hello.jai");
-
-    std::fs::write(
-        &hello,
-        "#import \"Basic\";\nmain :: () { print(\"ok\\n\"); }\n",
-    )
-    .unwrap();
-
-    // `#asm` string compares are not compiled yet.
-    let compare = repo_root().join("tests/compiler/regressions/asm-string-compare.jai");
-    let linux = "x86_64-unknown-linux-gnu";
-
-    for (source, args, reason) in [
-        (
-            &hello,
-            &["-target", "aarch64-apple-darwin"][..],
-            "this target: it writes ELF objects for x86-64 Linux only (target aarch64-apple-darwin)",
-        ),
-        (
-            &hello,
-            &["-target", "x86_64-pc-windows-msvc"][..],
-            "this target: it writes ELF objects for x86-64 Linux only",
-        ),
-        (&hello, &["-target", linux, "-o"][..], "optimized builds"),
-        (
-            &compare,
-            &["-target", linux][..],
-            "the `#asm` SSE4.2 string compares",
-        ),
-    ] {
-        let exe = exe_path(&dir, "program");
-        let output = jaic!()
-            .env("JAIC_PROGRESS", "plain")
-            .args(["-backend", "tpde"])
-            .args(args)
-            .arg(source)
-            .arg("-exe")
-            .arg(&exe)
-            .current_dir(&dir)
-            .output()
-            .unwrap();
-        let stderr = String::from_utf8_lossy(&output.stderr);
-
-        assert!(!output.status.success(), "{args:?}: {stderr}");
-        assert!(!exe.exists(), "{args:?}");
-        assert!(
-            test_support::status::backend(&stderr).is_none(),
-            "{args:?}: {stderr}"
-        );
-
-        if cfg!(feature = "tpde") {
-            assert!(
-                stderr.contains(&format!("tpde does not support {reason}")),
-                "{args:?}: {stderr}"
-            );
-        } else {
-            assert!(stderr.contains("built without TPDE"), "{stderr}");
-        }
-    }
-}
-
 /// `-verbose` prints the tool lines whatever the progress mode, so a pipe or a log sees them;
 /// without it nothing is printed there.
 #[test]
@@ -1098,10 +1122,6 @@ fn verbose_tool_lines_do_not_depend_on_progress() {
 /// names its own `-backend` builds with that one.
 #[test]
 fn the_harness_backend_yields_to_the_tests_own() {
-    if !cranelift_builds_here() {
-        return;
-    }
-
     let dir = TempDir::new("native-harness-backend");
     let hello = dir.join("hello.jai");
 
@@ -1113,12 +1133,12 @@ fn the_harness_backend_yields_to_the_tests_own() {
 
     // (harness backend, the test's flags, the backend that writes the build)
     for (harness, args, backend) in [
-        // Unoptimized: the harness's, where jaic alone would choose Cranelift.
+        // Unoptimized: the harness's, where jaic alone would choose direct.
         ("llvm", &[][..], "llvm"),
         // Optimized: LLVM, whatever the harness names.
-        ("cranelift", &["-o"][..], "llvm"),
+        ("direct", &["-o"][..], "llvm"),
         // The test's own `-backend` wins.
-        ("llvm", &["-backend", "cranelift"][..], "cranelift"),
+        ("llvm", &["-backend", "direct"][..], "direct"),
     ] {
         let output = test_support::command::jaic_unflagged(JAIC)
             .args(test_support::command::harness_flags(
@@ -1140,21 +1160,17 @@ fn the_harness_backend_yields_to_the_tests_own() {
             .unwrap_or_else(|| panic!("{args:?}: no backend: {stderr}"));
 
         assert!(
-            line.starts_with(&format!("{backend} ")) && !line.contains("fallback"),
+            (line == backend || line.starts_with(&format!("{backend} ")))
+                && !line.contains("fallback"),
             "{args:?}: {line}"
         );
     }
 }
 
-/// Without `-backend`, unoptimized builds use Cranelift and optimized builds LLVM, and the
+/// Without `-backend`, unoptimized builds use `direct` and optimized builds LLVM, and the
 /// backend shows on the `codegen` row.
 #[test]
-fn unoptimized_builds_default_to_cranelift() {
-    // Windows builds are LLVM's, so there is no default to show; the fallback test covers its line.
-    if cfg!(windows) {
-        return;
-    }
-
+fn unoptimized_builds_default_to_direct() {
     let dir = TempDir::new("native-default-backend");
     let hello = dir.join("hello.jai");
 
@@ -1165,9 +1181,9 @@ fn unoptimized_builds_default_to_cranelift() {
     .unwrap();
 
     for (args, backend) in [
-        (&["-verbose"][..], Some("cranelift")),
+        (&["-verbose"][..], Some("direct")),
         (&["-o"][..], Some("llvm")),
-        (&[][..], Some("cranelift")),
+        (&[][..], Some("direct")),
     ] {
         let exe = exe_path(&dir, "program");
         let output = test_support::command::jaic_unflagged(JAIC)
@@ -1189,7 +1205,8 @@ fn unoptimized_builds_default_to_cranelift() {
                 let line = line.unwrap_or_else(|| panic!("{args:?}: no backend: {stderr}"));
 
                 assert!(
-                    line.starts_with(&format!("{backend} ")) && !line.contains("fallback"),
+                    (line == backend || line.starts_with(&format!("{backend} ")))
+                        && !line.contains("fallback"),
                     "{args:?}: {line}"
                 );
             }

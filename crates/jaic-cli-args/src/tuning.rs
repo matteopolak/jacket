@@ -12,7 +12,7 @@ use crate::cli::Cli;
 #[allow(clippy::doc_markdown, clippy::duplicated_attributes)]
 #[derive(Default, Args)]
 pub struct Tuning {
-    /// generate code as exactly <n> modules (1 is -no_split; only a build uses it)
+    /// generate code as exactly <n> modules (0: automatic; 1 is -no_split; only a build uses it, and not with -backend direct)
     #[arg(
         name = "-codegen_units",
         value = "n",
@@ -20,6 +20,9 @@ pub struct Tuning {
         section = "Output (building only)"
     )]
     pub codegen_units: Option<usize>,
+    /// divide an optimized build into one code module per source folder, so that with -cache the next build only optimizes the modules an edit changed
+    #[arg(name = "-module_units", section = "Compile speed")]
+    pub module_units: bool,
     // The size of the shared thread pool, which `-j` sets as well (`-j 0` leaves it at one thread
     // per core).
     /// threads in the pool that code generation and other parallel work share (default: one per core)
@@ -87,6 +90,9 @@ pub struct Tuning {
     pub o0_passes: Option<String>,
     #[arg(name = "-dev_split_units", needs = "a number of objects", hidden)]
     pub split_units: Option<usize>,
+    /// as `-codegen_units`, for the builds LLVM writes; it says nothing of the others
+    #[arg(name = "-dev_llvm_units", needs = "a number of code modules", hidden)]
+    pub llvm_units: Option<usize>,
 }
 
 fn read_run_budget(name: &str, text: &str) -> Result<u64, Error> {

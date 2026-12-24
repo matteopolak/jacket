@@ -41,14 +41,6 @@ pub fn assert_lacks(ir: &str, text: &str) {
     assert!(!ir.contains(text), "the IR has {text:?}:\n{ir}");
 }
 
-/// Requires a line of `ir` that contains every one of `parts`.
-pub fn assert_line(ir: &str, parts: &[&str]) {
-    assert!(
-        has_line(ir, parts),
-        "no IR line has all of {parts:?}:\n{ir}"
-    );
-}
-
 /// Requires the body of `@name` to contain `text`.
 pub fn assert_function_contains(ir: &str, name: &str, text: &str) {
     let body = function(ir, name).unwrap_or_else(|| panic!("no function @{name}:\n{ir}"));
@@ -131,7 +123,11 @@ pub fn assert_single_widening_multiply(disassembly: &str, arm64: bool, unused_lo
 
         for line in &code {
             assert!(
-                !line.contains("#32") && !line.contains("$0x20") && !line.contains("0xffffffff"),
+                // `$0x20` on the stack pointer is a 32-byte frame, not a half.
+                line.ends_with("%rsp")
+                    || (!line.contains("#32")
+                        && !line.contains("$0x20")
+                        && !line.contains("0xffffffff")),
                 "{name} splits into 32-bit halves: {line}\n{}",
                 code.join("\n")
             );

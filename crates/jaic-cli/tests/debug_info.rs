@@ -4,12 +4,17 @@
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
+use test_support::TempDir;
 use test_support::jaic;
-use test_support::{TempDir, toolchain};
+use test_support::toolchain;
+
+#[cfg(not(windows))]
+#[path = "debug_info/results.rs"]
+mod results;
 
 /// Fails, naming the install command, when a tool the `direct` tests need is missing: those
 /// tests are never skipped for lack of one.
-#[cfg(all(target_os = "linux", target_arch = "x86_64"))]
+#[cfg(not(windows))]
 fn need_tools(tools: &[&str]) {
     for tool in tools {
         let found = match *tool {
@@ -94,15 +99,7 @@ fn build_source(
 
     assert!(out.status.success(), "build failed: {stderr}");
 
-    // A Cranelift build that LLVM wrote instead would test LLVM's debug information.
-    if args.windows(2).any(|a| a == ["-backend", "cranelift"]) {
-        assert!(
-            test_support::status::backend(&stderr).is_some_and(|b| b.starts_with("cranelift")),
-            "Cranelift did not write the build:\n{stderr}"
-        );
-    }
-
-    // The same for `direct`, which falls back to another backend for what it refuses.
+    // A `direct` build that LLVM wrote instead would test LLVM's debug information.
     if args.windows(2).any(|a| a == ["-backend", "direct"]) {
         assert!(
             test_support::status::backend(&stderr).is_some_and(|b| b.starts_with("direct")),
@@ -188,7 +185,7 @@ fn verify(tool: &Path, file: &Path) -> Result<(), String> {
     }
 }
 
-// Windows builds carry CodeView instead (`msvc_builds_write_a_pdb`, `jaic-cranelift`'s
+// Windows builds carry CodeView instead (`msvc_builds_write_a_pdb`, `jaic-direct`'s
 // `tests/codeview.rs`).
 #[cfg(not(windows))]
 #[test]
@@ -196,18 +193,8 @@ fn dwarf_describes_procedures_variables_and_types() {
     dwarf_describes("debug-info-dwarf", "llvm");
 }
 
-/// The same for the Cranelift code generator's DWARF.
-// Windows builds carry CodeView instead (`msvc_builds_write_a_pdb`, `jaic-cranelift`'s
-// `tests/codeview.rs`).
-#[cfg(not(windows))]
-#[test]
-#[cfg(feature = "llvm")]
-fn cranelift_dwarf_describes_procedures_variables_and_types() {
-    dwarf_describes("debug-info-dwarf-cranelift", "cranelift");
-}
-
 /// The same for the `direct` code generator's DWARF.
-#[cfg(all(target_os = "linux", target_arch = "x86_64"))]
+#[cfg(not(windows))]
 #[test]
 fn direct_dwarf_describes_procedures_variables_and_types() {
     need_tools(&["llvm-dwarfdump"]);
@@ -217,7 +204,10 @@ fn direct_dwarf_describes_procedures_variables_and_types() {
 #[cfg(not(windows))]
 fn dwarf_describes(dir: &str, backend: &str) {
     let Some(tool) = dwarfdump() else {
-        eprintln!("skipped: llvm-dwarfdump not found");
+        toolchain::unavailable(
+            "`llvm-dwarfdump` is not installed",
+            "install LLVM and point `LLVM_PREFIX` at it",
+        );
         return;
     };
     let (_dir, exe) = build(dir, "prog", &["-backend", backend], None, true);
@@ -263,14 +253,69 @@ fn describes(tool: &Path, file: &Path) {
     }
 }
 
+/// The members of an anonymous union or struct, and those a `using Type;` adds, are members of
+/// the type that holds them.
+// Windows builds carry CodeView instead (`msvc_builds_write_a_pdb`, `jaic-direct`'s
+// `tests/codeview.rs`).
+#[cfg(not(windows))]
+#[test]
+fn dwarf_describes_the_members_of_anonymous_aggregates() {
+    let Some(tool) = dwarfdump() else {
+        toolchain::unavailable(
+            "`llvm-dwarfdump` is not installed",
+            "install LLVM and point `LLVM_PREFIX` at it",
+        );
+        return;
+    };
+
+    for backend in ["llvm", "direct"] {
+        let dir = TempDir::new(&format!("debug-info-anonymous-{backend}"));
+        let exe = build_source(
+            &dir,
+            &fixture_named("anonymous.jai"),
+            "prog",
+            &["-backend", backend],
+            None,
+            true,
+        );
+        let file = debug_file(&exe);
+
+        if let Err(text) = verify(&tool, &file) {
+            panic!("llvm-dwarfdump --verify failed ({backend}):\n{text}");
+        }
+
+        let (_, info) = run_dwarfdump(&tool, &["--debug-info"], &file);
+
+        for member in [
+            "header_id",
+            "kind",
+            "integer",
+            "real",
+            "low_half",
+            "high_half",
+            "second",
+        ] {
+            let expected = format!("DW_AT_name\t(\"{member}\")");
+
+            assert!(
+                info.contains(&expected),
+                "{backend}: no member {member} in:\n{info}"
+            );
+        }
+    }
+}
+
 /// Split codegen writes one compile unit per object; each must be complete on its own.
-// Windows builds carry CodeView instead (`msvc_builds_write_a_pdb`, `jaic-cranelift`'s
+// Windows builds carry CodeView instead (`msvc_builds_write_a_pdb`, `jaic-direct`'s
 // `tests/codeview.rs`).
 #[cfg(not(windows))]
 #[test]
 fn dwarf_is_valid_with_split_codegen() {
     let Some(tool) = dwarfdump() else {
-        eprintln!("skipped: llvm-dwarfdump not found");
+        toolchain::unavailable(
+            "`llvm-dwarfdump` is not installed",
+            "install LLVM and point `LLVM_PREFIX` at it",
+        );
         return;
     };
     let (_dir, exe) = build(
@@ -291,123 +336,19 @@ fn dwarf_is_valid_with_split_codegen() {
     assert_eq!(info.matches("DW_TAG_compile_unit").count(), 3, "{info}");
 }
 
-/// A program with many procedures gets several compile units from Cranelift, built side by side,
-/// and the result is as valid and as complete as one unit.
-// Windows builds carry CodeView instead (`msvc_builds_write_a_pdb`, `jaic-cranelift`'s
-// `tests/codeview.rs`).
-#[cfg(not(windows))]
-#[test]
-#[cfg(feature = "llvm")]
-fn cranelift_dwarf_of_a_large_program_has_several_valid_units() {
-    let Some(tool) = dwarfdump() else {
-        eprintln!("skipped: llvm-dwarfdump not found");
-        return;
-    };
-    let dir = TempDir::new("debug-info-cranelift-units");
-    let mut source = String::from("#import \"Basic\";\n");
-
-    for i in 0..1500 {
-        source.push_str(&format!(
-            "step_{i} :: (x: s64) -> s64 {{ y := x + {i}; return y; }}\n"
-        ));
-    }
-
-    source.push_str("main :: () { total := 0;\n");
-
-    for i in 0..1500 {
-        source.push_str(&format!("total += step_{i}(total);\n"));
-    }
-
-    source.push_str("print(\"%\\n\", total); }\n");
-    std::fs::write(dir.join("main.jai"), source).unwrap();
-
-    let exe = dir.join("prog");
-    let out = jaic!()
-        .arg(dir.join("main.jai"))
-        .arg("-exe")
-        .arg(&exe)
-        .args(["-backend", "cranelift"])
-        .env("JAIC_PROGRESS", "plain")
-        .env("JAIC_DSYM", "1")
-        .current_dir(&*dir)
-        .output()
-        .unwrap();
-    let stderr = String::from_utf8_lossy(&out.stderr);
-
-    assert!(out.status.success(), "build failed: {stderr}");
-    assert!(
-        test_support::status::backend(&stderr).is_some_and(|b| b.starts_with("cranelift")),
-        "{stderr}"
-    );
-
-    let file = debug_file(&exe);
-
-    if let Err(text) = verify(&tool, &file) {
-        panic!("llvm-dwarfdump --verify failed:\n{text}");
-    }
-
-    let (_, info) = run_dwarfdump(&tool, &["--debug-info"], &file);
-
-    assert!(info.matches("DW_TAG_compile_unit").count() >= 2, "{info}");
-
-    for name in ["step_0", "step_749", "step_1499", "main"] {
-        assert!(
-            info.contains(&format!("DW_AT_name\t(\"{name}\")")),
-            "no {name}"
-        );
-    }
-
-    let run = Command::new(&exe).output().unwrap();
-
-    assert!(run.status.success());
-
-    // A breakpoint in a procedure of the last unit and one of the first both resolve.
-    if !lldb_available() {
-        return;
-    }
-
-    let mut lldb = toolchain::command("lldb");
-    let Some(out) = test_support::process::output_within(
-        lldb.arg("--no-lldbinit")
-            .arg("--batch")
-            .args([
-                "-o",
-                "b step_1400",
-                "-o",
-                "b step_3",
-                "-o",
-                "run",
-                "-o",
-                "bt",
-            ])
-            .args(["-o", "continue", "-o", "bt"])
-            .arg(&exe),
-        LLDB_LIMIT,
-    ) else {
-        panic!("lldb did not finish the debug session in {LLDB_LIMIT:?}");
-    };
-    let text = String::from_utf8_lossy(&out.stdout);
-
-    if text.contains("error: process launch failed") {
-        eprintln!("skipped: lldb cannot launch processes here");
-        return;
-    }
-
-    for expected in ["`step_3(x=", "`step_1400(x="] {
-        assert!(text.contains(expected), "missing {expected:?} in:\n{text}");
-    }
-}
-
 /// Files with the same name in different folders each get a line table entry of their own, also
 /// when one of them is the file of `main`: DWARF 5 on ELF folds a file named like the compile
 /// unit's into entry 0, and the lines of every `module.jai` would read as the main file's.
-// Windows builds carry CodeView instead (`msvc_builds_write_a_pdb`, `jaic-cranelift`'s
+// Windows builds carry CodeView instead (`msvc_builds_write_a_pdb`, `jaic-direct`'s
 // `tests/codeview.rs`).
 #[cfg(not(windows))]
 #[test]
 fn files_named_like_the_main_file_keep_their_own_line_table_entry() {
     let Some(tool) = dwarfdump() else {
-        eprintln!("skipped: llvm-dwarfdump not found");
+        toolchain::unavailable(
+            "`llvm-dwarfdump` is not installed",
+            "install LLVM and point `LLVM_PREFIX` at it",
+        );
         return;
     };
     let dir = TempDir::new("debug-info-same-name");
@@ -565,7 +506,7 @@ fn direct_wasm_no_debug_info_flag_omits_it() {
     }
 }
 
-#[cfg(all(target_os = "linux", target_arch = "x86_64"))]
+#[cfg(not(windows))]
 #[test]
 fn direct_no_debug_info_flag_omits_it() {
     need_tools(&["llvm-dwarfdump"]);
@@ -600,7 +541,10 @@ fn dwarf_of_a_divided_build_that_takes_kept_bodies_is_the_dwarf_of_the_build_tha
 #[cfg(not(windows))]
 fn kept_bodies_write_the_same_dwarf(extra: &[&str]) {
     let Some(tool) = dwarfdump() else {
-        eprintln!("skipped: llvm-dwarfdump not found");
+        toolchain::unavailable(
+            "`llvm-dwarfdump` is not installed",
+            "install LLVM and point `LLVM_PREFIX` at it",
+        );
         return;
     };
     let dir = TempDir::new("debug-info-cached");
@@ -701,11 +645,10 @@ fn intermediate_path_holds_the_kept_objects() {
 }
 
 /// The same for the `direct` code generator.
-// Windows builds carry CodeView instead (`msvc_builds_write_a_pdb`, `jaic-cranelift`'s
+// Windows builds carry CodeView instead (`msvc_builds_write_a_pdb`, `jaic-direct`'s
 // `tests/codeview.rs`).
-#[cfg(not(windows))]
 #[test]
-#[cfg(all(target_os = "linux", target_arch = "x86_64"))]
+#[cfg(not(windows))]
 fn direct_dwarf_of_a_large_program_has_several_valid_units() {
     need_tools(&["llvm-dwarfdump"]);
     let tool = dwarfdump().unwrap();
@@ -795,7 +738,7 @@ fn direct_dwarf_of_a_large_program_has_several_valid_units() {
     let text = String::from_utf8_lossy(&out.stdout);
 
     if text.contains("error: process launch failed") {
-        eprintln!("skipped: lldb cannot launch processes here");
+        toolchain::skip("lldb cannot launch processes here");
         return;
     }
 
@@ -805,8 +748,10 @@ fn direct_dwarf_of_a_large_program_has_several_valid_units() {
 }
 
 /// How long lldb gets to run the debug session; without permission to debug it can wait forever.
+#[cfg(not(windows))]
 const LLDB_LIMIT: std::time::Duration = std::time::Duration::from_secs(120);
 
+#[cfg(not(windows))]
 fn lldb_available() -> bool {
     toolchain::command("lldb")
         .arg("--version")
@@ -815,36 +760,35 @@ fn lldb_available() -> bool {
 }
 
 /// Breakpoints by `file:line` in both files, backtraces with Jai names and locations,
-/// and variables of many types, through a real debugger.
+/// and variables of many types, through a real debugger. Windows builds carry `CodeView`, which
+/// these sessions do not read (`msvc_builds_write_a_pdb` covers it).
 #[test]
+#[cfg(not(windows))]
 fn lldb_breakpoints_backtraces_and_variables() {
     lldb_session("debug-info-lldb", "llvm");
 }
 
-/// The same for the Cranelift code generator's DWARF.
-#[test]
-#[cfg(feature = "llvm")]
-fn cranelift_lldb_breakpoints_backtraces_and_variables() {
-    lldb_session("debug-info-lldb-cranelift", "cranelift");
-}
-
 /// The same for the `direct` code generator's DWARF.
 #[test]
-#[cfg(all(target_os = "linux", target_arch = "x86_64"))]
+#[cfg(not(windows))]
 fn direct_lldb_breakpoints_backtraces_and_variables() {
     need_tools(&["lldb"]);
     lldb_session("debug-info-lldb-direct", "direct");
 }
 
+#[cfg(not(windows))]
 fn lldb_session(dir: &str, backend: &str) {
     if !lldb_available() {
-        eprintln!("skipped: lldb not found");
+        toolchain::unavailable(
+            "`lldb` is not installed",
+            "install it (Debian: `apt install lldb`)",
+        );
         return;
     }
 
     let (_dir, exe) = build(dir, "prog", &["-backend", backend], None, false);
     // Without permission to debug, lldb can wait forever: run the program under it once, plainly,
-    // and skip only when that fails or hangs. A hang after this is a failure.
+    // and skip only when that fails or hangs, where debuggers are not required. A hang after this is a failure.
     let mut plain = toolchain::command("lldb");
     let launched = test_support::process::output_within(
         plain
@@ -855,15 +799,19 @@ fn lldb_session(dir: &str, backend: &str) {
 
     match launched {
         None => {
-            eprintln!(
-                "skipped: lldb could not run a program in {LLDB_LIMIT:?} (no debugger access?)"
+            toolchain::debugger_unavailable(
+                &format!("lldb could not run a program in {LLDB_LIMIT:?}"),
+                "give it debugger access (Linux: `sysctl kernel.yama.ptrace_scope=0`)",
             );
             return;
         }
         Some(out)
             if String::from_utf8_lossy(&out.stdout).contains("error: process launch failed") =>
         {
-            eprintln!("skipped: lldb cannot launch processes here");
+            toolchain::debugger_unavailable(
+                "lldb cannot launch processes here",
+                "give it debugger access (Linux: `sysctl kernel.yama.ptrace_scope=0`)",
+            );
             return;
         }
         Some(_) => {}
@@ -886,7 +834,7 @@ fn lldb_session(dir: &str, backend: &str) {
     let text = String::from_utf8_lossy(&out.stdout).into_owned();
 
     if text.contains("error: process launch failed") {
-        eprintln!("skipped: lldb cannot launch processes here:\n{text}");
+        toolchain::skip(&format!("lldb cannot launch processes here:\n{text}"));
         return;
     }
 
@@ -934,74 +882,168 @@ fn lldb_session(dir: &str, backend: &str) {
     }
 }
 
-/// `-backend tpde` writes line tables and procedures (no variables yet;
-/// docs/maintainers/native/tpde-backend.md).
+/// cdb on a build of each backend: breakpoints by `file:line` in both files, a step over a line,
+/// backtraces with Jai names and locations, and variables, all read from the PDB.
 #[test]
-#[cfg(all(feature = "tpde", target_os = "linux", target_arch = "x86_64"))]
-fn tpde_dwarf_describes_procedures_and_lines() {
-    check_tpde_dwarf("tpde");
+#[cfg(windows)]
+fn cdb_breaks_by_line_steps_backtraces_and_reads_variables() {
+    let Some(cdb) = toolchain::debugger("cdb") else {
+        return;
+    };
+    let mut backends = vec!["llvm"];
+
+    backends.push("direct");
+
+    for backend in backends {
+        let (dir, exe) = build(
+            &format!("debug-info-cdb-{backend}"),
+            "prog.exe",
+            &["-backend", backend],
+            None,
+            false,
+        );
+        let commands = [
+            // Source mode: `p` steps a line. `-lines` below loads the lines.
+            "l+t",
+            "l+s",
+            "bp `shapes.jai:18`",
+            "bp `main.jai:27`",
+            "g",
+            ".echo == first",
+            "kn 3",
+            "dv /t",
+            "dx v",
+            "dx k",
+            "p",
+            ".echo == stepped",
+            "kn 1",
+            "dx r",
+            "bc 0",
+            "g",
+            ".echo == second",
+            "kn 2",
+            "dv /t",
+            "dx a",
+            "dx b",
+            "dx flag",
+            "dx name",
+            "dx v",
+            "dx c",
+            "dx inner",
+            "dx s",
+            "dx f",
+            "dx counter",
+            "dx *p",
+            "q",
+        ];
+        let mut session = Command::new(&cdb);
+
+        session
+            .arg("-lines")
+            .arg("-c")
+            .arg(commands.join("; "))
+            .arg(&exe)
+            .current_dir(&*dir);
+
+        let Some(out) = test_support::process::output_within(&mut session, CDB_LIMIT) else {
+            panic!("cdb did not finish the {backend} session in {CDB_LIMIT:?}");
+        };
+
+        check_cdb(backend, &String::from_utf8_lossy(&out.stdout));
+    }
 }
 
-/// gdb on a `-backend tpde` build.
-#[test]
-#[cfg(all(feature = "tpde", target_os = "linux", target_arch = "x86_64"))]
-fn tpde_gdb_breaks_by_line_steps_and_backtraces() {
-    check_gdb("tpde");
+/// What the session above must show for every backend: cdb echoes `== first`, `== stepped` and
+/// `== second` between its stops.
+#[cfg(windows)]
+fn check_cdb(backend: &str, output: &str) {
+    // cdb pads names into columns: one space is enough to compare.
+    let text = output
+        .lines()
+        .map(|line| line.split_whitespace().collect::<Vec<_>>().join(" "))
+        .collect::<Vec<_>>()
+        .join("\n");
+    let section = |from: &str, to: &str| {
+        text.split_once(&format!("\n{from}\n"))
+            .and_then(|(_, rest)| rest.split_once(to))
+            .map_or_else(
+                || panic!("no {from:?} stop in the {backend} session:\n{output}"),
+                |(section, _)| section.to_owned(),
+            )
+    };
+    let stops = [
+        (
+            section("== first", "\n== stepped\n"),
+            &[
+                "prog!scale+",
+                "shapes.jai @ 18]",
+                "main.jai @ 22]",
+                "x : 1.000000 [Type: float]",
+                "y : 2.000000 [Type: float]",
+                "k : 2.000000 [Type: float]",
+            ][..],
+        ),
+        (
+            section("== stepped", "\n== second\n"),
+            &[
+                "shapes.jai @ 19]",
+                "x : 2.000000 [Type: float]",
+                "y : 4.000000 [Type: float]",
+            ][..],
+        ),
+        (
+            section("== second", "\nquit:"),
+            &[
+                "prog!main+",
+                "main.jai @ 27]",
+                "a : 42 [Type: __int64]",
+                "b : 3.500000 [Type: double]",
+                "flag : true [Type: bool]",
+                "name : \"hello\" [Type: string]",
+                "c : GREEN (0x1) [Type: Color]",
+                "inner : 43 [Type: __int64]",
+                "s : 60 [Type: __int64]",
+                "f : 4.000000 [Type: float]",
+                "counter : 7 [Type: __int64]",
+                "*p : 42 [Type: __int64]",
+            ][..],
+        ),
+    ];
+
+    for (shown, expected) in stops {
+        for line in expected {
+            assert!(
+                shown.contains(line),
+                "missing {line:?} in the {backend} session:\n{output}"
+            );
+        }
+    }
 }
+
+/// How long cdb gets to run one session.
+#[cfg(windows)]
+const CDB_LIMIT: std::time::Duration = std::time::Duration::from_secs(240);
 
 /// gdb on a `-backend direct` build.
 #[test]
-#[cfg(all(target_os = "linux", target_arch = "x86_64"))]
+#[cfg(target_os = "linux")]
 fn direct_gdb_breaks_by_line_steps_and_backtraces() {
     need_tools(&["gdb"]);
     check_gdb("direct");
 }
 
-/// A TPDE build's DWARF verifies, and names the procedures and both files.
-#[cfg(all(feature = "tpde", target_os = "linux", target_arch = "x86_64"))]
-fn check_tpde_dwarf(backend: &str) {
-    let Some(tool) = dwarfdump() else {
-        eprintln!("skipped: llvm-dwarfdump not found");
-        return;
-    };
-    let (_dir, exe) = build(
-        &format!("debug-info-dwarf-{backend}"),
-        "prog",
-        &["-backend", backend],
-        None,
-        false,
-    );
-
-    if let Err(text) = verify(&tool, &exe) {
-        panic!("llvm-dwarfdump --verify failed:\n{text}");
-    }
-
-    let (_, info) = run_dwarfdump(&tool, &["--debug-info", "--debug-line"], &exe);
-
-    for expected in [
-        "DW_AT_producer\t(\"jaic (TPDE)\")",
-        "DW_AT_name\t(\"main\")",
-        "DW_AT_name\t(\"scale\")",
-        "DW_AT_name\t(\"total_of\")",
-        "DW_AT_low_pc",
-        "DW_AT_high_pc",
-        "main.jai",
-        "shapes.jai",
-    ] {
-        assert!(info.contains(expected), "missing {expected:?} in:\n{info}");
-    }
+/// The same for LLVM's.
+#[test]
+#[cfg(all(feature = "llvm", target_os = "linux"))]
+fn gdb_breaks_by_line_steps_and_backtraces() {
+    check_gdb("llvm");
 }
 
-/// gdb on a TPDE build: breakpoints by `file:line` in both files, `next`, and backtraces with Jai
+/// gdb on a build: breakpoints by `file:line` in both files, `next`, and backtraces with Jai
 /// names and lines.
-#[cfg(all(target_os = "linux", target_arch = "x86_64"))]
+#[cfg(target_os = "linux")]
 fn check_gdb(backend: &str) {
-    // TPDE describes no variables; `direct` shows the parameter.
-    let procedure = if backend == "direct" {
-        "total_of (xs=...) at shapes.jai:25"
-    } else {
-        "total_of () at shapes.jai:25"
-    };
+    let procedure = "total_of (xs=...) at shapes.jai:25";
 
     let gdb = || {
         let mut command = Command::new("gdb");
@@ -1015,7 +1057,10 @@ fn check_gdb(backend: &str) {
         .output()
         .is_ok_and(|o| o.status.success())
     {
-        eprintln!("skipped: gdb not found");
+        toolchain::unavailable(
+            "`gdb` is not installed",
+            "install it (Debian: `apt install gdb`)",
+        );
         return;
     }
 
@@ -1047,7 +1092,7 @@ fn check_gdb(backend: &str) {
                 "-ex",
                 "continue",
             ])
-            .args(["-ex", "bt", "-ex", "next"])
+            .args(["-ex", "bt", "-ex", "next", "-ex", "print counter"])
             .arg(&exe),
         LLDB_LIMIT,
     ) else {
@@ -1056,11 +1101,24 @@ fn check_gdb(backend: &str) {
     let mut text = String::from_utf8_lossy(&out.stdout).into_owned();
 
     text.push_str(&String::from_utf8_lossy(&out.stderr));
+    // Some descriptions name a file by its whole path.
+    let fixtures = fixture().parent().unwrap().canonicalize().unwrap();
+    let text = text.replace(&format!("{}/", fixtures.display()), "");
 
     if text.contains("ptrace: Operation not permitted") || text.contains("Couldn't get registers") {
-        eprintln!("skipped: gdb cannot trace processes here:\n{text}");
+        toolchain::skip(&format!("gdb cannot trace processes here:\n{text}"));
         return;
     }
+
+    // gdb reads the debug information without complaint, and places no code of the compiler's own
+    // entry shim, which has no file, in one of the program's.
+    assert!(!text.contains("warning:"), "{text}");
+    assert!(
+        !text
+            .lines()
+            .any(|line| line.contains("in __entry_point") && line.contains(" at ")),
+        "{text}"
+    );
 
     // gdb does not echo its commands: the second breakpoint's line divides the session.
     let (first, second) = text.split_once("Breakpoint 2 at").unwrap_or((&text, ""));
@@ -1074,7 +1132,13 @@ fn check_gdb(backend: &str) {
         assert!(first.contains(expected), "missing {expected:?} in:\n{text}");
     }
 
-    for expected in ["main () at", "main.jai:27", "29\t    counter += 1;"] {
+    // A global is known by the name the program gives it.
+    for expected in [
+        "main () at",
+        "main.jai:27",
+        "29\t    counter += 1;",
+        "$1 = ",
+    ] {
         assert!(
             second.contains(expected),
             "missing {expected:?} in:\n{text}"
@@ -1085,28 +1149,26 @@ fn check_gdb(backend: &str) {
 /// A breakpoint inside a `#expand` body shows the locals of the procedure that called the macro
 /// and the locals the body declares.
 #[test]
+#[cfg(not(windows))]
 fn lldb_shows_caller_locals_inside_a_macro_expansion() {
     macro_locals_session("debug-info-macro-llvm", "llvm");
 }
 
-/// The same for the Cranelift code generator's DWARF.
-#[test]
-#[cfg(feature = "llvm")]
-fn cranelift_lldb_shows_caller_locals_inside_a_macro_expansion() {
-    macro_locals_session("debug-info-macro-cranelift", "cranelift");
-}
-
 /// The same for the `direct` code generator's DWARF.
 #[test]
-#[cfg(all(target_os = "linux", target_arch = "x86_64"))]
+#[cfg(not(windows))]
 fn direct_lldb_shows_caller_locals_inside_a_macro_expansion() {
     need_tools(&["lldb"]);
     macro_locals_session("debug-info-macro-direct", "direct");
 }
 
+#[cfg(not(windows))]
 fn macro_locals_session(dir: &str, backend: &str) {
     if !lldb_available() {
-        eprintln!("skipped: lldb not found");
+        toolchain::unavailable(
+            "`lldb` is not installed",
+            "install it (Debian: `apt install lldb`)",
+        );
         return;
     }
 
@@ -1139,7 +1201,7 @@ fn macro_locals_session(dir: &str, backend: &str) {
     let text = String::from_utf8_lossy(&out.stdout).into_owned();
 
     if text.contains("error: process launch failed") {
-        eprintln!("skipped: lldb cannot launch processes here:\n{text}");
+        toolchain::skip(&format!("lldb cannot launch processes here:\n{text}"));
         return;
     }
 

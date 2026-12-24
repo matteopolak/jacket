@@ -214,6 +214,9 @@ mod page {
             pub(super) safe fn output(data: usize, len: usize, to_stderr: i32);
 
             pub(super) safe fn now_ms() -> f64;
+
+            /// Milliseconds since 1970, as the page's clock has it.
+            pub(super) safe fn wall_ms() -> f64;
         }
     }
 
@@ -261,6 +264,10 @@ mod page {
     pub(super) fn now_ms() -> f64 {
         imports::now_ms()
     }
+
+    pub(super) fn wall_clock() -> Option<fn() -> u64> {
+        Some(|| (imports::wall_ms() * 1_000_000.0) as u64)
+    }
 }
 
 #[cfg(not(target_arch = "wasm32"))]
@@ -280,9 +287,19 @@ mod page {
     pub(super) fn now_ms() -> f64 {
         0.0
     }
+
+    /// No page: the sandbox's virtual clock, the same in every run.
+    pub(super) fn wall_clock() -> Option<fn() -> u64> {
+        None
+    }
 }
 
 use page::{host_call, now_ms, send_output};
+
+/// The page's wall clock, which the program's calendar readings come from.
+pub(crate) fn wall_clock() -> Option<fn() -> u64> {
+    page::wall_clock()
+}
 
 thread_local! {
     /// Blocks the page asked for (`jai_host_alloc`), by address. 16-byte units keep them aligned

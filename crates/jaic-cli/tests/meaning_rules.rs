@@ -2,6 +2,8 @@
 //! fixture run through `jaic -check` reports the findings its snapshot lists.
 use std::path::{Path, PathBuf};
 
+use test_support::TempDir;
+
 fn repo() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
 }
@@ -253,4 +255,120 @@ fn a_file_named_in_a_dead_branch_is_a_variant() {
     );
 
     assert!(places(&text, "unused_parameter").is_empty(), "{text}");
+}
+
+/// The lints read the tokens and comments the compile made: asking for them lexes nothing more,
+/// whether the files were lexed on the parse workers or by the compile itself. The loaded file
+/// has a `#load` of its own and every rule that reads tokens has something to say.
+#[test]
+fn lints_do_not_lex_a_file_again() {
+    let dir = TempDir::new("lints-lex-once");
+    let main = dir.join("main.jai");
+
+    std::fs::write(
+        &main,
+        "#import \"Math\";\n#load \"part.jai\";\n\nmain :: () {\n    part(1);\n}\n",
+    )
+    .unwrap();
+    std::fs::write(
+        dir.join("part.jai"),
+        "#load \"leaf.jai\";\n\n// jailint: allow(unused_result)\npart :: (spare: int) {\n    unused := 1;\n    leaf();\n}\n",
+    )
+    .unwrap();
+    std::fs::write(dir.join("leaf.jai"), "leaf :: () {\n}\n").unwrap();
+
+    let lexed = |args: &[&str]| {
+        let text = run(&main, &[args, &["-timings_raw"]].concat());
+        let count: u64 = text
+            .lines()
+            .find_map(|l| l.strip_prefix("jaic-stat: lexed-bytes "))
+            .unwrap_or_else(|| panic!("no lexed-bytes line:\n{text}"))
+            .parse()
+            .unwrap();
+
+        (count, text)
+    };
+
+    for parse in [&[][..], &["-serial_parse"]] {
+        let (without, _) = lexed(&[parse, &["-A", "warnings"]].concat());
+        let (with, text) = lexed(parse);
+
+        for rule in ["unused_import", "unused_variable", "unused_parameter"] {
+            assert!(
+                !places(&text, rule).is_empty(),
+                "no {rule} finding:\n{text}"
+            );
+        }
+
+        assert_eq!(with, without, "{parse:?}:\n{text}");
+    }
+}
+
+/// Saying how to remove an unused variable walks the file no further than finding the parameter
+/// next to it: with no `#run`, `#code` or `#insert` there is no operand to look for, and a
+/// statement after a `{` or a `;` is no unbraced body.
+#[test]
+fn an_unused_variable_costs_no_walk_of_its_file() {
+    let dir = TempDir::new("lints-walk-once");
+    let main = dir.join("main.jai");
+
+    std::fs::write(
+        &main,
+        "f :: (spare: int) {\n    unused := 1;\n    other := 2;\n}\n\nmain :: () {\n    f(1);\n}\n",
+    )
+    .unwrap();
+
+    let visited = |args: &[&str]| {
+        let text = run(&main, &[args, &["-timings_raw"]].concat());
+
+        text.lines()
+            .find_map(|l| l.strip_prefix("jaic-stat: tree-nodes-visited "))
+            .unwrap_or_else(|| panic!("no tree-nodes-visited line:\n{text}"))
+            .parse::<u64>()
+            .unwrap()
+    };
+
+    assert_eq!(visited(&[]), visited(&["-A", "unused_variable"]));
+}
+
+#[test]
+fn a_warning_in_a_file_with_no_suppression_reads_it_no_second_time() {
+    let dir = TempDir::new("jaic-meaning-no-suppression");
+    let file = dir.join("main.jai");
+    // With the default lints off the compile keeps no tokens, so a table needs a second read.
+    let off: Vec<String> = [
+        "unused_variable",
+        "unused_parameter",
+        "unused_private_declaration",
+        "unused_import",
+        "unused_note",
+        "unreachable_declaration",
+        "unused_result",
+        "unknown_allow",
+        "unused_suppression",
+    ]
+    .iter()
+    .flat_map(|rule| ["-A".to_string(), (*rule).to_string()])
+    .collect();
+    let mut args = vec!["-check", "-timings_raw"];
+
+    args.extend(off.iter().map(String::as_str));
+
+    let lexed = |text: &str| {
+        std::fs::write(&file, text).unwrap();
+
+        let out = run(&file, &args);
+
+        out.lines()
+            .find_map(|line| line.strip_prefix("jaic-stat: lexed-bytes "))
+            .unwrap_or_else(|| panic!("no count in {out}"))
+            .parse::<usize>()
+            .unwrap()
+    };
+    // The same length, with and without a warning.
+    let program =
+        "f :: (a: s32) -> s64 { return cast(s64) a << 3; }\nmain :: () { f(1); }\n".to_string();
+    let quiet = program.replace("<<", "+ ");
+
+    assert_eq!(lexed(&program), lexed(&quiet));
 }

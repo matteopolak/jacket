@@ -16,6 +16,7 @@ export const CANVAS_FOCUS = 3;
 export const CANVAS_WHEEL = 4;
 export const CANVAS_QUIT = 5;
 export const CANVAS_POINTER = 6;
+export const CANVAS_RESIZE = 7;
 
 // One notch of a wheel, as Input counts it (`WHEEL_DELTA`).
 const WHEEL_DELTA = 120;
@@ -31,6 +32,8 @@ const NAMED_KEYS = {
 
 // DOM `MouseEvent.button` to `Key_Code`: left, middle, right, back, forward.
 const MOUSE_BUTTONS = [168, 169, 170, 173, 174];
+// The bit of `MouseEvent.buttons` for each of those `button` numbers.
+const BUTTON_BITS = [1, 4, 2, 8, 16];
 
 // The `Key_Code` of a keyboard event, or 0 for a key Input has no code for.
 export function keyCode(event) {
@@ -60,10 +63,28 @@ function canvasPoint(canvas, event) {
   return { x: Math.round((event.clientX - rect.left) * sx), y: Math.round((event.clientY - rect.top) * sy) };
 }
 
-// A wheel event in `WHEEL_DELTA` units, positive away from the user (DOM deltaY is positive towards).
-export function wheelUnits(event) {
+// A wheel event's turn along one axis in `WHEEL_DELTA` units: `deltaY` counts positive away from the user
+// and `deltaX` positive to the right (DOM deltaY is positive towards the user).
+export function wheelUnits(event, axis = "deltaY") {
   const scale = event.deltaMode === 1 ? WHEEL_DELTA / 3 : event.deltaMode === 2 ? WHEEL_DELTA * 10 : WHEEL_DELTA / 100;
-  return Math.round(-event.deltaY * scale);
+  const turn = (event[axis] ?? 0) * (axis === "deltaY" ? -scale : scale);
+  return Math.round(turn) || 0;
+}
+
+// Makes the canvas's pixels match its size on screen (CSS size times the display's pixel ratio) and,
+// when that changed them, calls send({ type: CANVAS_RESIZE, x: width, y: height }). Run it from a
+// ResizeObserver on the canvas, with `event => host.input(event)` as `send`; the host then reports
+// the new size to the program (`jai_canvas_size`) and Input records it for `get_window_resizes`.
+//
+//   new ResizeObserver(() => fitCanvas(canvas, event => host.input(event))).observe(canvas);
+export function fitCanvas(canvas, send) {
+  const scale = globalThis.devicePixelRatio || 1;
+  const width = Math.max(1, Math.round(canvas.clientWidth * scale));
+  const height = Math.max(1, Math.round(canvas.clientHeight * scale));
+  if (width === canvas.width && height === canvas.height) return;
+  canvas.width = width;
+  canvas.height = height;
+  send?.({ type: CANVAS_RESIZE, x: width, y: height });
 }
 
 export function attachCanvasInput(canvas, send) {
@@ -78,7 +99,9 @@ export function attachCanvasInput(canvas, send) {
   const key = pressed => event => {
     const code = keyCode(event);
     if (code) send({ type: CANVAS_KEY, key: code, pressed, modifiers: modifiers(event), repeat: event.repeat });
-    if (pressed && event.key?.length === 1 && !event.ctrlKey && !event.metaKey) {
+    // AltGr types characters, though Windows reports it as Ctrl and Alt.
+    const shortcut = (event.ctrlKey || event.metaKey) && !event.getModifierState?.("AltGraph");
+    if (pressed && event.key?.length === 1 && !shortcut) {
       send({ type: CANVAS_TEXT, utf32: event.key.codePointAt(0), modifiers: modifiers(event) });
     }
     // Keep the page from scrolling or tabbing away while the program has the keyboard.
@@ -87,19 +110,33 @@ export function attachCanvasInput(canvas, send) {
   on(canvas, "keydown", key(true));
   on(canvas, "keyup", key(false));
 
-  const button = pressed => event => {
-    const code = MOUSE_BUTTONS[event.button];
-    if (pressed) canvas.focus();
-    send({ type: CANVAS_POINTER, ...canvasPoint(canvas, event) });
-    if (code) send({ type: CANVAS_KEY, key: code, pressed, modifiers: modifiers(event), ...canvasPoint(canvas, event) });
+  // The `button` numbers that are down, so a cancelled pointer can let them go.
+  const held = new Set();
+  const button = (number, pressed, event) => {
+    const code = MOUSE_BUTTONS[number];
+    if (!code) return;
+    if (pressed) held.add(number);
+    else held.delete(number);
+    send({ type: CANVAS_KEY, key: code, pressed, modifiers: modifiers(event), ...canvasPoint(canvas, event) });
   };
-  on(canvas, "pointerdown", event => { canvas.setPointerCapture?.(event.pointerId); button(true)(event); });
-  on(canvas, "pointerup", button(false));
-  on(canvas, "pointermove", event => send({ type: CANVAS_POINTER, ...canvasPoint(canvas, event) }));
+  const pointer = event => send({ type: CANVAS_POINTER, ...canvasPoint(canvas, event) });
+  on(canvas, "pointerdown", event => {
+    canvas.setPointerCapture?.(event.pointerId);
+    canvas.focus();
+    pointer(event);
+    button(event.button, true, event);
+  });
+  on(canvas, "pointerup", event => { pointer(event); button(event.button, false, event); });
+  on(canvas, "pointermove", event => {
+    pointer(event);
+    // While one button is down, another's press and release arrive as moves that name it.
+    if (event.button >= 0) button(event.button, (event.buttons & BUTTON_BITS[event.button]) !== 0, event);
+  });
+  on(canvas, "pointercancel", event => { for (const number of [...held]) button(number, false, event); });
   on(canvas, "contextmenu", event => event.preventDefault());
   on(canvas, "wheel", event => {
     event.preventDefault();
-    send({ type: CANVAS_WHEEL, y: wheelUnits(event), modifiers: modifiers(event) });
+    send({ type: CANVAS_WHEEL, x: wheelUnits(event, "deltaX"), y: wheelUnits(event), modifiers: modifiers(event) });
   }, { passive: false });
   on(canvas, "focus", () => send({ type: CANVAS_FOCUS, pressed: true }));
   on(canvas, "blur", () => send({ type: CANVAS_FOCUS, pressed: false }));

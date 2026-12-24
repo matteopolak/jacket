@@ -42,7 +42,11 @@ pub(super) fn parse(args: &[OsString]) -> Result<Request, CliError> {
     // source file, like a built program's executable path.
     if let Some(rest) = cli.after_dashes.take() {
         if !cli.interp {
-            return Err(program_args_error(file.as_deref().unwrap_or("file.jai")));
+            return Err(program_args_error(
+                &file
+                    .as_deref()
+                    .map_or_else(|| "file.jai".into(), |file| shown(Path::new(file))),
+            ));
         }
 
         cli.program_args.push(file.clone().unwrap_or_default());
@@ -55,15 +59,15 @@ pub(super) fn parse(args: &[OsString]) -> Result<Request, CliError> {
     };
 
     if cli.doc_comments {
-        return Ok(Request::DocComments(file, cli.shared.imports));
+        return Ok(Request::DocComments(file, Box::new(cli.shared)));
     }
 
     if cli.doc_gaps {
-        return Ok(Request::DocGaps(file, cli.shared.imports));
+        return Ok(Request::DocGaps(file, Box::new(cli.shared)));
     }
 
     if cli.doc_model {
-        return Ok(Request::DocModel(file, cli.shared.imports));
+        return Ok(Request::DocModel(file, Box::new(cli.shared)));
     }
 
     if cli.procedures {

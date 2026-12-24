@@ -70,13 +70,8 @@ fn fixture() -> Fixture {
 }
 
 /// The backends each debugger test builds with: all write DWARF, and `CodeView` on Windows.
-/// Cranelift only where it compiles for the host (not Windows on arm64).
 fn backends() -> Vec<&'static str> {
     let mut backends = vec!["llvm"];
-
-    if jaic_cranelift::supports(jaic::target::Target::host()) {
-        backends.push("cranelift");
-    }
 
     // `direct` compiles x86-64 and arm64 for Linux, macOS and Windows; the debugger tests of this
     // file run on a host that can run what it builds.
@@ -219,6 +214,40 @@ fn run(command: &mut Command, debugger: &str) -> Option<String> {
     Some(text)
 }
 
+/// `text` without the note lldb adds on macOS when its own look at the system's Objective-C classes
+/// runs out of time, which says nothing about the program or the formatters.
+#[cfg(not(windows))]
+fn without_objective_c_note(text: &str) -> String {
+    const NOTE: &str = "\nwarning: could not execute support code to read Objective-C class data \
+                        in the process. This may reduce the quality of type information \
+                        available.\n";
+
+    match text.split_once(NOTE) {
+        Some((before, after)) => format!("{before}\n{}", after.trim_start_matches('\n')),
+        None => text.to_string(),
+    }
+}
+
+#[test]
+#[cfg(not(windows))]
+fn the_objective_c_note_is_left_out_and_other_warnings_stay() {
+    let note = "warning: could not execute support code to read Objective-C class data in the \
+                process. This may reduce the quality of type information available.";
+
+    assert_eq!(
+        without_objective_c_note(&format!("shown\n{note}\n\n")),
+        "shown\n"
+    );
+    assert_eq!(
+        without_objective_c_note(&format!("shown\n{note}\n\nerror: x\n")),
+        "shown\nerror: x\n"
+    );
+    assert_eq!(
+        without_objective_c_note("shown\nwarning: no debug information\n"),
+        "shown\nwarning: no debug information\n"
+    );
+}
+
 #[test]
 #[cfg(not(windows))]
 fn lldb_formatters() {
@@ -267,7 +296,10 @@ fn lldb_formatters() {
             return;
         }
 
-        let shown = normalize(from_line(&text, "(lldb) frame variable"));
+        let shown = normalize(&without_objective_c_note(from_line(
+            &text,
+            "(lldb) frame variable",
+        )));
 
         for local in &fixture.locals {
             assert!(
@@ -354,6 +386,67 @@ fn gdb_pretty_printers() {
 
         check_golden("gdb.txt", backend, &normalize(&shown));
     }
+}
+
+/// lldb takes a one-byte integer for a character, so without a format a pixel reads `'\x87'`.
+#[test]
+#[cfg(not(windows))]
+fn lldb_shows_one_byte_integers_as_numbers() {
+    let Some(lldb) = toolchain::debugger("lldb") else {
+        return;
+    };
+    let dir = TempDir::new("visualizers-lldb-bytes");
+    let source = "#import \"Basic\";\n\
+                  main :: () {\n\
+                  u: u8 = 135;\n\
+                  s: s8 = -5;\n\
+                  print(\"% %\\n\", u, s); // stop\n\
+                  }\n";
+
+    std::fs::write(dir.join("bytes.jai"), source).unwrap();
+    let out = test_support::jaic!()
+        .args(["bytes.jai", "-exe", "prog", "-O0"])
+        .env("JAIC_STDLIB", repo().join("stdlib"))
+        .current_dir(dir.path())
+        .output()
+        .unwrap();
+
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let mut command = Command::new(&lldb);
+
+    command
+        .current_dir(dir.path())
+        .args(["--batch", "--no-lldbinit", "-o"])
+        .arg(format!(
+            "command script import {}",
+            script("jai_lldb.py").display()
+        ))
+        .args([
+            "-o",
+            "breakpoint set --file bytes.jai --line 5",
+            "-o",
+            "run",
+        ])
+        .args(["-o", "frame variable u s", "prog"]);
+
+    let Some(text) = run(&mut command, "lldb") else {
+        return;
+    };
+
+    if !text.contains("stop reason") {
+        unusable(
+            "lldb",
+            &format!("it did not stop at the breakpoint:\n{text}"),
+        );
+        return;
+    }
+
+    assert!(text.contains("u = 135\n"), "{text}");
+    assert!(text.contains("s = -5\n"), "{text}");
 }
 
 #[test]

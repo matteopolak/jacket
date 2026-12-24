@@ -69,6 +69,48 @@ fn main_thread_probe(link: &[&str], expected: i32) {
     );
 }
 
+/// `-interp` runs a program from its main file's folder, so `PWD` says where jaic was started,
+/// from a shell that sets it or not (`cmd` and PowerShell do not).
+#[test]
+fn an_interpreted_program_learns_where_jaic_was_started() {
+    let program = TempDir::new("cli-pwd-program");
+    let started = TempDir::new("cli-pwd-started");
+    let source = program.join("pwd.jai");
+
+    std::fs::write(
+        &source,
+        "#import \"Basic\";\n\
+         #import \"Extensions/System\";\n\
+         main :: () { print(\"%\\n\", environment_variable(\"PWD\")); }\n",
+    )
+    .unwrap();
+
+    for stale in [None, Some("/somewhere/else")] {
+        let mut command = test_support::jaic!();
+
+        command.arg("-interp").arg(&source).current_dir(&*started);
+
+        match stale {
+            Some(value) => command.env("PWD", value),
+            None => command.env_remove("PWD"),
+        };
+
+        let output = command.output().unwrap();
+        let printed = String::from_utf8_lossy(&output.stdout).trim().to_string();
+
+        assert!(
+            output.status.success(),
+            "{}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        assert_eq!(
+            std::fs::canonicalize(&printed).unwrap(),
+            std::fs::canonicalize(&*started).unwrap(),
+            "PWD was {printed:?}"
+        );
+    }
+}
+
 /// `jaic file.jai -interp -- args` hands the arguments to the program; `-` arguments still go to
 /// the metaprogram, up to a `--`.
 #[test]
@@ -319,18 +361,17 @@ fn timings_name_the_slowest_functions() {
         .filter(|l| l.starts_with("jaic-slow-function: "))
         .collect();
 
-    // Only Cranelift times its functions; where it cannot write this build (Windows on arm64,
-    // for one) jaic chooses LLVM, whose build says so on its `backend` line.
-    let chose_cranelift = report
+    // Where `direct` cannot write this build jaic chooses LLVM, which times no functions.
+    let chose_direct = report
         .lines()
-        .any(|l| l.trim_start().starts_with("backend") && l.contains("cranelift"));
+        .any(|l| l.split_whitespace().eq(["backend", "direct"]));
 
-    if !chose_cranelift {
+    if !chose_direct {
         assert!(
             report.contains("(fallback:") && lines.is_empty(),
             "{report}"
         );
-        test_support::toolchain::skip("jaic does not choose Cranelift for this host");
+        test_support::toolchain::skip("jaic does not choose direct for this host");
 
         return;
     }
@@ -518,7 +559,8 @@ fn timings_report_codegen_input() {
         .map(|l| l.split(' ').collect())
         .collect();
 
-    for stage in ["lower", "emit"] {
+    // `direct` lowers straight to machine code: it has no IR to build first.
+    for stage in ["emit", "unit"] {
         assert!(
             stages.iter().any(|s| s[0] == stage),
             "no {stage} stage in {report}"
@@ -1000,6 +1042,11 @@ fn unsupported_compiler_requests_are_errors() {
             "jaic cannot build for `os_target = .PS5`",
         ),
         (
+            "value",
+            "options := get_build_options(w); options.cast_bounds_check = xx 3; set_build_options(options, w);",
+            "`cast_bounds_check` has no value 3",
+        ),
+        (
             "scope",
             "add_build_string(\"x :: 1;\", w, #code { y := 2; });",
             "add_build_string: Code scope must belong to the running workspace",
@@ -1101,6 +1148,20 @@ fn add_and_run_strings_join_the_program() {
 
     assert!(checked.status.success());
     assert_eq!(String::from_utf8_lossy(&checked.stdout), "ran\n");
+
+    // Code without its `;`, as `-run` takes it and the build of a `+Plugin` does, also when
+    // a comment ends it.
+    for code in ["added :: 42", "added :: 42 // the answer"] {
+        let output = jaic(&["-interp", "-add", code, "-run", "print(\"ran\\n\") // why"]);
+
+        assert!(
+            output.status.success(),
+            "{code}: {}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        assert_eq!(String::from_utf8_lossy(&output.stdout), "ran\n42\n");
+    }
+
     // The option needs its code.
     let missing = jaic(&["-add"]);
 
@@ -1272,5 +1333,24 @@ fn new_syntax_nodes_carry_their_kind() {
     assert_eq!(
         stdout, "DIRECTIVE_INSERT BLOCK DECLARATION CAST RETURN UNARY_OPERATOR\n",
         "{stderr}"
+    );
+}
+
+/// `-check_unused_in` reaches declarations of no module, the compiler's own among them.
+#[test]
+fn check_unused_in_names_a_folder_of_sources() {
+    let dir = test_support::TempDir::new("cli-check-unused-in");
+
+    std::fs::write(dir.join("a.jai"), "main :: () {}\n").unwrap();
+    let output = test_support::jaic!()
+        .args(["-check", "-check_unused_in", ".", "a.jai"])
+        .current_dir(&*dir)
+        .output()
+        .unwrap();
+
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
     );
 }

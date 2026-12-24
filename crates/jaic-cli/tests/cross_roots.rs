@@ -1,8 +1,7 @@
-//! Ours: `tools/ci/cross_roots.sh` runs each root of a roots file under the runner and stops at the
-//! first root that fails.
+//! Ours: `tools/ci/cross_roots.sh` runs each root of a roots file under the runner and fails when
+//! one of them does.
 #![cfg(unix)]
 
-use std::os::unix::fs::PermissionsExt;
 use std::path::Path;
 use std::process::Command;
 
@@ -14,15 +13,13 @@ fn run(roots: &str) -> (bool, String) {
     let stub = dir.join("jacket");
     let log = dir.join("calls.txt");
 
-    std::fs::write(
+    test_support::program::write(
         &stub,
         format!(
             "#!/bin/sh\nprintf '%s|' \"$(basename \"$PWD\")\" >> '{log}'\nprintf '[%s]' \"$@\" >> '{log}'\necho >> '{log}'\n[ \"$FAIL_ROOT\" != \"$(basename \"$PWD\")\" ]\n",
             log = log.display()
         ),
-    )
-    .unwrap();
-    std::fs::set_permissions(&stub, std::fs::Permissions::from_mode(0o755)).unwrap();
+    );
     std::fs::write(dir.join("roots.txt"), roots).unwrap();
 
     for root in ["Alpha", "Beta", "Gamma"] {
@@ -59,12 +56,12 @@ fn every_root_runs_under_the_runner() {
 }
 
 #[test]
-fn a_failing_root_stops_the_run() {
+fn a_failing_root_fails_the_run_after_the_others() {
     let (ok, calls) = run("Alpha\nGamma\nBeta\n");
 
     assert!(!ok, "{calls}");
     assert!(
-        calls.contains("Gamma|") && !calls.contains("Beta|"),
+        calls.contains("Gamma|") && calls.contains("Beta|"),
         "{calls}"
     );
 }

@@ -16,7 +16,8 @@ pub fn derive_args(input: TokenStream) -> TokenStream {
         .into()
 }
 
-/// The lines of the `///` comments in `attrs`, each without its leading space.
+/// The lines of the doc comments in `attrs`, each without its leading space; a block comment's
+/// lines without the `*` they start with.
 fn doc_lines(attrs: &[Attribute]) -> Vec<String> {
     let mut lines = Vec::new();
 
@@ -28,14 +29,37 @@ fn doc_lines(attrs: &[Attribute]) -> Vec<String> {
                 ..
             }) = &pair.value
         {
-            let line = text.value();
+            let text = text.value();
 
-            lines.push(
-                line.strip_prefix(' ')
-                    .unwrap_or(&line)
-                    .trim_end()
-                    .to_string(),
-            );
+            if text.contains('\n') {
+                let block: Vec<&str> = text
+                    .split('\n')
+                    .map(|line| {
+                        let line = line.trim();
+
+                        line.strip_prefix('*').map_or(line, str::trim_start)
+                    })
+                    .collect();
+                // The lines the comment's own marks are on hold nothing.
+                let first = block.iter().position(|l| !l.is_empty()).unwrap_or(0);
+                let end = block
+                    .iter()
+                    .rposition(|l| !l.is_empty())
+                    .map_or(0, |i| i + 1);
+
+                lines.extend(
+                    block[first..end.max(first)]
+                        .iter()
+                        .map(|l| (*l).to_string()),
+                );
+            } else {
+                lines.push(
+                    text.strip_prefix(' ')
+                        .unwrap_or(&text)
+                        .trim_end()
+                        .to_string(),
+                );
+            }
         }
     }
 
@@ -106,11 +130,7 @@ fn parse_arg(attr: &Attribute) -> syn::Result<Arg> {
     let mut arg = Arg::default();
 
     attr.parse_nested_meta(|meta| {
-        let key = meta
-            .path
-            .get_ident()
-            .map(ToString::to_string)
-            .unwrap_or_default();
+        let key = meta.path.get_ident().map_or_default(ToString::to_string);
 
         match key.as_str() {
             "positional" => arg.positional = true,
@@ -205,7 +225,7 @@ fn option(
                         self.#ident = Some(new);
                     })
                 } else {
-                    quote!(self.#ident = Some(#set))
+                    quote!(self.#ident = ::core::option::Option::Some(#set))
                 }
             }
             Shape::Vec(_) => quote!(self.#ident.push(#set)),
@@ -222,7 +242,10 @@ fn option(
             quote!(#with(self, name, v)?;)
         } else {
             let (inner, wrap): (&Type, fn(&Tokens, &syn::Ident) -> Tokens) = match &shape {
-                Shape::Option(t) => (t, |p, f| quote!(self.#f = Some(#p);)),
+                Shape::Option(t) => (
+                    t,
+                    |p, f| quote!(self.#f = ::core::option::Option::Some(#p);),
+                ),
                 Shape::Vec(t) => (t, |p, f| quote!(self.#f.push(#p);)),
                 Shape::Plain | Shape::Bool => (&field.ty, |p, f| quote!(self.#f = #p;)),
             };
@@ -257,6 +280,12 @@ fn option(
     let value = match (&arg.value, &kind.to_string()[..]) {
         (Some(v), _) => quote!(#v),
         (None, "Value") => quote!("value"),
+        (None, "Positional") => {
+            let name = ident.to_string();
+            let name = name.trim_start_matches("r#");
+
+            quote!(#name)
+        }
         _ => quote!(""),
     };
     let help = match (&arg.help, is_first) {
@@ -315,6 +344,18 @@ fn check(
 
     if arg.flatten || arg.skip {
         return Ok(());
+    }
+
+    // Only an option that takes a value of its own is read with `parse`.
+    if arg.parse.is_some()
+        && (arg.positional
+            || arg.rest.is_some()
+            || arg.group.is_some()
+            || arg.with.is_some()
+            || arg.set.is_some()
+            || matches!(shape(&field.ty), Shape::Bool))
+    {
+        return wrong("`parse` does nothing on a switch, `with`, positional, rest or group");
     }
 
     if arg.positional {
@@ -405,11 +446,7 @@ fn expand(input: &DeriveInput) -> syn::Result<Tokens> {
 
                 sections.extend(list);
             } else {
-                let key = meta
-                    .path
-                    .get_ident()
-                    .map(ToString::to_string)
-                    .unwrap_or_default();
+                let key = meta.path.get_ident().map_or_default(ToString::to_string);
 
                 return Err(meta.error(format!(
                     "unknown `args` key `{key}` (the keys are name, version, usage and sections)"
@@ -521,7 +558,7 @@ fn expand(input: &DeriveInput) -> syn::Result<Tokens> {
                 id: usize,
                 name: &str,
                 input: ::argdef::Input<'_>,
-            ) -> Result<(), ::argdef::Error> {
+            ) -> ::core::result::Result<(), ::argdef::Error> {
                 match id {
                     #(#arms)*
                     _ => {
@@ -530,7 +567,7 @@ fn expand(input: &DeriveInput) -> syn::Result<Tokens> {
                         let _ = rel;
                     }
                 }
-                Ok(())
+                ::core::result::Result::Ok(())
             }
         }
     ))
@@ -596,6 +633,10 @@ mod tests {
                 "unknown `args` key `colour`",
             ),
             ("struct A { a: bool }", "a field needs"),
+            (
+                "struct A { #[arg(name = \"-a\", parse = number)] a: bool }",
+                "`parse` does nothing",
+            ),
         ];
 
         for (source, expected) in cases {

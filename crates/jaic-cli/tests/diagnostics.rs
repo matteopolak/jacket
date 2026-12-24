@@ -1,9 +1,11 @@
 //! What `jaic` tells the user when something goes wrong: runtime check failures with their
 //! call stack, compile errors with suggestions, and command-line mistakes.
-//! The message style is described in docs/maintainers/compiler/diagnostics.md.
+//! The message style is described in `crates/jaic-syntax/src/diagnostics.rs`.
 use test_support::TempDir;
 #[path = "diagnostics/commands.rs"]
 mod commands;
+#[path = "diagnostics/library_bindings.rs"]
+mod library_bindings;
 #[path = "diagnostics/resolution.rs"]
 mod resolution;
 #[path = "diagnostics/runtime_failures.rs"]
@@ -33,6 +35,7 @@ fn jaic(dir: &Path, command: &[&str], args: &[&str]) -> Output {
         .env_remove("FORCE_COLOR")
         .env_remove("CLICOLOR_FORCE")
         .env_remove("JAIC_DIAGNOSTICS")
+        .env_remove("JACKET_DRIVER")
         .output()
         .unwrap()
 }
@@ -197,8 +200,15 @@ named :: () -> (r: int) { }
 chosen :: () -> int {
     #if true { return 1; } else { }
 }
+through_middle :: (x: int) -> int {
+    if x == { case 1; #through; case; return 2; }
+}
+through_last :: (x: int) -> int {
+    if x == { case 1; return 1; case; #through; }
+}
 main :: () {
     open(1); all_enum(.A); with_default(1); forever(); named(); chosen();
+    through_middle(1); through_last(1);
 }
 ";
     let output = jaic_on(&dir, "t.jai", source, "-check", &[]);
@@ -206,9 +216,10 @@ main :: () {
     assert!(output.status.success(), "{}", stderr(&output));
     let text = stderr(&output);
 
-    // `open` and `forever` (a loop whose body does not always return) warn; the switches, the
-    // chosen `#if` branch and `named` (it returns its results at the end) do not.
-    for at in ["t.jai:2:", "t.jai:11:"] {
+    // `open`, `forever` (a loop whose body does not always return) and `through_last` (its last
+    // case has no next one to go on to) warn; the other switches, the chosen `#if` branch and
+    // `named` (it returns its results at the end) do not.
+    for at in ["t.jai:2:", "t.jai:11:", "t.jai:21:"] {
         assert_in_order(
             &text,
             &[
@@ -218,7 +229,7 @@ main :: () {
         );
     }
 
-    assert_eq!(text.matches("not all control paths").count(), 2, "{text}");
+    assert_eq!(text.matches("not all control paths").count(), 3, "{text}");
 }
 
 #[test]
@@ -373,6 +384,40 @@ fn report_inside_a_string_underlines_the_word() {
     );
 }
 
+/// A report that names no place is an error on the `#run` that started the code, and the call
+/// that made it is a note.
+#[test]
+fn an_unlocated_report_is_an_error_on_the_run() {
+    let dir = TempDir::new("report-on-run");
+    let source = dir.join("run.jai");
+
+    std::fs::write(
+        &source,
+        "#import \"Compiler\";\nbuild :: () {\n    compiler_report(\"something is wrong\");\n}\n#run,stallable build();\nmain :: () {}\n",
+    )
+    .unwrap();
+    let output = test_support::jaic!()
+        .arg("-check")
+        .arg(&source)
+        .output()
+        .unwrap();
+    let stderr = String::from_utf8_lossy(&output.stderr).into_owned();
+    let lines: Vec<&str> = stderr.lines().collect();
+    let at = lines
+        .iter()
+        .position(|l| {
+            l.contains("run.jai:5:1: error[metaprogram-report]: compile-time code reported an error: something is wrong")
+        })
+        .unwrap_or_else(|| panic!("{stderr}"));
+
+    assert_eq!(lines[at + 1].trim(), "#run,stallable build();", "{stderr}");
+    assert!(
+        stderr.contains("run.jai:3:5: note: reported by the metaprogram here"),
+        "{stderr}"
+    );
+    assert!(!stderr.contains("started here"), "{stderr}");
+}
+
 #[test]
 fn a_rejected_construct_in_the_program_file_is_an_error_with_a_fix() {
     let dir = TempDir::new("rejected-construct");
@@ -418,4 +463,68 @@ fn a_rejected_construct_in_an_imported_module_is_an_error_too() {
         "{}",
         stderr(&output)
     );
+}
+
+/// Started by `jacket` (`JACKET_DRIVER`), `jaic` suggests the `jacket` commands a user can type.
+#[test]
+fn started_by_jacket_it_suggests_jacket_commands() {
+    let dir = TempDir::new("driver");
+    let run = |args: &[&str]| {
+        let output = test_support::jaic!()
+            .args(args)
+            .current_dir(&dir)
+            .env("JAIC_DIAGNOSTICS", "plain")
+            .env("JACKET_DRIVER", "jacket")
+            .output()
+            .unwrap();
+
+        stderr(&output)
+    };
+
+    std::fs::write(dir.join("ok.jai"), "main :: () {}\n").unwrap();
+    assert_in_order(
+        &run(&["ok.jai", "--", "a"]),
+        &[
+            "error[cli-usage]: `--` hands arguments to the program, which only `jacket run` runs",
+            "help: use `jacket run -- ...`",
+            "help: arguments for the metaprogram go after a lone `-`, as in `jacket build - release`",
+        ],
+    );
+    assert_in_order(
+        &run(&["ok.jai", "-interp", "extra"]),
+        &["help: arguments for the program go after `--`: `jacket run -- extra`"],
+    );
+    assert_in_order(
+        &run(&[]),
+        &[
+            "help: usage: jacket build [options] [file.jai] [options]",
+            "help: `jacket build -help` lists the options",
+        ],
+    );
+}
+
+/// A file named by its absolute path is shown relative to the working directory in help lines.
+#[test]
+fn help_lines_show_files_relative_to_the_working_directory() {
+    let dir = TempDir::new("relative-help");
+    let file = dir.join("ok.jai");
+
+    std::fs::write(&file, "x :: 1;\n").unwrap();
+    let path = file.to_str().unwrap();
+
+    for (args, expected) in [
+        (vec![path, "-exe", "out"], "or use `jaic ok.jai -check`"),
+        (
+            vec![path, "--", "a"],
+            "help: use `jaic ok.jai -interp -- ...`",
+        ),
+        (
+            vec![path, "-interp", "extra"],
+            "`jaic ok.jai -interp -- extra`",
+        ),
+    ] {
+        let text = stderr(&jaic(&dir, &args, &[]));
+
+        assert!(text.contains(expected), "{args:?}: {text}");
+    }
 }

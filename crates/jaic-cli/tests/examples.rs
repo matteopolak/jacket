@@ -19,6 +19,11 @@ const PROGRAMS: &[(&str, &[&str], &str)] = &[
         &["android"],
         "an Android app: it builds with `jacket build --target android`",
     ),
+    (
+        "ios-hello/main.jai",
+        &["ios"],
+        "an iOS app: it builds with `jacket build --target ios-simulator`",
+    ),
     ("arrays-and-strings/main.jai", ALL, ""),
     ("basics/main.jai", ALL, ""),
     ("compile-time-record/main.jai", ALL, ""),
@@ -48,8 +53,12 @@ const PROGRAMS: &[(&str, &[&str], &str)] = &[
     ("ui-gallery/main.jai", NATIVE, NO_WINDOW),
     ("kvdb/main.jai", NATIVE, NO_FIBERS),
     ("chat/main.jai", NATIVE, NO_FIBERS),
+    ("inventory/main.jai", NATIVE, NO_FIBERS),
+    ("mirror/main.jai", NATIVE, NO_FIBERS),
     ("sitegen/main.jai", NATIVE, NO_FILES),
     ("seek/main.jai", NATIVE, NO_FILES),
+    ("chess/main.jai", NATIVE, NO_FILES),
+    ("gltf-render/main.jai", NATIVE, NO_FILES),
     ("imageview/main.jai", NATIVE, NO_WINDOW),
     ("chip8/main.jai", NATIVE, NO_WINDOW),
     ("chip8/tools/asm/main.jai", NATIVE, NO_FILES),
@@ -190,6 +199,10 @@ fn built_with_scripts(file: &Path) -> bool {
     })
 }
 
+fn is_test(file: &Path) -> bool {
+    relative(file).split('/').any(|part| part == "tests")
+}
+
 fn relative(path: &Path) -> String {
     let root = examples_dir().canonicalize().unwrap();
     jacket_config::slashed(path.strip_prefix(&root).unwrap())
@@ -200,7 +213,12 @@ fn every_example_is_a_listed_program_or_loaded_by_one() {
     let mut files = Vec::new();
 
     jai_files(&examples_dir().canonicalize().unwrap(), &mut files);
-    let loaded: Vec<PathBuf> = files.iter().flat_map(|f| loads(f)).collect();
+    // A test may `#load` a program to call its procedures; that program is still one of its own.
+    let loaded: Vec<PathBuf> = files
+        .iter()
+        .filter(|file| !is_test(file))
+        .flat_map(|file| loads(file))
+        .collect();
 
     let mut orphans = Vec::new();
 
@@ -211,7 +229,7 @@ fn every_example_is_a_listed_program_or_loaded_by_one() {
         // A local module is `#import`-ed by the programs next to it, and checked through them.
         let module = file.file_name().is_some_and(|n| n == "module.jai");
         // The files of a `tests/` folder are built together by `jacket test`, not one by one.
-        let test = name.split('/').any(|part| part == "tests");
+        let test = is_test(file);
         let built = built_with_scripts(file) || built_by_a_build(file);
 
         if !(listed || module || test || built || loaded.contains(file)) {
@@ -251,9 +269,11 @@ fn every_example_is_a_listed_program_or_loaded_by_one() {
     }
 }
 
-#[test]
-fn every_example_program_checks_on_its_oses() {
-    let cases: Vec<(&str, &[&str], &str)> = PROGRAMS
+/// Checks every example program that supports `os` (and the builds with their arguments) with
+/// `jaic -check -os`. One test per OS, so the OSes run side by side and none outlasts a test limit
+/// in a slow (instrumented) build.
+fn every_example_program_checks_on(os: &str) {
+    let cases: Vec<(&str, &[&str])> = PROGRAMS
         .iter()
         .map(|(program, oses, _)| (*program, &[][..], *oses))
         .chain(
@@ -261,44 +281,86 @@ fn every_example_program_checks_on_its_oses() {
                 .iter()
                 .map(|(program, args, oses, _)| (*program, *args, *oses)),
         )
-        .flat_map(|(program, args, oses)| oses.iter().map(move |os| (program, args, *os)))
+        .filter(|(.., oses)| oses.contains(&os))
+        .map(|(program, args, _)| (program, args))
         .collect();
-    let next = std::sync::atomic::AtomicUsize::new(0);
-    let failures = std::sync::Mutex::new(Vec::new());
+    let mut failures = Vec::new();
 
-    std::thread::scope(|scope| {
-        for _ in 0..3 {
-            scope.spawn(|| {
-                loop {
-                    let index = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-                    let Some((program, args, os)) = cases.get(index) else {
-                        break;
-                    };
-                    let output = test_support::jaic!()
-                        .arg(examples_dir().join(program))
-                        .args(["-check", "-quiet", "-os", os])
-                        // What follows `-` is the build's own command line.
-                        .args(if args.is_empty() {
-                            vec![]
-                        } else {
-                            [&["-"][..], args].concat()
-                        })
-                        .output()
-                        .unwrap();
+    for (program, args) in cases {
+        let output = test_support::jaic!()
+            .arg(examples_dir().join(program))
+            .args(["-check", "-quiet", "-os", os])
+            // What follows `-` is the build's own command line.
+            .args(if args.is_empty() {
+                vec![]
+            } else {
+                [&["-"][..], args].concat()
+            })
+            .output()
+            .unwrap();
 
-                    if !output.status.success() {
-                        failures.lock().unwrap().push(format!(
-                            "examples/{program} -os {os}:\n{}",
-                            String::from_utf8_lossy(&output.stderr)
-                        ));
-                    }
-                }
-            });
+        if !output.status.success() {
+            failures.push(format!(
+                "examples/{program} -os {os}:\n{}",
+                String::from_utf8_lossy(&output.stderr)
+            ));
         }
-    });
-    let failures = failures.into_inner().unwrap();
+    }
 
     assert!(failures.is_empty(), "{}", failures.join("\n"));
+}
+
+#[test]
+fn every_example_program_checks_on_linux() {
+    every_example_program_checks_on("linux");
+}
+
+#[test]
+fn every_example_program_checks_on_windows() {
+    every_example_program_checks_on("windows");
+}
+
+#[test]
+fn every_example_program_checks_on_macos() {
+    every_example_program_checks_on("macos");
+}
+
+#[test]
+fn every_example_program_checks_on_wasm() {
+    every_example_program_checks_on("wasm");
+}
+
+#[test]
+fn every_example_program_checks_on_android() {
+    every_example_program_checks_on("android");
+}
+
+#[test]
+fn every_example_program_checks_on_ios() {
+    every_example_program_checks_on("ios");
+}
+
+/// The tests above cover every OS an example is listed for.
+#[test]
+fn every_os_an_example_lists_has_a_test_of_its_own() {
+    let tested = ["linux", "windows", "macos", "wasm", "android", "ios"];
+
+    for (program, oses, _) in PROGRAMS
+        .iter()
+        .map(|(program, oses, reason)| (program, oses, reason))
+        .chain(
+            BUILDS
+                .iter()
+                .map(|(program, _, oses, reason)| (program, oses, reason)),
+        )
+    {
+        for os in *oses {
+            assert!(
+                tested.contains(os),
+                "examples/{program} is checked for {os}, which no test runs"
+            );
+        }
+    }
 }
 
 /// Whether git ignores `path` (false when git is not available).

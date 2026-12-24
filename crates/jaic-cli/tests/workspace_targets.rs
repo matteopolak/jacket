@@ -45,7 +45,7 @@ fn check_object(path: &Path, os: &str, cpu: &str) {
                 }
             );
         }
-        "MACOS" => {
+        "MACOS" | "IOS" => {
             assert_eq!(u32_at(&bytes, 0), 0xfeed_facf, "Mach-O64");
             assert_eq!(
                 u32_at(&bytes, 4),
@@ -84,6 +84,7 @@ fn workspace_options_emit_the_requested_object_format_and_machine() {
         ("ANDROID", "ARM64"),
         ("MACOS", "X64"),
         ("MACOS", "ARM64"),
+        ("IOS", "ARM64"),
         ("WINDOWS", "X64"),
         ("WINDOWS", "ARM64"),
         ("WASM", "CUSTOM"),

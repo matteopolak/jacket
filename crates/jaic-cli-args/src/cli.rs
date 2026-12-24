@@ -3,6 +3,7 @@ use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 
 use argdef::{Args, Shell};
+use jacket_config::driver::Driver;
 use jaic::builtin_keys::BitcodeOptimization;
 use jaic::sema::Options;
 use jaic::target::{Target, TargetCpu, TargetOs};
@@ -65,26 +66,24 @@ impl Flavor {
 pub enum CodegenBackend {
     /// LLVM: every build; the default for optimized ones.
     Llvm,
-    /// Cranelift: unoptimized native builds only, and their default
-    /// (`docs/maintainers/native/cranelift-backend.md`).
-    Cranelift,
-    /// jaic IR compiled by TPDE: unoptimized x86-64 Linux builds (`docs/maintainers/native/tpde-backend.md`).
-    /// A build it cannot write fails.
-    Tpde,
-    /// jaic IR compiled by the `direct` backend, written here (`docs/maintainers/native/direct-backend.md`).
-    /// Only asked for by name; a build it cannot write fails.
+    /// jaic IR compiled by the `direct` backend, written here (`crates/jaic-direct/src/lib.rs`):
+    /// the default for unoptimized builds. Named with `-backend`, a build it cannot write fails.
     Direct,
 }
 
 /// The source text `-run "code"` adds to the program: the code in a `#run` block.
 pub fn run_source(code: &str) -> String {
-    let end = if code.trim_end().ends_with([';', '}']) {
-        ""
-    } else {
-        ";"
-    };
+    format!("#run {{\n{}\n}};\n", ended(code))
+}
 
-    format!("#run {{\n{code}{end}\n}};\n")
+/// `code` given on the command line, with the `;` it may leave out: on a line of its own, so that
+/// a comment ending `code` does not take it.
+fn ended(code: &str) -> String {
+    if code.trim_end().ends_with([';', '}']) {
+        code.to_string()
+    } else {
+        format!("{code}\n;")
+    }
 }
 
 /// One `+Name` plugin with the arguments that follow it.
@@ -150,8 +149,7 @@ impl Plugin {
     pub fn import_parameters(&self) -> String {
         self.parameters
             .as_ref()
-            .map(|parameters| format!("({parameters})"))
-            .unwrap_or_default()
+            .map_or_default(|parameters| format!("({parameters})"))
     }
 }
 
@@ -159,7 +157,7 @@ impl Cli {
     /// The source `-add` and `-run` add to the program: every `-add` string, then every `-run`
     /// as a `#run` block, each in command-line order.
     pub fn added_sources(&self) -> Vec<String> {
-        let code = self.shared.add.iter().cloned();
+        let code = self.shared.add.iter().map(|code| ended(code));
 
         code.chain(self.run.iter().map(|code| run_source(code)))
             .collect()
@@ -217,7 +215,7 @@ pub struct Cli {
     /// run `main` in the interpreter (arguments after `--` go to the program)
     #[arg(name = "-interp", tag = "interp")]
     pub interp: bool,
-    /// like -check, then print every source file the compile read, one per line
+    /// like -check, then print every file the compile read, one per line: the sources and the files compile-time code opened
     #[arg(name = "-deps", tag = "deps")]
     pub deps: bool,
     /// What `-check`, `-interp` and `-deps` resolve to; the caller sets it after parsing, with
@@ -313,15 +311,12 @@ pub struct Cli {
     /// generate code as one module instead of several
     #[arg(name = "-no_split")]
     pub no_split: bool,
-    /// the code generator: cranelift (the default for unoptimized builds), llvm (the default
-    /// for optimized ones), tpde (unoptimized x86-64 Linux builds) or direct (under construction,
-    /// by name only); what cranelift cannot build goes to llvm
-    /// (docs/maintainers/native/cranelift-backend.md, docs/maintainers/native/tpde-backend.md,
-    /// docs/maintainers/native/direct-backend.md)
+    /// the code generator: direct (the default for unoptimized builds) or llvm (the default for
+    /// optimized ones); what the default cannot build goes to llvm (`crates/jaic-direct/src/lib.rs`)
     #[arg(
         name = "-backend",
         value = "name",
-        needs = "a code generator: llvm, cranelift, tpde or direct",
+        needs = "a code generator: llvm or direct",
         parse = read_backend
     )]
     pub backend: Option<CodegenBackend>,
@@ -331,15 +326,15 @@ pub struct Cli {
     #[arg(
         name = "-unoptimized_backend",
         value = "name",
-        needs = "a code generator: llvm, cranelift, tpde or direct",
+        needs = "a code generator: llvm or direct",
         parse = read_backend
     )]
     pub unoptimized_backend: Option<CodegenBackend>,
     /// `-codegen_units`, `-parse_threads`, `-profile` and the `-dev_*` flags (`tuning.rs`).
     #[arg(flatten)]
     pub tuning: tuning::Tuning,
-    /// build a shared library of the `#program_export` procedures instead of an executable (it
-    /// needs no `main`); name it with `-exe`
+    /// build a shared library of what `#program_export` marks instead of an executable (it needs
+    /// no `main`); name it with `-exe`
     #[arg(name = "-shared", section = "Output (building only)")]
     pub shared_library: bool,
     /// leave the crash handler out of the program
@@ -411,8 +406,9 @@ pub struct Cli {
         os
     )]
     pub compiler_rt: Option<PathBuf>,
-    /// an argument for the linker, in `ld.lld`'s spelling; repeat it for each argument.
-    /// It is translated for the linker in use (`--gc-sections` is `/OPT:REF` for `link.exe`)
+    /// an argument for the linker; repeat it for each argument. `--gc-sections`, `--no-gc-sections`,
+    /// `--entry=SYM`, `-z stack-size=N` and `-rpath` are translated for the linker in use (`/OPT:REF`
+    /// for `link.exe`); any other argument reaches it as written
     #[arg(
         name = "-link_arg",
         value = "argument",
@@ -423,10 +419,10 @@ pub struct Cli {
     /// address, undefined and/or fuzzer, comma-separated
     #[arg(name = "-sanitize", value = "list", needs = "address, undefined and/or fuzzer, comma-separated", with = add_sanitizer)]
     pub sanitize: Vec<String>,
-    /// record line and function coverage (docs/maintainers/tools/coverage.md)
+    /// record line and function coverage (`tools/coverage/report.py`)
     #[arg(name = "-coverage")]
     pub coverage: bool,
-    /// after the compile, write the source files it read to the file, as -deps lists them
+    /// after the compile, write the files it read to the file, as -deps lists them
     #[arg(
         name = "-deps_file",
         value = "file",
@@ -446,6 +442,12 @@ pub struct Cli {
     /// type-check unreferenced module code too
     #[arg(name = "-no_dce", section = "Program")]
     pub no_dce: bool,
+    /// type-check unreferenced code of the modules under <dir> too, as of the program's own files
+    #[arg(name = "-check_unused_in", value = "dir")]
+    pub check_unused_in: Option<PathBuf>,
+    /// the file is a module's entry: its `#module_parameters` take their defaults
+    #[arg(name = "-module_entry")]
+    pub module_entry: bool,
     // Check is not run unless asked for, so there is nothing to turn off.
     /// accepted and ignored: jaic does not run the Check plugin unless asked
     #[arg(name = "-no_check")]
@@ -516,8 +518,9 @@ pub struct Cli {
     /// (compiled once with default module parameters), for `jacket doc`
     #[arg(name = "-doc_model", synopsis = "-doc_model <dir>")]
     pub doc_model: bool,
-    /// print every procedure with a body below the folders <dirs> (a path list) as records,
-    /// for `jacket test --coverage`; `-os` and `-cpu` pick the `#if` branches
+    /// print every procedure with a body below the folders <dirs> (a path list) as records, and
+    /// the line ranges of their `@test` and `@bench` procedures, for `jacket test --coverage`;
+    /// `-os` and `-cpu` pick the `#if` branches
     #[arg(name = "-procedures", synopsis = "-procedures <dirs>")]
     pub procedures: bool,
     #[arg(positional)]
@@ -543,8 +546,8 @@ impl Cli {
 
             if self.mode == Mode::Interp {
                 error = error.help(format!(
-                    "arguments for the program go after `--`: `jaic {} -interp -- {word}`",
-                    self.file
+                    "arguments for the program go after `--`: `{}`",
+                    Driver::current().run_with(&jaic::display_path(Path::new(&self.file)), &word)
                 ));
             }
 
@@ -574,6 +577,16 @@ impl Cli {
             return Err(CliError::new(
                 "`-no_runtime_checks` and `-very_debug` contradict each other",
             ));
+        }
+
+        // As `-j 0`: no number asked for.
+        self.tuning.codegen_units = self.tuning.codegen_units.filter(|&n| n != 0);
+
+        if self.tuning.codegen_units.is_some() && self.backend == Some(CodegenBackend::Direct) {
+            return Err(
+                CliError::new("`-codegen_units` does not apply to `-backend direct`")
+                    .help("`direct` divides its own work; leave the option out"),
+            );
         }
 
         if self.quiet && self.verbose {
@@ -631,15 +644,11 @@ impl Cli {
 
         match self.backend {
             Some(CodegenBackend::Llvm) => data.backend = Backend::Llvm,
-            Some(CodegenBackend::Cranelift) => data.backend = Backend::Cranelift,
-            Some(CodegenBackend::Tpde) => data.backend = Backend::Tpde,
             Some(CodegenBackend::Direct) => data.backend = Backend::Direct,
             None => {
                 self.backend = match data.backend {
                     Backend::Auto => None,
                     Backend::Llvm => Some(CodegenBackend::Llvm),
-                    Backend::Cranelift => Some(CodegenBackend::Cranelift),
-                    Backend::Tpde => Some(CodegenBackend::Tpde),
                     Backend::Direct => Some(CodegenBackend::Direct),
                 };
             }
