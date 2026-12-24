@@ -10,6 +10,7 @@
 Sfnt_Source :: struct {
     data: string;
     stream: *Files.Stream;
+    length: int; // of the file behind `stream`
 }
 
 // The face `face_index` of a font, and how many faces the file holds. False when it is no sfnt font,
@@ -106,7 +107,10 @@ describe_file :: (path: string, face_index: int) -> Font_Face, bool {
 
     defer Files.close(*stream);
 
-    source := Sfnt_Source.{ stream = *stream };
+    length, unsized := Files.size(*stream);
+    if Files.failed(unsized) return .{}, false;
+
+    source := Sfnt_Source.{ stream = *stream, length = length };
 
     return describe_sfnt(*source, path, face_index);
 }
@@ -134,12 +138,11 @@ PLATFORM_WINDOWS :: 3;
 
 // `count` bytes at `offset`, in temporary storage for a file; false when the font is shorter.
 read_bytes :: (source: *Sfnt_Source, offset: int, count: int) -> string, bool {
-    if offset < 0 || count < 0 return "", false;
+    // Both come from the font, so they are checked before any memory is taken for them.
+    total := ifx source.stream then source.length else source.data.count;
+    if offset < 0 || count < 0 || offset + count > total return "", false;
 
-    if !source.stream {
-        if offset + count > source.data.count return "", false;
-        return slice_at(source.data, offset, count), true;
-    }
+    if !source.stream return slice_at(source.data, offset, count), true;
 
     bytes := talloc_string(count);
     got, failure := Files.read_at(source.stream, .{ count, bytes.data }, offset);
