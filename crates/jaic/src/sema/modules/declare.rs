@@ -432,16 +432,18 @@ impl Compiler {
                 self.note_program_params(file_scope, import);
 
                 if let Some(name) = import.name {
-                    self.check_redeclared(target, name.name, name.span, None)?;
-                    let id = self.add_entity(
-                        target,
-                        name.name,
-                        name.span,
-                        EntityKind::Import(import.clone()),
-                        exported,
-                    );
+                    if !self.note_repeated_import(target, file_scope, import, name, exported) {
+                        self.check_redeclared(target, name.name, name.span, None)?;
+                        let id = self.add_entity(
+                            target,
+                            name.name,
+                            name.span,
+                            EntityKind::Import(import.clone()),
+                            exported,
+                        );
 
-                    self.entity_mut(id).home = file_scope;
+                        self.entity_mut(id).home = file_scope;
+                    }
 
                     if let Some(filter) = &import.using {
                         // `using Name :: #import "M"` also brings the module's names into scope;

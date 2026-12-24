@@ -45,7 +45,7 @@ A parenthesized list after the module name holds module parameters, and a second
 
 A bare import brings in every name of the module by default, and those names may clash with existing ones. A Jai import may be named `.`, which brings all of the module's names into the current namespace.[20][21]
 
-A named import binds the module to a name, and selected names can then be rebound by hand. Combining `using,only` with `#import` imports only the selected declarations from a module.[22][23] A name listed in `using,only` that the module does not have is an error.
+A named import binds the module to a name, and selected names can then be rebound by hand. Combining `using,only` with `#import` imports only the selected declarations from a module.[22][23] A name listed in `using,only` that the module does not have is an error. Two loaded files of a module may each write a named import under one name when both name the same module with the same parameters; repeating it in one file is an error.
 
 ```jai
 using,only(trim) String :: #import "String";

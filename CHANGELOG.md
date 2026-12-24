@@ -94,6 +94,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 
 #### Language and compiler
 
+- Two `#load`ed files may both import one module under the same name.
 - `using,only` naming something the module does not have is an error.
 - A `for` range end without a type takes the other's: `for cast(u16) 3..5` counts in `u16`.
 - `Module.name` for a name declared under `#scope_module` now warns (`module-private-name`).

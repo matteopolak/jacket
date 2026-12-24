@@ -7,6 +7,7 @@ mod library_help;
 mod loading;
 mod not_found;
 mod parameters;
+mod repeated_imports;
 use std::path::Path;
 
 pub(super) use self::declare::file_scope_for_eval;
@@ -18,6 +19,7 @@ pub use self::filesystem::{
 pub(super) use self::loading::FileLoadState;
 pub(super) use self::parameters::INFERRED_PARAM;
 pub(super) use self::parameters::ParameterContract;
+pub(super) use self::repeated_imports::RepeatedImport;
 use super::scope::{EntityKind, EntityState, ScopeKind};
 use super::{Compiler, EntityId, ModuleId, PathBuf, Result, ScopeId, Span, ast};
 use crate::diagnostics::Code;
