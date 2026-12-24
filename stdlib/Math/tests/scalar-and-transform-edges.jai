@@ -30,6 +30,26 @@ frexp_and_ldexp_pass_special_values_through :: () {
     expect(M.ldexp(cast(float64) 1, 1023) == 8.98846567431158e307);
 } @test
 
+// The wanted values come from exact rational arithmetic rounded once.
+ldexp_rounds_a_subnormal_result_once :: () {
+    check :: (x: float64, power: s32, wanted: float64) {
+        got := M.ldexp(x, power);
+
+        expect(got == wanted, tprint("ldexp(%, %) gave % for %", x, power, formatFloat(got, mode = .SCIENTIFIC, trailing_width = 17), formatFloat(wanted, mode = .SCIENTIFIC, trailing_width = 17)));
+        expect(M.ldexp(-x, power) == -wanted);
+    }
+
+    check(0h3FECE9BD1BF65EFF, -1030, 0h00000E74DE8DFB2F);
+    check(0h3FE56D1E0A6A9501, -1030, 0h00000AB68F05354B);
+    check(0h3FE6205F75C9B901, -1030, 0h00000B102FBAE4DD);
+    check(0h3FE00E04297DD6FF, -1030, 0h000008070214BEEB);
+    check(0h3D78000000000001, -1035, 0h0000000000000001);
+
+    // Far past both ends, in several steps.
+    expect(M.ldexp(cast(float64) 1.0e308, -2100) == 0);
+    expect(M.ldexp(cast(float64) 4.9e-324, 2097) == M.ldexp(cast(float64) 1, 1023));
+} @test
+
 signbit_sees_negative_zero_and_nan_sign :: () {
     expect(M.signbit(cast(float64) 0.0) == 0);
     expect(M.signbit(cast(float64) -0.0) == 1);

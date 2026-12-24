@@ -545,7 +545,9 @@ ldexp :: (x: float64, pw2: s32) -> float64 {
     n := pw2;
     r := x;
 
-    // Chunking keeps the final underflow rounding in one multiplication.
+    // Steps keep the final underflow rounding in one multiplication. A step down is 2^-969, not the
+    // smallest normal 2^-1022: it leaves 53 places below the last exponent, so that a value which a
+    // step makes subnormal ends far enough down to round to zero either way.
     while n > 1023 {
         r *= 8.98846567431158e307;
         n -= 1023;
@@ -553,8 +555,8 @@ ldexp :: (x: float64, pw2: s32) -> float64 {
     }
 
     while n < -1022 {
-        r *= 2.2250738585072014e-308;
-        n += 1022;
+        r *= 0h0360_0000_0000_0000;
+        n += 969;
         if r == 0 return r;
     }
 
