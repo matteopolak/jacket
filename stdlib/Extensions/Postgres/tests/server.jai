@@ -1202,6 +1202,11 @@ expect_timeout_recovers :: (db: *Pg.Connection, status := Pg.Transaction_Status.
     if status == .IDLE assert(scalar(db, "select 41 + 1", s64) == 42);
 }
 
+// No parameter type is a struct of procedures.
+Unencodable :: struct {
+    callback: () -> void;
+}
+
 test_pool :: () {
     settings: Pg.Pool_Config;
     settings.max_size = 2;
@@ -1306,6 +1311,17 @@ test_pool :: () {
     row = next_item(pipe, .SYNC);
     Pg.free(*row);
     assert_ok(Pg.end_pipeline(pipe), "exit");
+
+    // A first request that never leaves, for an argument that cannot be encoded, does not queue a second reset.
+    Pg.release(pool, c);
+    c = acquire_ok(pool);
+    _, unencodable := Pg.query_dynamic(c, "select $1", Unencodable.{});
+
+    assert(unencodable.kind == .USAGE, "%", Pg.error_text(unencodable));
+    Pg.release(pool, c);
+    c = acquire_ok(pool);
+    assert(scalar(c, "select 1::bigint", s64) == 1);
+    assert(scalar(c, "select 2::bigint", s64) == 2, "replies out of step");
 
     // A dead connection fails its health check and is replaced.
     dead_pid := c.backend_pid;

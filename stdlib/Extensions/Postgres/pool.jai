@@ -153,6 +153,10 @@ queue_session_reset :: (c: *Connection) {
     if !c.reset_due return;
 
     c.reset_due = false;
+
+    // Still unsent from a request that failed before it could send.
+    if c.reset_queued return;
+
     c.reset_queued = true;
     begin_message(c, #char "Q");
     put_cstring(*c.out, SESSION_RESET);
