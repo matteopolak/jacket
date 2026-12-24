@@ -43,6 +43,21 @@ wait_for :: (session: *Session, needle: string) -> bool {
     return false;
 }
 
+// Ours: a paste must not end its own bracket or signal the program, or the rest of it would run as typed.
+pasted_control_characters_are_dropped :: () {
+    session: Session;
+    session.grid = make_grid(10, 2);
+    defer close_session(*session);
+
+    paste_text(*session, "a\x1b[201~b\x03c\x00\x7f\xc2\x9bd\te\r\nf \u00e9\u00a0");
+    expect_equal(string.{ session.pending.count, session.pending.data }, "a[201~bcd\te\r\nf \u00e9\u00a0");
+
+    session.pending.count = 0;
+    feed(*session.grid, "\x1b[?2004h");
+    paste_text(*session, "x\x1b[201~\ny");
+    expect_equal(string.{ session.pending.count, session.pending.data }, "\x1b[200~x[201~\ny\x1b[201~");
+} @test
+
 #if OS == .MACOS || OS == .LINUX {
     output_and_resize_reach_the_grid :: () {
         session: Session;
