@@ -78,6 +78,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 
 #### Tools and editors
 
+- The guide has a chapter on windows, input and drawing.
 - The docs have a Specification section: language rules by topic, with keyword, directive and operator indexes.
 - `jacket doc` sites get a working playground with no setup; `--no-playground` leaves it out.
 - `jaifmt` puts a list with a trailing comma on one line per item, and joins one without it. (#114, @sstadick)
