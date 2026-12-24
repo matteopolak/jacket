@@ -136,17 +136,25 @@ fn results_and_parameters_go_to_registers_of_their_own() {
 
 #[test]
 fn a_failed_access_is_reported_at_its_line() {
-    let many = many_values();
-    let source = format!(
-        "read :: (good: *int, bad: *int) -> int {{ sum := 0;\nsum += good.*; sum -= good.*;\n{many}\n\
-             first := good + 0; sum += first.*;\n\
-             second := bad + 1; sum += second.*; // here\n\
-             return sum; }}\n\
-         #run {{ x := 1; read(*x, null); }}\n\
-         main :: () {{}}\n"
-    );
-    let line = source.lines().position(|l| l.contains("// here")).unwrap() + 1;
-    let message = compile(&source).unwrap_err();
+    // Each line needs a pointer of its own only for itself, so the last one has a register that
+    // an earlier line loaded through.
+    let mut loads = String::new();
 
-    assert!(message.contains(&format!(":{line}:")), "{message}");
+    for i in 0..80 {
+        writeln!(loads, "sum += (good + n * {i}).*;").unwrap();
+    }
+
+    for access in ["sum += (bad + n + 1).*;", "(bad + n + 1).* = sum;"] {
+        let source = format!(
+            "read :: (good: *int, bad: *int, n: int) -> int {{ sum := 0;\n{loads}\
+                 {access} // here\n\
+                 return sum; }}\n\
+             #run {{ x := 1; read(*x, null, 0); }}\n\
+             main :: () {{}}\n"
+        );
+        let line = source.lines().position(|l| l.contains("// here")).unwrap() + 1;
+        let message = compile(&source).unwrap_err();
+
+        assert!(message.contains(&format!(":{line}:")), "{message}");
+    }
 }
