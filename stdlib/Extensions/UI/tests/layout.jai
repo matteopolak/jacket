@@ -390,4 +390,36 @@
         expect(S.contains(warnings.messages[0], "main-editor"));
         expect(S.contains(warnings.messages[0], "zero-size"));
     } @test
+
+    a_window_with_no_room_reports_nothing :: () {
+        app: Squeezed;
+        warnings: Warnings;
+        ui := headless(.{ width = 400, height = 300 });
+
+        defer {
+            free(*ui);
+            free(*app.edit);
+            for warnings.messages free(it);
+            array_free(warnings.messages);
+        }
+
+        captured := context;
+        captured.logger = collect_warning;
+        captured.logger_data = *warnings;
+
+        push_context captured {
+            mount(*ui, *app, squeezed_build);
+            resize(*ui, 0, 0); // a minimized window
+            frame(*ui);
+            frame(*ui);
+            expect_equal(warnings.messages.count, 0);
+
+            // Back at a real size, the widget that has no room there is still reported.
+            resize(*ui, 400, 300);
+            frame(*ui);
+            frame(*ui);
+        }
+
+        expect_equal(warnings.messages.count, 1);
+    } @test
 }
