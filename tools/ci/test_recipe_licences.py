@@ -151,6 +151,9 @@ class Unread(unittest.TestCase):
     def test_a_library_of_the_system_has_nothing_to_compile(self):
         self.assertEqual(self.check(""), {})
 
+    def test_a_library_its_project_publishes_is_not_compiled(self):
+        self.assertEqual(self.check('[build.prebuilt]\nurl = "u"\n'), {})
+
     def test_a_library_that_does_not_build_here_is_not_compiled(self):
         other = "windows" if licences.recipe_tests.HOST != "windows" else "linux"
         self.assertEqual(self.check('[build]\nunits = ["a.c"]\n', f'systems = ["{other}"]\n'), {})

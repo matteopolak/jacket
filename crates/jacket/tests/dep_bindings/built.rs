@@ -426,3 +426,117 @@ fn a_recipe_s_exports_are_the_named_prefix_alone() {
         run.err
     );
 }
+
+/// A library that its project publishes built is fetched for the target and not compiled.
+#[test]
+#[ignore = "needs a compiled jaibindgen in JACKET_TEST_BINDGEN"]
+fn a_published_library_is_fetched_and_not_compiled() {
+    let world = World::new();
+    let generator = jacket_config::env::TEST_BINDGEN
+        .non_empty()
+        .expect("JACKET_TEST_BINDGEN");
+    let env = [("JACKET_BINDGEN", generator.to_str().unwrap())];
+    let root = world.project.root.path();
+    let program = "#import \"Basic\";\n#import \"Extensions/Bindings/Small\";\n\nmain :: () {\n    print(\"answer %\\n\", small_answer());\n}\n";
+
+    // The project's own build is the one jacket makes of its source.
+    world.main(program);
+    ok(&world.jacket_with(&["dep", "sync"], &env));
+    let (static_library, shared) = if cfg!(windows) {
+        ("libsmall.lib", "libsmall.dll")
+    } else if cfg!(target_os = "macos") {
+        ("libsmall.a", "libsmall.dylib")
+    } else {
+        ("libsmall.a", "libsmall.so")
+    };
+    let published = root.join("published");
+
+    std::fs::create_dir_all(&published).unwrap();
+    std::fs::copy(
+        root.join("archives/small-1.0.0/small.h"),
+        published.join("small.h"),
+    )
+    .unwrap();
+
+    for library in [static_library, shared] {
+        let built = find(root, library).expect(library);
+
+        std::fs::copy(built, published.join(library)).unwrap();
+    }
+
+    let archive = root.join("archives").join("published.tar.gz");
+    let status = Command::new("tar")
+        .arg("-czf")
+        .arg(&archive)
+        .arg("-C")
+        .arg(&published)
+        .arg(".")
+        .status()
+        .unwrap();
+
+    assert!(status.success());
+    world.server.files.lock().unwrap().insert(
+        "/small-v1.0.0-here.tar.gz".to_string(),
+        std::fs::read(&archive).unwrap(),
+    );
+
+    let platform = jaic::target::Target::host().bindings_platform().unwrap();
+    let hash = world.hash("published.tar.gz");
+    let pinned = world.hash("small-1.0.0.tar.gz");
+
+    // The library's source no longer compiles.
+    world.source(
+        "small",
+        &[("small.c", "#error the library was compiled\n")],
+        &[
+            (
+                "headers = [\"small.h\"]",
+                "headers = [\"@prebuilt/small.h\"]",
+            ),
+            ("exports = [\"small_\"]\nunits = [\"small.c\"]\n", ""),
+            (
+                "[build]\n",
+                &format!(
+                    "[build.prebuilt]\nurl = \"{}/small-{{tag}}-{{target}}.tar.gz\"\n\
+                     targets.{platform} = \"here\"\nstatic = \"{static_library}\"\n\
+                     shared = \"{shared}\"\n",
+                    world.server.address
+                ),
+            ),
+        ],
+    );
+    let file = world.recipes.join("small.toml");
+    let text = std::fs::read_to_string(&file).unwrap();
+    let source = world.hash("small-1.0.0.tar.gz");
+
+    assert_ne!(source, pinned);
+    std::fs::write(
+        &file,
+        text.replace(
+            &format!("\"1.0.0\" = \"{source}\""),
+            &format!("\"1.0.0\" = {{ sha256 = \"{source}\", prebuilt.{platform} = \"{hash}\" }}"),
+        ),
+    )
+    .unwrap();
+
+    ok(&world.jacket_with(&["dep", "sync"], &env));
+    let run = compiler(&world, &["run", "main.jai"]);
+
+    ok(&run);
+    assert!(run.out.contains("answer 10"), "{}{}", run.out, run.err);
+
+    let run = world.jacket_with(
+        &["dep", "sync", "--target", "x86_64-unknown-linux-musl"],
+        &env,
+    );
+
+    assert_ne!(run.code, 0);
+    assert!(
+        format!("{}{}", run.out, run.err).contains(&format!(
+            "small 1.0.0 is not published for linux-musl-x64; it is for {platform}"
+        )),
+        "{}{}",
+        run.out,
+        run.err
+    );
+}

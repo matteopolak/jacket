@@ -361,6 +361,25 @@ pub fn download(
     Ok(hash)
 }
 
+/// Unpacks `archive`, a `.zip` or what [`untar`] takes, into the existing folder `dest`, for
+/// `command`.
+pub(crate) fn unpack(archive: &Path, dest: &Path, command: &str) -> Result<(), String> {
+    let failed = |e: String| format!("could not unpack {}: {e}", archive.display());
+    let mut start = Vec::new();
+    let mut file = std::fs::File::open(archive).map_err(|e| failed(e.to_string()))?;
+
+    std::io::Read::read_to_end(&mut std::io::Read::take(&mut file, 4), &mut start)
+        .map_err(|e| failed(e.to_string()))?;
+
+    if !crate::unzip::is_zip(&start) {
+        return untar(archive, dest, command);
+    }
+
+    let bytes = std::fs::read(archive).map_err(|e| failed(e.to_string()))?;
+
+    crate::unzip::unzip(&bytes, dest).map_err(failed)
+}
+
 /// Unpacks `archive` (`.tar`, `.tar.gz`, `.tar.xz`, and `.zip` on Windows) into the existing
 /// folder `dest`, for `command`.
 pub fn untar(archive: &Path, dest: &Path, command: &str) -> Result<(), String> {

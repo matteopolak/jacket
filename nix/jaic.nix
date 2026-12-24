@@ -44,7 +44,7 @@ let
   sharedLibrary = stdenv.hostPlatform.extensions.sharedLibrary;
   # What the build reads as an LLVM install, and on macOS what the installed wrappers name.
   sdk = callPackage ./libclang.nix { };
-  sources = import ./recipe-sources.nix { inherit lib fetchurl; };
+  recipes = import ./recipe-sources.nix { inherit lib fetchurl; };
   # What raylib and SDL3 are built against on Linux; both load the libraries of the running
   # system at run time.
   windowLibraries = lib.optionals stdenv.hostPlatform.isLinux [
@@ -156,7 +156,7 @@ stdenv.mkDerivation {
       mkdir -p "$(dirname "$tree")" $TMPDIR/unpack/${source.name}
       tar -xf ${source.archive} -C $TMPDIR/unpack/${source.name}
       mv $TMPDIR/unpack/${source.name}/${source.root} "$tree"
-    '') sources}
+    '') recipes.sources}
     # The build script links against the developer copy of libclang it puts into the source
     # tree's stdlib/.
     JAIC_STDLIB=$PWD/stdlib LLVM_PREFIX=${sdk} \
@@ -164,7 +164,7 @@ stdenv.mkDerivation {
     # What a program that calls `generate_bindings` loads, where jaic looks for it.
     python3 tools/ci/package_bindings_helpers.py --platform ${platform} --llvm-prefix ${sdk} \
       --out $dir/native-libs/${platform}
-    LLVM_PREFIX=${sdk} JACKET_BINDGEN=$dir/jaibindgen $dir/jacket dep fill --out $dir/bindings
+    LLVM_PREFIX=${sdk} JACKET_BINDGEN=$dir/jaibindgen $dir/jacket dep fill ${lib.concatStringsSep " " recipes.names} --out $dir/bindings
 
     makeWrapper $dir/jaic $out/bin/jaic \
       ${lib.optionalString stdenv.hostPlatform.isDarwin "--set-default JAIC_LINKER ${stdenv.cc}/bin/cc"} \

@@ -20,6 +20,7 @@ use super::format::SourceKind;
 use super::notices;
 use super::packages;
 use super::patch;
+use super::prebuilt;
 use super::target::{self, Headers};
 use super::{Cache, Fetched, Recipe, Resolved, System, order};
 
@@ -173,7 +174,7 @@ impl Cache {
         let system = target::system_of(target)?;
 
         recipe.builds_for(system)?;
-        let mut resolved = recipe.resolve(version, system)?;
+        let mut resolved = recipe.resolve_for(version, target)?;
         let mut source = self.fetched(&resolved, sha256)?;
 
         if resolved.source.kind != SourceKind::Archive {
@@ -216,7 +217,10 @@ impl Cache {
         } else {
             target::own_headers(target, &self.system_headers(&resolved)?)
         };
-        let builder = if resolved.binds_system_library() || resolved.binds_types_only() {
+        let builder = if resolved.binds_system_library()
+            || resolved.binds_types_only()
+            || resolved.build.prebuilt.is_some()
+        {
             None
         } else {
             Some(Builder::find(
@@ -273,7 +277,7 @@ impl Cache {
                 resolved.bindings.imports.push(need.recipe.import());
             }
 
-            let theirs = need.recipe.resolve(need.version, system)?;
+            let theirs = need.recipe.resolve_for(need.version, target)?;
             let fetched = self.fetched(&theirs, need.sha256)?;
 
             source.others.push((
@@ -300,6 +304,12 @@ impl Cache {
 
             packages::note(error, &resolved.packages, PackageManager::detect(&lookup))
         })?;
+
+        if let Some(prebuilt) = &resolved.build.prebuilt {
+            let tree = source.place(&format!("@{}", prebuilt::SOURCE));
+
+            prebuilt.install(&resolved.name, system, &tree, &module)?;
+        }
 
         finish(&resolved, &source, &module, &libraries)?;
         publish(staging.path(), &dir)?;
@@ -579,7 +589,7 @@ impl Cache {
                 let platform = target
                     .bindings_platform()
                     .ok_or_else(|| format!("jacket builds no libraries for {target}"))?;
-                let resolved = recipe.resolve(version, target::system_of(target)?)?;
+                let resolved = recipe.resolve_for(version, target)?;
                 let fetched = self.fetch(&resolved, resolved.sha256.as_deref())?;
                 let mut needs = Vec::new();
 
@@ -1053,6 +1063,13 @@ fn finish(
         let to = staging.join(license.replace('/', "-"));
 
         std::fs::copy(&from, to).map_err(|e| format!("{}: {e}", from.display()))?;
+    }
+
+    if let Some(folder) = &source.crates {
+        let from = folder.join(prebuilt::CRATES);
+
+        std::fs::copy(&from, staging.join(prebuilt::CRATES))
+            .map_err(|e| format!("{}: {e}", from.display()))?;
     }
 
     let mut gathered = Vec::new();

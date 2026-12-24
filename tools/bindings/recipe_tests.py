@@ -95,6 +95,8 @@ class Recipe:
     # The library is the system's, so jacket compiles nothing for it.
     of_system: bool
     license: tuple[str, ...] = ()
+    # The library is the one its project publishes, whose hashes each version lists.
+    prebuilt: bool = False
 
     @property
     def targets(self) -> list[str]:
@@ -112,7 +114,7 @@ def load(name: str) -> Recipe:
     versions = sorted(data.get("versions", {}), key=version_key)
     return Recipe(name, source["repository"], source.get("tag", ""), source.get("separator", ""), versions,
                   data.get("systems", SYSTEMS), "system-library" in data["bindings"],
-                  tuple(source.get("license", ())))
+                  tuple(source.get("license", ())), "prebuilt" in data.get("build", {}))
 
 
 def names() -> list[str]:
@@ -526,6 +528,8 @@ def main() -> int:
                 continue
             if version in recipe.versions:
                 lines.append(f"- {name}: {version} is the newest release and is listed")
+            elif recipe.prebuilt:
+                lines.append(f"- {name}: {version} is the newest release; list the hashes of its archives to test it")
             else:
                 work.append((name, version))
     elif not load(args.recipe).tested_on(HOST):

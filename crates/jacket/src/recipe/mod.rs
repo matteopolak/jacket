@@ -36,6 +36,7 @@ mod needs;
 mod notices;
 mod packages;
 mod patch;
+mod prebuilt;
 mod shipped;
 mod target;
 use std::collections::BTreeMap;
@@ -278,6 +279,7 @@ impl Recipe {
         }
 
         recipe.check_pins()?;
+        prebuilt::check(name, &recipe.pins, &recipe.file.build)?;
 
         Ok(recipe)
     }
@@ -475,10 +477,10 @@ impl Recipe {
     }
 
     /// Whether only the versions of [`Recipe::tested`] can be fetched: nothing says where another
-    /// one is.
+    /// one is, or what the library its project publishes for it must hash to.
     #[must_use]
     pub fn has_only_tested(&self) -> bool {
-        !self.file.source.contains_key("url")
+        !self.file.source.contains_key("url") || self.file.build.contains_key("prebuilt")
     }
 
     /// Whether `version` can be fetched.
@@ -711,12 +713,27 @@ impl Recipe {
             return Err("a recipe with a `system-library` compiles nothing".into());
         }
 
-        if bindings.library.is_empty() == (compiles || !bindings.system_library.is_empty()) {
+        let has_library =
+            compiles || build.prebuilt.is_some() || !bindings.system_library.is_empty();
+
+        if bindings.library.is_empty() == has_library {
             return Err(
-                "`bindings.library` names what is compiled or the `system-library`, and a recipe \
-                 with neither binds types only and names none"
+                "`bindings.library` names what is compiled or published or the `system-library`, \
+                 and a recipe with none of them binds types only and names none"
                     .into(),
             );
+        }
+
+        if let Some(prebuilt) = &build.prebuilt {
+            prebuilt.check()?;
+
+            if compiles || !bindings.system_library.is_empty() || !dependencies.is_empty() {
+                return Err(
+                    "a recipe with `[build.prebuilt]` compiles nothing, binds no `system-library` \
+                     and has no `[dependencies]`"
+                        .into(),
+                );
+            }
         }
 
         let sources = extras(&sources)?;
@@ -807,7 +824,7 @@ struct Options {
 }
 
 /// The pins of the generator that `[sources]` cannot take.
-const OWN_PINS: [&str; 3] = ["source", "recipe", "sdk"];
+const OWN_PINS: [&str; 4] = ["source", "recipe", "sdk", prebuilt::SOURCE];
 
 /// `[sources]`, in name order, each complete.
 fn extras(tables: &Table) -> Result<Vec<Extra>, String> {
@@ -822,7 +839,7 @@ fn extras(tables: &Table) -> Result<Vec<Extra>, String> {
                 .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
         {
             return Err(plain(
-                "a name is lower-case letters, digits and `-`, and not `source`, `recipe` or `sdk`"
+                "a name is lower-case letters, digits and `-`, and not `source`, `recipe`, `sdk` or `prebuilt`"
                     .into(),
             ));
         }
@@ -990,7 +1007,11 @@ fn check_paths(
         };
         let name = rest.split('/').next().unwrap_or_default();
 
-        if !sources.iter().any(|source| source.name == name) && !dependencies.contains_key(name) {
+        let known = sources.iter().any(|source| source.name == name)
+            || dependencies.contains_key(name)
+            || name == prebuilt::SOURCE && build.prebuilt.is_some();
+
+        if !known {
             return Err(format!(
                 "`{path}` names no source of `[sources]` and no recipe of `[dependencies]`"
             ));
@@ -1021,6 +1042,12 @@ fn pins(name: &str, versions: &Table) -> Result<BTreeMap<String, Pin>, String> {
 
         if !is_sha256(&pin.sha256) {
             return Err(plain("`sha256` is not 64 hexadecimal digits".into()));
+        }
+
+        if let Some((target, _)) = pin.prebuilt.iter().find(|(_, hash)| !is_sha256(hash)) {
+            return Err(plain(format!(
+                "`prebuilt.{target}` is not 64 hexadecimal digits"
+            )));
         }
 
         if !pin.commit.is_empty() {

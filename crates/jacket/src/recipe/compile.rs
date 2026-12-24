@@ -630,6 +630,7 @@ mod tests {
                 tree: "tree".into(),
                 sha256: String::new(),
                 others: Vec::new(),
+                crates: None,
             },
             "src/rcore.c",
             Path::new("out/rcore.obj"),
@@ -694,6 +695,7 @@ mod tests {
             tree: folder.path().into(),
             sha256: String::new(),
             others: Vec::new(),
+            crates: None,
         };
         let compile = |jobs: usize| {
             let out = folder.path().join(format!("out-{jobs}"));

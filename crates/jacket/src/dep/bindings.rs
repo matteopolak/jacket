@@ -190,10 +190,7 @@ fn cache() -> Result<Cache> {
 /// The hash of the source of `version`: the recipe's for a tested version, else that of the
 /// download made here, which every later fetch must match.
 fn hash(ctx: &mut Ctx, recipe: &Recipe, version: &str) -> Result<String> {
-    let resolved = recipe.resolve(
-        version,
-        recipe::system_of(recipe::host()).map_err(DepError::new)?,
-    )?;
+    let resolved = recipe.resolve_for(version, recipe::host())?;
 
     if let Some(pinned) = &resolved.sha256 {
         return Ok(pinned.clone());
@@ -1163,7 +1160,7 @@ fn sync_one(
     let system = recipe::system_of(target).map_err(DepError::new)?;
     let entry = project.config.dependencies.get(name);
     let version = chosen.version.clone();
-    let resolved = recipe.resolve(&version, system)?;
+    let resolved = recipe.resolve_for(&version, target)?;
     let file = Record::file(&project.dir, name, &platform);
 
     let recorded = entry
@@ -1199,7 +1196,7 @@ fn sync_one(
 
     for place in &chosen.needs {
         let (other, one) = (&ordered[*place], &ready[*place]);
-        let theirs = other.recipe.resolve(&other.version, system)?;
+        let theirs = other.recipe.resolve_for(&other.version, target)?;
 
         // An installed library comes without its headers.
         cache.fetch(&theirs, one.sha256.as_deref())?;

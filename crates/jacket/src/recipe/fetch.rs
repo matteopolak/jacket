@@ -23,6 +23,8 @@ pub struct Fetched {
     pub sha256: String,
     /// The folders of the recipe's `[sources]`, by name.
     pub others: Vec<(String, PathBuf)>,
+    /// The folder with the licences of a Rust library's crates.
+    pub(super) crates: Option<PathBuf>,
 }
 
 impl Fetched {
@@ -78,14 +80,17 @@ impl Cache {
                 .ok_or_else(|| not_fetched(resolved))
         };
 
+        let tree = present(sha256)?;
+
         Ok(Fetched {
-            tree: present(sha256)?,
-            sha256: sha256.to_string(),
             others: resolved
                 .sources
                 .iter()
                 .map(|other| Ok((other.name.clone(), present(&other.sha256)?)))
                 .collect::<Result<_, String>>()?,
+            crates: self.crate_notices(resolved, &tree, sha256, false)?,
+            sha256: sha256.to_string(),
+            tree,
         })
     }
 
@@ -124,6 +129,7 @@ impl Cache {
             .collect::<Result<_, String>>()?;
 
         Ok(Fetched {
+            crates: self.crate_notices(resolved, &tree, &sha256, true)?,
             tree,
             sha256,
             others,
@@ -159,7 +165,7 @@ impl Cache {
         let unpack = staging.path().join("unpack");
 
         std::fs::create_dir(&unpack).map_err(|e| format!("{}: {e}", unpack.display()))?;
-        crate::net::untar(&archive, &unpack, command)?;
+        crate::net::unpack(&archive, &unpack, command)?;
         let inside = unpack.join(root);
 
         if !inside.is_dir() {
@@ -193,7 +199,7 @@ fn hash_of<'a>(
     Ok(pinned.or(expected))
 }
 
-fn not_fetched(resolved: &Resolved) -> String {
+pub(super) fn not_fetched(resolved: &Resolved) -> String {
     format!(
         "the source of {} {} is not fetched\nnote: run `jacket dep sync`",
         resolved.name, resolved.version

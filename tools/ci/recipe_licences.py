@@ -396,8 +396,8 @@ def read_log(log: Path, listed: Path) -> dict[str, set[str]]:
 def unshipped_of_build(read_files: dict[str, set[str]], sources: Path) -> dict[str, list[str]]:
     """The files of a fill that ask for a notice their recipe does not ship. `sources` is the cache's
     folder of fetched sources. A recipe that is built and none of whose files was read is an error: the check
-    saw nothing. One without `[build]` binds a library of the system and has nothing to compile, and one that this
-    system does not build is named."""
+    saw nothing. One without `[build]` binds a library of the system and has nothing to compile, and neither has one whose
+    project publishes it built. One that this system does not build is named."""
     failures: dict[str, list[str]] = {}
     for recipe in names():
         table = tomllib.loads((RECIPES / f"{recipe}.toml").read_text(encoding="utf-8"))
@@ -405,6 +405,9 @@ def unshipped_of_build(read_files: dict[str, set[str]], sources: Path) -> dict[s
             print(f"{recipe}: does not build for {recipe_tests.HOST}")
             continue
         version = table["default"]
+        if "prebuilt" in table.get("build", {}):
+            print(f"{recipe} {version}: its project publishes it built")
+            continue
         folder = sources / recipe / version
         tree = folder / pin(table, version)["sha256"]
         # The recipe's own source and each of its `[sources]`.

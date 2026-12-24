@@ -145,6 +145,7 @@ An unknown key is an error.
 | `dependencies` | [the recipes the library is built with](#libraries-that-need-another), each with a range of versions |
 | `bindings` | `headers`, `library` (the `#library` constant) and the generator's options, named as the fields of `Module` in `tools/bindings/generator/engine.jai` with `-` for `_`; `imports`, modules the declarations import; `helpers`, hand-written Jai files beside the recipe; `groups`, [declarations a program can leave out](#declarations-a-program-can-leave-out); `system-library` and `system-headers`, for [a library of the system](#a-library-of-the-system) |
 | `build` | `units`, `include`, `defines` (which can write `{version}` and `{tag}`), `cflags`, `cxxflags`, `unit-flags` (arguments for one unit), `libraries` and `frameworks` (linked into the shared library and into programs); `exports`, for [headers that mark no exports](#exports); `sources`, C files beside the recipe that are built into the library and read for their declarations. A unit `@recipe/<file>` is a C or C++ file beside the recipe that is only built; `headers` and `forced-includes`, for [headers beside the recipe](#headers-beside-the-recipe) |
+| `build.prebuilt` | takes [the library its project publishes](#a-library-its-project-publishes) instead of compiling one |
 | `build.cmake` | builds with CMake instead of compiling `units`: `static` and `shared`, the targets of the two libraries; `options` of the configure step; `script`, a CMake file beside the recipe, included after the source's targets |
 | `packages` | for a system header, the package that has it: `"X11/Xlib.h" = { apt = "libx11-dev", dnf = "libX11-devel", pacman = "libx11" }`. A build that does not find the header prints the command that installs it for the machine's package manager |
 
@@ -198,7 +199,7 @@ license = ["LICENSE.md"]
 includes = ["@vulkan-headers/include"]
 ```
 
-Its `license` files are copied beside the library as `<name>-<file>`. A source has one version for all versions of the library; a `[[when]]` table can set `sources.<name>.version` and `sources.<name>.sha256`. A name is lower-case letters, digits and `-`, and not `source`, `recipe` or `sdk`.
+Its `license` files are copied beside the library as `<name>-<file>`. A source has one version for all versions of the library; a `[[when]]` table can set `sources.<name>.version` and `sources.<name>.sha256`. A name is lower-case letters, digits and `-`, and not `source`, `recipe`, `sdk` or `prebuilt`.
 
 ### Declarations a program can leave out
 
@@ -286,6 +287,40 @@ omit-functions = ["dtNavMesh.reserved", "scene.Node.Constructor"]
 ```
 
 A virtual method stays in the vtable, and so does a pure virtual one, which has no symbol.
+
+### A library its project publishes
+
+A project may publish its library built, as wgpu-native does. `[build.prebuilt]` names the archive for each target, and each version lists the sha256 of every archive:
+
+```toml
+[build.prebuilt]
+url = "https://github.com/gfx-rs/wgpu-native/releases/download/{tag}/wgpu-{target}-release.zip"
+static = "lib/libwgpu_native.a"
+shared = "lib/libwgpu_native.so"
+cargo-lock = "Cargo.lock"
+
+[build.windows.prebuilt]
+static = "lib/wgpu_native.lib"
+shared = "lib/wgpu_native.dll"
+import-library = "lib/wgpu_native.dll.lib"
+
+[build.prebuilt.targets]
+linux-x64 = "linux-x86_64"
+windows-x64 = "windows-x86_64-msvc"
+
+[versions."29.0.1.1"]
+sha256 = "…"
+[versions."29.0.1.1".prebuilt]
+linux-x64 = "…"
+windows-x64 = "…"
+```
+
+- `url` takes `{version}`, `{tag}` and `{target}`, which is the name `targets` gives jacket's target. The archive is a `.zip` or a `.tar`, compressed or not.
+- `static`, `shared` and, on Windows, `import-library` are paths in the archive. `@prebuilt/…` is a path in it for `bindings.headers` and `includes`.
+- `source` is still the project's source archive, for its `license` files.
+- `cargo-lock` is the path of a Rust library's `Cargo.lock` in the source. The licenses of the crates it lists are downloaded with the source and written to `THIRD-PARTY-RUST.txt` beside the library.
+
+Only the listed versions can be used, on the targets they list. Any other is an error that names the ones there are. jacket never builds such a library from source. The recipe has no `units`, `cmake`, `system-library` or `dependencies`.
 
 ### A library of the system
 

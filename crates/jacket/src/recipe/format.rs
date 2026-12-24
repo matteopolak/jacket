@@ -54,6 +54,8 @@ pub struct Pin {
     pub root: String,
     /// The commit of a version that no tag names; its version ends in `-` and the commit's start.
     pub commit: String,
+    /// The hash of the archive of `[build.prebuilt]` for each target.
+    pub prebuilt: BTreeMap<String, String>,
 }
 
 /// `[sources.<name>]`: another pinned archive, a header dependency or more to build. The recipe's
@@ -105,6 +107,8 @@ pub struct Build {
     pub forced_includes: Vec<String>,
     /// Builds the library with `CMake` instead of compiling `units`.
     pub cmake: Option<CMake>,
+    /// Takes the library its project publishes instead of compiling one.
+    pub prebuilt: Option<Prebuilt>,
 }
 
 impl Build {
@@ -118,6 +122,26 @@ impl Build {
                 .filter_map(|unit| unit.strip_prefix("@recipe/")),
         )
     }
+}
+
+/// `[build.prebuilt]`: the archives a project publishes its library in, one for each target. Paths
+/// are the archive's.
+#[derive(Clone, Debug, Default, Deserialize, Serialize)]
+#[serde(default, deny_unknown_fields, rename_all = "kebab-case")]
+pub struct Prebuilt {
+    /// An archive, with `{tag}`, `{version}` and `{target}`.
+    pub url: String,
+    /// What `{target}` is for each of jacket's targets the project publishes.
+    pub targets: BTreeMap<String, String>,
+    #[serde(rename = "static")]
+    pub static_library: String,
+    #[serde(rename = "shared")]
+    pub shared_library: String,
+    /// What links a library to the DLL, on Windows.
+    pub import_library: Option<String>,
+    /// The source's `Cargo.lock`, for a library written in Rust: the licences of its crates are
+    /// written beside it.
+    pub cargo_lock: Option<String>,
 }
 
 /// `[build.cmake]`.
