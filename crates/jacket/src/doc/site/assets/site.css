@@ -3173,6 +3173,19 @@ pre {
     }
   }
 
+  /* The narrowest phones: the links, the theme button and the repository on one row. */
+  @media (width < 360px) {
+    .site-nav {
+      gap: 6px;
+      font-size: 13px;
+    }
+
+    .site-nav .icon-btn {
+      width: 28px;
+      height: 28px;
+    }
+  }
+
   .search-wrap {
     order: 3;
     flex: 1 1 100%;
