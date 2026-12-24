@@ -1,11 +1,16 @@
-// Editor-local JSON-RPC transport and LSP coordinate conversion. No UI dependency.
+// The language server protocol over `rpc`, and its coordinate conversion. No UI dependency.
 #import "Basic";
 #import "String";
-#import "Process";
-#import "Thread";
 #import "Unicode";
-#import "Extensions/Json";
 Tree :: #import "Extensions/Json";
+Rpc :: #import,dir "../rpc";
+
+take_frame :: Rpc.take_frame;
+quote :: Rpc.quote;
+get :: Rpc.get;
+number :: Rpc.number;
+text :: Rpc.text;
+MAX_MESSAGE :: Rpc.MAX_MESSAGE;
 
 Position :: struct {
     line: int;
@@ -21,27 +26,16 @@ Pending :: struct {
 }
 
 Client :: struct {
-    process: Process; // address must remain stable until stop
-    running: bool;
+    #as using stream: Rpc.Stream;
     ready: bool;
-    failed: bool;
     incremental: bool;
     semantic_tokens: bool; // the server answers `textDocument/semanticTokens/full`
     semantic_delta: bool; // and `full/delta`
     semantic_range: bool; // and `range`
-    writer: Thread;
-    mutex: Mutex;
-    outgoing: [..] string;
-    queued_bytes: int;
-    stopping: bool;
-    writer_failed: bool;
     started_at: int;
     next_id: int = 1;
-    input: [..] u8;
     pending: [..] Pending;
 }
-
-MAX_MESSAGE :: 8 * 1024 * 1024;
 
 // A byte inside a multibyte character rounds down to its start.
 position :: (text: string, offset: int) -> Position {
@@ -95,12 +89,6 @@ byte_offset :: (text: string, pos: Position) -> int {
     }
 
     return at;
-}
-
-quote :: (text: string) -> string {
-    value := to_json(text);
-    defer free(value);
-    return copy_string(value,, temp);
 }
 
 // Percent encode every non-unreserved byte; slashes and drive colons remain separators.
@@ -169,157 +157,16 @@ hex_digit :: (c: u8) -> int {
     return -1;
 }
 
-// Returns an owned body, or empty until complete. Bad/oversize frames fail closed.
-take_frame :: (client: *Client) -> string {
-    text := string.{ client.input.count, client.input.data };
-    split := find_index_from_left(text, "\r\n\r\n");
-
-    if split < 0 {
-        if text.count > 8192 client.failed = true;
-        return "";
-    }
-
-    if split > 8192 {
-        client.failed = true;
-        return "";
-    }
-
-    length := -1;
-    start := 0;
-
-    while start < split {
-        end := find_index_from_left(slice(text, start, split + 2 - start), "\r\n");
-        if end < 0 {
-            client.failed = true;
-            return "";
-        }
-
-        header := slice(text, start, end);
-        if header.count >= 15 && equal_nocase(slice(header, 0, 15), "Content-Length:") {
-            if length >= 0 {
-                client.failed = true;
-                return "";
-            }
-
-            length = 0;
-            digits := false;
-
-            for slice(header, 15, header.count - 15) {
-                if it == 32 && !digits continue;
-
-                if it < 48 || it > 57 {
-                    client.failed = true;
-                    return "";
-                }
-
-                digits = true;
-                length = length * 10 + it - 48;
-                if length > MAX_MESSAGE {
-                    client.failed = true;
-                    return "";
-                }
-            }
-
-            if !digits {
-                client.failed = true;
-                return "";
-            }
-        }
-
-        start += end + 2;
-    }
-
-    if length <= 0 {
-        client.failed = true;
-        return "";
-    }
-
-    count := split + 4 + length;
-    if text.count < count return "";
-
-    result := copy_string(slice(text, split + 4, length));
-    remaining := text.count - count;
-
-    for 0..remaining - 1 client.input[it] = client.input[count + it];
-
-    client.input.count = remaining;
-
-    return result;
-}
-
 // Answer a request of the server: `id` is the request's id as JSON text, `result` the result as JSON text.
 respond :: (client: *Client, id: string, result: string) {
-    if !client.running || client.failed return;
-
-    body := tprint("{\"jsonrpc\":\"2.0\",\"id\":%,\"result\":%}", id, result);
-    packet := tprint("Content-Length: %\r\n\r\n%", body.count, body);
-
-    lock(*client.mutex);
-    defer unlock(*client.mutex);
-
-    array_add(*client.outgoing, copy_string(packet));
-    client.queued_bytes += packet.count;
+    Rpc.write(client, tprint("{\"jsonrpc\":\"2.0\",\"id\":%,\"result\":%}", id, result));
 }
 
 send :: (client: *Client, method: string, params: string, id: int = 0) {
-    if !client.running || client.failed return;
-
     body := ifx id > 0 then tprint("{\"jsonrpc\":\"2.0\",\"id\":%,\"method\":%,\"params\":%}", id, quote(method), params)
         else tprint("{\"jsonrpc\":\"2.0\",\"method\":%,\"params\":%}", quote(method), params);
-    packet := tprint("Content-Length: %\r\n\r\n%", body.count, body);
 
-    lock(*client.mutex);
-    defer unlock(*client.mutex);
-
-    if client.queued_bytes + packet.count > MAX_MESSAGE * 2 {
-        client.writer_failed = true;
-        return;
-    }
-
-    array_add(*client.outgoing, copy_string(packet));
-    client.queued_bytes += packet.count;
-}
-
-// Only the writer thread can wait on pipe capacity. UI reads use timeout zero.
-write_packets :: (thread: *Thread) -> s64 {
-    client := cast(*Client) thread.data;
-
-    while true {
-        packet: string;
-
-        lock(*client.mutex);
-        stop := client.stopping;
-        if !stop && client.outgoing.count {
-            packet = client.outgoing[0];
-            array_ordered_remove_by_index(*client.outgoing, 0);
-            client.queued_bytes -= packet.count;
-        }
-
-        unlock(*client.mutex);
-        if stop break;
-
-        if !packet.count {
-            sleep_milliseconds(2);
-            continue;
-        }
-
-        at := 0;
-        while at < packet.count {
-            ok, count := write_to_process(*client.process, .{ packet.count - at, packet.data + at });
-            if !ok || count <= 0 {
-                lock(*client.mutex);
-                client.writer_failed = true;
-                unlock(*client.mutex);
-                break;
-            }
-
-            at += count;
-        }
-
-        free(packet);
-    }
-
-    return 0;
+    Rpc.write(client, body);
 }
 
 request :: (client: *Client, method: string, params: string, uri: string = "", version: int = 0, cursor: int = 0) -> int {
@@ -372,100 +219,36 @@ cancel_document :: (client: *Client, uri: string, tokens := false, keep_completi
 }
 
 start :: (client: *Client, executable: string, root: string) -> bool {
-    client.running = create_process(*client.process, executable, working_directory = root, capture_and_return_output = true);
-    if !client.running return false;
+    command := string.[executable];
 
-    init(*client.mutex);
+    if !Rpc.start(client, command, root) return false;
 
-    if !thread_init(*client.writer, write_packets) {
-        destroy(*client.mutex);
-        kill_process(*client.process);
-        deinit(*client.process);
-        client.running = false;
-
-        return false;
-    }
-
-    client.writer.data = client;
-    thread_start(*client.writer);
     client.started_at = to_milliseconds(current_time_monotonic());
     request(client, "initialize", tprint("{\"processId\":null,\"rootUri\":%,\"capabilities\":{\"workspace\":{\"semanticTokens\":{\"refreshSupport\":true}},\"general\":{\"positionEncodings\":[\"utf-16\"]},\"textDocument\":{\"hover\":{\"contentFormat\":[\"markdown\",\"plaintext\"]},\"completion\":{\"contextSupport\":true,\"completionItem\":{\"snippetSupport\":false,\"documentationFormat\":[\"markdown\",\"plaintext\"],\"labelDetailsSupport\":true,\"resolveSupport\":{\"properties\":[\"documentation\",\"detail\",\"additionalTextEdits\"]}},\"completionItemKind\":{\"valueSet\":[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25]}},\"publishDiagnostics\":{\"versionSupport\":true},\"semanticTokens\":{\"requests\":{\"full\":{\"delta\":true},\"range\":true},\"tokenTypes\":[],\"tokenModifiers\":[],\"formats\":[\"relative\"]}}},\"initializationOptions\":{\"trusted\":false}}", quote(uri(root))));
 
     return true;
 }
 
-// Bounded work per frame; drain stderr too so logging cannot fill the server's pipe.
+// Read what the server sent, and give up on one that closed or that never answered `initialize`.
 poll :: (client: *Client) {
     if !client.running || client.failed return;
 
-    lock(*client.mutex);
-    if client.writer_failed client.failed = true;
-
-    unlock(*client.mutex);
     if !client.ready && to_milliseconds(current_time_monotonic()) - client.started_at > 15000 client.failed = true;
 
-    output: [16384] u8;
-    errors: [4096] u8;
+    Rpc.poll(client);
 
-    for 0..7 {
-        ok, count, error_count := read_from_process(*client.process, output, errors, 0);
-        if !ok {
-            client.failed = true;
-            return;
-        }
-
-        for 0..count - 1 array_add(*client.input, output[it]);
-
-        if client.input.count > MAX_MESSAGE + 8192 {
-            client.failed = true;
-            return;
-        }
-
-        if count == 0 && error_count == 0 break;
-    }
-
-    if client.process.output.eof client.failed = true;
+    if client.closed client.failed = true;
 }
 
 stop :: (client: *Client) {
-    if client.running {
-        lock(*client.mutex);
-        client.stopping = true;
-        unlock(*client.mutex);
-        kill_process(*client.process);
-        thread_is_done(*client.writer, -1);
-        thread_deinit(*client.writer);
-        destroy(*client.mutex);
-        deinit(*client.process);
-    }
-
-    for client.outgoing free(it);
-
-    array_free(client.outgoing);
     for *client.pending free_pending(it);
 
     array_free(client.pending);
-    array_free(client.input);
+    Rpc.stop(client);
     client.* = .{};
 }
 
-get :: (value: *Json_Value, name: string) -> *Json_Value {
-    if !value return null;
-    return Tree.get(value, name);
-}
-
-number :: (value: *Json_Value) -> int {
-    if !value return 0;
-    n, _ := as_s64(value);
-    return n;
-}
-
-text :: (value: *Json_Value) -> string {
-    if !value || value.kind != .STRING return "";
-    return value.text;
-}
-
-read_position :: (value: *Json_Value) -> Position {
+read_position :: (value: *Tree.Json_Value) -> Position {
     return .{ line = number(get(value, "line")), character = number(get(value, "character")) };
 }
 
