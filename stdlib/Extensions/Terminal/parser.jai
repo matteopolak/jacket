@@ -85,14 +85,7 @@ terminal_action :: (data: *void, action: Vt.Vt_Action) {
             if g.y == g.top scroll_down(g);
             else g.y = max(0, g.y - 1);
         } else if byte == #char "c" {
-            g.attr = .{};
-            g.x = 0;
-            g.y = 0;
-            g.wrap_pending = false;
-            g.top = 0;
-            g.bottom = g.rows - 1;
-            for y: 0..g.rows - 1 clear_row(g, y);
-
+            reset_screen(g);
         }
     }
 }
@@ -107,6 +100,32 @@ restore_cursor :: (g: *Grid) {
     g.x = min(g.save_x, g.cols - 1);
     g.y = min(g.save_y, g.rows - 1);
     g.wrap_pending = g.save_wrap;
+}
+
+// RIS: both screens blank, and everything a program can set back to how a new grid has it. The scrollback,
+// the title and the queued replies stay.
+reset_screen :: (g: *Grid) {
+    if g.alternate swap(*g.cells, *g.saved);
+
+    g.alternate = false;
+    g.bracketed = false;
+    g.application_cursor = false;
+    g.cursor_visible = true;
+    g.cursor_shape = .BLOCK;
+    g.cursor_blink = true;
+    g.attr = .{};
+    g.x = 0;
+    g.y = 0;
+    g.wrap_pending = false;
+    g.top = 0;
+    g.bottom = g.rows - 1;
+    save_cursor(g);
+    g.primary_x = 0;
+    g.primary_y = 0;
+    g.primary_wrap = false;
+
+    for *g.saved it.* = .{};
+    for y: 0..g.rows - 1 clear_row(g, y);
 }
 
 // DECSCUSR: 0 and 1 are a blinking block, 2 a steady block, 3 and 4 an underline, 5 and 6 a bar (odd values blink).
