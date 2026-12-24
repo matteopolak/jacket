@@ -302,3 +302,23 @@ describe("install", () => {
     assert.ok(store.isInstalled("0.4.0", zip));
   });
 });
+
+describe("removing old versions", () => {
+  it("leaves one that cannot be removed, and removes the others", async () => {
+    const store = new ToolchainStore(mkdtempSync(path.join(tmpdir(), "jai-toolchain-")), "win32");
+    for (const version of ["0.1.0", "0.2.0", "0.3.0"]) await fs.mkdir(store.versionDir(version), { recursive: true });
+    const kept: string[] = [];
+    // Windows refuses to delete the server that is still running.
+    const removed = await store.removeAllBut(
+      "0.3.0",
+      (entry) => kept.push(entry),
+      async (target, options) => {
+        if (String(target) === store.versionDir("0.1.0")) throw Object.assign(new Error("EPERM"), { code: "EPERM" });
+        await fs.rm(target, options);
+      },
+    );
+    assert.equal(kept.length, 1);
+    assert.equal(removed.length, 1);
+    assert.ok(existsSync(store.versionDir("0.3.0")));
+  });
+});

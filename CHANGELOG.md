@@ -141,6 +141,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 
 - `#bake_arguments` that fixes every polymorph variable runs the `#modify` block on the values.
 - A float module parameter given an integer stays a float; a procedure or type is rejected.
+- VS Code installs a newer toolchain while an older version is still running on Windows.
 - Changing an unrelated editor setting no longer undoes the indexing choice from the status bar.
 - VS Code shows generated code on go to definition, instead of saying the server is not running.
 - `return 1, b = 2;` works when the first result has no name.
