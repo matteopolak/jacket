@@ -28,7 +28,6 @@
 // What the Windows engine keeps. The fields exist everywhere so that `Engine` has one shape.
 Iocp_State :: struct {
     port: s64;
-    sockets_started: bool;
     accept_ex: *void;
     connect_ex: *void;
 
@@ -57,10 +56,11 @@ Iocp_State :: struct {
         engine.iocp = state;
         engine.backend = .IOCP;
 
+        // Never undone: the last `WSACleanup` closes every socket of the process, those a program keeps from one
+        // `io_run` to the next included.
         wsa_data: Winsock.WSADATA;
 
         assert(Winsock.WSAStartup(0x0202, *wsa_data) == 0, "Io: Winsock did not start");
-        state.sockets_started = true;
 
         state.port = cast(s64) Windows_Api.CreateIoCompletionPort(Windows_Api.INVALID_HANDLE_VALUE, null, 0, 1);
         assert(state.port != 0, "Io: could not create a completion port");
@@ -101,8 +101,6 @@ Iocp_State :: struct {
         ring_close(state);
 
         Windows_Api.CloseHandle(as_handle(state.port));
-
-        if state.sockets_started Winsock.WSACleanup();
 
         free(state);
         engine.iocp = null;
