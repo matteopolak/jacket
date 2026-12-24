@@ -11,6 +11,8 @@ pub struct StoredDebug {
     /// An index into `StoredBody::files`.
     pub file: u32,
     pub line: u32,
+    /// The result's type, an index into `types`.
+    pub result: Option<u32>,
     /// Each scope as its parent, line and column.
     pub scopes: Vec<(u32, u32, u32)>,
     pub vars: Vec<StoredVar>,
@@ -41,17 +43,25 @@ impl Compiler {
         let mut types: Vec<(u32, SymType)> = Vec::new();
         let mut vars = Vec::new();
 
-        for var in &debug.vars {
-            let at = if let Some(at) = types.iter().position(|(t, _)| *t == var.ty) {
+        let mut place = |compiler: &mut Self, ty: u32| -> Option<u32> {
+            let at = if let Some(at) = types.iter().position(|(t, _)| *t == ty) {
                 at
             } else {
-                types.push((var.ty, self.sym_type(TypeId(var.ty))?));
+                types.push((ty, compiler.sym_type(TypeId(ty))?));
                 types.len() - 1
             };
 
+            Some(at as u32)
+        };
+        let result = match debug.result {
+            Some(ty) => Some(place(self, ty)?),
+            None => None,
+        };
+
+        for var in &debug.vars {
             vars.push(StoredVar {
                 name: var.name.clone(),
-                ty: at as u32,
+                ty: place(self, var.ty)?,
                 addr: var.addr,
                 arg: var.arg,
                 scope: var.scope,
@@ -64,6 +74,7 @@ impl Compiler {
             name: debug.name.clone(),
             file: seen.iter().position(|f| f.0 == debug.file)? as u32,
             line: debug.line,
+            result,
             scopes: debug
                 .scopes
                 .iter()

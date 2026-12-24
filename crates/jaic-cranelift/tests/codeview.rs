@@ -116,6 +116,14 @@ fn codeview_describes_procedures_variables_lines_and_types() {
     );
     assert!(text.contains("VersionName: jaic (Cranelift)"), "{text}");
 
+    // `helper` returns an `s64` and `main` nothing: each has a procedure type that says so.
+    for result in ["__int64 (0x13)", "void (0x3)"] {
+        assert!(
+            text.contains(&format!("ReturnType: {result}")),
+            "no procedure returning {result} in {text}"
+        );
+    }
+
     let helper = procedure(&text, "helper");
 
     for (name, ty) in [

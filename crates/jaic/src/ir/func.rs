@@ -218,6 +218,9 @@ pub struct FuncDebug {
     /// Index into `Program::file_paths`.
     pub file: u32,
     pub line: u32,
+    /// Key into `Program::debug_types` of the result, the first of several: DWARF and `CodeView`
+    /// give a procedure one. `None` for a procedure that returns nothing.
+    pub result: Option<u32>,
     /// Lexical scopes. Entry 0 is the procedure body itself; `Inst::Loc::scope` and
     /// `DebugVar::scope` index this.
     pub scopes: Vec<DebugScope>,

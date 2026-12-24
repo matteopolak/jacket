@@ -1,7 +1,7 @@
 //! Native debug information (DWARF and `CodeView`) for lowered programs.
 //!
 //! 1. **Sema records** (`sema/debug_info.rs`), only when `Options::debug_info` is set (never for `-interp`/`-check`):
-//!    - `begin_func_debug` gives each procedure an `ir::FuncDebug` table: name, line, lexical scopes, variables.
+//!    - `begin_func_debug` gives each procedure an `ir::FuncDebug` table: name, line, result type, lexical scopes, variables.
 //!    - `debug_var` records a named local, parameter, result or loop variable with its type, line and the IR value holding its address. Temporaries and `_` are skipped.
 //!    - Every `Inst::Loc` carries a scope index so the backend picks the right lexical block. A macro expansion's block nests in the block of its call site, so a breakpoint in the body shows the caller's locals as well as the body's own.
 //!    - `collect_debug_types` turns each referenced type into an `ir::DebugType`. `string` is `{count, data}`, arrays are `{count, data, allocated, allocator}`, `Type` is a typedef of `*Type_Info`, and `Code` and procedure types are typedefs of `*void`. An `enum_flags`'s underlying type is a typedef named `enum_flags <base>`, `CodeView` names are natvis-compatible templates (`jai::Array_View<s64>`), and a struct declared in another's body (`StructInfo::owner`) is nested in its owner (`DebugType::scope`), so debuggers name it `Table(...)::Entry`.
@@ -97,7 +97,6 @@ pub(crate) struct DebugInfo<'ctx, 'p> {
     files: RefCell<HashMap<u32, Md>>,
     /// Debug type per `Program::debug_types` key (`None`: no storage, e.g. `void`).
     types: RefCell<HashMap<u32, Option<Md>>>,
-    subroutine_type: Md,
     cu_file: Md,
     format: DebugFormat,
 }
@@ -145,7 +144,6 @@ impl<'ctx, 'p> DebugInfo<'ctx, 'p> {
             optimized,
             files: RefCell::new(HashMap::default()),
             types: RefCell::new(HashMap::default()),
-            subroutine_type: std::ptr::null_mut(),
             cu_file: std::ptr::null_mut(),
             format,
         };
@@ -158,7 +156,6 @@ impl<'ctx, 'p> DebugInfo<'ctx, 'p> {
 
         this.cu_file = this.unit_file(main_file);
         raw::compile_unit(builder, this.cu_file, optimized);
-        this.subroutine_type = raw::subroutine_type(builder, this.cu_file);
         this
     }
 
@@ -449,6 +446,11 @@ impl<'ctx, 'p> DebugInfo<'ctx, 'p> {
             }
             _ => name,
         };
+        let result = debug
+            .and_then(|d| d.result)
+            .and_then(|key| self.ty(key))
+            .unwrap_or(std::ptr::null_mut());
+        let ty = raw::subroutine_type(self.builder, self.cu_file, result);
         // No linkage name: debuggers would show the internal symbol (`name.index`) instead.
         let sp = raw::function(
             self.builder,
@@ -457,7 +459,7 @@ impl<'ctx, 'p> DebugInfo<'ctx, 'p> {
                 name,
                 linkage: "",
                 line,
-                ty: self.subroutine_type,
+                ty,
                 local,
                 optimized: self.optimized,
             },

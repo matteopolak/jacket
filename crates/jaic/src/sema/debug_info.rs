@@ -28,7 +28,13 @@ impl Compiler {
     }
 
     /// Start the debug side table of a procedure body being lowered.
-    pub(super) fn begin_func_debug(&mut self, f: &mut FnCtx, id: ProcId, span: Span) {
+    pub(super) fn begin_func_debug(
+        &mut self,
+        f: &mut FnCtx,
+        id: ProcId,
+        span: Span,
+        returns: &[TypeId],
+    ) {
         if !self.options.debug_info() {
             return;
         }
@@ -40,6 +46,7 @@ impl Compiler {
             name,
             file: span.file.0,
             line,
+            result: returns.first().map(|t| t.0),
             scopes: vec![ir::DebugScope {
                 parent: 0,
                 line,
@@ -195,6 +202,7 @@ impl Compiler {
 
             if let Some(debug) = func.as_ref().and_then(|f| f.debug.as_ref()) {
                 pending.extend(debug.vars.iter().map(|v| v.ty));
+                pending.extend(debug.result);
             }
         }
 
