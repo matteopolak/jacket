@@ -565,7 +565,7 @@ fn set(cx: &Call, interp: &mut Interp, ws: i64, at: u64, ty: TypeId) -> Result<(
         }
 
         cx.registry()
-            .set_number(ws, option, value)
+            .set_number(ws, option, name, value)
             .map_err(Trap::new)?;
     }
 
