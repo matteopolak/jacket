@@ -390,8 +390,8 @@ converse_h2 :: (client: *Client, conn: *H2_Conn, method: Method, method_text: st
 
     if body.count == 0 {
         stream.local_ended = true;
-    } else if !h2_send_data(stream, body, true) && !(stream.has_head && stream.remote_ended && !stream.reset_by_peer && !stream.reset_sent) {
-        // A server that has answered in full may stop the upload (RST_STREAM NO_ERROR): its answer stands.
+    } else if !h2_send_data(stream, body, true, unless_refused = true) && !(stream.has_head && stream.remote_ended && !stream.reset_by_peer && !stream.reset_sent) {
+        // A server that has answered in full may stop the upload (RST_STREAM NO_ERROR) or refuse it: its answer stands.
         failure := h2_stream_failure(stream);
 
         h2_reset_stream(conn, stream, .CANCEL);
@@ -421,6 +421,11 @@ converse_h2 :: (client: *Client, conn: *H2_Conn, method: Method, method_text: st
             return .{}, true, io_failure(error, "waiting for the response"), false;
         }
     }
+
+    // An upload the answer stopped leaves the stream half open; it is reset once the body has been taken.
+    abandoned := !stream.local_ended && stream.remote_ended;
+
+    if abandoned stream.refs += 1;
 
     list: [..] Header_Field;
     list.allocator = temp;
@@ -464,6 +469,11 @@ converse_h2 :: (client: *Client, conn: *H2_Conn, method: Method, method_text: st
         } else {
             source.has_stored = true;
         }
+    }
+
+    if abandoned {
+        h2_reset_stream(conn, stream, .CANCEL);
+        h2_stream_release(stream);
     }
 
     return response, true, .{}, false;

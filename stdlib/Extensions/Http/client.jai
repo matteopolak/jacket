@@ -1072,15 +1072,14 @@ converse :: (client: *Client, stream: Link, method: Method, method_text: string,
 
     append_bytes(*out, body.data, body.count);
 
-    _, write_error := Io.write(stream.writer, out);
+    // A long request goes out on a fiber of its own while this one reads: a server may answer and close, or stop
+    // reading, before it has taken the whole body. A reset drops what had not been received by then (on Windows),
+    // so the read has to be waiting already.
+    upload: Upload;
 
-    // A server may answer and close before it has taken the whole request: its answer is read before the failed
-    // write is reported. A deadline or a cancel ends the exchange here.
-    if write_error == .TIMED_OUT || write_error == .CANCELED return .{}, false, io_failure(write_error, "sending the request");
+    start_upload(*upload, stream.writer, out);
 
-    send_failure: Client_Error;
-
-    if write_error != .NONE send_failure = io_failure(write_error, "sending the request");
+    defer end_upload(*upload, stop = true);
 
     source := take_source();
     success := false;
@@ -1119,7 +1118,12 @@ converse :: (client: *Client, stream: Link, method: Method, method_text: string,
     while !got_head {
         count, read_error := Io.read(stream.reader, source.buffer);
 
-        if send_failure.kind != .NONE && (read_error != .NONE || count == 0) return .{}, started, send_failure;
+        // With no answer to give, a request that did not get through is what went wrong.
+        if read_error != .NONE || count == 0 {
+            end_upload(*upload, stop = true);
+
+            if upload.error != .NONE && upload.error != .CANCELED return .{}, started, io_failure(upload.error, "sending the request");
+        }
 
         if read_error != .NONE return .{}, started, io_failure(read_error, "reading the response");
 
@@ -1167,8 +1171,19 @@ converse :: (client: *Client, stream: Link, method: Method, method_text: string,
     source.kind = source.parser.head.body;
     source.length = source.parser.head.content_length;
     note_codings(source, headers_list);
+
+    // A server that refuses the request does not want the rest of it (RFC 9112 9.5): its answer is read whole, and
+    // then the upload stops. Any other answer waits for the body to be sent.
+    refused := !upload.finished && status >= 300;
+
+    if !refused {
+        waited := end_upload(*upload, stop = false);
+
+        if waited != .NONE return .{}, true, io_failure(waited, "sending the request");
+    }
+
     // A connection the request did not get through is not used again.
-    source.keep_alive = source.parser.head.keep_alive && send_failure.kind == .NONE;
+    source.keep_alive = source.parser.head.keep_alive && !refused && upload.error == .NONE;
     source.held = true;
 
     response := build_response(status, reason, headers_list, note);
@@ -1182,7 +1197,8 @@ converse :: (client: *Client, stream: Link, method: Method, method_text: string,
     // No body to wait for (HEAD, 204, 304, Content-Length: 0), or all of it came with the head
     // (a small answer): take it into memory, and the connection is free at once. A response
     // that is dropped unread then costs nothing.
-    arrived := source.kind == .NONE || (source.kind == .LENGTH && source.length <= source.input.count && source.length <= source.max_size);
+    // A refusal is taken now too: stopping the upload can cost the connection (TLS).
+    arrived := refused || source.kind == .NONE || (source.kind == .LENGTH && source.length <= source.input.count && source.length <= source.max_size);
 
     if arrived {
         failure := read_all(source, *source.stored);
@@ -1201,6 +1217,58 @@ converse :: (client: *Client, stream: Link, method: Method, method_text: string,
     if source.held register_source(source);
 
     return response, true, .{};
+}
+
+// A request up to this long is written before the answer is read: it fits the socket's buffer, so there is
+// nothing to read early for.
+REQUEST_WRITTEN_AT_ONCE :: 16 * 1024;
+
+// A request being written while its answer is read.
+Upload :: struct {
+    writer: Io.Writer;
+    bytes: [] u8;
+    error: Io.Io_Error; // of the write, once `finished`
+    finished: bool;
+    done: Io.Wait_Group;
+    fiber: Io.Fiber_Handle;
+}
+
+start_upload :: (upload: *Upload, writer: Io.Writer, bytes: [] u8) {
+    upload.writer = writer;
+    upload.bytes = bytes;
+
+    if bytes.count <= REQUEST_WRITTEN_AT_ONCE {
+        _, upload.error = Io.write(writer, bytes);
+        upload.finished = true;
+
+        return;
+    }
+
+    Io.add(*upload.done, 1);
+
+    upload.fiber = Io.spawn((upload: *Upload) {
+        _, upload.error = Io.write(upload.writer, upload.bytes);
+        upload.finished = true;
+
+        Io.done(*upload.done);
+    }, upload);
+}
+
+// Waits for the upload to be over, cancelling it first with `stop`. Returns why the waiting ended early (the request's
+// deadline, or a cancel), after stopping the upload: it is never left running. Safe to call again.
+end_upload :: (upload: *Upload, stop: bool) -> Io.Io_Error {
+    error: Io.Io_Error;
+
+    if !stop && !upload.finished error = Io.wait(*upload.done);
+
+    if !upload.finished {
+        Io.cancel(upload.fiber);
+        Io.with_grace(Io.NO_DEADLINE, #code {
+            Io.wait(*upload.done);
+        });
+    }
+
+    return error;
 }
 
 io_failure :: (error: Io.Io_Error, what: string) -> Client_Error {

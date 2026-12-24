@@ -22,6 +22,9 @@ reply_to :: (target: string) -> string {
     return tprint("HTTP/1.1 200 OK\r\nContent-Length: %\r\n\r\n%", target.count, target);
 }
 
+// Set once the client has its answer to `/stops-reading`.
+upload_refused: bool;
+
 // Answers the requests of one connection until the client closes it.
 serve_connection :: (stream: Io.Tcp_Stream) {
     defer Io.close(stream);
@@ -49,6 +52,15 @@ serve_connection :: (stream: Io.Tcp_Stream) {
         if contains(head, " /too-large ") {
             Io.write(stream, "HTTP/1.1 413 Content Too Large\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
             Io.sleep(200);
+
+            return;
+        }
+
+        // Answers and takes no more of the upload, without closing: the client has to see the answer while it sends.
+        if contains(head, " /stops-reading ") {
+            Io.write(stream, "HTTP/1.1 413 Content Too Large\r\nContent-Length: 9\r\nConnection: close\r\n\r\ntoo large");
+
+            while !upload_refused Io.sleep(10);
 
             return;
         }
@@ -198,6 +210,23 @@ answer_before_upload_ends :: (api: *Client) {
     check(http_statistics().idle_connections == 0, "and the connection is not kept");
 }
 
+// A server that answers during an upload and stops reading it: the answer is the result, without waiting for the
+// request's deadline.
+answer_while_uploading :: (api: *Client) {
+    close_idle_connections();
+
+    big := NewArray(8 * 1024 * 1024, u8);
+
+    defer array_free(big);
+
+    text := answer(api, .{ method = .POST, url = "/stops-reading", body = big });
+
+    upload_refused = true;
+
+    check(text == "too large", "the answer to a refused upload: %", text);
+    check(http_statistics().idle_connections == 0, "and that connection is not kept");
+}
+
 // A `Host` or `User-Agent` of the caller's replaces the client's, with or without a field id.
 own_host_and_agent :: (api: *Client) {
     headers := Header_Field.[.{ name = "host", value = "virtual.example" }, .{ name = "User-Agent", value = "mine" }];
@@ -227,13 +256,46 @@ counting :: (mode: Allocator_Mode, size: s64, old_size: s64, old_memory: *void, 
     return counted.proc(mode, size, old_size, old_memory, counted.data);
 }
 
-// The one-call helpers leave nothing behind when the request fails.
+// Fails each one-call helper once against `url`.
+fail_one_call_helpers :: (url: string) {
+    _, error := get_text(url);
+
+    check(error.kind == .TRANSPORT, "get_text: %", error_text(error));
+
+    _, json_error := get_json(url, int);
+
+    check(json_error.kind == .TRANSPORT, "get_json: %", error_text(json_error));
+
+    download_error := download(url, "never-written");
+
+    check(download_error.kind == .TRANSPORT, "download: %", error_text(download_error));
+}
+
+// A server that closes each connection without an answer.
+hang_up :: (listener: Io.Tcp_Listener) {
+    while true {
+        stream, error := Io.accept(listener);
+
+        if error != .NONE break;
+
+        Io.close(stream);
+    }
+}
+
+// The one-call helpers leave nothing behind when the request fails, whether the connection is refused or closed
+// unanswered. A refused connection takes Windows about two seconds, so each helper meets only one a round.
 failed_one_call_helpers :: () {
+    closed, _ := Io.tcp_listen("127.0.0.1:0");
+    closed_address, _ := Io.local_address(closed);
+    refused := copy_string(tprint("http://%/", Io.address_to_string(closed_address)));
+
+    Io.close(closed);
+
     listener, _ := Io.tcp_listen("127.0.0.1:0");
     address, _ := Io.local_address(listener);
-    url := copy_string(tprint("http://%/", Io.address_to_string(address)));
+    unanswered := copy_string(tprint("http://%/", Io.address_to_string(address)));
 
-    Io.close(listener);
+    Io.spawn(hang_up, listener);
 
     counted = context.allocator;
 
@@ -245,26 +307,18 @@ failed_one_call_helpers :: () {
         for round: 0..1 {
             before := live_blocks;
 
-            for 1..20 {
-                _, error := get_text(url);
+            fail_one_call_helpers(refused);
 
-                check(error.kind == .TRANSPORT, "get_text: %", error_text(error));
-
-                _, json_error := get_json(url, int);
-
-                check(json_error.kind == .TRANSPORT, "get_json: %", error_text(json_error));
-
-                download_error := download(url, "never-written");
-
-                check(download_error.kind == .TRANSPORT, "download: %", error_text(download_error));
-            }
+            for 1..20 fail_one_call_helpers(unanswered);
 
             // The first round also fills the scheduler's pools.
-            if round == 1 check(live_blocks == before, "% blocks left behind by 60 failed calls", live_blocks - before);
+            if round == 1 check(live_blocks == before, "% blocks left behind by 63 failed calls", live_blocks - before);
         }
     }
 
-    free(url);
+    Io.close(listener);
+    free(refused);
+    free(unanswered);
 }
 
 main :: () {
@@ -292,6 +346,7 @@ main :: () {
         unsolicited_answer(*api);
         closed_while_idle(*api);
         answer_before_upload_ends(*api);
+        answer_while_uploading(*api);
         own_host_and_agent(*api);
         failed_one_call_helpers();
 

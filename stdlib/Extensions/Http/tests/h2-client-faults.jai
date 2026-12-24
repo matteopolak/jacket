@@ -26,7 +26,11 @@ Mode :: enum {
     REFUSE_FIRST;
     GOAWAY_AFTER_THREE;
     ANSWER_EARLY;
+    ANSWER_AND_STOP_READING;
 }
+
+// Set once the client has its answer in `answered_while_uploading`.
+upload_refused: bool;
 
 // What the fake server does, and what it saw.
 Script :: struct {
@@ -238,6 +242,24 @@ handle_connection :: (handling: Handling) {
                 h2_put_headers(*reply, id, head, true, 16384);
                 h2_put_rst_stream(*reply, id, .NO_ERROR);
                 put(tls, reply);
+
+            case .ANSWER_AND_STOP_READING;
+                // The whole response and nothing else: no RST_STREAM, and no window for the rest of the upload.
+                head: [..] u8;
+                head.allocator = temp;
+
+                hpack_encode_start(*encoder, *head);
+                hpack_encode_field(*encoder, *head, ":status", "413");
+
+                reply: [..] u8;
+                reply.allocator = temp;
+
+                h2_put_headers(*reply, id, head, true, 16384);
+                put(tls, reply);
+
+                while !upload_refused Io.sleep(10);
+
+                return;
 
             case .TRAILERS;
                 respond(tls, *encoder, id, path);
@@ -496,6 +518,33 @@ answered_early :: () {
     Io.close(script.listener);
 }
 
+// An answer with no RST_STREAM and no window for the rest of the upload is still the result.
+answered_while_uploading :: () {
+    script: Script;
+    client_config: Tls.Tls_Config;
+
+    script.mode = .ANSWER_AND_STOP_READING;
+
+    api: Client;
+
+    api.base_url = begin_script(*script, *client_config);
+    api.tls = *client_config;
+
+    big := NewArray(1024 * 1024, u8);
+
+    defer array_free(big);
+
+    response, error := send(*api, .{ method = .POST, url = "/upload", body = big, timeout = 5000 });
+
+    upload_refused = true;
+
+    check(error.kind == .NONE && response.status == 413, "the answer to a refused upload: % %", response.status, error_text(error));
+
+    close(*response);
+    close_idle_connections();
+    Io.close(script.listener);
+}
+
 // An HTTP/2 connection idle past `idle_timeout` is closed by the next request, whatever origin it is for.
 idle_connections_expire :: () {
     first, second: Script;
@@ -543,6 +592,7 @@ main :: () {
         run_script(.GOAWAY_AFTER_THREE, string.["/r0", "/r1", "/r2"], goaway);
         exchange_not_replayed();
         answered_early();
+        answered_while_uploading();
         idle_connections_expire();
     }
 
