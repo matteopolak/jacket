@@ -117,6 +117,7 @@ vorbis_opens_a_name_outside_ascii_past_260_characters :: (t: *Test) {
 
     path := tprint("%/ton élan 音.ogg", folder);
     bytes, read := read_entire_file(tprint("%../../../Sound_Player/tests/fixtures/tone.ogg", #filepath));
+
     defer free(bytes);
 
     require(read && write_entire_file(path, bytes) && path.count > 260);
@@ -126,6 +127,7 @@ vorbis_opens_a_name_outside_ascii_past_260_characters :: (t: *Test) {
     defer Audio.close(*r);
     expect_equal(r.frames, 4416);
     output: [512] s16;
+
     expect_equal(Audio.read(*r, output), 256);
 } @test @skip_on(.WASM)
 
