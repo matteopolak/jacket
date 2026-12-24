@@ -1042,6 +1042,11 @@ fn unsupported_compiler_requests_are_errors() {
             "jaic cannot build for `os_target = .PS5`",
         ),
         (
+            "value",
+            "options := get_build_options(w); options.cast_bounds_check = xx 3; set_build_options(options, w);",
+            "`cast_bounds_check` has no value 3",
+        ),
+        (
             "scope",
             "add_build_string(\"x :: 1;\", w, #code { y := 2; });",
             "add_build_string: Code scope must belong to the running workspace",

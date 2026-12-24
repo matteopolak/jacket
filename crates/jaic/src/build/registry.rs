@@ -287,14 +287,12 @@ impl Workspaces {
         &mut self,
         id: i64,
         option: WorkspaceNumber,
+        name: &str,
         raw: u64,
     ) -> Result<(), String> {
-        fn member<T>(
-            option: WorkspaceNumber,
-            raw: u64,
-            decode: fn(u64) -> Option<T>,
-        ) -> Result<T, String> {
-            decode(raw).ok_or_else(|| format!("internal: {option:?} has no value {raw}"))
+        // `name` is the `Build_Options` field the value came from.
+        fn member<T>(name: &str, raw: u64, decode: fn(u64) -> Option<T>) -> Result<T, String> {
+            decode(raw).ok_or_else(|| format!("`{name}` has no value {raw}"))
         }
 
         let current_cpu = self.env.options.cpu();
@@ -302,10 +300,10 @@ impl Workspaces {
 
         match option {
             WorkspaceNumber::OutputType => {
-                s.output_type = member(option, raw, OutputType::from_raw)?;
+                s.output_type = member(name, raw, OutputType::from_raw)?;
             }
             WorkspaceNumber::OsTarget => {
-                s.os = Some(match member(option, raw, OsTag::from_raw)? {
+                s.os = Some(match member(name, raw, OsTag::from_raw)? {
                     OsTag::Windows => TargetOs::Windows,
                     OsTag::MacOS => TargetOs::MacOS,
                     OsTag::IOS => TargetOs::IOS,
@@ -316,7 +314,7 @@ impl Workspaces {
                 });
             }
             WorkspaceNumber::CpuTarget => {
-                s.cpu = Some(match member(option, raw, CpuTag::from_raw)? {
+                s.cpu = Some(match member(name, raw, CpuTag::from_raw)? {
                     CpuTag::X64 => TargetCpu::X64,
                     CpuTag::Arm64 => TargetCpu::Arm64,
                     // `.CUSTOM` names every CPU the enum lacks: keep the one this build has
@@ -335,44 +333,40 @@ impl Workspaces {
             WorkspaceNumber::TemporaryStorageSize => s.temporary_storage_size = Some(raw as i64),
             WorkspaceNumber::ArrayBoundsCheck => {
                 s.array_bounds_check =
-                    Some(member(option, raw, ArrayBoundsCheck::from_raw)? != ArrayBoundsCheck::Off);
+                    Some(member(name, raw, ArrayBoundsCheck::from_raw)? != ArrayBoundsCheck::Off);
             }
             WorkspaceNumber::NullPointerCheck => {
-                s.null_pointer_check = Some(member(option, raw, Toggle::from_raw)? != Toggle::Off);
+                s.null_pointer_check = Some(member(name, raw, Toggle::from_raw)? != Toggle::Off);
             }
             WorkspaceNumber::ArithmeticOverflowCheck => {
-                s.arithmetic_overflow_check =
-                    Some(member(option, raw, CheckLevel::from_raw)? as u8);
+                s.arithmetic_overflow_check = Some(member(name, raw, CheckLevel::from_raw)? as u8);
             }
             WorkspaceNumber::CastBoundsCheck => {
-                s.cast_bounds_check = Some(member(option, raw, CheckLevel::from_raw)? as u8);
+                s.cast_bounds_check = Some(member(name, raw, CheckLevel::from_raw)? as u8);
             }
             WorkspaceNumber::EmitDebugInfo => {
-                s.emit_debug_info = Some(
-                    member(option, raw, DebugInfoSetting::from_raw)? != DebugInfoSetting::None,
-                );
+                s.emit_debug_info =
+                    Some(member(name, raw, DebugInfoSetting::from_raw)? != DebugInfoSetting::None);
             }
             WorkspaceNumber::DeadCodeElimination => {
                 s.dead_code_elimination =
-                    Some(match member(option, raw, DeadCodeSetting::from_raw)? {
+                    Some(match member(name, raw, DeadCodeSetting::from_raw)? {
                         DeadCodeSetting::None => DeadCode::None,
                         DeadCodeSetting::All => DeadCode::All,
                         DeadCodeSetting::ModulesOnly => DeadCode::ModulesOnly,
                     });
             }
             WorkspaceNumber::RuntimeSupportDefinitions => {
-                s.runtime_support_definitions =
-                    Some(member(option, raw, RuntimeSupport::from_raw)?);
+                s.runtime_support_definitions = Some(member(name, raw, RuntimeSupport::from_raw)?);
             }
             WorkspaceNumber::BacktraceOnCrash => {
-                s.backtrace_on_crash = Some(member(option, raw, Toggle::from_raw)? == Toggle::On);
+                s.backtrace_on_crash = Some(member(name, raw, Toggle::from_raw)? == Toggle::On);
             }
             WorkspaceNumber::BitcodeOptimization => {
-                s.optimization = member(option, raw, BitcodeOptimization::from_raw)?;
+                s.optimization = member(name, raw, BitcodeOptimization::from_raw)?;
             }
             WorkspaceNumber::MachineCodeOptimization => {
-                s.machine_code_optimization =
-                    member(option, raw, MachineCodeOptimization::from_raw)?;
+                s.machine_code_optimization = member(name, raw, MachineCodeOptimization::from_raw)?;
             }
         }
 

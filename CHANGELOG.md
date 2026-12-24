@@ -254,6 +254,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - Compile-time code that calls `fork` or `forkpty` no longer mixes up the processes' memory or hangs.
 - A static library named `alpha` is written as `alpha.a`, where `#library` finds it.
 - A linker that exits 0 without writing the program is now an error.
+- An invalid build option value names the field instead of reporting an internal error.
 
 #### Standard library
 
