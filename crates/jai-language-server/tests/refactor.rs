@@ -1042,3 +1042,11 @@ fn missing_fields_are_only_those_with_a_value_to_write() {
     assert!(out.contains("S.{a = 1, view = .[]}"), "{out}");
     assert!(!out.contains("---"), "{out}");
 }
+
+#[test]
+fn an_ifx_that_reads_the_name_it_declares_over_is_left_alone() {
+    let text =
+        "main :: () {\n    x := 1;\n    {\n        x := ifx x > 0 then x + 1 else 0;\n    }\n}\n";
+
+    declined(text, cursor(text, "x := ifx", 6), "Convert ifx to if/else");
+}

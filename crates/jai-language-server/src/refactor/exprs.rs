@@ -12,6 +12,17 @@ pub(super) fn header_poly(h: &ProcHeader) -> bool {
             .any(|r| r.ty.as_ref().is_some_and(jaic::sema::procs::has_poly))
 }
 
+/// Is `name` used in `e`?
+pub(super) fn mentions(e: &Expr, name: Sym) -> bool {
+    let mut found = false;
+
+    walk_node(Node::Expr(e), &mut Vec::new(), &mut |n, _| {
+        found |= matches!(n, Node::Expr(x) if matches!(x.kind, E::Ident(i) if i == name));
+        !found
+    });
+    found
+}
+
 /// Is `name` used by an expression in `stmts`?
 pub(super) fn mentioned_in(stmts: &[Stmt], name: Sym) -> bool {
     let mut found = false;

@@ -367,6 +367,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - A file not open that returns to its earlier text on disk loses the old error.
 - "Extract into variable" declares the type the value has in place, or is not offered.
 - "Add missing fields" leaves out fields it has no value for, instead of writing invalid code.
+- "Convert ifx to if/else" is not offered when the new variable would hide one it reads.
 - A file closed without saving can be opened again; its edits reach the program.
 
 #### Examples
