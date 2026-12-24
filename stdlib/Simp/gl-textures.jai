@@ -456,7 +456,7 @@ texture_mip_views :: (bitmap: *Bitmap) -> [..] Bitmap, bool {
         _, row_bytes := get_image_size(bitmap.format, width, height);
         stride := (row_bytes + 3) & ~cast(int) 3;
 
-        if level == 0 stride = bitmap.stride;
+        if level == 0 stride = row_stride(bitmap);
 
         rows := cast(int) height;
         if get_image_bytes_per_texel(bitmap.format) == 0 rows = (rows + 3) / 4;
