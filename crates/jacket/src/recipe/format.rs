@@ -27,9 +27,9 @@ pub struct Source {
     pub tag: String,
     /// What the tag writes between the version's numbers, when it is not `.`.
     pub separator: String,
-    /// The archive, with `{tag}` and `{version}`.
+    /// The archive, with `{tag}`, `{version}` and `{numbers}` (the version as the tag writes it).
     pub url: String,
-    /// The folder of the archive that holds the source, with `{tag}` and `{version}`.
+    /// The folder of the archive that holds the source, with the same placeholders as `url`.
     pub root: String,
     /// The git repository whose tags are the releases.
     pub repository: String,

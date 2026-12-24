@@ -273,8 +273,8 @@ def source_tree(recipe: str, table: dict, version: str) -> Path:
     source, own = table["source"], pin(table, version)
     written = version.replace(".", source.get("separator", "."))
     tag = source.get("tag", "").format(version=written)
-    url, root = (own.get(key, source.get(key, "")).replace("{tag}", tag).replace("{version}", version)
-                 for key in ("url", "root"))
+    url, root = (own.get(key, source.get(key, "")).replace("{tag}", tag).replace("{numbers}", written)
+                 .replace("{version}", version) for key in ("url", "root"))
     return unpacked(recipe, version, url, own["sha256"], root)
 
 

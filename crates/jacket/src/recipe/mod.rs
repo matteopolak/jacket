@@ -728,7 +728,11 @@ impl Recipe {
             version.replace('.', &source.separator)
         };
         let tag = source.tag.replace("{version}", &numbers);
-        let fill = |text: &str| text.replace("{tag}", &tag).replace("{version}", version);
+        let fill = |text: &str| {
+            text.replace("{tag}", &tag)
+                .replace("{numbers}", &numbers)
+                .replace("{version}", version)
+        };
         let beside = |wanted: &str| self.beside(wanted).cloned().map_err(plain);
 
         for define in &mut build.defines {

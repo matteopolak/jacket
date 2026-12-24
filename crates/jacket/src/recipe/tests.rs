@@ -275,6 +275,21 @@ fn a_tag_and_url_are_written_from_the_version() {
 }
 
 #[test]
+fn a_root_can_write_the_numbers_as_the_tag_does() {
+    let text = SMALL.replace(
+        "root = \"small-{version}\"",
+        "separator = \"_\"\nroot = \"small-{numbers}\"",
+    );
+    let resolved = parse(&text)
+        .unwrap()
+        .resolve("2.60", System::Linux)
+        .unwrap();
+
+    assert_eq!(resolved.root, "small-2_60");
+    assert_eq!(resolved.url, "https://example.com/v2_60/small-2.60.tar.gz");
+}
+
+#[test]
 fn a_tag_can_write_the_version_twice() {
     let recipe = Recipe::shipped("metal").unwrap();
 
