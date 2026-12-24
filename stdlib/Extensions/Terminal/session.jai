@@ -150,8 +150,18 @@ finished :: (session: *Session) -> bool {
     return session.eof && session.child.exited;
 }
 
-// Give the screen and the child's terminal another size. Returns false when the child refused it.
+// Give the screen and the child's terminal another size. Returns false, changing nothing, for a size below one cell
+// or when the child refused it.
+//
+// ```jai
+// session: Session;
+// session.grid = make_grid(10, 2);
+// defer close_session(*session);
+// assert(resize(*session, 20, 4));
+// assert(!resize(*session, 0, 4) && session.grid.cols == 20);
+// ```
 resize :: (session: *Session, cols: int, rows: int) -> bool {
+    if cols < 1 || rows < 1 return false;
     if cols == session.grid.cols && rows == session.grid.rows return true;
 
     if child_is_open(*session.child) && !resize_child(*session.child, cols, rows) return false;
