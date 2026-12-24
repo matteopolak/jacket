@@ -17,6 +17,10 @@ pub(super) type TopLevelAssert = (std::sync::Arc<ast::AssertStmt>, ScopeId);
 pub struct CompileTime {
     /// The interpreter compile-time code runs in.
     pub interp: Interp,
+    /// While run calls are recorded: the span each `#run` executes under, to the `#run`'s own.
+    pub(crate) plain_runs: crate::fxhash::HashMap<crate::source::Span, crate::source::Span>,
+    /// The code each `#run,host` executes, which asks the real processor what it is.
+    pub(crate) host_runs: crate::fxhash::HashSet<crate::source::Span>,
     /// Interpreter address of the compile-time `#Context`.
     pub context: Option<u64>,
     /// The global behind `context`, which has room for `#add_context`s met after it was made.
@@ -24,17 +28,29 @@ pub struct CompileTime {
     /// The `#Context`'s defaults are being computed for `context`. Code they run (a default
     /// `*global` is run to get its address) runs with no context, as early bootstrap code does.
     pub(crate) context_building: bool,
-    /// The global behind compile-time temporary storage. It starts empty in the program, so a
-    /// pointer into it is frozen by copying what it points at, not by relocating to the global.
-    pub(crate) temporary_buffer: Option<ir::GlobalId>,
+    /// The temporary storage of compile-time runs.
+    pub(crate) temporary: super::temporary::Temporary,
+    /// The polymorphic procedure an editor is sketching (`ide::sketch`).
+    pub(crate) sketched: Option<crate::ide::sketch::Sketched>,
     /// Compile-time code run so far, of any kind.
     pub(crate) executions: u64,
+    /// What `compile_time_state_changed` found, and the count of `executions` it holds for.
+    pub(crate) state_changed: Option<(u64, bool)>,
+    /// How many runs started where a global was changed, and whether one made a constant.
+    pub(crate) changed_runs: u64,
+    pub(crate) constant_from_changed: bool,
+    /// The code found to be nothing an answer cannot be kept for (`run_reached_is_known`).
+    pub(in crate::sema) cleared: super::unit_cache::Cleared,
     /// Compile-time runs that ended in a trap so far.
     pub traps: u64,
     /// Top-level `#run` expressions and the scope each is evaluated in.
     pub top_level_runs: Vec<(ast::Expr, ScopeId)>,
     /// Top-level `#assert`s.
     pub asserts: Vec<TopLevelAssert>,
+    /// The layout `#assert`s of library files that wait for the type they measure, by the file
+    /// scope and the name of that type (`Compiler::parks_layout_assert`). They join `asserts` when
+    /// the declaration of the name is resolved.
+    pub(crate) parked_asserts: HashMap<(ScopeId, crate::intern::Sym), Vec<TopLevelAssert>>,
     /// How many of `top_level_runs`/`asserts` already executed.
     pub(crate) runs_done: usize,
     pub(crate) asserts_done: usize,
@@ -55,14 +71,22 @@ impl CompileTime {
     pub fn new(layout: crate::layout::DataLayout) -> Self {
         Self {
             interp: (Interp::native(layout)),
+            plain_runs: crate::fxhash::HashMap::default(),
+            host_runs: crate::fxhash::HashSet::default(),
             context: None,
             context_global: None,
             context_building: false,
-            temporary_buffer: None,
+            temporary: super::temporary::Temporary::default(),
+            sketched: None,
             executions: 0,
+            state_changed: None,
+            changed_runs: 0,
+            constant_from_changed: false,
+            cleared: super::unit_cache::Cleared::default(),
             traps: 0,
             top_level_runs: Vec::default(),
             asserts: Vec::default(),
+            parked_asserts: HashMap::default(),
             runs_done: 0,
             asserts_done: 0,
             frozen: HashMap::default(),

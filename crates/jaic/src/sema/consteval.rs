@@ -12,7 +12,7 @@ use crate::ir::Ty;
 use crate::lang_items;
 use crate::sema::CompileTime;
 use crate::sema::SourceState;
-use crate::sema::unit_cache::{RunSlot, StoredValue};
+use crate::sema::unit_cache::{RunSlot, StoredValue, Taken, TakenRun};
 use crate::types::TypeKind;
 
 impl Compiler {
@@ -70,6 +70,7 @@ impl Compiler {
                 name: origin.thunk_name().to_string(),
                 file: file.0,
                 line: 0,
+                result: None,
                 scopes: vec![ir::DebugScope {
                     parent: 0,
                     line: 0,
@@ -121,14 +122,17 @@ impl Compiler {
             }
         };
         let mut out = Vec::new();
-        let globals_at_start = self.out.program.globals.len();
 
         for operand in values {
             let parameters = self.callable_operand_parameters(&operand)?;
             let (ty, v) = self.rvalue(&mut f, operand, span)?;
             let size = self.size_of(ty, span)?;
             let align = self.align_of(ty, span)?;
-            let g = self.out.program.add_global(ir::Global {
+
+            // Another run can use the result.
+            self.note_opened(ty);
+
+            let g = self.out.program.add_scratch_global(ir::Global {
                 name: "run.result".into(),
                 size: size.max(1),
                 align,
@@ -148,7 +152,7 @@ impl Compiler {
 
         let tys: Vec<TypeId> = out.iter().map(|(ty, ..)| *ty).collect();
         let slot = self.run_slot(&f, &tys, span);
-        let mark = self.run_mark(globals_at_start);
+        let mark = self.run_mark();
         let verify = self.options.verify_stored_bodies;
         let mut values = Vec::new();
 
@@ -158,7 +162,14 @@ impl Compiler {
             values.extend(snapshot.values.iter().map(StoredValue::value));
         } else if let (RunSlot::Kept(kept), false) = (&slot, verify) {
             self.count_use(|u| u.run_hit += 1);
+            self.effects_answered();
             values.extend(kept.iter().map(StoredValue::value));
+            self.note_taken(Taken::Run(Box::new(TakenRun {
+                thunk: f,
+                results: out.iter().map(|&(ty, g, _)| (ty, g)).collect(),
+                answer: Arc::clone(kept),
+                span,
+            })));
         } else {
             let host_before = self.ct.interp.host.effects();
             let printed_at = self.ide_output_mark();
@@ -177,7 +188,7 @@ impl Compiler {
                 values.push(self.read_value(addr, ty, span)?);
             }
 
-            self.effects_run_done(&mark);
+            self.effects_run_done(&mark, &tys, &values, span);
             self.ide_keep_snapshot(span, &values, host_before, printed_at);
 
             match slot {
@@ -201,15 +212,24 @@ impl Compiler {
             results.push(
                 (match value {
                     Value::Type(t) => Operand::Type(t),
-                    value => Operand::Const {
+                    value => {
                         // An integer computed by running code is an integer constant like a
-                        // literal: it takes the type of the operand or target it meets.
-                        untyped: matches!(value, Value::Int(_))
-                            && matches!(self.ty.types.kind(ty), TypeKind::Int { .. }),
-                        ty,
-                        value,
-                        origin: Origin::Computed,
-                    },
+                        // literal: it takes the type of the operand or target it meets. Unlike a
+                        // literal it has a type of its own, which a literal meeting it takes.
+                        let untyped = matches!(value, Value::Int(_))
+                            && matches!(self.ty.types.kind(ty), TypeKind::Int { .. });
+
+                        Operand::Const {
+                            ty,
+                            value,
+                            untyped,
+                            origin: if untyped {
+                                Origin::Run
+                            } else {
+                                Origin::Computed
+                            },
+                        }
+                    }
                 })
                 .with_callable(parameters),
             );
@@ -220,7 +240,7 @@ impl Compiler {
 
     /// How the compile-time code at `span` is named to someone watching the build: the start
     /// of its expression and where it is, `#run build() (first.jai:18)`.
-    fn run_label(&self, span: Span) -> String {
+    pub(in crate::sema) fn run_label(&self, span: Span) -> String {
         let file = self.src.sources.get(span.file);
         let (line, _) = file.line_col(span.start);
         let text = file
@@ -241,8 +261,54 @@ impl Compiler {
         }
     }
 
-    /// Finish the compile-time function `f` and run it; returns its scalar results.
+    /// Finish the compile-time function `f` and run it; returns its scalar results. A run that
+    /// started and ended in an error is noted for the editor (`ide_run_failed`): what it would
+    /// have run after is not known. Not one that never started (it did not check, or the
+    /// workspace is untrusted), nor one a finished compile refused.
     pub fn call_thunk(&mut self, f: FnCtx, span: Span) -> Result<Vec<u64>> {
+        let probe = self.ed.type_probe;
+        let started = self.ct.executions;
+        let outside = self.ct.interp.host.effects();
+        let mut result = self.call_thunk_body(f, span);
+
+        // A sketch's run that wanted a program or the environment got neither: unknown result.
+        let now = self.ct.interp.host.effects();
+
+        if self.ct.sketched.is_some()
+            && (now.process, now.environment) != (outside.process, outside.environment)
+        {
+            let why = "compile-time code of a sketch reaches nothing outside";
+
+            result = err(Code::Untrusted, span, why);
+        }
+
+        if let Err(e) = &result
+            && !probe
+            && self.ct.executions != started
+            && e.code != Code::Untrusted
+            && e.code != Code::CompileClosed
+        {
+            self.ide_note_run_failed();
+        }
+
+        result
+    }
+
+    /// In an untrusted workspace, has the interpreter stop at any procedure that is not in a
+    /// library file: library code that runs may be handed a workspace procedure.
+    fn refuse_workspace_files(&mut self) {
+        if !self.ed.is_untrusted() {
+            return;
+        }
+
+        let refused = (0..self.src.sources.len())
+            .map(|file| !self.is_library_file(FileId(file as u32)))
+            .collect();
+
+        self.ct.interp.refuse_files(refused);
+    }
+
+    fn call_thunk_body(&mut self, f: FnCtx, span: Span) -> Result<Vec<u64>> {
         if self.ed.type_probe {
             return err(
                 Code::ContextualTypeInference,
@@ -252,8 +318,11 @@ impl Compiler {
         }
 
         // The one place compile-time code starts running (`#run`, computed `#insert`,
-        // `#modify`, build metaprograms): an untrusted workspace's code never does.
-        if self.ed.refuse_untrusted(span) {
+        // `#modify`, build metaprograms): an untrusted workspace's code never does. The
+        // standard library is not the workspace's code: its `#run`s (a `Vec`'s alignment) run,
+        // and reaching a workspace procedure from one stops the interpreter there
+        // (`Interp::refuse_files`).
+        if !self.is_library_file(span.file) && self.ed.refuse_untrusted(span) {
             return Err(Box::new(Diagnostic::new(
                 Code::Untrusted,
                 span,
@@ -261,9 +330,17 @@ impl Compiler {
             )));
         }
 
+        // Code reading what a sketch made up would run with values no build gives it.
+        if self.reads_stand_ins(span) {
+            let why = "compile-time code is not run on a sketch's stand-in values";
+            return err(Code::Untrusted, span, why);
+        }
+
         if self.ct.interp.host.stop_requested() {
             return Err(Box::new(super::trap_report::stopped(span)));
         }
+
+        self.refuse_workspace_files();
 
         let _observed = crate::progress::run_started(|| self.run_label(span));
         let mut func = f.b.finish();
@@ -279,14 +356,26 @@ impl Compiler {
             func.name = func.origin.thunk_name().into();
         }
 
-        self.preflight_thunk_entry(&func)?;
+        if let Err(error) = self.preflight_thunk_entry(&func) {
+            // The code the run starts with did not check: it never started, and an edit of that
+            // code may let it. A run a finished compile refused, or an untrusted workspace's, is
+            // not a failure of the code (`call_thunk`).
+            if error.code != Code::Untrusted && error.code != Code::CompileClosed {
+                self.ide_note_run_failed();
+            }
+
+            return Err(error);
+        }
+
+        self.note_run_started(span);
+        self.settle_record_reads();
+
         let key = self.span_key(&func.name, span);
         let id = self.out.program.reserve_func(func.name.clone(), key);
 
         self.out.program.funcs[id.0 as usize] = Some(func);
         // The entry thunk is ready. Callee bodies are compiled when execution
         // actually requests them; taking a procedure value does not need a body.
-        let nested = self.pr.lowering_depth > 0;
         let mut deferred = None;
         let ctx = self.compile_time_context(span)?;
 
@@ -297,28 +386,35 @@ impl Compiler {
             self.enable_stack_traces(span);
         }
 
-        if !nested && self.reaches_type_table(id) {
-            self.refresh_type_table();
-        }
-
         self.ct.interp.compile_time = true;
+        let real = self.meta.twin || self.ct.host_runs.contains(&span);
+        let described = if real {
+            None
+        } else {
+            self.described_processor()
+        };
+        let outer_described = std::mem::replace(&mut self.ct.interp.described, described);
         // A run inside another notes its own events: the outer run's belong to its module.
         let outer_unit_events = self.ct.interp.unit_events.enter();
         let options_frame = crate::sema::options_access::Frame::enter();
 
         self.ide_watch_notes();
-        let effects = self.ct.interp.effects;
-        let outer = self.ct.interp.run_effects.replace(effects);
-        // Typed exports belong to this run (a nested one keeps the outer run's aside).
-        let outer_exports = (
-            std::mem::take(&mut self.ct.interp.code_exports),
-            std::mem::take(&mut self.ct.interp.code_export_cursor),
-            std::mem::take(&mut self.ct.interp.run_codes),
-        );
+        let outer = std::mem::replace(&mut self.ct.interp.in_run, true);
+
+        if !outer && let Err(trap) = self.ct.interp.reset_globals(&self.out.program) {
+            self.ct.interp.in_run = outer;
+
+            return Err(Box::new(self.trap_diagnostic(
+                &trap,
+                "error during compile-time execution",
+                Some(span),
+            )));
+        }
+
         let callee = self.out.program.funcs[id.0 as usize]
             .as_ref()
             .and_then(super::super::ir::Func::first_direct_callee);
-        let (mut stalls, mut elapsed) = (0, std::time::Duration::ZERO);
+        let mut elapsed = std::time::Duration::ZERO;
         let _running = crate::progress::enter(crate::progress::Phase::Running);
         // A run inside another, or in a workspace the metaprogram around it drives, draws on
         // that run's budget; any other starts a fresh one.
@@ -327,51 +423,24 @@ impl Compiler {
         let clock = self.meta.perf.start_run();
 
         self.ct.executions += 1;
-        let mut result = self.call_with_dependencies(id, &[ctx], &mut deferred);
+        let reported = self
+            .ct
+            .interp
+            .workspaces()
+            .map_or(0, |w| crate::build::Workspaces::reported_count(&w));
+        // Calls are recorded for the `#run` executing, not for other code evaluated inside it.
+        let plain_run = self
+            .ct
+            .plain_runs
+            .get(&span)
+            .map(|&run| (run, self.ct.interp.call_depth()));
+        let outer_run = std::mem::replace(&mut self.ct.interp.run_calls.run, plain_run);
+        let waits = self.ct.interp.export_waits;
+        let result = self.call_from_the_start(id, ctx, &mut deferred);
 
         elapsed += self.meta.perf.finish_run(clock);
 
-        // Typed-code exports retain their existing effect-free retry protocol.
-        // Body dependencies above resume retained frames and never replay a run.
-        for _ in 0..10_000 {
-            if result.is_ok() || self.ct.interp.run_effects != Some(self.ct.interp.effects) {
-                break;
-            }
-
-            if let Some(code) = self.ct.interp.export_request.take() {
-                self.export_code_typed(code);
-            } else {
-                break;
-            }
-
-            // The earlier attempt may have edited the nodes it got (built once per record):
-            // the next one gets them exported anew.
-            let counts: Vec<(usize, usize)> = self
-                .ct
-                .interp
-                .code_exports
-                .iter()
-                .map(|(&code, exports)| (code, exports.len()))
-                .collect();
-
-            self.ct.interp.code_exports.clear();
-
-            for (code, n) in counts {
-                for _ in 0..n {
-                    self.export_code_typed(code);
-                }
-            }
-
-            self.ct.interp.run_effects = Some(self.ct.interp.effects);
-            self.ct.interp.code_export_cursor.clear();
-            self.ct.interp.run_codes.1 = 0;
-            stalls += 1;
-            let clock = self.meta.perf.start_run();
-
-            result = self.call_with_dependencies(id, &[ctx], &mut deferred);
-            elapsed += self.meta.perf.finish_run(clock);
-        }
-
+        self.note_reported(span, reported);
         self.note_run_events(span, result.is_err());
         self.note_options_read(span, options_frame.leave());
         self.ct.interp.unit_events.leave(outer_unit_events);
@@ -407,19 +476,15 @@ impl Compiler {
         self.meta.perf.runs.push(super::perf::RunStat {
             span,
             callee,
-            stalls,
+            stalls: self.ct.interp.export_waits - waits,
             elapsed,
             steps,
             outermost,
         });
-        (
-            self.ct.interp.code_exports,
-            self.ct.interp.code_export_cursor,
-            self.ct.interp.run_codes,
-        ) = outer_exports;
-        self.ct.interp.export_request = None;
         self.ct.interp.missing_func = None;
-        self.ct.interp.run_effects = outer;
+        self.ct.interp.in_run = outer;
+        self.ct.interp.run_calls.run = outer_run;
+        self.ct.interp.described = outer_described;
         self.ide_note_reads();
 
         let mut batch = Vec::new();
@@ -551,7 +616,9 @@ impl Compiler {
             Err(_) => return Ok(0),
         };
 
-        if self.ct.context_building {
+        // The runs that evaluate the context's own defaults have no context yet, whether this
+        // built them or a variable of the type did.
+        if self.ct.context_building || self.defaults_building.contains(&ty) {
             return Ok(0);
         }
 
@@ -563,9 +630,7 @@ impl Compiler {
 
         self.ct.context_building = false;
         let img = img?;
-        let (init, relocs) = img
-            .map(|a| (a.bytes.clone(), a.relocs.clone()))
-            .unwrap_or_default();
+        let (init, relocs) = img.map_or_default(|a| (a.bytes.clone(), a.relocs.clone()));
         let g = self.out.program.add_global(ir::Global {
             name: "compile_time_context".into(),
             size: size.max(super::compile_time::CONTEXT_CAPACITY),
@@ -577,85 +642,55 @@ impl Compiler {
             section: None,
         });
 
-        // Temporary storage backed by a static buffer.
+        // The record of temporary storage. Each run is given its own (`call_from_the_start`).
         if let Some(rs) = self.ns.runtime_support
             && let Ok(ts_ty) = self.module_type(rs, lang_items::modules::TEMPORARY_STORAGE, span)
         {
             let ts_size = self.size_of(ts_ty, span)?;
-            // 1 MiB, or a sixteenth of the address space when that is less: a 16-bit target's
-            // window is 48 KiB.
-            let buf_size = (1u64 << 20).min(self.options.layout().address_space() / 16);
-            let buf = self.out.program.add_global(ir::Global {
-                name: "compile_time_temporary".into(),
-                size: buf_size,
-                align: 16,
-                init: Vec::new(),
-                relocs: Vec::new(),
-                read_only: false,
-                export: None,
-                section: None,
-            });
+            // As much as a program has unless its options say otherwise: few runs need more than
+            // some kilobytes, and what does not fit goes to pages of the allocator's. A sixteenth
+            // of the address space when that is less: a 16-bit target's window is 48 KiB.
+            let page = super::DEFAULT_TEMPORARY_STORAGE_SIZE
+                .cast_unsigned()
+                .min(self.options.layout().address_space() / 16);
+            let mut offset = |name| -> Result<u64> {
+                let member = self.find_member(ts_ty, Sym::intern(name), span)?;
 
-            self.ct.temporary_buffer = Some(buf);
-            let mut agg = Aggregate {
-                bytes: vec![0; ts_size as usize],
-                relocs: Vec::new(),
+                Ok(member.map_or(0, |(path, _)| flat_offset(&path)))
             };
+            let (data, total, size) = (
+                offset("data")?,
+                offset("total_bytes_occupied")?,
+                offset("size")?,
+            );
+            let mut init = vec![0; ts_size as usize];
 
-            for (field, value) in [
-                ("data", None),
-                ("original_data", None),
-                ("size", Some(buf_size)),
-                ("original_size", Some(buf_size)),
-            ] {
-                if let Some((path, _)) = self.find_member(ts_ty, Sym::intern(field), span)? {
-                    let off: u64 = path
-                        .iter()
-                        .map(|s| {
-                            if let structs::PathStep::Offset(o) = s {
-                                *o
-                            } else {
-                                0
-                            }
-                        })
-                        .sum();
+            self.options
+                .layout
+                .write_u64(&mut init[size as usize..], page);
 
-                    match value {
-                        Some(v) => self
-                            .options
-                            .layout
-                            .write_u64(&mut agg.bytes[off as usize..], v),
-                        None => agg.relocs.push(ir::Reloc {
-                            offset: off,
-                            target: ir::RelocTarget::Global(buf),
-                            addend: 0,
-                        }),
-                    }
-                }
-            }
-
-            let ts = self.out.program.add_global(ir::Global {
+            let ts = self.out.program.add_scratch_global(ir::Global {
                 name: "compile_time_temporary_storage".into(),
                 size: ts_size,
                 align: 8,
-                init: agg.bytes,
-                relocs: agg.relocs,
+                init: init.clone(),
+                relocs: Vec::new(),
                 read_only: false,
                 export: None,
                 section: None,
             });
 
+            self.ct.temporary.record = Some(super::temporary::Record {
+                global: ts,
+                start: init.into(),
+                context: self.out.program.globals[g.0 as usize].size as usize,
+                data,
+                total,
+                page,
+            });
+
             if let Some((path, _)) = self.find_member(ty, Sym::intern("temporary_storage"), span)? {
-                let off: u64 = path
-                    .iter()
-                    .map(|s| {
-                        if let structs::PathStep::Offset(o) = s {
-                            *o
-                        } else {
-                            0
-                        }
-                    })
-                    .sum();
+                let off = flat_offset(&path);
                 let global = &mut self.out.program.globals[g.0 as usize];
 
                 if global.init.len() < size as usize {
@@ -724,14 +759,11 @@ impl Compiler {
             );
         }
 
-        if flags.iter().any(|flag| flag.name.as_str() == "host") && self.options.is_cross_build() {
-            let results = self.check_isolated_host_run_all(body, span)?;
-            return Ok(results.into_iter().next().unwrap_or(Operand::Void));
-        }
-
         if let Some(results) = self.run_on_host_twin(scope, body, flags, span)? {
             return Ok(results.into_iter().next().unwrap_or(Operand::Void));
         }
+
+        self.note_plain_run(span, span, flags);
 
         if self.meta.twin {
             let results = self.run_once_in_twin(scope, body, span, |c| {
@@ -790,7 +822,8 @@ impl Compiler {
                 let executions = self.ct.executions;
 
                 self.diag.dependencies.running_runs.insert(index);
-                let result = self.eval_const(scope, &expr, None);
+                let run = crate::ide::Directive::Run(index as u32);
+                let result = self.ide_in_directive(run, |c| c.eval_const(scope, &expr, None));
 
                 self.diag.dependencies.running_runs.remove(&index);
 
@@ -807,7 +840,11 @@ impl Compiler {
                     continue;
                 }
 
-                result?;
+                // A linter wants what the later runs do, whatever this one did.
+                if !self.src.import_trace.keeps_going() {
+                    result?;
+                }
+
                 self.diag.dependencies.finished_runs.insert(index);
                 self.ct.runs_done += 1;
                 progress = true;
@@ -835,7 +872,8 @@ impl Compiler {
                 args,
             } = &*assert;
             let misses = self.epochs.placeholder_misses;
-            let holds = self.eval_assert_condition(scope, cond);
+            let at = crate::ide::Directive::Assert(self.ct.asserts_done as u32);
+            let holds = self.ide_in_directive(at, |c| c.eval_assert_condition(scope, cond));
 
             if let Err(error) = &holds
                 && !self.epochs.placeholders_final
@@ -861,18 +899,17 @@ impl Compiler {
         Ok(())
     }
 
-    /// Initial bytes of a global variable.
-    pub fn global_initializer(
+    /// The initial bytes of a global variable of type `ty` that starts as `value`.
+    pub fn global_image(
         &mut self,
-        scope: ScopeId,
-        expr: &ast::Expr,
+        value: &Value,
         ty: TypeId,
+        span: Span,
     ) -> Result<Arc<Aggregate>> {
-        let value = self.const_value_of_type(scope, expr, ty)?;
-        let size = self.size_of(ty, expr.span)?;
-        let mut agg = Aggregate::zeroed(size, expr.span)?;
+        let size = self.size_of(ty, span)?;
+        let mut agg = Aggregate::zeroed(size, span)?;
 
-        self.write_value(&mut agg, 0, &value, ty, expr.span)?;
+        self.write_value(&mut agg, 0, value, ty, span)?;
         Ok(Arc::new(agg))
     }
 
@@ -939,6 +976,15 @@ impl Compiler {
             ))),
             TypeKind::Enum(_) | TypeKind::Distinct(_) => {
                 let r = self.ty.types.repr(ty);
+
+                // A distinct `*void` handle keeps its number, as a plain one does.
+                if self.ty.types.pointee(r) == Some(TypeId::VOID) {
+                    let pointer = self.ct.program_ptr(addr, span)?;
+
+                    if pointer != 0 && self.ct.interp.global_at(pointer).is_none() {
+                        return Ok(Value::Int(pointer as i128));
+                    }
+                }
 
                 if r != ty && self.ir_ty(r).is_some() && !self.ty.types.is_pointer(r) {
                     return self.read_value(addr, r, span);
@@ -1166,3 +1212,13 @@ mod tests;
 #[cfg(test)]
 #[path = "default_probe_tests.rs"]
 mod default_probe_tests;
+
+/// How far into a struct the member at `path` is, when no pointer is followed on the way.
+fn flat_offset(path: &[structs::PathStep]) -> u64 {
+    path.iter()
+        .map(|step| match step {
+            structs::PathStep::Offset(offset) => *offset,
+            structs::PathStep::Deref | structs::PathStep::UnderAligned => 0,
+        })
+        .sum()
+}

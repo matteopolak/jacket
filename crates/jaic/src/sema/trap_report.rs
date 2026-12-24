@@ -1,6 +1,6 @@
 //! Turning an interpreter `Trap` into a diagnostic: which check failed, the line of the
 //! program's own code that led there, and the call stack, with standard-library frames kept
-//! out of the way. See `docs/maintainers/compiler/diagnostics.md`.
+//! out of the way. See `crates/jaic-syntax/src/diagnostics.rs`.
 use std::sync::Arc;
 
 use super::Compiler;
@@ -30,6 +30,47 @@ impl Compiler {
     pub(crate) fn note_unknown(&mut self, d: &Diagnostic, span: Span) {
         if matches!(d.code, Code::Unavailable | Code::Unknown) {
             self.ed.refuse_unavailable(span);
+        }
+    }
+
+    /// The messages the compile-time run at `site` reported without stopping (`compiler_report`
+    /// with `ERROR_CONTINUABLE`, `WARNING` or `INFO`), from the `from`th on (see
+    /// `Workspaces::reported_count`), taken out of the registry. In an editor they become
+    /// diagnostics: at the place the code named when that is in a file of the program, else on
+    /// the directive that started the run.
+    pub(crate) fn note_reported(&mut self, site: Span, from: usize) {
+        let Some(workspaces) = self.ct.interp.workspaces() else {
+            return;
+        };
+        let reported = crate::build::Workspaces::take_reported(&workspaces, from);
+
+        if !self.ed.is_live() {
+            return;
+        }
+
+        let head = self.src.directive_head(site);
+
+        for report in reported {
+            let named = report.place.as_ref().and_then(|(path, line, column)| {
+                let file = self.src.file_by_path(path)?;
+
+                Some(self.src.reported_span((file.0, *line, (*column).max(1))))
+            });
+            let (code, kind) = match report.severity {
+                crate::build::ReportSeverity::Error => (Code::MetaprogramReport, "an error"),
+                crate::build::ReportSeverity::Warning => (Code::MetaprogramWarning, "a warning"),
+                crate::build::ReportSeverity::Info => (Code::MetaprogramNote, "a note"),
+            };
+            let diagnostic = match named {
+                Some(span) => Diagnostic::new(code, span, report.message),
+                None => Diagnostic::new(
+                    code,
+                    head,
+                    format!("compile-time code reported {kind}: {}", report.message),
+                ),
+            };
+
+            self.diag.warnings.push(diagnostic);
         }
     }
 
@@ -107,6 +148,8 @@ impl Compiler {
         // the process. What the code would have gone on to do is not known, as for a result
         // that is not known yet. Reported at the call.
         if let Some(TrapKind::Exit(status)) = trap.kind {
+            self.ed.exited.set(true);
+
             return Diagnostic::new(
                 Code::Unknown,
                 span,
@@ -143,15 +186,32 @@ impl Compiler {
                 .map(|loc| self.src.statement_span(loc))
                 .or(site)
                 .unwrap_or(span);
-            let primary = named.unwrap_or(reporter);
-            let mut d = Diagnostic::new(Code::MetaprogramReport, primary, message);
             let same = |a: Span, b: Span| {
                 self.src.same_file(a.file, b.file) && (a.start, a.end) == (b.start, b.end)
             };
+            // A report at no place, or at the call that made it (what `compiler_report`
+            // names when it is given none), is the compile-time run's: an error on the
+            // directive that started the run, with the call as a note.
+            let by_run = site.is_some()
+                && match named {
+                    None => path.is_empty(),
+                    Some(named) => same(named, reporter),
+                };
+            let primary = match (named, site) {
+                (_, Some(site)) if by_run => site,
+                (Some(named), _) => named,
+                (None, _) => reporter,
+            };
+            let message = if by_run {
+                format!("compile-time code reported an error: {message}")
+            } else {
+                message
+            };
+            let mut d = Diagnostic::new(Code::MetaprogramReport, primary, message);
 
-            if named.is_some()
+            if (named.is_some() || by_run)
                 && !same(reporter, primary)
-                && site.is_none_or(|site| !same(reporter, site))
+                && site.is_none_or(|site| by_run || !same(reporter, site))
             {
                 d = d.with_note(reporter, "reported by the metaprogram here");
             } else if named.is_none() && !path.is_empty() {
@@ -160,17 +220,26 @@ impl Compiler {
 
             // (Not when the report is already inside the directive's own line.)
             if let Some(site) = site
+                && !by_run
                 && !(self.src.same_file(site.file, primary.file)
                     && site.start <= primary.start
                     && primary.end <= site.end)
             {
-                d = d.with_note(site, "while running compile-time code started here");
+                d = d.with_note(
+                    self.src.directive_word(site),
+                    "while running compile-time code started here",
+                );
             }
 
             return d;
         }
 
-        let mut d = Diagnostic::new(Code::RuntimeTrap, span, format!("{prefix}: {message}"));
+        let code = if trap.kind == Some(TrapKind::Closed) {
+            Code::CompileClosed
+        } else {
+            Code::RuntimeTrap
+        };
+        let mut d = Diagnostic::new(code, span, format!("{prefix}: {message}"));
 
         if let Some(condition) = condition.filter(|_| !bare_assertion) {
             d = d.with_label(format!("`{condition}` is false"));
@@ -210,7 +279,10 @@ impl Compiler {
         if let Some(site) = site
             && site != span
         {
-            d = d.with_note(site, "while running compile-time code started here");
+            d = d.with_note(
+                self.src.directive_word(site),
+                "while running compile-time code started here",
+            );
         }
 
         // The runtime's own entry procedures and other compiler-made code are left out.
@@ -355,9 +427,21 @@ impl Compiler {
         (!text.is_empty() && !text.contains('\n')).then(|| text.to_string())
     }
 
-    /// Whether `file` belongs to the standard library, including bootstrap support,
+    /// Whether `file` belongs to the module of the default allocator.
+    pub(crate) fn is_default_allocator_file(&self, file: FileId) -> bool {
+        self.is_library_file(file)
+            && self.src.sources.try_get(file).is_some_and(|source| {
+                source
+                    .path
+                    .to_path()
+                    .components()
+                    .any(|c| c.as_os_str() == crate::lang_items::modules::DEFAULT_ALLOCATOR)
+            })
+    }
+
+    /// Whether `file` belongs to the standard library, including bootstrap support, or to a library jacket builds,
     /// canonical through the compiler's file system (the browser's is virtual).
-    pub(in crate::sema) fn is_library_file(&self, file: FileId) -> bool {
+    pub(crate) fn is_library_file(&self, file: FileId) -> bool {
         if self.src.sources.try_get(file).is_none() {
             return true;
         }
@@ -366,10 +450,8 @@ impl Compiler {
             return known;
         }
 
-        let known = self.options.stdlib_root().is_some_and(|stdlib| {
-            let path = self.src.canon(&self.src.sources.get(file).path.to_path());
-            path.starts_with(self.src.canon(stdlib))
-        });
+        let path = self.src.canon(&self.src.sources.get(file).path.to_path());
+        let known = self.is_library_path(&path);
 
         self.src.library_files.borrow_mut().insert(file.0, known);
         known
@@ -447,9 +529,7 @@ fn help_for(kind: TrapKind) -> Option<String> {
                 "the value is not one of the enum's members (was it cast from an integer, or left uninitialized?); add a `case;` to handle other values"
             }
             ir::CheckReason::DivideByZero => "check the divisor against zero first",
-            ir::CheckReason::AsmDivide
-            | ir::CheckReason::NullPointer
-            | ir::CheckReason::AtomicAlignment => return None,
+            ir::CheckReason::NullPointer | ir::CheckReason::AtomicAlignment => return None,
         },
         TrapKind::NullPointer => {
             "check the pointer against null before using it, or make sure it is set"
@@ -470,12 +550,16 @@ fn help_for(kind: TrapKind) -> Option<String> {
         TrapKind::BareAssertion
         | TrapKind::Unavailable
         | TrapKind::Unknown
+        | TrapKind::Closed
         | TrapKind::BudgetExhausted
         | TrapKind::Stopped
         | TrapKind::Suspended
         | TrapKind::CompileDependency(_)
         | TrapKind::Specialize
+        | TrapKind::TypeTable
+        | TrapKind::CodeExport
         | TrapKind::Exit(_)
+        | TrapKind::Unwound
         | TrapKind::ThreadExit(_) => return None,
     };
     Some(fixed.to_string())
@@ -629,6 +713,24 @@ impl SourceState {
         }
     }
 
+    /// The `#run` (or other directive word) that `site` starts with; all of `site` otherwise.
+    fn directive_word(&self, site: Span) -> Span {
+        if (site.file.0 as usize) >= self.sources.len() {
+            return site;
+        }
+
+        let word = self.sources.snippet(site).strip_prefix('#').map(|rest| {
+            1 + rest
+                .find(|c: char| !c.is_alphanumeric() && c != '_')
+                .unwrap_or(rest.len())
+        });
+
+        word.map_or(site, |len| Span {
+            end: site.start + len as u32,
+            ..site
+        })
+    }
+
     /// The statement at `loc`: from its column to the end of that line (without a trailing
     /// `;` or whitespace), so the carets cover what ran.
     fn statement_span(&self, (file, line, col): (u32, u32, u32)) -> Span {
@@ -657,5 +759,52 @@ impl SourceState {
         .max(1);
 
         Span::new(FileId(file), start, start + len)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::Arc;
+
+    use super::*;
+    use crate::interp::Trap;
+    use crate::sema::{Compiler, Options, ProgramSource, VirtualFs};
+
+    fn compiler() -> Compiler {
+        let mut options = Options::host();
+
+        options.runtime_support = false;
+        let mut compiler = Compiler::new(options, Arc::new(VirtualFs::default()));
+
+        compiler
+            .compile_sources(&[ProgramSource::String("main :: () {}\n".into())])
+            .expect("a program that checks");
+        compiler
+    }
+
+    #[test]
+    fn a_call_after_the_compile_closed_is_a_closed_compile() {
+        let mut compiler = compiler();
+
+        compiler.ct.interp.release_code();
+
+        let program = &compiler.out.program;
+        let trap = compiler
+            .ct
+            .interp
+            .call(program, crate::ir::FuncId(0), &[])
+            .expect_err("a closed interpreter runs nothing");
+        let d = compiler.trap_diagnostic(&trap, "error during compile-time execution", None);
+
+        assert_eq!(trap.kind, Some(TrapKind::Closed));
+        assert_eq!(d.code, Code::CompileClosed);
+    }
+
+    #[test]
+    fn any_other_trap_is_a_runtime_trap() {
+        let compiler = compiler();
+        let d = compiler.trap_diagnostic(&Trap::new("boom"), "runtime error", None);
+
+        assert_eq!(d.code, Code::RuntimeTrap);
     }
 }
