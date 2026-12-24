@@ -10,6 +10,7 @@ from pathlib import Path
 from unittest import mock
 
 from bench.sandbox import Sandbox
+from corpus import upstream_manifest
 from differential import jaic_sweep
 
 
@@ -354,6 +355,15 @@ class CoverageIngestTests(unittest.TestCase):
             ):
                 with self.assertRaisesRegex(SystemExit, "(?s)coverage ingest of .*failed \\(exit 3\\).*bad cov"):
                     jaic_sweep.ingest_coverage(exe, Path("a/b.jai"))
+
+
+class WindowsSetupTests(unittest.TestCase):
+    def test_setup_commands_run_on_windows_hold_no_double_quote(self):
+        # The tools of Git for Windows split a command line by other rules than the sweep quotes it by.
+        for case in upstream_manifest.cases():
+            if "windows-x64" in case.get("only", []):
+                for argument in (a for command in case.get("setup", []) for a in command):
+                    self.assertNotIn('"', argument, case["id"])
 
 
 if __name__ == "__main__":
