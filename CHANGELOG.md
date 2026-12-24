@@ -291,6 +291,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - `Extensions/Web`: values in `href` and other URL attributes can no longer make `javascript:` URLs.
 - `Wav_File` reads PCM files written as `WAVE_FORMAT_EXTENSIBLE`.
 - `from_toml` applies `max_depth` to ignored keys as `parse_toml` does.
+- `Extensions/Storage`: deleting no longer fails another process's save into the same folder.
 
 #### Bindings
 

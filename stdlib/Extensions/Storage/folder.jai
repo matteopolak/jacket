@@ -12,6 +12,11 @@ folder_save :: (name: string, data: [] u8) -> Storage_Error {
 
     if Fs.failed(made) return save_error(made);
 
+    info, missing := Fs.stat(path, follow_links = false);
+
+    // Deleting leaves folders behind; one that holds no save does not stand in the way of its name.
+    if !Fs.failed(missing) && info.kind == .DIRECTORY remove_empty_folders(path);
+
     return save_error(Fs.write_all(path, data));
 }
 
@@ -38,18 +43,10 @@ folder_delete :: (name: string) -> Storage_Error {
     if Fs.failed(failure) return read_error(failure);
     if info.kind == .DIRECTORY return .NOT_FOUND;
 
+    // Folders are left in place: removing one here would fail a save that another process is making into it.
     failure = Fs.erase(path);
 
     if Fs.failed(failure) return read_error(failure);
-
-    // Folders that held nothing else would otherwise stay, and refuse a later save of their name.
-    above := Fs.parent(path);
-
-    while above.count > root.count - 1 {
-        if Fs.failed(Fs.erase(above)) break;
-
-        above = Fs.parent(above);
-    }
 
     return .NONE;
 }
@@ -78,6 +75,17 @@ folder_list :: () -> [] string, Storage_Error {
 }
 
 #scope_file
+
+// Removes `path` and the folders under it, keeping any that hold a file.
+remove_empty_folders :: (path: string) {
+    entries := Fs.list(path, .{ include_files = false, include_directories = true });
+
+    defer Fs.free_entries(entries);
+
+    for entries if it.kind == .DIRECTORY remove_empty_folders(Fs.join(path, it.path,, temp));
+
+    Fs.erase(path);
+}
 
 // The folder saves go in, in temporary storage, or "" when the system has no place for one.
 root_folder :: () -> string {

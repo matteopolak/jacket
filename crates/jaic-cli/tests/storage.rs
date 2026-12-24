@@ -132,9 +132,10 @@ fn check(dir: &TempDir, start: &dyn Fn(&str) -> Command, home: &Path) {
         stdout(run(&mut start("clear"), home)),
         "delete NONE\ndelete NONE\ndelete NONE\ndelete NOT_FOUND\n"
     );
-    assert!(
-        !settings(home).join("first-program").exists(),
-        "deleting the last save removes the folders it left empty"
+    assert_eq!(
+        std::fs::read_dir(slot.parent().unwrap()).unwrap().count(),
+        0,
+        "deleting leaves the folder, which another program may be saving into"
     );
     std::fs::remove_file(kept).unwrap();
 }

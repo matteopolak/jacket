@@ -58,7 +58,7 @@ NONE NOT_FOUND
 | WASI | the folder `$XDG_CONFIG_HOME` or `$HOME/.config` on the file system the command is given |
 | Web page | IndexedDB, in the space the page names |
 
-A save writes a new file beside the old one and renames it over, so a reader finds the old bytes or the new. Deleting the last save removes the folders it left empty.
+A save writes a new file beside the old one and renames it over, so a reader finds the old bytes or the new. Deleting a save leaves its folders in place, so that another copy of the program saving into one is not disturbed; an empty folder gives way to a save of its name.
 
 ## In a web page
 
