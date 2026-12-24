@@ -61,7 +61,7 @@ help: did you mean `release`?
 | `machine-level` | `machine_code_optimization_setting` asks for optimization |
 | `target` | the target is not x86-64 or arm64 (Linux, Android, macOS, Windows), or WebAssembly |
 | `module-asm` | `jaic-direct` as a library only: `jaic` assembles `@Module_Asm` with LLVM's assembler into an object beside `direct`'s |
-| `wide-float` | a `float16`, `float128` or `long double` operation the program has no soft-numbers procedure for, or a C struct of binary128 `long double` passed by value on arm64 |
+| `wide-float` | a `float16`, `float128` or `long double` operation the program has no soft-numbers procedure for |
 | `wide-int` | 128-bit division or float conversion with neither `Runtime_Support` nor a runtime library routine (Windows, Android), and any of them in hand-built IR on WebAssembly |
 | `llvm-intrinsic` | an `llvm.*` procedure `jaic` does not know |
 | `x86-instruction` | an x86-64 instruction (`cpuid`, `syscall`, ...) on arm64 or WebAssembly |

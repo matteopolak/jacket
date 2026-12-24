@@ -805,3 +805,81 @@ fn a_fault_inside_direct_stops_the_build() {
     assert!(!stderr.contains("llvm "), "{stderr}");
     assert!(!exe.exists(), "no other code generator wrote the program");
 }
+
+/// C structs of binary128 `long double` go in the arm64 vector registers (AAPCS64 HFAs), so direct
+/// compiles them everywhere they appear: foreign calls, variadics, `#c_call` procedures C calls,
+/// and calls through pointers. The program is built for arm64 and run under qemu against C.
+#[test]
+#[cfg(all(target_os = "linux", target_arch = "x86_64"))]
+fn arm64_passes_binary128_structs_as_c_does() {
+    let dir = TempDir::new("direct-arm64-long-double");
+    let fixture = test_support::repo::root().join("tests/compiler/native/c-long-double");
+
+    for name in [
+        "longdouble.c",
+        "longdouble.h",
+        "types.jai",
+        "foreign_calls.jai",
+        "callbacks.jai",
+    ] {
+        std::fs::copy(fixture.join(name), dir.join(name)).expect("copy the fixture");
+    }
+
+    dir.write(
+        "pointers.jai",
+        "#import \"Basic\";\n\
+         longdouble :: #library \"liblongdouble\";\n\
+         #load \"types.jai\";\n\
+         main :: () {\n\
+             third := ld_third();\n\
+             swap := pair_swap;\n\
+             scale := box_scale;\n\
+             pair := swap(.{ 1, third });\n\
+             print(\"% % %\\n\", pair.a == third, cast(float64) pair.b, cast(float64) scale(.{ 1.5 }, 4).v);\n\
+         }\n",
+    );
+
+    const CC: &str = "aarch64-linux-gnu-gcc";
+    const HINT: &str = "install them (Debian: `apt install gcc-aarch64-linux-gnu qemu-user`)";
+    let compiled = test_support::toolchain::command(CC)
+        .args(["-shared", "-fPIC", "-o", "liblongdouble.so", "longdouble.c"])
+        .current_dir(&dir)
+        .output();
+
+    if !compiled.is_ok_and(|o| o.status.success()) {
+        test_support::toolchain::unavailable("no arm64 C compiler", HINT);
+        return;
+    }
+
+    let calls = "third 0.333333 wide true\nadd true mix 10.5\nto_double true\n\
+                 box 6 tagged 6 true pair true 1\nspill 46.25\nvsum true true\nvmix true 4\n";
+
+    for (name, expected) in [
+        ("foreign_calls", calls),
+        ("callbacks", "apply 7.5 true\nbox_apply 4.5\n"),
+        ("pointers", "true 1 6\n"),
+    ] {
+        let built = test_support::jaic!()
+            .args(["-backend", "direct", "-target", "aarch64-unknown-linux-gnu"])
+            .args(["-linker", CC, "-exe", name])
+            .arg(format!("{name}.jai"))
+            .current_dir(&dir)
+            .output()
+            .expect("jaic runs");
+
+        assert!(
+            built.status.success(),
+            "{name}: {}",
+            String::from_utf8_lossy(&built.stderr)
+        );
+
+        let ran = test_support::toolchain::command("qemu-aarch64")
+            .arg(dir.join(name))
+            .env("LD_LIBRARY_PATH", dir.path())
+            .env("QEMU_LD_PREFIX", "/usr/aarch64-linux-gnu")
+            .output()
+            .expect("qemu-aarch64 runs");
+
+        assert_eq!(String::from_utf8_lossy(&ran.stdout), expected, "{name}");
+    }
+}
