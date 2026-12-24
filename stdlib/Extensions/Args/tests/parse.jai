@@ -204,6 +204,8 @@ test_kinds :: () {
     expect(error.kind == .OUT_OF_RANGE && error.message == "value `-4` for `--lvl` is out of range (-3..3)", tprint("%", error.message));
     kinds, error, set = parse("--tolerance=1.6");
     expect(error.kind == .OUT_OF_RANGE && error.message == "value `1.6` for `--tolerance` is out of range (0.0..1.5)", tprint("%", error.message));
+    kinds, error, set = parse("--tolerance=nan");
+    expect(error.kind == .OUT_OF_RANGE && error.message == "value `nan` for `--tolerance` is out of range (0.0..1.5)", tprint("NaN is in no range: %", error.message));
     kinds, error, set = parse("--tolerance=fast");
     expect(error.kind == .INVALID_VALUE && error.message == "invalid value `fast` for `--tolerance`: expected a number", tprint("%", error.message));
 
