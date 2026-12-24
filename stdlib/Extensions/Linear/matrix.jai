@@ -569,8 +569,8 @@ from_euler :: inline ($M: Type, order: Euler_Order, a: M.T, b: M.T, c: M.T) -> M
 
 // The three angles in radians that [from_euler] with `order` turns back into this rotation. For
 // a `Mat3`, `Mat4` or `Affine3` with no scale, or a unit quaternion. The middle angle is in
-// [-pi/2, pi/2]; at exactly +-pi/2 (gimbal lock) the third angle is 0 and the first takes the
-// whole turn.
+// [-pi/2, pi/2]; within rounding of +-pi/2 (gimbal lock) the third angle is 0 and the first takes
+// the whole turn.
 //
 // ```jai
 // a, b, c := to_euler(from_euler(Quat, .ZYX, 0.3, -0.2, 0.1), .ZYX);
@@ -595,12 +595,22 @@ to_euler :: (m: $M, order: Euler_Order) -> M.T, M.T, M.T #modify {
     }
 
     sine := sign * at(rot, i, k);
-    b := Math.atan2(sine, Math.sqrt(at(rot, i, i) * at(rot, i, i) + at(rot, i, j) * at(rot, i, j)));
+    cosine := Math.sqrt(at(rot, i, i) * at(rot, i, i) + at(rot, i, j) * at(rot, i, j));
+    b := Math.atan2(sine, cosine);
     a, c: T = ---;
 
-    if scalar_abs(sine) < 1 - 1.0e-6 {
+    #if T == float32 epsilon := EPSILON;
+    else epsilon := DEPSILON;
+
+    if cosine > 16 * epsilon {
         a = Math.atan2(-sign * at(rot, j, k), at(rot, k, k));
-        c = Math.atan2(-sign * at(rot, i, j), at(rot, i, i));
+
+        // Near the pole `a` is poorly fixed, so `c` is read from what is left of the rotation once
+        // that `a` is undone, which makes up for it.
+        sin_a := sign * Math.sin(a);
+        cos_a := Math.cos(a);
+
+        c = Math.atan2(sign * (cos_a * at(rot, j, i) + sin_a * at(rot, k, i)), cos_a * at(rot, j, j) + sin_a * at(rot, k, j));
     } else {
         a = Math.atan2(sign * at(rot, k, j), at(rot, j, j));
         c = 0;
