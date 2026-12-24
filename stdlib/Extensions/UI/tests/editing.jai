@@ -106,6 +106,43 @@
         expect_equal(column, 0);
     } @test
 
+    each_byte_that_is_no_utf8_is_a_character_of_its_own :: () {
+        edit: Text_Edit;
+
+        defer free(*edit);
+        set_contents(*edit, "caf\xe9 au");
+        move_caret(*edit, 3);
+        move_by(*edit, .CHARACTER, 1);
+        expect_equal(edit.cursor, 4);
+        move_by(*edit, .CHARACTER, -1);
+        expect_equal(edit.cursor, 3);
+
+        // A lead byte with no continuation, and continuation bytes with no lead.
+        set_contents(*edit, "\xe6b");
+        move_caret(*edit, 0);
+        delete_by(*edit, .CHARACTER, 1);
+        expect_equal(contents(*edit), "b");
+
+        set_contents(*edit, "a\x80\x80z");
+        move_caret(*edit, 4);
+
+        for want: int.[3, 2, 1, 0] {
+            move_by(*edit, .CHARACTER, -1);
+            expect_equal(edit.cursor, want);
+        }
+
+        for want: int.[1, 2, 3, 4] {
+            move_by(*edit, .CHARACTER, 1);
+            expect_equal(edit.cursor, want);
+        }
+
+        // A word step gets past them too.
+        set_contents(*edit, "\xe9\xe9 word");
+        move_caret(*edit, 0);
+        move_by(*edit, .WORD, 1);
+        expect(edit.cursor > 0);
+    } @test
+
     typing_edits_the_focused_editor :: () {
         app: Editor_App;
 

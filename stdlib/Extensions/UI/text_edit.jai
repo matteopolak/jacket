@@ -588,9 +588,9 @@ offset_by :: (edit: *Text_Edit, from: int, unit: Edit_Unit, direction: int) -> i
         text := text_range(buffer, start, end);
         local := from - start;
 
-        if unit == .WORD return start + previous_word(text, local);
+        if unit == .WORD return start + min(previous_word(text, local), local - 1);
 
-        return start + previous_grapheme(text, local);
+        return start + cluster_before(text, local);
     }
 
     if from >= end {
@@ -601,9 +601,9 @@ offset_by :: (edit: *Text_Edit, from: int, unit: Edit_Unit, direction: int) -> i
     text := text_range(buffer, start, end);
     local := from - start;
 
-    if unit == .WORD return start + next_word(text, local);
+    if unit == .WORD return start + max(next_word(text, local), local + 1);
 
-    return start + next_grapheme(text, local);
+    return start + cluster_after(text, local);
 }
 
 // Move the caret one `unit` left or right.
@@ -924,7 +924,7 @@ insert_tab :: (edit: *Text_Edit, width: int) {
     at := 0;
 
     while at < offset {
-        at = max(next_grapheme(text, at), at + 1);
+        at = cluster_after(text, at);
         column += 1;
     }
 
@@ -1375,6 +1375,30 @@ text_range_rect :: (ui: *UI_State, node: *Node, start: int, end: int) -> UI_Rect
 }
 
 #scope_module
+
+// The end of the grapheme cluster at `at`. A byte that is no UTF-8 is a cluster of its own.
+cluster_after :: (text: string, at: int) -> int {
+    end := next_grapheme(text, at);
+
+    return max(end, min(at + 1, text.count));
+}
+
+// The start of the grapheme cluster before `at`.
+cluster_before :: (text: string, at: int) -> int {
+    start, error := previous_grapheme(text, at);
+
+    if error.kind == .NONE return start;
+
+    // Backing up past bytes that are no UTF-8 cannot tell where clusters start: walk there from the front.
+    next := 0;
+
+    while next < at {
+        start = next;
+        next = cluster_after(text, next);
+    }
+
+    return start;
+}
 
 // Undo, or redo `again`.
 step_history :: (edit: *Text_Edit, again: bool) {
