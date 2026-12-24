@@ -453,6 +453,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - C++ libraries with inline functions that take arrays of namespaced types build.
 - C++ libraries whose headers declare an inline function without defining it build.
 - C++ constructors and destructors that a header forces inline link.
+- C++ records whose layout has no Jai form, such as two data bases, no longer stop bindings generation.
 - Bindings keep a record with a member they cannot type; the member is its bytes.
 - A C++ function that passes a template instance by value no longer stops bindings generation.
 - Bindings no longer fail on a virtual method they cannot type; its table slot is untyped.

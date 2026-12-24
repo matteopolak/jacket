@@ -267,7 +267,61 @@ gm_metadata_virtual_members :: (record: *Struct) -> bool {
     return true;
 }
 
-gm_record_metadata :: (record: *Struct, depth := 0) -> *Struct_Extra_Info { // jailint: allow(cognitive_complexity)
+// The members to write for `record`. A C++ record whose layout the generator cannot describe, such as one with two bases
+// that hold data, is written as its bytes with its functions, so that it and what uses it stay.
+gm_record_metadata :: (record: *Struct, depth := 0) -> *Struct_Extra_Info {
+    session := gm_current_session();
+    if !session return null;
+
+    errors_before := session.model_errors;
+    failed_before := session.failed;
+    info := gm_record_layout(record, depth);
+
+    if info || failed_before || !record || !record.type || record.type.type_of_struct != record return info;
+    // A template has no size of its own.
+    if record.type.size <= 0 || record.type.alignment <= 0 || record.template_type_params.count return null;
+    // Where no error may be counted, one is recorded as a failure.
+    if session.failed && errors_before != 0xffffffffffffffff return null;
+
+    session.model_errors = errors_before;
+    session.failed = false;
+
+    return gm_opaque_record(record);
+}
+
+gm_opaque_record :: (record: *Struct) -> *Struct_Extra_Info {
+    session := gm_current_session();
+    bytes := gm_metadata_byte_storage(record.type.size);
+    bytes.alignment = record.type.alignment;
+
+    info: Struct_Extra_Info;
+    info.struct_alignment = record.type.alignment;
+    info.largest_natural_alignment = record.type.alignment;
+    info.has_field = true;
+    info.has_nonzero_sized_field = true;
+    info.padding_declaration = gm_generated_member(session, record, gm_unused_member_name(session, record, "bytes"), bytes, 0);
+    info.padding_declaration.explicit_field_alignment = record.type.alignment;
+    info.padding_declaration.comment.text = Generator_Session.copy_text(session, "// This record's C++ layout has no Jai form, so these are its bytes.");
+    record.overlays.count = 0;
+
+    log("Bindings_Generator: warning: `%` is written as its bytes: its C++ layout has no Jai form\n", record.name);
+    Generator_Session.append_movable_owned(session, *info.modified_declarations, info.padding_declaration);
+
+    for member: record.declarations {
+        if !member continue;
+
+        data := member.kind == .BITFIELD || (member.kind == .DECLARATION && member.storage_class != .Static) ||
+                (member.kind == .STRUCT && ((cast(*Struct) member).flags & .IS_ANON) != 0);
+        if data continue;
+
+        Generator_Session.append_movable_owned(session, *info.modified_declarations, member);
+        Generator_Session.append_movable_owned(session, *info.all_scope_declarations, member);
+    }
+
+    return gm_metadata_cache(record, *info);
+}
+
+gm_record_layout :: (record: *Struct, depth: int) -> *Struct_Extra_Info { // jailint: allow(cognitive_complexity)
     generator := gm_active_generator();
     session := gm_current_session();
 
