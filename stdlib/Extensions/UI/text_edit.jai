@@ -914,7 +914,20 @@ insert_newline :: (edit: *Text_Edit) {
 // ```
 insert_tab :: (edit: *Text_Edit, width: int) {
     defer touch(edit);
-    _, column := caret_position(edit);
+    // The spaces replace a selection, so the stop is counted from its start, in characters.
+    from := min(edit.cursor, edit.anchor);
+    buffer := text_buffer(edit);
+    line := line_of_offset(buffer, from);
+    text := line_text(buffer, line);
+    offset := from - line_start(buffer, line);
+    column := 0;
+    at := 0;
+
+    while at < offset {
+        at = max(next_grapheme(text, at), at + 1);
+        column += 1;
+    }
+
     count := width - column % max(width, 1);
     spaces := "        ";
 

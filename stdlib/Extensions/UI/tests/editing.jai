@@ -70,6 +70,23 @@
         expect_equal(contents(*app.edit), "");
     } @test
 
+    tab_fills_to_the_next_stop_by_characters :: () {
+        edit: Text_Edit;
+
+        defer free(*edit);
+        set_contents(*edit, "é");
+        move_caret(*edit, 2);
+        insert_tab(*edit, 4);
+        expect_equal(contents(*edit), "é   ");
+
+        // A selection is replaced, so the stop is counted from where it starts.
+        set_contents(*edit, "abcdef");
+        move_caret(*edit, 1);
+        move_caret(*edit, 3, extend = true);
+        insert_tab(*edit, 4);
+        expect_equal(contents(*edit), "a   def");
+    } @test
+
     vertical_movement_after_undo_starts_from_the_restored_column :: () {
         ui := headless(.{ width = 400, height = 200 });
         edit: Text_Edit;

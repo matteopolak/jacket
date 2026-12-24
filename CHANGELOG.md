@@ -282,6 +282,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 
 #### Standard library
 
+- Tab in an `Extensions/UI` editor fills to the next stop after accented letters and selections.
 - Moving up or down after undo in an `Extensions/UI` editor keeps the current column.
 - A minimized window no longer logs a zero-size warning for every `Extensions/UI` widget.
 - Resizing a terminal view during a mouse drag no longer crashes the program on copy.
