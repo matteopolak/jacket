@@ -41,7 +41,85 @@ zip64_count :: (t: *Test) {
     require(e.kind == .NONE);
     expect(a.entries.count == items.count);
     free(*a);
+
+    // 65535 entries still fit the classic end record, and other writers stop there: no ZIP64 records.
+    classic := classic_end(bytes);
+
+    defer array_free(classic);
+    classic.count -= 56 + 20 + 22;
+    end := bytes.count - 22;
+    record := end - 20 - 56;
+
+    for 0..21 array_add(*classic, bytes[end + it]);
+
+    end = classic.count - 22;
+
+    for 0..1 {
+        classic[end + 8 + it] = 255;
+        classic[end + 10 + it] = 255;
+    }
+
+    for 0..3 {
+        classic[end + 12 + it] = bytes[record + 40 + it];
+        classic[end + 16 + it] = bytes[record + 48 + it];
+    }
+
+    b, failure := read_archive(classic, .ZIP);
+
+    require(failure.kind == .NONE, failure.message);
+    expect(b.entries.count == items.count);
+    free(*b);
 } @test @timeout(60)
+
+classic_end :: (bytes: [] u8) -> [..] u8 {
+    copy: [..] u8;
+    array_add(*copy, ..bytes);
+    return copy;
+}
+
+// A writer that streams (`zip - -`) adds the ZIP64 records and leaves the classic fields as they are, and a
+// self-extracting stub may sit in front of either.
+zip64_records_without_markers :: (t: *Test) {
+    items := Archive_Item.[.{ name = "a.txt", data = cast([] u8) "hello" }, .{ name = "b.txt", data = cast([] u8) "there" }];
+    wide, wide_error := encode_archive(items, .ZIP, .{ zip64_from = 1 });
+
+    require(wide_error.kind == .NONE);
+    defer free(wide.data);
+
+    for marked: bool.[false, true] for prefix : s64.[0, 100] {
+        bytes: [..] u8;
+
+        defer array_free(bytes);
+        for 1..prefix array_add(*bytes, #char "#");
+
+        array_add(*bytes, ..wide);
+
+        if !marked {
+            end := bytes.count - 22;
+            record := end - 20 - 56;
+
+            for 0..1 {
+                bytes[end + 8 + it] = bytes[record + 24 + it];
+                bytes[end + 10 + it] = bytes[record + 32 + it];
+            }
+
+            for 0..3 {
+                bytes[end + 12 + it] = bytes[record + 40 + it];
+                bytes[end + 16 + it] = bytes[record + 48 + it];
+            }
+        }
+
+        a, failure := read_archive(bytes, .ZIP);
+
+        require(failure.kind == .NONE, tprint("marked %, prefix %: %", marked, prefix, failure.message));
+        defer free(*a);
+        require(a.entries.count == 2);
+        data, error := read_entry(*a, "b.txt");
+
+        expect(error.kind == .NONE && cast(string) data.bytes == "there");
+        free(*data);
+    }
+} @test
 
 // Entry sizes and offsets past `zip64_from` take the ZIP64 records; a small cut-off exercises the
 // writer's wide paths (the 4 GiB ones) with small data, and the reader must give the data back.
@@ -200,4 +278,25 @@ detect_and_iterate :: (t: *Test) {
 
     assert(unknown.kind != .NONE);
     print("ok\n");
+} @test
+
+// `producer | zip out.zip -` records the pipe's mode (a FIFO) for the entry that holds what was read.
+zip_entry_read_from_a_pipe :: (t: *Test) {
+    bytes, error := encode_archive(Archive_Item.[.{ name = "-", data = cast([] u8) "piped" }], .ZIP);
+
+    require(error.kind == .NONE);
+    defer free(bytes.data);
+
+    for 0..bytes.count - 46 {
+        if memcmp(bytes.data + it, "PK\x01\x02".data, 4) == 0 {
+            bytes[it + 40] = 0x80;
+            bytes[it + 41] = 0x11;
+        }
+    }
+
+    a, failure := read_archive(bytes, .ZIP);
+
+    require(failure.kind == .NONE);
+    defer free(*a);
+    expect(a.entries[0].kind == .FILE);
 } @test
