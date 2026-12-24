@@ -8,6 +8,23 @@
 SPARSE :: "{\"asset\":{\"version\":\"2.0\"},\"buffers\":[{\"byteLength\":8,\"uri\":\"data:application/octet-stream;base64,AQAAAACAAEA=\"}],\"bufferViews\":[{\"buffer\":0,\"byteLength\":1},{\"buffer\":0,\"byteOffset\":4,\"byteLength\":4}],\"accessors\":[{\"componentType\":5126,\"count\":3,\"type\":\"SCALAR\",\"sparse\":{\"count\":1,\"indices\":{\"bufferView\":0,\"componentType\":5121},\"values\":{\"bufferView\":1}}}]}";
 
 #scope_export
+// The test runner reports what is still allocated at the end.
+writing_a_hand_built_asset_leaves_nothing :: () {
+    nodes: [2] Gltf_Node;
+    asset: Gltf_Asset;
+    asset.document.asset.version = "2.0";
+    asset.document.nodes = nodes;
+
+    for binary: bool.[false, true] {
+        bytes, error := gltf_write(*asset, binary = binary);
+        expect(error.kind == .NONE);
+        gltf_error_free(*error);
+        free(bytes);
+    }
+
+    expect_equal(asset.parents.count, 0);
+} @test
+
 error_text_names_the_place :: () {
     _, error := gltf_load("{\"asset\":{\"version\":\"1.0\"}}");
     defer gltf_error_free(*error);
