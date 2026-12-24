@@ -45,6 +45,8 @@
           inherit jaic;
           jaifmt = pkgs.callPackage ./nix/jaifmt.nix { inherit jaic; };
           default = jaic;
+          # What bindings generation reads; `jaic` on Linux leaves it to the user to install.
+          libclang = pkgs.callPackage ./nix/libclang.nix { };
         }
       );
 
@@ -89,6 +91,15 @@
           llvmPackages = pkgs.llvmPackages_23;
           # llvm-sys reads LLVM_SYS_<major><minor>_PREFIX.
           llvmSysVar = "LLVM_SYS_${lib.versions.major llvmPackages.llvm.version}${lib.versions.minor llvmPackages.llvm.version}_PREFIX";
+          # The one prefix both llvm-sys and the bindings generator read: LLVM's development
+          # files and, for the generator, libclang with its clang.
+          prefix = pkgs.symlinkJoin {
+            name = "jaic-dev-llvm";
+            paths = [
+              (pkgs.callPackage ./nix/libclang.nix { })
+              llvmPackages.llvm.dev
+            ];
+          };
         in
         {
           default = pkgs.mkShell {
@@ -105,8 +116,8 @@
               pkgs.zlib
               pkgs.zstd
             ];
-            ${llvmSysVar} = "${llvmPackages.llvm.dev}";
-            LLVM_PREFIX = "${llvmPackages.llvm.dev}";
+            ${llvmSysVar} = "${prefix}";
+            LLVM_PREFIX = "${prefix}";
           };
         }
       );

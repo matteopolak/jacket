@@ -95,6 +95,13 @@ The generator uses the libclang of this machine; jacket does not ship or downloa
 | Linux | that of the install the `clang` on `PATH` belongs to | the distribution's `clang` and `libclang-dev`, or [apt.llvm.org](https://apt.llvm.org) where those are older |
 | Windows | the LLVM installer's, in `Program Files\LLVM` | `winget install LLVM.LLVM` |
 
+With the Nix package on Linux, which can't load a distribution's libclang, build the flake's and name it:
+
+```sh
+nix build github:matteopolak/jacket#libclang -o ~/.jacket-libclang
+export JACKET_LIBCLANG_PREFIX=$HOME/.jacket-libclang
+```
+
 `LLVM_PREFIX` (or `LLVM_SYS_231_PREFIX`) names another LLVM install to use instead. On a Mac whose Xcode is too old, `brew install llvm` and set `LLVM_PREFIX="$(brew --prefix llvm)"`.
 
 It is loaded when a header is first read, by the generator and by any program that calls `generate_bindings`, so `jaibindgen --help` and a program that generates nothing run without it. When there is none, or it is older, the program prints what it found and how to install one, and stops. A library at the version a release ships built needs none.

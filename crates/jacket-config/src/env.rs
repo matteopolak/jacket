@@ -195,7 +195,7 @@ vars! {
     LIBCLANG_PREFIX {
         name: "JACKET_LIBCLANG_PREFIX", group: Settings, readers: [Jacket],
         default: "unset: the machine's",
-        summary: "The LLVM install whose libclang `jacket` and the bindings generator load, when `LLVM_PREFIX` names none. A packaged toolchain sets it (the Nix package does): unlike `LLVM_PREFIX` it changes nothing about linking.",
+        summary: "The LLVM install whose libclang `jacket` and the bindings generator load, when `LLVM_PREFIX` names none. A packaged toolchain can set it (the Nix package does on macOS): unlike `LLVM_PREFIX` it changes nothing about linking.",
     }
     RECIPES {
         name: "JACKET_RECIPES", group: Settings, readers: [Jacket, Jaic],

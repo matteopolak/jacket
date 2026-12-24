@@ -9,6 +9,9 @@
 //! - macOS: the selected developer folder, an Xcode or the Command Line Tools.
 //! - Linux: `lib` or `lib64` of the install the `clang` on `PATH` belongs to.
 //! - Windows: `Program Files\LLVM\bin`, where the LLVM installer puts both.
+//!
+//! A program from a Nix package cannot load a distribution's library, so what it says to install
+//! is the flake's `libclang` output ([`NIX_NOTE`]).
 use std::path::{Path, PathBuf};
 
 use crate::found::Missing;
@@ -19,6 +22,12 @@ use crate::package::{Need, PackageManager};
 /// The oldest LLVM whose libclang the generator runs with; Apple's clang of the same number is
 /// new enough.
 pub const MINIMUM: u32 = 21;
+
+/// How a program of the Nix package gets a libclang (`nix/libclang.nix`). The generator's own
+/// loader says the same.
+pub const NIX_NOTE: &str = "install libclang with `nix build \
+     github:matteopolak/jacket#libclang -o ~/.jacket-libclang` and set \
+     JACKET_LIBCLANG_PREFIX=$HOME/.jacket-libclang";
 
 /// A libclang and the clang that goes with it.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -40,7 +49,16 @@ fn file_name(os: Os) -> &'static str {
 
 fn missing(lookup: &Lookup, what: String) -> Missing {
     let os = lookup.host.os();
-    let note = Need::Libclang.note(os, PackageManager::detect(lookup));
+    let from_nix = os == Os::Linux
+        && lookup
+            .host
+            .program()
+            .is_some_and(|program| program.starts_with("/nix/store"));
+    let note = if from_nix {
+        NIX_NOTE.to_string()
+    } else {
+        Need::Libclang.note(os, PackageManager::detect(lookup))
+    };
 
     Missing::new(what, vec![note])
 }
@@ -290,6 +308,22 @@ mod tests {
 
         assert!(error.to_string().contains("apt install"), "{error}");
         assert!(error.to_string().contains("libclang"), "{error}");
+    }
+
+    #[test]
+    fn a_nix_package_is_told_of_the_flake_s_libclang_whatever_manager_the_machine_has() {
+        let mut host = FakeHost::debian();
+
+        host.program = Some("/nix/store/abc-jaic-1.0/libexec/jaic/jacket".into());
+
+        let error = found(&host).unwrap_err().to_string();
+
+        assert!(
+            error.contains("nix build github:matteopolak/jacket#libclang -o ~/.jacket-libclang"),
+            "{error}"
+        );
+        assert!(error.contains("JACKET_LIBCLANG_PREFIX"), "{error}");
+        assert!(!error.contains("apt"), "{error}");
     }
 
     #[test]

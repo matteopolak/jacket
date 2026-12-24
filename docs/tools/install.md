@@ -31,6 +31,8 @@ nix develop                                              # a shell to build Jack
 
 The Nix package is laid out like the archives but lacks the bundled native libraries, which are built from pinned sources that need the network. Libraries your program links come from the Nix store or the system. A program built by the Nix `jaic` uses the store's glibc, so it won't run on a system without Nix.
 
+On Linux the package holds no libclang: to generate bindings, [install the flake's](recipes.md#libclang). On macOS it uses its own.
+
 ## libclang
 
 No install holds libclang. Building a library at a version or for a target the release does not ship built, and calling `generate_bindings`, load the machine's own, LLVM 21 or newer; [library recipes](recipes.md#libclang) has where each system keeps it and how to install it. The Nix package depends on one. Everything else runs without it.

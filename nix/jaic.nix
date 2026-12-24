@@ -5,7 +5,6 @@
   lib,
   stdenv,
   callPackage,
-  runCommand,
   fetchurl,
   makeWrapper,
   python3,
@@ -43,17 +42,8 @@ let
   llvmPackages = llvmPackages_23;
   toolchain = callPackage ./toolchain.nix { inherit rustToolchain; };
   sharedLibrary = stdenv.hostPlatform.extensions.sharedLibrary;
-  # An LLVM install as jacket and the generator read one: clang, its builtin headers, libclang
-  # and llvm-nm under one prefix. A dependency of the package: the wrappers name it for the
-  # generator's libclang only, so a user's own LLVM still links their programs.
-  sdk = runCommand "jaic-llvm-sdk" { } ''
-    mkdir -p $out/bin $out/include $out/lib/clang
-    ln -s ${llvmPackages.clang}/bin/clang $out/bin/clang
-    ln -s ${llvmPackages.llvm}/bin/llvm-nm $out/bin/llvm-nm
-    ln -s ${lib.getDev llvmPackages.libclang}/include/clang-c $out/include/clang-c
-    ln -s ${lib.getLib llvmPackages.libclang}/lib/libclang${sharedLibrary}* $out/lib/
-    ln -s ${llvmPackages.clang}/resource-root $out/lib/clang/${lib.versions.major llvmPackages.llvm.version}
-  '';
+  # What the build reads as an LLVM install, and on macOS what the installed wrappers name.
+  sdk = callPackage ./libclang.nix { };
   sources = import ./recipe-sources.nix { inherit lib fetchurl; };
   # What raylib and SDL3 are built against on Linux; both load the libraries of the running
   # system at run time.
@@ -85,6 +75,9 @@ let
   # macOS, `dsymutil` for debug information. Appended to PATH so a user's own `cc` wins.
   # On macOS the wrapper also sets `JAIC_LINKER` to that `cc`: without it jaic runs the `ld` of the
   # selected Xcode, and the nix build has an SDK in `DEVELOPER_DIR` but no Xcode.
+  # macOS has the toolchain's clang in its closure through `cc` anyway. On Linux it would add a
+  # gigabyte that only bindings generation uses, so there the user installs it.
+  libclangDefault = lib.optionalString stdenv.hostPlatform.isDarwin "--set-default JACKET_LIBCLANG_PREFIX ${sdk}";
   toolPath = lib.makeBinPath (
     [
       stdenv.cc
@@ -167,9 +160,9 @@ stdenv.mkDerivation {
 
     makeWrapper $dir/jaic $out/bin/jaic \
       ${lib.optionalString stdenv.hostPlatform.isDarwin "--set-default JAIC_LINKER ${stdenv.cc}/bin/cc"} \
-      --set-default JACKET_LIBCLANG_PREFIX ${sdk} \
+      ${libclangDefault} \
       --suffix PATH : ${toolPath}
-    makeWrapper $dir/jacket $out/bin/jacket --set-default JACKET_LIBCLANG_PREFIX ${sdk}
+    makeWrapper $dir/jacket $out/bin/jacket ${libclangDefault}
     makeWrapper $dir/jailsp $out/bin/jailsp
     makeWrapper $dir/jailint $out/bin/jailint
     runHook postInstall
@@ -205,8 +198,27 @@ stdenv.mkDerivation {
     export XDG_CACHE_HOME=$PWD/cache
     JACKET_BINDGEN=$PWD/no-generator $out/bin/jacket run main.jai | grep -q '^1\.'
     popd
+    ${lib.optionalString stdenv.hostPlatform.isLinux ''
+      # Generating bindings needs a libclang, which the user installs: without one the error says
+      # how, and with the flake's `libclang` output named it works.
+      export XDG_CACHE_HOME=$work/generate
+      mkdir -p $XDG_CACHE_HOME/jacket/recipes
+      cp -R $TMPDIR/cache/jacket/recipes/sources $XDG_CACHE_HOME/jacket/recipes/
+      status=0; $out/bin/jacket dep fill lz4 --out $work/none 2> $work/error || status=$?
+      test "$status" != 0
+      grep -q 'nix build github:matteopolak/jacket#libclang' $work/error
+      JACKET_LIBCLANG_PREFIX=${sdk} $out/bin/jacket dep fill lz4 --out $work/some
+      test -n "$(find $work/some -name module.jai)"
+    ''}
     runHook postInstallCheck
   '';
+
+  # What only bindings generation reads stays out of what installing the package downloads.
+  disallowedRequisites = lib.optionals stdenv.hostPlatform.isLinux [
+    sdk
+    (lib.getLib llvmPackages.libclang)
+    llvmPackages.clang
+  ];
 
   passthru = { inherit llvmPackages toolchain; };
 

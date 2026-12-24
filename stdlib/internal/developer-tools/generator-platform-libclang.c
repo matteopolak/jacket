@@ -95,6 +95,13 @@ static const char *gp_install_note(void) {
     return "install the Xcode command line tools with `xcode-select --install`";
 #else
     char tool[GP_PATH];
+#if defined(__linux__)
+    /* A program of the Nix package cannot load a distribution's library. */
+    ssize_t length = readlink("/proc/self/exe", tool, sizeof tool - 1);
+    if (length > 0 && strncmp(tool, "/nix/store/", strlen("/nix/store/")) == 0)
+        return "install libclang with `nix build github:matteopolak/jacket#libclang -o ~/.jacket-libclang` and set "
+               "JACKET_LIBCLANG_PREFIX=$HOME/.jacket-libclang";
+#endif
 #if defined(_WIN32)
     if (gp_on_path("winget", tool, sizeof tool))
         return "install libclang, LLVM 21 or newer, with `winget install LLVM.LLVM`";

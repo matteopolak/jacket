@@ -13,6 +13,8 @@ pub struct FakeHost {
     pub os: Os,
     /// The CPU it reports.
     pub cpu: jaic::target::TargetCpu,
+    /// The file of the program asking; `None` when it cannot tell.
+    pub program: Option<PathBuf>,
     /// The folders of its `PATH`.
     pub path: Vec<PathBuf>,
     /// Its `Program Files` folders.
@@ -34,6 +36,7 @@ impl FakeHost {
         FakeHost {
             os,
             cpu: jaic::target::parse_cpu(arch).unwrap_or_else(|| panic!("no CPU is named {arch}")),
+            program: None,
             path: Vec::new(),
             program_files: Vec::new(),
             cache: Some(PathBuf::from("/cache")),
@@ -149,6 +152,10 @@ impl Host for FakeHost {
 
     fn cpu(&self) -> jaic::target::TargetCpu {
         self.cpu
+    }
+
+    fn program(&self) -> Option<PathBuf> {
+        self.program.clone()
     }
 
     fn path_dirs(&self) -> Vec<PathBuf> {
