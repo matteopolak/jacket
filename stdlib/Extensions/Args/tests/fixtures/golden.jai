@@ -144,8 +144,17 @@ _jaifmt() {
     cmd="jaifmt"
     for ((i = 1; i < COMP_CWORD; i++)); do
         case "${cmd}:${COMP_WORDS[i]}" in
+            jaifmt:--jobs|jaifmt:-j|jaifmt:--color|jaifmt:--config)
+                [[ "${COMP_WORDS[i+1]}" == "=" ]] && ((i++))
+                ((i++)) ;;
         esac
     done
+
+    if [[ "$cur" == "=" ]]; then
+        cur=""
+    elif [[ "$prev" == "=" ]]; then
+        prev="${COMP_WORDS[COMP_CWORD-2]}"
+    fi
 
     case "${cmd}:${prev}" in
         jaifmt:--jobs|-j)
@@ -285,11 +294,29 @@ _tool() {
     cmd="tool"
     for ((i = 1; i < COMP_CWORD; i++)); do
         case "${cmd}:${COMP_WORDS[i]}" in
+            tool:--config)
+                [[ "${COMP_WORDS[i+1]}" == "=" ]] && ((i++))
+                ((i++)) ;;
+            tool__build:--target|tool__build:--config)
+                [[ "${COMP_WORDS[i+1]}" == "=" ]] && ((i++))
+                ((i++)) ;;
             tool:build) cmd="tool__build" ;;
+            tool__run:--config)
+                [[ "${COMP_WORDS[i+1]}" == "=" ]] && ((i++))
+                ((i++)) ;;
             tool:run) cmd="tool__run" ;;
+            tool__remote_add:--config)
+                [[ "${COMP_WORDS[i+1]}" == "=" ]] && ((i++))
+                ((i++)) ;;
             tool:remote-add) cmd="tool__remote_add" ;;
         esac
     done
+
+    if [[ "$cur" == "=" ]]; then
+        cur=""
+    elif [[ "$prev" == "=" ]]; then
+        prev="${COMP_WORDS[COMP_CWORD-2]}"
+    fi
 
     case "${cmd}:${prev}" in
         tool:--config)
