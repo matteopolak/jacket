@@ -188,3 +188,24 @@ find_line_end :: (data: [] u8, start: int, after_cr: bool, vector := true) -> in
 
     return -1, false;
 }
+
+media_type_is :: (value: string, wanted: string) -> bool {
+    return equal_nocase(media_type_of(value), wanted);
+}
+
+// `application/json; charset=utf-8` is the media type `application/json`.
+media_type_of :: (value: string) -> string {
+    media := value;
+    semicolon := find_index_from_left(media, #char ";");
+
+    if semicolon >= 0 media = slice(media, 0, semicolon);
+
+    while media.count > 0 && is_ows(media[media.count - 1]) media.count -= 1;
+
+    while media.count > 0 && is_ows(media[0]) {
+        media.data += 1;
+        media.count -= 1;
+    }
+
+    return media;
+}

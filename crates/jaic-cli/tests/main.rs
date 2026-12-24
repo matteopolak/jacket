@@ -92,6 +92,8 @@ mod freestanding;
 mod host_runs;
 #[path = "http_routes.rs"]
 mod http_routes;
+#[path = "http_wasi.rs"]
+mod http_wasi;
 #[path = "insert_scope.rs"]
 mod insert_scope;
 #[path = "intercepted_front_end.rs"]

@@ -19,8 +19,14 @@
 // space the page gives it, so pages that run other people's code give each its own. It is read at
 // every call, so a page that keeps one engine can change it between runs. `limit` bounds one value
 // (16 MiB by default) and `quota` the values and names of a whole space (64 MiB).
+// `http` (optional) lets the client of Extensions/Http make requests with `fetch`:
+// `{ credentials, maxOpen }`. `credentials` is fetch's: "omit" (the default) sends neither cookies
+// nor HTTP authentication and no referrer, so pages that run other people's code leave it out;
+// "same-origin" and "include" send the page's. The browser's CORS rules apply in every case.
+// `maxOpen` bounds the responses a program holds unread (64 by default). It needs JSPI: without it
+// the functions are not offered.
 // The engine also answers `jai_host_provides` for every function it and `host` offer.
-export async function createEngine(wasmBytes, { host, assets, storage } = {}) {
+export async function createEngine(wasmBytes, { host, assets, storage, http } = {}) {
   const module = await WebAssembly.compile(wasmBytes);
   const unknown = WebAssembly.Module.imports(module).filter(i => i.module !== "jai_host");
   if (unknown.length !== 0) throw new Error("This runtime build unexpectedly requires host imports.");
@@ -66,6 +72,7 @@ export async function createEngine(wasmBytes, { host, assets, storage } = {}) {
   };
   if (assets?.base !== undefined) Object.assign(builtins, assetFunctions(assets, view, address));
   if (storage !== undefined) Object.assign(builtins, storageFunctions(storage, view, address));
+  if (http !== undefined && jspi) Object.assign(builtins, httpFunctions(http, view, address));
   const imports = { jai_host: {
     call(name, nameLength, args, count, results, resultCount) {
       const functions = { ...builtins, ...host?.functions };
@@ -387,5 +394,112 @@ export function storageFunctions(options, view, address) {
       view(Uint8Array, at, bytes.length, "storage buffer").set(bytes);
       return 1;
     },
+  };
+}
+
+// The values of `Client_Error_Kind` in stdlib/Extensions/Http that the page reports.
+const HTTP = { transport: 1, timedOut: 2, invalidUrl: 3, unsupported: 12 };
+
+// The client of Extensions/Http in the browser: one `fetch` per handle, its body handed over as
+// the program reads it, so the browser stops receiving while the program does not. A failed call
+// returns minus a `Client_Error_Kind` and `jai_http_error` then gives the reason.
+export function httpFunctions({ credentials = "omit", maxOpen = 64 }, view, address) {
+  if (!["omit", "same-origin", "include"].includes(credentials)) throw new RangeError("http.credentials must be omit, same-origin or include.");
+  if (!Number.isSafeInteger(maxOpen) || maxOpen < 1) throw new RangeError("http.maxOpen must be a positive count.");
+  const decoder = new TextDecoder("utf-8", { fatal: true });
+  const encoder = new TextEncoder();
+  const open = new Map();
+  let next = 1;
+  let lastError = "";
+  const fail = (kind, message) => { lastError = message; return -kind; };
+  const copy = (at, length) => view(Uint8Array, at, address(length), "request").slice();
+  function release(handle) {
+    const request = open.get(handle);
+    if (!request) return;
+    open.delete(handle);
+    clearTimeout(request.timer);
+    request.controller.abort();
+  }
+  // Why a fetch or a read of its body failed. A browser does not say whether the network or CORS refused,
+  // so the message says what a server has to send.
+  function failure(request, error) {
+    if (request.timedOut) return fail(HTTP.timedOut, "the request took longer than its timeout");
+    return fail(HTTP.transport, "the server could not be reached, or did not allow this page (CORS; the browser's console says which): "
+      + "it must send Access-Control-Allow-Origin, and answer a preflight with Access-Control-Allow-Methods and -Headers"
+      + ` (${error?.message ?? error})`);
+  }
+  async function start(method, url, headers, body, timeout, follow) {
+    if (open.size >= maxOpen) return fail(HTTP.transport, `${maxOpen} responses are open: close one first`);
+    const request = { controller: new AbortController(), timedOut: false, rest: null };
+    if (timeout > 0) request.timer = setTimeout(() => { request.timedOut = true; request.controller.abort(); }, Math.min(timeout, 0x7fffffff));
+    try {
+      const response = await fetch(url, {
+        method, headers, body, credentials, redirect: follow ? "follow" : "manual",
+        referrerPolicy: credentials === "omit" ? "no-referrer" : undefined, signal: request.controller.signal,
+      });
+      if (response.type === "opaqueredirect") {
+        clearTimeout(request.timer);
+        request.controller.abort();
+        return fail(HTTP.unsupported, "the server answered with a redirect, which a browser does not let a page read");
+      }
+      request.response = response;
+      request.reader = response.body?.getReader() ?? null;
+      const head = [response.statusText];
+      for (const [name, value] of response.headers) head.push(name, value);
+      request.head = encoder.encode(head.map(part => `${part}\0`).join(""));
+      const handle = next++;
+      open.set(handle, request);
+      return handle;
+    } catch (error) {
+      clearTimeout(request.timer);
+      return failure(request, error);
+    }
+  }
+  async function read(handle, at, capacity) {
+    const request = open.get(handle);
+    if (!request) return fail(HTTP.transport, "the request is closed");
+    try {
+      while (!request.rest?.length) {
+        const { done, value } = request.reader ? await request.reader.read() : { done: true };
+        // A browser ends an aborted body with an error; an empty one that timed out must too.
+        if (done && request.timedOut) return failure(request, "aborted");
+        if (done) { clearTimeout(request.timer); return 0; }
+        request.rest = value;
+      }
+    } catch (error) { return failure(request, error); }
+    const part = request.rest.subarray(0, capacity);
+    view(Uint8Array, at, part.length, "response buffer").set(part);
+    request.rest = request.rest.subarray(part.length);
+    return part.length;
+  }
+  return {
+    jai_http_open([method, methodLength, url, urlLength, headers, headersLength, body, bodyLength, timeout, follow]) {
+      let target;
+      let verb;
+      const fields = [];
+      try {
+        verb = decoder.decode(copy(method, methodLength));
+        target = new URL(decoder.decode(copy(url, urlLength)));
+        const parts = decoder.decode(copy(headers, headersLength)).split("\0");
+        for (let at = 0; at + 1 < parts.length; at += 2) fields.push([parts[at], parts[at + 1]]);
+        new Headers(fields);
+      } catch (error) { return fail(HTTP.invalidUrl, `the request cannot be sent: ${error.message}`); }
+      if (target.protocol !== "http:" && target.protocol !== "https:") return fail(HTTP.invalidUrl, "only http:// and https:// URLs can be requested");
+      const bytes = address(bodyLength) === 0 ? undefined : copy(body, bodyLength);
+      return start(verb, target, fields, bytes, Number(BigInt.asIntN(64, timeout)), Number(BigInt.asUintN(32, follow)) !== 0);
+    },
+    jai_http_status: ([handle]) => open.get(Number(handle))?.response.status ?? 0,
+    jai_http_head_size: ([handle]) => open.get(Number(handle))?.head.length ?? 0,
+    jai_http_head([handle, at, length]) {
+      const head = open.get(Number(handle))?.head;
+      if (head && address(length) === head.length) view(Uint8Array, at, head.length, "response head").set(head);
+    },
+    jai_http_read: ([handle, at, capacity]) => read(Number(handle), at, address(capacity)),
+    jai_http_error([at, capacity]) {
+      const bytes = encoder.encode(lastError).subarray(0, address(capacity));
+      view(Uint8Array, at, bytes.length, "error buffer").set(bytes);
+      return bytes.length;
+    },
+    jai_http_close([handle]) { release(Number(handle)); },
   };
 }

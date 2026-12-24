@@ -306,31 +306,10 @@ body_of :: (request: *Request) -> *Body {
 // Bytes a handler may leave unread before the connection closes instead of reading them.
 UNREAD_LIMIT :: 64 * 1024;
 
-media_type_is :: (value: string, wanted: string) -> bool {
-    return equal_nocase(media_type_of(value), wanted);
-}
-
 media_type_has_suffix :: (value: string, suffix: string) -> bool {
     media := media_type_of(value);
 
     return media.count > suffix.count && equal_nocase(slice(media, media.count - suffix.count, suffix.count), suffix);
-}
-
-// `application/json; charset=utf-8` is the media type `application/json`.
-media_type_of :: (value: string) -> string {
-    media := value;
-    semicolon := find_index_from_left(media, #char ";");
-
-    if semicolon >= 0 media = slice(media, 0, semicolon);
-
-    while media.count > 0 && is_ows(media[media.count - 1]) media.count -= 1;
-
-    while media.count > 0 && is_ows(media[0]) {
-        media.data += 1;
-        media.count -= 1;
-    }
-
-    return media;
 }
 
 refuse :: (frame: *Body_Frame, error: Http_Error) -> Http_Error {

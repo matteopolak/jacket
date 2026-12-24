@@ -29,6 +29,22 @@ jai_storage_size :: (handle: s64) -> s64 #c_call #foreign;
 // Copies the bytes behind a handle into `buffer` (exactly their count) and forgets them. 1 on
 // success.
 jai_storage_take :: (handle: s64, buffer: *u8, count: u64) -> u32 #c_call #foreign;
+// Extensions/Http in a page. A negative result is minus a `Client_Error_Kind`, and `jai_http_error`
+// then says why. `headers` is each name and value followed by a NUL. `follow` 0 refuses redirects.
+// `timeout_ms` covers the whole request, 0 for none. Returns a positive handle once the response
+// head has arrived; open and read suspend the program while the page waits.
+jai_http_open :: (method: *u8, method_count: u64, url: *u8, url_count: u64, headers: *u8, headers_count: u64, body: *u8, body_count: u64, timeout_ms: s64, follow: u32) -> s64 #c_call #foreign;
+jai_http_status :: (handle: s64) -> s32 #c_call #foreign;
+// The byte count of the reason phrase and headers of a response, and a copy of them into `buffer`:
+// the reason, then each name and value, each followed by a NUL.
+jai_http_head_size :: (handle: s64) -> s64 #c_call #foreign;
+jai_http_head :: (handle: s64, buffer: *u8, count: u64) -> void #c_call #foreign;
+// The next bytes of the body, at most `capacity`: their count, 0 at the end.
+jai_http_read :: (handle: s64, buffer: *u8, capacity: u64) -> s64 #c_call #foreign;
+// The text of the last failure, at most `capacity` bytes; returns their count.
+jai_http_error :: (buffer: *u8, capacity: u64) -> u64 #c_call #foreign;
+// Cancels what is left of the request and forgets the handle.
+jai_http_close :: (handle: s64) -> void #c_call #foreign;
 // A stream of interleaved s16 frames; 0 when the page cannot play.
 jai_audio_open :: (rate: u32, channels: u32) -> u32 #c_call #foreign;
 // Queues `frames` whole frames at `data`; 0 when the stream is gone.
