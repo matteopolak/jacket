@@ -139,7 +139,7 @@ mail_send :: (smtp: Mail_Server, msg: Mail_Message) -> bool {
 
     body := Curl_Api.curl_mime_addpart(mime);
     if !body return failure("curl MIME body allocation failed\n");
-    if !check(Curl_Api.curl_mime_data(body, msg.body.data, cast(u64) msg.body.count)) return false;
+    if !check(Curl_Api.curl_mime_data(body, msg.body.data, cast(Native_Size) msg.body.count)) return false;
 
     content_type := "text/plain; charset=utf-8";
     if msg.html content_type = "text/html; charset=utf-8";
@@ -167,8 +167,11 @@ Curl_Api :: #import "internal/bindings/curl-api";
 R :: #import "Runtime_Support";
 #import "Base64";
 
-#if OS == .WINDOWS Native_Long :: s32;
+#if OS == .WINDOWS || size_of(*void) == 4 Native_Long :: s32;
 else Native_Long :: s64;
+
+#if size_of(*void) == 4 Native_Size :: u32;
+else Native_Size :: u64;
 global_guard: s32;
 global_status: Curl_Api.CURLcode = .FAILED_INIT;
 
