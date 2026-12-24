@@ -78,6 +78,10 @@ let
   # macOS has the toolchain's clang in its closure through `cc` anyway. On Linux it would add a
   # gigabyte that only bindings generation uses, so there the user installs it.
   libclangDefault = lib.optionalString stdenv.hostPlatform.isDarwin "--set-default JACKET_LIBCLANG_PREFIX ${sdk}";
+  # The name the release archives give this system, which `native-libs/` is read by.
+  platform = "${if stdenv.hostPlatform.isLinux then "linux" else "macos"}-${
+    if stdenv.hostPlatform.isAarch64 then "arm64" else "x64"
+  }";
   toolPath = lib.makeBinPath (
     [
       stdenv.cc
@@ -98,6 +102,7 @@ stdenv.mkDerivation {
       ../stdlib
       ../examples/compile-time-record
       ../tools/bindings
+      ../tools/ci/package_bindings_helpers.py
       ../tools/developer_checks
       ../tools/native_libs
       ../tools/toolkit
@@ -156,6 +161,9 @@ stdenv.mkDerivation {
     # tree's stdlib/.
     JAIC_STDLIB=$PWD/stdlib LLVM_PREFIX=${sdk} \
       python3 tools/bindings/build_generator.py --jaic $dir/jaic --out $dir --release
+    # What a program that calls `generate_bindings` loads, where jaic looks for it.
+    python3 tools/ci/package_bindings_helpers.py --platform ${platform} --llvm-prefix ${sdk} \
+      --out $dir/native-libs/${platform}
     LLVM_PREFIX=${sdk} JACKET_BINDGEN=$dir/jaibindgen $dir/jacket dep fill --out $dir/bindings
 
     makeWrapper $dir/jaic $out/bin/jaic \
@@ -210,6 +218,18 @@ stdenv.mkDerivation {
       JACKET_LIBCLANG_PREFIX=${sdk} $out/bin/jacket dep fill lz4 --out $work/some
       test -n "$(find $work/some -name module.jai)"
     ''}
+    # A program that generates bindings itself needs the compiler's helper library, which says
+    # the same without a libclang.
+    mkdir $work/meta && pushd $work/meta
+    printf 'int answer(void);\n' > answer.h
+    printf '#import "Basic";\nGenerator :: #import "Bindings_Generator";\n#run {\n    options: Generator.Generate_Bindings_Options;\n    array_add(*options.source_files, "answer.h");\n    print("generated %%\\n", Generator.generate_bindings(options, "answer.jai"));\n}\nmain :: () {}\n' > main.jai
+    ${lib.optionalString stdenv.hostPlatform.isLinux ''
+      $out/bin/jaic main.jai -interp > said 2>&1 || true
+      grep -q 'nix build github:matteopolak/jacket#libclang' said || { cat said; false; }
+    ''}
+    JACKET_LIBCLANG_PREFIX=${sdk} $out/bin/jaic main.jai -interp > said 2>&1 || true
+    grep -qx 'generated true' said || { cat said; false; }
+    popd
     runHook postInstallCheck
   '';
 

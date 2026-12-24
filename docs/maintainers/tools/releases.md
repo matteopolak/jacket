@@ -28,7 +28,7 @@ nix develop     # then cargo build -p jaic-cli --locked
 - Library sources are fixed-output fetches of each recipe's default version and its `[sources]` archives, with the recipe's hashes (`nix/recipe-sources.nix`), so a new version needs no change here. A `[[when]]` table that applies to a default version would need reading there.
 - Another version or target of a library is built on the user's machine as from a release, with that machine's compilers and [libclang](../../tools/recipes.md#libclang).
 - The `libclang` output (`nix/libclang.nix`) is what bindings generation reads. The Linux package must not depend on it (`disallowedRequisites`), as it adds about 1 GiB; macOS has clang in its closure already, so there the wrappers name it. The dev shell's LLVM prefix holds it too.
-- The package has no `native-libs/`: those libraries are built from several pinned sources by scripts that download them, which the Nix build cannot do. Libraries a program links come from the store or the system.
+- Of `native-libs/` the package has only `libgenerator_platform`, which `generate_bindings` loads: the other libraries are built from several pinned sources by scripts that download them, which the Nix build cannot do. Libraries a program links come from the store or the system.
 - Programs built by the Nix `jaic` use the store's glibc, so they aren't portable to non-Nix systems.
 - On macOS the wrapper sets `JAIC_LINKER` to the store's `cc`: jaic would otherwise run the selected Xcode's `ld`, and the build sandbox has an SDK but no Xcode.
 
