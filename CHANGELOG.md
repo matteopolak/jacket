@@ -273,6 +273,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - `jaic` refuses to write an output over a source file it read, instead of destroying it.
 - `jacket` no longer takes the argument after a bare `-debug_compile_time` as its value.
 - A Linux link missing a system library now names the packages to install.
+- Two `jacket dep` commands at once no longer undo each other's changes.
 - `jacket dep remove` no longer deletes uncommitted or unpushed work in a dependency's checkout.
 - `jacket test --junit` exits with 2 when the report cannot be written.
 - `jacket watch` builds again after edits in import folders outside the project.

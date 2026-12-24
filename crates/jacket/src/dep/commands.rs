@@ -1,5 +1,6 @@
 //! The `jacket dep` commands. Each reads the project, asks git through [`Git`] and writes
 //! `jacket.toml` through [`manifest`].
+use std::fs::{File, TryLockError};
 use std::path::Path;
 
 use jacket_config::Dependency;
@@ -102,6 +103,23 @@ pub(super) fn dispatch(action: Action, cwd: &Path, ctx: &mut Ctx) -> Result<bool
 
     ctx.git.preflight(&project.dir)?;
 
+    // Held until the command ends. The project is read again under it: the command waited for
+    // may have changed it.
+    let _lock = match action {
+        Action::List {
+            ..
+        }
+        | Action::Check {
+            ..
+        } => None,
+        _ => {
+            let lock = lock(ctx, &project.dir)?;
+
+            project = Project::open(cwd)?;
+            Some(lock)
+        }
+    };
+
     if asks_forges(&action, &project) {
         ctx.forge.preflight()?;
     }
@@ -157,6 +175,36 @@ pub(super) fn dispatch(action: Action, cwd: &Path, ctx: &mut Ctx) -> Result<bool
             reseed,
         } => init(ctx, &mut project, reseed).map(|()| true),
     }
+}
+
+/// Claims the repository at `dir` for a command that changes it, waiting while another has it:
+/// two at once would undo each other's changes.
+fn lock(ctx: &mut Ctx, dir: &Path) -> Result<File> {
+    let path = crate::git::Repo::at(dir).git_path("jacket-dep.lock")?;
+    let failed = |error: std::io::Error| {
+        DepError::new(format!("could not lock {}: {error}", path.display()))
+    };
+    let file = File::options()
+        .write(true)
+        .create(true)
+        .truncate(false)
+        .open(&path)
+        .map_err(failed)?;
+
+    match file.try_lock() {
+        Ok(()) => return Ok(file),
+        Err(TryLockError::WouldBlock) => {}
+        Err(TryLockError::Error(error)) => return Err(failed(error)),
+    }
+
+    // Nothing is lost if this cannot be written.
+    let _ = writeln!(
+        ctx.err,
+        "waiting for another `jacket dep` in this repository"
+    );
+
+    file.lock().map_err(failed)?;
+    Ok(file)
 }
 
 /// Whether the command may ask a forge for release times: a release-age policy applies to the

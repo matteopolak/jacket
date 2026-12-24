@@ -557,6 +557,7 @@ fn a_copy_with_work_of_your_own_is_not_removed() {
     dep_support::git(&copy, &["commit", "-q", "-a", "-m", "mine"]);
     refused("a commit");
 }
+
 #[test]
 fn a_recorded_pin_whose_branch_is_gone_can_still_be_removed() {
     let (project, _origin) = added();
@@ -573,6 +574,59 @@ fn a_recorded_pin_whose_branch_is_gone_can_still_be_removed() {
     dep_support::git(&project.dir, &["add", "-A"]);
     dep_support::git(&project.dir, &["commit", "-q", "-m", "pin"]);
     let run = project.jacket(&["dep", "remove", "jaison"]);
+
+    assert_eq!(run.code, 0, "{}{}", run.out, run.err);
+}
+
+#[test]
+fn commands_run_at_once_keep_each_other_s_changes() {
+    let project = Project::waived("[project]\nentry = [\"main.jai\"]\n");
+    let names = ["one", "two", "three", "four"];
+    let origins: Vec<Origin> = names
+        .iter()
+        .map(|name| {
+            let origin = Origin::new(&project.root, name, MODULE);
+
+            origin.tag("v1.0.0");
+            origin
+        })
+        .collect();
+
+    let running: Vec<_> = origins
+        .iter()
+        .map(|origin| {
+            std::process::Command::new(env!("CARGO_BIN_EXE_jacket"))
+                .current_dir(&project.dir)
+                .args(["dep", "add", &format!("{}@v1.0.0", origin.url())])
+                .env("JACKET_NO_UPDATE_CHECK", "1")
+                .stdout(std::process::Stdio::piped())
+                .stderr(std::process::Stdio::piped())
+                .spawn()
+                .unwrap()
+        })
+        .collect();
+    let finished: Vec<_> = running
+        .into_iter()
+        .map(|add| add.wait_with_output().unwrap())
+        .collect();
+
+    for add in &finished {
+        assert!(add.status.success(), "{add:?}");
+    }
+
+    for name in names {
+        assert!(project.toml().contains(name), "{name}: {}", project.toml());
+        assert!(
+            project
+                .dir
+                .join("modules")
+                .join(name)
+                .join("module.jai")
+                .is_file()
+        );
+    }
+
+    let run = project.jacket(&["dep", "check"]);
 
     assert_eq!(run.code, 0, "{}{}", run.out, run.err);
 }

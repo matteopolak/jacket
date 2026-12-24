@@ -106,6 +106,8 @@ Git does the authentication. `dep` runs the `git` on `PATH`, so SSH keys and cre
 
 ### Failed steps are undone
 
+Commands that change something run one at a time in a repository: the second prints `waiting for another jacket dep in this repository` and starts when the first ends.
+
 Every command takes a snapshot of `jacket.toml` and the submodule commits first. When a step fails, including sharing and nested checkouts, `dep` removes copies it added, adds back ones it removed, and moves back ones it moved.
 
 - `add` removes the submodule, its clone and its `.gitmodules` entry, and restores `jacket.toml`, when a step after the clone fails. It prints `added` only after the dependencies are shared.
