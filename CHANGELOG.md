@@ -245,6 +245,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - With LLVM, a program builds to the same bytes whatever the number of threads.
 - Compile-time code that asks for more memory than exists gets null; the editor and `jailint` no longer hang.
 - Compile-time code that calls `fork` or `forkpty` no longer mixes up the processes' memory or hangs.
+- A static library named `alpha` is written as `alpha.a`, where `#library` finds it.
 
 #### Standard library
 

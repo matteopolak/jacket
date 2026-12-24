@@ -787,6 +787,7 @@ impl Target {
     ///     linux.output_extension(OutputKind::DynamicLibrary),
     ///     Some("so")
     /// );
+    /// assert_eq!(linux.output_extension(OutputKind::StaticLibrary), Some("a"));
     /// ```
     pub fn output_extension(self, kind: OutputKind) -> Option<&'static str> {
         if self.is_wasm() {
@@ -796,15 +797,14 @@ impl Target {
             });
         }
 
-        if self.is_freestanding() {
-            return None;
-        }
-
         if !self.is_windows() {
             return match kind {
+                // `#library "name"` looks for `name.a`, on bare metal too.
+                OutputKind::StaticLibrary => Some("a"),
+                _ if self.is_freestanding() => None,
                 OutputKind::DynamicLibrary if self.is_apple() => Some("dylib"),
                 OutputKind::DynamicLibrary => Some("so"),
-                _ => None,
+                OutputKind::Executable => None,
             };
         }
 

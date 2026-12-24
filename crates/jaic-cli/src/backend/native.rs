@@ -715,9 +715,10 @@ impl OutputBackend for NativeBackend {
         caps
     }
 
-    // Windows wants `.exe`/`.dll`/`.lib`; a name that does not end in it gets the platform's
-    // (`21.3_check` becomes `21.3_check.exe`), unless `append_executable_filename_extension`
-    // is off (by the metaprogram, or by an `-exe` path with its own extension).
+    // Windows wants `.exe`/`.dll`/`.lib`, the others `.so`, `.dylib` or `.a`; a name that does not
+    // end in it gets the platform's (`21.3_check` becomes `21.3_check.exe`), unless
+    // `append_executable_filename_extension` is off (by the metaprogram, or by an `-exe` path
+    // with its own extension).
     fn output_file(&self, settings: &BuildSettings, output: &Path) -> Result<PathBuf, String> {
         use jaic::target::OutputKind;
 

@@ -965,3 +965,54 @@ fn a_later_workspace_links_the_dynamic_library_by_library_name() {
 
     assert_eq!(String::from_utf8_lossy(&run.stdout), "Hello Sailor!\n");
 }
+
+/// A static library named `alpha` is written as `alpha.a`, so a later workspace's
+/// `#library "alpha"` finds it.
+#[cfg(unix)]
+#[test]
+fn a_later_workspace_links_the_static_library_by_library_name() {
+    let dir = TempDir::new("native-static-library-link");
+
+    std::fs::write(
+        dir.join("lib.jai"),
+        "#program_export\nanswer :: () -> s32 #c_call { return 42; }\n",
+    )
+    .unwrap();
+    std::fs::write(
+        dir.join("main.jai"),
+        "#import \"Basic\";\nalpha :: #library \"alpha\";\n\
+         answer :: () -> s32 #foreign alpha;\n\n\
+         main :: () { print(\"%\\n\", answer()); }\n",
+    )
+    .unwrap();
+    std::fs::write(
+        dir.join("meta.jai"),
+        BUILD_LIBRARY_THEN_PROGRAM
+            .replace(".DYNAMIC_LIBRARY", ".STATIC_LIBRARY")
+            .replace("\"made\"", "\"alpha\"")
+            .replace(
+                "MAIN_WORKSPACE",
+                "w2 := compiler_create_workspace();\n\
+                 \x20   options2 := get_build_options(w2);\n\
+                 \x20   options2.output_executable_name = \"program\";\n\
+                 \x20   set_build_options(options2, w2);\n\
+                 \x20   add_build_file(\"main.jai\", w2);",
+            ),
+    )
+    .unwrap();
+    let output = jaic!()
+        .args(["meta.jai", "-interp"])
+        .current_dir(&dir)
+        .output()
+        .unwrap();
+
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert!(dir.join("alpha.a").is_file());
+    let run = Command::new(dir.join("program")).output().unwrap();
+
+    assert_eq!(String::from_utf8_lossy(&run.stdout), "42\n");
+}
