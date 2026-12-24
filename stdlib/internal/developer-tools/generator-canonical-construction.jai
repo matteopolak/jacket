@@ -1419,7 +1419,15 @@ gm_build_declaration :: (cur: CXCursor, parent: CXCursor, only_structs: bool, ty
                 else declaration.expression = gm_build_expression(child, cur);
 
                 if !declaration.expression {
+                    // A member or parameter is written without the value: the record and the function are still right.
+                    if !session.failed && (cur.kind == .FieldDecl || cur.kind == .ParmDecl) && gm_calls_function(child) {
+                        session.model_errors = errors_before;
+                        gm_note_lost_initializer(declaration, cur);
+                        break;
+                    }
+
                     if !session.failed && session.model_errors == errors_before gm_construction_error("unrepresentable native initializer expression");
+
                     return null;
                 }
 
@@ -1703,6 +1711,38 @@ gm_cast_wraps :: (cast_expression: CXCursor, operand: CXCursor) -> bool {
     if clang_EvalResult_getKind(evaluated) != .Int || clang_EvalResult_isUnsignedInt(evaluated) != 0 return false;
 
     return clang_EvalResult_getAsLongLong(evaluated) < 0;
+}
+
+// Whether `cur` or an expression in it calls a function or a constructor.
+gm_calls_function :: (cur: CXCursor, depth := 0) -> bool {
+    if cur.kind == .CallExpr return true;
+    if depth > 128 return false;
+
+    children := native_children(cur);
+
+    defer array_free(children);
+    for child: children if gm_calls_function(child, depth + 1) return true;
+
+    return false;
+}
+
+// Records that C++ gives `declaration`, a member or parameter, a value by calling a function, which its Jai
+// declaration cannot do: a member carries the note as a comment.
+gm_note_lost_initializer :: (declaration: *Declaration, cur: CXCursor) {
+    session := gm_current_session();
+    parent := clang_getCursorSemanticParent(cur);
+    owner := gm_native_text(clang_getCursorSpelling(parent));
+    kind := ifx cur.kind == .FieldDecl then "member" else "parameter";
+
+    log("Bindings_Generator: warning: the % `%` of `%` has no default value: C++ computes it with a call\n", kind, declaration.name, owner);
+
+    if cur.kind != .FieldDecl return;
+
+    note := "// C++ initializes it with a call, so it starts at zero here.";
+    text := ifx declaration.comment.text then tprint("%\n%", declaration.comment.text, note) else note;
+
+    declaration.comment.text = Generator_Session.copy_text(session, text);
+    if !declaration.comment.location.line declaration.comment.location = declaration.location;
 }
 
 gm_build_expression :: (cur: CXCursor, parent: CXCursor) -> *Expression {

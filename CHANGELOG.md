@@ -448,6 +448,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 
 #### Bindings
 
+- Bindings keep a record whose C++ member default calls a function, without the default.
 - `Bindings_Generator` binds a wide `long double` in records and pointers instead of stopping.
 - `ImGui` destructors link on Windows; generated C++ destructors named a symbol no library has.
 
