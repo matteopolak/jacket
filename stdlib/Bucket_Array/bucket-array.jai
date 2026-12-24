@@ -270,7 +270,8 @@ for_expansion :: (array: *$T/Bucket_Array, body: Code, flags: For_Flags) #expand
         index := array.count;
         b := array.all_buckets.count;
 
-        while b > 0 {
+        // Named so that `break` in the body leaves the whole loop, not just the current bucket.
+        while more_buckets := b > 0 {
             b -= 1;
             bucket := array.all_buckets[b];
             slot := array.items_per_bucket;
@@ -284,12 +285,12 @@ for_expansion :: (array: *$T/Bucket_Array, body: Code, flags: For_Flags) #expand
 
                 #if (flags & .POINTER) != 0 || array.always_iterate_by_pointer {
                     `it := bucket.data.data + slot;
-                    #insert (remove = {
+                    #insert (break = break more_buckets, remove = {
                         bucket_array_remove(array, Bucket_Locator.{ bucket.bucket_index, cast(s32) slot });
                     }) body;
                 } else {
                     `it := bucket.data[slot];
-                    #insert (remove = {
+                    #insert (break = break more_buckets, remove = {
                         bucket_array_remove(array, Bucket_Locator.{ bucket.bucket_index, cast(s32) slot });
                     }) body;
                 }
@@ -306,12 +307,12 @@ for_expansion :: (array: *$T/Bucket_Array, body: Code, flags: For_Flags) #expand
 
             #if (flags & .POINTER) != 0 || array.always_iterate_by_pointer {
                 `it := bucket.data.data + slot;
-                #insert (remove = {
+                #insert (break = break bucket, remove = {
                     bucket_array_remove(array, Bucket_Locator.{ bucket.bucket_index, cast(s32) slot });
                 }) body;
             } else {
                 `it := bucket.data[slot];
-                #insert (remove = {
+                #insert (break = break bucket, remove = {
                     bucket_array_remove(array, Bucket_Locator.{ bucket.bucket_index, cast(s32) slot });
                 }) body;
             }
