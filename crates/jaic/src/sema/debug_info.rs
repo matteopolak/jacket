@@ -100,6 +100,32 @@ impl Compiler {
         parent
     }
 
+    /// The debug scope of a local declared now in `scope`: a block nested in the current one,
+    /// which the rest of `scope` then belongs to, so a debugger shows the local only from here
+    /// on. Declarations with no statement between them share one.
+    fn debug_local_scope(&self, f: &mut FnCtx, scope: ScopeId, line: u32, col: u32) -> u32 {
+        let parent = self.debug_scope(f, scope, line, col);
+
+        if f.debug_opened == Some((scope, parent)) {
+            return parent;
+        }
+
+        let Some(debug) = f.b.func.debug.as_mut() else {
+            return parent;
+        };
+
+        debug.scopes.push(ir::DebugScope {
+            parent,
+            line,
+            col,
+        });
+        let opened = debug.scopes.len() as u32 - 1;
+
+        f.debug_scopes.insert(scope, opened);
+        f.debug_opened = Some((scope, opened));
+        opened
+    }
+
     /// Record a named local variable (or parameter, `arg` > 0) living at `addr`.
     pub(super) fn debug_var(
         &self,
@@ -118,7 +144,7 @@ impl Compiler {
         let scope = if arg > 0 {
             0
         } else {
-            self.debug_scope(f, scope, line, col)
+            self.debug_local_scope(f, scope, line, col)
         };
 
         if let Some(debug) = f.b.func.debug.as_mut() {

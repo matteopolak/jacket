@@ -495,6 +495,7 @@ impl Compiler {
             let debug_scope = self.debug_scope(f, scope, line, col);
 
             f.b.loc(span.file.0, line, col, debug_scope);
+            f.debug_opened = None;
         }
 
         if f.macros.is_empty() && f.backtick_scope.is_none() && Self::names_a_caller(&stmt.kind) {

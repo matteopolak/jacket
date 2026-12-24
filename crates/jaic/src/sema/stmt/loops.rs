@@ -36,6 +36,7 @@ impl Compiler {
             let debug_scope = self.debug_scope(f, scope, line, col);
 
             f.b.loc(span.file.0, line, col, debug_scope);
+            f.debug_opened = None;
         }
     }
 
