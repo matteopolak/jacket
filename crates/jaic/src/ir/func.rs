@@ -296,6 +296,8 @@ pub enum DebugTypeKind {
     Struct {
         fields: Vec<DebugField>,
         union: bool,
+        /// For a tagged union.
+        tags: Option<Box<DebugTags>>,
     },
     Array {
         elem: u32,
@@ -310,6 +312,24 @@ pub enum DebugTypeKind {
     },
     /// Another name for a type (`#type,distinct`, `Type`, procedure types).
     Typedef(u32),
+}
+
+/// Which member of a tagged union holds a value, by what its tag member holds.
+#[derive(Clone, Debug, jaic_codec::Codec)]
+pub struct DebugTags {
+    /// The tag, an index into the struct's `fields`.
+    pub tag: u32,
+    /// Each tag value and the index of the member it selects. A value can select several.
+    pub cases: Vec<(DebugTagValue, u32)>,
+}
+
+/// A value of a tagged union's tag.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, jaic_codec::Codec)]
+pub enum DebugTagValue {
+    /// The value of an enum or integer tag.
+    Int(i64),
+    /// The type a `Type` tag holds, a key in `Program::debug_types`.
+    Type(u32),
 }
 
 /// A member of a `DebugTypeKind::Struct`, at `offset` bytes.

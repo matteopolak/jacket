@@ -9,8 +9,9 @@ use super::lower::FnCtx;
 use super::scope::{EntityKind, ScopeId, ScopeKind};
 use super::{Compiler, ProcId};
 use crate::intern::Sym;
-use crate::ir::{self, DebugField, DebugType, DebugTypeKind};
+use crate::ir::{self, DebugField, DebugTagValue, DebugTags, DebugType, DebugTypeKind};
 use crate::lang_items::PreludeType;
+use crate::sema::value::Value;
 use crate::source::Span;
 use crate::types::{ArrayKind, LayoutState, StructId, TypeId, TypeKind};
 
@@ -228,10 +229,18 @@ impl Compiler {
             let ty = self.describe_debug_type(key);
 
             if let DebugTypeKind::Struct {
-                fields, ..
+                fields,
+                tags,
+                ..
             } = &ty.kind
             {
                 pending.extend(fields.iter().map(|f| f.ty));
+                pending.extend(tags.iter().flat_map(|t| &t.cases).filter_map(|(value, _)| {
+                    match value {
+                        DebugTagValue::Type(key) => Some(*key),
+                        DebugTagValue::Int(_) => None,
+                    }
+                }));
             }
 
             pending.extend(ty.scope);
@@ -345,6 +354,7 @@ impl Compiler {
                 DebugTypeKind::Struct {
                     fields,
                     union: false,
+                    tags: None,
                 }
             }
             TypeKind::Array {
@@ -366,6 +376,7 @@ impl Compiler {
                         .map(|(n, t, offset)| field(n.as_str(), t.0, offset))
                         .collect(),
                     union: false,
+                    tags: None,
                 }
             }
             TypeKind::Struct(s) => {
@@ -380,10 +391,12 @@ impl Compiler {
                     // A member of a struct in a union is not at the start, which only the
                     // description of a struct can say.
                     let union = info.is_union && fields.iter().all(|f| f.offset == 0);
+                    let tags = self.debug_tags(s, &fields);
 
                     DebugTypeKind::Struct {
                         fields,
                         union,
+                        tags,
                     }
                 } else {
                     DebugTypeKind::Void
@@ -430,6 +443,38 @@ impl Compiler {
             kind,
             scope: owner.map(|o| o.0),
         }
+    }
+
+    /// The tags of the tagged union `s`, whose members a debugger lists as `members`. `None`
+    /// for another struct, and for tags that do not evaluate: type info reports those.
+    fn debug_tags(&mut self, s: StructId, members: &[DebugField]) -> Option<Box<DebugTags>> {
+        let fields = self.ty.types.struct_info(s).fields.clone();
+        let (flat, bindings) = self.tagged_union_members(s, &fields, Span::NONE).ok()?;
+        let place = |name: Sym| {
+            let at = members.iter().position(|f| &*f.name == name.as_str())?;
+
+            Some(at as u32)
+        };
+        let tag = place(flat.first()?.name?)?;
+        let cases: Vec<(DebugTagValue, u32)> = bindings
+            .into_iter()
+            .filter_map(|(value, member)| {
+                let value = match value {
+                    Value::Int(v) => DebugTagValue::Int(v as i64),
+                    Value::Type(t) => DebugTagValue::Type(t.0),
+                    _ => return None,
+                };
+
+                Some((value, place(flat[member].name?)?))
+            })
+            .collect();
+
+        (!cases.is_empty()).then(|| {
+            Box::new(DebugTags {
+                tag,
+                cases,
+            })
+        })
     }
 
     /// The members a debugger lists for the struct at `offset` in the described type. One with

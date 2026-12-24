@@ -843,6 +843,7 @@ impl<'a, S> Writer<'a, S> {
             DebugTypeKind::Struct {
                 fields,
                 union,
+                ..
             } => {
                 let tag = if *union {
                     DW_TAG_UNION_TYPE
