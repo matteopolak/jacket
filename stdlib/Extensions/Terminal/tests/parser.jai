@@ -94,6 +94,21 @@ insert_delete_and_wide_overwrite :: () {
     expect_equal(g.history.count, 0);
 } @test
 
+// ECMA-48: inserting or deleting lines leaves the cursor at the start of its line.
+insert_and_delete_line_return_the_cursor :: () {
+    g := make_grid(8, 3);
+
+    defer free_grid(*g);
+    feed(*g, "abc\x1b[L");
+    expect_equal(g.x, 0);
+    feed(*g, "def\x1b[M");
+    expect_equal(g.x, 0);
+
+    // Outside the scroll region both do nothing.
+    feed(*g, "\x1b[1;2r\x1b[3;5H\x1b[L");
+    expect_equal(g.x, 4);
+} @test
+
 // Widths come from the Unicode tables, not hand-written ranges: emoji and fullwidth signs outside
 // the old CJK ranges take two cells, combining marks and zero width characters take none.
 widths_follow_the_unicode_tables :: () {

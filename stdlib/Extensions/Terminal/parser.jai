@@ -261,6 +261,7 @@ csi :: (g: *Grid, final: u8) {
                 else scroll_up(g, n, false);
 
                 g.top = top;
+                g.x = 0;
             }
         case #char "S"; scroll_up(g, n);
         case #char "T"; scroll_down(g, n);
