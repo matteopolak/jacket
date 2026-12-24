@@ -601,7 +601,7 @@ async function runCombo(tab: Tab, page: string, width: number, theme: string): P
   });
 
   await guard('back', async () => {
-    const other = page === '' ? 'guides/testing' : '';
+    const other = page === '' ? 'learn/testing' : '';
     await tab.goto(new URL(other, base).href);
     await tab.history(-1);
     const rec = await tab.read();
@@ -886,7 +886,7 @@ async function pagesToCheck() {
   const notes = [];
   const sample = [
     ['home', ''],
-    ['guide', listed.find((p) => p.startsWith('guides/'))],
+    ['book chapter', listed.find((p) => p.startsWith('learn/'))],
     ['format rules overview', 'format-rules'],
     ['format setting page', 'format-rules/max-width'],
     ['lint rules', 'lint-rules'],
