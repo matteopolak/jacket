@@ -24,6 +24,7 @@ main :: () {
     assert(contains(text, "digits: s64"), "a signed size");
     assert(contains(text, "count: u64"), "an unsigned size");
     assert(!contains(text, "std."), "nothing names the namespace");
+    assert(contains(text, "plain: s64"), "nor is the C name of a difference of addresses left undeclared");
 }
 
 //= exit 0

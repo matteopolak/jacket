@@ -455,6 +455,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - C++ constructors and destructors that a header forces inline link.
 - C++ records whose layout has no Jai form, such as two data bases, no longer stop bindings generation.
 - Bindings write `std::size_t` and other C++ library number names as their types.
+- Bindings write `ptrdiff_t` as its integer instead of leaving the name undeclared.
 - Bindings keep a record with a member they cannot type; the member is its bytes.
 - A C++ function that passes a template instance by value no longer stops bindings generation.
 - Bindings no longer fail on a virtual method they cannot type; its table slot is untyped.

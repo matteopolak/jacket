@@ -10,4 +10,5 @@ struct Precision {
     std::nullptr_t none;
     std::ios_base::fmtflags format;
     std::float_round_style rounding;
+    ::ptrdiff_t plain;
 };
