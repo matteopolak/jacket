@@ -231,15 +231,19 @@ pub(super) fn render_link_arg(cmd: &mut Command, arg: &LinkArg, msvc_style: bool
     };
 }
 
-/// Sanitized builds run only on the host, and only on macOS and Linux: the runtimes come from
-/// the host's LLVM install, and jaic does not drive Clang's Windows or wasm sanitizer setups.
+/// Sanitized and coverage builds run only on the host, and only on macOS and Linux: the runtimes
+/// come from the host's LLVM install, and jaic does not drive Clang's Windows or wasm sanitizer
+/// setups.
 pub fn check_sanitizer_target(target: Option<BuildTarget>) -> Result<(), String> {
     if target.is_some() {
-        return Err("-sanitize supports only native builds for the host, not cross builds".into());
+        return Err(
+            "-sanitize and -coverage support only native builds for the host, not cross builds"
+                .into(),
+        );
     }
 
     if !cfg!(any(target_os = "macos", target_os = "linux")) {
-        return Err("-sanitize is supported on macOS and Linux hosts only".into());
+        return Err("-sanitize and -coverage are supported on macOS and Linux hosts only".into());
     }
 
     Ok(())
