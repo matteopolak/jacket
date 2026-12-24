@@ -425,6 +425,50 @@ fn variables_are_jai_values_each_with_its_own_type() {
     debugger.disconnect();
 }
 
+/// An index past the end of an array, which a check of the language ends the program for.
+const OUT_OF_BOUNDS: &str = r#"#import "Basic";
+
+fail :: (n: int) {
+    values: [3] int;
+    print("%\\n", values[n]);
+}
+
+main :: () {
+    fail(5);
+}
+"#;
+
+#[test]
+fn a_failed_check_stops_at_its_line_with_the_message() {
+    let temp = project("jacket-debug-check", OUT_OF_BOUNDS);
+    let mut debugger = Debugger::start(&temp);
+
+    debugger.launch(json!([]));
+
+    let stop = debugger.client.event("stopped");
+
+    assert_eq!(stop["body"]["reason"], "exception", "{stop}");
+
+    let text = stop["body"]["text"].as_str().unwrap_or_default();
+
+    assert!(
+        text.contains("main.jai:5") && text.contains("bounds"),
+        "{stop}"
+    );
+
+    let thread = stop["body"]["threadId"].clone();
+    let (frame, procedure, line) = debugger.frame(&thread);
+
+    assert_eq!((procedure.as_str(), line), ("fail", 5));
+    assert_eq!(debugger.evaluate(&frame, "n"), "5");
+    debugger.client.ok("continue", json!({"threadId": thread}));
+
+    let exited = debugger.client.event("exited");
+
+    assert_eq!(exited["body"]["exitCode"], 1);
+    debugger.disconnect();
+}
+
 #[test]
 fn a_launch_after_a_build_that_failed_debugs_the_program() {
     let temp = project("jacket-debug-again", "main :: () { nothing(); }\n");

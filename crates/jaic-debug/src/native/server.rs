@@ -9,7 +9,7 @@ use jaic::fxhash::HashMap;
 use serde_json::{Value, json};
 
 use super::lldb_dap;
-use super::session::{Lldb, Reply, Session};
+use super::session::{CHECK_STOP, Lldb, Reply, Session};
 use crate::wire::{read_message, write_message};
 
 /// A program built for a session.
@@ -100,6 +100,8 @@ struct Server<'a, W: Write> {
     seq: i64,
     /// The editor's request behind each one forwarded to `lldb-dap`.
     forwarded: HashMap<i64, (i64, String)>,
+    /// The last error the program printed, to show at the stop of a failed check.
+    printed: String,
     build: &'a mut Build<'a>,
 }
 
@@ -158,6 +160,14 @@ impl<W: Write> Server<'_, W> {
 
         arguments["program"] = built.program.to_string_lossy().into_owned().into();
 
+        // A failed bounds, overflow or null check ends the program; stop before it does.
+        let stop = format!("breakpoint set --name {CHECK_STOP}");
+
+        match arguments["preRunCommands"].as_array_mut() {
+            Some(commands) => commands.push(stop.into()),
+            None => arguments["preRunCommands"] = json!([stop]),
+        }
+
         Ok(())
     }
 
@@ -184,8 +194,29 @@ impl<W: Write> Server<'_, W> {
         }
     }
 
+    /// Keeps the program's errors, and turns the stop of a failed check into an exception that
+    /// carries the message.
+    fn note(&mut self, event: &mut Value) {
+        if event["event"] == "output" && event["body"]["category"] == "stdout" {
+            let text = event["body"]["output"].as_str().unwrap_or_default();
+
+            if let Some(line) = text.lines().rfind(|line| line.contains(": error: ")) {
+                self.printed = line.to_string();
+            }
+        } else if event["event"] == "stopped"
+            && event["body"]["reason"] == "breakpoint"
+            && let Some(thread) = event["body"]["threadId"].as_i64()
+            && self.session.stopped_in_check(thread)
+        {
+            event["body"]["reason"] = "exception".into();
+            event["body"]["description"] = "a runtime check failed".into();
+            event["body"]["text"] = self.printed.as_str().into();
+        }
+    }
+
     fn relay(&mut self, mut message: Value) -> io::Result<()> {
         if message["type"] != "response" {
+            self.note(&mut message);
             return self.send_editor(message);
         }
 
@@ -349,6 +380,7 @@ pub fn serve(
         editor: output,
         seq: 0,
         forwarded: HashMap::default(),
+        printed: String::new(),
         build,
     }
     .serve()

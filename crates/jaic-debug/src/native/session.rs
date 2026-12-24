@@ -21,6 +21,13 @@ pub trait Lldb {
     fn call(&mut self, command: &str, arguments: &Value) -> Result<Value, String>;
 }
 
+/// The procedure a fatal check of the language calls after its message, to be broken on
+/// (`stdlib/Runtime_Support/checks.jai`).
+pub(super) const CHECK_STOP: &str = "__jaic_check_stop";
+
+/// The frames of the check itself: [`CHECK_STOP`] and the procedure that reports the failure.
+const CHECK_FRAMES: u64 = 2;
+
 /// Where a stack frame the editor was given is, to know whose variables it has.
 #[derive(Clone)]
 struct Frame {
@@ -66,6 +73,8 @@ pub struct Session<L: Lldb> {
     globals: Vec<Variable>,
     frames: HashMap<i64, Frame>,
     handles: Vec<Handle>,
+    /// The thread stopped in a failed check.
+    failed_check: Option<i64>,
 }
 
 /// Reads the stopped program's memory through `lldb-dap`.
@@ -128,6 +137,7 @@ impl<L: Lldb> Session<L> {
             globals: Vec::new(),
             frames: HashMap::default(),
             handles: Vec::new(),
+            failed_check: None,
         };
 
         session.set_table(table);
@@ -156,6 +166,7 @@ impl<L: Lldb> Session<L> {
                 ) {
                     self.handles.clear();
                     self.frames.clear();
+                    self.failed_check = None;
                 }
 
                 Reply::Forward
@@ -180,7 +191,26 @@ impl<L: Lldb> Session<L> {
 
     /// The stack, as `lldb-dap` has it; where each frame is, is kept.
     fn stack_trace(&mut self, arguments: &Value) -> Result<Value, String> {
-        let body = self.call("stackTrace", arguments)?;
+        let thread = arguments["threadId"].as_i64();
+        let hidden = if thread.is_some() && thread == self.failed_check {
+            CHECK_FRAMES
+        } else {
+            0
+        };
+        let mut arguments = arguments.clone();
+
+        // The editor's frames are those below the check's own.
+        if hidden > 0 {
+            let start = arguments["startFrame"].as_u64().unwrap_or(0);
+
+            arguments["startFrame"] = (start + hidden).into();
+        }
+
+        let mut body = self.call("stackTrace", &arguments)?;
+
+        if let Some(total) = body["totalFrames"].as_u64() {
+            body["totalFrames"] = total.saturating_sub(hidden).into();
+        }
 
         for frame in body["stackFrames"].as_array().into_iter().flatten() {
             let text = |v: &Value| v.as_str().unwrap_or_default().to_string();
@@ -201,6 +231,22 @@ impl<L: Lldb> Session<L> {
         }
 
         Ok(body)
+    }
+
+    /// Whether `thread`, stopped at a breakpoint, is in a failed check; its stack is then shown
+    /// from the frame whose check failed.
+    pub fn stopped_in_check(&mut self, thread: i64) -> bool {
+        let top = self.call(
+            "stackTrace",
+            &json!({"threadId": thread, "startFrame": 0, "levels": 1}),
+        );
+        let failed = top.is_ok_and(|body| body["stackFrames"][0]["name"] == CHECK_STOP);
+
+        if failed {
+            self.failed_check = Some(thread);
+        }
+
+        failed
     }
 
     /// The procedures a frame may be in: of its name and file, the nearest declared above its

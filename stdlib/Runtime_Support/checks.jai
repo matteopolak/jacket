@@ -59,11 +59,18 @@ report_native_check :: (reason: s64, a: s64, b: s64, fatal: bool, line: s64, fil
 
     write_string("\n", true);
 
+    if fatal __jaic_check_stop();
+
     #if OS == .NONE {
         if fatal abort_program();
     } else {
         if fatal c_exit(1);
     }
+}
+
+// Does nothing: `jacket debug` breaks here, with the message printed and the failed line two
+// frames up.
+__jaic_check_stop :: () #no_context {
 }
 
 #scope_file
