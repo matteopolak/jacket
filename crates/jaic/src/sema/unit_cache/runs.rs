@@ -87,6 +87,8 @@ pub(in crate::sema) struct RunMark {
     funcs: usize,
     /// Whether earlier code had changed a global.
     changed: bool,
+    /// The type descriptors that were not finished.
+    unfinished: Vec<ir::GlobalId>,
 }
 
 impl Compiler {
@@ -187,6 +189,7 @@ impl Compiler {
             traps: self.ct.traps,
             funcs: self.out.program.funcs.len(),
             changed,
+            unfinished: self.ty.unfinished_infos(),
         }
     }
 
@@ -260,12 +263,16 @@ impl Compiler {
     }
 
     /// Whether everything the run could have executed is library code or code made for compile
-    /// time.
+    /// time, and none of it reads a type descriptor that is not finished.
     fn run_reached_is_ours(&mut self, mark: &RunMark) -> bool {
         let mut funcs: Vec<ir::FuncId> = (mark.funcs..self.out.program.funcs.len())
             .map(|i| ir::FuncId(i as u32))
             .collect();
         let mut globals: Vec<ir::GlobalId> = Vec::new();
+        // A description that ended during the run was read before it did.
+        let mut unfinished = self.ty.unfinished_infos();
+
+        unfinished.extend(&mark.unfinished);
         let mut seen_funcs = crate::fxhash::HashSet::default();
         let mut seen_globals = crate::fxhash::HashSet::default();
 
@@ -310,6 +317,10 @@ impl Compiler {
                     return false;
                 }
             } else if let Some(g) = globals.pop() {
+                if unfinished.contains(&g) {
+                    return false;
+                }
+
                 if !seen_globals.insert(g) {
                     continue;
                 }

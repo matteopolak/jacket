@@ -511,3 +511,19 @@ fn a_unit_with_a_run_is_kept_by_a_finished_compile() {
     compiler.release_lowered_code();
     compiler.fill_unit_cache(&[]);
 }
+
+/// The constants of a struct run while its type information is written, before they are listed
+/// in it.
+#[test]
+fn a_modify_that_read_unfinished_type_information_is_not_kept() {
+    let program = "main :: () { info := cast(*Type_Info_Struct) type_info(Boxed(u8)); \
+                   m := info.members.count; AFTER :: #run listed(Boxed(u8)); n := AFTER; }\n";
+
+    programs_give_the_same_with_and_without_a_cache(
+        "unit-bodies-unfinished-info",
+        "Boxed :: struct(T: Type) { x: T; N :: #run listed(Boxed(T)); }\n\
+         listed :: ($V: Type, $n: int = 0) -> int #modify { \
+             n = (cast(*Type_Info_Struct) V).members.count; return true; } { return n; }\n",
+        &[program, program],
+    );
+}
