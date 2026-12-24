@@ -212,7 +212,8 @@ export function assetFunctions({ base, limit = 16 * 1024 * 1024 }, view, address
   const relative = path => path.length > 0 && !/[\\:\0]/.test(path) && path.split("/").every(part => part !== "" && part !== "..");
   async function fetchAsset(path) {
     if (!relative(path)) return 0;
-    const url = new URL(path, root);
+    // `#`, `?` and `%` are characters of a file name here, not URL syntax.
+    const url = new URL(path.split("/").map(encodeURIComponent).join("/"), root);
     if (url.origin !== root.origin || !url.pathname.startsWith(root.pathname)) return 0;
     try {
       const response = await fetch(url, { credentials: "same-origin", redirect: "follow" });
