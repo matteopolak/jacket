@@ -147,17 +147,20 @@ select :: () {
     shown_quantity = .CALL_GRAPH;
 }
 
-// Moves the selection to the parent of the selected zone in the call graph.
+// Moves the selection to the parent of the selected zone in the call graph, the one with the most time when
+// there are several. It stays where it is on a zone with no parent.
 // Sources: [@c4llv07e/jai_projects, graph.jai:335]
 select_parent :: () {
     if !profile_report return;
 
-    for row: profile_report.records {
-        if row.prefix == #char "-" && row.zone == zone_under_cursor break;
-        if row.zone != zone_under_cursor pending_cursor_zone = row.zone;
-    }
+    // The graph lists the parents first, the one with the most time last.
+    parent: *Zone;
+    for row: profile_report.records if row.prefix == #char "<" && row.zone != zone_under_cursor parent = row.zone;
 
-    if pending_cursor_zone zone_under_cursor = pending_cursor_zone;
+    if parent {
+        zone_under_cursor = parent;
+        pending_cursor_zone = parent;
+    }
 
     update_cursor = true;
 }
