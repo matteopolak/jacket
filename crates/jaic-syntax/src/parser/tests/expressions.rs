@@ -1,6 +1,8 @@
 //! Operators, casts, calls and directive primaries.
 use super::{body_of, decl, value};
 use crate::ast::*;
+use crate::parser::parse_file;
+use crate::source::FileId;
 
 // -- expressions ----------------------------------------------------------------
 
@@ -312,6 +314,28 @@ fn unary_and_cast_forms() {
     assert!(
         matches!(value("x := cast(float) a + b;").kind, ExprKind::Binary(BinOp::Add, lhs, _) if matches!(lhs.kind, ExprKind::Cast { .. }))
     );
+}
+
+#[test]
+fn postfix_cast_flags_are_the_prefix_ones() {
+    let ExprKind::Cast {
+        flags, ..
+    } = value("x := y.(u8, trunc, no_check);").kind
+    else {
+        panic!()
+    };
+
+    assert!(flags.truncate && flags.no_check && !flags.force);
+
+    for (src, message) in [
+        ("x := y.(u8, nochek);", "expected a cast modifier"),
+        ("x := y.(u8, trunc, truncate);", "already set"),
+        ("x := y.(u8, force, force);", "already set"),
+    ] {
+        let error = parse_file(FileId(0), src).unwrap_err();
+
+        assert!(error.message.contains(message), "{src}: {}", error.message);
+    }
 }
 
 #[test]
