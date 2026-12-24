@@ -12,6 +12,7 @@
     system_libc :: #system_library "libc"; @native(external)
     system_setenv :: (name: *u8, value: *u8, overwrite: s32) -> s32 #foreign system_libc "setenv";
     system_unsetenv :: (name: *u8) -> s32 #foreign system_libc "unsetenv";
+    system_getpid :: () -> s32 #foreign system_libc "getpid";
 
     // The zone from the TZif example in `time_zone_from_tzif`'s documentation: one type, +02:00 "MYT".
     SYSTEM_ZONE_FILE :: u8.[
@@ -50,9 +51,10 @@
         return System_Time.offset_at(zone, system_instant(seconds)).seconds;
     }
 
-    // A zone directory holding `Example/Zone`, in the output folder.
-    make_zone_directory :: () -> string {
-        directory := tprint("%/system-zone-test/zoneinfo", System_Env.output_directory());
+    // A zone directory holding `Example/Zone`, in the output folder. Each process and test has its own: copies
+    // of this program run side by side, and one would read the file another is writing.
+    make_zone_directory :: (test: string) -> string {
+        directory := tprint("%/system-zone-test/%-%", System_Env.output_directory(), system_getpid(), test);
         make_directory_if_it_does_not_exist(tprint("%/Example", directory), recursive = true);
         write_entire_file(tprint("%/Example/Zone", directory), string.{ SYSTEM_ZONE_FILE.count, SYSTEM_ZONE_FILE.data });
         return directory;
@@ -65,7 +67,11 @@
         defer restore_variable(tz);
         defer restore_variable(tzdir);
 
-        set_variable("TZDIR", make_zone_directory());
+        zones := make_zone_directory("tz");
+
+        defer delete_directory(zones);
+
+        set_variable("TZDIR", zones);
         winter :: 1704067200; // 2024-01-01T00:00:00Z
         summer :: 1719792000; // 2024-07-01T00:00:00Z
 
@@ -115,7 +121,9 @@
 
         defer restore_variable(tzdir);
 
-        directory := make_zone_directory();
+        directory := make_zone_directory("fold");
+
+        defer delete_directory(directory);
 
         // A version 2 file with one type, -05:00 "EST", and its rules in the footer, written as both of its blocks.
         block := u8.[
