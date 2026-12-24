@@ -57,6 +57,11 @@ fn project(name: &str, program: &str) -> TempDir {
 impl Debugger {
     /// `jacket debug` in `temp`, initialized.
     fn start(temp: &TempDir) -> Self {
+        Self::start_with(temp, &[])
+    }
+
+    /// As [`Debugger::start`], with options of `jacket debug`.
+    fn start_with(temp: &TempDir, options: &[&str]) -> Self {
         if let Err(missing) = jaic_debug::native::lldb_dap::find() {
             panic!("{missing}");
         }
@@ -65,6 +70,7 @@ impl Debugger {
         let _ = toolchain::paired_jaic(jacket);
         let mut jacket = Command::new(jacket)
             .arg("debug")
+            .args(options)
             .current_dir(temp.path())
             .env("JAIC_STDLIB", test_support::repo::stdlib())
             .stdin(Stdio::piped())
@@ -653,5 +659,86 @@ fn a_name_is_read_in_the_scope_it_is_listed_in() {
     // The innermost declaration of a name is the one in scope.
     assert_eq!(debugger.evaluate(&frame, "x"), "2");
     assert_eq!(debugger.evaluate(&frame, "total"), "7");
+    debugger.disconnect();
+}
+
+/// A metaprogram that builds `main.jai` with the overflow check, which is off by default.
+const CHECKED_BUILD: &str = r#"#import "Basic";
+#import "Compiler";
+
+#run {
+    set_build_options_dc(.{do_output = false});
+    w := compiler_create_workspace();
+    options := get_build_options(w);
+    options.output_type = .EXECUTABLE;
+    options.output_executable_name = "main";
+    options.arithmetic_overflow_check = .FATAL;
+    set_build_options(options, w);
+    add_build_file("main.jai", w);
+}
+"#;
+
+const OVERFLOW: &str = r#"#import "Basic";
+
+add :: (n: u8) {
+    sum := n + 10;
+    print("%\n", sum);
+}
+
+main :: () {
+    add(250);
+}
+"#;
+
+#[test]
+fn an_overflow_and_a_check_of_an_optimized_build_stop_at_their_lines() {
+    let temp = project("jacket-debug-overflow", OVERFLOW);
+
+    temp.write("jacket.toml", "[project]\nentry = \"build.jai\"\n");
+    temp.write("build.jai", CHECKED_BUILD);
+
+    let mut debugger = Debugger::start(&temp);
+
+    debugger.launch(json!([]));
+
+    let stop = debugger.client.event("stopped");
+
+    assert_eq!(stop["body"]["reason"], "exception", "{stop}");
+    assert!(
+        stop["body"]["text"]
+            .as_str()
+            .is_some_and(|text| text.contains("arithmetic overflow")),
+        "{stop}"
+    );
+
+    let (_, procedure, line) = debugger.frame(&stop["body"]["threadId"]);
+
+    assert_eq!((procedure.as_str(), line), ("add", 4));
+    debugger.disconnect();
+
+    // The same check in an optimized build, where `lldb` marks each frame as optimized.
+    let temp = project("jacket-debug-optimized", OVERFLOW);
+    let optimized = CHECKED_BUILD.replace(
+        "options.arithmetic_overflow_check = .FATAL;",
+        "options.arithmetic_overflow_check = .FATAL;\n    set_optimization(*options, .OPTIMIZED);\n    options.emit_debug_info = .DEFAULT;",
+    );
+
+    temp.write("jacket.toml", "[project]\nentry = \"build.jai\"\n");
+    temp.write("build.jai", &optimized);
+
+    let mut debugger = Debugger::start(&temp);
+
+    debugger.launch(json!([]));
+
+    let stop = debugger.client.event_of(&["stopped", "exited"]);
+
+    assert_eq!(stop["body"]["reason"], "exception", "{stop}");
+
+    let (_, procedure, _) = debugger.frame(&stop["body"]["threadId"]);
+
+    assert!(
+        procedure == "add" || procedure == "add [opt]",
+        "{procedure}"
+    );
     debugger.disconnect();
 }

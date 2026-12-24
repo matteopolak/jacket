@@ -20,6 +20,6 @@ Watch, hover and the debug console take the same expressions as [the compile-tim
 
 ## What stops the program
 
-Breakpoints, with conditions, hit counts and log points; whatever the processor traps (`debug_break`, a failed `assert`, a bad address); and a failed bounds, overflow or null check, which stops at the line that failed with its message.
+Breakpoints, with conditions, hit counts and log points; whatever the processor traps (`debug_break`, a failed `assert`, a bad address); and a failed check of the language (bounds, null, overflow, cast, division by zero and the like), which stops at the line that failed with its message.
 
 A value the adapter cannot type is shown as lldb has it: when two variables of one name in a procedure have different types of one name, for example.

@@ -35,7 +35,10 @@ __arithmetic_overflow :: (left: s64, right: s64, type_code: u16, line_number: s6
 
     write_number(cast(s64) (type_code & 0x7f) * 8, 10, true);
     write_string("\n", true);
-    if (type_code & 0x8000) != 0 abort_program();
+    if (type_code & 0x8000) != 0 {
+        __jaic_check_stop();
+        abort_program();
+    }
 }
 
 // Runs `to_insert` once across all threads that reach it with the same `synch_value`, which starts

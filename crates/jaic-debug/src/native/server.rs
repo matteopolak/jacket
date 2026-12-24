@@ -160,7 +160,7 @@ impl<W: Write> Server<'_, W> {
 
         arguments["program"] = built.program.to_string_lossy().into_owned().into();
 
-        // A failed bounds, overflow or null check ends the program; stop before it does.
+        // A failed check ends the program; stop before it does.
         let stop = format!("breakpoint set --name {CHECK_STOP}");
 
         match arguments["preRunCommands"].as_array_mut() {
@@ -200,7 +200,10 @@ impl<W: Write> Server<'_, W> {
         if event["event"] == "output" && event["body"]["category"] == "stdout" {
             let text = event["body"]["output"].as_str().unwrap_or_default();
 
-            if let Some(line) = text.lines().rfind(|line| line.contains(": error: ")) {
+            let check =
+                |line: &&str| line.contains(": error: ") || line.contains(": arithmetic overflow ");
+
+            if let Some(line) = text.lines().rfind(check) {
                 self.printed = line.to_string();
             }
         } else if event["event"] == "stopped"

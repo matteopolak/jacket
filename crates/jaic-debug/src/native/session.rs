@@ -239,7 +239,8 @@ impl<L: Lldb> Session<L> {
                 self.frames.insert(
                     id,
                     Frame {
-                        procedure: text(&frame["name"]),
+                        // `lldb` marks the name of a frame of optimized code.
+                        procedure: text(&frame["name"]).trim_end_matches(" [opt]").to_string(),
                         file: text(&frame["source"]["path"]),
                         line: frame["line"]
                             .as_u64()
