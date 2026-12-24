@@ -15,7 +15,7 @@ Parts (`--parts`, comma-separated, default every part the platform has):
 - `bench`: the gate's workloads (tools/bench/backend_cost.py) built in the tools/bench sandbox with
   `-backend direct`. The upstream projects come from `tools/bench/gate.py --fetch`; a missing one
   is a failure, and a link that lacks a system library counts as compiled.
-- `native`: the whole `jaic-cli` test suite with `JACKET_TEST_BACKEND=direct`, which starts every
+- `native`: the `jaic-cli` test suite, but for the tests that only type-check (`native_tests`), with `JACKET_TEST_BACKEND=direct`, which starts every
   build with `-unoptimized_backend direct`: direct writes the unoptimized builds of tests that name
   no backend, and optimized builds stay with LLVM, as with direct as the default
   (crates/test-support/src/lib.rs). The report lists the tests that fail.
@@ -46,6 +46,33 @@ from toolkit.repo import ROOT, stdlib_env
 
 PARTS = ["stdlib", "examples", "corpus", "regressions", "diff", "bench", "native", "qemu"]
 
+# The `jaic-cli` tests that only type-check (`-check`), so that no backend runs in them, and that the
+# `test` job runs on the same commit.
+CHECK_ONLY = (
+    "test(=selectors_take_the_arguments_they_are_sent_with)",
+    "test(=cache_reports::every_program_sends_the_same_messages_from_a_cache)",
+    "test(/^examples::every_example_program_checks_on_/)",
+)
+STDLIB_CHECK = "test(=every_stdlib_module_checks_for_every_target)"
+
+
+def native_tests(platform: str) -> tuple[str, dict]:
+    """The filter and the environment of the `native` part on `platform`.
+
+    Windows keeps the check of the library for its own targets: compile-time code can call Windows,
+    so only a Windows host checks them, and no other job does.
+    """
+    skipped = list(CHECK_ONLY)
+    env = {"JACKET_TEST_BACKEND": "direct"}
+
+    if platform.startswith("windows-"):
+        env["JACKET_STDLIB_TARGETS_OS"] = "windows"
+    else:
+        skipped.append(STDLIB_CHECK)
+
+    return f"not ({' | '.join(skipped)})", env
+
+
 DECLINED = re.compile(r"direct does not support (.+?), in '([^']*)'(?: \((\d+) functions declined in all\))?")
 
 
@@ -57,7 +84,7 @@ def declines(text: str) -> list[tuple[str, str, int]]:
     return [(what, func, n) for (what, func), n in seen.items()]
 
 
-FAILED_TEST = re.compile(r"^\s*FAIL \[[^\]]*\] \([^)]*\) (\S+ \S+)", re.M)
+FAILED_TEST = re.compile(r"^\s*(?:FAIL|LEAK-FAIL|TIMEOUT|ABORT|SIG[A-Z]+) \[[^\]]*\] \([^)]*\) (\S+ \S+)", re.M)
 SUMMARY = re.compile(r"Summary \[[^\]]*\] (\d+) tests? run: (\d+) passed")
 
 
@@ -188,11 +215,12 @@ def main() -> int:
             elif shutil.which("cargo") is None:
                 ok, out = False, "cargo is needed for the native and qemu parts"
             elif part == "native":
+                filtered, added = native_tests(args.platform)
                 # Only the failing tests get a line, each with its whole output, all of it echoed:
                 # the log says why each one failed on a host no one here can run.
-                ok, out = run(["cargo", "nextest", "run", "--locked", "--no-fail-fast", "--status-level", "fail",
-                               "--final-status-level", "fail", "--failure-output", "immediate", "-p",
-                               "jaic-cli"], {**env, "JACKET_TEST_BACKEND": "direct"}, tail=None)
+                ok, out = run(["cargo", "nextest", "run", "--profile", "ci", "--ignore-default-filter", "-E",
+                               filtered, "--locked", "--failure-output", "immediate", "-p", "jaic-cli"],
+                              {**env, **added}, tail=None)
                 notes = failed_tests(out)
             else:
                 ok, out = run(["cargo", "test", "--locked", "-p", "jaic-direct", "--test", "a64_programs", "--",

@@ -65,6 +65,40 @@ class ReportTests(unittest.TestCase):
             ],
         )
 
+    def test_a_test_that_timed_out_or_crashed_is_named_too(self):
+        out = (
+            "     TIMEOUT [ 600.001s] (1/3) jaic-cli::integration cache::slow\n"
+            "     SIGSEGV [   0.200s] (2/3) jaic-cli::native asm::crashes\n"
+            "       ABORT [   0.200s] (3/3) jaic-cli::native asm::aborts\n"
+            "     Summary [ 600.500s] 3 tests run: 0 passed, 2 failed, 1 timed out, 0 skipped\n"
+        )
+
+        self.assertEqual(
+            direct_default.failed_tests(out),
+            [
+                "0 of 3 tests passed",
+                "failed: `jaic-cli::integration cache::slow`",
+                "failed: `jaic-cli::native asm::crashes`",
+                "failed: `jaic-cli::native asm::aborts`",
+            ],
+        )
+
+    def test_the_suite_leaves_out_only_tests_that_run_no_backend(self):
+        library = "test(=every_stdlib_module_checks_for_every_target)"
+        linux, env = direct_default.native_tests("linux-x64")
+        self.assertIn(library, linux)
+        self.assertNotIn("JACKET_STDLIB_TARGETS_OS", env)
+
+        # Only a Windows host can run what compile-time code calls of Windows.
+        windows, env = direct_default.native_tests("windows-arm64")
+        self.assertNotIn(library, windows)
+        self.assertEqual(env["JACKET_STDLIB_TARGETS_OS"], "windows")
+
+        for filtered in (linux, windows):
+            self.assertIn("every_program_sends_the_same_messages_from_a_cache", filtered)
+            self.assertIn("every_example_program_checks_on_", filtered)
+            self.assertNotIn("every_program_builds", filtered)
+
 
 if __name__ == "__main__":
     unittest.main()
