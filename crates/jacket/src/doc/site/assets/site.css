@@ -2255,7 +2255,7 @@ pre {
   line-height: 1.7;
   text-align: right;
   white-space: pre;
-  color: color-mix(in oklch, var(--muted), transparent 35%);
+  color: var(--muted);
   user-select: none;
 }
 
