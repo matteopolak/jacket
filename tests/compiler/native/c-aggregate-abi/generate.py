@@ -47,6 +47,8 @@ ALIGNED_SHAPES = [
     ("a16_f64x2", S("f64", "f64", pack="member16")),
     # Padded to 16 bytes: not a homogeneous float aggregate on Arm.
     ("a16_f32x2", S("f32", "f32", pack="member16")),
+    # One int, padded: nothing in System V's second eightbyte.
+    ("a16_i32", S("i32", pack="member16")),
 ]
 
 # (name, type, big)

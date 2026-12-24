@@ -525,8 +525,14 @@ fn classify_registers(arch: Arch, layout: &AggLayout, data: &DataLayout) -> Opti
                     .filter(|&&(off, _)| off / 8 == k)
                     .map(|&(_, ty)| ty)
                     .collect();
+
+                // An eightbyte of padding alone has class NO_CLASS: it takes no register.
+                if fields.is_empty() {
+                    continue;
+                }
+
                 // An eightbyte is SSE only when every scalar in it is a float.
-                let sse = !fields.is_empty() && fields.iter().all(|t| t.is_float());
+                let sse = fields.iter().all(|t| t.is_float());
                 let ty = if !sse {
                     PieceTy::I64
                 } else if fields.contains(&Ty::F64) {
@@ -1270,6 +1276,21 @@ mod tests {
             assert_eq!(classify_arg(arch, &padded, &LP64), pieces);
             assert_eq!(classify_ret(arch, &padded, &LP64), Some(int_pieces(16)));
         }
+    }
+
+    #[test]
+    fn sysv_skips_an_eightbyte_of_padding() {
+        let padded = layout(16, &[(0, Ty::I32)]);
+        let first = vec![Piece {
+            offset: 0,
+            ty: PieceTy::I64,
+        }];
+
+        assert_eq!(
+            classify_arg(Arch::X86_64, &padded, &LP64),
+            Passing::Registers(first.clone())
+        );
+        assert_eq!(classify_ret(Arch::X86_64, &padded, &LP64), Some(first));
     }
 
     #[test]
