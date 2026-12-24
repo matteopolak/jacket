@@ -13,6 +13,49 @@ append_escaped :: (out: *String_Builder, text: string) {
     }
 }
 
+// The words of HTML that `render_inline` wrote: tags are left out, an image gives its alternative
+// text and entities are read back. The result is in temporary storage.
+plain_text :: (html: string) -> string {
+    out: String_Builder;
+    i := 0;
+
+    while i < html.count {
+        rest := slice(html, i, html.count - i);
+
+        if html[i] == #char "<" {
+            // Attribute values are escaped, so the first `>` ends the tag.
+            end := find_index_from_left(rest, #char ">");
+            tag := slice(rest, 0, end + 1);
+
+            if begins_with(tag, "<img ") {
+                alt := slice(tag, find_index_from_left(tag, "alt=\"") + 5, tag.count);
+                alt.count = find_index_from_left(alt, #char "\"");
+
+                append(*out, plain_text(alt));
+            }
+
+            i += tag.count;
+        } else if begins_with(rest, "&lt;") {
+            append(*out, #char "<");
+            i += 4;
+        } else if begins_with(rest, "&gt;") {
+            append(*out, #char ">");
+            i += 4;
+        } else if begins_with(rest, "&amp;") {
+            append(*out, #char "&");
+            i += 5;
+        } else if begins_with(rest, "&quot;") {
+            append(*out, #char "\"");
+            i += 6;
+        } else {
+            append(*out, html[i]);
+            i += 1;
+        }
+    }
+
+    return builder_to_string(*out,, temp);
+}
+
 // `Hello, World!` becomes `hello-world`: lower case letters and digits, one dash for each run of
 // anything else. The result is in temporary storage.
 slugify :: (text: string) -> string {

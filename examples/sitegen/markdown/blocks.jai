@@ -111,11 +111,16 @@ render_heading :: (out: *String_Builder, text: string, state: *Block_State) {
     level := heading_level(text);
     content := without_closing_hashes(trim(slice(text, level, text.count - level)));
 
-    if level == 1 && state.title.count == 0 state.title = copy_string(content,, temp);
+    rendered: String_Builder;
 
-    print_to_builder(out, "<h% id=\"%\">", level, slugify(content));
-    render_inline(out, content, state.options);
-    print_to_builder(out, "</h%>\n", level);
+    render_inline(*rendered, content, state.options);
+
+    html := builder_to_string(*rendered,, temp);
+    words := plain_text(html);
+
+    if level == 1 && state.title.count == 0 state.title = words;
+
+    print_to_builder(out, "<h% id=\"%\">%</h%>\n", level, slugify(words), html, level);
 }
 
 // `## Title ##` is closed by a run of `#` set off by a space. One that ends a word, as in `C#`,
