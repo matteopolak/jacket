@@ -362,6 +362,14 @@ pub(super) const SHIPPED: &[Shipped] = &[
         )],
     ),
     (
+        "x11",
+        include_str!("../../../../tools/bindings/recipes/x11.toml"),
+        &[(
+            "system.h",
+            include_str!("../../../../tools/bindings/recipes/x11/system.h"),
+        )],
+    ),
+    (
         "xxhash",
         include_str!("../../../../tools/bindings/recipes/xxhash.toml"),
         &[(

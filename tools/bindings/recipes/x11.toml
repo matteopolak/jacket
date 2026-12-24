@@ -1,0 +1,82 @@
+# Xlib and GLX, from the X.Org and libglvnd headers and the system's libraries. docs/tools/recipes.md describes the format.
+description = "Windows and input of the X Window System, by the system's Xlib and GLX"
+module = "X11"
+default = "1.8.14"
+systems = ["linux"]
+
+[source]
+repository = "https://gitlab.freedesktop.org/xorg/lib/libx11"
+tag = "libX11-{version}"
+url = "https://www.x.org/releases/individual/lib/{tag}.tar.xz"
+root = "libX11-{version}"
+license = ["COPYING"]
+
+# Xlib's headers include the protocol's.
+[sources.xorgproto]
+version = "2026.1"
+url = "https://www.x.org/releases/individual/proto/xorgproto-{version}.tar.xz"
+root = "xorgproto-{version}"
+sha256 = "f9bfe4a9ed8c8ab9d2a3b0d49797f046052dadd06b7a8b45dbffaffb137e8290"
+license = ["COPYING-kbproto", "COPYING-x11proto"]
+
+# `GL/glx.h`.
+[sources.libglvnd]
+version = "1.7.0"
+url = "https://github.com/NVIDIA/libglvnd/archive/refs/tags/v{version}.tar.gz"
+root = "libglvnd-{version}"
+sha256 = "073e7292788d4d3eeb45ea6c7bdcce9bfdb3b3eef8d7dbd47f2f30dce046ef98"
+license = ["README.md"]
+notices = ["include/GL/glx.h", "include/GL/glxext.h"]
+
+# Tested versions and the sha256 of their source archives. Older ones are those that systems have.
+[versions]
+"1.7.5" = "5a1847e2e2c248e1a203a24a1338a5586d6f48472eac58f6f08539110a965151"
+"1.8.4" = "c9a287a5aefa9804ce3cfafcf516fe96ed3f7e8e45c0e2ee59e84c86757df518"
+"1.8.7" = "05f267468e3c851ae2b5c830bcf74251a90f63f04dd7c709ca94dc155b7e99ee"
+"1.8.12" = "fa026f9bb0124f4d6c808f9aef4057aad65e7b35d8ff43951cef0abe06bb9a9a"
+"1.8.14" = "bbc78c46217174655c2b32b138ad119f3ac15f50808b4d0b3a2677a4b1afc950"
+
+[bindings]
+headers = [
+    "include/X11/Xlib.h",
+    "include/X11/Xutil.h",
+    "@xorgproto/include/X11/X.h",
+    "@xorgproto/include/X11/Xdefs.h",
+    "@xorgproto/include/X11/Xatom.h",
+    "@xorgproto/include/X11/keysymdef.h",
+    "@xorgproto/include/X11/extensions/XKB.h",
+    "@xorgproto/include/X11/extensions/XKBstr.h",
+    "include/X11/XKBlib.h",
+    "include/X11/Xresource.h",
+    "@libglvnd/include/GL/glx.h",
+    "@libglvnd/include/GL/glxext.h",
+]
+system-includes = ["include", "@xorgproto/include", "@libglvnd/include"]
+library = "libX11"
+system-library = "X11"
+prefix-libraries = [["glX", "glx"]]
+imports = ["POSIX"]
+preamble = '''
+wchar_t :: s32;
+glx :: #library,system "GLX"; @native(external)'''
+c-enums = true
+system-types = ["GLubyte"]
+# What `glxext.h` declares with the OpenGL types that the `GL` module declares.
+omit = ["glXAllocateMemoryNV", "glXFreeMemoryNV"]
+omit-prefixes = ["PFNGLX"]
+# The display macros take the `*Display` a program holds and cast it to `_XPrivDisplay`.
+function-macros = true
+function-macro-parameter-types = [["_XPrivDisplay", "*Display"]]
+
+# A screen number is only an index, and an image only calls through its own function pointer.
+[[bindings.function-macro-types]]
+name = "ScreenOfDisplay"
+parameters = ["", "s32"]
+
+[[bindings.function-macro-types]]
+name = "XDestroyImage"
+parameters = ["*XImage"]
+
+[bindings.system-headers]
+file = "system.h"
+names = ["stddef.h", "stdint.h", "inttypes.h", "sys/types.h"]

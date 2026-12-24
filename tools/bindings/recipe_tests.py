@@ -64,7 +64,7 @@ IMPORTERS = {"metal": ("stdlib/Metal/",), "sdl3": ("stdlib/Extensions/Audio/",)}
 # The recipes whose headers do not name the release, so their test program cannot print it.
 UNVERSIONED = {"cgltf", "evdev", "ktx", "mbedtls", "metal", "mojoshader", "ogg", "pl_mpeg", "renderdoc", "sokol",
                "spirv-cross", "spirv-reflect", "stb", "stb_image", "stb_image_resize", "stb_image_write", "stb_vorbis",
-               "tracy", "vma"}
+               "tracy", "vma", "x11"}
 # The recipes whose headers name the release without its patch number.
 PATCH_UNNAMED = {"meshoptimizer"}
 # The functions a header declares that the library has not on Linux, by how they start: another system's, or the

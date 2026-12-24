@@ -73,6 +73,7 @@ Each recipe in `tools/bindings/recipes/` builds a library from its upstream sour
 | `vma` | GPUOpen-LibrariesAndSDKs/VulkanMemoryAllocator | MIT |
 | `vorbis` | xiph/vorbis | BSD 3-Clause |
 | `vulkan` | KhronosGroup/Vulkan-Headers (declarations alone) | Apache-2.0 or MIT |
+| `x11` | libX11 of the X.Org project, with its xorgproto and NVIDIA/libglvnd (declarations alone) | MIT, X11 and other MIT-like licenses |
 | `xxhash` | Cyan4973/xxHash | BSD 2-Clause |
 | `zstd` | facebook/zstd | BSD 3-Clause (or GPL-2.0, used under BSD), with an MIT part |
 

@@ -158,6 +158,7 @@ const RELEASES: &[&str] = &[
     "https://downloads.xiph.org/",
     "https://www.lua.org/",
     "https://www.freedesktop.org/software/",
+    "https://www.x.org/releases/",
 ];
 
 #[test]

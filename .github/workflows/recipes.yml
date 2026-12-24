@@ -55,7 +55,7 @@ jobs:
         with: {persist-credentials: false}
       - uses: ./.github/actions/setup-unix
         # The system libraries that the test programs of `curl`, `evdev` and `vulkan` link.
-        with: {font: 'false', apt-packages: libcurl4-openssl-dev libevdev-dev libvulkan-dev}
+        with: {font: 'false', apt-packages: libcurl4-openssl-dev libevdev-dev libglx-dev libvulkan-dev libx11-dev}
       - name: Build jaic and jacket
         run: cargo build --locked -p jaic-cli -p jacket
       - name: Test every listed version
@@ -132,7 +132,7 @@ jobs:
         with: {persist-credentials: false}
       - uses: ./.github/actions/setup-unix
         # The system libraries that the test programs of `curl`, `evdev` and `vulkan` link.
-        with: {font: 'false', apt-packages: libcurl4-openssl-dev libevdev-dev libvulkan-dev}
+        with: {font: 'false', apt-packages: libcurl4-openssl-dev libevdev-dev libglx-dev libvulkan-dev libx11-dev}
       - name: Build jaic and jacket
         run: cargo build --locked -p jaic-cli -p jacket
       - name: Fill the installation and use it
@@ -179,7 +179,7 @@ jobs:
         with: {persist-credentials: false}
       - uses: ./.github/actions/setup-unix
         # The system libraries that the test programs of `curl`, `evdev` and `vulkan` link.
-        with: {font: 'false', apt-packages: libcurl4-openssl-dev libevdev-dev libvulkan-dev}
+        with: {font: 'false', apt-packages: libcurl4-openssl-dev libevdev-dev libglx-dev libvulkan-dev libx11-dev}
       - name: Build jaic and jacket
         run: cargo build --locked -p jaic-cli -p jacket
       - name: Test each upstream's newest release
