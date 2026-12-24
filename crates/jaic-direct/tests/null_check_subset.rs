@@ -199,6 +199,16 @@ fn lower_all(test: &str, programs: &[PathBuf]) -> (Sums, Skips) {
                         continue;
                     }
 
+                    // A crash, or a panic elsewhere in the compiler, is not a program that was skipped.
+                    if ran.status.code().is_none() || stderr.contains("panicked at") {
+                        failures.lock().unwrap().push(format!(
+                            "{} ({cpu}): {}\n{stderr}",
+                            path.display(),
+                            ran.status
+                        ));
+                        continue;
+                    }
+
                     // The harness writes `test <name> ... ` before it on the same line.
                     let Some(line) = stdout
                         .lines()
