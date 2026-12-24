@@ -254,6 +254,11 @@ impl Compiler {
         callable: bool,
         optional: bool,
     ) -> Result<bool> {
+        // An initializer a type description named before its body could be built.
+        if self.build_initializer_called(function)? {
+            return Ok(true);
+        }
+
         let Some(procedure) = self.procs_of_func(function).next() else {
             // Compile-time code with no declaration (a `#run` block) already has its body:
             // made callable, it needs only what it reaches.

@@ -555,6 +555,7 @@ impl Compiler {
         self.finish_pending_entry()?;
 
         self.check_declared_structs()?;
+        self.build_deferred_initializers()?;
 
         // A clash of overloads is the program's error. An editor keeps the compile and edits it,
         // so there the rest is checked all the same.

@@ -425,7 +425,7 @@ impl Compiler {
                 }
 
                 self.type_info_struct_flags(agg, desc, s, info.is_union, span)?;
-                let (func, _) = self.initializer_proc(ty, span)?;
+                let func = self.described_initializer(ty, span)?;
                 let Some((path, _)) = self.find_member(desc, Sym::intern("initializer"), span)?
                 else {
                     return err(

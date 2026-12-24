@@ -644,6 +644,36 @@ fn a_context_member_names_the_struct_after_blank_lines() {
     assert_same_diagnostics(source);
 }
 
+/// A failed default leaves no initializer behind: once an edit fixes it, the edited session has
+/// the diagnostics of a fresh one.
+#[test]
+fn a_fixed_default_of_a_struct_that_holds_its_own_type_leaves_no_diagnostic() {
+    let broken = "D :: struct { kind: Type = D; n: int = missing; }\nmain :: () { d: D; e: D; }\n";
+    let fixed = broken.replace("missing", "3333333");
+    let mut edited = open(broken);
+
+    assert!(!diagnostics_of(&edited).is_empty());
+    edited
+        .change(
+            &uri(),
+            2,
+            &[TextChange {
+                range: None,
+                range_length: None,
+                text: fixed.clone(),
+            }],
+        )
+        .unwrap();
+
+    assert_eq!(diagnostics_of(&edited), diagnostics_of(&open(&fixed)));
+    // Only the hints about the unused variables are left.
+    assert!(
+        !diagnostics_of(&edited)
+            .iter()
+            .any(|d| d.contains("missing"))
+    );
+}
+
 /// Programs in which one body is the first to ask for something computed once and cached for
 /// every body (type information, a constant, a polymorphic instance, an overload, text a
 /// `#insert` makes, a macro's expansion), so editing that body must leave the facts of the
