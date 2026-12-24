@@ -282,6 +282,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 
 #### Standard library
 
+- `Extensions/Args` reports a bad field note at your struct, not inside the library.
 - `rgb_to_hsv` no longer returns hue 360.
 - Unreadable clipboard data, such as another program's image, returns an empty string and logs.
 - Reading an `Http` response into temporary storage no longer crashes the next request, and small bodies don't leak.
