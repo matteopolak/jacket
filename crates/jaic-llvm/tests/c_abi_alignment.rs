@@ -46,3 +46,26 @@ take :: (n: s32, s: S) #c_call {}
 
     ir::assert_function_contains(&text, "take", "byval([16 x i8]) align 4");
 }
+
+/// A variadic 16-aligned float aggregate on Apple's arm64 takes the next 8-byte slot: Clang passes
+/// `[2 x double]` with no `alignstack`, whether the struct or a member is aligned.
+#[test]
+fn apple_arm64_passes_a_variadic_aligned_float_aggregate_in_the_next_slot() {
+    let text = llvm_ir(
+        "arm64-apple-macos",
+        r#"
+Whole :: struct #align 16 { x, y: float64; }
+Member :: struct { x: float64 #align 16; y: float64; }
+libc :: #system_library "c";
+sink :: (n: s32, args: ..Any) #foreign libc;
+#program_export "give"
+give :: (w: Whole, m: Member) #c_call {
+    sink(1, 5, w);
+    sink(2, 5, m);
+}
+"#,
+    );
+
+    ir::assert_function_contains(&text, "give", "[2 x double] %");
+    assert!(!text.contains("alignstack(16)"), "{text}");
+}
