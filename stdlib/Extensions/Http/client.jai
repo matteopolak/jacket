@@ -282,6 +282,16 @@ read_bytes :: (response: *Client_Response) -> [] u8, Client_Error {
 
     if source.has_stored {
         data = take_stored(source);
+
+        // Filled as the response arrived, so it may be another allocator's than the reader's.
+        if data.data && (data.allocator.proc != context.allocator.proc || data.allocator.data != context.allocator.data) {
+            mine: [..] u8;
+
+            array_add(*mine, ..data);
+            array_reset(*data);
+
+            data = mine;
+        }
     } else {
         source.reading = true;
         defer source.reading = false;

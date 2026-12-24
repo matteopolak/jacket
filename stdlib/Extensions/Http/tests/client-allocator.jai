@@ -23,6 +23,46 @@ late :: () -> Response {
     }, null, "text/plain");
 }
 
+now :: () -> string {
+    return "already here";
+}
+
+// An allocator that remembers what it handed out.
+given: [..] *void;
+
+recording :: (mode: Allocator_Mode, size: s64, old_size: s64, old_memory: *void, data: *void) -> *void {
+    heap := context.default_allocator;
+    memory := heap.proc(mode, size, old_size, old_memory, heap.data);
+
+    if mode == .ALLOCATE || mode == .RESIZE array_add(*given, memory,, heap);
+
+    return memory;
+}
+
+// A body that came with the head is already in memory; reading it still gives the caller's.
+whose_bytes :: (api: *Client, how: string) {
+    response, _ := get(api, "/now");
+
+    array_reset(*given);
+
+    mine := false;
+    text: string;
+
+    {
+        push_allocator(recording, null);
+
+        text, _ = read_text(*response);
+
+        for given if it == text.data mine = true;
+
+        check(text == "already here" && mine, "%: the body is not from the reader's allocator", how);
+        free(text);
+    }
+
+    array_reset(*given);
+    close(*response);
+}
+
 // Three requests on one kept connection, everything the caller gets in temporary storage, which
 // is reset in between.
 requests :: (api: *Client, how: string) {
@@ -49,6 +89,7 @@ over_http1 :: (base: string, server: *Server) {
     defer free(api.base_url);
 
     requests(*api, "HTTP/1.1");
+    whose_bytes(*api, "HTTP/1.1");
 }
 
 over_h2 :: (base: string, server: *Server) {
@@ -64,6 +105,7 @@ over_h2 :: (base: string, server: *Server) {
     api.tls = *config;
 
     requests(*api, "HTTP/2");
+    whose_bytes(*api, "HTTP/2");
 }
 
 app: App;
@@ -73,7 +115,9 @@ main :: () {
     if !supported() return;
 
     get(*app, "/late", late);
+    get(*app, "/now", now);
     get(*secure, "/late", late);
+    get(*secure, "/now", now);
 
     server_config: Tls.Tls_Config;
     server_config.certificate_chain_pem = load("server.pem");
