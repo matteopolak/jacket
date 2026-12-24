@@ -430,25 +430,7 @@ impl Compiler {
 
         let op = match slot {
             Slot::Arg(a) if param.ty == TypeId::CODE && args[*a].op.is_none() => {
-                // An expression for a `Code` parameter is passed as code unless it is a Code.
-                let arg = &args[*a];
-                let expr = arg.expr.as_ref().unwrap();
-
-                match self.check_expr_no_emit(arg.scope, expr) {
-                    Ok(op) if op.ty() == TypeId::CODE => {
-                        self.arg_operand(f, arg, Some(param.ty))?
-                    }
-                    _ => {
-                        let body = Arc::new(super::baking::code_body_of_arg(expr));
-
-                        Operand::Const {
-                            ty: TypeId::CODE,
-                            value: Value::Code(self.add_code(body, arg.scope)),
-                            untyped: false,
-                            origin: Origin::Computed,
-                        }
-                    }
-                }
+                self.code_arg_operand(f, &args[*a])?
             }
             Slot::Arg(a) | Slot::Spread(a) => {
                 let op = self.arg_operand(f, &args[*a], Some(param.ty))?;
@@ -504,6 +486,28 @@ impl Compiler {
         }
     }
 
+    /// An unchecked argument for a `Code` parameter: its expression as code, unless that is
+    /// a `Code` value already.
+    fn code_arg_operand(&mut self, f: &mut FnCtx, arg: &CallArg) -> Result<Operand> {
+        let Some(expr) = &arg.expr else {
+            return self.arg_operand(f, arg, Some(TypeId::CODE));
+        };
+
+        match self.check_expr_no_emit(arg.scope, expr) {
+            Ok(op) if op.ty() == TypeId::CODE => self.arg_operand(f, arg, Some(TypeId::CODE)),
+            _ => {
+                let body = Arc::new(super::baking::code_body_of_arg(expr));
+
+                Ok(Operand::Const {
+                    ty: TypeId::CODE,
+                    value: Value::Code(self.add_code(body, arg.scope)),
+                    untyped: false,
+                    origin: Origin::Computed,
+                })
+            }
+        }
+    }
+
     /// The view a Jai variadic parameter of type `param_ty` (`[] T`) receives for the
     /// arguments `list`, stored in the caller's frame.
     fn variadic_pack(
@@ -525,7 +529,11 @@ impl Compiler {
         let base = f.b.alloca((size * n).max(1), align);
 
         for (i, &a) in list.iter().enumerate() {
-            let op = self.arg_operand(f, &args[a], Some(elem))?;
+            let op = if elem == TypeId::CODE && args[a].op.is_none() {
+                self.code_arg_operand(f, &args[a])?
+            } else {
+                self.arg_operand(f, &args[a], Some(elem))?
+            };
             let op = self.convert(f, op, elem, args[a].site())?;
             let (_, v) = self.rvalue(f, op, span)?;
             let at = f.b.ptr_offset(base, size * i as u64);

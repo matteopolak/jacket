@@ -32,6 +32,8 @@ struct ParamFlags {
     at: Vec<bool>,
     /// By name.
     named: HashSet<Sym>,
+    /// The position from which positional arguments go to a variadic parameter that has it.
+    rest: Option<usize>,
 }
 
 impl ParamFlags {
@@ -48,7 +50,10 @@ impl ParamFlags {
     fn of(&self, position: usize, name: Option<Sym>) -> bool {
         match name {
             Some(name) => self.named.contains(&name),
-            None => self.at.get(position).copied().unwrap_or(false),
+            None => {
+                self.at.get(position).copied().unwrap_or(false)
+                    || self.rest.is_some_and(|rest| position >= rest)
+            }
         }
     }
 }
@@ -187,6 +192,10 @@ impl Compiler {
                     Some(true) => {
                         if let Some(code) = &mut set.code {
                             code.add(i, name);
+
+                            if param.variadic {
+                                code.rest = Some(code.rest.map_or(i, |rest| rest.min(i)));
+                            }
                         }
                     }
                     Some(false) => {}
@@ -289,27 +298,36 @@ impl Compiler {
         procs: &[ProcId],
         args: &[ast::Arg],
     ) -> Vec<bool> {
+        // A spread argument is a view to pass on, which is a value.
         if let Some(set) = set
             && let Some(code) = &set.code
         {
-            return marked(args.len(), |i| code.of(i, args[i].name.map(|n| n.name)));
+            return marked(args.len(), |i| {
+                !args[i].spread && code.of(i, args[i].name.map(|n| n.name))
+            });
         }
 
         marked(args.len(), |i| {
             let arg = &args[i];
 
-            procs.iter().any(|&p| {
-                let lit = self.proc(p).lit.clone();
-                let params = &lit.header.params;
-                let param = match arg.name {
-                    Some(n) => params
-                        .iter()
-                        .find(|p| p.name.map(|pn| pn.name) == Some(n.name)),
-                    None => params.get(i),
-                };
+            !arg.spread
+                && procs.iter().any(|&p| {
+                    let lit = self.proc(p).lit.clone();
+                    let params = &lit.header.params;
+                    let param = match arg.name {
+                        Some(n) => params
+                            .iter()
+                            .find(|p| p.name.map(|pn| pn.name) == Some(n.name)),
+                        // Every argument from a variadic parameter's position on goes to it.
+                        None => params
+                            .iter()
+                            .take(i + 1)
+                            .find(|p| p.variadic)
+                            .or_else(|| params.get(i)),
+                    };
 
-                param.is_some_and(|param| self.param_is_code(p, param))
-            })
+                    param.is_some_and(|param| self.param_is_code(p, param))
+                })
         })
     }
 
