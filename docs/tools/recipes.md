@@ -45,6 +45,8 @@ Recast's module is the C++ API of Recast, which builds a navigation mesh from tr
 
 Assimp's module is its C API, which loads and writes 3D models. Every importer and exporter the project builds by default is in it, with the M3D and USD importers it leaves off; USD is read by [tinyusdz](https://github.com/lighttransport/tinyusdz) at the commit Assimp builds, and Assimp calls the support experimental. Draco-compressed glTF meshes, VRML (its converter is under the GPL) and Cinema 4D files (which need Maxon's SDK) are not read.
 
+Steam Audio's module is the C API of its core library, `phonon`: HRTF binaural and Ambisonics rendering, occlusion, reflections and pathing. It is built from source, with Steam Audio's own ray tracer and PFFFT for its FFTs; Intel IPP and Embree and AMD's Radeon Rays and TrueAudio Next are left out, so their device functions fail. The default HRTF, from the CIPIC database, is built into the library, and a program can load a SOFA file instead. The University of California asks that commercial products which use it send it a written acknowledgment (the address is in `THIRDPARTY.md`). Set `IPLHRTFSettings.volume` to 1: a zeroed one is silent. CMake builds it, and builds FlatBuffers' compiler for the machine that builds. MinGW targets are not built.
+
 ## Other targets
 
 Each target has its own declarations, read from that target's headers, and its own build. `jacket dep sync --target <target>` makes them; a later `jacket dep sync` keeps them up to date. `<target>` is a word `jacket build --target` takes (`ios`, `ios-simulator`, `android`, `web`, `web64`), a `[target.NAME]` of `jacket.toml` or an LLVM triple.

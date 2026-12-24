@@ -1,0 +1,132 @@
+# Steam Audio's core library, phonon: binaural rendering and sound propagation through its C API.
+# docs/tools/recipes.md describes the format.
+description = "Spatial audio: HRTF binaural rendering, occlusion, reflections and pathing"
+module = "Steam_Audio"
+default = "4.8.1"
+
+[source]
+repository = "https://github.com/ValveSoftware/steam-audio"
+tag = "v{version}"
+url = "https://github.com/ValveSoftware/steam-audio/archive/refs/tags/{tag}.tar.gz"
+# CMake's project is in `core`; the rest of the repository is the game engines' plugins.
+root = "steam-audio-{version}/core"
+# THIRDPARTY.md carries the notice of the CIPIC HRTF, which is built into the library.
+license = ["THIRDPARTY.md"]
+notices = ["src/core/*.cpp", "src/core/*.h", "src/core/sh/*.cc", "src/core/sh/*.h"]
+patches = ["steam-audio.build.patch"]
+
+[versions]
+"4.8.1" = "a685cc0eedc45a58aa2a994b6597387babdc67cb1e31d9a5d3ba298238ab08d5"
+
+# The licence is above the folder that is the source.
+[sources.steam-audio-license]
+version = "4.8.1"
+url = "https://raw.githubusercontent.com/ValveSoftware/steam-audio/v{version}/{file}"
+files = { "LICENSE.md" = "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30" }
+license = ["LICENSE.md"]
+
+# The dependencies at the commits Steam Audio's `build/dependencies.json` names.
+[sources.pffft]
+version = "e0bf595c98ded55cc457a371c1b29c8cab552628"
+url = "https://github.com/marton78/pffft/archive/{version}.tar.gz"
+root = "pffft-{version}"
+sha256 = "d80286fbbe128fcad14140d7c77e27d063c2388a898c130f7c2d63c25b55cdcd"
+license = ["LICENSE.txt"]
+notices = ["pffft.c", "pffft.h", "pffft_common.c", "pffft_priv_impl.h", "simd/*.h"]
+
+[sources.flatbuffers]
+version = "6df40a2471737b27271bdd9b900ab5f3aec746c7"
+url = "https://github.com/google/flatbuffers/archive/{version}.tar.gz"
+root = "flatbuffers-{version}"
+sha256 = "4aa372a30703e1801514c95281966bbd7c8fb4029ab73af0d911d43ef1d3ab11"
+license = ["LICENSE.txt"]
+# `flatc`, which runs while the library builds.
+notices = [
+    "grpc/src/compiler/python_generator.cc",
+    "grpc/src/compiler/python_generator.h",
+    "grpc/src/compiler/python_private_generator.h",
+    "grpc/src/compiler/schema_interface.h",
+    "src/idl_gen_dart.cpp",
+]
+
+# zlib's release, not the commit Steam Audio names, which its script patches for its own build.
+[sources.zlib]
+version = "1.3.1"
+url = "https://github.com/madler/zlib/releases/download/v{version}/zlib-{version}.tar.gz"
+root = "zlib-{version}"
+sha256 = "9a93b2b7dfdac77ceba5a558a580e74667dd6fede4585b91eefb60f03b72df23"
+license = ["LICENSE"]
+
+# Single files: the repository's archive is mostly test data, about 200 MB.
+[sources.libmysofa]
+version = "dd315a8ec1fee7193d40e4a59b12c5590a4a918c"
+url = "https://raw.githubusercontent.com/hoene/libmysofa/{version}/{file}"
+license = ["LICENSE"]
+notices = ["src/hrtf/*.c", "src/hrtf/*.h", "src/hdf/*.c", "src/hdf/*.h", "src/resampler/*.c", "src/resampler/*.h"]
+# A line each, so that a change of one shows as one.
+[sources.libmysofa.files]
+"LICENSE" = "9c8713ccc5d6d93d20c7a1cfcb876e64baf551bfbe67faa4e60d39cda9ffd023"
+"src/config.h.in" = "e150f64e99faa0ac5f66320baed6475a9e74464df554d532a06b649a9bd969dd"
+"src/hdf/btree.c" = "2e4df3d19be28a38c50f7433bf4e16863dec5b3a8bf94a27c8cd8b7867cae92b"
+"src/hdf/dataobject.c" = "eed2258f5f573fa089f9a5ede9af7fa15386ebfb32a24ad3d3e5ea27bb461c65"
+"src/hdf/fractalhead.c" = "040623348d84c6e8a01eaf1dd5e3cfd8dbf0152dde33f313bf0ac3c4438ee6c5"
+"src/hdf/gcol.c" = "eee6901aeb66f18338a08ee8d19e1f0fad50c7a3161f604055c63dda1af56389"
+"src/hdf/gunzip.c" = "c40914a880b7ca3fb2fcff5b4be5eb639ba41c995a73fb634e0a786f66c9cad7"
+"src/hdf/reader.h" = "138d0f07a024cfd084d9eaa85d483fea8f6dd939bd8a1d96a661da31cd44af96"
+"src/hdf/superblock.c" = "a7a7a47e8af3e79fa8732eb90ab8626ba5094fd3997f468410abf68e6329551d"
+"src/hrtf/cache.c" = "bbbd09b282b343b05b1ab52a9f11ef0d480f80f36e431a383bc2d9ffda2c46eb"
+"src/hrtf/check.c" = "60824ccc8ee432a66523f0bf78fa21095fa865541b37cda875ec95a5c12bb042"
+"src/hrtf/easy.c" = "22124f34994fcb43e3fc38a11dd9876b1aa83b4bdd9719eca1c20b09ea178297"
+"src/hrtf/interpolate.c" = "a554ad7b3c25f9d2a685b60e1fe9887b6167f9e81e4e114c570c5a51fbce7e44"
+"src/hrtf/kdtree.c" = "85c37d31b681e5c672691068703eaaa96268f83cc6dfc7be8d39324784e108c7"
+"src/hrtf/kdtree.h" = "76375b37d4f28cae42ed05cd11a7a6e92635ea0c2387518d5479ed8d9d761d64"
+"src/hrtf/lookup.c" = "2b2bcdb4f1d2c3c0004239a45693c9e9a061cdd85438f7c0027dbdad706e65e1"
+"src/hrtf/loudness.c" = "3aa186feb3f1da3df1a7c23a33388bf4a5395c4525f58ce7d671ed1a9caa157b"
+"src/hrtf/minphase.c" = "46f839d071f585f395890041def7e1599ee95e30367998637f935e06fe04f7a2"
+"src/hrtf/mysofa.h" = "fe24a1a424dae943624b942723af48b0f345d8d13911be88b0202096e546f834"
+"src/hrtf/neighbors.c" = "1e0228bf33a72c83666514a075c44d4048b41f50594485645c39fee219c2ce71"
+"src/hrtf/portable_endian.h" = "da61f6c288c67953f0dc7c869495213cc5b5d231de047fe0d40a5589ed4b2411"
+"src/hrtf/reader.c" = "34772a436acf39cc3fb52a442f23077f7bf948cd52986962728e541ea61f3e29"
+"src/hrtf/resample.c" = "26cd810bd00848b18c0a7dfac92eddaaacec2d7452ed49e82cd9125cfdcf9729"
+"src/hrtf/spherical.c" = "f670e0b200f9781d1378b01c7d9940f2ac985bc7096d0ee8c252f549c16e0846"
+"src/hrtf/tools.c" = "55238724d257d3221c6c16bfcf62d6990c176b248ad81786e0f100e172f4fa22"
+"src/hrtf/tools.h" = "2fb4fa5f73609ab963fbd5c94f24fd2411d45ebec138b4af48d82ba75b3fb59e"
+"src/resampler/arch.h" = "5e0e48b294e8a25884c39e6290199cd0df2e9ff5962347b8b738a0c7b0dc155e"
+"src/resampler/speex_resampler.c" = "1952bea036eff35fbd757a9c273ce0d26ebb3481b9bde3209811ed3d3ea8255a"
+"src/resampler/speex_resampler.h" = "ced479f7a027e2601c2c0ec129ba280d56e0021b0aa65f2e6f51e767efb3c622"
+"src/resampler/stack_alloc.h" = "ff8acaf32db44c102238278f7d394899e4701e4a1a822938a6f134253eaf2707"
+
+[bindings]
+headers = ["src/core/phonon.h", "src/core/phonon_version.h.in"]
+includes = ["src/core"]
+library = "libsteam_audio"
+# The values keep their C names, as `IPL_STATUS_SUCCESS`.
+typed-enums = true
+
+# CMake builds it: the project generates code from FlatBuffers schemas as it builds.
+[build.cmake]
+static = "phonon"
+shared = "jacket_phonon_shared"
+script = "steam-audio.cmake"
+options = [
+    "-DBUILD_SHARED_LIBS=OFF",
+    "-DSTEAMAUDIO_ENABLE_IPP=OFF",
+    "-DSTEAMAUDIO_ENABLE_MKL=OFF",
+    "-DSTEAMAUDIO_ENABLE_EMBREE=OFF",
+    "-DSTEAMAUDIO_ENABLE_RADEONRAYS=OFF",
+    "-DSTEAMAUDIO_ENABLE_TRUEAUDIONEXT=OFF",
+    "-DSTEAMAUDIO_BUILD_TESTS=OFF",
+    "-DSTEAMAUDIO_BUILD_BENCHMARKS=OFF",
+    "-DSTEAMAUDIO_BUILD_SAMPLES=OFF",
+    "-DSTEAMAUDIO_BUILD_ITESTS=OFF",
+    "-DSTEAMAUDIO_BUILD_DOCS=OFF",
+]
+
+[build.linux]
+libraries = ["stdc++", "m", "dl", "pthread"]
+
+[build.macos]
+libraries = ["c++"]
+
+[build.windows]
+libraries = ["delayimp"]

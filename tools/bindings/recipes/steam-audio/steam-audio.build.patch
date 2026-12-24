@@ -1,0 +1,285 @@
+Builds Steam Audio's core as a subproject, from pinned sources and without the network.
+PFFFT, libmysofa, zlib and FlatBuffers are the recipe's [sources], not the dependencies its own script
+downloads and builds into deps/. The paths that assume it is the top project are relative to it, and the
+copies into the FMOD, Wwise, Unity and Unreal plugins are left out. -fabi-version=6 does not compile with
+current libstdc++. /GL and /LTCG make a static library that only the same compiler's linker reads. macOS
+builds for one CPU, as every jacket library does. phonon_version.h is written by CMake after the
+declarations are generated, so phonon.h includes the template, with the version filled in.
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -17,7 +17,7 @@
+ project(Phonon VERSION 4.8.1)
+ 
+ set(CMAKE_CXX_STANDARD 14)
+-set(CMAKE_MODULE_PATH "${CMAKE_HOME_DIRECTORY}/build")
++set(CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/build")
+ 
+ #
+ # SYSTEM INTROSPECTION
+@@ -143,13 +143,11 @@
+         $<$<AND:$<NOT:$<CONFIG:Debug>>,$<NOT:$<BOOL:${STEAMAUDIO_STATIC_RUNTIME}>>>:/MD>
+         $<$<CONFIG:Debug>:/RTC1>
+         $<$<NOT:$<CONFIG:Debug>>:/Ox>
+-        $<$<CONFIG:Release>:/GL>
+     )
+     add_link_options(
+         /DEBUG
+         $<$<CONFIG:Release>:/OPT:REF>
+         $<$<CONFIG:Release>:/OPT:ICF>
+-        $<$<CONFIG:Release>:/LTCG>
+         $<$<CONFIG:Release>:/MANIFEST:NO>
+         $<IF:$<CONFIG:Release>,/INCREMENTAL:NO,/INCREMENTAL>
+         $<$<CONFIG:Debug>:/NODEFAULTLIB:LIBCMT>
+@@ -162,14 +160,10 @@
+     if (IPL_CPU_X86)
+         add_compile_options(-m32 -mfpmath=sse -march=native)
+     endif()
+-    if (STEAMAUDIO_ENABLE_AVX)
+-        add_compile_options(-fabi-version=6)
+-    endif()
+ endif()
+ 
+ # macOS flags
+ if (IPL_OS_MACOS)
+-    set(CMAKE_OSX_ARCHITECTURES "x86_64;arm64")
+     set(CMAKE_OSX_DEPLOYMENT_TARGET "10.13")
+     add_compile_options(-Wno-extern-c-compat) # Suppress warning about empty API structs.
+     add_compile_options(-Wno-unknown-attributes) # Suppress warning in FlatBuffers.
+--- a/src/core/CMakeLists.txt
++++ b/src/core/CMakeLists.txt
+@@ -698,6 +698,7 @@
+ # POST-BUILD STEP FOR COPYING core -> fmod
+ #
+ 
++if (FALSE) # No copies into the engine plugins.
+ set(FMOD_INCLUDE_DIR ${CMAKE_HOME_DIRECTORY}/../fmod/include/phonon)
+ 
+ set(FMOD_LIB_DIR "")
+@@ -978,6 +979,8 @@
+ endif()
+ 
+ 
++endif()
++
+ #
+ # INSTALL
+ #
+--- a/build/FindPFFFT.cmake
++++ b/build/FindPFFFT.cmake
+@@ -12,40 +12,9 @@
+ # See the License for the specific language governing permissions and
+ # limitations under the License.
+ 
+-include(FindPackageHandleStandardArgs)
+-include(SteamAudioHelpers)
+-
+-get_bin_subdir(IPL_BIN_SUBDIR)
+-
+-find_path(PFFFT_INCLUDE_DIR
+-	NAMES 			pffft.h
+-	PATHS 			${CMAKE_HOME_DIRECTORY}/deps/pffft/include
+-)
+-
+-find_library(PFFFT_LIBRARY
+-	NAMES pffft
+-	PATHS ${CMAKE_HOME_DIRECTORY}/deps/pffft/lib/${IPL_BIN_SUBDIR}/release
+-)
+-
+-find_library(PFFFT_LIBRARY_DEBUG
+-	NAMES pffft
+-	PATHS ${CMAKE_HOME_DIRECTORY}/deps/pffft/lib/${IPL_BIN_SUBDIR}/debug
+-)
+-
+-find_package_handle_standard_args(PFFFT
+-	FOUND_VAR 		PFFFT_FOUND
+-	REQUIRED_VARS 	PFFFT_LIBRARY PFFFT_INCLUDE_DIR
+-)
+-
+-if (PFFFT_FOUND)
+-	if (NOT TARGET PFFFT::PFFFT)
+-		add_library(PFFFT::PFFFT UNKNOWN IMPORTED)
+-		set_target_properties(PFFFT::PFFFT PROPERTIES IMPORTED_LOCATION ${PFFFT_LIBRARY})
+-		if (PFFFT_LIBRARY_DEBUG)
+-			set_target_properties(PFFFT::PFFFT PROPERTIES IMPORTED_LOCATION_DEBUG ${PFFFT_LIBRARY_DEBUG})
+-		endif()
+-		target_include_directories(PFFFT::PFFFT INTERFACE ${PFFFT_INCLUDE_DIR})
+-	endif()
++# The recipe compiles PFFFT's pinned source into the library.
++if (NOT TARGET PFFFT::PFFFT)
++	add_library(jacket_pffft INTERFACE)
++	target_include_directories(jacket_pffft INTERFACE ${JACKET_SOURCE_pffft})
++	add_library(PFFFT::PFFFT ALIAS jacket_pffft)
+ endif()
+-
+-mark_as_advanced(PFFFT_INCLUDE_DIR PFFFT_LIBRARY)
+--- a/build/FindMySOFA.cmake
++++ b/build/FindMySOFA.cmake
+@@ -12,45 +12,17 @@
+ # See the License for the specific language governing permissions and
+ # limitations under the License.
+ 
+-include(FindPackageHandleStandardArgs)
+-include(SteamAudioHelpers)
+-
+-get_bin_subdir(IPL_BIN_SUBDIR)
+-
+-set(ZLIB_ROOT ${CMAKE_HOME_DIRECTORY}/deps/zlib/lib/${IPL_BIN_SUBDIR}/release) # look here first
+-set(ZLIB_INCLUDE_DIR ${CMAKE_HOME_DIRECTORY}/deps/zlib/include) # deps/zlib is structured differently than a typical zlib install root, so point to this explicitly
+-find_package(ZLIB REQUIRED)
+-
+-find_path(MySOFA_INCLUDE_DIR
+-	NAMES 			mysofa.h
+-	PATHS 			${CMAKE_HOME_DIRECTORY}/deps/mysofa/include
+-)
+-
+-find_library(MySOFA_LIBRARY
+-	NAMES mysofa
+-	PATHS ${CMAKE_HOME_DIRECTORY}/deps/mysofa/lib/${IPL_BIN_SUBDIR}/release
+-)
+-
+-find_library(MySOFA_LIBRARY_DEBUG
+-	NAMES mysofa
+-	PATHS ${CMAKE_HOME_DIRECTORY}/deps/mysofa/lib/${IPL_BIN_SUBDIR}/debug
+-)
+-
+-find_package_handle_standard_args(MySOFA
+-	FOUND_VAR 		MySOFA_FOUND
+-	REQUIRED_VARS 	MySOFA_LIBRARY MySOFA_INCLUDE_DIR
+-)
+-
+-if (MySOFA_FOUND)
+-	if (NOT TARGET MySOFA::MySOFA)
+-		add_library(MySOFA::MySOFA UNKNOWN IMPORTED)
+-		set_target_properties(MySOFA::MySOFA PROPERTIES IMPORTED_LOCATION ${MySOFA_LIBRARY})
+-		if (MySOFA_LIBRARY_DEBUG)
+-			set_target_properties(MySOFA::MySOFA PROPERTIES IMPORTED_LOCATION_DEBUG ${MySOFA_LIBRARY_DEBUG})
+-		endif()
+-		target_include_directories(MySOFA::MySOFA INTERFACE ${MySOFA_INCLUDE_DIR})
+-		target_link_libraries(MySOFA::MySOFA INTERFACE ZLIB::ZLIB)
+-	endif()
++# The recipe compiles libmysofa's and zlib's pinned sources into the library. These are the two
++# headers libmysofa's own build writes.
++if (NOT TARGET MySOFA::MySOFA)
++	set(JACKET_MYSOFA_GENERATED ${CMAKE_BINARY_DIR}/jacket_mysofa)
++	set(CPACK_PACKAGE_VERSION_MAJOR 1)
++	set(CPACK_PACKAGE_VERSION_MINOR 3)
++	set(CPACK_PACKAGE_VERSION_PATCH 3)
++	configure_file(${JACKET_SOURCE_libmysofa}/src/config.h.in ${JACKET_MYSOFA_GENERATED}/config.h)
++	file(WRITE ${JACKET_MYSOFA_GENERATED}/mysofa_export.h "#define MYSOFA_EXPORT\n")
++	add_library(jacket_mysofa INTERFACE)
++	target_include_directories(jacket_mysofa INTERFACE
++		${JACKET_SOURCE_libmysofa}/src/hrtf ${JACKET_MYSOFA_GENERATED})
++	add_library(MySOFA::MySOFA ALIAS jacket_mysofa)
+ endif()
+-
+-mark_as_advanced(MySOFA_INCLUDE_DIR MySOFA_LIBRARY)
+--- a/build/FindFlatBuffers.cmake
++++ b/build/FindFlatBuffers.cmake
+@@ -12,44 +12,42 @@
+ # See the License for the specific language governing permissions and
+ # limitations under the License.
+ 
+-include(FindPackageHandleStandardArgs)
+-
+-get_host_bin_subdir(IPL_BIN_SUBDIR)
+-
+-find_path(FlatBuffers_INCLUDE_DIR
+-	NAMES 			flatbuffers/flatbuffers.h
+-	PATHS 			${CMAKE_HOME_DIRECTORY}/deps/flatbuffers/include
+-)
+-
+-find_program(FlatBuffers_EXECUTABLE
+-	NAMES	flatc
+-	PATHS 	${CMAKE_HOME_DIRECTORY}/deps/flatbuffers/bin/${IPL_BIN_SUBDIR}
+-)
+-
+-if (FlatBuffers_INCLUDE_DIR)
+-	file(STRINGS ${FlatBuffers_INCLUDE_DIR}/flatbuffers/base.h _FlatBuffers_VERSION_MAJOR REGEX "^#define[\t ]+FLATBUFFERS_VERSION_MAJOR[\t ]+[0-9]+.*")
+-	file(STRINGS ${FlatBuffers_INCLUDE_DIR}/flatbuffers/base.h _FlatBuffers_VERSION_MINOR REGEX "^#define[\t ]+FLATBUFFERS_VERSION_MINOR[\t ]+[0-9]+.*")
+-	file(STRINGS ${FlatBuffers_INCLUDE_DIR}/flatbuffers/base.h _FlatBuffers_VERSION_PATCH REGEX "^#define[\t ]+FLATBUFFERS_VERSION_REVISION[\t ]+[0-9]+.*")
+-	string(REGEX REPLACE "^#define[\t ]+FLATBUFFERS_VERSION_MAJOR[\t ]+([0-9]+).*" "\\1" FlatBuffers_VERSION_MAJOR ${_FlatBuffers_VERSION_MAJOR})
+-	string(REGEX REPLACE "^#define[\t ]+FLATBUFFERS_VERSION_MINOR[\t ]+([0-9]+).*" "\\1" FlatBuffers_VERSION_MINOR ${_FlatBuffers_VERSION_MINOR})
+-	string(REGEX REPLACE "^#define[\t ]+FLATBUFFERS_VERSION_REVISION[\t ]+([0-9]+).*" "\\1" FlatBuffers_VERSION_PATCH ${_FlatBuffers_VERSION_PATCH})
+-	set(FlatBuffers_VERSION ${FlatBuffers_VERSION_MAJOR}.${FlatBuffers_VERSION_MINOR}.${FlatBuffers_VERSION_PATCH})
+-	set(FlatBuffers_VERSION_STRING ${FlatBuffers_VERSION})
+-endif()
+-
+-find_package_handle_standard_args(FlatBuffers
+-	FOUND_VAR 		FlatBuffers_FOUND
+-	REQUIRED_VARS 	FlatBuffers_EXECUTABLE FlatBuffers_INCLUDE_DIR
+-	VERSION_VAR 	FlatBuffers_VERSION
+-)
+-
+-if (FlatBuffers_FOUND)
+-	if (NOT TARGET FlatBuffers::FlatBuffers)
+-		add_library(FlatBuffers INTERFACE)
+-		target_include_directories(FlatBuffers INTERFACE ${FlatBuffers_INCLUDE_DIR})
+-
+-		add_library(FlatBuffers::FlatBuffers ALIAS FlatBuffers)
++# flatc runs while the library builds, so it is built here for this machine, whatever the target
++# is, from the pinned source. An existing toolchain file, even an empty one, stops FlatBuffers
++# adding -Werror and the like to the compiler's flags.
++if (NOT TARGET FlatBuffers::FlatBuffers)
++	set(flatc_build ${CMAKE_BINARY_DIR}/jacket_flatc)
++	file(WRITE ${flatc_build}/toolchain.cmake "")
++	set(flatc_flags -DCMAKE_CXX_STANDARD=14)
++	set(flatc_suffix ".exe")
++	if (NOT CMAKE_HOST_WIN32)
++		list(APPEND flatc_flags -DCMAKE_CXX_FLAGS=-fsigned-char)
++		set(flatc_suffix "")
++	endif()
++	execute_process(
++		COMMAND ${CMAKE_COMMAND} -S ${JACKET_SOURCE_flatbuffers} -B ${flatc_build}/build
++			-DCMAKE_TOOLCHAIN_FILE=${flatc_build}/toolchain.cmake
++			-DCMAKE_POLICY_VERSION_MINIMUM=3.5
++			-DCMAKE_BUILD_TYPE=Release
++			-DCMAKE_RUNTIME_OUTPUT_DIRECTORY=${flatc_build}/bin
++			-DCMAKE_RUNTIME_OUTPUT_DIRECTORY_RELEASE=${flatc_build}/bin
++			-DFLATBUFFERS_BUILD_TESTS=OFF
++			-DFLATBUFFERS_BUILD_FLATLIB=OFF
++			-DFLATBUFFERS_BUILD_FLATHASH=OFF
++			-DFLATBUFFERS_INSTALL=OFF
++			${flatc_flags}
++		RESULT_VARIABLE flatc_result)
++	if (NOT flatc_result EQUAL 0)
++		message(FATAL_ERROR "configuring flatc failed")
+ 	endif()
++	execute_process(
++		COMMAND ${CMAKE_COMMAND} --build ${flatc_build}/build --config Release --target flatc --parallel
++		RESULT_VARIABLE flatc_result)
++	if (NOT flatc_result EQUAL 0)
++		message(FATAL_ERROR "building flatc failed")
++	endif()
++	set(FlatBuffers_EXECUTABLE ${flatc_build}/bin/flatc${flatc_suffix})
++	add_library(jacket_flatbuffers INTERFACE)
++	target_include_directories(jacket_flatbuffers INTERFACE ${JACKET_SOURCE_flatbuffers}/include)
++	add_library(FlatBuffers::FlatBuffers ALIAS jacket_flatbuffers)
+ endif()
+-
+-mark_as_advanced(FlatBuffers_INCLUDE_DIR FlatBuffers_EXECUTABLE)
+--- a/src/core/phonon.h
++++ b/src/core/phonon.h
+@@ -19,7 +19,7 @@
+ 
+ #include <stddef.h>
+ 
+-#include "phonon_version.h"
++#include "phonon_version.h.in"
+ 
+ #if defined(_WIN32)
+ #define IPLCALL __stdcall
+--- a/src/core/phonon_version.h.in
++++ b/src/core/phonon_version.h.in
+@@ -17,9 +17,9 @@
+ #ifndef IPL_PHONON_VERSION_H
+ #define IPL_PHONON_VERSION_H
+ 
+-#define STEAMAUDIO_VERSION_MAJOR @PROJECT_VERSION_MAJOR@
+-#define STEAMAUDIO_VERSION_MINOR @PROJECT_VERSION_MINOR@
+-#define STEAMAUDIO_VERSION_PATCH @PROJECT_VERSION_PATCH@
++#define STEAMAUDIO_VERSION_MAJOR 4
++#define STEAMAUDIO_VERSION_MINOR 8
++#define STEAMAUDIO_VERSION_PATCH 1
+ #define STEAMAUDIO_VERSION       (((IPLuint32)(STEAMAUDIO_VERSION_MAJOR) << 16) | \
+                                   ((IPLuint32)(STEAMAUDIO_VERSION_MINOR) << 8) |  \
+                                   ((IPLuint32)(STEAMAUDIO_VERSION_PATCH)))

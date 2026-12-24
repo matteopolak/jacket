@@ -21,6 +21,7 @@ Algorithms and file formats that are published openly (RFCs, papers, the Unicode
 | Meow hash | `stdlib/internal/hash/meow/`, `stdlib/Extensions/Digest/` (`LICENSE-meow_hash`) | cmuratori/meow_hash, commit aeb07a2e | zlib | Hash logic adapted from the C source; test vectors are output of that source |
 | webgpu-headers | `stdlib/Extensions/WebGPU/` (`LICENSE-webgpu-headers`) | webgpu-native/webgpu-headers, commit 673658bc | BSD 3-Clause | `generated.jai` is generated from its `webgpu.yml` |
 | metal-cpp | `bindings/<platform>/Extensions/Bindings/Metal/` in every archive (`LICENSE.txt`) | apple/metal-cpp, the version in `tools/bindings/recipes/metal.toml` | Apache-2.0 | Declarations and their comments generated from its headers |
+| CIPIC HRTF (subject 124) | built into the `Steam_Audio` library; notice in `bindings/<platform>/Extensions/Bindings/Steam_Audio/THIRDPARTY.md` in every archive | The CIPIC HRTF Database, University of California, as Steam Audio 4.8.1 carries it (`core/src/core/cipic_124.inl`), Copyright (c) 2001 The Regents of the University of California | CIPIC's terms: any use, each reproduction keeping the copyright notice; the University asks that commercial products which use it send it a written acknowledgment | The default HRTF of the binaural effects |
 | Arm A64 encodings | `crates/jaic-isa/src/a64/` (`LICENSE-AARCHMRS`) | Arm's AARCHMRS A-profile data, 2026-09 | BSD 3-Clause, [below](#arm-aarchmrs) | `codes.rs` is generated from it by `tools/generators/gen_a64_isa.py` |
 | io_uring ABI | `stdlib/Extensions/Io_Uring/bindings.jai` | Linux `io_uring.h`, v7.0 | (GPL-2.0 WITH Linux-syscall-note) OR MIT, used under MIT | Constants and struct layouts generated from the header |
 
@@ -72,6 +73,7 @@ Each recipe in `tools/bindings/recipes/` builds a library from its upstream sour
 | `stb_image` | nothings/stb | MIT or public domain |
 | `stb_vorbis` | nothings/stb | MIT or public domain |
 | `stb` | nothings/stb | MIT or public domain |
+| `steam-audio` | ValveSoftware/steam-audio, with PFFFT, libmysofa, zlib, FlatBuffers and Google's spherical harmonics | Apache-2.0, with BSD, zlib and CIPIC parts |
 | `tracy` | wolfpld/tracy | BSD 3-Clause, with BSD, MIT and public-domain parts |
 | `ufbx` | ufbx/ufbx | MIT or public domain |
 | `vma` | GPUOpen-LibrariesAndSDKs/VulkanMemoryAllocator | MIT |
