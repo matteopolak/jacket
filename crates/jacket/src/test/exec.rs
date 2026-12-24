@@ -815,7 +815,7 @@ impl State {
                     outcome.tests[0].stderr = std::mem::take(&mut outcome.preamble);
                 }
 
-                live(Live::Started(&fields[1]));
+                live(Live::Started(&field(1)));
             }
             "start" => self.subtest_started.push((field(1), now)),
             "end" => {
@@ -1021,6 +1021,19 @@ mod process_tests {
         assert_eq!(outcome.tests[0].failures[0].line, 7);
         assert_eq!(outcome.tests[1].end, None);
         assert_eq!(outcome.ending, Ending::Exited(3));
+    }
+
+    #[test]
+    fn a_start_record_without_a_name_does_not_stop_jacket() {
+        let limits = Limits {
+            process_timeout: None,
+            timeout: &no_limit,
+            slow: None,
+            stream: false,
+        };
+        let outcome = run(&script(r"printf '\002start\003' >&2"), &limits, &mut |_| {});
+
+        assert_eq!(outcome.ending, Ending::Exited(0), "{outcome:?}");
     }
 
     #[test]
