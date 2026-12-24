@@ -308,6 +308,8 @@ mod reflection;
 mod rejected_constructs;
 #[path = "rejected_forms.rs"]
 mod rejected_forms;
+#[path = "return_in_defer.rs"]
+mod return_in_defer;
 #[path = "run_result_constants.rs"]
 mod run_result_constants;
 #[path = "runtime_config.rs"]
