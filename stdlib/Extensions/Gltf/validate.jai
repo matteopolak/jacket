@@ -519,7 +519,10 @@ validate_animations :: (asset: *Gltf_Asset, options: Gltf_Options) -> Gltf_Error
                     if multiplier == 0 return failure(.INVALID, "weights require morph targets", cp);
                 }
 
-                if output.type != expected_type || output.component_type != .FLOAT || output.count != cast(s64) input.count * multiplier return failure(.INVALID, "animation output format or count mismatch", cp);
+                // Rotations and weights may also be normalized integers.
+                quantized := output.normalized && (path == .ROTATION || path == .WEIGHTS) && output.component_type != .UNSIGNED_INT;
+
+                if output.type != expected_type || (output.component_type != .FLOAT && !quantized) || output.count != cast(s64) input.count * multiplier return failure(.INVALID, "animation output format or count mismatch", cp);
 
                 if path == .ROTATION && has_data(output) {
                     e := rotation_keys(asset, sampler.output, sampler.interpolation == .CUBICSPLINE, cp);
