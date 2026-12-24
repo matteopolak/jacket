@@ -1733,10 +1733,9 @@ jobs:
     # regressions, jaic_diff of native against native-direct, the gate's workloads in the tools/bench
     # sandbox, the whole jaic-cli test suite with JACKET_TEST_BACKEND=direct and, on Linux x64, arm64
     # Linux under qemu (tools/ci/direct_default.py). The summary counts the functions direct declines. Pull requests
-    # and pushes run Linux x64; nightly and manual runs add Linux arm64, macOS arm64 and Windows. A leg fails the run
-    # when its matrix entry is `blocking` (tools/ci/ci_changes.py); the others only report.
+    # and pushes run Linux x64; nightly and manual runs add Linux arm64, macOS arm64 and x64 and Windows. Every
+    # leg fails the run.
     name: the suite with direct (${{ matrix.platform }})
-    continue-on-error: ${{ !matrix.blocking }}
     strategy:
       fail-fast: false
       matrix:
@@ -1812,6 +1811,15 @@ jobs:
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
       - name: Fetch the gate's upstream projects
         run: python3 tools/bench/gate.py --fetch
+      # cdb comes with the runner's Windows SDK. Without it on PATH its test would skip.
+      - name: Put cdb on PATH
+        if: runner.os == 'Windows'
+        env:
+          DEBUGGERS: C:/Program Files (x86)/Windows Kits/10/Debuggers/${{ matrix.cpu }}
+        run: |
+          test -f "$DEBUGGERS/cdb.exe" || { echo "no cdb.exe in $DEBUGGERS" >&2; exit 1; }
+          cygpath -w "$DEBUGGERS" >> "$GITHUB_PATH"
+          echo JACKET_TEST_REQUIRE_DEBUGGERS=1 >> "$GITHUB_ENV"
       - name: The suite with -backend direct
         run: |
           python3 -u tools/ci/direct_default.py --jaic "$JAIC" --platform ${{ matrix.platform }} \
