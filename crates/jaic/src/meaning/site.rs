@@ -439,6 +439,9 @@ impl<'a> Site<'a> {
     /// names (`x.name`).
     pub fn name_tokens(&self, name: Sym, start: u32, end: u32) -> impl Iterator<Item = usize> {
         let first = self.tokens.partition_point(|t| t.span.start < start);
+        let last = self.tokens.partition_point(|t| t.span.end <= end);
+
+        crate::stats::NAME_PROBES.add(last.saturating_sub(first) as u64);
 
         (first..self.tokens.len())
             .take_while(move |&i| self.tokens[i].span.end <= end)
