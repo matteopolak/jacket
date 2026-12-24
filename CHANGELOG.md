@@ -290,6 +290,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - Printing or `to_json` of a value that reaches itself ends at a depth limit instead of crashing.
 - `Extensions/Web`: values in `href` and other URL attributes can no longer make `javascript:` URLs.
 - `Wav_File` reads PCM files written as `WAVE_FORMAT_EXTENSIBLE`.
+- `from_toml` applies `max_depth` to ignored keys as `parse_toml` does.
 
 #### Bindings
 

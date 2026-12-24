@@ -465,6 +465,8 @@ toml_skip_value :: (r: *Toml_Reader) -> bool {
         return true;
     }
 
+    if r.depth >= r.options.max_depth return toml_fail(r, .LIMIT, "value nesting limit exceeded");
+
     node := toml_read_leaf(r, "", "");
     if !node return false;
 
@@ -531,6 +533,12 @@ toml_unknown_step :: (r: *Toml_Reader, frame: *Toml_Frame, keys: [] string, inde
     step := toml_step(op, index, keys.count, nav);
 
     if !toml_enter(r, *entry.decl, step, r.statement_at) return false;
+
+    // As in a parsed tree, each key and `[[x]]` element on the way to a table's member is one level.
+    if step == .FINAL_ASSIGN || step == .FINAL_TABLE || step == .FINAL_ARRAY {
+        levels := r.path.count + ifx step == .FINAL_ARRAY then 1 else 0;
+        if levels > r.options.max_depth return toml_fail(r, .LIMIT, "table depth limit exceeded");
+    }
 
     if step == .FINAL_ASSIGN return toml_skip_value(r);
     if step == .FINAL_TABLE return true;
