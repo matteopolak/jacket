@@ -370,6 +370,11 @@ impl Compiler {
         self.expand_all()?;
         let mut extra = self.base_context_members()?;
 
+        // Code run by either may have asked for the type and made it.
+        if let Some(t) = self.ty.context_type {
+            return Ok(t);
+        }
+
         let mut added = self.ns.add_contexts.clone();
 
         added.sort_by_cached_key(|(decl, home)| self.context_member_key(decl, *home));

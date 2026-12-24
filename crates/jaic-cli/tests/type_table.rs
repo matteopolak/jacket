@@ -189,3 +189,71 @@ main :: () {}
     assert_eq!(printed, "start\ntrue true\ntrue\n");
     assert!(passes > 0);
 }
+
+/// Making the context expands the modules loaded so far, and one of them runs code that needs the
+/// context itself. A module of the library waits with that until it has to, so the first run finds
+/// it undone.
+#[test]
+fn the_context_is_listed_once() {
+    let temp = test_support::TempDir::new("context-once");
+    let dir = fs::canonicalize(temp.path()).unwrap();
+    let library = super::cache_edits::library(&dir);
+    let write = |path: &str, text: &str| {
+        let path = dir.join(path);
+
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(path, text).unwrap();
+    };
+
+    let modules = library.strip_prefix(&dir).unwrap().to_str().unwrap();
+
+    write(
+        &format!("{modules}/Outer/module.jai"),
+        "Inner :: #import \"Inner\";\nouter :: () -> int { return Inner.one(); }\n",
+    );
+    write(
+        &format!("{modules}/Inner/module.jai"),
+        r#"
+#import "Basic";
+one :: () -> int { return 1; }
+#insert #run written("two");
+written :: (name: string) -> string { return tprint("% :: () -> int { return 2; }", name); }
+"#,
+    );
+    write(
+        "main.jai",
+        r#"
+#import "Basic";
+#import "Compiler";
+#import "Outer";
+
+is_one :: () -> bool { return outer() == 1; }
+
+#if #run is_one() { ONE :: true; }
+
+#run {
+    found := 0;
+    for get_type_table() {
+        if it.type == .STRUCT && (cast(*Type_Info_Struct) it).name == "Context" found += 1;
+    }
+    print("%\n", found);
+}
+
+main :: () {}
+"#,
+    );
+
+    let output = test_support::jaic!()
+        .args(["-check", "-no_color", "main.jai"])
+        .env("JAIC_STDLIB", &library)
+        .current_dir(&dir)
+        .output()
+        .unwrap();
+
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert_eq!(String::from_utf8_lossy(&output.stdout), "1\n");
+}

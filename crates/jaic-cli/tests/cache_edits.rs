@@ -272,7 +272,7 @@ fn build(dir: &Path, library: &Path, cache: Option<&Path>, flags: &[&str]) -> Bu
 }
 
 /// A library that holds what `PROGRAM` reads of the standard library, and the module `Edited`.
-fn library(dir: &Path) -> PathBuf {
+pub(crate) fn library(dir: &Path) -> PathBuf {
     let real = std::fs::canonicalize(test_support::repo::root().join("stdlib")).unwrap();
     let library = dir.join("stdlib");
     let probe = dir.join("probe.jai");
