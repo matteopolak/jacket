@@ -75,6 +75,14 @@ Sized :: struct(ALIGNMENT: int) #align ALIGNMENT {
     x: u8;
 }
 
+Typed :: struct(T: Type) #align size_of(T) {
+    x: T;
+}
+
+Unreported :: struct #type_info_none #align 16 #type_info_no_size_complaint {
+    x: u8;
+}
+
 Holder :: struct {
     head: u8;
     whole: Whole;
@@ -122,6 +130,16 @@ main :: () {
     assert(size_of(Whole) == 16 && align_of(Whole) == 16 && type_info(Whole).alignment == 16, "a struct aligned as a whole");
     assert(size_of(Whole_Union) == 32 && align_of(Whole_Union) == 32, "a union aligned as a whole");
     assert(size_of(Sized(32)) == 32 && align_of(Sized(4)) == 4, "the alignment can be a parameter");
+    assert(align_of(Typed([4] u32)) == 16 && align_of(Typed(u16)) == 2, "the alignment can come from a type parameter");
+    assert(size_of(Unreported) == 16 && align_of(Unreported) == 16, "beside other header directives");
+    assert(size_of([3] Whole) == 48 && size_of([3] Sized(32)) == 96, "arrays step by the rounded size");
+
+    array := NewArray(3, Sized(64));
+
+    defer array_free(array);
+
+    assert(cast(u64) array.data % 64 == 0, "an array's storage is aligned");
+
     assert(offset_of(Holder, "whole") == 16 && offset_of(Holder, "spread") == 64, "members of such a type are placed at it");
     assert(size_of(Padless) == 16 && align_of(Padless) == 8, "#no_padding with a size that is a multiple already");
     assert(size_of(Overlaid) == 16 && align_of(Overlaid) == 16, "#overlay shares storage inside an aligned struct");
