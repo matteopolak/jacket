@@ -51,3 +51,12 @@ fn a_run_result_is_written_so_that_it_keeps_its_type() {
         None
     );
 }
+
+#[test]
+fn inlined_statements_stay_statements_after_a_condition() {
+    let program = "main :: () {\n    n := 0;\n    if n == 0 #insert \"n += 1; n += 2;\";\n}\n";
+
+    let out = after_action(program, "#insert", 0, "Inline #insert").unwrap();
+
+    assert!(out.contains("if n == 0 { n += 1; n += 2; }\n"), "{out}");
+}
