@@ -202,3 +202,6 @@ mod workspace_targets;
 fn every_test_file_is_built() {
     test_support::layout::assert_every_test_file_is_built(env!("CARGO_MANIFEST_DIR"));
 }
+
+#[path = "workspace_warnings.rs"]
+mod workspace_warnings;
