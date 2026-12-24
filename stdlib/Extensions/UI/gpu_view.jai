@@ -15,7 +15,7 @@ Gpu_View_Event_Kind :: enum u8 {
     WHEEL; // the wheel turned over the pane
     KEY; // a key went down while the pane has focus
     TEXT; // a character was typed while the pane has focus
-    FOCUS_LOST; // another widget took the keyboard focus
+    FOCUS_LOST; // another widget, or another window, took the keyboard focus
 }
 
 // One input event for a `gpu_view` pane. Positions are in physical pixels from the pane's top

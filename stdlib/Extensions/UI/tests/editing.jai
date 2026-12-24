@@ -425,6 +425,40 @@
     } @test
 }
 
+#if OS != .WASM {
+    window_focus :: (ui: *UI_State, type: type_of(Event.window_event_type)) {
+        event: Event;
+        event.type = .WINDOW;
+        event.window_event_type = type;
+        event.window = WT.INVALID_WINDOW;
+        route_event(ui, event);
+        frame(ui);
+    }
+
+    typing_resumes_after_the_window_comes_back :: () {
+        app: Editor_App;
+
+        defer free(*app.edit);
+        ui := headless(.{ width = 400, height = 300 });
+
+        defer free(*ui);
+        mount(*ui, *app, editor_build);
+        frame(*ui);
+        focused_editor(*ui);
+        send_composition(*ui, "kana");
+        frame(*ui);
+
+        window_focus(*ui, .LOST_FOCUS);
+        expect(!app.edit.composing);
+        expect(!ui.ime_active);
+
+        window_focus(*ui, .GAINED_FOCUS);
+        type(*ui, "x");
+        expect_equal(contents(*app.edit), "x");
+        expect(ui.ime_active);
+    } @test
+}
+
 #if OS != .WASM && OS != .MACOS {
     // Windows reports AltGr as Ctrl+Alt, and the character it types follows as text.
     altgr_types_and_runs_no_shortcut :: () {

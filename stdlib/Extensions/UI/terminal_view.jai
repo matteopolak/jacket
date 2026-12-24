@@ -503,7 +503,7 @@ cursor_look :: (view: *Terminal_View, ui: *UI_State, node: *Node) -> Cursor_Look
 
     if !grid.cursor_visible || view.session.view_back != 0 return .{};
 
-    if !interaction_of(node).focused return .{ true, .HOLLOW_BLOCK };
+    if !interaction_of(node).focused || ui.window_blurred return .{ true, .HOLLOW_BLOCK };
 
     if grid.cursor_blink && !blink_shown(ui.now, view.blink_since) return .{};
 

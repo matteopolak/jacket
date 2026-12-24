@@ -113,7 +113,7 @@ Layout measures from the bottom up and arranges from the top down. Rows and colu
 
 `send_mouse_*`, `send_scroll`, `send_wheel`, `send_key` and `send_text` queue input. A trackpad's `send_scroll` moves content by as many points, and a mouse wheel notch (`send_wheel`) scrolls three lines of the widget under the pointer (`Node.line_height`). Hit testing uses the rectangles of the previous layout, a click moves the focus to the nearest `focusable` node, and `interaction_of(node)` is a signal of hovered, pressed and focused.
 
-Tab moves the focus to the next focusable widget and Shift+Tab to the previous one, scrolling it into view. An open popup keeps the focus among its own widgets, and a text editor, or a custom widget with `on_input` such as a terminal, keeps Tab for itself.
+Tab moves the focus to the next focusable widget and Shift+Tab to the previous one, scrolling it into view. An open popup keeps the focus among its own widgets, and a text editor, or a custom widget with `on_input` such as a terminal, keeps Tab for itself. When the window loses the system's focus, the focused widget keeps it: its `on_input` gets `FOCUS_LOST`, the caret is hidden, and typing goes on there when the window comes back.
 
 `theme()` is a tracked read, so only nodes that read it repaint on `set_theme`. `after(seconds, handler)` runs once, on the next frame for a delay of 0, and is cancelled if its owner is freed, and `next_wake` tells `run_app` how long it may sleep. Every node keeps its role, label and value, for tests and a future accessibility export.
 
