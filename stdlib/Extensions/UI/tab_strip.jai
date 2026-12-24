@@ -89,14 +89,18 @@ tab_strip :: (model: Tab_Strip_Model) -> *Node {
     state := scoped_new(Tab_Strip_State);
     state.model = model;
 
+    state.builds.allocator = context.allocator;
+
+    on_cleanup(state, (state: *Tab_Strip_State) {
+        deinit(*state.builds);
+    });
+
     bar := make_tab_bar(.{}, model.floating);
 
     each(state, (state: *Tab_Strip_State) -> int {
         return state.model.count(state.model.data);
     }, (state: *Tab_Strip_State, index: int) -> u64 {
-        item := state.model.item(state.model.data, index);
-
-        return item.key * 31 + item.revision;
+        return build_key(state, state.model.item(state.model.data, index));
     }, tab_strip_tab);
 
     end_container(context.ui);
@@ -119,6 +123,27 @@ TAB_DRAG_KIND :: "tab";
 
 Tab_Strip_State :: struct {
     model: Tab_Strip_Model;
+    builds: Table(u64, Tab_Build); // by document key
+    last_build: u64;
+}
+
+// The revision a document's tab was last built for, and the number that names that build.
+Tab_Build :: struct {
+    revision: u64;
+    number: u64;
+}
+
+// The `each` key of a tab: a new number whenever the document's revision changes, so no two
+// documents or revisions ever share one.
+build_key :: (state: *Tab_Strip_State, item: Tab_Item) -> u64 {
+    build := table_find_pointer(*state.builds, item.key);
+
+    if build && build.revision == item.revision return build.number;
+
+    state.last_build += 1;
+    table_set(*state.builds, item.key, .{ item.revision, state.last_build });
+
+    return state.last_build;
 }
 
 Strip_Tab :: struct {
