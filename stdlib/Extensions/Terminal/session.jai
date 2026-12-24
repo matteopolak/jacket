@@ -51,6 +51,8 @@ close_session :: (session: *Session) {
     close_child(*session.child);
     free_grid(*session.grid);
     array_free(session.pending);
+    session.pending = type_of(session.pending).{};
+    session.sent = 0;
 }
 
 // Queue `text` for the child. Typing returns the view to the live screen.
