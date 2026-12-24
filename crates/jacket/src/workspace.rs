@@ -10,16 +10,29 @@ const PACKAGE_COMMANDS: [&str; 9] = [
     "build", "check", "run", "watch", "lint", "fmt", "test", "bench", "doc",
 ];
 
+/// The compiler's own flags that start with `-p`, which are not `-pNAME`.
+const COMPILER_P_FLAGS: [&str; 8] = [
+    "-package_import_dir",
+    "-parse_threads",
+    "-pinned_binding",
+    "-plug",
+    "-print_stdlib",
+    "-profile",
+    "-profile_ops",
+    "-profile_runs",
+];
+
 /// The value of a `-p`/`--package` argument written as one word (`--package=Foo`, `-pFoo`).
 fn attached(text: &str) -> Option<&str> {
     text.strip_prefix("--package=").or_else(|| {
         text.strip_prefix("-p")
             .filter(|v| !v.is_empty() && !v.starts_with('-'))
+            .filter(|_| !COMPILER_P_FLAGS.contains(&text))
     })
 }
 
 /// `args` without the `-p NAME`, `-pNAME`, `--package NAME` or `--package=NAME` that comes before
-/// any `--`, and the name. Only commands that run in a project take it; every other argument
+/// any `--` or metaprogram `-`, and the name. Only commands that run in a project take it; every other argument
 /// reaches the command (and the tools behind it) unchanged.
 pub(crate) fn take_package(args: Vec<OsString>) -> Result<(Vec<OsString>, Option<String>), String> {
     if !args
@@ -34,11 +47,11 @@ pub(crate) fn take_package(args: Vec<OsString>) -> Result<(Vec<OsString>, Option
     let mut name: Option<String> = None;
     let mut rest = args.into_iter();
 
-    // This ends with the arguments, or at `--`, whose rest is not ours to read.
+    // This ends with the arguments, or at `--` or `-`, whose rest is not ours to read.
     while let Some(arg) = rest.next() {
         let text = arg.to_string_lossy().into_owned();
 
-        if text == "--" {
+        if text == "--" || text == "-" {
             kept.push(arg);
             break;
         }
@@ -231,6 +244,23 @@ mod tests {
 
             assert_eq!(name.as_deref(), Some("Foo"), "{given:?}");
             assert_eq!(rest, args(&["lint", "x"]), "{given:?}");
+        }
+    }
+
+    #[test]
+    fn jaic_flags_and_metaprogram_arguments_are_not_the_package_flag() {
+        for given in [
+            &["build", "m.jai", "-plug", "X"][..],
+            &["run", "-profile"],
+            &["build", "-profile_runs"],
+            &["check", "-parse_threads", "4"],
+            &["build", "-pinned_binding", "a=b"],
+            &["build", "-package_import_dir", "a=b"],
+            &["run", "m.jai", "-", "-prod", "-p", "x"],
+        ] {
+            let (rest, name) = take_package(args(given)).unwrap();
+
+            assert_eq!((rest, name), (args(given), None), "{given:?}");
         }
     }
 

@@ -548,6 +548,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - `jacket doc` source links work for libraries outside the standard library and for its folders.
 - `jacket doc` no longer hangs on a shell block holding `$(`, `$?` or `$1`.
 - `jacket dep add` reads `ssh://git@host/...` and `https://user@host/...` addresses whole.
+- `jacket build` and `run` no longer take `-plug`, `-profile` or metaprogram arguments as `-p`.
 
 #### Examples
 
