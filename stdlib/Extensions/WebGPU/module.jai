@@ -19,9 +19,7 @@
 
 #import "Basic";
 
-#if OS != .WASM {
-    #import "Window_Type";
-}
+#import "Window_Type";
 
 #load "generated.jai";
 
@@ -456,51 +454,48 @@ webgpu_pop_error_scope :: (instance: WGPUInstance, device: WGPUDevice) -> WGPUEr
 
 // --- Surfaces and frames ------------------------------------------------------------------------
 
-// Native-only helper for a Window_Creation window. A browser embedding supplies
-// its canvas to the C API's wgpuInstanceCreateSurface instead. Null without a window:
-// wgpu-native aborts the process on most calls given a null surface, so check before using it.
-#if OS != .WASM {
-    // Makes a surface for a `Window_Creation` window. It's native only; in the browser, pass the canvas to
-    // `wgpuInstanceCreateSurface`. Returns null, and logs why, when the window is invalid.
-    //
-    // ```jai,no_run,skip_on(wasm)
-    // #import "Window_Creation";
-    //
-    // instance := wgpuCreateInstance(null);
-    // window := create_window(800, 600, "gpu");
-    // surface := webgpu_create_surface(instance, window);
-    // ```
-    webgpu_create_surface :: (instance: WGPUInstance, window: Window_Type) -> WGPUSurface {
-        #if OS != .WASM {
-            if !window {
-                log_error("WebGPU: no window to make a surface for (create one with Window_Creation's create_window)");
-                return null;
-            }
+// Makes a surface for a `Window_Creation` window. In the browser the surface is the page's canvas
+// and `window` is ignored. Natively it returns null, and logs why, without a window: wgpu-native
+// aborts the process on most calls given a null surface, so check before using it.
+//
+// ```jai,no_run
+// #import "Window_Creation";
+//
+// instance := wgpuCreateInstance(null);
+// window: Window_Type;
+// #if OS != .WASM window = create_window(800, 600, "gpu");
+// surface := webgpu_create_surface(instance, window);
+// ```
+webgpu_create_surface :: (instance: WGPUInstance, window: Window_Type) -> WGPUSurface {
+    #if OS != .WASM {
+        if !window {
+            log_error("WebGPU: no window to make a surface for (create one with Window_Creation's create_window)");
+            return null;
         }
-
-        desc: WGPUSurfaceDescriptor;
-
-        #if OS == .MACOS {
-            source: WGPUSurfaceSourceMetalLayer;
-            source.layer = webgpu_metal_layer(window);
-            if !source.layer return null;
-            desc.nextInChain = *source.chain;
-        } else #if OS == .WINDOWS {
-            source: WGPUSurfaceSourceWindowsHWND;
-            source.hinstance = webgpu_module_instance();
-            source.hwnd = window;
-            desc.nextInChain = *source.chain;
-        } else #if OS == .LINUX {
-            source: WGPUSurfaceSourceXlibWindow;
-            source.display = webgpu_x11_display();
-            if !source.display return null;
-
-            source.window = cast(u64) window;
-            desc.nextInChain = *source.chain;
-        }
-
-        return wgpuInstanceCreateSurface(instance, *desc);
     }
+
+    desc: WGPUSurfaceDescriptor;
+
+    #if OS == .MACOS {
+        source: WGPUSurfaceSourceMetalLayer;
+        source.layer = webgpu_metal_layer(window);
+        if !source.layer return null;
+        desc.nextInChain = *source.chain;
+    } else #if OS == .WINDOWS {
+        source: WGPUSurfaceSourceWindowsHWND;
+        source.hinstance = webgpu_module_instance();
+        source.hwnd = window;
+        desc.nextInChain = *source.chain;
+    } else #if OS == .LINUX {
+        source: WGPUSurfaceSourceXlibWindow;
+        source.display = webgpu_x11_display();
+        if !source.display return null;
+
+        source.window = cast(u64) window;
+        desc.nextInChain = *source.chain;
+    }
+
+    return wgpuInstanceCreateSurface(instance, *desc);
 }
 
 // The format to configure `surface` with: one it supports that is not sRGB, unless `srgb` is set, so colours
