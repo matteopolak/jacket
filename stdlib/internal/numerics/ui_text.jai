@@ -688,7 +688,8 @@ draw_text_input_background :: (r: Rect, theme: *Text_Input_Theme, state: *Text_I
     core_draw_button(r, "", *state.base, state.base.status, *theme.button_theme, null);
 }
 
-// Draws `state` in `r`: the background, then its text as a label.
+// Draws `state` in `r`: the background, then its text, with the selection and the cursor while it is active.
+// Text too wide for `r` is scrolled so that the cursor stays in view; inactive, it shows from its start.
 //
 // Does not read events or change the text. A null `theme` selects the default theme.
 // Sources: [@jblow-stream-2022-03-13-ui-situation-uzs406dpshe, 2:17:41], [@valignatev/hitboxer, ui.jai:419], [@clorl/graph.jai, main.jai:30]
@@ -696,10 +697,78 @@ draw :: (state: *Text_Input_State, r: Rect, theme: *Text_Input_Theme = null, ide
     if theme == null theme = *default_overall_theme.text_input_theme;
     state.rect = r;
     draw_text_input_background(r, theme, state, state.active, (state.pending_result_actions & .TEXT_MODIFIED) != 0);
-    if state.text.count > 0 label(r, state.text, *theme.label_theme);
+    draw_text_input_contents(r, theme, state);
 }
 
 #scope_module
+draw_text_input_contents :: (r: Rect, theme: *Text_Input_Theme, state: *Text_Input_State) {
+    text := state.text;
+    style := *theme.label_theme;
+
+    if !text.count && !state.active return;
+
+    font := style.font;
+    if font == null font = default_overall_theme.font;
+    if font == null font = default_font_for_height(r.h);
+
+    // Without the means to measure text there is nowhere to put a cursor; `label` asks for them when there is text.
+    if draw_procs.prepare_text == null || font == null {
+        label(r, text, style);
+        return;
+    }
+
+    width_of :: (font: *Font, text: string, style: *Label_Theme) -> float {
+        if !text.count return 0;
+        return cast(float) draw_procs.prepare_text(font, text, style.effects);
+    }
+
+    lo, hi := selection_range(state);
+    insert := clamp(state.insert_point, 0, text.count);
+    width := width_of(font, text, style);
+    cursor_x := width_of(font, .{ insert, text.data }, style);
+    cursor_ems := ifx insert < text.count then theme.cursor_width_inside_text else theme.cursor_width_outside_text;
+    cursor_width := max(1.0, em(cursor_ems, font));
+    margin := min(em(style.alignment_pad_ems, font), r.w / 4);
+    room := r.w - 2 * margin - cursor_width;
+    x, y := text_origin(style, font, r, width);
+
+    if width > room {
+        scroll: float = 0;
+
+        if state.active {
+            scroll = min(max(state.camera_x, cursor_x - room), cursor_x);
+            scroll = clamp(scroll, 0.0, width - room);
+        }
+
+        state.camera_x = scroll;
+        x = r.x + margin - scroll;
+    } else state.camera_x = 0;
+
+    low, high := get_y_range(font, y);
+
+    push_scissor(r);
+
+    fill :: (rect: Rect, color: Vector4) {
+        if draw_procs.set_shader_for_color != null draw_procs.set_shader_for_color(true);
+        rounded_fill(rect, 0, .{}, color);
+    }
+
+    if state.active && state.selection.active && hi > lo {
+        start := width_of(font, .{ lo, text.data }, style);
+        end := width_of(font, .{ hi, text.data }, style);
+        fill(.{ x + start, low, end - start, high - low }, theme.selection_color);
+    }
+
+    if text.count && draw_procs.draw_prepared_text != null {
+        draw_procs.prepare_text(font, text, style.effects);
+        draw_procs.draw_prepared_text(font, cast(s64) pixel(x), cast(s64) pixel(y), style.text_color, style.effects);
+    }
+
+    if state.active fill(.{ x + cursor_x, low, cursor_width, high - low }, theme.cursor_color);
+
+    pop_scissor();
+}
+
 insert_user_text :: (state: *Text_Input_State, text: string) {
     if !insert_text(state, text) {
         print("GetRect text input: rejected input because capacity was exceeded\n", to_standard_error = true);
