@@ -323,10 +323,12 @@ impl Compiler {
 
         // Constant folding of numeric casts.
         if let Operand::Const {
-            value, ..
+            value,
+            untyped,
+            ..
         } = &op
         {
-            let folded = self.fold_cast(value, op.ty(), to, flags);
+            let folded = self.fold_cast(value, op.ty(), to, flags, *untyped);
 
             if let Some(value) = folded {
                 return Ok(Operand::Const {
@@ -405,9 +407,26 @@ impl Compiler {
         from: TypeId,
         to: TypeId,
         flags: ast::CastFlags,
+        untyped: bool,
     ) -> Option<Value> {
         let tr = self.ty.types.repr(to);
         let fr = self.ty.types.repr(from);
+        // `cast,force` reinterprets bits between an integer and a float of one size, and converts
+        // the value otherwise. An untyped literal has no size of its own, so it is always bits.
+        let reinterprets = |int: TypeId, float: TypeId| {
+            let width = if float == TypeId::F32 {
+                32
+            } else {
+                64
+            };
+
+            untyped
+                || self
+                    .ty
+                    .types
+                    .int_info(int)
+                    .is_some_and(|(bits, _)| u32::from(bits) == width)
+        };
 
         match value {
             Value::Int(i)
@@ -426,14 +445,16 @@ impl Compiler {
                 })
             }
             // `cast,force` between same-size ints and floats reinterprets the bits.
-            Value::Int(i) if flags.force && self.ty.types.is_float(tr) => {
+            Value::Int(i) if flags.force && self.ty.types.is_float(tr) && reinterprets(fr, tr) => {
                 Some(Value::float(if tr == TypeId::F32 {
                     f32::from_bits(*i as u32) as f64
                 } else {
                     f64::from_bits(*i as u64)
                 }))
             }
-            Value::Float(x, _) if flags.force && self.ty.types.is_integer(tr) => {
+            Value::Float(x, _)
+                if flags.force && self.ty.types.is_integer(tr) && reinterprets(tr, fr) =>
+            {
                 let bits = if fr == TypeId::F32 {
                     (*x as f32).to_bits() as i128
                 } else {
