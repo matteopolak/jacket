@@ -358,6 +358,9 @@ pub(super) fn prepare(
 /// The tests a run keeps: built, filtered, narrowed by `--changed` and cut to its part.
 pub(super) struct Chosen {
     pub(super) selected: Vec<Case>,
+    /// `--changed` narrowed some cases to the ones a change can affect, so keeping none of them
+    /// is a result, not a mistake.
+    pub(super) narrowed: bool,
     /// Under `--check-only`, the roots whose tests this part checks.
     pub(super) owned: Option<std::collections::BTreeSet<usize>>,
     pub(super) built: Vec<Option<Built>>,
@@ -588,6 +591,8 @@ pub(super) fn choose(
         }
     }
 
+    let narrowed = !args.changed.is_empty() && !selected.is_empty();
+
     if !args.changed.is_empty() {
         let ctx = deps::Context {
             roots,
@@ -620,6 +625,7 @@ pub(super) fn choose(
 
     Ok(Chosen {
         selected,
+        narrowed,
         owned,
         built,
         coverage,

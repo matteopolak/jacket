@@ -454,6 +454,7 @@ fn run_once(
     } = prep;
     let Chosen {
         selected,
+        narrowed,
         owned,
         built,
         coverage,
@@ -515,6 +516,17 @@ fn run_once(
 
     if selected.is_empty() {
         let _ = std::fs::remove_dir_all(&work);
+
+        if narrowed {
+            crate::status::row("note", "the changed files affect no test; nothing to run");
+            reporter.run_started(0, settings.jobs);
+
+            // The report files of a run are written for an empty one too.
+            return match reporter.summary(&[], &[], 0, std::time::Duration::ZERO, false) {
+                Ok(()) => ExitCode::SUCCESS,
+                Err(error) => fail(error),
+            };
+        }
 
         return fail(if bench {
             "no benchmarks match"

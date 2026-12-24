@@ -15,6 +15,8 @@ mod assert_output;
 mod board_tests;
 #[path = "build_profiles.rs"]
 mod build_profiles;
+#[path = "changed_none.rs"]
+mod changed_none;
 #[path = "check_only_native_module.rs"]
 mod check_only_native_module;
 #[path = "compile_coverage.rs"]

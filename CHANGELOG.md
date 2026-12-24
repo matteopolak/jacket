@@ -356,6 +356,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - `jacket` and `jaic` no longer replace a symbolic link with a file when rewriting it.
 - Errors from `jacket build` and `jacket run` suggest `jacket` commands, not `jaic` ones.
 - A damaged module cache file is no longer read; what it held is compiled again.
+- `jacket test --changed` that selects no test succeeds with a note, not an error.
 
 #### Examples
 

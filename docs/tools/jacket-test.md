@@ -232,7 +232,7 @@ A test whose process dies of a signal (or a Windows exception such as `0xC000000
 
 ### Running only what changed
 
-`--changed FILE` keeps the tests a change to FILE can affect. Repeat it per file. It applies before `--partition` splits what is left. Pass paths as they exist from the current directory.
+`--changed FILE` keeps the tests a change to FILE can affect. Repeat it per file. It applies before `--partition` splits what is left. Pass paths as they exist from the current directory. When the change affects none of the selected tests, the run says so and exits 0.
 
 - A unit-test root, a golden program and a compile-fail test are kept when their program reads FILE (the `--list --deps` closure).
 - A compile-fail test and a root's doc examples cannot be compiled alone, so they stand for the modules they `#import`.
