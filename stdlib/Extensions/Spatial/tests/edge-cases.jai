@@ -183,3 +183,55 @@ a_callback_that_rejects_every_item_finds_nothing :: () {
 
     expect(!found, "found");
 } @test
+
+a_box_covering_more_cells_than_an_int_holds_is_still_searched :: () {
+    grid: Grid(3, float32, int);
+
+    init(*grid, 1);
+    defer free(*grid);
+    for 0..9 insert(*grid, it, unit_box(cast(float32) (it * 100), 0, 0));
+
+    found: [..] int;
+
+    defer array_free(found);
+
+    for half: float32.[3.0e6, 1.0e9, 1.0e30] {
+        found.count = 0;
+        query(*grid, Aabb3.{ Vec3.{ -half, -half, -half }, Vec3.{ half, half, half } }, *found);
+        expect(found.count == 10, tprint("a box of half size % found %", half, found.count));
+    }
+} @test
+
+an_item_larger_than_the_world_is_stored_moved_and_deleted :: () {
+    grid: Grid(3, float32, int);
+
+    init(*grid, 1);
+    defer free(*grid);
+    huge := Aabb3.{ Vec3.{ -3.0e6, -3.0e6, -3.0e6 }, Vec3.{ 3.0e6, 3.0e6, 3.0e6 } };
+    wide := Aabb3.{ Vec3.{ -1.0e4, -1.0e4, -1.0e4 }, Vec3.{ 1.0e4, 1.0e4, 1.0e4 } };
+
+    insert(*grid, 1000, huge);
+    for 0..49 insert(*grid, it, unit_box(cast(float32) (it * 100), 0, 0));
+
+    insert(*grid, 1001, wide);
+
+    found: [..] int;
+
+    defer array_free(found);
+
+    query_radius(*grid, Vec3.{ 50.5, 50.5, 0.5 }, 0.25, *found);
+    expect(found.count == 2 && array_find(found, 1000) && array_find(found, 1001), tprint("%", found));
+
+    // Deleting an earlier item renumbers the last one, which is one of the large ones.
+    expect(delete(*grid, 0), "delete a small item");
+    expect(move(*grid, 1000, unit_box(-50, -50, -50)), "the huge item shrinks");
+    found.count = 0;
+    query_radius(*grid, Vec3.{ 50.5, 50.5, 0.5 }, 0.25, *found);
+    expect(found.count == 1 && found[0] == 1001, tprint("%", found));
+
+    expect(move(*grid, 1000, huge), "and grows again");
+    expect(delete(*grid, 1001), "delete a large item");
+    found.count = 0;
+    query_radius(*grid, Vec3.{ 50.5, 50.5, 0.5 }, 0.25, *found);
+    expect(found.count == 1 && found[0] == 1000, tprint("%", found));
+} @test

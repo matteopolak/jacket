@@ -81,8 +81,9 @@
 // - Handles must be unique within one structure. An existing handle is refused by [insert] and
 //   fails [build].
 // - A [Grid] with cells much smaller than its items stores each item many times, and with cells
-//   far larger than its items it degrades toward a scan. A query bigger than the number of items
-//   falls back to a scan.
+//   far larger than its items it degrades toward a scan. An item covering more than 4096 cells
+//   is kept aside and tested by every query. A query covering more cells than there are items
+//   scans the items.
 // - A ray's `distance` is in lengths of its `direction`. A callback gets the nearest hit so far
 //   as its `limit`, and should return only hits within it.
 // - An empty query box finds nothing.
@@ -129,6 +130,9 @@ Grid :: struct(N: int, T: Type, Handle: Type) #modify {
     // Emptied cell lists kept for the next cell that needs one, so refilling the grid after
     // [clear] allocates nothing once it has been filled that full before: internal.
     spare: [..][..] s32;
+    // Items covering too many cells to list in each: they are in no cell and every query tests
+    // them: internal.
+    large: [..] s32;
 }
 
 // An item of a [Grid]: its handle, its box and the cells the box covers. Internal.
