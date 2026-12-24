@@ -125,6 +125,11 @@ class Desktop:
         """A line about a window that stopped answering, for the failure message."""
         return ""
 
+    def crash_report(self, pid, folder):
+        """What the system kept about process `pid`, which a signal ended: a summary for the failure message,
+        with the whole of it written into `folder`."""
+        return ""
+
     def kill_tree(self, pid):
         """End process `pid` and the programs it started."""
         try:

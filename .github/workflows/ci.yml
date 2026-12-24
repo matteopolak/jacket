@@ -2737,6 +2737,8 @@ jobs:
           name: gui-smoke-logs-macos-arm64
           path: |
             ${{ runner.temp }}/gui-smoke/result.json
+            ${{ runner.temp }}/gui-smoke/*/crash.ips
+            ${{ runner.temp }}/gui-smoke/*/system.log
             ${{ runner.temp }}/gui-smoke/*/steps.log
             ${{ runner.temp }}/gui-smoke/*/stderr.log
             ${{ runner.temp }}/gui-smoke/*/stdout.log

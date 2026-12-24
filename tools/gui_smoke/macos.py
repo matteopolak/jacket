@@ -15,6 +15,9 @@ import ctypes
 import ctypes.util
 import subprocess
 import time
+from pathlib import Path
+
+import crash
 
 from desktop import Desktop, Failure
 from plan import FRAME_SPOTS
@@ -33,6 +36,10 @@ cf.CFDictionaryGetValue.argtypes = [ctypes.c_void_p, ctypes.c_void_p]
 cf.CFDictionaryGetValue.restype = ctypes.c_void_p
 cf.CFNumberGetValue.argtypes = [ctypes.c_void_p, ctypes.c_int, ctypes.c_void_p]
 cf.CFRelease.argtypes = [ctypes.c_void_p]
+
+
+REPORTS = Path.home() / "Library/Logs/DiagnosticReports"
+REPORT_WAIT = 60  # seconds
 
 
 class CGPoint(ctypes.Structure):
@@ -218,6 +225,30 @@ class MacDesktop(Desktop):
         except subprocess.TimeoutExpired:
             return reach + "\n(no thread report: `sample` did not finish)"
         return reach + "\n" + call_graph(sample.stdout or sample.stderr)
+
+    def crash_report(self, pid, folder):
+        notes = []
+        deadline = time.monotonic() + REPORT_WAIT
+        found = None
+        # ReportCrash writes the report some seconds after the process is gone.
+        while found is None and time.monotonic() < deadline:
+            time.sleep(1)
+            for path in REPORTS.glob("*.ips"):
+                text = path.read_text(encoding="utf-8", errors="replace")
+                found = crash.summary(text, pid)
+                if found:
+                    (folder / "crash.ips").write_text(text, encoding="utf-8")
+                    break
+        notes.append(found or f"no crash report in {REPORTS} after {REPORT_WAIT} s")
+        # AppKit and Metal say why they stopped a program in the system log, not on its standard error.
+        try:
+            log = subprocess.run(["log", "show", "--last", "5m", "--style", "compact", "--predicate", f"processID == {pid}"],
+                                 capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=120)
+            (folder / "system.log").write_text(log.stdout or log.stderr, encoding="utf-8")
+            notes.append("system log:\n" + "\n".join((log.stdout or log.stderr).splitlines()[-12:]))
+        except subprocess.TimeoutExpired:
+            notes.append("system log: `log show` did not finish")
+        return "\n".join(notes)
 
     def focus(self, window):
         self.target = window[1]

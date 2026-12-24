@@ -13,6 +13,7 @@ sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parent
 sys.path.insert(1, str(Path(__file__).resolve().parent))
 
 import apps
+import crash
 import gui_smoke
 import plan
 import widgets
@@ -163,6 +164,27 @@ class HealthTests(unittest.TestCase):
         run = fake_run(desktop, 5)
         with self.assertRaisesRegex(gui_smoke.Failure, "(?s)did not exit.*described"):
             run.close()
+
+
+class CrashReportTests(unittest.TestCase):
+    REPORT = '{"app_name":"nav"}\n' + json.dumps({
+        "pid": 41,
+        "exception": {"type": "EXC_BREAKPOINT", "signal": "SIGTRAP"},
+        "asi": {"CoreFoundation": ["CFRelease() called with NULL"]},
+        "faultingThread": 1,
+        "usedImages": [{"name": "CoreFoundation"}, {"name": "nav"}],
+        "threads": [{"frames": []}, {"queue": "main", "frames": [
+            {"imageIndex": 0, "symbol": "CFRelease", "symbolLocation": 44}, {"imageIndex": 1, "imageOffset": 4096}]}],
+    })
+
+    def test_the_summary_names_the_signal_the_message_and_the_crashing_thread(self):
+        self.assertEqual(crash.summary(self.REPORT, 41).splitlines(), [
+            "crash: EXC_BREAKPOINT (SIGTRAP)", "CFRelease() called with NULL", "thread 1 main:",
+            "  CoreFoundation  CFRelease + 44", "  nav  +0x1000"])
+
+    def test_another_process_and_a_half_written_report_are_passed_over(self):
+        self.assertIsNone(crash.summary(self.REPORT, 42))
+        self.assertIsNone(crash.summary(self.REPORT[:-20], 41))
 
 
 @unittest.skipUnless(sys.platform == "darwin", "needs CoreGraphics")
