@@ -109,6 +109,8 @@ pub struct Namespaces {
     /// module entry path: (name, value expression, scope it is evaluated in). Applied to
     /// the module's instance as soon as both exist, before anything reads the parameter.
     pub program_param_settings: Vec<(PathBuf, Sym, ast::Expr, ScopeId)>,
+    /// Named imports written again in another file, still to be compared with the first.
+    pub(in crate::sema) repeated_imports: Vec<super::modules::RepeatedImport>,
     /// The units declared from records, so that a file one loads later (from a conditional
     /// item) is declared from them too.
     pub(in crate::sema) replays: HashMap<ModuleId, crate::sema::unit_cache::Replay>,
@@ -147,6 +149,7 @@ impl Default for Namespaces {
             named_imports_done: 0,
             expanding: None,
             program_param_settings: Vec::default(),
+            repeated_imports: Vec::default(),
             replays: HashMap::default(),
             outer_uses: block_names::OuterUses::default(),
             macro_declared: HashMap::default(),

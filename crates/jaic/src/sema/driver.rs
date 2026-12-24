@@ -531,6 +531,8 @@ impl Compiler {
         // No more code is coming: items still waiting for a `#placeholder` fail now.
         self.epochs.placeholders_final = true;
         self.settle()?;
+        // Before any body: a use through the name would otherwise report the wrong module.
+        self.check_repeated_imports()?;
         self.flush_deferred_infos(crate::sema::Span::NONE, super::typeinfo::InfoFlush::End)?;
         // Every body something lowered refers to is checked, also when no `main` reaches it:
         // a procedure that only compile-time code calls, on a branch that never ran, is still
@@ -586,6 +588,7 @@ impl Compiler {
         // work declared, until body checking discovers no more module scopes.
         loop {
             self.settle()?;
+            self.check_repeated_imports()?;
             self.check_unreferenced()?;
 
             if self.ns.unsettled.is_empty() {
