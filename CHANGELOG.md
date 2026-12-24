@@ -463,6 +463,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - `X11.init_global_display` creates its input context.
 - The `music` example shows lyrics sooner for a positive `[offset:]`, as LRC files mean.
 - `set_value_from_string` reads a string that holds a quote written `\"`.
+- `scan` reads `%b` when punctuation follows the value.
 
 #### Bindings
 

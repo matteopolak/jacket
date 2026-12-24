@@ -169,6 +169,22 @@ temporary_value :: (value: $T) -> Any {
     return .{ type_info(T), pointer };
 }
 
+// `true` or `false` in either case. What follows is left for the format, but it may not go on with the word.
+scan_bool :: (text: *string) -> value: bool, ok: bool {
+    rest := trim_left(text.*, DEFAULT_SPACES);
+
+    for word: string.["true", "false"] {
+        if rest.count < word.count || !equal_nocase(slice(rest, 0, word.count), word) continue;
+        if rest.count > word.count && (is_alnum(rest[word.count]) || rest[word.count] == #char "_") break;
+
+        text.* = slice(rest, word.count, rest.count - word.count);
+
+        return word == "true", true;
+    }
+
+    return false, false;
+}
+
 scan_value :: (directive: u8, text: *string, wide_float := false) -> Any, bool {
     if directive == 100 || directive == #char "i" {
         value, ok, rest := string_to_int(text.*);
@@ -194,7 +210,7 @@ scan_value :: (directive: u8, text: *string, wide_float := false) -> Any, bool {
     }
 
     if directive == #char "b" {
-        value, ok := parse_bool(text);
+        value, ok := scan_bool(text);
         if !ok return .{}, false;
         return temporary_value(value), true;
     }
