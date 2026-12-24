@@ -982,6 +982,13 @@ binding_struct_body :: (builder: *String_Builder, record: *Struct, existing: *[.
             member_alignment = alignment;
         }
 
+        // A packed record can also be more aligned than its members and still hold one where its type does not fall.
+        if field.kind == .DECLARATION && alignment > 0 && field.bit_offset_in_parent > 0 && binding_carries_alignment(record, field) {
+            offset := field.bit_offset_in_parent / 8;
+
+            if field.field_alignment > 0 && offset % field.field_alignment != 0 member_alignment = min(offset & -offset, alignment);
+        }
+
         // A non-virtual member function has no part in the record's layout, so one that cannot be written
         // is left out. A virtual one holds a table slot, so the record cannot be written without it.
         if field.kind == .FUNCTION && (cast(*Function) field).flags & .VIRTUAL == 0 {
