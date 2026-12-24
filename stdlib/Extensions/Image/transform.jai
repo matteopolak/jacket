@@ -15,7 +15,7 @@
 // ```
 resize :: (image: Image, width: s32, height: s32, filter := Resize_Filter.BILINEAR) -> Image {
     if !image_is_valid(image) || width <= 0 || height <= 0 return .{};
-    if cast(s64) width * height * bytes_per_pixel(image.format) > 0x7fffffff * 8 return .{};
+    if cast(s64) width * height > 0x7fffffff * 8 / bytes_per_pixel(image.format) return .{};
 
     if filter == .NEAREST return resize_nearest(image, width, height);
 

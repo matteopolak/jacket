@@ -174,6 +174,10 @@ main :: () {
     // Invalid requests.
     check(resize(image, 0, 4).pixels.count == 0, "resize to zero width");
     check(resize(image, 4, -1).pixels.count == 0, "resize to negative height");
+    largest: s32 = 0x7fff_ffff;
+
+    check(make_image(largest, largest, .RGBA8).pixels.count == 0, "image with more bytes than an s64 counts");
+    check(resize(image, largest, largest, .NEAREST).pixels.count == 0, "resize to more bytes than an s64 counts");
     check(resize(Image.{}, 4, 4).pixels.count == 0, "resize of an empty image");
     check(rotate_90(Image.{}).pixels.count == 0, "rotate of an empty image");
     empty := Image.{};
