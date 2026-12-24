@@ -151,6 +151,8 @@ main :: () {
 
 A parameter that can't be read is answered with 400, 413, 415 or 422. The decoded structs follow [Json](json.md)'s notes and rules, and they live in temporary storage, which resets after each response. That's why the field is called `temporary` and isn't `using`ed: `store.users[0] = body.temporary` ought to look wrong in review. A handler that keeps a string or an array must copy it, as `create_user` does. `Path`, `Rest` and `Header` keep theirs in `value`, which lasts until the response is written.
 
+`Path` and `Rest` values are percent-decoded and nothing removes `..` from them; `%2F` puts a `/` in a `Path` value too. Don't join one to a folder yourself: [`folder_response` and `folder_path`](#static-files) refuse names that leave the folder.
+
 What a handler returns becomes the response:
 
 | Returns | Response |

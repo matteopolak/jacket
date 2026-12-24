@@ -42,7 +42,7 @@ A call that can fail returns an `Fs_Failure` as its last result, holding the kin
 
 ## Reading and writing in pieces
 
-`open` gives a `Stream`, which has the usual `read`, `write`, `seek` and `size`, plus two that save bookkeeping: `read_at` reads from an offset and leaves the position where it was, and `read_line` returns one line at a time until the file ends.
+`open` gives a `Stream`, which has the usual `read`, `write`, `seek` (from `.START`, `.CURRENT` or `.END`, a `Seek_From`) and `size`, plus two that save bookkeeping: `read_at` reads from an offset and leaves the position where it was, and `read_line` returns one line at a time until the file ends.
 
 ```jai
 #import "Basic";
@@ -212,11 +212,11 @@ build/out/../report.tar.zip
 true false
 ```
 
-There are also `parent`, `components`, `relative_to` and `is_absolute`. To find a user's folders use `home_directory`, `config_directory` and `cache_directory`, which follow the conventions of each system (`XDG_CONFIG_HOME` or `.config`, `Library/Application Support`, `APPDATA`, and likewise for caches) and create nothing. `executable_path` names the running program's file, and `temp_root` the folder for temporary files.
+There are also `parent`, `components`, `relative_to` and `is_absolute`. To find a user's folders use `home_directory`, `config_directory` and `cache_directory`, which follow the conventions of each system (`XDG_CONFIG_HOME` or `.config`, `Library/Application Support`, `APPDATA`, and likewise for caches) and create nothing. `executable_path` names the running program's file, in temporary storage like the path results above, and `temp_root` the folder for temporary files.
 
 ## Temporary files, locks and mappings
 
-`make_temp_file` and `make_temp_dir` create something with a new name each time, private to your user where the system has owners, and nothing removes it until you call `remove_temp_file` or `remove_temp_dir`.
+`make_temp_file` and `make_temp_dir` create something with a new name each time, private to your user where the system has owners, and nothing removes it until you call `remove_temp_file` or `remove_temp_dir`. `make_temp_dir` returns a `Temp_Dir`, whose `path` field names the folder, and `remove_temp_dir` takes a pointer to it.
 
 A lock belongs to an open stream and covers the whole file. `lock` waits for it and `try_lock` answers straight away, and either ends with `unlock` or `close`:
 
