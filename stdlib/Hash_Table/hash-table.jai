@@ -568,8 +568,12 @@ Hash :: #import "Hash";
 
 // Advance at the next condition evaluation: continue advances, break does not.
 walk_probe_hash :: inline (table: $T, index: *u32, first: *bool) -> u32 {
+    // A table that has never grown has no slot to look at.
+    if table.allocated == 0 return NEVER_OCCUPIED_HASH;
+
     if first.* first.* = false;
     else index.* = cast,trunc(u32) ((cast(u64) index.* + 1) & cast(u64) (table.allocated - 1));
+
     return table.entries[index.*].hash;
 }
 

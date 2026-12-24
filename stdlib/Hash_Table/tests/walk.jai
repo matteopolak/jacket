@@ -63,6 +63,32 @@ walk_table_can_break_out_and_run_again :: () {
     expect_equal(repeats, 2);
 } @test
 
+walk_table_visits_nothing_in_a_table_with_no_slots :: () {
+    table: H.Table(s64, s64);
+    key: s64 = 6;
+    visits: s64;
+
+    // Each walk declares `hash` and `index`, so it needs a scope of its own.
+    {
+        H.Walk_Table(#code {
+            visits += 1;
+        });
+    }
+
+    expect_equal(visits, 0);
+
+    H.table_add(*table, 6, 60);
+    H.table_reset(*table);
+
+    {
+        H.Walk_Table(#code {
+            visits += 1;
+        });
+    }
+
+    expect_equal(visits, 0);
+} @test
+
 #scope_file
 
 H :: #import "Hash_Table";
