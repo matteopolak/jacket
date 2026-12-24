@@ -655,7 +655,9 @@ slider :: (_r: Rect, value: *$T, min_value: T, max_value: T, spinbox_step: T, th
 
     entered := false;
 
-    if theme.text_editable && (ui_get_button_state(.MOUSE_BUTTON_RIGHT) & .START) != 0 && is_inside(mouse_position.x, mouse_position.y, r) state.inputting_text = true;
+    start_typing := theme.text_editable && (ui_get_button_state(.MOUSE_BUTTON_RIGHT) & .START) != 0 && is_inside(mouse_position.x, mouse_position.y, r);
+
+    if start_typing state.inputting_text = true;
 
     if state.inputting_text {
         edit_text: string;
@@ -663,7 +665,10 @@ slider :: (_r: Rect, value: *$T, min_value: T, max_value: T, spinbox_step: T, th
         #if T == float32 || T == float64 edit_text = theme.format_text_float("", "", cast(float64) value.*, theme, state, .EDITING);
         else edit_text = theme.format_text_int("", "", cast(s64) value.*, theme, state, .EDITING);
         defer free(edit_text);
-        action, result := text_input(r, edit_text, *theme.text_input_theme, child_id(loc, identifier, 4), loc, input_action = .ACTIVATE);
+        input_action: Text_Input_Action;
+        if start_typing input_action = .ACTIVATE;
+
+        action, result, input := text_input(r, edit_text, *theme.text_input_theme, child_id(loc, identifier, 4), loc, input_action = input_action);
         if (action & .ENTERED) != 0 {
             #if T == float32 || T == float64 {
                 ok, parsed := theme.parse_text_float(result, theme, state);
@@ -682,7 +687,8 @@ slider :: (_r: Rect, value: *$T, min_value: T, max_value: T, spinbox_step: T, th
             state.inputting_text = false;
         }
 
-        if (action & .ESCAPED) != 0 state.inputting_text = false;
+        // Escape, or the typing moved to another widget.
+        if !input.active state.inputting_text = false;
     }
 
     state.changed_this_frame = old != value.*;

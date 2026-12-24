@@ -663,10 +663,9 @@ text_input :: (_r: Rect, inert_text: string, theme: *Text_Input_Theme, identifie
         remember_inert_text(state, inert_text);
     }
 
-    if (input_action & .ACTIVATE) != 0 || (get_status_flags(_r, *state.widget) & .PRESSED) != 0 {
-        if !state.active activate(state);
-        click_consumed = true;
-    }
+    pressed := (get_status_flags(_r, *state.widget) & .PRESSED) != 0;
+    if pressed click_consumed = true;
+    if (pressed || (input_action & .ACTIVATE) != 0) && !state.active activate(state);
 
     if (input_action & .DEACTIVATE) != 0 {
         state.active = false;
