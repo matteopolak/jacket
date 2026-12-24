@@ -35,7 +35,7 @@ require_aes :: () {
 
         if !aes_found assert(false, "meow_hash needs a processor with AES-NI");
     } else {
-        #assert false "meow_hash needs an x64 CPU: its hash is held in x86 registers and computed with AES instructions.";
+        #assert CPU == .X64 "meow_hash needs an x64 CPU: its hash is held in x86 registers and computed with AES instructions.";
     }
 }
 
