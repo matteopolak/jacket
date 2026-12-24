@@ -238,6 +238,11 @@ gltf_load :: (bytes: string, resolver := Gltf_Resolver.{}, options := Gltf_Optio
         data: string;
         ok := true;
 
+        if !b.uri.count && meshopt_fallback(b) {
+            gltf_free(*result);
+            return .{}, failure(.RESOLVE, "the buffer holds no data to fall back on, and EXT_meshopt_compression is not decoded", path);
+        }
+
         if !b.uri.count {
             if i != 0 || !bin.data || bin.count < b.byte_length || bin.count - b.byte_length > 3 {
                 gltf_free(*result);
@@ -339,6 +344,21 @@ gltf_error_free :: (error: *Gltf_Error) {
 #load "local.jai";
 
 #scope_module
+// A buffer marked as the stand-in that a loader without EXT_meshopt_compression may only skip.
+meshopt_fallback :: (buffer: Gltf_Buffer) -> bool {
+    extensions := buffer.extensions;
+    compression := get(*extensions, "EXT_meshopt_compression");
+
+    if !compression return false;
+
+    marker := get(compression, "fallback");
+    if !marker return false;
+
+    value, ok := as_bool(marker);
+
+    return ok && value;
+}
+
 failure :: (kind: Gltf_Error_Kind, message: string, path: string, offset: s64 = 0) -> Gltf_Error {
     return .{ kind, copy_string(message), offset, copy_string(path) };
 }

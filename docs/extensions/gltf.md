@@ -1,6 +1,6 @@
 # Gltf
 
-`Extensions/Gltf` loads and writes glTF 2.0 in JSON and GLB containers, with typed core structures and bounded access to buffers, and treats the file as hostile: sizes are limited, everything is validated before an accessor is read, and errors are returned with their place rather than exiting. Core validation rejects the pinned Khronos invalid fixtures. There's no renderer and no Draco or meshopt decompression.
+`Extensions/Gltf` loads and writes glTF 2.0 in JSON and GLB containers, with typed core structures and bounded access to buffers, and treats the file as hostile: sizes are limited, everything is validated before an accessor is read, and errors are returned with their place rather than exiting. Core validation rejects the pinned Khronos invalid fixtures. There's no renderer and no Draco or meshopt decompression. A file whose meshopt fallback buffer has no data fails with a `RESOLVE` error that names the extension.
 
 ```jai
 #import "Basic";
