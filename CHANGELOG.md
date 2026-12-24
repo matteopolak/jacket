@@ -196,6 +196,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - The language server no longer stops answering after an edit that leaves a file's text unchanged.
 - The editor's inline, extract, rename and `#run` replacement actions no longer change what the code does.
 - A `\d` string escape above 255 is an error instead of wrapping to another byte.
+- `x.(T, name)` rejects a misspelled cast modifier instead of truncating.
 - `return 1, b = 2;` works when the first result has no name.
 - A `return` that writes one result twice is an error.
 - A named `return` that leaves out an unnamed result is a compile error, not a run-time trap.

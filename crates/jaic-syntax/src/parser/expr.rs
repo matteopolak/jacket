@@ -304,24 +304,35 @@ impl Parser<'_> {
 
         while self.at(P::Comma) && self.kw_at(1).is_some_and(is_cast_flag) {
             self.bump();
-
-            let repeated = match self.kw() {
-                Some("no_check") => std::mem::replace(&mut flags.no_check, true),
-                Some("force") => std::mem::replace(&mut flags.force, true),
-                _ => std::mem::replace(&mut flags.truncate, true),
-            };
-
-            if repeated {
-                return Err(self.error(
-                    Code::ParseExpectedToken,
-                    "this cast modifier is already set",
-                ));
-            }
-
-            self.bump();
+            self.set_cast_flag(&mut flags)?;
         }
 
         Ok(flags)
+    }
+
+    /// Reads one cast modifier into `flags`.
+    fn set_cast_flag(&mut self, flags: &mut CastFlags) -> PResult<()> {
+        let slot = match self.kw() {
+            Some("no_check") => &mut flags.no_check,
+            Some("force") => &mut flags.force,
+            Some("trunc" | "truncate") => &mut flags.truncate,
+            _ => {
+                return Err(self.expected(
+                    "a cast modifier (`no_check`, `trunc` or `force`)",
+                    "after the type",
+                ));
+            }
+        };
+
+        if std::mem::replace(slot, true) {
+            return Err(self.error(
+                Code::ParseExpectedToken,
+                "this cast modifier is already set",
+            ));
+        }
+
+        self.bump();
+        Ok(())
     }
 
     /// `inline f(x)` / `no_inline f(x)` call hints, and `inline (a: int) {..}` procedure flags.
@@ -409,11 +420,7 @@ impl Parser<'_> {
                     let mut flags = CastFlags::default();
 
                     while self.eat(P::Comma) {
-                        match self.ident("as a cast flag")?.name.as_str() {
-                            "no_check" => flags.no_check = true,
-                            "force" => flags.force = true,
-                            _ => flags.truncate = true,
-                        }
+                        self.set_cast_flag(&mut flags)?;
                     }
 
                     let end = self.expect(P::RParen, "after the type in `.(T)`")?;
