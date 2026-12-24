@@ -8,6 +8,7 @@ use super::{EntityId, ModuleId, ProcId, ScopeId, Span};
 use crate::fxhash::HashMap;
 use crate::intern::Sym;
 use crate::source::ImportSuggestion;
+use crate::target::TargetOs;
 
 /// The `declaration_generation` an answer holds for, and the answer.
 pub(in crate::sema) type ScopeHit = (u64, crate::few::Few<EntityId>);
@@ -97,6 +98,9 @@ pub struct NameCaches {
     /// Modules without any exported `using` member (here or re-exported), and the
     /// `declaration_generation` that holds for.
     pub(in crate::sema) using_member_free: HashMap<ModuleId, u64>,
+    /// For a name no module declares for the target: the module that declares it for others,
+    /// and those systems.
+    pub(in crate::sema) declared_elsewhere: RefCell<HashMap<String, (String, Vec<TargetOs>)>>,
     /// The imports found for a name or an operator that nothing declares, by what was asked
     /// for. A program that misses the same one many times would read the whole standard
     /// library each time.
