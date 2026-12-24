@@ -39,6 +39,9 @@ not (
 #   host_runs::a_plain_run_in_a_cross_build_...: the program's `#run` calls `malloc`.
 #   modules::import_arguments_may_depend_on_a_run_that_allocates: the `#run` allocates with `malloc`.
 #   unit_bodies::a_program_using_linear_and_simd_...: building Linear and SIMD calls `malloc` at compile time.
+#   unit_runs::a_run_that_reads_the_default_allocators_..., a_run_that_uses_an_allocation_...,
+#     a_run_whose_temporary_storage_does_not_fit_... and each_run_starts_with_empty_temporary_...:
+#     what they test is memory that a `#run` gets from `malloc`.
 #   unit_gaps and unit_roundtrip: they count the library's units that compile, a list for 64-bit hosts;
 #     a 32-bit host loses those whose library has no 32-bit build (mbedTLS).
 [profile.i686-host]
@@ -64,6 +67,10 @@ not (
   | test(=host_runs::a_plain_run_in_a_cross_build_ignores_libraries_only_the_target_has)
   | test(=modules::import_arguments_may_depend_on_a_run_that_allocates)
   | test(=unit_bodies::a_program_using_linear_and_simd_lists_the_same_code_from_kept_bodies)
+  | test(=unit_runs::a_run_that_reads_the_default_allocators_variables_is_run_each_time)
+  | test(=unit_runs::a_run_that_uses_an_allocation_an_earlier_one_left_is_run_each_time)
+  | test(=unit_runs::a_run_whose_temporary_storage_does_not_fit_gives_the_same_from_the_cache)
+  | test(=unit_runs::each_run_starts_with_empty_temporary_storage_and_leaves_what_it_wrote)
   | test(=unit_gaps::the_units_of_the_library_that_cannot_be_stored_are_the_ones_listed)
   | test(=unit_roundtrip::an_imported_standard_library_unit_exports_the_records_it_was_made_from)
 )
