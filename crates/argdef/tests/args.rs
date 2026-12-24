@@ -637,3 +637,32 @@ mod aliased_prelude {
 fn a_struct_derives_beside_aliases_of_prelude_names() {
     assert!(aliased_prelude::Aliased::parse(&["-out".to_string(), "x".to_string()]).is_ok());
 }
+
+#[test]
+fn an_optional_value_is_shown_and_completed_as_optional() {
+    #[derive(Args, Default)]
+    #[args(name = "listed", usage = "listed [options]")]
+    struct Listed {
+        /// listen
+        #[arg(name = "-debug", value = "mode", bare)]
+        debug: Option<String>,
+    }
+
+    let spec = Listed::spec();
+    let help = spec.help().render(false);
+
+    assert!(help.contains("  -debug[=<mode>]"), "{help}");
+    assert!(!spec.completions(Shell::Bash).contains("        -debug)"));
+
+    let zsh = spec.completions(Shell::Zsh);
+
+    assert!(zsh.contains("'-debug[listen]' \\\n"), "{zsh}");
+    assert!(zsh.contains("'-debug=-[listen]:mode: '"), "{zsh}");
+
+    let fish = spec.completions(Shell::Fish);
+
+    assert!(
+        fish.contains("complete -c listed -o debug -d 'listen'"),
+        "{fish}"
+    );
+}

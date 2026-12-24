@@ -100,10 +100,10 @@ impl Opt {
 
         let names = self.names.join(", ");
 
-        if self.kind == Kind::Value {
-            format!("{names} <{}>", self.value)
-        } else {
-            names
+        match self.kind {
+            Kind::Value if self.bare => format!("{names}[=<{}>]", self.value),
+            Kind::Value => format!("{names} <{}>", self.value),
+            _ => names,
         }
     }
 }
