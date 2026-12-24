@@ -85,8 +85,9 @@ pub struct Namespaces {
     /// Declarations the driver resolves even when unreferenced: `#program_export`
     /// procedures and `link_always` libraries.
     pub export_entities: Vec<EntityId>,
-    /// Scopes a body's failed attempt made that nothing refers to any more: the next attempt
-    /// makes its own. What they declare is not checked as unreferenced.
+    /// The scopes of a body whose attempt failed, that nothing refers to any more: the next attempt
+    /// makes its own. What they declare is not checked as unreferenced. Those of files, structs of
+    /// files and finished bodies that the attempt was the first to use are not among them.
     pub abandoned_scopes: HashSet<ScopeId>,
     /// Scopes with top-level items put back to waiting because they failed while
     /// procedure bodies were mid-lowering (retried by `expand_all`).

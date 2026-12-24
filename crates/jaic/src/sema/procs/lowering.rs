@@ -14,6 +14,16 @@ use crate::sema::{
 use crate::sema::{INTERRUPT_NOTE, SECTION_NOTE};
 use crate::types::TypeKind;
 
+/// Which body a scope made since some moment is part of (`Compiler::body_since`).
+enum BodySince {
+    /// None: a file's, or a struct's declared in a file.
+    None,
+    /// Local code whose scopes lead to no procedure: a macro expansion or a file's `#run`.
+    Unknown,
+    Finished,
+    Unfinished,
+}
+
 impl Compiler {
     /// Lower one procedure body to IR.
     pub fn lower_body(&mut self, id: ProcId) -> Result<()> {
@@ -185,7 +195,11 @@ impl Compiler {
         let (procs, scopes, types, finished) = made;
 
         for index in scopes..self.ns.scopes.len() {
-            self.ns.abandoned_scopes.insert(ScopeId(index as u32));
+            let scope = ScopeId(index as u32);
+
+            if matches!(self.body_since(scope, scopes), BodySince::Unfinished) {
+                self.ns.abandoned_scopes.insert(scope);
+            }
         }
 
         let mut dropped = HashSet::default();
@@ -228,7 +242,7 @@ impl Compiler {
 
         for (index, info) in self.pr.procs.iter().enumerate().skip(procs) {
             if info.placeholder
-                || !self.written_in_body_since(info.scope, scopes)
+                || !self.written_in_attempt(info.scope, scopes)
                 || info.export.is_some()
                 || info.generic.is_some()
                 || info.bindings.is_some()
@@ -310,9 +324,10 @@ impl Compiler {
         }
     }
 
-    /// Whether `scope`, or one around it, is a scope of a body or a macro expansion numbered `since`
-    /// or later. A file or a struct of a file first looked at since then is not.
-    fn written_in_body_since(&self, scope: ScopeId, since: usize) -> bool {
+    /// The body that `scope` is part of, among the scopes numbered `since` or later. A scope of a file,
+    /// or of a struct of a file, first looked at since then is part of none.
+    fn body_since(&self, scope: ScopeId, since: usize) -> BodySince {
+        let mut found = BodySince::None;
         let mut at = Some(scope);
 
         while let Some(id) = at
@@ -320,17 +335,37 @@ impl Compiler {
         {
             let scope = self.scope(id);
 
-            if matches!(
-                scope.kind,
-                ScopeKind::Proc | ScopeKind::Block | ScopeKind::Macro
-            ) {
-                return true;
+            // The outermost procedure decides: what is written in a lambda is part of the body
+            // around the lambda.
+            match (scope.kind, scope.proc) {
+                (ScopeKind::Proc, Some(proc)) => {
+                    found = if self.proc(proc).body_state == BodyState::Done {
+                        BodySince::Finished
+                    } else {
+                        BodySince::Unfinished
+                    };
+                }
+                (ScopeKind::Proc | ScopeKind::Block | ScopeKind::Macro, _)
+                    if matches!(found, BodySince::None) =>
+                {
+                    found = BodySince::Unknown;
+                }
+                _ => {}
             }
 
             at = scope.parent;
         }
 
-        false
+        found
+    }
+
+    /// Whether `scope` is part of a body numbered `since` or later that did not finish, or of code
+    /// that names no body (a macro expansion).
+    fn written_in_attempt(&self, scope: ScopeId, since: usize) -> bool {
+        matches!(
+            self.body_since(scope, since),
+            BodySince::Unfinished | BodySince::Unknown
+        )
     }
 
     /// Whether `ty` is, or points to or holds, a struct, enum or distinct type that an attempt wrote:
@@ -361,7 +396,7 @@ impl Compiler {
             _ => return false,
         };
 
-        written_in.is_some_and(|scope| self.written_in_body_since(scope, scopes))
+        written_in.is_some_and(|scope| self.written_in_attempt(scope, scopes))
     }
 
     fn lower_body_inner(&mut self, id: ProcId, slot: &BodySlot) -> Result<()> {
