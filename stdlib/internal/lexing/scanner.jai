@@ -435,6 +435,7 @@ scan_number :: (lexer: *J.Lexer) -> *J.Token #no_aoc {
     fraction_start: s64 = -1;
     fraction_last_nonzero: s64 = -1;
     fraction_count: s64 = 0;
+    leading_zeros: s64 = 0;
 
     while opens_number(look(lexer, 0)) || look(lexer, 0) == #char "_" eat_character(lexer);
 
@@ -447,6 +448,7 @@ scan_number :: (lexer: *J.Lexer) -> *J.Token #no_aoc {
             if look(lexer, 0) != #char "_" {
                 fraction_count += 1;
                 if look(lexer, 0) != #char "0" fraction_last_nonzero = fraction_count;
+                else if fraction_last_nonzero < 0 leading_zeros += 1;
             }
 
             eat_character(lexer);
@@ -489,10 +491,21 @@ scan_number :: (lexer: *J.Lexer) -> *J.Token #no_aoc {
 
         result.float64_value = value;
         result.value_flags |= .FLOAT;
-        precise := fraction_last_nonzero > 8;
+        // Below one, the zeros before the first other digit don't count.
+        digits := fraction_last_nonzero;
+        below_one := true;
+
+        for c: spelling {
+            if c == #char "." || c == #char "e" || c == #char "E" break;
+            if c != #char "0" below_one = false;
+        }
+
+        if below_one digits -= leading_zeros;
+
+        precise := digits > 8;
         if precise result.value_flags |= .REQUIRES_FLOAT64_DUE_TO_SIGNIFICANT_DIGITS;
         if precise || exponent_overflows_float32(value) result.value_flags |= .REQUIRES_FLOAT64;
-        else if fraction_last_nonzero >= 8 result.value_flags |= .DEFAULTS_TO_FLOAT64;
+        else if digits >= 8 result.value_flags |= .DEFAULTS_TO_FLOAT64;
     } else {
         value: u64;
         overflow := false;

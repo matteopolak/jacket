@@ -101,6 +101,13 @@ main :: () {
 
     assert(!lexer.reported_error);
 
+    // Below one, the zeros before the first other digit don't count towards what a `float32` can hold.
+    for string.["0.000000001", "0.000_000_0012", "0.123456789", "0.000000000123456789", "1.000000001"] {
+        L.set_input_from_string(*lexer, it);
+        flags := L.peek_next_token(*lexer).value_flags;
+        assert(((flags & .REQUIRES_FLOAT64) != 0) == (it_index >= 2));
+    }
+
     print("ok\n");
 }
 
