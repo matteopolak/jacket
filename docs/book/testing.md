@@ -142,7 +142,7 @@ Some things are easier to test from outside, by running a program and comparing 
 //|   ^^ no result with that number
 ```
 
-The program above it evaluates three lines and prints the results. You don't have to type the block: `jacket test --accept` writes what the program printed, and it's your job to read it before committing.
+The program above it evaluates three lines and prints the results. You type only the `//= stdout` line that ends a new file: `jacket test --accept` writes what the program printed below it, and it's your job to read it before committing. Without that line the file is a unit test file.
 
 ### Code that must not compile
 
