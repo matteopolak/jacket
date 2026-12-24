@@ -268,7 +268,8 @@ mod tests {
                 &code,
                 regs,
                 &Fault {
-                    address,
+                    // The processor names the machine's address, not the program's.
+                    address: interp.host_addr(address),
                     write: Some(write),
                     registers,
                 },
