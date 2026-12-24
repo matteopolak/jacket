@@ -84,7 +84,7 @@ error: no profile `fsat`
 help: did you mean `fast`?
 ```
 
-Flags after `--` go to the compiler and win over the profile, which is handy for a one-off such as `jacket build --release -- -O3`. The [reference](../tools/build-profiles.md#keys) lists every key.
+The compiler's own flags work too and win over the profile, which is handy for a one-off such as `jacket build --release -O3`. The [reference](../tools/build-profiles.md#keys) lists every key.
 
 ## The output folder
 

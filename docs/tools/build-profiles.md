@@ -99,7 +99,7 @@ Every jacket build does this, `debug` included, and a `-build_settings` of your 
 
 ### Flags on top
 
-Your flags win one setting at a time and the profile keeps its name, so `jacket build --release -- -O3` is `release` at opt-level 3, and `build_settings()` reports it that way.
+Your flags win one setting at a time and the profile keeps its name, so `jacket build --release -O3` is `release` at opt-level 3, and `build_settings()` reports it that way.
 
 | the command line has | it replaces |
 |---|---|

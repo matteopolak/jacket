@@ -83,6 +83,8 @@ entry = ["build.jai"]
 
 That entry is `build.jai` and not `main.jai`. The build file is written in Jai as well, but it runs while the compiler is running, and it decides how `main.jai` gets built, including what the executable is called and which options it's compiled with. You can ignore the generated one for a long while, until the day you want your build to do something that a settings file couldn't express, which is what [Build programs](build-programs.md) is about.
 
+Outside a git repository, `jacket new` also starts one and lists `.git` with what it created ([Projects](projects.md) has the details).
+
 From inside the folder, `jacket run` builds the project and then starts it:
 
 ```console cwd=../examples/getting-started/hello

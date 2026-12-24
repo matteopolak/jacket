@@ -31,6 +31,8 @@ seed = "k3v9q2xh"
 library = { git = "someone/library", version = "^1.2.1" }
 ```
 
+This project's `jacket.toml` already shortens the wait, described below, to three days.
+
 `someone/library` is short for a repository on GitHub, and other hosts work when you write out the address, as in `codeberg.org/user/repo` or a full git URL. After that the module is imported like any other, under the name in the listing:
 
 ```jai fragment
