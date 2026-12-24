@@ -375,14 +375,14 @@ jobs:
         run: |
           cargo build --locked -p jaic-cli
           python3 tools/dev/dev.py ensure-jaifmt
-          python3 tools/developer_checks/build_developer_bindings.py && python3 tools/developer_checks/build_generator_platform.py
+          python3 tools/developer_checks/build_developer_bindings.py --in-place && python3 tools/developer_checks/build_generator_platform.py
           python3 tools/bindings/generator/generate.py --check --jaic target/debug/jaic --formatter target/jaifmt
       - name: Regenerate the bindings
         if: ${{ inputs.bindings_patch }}
         run: |
           cargo build --locked -p jaic-cli
           python3 tools/dev/dev.py ensure-jaifmt
-          python3 tools/developer_checks/build_developer_bindings.py && python3 tools/developer_checks/build_generator_platform.py
+          python3 tools/developer_checks/build_developer_bindings.py --in-place && python3 tools/developer_checks/build_generator_platform.py
           python3 tools/bindings/generator/generate.py --jaic target/debug/jaic --formatter target/jaifmt
           git add -A
           git status --short | head -50
@@ -2473,7 +2473,7 @@ jobs:
         run: |
           bash tools/ci/install_ci_mesa_windows.sh ${{ matrix.cpu }} "$MESA_DIR"
       - name: Prepare Bindings_Generator runtime
-        # libclang and its import library beside the third-party libraries, for the generator's tests.
+        # The generator's helper library beside the third-party libraries; it loads libclang from LLVM_PREFIX.
         run: python tools/ci/package_bindings_helpers.py --platform windows-${{ matrix.cpu }} --llvm-prefix "$LLVM_PREFIX" --out target/native-libs/windows-${{ matrix.cpu }}
       # The leg starts together with the build job and is set up by the time the compiler is ready; the artifact's
       # paths start at the programs' common folder, `release/`.
