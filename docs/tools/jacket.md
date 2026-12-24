@@ -86,7 +86,7 @@ A build program can write several programs. `jacket run` then runs none of them 
 
 `jacket bench` prints a row per benchmark with time and spread, throughput and the change from the baseline (`▼ 3.1%` in green, `▲` in red, `≈` in grey).
 
-The glyphs are `❯ ✓ × ○ · ▼ ▲ ≈` in a UTF-8 terminal or Windows Terminal and `> + x o . v ^ ~` elsewhere, and `JAIC_DIAGNOSTICS=ascii|unicode` overrides the choice. `NO_COLOR` or a pipe turns colour off, and a pipe gets no live line. If the `jaic` that jacket starts isn't its own version, a `toolchain` row under the header says so.
+The glyphs are `❯ ✓ × ○ · ▼ ▲ ≈` in a UTF-8 terminal or Windows Terminal and `> + x o . v ^ ~` elsewhere, and `JAIC_DIAGNOSTICS=ascii|unicode` overrides the choice. `NO_COLOR` or a pipe turns colour off. Through a pipe, `jacket test` and `jacket bench` keep their rows and drop the live line, and the build's header, rows and `running` line are not printed; [`JAIC_PROGRESS=plain`](cli.md#output) prints them. If the `jaic` that jacket starts isn't its own version, a `toolchain` row under the header says so.
 
 ## Upgrading
 
