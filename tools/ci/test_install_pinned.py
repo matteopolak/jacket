@@ -254,6 +254,24 @@ class Extract(unittest.TestCase):
             self.assertEqual((Path(tmp) / "bin/alias").read_bytes(), b"x")
             self.assertEqual(os.readlink(Path(tmp) / "lib/libx.so"), "libx.so.1")
 
+    def test_a_folder_is_made_with_the_access_of_the_folder_it_is_in(self):
+        # Windows makes a folder of mode 0o700 private: no access granted on its parent reaches it.
+        buffer = io.BytesIO()
+        with tarfile.open(fileobj=buffer, mode="w:xz") as tar:
+            info = tarfile.TarInfo("LLVM-9/bin")
+            info.type = tarfile.DIRTYPE
+            info.mode = 0o755
+            tar.addfile(info)
+        buffer.seek(0)
+        with (
+            tempfile.TemporaryDirectory() as tmp,
+            tarfile.open(fileobj=buffer, mode="r:xz") as tar,
+            mock.patch.object(tarfile.os, "mkdir", wraps=os.mkdir) as mkdir,
+        ):
+            install_pinned.extract(tar, Path(tmp), strip=1)
+            self.assertTrue((Path(tmp) / "bin").is_dir())
+        self.assertEqual([call.args[1:] for call in mkdir.call_args_list], [()])
+
 
 @unittest.skipIf(sys.platform == "win32", "the stand-in llvm-config is a shell script")
 class LlvmRelease(unittest.TestCase):
