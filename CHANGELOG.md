@@ -203,6 +203,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - A `#through` that is not a case's last statement is an error instead of doing nothing.
 - A second `case;` in a switch is an error instead of replacing the first.
 - `return` under a deferred `push_context` is an error, as under `defer` itself.
+- A float module parameter given an integer stays a float; a procedure or type is rejected.
 - `return 1, b = 2;` works when the first result has no name.
 - A `return` that writes one result twice is an error.
 - A named `return` that leaves out an unnamed result is a compile error, not a run-time trap.

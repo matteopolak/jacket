@@ -214,6 +214,8 @@ mod meta_op_names;
 mod metaprogram_reports;
 #[path = "mixed_comparisons.rs"]
 mod mixed_comparisons;
+#[path = "module_parameter_defaults.rs"]
+mod module_parameter_defaults;
 #[path = "module_private_names.rs"]
 mod module_private_names;
 #[path = "module_this.rs"]
