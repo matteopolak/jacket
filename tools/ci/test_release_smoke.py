@@ -1,4 +1,7 @@
+import json
+import zipfile
 import tempfile
+from unittest import mock
 import unittest
 from pathlib import Path
 
@@ -65,7 +68,7 @@ class ArchiveLicences(unittest.TestCase):
             root = Path(work)
             self.assertEqual(
                 smoke.missing_licences(root),
-                ["licenses/llvm/LICENSE.TXT", "licenses/zstd/LICENSE", "playground/THIRD_PARTY_RUST.txt"],
+                ["licenses/llvm/LICENSE.TXT", "licenses/llvm/COPYRIGHT.regex", "licenses/zstd/LICENSE", "playground/THIRD_PARTY_RUST.txt"],
             )
             for name in smoke.missing_licences(root):
                 (root / name).parent.mkdir(parents=True, exist_ok=True)
@@ -119,6 +122,31 @@ class Metal(unittest.TestCase):
             (root / "bindings/ios-arm64/Extensions/Bindings/Metal/LICENSE.txt").unlink()
             self.assertEqual(smoke.missing_metal(root),
                              ["bindings/ios-arm64/Extensions/Bindings/Metal/LICENSE.txt"])
+
+
+class VsixPins(unittest.TestCase):
+    ARCHIVES = {"jacket-linux-x64.tar.gz": "a" * 64, "jacket-windows-x64.zip": "b" * 64}
+
+    def check(self, pinned: dict) -> None:
+        with tempfile.TemporaryDirectory() as work:
+            dest = Path(work)
+            sums = "".join(f"{digest}  {name}\n" for name, digest in self.ARCHIVES.items())
+            (dest / "SHA256SUMS").write_text(sums, encoding="utf-8")
+            path = dest / "jacket-vscode-1.0.0.vsix"
+            with zipfile.ZipFile(path, "w") as z:
+                z.writestr("extension/package.json", json.dumps({"version": "1.0.0"}))
+                z.writestr("extension/dist/extension.cjs", "")
+                z.writestr("extension/syntaxes/jai.tmLanguage.json", "{}")
+                z.writestr("extension/language-configuration.json", "{}")
+                z.writestr("extension/toolchain-manifest.json", json.dumps({"version": "1.0.0", "sha256": pinned}))
+            with mock.patch.object(smoke, "verified", return_value=path):
+                smoke.vsix("v1.0.0", dest)
+
+    def test_the_manifest_must_pin_the_release_s_archives(self):
+        self.check(self.ARCHIVES)
+        for wrong in ({}, {"jacket-linux-x64.tar.gz": "a" * 64}, dict(self.ARCHIVES, **{"jacket-windows-x64.zip": "c" * 64})):
+            with self.subTest(wrong=wrong), self.assertRaises(SystemExit):
+                self.check(wrong)
 
 
 if __name__ == "__main__":

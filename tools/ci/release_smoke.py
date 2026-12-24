@@ -717,24 +717,18 @@ def vsix(tag: str, dest: Path) -> Path:
     editor_version = re.fullmatch(r"jacket-vscode-(.+)\.vsix", path.name).group(1)
     with zipfile.ZipFile(path) as z:
         package = json.loads(z.read("extension/package.json"))
-        bundle = z.read("extension/dist/extension.cjs").decode(errors="replace")
+        manifest = json.loads(z.read("extension/toolchain-manifest.json"))
         names = z.namelist()
     if package["version"] != editor_version:
         raise SystemExit(f"{path.name}: package.json says {package['version']}")
     for needed in (
         "extension/syntaxes/jai.tmLanguage.json",
         "extension/language-configuration.json",
+        "extension/dist/extension.cjs",
     ):
         if needed not in names:
             raise SystemExit(f"{path.name} has no {needed}")
     sums = parse_sums((dest / "SHA256SUMS").read_text(encoding="utf-8"))
-    pinned = [
-        name
-        for name, digest in sums.items()
-        if name.startswith("jacket-")
-        and not name.endswith(".vsix")
-        and digest in bundle
-    ]
     archives = [
         name
         for name in sums
@@ -742,12 +736,11 @@ def vsix(tag: str, dest: Path) -> Path:
             r"jacket-(macos|linux|windows)-(x64|arm64)\.(tar\.gz|zip)", name
         )
     ]
-    if pinned and sorted(pinned) != sorted(archives):
-        raise SystemExit(
-            f"{path.name} pins {sorted(pinned)} but the release has {sorted(archives)}"
-        )
+    expected = {name: sums[name] for name in archives}
+    if manifest["sha256"] != expected:
+        raise SystemExit(f"{path.name} pins {manifest['sha256']} but the release has {expected}")
     print(
-        f"{path.name}: version {editor_version}, bundle ok, {len(pinned)}/{len(archives)} archive checksums pinned"
+        f"{path.name}: version {editor_version}, bundle ok, {len(archives)}/{len(archives)} archive checksums pinned"
     )
     return path
 
