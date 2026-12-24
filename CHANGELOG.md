@@ -63,7 +63,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - `webgpu_create_surface` works in the browser, where it gives the page's canvas.
 - `Extensions/Audio.write_wav` writes 16-bit samples as a WAV file.
 - `error_text` in `Extensions/Gltf` describes a `Gltf_Error` in one line.
-- gltf_load reads files that require KHR_mesh_quantization.
+- `gltf_load` reads files that require `KHR_mesh_quantization`.
 
 #### Bindings
 
@@ -156,7 +156,6 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - `Bindings_Generator` leaves out the comments of Apple SDK headers unless `keep_apple_sdk_comments` is set.
 - Byte-set and regex searches on x86-64 use SSE4.2 or AVX2 when the processor has them.
 - `Extensions/Fuzz` releases what each case allocated and did not free.
-- gltf_load names EXT_meshopt_compression when it refuses a fallback buffer without data.
 
 #### Tools and editors
 
@@ -425,7 +424,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - In the browser, `load_asset` reads files with `#`, `?` or `%` in their names.
 - `make_image` and `resize` in `Image` return an empty image for sizes whose byte count overflows.
 - ZIP archives write and read each entry's modification time.
-- parse_arguments takes a negative number such as -5 as a free argument.
+- `parse_arguments` takes a negative number such as `-5` as a free argument.
 
 #### Bindings
 
