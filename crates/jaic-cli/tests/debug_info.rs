@@ -1171,7 +1171,7 @@ fn check_gdb(backend: &str) {
                 "-ex",
                 "continue",
             ])
-            .args(["-ex", "bt", "-ex", "next"])
+            .args(["-ex", "bt", "-ex", "next", "-ex", "print counter"])
             .arg(&exe),
         LLDB_LIMIT,
     ) else {
@@ -1204,7 +1204,13 @@ fn check_gdb(backend: &str) {
         assert!(first.contains(expected), "missing {expected:?} in:\n{text}");
     }
 
-    for expected in ["main () at", "main.jai:27", "29\t    counter += 1;"] {
+    // A global is known by the name the program gives it.
+    for expected in [
+        "main () at",
+        "main.jai:27",
+        "29\t    counter += 1;",
+        "$1 = ",
+    ] {
         assert!(
             second.contains(expected),
             "missing {expected:?} in:\n{text}"

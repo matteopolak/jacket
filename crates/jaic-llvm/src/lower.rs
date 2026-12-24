@@ -314,7 +314,7 @@ impl<'ctx> Backend<'ctx, '_> {
             let gv = self.global(g.global.0 as usize);
             let local = self.program.globals[g.global.0 as usize].export.is_none();
 
-            debug.global(gv, &gv.get_name().to_string_lossy(), local, g);
+            debug.global(gv, local, g);
         }
     }
 
