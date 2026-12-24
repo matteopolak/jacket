@@ -37,8 +37,12 @@ gm_symbol_name :: (cur: CXCursor) -> string {
 
     if gm_itanium_abi() {
         // That is the constructor of a whole object. Compilers write only the one of a base for a class no program can
-        // make an object of.
-        if cur.kind != .Constructor || !clang_CXXRecord_isAbstract(clang_getCursorSemanticParent(cur)) return name;
+        // make an object of, and Clang for a constructor or destructor a header defines: with no virtual base, which
+        // the generator refuses, the two do the same.
+        constructor := cur.kind == .Constructor;
+        in_header := (constructor || cur.kind == .Destructor) && clang_Cursor_isFunctionInlined(cur) != 0;
+
+        if !in_header && (!constructor || !clang_CXXRecord_isAbstract(clang_getCursorSemanticParent(cur))) return name;
     } else {
         // For Microsoft's ABI that is the function that also destroys virtual bases. Compilers write it only for classes
         // that have some, which the generator refuses.
