@@ -413,6 +413,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - `make_image` and `resize` in `Image` return an empty image for sizes whose byte count overflows.
 - ZIP archives write and read each entry's modification time.
 - `parse_arguments` takes a negative number such as `-5` as a free argument.
+- Text at huge sizes no longer renders, at gigabytes each, glyphs the atlas cannot hold.
 
 #### Bindings
 

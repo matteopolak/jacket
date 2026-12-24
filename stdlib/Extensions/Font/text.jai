@@ -2,8 +2,8 @@
 //
 // Sizes are logical points. Glyphs are rasterized at `size * scale` pixels so text is sharp on a
 // high-density display, and measured back in points. A font file is set to at most 65535 pixels; a larger
-// size draws and measures as that one. A font without a face (`face == null`) has
-// synthetic fixed metrics: layout and tests work without any font file or native library.
+// size draws and measures as that one. A glyph too large for the atlas is measured but not drawn. A font without a
+// face (`face == null`) has synthetic fixed metrics: layout and tests work without any font file or native library.
 
 // Names a font in a `Text_System`. `.SANS` and `.MONO` are the default interface and code fonts, which
 // `load_system_fonts` fills; `.SANS_SEMIBOLD` and `.MONO_SEMIBOLD` are their heavier faces, which draw as the
@@ -142,6 +142,7 @@ Text_System :: struct {
     sdf_runs: Table(u64, *Sdf_Run); // strings already shaped for SDF glyphs, by text, fonts and direction
     shaping: *hb_buffer_t; // the buffer HarfBuzz shapes in, made on first use
     run_allocator: Allocator; // where shaped runs are made; set before the first run, or `context.allocator` is used
+    oversized_glyph_logged: bool; // a glyph the atlas cannot hold has been reported
     glyph_lookups: int; // `get_glyph` calls since the system was made, for tests and benches
     kerning_lookups: int; // `pair_kerning` calls that reached the cache
 }
@@ -1214,12 +1215,22 @@ rasterize_index :: (text: *Text_System, chosen: int, face_index: FT_UInt, pixels
 
     glyph.advance = round_to_whole(cast(float) slot.advance.x / 64.0);
 
+    atlas := *text.atlas;
+
+    // One the atlas can never hold is not rendered: FreeType would first fill a bitmap of up to 65535 pixels a
+    // side, gigabytes of it, only for `atlas_add` to refuse it.
+    if slot.metrics.width >= cast(FT_Pos) (atlas.width * 64) || slot.metrics.height >= cast(FT_Pos) (atlas.height * 64) {
+        if !text.oversized_glyph_logged log_error("Extensions/Font: a glyph at % pixels is larger than the % by % glyph atlas; it is measured but not drawn", pixels, atlas.width, atlas.height);
+        text.oversized_glyph_logged = true;
+
+        return glyph;
+    }
+
     if FT_Render_Glyph(slot, FT_Render_Mode.NORMAL) != 0 return glyph;
 
     bitmap := slot.bitmap;
     if bitmap.width == 0 || bitmap.rows == 0 return glyph;
 
-    atlas := *text.atlas;
     x, y, ok := atlas_add(atlas, bitmap);
 
     if !ok return glyph;
