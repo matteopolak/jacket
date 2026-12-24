@@ -120,6 +120,8 @@ validate_layout :: (asset: *Gltf_Asset, options: Gltf_Options) -> Gltf_Error {
     }
 
     for a, i: d.accessors {
+        if !has_data(a) continue;
+
         cursor := Gltf_Cursor.{ asset = asset, accessor = i };
         size, rows, cols := layout(a);
         column := rows * size;
@@ -433,6 +435,7 @@ validate_resources :: (asset: *Gltf_Asset, options: Gltf_Options) -> Gltf_Error 
         if s.inverse_bind_matrices.state == .SET {
             a := d.accessors[s.inverse_bind_matrices.value];
             if a.type != .MAT4 || a.component_type != .FLOAT || a.count < s.joints.count return failure(.INVALID, "invalid inverse bind matrices", p);
+            if !has_data(a) continue;
 
             cursor := Gltf_Cursor.{ asset = asset, accessor = s.inverse_bind_matrices.value };
 
@@ -461,8 +464,9 @@ validate_animations :: (asset: *Gltf_Asset, options: Gltf_Options) -> Gltf_Error
 
             cursor := Gltf_Cursor.{ asset = asset, accessor = s.input };
             previous: float32 = -1;
+            keys: s64 = ifx has_data(a) then cast(s64) a.count else 0;
 
-            for 0..cast(s64) a.count - 1 {
+            for 0..keys - 1 {
                 v, _, e := gltf_next_floats(*cursor);
                 if e.kind != .NONE return e;
                 if v[0] <= previous || v[0] < 0 return failure(.INVALID, "animation times must be nonnegative and increase", p);
@@ -557,7 +561,7 @@ validate_cameras :: (asset: *Gltf_Asset, options: Gltf_Options) -> Gltf_Error {
 }
 
 // Whether an accessor's values come from the asset. Without a buffer view or sparse replacements they are zeros
-// that stand in for what an extension supplies, such as decompressed mesh data.
+// that stand in for what an extension supplies, such as decompressed mesh data, and value rules do not apply.
 has_data :: (a: Gltf_Accessor) -> bool {
     return a.buffer_view.state == .SET || a.sparse != null;
 }
@@ -681,6 +685,8 @@ validate_indices :: (asset: *Gltf_Asset, indices: Json_Field(u32), count: s64, p
 
     if indices.state == .SET && count >= 0 {
         a := d.accessors[indices.value];
+        if !has_data(a) return .{};
+
         cursor := Gltf_Cursor.{ asset = asset, accessor = indices.value };
 
         for 0..cast(s64) a.count - 1 {
@@ -708,7 +714,7 @@ attribute_format :: (a: Gltf_Accessor, key: string) -> bool {
 attribute_data :: (asset: *Gltf_Asset, index: u32, key: string, p: string) -> Gltf_Error {
     a := asset.document.accessors[index];
 
-    if key != "NORMAL" && key != "TANGENT" && !begins_with(key, "COLOR_") return .{};
+    if !has_data(a) || (key != "NORMAL" && key != "TANGENT" && !begins_with(key, "COLOR_")) return .{};
 
     cursor := Gltf_Cursor.{ asset = asset, accessor = index };
     _, rows, cols := layout(a);
@@ -757,6 +763,7 @@ skin_attributes :: (asset: *Gltf_Asset, prim: Gltf_Primitive, joint_limit: s64, 
     defer array_free(joints);
     defer array_free(weights);
     integer_only := true;
+    all_data := true;
 
     for value, key: prim.attributes {
         joint := begins_with(key, "JOINTS_");
@@ -771,13 +778,15 @@ skin_attributes :: (asset: *Gltf_Asset, prim: Gltf_Primitive, joint_limit: s64, 
         if !paired return failure(.INVALID, "joint and weight sets must match", p);
         if !joint continue;
 
+        if !has_data(asset.document.accessors[value]) || !has_data(asset.document.accessors[other]) all_data = false;
+
         array_add(*joints, .{ asset = asset, accessor = value });
         array_add(*weights, .{ asset = asset, accessor = other });
         kind := asset.document.accessors[other].component_type;
         if kind == .FLOAT integer_only = false;
     }
 
-    if !joints.count return .{};
+    if !joints.count || !all_data return .{};
 
     seen: [..] s64;
 
