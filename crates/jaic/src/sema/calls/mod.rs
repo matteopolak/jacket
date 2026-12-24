@@ -549,10 +549,42 @@ impl Compiler {
             Some(spellings) => d.with_help(format!(
                 "write the literal's type to choose one: {spellings}"
             )),
-            None => d.with_help(
-                "make one overload more specific than the others, or rename one of them",
-            ),
+            None => match self.qualify_help(best, &name) {
+                Some(help) => d.with_help(help),
+                None => d.with_help(
+                    "make one overload more specific than the others, or rename one of them",
+                ),
+            },
         }
+    }
+
+    /// When the tied candidates come from two imported modules, neither of which the program can
+    /// edit, the way out is to name one import and call through it.
+    fn qualify_help(&self, best: &[Candidate], name: &str) -> Option<String> {
+        let mut modules = Vec::new();
+
+        for c in best {
+            let module = self.scope(self.proc(c.proc).scope).module;
+
+            if Some(module) == self.ns.main_module {
+                return None;
+            }
+
+            if !modules.contains(&module) {
+                modules.push(module);
+            }
+        }
+
+        let [first, .., last] = modules[..] else {
+            return None;
+        };
+        let first = &self.ns.modules[first.0 as usize].name;
+        let last = &self.ns.modules[last.0 as usize].name;
+        let alias = last.rsplit('/').next()?;
+
+        Some(format!(
+            "`{name}` is declared by both `{first}` and `{last}`: import one under a name, as in `{alias} :: #import \"{last}\";`, and call `{alias}.{name}`"
+        ))
     }
 
     /// For the first literal that names no type and that the candidates take as different

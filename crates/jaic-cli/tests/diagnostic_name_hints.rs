@@ -276,3 +276,21 @@ fn a_member_of_a_hidden_outer_it_says_which_it_is_meant() {
 
     assert!(!check("plain-it", source, "").contains("hides"));
 }
+
+#[test]
+fn a_call_two_modules_both_answer_is_qualified_by_naming_one_import() {
+    let out = check(
+        "ambiguous-across-modules",
+        "#import \"String\";\n#import \"Extensions/Digest\";\nmain :: () {\n    x := equal(\"a\", \"b\");\n}\n",
+        "",
+    );
+
+    assert_in_order(
+        &out,
+        &[
+            "error[call-procedure-matches-possible]",
+            "help: `equal` is declared by both `String` and `Extensions/Digest`: import one under a name, as in `Digest :: #import \"Extensions/Digest\";`, and call `Digest.equal`",
+        ],
+    );
+    assert!(!out.contains("rename one of them"), "{out}");
+}
