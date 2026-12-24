@@ -32,7 +32,7 @@ main :: () {
 
 What reads a signal is what gets redone:
 
-- `label(data, proc)` makes a text node whose text is rebuilt when a signal that `proc` read changes, and `bind(node, data, proc)` does the same for any property, such as a button's text.
+- `label(data, proc)` makes a text node whose text is rebuilt when a signal that `proc` read changes. `bind(node, data, proc)` calls `proc(data, node)` again on such a change, to set any property, as with `set_text(node, text)` for a button.
 - `show(data, when, when_true, when_false)` builds a branch while a condition holds.
 - `each(data, count, key, row)` builds a row per key, keeps a row's nodes when the list reorders and frees them when the key leaves. `virtual_list` is `each` for long lists: it scrolls by itself and builds only the rows in view.
 
