@@ -105,9 +105,9 @@ pub(crate) fn function(b: LLVMDIBuilderRef, desc: &FunctionDesc) -> Md {
     }
 }
 
-pub(crate) fn subroutine_type(b: LLVMDIBuilderRef, file: Md) -> Md {
-    let mut params: [Md; 1] = [std::ptr::null_mut()];
-    // SAFETY: `b` and `file` are live; `params` is one null entry (an unspecified return type)
+pub(crate) fn subroutine_type(b: LLVMDIBuilderRef, file: Md, result: Md) -> Md {
+    let mut params: [Md; 1] = [result];
+    // SAFETY: `b` and `file` are live; `params` is one entry, the result type or null for none,
     // that outlives the call.
     unsafe { di::LLVMDIBuilderCreateSubroutineType(b, file, params.as_mut_ptr(), 1, 0) }
 }
