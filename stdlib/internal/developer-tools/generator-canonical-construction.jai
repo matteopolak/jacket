@@ -1387,7 +1387,21 @@ gm_build_declaration :: (cur: CXCursor, parent: CXCursor, only_structs: bool, ty
     }
 
     if kind == .DECLARATION {
+        errors_without_type := session.model_errors;
+
         declaration.type = gm_build_type(clang_getCursorType(cur), cur, true, 0);
+
+        if !declaration.type && !session.failed && cur.kind == .FieldDecl {
+            declaration.type = gm_opaque_member_type(cur);
+
+            if declaration.type {
+                session.model_errors = errors_without_type;
+                // An array of bytes says nothing of the type's alignment, so the member does.
+                declaration.explicit_field_alignment = declaration.type.alignment;
+                gm_note_opaque_member(declaration, cur);
+            }
+        }
+
         if !declaration.type return null;
 
         if cur.kind == .FieldDecl {
@@ -1739,8 +1753,49 @@ gm_calls_function :: (cur: CXCursor, depth := 0) -> bool {
 
 // Records that C++ gives `declaration`, a member or parameter, a value by calling a function, which its Jai
 // declaration cannot do: a member carries the note as a comment.
+// The bytes of a member whose type has no Jai form, so that the record keeps its layout; null where Clang has no size for
+// it, as inside a template, or for a bit field.
+gm_opaque_member_type :: (cur: CXCursor) -> *CType {
+    native := clang_getCursorType(cur);
+    size := clang_Type_getSizeOf(native);
+    alignment := clang_Type_getAlignOf(native);
+    canonical := clang_getCanonicalType(native).kind;
+
+    // Clang measures a reference as what it refers to; in a record it is a pointer.
+    if canonical == .LValueReference || canonical == .RValueReference {
+        size = gm_active_generator().pointer_size;
+        alignment = size;
+    }
+
+    if size <= 0 || alignment <= 0 || clang_Cursor_isBitField(cur) != 0 return null;
+
+    result := Generator_Session.new_owned(gm_current_session(), CType);
+    generator := gm_active_generator();
+
+    result.array_element_type = generator.type_def_u8;
+    result.array_element_count = size;
+    result.size = size;
+    result.alignment = alignment;
+
+    return result;
+}
+
+gm_note_opaque_member :: (declaration: *Declaration, cur: CXCursor) {
+    owner := gm_native_text(clang_getCursorSpelling(clang_getCursorSemanticParent(cur)));
+    spelling := gm_native_text(clang_getTypeSpelling(clang_getCursorType(cur)));
+
+    log("Bindings_Generator: warning: the member `%` of `%` is written as its bytes: `%` has no Jai form\n", declaration.name, owner, spelling);
+    gm_add_member_note(declaration, tprint("// Its C++ type has no Jai form, so these are the bytes of `%`.", spelling));
+}
+
+gm_add_member_note :: (declaration: *Declaration, note: string) {
+    text := ifx declaration.comment.text then tprint("%\n%", declaration.comment.text, note) else note;
+
+    declaration.comment.text = Generator_Session.copy_text(gm_current_session(), text);
+    if !declaration.comment.location.line declaration.comment.location = declaration.location;
+}
+
 gm_note_lost_initializer :: (declaration: *Declaration, cur: CXCursor) {
-    session := gm_current_session();
     parent := clang_getCursorSemanticParent(cur);
     owner := gm_native_text(clang_getCursorSpelling(parent));
     kind := ifx cur.kind == .FieldDecl then "member" else "parameter";
@@ -1749,11 +1804,7 @@ gm_note_lost_initializer :: (declaration: *Declaration, cur: CXCursor) {
 
     if cur.kind != .FieldDecl return;
 
-    note := "// C++ initializes it with a call, so it starts at zero here.";
-    text := ifx declaration.comment.text then tprint("%\n%", declaration.comment.text, note) else note;
-
-    declaration.comment.text = Generator_Session.copy_text(session, text);
-    if !declaration.comment.location.line declaration.comment.location = declaration.location;
+    gm_add_member_note(declaration, "// C++ initializes it with a call, so it starts at zero here.");
 }
 
 gm_build_expression :: (cur: CXCursor, parent: CXCursor) -> *Expression {
