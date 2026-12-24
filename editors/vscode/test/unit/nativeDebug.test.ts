@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import * as path from "node:path";
 import { describe, it } from "node:test";
-import { jacketDebug, jacketDebugArguments, projectConfiguration } from "../../src/nativeDebug";
+import { jacketDebug, jacketDebugArguments, optimizedWarning, projectConfiguration } from "../../src/nativeDebug";
 
 const root = path.resolve("/work/game");
 const source = path.join(root, "src", "player.jai");
@@ -31,6 +31,13 @@ describe("debugging a jacket project", () => {
     const example = path.join(root, "examples", "hello.jai");
     assert.equal(projectConfiguration(example, undefined, "linux", inProject, "main :: () {\n}\n"), undefined);
     assert.equal(projectConfiguration(source, undefined, "linux", inProject, "// main :: () {}\n")?.projectRoot, root);
+  });
+
+  it("says what to remove when the settings ask for an optimized build", () => {
+    assert.equal(optimizedWarning(["-quiet"]), undefined);
+    assert.equal(optimizedWarning(["--", "-O2"]), undefined, "the program's own arguments");
+    assert.match(optimizedWarning(["-O2"])!, /remove -O2 from jacket\.run\.arguments/);
+    assert.match(optimizedWarning(["-release"])!, /remove -release/);
   });
 
   it("takes the build script the Debug lens names", () => {

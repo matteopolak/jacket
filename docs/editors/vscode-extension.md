@@ -48,6 +48,8 @@ F5 needs no `launch.json`. To keep settings, add a `jai` configuration to `.vsco
 
 A breakpoint's condition is an lldb expression, such as `total == 3`, and its hit count stops at that hit. A log point prints its message and lets the program run on; `{total}` in it prints the value.
 
+If `jacket.run.arguments` optimizes the build (`-O2`, `-release`), F5 warns that variables and breakpoints may be missing: remove the argument to debug.
+
 ## The toolchain
 
 Each tool is looked for in its setting (`jacket.server.path`, `jacket.compiler.path`, `jacket.formatter.path`), then on `PATH`, then next to `jaic`, and finally in the extension's own download. A configured path that doesn't exist is an error naming the setting. `jacket.toolchain.preferDownloaded` puts the download ahead of `PATH`, and if the `jailsp` on `PATH` is older than the one the extension expects, you're warned once.

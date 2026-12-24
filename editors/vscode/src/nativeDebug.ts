@@ -67,3 +67,10 @@ export function projectConfiguration(
 export function jacketDebugArguments(debug: JacketDebug, extra: readonly string[]): string[] {
   return ["debug", ...(debug.target === undefined ? [] : [debug.target]), ...extra];
 }
+
+/** What to say when `jacket.run.arguments` (`extra`) optimizes the build that is about to be debugged. */
+export function optimizedWarning(extra: readonly string[]): string | undefined {
+  const end = extra.indexOf("--");
+  const flag = extra.slice(0, end < 0 ? extra.length : end).find((argument) => /^(-O[123]|-release)$/.test(argument));
+  return flag === undefined ? undefined : `Jacket: the build is optimized, so variables and breakpoints may be missing: remove ${flag} from jacket.run.arguments to debug.`;
+}

@@ -10,7 +10,7 @@ import * as vscode from "vscode";
 import { setting } from "./settings";
 import { buildArguments, jacketBuildArguments, programPath, reportedProgram } from "./debugBuild";
 import { adapterCommand, completeConfiguration, followOn, type CompileTimeConfiguration } from "./compileTimeDebug";
-import { jacketDebug, jacketDebugArguments, projectConfiguration, type NativeConfiguration } from "./nativeDebug";
+import { jacketDebug, jacketDebugArguments, optimizedWarning, projectConfiguration, type NativeConfiguration } from "./nativeDebug";
 
 export const LLDB_EXTENSION = "vadimcn.vscode-lldb";
 
@@ -47,6 +47,8 @@ export class JaiDebugProvider implements vscode.DebugConfigurationProvider, vsco
     // The host has already told the user that jacket is missing and which setting names it.
     if (!debug || !jacket) throw new Error("the jacket tool was not found: set jacket.jacket.path, or put it on PATH");
     const extra = setting<string[]>("run.arguments", [], session.workspaceFolder?.uri);
+    const warning = optimizedWarning(extra);
+    if (warning) void vscode.window.showWarningMessage(warning);
     return new vscode.DebugAdapterExecutable(jacket.path, jacketDebugArguments(debug, extra), { cwd: debug.projectRoot, env: { ...process.env, ...jacket.env } as Record<string, string> });
   }
 
