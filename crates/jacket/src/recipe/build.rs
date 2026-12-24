@@ -795,9 +795,18 @@ fn request(
         bindings.includes.insert(0, "@recipe".into());
     }
 
-    bindings
+    // The library's units, the wrappers among them, are compiled with these already.
+    let forced = resolved
+        .build
         .forced_includes
-        .splice(0..0, resolved.build.forced_includes.iter().cloned());
+        .iter()
+        .flat_map(|header| ["-include", header.as_str()]);
+    let arguments: Vec<&str> = headers
+        .args
+        .iter()
+        .map(String::as_str)
+        .chain(forced)
+        .collect();
 
     // What a dependency's headers declare is in its own module, which this one imports.
     let (theirs, own): (Vec<String>, Vec<String>) = std::mem::take(&mut bindings.includes)
@@ -833,7 +842,7 @@ fn request(
     serde_json::json!({
         "os": system.name(),
         "system_include_paths": headers.include,
-        "clang_arguments": headers.args,
+        "clang_arguments": arguments,
         "module": bindings,
         "group": group,
         "pins": pins,

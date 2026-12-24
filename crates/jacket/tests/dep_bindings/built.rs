@@ -278,6 +278,64 @@ fn the_library_defines_what_a_cpp_header_defines_inline() {
     );
 }
 
+/// The wrappers of `static` functions are compiled as the bindings read their header, after the forced includes of the
+/// build and of the bindings, and a macro that assigns or has a comma expression is a procedure.
+#[test]
+#[ignore = "needs a compiled jaibindgen in JACKET_TEST_BINDGEN"]
+fn static_functions_and_macros_of_a_header_that_needs_another_are_called() {
+    let world = World::new();
+    let generator = jacket_config::env::TEST_BINDGEN
+        .non_empty()
+        .expect("JACKET_TEST_BINDGEN");
+    let env = [("JACKET_BINDGEN", generator.to_str().unwrap())];
+
+    world.source(
+        "small",
+        &[
+            ("count.h", "typedef struct { long total; } SmCount;\n"),
+            ("each.h", "typedef int (*SmEach)(int);\n"),
+            (
+                "small.h",
+                "void smReset(SmCount *count);\n\
+                 static inline int smSum(const int v[3]) { return v[0] + v[1] + v[2]; }\n\
+                 static inline int smEach(int v[2], int (*each)(int)) { SmEach f = each; return f(v[0]) + f(v[1]); }\n\
+                 #define SM_ADD(count, by) ((count)->total += (by))\n\
+                 #define SM_RESTART(count) (smReset(count), (count)->total = 0, SM_ADD(count, 1))\n",
+            ),
+            (
+                "small.c",
+                "#include \"each.h\"\n#include \"small.h\"\nvoid smReset(SmCount *count) { count->total = -1; }\n",
+            ),
+        ],
+        &[
+            (
+                "[build]",
+                "includes = [\".\"]\nforced-includes = [\"each.h\"]\nwrapper-prefix = \"SMW_\"\nfunction-macros = true\n\
+                 [[bindings.function-macro-types]]\nname = \"SM_ADD\"\nparameters = [\"*SmCount\", \"s32\"]\n\n\
+                 [build]\nforced-includes = [\"count.h\"]",
+            ),
+            ("[\"small_\"]", "[\"sm\"]"),
+        ],
+    );
+    world.main(
+        "#import \"Basic\";\n#import \"Extensions/Bindings/Small\";\n\n\
+         double :: (value: s32) -> s32 #c_call {\n    return value * 2;\n}\n\n\
+         main :: () {\n    three := s32.[1, 2, 3];\n    two := s32.[4, 5];\n    count: SmCount;\n\
+         \x20   SM_RESTART(*count);\n    SM_ADD(*count, 40);\n\
+         \x20   print(\"answers % % %\\n\", smSum(*three), smEach(*two, double), count.total);\n}\n",
+    );
+    ok(&world.jacket_with(&["dep", "sync"], &env));
+    let run = compiler(&world, &["run", "main.jai"]);
+
+    ok(&run);
+    assert!(
+        run.out.contains("answers 6 18 41"),
+        "{}{}",
+        run.out,
+        run.err
+    );
+}
+
 /// The module without a group has the other declarations, and names the group's nowhere.
 #[test]
 #[ignore = "needs a compiled jaibindgen in JACKET_TEST_BINDGEN"]

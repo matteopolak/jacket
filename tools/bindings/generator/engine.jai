@@ -344,13 +344,18 @@ generate_module :: (module: *Module, group: string, output: string, header: stri
 
 #scope_file
 
-// The C text that precedes a module's wrappers: its defines and the headers it includes.
+// The C text that precedes a module's wrappers: its defines and the headers it includes. A module without a folder has its
+// headers' pins in their paths, which no include folder holds.
 wrapper_source_head :: (module: *Module) -> string {
     builder: String_Builder;
 
     append_defines(*builder, module);
 
-    for module.headers if !begins_with(it, "@") print_to_builder(*builder, "#include <%>\n", it);
+    for module.headers {
+        if begins_with(it, "@") continue;
+        if module.folder print_to_builder(*builder, "#include <%>\n", it);
+        else print_to_builder(*builder, "#include \"%\"\n", pinned_path(it));
+    }
 
     return builder_to_string(*builder);
 }
@@ -366,11 +371,14 @@ inline_definitions_head :: (module: *Module) -> string {
     return builder_to_string(*builder);
 }
 
+// The defines and the forced includes that the module's headers are read with.
 append_defines :: (builder: *String_Builder, module: *Module) {
     for module.defines {
         _, name, value := split_from_left(it, #char "=");
         print_to_builder(builder, "#define % %\n", name, ifx value.count then value else "1");
     }
+
+    for module.forced_includes print_to_builder(builder, "#include \"%\"\n", it);
 }
 
 // Forgets the declarations of the generation before, so that the headers can be read again. The arrays' own memory went
