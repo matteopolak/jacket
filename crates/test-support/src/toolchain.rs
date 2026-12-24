@@ -256,6 +256,15 @@ pub fn debuggers_required() -> bool {
     jacket_config::env::TEST_REQUIRE_DEBUGGERS.is_set()
 }
 
+/// Skips, or on a leg with [`debuggers_required`] fails, a test whose debugger is missing or
+/// cannot run a program here.
+///
+/// # Panics
+/// When `JACKET_TEST_REQUIRE_DEBUGGERS` is set.
+pub fn debugger_unavailable(what: &str, hint: &str) {
+    settle(debuggers_required(), what, hint);
+}
+
 /// The connection URL of the test database, `JACKET_DATABASE_URL`, or `None` (after a note) when
 /// it is unset or empty and the test may skip. Fails the test instead when
 /// `JACKET_TEST_REQUIRE_DATABASE` is set, as in the CI job that starts a database: a lost

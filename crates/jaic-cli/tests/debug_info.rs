@@ -429,6 +429,10 @@ fn cranelift_dwarf_of_a_large_program_has_several_valid_units() {
 
     // A breakpoint in a procedure of the last unit and one of the first both resolve.
     if !lldb_available() {
+        toolchain::unavailable(
+            "`lldb` is not installed",
+            "install it (Debian: `apt install lldb`)",
+        );
         return;
     }
 
@@ -923,7 +927,7 @@ fn lldb_session(dir: &str, backend: &str) {
 
     let (_dir, exe) = build(dir, "prog", &["-backend", backend], None, false);
     // Without permission to debug, lldb can wait forever: run the program under it once, plainly,
-    // and skip only when that fails or hangs. A hang after this is a failure.
+    // and skip only when that fails or hangs, where debuggers are not required. A hang after this is a failure.
     let mut plain = toolchain::command("lldb");
     let launched = test_support::process::output_within(
         plain
@@ -934,15 +938,19 @@ fn lldb_session(dir: &str, backend: &str) {
 
     match launched {
         None => {
-            toolchain::skip(&format!(
-                "lldb could not run a program in {LLDB_LIMIT:?} (no debugger access?)"
-            ));
+            toolchain::debugger_unavailable(
+                &format!("lldb could not run a program in {LLDB_LIMIT:?}"),
+                "give it debugger access (Linux: `sysctl kernel.yama.ptrace_scope=0`)",
+            );
             return;
         }
         Some(out)
             if String::from_utf8_lossy(&out.stdout).contains("error: process launch failed") =>
         {
-            toolchain::skip("lldb cannot launch processes here");
+            toolchain::debugger_unavailable(
+                "lldb cannot launch processes here",
+                "give it debugger access (Linux: `sysctl kernel.yama.ptrace_scope=0`)",
+            );
             return;
         }
         Some(_) => {}
