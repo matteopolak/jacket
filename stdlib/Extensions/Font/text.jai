@@ -179,7 +179,7 @@ load_font :: (text: *Text_System, path: string, face_index: int = 0) -> Font_Id,
 // - data: the font file's bytes. The call takes ownership: it copies them and frees `data`, even on
 //   failure.
 // - name: a label for the font, copied.
-// - face_index: which face of a `.ttc` collection.
+// - face_index: which face of a `.ttc` collection, from 0. A negative one is refused.
 //
 // ```jai,no_run
 // text: Text_System;
@@ -190,6 +190,12 @@ load_font :: (text: *Text_System, path: string, face_index: int = 0) -> Font_Id,
 // font, ok := load_font_data(*text, data, "Inter");
 // ```
 load_font_data :: (text: *Text_System, data: string, name: string = "", face_index: int = 0) -> Font_Id, bool {
+    // To FreeType a negative index asks how many faces there are; the handle it gives draws nothing.
+    if face_index < 0 {
+        free(data.data);
+        return .SANS, false;
+    }
+
     for text.fonts {
         if it.face && it.face_index == face_index && string.{ it.data.count, it.data.data } == data {
             free(data.data);

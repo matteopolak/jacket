@@ -108,6 +108,18 @@ setting_only_the_code_font_keeps_it :: () {
     expect_equal(text_width(*text, "AA", .{ font = .MONO, size = 8 }), 16.0);
 } @test
 
+// Ours: a negative face index names no face, though FreeType opens a handle for one to count faces.
+a_negative_face_index_is_refused :: () {
+    text: Text_System;
+
+    defer free(*text);
+
+    _, ok := load_font_data(*text, copy_string(FONT), "Tiny", -1);
+
+    expect(!ok);
+    expect_equal(text.fonts.count, 0);
+} @test
+
 bytes_that_are_not_a_font_are_refused :: () {
     text: Text_System;
 
