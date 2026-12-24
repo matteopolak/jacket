@@ -908,3 +908,59 @@ fn timings_name_the_slowest_functions() {
         "{stderr}"
     );
 }
+
+/// Direct writes the objects of every target it lowers for from every host: each build here names
+/// it, so a refusal fails. The object needs no linker or C library of the target.
+#[test]
+// The bytes of object file headers, not a program's data.
+#[allow(clippy::disallowed_methods)]
+fn every_target_is_cross_built_from_this_host() {
+    let dir = TempDir::new("direct-backend-cross");
+    let source = dir.write(
+        "o.jai",
+        "#import \"Basic\";\nmain :: () { print(\"hello\\n\"); }\n\
+         #run { b :: #import \"Compiler\"; o := b.get_build_options(); o.output_type = .OBJECT_FILE; b.set_build_options(o); }\n",
+    );
+    // What the file starts with, and where and what it says its machine is.
+    let elf = |machine: u16| (&b"\x7fELF"[..], 18, machine.to_le_bytes().to_vec());
+    let coff = |machine: u16| (&b""[..], 0, machine.to_le_bytes().to_vec());
+    let mach_o = |cpu: u32| (&b"\xcf\xfa\xed\xfe"[..], 4, cpu.to_le_bytes().to_vec());
+    let wasm = || (&b"\0asm"[..], 4, vec![1, 0, 0, 0]);
+
+    for (target, (magic, at, machine)) in [
+        ("x86_64-unknown-linux-gnu", elf(62)),
+        ("aarch64-unknown-linux-gnu", elf(183)),
+        ("x86_64-linux-android", elf(62)),
+        ("aarch64-linux-android", elf(183)),
+        ("x86_64-pc-windows-msvc", coff(0x8664)),
+        ("aarch64-pc-windows-msvc", coff(0xaa64)),
+        ("x86_64-apple-darwin", mach_o(0x0100_0007)),
+        ("aarch64-apple-darwin", mach_o(0x0100_000c)),
+        ("wasm32-unknown-wasi", wasm()),
+        ("wasm64-unknown-wasi", wasm()),
+    ] {
+        let object = dir.path().join(format!("{target}.o"));
+        let out = test_support::jaic!()
+            .args(["-backend", "direct", "-target", target, "-quiet", "-exe"])
+            .arg(&object)
+            .arg(&source)
+            .output()
+            .expect("jaic runs");
+
+        assert!(
+            out.status.success(),
+            "{target}: {}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+
+        let bytes = std::fs::read(&object).expect("the object");
+
+        assert!(bytes.starts_with(magic), "{target}");
+        assert_eq!(&bytes[at..at + machine.len()], machine, "{target}");
+    }
+
+    // What direct refuses goes to LLVM on every host too (these two build for the host only).
+    for flags in [&["-sanitize", "address"][..], &["-coverage"][..]] {
+        assert_fell_back(&backend_of(&dir, &source, flags), "sanitizers and coverage");
+    }
+}
