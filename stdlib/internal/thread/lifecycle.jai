@@ -42,7 +42,9 @@ prepare_thread :: (thread: *Thread, proc: Thread_Proc, temporary_storage_size: s
 
     #if SET_THREAD_NAMES && OS != .WINDOWS {
         if name.count > 0 {
-            state.name = cast(*u8) state.allocator.proc(.ALLOCATE, name.count + 1, 0, null, state.allocator.data);
+            kept := kept_name_length(name);
+
+            state.name = cast(*u8) state.allocator.proc(.ALLOCATE, kept + 1, 0, null, state.allocator.data);
             if !state.name {
                 if thread.allocator_used_for_temporary_storage.proc thread.allocator_used_for_temporary_storage.proc(.FREE, 0, thread.starting_temporary_storage.size, thread.starting_temporary_storage.data, thread.allocator_used_for_temporary_storage.data);
                 state.allocator.proc(.FREE, 0, size_of(Thread_State), state, state.allocator.data);
@@ -50,9 +52,9 @@ prepare_thread :: (thread: *Thread, proc: Thread_Proc, temporary_storage_size: s
                 return false;
             }
 
-            memcpy(state.name, name.data, name.count);
-            state.name[name.count] = 0;
-            state.name_size = name.count + 1;
+            memcpy(state.name, name.data, kept);
+            state.name[kept] = 0;
+            state.name_size = kept + 1;
         }
 
         #if Naming.SELF_NAMED thread.c_name = state.name;
@@ -104,6 +106,18 @@ prepare_thread :: (thread: *Thread, proc: Thread_Proc, temporary_storage_size: s
     }
 
     return true;
+}
+
+// How much of a thread's name the system takes: longer ones are refused, not cut. Not through a UTF-8 character.
+#if OS != .WINDOWS kept_name_length :: (name: string) -> s64 {
+    LIMIT :: #ifx OS == .MACOS || OS == .IOS then 63 else 15;
+
+    if name.count <= LIMIT return name.count;
+
+    length: s64 = LIMIT;
+    while length > 0 && name[length] & 0xC0 == 0x80 length -= 1;
+
+    return length;
 }
 
 retain_thread_state :: (state: *Thread_State) {

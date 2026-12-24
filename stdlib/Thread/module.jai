@@ -75,7 +75,7 @@ atomic_read :: Thread_Atomics.atomic_read;
 // - proc: runs on the new thread and is given `thread`.
 // - temporary_storage_size: bytes of temporary storage for the thread. 0 gives it none.
 // - starting_storage: storage to use instead of allocating `temporary_storage_size` bytes.
-// - name: for debuggers and tools that list threads.
+// - name: for debuggers and tools that list threads. Linux and Android keep the first 15 bytes, macOS and iOS 63.
 // Sources: [@konnortimmons1297/code_searcher, code_search.jai:530], [@arjenwitteveen/jai-midi, platforms/linux.jai:117], [@kujukuju/jaiparallel, module.jai:20]
 thread_init :: (thread: *Thread, proc: Thread_Proc, temporary_storage_size: s32 = 16384, starting_storage: *Temporary_Storage = null, name := "") -> bool {
     return prepare_thread(thread, proc, temporary_storage_size, starting_storage, name);
