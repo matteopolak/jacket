@@ -1,3 +1,4 @@
+// test: only(.LINUX,.MACOS,.WINDOWS)
 // Ours: the assert handlers Debug offers install as `context.assertion_failed`, and each lets the program go on.
 #import "Basic";
 D :: #import "Debug"(USE_GRAPHICS = false);
