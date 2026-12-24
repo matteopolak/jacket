@@ -794,6 +794,8 @@ fn a_positional_literal_that_leaves_defaults_is_rejected() {
         "{text}"
     );
     assert!(text.contains("name the members you set"), "{text}");
+    // Piped output shows no caret labels, so the help has to say which members are missing.
+    assert!(text.contains("give `c` a value too"), "{text}");
 
     for source in [
         "L :: struct { a: s32; b: s32; c: u32 = 7; }
