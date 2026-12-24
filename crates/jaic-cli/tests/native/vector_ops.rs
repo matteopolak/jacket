@@ -183,6 +183,35 @@ fn wasm_vector_operations_match_the_interpreter() {
     }
 }
 
+/// `direct` writes arm64 vector operations with NEON.
+#[test]
+#[cfg_attr(
+    not(all(target_os = "linux", target_arch = "x86_64")),
+    ignore = "runs arm64 Linux programs under qemu-aarch64 on an x86-64 Linux host"
+)]
+fn arm64_vector_operations_match_the_interpreter() {
+    let source = repo_root().join("tests/compiler/native/vector-ops/main.jai");
+    let expected = checked(jaic!().arg("-interp").arg(&source));
+    let dir = TempDir::new("vector-ops-arm64");
+    let program = dir.path().join("vector-ops");
+
+    checked(
+        jaic!()
+            .args(["-backend", "direct", "-target", "aarch64-unknown-linux-gnu"])
+            .arg(&source)
+            .arg("-exe")
+            .arg(&program),
+    );
+
+    let output = checked(
+        std::process::Command::new("qemu-aarch64")
+            .args(["-L", "/usr/aarch64-linux-gnu"])
+            .arg(&program),
+    );
+
+    assert_eq!(output, expected);
+}
+
 fn processor_has_avx2() -> bool {
     #[cfg(target_arch = "x86_64")]
     return std::arch::is_x86_feature_detected!("avx2");

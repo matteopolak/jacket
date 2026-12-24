@@ -8,4 +8,5 @@ pub mod lower;
 mod ops;
 pub mod refusals;
 mod runtime;
+mod vector;
 mod wide;

@@ -8,8 +8,8 @@
 use jaic_object::{RelocKind, SymId};
 
 use super::{
-    AddSub, Barrier, Cond, Emit, Extend, FArith, Fpr, Gpr, Logic, Mem, MovOp, Rint, ShiftOp, Size,
-    Width, mov_sequence,
+    AddSub, Barrier, Cond, Emit, Extend, FArith, Fpr, Gpr, Logic, Mem, MovOp, Neon, Rint, ShiftOp,
+    Size, Width, mov_sequence,
 };
 use crate::{AsmError, Code, CodeBuf, FixupKind, Label, Prec, Product};
 
@@ -824,6 +824,38 @@ impl Emit for Asm {
 
     fn addv_8b(&mut self, dst: Fpr, src: Fpr) {
         self.word(0x0e31_b800 | (v(src) << 5) | v(dst));
+    }
+
+    fn neon(&mut self, op: Neon, lane: u8, dst: Fpr, a: Fpr, b: Fpr) {
+        self.word(op.word(lane) | (v(b) << 16) | (v(a) << 5) | v(dst));
+    }
+
+    fn neon_not(&mut self, dst: Fpr, src: Fpr) {
+        self.word(0x6e20_5800 | (v(src) << 5) | v(dst));
+    }
+
+    fn neon_dup(&mut self, lane: u8, dst: Fpr, src: Gpr) {
+        self.word(0x4e00_0c00 | (u32::from(lane) << 16) | (r(src) << 5) | v(dst));
+    }
+
+    fn neon_dup_lane(&mut self, lane: u8, dst: Fpr, src: Fpr) {
+        self.word(0x4e00_0400 | (u32::from(lane) << 16) | (v(src) << 5) | v(dst));
+    }
+
+    fn neon_umov_d(&mut self, dst: Gpr, src: Fpr, index: u8) {
+        self.word(0x4e08_3c00 | (u32::from(index) << 20) | (v(src) << 5) | r(dst));
+    }
+
+    fn neon_ins_d(&mut self, dst: Fpr, index: u8, src: Gpr) {
+        self.word(0x4e08_1c00 | (u32::from(index) << 20) | (r(src) << 5) | v(dst));
+    }
+
+    fn neon_tbl(&mut self, dst: Fpr, table: Fpr, indices: Fpr) {
+        self.word(0x4e00_0000 | (v(indices) << 16) | (v(table) << 5) | v(dst));
+    }
+
+    fn neon_sign_bytes(&mut self, dst: Fpr, src: Fpr) {
+        self.word(0x4f09_0400 | (v(src) << 5) | v(dst));
     }
 }
 

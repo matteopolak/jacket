@@ -9,21 +9,12 @@
 //! switch also saves and loads the stack bounds the thread environment block keeps
 //! (`code::AARCH64_WIN_SWITCH`), which `fiber_init` records in the context.
 use jaic::ir::Val;
-use jaic_asm::a64::{AddSub, Cond, Emit, Extend, Gpr, Logic, Mem, ShiftOp, Size, Width};
+use jaic_asm::a64::{AddSub, Emit, Gpr, Logic, Mem, Size, Width};
 
-use super::lower::{A64Lower, S0, S1, call_clobbers, gpr};
+use super::lower::{A64Lower, S0, call_clobbers, gpr};
 use crate::func::cx::FuncCx;
-use crate::reg::{PReg, RegClass};
+use crate::reg::PReg;
 use crate::symbols::Helper;
-
-fn at_index(base: Gpr, index: Gpr) -> Mem {
-    Mem::Indexed {
-        base,
-        index,
-        extend: Extend::Lsl,
-        scaled: false,
-    }
-}
 
 impl<E: Emit> A64Lower<'_, E> {
     /// `(ptr, count, to_stderr)`: `write(to_stderr ? 2 : 1, ptr, count)`. On Windows `write` is
@@ -48,53 +39,6 @@ impl<E: Emit> A64Lower<'_, E> {
         let sym = self.helper(Helper::Write);
 
         self.e.bl_sym(sym);
-    }
-
-    /// `(dst, table, indices)` over `width` bytes: `dst[i] = idx[i] < 16 ? table[idx[i]] : 0`.
-    pub(super) fn byte_lookup(&mut self, cx: &mut FuncCx<'_>, args: &[Val], width: u8) {
-        let d = gpr(cx.use_reg(self, args[0]));
-        let t = gpr(cx.use_reg(self, args[1]));
-        let x = gpr(cx.use_reg(self, args[2]));
-        let i = gpr(cx.temp(self, RegClass::Int));
-        let top = self.e.label();
-
-        self.e.mov_imm(Size::X, i, 0);
-        self.e.bind(top);
-        self.e.load(Width::B1, S0, &at_index(x, i));
-        // An index of 16 or more reads entry 0 and gives 0: nothing past the table is read.
-        self.cmp_const(Size::X, S0, 16);
-        self.e.csel(Size::X, Cond::Lo, S0, S0, Gpr::ZR);
-        self.e.load(Width::B1, S1, &at_index(t, S0));
-        self.e.csel(Size::X, Cond::Lo, S1, S1, Gpr::ZR);
-        self.e.store(Width::B1, S1, &at_index(d, i));
-        self.e
-            .add_sub_ri(AddSub::Add, false, Size::X, i, i, 1, false);
-        self.cmp_const(Size::X, i, u64::from(width));
-        self.e.b_cond(Cond::Ne, top);
-    }
-
-    /// `(src) -> I64` over `width` bytes: bit `i` is the top bit of byte `i`.
-    pub(super) fn sign_mask(&mut self, cx: &mut FuncCx<'_>, args: &[Val], result: Val, width: u8) {
-        let s = gpr(cx.use_reg(self, args[0]));
-        let i = gpr(cx.temp(self, RegClass::Int));
-        let acc = gpr(cx.temp(self, RegClass::Int));
-        let top = self.e.label();
-
-        self.e.mov_imm(Size::X, i, 0);
-        self.e.mov_imm(Size::X, acc, 0);
-        self.e.bind(top);
-        self.e.load(Width::B1, S0, &at_index(s, i));
-        self.e.shift_ri(ShiftOp::Lsr, Size::X, S0, S0, 7);
-        self.e.shift_rr(ShiftOp::Lsl, Size::X, S0, S0, i);
-        self.e.logic_rr(Logic::Orr, Size::X, acc, acc, S0);
-        self.e
-            .add_sub_ri(AddSub::Add, false, Size::X, i, i, 1, false);
-        self.cmp_const(Size::X, i, u64::from(width));
-        self.e.b_cond(Cond::Ne, top);
-
-        let d = gpr(cx.def_reg(self, result));
-
-        self.e.mov_rr(Size::X, d, acc);
     }
 
     /// `(fiber, stack, size, entry, data)`: `prepare(stack + size, entry, data)` lays out the

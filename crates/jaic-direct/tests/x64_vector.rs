@@ -203,6 +203,20 @@ fn wasm_vector_operations() {
     }
 }
 
+/// The same program for arm64, where every function uses NEON.
+#[test]
+#[cfg_attr(
+    not(target_os = "linux"),
+    ignore = "runs arm64 Linux programs, natively or under qemu-aarch64: needs a Linux host"
+)]
+fn arm64_vector_operations() {
+    let target = Target::new(TargetOs::Linux, TargetCpu::Arm64);
+
+    for via in [Via::TextAsm, Via::TextAsmReference, Via::Objects] {
+        same_as_interp(Input::Program(program(None)), target, via);
+    }
+}
+
 fn listing(features: Option<&str>, os: TargetOs) -> String {
     let target = Target::new(os, TargetCpu::X64);
     let path = build(Input::Program(program(features)), target, Via::TextAsm).unwrap();

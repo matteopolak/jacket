@@ -858,6 +858,72 @@ def addv_8b(c):
 # Rows, assembling, writing
 
 
+# The lane sizes in bytes each vector operation takes.
+NEON = {
+    **{op: [1, 2, 4, 8] for op in ("Add", "Sub", "CmEq", "CmGt", "CmGe", "CmHi", "CmHs", "Addp")},
+    **{op: [1, 2, 4] for op in ("Mul", "SMin", "UMin", "SMax", "UMax")},
+    **{op: [1] for op in ("And", "Orr", "Eor", "Bsl")},
+    **{op: [4, 8] for op in ("FAdd", "FSub", "FMul", "FCmEq", "FCmGt", "FCmGe")},
+}
+ARRANGEMENT = {1: "16b", 2: "8h", 4: "4s", 8: "2d"}
+ELEMENT = {1: "b", 2: "h", 4: "s", 8: "d"}
+
+
+@method
+def neon(c):
+    op, lane = c.pick([(op, lane) for op, lanes in NEON.items() for lane in lanes])
+    d, a, b = c.reg(), c.reg(), c.reg()
+    s = ARRANGEMENT[lane]
+    return Row(f"neon({op}, {lane}, v{d}, v{a}, v{b})", [f"{op.lower()} v{d}.{s}, v{a}.{s}, v{b}.{s}"])
+
+
+@method
+def neon_not(c):
+    d, a = c.reg(), c.reg()
+    return Row(f"neon_not(v{d}, v{a})", [f"mvn v{d}.16b, v{a}.16b"])
+
+
+@method
+def neon_dup(c):
+    lane = c.pick([1, 2, 4, 8])
+    d, a = c.reg(), c.reg()
+    src = r("X" if lane == 8 else "W", a)
+    return Row(f"neon_dup({lane}, v{d}, {x(a)})", [f"dup v{d}.{ARRANGEMENT[lane]}, {src}"])
+
+
+@method
+def neon_dup_lane(c):
+    lane = c.pick([4, 8])
+    d, a = c.reg(), c.reg()
+    return Row(f"neon_dup_lane({lane}, v{d}, v{a})", [f"dup v{d}.{ARRANGEMENT[lane]}, v{a}.{ELEMENT[lane]}[0]"])
+
+
+@method
+def neon_umov_d(c):
+    index = c.pick([0, 1])
+    d, a = c.reg(), c.reg()
+    return Row(f"neon_umov_d({x(d)}, v{a}, {index})", [f"mov {r('X', d)}, v{a}.d[{index}]"])
+
+
+@method
+def neon_ins_d(c):
+    index = c.pick([0, 1])
+    d, a = c.reg(), c.reg()
+    return Row(f"neon_ins_d(v{d}, {index}, {x(a)})", [f"mov v{d}.d[{index}], {r('X', a)}"])
+
+
+@method
+def neon_tbl(c):
+    d, t, i = c.reg(), c.reg(), c.reg()
+    return Row(f"neon_tbl(v{d}, v{t}, v{i})", [f"tbl v{d}.16b, {{v{t}.16b}}, v{i}.16b"])
+
+
+@method
+def neon_sign_bytes(c):
+    d, a = c.reg(), c.reg()
+    return Row(f"neon_sign_bytes(v{d}, v{a})", [f"sshr v{d}.16b, v{a}.16b, #7"])
+
+
 def fixture_rows():
     rows = []
     for name, f in M.items():
