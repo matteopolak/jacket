@@ -63,7 +63,7 @@ jacket build --target web main.jai
 python3 -m http.server -d target/out/web/debug
 ```
 
-[WebAssembly](../targets/wasm-target.md) covers imports, exports and what a page provides to the program.
+What the program prints goes to the browser's console, and the page itself shows "Finished." when `main` returns. [WebAssembly](../targets/wasm-target.md) covers imports, exports and what a page provides to the program.
 
 ## 32-bit Linux
 
