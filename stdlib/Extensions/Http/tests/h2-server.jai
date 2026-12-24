@@ -641,6 +641,45 @@ trickled_window :: (base: string, server: *Server) {
     check(reset, "the trickled stream was not reset");
 }
 
+// A peer that stops reading for less than the grace period keeps its connection, whatever its size at full rate.
+paused_reader :: (base: string, server: *Server) {
+    peer := connect_peer(server, preface = false);
+
+    defer disconnect(peer);
+
+    out: [..] u8;
+    out.allocator = temp;
+
+    add_bytes(*out, H2_PREFACE.data, H2_PREFACE.count);
+    h2_put_settings(*out, .[.{ id = cast(u16) H2_Setting.INITIAL_WINDOW_SIZE, value = 0x7fff_ffff }]);
+    h2_put_window_update(*out, 0, 0x7fff_0000);
+    send_bytes(peer, out);
+    handshake(peer);
+
+    REQUESTS :: 60;
+
+    for 1..REQUESTS request(peer, "GET", "/big");
+
+    Io.sleep(500);
+
+    ended := 0;
+    received := 0;
+
+    while ended < REQUESTS {
+        mark := get_temporary_storage_mark();
+        frame := next_frame(peer);
+
+        if !frame.ok break;
+
+        if frame.header.type == .DATA received += frame.payload.count;
+        if frame.header.stream && frame.header.flags & H2_END_STREAM ended += 1;
+
+        set_temporary_storage_mark(mark);
+    }
+
+    check(received == REQUESTS * BIG, "% of % bytes reached a peer that paused", received, REQUESTS * BIG);
+}
+
 // The same for a request body that arrives a byte at a time: 408.
 trickled_upload :: (base: string, server: *Server) {
     peer := connect_peer(server);
@@ -1351,6 +1390,12 @@ main :: () {
 
     run_server(*app, trickled_window);
     run_server(*app, trickled_upload);
+
+    // So fast that only the grace period covers a pause.
+    app.config.min_data_rate = 1_000_000_000;
+    app.config.data_rate_grace = 5_000;
+
+    run_server(*app, paused_reader);
 
     app.config.min_data_rate = 240;
     app.config.data_rate_grace = 10_000;

@@ -40,6 +40,7 @@ serve_h2 :: (connection: *Connection, link: Link) {
     conn.write_timeout = config.write_timeout;
     conn.min_data_rate = config.min_data_rate;
     conn.data_rate_grace = config.data_rate_grace;
+    conn.write_credit = config.data_rate_grace;
     conn.idle_timeout = config.idle_timeout;
     conn.body_timeout = config.body_timeout;
     conn.max_header_list = config.max_head_size;
