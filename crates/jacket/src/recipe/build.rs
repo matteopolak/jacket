@@ -475,6 +475,14 @@ fn copy_tree(from: &Path, to: &Path) -> Result<(), String> {
         let entry = entry.map_err(|e| fail(from, e))?;
         let (path, target) = (entry.path(), to.join(entry.file_name()));
 
+        // An archive's symbolic link can lead nowhere on this system, as the ones of an Apple
+        // framework do on Windows, which then cannot read them: nothing there needs them.
+        let link = entry.file_type().map_err(|e| fail(&path, e))?.is_symlink();
+
+        if link && std::fs::metadata(&path).is_err() {
+            continue;
+        }
+
         if path.is_dir() {
             copy_tree(&path, &target)?;
         } else {
@@ -1107,4 +1115,25 @@ fn finish(
     }
 
     Ok(())
+}
+
+#[cfg(all(test, unix))]
+mod tests {
+    use test_support::TempDir;
+
+    use super::*;
+
+    #[test]
+    fn a_copy_leaves_out_a_link_that_leads_nowhere() {
+        let dir = TempDir::new("recipe-copy");
+        let (from, to) = (dir.path().join("from"), dir.path().join("to"));
+
+        std::fs::create_dir(&from).unwrap();
+        std::fs::write(from.join("a.c"), "a").unwrap();
+        std::os::unix::fs::symlink("Versions/Current/Headers", from.join("Headers")).unwrap();
+        copy_tree(&from, &to).unwrap();
+
+        assert!(to.join("a.c").is_file());
+        assert!(!to.join("Headers").exists());
+    }
 }
