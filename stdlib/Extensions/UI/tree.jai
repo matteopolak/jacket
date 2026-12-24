@@ -866,7 +866,12 @@ destroy_node :: (node: *Node) {
     if ui.pressed == node ui.pressed = null;
     if ui.other_pressed == node ui.other_pressed = null;
     if ui.focus == node ui.focus = null;
-    if ui.tooltip.node == node ui.tooltip.node = null;
+
+    // Its tooltip goes too: the popup reads the node's text.
+    if ui.tooltip.node == node {
+        ui.tooltip.node = null;
+        hide_tooltip(ui);
+    }
 
     drag_forget(ui, node);
     if node.animating remove_value(*ui.animating, node);
