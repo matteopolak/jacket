@@ -439,6 +439,41 @@ fn a_constant_computed_while_a_variable_was_changed_keeps_its_value() {
     );
 }
 
+#[test]
+fn a_run_inside_another_has_the_context_the_outermost_one_started_with() {
+    // `f` is called through a value, so its body is checked when the run gets there.
+    programs_give_the_same_with_and_without_a_cache(
+        "unit-bodies-nested-context",
+        "#import \"Basic\";\n\
+         #add_context depth := 1;\n\
+         deep :: () -> int { return context.depth; }\n\
+         DEEP :: #run deep();\n\
+         deep_now :: () -> int { return DEEP; }\n",
+        &[
+            "main :: () { a := deep_now(); b := DEEP; }\n",
+            "with :: (f: () -> int) -> int {\n\
+                 context.depth = 9;\n\
+                 r := f() * 100 + context.depth;\n\
+                 context.depth = 1;\n\
+                 return r;\n\
+             }\n\
+             constant :: () -> int { return DEEP; }\n\
+             body :: () -> int { return #run deep(); }\n\
+             sets :: () -> int { return #run set(50); }\n\
+             set :: (n: int) -> int { context.depth = n; return n; }\n\
+             written :: () #expand { `result = #insert #run text(); }\n\
+             text :: () -> string { return ifx deep() == 1 then \"11\" else \"99\"; }\n\
+             macro :: () -> int { result: int; written(); return result; }\n\
+             #assert(#run with(constant) == 109);\n\
+             #assert(#run with(body) == 109);\n\
+             #assert(#run with(macro) == 1109);\n\
+             #assert(#run with(sets) == 5009);\n\
+             main :: () { a := #run with(constant); b := deep_now(); }\n",
+            "main :: () { a := deep_now(); b := DEEP; }\n",
+        ],
+    );
+}
+
 /// The language server keeps a library unit after its compile is finished, and a finished compile
 /// has dropped what its globals start with. A constant of the unit that needs a run then is left
 /// for the compiles that follow.

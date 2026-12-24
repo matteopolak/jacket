@@ -404,7 +404,7 @@ impl Compiler {
             .get(&span)
             .map(|&run| (run, self.ct.interp.call_depth()));
         let outer_run = std::mem::replace(&mut self.ct.interp.run_calls.run, plain_run);
-        let mut result = self.call_with_own_storage(id, ctx, &mut deferred);
+        let mut result = self.call_from_the_start(id, ctx, &mut deferred);
 
         elapsed += self.meta.perf.finish_run(clock);
 
@@ -452,7 +452,7 @@ impl Compiler {
             stalls += 1;
             let clock = self.meta.perf.start_run();
 
-            result = self.call_with_own_storage(id, ctx, &mut deferred);
+            result = self.call_from_the_start(id, ctx, &mut deferred);
             elapsed += self.meta.perf.finish_run(clock);
         }
 
@@ -661,7 +661,7 @@ impl Compiler {
             section: None,
         });
 
-        // The record of temporary storage. Each run is given its own (`temporary_enter`).
+        // The record of temporary storage. Each run is given its own (`call_from_the_start`).
         if let Some(rs) = self.ns.runtime_support
             && let Ok(ts_ty) = self.module_type(rs, lang_items::modules::TEMPORARY_STORAGE, span)
         {
@@ -702,6 +702,7 @@ impl Compiler {
             self.ct.temporary.record = Some(super::temporary::Record {
                 global: ts,
                 start: init.into(),
+                context: self.out.program.globals[g.0 as usize].size as usize,
                 data,
                 total,
                 page,

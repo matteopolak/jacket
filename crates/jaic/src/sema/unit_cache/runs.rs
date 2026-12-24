@@ -124,23 +124,16 @@ impl Compiler {
             return changed;
         }
 
-        let changed = self.ct.interp.state_changed(&self.out.program, None);
-
-        self.ct.state_changed = (!running).then_some((self.ct.executions, changed));
-        changed
-    }
-
-    /// Whether a constant made by a run starting now makes every kept answer doubtful. Inside
-    /// another run the context always differs (where the run is, the allocator it pushed), and
-    /// that alone does not count.
-    fn changed_for_a_constant(&mut self) -> bool {
+        // A run inside another has the context the outermost one started with.
         let context = self
             .ct
             .context_global
-            .filter(|_| self.ct.interp.run_effects.is_some());
+            .filter(|_| self.ct.temporary.running());
+        let changed = (context.is_some() && self.ct.temporary.changed)
+            || self.ct.interp.state_changed(&self.out.program, context);
 
-        self.options.unit_cache.is_some()
-            && (context.is_none() || self.ct.interp.state_changed(&self.out.program, context))
+        self.ct.state_changed = (!running).then_some((self.ct.executions, changed));
+        changed
     }
 
     /// Looks for the answer of the run of `f`, which gives values of types `tys`.
@@ -182,9 +175,7 @@ impl Compiler {
     pub(in crate::sema) fn run_mark(&mut self) -> RunMark {
         let changed = self.compile_time_state_changed();
 
-        if changed && self.changed_for_a_constant() {
-            self.ct.changed_runs += 1;
-        }
+        self.ct.changed_runs += u64::from(changed);
 
         let interp = &self.ct.interp;
 

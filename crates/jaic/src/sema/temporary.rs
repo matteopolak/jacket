@@ -1,6 +1,9 @@
-//! The temporary storage of compile-time runs. Each run starts with empty storage of its own, so
-//! what it gives does not depend on what ran before it, and one answered from the cache leaves
-//! nothing to make up for. What a run left there stays valid until the compile ends.
+//! What each compile-time run starts with. It has empty temporary storage of its own, so what it
+//! gives does not depend on what ran before it, and one answered from the cache leaves nothing to
+//! make up for. What a run left there stays valid until the compile ends.
+//!
+//! A run inside another starts with the context the outermost one started with: a constant does
+//! not depend on which run asks for it first.
 use super::Compiler;
 use crate::diagnostics::Diagnostic;
 use crate::interp::Trap;
@@ -17,9 +20,10 @@ struct Room {
 #[derive(Clone)]
 pub(crate) struct Record {
     pub global: ir::GlobalId,
-    /// What it holds as a run starts, but for its page. Kept here, as a finished compile drops
-    /// what its globals start with.
+    /// What it holds as a run starts, but for its page, and the size of the context it is in.
+    /// Kept here, as a finished compile drops what its globals start with.
     pub start: std::sync::Arc<[u8]>,
+    pub context: usize,
     /// Where the record holds the address of its page, and how many bytes are in use.
     pub data: u64,
     pub total: u64,
@@ -37,22 +41,31 @@ pub(crate) struct Temporary {
     rooms: Vec<Room>,
     /// How many runs with storage are going on.
     depth: usize,
+    /// The bytes of the context when the outermost of them started, and whether a global was
+    /// changed then (`Compiler::compile_time_state_changed`).
+    context: Vec<u8>,
+    pub(in crate::sema) changed: bool,
 }
 
 impl Temporary {
+    /// Whether a run is going on.
+    pub(in crate::sema) fn running(&self) -> bool {
+        self.depth > 0
+    }
+
     /// Whether `g` is memory of temporary storage.
     pub(crate) fn holds(&self, g: ir::GlobalId) -> bool {
         self.buffers.contains(&g)
     }
 }
 
-/// Why the record can be read and written: the compiler made it.
-const OWN: &str = "the record of temporary storage is the compiler's own memory";
+/// Why the record and the context can be read and written: the compiler made them.
+const OWN: &str = "the context of compile-time code is the compiler's own memory";
 
 impl Compiler {
     /// Calls the compile-time function `id` with the context at `context` and empty temporary
-    /// storage. The run around it, if any, has its own back afterwards.
-    pub(in crate::sema) fn call_with_own_storage(
+    /// storage. The run around it, if any, has its own of both back afterwards.
+    pub(in crate::sema) fn call_from_the_start(
         &mut self,
         id: ir::FuncId,
         context: u64,
@@ -74,10 +87,30 @@ impl Compiler {
             .write_ptr(&mut fresh[record.data as usize..], page);
         assert!(self.ct.interp.write(at, &fresh), "{OWN}");
 
+        let size = record.context;
+        let mut context_around = None;
+
+        if depth == 0 {
+            let start = &mut self.ct.temporary.context;
+
+            start.resize(size, 0);
+            assert!(self.ct.interp.read_into(context, start), "{OWN}");
+            self.ct.temporary.changed = self.ct.state_changed.is_none_or(|(_, changed)| changed);
+        } else {
+            let start = &self.ct.temporary.context;
+
+            context_around = Some(self.ct.interp.read(context, size).expect(OWN));
+            assert!(self.ct.interp.write(context, start), "{OWN}");
+        }
+
         self.ct.temporary.depth += 1;
         let result = self.call_with_dependencies(id, &[context], deferred);
 
         self.ct.temporary.depth = depth;
+
+        if let Some(around) = context_around {
+            assert!(self.ct.interp.write(context, &around), "{OWN}");
+        }
 
         // What did not fit the first page is in pages of the allocator's.
         let used = self.ct.interp.read_u64(at + record.total).expect(OWN);

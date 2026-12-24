@@ -84,7 +84,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - `Module.name` for a name declared under `#scope_module` now warns (`module-private-name`).
 - **Breaking:** mistakes once accepted are now errors, such as `x / 0`, `i = j = 5` and `if x;`.
 - **Breaking:** `#code,typed` typechecks its expression where it is written.
-- **Breaking:** each `#run` starts with empty temporary storage, whatever earlier ones allocated there.
+- **Breaking:** each `#run` starts with empty temporary storage and the context the outermost `#run` started with.
 - **Breaking:** `#code,null` has no `.type`: reading it is an error.
 - **Breaking:** a call before a later overload declared in the same body is an error.
 - **Breaking:** `#type_info_none` on a variable or a struct member is an error, not ignored.

@@ -3,8 +3,10 @@
 use std::path::Path;
 use std::process::Command;
 
-/// The program prints a constant computed from `level`, which the second one changes first.
-const PROGRAMS: [(&str, &str, &str); 2] = [
+/// The first two print a constant computed from `level`, which the second one changes first. The
+/// others print one that tells whether the context's allocator is `temp`: a run that has set that
+/// is the first to need the constant, or the program is.
+const PROGRAMS: [(&str, &str, &str); 4] = [
     (
         "one",
         "#import \"Basic\"; #import \"Mini\";\nmain :: () { a := LEVEL; print(\"%\\n\", a); }\n",
@@ -16,6 +18,37 @@ const PROGRAMS: [(&str, &str, &str); 2] = [
          main :: () { a := #run raise(); b := LEVEL; print(\"% %\\n\", a, b); }\n",
         "2 2\n",
     ),
+    (
+        "inside",
+        "#import \"Basic\"; #import \"Mini\";\n\
+         later :: () -> bool { return PLACE; }\n\
+         inside :: () -> bool { context.allocator = temp; f: () -> bool = later; return f(); }\n\
+         A :: #run inside();\n\
+         main :: () { print(\"% % %\\n\", A, place(), PLACE); }\n",
+        "false false false\n",
+    ),
+    (
+        "outside",
+        "#import \"Basic\"; #import \"Mini\";\n\
+         later :: () -> bool { return PLACE; }\n\
+         inside :: () -> bool { context.allocator = temp; f: () -> bool = later; return f(); }\n\
+         B :: #run place();\n\
+         #assert !B;\n\
+         A :: #run inside();\n\
+         main :: () { print(\"% % %\\n\", A, place(), PLACE); }\n",
+        "false false false\n",
+    ),
+];
+
+const ORDERS: [[usize; 4]; 8] = [
+    [0, 1, 0, 1],
+    [1, 0, 1, 0],
+    [0, 0, 1, 1],
+    [1, 1, 0, 0],
+    [2, 3, 2, 3],
+    [3, 2, 3, 2],
+    [2, 2, 3, 3],
+    [0, 2, 1, 3],
 ];
 
 fn library(root: &Path) {
@@ -37,7 +70,11 @@ fn library(root: &Path) {
         "level := 1;\n\
          raise :: () -> int { level += 1; return level; }\n\
          read_level :: () -> int { return level; }\n\
-         LEVEL :: #run read_level();\n",
+         LEVEL :: #run read_level();\n\
+         #import \"Basic\";\n\
+         in_temp :: () -> bool { return context.allocator.proc == temp.proc; }\n\
+         PLACE :: #run in_temp();\n\
+         place :: () -> bool { return PLACE; }\n",
     )
     .unwrap();
 }
@@ -84,14 +121,14 @@ fn same_in_order(order: &[usize], interpreted: bool) {
 
 #[test]
 fn a_computed_constant_is_right_when_interpreted_with_a_cache() {
-    for order in [[0, 1, 0, 1], [1, 0, 1, 0], [0, 0, 1, 1], [1, 1, 0, 0]] {
+    for order in ORDERS {
         same_in_order(&order, true);
     }
 }
 
 #[test]
 fn a_computed_constant_is_right_in_a_debug_build_with_a_cache() {
-    for order in [[0, 1, 0, 1], [1, 0, 1, 0], [0, 0, 1, 1], [1, 1, 0, 0]] {
+    for order in ORDERS {
         same_in_order(&order, false);
     }
 }
