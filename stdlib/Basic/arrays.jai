@@ -59,7 +59,7 @@ maybe_grow :: inline (array: *Resizable_Array, element_size: s64) {
 // The array grows when it is full: the first allocation holds 8 elements, after that the capacity doubles,
 // or is exactly enough when a long list is added at once. Growth uses the array's own allocator, or
 // `context.allocator` when it has none yet, and may move the elements, so a pointer from an earlier call is
-// only good until the next add. Appending a view of the array to itself is fine.
+// only good until the next add. What is appended may be a view or an element of the array itself.
 //
 // ```jai
 // values: [..] int;
@@ -94,9 +94,18 @@ array_add :: (array: *[..] $T) -> *T {
 // ```
 // Sources: [@jblow-2017-02-01-game-engine-programming-animation-playback, 2:14:30], [@jblow-2016-03-04-q-code-modification, 0:02:10], [@jblow-2015-05-21-demo-implicit-context, 0:42:10]
 array_add :: (array: *[..] $T, item: T) #no_abc {
-    maybe_grow(cast(*Resizable_Array) array, size_of(T));
-    check_element_alignment(array.data);
-    array.data[array.count] = item;
+    if array.count < array.allocated {
+        check_element_alignment(array.data);
+        array.data[array.count] = item;
+    } else {
+        // `item` may be an element of this array, which growing moves.
+        held := item;
+
+        maybe_grow(cast(*Resizable_Array) array, size_of(T));
+        check_element_alignment(array.data);
+        array.data[array.count] = held;
+    }
+
     array.count += 1;
 } @AddsToArray @GrowsArray
 
@@ -256,6 +265,9 @@ array_view :: inline (array: [] $T, index: int, count: int) -> [] T {
 // Sources: [@mimhufford/adventofcode, 2017/17.jai:10], [@rluba/uniform, char_class.jai:131], [@jai-toolbox/graph, module.jai:143]
 array_insert_at :: (array: *[..] $T, item: T, index: int) {
     assert(index >= 0 && index <= array.count);
+    // `item` may be an element of this array, which growing and shifting both move.
+    held := item;
+
     maybe_grow(cast(*Resizable_Array) array, size_of(T));
     check_element_alignment(array.data);
     i := array.count;
@@ -264,7 +276,7 @@ array_insert_at :: (array: *[..] $T, item: T, index: int) {
         i -= 1;
     }
 
-    array.data[index] = item;
+    array.data[index] = held;
     array.count += 1;
 } @GrowsArray @MovesElements(insert,2)
 
@@ -353,11 +365,13 @@ array_ordered_remove_by_value :: inline (array_pointer: *[] $T, item: T) -> bool
 array_unordered_remove_by_value :: inline (array: *[] $T, item: T, $stop_after_first := false) -> s64 {
     removed: s64;
     index: s64;
+    // `item` may be an element of this array, which the removals overwrite.
+    held := item;
 
     // One pass: the last element moves into each hole and is looked at in turn, so the survivors end up where removing the
     // first match again and again would leave them.
     while index < array.count {
-        if array.*[index] != item {
+        if array.*[index] != held {
             index += 1;
             continue;
         }

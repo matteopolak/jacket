@@ -56,7 +56,34 @@ main :: () {
 
     array_copy(*values, values);
     assert(values.count == 6 && storage.moves == 2);
+    elements_of_itself();
     print("ok\n");
+}
+
+// A string is passed by reference, so these items are read from the array's own storage.
+elements_of_itself :: () {
+    storage: Moving_Storage;
+    names: [..] string;
+    names.allocator = .{ moving_allocator, *storage };
+    defer array_free(names);
+    array_add(*names, "a", "b", "a", "c", "a");
+    for 1..3 array_add(*names, "d");
+
+    // The add that grows reads the item from the block it frees.
+    assert(names.count == names.allocated);
+    array_add(*names, names[1]);
+    assert(storage.moves == 1 && names[8] == "b");
+
+    // The shift overwrites the item's slot before the item is stored.
+    array_insert_at(*names, names[3], 0);
+    assert(names[0] == "c" && names[4] == "c");
+
+    // Each removal moves the last element into a hole, here the item's own.
+    removed := array_unordered_remove_by_value(*names, names[1]);
+
+    assert(removed == 3 && names.count == 7);
+
+    for names assert(it != "a");
 }
 
 // Cites: [@gmoshkin/dotfiles, jai/clipboard.jai:43], [@exercism/jai, exercises/shared/generator/canonical_data.jai:87]
