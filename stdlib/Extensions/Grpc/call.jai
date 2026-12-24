@@ -205,6 +205,7 @@ send_bytes :: (call: *Call, message: [] u8, options := Send_Options.{}) -> Statu
 
     if remaining == 0 return rpc_fail(state, .DEADLINE_EXCEEDED, .DEADLINE);
 
+    state.unfinished_write = true;
     Io.with_deadline(remaining, #code {
         error = Http.exchange_write(*state.exchange, bytes);
     });
@@ -213,6 +214,7 @@ send_bytes :: (call: *Call, message: [] u8, options := Send_Options.{}) -> Statu
         return rpc_write_error(state, error);
     }
 
+    state.unfinished_write = false;
     state.sent += 1;
 
     return .{};
@@ -368,9 +370,11 @@ receive_bytes :: (call: *Call) -> message: [] u8, kind: Receive_Kind {
             return .[], .ERROR;
         }
 
+        state.reading_exchange = true;
         Io.with_deadline(remaining, #code {
             state.input_count, error = Http.exchange_read(*state.exchange, state.input);
         });
+        state.reading_exchange = false;
 
         if error.kind != .NONE {
             rpc_record_transport(state, *error);
@@ -651,6 +655,8 @@ Call_State :: struct {
     status: Status;
     sent: int;
     received: int;
+    reading_exchange: bool; // a fiber is in exchange_read
+    unfinished_write: bool; // a message is being written, or its write failed
     send_closed: bool;
     read_closed: bool;
     last_compressed: bool;
@@ -701,7 +707,12 @@ rpc_terminal :: (state: *Call_State, status: Status) -> Status {
     if !state.terminal {
         state.status = status;
         state.terminal = true;
-        Http.exchange_cancel(*state.exchange);
+        // A server still owes the status, so its stream stays open for serve_call's trailers. It
+        // resets when another fiber is blocked on the stream, which only a reset wakes, when part
+        // of a message may be on it, or at the deadline, which the client enforces itself.
+        reset := state.client || state.reading_exchange || state.unfinished_write || status.cause == .DEADLINE;
+
+        if reset Http.exchange_cancel(*state.exchange);
     }
 
     return clone_status(state.status);
