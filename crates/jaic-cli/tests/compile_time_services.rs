@@ -45,7 +45,7 @@ fn every_status_reaches_compile_time_code() {
     );
     assert_eq!(
         stdout,
-        "OK HELLO\nOK AGAIN\nFAILED no table\nUNAVAILABLE no database\nFAILED\nUNAVAILABLE\n"
+        "OK HELLO\nOK AGAIN\nFAILED no table\nUNAVAILABLE no database\nFAILED\nOK ran\nOK AFTER\nUNAVAILABLE\n"
     );
 }
 
