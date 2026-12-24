@@ -30,7 +30,9 @@ Line :: struct (T: Type, ALIGNMENT: int) #align ALIGNMENT {
 - It can stand with `#type_info_none` and the other directives of a struct header, in any order.
 - With `#no_padding` the size must be a multiple of `N` already.
 - `Type_Info_Struct.alignment` holds the alignment. `Code_Struct.alignment` holds it in checked code, and in unchecked code when `N` is a number.
-- Locals, globals and members are aligned, and so is `NewArray`. The default allocator only returns 16-byte aligned storage, so `New` asserts for a larger `N`, and a dynamic array may hold its elements at a lower alignment.
+- Locals, globals and members are aligned, and so is `NewArray`.
+- Allocators promise 16-byte alignment. For a type that needs more, `New`, dynamic arrays and the standard containers check the pointer they get and assert when it is not aligned. Give them an allocator that aligns that far, such as a `Pool` with its `alignment` set.
+- `Handle_Pool` and `Object_Pool` reject such a type at compile time.
 
 ## Size
 

@@ -221,6 +221,8 @@ sort_by_key :: (array: [] $T, key: (T) -> $R) {
 
     pairs := cast(*Keyed) alloc(array.count * size_of(Keyed));
 
+    check_element_alignment(pairs);
+
     defer free(pairs);
 
     for index: 0..array.count - 1 {
@@ -244,3 +246,5 @@ view :: (data: *$T, count: s64) -> [] T {
     result.count = count;
     return result;
 }
+
+#import "internal/allocation/element-alignment";

@@ -47,6 +47,7 @@ Pool_Statistics :: struct {
 // defer free(*particles);
 // ```
 init :: (pool: *Object_Pool($T), capacity: s64, backing := context.allocator) -> bool {
+    #assert align_of(T) <= BLOCK_ALIGNMENT "a pool's items are aligned to 16 bytes, less than this type needs";
     assert(pool.core.memory == null, "object pool is already initialized");
     if capacity <= 0 || capacity > MAX_SLOTS return false;
 
@@ -73,10 +74,12 @@ init :: (pool: *Object_Pool($T), capacity: s64, backing := context.allocator) ->
 // assert(capacity > 400);
 // ```
 init_in_memory :: (pool: *Object_Pool($T), memory: *void, bytes: s64) -> s64 {
+    #assert align_of(T) <= BLOCK_ALIGNMENT "a pool's items are aligned to 16 bytes, less than this type needs";
     assert(pool.core.memory == null, "object pool is already initialized");
     if memory == null || bytes <= 0 return 0;
 
     setup(*pool.core, memory, bytes, slot_size_of(T), MAX_SLOTS);
+
     return pool.core.capacity;
 }
 

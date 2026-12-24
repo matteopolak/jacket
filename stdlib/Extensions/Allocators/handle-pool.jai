@@ -85,6 +85,7 @@ Handle_Slot :: struct {
 // defer free(*entities);
 // ```
 init :: (pool: *Handle_Pool($T), capacity: s64, backing := context.allocator) -> bool {
+    #assert align_of(T) <= BLOCK_ALIGNMENT "a pool's items are aligned to 16 bytes, less than this type needs";
     assert(pool.owned_memory == null && pool.items == null, "handle pool is already initialized");
     if capacity <= 0 || capacity >= NO_SLOT return false;
 
@@ -110,10 +111,12 @@ init :: (pool: *Handle_Pool($T), capacity: s64, backing := context.allocator) ->
 // assert(capacity > 100);
 // ```
 init_in_memory :: (pool: *Handle_Pool($T), memory: *void, bytes: s64) -> s64 {
+    #assert align_of(T) <= BLOCK_ALIGNMENT "a pool's items are aligned to 16 bytes, less than this type needs";
     assert(pool.owned_memory == null && pool.items == null, "handle pool is already initialized");
     if memory == null || bytes <= 0 return 0;
 
     setup(pool, memory, bytes, NO_SLOT - 1);
+
     return pool.capacity;
 }
 

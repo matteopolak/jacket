@@ -18,7 +18,7 @@
 // Sources: [@jblow-2015-05-06-replacing-printf, 0:08:23], [@jblow-stream-2024-10-05-vrholio, 0:25:04], [@janpaul123-2021-02-10-jp-plays-jai-twitch-stream-2020, 1:47:23]
 array_reserve :: inline (array: *[..] $T, desired_items: s64) {
     array_reserve(cast(*Resizable_Array) array, desired_items, size_of(T));
-    assert(cast(u64) array.data % align_of(T) == 0, "allocator returned storage with insufficient alignment");
+    check_element_alignment(array.data, always = true);
 }
 
 // The untyped form of `array_reserve`, for code that only knows the element size in bytes.
@@ -75,6 +75,7 @@ maybe_grow :: inline (array: *Resizable_Array, element_size: s64) {
 // Sources: [@jblow-2017-02-01-game-engine-programming-animation-playback, 2:14:30], [@jblow-2016-03-04-q-code-modification, 0:02:10], [@jblow-2015-05-21-demo-implicit-context, 0:42:10]
 array_add :: (array: *[..] $T) -> *T {
     maybe_grow(cast(*Resizable_Array) array, size_of(T));
+    check_element_alignment(array.data);
     result := array.data + array.count;
 
     Initialize(result);
@@ -94,6 +95,7 @@ array_add :: (array: *[..] $T) -> *T {
 // Sources: [@jblow-2017-02-01-game-engine-programming-animation-playback, 2:14:30], [@jblow-2016-03-04-q-code-modification, 0:02:10], [@jblow-2015-05-21-demo-implicit-context, 0:42:10]
 array_add :: (array: *[..] $T, item: T) #no_abc {
     maybe_grow(cast(*Resizable_Array) array, size_of(T));
+    check_element_alignment(array.data);
     array.data[array.count] = item;
     array.count += 1;
 } @AddsToArray @GrowsArray
@@ -255,6 +257,7 @@ array_view :: inline (array: [] $T, index: int, count: int) -> [] T {
 array_insert_at :: (array: *[..] $T, item: T, index: int) {
     assert(index >= 0 && index <= array.count);
     maybe_grow(cast(*Resizable_Array) array, size_of(T));
+    check_element_alignment(array.data);
     i := array.count;
     while i > index {
         array.data[i] = array.data[i - 1];
@@ -543,6 +546,7 @@ array_resize :: (array: *[] $T, new_count: s64, $initialize := true) {
     memory := cast(*T) realloc(array.data, new_count * size_of(T), array.count * size_of(T));
 
     assert(memory != null || size_of(T) == 0, "array allocation failed");
+    check_element_alignment(memory);
     #if initialize if new_count > array.count initialize_elements(memory + array.count, new_count - array.count);
     array.data = memory;
     array.count = new_count;
@@ -600,8 +604,11 @@ resizable :: (a: [] $T, set_allocators := true) -> [..] T {
 // Sources: [@mimhufford/adventofcode, 2025/10.jai:79], [@rluba/uniform, program.jai:680], [@exercism/jai, exercises/shared/generator/canonical_data.jai:87]
 array_copy :: (array: [] $T) -> [] T {
     result: [] T = .{ array.count, cast(*T) alloc(array.count * size_of(T)) };
+
     assert(result.data != null || result.count == 0);
+    check_element_alignment(result.data);
     memcpy(result.data, array.data, array.count * size_of(T));
+
     return result;
 } @UseResult
 
