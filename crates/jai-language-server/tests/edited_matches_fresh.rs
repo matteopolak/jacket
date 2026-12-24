@@ -770,3 +770,85 @@ fn what_one_body_computes_for_every_body_stays_when_that_body_is_edited() {
         assert_same_diagnostics(source);
     }
 }
+
+/// A struct made again by an edit takes the instances of polymorphic structs made for it: what
+/// binding their parameters recorded does not stay beside what the new ones record.
+#[test]
+fn a_polymorphic_struct_parameter_has_the_facts_of_the_instances_left_by_an_edit() {
+    let source =
+        include_str!("../../../tests/compiler/regressions/procedure-of-call-overload-aliases.jai");
+    let mut edited = open(source);
+    let _ = answers(&edited, source);
+    let at = source.find("    y: float;").unwrap();
+    let place = position(source, at);
+    let mut current = source.to_owned();
+
+    current.insert(at, '\n');
+    edited
+        .change(
+            &uri(),
+            2,
+            &[TextChange {
+                range: Some(Range {
+                    start: place,
+                    end: place,
+                }),
+                range_length: None,
+                text: "\n".into(),
+            }],
+        )
+        .unwrap();
+    let _ = edited.diagnostics(&uri());
+
+    assert_eq!(
+        answers(&edited, &current),
+        answers(&open(&current), &current)
+    );
+}
+
+/// A struct literal inside `type_of` keeps its own type's answers after an edit beside it.
+#[test]
+fn a_literal_in_type_of_has_the_same_answers_after_blank_lines() {
+    assert_same(include_str!(
+        "../../../tests/compiler/regressions/lsp-struct-literal-in-type-of.jai"
+    ));
+}
+
+/// An operator made from a procedure of a call is answered after an edit as a fresh session
+/// answers it.
+#[test]
+fn an_operator_made_of_a_procedure_of_a_call_has_the_same_answers_after_blank_lines() {
+    assert_same(include_str!(
+        "../../../tests/compiler/regressions/operator-procedure-of-call.jai"
+    ));
+}
+
+/// A call inside `#code` is in no body: what colouring it looked up is asked again when the
+/// declaration it names is renamed.
+#[test]
+fn a_call_in_code_is_coloured_as_fresh_after_its_procedure_is_renamed() {
+    let source = "plain :: () {}\n\n#run {\n    code := #code {\n        plain();\n    };\n}\n\nmain :: () {}\n";
+    let renamed = source.replacen("plain", "other", 1);
+    let mut edited = open(source);
+    let _ = edited.semantic_tokens(&uri()).unwrap();
+
+    edited
+        .change(
+            &uri(),
+            2,
+            &[TextChange {
+                range: Some(Range {
+                    start: position(source, 0),
+                    end: position(source, "plain".len()),
+                }),
+                range_length: None,
+                text: "other".into(),
+            }],
+        )
+        .unwrap();
+
+    assert_eq!(
+        format!("{:?}", edited.semantic_tokens(&uri()).unwrap()),
+        format!("{:?}", open(&renamed).semantic_tokens(&uri()).unwrap())
+    );
+}

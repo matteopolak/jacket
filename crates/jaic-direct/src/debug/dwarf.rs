@@ -49,6 +49,7 @@ impl DwarfWriter {
 pub fn writer_for(target: Target, producer: &str) -> Result<Box<dyn DebugWriter>, Error> {
     let Some(arch) = target.arch() else {
         return Err(Error::Unsupported {
+            rule: crate::check::Rule::Target,
             what: "debug information for this target".into(),
             place: None,
         });

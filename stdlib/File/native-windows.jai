@@ -485,7 +485,7 @@ make_directory_if_it_does_not_exist :: (name: string, recursive := false) -> dir
 // ```
 // Sources: [@valigo-2026-06-16-power-simplicity-jai, 0:01:06], [@valigo-2025-10-22-advanced-jai-metaprogramming, 0:31:30], [@jblow-stream-2025-07-14-compiler-game-programming, 1:02:01]
 get_absolute_path :: inline (relative_path: string) -> string, success: bool {
-    path := Text.utf16_path(relative_path);
+    path := Text.to_utf16(relative_path); // the result is the caller's, without a `\\?\` prefix
 
     defer free(path);
     if !path return "", false;

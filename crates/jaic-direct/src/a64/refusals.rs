@@ -7,6 +7,7 @@ use jaic::ir::{Callee, Inst, Program, Sig};
 use jaic::target::Target;
 
 use crate::abi::{CallPlan, RetPlan};
+use crate::check::{Refusal, Rule};
 
 /// Why arm64 cannot pass a call of signature `sig`, if it cannot.
 pub fn refuses_sig(sig: &Sig, target: Target) -> Option<String> {
@@ -86,7 +87,7 @@ pub fn program_refusal(
     inst: &Inst,
     target: Target,
     asked: &Asked,
-) -> Option<String> {
+) -> Option<Refusal> {
     match inst {
         Inst::Call(call) => {
             let sig = match &call.callee {
@@ -99,9 +100,12 @@ pub fn program_refusal(
                 let symbol = &program.foreigns[id.0 as usize].symbol;
 
                 if symbol.starts_with("llvm.") && jaic::ir::LlvmIntrinsic::parse(symbol).is_none() {
-                    return Some(format!(
-                        "{} (the LLVM intrinsic `{symbol}`, which only LLVM compiles)",
-                        crate::check::inst_name(inst)
+                    return Some(Refusal::new(
+                        Rule::LlvmIntrinsic,
+                        format!(
+                            "{} (the LLVM intrinsic `{symbol}`, which only LLVM compiles)",
+                            crate::check::inst_name(inst)
+                        ),
                     ));
                 }
             }
@@ -112,7 +116,7 @@ pub fn program_refusal(
                 Callee::Indirect(..) => refuses_sig(sig, target),
             };
 
-            why.map(|why| format!("{} ({why})", crate::check::inst_name(inst)))
+            why.map(|why| Refusal::fault(format!("{} ({why})", crate::check::inst_name(inst))))
         }
         _ => None,
     }

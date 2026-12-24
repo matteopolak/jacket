@@ -45,6 +45,7 @@ pub fn debug_writer(target: Target, producer: &str) -> Result<Box<dyn DebugWrite
             TargetCpu::Arm64 => Machine::A64,
             _ => {
                 return Err(Error::Unsupported {
+                    rule: crate::check::Rule::Target,
                     what: "CodeView for this CPU".into(),
                     place: None,
                 });

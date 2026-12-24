@@ -21,7 +21,7 @@ native_launch :: (child: *Process, arguments: [] string, working_directory := ""
     command_text := builder_to_string(*command_builder);
 
     defer free(command_text);
-    command := Text.utf16_path(command_text);
+    command := Text.to_utf16(command_text);
 
     defer free(command);
     if !command return false;
@@ -43,7 +43,7 @@ native_launch :: (child: *Process, arguments: [] string, working_directory := ""
     directory: *u16;
 
     if working_directory.count > 0 {
-        directory = Text.utf16_path(working_directory);
+        directory = Text.to_utf16(working_directory); // `CreateProcessW` takes no `\\?\` folder
         if !directory return false;
     }
 
@@ -475,7 +475,7 @@ pipe_pair :: (stream: *Process.Pipe, is_input: bool) -> bool, Windows_Api.HANDLE
     }
 
     // Under `LOCAL\`: the only pipe names a process in an AppContainer may create.
-    name := Text.utf16_path(tprint("\\\\.\\pipe\\LOCAL\\cleanroom-io-%-%", Windows_Api.GetCurrentProcessId(), serial));
+    name := Text.to_utf16(tprint("\\\\.\\pipe\\LOCAL\\cleanroom-io-%-%", Windows_Api.GetCurrentProcessId(), serial));
 
     defer free(name);
     access: u32 = 1; // PIPE_ACCESS_INBOUND: parent reads child's output.

@@ -44,6 +44,9 @@ pub enum Owner {
     /// colour their callees): what resolving the callees recorded. A declaration they looked up
     /// that changes takes it back; they are asked about again when something needs them.
     Callees(ProcId),
+    /// As `Callees`, for calls in no body or header (inside `#code` of a top-level directive):
+    /// no one declaration owns them, so every edit of declarations takes them back.
+    LooseCallees,
     /// What asking whether a procedure's parameters take code recorded (a call asks of each
     /// parameter of each candidate). The answer is kept, so it is recorded for the first
     /// asker; it stays while any body that asked is there (`IdeFacts::note_probe`).

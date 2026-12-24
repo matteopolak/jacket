@@ -127,6 +127,9 @@ Adds an iOS target, C library bindings at any version, a language specification 
 
 #### Language and compiler
 
+- `return 1, b = 2;` works when the first result has no name.
+- A named `return` that leaves out an unnamed result is a compile error, not a run-time trap.
+- Hover keeps a parameter's size after an edit to the polymorphic struct it uses.
 - A macro's `return` that leaves out a result is an error, instead of returning garbage.
 - A macro's named results can be assigned in its body, as a procedure's can.
 - A pinned library's second module (`Vulkan/No_Prototypes`) uses the pinned version too.
@@ -188,6 +191,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 
 #### Standard library
 
+- `Extensions/File`, `File` and `File_Utilities` work with paths past 260 characters on Windows.
 - Managed PostgreSQL starts on Windows when an elevated user has no rights of their own on its folders.
 - `Curl` on Linux and Windows declares its polling, WebSocket and URL flags, and `harfbuzz` its version.
 - On Windows, moving the pointer over a window no longer fails with a cast overflow. (#113, @max3a3)

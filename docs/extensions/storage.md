@@ -36,7 +36,7 @@ NONE NOT_FOUND
 
 ## Names and errors
 
-`save`, `load`, `delete` and `list` take names that are relative and use `/`, such as `saves/slot-1.json`, and every platform refuses the same ones: what `asset_path_is_relative` of [Assets](assets.md) refuses, and also a `.` component, characters Windows can't have (`< > " | ? *` and control characters), a trailing `.` or space, a Windows device name such as `con` or `nul.txt`, a component over 200 bytes, a name over 1024, and a component that ends like the temporary file of an atomic write. `is_storage_name` asks without saving. Names that differ only in letter case are one save on Windows and macOS and two elsewhere.
+`save`, `load`, `delete` and `list` take names that are relative and use `/`, such as `saves/slot-1.json`, and every platform refuses the same ones: what `asset_path_is_relative` of [Assets](assets.md) refuses, and also a `.` component, characters Windows can't have (`< > " | ? *` and control characters), a trailing `.` or space, a Windows device name such as `con` or `nul.txt`, a component over 200 bytes, a name over 1024, and a component that ends like the temporary file of an atomic write. `is_storage_name` asks without saving. Names that differ only in letter case are one save on Windows and macOS and two elsewhere, and macOS alone also reads a composed letter (`é`) and the same letter written with a combining mark as one.
 
 | Error | Meaning |
 |---|---|

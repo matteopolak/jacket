@@ -1,9 +1,11 @@
 //! Taking recorded facts back, those of an owner or of a piece of text, and moving the rest to
 //! where an edit put their text. `retract` and `rebase` name every table of `IdeFacts`, so the
 //! compiler points here when one is added.
-use super::{IdeFacts, MemberIndex, holding};
+use super::{IdeFacts, IdeRef, IdeWhat, MemberIndex, holding};
 use crate::diagnostics::Diagnostic;
+use crate::fxhash::HashSet;
 use crate::ide::owned::{Contributions, Keyed, Located, OwnedLog, OwnedSet, Owner};
+use crate::sema::scope::EntityId;
 use crate::sema::value::ProcId;
 use crate::source::Span;
 
@@ -88,6 +90,34 @@ impl IdeFacts {
                     .map(|(_, error)| error.clone()),
             )
             .collect()
+    }
+
+    /// Takes back the references to any of `entities`, whoever recorded them.
+    pub(crate) fn retract_references_to(&mut self, entities: &HashSet<EntityId>) {
+        let names = |r: &IdeRef| {
+            matches!(r.what, IdeWhat::Entity(e) if entities.contains(&e))
+                || r.alias.is_some_and(|e| entities.contains(&e))
+        };
+
+        // Last first, so the places of those still to go do not move.
+        for at in (0..self.refs.len()).rev() {
+            if !names(&self.refs[at]) {
+                continue;
+            }
+
+            for mark in self
+                .sketch_runs
+                .iter_mut()
+                .flat_map(|run| std::iter::once(&mut run.from).chain(run.to.as_mut()))
+            {
+                if at < mark.refs {
+                    mark.refs -= 1;
+                }
+            }
+
+            self.ref_removals.push(at, 1);
+            self.refs.remove(at);
+        }
     }
 
     /// Takes back everything `owner` recorded, so it can be checked again.

@@ -121,8 +121,9 @@ mod generate {
         named: bool,
     ) -> Result<Result<Vec<PathBuf>, String>, String> {
         let module_asm = std::mem::take(&mut program.module_asm);
-        let mut objects = match jaic_direct::emit_objects(program, options, path) {
-            Ok(objects) => objects,
+        // Only the check can leave the build to LLVM: what fails once code is being made stops it.
+        let checked = match jaic_direct::check_build(program, options) {
+            Ok(checked) => checked,
             Err(
                 e @ jaic_direct::Error::Unsupported {
                     ..
@@ -133,6 +134,8 @@ mod generate {
             }
             Err(e) => return Err(e.to_string()),
         };
+        let mut objects = jaic_direct::emit_checked(program, &checked, options, path)
+            .map_err(|e| e.to_string())?;
 
         if !module_asm.is_empty() {
             let mut assembly = Program {

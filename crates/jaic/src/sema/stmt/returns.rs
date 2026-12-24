@@ -148,8 +148,12 @@ impl Compiler {
         span: Span,
     ) -> Result<()> {
         let mut positional = 0;
+        let mut written = vec![false; frame.result_slots.len()];
+        let mut named_so_far = false;
 
         for v in values {
+            named_so_far |= v.name.is_some();
+
             let index = if let Some(n) = v.name {
                 let found = frame
                     .named_results
@@ -169,34 +173,38 @@ impl Compiler {
                 positional += 1;
                 positional - 1
             };
-            let Some(&(ty, _)) = frame.result_slots.get(index) else {
+            let Some(&(ty, slot)) = frame.result_slots.get(index) else {
                 let types: Vec<TypeId> = frame.result_slots.iter().map(|s| s.0).collect();
 
                 return Err(Box::new(self.too_many_returns(&types, values, span)));
             };
-            let Some((_, addr)) = frame.named_results[index] else {
-                return crate::sema::err_help(
-                    Code::ReturnValue,
-                    v.value.span,
-                    "return value has no name to assign",
-                    "name the result in the macro header, such as `-> (a: int, b: int)`",
-                );
+            let addr = match frame.named_results[index] {
+                Some((_, addr)) => addr,
+                // Written by position before any name, straight into what the expansion yields.
+                None if !named_so_far => slot,
+                None => {
+                    return crate::sema::err_help(
+                        Code::ReturnValue,
+                        v.value.span,
+                        "return value has no name to assign",
+                        "name the result in the macro header, such as `-> (a: int, b: int)`",
+                    );
+                }
             };
             let op = self.check_expr(f, scope, &v.value, Some(ty))?;
             let op = self.convert(f, op, ty, &v.value)?;
             let (_, value) = self.rvalue(f, op, v.value.span)?;
 
             self.store_value(f, ty, addr, value, v.value.span)?;
+            written[index] = true;
         }
 
+        let types: Vec<TypeId> = frame.result_slots.iter().map(|s| s.0).collect();
+
+        self.require_unnamed_results(&types, &written, |i| frame.named_results[i].is_some(), span)?;
         self.emit_defers(f, frame.defer_depth.position(), span)?;
-
-        if frame.named_results.iter().all(Option::is_some) {
-            self.store_named_results(f, frame, 0, span)?;
-            f.b.jump(frame.exit_block);
-        } else {
-            self.emit_trap(f, crate::ir::CheckReason::MissingReturn, span)?;
-        }
+        self.store_named_results(f, frame, 0, span)?;
+        f.b.jump(frame.exit_block);
 
         Ok(())
     }
@@ -221,8 +229,14 @@ impl Compiler {
         let names = self.signature(proc, span)?.return_names.clone();
         let types = f.return_types.clone();
         let mut positional = 0;
+        let mut written = vec![false; types.len()];
+        let mut named_so_far = false;
+        // Results without a name that got a slot of their own for this `return`.
+        let mut unnamed = Vec::new();
 
         for v in values {
+            named_so_far |= v.name.is_some();
+
             let index = if let Some(n) = v.name {
                 names
                     .iter()
@@ -253,22 +267,72 @@ impl Compiler {
             let Some(&ty) = types.get(index) else {
                 return Err(Box::new(self.too_many_returns(&types, values, span)));
             };
-            let Some(addr) = f.named_results[index] else {
-                return crate::sema::err_help(
-                    Code::ReturnValue,
-                    v.value.span,
-                    "return value has no name to assign",
-                    "name the result in the procedure header, such as `-> (a: int, b: int)`",
-                );
+            let addr = match f.named_results[index] {
+                Some(addr) => addr,
+                // Written by position before any name: held where the result is returned from,
+                // as a named result is, until the `return` ends.
+                None if !named_so_far => {
+                    let addr = match f.return_outs[index] {
+                        Some(out) if self.is_memory_type(ty) => out,
+                        _ => {
+                            let size = self.size_of(ty, v.value.span)?;
+                            let align = self.align_of(ty, v.value.span)?;
+
+                            f.b.alloca(size.max(1), align)
+                        }
+                    };
+
+                    f.named_results[index] = Some(addr);
+                    unnamed.push(index);
+                    addr
+                }
+                None => {
+                    return crate::sema::err_help(
+                        Code::ReturnValue,
+                        v.value.span,
+                        "return value has no name to assign",
+                        "name the result in the procedure header, such as `-> (a: int, b: int)`",
+                    );
+                }
             };
             let op = self.check_expr(f, scope, &v.value, Some(ty))?;
             let op = self.convert(f, op, ty, &v.value)?;
             let (_, val) = self.rvalue(f, op, v.value.span)?;
 
             self.store_value(f, ty, addr, val, v.value.span)?;
+            written[index] = true;
         }
 
-        self.emit_fallthrough_return(f, span)
+        self.require_unnamed_results(&types, &written, |i| f.named_results[i].is_some(), span)?;
+        let result = self.emit_fallthrough_return(f, span);
+
+        for index in unnamed {
+            f.named_results[index] = None;
+        }
+
+        result
+    }
+
+    /// A result without a name has no value but the one a `return` writes for it.
+    fn require_unnamed_results(
+        &self,
+        types: &[TypeId],
+        written: &[bool],
+        named: impl Fn(usize) -> bool,
+        span: Span,
+    ) -> Result<()> {
+        let Some(i) = (0..types.len()).find(|&i| !written[i] && !named(i)) else {
+            return Ok(());
+        };
+
+        Err(Box::new(
+            Diagnostic::new(
+                Code::MissingReturnValue,
+                span,
+                format!("missing return value {} of {}", i + 1, types.len()),
+            )
+            .with_help(self.returns_help(types)),
+        ))
     }
 
     /// What the procedure returns, for the help of a `return` with the wrong values.

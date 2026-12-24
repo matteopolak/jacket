@@ -24,10 +24,23 @@ to_utf16 :: (text: string) -> *u16 {
     return result;
 }
 
-// As to_utf16, for paths and names, which are never empty.
+// As to_utf16, for the path of a file or folder, which is never empty. Every Windows call that takes a path gets it from
+// here: without the `\\?\` prefix Windows stops at 260 characters (248 for a new folder), so a path whose full form is that
+// long is made absolute and normalized and given the prefix (`\\?\UNC\` for a share). A shorter one is passed as written.
 utf16_path :: (text: string) -> *u16 {
     if text.count == 0 return null;
-    return to_utf16(text);
+
+    path := to_utf16(text);
+
+    if !path return null;
+
+    long := extended(path);
+
+    if !long return path;
+
+    free(path);
+
+    return long;
 }
 
 // Converts count units; -1 reads up to the terminating NUL, which the result does not include.
@@ -55,6 +68,57 @@ utf8_text :: (text: *u16, count: s64) -> string, bool {
 }
 
 #scope_file
+
+LONG_PATH :: 248;
+
+// The `\\?\` form of `path` when its full form needs one, or null.
+extended :: (path: *u16) -> *u16 {
+    length := 0;
+
+    while path[length] length += 1;
+
+    separator :: (unit: u16) -> bool {
+        return unit == #char "\\" || unit == #char "/";
+    }
+
+    // Windows counts a rooted path as written, before `.` and `..` are taken out of it, and a relative one once it is full.
+    rooted := length >= 3 && ((path[1] == #char ":" && separator(path[2])) || (separator(path[0]) && separator(path[1])));
+
+    if rooted && length < LONG_PATH return null;
+
+    needed := Windows_Api.GetFullPathNameW(path, 0, null, null);
+
+    if needed == 0 return null;
+
+    full := cast(*u16) alloc(cast(s64) needed * 2);
+
+    if !full return null;
+
+    defer free(full);
+
+    count := cast(s64) Windows_Api.GetFullPathNameW(path, needed, full, null);
+
+    if count == 0 || count >= needed return null;
+    if length < LONG_PATH && count < LONG_PATH return null;
+
+    share := separator(full[0]) && separator(full[1]);
+
+    // A device (`\\.\`) or a path that has the prefix already.
+    if share && (full[2] == #char "." || full[2] == #char "?") return null;
+
+    prefix := ifx share then "\\\\?\\UNC\\" else "\\\\?\\";
+    skipped := ifx share then 2 else 0; // the share's own `\\`
+    result := cast(*u16) alloc((prefix.count + count - skipped + 1) * 2);
+
+    if !result return null;
+
+    for 0..prefix.count - 1 result[it] = prefix[it];
+
+    memcpy(result + prefix.count, full + skipped, (count - skipped + 1) * 2);
+
+    return result;
+}
+
 #import "Basic";
 Windows_Api :: #import "internal/bindings/windows-api/kernel";
 Native_Path :: #import "internal/native-path";
