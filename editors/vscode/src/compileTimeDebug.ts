@@ -92,8 +92,14 @@ export function completeConfiguration(
 ): { type: string; request: string; name: string; [key: string]: unknown } {
   const what = type === "jai" ? "Debug" : "Debug compile time of";
   const empty = config.type === undefined;
-  const target = typeof config.file === "string" ? config.file : file;
-  const mode = empty && target ? launchMode(target, exists) : {};
+  // The editor's file is only one to debug if it is Jai (a `launch.json` often has the focus), and
+  // a configuration that names a project or a build script already says what to build.
+  const named = type === "jai" && (config.via === "project" || config.via === "script");
+  const open = !named && file?.endsWith(".jai") ? file : undefined;
+  const target = typeof config.file === "string" ? config.file : open;
+  const found: { via?: Via; target?: string; projectRoot?: string } = empty && target ? launchMode(target, exists) : {};
+  // For a file alone, `jacket debug` looks for the `jacket.toml` above it: its folder is not the project's.
+  const mode = type === "jai" && found.via === "file" ? { via: found.via, target: found.target } : found;
   return {
     type,
     request: "launch",

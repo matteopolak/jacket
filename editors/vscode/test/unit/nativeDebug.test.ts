@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import * as path from "node:path";
 import { describe, it } from "node:test";
+import { completeConfiguration } from "../../src/compileTimeDebug";
 import { jacketDebug, jacketDebugArguments, optimizedWarning, projectConfiguration } from "../../src/nativeDebug";
 
 const root = path.resolve("/work/game");
@@ -54,5 +55,24 @@ describe("debugging a jacket project", () => {
     assert.equal(projectConfiguration(source, undefined, "win32", inProject), undefined);
     assert.equal(jacketDebug({ file: source }, "win32", inProject), undefined);
     assert.equal(jacketDebug({ file: source, program: "out/game" }, "linux", inProject), undefined);
+  });
+});
+
+const launchJson = path.join(root, ".vscode", "launch.json");
+const debugged = (config: Record<string, unknown>, open: string) => jacketDebug({ ...completeConfiguration(config, "jai", open, inProject) } as { file?: string }, "linux", inProject);
+
+describe("completing a jai configuration from the open editor", () => {
+  it("never takes a file that is not Jai", () => {
+    assert.equal(completeConfiguration({ type: "jai" }, "jai", launchJson, inProject).file, undefined);
+    assert.equal(completeConfiguration({}, "jai", launchJson, inProject).file, undefined);
+  });
+
+  it("debugs the project a configuration names, not the file in the editor", () => {
+    assert.deepEqual(debugged({ type: "jai", via: "project", projectRoot: root, bin: "server" }, source), { projectRoot: root });
+  });
+
+  it("runs a file of a project in the project's folder, with or without a launch.json", () => {
+    assert.equal(debugged({}, source)?.projectRoot, root);
+    assert.equal(debugged({ type: "jai" }, source)?.projectRoot, root);
   });
 });
