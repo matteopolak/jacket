@@ -1,3 +1,4 @@
+// test: skip_on(.WASM, reason = "Iprof has no clock for it")
 // Ours: `select_parent` moves up the call graph, and stays put on a zone with no parent.
 #import "Basic";
 I :: #import "Iprof"(IMPORT_MODE = .CLIENT, MANUAL_MODE = true, USE_GRAPHICS = false, DO_HISTORY = false);

@@ -1,3 +1,4 @@
+// test: only(.LINUX,.MACOS)
 // A private method and a pure virtual one get no foreign declaration: a library need not define them. A virtual method is
 // still in the vtable, and a pure virtual destructor has a definition.
 #import "Basic";

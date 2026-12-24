@@ -1,3 +1,4 @@
+// test: skip_on(.WASM, reason = "Iprof has no clock for it")
 // Ours: automatic zones on another thread are left out, so they don't disturb the profiling thread's open zones.
 #import "Basic";
 #import "Thread";
