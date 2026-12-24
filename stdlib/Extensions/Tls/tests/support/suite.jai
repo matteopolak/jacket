@@ -1116,6 +1116,26 @@ test_names_outside_dns_entries :: () {
     Tls.tls_config_free(*client_config);
 }
 
+// Every reason is in the text, however many there are.
+test_several_reasons :: () {
+    expired := make_config("expired", "");
+    client_config := make_config("", "other_ca");
+
+    init(*expired);
+    init(*client_config);
+
+    pair := connect_pair(*expired, *client_config, "other.test");
+
+    assert(pair.client.error.kind == .VERIFY);
+
+    text := Tls.detail(*pair.client.error);
+
+    assert(has(text, "expired") && has(text, "Common Name") && has(text, "trusted"), "message: '%'", text);
+
+    Tls.tls_config_free(*expired);
+    Tls.tls_config_free(*client_config);
+}
+
 test_name_check_off :: () {
     wrong := make_config("wrong_name", "");
     unknown := make_config("unknown", "");
@@ -1999,6 +2019,8 @@ run_all :: () {
     test_certificate_names();
     progress("test_names_outside_dns_entries");
     test_names_outside_dns_entries();
+    progress("test_several_reasons");
+    test_several_reasons();
     progress("test_name_check_off");
     test_name_check_off();
     progress("test_leaf_is_not_a_root");

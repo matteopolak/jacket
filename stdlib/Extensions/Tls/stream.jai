@@ -1135,7 +1135,8 @@ handshake_failure :: (stream: *Tls_Stream, result: s32) -> Tls_Error {
 
 // The reasons mbedTLS found, in words.
 verify_failure :: (flags: u32) -> Tls_Error {
-    buffer: [160] u8;
+    // Room for every reason: the library gives no text at all when they do not fit.
+    buffer: [1024] u8;
 
     count := mbedtls_x509_crt_verify_info(buffer.data, buffer.count, temp_c_string(""), flags);
     text := string.{ max(count, 0), buffer.data };
