@@ -329,10 +329,8 @@ pub fn link(request: &LinkRequest) -> Result<(), String> {
         }
 
         if sanitize.coverage {
-            let source = temporary_file("c");
+            let source = write_temporary_file("c", COVERAGE_RUNTIME)?;
 
-            std::fs::write(&source, COVERAGE_RUNTIME)
-                .map_err(|e| format!("could not write `{}`: {e}", source.display()))?;
             cmd.args(["-w", "-O1"]).arg(&source);
             coverage_source = Some(source);
         }
@@ -367,10 +365,8 @@ pub fn link(request: &LinkRequest) -> Result<(), String> {
 
         // The debugger visualizers go into the PDB, where Visual Studio, WinDbg and cdb load them
         // (docs/targets/debugger-visualizers.md).
-        let file = temporary_file("natvis");
+        let file = write_temporary_file("natvis", NATVIS)?;
 
-        std::fs::write(&file, NATVIS)
-            .map_err(|e| format!("could not write `{}`: {e}", file.display()))?;
         cmd.arg(format!("{prefix}/NATVIS:{}", file.display()));
         natvis = Some(file);
     }
@@ -623,19 +619,51 @@ fn stage_import_dlls(args: &[LinkArg], output: &Path) -> Result<(), String> {
 /// The natvis file every PDB carries (`editors/debugger/jai.natvis`).
 const NATVIS: &str = include_str!("../../../editors/debugger/jai.natvis");
 
-/// A temporary path for a file of one link: links can run at once in one process.
-fn temporary_file(extension: &str) -> PathBuf {
+/// Writes `text` to a new temporary file for one link: links can run at once in one process.
+/// The temporary folder is shared, so a file that is already there, or a link someone else put
+/// there, is never written through.
+fn write_temporary_file(extension: &str, text: &str) -> Result<PathBuf, String> {
     static NEXT: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
-    let n = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
 
-    std::env::temp_dir().join(format!("jaic-{}-{n}.{extension}", std::process::id()))
+    loop {
+        let n = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let path =
+            std::env::temp_dir().join(format!("jaic-{}-{n}.{extension}", std::process::id()));
+        let written = std::fs::File::create_new(&path)
+            .and_then(|mut file| std::io::Write::write_all(&mut file, text.as_bytes()));
+
+        match written {
+            Ok(()) => return Ok(path),
+            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {}
+            Err(e) => return Err(format!("could not write `{}`: {e}", path.display())),
+        }
+    }
 }
 
 #[cfg(test)]
 mod temporary_files {
+    #[cfg(unix)]
     #[test]
-    fn each_link_of_a_process_has_its_own() {
-        assert_ne!(super::temporary_file("c"), super::temporary_file("c"));
+    fn a_link_left_where_a_file_would_go_is_not_written_through() {
+        let first = super::write_temporary_file("test", "one").unwrap();
+        let name = first.file_name().unwrap().to_string_lossy().into_owned();
+        let (stem, _) = name.rsplit_once('-').unwrap();
+        let victim = first.with_file_name(format!("{stem}-victim"));
+
+        std::fs::write(&victim, "kept").unwrap();
+        // Whatever number comes next, a link is waiting there.
+        let planted: Vec<_> = (0..64)
+            .map(|n| first.with_file_name(format!("{stem}-{n}.test")))
+            .filter(|path| std::os::unix::fs::symlink(&victim, path).is_ok())
+            .collect();
+        let second = super::write_temporary_file("test", "two").unwrap();
+
+        assert_eq!(std::fs::read_to_string(&victim).unwrap(), "kept");
+        assert_eq!(std::fs::read_to_string(&second).unwrap(), "two");
+
+        for path in planted.iter().chain([&first, &second, &victim]) {
+            let _ = std::fs::remove_file(path);
+        }
     }
 }
 
