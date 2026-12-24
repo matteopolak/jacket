@@ -257,7 +257,7 @@ csi :: (g: *Grid, final: u8) {
         case #char "T"; scroll_down(g, n);
         case #char "r";
             top := n - 1;
-            bottom := ifx g.params[1] == 0 then g.rows - 1 else g.params[1] - 1;
+            bottom := ifx g.params[1] == 0 then g.rows - 1 else min(g.params[1], g.rows) - 1;
 
             if top < bottom && bottom < g.rows {
                 g.top = top;

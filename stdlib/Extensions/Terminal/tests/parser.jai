@@ -292,3 +292,12 @@ an_unknown_erase_parameter_erases_nothing :: () {
     expect_equal(two_rows("abcd\x1b[5J"), "abcd|    ");
     expect_equal(two_rows("abcd\r\x1b[5K"), "abcd|    ");
 } @test
+
+a_scroll_region_past_the_screen_ends_at_its_last_row :: () {
+    g := make_grid(4, 4);
+
+    defer free_grid(*g);
+    feed(*g, "\x1b[1;2r\x1b[2;99r");
+    expect_equal(g.top, 1);
+    expect_equal(g.bottom, 3);
+} @test
