@@ -654,6 +654,7 @@ impl Compiler {
                             ty, ..
                         } = self.resolve_entity(id)?
                         {
+                            self.ty.check_using_target(ty, value.span)?;
                             let entry = self.filter_using_entry(
                                 scope,
                                 UsingEntry::Place {
@@ -677,7 +678,10 @@ impl Compiler {
         let op = self.check_expr(f, scope, value, None)?;
         let entry = match op {
             Operand::Module(m) => UsingEntry::Module(m, None),
-            Operand::Type(t) => UsingEntry::Type(t),
+            Operand::Type(t) => {
+                self.ty.check_using_target(t, value.span)?;
+                UsingEntry::Type(t)
+            }
             // `using fruit.tag;` on an enum value brings in the enum's names (match-jai).
             op if matches!(self.ty.types.kind(op.ty()), TypeKind::Enum(_)) => {
                 UsingEntry::Type(op.ty())
@@ -778,14 +782,17 @@ impl Compiler {
 
 impl TypeState {
     /// `using x;` on a variable needs a struct (or union) or enum, or a pointer to one.
-    fn check_using_target(&self, ty: TypeId, span: Span) -> Result<()> {
+    pub(in crate::sema) fn check_using_target(&self, ty: TypeId, span: Span) -> Result<()> {
         let target = self.types.pointee(ty).unwrap_or(ty);
 
         if self
             .types
             .as_struct(self.types.repr_struct(target))
             .is_some()
-            || matches!(self.types.kind(self.types.repr(target)), TypeKind::Enum(_))
+            || matches!(
+                self.types.kind(self.types.repr_struct(target)),
+                TypeKind::Enum(_)
+            )
         {
             return Ok(());
         }

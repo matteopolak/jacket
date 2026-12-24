@@ -169,6 +169,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - The editor's inline, extract, rename and `#run` replacement actions no longer change what the code does.
 - A `\d` string escape above 255 is an error instead of wrapping to another byte.
 - `x.(T, name)` rejects a misspelled cast modifier instead of truncating.
+- `using` on a number is rejected for globals and types too, not only for locals.
 - `return 1, b = 2;` works when the first result has no name.
 - A `return` that writes one result twice is an error.
 - A named `return` that leaves out an unnamed result is a compile error, not a run-time trap.

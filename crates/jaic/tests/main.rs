@@ -360,6 +360,8 @@ mod unsigned_negation;
 mod unused_struct_defaults;
 #[path = "using_clash_spans.rs"]
 mod using_clash_spans;
+#[path = "using_needs_members.rs"]
+mod using_needs_members;
 #[path = "using_parameter_writes.rs"]
 mod using_parameter_writes;
 #[path = "using_redeclaration.rs"]
