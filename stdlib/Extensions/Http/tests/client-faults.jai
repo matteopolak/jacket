@@ -53,7 +53,22 @@ serve_connection :: (stream: Io.Tcp_Stream) {
         _, _, after := split_from_left(head, " ");
         _, target := split_from_left(after, " ");
 
+        if target == "/hang-up" return;
+
         Io.write(stream, reply_to(target));
+
+        if target == "/then-408" {
+            Io.sleep(100);
+            Io.write(stream, "HTTP/1.1 408 Request Timeout\r\nContent-Length: 7\r\nConnection: close\r\n\r\nexpired");
+
+            return;
+        }
+
+        if target == "/then-close" {
+            Io.sleep(100);
+
+            return;
+        }
     }
 }
 
@@ -124,6 +139,42 @@ cross_origin_redirect :: (api: *Client) {
     check(!contains(head, "virtual.example") && contains(head, "Host: localhost:"), "the new origin's Host: %", head);
 }
 
+// What a server sends on a connection nothing was asked on, such as the `408` some send before they close an
+// idle one, is not the answer to the next request.
+unsolicited_answer :: (api: *Client) {
+    close_idle_connections();
+
+    text := answer(api, .{ url = "/then-408" });
+
+    check(text == "/then-408", "the first answer: %", text);
+
+    Io.sleep(300);
+
+    text = answer(api, .{ url = "/after" });
+    check(text == "/after", "the next request is not answered by what came unasked: %", text);
+}
+
+// A server that closed an idle connection: the next request goes on a new one, a `POST` included, and is sent once.
+closed_while_idle :: (api: *Client) {
+    close_idle_connections();
+
+    text := answer(api, .{ url = "/then-close" });
+
+    check(text == "/then-close", "the first answer: %", text);
+
+    Io.sleep(300);
+
+    before := heads.count;
+
+    text = answer(api, .{ method = .POST, url = "/once" });
+    check(text == "/once" && heads.count == before + 1, "a POST after the close: % (% requests)", text, heads.count - before);
+
+    // A connection that closes after it has taken the request: a POST is not repeated behind the caller's back.
+    before = heads.count;
+    text = answer(api, .{ method = .POST, url = "/hang-up" });
+    check(begins_with(text, "TRANSPORT") && heads.count == before + 1, "a POST that got no answer: % (% requests)", text, heads.count - before);
+}
+
 main :: () {
     if !supported() return;
 
@@ -146,6 +197,8 @@ main :: () {
         relative_with_url_in_query(*api);
         query_only_location(*api);
         cross_origin_redirect(*api);
+        unsolicited_answer(*api);
+        closed_while_idle(*api);
 
         close_idle_connections();
         Io.close(listener);
