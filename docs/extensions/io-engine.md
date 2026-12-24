@@ -154,7 +154,7 @@ main :: () {
 
 ## Readers, writers and deadlines
 
-`Reader` and `Writer` are small vtables, so sources can be added, a TLS stream being one, and `reader_of` and `writer_of` wrap `*Io_File`, `Tcp_Stream` and `*Pipe_Stream`. They offer `read` (0 is the end), `read_full`, `write` (all of it), `write_some`, `close`, `wait_readable` (returns when a read wouldn't wait, which the HTTP server uses to keep idle connections without buffers), `read_all`, `read_file`, `write_file` and `read_json`. A reader and writer over one TCP stream share the connection, so close only one.
+`Reader` and `Writer` are small vtables, so sources can be added, a TLS stream being one, and `reader_of` and `writer_of` wrap `*Io_File`, `Tcp_Stream` and `*Pipe_Stream`. They offer `read` (0 is the end), `read_full`, `write` (all of it), `write_some`, `close`, `wait_readable` (returns when a read wouldn't wait, which the HTTP server uses to keep idle connections without buffers), `read_all`, `read_file`, `write_file` and `read_json`. A reader and writer over one TCP stream share the connection, so close only one. Closing suspends the calling fiber until the system has closed, unless you pass `now = true`, so other fibers run meanwhile: a loop that closes the streams of a list they edit walks a copy of it.
 
 ```jai fragment
 file, error := Io.open_file("log.txt", .READ);
