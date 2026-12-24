@@ -471,7 +471,9 @@ clamp_length :: inline (v: $V/Vec, low: V.T, high: V.T) -> V #modify {
 angle_between :: inline (a: $V/Vec, b: V) -> V.T #modify {
     return float_elements(V, "angle_between");
 } {
-    cosine := dot(a, b) / Math.sqrt(length_squared(a) * length_squared(b));
+    u := largest_element_to_one(a);
+    w := largest_element_to_one(b);
+    cosine := dot(u, w) / Math.sqrt(length_squared(u) * length_squared(w));
     return Math.acos(scalar_clamp(cosine, -1, 1));
 }
 
@@ -484,7 +486,9 @@ signed_angle :: inline (a: $V/Vec, b: V) -> V.T #modify {
     if lane_count(V) != 2 return false, tprint("Linear: signed_angle needs 2-element vectors, not %", short_name(V));
     return float_elements(V, "signed_angle");
 } {
-    return Math.atan2(perp_dot(a, b), dot(a, b));
+    u := largest_element_to_one(a);
+    w := largest_element_to_one(b);
+    return Math.atan2(perp_dot(u, w), dot(u, w));
 }
 
 // The unit vector at `angle` radians counterclockwise from +X: `(cos, sin)`.
@@ -1268,6 +1272,15 @@ approx_equal :: inline (a: $T, b: T, epsilon: T) -> bool #modify {
 }
 
 #scope_module
+
+// `v` scaled so that its largest element has magnitude 1, which keeps its direction and lets
+// products of elements neither overflow nor vanish. A zero or infinite vector is left as it is.
+largest_element_to_one :: inline (v: $V/Vec) -> V {
+    largest := max_element(abs(v));
+
+    if largest > 0 && largest - largest == 0 return v / largest;
+    return v;
+}
 
 is_vector_type :: (V: Type) -> bool, string {
     info := cast(*Type_Info) V;

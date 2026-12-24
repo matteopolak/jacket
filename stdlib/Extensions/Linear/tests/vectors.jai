@@ -196,3 +196,20 @@ printing :: () {
     expect(tprint("%", Vec3.{ 1, 2, 3 }) == "{1, 2, 3}", tprint("Vec3 prints as %", Vec3.{ 1, 2, 3 }));
     expect(tprint("%", IVec2.{ -1, 4 }) == "{-1, 4}", "IVec2");
 } @test
+
+angles_of_very_long_and_very_short_vectors :: () {
+    for scale: float32.[1.0e-30, 1.0e-23, 1, 1.0e10, 1.0e30] {
+        x := Vec3.X * scale;
+        y := Vec3.Y * scale;
+        diagonal := (Vec3.X + Vec3.Y) * scale;
+
+        expect(angle_between(x, x) == 0, tprint("parallel at %", scale));
+        expect(approx_equal(angle_between(x, y), PI / 2, VEC_EPS), tprint("square at %: %", scale, angle_between(x, y)));
+        expect(approx_equal(angle_between(x, diagonal), PI / 4, VEC_EPS), tprint("45 degrees at %: %", scale, angle_between(x, diagonal)));
+        expect(approx_equal(signed_angle(Vec2.Y * scale, Vec2.X * scale), -PI / 2, VEC_EPS), tprint("signed at %", scale));
+        expect(approx_equal(signed_angle(Vec2.X * scale, (Vec2.X + Vec2.Y) * scale), PI / 4, VEC_EPS), tprint("signed 45 at %", scale));
+    }
+
+    expect(approx_equal(angle_between(DVec3.X * 1.0e200, DVec3.Y * 1.0e-200), cast(float64) PI / 2, 1.0e-6), "float64");
+    expect(signed_angle(Vec2.ZERO, Vec2.X) == 0, "a zero vector");
+} @test
