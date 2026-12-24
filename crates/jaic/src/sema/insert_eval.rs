@@ -3,8 +3,12 @@ use std::sync::Arc;
 
 use super::Value;
 use super::lower::{FnCtx, Operand};
+use super::scope::ScopeKind;
 use super::{Compiler, Result, ScopeId, Span, TypeId, ast, err, err_help};
 use crate::diagnostics::Code;
+
+/// How many `#insert`s deep code is checked before it is taken to insert itself.
+const MAX_CODE_INSERT_DEPTH: u32 = 256;
 
 impl Compiler {
     /// `#insert` where an expression stands: checks the inserted expression in the scope whose
@@ -100,19 +104,35 @@ impl Compiler {
     /// Code may insert itself (`A :: #code { #insert A; }`), so what is checked inside one
     /// `#insert` is bounded. The caller restores the depth.
     pub(super) fn enter_code_insert(&mut self, at: Span) -> Result<()> {
-        const MAX_CODE_INSERT_DEPTH: u32 = 256;
-
         if self.code_insert_depth == MAX_CODE_INSERT_DEPTH {
-            return err_help(
-                Code::InsertStringsNested,
-                at,
-                format!("#insert is nested more than {MAX_CODE_INSERT_DEPTH} deep"),
-                "Code that inserts itself never ends: stop the recursion with `#if`",
-            );
+            return Self::inserted_too_deep(at);
         }
 
         self.code_insert_depth += 1;
         Ok(())
+    }
+
+    /// Fails for a struct at `at`, written in `scope`, inside too many other structs. Source
+    /// cannot nest that far, so `#insert` did: Code that declares a struct which inserts the
+    /// Code again has a member type that is laid out after its `#insert` was left.
+    pub(super) fn check_struct_nesting(&self, scope: ScopeId, at: Span) -> Result<()> {
+        let enclosing = std::iter::successors(Some(scope), |&s| self.scope(s).parent)
+            .filter(|&s| matches!(self.scope(s).kind, ScopeKind::Struct(_)))
+            .nth(MAX_CODE_INSERT_DEPTH as usize);
+
+        match enclosing {
+            Some(_) => Self::inserted_too_deep(at),
+            None => Ok(()),
+        }
+    }
+
+    fn inserted_too_deep<T>(at: Span) -> Result<T> {
+        err_help(
+            Code::InsertStringsNested,
+            at,
+            format!("#insert is nested more than {MAX_CODE_INSERT_DEPTH} deep"),
+            "Code that inserts itself never ends: stop the recursion with `#if`",
+        )
     }
 
     /// Evaluate the operand of `#insert`. `#insert -> string { ... }` (or `-> Code`) is a

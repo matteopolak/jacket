@@ -163,6 +163,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 
 #### Language and compiler
 
+- A struct whose inserted `Code` declares it again is an error, not a hang.
 - A note about a declaration underlines its name, not the whole header.
 - `inline 5;` is an error: `inline` needs a call or a procedure.
 - A lone `@` is an error, not an empty note.
