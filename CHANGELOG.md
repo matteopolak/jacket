@@ -255,6 +255,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - A static library named `alpha` is written as `alpha.a`, where `#library` finds it.
 - A linker that exits 0 without writing the program is now an error.
 - An invalid build option value names the field instead of reporting an internal error.
+- Errors about a `+Plugin` argument name the plugin and the option at fault.
 
 #### Standard library
 
