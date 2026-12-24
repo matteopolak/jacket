@@ -33,7 +33,9 @@ async function run() {
   if (typeof WebAssembly.Suspending !== "function") throw new Error("This browser lacks WebAssembly JSPI.");
 
   const file = document.body.dataset.wasm;
-  const bytes = await (await fetch(file)).arrayBuffer();
+  const response = await fetch(encodeURIComponent(file));
+  if (!response.ok) throw new Error(`Cannot load ${file}: HTTP ${response.status}.`);
+  const bytes = await response.arrayBuffer();
   // What the program prints, a line at a time, goes to the console and the status bar.
   const lines = lineOutput((line, stream) => {
     (stream === "stderr" ? console.error : console.log)(line);
