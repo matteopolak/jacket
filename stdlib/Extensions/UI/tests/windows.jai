@@ -489,4 +489,37 @@
         expect_equal(point.x, 920.0);
         expect_equal(point.y, 20.0);
     } @test
+
+    closing_a_window_frees_the_popups_open_in_it :: () {
+        freed := 0;
+        ui := headless(.{ width = 800, height = 600 });
+
+        frame(*ui);
+        side := open_window(*ui, .{ width = 200, height = 120 });
+
+        frame_all(*ui);
+        popup(window_ui(*ui, side), .{ 10, 10, 10, 10 }, *freed, (freed: *int) {
+            on_cleanup(freed, (freed: *int) {
+                freed.* += 1;
+            });
+            label("in popup");
+        });
+        frame_all(*ui);
+
+        close(*ui, side);
+        frame_all(*ui);
+        expect_equal(freed, 1);
+
+        // A palette open in a window, and one over the first window when the whole UI goes.
+        commands: [1] Palette_Command = .[.{ label = "Save" }];
+
+        side = open_window(*ui, .{ width = 400, height = 300 });
+        frame_all(*ui);
+        command_palette(window_ui(*ui, side), commands);
+        command_palette(*ui, commands);
+        frame_all(*ui);
+        close(*ui, side);
+        frame_all(*ui);
+        free(*ui);
+    } @test
 }

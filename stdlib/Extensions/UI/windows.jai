@@ -860,8 +860,16 @@ release_window :: (owner: *UI_State, win: *UI_Window) {
         if win.owns_native close_window(win.native);
     }
 
-    // Nodes unlink from the UI as they are freed, so the UI must still stand while its scope goes.
+    // Nodes unlink from the UI as they are freed, so the UI must still stand while its scopes go. A popup
+    // still open has a scope of its own in the first window's graph, which nothing else would free.
     push_ui(owner);
+
+    for child.overlays {
+        free(it.scope);
+        free(it);
+    }
+
+    child.overlays.count = 0;
     free(win.scope);
     pop_ui();
 
