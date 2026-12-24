@@ -269,6 +269,27 @@ fn scanning_reports_options_up_to_a_marker() {
 }
 
 #[test]
+fn scanning_leaves_the_argument_after_an_optional_value_alone() {
+    let args = ["-debug", "a.jai", "-debug=stdio", "-check"].map(String::from);
+    let scan = Demo::spec().scan(&args);
+    let seen: Vec<(&str, Option<&str>, usize)> = scan
+        .tokens
+        .iter()
+        .map(|t| (t.name, t.value.as_deref(), t.width))
+        .collect();
+
+    assert_eq!(
+        seen,
+        [
+            ("-debug", None, 1),
+            ("a.jai", None, 1),
+            ("-debug", Some("stdio"), 1),
+            ("-check", None, 1),
+        ]
+    );
+}
+
+#[test]
 fn help_lists_sections_in_order_with_doc_comments() {
     let text = Demo::spec().help().render(false);
 

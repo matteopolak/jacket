@@ -404,7 +404,7 @@ impl Spec {
                 width: 1,
             };
 
-            if let Some(opt) = opt.filter(|o| o.kind == Kind::Value)
+            if let Some(opt) = opt.filter(|o| o.kind == Kind::Value && !o.bare)
                 && inline.is_none()
             {
                 let Some(value) = args.get(index + 1) else {
