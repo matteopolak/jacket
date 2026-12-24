@@ -34,6 +34,12 @@ group_fraction := cast(float) (new_fill_weight / ifx root_weight else 1);
 
 Both branch expressions of an `ifx` have to agree in type, and implicit casts are inserted where required. When the branches are blocks, the final statement of each one supplies that block's result.[27][28][29]
 
+When several names receive an `ifx` whose branches are calls with several results, each name gets its own value and type, and a missing `else` gives every name its default value. Both branches have to give the same number of values.
+
+```jai
+quotient, remainder := ifx exact then divide(a, b) else divide(a + b - 1, b);
+```
+
 An `ifx` written as a statement whose block bodies end in statements, such as assignments, runs as an `if` and gives no value.[30]
 
 The `else` part of an `ifx` may be left out. When the condition is false in that case, the `ifx` returns the default value of its `then` expression's type.[31][32][33]

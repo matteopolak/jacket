@@ -570,7 +570,14 @@ impl Compiler {
         self.pr.last_call_must = None;
         let first_op = self.check_expr(f, scope, first, declared)?;
 
-        if matches!(first.kind, E::Call { .. }) {
+        if names > 1 {
+            self.check_ifx_value_counts(first.span)?;
+        }
+
+        // An `ifx` whose branches are calls splits like a call.
+        let call = matches!(first.kind, E::Call { .. });
+
+        if call || matches!((&first.kind, &first_op), (E::Ifx { .. }, Operand::Multi(_))) {
             self.check_must_used(first.span, names)?;
             // `a, b := f(1);` with one result: the call has too few values to split.
             let count = match &first_op {

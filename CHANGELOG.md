@@ -139,6 +139,8 @@ Adds an iOS target, C library bindings at any version, a language specification 
 
 #### Language and compiler
 
+- `a, b := ifx c then f() else g();` gives each name its own value, not the first one twice.
+- `jaifmt --stdin` says why it refuses input, and accepts empty input.
 - `#bake_arguments` that fixes every polymorph variable runs the `#modify` block on the values.
 - VS Code stops tests started from a lens, opens generated code and survives builds that print a lot.
 - In `#insert` replacements, `return` leaves the macro, and backticks and `remove` work.

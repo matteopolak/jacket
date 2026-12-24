@@ -257,8 +257,20 @@ impl Compiler {
             (&other, &taken)
         };
 
-        self.ifx_branch_agreement((then_op, else_op), (then_e, else_e), expected, span)?;
-        self.reject_narrowed_constant_ifx((then_op, else_op), expected, span)?;
+        let counts = (ifx_value_count(then_op), ifx_value_count(else_op));
+
+        self.note_ifx_counts(span, else_e.span, counts);
+
+        if counts.0 == counts.1
+            && let (Operand::Multi(thens), Operand::Multi(elses)) = (then_op, else_op)
+        {
+            for pair in thens.iter().zip(elses) {
+                self.ifx_branch_agreement(pair, (then_e, else_e), expected, span)?;
+            }
+        } else {
+            self.ifx_branch_agreement((then_op, else_op), (then_e, else_e), expected, span)?;
+            self.reject_narrowed_constant_ifx((then_op, else_op), expected, span)?;
+        }
 
         // The arm not taken must still fit an integer target: `x: u8 = ifx true then 1 else 256`.
         if let (
@@ -414,124 +426,66 @@ impl Compiler {
                 val: cv,
             },
         };
-        let then_ty = match &then_op {
-            Operand::Const {
-                untyped: true, ..
-            } => None,
-            // An overload set takes the expected procedure type (picked by `convert`), or the
-            // else-value's.
-            Operand::Procs(p) if p.len() > 1 || expected.is_some() => None,
-            Operand::Procs(p) => Some(self.proc_type(p[0], span)?),
-            other => Some(other.ty()),
-        };
-        // A numeric then-value widens to an expected numeric type, so the else-value may be
-        // wider (`ifx c then small_u8 else big_s32` into an `s32`).
-        let numeric = |c: &Compiler, t: TypeId| {
-            let r = c.ty.types.repr(t);
-            c.ty.types.is_integer(r) || c.ty.types.is_float(r)
-        };
-        let widen = match (then_ty, expected) {
-            (Some(t), Some(e)) if t != e && numeric(self, t) && numeric(self, e) => {
-                self.implicit_cost(t, false, e).map(|_| e)
+        // The type the else-value is checked against comes from the then-value.
+        let hint = match &then_op {
+            Operand::Multi(_) => expected,
+            op => {
+                let facts = self.ifx_then_facts(op, expected, span)?;
+
+                facts.result.or(facts.expected)
             }
-            _ => None,
         };
-        // An untyped constant that cannot become the expected type leaves the result to the other
-        // arm: `v * (ifx c then 0.9 else 1.0)` is a number, not the vector `v` is.
-        let expected_for_arms = match (&then_op, expected) {
-            (
-                Operand::Const {
-                    untyped: true, ..
-                },
-                Some(e),
-            ) if self.implicit_cost(then_op.ty(), true, e).is_none() => None,
-            _ => expected,
-        };
-        let result_ty = widen.or(then_ty).or(expected_for_arms);
         let then_end = f.b.current;
 
-        // Check else first to learn its type when then is untyped.
         f.b.switch_to(else_block);
         let else_op = match (early_else, else_value) {
             (Some(op), _) => Some(op),
-            (None, Some(e)) => {
-                Some(self.check_expr(f, scope, e, result_ty.or(expected_for_arms))?)
-            }
+            (None, Some(e)) => Some(self.check_expr(f, scope, e, hint)?),
             (None, None) => None,
         };
 
-        if let (Some(then_e), Some(else_e), Some(else_op)) = (then_value, else_value, &else_op) {
-            self.ifx_branch_agreement((&then_op, else_op), (then_e, else_e), expected, span)?;
-            self.reject_narrowed_constant_ifx((&then_op, else_op), expected, span)?;
+        // Branches that are calls with several results give one value per result. Branches
+        // that give different numbers of values are one value: the first of each.
+        let mut thens = ifx_values(then_op);
+        let mut elses = else_op.map(ifx_values);
+
+        if let Some(else_value) = else_value
+            && let Some(elses) = &mut elses
+        {
+            let counts = (thens.len(), elses.len());
+
+            self.note_ifx_counts(span, else_value.span, counts);
+
+            if counts.0 != counts.1 {
+                thens.truncate(1);
+                elses.truncate(1);
+            }
         }
 
-        // A wider target widens the result only when the else-value needs it: arms of one type
-        // keep it, so `(ifx c then a else b) * a` with `s8` arms multiplies in `s8`.
-        let result_ty = match (widen, then_ty, &else_op) {
-            (Some(_), Some(t), Some(op)) if self.ifx_arm_has_type(op, t) => Some(t),
-            _ => result_ty,
-        };
+        let else_end = f.b.current;
+        let mut joins = Vec::with_capacity(thens.len());
+        let mut elses = elses.map(Vec::into_iter);
 
-        // Without a target type, a narrower numeric then-value widens to the else-value's
-        // type (`ifx hit then entry.score_s16 else evaluate()` is an `s64`).
-        let else_wider = match (then_ty, expected, &else_op) {
-            (Some(t), None, Some(op))
-                if numeric(self, t)
-                    && !matches!(
-                        op,
-                        Operand::Const {
-                            untyped: true,
-                            ..
-                        }
-                    )
-                    && numeric(self, op.ty())
-                    && op.ty() != t
-                    && self.implicit_cost(op.ty(), false, t).is_none()
-                    && self.implicit_cost(t, false, op.ty()).is_some() =>
-            {
-                Some(op.ty())
-            }
-            _ => None,
-        };
-        let overflow = match &else_op {
-            Some(op) if expected.is_none() => self.ifx_overflow_widening((&then_op, op)),
-            _ => None,
-        };
-        // Two constants of which one `#run` computed join as they do in a binary operator.
-        let joined = match &else_op {
-            Some(op) if expected.is_none() => self.ty.join_untyped(&then_op, op),
-            _ => None,
-        };
-        let ty = match (joined.or(overflow).or(else_wider).or(result_ty), &else_op) {
-            (Some(t), _) => t,
-            (None, Some(Operand::Procs(p))) if p.len() == 1 => self.proc_type(p[0], span)?,
-            // Untyped float constants in both arms with no type to take (none expected, or one they cannot become) are `float32`, as a
-            // variable declared from the result is, when `float32` holds them.
-            (None, Some(op))
-                if expected_for_arms.is_none()
-                    && [&then_op, op].into_iter().all(|o| {
-                        matches!(
-                            o,
-                            Operand::Const {
-                                value: Value::Float(x, p),
-                                untyped: true,
-                                ..
-                            } if !p.requires_float64
-                                && crate::sema::convert::float32_holds(*x)
-                        )
-                    }) =>
-            {
-                TypeId::F32
-            }
-            (None, Some(op)) => self.settle_untyped(op.clone(), None).ty(),
-            // `ifx c then 5`: an untyped then-value takes its default type.
-            (None, None) => self.settle_untyped(then_op.clone(), None).ty(),
-        };
+        for then_op in thens {
+            let else_op = elses.as_mut().and_then(Iterator::next);
 
-        if ty == TypeId::VOID {
+            if let (Some(then_e), Some(else_e), Some(else_op)) = (then_value, else_value, &else_op)
+            {
+                self.ifx_branch_agreement((&then_op, else_op), (then_e, else_e), expected, span)?;
+                self.reject_narrowed_constant_ifx((&then_op, else_op), expected, span)?;
+            }
+
+            let ty = self.ifx_join_type(&then_op, else_op.as_ref(), expected, span)?;
+
+            joins.push((then_op, else_op, ty));
+        }
+
+        if let [(_, _, TypeId::VOID)] = joins[..] {
             // A discarded conditional can join void arms. Their effects are
             // already emitted in their own blocks; there is no result storage
             // to load. Conversion still rejects an incompatible value arm.
+            let (then_op, else_op, ty) = joins.remove(0);
+
             if let Some(else_op) = else_op {
                 self.convert(f, else_op, ty, Site::opaque(span))?;
             }
@@ -545,50 +499,274 @@ impl Compiler {
             return Ok(Operand::Void);
         }
 
-        let size = self.size_of(ty, span)?;
-        let align = self.align_of(ty, span)?;
-        // The result slot must be allocated before both branches use it; slots are function-wide.
-        let slot = f.b.slot(size.max(1), align);
-        let addr = f.b.slot_addr(slot);
-        let mut callable_parameters = None;
+        // Result slots must be allocated before both branches use them; slots are function-wide.
+        let mut results = Vec::with_capacity(joins.len());
 
-        match (else_op, else_value) {
-            (Some(else_op), Some(else_value)) => {
-                let else_converted = self.convert(f, else_op, ty, else_value)?;
+        f.b.switch_to(else_end);
 
-                // Runtime selection changes the callee, not its lexical call
-                // header: inference retains the else arm's names/defaults.
-                callable_parameters = self.callable_operand_parameters(&else_converted)?;
-                let (_, ev) = self.rvalue(f, else_converted, span)?;
+        for (then_op, else_op, ty) in joins {
+            let size = self.size_of(ty, span)?;
+            let align = self.align_of(ty, span)?;
+            let slot = f.b.slot(size.max(1), align);
+            let addr = f.b.slot_addr(slot);
+            let mut callable_parameters = None;
 
-                self.store_value(f, ty, addr, ev, span)?;
+            match (else_op, else_value) {
+                (Some(else_op), Some(else_value)) => {
+                    let else_converted = self.convert(f, else_op, ty, else_value)?;
+
+                    // Runtime selection changes the callee, not its lexical call
+                    // header: inference retains the else arm's names/defaults.
+                    callable_parameters = self.callable_operand_parameters(&else_converted)?;
+                    let (_, ev) = self.rvalue(f, else_converted, span)?;
+
+                    self.store_value(f, ty, addr, ev, span)?;
+                }
+                _ => self.init_default(f, ty, addr, span)?,
             }
-            _ => self.init_default(f, ty, addr, span)?,
+
+            results.push((then_op, ty, slot, callable_parameters));
         }
 
         f.b.jump(done);
         f.b.switch_to(then_end);
         // A then-value written out is the site, so a constant in it records the type it took.
         let then_site = then_value.map_or_else(|| Site::opaque(span), Site::from);
-        let then_converted = self.convert(f, then_op, ty, then_site)?;
-        let (_, tv) = self.rvalue(f, then_converted, span)?;
-        let addr = f.b.slot_addr(slot);
+        let mut slots = Vec::with_capacity(results.len());
 
-        self.store_value(f, ty, addr, tv, span)?;
+        for (then_op, ty, slot, callable_parameters) in results {
+            let then_converted = self.convert(f, then_op, ty, then_site)?;
+            let (_, tv) = self.rvalue(f, then_converted, span)?;
+            let addr = f.b.slot_addr(slot);
+
+            self.store_value(f, ty, addr, tv, span)?;
+            slots.push((ty, slot, callable_parameters));
+        }
+
         f.b.jump(done);
         f.b.switch_to(done);
-        let addr = f.b.slot_addr(slot);
+        let mut values: Vec<Operand> = slots
+            .into_iter()
+            .map(|(ty, slot, callable_parameters)| {
+                let addr = f.b.slot_addr(slot);
+                let val = match self.ir_ty(ty) {
+                    Some(t) => f.b.load(t, addr),
+                    None => addr,
+                };
 
-        match self.ir_ty(ty) {
-            Some(t) => Ok(Operand::Value {
-                ty,
-                val: f.b.load(t, addr),
-            }),
-            None => Ok(Operand::Value {
-                ty,
-                val: addr,
-            }),
-        }
-        .map(|operand| operand.with_callable(callable_parameters))
+                Operand::Value {
+                    ty,
+                    val,
+                }
+                .with_callable(callable_parameters)
+            })
+            .collect();
+
+        Ok(if values.len() == 1 {
+            values.remove(0)
+        } else {
+            Operand::Multi(values)
+        })
     }
+
+    /// Remember, or forget, that the branches of the `ifx` at `span` give different numbers of
+    /// values.
+    fn note_ifx_counts(&mut self, span: Span, branch: Span, (then, or_else): (usize, usize)) {
+        if then == or_else {
+            self.pr.ifx_mismatches.remove(&span);
+        } else {
+            self.pr.ifx_mismatches.insert(span, (branch, then, or_else));
+        }
+    }
+
+    /// Several values are wanted from `value`: it must not be an `ifx` whose branches give
+    /// different numbers of them.
+    pub(in crate::sema) fn check_ifx_value_counts(&mut self, value: Span) -> Result<()> {
+        let Some(&(branch, then, or_else)) = self.pr.ifx_mismatches.get(&value) else {
+            return Ok(());
+        };
+        let values = |n: usize| {
+            format!(
+                "{n} value{}",
+                if n == 1 {
+                    ""
+                } else {
+                    "s"
+                }
+            )
+        };
+
+        Err(Box::new(
+            Diagnostic::new(
+                Code::BranchesIfxDifferent,
+                branch,
+                format!(
+                    "the `then` branch of this `ifx` gives {} and the `else` branch gives {}",
+                    values(then),
+                    values(or_else)
+                ),
+            )
+            .with_help("give both branches the same number of values"),
+        ))
+    }
+
+    /// What the then-value of an `ifx` says about the result's type.
+    fn ifx_then_facts(
+        &mut self,
+        then_op: &Operand,
+        expected: Option<TypeId>,
+        span: Span,
+    ) -> Result<ThenFacts> {
+        let ty = match then_op {
+            Operand::Const {
+                untyped: true, ..
+            } => None,
+            // An overload set takes the expected procedure type (picked by `convert`), or the
+            // else-value's.
+            Operand::Procs(p) if p.len() > 1 || expected.is_some() => None,
+            Operand::Procs(p) => Some(self.proc_type(p[0], span)?),
+            other => Some(other.ty()),
+        };
+        // A numeric then-value widens to an expected numeric type, so the else-value may be
+        // wider (`ifx c then small_u8 else big_s32` into an `s32`).
+        let widen = match (ty, expected) {
+            (Some(t), Some(e)) if t != e && self.is_number_type(t) && self.is_number_type(e) => {
+                self.implicit_cost(t, false, e).map(|_| e)
+            }
+            _ => None,
+        };
+        // An untyped constant that cannot become the expected type leaves the result to the other
+        // arm: `v * (ifx c then 0.9 else 1.0)` is a number, not the vector `v` is.
+        let expected = match (then_op, expected) {
+            (
+                Operand::Const {
+                    untyped: true, ..
+                },
+                Some(e),
+            ) if self.implicit_cost(then_op.ty(), true, e).is_none() => None,
+            _ => expected,
+        };
+
+        Ok(ThenFacts {
+            ty,
+            widen,
+            expected,
+            result: widen.or(ty).or(expected),
+        })
+    }
+
+    fn is_number_type(&self, t: TypeId) -> bool {
+        let r = self.ty.types.repr(t);
+
+        self.ty.types.is_integer(r) || self.ty.types.is_float(r)
+    }
+
+    /// The type one value of an `ifx` has, from what each branch gives it.
+    fn ifx_join_type(
+        &mut self,
+        then_op: &Operand,
+        else_op: Option<&Operand>,
+        expected: Option<TypeId>,
+        span: Span,
+    ) -> Result<TypeId> {
+        let ThenFacts {
+            ty: then_ty,
+            widen,
+            expected: expected_for_arms,
+            result: result_ty,
+        } = self.ifx_then_facts(then_op, expected, span)?;
+
+        // A wider target widens the result only when the else-value needs it: arms of one type
+        // keep it, so `(ifx c then a else b) * a` with `s8` arms multiplies in `s8`.
+        let result_ty = match (widen, then_ty, else_op) {
+            (Some(_), Some(t), Some(op)) if self.ifx_arm_has_type(op, t) => Some(t),
+            _ => result_ty,
+        };
+
+        // Without a target type, a narrower numeric then-value widens to the else-value's
+        // type (`ifx hit then entry.score_s16 else evaluate()` is an `s64`).
+        let else_wider = match (then_ty, expected, else_op) {
+            (Some(t), None, Some(op))
+                if self.is_number_type(t)
+                    && !matches!(
+                        op,
+                        Operand::Const {
+                            untyped: true,
+                            ..
+                        }
+                    )
+                    && self.is_number_type(op.ty())
+                    && op.ty() != t
+                    && self.implicit_cost(op.ty(), false, t).is_none()
+                    && self.implicit_cost(t, false, op.ty()).is_some() =>
+            {
+                Some(op.ty())
+            }
+            _ => None,
+        };
+        let overflow = match else_op {
+            Some(op) if expected.is_none() => self.ifx_overflow_widening((then_op, op)),
+            _ => None,
+        };
+        // Two constants of which one `#run` computed join as they do in a binary operator.
+        let joined = match else_op {
+            Some(op) if expected.is_none() => self.ty.join_untyped(then_op, op),
+            _ => None,
+        };
+
+        Ok(
+            match (joined.or(overflow).or(else_wider).or(result_ty), else_op) {
+                (Some(t), _) => t,
+                (None, Some(Operand::Procs(p))) if p.len() == 1 => self.proc_type(p[0], span)?,
+                // Untyped float constants in both arms with no type to take (none expected, or one they cannot become) are `float32`, as a
+                // variable declared from the result is, when `float32` holds them.
+                (None, Some(op))
+                    if expected_for_arms.is_none()
+                        && [then_op, op].into_iter().all(|o| {
+                            matches!(
+                                o,
+                                Operand::Const {
+                                    value: Value::Float(x, p),
+                                    untyped: true,
+                                    ..
+                                } if !p.requires_float64
+                                    && crate::sema::convert::float32_holds(*x)
+                            )
+                        }) =>
+                {
+                    TypeId::F32
+                }
+                (None, Some(op)) => self.settle_untyped(op.clone(), None).ty(),
+                // `ifx c then 5`: an untyped then-value takes its default type.
+                (None, None) => self.settle_untyped(then_op.clone(), None).ty(),
+            },
+        )
+    }
+}
+
+/// How many values a branch of an `ifx` gives.
+fn ifx_value_count(op: &Operand) -> usize {
+    match op {
+        Operand::Multi(values) => values.len(),
+        _ => 1,
+    }
+}
+
+fn ifx_values(op: Operand) -> Vec<Operand> {
+    match op {
+        Operand::Multi(values) => values,
+        other => vec![other],
+    }
+}
+
+/// See [`Compiler::ifx_then_facts`].
+struct ThenFacts {
+    /// The then-value's own type, if it has one.
+    ty: Option<TypeId>,
+    /// The expected type, when the then-value widens to it.
+    widen: Option<TypeId>,
+    /// The expected type, unless the then-value is a constant that cannot become it.
+    expected: Option<TypeId>,
+    /// The result type as far as the then-value decides it.
+    result: Option<TypeId>,
 }

@@ -380,9 +380,9 @@ format_stdin :: (explicit_config: *Format_Config, range := "") -> int {
         config = found;
     }
 
-    output, formatted, error := ifx range.count then format_range(source, from, to, config.*) else format_source(source, config.*);
-    if !formatted {
-        report_format_error("<stdin>", error);
+    output, failure := ifx range.count then format_range(source, from, to, config.*) else format_source(source, config.*);
+    if failure.kind != .NONE {
+        report_format_error("<stdin>", error_text(failure));
         return 2;
     }
 

@@ -41,6 +41,23 @@ fn windows_crash_runtime_exists() -> bool {
     places.iter().any(|dir| holds(dir))
 }
 
+/// `jaifmt --stdin` says why it refuses input, on standard error.
+fn refuses_with_a_reason(exe: &Path) {
+    let mut child = Command::new(exe)
+        .arg("--stdin")
+        .stdin(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::piped())
+        .spawn()
+        .unwrap();
+
+    std::io::Write::write_all(&mut child.stdin.take().unwrap(), b"f :: () {").unwrap();
+    let refused = child.wait_with_output().unwrap();
+    let why = String::from_utf8_lossy(&refused.stderr);
+
+    assert_eq!(refused.status.code(), Some(2), "{why}");
+    assert!(why.contains("<stdin>:1:"), "{why}");
+}
+
 /// `jaifmt/` builds natively and behaves as documented: `--stdin` formats to stdout,
 /// `--check` lists files that would change (exit 1) without writing, a plain run rewrites them,
 /// ignore globs from the nearest jacket.toml apply, and malformed files are refused (exit 2).
@@ -125,6 +142,9 @@ fn jaifmt_builds_and_formats() {
         format_stdin(b"main::(){x:=1;}"),
         "main :: () {\n    x := 1;\n}\n"
     );
+    assert_eq!(format_stdin(b""), "");
+
+    refuses_with_a_reason(&exe);
 
     let messy = "main :: () {\nx:=1;\n}\n";
     let bad_source = "f :: () { x := (1; }\n";
