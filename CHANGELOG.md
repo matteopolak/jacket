@@ -141,6 +141,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 
 - `#bake_arguments` that fixes every polymorph variable runs the `#modify` block on the values.
 - A float module parameter given an integer stays a float; a procedure or type is rejected.
+- VS Code's Stop ends a test started from a lens, and tests follow folder and file changes.
 - VS Code no longer reports a failed build before debugging when the build prints much output.
 - VS Code installs a newer toolchain while an older version is still running on Windows.
 - Changing an unrelated editor setting no longer undoes the indexing choice from the status bar.
