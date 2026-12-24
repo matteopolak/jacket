@@ -195,6 +195,19 @@ impl Operand {
         }
     }
 
+    /// The same for an explicit `cast` (see [`Origin::cast_bit_pattern`]).
+    pub fn cast_bit_pattern(&self) -> bool {
+        match self {
+            Operand::Callable {
+                operand, ..
+            } => operand.cast_bit_pattern(),
+            Operand::Const {
+                origin, ..
+            } => origin.cast_bit_pattern(),
+            _ => false,
+        }
+    }
+
     pub fn untyped_int(value: i128) -> Operand {
         Operand::Const {
             ty: TypeId::S64,

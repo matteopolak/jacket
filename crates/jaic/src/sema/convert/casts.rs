@@ -163,7 +163,7 @@ impl Compiler {
         let Some((bits, signed)) = self.ty.types.int_info(to) else {
             return Ok(());
         };
-        let bit_pattern = op.bit_pattern();
+        let bit_pattern = op.cast_bit_pattern();
 
         if int_constant_fits(*v, bits, signed, bit_pattern)
             || op.is_complement() && complement_in(*v, bits, signed).is_some()

@@ -180,6 +180,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - An enum member that would count past a signed type's maximum is an error instead of wrapping.
 - A flag in the sign bit of a signed `enum_flags` reads as negative in constants too.
 - Returning named struct results in another order, or past a `defer`, gives the values written.
+- A named decimal constant no longer silently wraps into a smaller signed operand or variable.
 - `return 1, b = 2;` works when the first result has no name.
 - A `return` that writes one result twice is an error.
 - A named `return` that leaves out an unnamed result is a compile error, not a run-time trap.
