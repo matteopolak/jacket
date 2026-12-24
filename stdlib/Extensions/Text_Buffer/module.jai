@@ -372,7 +372,9 @@ insert :: (buffer: *Text_Buffer, offset: int, text: string) {
 // ```
 erase :: (buffer: *Text_Buffer, offset: int, count: int) {
     start := clamp(offset, 0, buffer.length);
-    end := clamp(offset + count, start, buffer.length);
+    // A huge `count` ("the rest of the text") would overflow the sum with a positive `offset`.
+    sum := ifx offset > 0 && count > buffer.length then buffer.length else offset + max(count, 0);
+    end := clamp(sum, start, buffer.length);
 
     if start == end return;
 
