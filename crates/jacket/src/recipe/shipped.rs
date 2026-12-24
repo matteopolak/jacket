@@ -189,6 +189,11 @@ pub(super) const SHIPPED: &[Shipped] = &[
         )],
     ),
     (
+        "ozz",
+        include_str!("../../../../tools/bindings/recipes/ozz.toml"),
+        &[],
+    ),
+    (
         "pl_mpeg",
         include_str!("../../../../tools/bindings/recipes/pl_mpeg.toml"),
         &[(

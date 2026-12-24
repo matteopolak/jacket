@@ -15,6 +15,7 @@ Algorithms and file formats that are published openly (RFCs, papers, the Unicode
 | Unicode data | `stdlib/Extensions/Unicode/LICENSE.txt`, `Regex/LICENSE-unicode.txt`, `Postgres/LICENSE-unicode.txt` | Unicode, Inc. | Unicode License v3 | Tables generated from the Unicode Character Database |
 | Lucide icons | `crates/jacket/src/doc/site/assets/icons.svg`, `site.css` | lucide-static 0.468.0 | ISC (notice in `icons.svg`) | Copied icons in the docs site |
 | Colour themes | `stdlib/Extensions/UI/themes/` (`<theme>.LICENSE` beside each file) | catppuccin/palette (07d02aa1), dracula/visual-studio-code (b50e62e3), nordtheme/nord (1cef7160), gruvbox-community/gruvbox (180ad859), tokyo-night/tokyo-night-vscode-theme (7c0f11ea), Binaryify/OneDark-Pro (c2f18e25), altercation/solarized (62f656a0) | MIT | Each theme's palette, mapped to the theme roles by `tools/generators/gen_themes.py` |
+| ozz sample data | `tools/bindings/recipes/tests/ozz.files/` (`LICENSE.md`) | guillaumeblanc/ozz-animation 0.17.0, `media/bin` | MIT | The skeleton and animation the recipe's test reads |
 | Native libraries | `tools/bindings/sources.json` | stb, pl_mpeg, mimalloc, rpmalloc (1.4 and 2.0), xxHash, lz4, mbedtls, meshoptimizer, meow_hash, FreeType, HarfBuzz, Dear ImGui, MojoShader, wgpu-native, each at a pinned revision | Each project's own, copied to `licenses/<name>/` in every archive | Built or downloaded at release time and shipped in `native-libs/`; `licenses/wgpu-native/THIRD_PARTY_RUST.txt` holds the notices of wgpu-native's Rust crates |
 | LLVM | `libjaic_backend` | llvm/llvm-project, the version in `.github/pins.json` | Apache-2.0 WITH LLVM-exception | Code generation; the licence is in `licenses/llvm/` |
 | Zstandard | `libjaic_backend` | facebook/zstd | BSD 3-Clause (or GPL-2.0, not used) | Linked into LLVM; the licence is in `licenses/zstd/` |
@@ -54,6 +55,7 @@ Each recipe in `tools/bindings/recipes/` builds a library from its upstream sour
 | `ogg` | xiph/ogg | BSD 3-Clause |
 | `openxr` | KhronosGroup/OpenXR-SDK, with jsoncpp | Apache-2.0 or MIT, with jsoncpp (MIT or public domain) |
 | `opus` | xiph/opus | BSD 3-Clause |
+| `ozz` | guillaumeblanc/ozz-animation | MIT |
 | `pl_mpeg` | phoboslab/pl_mpeg | MIT |
 | `raygui` | raysan5/raygui | zlib |
 | `raylib` | raysan5/raylib, with the code of its `src/external`, GLFW among it | zlib, with MIT and public-domain parts |

@@ -43,6 +43,8 @@ Sokol's module draws with OpenGL on Linux, Direct3D 11 on Windows and Metal on m
 
 Recast's module is the C++ API of Recast, which builds a navigation mesh from triangles, and of Detour, which finds paths on it. `dtQueryFilter.passFilter` and `getCost` are left out, because the library has no symbol for them.
 
+ozz-animation's module, `Ozz`, is the runtime of ozz: skeletons, animations, sampling, blending, inverse kinematics, tracks and skinning. `IArchive`'s `>>` is a template, so a program reads an object's tag and version with `LoadBinary` and calls the object's `Load`, as the recipe's test does. The offline builders and the importers are not built.
+
 ## Other targets
 
 Each target has its own declarations, read from that target's headers, and its own build. `jacket dep sync --target <target>` makes them; a later `jacket dep sync` keeps them up to date. `<target>` is a word `jacket build --target` takes (`ios`, `ios-simulator`, `android`, `web`, `web64`), a `[target.NAME]` of `jacket.toml` or an LLVM triple.

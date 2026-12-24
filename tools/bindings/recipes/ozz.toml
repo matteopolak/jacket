@@ -1,0 +1,84 @@
+# ozz-animation, skeletal animation. docs/tools/recipes.md describes the format.
+description = "Skeletal animation: sampling, blending and skinning, in C++"
+module = "Ozz"
+default = "0.17.0"
+
+[source]
+repository = "https://github.com/guillaumeblanc/ozz-animation"
+tag = "{version}"
+url = "https://github.com/guillaumeblanc/ozz-animation/archive/refs/tags/{tag}.tar.gz"
+root = "ozz-animation-{version}"
+license = ["LICENSE.md"]
+
+[versions]
+"0.17.0" = "22b4401c77a2be68acb0a8aa2e857f94dbaccfed3ab25e304a1ddea4c546e86b"
+
+[bindings]
+headers = [
+    "include/ozz/base/span.h",
+    "include/ozz/base/log.h",
+    "include/ozz/base/io/stream.h",
+    "include/ozz/base/io/archive.h",
+    "include/ozz/base/maths/vec_float.h",
+    "include/ozz/base/maths/quaternion.h",
+    "include/ozz/base/maths/transform.h",
+    "include/ozz/base/maths/simd_math.h",
+    "include/ozz/base/maths/soa_float.h",
+    "include/ozz/base/maths/soa_quaternion.h",
+    "include/ozz/base/maths/soa_transform.h",
+    "include/ozz/animation/runtime/skeleton.h",
+    "include/ozz/animation/runtime/animation.h",
+    "include/ozz/animation/runtime/animation_utils.h",
+    "include/ozz/animation/runtime/sampling_job.h",
+    "include/ozz/animation/runtime/skeleton_utils.h",
+    "include/ozz/animation/runtime/motion_blending_job.h",
+    "include/ozz/animation/runtime/track.h",
+    "include/ozz/animation/runtime/track_sampling_job.h",
+    "include/ozz/animation/runtime/track_triggering_job.h",
+    "include/ozz/animation/runtime/local_to_model_job.h",
+    "include/ozz/animation/runtime/blending_job.h",
+    "include/ozz/animation/runtime/ik_two_bone_job.h",
+    "include/ozz/animation/runtime/ik_aim_job.h",
+    "include/ozz/geometry/runtime/skinning_job.h",
+]
+includes = ["include"]
+library = "libozz"
+cplusplus = true
+
+[build]
+exports = ["ozz"]
+include = ["include", "src"]
+units = [
+    "src/base/log.cc",
+    "src/base/platform.cc",
+    "src/base/containers/string_archive.cc",
+    "src/base/encode/group_varint.cc",
+    "src/base/io/archive.cc",
+    "src/base/io/stream.cc",
+    "src/base/maths/box.cc",
+    "src/base/maths/math_archive.cc",
+    "src/base/maths/simd_math.cc",
+    "src/base/maths/simd_math_archive.cc",
+    "src/base/maths/soa_math_archive.cc",
+    "src/base/memory/allocator.cc",
+    "src/animation/runtime/animation.cc",
+    "src/animation/runtime/animation_utils.cc",
+    "src/animation/runtime/blending_job.cc",
+    "src/animation/runtime/ik_aim_job.cc",
+    "src/animation/runtime/ik_two_bone_job.cc",
+    "src/animation/runtime/local_to_model_job.cc",
+    "src/animation/runtime/motion_blending_job.cc",
+    "src/animation/runtime/sampling_job.cc",
+    "src/animation/runtime/skeleton.cc",
+    "src/animation/runtime/skeleton_utils.cc",
+    "src/animation/runtime/track.cc",
+    "src/animation/runtime/track_sampling_job.cc",
+    "src/animation/runtime/track_triggering_job.cc",
+    "src/geometry/runtime/skinning_job.cc",
+]
+
+[build.linux]
+libraries = ["stdc++", "m"]
+
+[build.macos]
+libraries = ["c++"]

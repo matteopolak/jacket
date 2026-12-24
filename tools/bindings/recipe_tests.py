@@ -62,7 +62,7 @@ GENERATOR = ROOT / ".work/recipes/generator"
 # a test root of its own, which tools/ci/stdlib_coverage.sh also runs.
 IMPORTERS = {"metal": ("stdlib/Metal/",), "sdl3": ("stdlib/Extensions/Audio/",)}
 # The recipes whose headers do not name the release, so their test program cannot print it.
-UNVERSIONED = {"cgltf", "dxc", "evdev", "gl", "ktx", "mbedtls", "metal", "mojoshader", "ogg", "pl_mpeg", "recast",
+UNVERSIONED = {"cgltf", "dxc", "evdev", "gl", "ktx", "mbedtls", "metal", "mojoshader", "ogg", "ozz", "pl_mpeg", "recast",
                "renderdoc", "sokol", "spirv-cross", "spirv-reflect", "stb", "stb_image", "stb_image_resize",
                "stb_image_write", "stb_vorbis", "tracy", "vma", "x11"}
 # The recipes whose headers name the release without its patch number.
@@ -287,6 +287,10 @@ def test_program(jacket: Path, project: Path, environment: dict, recipe: Recipe,
             raise Failed(f"{program.name}: `jacket dep sync` did not say `{synced}`:\n{said}")
 
     shutil.copy2(program, project / "main.jai")
+    # Files the recipe's programs read, such as a sample of its data.
+    data = RECIPES / "tests" / f"{recipe.name}.files"
+    if data.is_dir():
+        shutil.copytree(data, project, dirs_exist_ok=True)
     if HOST in recipe.systems:
         sync()
         # Built, so the static library links; then interpreted, so the shared one loads.
