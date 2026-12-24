@@ -218,7 +218,31 @@ test_refused :: (db: *Pg.Connection) {
     refuse(db, "select $1::text", "none of its enum's members", stray);
     refuse(db, "select $1::text", "zero byte", "a\0b");
     refuse(db, "select $1::text", "zero byte", zero);
+
+    // An array of numerics goes in binary, which counts digits in 16 bits. Past what it holds, a
+    // value would arrive as another number.
+    for Pg.Numeric.[.{ digits("1", 131_072) }, .{ digits("1", 262_144) }, .{ digits("0.", 16_384) }] {
+        list: [] Pg.Numeric = .[it];
+
+        refuse(db, "select $1::text", "too many digits", list);
+    }
+
+    longest: [] Pg.Numeric = .[.{ digits("1", 131_071) }];
+    finest: [] Pg.Numeric = .[.{ digits("0.", 16_383) }];
+
+    expect(db, "select length(($1::numeric[])[1]::text)::text", "131072", longest);
+    expect(db, "select length(($1::numeric[])[1]::text)::text", "16385", finest);
     expect(db, "select 1::text", "1");
+}
+
+// `lead` followed by `zeros` zeros.
+digits :: (lead: string, zeros: s64) -> string {
+    builder: String_Builder;
+
+    append(*builder, lead);
+    for 1..zeros append(*builder, "0");
+
+    return builder_to_string(*builder,, temp);
 }
 
 refuse :: (db: *Pg.Connection, sql: string, fragment: string, args: ..Any) {

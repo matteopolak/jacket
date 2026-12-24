@@ -762,6 +762,10 @@ numeric_binary :: (text: string) -> string, string {
     count := last - first;
     if !count weight = 0;
 
+    // Postgres's own limits, which its 16-bit fields cannot go past: 131072 digits before the
+    // point and 16383 after it.
+    if weight > 0x7fff || fraction.count > 0x3fff return "", "a numeric has too many digits";
+
     put_u16(*out, cast(u16) count);
     put_u16(*out, cast,no_check(u16) weight);
     put_u16(*out, ifx negative && count > 0 then cast(u16) 0x4000 else 0);
