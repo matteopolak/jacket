@@ -75,3 +75,28 @@ fn a_member_default_may_be_the_type_it_is_declared_in() {
         check(&source).unwrap_or_else(|error| panic!("{source}\n{error}"));
     }
 }
+
+#[test]
+fn a_description_may_name_an_initializer_that_cannot_be_built_yet() {
+    // Lowering `entry_default(*Labels)` describes `Labels`, which holds an `Entry(*Labels)` whose
+    // default runs `entry_default(*Labels)`.
+    check(
+        "entry_default :: ($T: Type) -> T { #if type_info(T).type == .ENUM { } value: T; return value; }\n\
+         Entry :: struct(V: Type) { value: V = #run entry_default(V); }\n\
+         Labels :: struct { nested: [..] Entry(*Labels); }\n\
+         main :: () { l: Labels; e: Entry(*Labels); info := type_info(Labels); }",
+    )
+    .unwrap();
+}
+
+#[test]
+fn a_failing_default_of_a_struct_that_holds_its_own_type_is_reported() {
+    for main in ["d: D; e: D;", "info := type_info(D); d: D;"] {
+        let source =
+            format!("D :: struct {{ kind: Type = D; n: int = missing; }}\nmain :: () {{ {main} }}");
+        let error = check(&source).unwrap_err();
+
+        assert!(error.contains("missing"), "{source}\n{error}");
+        assert!(!error.contains("never lowered"), "{source}\n{error}");
+    }
+}

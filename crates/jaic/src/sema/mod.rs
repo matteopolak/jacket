@@ -874,6 +874,8 @@ pub struct Compiler {
     defaults_building: HashSet<TypeId>,
     /// Those whose initializer procedure was asked for meanwhile, and gets its body after.
     initializers_waiting: HashSet<TypeId>,
+    /// Initializers type descriptions name, whose bodies are built at the end of the program.
+    initializers_deferred: Vec<TypeId>,
     /// How many `#insert`s the code being checked is inside.
     code_insert_depth: u32,
     /// The `Code` values whose `.type` is being checked, to find one that needs its own.
@@ -958,6 +960,7 @@ impl Compiler {
             unit_uses: unit_cache::UnitUses::default(),
             defaults_building: HashSet::default(),
             initializers_waiting: HashSet::default(),
+            initializers_deferred: Vec::new(),
             code_insert_depth: 0,
             codes_being_typed: HashSet::default(),
             unit_key_target: std::sync::OnceLock::new(),

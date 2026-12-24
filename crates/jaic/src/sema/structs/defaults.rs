@@ -46,10 +46,19 @@ impl Compiler {
         self.ide_leave(frame);
         self.defaults_building.remove(&ty);
 
-        if self.initializers_waiting.remove(&ty) && image.is_ok() {
+        if self.initializers_waiting.remove(&ty) {
             let func = self.ty.initializers[&ty];
+            let built = match &image {
+                Ok(_) => self.build_initializer(ty, func, span),
+                Err(_) => Ok(()),
+            };
 
-            self.build_initializer(ty, func, span)?;
+            // As in `initializer_proc`: no procedure without a body stays registered.
+            if image.is_err() || built.is_err() {
+                self.forget_initializer(ty, func);
+            }
+
+            built?;
         }
 
         image
@@ -366,6 +375,39 @@ impl Compiler {
         Ok(g)
     }
 
+    /// The initializer a type description names. The description needs only which procedure it
+    /// is, so a body that cannot be built yet (its default runs the procedure being compiled,
+    /// which asked for the description) is built at the end of the program.
+    pub(in crate::sema) fn described_initializer(
+        &mut self,
+        ty: TypeId,
+        span: Span,
+    ) -> Result<ir::FuncId> {
+        match self.initializer_proc(ty, span) {
+            Ok((func, _)) => Ok(func),
+            Err(error) if error.code == Code::CyclicCompileTime => {
+                let func = self.reserve_initializer(ty);
+
+                self.initializers_deferred.push(ty);
+                Ok(func)
+            }
+            Err(error) => Err(error),
+        }
+    }
+
+    /// Builds what `described_initializer` put off. A body that still fails is an error.
+    pub(in crate::sema) fn build_deferred_initializers(&mut self) -> Result<()> {
+        while let Some(&ty) = self.initializers_deferred.last() {
+            let func = self.ty.initializers[&ty];
+
+            self.build_initializer(ty, func, Span::NONE)?;
+            self.initializers_deferred.retain(|&waiting| waiting != ty);
+            self.drain_bodies()?;
+        }
+
+        Ok(())
+    }
+
     /// `initializer_of(T)`: a `(*void) #no_context` procedure that default-initializes.
     pub fn initializer_proc(&mut self, ty: TypeId, span: Span) -> Result<(ir::FuncId, TypeId)> {
         let proc_ty = self
@@ -386,6 +428,35 @@ impl Compiler {
             return Ok((func, proc_ty));
         }
 
+        let func = self.reserve_initializer(ty);
+
+        // A default may hold the type itself (`base.type = T;`), whose type info names this
+        // procedure. Naming it needs no body, and the body needs the default being built.
+        if self.defaults_building.contains(&ty) {
+            self.initializers_waiting.insert(ty);
+        } else if let Err(error) = self.build_initializer(ty, func, span) {
+            // A later request must report it too, not get a procedure that does nothing.
+            self.forget_initializer(ty, func);
+            return Err(error);
+        }
+
+        Ok((func, proc_ty))
+    }
+
+    /// Unregisters an initializer whose body could not be built, keeping its procedure for the
+    /// next request: code lowered meanwhile may already refer to it.
+    fn forget_initializer(&mut self, ty: TypeId, func: ir::FuncId) {
+        self.ty.initializers.remove(&ty);
+        self.ty.failed_initializers.insert(ty, func);
+    }
+
+    /// Registers the initializer of `ty`, without a body yet.
+    fn reserve_initializer(&mut self, ty: TypeId) -> ir::FuncId {
+        if let Some(func) = self.ty.failed_initializers.remove(&ty) {
+            self.ty.initializers.insert(ty, func);
+            return func;
+        }
+
         let name = format!("__init_{}", self.ty.types.name(ty));
         let declared = self
             .ty
@@ -396,22 +467,11 @@ impl Compiler {
             .text(&self.ty.types.full_name(ty))
             .number(declared)
             .finish();
-        let func = self.out.program.reserve_func(name.clone(), key);
+        let func = self.out.program.reserve_func(name, key);
 
         self.ty.initializers.insert(ty, func);
         self.effects_type_func(func);
-
-        // A default may hold the type itself (`base.type = T;`), whose type info names this
-        // procedure. Naming it needs no body, and the body needs the default being built.
-        if self.defaults_building.contains(&ty) {
-            self.initializers_waiting.insert(ty);
-        } else if let Err(error) = self.build_initializer(ty, func, span) {
-            // A later request must report it too, not get a procedure that does nothing.
-            self.ty.initializers.remove(&ty);
-            return Err(error);
-        }
-
-        Ok((func, proc_ty))
+        func
     }
 
     fn build_initializer(&mut self, ty: TypeId, func: ir::FuncId, span: Span) -> Result<()> {

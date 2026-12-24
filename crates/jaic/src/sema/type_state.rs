@@ -101,6 +101,8 @@ pub struct TypeState {
     pub default_globals: HashMap<TypeId, ir::GlobalId>,
     /// The function that initializes a value of each type, by type.
     pub initializers: HashMap<TypeId, ir::FuncId>,
+    /// Initializers whose body could not be built (`forget_initializer`).
+    pub failed_initializers: HashMap<TypeId, ir::FuncId>,
     /// The stand-in `Type_Info_Struct` of each polymorphic struct, by its literal.
     pub generic_struct_infos: HashMap<ast::AstId, ir::GlobalId>,
 }
@@ -153,6 +155,7 @@ impl TypeState {
             default_images: HashMap::default(),
             default_globals: HashMap::default(),
             initializers: HashMap::default(),
+            failed_initializers: HashMap::default(),
             generic_struct_infos: HashMap::default(),
         }
     }
