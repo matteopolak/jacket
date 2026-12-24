@@ -73,9 +73,11 @@ bitmap_save :: (bitmap: *Bitmap, filepath: string, save_alpha := false) -> bool 
     if bitmap.format != .RGB8 && bitmap.format != .RGBA8 return false;
 
     minimum_stride := cast(int) bitmap.width * source_channels;
-    if bitmap.stride < minimum_stride return false;
+    stride := row_stride(bitmap);
 
-    required := cast(int) (bitmap.height - 1) * bitmap.stride + minimum_stride;
+    if stride < minimum_stride return false;
+
+    required := cast(int) (bitmap.height - 1) * stride + minimum_stride;
     if bitmap.data.count < required return false;
 
     channels := source_channels;
@@ -93,7 +95,7 @@ bitmap_save :: (bitmap: *Bitmap, filepath: string, save_alpha := false) -> bool 
 
     for row: 0..bitmap.height - 1 {
         for column: 0..bitmap.width - 1 {
-            source := bitmap.data.data + row * bitmap.stride + column * source_channels;
+            source := bitmap.data.data + row * stride + column * source_channels;
             dest := pixels + row * row_bytes + column * channels;
 
             memcpy(dest, source, channels);

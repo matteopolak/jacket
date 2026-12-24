@@ -36,6 +36,23 @@ main :: () {
     assert(decoded.format == .RGB8 && decoded.data.count == 18);
     for i: 0..5 for channel : 0..2 assert(decoded.data[i * 3 + channel] == bitmap.data[i * 4 + channel]);
 
+    // Filled in by hand: no stride, so the rows are packed.
+    texels: [16] u8;
+    for *texels it.* = cast(u8) (it_index * 9);
+
+    packed: S.Bitmap;
+    packed.width = 2;
+    packed.height = 2;
+    packed.data = texels;
+    assert(S.bitmap_save(*packed, path, true));
+    assert(S.bitmap_load(*decoded, path));
+    for byte, i: texels assert(decoded.data[i] == byte);
+
+    views, valid := S.texture_mip_views(*packed);
+
+    assert(valid && views[0].stride == 8);
+    array_free(views);
+
     unsupported: S.Bitmap;
 
     S.bitmap_alloc(*unsupported, 2, 2, .R8);
