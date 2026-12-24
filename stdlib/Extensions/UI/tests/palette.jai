@@ -24,6 +24,38 @@
         ];
     }
 
+    Notes :: struct {
+        edit: Text_Edit;
+    }
+
+    closing_the_palette_gives_the_focus_back :: () {
+        app: Notes;
+        ran: Ran;
+        commands := palette_commands(*ran);
+        ui := headless(.{ width = 800, height = 600 });
+
+        defer free(*app.edit);
+        defer free(*ui);
+        mount(*ui, *app, (app: *Notes) {
+            for column() text_editor(*app.edit);
+        });
+        frame(*ui);
+        click(*ui, find_role(*ui, .TEXT_EDITOR));
+        frame(*ui);
+
+        for key: Key_Code.[.ESCAPE, .ENTER] {
+            command_palette(*ui, commands);
+            frame(*ui);
+            send_key(*ui, key);
+            frame(*ui);
+            frame(*ui);
+            send_text(*ui, "x");
+            frame(*ui);
+        }
+
+        expect_equal(contents(*app.edit), "xx");
+    } @test
+
     typing_narrows_the_list_and_enter_runs :: () {
         ui := headless(.{ width = 800, height = 600 });
 

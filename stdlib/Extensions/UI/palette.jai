@@ -123,6 +123,7 @@ command_palette :: (ui: *UI_State, commands: [] Palette_Command, options: Palett
     request: Palette_Request;
     request.commands = commands;
     request.options = options;
+    request.focused = ifx ui.focus then ui.focus.id else cast(u64) 0;
 
     popup_options: Popup_Options;
     popup_options.placement = .AT_POINT;
@@ -140,6 +141,7 @@ command_palette :: (ui: *UI_State, commands: [] Palette_Command, options: Palett
 Palette_Request :: struct {
     commands: [] Palette_Command;
     options: Palette_Options;
+    focused: u64; // the node that had the keyboard focus before the palette took it, or 0
 }
 
 Palette_State :: struct {
@@ -152,6 +154,7 @@ Palette_State :: struct {
     list: *Node; // the scrolling list of lines
     selected: *Signal(int);
     revision: *Signal(int); // the list was made again
+    focused: u64; // where the keyboard focus goes back to
 }
 
 Palette_Row :: struct {
@@ -195,6 +198,7 @@ build_palette :: (data: *void, overlay: *Overlay) {
     state := scoped_new(Palette_State);
     state.ui = overlay.ui;
     state.overlay = overlay.id;
+    state.focused = request.focused;
     state.lines = max(request.options.lines, 1);
     state.selected = signal(0);
     state.revision = signal(0);
@@ -208,6 +212,13 @@ build_palette :: (data: *void, overlay: *Overlay) {
     }
 
     on_cleanup(state, (state: *Palette_State) {
+        // Unless the user or a command has put it somewhere else since.
+        if !state.ui.focus {
+            node := node_with_id(state.ui.root, state.focused);
+
+            if node focus_node(state.ui, node);
+        }
+
         for state.commands {
             free(it.label.data);
             free(it.shortcut.data);
@@ -248,6 +259,19 @@ build_palette :: (data: *void, overlay: *Overlay) {
             set_style(list, style);
         });
     }
+}
+
+node_with_id :: (node: *Node, id: u64) -> *Node {
+    if !node || !id return null;
+    if node.id == id return node;
+
+    for node.children {
+        found := node_with_id(it, id);
+
+        if found return found;
+    }
+
+    return null;
 }
 
 // The height of one line of the list.
