@@ -10,7 +10,7 @@
 //! `Global_Data_Segment_Info { segment_tag: u16; data: [] u8; }`.
 use std::path::PathBuf;
 
-use scope::{EntityKind, Resolved, ScopeKind};
+use scope::{EntityKind, EntityState, Resolved, ScopeKind};
 
 use super::{
     Arc, Compiler, Diagnostic, EntityId, HashSet, Result, Span, TypeId, Value, ast, ir, scope,
@@ -148,6 +148,70 @@ impl Compiler {
             }
             _ => {}
         }
+    }
+
+    /// The types a table lists now and their descriptors, in the order of [`Self::table_place`]. The
+    /// table is made again whenever there are new types, and the place of a type never changes: only
+    /// the new ones are looked at.
+    fn types_for_table(&mut self) -> Vec<(TypeId, ir::GlobalId)> {
+        let mut ranks = std::mem::take(&mut self.ty.table_ranks);
+
+        ranks.resize(self.ty.types.count(), u32::MAX);
+
+        let unfinished = &self.ty.snapshot_unfinished;
+        let is_finished = |ty: &TypeId| unfinished.binary_search(ty).is_err();
+        let mut new: Vec<TypeId> = self
+            .ty
+            .infos
+            .keys()
+            .copied()
+            .filter(|ty| ranks[ty.0 as usize] == u32::MAX && is_finished(ty))
+            .collect();
+
+        if !new.is_empty() {
+            let place = |ty: TypeId| (self.table_place(ty), ty);
+            let known = &self.ty.table_order;
+            let order = if new.len() * 8 > known.len() {
+                new.extend(known);
+                new.sort_by_cached_key(|&ty| place(ty));
+                new
+            } else {
+                let mut order = Vec::with_capacity(known.len() + new.len());
+                let mut rest = &known[..];
+
+                new.sort_by_cached_key(|&ty| place(ty));
+
+                for ty in new {
+                    let this = place(ty);
+                    let (before, after) =
+                        rest.split_at(rest.partition_point(|&other| place(other) < this));
+
+                    order.extend(before);
+                    order.push(ty);
+                    rest = after;
+                }
+
+                order.extend(rest);
+                order
+            };
+
+            for (rank, ty) in order.iter().enumerate() {
+                ranks[ty.0 as usize] = rank as u32;
+            }
+
+            self.ty.table_order = order;
+        }
+
+        self.ty.table_ranks = ranks;
+
+        let unfinished = &self.ty.snapshot_unfinished;
+
+        self.ty
+            .table_order
+            .iter()
+            .filter(|ty| unfinished.binary_search(ty).is_err())
+            .filter_map(|&ty| Some((ty, *self.ty.infos.get(&ty)?)))
+            .collect()
     }
 
     /// Fills the tables of `__runtime_info` again, once the keys of the globals are settled.
@@ -487,6 +551,17 @@ impl Compiler {
 
             index += 1;
 
+            // One that a table has listed has its descriptor, unless that is being built again.
+            let listed = self
+                .ty
+                .table_ranks
+                .get(ty.0 as usize)
+                .is_some_and(|&rank| rank != u32::MAX);
+
+            if listed && !self.ty.failed_infos.contains_key(&ty) {
+                continue;
+            }
+
             if !self.ty.describable_now(ty) {
                 continue;
             }
@@ -499,15 +574,7 @@ impl Compiler {
 
         self.ty.snapshot_unfinished = self.ty.unfinished();
 
-        let mut entries: Vec<(TypeId, ir::GlobalId)> = self
-            .ty
-            .infos
-            .iter()
-            .map(|(&t, &g)| (t, g))
-            .filter(|(t, _)| self.ty.snapshot_unfinished.binary_search(t).is_err())
-            .collect();
-
-        entries.sort_by_cached_key(|&(t, _)| (self.table_place(t), t));
+        let entries = self.types_for_table();
         let mut table = Vec::with_capacity(entries.len());
 
         for (_, g) in entries {
@@ -534,12 +601,77 @@ impl Compiler {
     /// Resolve the plain structs and enums declared at file, module and root level, so their
     /// types exist even when nothing named them yet. Starts at the entity `first`.
     fn resolve_declared_types(&mut self, first: usize) {
-        let mut index = first;
+        self.find_declared_types();
 
-        while index < self.ns.entities.len() {
-            let id = EntityId(index as u32);
+        let mut index = self
+            .ty
+            .declared_types
+            .partition_point(|id| (id.0 as usize) < first);
 
+        while let Some(&id) = self.ty.declared_types.get(index) {
             index += 1;
+
+            if self.is_settled_type(id) {
+                continue;
+            }
+
+            let span = self.entity(id).span;
+
+            if let Ok(Resolved::Const {
+                value: Value::Type(t),
+                ..
+            }) = self.resolve_entity(id)
+                && let TypeKind::Struct(s) = *self.ty.types.kind(t)
+            {
+                let _ = self.layout_struct(s, span);
+            }
+
+            // Resolving one may have declared more.
+            self.find_declared_types();
+        }
+    }
+
+    /// Whether resolving the declared type `id` and laying it out would change nothing: it is laid
+    /// out, or that failed and would fail again, and no one is to be told what it was made from.
+    fn is_settled_type(&self, id: EntityId) -> bool {
+        let EntityState::Done(Resolved::Const {
+            value: Value::Type(t),
+            ..
+        }) = &self.entity(id).state
+        else {
+            return false;
+        };
+        let made_from = &self.out.runtime_storage_dependencies;
+
+        if self.epochs.run_made.contains(&id)
+            || self.epochs.target_made.contains(&id)
+            || self.diag.dependencies.bindings.contains_key(&id)
+            || made_from.entities.contains_key(&id)
+        {
+            return false;
+        }
+
+        let TypeKind::Struct(s) = *self.ty.types.kind(*t) else {
+            return true;
+        };
+
+        match self.ty.types.struct_info(s).layout {
+            // Laying out a struct also describes the types that waited for one.
+            LayoutState::Done => {
+                self.ty.deferred_infos.is_empty() && !made_from.layouts.contains_key(&s)
+            }
+            LayoutState::Pending => {
+                !self.ty.members_collecting.contains(&s) && self.layout_failure(s).is_some()
+            }
+            LayoutState::InProgress => false,
+        }
+    }
+
+    /// Adds the plain structs and enums among the entities made since the last call to
+    /// `declared_types`. What an entity declares does not change, so each is looked at once.
+    fn find_declared_types(&mut self) {
+        for index in self.ty.declared_types_seen..self.ns.entities.len() {
+            let id = EntityId(index as u32);
             let e = self.entity(id);
 
             if !matches!(
@@ -562,21 +694,12 @@ impl Compiler {
                     _ => false,
                 };
 
-            if !plain {
-                continue;
-            }
-
-            let span = e.span;
-
-            if let Ok(Resolved::Const {
-                value: Value::Type(t),
-                ..
-            }) = self.resolve_entity(id)
-                && let TypeKind::Struct(s) = self.ty.types.kind(t).clone()
-            {
-                let _ = self.layout_struct(s, span);
+            if plain {
+                self.ty.declared_types.push(id);
             }
         }
+
+        self.ty.declared_types_seen = self.ns.entities.len();
     }
 }
 

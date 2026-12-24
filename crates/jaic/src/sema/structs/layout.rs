@@ -128,10 +128,8 @@ impl Compiler {
                 );
             }
             LayoutState::Pending => {
-                if let Some((epoch, error)) = self.ty.layout_failures.get(&s)
-                    && *epoch == self.layout_failure_epoch(s)
-                {
-                    return Err(error.clone());
+                if let Some(error) = self.layout_failure(s) {
+                    return Err(Box::new(error.clone()));
                 }
             }
         }
@@ -167,6 +165,13 @@ impl Compiler {
         }
 
         result
+    }
+
+    /// Why the layout of struct `s` failed, if nothing that could change that has happened since.
+    pub(in crate::sema) fn layout_failure(&self, s: StructId) -> Option<&Diagnostic> {
+        let (epoch, error) = self.ty.layout_failures.get(&s)?;
+
+        (*epoch == self.layout_failure_epoch(s)).then_some(error)
     }
 
     /// The members of struct `s`, collected without laying out its storage if nothing has yet.

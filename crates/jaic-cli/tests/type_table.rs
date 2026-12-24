@@ -288,3 +288,58 @@ main :: () {}
 
     assert_eq!(printed, "First Second ");
 }
+
+/// A table made again after new types appeared has them between the types it had, and a struct
+/// that no table could describe is in the first one after the type of its member is declared.
+#[test]
+fn a_table_made_again_puts_new_types_where_they_are_declared() {
+    let (passes, printed) = table_passes(
+        "again",
+        r#"
+#import "Basic";
+#import "Compiler";
+
+First  :: struct (N: int) { x: [N] u8; }
+Second :: struct { late: Late; }
+Third  :: struct (N: int) { x: [N] u8; }
+Fourth :: struct { x: u8; }
+
+show :: () {
+    for get_type_table() if it.type == .STRUCT {
+        name := (cast(*Type_Info_Struct) it).name;
+        if begins_with(name, "First") || begins_with(name, "Third") print("% ", name);
+        if name == "Second" || name == "Fourth" || name == "Late" print("% ", name);
+    }
+
+    print("\n");
+}
+
+begins_with :: (text: string, start: string) -> bool {
+    return text.count >= start.count && string.{start.count, text.data} == start;
+}
+
+#run show();
+third: Third(1);
+#run { show(); #assert(size_of(type_of(third)) == 1); }
+first: First(2);
+#run { show(); #assert(size_of(type_of(first)) == 2); }
+#run add_build_string("Late :: struct { x: u8; }");
+#run { show(); #assert(size_of(Second) == 1); show(); }
+
+main :: () {}
+"#,
+    );
+    let tables: Vec<&str> = printed.lines().map(str::trim_end).collect();
+
+    assert!(passes >= 3, "{passes} passes, {printed}");
+    assert_eq!(
+        tables,
+        [
+            "Fourth",
+            "Third Fourth",
+            "First Third Fourth",
+            "First Second Third Fourth Late",
+            "First Second Third Fourth Late",
+        ]
+    );
+}
