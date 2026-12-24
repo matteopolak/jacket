@@ -57,6 +57,9 @@ while IFS= read -r header; do
             refuse 'the build failed; the debug console has the compiler'\''s messages'
         else
             event output '{"category":"console","output":"built\n"}'
+            # What lldb-dap says of itself as it starts.
+            event output '{"category":"console","output":"To get started with the debug console try \"<variable>\".\nFor more information visit https://lldb.llvm.org/use/lldbdap.html#debug-console.\n"}'
+            event output '{"category":"console","output":"Running preRunCommands:\n(lldb) breakpoint set --name __jaic_check_stop\nBreakpoint 1: where = main, address = 0x1\nExecutable binary set to '\''/t/main'\'' (x86_64-pc-linux-gnu).\nAttached to process 7.\n"}'
             answer '{}'
             event initialized '{}'
         fi

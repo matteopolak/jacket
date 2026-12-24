@@ -102,7 +102,8 @@
         expect(contains(asked(log), "\"command\":\"setBreakpoints\""));
         expect(contains(asked(log), "\"lines\"") == false && contains(asked(log), "{\"line\":3},{\"line\":7}"));
         expect(contains(asked(log), "\"args\":[\"a\"]"));
-        expect(contains(Dap.take_output(*client), "built\nhello\n"));
+        // lldb-dap's own startup lines are not shown.
+        expect_equal(Dap.take_output(*client), "built\nhello\n");
     } @test
 
     variables_open_into_their_members_and_stay_open_across_a_step :: (t: *Test) {

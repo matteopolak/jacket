@@ -847,6 +847,7 @@ debugger_smoke :: (ui: *UI_State, ed: *Editor, root: string) {
     }
 
     check(named(client, "total") == "7", "a local has its value");
+    check(!Str.contains(contents(*ed.debugger.output), "preRunCommands"), "lldb-dap's startup lines are not shown");
     check(wait_for_debugger(ui, ed, (ed: *Editor) -> bool {
         return ed.debugger.client.watches[0].value == "10";
     }), "a watch is evaluated at the stop");

@@ -87,6 +87,7 @@ Client :: struct {
     scopes: [..] int;
     opened: [..] string; // the paths of the open variables, opened again at the next stop
     first_scope_closed: bool; // the locals were closed by hand
+    ran: bool; // the program has stopped at least once in this session
     watches: [..] Watch;
     hover: Watch; // the expression last asked about for a popup, and its value in the selected frame
     stop_reason: string;
@@ -130,6 +131,7 @@ start :: (client: *Client, command: [] string, directory: string, launch: string
     client.failed_to_start = false;
     client.exited = false;
     client.launch = copy_string(launch);
+    client.ran = false;
     client.phase = .STARTING;
     client.deadline = now_milliseconds() + ANSWER_MILLISECONDS;
     client.revision += 1;
@@ -417,6 +419,33 @@ evaluate_watch :: (client: *Client, index: int) {
     request(client, "evaluate", tprint("{\"expression\":%,\"context\":\"watch\",\"frameId\":%}", Rpc.quote(expression), frame), path = "watch", text = expression);
 }
 
+// What lldb-dap writes to the console about itself before the program is under way, which says nothing
+// about the program.
+STARTUP_LINES :: string.["To get started with the debug console", "For more information visit https://lldb.llvm.org", "Running preRunCommands:", "(lldb) ", "Breakpoint ", "Executable binary set to ", "Attached to process "];
+
+// `text` without the lines that start as one of `STARTUP_LINES` does, in temporary storage.
+without_startup_lines :: (text: string) -> string {
+    kept: [..] u8;
+
+    kept.allocator = temp;
+    from := 0;
+
+    while from < text.count {
+        end := find_index_from_left(text, #char "\n", from);
+        end = ifx end < 0 then text.count else end + 1;
+        line := slice(text, from, end - from);
+
+        from = end;
+        noise := false;
+
+        for STARTUP_LINES if starts_with(line, it) noise = true;
+
+        if !noise for line array_add(*kept, it);
+    }
+
+    return .{ kept.count, kept.data };
+}
+
 set_hover :: (client: *Client, expression: string, value: string) {
     free(client.hover.expression);
     free(client.hover.value);
@@ -671,6 +700,7 @@ event :: (client: *Client, name: string, body: *Json_Value) {
             if client.phase == .ENDING return;
 
             client.phase = .STOPPED;
+            client.ran = true;
             client.epoch += 1;
             clear_frames(client);
             free(client.stop_reason);
@@ -702,7 +732,8 @@ event :: (client: *Client, name: string, body: *Json_Value) {
 
             if category == "telemetry" return;
 
-            say(client, text);
+            if category == "console" && !client.ran say(client, without_startup_lines(text));
+            else say(client, text);
         case "exited";
             client.exit_code = Rpc.number(Rpc.get(body, "exitCode"));
             client.exited = true;
