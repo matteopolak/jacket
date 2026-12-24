@@ -572,3 +572,46 @@ fn a_static_archive_gives_the_bytes_of_a_data_symbol_and_names_what_it_cannot() 
     // An object for another CPU is not searched.
     assert_eq!(imports::static_data(&data, 0xaa64, "IID_T").unwrap(), None);
 }
+
+/// A static library built from a DLL's sources can hold import records of the DLLs it calls: it is still
+/// not an import library of its own functions.
+#[test]
+fn an_archive_with_objects_of_its_own_gives_way_to_the_dll_beside_it() {
+    let system = named(0x8664, "BCryptGenRandom", "bcrypt.dll", 1, 0, None);
+    let own = data_object(0x8664, "TABLE", &[1, 2], "do_it");
+    let parsed = |objects: &[Vec<u8>]| imports::archive(&archive(objects), 0x8664).unwrap();
+
+    assert!(parsed(&[system.clone(), own.clone()]).has_objects);
+    assert!(!parsed(std::slice::from_ref(&system)).has_objects);
+    // An object for another CPU defines nothing here.
+    assert!(!parsed(&[system, data_object(0xaa64, "TABLE", &[1, 2], "do_it")]).has_objects);
+
+    // What the toolchains' import libraries are made of are no objects of their own.
+    for (machine, data) in [
+        (
+            0x8664,
+            &include_bytes!("fixtures/windows-imports/gnu-x64.a")[..],
+        ),
+        (
+            0x8664,
+            &include_bytes!("fixtures/windows-imports/ms-x64.lib")[..],
+        ),
+        (
+            0xaa64,
+            &include_bytes!("fixtures/windows-imports/ms-arm64.lib")[..],
+        ),
+    ] {
+        assert!(!imports::archive(data, machine).unwrap().has_objects);
+    }
+
+    let dirs = [std::path::PathBuf::from("libs"), "other".into()];
+    let all = imports::candidates("libsmall", true, "", &dirs, false).unwrap();
+
+    assert_eq!(
+        imports::dlls_beside(std::path::Path::new("libs/libsmall.lib"), &all),
+        [
+            std::path::Path::new("libs/small.dll"),
+            std::path::Path::new("libs/libsmall.dll")
+        ]
+    );
+}

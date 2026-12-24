@@ -878,6 +878,17 @@ impl Compiler {
                         },
                     );
 
+                    if f.compile_time
+                        && matches!(
+                            self.ty.types.kind(ty),
+                            TypeKind::Array { elem, kind: ArrayKind::View } if *elem == TypeId::CODE
+                        )
+                    {
+                        error = error.with_help(format!(
+                            "a `Code` only exists while compiling: declare the parameter `${name}: ..Code`"
+                        ));
+                    }
+
                     if declared != Span::NONE {
                         error = error.with_note(declared, format!("`{name}` is declared here"));
                     }
@@ -916,18 +927,16 @@ impl Compiler {
             Resolved::Const {
                 value,
                 ty,
-            } => Operand::Const {
-                ty,
-                value,
-                untyped: self.entity(id).untyped_const,
-                origin: if self.entity(id).own_type {
-                    Origin::Run
-                } else if self.entity(id).complement {
-                    Origin::NamedComplement
-                } else {
-                    Origin::Computed
-                },
-            },
+            } => {
+                let origin = self.constant_origin(id, &value)?;
+
+                Operand::Const {
+                    ty,
+                    value,
+                    untyped: self.entity(id).untyped_const,
+                    origin,
+                }
+            }
             Resolved::Proc(p) => Operand::Procs(vec![p]),
             Resolved::ProcSet(set) => Operand::Procs(set),
             Resolved::Global {

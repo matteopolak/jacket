@@ -80,6 +80,7 @@ Grid :: struct {
     history: [..] Cell;
     history_limit: int = 2000;
     history_head: int;
+    scrolled: int; // rows that have left the screen for the history, ever
     x: int;
     y: int;
     save_x: int;

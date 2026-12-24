@@ -203,7 +203,7 @@
       },
       "license": ["LICENSE"],
       "latest": null,
-      "why": "held: release 2.0.1; stdlib/internal/bindings/rpmalloc2/first-class-heaps.patch is written against it"
+      "why": "held: release 2.0.1; tools/bindings/recipes/rpmalloc2/first-class-heaps.patch is written against it"
     },
     "curl": {
       "repository": "curl/curl",
@@ -690,7 +690,7 @@
     "mbedtls": {
       "source": "mbedtls",
       "include": ["include", "library"],
-      "local": "tools/native_libs/mbedtls",
+      "local": "tools/bindings/recipes/mbedtls",
       "local_units": ["jai_mbedtls.c"],
       "defines": ["MBEDTLS_USER_CONFIG_FILE=\"jai_mbedtls_config.h\""],
       "units": [
@@ -887,7 +887,7 @@
       "source": "rpmalloc2",
       "platforms": ["macos", "linux", "windows"],
       "except": ["windows-x64-mingw", "windows-arm64-mingw", "linux-x86", "linux-arm", "linux-s390x", "linux-ppc64"],
-      "local": "stdlib/internal/bindings/rpmalloc2",
+      "local": "tools/bindings/recipes/rpmalloc2",
       "units": ["rpmalloc/rpmalloc.c"],
       "defines": ["RPMALLOC_FIRST_CLASS_HEAPS=1", "ENABLE_OVERRIDE=0", "ENABLE_STATISTICS=1"],
       "cflags": ["-include", "symbols.h"],

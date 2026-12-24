@@ -32,6 +32,11 @@ pub(crate) enum CompileCall {
     NeedsTypeTable {
         continuation: CompileContinuation,
     },
+    /// `compiler_get_nodes` waits for `code` with its names and types.
+    NeedsCodeExport {
+        code: usize,
+        continuation: CompileContinuation,
+    },
 }
 
 impl Interp {
@@ -118,6 +123,22 @@ impl Interp {
         self.specialized = Some(ty);
     }
 
+    /// `compiler_get_nodes` needs `code` exported with its names and types, which only the
+    /// compiler that owns this run can do: the run waits for it like for a body, and asks again.
+    /// Returns where the run cannot wait (a managed thread or a native callback).
+    pub(crate) fn wait_for_code_export(&mut self, code: usize) -> Res<()> {
+        if !self.defer_missing_bodies || self.call_nesting != 1 || !self.compiler_threads_idle() {
+            return Ok(());
+        }
+
+        self.export_request = Some(code);
+        self.export_waits += 1;
+        self.trap_of(
+            TrapKind::CodeExport,
+            "waiting for the nodes of a code".to_string(),
+        )
+    }
+
     /// The table `get_type_table()` returns to the running code. Only the compiler that owns this
     /// run can describe the types, so the run waits for it like for a body. Code that cannot wait
     /// (a managed thread or a native callback) gets the table made before it started.
@@ -190,6 +211,13 @@ impl Interp {
                 }
             }
             Some(TrapKind::TypeTable) => CompileCall::NeedsTypeTable {
+                continuation: self.compile_continuation(),
+            },
+            Some(TrapKind::CodeExport) => CompileCall::NeedsCodeExport {
+                code: self
+                    .export_request
+                    .take()
+                    .expect("an export trap records its request"),
                 continuation: self.compile_continuation(),
             },
             _ => {

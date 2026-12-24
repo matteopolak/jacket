@@ -795,7 +795,7 @@ stop_at_the_print :: (ui: *UI_State, ed: *Editor) -> bool {
     if !wait_for_debugger(ui, ed, stopped_with_variables) || !stopped(ed) return false;
 
     for variable: ed.debugger.client.variables {
-        if variable.scope || !variable.reference continue;
+        if variable.name != "point" continue;
 
         Dap.toggle(*ed.debugger.client, it_index);
         refresh_debugger(ed);

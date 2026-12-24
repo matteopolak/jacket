@@ -152,6 +152,8 @@ TOO_LARGE
 
 Up to `max_redirects` (10) redirects with status 301, 302, 303, 307 or 308 are followed. A 303, and a 301 or 302 answering a POST, turn into a GET, and `Authorization` and `Cookie` are dropped when the scheme, host or port changes. A [cookie jar](#cookies) picks its cookies again for each URL. `timeout` covers the whole exchange, redirects and body reads included, and 0 means no limit.
 
+The answer is read while the request body is sent. A server that answers with a status of 300 or more before it has the whole body gets no more of it, and that answer is the result, on a connection that isn't used again.
+
 The default transport tries every address of a host, IPv6 included, and takes whichever family answers first, and a URL may name an IPv6 literal such as `http://[::1]:8080/`.
 
 Transfer codings are decoded however you read the body. A response sent as `Transfer-Encoding: gzip, chunked` (or `deflate` or `x-gzip`) is de-chunked and then decoded last coding first. When the last coding isn't `chunked`, the body ends where the server closes the connection (RFC 9112 6.3) and the connection isn't reused. Such a body is collected before the first read and `max_response_size` counts the decoded bytes, so a small compressed body that expands past it is `.TOO_LARGE`. A coding the client can't decode, chunked inside another coding, or data that isn't in its coding is a `.DECODE` error that names the coding, so you never get undecoded bytes.

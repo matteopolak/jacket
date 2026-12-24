@@ -432,6 +432,11 @@ vars! {
         default: "unset: jaic words its suggestions as `jaic` command lines",
         summary: "Set to `jacket` when `jacket` started this `jaic`, so the commands and options `jaic` suggests are the `jacket` ones a user can type. `jacket` sets it.",
     }
+    RUN_COMMAND {
+        name: "JACKET_RUN_COMMAND", group: Handoff, readers: [Jaic],
+        default: "unset",
+        summary: "The `jacket run -interp` command line, its words one per line. `jaic` takes `--bin` from it when a build file builds several programs, and repeats it in the choice it asks for. `jacket` sets it.",
+    }
     TOOLCHAIN {
         name: "JACKET_TOOLCHAIN", group: Handoff, readers: [Jaic],
         default: "unset",

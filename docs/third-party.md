@@ -34,31 +34,50 @@ Each recipe in `tools/bindings/recipes/` builds a library from its upstream sour
 | `box2d` | erincatto/box2d | zlib |
 | `box3d` | erincatto/box3d | MIT |
 | `cgltf` | jkuhlmann/cgltf | MIT |
+| `curl` | curl/curl (declarations alone) | curl (MIT-like) |
+| `dxc` | microsoft/DirectXShaderCompiler (declarations alone) | University of Illinois/NCSA |
 | `enet` | lsalzman/enet | MIT |
+| `evdev` | libevdev/libevdev (declarations alone) | MIT |
+| `freetype` | freetype/freetype | FreeType License (or GPL-2.0, used under the FreeType License) |
+| `gl` | KhronosGroup/OpenGL-Registry, with KhronosGroup/EGL-Registry and NVIDIA/libglvnd (declarations alone) | MIT |
 | `glfw` | glfw/glfw | zlib |
 | `harfbuzz` | harfbuzz/harfbuzz | Old MIT |
 | `imgui` | ocornut/imgui | MIT |
 | `ktx` | KhronosGroup/KTX-Software, with Basis Universal, astc-encoder, dfdutils, zstd and the Vulkan headers | Apache-2.0, with BSD, MIT and public-domain parts |
 | `lua` | lua.org | MIT |
 | `lz4` | lz4/lz4 | BSD 2-Clause |
+| `mbedtls` | Mbed-TLS/mbedtls | Apache-2.0 (or GPL-2.0, not used) |
+| `meshoptimizer` | zeux/meshoptimizer | MIT |
 | `mimalloc` | microsoft/mimalloc | MIT |
 | `miniaudio` | mackron/miniaudio | public domain or MIT-0 |
+| `mojoshader` | icculus/mojoshader | zlib |
 | `ogg` | xiph/ogg | BSD 3-Clause |
 | `openxr` | KhronosGroup/OpenXR-SDK, with jsoncpp | Apache-2.0 or MIT, with jsoncpp (MIT or public domain) |
 | `opus` | xiph/opus | BSD 3-Clause |
+| `pl_mpeg` | phoboslab/pl_mpeg | MIT |
 | `raygui` | raysan5/raygui | zlib |
 | `raylib` | raysan5/raylib, with the code of its `src/external`, GLFW among it | zlib, with MIT and public-domain parts |
+| `recast` | recastnavigation/recastnavigation | zlib |
 | `renderdoc` | baldurk/renderdoc, its application header | MIT |
+| `rpmalloc2` | mjansson/rpmalloc | public domain or MIT |
+| `sdl2` | libsdl-org/SDL, release 2 | zlib, with BSD, MIT, fdlibm, Khronos (MIT or Apache-2.0) and Mesa (MIT) parts |
 | `sdl3` | libsdl-org/SDL | zlib, with BSD, MIT, fdlibm, Khronos (MIT or Apache-2.0), Mesa (MIT) and OpenVR (BSD 3-Clause) parts |
 | `sokol` | floooh/sokol | zlib |
 | `spirv-cross` | KhronosGroup/SPIRV-Cross | Apache-2.0 or MIT, with MIT Khronos headers |
 | `spirv-reflect` | KhronosGroup/SPIRV-Reflect | Apache-2.0, with an MIT header |
 | `sqlite` | sqlite.org | public domain |
+| `stb_image_resize` | nothings/stb | MIT or public domain |
+| `stb_image_write` | nothings/stb | MIT or public domain |
+| `stb_image` | nothings/stb | MIT or public domain |
+| `stb_vorbis` | nothings/stb | MIT or public domain |
 | `stb` | nothings/stb | MIT or public domain |
 | `tracy` | wolfpld/tracy | BSD 3-Clause, with BSD, MIT and public-domain parts |
 | `ufbx` | ufbx/ufbx | MIT or public domain |
 | `vma` | GPUOpen-LibrariesAndSDKs/VulkanMemoryAllocator | MIT |
 | `vorbis` | xiph/vorbis | BSD 3-Clause |
+| `vulkan` | KhronosGroup/Vulkan-Headers (declarations alone) | Apache-2.0 or MIT |
+| `webgpu` | gfx-rs/wgpu-native, as its project publishes it | MIT or Apache-2.0, with its Rust crates' licenses in `THIRD-PARTY-RUST.txt` |
+| `x11` | libX11 of the X.Org project, with its xorgproto and NVIDIA/libglvnd (declarations alone) | MIT, X11 and other MIT-like licenses |
 | `xxhash` | Cyan4973/xxHash | BSD 2-Clause |
 | `zstd` | facebook/zstd | BSD 3-Clause (or GPL-2.0, used under BSD), with an MIT part |
 

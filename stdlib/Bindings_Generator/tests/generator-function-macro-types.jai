@@ -63,7 +63,7 @@ main :: () {
     assert(contains(given, "DISPLAY_FD :: inline (display: *Display) -> s32 {\n    return (cast(Private_Display) display).fd;\n}"), "a parameter type written in place of the inferred one");
     assert(contains(given, "SCREEN_OF :: inline (display: *Display, index: s32) -> *Screen_Info {\n    return *(cast(Private_Display) display).screens[index];\n}"), "a given parameter type");
     assert(contains(given, "DEFAULT_SCREEN_OF :: inline (display: *Display) -> *Screen_Info {\n    return SCREEN_OF(display, (cast(Private_Display) display).default_screen);\n}"), "a macro that calls a bound one");
-    assert(contains(given, "CLEAR_SCREEN :: inline (screen: *Screen_Info) {\n    screen.width = 0;\n}"), "a statement list continued over lines, with given types");
+    assert(contains(given, "CLEAR_SCREEN :: inline (screen: *Screen_Info) {\n    screen.width = xx 0;\n}"), "a statement list continued over lines, with given types");
 }
 
 // Ours: generator output for function macro types

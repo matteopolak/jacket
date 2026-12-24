@@ -57,6 +57,8 @@ const PROGRAMS: &[(&str, &[&str], &str)] = &[
     ("mirror/main.jai", NATIVE, NO_FIBERS),
     ("sitegen/main.jai", NATIVE, NO_FILES),
     ("seek/main.jai", NATIVE, NO_FILES),
+    ("chess/main.jai", NATIVE, NO_FILES),
+    ("gltf-render/main.jai", NATIVE, NO_FILES),
     ("imageview/main.jai", NATIVE, NO_WINDOW),
     ("chip8/main.jai", NATIVE, NO_WINDOW),
     ("chip8/tools/asm/main.jai", NATIVE, NO_FILES),
@@ -197,6 +199,10 @@ fn built_with_scripts(file: &Path) -> bool {
     })
 }
 
+fn is_test(file: &Path) -> bool {
+    relative(file).split('/').any(|part| part == "tests")
+}
+
 fn relative(path: &Path) -> String {
     let root = examples_dir().canonicalize().unwrap();
     jacket_config::slashed(path.strip_prefix(&root).unwrap())
@@ -207,7 +213,12 @@ fn every_example_is_a_listed_program_or_loaded_by_one() {
     let mut files = Vec::new();
 
     jai_files(&examples_dir().canonicalize().unwrap(), &mut files);
-    let loaded: Vec<PathBuf> = files.iter().flat_map(|f| loads(f)).collect();
+    // A test may `#load` a program to call its procedures; that program is still one of its own.
+    let loaded: Vec<PathBuf> = files
+        .iter()
+        .filter(|file| !is_test(file))
+        .flat_map(|file| loads(file))
+        .collect();
 
     let mut orphans = Vec::new();
 
@@ -218,7 +229,7 @@ fn every_example_is_a_listed_program_or_loaded_by_one() {
         // A local module is `#import`-ed by the programs next to it, and checked through them.
         let module = file.file_name().is_some_and(|n| n == "module.jai");
         // The files of a `tests/` folder are built together by `jacket test`, not one by one.
-        let test = name.split('/').any(|part| part == "tests");
+        let test = is_test(file);
         let built = built_with_scripts(file) || built_by_a_build(file);
 
         if !(listed || module || test || built || loaded.contains(file)) {

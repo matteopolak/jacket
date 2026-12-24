@@ -495,6 +495,7 @@ impl Compiler {
             let debug_scope = self.debug_scope(f, scope, line, col);
 
             f.b.loc(span.file.0, line, col, debug_scope);
+            f.debug_opened = None;
         }
 
         if f.macros.is_empty() && f.backtick_scope.is_none() && Self::names_a_caller(&stmt.kind) {
@@ -735,12 +736,13 @@ impl Compiler {
                 "#module_parameters is only allowed at file scope",
                 "move it to the top level of the module file, outside any procedure",
             ),
-            S::Placeholder(_)
-            | S::Scope(_)
-            | S::Place(_)
-            | S::Through
-            | S::Directive(_)
-            | S::Empty => Ok(()),
+            S::Through => crate::sema::err_help(
+                Code::MisplacedThrough,
+                span,
+                "`#through` is only allowed as the last statement of a case",
+                "write it in the case itself, outside any `if`, block or `#if`",
+            ),
+            S::Placeholder(_) | S::Scope(_) | S::Place(_) | S::Directive(_) | S::Empty => Ok(()),
         };
 
         if result.is_ok()
@@ -945,6 +947,7 @@ impl Compiler {
                 ..
             } => Some(stmt.span),
             S::Block(block) => any(&block.stmts),
+            S::PushContext(push) => Self::return_in_deferred(&push.body),
             S::If {
                 then_branch,
                 else_branch,
@@ -1001,6 +1004,26 @@ impl Compiler {
         Ok(())
     }
 
+    /// A switch has one `case;`: a second one would leave the first unreachable.
+    pub(in crate::sema) fn check_one_default(cases: &[ast::Case]) -> Result<()> {
+        let mut defaults = cases
+            .iter()
+            .filter(|case| case.values.is_empty())
+            .map(|case| {
+                let start = case.span.start as usize;
+
+                Span::new(case.span.file, start, start + "case".len())
+            });
+        let (Some(first), Some(second)) = (defaults.next(), defaults.next()) else {
+            return Ok(());
+        };
+
+        Err(Box::new(
+            Diagnostic::new(Code::DuplicateCase, second, "Duplicate case.")
+                .with_note(first, "The earlier case is here."),
+        ))
+    }
+
     /// The cases of `#if value == { case ...; }` that are compiled, in order: the one whose
     /// value matches (else the default `case;`), then each one a `#through;` runs into.
     pub(in crate::sema) fn static_switch_cases<'a>(
@@ -1009,6 +1032,7 @@ impl Compiler {
         value: &ast::Expr,
         cases: &'a [ast::Case],
     ) -> Result<&'a [ast::Case]> {
+        Self::check_one_default(cases)?;
         let v = self.eval_const(scope, value, None)?;
         let mut default = None;
         let mut matched = None;

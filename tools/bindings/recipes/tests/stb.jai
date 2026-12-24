@@ -219,6 +219,21 @@ wave :: () {
     assert(high > 0.5 && low < -0.5 && high < 1.5 && low > -1.5, "% %", low, high);
 }
 
+easy_font :: () {
+    text := "Hi\0";
+
+    assert(stb_easy_font_width(text.data) > 0);
+    assert(stb_easy_font_height(text.data) == 12);
+
+    // Every quad is four vertices of 16 bytes.
+    color := u8.[255, 0, 0, 255];
+    vertices: [4096] u8;
+    quads := stb_easy_font_print(0, 0, text.data, *color, vertices.data, vertices.count);
+
+    assert(quads > 0 && quads * 4 * 16 <= vertices.count);
+    assert(vertices[12] == 255 && vertices[13] == 0);
+}
+
 main :: () {
     truetype();
     rect_pack();
@@ -228,6 +243,7 @@ main :: () {
     lexer();
     include();
     wave();
+    easy_font();
     print("ok\n");
 }
 

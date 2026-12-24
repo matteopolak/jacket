@@ -19,6 +19,7 @@ holders named in the recipe's `license` files or in a file its `notices` gather.
 """
 
 import argparse
+import hashlib
 import html
 import contextlib
 import json
@@ -84,6 +85,8 @@ def holders(text: str) -> set[str]:
     ['ann b']
     >>> sorted(holders("// SPDX-FileCopyrightText: 2023 Ann B"))
     ['ann b']
+    >>> sorted(holders("Copyright (C) 2016-2026, by Ann B (ann@example.com)"))
+    ['ann b']
     """
     found = set()
     for line in text.splitlines():
@@ -92,8 +95,8 @@ def holders(text: str) -> set[str]:
             continue
         # SPDX writes `SPDX-FileCopyrightText: <years> <holder>`.
         name = low.split("copyright", 1)[1].removeprefix("text:")
-        name = re.sub(r"\(c\)|©|\b(19|20)\d\d(-present)?\b|all rights reserved|<[^>]*>", " ", name)
-        name = " ".join(name.split()).strip(" .,;:-")
+        name = re.sub(r"\(c\)|©|\b(19|20)\d\d(-present)?\b|all rights reserved|<[^>]*>|\([^)]*@[^)]*\)", " ", name)
+        name = " ".join(name.split()).strip(" .,;:-").removeprefix("by ")
         if name:
             found.add(name)
     return found
@@ -254,14 +257,34 @@ def pin(table: dict, version: str) -> dict:
     return {"sha256": entry} if isinstance(entry, str) else entry
 
 
-def unpacked(recipe: str, version: str, url: str, sha256: str, root: str) -> Path:
-    """The folder `root` of the pinned archive at `url`, downloaded and unpacked once."""
+def source_hash(entry: dict) -> str:
+    """The hash jacket names a pinned source by: its archive's, or that of the list of its `files`."""
+    files = entry.get("files")
+    if not files:
+        return entry["sha256"]
+    return hashlib.sha256("".join(f"{files[path]}  {path}\n" for path in sorted(files)).encode()).hexdigest()
+
+
+def fetched(recipe: str, version: str, url: str, sha256: str) -> Path:
+    """The pinned file at `url`, downloaded once."""
+    try:
+        return pinned(url, sha256, f"pinned/{sha256}")
+    except OSError as error:
+        raise SystemExit(f"could not fetch the source of {recipe} {version} from {url}\n{error}") from error
+
+
+def unpacked(recipe: str, version: str, url: str, entry: dict, root: str) -> Path:
+    """The folder `root` of the pinned archive at `url`, downloaded and unpacked once, or the folder of the `files`."""
+    sha256 = source_hash(entry)
     folder = cache_dir() / "recipe-sources" / recipe / sha256
+    if "files" in entry:
+        for path, digest in entry["files"].items():
+            target = folder / path
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(fetched(recipe, version, url.replace("{file}", path), digest), target)
+        return folder
     if not (folder / root).is_dir():
-        try:
-            archive = pinned(url, sha256, f"pinned/{sha256}")
-        except OSError as error:
-            raise SystemExit(f"could not fetch the source of {recipe} {version} from {url}\n{error}") from error
+        archive = fetched(recipe, version, url, sha256)
         partial = folder.with_name(sha256 + ".part")
         with tarfile.open(archive) as tar:
             tar.extractall(partial, filter="data")
@@ -276,7 +299,7 @@ def source_tree(recipe: str, table: dict, version: str) -> Path:
     tag = source.get("tag", "").format(version=written)
     url, root = (own.get(key, source.get(key, "")).replace("{tag}", tag).replace("{numbers}", written)
                  .replace("{version}", version) for key in ("url", "root"))
-    return unpacked(recipe, version, url, own["sha256"], root)
+    return unpacked(recipe, version, url, own, root)
 
 
 def other_trees(recipe: str, table: dict) -> dict[str, tuple[Path, dict]]:
@@ -289,8 +312,8 @@ def other_trees(recipe: str, table: dict) -> dict[str, tuple[Path, dict]]:
         found |= other_trees(name, needed)
         found[name] = (source_tree(name, needed, needed["default"]), needed["source"])
     for name, other in table.get("sources", {}).items():
-        url, root = (other[key].replace("{version}", other["version"]) for key in ("url", "root"))
-        found[name] = (unpacked(recipe, other["version"], url, other["sha256"], root), other)
+        url, root = (other.get(key, "").replace("{version}", other["version"]) for key in ("url", "root"))
+        found[name] = (unpacked(recipe, other["version"], url, other, root), other)
     return found
 
 
@@ -394,8 +417,8 @@ def read_log(log: Path, listed: Path) -> dict[str, set[str]]:
 def unshipped_of_build(read_files: dict[str, set[str]], sources: Path) -> dict[str, list[str]]:
     """The files of a fill that ask for a notice their recipe does not ship. `sources` is the cache's
     folder of fetched sources. A recipe that is built and none of whose files was read is an error: the check
-    saw nothing. One without `[build]` binds a library of the system and has nothing to compile, and one that this
-    system does not build is named."""
+    saw nothing. One without `[build]` binds a library of the system and has nothing to compile, and neither has one whose
+    project publishes it built. One that this system does not build is named."""
     failures: dict[str, list[str]] = {}
     for recipe in names():
         table = tomllib.loads((RECIPES / f"{recipe}.toml").read_text(encoding="utf-8"))
@@ -403,8 +426,11 @@ def unshipped_of_build(read_files: dict[str, set[str]], sources: Path) -> dict[s
             print(f"{recipe}: does not build for {recipe_tests.HOST}")
             continue
         version = table["default"]
+        if "prebuilt" in table.get("build", {}):
+            print(f"{recipe} {version}: its project publishes it built")
+            continue
         folder = sources / recipe / version
-        tree = folder / pin(table, version)["sha256"]
+        tree = folder / source_hash(pin(table, version))
         # The recipe's own source and each of its `[sources]`.
         inside = folder.resolve().as_posix().lower() + "/"
         # What the build itself generates from the source, in its work folder.
@@ -415,7 +441,7 @@ def unshipped_of_build(read_files: dict[str, set[str]], sources: Path) -> dict[s
             raise SystemExit(f"{recipe} {version}: no compile of its source was seen, so nothing was checked")
         shipped = shipped_holders(tree, table["source"])
         for other in table.get("sources", {}).values():
-            shipped |= shipped_holders(folder / other["sha256"], other)
+            shipped |= shipped_holders(folder / source_hash(other), other)
         print(f"{recipe} {version}: {len(mine)} files compiled")
         for name, who in sorted(mine.items()):
             if who - shipped:

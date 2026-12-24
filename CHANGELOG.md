@@ -19,6 +19,8 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - Compile-time debugging steps by statement, shows columns, and links frames in `#insert` text to their `#insert`.
 - Debugger expressions take arithmetic and casts, and skip the right side of a decided `&&` or `||`.
 - Debuggers see what a procedure returns instead of `void`.
+- Debuggers show `context` as a variable, the pushed one inside `push_context`.
+- Debuggers show a local from its declaration on, and a macro's parameters.
 
 #### Targets
 
@@ -33,12 +35,14 @@ Adds an iOS target, C library bindings at any version, a language specification 
 #### Standard library
 
 - `Extensions/Io` does UDP: `udp_bind`, `udp_connect`, `send_to`, `receive_from`; receives report `.TRUNCATED`.
+- `set_close_handler` lets a program ask before its first window closes.
 - `Extensions/Storage` saves a program's settings and save games, natively and in web pages. (#117, @max3a3)
 - `Extensions/Http`'s client runs in web pages through `fetch`, with the same calls; a server must allow the page.
 - `Extensions/Http` reads and sets cookies with safe defaults, and `Client.cookie_jar` keeps them between requests.
 - `Extensions/Http`'s `folder_response` serves one folder's files and refuses every way out of it.
-- `Extensions/Http` expectations fail `@test` procedures, and its `expect_equal` works beside `Extensions/Testing`'s.
+- `Extensions/Http` and `Extensions/Testing` share `expect`, `expect_equal`, `run_tests` and `Test_Case`, so both import.
 - `Extensions/Digest` computes CRC-32C with the processor's `crc32` instruction on x86-64 processors that have it.
+- `POSIX` has `forkpty`, `openpty` and `login_tty` on macOS and iOS.
 - `Extensions/SIMD` has `carryless_multiply` and `aes_decrypt_round`, which use the processor's instruction where it has one.
 - `Extensions/UI` has `tree_view`, `tab_strip`, `suggest_list`, `split_view`, `empty_state` and `command_palette`.
 - `Extensions/UI` has type sizes, semibold text (`Text_Options.weight`), wrapping labels (`Text_Options.wrap_width`) and file icons.
@@ -66,14 +70,15 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - `webgpu_create_surface` works in the browser, where it gives the page's canvas.
 - `Extensions/Audio.write_wav` writes 16-bit samples as a WAV file.
 - `error_text` in `Extensions/Gltf` describes a `Gltf_Error` in one line.
+- `gltf_load` reads files that require `KHR_mesh_quantization`.
 
 #### Bindings
 
 - `Bindings_Generator` reads C++ headers that restate a C or Objective-C library, as metal-cpp does (`namespace_prefixes`, `objc_message_wrappers`).
-- `jacket dep add` adds SDL3, raylib, lz4, xxHash, mimalloc, HarfBuzz or ImGui at any version ([recipes](docs/tools/recipes.md)).
+- `jacket dep add` adds C and C++ libraries such as SDL3, raylib, FreeType and ImGui at any version ([recipes](docs/tools/recipes.md)).
 - Such a library is imported as `Extensions/Bindings/<Name>`.
 - `jacket dep add` also adds game libraries: GLFW, miniaudio, ufbx, ENet, zstd, Box2D, SQLite, cgltf, Opus, SPIRV-Reflect, VMA.
-- `jacket dep add` also adds Lua, SPIRV-Cross, OpenXR, RenderDoc, Tracy, Box3D, KTX, Basis Universal, stb, sokol, Ogg, Vorbis, raygui.
+- `jacket dep add` also adds Lua, SPIRV-Cross, OpenXR, RenderDoc, Tracy, Box3D, KTX, Basis Universal, stb, sokol, Ogg, Vorbis, raygui, Recast.
 - A library build that misses a system header says which package to install.
 - Releases ship these libraries already built at their default versions; other versions build on your machine.
 - `jacket dep sync --target` builds a library's bindings for another system or CPU.
@@ -82,6 +87,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 #### Tools and editors
 
 - `jacket debug`, and F5 in VS Code, debug programs with Jai values on Linux and macOS.
+- The guide has a chapter on windows, input and drawing.
 - The docs have a Specification section: language rules by topic, with keyword, directive and operator indexes.
 - `jacket doc` sites get a working playground with no setup; `--no-playground` leaves it out.
 - `jaifmt` puts a list with a trailing comma on one line per item, and joins one without it. (#114, @sstadick)
@@ -91,11 +97,14 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - Lints that check one statement at a time also run on code before a compile failure.
 - `shadowed_it` reports a named range loop that reads `it_index` inside another loop.
 - A `[[test.setup]]` entry can `check` its outputs, so a stale Debug helper stops `jacket test`.
+- `jacket.toml`: `every-run = true` rebuilds a test setup whose outputs describe the machine.
 
 #### Examples
 
 - `examples/mirror` synchronises two folders, locally or over TCP, with a watch mode.
 - `examples/inventory` is a gRPC service and client with all four call kinds.
+- A software renderer example that draws glTF models into PNG files.
+- A chess example: a computer opponent on threads, move generation and tests.
 - The Jacket editor has docked panes, tabs, nested splits, a file tree, a command palette, a terminal and colour themes.
 - The Jacket editor shows completions, hover text and diagnostics from the language server, and renames symbols with F2.
 - The Jacket editor reopens its files, splits and zoom on the next start.
@@ -143,6 +152,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 
 - `Extensions/File`'s `write` also takes a string.
 - **Breaking:** `Extensions/Testing`'s `expect` and `require` take `loc` by name, not by position.
+- **Breaking:** `Testing.run_tests` runs `.{ name, run }` cases; `jacket test`'s table is now `Registered_Test`.
 - `free_package` moved from `Extensions/Assets` to `Extensions/Archive`, and `jacket migrate` imports it.
 - **Breaking:** `Extensions/SDL3` and `Extensions/Raylib` are now `Extensions/Bindings/SDL3` and `Extensions/Bindings/Raylib`.
 - **Breaking:** `Extensions/Pty` is now `Extensions/Terminal`'s `Child` API: `open_session` is `open_child`, and so on.
@@ -176,6 +186,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 #### Language and compiler
 
 - The compile-time debugger hides a local on the statement that declares it, before it has a value.
+- A sign-bit flag reads negative, and named decimal constants no longer wrap.
 - A struct whose inserted `Code` declares it again is an error, not a hang.
 - A note about a declaration underlines its name, not the whole header.
 - `inline 5;` is an error: `inline` needs a call or a procedure.
@@ -184,6 +195,10 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - `a, b := ifx c then f() else g();` gives each name its own value, not the first one twice.
 - `jaifmt --stdin` says why it refuses input, and accepts empty input.
 - A `main` private to its file is an error under `jaic -interp` too, and the error says so.
+- Nested quick lambdas and macro calls no longer double compile time with each level.
+- A float module parameter given an integer stays a float.
+- Error carets line up after wide characters.
+- A lambda that writes its parameter types binds `$T` from them.
 - `jailint` no longer offers to delete a declaration after an `#if` that holds `#scope_file`.
 - `#bake_arguments` that fixes every polymorph variable runs the `#modify` block on the values.
 - VS Code stops tests started from a lens, opens generated code and survives builds that print a lot.
@@ -196,6 +211,9 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - Debuggers show the members of anonymous structs and unions, and of `using Type;`.
 - The language server no longer stops answering after an edit that leaves a file's text unchanged.
 - The editor's inline, extract, rename and `#run` replacement actions no longer change what the code does.
+- Now errors: string escapes above 255, misspelled cast modifiers, `using` on a number, duplicate `case;`, misplaced `#through`.
+- Also errors: parameters baked twice, `for_expansion` without `#expand`, `return` in deferred code, enum members past their type's maximum.
+- Returning named struct results in another order, or past a `defer`, gives the values written.
 - `return 1, b = 2;` works when the first result has no name.
 - A `return` that writes one result twice is an error.
 - A named `return` that leaves out an unnamed result is a compile error, not a run-time trap.
@@ -281,9 +299,19 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - A call that two imported modules both answer says how to name one import, not to rename a procedure.
 - Errors for a rejected polymorphic overload, a keyword used as a name and a mismatch under `cast` say why.
 - An optimized profile inlines again in the workspaces a build file creates.
+- `compiler_get_nodes` keeps names and types after a `#run` has printed or written.
 
 #### Standard library
 
+- `Extensions/UI` terminal views take input-method text, keep selections on their text and survive resizing during a drag.
+- `Extensions/UI` editors handle invalid UTF-8, tabs after accents and moves after undo; read-only ones ignore undo.
+- Closing a second `Extensions/UI` window with a popup open no longer corrupts memory.
+- `Extensions/UI` command palettes scroll to the highlighted line and give focus back; tooltips leave with their widget.
+- `Extensions/Args` reports a bad field note at your struct, not inside the library.
+- `rgb_to_hsv` no longer returns hue 360.
+- Unreadable clipboard data, such as another program's image, returns an empty string and logs.
+- `Extensions/Io`: a closed socket or file can no longer reach whichever one reuses its number.
+- `Extensions/Http` reads a server's answer while uploading, so an early refusal isn't lost or waited out.
 - Reading an `Http` response into temporary storage no longer crashes the next request, and small bodies don't leak.
 - Postgres refuses `service`, `requirepeer`, nameless `verify-full` and COPY queries instead of misbehaving.
 - `Jai_Lexer` reads escapes, notes, numbers, here-strings and non-ASCII names as the compiler does.
@@ -336,6 +364,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - `Extensions/Archive` reads back very compressible files it wrote, with the default limits.
 - `Extensions/Gltf` limits what accessors sharing bytes can expand to.
 - Printing or `to_json` of a value that reaches itself ends instead of crashing.
+- The `Extensions/Protobuf` writers end instead of crashing on a message that contains itself.
 - `Extensions/Web`: values in `href` and other URL attributes can no longer make `javascript:` URLs.
 - `Wav_File` reads PCM files written as `WAVE_FORMAT_EXTENSIBLE`.
 - `from_toml` applies `max_depth` to ignored keys as `parse_toml` does.
@@ -392,6 +421,10 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - A `Simp.Bitmap` filled in by hand, with `stride` 0, uploads and saves as tightly packed rows.
 - In the browser, `load_asset` reads files with `#`, `?` or `%` in their names.
 - `make_image` and `resize` in `Image` return an empty image for sizes whose byte count overflows.
+- ZIP archives write and read each entry's modification time.
+- `parse_arguments` takes a negative number such as `-5` as a free argument.
+- Text at huge sizes no longer renders, at gigabytes each, glyphs the atlas cannot hold.
+- Extensions/Geometry finds where nearly parallel segments meet instead of reporting them apart.
 
 #### Bindings
 
@@ -453,6 +486,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - Renaming a `$T` polymorph variable also renames it inside `#modify`.
 - Rename is refused when an unchecked `#if` branch also writes the name.
 - VS Code: *Download Toolchain* for the installed version keeps it instead of failing on Windows.
+- Parameters of procedures without a body are coloured and hovered as parameters.
 - "Extract into procedure" is not offered after `using`, where it lost names.
 - A file closed without saving can be opened again; its edits reach the program.
 - Web, Android and iOS builds are ignored by git and removed by `jacket clean`, like other builds.
@@ -466,9 +500,12 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - `jailint` lifetime rules no longer report a local's field that was freed and then given a new value.
 - In the browser, a second mouse button, AltGr characters and a last line without a newline arrive.
 - The playground's `current_time_consensus()` gives the real time.
+- `dep remove` refuses while a workspace member takes the dependency, and `dep check` reports leftovers.
 
 #### Examples
 
+- Fixes in the `game2d`, `chip8`, `imageview`, `music`, `traceview`, `seek` and chat examples.
+- The editor example asks before discarding unsaved changes or overwriting a file changed outside.
 - The engine redraws shadow maps only when the light's view or what casts them changes.
 - The engine no longer reads freed memory, shares or leaks arrays when duplicating and destroying entities.
 - Adding or despawning with an `Entity` read from the engine's own tables no longer hits the wrong entity.

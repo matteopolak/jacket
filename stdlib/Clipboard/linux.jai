@@ -3,12 +3,12 @@
 // Sources: [@grouflon/yae-jai, platform/platform_windows.jai:65], [@breush/lava-jai, modules/Crater/dwm.jai:101], [@gmoshkin/dotfiles, jai/clipboard.jai:48]
 os_clipboard_get_text :: (win: Window) -> string {
     bytes: *u8;
-    count: u64;
+    count: Size;
     result := native_read(win, *bytes, *count);
 
     defer if bytes native_free(bytes);
-    if !clipboard_check(result == 0, "X11 clipboard text retrieval failed") return alloc_string(0);
-    if !clipboard_check(count <= 0x7fffffffffffffff, "X11 clipboard text exceeds string storage limits") return alloc_string(0);
+    if result != 0 return unreadable("X11 clipboard text retrieval failed");
+    if cast(u64) count > 0x7fffffffffffffff return unreadable("X11 clipboard text exceeds string storage limits");
 
     return copy_string(.{ cast(int) count, bytes });
 }
@@ -23,7 +23,7 @@ os_clipboard_get_text :: () -> string {
 // Replaces the clipboard's contents with `text`.
 // Sources: [@grouflon/yae-jai, platform/platform_windows.jai:70], [@davidcolson/photon, source/main.jai:1390], [@gmoshkin/dotfiles, jai/clipboard.jai:43]
 os_clipboard_set_text :: (win: Window, text: string) {
-    result := native_text(win, text.data, cast(u64) text.count);
+    result := native_text(win, text.data, cast(Size) text.count);
     clipboard_check(result == 0, "X11 clipboard text write failed");
 }
 
@@ -63,12 +63,18 @@ clipboard_check :: (success: bool, message: string) -> bool {
 
 Clipboard_X11 :: #import "internal/bindings/clipboard-x11";
 
-native_read :: (parent: Window, text: **u8, size: *u64) -> s32 {
+#if size_of(*void) == 4 {
+    Size :: u32; // C's `size_t`.
+} else {
+    Size :: u64;
+}
+
+native_read :: (parent: Window, text: **u8, size: *Size) -> s32 {
     links_native_dependencies();
     return Clipboard_X11.portable_clipboard_read(parent, text, size);
 }
 
-native_text :: (parent: Window, text: *u8, size: u64) -> s32 {
+native_text :: (parent: Window, text: *u8, size: Size) -> s32 {
     links_native_dependencies();
     return Clipboard_X11.portable_clipboard_text(parent, text, size);
 }

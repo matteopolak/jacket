@@ -199,6 +199,15 @@ main :: () {
 
     assert(closed, "no QUIT after closing the second window");
     assert(seen[0].quits == 0, "closing the second window sent QUIT to the first");
+
+    // The request is all that happens: the window stays until the program closes it.
+    #if OS == .LINUX {
+        attributes: XWindowAttributes;
+
+        assert(XGetWindowAttributes(x_global_display, second, *attributes) != 0, "the window was destroyed");
+        assert(attributes.map_state != IsUnmapped, "the window was unmapped");
+    }
+
     close_like_the_user(first);
     closed = pump(windows, seen, (seen: [] Seen) -> bool {
         return seen[0].quits > 0;

@@ -74,6 +74,7 @@ Output must not depend on threads or hash order: determinism. Every diagnostic n
 | `interp` | `jaic -interp` |
 | `native` / `native-O2` | `jaic` (`direct`) / `jaic -O2` (LLVM), then the executable |
 | `native-direct` | `jaic -backend direct`, then the executable; only when named in `--backends` |
+| `native-llvm` | `jaic -backend llvm` (unoptimized LLVM), then the executable; only when named |
 | `wasm` | the browser engine (`crates/jai-wasm`) via `jaic_diff_wasm.ts` |
 | `wasm-native` / `wasm-native-direct` | `jaic -os wasm` (wasm64) with `-backend llvm` / `direct`, under node's WASI; only when named; needs node 24 (the run stops at once without it), and LLVM's `wasm-ld` |
 | `wasm32-native` / `wasm32-native-direct` | the same with `-target wasm32-wasi` |
@@ -94,7 +95,7 @@ Sets: `corpus`, `regressions`, `modules`, a file, `gen:SEED:COUNT` (programs fro
 
 ### Scheduled differential run
 
-`.github/workflows/differential.yml` runs `gen:` programs through `interp`, `native`, `native-O2` and `native-direct` every night on Linux, and on Sundays on macOS too. A second step runs other seeds through `interp` and the four wasm builds. Each day uses its own block of seeds, so a night checks programs no earlier night did. Start it by hand with `gh workflow run differential.yml -f minutes=30 -f seed=4000000`; an empty seed derives the block from the date.
+`.github/workflows/differential.yml` runs `gen:` programs through `interp`, `native-llvm`, `native-O2` and `native-direct` every night on Linux, and on Sundays on macOS too. A second step runs other seeds through `interp` and the four wasm builds. Each day uses its own block of seeds, so a night checks programs no earlier night did. Start it by hand with `gh workflow run differential.yml -f minutes=30 -f seed=4000000`; an empty seed derives the block from the date.
 
 `tools/differential/jaic_rebuild.py SEED COUNT` builds feature programs and edited copies of them: two clean builds must be byte-identical, and a `-cache` build after the edit must equal the clean one.
 
@@ -170,7 +171,7 @@ cargo build -p jaic-cli && python3 tools/ci/check_extension_programs.py docs/ext
 
 ## Stdlib target check
 
-Type-checks every stdlib module for every target, including code nothing calls (dead-code elimination would hide a type error in `#if OS == .MACOS` code). It runs `jaic -check -no_dce -os <os> -cpu <cpu>` for linux, macos, windows and android on x64 and arm64, and wasm. The first error of each failure must equal `tests/compiler/stdlib-targets.txt` exactly.
+Type-checks every stdlib module for every target, including code nothing calls (dead-code elimination would hide a type error in `#if OS == .MACOS` code). It runs `jaic -check -no_dce -os <os> -cpu <cpu>` for linux, macos, windows and android on x64 and arm64, linux on x86, ios on arm64, and wasm. The first error of each failure must equal `tests/compiler/stdlib-targets.txt` exactly.
 
 ```sh
 cargo test -p jaic-cli --test stdlib_targets

@@ -9937,9 +9937,9 @@ HGLOBAL :: HANDLE;
 HLOCAL :: HANDLE;
 GLOBALHANDLE :: HANDLE;
 LOCALHANDLE :: HANDLE;
-FARPROC :: #type (varargs_0: ..Any) -> s64 #c_call;
-NEARPROC :: #type (varargs_0: ..Any) -> s64 #c_call;
-PROC :: #type (varargs_0: ..Any) -> s64 #c_call;
+FARPROC :: #type () -> s64 #c_call;
+NEARPROC :: #type () -> s64 #c_call;
+PROC :: #type () -> s64 #c_call;
 ATOM :: u16;
 HFILE :: s32;
 

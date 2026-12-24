@@ -19,6 +19,8 @@ pub mod policy;
 mod reach;
 pub mod resolve;
 mod snapshot;
+
+pub use reach::not_built;
 pub mod spec;
 pub mod standing;
 mod sync;

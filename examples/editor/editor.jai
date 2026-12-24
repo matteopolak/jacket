@@ -72,6 +72,8 @@ Document :: struct {
     sides: int; // the groups that show it, a bit each by group number
     side: int; // the group whose view the editor acts on
     close_armed: bool; // closing a document with unsaved changes needs a second request
+    disk_text: string; // what the file held when it was last read or written; owned
+    on_disk: bool; // `disk_text` is known: the file was read or written
 
     // What the widgets watch. The signals belong to `scope`, and `sync_doc` keeps them current.
     scope: *Scope;
@@ -93,6 +95,13 @@ Tree_Entry :: struct {
 
 // The most editor groups open at once.
 MAX_GROUPS :: 16;
+
+// What the bar under the title bar is asking.
+Question :: enum {
+    NONE;
+    CLOSE_UNSAVED; // the window was closed while documents have unsaved changes
+    SAVE_OVER; // the file of document `asked_doc` changed since it was read
+}
 
 // Everything the editor shows and remembers.
 Editor :: struct {
@@ -128,6 +137,8 @@ Editor :: struct {
     search_rev: *Signal(int); // the matches were found again
     quick_open_open: *Signal(bool);
     prompt_kind: *Signal(Dialog_Kind);
+    question: *Signal(Question);
+    asked_doc: u64;
     entry_error: *Signal(string); // what is wrong with the name being typed in the tree; empty for nothing
     entry_rev: *Signal(int); // a name entry began: the tree shows its row
     popup_rev: *Signal(int); // the hover or completion popups changed
@@ -200,6 +211,7 @@ init_state :: (ed: *Editor) {
     ed.search_rev = signal(0);
     ed.quick_open_open = signal(false);
     ed.prompt_kind = signal(Dialog_Kind.OPEN);
+    ed.question = signal(Question.NONE);
     ed.entry_error = signal("");
     ed.entry_rev = signal(0);
     ed.popup_rev = signal(0);
@@ -458,6 +470,7 @@ open_document :: (ed: *Editor, path: string) -> *Document {
 
     if ok {
         set_contents(*doc.edit, text);
+        note_disk(doc, text);
         free(text.data);
     } else {
         set_status(ed, tprint("New file %", full));
@@ -556,7 +569,32 @@ restore_documents :: (ed: *Editor) {
     }
 }
 
-// Write the active document to disk.
+// Remember what the file of `doc` holds, to see later whether someone else changed it.
+note_disk :: (doc: *Document, text: string) {
+    free(doc.disk_text);
+    doc.disk_text = copy_string(text);
+    doc.on_disk = true;
+}
+
+// Whether writing `doc` would lose a change made to its file by someone else: the file exists and
+// does not hold what was last read or written, nor what would be written. A file that is gone has
+// nothing to lose.
+changed_outside :: (doc: *Document) -> bool {
+    if !doc.path.count || !file_exists(doc.path) return false;
+
+    text, ok := read_entire_file(doc.path);
+
+    if !ok return true;
+
+    defer free(text.data);
+
+    if text == contents(*doc.edit) return false;
+
+    return !doc.on_disk || text != doc.disk_text;
+}
+
+// Write the active document to disk. When its file changed outside the editor, ask first and
+// return false.
 save_document :: (ed: *Editor) -> bool {
     doc := active_document(ed);
     if !doc return false;
@@ -566,6 +604,16 @@ save_document :: (ed: *Editor) -> bool {
         return false;
     }
 
+    if changed_outside(doc) {
+        ask_save_over(ed, doc);
+        return false;
+    }
+
+    return write_document(ed, doc);
+}
+
+// Write `doc` over whatever its file holds.
+write_document :: (ed: *Editor, doc: *Document) -> bool {
     text := contents(*doc.edit);
 
     if !write_entire_file(doc.path, text) {
@@ -573,6 +621,7 @@ save_document :: (ed: *Editor) -> bool {
         return false;
     }
 
+    note_disk(doc, text);
     doc.saved_version = doc.edit.buffer.version;
     sync_doc(doc);
     sync_language(ed);
@@ -582,6 +631,105 @@ save_document :: (ed: *Editor) -> bool {
     mark_tree_dirty(ed);
 
     return true;
+}
+
+// Take the file's text in place of the document's.
+reload_document :: (ed: *Editor, doc: *Document) {
+    text, ok := read_entire_file(doc.path);
+
+    if !ok {
+        set_status(ed, tprint("Could not read %", doc.path));
+        return;
+    }
+
+    defer free(text.data);
+
+    replace_text(ed, doc, text);
+    set_status(ed, tprint("Reloaded %", doc.name));
+}
+
+// Put the file's `text` in `doc`, keeping each view's caret where it was and each breakpoint on its line.
+replace_text :: (ed: *Editor, doc: *Document, text: string) {
+    note_disk(doc, text);
+
+    if text != contents(*doc.edit) {
+        cursors: [..] int;
+        cursors.allocator = temp;
+        array_add(*cursors, doc.edit.cursor);
+
+        for view: doc.views array_add(*cursors, ifx view then view.cursor else 0);
+
+        old := copy_string(contents(*doc.edit),, temp);
+        breakpoints := breakpoint_lines(ed, doc.path);
+
+        set_contents(*doc.edit, text);
+        move_caret(*doc.edit, min(cursors[0], doc.edit.buffer.length));
+
+        for view, index: doc.views if view move_caret(view, min(cursors[index + 1], doc.edit.buffer.length));
+
+        move_breakpoints(ed, doc, old, breakpoints);
+    }
+
+    doc.saved_version = doc.edit.buffer.version;
+    sync_doc(doc);
+}
+
+// --- Questions before something is lost ---
+
+ask_save_over :: (ed: *Editor, doc: *Document) {
+    ed.asked_doc = doc.id;
+    set(ed.question, Question.SAVE_OVER);
+}
+
+// The window is being closed. True when nothing would be lost; otherwise ask, and keep it open.
+may_close_window :: (ed: *Editor) -> bool {
+    for ed.docs if is_dirty(it) {
+        set(ed.question, Question.CLOSE_UNSAVED);
+        return false;
+    }
+
+    return true;
+}
+
+// "Save all": write every changed document, then close. A document whose file changed outside is
+// asked about instead, and one that cannot be written keeps the window open.
+save_all_and_close :: (ed: *Editor) {
+    set(ed.question, Question.NONE);
+
+    for ed.docs {
+        if !is_dirty(it) continue;
+
+        if it.path.count && changed_outside(it) {
+            show_document(ed, it_index);
+            ask_save_over(ed, it);
+            return;
+        }
+
+        if !it.path.count || !write_document(ed, it) {
+            show_document(ed, it_index);
+            set_status(ed, tprint("Could not save %, so the editor stays open", it.name));
+            return;
+        }
+    }
+
+    close(ed.ui, MAIN_WINDOW);
+}
+
+discard_and_close :: (ed: *Editor) {
+    set(ed.question, Question.NONE);
+    close(ed.ui, MAIN_WINDOW);
+}
+
+// The answer to "the file changed outside": overwrite it, or take its text.
+answer_save_over :: (ed: *Editor, overwrite: bool) {
+    set(ed.question, Question.NONE);
+
+    for ed.docs if it.id == ed.asked_doc {
+        if overwrite write_document(ed, it);
+        else reload_document(ed, it);
+
+        return;
+    }
 }
 
 // Close the active tab; a document with unsaved changes asks for a second request. The document is
@@ -1039,6 +1187,7 @@ step_match :: (ed: *Editor, doc: *Document, direction: int) {
 // of its scope.
 release_document :: (doc: *Document) {
     free(doc.lsp_text);
+    free(doc.disk_text);
     free_semantic(doc);
     free_json(*doc.diagnostics);
     array_free(doc.diagnostic_marks);
@@ -1195,25 +1344,8 @@ on_file_change :: (watcher: *File_Watcher(Editor), change: *File_Change, ed: *Ed
 
         defer free(text.data);
 
-        if text != contents(*it.edit) {
-            cursors: [..] int;
-            cursors.allocator = temp;
-            array_add(*cursors, it.edit.cursor);
-
-            for view: it.views array_add(*cursors, ifx view then view.cursor else 0);
-
-            old := copy_string(contents(*it.edit),, temp);
-            breakpoints := breakpoint_lines(ed, it.path);
-
-            set_contents(*it.edit, text);
-            move_caret(*it.edit, min(cursors[0], it.edit.buffer.length));
-
-            for view, index: it.views if view move_caret(view, min(cursors[index + 1], it.edit.buffer.length));
-
-            it.saved_version = it.edit.buffer.version;
-            move_breakpoints(ed, it, old, breakpoints);
-            sync_doc(it);
-        }
+        if text != contents(*it.edit) replace_text(ed, it, text);
+        else note_disk(it, text);
     }
 }
 

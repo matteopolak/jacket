@@ -646,3 +646,31 @@ get_cpu_cycle_count :: () -> u64 #intrinsic;
 
     assert_eq!(rendered(source, Some(TargetCpu::Wasm)), expected);
 }
+
+#[test]
+fn a_code_parameter_without_dollar_says_to_add_it() {
+    let source = r"m :: (c: ..Code) #expand { #insert c[0]; }
+main :: () { m(#code {}); }
+";
+    let message = rendered(source, None);
+
+    assert!(
+        message.contains(
+            "help: a `Code` only exists while compiling: declare the parameter `$c: ..Code`"
+        ),
+        "{message}"
+    );
+}
+
+#[test]
+fn a_variable_only_an_untyped_lambda_names_could_not_be_inferred() {
+    let source = r"f :: (g: (x: $T) -> T, y: int) -> int { return y; }
+main :: () { f(a => a, 2); }
+";
+    let message = rendered(source, None);
+
+    assert!(
+        message.contains("could not infer polymorphic type `$T`"),
+        "{message}"
+    );
+}

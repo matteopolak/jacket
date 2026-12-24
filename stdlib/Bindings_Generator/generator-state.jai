@@ -40,7 +40,7 @@ Generator :: struct {
     pending_bitfields: [..] *Bitfield;
     unique_objc_selectors: [..] string;
     com_uuids: [..] ComUuid;
-    function_macros: [..] Function_Macro; // With `bind_function_like_macros`, written by `binding_function_macros`.
+    function_macros: [..] Function_Macro; // With `bind_function_like_macros` and `bind_type_macros`, written by `binding_function_macros`.
 
     // The canonical types, shared by every declaration that uses them.
     type_def_void: *CType;
@@ -69,6 +69,7 @@ Generator :: struct {
     type_def_objc_block_pointer: *CType;
     int128_was_referenced: bool;
     int128_was_written: bool; // The output names a 128-bit integer, which `Basic` has.
+    limit_was_written: bool; // The output names the largest or smallest value of a type, which `Math` has.
     generated_printf_wrapper: bool; // The output needs `Basic` for a wrapper it wrote.
 
     // Printing state.

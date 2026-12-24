@@ -528,6 +528,11 @@ impl Compiler {
         let scope = self.new_scope(ScopeKind::Proc, Some(sig.scope), module, None);
 
         self.scope_mut(scope).proc = Some(id);
+
+        if header.flags.lambda == ast::LambdaKind::Expr {
+            self.pr.lambda_bodies.insert(scope, sig.scope);
+        }
+
         let Some(body) = self.proc_body(module, &lit)? else {
             // Intrinsic or #compiler without a body: synthesize a forwarding body.
             let Some(func_id) = func_id else {
@@ -755,6 +760,7 @@ impl Compiler {
         }
 
         self.lifetime_finish_body(&mut f, id, &lit);
+        self.debug_context(&mut f, span);
         let outs: Vec<_> = f.return_outs.iter().flatten().copied().collect();
 
         self.check_temporaries(&f, &outs)?;

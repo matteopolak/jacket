@@ -159,6 +159,18 @@ zip_write :: (w: *Archive_Output, items: [] Archive_Item, zip64_from: s64) -> Ar
         wide := size >= from || compressed >= from;
         wide_offset := offset >= from;
         crc := Deflate.crc32(it.data);
+        date, time, dated := dos_date_time(it.mtime);
+        // The extended timestamp holds whole seconds in 32 bits; 0 means the item has no time.
+        stamped := it.mtime != 0 && it.mtime >= -0x8000_0000 && it.mtime <= 0x7fff_ffff;
+
+        if !dated && !stamped return problem(.UNSUPPORTED, "writing out-of-range ZIP mtime", w.at, it.name);
+
+        stamp: [9] u8;
+
+        put(stamp, 0, 0x5455, 2);
+        put(stamp, 2, 5, 2);
+        put(stamp, 4, 1, 1);
+        put(stamp, 5, cast,trunc(u64) it.mtime, 4);
         h: [30] u8;
 
         put(h, 0, 0x04034b50, 4);
@@ -167,16 +179,18 @@ zip_write :: (w: *Archive_Output, items: [] Archive_Item, zip64_from: s64) -> Ar
         // streams could not tell where a stored entry with one ends.
         put(h, 6, 0x800, 2);
         put(h, 8, cast(u64) it.method, 2);
-        put(h, 12, 33, 2);
+        put(h, 10, time, 2);
+        put(h, 12, date, 2);
         put(h, 14, cast(u64) crc, 4);
         put(h, 18, compressed, 4);
         put(h, 22, size, 4);
         put(h, 26, cast(u64) it.name.count, 2);
 
+        put(h, 28, cast(u64) ((ifx wide then 20 else 0) + (ifx stamped then stamp.count else 0)), 2);
+
         if wide {
             put(h, 18, 0xffffffff, 4);
             put(h, 22, 0xffffffff, 4);
-            put(h, 28, 20, 2);
         }
 
         emit(w, h);
@@ -192,6 +206,8 @@ zip_write :: (w: *Archive_Output, items: [] Archive_Item, zip64_from: s64) -> Ar
             emit(w, x);
         }
 
+        if stamped emit(w, stamp);
+
         emit(w, packed);
         ch: [46] u8;
 
@@ -200,7 +216,8 @@ zip_write :: (w: *Archive_Output, items: [] Archive_Item, zip64_from: s64) -> Ar
         put(ch, 6, ifx wide || wide_offset then 45 else 20, 2);
         put(ch, 8, 0x800, 2);
         put(ch, 10, cast(u64) it.method, 2);
-        put(ch, 14, 33, 2);
+        put(ch, 12, time, 2);
+        put(ch, 14, date, 2);
         put(ch, 16, cast(u64) crc, 4);
         put(ch, 20, ifx wide then 0xffffffff else compressed, 4);
         put(ch, 24, ifx wide then 0xffffffff else size, 4);
@@ -208,7 +225,7 @@ zip_write :: (w: *Archive_Output, items: [] Archive_Item, zip64_from: s64) -> Ar
         extra_length: s64;
         if wide || wide_offset extra_length = 4 + (ifx wide then 16 else 0) + (ifx wide_offset then 8 else 0);
 
-        put(ch, 30, cast(u64) extra_length, 2);
+        put(ch, 30, cast(u64) (extra_length + (ifx stamped then stamp.count else 0)), 2);
         put(ch, 38, ifx it.kind == .DIRECTORY then 0x41ed0010 else 0x81a40000, 4);
         put(ch, 42, ifx wide_offset then 0xffffffff else offset, 4);
         emit(*c, ch);
@@ -231,6 +248,8 @@ zip_write :: (w: *Archive_Output, items: [] Archive_Item, zip64_from: s64) -> Ar
 
             emit(*c, slice(x, 0, extra_length));
         }
+
+        if stamped emit(*c, stamp);
 
         if w.error.kind != .NONE {
             w.error.entry = copy_string(it.name,, temp);
@@ -282,6 +301,63 @@ zip_write :: (w: *Archive_Output, items: [] Archive_Item, zip64_from: s64) -> Ar
     emit(w, end);
 
     return w.error;
+}
+
+// `mtime` in seconds since 1970 as the DOS date and time of a ZIP header, in UTC and rounded down to even seconds. Times
+// outside 1980 to 2107 take the nearest end; `held` is false after 2107. 0, no time, is the first day of 1980.
+dos_date_time :: (mtime: s64) -> date: u64, time: u64, held: bool {
+    // 1980-01-01 and 2108-01-01.
+    FIRST :: 315532800;
+    END :: 4354819200;
+
+    if mtime < FIRST return 33, 0, true;
+
+    at := min(mtime, END - 1);
+    year, month, day := civil_date(at / 86400);
+    seconds := at % 86400;
+    date := cast(u64) (((year - 1980) << 9) | (month << 5) | day);
+    time := cast(u64) (((seconds / 3600) << 11) | ((seconds / 60 % 60) << 5) | ((seconds % 60) / 2));
+
+    return date, time, mtime < END;
+}
+
+// The Gregorian date `days` after 1970-01-01, for `days` of 0 or more. Counting years from March puts the leap day last.
+civil_date :: (days: s64) -> year: s64, month: s64, day: s64 {
+    since := days + 719468;
+    era := since / 146097;
+    of_era := since - era * 146097;
+    year_of_era := (of_era - of_era / 1460 + of_era / 36524 - of_era / 146096) / 365;
+    of_year := of_era - (365 * year_of_era + year_of_era / 4 - year_of_era / 100);
+    march_month := (5 * of_year + 2) / 153;
+    day := of_year - (153 * march_month + 2) / 5 + 1;
+    month := ifx march_month < 10 then march_month + 3 else march_month - 9;
+    year := year_of_era + era * 400 + (ifx month <= 2 then 1 else 0);
+
+    return year, month, day;
+}
+
+// The days from 1970-01-01 to a date of 1980 or later.
+civil_days :: (year: s64, month: s64, day: s64) -> s64 {
+    y := year - (ifx month <= 2 then 1 else 0);
+    year_of_era := y % 400;
+    march_month := ifx month > 2 then month - 3 else month + 9;
+    of_year := (153 * march_month + 2) / 5 + day - 1;
+    of_era := year_of_era * 365 + year_of_era / 4 - year_of_era / 100 + of_year;
+
+    return y / 400 * 146097 + of_era - 719468;
+}
+
+// Seconds since 1970 of a ZIP header's date and time read as UTC; 0 for no time (a zero date, one that names no month or
+// day, or the first day of 1980 at midnight, which is what writers put for none).
+dos_unix_time :: (date: u16, time: u16) -> s64 {
+    month := cast(s64) ((date >> 5) & 15);
+    day := cast(s64) (date & 31);
+
+    if month < 1 || month > 12 || day < 1 || (date == 33 && time == 0) return 0;
+
+    days := civil_days(1980 + cast(s64) (date >> 9), month, day);
+
+    return days * 86400 + cast(s64) (time >> 11) * 3600 + cast(s64) ((time >> 5) & 63) * 60 + cast(s64) (time & 31) * 2;
 }
 
 octal :: (h: [] u8, at: s64, width: s64, value: u64) {

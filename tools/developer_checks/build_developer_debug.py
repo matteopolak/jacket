@@ -19,7 +19,9 @@ LIBRARIES = {"Darwin": "libdeveloper_tools_debug.dylib", "Linux": "libdeveloper_
 
 def source_hash(directory=DIRECTORY, script=Path(__file__)):
     """One hash over the names and contents of the helper's sources and of this script."""
-    sources = [*sorted(directory.glob("*.[ch]")), script]
+    # runtime-windows.c also includes a header of the runtime's crash provider.
+    shared = directory / "../../internal/runtime/crash-native/windows-symbol-folders.h"
+    sources = [*sorted(directory.glob("*.[ch]")), *([shared] if shared.is_file() else []), script]
     return sha256_bytes("".join(f"{path.name} {sha256_file(path)}\n" for path in sources).encode())
 
 

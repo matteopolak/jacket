@@ -214,6 +214,8 @@ mod meta_op_names;
 mod metaprogram_reports;
 #[path = "mixed_comparisons.rs"]
 mod mixed_comparisons;
+#[path = "module_parameter_defaults.rs"]
+mod module_parameter_defaults;
 #[path = "module_private_names.rs"]
 mod module_private_names;
 #[path = "module_this.rs"]
@@ -308,6 +310,8 @@ mod reflection;
 mod rejected_constructs;
 #[path = "rejected_forms.rs"]
 mod rejected_forms;
+#[path = "return_in_defer.rs"]
+mod return_in_defer;
 #[path = "run_result_constants.rs"]
 mod run_result_constants;
 #[path = "runtime_config.rs"]
@@ -362,6 +366,8 @@ mod unsigned_negation;
 mod unused_struct_defaults;
 #[path = "using_clash_spans.rs"]
 mod using_clash_spans;
+#[path = "using_needs_members.rs"]
+mod using_needs_members;
 #[path = "using_parameter_writes.rs"]
 mod using_parameter_writes;
 #[path = "using_redeclaration.rs"]

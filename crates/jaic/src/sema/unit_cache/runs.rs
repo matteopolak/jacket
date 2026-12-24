@@ -115,7 +115,7 @@ impl Compiler {
         }
 
         // While a run goes on its globals change under the answer.
-        let running = self.ct.interp.run_effects.is_some();
+        let running = self.ct.interp.in_run;
 
         if let Some((executions, changed)) = self.ct.state_changed
             && !running

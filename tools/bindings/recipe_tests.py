@@ -62,10 +62,14 @@ GENERATOR = ROOT / ".work/recipes/generator"
 # a test root of its own, which tools/ci/stdlib_coverage.sh also runs.
 IMPORTERS = {"metal": ("stdlib/Metal/",), "sdl3": ("stdlib/Extensions/Audio/",)}
 # The recipes whose headers do not name the release, so their test program cannot print it.
-UNVERSIONED = {"cgltf", "ktx", "metal", "ogg", "renderdoc", "sokol", "spirv-cross", "spirv-reflect", "stb", "tracy", "vma"}
+UNVERSIONED = {"cgltf", "dxc", "evdev", "gl", "ktx", "mbedtls", "metal", "mojoshader", "ogg", "pl_mpeg", "recast",
+               "renderdoc", "sokol", "spirv-cross", "spirv-reflect", "stb", "stb_image", "stb_image_resize",
+               "stb_image_write", "stb_vorbis", "tracy", "vma", "x11"}
+# The recipes whose headers name the release without its patch number.
+PATCH_UNNAMED = {"meshoptimizer"}
 # The functions a header declares that the library has not on Linux, by how they start: another system's, or the
 # program's own.
-ELSEWHERE: dict[str, tuple[str, ...]] = {}
+ELSEWHERE = {"mojoshader": ("MOJOSHADER_d3d11", "MOJOSHADER_sdl"), "sdl2": ("SDL_main",)}
 HOST = {"darwin": "macos", "win32": "windows"}.get(sys.platform, "linux")
 # What a recipe with no `systems` builds for.
 SYSTEMS = ["macos", "linux", "windows"]
@@ -73,6 +77,9 @@ SYSTEMS = ["macos", "linux", "windows"]
 TARGETS = {
     "macos": ("aarch64-apple-macosx11.0", "x86_64-apple-macosx11.0"),
     "ios": ("arm64-apple-ios16.0", "arm64-apple-ios-simulator", "x86_64-apple-ios-simulator"),
+    "linux": ("x86_64-unknown-linux-gnu", "aarch64-unknown-linux-gnu", "i686-unknown-linux-gnu",
+              "s390x-unknown-linux-gnu"),
+    "windows": ("x86_64-pc-windows-msvc", "aarch64-pc-windows-msvc", "x86_64-pc-windows-gnu"),
 }
 
 
@@ -88,6 +95,8 @@ class Recipe:
     # The library is the system's, so jacket compiles nothing for it.
     of_system: bool
     license: tuple[str, ...] = ()
+    # The library is the one its project publishes, whose hashes each version lists.
+    prebuilt: bool = False
 
     @property
     def targets(self) -> list[str]:
@@ -99,13 +108,19 @@ class Recipe:
         return self.of_system or system in self.systems
 
 
+def names_system_library(bindings: dict) -> bool:
+    """Whether `[bindings]`, or its table for one of the systems, names a library of the system."""
+    tables = [bindings, *(value for value in bindings.values() if isinstance(value, dict))]
+    return any("system-library" in table for table in tables)
+
+
 def load(name: str) -> Recipe:
     data = tomllib.loads((RECIPES / f"{name}.toml").read_text(encoding="utf-8"))
     source = data["source"]
     versions = sorted(data.get("versions", {}), key=version_key)
     return Recipe(name, source["repository"], source.get("tag", ""), source.get("separator", ""), versions,
-                  data.get("systems", SYSTEMS), "system-library" in data["bindings"],
-                  tuple(source.get("license", ())))
+                  data.get("systems", SYSTEMS), names_system_library(data["bindings"]),
+                  tuple(source.get("license", ())), "prebuilt" in data.get("build", {}))
 
 
 def names() -> list[str]:
@@ -210,14 +225,16 @@ def newest_release(recipe: Recipe, lookup=git_lookup) -> str:
     return newest.replace(recipe.separator, ".") if recipe.separator else newest
 
 
-def printed_version_matches(output: str, version: str) -> bool:
-    """Whether the test program's `version` line names `version`; a header may leave out a zero patch. The headers of a
-    commit name the release before it or the next one.
+def printed_version_matches(output: str, version: str, patch: bool = True) -> bool:
+    """Whether the test program's `version` line names `version`; a header may leave out a zero patch. Without `patch`,
+    the line names the major and minor numbers only. The headers of a commit name the release before it or the next one.
 
     >>> printed_version_matches("version 4.5\\nok\\n", "4.5.0")
     True
     >>> printed_version_matches("version 1.9.4\\nok\\n", "1.9.3")
     False
+    >>> [printed_version_matches("version 1.1\\nok\\n", of, patch=False) for of in ("1.1", "1.1.1", "1.2")]
+    [True, True, False]
     >>> printed_version_matches("version 2.15.0\\nok\\n", "2.15.1-d23519ac")
     True
     >>> [printed_version_matches(f"version {said}\\nok\\n", "1.93.2-0774d981") for said in ("1.93.2 WIP", "1.93.0")]
@@ -228,7 +245,9 @@ def printed_version_matches(output: str, version: str) -> bool:
     if commit:
         *start, last = release.split(".")
         before = ".".join([*start, str(int(last) - 1)])
-        return any(printed_version_matches(output, named) for named in (release, before))
+        return any(printed_version_matches(output, named, patch) for named in (release, before))
+    if not patch:
+        return bool(said) and said[1].split(".") == version.split(".")[:2]
     return bool(said) and (version == said[1] or version == said[1] + ".0")
 
 
@@ -274,7 +293,7 @@ def test_program(jacket: Path, project: Path, environment: dict, recipe: Recipe,
         for arguments in (("run", "main.jai"), ("run", "-interp", "main.jai")):
             output = jacket_run(*arguments)
             named = not version or program.stem != recipe.name or recipe.name in UNVERSIONED \
-                or printed_version_matches(output, version)
+                or printed_version_matches(output, version, patch=recipe.name not in PATCH_UNNAMED)
             if "ok" not in output.split() or not named:
                 raise Failed(f"{program.name}: `jacket {' '.join(arguments)}` printed:\n{output}")
     for target in recipe.targets:
@@ -515,6 +534,8 @@ def main() -> int:
                 continue
             if version in recipe.versions:
                 lines.append(f"- {name}: {version} is the newest release and is listed")
+            elif recipe.prebuilt:
+                lines.append(f"- {name}: {version} is the newest release; list the hashes of its archives to test it")
             else:
                 work.append((name, version))
     elif not load(args.recipe).tested_on(HOST):

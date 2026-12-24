@@ -5,6 +5,10 @@
     #import "String";
     #import "Extensions/UI";
 
+    Passing :: struct {
+        shown: *Signal(bool);
+    }
+
     tip_start :: (ui: *UI_State) {
         ui.* = headless(.{ width = 300, height = 200 });
 
@@ -43,6 +47,35 @@
 
         expect(tip != null);
         expect(tip.rect.y > find_label(*ui, "Play").rect.y);
+    } @test
+
+    a_tooltip_goes_with_the_widget_it_names :: () {
+        app: Passing;
+        ui := headless(.{ width = 300, height = 200 });
+
+        defer free(*ui);
+        mount(*ui, *app, (app: *Passing) {
+            app.shown = signal(true);
+
+            for column() show(app, (app: *Passing) -> bool {
+                return get(app.shown);
+            }, (app: *Passing) {
+                tooltip(button("Play"), "Start the game");
+            });
+        });
+        frame(*ui);
+        hover_node(*ui, find_label(*ui, "Play"));
+        ui.now += TOOLTIP_DELAY_SECONDS * 2;
+        frame(*ui);
+        frame(*ui);
+        require(find_label(*ui, "Start the game") != null);
+
+        set(app.shown, false);
+        frame(*ui);
+        send_mouse_move(*ui, 250, 150);
+        frame(*ui);
+        frame(*ui);
+        expect(find_label(*ui, "Start the game") == null);
     } @test
 
     the_platform_loop_is_woken_when_a_tooltip_is_due :: () {

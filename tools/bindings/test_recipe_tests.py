@@ -144,6 +144,10 @@ class Targets(unittest.TestCase):
     def test_only_a_library_of_the_system_is_checked_for_targets_that_are_not_this_machine(self):
         self.assertEqual(tests.load("metal").targets, [*tests.TARGETS["macos"], *tests.TARGETS["ios"]])
         self.assertEqual(tests.load("lz4").targets, [])
+        # Each system names the library in a table of its own.
+        self.assertTrue(tests.load("gl").of_system)
+        # RenderDoc's header has no library: the program asks the running RenderDoc.
+        self.assertFalse(tests.load("renderdoc").of_system)
 
 
 class Licences(unittest.TestCase):
@@ -280,6 +284,16 @@ class Newest(unittest.TestCase):
             self.assertEqual(tests.main(), 0)
         self.assertIn("lz4: upstream not read: no route to host", out.getvalue())
         self.assertIn("raylib:", out.getvalue())
+        self.assertIn("mojoshader: upstream tags no releases", out.getvalue())
+
+    def test_a_new_release_that_its_project_publishes_built_needs_its_hashes_first(self):
+        out = io.StringIO()
+        with mock.patch.object(tests, "names", lambda: ["webgpu"]), \
+                mock.patch.object(tests, "newest_release", lambda recipe: "99.0.0.0"), \
+                mock.patch("sys.argv", ["recipe_tests.py", "--new"]), \
+                mock.patch.dict(os.environ, {"GITHUB_STEP_SUMMARY": ""}), contextlib.redirect_stdout(out):
+            self.assertEqual(tests.main(), 0)
+        self.assertIn("webgpu: 99.0.0.0 is the newest release; list the hashes", out.getvalue())
 
 
 if __name__ == "__main__":

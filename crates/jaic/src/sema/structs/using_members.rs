@@ -96,7 +96,9 @@ impl Compiler {
                 ty, ..
             } = self.resolve_entity(id)?
         {
+            self.ty.check_using_target(ty, value.span)?;
             self.ide_note_entity_use(value.span, id, ty);
+
             return Ok(UsingEntry::Place {
                 ty,
                 entity: id,
@@ -105,7 +107,10 @@ impl Compiler {
 
         match self.eval_const_or_run(scope, value, None)? {
             Operand::Module(m) => Ok(UsingEntry::Module(m, None)),
-            Operand::Type(t) => Ok(UsingEntry::Type(t)),
+            Operand::Type(t) => {
+                self.ty.check_using_target(t, value.span)?;
+                Ok(UsingEntry::Type(t))
+            }
             other => {
                 // `using global_var;`
                 if let E::Ident(name) = &value.kind {
@@ -116,7 +121,9 @@ impl Compiler {
                             ty, ..
                         } = self.resolve_entity(id)?
                     {
+                        self.ty.check_using_target(ty, value.span)?;
                         self.ide_note_entity_use(value.span, id, ty);
+
                         return Ok(UsingEntry::Place {
                             ty,
                             entity: id,
@@ -133,7 +140,9 @@ impl Compiler {
                         ty, ..
                     } = self.resolve_entity(id)?
                 {
+                    self.ty.check_using_target(ty, member.span)?;
                     self.ide_note_entity_use(member.span, id, ty);
+
                     return Ok(UsingEntry::Place {
                         ty,
                         entity: id,

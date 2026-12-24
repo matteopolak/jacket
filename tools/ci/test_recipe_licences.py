@@ -1,3 +1,4 @@
+import hashlib
 import json
 import os
 import shutil
@@ -127,6 +128,26 @@ class Overrides(unittest.TestCase):
         for version in ("1.1.9", "1.9.0", "1.10"):
             self.assertEqual(licences.of_version(table, version), table)
 
+    def test_a_source_of_single_files_is_named_by_their_list(self):
+        files = {"b/two.h": hashlib.sha256(b"2").hexdigest(), "a.h": hashlib.sha256(b"1").hexdigest()}
+        listed = f"{files['a.h']}  a.h\n{files['b/two.h']}  b/two.h\n"
+        entry = {"files": files}
+        self.assertEqual(licences.source_hash(entry), hashlib.sha256(listed.encode()).hexdigest())
+        with tempfile.TemporaryDirectory() as folder:
+            served = Path(folder) / "served"
+            served.mkdir()
+            for name, text in (("a.h", "1"), ("two.h", "2")):
+                (served / name).write_text(text, encoding="utf-8")
+
+            def fetch(url: str, _digest: str, _name: str) -> Path:
+                return served / url.rsplit("/", 1)[1]
+
+            with (mock.patch.object(licences, "cache_dir", lambda: Path(folder)),
+                  mock.patch.object(licences, "pinned", fetch)):
+                tree = licences.unpacked("small", "1.0", "https://example.com/{file}", entry, "")
+            self.assertEqual((tree / "b/two.h").read_text(encoding="utf-8"), "2")
+            self.assertEqual(tree.name, licences.source_hash(entry))
+
     def test_a_change_inside_a_named_source_keeps_the_rest_of_it(self):
         table = {"sources": {"a": {"version": "2", "url": "u"}},
                  "when": [{"versions": "<2", "sources": {"a": {"version": "1"}}}]}
@@ -150,6 +171,9 @@ class Unread(unittest.TestCase):
 
     def test_a_library_of_the_system_has_nothing_to_compile(self):
         self.assertEqual(self.check(""), {})
+
+    def test_a_library_its_project_publishes_is_not_compiled(self):
+        self.assertEqual(self.check('[build.prebuilt]\nurl = "u"\n'), {})
 
     def test_a_library_that_does_not_build_here_is_not_compiled(self):
         other = "windows" if licences.recipe_tests.HOST != "windows" else "linux"

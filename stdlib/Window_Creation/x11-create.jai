@@ -99,8 +99,6 @@ create_window :: (width: int, height: int, window_name: string, window_x := 0, w
 }
 
 #scope_module
-CWBackPixel :: cast(u64) 1 << 1;
-
 Basic :: #import "Basic";
 Posix :: #import "POSIX";
 Link :: #import "internal/window/x11-link";
@@ -112,7 +110,7 @@ visual_for_config :: glXGetVisualFromFBConfig;
 set_ewmh_properties :: (display: *Display, window: Window, title: string) {
     XChangeProperty(display, window, XInternAtom(display, "_NET_WM_NAME", 0), XInternAtom(display, "UTF8_STRING", 0), 8, PropModeReplace, title.data, cast(s32) title.count);
 
-    pid := cast(u64) Posix.getpid();
+    pid := cast(Atom) Posix.getpid(); // A property of 32 bits is an array of C longs, as wide as an atom.
 
     XChangeProperty(display, window, XInternAtom(display, "_NET_WM_PID", 0), XA_CARDINAL, 32, PropModeReplace, cast(*u8) *pid, 1);
 }

@@ -15,6 +15,7 @@ Mail wasm: Curl/declarations.jai: unknown identifier `time_t`
 Android ios-arm64: Android/module.jai: #assert failed: Android requires its documented native platform
 Android linux-arm64: Android/module.jai: #assert failed: Android requires its documented native platform
 Android linux-x64: Android/module.jai: #assert failed: Android requires its documented native platform
+Android linux-x86: Android/module.jai: #assert failed: Android requires its documented native platform
 Android macos-arm64: Android/module.jai: #assert failed: Android requires its documented native platform
 Android macos-x64: Android/module.jai: #assert failed: Android requires its documented native platform
 Android wasm: Android/module.jai: #assert failed: Android requires its documented native platform
@@ -23,6 +24,7 @@ Android windows-x64: Android/module.jai: #assert failed: Android requires its do
 Android/AAudio ios-arm64: Android/AAudio/module.jai: #assert failed: Android/AAudio requires its documented native platform
 Android/AAudio linux-arm64: Android/AAudio/module.jai: #assert failed: Android/AAudio requires its documented native platform
 Android/AAudio linux-x64: Android/AAudio/module.jai: #assert failed: Android/AAudio requires its documented native platform
+Android/AAudio linux-x86: Android/AAudio/module.jai: #assert failed: Android/AAudio requires its documented native platform
 Android/AAudio macos-arm64: Android/AAudio/module.jai: #assert failed: Android/AAudio requires its documented native platform
 Android/AAudio macos-x64: Android/AAudio/module.jai: #assert failed: Android/AAudio requires its documented native platform
 Android/AAudio wasm: Android/AAudio/module.jai: #assert failed: Android/AAudio requires its documented native platform
@@ -31,6 +33,7 @@ Android/AAudio windows-x64: Android/AAudio/module.jai: #assert failed: Android/A
 Android/EGL ios-arm64: Android/EGL/module.jai: #assert failed: Android/EGL requires its documented native platform
 Android/EGL linux-arm64: Android/EGL/module.jai: #assert failed: Android/EGL requires its documented native platform
 Android/EGL linux-x64: Android/EGL/module.jai: #assert failed: Android/EGL requires its documented native platform
+Android/EGL linux-x86: Android/EGL/module.jai: #assert failed: Android/EGL requires its documented native platform
 Android/EGL macos-arm64: Android/EGL/module.jai: #assert failed: Android/EGL requires its documented native platform
 Android/EGL macos-x64: Android/EGL/module.jai: #assert failed: Android/EGL requires its documented native platform
 Android/EGL wasm: Android/EGL/module.jai: #assert failed: Android/EGL requires its documented native platform
@@ -39,6 +42,7 @@ Android/EGL windows-x64: Android/EGL/module.jai: #assert failed: Android/EGL req
 Android/GLES ios-arm64: Android/GLES/module.jai: #assert failed: Android/GLES requires its documented native platform
 Android/GLES linux-arm64: Android/GLES/module.jai: #assert failed: Android/GLES requires its documented native platform
 Android/GLES linux-x64: Android/GLES/module.jai: #assert failed: Android/GLES requires its documented native platform
+Android/GLES linux-x86: Android/GLES/module.jai: #assert failed: Android/GLES requires its documented native platform
 Android/GLES macos-arm64: Android/GLES/module.jai: #assert failed: Android/GLES requires its documented native platform
 Android/GLES macos-x64: Android/GLES/module.jai: #assert failed: Android/GLES requires its documented native platform
 Android/GLES wasm: Android/GLES/module.jai: #assert failed: Android/GLES requires its documented native platform
@@ -95,6 +99,7 @@ Metal android-arm64: Metal/module.jai: #assert failed: Metal requires its docume
 Metal android-x64: Metal/module.jai: #assert failed: Metal requires its documented native platform
 Metal linux-arm64: Metal/module.jai: #assert failed: Metal requires its documented native platform
 Metal linux-x64: Metal/module.jai: #assert failed: Metal requires its documented native platform
+Metal linux-x86: Metal/module.jai: #assert failed: Metal requires its documented native platform
 Metal wasm: Metal/module.jai: #assert failed: Metal requires its documented native platform
 Metal windows-arm64: Metal/module.jai: #assert failed: Metal requires its documented native platform
 Metal windows-x64: Metal/module.jai: #assert failed: Metal requires its documented native platform
@@ -102,6 +107,7 @@ Objective_C android-arm64: Objective_C/module.jai: #assert failed: Objective_C r
 Objective_C android-x64: Objective_C/module.jai: #assert failed: Objective_C requires its documented native platform
 Objective_C linux-arm64: Objective_C/module.jai: #assert failed: Objective_C requires its documented native platform
 Objective_C linux-x64: Objective_C/module.jai: #assert failed: Objective_C requires its documented native platform
+Objective_C linux-x86: Objective_C/module.jai: #assert failed: Objective_C requires its documented native platform
 Objective_C wasm: Objective_C/module.jai: #assert failed: Objective_C requires its documented native platform
 Objective_C windows-arm64: Objective_C/module.jai: #assert failed: Objective_C requires its documented native platform
 Objective_C windows-x64: Objective_C/module.jai: #assert failed: Objective_C requires its documented native platform
@@ -110,6 +116,7 @@ Objective_C/AppKit android-x64: Objective_C/AppKit/module.jai: #assert failed: O
 Objective_C/AppKit ios-arm64: Objective_C/AppKit/module.jai: #assert failed: Objective_C/AppKit requires macOS
 Objective_C/AppKit linux-arm64: Objective_C/AppKit/module.jai: #assert failed: Objective_C/AppKit requires macOS
 Objective_C/AppKit linux-x64: Objective_C/AppKit/module.jai: #assert failed: Objective_C/AppKit requires macOS
+Objective_C/AppKit linux-x86: Objective_C/AppKit/module.jai: #assert failed: Objective_C/AppKit requires macOS
 Objective_C/AppKit wasm: Objective_C/AppKit/module.jai: #assert failed: Objective_C/AppKit requires macOS
 Objective_C/AppKit windows-arm64: Objective_C/AppKit/module.jai: #assert failed: Objective_C/AppKit requires macOS
 Objective_C/AppKit windows-x64: Objective_C/AppKit/module.jai: #assert failed: Objective_C/AppKit requires macOS
@@ -152,6 +159,7 @@ Windows android-x64: Windows/module.jai: #assert failed: Windows requires its do
 Windows ios-arm64: Windows/module.jai: #assert failed: Windows requires its documented native platform
 Windows linux-arm64: Windows/module.jai: #assert failed: Windows requires its documented native platform
 Windows linux-x64: Windows/module.jai: #assert failed: Windows requires its documented native platform
+Windows linux-x86: Windows/module.jai: #assert failed: Windows requires its documented native platform
 Windows macos-arm64: Windows/module.jai: #assert failed: Windows requires its documented native platform
 Windows macos-x64: Windows/module.jai: #assert failed: Windows requires its documented native platform
 Windows wasm: Windows/module.jai: #assert failed: Windows requires its documented native platform
@@ -168,6 +176,7 @@ d3d11 android-x64: d3d11/module.jai: #assert failed: d3d11 requires its document
 d3d11 ios-arm64: d3d11/module.jai: #assert failed: d3d11 requires its documented native platform
 d3d11 linux-arm64: d3d11/module.jai: #assert failed: d3d11 requires its documented native platform
 d3d11 linux-x64: d3d11/module.jai: #assert failed: d3d11 requires its documented native platform
+d3d11 linux-x86: d3d11/module.jai: #assert failed: d3d11 requires its documented native platform
 d3d11 macos-arm64: d3d11/module.jai: #assert failed: d3d11 requires its documented native platform
 d3d11 macos-x64: d3d11/module.jai: #assert failed: d3d11 requires its documented native platform
 d3d11 wasm: d3d11/module.jai: #assert failed: d3d11 requires its documented native platform
@@ -176,6 +185,7 @@ d3d11_shader android-x64: d3d11_shader/module.jai: #assert failed: d3d11_shader 
 d3d11_shader ios-arm64: d3d11_shader/module.jai: #assert failed: d3d11_shader requires its documented native platform
 d3d11_shader linux-arm64: d3d11_shader/module.jai: #assert failed: d3d11_shader requires its documented native platform
 d3d11_shader linux-x64: d3d11_shader/module.jai: #assert failed: d3d11_shader requires its documented native platform
+d3d11_shader linux-x86: d3d11_shader/module.jai: #assert failed: d3d11_shader requires its documented native platform
 d3d11_shader macos-arm64: d3d11_shader/module.jai: #assert failed: d3d11_shader requires its documented native platform
 d3d11_shader macos-x64: d3d11_shader/module.jai: #assert failed: d3d11_shader requires its documented native platform
 d3d11_shader wasm: d3d11_shader/module.jai: #assert failed: d3d11_shader requires its documented native platform
@@ -184,6 +194,7 @@ d3d12 android-x64: d3d12/module.jai: #assert failed: d3d12 requires its document
 d3d12 ios-arm64: d3d12/module.jai: #assert failed: d3d12 requires its documented native platform
 d3d12 linux-arm64: d3d12/module.jai: #assert failed: d3d12 requires its documented native platform
 d3d12 linux-x64: d3d12/module.jai: #assert failed: d3d12 requires its documented native platform
+d3d12 linux-x86: d3d12/module.jai: #assert failed: d3d12 requires its documented native platform
 d3d12 macos-arm64: d3d12/module.jai: #assert failed: d3d12 requires its documented native platform
 d3d12 macos-x64: d3d12/module.jai: #assert failed: d3d12 requires its documented native platform
 d3d12 wasm: d3d12/module.jai: #assert failed: d3d12 requires its documented native platform
@@ -192,6 +203,7 @@ d3d12_shader android-x64: d3d12_shader/module.jai: #assert failed: d3d12_shader 
 d3d12_shader ios-arm64: d3d12_shader/module.jai: #assert failed: d3d12_shader requires its documented native platform
 d3d12_shader linux-arm64: d3d12_shader/module.jai: #assert failed: d3d12_shader requires its documented native platform
 d3d12_shader linux-x64: d3d12_shader/module.jai: #assert failed: d3d12_shader requires its documented native platform
+d3d12_shader linux-x86: d3d12_shader/module.jai: #assert failed: d3d12_shader requires its documented native platform
 d3d12_shader macos-arm64: d3d12_shader/module.jai: #assert failed: d3d12_shader requires its documented native platform
 d3d12_shader macos-x64: d3d12_shader/module.jai: #assert failed: d3d12_shader requires its documented native platform
 d3d12_shader wasm: d3d12_shader/module.jai: #assert failed: d3d12_shader requires its documented native platform
@@ -200,6 +212,7 @@ d3d_common android-x64: d3d_common/module.jai: #assert failed: d3d_common requir
 d3d_common ios-arm64: d3d_common/module.jai: #assert failed: d3d_common requires its documented native platform
 d3d_common linux-arm64: d3d_common/module.jai: #assert failed: d3d_common requires its documented native platform
 d3d_common linux-x64: d3d_common/module.jai: #assert failed: d3d_common requires its documented native platform
+d3d_common linux-x86: d3d_common/module.jai: #assert failed: d3d_common requires its documented native platform
 d3d_common macos-arm64: d3d_common/module.jai: #assert failed: d3d_common requires its documented native platform
 d3d_common macos-x64: d3d_common/module.jai: #assert failed: d3d_common requires its documented native platform
 d3d_common wasm: d3d_common/module.jai: #assert failed: d3d_common requires its documented native platform
@@ -208,6 +221,7 @@ d3d_compiler android-x64: d3d_compiler/module.jai: #assert failed: d3d_compiler 
 d3d_compiler ios-arm64: d3d_compiler/module.jai: #assert failed: d3d_compiler requires its documented native platform
 d3d_compiler linux-arm64: d3d_compiler/module.jai: #assert failed: d3d_compiler requires its documented native platform
 d3d_compiler linux-x64: d3d_compiler/module.jai: #assert failed: d3d_compiler requires its documented native platform
+d3d_compiler linux-x86: d3d_compiler/module.jai: #assert failed: d3d_compiler requires its documented native platform
 d3d_compiler macos-arm64: d3d_compiler/module.jai: #assert failed: d3d_compiler requires its documented native platform
 d3d_compiler macos-x64: d3d_compiler/module.jai: #assert failed: d3d_compiler requires its documented native platform
 d3d_compiler wasm: d3d_compiler/module.jai: #assert failed: d3d_compiler requires its documented native platform
@@ -216,6 +230,7 @@ dxc_compiler android-x64: dxc_compiler/module.jai: #assert failed: dxc_compiler 
 dxc_compiler ios-arm64: dxc_compiler/module.jai: #assert failed: dxc_compiler requires its documented native platform
 dxc_compiler linux-arm64: dxc_compiler/module.jai: #assert failed: dxc_compiler requires its documented native platform
 dxc_compiler linux-x64: dxc_compiler/module.jai: #assert failed: dxc_compiler requires its documented native platform
+dxc_compiler linux-x86: dxc_compiler/module.jai: #assert failed: dxc_compiler requires its documented native platform
 dxc_compiler macos-arm64: dxc_compiler/module.jai: #assert failed: dxc_compiler requires its documented native platform
 dxc_compiler macos-x64: dxc_compiler/module.jai: #assert failed: dxc_compiler requires its documented native platform
 dxc_compiler wasm: dxc_compiler/module.jai: #assert failed: dxc_compiler requires its documented native platform
@@ -224,6 +239,7 @@ dxgi android-x64: dxgi/module.jai: #assert failed: dxgi requires its documented 
 dxgi ios-arm64: dxgi/module.jai: #assert failed: dxgi requires its documented native platform
 dxgi linux-arm64: dxgi/module.jai: #assert failed: dxgi requires its documented native platform
 dxgi linux-x64: dxgi/module.jai: #assert failed: dxgi requires its documented native platform
+dxgi linux-x86: dxgi/module.jai: #assert failed: dxgi requires its documented native platform
 dxgi macos-arm64: dxgi/module.jai: #assert failed: dxgi requires its documented native platform
 dxgi macos-x64: dxgi/module.jai: #assert failed: dxgi requires its documented native platform
 dxgi wasm: dxgi/module.jai: #assert failed: dxgi requires its documented native platform
@@ -232,6 +248,7 @@ linux_build android-x64: linux_build/module.jai: #assert failed: `WINDOWS_HOST` 
 linux_build ios-arm64: linux_build/module.jai: #assert failed: `WINDOWS_HOST` is false
 linux_build linux-arm64: linux_build/module.jai: #assert failed: `WINDOWS_HOST` is false
 linux_build linux-x64: linux_build/module.jai: #assert failed: `WINDOWS_HOST` is false
+linux_build linux-x86: linux_build/module.jai: #assert failed: `WINDOWS_HOST` is false
 linux_build macos-arm64: linux_build/module.jai: #assert failed: `WINDOWS_HOST` is false
 linux_build macos-x64: linux_build/module.jai: #assert failed: `WINDOWS_HOST` is false
 linux_build wasm: linux_build/module.jai: #assert failed: `WINDOWS_HOST` is false
@@ -242,12 +259,14 @@ macOS android-x64: macOS/module.jai: #assert failed: macOS requires its document
 macOS ios-arm64: macOS/module.jai: #assert failed: macOS requires its documented native platform
 macOS linux-arm64: macOS/module.jai: #assert failed: macOS requires its documented native platform
 macOS linux-x64: macOS/module.jai: #assert failed: macOS requires its documented native platform
+macOS linux-x86: macOS/module.jai: #assert failed: macOS requires its documented native platform
 macOS wasm: macOS/module.jai: #assert failed: macOS requires its documented native platform
 macOS windows-arm64: macOS/module.jai: #assert failed: macOS requires its documented native platform
 macOS windows-x64: macOS/module.jai: #assert failed: macOS requires its documented native platform
 meow_hash android-arm64: internal/hash/meow-lanes.jai: #assert failed: meow_hash needs an x64 CPU: its hash is held in x86 registers and computed with AES instructions.
 meow_hash ios-arm64: internal/hash/meow-lanes.jai: #assert failed: meow_hash needs an x64 CPU: its hash is held in x86 registers and computed with AES instructions.
 meow_hash linux-arm64: internal/hash/meow-lanes.jai: #assert failed: meow_hash needs an x64 CPU: its hash is held in x86 registers and computed with AES instructions.
+meow_hash linux-x86: internal/hash/meow-lanes.jai: #assert failed: meow_hash needs an x64 CPU: its hash is held in x86 registers and computed with AES instructions.
 meow_hash macos-arm64: internal/hash/meow-lanes.jai: #assert failed: meow_hash needs an x64 CPU: its hash is held in x86 registers and computed with AES instructions.
 meow_hash wasm: internal/hash/meow-lanes.jai: #assert failed: meow_hash needs an x64 CPU: its hash is held in x86 registers and computed with AES instructions.
 meow_hash windows-arm64: internal/hash/meow-lanes.jai: #assert failed: meow_hash needs an x64 CPU: its hash is held in x86 registers and computed with AES instructions.
@@ -262,6 +281,7 @@ Extensions/Android_App android-x64: Extensions/Android_App/module.jai: #assert f
 Extensions/Android_App ios-arm64: Extensions/Android_App/module.jai: #assert failed: Extensions/Android_App builds only for Android
 Extensions/Android_App linux-arm64: Extensions/Android_App/module.jai: #assert failed: Extensions/Android_App builds only for Android
 Extensions/Android_App linux-x64: Extensions/Android_App/module.jai: #assert failed: Extensions/Android_App builds only for Android
+Extensions/Android_App linux-x86: Extensions/Android_App/module.jai: #assert failed: Extensions/Android_App builds only for Android
 Extensions/Android_App macos-arm64: Extensions/Android_App/module.jai: #assert failed: Extensions/Android_App builds only for Android
 Extensions/Android_App macos-x64: Extensions/Android_App/module.jai: #assert failed: Extensions/Android_App builds only for Android
 Extensions/Android_App wasm: Extensions/Android_App/module.jai: #assert failed: Extensions/Android_App builds only for Android
@@ -280,18 +300,21 @@ Extensions/Io_Uring macos-x64: Extensions/Io_Uring/module.jai: #assert failed: E
 Extensions/Io_Uring wasm: Extensions/Io_Uring/module.jai: #assert failed: Extensions/Io_Uring is Linux only: io_uring is a Linux kernel interface
 Extensions/Io_Uring windows-arm64: Extensions/Io_Uring/module.jai: #assert failed: Extensions/Io_Uring is Linux only: io_uring is a Linux kernel interface
 Extensions/Io_Uring windows-x64: Extensions/Io_Uring/module.jai: #assert failed: Extensions/Io_Uring is Linux only: io_uring is a Linux kernel interface
+Extensions/Postgres linux-x86: Extensions/Tls/module.jai: #assert failed: Extensions/Tls binds mbedTLS, which has no 32-bit build
 Extensions/Postgres wasm: Extensions/Postgres/module.jai: #assert failed: Extensions/Postgres runs on fibers over Io, and WebAssembly has neither
 Extensions/Storage android-arm64: Extensions/Storage/module.jai: #assert failed: Extensions/Storage needs the program's name: Storage :: #import "Extensions/Storage"(NAME = "my-game");
 Extensions/Storage android-x64: Extensions/Storage/module.jai: #assert failed: Extensions/Storage needs the program's name: Storage :: #import "Extensions/Storage"(NAME = "my-game");
 Extensions/Storage ios-arm64: Extensions/Storage/module.jai: #assert failed: Extensions/Storage needs the program's name: Storage :: #import "Extensions/Storage"(NAME = "my-game");
 Extensions/Storage linux-arm64: Extensions/Storage/module.jai: #assert failed: Extensions/Storage needs the program's name: Storage :: #import "Extensions/Storage"(NAME = "my-game");
 Extensions/Storage linux-x64: Extensions/Storage/module.jai: #assert failed: Extensions/Storage needs the program's name: Storage :: #import "Extensions/Storage"(NAME = "my-game");
+Extensions/Storage linux-x86: Extensions/Storage/module.jai: #assert failed: Extensions/Storage needs the program's name: Storage :: #import "Extensions/Storage"(NAME = "my-game");
 Extensions/Storage macos-arm64: Extensions/Storage/module.jai: #assert failed: Extensions/Storage needs the program's name: Storage :: #import "Extensions/Storage"(NAME = "my-game");
 Extensions/Storage macos-x64: Extensions/Storage/module.jai: #assert failed: Extensions/Storage needs the program's name: Storage :: #import "Extensions/Storage"(NAME = "my-game");
 Extensions/Storage wasm: Extensions/Storage/module.jai: #assert failed: Extensions/Storage needs the program's name: Storage :: #import "Extensions/Storage"(NAME = "my-game");
 Extensions/Storage windows-arm64: Extensions/Storage/module.jai: #assert failed: Extensions/Storage needs the program's name: Storage :: #import "Extensions/Storage"(NAME = "my-game");
 Extensions/Storage windows-x64: Extensions/Storage/module.jai: #assert failed: Extensions/Storage needs the program's name: Storage :: #import "Extensions/Storage"(NAME = "my-game");
 Extensions/Terminal ios-arm64: Window_Type/module.jai: #assert failed: Window_Type has no native handle for this target
+Extensions/Tls linux-x86: Extensions/Tls/module.jai: #assert failed: Extensions/Tls binds mbedTLS, which has no 32-bit build
 Extensions/Tls wasm: Extensions/Tls/module.jai: #assert failed: Extensions/Tls runs on fibers over Io, and WebAssembly has neither
 Extensions/UI ios-arm64: Window_Type/module.jai: #assert failed: Window_Type has no native handle for this target
 Extensions/UI wasm: Extensions/UI/module.jai: #assert failed: Extensions/UI needs a native window and GPU, and has no WebAssembly backend yet
@@ -302,6 +325,7 @@ Extensions/iOS_App android-x64: Extensions/iOS_App/module.jai: #assert failed: E
 Extensions/iOS_App ios-arm64: Extensions/iOS_App/module.jai: #assert failed: give the app's procedure: #import "Extensions/iOS_App"(MAIN = app_main);
 Extensions/iOS_App linux-arm64: Extensions/iOS_App/module.jai: #assert failed: Extensions/iOS_App builds only for iOS
 Extensions/iOS_App linux-x64: Extensions/iOS_App/module.jai: #assert failed: Extensions/iOS_App builds only for iOS
+Extensions/iOS_App linux-x86: Extensions/iOS_App/module.jai: #assert failed: Extensions/iOS_App builds only for iOS
 Extensions/iOS_App macos-arm64: Extensions/iOS_App/module.jai: #assert failed: Extensions/iOS_App builds only for iOS
 Extensions/iOS_App macos-x64: Extensions/iOS_App/module.jai: #assert failed: Extensions/iOS_App builds only for iOS
 Extensions/iOS_App wasm: Extensions/iOS_App/module.jai: #assert failed: Extensions/iOS_App builds only for iOS
@@ -310,3 +334,16 @@ Extensions/iOS_App windows-x64: Extensions/iOS_App/module.jai: #assert failed: E
 Toolchains/Android wasm: Process/module.jai: #assert failed: `OS == .WINDOWS || OS == .MACOS || OS == .IOS || OS == .LINUX || OS == .ANDROID` is false
 Toolchains/iOS wasm: Process/module.jai: #assert failed: `OS == .WINDOWS || OS == .MACOS || OS == .IOS || OS == .LINUX || OS == .ANDROID` is false
 Toolchains/macOS wasm: Process/module.jai: #assert failed: `OS == .WINDOWS || OS == .MACOS || OS == .IOS || OS == .LINUX || OS == .ANDROID` is false
+
+# Libraries that are built for 64-bit CPUs only.
+Extensions/Grpc linux-x86: Extensions/Tls/module.jai: #assert failed: Extensions/Tls binds mbedTLS, which has no 32-bit build
+Extensions/Http linux-x86: Extensions/Tls/module.jai: #assert failed: Extensions/Tls binds mbedTLS, which has no 32-bit build
+Extensions/WebSocket linux-x86: Extensions/Tls/module.jai: #assert failed: Extensions/Tls binds mbedTLS, which has no 32-bit build
+rpmalloc linux-x86: internal/bindings/rpmalloc-sdk/module.jai: #assert failed: The private rpmalloc SDK backend requires the verified 64-bit C ABI
+
+# Declarations with the layouts of 64-bit CPUs alone. Their recipes have the layouts of each target: the lines go when
+# the modules import those.
+Extensions/Allocators linux-x86: internal/bindings/mimalloc/module.jai: #assert failed: `(size_of(mi_heap_area_s) == 56)` is false
+Extensions/Font linux-x86: harfbuzz/declarations.jai: #assert failed: `(size_of(hb_color_line_t) == 104)` is false
+Extensions/UI linux-x86: harfbuzz/declarations.jai: #assert failed: `(size_of(hb_color_line_t) == 104)` is false
+harfbuzz linux-x86: harfbuzz/declarations.jai: #assert failed: `(size_of(hb_color_line_t) == 104)` is false

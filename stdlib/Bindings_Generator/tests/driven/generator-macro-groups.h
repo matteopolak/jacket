@@ -14,6 +14,10 @@
 #define NET_CLASSB 0xffff0000
 #define NET_CLASSC 0xffffff00
 
+#define TURN_LEFT 1
+#define TURN_RIGHT 2
+#define TURN_BACK (1 << 2 + 1)
+
 #define LONE_VALUE 7
 #define TWO_A 1
 #define TWO_B 2

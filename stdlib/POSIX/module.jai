@@ -68,7 +68,7 @@ accept :: Close_On_Exec.accept;
 // assert(fcntl(fds[1], F_GETFD, 0) & FD_CLOEXEC != 0);
 // ```
 // Sources: [@spec-opengroup-posix-socketpair, socketpair]
-socketpair :: Close_On_Exec.posix_socketpair;
+socketpair :: Close_On_Exec.socketpair;
 
 using Posix_Dynamic_Loading :: #import "internal/bindings/posix/dynamic-loading";
 using Posix_Stdlib :: #import "internal/bindings/posix/stdlib";

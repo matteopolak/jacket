@@ -43,7 +43,7 @@ init_global_display :: () {
     Link.session.input_method = XOpenIM(display, null, null, null);
     if Link.session.input_method {
         Link.session.input_context = XCreateIC(Link.session.input_method, XNInputStyle,
-                                          cast(u64) (XIMPreeditNothing | XIMStatusNothing), cast(*void) null);
+                                          cast(XIMStyle) (XIMPreeditNothing | XIMStatusNothing), cast(*void) null);
     }
 
     blank: u8;
@@ -96,7 +96,7 @@ enable_drag_and_drop :: (window: Window, typelist: [] string) {
 
     binding_typelist_allocator = context.allocator;
     Link.session.drop.accepted_types = atoms;
-    version: u64 = DRAG_PROTOCOL_VERSION;
+    version: Atom = DRAG_PROTOCOL_VERSION; // A property of 32 bits is an array of C longs, as wide as an atom.
     current := window;
 
     while current != 0 {
@@ -183,7 +183,7 @@ x_demand_attention :: (display: *Display, win: Window) {
     event.xclient.message_type = state;
     event.xclient.format = 32;
     event.xclient.data.l[0] = STATE_ACTION_ADD;
-    event.xclient.data.l[1] = cast(s64) attention;
+    event.xclient.data.l[1] = cast(type_of(event.xclient.data.l[1])) attention;
     event.xclient.data.l[3] = 1; // EWMH: source is an ordinary application.
     if XSendEvent(display, attributes.root, 0,
                   SubstructureNotifyMask | SubstructureRedirectMask, *event) == 0 binding_abort();
@@ -266,7 +266,7 @@ x_draw_button :: (dpy: *Display, w: Window, x: s32, y: s32, width: u32, height: 
 
 // Returns the pixel value for `col` in `cmap`. Aborts when the colour cannot be allocated.
 // Sources: [@valigo-2025-11-19-integrating-more-opengl-live-jai-programming, 1:02:39]
-x_color_to_pixel :: (dpy: *Display, cmap: Colormap, col: XColor) -> u64 {
+x_color_to_pixel :: (dpy: *Display, cmap: Colormap, col: XColor) -> type_of(XColor.pixel) {
     if XAllocColor(dpy, cmap, *col) == 0 binding_abort();
     return col.pixel;
 }
@@ -321,7 +321,7 @@ binding_clip_panel :: (dpy: *Display, gc: GC, x: s32, y: s32, width: u32, height
     XSetClipRectangles(dpy, gc, 0, 0, *rectangle, 1, 0);
 }
 
-binding_panel_gc :: (dpy: *Display, window: Window) -> GC, *XFontStruct, u64, u64 {
+binding_panel_gc :: (dpy: *Display, window: Window) -> GC, *XFontStruct, type_of(XColor.pixel), type_of(XColor.pixel) {
     if !dpy || window == 0 binding_abort();
 
     attributes: XWindowAttributes;

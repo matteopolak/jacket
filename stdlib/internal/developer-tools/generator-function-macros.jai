@@ -7,11 +7,18 @@
 // The types are checked by the compiler: the headers are parsed once more with a variable of each parameter's type
 // and a call of the macro on them, which also gives the result type. A macro that does not compile, whose types have
 // no Jai spelling, or whose body uses a name the bindings do not declare is left out, and so is a macro that calls it.
+// `log_unsupported` logs the reason.
+//
+// A comma expression is a statement for each part, and returns the last. An assignment returns nothing.
+//
+// With `bind_type_macros`, an object-like macro whose body is a C type is a name for the type. The same parse gives it.
 #scope_module
 
-// A function-like macro of the headers, as its tokens.
+// A function-like macro of the headers, or one that names a type, as its tokens.
 Function_Macro :: struct {
     name: string;
+    names_type: bool;
+    omitted: bool; // A visitor leaves it out.
     parameters: [..] string;
     body: [..] Function_Macro_Token;
     location: Location;
@@ -25,46 +32,19 @@ Function_Macro_Token :: struct {
 
 // Keeps the function-like macro `cur` for [binding_function_macros] when the options bind them.
 gm_record_function_macro :: (cur: CXCursor) {
-    generator := gm_active_generator();
-    session := gm_current_session();
     options := gm_active_options();
+    if !options || !options.bind_function_like_macros return;
 
-    if !generator || !session || !options || !options.bind_function_like_macros return;
-    if gr_system_ignored(cur, options) return;
-
-    file: CXFile;
-
-    clang_getSpellingLocation(clang_getCursorLocation(cur), *file, null, null, null);
-    if !file return;
-
-    tokens: *CXToken;
-    count: u32;
-
-    clang_tokenize(generator.translation_unit, clang_getCursorExtent(cur), *tokens, *count);
-
-    defer if tokens clang_disposeTokens(generator.translation_unit, tokens, count);
-
-    texts: [..] Function_Macro_Token;
+    texts, found := fm_macro_tokens(cur, options);
 
     defer array_free(texts);
-
-    for index: 0..cast(s64) count - 1 {
-        kind := clang_getTokenKind(tokens[index]);
-        if kind == .Comment continue;
-
-        spelling := clang_getTokenSpelling(generator.translation_unit, tokens[index]);
-
-        defer clang_disposeString(spelling);
-        array_add(*texts, .{ fm_spliced(to_string(clang_getCString(spelling))), kind });
-    }
-
     // NAME ( parameters ) body
-    if texts.count < 4 || texts[1].text != "(" return;
+    if !found || texts.count < 4 || texts[1].text != "(" return;
 
+    session := gm_current_session();
     macro: Function_Macro;
-    macro.name = Generator_Session.copy_text(session, texts[0].text);
-
     at := 2;
+
     if texts[at].text != ")" {
         while true {
             if at >= texts.count || texts[at].kind != .Identifier return;
@@ -83,30 +63,58 @@ gm_record_function_macro :: (cur: CXCursor) {
     at += 1;
     if at >= texts.count return;
 
-    for index: at..texts.count - 1 {
-        token := texts[index];
-        // Stringizing, token pasting and variadic arguments have no procedure form.
-        if token.text == "#" || token.text == "##" || token.text == "__VA_ARGS__" return;
-        Generator_Session.append_movable_owned(session, *macro.body, Function_Macro_Token.{ Generator_Session.copy_text(session, token.text), token.kind });
-    }
-
-    fill_location(*macro.location, cur);
-    gm_fill_native_comment(*macro.comment, cur, macro.location);
-
-    // A later definition replaces an earlier one.
-    for *existing: generator.function_macros {
-        if existing.name != macro.name continue;
-        existing.* = macro;
+    body := array_view(texts, at);
+    // Stringizing, token pasting and variadic arguments have no procedure form.
+    for body if it.text == "#" || it.text == "##" || it.text == "__VA_ARGS__" {
+        gme_unsupported(texts[0].text, "`#`, `##` and variadic arguments work on the text of a call");
         return;
     }
 
-    Generator_Session.append_owned(session, *generator.function_macros, macro);
+    fm_keep_macro(cur, *macro, texts[0].text, body);
+}
+
+// Keeps the object-like macro `cur` for [binding_function_macros] when its body can be a type and the options bind them.
+gm_record_type_macro :: (cur: CXCursor) {
+    options := gm_active_options();
+    if !options || !options.bind_type_macros return;
+
+    texts, found := fm_macro_tokens(cur, options);
+
+    defer array_free(texts);
+    if !found || texts.count < 2 return;
+
+    body := array_view(texts, 1);
+
+    for body {
+        if it.kind == .Identifier || (it.text == "*" && it_index) continue;
+        if it.kind != .Keyword || !array_find(TYPE_KEYWORDS, it.text) return;
+    }
+
+    macro: Function_Macro;
+    macro.names_type = true;
+    fm_keep_macro(cur, *macro, texts[0].text, body);
+}
+
+// Offers the kept macros to the visitors of `options`, each as a macro definition without a value.
+fm_visit_macros :: (generator: *Generator, options: *Generate_Bindings_Options) {
+    for *macro: generator.function_macros {
+        declaration: Declaration;
+        declaration.kind = .MACRO_DEFINITION;
+        declaration.name = macro.name;
+        declaration.output_name = macro.name;
+        declaration.location = macro.location;
+
+        if options.visitor_with_data options.visitor_with_data(*declaration, null, options.visitor_data);
+        if options.visitor options.visitor(*declaration, null);
+
+        macro.omitted = (declaration.decl_flags & .OMIT_FROM_OUTPUT) != 0;
+    }
 }
 
 // Appends the bound function-like macros as inline procedures. `existing` holds the declarations already written,
 // whose names a macro must not take.
 binding_function_macros :: (builder: *String_Builder, generator: *Generator, options: *Generate_Bindings_Options, existing: [] *Declaration) {
-    if !options.bind_function_like_macros || !generator.function_macros.count return;
+    if !generator.function_macros.count return;
 
     session := gm_current_session();
     if !session || !session.parse_input || !generator.translation_unit return;
@@ -121,39 +129,9 @@ binding_function_macros :: (builder: *String_Builder, generator: *Generator, opt
     fm_read_unit(*state);
     array_reserve(*state.entries, generator.function_macros.count);
 
-    for *macro: generator.function_macros {
-        entry := array_add(*state.entries);
-        entry.macro = macro;
-        entry.index = state.entries.count - 1;
-        array_resize(*entry.parameter_c, macro.parameters.count);
-        array_resize(*entry.parameter_jai, macro.parameters.count);
-        array_resize(*entry.given_jai, macro.parameters.count);
+    for *generator.function_macros fm_read_macro(*state, it);
 
-        parser: FM_Parser;
-        parser.state = *state;
-        parser.tokens = macro.body;
-        parser.parameters = macro.parameters;
-        parser.entry = entry;
-        entry.tree = fm_parse_body(*parser);
-        if !entry.tree || parser.failed || parser.at != parser.tokens.count {
-            entry.rejected = true;
-            continue;
-        }
-
-        for given: options.function_like_macro_types {
-            if given.name != macro.name continue;
-
-            for type, index: given.parameters {
-                if index >= macro.parameters.count || !type continue;
-                entry.given_jai[index] = type;
-                entry.parameter_c[index] = fm_c_from_jai(type);
-            }
-
-            entry.result_given = given.result;
-        }
-    }
-
-    for *entry: state.entries if !entry.rejected fm_find_callees(*state, entry, entry.tree);
+    for *entry: state.entries if entry.tree && !entry.rejected fm_find_callees(*state, entry, entry.tree);
 
     // Each round types what the last probe made known, and probes the macros whose parameters are all typed.
     while true {
@@ -162,7 +140,7 @@ binding_function_macros :: (builder: *String_Builder, generator: *Generator, opt
             changed = false;
 
             for *entry: state.entries {
-                if entry.rejected || entry.probed continue;
+                if entry.rejected || entry.probed || !entry.tree continue;
                 if fm_infer(*state, entry, entry.tree) changed = true;
             }
         }
@@ -174,9 +152,13 @@ binding_function_macros :: (builder: *String_Builder, generator: *Generator, opt
         for *entry: state.entries {
             if entry.rejected || entry.probed continue;
 
-            typed := true;
-            for type: entry.parameter_c if !type typed = false;
-            if typed array_add(*ready, entry);
+            entry.untyped = "";
+            for type, index: entry.parameter_c if !type {
+                entry.untyped = entry.macro.parameters[index];
+                break;
+            }
+
+            if !entry.untyped array_add(*ready, entry);
         }
 
         if !ready.count break;
@@ -185,8 +167,8 @@ binding_function_macros :: (builder: *String_Builder, generator: *Generator, opt
 
     for *entry: state.entries {
         if entry.rejected || !entry.probed || entry.failed continue;
-        entry.text = fm_procedure(*state, entry);
-        if !entry.text entry.failed = true;
+        entry.text = ifx entry.macro.names_type then sprint("% :: %;\n", entry.macro.name, entry.cast_jai[0]) else fm_procedure(*state, entry);
+        if !entry.text fm_fail(entry, "its body has no Jai form");
     }
 
     // A macro is left out with every macro that calls it.
@@ -199,7 +181,7 @@ binding_function_macros :: (builder: *String_Builder, generator: *Generator, opt
 
             for callee: entry.callees {
                 if fm_bound(*state.entries[callee]) continue;
-                entry.failed = true;
+                fm_fail(entry, sprint("it uses %, which is left out", state.entries[callee].macro.name));
                 changed = true;
                 break;
             }
@@ -207,7 +189,11 @@ binding_function_macros :: (builder: *String_Builder, generator: *Generator, opt
     }
 
     for *entry: state.entries {
-        if !fm_bound(entry) continue;
+        if !fm_bound(entry) {
+            // Most macros that could name a type are values.
+            if options.log_unsupported && !entry.macro.omitted && !entry.macro.names_type fm_log_reason(entry);
+            continue;
+        }
 
         clash := avoid_reserved_names(entry.macro.name) != entry.macro.name;
         for declaration: existing if declaration && (declaration.name == entry.macro.name || gm_name(declaration) == entry.macro.name) clash = true;
@@ -222,6 +208,110 @@ binding_function_macros :: (builder: *String_Builder, generator: *Generator, opt
 }
 
 #scope_file
+
+// Adds an entry for `macro` with what its body says before the headers are asked. A body that cannot be read is rejected.
+fm_read_macro :: (state: *FM_State, macro: *Function_Macro) {
+    entry := array_add(*state.entries);
+    entry.macro = macro;
+    entry.index = state.entries.count - 1;
+    array_resize(*entry.parameter_c, macro.parameters.count);
+    array_resize(*entry.parameter_jai, macro.parameters.count);
+    array_resize(*entry.given_jai, macro.parameters.count);
+
+    parser: FM_Parser;
+    parser.state = state;
+    parser.tokens = macro.body;
+    parser.parameters = macro.parameters;
+    parser.entry = entry;
+
+    if macro.omitted {
+        entry.rejected = true;
+        return;
+    }
+
+    if macro.names_type {
+        // A name that is no type of the headers makes the body a value or a part of something else.
+        for macro.body {
+            parser.at = it_index;
+            if it.text != "*" && !fm_starts_type(*parser, 0) entry.rejected = true;
+        }
+
+        array_add(*entry.casts, macro.name);
+
+        return;
+    }
+
+    entry.tree = fm_parse_body(*parser);
+    if !entry.tree || parser.failed || parser.at != parser.tokens.count {
+        entry.rejected = true;
+        if !entry.reason entry.reason = ifx parser.at < parser.tokens.count then sprint("`%` has no procedure form here", parser.tokens[parser.at].text) else "its body is not an expression";
+        return;
+    }
+
+    for given: state.options.function_like_macro_types {
+        if given.name != macro.name continue;
+
+        for type, index: given.parameters {
+            if index >= macro.parameters.count || !type continue;
+            entry.given_jai[index] = type;
+            entry.parameter_c[index] = fm_c_from_jai(type);
+        }
+
+        entry.result_given = given.result;
+    }
+}
+
+// The tokens of the macro `cur`, its name first, without comments; false when the macro is not one to bind.
+fm_macro_tokens :: (cur: CXCursor, options: *Generate_Bindings_Options) -> [..] Function_Macro_Token, bool {
+    generator := gm_active_generator();
+    texts: [..] Function_Macro_Token;
+
+    if !generator || !gm_current_session() || gr_system_ignored(cur, options) return texts, false;
+
+    file: CXFile;
+
+    clang_getSpellingLocation(clang_getCursorLocation(cur), *file, null, null, null);
+    if !file return texts, false;
+
+    tokens: *CXToken;
+    count: u32;
+
+    clang_tokenize(generator.translation_unit, clang_getCursorExtent(cur), *tokens, *count);
+
+    defer if tokens clang_disposeTokens(generator.translation_unit, tokens, count);
+
+    for index: 0..cast(s64) count - 1 {
+        kind := clang_getTokenKind(tokens[index]);
+        if kind == .Comment continue;
+
+        spelling := clang_getTokenSpelling(generator.translation_unit, tokens[index]);
+
+        defer clang_disposeString(spelling);
+        array_add(*texts, .{ fm_spliced(to_string(clang_getCString(spelling))), kind });
+    }
+
+    return texts, true;
+}
+
+// Adds `macro`, the macro of `cur`, to the generator's. A later definition of a name replaces an earlier one.
+fm_keep_macro :: (cur: CXCursor, macro: *Function_Macro, name: string, body: [] Function_Macro_Token) {
+    generator := gm_active_generator();
+    session := gm_current_session();
+
+    macro.name = Generator_Session.copy_text(session, name);
+    for body Generator_Session.append_movable_owned(session, *macro.body, Function_Macro_Token.{ Generator_Session.copy_text(session, it.text), it.kind });
+
+    fill_location(*macro.location, cur);
+    gm_fill_native_comment(*macro.comment, cur, macro.location);
+
+    for *existing: generator.function_macros {
+        if existing.name != macro.name continue;
+        existing.* = macro.*;
+        return;
+    }
+
+    Generator_Session.append_owned(session, *generator.function_macros, macro.*);
+}
 
 // A token's spelling without the backslash-newlines inside it: libclang spells the token after a continued line with
 // the backslash and the newline in front of it.
@@ -269,6 +359,8 @@ FM_Entry :: struct {
     rejected: bool; // The body is not an expression or statement list the generator can write.
     probed: bool;
     failed: bool;
+    reason: string; // The first reason to leave the macro out.
+    untyped: string; // The first parameter that has no type yet.
 
     // C spellings of the parameter types for the probe; the Jai types of the probe, or the ones given.
     parameter_c: [..] string;
@@ -290,6 +382,17 @@ FM_Entry :: struct {
     text: string;
 }
 
+fm_fail :: (entry: *FM_Entry, reason: string) {
+    entry.failed = true;
+    if !entry.reason entry.reason = reason;
+}
+
+fm_log_reason :: (entry: *FM_Entry) {
+    reason := entry.reason;
+    if !reason && entry.untyped reason = sprint("its body gives `%` no type, which `function_like_macro_types` can", entry.untyped);
+    log("Bindings_Generator: macro % is unsupported: %\n", entry.macro.name, reason);
+}
+
 fm_bound :: (entry: *FM_Entry) -> bool {
     return !entry.rejected && entry.probed && !entry.failed && entry.text.count > 0;
 }
@@ -308,6 +411,8 @@ FM_Kind :: enum u8 {
     INDEX;
     CALL;
     ASSIGN;
+    DISCARD; // `(void) x`.
+    SEQUENCE; // `a, b`.
     BLOCK;
 }
 
@@ -385,7 +490,7 @@ fm_node :: (kind: FM_Kind, text := "", children: ..*FM_Node) -> *FM_Node {
 ASSIGNMENTS :: string.["=", "+=", "-=", "*=", "/=", "%=", "&=", "|=", "^=", "<<=", ">>="];
 
 fm_parse_body :: (parser: *FM_Parser) -> *FM_Node {
-    if !fm_accept(parser, "{") return fm_parse_expression(parser);
+    if !fm_accept(parser, "{") return fm_parse_sequence(parser);
 
     block := fm_node(.BLOCK);
 
@@ -397,18 +502,8 @@ fm_parse_body :: (parser: *FM_Parser) -> *FM_Node {
 
         if fm_accept(parser, ";") continue;
 
-        statement := fm_parse_expression(parser);
+        statement := fm_parse_sequence(parser);
         if !statement break;
-
-        for op: ASSIGNMENTS {
-            if !fm_accept(parser, op) continue;
-
-            value := fm_parse_expression(parser);
-            if !value return null;
-
-            statement = fm_node(.ASSIGN, op, statement, value);
-            break;
-        }
 
         array_add(*block.children, statement);
         fm_expect(parser, ";");
@@ -417,6 +512,38 @@ fm_parse_body :: (parser: *FM_Parser) -> *FM_Node {
     if parser.failed || !block.children.count return null;
 
     return block;
+}
+
+// One expression or assignment, or several with commas between them.
+fm_parse_sequence :: (parser: *FM_Parser) -> *FM_Node {
+    first := fm_parse_assignment(parser);
+    if !first || fm_peek(parser) != "," return first;
+
+    sequence := fm_node(.SEQUENCE, "", first);
+
+    while fm_accept(parser, ",") {
+        next := fm_parse_assignment(parser);
+        if !next return null;
+        array_add(*sequence.children, next);
+    }
+
+    return sequence;
+}
+
+fm_parse_assignment :: (parser: *FM_Parser) -> *FM_Node {
+    target := fm_parse_expression(parser);
+    if !target return null;
+
+    for op: ASSIGNMENTS {
+        if !fm_accept(parser, op) continue;
+
+        value := fm_parse_expression(parser);
+        if !value return null;
+
+        return fm_node(.ASSIGN, op, target, value);
+    }
+
+    return target;
 }
 
 fm_parse_expression :: (parser: *FM_Parser) -> *FM_Node {
@@ -432,27 +559,12 @@ fm_parse_expression :: (parser: *FM_Parser) -> *FM_Node {
     return fm_node(.TERNARY, "", condition, yes, no);
 }
 
-fm_precedence :: (op: string) -> int {
-    if op == "||" return 1;
-    if op == "&&" return 2;
-    if op == "|" return 3;
-    if op == "^" return 4;
-    if op == "&" return 5;
-    if op == "==" || op == "!=" return 6;
-    if op == "<" || op == ">" || op == "<=" || op == ">=" return 7;
-    if op == "<<" || op == ">>" return 8;
-    if op == "+" || op == "-" return 9;
-    if op == "*" || op == "/" || op == "%" return 10;
-
-    return 0;
-}
-
 fm_parse_binary :: (parser: *FM_Parser, minimum: int) -> *FM_Node {
     left := fm_parse_unary(parser);
 
     while left && parser.at < parser.tokens.count && parser.tokens[parser.at].kind == .Punctuation {
         op := parser.tokens[parser.at].text;
-        precedence := fm_precedence(op);
+        precedence := gme_c_precedence(op);
 
         if precedence < minimum || precedence == 0 break;
 
@@ -466,7 +578,7 @@ fm_parse_binary :: (parser: *FM_Parser, minimum: int) -> *FM_Node {
     return left;
 }
 
-TYPE_KEYWORDS :: string.["void", "char", "short", "int", "long", "float", "double", "signed", "unsigned", "_Bool", "const", "volatile", "struct", "union", "enum"];
+TYPE_KEYWORDS :: string.["void", "char", "short", "int", "long", "float", "double", "signed", "unsigned", "_Bool", "bool", "const", "volatile", "struct", "union", "enum"];
 
 fm_starts_type :: (parser: *FM_Parser, offset: int) -> bool {
     if parser.at + offset >= parser.tokens.count return false;
@@ -520,6 +632,8 @@ fm_parse_unary :: (parser: *FM_Parser) -> *FM_Node {
             if !operand || parser.failed return null;
 
             type := join(..words, " ");
+            if type == "void" return fm_node(.DISCARD, "", operand);
+
             index := array_find_index(parser.entry.casts, type);
 
             if index < 0 {
@@ -611,8 +725,28 @@ fm_parse_primary :: (parser: *FM_Parser) -> *FM_Node {
         return fm_node(.NAME, token.text);
     }
 
+    if token.text == "sizeof" {
+        parser.at -= 1;
+
+        argument := parser.at + 1 < parser.tokens.count && (array_find(parser.parameters, fm_peek(parser, 1)) || array_find(parser.parameters, fm_peek(parser, 2)));
+        if argument parser.entry.reason = "`sizeof` of an array argument: a procedure receives the array's address";
+
+        parser.failed = true;
+
+        return null;
+    }
+
     if token.kind == .Literal {
-        if token.text[0] == #char "\"" return fm_node(.TEXT, token.text);
+        if token.text[0] == #char "\"" {
+            if parser.at < parser.tokens.count && array_find(parser.parameters, fm_peek(parser)) {
+                parser.entry.reason = "it joins an argument to a string literal, which only a literal in the source can do";
+                parser.failed = true;
+                return null;
+            }
+
+            return fm_node(.TEXT, token.text);
+        }
+
         if token.text[0] == #char "'" return fm_node(.CHARACTER, token.text);
         if (token.text[0] >= #char "0" && token.text[0] <= #char "9") || token.text[0] == #char "." return fm_node(.NUMBER, token.text);
 
@@ -622,7 +756,7 @@ fm_parse_primary :: (parser: *FM_Parser) -> *FM_Node {
     }
 
     if token.text == "(" {
-        inner := fm_parse_expression(parser);
+        inner := fm_parse_sequence(parser);
         fm_expect(parser, ")");
         if parser.failed return null;
         return inner;
@@ -821,12 +955,14 @@ fm_probe :: (state: *FM_State, ready: [] *FM_Entry) -> bool {
             array_add(*owners, entry.index);
         }
 
+        entry.probed = true;
+        if entry.macro.names_type continue;
+
         print_to_builder(*lines, "static void %s_%(void) { %(", PROBE_PREFIX, entry.index, entry.macro.name);
         for 0..entry.parameter_c.count - 1 print_to_builder(*lines, "%(*%a_%_%)", ifx it then ", " else "", PROBE_PREFIX, entry.index, it);
 
         append(*lines, "); }\n");
         array_add(*owners, entry.index);
-        entry.probed = true;
     }
 
     if lines.failed return false;
@@ -851,13 +987,12 @@ fm_probe :: (state: *FM_State, ready: [] *FM_Entry) -> bool {
         clang_getExpansionLocation(clang_getDiagnosticLocation(diagnostic), *file, *line, null, null);
 
         owner := cast(s64) line - first_line;
-        if owner >= 0 && owner < owners.count state.entries[owners[owner]].failed = true;
+        if owner < 0 || owner >= owners.count continue;
 
-        if state.options.log_unsupported {
-            message := clang_formatDiagnostic(diagnostic, clang_defaultDiagnosticDisplayOptions());
-            defer clang_disposeString(message);
-            log_error("Bindings_Generator: unsupported function-like macro: %\n", to_string(clang_getCString(message)));
-        }
+        message := clang_getDiagnosticSpelling(diagnostic);
+
+        defer clang_disposeString(message);
+        fm_fail(*state.entries[owners[owner]], copy_string(to_string(clang_getCString(message))));
     }
 
     FM_Table.table_reset(*state.probe_cursors);
@@ -874,19 +1009,21 @@ fm_probe :: (state: *FM_State, ready: [] *FM_Entry) -> bool {
             }
 
             entry.parameter_jai[index] = fm_variable_type(state, tprint("%a_%_%", PROBE_PREFIX, entry.index, index));
-            if !entry.parameter_jai[index] entry.failed = true;
+            if !entry.parameter_jai[index] fm_fail(entry, sprint("the bindings have no type `%`", entry.parameter_c[index]));
         }
 
         array_resize(*entry.cast_jai, entry.casts.count);
 
         for index: 0..entry.casts.count - 1 {
             entry.cast_jai[index] = fm_variable_type(state, tprint("%c_%_%", PROBE_PREFIX, entry.index, index));
-            if !entry.cast_jai[index] entry.failed = true;
+            if !entry.cast_jai[index] fm_fail(entry, sprint("the bindings have no type `%`", entry.casts[index]));
         }
+
+        if entry.macro.names_type continue;
 
         found, function := FM_Table.table_find(*state.probe_cursors, tprint("%s_%", PROBE_PREFIX, entry.index));
         if !found {
-            entry.failed = true;
+            fm_fail(entry, "the compiler does not read a call of it");
             continue;
         }
 
@@ -904,7 +1041,7 @@ fm_probe :: (state: *FM_State, ready: [] *FM_Entry) -> bool {
         entry.has_result = true;
         entry.result_integer = clang_getCanonicalType(type).kind == .Int;
         entry.result_jai = fm_jai_type(state, type);
-        if !entry.result_jai entry.failed = true;
+        if !entry.result_jai fm_fail(entry, sprint("the bindings have no type `%`", entry.result_c));
     }
 
     return true;
@@ -1033,21 +1170,19 @@ fm_procedure :: (state: *FM_State, entry: *FM_Entry) -> string {
     append(*builder, ")");
 
     tree := entry.tree;
+    before: String_Builder;
 
-    if tree.kind == .BLOCK || !entry.has_result {
-        append(*builder, " {\n");
+    defer free_buffers(*before);
 
-        single: [1] *FM_Node;
-        single[0] = tree;
-        statements: [] *FM_Node = single;
-        if tree.kind == .BLOCK statements = tree.children;
-
-        for statement: statements {
-            value, ok := fm_write(state, entry, statement);
-            if !ok return "";
-            print_to_builder(*builder, "    %;\n", value.text);
+    if fm_gives_value(state, entry) {
+        // Every part but the last is a statement.
+        while tree.kind == .SEQUENCE {
+            for part: array_view(tree.children, 0, tree.children.count - 1) if !fm_statement_text(state, entry, part, *before) return "";
+            tree = tree.children[tree.children.count - 1];
         }
-
+    } else {
+        append(*builder, " {\n");
+        if !fm_statement_text(state, entry, tree, *builder) return "";
         append(*builder, "}\n");
 
         return builder_to_string(*builder);
@@ -1070,9 +1205,93 @@ fm_procedure :: (state: *FM_State, entry: *FM_Entry) -> string {
         expression = sprint("cast(%) %", result, fm_wrap(value, .PRIMARY));
     }
 
-    print_to_builder(*builder, " -> % {\n    return %;\n}\n", result, expression);
+    print_to_builder(*builder, " -> % {\n%    return %;\n}\n", result, builder_to_string(*before, allocator = temp), expression);
 
     return builder_to_string(*builder);
+}
+
+// Whether the macro's body ends in a value: the value of an assignment is not returned.
+fm_gives_value :: (state: *FM_State, entry: *FM_Entry) -> bool {
+    if !entry.has_result return false;
+
+    last := entry.tree;
+    while last.kind == .SEQUENCE last = last.children[last.children.count - 1];
+
+    if last.kind == .ASSIGN || last.kind == .DISCARD || last.kind == .BLOCK return false;
+
+    if last.kind == .CALL && last.children[0].kind == .NAME {
+        callee := fm_macro(state, last.children[0].text);
+        // A macro that calls itself does not compile, so this ends.
+        if callee && callee != entry && !callee.failed return fm_gives_value(state, callee);
+    }
+
+    return true;
+}
+
+// Appends what `node` does as statements. A value that nothing uses is left out.
+fm_statement_text :: (state: *FM_State, entry: *FM_Entry, node: *FM_Node, builder: *String_Builder) -> bool {
+    if node.kind == {
+        case .BLOCK; #through;
+        case .SEQUENCE;
+            for child: node.children if !fm_statement_text(state, entry, child, builder) return false;
+
+            return true;
+
+        case .DISCARD;
+            return fm_statement_text(state, entry, node.children[0], builder);
+
+        case .CALL;
+            call, ok := fm_write_call(state, entry, node);
+            if ok print_to_builder(builder, "    %;\n", call.text);
+
+            return ok;
+
+        case .ASSIGN;
+            if fm_in_parameter(node.children[0]) {
+                fm_fail(entry, "it assigns to its argument");
+                return false;
+            }
+
+            target, a := fm_write(state, entry, node.children[0]);
+            value, b := fm_write(state, entry, node.children[1]);
+
+            if !a || !b return false;
+
+            // C converts the value to the target's type, and takes a zero for a null pointer. Constants convert by themselves.
+            source := node.children[1];
+            converted := value.text;
+            constant := source.kind == .TEXT || (source.kind == .NUMBER && converted != "0") || (source.kind == .NAME && !fm_object_macro_cast(state, source.text));
+
+            if !constant converted = sprint("xx %", fm_wrap(value, .UNARY));
+
+            print_to_builder(builder, "    % % %;\n", target.text, node.text, converted);
+
+            return true;
+
+        case;
+            if !fm_calls(node) return true;
+
+            fm_fail(entry, "it drops the value of an expression that calls a function");
+
+            return false;
+    }
+
+    return false;
+}
+
+fm_calls :: (node: *FM_Node) -> bool {
+    if node.kind == .CALL || node.kind == .ASSIGN return true;
+    for child: node.children if fm_calls(child) return true;
+
+    return false;
+}
+
+// Whether `target` is a parameter or a part of one, which in the macro is the caller's variable.
+fm_in_parameter :: (target: *FM_Node) -> bool {
+    node := target;
+    while (node.kind == .MEMBER && !node.index) || (node.kind == .INDEX && node.children[0].kind != .PARAMETER) node = node.children[0];
+
+    return node.kind == .PARAMETER;
 }
 
 INTEGERS :: string.["s8", "u8", "s16", "u16", "s32", "u32", "s64", "u64"];
@@ -1112,6 +1331,8 @@ fm_write :: (state: *FM_State, entry: *FM_Entry, node: *FM_Node) -> FM_Text, boo
                 // enum it is compared with, which the enum's own constant does not.
                 number, is_enumerator := fm_enumerator_value(state, node.text);
                 if is_enumerator return .{ number, .PRIMARY }, true;
+
+                fm_fail(entry, sprint("the bindings have no `%`", node.text));
 
                 return .{}, false;
             }
@@ -1202,42 +1423,58 @@ fm_write :: (state: *FM_State, entry: *FM_Entry, node: *FM_Node) -> FM_Text, boo
             return .{ sprint("%[%]", fm_wrap(base, .PRIMARY), index.text), .PRIMARY }, true;
 
         case .CALL;
-            // A call through a function pointer, `(*f)(x)`, is `f(x)`.
-            callee_node := node.children[0];
-            if callee_node.kind == .UNARY && callee_node.text == "*" callee_node = callee_node.children[0];
+            if node.children[0].kind == .NAME {
+                used := fm_macro(state, node.children[0].text);
 
-            callee, ok := fm_write(state, entry, callee_node);
-            if !ok return .{}, false;
-
-            builder: String_Builder;
-
-            defer free_buffers(*builder);
-            print_to_builder(*builder, "%(", fm_wrap(callee, .PRIMARY));
-
-            for argument, index: array_view(node.children, 1) {
-                value, argument_ok := fm_write(state, entry, argument);
-                if !argument_ok return .{}, false;
-                print_to_builder(*builder, "%1%2", ifx index then ", " else "", value.text);
+                if used && !used.failed && !fm_gives_value(state, used) {
+                    fm_fail(entry, sprint("it uses the value of %, which assigns", used.macro.name));
+                    return .{}, false;
+                }
             }
 
-            append(*builder, ")");
+            call, ok := fm_write_call(state, entry, node);
 
-            return .{ builder_to_string(*builder), .PRIMARY }, true;
+            return call, ok;
 
         case .ASSIGN;
-            target, a := fm_write(state, entry, node.children[0]);
-            value, b := fm_write(state, entry, node.children[1]);
+            fm_fail(entry, "it uses the value of an assignment");
+            return .{}, false;
 
-            if !a || !b return .{}, false;
+        case .SEQUENCE;
+            fm_fail(entry, "it uses the value of a comma expression inside another expression");
+            return .{}, false;
 
-            return .{ sprint("% % %", target.text, node.text, value.text), .TERNARY }, true;
-
+        case .DISCARD; #through;
         case .BLOCK;
-            // Statement lists are written by `fm_procedure`, never as an expression.
+            // Statement lists are written by `fm_statement_text`, never as an expression.
             return .{}, false;
     }
 
     return .{}, false;
+}
+
+fm_write_call :: (state: *FM_State, entry: *FM_Entry, node: *FM_Node) -> FM_Text, bool {
+    // A call through a function pointer, `(*f)(x)`, is `f(x)`.
+    callee_node := node.children[0];
+    if callee_node.kind == .UNARY && callee_node.text == "*" callee_node = callee_node.children[0];
+
+    callee, ok := fm_write(state, entry, callee_node);
+    if !ok return .{}, false;
+
+    builder: String_Builder;
+
+    defer free_buffers(*builder);
+    print_to_builder(*builder, "%(", fm_wrap(callee, .PRIMARY));
+
+    for argument, index: array_view(node.children, 1) {
+        value, argument_ok := fm_write(state, entry, argument);
+        if !argument_ok return .{}, false;
+        print_to_builder(*builder, "%1%2", ifx index then ", " else "", value.text);
+    }
+
+    append(*builder, ")");
+
+    return .{ builder_to_string(*builder), .PRIMARY }, true;
 }
 
 // A C number literal as Jai writes it.

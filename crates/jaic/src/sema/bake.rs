@@ -67,6 +67,20 @@ impl Compiler {
                     .filter_map(|a| a.name)
                     .map(|n| n.name)
                     .collect();
+
+                if let Some((i, twice)) = bound
+                    .iter()
+                    .enumerate()
+                    .find(|(i, n)| bound[..*i].contains(n))
+                {
+                    return err(
+                        Code::CallParameterGivenTwice,
+                        poly_args[i].value.span,
+                        format!("parameter `{twice}` given twice"),
+                    );
+                }
+
+
                 // A `$` parameter left open needs a call's constant, as an unbound `$T` does.
                 let partial = !poly_args.is_empty()
                     && (poly_vars.iter().any(|v| !bound.contains(v))
@@ -395,7 +409,17 @@ impl Compiler {
                 }
             };
 
-            baked[index] = Some(arg);
+            if baked[index].replace(arg).is_some() {
+                let name = params[index]
+                    .name
+                    .map_or_else(|| Sym::intern("_"), |n| n.name);
+
+                return err(
+                    Code::CallParameterGivenTwice,
+                    arg.value.span,
+                    format!("parameter `{name}` given twice"),
+                );
+            }
         }
 
         let mut kept = Vec::new();

@@ -33,7 +33,7 @@
 //! `#[arg(...)]` keys: `name` and `alias` (spellings; only names are suggested and listed),
 //! `value` (placeholder in help), `needs` (what a missing value should have been), `synopsis`
 //! (the help label, replacing the spellings), `help` (replaces the doc comment), `section`,
-//! `hint = "file"|"dir"` (completion), `tag` (a label [`Spec::scan`] reports), `set = expr`
+//! `hint = "file"|"dir"` (completion; an empty value is then a missing one), `tag` (a label [`Spec::scan`] reports), `set = expr`
 //! (a switch that stores `expr`), `conflict = "message"` (with `set` on an `Option` field: two
 //! different constants are refused), `skip` (a field that is not an option), `with = path` (`fn(&mut Struct, &str, &str) -> Result<(),
 //! Error>` stores a value itself), `os` (the value is kept as the OS gave it, for an `OsString` or `PathBuf` field: `FromOsArg`), `attached` (a short option may be glued to its value:

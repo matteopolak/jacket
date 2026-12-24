@@ -7146,6 +7146,9 @@ D3D12GetDebugInterface :: (iid: IID, debug: **void) -> HRESULT {
 }
 
 D3D12EnableExperimentalFeatures :: (feature_count: u32, iids: *IID, configurations: *void, configurations_sizes: *u32) -> HRESULT #c_call #foreign d3d12;
+D3D12ExperimentalShaderModels: UUID : .{ 1995790142, 61754, 16629, .[178, 151, 129, 206, 158, 24, 147, 63] };
+D3D12TiledResourceTier4: UUID : .{ cast(u32) (3385094751), 43034, 20310, .[140, 91, 197, 16, 57, 214, 148, 251] };
+D3D12MetaCommand: UUID : .{ cast(u32) (3342125438), 32887, 18632, .[159, 220, 217, 209, 221, 49, 221, 119] };
 PFN_D3D12_GET_INTERFACE :: #type (clsid: *IID, iid: *IID, debug: **void) -> HRESULT #c_call;
 D3D12GetInterface :: (clsid: *IID, iid: *IID, debug: **void) -> HRESULT #c_call #foreign d3d12;
 

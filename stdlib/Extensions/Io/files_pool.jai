@@ -360,7 +360,7 @@ env_number :: (name: *u8, fallback: s64) -> s64 {
         // Keeps a READ on the eventfd outstanding while operations are out.
         pool_arm :: (scheduler: *Scheduler, engine: *Engine, link: *Pool_Link) {
             while !link.wake_op && link.inflight > 0 {
-                op := new_op(engine, .READ, Handle.{ link.wake_fd, .STREAM });
+                op := new_op(engine, .READ, handle_of(link.wake_fd, .STREAM));
 
                 op.internal = true;
                 op.tag = .POOL_WAKE;

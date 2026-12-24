@@ -77,5 +77,8 @@ rgb_to_hsv :: (r: float, g: float, b: float) -> (h: float, s: float, v: float) {
     else if v == g h = 60 * ((b - r) / d + 2); // jailint: allow(float_equality)
     else h = 60 * ((r - g) / d + 4);
 
+    // A red a hair towards blue rounds up to a whole turn, which is hue 0.
+    if h >= 360 h = 0;
+
     return h, s, v;
 }

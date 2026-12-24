@@ -1,6 +1,8 @@
 //! The stretch of a source line a diagnostic prints: all of it when it fits, or else a window
 //! around the marked span with an ellipsis at each cut end.
 
+use super::width;
+
 /// The widest a source line is drawn where there is no terminal to fit.
 const DRAWN_WIDTH: usize = 120;
 
@@ -21,7 +23,7 @@ pub(super) fn budget(terminal: Option<usize>, prefix: usize, plain: bool) -> usi
     }
 }
 
-/// A line as printed, and where its columns went. Columns count characters.
+/// A line as printed, and where its columns went. Columns are terminal columns ([`width`]).
 pub(super) struct Window {
     pub text: String,
     /// Columns a mark moves left.
@@ -41,7 +43,14 @@ impl Window {
         ellipsis: &str,
     ) -> Window {
         let chars: Vec<char> = line.chars().collect();
-        let count = chars.len();
+        // The column each character starts at, and the one after the last.
+        let at: Vec<usize> = std::iter::once(0)
+            .chain(chars.iter().scan(0, |column, &c| {
+                *column += width::of(c);
+                Some(*column)
+            }))
+            .collect();
+        let count = at[chars.len()];
 
         if count <= width {
             return Window {
@@ -51,12 +60,14 @@ impl Window {
             };
         }
 
-        let cut = ellipsis.chars().count();
+        let cut = width::text(ellipsis);
         let (first, last) = (span.0.min(count), span.1.min(count));
         // Columns between two ellipses.
         let inner = width.saturating_sub(2 * cut).max(1);
+        // The character a column is in, or the next one that begins.
+        let index = |column: usize| at.partition_point(|&c| c < column).min(chars.len());
         let mut from = if from_start {
-            declared_name(&chars[..first]).unwrap_or(first)
+            declared_name(&chars[..index(first)]).map_or(first, |i| at[i])
         } else {
             first.saturating_sub(inner.saturating_sub(last - first) / 2)
         };
@@ -71,15 +82,20 @@ impl Window {
             from = 0;
         }
 
+        let begin = index(from);
+        let from = at[begin];
         let lead = if from > 0 {
             cut
         } else {
             0
         };
-        let (to, cut_end) = if count - from <= width - lead {
-            (count, false)
+        let (stop, cut_end) = if count - from <= width - lead {
+            (chars.len(), false)
         } else {
-            (from + width.saturating_sub(lead + cut).max(1), true)
+            let room = from + width.saturating_sub(lead + cut).max(1);
+            let stop = at.partition_point(|&c| c <= room) - 1;
+
+            (stop.max(begin + 1), true)
         };
         let mut text = String::new();
 
@@ -87,7 +103,7 @@ impl Window {
             text.push_str(ellipsis);
         }
 
-        text.extend(&chars[from..to]);
+        text.extend(&chars[begin..stop]);
 
         if cut_end {
             text.push_str(ellipsis);
@@ -96,7 +112,7 @@ impl Window {
         Window {
             text,
             shift: from - lead,
-            limit: cut_end.then_some(lead + (to - from)),
+            limit: cut_end.then_some(lead + (at[stop] - from)),
         }
     }
 

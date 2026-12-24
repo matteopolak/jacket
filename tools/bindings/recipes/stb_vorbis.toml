@@ -1,0 +1,34 @@
+# stb_vorbis, a single-file Ogg Vorbis decoder. docs/tools/recipes.md describes the format.
+description = "Ogg Vorbis decoder"
+module = "Stb_Vorbis"
+systems = ["macos", "linux", "windows", "wasm"]
+default = "1.25.1-21866938"
+
+[source]
+repository = "https://github.com/nothings/stb"
+license = ["LICENSE"]
+
+# The project makes no releases, so a version is a commit.
+[versions."1.25.1-21866938"]
+commit = "21866938dc8288aec83f31bb02e655a0d3847cd7"
+sha256 = "53acae7521c3456309e5ca44a738819040e2c458b1a8e808d2950abbea5e146c"
+url = "https://github.com/nothings/stb/archive/21866938dc8288aec83f31bb02e655a0d3847cd7.tar.gz"
+root = "stb-21866938dc8288aec83f31bb02e655a0d3847cd7"
+
+[bindings]
+headers = ["stb_vorbis.c"]
+defines = ["STB_VORBIS_HEADER_ONLY"]
+library = "libstb_vorbis"
+# C's stream type; only pointers to it cross the API.
+preamble = "FILE :: struct {}"
+
+[build]
+exports = ["stb_vorbis_"]
+units = ["stb_vorbis.c"]
+
+# WebAssembly here has no files.
+[bindings.wasm]
+defines = ["STB_VORBIS_NO_STDIO"]
+
+[build.wasm]
+defines = ["STB_VORBIS_NO_STDIO"]

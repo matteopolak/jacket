@@ -33,6 +33,7 @@ from toolkit.cli import add_jaic_argument
 from corpus import select_upstream_cases, upstream_manifest
 from fetch_upstreams import link_folder
 from repo_output import mark_upstream_standalone, upstream_root
+from corpus import setup_edits
 from corpus import upstream_sandbox as usb
 import threading
 
@@ -608,20 +609,59 @@ def release_case(cid, box):
             shutil.rmtree(folder, ignore_errors=True)
 
 
-def run_setup(c, jaic):
-    """Runs upstream case `c`'s setup commands in its entry point's folder. A missing folder skips
-    them: the case then fails as a missing entry point."""
-    cwd = (upstream_root(c) / c["path"]).parent
-    if not cwd.is_dir():
-        return
-    for command in c.get("setup", []):
-        box = case_box(c["id"])
+def has_edits(c):
+    return any(isinstance(step, dict) for step in c.get("setup", []))
+
+
+def setup_failure(number, step, why, output=""):
+    """The stderr of a case whose setup step `number` failed. Its first line is what the summary shows."""
+    text = json.dumps(step)
+    text = text if len(text) <= 100 else text[:97] + "..."
+    lines = output.strip().splitlines()
+    first = f": {lines[0]}" if lines else ""
+    return f"error: setup step {number} {why}: {text}{first}\n" + "".join(f"{line}\n" for line in lines[-20:])
+
+
+def run_setup_command(c, jaic, command, cwd):
+    """Runs one setup command of case `c`, confined. Returns (why it failed, its output) or None."""
+    box = case_box(c["id"])
+    try:
         command, env = setup_command(command, jaic, dict(os.environ))
         if box:
             command, env = usb.confine(box[0], box[1], command, env)
-        subprocess.run(command, cwd=cwd, env=env, capture_output=True, stdin=subprocess.DEVNULL)
+        try:
+            done = subprocess.run(command, cwd=cwd, env=env, capture_output=True, stdin=subprocess.DEVNULL)
+        except OSError as error:
+            return "could not start", str(error)
+    finally:
         if box:
             box[0].close()
+    if done.returncode == 0:
+        return None
+    return f"failed (exit {done.returncode})", (done.stderr + done.stdout).decode(errors="replace")
+
+
+def run_setup(c, jaic):
+    """Runs upstream case `c`'s setup steps in its entry point's folder, up to the first that fails,
+    and returns that failure's message, or None. A step is a command, or an edit of a file in the
+    case's scratch copy (`corpus.setup_edits`). A missing folder skips them: the case then fails as a
+    missing entry point."""
+    cwd = (upstream_root(c) / c["path"]).parent
+    if not cwd.is_dir():
+        return None
+    for number, step in enumerate(c.get("setup", []), 1):
+        if not isinstance(step, dict):
+            failed = run_setup_command(c, jaic, step, cwd)
+            if failed:
+                return setup_failure(number, step, *failed)
+        elif c["id"] not in WORKDIRS:
+            return setup_failure(number, step, "failed", "the case has no scratch copy to edit")
+        else:
+            try:
+                setup_edits.apply(step, cwd, WORKDIRS[c["id"]])
+            except setup_edits.SetupError as error:
+                return setup_failure(number, step, "failed", str(error))
+    return None
 
 
 def main():
@@ -781,6 +821,8 @@ def main():
     global SANDBOX
     # Case id -> the upstream repositories it reads that are not there; it fails and nothing of it runs.
     unfetched = {}
+    # Case id -> why its setup failed; it fails and is not compiled.
+    setup_failed = {}
     if "upstream" in a.sets:
         mark_upstream_standalone(UPSTREAM)
         try:
@@ -806,9 +848,12 @@ def main():
             runnable = c["id"] not in unfetched and not (select_upstream_cases.pending(c) and not SANDBOX)
             if a.filter in c["id"] and wanted(c["id"]) and runnable:
                 if copy_before_setup(c):
-                    if "copy" in c or (SANDBOX and needs_workdir(c, a.native)):
+                    # Edits never touch the pinned corpus, sandbox or not.
+                    if "copy" in c or has_edits(c) or (SANDBOX and needs_workdir(c, a.native)):
                         WORKDIRS[c["id"]] = make_workdir(c, a.native)
-                    run_setup(c, a.jaic)
+                    failure = run_setup(c, a.jaic)
+                    if failure:
+                        setup_failed[c["id"]] = failure
     todo = take_shard(
         [
             c
@@ -884,6 +929,8 @@ def main():
         if cid in unfetched:
             names = ", ".join(unfetched[cid])
             return cid, False, "", f"error: upstream repository {names} was not fetched (tools/fetch_upstreams.py)", 1
+        if cid in setup_failed:
+            return cid, False, "", setup_failed[cid], 1
         # Source-check-only programs must never run (an uninitialized ring, say): they only build.
         windowed = mode == "run" and (
             metadata.get("source_check_only") is True

@@ -266,3 +266,4 @@ uintmax_t :: u64;
 intmax_t :: s64;
 
 #scope_file
+#import "Math";

@@ -70,8 +70,11 @@ Protobuf_Map_Entry :: struct(K: Type, V: Type) {
     value: V;
 }
 
-// Encodes into one exact-sized allocation; TOO_LARGE returns no bytes before allocation.
+// Encodes into one exact-sized allocation; TOO_LARGE returns no bytes before allocation, and TOO_DEEP
+// none for a message that contains itself.
 encode :: (value: $T) -> [] u8, Protobuf_Error {
+    context.protobuf_chain = .{};
+
     r := Reader.{ options = .{ max_depth = 2147483647 } };
 
     #if T.proto_has_required if !T.proto_check(*value, *r) return .{}, r.error;
@@ -82,6 +85,8 @@ encode :: (value: $T) -> [] u8, Protobuf_Error {
     seed_cache(*seed, *cache);
     defer array_free(cache);
     count := T.proto_size(*value, *cache);
+
+    if context.protobuf_chain.cyclic return .{}, .{ kind = .TOO_DEEP, message = "a message contains itself" };
     if count > 2147483647 return .{}, .{ kind = .TOO_LARGE };
 
     // The exact-size writer initializes the complete output.
@@ -105,15 +110,20 @@ encode_into :: (out: *[..] u8, value: $T) -> Protobuf_Error {
     return .{};
 }
 
-// Computes the encoded byte length without allocating output, saturating at 2 GiB.
+// Computes the encoded byte length without allocating output, saturating at 2 GiB, which is also the
+// length of a message that contains itself.
 size :: (value: $T) -> s64 {
+    context.protobuf_chain = .{};
+
     seed: Size_Seed;
     cache: [..] u32;
 
     seed_cache(*seed, *cache);
     defer array_free(cache);
 
-    return T.proto_size(*value, *cache);
+    count := T.proto_size(*value, *cache);
+
+    return ifx context.protobuf_chain.cyclic then 2147483648 else count;
 }
 
 // Decodes a generated message. A failure releases all allocations and returns a zero value.
@@ -130,6 +140,8 @@ merge :: (value: *$T, bytes: [] u8, options := Decode_Options.{}) -> Protobuf_Er
     blocks := blocks_of(value);
 
     defer keep_blocks(value, blocks);
+
+    context.protobuf_chain = .{};
 
     r := Reader.{ bytes = bytes, options = options, storage = *blocks };
 
@@ -198,6 +210,7 @@ beside :: (path: string, loc := #caller_location) -> string {
     return sprint("%/%", path_strip_filename(loc.fully_pathed_filename), path);
 }
 
+#load "cycle.jai";
 #load "wire.jai";
 #load "fields.jai";
 #load "json.jai";

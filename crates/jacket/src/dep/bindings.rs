@@ -108,6 +108,10 @@ fn upstream(ctx: &Ctx, recipe: &Recipe) -> Result<Vec<Tagged>> {
         .filter_map(|tag| {
             let version = recipe.version_of_tag(tag.name.as_str())?;
 
+            if !recipe.can_fetch(&version) {
+                return None;
+            }
+
             Some(Tagged {
                 version: recipe.parse_version(&version)?,
                 tag: tag.name.to_string(),
@@ -146,6 +150,13 @@ fn newest(
         .collect();
 
     if found.is_empty() {
+        if recipe.has_only_tested() {
+            return Err(DepError::new(format!(
+                "{name}: no version of its recipe satisfies `{said}`; it has {}",
+                tested(recipe)
+            )));
+        }
+
         return Err(DepError::new(format!(
             "{name}: no release of {url} satisfies `{said}`"
         )));
@@ -164,6 +175,14 @@ fn newest(
         .ok_or_else(|| DepError::new(format!("{name}: no release was chosen")))
 }
 
+/// The versions `recipe` lists, oldest first.
+fn tested(recipe: &Recipe) -> String {
+    let mut versions: Vec<&str> = recipe.tested().map(|(version, _)| version).collect();
+
+    versions.sort_by_key(|version| recipe.parse_version(version));
+    versions.join(", ")
+}
+
 fn cache() -> Result<Cache> {
     Cache::user().map_err(DepError::new)
 }
@@ -171,10 +190,7 @@ fn cache() -> Result<Cache> {
 /// The hash of the source of `version`: the recipe's for a tested version, else that of the
 /// download made here, which every later fetch must match.
 fn hash(ctx: &mut Ctx, recipe: &Recipe, version: &str) -> Result<String> {
-    let resolved = recipe.resolve(
-        version,
-        recipe::system_of(recipe::host()).map_err(DepError::new)?,
-    )?;
+    let resolved = recipe.resolve_for(version, recipe::host())?;
 
     if let Some(pinned) = &resolved.sha256 {
         return Ok(pinned.clone());
@@ -269,9 +285,6 @@ pub(super) fn search(ctx: &mut Ctx, text: Option<&str>) -> Result<()> {
     let mut lines = vec![view.header("search", &count(found.len(), "library", "libraries"))];
 
     for recipe in &found {
-        let mut versions: Vec<&str> = recipe.tested().map(|(version, _)| version).collect();
-
-        versions.sort_by_key(|version| recipe.parse_version(version));
         lines.push(format!(
             "{}  {}",
             view.bold(recipe.name()),
@@ -282,7 +295,7 @@ pub(super) fn search(ctx: &mut Ctx, text: Option<&str>) -> Result<()> {
             "tested",
             &format!(
                 "{}  {}",
-                versions.join(", "),
+                tested(recipe),
                 view.dim(&format!("ships {}", recipe.shipped_version()))
             ),
         ));
@@ -1147,7 +1160,7 @@ fn sync_one(
     let system = recipe::system_of(target).map_err(DepError::new)?;
     let entry = project.config.dependencies.get(name);
     let version = chosen.version.clone();
-    let resolved = recipe.resolve(&version, system)?;
+    let resolved = recipe.resolve_for(&version, target)?;
     let file = Record::file(&project.dir, name, &platform);
 
     let recorded = entry
@@ -1183,7 +1196,7 @@ fn sync_one(
 
     for place in &chosen.needs {
         let (other, one) = (&ordered[*place], &ready[*place]);
-        let theirs = other.recipe.resolve(&other.version, system)?;
+        let theirs = other.recipe.resolve_for(&other.version, target)?;
 
         // An installed library comes without its headers.
         cache.fetch(&theirs, one.sha256.as_deref())?;

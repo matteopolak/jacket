@@ -1,6 +1,7 @@
 // Conformance checks for docs/spec/compile-time/metaprogram.md.
 #import "Basic";
 #import "Compiler";
+#import "File_Utilities";
 
 // Definition: a metaprogram exists only during compilation. A `#run` that changes a global does
 // not carry the change into the built program, and the same code runs in both places.
@@ -145,11 +146,16 @@ JAI
 check_no_output :: () {
     // `.NO_OUTPUT` keeps the compiler from writing an executable for that workspace; with the
     // default output type the executable is announced.
+    FOLDER :: "spec_metaprogram_outputs";
+
+    defer delete_directory_tree(FOLDER);
+
     for output_type: Build_Options.Output_Type.[.NO_OUTPUT, .EXECUTABLE] {
         w := compiler_create_workspace("output-type");
         options := get_build_options(w);
         options.output_type = output_type;
-        options.output_executable_name = "spec_metaprogram_no_output";
+        options.output_executable_name = "program";
+        options.output_path = FOLDER;
         set_build_options(options, w);
         compiler_begin_intercept(w);
         add_build_string("main :: () {}", w);

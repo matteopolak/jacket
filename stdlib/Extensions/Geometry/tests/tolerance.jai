@@ -148,6 +148,19 @@ two_dimensional_shapes_take_a_tolerance_too :: () {
     expect(!overlaps(Aabb2.{ Vec2.ZERO, Vec2.ONE }, Triangle2.{ Vec2.{ 1.001, 0 }, Vec2.{ 3, 0 }, Vec2.{ 1.001, 2 } }, 0.0001), "a box and a triangle, within too little");
 } @test
 
+// Ours: segments an angle of about 3e-4 radians apart that cross at their midpoints, after a rotation. The
+// square of that angle is under the rounding of `float32`, so the meeting point cannot be taken from it.
+nearly_parallel_segments_that_cross_are_found :: () {
+    a := Segment3.{ Vec3.{ 8.27493, 10.209702, -6.618982 }, Vec3.{ 10.553548, 7.348307, -3.159941 } };
+    b := Segment3.{ Vec3.{ 8.067437, 10.473099, -6.935296 }, Vec3.{ 10.761041, 7.084909, -2.843627 } };
+    turn := Quat.{ x = -0.237829, y = 0.234169, z = -0.084585, w = 0.938854 };
+    spun_a := Segment3.{ turn * a.a, turn * a.b };
+    spun_b := Segment3.{ turn * b.a, turn * b.b };
+
+    expect(overlaps(spun_a, spun_b, 1.0e-3), "after the rotation");
+    expect(distance_between(spun_a, spun_b) < 1.0e-4, "the nearest points meet");
+} @test
+
 // ---- Properties ----
 
 any_tolerance :: (rng: *Rng) -> float32 {

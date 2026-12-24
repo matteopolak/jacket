@@ -210,7 +210,7 @@ arrange :: (ui: *UI_State, node: *Node, rect: UI_Rect, clip: UI_Rect) {
 
     if moved || node.arrange_dirty {
         ui.stats.nodes_arranged += 1;
-        #if DEBUG_WARNINGS warn_zero_size(node);
+        #if DEBUG_WARNINGS warn_zero_size(ui, node);
         arrange_children(ui, node);
     } else {
         // Only a descendant needs placing: visit the children that say so.
@@ -236,8 +236,10 @@ child_clip_of :: (node: *Node) -> UI_Rect {
     return node.clip;
 }
 
-warn_zero_size :: (node: *Node) {
+warn_zero_size :: (ui: *UI_State, node: *Node) {
     if !node.focusable || node.warned_zero_size return;
+    // A minimized window has no room for anything, which says nothing about the layout.
+    if ui.size.x <= 0 || ui.size.y <= 0 return;
     if node.rect.w > 0 && node.rect.h > 0 return;
 
     node.warned_zero_size = true;

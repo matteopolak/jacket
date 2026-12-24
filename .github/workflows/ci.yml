@@ -1723,7 +1723,7 @@ jobs:
     if: contains(fromJSON(needs.changes.outputs.jobs), 'direct-default')
     # The suite built with `-backend direct` (crates/jaic-direct/src/lib.rs), the flag passed
     # through each runner: the stdlib runtime tests, the examples, the corpus and the compiler
-    # regressions, jaic_diff of native against native-direct, the gate's workloads in the tools/bench
+    # regressions, jaic_diff of native-llvm against native-direct, the gate's workloads in the tools/bench
     # sandbox, the whole jaic-cli test suite with JACKET_TEST_BACKEND=direct and, on Linux x64, arm64
     # Linux under qemu (tools/ci/direct_default.py). The summary counts the functions direct declines. Pull requests
     # and pushes run Linux x64; nightly and manual runs add Linux arm64, macOS arm64 and x64 and Windows. Every
@@ -2746,6 +2746,8 @@ jobs:
           name: gui-smoke-logs-macos-arm64
           path: |
             ${{ runner.temp }}/gui-smoke/result.json
+            ${{ runner.temp }}/gui-smoke/*/crash.ips
+            ${{ runner.temp }}/gui-smoke/*/system.log
             ${{ runner.temp }}/gui-smoke/*/steps.log
             ${{ runner.temp }}/gui-smoke/*/stderr.log
             ${{ runner.temp }}/gui-smoke/*/stdout.log

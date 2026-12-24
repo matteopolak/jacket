@@ -198,7 +198,7 @@ current_native :: () -> *void {
 Selection :: struct {
     native: *void;
     display_or_dc: *void;
-    drawable: u64;
+    #if OS == .LINUX drawable: X.GLXDrawable;
 }
 
 capture :: () -> Selection {

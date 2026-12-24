@@ -95,7 +95,7 @@ open_file :: (path: string, mode := File_Mode.READ) -> Io_File, Io_Error {
     if fd < 0 return .{}, error_from_result(fd);
 
     file: Io_File;
-    file.handle = .{ fd, .FILE };
+    file.handle = handle_of(fd, .FILE);
     file.append = mode == .APPEND;
 
     return file, .NONE;
@@ -137,7 +137,7 @@ open_stream_file :: (path: string) -> Io_File, Io_Error {
             return .{}, .OTHER;
         }
 
-        return .{ handle = .{ fd, .STREAM }, restore_status_flags = flags }, .NONE;
+        return .{ handle = handle_of(fd, .STREAM), restore_status_flags = flags }, .NONE;
     }
 }
 
@@ -352,6 +352,8 @@ write_at :: (file: *Io_File, text: string, offset: s64) -> s64, Io_Error {
 file_size :: (file: *Io_File) -> s64, Io_Error {
     current_fiber();
 
+    if !handle_is_open(file.handle) return 0, .CLOSED;
+
     size := sys_file_size(file.handle.fd);
     if size < 0 return 0, error_from_result(size);
 
@@ -372,16 +374,14 @@ file_size :: (file: *Io_File) -> s64, Io_Error {
 // ```
 close :: (file: *Io_File, now := false) -> Io_Error {
     #if OS != .WINDOWS {
-        if file.restore_status_flags >= 0 {
+        if file.restore_status_flags >= 0 && handle_is_open(file.handle) {
             c_fcntl(cast(s32) file.handle.fd, F_SETFL, file.restore_status_flags);
             file.restore_status_flags = -1;
         }
     }
 
     if now {
-        close_without_waiting(file.handle);
-
-        return .NONE;
+        return close_without_waiting(file.handle);
     }
 
     return close_handle(file.handle);

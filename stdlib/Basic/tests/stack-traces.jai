@@ -13,6 +13,9 @@ capture :: (text: string, data: *void, info: Log_Info) {
 }
 
 main :: () {
+    // A release build records no calls of its own, only what this program puts there.
+    traced := context.stack_trace != null;
+
     first_info := Stack_Trace_Procedure_Info.{ name = "inner", location = .{ fully_pathed_filename = "inside.jai", line_number = 7 } };
     second_info := Stack_Trace_Procedure_Info.{ name = "outer", location = .{ fully_pathed_filename = "outside.jai", line_number = 21 } };
     second := Stack_Trace_Node.{ info = *second_info, line_number = 29, hash = 2, call_depth = 1 };
@@ -39,8 +42,12 @@ main :: () {
         implicit := pack_stack_trace();
 
         defer array_free(implicit);
-        assert(implicit.count == 3 && implicit[0].info.name == "pack_stack_trace");
-        assert(implicit[1].info == *first_info && implicit[2].info == *second_info);
+        own := ifx traced then 1 else 0;
+
+        assert(implicit.count == own + 2);
+        if traced assert(implicit[0].info.name == "pack_stack_trace");
+
+        assert(implicit[own].info == *first_info && implicit[own + 1].info == *second_info);
         strings := get_stack_trace_strings(packed.data);
 
         assert(strings.count == 2);

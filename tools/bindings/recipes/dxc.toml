@@ -1,0 +1,35 @@
+# The DirectX Shader Compiler, which compiles HLSL. docs/tools/recipes.md describes the format.
+description = "Compiler from HLSL to DXIL and SPIR-V, by an installed dxcompiler.dll"
+module = "Dxc"
+default = "1.10.2611"
+systems = ["windows"]
+
+[source]
+repository = "https://github.com/microsoft/DirectXShaderCompiler"
+tag = "v{version}"
+url = "https://github.com/microsoft/DirectXShaderCompiler/archive/refs/tags/{tag}.tar.gz"
+root = "DirectXShaderCompiler-{version}"
+license = ["LICENSE.TXT"]
+
+# Tested versions and the sha256 of their source archives.
+[versions]
+"1.8.2407" = "6bf91720c1a81c4f215cc308d0ebe8c06449fe8c38fc42ba79734e53f41f0e0b"
+"1.8.2505" = "691b941a8d69bfa912c46eb6ac4a88a0c3c7f053ee2086c13e0dc4e4fe6c4e10"
+"1.9.2602" = "f95027d510600f87fb0071a3392a9a6590a726bc4b6e0aa42d06b3dbc39fca20"
+"1.9.2609" = "05b8e9622f9b147156998e6aab38d71997ec8391038e7302c703e9ca2448dfed"
+"1.10.2611" = "52fa48dad10bed4e995ff78d1336a6497501b5e8c219bf91e968207d65dbee99"
+
+[bindings]
+headers = ["include/dxc/dxcapi.h"]
+cplusplus = true
+# The identifier of an interface is an attribute that only Microsoft's C++ reads by default.
+microsoft-extensions = true
+library = "dxcompiler"
+system-library = "dxcompiler"
+imports = ["Windows"]
+# The header takes `windows.h` as included.
+forced-includes = ["windows.h"]
+
+[bindings.system-headers]
+file = "system.h"
+names = ["windows.h"]

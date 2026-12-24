@@ -9,6 +9,36 @@
         for column() text_editor(edit);
     }
 
+    Closing :: struct {
+        shown: *Signal(bool);
+        edit: Text_Edit;
+    }
+
+    a_removed_editor_turns_the_input_method_off :: () {
+        app: Closing;
+        ui := headless(.{ width = 400, height = 300 });
+
+        defer free(*app.edit);
+        defer free(*ui);
+        mount(*ui, *app, (app: *Closing) {
+            app.shown = signal(true);
+
+            for column() show(app, (app: *Closing) -> bool {
+                return get(app.shown);
+            }, (app: *Closing) {
+                text_editor(*app.edit);
+            });
+        });
+        frame(*ui);
+        click(*ui, find_role(*ui, .TEXT_EDITOR));
+        frame(*ui);
+        require(ui.ime_active);
+
+        set(app.shown, false);
+        frame(*ui);
+        expect(!ui.ime_active);
+    } @test
+
     marked_updates_commit_once_and_undo_restores_the_selection :: () {
         ui := headless();
 

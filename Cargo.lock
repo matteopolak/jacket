@@ -609,6 +609,7 @@ dependencies = [
  "jaic-debug",
  "jaic-toolchain",
  "jailint",
+ "miniz_oxide",
  "object",
  "pulldown-cmark",
  "regex-lite",

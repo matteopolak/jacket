@@ -31,11 +31,14 @@ mod cmake;
 mod compile;
 mod exports;
 mod fetch;
+mod files;
 pub mod format;
 mod needs;
 mod notices;
 mod packages;
 mod patch;
+mod prebuilt;
+mod shipped;
 mod target;
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -47,239 +50,11 @@ use format::{Bindings, Build, Extra, Pin, Source, SourceKind};
 use jacket_config::version::{Range, Scheme, Version, parse_range, parse_tag};
 pub use needs::{Chosen, order};
 use serde::{Deserialize, Serialize};
+use shipped::SHIPPED;
 pub(crate) use target::{host, system_of};
 use toml::{Table, Value};
 
 use crate::dep::types::CommitId;
-
-/// A shipped recipe: its name, its text and the helper files beside it, as (name, text).
-type Shipped = (
-    &'static str,
-    &'static str,
-    &'static [(&'static str, &'static str)],
-);
-
-/// The recipes jacket ships.
-const SHIPPED: &[Shipped] = &[
-    (
-        "basis-universal",
-        include_str!("../../../../tools/bindings/recipes/basis-universal.toml"),
-        &[],
-    ),
-    (
-        "box2d",
-        include_str!("../../../../tools/bindings/recipes/box2d.toml"),
-        &[],
-    ),
-    (
-        "box3d",
-        include_str!("../../../../tools/bindings/recipes/box3d.toml"),
-        &[],
-    ),
-    (
-        "cgltf",
-        include_str!("../../../../tools/bindings/recipes/cgltf.toml"),
-        &[(
-            "cgltf.c",
-            include_str!("../../../../tools/bindings/recipes/cgltf.c"),
-        )],
-    ),
-    (
-        "enet",
-        include_str!("../../../../tools/bindings/recipes/enet.toml"),
-        &[],
-    ),
-    (
-        "glfw",
-        include_str!("../../../../tools/bindings/recipes/glfw.toml"),
-        &[(
-            "glfw.cmake",
-            include_str!("../../../../tools/bindings/recipes/glfw.cmake"),
-        )],
-    ),
-    (
-        "harfbuzz",
-        include_str!("../../../../tools/bindings/recipes/harfbuzz.toml"),
-        &[],
-    ),
-    (
-        "imgui",
-        include_str!("../../../../tools/bindings/recipes/imgui.toml"),
-        &[],
-    ),
-    (
-        "ktx",
-        include_str!("../../../../tools/bindings/recipes/ktx.toml"),
-        &[(
-            "ktx.version-header.patch",
-            include_str!("../../../../tools/bindings/recipes/ktx/ktx.version-header.patch"),
-        )],
-    ),
-    (
-        "lua",
-        include_str!("../../../../tools/bindings/recipes/lua.toml"),
-        &[],
-    ),
-    (
-        "lz4",
-        include_str!("../../../../tools/bindings/recipes/lz4.toml"),
-        &[],
-    ),
-    (
-        "metal",
-        include_str!("../../../../tools/bindings/recipes/metal.toml"),
-        &[(
-            "metal.system.h",
-            include_str!("../../../../tools/bindings/recipes/metal.system.h"),
-        )],
-    ),
-    (
-        "mimalloc",
-        include_str!("../../../../tools/bindings/recipes/mimalloc.toml"),
-        &[],
-    ),
-    (
-        "miniaudio",
-        include_str!("../../../../tools/bindings/recipes/miniaudio.toml"),
-        &[],
-    ),
-    (
-        "ogg",
-        include_str!("../../../../tools/bindings/recipes/ogg.toml"),
-        &[(
-            "ogg.types.patch",
-            include_str!("../../../../tools/bindings/recipes/ogg.types.patch"),
-        )],
-    ),
-    (
-        "openxr",
-        include_str!("../../../../tools/bindings/recipes/openxr.toml"),
-        &[],
-    ),
-    (
-        "opus",
-        include_str!("../../../../tools/bindings/recipes/opus.toml"),
-        &[(
-            "opus.cmake",
-            include_str!("../../../../tools/bindings/recipes/opus.cmake"),
-        )],
-    ),
-    (
-        "raygui",
-        include_str!("../../../../tools/bindings/recipes/raygui.toml"),
-        &[(
-            "raygui.c",
-            include_str!("../../../../tools/bindings/recipes/raygui.c"),
-        )],
-    ),
-    (
-        "raylib",
-        include_str!("../../../../tools/bindings/recipes/raylib.toml"),
-        &[],
-    ),
-    (
-        "renderdoc",
-        include_str!("../../../../tools/bindings/recipes/renderdoc.toml"),
-        &[],
-    ),
-    (
-        "sdl3",
-        include_str!("../../../../tools/bindings/recipes/sdl3.toml"),
-        &[
-            (
-                "sdl3.cmake",
-                include_str!("../../../../tools/bindings/recipes/sdl3.cmake"),
-            ),
-            (
-                "sdl3.helpers.jai",
-                include_str!("../../../../tools/bindings/recipes/sdl3.helpers.jai"),
-            ),
-            (
-                "sdl3.linux.jai",
-                include_str!("../../../../tools/bindings/recipes/sdl3.linux.jai"),
-            ),
-            (
-                "sdl3.macos.jai",
-                include_str!("../../../../tools/bindings/recipes/sdl3.macos.jai"),
-            ),
-            (
-                "sdl3.macros.c",
-                include_str!("../../../../tools/bindings/recipes/sdl3.macros.c"),
-            ),
-            (
-                "sdl3.windows.jai",
-                include_str!("../../../../tools/bindings/recipes/sdl3.windows.jai"),
-            ),
-        ],
-    ),
-    (
-        "sokol",
-        include_str!("../../../../tools/bindings/recipes/sokol.toml"),
-        &[(
-            "sokol.c",
-            include_str!("../../../../tools/bindings/recipes/sokol/sokol.c"),
-        )],
-    ),
-    (
-        "spirv-cross",
-        include_str!("../../../../tools/bindings/recipes/spirv-cross.toml"),
-        &[],
-    ),
-    (
-        "spirv-reflect",
-        include_str!("../../../../tools/bindings/recipes/spirv-reflect.toml"),
-        &[],
-    ),
-    (
-        "sqlite",
-        include_str!("../../../../tools/bindings/recipes/sqlite.toml"),
-        &[],
-    ),
-    (
-        "stb",
-        include_str!("../../../../tools/bindings/recipes/stb.toml"),
-        &[(
-            "stb.c",
-            include_str!("../../../../tools/bindings/recipes/stb/stb.c"),
-        )],
-    ),
-    (
-        "tracy",
-        include_str!("../../../../tools/bindings/recipes/tracy.toml"),
-        &[],
-    ),
-    (
-        "ufbx",
-        include_str!("../../../../tools/bindings/recipes/ufbx.toml"),
-        &[],
-    ),
-    (
-        "vma",
-        include_str!("../../../../tools/bindings/recipes/vma.toml"),
-        &[(
-            "vma.cpp",
-            include_str!("../../../../tools/bindings/recipes/vma.cpp"),
-        )],
-    ),
-    (
-        "vorbis",
-        include_str!("../../../../tools/bindings/recipes/vorbis.toml"),
-        &[],
-    ),
-    (
-        "xxhash",
-        include_str!("../../../../tools/bindings/recipes/xxhash.toml"),
-        &[(
-            "xxhash.msvc.patch",
-            include_str!("../../../../tools/bindings/recipes/xxhash.msvc.patch"),
-        )],
-    ),
-    (
-        "zstd",
-        include_str!("../../../../tools/bindings/recipes/zstd.toml"),
-        &[],
-    ),
-];
 
 /// A system a recipe has options for.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -406,6 +181,8 @@ pub struct Resolved {
     pub root: String,
     /// The hash of the source archive, when the version is one the recipe was tested with.
     pub sha256: Option<String>,
+    /// The files that are the source, each with its hash, when it is not an archive.
+    pub source_files: BTreeMap<String, String>,
     pub source: Source,
     /// The other archives, `[sources]`.
     pub sources: Vec<Extra>,
@@ -505,6 +282,7 @@ impl Recipe {
         }
 
         recipe.check_pins()?;
+        prebuilt::check(name, &recipe.pins, &recipe.file.build)?;
 
         Ok(recipe)
     }
@@ -522,14 +300,22 @@ impl Recipe {
                     continue;
                 }
 
-                for (key, value) in [("url", &resolved.url), ("root", &resolved.root)] {
-                    if value.is_empty() {
+                let in_archive = pin.files.is_empty();
+
+                for (key, value, needed) in [
+                    ("url", &resolved.url, true),
+                    ("root", &resolved.root, in_archive),
+                ] {
+                    if needed && value.is_empty() {
                         return Err(format!(
                             "recipe `{name}`: version {version} has no `{key}`, and `[source]` \
                              gives none"
                         ));
                     }
                 }
+
+                files::check_url(&pin.files, &resolved.url)
+                    .map_err(|e| format!("recipe `{name}`: version {version}: {e}"))?;
 
                 if pin.commit.is_empty() && resolved.tag.is_empty() {
                     return Err(format!(
@@ -701,6 +487,21 @@ impl Recipe {
             .map(|(version, pin)| (version.as_str(), pin.sha256.as_str()))
     }
 
+    /// Whether only the versions of [`Recipe::tested`] can be fetched: nothing says where another
+    /// one is, or what the library its project publishes for it must hash to.
+    #[must_use]
+    pub fn has_only_tested(&self) -> bool {
+        let url = self.file.source.get("url").and_then(Value::as_str);
+
+        url.is_none_or(|url| url.contains("{file}")) || self.file.build.contains_key("prebuilt")
+    }
+
+    /// Whether `version` can be fetched.
+    #[must_use]
+    pub fn can_fetch(&self, version: &str) -> bool {
+        !self.has_only_tested() || self.pins.contains_key(version)
+    }
+
     /// The versions that are commits no tag names, with the commit.
     pub fn commits(&self) -> impl Iterator<Item = (&str, &str)> {
         self.pins
@@ -834,6 +635,7 @@ impl Recipe {
             url: chosen(pin.map(|p| &p.url), &source.url),
             root: chosen(pin.map(|p| &p.root), &source.root),
             sha256: pin.map(|p| p.sha256.clone()),
+            source_files: pin.map_or_else(BTreeMap::new, |p| p.files.clone()),
             tag,
             source,
             sources,
@@ -925,12 +727,28 @@ impl Recipe {
             return Err("a recipe with a `system-library` compiles nothing".into());
         }
 
-        if bindings.library.is_empty() == (compiles || !bindings.system_library.is_empty()) {
+        let has_library =
+            compiles || build.prebuilt.is_some() || !bindings.system_library.is_empty();
+
+        // A system the recipe does not build for may have no library named.
+        if bindings.library.is_empty() == has_library && self.builds_for(system).is_ok() {
             return Err(
-                "`bindings.library` names what is compiled or the `system-library`, and a recipe \
-                 with neither binds types only and names none"
+                "`bindings.library` names what is compiled or published or the `system-library`, \
+                 and a recipe with none of them binds types only and names none"
                     .into(),
             );
+        }
+
+        if let Some(prebuilt) = &build.prebuilt {
+            prebuilt.check()?;
+
+            if compiles || !bindings.system_library.is_empty() || !dependencies.is_empty() {
+                return Err(
+                    "a recipe with `[build.prebuilt]` compiles nothing, binds no `system-library` \
+                     and has no `[dependencies]`"
+                        .into(),
+                );
+            }
         }
 
         let sources = extras(&sources)?;
@@ -941,6 +759,7 @@ impl Recipe {
 
         check_exports(&build)?;
         check_groups(&bindings)?;
+        check_procedure_tables(&bindings)?;
 
         if build.cmake.is_some() && !(build.headers.is_empty() && build.forced_includes.is_empty())
         {
@@ -1021,7 +840,7 @@ struct Options {
 }
 
 /// The pins of the generator that `[sources]` cannot take.
-const OWN_PINS: [&str; 3] = ["source", "recipe", "sdk"];
+const OWN_PINS: [&str; 4] = ["source", "recipe", "sdk", prebuilt::SOURCE];
 
 /// `[sources]`, in name order, each complete.
 fn extras(tables: &Table) -> Result<Vec<Extra>, String> {
@@ -1036,7 +855,7 @@ fn extras(tables: &Table) -> Result<Vec<Extra>, String> {
                 .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
         {
             return Err(plain(
-                "a name is lower-case letters, digits and `-`, and not `source`, `recipe` or `sdk`"
+                "a name is lower-case letters, digits and `-`, and not `source`, `recipe`, `sdk` or `prebuilt`"
                     .into(),
             ));
         }
@@ -1053,17 +872,16 @@ fn extras(tables: &Table) -> Result<Vec<Extra>, String> {
             ("url", &extra.url),
             ("root", &extra.root),
         ] {
-            if value.is_empty() {
+            if value.is_empty() && (key != "root" || extra.files.is_empty()) {
                 return Err(plain(format!("has no `{key}`")));
             }
         }
 
-        if !is_sha256(&extra.sha256) {
-            return Err(plain("`sha256` is not 64 hexadecimal digits".into()));
-        }
+        extra.sha256 = files::pinned(&extra.files, &extra.sha256).map_err(plain)?;
+        files::check_url(&extra.files, &extra.url).map_err(plain)?;
 
-        if extra.license.is_empty() {
-            return Err(plain("has no `license`".into()));
+        if extra.license.is_empty() && extra.notices.is_empty() {
+            return Err(plain("has neither `license` nor `notices`".into()));
         }
 
         extra.url = extra.url.replace("{version}", &extra.version);
@@ -1131,6 +949,42 @@ fn check_groups(bindings: &Bindings) -> Result<(), String> {
         Some((key, _)) if !groups.is_empty() => {
             Err(format!("`{key}` does not work with `bindings.groups`"))
         }
+        _ => Ok(()),
+    }
+}
+
+/// Each struct of functions has a name of its own that a program can write.
+fn check_procedure_tables(bindings: &Bindings) -> Result<(), String> {
+    let tables = &bindings.procedure_tables;
+
+    for (place, table) in tables.iter().enumerate() {
+        let name = &table.name;
+        let word = name.starts_with(|c: char| c.is_ascii_uppercase())
+            && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_');
+
+        if !word {
+            return Err(format!(
+                "`{name}` in `bindings.procedure-tables` names a struct, as `Core_Procedures`: \
+                 letters, digits and `_`, the first a capital"
+            ));
+        }
+
+        if tables[..place].iter().any(|other| other.name == *name) {
+            return Err(format!("two procedure tables are named `{name}`"));
+        }
+    }
+
+    // A static function has a wrapper of its own to call, and a C++ one a name that no program looks up.
+    let without = [
+        ("cplusplus", bindings.cplusplus),
+        ("groups", !bindings.groups.is_empty()),
+        ("wrapper-prefix", !bindings.wrapper_prefix.is_empty()),
+    ];
+
+    match without.iter().find(|(_, set)| *set) {
+        Some((key, _)) if !tables.is_empty() => Err(format!(
+            "`{key}` does not work with `bindings.procedure-tables`"
+        )),
         _ => Ok(()),
     }
 }
@@ -1204,7 +1058,11 @@ fn check_paths(
         };
         let name = rest.split('/').next().unwrap_or_default();
 
-        if !sources.iter().any(|source| source.name == name) && !dependencies.contains_key(name) {
+        let known = sources.iter().any(|source| source.name == name)
+            || dependencies.contains_key(name)
+            || name == prebuilt::SOURCE && build.prebuilt.is_some();
+
+        if !known {
             return Err(format!(
                 "`{path}` names no source of `[sources]` and no recipe of `[dependencies]`"
             ));
@@ -1224,7 +1082,7 @@ fn pins(name: &str, versions: &Table) -> Result<BTreeMap<String, Pin>, String> {
 
     for (version, value) in versions {
         let plain = |e: String| format!("recipe `{name}`: version {version}: {e}");
-        let pin = match value {
+        let mut pin = match value {
             Value::String(sha256) => Pin {
                 sha256: sha256.clone(),
                 ..Pin::default()
@@ -1233,8 +1091,12 @@ fn pins(name: &str, versions: &Table) -> Result<BTreeMap<String, Pin>, String> {
             _ => return Err(plain("neither a sha256 nor a table".into())),
         };
 
-        if !is_sha256(&pin.sha256) {
-            return Err(plain("`sha256` is not 64 hexadecimal digits".into()));
+        pin.sha256 = files::pinned(&pin.files, &pin.sha256).map_err(plain)?;
+
+        if let Some((target, _)) = pin.prebuilt.iter().find(|(_, hash)| !is_sha256(hash)) {
+            return Err(plain(format!(
+                "`prebuilt.{target}` is not 64 hexadecimal digits"
+            )));
         }
 
         if !pin.commit.is_empty() {

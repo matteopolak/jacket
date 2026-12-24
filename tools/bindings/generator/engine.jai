@@ -142,6 +142,8 @@ Module :: struct @json(default, deny_unknown_fields) {
     function_macros: bool;
     function_macro_types: [] Macro_Types;
     function_macro_parameter_types: [][2] string;
+    // A macro that is another name for a C type names the Jai type (`bind_type_macros`).
+    type_macros: bool;
     // A file of `function identifier library` lines: the library each listed function is in, with the identifier it is
     // declared as. `generate.py` writes it from the import definitions of the MinGW-w64 C runtime.
     libraries_file: string;
@@ -169,8 +171,12 @@ Module :: struct @json(default, deny_unknown_fields) {
     wrapper_prefix: string;
     wrapper_specifiers: string;
     wrapper_convention: string;
+    // Structs that hold the functions as members (`procedure_tables`).
+    procedure_tables: [] Procedure_Table;
     windows_headers: [] string;
     windows_defines: [] string;
+    // Reads Microsoft's attributes, such as the `uuid` of an interface, on a target of another compiler.
+    microsoft_extensions: bool;
     // The members of a record take the values of the header's initializer macro for it (`member_defaults_from_initializer_macros`).
     member_defaults: bool;
     // An enum value whose name ends so is left out (`strip_enum_values_with_suffix`).
@@ -196,6 +202,12 @@ Module :: struct @json(default, deny_unknown_fields) {
 Objc_Methods :: struct @json(default, deny_unknown_fields) {
     class: string;
     selectors: [] string;
+}
+
+// One struct of the functions a program looks up (`procedure_tables`).
+Procedure_Table :: struct @json(default, deny_unknown_fields) {
+    name: string;
+    sections: [] string;
 }
 
 // The types of one function-like macro, as `function_like_macro_types` takes them.
@@ -342,13 +354,18 @@ generate_module :: (module: *Module, group: string, output: string, header: stri
 
 #scope_file
 
-// The C text that precedes a module's wrappers: its defines and the headers it includes.
+// The C text that precedes a module's wrappers: its defines and the headers it includes. A module without a folder has its
+// headers' pins in their paths, which no include folder holds.
 wrapper_source_head :: (module: *Module) -> string {
     builder: String_Builder;
 
     append_defines(*builder, module);
 
-    for module.headers if !begins_with(it, "@") print_to_builder(*builder, "#include <%>\n", it);
+    for module.headers {
+        if begins_with(it, "@") continue;
+        if module.folder print_to_builder(*builder, "#include <%>\n", it);
+        else print_to_builder(*builder, "#include \"%\"\n", pinned_path(it));
+    }
 
     return builder_to_string(*builder);
 }
@@ -364,11 +381,14 @@ inline_definitions_head :: (module: *Module) -> string {
     return builder_to_string(*builder);
 }
 
+// The defines and the forced includes that the module's headers are read with.
 append_defines :: (builder: *String_Builder, module: *Module) {
     for module.defines {
         _, name, value := split_from_left(it, #char "=");
         print_to_builder(builder, "#define % %\n", name, ifx value.count then value else "1");
     }
+
+    for module.forced_includes print_to_builder(builder, "#include \"%\"\n", it);
 }
 
 // Forgets the declarations of the generation before, so that the headers can be read again. The arrays' own memory went
@@ -412,6 +432,10 @@ apply_module_options :: (options: *B.Generate_Bindings_Options, module: *Module,
     for module.system_types array_add(*options.system_types_to_include, it);
 
     if module.bind_referenced_types || (BINDINGS_OS == Operating_System_Tag.LINUX && module.linux_bind_referenced_types) options.bind_referenced_system_types = true;
+
+    options.bind_type_macros = module.type_macros;
+
+    for module.procedure_tables array_add(*options.procedure_tables, .{ name = it.name, sections = it.sections });
 
     if module.function_macros {
         options.bind_function_like_macros = true;
@@ -472,6 +496,8 @@ apply_module_options :: (options: *B.Generate_Bindings_Options, module: *Module,
     if module.cplusplus {
         array_add(*options.extra_clang_arguments, "-x", "c++");
     }
+
+    if module.microsoft_extensions array_add(*options.extra_clang_arguments, "-fms-extensions");
 
     if module.objective_c {
         array_add(*options.extra_clang_arguments, "-x", "objective-c", "-fobjc-arc");
@@ -772,6 +798,16 @@ is_integer_constant :: (decl: *B.Declaration) -> bool {
     if !(decl.decl_flags & .IS_CONST) && !(decl.type.flags & .CONST) return false;
 
     return is_plain_integer(decl.type);
+}
+
+// Whether `decl` is a `const` variable with a value that is written as a constant: a number, an enum, a record or an array.
+is_value_constant :: (decl: *B.Declaration) -> bool {
+    if is_integer_constant(decl) return true;
+    if decl.kind != .DECLARATION || !decl.expression || !(decl.decl_flags & .IS_CONST) return false;
+
+    underlying := B.find_underlying_type(decl.type);
+
+    return underlying && !underlying.pointer_to;
 }
 
 // Whether `type` is a plain integer: not a pointer, an enum or a record.
@@ -1190,7 +1226,7 @@ visit :: (decl: *B.Declaration, scope: *B.Declaration, data: *void) -> B.Declara
     if decl.kind == .TYPEDEF override_typedef(state, decl);
 
     // A static function or variable has no symbol to bind to; it shows up when a header's implementation
-    // section is read for the extern ones it holds. A `static const` integer has a value instead, which is
+    // section is read for the extern ones it holds. A `static const` one has a value instead, which is
     // bound as a constant of the type the header declares for it (`VK_ACCESS_2_*`, `WGPU*Usage_*`).
     if decl.kind == .FUNCTION && state.module.wrapper_prefix rename_wrapper(state.module, decl);
 
@@ -1200,7 +1236,7 @@ visit :: (decl: *B.Declaration, scope: *B.Declaration, data: *void) -> B.Declara
         return .STOP;
     }
 
-    if decl.kind == .DECLARATION && decl.storage_class == .Static && is_integer_constant(decl) return .STOP;
+    if decl.kind == .DECLARATION && decl.storage_class == .Static && is_value_constant(decl) return .STOP;
 
     if (decl.kind == .FUNCTION && !state.module.wrapper_prefix || decl.kind == .DECLARATION) && decl.storage_class == .Static {
         decl.decl_flags |= .OMIT_FROM_OUTPUT;
@@ -1209,8 +1245,11 @@ visit :: (decl: *B.Declaration, scope: *B.Declaration, data: *void) -> B.Declara
 
     if decl.kind == .FUNCTION && !decl.library bind_function_library(state, decl);
 
-    // A global variable lives in the library: bind it there instead of declaring new storage.
-    if decl.kind == .DECLARATION && !decl.library && decl.storage_class != .Static {
+    // A global variable lives in the library: bind it there instead of declaring new storage. A constant whose value the
+    // header gives needs no storage.
+    has_value := (decl.decl_flags & .IS_CONST) != 0 && decl.expression != null;
+
+    if decl.kind == .DECLARATION && !decl.library && !has_value && decl.storage_class != .Static {
         decl.library = state.library;
         decl.foreign_name = decl.name;
     }

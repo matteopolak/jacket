@@ -721,6 +721,7 @@ Path lists use the platform separator (`:` on Linux and macOS, `;` on Windows). 
 | --- | --- | --- | --- |
 | `JACKET_DRIVER` | Set to `jacket` when `jacket` started this `jaic`, so the commands and options `jaic` suggests are the `jacket` ones a user can type. `jacket` sets it. | unset: jaic words its suggestions as `jaic` command lines | jaic |
 | `JACKET_PROJECT` | The project name `jaic` shows in its header line; `jacket` sets it. | the main file's name | jaic |
+| `JACKET_RUN_COMMAND` | The `jacket run -interp` command line, its words one per line. `jaic` takes `--bin` from it when a build file builds several programs, and repeats it in the choice it asks for. `jacket` sets it. | unset | jaic |
 | `JACKET_SHARED_CASE` | The case a shared test program runs: `jacket test` builds a root's doc examples and golden programs as one program and sets it for each run. | unset | jacket |
 | `JACKET_TOOLCHAIN` | Why this `jaic` is not the usual one (pinned by `jacket.toml`, chosen by an override); `jaic` shows it as a `toolchain` row under its header. `jacket` sets it. | unset | jaic |
 | `JAIC_COVERAGE_DIR` | The directory a `-interp` run writes its line coverage to, one file per program. `jacket test --coverage` sets it. | the working directory | jaic |

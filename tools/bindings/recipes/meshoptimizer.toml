@@ -1,0 +1,134 @@
+# meshoptimizer, which prepares triangle meshes for rendering. docs/tools/recipes.md describes the format.
+description = "Mesh optimization, simplification and compression"
+module = "MeshOptimizer"
+default = "1.3.1-67a14bf4"
+
+[source]
+repository = "https://github.com/zeux/meshoptimizer"
+tag = "v{version}"
+url = "https://github.com/zeux/meshoptimizer/archive/refs/tags/{tag}.tar.gz"
+root = "meshoptimizer-{version}"
+license = ["LICENSE.md"]
+
+# Tested versions and the sha256 of their source archives.
+[versions]
+"0.25" = "68b2fef4e4eaad98e00c657c1e7f8982a7176e61dd7efdeaec67a025b8519be9"
+"1.0" = "30d1c3651986b2074e847b17223a7269c9612ab7f148b944250f81214fed4993"
+"1.0.1" = "9579624541e27e1cd01379c87e1295407e72c49e4b5b3e2f948393f3b68258ac"
+"1.1" = "b787011f81b4b3069c2f9065b7c191efdd4189a49be32ba5282dd5579f05261a"
+"1.1.1" = "30cd4d28fe71bf58c614c23c87fed385bac223acbb2dfaf343d20ffc3584a083"
+"1.2" = "e40f71b809cdf3361b9a4def85fd44534e8733ce29d4b943c145b76859e4c2b4"
+"1.3" = "ca4f47d451201593904b9e3067fa54b65db94bc34ab5173864950862b748a145"
+
+# The commit after 1.3 with the `RemeshSmooth` and `RemeshThicken` options.
+[versions."1.3.1-67a14bf4"]
+commit = "67a14bf4845963b35b67f857234ab3baf62260d9"
+sha256 = "ba2e07dbebe35e7d9777ffaa22b734490a618c9e7c58713a53f4caefe99397fb"
+url = "https://github.com/zeux/meshoptimizer/archive/67a14bf4845963b35b67f857234ab3baf62260d9.tar.gz"
+root = "meshoptimizer-67a14bf4845963b35b67f857234ab3baf62260d9"
+
+[bindings]
+headers = ["src/meshoptimizer.h"]
+library = "libmeshoptimizer"
+
+[build]
+include = ["src"]
+exports = ["meshopt_"]
+# The file beside the recipe serves the default allocator from the C heap, so a program needs no C++ runtime library.
+units = [
+    "@recipe/meshoptimizer.new.cpp",
+    "src/allocator.cpp",
+    "src/clusterizer.cpp",
+    "src/indexanalyzer.cpp",
+    "src/indexcodec.cpp",
+    "src/indexgenerator.cpp",
+    "src/meshletcodec.cpp",
+    "src/meshletutils.cpp",
+    "src/opacitymap.cpp",
+    "src/overdrawoptimizer.cpp",
+    "src/partition.cpp",
+    "src/quantization.cpp",
+    "src/rasterizer.cpp",
+    "src/remesher.cpp",
+    "src/simplifier.cpp",
+    "src/spatialorder.cpp",
+    "src/stripifier.cpp",
+    "src/tangentspace.cpp",
+    "src/vcacheoptimizer.cpp",
+    "src/vertexcodec.cpp",
+    "src/vertexfilter.cpp",
+    "src/vfetchoptimizer.cpp",
+]
+
+[[when]]
+versions = ">=1.2, <1.3"
+build.units = [
+    "@recipe/meshoptimizer.new.cpp",
+    "src/allocator.cpp",
+    "src/clusterizer.cpp",
+    "src/indexanalyzer.cpp",
+    "src/indexcodec.cpp",
+    "src/indexgenerator.cpp",
+    "src/meshletcodec.cpp",
+    "src/meshletutils.cpp",
+    "src/opacitymap.cpp",
+    "src/overdrawoptimizer.cpp",
+    "src/partition.cpp",
+    "src/quantization.cpp",
+    "src/rasterizer.cpp",
+    "src/simplifier.cpp",
+    "src/spatialorder.cpp",
+    "src/stripifier.cpp",
+    "src/tangentspace.cpp",
+    "src/vcacheoptimizer.cpp",
+    "src/vertexcodec.cpp",
+    "src/vertexfilter.cpp",
+    "src/vfetchoptimizer.cpp",
+]
+
+[[when]]
+versions = ">=1.1, <1.2"
+build.units = [
+    "@recipe/meshoptimizer.new.cpp",
+    "src/allocator.cpp",
+    "src/clusterizer.cpp",
+    "src/indexanalyzer.cpp",
+    "src/indexcodec.cpp",
+    "src/indexgenerator.cpp",
+    "src/meshletcodec.cpp",
+    "src/meshletutils.cpp",
+    "src/opacitymap.cpp",
+    "src/overdrawoptimizer.cpp",
+    "src/partition.cpp",
+    "src/quantization.cpp",
+    "src/rasterizer.cpp",
+    "src/simplifier.cpp",
+    "src/spatialorder.cpp",
+    "src/stripifier.cpp",
+    "src/vcacheoptimizer.cpp",
+    "src/vertexcodec.cpp",
+    "src/vertexfilter.cpp",
+    "src/vfetchoptimizer.cpp",
+]
+
+[[when]]
+versions = "<1.1"
+build.units = [
+    "@recipe/meshoptimizer.new.cpp",
+    "src/allocator.cpp",
+    "src/clusterizer.cpp",
+    "src/indexanalyzer.cpp",
+    "src/indexcodec.cpp",
+    "src/indexgenerator.cpp",
+    "src/overdrawoptimizer.cpp",
+    "src/partition.cpp",
+    "src/quantization.cpp",
+    "src/rasterizer.cpp",
+    "src/simplifier.cpp",
+    "src/spatialorder.cpp",
+    "src/stripifier.cpp",
+    "src/vcacheoptimizer.cpp",
+    "src/vertexcodec.cpp",
+    "src/vertexfilter.cpp",
+    "src/vfetchoptimizer.cpp",
+]

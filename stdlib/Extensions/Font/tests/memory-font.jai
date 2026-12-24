@@ -84,7 +84,23 @@ a_glyph_larger_than_the_atlas_is_not_drawn :: () {
 
         require(ok);
 
+        lines: s64;
+        previous, data := context.logger, context.logger_data;
+
+        context.logger = (message: string, data: *void, info: Log_Info) {
+            (cast(*s64) data).* += 1;
+        };
+
+        context.logger_data = *lines;
+
         run := shaped_run(*text, "A", .{ font = font, size = 8 });
+
+        shaped_run(*text, "A", .{ font = font, size = 9 });
+
+        context.logger, context.logger_data = previous, data;
+
+        // Said once, however many such glyphs follow.
+        expect_equal(lines, 1);
 
         expect_equal(run.width, 8.0);
         expect_equal(run.glyphs.count, 0);

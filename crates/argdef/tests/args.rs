@@ -175,6 +175,21 @@ fn mistakes_are_typed() {
 }
 
 #[test]
+fn an_empty_path_is_a_missing_value() {
+    for args in [&["-exe="][..], &["-exe", ""]] {
+        let error = parse(args).unwrap_err();
+
+        assert_eq!(error.kind, ErrorKind::Missing);
+        assert_eq!(error.message, "`-exe` needs an executable name");
+    }
+
+    assert_eq!(
+        parse(&["-I="]).unwrap_err().message,
+        "`-I` needs a directory"
+    );
+}
+
+#[test]
 fn a_value_may_look_like_an_option() {
     assert_eq!(
         parse(&["-exe", "-check"]).unwrap().exe.as_deref(),

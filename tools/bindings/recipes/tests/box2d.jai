@@ -35,5 +35,16 @@ main :: () {
     for 1..30 b2World_Step(world, 1.0 / 60.0, 4);
 
     assert(b2Body_GetPosition(body).y < -0.5);
+    // A contact id goes through the three integers that a program stores it as.
+    contact: b2ContactId;
+    contact.index1 = 7;
+    contact.generation = 3;
+    values: [3] u32;
+
+    b2StoreContactId(contact, *values);
+    loaded := b2LoadContactId(*values);
+
+    assert(loaded.index1 == 7 && loaded.generation == 3);
+
     print("ok\n");
 }

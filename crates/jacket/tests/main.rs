@@ -104,6 +104,8 @@ mod jaic_suggestions;
 mod leak_report;
 #[path = "lint_notes.rs"]
 mod lint_notes;
+#[path = "list_compile_read.rs"]
+mod list_compile_read;
 #[path = "list_compile_time.rs"]
 mod list_compile_time;
 #[path = "migrate.rs"]

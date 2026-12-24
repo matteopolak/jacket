@@ -56,7 +56,8 @@ pub(super) use self::infer::own_instance_key;
 pub(in crate::sema) use self::near_miss::among;
 pub(in crate::sema) use self::overload_sets::{LARGE_OVERLOAD_SET, OverloadSet};
 pub(super) use self::slots::header_poly_names;
-use self::slots::{c_vararg_promote, is_poly_var_arg, poly_names};
+pub(in crate::sema) use self::slots::poly_names;
+use self::slots::{c_vararg_promote, is_poly_var_arg};
 
 /// How a `$$` parameter is treated at one call.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]

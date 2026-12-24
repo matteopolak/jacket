@@ -39,6 +39,8 @@ hello
 
 ZIP is read from the central directory, checking local names, sizes, CRCs and data descriptors, with ZIP64 (a header with two ZIP64 extra records is `INVALID`), stored and raw DEFLATE entries, and names in UTF-8 when bit 11 is set and CP437 otherwise. Overlapping local records are rejected before anything is expanded, encryption, other methods and multi-disk archives return `UNSUPPORTED`, and timestamps aren't decoded. A symlink in a ZIP made on Unix has its target in `link`; ZIP links are never written.
 
+A ZIP entry's `mtime` is written as its DOS date and time, in UTC, and to the second in the extended timestamp field when it fits 32 bits. Reading takes the extended field, else the DOS date and time as UTC, and gives 0 for the first day of 1980, which is what an item without a time gets. Some programs store local time in the DOS fields, so an entry of theirs without the extended field is off by the zone.
+
 TAR covers ustar prefixes, pax `path`, `linkpath`, `size` and fractional `mtime`, and GNU long names and links, ignoring unknown pax keys and rejecting GNU sparse ones. Global pax values apply to the entries after them. An empty value deletes the keyword, which in a global header forgets the earlier value and in a local one also hides it for that entry. Links, directories and device entries take up no payload, and special files can be listed but not extracted.
 
 ## Writing

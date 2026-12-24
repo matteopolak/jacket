@@ -8,6 +8,7 @@ use super::{EntityId, ModuleId, ProcId, ScopeId, Span};
 use crate::fxhash::HashMap;
 use crate::intern::Sym;
 use crate::source::ImportSuggestion;
+use crate::target::TargetOs;
 
 /// The `declaration_generation` an answer holds for, and the answer.
 pub(in crate::sema) type ScopeHit = (u64, crate::few::Few<EntityId>);
@@ -76,6 +77,9 @@ pub struct NameCaches {
     /// What a lookup starting at a file or module scope found under a name, with the
     /// `declaration_generation` that holds for. Only answers that nothing but the namespace can change.
     pub(in crate::sema) scope_hits: HashMap<(ScopeId, Sym), ScopeHit>,
+    /// Whether a declared constant is written as a number (`Compiler::written_in_decimal`),
+    /// decided once: its declaration does not change, and nor do those it names.
+    pub(in crate::sema) decimal_constants: HashMap<EntityId, bool>,
     /// The imports of a scope with many that a lookup has to ask (`Compiler::import_plan`), with
     /// the `declaration_generation` and import count they were made for.
     pub(in crate::sema) import_plans: HashMap<ScopeId, (u64, usize, Arc<[u32]>)>,
@@ -97,6 +101,9 @@ pub struct NameCaches {
     /// Modules without any exported `using` member (here or re-exported), and the
     /// `declaration_generation` that holds for.
     pub(in crate::sema) using_member_free: HashMap<ModuleId, u64>,
+    /// For a name no module declares for the target: the module that declares it for others,
+    /// and those systems.
+    pub(in crate::sema) declared_elsewhere: RefCell<HashMap<String, (String, Vec<TargetOs>)>>,
     /// The imports found for a name or an operator that nothing declares, by what was asked
     /// for. A program that misses the same one many times would read the whole standard
     /// library each time.

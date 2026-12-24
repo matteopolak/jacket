@@ -294,7 +294,9 @@ def notice_names(recipe: str) -> list[str]:
     data = tomllib.loads((recipe_tests.RECIPES / f"{recipe}.toml").read_text(encoding="utf-8"))
     source = data["source"]
     names = [path.replace("/", "-") for path in source.get("license", [])]
-    return names + (["THIRD-PARTY-NOTICES.txt"] if source.get("notices") else [])
+    crates = data.get("build", {}).get("prebuilt", {}).get("cargo-lock")
+    return (names + (["THIRD-PARTY-NOTICES.txt"] if source.get("notices") else [])
+            + (["THIRD-PARTY-RUST.txt"] if crates else []))
 
 
 def module_name(recipe: str) -> str:

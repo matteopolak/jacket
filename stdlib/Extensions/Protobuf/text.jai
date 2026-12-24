@@ -78,6 +78,7 @@ Text_Out :: struct {
     b: *String_Builder;
     options: Text_Options;
     depth: s64;
+    chain: Message_Chain;
 }
 
 // The state of a running from_text, for Any codecs.
@@ -105,7 +106,8 @@ to_text :: (value: $T, options := Text_Options.{}) -> string {
     return builder_to_string(*builder);
 }
 
-// Appends the text format of a message to a builder.
+// Appends the text format of a message to a builder. A message that contains itself is printed once: the field
+// that leads back to it is left out, and the first one found is logged.
 write_text :: (builder: *String_Builder, value: $T, options := Text_Options.{}) {
     o := Text_Out.{ b = builder, options = options };
     v := value;
@@ -144,6 +146,8 @@ merge_text :: (value: *$T, text: string, options := Text_Options.{}) -> Protobuf
     if !text_read_message(*i, value, 0) return i.error;
 
     #if T.proto_has_required {
+        context.protobuf_chain = .{};
+
         r := Reader.{ options = .{ max_depth = 2147483647 } };
         if !T.proto_check(value, *r) return r.error;
     }
@@ -169,6 +173,16 @@ text_end :: inline (o: *Text_Out) {
 
 // `name {`, then the fields of the message one level in, then `}`.
 text_write_block :: (o: *Text_Out, first: *bool, name: string, v: *$T) {
+    link := Message_Link.{ address = v, type = T };
+    cyclic := o.chain.cyclic;
+
+    if !follow_message(*o.chain, *link) {
+        if !cyclic log_error("Extensions/Protobuf: a message of type % contains itself; the field % is left out where it does", T, name);
+        return;
+    }
+
+    defer o.chain.top = link.above;
+
     text_start(o, first);
     append(o.b, name);
     append(o.b, " {");

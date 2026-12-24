@@ -390,9 +390,15 @@ impl Compiler {
                     };
 
                     if *flags {
-                        if value == 0 {
+                        // A flag in the sign bit of a signed type is held as a negative number.
+                        let pattern = match self.ty.types.int_info(ty) {
+                            Some((bits, _)) => crate::int_arith::wrap(value, bits, false),
+                            None => value,
+                        };
+
+                        if pattern == 0 {
                             1
-                        } else if value < 0 || value & (value - 1) != 0 {
+                        } else if pattern < 0 || pattern & (pattern - 1) != 0 {
                             return err_help(
                                 Code::EnumValue,
                                 span,
@@ -402,10 +408,25 @@ impl Compiler {
                                 "give this member an explicit value, such as `= 4`",
                             );
                         } else {
-                            value << 1
+                            pattern << 1
                         }
                     } else {
-                        value + 1
+                        let next = value + 1;
+
+                        // Counting on never wraps: the next number has to be one the type holds.
+                        if let Some((bits, signed)) = self.ty.types.int_info(ty)
+                            && signed
+                            && next >= 1i128 << (bits - 1)
+                        {
+                            return Err(self.enum_value_out_of_range(
+                                ty,
+                                next,
+                                (u32::from(bits), signed),
+                                span,
+                            ));
+                        }
+
+                        next
                     }
                 } else {
                     i128::from(*flags)
@@ -432,11 +453,22 @@ impl Compiler {
             }
         };
 
-        if let Some((bits, signed)) = self.ty.types.int_info(ty)
-            && !super::convert::int_constant_fits(value, bits, signed, true)
-        {
-            return Err(self.enum_value_out_of_range(ty, value, (u32::from(bits), signed), at));
-        }
+        // A value written as a bit pattern is the number the type reads it as.
+        let value = match self.ty.types.int_info(ty) {
+            Some((bits, signed)) => {
+                if !super::convert::int_constant_fits(value, bits, signed, true) {
+                    return Err(self.enum_value_out_of_range(
+                        ty,
+                        value,
+                        (u32::from(bits), signed),
+                        at,
+                    ));
+                }
+
+                crate::int_arith::wrap(value, bits, signed)
+            }
+            None => value,
+        };
 
         Ok(Resolved::Const {
             value: Value::Int(value),

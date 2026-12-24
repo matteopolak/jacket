@@ -31,7 +31,7 @@ The server first sends `READY chat/1`. Each command ends with exactly one `OK VE
 
 ## Client and bot
 
-The POSIX client uses a 24-row ANSI terminal: rows 1–22 scroll messages, row 23 shows help, row 24 holds input. Incoming events save and restore the input cursor. The terminal's usual line editing and echo remain active. Text becomes `SAY text`; `/JOIN room`, `/DM nick text`, `/HISTORY`, `/LEAVE` and `/QUIT` send protocol commands. `Print_Color` chooses a stable color from the nickname. Ctrl-C exits the client. Stdin is opened as an Io stream, so waiting for a line does not block the network fiber. Windows supports scripted clients but has no interactive terminal implementation here.
+The POSIX client uses a 24-row ANSI terminal: rows 1–22 scroll messages, row 23 shows help, row 24 holds input. Incoming events save and restore the input cursor. The terminal's usual line editing and echo remain active. Text becomes `SAY text`; `/JOIN room`, `/DM nick text`, `/HISTORY`, `/LEAVE` and `/QUIT` send protocol commands. `Print_Color` chooses a stable color from the nickname. Ctrl-C exits the client. Stdin is opened as an Io stream, so waiting for a line does not block the network fiber. A typed line longer than the protocol allows is not sent, and the client says so. Windows supports scripted clients but has no interactive terminal implementation here.
 
 `client --script PATH` reads protocol lines. `WAIT MS` receives events for up to 10 seconds; `EXPECT-ERROR command` asserts a server rejection. An unexpected error or transport failure exits 1; success exits 0. EOF adds `QUIT` if the script did not include it.
 

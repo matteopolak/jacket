@@ -54,6 +54,10 @@ pub struct Pin {
     pub root: String,
     /// The commit of a version that no tag names; its version ends in `-` and the commit's start.
     pub commit: String,
+    /// Instead of an archive, single files: each path with its sha256. The URL has `{file}` for the path.
+    pub files: BTreeMap<String, String>,
+    /// The hash of the archive of `[build.prebuilt]` for each target.
+    pub prebuilt: BTreeMap<String, String>,
 }
 
 /// `[sources.<name>]`: another pinned archive, a header dependency or more to build. The recipe's
@@ -69,7 +73,10 @@ pub struct Extra {
     pub url: String,
     /// The folder of the archive that holds the source.
     pub root: String,
+    /// Of the archive; of the list of `files` when it has those.
     pub sha256: String,
+    /// As a version's `files`.
+    pub files: BTreeMap<String, String>,
     /// Files copied beside what is built, as `<name>-<file>`.
     pub license: Vec<String>,
     /// As `source.notices`.
@@ -105,6 +112,8 @@ pub struct Build {
     pub forced_includes: Vec<String>,
     /// Builds the library with `CMake` instead of compiling `units`.
     pub cmake: Option<CMake>,
+    /// Takes the library its project publishes instead of compiling one.
+    pub prebuilt: Option<Prebuilt>,
 }
 
 impl Build {
@@ -118,6 +127,26 @@ impl Build {
                 .filter_map(|unit| unit.strip_prefix("@recipe/")),
         )
     }
+}
+
+/// `[build.prebuilt]`: the archives a project publishes its library in, one for each target. Paths
+/// are the archive's.
+#[derive(Clone, Debug, Default, Deserialize, Serialize)]
+#[serde(default, deny_unknown_fields, rename_all = "kebab-case")]
+pub struct Prebuilt {
+    /// An archive, with `{tag}`, `{version}` and `{target}`.
+    pub url: String,
+    /// What `{target}` is for each of jacket's targets the project publishes.
+    pub targets: BTreeMap<String, String>,
+    #[serde(rename = "static")]
+    pub static_library: String,
+    #[serde(rename = "shared")]
+    pub shared_library: String,
+    /// What links a library to the DLL, on Windows.
+    pub import_library: Option<String>,
+    /// The source's `Cargo.lock`, for a library written in Rust: the licences of its crates are
+    /// written beside it.
+    pub cargo_lock: Option<String>,
 }
 
 /// `[build.cmake]`.
@@ -170,6 +199,15 @@ pub struct MacroTypes {
 pub struct TypedefFrom {
     pub name: String,
     pub from: Vec<String>,
+}
+
+/// One `[[bindings.procedure-tables]]`: a struct with the functions that a program looks up while it runs.
+#[derive(Clone, Debug, Default, Deserialize, Serialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct ProcedureTable {
+    pub name: String,
+    /// The sections of the headers it takes, in which a `*` stands for any text and `!` leaves one out.
+    pub sections: Vec<String>,
 }
 
 /// One `[[bindings.groups]]`: declarations that a program can leave out.
@@ -258,6 +296,7 @@ pub struct Bindings {
     pub bound_paths: Vec<String>,
     pub bind_referenced_types: bool,
     pub cplusplus: bool,
+    pub microsoft_extensions: bool,
     pub com_interfaces: bool,
     pub objective_c: bool,
     pub objc_methods_only: bool,
@@ -282,5 +321,6 @@ pub struct Bindings {
     pub wrapper_specifiers: String,
     pub wrapper_convention: String,
     pub groups: Vec<Group>,
+    pub procedure_tables: Vec<ProcedureTable>,
     pub no_layout_checks: bool,
 }

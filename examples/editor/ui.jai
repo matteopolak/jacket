@@ -68,6 +68,14 @@ build :: (ed: *Editor) {
             return get(ed.quick_open_open);
         }, quick_open_overlay);
 
+        show(ed, (ed: *Editor) -> bool {
+            return get(ed.question) == .CLOSE_UNSAVED;
+        }, close_question);
+
+        show(ed, (ed: *Editor) -> bool {
+            return get(ed.question) == .SAVE_OVER;
+        }, save_over_question);
+
         dock_view(ed.dock);
 
         build_status_bar(ed);
@@ -614,6 +622,7 @@ global_keys :: (data: *void, ui: *UI_State, event: Input_Event) -> bool {
     if event.key == .ESCAPE {
         set(ed.search_open, false);
         set(ed.quick_open_open, false);
+        set(ed.question, Question.NONE);
         clear_language_popup(ed);
     }
 
@@ -657,6 +666,39 @@ submit_prompt :: (ed: *Editor) {
     if use_selected_path(ed, peek(ed.prompt_kind), path) {
         set(ed.quick_open_open, false);
         set_contents(*ed.quick_open_path, "");
+    }
+}
+
+// --- Questions ---
+
+close_question :: (ed: *Editor) {
+    for row(.{ padding_x = 10, padding_y = 6, gap = 8, align = .CENTER, background = theme().surface_raised }) {
+        label("Some files have unsaved changes.", .{ grow = 1, weight = .SEMIBOLD, strong = true });
+        button("Save all", .{ variant = .PRIMARY, on_click = handler(ed, save_all_and_close) });
+        button("Discard changes", .{ on_click = handler(ed, discard_and_close) });
+        button("Cancel", .{ variant = .SUBTLE, on_click = handler(ed, (ed: *Editor) {
+            set(ed.question, Question.NONE);
+        }) });
+    }
+}
+
+save_over_question :: (ed: *Editor) {
+    for row(.{ padding_x = 10, padding_y = 6, gap = 8, align = .CENTER, background = theme().surface_raised }) {
+        label(ed, (ed: *Editor) -> string {
+            for ed.docs if it.id == ed.asked_doc return tprint("% changed on disk since it was read.", it.name);
+
+            return "The file changed on disk.";
+        }, .{ grow = 1, weight = .SEMIBOLD, strong = true });
+
+        button("Overwrite", .{ variant = .PRIMARY, on_click = handler(ed, (ed: *Editor) {
+            answer_save_over(ed, true);
+        }) });
+        button("Reload from disk", .{ on_click = handler(ed, (ed: *Editor) {
+            answer_save_over(ed, false);
+        }) });
+        button("Cancel", .{ variant = .SUBTLE, on_click = handler(ed, (ed: *Editor) {
+            set(ed.question, Question.NONE);
+        }) });
     }
 }
 

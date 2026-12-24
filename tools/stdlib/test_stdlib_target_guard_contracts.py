@@ -6,6 +6,7 @@ from toolkit.repo import ROOT
 TARGETS = (
     "linux-x64",
     "linux-arm64",
+    "linux-x86",
     "macos-x64",
     "macos-arm64",
     "windows-x64",
@@ -47,7 +48,7 @@ class ReviewedTargetGuards(unittest.TestCase):
             if target.split("-")[0] not in supported
         }
         self.assertEqual(actual, expected)
-        self.assertEqual(len(expected), 14)
+        self.assertEqual(len(expected), 15)
         for module, supported in SUPPORTED_OS.items():
             for target in TARGETS:
                 if target.split("-")[0] in supported:

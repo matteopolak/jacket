@@ -828,6 +828,11 @@ const DOCS: &[(&str, &str, &str)] = &[
     ),
     (
         "test.setup",
+        "every-run",
+        "The outputs describe this machine, so the program runs before every run that needs them.",
+    ),
+    (
+        "test.setup",
         "check",
         "Arguments that make the program exit nonzero when the outputs are out of date.",
     ),

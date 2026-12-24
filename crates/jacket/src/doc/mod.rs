@@ -11,6 +11,7 @@ mod console_svg;
 mod example;
 mod example_check;
 mod imports;
+mod link_report;
 mod markdown;
 mod metadata;
 mod model;
@@ -35,6 +36,7 @@ use imports::{binding_folders, import_dir};
 use jacket_config::schema::Doc;
 use jacket_dep::highlight;
 use jaic::fxhash::HashMap;
+use link_report::{link_status, report_broken_links, report_unlinked};
 use model::{Kind, Module};
 use select::{Library, Selection, module_folders, select};
 use site::Site;
@@ -416,50 +418,6 @@ fn read_image(what: &str, file: &Path) -> Result<(String, Vec<u8>), String> {
         .map_err(|e| format!("cannot read the {what} {}: {e}", file.display()))?;
 
     Ok((format!("{what}.{ext}"), bytes))
-}
-
-/// Partial module builds omit external pages, so only a full site can validate its links.
-/// Prints intra-doc links that lead nowhere and doc-comment links that name nothing, and returns
-/// them all. The second kind are errors unless `lenient`.
-fn report_broken_links(site: &Site, lenient: bool) -> Vec<String> {
-    let mut broken = site.broken_links();
-
-    for link in &broken {
-        crate::status::warning(format_args!("intra-doc link to `{link}` leads nowhere"));
-    }
-
-    for module in &site.modules {
-        for link in &module.unresolved {
-            let text = format!("{link} names nothing");
-
-            if lenient {
-                crate::status::warning(text);
-            } else {
-                crate::status::error(text);
-            }
-
-            broken.push(link.clone());
-        }
-    }
-
-    broken
-}
-
-fn link_status(args: &DocArgs, broken: &[String], unlinked: &[String], filtered: bool) -> ExitCode {
-    if !unlinked.is_empty() && !filtered {
-        crate::status::error(format_args!("{} unlinked type name(s)", unlinked.len()));
-        return ExitCode::from(1);
-    }
-
-    if !broken.is_empty() && !args.allow_broken_links && !filtered {
-        crate::status::error(format_args!(
-            "{} broken intra-doc link(s); fix the doc comment or pass --allow-broken-links",
-            broken.len()
-        ));
-        return ExitCode::from(1);
-    }
-
-    ExitCode::SUCCESS
 }
 
 /// What runs the examples: the browser compiler under Node with `--runtime`, else jaic's
@@ -863,11 +821,8 @@ fn build(args: &DocArgs, out: &Path, cwd: &Path) -> Result<ExitCode, String> {
             return Ok(ExitCode::from(1));
         }
 
-        let unlinked = site.unlinked_types();
-
-        for name in &unlinked {
-            crate::status::warning(format_args!("unlinked type in {name}"));
-        }
+        let (unlinked, missing) =
+            report_unlinked(&site, &stdlib, &binding_folders(&stdlib, &imports))?;
 
         let broken = report_broken_links(&site, args.allow_broken_links || filtered);
         let unfenced = indented_code_warnings(&site.modules);
@@ -925,7 +880,7 @@ fn build(args: &DocArgs, out: &Path, cwd: &Path) -> Result<ExitCode, String> {
             procedures,
             examples: examples.len(),
         };
-        let code = link_status(args, &broken, &unlinked, filtered);
+        let code = link_status(args, &broken, &unlinked, &missing, filtered);
 
         Ok(summary::finish(
             run,

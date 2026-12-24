@@ -42,6 +42,8 @@ mod callable_provenance;
 mod cli;
 mod closed_output;
 
+#[path = "code_nodes_after_output.rs"]
+mod code_nodes_after_output;
 #[path = "code_roundtrips.rs"]
 mod code_roundtrips;
 #[path = "compile_time_services.rs"]
@@ -206,3 +208,6 @@ mod workspace_targets;
 fn every_test_file_is_built() {
     test_support::layout::assert_every_test_file_is_built(env!("CARGO_MANIFEST_DIR"));
 }
+
+#[path = "workspace_warnings.rs"]
+mod workspace_warnings;

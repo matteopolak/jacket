@@ -338,7 +338,7 @@ tcp_listen :: (address: Address, backlog := 1024, reuse_port := false) -> Tcp_Li
     fd := sys_socket(family_number(address.family), sockets_nonblocking());
     if fd < 0 return .{}, error_from_result(fd);
 
-    handle := Handle.{ fd, .SOCKET };
+    handle := handle_of(fd, .SOCKET);
 
     result := sys_prepare_listener(fd, reuse_port);
 
@@ -382,6 +382,8 @@ tcp_listen :: (address: Address, backlog := 1024, reuse_port := false) -> Tcp_Li
 accept :: (listener: Tcp_Listener) -> Tcp_Stream, Io_Error {
     stream: Tcp_Stream;
 
+    if !handle_is_open(listener.handle) return stream, .CLOSED;
+
     #if OS == .LINUX {
         if current_scheduler().engine.backend == .IO_URING {
             used, fd, error := uring_accept(listener.handle);
@@ -389,7 +391,7 @@ accept :: (listener: Tcp_Listener) -> Tcp_Stream, Io_Error {
             if used {
                 if error != .NONE return stream, error;
 
-                stream.handle = .{ fd, .SOCKET };
+                stream.handle = handle_of(fd, .SOCKET);
                 sys_set_option(fd, IPPROTO_TCP, TCP_NODELAY, 1);
 
                 return stream, .NONE;
@@ -405,7 +407,7 @@ accept :: (listener: Tcp_Listener) -> Tcp_Stream, Io_Error {
 
     if error != .NONE return stream, error;
 
-    stream.handle = .{ fd, .SOCKET };
+    stream.handle = handle_of(fd, .SOCKET);
     sys_set_option(fd, IPPROTO_TCP, TCP_NODELAY, 1);
 
     return stream, .NONE;
@@ -439,7 +441,7 @@ connect :: (address: Address) -> Tcp_Stream, Io_Error {
     fd := sys_socket(family_number(address.family), sockets_nonblocking());
     if fd < 0 return stream, error_from_result(fd);
 
-    handle := Handle.{ fd, .SOCKET };
+    handle := handle_of(fd, .SOCKET);
 
     op := begin_op(.CONNECT, handle);
     op.address = storage;
@@ -498,7 +500,7 @@ unix_listen :: (path: string, backlog := 128, replace := false) -> Tcp_Listener,
         fd := sys_socket(AF_UNIX, sockets_nonblocking());
         if fd < 0 return .{}, error_from_result(fd);
 
-        handle := Handle.{ fd, .SOCKET };
+        handle := handle_of(fd, .SOCKET);
 
         if replace c_unlink(temp_c_string(path));
 
@@ -552,7 +554,7 @@ connect_unix :: (path: string) -> Tcp_Stream, Io_Error {
         fd := sys_socket(AF_UNIX, sockets_nonblocking());
         if fd < 0 return stream, error_from_result(fd);
 
-        handle := Handle.{ fd, .SOCKET };
+        handle := handle_of(fd, .SOCKET);
 
         op := begin_op(.CONNECT, handle);
         op.address = storage;
@@ -855,10 +857,14 @@ write :: (stream: Tcp_Stream, text: string) -> s64, Io_Error {
 shutdown_write :: (stream: Tcp_Stream) -> Io_Error {
     current_fiber();
 
+    if !handle_is_open(stream.handle) return .CLOSED;
+
     return error_from_result(sys_shutdown(stream.handle.fd, SHUT_WR));
 }
 
-// Closes the socket. Fibers still waiting on it return `.CLOSED`. Works for a canceled fiber too,
+// Closes the socket. Fibers still waiting on it return `.CLOSED`, and so does any later use of a
+// copy of `stream` or of its readers and writers, also once the system has given its number to
+// another socket. Works for a canceled fiber too,
 // so `defer close(conn)` always cleans up. With `now` it closes at once without waiting, for code
 // that cannot block: a `Local_Drop`, or a fiber that must not give up its turn. Fibers still
 // waiting on the socket are not woken, so use the plain call unless the scheduler is ending.
@@ -877,21 +883,18 @@ shutdown_write :: (stream: Tcp_Stream) -> Io_Error {
 // ```
 close :: (stream: Tcp_Stream, now := false) -> Io_Error {
     if now {
-        close_without_waiting(stream.handle);
-
-        return .NONE;
+        return close_without_waiting(stream.handle);
     }
 
     return close_handle(stream.handle);
 }
 
-// Closes the listening socket. A fiber waiting in `accept` on it returns `.CLOSED`. The listener must not be used afterwards.
+// Closes the listening socket. A fiber waiting in `accept` on it returns `.CLOSED`, and so does any
+// later `accept` or `close` of a copy of the listener.
 // With `now` it closes at once without waiting and without waking such fibers; use it only where the code cannot block.
 close :: (listener: Tcp_Listener, now := false) -> Io_Error {
     if now {
-        close_without_waiting(listener.handle);
-
-        return .NONE;
+        return close_without_waiting(listener.handle);
     }
 
     return close_handle(listener.handle);
@@ -1411,6 +1414,8 @@ from_sockaddr :: (storage: *Sock_Storage) -> Address {
 }
 
 socket_address :: (handle: Handle, peer: bool) -> Address, Io_Error {
+    if !handle_is_open(handle) return .{}, .CLOSED;
+
     current_fiber();
 
     storage: Sock_Storage;
@@ -1426,6 +1431,7 @@ socket_address :: (handle: Handle, peer: bool) -> Address, Io_Error {
 // fiber was canceled.
 close_handle :: (handle: Handle) -> Io_Error {
     if handle.fd < 0 return .NONE;
+    if !retire_handle(handle) return .CLOSED;
 
     scheduler := current_scheduler();
 
@@ -1452,7 +1458,10 @@ close_handle :: (handle: Handle) -> Io_Error {
 
 // Closes `handle` at once, on the calling thread's scheduler, without parking the fiber (it may
 // run outside any fiber, in a `Local_Drop`).
-close_without_waiting :: (handle: Handle) {
+close_without_waiting :: (handle: Handle) -> Io_Error {
+    if handle.fd < 0 return .NONE;
+    if !retire_handle(handle) return .CLOSED;
+
     scheduler := context.io_scheduler;
     engine := scheduler.engine;
 
@@ -1460,6 +1469,8 @@ close_without_waiting :: (handle: Handle) {
     else if engine.backend == .IO_URING && handle.kind == .SOCKET uring_listener_abandoned(scheduler, engine, handle.fd);
 
     sys_close_handle(handle);
+
+    return .NONE;
 }
 
 // Closes a handle that never reached the engine, or whose operations all finished.

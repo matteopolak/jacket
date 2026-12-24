@@ -92,6 +92,7 @@ Json_Out :: struct {
     w: Json.Json_Writer;
     options: Json_Options;
     error: Protobuf_Error;
+    chain: Message_Chain;
 }
 
 // The state of a running from_json, for Any codecs.
@@ -104,8 +105,8 @@ Json_In :: struct {
 
 // The proto3 JSON of a generated message, allocated with context.allocator. Fails with
 // `.BAD_VALUE` for a value JSON can't express (a Timestamp out of range, a NaN in a Value),
-// `.UNKNOWN_TYPE` for an Any whose type isn't in `options.registry` and `.TOO_DEEP` for an Any
-// nested deeper than `options.max_depth`.
+// `.UNKNOWN_TYPE` for an Any whose type isn't in `options.registry` and `.TOO_DEEP` for a message
+// that contains itself or an Any nested deeper than `options.max_depth`.
 to_json :: (value: $T, options := Json_Options.{}) -> string, Protobuf_Error {
     builder: String_Builder;
     error := write_json(*builder, value, options);
@@ -216,6 +217,11 @@ json_key :: inline (o: *Json_Out, first: *bool, key: string, name: string) {
 }
 
 json_write_message :: (o: *Json_Out, v: *$T) -> bool {
+    link := Message_Link.{ address = v, type = T };
+    if o.chain.cyclic || !follow_message(*o.chain, *link) return json_write_fail(o, .TOO_DEEP, "a message contains itself");
+
+    defer o.chain.top = link.above;
+
     KIND :: #run json_well_known_of(type_info(T));
 
     #if KIND != .NONE && KIND != .EMPTY return json_write_special(o, v, KIND);

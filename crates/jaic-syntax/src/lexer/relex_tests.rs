@@ -192,3 +192,14 @@ fn a_file_of_the_standard_library_has_the_tokens_of_a_lexing_of_the_whole() {
         run(&text, seeds.clone(), steps);
     }
 }
+
+#[test]
+fn a_shebang_is_skipped_only_at_the_start_of_the_text() {
+    let (old_text, text) = ("x := 1;\n#if", "x := 1;\n#!");
+    let old = Syntax::new(FileId(0), old_text);
+    let edited = Syntax::edited(FileId(0), text, &old.basis(), old_text);
+    let whole = Syntax::new(FileId(0), text);
+
+    assert!(whole.diagnostics().next().is_some());
+    agree(&edited, &whole).unwrap();
+}

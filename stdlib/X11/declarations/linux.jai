@@ -8181,6 +8181,10 @@ glXQueryFrameTrackingMESA :: (dpy: *Display, drawable: GLXDrawable, swapCount: *
 
 GLXEvent :: __GLXEvent;
 
+Bool :: s32;
+
+Status :: s32;
+
 ConnectionNumber :: inline (dpy: *Display) -> s32 {
     return (cast(_XPrivDisplay) dpy).fd;
 }
@@ -10990,10 +10994,3 @@ XStringToContext :: inline (_string: *u8) -> XContext {
 #assert(offset_of(__GLXEvent, "glxpbufferclobber") == 0);
 #assert(offset_of(__GLXEvent, "glxbufferswapcomplete") == 0);
 #assert(offset_of(__GLXEvent, "pad") == 0);
-
-#scope_export
-// The C macro `Bool`, another name for `int`.
-Bool :: s32;
-
-// The C macro `Status`, another name for `int`.
-Status :: s32;

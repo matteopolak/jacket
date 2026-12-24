@@ -9,6 +9,12 @@ use test_support::jaic;
 use test_support::toolchain;
 
 #[cfg(not(windows))]
+#[path = "debug_info/context.rs"]
+mod context;
+#[cfg(not(windows))]
+#[path = "debug_info/locals.rs"]
+mod locals;
+#[cfg(not(windows))]
 #[path = "debug_info/results.rs"]
 mod results;
 

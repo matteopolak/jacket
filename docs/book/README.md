@@ -36,6 +36,10 @@ Most chapters are made of small programs you can edit and run on the page. The o
 21. [Build profiles and the output folder](build-profiles.md): `--release`, `[profile.*]`, `target/out` and `jacket clean`.
 22. [Build recipes](build-recipes.md): one short `build.jai` for each common job, from a macOS app bundle to running the tests before a build.
 
+## Programs with a window
+
+23. [Windows and drawing](windows.md): a window and its loop, shapes, keys and the mouse, pictures and text, with `Window_Creation`, `Input` and `Simp`.
+
 ## Other machines
 
-23. [Other targets](other-targets.md): WebAssembly, 32-bit Linux, boards with no operating system, and the toolchains cross builds use.
+24. [Other targets](other-targets.md): WebAssembly, 32-bit Linux, boards with no operating system, and the toolchains cross builds use.

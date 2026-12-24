@@ -38,3 +38,29 @@ pub(super) fn binding_folders(stdlib: &Path, flags: &[OsString]) -> Vec<PathBuf>
     shipped.sort();
     built.chain(shipped).collect()
 }
+
+/// How to get each generated module that the documented `modules` import and none of `folders` holds: its types have no page
+/// until then.
+pub(super) fn not_built(
+    stdlib: &Path,
+    modules: &[super::model::Module],
+    folders: &[PathBuf],
+) -> Result<Vec<String>, String> {
+    let files: Vec<PathBuf> = modules
+        .iter()
+        .map(|module| PathBuf::from(&module.file))
+        .collect();
+    let shipped = stdlib.parent().unwrap_or(stdlib).join("bindings");
+
+    Ok(jacket_dep::dep::not_built(&files, stdlib, folders)?
+        .iter()
+        .map(|recipe| {
+            format!(
+                "`{}` is not built: run `jacket dep fill {} --out {}`",
+                recipe.import(),
+                recipe.name(),
+                shipped.display()
+            )
+        })
+        .collect())
+}

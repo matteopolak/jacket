@@ -111,6 +111,15 @@ test_client :: (app: *App, options := Test_Options.{}) -> *Client {
     client.transport.base = test_base;
     client.transport.open = test_open;
 
+    // The test that made them releases them when it ends.
+    if !test_clients.count {
+        test := Testing.current_test();
+
+        if test Testing.cleanup(test, (data: *void) {
+            free_test_clients();
+        });
+    }
+
     array_add(*test_clients, client);
 
     return client;

@@ -231,7 +231,14 @@ class Run:
         if code == 0 and self.app.timed and self.window is not None:
             raise Finished
         if code is not None:
-            raise Failure(f"exited with {code} {when}\n" + self.output_tail())
+            raise Failure(f"exited with {code} {when}\n" + self.output_tail() + self.signal_report(code))
+
+    def signal_report(self, code):
+        """What the system says of a program that a signal ended, to add to its failure."""
+        if code >= 0:
+            return ""
+        report = self.desktop.crash_report(self.process.pid, self.work)
+        return "\n" + report if report else ""
 
     def check_healthy(self, step):
         self.check_alive(f"during {step}")
@@ -495,7 +502,8 @@ class Run:
         else:
             raise Failure("the program did not exit after its window was closed" + stuck)
         if self.process.returncode != 0:
-            raise Failure(f"exited with {self.process.returncode} after the window closed\n" + self.output_tail() + stuck)
+            code = self.process.returncode
+            raise Failure(f"exited with {code} after the window closed\n" + self.output_tail() + stuck + self.signal_report(code))
 
     def judge_output(self):
         self.out.close()

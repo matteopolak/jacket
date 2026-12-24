@@ -449,8 +449,13 @@ impl<'a> Lexer<'a> {
 
     /// Skips a byte order mark and a `#!` line at the start of the text.
     pub(super) fn begin(&mut self) {
+        // A range lexed again may begin further on, where `#!` is no shebang.
+        if self.at != 0 {
+            return;
+        }
+
         // Skip a UTF-8 byte order mark.
-        if self.at == 0 && self.src.starts_with(&[0xEF, 0xBB, 0xBF]) {
+        if self.src.starts_with(&[0xEF, 0xBB, 0xBF]) {
             self.at = 3;
         }
 
@@ -1185,6 +1190,19 @@ impl<'a> Lexer<'a> {
 
                                 v = v * 10 + (d - b'0') as u32;
                                 self.at += 1;
+                            }
+
+                            if v > u32::from(u8::MAX) {
+                                let escape = &self.text[escape_start..self.at];
+                                let error = self
+                                    .err(
+                                        Code::LexExpectedThreeDecimal,
+                                        escape_start,
+                                        &format!("`{escape}` is larger than 255, the largest byte"),
+                                    )
+                                    .with_help("`\\d` writes one byte, from `\\d000` to `\\d255`");
+
+                                self.soft_err(error)?;
                             }
 
                             out.push(v as u8);

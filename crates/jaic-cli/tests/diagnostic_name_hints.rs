@@ -319,3 +319,43 @@ fn a_name_an_imported_module_lacks_on_this_target_gets_no_second_import() {
     );
     assert!(!text.contains("add `#import"), "{text}");
 }
+
+#[test]
+fn a_name_the_target_does_not_have_is_not_offered_as_an_import() {
+    // `POSIX` declares `kqueue` for Apple systems, `epoll_create1` for Linux and Android.
+    for (name, os, has, lacks) in [
+        ("kqueue", "linux", "macos", "macOS and iOS"),
+        ("epoll_create1", "macos", "linux", "Linux and Android"),
+    ] {
+        let dir = TempDir::new(name);
+
+        std::fs::write(
+            dir.join("t.jai"),
+            format!("main :: () {{ x := {name}; }}\n"),
+        )
+        .unwrap();
+
+        let help = |os: &str| {
+            let output = test_support::jaic!()
+                .args(["-check", "t.jai", "-no_color", "-os", os])
+                .current_dir(&dir)
+                .output()
+                .unwrap();
+
+            String::from_utf8_lossy(&output.stderr).into_owned()
+        };
+        let other = help(os);
+
+        assert!(
+            other.contains(&format!(
+                "help: `{name}` is declared in the `POSIX` module for {lacks} only"
+            )),
+            "{other}"
+        );
+        assert!(!other.contains("#import"), "{other}");
+
+        let here = help(has);
+
+        assert!(here.contains("add `#import \"POSIX\";`"), "{here}");
+    }
+}

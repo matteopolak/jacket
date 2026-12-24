@@ -15,6 +15,7 @@ struct Point {
     int x, y;
     Point() : x(1), y(2) {}
     Point(int both) : x(both), y(both) {}
+    Point(const int sides[2], int rows[][2], int (&whole)[3], int measure(int)) : x(sides[0] + rows[0][1]), y(measure(whole[2])) {}
     Point(const Point &) = delete;
     ~Point() { x = 0; }
     int sum() const { return x + y; }

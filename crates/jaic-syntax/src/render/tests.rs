@@ -905,3 +905,59 @@ fn a_long_line_of_a_fix_preview_is_cut_with_the_change_in_sight() {
     assert!(shown[0].contains("NAME"), "{text}");
     assert!(shown[1].contains("OTHER;"), "{text}");
 }
+
+#[test]
+fn carets_sit_under_what_follows_wide_characters() {
+    // Two wide characters, and an `e` with a combining accent, before the marked name.
+    let text = "s := \"\u{65e5}\u{672c}e\u{301}\"; y := nope;\n";
+    let report = Report {
+        primary: Some(label(text, "nope", None)),
+        help: Vec::new(),
+        notes: Vec::new(),
+        ..unknown_name()
+    };
+
+    for style in [Style::PLAIN, ASCII_STYLE, UNICODE_STYLE] {
+        let shown = report.render_with(style);
+        let lines: Vec<&str> = shown.lines().collect();
+        let marked = lines
+            .iter()
+            .position(|line| line.contains("nope;"))
+            .expect("the source line");
+        // The mark is the first character that is not part of the gutter or its padding.
+        let under = lines[marked + 1];
+        let caret = under
+            .find(['^', '━', '─'])
+            .expect("a line of marks under the source");
+        let name = lines[marked].find("nope").expect("the name");
+
+        // Columns before the name: one a character, two a wide one, none a combining one.
+        assert_eq!(
+            width_of(&lines[marked][..name]),
+            width_of(&lines[marked + 1][..caret]),
+            "{shown}"
+        );
+    }
+}
+
+fn width_of(text: &str) -> usize {
+    super::width::text(text)
+}
+
+#[test]
+fn widths_follow_the_unicode_tables() {
+    // Pictographs shown as emoji, inside and outside the Basic Multilingual Plane.
+    for wide in "\u{1f680}\u{1f7e2}\u{1fa70}\u{2705}\u{26a1}\u{2b50}\u{274c}\u{65e5}".chars() {
+        assert_eq!(super::width::of(wide), 2, "U+{:04X}", u32::from(wide));
+    }
+
+    // A narrow symbol between wide ones, a text-style heart, and a letter.
+    for narrow in "\u{303f}\u{2764}a\u{e9}".chars() {
+        assert_eq!(super::width::of(narrow), 1, "U+{:04X}", u32::from(narrow));
+    }
+
+    // Combining marks outside the Latin ranges, and a zero-width joiner.
+    for none in "\u{301}\u{5b0}\u{64e}\u{94d}\u{200d}\u{fe0f}".chars() {
+        assert_eq!(super::width::of(none), 0, "U+{:04X}", u32::from(none));
+    }
+}

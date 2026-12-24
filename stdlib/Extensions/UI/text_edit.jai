@@ -621,9 +621,9 @@ offset_by :: (edit: *Text_Edit, from: int, unit: Edit_Unit, direction: int) -> i
         text := text_range(buffer, start, end);
         local := from - start;
 
-        if unit == .WORD return start + previous_word(text, local);
+        if unit == .WORD return start + min(previous_word(text, local), local - 1);
 
-        return start + previous_grapheme(text, local);
+        return start + cluster_before(text, local);
     }
 
     if from >= end {
@@ -634,9 +634,9 @@ offset_by :: (edit: *Text_Edit, from: int, unit: Edit_Unit, direction: int) -> i
     text := text_range(buffer, start, end);
     local := from - start;
 
-    if unit == .WORD return start + next_word(text, local);
+    if unit == .WORD return start + max(next_word(text, local), local + 1);
 
-    return start + next_grapheme(text, local);
+    return start + cluster_after(text, local);
 }
 
 // Move the caret one `unit` left or right.
@@ -872,6 +872,7 @@ undo_edit :: (edit: *Text_Edit) -> bool {
     defer touch(edit);
     ok, cursor := undo(changing(edit));
     if ok {
+        edit.goal_x = -1;
         edit.cursor = min(cursor, text_buffer(edit).length);
         edit.anchor = edit.cursor;
     }
@@ -895,6 +896,7 @@ redo_edit :: (edit: *Text_Edit) -> bool {
     defer touch(edit);
     ok, cursor := redo(changing(edit));
     if ok {
+        edit.goal_x = -1;
         edit.cursor = min(cursor, text_buffer(edit).length);
         edit.anchor = edit.cursor;
     }
@@ -945,7 +947,20 @@ insert_newline :: (edit: *Text_Edit) {
 // ```
 insert_tab :: (edit: *Text_Edit, width: int) {
     defer touch(edit);
-    _, column := caret_position(edit);
+    // The spaces replace a selection, so the stop is counted from its start, in characters.
+    from := min(edit.cursor, edit.anchor);
+    buffer := text_buffer(edit);
+    line := line_of_offset(buffer, from);
+    text := line_text(buffer, line);
+    offset := from - line_start(buffer, line);
+    column := 0;
+    at := 0;
+
+    while at < offset {
+        at = cluster_after(text, at);
+        column += 1;
+    }
+
     count := width - column % max(width, 1);
     spaces := "        ";
 
@@ -1107,10 +1122,8 @@ handle_key :: (ui: *UI_State, edit: *Text_Edit, event: Input_Event, style: Text_
                     case cast(Key_Code) #char "C"; copy_selection(ui, edit);
                     case cast(Key_Code) #char "X"; if !options.read_only cut_selection(ui, edit);
                     case cast(Key_Code) #char "V"; if !options.read_only paste_clipboard(ui, edit, single);
-                    case cast(Key_Code) #char "Z";
-                        if mods.shift redo_edit(edit);
-                        else undo_edit(edit);
-                    case cast(Key_Code) #char "Y"; if !mac redo_edit(edit);
+                    case cast(Key_Code) #char "Z"; if !options.read_only step_history(edit, again = mods.shift);
+                    case cast(Key_Code) #char "Y"; if !mac && !options.read_only redo_edit(edit);
                     case; result.handled = false;
                 }
             }
@@ -1462,6 +1475,36 @@ text_range_rect :: (ui: *UI_State, node: *Node, start: int, end: int) -> UI_Rect
 }
 
 #scope_module
+
+// The end of the grapheme cluster at `at`. A byte that is no UTF-8 is a cluster of its own.
+cluster_after :: (text: string, at: int) -> int {
+    end := next_grapheme(text, at);
+
+    return max(end, min(at + 1, text.count));
+}
+
+// The start of the grapheme cluster before `at`.
+cluster_before :: (text: string, at: int) -> int {
+    start, error := previous_grapheme(text, at);
+
+    if error.kind == .NONE return start;
+
+    // Backing up past bytes that are no UTF-8 cannot tell where clusters start: walk there from the front.
+    next := 0;
+
+    while next < at {
+        start = next;
+        next = cluster_after(text, next);
+    }
+
+    return start;
+}
+
+// Undo, or redo `again`.
+step_history :: (edit: *Text_Edit, again: bool) {
+    if again redo_edit(edit);
+    else undo_edit(edit);
+}
 
 // Point `view` at the text `root` owns.
 move_view :: (view: *Text_Edit, root: *Text_Edit) {

@@ -1,4 +1,4 @@
-// Running tests. The program `jacket test` builds starts in `run_tests` with the table of every
+// Running tests. The program `jacket test` builds starts in `run_registered_tests` with the table of every
 // `@test` the Discovery plugin found.
 //
 // Command line of a test program:
@@ -22,8 +22,22 @@
 // `\x1f`, then `\x03`. A `start` record is also written to standard output, so jacket can tell
 // whose output follows.
 
-// One entry of the table `run_tests` takes: a test's name, procedure, source location and flags.
+// One test of a program's own list, for [run_tests]: a name to print and a procedure to run.
+//
+// ```jai
+// adds_up :: () {
+//     expect_equal(1 + 1, 2);
+// }
+//
+// run_tests(.[.{ "adds up", adds_up }]);
+// ```
 Test_Case :: struct {
+    name: string;
+    run: ();
+}
+
+// One entry of the table `jacket test` builds: a test's name, procedure, source location and flags.
+Registered_Test :: struct {
     name: string;
     body: (t: *Test);
     location: Source_Code_Location;
@@ -36,19 +50,47 @@ Test_Flags :: enum_flags u32 {
     CASES; // a `@cases` test: its body is `run_cases`
 }
 
-// Runs `cases` without benchmarks.
+// Runs a program's own tests one after another, prints a line for each and a summary, and exits
+// with status 1 when a check failed. A test fails as under `jacket test`, by a failed `expect` or
+// any other check of this module; the command line is the program's, and leaks are not checked.
+//
+// ```jai
+// adds_up :: () {
+//     expect_equal(1 + 1, 2);
+// }
+//
+// main :: () {
+//     run_tests(.[.{ "adds up", adds_up }]);
+// }
+// ```
 //
 // - cases: the tests to run.
 run_tests :: (cases: [] Test_Case) {
-    run_tests(cases, Bench_Case.[]);
+    runner_allocator = context.allocator;
+    passed, failed, skipped := 0, 0, 0;
+
+    for cases {
+        mark_coverage(it.name);
+
+        entry := Registered_Test.{ name = it.name, flags = .ALLOW_LEAKS };
+        test := run_case(*entry, "", it.run);
+
+        if test.failed failed += 1;
+        else if test.skipped skipped += 1;
+        else passed += 1;
+    }
+
+    summarize(passed, failed, skipped);
 }
 
-// Runs the tests and benchmarks selected by the command line.
+// The entry point of the program `jacket test` builds: runs the tests and benchmarks its command
+// line selects.
 //
-// - cases: the tests to run.
-// - benches: the benchmarks to run.
-run_tests :: (cases: [] Test_Case, benches: [] Bench_Case) {
+// - cases: the collected tests.
+// - benches: the collected benchmarks.
+run_registered_tests :: (cases: [] Registered_Test, benches: [] Bench_Case) {
     runner_allocator = context.allocator;
+
     arguments := command_line();
 
     if arguments.count == 2 && arguments[1] == "--args-from-stdin" arguments = arguments_from_stdin(arguments[0]);
@@ -174,7 +216,7 @@ run_tests :: (cases: [] Test_Case, benches: [] Bench_Case) {
         if seen continue;
 
         array_add(*started, top);
-        found: *Test_Case;
+        found: *Registered_Test;
 
         for *cases if it.name == top found = it;
 
@@ -210,7 +252,7 @@ run_tests :: (cases: [] Test_Case, benches: [] Bench_Case) {
 run_example :: (body: (t: *Test)) {
     runner_allocator = context.allocator;
     quiet = true;
-    example := Test_Case.{ name = "example", body = body, flags = .ALLOW_LEAKS };
+    example := Registered_Test.{ name = "example", body = body, flags = .ALLOW_LEAKS };
     test := run_case(*example, "");
 
     if test.failed leave(1);
@@ -233,15 +275,26 @@ requested: [] string;
 current: *Test;
 // What the runner's own records (tests, subtests) come from: never a test's tracker.
 runner_allocator: Allocator;
-current_case: *Test_Case;
+current_case: *Registered_Test;
 previous_assertion_handler: type_of(context.assertion_failed);
 
+// What [intercept_failures] set, and the failed checks counted so far.
+failure_interceptor: Failure_Interceptor;
+failed_checks := 0;
+
 report_failure :: (loc: Source_Code_Location, message: string) {
+    if failure_interceptor {
+        failure_interceptor(loc, message);
+        return;
+    }
+
     test := current;
     if !test {
+        failed_checks += 1;
         // A check outside a test (in a cleanup that outlived it, or in a program that never
         // started one): say so rather than lose it.
         print("%:%: % (outside a test)\n", loc.fully_pathed_filename, loc.line_number, message, to_standard_error = true);
+
         return;
     }
 
@@ -250,6 +303,8 @@ report_failure :: (loc: Source_Code_Location, message: string) {
         trial_failed = true;
         return;
     }
+
+    failed_checks += 1;
 
     while test {
         test.failed = true;
@@ -492,10 +547,14 @@ assertion_failed :: (loc: Source_Code_Location, message: string) -> bool {
     return false;
 }
 
-run_case :: (test_case: *Test_Case, temp_dir: string) -> *Test {
+// `plain`, when set, is the body of a case from a program's own list.
+run_case :: (test_case: *Registered_Test, temp_dir: string, plain: () = null) -> *Test {
     test := New(Test,, runner_allocator);
     test.name = test_case.name;
     test.temp_dir = copy_string(temp_dir,, runner_allocator);
+    // A test can run a list of its own.
+    outer_test, outer_case := current, current_case;
+
     current = test;
     current_case = test_case;
     begin(test.name);
@@ -515,7 +574,8 @@ run_case :: (test_case: *Test_Case, temp_dir: string) -> *Test {
             {
                 body_context := context;
                 push_context body_context {
-                    test_case.body(test);
+                    if plain plain();
+                    else test_case.body(test);
                 }
             }
 
@@ -525,14 +585,14 @@ run_case :: (test_case: *Test_Case, temp_dir: string) -> *Test {
 
     finish_tracking(tracker, test_case.location, report_leaks = !(test_case.flags & .ALLOW_LEAKS));
     finish(test);
-    current = null;
-    current_case = null;
+    current = outer_test;
+    current_case = outer_case;
     reset_temporary_storage();
 
     return test;
 }
 
-run_everything :: (cases: [] Test_Case) {
+run_everything :: (cases: [] Registered_Test) {
     passed, failed, skipped := 0, 0, 0;
 
     for *cases {
@@ -543,6 +603,10 @@ run_everything :: (cases: [] Test_Case) {
         else passed += 1;
     }
 
+    summarize(passed, failed, skipped);
+}
+
+summarize :: (passed: int, failed: int, skipped: int) {
     print("\n% passed, % failed, % skipped\n", passed, failed, skipped);
     if failed leave(1);
 }

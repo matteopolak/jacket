@@ -254,7 +254,7 @@ Archive_Item :: struct {
     data: [] u8;
     kind: Archive_Kind;
     link: string; // the target of a symlink or hardlink (TAR only)
-    mtime: s64; // seconds since the Unix epoch
+    mtime: s64; // seconds since the Unix epoch; 0 in a ZIP means no time
     mode: u32; // TAR only: the permission bits, such as `0x1ED` for `0o755`; 0 writes `0o644`, or `0o755` for a folder
     method: Archive_Method; // ZIP only
 }

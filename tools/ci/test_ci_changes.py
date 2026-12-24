@@ -49,8 +49,8 @@ class RealWorkflow(unittest.TestCase):
             "tools/grpc/peer.py",
             "tools/grpc/requirements.txt",
             "tools/bindings/sources.json",
-            "tools/native_libs/mbedtls/jai_mbedtls_config.h",
-            "tools/native_libs/mbedtls/jai_mbedtls.c",
+            "tools/bindings/recipes/mbedtls/jai_mbedtls_config.h",
+            "tools/bindings/recipes/mbedtls/jai_mbedtls.c",
         ]:
             with self.subTest(path=path):
                 self.assertTrue(selects("grpc", path))
