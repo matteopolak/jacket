@@ -15,7 +15,7 @@ class TestToolsTests(unittest.TestCase):
         )
         with patch.object(dev.shutil, "which", return_value="nextest"), \
              patch.object(dev, "ensure_jaifmt", side_effect=lambda jobs: events.append(("formatter", jobs))), \
-             patch.object(dev, "run", side_effect=lambda cmd: events.append(("run", cmd)) or 0):
+             patch.object(dev, "run", side_effect=lambda cmd, env=None: events.append(("run", cmd)) or 0):
             self.assertEqual(dev.cmd_test(args), 0)
         nextest = next(i for i, (_, cmd) in enumerate(events) if cmd[:3] == ["cargo", "nextest", "run"])
         self.assertIn(("formatter", "4"), events[:nextest])

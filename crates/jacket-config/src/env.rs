@@ -462,6 +462,11 @@ vars! {
         default: "unset: scratch directories are removed",
         summary: "When set, test scratch directories are kept after the test.",
     }
+    TEST_BINARIES_BUILT {
+        name: "JAIC_TEST_BINARIES_BUILT", group: Testing, readers: [Tests],
+        default: "unset: a test that needs a binary of the workspace builds it",
+        summary: "Set by `tools/dev/dev.py test` when it runs the whole workspace, so that tests use the binaries that run built instead of replacing them while other tests start them.",
+    }
     TEST_REQUIRE_TOOLS {
         name: "JACKET_TEST_REQUIRE_TOOLS", group: Testing, readers: [Tests],
         default: "unset: a test whose tool is missing skips",
