@@ -245,6 +245,13 @@ impl TypeState {
                 format!("convert with `cast({to_name})` if every value fits"),
                 cast(),
             ),
+            (TypeKind::Int { .. }, TypeKind::Float { .. }) => {
+                (format!("convert with `cast({to_name})`"), cast())
+            }
+            (TypeKind::Float { .. }, TypeKind::Float { .. }) => (
+                format!("convert with `cast({to_name})`, which rounds to the nearest `{to_name}`"),
+                cast(),
+            ),
             (TypeKind::Int { .. } | TypeKind::Float { .. }, TypeKind::String) => (
                 "to turn a number into text, format it: `tprint(\"%\", value)` (from Basic)".into(),
                 None,
