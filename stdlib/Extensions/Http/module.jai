@@ -104,6 +104,7 @@ Files :: #import "Extensions/File";
     Io :: #import "Extensions/Io";
     Tls :: #import "Extensions/Tls";
     Deflate :: #import "Extensions/Deflate";
+    Testing :: #import "Extensions/Testing";
     #import "Compiler";
     #import "Atomics";
 } else {

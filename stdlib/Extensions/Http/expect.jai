@@ -3,6 +3,11 @@
 // matter and the start of the body), counts as a failure and lets the test go on; `run_tests`
 // ends the program with a summary and a non-zero exit code when anything failed.
 //
+// The expectations also work in the `@test` procedures of `Extensions/Testing`: outside
+// `run_tests` and `begin_failure_capture`, a failure is reported through that module, so
+// `jacket test` fails the test. Both modules may be imported: `expect_equal` then means this
+// one, which hands what it does not report itself to Testing's.
+//
 // ```jai,ignore
 // main :: () {
 //     run_tests(.[
@@ -70,26 +75,29 @@ expect :: (condition: bool, what := "", loc := #caller_location) -> bool {
     return false;
 }
 
-// `actual == expected`, showing both when they differ.
+// `actual == expected`, showing both when they differ. Under `run_tests` or
+// `begin_failure_capture` this module reports the failure; elsewhere, such as in a `@test`,
+// it is `Extensions/Testing`'s `expect_equal`, which also compares arrays and structs.
 //
 // ```jai,skip_on(wasm)
 // assert(expect_equal(2 + 2, 4));
 // assert(expect_equal("abc", "abc", "the name"));
+// assert(expect_equal(Client_Error_Kind.NONE, .NONE)); // `expected` takes its type from `actual`
 // ```
-expect_equal :: (actual: $T, expected: T, what := "", loc := #caller_location) -> bool {
-    test_state.checks += 1;
+expect_equal :: (actual: $T, expected: T, what: string = "", loc: Source_Code_Location = #caller_location) -> bool {
+    return check_equal(actual, expected, what, loc);
+}
 
-    if actual == expected return true;
-
-    label := ifx what.count then tprint("%: ", what) else "";
-
-    #if T == string {
-        record_failure(loc, tprint("%expected \"%\", got \"%\"", label, expected, actual));
-    } else {
-        record_failure(loc, tprint("%expected %, got %", label, expected, actual));
-    }
-
-    return false;
+// `expect_equal` for two types that compare as `Extensions/Testing` compares them: numbers of
+// any width, and arrays of different kinds.
+//
+// ```jai,skip_on(wasm)
+// small: u8 = 4;
+// large: s64 = 4;
+// assert(expect_equal(small, large));
+// ```
+expect_equal :: (actual: $T, expected: $U, what: string = "", loc := #caller_location) -> bool {
+    return check_equal(actual, expected, what, loc);
 }
 
 // The status of the response is exactly `status`.
@@ -569,6 +577,7 @@ run_tests :: (cases: [] Test_Case) {
 
     for cases {
         test_state.name = it.name;
+        test_state.running = true;
         test_state.announced = false;
         test_state.tests += 1;
 
@@ -588,6 +597,7 @@ run_tests :: (cases: [] Test_Case) {
     }
 
     test_state.name = "";
+    test_state.running = false;
 
     elapsed := to_milliseconds(current_time_monotonic()) - started;
 
@@ -673,6 +683,7 @@ Test_State :: struct {
     failures: int;
 
     name: string;
+    running: bool; // inside `run_tests`
     announced: bool;
 
     capture: *String_Builder;
@@ -718,19 +729,67 @@ shown_path :: (file: string) -> string {
     return slice(file, directory.count + 1, file.count - directory.count - 1);
 }
 
+// Both `expect_equal`. Testing's compares and reports wherever this module's report would not
+// be seen or cannot be made.
+check_equal :: (actual: $T, expected: $U, what: string, loc: Source_Code_Location) -> bool {
+    test_state.checks += 1;
+
+    ours := test_state.running || test_state.capture != null;
+
+    // `==` needs one type, and arrays and structs have none.
+    #if T == U && type_info(T).type != .ARRAY && type_info(T).type != .STRUCT {
+        if ours {
+            if actual == expected return true;
+
+            label := ifx what.count then tprint("%: ", what) else "";
+
+            #if T == string {
+                record_failure(loc, tprint("%expected \"%\", got \"%\"", label, expected, actual));
+            } else {
+                record_failure(loc, tprint("%expected %, got %", label, expected, actual));
+            }
+
+            return false;
+        }
+    }
+
+    if Testing.expect_equal(actual, expected, what, loc) return true;
+
+    // Testing printed the difference; `run_tests` and a capture still get the place.
+    if ours record_failure(loc, tprint("%the values differ", ifx what.count then tprint("%: ", what) else ""));
+    else count_failure();
+
+    return false;
+}
+
+// Counts a failed expectation, and returns the line that names the test before its first one.
+count_failure :: () -> string {
+    if test_state.capture {
+        test_state.captured += 1;
+
+        return "";
+    }
+
+    test_state.failures += 1;
+
+    if !test_state.name.count || test_state.announced return "";
+
+    test_state.announced = true;
+
+    return tprint("FAIL  %\n", test_state.name);
+}
+
 record_failure :: (loc: Source_Code_Location, text: string) {
     builder: String_Builder;
 
-    if test_state.capture == null {
-        test_state.failures += 1;
+    append(*builder, count_failure());
 
-        if test_state.name.count && !test_state.announced {
-            print(*builder, "FAIL  %\n", test_state.name);
+    // Nothing here reads the count: `Extensions/Testing` fails the running `@test`.
+    if !test_state.running && test_state.capture == null {
+        free_buffers(*builder);
+        Testing.expect(false, text, loc);
 
-            test_state.announced = true;
-        }
-    } else {
-        test_state.captured += 1;
+        return;
     }
 
     print(*builder, "  %:%\n", shown_path(loc.fully_pathed_filename), loc.line_number);
