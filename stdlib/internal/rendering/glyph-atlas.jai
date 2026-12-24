@@ -41,6 +41,22 @@ atlas_destroy_page :: (page: *Font_Page) {
     Basic.free(page);
 }
 
+// The page size that the glyph just rasterized in `face` needs, at least `width` by `height`. `fits` is false when
+// that is more than a texture can be.
+atlas_page_size :: (face: FT_Face, width: s32, height: s32) -> (page_width: s32, page_height: s32, fits: bool) {
+    source := *face.glyph.bitmap;
+    needed_width := cast(s64) source.width + 2;
+    needed_height := atlas_row_height(cast(s64) source.rows);
+
+    if needed_width > MAX_PAGE_SIZE || needed_height > MAX_PAGE_SIZE return width, height, false;
+
+    return Basic.max(width, cast(s32) needed_width), Basic.max(height, cast(s32) needed_height), true;
+}
+
+atlas_row_height :: (glyph_height: s64) -> s64 {
+    return (glyph_height * ROW_HEIGHT_PERCENT + PERCENT - 1) / PERCENT + 2;
+}
+
 atlas_rasterize :: (page: *Font_Page, face: FT_Face, glyph_index: u32, utf32: u32) -> (glyph: *Glyph_Data, error: Atlas_Error, native_error: FT_Error) {
     if !page || !page.bitmap_data || !face return null, .INVALID_PAGE, 0;
 
@@ -85,7 +101,7 @@ atlas_rasterize :: (page: *Font_Page, face: FT_Face, glyph_index: u32, utf32: u3
     }
 
     if !line {
-        row_height := (height * ROW_HEIGHT_PERCENT + PERCENT - 1) / PERCENT + 2;
+        row_height := atlas_row_height(height);
         if cast(int) page.line_cursor_y + row_height > bitmap.height return null, .PAGE_FULL, 0;
 
         line = Basic.New(Font_Line);
@@ -145,3 +161,5 @@ atlas_copy_coverage :: (source: *FT_Bitmap, destination: *u8, destination_stride
 // A new atlas row is this much taller than the glyph that opens it, so similar glyphs share it.
 ROW_HEIGHT_PERCENT :: 110;
 PERCENT :: 100;
+// The largest texture side that OpenGL drivers commonly take.
+MAX_PAGE_SIZE :: 16384;

@@ -405,6 +405,17 @@ font_glyph :: (font: *Dynamic_Font, utf32: u32, effects: Font_Effects) -> *Glyph
     page := atlas_create_page(font_page_width, font_page_height);
     glyph, error, native_error := atlas_rasterize(page, font.private1, index, utf32);
 
+    // A glyph larger than a page gets one of its own size.
+    if error == .PAGE_FULL {
+        width, height, fits := atlas_page_size(font.private1, font_page_width, font_page_height);
+
+        if fits {
+            atlas_destroy_page(page);
+            page = atlas_create_page(width, height);
+            glyph, error, native_error = atlas_rasterize(page, font.private1, index, utf32);
+        }
+    }
+
     if error != .NONE || native_error != 0 {
         atlas_destroy_page(page);
         report_font_error("glyph does not fit configured atlas page or native rasterization failed", native_error);
