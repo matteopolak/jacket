@@ -198,6 +198,7 @@ mod debug;
 mod debug_inspect;
 mod debug_threads;
 mod executable_path;
+pub mod expression;
 mod fibers;
 mod foreign;
 mod frames;
