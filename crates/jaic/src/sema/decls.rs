@@ -437,7 +437,7 @@ impl Compiler {
             Some(t) => t,
             None if untyped => {
                 let written = match origin {
-                    Origin::Unsigned(w) => Some(self.ty.written.get(w)),
+                    Origin::Unsigned(w) => Some(w),
                     _ => None,
                 };
                 let entity = self.entity_mut(id);

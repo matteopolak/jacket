@@ -421,7 +421,7 @@ impl Compiler {
         };
 
         if let Some((value, ty)) = provided {
-            self.entity_mut(id).written = written;
+            self.entity_mut(id).written = written.map(|n| self.ty.written.add(n));
 
             if let Some(from) = self.literal_checked_later(param, &value, eval_scope) {
                 let later = matches!(from, TypeFrom::Written(_));
@@ -500,7 +500,7 @@ impl Compiler {
         // any other value already has the type it shows (`#code main` is `Code`).
         let untyped =
             own_type || ty == TypeId::VOID && matches!(value, Value::Int(_) | Value::Float(_, _));
-        let written = self.entity(id).written.map(|n| self.ty.written.add(n));
+        let written = self.entity(id).written;
         let mut f = self.thunk_ctx(ir::FuncOrigin::ConstInit, self.scope_file(eval_scope));
         let op = self.convert(
             &mut f,

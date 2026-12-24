@@ -80,7 +80,7 @@ impl Compiler {
         Ok(if entity.own_type {
             Origin::Run
         } else if let Some(n) = entity.written {
-            Origin::Unsigned(self.ty.written.add(n))
+            Origin::Unsigned(n)
         } else if entity.complement {
             Origin::NamedComplement
         } else if entity.untyped_const

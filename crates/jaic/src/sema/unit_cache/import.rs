@@ -330,7 +330,7 @@ impl Compiler {
         self.entity_mut(id).untyped_const = record.untyped_const;
         self.entity_mut(id).own_type = record.own_type;
         self.entity_mut(id).complement = record.complement;
-        self.entity_mut(id).written = record.written;
+        self.entity_mut(id).written = record.written.map(|n| self.ty.written.add(n));
         self.entity_mut(id).state = EntityState::Done(Resolved::Const {
             value,
             ty,

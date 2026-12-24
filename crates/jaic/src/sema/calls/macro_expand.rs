@@ -398,7 +398,7 @@ impl Compiler {
             let e = self.add_const(mscope, name, param.span, value.clone(), param.ty);
 
             let written = match origin {
-                crate::sema::lower::Origin::Unsigned(w) => Some(self.ty.written.get(*w)),
+                crate::sema::lower::Origin::Unsigned(w) => Some(*w),
                 _ => None,
             };
             let entity = self.entity_mut(e);

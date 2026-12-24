@@ -547,7 +547,7 @@ impl Compiler {
                 untyped_const,
                 own_type: self.entity(id).own_type,
                 complement: self.entity(id).complement,
-                written: self.entity(id).written,
+                written: self.entity(id).written.map(|n| self.ty.written.get(n)),
                 outcome,
             });
         }
