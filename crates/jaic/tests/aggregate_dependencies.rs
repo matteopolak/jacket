@@ -57,3 +57,21 @@ fn a_member_default_may_name_a_procedure_that_uses_the_struct() {
     )
     .unwrap();
 }
+
+#[test]
+fn a_member_default_may_be_the_type_it_is_declared_in() {
+    // Writing the default builds the type's info, which names its initializer.
+    for main in [
+        "d: D;",
+        "p := initializer_of(D); d: D = ---; p(*d);",
+        "info := type_info(D);",
+    ] {
+        let source = format!(
+            "Base :: struct {{ kind: Type; }}\n\
+             D :: struct {{ using base: Base; base.kind = D; n := 3; }}\n\
+             main :: () {{ {main} }}"
+        );
+
+        check(&source).unwrap_or_else(|error| panic!("{source}\n{error}"));
+    }
+}

@@ -45,6 +45,13 @@ impl Compiler {
 
         self.ide_leave(frame);
         self.defaults_building.remove(&ty);
+
+        if self.initializers_waiting.remove(&ty) && image.is_ok() {
+            let func = self.ty.initializers[&ty];
+
+            self.build_initializer(ty, func, span)?;
+        }
+
         image
     }
 
@@ -393,6 +400,21 @@ impl Compiler {
 
         self.ty.initializers.insert(ty, func);
         self.effects_type_func(func);
+
+        // A default may hold the type itself (`base.type = T;`), whose type info names this
+        // procedure. Naming it needs no body, and the body needs the default being built.
+        if self.defaults_building.contains(&ty) {
+            self.initializers_waiting.insert(ty);
+        } else if let Err(error) = self.build_initializer(ty, func, span) {
+            // A later request must report it too, not get a procedure that does nothing.
+            self.ty.initializers.remove(&ty);
+            return Err(error);
+        }
+
+        Ok((func, proc_ty))
+    }
+
+    fn build_initializer(&mut self, ty: TypeId, func: ir::FuncId, span: Span) -> Result<()> {
         let sig = ir::Sig {
             params: vec![Ty::Ptr],
             returns: vec![],
@@ -401,12 +423,13 @@ impl Compiler {
             c_fixed: 0,
             c_abi: None,
         };
+        let name = format!("__init_{}", self.ty.types.name(ty));
         let mut f = FnCtx::new(name, sig, FileId(0));
         let addr = f.b.param(0);
 
         self.init_default(&mut f, ty, addr, span)?;
         f.b.ret(Vec::new());
         self.out.program.funcs[func.0 as usize] = Some(f.b.finish());
-        Ok((func, proc_ty))
+        Ok(())
     }
 }

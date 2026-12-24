@@ -872,6 +872,8 @@ pub struct Compiler {
     pub unit_uses: unit_cache::UnitUses,
     /// Types whose default values are being evaluated, to find a default that needs itself.
     defaults_building: HashSet<TypeId>,
+    /// Those whose initializer procedure was asked for meanwhile, and gets its body after.
+    initializers_waiting: HashSet<TypeId>,
     /// How many `#insert`s the code being checked is inside.
     code_insert_depth: u32,
     /// The `Code` values whose `.type` is being checked, to find one that needs its own.
@@ -955,6 +957,7 @@ impl Compiler {
             namespace_check: std::cell::Cell::new((0, 0, 0)),
             unit_uses: unit_cache::UnitUses::default(),
             defaults_building: HashSet::default(),
+            initializers_waiting: HashSet::default(),
             code_insert_depth: 0,
             codes_being_typed: HashSet::default(),
             unit_key_target: std::sync::OnceLock::new(),
