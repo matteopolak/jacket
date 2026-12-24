@@ -24,6 +24,12 @@ LICENSES = (
         "https://raw.githubusercontent.com/llvm/llvm-project/llvmorg-{llvm}/llvm/LICENSE.TXT",
         "8d85c1057d742e597985c7d4e6320b015a9139385cff4cbae06ffc0ebe89afee",
     ),
+    # LLVM's regular expressions (LLVMSupport) are Henry Spencer's, under terms of their own.
+    (
+        "llvm/COPYRIGHT.regex",
+        "https://raw.githubusercontent.com/llvm/llvm-project/llvmorg-{llvm}/llvm/lib/Support/COPYRIGHT.regex",
+        "0424e57d4303164dc59a8509c20dae0518b853692e5c2b0e98b11816fdbc97c7",
+    ),
     (
         "zstd/LICENSE",
         "https://raw.githubusercontent.com/facebook/zstd/" + ZSTD_TAG + "/LICENSE",
@@ -36,7 +42,7 @@ def names() -> list[str]:
     """The files `write` makes.
 
     >>> names()
-    ['llvm/LICENSE.TXT', 'zstd/LICENSE']
+    ['llvm/LICENSE.TXT', 'llvm/COPYRIGHT.regex', 'zstd/LICENSE']
     """
     return [name for name, _, _ in LICENSES]
 

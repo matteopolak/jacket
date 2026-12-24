@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Write the licenses of the Rust crates linked into the shipped tools, for a release archive.
 
-Starting from the tools an archive ships (`jacket`, `jaic`, `jailint`, `jai-language-server`,
-`jaic-backend`), it follows normal dependencies in `cargo metadata`, reads the license files that
+Starting from the packages of the tools an archive ships (`jacket`, `jaic-cli` for `jaic`, `jailint`,
+`jai-language-server` and `jaic-backend`), it follows normal dependencies in `cargo metadata`, reads the license files that
 each crate carries, and writes one text with each distinct license text once, followed by the crates
 it covers. A crate that carries no license file is listed with its declared license expression.
 
@@ -28,7 +28,7 @@ from pathlib import Path
 sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from toolkit.repo import ROOT
 
-TOOLS = ("jacket", "jaic", "jailint", "jai-language-server", "jaic-backend")
+TOOLS = ("jacket", "jaic-cli", "jailint", "jai-language-server", "jaic-backend")
 LICENSE_FILE = re.compile(r"(?i)^(licen[sc]e|copying|unlicen[sc]e|notice)([-_. ].*)?$")
 
 
@@ -71,10 +71,13 @@ def shipped_crates(metadata, roots=TOOLS):
 
 
 def license_files(package):
-    """The license files in a crate's top folder, by name."""
+    """The license files of a crate, by path: those in its top folder, and those beside sources it vendors,
+    as `libmimalloc-sys` does mimalloc's."""
     folder = Path(package["manifest_path"]).parent
     return sorted(
-        f for f in folder.iterdir() if f.is_file() and LICENSE_FILE.match(f.name)
+        f
+        for f in folder.rglob("*")
+        if f.is_file() and LICENSE_FILE.match(f.name) and (f.parent == folder or f.suffix in ("", ".txt", ".TXT", ".md"))
     )
 
 
