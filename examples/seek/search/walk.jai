@@ -15,12 +15,18 @@ list_files :: (options: Options) -> files: [..] string, errors: [..] string {
         if F.is_directory(it) {
             state.root = it;
 
+            // `d` and `d/` are one folder, and must give its files one name.
+            while state.root.count > 1 && ends_with(state.root, "/") state.root.count -= 1;
+
             // Each folder comes back in path order, so only the roots need ordering among themselves.
             if F.failed(F.walk(it, .{ recursive = true, skip_hidden_directories = true }, *state, collect)) {
                 array_add(*state.errors, heap_print("%: cannot read folder", it));
             }
-        } else if F.exists(it) {
+        } else if F.is_file(it) {
             if glob_any(options.globs, it) array_add(*state.files, copy_string(it));
+        } else if F.exists(it) {
+            // Opening a pipe or a device can wait for ever.
+            array_add(*state.errors, heap_print("%: not a regular file", it));
         } else {
             array_add(*state.errors, heap_print("%: no such file or folder", it));
         }
@@ -42,7 +48,17 @@ Walk_State :: struct {
 }
 
 collect :: (entry: *F.Entry, state: *Walk_State) -> F.Walk_Step {
+    if entry.kind == .DIRECTORY return .CONTINUE;
+
     full := tprint("%/%", state.root, entry.path);
+
+    // Pipes, sockets and devices are left alone. A link counts as what it leads to, and one that
+    // leads nowhere is kept, to be reported as unreadable.
+    if entry.kind != .FILE {
+        info, failure := F.stat(full);
+
+        if !F.failed(failure) && info.kind != .FILE return .CONTINUE;
+    }
 
     if glob_any(state.globs, full) array_add(*state.files, copy_string(full));
 

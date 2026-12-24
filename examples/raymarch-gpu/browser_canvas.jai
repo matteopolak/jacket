@@ -18,8 +18,8 @@ demo_canvas_input :: () -> resize_count: int, quit: bool, pause: bool, palette_c
     palette_clicks = 0;
     event: Demo_Canvas_Event;
     while demo_host_canvas_poll(*event) != 0 {
-        // Private host.resize emits type5; it is not native Input.QUIT.
-        if event.type == 5 {
+        // The host's resize event; kind 5 is the page going away.
+        if event.type == 7 {
             resize_count += 1;
             continue;
         }

@@ -54,7 +54,7 @@ inline_link :: (out: *String_Builder, rest: string, kind: Link_Kind, options: *O
 
     if close < 0 || close + 1 >= rest.count || rest[close + 1] != #char "(" return false;
 
-    end := find_index_from_left(rest, #char ")", close + 2);
+    end := closing_parenthesis(rest, close + 2);
 
     if end < 0 return false;
 
@@ -80,6 +80,24 @@ inline_link :: (out: *String_Builder, rest: string, kind: Link_Kind, options: *O
     at.* += end + 1;
 
     return true;
+}
+
+// Where the `)` closing the address that starts at `from` is, or -1. An address may hold pairs of
+// parentheses of its own.
+closing_parenthesis :: (text: string, from: s64) -> s64 {
+    depth := 0;
+
+    for from..text.count - 1 {
+        if text[it] == #char "(" {
+            depth += 1;
+        } else if text[it] == #char ")" {
+            if depth == 0 return it;
+
+            depth -= 1;
+        }
+    }
+
+    return -1;
 }
 
 // `*em*`, `_em_` or `**strong**` starting at `text[start]`. Sets `at` past it.

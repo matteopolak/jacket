@@ -143,3 +143,39 @@ exports_round_trip :: (t: *Test) {
 
     expect(!export_picture(image, "unsupported.gif"));
 } @test
+
+export_extensions_ignore_case :: (t: *Test) {
+    image := make_fixture_picture();
+
+    defer Image.free(*image);
+
+    for string.["OUT.PNG", "Out.Jpg", "out.JPEG"] {
+        path := tprint("%/%", temp_dir(t), it);
+
+        require(export_picture(image, path), it);
+        back := decode_picture(path);
+
+        defer release_picture(*back);
+        expect(back.image.width == 64 && back.image.height == 32, it);
+    }
+} @test
+
+a_page_larger_than_the_cap_keeps_every_thumbnail :: (t: *Test) {
+    root := temp_dir(t);
+    picture := Image.make_image(160, 160, .RGBA8);
+
+    defer Image.free(*picture);
+    memset(picture.pixels.data, 200, picture.pixels.count);
+
+    for 10..33 require(export_picture(picture, tprint("%/%.png", root, it)));
+
+    // One page of full-size thumbnails is larger than 1 MiB.
+    cache: Cache;
+    cache.cap = 1024 * 1024;
+    defer free_cache(*cache);
+    require(open_folder(*cache, root));
+    load_thumbnails(*cache, 0, 24);
+    expect(cache.used <= cache.cap);
+
+    for cache.entries expect(it.thumb.pixels.count > 0, it.path);
+} @test

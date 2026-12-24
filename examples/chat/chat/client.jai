@@ -81,7 +81,8 @@ redraw_input :: (terminal: *Terminal) {
 terminal_input :: (terminal: *Terminal) {
     defer Io.done(*terminal.done);
     defer terminal.input_finished = true;
-    input := Io.make_line_reader(Io.reader_of(*terminal.input), 1024);
+    // Far more than a line may have, so that a long one is refused below and not by the reader.
+    input := Io.make_line_reader(Io.reader_of(*terminal.input));
 
     defer Io.free(*input);
 
@@ -91,7 +92,11 @@ terminal_input :: (terminal: *Terminal) {
 
         if line.count > 0 {
             command := ifx line[0] == #char "/" then slice(line, 1, line.count - 1) else tprint("SAY %", line);
-            if !send_line(terminal.link, command) break;
+            if command.count > MAX_LINE {
+                print("\x1b7\x1b[22;1H\nnot sent: a line may have at most % bytes\x1b8", MAX_LINE);
+            } else if !send_line(terminal.link, command) {
+                break;
+            }
         }
 
         redraw_input(terminal);

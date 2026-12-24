@@ -2,7 +2,8 @@
 
 A small folder image browser built on `Extensions/UI`. It shows pages of 24 thumbnails,
 loads and scales missing visible tiles on up to three `Thread_Group` workers, and retains them
-in a byte-capped LRU cache. The selected full image is separate from that cache.
+in a byte-capped LRU cache. A small cap makes the thumbnails smaller, so that a whole page
+fits. The selected full image is separate from that cache.
 
 ```sh
 jaic examples/imageview/main.jai -exe "$T/imageview"
@@ -34,7 +35,7 @@ file size, and frame count. Decoding reduces samples to RGBA8. A checkerboard sh
 GIFs animate using their frame delays (minimum 10 ms); **Pause GIF** toggles playback. Rotation
 freezes an animated GIF at its current frame.
 
-Enter an output path ending in `.png`, `.jpg`, or `.jpeg` in the second field and click
+Enter an output path ending in `.png`, `.jpg`, or `.jpeg` (any letter case) in the second field and click
 **Export as** (or press Enter). Export saves the current rotated frame; PNG retains alpha, JPEG uses quality 95
 and drops alpha. Existing output files are overwritten. The source is only changed if chosen
 as the export destination.

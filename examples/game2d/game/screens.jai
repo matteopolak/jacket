@@ -38,13 +38,10 @@ default_save_path :: () -> string {
     return join(home, "/.game2d.sav");
 }
 
-game_init :: (game: *Game, cli: Cli) -> bool {
-    game.cli = cli;
-
-    set_working_directory(#filepath);
-
+// The pack or the loose folder the command line asks for.
+open_assets :: (assets: *Assets, cli: Cli) -> bool {
     if cli.pack {
-        if !assets_open_pack(*game.assets, cli.pack) {
+        if !assets_open_pack(assets, cli.pack) {
             print("cannot open the pack %\n", cli.pack);
 
             return false;
@@ -54,12 +51,20 @@ game_init :: (game: *Game, cli: Cli) -> bool {
 
         if !directory directory = join(#filepath, "assets");
 
-        if !assets_open_directory(*game.assets, directory) {
+        if !assets_open_directory(assets, directory) {
             print("no assets in %\n", directory);
 
             return false;
         }
     }
+
+    return true;
+}
+
+game_init :: (game: *Game, cli: Cli) -> bool {
+    game.cli = cli;
+
+    if !open_assets(*game.assets, cli) return false;
 
     if !renderer_open_window(*game.renderer, cli.scale) {
         print("could not open a window (is there a display and OpenGL?)\n");
@@ -179,6 +184,8 @@ game_run :: (game: *Game) {
 
         // Simp re-reads the window's size and scale only when one of them changed.
         if get_window_resizes().count || Desktop.scale_events.count update_window(game.renderer.window);
+
+        for get_window_resizes() if it.window == game.renderer.window renderer_fit(*game.renderer, it.width, it.height);
 
         update_gamepad();
 

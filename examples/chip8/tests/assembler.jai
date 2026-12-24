@@ -39,3 +39,12 @@ comments_and_crlf :: (t: *Test) {
     expect_equal(error, "");
     expect_equal(bytes, "\x00\xFD");
 } @test
+
+tabs_separate_mnemonic_and_operand :: (t: *Test) {
+    bytes, error := assemble("start:\n\top\t00FD\n\tjp \t start ; back\nbyte\tF0\n");
+
+    defer free(bytes);
+    defer free(error);
+    expect_equal(error, "");
+    expect_equal(bytes, "\x00\xFD\x12\x00\xF0");
+} @test

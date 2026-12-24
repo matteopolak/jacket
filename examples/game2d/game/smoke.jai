@@ -441,8 +441,6 @@ smoke_online :: (smoke: *Smoke, cli: Cli) {
 run_smoke :: (cli: Cli) -> bool {
     smoke: Smoke;
 
-    set_working_directory(#filepath);
-
     directory := cli.assets;
 
     if !directory directory = join(#filepath, "assets");

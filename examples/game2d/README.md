@@ -9,6 +9,8 @@ asset pack, `--server URL` enables scores, `--no-audio` disables audio, and
 `--autoplay N` exercises the game loop with scripted controls. The smoke script builds
 an asset generator and the game, compares regenerated audio bytes and decoded PNG pixels, runs simulation/rendering,
 asset reload and optional audio/server checks, then runs autoplay and checks its save.
+Without a window or OpenGL, the drawing checks and autoplay are skipped. Relative paths given
+to flags such as `--pack` and `--save` start at the current directory.
 Use `FRAME=/absolute/frame.png` to keep the offscreen rendering.
 
 ## Desktop DPI and CI

@@ -26,6 +26,13 @@ hex_number :: (text: string) -> int, bool {
     return result, true;
 }
 
+// The index of the first space or tab, or -1.
+first_blank :: (line: string) -> s64 {
+    for line if it == #char " " || it == #char "\t" return it_index;
+
+    return -1;
+}
+
 // Returns owned bytes and an owned error string (both freed by the caller).
 assemble :: (source: string) -> string, string {
     labels: [..] Label;
@@ -59,7 +66,7 @@ assemble :: (source: string) -> string, string {
                 continue;
             }
 
-            space := find_index_from_left(line, #char " ");
+            space := first_blank(line);
             if space < 0 return "", copy_string("expected mnemonic and operand");
 
             mnemonic := slice(line, 0, space);

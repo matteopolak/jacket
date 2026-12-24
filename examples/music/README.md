@@ -24,7 +24,7 @@ The selected track shows its title, and below it a line of the artist, album, da
 
 `player/waveform.jai` opens a separate decoder on a worker and accumulates 128 peak buckets across the complete recording. The UI reads the peaks only after joining the finished worker. Selection and shutdown join before freeing its path. `interface.jai` declares every widget once in `build`, for a window, the headless smoke and screenshots. Changing state lives in signals (position, selection, volume, pause, queue and lyric revisions, status); labels, the Play/Pause and Repeat captions and the waveform read them, and the lyric and queue lists are `each` regions that rebuild only when their revision signal changes. Playback itself stays plain data; `sync` copies it into the signals after every action and pump tick. The current lyric is selected according to the playback frame cursor.
 
-A sidecar replaces the track's extension with `.lrc`. The parser accepts multiple `[mm:ss]`, `[mm:ss.f]`, `[mm:ss.ff]` or `[mm:ss.fff]` timestamps per line, CRLF, metadata and a signed `[offset:milliseconds]` applying to all timestamps. Malformed timestamps are skipped, negative adjusted times clamp to zero, equal timestamps preserve input order, and the last due lyric is highlighted.
+A sidecar replaces the track's extension with `.lrc`. The parser accepts multiple `[mm:ss]`, `[mm:ss.f]`, `[mm:ss.ff]` or `[mm:ss.fff]` timestamps per line, CRLF, metadata and a signed `[offset:milliseconds]` applying to all timestamps, where a positive offset shows the lyrics sooner. Malformed timestamps are skipped, negative adjusted times clamp to zero, equal timestamps preserve input order, and the last due lyric is highlighted.
 
 ## How to change it
 

@@ -50,6 +50,7 @@ admit :: (cache: *Cache, index: s64, image: Image.Image) -> bool {
 
 Thumb_Job :: struct {
     path: string;
+    edge: s32; // longest side of the thumbnail
     image: Image.Image;
     failed: bool;
 }
@@ -59,12 +60,21 @@ thumb_job :: (group: *Thread_Group, thread: *Thread, work: *void) -> Thread_Cont
     picture := decode_picture(job.path);
 
     job.failed = picture.image.pixels.count == 0;
-    if !job.failed job.image = thumbnail(picture.image);
+    if !job.failed job.image = thumbnail(picture.image, job.edge);
 
     release_picture(*picture);
     reset_temporary_storage();
 
     return .CONTINUE;
+}
+
+// The longest side that lets `count` RGBA8 thumbnails share `cap` bytes, at most 112 pixels.
+thumbnail_edge :: (cap: s64, count: s64) -> s32 {
+    edge: s64 = 112;
+
+    while edge > 1 && edge * edge * 4 * count > cap edge -= 1;
+
+    return cast(s32) edge;
 }
 
 // Only visible tiles are submitted; at most one small batch is live outside the cache cap.
@@ -75,6 +85,9 @@ load_thumbnails :: (cache: *Cache, first: s64, count: s64) {
     defer array_free(jobs);
     defer array_free(indices);
     end := min(cache.entries.count, first + count);
+    // A whole page must fit, or admitting its last tiles would evict its first ones.
+    edge := thumbnail_edge(cache.cap, count);
+
     for i: first..end - 1 {
         entry := *cache.entries[i];
 
@@ -82,7 +95,7 @@ load_thumbnails :: (cache: *Cache, first: s64, count: s64) {
         entry.stamp = cache.clock;
         if entry.thumb.pixels.count || entry.failed continue;
 
-        array_add(*jobs, .{ path = entry.path });
+        array_add(*jobs, .{ path = entry.path, edge = edge });
         array_add(*indices, i);
     }
 

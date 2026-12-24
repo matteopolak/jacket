@@ -134,6 +134,13 @@ try:
         terminal_until(b"> ")
         os.write(master, b"terminal-message\n")
         terminal_until(b"MSG terminal terminal terminal-message")
+        # The longest message the protocol takes is typed whole, and a longer line is refused.
+        os.write(master, b"x" * 1024 + b"\n")
+        terminal_until(b"MSG terminal terminal " + b"x" * 200)
+        os.write(master, b"y" * 2100 + b"\n")
+        terminal_until(b"not sent: a line may have at most 2048 bytes")
+        os.write(master, b"still-here\n")
+        terminal_until(b"MSG terminal terminal still-here")
         assert b"\x1b[1;22r" in terminal_text and b"\x1b7" in terminal_text, terminal_text
         os.write(master, b"/QUIT\n")
         assert terminal.wait(timeout=5) == 0

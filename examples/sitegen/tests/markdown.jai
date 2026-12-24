@@ -21,6 +21,34 @@ headings_get_a_level_and_an_id :: () {
     expect_equal(html("## Closed ##"), "<h2 id=\"closed\">Closed</h2>\n");
 } @test
 
+a_hash_that_belongs_to_a_word_stays_in_the_heading :: () {
+    expect_equal(html("# C#"), "<h1 id=\"c\">C#</h1>\n");
+    expect_equal(html("## F# ##"), "<h2 id=\"f\">F#</h2>\n");
+} @test
+
+the_title_and_the_id_are_the_heading_without_its_markup :: () {
+    source := "# Using `a < b`, **[links](x.md)** & ![a logo](l.png)";
+    rendered := render_markdown(source);
+
+    defer free(rendered.html);
+    defer free(rendered.title);
+
+    expect_equal(rendered.title, "Using a < b, links & a logo");
+    expect(contains(rendered.html, "<h1 id=\"using-a-b-links-a-logo\">"), rendered.html);
+} @test
+
+headings_in_other_scripts_keep_their_letters_in_the_id :: () {
+    expect_equal(html("# Über uns"), "<h1 id=\"Über-uns\">Über uns</h1>\n");
+    expect_equal(html("# 日本語"), "<h1 id=\"日本語\">日本語</h1>\n");
+    expect_equal(html("# One — two"), "<h1 id=\"one-two\">One — two</h1>\n");
+    expect_equal(html("# !!!"), "<h1>!!!</h1>\n");
+} @test
+
+a_link_address_may_hold_parentheses :: () {
+    expect_equal(html("[a](x_(y).html) z)"), "<p><a href=\"x_(y).html\">a</a> z)</p>\n");
+    expect_equal(html("![i](a(1(2)).png)"), "<p><img src=\"a(1(2)).png\" alt=\"i\"></p>\n");
+} @test
+
 a_hash_without_a_space_is_text :: () {
     expect_equal(html("#hashtag"), "<p>#hashtag</p>\n");
     expect_equal(html("####### seven"), "<p>####### seven</p>\n");
@@ -32,7 +60,7 @@ the_first_h1_is_the_title :: () {
     defer free(rendered.html);
     defer free(rendered.title);
 
-    expect_equal(rendered.title, "The *Title*");
+    expect_equal(rendered.title, "The Title");
 } @test
 
 a_document_without_h1_has_no_title :: () {

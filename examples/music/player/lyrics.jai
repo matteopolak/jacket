@@ -4,13 +4,17 @@ Lyric :: struct {
     sequence: s64;
 }
 
-// Multiple timestamps per line, fractional seconds, CRLF, metadata and global offset.
-// Invalid timestamps are ignored; the last offset tag applies to the entire file.
+// Multiple timestamps per line, fractional seconds, CRLF, a byte order mark, metadata and global offset.
+// Invalid timestamps are ignored; the last offset tag applies to the entire file, and a positive one shows the lyrics
+// sooner.
 parse_lyrics :: (text: string) -> [..] Lyric {
     result: [..] Lyric;
     offset: s64;
+    body := text;
 
-    for split(text, "\n",, temp) {
+    if begins_with(body, "\xEF\xBB\xBF") body = slice(body, 3, body.count - 3);
+
+    for split(body, "\n",, temp) {
         line := trim(it);
         if begins_with(line, "[offset:") && ends_with(line, "]") {
             number := slice(line, 8, line.count - 9);
@@ -38,7 +42,7 @@ parse_lyrics :: (text: string) -> [..] Lyric {
         for times array_add(*result, .{ it, copy_string(line), result.count });
     }
 
-    for *result it.milliseconds = max(cast(s64) 0, it.milliseconds + offset);
+    for *result it.milliseconds = max(cast(s64) 0, it.milliseconds - offset);
 
     quick_sort(result, lyric_order);
 
@@ -47,7 +51,9 @@ parse_lyrics :: (text: string) -> [..] Lyric {
 
 free_lyrics :: (lyrics: *[..] Lyric) {
     for lyrics.* free(it.text);
-    array_free(lyrics.*);
+
+    // The array is left empty: the next track may have no lyrics file to fill it from.
+    array_reset(lyrics);
 }
 
 lyric_at :: (lyrics: [] Lyric, milliseconds: s64) -> s64 {

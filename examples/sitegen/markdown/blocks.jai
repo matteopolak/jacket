@@ -109,14 +109,34 @@ heading_level :: (text: string) -> s64 {
 
 render_heading :: (out: *String_Builder, text: string, state: *Block_State) {
     level := heading_level(text);
-    content := trim_right(trim(slice(text, level, text.count - level)), "#");
-    content = trim(content);
+    content := without_closing_hashes(trim(slice(text, level, text.count - level)));
 
-    if level == 1 && state.title.count == 0 state.title = copy_string(content,, temp);
+    rendered: String_Builder;
 
-    print_to_builder(out, "<h% id=\"%\">", level, slugify(content));
-    render_inline(out, content, state.options);
-    print_to_builder(out, "</h%>\n", level);
+    render_inline(*rendered, content, state.options);
+
+    html := builder_to_string(*rendered,, temp);
+    words := plain_text(html);
+    id := slugify(words);
+
+    if level == 1 && state.title.count == 0 state.title = words;
+
+    if id.count > 0 print_to_builder(out, "<h% id=\"%\">", level, id);
+    else print_to_builder(out, "<h%>", level);
+
+    print_to_builder(out, "%</h%>\n", html, level);
+}
+
+// `## Title ##` is closed by a run of `#` set off by a space. One that ends a word, as in `C#`,
+// belongs to the heading.
+without_closing_hashes :: (content: string) -> string {
+    end := content.count;
+
+    while end > 0 && content[end - 1] == #char "#" end -= 1;
+
+    if end > 0 && content[end - 1] != #char " " return content;
+
+    return trim(slice(content, 0, end));
 }
 
 // Three or more of the same `-`, `*` or `_` and nothing else.

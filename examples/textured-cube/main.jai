@@ -301,7 +301,7 @@ load_texture :: (device: WGPUDevice, queue: WGPUQueue) -> WGPUTextureView {
     layout: WGPUTexelCopyBufferLayout;
     layout.bytesPerRow = cast(u32) image.width * 4;
     layout.rowsPerImage = cast(u32) image.height;
-    wgpuQueueWriteTexture(queue, *destination, image.pixels.data, cast(u64) image.pixels.count, *layout, *size);
+    wgpuQueueWriteTexture(queue, *destination, image.pixels.data, cast(Native_Size) image.pixels.count, *layout, *size);
 
     return wgpuTextureCreateView(texture, null);
 }
@@ -312,7 +312,7 @@ make_buffer :: (device: WGPUDevice, queue: WGPUQueue, data: *void, size: s64, us
     desc.usage = usage | .CopyDst;
     buffer := wgpuDeviceCreateBuffer(device, *desc);
 
-    wgpuQueueWriteBuffer(queue, buffer, 0, data, desc.size);
+    wgpuQueueWriteBuffer(queue, buffer, 0, data, cast(Native_Size) desc.size);
 
     return buffer;
 }

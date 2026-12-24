@@ -166,3 +166,47 @@ repeat_pad :: (count: int) -> [] string {
 
     return pieces;
 }
+
+a_folder_named_twice_is_searched_once :: (t: *Test) {
+    root := a_small_tree(t);
+    report := run_search(options_in("needle", root, tprint("%/", root)));
+
+    defer free_report(*report);
+
+    expect_equal(shown(report, root), "a.txt:2:5: Two needle\nb.md:1:1: needle first\nsub/c.txt:1:6: deep needle\n");
+} @test
+
+a_double_star_folder_also_matches_no_folder :: (t: *Test) {
+    root := a_small_tree(t);
+    options := options_for(root, "needle");
+    options.globs = string.[tprint("%/**/*.txt", root)];
+
+    report := run_search(options);
+
+    defer free_report(*report);
+
+    expect_equal(shown(report, root), "a.txt:2:5: Two needle\nsub/c.txt:1:6: deep needle\n");
+} @test
+
+pipes_are_not_opened :: (t: *Test) {
+    #if OS == .WINDOWS {
+        skip(t, "Windows has no named pipes in folders");
+    } else {
+        P :: #import "POSIX";
+
+        root := a_small_tree(t);
+        pipe := tprint("%/pipe", root);
+
+        require(P.mkfifo(temp_c_string(pipe), 384) == 0, "the pipe can be made");
+
+        searched := run_search(options_for(root, "needle"));
+
+        expect_equal(complaints(searched, root), "");
+        free_report(*searched);
+
+        named := run_search(options_in("needle", pipe));
+
+        expect_equal(complaints(named, root), "pipe: not a regular file");
+        free_report(*named);
+    }
+} @test

@@ -134,8 +134,11 @@ export_picture :: (image: Image.Image, path: string) -> bool {
     if image.pixels.count == 0 return false;
 
     name := temp_c_string(path);
-    if ends_with(path, ".png") return Write.stbi_write_png(name, image.width, image.height, 4, image.pixels.data, image.width * 4) != 0;
-    if ends_with(path, ".jpg") || ends_with(path, ".jpeg") return Write.stbi_write_jpg(name, image.width, image.height, 4, image.pixels.data, 95) != 0;
+    lower := to_lower_copy(path);
+
+    defer free(lower);
+    if ends_with(lower, ".png") return Write.stbi_write_png(name, image.width, image.height, 4, image.pixels.data, image.width * 4) != 0;
+    if ends_with(lower, ".jpg") || ends_with(lower, ".jpeg") return Write.stbi_write_jpg(name, image.width, image.height, 4, image.pixels.data, 95) != 0;
 
     return false;
 }

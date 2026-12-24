@@ -4,6 +4,7 @@
 #import "String";
 #import "File";
 #import "Extensions/Testing";
+F :: #import "Extensions/File";
 #import,dir "../store";
 
 #import,dir "support";
@@ -240,6 +241,34 @@ checksum_mismatch_in_the_middle_is_reported :: (t: *Test) {
     expect_equal(log_bytes(path), before);
 } @test
 
+// A damaged size field makes a record reach past the end of the log, which looks like a torn
+// write. The whole records behind it show that it is not, so nothing may be cut off.
+a_damaged_size_with_records_behind_it_is_corrupt :: (t: *Test) {
+    path := log_path(t);
+    store: Store;
+
+    store_open(*store, path);
+
+    ends := fill(*store, 4);
+
+    store_close(*store);
+
+    // The second record's value size, and then its key size, in the byte for 256.
+    for field: string.["value", "key"] {
+        at := ends[0] + (ifx field == "value" then 10 else 6);
+
+        flip_bit(path, at);
+
+        before := copy_string(log_bytes(path),, temp);
+        opened := store_open(*store, path);
+
+        expect_equal(opened.status, Open_Status.CORRUPT, field);
+        expect_equal(opened.bad_offset, ends[0], field);
+        expect_equal(log_bytes(path), before, field);
+        flip_bit(path, at);
+    }
+} @test
+
 an_unknown_record_kind_is_corrupt :: (t: *Test) {
     path := log_path(t);
     store: Store;
@@ -344,3 +373,133 @@ compacting_an_empty_store_gives_an_empty_log :: (t: *Test) {
     expect_equal(result.bytes_after, 0);
     expect_equal(log_bytes(path).count, 0);
 } @test
+
+// Ours: a log is read a part at a time, so one over 1 GiB is read too: here up to the zeros that follow its records.
+a_log_over_1_gib_is_read_and_left_alone :: (t: *Test) {
+    path := log_path(t);
+    store: Store;
+
+    store_open(*store, path);
+    store_put(*store, "k", "v");
+
+    written := store.log_size;
+
+    store_close(*store);
+
+    log, failure := F.open(path, .READ_WRITE);
+
+    require(!F.failed(failure));
+    require(!F.failed(F.truncate(*log, (1 << 30) + 1)));
+    F.close(*log);
+
+    opened := store_open(*store, path);
+
+    expect_equal(opened.status, Open_Status.CORRUPT);
+    expect_equal(opened.records, 1);
+    expect_equal(opened.bad_offset, written);
+
+    kept, reopened := F.open(path, .READ);
+
+    require(!F.failed(reopened));
+    defer F.close(*kept);
+
+    size, _ := F.size(*kept);
+
+    expect_equal(size, (1 << 30) + 1);
+} @test
+
+// Ours: records that cross the parts a log is read in come back whole, and a torn one after them is cut off.
+a_log_of_many_parts_replays_every_record :: (t: *Test) {
+    path := log_path(t);
+    value := alloc_string(MAX_VALUE_SIZE - 7);
+
+    defer free(value);
+
+    for *value it.* = cast(u8) (it_index % 251);
+
+    store: Store;
+
+    store_open(*store, path);
+
+    for 0..11 require_equal(store_put(*store, tprint("key%", it), value), Write_Status.OK);
+
+    whole := store.log_size;
+
+    store_close(*store);
+
+    log, failure := F.open(path, .READ_WRITE);
+
+    require(!F.failed(failure));
+    require(!F.failed(F.truncate(*log, whole - 1)));
+    F.close(*log);
+
+    opened := store_open(*store, path);
+
+    defer store_close(*store);
+
+    expect_equal(opened.status, Open_Status.RECOVERED);
+    expect_equal(opened.records, 11);
+
+    for 0..10 {
+        kept, found := store_get(*store, tprint("key%", it));
+
+        expect(found && kept == value);
+    }
+} @test
+
+#if OS == .LINUX {
+    // Ours: a half written record is cut off at once, so later writes are not lost behind it.
+    a_failed_append_does_not_hide_the_writes_after_it :: (t: *Test) {
+        path := log_path(t);
+        store: Store;
+
+        require_equal(store_open(*store, path).status, Open_Status.OK);
+        require_equal(store_put(*store, "before", "kept"), Write_Status.OK);
+
+        old: Rlimit;
+
+        getrlimit(RLIMIT_FSIZE, *old);
+        signal(SIGXFSZ, SIG_IGN);
+
+        small := old;
+        small.current = 2048;
+        setrlimit(RLIMIT_FSIZE, *small);
+
+        big: [5000] u8;
+
+        for *big it.* = #char "x";
+
+        expect_equal(store_put(*store, "big", cast(string) big), Write_Status.IO_ERROR);
+        setrlimit(RLIMIT_FSIZE, *old);
+
+        expect_equal(store_put(*store, "after", "also kept"), Write_Status.OK);
+        store_close(*store);
+
+        opened := store_open(*store, path);
+
+        defer store_close(*store);
+
+        expect_equal(opened.status, Open_Status.OK);
+
+        value, found := store_get(*store, "after");
+
+        expect(found && value == "also kept");
+    } @test
+
+    #scope_file
+
+    Rlimit :: struct {
+        current: u64;
+        maximum: u64;
+    }
+
+    RLIMIT_FSIZE :: 1;
+    SIGXFSZ :: 25;
+    SIG_IGN :: 1;
+
+    libc :: #system_library "libc";
+
+    getrlimit :: (resource: s32, limit: *Rlimit) -> s32 #foreign libc;
+    setrlimit :: (resource: s32, limit: *Rlimit) -> s32 #foreign libc;
+    signal :: (number: s32, handler: u64) -> u64 #foreign libc;
+}

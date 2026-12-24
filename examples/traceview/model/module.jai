@@ -87,11 +87,15 @@ statistics :: (trace: *Trace.Trace, frame: s64, search: string = "", column: Sor
     return result;
 }
 
-// Fractional width of each frame bar; heights are relative to the longest frame.
-frame_height :: (trace: *Trace.Trace, index: s64) -> float64 {
+// The height of every frame's bar, as a fraction of the longest frame.
+frame_heights :: (trace: *Trace.Trace) -> [] float64 {
     maximum: u64 = 1;
     for trace.frames maximum = max(maximum, it.duration);
-    return cast(float64) trace.frames[index].duration / cast(float64) maximum;
+
+    result := NewArray(trace.frames.count, float64);
+    for trace.frames result[it_index] = cast(float64) it.duration / cast(float64) maximum;
+
+    return result;
 }
 
 #scope_file

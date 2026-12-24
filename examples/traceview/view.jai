@@ -167,8 +167,12 @@ paint_timeline :: (ui: *UI_State, node: *Node) {
     draw_rect(ui, r, rgb(24, 28, 36));
     width := r.w / cast(float) app.trace.frames.count;
 
+    heights := Model.frame_heights(*app.trace);
+
+    defer array_free(heights);
+
     for index: 0..app.trace.frames.count - 1 {
-        height := max(2.0, cast(float) Model.frame_height(*app.trace, index) * (r.h - 18));
+        height := max(2.0, cast(float) heights[index] * (r.h - 18));
         color := ifx index == selected then rgb(76, 181, 245) else rgb(85, 110, 145);
 
         if index == baseline && index != selected color = rgb(226, 174, 70);
