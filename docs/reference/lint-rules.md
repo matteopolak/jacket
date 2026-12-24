@@ -877,7 +877,7 @@ main :: () {
 }
 ```
 
-Reports a pointer read after every path to the read freed its storage, whether by `free(p)`, `array_free(*xs)` followed by `xs.data`, a wrapper that frees or a `defer` that has already run. It is one of the [lifetime rules](../tools/jailint.md#lifetime-rules).
+Reports a pointer read after every path to the read freed its storage, whether by `free(p)`, `array_reset(*xs)` with a pointer into `xs` still held, a wrapper that frees or a `defer` that has already run. It is one of the [lifetime rules](../tools/jailint.md#lifetime-rules).
 
 ### wrapping_constant
 

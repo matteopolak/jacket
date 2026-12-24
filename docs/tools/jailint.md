@@ -744,7 +744,7 @@ Reports a name in a `// jailint: allow(...)`, `allow-file(...)` or `@jailint_all
 `jaic` reports this too, from what its own compile recorded, and `jailint` runs the same check. A name that appears anywhere else in its block is never reported, which covers code excluded by `#if` and `#asm`.
 
 ### use_after_free
-Reports a pointer read after every path to the read freed its storage, whether by `free(p)`, `array_free(*xs)` followed by `xs.data`, a wrapper that frees or a `defer` that has already run. It is one of the [lifetime rules](#lifetime-rules).
+Reports a pointer read after every path to the read freed its storage, whether by `free(p)`, `array_reset(*xs)` with a pointer into `xs` still held, a wrapper that frees or a `defer` that has already run. It is one of the [lifetime rules](#lifetime-rules).
 
 ### useless_format
 Reports a call of a procedure noted `@FormatsToString` (the library's `tprint` and `sprint`) whose format is exactly `"%"` and whose only value is already a `string`.
