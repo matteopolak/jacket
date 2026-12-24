@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Test library recipes against their upstream releases: fetch, check the hash, generate, check the record layouts,
 compile, link and run `recipes/tests/<name>.jai` (with `<name>-*.jai` there and in `recipes/<name>-*/tests/`), both
-built and interpreted. Where a library is
+built and interpreted. A program that imports another recipe's module gets that recipe's default version too. Where a library is
 the system's own and another system can read its declarations, they are generated and checked for each of its targets,
 and on a Mac against the headers of the installed SDK (sdk_check.py).
 
@@ -112,8 +112,10 @@ def names() -> list[str]:
 def affected(changed: list[str], recipes: list[str]) -> list[str]:
     """The recipes a change to the files `changed` can break.
 
-    >>> affected(["tools/bindings/recipes/lz4.toml", "README.md"], ["lz4", "raylib"])
-    ['lz4']
+    >>> affected(["tools/bindings/recipes/raylib.toml", "README.md"], ["lz4", "raylib"])
+    ['raylib']
+    >>> affected(["tools/bindings/recipes/lz4.toml"], ["lz4", "raylib"])
+    ['lz4', 'raylib']
     >>> affected(["tools/bindings/generator/engine.jai"], ["lz4", "raylib"])
     ['lz4', 'raylib']
     >>> affected(["tools/bindings/recipes/vulkan/system.h"], ["raylib", "vulkan"])
@@ -127,7 +129,9 @@ def affected(changed: list[str], recipes: list[str]) -> list[str]:
                f"tools/bindings/recipes/tests/{name}-", f"tools/bindings/recipes/{name}-", f"tools/bindings/recipes/{name}/")
         if any(path.startswith(own + IMPORTERS.get(name, ())) for path in changed):
             found.append(name)
-    return found
+    # A recipe whose test programs link another is run when that one changes.
+    known = modules()
+    return [name for name in recipes if name in found or set(imported(name, known)) & set(found)]
 
 
 def programs(recipe: str) -> list[Path]:
@@ -135,6 +139,26 @@ def programs(recipe: str) -> list[Path]:
     folder = RECIPES / "tests"
     others = [*folder.glob(f"{recipe}-*.jai"), *RECIPES.glob(f"{recipe}-*/tests/*.jai")]
     return [folder / f"{recipe}.jai", *sorted(others, key=lambda path: path.name)]
+
+
+def modules() -> dict[str, str]:
+    """Each recipe's module, and the recipe."""
+    return {tomllib.loads((RECIPES / f"{name}.toml").read_text(encoding="utf-8"))["module"]: name for name in names()}
+
+
+def imported(recipe: str, known: dict[str, str]) -> list[str]:
+    """The other recipes whose modules the test programs of `recipe` import.
+
+    >>> imported("raylib", modules())
+    ['lz4', 'stb', 'xxhash']
+    >>> imported("lz4", modules())
+    []
+    """
+    found = set()
+    for program in programs(recipe):
+        for module in re.findall(r'"Extensions/Bindings/(\w+)"', program.read_text(encoding="utf-8")):
+            found.add(known.get(module, recipe))
+    return sorted(found - {recipe})
 
 
 def newest_release(recipe: Recipe, lookup=git_lookup) -> str:
@@ -310,6 +334,9 @@ def test_version(jacket: Path, environment: dict, recipe: Recipe, version: str) 
         # `jacket dep` works in a git repository.
         run(["git", "init", "-q", project])
         run([jacket, "dep", "add", f"{recipe.name}@{exactly(version)}"], cwd=project, env=environment)
+        for other in imported(recipe.name, modules()):
+            default = tomllib.loads((RECIPES / f"{other}.toml").read_text(encoding="utf-8"))["default"]
+            run([jacket, "dep", "add", f"{other}@{exactly(default)}"], cwd=project, env=environment)
         for program in programs(recipe.name):
             test_program(jacket, project, environment, recipe, program, version)
         if HOST == "linux" and not recipe.of_system:
