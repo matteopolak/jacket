@@ -144,6 +144,25 @@
         expect(links_dest_is_empty(dest), label);
     }
 
+    links_do_not_leave_through_other_links :: (t: *Test) {
+        // Lexically `x/up/..` stays inside, but `x/up` is the folder itself, so the `..` goes above it.
+        links_refused(t, .[.{ name = "x/", kind = .DIRECTORY }, .{ name = "x/up", kind = .SYMLINK, link = ".." }, .{ name = "evil", kind = .SYMLINK, link = "x/up/.." }], "through-a-link");
+        links_refused(t, .[.{ name = "evil", kind = .SYMLINK, link = "s/.." }, .{ name = "s", kind = .SYMLINK, link = "." }], "through-a-later-link");
+        // A file system that ignores case follows `S` to the link `s`.
+        links_refused(t, .[.{ name = "s", kind = .SYMLINK, link = "." }, .{ name = "evil", kind = .SYMLINK, link = "S/.." }], "through-another-spelling");
+
+        if !links_can_be_made(t) skip(t, "this user may not create symlinks");
+
+        archive, bytes := links_tar(Archive_Item.[
+            .{ name = "d/e/a.txt", data = cast([] u8) "hi" },
+            .{ name = "ln", kind = .SYMLINK, link = "d/e/../e/a.txt" },
+        ]);
+
+        defer free(bytes.data);
+        defer free(*archive);
+        expect(extract(*archive, temp_dir(t)).kind == .NONE);
+    } @test
+
     links_are_never_parents_and_hard_links_need_files :: (t: *Test) {
         links_refused(t, .[.{ name = "ln", kind = .SYMLINK, link = "." }, .{ name = "ln/file", data = cast([] u8) "x" }], "below-a-link");
         links_refused(t, .[.{ name = "d/", kind = .DIRECTORY }, .{ name = "ln", kind = .HARDLINK, link = "d" }], "hard-link-to-a-folder");
