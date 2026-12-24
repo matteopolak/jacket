@@ -120,13 +120,17 @@ check_snapshot :: (t: *Test, text: string, name: string, loc: Source_Code_Locati
     return false;
 }
 
-// The text without carriage returns and without line breaks at the end, so a snapshot checked
-// out with another OS's line endings still matches.
+// The text with CRLF line endings made LF and without line breaks at the end, so a snapshot checked
+// out with another OS's line endings still matches. A carriage return on its own is kept: it is
+// part of what the value prints.
 normalized :: (text: string) -> string {
     builder: String_Builder;
     builder.allocator = temp;
 
-    for text if it != #char "\r" append(*builder, it);
+    for text {
+        if it == #char "\r" && it_index + 1 < text.count && text[it_index + 1] == #char "\n" continue;
+        append(*builder, it);
+    }
 
     result := builder_to_string(*builder,, temp);
     while result.count > 0 && result[result.count - 1] == #char "\n" result.count -= 1;
