@@ -78,13 +78,13 @@ impl Exporter<'_> {
                 let mut rec = self.node(RecordTag::CodeMakeVarargs, node::MAKE_VARARGS, span);
 
                 rec.refs("expressions", values).ptr("element_type", element);
-                sorted.push(self.add(rec));
+                sorted.push(self.unwritten(|export| export.add(rec)));
             } else if let Some(&value) = values.first() {
                 sorted.push(value);
             } else if let Some(default) = &param.default {
                 // Read where the header is written.
                 let outer = std::mem::replace(&mut self.scope, scope);
-                let value = self.expr(default);
+                let value = self.unwritten(|export| export.expr(default));
 
                 self.scope = outer;
                 sorted.push(value);
@@ -94,5 +94,16 @@ impl Exporter<'_> {
         }
 
         sorted
+    }
+
+    /// Export nodes the program did not write at this call: they are in neither `all` nor any
+    /// `subexpressions`, so what those lists hold does not depend on who reads
+    /// `arguments_sorted`.
+    fn unwritten(&mut self, export: impl FnOnce(&mut Self) -> i64) -> i64 {
+        let written = std::mem::take(&mut self.sub);
+        let node = export(self);
+
+        self.sub = written;
+        node
     }
 }

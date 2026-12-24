@@ -900,7 +900,8 @@ Code_Procedure_Call :: struct {
     // The arguments in the order they were written.
     arguments_unsorted: [] Code_Argument;
     // One value per parameter of the procedure, in its order: an omitted argument is the parameter's default, and
-    // the values for a variadic parameter are one [Code_Make_Varargs].
+    // the values for a variadic parameter are one [Code_Make_Varargs]. The defaults and that node are not written
+    // at the call, so neither is in a message's `all` or in a declaration's `subexpressions`.
     arguments_sorted: [] *Code_Node;
     resolved_procedure_expression: *Code_Node;
     // For a call of a name that has several overloads: the headers of every candidate. Null for
@@ -1589,7 +1590,7 @@ Code_Extract :: struct {
 }
 
 // A variable argument list made from `expressions`, each of `element_type`.
-// Sources: [@electro593/just-an-idea, server/src/modules/Ast_Visitor.jai:238], [@gufnz/jaimodules-ast_utils, module.jai:62], [@acoto87/jai-modules, meta/module.jai:146], [@stuart-mouse/jai-utils, dynamic_procedure_call.jai:368]
+// Sources: [@electro593/just-an-idea, server/src/modules/Ast_Visitor.jai:238], [@gufnz/jaimodules-ast_utils, module.jai:62], [@acoto87/jai-modules, meta/module.jai:146]
 Code_Make_Varargs :: struct {
     using #as base: Code_Node = .{ kind = .MAKE_VARARGS };
     expressions: [] *Code_Node;
