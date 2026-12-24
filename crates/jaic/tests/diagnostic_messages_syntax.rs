@@ -174,3 +174,11 @@ fn a_note_without_a_name() {
         rejected(Code::LexUnexpectedCharacter, "main :: () { x := 1; @\n}")
     );
 }
+
+#[test]
+fn inline_without_a_call() {
+    assert_snapshot!(
+        "parse-inline-without-a-call",
+        rejected(Code::ParseExpectedToken, "main :: () { inline 5; }")
+    );
+}
