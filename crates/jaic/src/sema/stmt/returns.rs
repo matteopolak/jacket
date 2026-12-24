@@ -74,10 +74,16 @@ impl Compiler {
                 self.store_value(f, *ty, *slot, v, span)?;
             }
 
-            // The results not written here are the named ones.
-            self.store_named_results(f, &frame, given, span)?;
+            // The results not written here are the named ones. With none written they are
+            // read after the deferred statements, as a procedure's `return;` reads them.
+            if given == 0 {
+                self.emit_defers(f, frame.defer_depth.position(), span)?;
+                self.store_named_results(f, &frame, 0, span)?;
+            } else {
+                self.store_named_results(f, &frame, given, span)?;
+                self.emit_defers(f, frame.defer_depth.position(), span)?;
+            }
 
-            self.emit_defers(f, frame.defer_depth.position(), span)?;
             f.b.jump(frame.exit_block);
 
             return Ok(());
