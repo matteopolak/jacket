@@ -1,6 +1,5 @@
 """The generator's helper library loads the machine's libclang when it is first used, and says what to install."""
 
-import ctypes
 import os
 import platform
 import re
@@ -32,6 +31,12 @@ threads = [threading.Thread(target=create) for _ in range(8)]
 for thread in threads: thread.start()
 for thread in threads: thread.join()
 print(options, len(made))
+"""
+# Which of the functions the module declares the helper does not have.
+MISSING = """
+import ctypes, sys
+helper = ctypes.CDLL(sys.argv[1])
+print([name for name in {declared} if not hasattr(helper, name)])
 """
 # The path of the libclang in use, loaded by asking when nothing has been called.
 NAMES = """
@@ -74,8 +79,9 @@ class Loader(unittest.TestCase):
             text = (MODULE / name).read_text(encoding="utf-8")
             declared |= set(re.findall(r"^(clang_\w+) ::.*#foreign libclang;", text, re.M))
             self.assertNotIn("clang-bindings/clang", text)
-        helper = ctypes.CDLL(str(self.helper))
-        self.assertEqual(sorted(n for n in declared if not hasattr(helper, n)), [])
+        # In a process of its own: Windows does not delete a library that is still loaded.
+        done = self.create_index(MISSING.format(declared=sorted(declared)))
+        self.assertEqual((done.returncode, done.stdout), (0, "[]\n"), done.stderr)
 
     def test_it_names_the_libclang_it_loaded(self):
         prefix = Path(self.clang).resolve().parent.parent
