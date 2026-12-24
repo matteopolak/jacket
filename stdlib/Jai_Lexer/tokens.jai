@@ -43,7 +43,7 @@ set_input_from_file :: (lexer: *J.Lexer, file_path: string) -> bool {
     return true;
 }
 
-// Returns the next token without consuming it. Same as `token_ahead(lexer, 0)`.
+// Returns the next token without consuming it.
 // Sources: [@kujukuju/kodajai, src/shaders/hotswap/ExternalShaderLoader.jai:33], [@daseinphaos/jai-outliner, main.jai:74], [@lunatoid/rematch, modules/TM_JSON.jai:469]
 peek_next_token :: (lexer: *J.Lexer) -> *J.Token {
     return token_ahead(lexer, 0);

@@ -106,10 +106,10 @@ def enum_members(puncts, words):
 
 def public_module(puncts, words):
     members = enum_members(puncts, words)
-    return f"""// A lexer for Jai source text: the tokens a metaprogram can read, one at a time, with a few tokens of lookahead.
+    return f"""// A lexer for Jai source text: the tokens a metaprogram can read, one at a time, each seen before it is taken.
 //
 // Point a [Lexer] at text with [set_input_from_string] or [set_input_from_file], look at the next token with
-// [peek_next_token] or `token_ahead`, and move on with [eat_token]. A problem in the text is printed to standard error and
+// [peek_next_token], and move on with [eat_token]. A problem in the text is printed to standard error and
 // sets `reported_error`; lexing carries on.
 //
 // ```jai
