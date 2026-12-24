@@ -12,6 +12,7 @@ use super::{
 };
 use crate::ast::ExprKind as E;
 use crate::diagnostics::Code;
+use crate::sema::calls::poly_names;
 use crate::types::TypeKind;
 
 /// Name of the constant holding the result type given to a lambda instance.
@@ -276,6 +277,20 @@ impl Compiler {
         bindings: &mut Vec<(Sym, Value, TypeId)>,
         span: Span,
     ) -> Result<()> {
+        // `(x: $T) -> T` with nothing else to bind `T`: the lambda has no types to give it,
+        // which the check for unbound variables says.
+        let unbound = |name: &Sym| !bindings.iter().any(|(bound, ..)| bound == name);
+
+        if let E::ProcType(header) = &pattern.kind
+            && header
+                .params
+                .iter()
+                .filter_map(|p| p.ty.as_ref())
+                .any(|t| poly_names(t).iter().any(unbound))
+        {
+            return Ok(());
+        }
+
         let Some((_, ty)) = self.lambda_for_pattern(pattern, arg, def_scope, bindings, span)?
         else {
             return Ok(());

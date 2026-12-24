@@ -40,7 +40,7 @@ pub(super) fn c_vararg_promote(
 }
 
 /// Polymorphic names introduced by a type pattern.
-pub(super) fn poly_names(expr: &ast::Expr) -> Vec<Sym> {
+pub(in crate::sema) fn poly_names(expr: &ast::Expr) -> Vec<Sym> {
     let mut out = Vec::new();
 
     collect_poly_names(expr, &mut out);

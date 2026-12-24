@@ -661,3 +661,16 @@ main :: () { m(#code {}); }
         "{message}"
     );
 }
+
+#[test]
+fn a_variable_only_an_untyped_lambda_names_could_not_be_inferred() {
+    let source = r"f :: (g: (x: $T) -> T, y: int) -> int { return y; }
+main :: () { f(a => a, 2); }
+";
+    let message = rendered(source, None);
+
+    assert!(
+        message.contains("could not infer polymorphic type `$T`"),
+        "{message}"
+    );
+}
