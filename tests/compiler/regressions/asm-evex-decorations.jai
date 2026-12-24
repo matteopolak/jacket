@@ -1,6 +1,7 @@
 // test: only(.X64, reason = "x86-64 `#asm`")
 // EVEX decorations in #asm: `[mem]!` broadcast, `!z`/`!u` rounding, and `&*` masking.
 #import "Basic";
+#import "Machine_X64";
 
 fail :: (what: string) {
     print("FAIL: %\n", what);
@@ -8,6 +9,11 @@ fail :: (what: string) {
 }
 
 main :: () {
+    if !check_feature(get_cpu_info().feature_leaves, .AVX512F) {
+        print("skip: the processor has no AVX-512\n");
+        return;
+    }
+
     array: [16] s32;
     ap := array.data;
     value: float = 127.53;

@@ -246,8 +246,8 @@
         crc: u32 = 0xffff_ffff;
         castagnoli: u32 = 0xffff_ffff;
 
-        for 0..text.count - 1 {
-            byte := cast(u32) text[it];
+        for text {
+            byte := cast(u32) it;
 
             #asm ARM64, CRC32 {
                 crc32b crc, crc, byte;

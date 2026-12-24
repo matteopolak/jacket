@@ -1,3 +1,5 @@
+// The program holds x86 blocks, which only an x86-64 build runs.
+#[cfg(target_arch = "x86_64")]
 #[path = "../../jaic/tests/support/register_source.rs"]
 mod registers_source;
 
@@ -406,7 +408,6 @@ mod xgetbv {
     }
 }
 
-// The program holds x86 blocks, so only an x86-64 build runs it natively.
 #[cfg(target_arch = "x86_64")]
 mod registers {
     //! Real native execution of mixed register operand forwarding.

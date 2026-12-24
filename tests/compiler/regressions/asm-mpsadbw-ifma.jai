@@ -4,6 +4,7 @@
 // _mm_mpsadbw_epu8 intrinsic); the 256-bit form and IFMA, which that machine lacks, from the
 // documented definitions.
 #import "Basic";
+#import "Machine_X64";
 
 failures := 0;
 
@@ -165,6 +166,15 @@ main :: () {
 
     same("vmpsadbw.y 63", out, .[216, 472, 516, 374, 300, 256, 256, 216, 276, 458, 404, 404, 464, 282, 404, 270]);
 
+    if check_feature(get_cpu_info().feature_leaves, .AVX512_IFMA) check_ifma();
+    else print("skip: the processor has no AVX-512 IFMA\n");
+
+    if failures != 0 exit(1);
+
+    print("ok\n");
+}
+
+check_ifma :: () {
     X: [8] u64 = .[0x0, 0x1, 0xfffffffffffff, 0xfedcba9876543, 0xfff0000000000001, 0x8000000000000, 0x1234567890abc, 0xdeadbeefcafef00d];
     Y: [8] u64 = .[0xfffffffffffff, 0x3, 0xfffffffffffff, 0x123456789abcd, 0x7, 0x8000000000001, 0xfedcba987654, 0xbadf00dd15ea5e5];
     R: [8] u64;
@@ -217,10 +227,6 @@ main :: () {
     }
 
     same64("vpmadd52huq acc 0x5", R, .[0x5, 0x5, 0x10000000000003, 0x121fa00ad77db, 0x5, 0x4000000000005, 0x121fa00acd7c, 0xbf95ec0d654a1]);
-
-    if failures != 0 exit(1);
-
-    print("ok\n");
 }
 
 // test.unsupported_modes: ["wasm-interp", "wasm-native"]
