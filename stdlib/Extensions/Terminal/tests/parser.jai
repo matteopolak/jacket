@@ -301,3 +301,22 @@ a_scroll_region_past_the_screen_ends_at_its_last_row :: () {
     expect_equal(g.top, 1);
     expect_equal(g.bottom, 3);
 } @test
+
+relative_cursor_moves_stop_at_the_scroll_region :: () {
+    g := make_grid(4, 6);
+
+    defer free_grid(*g);
+    feed(*g, "\x1b[3;4r\x1b[4;1H\x1b[9A");
+    expect_equal(g.y, 2);
+    feed(*g, "\x1b[9B");
+    expect_equal(g.y, 3);
+    feed(*g, "\x1b[3;1H\x1b[9F");
+    expect_equal(g.y, 2);
+    feed(*g, "\x1b[9E");
+    expect_equal(g.y, 3);
+    // Outside the region the screen's edges are the limit.
+    feed(*g, "\x1b[1;1H\x1b[9A");
+    expect_equal(g.y, 0);
+    feed(*g, "\x1b[6;1H\x1b[9B");
+    expect_equal(g.y, 5);
+} @test
