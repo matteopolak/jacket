@@ -370,6 +370,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - "Convert ifx to if/else" is not offered when the new variable would hide one it reads.
 - Renaming a `$T` polymorph variable also renames it inside `#modify`.
 - Rename is refused when an unchecked `#if` branch also writes the name.
+- VS Code: *Download Toolchain* for the installed version keeps it instead of failing on Windows.
 - "Extract into procedure" is not offered after `using`, where it lost names.
 - A file closed without saving can be opened again; its edits reach the program.
 

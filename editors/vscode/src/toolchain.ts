@@ -326,13 +326,20 @@ export interface InstallOptions {
 
 /**
  * Downloads, verifies and unpacks the toolchain into `<storage>/toolchain/<version>`, then
- * removes older versions. Returns the folder holding the executables.
+ * removes older versions. Returns the folder holding the executables. A version already
+ * installed from the same archive, with every tool there, is kept as it is: its files may be
+ * in use (Windows does not delete a running jailsp).
  */
 export async function install(options: InstallOptions): Promise<string> {
   const { version, asset, store, fetcher, log, signal } = options;
   const expected = await expectedChecksum(fetcher, version, asset, options.pinned, log, signal);
   if (!expected) {
     throw new ToolchainError(`the release's ${MANIFEST_FILE} does not list ${asset}`, "integrity");
+  }
+  if (store.isInstalled(version, asset, expected) && TOOLS.every((tool) => existsSync(store.toolPath(version, asset, tool)))) {
+    log(`Jacket ${version} is already installed`);
+    await removeOld(store, version, log);
+    return store.binDir(version, asset);
   }
   const url = downloadUrl(version, asset);
   log(`downloading ${url}`);
@@ -357,13 +364,39 @@ export async function install(options: InstallOptions): Promise<string> {
     }
     const marker = { version, asset, sha256: actual, installed: new Date().toISOString() };
     await fs.writeFile(path.join(unpacked, INSTALLED_MARKER), JSON.stringify(marker, null, 2));
-    const target = store.versionDir(version);
-    await fs.rm(target, { recursive: true, force: true });
-    await fs.rename(unpacked, target);
+    await replace(unpacked, store.versionDir(version), path.join(staging, "replaced"));
   } finally {
     await fs.rm(staging, { recursive: true, force: true });
   }
-  const removed = await store.removeAllBut(version, (entry, error) => log(`could not remove the old toolchain folder ${entry}: ${String(error)}`));
-  if (removed.length) log(`removed older toolchain folders: ${removed.join(", ")}`);
+  await removeOld(store, version, log);
   return store.binDir(version, asset);
+}
+
+async function removeOld(store: ToolchainStore, keep: string, log: (line: string) => void): Promise<void> {
+  const removed = await store.removeAllBut(keep, (entry, error) => log(`could not remove the old toolchain folder ${entry}: ${String(error)}`));
+  if (removed.length) log(`removed older toolchain folders: ${removed.join(", ")}`);
+}
+
+/**
+ * Moves the folder `unpacked` to `target`. A folder already there is moved to `aside` in one
+ * step first, so one that is in use stays whole.
+ */
+async function replace(unpacked: string, target: string, aside: string): Promise<void> {
+  if (existsSync(target)) {
+    try {
+      await fs.rename(target, aside);
+    } catch (error) {
+      throw new ToolchainError(
+        `could not replace ${target} (${(error as Error).message}); close the other VS Code windows that use this toolchain and try again`,
+        "extract",
+      );
+    }
+  }
+  try {
+    await fs.rename(unpacked, target);
+  } catch (error) {
+    // `aside` is in the staging folder, which is deleted: put the old toolchain back first.
+    if (existsSync(aside)) await fs.rename(aside, target);
+    throw new ToolchainError(`could not install into ${target} (${(error as Error).message}); try again`, "extract");
+  }
 }

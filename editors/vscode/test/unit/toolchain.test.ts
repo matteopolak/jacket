@@ -188,6 +188,44 @@ describe("install", () => {
     assert.deepEqual(await store.installedVersions(), ["0.4.0"]);
   });
 
+  it("keeps an intact install of the same archive, and replaces one that lost a tool", async () => {
+    const store = new ToolchainStore(mkdtempSync(path.join(tmpdir(), "jai-toolchain-")), "linux");
+    const { fetcher, requests } = fakeRelease({ [asset]: archive });
+    const options = { version: "0.4.0", asset, store, fetcher, pinned, log: () => {}, unpack: fakeUnpack(asset) };
+    const dir = await install(options);
+    const running = path.join(dir, "jailsp");
+    const before = statSync(running).ino;
+    assert.equal(await install(options), dir);
+    assert.equal(statSync(running).ino, before, "the files are not written again");
+    assert.equal(requests.length, 1, "nothing is downloaded again");
+
+    await fs.rm(path.join(dir, "jailint"));
+    assert.equal(await install(options), dir);
+    assert.ok(existsSync(path.join(dir, "jailint")));
+    assert.deepEqual(await fs.readdir(store.root), ["0.4.0"]);
+  });
+
+  it("puts the old install back when the new one cannot be moved into place", async (t) => {
+    const store = new ToolchainStore(mkdtempSync(path.join(tmpdir(), "jai-toolchain-")), "linux");
+    const { fetcher } = fakeRelease({ [asset]: archive });
+    const options = { version: "0.4.0", asset, store, fetcher, pinned, log: () => {}, unpack: fakeUnpack(asset) };
+    const dir = await install(options);
+    await fs.rm(path.join(dir, "jailint"));
+    const rename = fs.rename;
+    let failed = false;
+    t.mock.method(fs, "rename", async (from: string, to: string) => {
+      // The new folder, once: a scanner still has it open.
+      if (!failed && to === store.versionDir("0.4.0")) {
+        failed = true;
+        throw new Error("EPERM");
+      }
+      return rename(from, to);
+    });
+    await assert.rejects(install(options), (e: ToolchainError) => e.kind === "extract" && /EPERM/.test(e.message));
+    assert.ok(existsSync(path.join(dir, "jailsp")), "the old toolchain is still there");
+    assert.deepEqual(await fs.readdir(store.root), ["0.4.0"]);
+  });
+
   it("rejects an archive that does not match the pinned checksum, leaving nothing behind", async () => {
     const storage = mkdtempSync(path.join(tmpdir(), "jai-toolchain-"));
     const store = new ToolchainStore(storage, "linux");
