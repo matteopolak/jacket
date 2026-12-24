@@ -795,3 +795,15 @@ fn a_run_without_a_value_cannot_initialize_a_global() {
 
     assert!(error.contains("expression-no-value"), "{error}");
 }
+
+#[test]
+fn location_of_a_code_parameter_is_where_the_code_was_written() {
+    let (compiler, result) = test_support::compiler::compile_with_stdlib(
+        "line_of :: (c: Code) -> s64 #expand { return #location(c).line_number; }\n\
+         main :: () {\n    x := 1;\n\n    #assert line_of(x + 1) == 5;\n}",
+    );
+
+    if let Err(error) = result {
+        panic!("{}", error.render(&compiler.src.sources));
+    }
+}

@@ -74,6 +74,25 @@ fn implicit_then_expr(cond: &ast::Expr) -> Option<&ast::Expr> {
 pub(in crate::sema) const EXPR_POLL_INTERVAL: u8 = 63;
 
 impl Compiler {
+    /// The place `#location(target)` names: where the code of a `Code` value named by
+    /// `target` was written, else where `target` itself is.
+    fn location_span(&mut self, scope: ScopeId, target: &ast::Expr) -> crate::source::Span {
+        if matches!(target.kind, E::Ident(_))
+            && let Ok(Operand::Const {
+                value: Value::Code(code),
+                ..
+            }) = self.check_expr_no_emit(scope, target)
+        {
+            return match &*self.pr.codes[code.0 as usize] {
+                ast::CodeBody::Expr(e) | ast::CodeBody::Null(e) => e.span,
+                ast::CodeBody::Stmt(s) => s.span,
+                ast::CodeBody::Block(b) => b.span,
+            };
+        }
+
+        target.span
+    }
+
     /// What an expression that checked to `op` has for typed code: its type, or for a name that
     /// stands for one procedure, not a polymorphic one, the procedure, whose type is made when
     /// typed code reads it, as the callee of a call has it.
@@ -979,7 +998,7 @@ impl Compiler {
             E::Insert(insert) => self.check_insert_expr(f, scope, insert, expected),
             E::Location(target) => {
                 let loc_span = match target {
-                    Some(e) => e.span,
+                    Some(e) => self.location_span(scope, e),
                     None => span,
                 };
                 self.location_operand(f, loc_span)
