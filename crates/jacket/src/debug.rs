@@ -74,7 +74,9 @@ impl Command<'_, '_> {
         let typed: Vec<OsString> = std::iter::once(OsString::from("jacket"))
             .chain(std::env::args_os().skip(1))
             .collect();
-        let program = run_bin::choose(reported?, bin, &typed, self.ctx.cwd)?;
+        let program = run_bin::choose(reported?, bin, &typed, |exe| {
+            crate::shown::path(exe, self.ctx.cwd)
+        })?;
         let table = Table::read(&program, &types)?;
         // `run` refused an argument that is not UTF-8.
         let args: Vec<&str> = self

@@ -95,6 +95,7 @@ mod tests {
             name: name.into(),
             ty: 0,
             addr: Val(0),
+            indirect: false,
             arg,
             scope,
             line,

@@ -629,6 +629,7 @@ mod tests {
             name: name.into(),
             ty: 1,
             offset,
+            using: false,
         };
 
         vec![
@@ -650,6 +651,7 @@ mod tests {
                     DebugTypeKind::Struct {
                         fields: vec![field("x", 0), field("y", 8)],
                         union: false,
+                        tags: None,
                     },
                 ),
             ),
