@@ -491,6 +491,12 @@ expression_inner :: (builder: *Basic.String_Builder, node: *C.Code_Node, skip: b
             for arg, i: n.arguments_unsorted {
                 if i == 0 Basic.append(builder, " ");
                 else Basic.append(builder, ", ");
+
+                if arg.name {
+                    Basic.append(builder, arg.name.name);
+                    Basic.append(builder, " = ");
+                }
+
                 if arg.expression && arg.expression.node_flags & .EXPRESSION_IS_SPREAD Basic.append(builder, "..");
                 if !print_node(builder, arg.expression, true, bodies, next) return false;
             }

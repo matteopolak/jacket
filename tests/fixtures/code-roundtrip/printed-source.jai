@@ -42,6 +42,11 @@ main :: () {
         check(#code struct {
             using #as base: Base;
         }, "struct { #as using base: Base; }");
+
+        // A named result keeps its name: without it the value goes to the first result.
+        check(#code () -> x: int, y: int {
+            return y = 3;
+        }, "() -> (x: int, y: int) { return y = 3; }");
     };
 
     print("printed source ok\n");
