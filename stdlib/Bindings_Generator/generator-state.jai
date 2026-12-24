@@ -69,6 +69,7 @@ Generator :: struct {
     type_def_objc_block_pointer: *CType;
     int128_was_referenced: bool;
     int128_was_written: bool; // The output names a 128-bit integer, which `Basic` has.
+    limit_was_written: bool; // The output names the largest or smallest value of a type, which `Math` has.
     generated_printf_wrapper: bool; // The output needs `Basic` for a wrapper it wrote.
 
     // Printing state.

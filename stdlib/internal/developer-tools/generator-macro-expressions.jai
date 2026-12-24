@@ -385,6 +385,9 @@ gme_macro_text :: (value: Macro_Value, enumeration: *Enum, name: string, ignore_
             for pair: TOKENS_TO_REPLACE if pair[0] == token.text {
                 append(*builder, pair[1]);
                 replacement = true;
+                // The smallest unsigned value is written as a zero.
+                if pair[1] != "0" gp_current_generator().limit_was_written = true;
+
                 break;
             }
 
