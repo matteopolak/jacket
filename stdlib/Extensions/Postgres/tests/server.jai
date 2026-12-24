@@ -1323,6 +1323,14 @@ test_pool :: () {
     assert(scalar(c, "select 1::bigint", s64) == 1);
     assert(scalar(c, "select 2::bigint", s64) == 2, "replies out of step");
 
+    // A pipeline with nothing in it ends on a connection that is due a reset.
+    Pg.release(pool, c);
+    c = acquire_ok(pool);
+    pipe, pipe_error = Pg.begin_pipeline(c);
+    assert_ok(pipe_error, "enter an empty pipeline");
+    assert_ok(Pg.end_pipeline(pipe), "exit an empty pipeline");
+    assert(scalar(c, "select 3::bigint", s64) == 3);
+
     // A dead connection fails its health check and is replaced.
     dead_pid := c.backend_pid;
     killer := acquire_ok(pool);

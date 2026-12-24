@@ -138,7 +138,8 @@ end_pipeline :: (p: *Pipeline) -> Pg_Error {
 
     if p.head < p.steps.count || p.early.count return make_error(.USAGE, "cannot exit pipeline mode with uncollected results");
     if p.unsynced && p.aborted return make_error(.USAGE, "cannot exit pipeline mode after an error before a sync point: sync and read its result");
-    if p.connection.out.count return make_error(.USAGE, "cannot exit pipeline mode with unsent statements: flush or sync first");
+    // A session reset queued by `begin_pipeline` is not a statement: the connection's next request carries it.
+    if p.connection.out.count && !p.connection.reset_queued return make_error(.USAGE, "cannot exit pipeline mode with unsent statements: flush or sync first");
 
     if p.unsynced p.connection.batch_open = true;
 
