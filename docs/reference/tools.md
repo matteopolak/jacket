@@ -593,7 +593,7 @@ jacket bench [OPTIONS] [FILTER]... [-- <FLAGS>...]
 
 `jacket doc` builds API documentation as a static website, like this one. [jacket doc](../tools/jacket-doc.md) covers the `[doc]` settings and themes.
 
-Build the standard library's API documentation as a static website
+Build API documentation as a static website
 
 ```text
 jacket doc [OPTIONS] [PATH] [-- <FLAGS>...]
@@ -603,7 +603,7 @@ jacket doc [OPTIONS] [PATH] [-- <FLAGS>...]
 
 | Argument | Meaning |
 | --- | --- |
-| `[PATH]` | A library to document: a module (a folder with `module.jai`) or a folder of modules. Settings come from `[doc]` in its `jacket.toml` [default: `[doc] path` of the nearest `jacket.toml`, else the standard library] |
+| `[PATH]` | A library to document: a module (a folder with `module.jai`) or a folder of modules. Settings come from `[doc]` in its `jacket.toml` [default: `[doc] path` of the nearest `jacket.toml`, else that file's folder; the standard library outside a project] |
 | `[FLAGS]...` | Flags for jaic, after `--`: every compiler run of the build takes them, after the project's own (`-import_dir` is the useful one) |
 
 #### Options
@@ -612,6 +612,7 @@ jacket doc [OPTIONS] [PATH] [-- <FLAGS>...]
 | --- | --- |
 | `--site-url <URL>` | Canonical site origin, over `[doc] url` |
 | `--og-image <IMAGE>` | Social preview image URL or file, over `[doc] og_image` |
+| `--stdlib` | Document the standard library, from inside a project too |
 | `--out <DIR>` | Where to write the site [default: `out/doc` in the project's output folder] |
 | `--emit-input <DIR>` | Also write the resolved JSON view model (including with --check) |
 | `--theme <DIR>` | Theme source overrides, over `[doc] theme`; relative to the current directory |

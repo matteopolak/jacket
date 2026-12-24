@@ -7,7 +7,8 @@ Every doc-comment example gets a Run button that compiles and runs it in the bro
 For how to write docs and examples, read the [documenting chapter](../book/documenting.md). This page is where you look up the tool and how the site is built.
 
 ```sh
-jacket doc                                  # the [doc] library of the nearest jacket.toml, else the standard library
+jacket doc                                  # the project you are in, or the standard library outside one
+jacket doc --stdlib                         # the standard library, from anywhere
 jacket doc path/to/my_lib                   # a module (folder with module.jai) or a folder of modules
 jacket doc --module String --module Basic   # just these, for a quick look
 jacket doc --check                          # build in memory and check links only
@@ -26,7 +27,7 @@ Links are absolute from `--base-url`, so opening the files straight from disk sh
 
 ## Settings: `[doc]` in `jacket.toml`
 
-`jacket doc` with no path documents the `[doc]` library of the nearest `jacket.toml`, looking up from the current folder. If there is none, it documents the bundled standard library with no settings. With a path, the nearest `jacket.toml` above it applies only if its `[doc]` is for that folder. Otherwise the site uses defaults. Paths and patterns are relative to the `jacket.toml`. Flags win over settings.
+`jacket doc` with no path documents the project: the nearest `jacket.toml`, looking up from the current folder. `[doc] path` names the library inside it, and without one the library is the project's folder, so a module or a folder of modules must be there. Outside a project, and with `--stdlib`, it documents the bundled standard library with no settings. With a path, the nearest `jacket.toml` above it applies only if its `[doc]` is for that folder. Otherwise the site uses defaults. Paths and patterns are relative to the `jacket.toml`. Flags win over settings.
 
 ```toml
 [doc]

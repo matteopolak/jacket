@@ -109,7 +109,7 @@ pub(crate) enum Command {
     /// Build and measure the `@bench` procedures (optimized by default; the options of `test`
     /// select and build them)
     Bench(BenchArgs),
-    /// Build the standard library's API documentation as a static website
+    /// Build API documentation as a static website
     Doc(DocArgs),
     /// Show the configuration
     Config {
@@ -433,9 +433,12 @@ pub(crate) struct DocArgs {
     pub og_image: Option<String>,
     /// A library to document: a module (a folder with `module.jai`) or a folder of modules.
     /// Settings come from `[doc]` in its `jacket.toml` [default: `[doc] path` of the nearest
-    /// `jacket.toml`, else the standard library]
+    /// `jacket.toml`, else that file's folder; the standard library outside a project]
     #[arg(value_name = "PATH")]
     pub path: Option<std::path::PathBuf>,
+    /// Document the standard library, from inside a project too
+    #[arg(long, conflicts_with = "path")]
+    pub stdlib: bool,
     /// Where to write the site [default: `out/doc` in the project's output folder]
     #[arg(long, value_name = "DIR")]
     pub out: Option<std::path::PathBuf>,

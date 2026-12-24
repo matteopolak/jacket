@@ -66,6 +66,8 @@ mod doc_import_dir;
 mod doc_module_identity;
 #[path = "doc_playground.rs"]
 mod doc_playground;
+#[path = "doc_project.rs"]
+mod doc_project;
 #[path = "doc_theme.rs"]
 mod doc_theme;
 #[path = "exact_subtests.rs"]
