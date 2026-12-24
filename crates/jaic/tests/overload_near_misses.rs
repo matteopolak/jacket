@@ -212,3 +212,20 @@ main :: () { v: [] s64; p(*v, 4); }",
         "{text}"
     );
 }
+
+#[test]
+fn comparing_structs_with_unrelated_overloads_in_scope_keeps_the_help() {
+    for op in ["==", "!="] {
+        let (_, text) = rendered(&format!(
+            "Move :: struct {{ a, b: u8; }}
+Other :: struct {{ n: s64; }}
+operator == :: (a: Other, b: Other) -> bool {{ return a.n == b.n; }}
+main :: () {{ x, y: Move; if x {op} y {{ }} }}"
+        ));
+
+        assert!(
+            text.contains("compare its members, or declare `operator ==` for the struct"),
+            "{op}: {text}"
+        );
+    }
+}
