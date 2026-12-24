@@ -591,6 +591,40 @@ forced_shutdown :: (base: string, server: *Server) {
     Io.close(stream);
 }
 
+BLOB_SIZE :: 60_000;
+BLOB_REQUESTS :: 500;
+
+blobs_answered := 0;
+
+blob :: () -> Response {
+    blobs_answered += 1;
+
+    body := NewArray(BLOB_SIZE, u8,, temp);
+
+    for *body it.* = #char "b";
+
+    return bytes_response(body, "application/octet-stream");
+}
+
+// A client that pipelines many requests and reads nothing: the responses must not pile up in the server.
+unread_pipeline :: (base: string, server: *Server) {
+    stream := raw_connect(server);
+    batch: String_Builder;
+
+    for 1..BLOB_REQUESTS append(*batch, "GET /blob HTTP/1.1\r\nHost: t\r\n\r\n");
+
+    send_text(stream, builder_to_string(*batch,, temp));
+    Io.sleep(300);
+
+    check(blobs_answered < BLOB_REQUESTS - 100, "% of % requests were answered into memory for a client that reads nothing", blobs_answered, BLOB_REQUESTS);
+
+    responses := read_responses(stream, BLOB_REQUESTS, 10000);
+
+    check(responses.count == BLOB_REQUESTS, "every response arrives once the client reads: %", responses.count);
+
+    Io.close(stream);
+}
+
 run_with :: (config: Server_Config, test: Server_Test) {
     local: App;
 
@@ -600,6 +634,7 @@ run_with :: (config: Server_Config, test: Server_Test) {
     get(*local, "/echo/{rest...}", echo_rest);
     post(*local, "/text", echo_text);
     get(*local, "/slow/{ms}", slow);
+    get(*local, "/blob", blob);
 
     run_server(*local, test);
 }
@@ -617,6 +652,7 @@ main :: () {
     run_with(plain, pipelining);
     run_with(plain, idle_holds_no_buffer);
     run_with(plain, crowd);
+    run_with(plain, unread_pipeline);
 
     small: Server_Config;
 

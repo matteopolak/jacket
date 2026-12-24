@@ -936,8 +936,12 @@ serve_connection :: (connection: *Connection) { // jailint: allow(cognitive_comp
             if kind == .UNTIL_CLOSE keep_alive = false;
         }
 
-        // A big body goes out from where it is instead of being copied after the head.
-        if response.body.count >= LARGE_BODY && request.method != .HEAD && body_allowed(response.status) {
+        // A big body goes out from where it is instead of being copied after the head. Small
+        // responses to pipelined requests are written together, but only up to what a connection
+        // keeps: the write then waits for a client that is not reading.
+        large := response.body.count >= LARGE_BODY && request.method != .HEAD && body_allowed(response.status);
+
+        if large || out.count >= RETAIN_OUTPUT {
             Io.with_deadline(within(config.write_timeout), #code {
                 _, write_error = Io.write(stream.writer, out);
             });
@@ -947,7 +951,9 @@ serve_connection :: (connection: *Connection) { // jailint: allow(cognitive_comp
             out.count = 0;
 
             trim(*out, RETAIN_OUTPUT);
+        }
 
+        if large {
             Io.with_deadline(within(config.write_timeout), #code {
                 _, write_error = Io.write(stream.writer, response.body);
             });
