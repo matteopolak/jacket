@@ -63,6 +63,38 @@ fn a_declaration_whose_initializer_fails_still_declares_its_name() {
     assert_eq!(lines, [2, 5], "{found:?}");
 }
 
+// The first `return` writes the unnamed result and then fails on `b`.
+const FAILED_RETURN: &str = r#"two :: () -> (int, b: int) {
+    return 1, b = "two";
+}
+main :: () { x, y := two(); }
+"#;
+
+#[test]
+fn a_failed_return_leaves_the_next_one_to_report_its_own_error() {
+    let both = FAILED_RETURN.replace("\"two\";\n", "\"two\";\n    return b = 2;\n");
+    let alone = FAILED_RETURN.replace("return 1, b = \"two\";", "return b = 2;");
+    let found = |text: String| {
+        let mut s = session();
+
+        s.open(uri(), 1, text).unwrap();
+        checks(&s)
+    };
+    let alone = found(alone);
+    let together = found(both);
+
+    let [(1, missing)] = &alone[..] else {
+        panic!("{alone:?}");
+    };
+
+    assert!(
+        missing.starts_with("missing return value 1 of 2"),
+        "{missing}"
+    );
+    assert_eq!(together.len(), 2, "{together:?}");
+    assert_eq!(together[1], (2, missing.clone()), "{together:?}");
+}
+
 fn messages(json: &mut JsonSession, message: serde_json::Value) -> Vec<serde_json::Value> {
     json.handle_json(&message.to_string())
         .unwrap()
