@@ -76,7 +76,7 @@ get_wav_header :: (file_data: string) -> (format: Waveformatex, samples: string,
             if result.wFormatTag != WAVE_FORMAT_PCM && result.wFormatTag != WAVE_FORMAT_DVI_ADPCM return result, data, false, details;
 
             if result.wFormatTag == WAVE_FORMAT_DVI_ADPCM {
-                if available < 20 || cast(u16) result.cbSize < 2 return result, data, false, details;
+                if available < 20 || read_u16(bytes + 16) < 2 return result, data, false, details;
                 details.wSamplesPerBlock = cast,no_check(s32) read_u16(bytes + 18);
             }
 
