@@ -110,7 +110,9 @@ when you rename.
 - Problems lists the diagnostics of every open file; a click moves the caret there.
 - The terminal is a bottom pane with a shell in the project folder (`$SHELL`, `%COMSPEC%` on Windows), on a real
   pseudoterminal through `Extensions/Terminal`. The status bar button, Ctrl+` and the palette toggle it; its
-  shell is started on first use and a second "Open in Terminal" changes the running shell to that folder.
+  shell is started on first use and a second "Open in Terminal" changes the running shell to that folder. Showing
+  the pane again types nothing into the shell. On Linux and Windows, Ctrl with a key goes to the terminal while it has the
+  keyboard (Ctrl+` and Ctrl+Shift shortcuts stay the editor's).
 
 Closing the window with unsaved changes asks whether to save them all, discard them or stay. Saving a file that changed on disk since it was read asks whether to overwrite it or reload it, so the text from outside is not lost without a word.
 

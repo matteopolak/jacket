@@ -259,7 +259,7 @@ reveal_target :: (ed: *Editor) {
 open_terminal_here :: (ed: *Editor) {
     folder := target_folder(ed);
 
-    show_terminal(ed, folder);
+    show_terminal(ed, folder, move = true);
 }
 
 // The shell the terminal runs: `$SHELL`, or `%COMSPEC%` on Windows.
@@ -297,11 +297,12 @@ ensure_terminal :: (ed: *Editor, folder: string) -> bool {
     return true;
 }
 
-// Show the terminal pane, starting a shell in `folder` when none is running and otherwise moving the running one there.
-show_terminal :: (ed: *Editor, folder: string) {
+// Show the terminal pane, starting a shell in `folder` when none is running. With `move` a running shell is also told to
+// change to it; without, nothing is typed into it, since a program may be reading.
+show_terminal :: (ed: *Editor, folder: string, move := false) {
     started := ensure_terminal(ed, folder);
 
-    if ed.terminal_started && !started && folder.count {
+    if move && ed.terminal_started && !started && folder.count {
         #if OS == .WINDOWS Term.send_input(*ed.terminal, tprint("cd /d \"%\"\r", replace_slashes(folder)));
         else Term.send_input(*ed.terminal, tprint("cd '%'\r", replace_single_quotes(folder)));
     }

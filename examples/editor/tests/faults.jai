@@ -189,3 +189,60 @@ a_file_named_at_start_joins_a_group_of_the_saved_split :: (t: *Test) {
         if in_group(next.docs[0], it) expect(split_has(*next.groups, it));
     }
 } @test
+
+// What the terminal's screen says, its rows run together as a wrapped line is.
+terminal_screen :: (ed: *Editor) -> string {
+    text := "";
+
+    for 0..ed.terminal.grid.rows - 1 text = tprint("%1%2", text, Term.row_text(*ed.terminal.grid, it,, temp));
+
+    return text;
+}
+
+frames_of_terminal :: (ui: *UI_State) {
+    for 1..60 {
+        ui.now += 0.1;
+        frame(ui);
+        sleep_milliseconds(10);
+    }
+}
+
+showing_the_terminal_again_types_nothing_into_it :: (t: *Test) {
+    ui := headless(.{ width = 900, height = 600 });
+    ed: Editor;
+
+    defer {
+        free(*ui);
+        close_editor(*ed);
+    }
+
+    faults_editor(t, *ui, *ed);
+    toggle_terminal(*ed);
+    frames_of_terminal(*ui);
+    toggle_terminal(*ed);
+    frame(*ui);
+    toggle_terminal(*ed);
+    frames_of_terminal(*ui);
+    expect(!contains(terminal_screen(*ed), "cd '"));
+} @test
+
+shortcuts_leave_the_terminal_its_control_keys :: (t: *Test) {
+    #if OS != .MACOS {
+        ui := headless(.{ width = 900, height = 600 });
+        ed: Editor;
+
+        defer {
+            free(*ui);
+            close_editor(*ed);
+        }
+
+        faults_editor(t, *ui, *ed);
+        toggle_terminal(*ed);
+        frames_of_terminal(*ui);
+        click(*ui, find_label(*ui, "terminal"));
+        frame(*ui);
+        send_key(*ui, cast(Key_Code) #char "W", .{ ctrl = true });
+        frame(*ui);
+        expect_equal(ed.docs.count, 1);
+    }
+} @test
