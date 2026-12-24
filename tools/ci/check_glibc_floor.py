@@ -1,9 +1,8 @@
 #!/usr/bin/env python3
 """Fail when a packaged Linux executable or library needs a newer glibc than the release floor.
 
-Each Linux archive is built on an Ubuntu LTS runner, so what it links asks only for glibc
-versions that system has: Ubuntu 24.04 for x86-64, Ubuntu 22.04 for
-arm64. A symbol the C library gained later (Rust's
+The Linux archives are built on Ubuntu 22.04, so what they link asks only for glibc
+versions that system has. A symbol the C library gained later (Rust's
 standard library binds `pidfd_spawnp` weakly, glibc 2.39) still names its version, and an
 older loader then warns on every start. Usage: check_glibc_floor.py <package folder>.
 """
@@ -14,8 +13,8 @@ import subprocess
 import sys
 from pathlib import Path
 
-# The glibc of each architecture's release runner: ubuntu-24.04 and ubuntu-22.04-arm.
-FLOORS = {"x86_64": (2, 39), "aarch64": (2, 35)}
+# The glibc of each architecture's release runner: ubuntu-22.04 and ubuntu-22.04-arm.
+FLOORS = {"x86_64": (2, 35), "aarch64": (2, 35)}
 FLOOR = FLOORS.get(platform.machine(), (2, 35))
 
 NEED = re.compile(r"Name: GLIBC_(\d+(?:\.\d+)*)\b")

@@ -70,11 +70,10 @@ sha256() {
     fi
 }
 
-# The oldest system each Linux build runs on (tools/ci/check_glibc_floor.py).
+# The oldest system the Linux builds run on (tools/ci/check_glibc_floor.py).
 requirement() { # platform
     case "$1" in
-        linux-x64) say "The x86-64 build needs glibc 2.39 or newer (Ubuntu 24.04, Debian 13); musl systems such as Alpine cannot run it." ;;
-        linux-arm64) say "The arm64 build needs glibc 2.35 or newer (Ubuntu 22.04, Debian 12); musl systems such as Alpine cannot run it." ;;
+        linux-*) say "The Linux builds need glibc 2.35 or newer (Ubuntu 22.04, Debian 12); musl systems such as Alpine cannot run them." ;;
     esac
 }
 

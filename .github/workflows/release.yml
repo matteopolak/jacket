@@ -124,10 +124,9 @@ jobs:
             llvm: conda-forge
             pgo: false
           # Ubuntu LTS runners: what the build links asks for that system's glibc at most
-          # (tools/ci/check_glibc_floor.py). x86-64 builds on 24.04 (glibc 2.39); arm64 builds on
-          # 22.04 (glibc 2.35).
+          # (tools/ci/check_glibc_floor.py). Both build on 22.04 (glibc 2.35).
           - name: linux-x64
-            runner: ubuntu-24.04
+            runner: ubuntu-22.04
             llvm: LLVM-{version}-Linux-X64.tar.xz
             bolt: true
           # No BOLT: Ubuntu's arm64 linker adds Cortex-A53 erratum 843419 veneers, which llvm-bolt
