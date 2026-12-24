@@ -1931,7 +1931,7 @@
       "target": "host",
       "dependencies": [],
       "negative": {
-        "check": "#asm division fault: the divisor is zero",
+        "check": "#asm division by zero, or a quotient too wide",
         "code": "runtime-trap"
       }
     },
