@@ -219,7 +219,7 @@ pub struct Cli {
     /// run `main` in the interpreter (arguments after `--` go to the program)
     #[arg(name = "-interp", tag = "interp")]
     pub interp: bool,
-    /// like -check, then print every source file the compile read, one per line
+    /// like -check, then print every file the compile read, one per line: the sources and the files compile-time code opened
     #[arg(name = "-deps", tag = "deps")]
     pub deps: bool,
     /// What `-check`, `-interp` and `-deps` resolve to; the caller sets it after parsing, with
@@ -426,7 +426,7 @@ pub struct Cli {
     /// record line and function coverage (`tools/coverage/report.py`)
     #[arg(name = "-coverage")]
     pub coverage: bool,
-    /// after the compile, write the source files it read to the file, as -deps lists them
+    /// after the compile, write the files it read to the file, as -deps lists them
     #[arg(
         name = "-deps_file",
         value = "file",

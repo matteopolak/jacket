@@ -207,6 +207,8 @@ pub struct Workspaces {
     /// as each step ends because a finished workspace drops its compiler.
     pub(super) record_files: bool,
     pub(super) read_files: std::collections::BTreeSet<std::path::PathBuf>,
+    /// And the files compile-time code opened, in all of them.
+    pub(crate) opened_files: Option<crate::interp::opened::OpenedFiles>,
     /// The build profile (`-build_settings`) and whether it reached a workspace.
     pub(super) profile: super::profile::ProfileState,
     /// What compile-time code reported without stopping, in order; the compile that ran the

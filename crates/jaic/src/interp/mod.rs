@@ -232,6 +232,7 @@ mod native;
 #[cfg(windows)]
 pub(crate) use native::archive_has_no_dll;
 pub mod note_watch;
+pub(crate) mod opened;
 mod platform;
 pub mod portability;
 mod posix;
@@ -438,6 +439,8 @@ pub struct Interp {
     /// the registry owns compilers (and an observer's kept ones) that point back here, so the
     /// embedder that created it holds the only strong handle.
     workspaces_ref: Option<crate::shared::WeakShared<crate::build::Workspaces>>,
+    /// Where the files compile-time code opens are noted, when the build lists them (`-deps`).
+    opened: Option<opened::OpenedFiles>,
     /// Bodies of the compiler's `Code` values, by `CodeId`.
     pub codes: Vec<std::sync::Arc<crate::ast::CodeBody>>,
     /// For the body of a `for` over a `for_expansion`, by `CodeId`: what the loop calls `it`.
@@ -594,11 +597,13 @@ impl Interp {
     /// Reach the `Compiler` module through `workspaces` without keeping it alive.
     pub fn link_workspaces(&mut self, workspaces: &crate::build::SharedWorkspaces) {
         self.workspaces_ref = Some(crate::shared::Shared::downgrade(workspaces));
+        self.opened.clone_from(&workspaces.borrow().opened_files);
     }
 
     /// Cut the link to the workspace registry.
     pub fn unlink_workspaces(&mut self) {
         self.workspaces_ref = None;
+        self.opened = None;
     }
 
     /// An interpreter that runs on this machine's own services.
@@ -751,6 +756,7 @@ impl Interp {
             twin_declined: false,
             struct_locations: crate::fxhash::HashMap::default(),
             workspaces_ref: None,
+            opened: None,
             codes: Vec::new(),
             loop_variables: HashMap::default(),
             sources: None,

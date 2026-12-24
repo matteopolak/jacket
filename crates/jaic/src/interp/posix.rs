@@ -20,9 +20,7 @@ mod signals;
 #[cfg(unix)]
 pub(super) mod time;
 
-use crate::target::TargetCpu;
-#[cfg(any(unix, windows, test))]
-use crate::target::TargetOs;
+use crate::target::{TargetCpu, TargetOs};
 
 /// Whose C library a POSIX program calls: macOS's, or Linux's on one CPU.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -302,7 +300,6 @@ const EIO: u64 = 5;
 impl PosixAbi {
     /// The ABI of a program built for `os` on `cpu`; `None` when `os` is not a POSIX OS whose
     /// C library is answered here.
-    #[cfg(any(unix, windows, test))]
     pub(super) fn of(os: TargetOs, cpu: TargetCpu) -> Option<PosixAbi> {
         match os {
             TargetOs::MacOS | TargetOs::IOS => Some(PosixAbi::new(true, Some(cpu))),
@@ -323,7 +320,6 @@ impl PosixAbi {
     }
 
     /// Android's ABI on `cpu`.
-    #[cfg(any(unix, windows, test))]
     pub(super) fn android(cpu: Option<TargetCpu>) -> PosixAbi {
         PosixAbi {
             bionic: true,

@@ -41,7 +41,7 @@ By default jaic builds a native executable. Options may come before or after the
 | --- | --- |
 | `-check` | compile the program without running or writing anything |
 | `-interp` | run `main` in the interpreter (arguments after `--` go to the program) |
-| `-deps` | like -check, then print every source file the compile read, one per line |
+| `-deps` | like -check, then print every file the compile read, one per line: the sources and the files compile-time code opened |
 
 ##### Program
 
@@ -90,7 +90,7 @@ By default jaic builds a native executable. Options may come before or after the
 | `-link_arg <argument>` | an argument for the linker, in `ld.lld`'s spelling; repeat it for each argument. It is translated for the linker in use (`--gc-sections` is `/OPT:REF` for `link.exe`) |
 | `-sanitize <list>` | address, undefined and/or fuzzer, comma-separated |
 | `-coverage` | record line and function coverage (`tools/coverage/report.py`) |
-| `-deps_file <file>` | after the compile, write the source files it read to the file, as -deps lists them |
+| `-deps_file <file>` | after the compile, write the files it read to the file, as -deps lists them |
 | `-emit_references <file>` | with -check, write one JSON line to the file for each use, in the program's own files, of a standard library declaration (its module, name, kind and where it is declared and used) |
 | `-no_workspace_output` | (-interp only) do not write what a metaprogram's workspaces ask for |
 | `-codegen_units <n>` | generate code as exactly &lt;n&gt; modules (0: automatic; 1 is -no_split; only a build uses it, and not with -backend direct) |

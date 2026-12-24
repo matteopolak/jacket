@@ -404,9 +404,30 @@ impl Interp {
         flags
     }
 
-    /// Calls foreign procedure `id`, noting for the build summary the programs it starts and the
-    /// ones it waits for to end (`progress::programs`).
+    /// Calls foreign procedure `id`, noting the files it opens when the build lists them
+    /// (`opened`), and for the build summary the programs it starts and the ones it waits for to
+    /// end (`progress::programs`).
     pub(super) fn call_foreign(
+        &mut self,
+        program: &Program,
+        id: ForeignId,
+        args: &[u64],
+        sig: &ir::Sig,
+    ) -> Res<Rets> {
+        if self.compile_time
+            && let Some(opened) = self.opened.clone()
+        {
+            let symbol = program.foreigns[id.0 as usize].symbol.as_str();
+
+            return self.noting_opened_files(program, &opened, symbol, args, |interp| {
+                interp.call_foreign_timed(program, id, args, sig)
+            });
+        }
+
+        self.call_foreign_timed(program, id, args, sig)
+    }
+
+    fn call_foreign_timed(
         &mut self,
         program: &Program,
         id: ForeignId,

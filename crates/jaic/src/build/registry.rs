@@ -56,6 +56,7 @@ impl Workspaces {
             typechecked_use: Arc::default(),
             record_files: false,
             read_files: std::collections::BTreeSet::new(),
+            opened_files: None,
             profile: super::profile::ProfileState::default(),
             reported: Vec::new(),
         })
@@ -77,9 +78,13 @@ impl Workspaces {
         reg.reported.split_off(from)
     }
 
-    /// Keep the list of files the workspaces read, for [`Workspaces::source_files`].
+    /// Keep the list of files the workspaces read and compile-time code opens, for
+    /// [`Workspaces::source_files`]. Call it before a compiler is attached.
     pub fn record_source_files(shared: &SharedWorkspaces) {
-        shared.borrow_mut().record_files = true;
+        let mut reg = shared.borrow_mut();
+
+        reg.record_files = true;
+        reg.opened_files = Some(crate::interp::opened::OpenedFiles::default());
     }
 
     /// Make `settings` what the top-level program starts from, before any `set_build_options`:
@@ -131,15 +136,25 @@ impl Workspaces {
             .saturating_sub(TOP_LEVEL_WORKSPACE as usize + 1)
     }
 
-    /// The files the workspaces' compilers read, when [`Workspaces::record_source_files`] was asked
-    /// for before the build.
+    /// The files the workspaces' compilers read and those compile-time code opened for reading,
+    /// when [`Workspaces::record_source_files`] was asked for before the build.
     pub fn source_files(&self) -> Vec<PathBuf> {
         let live = self
             .list
             .iter()
             .filter_map(|w| w.compiler.as_deref())
             .flat_map(|c| c.src.sources.files().map(Path::to_path_buf));
-        self.read_files.iter().cloned().chain(live).collect()
+        let opened = self
+            .opened_files
+            .iter()
+            .flat_map(crate::interp::opened::OpenedFiles::inputs);
+
+        self.read_files
+            .iter()
+            .cloned()
+            .chain(live)
+            .chain(opened)
+            .collect()
     }
 
     /// Whether any workspace compilation failed.

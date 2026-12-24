@@ -239,3 +239,137 @@ fn default_metaprogram_loads_check_only_when_asked() {
     assert!(!listed(&["-no_check", "-no_check_bindings"]));
     assert!(listed(&["+Check"]));
 }
+
+/// What compile-time code opens for reading is listed, there or not, unless the build wrote it.
+#[test]
+fn files_compile_time_code_opens_are_listed() {
+    let dir = TempDir::new("deps-opened");
+    let write = |name: &str, text: &str| std::fs::write(dir.join(name), text).unwrap();
+
+    write(
+        "main.jai",
+        r#"
+#import "Basic";
+#import "Compiler";
+#import "File";
+
+TEXT :: #run read_here("data.txt");
+
+read_here :: (name: string) -> string {
+    text, ok := read_entire_file(tprint("%/%", #filepath, name), log_errors = false);
+    return ifx ok then text else "";
+}
+
+#run {
+    set_build_options_dc(.{ do_output = false });
+    read_here("missing.txt");
+    write_entire_file(tprint("%/made.txt", #filepath), "made");
+    read_here("made.txt");
+    read_here("changed.txt");
+    write_entire_file(tprint("%/changed.txt", #filepath), "after");
+    w := compiler_create_workspace("program");
+    options := get_build_options(w);
+    options.output_type = .NO_OUTPUT;
+    set_build_options(options, w);
+    add_build_file(tprint("%/program.jai", #filepath), w);
+}
+
+main :: () { read_here("at-run-time.txt"); }
+"#,
+    );
+    write(
+        "program.jai",
+        r#"
+#import "Basic";
+#import "File";
+#run {
+    read_entire_file(tprint("%/inner.txt", #filepath));
+    read_entire_file(tprint("%/made.txt", #filepath));
+}
+main :: () {}
+"#,
+    );
+    write("data.txt", "data");
+    write("inner.txt", "inner");
+
+    // Each target opens files with its own calls.
+    for target in [&[][..], &["-os", "windows"], &["-os", "linux"]] {
+        write("changed.txt", "before");
+        std::fs::remove_file(dir.join("made.txt")).ok();
+        opened_are_listed(&dir, target);
+    }
+}
+
+fn opened_are_listed(dir: &TempDir, target: &[&str]) {
+    let output = deps(&dir.join("main.jai"), target);
+
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let files = lines(&output);
+    let texts: Vec<&str> = files
+        .iter()
+        .filter(|f| f.ends_with(".txt"))
+        .filter_map(|f| f.rsplit('/').next())
+        .collect();
+
+    assert_eq!(
+        texts,
+        ["changed.txt", "data.txt", "inner.txt", "missing.txt"],
+        "{target:?}: {files:?}"
+    );
+    assert!(
+        files
+            .iter()
+            .all(|f| Path::new(f).is_absolute() && Path::new(f) != dir.path()),
+        "{files:?}"
+    );
+}
+
+/// The same through C streams, and for a file that is written under another name first.
+#[test]
+fn files_opened_as_c_streams_and_renamed_ones_are_told_apart() {
+    let dir = TempDir::new("deps-streams");
+    let folder = dir.path().display().to_string().replace('\\', "/");
+
+    std::fs::write(dir.join("read.txt"), "read").unwrap();
+    std::fs::write(
+        dir.join("main.jai"),
+        format!(
+            r#"
+libc :: #library,system "libc";
+fopen :: (path: *u8, mode: *u8) -> *void #foreign libc;
+fclose :: (file: *void) -> s32 #foreign libc;
+rename :: (from: *u8, to: *u8) -> s32 #foreign libc;
+
+#run {{
+    fclose(fopen("{folder}/read.txt", "r"));
+    fopen("{folder}/missing.txt", "r");
+    fopen("{folder}/no-folder/unwritten.txt", "w");
+    fclose(fopen("{folder}/part.txt", "wb"));
+    rename("{folder}/part.txt", "{folder}/whole.txt");
+    fclose(fopen("{folder}/whole.txt", "rb"));
+}}
+
+main :: () {{}}
+"#
+        ),
+    )
+    .unwrap();
+    let output = deps(&dir.join("main.jai"), &[]);
+
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let texts: Vec<String> = lines(&output)
+        .iter()
+        .filter(|f| f.ends_with(".txt"))
+        .filter_map(|f| f.rsplit('/').next().map(String::from))
+        .collect();
+
+    assert_eq!(texts, ["missing.txt", "read.txt"]);
+}
