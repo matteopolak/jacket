@@ -86,7 +86,7 @@ SDL3 and raylib are [libraries jacket builds](dependencies.md#libraries-jacket-b
 
 ## The git guard
 
-Before `--apply` writes anything it makes sure git could give every file back. Each file has to be in a work tree (`--allow-no-vcs` skips this) and tracked with no staged or unstaged changes, so the migration's edits never mix with yours (`--allow-dirty` skips this). Otherwise it lists the offending files and stops, and if the code is in a repository but `git` isn't installed, it fails rather than skip the check. Each file is written through a temporary file beside it, and only if it still holds the text the plan was made from.
+Before `--apply` writes anything it makes sure git could give every file back. Each file has to be in a work tree, its own when a `#load` reaches another repository or a submodule (`--allow-no-vcs` skips this) and tracked with no staged or unstaged changes, so the migration's edits never mix with yours (`--allow-dirty` skips this). Otherwise it lists the offending files and stops, and if the code is in a repository but `git` isn't installed, it fails rather than skip the check. Each file is written through a temporary file beside it, and only if it still holds the text the plan was made from.
 
 ## Exit status
 

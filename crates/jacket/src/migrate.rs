@@ -4,6 +4,7 @@
 //! The rewriting is `jailint::migrate`; this is the command around it: a dry run that prints
 //! the diff by default, `--apply` to write, and the guard that keeps `--apply` from changing a
 //! file version control could not give back.
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
@@ -360,29 +361,40 @@ fn line_column(text: &str, offset: usize) -> (usize, usize) {
 /// must be tracked by git with no staged or unstaged changes. `--allow-dirty` and
 /// `--allow-no-vcs` lift the two halves.
 fn guard(targets: &[&Path], args: &MigrateArgs) -> Result<(), String> {
-    let dir = targets[0].parent().unwrap_or(Path::new("."));
-    let Some(top) = git_toplevel(dir)? else {
-        if args.allow_no_vcs {
-            return Ok(());
-        }
+    // A `#load` can reach another repository, or a submodule, which only its own git can answer
+    // for.
+    let mut trees: BTreeMap<PathBuf, Vec<&Path>> = BTreeMap::new();
 
-        return Err(format!(
-            "`{}` is not in a git repository, so these edits could not be undone\nhelp: commit the code to git first, or pass --allow-no-vcs",
-            dir.display()
-        ));
-    };
+    for target in targets {
+        let dir = target.parent().unwrap_or(Path::new("."));
+
+        match git_toplevel(dir)? {
+            Some(top) => trees.entry(top).or_default().push(target),
+            None if args.allow_no_vcs => {}
+            None => {
+                return Err(format!(
+                    "`{}` is not in a git repository, so these edits could not be undone\nhelp: commit the code to git first, or pass --allow-no-vcs",
+                    dir.display()
+                ));
+            }
+        }
+    }
 
     if args.allow_dirty {
         return Ok(());
     }
 
-    let dirty = dirty_files(&top, targets)?;
+    let mut list = Vec::new();
 
-    if dirty.is_empty() {
-        return Ok(());
+    for (top, targets) in &trees {
+        let dirty = dirty_files(top, targets)?;
+
+        list.extend(dirty.iter().map(|p| format!("  {}", p.display())));
     }
 
-    let list: Vec<String> = dirty.iter().map(|p| format!("  {}", p.display())).collect();
+    if list.is_empty() {
+        return Ok(());
+    }
 
     Err(format!(
         "these files have changes git has not committed, which the migration would mix with its own:\n{}\nhelp: commit or stash them first, or pass --allow-dirty",
