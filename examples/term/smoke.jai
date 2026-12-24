@@ -65,8 +65,8 @@ smoke :: (frame_path: string) {
             }
         }
 
-        app.session.selection_start = 0;
-        app.session.selection_end = 4;
+        app.session.selection_start = Term.shown_cell(*app.session, 0);
+        app.session.selection_end = Term.shown_cell(*app.session, 4);
         selected := Term.selected_text(*app.session);
 
         defer free(selected);

@@ -20,7 +20,9 @@ Session :: struct {
     child: Child;
     pending: [..] u8; // input not yet written to the child
     sent: int;
-    selection_start: int = -1; // cell indexes into the visible screen, -1 for none
+    // The first and last selected cells, -1 for none. Cells are counted from the first row the session had, so a
+    // selection stays on its text as output scrolls; `shown_cell` gives the number of a cell on screen.
+    selection_start: int = -1;
     selection_end: int = -1;
     selecting: bool;
     view_back: int; // rows scrolled back into the history
@@ -226,7 +228,21 @@ visible_cell :: (session: *Session, at: int) -> Cell {
     return g.cells[index - g.history.count];
 }
 
-// The selected text, one line per row, in an allocation the caller frees; empty when nothing is selected.
+// The number `selection_start` and `selection_end` use for the cell shown at `at` (row * columns + column).
+//
+// ```jai
+// session: Session;
+// session.grid = make_grid(4, 2);
+// defer close_session(*session);
+// feed(*session.grid, "a\r\nb\r\nc");
+// assert(shown_cell(*session, 0) == 4); // the first row has scrolled away
+// ```
+shown_cell :: (session: *Session, at: int) -> int {
+    return (session.grid.scrolled - session.view_back) * session.grid.cols + at;
+}
+
+// The selected text, one line per row without its trailing blanks, in an allocation the caller frees; empty when
+// nothing is selected. Rows that have left the history are left out.
 selected_text :: (session: *Session) -> string {
     b: String_Builder;
 
@@ -235,19 +251,45 @@ selected_text :: (session: *Session) -> string {
     low := min(session.selection_start, session.selection_end);
     high := max(session.selection_start, session.selection_end);
 
+    g := *session.grid;
+    screen := g.scrolled * g.cols;
+    blanks := 0; // held back until the row goes on
+
     for i: low..high {
-        c := visible_cell(session, i);
+        // Below 0 the cell is in the history.
+        at := i - screen;
+
+        if at < -g.history.count || at >= g.cells.count continue;
+
+        c: Cell;
+
+        if at < 0 c = history_cell(g, g.history.count + at);
+        else c = g.cells[at];
 
         if c.width != 0 {
-            buffer: [4] u8;
-            text := string.{ 4, buffer.data };
+            if c.code == 0 || c.code == #char " " {
+                blanks += 1;
+            } else {
+                for 1..blanks append(*b, " ");
 
-            U.character_utf32_to_utf8(c.code, *text);
-            append(*b, text);
+                blanks = 0;
+
+                buffer: [4] u8;
+                text := string.{ 4, buffer.data };
+
+                U.character_utf32_to_utf8(c.code, *text);
+                append(*b, text);
+            }
         }
 
-        if i % session.grid.cols == session.grid.cols - 1 && i != high append(*b, "\n");
+        if i % g.cols == g.cols - 1 {
+            blanks = 0;
+            if i != high append(*b, "\n");
+        }
     }
+
+    // A selection that ends inside a row keeps the blanks it covers.
+    for 1..blanks append(*b, " ");
 
     return builder_to_string(*b);
 }

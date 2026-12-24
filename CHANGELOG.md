@@ -282,6 +282,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 
 #### Standard library
 
+- Terminal selections stay on their text as output scrolls, and copy without trailing blanks.
 - An `Extensions/UI` editor moves and deletes past bytes that are not UTF-8.
 - Closing a second `Extensions/UI` window with a popup open no longer corrupts memory.
 - Removing a focused `Extensions/UI` editor turns the input method off.

@@ -300,7 +300,7 @@ terminal_input :: (data: *void, ui: *UI_State, node: *Node, event: Input_Event) 
             // A plain click selects nothing and clears the old selection; a double click picks the word, a triple click the row.
             at := cell_under_pointer(view, ui, node);
 
-            view.press_cell = at;
+            view.press_cell = Term.shown_cell(session, at);
             view.press_cols = session.grid.cols;
             view.press_rows = session.grid.rows;
             session.selecting = false;
@@ -310,10 +310,13 @@ terminal_input :: (data: *void, ui: *UI_State, node: *Node, event: Input_Event) 
             if ui.click_count >= 3 {
                 row := at - at % session.grid.cols;
 
-                session.selection_start = row;
-                session.selection_end = row + session.grid.cols - 1;
+                session.selection_start = Term.shown_cell(session, row);
+                session.selection_end = Term.shown_cell(session, row + session.grid.cols - 1);
             } else if ui.click_count == 2 {
-                session.selection_start, session.selection_end = word_around(session, at);
+                first, last := word_around(session, at);
+
+                session.selection_start = Term.shown_cell(session, first);
+                session.selection_end = Term.shown_cell(session, last);
             }
 
             touch_terminal(view);
@@ -328,7 +331,7 @@ terminal_input :: (data: *void, ui: *UI_State, node: *Node, event: Input_Event) 
                 return;
             }
 
-            at := cell_under_pointer(view, ui, node);
+            at := Term.shown_cell(session, cell_under_pointer(view, ui, node));
 
             // The selection begins once the pointer leaves the cell it went down on.
             if !session.selecting {
@@ -448,7 +451,9 @@ paint_terminal :: (ui: *UI_State, node: *Node) {
             c := Term.visible_cell(session, at);
             bg := cell_color(ifx c.attr.inverse then c.attr.fg else c.attr.bg, true);
 
-            if session.selection_start >= 0 && at >= low && at <= high bg = theme().selection;
+            number := Term.shown_cell(session, at);
+
+            if session.selection_start >= 0 && number >= low && number <= high bg = theme().selection;
 
             // The default background is the panel's own; only cells that differ from it are painted.
             if inverted && at == cursor_at bg = theme().caret;

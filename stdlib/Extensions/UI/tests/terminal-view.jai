@@ -78,6 +78,33 @@
         expect_equal(string.{ session.pending.count, session.pending.data }, "\x03\x1b[A\r");
     } @test
 
+    a_selection_stays_on_its_text_as_output_arrives :: () {
+        session: Term.Session;
+
+        session.grid = Term.make_grid(12, 3);
+        defer Term.close_session(*session);
+        Term.feed(*session.grid, "one\r\ntwo\r\nthree");
+
+        // The first two rows, to the end of each.
+        session.selection_start = Term.shown_cell(*session, 0);
+        session.selection_end = Term.shown_cell(*session, 23);
+
+        expect_selected :: (session: *Term.Session, want: string) {
+            text := Term.selected_text(session);
+
+            defer free(text);
+            expect_equal(text, want);
+        }
+
+        // Trailing blanks of a row are not part of the text.
+        expect_selected(*session, "one\ntwo");
+
+        Term.feed(*session.grid, "\r\nfour\r\nfive");
+        expect_selected(*session, "one\ntwo");
+        require(Term.scroll_view(*session, 2));
+        expect_selected(*session, "one\ntwo");
+    } @test
+
     a_drag_ends_when_the_grid_shrinks_under_it :: () {
         session: Term.Session;
 
@@ -282,7 +309,7 @@
         row := Term.selected_text(*session);
 
         defer free(row.data);
-        expect_equal(row, "hello world ");
+        expect_equal(row, "hello world"); // without the blank cell that ends the row
     } @test
 
     the_terminal_scrolls_rows_and_keeps_small_deltas :: () {
