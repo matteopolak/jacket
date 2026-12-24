@@ -41,14 +41,6 @@ pub fn assert_lacks(ir: &str, text: &str) {
     assert!(!ir.contains(text), "the IR has {text:?}:\n{ir}");
 }
 
-/// Requires a line of `ir` that contains every one of `parts`.
-pub fn assert_line(ir: &str, parts: &[&str]) {
-    assert!(
-        has_line(ir, parts),
-        "no IR line has all of {parts:?}:\n{ir}"
-    );
-}
-
 /// Requires the body of `@name` to contain `text`.
 pub fn assert_function_contains(ir: &str, name: &str, text: &str) {
     let body = function(ir, name).unwrap_or_else(|| panic!("no function @{name}:\n{ir}"));
