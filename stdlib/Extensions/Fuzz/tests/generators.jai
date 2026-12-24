@@ -57,6 +57,19 @@ main :: () {
 
     assert(saw_empty && saw_invalid_utf8 && saw_minimum && saw_maximum && saw_invalid_enum && saw_nan);
 
+    // The bound holds when it is shorter than the usual short lengths, as a minimizer makes it.
+    for bound: 0..2 {
+        r.max_len = bound;
+
+        for seed: 1..200 {
+            rng_seed(*r, cast(u64) seed);
+            assert(gen(*r, [] u16).count <= bound);
+            case_end(*r);
+        }
+    }
+
+    r.max_len = 8;
+
     // Pointers are filled only when the target allows them, and then are never null by default.
     rng_seed(*r, 3);
     assert(gen(*r, *s64) == null);

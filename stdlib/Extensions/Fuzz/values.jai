@@ -271,9 +271,9 @@ gen_length :: (r: *Rng) -> s64 {
     choice := below(r, 8);
     if choice == {
         case 0; return 0;
-        case 1; return 1;
+        case 1; return min(1, r.max_len);
         case 2; return r.max_len;
-        case 3; return below(r, 4);
+        case 3; return min(below(r, 4), r.max_len);
     }
 
     return below(r, r.max_len + 1);
