@@ -12,7 +12,7 @@ use crate::intern::Sym;
 use crate::ir::{self, DebugField, DebugType, DebugTypeKind};
 use crate::lang_items::PreludeType;
 use crate::source::Span;
-use crate::types::{ArrayKind, LayoutState, TypeId, TypeKind};
+use crate::types::{ArrayKind, LayoutState, StructId, TypeId, TypeKind};
 
 impl Compiler {
     /// Whether statements of `file` get positions although the procedure is in another file: a
@@ -351,15 +351,17 @@ impl Compiler {
 
                 // Still not done: a struct inside its own layout, which only a `#modify` reaches.
                 if info.layout == LayoutState::Done {
-                    let fields = info
-                        .fields
-                        .iter()
-                        .filter_map(|f| Some(field(f.name?.as_str(), f.ty.0, f.offset)))
-                        .collect();
+                    let mut fields = Vec::new();
+
+                    self.debug_members(s, 0, &mut fields);
+
+                    // A member of a struct in a union is not at the start, which only the
+                    // description of a struct can say.
+                    let union = info.is_union && fields.iter().all(|f| f.offset == 0);
 
                     DebugTypeKind::Struct {
                         fields,
-                        union: info.is_union,
+                        union,
                     }
                 } else {
                     DebugTypeKind::Void
@@ -405,6 +407,23 @@ impl Compiler {
             },
             kind,
             scope: owner.map(|o| o.0),
+        }
+    }
+
+    /// The members a debugger lists for the struct at `offset` in the described type. One with
+    /// no name (an anonymous struct or union, or `using Some_Type;`) is its own members.
+    fn debug_members(&self, s: StructId, offset: u64, out: &mut Vec<DebugField>) {
+        for member in self.ty.types.struct_info(s).fields.iter() {
+            let at = offset + member.offset;
+
+            match member.name {
+                Some(name) => out.push(field(name.as_str(), member.ty.0, at)),
+                None => {
+                    if let TypeKind::Struct(inner) = self.ty.types.kind(member.ty) {
+                        self.debug_members(*inner, at, out);
+                    }
+                }
+            }
         }
     }
 }

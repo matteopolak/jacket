@@ -267,6 +267,58 @@ fn describes(tool: &Path, file: &Path) {
     }
 }
 
+/// The members of an anonymous union or struct, and those a `using Type;` adds, are members of
+/// the type that holds them.
+// Windows builds carry CodeView instead (`msvc_builds_write_a_pdb`, `jaic-cranelift`'s
+// `tests/codeview.rs`).
+#[cfg(not(windows))]
+#[test]
+fn dwarf_describes_the_members_of_anonymous_aggregates() {
+    let Some(tool) = dwarfdump() else {
+        toolchain::unavailable(
+            "`llvm-dwarfdump` is not installed",
+            "install LLVM and point `LLVM_PREFIX` at it",
+        );
+        return;
+    };
+
+    for backend in ["llvm", "direct"] {
+        let dir = TempDir::new(&format!("debug-info-anonymous-{backend}"));
+        let exe = build_source(
+            &dir,
+            &fixture_named("anonymous.jai"),
+            "prog",
+            &["-backend", backend],
+            None,
+            true,
+        );
+        let file = debug_file(&exe);
+
+        if let Err(text) = verify(&tool, &file) {
+            panic!("llvm-dwarfdump --verify failed ({backend}):\n{text}");
+        }
+
+        let (_, info) = run_dwarfdump(&tool, &["--debug-info"], &file);
+
+        for member in [
+            "header_id",
+            "kind",
+            "integer",
+            "real",
+            "low_half",
+            "high_half",
+            "second",
+        ] {
+            let expected = format!("DW_AT_name\t(\"{member}\")");
+
+            assert!(
+                info.contains(&expected),
+                "{backend}: no member {member} in:\n{info}"
+            );
+        }
+    }
+}
+
 /// Split codegen writes one compile unit per object; each must be complete on its own.
 // Windows builds carry CodeView instead (`msvc_builds_write_a_pdb`, `jaic-cranelift`'s
 // `tests/codeview.rs`).
