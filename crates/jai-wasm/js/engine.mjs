@@ -102,6 +102,7 @@ export async function createEngine(wasmBytes, { host, assets, storage, http } = 
       host?.output?.(utf8.decode(view(Uint8Array, data, address(length), "output")), toStderr ? "stderr" : "stdout");
     },
     now_ms: () => performance.now(),
+    wall_ms: () => Date.now(),
   } };
   instance = await WebAssembly.instantiate(module, imports);
   const api = instance.exports;

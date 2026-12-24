@@ -304,6 +304,8 @@ fn run_styled(
         PathBuf::from(STDLIB_ROOT)
     };
     let host = Shared::new(SandboxHost::with_files(fs.clone(), WORKSPACE_ROOT));
+
+    host.borrow_mut().wall_clock = crate::host_bridge::wall_clock();
     // Metaprogram workspaces are checked (no output backend in the browser).
     let workspace_host = host.clone();
     let reports = host.clone();

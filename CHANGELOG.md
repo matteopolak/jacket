@@ -458,6 +458,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - lldb shows `u8` and `s8` values as numbers, not characters.
 - `jailint` lifetime rules no longer report a local's field that was freed and then given a new value.
 - In the browser, a second mouse button, AltGr characters and a last line without a newline arrive.
+- The playground's `current_time_consensus()` gives the real time.
 
 #### Examples
 

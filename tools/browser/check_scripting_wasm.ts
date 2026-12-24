@@ -52,6 +52,15 @@ const fixtures: [string, PlayFiles, number, string?][] = [
   ],
   ['void entry', { 'main.jai': 'main :: () {}' }, 0],
   [
+    "the page's wall clock",
+    {
+      'main.jai':
+        '#import "Basic"; main :: () { print("%\\n", to_calendar(current_time_consensus(), .UTC).year); }',
+    },
+    0,
+    `${new Date().getUTCFullYear()}\n`,
+  ],
+  [
     'standard library output',
     { 'main.jai': '#import "Basic"; main :: () { print("hi %\\n", 42); }' },
     0,

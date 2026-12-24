@@ -46,7 +46,7 @@
 //! ## What a program can do in the sandbox
 //!
 //! - **Crashes.** Panics abort on wasm32, so a compiler bug traps the instance. `engine.mjs::play` throws `The compiler crashed: <message>` with `compilerCrashed = true`. Recreate the engine.
-//! - **Clock.** There is no real clock. `#cycle_counter` counts calls, and `SandboxHost` gives a virtual clock (+1 microsecond per call) whose sleeps never block.
+//! - **Clock.** `current_time_consensus` reads the page's clock. `#cycle_counter` counts calls, and the steady clock is virtual (`SandboxHost`, +1 microsecond per reading). Sleeps never block.
 //! - **Foreign procedures.** Other native `#foreign` symbols fail with ``foreign procedure `x` is not available here``.
 //! - **Files.** Reads see `/workspace` (the cwd) and `/stdlib`. Writes go to an in-memory overlay (`/tmp` exists) that lasts one `play`.
 //! - **Assets.** Example assets (`.png`, at most 256 KiB) are not sources. The program fetches them with `load_asset` when the page creates the engine with `assets: { base: "<name>/" }`.
