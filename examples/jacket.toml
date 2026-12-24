@@ -43,4 +43,4 @@ rules = { module-private-name = "allow" }
 
 # Examples with a `tests/` folder of their own, for `jacket test` run here. Run inside one, it tests just that example.
 [test]
-paths = ["engine", "chess", "kvdb", "sitegen", "seek", "editor", "chat", "chip8", "imageview", "inventory", "mirror", "music", "traceview"]
+paths = ["engine", "chess", "kvdb", "sitegen", "seek", "editor", "chat", "chip8", "imageview", "inventory", "mirror", "music", "term", "traceview", "game2d"]
