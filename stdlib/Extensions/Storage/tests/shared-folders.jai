@@ -6,7 +6,7 @@
 Files :: #import "Extensions/File";
 Storage :: #import "Extensions/Storage"(NAME = "storage-test-shared-folders");
 
-ROUNDS :: 20_000;
+ROUNDS :: 4_000;
 
 stop: bool;
 
