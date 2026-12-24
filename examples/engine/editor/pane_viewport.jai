@@ -224,7 +224,7 @@ editor_shortcut :: (ed: *Editor, key: Key_Code, mods: Modifiers) -> bool {
         }
 
         if letter == #char "N" {
-            editor_new_scene(ed);
+            ask_new_scene(ed);
             return true;
         }
 

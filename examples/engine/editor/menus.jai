@@ -14,6 +14,26 @@ editor_new_scene :: (ed: *Editor) {
     fire_scene_hook(ed, .SCENE_OPENED, "");
 }
 
+// The menus' and keys' ways to leave the open scene: they ask first when it has unsaved changes.
+ask_new_scene :: (ed: *Editor) {
+    if scene_is_dirty(ed) browser_ask(ed, .NEW_SCENE);
+    else editor_new_scene(ed);
+}
+
+ask_open_scene :: (ed: *Editor, path: string) {
+    if scene_is_dirty(ed) browser_ask(ed, .OPEN_SCENE, path);
+    else editor_open_scene(ed, path);
+}
+
+// The user closes the window: whether it may go now.
+ask_close :: (ed: *Editor, ui: *UI_State, window: Window_Id) -> bool {
+    if !scene_is_dirty(ed) return true;
+
+    browser_ask(ed, .CLOSE_EDITOR);
+
+    return false;
+}
+
 // Replaces the scene with the one in a file. Returns false, and leaves the scene, the history and a running game as
 // they were, when the file cannot be read or parsed.
 editor_open_scene :: (ed: *Editor, path: string) -> bool {
@@ -178,7 +198,7 @@ path_confirmed :: (ed: *Editor) {
     if !path.count return;
 
     if ed.path_action == {
-        case .OPEN_SCENE; editor_open_scene(ed, path);
+        case .OPEN_SCENE; ask_open_scene(ed, path);
         case .SAVE_SCENE; editor_save_scene(ed, path);
         case .SAVE_PREFAB; save_selection_as_prefab(ed, path);
     }
@@ -482,7 +502,7 @@ prefab_action :: (ed: *Editor, apply: bool) {
 fill_file_menu :: (data: *void, items: *[..] Menu_Entry) {
     ed := cast(*Editor) data;
 
-    array_add(items, .{ label = "New Scene", icon = .FILE_BLANK, shortcut = "Ctrl+N", on_select = handler(ed, editor_new_scene) });
+    array_add(items, .{ label = "New Scene", icon = .FILE_BLANK, shortcut = "Ctrl+N", on_select = handler(ed, ask_new_scene) });
     array_add(items, .{ label = "Open Scene…", icon = .FOLDER_OPEN, shortcut = "Ctrl+O", on_select = handler(ed, (ed: *Editor) {
         ask_path(ed, .OPEN_SCENE);
     }) });

@@ -349,6 +349,7 @@ editor_build :: (ed: *Editor) {
     }
 
     ed.ui.on_key = .{ editor_global_key, ed };
+    set_close_handler(ed.ui, MAIN_WINDOW, close_handler(ed, ask_close));
 
     error := dock_load(ed.dock, DEFAULT_LAYOUT);
     if error.count log("layout: %", error, level = .WARNING);
@@ -418,7 +419,11 @@ free_editor_panes :: (ed: *Editor) {
     editor_net_stop(ed);
     array_free(ed.collapsed);
     Basic.free(ed.theme_status.data);
-    if ed.ui ed.ui.on_key = .{};
+
+    if ed.ui {
+        ed.ui.on_key = .{};
+        set_close_handler(ed.ui, MAIN_WINDOW, .{});
+    }
 }
 
 // --- Layout and windows ---

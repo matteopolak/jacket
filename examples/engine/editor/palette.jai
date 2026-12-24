@@ -10,7 +10,7 @@ Builtin_Command :: struct {
 
 BUILTIN_COMMANDS :: Builtin_Command.[
     .{ "New Scene", "Ctrl+N", (ed: *Editor) {
-        editor_new_scene(ed);
+        ask_new_scene(ed);
     } },
     .{ "Save Scene", "Ctrl+S", (ed: *Editor) {
         save_scene_clicked(ed);

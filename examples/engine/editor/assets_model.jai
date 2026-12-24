@@ -59,11 +59,15 @@ Sort_Mode :: enum u8 {
     MODIFIED;
 }
 
-// What the browser will do once the user confirms.
+// What will be done once the user confirms. There is one question at a time for the whole editor, so the ones about the
+// open scene are here too.
 Pending_Action :: enum u8 {
     NONE;
     DELETE; // the item named by `pending_key`
     LOAD_SCENE; // the scene file named by `pending_key`
+    OPEN_SCENE; // the scene file at the path `pending_key`
+    NEW_SCENE;
+    CLOSE_EDITOR;
 }
 
 // What opening an item did.
@@ -656,6 +660,8 @@ browser_signature :: (ed: *Editor) -> u64 {
 // lists again when something changed; it also tells the pane when a picture finished drawing.
 browser_tick :: (ed: *Editor) {
     b := *ed.browser;
+
+    confirm_sync(ed); // a question about the scene comes up whether or not the browser was ever shown
     if !b.initialised return;
 
     b.frames += 1;
@@ -670,7 +676,6 @@ browser_tick :: (ed: *Editor) {
     }
 
     grid_sync(ed);
-    confirm_sync(ed);
 
     if b.thumb_serial != ed.thumbnails.serial {
         b.thumb_serial = ed.thumbnails.serial;
@@ -1386,8 +1391,17 @@ remove_pooled :: (game: *Game, item: Browser_Item) {
 
 // Asks to delete an item: the pane shows a question, and `browser_confirm` does it.
 browser_ask_delete :: (ed: *Editor, key: string) {
+    browser_ask(ed, .DELETE, key);
+}
+
+// Asks the user before `action` is done, in place of a question that is still open.
+browser_ask :: (ed: *Editor, action: Pending_Action, key := "") {
     b := *ed.browser;
-    b.pending = .DELETE;
+
+    // The popup shows the question it was built for, so it goes; the next frame opens one for the new question.
+    close_popup(b.confirm);
+
+    b.pending = action;
     set_string(*b.pending_key, key);
     browser_changed(ed);
 }
@@ -1405,6 +1419,13 @@ browser_confirm :: (ed: *Editor) -> bool {
     if #complete action == {
         case .DELETE; return browser_delete(ed, key);
         case .LOAD_SCENE; return browser_load_scene(ed, key);
+        case .OPEN_SCENE; return editor_open_scene(ed, key);
+        case .NEW_SCENE;
+            editor_new_scene(ed);
+            return true;
+        case .CLOSE_EDITOR;
+            if ed.ui close(ed.ui, MAIN_WINDOW);
+            return true;
         case .NONE; return false;
     }
 }
@@ -1428,6 +1449,9 @@ browser_question :: (ed: *Editor) -> string {
     if #complete b.pending == {
         case .DELETE; return tprint("Delete '%'?", name);
         case .LOAD_SCENE; return tprint("Load '%' and discard the open scene?", name);
+        case .OPEN_SCENE; return tprint("Load '%' and discard the open scene?", Fs.file_name(b.pending_key));
+        case .NEW_SCENE; #through;
+        case .CLOSE_EDITOR; return tprint("Discard the changes to '%'?", scene_title(ed));
         case .NONE; return "";
     }
 }
@@ -1459,10 +1483,7 @@ browser_open :: (ed: *Editor, key: string) -> Open_Result {
 
     if item.type == {
         case .SCENE;
-            b.pending = .LOAD_SCENE;
-            set_string(*b.pending_key, item.key);
-            browser_changed(ed);
-
+            browser_ask(ed, .LOAD_SCENE, item.key);
             return .CONFIRM;
 
         case .ASSET;

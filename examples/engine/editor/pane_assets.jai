@@ -1011,6 +1011,18 @@ confirm_closed :: (ed: *Editor) {
     browser_cancel(ed);
 }
 
+// The button that does what was asked.
+confirm_verb :: (action: Pending_Action) -> string {
+    if #complete action == {
+        case .DELETE; return "Delete";
+        case .LOAD_SCENE; #through;
+        case .OPEN_SCENE; return "Load";
+        case .NEW_SCENE; return "New Scene";
+        case .CLOSE_EDITOR; return "Close Without Saving";
+        case .NONE; return "";
+    }
+}
+
 confirm_build :: (ed: *Editor) {
     t := theme();
     delete := ed.browser.pending == .DELETE;
@@ -1030,7 +1042,7 @@ confirm_build :: (ed: *Editor) {
             button("Cancel", .{ variant = .SUBTLE, on_click = handler(ed, (ed: *Editor) {
                 browser_cancel(ed);
             }) });
-            button(ifx delete then "Delete" else "Load", .{ variant = .PRIMARY, on_click = handler(ed, (ed: *Editor) {
+            button(confirm_verb(ed.browser.pending), .{ variant = .PRIMARY, on_click = handler(ed, (ed: *Editor) {
                 browser_confirm(ed);
             }) });
         }

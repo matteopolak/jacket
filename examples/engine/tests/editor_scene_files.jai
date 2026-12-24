@@ -341,3 +341,73 @@ scene_files_a_drag_across_play_leaves_the_step_before_it :: (t: *Test) {
     redo(ed);
     expect_equal(get(world, e, Transform).position.x, 1.0);
 } @test
+
+scene_files_new_and_open_ask_when_work_would_be_lost :: (t: *Test) {
+    f: Scene_Files;
+
+    open_scene_files(*f);
+    defer close_scene_files(*f);
+    ed := f.ed;
+    world := *f.game.world;
+    ctrl := Modifiers.{ ctrl = true, super = true }; // the main modifier of every system
+
+    rename_entity(ed, find_entity(world, "first"), "edited");
+
+    editor_shortcut(ed, #char "N", ctrl);
+    expect(is_valid(find_entity(world, "edited")));
+    expect(ed.browser.pending != .NONE);
+    expect(contains(browser_question(ed), "first.scene"));
+
+    browser_cancel(ed);
+    expect(is_valid(find_entity(world, "edited")));
+
+    ed.path_action = .OPEN_SCENE;
+    set_contents(*ed.path_edit, f.second);
+    path_confirmed(ed);
+    expect(is_valid(find_entity(world, "edited")));
+    expect(contains(browser_question(ed), "second.scene"));
+    expect(browser_confirm(ed));
+    expect(is_valid(find_entity(world, "second")));
+    expect_equal(ed.scene_path, f.second);
+
+    // With nothing to lose there is no question.
+    editor_shortcut(ed, #char "N", ctrl);
+    expect(ed.browser.pending == .NONE);
+    expect_equal(scene_entities(world).count, 0);
+    expect_equal(ed.scene_path, "");
+} @test
+
+scene_files_closing_the_window_asks_when_work_would_be_lost :: (t: *Test) {
+    rig: Editor_Rig;
+
+    editor_ui_start(*rig);
+    defer editor_ui_stop(*rig);
+    ed := rig.ed;
+    ui := *rig.ui;
+
+    // What the window system does when the user closes the window.
+    close_window_by_hand :: (ui: *UI_State) -> bool {
+        asked := ui.windows[0].on_close;
+        return !asked.proc || asked.proc(asked.data, ui, MAIN_WINDOW);
+    }
+
+    expect(close_window_by_hand(ui));
+
+    rename_entity(ed, find_entity(*rig.game.world, "Crate"), "Edited");
+    expect(!close_window_by_hand(ui));
+    chrome_settle(*rig);
+    click(ui, find_label(ui, "Cancel"));
+    chrome_settle(*rig);
+    expect(!ui.quit);
+    expect(find_label(ui, "Close Without Saving") == null);
+
+    // A question that replaces another shows its own text and answers.
+    editor_shortcut(ed, #char "N", .{ ctrl = true, super = true });
+    chrome_settle(*rig);
+    expect(!close_window_by_hand(ui));
+    chrome_settle(*rig);
+    click(ui, find_label(ui, "Close Without Saving"));
+    chrome_settle(*rig);
+    expect(ui.quit);
+    expect(is_valid(find_entity(*rig.game.world, "Edited")));
+} @test
