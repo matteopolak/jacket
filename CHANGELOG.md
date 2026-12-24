@@ -217,6 +217,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 
 #### Standard library
 
+- `Program_Print` quotes a note that has spaces or a stray bracket.
 - `Program_Print` keeps the result names of `return name = value`.
 - `Program_Print` writes `#as` once on a struct member.
 - `Extensions/File`, `File` and `File_Utilities` work with paths past 260 characters on Windows.

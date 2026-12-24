@@ -23,6 +23,57 @@ quoted :: (builder: *Basic.String_Builder, s: string) {
     Basic.append(builder, "\"");
 }
 
+// Writes ` @text`, or ` @"text"` where the bare spelling would not read back as the same note.
+note_text :: (builder: *Basic.String_Builder, text: string) {
+    Basic.append(builder, " @");
+
+    if reads_as_bare_note(text) Basic.append(builder, text);
+    else quoted(builder, text);
+}
+
+// A bare note ends at a space or a closing bracket, unless a bracket it opened holds it, and
+// may not start with a quote or hold an odd number of them.
+reads_as_bare_note :: (text: string) -> bool {
+    if !text.count || text[0] == #char "\"" return false;
+
+    open: [32] u8;
+    depth, quotes: int;
+    in_string, escaped: bool;
+
+    for c: text {
+        if c == #char "\"" quotes += 1;
+        if c == #char "\n" return false;
+
+        if in_string {
+            if escaped escaped = false;
+            else if c == #char "\\" escaped = true;
+            else if c == #char "\"" in_string = false;
+
+            continue;
+        }
+
+        if c == #char " " || c == #char "\t" || c == #char "\r" {
+            if !depth return false;
+        } else if c == #char "\"" {
+            if depth in_string = true;
+        } else if c == #char "(" || c == #char "[" || c == #char "{" {
+            if depth == open.count return false;
+
+            open[depth] = ifx c == #char "(" then #char ")" else ifx c == #char "[" then #char "]" else #char "}";
+            depth += 1;
+        } else if c == #char ")" || c == #char "]" || c == #char "}" {
+            if !depth return false;
+
+            for < 0..depth - 1 if open[it] == c {
+                depth = it;
+                break;
+            }
+        }
+    }
+
+    return !depth && !(quotes & 1);
+}
+
 using_prefix :: (builder: *Basic.String_Builder, node: *C.Code_Using, bodies: bool, depth: s64) -> bool {
     if node.no_parameters return false;
 
@@ -112,8 +163,7 @@ print_node :: (builder: *Basic.String_Builder, node: *C.Code_Node, skip: bool, b
 
         for arg: (cast(*C.Code_Comma_Separated_Arguments) notes).arguments {
             if !arg.node || arg.node.kind != .NOTE return false;
-            Basic.append(builder, " @");
-            Basic.append(builder, (cast(*C.Code_Note) arg.node).text);
+            note_text(builder, (cast(*C.Code_Note) arg.node).text);
         }
     }
 
@@ -422,8 +472,7 @@ expression_inner :: (builder: *Basic.String_Builder, node: *C.Code_Node, skip: b
             if !enum_block(builder, n.block, bodies, next) return false;
 
             for note: n.notes {
-                Basic.append(builder, " @");
-                Basic.append(builder, note.text);
+                note_text(builder, note.text);
             }
 
             return true;
@@ -472,8 +521,7 @@ expression_inner :: (builder: *Basic.String_Builder, node: *C.Code_Node, skip: b
             if !print_node(builder, n.block, true, bodies, next) return false;
 
             for note: n.notes {
-                Basic.append(builder, " @");
-                Basic.append(builder, note.text);
+                note_text(builder, note.text);
             }
 
             return true;
@@ -1142,8 +1190,7 @@ declaration :: (builder: *Basic.String_Builder, decl: *C.Code_Declaration, print
 
     for note: decl.notes {
         if decl.expression && decl.expression.kind == .PROCEDURE_HEADER continue;
-        Basic.append(builder, " @");
-        Basic.append(builder, note.text);
+        note_text(builder, note.text);
     }
 
     return true;
@@ -1268,8 +1315,7 @@ enum_block :: (builder: *Basic.String_Builder, block: *C.Code_Block, bodies: boo
             }
 
             for note: declaration.notes {
-                Basic.append(builder, " @");
-                Basic.append(builder, note.text);
+                note_text(builder, note.text);
             }
         } else if member.kind == .IF {
             condition := cast(*C.Code_If) member;
@@ -1410,8 +1456,7 @@ procedure :: (builder: *Basic.String_Builder, n: *C.Code_Procedure_Header, block
     }
 
     for note: n.notes {
-        Basic.append(builder, " @");
-        Basic.append(builder, note.text);
+        note_text(builder, note.text);
     }
 
     return true;
