@@ -160,7 +160,9 @@ temporary_allocator_proc :: (mode: Allocator_Mode, requested_size: s64, old_size
     }
 
     alignment: s64 = TEMPORARY_ALIGNMENT;
-    if requested_size > 0x7fffffffffffffff - alignment - 16 return null;
+
+    // Leaves room for rounding up to the alignment and for an overflow page's header.
+    if requested_size > 0x7fffffffffffffff - 64 return null;
     if mode == .RESIZE && old_memory && requested_size <= align_forward(old_size, alignment) && cast(u64) old_memory % cast(u64) alignment == 0 return old_memory;
 
     if !ts.original_data && !ts.overflow_pages {
@@ -174,7 +176,7 @@ temporary_allocator_proc :: (mode: Allocator_Mode, requested_size: s64, old_size
     // The newest allocation on the current page grows where it is.
     if mode == .RESIZE && old_memory && cast(*u8) old_memory >= ts.data && cast(*u8) old_memory + align_forward(old_size, alignment) == ts.data + ts.current_page_bytes_occupied {
         start := cast(*u8) old_memory - ts.data;
-        if start + padded <= ts.size {
+        if padded <= ts.size - start {
             ts.total_bytes_occupied += start + padded - ts.current_page_bytes_occupied;
             ts.current_page_bytes_occupied = start + padded;
             ts.high_water_mark = max(ts.high_water_mark, ts.total_bytes_occupied);
@@ -182,7 +184,7 @@ temporary_allocator_proc :: (mode: Allocator_Mode, requested_size: s64, old_size
         }
     }
 
-    if occupied + padded > ts.size {
+    if padded > ts.size - occupied {
         if !add_new_page(ts, max(padded + alignment - 1, cast(s64) 4096)) return null;
         occupied = align_forward(cast(s64) ts.data, alignment) - cast(s64) ts.data;
     }
