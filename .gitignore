@@ -43,5 +43,5 @@ node_modules/
 # Programs `tools/deck/run.py` builds
 /tools/deck/probe/target/
 
-# Android sample builds
-/examples/*/target/
+# Example builds
+/examples/**/target/
