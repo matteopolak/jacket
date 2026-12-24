@@ -74,7 +74,7 @@ scan_next_token :: (lexer: *J.Lexer) -> *J.Token {
         lexer.previous_token_line_number = lexer.current_line_number;
     }
 
-    if opens_identifier(cast(u8) c) return scan_word(lexer);
+    if name_opens(lexer, 0) return scan_word(lexer);
     if opens_number(c) || (c == #char "." && opens_number(look(lexer, 1))) return scan_number(lexer);
     if c == #char "\"" return scan_string(lexer);
     if c == 64 return scan_note(lexer);
@@ -85,7 +85,7 @@ scan_next_token :: (lexer: *J.Lexer) -> *J.Token {
 
         eat_character(lexer);
 
-        if look(lexer, 0) >= 0 && opens_identifier(cast(u8) look(lexer, 0)) {
+        if name_opens(lexer, 0) {
             result := scan_word(lexer);
             result.ident_is_backticked = true;
             result.l0 = line;
@@ -97,7 +97,7 @@ scan_next_token :: (lexer: *J.Lexer) -> *J.Token {
         report_parse_error(lexer, "backtick requires an identifier");
     }
 
-    if c == #char "#" && matches_text(lexer, "#string") && !in_identifier_body(look(lexer, 7)) {
+    if c == #char "#" && matches_text(lexer, "#string") && !name_continues(lexer, 7) {
         line := lexer.current_line_number;
         column := lexer.current_character_index;
 
@@ -134,9 +134,25 @@ has_radix_prefix :: (lexer: *J.Lexer, letter: u8) -> bool {
     return look(lexer, 0) == #char "0" && (next == letter || next == letter - 32);
 }
 
-// Returns whether `c` can continue an identifier: a letter, digit or `_`.
+// Returns whether `c` can continue an identifier: a letter, digit, `_` or non-ASCII byte.
 in_identifier_body :: (c: s32) -> bool {
     return c >= 0 && c <= 255 && (opens_identifier(cast(u8) c) || (c >= #char "0" && c <= #char "9"));
+}
+
+// Returns whether an identifier can start `ahead` bytes from here. A no-break space cannot start one.
+name_opens :: (lexer: *J.Lexer, ahead: s64) -> bool {
+    c := look(lexer, ahead);
+    return c >= 0 && opens_identifier(cast(u8) c) && !no_break_space_at(lexer, ahead);
+}
+
+// Returns whether the byte `ahead` bytes from here continues an identifier.
+name_continues :: (lexer: *J.Lexer, ahead: s64) -> bool {
+    return in_identifier_body(look(lexer, ahead)) && !no_break_space_at(lexer, ahead);
+}
+
+// Returns whether U+00A0 is `ahead` bytes from here.
+no_break_space_at :: (lexer: *J.Lexer, ahead: s64) -> bool {
+    return look(lexer, ahead) == 0xc2 && look(lexer, ahead + 1) == 0xa0;
 }
 
 // Returns the number of newlines in a string token's value, or 0 for a token that isn't a string.
@@ -552,7 +568,7 @@ scan_heredoc :: (lexer: *J.Lexer) -> *J.Token {
             eat_character(lexer);
             if look(lexer, 0) == #char "%" escape_percent = true;
             if look(lexer, 0) >= 0 eat_character(lexer);
-        } else if matches_text(lexer, "cr") && !in_identifier_body(look(lexer, 2)) {
+        } else if matches_text(lexer, "cr") && !name_continues(lexer, 2) {
             eat_character(lexer);
             eat_character(lexer);
             cr = true;
@@ -562,14 +578,14 @@ scan_heredoc :: (lexer: *J.Lexer) -> *J.Token {
         }
     }
 
-    if look(lexer, 0) < 0 || !opens_identifier(cast(u8) look(lexer, 0)) {
+    if !name_opens(lexer, 0) {
         report_parse_error(lexer, "here-string requires a terminator identifier");
         return null;
     }
 
     ident_start := lexer.input_cursor;
 
-    while in_identifier_body(look(lexer, 0)) eat_character(lexer);
+    while name_continues(lexer, 0) eat_character(lexer);
 
     delimiter := string.{ lexer.input_cursor - ident_start, lexer.input.data + ident_start };
 
@@ -588,7 +604,7 @@ scan_heredoc :: (lexer: *J.Lexer) -> *J.Token {
 
         while look(lexer, 0) == #char " " || look(lexer, 0) == #char "\t" eat_character(lexer);
 
-        if matches_text(lexer, delimiter) && !in_identifier_body(look(lexer, delimiter.count)) {
+        if matches_text(lexer, delimiter) && !name_continues(lexer, delimiter.count) {
             content := string.{ line_start - start, lexer.input.data + start };
 
             for 1..delimiter.count eat_character(lexer);
@@ -643,7 +659,7 @@ scan_heredoc :: (lexer: *J.Lexer) -> *J.Token {
 read_identifier :: (lexer: *J.Lexer, result: *J.Token) -> string {
     start := lexer.input_cursor;
 
-    while in_identifier_body(look(lexer, 0)) eat_character(lexer);
+    while name_continues(lexer, 0) eat_character(lexer);
 
     text := string.{ lexer.input_cursor - start, lexer.input.data + start };
     if text.count > J.IDENT_LENGTH_LIMIT report_parse_error(lexer, "identifier exceeds maximum length");
@@ -687,9 +703,9 @@ close_token_span :: (lexer: *J.Lexer, token: *J.Token) {
     token.c1 = lexer.current_character_index;
 }
 
-// True for a character that can begin an identifier: a letter or `_`.
+// True for a byte that can begin an identifier: a letter, `_` or any byte of a non-ASCII character.
 opens_identifier :: inline (c: u8) -> bool {
-    if c == #char "_" return true;
+    if c == #char "_" || c >= 0x80 return true;
     lowered := c | 0x20;
     return lowered >= #char "a" && lowered <= #char "z";
 }

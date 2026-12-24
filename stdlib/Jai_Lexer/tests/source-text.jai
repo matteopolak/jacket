@@ -1,0 +1,45 @@
+// Source text splits into the same tokens as when jaic compiles it.
+#import "Basic";
+L :: #import "Jai_Lexer";
+
+// The tokens of `source` separated by spaces: names and numbers as they are, strings as `"..."`, notes as `@[...]`.
+tokens :: (lexer: *L.Lexer, source: string) -> string {
+    builder: String_Builder;
+
+    L.set_input_from_string(lexer, source);
+
+    while true {
+        token := L.peek_next_token(lexer);
+        if token.type == .END_OF_INPUT break;
+        if builder_string_length(*builder) append(*builder, " ");
+
+        if token.type == .IDENT print_to_builder(*builder, "%", token.ident_value.name);
+        else if token.type == .NUMBER {
+            if token.value_flags & .FLOAT print_to_builder(*builder, "%", token.float64_value);
+            else print_to_builder(*builder, "%", token.integer_value);
+        } else if token.type == .STRING print_to_builder(*builder, "\"%\"", token.string_value);
+        else if token.type == .NOTE print_to_builder(*builder, "@[%]", token.string_value);
+        else if cast(u32) token.type < 256 append(*builder, cast(u8) token.type);
+        else print_to_builder(*builder, "%", token.type);
+
+        L.eat_token(lexer);
+    }
+
+    return builder_to_string(*builder);
+}
+
+main :: () {
+    lexer: L.Lexer;
+
+    // Bytes above ASCII are part of a name, in a here-string terminator too.
+    assert(tokens(*lexer, "héllo := π2;") == "héllo COLON_EQUALS π2 ;");
+    assert(tokens(*lexer, "#string END\nbody\nENDé\nEND\ny") == "\"body\nENDé\n\" y");
+    assert(tokens(*lexer, "#string ÉND\nx\nÉND") == "\"x\n\"");
+    assert(!lexer.reported_error);
+
+    print("ok\n");
+}
+
+// Ours: the Jai_Lexer module agrees with jaic's own lexer on where tokens begin and end.
+//= stdout
+//| ok
