@@ -421,6 +421,7 @@ mod timings {
 
 mod backend;
 mod leak;
+mod missing_main;
 mod native_paths;
 mod parse;
 mod run;

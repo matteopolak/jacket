@@ -993,6 +993,22 @@ impl Compiler {
             && (self.exported_func("main").is_none() || self.lacks_main())
     }
 
+    /// The file of the program whose `#scope_file` part declares a `main`, which the program
+    /// therefore cannot start with.
+    pub fn private_main(&self) -> Option<crate::source::FileId> {
+        let main = self.ns.main_module?;
+        let name = Sym::intern(self.options.entry_point());
+
+        self.ns
+            .file_scopes
+            .iter()
+            .filter(|&(_, &scope)| {
+                self.scope(scope).module == main && self.scope_all_names(scope).contains_key(&name)
+            })
+            .map(|(&file, _)| file)
+            .min_by_key(|file| file.0)
+    }
+
     /// The exported IR function named `name` (e.g. `"main"`).
     pub fn exported_func(&self, name: &str) -> Option<ir::FuncId> {
         self.pr

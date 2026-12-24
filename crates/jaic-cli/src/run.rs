@@ -11,11 +11,12 @@ use jaic::sema::{Compiler, DeadCode, NativeFs, Options, ProgramSource, SharedFs}
 use jaic::shared::Shared;
 use jaic::target::TargetOs;
 use jaic_cli_args::cli::{Cli, Mode};
-use jaic_cli_args::options::{NO_MAIN_STATUS, NO_NATIVE_BACKEND_STATUS};
+use jaic_cli_args::options::NO_NATIVE_BACKEND_STATUS;
 use jaic_cli_args::tuning;
 
 use super::backend::{BuildFailure, NO_NATIVE_BACKEND, build, native_backend};
 use super::leak::{FreeWhenNeeded, LeakOnExit, flush_sandbox};
+use super::missing_main::missing_main;
 use super::native_paths::native_lib_dirs;
 use super::parse::{check_input, print_cli_error, print_error, shown};
 use super::timings;
@@ -400,6 +401,16 @@ fn compile_and_run(mut cli: Cli) -> ExitCode {
         Mode::Interp => {
             jaic::progress::finish("compiled", "", "");
             jaic::progress::after("running", &shown(&path));
+
+            // Without a `main` the file's work is its compile-time code, which has run. A `main`
+            // that `#scope_file` hides was meant to run, so that is an error, as in a build.
+            if cli.plugins.is_empty() && settings.do_output && compiler.private_main().is_some() {
+                let created = workspaces.borrow().created_workspaces();
+
+                if let Some(code) = missing_main(&compiler, &path, &settings, created) {
+                    return code;
+                }
+            }
 
             if cli.plugins.is_empty() {
                 // The written code's checks, as the build's settings left them; compile-time
@@ -1165,38 +1176,6 @@ fn interpret(
             ExitCode::from(1)
         }
     }
-}
-
-/// The error for a program with no usable `main`, or `None` when it has one or its output is
-/// not an executable. `created` is how many workspaces the file's compile-time code made: a file
-/// with no `main` that made one is a build file that forgot to turn its own output off.
-fn missing_main(
-    compiler: &Compiler,
-    path: &Path,
-    settings: &BuildSettings,
-    created: usize,
-) -> Option<ExitCode> {
-    if settings.output_type != OutputType::Executable || !compiler.misses_main() {
-        return None;
-    }
-
-    let file = shown(path);
-    let help = if created > 0 {
-        format!(
-            "`{file}` built another workspace, so it is a build file: add \
-             `set_build_options_dc(.{{do_output = false}});` to its `#run` so it writes no program of its own"
-        )
-    } else {
-        format!(
-            "add `main :: () {{ ... }}` as the program's starting point, or use `{}` to only check the code",
-            jacket_config::driver::Driver::current().check(&file)
-        )
-    };
-
-    print_error(&format!(
-        "`{file}` has no `main` procedure, so there is no program to write\nhelp: {help}"
-    ));
-    Some(ExitCode::from(NO_MAIN_STATUS))
 }
 
 /// A build: write the top-level program unless the metaprogram turned its output off.
