@@ -3,7 +3,7 @@
 #module_parameters(
     // Adds `copy_0` and the other numbered copies. Each copies as `copy` does.
     with_candidates := false,
-    // Adds the unrolled fixed-size copies, such as `copy_128`.
+    // Accepted so that imports naming it compile; it adds nothing, as [copy] already covers fixed sizes.
     with_unwraps := false
 );
 
@@ -43,11 +43,6 @@
     copy_5_asm_rep :: (destination: *void, source: *void, count: s64) {
         copy(destination, source, count);
     }
-}
-
-#if with_unwraps {
-    #if CPU == .X64 {}
-
 }
 
 #scope_file
