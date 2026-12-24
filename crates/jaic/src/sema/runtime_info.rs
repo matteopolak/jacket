@@ -107,14 +107,47 @@ impl Compiler {
     /// Where the type table has `ty`: the types of no declaration first, then the others in the
     /// order they are declared in, file by file. Not by number, which depends on what a cache
     /// spared the compiler.
-    fn table_place(&self, ty: TypeId) -> (Option<(PathBuf, u32)>, String) {
+    fn table_place(&self, ty: TypeId) -> (Option<(PathBuf, u32)>, String, String) {
         let declared = self.ty.types.declaration(ty).map(|span| {
             let source = self.src.sources.get(span.file);
 
             (source.path.to_path().into_owned(), span.start)
         });
 
-        (declared, self.ty.types.name(ty))
+        let mut shape = String::new();
+
+        self.type_shape(ty, &mut shape);
+        (declared, self.ty.types.full_name(ty), shape)
+    }
+
+    /// What tells apart two types of one name: the flags of the procedure types in it.
+    fn type_shape(&self, ty: TypeId, out: &mut String) {
+        use std::fmt::Write;
+
+        use crate::types::TypeKind;
+
+        match self.ty.types.kind(ty) {
+            TypeKind::Pointer(to) => self.type_shape(*to, out),
+            TypeKind::Array {
+                elem, ..
+            } => self.type_shape(*elem, out),
+            TypeKind::Proc(p) => {
+                let flags = [
+                    p.c_varargs,
+                    p.c_call,
+                    p.no_context,
+                    p.non_pod_return,
+                    p.cpp_method,
+                ];
+                let _ = write!(out, "{:?}{:?}", flags, p.variadic);
+
+                for &t in p.params.iter().chain(&p.returns) {
+                    out.push('(');
+                    self.type_shape(t, out);
+                }
+            }
+            _ => {}
+        }
     }
 
     /// Fills the tables of `__runtime_info` again, once the keys of the globals are settled.
@@ -470,7 +503,7 @@ impl Compiler {
             .filter(|(t, _)| self.ty.snapshot_unfinished.binary_search(t).is_err())
             .collect();
 
-        entries.sort_by_key(|&(t, _)| t);
+        entries.sort_by_cached_key(|&(t, _)| (self.table_place(t), t));
         let mut table = Vec::with_capacity(entries.len());
 
         for (_, g) in entries {

@@ -257,3 +257,34 @@ main :: () {}
     );
     assert_eq!(String::from_utf8_lossy(&output.stdout), "1\n");
 }
+
+/// The table is in the order of the declarations, as the one of the finished program is, and not
+/// in the order the types were first used.
+#[test]
+fn the_table_is_in_the_order_of_the_declarations() {
+    let (_, printed) = table_passes(
+        "order",
+        r#"
+#import "Basic";
+#import "Compiler";
+
+use :: (second: Second, first: First) {}
+
+First :: struct { x: u8; }
+Second :: struct { x: u8; }
+
+#run {
+    use(.{}, .{});
+
+    for get_type_table() if it.type == .STRUCT {
+        name := (cast(*Type_Info_Struct) it).name;
+        if name == "First" || name == "Second" print("% ", name);
+    }
+}
+
+main :: () {}
+"#,
+    );
+
+    assert_eq!(printed, "First Second ");
+}
