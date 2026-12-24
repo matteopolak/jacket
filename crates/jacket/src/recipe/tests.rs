@@ -1263,3 +1263,14 @@ fn a_mistake_in_a_group_is_an_error_naming_it() {
         assert!(error.contains(says), "{lines}: {error}");
     }
 }
+
+#[test]
+fn a_define_names_the_version_being_built() {
+    let text = SMALL.replace(
+        "units = [\"small.c\"]",
+        "units = [\"small.c\"]\ndefines = [\"SMALL_VERSION=v{version}\", \"PLAIN\"]",
+    );
+    let resolved = parse(&text).unwrap().resolve("1.2", System::Linux).unwrap();
+
+    assert_eq!(resolved.build.defines, ["SMALL_VERSION=v1.2", "PLAIN"]);
+}

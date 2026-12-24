@@ -712,7 +712,7 @@ impl Recipe {
             sources,
             dependencies,
             bindings,
-            build,
+            mut build,
         } = self.options(matching.into_iter(), system).map_err(plain)?;
         let numbers = if source.separator.is_empty() {
             version.to_string()
@@ -722,6 +722,11 @@ impl Recipe {
         let tag = source.tag.replace("{version}", &numbers);
         let fill = |text: &str| text.replace("{tag}", &tag).replace("{version}", version);
         let beside = |wanted: &str| self.beside(wanted).cloned().map_err(plain);
+
+        for define in &mut build.defines {
+            *define = fill(define);
+        }
+
         let helpers = bindings
             .helpers
             .iter()
