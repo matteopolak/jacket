@@ -40,4 +40,10 @@ pub trait Memory {
         length: usize,
         change: &mut dyn FnMut(&mut [u8]),
     ) -> Result<(), Fault>;
+
+    /// A `syscall` made by the program whose memory this is, given its number and arguments:
+    /// what it returns, or `None` to leave it to the system.
+    fn system_call(&mut self, _args: &[u64; 7]) -> Option<u64> {
+        None
+    }
 }

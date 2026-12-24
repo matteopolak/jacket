@@ -59,6 +59,31 @@ impl BlockMemory<'_> {
 }
 
 impl Memory for BlockMemory<'_> {
+    /// A sandbox answers for itself; only a host with native linking reaches the system.
+    fn system_call(&mut self, args: &[u64; 7]) -> Option<u64> {
+        // It may release or protect memory found accessible, as a foreign call may.
+        super::probe::invalidate();
+
+        if self.interp.host.native_linking() {
+            return None;
+        }
+
+        let (access, addresses, layout) = (
+            self.interp.memory,
+            self.interp.addresses,
+            self.interp.layout,
+        );
+        let host = &mut self.interp.host;
+
+        // The sandbox answers as its libc stand-ins do, on the program's memory.
+        Some(super::sandbox::guest::with_memory(
+            access,
+            addresses,
+            layout,
+            || host.sandbox_syscall(args),
+        ))
+    }
+
     fn load(&mut self, address: u64, bytes: &mut [u8]) -> Result<(), Fault> {
         self.check(address)?;
 
@@ -143,9 +168,8 @@ impl Memory for BlockMemory<'_> {
     }
 }
 
-/// Whether a `syscall` may be made, and why one failed.
+/// What `cpuid` and `xgetbv` describe, and why an instruction failed.
 struct Machine {
-    sandboxed: bool,
     /// The processor `cpuid` and `xgetbv` describe, unless they ask the real one.
     described: Option<processor::Processor>,
     failed: Option<Trap>,
@@ -218,26 +242,17 @@ impl Machine {
             }
             Sem::Core(Core::Syscall) => {
                 let args = [0, 7, 6, 2, 10, 8, 9].map(|r| state.gpr[r]);
-
-                // The sandbox makes only system calls that map or release memory.
-                let allowed = !self.sandboxed || native::memory_only_syscall(&args);
-                let result = allowed
-                    .then(|| {
-                        // It may release or protect memory found accessible, as a foreign call may.
-                        super::probe::invalidate();
-                        native::syscall(&args)
-                    })
-                    .flatten();
-
-                state.gpr[RAX] = match result {
-                    Some(value) => value as u64,
-                    None if self.sandboxed => u64::MAX,
-                    None => {
-                        return Err(Trap::new(
-                            "a `syscall` runs only on a Linux x86-64 host (compile-time execution here cannot make system calls)",
-                        ));
-                    }
+                let result = state
+                    .memory
+                    .system_call(&args)
+                    .or_else(|| native::syscall(&args).map(|value| value as u64));
+                let Some(value) = result else {
+                    return Err(Trap::new(
+                        "a `syscall` runs only on a Linux x86-64 host (compile-time execution here cannot make system calls)",
+                    ));
                 };
+
+                state.gpr[RAX] = value;
             }
             Sem::Core(Core::Int3) | Sem::Scalar(XOp::Int) => {
                 return Err(Trap::new("`int` in #asm stopped the program"));
@@ -268,7 +283,6 @@ impl Interp {
                 }
 
                 let mut machine = Machine {
-                    sandboxed: !self.host.native_linking(),
                     described: self.described.clone().filter(|_| self.compile_time),
                     failed: None,
                 };

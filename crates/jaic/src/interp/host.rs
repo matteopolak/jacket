@@ -174,6 +174,13 @@ pub trait Host: Send {
         false
     }
 
+    /// What a `syscall` returns in code that has no native linking: its number, then its
+    /// arguments. Nothing of it reaches the system unless the host says so.
+    fn sandbox_syscall(&mut self, args: &[u64; 7]) -> u64 {
+        let _ = args;
+        u64::MAX
+    }
+
     /// While `on`, code reaches nothing outside the host: it starts no program, asks no
     /// service and reads no environment, whatever the host offers otherwise.
     fn confine(&mut self, on: bool) {

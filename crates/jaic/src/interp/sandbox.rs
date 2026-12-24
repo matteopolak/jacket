@@ -1104,6 +1104,16 @@ impl Host for SandboxHost {
         self.run_processes
     }
 
+    fn sandbox_syscall(&mut self, args: &[u64; 7]) -> u64 {
+        // A sketch's own code reaches nothing: the run counts as one that wanted to.
+        if self.confined.is_some() {
+            self.effects.process += 1;
+            return u64::MAX;
+        }
+
+        self.memory_syscall(args)
+    }
+
     fn confine(&mut self, on: bool) {
         if on {
             let outside = (
@@ -1209,6 +1219,10 @@ impl Host for SharedHost {
 
     fn confine(&mut self, on: bool) {
         Host::confine(&mut *self.0.borrow_mut(), on);
+    }
+
+    fn sandbox_syscall(&mut self, args: &[u64; 7]) -> u64 {
+        Host::sandbox_syscall(&mut *self.0.borrow_mut(), args)
     }
 
     fn last_command(&self) -> Option<String> {

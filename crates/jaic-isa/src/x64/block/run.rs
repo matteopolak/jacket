@@ -128,6 +128,10 @@ struct WithContext<'m> {
 }
 
 impl Memory for WithContext<'_> {
+    fn system_call(&mut self, args: &[u64; 7]) -> Option<u64> {
+        self.memory.system_call(args)
+    }
+
     fn load(&mut self, address: u64, bytes: &mut [u8]) -> Result<(), Fault> {
         let from = address
             .checked_sub(CONTEXT)
