@@ -22,6 +22,25 @@ cursor_erase_and_attributes :: () {
     expect_equal(g.cells[3].attr.bg, cast(u32) 0x010203);
 } @test
 
+// An erased or scrolled-in cell keeps the background colour and no text style.
+erased_cells_are_plain :: () {
+    g := make_grid(4, 2);
+
+    defer free_grid(*g);
+
+    for sequence: string.["\x1b[2J", "\x1b[H\x1b[K", "\x1b[H\x1b[4X", "\x1b[2;1H\n"] {
+        feed(*g, "\x1b[0;1;3;4;7;48;2;1;2;3m");
+        feed(*g, sequence);
+
+        for x: 0..3 {
+            attr := g.cells[(g.y * g.cols) + x].attr;
+
+            expect(!attr.bold && !attr.italic && !attr.underline && !attr.inverse, "% left a style", sequence);
+            expect_equal(attr.bg, cast(u32) 0x010203);
+        }
+    }
+} @test
+
 scroll_regions_and_history :: () {
     g := make_grid(4, 4);
 

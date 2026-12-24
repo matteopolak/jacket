@@ -45,8 +45,13 @@ free_grid :: (g: *Grid) {
 
 #scope_module
 
+// What erasing leaves behind: a space in the current colours, with no text style.
+blank_cell :: (g: *Grid) -> Cell {
+    return .{ attr = .{ fg = g.attr.fg, bg = g.attr.bg } };
+}
+
 clear_row :: (g: *Grid, row: int) {
-    for x: 0..g.cols - 1 g.cells[row * g.cols + x] = .{ attr = g.attr };
+    for x: 0..g.cols - 1 g.cells[row * g.cols + x] = blank_cell(g);
 }
 
 scroll_up :: (g: *Grid, count: int = 1, record_history: bool = true) {
@@ -114,10 +119,10 @@ erase_cell :: (g: *Grid, x: int, y: int) {
     at := y * g.cols + x;
     old := g.cells[at];
 
-    if old.width == 0 && x > 0 g.cells[at - 1] = .{ attr = g.attr };
-    if old.width == 2 && x + 1 < g.cols g.cells[at + 1] = .{ attr = g.attr };
+    if old.width == 0 && x > 0 g.cells[at - 1] = blank_cell(g);
+    if old.width == 2 && x + 1 < g.cols g.cells[at + 1] = blank_cell(g);
 
-    g.cells[at] = .{ attr = g.attr };
+    g.cells[at] = blank_cell(g);
 }
 
 // Columns a code point takes (0, 1 or 2) from the Unicode tables; a zero-width mark has no cell of
