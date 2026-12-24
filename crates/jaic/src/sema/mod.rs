@@ -172,6 +172,7 @@ mod epochs;
 mod expr;
 mod flow;
 mod format_check;
+mod frames;
 mod freeze;
 mod host_import;
 mod host_twin;
