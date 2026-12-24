@@ -78,8 +78,17 @@ bad_header :: () -> Response {
     return with_header(text("x"), "x-echo", "a\r\nset-cookie: evil=1");
 }
 
-bad_header :: () -> Response {
-    return with_header(text("x"), "x-echo", "a\r\nset-cookie: evil=1");
+started_slow: int;
+
+// Work that goes on after its stream was reset, as a handler's commit to a database would.
+stubborn :: () -> string {
+    started_slow += 1;
+
+    Io.with_grace(1000, #code {
+        Io.sleep(400);
+    });
+
+    return "done";
 }
 
 sized_head :: () -> Response {
@@ -1105,18 +1114,31 @@ response_injection :: (base: string, server: *Server) {
     check(header_of(result, "x-echo") == "", "is not sent: '%'", header_of(result, "x-echo"));
 }
 
-// A handler's header value may not end its line: the answer is HTTP/1.1's 500.
-response_injection :: (base: string, server: *Server) {
+// Resetting a stream does not free its place while its handler still runs (CVE-2023-44487).
+rapid_reset :: (base: string, server: *Server) {
     peer := connect_peer(server);
 
     defer disconnect(peer);
 
     handshake(peer);
 
-    result := fetch(peer, "GET", "/bad-header");
+    started_slow = 0;
 
-    check(result.status == 500, "a header with CR LF: %", result.status);
-    check(header_of(result, "x-echo") == "", "is not sent: '%'", header_of(result, "x-echo"));
+    for 1..20 {
+        id := request(peer, "GET", "/stubborn");
+
+        Io.sleep(2);
+
+        out: [..] u8;
+        out.allocator = temp;
+
+        h2_put_rst_stream(*out, id, .CANCEL);
+        send_bytes(peer, out);
+    }
+
+    Io.sleep(100);
+
+    check(started_slow <= 2, "handlers running for reset streams count against the limit of 2: %", started_slow);
 }
 
 // Frames that must be answered cannot pile up without bound while the peer reads nothing.
@@ -1165,7 +1187,6 @@ main :: () {
     get(*app, "/streamed", streamed);
     get(*app, "/missing", missing);
     get(*app, "/bad-header", bad_header);
-    get(*app, "/bad-header", bad_header);
     get(*app, "/sized", ping);
     head(*app, "/sized", sized_head);
     post(*app, "/size", size_of_body, max_body = 8 * 1024 * 1024);
@@ -1192,18 +1213,19 @@ main :: () {
     run_server(*app, negotiation);
     run_server(*app, bad_preface);
     run_server(*app, response_injection);
-    run_server(*app, response_injection);
     run_server(*app, ping_flood);
     run_server(*app, shutdown);
 
     get(*small_app, "/sleepy", sleepy);
     get(*small_app, "/ping", ping);
+    get(*small_app, "/stubborn", stubborn);
 
     small_app.config.tls = *server_config;
     defer small_app.config.tls = null;
     small_app.config.h2_max_streams = 2;
 
     run_server(*small_app, stream_limit);
+    run_server(*small_app, rapid_reset);
 
     finish();
 }
