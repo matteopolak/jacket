@@ -418,6 +418,10 @@ struct DirStream {
     entry: u64,
 }
 
+/// What a `SandboxHost` offers that reaches outside it: services, the real environment and
+/// real programs.
+type Outside = (Option<Arc<dyn crate::service::ServiceProvider>>, bool, bool);
+
 /// Collects output in memory and implements a small libc for sandboxed runs.
 #[derive(Default)]
 pub struct SandboxHost {
@@ -485,6 +489,8 @@ pub struct SandboxHost {
     win: win_children::WinChildren,
     /// What compile-time code asked that this host fakes or refuses (see `Effects`).
     effects: super::host::Effects,
+    /// `services`, `real_environment` and `run_processes` as they were, while confined.
+    confined: Option<Outside>,
     /// `getenv` results by (name, value); they stay valid for the whole run, like libc's.
     environment_texts: HashMap<(String, String), u64>,
     /// When the wall-clock limit started and how long it is (`stop_after`).
@@ -1097,6 +1103,22 @@ impl Host for SandboxHost {
         self.run_processes
     }
 
+    fn confine(&mut self, on: bool) {
+        if on {
+            let outside = (
+                self.services.take(),
+                std::mem::take(&mut self.real_environment),
+                std::mem::take(&mut self.run_processes),
+            );
+
+            self.confined.get_or_insert(outside);
+        } else if let Some((services, environment, processes)) = self.confined.take() {
+            self.services = services;
+            self.real_environment = environment;
+            self.run_processes = processes;
+        }
+    }
+
     fn last_command(&self) -> Option<String> {
         #[cfg(unix)]
         return self.last_command().map(str::to_owned);
@@ -1182,6 +1204,10 @@ impl Host for SharedHost {
 
     fn spawns_processes(&self) -> bool {
         self.0.borrow().run_processes
+    }
+
+    fn confine(&mut self, on: bool) {
+        Host::confine(&mut *self.0.borrow_mut(), on);
     }
 
     fn last_command(&self) -> Option<String> {

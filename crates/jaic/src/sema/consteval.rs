@@ -261,7 +261,19 @@ impl Compiler {
     pub fn call_thunk(&mut self, f: FnCtx, span: Span) -> Result<Vec<u64>> {
         let probe = self.ed.type_probe;
         let started = self.ct.executions;
-        let result = self.call_thunk_body(f, span);
+        let outside = self.ct.interp.host.effects();
+        let mut result = self.call_thunk_body(f, span);
+
+        // A sketch's run that wanted a program or the environment got neither: unknown result.
+        let now = self.ct.interp.host.effects();
+
+        if self.ct.sketched.is_some()
+            && (now.process, now.environment) != (outside.process, outside.environment)
+        {
+            let why = "compile-time code of a sketch reaches nothing outside";
+
+            result = err(Code::Untrusted, span, why);
+        }
 
         if let Err(e) = &result
             && !probe

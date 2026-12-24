@@ -1,4 +1,5 @@
 //! What the sketch of a polymorph nothing instantiates answers, and what it does not run.
+use jai_language_server::TextChange;
 use test_support::lsp::{at, at_last, open, project, session, uri, uri_of};
 
 /// `open` instantiates `Box` with its own `$T` while it is sketched; the `T` in `Box`'s body
@@ -115,18 +116,19 @@ fn a_sketch_runs_no_compile_time_code_on_a_constant_made_from_a_parameter() {
 
 /// A constant table and locals of the compile-time code's own are not stand-ins.
 #[test]
-fn a_sketch_generates_code_from_a_constant_table() {
-    assert!(sketch_starts_a_program(
+fn a_sketch_starts_no_program_from_a_constant_table() {
+    assert!(!sketch_starts_a_program(
         "sketch-insert-table",
         "TABLE :: string.[\"a\", \"b\"];\n    \
          #insert -> string { {start}; n := 0; for name: TABLE n += name.count; return \"\"; }",
     ));
 }
 
-/// Compile-time code that reads nothing of the procedure's runs as it does elsewhere.
+/// No build runs the compile-time code of a macro nothing expands, so opening one starts
+/// nothing, whatever the code reads.
 #[test]
-fn a_sketch_runs_compile_time_code_that_reads_no_parameter() {
-    assert!(sketch_starts_a_program(
+fn a_sketch_starts_no_program() {
+    assert!(!sketch_starts_a_program(
         "sketch-insert-independent",
         "#insert -> string { {start}; return \"\"; }",
     ));
@@ -151,4 +153,44 @@ main :: () {}
     let hover = s.hover(&uri(), at(program, "used")).unwrap().unwrap();
 
     assert_eq!(hover.contents.value, "used: s64");
+}
+
+/// What a sketch did not run is run, and its value seen, once something expands the macro.
+#[test]
+fn expanding_a_sketched_macro_runs_its_compile_time_code() {
+    let dir = project("sketch-then-expanded", &[]);
+    let marker = dir.join("started").display().to_string().replace('\\', "/");
+    let (shell, flag, command) = if cfg!(windows) {
+        ("cmd", "/c", format!("echo x>> {marker}"))
+    } else {
+        ("/bin/sh", "-c", format!("echo x >> '{marker}'"))
+    };
+    let unused = format!(
+        "#import \"Basic\";\n#import \"Process\";\n\
+         started :: () -> string {{\n    \
+         result := run_command(\"{shell}\", \"{flag}\", \"{command}\");\n    \
+         if result.type == .EXITED  return \"yes := 1;\";\n    return \"no := 1;\";\n}}\n\
+         arm :: () #expand {{\n    #insert #run started();\n}}\nmain :: () {{\n}}\n"
+    );
+    let used = unused.replace("main :: () {\n", "main :: () {\n    arm();\n");
+    let uri = uri_of(&dir.join("main.jai"));
+    let mut s = session();
+
+    s.open(uri.clone(), 1, unused.clone()).unwrap();
+    s.hover(&uri, at(&unused, "arm ::")).unwrap();
+    assert!(!dir.join("started").exists());
+    s.change(
+        &uri,
+        2,
+        &[TextChange {
+            range: None,
+            range_length: None,
+            text: used.clone(),
+        }],
+    )
+    .unwrap();
+    let hover = s.hover(&uri, at(&used, "#run")).unwrap().unwrap();
+
+    assert!(dir.join("started").exists());
+    assert!(hover.contents.value.contains("yes := 1;"), "{hover:?}");
 }

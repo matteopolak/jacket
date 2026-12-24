@@ -70,6 +70,9 @@ impl Compiler {
         let mut i = 0;
         let count = self.pr.procs.len();
 
+        // No build runs what nothing expands or instantiates, so it has no effect outside.
+        self.ct.interp.host.confine(true);
+
         while let Some(id) = self
             .pr
             .next_from(&mut i)
@@ -102,6 +105,8 @@ impl Compiler {
         if structs {
             self.ide_sketch_structs();
         }
+
+        self.ct.interp.host.confine(false);
 
         let (entities, procs) = (self.ns.entities.len(), self.pr.procs.len());
 
