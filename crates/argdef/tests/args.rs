@@ -681,3 +681,21 @@ fn a_value_name_is_quoted_for_zsh() {
 
     assert!(zsh.contains(":it'\\''s\\:x: '"), "{zsh}");
 }
+
+#[test]
+fn a_documented_positional_is_listed_by_its_name() {
+    #[derive(Args, Default)]
+    #[args(name = "listed", usage = "listed paths")]
+    struct Listed {
+        /// files to read
+        #[arg(positional)]
+        paths: Vec<String>,
+    }
+
+    let help = Listed::spec().help().render(false);
+
+    assert!(
+        help.contains("  <paths>                   files to read"),
+        "{help}"
+    );
+}

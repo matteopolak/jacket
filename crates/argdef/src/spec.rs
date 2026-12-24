@@ -103,6 +103,7 @@ impl Opt {
         match self.kind {
             Kind::Value if self.bare => format!("{names}[=<{}>]", self.value),
             Kind::Value => format!("{names} <{}>", self.value),
+            Kind::Positional if names.is_empty() => format!("<{}>", self.value),
             _ => names,
         }
     }

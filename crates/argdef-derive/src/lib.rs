@@ -256,6 +256,12 @@ fn option(
     let value = match (&arg.value, &kind.to_string()[..]) {
         (Some(v), _) => quote!(#v),
         (None, "Value") => quote!("value"),
+        (None, "Positional") => {
+            let name = ident.to_string();
+            let name = name.trim_start_matches("r#");
+
+            quote!(#name)
+        }
         _ => quote!(""),
     };
     let help = match (&arg.help, is_first) {
