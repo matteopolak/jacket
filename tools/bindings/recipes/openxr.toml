@@ -1,0 +1,104 @@
+# OpenXR, the headset and controller API, and its loader. docs/tools/recipes.md describes the format.
+# openxr_platform.h's Vulkan structures are bound. Its OpenGL, OpenGL ES, Direct3D, Metal and Android ones are
+# left out: they need those systems' headers and modules. openxr_loader_negotiation.h is for whoever writes a
+# runtime or a layer, whose functions the loader does not have, and openxr_reflection.h holds macros only.
+description = "OpenXR, for headsets and controllers"
+module = "OpenXR"
+default = "1.1.65"
+
+[source]
+repository = "https://github.com/KhronosGroup/OpenXR-SDK"
+tag = "release-{version}"
+url = "https://github.com/KhronosGroup/OpenXR-SDK/archive/refs/tags/{tag}.tar.gz"
+root = "OpenXR-SDK-release-{version}"
+# The loader is under Apache-2.0 or MIT, and has jsoncpp (MIT or public domain) built into it.
+license = ["LICENSE", "LICENSES/MIT.txt", "src/external/jsoncpp/LICENSE"]
+# Holders that LICENSE does not name appear in the files' own notices.
+notices = [
+    "src/*.c",
+    "src/*.h",
+    "src/common/*.cpp",
+    "src/common/*.h",
+    "src/common/*.hpp",
+    "src/loader/*.cpp",
+    "src/loader/*.h",
+    "src/loader/*.hpp",
+]
+
+[versions]
+"1.1.65" = "27aa797baf680c5f836b6138e78e59e2f72d6becfef6d4587ed9a57756d6d3b3"
+
+# The types of the Vulkan structures are the `Vulkan` module's.
+[sources.vulkan-headers]
+version = "1.4.372"
+url = "https://github.com/KhronosGroup/Vulkan-Headers/archive/refs/tags/v{version}.tar.gz"
+root = "Vulkan-Headers-{version}"
+sha256 = "836b7b577972bbc7b263a0f42471dae3763f73b1c9936c07995abf53daaaa182"
+license = ["LICENSE.md"]
+
+[bindings]
+headers = ["include/openxr/openxr.h", "include/openxr/openxr_platform.h"]
+includes = ["include"]
+# Vulkan's declarations and macros are the `Vulkan` module's.
+system-includes = ["@vulkan-headers/include"]
+forced-includes = ["vulkan/vulkan.h"]
+defines = ["XR_USE_GRAPHICS_API_VULKAN"]
+imports = ["Vulkan"]
+library = "libopenxr_loader"
+# `XR_MAKE_VERSION`, `XR_SUCCEEDED` and their like.
+function-macros = true
+function-macro-types = [
+    { name = "XR_MAKE_VERSION", parameters = ["u64", "u64", "u64"], result = "XrVersion" },
+    { name = "XR_VERSION_MAJOR", parameters = ["XrVersion"], result = "u16" },
+    { name = "XR_VERSION_MINOR", parameters = ["XrVersion"], result = "u16" },
+    { name = "XR_VERSION_PATCH", parameters = ["XrVersion"], result = "u32" },
+    { name = "XR_SUCCEEDED", parameters = ["XrResult"], result = "bool" },
+    { name = "XR_FAILED", parameters = ["XrResult"], result = "bool" },
+    { name = "XR_UNQUALIFIED_SUCCESS", parameters = ["XrResult"], result = "bool" },
+]
+
+[build]
+include = ["include", "src", "src/common", "src/external/jsoncpp/include"]
+units = [
+    "src/loader/android_utilities.cpp",
+    "src/loader/api_layer_interface.cpp",
+    "src/loader/loader_core.cpp",
+    "src/loader/loader_init_data.cpp",
+    "src/loader/loader_instance.cpp",
+    "src/loader/loader_logger.cpp",
+    "src/loader/loader_logger_recorders.cpp",
+    "src/loader/loader_properties.cpp",
+    "src/loader/manifest_file.cpp",
+    "src/loader/runtime_interface.cpp",
+    "src/loader/xr_generated_loader.cpp",
+    "src/common/filesystem_utils.cpp",
+    "src/common/object_info.cpp",
+    "src/xr_generated_dispatch_table_core.c",
+    "src/external/jsoncpp/src/lib_json/json_reader.cpp",
+    "src/external/jsoncpp/src/lib_json/json_value.cpp",
+    "src/external/jsoncpp/src/lib_json/json_writer.cpp",
+]
+# The loader's own exports: the API and nothing of the C++ under it.
+exports = ["xr"]
+
+[build.linux]
+defines = [
+    "XR_OS_LINUX",
+    "HAVE_SECURE_GETENV",
+    'FALLBACK_CONFIG_DIRS="/etc/xdg"',
+    'FALLBACK_DATA_DIRS="/usr/local/share:/usr/share"',
+    'SYSCONFDIR="/etc"',
+]
+cxxflags = ["-std=c++17", "-fexceptions"]
+libraries = ["stdc++", "pthread", "dl"]
+
+[build.macos]
+defines = ["XR_OS_APPLE"]
+cxxflags = ["-std=c++17", "-fexceptions"]
+libraries = ["c++"]
+
+# `XR_USE_PLATFORM_WIN32` has the loader's sources include windows.h.
+[build.windows]
+defines = ["XR_OS_WINDOWS", "XR_USE_PLATFORM_WIN32"]
+cxxflags = ["/std:c++17", "/EHsc"]
+libraries = ["advapi32"]

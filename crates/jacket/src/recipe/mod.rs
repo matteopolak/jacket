@@ -125,6 +125,11 @@ const SHIPPED: &[Shipped] = &[
         &[],
     ),
     (
+        "openxr",
+        include_str!("../../../../tools/bindings/recipes/openxr.toml"),
+        &[],
+    ),
+    (
         "opus",
         include_str!("../../../../tools/bindings/recipes/opus.toml"),
         &[(
