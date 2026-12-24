@@ -74,6 +74,10 @@ streamed :: () -> Response {
     return stream_response(produce, null, "text/plain");
 }
 
+bad_header :: () -> Response {
+    return with_header(text("x"), "x-echo", "a\r\nset-cookie: evil=1");
+}
+
 sized_head :: () -> Response {
     return with_header(status_only(200), "Content-Length", "1234");
 }
@@ -1083,6 +1087,20 @@ shutdown :: (base: string, server: *Server) {
     check(exchange.goaway && exchange.goaway_code == 0, "the server says GOAWAY with NO_ERROR: %", exchange.goaway_code);
 }
 
+// A handler's header value may not end its line: the answer is HTTP/1.1's 500.
+response_injection :: (base: string, server: *Server) {
+    peer := connect_peer(server);
+
+    defer disconnect(peer);
+
+    handshake(peer);
+
+    result := fetch(peer, "GET", "/bad-header");
+
+    check(result.status == 500, "a header with CR LF: %", result.status);
+    check(header_of(result, "x-echo") == "", "is not sent: '%'", header_of(result, "x-echo"));
+}
+
 main :: () {
     if !supported() return;
 
@@ -1095,6 +1113,7 @@ main :: () {
     get(*app, "/big", big);
     get(*app, "/streamed", streamed);
     get(*app, "/missing", missing);
+    get(*app, "/bad-header", bad_header);
     get(*app, "/sized", ping);
     head(*app, "/sized", sized_head);
     post(*app, "/size", size_of_body, max_body = 8 * 1024 * 1024);
@@ -1120,6 +1139,7 @@ main :: () {
     run_server(*app, closed_streams);
     run_server(*app, negotiation);
     run_server(*app, bad_preface);
+    run_server(*app, response_injection);
     run_server(*app, shutdown);
 
     get(*small_app, "/sleepy", sleepy);
