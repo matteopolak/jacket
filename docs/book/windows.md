@@ -72,7 +72,7 @@ draw_scene :: (width: s32, height: s32, time: float) {
 
 Pick a shader before drawing: `set_shader_for_color` for plain shapes. `immediate_quad` takes two opposite corners or four corners, and `immediate_triangle` takes three corners with a colour for each. Calls are collected and sent to the graphics card together, at `swap_buffers` at the latest.
 
-The origin is the bottom left and y grows upwards. Pass `.LEFT_HANDED` to `set_render_target` for the top left with y growing downwards.
+The origin is the bottom left and y grows upwards. Pass `.LEFT_HANDED` to `set_render_target` for the top left with y growing downwards, and `false` to `get_mouse_pointer_position` so that the pointer matches.
 
 ## Resizing
 
@@ -86,6 +86,8 @@ The origin is the bottom left and y grows upwards. Pass `.LEFT_HANDED` to `set_r
 Simp keeps the size of each window. `get_window_resizes` lists the windows that changed size this frame, and `update_window` tells Simp. Without it the picture is stretched. Read the size with `get_render_dimensions` and place things from it.
 
 ## Keys and the mouse
+
+The arrow keys move a square in this program, and a click leaves a dot under the pointer.
 
 ```jai fragment program=../examples/windows/input.jai
         now := seconds_since_init();
@@ -134,7 +136,7 @@ Multiply speeds by the time the last frame took, so that things move as fast on 
     }
 ```
 
-The last program takes a font and a picture: `jacket run text.jai -- font.ttf picture.png`.
+The last program takes a font and a picture: `jacket run text.jai -- font.ttf picture.png`. Any TrueType font and any PNG will do.
 
 `load_font` takes a folder, the name of a TrueType file and a height in pixels. `texture_load_from_file` reads PNG, JPEG and other common formats. Both need the window chosen first, and both report failure in their result.
 
@@ -152,7 +154,7 @@ The last program takes a font and a picture: `jacket run text.jai -- font.ttf pi
         draw_text(font, (window_width - width) / 2, 40, message);
 ```
 
-`set_shader_for_images` chooses the texture for the quads that follow. `prepare_text` returns the width of a line, and `draw_text` draws it with its baseline starting at the given point.
+`set_shader_for_images` chooses the texture for the quads that follow. `prepare_text` returns the width of a line, and `draw_text` draws it with its baseline starting at the given point. The text is white unless you pass `draw_text` a colour.
 
 ## Where to go next
 
