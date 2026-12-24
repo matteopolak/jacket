@@ -277,7 +277,8 @@ pub(crate) fn fenced(lines: &[&str]) -> Vec<(usize, Block)> {
 
         while i < lines.len() && lines[i].trim() != "```" {
             let line = lines[i];
-            let cut = line.len() - line.trim_start().len();
+            // Only ASCII blanks, so the cut never falls inside a wider space.
+            let cut = line.len() - line.trim_start_matches([' ', '\t']).len();
 
             code.push_str(&line[cut.min(indent)..]);
             code.push('\n');
@@ -648,8 +649,9 @@ fn relabel(text: &str, lines: &[u32], file: &Path) -> String {
         let line: usize = rest[digits_at..digits_at + digits].parse().unwrap_or(0);
         // The path before the name runs back to a space or the start of the line.
         let path_at = rest[..at]
-            .rfind(|c: char| c.is_whitespace())
-            .map_or(0, |n| n + 1);
+            .char_indices()
+            .rfind(|(_, c)| c.is_whitespace())
+            .map_or(0, |(n, c)| n + c.len_utf8());
 
         match line.checked_sub(1).and_then(|i| lines.get(i)) {
             Some(&from) if from > 0 => {
@@ -1043,6 +1045,17 @@ mod tests {
             reported_failures("t", "exited with status 1\n")
                 .0
                 .is_empty()
+        );
+    }
+
+    #[test]
+    fn wide_spaces_in_examples_and_output_are_not_cut_in_half() {
+        let blocks = fenced(&[" ```jai", "\u{3000}x := 1;", " ```"]);
+
+        assert_eq!(blocks[0].1.code, "\u{3000}x := 1;\n");
+        assert_eq!(
+            relabel("\u{3000}x/doc.jai:1", &[7], Path::new("m.jai")),
+            "\u{3000}m.jai:7"
         );
     }
 

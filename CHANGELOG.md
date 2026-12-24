@@ -550,6 +550,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - `jacket dep add` reads `ssh://git@host/...` and `https://user@host/...` addresses whole.
 - `jacket build` and `run` no longer take `-plug`, `-profile` or metaprogram arguments as `-p`.
 - A test printing a stray start marker no longer crashes `jacket test`.
+- `jacket test` no longer crashes on non-breaking or ideographic spaces in doc examples.
 
 #### Examples
 
