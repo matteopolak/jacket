@@ -1080,7 +1080,7 @@ fn call_with_unkept(addr: u64, args: &[u64], sig: &Sig, plan: &Plan) -> Result<R
             Passing::ByVal => {
                 if layout.align > 16 {
                     return Err(format!(
-                        "the interpreter cannot pass a {}-byte aligned struct by value",
+                        "compile-time code cannot pass a struct aligned to {} bytes to C by value; pass a pointer, or make the call in the compiled program",
                         layout.align
                     ));
                 }
