@@ -313,7 +313,7 @@ random_get_zero_to_one_open_new :: inline () -> float64 {
 
 // A `float` between `min` and `max`, both ends possible, computed as `min + (max - min) * r` and clamped back into the range if rounding strays. Finite bounds too far apart for that difference are weighted as `min * (1 - r) + max * r`.
 //
-// The bounds can be given in either order: with `min > max` the result lies between `max` and `min`. Equal bounds give that value. The draw has 24 bits of resolution, so the result takes at most 2^24 distinct values across the range.
+// The bounds can be given in either order: with `min > max` the result lies between `max` and `min`. Equal bounds give that value. The draw has 24 bits of resolution, so the result takes at most 2^24 distinct values across the range. An infinite bound gives an infinity or NaN.
 //
 // ```jai
 // state: Random_State;
@@ -333,7 +333,7 @@ random_get_within_range :: inline (state: *Random_State, min: float, max: float)
 
 // A `float` between `min` and `max`, both ends possible, computed as `min + (max - min) * r` and clamped back into the range if rounding strays. Finite bounds too far apart for that difference are weighted as `min * (1 - r) + max * r`.
 //
-// The bounds can be given in either order: with `min > max` the result lies between `max` and `min`. Equal bounds give that value. The draw has 24 bits of resolution, so the result takes at most 2^24 distinct values across the range.
+// The bounds can be given in either order: with `min > max` the result lies between `max` and `min`. Equal bounds give that value. The draw has 24 bits of resolution, so the result takes at most 2^24 distinct values across the range. An infinite bound gives an infinity or NaN.
 //
 // ```jai
 // state: Random_State;

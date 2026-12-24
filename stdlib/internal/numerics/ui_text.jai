@@ -640,7 +640,7 @@ handle_event :: (state: *Text_Input_State, event: Event) {
 // `inert_text` is the text shown while the input is inactive; when the program passes a different string
 // later, the input takes it as its new text. The state is found from the call location `loc` and
 // `identifier`, so inputs made from one call site need distinct identifiers. A null `theme` selects the
-// default theme. `input_action` can activate or deactivate the input from code.
+// default theme. `input_action` can activate or deactivate the input from code; a click outside does not deactivate it.
 //
 // Returns:
 // - result_action: what happened since the last call: `.ENTERED`, `.ESCAPED` and `.TEXT_MODIFIED`.

@@ -2,7 +2,8 @@
 // but do not run until `start`.
 //
 // - enable_work_stealing: lets an idle worker take work queued for another.
-// - temporary_storage_size: bytes of temporary storage for each worker.
+// - temporary_storage_size: bytes of temporary storage for each worker. It is not reset between pieces of work; a
+//   procedure that allocates there calls `reset_temporary_storage` itself.
 // - group_name: used in log messages.
 // Sources: [@mimhufford/adventofcode, 2017/14.jai:17], [@rluba/wait_group, module.jai:72], [@konnortimmons1297/code_searcher, code_search.jai:461]
 init :: (group: *Thread_Group, num_threads: s32, group_proc: Thread_Group_Proc, enable_work_stealing := false, temporary_storage_size: s32 = 16384, group_name := "") {
