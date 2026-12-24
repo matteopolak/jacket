@@ -82,7 +82,7 @@ Integers are range-checked and floats accept integers; `bool`, `string`, `Toml_D
 
 ## Errors and ownership
 
-A field is required unless it or its struct has `default`, a missing one being a `.TYPE` error whose path names it (`toml_error_path`, with array of tables elements such as `$["items"][1]["name"]`), type and range errors pointing at the value and duplicates at the second declaration. TOML's duplicate and table redefinition cases (`a = 1` then `a = 2`, `[a]` twice, `a.b = 1` then `[a]`, extending an inline table) are `.DUPLICATE` with the earlier one in `related`, and keys without a field are still validated against them before being ignored.
+A field is required unless it is a pointer or it or its struct has `default`, a missing one being a `.TYPE` error whose path names it (`toml_error_path`, with array of tables elements such as `$["items"][1]["name"]`), type and range errors pointing at the value and duplicates at the second declaration. TOML's duplicate and table redefinition cases (`a = 1` then `a = 2`, `[a]` twice, `a.b = 1` then `[a]`, extending an inline table) are `.DUPLICATE` with the earlier one in `related`, and keys without a field are still validated against them before being ignored.
 
 `from_toml` allocates strings, arrays and pointers from `context.allocator` and `free_toml(*value)` releases them and `Toml_Unknown.path`, leaving fields that still hold their declared default and `skip` or `skip_deserializing` ones, which decoding never fills. A failed decode frees what it allocated and returns a default value. `Toml_Options` (see [TOML](toml.md)) applies, plus `deny_unknown_fields`, and the module depends on `Basic`, `String` and `Compiler`.
 
