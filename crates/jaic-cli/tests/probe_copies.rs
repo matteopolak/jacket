@@ -75,23 +75,24 @@ fn interpreted_instructions_load_and_store_without_probing() {
     assert_eq!(copies(&dir, 1), copies(&dir, 50));
 }
 
-/// A page of memory followed by one that may not be touched.
+/// A page of memory followed by one that may not be touched: 64 KiB each, which is a whole number
+/// of pages on every host (macOS arm64 has 16 KiB ones).
 const GUARD_PAGE: &str = r"
 #if OS == .WINDOWS {
     Windows :: #import `Windows`;
 
     guard_page :: () -> *u8 {
-        page := cast(*u8) Windows.VirtualAlloc(null, 8192, Windows.MEM_RESERVE | Windows.MEM_COMMIT, Windows.PAGE_READWRITE);
+        page := cast(*u8) Windows.VirtualAlloc(null, 131072, Windows.MEM_RESERVE | Windows.MEM_COMMIT, Windows.PAGE_READWRITE);
         old: Windows.DWORD;
-        Windows.VirtualProtect(page + 4096, 4096, Windows.PAGE_NOACCESS, *old);
+        Windows.VirtualProtect(page + 65536, 65536, Windows.PAGE_NOACCESS, *old);
         return page;
     }
 } else {
     POSIX :: #import `POSIX`;
 
     guard_page :: () -> *u8 {
-        page := cast(*u8) POSIX.mmap(null, 8192, POSIX.PROT_READ | POSIX.PROT_WRITE, POSIX.MAP_PRIVATE | POSIX.MAP_ANONYMOUS, -1, 0);
-        POSIX.mprotect(page + 4096, 4096, 0);
+        page := cast(*u8) POSIX.mmap(null, 131072, POSIX.PROT_READ | POSIX.PROT_WRITE, POSIX.MAP_PRIVATE | POSIX.MAP_ANONYMOUS, -1, 0);
+        POSIX.mprotect(page + 65536, 65536, 0);
         return page;
     }
 }
@@ -172,7 +173,7 @@ fn an_instruction_given_a_bad_pointer_reports_it() {
             // The real instruction reads all 16 bytes, whatever its explicit length.
             (
                 "crossing",
-                "cast(u64) guard_page() + 4096 - 8",
+                "cast(u64) guard_page() + 65536 - 8",
                 "cannot be read",
             ),
         ] {
