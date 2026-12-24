@@ -362,7 +362,7 @@ The result comes back as records on the board's semihosting console, whose stand
 
 `kind` is `test`, `golden`, `compile_fail`, `doc` or `bench` (`subtest` for `@cases` cases in `list`).
 
-`--junit FILE` also writes JUnit XML.
+`--junit FILE` also writes JUnit XML. A run whose report cannot be written exits with 2.
 
 The VS Code extension and `jailsp` are built on this JSON ([VS Code extension](../editors/vscode-extension.md)). Other tools read the fields too, so add fields freely, and change or remove one only with a changelog line.
 

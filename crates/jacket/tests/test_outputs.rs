@@ -1,4 +1,5 @@
-//! What `jacket test` was asked for beyond the run: a job count larger than the tests.
+//! What `jacket test` was asked for beyond the run: a job count larger than the tests, and a
+//! `--junit` report that cannot be written.
 use std::path::Path;
 use std::process::{Command, Output};
 
@@ -16,7 +17,7 @@ fn test(project: &Path, args: &[&str]) -> Output {
 }
 
 #[test]
-fn more_jobs_than_tests_start_no_more_threads() {
+fn a_report_that_cannot_be_written_fails_the_run_and_extra_jobs_start_no_threads() {
     let _ = toolchain::paired_jaic(Path::new(env!("CARGO_BIN_EXE_jacket")));
     let root = TempDir::new("jacket-test-outputs");
 
@@ -27,4 +28,10 @@ fn more_jobs_than_tests_start_no_more_threads() {
     let many = test(&root, &["-j", "1000000000"]);
 
     assert!(many.status.success(), "{many:?}");
+
+    let lost = test(&root, &["--junit", "."]);
+    let errors = String::from_utf8_lossy(&lost.stderr);
+
+    assert_eq!(lost.status.code(), Some(2), "{lost:?}");
+    assert!(errors.contains("error: cannot write"), "{errors}");
 }

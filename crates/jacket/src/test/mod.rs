@@ -972,14 +972,20 @@ fn execute(
         .iter()
         .any(|o| o.status.fails(plan.settings.flaky_fails));
 
-    reporter.summary(
+    let reported = reporter.summary(
         &plan.cases,
         &outcomes,
         not_run,
         started.elapsed(),
         plan.settings.flaky_fails,
     );
-    let mut coverage_failed = false;
+    let mut report_failed = false;
+
+    if let Err(error) = reported {
+        crate::status::error(format_args!("{error}"));
+        report_failed = true;
+    }
+
     let mut coverage_dropped = false;
 
     if let Some(coverage) = &plan.coverage {
@@ -987,7 +993,7 @@ fn execute(
             Ok(verdict) => coverage_dropped = verdict == coverage::Verdict::Dropped,
             Err(error) => {
                 crate::status::error(format_args!("{error}"));
-                coverage_failed = true;
+                report_failed = true;
             }
         }
     }
@@ -1009,7 +1015,7 @@ fn execute(
 
     if failed || coverage_dropped {
         ExitCode::from(1)
-    } else if coverage_failed {
+    } else if report_failed {
         ExitCode::from(2)
     } else {
         ExitCode::SUCCESS
