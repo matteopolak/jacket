@@ -350,7 +350,7 @@ precedes_body :: (h: *Headers, comma: int) -> bool {
     return false;
 }
 
-// `name: T = value`, `name := value` or `T`, then `#must`. Gives the value's last token.
+// `name: T = value`, `name := value` (also written `: =`) or `T`, then `#must`. Gives the value's last token.
 return_value :: (h: *Headers, i: int, listed: bool, depth: int) -> int {
     f := h.f;
     last := -1;
@@ -358,6 +358,9 @@ return_value :: (h: *Headers, i: int, listed: bool, depth: int) -> int {
 
     if is_name(f, i) && is_punct(f, colon, ":=") {
         last = expression(h, next_code(f, colon), listed, depth);
+    } else if is_name(f, i) && is_punct(f, colon, ":") && is_punct(f, next_code(f, colon), "=") {
+        // `: =`, the same as `:=`.
+        last = expression(h, next_code(f, next_code(f, colon)), listed, depth);
     } else if is_name(f, i) && is_punct(f, colon, ":") {
         last = expression(h, next_code(f, colon), listed, depth);
 
