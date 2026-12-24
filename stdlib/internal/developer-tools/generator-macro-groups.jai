@@ -436,13 +436,13 @@ gr_peek :: (parser: *Integer_Parser, symbol: string) -> bool {
 }
 
 gr_parse_or :: (parser: *Integer_Parser) -> s64, bool {
-    value, ok := gr_parse_sum(parser);
+    value, ok := gr_parse_shift(parser);
     if !ok return 0, false;
 
     while gr_peek(parser, "|") && !gr_peek(parser, "||") {
         parser.at += 1;
 
-        other, other_ok := gr_parse_sum(parser);
+        other, other_ok := gr_parse_shift(parser);
         if !other_ok return 0, false;
 
         value |= other;
@@ -451,8 +451,24 @@ gr_parse_or :: (parser: *Integer_Parser) -> s64, bool {
     return value, true;
 }
 
+gr_parse_shift :: (parser: *Integer_Parser) -> s64, bool {
+    value, ok := gr_parse_sum(parser);
+    if !ok return 0, false;
+
+    while gr_peek(parser, "<<") {
+        parser.at += 2;
+
+        amount, amount_ok := gr_parse_sum(parser);
+        if !amount_ok || amount < 0 || amount > 62 return 0, false;
+
+        value <<= amount;
+    }
+
+    return value, true;
+}
+
 gr_parse_sum :: (parser: *Integer_Parser) -> s64, bool {
-    value, ok := gr_parse_shift(parser);
+    value, ok := gr_parse_unary(parser);
     if !ok return 0, false;
 
     while gr_peek(parser, "+") || gr_peek(parser, "-") {
@@ -460,26 +476,10 @@ gr_parse_sum :: (parser: *Integer_Parser) -> s64, bool {
 
         parser.at += 1;
 
-        other, other_ok := gr_parse_shift(parser);
+        other, other_ok := gr_parse_unary(parser);
         if !other_ok return 0, false;
 
         value = ifx minus then value - other else value + other;
-    }
-
-    return value, true;
-}
-
-gr_parse_shift :: (parser: *Integer_Parser) -> s64, bool {
-    value, ok := gr_parse_unary(parser);
-    if !ok return 0, false;
-
-    while gr_peek(parser, "<<") {
-        parser.at += 2;
-
-        amount, amount_ok := gr_parse_unary(parser);
-        if !amount_ok || amount < 0 || amount > 62 return 0, false;
-
-        value <<= amount;
     }
 
     return value, true;
