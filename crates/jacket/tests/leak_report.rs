@@ -61,7 +61,10 @@ fn golden_a_leak_is_reported_where_the_test_allocated() {
     assert!(!out.status.success(), "{text}");
     assert!(!text.contains("tracking.jai"), "{text}");
 
-    for block in GOLDEN.split("\n\n").filter(|block| !block.is_empty()) {
+    // A Windows checkout ends the golden file's lines with CRLF.
+    let golden = GOLDEN.replace("\r\n", "\n");
+
+    for block in golden.split("\n\n").filter(|block| !block.is_empty()) {
         assert!(text.contains(block), "missing:\n{block}\n\nin:\n{text}");
     }
 
