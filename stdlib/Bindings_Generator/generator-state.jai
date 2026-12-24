@@ -40,7 +40,7 @@ Generator :: struct {
     pending_bitfields: [..] *Bitfield;
     unique_objc_selectors: [..] string;
     com_uuids: [..] ComUuid;
-    function_macros: [..] Function_Macro; // With `bind_function_like_macros`, written by `binding_function_macros`.
+    function_macros: [..] Function_Macro; // With `bind_function_like_macros` and `bind_type_macros`, written by `binding_function_macros`.
 
     // The canonical types, shared by every declaration that uses them.
     type_def_void: *CType;

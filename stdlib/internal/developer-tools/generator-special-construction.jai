@@ -325,6 +325,8 @@ gm_macro_definition :: (cur: CXCursor) -> *Declaration {
     clang_getSpellingLocation(clang_getCursorLocation(cur), *file, null, null, null);
     if !file return null;
 
+    gm_record_type_macro(cur);
+
     spelling := clang_getCursorSpelling(cur);
 
     defer clang_disposeString(spelling);

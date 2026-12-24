@@ -7,11 +7,14 @@
 // The types are checked by the compiler: the headers are parsed once more with a variable of each parameter's type
 // and a call of the macro on them, which also gives the result type. A macro that does not compile, whose types have
 // no Jai spelling, or whose body uses a name the bindings do not declare is left out, and so is a macro that calls it.
+//
+// With `bind_type_macros`, an object-like macro whose body is a C type is a name for the type. The same parse gives it.
 #scope_module
 
-// A function-like macro of the headers, as its tokens.
+// A function-like macro of the headers, or one that names a type, as its tokens.
 Function_Macro :: struct {
     name: string;
+    names_type: bool;
     parameters: [..] string;
     body: [..] Function_Macro_Token;
     location: Location;
@@ -25,46 +28,19 @@ Function_Macro_Token :: struct {
 
 // Keeps the function-like macro `cur` for [binding_function_macros] when the options bind them.
 gm_record_function_macro :: (cur: CXCursor) {
-    generator := gm_active_generator();
-    session := gm_current_session();
     options := gm_active_options();
+    if !options || !options.bind_function_like_macros return;
 
-    if !generator || !session || !options || !options.bind_function_like_macros return;
-    if gr_system_ignored(cur, options) return;
-
-    file: CXFile;
-
-    clang_getSpellingLocation(clang_getCursorLocation(cur), *file, null, null, null);
-    if !file return;
-
-    tokens: *CXToken;
-    count: u32;
-
-    clang_tokenize(generator.translation_unit, clang_getCursorExtent(cur), *tokens, *count);
-
-    defer if tokens clang_disposeTokens(generator.translation_unit, tokens, count);
-
-    texts: [..] Function_Macro_Token;
+    texts, found := fm_macro_tokens(cur, options);
 
     defer array_free(texts);
-
-    for index: 0..cast(s64) count - 1 {
-        kind := clang_getTokenKind(tokens[index]);
-        if kind == .Comment continue;
-
-        spelling := clang_getTokenSpelling(generator.translation_unit, tokens[index]);
-
-        defer clang_disposeString(spelling);
-        array_add(*texts, .{ fm_spliced(to_string(clang_getCString(spelling))), kind });
-    }
-
     // NAME ( parameters ) body
-    if texts.count < 4 || texts[1].text != "(" return;
+    if !found || texts.count < 4 || texts[1].text != "(" return;
 
+    session := gm_current_session();
     macro: Function_Macro;
-    macro.name = Generator_Session.copy_text(session, texts[0].text);
-
     at := 2;
+
     if texts[at].text != ")" {
         while true {
             if at >= texts.count || texts[at].kind != .Identifier return;
@@ -83,30 +59,39 @@ gm_record_function_macro :: (cur: CXCursor) {
     at += 1;
     if at >= texts.count return;
 
-    for index: at..texts.count - 1 {
-        token := texts[index];
-        // Stringizing, token pasting and variadic arguments have no procedure form.
-        if token.text == "#" || token.text == "##" || token.text == "__VA_ARGS__" return;
-        Generator_Session.append_movable_owned(session, *macro.body, Function_Macro_Token.{ Generator_Session.copy_text(session, token.text), token.kind });
+    body := array_view(texts, at);
+    // Stringizing, token pasting and variadic arguments have no procedure form.
+    for body if it.text == "#" || it.text == "##" || it.text == "__VA_ARGS__" return;
+
+    fm_keep_macro(cur, *macro, texts[0].text, body);
+}
+
+// Keeps the object-like macro `cur` for [binding_function_macros] when its body can be a type and the options bind them.
+gm_record_type_macro :: (cur: CXCursor) {
+    options := gm_active_options();
+    if !options || !options.bind_type_macros return;
+
+    texts, found := fm_macro_tokens(cur, options);
+
+    defer array_free(texts);
+    if !found || texts.count < 2 return;
+
+    body := array_view(texts, 1);
+
+    for body {
+        if it.kind == .Identifier || (it.text == "*" && it_index) continue;
+        if it.kind != .Keyword || !array_find(TYPE_KEYWORDS, it.text) return;
     }
 
-    fill_location(*macro.location, cur);
-    gm_fill_native_comment(*macro.comment, cur, macro.location);
-
-    // A later definition replaces an earlier one.
-    for *existing: generator.function_macros {
-        if existing.name != macro.name continue;
-        existing.* = macro;
-        return;
-    }
-
-    Generator_Session.append_owned(session, *generator.function_macros, macro);
+    macro: Function_Macro;
+    macro.names_type = true;
+    fm_keep_macro(cur, *macro, texts[0].text, body);
 }
 
 // Appends the bound function-like macros as inline procedures. `existing` holds the declarations already written,
 // whose names a macro must not take.
 binding_function_macros :: (builder: *String_Builder, generator: *Generator, options: *Generate_Bindings_Options, existing: [] *Declaration) {
-    if !options.bind_function_like_macros || !generator.function_macros.count return;
+    if !generator.function_macros.count return;
 
     session := gm_current_session();
     if !session || !session.parse_input || !generator.translation_unit return;
@@ -121,39 +106,9 @@ binding_function_macros :: (builder: *String_Builder, generator: *Generator, opt
     fm_read_unit(*state);
     array_reserve(*state.entries, generator.function_macros.count);
 
-    for *macro: generator.function_macros {
-        entry := array_add(*state.entries);
-        entry.macro = macro;
-        entry.index = state.entries.count - 1;
-        array_resize(*entry.parameter_c, macro.parameters.count);
-        array_resize(*entry.parameter_jai, macro.parameters.count);
-        array_resize(*entry.given_jai, macro.parameters.count);
+    for *generator.function_macros fm_read_macro(*state, it);
 
-        parser: FM_Parser;
-        parser.state = *state;
-        parser.tokens = macro.body;
-        parser.parameters = macro.parameters;
-        parser.entry = entry;
-        entry.tree = fm_parse_body(*parser);
-        if !entry.tree || parser.failed || parser.at != parser.tokens.count {
-            entry.rejected = true;
-            continue;
-        }
-
-        for given: options.function_like_macro_types {
-            if given.name != macro.name continue;
-
-            for type, index: given.parameters {
-                if index >= macro.parameters.count || !type continue;
-                entry.given_jai[index] = type;
-                entry.parameter_c[index] = fm_c_from_jai(type);
-            }
-
-            entry.result_given = given.result;
-        }
-    }
-
-    for *entry: state.entries if !entry.rejected fm_find_callees(*state, entry, entry.tree);
+    for *entry: state.entries if entry.tree && !entry.rejected fm_find_callees(*state, entry, entry.tree);
 
     // Each round types what the last probe made known, and probes the macros whose parameters are all typed.
     while true {
@@ -162,7 +117,7 @@ binding_function_macros :: (builder: *String_Builder, generator: *Generator, opt
             changed = false;
 
             for *entry: state.entries {
-                if entry.rejected || entry.probed continue;
+                if entry.rejected || entry.probed || !entry.tree continue;
                 if fm_infer(*state, entry, entry.tree) changed = true;
             }
         }
@@ -185,7 +140,7 @@ binding_function_macros :: (builder: *String_Builder, generator: *Generator, opt
 
     for *entry: state.entries {
         if entry.rejected || !entry.probed || entry.failed continue;
-        entry.text = fm_procedure(*state, entry);
+        entry.text = ifx entry.macro.names_type then sprint("% :: %;\n", entry.macro.name, entry.cast_jai[0]) else fm_procedure(*state, entry);
         if !entry.text entry.failed = true;
     }
 
@@ -222,6 +177,104 @@ binding_function_macros :: (builder: *String_Builder, generator: *Generator, opt
 }
 
 #scope_file
+
+// Adds an entry for `macro` with what its body says before the headers are asked. A body that cannot be read is rejected.
+fm_read_macro :: (state: *FM_State, macro: *Function_Macro) {
+    entry := array_add(*state.entries);
+    entry.macro = macro;
+    entry.index = state.entries.count - 1;
+    array_resize(*entry.parameter_c, macro.parameters.count);
+    array_resize(*entry.parameter_jai, macro.parameters.count);
+    array_resize(*entry.given_jai, macro.parameters.count);
+
+    parser: FM_Parser;
+    parser.state = state;
+    parser.tokens = macro.body;
+    parser.parameters = macro.parameters;
+    parser.entry = entry;
+
+    if macro.names_type {
+        // A name that is no type of the headers makes the body a value or a part of something else.
+        for macro.body {
+            parser.at = it_index;
+            if it.text != "*" && !fm_starts_type(*parser, 0) entry.rejected = true;
+        }
+
+        array_add(*entry.casts, macro.name);
+
+        return;
+    }
+
+    entry.tree = fm_parse_body(*parser);
+    if !entry.tree || parser.failed || parser.at != parser.tokens.count {
+        entry.rejected = true;
+        return;
+    }
+
+    for given: state.options.function_like_macro_types {
+        if given.name != macro.name continue;
+
+        for type, index: given.parameters {
+            if index >= macro.parameters.count || !type continue;
+            entry.given_jai[index] = type;
+            entry.parameter_c[index] = fm_c_from_jai(type);
+        }
+
+        entry.result_given = given.result;
+    }
+}
+
+// The tokens of the macro `cur`, its name first, without comments; false when the macro is not one to bind.
+fm_macro_tokens :: (cur: CXCursor, options: *Generate_Bindings_Options) -> [..] Function_Macro_Token, bool {
+    generator := gm_active_generator();
+    texts: [..] Function_Macro_Token;
+
+    if !generator || !gm_current_session() || gr_system_ignored(cur, options) return texts, false;
+
+    file: CXFile;
+
+    clang_getSpellingLocation(clang_getCursorLocation(cur), *file, null, null, null);
+    if !file return texts, false;
+
+    tokens: *CXToken;
+    count: u32;
+
+    clang_tokenize(generator.translation_unit, clang_getCursorExtent(cur), *tokens, *count);
+
+    defer if tokens clang_disposeTokens(generator.translation_unit, tokens, count);
+
+    for index: 0..cast(s64) count - 1 {
+        kind := clang_getTokenKind(tokens[index]);
+        if kind == .Comment continue;
+
+        spelling := clang_getTokenSpelling(generator.translation_unit, tokens[index]);
+
+        defer clang_disposeString(spelling);
+        array_add(*texts, .{ fm_spliced(to_string(clang_getCString(spelling))), kind });
+    }
+
+    return texts, true;
+}
+
+// Adds `macro`, the macro of `cur`, to the generator's. A later definition of a name replaces an earlier one.
+fm_keep_macro :: (cur: CXCursor, macro: *Function_Macro, name: string, body: [] Function_Macro_Token) {
+    generator := gm_active_generator();
+    session := gm_current_session();
+
+    macro.name = Generator_Session.copy_text(session, name);
+    for body Generator_Session.append_movable_owned(session, *macro.body, Function_Macro_Token.{ Generator_Session.copy_text(session, it.text), it.kind });
+
+    fill_location(*macro.location, cur);
+    gm_fill_native_comment(*macro.comment, cur, macro.location);
+
+    for *existing: generator.function_macros {
+        if existing.name != macro.name continue;
+        existing.* = macro.*;
+        return;
+    }
+
+    Generator_Session.append_owned(session, *generator.function_macros, macro.*);
+}
 
 // A token's spelling without the backslash-newlines inside it: libclang spells the token after a continued line with
 // the backslash and the newline in front of it.
@@ -451,7 +504,7 @@ fm_parse_binary :: (parser: *FM_Parser, minimum: int) -> *FM_Node {
     return left;
 }
 
-TYPE_KEYWORDS :: string.["void", "char", "short", "int", "long", "float", "double", "signed", "unsigned", "_Bool", "const", "volatile", "struct", "union", "enum"];
+TYPE_KEYWORDS :: string.["void", "char", "short", "int", "long", "float", "double", "signed", "unsigned", "_Bool", "bool", "const", "volatile", "struct", "union", "enum"];
 
 fm_starts_type :: (parser: *FM_Parser, offset: int) -> bool {
     if parser.at + offset >= parser.tokens.count return false;
@@ -806,12 +859,14 @@ fm_probe :: (state: *FM_State, ready: [] *FM_Entry) -> bool {
             array_add(*owners, entry.index);
         }
 
+        entry.probed = true;
+        if entry.macro.names_type continue;
+
         print_to_builder(*lines, "static void %s_%(void) { %(", PROBE_PREFIX, entry.index, entry.macro.name);
         for 0..entry.parameter_c.count - 1 print_to_builder(*lines, "%(*%a_%_%)", ifx it then ", " else "", PROBE_PREFIX, entry.index, it);
 
         append(*lines, "); }\n");
         array_add(*owners, entry.index);
-        entry.probed = true;
     }
 
     if lines.failed return false;
@@ -868,6 +923,8 @@ fm_probe :: (state: *FM_State, ready: [] *FM_Entry) -> bool {
             entry.cast_jai[index] = fm_variable_type(state, tprint("%c_%_%", PROBE_PREFIX, entry.index, index));
             if !entry.cast_jai[index] entry.failed = true;
         }
+
+        if entry.macro.names_type continue;
 
         found, function := FM_Table.table_find(*state.probe_cursors, tprint("%s_%", PROBE_PREFIX, entry.index));
         if !found {

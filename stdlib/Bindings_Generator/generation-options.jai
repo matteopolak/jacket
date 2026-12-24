@@ -224,6 +224,13 @@ Generate_Bindings_Options :: struct #type_info_none {
     // options.bind_function_like_macros = true; // `#define MAJOR(v) ((unsigned) (v) >> 22)` is `MAJOR :: inline (v: u32) -> u32`
     // ```
     bind_function_like_macros := false;
+    // Writes a macro that is another name for a C type as a name for the Jai type.
+    //
+    // ```jai,only(linux, macos, windows) no_run
+    // options: Generate_Bindings_Options;
+    // options.bind_type_macros = true; // `Bool :: s32;` for `#define Bool int`
+    // ```
+    bind_type_macros := false;
     // The types of function-like macros whose body does not give them all, as Jai types. With `bind_function_like_macros`.
     function_like_macro_types: [..] Function_Like_Macro_Types;
     // A type written in place of a parameter type the body gives, as {inferred, written}: Xlib's macros cast the display

@@ -600,6 +600,7 @@ MODULES :: Module.[
         prefix_libraries = .[.["glX", "glx"]],
         // The display macros take the `*Display` a program holds and cast it to `_XPrivDisplay`; a screen number is
         // only an index, and an image only calls through its own function pointer.
+        type_macros = true,
         function_macros = true,
         function_macro_parameter_types = .[.["_XPrivDisplay", "*Display"]],
         function_macro_types = .[

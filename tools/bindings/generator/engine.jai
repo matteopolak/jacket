@@ -142,6 +142,8 @@ Module :: struct @json(default, deny_unknown_fields) {
     function_macros: bool;
     function_macro_types: [] Macro_Types;
     function_macro_parameter_types: [][2] string;
+    // A macro that is another name for a C type names the Jai type (`bind_type_macros`).
+    type_macros: bool;
     // A file of `function identifier library` lines: the library each listed function is in, with the identifier it is
     // declared as. `generate.py` writes it from the import definitions of the MinGW-w64 C runtime.
     libraries_file: string;
@@ -412,6 +414,8 @@ apply_module_options :: (options: *B.Generate_Bindings_Options, module: *Module,
     for module.system_types array_add(*options.system_types_to_include, it);
 
     if module.bind_referenced_types || (BINDINGS_OS == Operating_System_Tag.LINUX && module.linux_bind_referenced_types) options.bind_referenced_system_types = true;
+
+    options.bind_type_macros = module.type_macros;
 
     if module.function_macros {
         options.bind_function_like_macros = true;

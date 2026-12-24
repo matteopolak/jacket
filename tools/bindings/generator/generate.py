@@ -24,7 +24,6 @@ import sys
 import tempfile
 from pathlib import Path
 
-import function_macros
 import member_aliases
 import notes
 import part_imports
@@ -924,10 +923,6 @@ def generate(module, jaic, jaifmt, scratch, system, clang_arguments, aftermath, 
             text += '\n#scope_export\n' + dxc_identifiers(header_text)
         elif module in WINDOWS_ONLY:
             text += '\n#scope_export\n' + com_identifiers(text, Path(folders[0].split('=', 1)[1]) / 'mingw-w64-headers/include')
-        if module in function_macros.TYPE_ALIASES and not raw_only and not group:
-            pinned = dict(entry.split('=', 1) for entry in folders)
-            text += '\n#scope_export\n' + function_macros.declarations(
-                module, lambda pin, header: (Path(pinned[pin]) / header).read_text(errors='replace', encoding='utf-8'))
         return text
 
     # The module's own file first, then each group of its declarations: the generator writes the declarations of
