@@ -442,6 +442,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - The kvdb example opens logs over 1 GiB and accepts a SET64 of the largest value.
 - Removing the same entry twice in one `Table` or `Map` loop asserts instead of miscounting.
 - `Program_Print` writes files that share a name to separate outputs.
+- `print_vars` and `Program_Print` write `1.5` as `1.5`, not `0.00000015e7`.
 
 #### Bindings
 
