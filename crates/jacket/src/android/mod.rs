@@ -154,7 +154,7 @@ fn try_build(args: &[OsString], bundle: bool, ctx: &Context) -> Result<Made, Str
 
         env.extend(crate::tools::driver_env());
         let code = crate::tools::status(jaic.as_os_str(), &argv, &env)
-            .map_err(|e| format!("could not start `jaic`: {e}"))?;
+            .map_err(|e| crate::tools::not_started(&jaic, &e))?;
 
         if code != 0 {
             return Err(format!("`jaic` failed for {abi}"));

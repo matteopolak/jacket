@@ -289,7 +289,7 @@ fn run_jaic(check: bool, args: &[OsString], ctx: &compile::Context) -> ExitCode 
         match tools::status(jaic.as_os_str(), argv, env) {
             Ok(code) => ExitCode::from(code),
             Err(error) => {
-                crate::status::error(format_args!("could not start `jaic`: {error}"));
+                crate::status::error(tools::not_started(jaic, &error));
                 ExitCode::from(127)
             }
         }
@@ -506,7 +506,7 @@ fn run_program(args: &[OsString], ctx: &compile::Context) -> ExitCode {
         Ok(0) => {}
         Ok(code) => return ExitCode::from(code),
         Err(error) => {
-            crate::status::error(format_args!("could not start `jaic`: {error}"));
+            crate::status::error(tools::not_started(&jaic, &error));
             return ExitCode::from(127);
         }
     }
