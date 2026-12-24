@@ -438,6 +438,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - `Extensions/Audio` opens Vorbis files with long or non-ASCII paths on Windows.
 - Windows: compile-time code in two workspaces can capture process output at the same time.
 - The kvdb example opens logs over 1 GiB and accepts a SET64 of the largest value.
+- Removing the same entry twice in one `Table` or `Map` loop asserts instead of miscounting.
 
 #### Bindings
 

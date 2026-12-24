@@ -466,7 +466,8 @@ deinit :: (table: *Table) {
 // Lets a table be used in a `for` loop: `it` is the value and `it_index` the key.
 //
 // `for *table` gives a pointer to the value to change it in place, and `for <` goes in reverse slot order.
-// Inside the body `remove it;` deletes the current entry (it leaves a marker, as `table_remove` does). Entries
+// Inside the body `remove it;` deletes the current entry (it leaves a marker, as `table_remove` does); a second
+// one for the same entry is an assertion failure. Entries
 // come in slot order, not in the order they were added in. Do not add to the table in the body, since growth
 // moves the entries mid-loop.
 //
@@ -496,14 +497,12 @@ for_expansion :: (table: *$T/Table, body: Code, flags: For_Flags) #expand {
             #if (flags & .POINTER) != 0 {
                 `it := *entry.value;
                 #insert (remove = {
-                    entry.hash = REMOVED_HASH;
-                    table.count -= 1;
+                    remove_visited(table, entry);
                 }) body;
             } else {
                 `it := entry.value;
                 #insert (remove = {
-                    entry.hash = REMOVED_HASH;
-                    table.count -= 1;
+                    remove_visited(table, entry);
                 }) body;
             }
         }
@@ -516,14 +515,12 @@ for_expansion :: (table: *$T/Table, body: Code, flags: For_Flags) #expand {
             #if (flags & .POINTER) != 0 {
                 `it := *entry.value;
                 #insert (remove = {
-                    entry.hash = REMOVED_HASH;
-                    table.count -= 1;
+                    remove_visited(table, entry);
                 }) body;
             } else {
                 `it := entry.value;
                 #insert (remove = {
-                    entry.hash = REMOVED_HASH;
-                    table.count -= 1;
+                    remove_visited(table, entry);
                 }) body;
             }
         }
@@ -569,6 +566,14 @@ Hash :: #import "Hash";
 // The most entries whose slot count can be computed: sizing multiplies a count by 100.
 MAX_SIZED_ENTRIES :: 0x7FFF_FFFF_FFFF_FFFF / 100;
 TOO_LARGE :: "Hash_Table: that many entries cannot be sized";
+
+// What `remove` does in a `for` loop over a table.
+remove_visited :: (table: *$T, entry: *T.Entry) {
+    assert(entry.hash >= FIRST_VALID_HASH, "Hash_Table: this entry was already removed");
+
+    entry.hash = REMOVED_HASH;
+    table.count -= 1;
+}
 
 // Advance at the next condition evaluation: continue advances, break does not.
 walk_probe_hash :: inline (table: $T, index: *u32, first: *bool) -> u32 {

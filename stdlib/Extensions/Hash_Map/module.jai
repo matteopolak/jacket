@@ -314,7 +314,8 @@ free :: (map: *Map) {
 }
 
 // `for value, key: map {...}` visits every entry: `it` is the value (a pointer to it under
-// `for *`), `it_index` the key. `remove it` takes the current entry out. Anything else that
+// `for *`), `it_index` the key. `remove it` takes the current entry out, and a second one for the
+// same entry is an assertion failure. Anything else that
 // changes the map inside the loop, adding included, invalidates the loop.
 //
 // ```jai
@@ -669,6 +670,8 @@ claim :: (map: *Map, key: map.Key, value: map.Value, start: s64, tag: u8, free_s
 // A slot whose group still has an empty one can be emptied: no probe ever went past that group.
 // Otherwise it becomes deleted so probes carry on through it.
 remove_slot :: (map: *Map, slot: s64) {
+    assert(map.control[slot] & 0x80 == 0, "Extensions/Hash_Map: this entry was already removed");
+
     base := map.control + slot - (slot & (GROUP_SIZE - 1));
 
     if match_empty(base) != 0 {
