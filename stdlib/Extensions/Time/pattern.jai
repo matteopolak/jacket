@@ -455,6 +455,12 @@ finish_pattern :: ($T: Type, v: *Pattern_Parse, r: *Text_Reader, options: Time_O
             }
 
             instant = ts;
+
+            // In a fold, the abbreviation says which reading is meant.
+            if !v.has_offset && v.abbreviation.count != 0 && abbreviation_at(zone, ts) != v.abbreviation {
+                later, le := to_timestamp(zone, .{ d, t }, .LATER);
+                if le.kind == .NONE && abbreviation_at(zone, later) == v.abbreviation instant = later;
+            }
         }
 
         if v.has_offset && offset_at(zone, instant).seconds != v.offset.seconds return .{}, .{ .OFFSET_CONFLICT, "conflicting offset", r.at };
