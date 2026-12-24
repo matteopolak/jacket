@@ -217,12 +217,25 @@ impl Compiler {
     /// The error for `name`, which nothing in `scope` declares. The help for a name that is a
     /// member of an enum is added where the error is reported (`with_name_suggestion`).
     fn unknown_identifier(&self, scope: ScopeId, name: Sym, span: Span) -> Diagnostic {
-        Diagnostic::new(
+        let mut error = Diagnostic::new(
             Code::UnknownIdentifier,
             span,
             format!("unknown identifier `{name}`"),
         )
-        .with_data(Data::Scope(scope.0))
+        .with_data(Data::Scope(scope.0));
+
+        // It is declared under an `#if` that failed: that failure is the cause.
+        if let Some(cause) = self.waiting_on(scope, name) {
+            error.notes.push((
+                cause.span,
+                format!(
+                    "`{name}` is declared under an `#if` that failed here: {}",
+                    cause.message
+                ),
+            ));
+        }
+
+        error
     }
 
     /// `e` with its bare member names written as `.NAME`, when it is one (`READ`) or flag

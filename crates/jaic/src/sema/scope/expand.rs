@@ -268,6 +268,8 @@ impl Compiler {
                         ItemWait::Declaration => {
                             item.stalled_at = Some(stalled);
                             item.stalled_misses = stalled_misses;
+                            // What a lookup of a name it would declare reports (`waiting_on`).
+                            item.blocked = result.err();
                         }
                         // A constant still being resolved is part of the lookup that brought us
                         // here: the item is tried again once it is done.
@@ -642,6 +644,7 @@ impl Compiler {
                 (item.state == PendingState::Waiting && declares_name(&item.stmt, name))
                     .then_some(item.blocked.as_ref())
                     .flatten()
+                    .filter(|e| e.code == Code::CircularDependency)
             });
             let Some(blocked) = blocked else {
                 continue;
@@ -659,6 +662,27 @@ impl Compiler {
         }
 
         None
+    }
+}
+
+impl Compiler {
+    /// Why an item that would declare `name` in a scope around `scope` has not expanded yet:
+    /// the failure it waits to get past.
+    pub(in crate::sema) fn waiting_on(
+        &self,
+        scope: ScopeId,
+        name: crate::sema::Sym,
+    ) -> Option<&crate::diagnostics::Diagnostic> {
+        std::iter::successors(Some(scope), |&sid| self.scope(sid).parent).find_map(|sid| {
+            let s = self.scope(sid);
+
+            s.pending[s.pending_done..]
+                .iter()
+                .filter(|item| {
+                    item.state == PendingState::Waiting && declares_name(&item.stmt, name)
+                })
+                .find_map(|item| item.blocked.as_deref())
+        })
     }
 }
 
