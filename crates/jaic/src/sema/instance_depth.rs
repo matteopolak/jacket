@@ -7,7 +7,7 @@
 //! progress (a macro expansion keeps the level of the body that expands it) and the scopes it is
 //! written in (a constant of an instance resolved later keeps the instance's level).
 use crate::diagnostics::Code;
-use crate::sema::{Compiler, HashMap, Result, ScopeId, Span, Sym, err};
+use crate::sema::{Compiler, HashMap, HashSet, Result, ScopeId, Span, Sym, err};
 
 /// Most instances that may be nested, each made by the one before. Miri interprets the
 /// compiler too slowly to nest thousands, so its tests reach a lower bound by the same code.
@@ -23,6 +23,8 @@ pub(in crate::sema) struct InstanceDepth {
     current: u32,
     /// The level of each instance, by the scope that holds its bindings.
     scopes: HashMap<ScopeId, u32>,
+    /// The `#modify` blocks being run ([`Compiler::without_reentry`]).
+    modifying: HashSet<(ScopeId, Span)>,
 }
 
 impl Compiler {
@@ -86,6 +88,43 @@ impl Compiler {
         Ok(())
     }
 
+    /// Runs `f`, which evaluates the type or the default of a parameter of `name`, one level down:
+    /// it may use another instance of `name`, whose parameters are evaluated in turn.
+    pub(in crate::sema) fn evaluating_parameter<T>(
+        &mut self,
+        name: Sym,
+        span: Span,
+        f: impl FnOnce(&mut Self) -> Result<T>,
+    ) -> Result<T> {
+        self.keeping_instance_depth(|c| {
+            c.enter_instance(name, span)?;
+            f(c)
+        })
+    }
+
+    /// Runs `f`, which compiles and runs the `#modify` block at `key` (its declaring scope and
+    /// span) of `name`, and reports a block that needs itself. All of a block is compiled for
+    /// every instance, so one that uses another instance of its own declaration never ends.
+    pub(in crate::sema) fn without_reentry<T>(
+        &mut self,
+        key: (ScopeId, Span),
+        name: impl std::fmt::Display,
+        f: impl FnOnce(&mut Self) -> Result<T>,
+    ) -> Result<T> {
+        if !self.pr.depth.modifying.insert(key) {
+            return err(
+                Code::CyclicCompileTime,
+                key.1,
+                format!("the `#modify` block of `{name}` needs itself"),
+            );
+        }
+
+        let result = f(self);
+
+        self.pr.depth.modifying.remove(&key);
+        result
+    }
+
     /// Records that `scope` holds the bindings of the instance being made.
     pub(in crate::sema) fn note_instance_scope(&mut self, scope: ScopeId) {
         self.pr.depth.scopes.insert(scope, self.pr.depth.current);
@@ -145,6 +184,27 @@ mod tests {
             matches!(code, Code::TooManyInstances | Code::CallMismatch)
                 && message.contains("polymorphic instances"),
             "{program}: {code:?}: {message}"
+        );
+    }
+
+    #[test]
+    fn a_struct_parameter_that_recurses_through_instances_is_an_error() {
+        assert_nests_too_deep("S :: struct (a: int = size_of(S)) {}\nmain :: () { s: S; }");
+        assert_nests_too_deep("S :: struct (T: Type = S) {}\nmain :: () { s: S; }");
+        assert_nests_too_deep("S :: struct (a: S(1)) {}\nmain :: () { s: S(1); }");
+        assert_nests_too_deep(
+            "A :: struct (x: B(1)) {}\nB :: struct (y: A(1)) {}\nmain :: () { s: A(1); }",
+        );
+    }
+
+    #[test]
+    fn a_struct_parameter_may_use_other_instances_of_its_struct() {
+        assert_eq!(
+            check(
+                "S :: struct (n: int, sum: int = #ifx n == 0 then 0 else n + S(n - 1).sum) {}\n\
+                 main :: () { #assert S(5).sum == 15; }",
+            ),
+            Ok(())
         );
     }
 

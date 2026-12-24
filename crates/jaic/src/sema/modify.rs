@@ -238,6 +238,21 @@ impl Compiler {
         what: &str,
         span: Span,
     ) -> Result<Vec<(Sym, Value, TypeId)>> {
+        // A block that needs another instance of its own procedure or struct would be compiled
+        // again while it is being compiled, without end.
+        self.without_reentry((def_scope, block.span), what.trim_matches('`'), |c| {
+            c.run_modify_block_once(def_scope, block, names, what, span)
+        })
+    }
+
+    fn run_modify_block_once(
+        &mut self,
+        def_scope: ScopeId,
+        block: &ast::Block,
+        names: ModifyNames,
+        what: &str,
+        span: Span,
+    ) -> Result<Vec<(Sym, Value, TypeId)>> {
         if !self.ed.is_live() {
             return self.run_modify_block_quoted(def_scope, block, names, what, span);
         }

@@ -1,4 +1,5 @@
-//! `Code` that inserts or types itself must be reported, not followed until the stack ends.
+//! Compile-time evaluation that needs itself (`Code`, `#modify`) is reported, not followed until
+//! the stack ends.
 //!
 //! Ours: jaic's own representations, checks and compile pipeline
 use test_support::compiler::compile_with_stdlib;
@@ -34,4 +35,18 @@ fn code_typed_by_its_own_type_is_reported() {
     let error = error_of("C :: #code C.type; main :: () { x: C.type; }");
 
     assert!(error.contains("depends on itself"), "{error}");
+}
+
+#[test]
+fn a_modify_block_that_needs_itself_is_reported() {
+    for source in [
+        "f :: (x: $T) #modify { if T != int f(1); return true; } {} main :: () { f(1.0); }",
+        "f :: (x: $T) #modify { f(2); return true; } {} main :: () { f(1.0); }",
+        "S :: struct(T: Type) #modify { if T != int { s: S(int); } return true; } { x: T; }\n\
+         main :: () { s: S(float); }",
+    ] {
+        let error = error_of(source);
+
+        assert!(error.contains("needs itself"), "{source}\n{error}");
+    }
 }
