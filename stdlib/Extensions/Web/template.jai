@@ -53,12 +53,15 @@ Template :: struct {
     }
     // Appends a typed template hole. An unsupported type is reported at byte `offset` of the
     // template `source`, which starts at `start`.
-    value :: (out: *Out, v: $T, $attribute: bool, $raw: bool, $link: bool, $hole: string, $source: string, $offset: int, $start: Source_Code_Location) {
+    value :: (out: *Out, v: $T, $attribute: bool, $raw: bool, $handler: bool, $link: bool, $hole: string, $source: string, $offset: int, $start: Source_Code_Location) {
         #if T == Html {
             append_html(out, v);
             #if link piece(out, cast(string) v);
         } else #if raw {
             #run report_hole(tprint("Web: hole `{%}` has type %; script/style holes require Html", hole, T), start, source, offset);
+        } else #if handler && T == string {
+            // The browser decodes the attribute before running it, so escaping protects nothing.
+            #run report_hole(tprint("Web: hole `{%}` has type %; event handler attributes require Html", hole, T), start, source, offset);
         } else #if T == string {
             // `Html` is the caller's word that the value is safe; anything else is checked.
             #if attribute out.recorder.url_holed = true;
@@ -529,7 +532,9 @@ compile_template :: (t: string, loc: Code) -> string {
                     start.character_number = g.node.c0;
                 }
 
-                print_to_builder(*g.code, "%.Template.value(%, (%), %, %, %, %, %_source, %, .{fully_pathed_filename = %, line_number = %, character_number = %});\n", g.module_name, g.output, h, mode == .QUOTED, mode == .RAW, g.scan.link, quoted(h), g.module_name, i, quoted(start.fully_pathed_filename), start.line_number, start.character_number);
+                handler := mode == .QUOTED && begins_with(g.scan.attribute, "on");
+
+                print_to_builder(*g.code, "%.Template.value(%, (%), %, %, %, %, %, %_source, %, .{fully_pathed_filename = %, line_number = %, character_number = %});\n", g.module_name, g.output, h, mode == .QUOTED, mode == .RAW, handler, g.scan.link, quoted(h), g.module_name, i, quoted(start.fully_pathed_filename), start.line_number, start.character_number);
             }
         }
 
