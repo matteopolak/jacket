@@ -235,3 +235,36 @@ fn a_web_build_registers_its_output_folder() {
     assert!(ok, "{text}");
     assert!(!root.join("target").exists(), "{text}");
 }
+
+/// Programs in different folders of one project get sites of their own, so building one does not
+/// remove another's.
+#[test]
+fn programs_in_different_folders_do_not_share_a_site() {
+    if !toolchain::buildable("wasm32-unknown-web") {
+        return;
+    }
+
+    let root = TempDir::new("web-folders");
+
+    std::fs::write(root.join("jacket.toml"), "").unwrap();
+
+    for name in ["one", "two"] {
+        let folder = root.join("examples").join(name);
+
+        std::fs::create_dir_all(&folder).unwrap();
+        std::fs::write(folder.join("main.jai"), "main :: () {}\n").unwrap();
+        let (ok, text) = jacket(&folder, &["build", "--target", "web", "main.jai"]);
+
+        assert!(ok, "{text}");
+    }
+
+    let out = root.join("target/out/web/debug/examples");
+
+    for name in ["one", "two"] {
+        assert!(
+            out.join(name).join(format!("{name}.wasm")).is_file(),
+            "{name}"
+        );
+        assert!(out.join(name).join("index.html").is_file(), "{name}");
+    }
+}

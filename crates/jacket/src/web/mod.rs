@@ -128,6 +128,14 @@ fn try_build(args: &[OsString], ctx: &Context) -> Result<Made, String> {
     let named = program_name(&main, ctx.loaded, compile::named_input(&rest).is_some());
     let session = crate::output::Session::open(project, ctx.loaded.map(|l| &l.config), ctx.cwd)?;
     let (out, stage) = session.packaged("web", &ctx.profile.name)?;
+    let site = site_folder(&main, project, ctx);
+    let (out, stage) = (out.join(&site), stage.join(&site));
+
+    for folder in [&out, &stage] {
+        std::fs::create_dir_all(folder)
+            .map_err(|e| format!("cannot create `{}`: {e}", folder.display()))?;
+    }
+
     let wasm_name = format!("{named}.wasm");
     let mut argv = compile::jaic_argv(false, &rest, ctx)?;
 
@@ -235,6 +243,28 @@ fn program_name(main: &Path, loaded: Option<&Loaded>, named: bool) -> String {
     };
 
     name.unwrap_or_else(|| "game".into())
+}
+
+/// Where under `out/web/<profile>` the site of the program `main` goes, so that programs in
+/// different folders do not replace each other's: nowhere further for the project's entry or a
+/// program in the project folder, else the program's folder as it is in the project (its name, for
+/// one outside it).
+fn site_folder(main: &Path, project: &Path, ctx: &Context) -> PathBuf {
+    let real = |path: &Path| jaic::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
+    let main = real(main);
+
+    if compile::entry(ctx).is_some_and(|entry| real(&entry) == main) {
+        return PathBuf::new();
+    }
+
+    let Some(folder) = main.parent() else {
+        return PathBuf::new();
+    };
+
+    match folder.strip_prefix(real(project)) {
+        Ok(inside) => inside.to_path_buf(),
+        Err(_) => folder.file_name().map_or_else(PathBuf::new, PathBuf::from),
+    }
 }
 
 /// The folder whose files the game loads: `assets/` in the project, else beside the program.
