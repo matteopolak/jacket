@@ -36,6 +36,7 @@ Each recipe in `tools/bindings/recipes/` builds a library from its upstream sour
 | `glfw` | glfw/glfw | zlib |
 | `harfbuzz` | harfbuzz/harfbuzz | Old MIT |
 | `imgui` | ocornut/imgui | MIT |
+| `lua` | lua.org | MIT |
 | `lz4` | lz4/lz4 | BSD 2-Clause |
 | `mimalloc` | microsoft/mimalloc | MIT |
 | `miniaudio` | mackron/miniaudio | public domain or MIT-0 |

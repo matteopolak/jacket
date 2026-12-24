@@ -16,6 +16,8 @@ Building raylib on Linux also needs the X11 and OpenGL development files (on Deb
 
 SDL3 on Linux supports the window and audio systems whose development files are installed when it is built, and fails to build without X11 or Wayland; [SDL's list of packages](https://wiki.libsdl.org/SDL3/README-linux) covers each distribution. Install them before `jacket dep sync`; to add one later, delete `jacket/recipes/builds/sdl3` in the user cache folder and sync again.
 
+Lua's module has the function-like macros of its C API as procedures. The recipe lists the few the generator cannot read, such as `lua_register` and `luaL_newlib`. `lua_getextraspace` takes the state as a `*u8`.
+
 ## Other targets
 
 Each target has its own declarations, read from that target's headers, and its own build. `jacket dep sync --target <target>` makes them; a later `jacket dep sync` keeps them up to date. `<target>` is a word `jacket build --target` takes (`ios`, `ios-simulator`, `android`, `web`, `web64`), a `[target.NAME]` of `jacket.toml` or an LLVM triple.

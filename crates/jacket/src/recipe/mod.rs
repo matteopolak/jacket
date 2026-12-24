@@ -97,6 +97,11 @@ const SHIPPED: &[Shipped] = &[
         &[],
     ),
     (
+        "lua",
+        include_str!("../../../../tools/bindings/recipes/lua.toml"),
+        &[],
+    ),
+    (
         "lz4",
         include_str!("../../../../tools/bindings/recipes/lz4.toml"),
         &[],

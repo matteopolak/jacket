@@ -167,7 +167,8 @@ fn the_shipped_recipes_resolve_every_tested_version_on_every_system() {
                     [
                         "https://github.com/",
                         "https://www.sqlite.org/",
-                        "https://downloads.xiph.org/"
+                        "https://downloads.xiph.org/",
+                        "https://www.lua.org/"
                     ]
                     .iter()
                     .any(|site| resolved.url.starts_with(site)),
