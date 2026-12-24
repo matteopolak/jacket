@@ -28,6 +28,18 @@ borrowed_payloads :: () {
     expect(failure.kind == .TRUNCATED && empty.text.count == 0);
 } @test
 
+// An empty payload at the end of a borrowed input views nothing; free must not take the end
+// address for an allocation.
+borrowed_empty_payloads :: () {
+    bytes := u8.[10, 0, 18, 0];
+
+    value, error := Proto.decode(Api.M, bytes, .{ borrow = true });
+
+    require(error.kind == .NONE);
+    expect(value.text.count == 0 && value.data.count == 0);
+    Proto.free_protobuf(*value);
+} @test
+
 Tree :: #import "Extensions/Protobuf/Schema"(TEXT = "syntax='proto3'; message Node { string name=1; Node child=2; repeated Node kids=3; }");
 
 // Counts allocations and live ones, and catches frees of borrowed input bytes.
