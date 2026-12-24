@@ -7,7 +7,7 @@ file(GLOB zlib_sources "${JACKET_SOURCE}/contrib/zlib/*.c")
 target_sources(assimp PRIVATE ${zlib_sources})
 target_compile_definitions(assimp PRIVATE Z_PREFIX)
 if(MSVC)
-  target_compile_options(assimp PRIVATE /bigobj /utf-8 /EHsc)
+  target_compile_options(assimp PRIVATE /bigobj /EHsc)
 endif()
 
 set(folder "${JACKET_SOURCE}/code")
