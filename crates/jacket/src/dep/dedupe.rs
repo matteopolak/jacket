@@ -11,8 +11,7 @@ use jacket_config::Dependency;
 use jacket_config::packages::import_name;
 
 use super::commands::{
-    Gate, Pin, accept_newest, asked as asked_text, path_of, resolved_tag, say, short, source_of,
-    url_of,
+    Gate, Pin, accept_newest, asked as asked_text, path_of, resolved_tag, short, source_of, url_of,
 };
 use super::git::RemoteTag;
 use super::package;
@@ -140,9 +139,33 @@ pub(super) fn candidates(reading: &Reading, needs: &[Need], tags: &[RemoteTag]) 
 /// checked out, so what it asks for is unknown.
 fn gather(ctx: &Ctx, project: &Project) -> Result<(BTreeMap<String, Vec<Need>>, bool)> {
     let mut needs: BTreeMap<String, Vec<Need>> = BTreeMap::new();
+    let (manifests, unread) = manifests(ctx, project)?;
+
+    for (by, dependencies) in manifests {
+        for (name, entry) in dependencies {
+            if name != import_name(&by) && entry.bindings.is_none() {
+                let need = Need::new(by.clone(), entry)
+                    .map_err(|why| DepError::new(format!("{name}, required by {by}: {why}")))?;
+
+                needs.entry(name).or_default().push(need);
+            }
+        }
+    }
+
+    Ok((needs, unread))
+}
+
+/// Each entry's name with what its manifests require.
+pub(super) type Required = Vec<(String, BTreeMap<String, Dependency>)>;
+
+/// What the manifests of each checked-out entry require, by entry, and whether some entry is not
+/// checked out. A module taken from a workspace repository has the requirements of its
+/// repository's root and of its own member, whose entry wins a name both have.
+pub(super) fn manifests(ctx: &Ctx, project: &Project) -> Result<(Required, bool)> {
+    let mut found = Vec::new();
     let mut unread = false;
 
-    for (by, entry) in &project.config.dependencies {
+    for (by, entry) in project.submodule_entries() {
         let path = path_of(by, entry)?;
 
         if !ctx.git.initialised(&project.dir, &path)? {
@@ -150,21 +173,27 @@ fn gather(ctx: &Ctx, project: &Project) -> Result<(BTreeMap<String, Vec<Need>>, 
             continue;
         }
 
-        let Some(manifest) = package::read(&path.under(&project.dir)).map_err(DepError::new)?
-        else {
-            continue;
-        };
+        let checkout = path.under(&project.dir);
+        let mut dependencies = package::read(&checkout)
+            .map_err(DepError::new)?
+            .unwrap_or_default()
+            .dependencies;
+        let member = entry.module.as_deref().and_then(|module| {
+            jacket_config::workspace::member_of(&jacket_config::Disk, &checkout, module)
+        });
 
-        for (name, entry) in manifest.dependencies {
-            if name != import_name(by)
-                && let Ok(need) = Need::new(by.clone(), entry)
-            {
-                needs.entry(name).or_default().push(need);
-            }
+        if let Some(member) = member {
+            dependencies.extend(
+                package::read_member(&member)
+                    .map_err(|why| DepError::new(format!("{by}: {why}")))?
+                    .dependencies,
+            );
         }
+
+        found.push((by.clone(), dependencies));
     }
 
-    Ok((needs, unread))
+    Ok((found, unread))
 }
 
 /// The project's commit for each submodule path.
@@ -183,7 +212,7 @@ fn copies_of<'a>(project: &'a Project, name: &str) -> Vec<(&'a String, &'a Depen
         .config
         .dependencies
         .iter()
-        .filter(|(key, _)| import_name(key) == name)
+        .filter(|(key, e)| e.bindings.is_none() && import_name(key) == name)
         .collect()
 }
 
@@ -545,7 +574,9 @@ fn round(ctx: &mut Ctx, project: &mut Project, fresh: bool) -> Result<bool> {
                 .config
                 .dependencies
                 .iter()
-                .filter(|(key, e)| e.shared && !needs.contains_key(import_name(key)))
+                .filter(|(key, e)| {
+                    e.shared && e.bindings.is_none() && !needs.contains_key(import_name(key))
+                })
                 .map(|(key, _)| key.clone()),
         );
     }
@@ -559,12 +590,22 @@ fn round(ctx: &mut Ctx, project: &mut Project, fresh: bool) -> Result<bool> {
         };
         let path = path_of(&key, &entry)?;
 
+        let (text, found) = manifest::remove_dependency(&project.text, project.table, &key);
+
+        if !found {
+            return Err(manifest::not_a_line(&key));
+        }
+
         ctx.git.remove(&project.dir, &path)?;
         prune_empty_parents(project, &path);
-        let (text, _) = manifest::remove_dependency(&project.text, project.table, &key);
 
         project.save(text)?;
-        say(ctx, format!("removed shared {key} (no package needs it)"));
+        let row = ctx.view.info(
+            "removed",
+            &format!("shared {key}  {}", ctx.view.dim("no package needs it")),
+        );
+
+        ctx.rows.push(row);
         changed = true;
     }
 
@@ -765,14 +806,16 @@ fn put(
         .clone()
         .unwrap_or_else(|| format!("rev {}", short(&pin.commit)));
 
-    say(
-        ctx,
-        format!(
-            "shared {key} {shown} for {} ({})",
-            by.join(", "),
-            short(&pin.commit)
+    let row = ctx.view.info(
+        "shared",
+        &format!(
+            "{key} {shown}  {}",
+            ctx.view
+                .dim(&format!("{} for {}", short(&pin.commit), by.join(", ")))
         ),
     );
+
+    ctx.rows.push(row);
     Ok(())
 }
 
@@ -789,7 +832,7 @@ pub(super) fn covered(project: &Project, path: &SubPath) -> Result<Vec<SubPath>>
     manifest
         .dependencies
         .iter()
-        .filter(|(name, _)| !copies_of(project, name).is_empty())
+        .filter(|(name, wanted)| wanted.bindings.is_none() && !copies_of(project, name).is_empty())
         .map(|(name, wanted)| path_of(name, wanted))
         .collect()
 }
@@ -797,7 +840,7 @@ pub(super) fn covered(project: &Project, path: &SubPath) -> Result<Vec<SubPath>>
 /// Checks out what is nested inside every dependency, leaving out the copies the project
 /// shares.
 pub(super) fn checkout_nested(ctx: &mut Ctx, project: &Project) -> Result<()> {
-    for (name, entry) in &project.config.dependencies {
+    for (name, entry) in project.submodule_entries() {
         let path = path_of(name, entry)?;
         let skip = covered(project, &path)?;
 
@@ -809,7 +852,7 @@ pub(super) fn checkout_nested(ctx: &mut Ctx, project: &Project) -> Result<()> {
 
 /// Nested copies that cannot be shared because they are files in the package, not submodules.
 fn report_vendored(ctx: &mut Ctx, project: &Project) -> Result<()> {
-    for (by, entry) in &project.config.dependencies {
+    for (by, entry) in project.submodule_entries() {
         let path = path_of(by, entry)?;
         let Some(manifest) = package::read(&path.under(&project.dir)).map_err(DepError::new)?
         else {
@@ -817,7 +860,11 @@ fn report_vendored(ctx: &mut Ctx, project: &Project) -> Result<()> {
         };
         let nested = ctx.git.submodules(&path.under(&project.dir))?;
 
-        for (name, wanted) in &manifest.dependencies {
+        for (name, wanted) in manifest
+            .dependencies
+            .iter()
+            .filter(|(_, e)| e.bindings.is_none())
+        {
             let inner = path_of(name, wanted)?;
             let vendored = path
                 .join(&inner)
@@ -829,7 +876,10 @@ fn report_vendored(ctx: &mut Ctx, project: &Project) -> Result<()> {
             if vendored && !copies_of(project, name).is_empty() {
                 let _ = writeln!(
                     ctx.err,
-                    "warning: {by} vendors its own copy of {name} at {inner}, which can't be shared"
+                    "{}",
+                    ctx.view.warning(&format!(
+                        "{by} vendors its own copy of {name} at {inner}, which can't be shared"
+                    ))
                 );
             }
         }

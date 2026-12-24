@@ -2,6 +2,8 @@
 
 use std::fmt;
 
+use super::DepError;
+
 /// A repository as `jacket.toml` or `dep add` spells it: `user/repo`, a host path, a URL, a
 /// `git@host:path` address or a local path.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -13,8 +15,8 @@ pub struct RepoUrl(String);
 
 impl Source {
     /// Reads a repository address. Fails on empty text, text that starts with `-` (git would
-    /// read it as an option), and text with whitespace or control characters; nothing else is
-    /// checked.
+    /// read it as an option), text with control characters, and text with whitespace unless it
+    /// is a local path; nothing else is checked.
     pub fn parse(text: &str) -> Result<Self, String> {
         let text = text.trim();
 
@@ -22,7 +24,13 @@ impl Source {
             return Err("a repository is empty".into());
         }
 
-        if text.starts_with('-') || text.chars().any(|c| c.is_control() || c.is_whitespace()) {
+        let local = RepoUrl(text.to_string()).is_local();
+
+        if text.starts_with('-')
+            || text
+                .chars()
+                .any(|c| c.is_control() || (c.is_whitespace() && !local))
+        {
             return Err(format!("`{text}` is not a repository address"));
         }
 
@@ -135,6 +143,24 @@ impl RepoUrl {
 
         (!path.is_empty()).then(|| (host.to_ascii_lowercase(), path.to_string()))
     }
+
+    /// The address as a person writes it: `owner/name` on GitHub, `host/owner/name` on other
+    /// forges, and the whole address for anything else.
+    ///
+    /// ```
+    /// use jacket_dep::dep::spec::Source;
+    /// let shown = |text: &str| Source::parse(text).unwrap().url().shown();
+    /// assert_eq!(shown("someone/library"), "someone/library");
+    /// assert_eq!(shown("git@codeberg.org:me/lib"), "codeberg.org/me/lib");
+    /// assert_eq!(shown("/srv/git/lib.git"), "/srv/git/lib.git");
+    /// ```
+    pub fn shown(&self) -> String {
+        match self.host_and_repo() {
+            Some((host, path)) if host == "github.com" => path,
+            Some((host, path)) => format!("{host}/{path}"),
+            None => self.0.clone(),
+        }
+    }
 }
 
 impl fmt::Display for RepoUrl {
@@ -188,8 +214,15 @@ pub struct Spec {
 
 /// Splits `<spec>` at its `@`. `git@host:path` addresses keep theirs.
 pub fn parse(spec: &str) -> Result<Spec, String> {
-    let from = if spec.starts_with("git@") || spec.contains("://") && spec.contains('@') {
-        spec.find(['/', ':']).map_or(0, |i| i + 1)
+    // A URL's authority may name a user, so its version is looked for in the path.
+    let from = if let Some(scheme) = spec.find("://") {
+        let authority = scheme + "://".len();
+
+        spec[authority..]
+            .find('/')
+            .map_or(spec.len(), |i| authority + i)
+    } else if spec.starts_with("git@") {
+        spec.find(':').map_or(0, |i| i + 1)
     } else {
         0
     };
@@ -229,9 +262,37 @@ fn split_module(git: &str) -> (&str, Option<&str>) {
     }
 }
 
+/// The names a dependency makes folders of under `modules` (each part of `name`, and `folder`,
+/// the repository's for `repo#Module`) must be names Windows can have.
+pub(super) fn refuse_reserved(name: &str, folder: Option<&str>) -> Result<(), DepError> {
+    for part in name.split('/').chain(folder) {
+        if let Some(why) = jacket_config::fs::windows_refuses(part) {
+            return Err(
+                DepError::new(format!("`{part}` is not a usable dependency name: {why}"))
+                    .note("pass another with --name"),
+            );
+        }
+    }
+
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_user_in_a_url_is_not_read_as_a_version() {
+        for url in [
+            "ssh://git@example.invalid/o/r",
+            "https://me@example.invalid/o/r",
+        ] {
+            let spec = parse(url).unwrap();
+
+            assert_eq!((spec.git.to_string(), spec.at), (url.to_string(), None));
+            assert_eq!(parse(&format!("{url}@v1")).unwrap().git.to_string(), url);
+        }
+    }
 
     #[test]
     fn specs_split_at_the_version_not_at_the_ssh_user() {

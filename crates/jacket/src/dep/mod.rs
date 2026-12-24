@@ -3,21 +3,30 @@
 //! The submodule's commit (its gitlink) is the lock. Every command takes its git access through
 //! [`git::Git`], so unit tests use a fake and never start a process.
 mod adopt;
+mod bindings;
 mod check;
+mod claim;
 mod commands;
 mod dedupe;
 pub mod forge;
 pub mod git;
 mod inspect;
+mod listing;
 pub mod manifest;
+mod missing;
 pub mod package;
 pub mod policy;
+mod reach;
 pub mod resolve;
 mod snapshot;
+
+pub use reach::not_built;
 pub mod spec;
 pub mod standing;
+mod sync;
 pub mod types;
 pub mod version;
+pub mod view;
 
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -25,13 +34,17 @@ use std::process::ExitCode;
 
 use clap::Subcommand;
 use jacket_config::{Config, Disk, FILE_NAME};
+pub use view::Held;
+use view::View;
 
 #[derive(Subcommand, Debug)]
 pub enum Action {
-    /// Add a git dependency as a submodule and an entry in `[dependencies]`
+    /// Add a dependency: a git repository as a submodule, or a library jacket builds, and its
+    /// entry in `[dependencies]`
     Add {
         /// `user/repo` (GitHub), `host/path` or a URL, with an optional `#Module` for one of several
-        /// modules in the repository, and an optional `@range`, `@tag` or `@rev`
+        /// modules in the repository, and an optional `@range`, `@tag` or `@rev`; or the name of a
+        /// library `dep search` lists, with an optional `@range` or `@version`
         #[arg(value_parser = spec::parse)]
         spec: spec::Spec,
         /// The module's name and folder under `modules/` (default: the repository's name)
@@ -74,8 +87,35 @@ pub enum Action {
         #[arg(long, value_name = "AGE", value_parser = types::Age::parse_text, requires = "name")]
         min_release_age: Option<String>,
     },
-    /// Check out every pinned commit, as after a fresh clone
-    Sync,
+    /// Check out every pinned commit, as after a fresh clone, and fetch and build the libraries
+    /// the program imports
+    Sync {
+        /// Build only what this program imports; needs no `jacket.toml`
+        #[arg(value_name = "FILE")]
+        file: Option<PathBuf>,
+        /// Build the libraries for this target too (a name `jacket build --target` takes, or an
+        /// LLVM triple); without it, for this machine and every target built before
+        #[arg(long = "target", value_name = "TARGET")]
+        targets: Vec<String>,
+    },
+    /// Build every recipe's default version into a folder, as a release ships them
+    #[command(hide = true)]
+    Fill {
+        /// Build only these libraries
+        #[arg(value_name = "LIBRARY")]
+        names: Vec<String>,
+        /// The folder, the installation's `bindings/`
+        #[arg(long, value_name = "DIR")]
+        out: PathBuf,
+        /// Write the declarations read for this target instead, and compile nothing
+        #[arg(long = "declarations", value_name = "TRIPLE")]
+        targets: Vec<String>,
+    },
+    /// List the libraries jacket can build, with their tested versions
+    Search {
+        /// Show those whose name or description has this text
+        text: Option<String>,
+    },
     /// Verify `jacket.toml` and the gitlinks agree and no tag has moved (for CI)
     Check {
         /// Skip the comparison with the remotes' tags
@@ -96,8 +136,9 @@ pub struct DepError {
     pub message: String,
     /// Printed as `note:` lines after the message; a note's later lines are indented under it.
     pub notes: Vec<String>,
-    /// The policy refused a version that may be fine later (too new), not one that is wrong.
-    pub too_new: bool,
+    /// The policy refused a version that may be fine later (too new), not one that is wrong:
+    /// the release and how long it waits.
+    pub held: Option<Box<Held>>,
 }
 
 impl DepError {
@@ -106,8 +147,13 @@ impl DepError {
         Self {
             message: message.into(),
             notes: Vec::new(),
-            too_new: false,
+            held: None,
         }
+    }
+
+    /// Whether the policy refused a version that may be fine later.
+    pub fn too_new(&self) -> bool {
+        self.held.is_some()
     }
 
     /// Adds a note line.
@@ -129,7 +175,7 @@ impl From<crate::git::GitError> for DepError {
         Self {
             message: error.message,
             notes: error.notes,
-            too_new: false,
+            held: None,
         }
     }
 }
@@ -171,6 +217,16 @@ fn view(mut config: Config) -> (Config, &'static str) {
 }
 
 impl Project {
+    /// The entries that are git submodules: all but the libraries built from recipes.
+    pub(crate) fn submodule_entries(
+        &self,
+    ) -> impl Iterator<Item = (&String, &jacket_config::Dependency)> {
+        self.config
+            .dependencies
+            .iter()
+            .filter(|(_, entry)| !bindings::is(entry))
+    }
+
     /// Reads the nearest `jacket.toml` at or above `cwd`, or the root of the workspace that file
     /// belongs to: a workspace's dependencies are pinned once, at its root.
     ///
@@ -208,17 +264,38 @@ impl Project {
         })
     }
 
-    /// Writes `text` to `jacket.toml`, then reads it back into `config`.
-    ///
-    /// The file is written before `text` is checked, so a `text` that fails the check stays on
-    /// disk and this project keeps its old `text` and `config`.
+    /// The project of a single program: the one `file` is in, else a project with no settings in
+    /// `file`'s folder, which `jaic` searches for the same records. The second value says whether
+    /// there is a `jacket.toml`.
+    pub fn of_file(file: &Path) -> Result<(Self, bool)> {
+        let dir = file
+            .parent()
+            .ok_or_else(|| DepError::new(format!("{} is not a file", file.display())))?;
+
+        if jacket_config::locate(&Disk, dir).is_some() {
+            return Ok((Self::open(dir)?, true));
+        }
+
+        let project = Self {
+            dir: dir.to_path_buf(),
+            file: dir.join(FILE_NAME),
+            text: String::new(),
+            config: Config::default(),
+            table: "dependencies",
+        };
+
+        Ok((project, false))
+    }
+
+    /// Checks `text`, writes it to `jacket.toml` and takes it over into `config`. A `text` that
+    /// fails the check changes neither the file nor this project.
     pub fn save(&mut self, text: String) -> Result<()> {
-        std::fs::write(&self.file, &text)
-            .map_err(|e| DepError::new(format!("could not write {}: {e}", self.file.display())))?;
         let config = jacket_config::parse_noting(&text).map_err(DepError::new)?.0;
         let (config, table) = view(config);
 
         check_entries(&config)?;
+        std::fs::write(&self.file, &text)
+            .map_err(|e| DepError::new(format!("could not write {}: {e}", self.file.display())))?;
         self.config = config;
         self.table = table;
         self.text = text;
@@ -232,6 +309,17 @@ impl Project {
 /// they have not already reported.
 fn check_entries(config: &Config) -> Result<()> {
     for (name, entry) in &config.dependencies {
+        if bindings::is(entry) {
+            bindings::check_entry(name, entry)?;
+            continue;
+        }
+
+        if entry.resolved.is_some() || entry.sha256.is_some() {
+            return Err(DepError::new(format!(
+                "{name}: `resolved` and `sha256` go with `bindings`"
+            )));
+        }
+
         spec::Source::parse(&entry.git).map_err(|e| DepError::new(format!("{name}: {e}")))?;
         commands::path_of(name, entry)?;
         resolve::Asked::of(entry).map_err(|e| DepError::new(format!("{name}: {e}")))?;
@@ -249,6 +337,16 @@ pub struct Ctx<'a> {
     pub now: i64,
     pub out: &'a mut dyn Write,
     pub err: &'a mut dyn Write,
+    /// How results, warnings and errors are painted.
+    pub view: View,
+    /// Releases the policy held back while choosing versions, for the result to show.
+    pub held: Vec<Held>,
+    /// Rows made while the command runs (a shared copy added or removed), which its result
+    /// prints with its own.
+    pub rows: Vec<String>,
+    /// Held while a command changes the repository, so an interrupt waits for it to finish or
+    /// undo, and until its errors are printed.
+    pub finishing: Option<jaic_toolchain::stop_with_parent::FinishFirst>,
 }
 
 /// Runs `action` in the project at or above `cwd`, printing to the terminal, and returns the
@@ -267,27 +365,22 @@ pub fn run(action: Action, cwd: &Path) -> ExitCode {
         now,
         out: stdout,
         err: stderr,
+        view: View::stdout(),
+        held: Vec::new(),
+        rows: Vec::new(),
+        finishing: None,
     };
     let result = commands::dispatch(action, cwd, &mut ctx);
 
     if let Err(error) = ctx.cache.save() {
-        let _ = writeln!(ctx.err, "warning: {error}");
+        let _ = writeln!(ctx.err, "{}", ctx.view.warning(&error));
     }
 
     match result {
         Ok(true) => ExitCode::SUCCESS,
         Ok(false) => ExitCode::from(1),
         Err(error) => {
-            let _ = writeln!(ctx.err, "error: {}", error.message);
-
-            for note in &error.notes {
-                let mut lines = note.lines();
-                let _ = writeln!(ctx.err, "note: {}", lines.next().unwrap_or(""));
-
-                for rest in lines {
-                    let _ = writeln!(ctx.err, "      {rest}");
-                }
-            }
+            let _ = writeln!(ctx.err, "{}", ctx.view.error(&error.message, &error.notes));
 
             ExitCode::from(2)
         }
@@ -299,7 +392,7 @@ pub fn run(action: Action, cwd: &Path) -> ExitCode {
 pub fn require_checked_out(config: &Config, dir: &Path) -> std::result::Result<(), String> {
     let mut missing: Vec<String> = Vec::new();
 
-    for (name, entry) in &config.dependencies {
+    for (name, entry) in config.dependencies.iter().filter(|(_, e)| !bindings::is(e)) {
         // A workspace dependency's folder is written relative to the member that uses it.
         let (shown, at) = if entry.workspace {
             let path = entry

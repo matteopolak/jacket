@@ -2,6 +2,8 @@
 //! Only the dependency entries (`[dependencies]`, or `[workspace.dependencies]` in a workspace) and `[resolver] seed` are ever touched.
 use jacket_config::Dependency;
 
+use super::DepError;
+
 fn quote(text: &str) -> String {
     let mut out = String::from("\"");
 
@@ -33,12 +35,18 @@ fn key(name: &str) -> String {
     }
 }
 
-/// `{ git = "...", version = "..." }`, keys in the order the plan documents.
+/// `{ git = "...", version = "..." }`, or `{ bindings = "..." }` for a library built from a
+/// recipe.
 pub fn inline(entry: &Dependency) -> String {
-    let mut parts = vec![format!("git = {}", quote(&entry.git))];
+    let mut parts = vec![match &entry.bindings {
+        Some(library) => format!("bindings = {}", quote(library)),
+        None => format!("git = {}", quote(&entry.git)),
+    }];
 
     for (name, value) in [
         ("version", &entry.version),
+        ("resolved", &entry.resolved),
+        ("sha256", &entry.sha256),
         ("tag", &entry.tag),
         ("rev", &entry.rev),
         ("path", &entry.path),
@@ -152,6 +160,14 @@ pub fn set_dependency(
     }
 
     Ok(join(&out, text))
+}
+
+/// The error for an entry [`remove_dependency`] does not find.
+pub(super) fn not_a_line(name: &str) -> DepError {
+    DepError::new(format!(
+        "`{name}` is not written as a `{name} = ...` line in jacket.toml, so it cannot be removed from it"
+    ))
+    .note("write it as one `name = { ... }` line under its table, then remove it again")
 }
 
 /// Removes `name`'s entry; `false` when there was none.

@@ -90,7 +90,7 @@ pub(super) fn inspect(
     }
 
     if let Some(note) = package::platform_note(&manifest.package, std::env::consts::OS) {
-        let _ = writeln!(ctx.err, "warning: {name}: {note}");
+        let _ = writeln!(ctx.err, "{}", ctx.view.warning(&format!("{name}: {note}")));
     }
 
     if let (Some(version), Some(tag)) = (&manifest.package.version, tag) {
@@ -101,7 +101,10 @@ pub(super) fn inspect(
         {
             let _ = writeln!(
                 ctx.err,
-                "warning: {name}: [package] version is {version}, but the tag is {tag}"
+                "{}",
+                ctx.view.warning(&format!(
+                    "{name}: [package] version is {version}, but the tag is {tag}"
+                ))
             );
         }
     }
@@ -152,7 +155,7 @@ pub(super) fn requirements(
 ) -> Result<Vec<String>> {
     let mut lines = Vec::new();
 
-    for (name, entry) in &project.config.dependencies {
+    for (name, entry) in project.submodule_entries() {
         let path = path_of(name, entry)?;
 
         if !known.iter().any(|s| s.path == path) || !ctx.git.initialised(&project.dir, &path)? {
@@ -165,7 +168,11 @@ pub(super) fn requirements(
         };
         let nested = ctx.git.submodules(&dir)?;
 
-        for (inner, wanted) in &manifest.dependencies {
+        for (inner, wanted) in manifest
+            .dependencies
+            .iter()
+            .filter(|(_, e)| e.bindings.is_none())
+        {
             let inner_path = path_of(inner, wanted)?;
             let asked = asked(wanted);
             let have = nested

@@ -147,20 +147,18 @@ fn a_replaced_copy_is_not_touched_when_the_remote_cannot_be_read() {
     );
 }
 
-#[cfg(unix)]
 #[test]
 fn an_add_that_fails_after_the_clone_leaves_no_submodule_behind() {
     if dep_support::cannot_deny_writes() {
         return;
     }
 
-    use std::os::unix::fs::PermissionsExt;
     let (project, origin) = released();
     let file = project.dir.join("jacket.toml");
-    let mut mode = std::fs::metadata(&file).unwrap().permissions();
+    let mut permissions = std::fs::metadata(&file).unwrap().permissions();
 
-    mode.set_mode(0o444);
-    std::fs::set_permissions(&file, mode).unwrap();
+    permissions.set_readonly(true);
+    std::fs::set_permissions(&file, permissions).unwrap();
     let run = project.jacket(&["dep", "add", &format!("{}@v1.0.0", origin.url())]);
 
     assert_eq!(run.code, 2, "{}{}", run.out, run.err);
@@ -322,19 +320,17 @@ fn a_removed_remote_is_reported_with_its_address_by_update_list_check_and_sync()
     assert!(run.err.contains(&url), "{}", run.err);
 }
 
+// Unix only: the stand-in `ssh` is a shell script.
 #[cfg(unix)]
 #[test]
 fn a_refused_login_says_so_and_names_the_address() {
     let (project, _) = released();
     let ssh = project.root.join("fake-ssh");
 
-    std::fs::write(
+    test_support::program::write(
         &ssh,
         "#!/bin/sh\necho 'git@example.invalid: Permission denied (publickey).' >&2\nexit 255\n",
-    )
-    .unwrap();
-    use std::os::unix::fs::PermissionsExt;
-    std::fs::set_permissions(&ssh, std::fs::Permissions::from_mode(0o755)).unwrap();
+    );
     let url = "git@example.invalid:someone/lib.git";
     let run = project.jacket_env(
         &["dep", "add", &format!("{url}@v1")],
@@ -359,6 +355,7 @@ fn listing_with_no_ssh_setting_anywhere_finishes() {
     assert_eq!(run.code, 0, "{}{}", run.out, run.err);
 }
 
+// Unix only: the stand-in `ssh` is a shell script.
 #[cfg(unix)]
 #[test]
 fn ssh_from_the_projects_git_config_runs_without_prompting() {
@@ -366,16 +363,13 @@ fn ssh_from_the_projects_git_config_runs_without_prompting() {
     let log = project.root.join("ssh-args");
     let ssh = project.root.join("logging-ssh");
 
-    std::fs::write(
+    test_support::program::write(
         &ssh,
         format!(
             "#!/bin/sh\necho \"$@\" > {}\necho 'denied: Permission denied (publickey).' >&2\nexit 255\n",
             log.display()
         ),
-    )
-    .unwrap();
-    use std::os::unix::fs::PermissionsExt;
-    std::fs::set_permissions(&ssh, std::fs::Permissions::from_mode(0o755)).unwrap();
+    );
     dep_support::git(
         &project.dir,
         &["config", "core.sshCommand", ssh.to_str().unwrap()],
@@ -500,4 +494,188 @@ fn a_remove_that_fails_leaves_the_entry_and_the_submodule() {
         ),
         before
     );
+}
+
+#[test]
+fn the_reason_a_repository_cannot_be_read_is_git_s_cause() {
+    let project = Project::waived("[project]\nentry = [\"main.jai\"]\n");
+    let missing = project
+        .root
+        .join("nothing.git")
+        .to_string_lossy()
+        .replace('\\', "/");
+    let run = project.jacket(&["dep", "add", &format!("{missing}@v1")]);
+
+    assert_eq!(run.code, 2, "{}{}", run.out, run.err);
+    let first = run.err.lines().next().unwrap();
+
+    assert!(first.contains("fatal: "), "{}", run.err);
+    assert!(first.contains("nothing.git"), "{}", run.err);
+}
+
+#[test]
+fn a_local_repository_whose_path_holds_spaces_can_be_added() {
+    let project = Project::waived("[project]\nentry = [\"main.jai\"]\n");
+    let origin = Origin::new(
+        &project.root.join("has spaces"),
+        "jaison",
+        &[("module.jai", "parse :: () {}\n")],
+    );
+
+    origin.tag("v1.0.0");
+    let run = project.jacket(&["dep", "add", &format!("{}@v1.0.0", origin.url())]);
+
+    assert_eq!(run.code, 0, "{}{}", run.out, run.err);
+    assert!(project.dir.join("modules/jaison/module.jai").is_file());
+    let run = project.jacket(&["dep", "check"]);
+
+    assert_eq!(run.code, 0, "{}{}", run.out, run.err);
+}
+
+#[test]
+fn a_copy_with_work_of_your_own_is_not_removed() {
+    let (project, _origin) = added();
+    let copy = project.dir.join("modules/jaison");
+    let edited = "answer :: 43;\n";
+
+    std::fs::write(copy.join("module.jai"), edited).unwrap();
+
+    let refused = |what: &str| {
+        let run = project.jacket(&["dep", "remove", "jaison"]);
+
+        assert_eq!(run.code, 2, "{what}: {}{}", run.out, run.err);
+        assert!(run.err.contains("work of your own"), "{what}: {}", run.err);
+        assert!(project.toml().contains("jaison"), "{what}");
+        assert_eq!(
+            std::fs::read_to_string(copy.join("module.jai")).unwrap(),
+            edited
+        );
+    };
+
+    refused("an edit");
+    // A commit that no remote has is lost with the clone too.
+    dep_support::git(&copy, &["commit", "-q", "-a", "-m", "mine"]);
+    refused("a commit");
+}
+
+#[test]
+fn a_recorded_pin_whose_branch_is_gone_can_still_be_removed() {
+    let (project, _origin) = added();
+    let copy = project.dir.join("modules/jaison");
+
+    // The pinned commit, on no branch or tag of the clone.
+    for args in [
+        &["tag", "-d", "v1.0.0"][..],
+        &["remote", "remove", "origin"][..],
+    ] {
+        dep_support::git(&copy, args);
+    }
+
+    dep_support::git(&project.dir, &["add", "-A"]);
+    dep_support::git(&project.dir, &["commit", "-q", "-m", "pin"]);
+    let run = project.jacket(&["dep", "remove", "jaison"]);
+
+    assert_eq!(run.code, 0, "{}{}", run.out, run.err);
+}
+
+#[test]
+fn commands_run_at_once_keep_each_other_s_changes() {
+    let project = Project::waived("[project]\nentry = [\"main.jai\"]\n");
+    let names = ["one", "two", "three", "four"];
+    let origins: Vec<Origin> = names
+        .iter()
+        .map(|name| {
+            let origin = Origin::new(&project.root, name, MODULE);
+
+            origin.tag("v1.0.0");
+            origin
+        })
+        .collect();
+
+    let running: Vec<_> = origins
+        .iter()
+        .map(|origin| {
+            std::process::Command::new(env!("CARGO_BIN_EXE_jacket"))
+                .current_dir(&project.dir)
+                .args(["dep", "add", &format!("{}@v1.0.0", origin.url())])
+                .env("JACKET_NO_UPDATE_CHECK", "1")
+                .stdout(std::process::Stdio::piped())
+                .stderr(std::process::Stdio::piped())
+                .spawn()
+                .unwrap()
+        })
+        .collect();
+    let finished: Vec<_> = running
+        .into_iter()
+        .map(|add| add.wait_with_output().unwrap())
+        .collect();
+
+    for add in &finished {
+        assert!(add.status.success(), "{add:?}");
+    }
+
+    for name in names {
+        assert!(project.toml().contains(name), "{name}: {}", project.toml());
+        assert!(
+            project
+                .dir
+                .join("modules")
+                .join(name)
+                .join("module.jai")
+                .is_file()
+        );
+    }
+
+    let run = project.jacket(&["dep", "check"]);
+
+    assert_eq!(run.code, 0, "{}{}", run.out, run.err);
+}
+
+#[cfg(unix)]
+#[test]
+fn an_interrupted_add_is_undone() {
+    let project = Project::waived("[project]\nentry = [\"main.jai\"]\n");
+    let origin = Origin::new(&project.root, "lib", MODULE);
+    let before = project.toml();
+    // Ctrl-C reaches jacket and git together, just after git added the submodule.
+    let path = dep_support::git_shim(
+        &project.root,
+        "case \"$*\" in *\"submodule add\"*) \"$REAL\" \"$@\"; kill -INT -$PPID; sleep 5 ;; esac",
+    );
+    let run = project.jacket_env(&["dep", "add", &origin.url()], &[("PATH", &path)]);
+
+    // Ended by the interrupt: 128 + SIGINT.
+    assert_eq!(run.code, 130, "{}{}", run.out, run.err);
+    assert_eq!(project.toml(), before);
+    assert!(!project.dir.join("modules/lib").exists(), "{}", run.err);
+
+    let again = project.jacket(&["dep", "add", &origin.url()]);
+
+    assert_eq!(again.code, 0, "{}{}", again.out, again.err);
+}
+
+#[test]
+fn an_entry_written_as_a_table_is_not_reported_removed() {
+    let (project, _origin) = added();
+    let toml = project.toml();
+    let entry = toml.lines().find(|l| l.starts_with("jaison = ")).unwrap();
+    let fields = entry
+        .trim_start_matches("jaison = {")
+        .trim_end_matches('}')
+        .split(", ")
+        .map(str::trim)
+        .collect::<Vec<_>>()
+        .join("\n");
+    let table = format!(
+        "{}\n[dependencies.jaison]\n{fields}\n",
+        toml.replace(&format!("{entry}\n"), "")
+    );
+
+    std::fs::write(project.dir.join("jacket.toml"), &table).unwrap();
+    let run = project.jacket(&["dep", "remove", "jaison"]);
+
+    assert_eq!(run.code, 2, "{}{}", run.out, run.err);
+    assert!(run.err.contains("write it as one"), "{}", run.err);
+    assert_eq!(project.toml(), table);
+    assert!(project.dir.join("modules/jaison/module.jai").is_file());
 }

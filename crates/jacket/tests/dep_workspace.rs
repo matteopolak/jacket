@@ -60,7 +60,11 @@ fn one_member_of_a_multi_module_repository_is_added_by_its_package_name() {
     assert!(toml.contains("module = \"modules/Foo\""), "{toml}");
     assert!(toml.contains("tag-prefix = \"Foo-\""), "{toml}");
     assert!(!toml.contains("Bar"), "{toml}");
-    assert!(run.out.contains("added Foo Foo-v1.0.0"), "{}", run.out);
+    assert!(
+        run.out.contains("added Foo") && run.out.contains("version    Foo-v1.0.0"),
+        "{}",
+        run.out
+    );
 }
 
 #[test]
@@ -228,6 +232,38 @@ fn dependencies_of_a_workspace_are_pinned_once_at_its_root() {
 
     assert_eq!(list.code, 0, "{}{}", list.out, list.err);
     assert!(list.out.contains("json"), "{}", list.out);
+
+    // A member still takes it: removing the pin would leave that line naming nothing.
+    let refused = project.jacket(&["dep", "remove", "json"]);
+
+    assert_ne!(refused.code, 0, "{}", refused.out);
+    assert!(
+        refused.err.contains("apps/app/jacket.toml"),
+        "{}",
+        refused.err
+    );
+    assert_eq!(project.toml(), toml);
+    assert!(project.dir.join("modules/json/module.jai").is_file());
+
+    // A line that names no pin, however it got there.
+    std::fs::write(
+        project.dir.join("apps/app/jacket.toml"),
+        "[dependencies]\njson = { workspace = true }\nghost = { workspace = true }\n",
+    )
+    .unwrap();
+    let check = project.jacket(&["dep", "check", "--offline"]);
+
+    assert_eq!(check.code, 1, "{}{}", check.out, check.err);
+    assert!(
+        check.err.contains("ghost") && check.err.contains("apps/app/jacket.toml"),
+        "{}",
+        check.err
+    );
+
+    std::fs::write(project.dir.join("apps/app/jacket.toml"), "").unwrap();
+    let removed = project.jacket(&["dep", "remove", "json"]);
+
+    assert_eq!(removed.code, 0, "{}{}", removed.out, removed.err);
 }
 
 /// Corpus repositories have no `jacket.toml`: their modules sit under `modules/`.
@@ -419,4 +455,47 @@ fn a_module_root_outside_the_repository_is_refused_naming_the_file() {
         "{}",
         run.err
     );
+}
+
+/// A module taken alone from a repository brings what its own member requires, not only what the
+/// repository's root does.
+#[test]
+fn a_members_dependencies_reach_a_program_that_takes_only_that_module() {
+    let project = project();
+    let bar = Origin::new(
+        project.root.path(),
+        "needed",
+        &[("module.jai", "needed :: 3;\n")],
+    );
+
+    bar.tag("v1.2.0");
+    let origin = Origin::new(
+        project.root.path(),
+        "parts",
+        &[("jacket.toml", "[workspace]\nmembers = [\"modules/*\"]\n")],
+    );
+    let manifest = format!(
+        "[package]\nname = \"Foo\"\n\n[dependencies]\nneeded = {{ git = \"{}\", version = \"^1\" }}\n",
+        bar.url()
+    );
+
+    origin.release(
+        "v1.0.0",
+        &[
+            ("modules/Foo/jacket.toml", &manifest),
+            (
+                "modules/Foo/module.jai",
+                "#import \"needed\";\nfoo :: needed;\n",
+            ),
+        ],
+    );
+
+    let run = project.jacket(&["dep", "add", &format!("{}#Foo", origin.url())]);
+
+    assert_eq!(run.code, 0, "{}{}", run.out, run.err);
+    let toml = project.toml();
+
+    assert!(toml.contains("needed = { git = "), "{toml}");
+    assert!(toml.contains("shared = true"), "{toml}");
+    assert!(project.dir.join("modules/needed/module.jai").is_file());
 }

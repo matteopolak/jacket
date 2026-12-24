@@ -110,7 +110,11 @@ fn list_names_the_resolved_tag_and_commit() {
     let run = project.jacket(&["dep", "list"]);
 
     assert_eq!(run.code, 0, "{}", run.err);
-    let row = run.out.lines().find(|l| l.starts_with("jaison")).unwrap();
+    let row = run
+        .out
+        .lines()
+        .find(|l| l.trim_start().starts_with("jaison"))
+        .unwrap();
 
     assert!(
         row.contains("v1.0.0") && row.contains(&commit[..7]) && row.contains("modules/jaison"),
@@ -268,7 +272,9 @@ fn init_adopts_submodules_with_the_tag_at_their_commit_and_lists_vendored_copies
 
     assert_eq!(run.code, 0, "{}{}", run.out, run.err);
     assert!(
-        run.out.contains("vendored, not managed: modules/Copied"),
+        run.out
+            .lines()
+            .any(|l| l.trim_start().starts_with("vendored") && l.contains("modules/Copied")),
         "{}",
         run.out
     );

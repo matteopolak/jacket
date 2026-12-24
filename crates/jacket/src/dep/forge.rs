@@ -151,20 +151,19 @@ impl Cache {
             if let Some(Value::Object(lists)) = root.get("lists") {
                 for (k, v) in lists {
                     let etag = v.get("etag").and_then(Value::as_str).map(str::to_string);
-                    let releases = v
-                        .get("releases")
-                        .and_then(Value::as_array)
-                        .map(|a| {
-                            a.iter()
-                                .filter_map(|r| {
-                                    Some(Release {
-                                        tag: r.get(0)?.as_str()?.to_string(),
-                                        published: r.get(1)?.as_i64()?,
+                    let releases =
+                        v.get("releases")
+                            .and_then(Value::as_array)
+                            .map_or_default(|a| {
+                                a.iter()
+                                    .filter_map(|r| {
+                                        Some(Release {
+                                            tag: r.get(0)?.as_str()?.to_string(),
+                                            published: r.get(1)?.as_i64()?,
+                                        })
                                     })
-                                })
-                                .collect()
-                        })
-                        .unwrap_or_default();
+                                    .collect()
+                            });
 
                     cache.lists.insert(k.clone(), (etag, releases));
                 }
@@ -273,7 +272,7 @@ pub fn published(
                 }
                 Ok(Fetched::NotModified) => {
                     cache.fresh.insert(repo.key());
-                    held.map(|(_, r)| r).unwrap_or_default()
+                    held.map_or_default(|(_, r)| r)
                 }
                 Err(error) => return Err(Unknown::Failed(error.to_string())),
             }
@@ -470,20 +469,17 @@ pub fn releases_from(kind: Kind, value: &Value) -> Vec<Release> {
         Kind::GitLab => ("tag_name", "released_at"),
     };
 
-    value
-        .as_array()
-        .map(|list| {
-            list.iter()
-                .filter(|r| r.get("draft").and_then(Value::as_bool) != Some(true))
-                .filter_map(|r| {
-                    Some(Release {
-                        tag: r.get(tag_key)?.as_str()?.to_string(),
-                        published: parse_time(r.get(time_key)?.as_str()?)?,
-                    })
+    value.as_array().map_or_default(|list| {
+        list.iter()
+            .filter(|r| r.get("draft").and_then(Value::as_bool) != Some(true))
+            .filter_map(|r| {
+                Some(Release {
+                    tag: r.get(tag_key)?.as_str()?.to_string(),
+                    published: parse_time(r.get(time_key)?.as_str()?)?,
                 })
-                .collect()
-        })
-        .unwrap_or_default()
+            })
+            .collect()
+    })
 }
 
 impl Forge for Http {

@@ -29,6 +29,12 @@ pub(crate) fn cannot_deny_writes() -> bool {
     root
 }
 
+/// Windows refuses to write a read-only file, whoever asks.
+#[cfg(windows)]
+pub(crate) fn cannot_deny_writes() -> bool {
+    false
+}
+
 pub(crate) fn git(dir: &Path, args: &[&str]) -> String {
     let output = Command::new("git")
         .current_dir(dir)
@@ -215,6 +221,11 @@ impl Project {
     }
 
     pub(crate) fn jacket_env(&self, args: &[&str], env: &[(&str, &str)]) -> Run {
+        self.program_env(Path::new(env!("CARGO_BIN_EXE_jacket")), args, env)
+    }
+
+    /// `jacket_env` with the jacket at `program`.
+    pub(crate) fn program_env(&self, program: &Path, args: &[&str], env: &[(&str, &str)]) -> Run {
         let rewrites = self.rewrites.borrow();
         let mut all: Vec<(String, String)> =
             vec![("GIT_CONFIG_COUNT".into(), (1 + rewrites.len()).to_string())];
@@ -231,7 +242,7 @@ impl Project {
             all.iter().map(|(k, v)| (k.as_str(), v.as_str())).collect();
 
         pairs.extend_from_slice(env);
-        run_in(&self.dir, &self.root, args, &pairs)
+        run_program(program, &self.dir, &self.root, args, &pairs)
     }
 
     pub(crate) fn toml(&self) -> String {
@@ -246,7 +257,19 @@ impl Project {
 }
 
 pub(crate) fn run_in(dir: &Path, root: &Path, args: &[&str], env: &[(&str, &str)]) -> Run {
-    let mut command = Command::new(env!("CARGO_BIN_EXE_jacket"));
+    let program = Path::new(env!("CARGO_BIN_EXE_jacket"));
+
+    run_program(program, dir, root, args, env)
+}
+
+fn run_program(
+    program: &Path,
+    dir: &Path,
+    root: &Path,
+    args: &[&str],
+    env: &[(&str, &str)],
+) -> Run {
+    let mut command = Command::new(program);
 
     command
         .current_dir(dir)
@@ -284,9 +307,11 @@ pub(crate) fn run_in(dir: &Path, root: &Path, args: &[&str], env: &[(&str, &str)
 
 /// A `git` that runs the real one after `before` (shell, with `$REAL` and the arguments), put
 /// first on `PATH`; returns that `PATH` for `jacket_env`.
+///
+/// Unix only, as are the tests that use it: the stand-in is a shell script, and Windows starts
+/// only an `.exe` by the name `git`.
 #[cfg(unix)]
 pub(crate) fn git_shim(root: &Path, before: &str) -> String {
-    use std::os::unix::fs::PermissionsExt;
     let real = Command::new("sh")
         .args(["-c", "command -v git"])
         .output()
@@ -297,15 +322,13 @@ pub(crate) fn git_shim(root: &Path, before: &str) -> String {
     std::fs::create_dir_all(&bin).unwrap();
     let script = bin.join("git");
 
-    std::fs::write(
+    test_support::program::write(
         &script,
         format!(
             "#!/bin/sh\nREAL={real}\nSHIM_DIR={}\n{before}\nexec \"$REAL\" \"$@\"\n",
             bin.display()
         ),
-    )
-    .unwrap();
-    std::fs::set_permissions(&script, std::fs::Permissions::from_mode(0o755)).unwrap();
+    );
     let real_dir = Path::new(&real)
         .parent()
         .map_or(String::new(), |p| p.display().to_string());
