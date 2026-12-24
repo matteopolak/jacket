@@ -3,6 +3,45 @@
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 
+/// Why Windows cannot have a file or folder called `name`, or `None` when it can. A project is
+/// shared between systems, so these names are refused on every one of them.
+///
+/// ```
+/// use jacket_config::fs::windows_refuses;
+///
+/// assert!(windows_refuses("con").is_some());
+/// assert!(windows_refuses("Nul.txt").is_some());
+/// assert!(windows_refuses("console").is_none());
+/// ```
+pub fn windows_refuses(name: &str) -> Option<&'static str> {
+    const DEVICES: [&str; 6] = ["CON", "PRN", "AUX", "NUL", "CONIN$", "CONOUT$"];
+
+    // A device name keeps its meaning with any extension, and with spaces before it.
+    let stem = name.split('.').next().unwrap_or(name).trim_end_matches(' ');
+    let numbered = |prefix: &str| {
+        stem.get(..prefix.len())
+            .is_some_and(|start| start.eq_ignore_ascii_case(prefix))
+            && matches!(
+                &stem[prefix.len()..],
+                "0" | "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9" | "¹" | "²" | "³"
+            )
+    };
+
+    if DEVICES.iter().any(|d| stem.eq_ignore_ascii_case(d)) || numbered("COM") || numbered("LPT") {
+        return Some("Windows reserves it for a device");
+    }
+
+    if name.ends_with(['.', ' ']) {
+        return Some("Windows drops a dot or space at the end of a name");
+    }
+
+    if name.contains(|c: char| c.is_control() || "<>:\"|?*".contains(c)) {
+        return Some("Windows does not allow one of its characters in a file name");
+    }
+
+    None
+}
+
 /// Writes `bytes` to `path` whole or not at all: to a temporary file in the same folder, then
 /// renamed over `path`, so a reader or a crash never leaves half a file. Missing folders above
 /// `path` are created, and an existing file keeps its permissions. A symbolic link at `path`

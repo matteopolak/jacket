@@ -358,6 +358,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - A damaged module cache file is no longer read; what it held is compiled again.
 - `jacket test --changed` that selects no test succeeds with a note, not an error.
 - `jacket test` refuses a `[test] paths` entry outside the project.
+- `jacket new` and `dep add` refuse names Windows reserves, such as `CON`.
 
 #### Examples
 

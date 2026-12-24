@@ -686,6 +686,8 @@ fn add(
         );
     }
 
+    spec::refuse_reserved(&name, member.as_ref().map(|_| source.name()).as_deref())?;
+
     if project.config.dependencies.contains_key(&name) {
         return Err(DepError::new(format!("`{name}` is already a dependency")));
     }

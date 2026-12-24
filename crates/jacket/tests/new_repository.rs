@@ -116,3 +116,26 @@ fn without_git_new_says_how_to_install_it_and_makes_nothing() {
 
     assert!(without.status.success(), "{}", text(&without));
 }
+
+/// Names Windows cannot give a folder are refused on every system, for projects and
+/// dependencies.
+#[test]
+fn a_name_windows_reserves_is_refused() {
+    let root = TempDir::new("jacket-reserved-name");
+
+    for name in ["CON", "nul", "Com1"] {
+        let made = run(&root, &["new", name]);
+
+        assert!(!made.status.success(), "{name}: {}", text(&made));
+        assert!(text(&made).contains("reserves"), "{}", text(&made));
+    }
+
+    assert!(run(&root, &["new", "app"]).status.success());
+    let added = run(
+        &root.join("app"),
+        &["dep", "add", "../words", "--name", "CON"],
+    );
+
+    assert!(!added.status.success(), "{}", text(&added));
+    assert!(text(&added).contains("reserves"), "{}", text(&added));
+}

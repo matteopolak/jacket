@@ -2,6 +2,8 @@
 
 use std::fmt;
 
+use super::DepError;
+
 /// A repository as `jacket.toml` or `dep add` spells it: `user/repo`, a host path, a URL, a
 /// `git@host:path` address or a local path.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -251,6 +253,21 @@ fn split_module(git: &str) -> (&str, Option<&str>) {
         }
         _ => (git, None),
     }
+}
+
+/// The names a dependency makes folders of under `modules` (each part of `name`, and `folder`,
+/// the repository's for `repo#Module`) must be names Windows can have.
+pub(super) fn refuse_reserved(name: &str, folder: Option<&str>) -> Result<(), DepError> {
+    for part in name.split('/').chain(folder) {
+        if let Some(why) = jacket_config::fs::windows_refuses(part) {
+            return Err(
+                DepError::new(format!("`{part}` is not a usable dependency name: {why}"))
+                    .note("pass another with --name"),
+            );
+        }
+    }
+
+    Ok(())
 }
 
 #[cfg(test)]

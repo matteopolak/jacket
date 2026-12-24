@@ -142,6 +142,10 @@ pub(crate) fn new(name: &str, lib: bool, git: bool) -> ExitCode {
         ));
     }
 
+    if let Some(why) = jacket_config::fs::windows_refuses(&name) {
+        return fail(format!("`{name}` is not a project name: {why}"));
+    }
+
     if dir.exists() {
         return fail(format!("`{}` already exists", dir.display()));
     }
@@ -161,6 +165,10 @@ pub(crate) fn init(lib: bool, git: bool) -> ExitCode {
         return fail(format!(
             "`{name}` is not a project name\nhelp: use letters, digits, `_` and `-`; `jacket new <name>` makes a directory"
         ));
+    }
+
+    if let Some(why) = jacket_config::fs::windows_refuses(&name) {
+        return fail(format!("`{name}` is not a project name: {why}"));
     }
 
     for file in [FILE_NAME, "build.jai", "main.jai", "module.jai"] {
