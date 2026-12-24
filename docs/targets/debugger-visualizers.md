@@ -42,6 +42,7 @@ GDB prints the same text, since both sets of scripts share the code that formats
 | `string` | the text in quotes, with `\n`, `\"` and `\xNN` escapes; the first 1024 bytes and then `...` |
 | `[] T`, `[..] T` | the count (and what is allocated), with the elements as children |
 | `[N] T` | the debugger's own array display |
+| `u8`, `s8` | a number, in LLDB too, which shows a one-byte integer as a character by default |
 | `Any` | `(type) value`, decoded through the value's `Type_Info` |
 | `Type`, `*Type_Info` and its variants | the address and the Jai name of the type, such as `[..] string` or `(s64, string) -> bool` |
 | enums | the member's name, or the number; `enum_flags` as `A \| B`, with unnamed bits in hex and `0` for none |
