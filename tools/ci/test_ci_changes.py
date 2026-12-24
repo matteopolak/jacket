@@ -879,6 +879,12 @@ class Tiers(unittest.TestCase):
         text = (ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8")
         self.assertIn("name: compiler (${{ matrix.platform }}, ", text)
 
+    def test_the_smoke_jobs_fetch_their_projects_without_a_cache_entry(self):
+        # Three entries of 600 MB pushed the Rust and apt caches out of the repository's 10 GB, to
+        # save under a minute of fetching (the fetch takes about a minute with none).
+        text = (ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8")
+        self.assertNotIn("job: smoke", text)
+
     def test_host_independent_work_runs_on_linux_x64_only(self):
         legs = ci_changes.test_matrix(True)
         for part in ("jai", "portability", "lint-windows", "wasm32", "i686", "cross"):
