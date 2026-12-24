@@ -20,6 +20,7 @@ pub(crate) mod exec;
 mod filter;
 mod golden;
 mod jobs;
+mod library_location;
 mod listing_cache;
 mod outcome;
 mod partition;

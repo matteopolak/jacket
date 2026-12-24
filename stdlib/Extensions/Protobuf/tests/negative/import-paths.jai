@@ -5,7 +5,7 @@ Api :: #import "Extensions/Protobuf/Schema"(TEXT = "syntax='proto3';", DIR = "un
 main :: () {}
 
 //= stderr
-//| $STDLIB/Extensions/Protobuf/Schema/module.jai:101:9: error[metaprogram-report]: choose exactly one of PATH, TEXT or DIR
+//| $STDLIB/Extensions/Protobuf/Schema/module.jai: error[metaprogram-report]: choose exactly one of PATH, TEXT or DIR
 //|     #insert #run,host proto_generate_schema();
 //|             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 //| note: reported for <text.proto>:1:1

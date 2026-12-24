@@ -5,7 +5,7 @@ Api :: #import "Extensions/Protobuf/Schema"(TEXT = "syntax='proto3'; message M {
 main :: () {}
 
 //= stderr
-//| $STDLIB/Extensions/Protobuf/Schema/module.jai:101:9: error[metaprogram-report]: repeated, optional and map fields are not allowed in a oneof
+//| $STDLIB/Extensions/Protobuf/Schema/module.jai: error[metaprogram-report]: repeated, optional and map fields are not allowed in a oneof
 //|     #insert #run,host proto_generate_schema();
 //|             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 //| note: reported for <text.proto>:1:40

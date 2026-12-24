@@ -725,7 +725,8 @@ pub(super) fn golden(
 
 /// `text` with `dir` written `$DIR`, `stdlib` (and the compiler's `<stdlib>`) `$STDLIB`, `project`
 /// (the folder with `jacket.toml`) `$ROOT` and the `imports` folders `$IMPORT1`, `$IMPORT2`, ... in the order given,
-/// separators as `/`. Paths outside all of them stay as printed.
+/// separators as `/`. Paths outside all of them stay as printed. A location in a library source
+/// (a `.jai` file under `$STDLIB` or `$IMPORTn`) loses its line and column, which change with the library.
 pub(super) fn normalize_paths(
     text: &str,
     dir: &Path,
@@ -790,6 +791,7 @@ pub(super) fn normalize_paths(
                 },
             }
         })
+        .map(super::library_location::without_lines)
         .collect::<Vec<_>>()
         .join("\n")
         + if text.ends_with('\n') {
@@ -1012,7 +1014,7 @@ mod tests {
                 Path::new("/r"),
                 &[]
             ),
-            "$DIR/bad.jai:3:1: error: x\n$STDLIB/Basic/module.jai:9: note\n"
+            "$DIR/bad.jai:3:1: error: x\n$STDLIB/Basic/module.jai: note\n"
         );
         assert_eq!(
             normalize_paths(
@@ -1070,7 +1072,7 @@ mod tests {
 
         assert_eq!(
             normalize_paths(text, dir, Path::new("/s"), Path::new("/r"), &[]),
-            "$ROOT/src/lib.jai:4:2: error: x\n$ROOT/tests/other/a.jai:1:1: note\n$DIR/bad.jai:3:1: e\n$STDLIB/Basic/module.jai:9: note\n/elsewhere/f.jai:1:1: e\n"
+            "$ROOT/src/lib.jai:4:2: error: x\n$ROOT/tests/other/a.jai:1:1: note\n$DIR/bad.jai:3:1: e\n$STDLIB/Basic/module.jai: note\n/elsewhere/f.jai:1:1: e\n"
         );
         // The stdlib inside the project stays `$STDLIB`, and `\` after `$ROOT` becomes `/`.
         assert_eq!(
@@ -1081,7 +1083,7 @@ mod tests {
                 Path::new("C:\\r"),
                 &[]
             ),
-            "$STDLIB/B/m.jai:1: e\n$ROOT/src/lib.jai:2: e\n"
+            "$STDLIB/B/m.jai: e\n$ROOT/src/lib.jai:2: e\n"
         );
     }
 
@@ -1098,7 +1100,7 @@ mod tests {
                 Path::new("/r"),
                 &[]
             ),
-            "$STDLIB/Basic/scalar.jai:129:10: note: x\n$STDLIB/Basic/module.jai:9: note\n"
+            "$STDLIB/Basic/scalar.jai: note: x\n$STDLIB/Basic/module.jai: note\n"
         );
     }
 
@@ -1121,9 +1123,7 @@ mod tests {
 
         assert_eq!(
             normalize_paths(&text, dir, Path::new("/s"), Path::new("/r"), &imports),
-            format!(
-                "$IMPORT2/x.jai:1:1: error: x\n$IMPORT1/y/z.jai:2:2: note\n{libs}/ab/q.jai:3:3: e\n"
-            )
+            format!("$IMPORT2/x.jai: error: x\n$IMPORT1/y/z.jai: note\n{libs}/ab/q.jai:3:3: e\n")
         );
     }
 
@@ -1140,7 +1140,7 @@ mod tests {
         let canonical = real.canonicalize().unwrap();
         let dir = base.join("real/case").canonicalize().unwrap();
         let printed = format!("{}/Basic/module.jai:9: note\n", canonical.display());
-        let want = "$STDLIB/Basic/module.jai:9: note\n";
+        let want = "$STDLIB/Basic/module.jai: note\n";
         // The library as given: canonical, through a symlink, or with a `..`; and the compiler
         // printing the symlink's spelling for a library named through it.
         let linked = base.join("link/stdlib");

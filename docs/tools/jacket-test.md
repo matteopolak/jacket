@@ -159,6 +159,8 @@ A compile-fail test is checked with `jaic name.jai -check -quiet -no_color` from
 
 Only whole paths are replaced (`/r` does not match inside `/rs`). The first of `$STDLIB`, `$DIR`, `$ROOT`, `$IMPORTn` that fits wins, and separators after a placeholder become `/`. A path outside all of them, such as a system library, stays as printed, so a test should not depend on one.
 
+A location in a library source (a `.jai` file under `$STDLIB` or `$IMPORTn`) is written without its line and column, so updating the library does not fail the test: `$STDLIB/Basic/scalar.jai: note: ...`.
+
 `// test: compile_fail("text")` needs no `//= stderr` section and passes when the diagnostics contain the text.
 
 A compile-fail test with no `//= stderr` section fails. `jacket test --create-missing` adds the section from what the compiler printed and says `created <file>`. Read it over, then commit it. `--accept` writes it too, and rewrites the ones that differ. A `.jai` file below `tests/` with no expected output at all is not a test.
