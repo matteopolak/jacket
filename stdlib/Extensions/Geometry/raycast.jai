@@ -267,13 +267,25 @@ sphere_line_interval :: (o: $V/Vec, d: V, c: V, r: V.T) -> V.T, V.T, bool {
     }
 
     b := dot(m, d);
-    discriminant := b * b - a * cc;
+
+    // The discriminant comes from the part of `m` across the line: `b * b - a * cc` loses the radius
+    // in the rounding of two large numbers when the origin is far from the ball.
+    across := m - d * (b / a);
+    discriminant := a * (r * r - dot(across, across));
 
     if discriminant < 0 return 0, 0, false;
 
     s := root(discriminant);
 
-    return (-b - s) / a, (-b + s) / a, true;
+    // Add like signs for one root; the other follows from their product, `cc / a`.
+    q := ifx b < 0 then s - b else -b - s;
+
+    if q == 0 return 0, 0, true;
+
+    t1 := q / a;
+    t2 := cc / q;
+
+    return smin(t1, t2), smax(t1, t2), true;
 }
 
 // The interval of the ray `o + d t` (`t >= 0`) inside the ball around `c`.
@@ -314,28 +326,11 @@ capsule_interval :: (o: $V/Vec, d: V, a: V, b: V, r: V.T) -> V.T, V.T, bool {
     // The part of the ray within the radius of the axis.
     mp := m - ab * ms;
     dp := d - ab * ds;
-    qa := dot(dp, dp);
-    qb := dot(mp, dp);
-    qc := dot(mp, mp) - r * r;
-    cyl_low := -infinity(V.T);
-    cyl_high := infinity(V.T);
+    cyl_low, cyl_high, within := sphere_line_interval(mp, dp, V.{}, r);
 
-    if qa == 0 {
-        if qc > 0 {
-            cyl_low = 1;
-            cyl_high = 0;
-        }
-    } else {
-        discriminant := qb * qb - qa * qc;
-
-        if discriminant < 0 {
-            cyl_low = 1;
-            cyl_high = 0;
-        } else {
-            s := root(discriminant);
-            cyl_low = (-qb - s) / qa;
-            cyl_high = (-qb + s) / qa;
-        }
+    if !within {
+        cyl_low = 1;
+        cyl_high = 0;
     }
 
     low := smax(slab_low, cyl_low);

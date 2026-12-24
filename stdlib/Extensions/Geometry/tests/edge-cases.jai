@@ -367,3 +367,28 @@ float64_shapes_work_the_same_way :: () {
 
     expect(contains(f, DVec3.{ 0, 0, -5 }), "frustum");
 } @test
+
+a_far_away_ray_still_tells_a_hit_from_a_miss :: () {
+    sphere := Sphere3.{ center = Vec3.ZERO, radius = 1 };
+    capsule := Capsule3.{ a = Vec3.{ 0, 0, -1 }, b = Vec3.{ 0, 0, 1 }, radius = 1 };
+
+    for distance: float32.[1000, 10000] {
+        for offset: float32.[1.1, 1.5, 2, 3] {
+            ray := Ray3.{ origin = Vec3.{ -distance, offset, 0 }, direction = Vec3.X };
+            _, on_sphere := raycast(ray, sphere);
+            _, on_capsule := raycast(ray, capsule);
+
+            expect(!on_sphere && !on_capsule, tprint("from % passing at %", distance, offset));
+        }
+
+        for offset: float32.[0, 0.5, 0.9] {
+            ray := Ray3.{ origin = Vec3.{ -distance, offset, 0 }, direction = Vec3.X };
+            wanted := distance - cast(float32) sqrt(cast(float32) (1 - offset * offset));
+            hit, ok := raycast(ray, sphere);
+
+            expect(ok && abs(hit.distance - wanted) < 0.01, tprint("sphere from % at %: %", distance, offset, hit));
+            hit, ok = raycast(ray, capsule);
+            expect(ok && abs(hit.distance - wanted) < 0.01, tprint("capsule from % at %: %", distance, offset, hit));
+        }
+    }
+} @test
