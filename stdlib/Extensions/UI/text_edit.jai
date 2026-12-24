@@ -2110,7 +2110,7 @@ editor_paint :: (ui: *UI_State, node: *Node) {
 
         edit.caret_rect = .{ x, inner.y + line * metrics.line_height - edit.scroll_y, 1, metrics.line_height };
 
-        if focused && !options.read_only {
+        if focused && !ui.window_blurred && !options.read_only {
             ui.ime_active = true;
             ui.ime_rect = edit.caret_rect;
         }
@@ -2131,7 +2131,7 @@ editor_paint :: (ui: *UI_State, node: *Node) {
     }
 
     // The caret, blinking while the editor has focus.
-    if focused {
+    if focused && !ui.window_blurred {
         if blink_shown(ui.now, edit.caret_time) {
             ls := line_start(text_buffer(edit), caret_line);
             x := text_left + text_offset_x(*ui.text, line_text(text_buffer(edit), caret_line), edit.cursor - ls, style);

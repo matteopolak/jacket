@@ -202,6 +202,7 @@ UI_State :: struct {
     native_window: Window_Type; // valid only during run_app; zero for headless UIs
     vsync := true; // the windows wait for the display before showing a frame; see `set_vsync`
     ime_active: bool;
+    window_blurred: bool; // the window does not have the system's keyboard focus
     ime_rect: UI_Rect; // focused editable caret in logical window points
     text: Text_System;
     text_pool: Small_Pool; // where the text system's shaped runs live

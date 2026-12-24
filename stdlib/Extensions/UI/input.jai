@@ -59,7 +59,7 @@ Input_Kind :: enum u8 {
     TEXT; // typed text, as one code point in `character`
     COMMAND; // a native menu item without a shortcut; its ID is in `action`
     COMPOSITION; // marked UTF-8 text, or its commit/cancellation
-    FOCUS_LOST; // sent to a node's `on_input` when it loses focus
+    FOCUS_LOST; // sent to a node's `on_input` when it loses focus, or its window does
 }
 
 // A queued input event. Keys use the `Input` module's `Key_Code` (letters are their upper case ASCII).

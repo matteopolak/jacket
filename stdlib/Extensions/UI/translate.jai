@@ -29,8 +29,12 @@ translate_event :: (ui: *UI_State, event: Event) {
 
             array_add(*ui.input.events, .{ kind = .TEXT, character = event.utf32, mods = mods });
         case .WINDOW;
-            if event.window_event_type == .LOST_FOCUS set_focus(ui, null);
-            if event.window_event_type == .GAINED_FOCUS refresh_cursor(ui);
+            if event.window_event_type == .LOST_FOCUS set_window_focus(ui, false);
+
+            if event.window_event_type == .GAINED_FOCUS {
+                set_window_focus(ui, true);
+                refresh_cursor(ui);
+            }
         case .MOUSE_WHEEL;
             // A trackpad's points move the content by as many points on screen; a notched wheel moves it by lines.
             amount := -cast(float) event.wheel_delta;
@@ -50,5 +54,29 @@ translate_event :: (ui: *UI_State, event: Event) {
                 else send_wheel(ui, 0, amount);
             }
         case; // Other members deliberately do nothing.
+    }
+}
+
+// The window gained or lost the system's keyboard focus. The widget with the focus keeps it, so typing goes on there
+// when the window comes back; while it is away that widget is told its focus is lost, which ends a composition or a
+// held key, and draws no caret.
+set_window_focus :: (ui: *UI_State, focused: bool) {
+    if ui.window_blurred != focused return;
+
+    ui.window_blurred = !focused;
+
+    node := ui.focus;
+
+    if !node return;
+
+    push_ui(ui);
+    defer pop_ui();
+
+    invalidate_paint(node);
+
+    if !focused {
+        ui.ime_active = false;
+
+        if node.on_input.proc node.on_input.proc(node.on_input.data, ui, node, .{ kind = .FOCUS_LOST });
     }
 }
