@@ -21,8 +21,9 @@ env:
   NVIM_SHA256: bb488a65a18b75c4bf35f128ac91b962eab845ba0e89685f33609b70f6090a12
 jobs:
   published:
-    # A finished release run counts only for a tag push that succeeded (head_branch is the tag then).
-    if: ${{ github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push') }}
+    # A finished release run counts only for a tag push (head_branch is the tag then). A job after `publish` that
+    # failed leaves the release published, so the run's conclusion does not decide: the step below looks at `publish`.
+    if: ${{ github.event_name == 'workflow_dispatch' || github.event.workflow_run.event == 'push' }}
     name: was a release published
     runs-on: ubuntu-24.04
     timeout-minutes: 5
