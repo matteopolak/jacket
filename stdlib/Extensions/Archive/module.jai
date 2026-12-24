@@ -40,7 +40,7 @@ Archive_Format :: enum {
     AUTO; // when reading: ZIP, gzip or TAR, from the first bytes
 }
 
-// What an entry is. ZIP archives hold only files and directories; TAR also holds links.
+// What an entry is. TAR holds links; a ZIP made on Unix may hold symbolic links, which are read but never written.
 //
 // ```jai
 // items := Archive_Item.[
