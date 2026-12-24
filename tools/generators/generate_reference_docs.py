@@ -187,7 +187,7 @@ def tools_page():
         sub("toolchain", 5),
         "### Creating a project\n",
         "`jacket new` makes a directory with a `jacket.toml` and a `main.jai`; `jacket init` does the "
-        "same in the current directory.\n",
+        "same in the current directory. Both start a git repository unless the folder is already in one.\n",
         "#### jacket new\n", sub("new", 5),
         "#### jacket init\n", sub("init", 5),
         "## Checking\n",

@@ -90,12 +90,18 @@ pub(crate) enum Command {
         /// A library (module.jai) instead of a program
         #[arg(long)]
         lib: bool,
+        /// Do not start a git repository (one is started unless the folder is already in one)
+        #[arg(long)]
+        no_git: bool,
     },
     /// Create a project in the current directory
     Init {
         /// A library (module.jai) instead of a program
         #[arg(long)]
         lib: bool,
+        /// Do not start a git repository (one is started unless the folder is already in one)
+        #[arg(long)]
+        no_git: bool,
     },
     /// Build the tests once, then run each in its own process (`-os`/`-cpu` as in jaic; flags
     /// after `--` go to jaic)

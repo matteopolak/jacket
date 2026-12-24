@@ -92,7 +92,42 @@ fn valid_name(name: &str) -> bool {
         && !name.starts_with('-')
 }
 
-pub(crate) fn new(name: &str, lib: bool) -> ExitCode {
+/// Whether `dir` (which may not exist yet) is in no git repository, so one is to be made.
+fn needs_repository(dir: &Path) -> Result<bool, String> {
+    use crate::git::{Failure, Repo};
+
+    let dir =
+        std::path::absolute(dir).map_err(|e| format!("cannot read {}: {e}", dir.display()))?;
+
+    // A `.git` entry is enough: git may refuse to read a repository another user owns.
+    if dir.ancestors().any(|d| d.join(".git").exists()) {
+        return Ok(false);
+    }
+
+    let Some(existing) = dir.ancestors().find(|d| d.is_dir()) else {
+        return Ok(true);
+    };
+
+    match Repo::at(existing).top() {
+        Ok(_) => Ok(false),
+        Err(Failure::Failed {
+            said,
+        }) if said.contains("not a git repository") => Ok(true),
+        // A bare repository, or the inside of a `.git` folder: there is no work tree to add to.
+        Err(Failure::Failed {
+            said,
+        }) => Err(format!(
+            "git could not tell whether this is in a repository: {said}\nhelp: pass `--no-git` to make the project without one"
+        )),
+        Err(Failure::Missing) => Err(format!(
+            "{}\nhelp: pass `--no-git` to make the project without a repository; `jacket dep` needs one",
+            crate::prerequisite::missing(&jaic_toolchain::package::Need::Git, "git", "jacket new")
+        )),
+        Err(Failure::Unusable(why)) => Err(format!("cannot run git: {why}")),
+    }
+}
+
+pub(crate) fn new(name: &str, lib: bool, git: bool) -> ExitCode {
     let dir = PathBuf::from(name);
     let Some(last) = dir.file_name() else {
         return fail(format!(
@@ -111,10 +146,10 @@ pub(crate) fn new(name: &str, lib: bool) -> ExitCode {
         return fail(format!("`{}` already exists", dir.display()));
     }
 
-    finish_scaffold(&dir, &name, lib, true)
+    finish_scaffold(&dir, &name, lib, git, true)
 }
 
-pub(crate) fn init(lib: bool) -> ExitCode {
+pub(crate) fn init(lib: bool, git: bool) -> ExitCode {
     let Ok(dir) = std::env::current_dir() else {
         return fail("cannot read the current directory");
     };
@@ -136,10 +171,16 @@ pub(crate) fn init(lib: bool) -> ExitCode {
         }
     }
 
-    finish_scaffold(&dir, &name, lib, false)
+    finish_scaffold(&dir, &name, lib, git, false)
 }
 
-fn finish_scaffold(dir: &Path, name: &str, lib: bool, enter: bool) -> ExitCode {
+fn finish_scaffold(dir: &Path, name: &str, lib: bool, git: bool, enter: bool) -> ExitCode {
+    // Asked before anything is written, so a failure leaves no half-made project behind.
+    let repository = match git.then(|| needs_repository(dir)).transpose() {
+        Ok(needed) => needed == Some(true),
+        Err(message) => return fail(message),
+    };
+
     let kind = if lib {
         "library"
     } else {
@@ -147,7 +188,16 @@ fn finish_scaffold(dir: &Path, name: &str, lib: bool, enter: bool) -> ExitCode {
     };
     let run = crate::status::Run::begin(name, &format!("new {kind}"));
 
-    match scaffold(dir, name, lib) {
+    let made = scaffold(dir, name, lib).and_then(|mut made| {
+        if repository {
+            crate::git::Repo::at(dir).init().map_err(|e| e.message)?;
+            made.push(".git");
+        }
+
+        Ok(made)
+    });
+
+    match made {
         Ok(made) => {
             let next = if lib {
                 "jacket check"

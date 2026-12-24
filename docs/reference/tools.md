@@ -181,7 +181,7 @@ jacket toolchain [COMMAND]
 
 ### Creating a project
 
-`jacket new` makes a directory with a `jacket.toml` and a `main.jai`; `jacket init` does the same in the current directory.
+`jacket new` makes a directory with a `jacket.toml` and a `main.jai`; `jacket init` does the same in the current directory. Both start a git repository unless the folder is already in one.
 
 #### jacket new
 
@@ -202,6 +202,7 @@ jacket new [OPTIONS] <NAME>
 | Option | Meaning |
 | --- | --- |
 | `--lib` | A library (module.jai) instead of a program |
+| `--no-git` | Do not start a git repository (one is started unless the folder is already in one) |
 | `-h, --help` | Print help |
 
 #### jacket init
@@ -217,6 +218,7 @@ jacket init [OPTIONS]
 | Option | Meaning |
 | --- | --- |
 | `--lib` | A library (module.jai) instead of a program |
+| `--no-git` | Do not start a git repository (one is started unless the folder is already in one) |
 | `-h, --help` | Print help |
 
 ## Checking

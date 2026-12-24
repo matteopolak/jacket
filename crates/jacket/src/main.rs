@@ -103,10 +103,12 @@ fn run(args: Vec<OsString>) -> ExitCode {
         Command::New {
             name,
             lib,
-        } => commands::new(&name, lib),
+            no_git,
+        } => commands::new(&name, lib, !no_git),
         Command::Init {
             lib,
-        } => commands::init(lib),
+            no_git,
+        } => commands::init(lib, !no_git),
         Command::Doc(args) => doc::run(&args, &cwd),
         Command::Config {
             action,

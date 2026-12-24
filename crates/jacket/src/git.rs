@@ -221,6 +221,11 @@ impl<'a> Repo<'a> {
         self.ask(args).map(drop)
     }
 
+    /// Makes this folder a repository (`git init`).
+    pub fn init(&self) -> Result<()> {
+        self.tell(&["init", "--quiet"])
+    }
+
     /// Whether `git` runs at all.
     pub fn version(&self) -> Result<()> {
         self.tell(&["--version"])

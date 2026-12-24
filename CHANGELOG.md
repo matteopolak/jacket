@@ -148,6 +148,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - Tools built from a checkout find its `stdlib/` without `JAIC_STDLIB`.
 - `jacket migrate` rewrites imports of moved modules and their renamed names.
 - `jailint` warns when the result of `Io.lock` is ignored.
+- `jacket new` and `init` start a git repository outside one; `--no-git` leaves it out.
 
 ### Fixed
 

@@ -104,6 +104,8 @@ mod named_targets;
 mod new_golden;
 #[path = "new_output.rs"]
 mod new_output;
+#[path = "new_repository.rs"]
+mod new_repository;
 #[path = "output_folder.rs"]
 mod output_folder;
 #[path = "plain_timeouts.rs"]

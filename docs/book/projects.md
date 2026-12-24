@@ -6,6 +6,8 @@ The calculator has grown to the point where another program could want it, and m
 
 A project is a folder with a `jacket.toml` in it. When you run `jacket` anywhere inside, it looks upward for that file and takes its settings from there, so `jacket check` does the same thing in the root as it does three folders down. `jacket new` creates a folder with the file already in it, and `jacket init` adds one to the folder you're in.
 
+Outside a git repository, both also start one (`git init`), because [dependencies](dependencies.md) are git submodules. Nothing is committed, and `--no-git` leaves it out. Without `git` installed they stop before writing anything and say how to install it.
+
 The settings that matter first are under `[project]`. `entry` names the file that a command starts from when you don't give one.
 
 ## A library
