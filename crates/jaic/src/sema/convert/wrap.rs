@@ -264,6 +264,10 @@ impl TypeState {
                 "compare instead: `value != 0`".into(),
                 Some(Wrap::NotZero),
             ),
+            (TypeKind::Enum(e), TypeKind::Bool) if self.types.enums[e.0 as usize].is_flags => (
+                "compare to ask whether any flag is set: `value != 0`".into(),
+                Some(Wrap::NotZero),
+            ),
             (TypeKind::Int { .. }, TypeKind::Enum(_))
             | (TypeKind::Enum(_), TypeKind::Int { .. }) => {
                 (format!("convert with `cast({to_name})`"), cast())
