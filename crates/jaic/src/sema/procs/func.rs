@@ -445,7 +445,7 @@ impl Compiler {
         Ok(func)
     }
 
-    fn proc_display_name(&self, id: ProcId) -> String {
+    pub(in crate::sema) fn proc_display_name(&self, id: ProcId) -> String {
         let p = self.proc(id);
 
         if p.bindings.is_some() {
