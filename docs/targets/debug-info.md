@@ -37,3 +37,7 @@ lldb, gdb and cdb show every member of a tagged union, so read the one the tag n
 
 A `using` member is an ordinary member under its own name, so lldb, gdb and cdb reach its members through it: `p player.body.position`, not `p player.position`. DWARF and CodeView can give either the name or the lookup without listing the members twice, and jaic keeps the name. Its description marks the member (`DebugField::using`) for tools that look names up themselves.
 
+## `context`
+
+A procedure that takes the hidden context has a variable named `context`, of type `Context`: `p context.depth`. It is the running context, so inside `push_context` it is the pushed one. A `#c_call` or `#no_context` procedure has none.
+

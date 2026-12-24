@@ -476,7 +476,7 @@ fn var_homes(original: &Func, cx: &mut FuncCx<'_>) -> Vec<Option<(i64, bool)>> {
         {
             homes.push(Some((
                 i64::from(cx.frame_offset(jaic::ir::SlotId(slot))),
-                false,
+                var.indirect,
             )));
         } else {
             homes.push(Some((i64::from(cx.home(var.addr)), true)));

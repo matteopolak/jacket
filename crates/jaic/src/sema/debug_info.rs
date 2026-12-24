@@ -127,10 +127,52 @@ impl Compiler {
                 ty: ty.0,
                 addr,
                 arg,
+                indirect: false,
                 scope,
                 line,
                 col,
             });
+        }
+    }
+
+    /// The variable `context` of a procedure that takes one. It is the running context, so a
+    /// `push_context` block shows the context it pushed. Call it once the body is lowered.
+    pub(super) fn debug_context(&self, f: &mut FnCtx, span: Span) {
+        let Some((addr, indirect)) = f.context_home() else {
+            return;
+        };
+
+        if let Some(debug) = f.b.func.debug.as_mut() {
+            let (line, col) = self.src.sources.get(span.file).line_col(span.start);
+
+            debug.vars.push(ir::DebugVar {
+                name: "context".into(),
+                ty: ir::DebugVar::CONTEXT_TYPE,
+                addr,
+                arg: 0,
+                indirect,
+                scope: 0,
+                line,
+                col,
+            });
+        }
+    }
+
+    /// Gives each `context` variable the program's `Context`. A procedure is lowered before the
+    /// `Context` may be complete, and asking for it then would fix its members too early.
+    fn type_debug_contexts(&mut self) {
+        let Some(context) = self.ty.context_type else {
+            return;
+        };
+
+        for func in self.out.program.funcs.iter_mut().flatten() {
+            if let Some(debug) = func.debug.as_deref_mut() {
+                for var in &mut debug.vars {
+                    if var.ty == ir::DebugVar::CONTEXT_TYPE {
+                        var.ty = context.0;
+                    }
+                }
+            }
         }
     }
 
@@ -194,6 +236,7 @@ impl Compiler {
     /// Describe the types of the variables of the functions marked in `live` (all of them when
     /// `None`) and of every global (idempotent).
     pub(super) fn collect_debug_types_of(&mut self, live: Option<&[bool]>) {
+        self.type_debug_contexts();
         let mut pending: Vec<u32> = Vec::new();
 
         for (i, func) in self.out.program.funcs.iter().enumerate() {
@@ -202,7 +245,13 @@ impl Compiler {
             }
 
             if let Some(debug) = func.as_ref().and_then(|f| f.debug.as_ref()) {
-                pending.extend(debug.vars.iter().map(|v| v.ty));
+                pending.extend(
+                    debug
+                        .vars
+                        .iter()
+                        .map(|v| v.ty)
+                        .filter(|&ty| ty != ir::DebugVar::CONTEXT_TYPE),
+                );
                 pending.extend(debug.result);
             }
         }

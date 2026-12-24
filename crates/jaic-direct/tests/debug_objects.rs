@@ -45,6 +45,7 @@ fn program() -> Program {
         ty: 1,
         addr,
         arg,
+        indirect: false,
         scope,
         line,
         col: 1,
