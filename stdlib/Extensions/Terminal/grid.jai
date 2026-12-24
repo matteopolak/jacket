@@ -51,21 +51,26 @@ clear_row :: (g: *Grid, row: int) {
 
 scroll_up :: (g: *Grid, count: int = 1, record_history: bool = true) {
     for 1..min(count, g.bottom - g.top + 1) {
-        if record_history && g.top == 0 && g.bottom == g.rows - 1 && !g.alternate && g.history_limit > 0 {
-            if g.history.count < g.history_limit * g.cols {
-                for x: 0..g.cols - 1 array_add(*g.history, g.cells[x]);
-            } else {
-                // Recycle the oldest row instead of copying the entire scrollback on each LF.
-                for x: 0..g.cols - 1 g.history[g.history_head + x] = g.cells[x];
-                g.history_head = (g.history_head + g.cols) % g.history.count;
-            }
-        }
+        if record_history && g.top == 0 && g.bottom == g.rows - 1 && !g.alternate record_row(g, g.cells.data);
 
         for y: g.top..g.bottom - 1 {
             for x: 0..g.cols - 1 g.cells[y * g.cols + x] = g.cells[(y + 1) * g.cols + x];
         }
 
         clear_row(g, g.bottom);
+    }
+}
+
+// Appends the `cols` cells at `row` to the scrollback, over the oldest row once it is full.
+record_row :: (g: *Grid, row: *Cell) {
+    if g.history_limit <= 0 return;
+
+    if g.history.count < g.history_limit * g.cols {
+        for x: 0..g.cols - 1 array_add(*g.history, row[x]);
+    } else {
+        // Recycle the oldest row instead of copying the entire scrollback on each LF.
+        for x: 0..g.cols - 1 g.history[g.history_head + x] = row[x];
+        g.history_head = (g.history_head + g.cols) % g.history.count;
     }
 }
 
@@ -126,14 +131,19 @@ put_code :: (g: *Grid, code: u32) {
 
 #scope_export
 
-// Changes the screen to `cols` by `rows`, keeping the cells that still fit. A wide character cut by the new right
-// edge becomes blank.
+// Changes the screen to `cols` by `rows`, keeping the cells that still fit. When there are too few rows for the
+// cursor, the screen's top rows leave until its row fits: those of the primary screen go to the scrollback. A
+// change of width drops the scrollback (lines are not reflowed), and a wide character cut by the new right edge
+// becomes blank.
 //
 // ```jai
 // #import "Extensions/Terminal";
 //
-// g := make_grid(4, 2);
+// g := make_grid(4, 3);
 // defer free_grid(*g);
+// feed(*g, "a\r\nb\r\nc");
+// resize_grid(*g, 4, 2);
+// assert(g.y == 1 && history_cell(*g, 0).code == 97); // "a" scrolled off the top
 // resize_grid(*g, 8, 3);
 // assert(g.cols == 8 && g.rows == 3);
 // ```
@@ -143,34 +153,52 @@ resize_grid :: (g: *Grid, cols: int, rows: int) {
     cells := NewArray(cols * rows, Cell);
     saved := NewArray(cols * rows, Cell);
 
-    for y: 0..min(rows, g.rows) - 1 {
-        for x: 0..min(cols, g.cols) - 1 {
-            cells[y * cols + x] = g.cells[y * g.cols + x];
-            saved[y * cols + x] = g.saved[y * g.cols + x];
-        }
+    // How many rows leave the top of each buffer. Under the alternate screen the primary one is in `saved`.
+    shift := max(0, g.y - rows + 1);
+    saved_shift := ifx g.alternate then max(0, g.primary_y - rows + 1) else 0;
 
-        // A wide cell clipped by the new edge becomes blank.
-        if cells[y * cols + cols - 1].width == 2 cells[y * cols + cols - 1] = .{};
-        if saved[y * cols + cols - 1].width == 2 saved[y * cols + cols - 1] = .{};
+    if g.alternate {
+        for y: 0..saved_shift - 1 record_row(g, g.saved.data + y * g.cols);
+    } else {
+        for y: 0..shift - 1 record_row(g, g.cells.data + y * g.cols);
     }
+
+    copy_rows(cells, cols, rows, g.cells, g.cols, g.rows, shift);
+    copy_rows(saved, cols, rows, g.saved, g.cols, g.rows, saved_shift);
 
     array_free(g.cells);
     array_free(g.saved);
-    array_free(g.history); // old history rows have the old width; no reflow yet
-    g.history = type_of(g.history).{};
-    g.history_head = 0;
+
+    if cols != g.cols {
+        array_free(g.history); // old history rows have the old width; no reflow yet
+        g.history = type_of(g.history).{};
+        g.history_head = 0;
+    }
+
     g.cells = cells;
     g.saved = saved;
     g.cols = cols;
     g.rows = rows;
     g.x = min(g.x, cols - 1);
-    g.y = min(g.y, rows - 1);
+    g.y = min(g.y - shift, rows - 1);
+    g.save_y = max(0, g.save_y - shift);
+    g.primary_y = max(0, g.primary_y - saved_shift);
     g.top = 0;
     g.bottom = rows - 1;
     g.wrap_pending = false;
 }
 
 #scope_module
+
+// Copies what fits of `from` (`from_cols` by `from_rows`), starting at its row `first`, to the top left of `to`.
+copy_rows :: (to: [] Cell, cols: int, rows: int, from: [] Cell, from_cols: int, from_rows: int, first: int) {
+    for y: 0..min(rows, from_rows - first) - 1 {
+        for x: 0..min(cols, from_cols) - 1 to[y * cols + x] = from[(y + first) * from_cols + x];
+
+        // A wide cell clipped by the new edge becomes blank.
+        if to[y * cols + cols - 1].width == 2 to[y * cols + cols - 1] = .{};
+    }
+}
 
 #scope_export
 

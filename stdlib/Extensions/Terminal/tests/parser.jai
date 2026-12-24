@@ -192,3 +192,47 @@ cursor_style_follows_decscusr :: () {
     feed(*g, "ab");
     expect_equal(g.x, 2);
 } @test
+
+line_starts :: (cell: Cell, code: u8, loc := #caller_location) {
+    expect_equal(cell.code, cast(u32) code, loc = loc);
+}
+
+// Ours: a shorter screen keeps the cursor's line and moves the lines above it into the scrollback.
+fewer_rows_keep_the_newest_lines_and_the_scrollback :: () {
+    g := make_grid(4, 4);
+
+    defer free_grid(*g);
+    feed(*g, "1\r\n2\r\n3\r\n4\r\n5\r\n6");
+    expect_equal(g.history.count, 2 * 4);
+
+    resize_grid(*g, 4, 2);
+    expect_equal(g.y, 1);
+    line_starts(g.cells[0], #char "5");
+    line_starts(g.cells[4], #char "6");
+    expect_equal(g.history.count, 4 * 4);
+
+    for 0..3 line_starts(history_cell(*g, it * 4), cast(u8) (#char "1" + it));
+
+    // Rows below the cursor go first, and the scrollback stays when only the height changes.
+    feed(*g, "\x1b[H");
+    resize_grid(*g, 4, 1);
+    line_starts(g.cells[0], #char "5");
+    expect_equal(g.history.count, 4 * 4);
+    resize_grid(*g, 4, 5);
+    expect_equal(g.history.count, 4 * 4);
+} @test
+
+// Ours: the primary screen keeps its lines when the height changes under a full-screen program.
+fewer_rows_under_the_alternate_screen_keep_the_primary_lines :: () {
+    g := make_grid(4, 3);
+
+    defer free_grid(*g);
+    feed(*g, "a\r\nb\r\nc\x1b[?1049hZ");
+    resize_grid(*g, 4, 2);
+    expect_equal(g.history.count, 4);
+    expect_equal(g.history[0].code, cast(u32) #char "a");
+    feed(*g, "\x1b[?1049l");
+    expect_equal(g.cells[0].code, cast(u32) #char "b");
+    expect_equal(g.cells[4].code, cast(u32) #char "c");
+    expect_equal(g.y, 1);
+} @test
