@@ -395,7 +395,7 @@ Handlers, middleware and streaming responses are the same for both protocols, an
 
 ## Callbacks with their own state
 
-`register_handler(app, method, path, callback, data)` registers a procedure `(*Request, *T) -> Response` with the `*T` you give it and no extractors, behind the same router and middleware as typed routes. That lets several generated services hold their own state without replacing `App.state`:
+`register_handler(app, method, path, callback, data)` registers a procedure `(*Request, *T) -> Response` with the `*T` you give it and no extractors, behind the same router and middleware as typed routes. Such a callback reads the request's body from `body_of(request)`, the `*Body` an extractor would give. Registration lets several generated services hold their own state without replacing `App.state`:
 
 ```jai fragment
 register_handler(*app, .POST, "/example.Service/Method", dispatch, *service);

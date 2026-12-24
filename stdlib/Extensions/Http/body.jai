@@ -260,6 +260,34 @@ read_json :: (body: *Body, $T: Type) -> T, Http_Error {
     return value, .{};
 }
 
+// The body of the request being handled, the `*Body` an extractor gives, for code that has only
+// the `*Request`: a [register_handler] callback or middleware. Valid while the request is handled.
+//
+// ```jai,skip_on(wasm)
+// #import "Basic";
+//
+// echo :: (request: *Request, data: *void) -> Response {
+//     sent, error := read_all(body_of(request));
+//     if error.kind != .NONE return error_response(request, error);
+//     return bytes_response(sent, "application/octet-stream");
+// }
+//
+// main :: () {
+//     app: App;
+//     defer free(*app);
+//
+//     register_handler(*app, .POST, "/echo", echo, null);
+//
+//     response, _ := post(test_client(*app), "/echo", cast([] u8) "hello");
+//     text, _ := read_text(*response,, temp);
+//     print("% %\n", response.status, text);
+//     close(*response);
+// }
+// ```
+body_of :: (request: *Request) -> *Body {
+    return *frame_of(request).body.body;
+}
+
 #scope_module
 
 // Everything the connection loop and the reading procedures share about one request body. The
@@ -297,10 +325,6 @@ Body_Frame :: struct {
     failure: Http_Error; // sticky: the first thing that went wrong
     close: bool; // the connection must close after the response
     dead: bool; // the client is gone: nothing can be sent
-}
-
-body_of :: (request: *Request) -> *Body {
-    return *frame_of(request).body.body;
 }
 
 // Bytes a handler may leave unread before the connection closes instead of reading them.
