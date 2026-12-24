@@ -299,6 +299,7 @@ impl Compiler {
         for step in path {
             match step {
                 super::model::PathStep::Offset(bytes) => offset += bytes,
+                super::model::PathStep::UnderAligned => {}
                 super::model::PathStep::Deref => {
                     return err(
                         Code::AssignTargetInvalid,

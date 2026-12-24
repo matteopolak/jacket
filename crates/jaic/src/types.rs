@@ -233,6 +233,8 @@ pub struct StructInfo {
     pub fields: std::sync::Arc<[Field]>,
     pub size: u64,
     pub align: u64,
+    /// Some member may be at an address that is not a multiple of its alignment.
+    pub under_aligned_members: bool,
     pub layout: LayoutState,
     /// Polymorphic struct this was instantiated from, with its argument values (rendered).
     pub poly_parent: Option<StructId>,

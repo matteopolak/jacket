@@ -193,6 +193,10 @@ impl Compiler {
                 let (_, addr) = self.address_of(f, op, span)?;
                 let field = f.b.ptr_offset(addr, offset);
 
+                if self.under_aligned(from, offset, to, span)? {
+                    self.mark_under_aligned(f, field);
+                }
+
                 Ok(Operand::Place {
                     ty: to,
                     addr: field,
@@ -205,20 +209,30 @@ impl Compiler {
                     self.subtype_offset(*inner, to, span)?.unwrap()
                 };
                 let (_, v) = self.rvalue(f, op, span)?;
+                let addr = f.b.ptr_offset(v, offset);
+
+                if self.under_aligned(*inner, offset, to, span)? {
+                    self.mark_under_aligned(f, addr);
+                }
 
                 Ok(Operand::Place {
                     ty: to,
-                    addr: f.b.ptr_offset(v, offset),
+                    addr,
                 })
             }
             (Conversion::PointerMember, TypeKind::Pointer(inner)) => {
                 // `*Wrapper` → its `#as` or `using` member's pointer value: load the member.
                 let offset = self.subtype_offset(*inner, to, span)?.unwrap();
                 let (_, v) = self.rvalue(f, op, span)?;
+                let addr = f.b.ptr_offset(v, offset);
+
+                if self.under_aligned(*inner, offset, to, span)? {
+                    self.mark_under_aligned(f, addr);
+                }
 
                 Ok(Operand::Place {
                     ty: to,
-                    addr: f.b.ptr_offset(v, offset),
+                    addr,
                 })
             }
             (Conversion::PointerMemberBase, TypeKind::Pointer(inner)) => {
@@ -227,9 +241,15 @@ impl Compiler {
                 // member, then move to the base inside the pointee.
                 let (offset, member_ty, base) = self.as_pointer_member(*inner, target).unwrap();
                 let (_, v) = self.rvalue(f, op, span)?;
+                let addr = f.b.ptr_offset(v, offset);
+
+                if self.under_aligned(*inner, offset, member_ty, span)? {
+                    self.mark_under_aligned(f, addr);
+                }
+
                 let member = Operand::Place {
                     ty: member_ty,
-                    addr: f.b.ptr_offset(v, offset),
+                    addr,
                 };
                 let (_, pointee) = self.rvalue(f, member, span)?;
 

@@ -165,7 +165,13 @@ impl Compiler {
                 };
 
                 positional += 1;
-                (Few::one(PathStep::Offset(off)), mty)
+                let mut path = Few::one(PathStep::Offset(off));
+
+                if self.under_aligned(ty, off, mty, arg.value.span)? {
+                    path.push(PathStep::UnderAligned);
+                }
+
+                (path, mty)
             };
             let op = self.check_expr(f, scope, &arg.value, Some(mty))?;
             let op = self.convert(f, op, mty, &arg.value)?;
@@ -184,7 +190,9 @@ impl Compiler {
             let mut covered: Vec<(u64, u64)> = Vec::new();
 
             for (path, mty, _, vspan) in &values {
-                let [PathStep::Offset(start)] = path.as_slice() else {
+                let ([PathStep::Offset(start)] | [PathStep::Offset(start), PathStep::UnderAligned]) =
+                    path.as_slice()
+                else {
                     continue;
                 };
                 let end = *start + self.size_of(*mty, *vspan)?;
@@ -227,7 +235,7 @@ impl Compiler {
         }
 
         let all_const = values.iter().all(|(path, _, op, _)| {
-            path.iter().all(|s| matches!(s, PathStep::Offset(_)))
+            path.iter().all(|s| !matches!(s, PathStep::Deref))
                 && (op.is_const() || matches!(op, Operand::Procs(p) if p.len() == 1))
         });
 
@@ -274,7 +282,8 @@ impl Compiler {
 
             if !f.type_only
                 && let Some(record) = &mut f.lifetimes
-                && let [PathStep::Offset(offset)] = path.as_slice()
+                && let [PathStep::Offset(offset)]
+                | [PathStep::Offset(offset), PathStep::UnderAligned] = path.as_slice()
                 && let Some((Some(name), ..)) = members
                     .iter()
                     .find(|(_, member_ty, off)| member_ty == &mty && off == offset)

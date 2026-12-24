@@ -38,6 +38,11 @@ pub struct Builder {
     last_store: Option<(BlockId, Val, Ty, Val)>,
     /// Whether a load may be answered with the last stored value.
     forward_loads: bool,
+    /// Addresses the layout places below the alignment of what is stored there, and those derived
+    /// from them: loads and stores through one copy its bytes.
+    under_aligned: crate::fxhash::HashSet<Val>,
+    /// The target's pointer size, which such a copy needs. Set with the first such address.
+    ptr_bytes: u64,
 }
 
 /// Constants remembered per block: a lookup scans them, so a block that defines more forgets
@@ -171,6 +176,8 @@ impl Builder {
             const_block: BlockId(0),
             last_store: None,
             forward_loads: true,
+            under_aligned: crate::fxhash::HashSet::default(),
+            ptr_bytes: 0,
         }
     }
 
@@ -622,6 +629,14 @@ impl Builder {
     /// Defines the `ty` value stored at `addr`: the value just stored there, when the store is
     /// the last thing in the block that wrote memory.
     pub fn load(&mut self, ty: Ty, addr: Val) -> Val {
+        if self.needs_byte_copy(ty, addr) {
+            let (copy, size) = self.aligned_scratch(ty);
+
+            self.copy(copy, addr, size);
+
+            return self.load(ty, copy);
+        }
+
         if self.forward_loads
             && let Some((block, at, stored, value)) = self.last_store
             && block == self.current
@@ -645,11 +660,47 @@ impl Builder {
 
     /// Stores `value`, of class `ty`, at `addr`.
     pub fn store(&mut self, ty: Ty, addr: Val, value: Val) {
+        if self.needs_byte_copy(ty, addr) {
+            let (copy, size) = self.aligned_scratch(ty);
+
+            self.store(ty, copy, value);
+            self.copy(addr, copy, size);
+
+            return;
+        }
+
         self.push(Inst::Store {
             ty,
             addr,
             value,
         });
+    }
+
+    /// Records that `addr` may not be aligned for what is stored there, on a target whose
+    /// pointers are `ptr_bytes` long.
+    pub fn mark_under_aligned(&mut self, addr: Val, ptr_bytes: u64) {
+        self.under_aligned.insert(addr);
+        self.ptr_bytes = ptr_bytes;
+    }
+
+    /// Whether `addr` was marked by [`Builder::mark_under_aligned`] or derived from such an address.
+    pub fn is_under_aligned(&self, addr: Val) -> bool {
+        !self.under_aligned.is_empty() && self.under_aligned.contains(&addr)
+    }
+
+    fn needs_byte_copy(&self, ty: Ty, addr: Val) -> bool {
+        ty != Ty::I8 && self.is_under_aligned(addr)
+    }
+
+    /// The address and size of a new, aligned slot for one `ty` value.
+    fn aligned_scratch(&mut self, ty: Ty) -> (Val, u64) {
+        let size = match ty {
+            Ty::Ptr => self.ptr_bytes,
+            other => other.numeric_size(),
+        };
+        let slot = self.slot(size, size);
+
+        (self.slot_addr(slot), size)
     }
 
     /// Defines `base + offset` with `offset` in bytes, without claiming the result is in bounds. [`Builder::ptr_offset`] takes a constant offset and can make that claim.
@@ -669,6 +720,10 @@ impl Builder {
 
         if let Some(bytes) = remaining {
             self.object_bytes.insert(dst, bytes);
+        }
+
+        if !self.under_aligned.is_empty() && self.under_aligned.contains(&base) {
+            self.under_aligned.insert(dst);
         }
 
         dst

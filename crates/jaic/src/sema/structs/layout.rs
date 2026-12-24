@@ -595,6 +595,7 @@ impl Compiler {
         }
 
         self.check_using_clashes(&fields, &filters)?;
+        let under_aligned_members = self.any_under_aligned(&fields, (align, size), src.lit.span)?;
         let info = self.ty.types.struct_info_mut(s);
 
         info.fields = fields.into();
@@ -609,6 +610,7 @@ impl Compiler {
 
         info.size = size;
         info.align = align;
+        info.under_aligned_members = under_aligned_members;
         info.layout = LayoutState::Done;
         self.pr.layouts_done += 1;
         self.note_struct_laid_out(s);
@@ -642,7 +644,7 @@ impl Compiler {
 
         for &name in rest {
             let Some((steps, member_ty, _)) =
-                self.find_promoted_member(vec![(ty, 0, name)], span, &mut vec![owner])?
+                self.find_promoted_member(vec![(ty, 0, name)], None, span, &mut vec![owner])?
             else {
                 return err_help(
                     Code::StructNoFieldNamed,
@@ -688,9 +690,12 @@ impl Compiler {
                 continue;
             };
 
-            if let Some((steps, ty, _)) =
-                self.find_promoted_member(vec![(field.ty, 0, target)], span, &mut vec![owner])?
-            {
+            if let Some((steps, ty, _)) = self.find_promoted_member(
+                vec![(field.ty, 0, target)],
+                None,
+                span,
+                &mut vec![owner],
+            )? {
                 let relative = Self::anchor_offset(0, &steps, name, span)?;
                 let note = AnchorNote::Member {
                     owner: field.ty,
@@ -727,6 +732,7 @@ impl Compiler {
                             ))
                         })?;
                 }
+                PathStep::UnderAligned => {}
                 PathStep::Deref => {
                     return err_help(
                         Code::StructBehindUsingPointer,

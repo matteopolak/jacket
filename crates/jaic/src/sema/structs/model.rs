@@ -97,6 +97,8 @@ pub enum PathStep {
     Offset(u64),
     /// Load a pointer stored at the current address (`using p: *T`).
     Deref,
+    /// The address reached so far is below the alignment of the member there.
+    UnderAligned,
 }
 
 /// A member's path (one step for a field of the struct itself), type and field.

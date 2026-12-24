@@ -107,7 +107,49 @@ member_address :: (base: *$T, member: *$M) -> s64 {
     return cast(s64) (cast(*u8) member - cast(*u8) base);
 }
 
+// A member below its type's alignment, through `#align N` or `#no_padding`.
+Low :: struct {
+    a: u8;
+    d: float64 #align 1;
+} #no_padding
+Odd :: struct {
+    d: float64;
+    tail: u8;
+} #no_padding
+Pair :: struct {
+    n: s64;
+    x: float64;
+}
+
+Holds_Pair :: struct {
+    a: u8;
+    pair: Pair #align 1;
+}
+
+under_aligned_members :: () {
+    p: Low;
+    p.d = 2.5;
+    p.d += 1;
+    assert(p.d == 3.5, "read and write below the type's alignment");
+
+    odd: [3] Odd;
+    odd[1].d = 4.5;
+    assert(odd[1].d == 4.5, "an element of a #no_padding array");
+
+    h := Holds_Pair.{ 1, .{ 7, 1.25 } };
+
+    assert(h.pair.n == 7 && h.pair.x == 1.25, "members of a member");
+
+    boxed: Any = h.pair.x;
+
+    assert(cast(u64) boxed.value_pointer % 8 == 0 && boxed.value_pointer.(*float64).* == 1.25, "an Any points at an aligned copy");
+    whole: Any = h.pair;
+
+    assert(cast(u64) whole.value_pointer % 8 == 0 && whole.value_pointer.(*Pair).n == 7, "so does an Any of a struct member");
+}
+
 main :: () {
+    under_aligned_members();
     // Field order and padding.
     info := type_info(Ordered);
 

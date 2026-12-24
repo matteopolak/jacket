@@ -136,6 +136,7 @@ impl Compiler {
             fields: Arc::from([]),
             size: 0,
             align: 1,
+            under_aligned_members: false,
             layout: LayoutState::Pending,
             poly_parent: None,
             poly_args: poly

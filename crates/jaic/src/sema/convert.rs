@@ -36,7 +36,7 @@ impl Compiler {
             return Ok(op);
         }
 
-        let temporary = !matches!(op, Operand::Place { .. });
+        let temporary = !matches!(&op, Operand::Place { addr, .. } if !f.b.is_under_aligned(*addr));
         let (ty, addr) = match op {
             Operand::Type(t) => {
                 self.require_value_type(t, span)?;
@@ -45,7 +45,12 @@ impl Compiler {
             }
             // The `Any` points at the place itself, so nothing reads it here, not even a null
             // check: `p.*` of a null `p` boxes fine, and only a reader of the value stops
-            // (`print` does). jaison passes such a value to an `assert` that holds.
+            // (`print` does). jaison passes such a value to an `assert` that holds. A reader
+            // takes the address as aligned for the type, so an under-aligned member is copied.
+            Operand::Place {
+                ty,
+                addr,
+            } if f.b.is_under_aligned(addr) => (ty, self.aligned_copy(f, ty, addr, span)?),
             Operand::Place {
                 ty,
                 addr,

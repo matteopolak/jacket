@@ -144,6 +144,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - `#bake_arguments` that fixes every polymorph variable runs the `#modify` block on the values.
 - VS Code stops tests started from a lens, opens generated code and survives builds that print a lot.
 - In `#insert` replacements, `return` leaves the macro, and backticks and `remove` work.
+- Members below their type's alignment (`#align`, `#no_padding`) no longer fault on strict-alignment targets.
 - `return 1, b = 2;` works when the first result has no name.
 - A `return` that writes one result twice is an error.
 - A named `return` that leaves out an unnamed result is a compile error, not a run-time trap.
