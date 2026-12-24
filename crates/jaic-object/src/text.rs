@@ -341,11 +341,29 @@ impl<'a> AsmSink<'a> {
             }
         }
 
+        // COFF keeps a symbol that `.globl` names though nothing refers to it, and the linker then
+        // asks for the unused import. A referenced one needs no directive.
+        let defined: std::collections::BTreeSet<u32> = match self.spec.format {
+            Format::Coff => self
+                .sections
+                .iter()
+                .flat_map(|s| s.defs.iter().map(|d| d.1.0))
+                .collect(),
+            _ => std::collections::BTreeSet::new(),
+        };
+
         for run in &self.runs {
             let Names::One(_) = run.names else {
                 continue;
             };
             let name = self.name(SymId(run.base));
+
+            if self.spec.format == Format::Coff
+                && run.binding != Binding::Weak
+                && !defined.contains(&run.base)
+            {
+                continue;
+            }
 
             if self.spec.format == Format::Wasm
                 && (name == "__stack_pointer" || name == "__indirect_function_table")

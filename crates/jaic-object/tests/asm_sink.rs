@@ -20,6 +20,10 @@ fn spec() -> ObjectSpec {
 
 /// Assembles `text` with clang for x86-64 Linux, on any host, into an object in a fresh directory.
 fn assemble(name: &str, text: &str) -> Vec<u8> {
+    assemble_for("x86_64-linux-gnu", name, text)
+}
+
+fn assemble_for(triple: &str, name: &str, text: &str) -> Vec<u8> {
     let dir = std::env::temp_dir().join(format!("jaic-object-{name}-{}", std::process::id()));
 
     std::fs::create_dir_all(&dir).unwrap();
@@ -28,7 +32,7 @@ fn assemble(name: &str, text: &str) -> Vec<u8> {
     std::fs::write(&s, text).unwrap();
     let clang = test_support::toolchain::llvm_tool("clang").unwrap_or_else(|e| panic!("{e}"));
     let out = Command::new(clang)
-        .arg("--target=x86_64-linux-gnu")
+        .arg(format!("--target={triple}"))
         .arg("-c")
         .arg(&s)
         .arg("-o")
@@ -112,6 +116,34 @@ fn raw_code_defines_a_function() {
         file.symbols()
             .any(|s| s.name() == Ok("answer") && s.is_global())
     );
+}
+
+/// A declared import nothing refers to is no symbol of a COFF object, as in the object writer's:
+/// `lld-link` would ask for it.
+#[test]
+fn an_unused_import_is_not_in_a_coff_object() {
+    let mut sink = AsmSink::new(ObjectSpec {
+        format: Format::Coff,
+        ..spec()
+    });
+    let data = sink.section(SectionKind::Data, 8);
+    let table = sink.symbol("table", Binding::Global, SymKind::Data);
+    let used = sink.symbol("used", Binding::Global, SymKind::Func);
+
+    sink.symbol("unused", Binding::Global, SymKind::Func);
+    let at = sink.append(data, &[0; 8], 8);
+
+    sink.define(table, data, at, 8);
+    sink.reloc(data, at, RelocKind::Abs64, RelocTarget::Sym(used), 0);
+    let bytes = assemble_for("x86_64-pc-windows-msvc", "imports", &sink.text());
+    let file = object::File::parse(&*bytes).unwrap();
+    let names: Vec<_> = file.symbols().filter_map(|s| s.name().ok()).collect();
+
+    assert!(
+        names.contains(&"table") && names.contains(&"used"),
+        "{names:?}"
+    );
+    assert!(!names.contains(&"unused"), "{names:?}");
 }
 
 #[test]
