@@ -3,7 +3,7 @@
 // Private test boundary uses actual independently generated C mirror offsets;
 // public heap pointers are never passed as native SDK heap pointers.
 #import "Basic";
-#load "../../Bindings_Generator/tests/driven/sdk/rpmalloc-cache-exercise.jai";
+#load "support/cache-exercise.jai";
 Settings :: #import "internal/bindings/rpmalloc-build";
 RPM :: #import "internal/rpmalloc-engine"(ENABLE_THREAD_CACHE = false, ENABLE_GLOBAL_CACHE = false);
 Small :: #import "internal/rpmalloc-engine"(ENABLE_THREAD_CACHE = false, ENABLE_GLOBAL_CACHE = false, ENABLE_STATISTICS = false);

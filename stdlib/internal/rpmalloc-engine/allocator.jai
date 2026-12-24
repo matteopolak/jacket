@@ -2,6 +2,7 @@
 #scope_file
 Domain :: #import "internal/bindings/rpmalloc-domain"(Owner = rpmalloc_config_t, STATISTICS = ENABLE_STATISTICS, RAW = USE_RAW, PUBLIC_HEAPS = !USE_RAW || Allocator_Settings.FIRST_CLASS_HEAPS, GLOBAL_CACHE = ENABLE_GLOBAL_CACHE, THREAD_CACHE = ENABLE_THREAD_CACHE, ASSERTS = ENABLE_ASSERTS, VALIDATE_ARGS = ENABLE_VALIDATE_ARGS, ADAPTIVE = ENABLE_ADAPTIVE_THREAD_CACHE && !ENABLE_STATISTICS);
 Allocator_Basic :: #import "Basic";
+Allocator_Debug :: #import "internal/basic-context";
 Allocator_Settings :: #import "internal/bindings/rpmalloc-build";
 Allocator_Frames :: #import "internal/bindings/callback-context";
 Allocator_Bridge :: #import "internal/bindings/rpmalloc-heaps"(STATISTICS = ENABLE_STATISTICS, RAW = USE_RAW, PUBLIC_HEAPS = !USE_RAW || Allocator_Settings.FIRST_CLASS_HEAPS, GLOBAL_CACHE = ENABLE_GLOBAL_CACHE, THREAD_CACHE = ENABLE_THREAD_CACHE, ASSERTS = ENABLE_ASSERTS, VALIDATE_ARGS = ENABLE_VALIDATE_ARGS, ADAPTIVE = ENABLE_ADAPTIVE_THREAD_CACHE && !ENABLE_STATISTICS);
@@ -14,7 +15,7 @@ allocator_name: string = "rpmalloc 1.4.4";
 //
 // - `.STARTUP` and `.SHUTDOWN` call [initialize] and [finalize]; `.THREAD_START` and `.THREAD_STOP` initialize and finalize the calling thread when the allocator is initialized.
 // - `.ALLOCATE` and `.RESIZE` return null when `requested_size` is negative or the allocator is not initialized. `.FREE` ignores a null pointer.
-// - A non-null `allocator_data` selects the heap that `.CREATE_HEAP` returned. `.CREATE_HEAP` returns null before initialization, and `.DESTROY_HEAP` releases that heap and asserts that `allocator_data` is not the default heap.
+// - A non-null `allocator_data` selects the heap that `.CREATE_HEAP` returned. `.CREATE_HEAP` returns null before initialization, and `.DESTROY_HEAP` frees everything allocated from that heap, releases it and asserts that `allocator_data` is not the default heap.
 // - `.IS_THIS_YOURS` asks whether `old_memory` belongs to the selected heap, or to the calling thread's heap when none is selected. A pointer outside the address ranges the allocator mapped from the operating system is not read and is not yours.
 rpmalloc_allocator_proc :: (mode: Allocator_Mode, requested_size: s64, old_size: s64, old_memory: *void, allocator_data: *void) -> *void {
     previous := Allocator_Frames.enter(cast(*void) *context);
@@ -70,7 +71,11 @@ rpmalloc_allocator_proc :: (mode: Allocator_Mode, requested_size: s64, old_size:
 
     if mode == .DESTROY_HEAP {
         Allocator_Basic.assert(allocator_data != null, "the default rpmalloc heap cannot be destroyed");
+        // Releasing only hands the heap to the next caller, with its blocks still allocated.
+        Allocator_Debug.allocator_released_everything(.{ rpmalloc_allocator_proc, allocator_data });
+        Allocator_Bridge.free_all(allocator_data);
         Allocator_Bridge.release(allocator_data);
+
         return null;
     }
 

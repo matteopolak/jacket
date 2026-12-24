@@ -9,46 +9,49 @@
 // C types.
 
 #module_parameters(
-    // The size of the table of heaps that threads share.
-    HEAP_ARRAY_SIZE := 47,
-    // How many spans are mapped at a time.
-    DEFAULT_SPAN_MAP_COUNT := 64,
-    // How many times larger the global cache is than a thread cache.
-    GLOBAL_CACHE_MULTIPLIER := 8,
     // Keeps freed spans in a cache for each thread.
+    // Sources: [@jblow-stream-2025-02-27-we-have-been-kicking-compiler-butt, 0:19:48]
     ENABLE_THREAD_CACHE := true,
     // Keeps freed spans in a cache that threads share. Needs the thread cache.
+    // Sources: [@jblow-stream-2025-02-27-we-have-been-kicking-compiler-butt, 0:19:48]
     ENABLE_GLOBAL_CACHE := true,
     // Counts allocations and mapped memory.
+    // Sources: [@orangelightning219/jai_parser, tests/import_with_arguments.jai:3], [@petengine/petengine, source/common/module.jai:101]
     ENABLE_STATISTICS := true,
     // Checks the allocator's internal invariants.
+    // Sources: [@orangelightning219/jai_parser, tests/import_with_arguments.jai:2], [@petengine/petengine, source/common/module.jai:102]
     ENABLE_ASSERTS := true,
     // Checks the arguments of its procedures.
+    // Sources: [@petengine/petengine, source/common/module.jai:103]
     ENABLE_VALIDATE_ARGS := true,
     // The advice given to Linux when pages are freed.
+    // Sources: [@petengine/petengine, source/common/module.jai:104]
     LINUX_FREE_ADVICE: enum {
         DONTNEED;
         FREE;
     } = .DONTNEED,
     // Lets the allocator be configured when it is initialized.
+    // Sources: [@jblow-stream-2025-02-27-we-have-been-kicking-compiler-butt, 0:19:48], [@jblow-stream-2023-09-03-short-compiler-stream, 0:25:56]
     CONFIGURABLE := false,
     // Sizes each thread's cache from how the thread allocates. Needs the thread cache.
+    // Sources: [@jblow-stream-2025-02-27-we-have-been-kicking-compiler-butt, 0:19:48], [@jblow-stream-2023-09-03-short-compiler-stream, 0:25:56]
     ENABLE_ADAPTIVE_THREAD_CACHE := false,
     // Asks Linux for transparent huge pages.
+    // Sources: [@jblow-stream-2025-02-27-we-have-been-kicking-compiler-butt, 0:19:48], [@jblow-stream-2023-09-03-short-compiler-stream, 0:25:56]
     LINUX_HUGE_PAGES := false,
     // Binds the C interface with `size_t` and the C types as the header writes them, not `s64`.
+    // Sources: [@jblow-stream-2023-09-03-short-compiler-stream, 0:25:56]
     USE_RAW := false,
     // Never returns memory to the OS. Needs the global and unlimited caches.
+    // Sources: [@jblow-stream-2025-02-27-we-have-been-kicking-compiler-butt, 0:19:48], [@jblow-stream-2023-09-03-short-compiler-stream, 0:25:56]
     DISABLE_UNMAP := false,
     // Lets the caches grow without a limit. Needs the global cache.
+    // Sources: [@jblow-stream-2025-02-27-we-have-been-kicking-compiler-butt, 0:19:48], [@jblow-stream-2023-09-03-short-compiler-stream, 0:25:56]
     ENABLE_UNLIMITED_CACHE := false
 )();
 
 #if LINUX_FREE_ADVICE == .FREE {
     Engine :: #import "internal/rpmalloc-engine"(
-        HEAP_ARRAY_SIZE = HEAP_ARRAY_SIZE,
-        DEFAULT_SPAN_MAP_COUNT = DEFAULT_SPAN_MAP_COUNT,
-        GLOBAL_CACHE_MULTIPLIER = GLOBAL_CACHE_MULTIPLIER,
         ENABLE_THREAD_CACHE = ENABLE_THREAD_CACHE,
         ENABLE_GLOBAL_CACHE = ENABLE_GLOBAL_CACHE,
         ENABLE_STATISTICS = ENABLE_STATISTICS,
@@ -64,9 +67,6 @@
     );
 } else {
     Engine :: #import "internal/rpmalloc-engine"(
-        HEAP_ARRAY_SIZE = HEAP_ARRAY_SIZE,
-        DEFAULT_SPAN_MAP_COUNT = DEFAULT_SPAN_MAP_COUNT,
-        GLOBAL_CACHE_MULTIPLIER = GLOBAL_CACHE_MULTIPLIER,
         ENABLE_THREAD_CACHE = ENABLE_THREAD_CACHE,
         ENABLE_GLOBAL_CACHE = ENABLE_GLOBAL_CACHE,
         ENABLE_STATISTICS = ENABLE_STATISTICS,

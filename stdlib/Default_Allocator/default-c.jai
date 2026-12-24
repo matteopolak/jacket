@@ -1,4 +1,4 @@
-// The allocator procedure, backed by the C runtime's `malloc`. It handles `.ALLOCATE`, `.RESIZE` and `.FREE`, and returns null when memory runs out.
+// The allocator procedure, backed by the C runtime's `malloc`. It handles `.ALLOCATE`, `.RESIZE` and `.FREE`, and returns null when memory runs out. It has no heaps: `.CREATE_HEAP` fails the program.
 //
 // ```jai
 // memory := cast(*u8) allocator_proc(.ALLOCATE, 8, 0, null, null);
@@ -27,7 +27,7 @@ allocator_proc :: (mode: Allocator_Mode, size: s64, old_size: s64, old_memory: *
         return null;
     }
 
-    #if OS == .MACOS {
+    #if OS == .MACOS || OS == .IOS {
         if mode == .IS_THIS_YOURS return cast(*void) cast(u64) owns(old_memory);
     }
 
@@ -37,7 +37,7 @@ allocator_proc :: (mode: Allocator_Mode, size: s64, old_size: s64, old_memory: *
         }
 
         // Only macOS can tell whether the C allocator owns an address without reading it.
-        #if OS == .MACOS {
+        #if OS == .MACOS || OS == .IOS {
             return cast(*void) cast(u64) (Allocator_Caps.MULTIPLE_THREADS | .FREE | .ACTUALLY_RESIZE | .HINT_I_AM_A_GENERAL_HEAP_ALLOCATOR | .IS_THIS_YOURS);
         } else {
             return cast(*void) cast(u64) (Allocator_Caps.MULTIPLE_THREADS | .FREE | .ACTUALLY_RESIZE | .HINT_I_AM_A_GENERAL_HEAP_ALLOCATOR);
@@ -45,6 +45,12 @@ allocator_proc :: (mode: Allocator_Mode, size: s64, old_size: s64, old_memory: *
     }
 
     if mode == .STARTUP || mode == .SHUTDOWN || mode == .THREAD_START || mode == .THREAD_STOP return null;
+
+    if mode == .CREATE_HEAP {
+        assert_helper("this target's Default_Allocator has no heaps; check get_capabilities for .CREATE_HEAP before create_heap");
+
+        return null;
+    }
 
     // Not `assert`: that is declared under Basic's `ENABLE_ASSERT`, and a program can compute that argument
     // with a `#run` that allocates through this allocator.
@@ -107,7 +113,7 @@ untag :: (contents: *void) {
     tag_slot(contents).* = 0;
 }
 
-#if OS == .MACOS {
+#if OS == .MACOS || OS == .IOS {
     // Whether `contents` is a live block this allocator handed out. A block's malloc region starts 32 to 80 bytes
     // before its contents, so the candidates are checked with malloc's own bookkeeping before the block's tag is read.
     owns :: (contents: *void) -> bool {

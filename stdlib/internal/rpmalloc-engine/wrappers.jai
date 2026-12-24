@@ -2,6 +2,7 @@
 #scope_file
 Domain :: #import "internal/bindings/rpmalloc-domain"(Owner = rpmalloc_config_t, STATISTICS = ENABLE_STATISTICS, RAW = USE_RAW, PUBLIC_HEAPS = !USE_RAW || Build_Settings.FIRST_CLASS_HEAPS, GLOBAL_CACHE = ENABLE_GLOBAL_CACHE, THREAD_CACHE = ENABLE_THREAD_CACHE, ASSERTS = ENABLE_ASSERTS, VALIDATE_ARGS = ENABLE_VALIDATE_ARGS, ADAPTIVE = ENABLE_ADAPTIVE_THREAD_CACHE && !ENABLE_STATISTICS);
 Build_Settings :: #import "internal/bindings/rpmalloc-build";
+Debug_Context :: #import "internal/basic-context";
 
 Public_Heap_Profile :: !USE_RAW || Build_Settings.FIRST_CLASS_HEAPS;
 
@@ -384,6 +385,9 @@ boundary_thread_statistics :: (stats: *rpmalloc_thread_statistics_t) {
 }
 
 boundary_rpfree :: inline (ptr: *void) {
+    // Nothing to do, and the allocator need not be initialized for that.
+    if !ptr return;
+
     previous_context := NativeContext.enter(cast(*void) *context);
 
     defer NativeContext.leave(previous_context);
@@ -402,7 +406,7 @@ callback_map :: (size: u64, offset: *u64) -> *void #c_call {
     defer HeapBridge.resume(paused);
     caller := cast(*#Context) NativeContext.current();
     if caller {
-        push_context caller.* {
+        push_context caller {
             return invoke_map(size, offset);
         }
     }
@@ -436,7 +440,7 @@ callback_unmap :: (address: *void, size: u64, offset: u64, full: u64) #c_call {
     defer HeapBridge.resume(paused);
     caller := cast(*#Context) NativeContext.current();
     if caller {
-        push_context caller.* {
+        push_context caller {
             invoke_unmap(address, size, offset, full);
         }
 
@@ -460,7 +464,7 @@ callback_failure :: (size: u64) -> s32 #c_call {
     defer HeapBridge.resume(paused);
     caller := cast(*#Context) NativeContext.current();
     if caller {
-        push_context caller.* {
+        push_context caller {
             return invoke_failure(size);
         }
     }
@@ -486,7 +490,7 @@ callback_error :: (text: *u8) #c_call {
     defer HeapBridge.resume(paused);
     caller := cast(*#Context) NativeContext.current();
     if caller {
-        push_context caller.* {
+        push_context caller {
             invoke_error(text);
         }
 
@@ -678,6 +682,7 @@ callback_name :: (huge: s32, bytes: **u8, length: *u64) #c_call {
         Domain.enter(*domain_scope);
 
         defer Domain.leave(*domain_scope);
+        Debug_Context.allocator_released_everything(.{ rpmalloc_allocator_proc, heap });
         HeapBridge.free_all(cast(*void) heap);
     }
 
@@ -990,6 +995,7 @@ callback_name :: (huge: s32, bytes: **u8, length: *u64) #c_call {
             Domain.enter(*domain_scope);
 
             defer Domain.leave(*domain_scope);
+            Debug_Context.allocator_released_everything(.{ rpmalloc_allocator_proc, heap });
             HeapBridge.free_all(cast(*void) heap);
         }
 

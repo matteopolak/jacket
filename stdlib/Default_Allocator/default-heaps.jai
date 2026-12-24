@@ -329,7 +329,7 @@ live_slot :: (memory: *void, mask: s64) -> s64 {
     return cast(s64) (((folded * SLOT_MULTIPLIER) >> 12) & cast(u64) mask);
 }
 
-live_find :: (memory: *void) -> s64 {
+live_find :: inline (memory: *void) -> s64 {
     if live.count == 0 return -1;
 
     mask := live.count - 1;
@@ -351,16 +351,11 @@ live_grow :: () -> bool {
     if !fresh.data return false;
 
     fresh.count = capacity;
-
-    index := 0;
-    while index < capacity {
-        fresh[index] = .{};
-        index += 1;
-    }
+    memset(fresh.data, 0, capacity * size_of(Live_Entry));
 
     mask := capacity - 1;
+    index := 0;
 
-    index = 0;
     while index < live.count {
         entry := live[index];
         if entry.memory {

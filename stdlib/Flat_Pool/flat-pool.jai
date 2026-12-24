@@ -1,7 +1,9 @@
 #module_parameters(
     // The address space a pool reserves when `init` is not given a size, in bytes.
+    // Sources: [@jblow-stream-2023-10-22-delivering-value-people, 0:24:19]
     DEFAULT_VIRTUAL_MEMORY_RESERVE := 256 * 1024 * 1024,
     // Fills reset memory with `0xcc` for every pool.
+    // Sources: [@jblow-stream-2023-10-22-delivering-value-people, 0:24:19]
     OVERWRITE_ALL_POOLS_ON_RESET := false
 );
 
@@ -35,14 +37,14 @@
 // ```
 // Sources: [@jblow-stream-2022-11-01-delivering-value-people, 0:07:15], [@valigo-2025-11-19-integrating-more-opengl-live-jai-programming, 0:52:51], [@dinkelspiel/lavender, src/compositor/config.jai:239]
 Flat_Pool :: struct {
-    alignment: s32 = 8;
+    alignment: s32 = 16;
     current_point: *u8;
     memory_base: *u8;
     first_uncommitted_page: *u8;
     address_limit: *u8;
 }
 
-#if OS == .MACOS || OS == .LINUX || OS == .ANDROID || OS == .WINDOWS {
+#if OS == .MACOS || OS == .IOS || OS == .LINUX || OS == .ANDROID || OS == .WINDOWS {
     // Reserves `reserve` bytes of address space for the pool (256 MiB by default) and sets it up. No memory is used until `get`
     // touches pages.
     //
@@ -229,4 +231,4 @@ Flat_Pool :: struct {
 #import "Basic";
 Debug_Context :: #import "internal/basic-context";
 
-#if OS == .MACOS || OS == .LINUX || OS == .ANDROID || OS == .WINDOWS Virtual_Memory :: #import "internal/allocation/virtual-memory";
+#if OS == .MACOS || OS == .IOS || OS == .LINUX || OS == .ANDROID || OS == .WINDOWS Virtual_Memory :: #import "internal/allocation/virtual-memory";

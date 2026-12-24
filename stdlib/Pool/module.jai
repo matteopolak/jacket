@@ -13,7 +13,8 @@
 // ```
 
 #module_parameters()(
-    // Gets blocks from the `Unmapping_Allocator`, which returns them to the OS when the pool is reset.
+    // Gets blocks from the `Unmapping_Allocator`, which makes them read-only when the pool is reset.
+    // Sources: [@jblow-stream-2025-03-17-documentholio, 2:09:38], [@jblow-stream-2023-10-22-delivering-value-people, 0:24:34], [@gmoshkin/log_viewer, main.jai:7426]
     USE_UNMAPPING_ALLOCATOR := false
 );
 

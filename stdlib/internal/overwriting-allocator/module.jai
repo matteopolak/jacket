@@ -15,12 +15,14 @@ make :: (base_allocator: Allocator, overwrite_byte: u8) -> Allocator {
     if !base.proc base = context.allocator;
 
     assert(base.proc != null && base.proc != fill_allocator_proc, "recursive overwriting allocator base");
-    wrapper := cast(*Wrapper) base.proc(.ALLOCATE, size_of(Wrapper), 0, null, base.data);
+    // The records come from the default allocator: a reset of the base must not take them.
+    records := context.default_allocator;
+    wrapper := cast(*Wrapper) records.proc(.ALLOCATE, size_of(Wrapper), 0, null, records.data);
 
     assert(wrapper != null, "overwriting allocator metadata allocation failed");
     wrapper.* = .{};
     wrapper.base_allocator = base;
-    wrapper.table.allocator = base;
+    wrapper.table.allocator = records;
     wrapper.overwrite_byte = overwrite_byte;
     lock_init(*wrapper.mutex);
 
@@ -115,7 +117,8 @@ allocate :: (wrapper: *Wrapper, bytes: s64) -> *void {
     if !memory return null;
 
     memset(memory, wrapper.overwrite_byte, bytes);
-    H.table_add(*wrapper.table, memory, cast(u64) bytes);
+    // Replaces the record a reset of the base left behind.
+    H.table_set(*wrapper.table, memory, cast(u64) bytes);
 
     return memory;
 }
