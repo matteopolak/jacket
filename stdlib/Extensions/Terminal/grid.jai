@@ -187,6 +187,8 @@ resize_grid :: (g: *Grid, cols: int, rows: int) {
     g.top = 0;
     g.bottom = rows - 1;
     g.wrap_pending = false;
+    g.save_wrap = false;
+    g.primary_wrap = false;
 }
 
 #scope_module

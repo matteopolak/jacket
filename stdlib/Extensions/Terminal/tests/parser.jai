@@ -258,3 +258,17 @@ controls_that_keep_the_cursor_keep_a_pending_wrap :: () {
     expect_equal(two_rows("abcd\x1b[6ne"), "abcd|e   ");
     expect_equal(two_rows("abcd\x1b[ce"), "abcd|e   ");
 } @test
+
+moving_the_cursor_forgets_or_restores_a_pending_wrap :: () {
+    // Restored to the top left after a full line: the next character is written there.
+    expect_equal(two_rows("\x1b7abcd\x1b8X"), "Xbcd|    ");
+    expect_equal(two_rows("\x1b[sabcd\x1b[uX"), "Xbcd|    ");
+    // Saved while the wrap was pending: restoring brings it back.
+    expect_equal(two_rows("abcd\x1b7\x1b[H\x1b8e"), "abcd|e   ");
+    // Reverse index moves up a row and stays in the last column.
+    expect_equal(two_rows("\r\nabcd\x1bMX"), "   X|abcd");
+    // A reset, and a switch to the alternate screen, start at the top left.
+    expect_equal(two_rows("abcd\x1bcX"), "X   |    ");
+    expect_equal(two_rows("abcd\x1b[?1049hX"), "X   |    ");
+    expect_equal(two_rows("abcd\x1b[?1049h\x1b[?1049le"), "abcd|e   ");
+} @test

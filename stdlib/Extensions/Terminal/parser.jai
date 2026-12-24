@@ -72,29 +72,41 @@ terminal_action :: (data: *void, action: Vt.Vt_Action) {
         if action.intermediates.count != 0 return;
 
         if byte == #char "7" {
-            g.save_x = g.x;
-            g.save_y = g.y;
+            save_cursor(g);
         } else if byte == #char "8" {
-            g.x = min(g.save_x, g.cols - 1);
-            g.y = min(g.save_y, g.rows - 1);
+            restore_cursor(g);
         } else if byte == #char "D" {
             linefeed(g);
         } else if byte == #char "E" {
             g.x = 0;
             linefeed(g);
         } else if byte == #char "M" {
+            g.wrap_pending = false;
             if g.y == g.top scroll_down(g);
             else g.y = max(0, g.y - 1);
         } else if byte == #char "c" {
             g.attr = .{};
             g.x = 0;
             g.y = 0;
+            g.wrap_pending = false;
             g.top = 0;
             g.bottom = g.rows - 1;
             for y: 0..g.rows - 1 clear_row(g, y);
 
         }
     }
+}
+
+save_cursor :: (g: *Grid) {
+    g.save_x = g.x;
+    g.save_y = g.y;
+    g.save_wrap = g.wrap_pending;
+}
+
+restore_cursor :: (g: *Grid) {
+    g.x = min(g.save_x, g.cols - 1);
+    g.y = min(g.save_y, g.rows - 1);
+    g.wrap_pending = g.save_wrap;
 }
 
 // DECSCUSR: 0 and 1 are a blinking block, 2 a steady block, 3 and 4 an underline, 5 and 6 a bar (odd values blink).
@@ -107,6 +119,12 @@ set_cursor_style :: (g: *Grid, style: int) {
 
 csi :: (g: *Grid, final: u8) {
     n := max(1, g.params[0]);
+
+    // Saving the cursor saves a pending wrap with it.
+    if final == #char "s" && !g.private_mode {
+        save_cursor(g);
+        return;
+    }
 
     // Attributes and reports leave the cursor where it is, so a wrap stays pending.
     if final != #char "m" && final != #char "n" && final != #char "c" && !g.private_mode g.wrap_pending = false;
@@ -129,12 +147,15 @@ csi :: (g: *Grid, final: u8) {
                     if enabled {
                         g.primary_x = g.x;
                         g.primary_y = g.y;
+                        g.primary_wrap = g.wrap_pending;
+                        g.wrap_pending = false;
                         g.x = 0;
                         g.y = 0;
                         for y: 0..g.rows - 1 clear_row(g, y);
                     } else {
                         g.x = min(g.primary_x, g.cols - 1);
                         g.y = min(g.primary_y, g.rows - 1);
+                        g.wrap_pending = g.primary_wrap;
                     }
 
                     g.top = 0;
@@ -163,12 +184,7 @@ csi :: (g: *Grid, final: u8) {
         case #char "f";
             g.y = min(g.rows - 1, n - 1);
             g.x = min(g.cols - 1, max(1, g.params[1]) - 1);
-        case #char "s";
-            g.save_x = g.x;
-            g.save_y = g.y;
-        case #char "u";
-            g.x = min(g.save_x, g.cols - 1);
-            g.y = min(g.save_y, g.rows - 1);
+        case #char "u"; restore_cursor(g);
         case #char "J";
             if g.params[0] == 3 {
                 g.history.count = 0;
