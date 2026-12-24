@@ -111,7 +111,7 @@ load :: (name: string) -> bytes: [] u8, error: Storage_Error {
     return bytes, error;
 }
 
-// Deletes what is saved under `name`, and the folders that are left empty.
+// Deletes what is saved under `name`.
 //
 // ```jai,skip_on(wasm)
 // Storage :: #import "Extensions/Storage"(NAME = "docs-storage");
@@ -209,6 +209,26 @@ is_storage_name :: (name: string) -> bool {
     return true;
 }
 
+#scope_module
+
+// Whether `part` is the name `Extensions/File` writes beside a file before renaming it over: it
+// ends in `.part` and twelve letters or digits.
+is_temporary_name :: (part: string) -> bool {
+    if part.count < 17 return false;
+
+    tail := string.{ 17, part.data + part.count - 17 };
+
+    if !starts_with(tail, ".part") return false;
+
+    for 5..16 {
+        c := tail[it];
+
+        if !(c >= #char "a" && c <= #char "z" || c >= #char "0" && c <= #char "9") return false;
+    }
+
+    return true;
+}
+
 #scope_file
 
 portable_component :: (part: string) -> bool {
@@ -219,24 +239,7 @@ portable_component :: (part: string) -> bool {
     if last == #char "." || last == #char " " return false;
     if is_device_name(part) return false;
 
-    // The name `Extensions/File` writes beside a file before renaming it over: `.part` and 12.
-    if part.count >= 17 {
-        tail := string.{ 17, part.data + part.count - 17 };
-
-        if starts_with(tail, ".part") {
-            plain := true;
-
-            for 5..16 {
-                c := tail[it];
-
-                if !(c >= #char "a" && c <= #char "z" || c >= #char "0" && c <= #char "9") plain = false;
-            }
-
-            if plain return false;
-        }
-    }
-
-    return true;
+    return !is_temporary_name(part);
 }
 
 // `con`, `prn`, `aux`, `nul`, `com0`-`com9` and `lpt0`-`lpt9`, with or without an extension.
