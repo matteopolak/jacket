@@ -4,8 +4,10 @@ Trace :: #import "internal/deep-copy-trace";
 
 #scope_export
 // Copies `value` and everything it points to, and returns the copy (null for null). Pointers that
-// appear more than once are copied once, so shared and cyclic data keeps its shape. The copy is
-// allocated with `context.allocator`.
+// appear more than once are copied once, so shared and cyclic data keeps its shape. A reference that
+// needs more bytes than the copy already made from its address holds (a longer view, or a struct
+// that starts with an already copied one) gets a longer copy of its own, separate from the shorter
+// one. The copy is allocated with `context.allocator`.
 //
 // - preallocated_root: memory to build the copy of `value` in, instead of a new allocation.
 // - pointer_map: shares the record of copied pointers across calls.
@@ -53,13 +55,14 @@ H :: #import "Hash_Table";
 clone_object :: (source: *void, info: *Type_Info, preallocated: *void, map: *Pointer_Map, config: Deep_Copy_Config, loc: Source_Code_Location) -> *void {
     if !source return null;
 
-    existing := H.table_find_pointer(*map.table, source);
+    assert(info != null && info.runtime_size >= 0);
+
+    existing := copy_of(map, source, info.runtime_size);
     if existing {
-        assert(!preallocated || preallocated == existing.*, "conflicting Deep_Copy preallocated root at %:%", loc.fully_pathed_filename, loc.line_number);
-        return existing.*;
+        assert(!preallocated || preallocated == existing, "conflicting Deep_Copy preallocated root at %:%", loc.fully_pathed_filename, loc.line_number);
+        return existing;
     }
 
-    assert(info != null && info.runtime_size >= 0);
     target := preallocated;
     if !target target = alloc(max(cast(s64) 1, info.runtime_size));
 
@@ -72,7 +75,7 @@ clone_object :: (source: *void, info: *Type_Info, preallocated: *void, map: *Poi
         assert(alignment > 0 && cast(u64) target % cast(u64) alignment == 0, "Deep_Copy invalid reflected alignment % for %", alignment, (cast(*Type_Info_Struct) info).name);
     }
 
-    H.table_add(*map.table, source, target);
+    record_copy(map, source, target, info.runtime_size);
     memcpy(target, source, info.runtime_size);
     copy_value(target, source, info, map, config, loc);
 
@@ -100,11 +103,11 @@ copy_value :: (target: *void, source: *void, info: *Type_Info, map: *Pointer_Map
         if config.string_mapper_proc output = config.string_mapper_proc(input, config.string_mapper_data);
         else {
             if input.count > 0 {
-                prior := H.table_find_pointer(*map.table, input.data);
-                if prior output = .{ input.count, cast(*u8) prior.* };
+                prior := copy_of(map, input.data, input.count);
+                if prior output = .{ input.count, cast(*u8) prior };
                 else {
                     output = copy_string(input);
-                    H.table_add(*map.table, input.data, output.data);
+                    record_copy(map, input.data, output.data, input.count);
                 }
             }
         }
@@ -163,18 +166,19 @@ copy_array :: (target: *void, source: *void, info: *Type_Info_Array, map: *Point
     }
 
     assert(original.data != null);
-    prior := H.table_find_pointer(*map.table, original.data);
+    bytes := capacity * element_size;
+    prior := copy_of(map, original.data, bytes);
+
     if prior {
-        output.data = cast(*u8) prior.*;
+        output.data = cast(*u8) prior;
         return;
     }
 
-    bytes := capacity * element_size;
     storage := cast(*u8) alloc(bytes);
 
     assert(storage != null, "Deep_Copy array allocation failed");
     check_copy_alignment(storage, info.element_type);
-    H.table_add(*map.table, original.data, storage);
+    record_copy(map, original.data, storage, bytes);
     output.data = storage;
     memcpy(storage, original.data, bytes);
 
@@ -182,6 +186,19 @@ copy_array :: (target: *void, source: *void, info: *Type_Info_Array, map: *Point
         offset := index * element_size;
         copy_value(storage + offset, original.data + offset, info.element_type, map, config, loc);
     }
+}
+
+// The copy already made from `source`, when it holds at least `bytes`.
+copy_of :: (map: *Pointer_Map, source: *void, bytes: s64) -> *void {
+    made := H.table_find_pointer(*map.table, source);
+    if !made || made.bytes < bytes return null;
+
+    return made.copy;
+}
+
+// Later references to `source` share `copy`, the longest one made so far.
+record_copy :: (map: *Pointer_Map, source: *void, copy: *void, bytes: s64) {
+    H.table_set(*map.table, source, .{ copy = copy, bytes = bytes });
 }
 
 statistics_lock: s32;
