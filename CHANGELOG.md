@@ -58,6 +58,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - `Extensions/Testing`: `expect` and `require` format their message, and `expect_equal(state, .WAITING)` compiles.
 - `Extensions/Text` has `enum_from_name`, the enum member a string names.
 - `Extensions/File` has `standard_input`, a stream of what is typed or piped in, Windows consoles included.
+- `Http.body_of` gives registered handlers and middleware the whole request body.
 
 #### Bindings
 
@@ -265,6 +266,8 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - A linker that exits 0 without writing the program is now an error.
 - An invalid build option value names the field instead of reporting an internal error.
 - Errors about a `+Plugin` argument name the plugin and the option at fault.
+- A call that two imported modules both answer says how to name one import, not to rename a procedure.
+- Errors for a rejected polymorphic overload, a keyword used as a name and a mismatch under `cast` say why.
 
 #### Standard library
 
@@ -371,6 +374,8 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - `Extensions/Testing` properties, comparisons and snapshots work with unions, and show differences in line ends.
 - `Extensions/Fuzz` fills one member of a union, and fails for an `--only` name that no case has.
 - `executable_formats` has the right ELF `ORDERED` and `EXCLUDE` flags and Mach-O's reserved fields.
+- An `Http` response's own `Date` and `Server` headers replace the server's instead of being sent beside them.
+- A `Grpc` call that cannot reach its server says why in its status message.
 
 #### Bindings
 
@@ -439,6 +444,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - `jacket toolchain add` sysroots link libraries inside the sysroot, not to host paths.
 - Ctrl-C during a `jacket watch` build no longer reports the build as failed.
 - `jaifmt` no longer indents a continued line further on every run when a comment starts the statement.
+- `jacket run -interp` with a build file runs the program it builds, instead of nothing.
 
 #### Examples
 
