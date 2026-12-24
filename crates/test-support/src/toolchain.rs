@@ -546,11 +546,36 @@ pub fn workspace_file(package: &str, args: &[&str], file_name: &str) -> PathBuf 
     } else {
         folder
     };
+
+    cargo_build(
+        &crate::repo::root(),
+        target,
+        profile,
+        package,
+        args,
+        file_name,
+    )
+}
+
+/// `cargo build` of `package` in the workspace at `workspace`, into `target`, and the file
+/// `file_name` it reports.
+fn cargo_build(
+    workspace: &Path,
+    target: &Path,
+    profile: &str,
+    package: &str,
+    args: &[&str],
+    file_name: &str,
+) -> PathBuf {
     let command = format!(
         "cargo build --locked -p {package} {} --profile {profile} --target-dir {}",
         args.join(" "),
         target.display()
     );
+
+    std::fs::create_dir_all(target)
+        .unwrap_or_else(|e| panic!("cannot make {}: {e}", target.display()));
+
     let lock = std::fs::OpenOptions::new()
         .create(true)
         .truncate(false)
@@ -574,6 +599,7 @@ pub fn workspace_file(package: &str, args: &[&str], file_name: &str) -> PathBuf 
     .args(args)
     .arg("--target-dir")
     .arg(target)
+    .current_dir(workspace)
     .stderr(std::process::Stdio::inherit())
     .output()
     .unwrap_or_else(|e| panic!("cannot run `{command}`: {e}"));
@@ -887,12 +913,37 @@ mod tests {
 
     #[test]
     fn building_a_binary_that_is_current_leaves_it_as_it_was() {
-        let path = build_workspace_bin("jaic-cli", "jaic");
+        // A package of the test's own: building one of the workspace's programs here would replace
+        // it under the tests that are running it.
+        let dir = crate::tmp::TempDir::new("current-build");
+
+        dir.write(
+            "Cargo.toml",
+            "[package]\nname = \"current\"\nversion = \"0.0.0\"\nedition = \"2024\"\n[workspace]\n",
+        );
+        dir.write(
+            "Cargo.lock",
+            "version = 4\n\n[[package]]\nname = \"current\"\nversion = \"0.0.0\"\n",
+        );
+        dir.write("src/main.rs", "fn main() {}\n");
+
+        let file = format!("current{}", std::env::consts::EXE_SUFFIX);
+        let build = || {
+            cargo_build(
+                dir.path(),
+                &dir.path().join("target"),
+                "dev",
+                "current",
+                &[],
+                &file,
+            )
+        };
+        let path = build();
         let stamp = || std::fs::metadata(&path).unwrap().modified().unwrap();
         let before = stamp();
 
         std::thread::sleep(std::time::Duration::from_millis(1100));
-        build_workspace_bin("jaic-cli", "jaic");
+        build();
 
         assert_eq!(stamp(), before);
     }
