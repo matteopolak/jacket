@@ -55,14 +55,40 @@ x11_handle_key :: (display: *Display, window: Window, native: *XEvent) {
     bytes: [64] u8;
     symbol: KeySym;
     count := XLookupString(*native.xkey, bytes.data, 64, *symbol, null);
-    code := get_key_code(symbol);
 
     flags := x11_modifiers(native.xkey.state);
-    repeat := (input_button_states[cast(int) code] & .DOWN) != .NONE && native.type == KeyPress;
+
+    // A key keeps the code it went down with: the modifiers, the layout or Num Lock may change while it is held.
+    keycode := native.xkey.keycode & 0xff;
+    code := pressed_codes[keycode];
+    repeat := false;
+
+    if native.type == KeyPress {
+        repeat = code != .UNKNOWN && (input_button_states[cast(int) code] & .DOWN) != .NONE;
+        if !repeat code = x11_key_code(display, *native.xkey);
+        pressed_codes[keycode] = code;
+        repeat = (input_button_states[cast(int) code] & .DOWN) != .NONE;
+    } else {
+        if code == .UNKNOWN code = x11_key_code(display, *native.xkey);
+        pressed_codes[keycode] = .UNKNOWN;
+    }
 
     if code != .UNKNOWN x11_button(window, code, native.type == KeyPress, repeat, flags);
 
     if native.type == KeyPress x11_text_input(window, bytes.data, count, flags);
+}
+
+// The code of a key is that of its unshifted symbol in the layout in use, so Shift does not change it.
+x11_key_code :: (display: *Display, key: *XKeyEvent) -> Key_Code {
+    group := cast(s32) ((key.state >> 13) & 3);
+    keycode := cast(u8) key.keycode;
+    base := XkbKeycodeToKeysym(display, keycode, group, 0);
+    shifted := XkbKeycodeToKeysym(display, keycode, group, 1);
+
+    // Some layouts, such as French, have the digits of the number row on Shift.
+    if shifted >= #char "0" && shifted <= #char "9" && !(base >= #char "a" && base <= #char "z") return cast(Key_Code) shifted;
+
+    return get_key_code(base);
 }
 
 x11_text_input :: (window: Window, bytes: *u8, count: s32, flags: Event.Modifier_Flags) {
@@ -188,6 +214,9 @@ x11_button :: (window: Window, code: Key_Code, down: bool, repeat: bool, flags: 
 }
 
 #scope_file
+
+// The code each X key code went down as, until it is released.
+pressed_codes: [256] Key_Code;
 
 // Core X11 pointer button numbers past the three standard buttons.
 X11_WHEEL_DOWN :: 5;
