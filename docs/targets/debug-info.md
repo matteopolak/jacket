@@ -32,3 +32,8 @@ The DWARF is version 4 on Apple targets and 5 elsewhere, except that `direct` (u
 The members of an unnamed struct or union are members of the type that holds it, so `p shape.box.x` needs no name for the part in between.
 
 lldb, gdb and cdb show every member of a tagged union, so read the one the tag names. jaic records which tag value selects which member (`DebugTags` in `ir::DebugType`) for tools that read its description; DWARF and CodeView do not carry it.
+
+## `using`
+
+A `using` member is an ordinary member under its own name, so lldb, gdb and cdb reach its members through it: `p player.body.position`, not `p player.position`. DWARF and CodeView can give either the name or the lookup without listing the members twice, and jaic keeps the name. Its description marks the member (`DebugField::using`) for tools that look names up themselves.
+
