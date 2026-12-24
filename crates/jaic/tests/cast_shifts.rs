@@ -52,3 +52,23 @@ fn a_prefix_operator_before_a_cast_applies_to_the_casts_shift() {
         panic!("{}", error.render(&c.src.sources));
     }
 }
+
+#[test]
+fn a_cast_modifier_written_in_the_call_form_says_how_to_write_it() {
+    for (modifier, target) in [("trunc", "u8"), ("no_check", "s16")] {
+        let source = format!(
+            "narrow :: (v: u64) -> {target} {{ return cast({target}, {modifier}) (v & 1); }} #run narrow(1);"
+        );
+        let mut c = compiler();
+        let error = c
+            .compile_sources(&[ProgramSource::String(source)])
+            .expect_err("the modifier is not a value");
+        let rendered = error.render(&c.src.sources);
+
+        assert!(
+            rendered.contains(&format!("cast,{modifier}({target}) value")),
+            "{rendered}"
+        );
+        assert!(!rendered.contains("#import"), "{rendered}");
+    }
+}

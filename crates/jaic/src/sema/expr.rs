@@ -11,7 +11,7 @@ use super::code_export::Recorded;
 use super::lower::{FnCtx, Operand, Origin};
 use super::{Arc, Compiler, Result, ScopeId, Sym, TypeId, Value, ast, err, err_help, ir};
 use crate::ast::{BinOp, ExprKind as E};
-use crate::diagnostics::Code;
+use crate::diagnostics::{Code, Data};
 use crate::ide::Recorder;
 use crate::ir::Ty;
 use crate::types::{ArrayKind, TypeKind};
@@ -74,6 +74,33 @@ fn implicit_then_expr(cond: &ast::Expr) -> Option<&ast::Expr> {
 pub(in crate::sema) const EXPR_POLL_INTERVAL: u8 = 63;
 
 impl Compiler {
+    /// `cast(T, trunc)` casts the value of `trunc`: the modifiers go after `cast,`. Says so when
+    /// that name is not declared.
+    fn modifier_as_value<T>(
+        &self,
+        value: &ast::Expr,
+        target: TypeId,
+        checked: Result<T>,
+    ) -> Result<T> {
+        checked.map_err(|mut error| {
+            if let E::Ident(name) = &value.kind
+                && error.code == Code::UnknownIdentifier
+                && matches!(name.as_str(), "trunc" | "no_check")
+            {
+                let name = name.as_str();
+
+                error.help.push(format!(
+                    "`{name}` is a cast modifier, not an argument: write `cast,{name}({}) value`",
+                    self.ty.types.name(target)
+                ));
+                // The modules that declare the name are not what was meant.
+                error.data = Data::None;
+            }
+
+            error
+        })
+    }
+
     /// The place `#location(target)` names: where the code of a `Code` value named by
     /// `target` was written, else where `target` itself is.
     fn location_span(&mut self, scope: ScopeId, target: &ast::Expr) -> crate::source::Span {
@@ -760,7 +787,8 @@ impl Compiler {
                 let operand_expected = (cast_operand_needs_target(value)
                     || (self.ty.types.wide_float(target).is_some() && is_decimal_literal(value)))
                 .then_some(target);
-                let op = self.check_expr(f, scope, value, operand_expected)?;
+                let op = self.check_expr(f, scope, value, operand_expected);
+                let op = self.modifier_as_value(value, target, op)?;
 
                 if self.ed.is_live() {
                     self.ide_note_cast(span, target, &op);
