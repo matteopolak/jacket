@@ -238,7 +238,9 @@ impl Interp {
         };
         let clock = super::spent::code_runs();
         let result = self
-            .guarded(program, floor, |this| this.resume_frames(program, frames))
+            .guarded(program, floor, |this| {
+                this.unwinding(program, |this| this.resume_frames(program, frames))
+            })
             .map(Rets::into_vec);
 
         drop(clock);

@@ -229,6 +229,17 @@ impl Interp {
         // A call is a step of the budget (recursion has no back-edge); a resumed run is not new.
         if start.is_none() {
             self.tick(None)?;
+
+            // The frame is entered, so it can be saved like those of its callers.
+            if cfg!(target_arch = "wasm32")
+                && self.depth - self.host_floor > super::super::HOST_CALLS
+            {
+                self.suspend_at = Some(0);
+
+                return Err(Trap::new("calls unwound")
+                    .at(self.loc)
+                    .of_kind(Some(TrapKind::Unwound)));
+            }
         }
 
         let mut at = start;

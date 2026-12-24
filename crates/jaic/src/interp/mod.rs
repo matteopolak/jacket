@@ -114,7 +114,7 @@
 //!
 //! ## Limits and profiling
 //!
-//! - `STACK_SIZE` (32 MiB) and `MAX_DEPTH` (20,000 frames) in `interp/mod.rs`; thread and fiber sizes in `threads.rs`, `fibers.rs`.
+//! - `STACK_SIZE` (32 MiB) and `MAX_DEPTH` (20,000 frames) in `interp/mod.rs`; thread and fiber sizes in `threads.rs`, `fibers.rs`. They hold in the browser too, whose own stack is much smaller: calls deeper than `HOST_CALLS` are unwound into saved frames, as a suspending thread's are (`Interp::unwinding`).
 //! - `-profile` counts calls, blocks and instructions per procedure; `-coverage` writes line counts at exit.
 //!
 //! ## Related code and tests
@@ -306,6 +306,12 @@ const TAG_MASK: u64 = 0xFFFF_0000_0000_0000;
 
 const STACK_SIZE: usize = 32 << 20;
 const MAX_DEPTH: usize = 20_000;
+
+/// How many calls of a browser build may be on the host's stack before they are unwound into
+/// saved frames ([`Interp::unwinding`]). A call takes some of the JavaScript engine's own stack, whose
+/// size a module can neither set nor ask for. This is no limit of the program, only how often its calls
+/// are unwound.
+const HOST_CALLS: usize = 128;
 
 /// Word `i` of a call's arguments (or of an incoming stack area), or 0 when the call passed fewer.
 ///
@@ -522,6 +528,8 @@ pub struct Interp {
     /// While a thread suspends (`TrapKind::Suspended`): the op where the innermost `run_code`
     /// stopped, for `exec` to save.
     suspend_at: Option<usize>,
+    /// The `depth` at which the host's stack was last empty of interpreted calls.
+    host_floor: usize,
     /// The frames of the suspending thread saved so far, innermost first.
     captured: Vec<threads_inline::SuspFrame>,
     /// The fiber the next `fiber_switch` goes to instead of the one it names: it is waiting for
@@ -791,6 +799,7 @@ impl Interp {
             block_preempt: false,
             call_nesting: 0,
             suspend_at: None,
+            host_floor: 0,
             captured: Vec::new(),
             fiber_resume: None,
             step_budget: None,

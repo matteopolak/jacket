@@ -911,10 +911,10 @@ impl Interp {
                     stack,
                     ..ExecState::default()
                 });
-                self.exec(program, func, &[argument])
+                self.unwinding(program, |this| this.exec(program, func, &[argument]))
             } else {
                 self.put_exec_state(exec.unwrap_or_default());
-                self.resume_frames(program, frames)
+                self.unwinding(program, |this| this.resume_frames(program, frames))
             };
         }
     }
@@ -1030,6 +1030,7 @@ impl Interp {
             }
 
             (self.frame_blocks, self.frame_insts) = (0, 0);
+            self.host_floor = self.depth;
             let result = self.run_code(program, func, frame, f.stack_base, regs, Some(op));
 
             if suspended(&result) {

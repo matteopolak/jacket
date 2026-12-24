@@ -137,6 +137,9 @@ pub enum TrapKind {
     /// Not a failure: unwinds a thread of the sandbox's scheduler that blocks or yields, its
     /// frames saved so it can resume later (`threads_inline.rs`). Never reported.
     Suspended,
+    /// Not a failure: unwinds the calls of a browser build, their frames saved, to go on with an
+    /// empty host stack (`Interp::unwinding`). Never reported.
+    Unwound,
     /// A declared compile-time callee needs its body compiled by its owning compiler.
     CompileDependency(FuncId),
     /// Compile-time code reached a `#dynamic_specialize`: its owning compiler instantiates the
@@ -179,6 +182,7 @@ impl Trap {
             self.kind,
             Some(
                 TrapKind::Suspended
+                    | TrapKind::Unwound
                     | TrapKind::CompileDependency(_)
                     | TrapKind::Specialize
                     | TrapKind::TypeTable

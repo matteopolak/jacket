@@ -347,6 +347,7 @@ impl Interp {
                 TrapKind::Exit(_)
                     | TrapKind::ThreadExit(_)
                     | TrapKind::Suspended
+                    | TrapKind::Unwound
                     | TrapKind::CompileDependency(_)
                     | TrapKind::Specialize
                     | TrapKind::TypeTable
