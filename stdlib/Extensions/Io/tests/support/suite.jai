@@ -471,6 +471,11 @@ test_resolve :: () {
 
     assert(error == .NONE && address.port == 99 && address.bytes[0] == 127);
 
+    // Nor is a name cut at a zero byte.
+    _, cut_error := Io.resolve_all("localhost\0.example", 1);
+
+    assert(cut_error == .INVALID, "a host with a zero byte gave %", cut_error);
+
     // A name goes through the system resolver on a helper thread.
     address, error = Io.resolve("localhost", 4242);
     assert(error == .NONE && address.port == 4242, "localhost: %", error);
@@ -1731,6 +1736,20 @@ test_file_errors :: () {
 
     _, error = Io.open_file(tprint("%/no-such-directory/file", scratch), .WRITE);
     assert(error == .NOT_FOUND, "missing directory gave %", error);
+
+    // The system would take a path only up to its zero byte, and open something else.
+    cut := tprint("%/cut\0.txt", scratch);
+
+    _, error = Io.open_file(cut, .WRITE);
+    assert(error == .INVALID, "a path with a zero byte gave %", error);
+    _, cut_failure := Files.stat(tprint("%/cut", scratch));
+
+    assert(Files.failed(cut_failure), "the path was cut at its zero byte");
+
+    #if OS != .WINDOWS {
+        _, error = Io.open_stream_file("/dev/null\0x");
+        assert(error == .INVALID, "a stream path with a zero byte gave %", error);
+    }
 }
 
 File_Job :: struct {
