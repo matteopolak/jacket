@@ -254,6 +254,14 @@ impl Compiler {
                 && call.start < decl.start
                 && decl.end <= body.end
         };
+
+        if procs.len() >= LARGE_OVERLOAD_SET
+            && let Some(set) = self.caches.overload_sets.get(procs)
+            && !set.declares_between(call.file, call.start, body.end)
+        {
+            return Ok(());
+        }
+
         let Some(later) = procs.iter().find(|&&p| is_later(self.proc(p).span)) else {
             return Ok(());
         };

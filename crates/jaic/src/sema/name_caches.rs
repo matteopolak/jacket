@@ -44,7 +44,7 @@ impl<E, V> Default for SliceMemo<E, V> {
 impl<E: Copy + Eq + std::hash::Hash, V: Clone> SliceMemo<E, V> {
     pub(in crate::sema) fn get(&mut self, key: &[E]) -> Option<V> {
         if let Some((last, value)) = &self.last
-            && **last == *key
+            && same(last, key)
         {
             return Some(value.clone());
         }
@@ -58,6 +58,20 @@ impl<E: Copy + Eq + std::hash::Hash, V: Clone> SliceMemo<E, V> {
     pub(in crate::sema) fn insert(&mut self, key: &[E], value: V) {
         self.all.insert(key.into(), value);
     }
+}
+
+/// Whether two slices are equal, a run of elements at a time: comparing them one by one, as `==`
+/// does for ids, is most of what naming a large set again costs.
+fn same<E: Copy + Eq>(a: &[E], b: &[E]) -> bool {
+    const RUN: usize = 32;
+
+    a.len() == b.len()
+        && a.chunks(RUN).zip(b.chunks(RUN)).all(|(a, b)| {
+            a.iter()
+                .zip(b)
+                .fold(0, |differ, (a, b)| differ | u8::from(a != b))
+                == 0
+        })
 }
 
 /// Memoised name lookups, each valid only for the `Epochs` counters it was computed under.

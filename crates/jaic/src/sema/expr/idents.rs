@@ -746,16 +746,19 @@ impl Compiler {
             return self.entity_operand(f, scope, ids[ids.len() - 1], span);
         }
 
+        // A large set means the same procedures every time it is named, and has passed the checks
+        // below.
+        if ids.len() >= LARGE_OVERLOAD_SET
+            && let Some(procs) = self.caches.set_procs.get(ids)
+        {
+            return Ok(Operand::Procs(procs.to_vec()));
+        }
+
         if ids.len() > 1 && !ids.iter().all(|&id| self.overloadable_or_alias(id)) {
             return self.rival_declarations_operand(f, scope, ids, span);
         }
 
         if ids.len() > 1 || self.entity_is_overloadable(ids[0]) {
-            // A large set means the same procedures every time it is named.
-            if let Some(procs) = self.caches.set_procs.get(ids) {
-                return Ok(Operand::Procs(procs.to_vec()));
-            }
-
             let mut procs = Vec::with_capacity(ids.len());
 
             for &id in ids {

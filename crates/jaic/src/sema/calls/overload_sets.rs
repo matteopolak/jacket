@@ -15,7 +15,7 @@ use std::sync::Arc;
 use super::CallArg;
 use crate::fxhash::{HashMap, HashSet};
 use crate::sema::lower::Operand;
-use crate::sema::{Compiler, ProcId, Span, Sym, TypeId, ast};
+use crate::sema::{Compiler, FileId, ProcId, Span, Sym, TypeId, ast};
 use crate::types::{ArrayKind, TypeKind};
 
 /// Sets of this many procedures are summarized, and are resolved once, not by every call.
@@ -107,6 +107,8 @@ pub(in crate::sema) struct OverloadSet {
     discard: ParamFlags,
     /// Whether a parameter defaults to the caller's code.
     wants_caller_code: bool,
+    /// Where each member is declared, sorted.
+    declared: Vec<(FileId, u32)>,
     /// Parameters declared with the type `Code`; `None` while a parameter's type name is still
     /// unresolved.
     code: Option<ParamFlags>,
@@ -115,6 +117,17 @@ pub(in crate::sema) struct OverloadSet {
 }
 
 impl OverloadSet {
+    /// Whether a member's declaration starts after `from` and before `to` in `file`.
+    pub(super) fn declares_between(&self, file: FileId, from: u32, to: u32) -> bool {
+        let after = self
+            .declared
+            .partition_point(|&declared| declared <= (file, from));
+
+        self.declared
+            .get(after)
+            .is_some_and(|&declared| declared < (file, to))
+    }
+
     /// Whether everything is known, so the set never needs working out again.
     fn complete(&self) -> bool {
         self.code.is_some() && self.floats.is_some()
@@ -146,9 +159,16 @@ impl Compiler {
             lanes: Vec::new(),
             discard: ParamFlags::default(),
             wants_caller_code: false,
+            declared: procs
+                .iter()
+                .map(|&proc| self.proc(proc).span)
+                .map(|span| (span.file, span.start))
+                .collect(),
             code: Some(ParamFlags::default()),
             floats: Some(FloatHints::default()),
         };
+
+        set.declared.sort_unstable();
 
         let positions = procs
             .iter()

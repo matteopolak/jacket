@@ -186,6 +186,8 @@ mod ir_sink;
 mod keyword_declarations;
 #[path = "lang_items.rs"]
 mod lang_items;
+#[path = "large_overload_sets.rs"]
+mod large_overload_sets;
 #[path = "layout.rs"]
 mod layout;
 #[path = "lexer_target_tags.rs"]
