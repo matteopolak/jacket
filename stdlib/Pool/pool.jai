@@ -89,6 +89,8 @@ set_allocators :: (pool: *Pool, block_allocator: Allocator = .{}) {
             pool.free_memblocks_on_reset = true;
         } else pool.block_allocator = context.allocator;
     }
+
+    assert(pool.block_allocator.proc != pool_allocator_proc || pool.block_allocator.data != pool, "a Pool cannot take its blocks from itself; call set_allocators before making it the context allocator");
 }
 
 // Returns `nbytes` bytes aligned to the pool's alignment, or `null` when the underlying allocator fails or the size is too large to represent.
