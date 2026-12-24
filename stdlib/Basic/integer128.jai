@@ -255,7 +255,11 @@ to_u128 :: (a: $T) -> U128 #modify {
 to_s128 :: (a: $T) -> S128 #modify {
     return (cast(*Type_Info) T).type == .INTEGER, "to_s128 requires a reflected integer type";
 } {
-    return .{ cast,no_check(u64) a, (cast,no_check(s64) a) >> 63 };
+    #if size_of(T) == 16 {
+        return .{ cast,no_check(u64) a, cast,no_check(s64) (a >> 64) };
+    } else {
+        return .{ cast,no_check(u64) a, (cast,no_check(s64) a) >> 63 };
+    }
 }
 
 // Divides `dividend` by `divisor`, rounding the quotient toward zero. The third result is `true` for a zero divisor and
