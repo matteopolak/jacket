@@ -13,7 +13,7 @@
 // ```
 
 #module_parameters()(
-    // Gets blocks from the `Unmapping_Allocator`, which returns them to the OS when the pool is reset.
+    // Gets blocks from the `Unmapping_Allocator`, which makes them read-only when the pool is reset.
     USE_UNMAPPING_ALLOCATOR := false
 );
 

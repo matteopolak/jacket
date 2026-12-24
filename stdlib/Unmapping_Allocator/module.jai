@@ -1,4 +1,4 @@
-// A debugging allocator that turns use-after-free and buffer overruns into immediate crashes by giving each allocation its own pages.
+// A debugging allocator that turns writes after free and buffer overruns into immediate crashes by giving each allocation its own pages. Freed pages stay readable, mapped and resident.
 //
 // Make one with [get_unmapping_allocator] and use it with `push_allocator` around the code you suspect. Needs a system with virtual memory: macOS, Linux, Android or Windows.
 //

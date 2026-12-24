@@ -18,8 +18,8 @@ POOL_OVERSIZED_SIZE_DEFAULT :: 6554;
 // blocks back to the underlying allocator. A pool must be released, or it leaks; the memory debugger reports the
 // blocks of a pool that never was. Blocks come from `block_allocator`, which `set_allocators` fills in (or the
 // first `get`) with `context.allocator`.
-// With the program parameter `USE_UNMAPPING_ALLOCATOR` it is the Unmapping_Allocator, whose blocks are returned
-// to the OS on reset. A `Pool` must not be copied while it holds memory, and it is not thread safe.
+// With the program parameter `USE_UNMAPPING_ALLOCATOR` it is the Unmapping_Allocator, which makes blocks read-only on
+// reset and never reuses or unmaps them. A `Pool` must not be copied while it holds memory, and it is not thread safe.
 //
 // Set `overwrite_memory` to fill reset blocks with `0xcc`, which makes use after reset easier to spot, and
 // `logging_options` to log oversized allocations.
