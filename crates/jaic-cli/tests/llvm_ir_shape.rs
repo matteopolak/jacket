@@ -319,7 +319,8 @@ fn every_lexical_block_in_the_debug_information_declares_a_variable() {
 }
 
 /// `lookup` is `inline`, so its `ByteLookup` must be lowered for the procedure it ends up in: a
-/// `#target_features` one gets `pshufb` through it, and one without the feature does not.
+/// `#target_features` one gets `pshufb` through it, and one without the feature does not, unless
+/// the target's baseline has it.
 #[cfg(target_arch = "x86_64")]
 #[test]
 fn an_inline_lookup_is_lowered_with_the_features_of_its_caller() {
@@ -345,7 +346,12 @@ main :: () {
             with_callees(&ir, "with_ssse3").contains("llvm.x86.ssse3.pshuf.b.128"),
             "{ir}"
         );
-        assert!(!with_callees(&ir, "without").contains("pshuf"), "{ir}");
+        // The macOS x86-64 baseline (core2) has SSSE3 without being asked.
+        assert_eq!(
+            with_callees(&ir, "without").contains("pshuf"),
+            cfg!(target_vendor = "apple"),
+            "{ir}"
+        );
     }
 }
 
