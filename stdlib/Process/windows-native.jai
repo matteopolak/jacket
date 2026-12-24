@@ -477,8 +477,9 @@ pipe_pair :: (stream: *Process.Pipe, is_input: bool) -> bool, Windows_Api.HANDLE
         serial = old;
     }
 
-    // Under `LOCAL\`: the only pipe names a process in an AppContainer may create.
-    name := Text.to_utf16(tprint("\\\\.\\pipe\\LOCAL\\cleanroom-io-%-%", Windows_Api.GetCurrentProcessId(), serial));
+    // Under `LOCAL\`: the only pipe names a process in an AppContainer may create. The counter's address is in the name
+    // because one process can hold several programs, each with its own count: those a compiler runs at compile time.
+    name := Text.to_utf16(tprint("\\\\.\\pipe\\LOCAL\\cleanroom-io-%-%-%", Windows_Api.GetCurrentProcessId(), cast(u64) *pipe_counter, serial));
 
     defer free(name);
     access: u32 = 1; // PIPE_ACCESS_INBOUND: parent reads child's output.
