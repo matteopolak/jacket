@@ -79,9 +79,15 @@ pub trait Types {
     fn name(&self, ty: TypeRef) -> String;
     fn shape(&self, ty: TypeRef) -> Shape;
 
-    /// The type called `name`, for a cast in an expression.
+    /// The type called `name`, for a cast in an expression; `None` when no type or several
+    /// different ones have the name.
     fn named(&self, _name: &str) -> Option<TypeRef> {
         None
+    }
+
+    /// How many different types are called `name`.
+    fn namesakes(&self, _name: &str) -> usize {
+        0
     }
 }
 
@@ -410,15 +416,40 @@ fn read_text(memory: &impl Memory, data: u64, count: i64) -> Option<String> {
     Some(text)
 }
 
-impl<M: Memory> Types for ProgramTypes<'_, M> {
-    fn named(&self, name: &str) -> Option<TypeRef> {
-        // The lowest key when several types share a name, so the choice does not vary.
-        self.debug_types
+impl<M: Memory> ProgramTypes<'_, M> {
+    /// The keys of the different types called `name`; of those that are alike, the lowest.
+    fn with_name(&self, name: &str) -> Vec<u32> {
+        let mut keys: Vec<u32> = self
+            .debug_types
             .iter()
             .filter(|(_, ty)| ty.name == name)
             .map(|(&key, _)| key)
-            .min()
-            .map(u64::from)
+            .collect();
+        let mut seen = Vec::new();
+
+        keys.sort_unstable();
+        keys.retain(|key| {
+            let ty = &self.debug_types[key];
+            let shape = format!("{} {:?}", ty.size, ty.kind);
+            let new = !seen.contains(&shape);
+
+            seen.push(shape);
+            new
+        });
+        keys
+    }
+}
+
+impl<M: Memory> Types for ProgramTypes<'_, M> {
+    fn named(&self, name: &str) -> Option<TypeRef> {
+        match self.with_name(name)[..] {
+            [key] => Some(u64::from(key)),
+            _ => None,
+        }
+    }
+
+    fn namesakes(&self, name: &str) -> usize {
+        self.with_name(name).len()
     }
 
     fn size(&self, ty: TypeRef) -> u64 {
