@@ -425,7 +425,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - Extensions/Geometry finds where nearly parallel segments meet instead of reporting them apart.
 - On Windows, a working folder too long to start a program in is logged as the reason.
 - `Extensions/Audio` opens Vorbis files with long or non-ASCII paths on Windows.
-- Windows: compile-time code in two workspaces can both capture process output, so BuildCpp finds MSVC.
+- Windows: compile-time code in two workspaces can capture process output at the same time.
 
 #### Bindings
 
