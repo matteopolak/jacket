@@ -6,6 +6,7 @@ import { instantiateProgram } from "./aot_host.mjs";
 import { createWebGPUHost } from "./webgpu_host.mjs";
 import { attachCanvasInput, fitCanvas } from "./canvas_input.mjs";
 import { pointerSize } from "./wasm_imports.mjs";
+import { lineOutput } from "./wasi_host.mjs";
 import { createAudioHost } from "./audio_host.mjs";
 import { createWebSocketHost } from "./websocket_host.mjs";
 
@@ -34,17 +35,12 @@ async function run() {
   const file = document.body.dataset.wasm;
   const bytes = await (await fetch(file)).arrayBuffer();
   // What the program prints, a line at a time, goes to the console and the status bar.
-  let line = "";
-  const output = (text, stream) => {
-    line += text;
-    const parts = line.split("\n");
-    line = parts.pop();
-    for (const part of parts) {
-      (stream === "stderr" ? console.error : console.log)(part);
-      state.output.push(part);
-      say(part);
-    }
-  };
+  const lines = lineOutput((line, stream) => {
+    (stream === "stderr" ? console.error : console.log)(line);
+    state.output.push(line);
+    say(line);
+  });
+  const output = lines.write;
 
   // The program's pointers are 4 bytes in a wasm32 build and 8 in a wasm64 one; the host lays out structs to match.
   const pointerBytes = pointerSize(new Uint8Array(bytes));
@@ -57,7 +53,8 @@ async function run() {
   // Extensions/Storage saves in this origin's IndexedDB, under the program's NAME. Extensions/Http
   // requests carry no cookies or HTTP authentication; other servers must allow the origin (CORS).
   const program = await instantiateProgram(bytes, { host, output, assets: { base: "./" }, storage: { space: "web" }, http: { credentials: "omit" }, args: [file] });
-  const { exitCode } = await program.run();
+  // A program that traps or exits mid-line still shows what it wrote.
+  const { exitCode } = await program.run().finally(lines.flush);
 
   state.state = "exited";
   state.exitCode = exitCode;
