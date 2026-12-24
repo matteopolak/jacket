@@ -1,0 +1,43 @@
+# Included by jacket's CMake project after Opus's own, with JACKET_SOURCE naming Opus's source.
+# Opus builds one library, static or shared; this adds the shared one from the same sources.
+get_target_property(opus_sources opus SOURCES)
+set(compiled)
+foreach(source IN LISTS opus_sources)
+  if(source MATCHES "\\.[csS]$")
+    if(NOT IS_ABSOLUTE "${source}")
+      set(source "${JACKET_SOURCE}/${source}")
+    endif()
+    list(APPEND compiled "${source}")
+  endif()
+endforeach()
+
+add_library(jacket_opus_shared SHARED ${compiled})
+# Some units have flags or definitions of their own, seen only from Opus's folder.
+foreach(source IN LISTS compiled)
+  foreach(property COMPILE_FLAGS COMPILE_DEFINITIONS COMPILE_OPTIONS)
+    get_source_file_property(value "${source}" DIRECTORY "${JACKET_SOURCE}" ${property})
+    if(value)
+      set_source_files_properties("${source}" PROPERTIES ${property} "${value}")
+    endif()
+  endforeach()
+endforeach()
+foreach(property INCLUDE_DIRECTORIES COMPILE_DEFINITIONS COMPILE_OPTIONS LINK_LIBRARIES C_STANDARD)
+  get_target_property(value opus ${property})
+  if(value)
+    # jacket has the static library name no C runtime (`/Zl`); the DLL links one.
+    list(REMOVE_ITEM value /Zl)
+    set_target_properties(jacket_opus_shared PROPERTIES ${property} "${value}")
+  endif()
+endforeach()
+# The version and the like are definitions of Opus's folder, not of its target.
+foreach(property COMPILE_DEFINITIONS COMPILE_OPTIONS)
+  get_directory_property(value DIRECTORY "${JACKET_SOURCE}" ${property})
+  if(value)
+    set_property(TARGET jacket_opus_shared APPEND PROPERTY ${property} "${value}")
+  endif()
+endforeach()
+# DLL_EXPORT turns on Opus's export marks on Windows.
+target_compile_definitions(jacket_opus_shared PRIVATE DLL_EXPORT)
+if(UNIX)
+  target_compile_options(jacket_opus_shared PRIVATE -fvisibility=hidden)
+endif()

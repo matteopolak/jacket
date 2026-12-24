@@ -1,0 +1,23 @@
+# RenderDoc's application API, which a program asks of the RenderDoc it is running under to start and end
+# captures. docs/tools/recipes.md describes the format. There is no library: the program loads
+# `RENDERDOC_GetAPI` from the running RenderDoc.
+description = "RenderDoc's in-application API"
+module = "RenderDoc"
+default = "1.47"
+
+[source]
+repository = "https://github.com/baldurk/renderdoc"
+tag = "v{version}"
+url = "https://github.com/baldurk/renderdoc/archive/refs/tags/{tag}.tar.gz"
+root = "renderdoc-{version}"
+license = ["LICENSE.md"]
+
+[versions]
+"1.47" = "d8fbfb9a19f1e692e73bf9dddd9d689da0d15619da278c5dd022816fec281e36"
+
+[bindings]
+headers = ["renderdoc/api/app/renderdoc_app.h"]
+# `RENDERDOC_DEVICEPOINTER_FROM_VKINSTANCE`.
+function-macros = true
+# The C++ helpers that build annotation values are inline constructors, which have no symbol to bind.
+omit = ["RDGLObjectHelper", "RDAnnotationHelper"]

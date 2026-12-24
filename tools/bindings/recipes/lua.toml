@@ -1,0 +1,84 @@
+# Lua, the embeddable scripting language, from lua.org's release. docs/tools/recipes.md describes the format.
+description = "The Lua scripting language"
+module = "Lua"
+default = "5.5.1"
+
+[source]
+repository = "https://github.com/lua/lua"
+tag = "v{version}"
+url = "https://www.lua.org/ftp/lua-{version}.tar.gz"
+root = "lua-{version}"
+# Lua has no licence file: the notice ends lua.h.
+license = ["src/lua.h"]
+
+[versions]
+"5.5.1" = "1c4b4068d67061f2a2231ad2b5422e77acea1487ea9890f6320af614f4373dce"
+
+[bindings]
+headers = ["src/lua.h", "src/lauxlib.h", "src/lualib.h"]
+library = "liblua"
+# `INT_MAX` in `LUA_REGISTRYINDEX` is `Math`'s.
+imports = ["Math"]
+# Half of the C API is function-like macros. Left out: `lua_register`, `lua_remove`, `lua_replace`,
+# `lua_pushliteral`, `luaL_argcheck`, `luaL_argexpected`, `luaL_opt`, `luaL_intop`, `luaL_addchar`,
+# `luaL_addsize`, `luaL_buffsub`, `luaL_newlibtable` and `luaL_newlib`, whose bodies the generator
+# cannot read (comma operators, assignments, a string literal joined to the argument, `sizeof` an array).
+# `LUA_VERSION` and `LUA_RELEASE` are built by the preprocessor, so the number macros are what is bound.
+function-macros = true
+bind-referenced-types = true
+function-macro-types = [
+    { name = "lua_pop", parameters = ["*lua_State", "s32"] },
+    { name = "lua_upvalueindex", parameters = ["s32"], result = "s32" },
+    { name = "luaL_bufflen", parameters = ["*luaL_Buffer"], result = "u64" },
+    { name = "luaL_buffaddr", parameters = ["*luaL_Buffer"], result = "*u8" },
+]
+
+[build]
+include = ["src"]
+# The library's files, as `liblua.a` of src/Makefile lists them: lua.c and luac.c are programs.
+units = [
+    "src/lapi.c",
+    "src/lcode.c",
+    "src/lctype.c",
+    "src/ldebug.c",
+    "src/ldo.c",
+    "src/ldump.c",
+    "src/lfunc.c",
+    "src/lgc.c",
+    "src/llex.c",
+    "src/lmem.c",
+    "src/lobject.c",
+    "src/lopcodes.c",
+    "src/lparser.c",
+    "src/lstate.c",
+    "src/lstring.c",
+    "src/ltable.c",
+    "src/ltm.c",
+    "src/lundump.c",
+    "src/lvm.c",
+    "src/lzio.c",
+    "src/lauxlib.c",
+    "src/lbaselib.c",
+    "src/lcorolib.c",
+    "src/ldblib.c",
+    "src/liolib.c",
+    "src/lmathlib.c",
+    "src/loadlib.c",
+    "src/loslib.c",
+    "src/lstrlib.c",
+    "src/ltablib.c",
+    "src/lutf8lib.c",
+    "src/linit.c",
+]
+
+# The system macros of src/Makefile's targets, which let `require` load C modules.
+[build.linux]
+defines = ["LUA_USE_LINUX"]
+libraries = ["m", "dl"]
+
+[build.macos]
+defines = ["LUA_USE_MACOSX"]
+
+# LUA_BUILD_AS_DLL exports the API from the DLL.
+[build.windows]
+defines = ["LUA_BUILD_AS_DLL"]

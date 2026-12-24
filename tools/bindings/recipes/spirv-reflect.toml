@@ -1,0 +1,27 @@
+# SPIRV-Reflect, what a SPIR-V shader declares. docs/tools/recipes.md describes the format.
+description = "Reflection of SPIR-V shaders"
+module = "SPIRV_Reflect"
+default = "1.4.335"
+
+[source]
+repository = "https://github.com/KhronosGroup/SPIRV-Reflect"
+# Releases follow the Vulkan SDK, whose fourth number is left off.
+tag = "vulkan-sdk-{version}.0"
+url = "https://github.com/KhronosGroup/SPIRV-Reflect/archive/refs/tags/{tag}.tar.gz"
+root = "SPIRV-Reflect-vulkan-sdk-{version}.0"
+license = ["LICENSE"]
+# The sources and the SPIR-V header they carry have notices of their own.
+notices = ["spirv_reflect.c", "spirv_reflect.h", "include/spirv/unified1/spirv.h"]
+
+[versions]
+"1.4.335" = "65c6335c41e54f04fccd1fe485109af5a48bb792d7c9decdd7588774e83b3190"
+
+[bindings]
+# spirv.h declares the enumerations the reflection is written in.
+headers = ["include/spirv/unified1/spirv.h", "spirv_reflect.h"]
+library = "libspirv_reflect"
+
+[build]
+include = ["."]
+units = ["spirv_reflect.c"]
+exports = ["spvReflect"]

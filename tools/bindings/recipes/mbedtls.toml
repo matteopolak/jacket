@@ -1,0 +1,308 @@
+# mbedTLS, a TLS and cryptography library. docs/tools/recipes.md describes the format.
+description = "TLS and cryptography"
+module = "MbedTLS"
+default = "3.6.7"
+systems = ["macos", "linux", "windows"]
+
+[source]
+repository = "https://github.com/Mbed-TLS/mbedtls"
+tag = "mbedtls-{version}"
+url = "https://github.com/Mbed-TLS/mbedtls/archive/refs/tags/{tag}.tar.gz"
+root = "mbedtls-{tag}"
+license = ["LICENSE"]
+patches = ["explicit-curves.patch"]
+
+# Tested versions and the sha256 of their source archives.
+[versions]
+"3.6.0" = "b527b4e859c1dd38c0f3ecc4fd784ce53326f19996f9328af75ce46f88136627"
+"3.6.1" = "db75d2f7f35e29cf09f7bd6734d8ee3325f29c298ef071350c5e70a40dd4f0f9"
+"3.6.2" = "a3c959773bc5d5b22353bc605e96d92fae2eac486dcaf46990412b84a1a0fb5f"
+"3.6.3" = "4b68face995c8c2ce8c93ecf84f18924312f84ed025c9d2c18146dc61d217da2"
+"3.6.4" = "722a1d9af69f5ec5a5b728de93cdf90aad4355deac2842862ea924ec0e5c4a97"
+"3.6.5" = "828ed5cde86688ff0c9de511cabd1598544006336759a75aa917cb2c58f1128f"
+"3.6.6" = "de654c64688d0f6c71caf7336010e1fb54070e6e3d1df3999ee432ab59d0dbde"
+"3.6.7" = "807f0a1cc7c63b571180e9efeb6236b677e550869eb0442ace33aa9c69055fcc"
+"3.6.8" = "245c192db137c25224b02f72c06f77144d1f2f29823648a022e20fc159b45260"
+
+[bindings]
+folder = "include"
+headers = [
+    "mbedtls/ssl.h",
+    "mbedtls/x509.h",
+    "mbedtls/x509_crt.h",
+    "mbedtls/x509_crl.h",
+    "mbedtls/pk.h",
+    "mbedtls/md.h",
+    "mbedtls/hkdf.h",
+    "mbedtls/constant_time.h",
+    "mbedtls/error.h",
+    "mbedtls/net_sockets.h",
+    "@recipe/jai_mbedtls.h",
+]
+# The other headers are read for the types these name, which are bound where they are used.
+system-includes = ["include"]
+bound-paths = [
+    "/mbedtls/ssl.h",
+    "/mbedtls/x509.h",
+    "/mbedtls/x509_crt.h",
+    "/mbedtls/x509_crl.h",
+    "/mbedtls/pk.h",
+    "/mbedtls/md.h",
+    "/mbedtls/hkdf.h",
+    "/mbedtls/constant_time.h",
+    "/mbedtls/error.h",
+    "/mbedtls/net_sockets.h",
+    "/jai_mbedtls.h",
+]
+bind-referenced-types = true
+defines = ['MBEDTLS_USER_CONFIG_FILE="jai_mbedtls_config.h"']
+# `mbedtls_pk_rsa`, an inline function with no symbol, returns the RSA context. It holds the system's mutex, and nothing
+# else uses it.
+omit = [
+    "mbedtls_rsa_context",
+    "mbedtls_threading_mutex_t",
+    "HANDLE",
+    "LIST_ENTRY",
+    "_LIST_ENTRY",
+    "_RTL_CRITICAL_SECTION_DEBUG",
+    "PRTL_CRITICAL_SECTION_DEBUG",
+    "_RTL_CRITICAL_SECTION",
+    "RTL_CRITICAL_SECTION",
+    "CRITICAL_SECTION",
+]
+# The library is built without sockets, so only the error codes of `net_sockets.h` are bound.
+omit-prefixes = ["pthread_", "__pthread_", "_opaque_pthread_", "mbedtls_net_"]
+library = "libmbedtls"
+
+[build]
+exports = ["mbedtls_", "jai_tls_"]
+headers = ["jai_mbedtls.h", "jai_mbedtls_config.h", "threading_alt.h"]
+include = ["include", "library"]
+defines = ['MBEDTLS_USER_CONFIG_FILE="jai_mbedtls_config.h"']
+units = [
+    "@recipe/jai_mbedtls.c",
+    "library/aes.c",
+    "library/aesce.c",
+    "library/aesni.c",
+    "library/aria.c",
+    "library/asn1parse.c",
+    "library/asn1write.c",
+    "library/base64.c",
+    "library/bignum.c",
+    "library/bignum_core.c",
+    "library/bignum_mod.c",
+    "library/bignum_mod_raw.c",
+    "library/block_cipher.c",
+    "library/camellia.c",
+    "library/ccm.c",
+    "library/chacha20.c",
+    "library/chachapoly.c",
+    "library/cipher.c",
+    "library/cipher_wrap.c",
+    "library/cmac.c",
+    "library/constant_time.c",
+    "library/ctr_drbg.c",
+    "library/debug.c",
+    "library/des.c",
+    "library/dhm.c",
+    "library/ecdh.c",
+    "library/ecdsa.c",
+    "library/ecjpake.c",
+    "library/ecp.c",
+    "library/ecp_curves.c",
+    "library/ecp_curves_new.c",
+    "library/entropy.c",
+    "library/entropy_poll.c",
+    "library/error.c",
+    "library/gcm.c",
+    "library/hkdf.c",
+    "library/hmac_drbg.c",
+    "library/lmots.c",
+    "library/lms.c",
+    "library/md.c",
+    "library/md5.c",
+    "library/memory_buffer_alloc.c",
+    "library/mps_reader.c",
+    "library/mps_trace.c",
+    "library/nist_kw.c",
+    "library/oid.c",
+    "library/padlock.c",
+    "library/pem.c",
+    "library/pk.c",
+    "library/pk_ecc.c",
+    "library/pk_wrap.c",
+    "library/pkcs12.c",
+    "library/pkcs5.c",
+    "library/pkcs7.c",
+    "library/pkparse.c",
+    "library/pkwrite.c",
+    "library/platform.c",
+    "library/platform_util.c",
+    "library/poly1305.c",
+    "library/psa_crypto.c",
+    "library/psa_crypto_aead.c",
+    "library/psa_crypto_cipher.c",
+    "library/psa_crypto_client.c",
+    "library/psa_crypto_driver_wrappers_no_static.c",
+    "library/psa_crypto_ecp.c",
+    "library/psa_crypto_ffdh.c",
+    "library/psa_crypto_hash.c",
+    "library/psa_crypto_mac.c",
+    "library/psa_crypto_pake.c",
+    "library/psa_crypto_random.c",
+    "library/psa_crypto_rsa.c",
+    "library/psa_crypto_se.c",
+    "library/psa_crypto_slot_management.c",
+    "library/psa_crypto_storage.c",
+    "library/psa_util.c",
+    "library/ripemd160.c",
+    "library/rsa.c",
+    "library/rsa_alt_helpers.c",
+    "library/sha1.c",
+    "library/sha256.c",
+    "library/sha3.c",
+    "library/sha512.c",
+    "library/ssl_cache.c",
+    "library/ssl_ciphersuites.c",
+    "library/ssl_client.c",
+    "library/ssl_cookie.c",
+    "library/ssl_debug_helpers_generated.c",
+    "library/ssl_msg.c",
+    "library/ssl_ticket.c",
+    "library/ssl_tls.c",
+    "library/ssl_tls12_client.c",
+    "library/ssl_tls12_server.c",
+    "library/ssl_tls13_client.c",
+    "library/ssl_tls13_generic.c",
+    "library/ssl_tls13_keys.c",
+    "library/ssl_tls13_server.c",
+    "library/threading.c",
+    "library/timing.c",
+    "library/version.c",
+    "library/version_features.c",
+    "library/x509.c",
+    "library/x509_create.c",
+    "library/x509_crl.c",
+    "library/x509_crt.c",
+    "library/x509_csr.c",
+    "library/x509write.c",
+    "library/x509write_crt.c",
+    "library/x509write_csr.c",
+]
+
+# Random numbers come from BCryptGenRandom, and certificate names are matched with inet_pton.
+[build.windows]
+libraries = ["bcrypt", "ws2_32"]
+
+# `psa_crypto_random.c` is new in 3.6.6.
+[[when]]
+versions = "<3.6.6"
+build.units = [
+    "@recipe/jai_mbedtls.c",
+    "library/aes.c",
+    "library/aesce.c",
+    "library/aesni.c",
+    "library/aria.c",
+    "library/asn1parse.c",
+    "library/asn1write.c",
+    "library/base64.c",
+    "library/bignum.c",
+    "library/bignum_core.c",
+    "library/bignum_mod.c",
+    "library/bignum_mod_raw.c",
+    "library/block_cipher.c",
+    "library/camellia.c",
+    "library/ccm.c",
+    "library/chacha20.c",
+    "library/chachapoly.c",
+    "library/cipher.c",
+    "library/cipher_wrap.c",
+    "library/cmac.c",
+    "library/constant_time.c",
+    "library/ctr_drbg.c",
+    "library/debug.c",
+    "library/des.c",
+    "library/dhm.c",
+    "library/ecdh.c",
+    "library/ecdsa.c",
+    "library/ecjpake.c",
+    "library/ecp.c",
+    "library/ecp_curves.c",
+    "library/ecp_curves_new.c",
+    "library/entropy.c",
+    "library/entropy_poll.c",
+    "library/error.c",
+    "library/gcm.c",
+    "library/hkdf.c",
+    "library/hmac_drbg.c",
+    "library/lmots.c",
+    "library/lms.c",
+    "library/md.c",
+    "library/md5.c",
+    "library/memory_buffer_alloc.c",
+    "library/mps_reader.c",
+    "library/mps_trace.c",
+    "library/nist_kw.c",
+    "library/oid.c",
+    "library/padlock.c",
+    "library/pem.c",
+    "library/pk.c",
+    "library/pk_ecc.c",
+    "library/pk_wrap.c",
+    "library/pkcs12.c",
+    "library/pkcs5.c",
+    "library/pkcs7.c",
+    "library/pkparse.c",
+    "library/pkwrite.c",
+    "library/platform.c",
+    "library/platform_util.c",
+    "library/poly1305.c",
+    "library/psa_crypto.c",
+    "library/psa_crypto_aead.c",
+    "library/psa_crypto_cipher.c",
+    "library/psa_crypto_client.c",
+    "library/psa_crypto_driver_wrappers_no_static.c",
+    "library/psa_crypto_ecp.c",
+    "library/psa_crypto_ffdh.c",
+    "library/psa_crypto_hash.c",
+    "library/psa_crypto_mac.c",
+    "library/psa_crypto_pake.c",
+    "library/psa_crypto_rsa.c",
+    "library/psa_crypto_se.c",
+    "library/psa_crypto_slot_management.c",
+    "library/psa_crypto_storage.c",
+    "library/psa_util.c",
+    "library/ripemd160.c",
+    "library/rsa.c",
+    "library/rsa_alt_helpers.c",
+    "library/sha1.c",
+    "library/sha256.c",
+    "library/sha3.c",
+    "library/sha512.c",
+    "library/ssl_cache.c",
+    "library/ssl_ciphersuites.c",
+    "library/ssl_client.c",
+    "library/ssl_cookie.c",
+    "library/ssl_debug_helpers_generated.c",
+    "library/ssl_msg.c",
+    "library/ssl_ticket.c",
+    "library/ssl_tls.c",
+    "library/ssl_tls12_client.c",
+    "library/ssl_tls12_server.c",
+    "library/ssl_tls13_client.c",
+    "library/ssl_tls13_generic.c",
+    "library/ssl_tls13_keys.c",
+    "library/ssl_tls13_server.c",
+    "library/threading.c",
+    "library/timing.c",
+    "library/version.c",
+    "library/version_features.c",
+    "library/x509.c",
+    "library/x509_create.c",
+    "library/x509_crl.c",
+    "library/x509_crt.c",
+    "library/x509_csr.c",
+    "library/x509write.c",
+    "library/x509write_crt.c",
+    "library/x509write_csr.c",
+]

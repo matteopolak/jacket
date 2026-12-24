@@ -1,0 +1,89 @@
+# SPIRV-Cross, SPIR-V turned back into shader source, through its C API. docs/tools/recipes.md describes the format.
+description = "Cross-compiles SPIR-V to GLSL, HLSL and MSL"
+module = "SPIRV_Cross"
+default = "1.4.370"
+
+[source]
+repository = "https://github.com/KhronosGroup/SPIRV-Cross"
+# Releases follow the Vulkan SDK, whose fourth number is left off.
+tag = "vulkan-sdk-{version}.0"
+url = "https://github.com/KhronosGroup/SPIRV-Cross/archive/refs/tags/{tag}.tar.gz"
+root = "SPIRV-Cross-vulkan-sdk-{version}.0"
+# The sources are under Apache-2.0 or MIT, the SPIR-V headers under MIT.
+license = ["LICENSE", "LICENSES/MIT.txt"]
+notices = [
+    "GLSL.std.450.h",
+    "NonSemanticShaderDebugInfo100.h",
+    "spirv.h",
+    "spirv.hpp",
+    "spirv_cross_c.h",
+    "spirv_cross_c.cpp",
+    "spirv_cfg.hpp",
+    "spirv_cfg.cpp",
+    "spirv_cross.hpp",
+    "spirv_cross.cpp",
+    "spirv_cross_parsed_ir.hpp",
+    "spirv_cross_parsed_ir.cpp",
+    "spirv_parser.hpp",
+    "spirv_parser.cpp",
+    "spirv_glsl.hpp",
+    "spirv_glsl.cpp",
+    "spirv_hlsl.hpp",
+    "spirv_hlsl.cpp",
+    "spirv_msl.hpp",
+    "spirv_msl.cpp",
+    "spirv_cpp.hpp",
+    "spirv_cpp.cpp",
+    "spirv_reflect.hpp",
+    "spirv_reflect.cpp",
+    "spirv_common.hpp",
+    "spirv_cross_containers.hpp",
+    "spirv_cross_error_handling.hpp",
+]
+
+[versions]
+"1.4.370" = "b18cbcbc564ba21853e2d77956de949157cf70cf50928a7f97a5287e70494093"
+
+[bindings]
+# spirv.h declares the enumerations the C API is written in.
+headers = ["spirv.h", "spirv_cross_c.h"]
+includes = ["."]
+library = "libspirv_cross"
+
+[build]
+include = ["."]
+units = [
+    "spirv_cross.cpp",
+    "spirv_parser.cpp",
+    "spirv_cross_parsed_ir.cpp",
+    "spirv_cfg.cpp",
+    "spirv_glsl.cpp",
+    "spirv_hlsl.cpp",
+    "spirv_msl.cpp",
+    "spirv_cpp.cpp",
+    "spirv_reflect.cpp",
+    "spirv_cross_c.cpp",
+]
+# The backends the project's own shared library has.
+defines = [
+    "SPIRV_CROSS_C_API_GLSL=1",
+    "SPIRV_CROSS_C_API_HLSL=1",
+    "SPIRV_CROSS_C_API_MSL=1",
+    "SPIRV_CROSS_C_API_CPP=1",
+    "SPIRV_CROSS_C_API_REFLECT=1",
+    "SPVC_EXPORT_SYMBOLS",
+]
+# The shared library exports the C API and none of the C++ under it, as the project's own does.
+exports = ["spvc_"]
+
+# A compile error is thrown inside the library and returned as a status.
+[build.windows]
+cxxflags = ["/EHsc"]
+
+[build.linux]
+cxxflags = ["-fexceptions"]
+libraries = ["stdc++", "m"]
+
+[build.macos]
+cxxflags = ["-fexceptions"]
+libraries = ["c++"]

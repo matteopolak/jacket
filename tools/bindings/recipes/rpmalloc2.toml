@@ -1,0 +1,43 @@
+# rpmalloc 2, a memory allocator with a heap for each thread. docs/tools/recipes.md describes the format.
+#
+# Every symbol has an `rp2_` prefix, so that a program can also link rpmalloc 1.4, which the stdlib's `rpmalloc` binds.
+description = "Memory allocator with a heap for each thread"
+module = "Rpmalloc2"
+default = "2.0.1"
+systems = ["macos", "linux", "windows"]
+
+[source]
+repository = "https://github.com/mjansson/rpmalloc"
+tag = "{version}"
+url = "https://github.com/mjansson/rpmalloc/archive/refs/tags/{tag}.tar.gz"
+root = "rpmalloc-{version}"
+license = ["LICENSE"]
+
+# Tested versions and the sha256 of their source archives.
+[versions]
+"2.0.1" = "7e91cac119f34a4c49f74c9c6eef305601871f470f65c76dd31f0c5c49db7360"
+"2.1.0" = "f766ed23eaaa561dec31a8379d01a970c90c13a9a9a498287736753d0bd0e717"
+
+[bindings]
+headers = ["rpmalloc/rpmalloc.h"]
+defines = ["RPMALLOC_FIRST_CLASS_HEAPS=1"]
+library = "librpmalloc2"
+# The Jai names are the header's; only the symbols have the prefix.
+strip-prefix = ["rp2_"]
+
+[build]
+exports = ["rp2_"]
+headers = ["symbols.h"]
+forced-includes = ["symbols.h"]
+defines = ["RPMALLOC_FIRST_CLASS_HEAPS=1", "ENABLE_OVERRIDE=0", "ENABLE_STATISTICS=1"]
+units = ["rpmalloc/rpmalloc.c"]
+
+[build.windows]
+# `cl` has C11's atomics behind these.
+cflags = ["/std:c11", "/experimental:c11atomics"]
+libraries = ["advapi32"]
+
+# 2.1 has these fixes itself.
+[[when]]
+versions = "<2.1"
+source.patches = ["first-class-heaps.patch"]

@@ -1,0 +1,54 @@
+# Recast and Detour, navigation meshes and path finding. docs/tools/recipes.md describes the format.
+description = "Recast and Detour navigation meshes"
+module = "Recast"
+default = "1.6.0"
+
+[source]
+repository = "https://github.com/recastnavigation/recastnavigation"
+tag = "v{version}"
+url = "https://github.com/recastnavigation/recastnavigation/archive/refs/tags/{tag}.tar.gz"
+root = "recastnavigation-{version}"
+license = ["License.txt"]
+
+[versions]
+"1.6.0" = "d48ca0121962fa0639502c0f56c4e3ae72f98e55d88727225444f500775c0074"
+
+[bindings]
+headers = ["Recast/Include/Recast.h", "Detour/Include/DetourNavMesh.h", "Detour/Include/DetourNavMeshBuilder.h", "Detour/Include/DetourNavMeshQuery.h", "Detour/Include/DetourStatus.h"]
+includes = ["Recast/Include", "Detour/Include"]
+library = "librecast"
+cplusplus = true
+# Detour defines these `inline` in DetourNavMeshQuery.cpp, so the library has no symbol for them.
+omit-functions = ["dtQueryFilter.passFilter", "dtQueryFilter.getCost"]
+
+[build]
+# The headers mark no exports.
+exports = ["rc", "dt"]
+include = ["Recast/Include", "Detour/Include"]
+units = [
+    "Recast/Source/Recast.cpp",
+    "Recast/Source/RecastAlloc.cpp",
+    "Recast/Source/RecastArea.cpp",
+    "Recast/Source/RecastAssert.cpp",
+    "Recast/Source/RecastContour.cpp",
+    "Recast/Source/RecastFilter.cpp",
+    "Recast/Source/RecastLayers.cpp",
+    "Recast/Source/RecastMesh.cpp",
+    "Recast/Source/RecastMeshDetail.cpp",
+    "Recast/Source/RecastRasterization.cpp",
+    "Recast/Source/RecastRegion.cpp",
+    "Detour/Source/DetourAlloc.cpp",
+    "Detour/Source/DetourAssert.cpp",
+    "Detour/Source/DetourCommon.cpp",
+    "Detour/Source/DetourNavMesh.cpp",
+    "Detour/Source/DetourNavMeshBuilder.cpp",
+    "Detour/Source/DetourNavMeshQuery.cpp",
+    "Detour/Source/DetourNode.cpp",
+]
+
+# The static library is C++, so programs link its runtime.
+[build.linux]
+libraries = ["stdc++", "m"]
+
+[build.macos]
+libraries = ["c++"]

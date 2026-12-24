@@ -1,0 +1,63 @@
+# Dear ImGui, an immediate mode UI library. docs/tools/recipes.md describes the format.
+description = "Immediate mode UI, in C++"
+module = "ImGui"
+default = "1.93.2-0774d981"
+
+[source]
+repository = "https://github.com/ocornut/imgui"
+tag = "v{version}"
+url = "https://github.com/ocornut/imgui/archive/refs/tags/{tag}.tar.gz"
+root = "imgui-{version}"
+license = ["LICENSE.txt"]
+# The fonts it holds are by others.
+notices = ["imgui_draw.cpp"]
+
+# Tested versions and the sha256 of their source archives.
+[versions]
+"1.90.9" = "04943919721e874ac75a2f45e6eb6c0224395034667bf508923388afda5a50bf"
+"1.91.8" = "db3a2e02bfd6c269adf0968950573053d002f40bdfb9ef2e4a90bce804b0f286"
+"1.92.0" = "42250c45df2736bcef867ae4ff404d138e5135cd36466c63143b1ea3b1c81091"
+"1.92.5" = "0eb50fe9aeba1a51f96b5843c7f630a32ed2e9362d693c61b87e4fa870cf826d"
+"1.92.8" = "fecb33d33930e12ff53a34064e9d3a06c8f7c3e04408f14cd36c80e3faac863b"
+"1.93.1" = "ab054563b427b32d3096a1bd975813d355aaabecfeb537f13cfda9d1dedfe2af"
+
+# The commit after 1.93.1 with `ImGuiTextFilter::SetFilter`.
+[versions."1.93.2-0774d981"]
+commit = "0774d9816289a6e1dbf635b4f246a4fd3376b52f"
+sha256 = "7f3b17f76c0238135675c8287163429a2448e50e4ca72b53e791395454520787"
+url = "https://github.com/ocornut/imgui/archive/0774d9816289a6e1dbf635b4f246a4fd3376b52f.tar.gz"
+root = "imgui-0774d9816289a6e1dbf635b4f246a4fd3376b52f"
+
+[bindings]
+headers = ["imgui.h"]
+includes = ["."]
+library = "libimgui"
+imports = ["Math"]
+cplusplus = true
+paired-enums = true
+flatten = ["ImGui"]
+strip-prefix = ["ImGui"]
+# ImGui's vectors have Math's layout, and programs pass Math's vectors to it.
+record-aliases = [["ImVec2", "Vector2"], ["ImVec4", "Vector4"]]
+printf-wrappers = true
+# `AddText(position, color, "text")`, where the header takes `text_begin` and `text_end`.
+string-pair-overloads = true
+# The C++ runtime that a static copy of the library needs. Android, iOS and Windows link theirs unasked.
+preamble = """#if OS == .MACOS {
+    link_cpp :: #library,system,link_always "c++"; @native(external)
+} else #if OS == .LINUX {
+    link_stdcxx :: #library,system,link_always "stdc++"; @native(external)
+}"""
+
+# The header takes so little of the C library that one stand-in reads it for every system.
+[bindings.system-headers]
+file = "system.h"
+names = ["assert.h", "float.h", "stdarg.h", "stddef.h", "string.h"]
+
+[build]
+include = ["."]
+units = ["imgui.cpp", "imgui_draw.cpp", "imgui_tables.cpp", "imgui_widgets.cpp", "imgui_demo.cpp"]
+exports = ["Im"]
+
+[build.windows]
+libraries = ["user32", "imm32", "shell32", "gdi32"]

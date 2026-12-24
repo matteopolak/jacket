@@ -1,0 +1,57 @@
+# MojoShader, which runs Direct3D shaders on other graphics APIs. docs/tools/recipes.md describes the format.
+description = "Direct3D shader translator"
+module = "MojoShader"
+default = "2026.12.3-d4b40d87"
+
+[source]
+repository = "https://github.com/icculus/mojoshader"
+license = ["LICENSE.txt"]
+# The Khronos headers ask a binary to repeat their notice.
+notices = ["GL/glext.h", "spirv/GLSL.std.450.h", "spirv/spirv.h"]
+
+# The project makes no releases, so a version is a commit, named by its date.
+[versions."2026.12.3-d4b40d87"]
+commit = "d4b40d87737d770fd62f256f9e718a65d223504f"
+sha256 = "5208f406f2863fead3e976d55ffbd8280d5213f960cdec17c13c8496f913596a"
+url = "https://github.com/icculus/mojoshader/archive/d4b40d87737d770fd62f256f9e718a65d223504f.tar.gz"
+root = "mojoshader-d4b40d87737d770fd62f256f9e718a65d223504f"
+
+[bindings]
+headers = ["mojoshader.h"]
+# As the library is built: the version is the commit, not a generated header.
+defines = ["MOJOSHADER_NO_VERSION_INCLUDE"]
+library = "libmojoshader"
+
+[build]
+exports = ["MOJOSHADER_"]
+include = ["profiles", "spirv"]
+defines = [
+    "MOJOSHADER_NO_VERSION_INCLUDE",
+    "MOJOSHADER_EFFECT_SUPPORT",
+    "MOJOSHADER_CHANGESET=\"git-d4b40d87\"",
+    "SUPPORT_PROFILE_HLSL=0",
+    "SUPPORT_PROFILE_METAL=0",
+    "SUPPORT_PROFILE_SPIRV=0",
+    "SUPPORT_PROFILE_GLSPIRV=0",
+]
+units = [
+    "mojoshader.c",
+    "mojoshader_common.c",
+    "mojoshader_opengl.c",
+    "mojoshader_effects.c",
+    "mojoshader_d3d11.c",
+    "profiles/mojoshader_profile_arb1.c",
+    "profiles/mojoshader_profile_bytecode.c",
+    "profiles/mojoshader_profile_common.c",
+    "profiles/mojoshader_profile_d3d.c",
+    "profiles/mojoshader_profile_glsl.c",
+    "profiles/mojoshader_profile_hlsl.c",
+    "profiles/mojoshader_profile_metal.c",
+    "profiles/mojoshader_profile_spirv.c",
+]
+
+[build.macos]
+cflags = ["-Wno-int-conversion", "-Wno-incompatible-pointer-types", "-Wno-implicit-function-declaration"]
+
+[build.linux]
+cflags = ["-Wno-int-conversion", "-Wno-incompatible-pointer-types", "-Wno-implicit-function-declaration"]

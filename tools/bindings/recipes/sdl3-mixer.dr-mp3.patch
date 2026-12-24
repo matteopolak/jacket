@@ -1,0 +1,19 @@
+raylib compiles a dr_mp3 of its own, and hidden symbols still collide between static libraries.
+--- a/src/decoder_drmp3.c
++++ b/src/decoder_drmp3.c
+@@ -24,14 +24,7 @@
+ #include "SDL_mixer_internal.h"
+ 
+ #define DR_MP3_IMPLEMENTATION
+-#if defined(__GNUC__) && (__GNUC__ >= 4) && \
+-  !(defined(_WIN32) || defined(__EMX__))
+-#define DRMP3_API __attribute__((visibility("hidden")))
+-#elif defined(__APPLE__)
+-#define DRMP3_API __private_extern__
+-#else
+-#define DRMP3_API /* just in case.. */
+-#endif
++#define DRMP3_API static
+ #define DR_MP3_FLOAT_OUTPUT
+ #define DR_MP3_NO_STDIO
+ #define DRMP3_ASSERT(expression) SDL_assert((expression))

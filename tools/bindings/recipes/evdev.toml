@@ -1,0 +1,31 @@
+# libevdev, which reads and makes Linux input devices. docs/tools/recipes.md describes the format.
+description = "Linux input devices, by the system's libevdev"
+module = "Evdev"
+default = "1.14.0"
+systems = ["linux"]
+
+[source]
+repository = "https://gitlab.freedesktop.org/libevdev/libevdev"
+tag = "libevdev-{version}"
+url = "https://www.freedesktop.org/software/libevdev/{tag}.tar.xz"
+root = "libevdev-{version}"
+license = ["COPYING"]
+
+# Tested versions and the sha256 of their source archives. Older ones are those that systems have.
+[versions]
+"1.12.1" = "1dbba41bc516d3ca7abc0da5b862efe3ea8a7018fa6e9b97ce9d39401b22426c"
+"1.13.1" = "06a77bf2ac5c993305882bc1641017f5bec1592d6d1b64787bad492ab34f2f36"
+"1.13.6" = "73f215eccbd8233f414737ac06bca2687e67c44b97d2d7576091aa9718551110"
+"1.14.0" = "5a0966c7110648665983848bad696c7acba614a2160d2865d535397101007332"
+
+[bindings]
+headers = ["libevdev/libevdev.h", "libevdev/libevdev-uinput.h"]
+includes = ["."]
+library = "evdev_library"
+system-library = "evdev"
+imports = ["Linux"]
+bit-enums-are-flags = true
+
+[bindings.system-headers]
+file = "system.h"
+names = ["linux/input.h", "stdarg.h"]

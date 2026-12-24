@@ -1,0 +1,48 @@
+# Vulkan Memory Allocator, from its own header. docs/tools/recipes.md describes the format.
+description = "Vulkan Memory Allocator"
+module = "VMA"
+default = "3.3.0"
+
+[source]
+repository = "https://github.com/GPUOpen-LibrariesAndSDKs/VulkanMemoryAllocator"
+tag = "v{version}"
+url = "https://github.com/GPUOpen-LibrariesAndSDKs/VulkanMemoryAllocator/archive/refs/tags/{tag}.tar.gz"
+root = "VulkanMemoryAllocator-{version}"
+license = ["LICENSE.txt"]
+
+[versions]
+"3.3.0" = "c4f6bbe6b5a45c2eb610ca9d231158e313086d5b1a40c9922cb42b597419b14e"
+
+[sources.vulkan-headers]
+version = "1.4.372"
+url = "https://github.com/KhronosGroup/Vulkan-Headers/archive/refs/tags/v{version}.tar.gz"
+root = "Vulkan-Headers-{version}"
+sha256 = "836b7b577972bbc7b263a0f42471dae3763f73b1c9936c07995abf53daaaa182"
+license = ["LICENSE.md"]
+
+[bindings]
+headers = ["include/vk_mem_alloc.h"]
+includes = ["include", "@vulkan-headers/include"]
+library = "libvma"
+# Vulkan's own declarations are the `Vulkan` module's.
+imports = ["Vulkan"]
+shared-headers = ["vulkan/", "vk_video/"]
+
+[build]
+include = ["include", "@vulkan-headers/include"]
+units = ["@recipe/vma.cpp"]
+# The program hands over `vkGetInstanceProcAddr` and `vkGetDeviceProcAddr`, so the library links no loader.
+defines = ["VMA_STATIC_VULKAN_FUNCTIONS=0", "VMA_DYNAMIC_VULKAN_FUNCTIONS=1"]
+exports = ["vma"]
+
+# The allocator's aligned allocation is C++17's.
+[build.windows]
+cxxflags = ["/std:c++17"]
+
+[build.linux]
+cxxflags = ["-std=c++17"]
+libraries = ["stdc++"]
+
+[build.macos]
+cxxflags = ["-std=c++17"]
+libraries = ["c++"]

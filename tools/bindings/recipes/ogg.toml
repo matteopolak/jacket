@@ -1,0 +1,26 @@
+# libogg, the container of Xiph.org's audio and video formats. docs/tools/recipes.md describes the format.
+description = "Ogg bitstream framing"
+module = "Ogg"
+default = "1.3.6"
+
+[source]
+repository = "https://github.com/xiph/ogg"
+tag = "v{version}"
+url = "https://downloads.xiph.org/releases/ogg/libogg-{version}.tar.gz"
+root = "libogg-{version}"
+license = ["COPYING"]
+patches = ["ogg.types.patch"]
+
+[versions]
+"1.3.6" = "83e6704730683d004d20e21b8f7f55dcb3383cdf84c0daedf30bde175f774638"
+
+[bindings]
+headers = ["include/ogg/ogg.h"]
+includes = ["include"]
+library = "libogg"
+
+[build]
+include = ["include"]
+units = ["src/bitwise.c", "src/framing.c"]
+# The headers mark no exports.
+exports = ["ogg"]
