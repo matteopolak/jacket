@@ -297,6 +297,9 @@ main :: () {}
         write("changed.txt", "before");
         std::fs::remove_file(dir.join("made.txt")).ok();
         opened_are_listed(&dir, target);
+        // What the build made is there already when it runs again, and is still no input.
+        write("changed.txt", "before");
+        opened_are_listed(&dir, target);
     }
 }
 
