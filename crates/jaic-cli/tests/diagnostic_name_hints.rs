@@ -294,3 +294,28 @@ fn a_call_two_modules_both_answer_is_qualified_by_naming_one_import() {
     );
     assert!(!out.contains("rename one of them"), "{out}");
 }
+
+#[test]
+fn a_name_an_imported_module_lacks_on_this_target_gets_no_second_import() {
+    let dir = TempDir::new("imported-for-another-target");
+
+    std::fs::write(
+        dir.join("t.jai"),
+        "#import \"Window_Creation\";\nmain :: () {\n    window := create_window(1, 1, \"t\");\n}\n",
+    )
+    .unwrap();
+    let output = test_support::jaic!()
+        .args(["-check", "-os", "wasm", "t.jai", "-no_color"])
+        .current_dir(dir.path())
+        .output()
+        .unwrap();
+    let text = String::from_utf8_lossy(&output.stderr);
+
+    assert!(
+        text.contains(
+            "`Window_Creation` is imported, but does not declare `create_window` for this target"
+        ),
+        "{text}"
+    );
+    assert!(!text.contains("add `#import"), "{text}");
+}
