@@ -40,17 +40,11 @@ DXC_PART_PATCH_CONSTANT_SIGNATURE :: 826757968;
 IDxcIncludeHandler :: struct {
     #as using,except(vtable) iunknown: IUnknown #align 8;
     #overlay (iunknown) vtable: *IDxcIncludeHandler_VTable; // Overlay parent's vtable with IDxcIncludeHandler’s vtable
-
-    // Virtual functions:
-    // Normally you should call them via the vtable.
-    // But these bindings can be useful if you need to call the parent implementation in a sub-struct’s overwritten method
-    // or need to create a vtable yourself.
     // Load a source file to be included by the compiler.
     //
     // - pFilename: Candidate filename.
     //
     // - ppIncludeSource: Resultant source object for included file, nullptr if not found.
-    virtual_LoadSource :: (this: *IDxcIncludeHandler, pFilename: LPCWSTR, ppIncludeSource: **IDxcBlob) -> HRESULT #cpp_method #foreign dxcompiler "_ZN18IDxcIncludeHandler10LoadSourceEPKwPP8IDxcBlob";
 }
 
 IDxcIncludeHandler_VTable :: struct #type_info_none {
@@ -124,15 +118,8 @@ DxcShaderHash :: struct {
 IDxcBlob :: struct {
     #as using,except(vtable) iunknown: IUnknown #align 8;
     #overlay (iunknown) vtable: *IDxcBlob_VTable; // Overlay parent's vtable with IDxcBlob’s vtable
-
-    // Virtual functions:
-    // Normally you should call them via the vtable.
-    // But these bindings can be useful if you need to call the parent implementation in a sub-struct’s overwritten method
-    // or need to create a vtable yourself.
     // Retrieves a pointer to the blob's data.
-    virtual_GetBufferPointer :: (this: *IDxcBlob) -> LPVOID #cpp_method #foreign dxcompiler "_ZN8IDxcBlob16GetBufferPointerEv";
     // Retrieves the size, in bytes, of the blob's data.
-    virtual_GetBufferSize :: (this: *IDxcBlob) -> SIZE_T #cpp_method #foreign dxcompiler "_ZN8IDxcBlob13GetBufferSizeEv";
 }
 
 IDxcBlob_VTable :: struct #type_info_none {
@@ -169,11 +156,6 @@ vtable :: (obj: *IDxcBlob) -> *IDxcBlob_VTable {
 IDxcBlobEncoding :: struct {
     #as using,except(vtable) idxcblob: IDxcBlob #align 8;
     #overlay (idxcblob) vtable: *IDxcBlobEncoding_VTable; // Overlay parent's vtable with IDxcBlobEncoding’s vtable
-
-    // Virtual functions:
-    // Normally you should call them via the vtable.
-    // But these bindings can be useful if you need to call the parent implementation in a sub-struct’s overwritten method
-    // or need to create a vtable yourself.
     // Retrieve the encoding for this blob.
     //
     // - pKnown: Pointer to a variable that will be set to TRUE if the encoding is known.
@@ -181,7 +163,6 @@ IDxcBlobEncoding :: struct {
     // - pCodePage: Pointer to variable that will be set to the encoding used for this blog.
     //
     // If the encoding is not known then pCodePage will be set to `CP_ACP`.
-    virtual_GetEncoding :: (this: *IDxcBlobEncoding, pKnown: *BOOL, pCodePage: *u32) -> HRESULT #cpp_method #foreign dxcompiler "_ZN16IDxcBlobEncoding11GetEncodingEPiPj";
 }
 
 IDxcBlobEncoding_VTable :: struct #type_info_none {
@@ -222,16 +203,9 @@ vtable :: (obj: *IDxcBlobEncoding) -> *IDxcBlobEncoding_VTable {
 IDxcBlobWide :: struct {
     #as using,except(vtable) idxcblobencoding: IDxcBlobEncoding #align 8;
     #overlay (idxcblobencoding) vtable: *IDxcBlobWide_VTable; // Overlay parent's vtable with IDxcBlobWide’s vtable
-
-    // Virtual functions:
-    // Normally you should call them via the vtable.
-    // But these bindings can be useful if you need to call the parent implementation in a sub-struct’s overwritten method
-    // or need to create a vtable yourself.
     // Retrieves a pointer to the string stored in this blob.
-    virtual_GetStringPointer :: (this: *IDxcBlobWide) -> LPCWSTR #cpp_method #foreign dxcompiler "_ZN12IDxcBlobWide16GetStringPointerEv";
     // Retrieves the length of the string stored in this blob, in characters, excluding the
     // null-terminator.
-    virtual_GetStringLength :: (this: *IDxcBlobWide) -> SIZE_T #cpp_method #foreign dxcompiler "_ZN12IDxcBlobWide15GetStringLengthEv";
 }
 
 IDxcBlobWide_VTable :: struct #type_info_none {
@@ -275,16 +249,9 @@ vtable :: (obj: *IDxcBlobWide) -> *IDxcBlobWide_VTable {
 IDxcBlobUtf8 :: struct {
     #as using,except(vtable) idxcblobencoding: IDxcBlobEncoding #align 8;
     #overlay (idxcblobencoding) vtable: *IDxcBlobUtf8_VTable; // Overlay parent's vtable with IDxcBlobUtf8’s vtable
-
-    // Virtual functions:
-    // Normally you should call them via the vtable.
-    // But these bindings can be useful if you need to call the parent implementation in a sub-struct’s overwritten method
-    // or need to create a vtable yourself.
     // Retrieves a pointer to the string stored in this blob.
-    virtual_GetStringPointer :: (this: *IDxcBlobUtf8) -> LPCSTR #cpp_method #foreign dxcompiler "_ZN12IDxcBlobUtf816GetStringPointerEv";
     // Retrieves the length of the string stored in this blob, in characters, excluding the
     // null-terminator.
-    virtual_GetStringLength :: (this: *IDxcBlobUtf8) -> SIZE_T #cpp_method #foreign dxcompiler "_ZN12IDxcBlobUtf815GetStringLengthEv";
 }
 
 IDxcBlobUtf8_VTable :: struct #type_info_none {
@@ -347,34 +314,24 @@ DxcDefine :: struct {
 IDxcCompilerArgs :: struct {
     #as using,except(vtable) iunknown: IUnknown #align 8;
     #overlay (iunknown) vtable: *IDxcCompilerArgs_VTable; // Overlay parent's vtable with IDxcCompilerArgs’s vtable
-
-    // Virtual functions:
-    // Normally you should call them via the vtable.
-    // But these bindings can be useful if you need to call the parent implementation in a sub-struct’s overwritten method
-    // or need to create a vtable yourself.
     // Retrieve the array of arguments.
     //
     // This can be passed directly to the pArguments parameter of the `Compile()` method.
-    virtual_GetArguments :: (this: *IDxcCompilerArgs) -> *LPCWSTR #cpp_method #foreign dxcompiler "_ZN16IDxcCompilerArgs12GetArgumentsEv";
     // Retrieve the number of arguments.
     //
     // This can be passed directly to the argCount parameter of the `Compile()` method.
-    virtual_GetCount :: (this: *IDxcCompilerArgs) -> u32 #cpp_method #foreign dxcompiler "_ZN16IDxcCompilerArgs8GetCountEv";
     // Add additional arguments to this list of compiler arguments.
     //
     // - pArguments: Array of pointers to arguments to add.
     // - argCount: Number of arguments to add.
-    virtual_AddArguments :: (this: *IDxcCompilerArgs, pArguments: *LPCWSTR, argCount: u32) -> HRESULT #cpp_method #foreign dxcompiler "_ZN16IDxcCompilerArgs12AddArgumentsEPPKwj";
     // Add additional UTF-8 encoded arguments to this list of compiler arguments.
     //
     // - pArguments: Array of pointers to UTF-8 arguments to add.
     // - argCount: Number of arguments to add.
-    virtual_AddArgumentsUTF8 :: (this: *IDxcCompilerArgs, pArguments: *LPCSTR, argCount: u32) -> HRESULT #cpp_method #foreign dxcompiler "_ZN16IDxcCompilerArgs16AddArgumentsUTF8EPPKcj";
     // Add additional defines to this list of compiler arguments.
     //
     // - pDefines: Array of defines.
     // - defineCount: Number of defines.
-    virtual_AddDefines :: (this: *IDxcCompilerArgs, pDefines: *DxcDefine, defineCount: u32) -> HRESULT #cpp_method #foreign dxcompiler "_ZN16IDxcCompilerArgs10AddDefinesEPK9DxcDefinej";
 }
 
 IDxcCompilerArgs_VTable :: struct #type_info_none {
@@ -426,33 +383,18 @@ vtable :: (obj: *IDxcCompilerArgs) -> *IDxcCompilerArgs_VTable {
 IDxcLibrary :: struct {
     #as using,except(vtable) iunknown: IUnknown #align 8;
     #overlay (iunknown) vtable: *IDxcLibrary_VTable; // Overlay parent's vtable with IDxcLibrary’s vtable
-
-    // Virtual functions:
-    // Normally you should call them via the vtable.
-    // But these bindings can be useful if you need to call the parent implementation in a sub-struct’s overwritten method
-    // or need to create a vtable yourself.
     // **Deprecated:**
-    virtual_SetMalloc :: (this: *IDxcLibrary, pMalloc: *IMalloc) -> HRESULT #cpp_method #foreign dxcompiler "_ZN11IDxcLibrary9SetMallocEP7IMalloc";
     // **Deprecated:**
-    virtual_CreateBlobFromBlob :: (this: *IDxcLibrary, pBlob: *IDxcBlob, offset: u32, length: u32, ppResult: **IDxcBlob) -> HRESULT #cpp_method #foreign dxcompiler "_ZN11IDxcLibrary18CreateBlobFromBlobEP8IDxcBlobjjPS1_";
     // **Deprecated:**
-    virtual_CreateBlobFromFile :: (this: *IDxcLibrary, pFileName: LPCWSTR, codePage: *u32, pBlobEncoding: **IDxcBlobEncoding) -> HRESULT #cpp_method #foreign dxcompiler "_ZN11IDxcLibrary18CreateBlobFromFileEPKwPjPP16IDxcBlobEncoding";
     // **Deprecated:**
-    virtual_CreateBlobWithEncodingFromPinned :: (this: *IDxcLibrary, pText: LPCVOID, size: u32, codePage: u32, pBlobEncoding: **IDxcBlobEncoding) -> HRESULT #cpp_method #foreign dxcompiler "_ZN11IDxcLibrary32CreateBlobWithEncodingFromPinnedEPKvjjPP16IDxcBlobEncoding";
     // **Deprecated:**
-    virtual_CreateBlobWithEncodingOnHeapCopy :: (this: *IDxcLibrary, pText: LPCVOID, size: u32, codePage: u32, pBlobEncoding: **IDxcBlobEncoding) -> HRESULT #cpp_method #foreign dxcompiler "_ZN11IDxcLibrary32CreateBlobWithEncodingOnHeapCopyEPKvjjPP16IDxcBlobEncoding";
     // **Deprecated:**
-    virtual_CreateBlobWithEncodingOnMalloc :: (this: *IDxcLibrary, pText: LPCVOID, pIMalloc: *IMalloc, size: u32, codePage: u32, pBlobEncoding: **IDxcBlobEncoding) -> HRESULT #cpp_method #foreign dxcompiler "_ZN11IDxcLibrary30CreateBlobWithEncodingOnMallocEPKvP7IMallocjjPP16IDxcBlobEncoding";
     // **Deprecated:**
-    virtual_CreateIncludeHandler :: (this: *IDxcLibrary, ppResult: **IDxcIncludeHandler) -> HRESULT #cpp_method #foreign dxcompiler "_ZN11IDxcLibrary20CreateIncludeHandlerEPP18IDxcIncludeHandler";
     // **Deprecated:**
-    virtual_CreateStreamFromBlobReadOnly :: (this: *IDxcLibrary, pBlob: *IDxcBlob, ppStream: **IStream) -> HRESULT #cpp_method #foreign dxcompiler "_ZN11IDxcLibrary28CreateStreamFromBlobReadOnlyEP8IDxcBlobPP7IStream";
     // **Deprecated:**
-    virtual_GetBlobAsUtf8 :: (this: *IDxcLibrary, pBlob: *IDxcBlob, pBlobEncoding: **IDxcBlobEncoding) -> HRESULT #cpp_method #foreign dxcompiler "_ZN11IDxcLibrary13GetBlobAsUtf8EP8IDxcBlobPP16IDxcBlobEncoding";
     // Renamed from GetBlobAsUtf16 to GetBlobAsWide
     //
     // **Deprecated:**
-    virtual_GetBlobAsWide :: (this: *IDxcLibrary, pBlob: *IDxcBlob, pBlobEncoding: **IDxcBlobEncoding) -> HRESULT #cpp_method #foreign dxcompiler "_ZN11IDxcLibrary13GetBlobAsWideEP8IDxcBlobPP16IDxcBlobEncoding";
     // Alias to GetBlobAsWide on Win32
     //
     // **Deprecated:**
@@ -535,13 +477,7 @@ vtable :: (obj: *IDxcLibrary) -> *IDxcLibrary_VTable {
 IDxcOperationResult :: struct {
     #as using,except(vtable) iunknown: IUnknown #align 8;
     #overlay (iunknown) vtable: *IDxcOperationResult_VTable; // Overlay parent's vtable with IDxcOperationResult’s vtable
-
-    // Virtual functions:
-    // Normally you should call them via the vtable.
-    // But these bindings can be useful if you need to call the parent implementation in a sub-struct’s overwritten method
-    // or need to create a vtable yourself.
     // Retrieve the overall status of the operation.
-    virtual_GetStatus :: (this: *IDxcOperationResult, pStatus: *HRESULT) -> HRESULT #cpp_method #foreign dxcompiler "_ZN19IDxcOperationResult9GetStatusEPl";
     // Retrieve the primary output of the operation.
     //
     // This corresponds to:
@@ -550,11 +486,9 @@ IDxcOperationResult :: struct {
     // - `DXC_OUT_DISASSEMBLY` - `Disassemble()`
     // - `DXC_OUT_HLSL` - `Compile()` with -P
     // - `DXC_OUT_ROOT_SIGNATURE` - `Compile()` with `rootsig_*` target
-    virtual_GetResult :: (this: *IDxcOperationResult, ppResult: **IDxcBlob) -> HRESULT #cpp_method #foreign dxcompiler "_ZN19IDxcOperationResult9GetResultEPP8IDxcBlob";
     // Retrieves the error buffer from the operation, if there is one.
     //
     // This corresponds to calling [IDxcResult]::`GetOutput()` with `DXC_OUT_ERRORS`.
-    virtual_GetErrorBuffer :: (this: *IDxcOperationResult, ppErrors: **IDxcBlobEncoding) -> HRESULT #cpp_method #foreign dxcompiler "_ZN19IDxcOperationResult14GetErrorBufferEPP16IDxcBlobEncoding";
 }
 
 IDxcOperationResult_VTable :: struct #type_info_none {
@@ -596,23 +530,15 @@ vtable :: (obj: *IDxcOperationResult) -> *IDxcOperationResult_VTable {
 IDxcCompiler :: struct {
     #as using,except(vtable) iunknown: IUnknown #align 8;
     #overlay (iunknown) vtable: *IDxcCompiler_VTable; // Overlay parent's vtable with IDxcCompiler’s vtable
-
-    // Virtual functions:
-    // Normally you should call them via the vtable.
-    // But these bindings can be useful if you need to call the parent implementation in a sub-struct’s overwritten method
-    // or need to create a vtable yourself.
     // Compile a single entry point to the target shader model.
     //
     // **Deprecated:** Please use [IDxcCompiler3]::`Compile()` instead.
-    virtual_Compile :: (this: *IDxcCompiler, pSource: *IDxcBlob, pSourceName: LPCWSTR, pEntryPoint: LPCWSTR, pTargetProfile: LPCWSTR, pArguments: *LPCWSTR, argCount: u32, pDefines: *DxcDefine, defineCount: u32, pIncludeHandler: *IDxcIncludeHandler, ppResult: **IDxcOperationResult) -> HRESULT #cpp_method #foreign dxcompiler "_ZN12IDxcCompiler7CompileEP8IDxcBlobPKwS3_S3_PS3_jPK9DxcDefinejP18IDxcIncludeHandlerPP19IDxcOperationResult";
     // Preprocess source text.
     //
     // **Deprecated:** Please use [IDxcCompiler3]::`Compile()` with the "-P" argument instead.
-    virtual_Preprocess :: (this: *IDxcCompiler, pSource: *IDxcBlob, pSourceName: LPCWSTR, pArguments: *LPCWSTR, argCount: u32, pDefines: *DxcDefine, defineCount: u32, pIncludeHandler: *IDxcIncludeHandler, ppResult: **IDxcOperationResult) -> HRESULT #cpp_method #foreign dxcompiler "_ZN12IDxcCompiler10PreprocessEP8IDxcBlobPKwPS3_jPK9DxcDefinejP18IDxcIncludeHandlerPP19IDxcOperationResult";
     // Disassemble a program.
     //
     // **Deprecated:** Please use [IDxcCompiler3]::`Disassemble()` instead.
-    virtual_Disassemble :: (this: *IDxcCompiler, pSource: *IDxcBlob, ppDisassembly: **IDxcBlobEncoding) -> HRESULT #cpp_method #foreign dxcompiler "_ZN12IDxcCompiler11DisassembleEP8IDxcBlobPP16IDxcBlobEncoding";
 }
 
 IDxcCompiler_VTable :: struct #type_info_none {
@@ -654,15 +580,9 @@ vtable :: (obj: *IDxcCompiler) -> *IDxcCompiler_VTable {
 IDxcCompiler2 :: struct {
     #as using,except(vtable) idxccompiler: IDxcCompiler #align 8;
     #overlay (idxccompiler) vtable: *IDxcCompiler2_VTable; // Overlay parent's vtable with IDxcCompiler2’s vtable
-
-    // Virtual functions:
-    // Normally you should call them via the vtable.
-    // But these bindings can be useful if you need to call the parent implementation in a sub-struct’s overwritten method
-    // or need to create a vtable yourself.
     // Compile a single entry point to the target shader model with debug information.
     //
     // **Deprecated:** Please use [IDxcCompiler3]::`Compile()` instead.
-    virtual_CompileWithDebug :: (this: *IDxcCompiler2, pSource: *IDxcBlob, pSourceName: LPCWSTR, pEntryPoint: LPCWSTR, pTargetProfile: LPCWSTR, pArguments: *LPCWSTR, argCount: u32, pDefines: *DxcDefine, defineCount: u32, pIncludeHandler: *IDxcIncludeHandler, ppResult: **IDxcOperationResult, ppDebugBlobName: *LPWSTR, ppDebugBlob: **IDxcBlob) -> HRESULT #cpp_method #foreign dxcompiler "_ZN13IDxcCompiler216CompileWithDebugEP8IDxcBlobPKwS3_S3_PS3_jPK9DxcDefinejP18IDxcIncludeHandlerPP19IDxcOperationResultPPwPS1_";
 }
 
 IDxcCompiler2_VTable :: struct #type_info_none {
@@ -696,16 +616,10 @@ vtable :: (obj: *IDxcCompiler2) -> *IDxcCompiler2_VTable {
 IDxcLinker :: struct {
     #as using,except(vtable) iunknown: IUnknown #align 8;
     #overlay (iunknown) vtable: *IDxcLinker_VTable; // Overlay parent's vtable with IDxcLinker’s vtable
-
-    // Virtual functions:
-    // Normally you should call them via the vtable.
-    // But these bindings can be useful if you need to call the parent implementation in a sub-struct’s overwritten method
-    // or need to create a vtable yourself.
     // Register a library with name to reference it later.
     //
     // - pLibName: Name of the library.
     // - pLib: Library blob.
-    virtual_RegisterLibrary :: (this: *IDxcLinker, pLibName: LPCWSTR, pLib: *IDxcBlob) -> HRESULT #cpp_method #foreign dxcompiler "_ZN10IDxcLinker15RegisterLibraryEPKwP8IDxcBlob";
     // Links the shader and produces a shader blob that the Direct3D runtime can use.
     //
     // - pEntryName: Entry point name.
@@ -715,7 +629,6 @@ IDxcLinker :: struct {
     // - pArguments: Array of pointers to arguments.
     // - argCount: Number of arguments.
     // - ppResult: Linker output status, buffer, and errors.
-    virtual_Link :: (this: *IDxcLinker, pEntryName: LPCWSTR, pTargetProfile: LPCWSTR, pLibNames: *LPCWSTR, libCount: u32, pArguments: *LPCWSTR, argCount: u32, ppResult: **IDxcOperationResult) -> HRESULT #cpp_method #foreign dxcompiler "_ZN10IDxcLinker4LinkEPKwS1_PKS1_jS3_jPP19IDxcOperationResult";
 }
 
 IDxcLinker_VTable :: struct #type_info_none {
@@ -756,11 +669,6 @@ vtable :: (obj: *IDxcLinker) -> *IDxcLinker_VTable {
 IDxcUtils :: struct {
     #as using,except(vtable) iunknown: IUnknown #align 8;
     #overlay (iunknown) vtable: *IDxcUtils_VTable; // Overlay parent's vtable with IDxcUtils’s vtable
-
-    // Virtual functions:
-    // Normally you should call them via the vtable.
-    // But these bindings can be useful if you need to call the parent implementation in a sub-struct’s overwritten method
-    // or need to create a vtable yourself.
     // Create a sub-blob that holds a reference to the outer blob and points to its memory.
     //
     // - pBlob: The outer blob.
@@ -770,7 +678,6 @@ IDxcUtils :: struct {
     // - length: The size, in bytes, of the buffer to reference from the output blob.
     //
     // - ppResult: Address of the pointer that receives a pointer to the newly created blob.
-    virtual_CreateBlobFromBlob :: (this: *IDxcUtils, pBlob: *IDxcBlob, offset: u32, length: u32, ppResult: **IDxcBlob) -> HRESULT #cpp_method #foreign dxcompiler "_ZN9IDxcUtils18CreateBlobFromBlobEP8IDxcBlobjjPS1_";
     // Create a blob referencing existing memory, with no copy.
     //
     // - pData: Pointer to buffer containing the contents of the new blob.
@@ -785,7 +692,6 @@ IDxcUtils :: struct {
     // The user must manage the memory lifetime separately.
     //
     // This replaces [IDxcLibrary]::CreateBlobWithEncodingFromPinned.
-    virtual_CreateBlobFromPinned :: (this: *IDxcUtils, pData: LPCVOID, size: u32, codePage: u32, ppBlobEncoding: **IDxcBlobEncoding) -> HRESULT #cpp_method #foreign dxcompiler "_ZN9IDxcUtils20CreateBlobFromPinnedEPKvjjPP16IDxcBlobEncoding";
     // Create a blob, taking ownership of memory allocated with the supplied allocator.
     //
     // - pData: Pointer to buffer containing the contents of the new blob.
@@ -800,7 +706,6 @@ IDxcUtils :: struct {
     // - ppBlobEncoding: Address of the pointer that receives a pointer to the newly created blob.
     //
     // This replaces [IDxcLibrary]::CreateBlobWithEncodingOnMalloc.
-    virtual_MoveToBlob :: (this: *IDxcUtils, pData: LPCVOID, pIMalloc: *IMalloc, size: u32, codePage: u32, ppBlobEncoding: **IDxcBlobEncoding) -> HRESULT #cpp_method #foreign dxcompiler "_ZN9IDxcUtils10MoveToBlobEPKvP7IMallocjjPP16IDxcBlobEncoding";
     // Create a blob containing a copy of the existing data.
     //
     // - pData: Pointer to buffer containing the contents of the new blob.
@@ -814,7 +719,6 @@ IDxcUtils :: struct {
     //
     // The new blob and its contents are allocated with the current allocator. This replaces
     // [IDxcLibrary]::CreateBlobWithEncodingOnHeapCopy.
-    virtual_CreateBlob :: (this: *IDxcUtils, pData: LPCVOID, size: u32, codePage: u32, ppBlobEncoding: **IDxcBlobEncoding) -> HRESULT #cpp_method #foreign dxcompiler "_ZN9IDxcUtils10CreateBlobEPKvjjPP16IDxcBlobEncoding";
     // Create a blob with data loaded from a file.
     //
     // - pFileName: The name of the file to load from.
@@ -825,29 +729,24 @@ IDxcUtils :: struct {
     //
     // The new blob and its contents are allocated with the current allocator. This replaces
     // [IDxcLibrary]::CreateBlobFromFile.
-    virtual_LoadFile :: (this: *IDxcUtils, pFileName: LPCWSTR, pCodePage: *u32, ppBlobEncoding: **IDxcBlobEncoding) -> HRESULT #cpp_method #foreign dxcompiler "_ZN9IDxcUtils8LoadFileEPKwPjPP16IDxcBlobEncoding";
     // Create a stream that reads data from a blob.
     //
     // - pBlob: The blob to read from.
     //
     // - ppStream: Address of the pointer that receives a pointer to the newly created stream.
-    virtual_CreateReadOnlyStreamFromBlob :: (this: *IDxcUtils, pBlob: *IDxcBlob, ppStream: **IStream) -> HRESULT #cpp_method #foreign dxcompiler "_ZN9IDxcUtils28CreateReadOnlyStreamFromBlobEP8IDxcBlobPP7IStream";
     // Create default file-based include handler.
     //
     // - ppResult: Address of the pointer that receives a pointer to the newly created include handler.
-    virtual_CreateDefaultIncludeHandler :: (this: *IDxcUtils, ppResult: **IDxcIncludeHandler) -> HRESULT #cpp_method #foreign dxcompiler "_ZN9IDxcUtils27CreateDefaultIncludeHandlerEPP18IDxcIncludeHandler";
     // Convert or return matching encoded text blob as UTF-8.
     //
     // - pBlob: The blob to convert.
     //
     // - ppBlobEncoding: Address of the pointer that receives a pointer to the newly created blob.
-    virtual_GetBlobAsUtf8 :: (this: *IDxcUtils, pBlob: *IDxcBlob, ppBlobEncoding: **IDxcBlobUtf8) -> HRESULT #cpp_method #foreign dxcompiler "_ZN9IDxcUtils13GetBlobAsUtf8EP8IDxcBlobPP12IDxcBlobUtf8";
     // Convert or return matching encoded text blob as UTF-16.
     //
     // - pBlob: The blob to convert.
     //
     // - ppBlobEncoding: Address of the pointer that receives a pointer to the newly created blob.
-    virtual_GetBlobAsWide :: (this: *IDxcUtils, pBlob: *IDxcBlob, ppBlobEncoding: **IDxcBlobWide) -> HRESULT #cpp_method #foreign dxcompiler "_ZN9IDxcUtils13GetBlobAsWideEP8IDxcBlobPP12IDxcBlobWide";
     // Convert or return matching encoded text blob as UTF-16.
     //
     // - pBlob: The blob to convert.
@@ -867,7 +766,6 @@ IDxcUtils :: struct {
     // - pPartSizeInBytes: Address of the pointer that receives the size of the part.
     //
     // The returned pointer points inside the buffer passed in pShader.
-    virtual_GetDxilContainerPart :: (this: *IDxcUtils, pShader: *DxcBuffer, DxcPart: u32, ppPartData: **void, pPartSizeInBytes: *u32) -> HRESULT #cpp_method #foreign dxcompiler "_ZN9IDxcUtils20GetDxilContainerPartEPK9DxcBufferjPPvPj";
     // Create reflection interface from serialized DXIL container or the `DXC_OUT_REFLECTION` blob
     // contents.
     //
@@ -879,7 +777,6 @@ IDxcUtils :: struct {
     //   interface.
     //
     // Use this with interfaces such as ID3D12ShaderReflection.
-    virtual_CreateReflection :: (this: *IDxcUtils, pData: *DxcBuffer, iid: *IID, ppvReflection: **void) -> HRESULT #cpp_method #foreign dxcompiler "_ZN9IDxcUtils16CreateReflectionEPK9DxcBufferRK5_GUIDPPv";
     // Build arguments that can be passed to the Compile method.
     //
     // - pSourceName: Optional file name for pSource. Used in errors and include handlers.
@@ -890,7 +787,6 @@ IDxcUtils :: struct {
     // - pDefines: Array of defines.
     // - defineCount: Number of defines.
     // - ppArgs: Arguments you can use with `Compile()` method.
-    virtual_BuildArguments :: (this: *IDxcUtils, pSourceName: LPCWSTR, pEntryPoint: LPCWSTR, pTargetProfile: LPCWSTR, pArguments: *LPCWSTR, argCount: u32, pDefines: *DxcDefine, defineCount: u32, ppArgs: **IDxcCompilerArgs) -> HRESULT #cpp_method #foreign dxcompiler "_ZN9IDxcUtils14BuildArgumentsEPKwS1_S1_PS1_jPK9DxcDefinejPP16IDxcCompilerArgs";
     // Retrieve the hash and contents of a shader PDB.
     //
     // - pPDBBlob: The blob containing the PDB.
@@ -899,7 +795,6 @@ IDxcUtils :: struct {
     //
     // - ppContainer: Address of the pointer that receives a pointer to the bloc containing the
     //   contents of the PDB.
-    virtual_GetPDBContents :: (this: *IDxcUtils, pPDBBlob: *IDxcBlob, ppHash: **IDxcBlob, ppContainer: **IDxcBlob) -> HRESULT #cpp_method #foreign dxcompiler "_ZN9IDxcUtils14GetPDBContentsEP8IDxcBlobPS1_S2_";
 }
 
 IDxcUtils_VTable :: struct #type_info_none {
@@ -1037,15 +932,9 @@ DXC_OUT_KIND :: enum u32 {
 IDxcResult :: struct {
     #as using,except(vtable) idxcoperationresult: IDxcOperationResult #align 8;
     #overlay (idxcoperationresult) vtable: *IDxcResult_VTable; // Overlay parent's vtable with IDxcResult’s vtable
-
-    // Virtual functions:
-    // Normally you should call them via the vtable.
-    // But these bindings can be useful if you need to call the parent implementation in a sub-struct’s overwritten method
-    // or need to create a vtable yourself.
     // Determines whether or not this result has the specified output.
     //
     // - dxcOutKind: The kind of output to check for.
-    virtual_HasOutput :: (this: *IDxcResult, dxcOutKind: DXC_OUT_KIND) -> BOOL #cpp_method #foreign dxcompiler "_ZN10IDxcResult9HasOutputE12DXC_OUT_KIND";
     // Retrieves the specified output.
     //
     // - dxcOutKind: The kind of output to retrieve.
@@ -1055,15 +944,11 @@ IDxcResult :: struct {
     // - ppvObject: Address of the pointer that receives a pointer to the output.
     //
     // - ppOutputName: Optional address of a pointer to receive the name blob, if there is one.
-    virtual_GetOutput :: (this: *IDxcResult, dxcOutKind: DXC_OUT_KIND, iid: *IID, ppvObject: **void, ppOutputName: **IDxcBlobWide) -> HRESULT #cpp_method #foreign dxcompiler "_ZN10IDxcResult9GetOutputE12DXC_OUT_KINDRK5_GUIDPPvPP12IDxcBlobWide";
     // Retrieves the number of outputs available in this result.
-    virtual_GetNumOutputs :: (this: *IDxcResult) -> u32 #cpp_method #foreign dxcompiler "_ZN10IDxcResult13GetNumOutputsEv";
     // Retrieves the output kind at the specified index.
-    virtual_GetOutputByIndex :: (this: *IDxcResult, Index: u32) -> DXC_OUT_KIND #cpp_method #foreign dxcompiler "_ZN10IDxcResult16GetOutputByIndexEj";
     // Retrieves the primary output kind for this result.
     //
     // See [IDxcOperationResult]::`GetResult()` for more information on the primary output kinds.
-    virtual_PrimaryOutput :: (this: *IDxcResult) -> DXC_OUT_KIND #cpp_method #foreign dxcompiler "_ZN10IDxcResult13PrimaryOutputEv";
 }
 
 IDxcResult_VTable :: struct #type_info_none {
@@ -1118,13 +1003,7 @@ vtable :: (obj: *IDxcResult) -> *IDxcResult_VTable {
 IDxcExtraOutputs :: struct {
     #as using,except(vtable) iunknown: IUnknown #align 8;
     #overlay (iunknown) vtable: *IDxcExtraOutputs_VTable; // Overlay parent's vtable with IDxcExtraOutputs’s vtable
-
-    // Virtual functions:
-    // Normally you should call them via the vtable.
-    // But these bindings can be useful if you need to call the parent implementation in a sub-struct’s overwritten method
-    // or need to create a vtable yourself.
     // Retrieves the number of outputs available
-    virtual_GetOutputCount :: (this: *IDxcExtraOutputs) -> u32 #cpp_method #foreign dxcompiler "_ZN16IDxcExtraOutputs14GetOutputCountEv";
     // Retrieves the specified output.
     //
     // - uIndex: The index of the output to retrieve.
@@ -1139,7 +1018,6 @@ IDxcExtraOutputs :: struct {
     //
     // - ppOutputName: Optional address of the pointer that receives the output name blob if there is
     //   one.
-    virtual_GetOutput :: (this: *IDxcExtraOutputs, uIndex: u32, iid: *IID, ppvObject: **void, ppOutputType: **IDxcBlobWide, ppOutputName: **IDxcBlobWide) -> HRESULT #cpp_method #foreign dxcompiler "_ZN16IDxcExtraOutputs9GetOutputEjRK5_GUIDPPvPP12IDxcBlobWideS7_";
 }
 
 IDxcExtraOutputs_VTable :: struct #type_info_none {
@@ -1178,11 +1056,6 @@ vtable :: (obj: *IDxcExtraOutputs) -> *IDxcExtraOutputs_VTable {
 IDxcCompiler3 :: struct {
     #as using,except(vtable) iunknown: IUnknown #align 8;
     #overlay (iunknown) vtable: *IDxcCompiler3_VTable; // Overlay parent's vtable with IDxcCompiler3’s vtable
-
-    // Virtual functions:
-    // Normally you should call them via the vtable.
-    // But these bindings can be useful if you need to call the parent implementation in a sub-struct’s overwritten method
-    // or need to create a vtable yourself.
     // Compile a shader.
     //
     // [IDxcUtils]::BuildArguments can be used to assist building the pArguments and argCount
@@ -1200,13 +1073,11 @@ IDxcCompiler3 :: struct {
     // - pIncludeHandler: user-provided interface to handle include directives (optional).
     // - riid: Interface ID for the result.
     // - ppResult: [IDxcResult]: status, buffer, and errors.
-    virtual_Compile :: (this: *IDxcCompiler3, pSource: *DxcBuffer, pArguments: *LPCWSTR, argCount: u32, pIncludeHandler: *IDxcIncludeHandler, riid: *IID, ppResult: *LPVOID) -> HRESULT #cpp_method #foreign dxcompiler "_ZN13IDxcCompiler37CompileEPK9DxcBufferPPKwjP18IDxcIncludeHandlerRK5_GUIDPPv";
     // Disassemble a program.
     //
     // - pObject: Program to disassemble: dxil container or bitcode.
     // - riid: Interface ID for the result.
     // - ppResult: [IDxcResult]: status, disassembly text, and errors.
-    virtual_Disassemble :: (this: *IDxcCompiler3, pObject: *DxcBuffer, riid: *IID, ppResult: *LPVOID) -> HRESULT #cpp_method #foreign dxcompiler "_ZN13IDxcCompiler311DisassembleEPK9DxcBufferRK5_GUIDPPv";
 }
 
 IDxcCompiler3_VTable :: struct #type_info_none {
@@ -1251,17 +1122,11 @@ DxcValidatorFlags_ValidMask: u32 : cast(u32) (7);
 IDxcValidator :: struct {
     #as using,except(vtable) iunknown: IUnknown #align 8;
     #overlay (iunknown) vtable: *IDxcValidator_VTable; // Overlay parent's vtable with IDxcValidator’s vtable
-
-    // Virtual functions:
-    // Normally you should call them via the vtable.
-    // But these bindings can be useful if you need to call the parent implementation in a sub-struct’s overwritten method
-    // or need to create a vtable yourself.
     // Validate a shader.
     //
     // - pShader: Shader to validate.
     // - Flags: Validation flags.
     // - ppResult: Validation output status, buffer, and errors.
-    virtual_Validate :: (this: *IDxcValidator, pShader: *IDxcBlob, Flags: u32, ppResult: **IDxcOperationResult) -> HRESULT #cpp_method #foreign dxcompiler "_ZN13IDxcValidator8ValidateEP8IDxcBlobjPP19IDxcOperationResult";
 }
 
 IDxcValidator_VTable :: struct #type_info_none {
@@ -1295,18 +1160,12 @@ vtable :: (obj: *IDxcValidator) -> *IDxcValidator_VTable {
 IDxcValidator2 :: struct {
     #as using,except(vtable) idxcvalidator: IDxcValidator #align 8;
     #overlay (idxcvalidator) vtable: *IDxcValidator2_VTable; // Overlay parent's vtable with IDxcValidator2’s vtable
-
-    // Virtual functions:
-    // Normally you should call them via the vtable.
-    // But these bindings can be useful if you need to call the parent implementation in a sub-struct’s overwritten method
-    // or need to create a vtable yourself.
     // Validate a shader with optional debug bitcode.
     //
     // - pShader: Shader to validate.
     // - Flags: Validation flags.
     // - pOptDebugBitcode: Optional debug module bitcode to provide line numbers.
     // - ppResult: Validation output status, buffer, and errors.
-    virtual_ValidateWithDebug :: (this: *IDxcValidator2, pShader: *IDxcBlob, Flags: u32, pOptDebugBitcode: *DxcBuffer, ppResult: **IDxcOperationResult) -> HRESULT #cpp_method #foreign dxcompiler "_ZN14IDxcValidator217ValidateWithDebugEP8IDxcBlobjP9DxcBufferPP19IDxcOperationResult";
 }
 
 IDxcValidator2_VTable :: struct #type_info_none {
@@ -1340,30 +1199,21 @@ vtable :: (obj: *IDxcValidator2) -> *IDxcValidator2_VTable {
 IDxcContainerBuilder :: struct {
     #as using,except(vtable) iunknown: IUnknown #align 8;
     #overlay (iunknown) vtable: *IDxcContainerBuilder_VTable; // Overlay parent's vtable with IDxcContainerBuilder’s vtable
-
-    // Virtual functions:
-    // Normally you should call them via the vtable.
-    // But these bindings can be useful if you need to call the parent implementation in a sub-struct’s overwritten method
-    // or need to create a vtable yourself.
     // Load a DxilContainer to the builder.
-    virtual_Load :: (this: *IDxcContainerBuilder, pDxilContainerHeader: *IDxcBlob) -> HRESULT #cpp_method #foreign dxcompiler "_ZN20IDxcContainerBuilder4LoadEP8IDxcBlob";
     // Add a part to the container.
     //
     // - fourCC: The part identifier (eg [DXC_PART_PDB]).
     //
     // - pSource: The source blob.
-    virtual_AddPart :: (this: *IDxcContainerBuilder, fourCC: u32, pSource: *IDxcBlob) -> HRESULT #cpp_method #foreign dxcompiler "_ZN20IDxcContainerBuilder7AddPartEjP8IDxcBlob";
     // Remove a part from the container.
     //
     // - fourCC: The part identifier (eg [DXC_PART_PDB]).
     //
     // Returns `S_OK` on success, `DXC_E_MISSING_PART` if the part was not found, or other standard
     // HRESULT error code.
-    virtual_RemovePart :: (this: *IDxcContainerBuilder, fourCC: u32) -> HRESULT #cpp_method #foreign dxcompiler "_ZN20IDxcContainerBuilder10RemovePartEj";
     // Build the container.
     //
     // - ppResult: Pointer to variable to receive the result.
-    virtual_SerializeContainer :: (this: *IDxcContainerBuilder, ppResult: **IDxcOperationResult) -> HRESULT #cpp_method #foreign dxcompiler "_ZN20IDxcContainerBuilder18SerializeContainerEPP19IDxcOperationResult";
 }
 
 IDxcContainerBuilder_VTable :: struct #type_info_none {
@@ -1412,16 +1262,10 @@ vtable :: (obj: *IDxcContainerBuilder) -> *IDxcContainerBuilder_VTable {
 IDxcAssembler :: struct {
     #as using,except(vtable) iunknown: IUnknown #align 8;
     #overlay (iunknown) vtable: *IDxcAssembler_VTable; // Overlay parent's vtable with IDxcAssembler’s vtable
-
-    // Virtual functions:
-    // Normally you should call them via the vtable.
-    // But these bindings can be useful if you need to call the parent implementation in a sub-struct’s overwritten method
-    // or need to create a vtable yourself.
     // Assemble DXIL in LL or LLVM bitcode to DXIL container.
     //
     // - pShader: Shader to assemble.
     // - ppResult: Assembly output status, buffer, and errors.
-    virtual_AssembleToContainer :: (this: *IDxcAssembler, pShader: *IDxcBlob, ppResult: **IDxcOperationResult) -> HRESULT #cpp_method #foreign dxcompiler "_ZN13IDxcAssembler19AssembleToContainerEP8IDxcBlobPP19IDxcOperationResult";
 }
 
 IDxcAssembler_VTable :: struct #type_info_none {
@@ -1455,23 +1299,16 @@ vtable :: (obj: *IDxcAssembler) -> *IDxcAssembler_VTable {
 IDxcContainerReflection :: struct {
     #as using,except(vtable) iunknown: IUnknown #align 8;
     #overlay (iunknown) vtable: *IDxcContainerReflection_VTable; // Overlay parent's vtable with IDxcContainerReflection’s vtable
-
-    // Virtual functions:
-    // Normally you should call them via the vtable.
-    // But these bindings can be useful if you need to call the parent implementation in a sub-struct’s overwritten method
-    // or need to create a vtable yourself.
     // Choose the container to perform reflection on
     //
     // - pContainer: The container to load. If null is passed then this instance will release any held
     //   resources.
-    virtual_Load :: (this: *IDxcContainerReflection, pContainer: *IDxcBlob) -> HRESULT #cpp_method #foreign dxcompiler "_ZN23IDxcContainerReflection4LoadEP8IDxcBlob";
     // Retrieves the number of parts in the container.
     //
     // - pResult: Pointer to variable to receive the result.
     //
     // Returns `S_OK` on success, `E_NOT_VALID_STATE` if a container has not been loaded using
     // `Load()`, or other standard HRESULT error codes.
-    virtual_GetPartCount :: (this: *IDxcContainerReflection, pResult: *u32) -> HRESULT #cpp_method #foreign dxcompiler "_ZN23IDxcContainerReflection12GetPartCountEPj";
     // Retrieve the kind of a specified part.
     //
     // - idx: The index of the part to retrieve the kind of.
@@ -1480,7 +1317,6 @@ IDxcContainerReflection :: struct {
     //
     // Returns `S_OK` on success, `E_NOT_VALID_STATE` if a container has not been loaded using
     // `Load()`, `E_BOUND` if idx is out of bounds, or other standard HRESULT error codes.
-    virtual_GetPartKind :: (this: *IDxcContainerReflection, idx: u32, pResult: *u32) -> HRESULT #cpp_method #foreign dxcompiler "_ZN23IDxcContainerReflection11GetPartKindEjPj";
     // Retrieve the content of a specified part.
     //
     // - idx: The index of the part to retrieve.
@@ -1489,7 +1325,6 @@ IDxcContainerReflection :: struct {
     //
     // Returns `S_OK` on success, `E_NOT_VALID_STATE` if a container has not been loaded using
     // `Load()`, `E_BOUND` if idx is out of bounds, or other standard HRESULT error codes.
-    virtual_GetPartContent :: (this: *IDxcContainerReflection, idx: u32, ppResult: **IDxcBlob) -> HRESULT #cpp_method #foreign dxcompiler "_ZN23IDxcContainerReflection14GetPartContentEjPP8IDxcBlob";
     // Retrieve the index of the first part with the specified kind.
     //
     // - kind: The kind to search for.
@@ -1499,7 +1334,6 @@ IDxcContainerReflection :: struct {
     // Returns `S_OK` on success, `E_NOT_VALID_STATE` if a container has not been loaded using
     // `Load()`, `HRESULT_FROM_WIN32`(`ERROR_NOT_FOUND`) if there is no part with the specified kind,
     // or other standard HRESULT error codes.
-    virtual_FindFirstPartKind :: (this: *IDxcContainerReflection, kind: u32, pResult: *u32) -> HRESULT #cpp_method #foreign dxcompiler "_ZN23IDxcContainerReflection17FindFirstPartKindEjPj";
     // Retrieve the reflection interface for a specified part.
     //
     // - idx: The index of the part to retrieve the reflection interface of.
@@ -1512,7 +1346,6 @@ IDxcContainerReflection :: struct {
     //
     // Returns `S_OK` on success, `E_NOT_VALID_STATE` if a container has not been loaded using
     // `Load()`, `E_BOUND` if idx is out of bounds, or other standard HRESULT error codes.
-    virtual_GetPartReflection :: (this: *IDxcContainerReflection, idx: u32, iid: *IID, ppvObject: **void) -> HRESULT #cpp_method #foreign dxcompiler "_ZN23IDxcContainerReflection17GetPartReflectionEjRK5_GUIDPPv";
 }
 
 IDxcContainerReflection_VTable :: struct #type_info_none {
@@ -1571,16 +1404,6 @@ vtable :: (obj: *IDxcContainerReflection) -> *IDxcContainerReflection_VTable {
 IDxcOptimizerPass :: struct {
     #as using,except(vtable) iunknown: IUnknown #align 8;
     #overlay (iunknown) vtable: *IDxcOptimizerPass_VTable; // Overlay parent's vtable with IDxcOptimizerPass’s vtable
-
-    // Virtual functions:
-    // Normally you should call them via the vtable.
-    // But these bindings can be useful if you need to call the parent implementation in a sub-struct’s overwritten method
-    // or need to create a vtable yourself.
-    virtual_GetOptionName :: (this: *IDxcOptimizerPass, ppResult: *LPWSTR) -> HRESULT #cpp_method #foreign dxcompiler "_ZN17IDxcOptimizerPass13GetOptionNameEPPw";
-    virtual_GetDescription :: (this: *IDxcOptimizerPass, ppResult: *LPWSTR) -> HRESULT #cpp_method #foreign dxcompiler "_ZN17IDxcOptimizerPass14GetDescriptionEPPw";
-    virtual_GetOptionArgCount :: (this: *IDxcOptimizerPass, pCount: *u32) -> HRESULT #cpp_method #foreign dxcompiler "_ZN17IDxcOptimizerPass17GetOptionArgCountEPj";
-    virtual_GetOptionArgName :: (this: *IDxcOptimizerPass, argIndex: u32, ppResult: *LPWSTR) -> HRESULT #cpp_method #foreign dxcompiler "_ZN17IDxcOptimizerPass16GetOptionArgNameEjPPw";
-    virtual_GetOptionArgDescription :: (this: *IDxcOptimizerPass, argIndex: u32, ppResult: *LPWSTR) -> HRESULT #cpp_method #foreign dxcompiler "_ZN17IDxcOptimizerPass23GetOptionArgDescriptionEjPPw";
 }
 
 IDxcOptimizerPass_VTable :: struct #type_info_none {
@@ -1634,14 +1457,6 @@ vtable :: (obj: *IDxcOptimizerPass) -> *IDxcOptimizerPass_VTable {
 IDxcOptimizer :: struct {
     #as using,except(vtable) iunknown: IUnknown #align 8;
     #overlay (iunknown) vtable: *IDxcOptimizer_VTable; // Overlay parent's vtable with IDxcOptimizer’s vtable
-
-    // Virtual functions:
-    // Normally you should call them via the vtable.
-    // But these bindings can be useful if you need to call the parent implementation in a sub-struct’s overwritten method
-    // or need to create a vtable yourself.
-    virtual_GetAvailablePassCount :: (this: *IDxcOptimizer, pCount: *u32) -> HRESULT #cpp_method #foreign dxcompiler "_ZN13IDxcOptimizer21GetAvailablePassCountEPj";
-    virtual_GetAvailablePass :: (this: *IDxcOptimizer, index: u32, ppResult: **IDxcOptimizerPass) -> HRESULT #cpp_method #foreign dxcompiler "_ZN13IDxcOptimizer16GetAvailablePassEjPP17IDxcOptimizerPass";
-    virtual_RunOptimizer :: (this: *IDxcOptimizer, pBlob: *IDxcBlob, ppOptions: *LPCWSTR, optionCount: u32, pOutputModule: **IDxcBlob, ppOutputText: **IDxcBlobEncoding) -> HRESULT #cpp_method #foreign dxcompiler "_ZN13IDxcOptimizer12RunOptimizerEP8IDxcBlobPPKwjPS1_PP16IDxcBlobEncoding";
 }
 
 IDxcOptimizer_VTable :: struct #type_info_none {
@@ -1690,13 +1505,6 @@ DxcVersionInfoFlags_Internal: u32 : cast(u32) (2);
 IDxcVersionInfo :: struct {
     #as using,except(vtable) iunknown: IUnknown #align 8;
     #overlay (iunknown) vtable: *IDxcVersionInfo_VTable; // Overlay parent's vtable with IDxcVersionInfo’s vtable
-
-    // Virtual functions:
-    // Normally you should call them via the vtable.
-    // But these bindings can be useful if you need to call the parent implementation in a sub-struct’s overwritten method
-    // or need to create a vtable yourself.
-    virtual_GetVersion :: (this: *IDxcVersionInfo, pMajor: *u32, pMinor: *u32) -> HRESULT #cpp_method #foreign dxcompiler "_ZN15IDxcVersionInfo10GetVersionEPjS0_";
-    virtual_GetFlags :: (this: *IDxcVersionInfo, pFlags: *u32) -> HRESULT #cpp_method #foreign dxcompiler "_ZN15IDxcVersionInfo8GetFlagsEPj";
 }
 
 IDxcVersionInfo_VTable :: struct #type_info_none {
@@ -1736,14 +1544,8 @@ vtable :: (obj: *IDxcVersionInfo) -> *IDxcVersionInfo_VTable {
 IDxcVersionInfo2 :: struct {
     #as using,except(vtable) idxcversioninfo: IDxcVersionInfo #align 8;
     #overlay (idxcversioninfo) vtable: *IDxcVersionInfo2_VTable; // Overlay parent's vtable with IDxcVersionInfo2’s vtable
-
-    // Virtual functions:
-    // Normally you should call them via the vtable.
-    // But these bindings can be useful if you need to call the parent implementation in a sub-struct’s overwritten method
-    // or need to create a vtable yourself.
     // - pCommitCount: The total number commits.
     // - pCommitHash: The SHA of the latest commit. Must be `CoTaskMemFree()`'d.
-    virtual_GetCommitInfo :: (this: *IDxcVersionInfo2, pCommitCount: *u32, pCommitHash: **u8) -> HRESULT #cpp_method #foreign dxcompiler "_ZN16IDxcVersionInfo213GetCommitInfoEPjPPc";
 }
 
 IDxcVersionInfo2_VTable :: struct #type_info_none {
@@ -1778,13 +1580,7 @@ vtable :: (obj: *IDxcVersionInfo2) -> *IDxcVersionInfo2_VTable {
 IDxcVersionInfo3 :: struct {
     #as using,except(vtable) iunknown: IUnknown #align 8;
     #overlay (iunknown) vtable: *IDxcVersionInfo3_VTable; // Overlay parent's vtable with IDxcVersionInfo3’s vtable
-
-    // Virtual functions:
-    // Normally you should call them via the vtable.
-    // But these bindings can be useful if you need to call the parent implementation in a sub-struct’s overwritten method
-    // or need to create a vtable yourself.
     // - pVersionString: Custom version string for compiler. Must be `CoTaskMemFree()`'d.
-    virtual_GetCustomVersionString :: (this: *IDxcVersionInfo3, pVersionString: **u8) -> HRESULT #cpp_method #foreign dxcompiler "_ZN16IDxcVersionInfo322GetCustomVersionStringEPPc";
 }
 
 IDxcVersionInfo3_VTable :: struct #type_info_none {
@@ -1821,35 +1617,6 @@ DxcArgPair :: struct {
 IDxcPdbUtils :: struct {
     #as using,except(vtable) iunknown: IUnknown #align 8;
     #overlay (iunknown) vtable: *IDxcPdbUtils_VTable; // Overlay parent's vtable with IDxcPdbUtils’s vtable
-
-    // Virtual functions:
-    // Normally you should call them via the vtable.
-    // But these bindings can be useful if you need to call the parent implementation in a sub-struct’s overwritten method
-    // or need to create a vtable yourself.
-    virtual_Load :: (this: *IDxcPdbUtils, pPdbOrDxil: *IDxcBlob) -> HRESULT #cpp_method #foreign dxcompiler "_ZN12IDxcPdbUtils4LoadEP8IDxcBlob";
-    virtual_GetSourceCount :: (this: *IDxcPdbUtils, pCount: *u32) -> HRESULT #cpp_method #foreign dxcompiler "_ZN12IDxcPdbUtils14GetSourceCountEPj";
-    virtual_GetSource :: (this: *IDxcPdbUtils, uIndex: u32, ppResult: **IDxcBlobEncoding) -> HRESULT #cpp_method #foreign dxcompiler "_ZN12IDxcPdbUtils9GetSourceEjPP16IDxcBlobEncoding";
-    virtual_GetSourceName :: (this: *IDxcPdbUtils, uIndex: u32, pResult: *BSTR) -> HRESULT #cpp_method #foreign dxcompiler "_ZN12IDxcPdbUtils13GetSourceNameEjPPw";
-    virtual_GetFlagCount :: (this: *IDxcPdbUtils, pCount: *u32) -> HRESULT #cpp_method #foreign dxcompiler "_ZN12IDxcPdbUtils12GetFlagCountEPj";
-    virtual_GetFlag :: (this: *IDxcPdbUtils, uIndex: u32, pResult: *BSTR) -> HRESULT #cpp_method #foreign dxcompiler "_ZN12IDxcPdbUtils7GetFlagEjPPw";
-    virtual_GetArgCount :: (this: *IDxcPdbUtils, pCount: *u32) -> HRESULT #cpp_method #foreign dxcompiler "_ZN12IDxcPdbUtils11GetArgCountEPj";
-    virtual_GetArg :: (this: *IDxcPdbUtils, uIndex: u32, pResult: *BSTR) -> HRESULT #cpp_method #foreign dxcompiler "_ZN12IDxcPdbUtils6GetArgEjPPw";
-    virtual_GetArgPairCount :: (this: *IDxcPdbUtils, pCount: *u32) -> HRESULT #cpp_method #foreign dxcompiler "_ZN12IDxcPdbUtils15GetArgPairCountEPj";
-    virtual_GetArgPair :: (this: *IDxcPdbUtils, uIndex: u32, pName: *BSTR, pValue: *BSTR) -> HRESULT #cpp_method #foreign dxcompiler "_ZN12IDxcPdbUtils10GetArgPairEjPPwS1_";
-    virtual_GetDefineCount :: (this: *IDxcPdbUtils, pCount: *u32) -> HRESULT #cpp_method #foreign dxcompiler "_ZN12IDxcPdbUtils14GetDefineCountEPj";
-    virtual_GetDefine :: (this: *IDxcPdbUtils, uIndex: u32, pResult: *BSTR) -> HRESULT #cpp_method #foreign dxcompiler "_ZN12IDxcPdbUtils9GetDefineEjPPw";
-    virtual_GetTargetProfile :: (this: *IDxcPdbUtils, pResult: *BSTR) -> HRESULT #cpp_method #foreign dxcompiler "_ZN12IDxcPdbUtils16GetTargetProfileEPPw";
-    virtual_GetEntryPoint :: (this: *IDxcPdbUtils, pResult: *BSTR) -> HRESULT #cpp_method #foreign dxcompiler "_ZN12IDxcPdbUtils13GetEntryPointEPPw";
-    virtual_GetMainFileName :: (this: *IDxcPdbUtils, pResult: *BSTR) -> HRESULT #cpp_method #foreign dxcompiler "_ZN12IDxcPdbUtils15GetMainFileNameEPPw";
-    virtual_GetHash :: (this: *IDxcPdbUtils, ppResult: **IDxcBlob) -> HRESULT #cpp_method #foreign dxcompiler "_ZN12IDxcPdbUtils7GetHashEPP8IDxcBlob";
-    virtual_GetName :: (this: *IDxcPdbUtils, pResult: *BSTR) -> HRESULT #cpp_method #foreign dxcompiler "_ZN12IDxcPdbUtils7GetNameEPPw";
-    virtual_IsFullPDB :: (this: *IDxcPdbUtils) -> BOOL #cpp_method #foreign dxcompiler "_ZN12IDxcPdbUtils9IsFullPDBEv";
-    virtual_GetFullPDB :: (this: *IDxcPdbUtils, ppFullPDB: **IDxcBlob) -> HRESULT #cpp_method #foreign dxcompiler "_ZN12IDxcPdbUtils10GetFullPDBEPP8IDxcBlob";
-    virtual_GetVersionInfo :: (this: *IDxcPdbUtils, ppVersionInfo: **IDxcVersionInfo) -> HRESULT #cpp_method #foreign dxcompiler "_ZN12IDxcPdbUtils14GetVersionInfoEPP15IDxcVersionInfo";
-    virtual_SetCompiler :: (this: *IDxcPdbUtils, pCompiler: *IDxcCompiler3) -> HRESULT #cpp_method #foreign dxcompiler "_ZN12IDxcPdbUtils11SetCompilerEP13IDxcCompiler3";
-    virtual_CompileForFullPDB :: (this: *IDxcPdbUtils, ppResult: **IDxcResult) -> HRESULT #cpp_method #foreign dxcompiler "_ZN12IDxcPdbUtils17CompileForFullPDBEPP10IDxcResult";
-    virtual_OverrideArgs :: (this: *IDxcPdbUtils, pArgPairs: *DxcArgPair, uNumArgPairs: u32) -> HRESULT #cpp_method #foreign dxcompiler "_ZN12IDxcPdbUtils12OverrideArgsEP10DxcArgPairj";
-    virtual_OverrideRootSignature :: (this: *IDxcPdbUtils, pRootSignature: *s16) -> HRESULT #cpp_method #foreign dxcompiler "_ZN12IDxcPdbUtils21OverrideRootSignatureEPKw";
 }
 
 IDxcPdbUtils_VTable :: struct #type_info_none {
@@ -1998,36 +1765,6 @@ vtable :: (obj: *IDxcPdbUtils) -> *IDxcPdbUtils_VTable {
 IDxcPdbUtils2 :: struct {
     #as using,except(vtable) iunknown: IUnknown #align 8;
     #overlay (iunknown) vtable: *IDxcPdbUtils2_VTable; // Overlay parent's vtable with IDxcPdbUtils2’s vtable
-
-    // Virtual functions:
-    // Normally you should call them via the vtable.
-    // But these bindings can be useful if you need to call the parent implementation in a sub-struct’s overwritten method
-    // or need to create a vtable yourself.
-    virtual_Load :: (this: *IDxcPdbUtils2, pPdbOrDxil: *IDxcBlob) -> HRESULT #cpp_method #foreign dxcompiler "_ZN13IDxcPdbUtils24LoadEP8IDxcBlob";
-    virtual_GetSourceCount :: (this: *IDxcPdbUtils2, pCount: *u32) -> HRESULT #cpp_method #foreign dxcompiler "_ZN13IDxcPdbUtils214GetSourceCountEPj";
-    virtual_GetSource :: (this: *IDxcPdbUtils2, uIndex: u32, ppResult: **IDxcBlobEncoding) -> HRESULT #cpp_method #foreign dxcompiler "_ZN13IDxcPdbUtils29GetSourceEjPP16IDxcBlobEncoding";
-    virtual_GetSourceName :: (this: *IDxcPdbUtils2, uIndex: u32, ppResult: **IDxcBlobWide) -> HRESULT #cpp_method #foreign dxcompiler "_ZN13IDxcPdbUtils213GetSourceNameEjPP12IDxcBlobWide";
-    virtual_GetLibraryPDBCount :: (this: *IDxcPdbUtils2, pCount: *u32) -> HRESULT #cpp_method #foreign dxcompiler "_ZN13IDxcPdbUtils218GetLibraryPDBCountEPj";
-    virtual_GetLibraryPDB :: (this: *IDxcPdbUtils2, uIndex: u32, ppOutPdbUtils: **IDxcPdbUtils2, ppLibraryName: **IDxcBlobWide) -> HRESULT #cpp_method #foreign dxcompiler "_ZN13IDxcPdbUtils213GetLibraryPDBEjPPS_PP12IDxcBlobWide";
-    virtual_GetFlagCount :: (this: *IDxcPdbUtils2, pCount: *u32) -> HRESULT #cpp_method #foreign dxcompiler "_ZN13IDxcPdbUtils212GetFlagCountEPj";
-    virtual_GetFlag :: (this: *IDxcPdbUtils2, uIndex: u32, ppResult: **IDxcBlobWide) -> HRESULT #cpp_method #foreign dxcompiler "_ZN13IDxcPdbUtils27GetFlagEjPP12IDxcBlobWide";
-    virtual_GetArgCount :: (this: *IDxcPdbUtils2, pCount: *u32) -> HRESULT #cpp_method #foreign dxcompiler "_ZN13IDxcPdbUtils211GetArgCountEPj";
-    virtual_GetArg :: (this: *IDxcPdbUtils2, uIndex: u32, ppResult: **IDxcBlobWide) -> HRESULT #cpp_method #foreign dxcompiler "_ZN13IDxcPdbUtils26GetArgEjPP12IDxcBlobWide";
-    virtual_GetArgPairCount :: (this: *IDxcPdbUtils2, pCount: *u32) -> HRESULT #cpp_method #foreign dxcompiler "_ZN13IDxcPdbUtils215GetArgPairCountEPj";
-    virtual_GetArgPair :: (this: *IDxcPdbUtils2, uIndex: u32, ppName: **IDxcBlobWide, ppValue: **IDxcBlobWide) -> HRESULT #cpp_method #foreign dxcompiler "_ZN13IDxcPdbUtils210GetArgPairEjPP12IDxcBlobWideS2_";
-    virtual_GetDefineCount :: (this: *IDxcPdbUtils2, pCount: *u32) -> HRESULT #cpp_method #foreign dxcompiler "_ZN13IDxcPdbUtils214GetDefineCountEPj";
-    virtual_GetDefine :: (this: *IDxcPdbUtils2, uIndex: u32, ppResult: **IDxcBlobWide) -> HRESULT #cpp_method #foreign dxcompiler "_ZN13IDxcPdbUtils29GetDefineEjPP12IDxcBlobWide";
-    virtual_GetTargetProfile :: (this: *IDxcPdbUtils2, ppResult: **IDxcBlobWide) -> HRESULT #cpp_method #foreign dxcompiler "_ZN13IDxcPdbUtils216GetTargetProfileEPP12IDxcBlobWide";
-    virtual_GetEntryPoint :: (this: *IDxcPdbUtils2, ppResult: **IDxcBlobWide) -> HRESULT #cpp_method #foreign dxcompiler "_ZN13IDxcPdbUtils213GetEntryPointEPP12IDxcBlobWide";
-    virtual_GetMainFileName :: (this: *IDxcPdbUtils2, ppResult: **IDxcBlobWide) -> HRESULT #cpp_method #foreign dxcompiler "_ZN13IDxcPdbUtils215GetMainFileNameEPP12IDxcBlobWide";
-    virtual_GetHash :: (this: *IDxcPdbUtils2, ppResult: **IDxcBlob) -> HRESULT #cpp_method #foreign dxcompiler "_ZN13IDxcPdbUtils27GetHashEPP8IDxcBlob";
-    virtual_GetName :: (this: *IDxcPdbUtils2, ppResult: **IDxcBlobWide) -> HRESULT #cpp_method #foreign dxcompiler "_ZN13IDxcPdbUtils27GetNameEPP12IDxcBlobWide";
-    virtual_GetVersionInfo :: (this: *IDxcPdbUtils2, ppVersionInfo: **IDxcVersionInfo) -> HRESULT #cpp_method #foreign dxcompiler "_ZN13IDxcPdbUtils214GetVersionInfoEPP15IDxcVersionInfo";
-    virtual_GetCustomToolchainID :: (this: *IDxcPdbUtils2, pID: *u32) -> HRESULT #cpp_method #foreign dxcompiler "_ZN13IDxcPdbUtils220GetCustomToolchainIDEPj";
-    virtual_GetCustomToolchainData :: (this: *IDxcPdbUtils2, ppBlob: **IDxcBlob) -> HRESULT #cpp_method #foreign dxcompiler "_ZN13IDxcPdbUtils222GetCustomToolchainDataEPP8IDxcBlob";
-    virtual_GetWholeDxil :: (this: *IDxcPdbUtils2, ppResult: **IDxcBlob) -> HRESULT #cpp_method #foreign dxcompiler "_ZN13IDxcPdbUtils212GetWholeDxilEPP8IDxcBlob";
-    virtual_IsFullPDB :: (this: *IDxcPdbUtils2) -> BOOL #cpp_method #foreign dxcompiler "_ZN13IDxcPdbUtils29IsFullPDBEv";
-    virtual_IsPDBRef :: (this: *IDxcPdbUtils2) -> BOOL #cpp_method #foreign dxcompiler "_ZN13IDxcPdbUtils28IsPDBRefEv";
 }
 
 IDxcPdbUtils2_VTable :: struct #type_info_none {
