@@ -6,7 +6,7 @@ use jaic::ir::{
     Sig, Ty, Val,
 };
 use jaic_asm::Prec;
-use jaic_asm::x64::{Alu, Cond, Emit, FArith, Gpr, Mem, Scale, Shift, Size, Xmm};
+use jaic_asm::x64::{Alu, Cond, Emit, FArith, Gpr, Mem, Packed, Scale, Shift, Size, Xmm};
 
 use super::lower::{Opnd, X64Lower, bits_of, gpr, prec, size_of, xmm};
 use crate::abi::{ArgLoc, ArgPlan};
@@ -433,9 +433,13 @@ impl<E: Emit> X64Lower<'_, E> {
         }
     }
 
-    /// `(dst, table, indices)`: one byte at a time (baseline x86-64 has no `pshufb`); an index of
-    /// 16 or more gives 0.
+    /// `(dst, table, indices)`: an index of 16 or more gives 0. One byte at a time (baseline
+    /// x86-64 has no `pshufb`), or with `vpshufb` in a function that may use AVX2.
     fn byte_lookup(&mut self, cx: &mut FuncCx<'_>, width: u8, args: &[Val]) {
+        if self.avx2 {
+            return self.byte_lookup_avx2(cx, width, args);
+        }
+
         let dst = self.int_use(cx, args[0]);
         let table = self.int_use(cx, args[1]);
         let idx = self.int_use(cx, args[2]);
@@ -462,6 +466,48 @@ impl<E: Emit> X64Lower<'_, E> {
         }
     }
 
+    fn byte_lookup_avx2(&mut self, cx: &mut FuncCx<'_>, width: u8, args: &[Val]) {
+        let dst = self.int_use(cx, args[0]);
+        let table = self.int_use(cx, args[1]);
+        let idx = self.int_use(cx, args[2]);
+        let order = xmm(cx.temp(self, RegClass::Float));
+        let bias = xmm(cx.temp(self, RegClass::Float));
+        let out = self.xs;
+
+        for at in (0..i32::from(width)).step_by(32) {
+            let from = Mem::base(idx, at);
+
+            if width == 16 {
+                self.e.movdqu_rm(order, &from);
+            } else {
+                self.e.ymovdqu_rm(order, &from);
+            }
+
+            // `vpshufb` gives 0 for an order byte with its top bit set, and picks by the low four
+            // bits otherwise: adding 0x70 with saturation sets the top bit from 16 up and keeps
+            // the low bits below that.
+            self.e.mov_ri(Size::B4, Gpr::R11, 0x70);
+            self.e.vmov_from_gpr(Size::B4, bias, Gpr::R11);
+            self.e.ybroadcast(Size::B1, bias, bias);
+            self.e.ypacked(Packed::Paddusb, order, bias);
+            self.e.ybroadcast16(out, &Mem::base(table, 0));
+            self.e.yshufb(out, order);
+
+            let to = Mem::base(dst, at);
+
+            if width == 16 {
+                self.e.vzeroupper();
+                self.e.movdqu_mr(&to, out);
+            } else {
+                self.e.ymovdqu_mr(&to, out);
+            }
+        }
+
+        if width > 16 {
+            self.e.vzeroupper();
+        }
+    }
+
     /// `(src) -> I64`: bit i is the top bit of byte i.
     fn sign_mask_of(&mut self, cx: &mut FuncCx<'_>, width: u8, src: Val, result: Val) {
         let src = self.int_use(cx, src);
@@ -469,16 +515,33 @@ impl<E: Emit> X64Lower<'_, E> {
 
         self.e.alu_rr(Alu::Xor, Size::B4, d, d);
 
-        for k in 0..i32::from(width) / 16 {
-            self.e.movdqu_rm(self.xs, &Mem::base(src, 16 * k));
-            self.e.pmovmskb(Gpr::R11, self.xs);
+        let piece = if self.avx2 && width >= 32 {
+            32
+        } else {
+            16
+        };
+
+        for k in 0..i32::from(width) / piece {
+            let from = Mem::base(src, piece * k);
+
+            if piece == 32 {
+                self.e.ymovdqu_rm(self.xs, &from);
+                self.e.ypmovmskb(Gpr::R11, self.xs);
+            } else {
+                self.e.movdqu_rm(self.xs, &from);
+                self.e.pmovmskb(Gpr::R11, self.xs);
+            }
 
             if k > 0 {
                 self.e
-                    .shift_ri(Shift::Shl, Size::B8, Gpr::R11, (16 * k) as u8);
+                    .shift_ri(Shift::Shl, Size::B8, Gpr::R11, (piece * k) as u8);
             }
 
             self.e.alu_rr(Alu::Or, Size::B8, d, Gpr::R11);
+        }
+
+        if piece == 32 {
+            self.e.vzeroupper();
         }
     }
 

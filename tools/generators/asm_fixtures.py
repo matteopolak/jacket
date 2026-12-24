@@ -454,7 +454,7 @@ def build():
         r.add("pmovmskb", [f"r{d}", f"x{c}"], f"pmovmskb\t{xm(c)}, {gp('B4', d)}")
 
     packed = (
-        "Movdqa Paddb Paddw Paddd Paddq Psubb Psubw Psubd Psubq Pmullw Pmuludq Pand Pandn Por Pxor Pcmpeqb Pcmpeqw Pcmpeqd Pcmpgtb Pcmpgtw Pcmpgtd Pminub Pmaxub Pminsw Pmaxsw Punpcklbw Punpcklwd Punpckldq Punpcklqdq Punpckhbw Packuswb Addps Addpd Subps Subpd Mulps Mulpd Minps Minpd Maxps Maxpd"
+        "Movdqa Paddb Paddw Paddd Paddq Psubb Psubw Psubd Psubq Pmullw Pmuludq Pand Pandn Por Pxor Pcmpeqb Pcmpeqw Pcmpeqd Pcmpgtb Pcmpgtw Pcmpgtd Pminub Pmaxub Pminsw Pmaxsw Punpcklbw Punpcklwd Punpckldq Punpcklqdq Punpckhbw Packuswb Paddusb Addps Addpd Subps Subpd Mulps Mulpd Minps Minpd Maxps Maxpd"
     ).split()
     r = method("packed")
     for i, (d, c) in enumerate(PAIRS * 3):
@@ -472,6 +472,73 @@ def build():
         op = ("Psllw", "Psrlw", "Psllq", "Psrlq")[i % 4]
         count = (1, 7, 8, 32, 63)[i % 5]
         r.add("packed_shift", [op, f"x{d}", str(count)], f"{op.lower()}\t${count}, {xm(d)}")
+
+
+    def ym(n):
+        return f"%ymm{n}"
+
+    r = method("ypacked")
+    for i, (d, c) in enumerate(PAIRS * 3):
+        op = packed[i % len(packed)]
+        text = f"vmovdqa\t{ym(c)}, {ym(d)}" if op == "Movdqa" else f"v{op.lower()}\t{ym(c)}, {ym(d)}, {ym(d)}"
+        # llvm-mc would swap the sources of float `+` and `*` for the shorter prefix, which changes
+        # which NaN's payload the result has.
+        if op in ("Addps", "Addpd", "Mulps", "Mulpd"):
+            text = "{vex3} " + text if d < 8 <= c else text
+        r.add("ypacked", [op, f"x{d}", f"x{c}"], text)
+    for op in ("Addps", "Addpd", "Mulps", "Mulpd"):
+        r.add("ypacked", [op, "x1", "x9"], f"{{vex3}} v{op.lower()}\t{ym(9)}, {ym(1)}, {ym(1)}")
+
+    r = method("ypacked_imm")
+    for i, (d, c) in enumerate(PAIRS * 2):
+        op = ("Pshufd", "Cmpps", "Cmppd")[i % 3]
+        imm = (0, 8, 39, 245, 255)[i % 5] if op == "Pshufd" else i % 5
+        operands = f"{ym(c)}, {ym(d)}" if op == "Pshufd" else f"{ym(c)}, {ym(d)}, {ym(d)}"
+        r.add("ypacked_imm", [op, f"x{d}", f"x{c}", str(imm)], f"v{op.lower()}\t${imm}, {operands}")
+
+    r = method("ypacked_shift")
+    for i, (d, _) in enumerate(PAIRS * 2):
+        op = ("Psllw", "Psrlw", "Psllq", "Psrlq")[i % 4]
+        count = (1, 7, 8, 32, 63)[i % 5]
+        r.add("ypacked_shift", [op, f"x{d}", str(count)], f"v{op.lower()}\t${count}, {ym(d)}, {ym(d)}")
+
+    r = method("ymovdqu_rm")
+    for shape, _, n in shaped(SIZES):
+        call, mt = mem(shape)
+        r.add("ymovdqu_rm", [f"x{n}", call], f"vmovdqu\t{mt}, {ym(n)}")
+
+    r = method("ymovdqu_mr")
+    for shape, _, n in shaped(SIZES):
+        call, mt = mem(shape)
+        r.add("ymovdqu_mr", [call, f"x{n}"], f"vmovdqu\t{ym(n)}, {mt}")
+
+    r = method("ybroadcast")
+    for s, lane in zip(SIZES, "bwdq"):
+        for d, c in PAIRS:
+            r.add("ybroadcast", [s, f"x{d}", f"x{c}"], f"vpbroadcast{lane}\t{xm(c)}, {ym(d)}")
+
+    r = method("ybroadcast16")
+    for shape, _, n in shaped(SIZES):
+        call, mt = mem(shape)
+        r.add("ybroadcast16", [f"x{n}", call], f"vbroadcasti128\t{mt}, {ym(n)}")
+
+    r = method("yshufb")
+    for d, c in PAIRS:
+        r.add("yshufb", [f"x{d}", f"x{c}"], f"vpshufb\t{ym(c)}, {ym(d)}, {ym(d)}")
+
+    r = method("ypmovmskb")
+    for d, c in PAIRS:
+        r.add("ypmovmskb", [f"r{d}", f"x{c}"], f"vpmovmskb\t{ym(c)}, {gp('B4', d)}")
+
+    r = method("vmov_from_gpr")
+    for s, name in (("B4", "vmovd"), ("B8", "vmovq")):
+        for d, c in PAIRS:
+            r.add("vmov_from_gpr", [s, f"x{d}", f"r{c}"], f"{name}\t{gp(s, c)}, {xm(d)}")
+
+    r = method("vzeroupper")
+    # No operands: the rows are the same instruction, to the count every method has.
+    for _ in range(20):
+        r.add("vzeroupper", [], "vzeroupper")
 
     r = method("lock_cmpxchg")
     for shape, s, n in shaped(SIZES):

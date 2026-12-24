@@ -5,8 +5,9 @@
 //! instructions. [`add_feature_copies`] gives each such caller a copy that has its features.
 
 //!
-//! Only the LLVM backend needs it. The direct and Cranelift backends look bytes up one at a time on
-//! x86-64 whatever a procedure's features are.
+//! Only the LLVM backend needs it. On x86-64 the direct and Cranelift backends look bytes up one at
+//! a time in a procedure without the features; direct inlines `lookup` itself, so one declared
+//! for AVX2 gets its instructions.
 
 use std::hash::{Hash, Hasher};
 

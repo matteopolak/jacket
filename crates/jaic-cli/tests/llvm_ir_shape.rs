@@ -355,6 +355,34 @@ main :: () {
     }
 }
 
+/// A 32-byte vector operation is one `<32 x i8>` instruction in a function LLVM may use AVX2 in,
+/// which the `direct` backend decides from the same features.
+#[cfg(target_arch = "x86_64")]
+#[test]
+fn a_32_byte_operation_in_an_avx2_procedure_is_one_vector_instruction() {
+    const SOURCE: &str = r#"
+#import "Basic";
+#import "Extensions/SIMD";
+add_wide :: no_inline (a: u8x32, b: u8x32) -> u8x32 #target_features "avx2" { return a + b; }
+main :: () {
+    a, b: u8x32;
+    for 0..31 a.lanes[it] = xx it;
+    r := add_wide(a, b);
+    assert(r.lanes[31] == 31);
+}
+"#;
+
+    for opt in ["-O0", "-O2"] {
+        let ir = emit_ir_of(SOURCE, opt);
+
+        assert!(
+            with_callees(&ir, "add_wide").contains("add <32 x i8>"),
+            "{ir}"
+        );
+        assert!(ir.contains("+avx2"), "{ir}");
+    }
+}
+
 /// The text of the function `name` and of every function it calls, directly or not: the dump is
 /// taken before LLVM inlines anything.
 #[cfg(target_arch = "x86_64")]

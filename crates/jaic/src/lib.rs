@@ -105,6 +105,7 @@ pub mod stack_trace;
 pub mod stats;
 pub mod suppress;
 pub mod target;
+pub mod target_features;
 pub mod test_expectations;
 pub mod test_notes;
 pub mod types;

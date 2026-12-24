@@ -232,6 +232,37 @@ check :: ($V: Type) {
     line("bits");
 }
 
+// The table lookup and the bit per lane of byte vectors.
+check_bytes :: ($V: Type) {
+    N :: V.N;
+    table: u8x16;
+
+    for 0..15 table.lanes[it] = cast,trunc(u8) (200 - it * 13);
+
+    looked, masked: u64 = 0, 0;
+
+    // Every index byte, so those from 16 up to 255 too.
+    for round: 0..255 / N {
+        indices: V = ---;
+
+        for 0..N - 1 indices.lanes[it] = cast,trunc(u8) (round * N + it * 3);
+
+        r := lookup(table, indices);
+
+        hash = looked;
+        add_result(*r);
+        looked = hash;
+
+        hash = masked;
+        mix(to_bits(lt(indices, r)));
+        mix(to_bits(eq(indices, splat(V, indices.lanes[N - 1]))));
+        masked = hash;
+    }
+
+    print("u8x% lookup %\n", N, formatInt(looked, base = 16));
+    print("u8x% to_bits %\n", N, formatInt(masked, base = 16));
+}
+
 // A vector that is not aligned, up against the end of its allocation.
 unaligned :: () {
     bytes: [65] u8;
@@ -344,6 +375,10 @@ main :: () {
     chain(Vector(s64, 4));
     chain(Vector(float32, 8));
     chain(Vector(float64, 2));
+
+    check_bytes(Vector(u8, 16));
+    check_bytes(Vector(u8, 32));
+    check_bytes(Vector(u8, 64));
 
     unaligned();
 }
