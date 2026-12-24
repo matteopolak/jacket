@@ -213,3 +213,37 @@ fn the_indexing_setting_decides_without_asking() {
     assert_eq!(errors_of(&out, "b.jai"), Some(1), "{out:?}");
     assert_eq!(errors_of(&out, "t.jai"), Some(1));
 }
+
+/// A client sends the whole settings section on any change: the user's later choice stands
+/// until the `indexing` setting itself changes, and removing it goes back to that choice.
+#[test]
+fn an_unchanged_setting_leaves_a_later_choice_and_a_removed_one_returns_to_it() {
+    let dir = project("indexing-resent", FILES);
+    let store = TempDir::new("jailsp-indexing-store");
+    let (mut json, _) = start(dir.path(), &store, json!({"indexing": "open"}));
+    let configure = |json: &mut JsonSession, indexing: &str| {
+        let mut out = send(
+            json,
+            &json!({"jsonrpc": "2.0", "method": "workspace/didChangeConfiguration",
+                "params": {"settings": {"jai": {"indexing": indexing}}}}),
+        );
+
+        out.extend(settle(json));
+        out
+    };
+
+    // A status is sent only when something in it changed, so they accumulate.
+    let mut out = settle(&mut json);
+
+    out.extend(send(
+        &mut json,
+        &json!({"jsonrpc": "2.0", "method": "jai/setIndexing", "params": {"indexing": "all"}}),
+    ));
+    out.extend(settle(&mut json));
+    out.extend(configure(&mut json, "open"));
+    assert_eq!(last_status(&out)["indexing"], "all");
+    out.extend(configure(&mut json, "programs"));
+    assert_eq!(last_status(&out)["indexing"], "programs");
+    out.extend(configure(&mut json, ""));
+    assert_eq!(last_status(&out)["indexing"], "all");
+}

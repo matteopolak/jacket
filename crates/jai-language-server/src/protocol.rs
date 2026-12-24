@@ -131,9 +131,9 @@ pub struct JsonSession {
     program_status: Option<serde_json::Value>,
     /// When `program_status` was last sent.
     program_status_at: Option<std::time::Instant>,
-    /// The `indexing` setting decides which programs are checked, rather than the user's choice
-    /// for the project (see `indexing.rs`).
-    indexing_from_setting: bool,
+    /// The `indexing` setting last sent. While set, it decided which programs are checked
+    /// rather than the user's choice for the project (see `indexing.rs`).
+    indexing_setting: Option<crate::session::Indexing>,
 }
 
 /// A newer release than the running server, as `update_check` reports it. Both are versions such
