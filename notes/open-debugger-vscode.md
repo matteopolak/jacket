@@ -1,6 +1,6 @@
 # The debugger in VS Code
 
-This branch is not on `next`. It is based on `cloud/feat/debugger`; `cloud/feat/debugger-2` holds a rewritten copy of the core's commits, so merging it needs the extension's commits moved onto it.
+The debugger is paused until the next release. This branch is not on `next`. It is based on `cloud/feat/debugger`; `cloud/feat/debugger-2` holds a rewritten copy of the core's commits, so merging it needs the extension's commits moved onto it.
 
 ## Works (run on Linux with lldb-dap 23)
 
