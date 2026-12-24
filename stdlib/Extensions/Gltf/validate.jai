@@ -557,7 +557,7 @@ validate_cameras :: (asset: *Gltf_Asset, options: Gltf_Options) -> Gltf_Error {
 
         if camera.type == .PERSPECTIVE && camera.perspective && !camera.orthographic {
             c := camera.perspective;
-            valid = c.yfov > 0 && c.yfov < PI && c.znear > 0 && (c.zfar.state == .MISSING || c.zfar.value > c.znear) && (c.aspect_ratio.state == .MISSING || c.aspect_ratio.value > 0);
+            valid = c.yfov > 0 && c.znear > 0 && (c.zfar.state == .MISSING || c.zfar.value > c.znear) && (c.aspect_ratio.state == .MISSING || c.aspect_ratio.value > 0);
         } else if camera.type == .ORTHOGRAPHIC && camera.orthographic && !camera.perspective {
             c := camera.orthographic;
             valid = c.xmag != 0 && c.ymag != 0 && c.znear >= 0 && c.zfar > c.znear;

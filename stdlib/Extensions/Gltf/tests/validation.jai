@@ -199,3 +199,9 @@ later_minor_versions :: () {
     check_document("{\"asset\":{\"version\":\"2.\"}}", false);
     check_document("{\"asset\":{\"version\":\"2.x\"}}", false);
 } @test
+
+// The specification only advises a field of view below Pi.
+wide_fields_of_view :: () {
+    check_document("{\"asset\":{\"version\":\"2.0\"},\"cameras\":[{\"type\":\"perspective\",\"perspective\":{\"znear\":1,\"yfov\":4}}]}", true);
+    check_document("{\"asset\":{\"version\":\"2.0\"},\"cameras\":[{\"type\":\"perspective\",\"perspective\":{\"znear\":1,\"yfov\":0}}]}", false);
+} @test
