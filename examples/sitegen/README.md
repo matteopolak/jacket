@@ -8,7 +8,7 @@ jaic examples/sitegen/main.jai -exe sitegen
 ./sitegen site public --template theme.html --inline-limit 4096 --verbose
 ```
 
-`sitegen <src> <out>` reads everything in `<src>` before it writes anything to `<out>`. Problems that do not stop a build (a link to a page that does not exist) are printed as warnings; a broken template stops it.
+`sitegen <src> <out>` reads everything in `<src>` before it writes anything to `<out>`. `<out>` may be a folder inside `<src>`, which is then not read, but not `<src>` itself. Problems that do not stop a build (a link to a page that does not exist) are printed as warnings; a broken template stops it.
 
 ## What a site looks like
 

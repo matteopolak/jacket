@@ -273,3 +273,36 @@ an_empty_source_folder_builds_an_empty_site :: (t: *Test) {
     expect_equal(result.pages, 0);
     expect_equal(result.files.count, 0);
 } @test
+
+// The folders are compared as places, not as text, however they were spelled.
+an_output_folder_inside_the_source_is_not_read_back :: (t: *Test) {
+    site := a_small_site(t);
+    spellings := Fixture.[
+        .{ tprint("%/", site.src), tprint("%/public", site.src) },
+        .{ site.src, tprint("%/../src/./public", site.src) },
+    ];
+
+    for spellings {
+        first := build_site(it.src, it.out);
+
+        defer free_result(*first);
+
+        again := build_site(it.src, it.out);
+
+        defer free_result(*again);
+
+        expect_equal(first.error, "");
+        expect_equal(again.pages, first.pages, it.out);
+        expect_equal(again.assets, first.assets, it.out);
+    }
+} @test
+
+building_into_the_source_folder_is_refused :: (t: *Test) {
+    site := a_small_site(t);
+    result := build_site(site.src, tprint("%/", site.src));
+
+    defer free_result(*result);
+
+    expect(contains(result.error, "source folder"), result.error);
+    expect_equal(result.files.count, 0);
+} @test
