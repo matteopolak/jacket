@@ -982,7 +982,9 @@ serve_connection :: (connection: *Connection) { // jailint: allow(cognitive_comp
 
         reset_temporary_storage();
 
-        // One big request must not make the connection heavy for the rest of its life.
+        // One big request must not make the connection heavy for the rest of its life. The
+        // response no longer points into the collected body.
+        body_buffer.count = 0;
         trim(*body_buffer, RETAIN_OUTPUT);
         trim(parser, RETAIN_HEAD);
 
