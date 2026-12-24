@@ -20,6 +20,7 @@ use std::sync::Mutex;
 
 use jaic::ir::{Func, FuncId, Inst, Intrinsic, Program};
 use jaic::target::Target;
+use jaic_native::stages::{self, Stage};
 use jaic_object::{Binding, ObjectSink, RelocTarget, SectionKind, SymId, SymKind, WasmTy};
 
 use crate::Error;
@@ -355,7 +356,9 @@ fn lower_all<'a>(
         }
     }
 
-    let symbols = Symbols::declare(sink, program, names, target);
+    let symbols = stages::time(Stage::Unit, || {
+        Symbols::declare(sink, program, names, target)
+    });
     let extra = declare_extra(sink, program, &symbols, wasm64);
     let used = program.referenced_foreigns();
     let funcs = program.take_funcs();
@@ -444,6 +447,7 @@ fn lower_all<'a>(
                     let mut bin = emit::Bin::new(wasm64);
                     let mut scratch = lower::Scratch::default();
                     let mut out = Vec::with_capacity(units[u].len());
+                    let started = std::time::Instant::now();
 
                     for &i in &units[u] {
                         let body = bodies[i]
@@ -512,6 +516,7 @@ fn lower_all<'a>(
                         }
                     }
 
+                    stages::record(Stage::Emit, started, started.elapsed());
                     Ok::<_, Error>(out)
                 },
                 |done: Result<Vec<Done>, Error>| {
@@ -632,7 +637,7 @@ pub fn emit_object(
     let mut sink = jaic_object::create(spec, scratch)?;
 
     lower_all(program, target, caps, &mut *sink, &names, true, debug)?;
-    sink.finish(path)?;
+    stages::time(Stage::Unit, || sink.finish(path))?;
     Ok(())
 }
 
