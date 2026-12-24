@@ -45,12 +45,16 @@ impl Compiler {
         );
         let frame = Frame::enter();
         let written_in = self.proc(id).bindings.unwrap_or(self.proc(id).scope);
+        // A body may use a type whose default values are what asked for it: it starts afresh.
+        let defaults = std::mem::take(&mut self.defaults_building);
         let result = self
             .at_instance_depth_of(written_in, |c| c.lower_body_uncached(id))
             .map_err(|mut error| {
                 self.note_instantiation(id, &mut error);
                 error
             });
+
+        self.defaults_building = defaults;
 
         self.note_options_read(self.proc(id).span, frame.leave());
 

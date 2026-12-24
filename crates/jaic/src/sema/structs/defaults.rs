@@ -7,7 +7,9 @@ use crate::ir::Ty;
 use crate::sema::convert::Site;
 use crate::sema::lower::{FnCtx, Operand};
 use crate::sema::value::Aggregate;
-use crate::sema::{Arc, Compiler, FileId, Result, ScopeId, Span, TypeId, Value, ast, err, ir};
+use crate::sema::{
+    Arc, Compiler, FileId, Result, ScopeId, Span, TypeId, Value, ast, err, err_help, ir,
+};
 use crate::types::{ArrayKind, TypeKind};
 
 impl Compiler {
@@ -26,10 +28,23 @@ impl Compiler {
         let TypeKind::Struct(s) = *self.ty.types.kind(ty) else {
             return self.default_image(ty, span);
         };
+
+        if !self.defaults_building.insert(ty) {
+            let name = self.ty.types.name(ty);
+
+            return err_help(
+                Code::CyclicCompileTime,
+                span,
+                format!("a default value of `{name}` needs the default value of `{name}`"),
+                format!("write the value out instead of taking it from a `{name}`"),
+            );
+        }
+
         let frame = self.ide_enter(Owner::Layout(s));
         let image = self.default_image(ty, span);
 
         self.ide_leave(frame);
+        self.defaults_building.remove(&ty);
         image
     }
 
