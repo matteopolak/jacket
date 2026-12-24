@@ -98,6 +98,17 @@ load_site :: (site: *Site) -> error: string {
 
     if template_error.count > 0 return template_error;
 
+    // The output folder may be inside the source folder, whose files are then not sources.
+    source_folder, source_failure := F.absolute(site.src);
+    out_folder, out_failure := F.absolute(site.out);
+
+    if F.failed(source_failure) || F.failed(out_failure) return "cannot find the working folder";
+    if out_folder == source_folder return sprint("the output folder % is the source folder", site.out);
+
+    out_relative := "";
+
+    if F.is_within(out_folder, source_folder) out_relative, _ = F.relative_to(out_folder, source_folder);
+
     // Files only, as paths below the source folder, in path order.
     entries, listing_failure, _ := F.list(site.src, .{ recursive = true });
 
@@ -105,15 +116,10 @@ load_site :: (site: *Site) -> error: string {
 
     if F.failed(listing_failure) return sprint("cannot read %", site.src);
 
-    // The output folder may be inside the source folder.
-    out_prefix := tprint("%/", site.src);
-    inside := begins_with(site.out, out_prefix);
-    out_relative := ifx inside then slice(site.out, out_prefix.count, site.out.count - out_prefix.count) else "";
-
     for entry: entries {
         relative := entry.path;
 
-        if inside && (relative == out_relative || begins_with(relative, tprint("%/", out_relative))) continue;
+        if out_relative.count > 0 && F.is_within(relative, out_relative) continue;
         if is_private(relative) continue;
 
         path := tprint("%/%", site.src, relative);
