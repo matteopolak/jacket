@@ -155,7 +155,9 @@ def affected(changed: list[str], recipes: list[str]) -> list[str]:
 def programs(recipe: str) -> list[Path]:
     """The test programs of `recipe`: its own, which also prints the version, then the others."""
     folder = RECIPES / "tests"
-    others = [*folder.glob(f"{recipe}-*.jai"), *RECIPES.glob(f"{recipe}-*/tests/*.jai")]
+    # `sdl3-image.jai` is the program of the recipe of that name, not one of `sdl3`'s.
+    others = [path for path in folder.glob(f"{recipe}-*.jai") if not (RECIPES / f"{path.stem}.toml").is_file()]
+    others += RECIPES.glob(f"{recipe}-*/tests/*.jai")
     return [folder / f"{recipe}.jai", *sorted(others, key=lambda path: path.name)]
 
 

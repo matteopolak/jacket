@@ -113,6 +113,8 @@ class Selection(unittest.TestCase):
                          ["sdl3.jai", "sdl3-audio-unavailable.jai", "sdl3-audio.jai", "sdl3-callbacks.jai",
                           "sdl3-entry.jai", "sdl3-headless.jai"])
         self.assertEqual([p.name for p in tests.programs("lz4")], ["lz4.jai"])
+        # A recipe whose name starts with another's has its own program.
+        self.assertFalse({p.stem for p in tests.programs("sdl3")[1:]} & {path.stem for path in tests.RECIPES.glob("*.toml")})
 
     def test_the_generator_and_the_build_code_select_every_recipe(self):
         for path in ("tools/bindings/generator/engine.jai", "stdlib/Bindings_Generator/module.jai",
