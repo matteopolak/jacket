@@ -146,6 +146,11 @@ Window_Type :: WT.Window_Type;
 WT :: #import "Window_Type";
 Basic :: #import "Basic";
 
+// Whether losing the keyboard focus releases `code`: a gamepad's buttons are read whatever has the focus.
+follows_focus :: (code: Key_Code) -> bool {
+    return code < .GAMEPAD_0_BEGIN || code > .GAMEPAD_3_END;
+}
+
 resize_records: [..] Window_Resize_Record;
 move_records: [..] Window_Move_Record;
 

@@ -257,7 +257,7 @@ x11_handle_focus :: (window: Window, gained: bool) {
     add_to_frame(*events_this_frame, event);
 
     if !gained for state, index: input_button_states {
-        if (state & .DOWN) != .NONE x11_button(window, cast(Key_Code) index, false, false, .{});
+        if (state & .DOWN) != .NONE && follows_focus(cast(Key_Code) index) x11_button(window, cast(Key_Code) index, false, false, .{});
     }
 }
 
