@@ -52,6 +52,13 @@ main :: () {
         check(#code {
             a: int; @"two words" @range(1, 64) @"close)" @"a\"b" @plain
         }, "{ a: int @\"two words\" @range(1, 64) @\"close)\" @\"a\\\"b\" @plain; }");
+
+        // `xx` keeps its modifiers: without them the printed code checks what was not checked.
+        check(#code {
+            a = xx,no_check b;
+            c = xx,trunc d;
+            e = xx,force f;
+        }, "{ a = (xx,no_check b); c = (xx,truncate d); e = (xx,force f); }");
     };
 
     print("printed source ok\n");

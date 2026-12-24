@@ -584,13 +584,15 @@ expression_inner :: (builder: *Basic.String_Builder, node: *C.Code_Node, skip: b
 
             if !skip Basic.append(builder, "(");
 
-            if n.cast_flags & .IS_AUTO Basic.append(builder, "xx ");
-            else {
-                Basic.append(builder, "cast");
-                if n.cast_flags & .NO_BOUNDS_CHECK Basic.append(builder, ",no_check");
-                if n.cast_flags & .TRUNCATE Basic.append(builder, ",truncate");
-                if n.cast_flags & .FORCE Basic.append(builder, ",force");
+            implicit := n.cast_flags & .IS_AUTO;
 
+            Basic.append(builder, ifx implicit then "xx" else "cast");
+            if n.cast_flags & .NO_BOUNDS_CHECK Basic.append(builder, ",no_check");
+            if n.cast_flags & .TRUNCATE Basic.append(builder, ",truncate");
+            if n.cast_flags & .FORCE Basic.append(builder, ",force");
+
+            if implicit Basic.append(builder, " ");
+            else {
                 Basic.append(builder, "(");
                 if !print_node(builder, n.target_type, true, bodies, next) return false;
 
