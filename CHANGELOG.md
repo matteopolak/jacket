@@ -127,6 +127,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 
 #### Language and compiler
 
+- `#bake_arguments` that fixes every polymorph variable runs the `#modify` block on the values.
 - `return 1, b = 2;` works when the first result has no name.
 - A named `return` that leaves out an unnamed result is a compile error, not a run-time trap.
 - Hover keeps a parameter's size after an edit to the polymorphic struct it uses.
