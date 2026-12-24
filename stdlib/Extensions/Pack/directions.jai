@@ -199,12 +199,17 @@ decode_direction :: (px: float64, py: float64) -> Direction {
 // one whose decoded direction is closest to `v`, which beats plain rounding.
 pack_octahedral :: (v: Vec3, bits: u32) -> u32 {
     unit := v;
-    length := Math.sqrt(v.x * v.x + v.y * v.y + v.z * v.z);
+    // In float64, where the square of no float32 overflows or vanishes.
+    x: float64 = v.x;
+    y: float64 = v.y;
+    z: float64 = v.z;
+    length := Math.sqrt(x * x + y * y + z * z);
 
-    if length <= 0 || length != length || length > 3.0e38 {
+    // `length - length` is not zero for an infinity or a NaN.
+    if length <= 0 || length - length != 0 {
         unit = .{ 0, 0, 1 };
     } else {
-        unit = .{ v.x / length, v.y / length, v.z / length };
+        unit = .{ cast(float32) (x / length), cast(float32) (y / length), cast(float32) (z / length) };
     }
 
     p := octahedral_encode(unit);

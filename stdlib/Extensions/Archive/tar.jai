@@ -103,7 +103,10 @@ tar_index :: (a: *Archive) -> Archive_Error {
             if error.kind != .NONE return error;
         } else {
             e := tar_entry(h, pending, global, size, mtime);
-            e.kind = ifx kind == 0 || kind == #char "0" then .FILE else ifx kind == #char "5" then .DIRECTORY else ifx kind == #char "2" then .SYMLINK else ifx kind == #char "1" then .HARDLINK else .OTHER;
+            e.kind = ifx kind == 0 || kind == #char "0" || kind == #char "7" then .FILE else ifx kind == #char "5" then .DIRECTORY else ifx kind == #char "2" then .SYMLINK else ifx kind == #char "1" then .HARDLINK else .OTHER;
+            // Before ustar a folder was a file whose name ends in `/`.
+            if e.kind == .FILE && e.name.count && e.name[e.name.count - 1] == #char "/" e.kind = .DIRECTORY;
+
             e.offset = at + 512;
             e.record_start = at;
             if kind == #char "S" error = problem(.UNSUPPORTED, "GNU sparse TAR", at, e.name);

@@ -144,6 +144,25 @@
         expect(links_dest_is_empty(dest), label);
     }
 
+    links_do_not_leave_through_other_links :: (t: *Test) {
+        // Lexically `x/up/..` stays inside, but `x/up` is the folder itself, so the `..` goes above it.
+        links_refused(t, .[.{ name = "x/", kind = .DIRECTORY }, .{ name = "x/up", kind = .SYMLINK, link = ".." }, .{ name = "evil", kind = .SYMLINK, link = "x/up/.." }], "through-a-link");
+        links_refused(t, .[.{ name = "evil", kind = .SYMLINK, link = "s/.." }, .{ name = "s", kind = .SYMLINK, link = "." }], "through-a-later-link");
+        // A file system that ignores case follows `S` to the link `s`.
+        links_refused(t, .[.{ name = "s", kind = .SYMLINK, link = "." }, .{ name = "evil", kind = .SYMLINK, link = "S/.." }], "through-another-spelling");
+
+        if !links_can_be_made(t) skip(t, "this user may not create symlinks");
+
+        archive, bytes := links_tar(Archive_Item.[
+            .{ name = "d/e/a.txt", data = cast([] u8) "hi" },
+            .{ name = "ln", kind = .SYMLINK, link = "d/e/../e/a.txt" },
+        ]);
+
+        defer free(bytes.data);
+        defer free(*archive);
+        expect(extract(*archive, temp_dir(t)).kind == .NONE);
+    } @test
+
     links_are_never_parents_and_hard_links_need_files :: (t: *Test) {
         links_refused(t, .[.{ name = "ln", kind = .SYMLINK, link = "." }, .{ name = "ln/file", data = cast([] u8) "x" }], "below-a-link");
         links_refused(t, .[.{ name = "d/", kind = .DIRECTORY }, .{ name = "ln", kind = .HARDLINK, link = "d" }], "hard-link-to-a-folder");
@@ -168,6 +187,101 @@
 
         expect(error.kind == .IO);
         expect(links_dest_is_empty(outside));
+    } @test
+
+    // `levels` folders called "a", each ending in `/`.
+    links_folders :: (levels: int) -> string {
+        builder: String_Builder;
+
+        for 1..levels append(*builder, "a/");
+
+        return builder_to_string(*builder,, temp);
+    }
+
+    // The checks before anything is written cost one step a folder: hashing every leading part of each path instead took
+    // minutes for deep ones. A link's target walks the folders the same way.
+    deep_names_are_checked_in_linear_time :: (t: *Test) {
+        // Sixteen times as deep takes about sixteen times as long, and far over a hundred when each step costs the depth
+        // again. The fastest of five runs each, taken in turn, so other work on the machine counts for less.
+        shallow, deep: float64 = 1.0e9;
+
+        for 1..5 {
+            shallow = min(shallow, seconds_to_refuse(t, 125));
+            deep = min(deep, seconds_to_refuse(t, 2000));
+        }
+
+        expect(deep < shallow * 48, tprint("% s, and % s for sixteen times the depth", shallow, deep));
+    } @test
+
+    // The time `extract` takes to refuse files and links in `levels` folders for the last link, which leaves.
+    seconds_to_refuse :: (t: *Test, levels: int) -> float64 {
+        folders := links_folders(levels);
+        items: [..] Archive_Item;
+
+        defer array_free(items);
+        for 1..50 array_add(*items, .{ name = tprint("%f%", folders, it) });
+        for 1..50 array_add(*items, .{ name = tprint("%l%", folders, it), kind = .SYMLINK, link = "../a/../a/../a/../a/../a/f1" });
+
+        // The last link leaves, so all the others are checked and nothing is written.
+        array_add(*items, .{ name = "out", kind = .SYMLINK, link = ".." });
+
+        dest := temp_dir(t);
+        archive, bytes := links_tar(items);
+
+        defer free(bytes.data);
+        defer free(*archive);
+        start := current_time_monotonic();
+        error := extract(*archive, dest);
+        seconds, _ := to_float64_seconds(current_time_monotonic() - start);
+
+        expect(error.kind == .PATH && error.entry == "out", tprint("% %", error.kind, error.message));
+        expect(links_dest_is_empty(dest));
+
+        return seconds;
+    }
+
+    paths_past_the_length_and_depth_limits_are_refused :: (t: *Test) {
+        long := NewArray(65536, u8);
+
+        defer array_free(long);
+        memset(long.data, #char "x", long.count);
+
+        // One past each limit, then at it: there the preflight goes on and refuses the link that follows.
+        for over: bool.[true, false] {
+            less := ifx over then 0 else 1;
+            name := cast(string) ([] u8).{ long.count - less, long.data };
+            cases := Archive_Item.[
+                .{ name = name },
+                .{ name = tprint("%f", links_folders(2048 - less)) },
+                .{ name = "l", kind = .SYMLINK, link = name },
+            ];
+            messages := string.["extraction path longer than 65535 bytes", "extraction path deeper than 2048 names", "link target longer than 65535 bytes"];
+
+            for item: cases {
+                // A TAR cannot be written with so long a link target; a ZIP holds it as the entry's data.
+                archive: Archive;
+                bytes: [] u8;
+                leaving := Archive_Item.{ name = "out", data = cast([] u8) ".." };
+
+                if item.kind == .SYMLINK {
+                    archive, bytes = zip_links(.[.{ name = "ln", data = cast([] u8) item.link }, .{ name = "ln-out", data = leaving.data }]);
+                } else {
+                    archive, bytes = links_tar(.[item, .{ name = "out", kind = .SYMLINK, link = ".." }]);
+                }
+
+                defer free(bytes.data);
+                defer free(*archive);
+                dest := tprint("%/%-%", temp_dir(t), over, it_index);
+
+                require(!Links_Fs.failed(Links_Fs.make_dir(dest)));
+                error := extract(*archive, dest);
+
+                if over expect(error.kind == .LIMIT && error.message == messages[it_index], tprint("case %: % %", it_index, error.kind, error.message));
+                else expect(error.kind == .PATH, tprint("case %: % %", it_index, error.kind, error.message));
+
+                expect(links_dest_is_empty(dest));
+            }
+        }
     } @test
 
     links_modes_and_stripped_folders :: (t: *Test) {
@@ -198,6 +312,115 @@
         defer free(text);
 
         expect(!Links_Fs.failed(hard_failure) && text == "lib");
+    } @test
+
+    dot_folder_entries_are_the_destination :: (t: *Test) {
+        // What `tar -cf x.tar -C folder .` writes.
+        dest := temp_dir(t);
+        archive, bytes := links_tar(Archive_Item.[
+            .{ name = "./", kind = .DIRECTORY },
+            .{ name = "./d/", kind = .DIRECTORY },
+            .{ name = "./d/a.txt", data = cast([] u8) "hi" },
+        ]);
+
+        defer free(bytes.data);
+        defer free(*archive);
+        require(extract(*archive, dest).kind == .NONE);
+        text, read_failure := Links_Fs.read_text(Links_Fs.join(dest, "d/a.txt"));
+
+        defer free(text);
+
+        expect(!Links_Fs.failed(read_failure) && text == "hi");
+        links_refused(t, .[.{ name = ".", data = cast([] u8) "x" }], "file-named-as-the-destination");
+        links_refused(t, .[.{ name = ".", kind = .SYMLINK, link = "a" }], "link-named-as-the-destination");
+    } @test
+
+    // A ZIP made on Unix holds a link's target as the entry's data, and marks the link by its mode.
+    zip_links :: (items: [] Archive_Item) -> Archive, [] u8 {
+        bytes, error := encode_archive(items, .ZIP);
+
+        assert(error.kind == .NONE);
+
+        for 0..bytes.count - 46 {
+            if memcmp(bytes.data + it, "PK\x01\x02".data, 4) != 0 continue;
+
+            name_length := cast(int) bytes[it + 28];
+            name := cast(string) ([] u8).{ name_length, bytes.data + it + 46 };
+
+            if name_length >= 2 && name[0] == #char "l" && name[1] == #char "n" {
+                bytes[it + 40] = 0xff;
+                bytes[it + 41] = 0xa1;
+            }
+        }
+
+        archive, failure := read_archive(bytes, .ZIP);
+
+        assert(failure.kind == .NONE, failure.message);
+
+        return archive, bytes;
+    }
+
+    zip_symlinks_have_targets_and_extract :: (t: *Test) {
+        archive, bytes := zip_links(Archive_Item.[
+            .{ name = "a.txt", data = cast([] u8) "hi" },
+            .{ name = "ln", data = cast([] u8) "a.txt" },
+            .{ name = "ln2", data = cast([] u8) "./././././././././././././././a.txt", method = .DEFLATE },
+        ]);
+
+        defer free(bytes.data);
+        defer free(*archive);
+        expect(archive.entries[1].kind == .SYMLINK && archive.entries[1].link == "a.txt");
+        expect(archive.entries[2].kind == .SYMLINK && archive.entries[2].link == "./././././././././././././././a.txt");
+
+        escaping, other := zip_links(Archive_Item.[.{ name = "ln", data = cast([] u8) "../out" }]);
+
+        defer free(other.data);
+        defer free(*escaping);
+        expect(extract(*escaping, temp_dir(t)).kind == .PATH);
+
+        if !links_can_be_made(t) skip(t, "this user may not create symlinks");
+
+        dest := tprint("%/dest", temp_dir(t));
+
+        require(!Links_Fs.failed(Links_Fs.make_dir(dest)));
+        require(extract(*archive, dest).kind == .NONE);
+
+        for path: string.["ln", "ln2"] {
+            info, failure := Links_Fs.stat(Links_Fs.join(dest, path), follow_links = false);
+
+            expect(!Links_Fs.failed(failure) && info.kind == .LINK, path);
+            text, read_failure := Links_Fs.read_text(Links_Fs.join(dest, path));
+
+            defer free(text);
+
+            expect(!Links_Fs.failed(read_failure) && text == "hi", path);
+        }
+    } @test
+
+    // As `tar --strip-components` does: a hard link's target names an entry and is stripped, a symlink's is text in the
+    // link and is not.
+    strip_components_keeps_symlink_targets_as_written :: (t: *Test) {
+        if !links_can_be_made(t) skip(t, "this user may not create symlinks");
+
+        dest := temp_dir(t);
+        archive, bytes := links_tar(Archive_Item.[
+            .{ name = "top/top/a", data = cast([] u8) "kept" },
+            .{ name = "top/a", data = cast([] u8) "stripped" },
+            .{ name = "top/soft", kind = .SYMLINK, link = "top/a" },
+            .{ name = "top/hard", kind = .HARDLINK, link = "top/a" },
+        ]);
+
+        defer free(bytes.data);
+        defer free(*archive);
+        require(extract(*archive, dest, strip_components = 1).kind == .NONE);
+
+        for expected: ([] string).[.["soft", "kept"], .["hard", "stripped"]] {
+            text, failure := Links_Fs.read_text(Links_Fs.join(dest, expected[0]));
+
+            defer free(text);
+
+            expect(!Links_Fs.failed(failure) && text == expected[1], tprint("%: %", expected[0], text));
+        }
     } @test
 
     links_in_a_stripped_package :: (t: *Test) {

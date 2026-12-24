@@ -3,7 +3,8 @@
 // - [read_archive] indexes an archive from bytes or a seekable [Archive_Source]; [read_entry] and
 //   [copy_entry] read one entry's payload on demand, checking its size and CRC.
 // - [encode_archive] writes to a new buffer and [write_archive] to any [Archive_Writer].
-// - [extract] unpacks files and directories into a folder without following or creating links.
+// - [extract] unpacks files, folders and links into a folder; it follows no link and makes none that leads outside.
+// - [free_package] releases a package read with `Simple_Package`, whose `Load_Package` has no deinitializer.
 //
 // Every call takes [Archive_Limits], so a hostile archive fails with `.LIMIT` instead of exhausting
 // memory. Entry names are owned by the [Archive]; the input bytes or source must outlive it. Free
@@ -39,7 +40,7 @@ Archive_Format :: enum {
     AUTO; // when reading: ZIP, gzip or TAR, from the first bytes
 }
 
-// What an entry is. ZIP archives hold only files and directories; TAR also holds links.
+// What an entry is. TAR holds links; a ZIP made on Unix may hold symbolic links, which are read but never written.
 //
 // ```jai
 // items := Archive_Item.[
@@ -131,7 +132,7 @@ Archive_Limits :: struct {
     max_entries: s64 = 100000;
     max_entry: s64 = 256 << 20; // uncompressed size of one entry
     max_total: s64 = 1 << 30; // uncompressed size of all entries
-    max_ratio: s64 = 1000; // largest uncompressed-to-stored size ratio of an entry
+    max_ratio: s64 = 1032; // largest uncompressed-to-stored size ratio of an entry; DEFLATE reaches about 1032
     zip64_from: s64 = 0xffffffff; // writing ZIP: sizes and offsets from here on are ZIP64 records; lower it to test them
 }
 
@@ -253,8 +254,8 @@ Archive_Item :: struct {
     data: [] u8;
     kind: Archive_Kind;
     link: string; // the target of a symlink or hardlink (TAR only)
-    mtime: s64; // seconds since the Unix epoch
-    mode: u32; // TAR only: the permission bits, such as `0x1ED` for `0o755`; 0 writes `0x1A4` (`0o644`)
+    mtime: s64; // seconds since the Unix epoch; 0 in a ZIP means no time
+    mode: u32; // TAR only: the permission bits, such as `0x1ED` for `0o755`; 0 writes `0o644`, or `0o755` for a folder
     method: Archive_Method; // ZIP only
 }
 
@@ -568,12 +569,14 @@ error_text :: (error: Archive_Error) -> string {
 #load "tar.jai";
 #load "write.jai";
 #load "extract.jai";
+#load "package.jai";
 
 #scope_module
 #import "Basic";
 #import "String";
 #import "Sort";
 Deflate :: #import "Extensions/Deflate";
+Digest :: #import "Extensions/Digest";
 Utf8 :: #import "Extensions/Text";
 Map :: #import "Extensions/Hash_Map";
 
@@ -617,7 +620,7 @@ open_index :: (initial: Archive) -> Archive, Archive_Error {
         data, inflated := Deflate.inflate(input.bytes, .GZIP, .{ max_output = cap });
 
         free(*input);
-        if inflated.kind != .NONE return .{}, problem(.INVALID, inflated.message);
+        if inflated.kind != .NONE return .{}, problem(ifx inflated.kind == .TOO_LARGE then Archive_Error_Kind.LIMIT else .INVALID, inflated.message);
 
         a.owned = data;
         a.bytes = data;
@@ -635,12 +638,25 @@ open_index :: (initial: Archive) -> Archive, Archive_Error {
     return a, .{};
 }
 
-// ZIP starts with `PK`, gzip with 0x1f 0x8b; anything else is read as TAR.
+// gzip starts with 0x1f 0x8b and a ZIP with one of its signatures; anything else is read as TAR. A TAR starts with its
+// first entry's name, so `PK` alone says nothing.
 sniff_format :: (head: [] u8) -> Archive_Format {
-    if head.count >= 2 && head[0] == #char "P" && head[1] == #char "K" return .ZIP;
+    if is_zip_start(head) return .ZIP;
     if head.count >= 2 && head[0] == 0x1f && head[1] == 0x8b return .TAR_GZIP;
 
     return .TAR;
+}
+
+// A local record, or in an empty ZIP the end record or the ZIP64 one before it. A split archive that fits in one piece
+// has a marker, `PK\x07\x08` or `PK00`, before its first local record.
+is_zip_start :: (head: [] u8) -> bool {
+    begins :: (head: [] u8, at: s64, signature: string) -> bool {
+        return head.count >= at + signature.count && cast(string) slice(head, at, signature.count) == signature;
+    }
+
+    if begins(head, 0, "PK\x03\x04") || begins(head, 0, "PK\x05\x06") || begins(head, 0, "PK\x06\x06") return true;
+
+    return (begins(head, 0, "PK\x07\x08") || begins(head, 0, "PK00")) && begins(head, 4, "PK\x03\x04");
 }
 
 fits :: (size: s64, offset: s64, count: s64) -> bool {

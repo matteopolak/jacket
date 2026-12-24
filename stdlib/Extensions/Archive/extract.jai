@@ -3,12 +3,18 @@
 // Every entry is checked before anything is written. A name that is absolute, climbs out with `..` or holds `\`, `:` or NUL,
 // two entries with the same path, a file or link used as a folder, and a device or other special record fail with `.PATH` or
 // `.DUPLICATE`, and sizes past `limits` with `.LIMIT`. A symbolic link must be relative and, read from the folder it is in,
-// stay inside `dest_dir` (`..` may not go above it); no entry may be placed below a link, so no later entry is written through
+// stay inside `dest_dir` (`..` may not go above it, and may follow a name only when the archive makes that folder, so no
+// link can lead another one out); no entry may be placed below a link, so no later entry is written through
 // one. A hard link must name a file entry that comes earlier. Anything else fails with `.PATH` and nothing is written.
 //
-// `strip_components` drops that many leading folders from every name and link target, as `tar --strip-components` does; an
-// entry with no name left is skipped. Files get the permission bits of their entry (no more than `0o777`: never a set-user-id
-// bit), or `0o644` when it has none.
+// A path under `dest_dir` longer than 65535 bytes or of more than 2048 names, or a symbolic link's target longer than
+// 65535 bytes, fails with `.LIMIT`; the message says which. `limits` does not change these.
+//
+// A folder entry that names `dest_dir` itself (`./`, as `tar -C folder .` writes) is skipped.
+//
+// `strip_components` drops that many leading folders from every name and hard link target, as `tar --strip-components`
+// does; a symbolic link's target is created as written. An entry with no name left is skipped. Files get the permission bits
+// of their entry (no more than `0o777`: never a set-user-id bit), or `0o644` when it has none.
 //
 // Folders are opened without following symlinks and files are created new, so an existing file is never overwritten (`.IO`),
 // and a link already in `dest_dir` is never followed. On Windows the checks are made with the standard calls, one step before
@@ -43,9 +49,17 @@ extract :: (a: *Archive, dest_dir: string, limits := Archive_Limits.{}, strip_co
         array_free(links);
     }
 
-    seen: Map.Map(string, Archive_Kind);
+    tree: Path_Tree;
+    places: [..] s64; // each entry's node in `tree`; -1 when the entry is skipped
 
-    defer Map.free(*seen);
+    array_add(*tree.nodes, .{});
+
+    defer {
+        Map.free(*tree.children);
+        array_free(tree.nodes);
+        array_free(places);
+    }
+
     total: s64;
 
     for a.entries {
@@ -56,7 +70,8 @@ extract :: (a: *Archive, dest_dir: string, limits := Archive_Limits.{}, strip_co
         if it.kind == .OTHER return problem(.PATH, "special entries are rejected", it.offset, it.name);
 
         name, valid := safe_name(it.name);
-        if !valid return problem(.PATH, "unsafe extraction path", it.offset, it.name);
+        // Only a folder may stand for `dest_dir` itself (`./`); it needs nothing done.
+        if !valid || (!name.count && it.kind != .DIRECTORY) return problem(.PATH, "unsafe extraction path", it.offset, it.name);
 
         full := name;
 
@@ -67,6 +82,7 @@ extract :: (a: *Archive, dest_dir: string, limits := Archive_Limits.{}, strip_co
         if !name.count {
             array_add(*names, "");
             array_add(*links, "");
+            array_add(*places, -1);
             continue;
         }
 
@@ -78,8 +94,15 @@ extract :: (a: *Archive, dest_dir: string, limits := Archive_Limits.{}, strip_co
             if link.count free(link);
         }
 
+        if name.count > MAX_PATH_BYTES return problem(.LIMIT, "extraction path longer than 65535 bytes", it.offset, it.name);
+
+        depth := 1;
+
+        for c: name if c == #char "/" depth += 1;
+        if depth > MAX_PATH_DEPTH return problem(.LIMIT, "extraction path deeper than 2048 names", it.offset, it.name);
+
         if it.kind == .SYMLINK {
-            if !link_stays_inside(name, it.link) return problem(.PATH, "a link leaves the extraction folder", it.offset, it.name);
+            if it.link.count > MAX_PATH_BYTES return problem(.LIMIT, "link target longer than 65535 bytes", it.offset, it.name);
 
             link = copy_string(it.link);
         } else if it.kind == .HARDLINK {
@@ -90,9 +113,9 @@ extract :: (a: *Archive, dest_dir: string, limits := Archive_Limits.{}, strip_co
 
             free(target);
 
-            kind, found := find_kind(*seen, stripped);
+            earlier := find_entry_at(*tree, stripped);
 
-            if !found || kind != .FILE {
+            if earlier < 0 || a.entries[earlier].kind != .FILE {
                 free(stripped);
                 return problem(.PATH, "a hard link must name a file that comes earlier", it.offset, it.name);
             }
@@ -103,20 +126,34 @@ extract :: (a: *Archive, dest_dir: string, limits := Archive_Limits.{}, strip_co
         array_add(*names, name);
         array_add(*links, link);
         adopted = true;
-        _, duplicate := Map.insert(*seen, name, it.kind);
-        if duplicate return problem(.DUPLICATE, "duplicate extraction path", it.offset, it.name);
+        place := add_path(*tree, name);
+
+        array_add(*places, place);
+        if tree.nodes[place].entry >= 0 return problem(.DUPLICATE, "duplicate extraction path", it.offset, it.name);
+
+        tree.nodes[place].entry = it_index;
     }
 
-    for names {
-        for c, i: it {
-            if c != #char "/" continue;
-            ancestor := slice(it, 0, i);
-            found := Map.find(*seen, ancestor);
-            if found && found.* != .DIRECTORY return problem(.PATH, "file or link used as parent directory", 0, it);
+    for places {
+        if it < 0 continue;
+
+        // Node 0 is `dest_dir`, above every name.
+        above := tree.nodes[it].parent;
+
+        while above {
+            entry := tree.nodes[above].entry;
+            if entry >= 0 && a.entries[entry].kind != .DIRECTORY return problem(.PATH, "file or link used as parent directory", 0, names[it_index]);
+
+            above = tree.nodes[above].parent;
         }
     }
 
-    #if OS == .MACOS || OS == .LINUX {
+    for a.entries {
+        if it.kind != .SYMLINK || places[it_index] < 0 continue;
+        if !link_stays_inside(*tree, a.entries, places[it_index], links[it_index]) return problem(.PATH, "a link leaves the extraction folder", it.offset, it.name);
+    }
+
+    #if OS == .MACOS || OS == .IOS || OS == .LINUX {
         root := Posix_Files.open(temp_c_string(dest_dir), Posix_Files.O_RDONLY | Posix_Files.O_DIRECTORY | Posix_Files.O_NOFOLLOW | Posix_Files.O_CLOEXEC);
         if root < 0 return problem(.IO, "cannot open extraction directory");
 
@@ -176,7 +213,11 @@ extract :: (a: *Archive, dest_dir: string, limits := Archive_Limits.{}, strip_co
 }
 
 #scope_module
-#if OS == .MACOS || OS == .LINUX {
+// What a path under `dest_dir` may hold. No file system takes a longer path in one piece and no real tree is as deep.
+MAX_PATH_BYTES :: 65535;
+MAX_PATH_DEPTH :: 2048;
+
+#if OS == .MACOS || OS == .IOS || OS == .LINUX {
     Posix_Files :: #import "internal/bindings/posix/files";
     Posix_Types :: #import "internal/bindings/posix/types";
 
@@ -195,6 +236,7 @@ extract :: (a: *Archive, dest_dir: string, limits := Archive_Limits.{}, strip_co
     }
 }
 
+// `name` without `.` parts and doubled slashes; empty when that leaves nothing. False for a name that could leave the folder.
 safe_name :: (name: string) -> string, bool {
     if !name.count || name[0] == #char "/" return "", false;
 
@@ -202,6 +244,8 @@ safe_name :: (name: string) -> string, bool {
 
     defer free_buffers(*out);
     at: s64;
+    written := false; // asking the builder for its length walks it
+
     while at < name.count {
         end := at;
         while end < name.count && name[end] != #char "/" {
@@ -214,27 +258,100 @@ safe_name :: (name: string) -> string, bool {
         if part == ".." return "", false;
 
         if part.count && part != "." {
-            if builder_string_length(*out) append(*out, "/");
+            if written append(*out, "/");
             append(*out, part);
+            written = true;
         }
 
         at = end + 1;
     }
 
-    if !builder_string_length(*out) return "", false;
+    if !written return "", true;
 
     return builder_to_string(*out), true;
 }
 
-// Whether the symlink target `target`, read from the folder that holds `name`, stays inside the extraction folder: relative,
-// no `\`, `:` or NUL, and never a `..` above the folder.
-link_stays_inside :: (name: string, target: string) -> bool {
+// The places the archive makes, as a tree: node 0 is `dest_dir` and every name under a node is one child. A check steps
+// from node to node, so it never reads a path's leading folders again for each folder below them.
+Path_Node :: struct {
+    parent: s64;
+    depth: s64; // names between `dest_dir` and here
+    entry: s64 = -1; // the entry that has this path; -1 for a folder that only holds others
+    has_children: bool;
+}
+
+Path_Step :: struct {
+    parent: s64;
+    name: string;
+}
+
+step_hash :: (step: Path_Step) -> u64 {
+    return Digest.combine(Digest.fx_hash(step.parent), Digest.xxh64(step.name));
+}
+
+step_equal :: (a: Path_Step, b: Path_Step) -> bool {
+    return a.parent == b.parent && a.name == b.name;
+}
+
+Path_Tree :: struct {
+    nodes: [..] Path_Node;
+    children: Map.Map(Path_Step, s64, hash = step_hash, equal = step_equal); // the names point into the added paths
+}
+
+// The node of `path`, a result of [safe_name], added with its folders when missing.
+add_path :: (tree: *Path_Tree, path: string) -> s64 {
+    node: s64;
+    start: s64;
+
+    for end: 0..path.count {
+        if end < path.count && path[end] != #char "/" continue;
+
+        child, added := Map.entry(*tree.children, .{ node, slice(path, start, end - start) });
+
+        if added {
+            child.* = tree.nodes.count;
+            tree.nodes[node].has_children = true;
+            array_add(*tree.nodes, .{ parent = node, depth = tree.nodes[node].depth + 1 });
+        }
+
+        node = child.*;
+        start = end + 1;
+    }
+
+    return node;
+}
+
+// The entry at `path`; -1 when there is none.
+find_entry_at :: (tree: *Path_Tree, path: string) -> s64 {
+    node: s64;
+    start: s64;
+
+    for end: 0..path.count {
+        if end < path.count && path[end] != #char "/" continue;
+
+        child := Map.find(*tree.children, .{ node, slice(path, start, end - start) });
+        if !child return -1;
+
+        node = child.*;
+        start = end + 1;
+    }
+
+    return tree.nodes[node].entry;
+}
+
+// Whether the symlink target `target`, read from the folder that holds the node `link`, stays inside the extraction
+// folder: relative, no `\`, `:` or NUL, and never a `..` above the folder.
+//
+// A `..` after a name in the target goes above wherever that name leads, which is only known when it is a folder this
+// archive makes: anything else may be a link, under this spelling or another, so it is refused. Links followed on the way
+// down were each checked the same way.
+link_stays_inside :: (tree: *Path_Tree, entries: [] Archive_Entry, link: s64, target: string) -> bool {
     if !target.count || target[0] == #char "/" return false;
 
-    depth := 0;
-
-    for name if it == #char "/" depth += 1;
-
+    node := tree.nodes[link].parent;
+    walked := tree.nodes[node].depth; // names between the extraction folder and where the target has led
+    own := walked; // the leading ones that are the link's own folders
+    unknown := false; // the target has left the tree, below `node`
     at: s64;
 
     while at <= target.count {
@@ -249,10 +366,28 @@ link_stays_inside :: (name: string, target: string) -> bool {
         part := slice(target, at, end - at);
 
         if part == ".." {
-            if depth == 0 return false;
-            depth -= 1;
+            if !walked return false;
+
+            if walked > own {
+                if unknown return false;
+
+                entry := tree.nodes[node].entry;
+                folder := tree.nodes[node].has_children || (entry >= 0 && entries[entry].kind == .DIRECTORY);
+                if !folder return false;
+            } else {
+                own -= 1;
+            }
+
+            walked -= 1;
+            node = tree.nodes[node].parent;
         } else if part.count && part != "." {
-            depth += 1;
+            walked += 1;
+
+            if !unknown {
+                child := Map.find(*tree.children, .{ node, part });
+                if child node = child.*;
+                else unknown = true;
+            }
         }
 
         at = end + 1;
@@ -277,13 +412,6 @@ strip_leading :: (name: string, count: int) -> string {
     if at >= name.count return "";
 
     return copy_string(slice(name, at, name.count - at));
-}
-
-find_kind :: (seen: *Map.Map(string, Archive_Kind), name: string) -> Archive_Kind, bool {
-    found := Map.find(seen, name);
-    if !found return .OTHER, false;
-
-    return found.*, true;
 }
 
 #if OS == .WINDOWS {

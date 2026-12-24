@@ -102,6 +102,33 @@ bombs_and_overlap :: (t: *Test) {
     free(*overlapped);
 } @test
 
+// A symbolic link's target is its payload, the one thing indexing expands, so records are checked against each other
+// first: any number of entries may name the same record.
+overlap_is_found_before_expanding :: (t: *Test) {
+    bytes, error := encode_archive(Archive_Item.[.{ name = "ln", data = cast([] u8) "a" }, .{ name = "ln", data = cast([] u8) "a" }], .ZIP);
+
+    require(error.kind == .NONE);
+    defer free(bytes.data);
+    end := bytes.count - 22;
+    directory := cast(s64) bytes[end + 16] + cast(s64) bytes[end + 17] * 256;
+    second := directory + 46 + 2;
+
+    // Mark both entries as Unix links and point both at the first local record.
+    for record: s64.[directory, second] {
+        bytes[record + 40] = 0xff;
+        bytes[record + 41] = 0xa1;
+    }
+
+    for 0..3 bytes[second + 42 + it] = 0;
+
+    // A target that fails its CRC once read: reading it would be reported instead of the overlap.
+    bytes[30 + 2] ^= 1;
+    a, failure := read_archive(bytes, .ZIP);
+
+    expect(failure.kind == .INVALID && failure.message == "overlapping ZIP entries", tprint("% %", failure.kind, failure.message));
+    free(*a);
+} @test
+
 names_and_limits :: (t: *Test) {
     bytes, error := encode_archive(Archive_Item.[.{ name = "x" }], .ZIP);
 
@@ -313,5 +340,119 @@ write_failure_names_entry :: (t: *Test) {
     for format: Archive_Format.[.ZIP, .TAR] {
         bytes, error := encode_archive(Archive_Item.[.{ name = "file", data = cast([] u8) "content" }], format, Archive_Limits.{ max_archive = 12 });
         expect(bytes.count == 0 && error.kind == .LIMIT && error.entry == "file");
+    }
+} @test
+
+gzip_past_the_limits_is_a_limit_error :: (t: *Test) {
+    data := NewArray(100000, u8);
+
+    defer array_free(data);
+    bytes, error := encode_archive(Archive_Item.[.{ name = "zeros", data = data }], .TAR_GZIP);
+
+    require(error.kind == .NONE);
+    defer free(bytes.data);
+
+    for limits: Archive_Limits.[.{ max_total = 1000 }, .{ max_archive = 1000 }, .{ max_ratio = 2 }] {
+        a, failure := read_archive(bytes, .TAR_GZIP, limits);
+
+        expect(failure.kind == .LIMIT, tprint("% %", failure.kind, failure.message));
+        free(*a);
+    }
+} @test
+
+// `.AUTO` reads ZIP only from a whole ZIP signature: a TAR starts with its first entry's name.
+format_needs_a_whole_zip_signature :: (t: *Test) {
+    reads_as :: (bytes: [] u8, format: Archive_Format, entries: int, label: string) {
+        a, error := read_archive(bytes);
+
+        expect(error.kind == .NONE, tprint("%: % %", label, error.kind, error.message));
+        expect(a.format == format && a.entries.count == entries, tprint("%: % with % entries", label, a.format, a.entries.count));
+        free(*a);
+    }
+
+    for name: string.["PKGBUILD", "PK", "PK00.txt", "PK\x03.txt"] {
+        tar, error := encode_archive(.[Archive_Item.{ name = name }], .TAR);
+
+        require(error.kind == .NONE);
+        reads_as(tar, .TAR, 1, name);
+        free(tar.data);
+    }
+
+    zip, error := encode_archive(.[Archive_Item.{ name = "a", data = cast([] u8) "a" }], .ZIP);
+
+    require(error.kind == .NONE);
+    defer free(zip.data);
+    reads_as(zip, .ZIP, 1, "a ZIP");
+
+    // What a split archive that fits in one piece starts with.
+    for marker: string.["PK\x07\x08", "PK00"] {
+        marked: [..] u8;
+
+        defer array_free(marked);
+        array_add(*marked, ..cast([] u8) marker);
+        array_add(*marked, ..zip);
+        reads_as(marked, .ZIP, 1, marker);
+    }
+
+    empty, failure := encode_archive(.[], .ZIP);
+
+    require(failure.kind == .NONE);
+    defer free(empty.data);
+    reads_as(empty, .ZIP, 0, "an empty ZIP");
+
+    // An empty ZIP with ZIP64 records: the record, its locator and the end record.
+    wide: [..] u8;
+
+    defer array_free(wide);
+    put_le(*wide, 0x06064b50, 4);
+    put_le(*wide, 44, 8);
+    put_le(*wide, 45, 2);
+    put_le(*wide, 45, 2);
+
+    for 1..2 put_le(*wide, 0, 4);
+    for 1..4 put_le(*wide, 0, 8);
+
+    put_le(*wide, 0x07064b50, 4);
+    put_le(*wide, 0, 4);
+    put_le(*wide, 0, 8);
+    put_le(*wide, 1, 4);
+    array_add(*wide, ..empty);
+    reads_as(wide, .ZIP, 0, "an empty ZIP64");
+} @test
+
+// What a format cannot hold is refused before the first byte, also when an earlier item is fine.
+nothing_is_written_for_an_item_the_format_cannot_hold :: (t: *Test) {
+    target := NewArray(101, u8,, temp);
+    name := NewArray(65536, u8,, temp);
+
+    memset(target.data, #char "x", target.count);
+    memset(name.data, #char "x", name.count);
+
+    Case :: struct {
+        format: Archive_Format;
+        item: Archive_Item;
+        kind: Archive_Error_Kind;
+        message: string;
+    }
+
+    long_link := Archive_Item.{ name = "l", kind = .SYMLINK, link = cast(string) target };
+    tar_time := "writing out-of-range TAR mtime";
+    cases := Case.[
+        .{ .TAR, long_link, .UNSUPPORTED, "writing long TAR linkpath" },
+        .{ .TAR_GZIP, long_link, .UNSUPPORTED, "writing long TAR linkpath" },
+        .{ .TAR, .{ name = "t", mtime = -1 }, .UNSUPPORTED, tar_time },
+        .{ .TAR, .{ name = "t", mtime = 0x2_0000_0000 }, .UNSUPPORTED, tar_time },
+        .{ .ZIP, .{ name = cast(string) name }, .LIMIT, "ZIP name too long" },
+        // 2108-01-01, the first time no DOS date holds.
+        .{ .ZIP, .{ name = "t", mtime = 4354819200 }, .UNSUPPORTED, "writing out-of-range ZIP mtime" },
+    ];
+
+    for cases {
+        written: s64;
+        items := Archive_Item.[.{ name = "a", data = cast([] u8) "hi" }, it.item];
+        error := write_archive(.{ data = *written, write_proc = sink_write }, items, it.format);
+
+        expect(error.kind == it.kind && error.message == it.message && error.entry == it.item.name, tprint("case %: % %", it_index, error.kind, error.message));
+        expect(written == 0, tprint("case % wrote % bytes", it_index, written));
     }
 } @test

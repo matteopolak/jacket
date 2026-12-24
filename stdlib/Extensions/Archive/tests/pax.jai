@@ -199,3 +199,24 @@ orphan_deletion :: (t: *Test) {
     expect(error.kind == .INVALID);
     free(*a);
 } @test
+
+// An old TAR marks a folder only by its trailing slash, and type `7` is a contiguous file, which is a plain one.
+old_folder_and_contiguous_types :: (t: *Test) {
+    out: [..] u8;
+
+    defer array_free(out);
+    pax_test_block(*out, "dir/", 0, 0, 0, "");
+    pax_test_block(*out, "also/", 0, 0, #char "0", "");
+    pax_test_block(*out, "dir/file", 5, 0, #char "7", "12345");
+    for 1..1024 array_add(*out, 0);
+
+    a, error := read_archive(out, .TAR);
+
+    require(error.kind == .NONE);
+
+    defer free(*a);
+    require(a.entries.count == 3);
+    expect(a.entries[0].kind == .DIRECTORY);
+    expect(a.entries[1].kind == .DIRECTORY);
+    expect(a.entries[2].kind == .FILE && a.entries[2].size == 5);
+} @test

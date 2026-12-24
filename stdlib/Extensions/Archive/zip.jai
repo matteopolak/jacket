@@ -29,12 +29,22 @@ zip_index :: (a: *Archive) -> Archive_Error {
     start := cast(u64) u32le(b, end + 16);
     directory_end := absolute_end;
 
-    if count == 65535 || size == 0xffffffff || start == 0xffffffff {
-        locator: [20] u8;
+    // A locator in front of the end record says there is a ZIP64 one, whose values then count. A streaming writer
+    // adds it without setting any classic field to all ones.
+    locator: [20] u8;
 
+    if absolute_end >= 20 {
         error = fetch_at(a, absolute_end - 20, locator);
         if error.kind != .NONE return error;
-        if u32le(locator, 0) != 0x07064b50 || u32le(locator, 4) || u32le(locator, 16) != 1 return problem(.INVALID, "invalid ZIP64 locator", absolute_end - 20);
+    }
+
+    located := u32le(locator, 0) == 0x07064b50;
+
+    // Without one, 65535 is a count like any other.
+    if !located && (size == 0xffffffff || start == 0xffffffff) return problem(.INVALID, "missing ZIP64 locator", absolute_end);
+
+    if located {
+        if u32le(locator, 4) || u32le(locator, 16) != 1 return problem(.INVALID, "invalid ZIP64 locator", absolute_end - 20);
 
         pos := u64le(locator, 8);
         if pos > cast(u64) a.source.size return problem(.INVALID, "invalid ZIP64 offset", absolute_end - 20);
@@ -42,6 +52,12 @@ zip_index :: (a: *Archive) -> Archive_Error {
         header: [56] u8;
 
         error = fetch_at(a, cast(s64) pos, header);
+        // Behind a stub the offset counts from the start of the ZIP, and the record is just before its locator.
+        if (error.kind != .NONE || u32le(header, 0) != 0x06064b50) && absolute_end >= 76 && pos < cast(u64) (absolute_end - 76) {
+            pos = cast(u64) (absolute_end - 76);
+            error = fetch_at(a, cast(s64) pos, header);
+        }
+
         if error.kind != .NONE return error;
 
         length := u64le(header, 4);
@@ -97,6 +113,41 @@ zip_index :: (a: *Archive) -> Archive_Error {
         if it.record_start < finish return problem(.INVALID, "overlapping ZIP entries", it.record_start, it.name);
         finish = it.record_end;
     }
+
+    // Only now is anything expanded: each record is read once, however many entries the directory lists.
+    for *a.entries {
+        if it.kind != .SYMLINK continue;
+
+        error = zip_link_target(a, it);
+        if error.kind != .NONE return error;
+    }
+
+    return .{};
+}
+
+// A symbolic link's target is its payload, so it is read while indexing, and counted as metadata.
+zip_link_target :: (a: *Archive, e: *Archive_Entry) -> Archive_Error {
+    if e.size < 0 || e.size > a.limits.max_metadata - a.metadata || e.size > a.limits.max_entry return problem(.LIMIT, "metadata limit", e.offset, e.name);
+
+    input, error := region(a, e.offset, e.compressed_size);
+    if error.kind != .NONE return error;
+
+    if e.method == .DEFLATE {
+        output, failure := Deflate.inflate(input.bytes, .RAW, .{ max_output = e.size });
+        free(*input);
+        if failure.kind != .NONE return problem(.INVALID, failure.message, e.offset, e.name);
+        input = .{ output, true };
+    }
+
+    defer free(*input);
+
+    if input.bytes.count != e.size || Deflate.crc32(input.bytes) != e.crc return problem(.CHECKSUM, "entry size or CRC mismatch", e.offset, e.name);
+    if !Utf8.is_valid(input.bytes) return problem(.INVALID, "invalid UTF-8 link target", e.offset, e.name);
+
+    for input.bytes if !it return problem(.INVALID, "NUL in link target", e.offset, e.name);
+
+    e.link = copy_string(cast(string) input.bytes);
+    a.metadata += e.link.count;
 
     return .{};
 }
@@ -224,6 +275,7 @@ zip_central_entry :: (a: *Archive, d: [] u8, at: s64, start: u64, base: s64) -> 
     e: Archive_Entry;
     e.name = name;
     e.zip = true;
+    e.mtime = cast(float64) dos_unix_time(u16le(d, at + 14), u16le(d, at + 12));
     e.crc = u32le(d, at + 16);
     e.compressed_size = cast(s64) u32le(d, at + 20);
     e.size = cast(s64) u32le(d, at + 24);
@@ -293,6 +345,9 @@ zip_central_entry :: (a: *Archive, d: [] u8, at: s64, start: u64, base: s64) -> 
             found = true;
         }
 
+        // The extended timestamp, to the second and in UTC: a flag byte, then the modification time when bit 0 is set.
+        if tag == 0x5455 && length >= 5 && (extra[p] & 1) e.mtime = cast(float64) cast,trunc(s32) u32le(extra, p + 1);
+
         p += length;
     }
 
@@ -306,7 +361,8 @@ zip_central_entry :: (a: *Archive, d: [] u8, at: s64, start: u64, base: s64) -> 
             mode := (u32le(d, at + 38) >> 16) & 0xf000;
             if mode == 0xa000 e.kind = .SYMLINK;
             else if mode == 0x4000 || (name.count && name[name.count - 1] == #char "/") e.kind = .DIRECTORY;
-            else if mode && mode != 0x8000 e.kind = .OTHER;
+            // `zip` gives what it read from a pipe the pipe's own mode; the entry holds the bytes.
+            else if mode && mode != 0x8000 && mode != 0x1000 e.kind = .OTHER;
 
             error = zip_local(a, *e, flags, raw_name, cast(s64) start, need_size || need_packed);
         }
