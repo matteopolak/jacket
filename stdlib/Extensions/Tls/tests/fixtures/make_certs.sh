@@ -17,7 +17,7 @@ cd "$(dirname "$0")"
 
 # A word list on purpose: it is split into file names below.
 base="ca.pem ca.key other_ca.pem other_ca.key server.pem server.key rsa.pem rsa.key wrong_name.pem wrong_name.key expired.pem expired.key unknown.pem unknown.key client.pem client.key"
-extra="inter.pem inter.key deep.pem deep.key revoked.pem revoked.key ca.crl other_ca.crl client_encrypted.key"
+extra="inter.pem inter.key deep.pem deep.key uri.pem uri.key revoked.pem revoked.key ca.crl other_ca.crl client_encrypted.key"
 forms="ec_params.pem ec_params.key ec_explicit.pem ec_explicit.key"
 names="$base $extra $forms"
 
@@ -115,6 +115,9 @@ openssl req -new -key inter.key -subj "/CN=Jai Test inter" -out "$work/inter.csr
 sign "$work/inter.csr" "basicConstraints=critical,CA:TRUE
 keyUsage=critical,keyCertSign,cRLSign" inter.pem "$START" "$END" ca
 leaf deep inter "$SERVER_NAMES" serverAuth
+
+# A leaf that names "localhost" in a URI entry only; its dNSName is another host.
+leaf uri ca "DNS:other.test,URI:localhost" serverAuth
 
 # A leaf of ca.pem that its CRL lists as revoked; other_ca's CRL lists nothing.
 leaf revoked ca "$SERVER_NAMES" serverAuth

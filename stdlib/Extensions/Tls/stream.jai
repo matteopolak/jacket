@@ -153,7 +153,7 @@ tls_connect :: (config: *Tls_Config, reader: Io.Reader, writer: Io.Writer, serve
     }
 
     if error.kind == .NONE && !literal && name.count > 0 && native.name_in_library {
-        error = verify_has_dns_names(stream);
+        error = verify_dns_name(stream, name);
     }
 
     if error.kind == .NONE && native.external_verify {
@@ -1191,24 +1191,38 @@ verify_address :: (stream: *Tls_Stream, name: string) -> Tls_Error {
     return verify_failure(MBEDTLS_X509_BADCERT_CN_MISMATCH);
 }
 
-// A host name is matched against the dNSName entries only (RFC 9525 section 6.3): the library falls
-// back to the subject's common name for a certificate without a subject alternative name, which
-// this refuses.
-verify_has_dns_names :: (stream: *Tls_Stream) -> Tls_Error {
+// A host name is matched against the dNSName entries only (RFC 9525 section 6.3). The library also
+// accepts a URI entry that spells the name, and the subject's common name, which this refuses.
+verify_dns_name :: (stream: *Tls_Stream, name: string) -> Tls_Error {
     names: Certificate_Names;
 
     defer free_certificate_names(*names);
 
-    if !certificate_names(peer_certificate_der(stream), *names) || names.dns.count == 0 {
-        return verify_failure(MBEDTLS_X509_BADCERT_CN_MISMATCH);
+    if certificate_names(peer_certificate_der(stream), *names) {
+        for names.dns if dns_entry_matches(it, name) return .{};
     }
 
-    return .{};
+    return verify_failure(MBEDTLS_X509_BADCERT_CN_MISMATCH);
 }
 
-// The client's second look at the server's certificate chain, by the verifier the config names
-// (the operating system's, or the user's).
-verify_externally :: (stream: *Tls_Stream, native: *Tls_Native, server_name: string) -> Tls_Error {
+// Whether the dNSName `entry` names `name`, ignoring ASCII case. A leading "*." stands for exactly
+// one label (RFC 9525 section 6.3).
+dns_entry_matches :: (entry: string, name: string) -> bool {
+    if equal_nocase(entry, name) return true;
+    if entry.count < 3 || entry[0] != #char "*" || entry[1] != #char "." return false;
+
+    dot := 0;
+
+    while dot < name.count && name[dot] != #char "." dot += 1;
+
+    if dot == 0 || dot == name.count return false;
+
+    return equal_nocase(.{ entry.count - 1, entry.data + 1 }, .{ name.count - dot, name.data + dot });
+}
+
+// A second look at the peer's certificate chain, by the verifier the config names (the operating
+// system's, or the user's).
+verify_externally :: (stream: *Tls_Stream, verify: Tls_Verify_Proc, data: *void, server_name: string) -> Tls_Error {
     chain: [..][] u8;
 
     defer array_free(chain);

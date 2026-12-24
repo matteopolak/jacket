@@ -1089,6 +1089,28 @@ test_certificate_names :: () {
     Tls.tls_config_free(*client_config);
 }
 
+// A URI entry is not a host name: only the dNSName entries name a server (RFC 9525 section 6.3).
+test_names_outside_dns_entries :: () {
+    uri := make_config("uri", "");
+    client_config := make_config("", "ca");
+
+    init(*uri);
+    init(*client_config);
+
+    pair := connect_pair(*uri, *client_config, "localhost");
+
+    assert(pair.client.error.kind == .VERIFY, "a URI entry: %", Tls.error_text(pair.client.error));
+    assert(pair.client.stream == null);
+
+    pair = connect_pair(*uri, *client_config, "other.test");
+
+    expect_connected(pair);
+    close_pair(*pair);
+
+    Tls.tls_config_free(*uri);
+    Tls.tls_config_free(*client_config);
+}
+
 test_name_check_off :: () {
     wrong := make_config("wrong_name", "");
     unknown := make_config("unknown", "");
@@ -1970,6 +1992,8 @@ run_all :: () {
     test_client_certificates();
     progress("test_certificate_names");
     test_certificate_names();
+    progress("test_names_outside_dns_entries");
+    test_names_outside_dns_entries();
     progress("test_name_check_off");
     test_name_check_off();
     progress("test_leaf_is_not_a_root");
