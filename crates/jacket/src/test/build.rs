@@ -213,7 +213,8 @@ impl Drop for Warm {
     }
 }
 
-/// Flags of a root: its import folder when it is a library outside `stdlib`.
+/// Flags of a root: its `modules` folder, as a build of a program in the root would search, and
+/// its import folder when it is a library. A root inside `stdlib` gets neither.
 ///
 /// A library inside the standard library is found through it already. Adding its parent would
 /// let a sibling hide a base module: in the tests of `stdlib/Extensions/File`,
@@ -227,12 +228,19 @@ pub(super) fn root_flags(dir: &Path, library: bool, stdlib: &Path) -> Vec<String
     let canonical =
         |path: &Path| std::fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
 
-    match dir.parent() {
-        Some(parent) if library && !canonical(dir).starts_with(canonical(stdlib)) => {
-            vec!["-import_dir".into(), path_text(parent)]
-        }
-        _ => Vec::new(),
+    if canonical(dir).starts_with(canonical(stdlib)) {
+        return Vec::new();
     }
+
+    let modules = dir.join("modules");
+    let parent = dir.parent().filter(|_| library);
+
+    parent
+        .map(Path::to_path_buf)
+        .into_iter()
+        .chain(modules.is_dir().then_some(modules))
+        .flat_map(|folder| ["-import_dir".into(), path_text(&folder)])
+        .collect()
 }
 
 pub(super) fn path_text(path: &Path) -> String {

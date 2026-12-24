@@ -108,6 +108,8 @@ mod output_folder;
 mod plain_timeouts;
 #[path = "prerequisites.rs"]
 mod prerequisites;
+#[path = "project_modules.rs"]
+mod project_modules;
 #[path = "run_installed.rs"]
 mod run_installed;
 #[path = "stopped_run_children.rs"]
