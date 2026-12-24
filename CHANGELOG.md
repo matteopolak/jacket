@@ -201,6 +201,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - Baking the same parameter twice with `#bake_arguments` is an error.
 - A `for_expansion` without `#expand` is an error instead of silently dropping the loop body.
 - A `#through` that is not a case's last statement is an error instead of doing nothing.
+- A second `case;` in a switch is an error instead of replacing the first.
 - `return 1, b = 2;` works when the first result has no name.
 - A `return` that writes one result twice is an error.
 - A named `return` that leaves out an unnamed result is a compile error, not a run-time trap.

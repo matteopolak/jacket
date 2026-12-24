@@ -1002,6 +1002,26 @@ impl Compiler {
         Ok(())
     }
 
+    /// A switch has one `case;`: a second one would leave the first unreachable.
+    pub(in crate::sema) fn check_one_default(cases: &[ast::Case]) -> Result<()> {
+        let mut defaults = cases
+            .iter()
+            .filter(|case| case.values.is_empty())
+            .map(|case| {
+                let start = case.span.start as usize;
+
+                Span::new(case.span.file, start, start + "case".len())
+            });
+        let (Some(first), Some(second)) = (defaults.next(), defaults.next()) else {
+            return Ok(());
+        };
+
+        Err(Box::new(
+            Diagnostic::new(Code::DuplicateCase, second, "Duplicate case.")
+                .with_note(first, "The earlier case is here."),
+        ))
+    }
+
     /// The cases of `#if value == { case ...; }` that are compiled, in order: the one whose
     /// value matches (else the default `case;`), then each one a `#through;` runs into.
     pub(in crate::sema) fn static_switch_cases<'a>(
@@ -1010,6 +1030,7 @@ impl Compiler {
         value: &ast::Expr,
         cases: &'a [ast::Case],
     ) -> Result<&'a [ast::Case]> {
+        Self::check_one_default(cases)?;
         let v = self.eval_const(scope, value, None)?;
         let mut default = None;
         let mut matched = None;
