@@ -554,6 +554,7 @@ fn help_for(kind: TrapKind) -> Option<String> {
         | TrapKind::Specialize
         | TrapKind::TypeTable
         | TrapKind::Exit(_)
+        | TrapKind::Unwound
         | TrapKind::ThreadExit(_) => return None,
     };
     Some(fixed.to_string())

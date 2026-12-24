@@ -123,7 +123,9 @@ impl Interp {
             depth: self.depth,
             calls,
         };
-        let mut result = self.guarded(program, floor, |this| this.exec(program, func, args));
+        let mut result = self.guarded(program, floor, |this| {
+            this.unwinding(program, |this| this.exec(program, func, args))
+        });
 
         if self.call_nesting == 1
             && matches!(&result, Err(trap) if trap.kind == Some(TrapKind::Suspended))
@@ -164,6 +166,27 @@ impl Interp {
             });
         }
 
+        result
+    }
+
+    /// Runs `body`, which executes or resumes frames. When their calls fill the host's stack, they
+    /// come back here as saved frames (`TrapKind::Unwound`), and the innermost goes on from an empty
+    /// one: only the interpreter's own limits end a recursion.
+    pub(super) fn unwinding(
+        &mut self,
+        program: &Program,
+        body: impl FnOnce(&mut Self) -> Res<Rets>,
+    ) -> Res<Rets> {
+        let outer = std::mem::replace(&mut self.host_floor, self.depth);
+        let mut result = body(self);
+
+        while matches!(&result, Err(trap) if trap.kind == Some(TrapKind::Unwound)) {
+            let frames = std::mem::take(&mut self.captured);
+
+            result = self.resume_frames(program, frames);
+        }
+
+        self.host_floor = outer;
         result
     }
 
