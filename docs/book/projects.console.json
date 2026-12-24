@@ -15,7 +15,7 @@
     [
       {
         "command": "jacket run",
-        "output": "\u001b[1m❯ app\u001b[0m  \u001b[2maarch64-apple-darwin · jaic 0.47.0\u001b[0m\n  \u001b[2mfront end             \u001b[0m    20 ms  \u001b[2m 25%\u001b[0m\n  \u001b[2mprepare output        \u001b[0m   2.0 ms  \u001b[2m  2%\u001b[0m\n  \u001b[2mcodegen               \u001b[0m    18 ms  \u001b[2m 22%\u001b[0m  cranelift 0.134.4 \u001b[2m·\u001b[0m 10 threads\n  \u001b[2mlink                  \u001b[0m    18 ms  \u001b[2m 22%\u001b[0m  ld 27106.1 (Apple)\n  \u001b[2munaccounted           \u001b[0m    22 ms  \u001b[2m 28%\u001b[0m\n  \u001b[2moutput                \u001b[0m target/out/host/debug/main\n\u001b[32m✓\u001b[0m built \u001b[1mdebug\u001b[0m \u001b[2m[unoptimized]\u001b[0m in \u001b[1m0.08 s\u001b[0m\n  \u001b[2mrunning   \u001b[0m target/out/host/debug/main\narea = 60"
+        "output": "\u001b[1m❯ app\u001b[0m  \u001b[2maarch64-apple-darwin · jaic 0.47.0\u001b[0m\n  \u001b[2mfront end             \u001b[0m    20 ms  \u001b[2m 25%\u001b[0m\n  \u001b[2mprepare output        \u001b[0m   2.0 ms  \u001b[2m  2%\u001b[0m\n  \u001b[2mcodegen               \u001b[0m    18 ms  \u001b[2m 22%\u001b[0m  direct \u001b[2m·\u001b[0m 10 threads\n  \u001b[2mlink                  \u001b[0m    18 ms  \u001b[2m 22%\u001b[0m  ld 27106.1 (Apple)\n  \u001b[2munaccounted           \u001b[0m    22 ms  \u001b[2m 28%\u001b[0m\n  \u001b[2moutput                \u001b[0m target/out/host/debug/main\n\u001b[32m✓\u001b[0m built \u001b[1mdebug\u001b[0m \u001b[2m[unoptimized]\u001b[0m in \u001b[1m0.08 s\u001b[0m\n  \u001b[2mrunning   \u001b[0m target/out/host/debug/main\narea = 60"
       }
     ],
     [
