@@ -99,10 +99,8 @@ fn sha_procedures_pass_and_use_the_instructions() {
     sha_procedures_with(&["llvm", "cranelift"]);
 }
 
-/// The same with our own code generator (`crates/jaic-direct/src/lib.rs`). Not on Windows x64,
-/// where it computes the SHA instructions with ordinary operations (`x64/intrinsics.rs`, `sha`).
+/// The same with our own code generator (`crates/jaic-direct/src/lib.rs`).
 #[test]
-#[cfg(not(all(windows, target_arch = "x86_64")))]
 fn sha_procedures_pass_and_use_the_instructions_with_direct() {
     sha_procedures_with(&["direct"]);
 }
