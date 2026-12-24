@@ -176,17 +176,22 @@ pub fn define_exports(
     funcs: &[Option<jaic::ir::Func>],
     target: jaic::target::Target,
 ) {
+    // By name: the functions' numbers differ in a build that took modules from a cache.
+    let names: std::collections::BTreeSet<&str> = funcs
+        .iter()
+        .flatten()
+        .filter_map(|func| match &func.linkage {
+            jaic::ir::Linkage::Export(name) if !target.exports_through_linker(name) => {
+                Some(name.as_str())
+            }
+            _ => None,
+        })
+        .collect();
     let mut directives = String::new();
-    let mut seen = std::collections::BTreeSet::new();
 
-    for func in funcs.iter().flatten() {
-        if let jaic::ir::Linkage::Export(name) = &func.linkage
-            && !target.exports_through_linker(name)
-            && seen.insert(name.as_str())
-        {
-            directives.push_str(" /EXPORT:");
-            directives.push_str(name);
-        }
+    for name in names {
+        directives.push_str(" /EXPORT:");
+        directives.push_str(name);
     }
 
     if !directives.is_empty() {

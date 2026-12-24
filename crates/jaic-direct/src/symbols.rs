@@ -356,8 +356,10 @@ impl<'n> Symbols<'n> {
             funcs[i] = SymId(first.0 + n as u32);
         }
 
-        for (i, f) in program.funcs.iter().enumerate() {
-            if let Some(Linkage::Export(name)) = f.as_ref().map(|f| &f.linkage) {
+        // Declared in the order of the names and not of the program's numbers, which differ in a
+        // build that took modules from a cache: the object's symbol table follows this order.
+        for &i in &names.func_order {
+            if let Some(Linkage::Export(name)) = program.funcs[i].as_ref().map(|f| &f.linkage) {
                 funcs[i] = declare(sink, name, SymKind::Func);
             }
         }
@@ -375,8 +377,8 @@ impl<'n> Symbols<'n> {
             globals[i] = SymId(gfirst.0 + n as u32);
         }
 
-        for (i, g) in program.globals.iter().enumerate() {
-            if let Some(name) = &g.export {
+        for &i in &names.global_order {
+            if let Some(name) = &program.globals[i].export {
                 globals[i] = declare(sink, name, SymKind::Data);
             }
         }
@@ -397,38 +399,45 @@ impl<'n> Symbols<'n> {
             )
         });
         let used = program.referenced_foreigns();
-        let foreigns = program
-            .foreigns
-            .iter()
-            .enumerate()
-            .map(|(i, f)| {
-                used.get(i).copied().unwrap_or(true).then(|| {
-                    let kind = if f.is_data {
-                        SymKind::Data
-                    } else {
-                        SymKind::Func
-                    };
-                    // A Windows DLL exports a variable only through the pointer `__imp_name`,
-                    // and there is no GOT in COFF. Which libraries are DLLs that export their
-                    // variables is the toolchain's to say, as for LLVM: the C runtime's `_HUGE`
-                    // is referenced by name.
-                    let windows = target.os == jaic::target::TargetOs::Windows;
-                    let dll = f
-                        .library
-                        .and_then(|l| program.libraries.get(l))
-                        .is_some_and(|l| target.toolchain().imports_data(&l.name, l.system));
+        let mut foreign_order: Vec<usize> = (0..program.foreigns.len()).collect();
 
-                    match (f.is_data, windows) {
-                        (true, true) if dll => (
-                            declare(sink, &format!("__imp_{}", f.symbol), kind),
-                            SymAccess::DllImport,
-                        ),
-                        (true, false) => (declare(sink, &f.symbol, kind), SymAccess::Got),
-                        _ => (declare(sink, &f.symbol, kind), SymAccess::Direct),
-                    }
-                })
-            })
-            .collect();
+        foreign_order.sort_unstable_by_key(|&i| {
+            let f = &program.foreigns[i];
+
+            (&f.symbol, f.is_data, i)
+        });
+        let mut foreigns = vec![None; program.foreigns.len()];
+
+        for &i in &foreign_order {
+            let f = &program.foreigns[i];
+
+            foreigns[i] = used.get(i).copied().unwrap_or(true).then(|| {
+                let kind = if f.is_data {
+                    SymKind::Data
+                } else {
+                    SymKind::Func
+                };
+                // A Windows DLL exports a variable only through the pointer `__imp_name`,
+                // and there is no GOT in COFF. Which libraries are DLLs that export their
+                // variables is the toolchain's to say, as for LLVM: the C runtime's `_HUGE`
+                // is referenced by name.
+                let windows = target.os == jaic::target::TargetOs::Windows;
+                let dll = f
+                    .library
+                    .and_then(|l| program.libraries.get(l))
+                    .is_some_and(|l| target.toolchain().imports_data(&l.name, l.system));
+
+                match (f.is_data, windows) {
+                    (true, true) if dll => (
+                        declare(sink, &format!("__imp_{}", f.symbol), kind),
+                        SymAccess::DllImport,
+                    ),
+                    (true, false) => (declare(sink, &f.symbol, kind), SymAccess::Got),
+                    _ => (declare(sink, &f.symbol, kind), SymAccess::Direct),
+                }
+            });
+        }
+
         let helpers = Helper::ALL
             .iter()
             .map(|h| declare(sink, h.name(), SymKind::Func))

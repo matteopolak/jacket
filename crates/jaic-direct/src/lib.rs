@@ -498,6 +498,17 @@ fn lower_into<'a>(
     let external: Vec<bool> = program.globals.iter().map(|g| g.export.is_some()).collect();
 
     data::define_data(sink, program, &symbols)?;
+
+    // The globals the debug information describes, in the order output holds them: a build that
+    // took modules from a cache recorded them in another.
+    let keys = &program.global_keys;
+
+    program.debug_globals.sort_by_key(|g| {
+        (
+            keys.get(g.global.0 as usize).copied().unwrap_or(0),
+            g.global.0,
+        )
+    });
     program.release_globals();
 
     if is_binary && sink.spec().format == jaic_object::Format::Coff {

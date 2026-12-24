@@ -3,7 +3,7 @@
 //! code depends on makes the build lower it again.
 use std::sync::Arc;
 
-use jaic::ir::{Builder, Callee, Conv, Intrinsic, Program, Sig, Ty};
+use jaic::ir::{Builder, Callee, Conv, Foreign, ForeignId, Intrinsic, Program, Sig, Ty};
 use jaic::sema::unit_cache::UnitCache;
 use jaic::sema::unit_cache::disk::DiskStore;
 use jaic::sema::{Compiler, Options, ProgramSource, VirtualFs};
@@ -434,4 +434,69 @@ fn wasm_functions_are_not_kept() {
 
     build.object(Some(&process.store));
     assert_eq!(process.counts(), (0, 0));
+}
+
+/// A build that takes modules from a cache numbers the foreign symbols differently, and writes the
+/// same object.
+#[test]
+fn the_order_of_the_foreigns_does_not_reach_the_object() {
+    let build = |symbols: [&str; 2], target: &str| {
+        let mut program = Program::default();
+        let sig = Sig {
+            params: vec![Ty::I64],
+            returns: vec![Ty::I64],
+            conv: Conv::C,
+            c_varargs: false,
+            c_fixed: 0,
+            c_abi: None,
+        };
+
+        for symbol in symbols {
+            program.foreigns.push(Foreign {
+                symbol: symbol.into(),
+                library: None,
+                sig: sig.clone(),
+                is_data: false,
+            });
+        }
+
+        let entry = Sig {
+            params: vec![],
+            returns: vec![],
+            conv: Conv::C,
+            c_varargs: false,
+            c_fixed: 0,
+            c_abi: None,
+        };
+        let main = program.reserve_func_with_sig("main".into(), entry.clone(), 1);
+        let mut b = Builder::new("main".into(), entry);
+
+        // `labs` then `llabs`, whichever number each has.
+        for name in ["labs", "llabs"] {
+            let id = ForeignId(symbols.iter().position(|s| *s == name).unwrap() as u32);
+            let one = b.iconst(Ty::I64, 1);
+
+            b.call(Callee::Foreign(id), vec![one], &sig.returns);
+        }
+
+        b.ret(vec![]);
+        program.funcs[main.0 as usize] = Some(b.finish());
+
+        let dir = TempDir::new("direct-foreign-order");
+        let path = dir.join("main.o");
+        let options = jaic_native::Options {
+            target: Some(target.parse().unwrap()),
+            ..Default::default()
+        };
+
+        jaic_direct::emit_objects(&mut program, &options, &path).unwrap();
+        std::fs::read(&path).unwrap()
+    };
+
+    for target in TARGETS {
+        assert!(
+            build(["labs", "llabs"], target) == build(["llabs", "labs"], target),
+            "{target}"
+        );
+    }
 }
