@@ -423,6 +423,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - A `Simp.Bitmap` filled in by hand, with `stride` 0, uploads and saves as tightly packed rows.
 - In the browser, `load_asset` reads files with `#`, `?` or `%` in their names.
 - `make_image` and `resize` in `Image` return an empty image for sizes whose byte count overflows.
+- ZIP archives write and read each entry's modification time.
 
 #### Bindings
 

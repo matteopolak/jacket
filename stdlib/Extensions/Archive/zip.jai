@@ -267,6 +267,7 @@ zip_central_entry :: (a: *Archive, d: [] u8, at: s64, start: u64, base: s64) -> 
     e: Archive_Entry;
     e.name = name;
     e.zip = true;
+    e.mtime = cast(float64) dos_unix_time(u16le(d, at + 14), u16le(d, at + 12));
     e.crc = u32le(d, at + 16);
     e.compressed_size = cast(s64) u32le(d, at + 20);
     e.size = cast(s64) u32le(d, at + 24);
@@ -335,6 +336,9 @@ zip_central_entry :: (a: *Archive, d: [] u8, at: s64, start: u64, base: s64) -> 
 
             found = true;
         }
+
+        // The extended timestamp, to the second and in UTC: a flag byte, then the modification time when bit 0 is set.
+        if tag == 0x5455 && length >= 5 && (extra[p] & 1) e.mtime = cast(float64) cast,trunc(s32) u32le(extra, p + 1);
 
         p += length;
     }
