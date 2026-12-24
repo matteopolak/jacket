@@ -111,7 +111,7 @@ MyWindowProc :: (hwnd: HWND, message: u32, wParam: WPARAM, lParam: LPARAM) -> s6
             // Release held keys on focus loss; otherwise a missed native key-up
             // would leave the application stuck in a pressed state.
             for state, index: input_button_states {
-                if state & .DOWN emit_windows_button(hwnd, cast(Key_Code) index, false, false);
+                if state & .DOWN && follows_focus(cast(Key_Code) index) emit_windows_button(hwnd, cast(Key_Code) index, false, false);
             }
 
         }

@@ -190,7 +190,7 @@ process_mac_notification :: (notification: *void) {
 
         if event.window_event_type == .LOST_FOCUS {
             for state, index: input_button_states {
-                if (state & .DOWN) != .NONE emit_mac_button(window, cast(Key_Code) index, false, false, .{});
+                if (state & .DOWN) != .NONE && follows_focus(cast(Key_Code) index) emit_mac_button(window, cast(Key_Code) index, false, false, .{});
             }
         }
     }

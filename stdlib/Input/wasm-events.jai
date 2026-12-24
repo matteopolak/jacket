@@ -92,7 +92,7 @@ handle_canvas_event :: (native: Canvas_Event) {
 
             // Keys held when the focus goes would otherwise stay down for good.
             if !gained for state, index: input_button_states {
-                if (state & .DOWN) != .NONE canvas_button(cast(Key_Code) index, false, false, .{});
+                if (state & .DOWN) != .NONE && follows_focus(cast(Key_Code) index) canvas_button(cast(Key_Code) index, false, false, .{});
             }
 
         case CANVAS_WHEEL;
