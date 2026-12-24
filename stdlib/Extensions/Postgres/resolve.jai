@@ -61,7 +61,7 @@ node_location :: (node: *Code_Node) -> Source_Code_Location {
 }
 
 // Reports at a byte of the SQL string, or at the string itself when it is not a literal.
-report_at_byte :: (sql_node: *Code_Node, sql: string, byte: s64, message: string) {
+report_at_byte :: (sql_node: *Code_Node, byte: s64, message: string) {
     if sql_node && sql_node.kind == .LITERAL {
         literal := cast(*Code_Literal) sql_node;
         location, _ := String_Literal.location_of_byte(literal, byte);
@@ -341,7 +341,7 @@ describe_with_service :: (prepared: *Prepared, settings: Typed_Settings, sql: st
     }
 
     if kind == "sql_error" {
-        report_sql_error(prepared, sql, get(*document, "error"), stale);
+        report_sql_error(prepared, get(*document, "error"), stale);
         return .{}, false, "", false;
     }
 
@@ -373,7 +373,7 @@ describe_with_service :: (prepared: *Prepared, settings: Typed_Settings, sql: st
 }
 
 // The server's complaint, at the character it points to inside the SQL string.
-report_sql_error :: (prepared: *Prepared, sql: string, details: *Json_Value, stale: *Json_Value) {
+report_sql_error :: (prepared: *Prepared, details: *Json_Value, stale: *Json_Value) {
     if !details {
         report_at(prepared.sql_node, "the database rejected the query");
         return;
@@ -403,7 +403,7 @@ report_sql_error :: (prepared: *Prepared, sql: string, details: *Json_Value, sta
     if position && byte_node {
         rewritten_byte, _ := as_s64(byte_node);
         source_byte := source_offset_of(*prepared.rewrite, rewritten_byte);
-        report_at_byte(prepared.sql_node, sql, source_byte, builder_to_string(*builder));
+        report_at_byte(prepared.sql_node, source_byte, builder_to_string(*builder));
     } else {
         report_at(prepared.sql_node, builder_to_string(*builder));
     }
@@ -449,7 +449,7 @@ Cache_Verdict :: enum u8 {
     UNCHECKED; // could not be checked (no database): use it if nothing better
 }
 
-check_cache_entry :: (prepared: *Prepared, settings: Typed_Settings, entry: Query_Entry, note: *string) -> Cache_Verdict {
+check_cache_entry :: (settings: Typed_Settings, entry: Query_Entry, note: *string) -> Cache_Verdict {
     if entry.search_path != settings.search_path return .STALE;
 
     if settings.schema_hash && entry.schema_hash == settings.schema_hash return .GOOD;
@@ -525,7 +525,7 @@ prepare_query :: (sql: string, call: Code, sql_index: s64, project_file := "") -
     prepared.rewrite = rewrite_placeholders(sql);
 
     if prepared.rewrite.error {
-        report_at_byte(sql_node, sql, prepared.rewrite.error_offset, prepared.rewrite.error);
+        report_at_byte(sql_node, prepared.rewrite.error_offset, prepared.rewrite.error);
         return prepared;
     }
 
@@ -549,7 +549,7 @@ prepare_query :: (sql: string, call: Code, sql_index: s64, project_file := "") -
     unreachable := "";
 
     if found {
-        verdict := check_cache_entry(prepared, settings, cached, *unreachable);
+        verdict := check_cache_entry(settings, cached, *unreachable);
 
         if verdict == .GOOD {
             prepared.entry = cached;

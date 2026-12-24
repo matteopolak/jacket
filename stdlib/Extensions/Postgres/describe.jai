@@ -752,18 +752,59 @@ known_non_null :: (expression: string) -> bool {
         e = trim(slice(e, 1, e.count - 2));
     }
 
-    if begins_with(e, "count(") return true;
-    if begins_with(e, "EXISTS(") || begins_with(e, "EXISTS (") return true;
-    if begins_with(e, "row_number() OVER") || begins_with(e, "rank() OVER") || begins_with(e, "dense_rank() OVER") return true;
     if ends_with(e, " IS NULL") || ends_with(e, " IS NOT NULL") return true;
     if is_literal(e) return true;
 
-    if begins_with(e, "COALESCE(") && ends_with(e, ")") {
-        arguments := split_arguments(slice(e, 9, e.count - 10));
-        if arguments.count return known_non_null(arguments[arguments.count - 1]);
+    name, arguments, rest := leading_call(e);
+
+    if name == {
+        case "count"; return ends_the_call(rest);
+        case "row_number"; #through;
+        case "rank"; #through;
+        case "dense_rank"; return begins_with(rest, "OVER ") && ends_the_call(rest);
+        case "EXISTS"; return !rest;
+
+        case "COALESCE";
+            values := split_arguments(arguments);
+
+            return !rest && known_non_null(values[values.count - 1]);
     }
 
     return false;
+}
+
+// `name(arguments) rest` or `name (arguments) rest`; an empty name when `e` does not start so.
+leading_call :: (e: string) -> name: string, arguments: string, rest: string {
+    end := 0;
+    while end < e.count && scan_is_word(e[end]) end += 1;
+
+    open := end;
+    if open < e.count && e[open] == #char " " open += 1;
+    if !end || open >= e.count || e[open] != #char "(" return "", "", "";
+
+    close := matching_paren(e, open);
+    if close < 0 return "", "", "";
+
+    return slice(e, 0, end), slice(e, open + 1, close - open - 1), trim(advance(e, close + 1));
+}
+
+// Whether what follows an aggregate's or a window function's arguments belongs to the call: nothing,
+// `FILTER (...)`, `OVER (...)` or `OVER window`, and then nothing else.
+ends_the_call :: (after: string) -> bool {
+    rest := after;
+
+    if begins_with(rest, "FILTER (") _, _, rest = leading_call(rest);
+    if !rest return true;
+    if !begins_with(rest, "OVER ") return false;
+
+    window := trim(advance(rest, 5));
+
+    if begins_with(window, "(") return matching_paren(window, 0) == window.count - 1;
+    if begins_with(window, "\"") return scan_skip_quoted(window, 0, #char "\"", false) == window.count;
+
+    for window if !scan_is_word(it) return false;
+
+    return true;
 }
 
 is_literal :: (e: string) -> bool {

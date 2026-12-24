@@ -39,6 +39,10 @@ expect_ok "$work/queries" "queries"
 count=$(find "$project/db/queries" -type f | wc -l)
 [ "$count" -gt 10 ] || fail "cache entries were not written ($count)"
 
+# 1b. Which columns can never be NULL, for each shape of statement and plan.
+"$jaic" "$here/../nullability.jai" -exe "$work/nullability" || fail "build nullability"
+expect_ok "$work/nullability" "nullability"
+
 # 2. Offline: the committed cache alone is enough.
 rm -f "$work/queries"
 JACKET_PG_OFFLINE=1 DATABASE_URL='' "$jaic" "$project/queries.jai" -exe "$work/queries" || fail "offline build"
