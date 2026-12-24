@@ -38,7 +38,7 @@ jacket build --target web main.jai
 python3 -m http.server -d target/out/web/debug
 ```
 
-`--target web` writes a site: the module, an `index.html` and the JavaScript that loads it. The module is 32-bit, which every browser with WebGPU and JSPI runs, Safari included, and `--target web64` builds a Memory64 one for Chrome 137 and later. A program that has to build for both casts the sizes and counts it hands to WebGPU to `Webgpu_Size` ([pointer width](../extensions/webgpu.md#pointer-width)). A program in another folder of the project than its entry gets a site of its own, under `out/web/<profile>/<folder>`.
+`--target web` writes a site: the module, an `index.html` and the JavaScript that loads it. The module is 32-bit, which every browser with WebGPU and JSPI runs, Safari included, and `--target web64` builds a Memory64 one for Chrome 137 and later. A program that has to build for both casts the sizes and counts it hands to WebGPU to `Native_Size` ([pointer width](../extensions/webgpu.md#pointer-width)). A program in another folder of the project than its entry gets a site of its own, under `out/web/<profile>/<folder>`.
 
 The page provides what a program needs from a browser: output, WebGPU, audio, the canvas, fetch, HTTP requests, WebSockets and storage. A program that waits, for the next frame, a fetch or a sleep, is suspended meanwhile, so the page stays responsive. The project's `assets` folder (without a project, the one beside the program) is copied into the site for `Extensions/Assets` to fetch from, and `window.jacket` holds the program's `state`, `exitCode` and `output` for tests.
 
