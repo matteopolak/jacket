@@ -227,6 +227,7 @@ start_playing :: (stream: *Sound_Stream) {
 
     stream.marked = true;
     update_desired_rate(stream);
+    stream.current_rate = stream.desired_rate;
     update_panning(stream);
     prepare_decoder_pages(stream);
     array_add(*active_streams, stream);
