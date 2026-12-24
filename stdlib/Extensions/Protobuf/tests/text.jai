@@ -39,6 +39,7 @@ message All {
   reserved "old";
 }
 message Tree { Tree child = 1; int32 v = 2; }
+message Labels { map<string, string> text = 1; map<string, Labels> nested = 2; }
 message Holder {
   google.protobuf.Any any = 1;
   repeated google.protobuf.Any anys = 2;
@@ -105,6 +106,14 @@ rejects :: ($T: Type, text: string, kind: Proto.Protobuf_Error_Kind, path := "",
 
     expect(error.kind == kind, tprint("got % (%) for %", error.kind, error.message, text), loc = loc);
     if path.count expect_equal(error.path, path, loc = loc);
+}
+
+// Parsing text must fail.
+rejects_any :: ($T: Type, text: string, loc := #caller_location) {
+    value, error := Proto.from_text(T, text);
+
+    defer Proto.free_protobuf(*value);
+    expect(error.kind != .NONE, text, loc = loc);
 }
 
 one_line :: Proto.Text_Options.{ single_line = true };
@@ -494,4 +503,14 @@ text_any_nesting_is_limited :: () {
     defer Proto.free_protobuf(*back);
     expect(error.kind == .NONE, error.message);
     expect(Proto.equal(deep, back));
+} @test
+
+// A map entry that fails after its value was read frees what the value holds, here a map of its
+// own. The leak check of the test is what fails.
+text_failed_map_entry_frees_its_value :: () {
+    entry := "nested { key: 'k' value { text { key: 'a' value: 'b' } }";
+
+    for rest: string.["bogus: 1 }", "key: 'again' }", "value {} }", "5 }", ""] {
+        rejects_any(Api.demo.Labels, tprint("% %", entry, rest));
+    }
 } @test

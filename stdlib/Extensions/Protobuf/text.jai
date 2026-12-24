@@ -983,6 +983,12 @@ text_read_entry :: (i: *Text_In, map: *$M, $E: Type, $O: Type, $flags: Json_Flag
     have_key := false;
     have_value := false;
 
+    // A message value belongs to the map once the entry is complete; a failure before that drops
+    // it, and with it any map it holds, which decode storage doesn't.
+    stored := false;
+
+    #if type_info(E.V).type == .POINTER defer if !stored && v release_field(*i.pr, *v, .MESSAGE);
+
     while true {
         c = text_peek(i);
 
@@ -1007,16 +1013,15 @@ text_read_entry :: (i: *Text_In, map: *$M, $E: Type, $O: Type, $flags: Json_Flag
 
             have_value = true;
 
-            if !text_colon(i, !text_is_message(E.V)) || !text_read_item(i, *v, flags, names) {
-                #if type_info(E.V).type == .POINTER if v release_field(*i.pr, *v, .MESSAGE);
-                return text_path(i, "value");
-            }
+            if !text_colon(i, !text_is_message(E.V)) || !text_read_item(i, *v, flags, names) return text_path(i, "value");
         } else return text_fail_at(i, .UNKNOWN_FIELD, tprint("a map entry has no field `%`", name), start);
 
         text_separator(i);
     }
 
     #if E.value_kind == .MESSAGE if !v v = new_message(*i.pr, type_of(v.*));
+
+    stored = true;
 
     #if MODE == .ARRAY array_add(map, .{ k, v });
     else #if MODE == .CUSTOM O.proto_map_insert(map, k, v);
