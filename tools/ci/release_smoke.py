@@ -589,11 +589,38 @@ def bindings(bin_dir: Path) -> None:
         empty = work / "no-llvm"
         (empty / "bin").mkdir(parents=True)
         without = {k: v for k, v in environment.items() if not k.startswith("LLVM_SYS_")} | {"LLVM_PREFIX": str(empty)}
-        result = generate(work, env=without)
-        text = result.stdout + result.stderr
-        if result.returncode == 0 or "libclang of LLVM 21 or newer" not in text:
-            raise SystemExit(f"without libclang, generate_bindings must say what to install ({result.returncode}):\n{text}")
-        print("generate_bindings, no libclang: says what to install")
+
+        def refused(result: subprocess.CompletedProcess, what: str) -> None:
+            text = result.stdout + result.stderr
+            if result.returncode == 0 or "libclang of LLVM 21 or newer" not in text:
+                raise SystemExit(f"without libclang, {what} must say what to install ({result.returncode}):\n{text}")
+
+        refused(generate(work, env=without), "generate_bindings under -interp")
+
+        # The same from a built program, which loads the helper itself.
+        (work / "add.c").write_text(C_SOURCE, encoding="utf-8")
+        (work / "add.h").write_text(C_HEADER, encoding="utf-8")
+        (work / "build.jai").write_text(BUILD.replace("EXTRA", ""), encoding="utf-8")
+        program = work / exe("generate")
+        need(run([jaic, "build.jai", "-exe", program], cwd=work, env=environment), "building a program that binds")
+        (work / "add.jai").unlink(missing_ok=True)
+        need(run([program], cwd=work, env=environment), "generate_bindings from a built program")
+        if "add :: " not in (work / "add.jai").read_text(encoding="utf-8"):
+            raise SystemExit("the built program wrote no binding of `add`")
+        refused(run([program], cwd=work, env=without), "a built program")
+        print("generate_bindings, built program and -interp, with libclang and without: ok")
+
+        # The compiled generator of the archive, which jacket hands a request file.
+        generator = bin_dir / exe("jaibindgen")
+        if generator.is_file():
+            need(run([generator, "--help"], env=without), "jaibindgen --help without libclang")
+            (work / "request.json").write_text('{"os": "%s"}' % {"Darwin": "macos"}.get(
+                platform.system(), platform.system().lower()), encoding="utf-8")
+            refused(run([generator, "request.json"], cwd=work, env=without), "jaibindgen")
+            with_it = run([generator, "request.json"], cwd=work, env=environment)
+            if "libclang of LLVM" in with_it.stdout + with_it.stderr:
+                raise SystemExit(f"jaibindgen did not take the named libclang:\n{with_it.stdout}{with_it.stderr}")
+            print("jaibindgen, with libclang and without: ok")
 
 
 def hover(jailsp: Path, source: Path, env) -> None:
