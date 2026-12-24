@@ -90,6 +90,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - Lints that check one statement at a time also run on code before a compile failure.
 - `shadowed_it` reports a named range loop that reads `it_index` inside another loop.
 - A `[[test.setup]]` entry can `check` its outputs, so a stale Debug helper stops `jacket test`.
+- `jacket.toml`: `every-run = true` rebuilds a test setup whose outputs describe the machine.
 
 #### Examples
 

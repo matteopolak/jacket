@@ -220,7 +220,10 @@ def machine_fixtures():
         ).stdout
     if len(words) != 48:
         raise RuntimeError(f"the CPUID check wrote {len(words)} bytes, expected 48")
-    output.write_bytes(words)
+    # Replaced whole: it is written before every test run that reads it, and another run may be reading.
+    partial = output.with_name(f"{output.name}.{os.getpid()}")
+    partial.write_bytes(words)
+    partial.replace(output)
     return 0
 
 

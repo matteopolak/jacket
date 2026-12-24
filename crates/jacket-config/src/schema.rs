@@ -1045,6 +1045,7 @@ pub fn known_keys(table: &str) -> &'static [&'static str] {
             "outputs",
             "root",
             "before-build",
+            "every-run",
             "env",
         ],
         "doc.page" => &["file", "name"],
