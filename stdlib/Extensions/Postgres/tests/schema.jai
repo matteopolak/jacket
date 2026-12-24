@@ -148,6 +148,26 @@ test_problems :: () {
     source, problem = Pg.schema_source(c, "h");
 
     assert(contains(problem, "my-table"), "%", problem);
+
+    // A foreign key that does not pair its columns: none, or more on one side.
+    plain := Pg.Catalog_Relation.{ schema = "public", name = "t" };
+
+    c.relations = keep(Pg.Catalog_Relation, .[plain]);
+
+    none: [] string;
+    pairs: [3][2][] string;
+    pairs[0] = .[none, none];
+    pairs[1] = .[.["a"], none];
+    pairs[2] = .[.["a"], .["id", "b"]];
+
+    for pairs {
+        key := Pg.Catalog_Foreign_Key.{ "public", "t", it[0], "public", "t", it[1] };
+
+        c.foreign_keys = keep(Pg.Catalog_Foreign_Key, .[key]);
+        source, problem = Pg.schema_source(c, "h");
+
+        assert(contains(problem, "foreign key") && contains(problem, "public.t"), "%", problem);
+    }
 }
 
 test_staleness :: () {
