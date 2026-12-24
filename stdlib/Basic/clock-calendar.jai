@@ -136,13 +136,13 @@
         broken.tm_min = ct.minute;
         broken.tm_sec = ct.second;
         broken.tm_isdst = -1;
+        // `-1` is both the call's failure and the second before 1970. Only a call that worked fills in the weekday.
+        broken.tm_wday = -1;
         seconds: Clock_Native_Types.time_t;
         if ct.time_zone == .UTC seconds = Clock_Native_Time.timegm(*broken);
         else seconds = Clock_Native_Time.mktime(*broken);
 
-        // Reviewed POSIX behavior delegates normalization/DST selection to libc.
-        // Its error sentinel collides with the valid instant before the epoch.
-        if seconds == -1 return .{};
+        if seconds == -1 && broken.tm_wday == -1 return .{};
 
         instant: Clock_Native_Types.timespec;
         instant.tv_sec = seconds;

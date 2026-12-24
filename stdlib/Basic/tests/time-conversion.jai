@@ -65,9 +65,7 @@ main :: () {
         assert(normalized.year == 2100 && normalized.month_starting_at_0 == 2 && normalized.day_of_month_starting_at_0 == 0);
         prior := timespec_to_apollo(.{ tv_sec = -1, tv_nsec = 0 });
 
-        collision := calendar_to_apollo(to_calendar(prior));
-
-        assert(collision.low == 0 && collision.high == 0);
+        assert(compare_apollo_times(calendar_to_apollo(to_calendar(prior)), prior) == 0);
         local := to_calendar(leap, .LOCAL);
 
         assert(local.time_zone == .LOCAL && compare_apollo_times(calendar_to_apollo(local), leap) == 0);

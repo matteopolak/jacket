@@ -284,6 +284,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - `polar_decomp`, `to_euler`, `angle_between`, `from_rotation_arc` and far raycasts are accurate in edge cases.
 - `Soa` stores the members of unnamed structs and unions.
 - `calendar_to_iso_string` writes at least four digits for the year.
+- `calendar_to_apollo` returns the right time for 1969-12-31 23:59:59 instead of zero.
 
 #### Bindings
 

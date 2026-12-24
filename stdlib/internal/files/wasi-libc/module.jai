@@ -106,6 +106,9 @@ timegm :: (broken: *tm) -> time_t {
     day_of_era := year_of_era * DAYS_PER_YEAR + year_of_era / 4 - year_of_era / 100 + day_of_year;
     days := era * DAYS_PER_ERA + day_of_era - DAYS_FROM_YEAR_ZERO_TO_EPOCH + cast(s64) broken.tm_mday - 1;
 
+    // 1970-01-01 was a Thursday.
+    broken.tm_wday = cast(s32) ((days % 7 + 11) % 7);
+
     return days * SECONDS_PER_DAY + cast(s64) broken.tm_hour * SECONDS_PER_HOUR + cast(s64) broken.tm_min * 60 + broken.tm_sec;
 }
 
