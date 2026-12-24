@@ -196,6 +196,67 @@
         expect_equal(glyph_advance(*text, #char "m", style), text_width(*text, "m", style));
         expect(text_width(*text, "mm", style) > text_width(*text, "m", style));
     } @test @needs(.TEST_FONT)
+
+    // Ours: laying out a long line takes time in proportion to its length, not to its square.
+    a_long_line_is_laid_out_in_linear_time :: () {
+        text: Text_System;
+
+        defer free(*text);
+        style := shaping_font(*text);
+
+        for unit: string.["ab ", "\xd7\x90\xd7\x91 "] {
+            builder: String_Builder;
+
+            for 1..100000 / unit.count append(*builder, unit);
+
+            line := builder_to_string(*builder);
+
+            defer free(line);
+            started := current_time_monotonic();
+            run := shaped_run(*text, line, style);
+            sdf := shaped_sdf_run(*text, line, .[.{ 0, style.font }]);
+
+            expect(to_float64_seconds(current_time_monotonic() - started) < 20);
+            require(run.clusters.count == sdf.clusters.count);
+
+            // Every cluster ends where the next one in the text starts.
+            total := 0;
+
+            for run.clusters total += it.end - it.start;
+
+            expect_equal(total, line.count);
+
+            total = 0;
+
+            for sdf.clusters total += it.end - it.start;
+
+            expect_equal(total, line.count);
+            reset_temporary_storage();
+        }
+    } @test @needs(.TEST_FONT)
+
+    // Ours: a size no font can be set to draws at the largest one instead of overflowing.
+    a_size_past_the_largest_draws_at_the_largest :: () {
+        text: Text_System;
+
+        defer free(*text);
+        style := shaping_font(*text);
+
+        style.size = 65535;
+        widest := text_width(*text, "Ag", style);
+        tallest := font_metrics(*text, style.font, style.size).line_height;
+        zero := 0.0;
+
+        for size: float.[1.0e9, 1.0e20, cast(float) (1 / zero)] {
+            style.size = size;
+            expect_equal(text_width(*text, "Ag", style), widest);
+            expect_equal(font_metrics(*text, style.font, size).line_height, tallest);
+        }
+
+        // A size that is no number draws at the smallest.
+        style.size = cast(float) (zero / zero);
+        expect(text_width(*text, "Ag", style) < 4);
+    } @test @needs(.TEST_FONT)
 }
 
 #import "Basic";
@@ -236,64 +297,3 @@ a_font_in_memory_shapes_hebrew_right_to_left :: () {
     expect(run.clusters[0].rtl);
     expect_equal(run.glyphs.count, 2);
 } @test
-
-// Ours: laying out a long line takes time in proportion to its length, not to its square.
-a_long_line_is_laid_out_in_linear_time :: () {
-    text: Text_System;
-
-    defer free(*text);
-    style := shaping_font(*text);
-
-    for unit: string.["ab ", "\xd7\x90\xd7\x91 "] {
-        builder: String_Builder;
-
-        for 1..100000 / unit.count append(*builder, unit);
-
-        line := builder_to_string(*builder);
-
-        defer free(line);
-        started := current_time_monotonic();
-        run := shaped_run(*text, line, style);
-        sdf := shaped_sdf_run(*text, line, .[.{ 0, style.font }]);
-
-        expect(to_float64_seconds(current_time_monotonic() - started) < 20);
-        require(run.clusters.count == sdf.clusters.count);
-
-        // Every cluster ends where the next one in the text starts.
-        total := 0;
-
-        for run.clusters total += it.end - it.start;
-
-        expect_equal(total, line.count);
-
-        total = 0;
-
-        for sdf.clusters total += it.end - it.start;
-
-        expect_equal(total, line.count);
-        reset_temporary_storage();
-    }
-} @test @needs(.TEST_FONT)
-
-// Ours: a size no font can be set to draws at the largest one instead of overflowing.
-a_size_past_the_largest_draws_at_the_largest :: () {
-    text: Text_System;
-
-    defer free(*text);
-    style := shaping_font(*text);
-
-    style.size = 65535;
-    widest := text_width(*text, "Ag", style);
-    tallest := font_metrics(*text, style.font, style.size).line_height;
-    zero := 0.0;
-
-    for size: float.[1.0e9, 1.0e20, cast(float) (1 / zero)] {
-        style.size = size;
-        expect_equal(text_width(*text, "Ag", style), widest);
-        expect_equal(font_metrics(*text, style.font, size).line_height, tallest);
-    }
-
-    // A size that is no number draws at the smallest.
-    style.size = cast(float) (zero / zero);
-    expect(text_width(*text, "Ag", style) < 4);
-} @test @needs(.TEST_FONT)
