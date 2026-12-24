@@ -42,4 +42,48 @@
         // The line is shaped to draw and to measure, a few times, and not once per character typed.
         expect(ui.text.runs_shaped - before < 10, tprint("% runs shaped for 50 characters", ui.text.runs_shaped - before));
     } @test
+
+    typing_stays_quick_after_many_edits :: () {
+        edit: Text_Edit;
+        ui := headless(.{ width = 400, height = 200 });
+
+        defer {
+            free(*ui);
+            free(*edit);
+        }
+
+        builder: String_Builder;
+        for 1..20000 append(*builder, "a line of a long file\n");
+
+        set_contents(*edit, builder_to_string(*builder,, temp));
+        mount(*ui, *edit, build_long_line_editor);
+        frame(*ui);
+        click(*ui, find_role(*ui, .TEXT_EDITOR));
+        frame(*ui);
+
+        type_five :: (ui: *UI_State) -> float64 {
+            start := seconds_since_init();
+
+            for 1..5 {
+                send_text(ui, "x");
+                frame(ui);
+            }
+
+            return seconds_since_init() - start;
+        }
+
+        fresh := type_five(*ui);
+
+        // Edits all over the file leave the text in thousands of pieces.
+        for 1..2000 {
+            move_caret(*edit, (it * 7919) % edit.buffer.length);
+            insert_text(*edit, "y");
+        }
+
+        move_caret(*edit, 0);
+        frame(*ui);
+        after := type_five(*ui);
+
+        expect(after < fresh * 5 + 0.25, tprint("5 keys took % s after % s on a fresh file", after, fresh));
+    } @test
 }

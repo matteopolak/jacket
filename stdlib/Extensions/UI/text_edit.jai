@@ -1562,8 +1562,12 @@ editor_text_width :: (ui: *UI_State, edit: *Text_Edit, style: Text_Style) -> flo
     widest := 0;
     index := 0;
 
-    for line: 0..line_count(text_buffer(edit)) - 1 {
-        length := line_end(text_buffer(edit), line) - line_start(text_buffer(edit), line);
+    lines := line_count(text_buffer(edit));
+
+    for line: 0..lines - 1 {
+        // From the line starts alone: looking for a line's end searches the buffer's pieces, once per line of the file.
+        next := ifx line + 1 < lines then line_start(text_buffer(edit), line + 1) else text_buffer(edit).length;
+        length := next - line_start(text_buffer(edit), line);
 
         if length > widest {
             widest = length;
