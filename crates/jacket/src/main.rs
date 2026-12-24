@@ -17,7 +17,6 @@ mod migrate;
 mod output;
 mod profile;
 mod project;
-mod run_bin;
 mod shown;
 mod status;
 mod target;
@@ -38,6 +37,7 @@ use std::process::ExitCode;
 use clap::Parser;
 use cli::{Cli, Command, TOOL_COMMANDS};
 use jacket_config::Disk;
+use jacket_config::run_bin;
 use jacket_dep::{deb, dep, git, markup, net, parallel, prerequisite};
 
 fn main() -> ExitCode {
@@ -435,6 +435,13 @@ fn no_runner(target: &target::Target, exe: &Path, cwd: &Path) -> String {
     )
 }
 
+/// The command line as typed.
+fn typed_command() -> Vec<OsString> {
+    std::iter::once(OsString::from("jacket"))
+        .chain(std::env::args_os().skip(1))
+        .collect()
+}
+
 /// `jacket run`: build with jaic, then start the executable with the arguments after `--`.
 fn run_program(args: &[OsString], ctx: &compile::Context) -> ExitCode {
     let (jaic_args, program_args) = compile::split_run(args);
@@ -459,6 +466,19 @@ fn run_program(args: &[OsString], ctx: &compile::Context) -> ExitCode {
     let mut env = project_name_env(ctx);
 
     if runs_itself {
+        // Interpreting a build file, jaic chooses the program, by this command line.
+        if argv.iter().any(|a| a == "-interp") {
+            let words: Vec<String> = typed_command()
+                .iter()
+                .map(|word| word.to_string_lossy().into_owned())
+                .collect();
+
+            env.push((
+                jacket_config::env::RUN_COMMAND.name,
+                words.join("\n").into(),
+            ));
+        }
+
         return tools::exec_with_env(jaic.as_os_str(), &argv, &env);
     }
 
@@ -511,10 +531,12 @@ fn run_program(args: &[OsString], ctx: &compile::Context) -> ExitCode {
         }
     }
 
-    let typed: Vec<OsString> = std::iter::once(OsString::from("jacket"))
-        .chain(std::env::args_os().skip(1))
-        .collect();
-    let exe = match reported.and_then(|all| run_bin::choose(all, bin.as_deref(), &typed, ctx.cwd)) {
+    let typed = typed_command();
+    let exe = match reported.and_then(|all| {
+        run_bin::choose(all, bin.as_deref(), &typed, |exe| {
+            crate::shown::path(exe, ctx.cwd)
+        })
+    }) {
         Ok(exe) => exe,
         Err(error) => return commands::fail(error),
     };

@@ -3,8 +3,9 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use super::meta_op::TOP_LEVEL_WORKSPACE;
+use super::output::shown_built;
 use super::settings::{BuildEnv, BuildSettings};
-use super::state::{EVENT_PHASE, Event, SharedWorkspaces, Stage, Workspace, Workspaces};
+use super::state::{EVENT_PHASE, Event, RunBuilt, SharedWorkspaces, Stage, Workspace, Workspaces};
 use crate::builtin_keys::OutputType;
 use crate::builtin_keys::{
     ArrayBoundsCheck, BitcodeOptimization, CheckLevel, CpuTag, DeadCodeSetting, DebugInfoSetting,
@@ -41,7 +42,7 @@ impl Workspaces {
             created_target: None,
             run_target: None,
             run_ready: false,
-            run_built_program: false,
+            run_built: None,
             top_has_entry: None,
             type_table_used: false,
             list: vec![
@@ -113,10 +114,57 @@ impl Workspaces {
         shared.borrow_mut().run_target = Some(id);
     }
 
-    /// `jacket run -interp` on a build file: when the top-level program declares no entry point,
-    /// keep the first executable a metaprogram builds for the embedder to run instead of writing it.
-    pub fn run_built_program(shared: &SharedWorkspaces) {
-        shared.borrow_mut().run_built_program = true;
+    /// `jacket run -interp` on a build file, `command` being that command line: when the
+    /// top-level program declares no entry point, keep the executable a metaprogram builds (the
+    /// one `--bin` names, or else the first) for the embedder to run instead of writing it.
+    ///
+    /// # Errors
+    ///
+    /// `--bin` without a name.
+    pub fn run_built_program(
+        shared: &SharedWorkspaces,
+        command: Vec<std::ffi::OsString>,
+    ) -> Result<(), String> {
+        let (_, bin) = jacket_config::run_bin::take(&command)?;
+
+        shared.borrow_mut().run_built = Some(RunBuilt {
+            command,
+            bin,
+            built: Vec::new(),
+        });
+        Ok(())
+    }
+
+    /// After the build: that there was one program to run. Several without `--bin`, or a
+    /// `--bin` that names none of them, is an error listing them.
+    ///
+    /// # Errors
+    ///
+    /// The choice `jacket run` asks for, in its words.
+    pub fn check_built_choice(
+        shared: &SharedWorkspaces,
+        top: &crate::sema::Compiler,
+    ) -> Result<(), String> {
+        let reg = shared.borrow();
+        let Some(run) = &reg.run_built else {
+            return Ok(());
+        };
+
+        // A program with an entry of its own is the only one there is to run.
+        let mut built = run.built.clone();
+
+        if reg.top_has_entry == Some(true) && run.bin.is_some() {
+            let settings = reg.list[TOP_LEVEL_WORKSPACE as usize].settings.clone();
+
+            built = vec![super::output::output_path(&settings, top)];
+        }
+
+        if built.is_empty() {
+            return Ok(());
+        }
+
+        jacket_config::run_bin::choose(built, run.bin.as_deref(), &run.command, shown_built)
+            .map(|_| ())
     }
 
     /// Record whether the top-level program declares an entry point, which

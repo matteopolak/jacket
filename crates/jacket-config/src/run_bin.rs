@@ -1,11 +1,16 @@
-//! Which of the programs a build wrote `jacket run` starts: the only one, or the one
-//! `--bin NAME` names.
+//! Which of the programs a build makes `jacket run` starts: the only one, or the one
+//! `--bin NAME` names. `jacket` chooses among what a build wrote, and `jaic`, under
+//! `jacket run -interp`, among what a build file builds.
 use std::ffi::{OsStr, OsString};
 use std::path::{Path, PathBuf};
 
 /// `jaic_args` without jacket's `--bin NAME` or `--bin=NAME`, and the name. Arguments after `--`
 /// are the program's and are left alone.
-pub(crate) fn take(jaic_args: &[OsString]) -> Result<(Vec<OsString>, Option<String>), String> {
+///
+/// # Errors
+///
+/// `--bin` without a name.
+pub fn take(jaic_args: &[OsString]) -> Result<(Vec<OsString>, Option<String>), String> {
     let mut rest = Vec::with_capacity(jaic_args.len());
     let mut name = None;
     let mut args = jaic_args.iter();
@@ -42,7 +47,7 @@ pub(crate) fn take(jaic_args: &[OsString]) -> Result<(Vec<OsString>, Option<Stri
 }
 
 /// The program's name as `--bin` takes it: the file name without `.exe` or `.wasm`.
-fn name_of(exe: &Path) -> String {
+pub fn name_of(exe: &Path) -> String {
     let name = match exe.extension().and_then(OsStr::to_str) {
         Some("exe" | "wasm") => exe.file_stem(),
         _ => exe.file_name(),
@@ -52,12 +57,16 @@ fn name_of(exe: &Path) -> String {
 }
 
 /// The program to start out of `written`. `command` is the `jacket run` line as typed, which the
-/// error repeats with `--bin` for each choice.
-pub(crate) fn choose(
+/// error repeats with `--bin` for each choice, and `shown` spells a path for a message.
+///
+/// # Errors
+///
+/// Several programs and no `bin`, or a `bin` that names none of them.
+pub fn choose(
     mut written: Vec<PathBuf>,
     bin: Option<&str>,
     command: &[OsString],
-    cwd: &Path,
+    shown: impl Fn(&Path) -> String,
 ) -> Result<PathBuf, String> {
     // A name two programs share picks neither: those are named by their paths.
     let spelled: Vec<String> = written
@@ -73,7 +82,7 @@ pub(crate) fn choose(
             {
                 name
             } else {
-                crate::shown::path(exe, cwd)
+                shown(exe)
             }
         })
         .collect();
@@ -146,13 +155,13 @@ mod tests {
 
     #[test]
     fn programs_that_share_a_name_are_chosen_by_path() {
-        let cwd = Path::new("/p");
+        let shown = |path: &Path| path.strip_prefix("/p").unwrap().display().to_string();
         let written = vec![PathBuf::from("/p/a/tool"), PathBuf::from("/p/b/tool")];
         let error = choose(
             written.clone(),
             None,
             &os(&["jacket", "run", "--", "x y"]),
-            cwd,
+            shown,
         )
         .unwrap_err();
 
@@ -160,9 +169,9 @@ mod tests {
             error.contains("jacket run --bin a/tool -- 'x y'"),
             "{error}"
         );
-        assert!(choose(written.clone(), Some("tool"), &[], cwd).is_err());
+        assert!(choose(written.clone(), Some("tool"), &[], shown).is_err());
         assert_eq!(
-            choose(written, Some("b/tool"), &[], cwd).unwrap(),
+            choose(written, Some("b/tool"), &[], shown).unwrap(),
             Path::new("/p/b/tool")
         );
     }

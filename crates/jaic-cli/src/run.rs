@@ -303,6 +303,11 @@ fn compile_and_run(mut cli: Cli) -> ExitCode {
         return ExitCode::from(1);
     }
 
+    if let Err(message) = Workspaces::check_built_choice(&workspaces, &compiler) {
+        print_error(&message);
+        return ExitCode::from(2);
+    }
+
     if cli.verbose {
         let created = workspaces.borrow().created_workspaces();
 
@@ -813,7 +818,20 @@ fn create_workspaces(
     } else if cli.mode == Mode::Interp && Driver::current() == Driver::Jacket {
         // Under jacket a build file is how the project is built, so running it is running
         // what it builds.
-        Workspaces::run_built_program(&workspaces);
+        let command = jacket_config::env::RUN_COMMAND
+            .non_empty()
+            .map_or_else(Vec::new, |words| {
+                words
+                    .to_string_lossy()
+                    .lines()
+                    .map(std::ffi::OsString::from)
+                    .collect()
+            });
+
+        // jacket refused a `--bin` without a name before it started us.
+        if let Err(message) = Workspaces::run_built_program(&workspaces, command) {
+            print_error(&message);
+        }
     }
 
     workspaces

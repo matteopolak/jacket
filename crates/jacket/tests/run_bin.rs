@@ -56,15 +56,32 @@ fn run(temp: &TempDir, args: &[&str]) -> (Option<i32>, String, String) {
 
 #[test]
 fn several_programs_are_listed_and_bin_picks_one() {
+    listed_and_picked(&[]);
+}
+
+#[test]
+fn several_programs_are_listed_and_bin_picks_one_when_interpreting() {
+    listed_and_picked(&["-interp"]);
+}
+
+fn listed_and_picked(mode: &[&str]) {
     let temp = TempDir::new("jacket-run-bin");
 
     project(&temp);
+    let run = |temp: &TempDir, args: &[&str]| run(temp, &[mode, args].concat());
     let (code, stdout, stderr) = run(&temp, &[]);
+    let typed = [&["jacket", "run"], mode].concat().join(" ");
 
     assert_eq!(code, Some(2), "{stderr}");
     assert!(!stdout.contains("I am"), "{stdout}");
-    assert!(stderr.contains("jacket run --bin client"), "{stderr}");
-    assert!(stderr.contains("jacket run --bin server"), "{stderr}");
+    assert!(
+        stderr.contains(&format!("{typed} --bin client")),
+        "{stderr}"
+    );
+    assert!(
+        stderr.contains(&format!("{typed} --bin server")),
+        "{stderr}"
+    );
 
     let (code, stdout, stderr) = run(&temp, &["--bin", "client"]);
 
@@ -75,6 +92,16 @@ fn several_programs_are_listed_and_bin_picks_one() {
 
     assert_eq!(code, Some(0), "{stderr}");
     assert_eq!(stdout, "I am server\n");
+
+    // A program of its own is the only one there is, and `--bin` still has to name it.
+    let (code, stdout, stderr) = run(&temp, &["--bin", "client", "client.jai"]);
+
+    assert_eq!(code, Some(0), "{stderr}");
+    assert_eq!(stdout, "I am client\n");
+    let (code, _, stderr) = run(&temp, &["--bin", "nobody", "client.jai"]);
+
+    assert_eq!(code, Some(2), "{stderr}");
+    assert!(stderr.contains("no program named `nobody`"), "{stderr}");
 
     let (code, _, stderr) = run(&temp, &["--bin", "nobody"]);
 

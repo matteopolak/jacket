@@ -87,6 +87,51 @@ pub(super) enum Written {
     AwaitingWrite,
 }
 
+/// A build file has nothing of its own to run, so what it builds is run: chooses whether
+/// workspace `id` is that program ([`Workspaces::run_built_program`]).
+fn keep_to_run(
+    shared: &SharedWorkspaces,
+    id: i64,
+    settings: &BuildSettings,
+    compiler: &Compiler,
+) -> Result<(), String> {
+    {
+        let reg = shared.borrow();
+
+        if reg.run_built.is_none()
+            || reg.top_has_entry != Some(false)
+            || settings.output_type != OutputType::Executable
+            || compiler.misses_main()
+        {
+            return Ok(());
+        }
+    }
+
+    let output = output_file(shared, settings, compiler)?;
+    let mut reg = shared.borrow_mut();
+    let Some(run) = &mut reg.run_built else {
+        return Ok(());
+    };
+
+    run.built.push(output.clone());
+    let wanted = run.bin.as_ref().is_none_or(|bin| {
+        jacket_config::run_bin::name_of(&output) == *bin || shown_built(&output) == *bin
+    });
+
+    if wanted && reg.run_target.is_none() {
+        reg.run_target = Some(id);
+    }
+
+    Ok(())
+}
+
+/// A built program's path as a choice between two of one name spells it.
+pub(super) fn shown_built(path: &std::path::Path) -> String {
+    let cwd = std::env::current_dir().unwrap_or_default();
+
+    crate::display_path(path.strip_prefix(&cwd).unwrap_or(path))
+}
+
 /// Code generation is done: queue the write phases and call the backend. `-check` (no
 /// backend) writes nothing, so it sends no write phases: that is how a metaprogram tells it
 /// from a build.
@@ -103,19 +148,7 @@ pub(super) fn write_output(
         return Ok(Written::Done(true));
     }
 
-    {
-        let mut reg = shared.borrow_mut();
-
-        // A build file has nothing of its own to run, so what it builds is run.
-        if reg.run_built_program
-            && reg.run_target.is_none()
-            && reg.top_has_entry == Some(false)
-            && settings.output_type == OutputType::Executable
-            && !compiler.misses_main()
-        {
-            reg.run_target = Some(id);
-        }
-    }
+    keep_to_run(shared, id, &settings, compiler)?;
 
     if shared.borrow().run_target == Some(id) {
         // The embedder runs this program once the metaprogram is done.

@@ -21,6 +21,7 @@ pub mod llvm;
 pub mod packages;
 pub mod pattern;
 pub mod profile;
+pub mod run_bin;
 pub mod schema;
 pub mod test_roots;
 mod test_setup;
