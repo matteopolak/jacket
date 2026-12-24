@@ -109,9 +109,11 @@ gm_vtable_slot_type :: (function: *Function) -> *CType {
         return type;
     }
 
+    // The slot is left an address: a value no procedure type here can pass as C++ does.
     if !gm_vtable_signature(native) {
-        gm_construction_error(tprint("virtual slot signature of `%` requires unverified aggregate/extended/variadic calling ABI", function.name));
-        return null;
+        log("Bindings_Generator: warning: the virtual method `%` has an untyped table slot: its signature cannot be a Jai procedure type\n", function.name);
+        type.pointer_to = generator.type_def_void;
+        return type;
     }
 
     signature := Generator_Session.new_owned(session, Function_Type);

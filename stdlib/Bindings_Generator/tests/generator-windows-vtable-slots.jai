@@ -31,7 +31,8 @@ main :: () {
     assert(contains(text, "take_huge: #type (this: *DispatchHugeSource, value: DispatchHuge) -> s32 #cpp_method;"), "a record over 32 bytes is passed directly");
     assert(!contains(text, "__result_"), "no hidden result parameter is declared");
 
-    // A class with a user-provided constructor is not a plain record; its slot is refused, not passed through.
+    // A class with a user-provided constructor is not a plain record; its slot is left an address, never a signature
+    // that passes it the wrong way.
     refused: W.Generate_Bindings_Options;
 
     array_add(*refused.source_files, tprint("%driven/generator-vtable-non-pod.hpp", #filepath));
@@ -40,17 +41,15 @@ main :: () {
 
     defer array_free(refused.extra_clang_arguments);
     refused.add_generator_command = false;
+    refused_builder, refused_success := W.generate_bindings(refused);
 
-    push_context {
-        context.logger = quiet;
-        refused_builder, refused_success := W.generate_bindings(refused);
+    defer free_buffers(*refused_builder);
+    assert(refused_success && !refused_builder.failed, "the rest of the header is written");
+    refused_text := builder_to_string(*refused_builder);
 
-        defer free_buffers(*refused_builder);
-        assert(!refused_success || refused_builder.failed, "a slot returning a class with a constructor is refused");
-    }
+    defer free(refused_text);
+    assert(contains(refused_text, "its signature cannot be a Jai procedure type"), "the slot says why it has no type");
 }
-
-quiet :: (_text: string, _data: *void, _info: Log_Info) {}
 
 // Ours: generator output for windows vtable slots
 //= exit 0

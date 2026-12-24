@@ -455,7 +455,12 @@ gm_record_metadata :: (record: *Struct, depth := 0) -> *Struct_Extra_Info { // j
             if !type return null;
 
             field := gm_generated_member(session, table, gm_vtable_slot_name(function, index, table), type, index * pointer_size * 8);
-            if !type.type_of_function field.comment.text = Generator_Session.copy_text(session, tprint("// C++ virtual: %", function.name));
+
+            if !type.type_of_function {
+                reason := "";
+                if !(function.decl_flags & .OMIT_FROM_OUTPUT) && !(function.type.type_of_function.flags & .DESTRUCTOR) reason = "; its signature cannot be a Jai procedure type";
+                field.comment.text = Generator_Session.copy_text(session, tprint("// C++ virtual: %%", function.name, reason));
+            }
 
             Generator_Session.append_owned(session, *table.declarations, field);
         }

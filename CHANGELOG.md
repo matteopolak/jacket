@@ -448,6 +448,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 
 #### Bindings
 
+- Bindings no longer fail on a virtual method they cannot type; its table slot is untyped.
 - C++ constructors and destructors defined in a header link when Clang builds the library.
 - Bindings keep a record whose C++ member default calls a function, without the default.
 - `Bindings_Generator` binds a wide `long double` in records and pointers instead of stopping.
