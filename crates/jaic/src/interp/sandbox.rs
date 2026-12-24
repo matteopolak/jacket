@@ -480,6 +480,10 @@ pub struct SandboxHost {
     /// the fixed virtual clock (the language server). Sleeping still only moves the virtual
     /// clock, which is added to what is read.
     pub real_clock: bool,
+    /// The embedder's wall clock, in nanoseconds since 1970, for a host without an operating
+    /// system to read (the playground). It answers the readings that are not steady, with the
+    /// time slept added. The steady ones stay virtual, so the two drift apart.
+    pub wall_clock: Option<fn() -> u64>,
     /// Programs the code starts run for real (the language server in a trusted workspace);
     /// otherwise starting one is refused and counted. Only on Unix.
     pub run_processes: bool,

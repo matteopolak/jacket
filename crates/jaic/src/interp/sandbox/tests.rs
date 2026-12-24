@@ -4,6 +4,7 @@ use std::sync::Arc;
 use super::guest::read_u32;
 use super::*;
 
+mod clock;
 mod mappings;
 mod metadata;
 mod windows;
