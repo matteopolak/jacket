@@ -673,6 +673,7 @@ CPP
 
 Inline_Collection :: struct {
     functions: [..] *Function;
+    wrapped: [..] *Function; // Called by the module through a wrapper that takes pointers.
 }
 
 // The functions a C++ header defines inline that the bindings name.
@@ -683,6 +684,11 @@ binding_inline_collect :: (declaration: *Declaration, raw_data: *void) -> bool {
 
     function := cast(*Function) declaration;
     if !function.type || !function.type.type_of_function return false;
+
+    if gm_needs_value_wrapper(function) && !(function.decl_flags & (.PRIVATE | .PROTECTED)) && !gm_value_wrapper_refusal(function) {
+        if !array_find(collection.wrapped, function) array_add(*collection.wrapped, function);
+    }
+
     if !(function.type.type_of_function.flags & .INLINE) || function.flags & (.VIRTUAL | .PURE_VIRTUAL) || gm_has_no_definition_to_keep(function) return true;
     if !array_find(collection.functions, function) array_add(*collection.functions, function);
 
@@ -694,13 +700,14 @@ binding_emit_inline_definitions :: (builder: *String_Builder, generator: *Genera
     collection: Inline_Collection;
 
     defer array_free(collection.functions);
+    defer array_free(collection.wrapped);
 
     for declaration: generator.flattened_global_scope_members if !binding_walk_output(declaration, binding_inline_collect, *collection) {
         fail_type_emission(builder);
         return;
     }
 
-    if !collection.functions.count return;
+    if !collection.functions.count && !collection.wrapped.count return;
 
     append(builder, options.header);
     append(builder, INLINE_DEFINITIONS_HEAD);
@@ -709,7 +716,137 @@ binding_emit_inline_definitions :: (builder: *String_Builder, generator: *Genera
     for collection.functions if !binding_inline_definition(builder, it) return;
 
     append(builder, "}\n");
+
+    if collection.wrapped.count append(builder, VALUE_WRAPPERS_HEAD);
+    for collection.wrapped if !binding_value_wrapper_definition(builder, it) return;
+
     append(builder, options.footer);
+}
+
+VALUE_WRAPPERS_HEAD :: #string CPP
+#ifdef _WIN32
+#define JAI_EXPORT extern "C" __declspec(dllexport)
+#else
+#define JAI_EXPORT extern "C" __attribute__((visibility("default")))
+#endif
+CPP
+
+// The wrapper of one function that passes a vector: a value of a class or vector is taken by address, a reference as a
+// pointer, and a result of a class or vector is written to the address that comes first.
+binding_value_wrapper_definition :: (builder: *String_Builder, function: *Function) -> bool {
+    cursor := gm_declaration_cursor(cast(*Declaration) function);
+    if clang_Cursor_isNull(cursor) != 0 {
+        log_error("Bindings_Generator: function % has no native declaration\n", function.name);
+        builder.failed = true;
+        return false;
+    }
+
+    native := clang_getCursorType(cursor);
+    policy := clang_getCursorPrintingPolicy(cursor);
+
+    defer if policy clang_PrintingPolicy_dispose(policy);
+
+    parent := clang_getCursorSemanticParent(cursor);
+    count := clang_getNumArgTypes(native);
+    constructor := cursor.kind == .Constructor;
+    method := cursor.kind == .CXXMethod || cursor.kind == .ConversionFunction;
+    object := constructor || (method && clang_CXXMethod_isStatic(cursor) == 0);
+    result := clang_getResultType(native);
+    canonical_result := clang_getCanonicalType(result).kind;
+    nothing := constructor || canonical_result == .Void;
+    reference := canonical_result == .LValueReference || canonical_result == .RValueReference;
+    by_value := !constructor && binding_native_passed_by_address(result);
+    symbol := gm_value_wrapper_symbol(function);
+
+    print_to_builder(builder, "namespace {\nusing %_Result = ", symbol);
+    append_native_c_type(builder, ifx by_value then clang_getUnqualifiedType(result) else result, policy);
+    append(builder, ";\n");
+
+    for 0..count - 1 {
+        print_to_builder(builder, "using %_%= ", symbol, it);
+        append_native_c_type(builder, clang_getArgType(native, cast(u32) it), policy);
+        append(builder, ";\n");
+    }
+
+    append(builder, "}\nJAI_EXPORT ");
+
+    if nothing || by_value append(builder, "void ");
+    else if reference print_to_builder(builder, "Jai_Bare<%_Result>::type *", symbol);
+    else print_to_builder(builder, "%_Result ", symbol);
+
+    print_to_builder(builder, "%(", symbol);
+    written := false;
+
+    if by_value {
+        print_to_builder(builder, "%_Result *out", symbol);
+        written = true;
+    }
+
+    if object {
+        if written append(builder, ", ");
+        written = true;
+        append_native_c_type(builder, clang_getCursorType(parent), policy);
+        append(builder, " *self");
+    }
+
+    for 0..count - 1 {
+        if written append(builder, ", ");
+
+        written = true;
+
+        argument := clang_getArgType(native, cast(u32) it);
+        kind := clang_getCanonicalType(argument).kind;
+        addressed := binding_native_passed_by_address(argument) || kind == .LValueReference || kind == .RValueReference;
+
+        if addressed print_to_builder(builder, "Jai_Bare<%_%>::type *a%", symbol, it, it);
+        else print_to_builder(builder, "Jai_Parameter<void(%_%)>::type a%", symbol, it, it);
+    }
+
+    append(builder, ") {\n    ");
+
+    if by_value print_to_builder(builder, "::new (Jai_Place{ out }) %_Result(", symbol);
+    else if !nothing append(builder, ifx reference then "return &(" else "return ");
+
+    if constructor {
+        append(builder, "::new (Jai_Place{ self }) ");
+        append_native_c_type(builder, clang_getCursorType(parent), policy);
+    } else {
+        spelling := clang_getCursorSpelling(cursor);
+
+        defer clang_disposeString(spelling);
+
+        if object append(builder, "self->");
+        else append_native_scope(builder, parent);
+
+        append(builder, to_string(clang_getCString(spelling)));
+    }
+
+    append(builder, "(");
+
+    for 0..count - 1 {
+        if it append(builder, ", ");
+
+        argument := clang_getArgType(native, cast(u32) it);
+        kind := clang_getCanonicalType(argument).kind;
+
+        if kind == .RValueReference print_to_builder(builder, "static_cast<%_%>(*a%)", symbol, it, it);
+        else if kind == .LValueReference || binding_native_passed_by_address(argument) print_to_builder(builder, "*a%", it);
+        else print_to_builder(builder, "a%", it);
+    }
+
+    append(builder, ")");
+    if by_value || (reference && !nothing) append(builder, ")");
+
+    append(builder, ";\n}\n");
+
+    return !builder.failed;
+}
+
+// Whether the C++ type `type` is a class or a vector passed by value.
+binding_native_passed_by_address :: (type: CXType) -> bool {
+    kind := clang_getCanonicalType(type).kind;
+
+    return kind == .Record || kind == .Vector || kind == .ExtVector;
 }
 
 // One statement that uses `function`: a constructor and a destructor have no address, so they are called.

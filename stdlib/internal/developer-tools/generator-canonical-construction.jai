@@ -655,6 +655,13 @@ gm_build_type :: (native: CXType, cur: CXCursor, accurate: bool, depth: int, sup
         return gm_apply_qualifiers(slot.*, native);
     }
 
+    // A typedef of a system header's vector, such as `__m128`, stands for the vector; another keeps its name.
+    canonical_vector := clang_getCanonicalType(native);
+    if canonical_vector.kind == .Vector || canonical_vector.kind == .ExtVector {
+        named := native.kind == .Elaborated || (native.kind == .Typedef && clang_Location_isInSystemHeader(clang_getCursorLocation(clang_getTypeDeclaration(native))) == 0);
+        if !named return gm_vector_type(native, canonical_vector, cur, depth);
+    }
+
     if native.kind == .NullPtr {
         if !generator.type_def_void {
             generator.type_def_void = Generator_Session.new_owned(session, CType);
@@ -1054,7 +1061,7 @@ gm_build_variable :: (cur: CXCursor, parent: CXCursor, is_argument: bool, functi
             if passed declaration.type = passed;
         }
 
-        if declaration.type.array_element_type {
+        if declaration.type.array_element_type && !(declaration.type.flags & .VECTOR) {
             // `int pair[2]` keeps its length as a pointer to the array; with no length it points to its element.
             sized := declaration.type.array_element_count >= 0 && !declaration.type.array_element_count_expression;
             pointer := Generator_Session.new_owned(gm_current_session(), CType);

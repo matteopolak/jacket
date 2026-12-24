@@ -41,6 +41,7 @@ gm_vtable_value_type :: (type: *CType, depth := 0) -> bool {
     if type.pointer_to return true;
     if type.type_of_enum return gm_vtable_value_type(type.type_of_enum.type, depth + 1);
     if type.type_of_function || type.type_of_declaration || type.hardcoded_jai_string return false;
+    if type.flags & .VECTOR return false;
     if type.array_element_type return type.array_element_count > 0 && gm_vtable_value_type(type.array_element_type, depth + 1);
 
     if type.type_of_struct {

@@ -316,8 +316,144 @@ binding_string_pair_overload :: (builder: *String_Builder, function: *Function, 
     return !builder.failed;
 }
 
+// Whether a by-value `type` crosses a wrapper as a pointer to the value.
+binding_passed_by_address :: (type: *CType) -> bool {
+    value := strip_type(type, typedefs = true);
+    if !value || value.pointer_to return false;
+
+    return value.type_of_struct != null || (value.flags & .VECTOR) != 0;
+}
+
+// A function that passes a value `#foreign` cannot: the symbol is a C++ wrapper that takes pointers, and the procedure
+// of the function's name passes them. See `binding_value_wrappers`.
+binding_value_wrapper :: (builder: *String_Builder, function: *Function, scope: *Declaration) -> bool {
+    type := function.type.type_of_function;
+    options := gp_current_options();
+
+    if !options || !options.get_func_args_for_printing return false;
+
+    outer: [..] *Declaration;
+
+    defer array_free(outer);
+    if !binding_copy_argument_view(options.get_func_args_for_printing(function, type, .OUTER_WRAPPER), *outer) return false;
+
+    by_address := binding_passed_by_address(type.return_type);
+    label := gm_value_wrapper_symbol(function);
+    pointers: [..] Declaration;
+    pointer_types: [..] CType;
+
+    defer array_free(pointers);
+    defer array_free(pointer_types);
+    array_reserve(*pointers, outer.count + 1);
+    array_reserve(*pointer_types, outer.count + 1);
+
+    address_of :: (value: *CType, pointers: *[..] Declaration, types: *[..] CType, name: string) -> *Declaration {
+        array_add(types, .{ pointer_to = value, size = gp_current_generator().pointer_size, alignment = gp_current_generator().pointer_size });
+        array_add(pointers, .{ kind = .DECLARATION, name = name, output_name = name, type = *(types.*)[types.count - 1] });
+
+        return *(pointers.*)[pointers.count - 1];
+    }
+
+    print_to_builder(builder, "% :: (", label);
+
+    written := false;
+    result_name := "result__";
+
+    for argument: outer if argument.output_name == result_name result_name = "result__2";
+
+    if by_address {
+        result := address_of(type.return_type, *pointers, *pointer_types, result_name);
+        if !binding_ordinary_declaration(builder, result, scope, .IN_FUNCTION_ARGS | .NO_SEMICOLON | .NO_INDENT, 0, 0) return false;
+        written = true;
+    }
+
+    for argument: outer {
+        if written append(builder, ", ");
+
+        written = true;
+
+        exposed := argument.*;
+        exposed.expression = null;
+
+        passed := *exposed;
+        if binding_passed_by_address(argument.type) passed = address_of(argument.type, *pointers, *pointer_types, argument.output_name);
+
+        if !binding_ordinary_declaration(builder, passed, scope, .IN_FUNCTION_ARGS | .NO_SEMICOLON | .NO_INDENT, 0, 0) return false;
+    }
+
+    void := is_void_type(type.return_type);
+
+    append(builder, ")");
+
+    if !by_address && !void {
+        append(builder, " -> ");
+        print_type_to_builder(builder, type.return_type, scope, .IN_FUNCTION_RETURN);
+    }
+
+    append(builder, " #c_call ");
+    append_elsewhere(builder, cast(*Declaration) function, label, label);
+    append(builder, ";\n");
+
+    print_to_builder(builder, "% :: (", function.output_name);
+
+    for argument, index: outer {
+        if index append(builder, ", ");
+
+        exposed := argument.*;
+        underlying := find_underlying_type(exposed.type);
+
+        if underlying && (underlying.flags & .REFERENCE) != 0 && underlying.pointer_to && (underlying.pointer_to.flags & .CONST) != 0 exposed.decl_flags |= .POINTER_TO_VALUE;
+
+        if !binding_ordinary_declaration(builder, *exposed, scope, .IN_FUNCTION_ARGS | .NO_SEMICOLON | .NO_INDENT, 0, 0) return false;
+    }
+
+    append(builder, ")");
+
+    if !void {
+        append(builder, " -> ");
+        print_type_to_builder(builder, type.return_type, scope, .IN_FUNCTION_RETURN);
+    }
+
+    append(builder, " #c_call {\n");
+
+    if by_address {
+        print_to_builder(builder, " %: ", result_name);
+        print_type_to_builder(builder, type.return_type, scope, .IN_FUNCTION_RETURN);
+        append(builder, " = ---;\n");
+    }
+
+    append(builder, ifx !void && !by_address then " return " else " ");
+    print_to_builder(builder, "%(", label);
+    if by_address print_to_builder(builder, "*%", result_name);
+
+    for argument, index: outer {
+        if index || by_address append(builder, ", ");
+
+        underlying := find_underlying_type(argument.type);
+        const_reference := underlying && (underlying.flags & .REFERENCE) != 0 && underlying.pointer_to && (underlying.pointer_to.flags & .CONST) != 0;
+
+        if const_reference || (argument.decl_flags & .POINTER_TO_VALUE) != 0 || binding_passed_by_address(argument.type) append(builder, "*");
+
+        append(builder, argument.output_name);
+    }
+
+    append(builder, ");\n");
+    if by_address print_to_builder(builder, " return %;\n", result_name);
+
+    append(builder, "}\n");
+
+    return !builder.failed;
+}
+
 binding_function_declaration :: (builder: *String_Builder, function: *Function, scope: *Declaration, foreign_name: string) -> bool {
     if !looks_like_valid_identifier(function.output_name) return false;
+
+    if gm_needs_value_wrapper(function) {
+        // A function that no wrapper can be written for was left out; a virtual method stays in the table.
+        if !function.library || function.decl_flags & (.PRIVATE | .PROTECTED) || gm_value_wrapper_refusal(function) return true;
+
+        return binding_value_wrapper(builder, function, scope);
+    }
 
     if function.flags & .VIRTUAL && !binding_prints_virtual_function(function) return true;
 

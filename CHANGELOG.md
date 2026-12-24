@@ -68,6 +68,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 
 #### Bindings
 
+- C++ bindings call functions that pass SIMD vectors, such as `__m128`, by value.
 - `Bindings_Generator` reads C++ headers that restate a C or Objective-C library, as metal-cpp does (`namespace_prefixes`, `objc_message_wrappers`).
 - `jacket dep add` adds C and C++ libraries such as SDL3, raylib, FreeType and ImGui at any version ([recipes](docs/tools/recipes.md)).
 - Such a library is imported as `Extensions/Bindings/<Name>`.

@@ -199,7 +199,7 @@ print_function_type_to_builder :: (builder: *String_Builder, type: *Function_Typ
     }
 
     if valid valid = jai_model_function(*fragment, *view, current_scope, flags, 0);
-    if valid && !binding_valist_is_opaque(*view) append_calling_convention_directives(*fragment, *view, false);
+    if valid && !binding_valist_is_opaque(*view) && !gm_signature_holds_vector(*view) append_calling_convention_directives(*fragment, *view, false);
 
     commit_type_fragment(builder, *fragment, valid);
 }
@@ -786,6 +786,13 @@ jai_model_type :: (builder: *String_Builder, type: *CType, scope: *Declaration, 
 
 jai_model_function :: (builder: *String_Builder, function: *Function_Type, scope: *Declaration, flags: Print_Decl_Flags, depth: int) -> bool {
     if !function return false;
+
+    // A procedure type would pass a vector in other registers than C does, so its address is all that is written.
+    if gm_signature_holds_vector(function) {
+        append(builder, "*void /* passes a SIMD vector by value */");
+        return true;
+    }
+
     if !BE_Traversal.enter(.FUNCTION_TYPE, function) return false;
 
     defer BE_Traversal.leave();

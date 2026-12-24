@@ -34,6 +34,7 @@ CType :: struct {
         BOOL;
         REFERENCE; // A C++ reference; the type is then a pointer.
         INSERTED; // A pointer the generator added in place of an array.
+        VECTOR; // A SIMD vector, written as an array of its elements.
     }
 }
 

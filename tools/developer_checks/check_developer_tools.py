@@ -43,6 +43,7 @@ CHECKS = [
     ("check_developer_cpp_custom", ()),
     ("check_developer_vtables", ()),
     ("check_developer_cpp_wrappers", ("Darwin", "Linux")),
+    ("check_developer_vector_values", ("Darwin", "Linux")),
     ("check_developer_objc_wrapper", ()),
     ("check_developer_driven", ("Darwin",)),
     ("check_developer_type_emission", ()),

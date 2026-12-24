@@ -107,6 +107,8 @@ modifiers_check_omission :: (func: *Function) {
         reason = "inline function";
     } else if options.inline_definitions_name && flags & .INLINE && !(func.flags & (.VIRTUAL | .PURE_VIRTUAL)) && gm_has_no_definition_to_keep(func) {
         reason = "inline function that no other code can use";
+    } else if !(func.flags & (.VIRTUAL | .PURE_VIRTUAL)) && gm_signature_holds_vector(func.type.type_of_function) {
+        reason = gm_value_wrapper_refusal(func);
     }
 
     if !reason return;

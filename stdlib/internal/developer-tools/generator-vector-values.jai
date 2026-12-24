@@ -1,0 +1,118 @@
+// SIMD vectors (`__m128`, `float32x4_t` and other vector types) and the functions that pass one by value.
+//
+// A vector is written as an array with C's alignment, which lays it out as C does but is not passed in the registers C
+// passes a vector in. A C++ function that takes or returns one, or a record holding one, is therefore called through a
+// wrapper in the unit of `generate_inline_definitions`, which takes pointers. The same wrapper stands in for a virtual
+// method whose table slot cannot be typed.
+#scope_module
+#import "Basic";
+
+// The vector `native`, whose canonical type is `canonical`, as an array of its elements.
+gm_vector_type :: (native: CXType, canonical: CXType, cur: CXCursor, depth: int) -> *CType {
+    session := gm_current_session();
+    generator := gm_active_generator();
+    element := clang_getElementType(canonical);
+    count := clang_getNumElements(canonical);
+    size := clang_Type_getSizeOf(canonical);
+
+    result := Generator_Session.new_owned(session, CType);
+    result.size = size;
+    result.alignment = clang_Type_getAlignOf(canonical);
+    result.flags |= .VECTOR;
+
+    // An element the module has no type for, such as `__bf16`, leaves the vector as its bytes.
+    if gm_scalar_slot(generator, element) && count > 0 && count * clang_Type_getSizeOf(element) == size {
+        result.array_element_type = gm_build_type(element, cur, false, depth + 1);
+        result.array_element_count = count;
+        if !result.array_element_type return null;
+    } else {
+        bytes := gm_metadata_byte_storage(size);
+        result.array_element_type = bytes.array_element_type;
+        result.array_element_count = size;
+    }
+
+    return gm_apply_qualifiers(result, native);
+}
+
+// Whether a value of `type` holds a vector: it is one, or a record or array with one inside. A pointer holds none.
+gm_holds_vector :: (type: *CType, depth := 0) -> bool {
+    if depth > 64 return false;
+
+    while type && (type.type_of_typedef || type.type_of_enum) {
+        if type.type_of_enum return false;
+        type = type.type_of_typedef.type;
+    }
+
+    if !type || type.pointer_to return false;
+    if type.flags & .VECTOR return true;
+    if type.array_element_type return gm_holds_vector(type.array_element_type, depth + 1);
+    if !type.type_of_struct return false;
+
+    record := type.type_of_struct;
+
+    for parent: record.parents if parent && gm_holds_vector(parent.type, depth + 1) return true;
+
+    for member: record.declarations {
+        if !member || member.storage_class == .Static continue;
+
+        anonymous := member.kind == .STRUCT && ((cast(*Struct) member).flags & .IS_ANON) != 0;
+        if member.kind != .DECLARATION && !anonymous continue;
+        if gm_holds_vector(member.type, depth + 1) return true;
+    }
+
+    return false;
+}
+
+// Whether a signature passes a vector by value, in its result or a parameter.
+gm_signature_holds_vector :: (type: *Function_Type) -> bool {
+    if !type return false;
+    if gm_holds_vector(type.return_type) return true;
+    for argument: type.arguments if argument && gm_holds_vector(argument.type) return true;
+
+    return false;
+}
+
+// Whether `function` can only be called through a wrapper that takes pointers.
+gm_needs_value_wrapper :: (function: *Function) -> bool {
+    if !function || !function.type || !function.type.type_of_function return false;
+
+    type := function.type.type_of_function;
+    if type.flags & (.OBJC_METHOD | .OBJC_CLASS_METHOD | .DESTRUCTOR) return false;
+    if gm_signature_holds_vector(type) return true;
+
+    return (function.flags & .VIRTUAL) != 0 && gm_metadata_native_abi() && !gm_vtable_signature(type);
+}
+
+// Why no wrapper can be written for `function`, or "" when one can.
+gm_value_wrapper_refusal :: (function: *Function) -> string {
+    options := gp_current_options();
+    if !options || !options.inline_definitions_name return "passes a SIMD vector by value, which only a C++ library built with its inline definitions unit can take";
+
+    cursor := gm_declaration_cursor(cast(*Declaration) function);
+    if clang_Cursor_isNull(cursor) != 0 return "passes a SIMD vector by value and has no declaration to wrap";
+
+    type := function.type.type_of_function;
+    if type.flags & .VARIADIC return "passes a SIMD vector by value and is variadic";
+    if function.decl_flags & (.PRIVATE | .PROTECTED | .TEMPLATE) return "passes a SIMD vector by value and no other code can use it";
+    if clang_Type_getCXXRefQualifier(clang_getCursorType(cursor)) != .None return "passes a SIMD vector by value and has a reference qualifier";
+    if cursor.kind == .Constructor && clang_CXXRecord_isAbstract(clang_getCursorSemanticParent(cursor)) != 0 return "constructs an abstract class";
+
+    return "";
+}
+
+// The symbol of the wrapper of `function`, from the name the compiler gives the function itself, so that the module
+// and the C++ unit agree and overloads differ.
+gm_value_wrapper_symbol :: (function: *Function) -> string {
+    cursor := gm_declaration_cursor(cast(*Declaration) function);
+    mangled := clang_Cursor_getMangling(cursor);
+
+    defer clang_disposeString(mangled);
+    hash: u64 = 0xcbf29ce484222325;
+
+    for to_string(clang_getCString(mangled)) {
+        hash ^= cast(u64) it;
+        hash *= 0x100000001b3;
+    }
+
+    return tprint("jai_byvalue_%_%", gp_current_options().inline_definitions_name, formatInt(hash, base = 16));
+}

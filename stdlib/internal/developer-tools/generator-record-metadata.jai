@@ -2,6 +2,7 @@
 #import "Basic";
 #import "String";
 #load "generator-vtable-abi.jai";
+#load "generator-vector-values.jai";
 #load "generator-bitfield-layout.jai";
 
 gm_generated_member :: (session: *Generator_Session.Session, record: *Struct, name: string, type: *CType, offset: int) -> *Declaration {

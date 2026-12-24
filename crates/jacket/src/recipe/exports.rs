@@ -37,8 +37,10 @@ pub(super) fn names(
                 continue;
             };
             let name = written(file.format(), name);
-            let mut wanted =
-                own.contains(path) || (!wrappers.is_empty() && name.starts_with(wrappers));
+            // `jai_byvalue_` is the generator's wrapper of a function that passes a SIMD vector.
+            let mut wanted = own.contains(path)
+                || name.starts_with("jai_byvalue_")
+                || (!wrappers.is_empty() && name.starts_with(wrappers));
 
             for (prefix, seen) in prefixes.iter().zip(&mut matched) {
                 if outermost(name).starts_with(prefix.as_str()) {

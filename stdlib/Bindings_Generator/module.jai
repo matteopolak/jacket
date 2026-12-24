@@ -62,6 +62,10 @@
 //
 // The target triple and the module's `TARGET_OS` must agree.
 //
+// ## SIMD vectors
+//
+// A vector type is written as an array of its elements with C's alignment. A C++ function that passes one by value, or a class holding one, is bound through a wrapper that takes pointers: `generate_inline_definitions` writes the wrappers into its C++ unit, which the library is built with. Without that unit (`inline_definitions_name` is empty, or the headers are C) such a function is left out, and a procedure type with a vector in it is `*void`. `tools/developer_checks/check_developer_vector_values.py` calls the wrappers in a built library.
+//
 // ## Records aligned as a whole
 //
 // A record that an `aligned` attribute aligns as a whole becomes `struct #align N`, so C and Jai pass it by value the
