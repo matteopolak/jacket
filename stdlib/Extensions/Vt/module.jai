@@ -110,6 +110,7 @@ Vt_Parser :: struct {
     utf_code: u32;
     utf_min: u32;
     utf_left: int;
+    string_left: int; // bytes to come of a UTF-8 character inside a string
 }
 
 // Parses `bytes` and calls `callback` for each action, in order. Chunks may split a sequence or a
@@ -191,6 +192,7 @@ clear_sequence :: (p: *Vt_Parser) {
     p.private_marker = 0;
     p.osc_count = 0;
     p.osc_field_count = 1;
+    p.string_left = 0;
     p.dropped = false;
 }
 
@@ -254,6 +256,18 @@ utf8 :: (p: *Vt_Parser, b: u8, cb: Vt_Callback, data: *void) -> bool {
     return false;
 }
 
+// Whether `b` belongs to a UTF-8 character inside a string, whose text goes on as bytes. Called for every byte of one.
+continues_character :: (p: *Vt_Parser, b: u8) -> bool {
+    if p.string_left && b >= 0x80 && b <= 0xbf {
+        p.string_left -= 1;
+        return true;
+    }
+
+    p.string_left = ifx b >= 0xc2 && b <= 0xdf then 1 else ifx b >= 0xe0 && b <= 0xef then 2 else ifx b >= 0xf0 && b <= 0xf4 then 3 else 0;
+
+    return false;
+}
+
 step :: (p: *Vt_Parser, b: u8, cb: Vt_Callback, data: *void) -> Vt_Error {
     if p.state == .GROUND && utf8(p, b, cb, data) return .{};
 
@@ -270,7 +284,10 @@ step :: (p: *Vt_Parser, b: u8, cb: Vt_Callback, data: *void) -> Vt_Error {
         return .{};
     }
 
-    if p.options.c1 && b >= 0x80 && b <= 0x9f {
+    in_string := p.state == .OSC_STRING || p.state == .DCS_PASSTHROUGH || p.state == .DCS_IGNORE || p.state == .SOS_PM_APC_STRING;
+    continues := in_string && continues_character(p, b);
+
+    if p.options.c1 && b >= 0x80 && b <= 0x9f && !continues {
         leave(p, cb, data, true);
         clear_sequence(p);
         if b == 0x90 p.state = .DCS_ENTRY;

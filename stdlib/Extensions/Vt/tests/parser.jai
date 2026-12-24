@@ -49,6 +49,34 @@ c1_is_opt_in_and_utf8_continuations_win :: () {
 
     defer free(text);
     expect_equal(text, "PRINT:155[]?0|CSI_DISPATCH:109/2:false[]?0|");
+
+    // In strings too: the last byte of a curly quote (E2 80 9C) and of OE (C5 92) do not end them.
+    for 0..3 {
+        title := trace("\x1b]0;\xe2\x80\x9cok\xc5\x92\x9cA", it, .{ c1 = true });
+
+        defer free(title);
+        ended_by_bell := trace("\x1b]0;\xe2\x80\x9cok\xc5\x92\x07A", 0);
+
+        defer free(ended_by_bell);
+        expect_equal(title, ended_by_bell);
+
+        device := trace("\x1bPq\xe2\x80\x9c\x9cA", it, .{ c1 = true });
+
+        defer free(device);
+        expect_equal(device, "DCS_HOOK:113/0:false[]?0|DCS_PUT:226[]?0|DCS_PUT:128[]?0|DCS_PUT:156[]?0|DCS_UNHOOK:0[]?0|PRINT:65[]?0|");
+
+        ignored := trace("\x1b_\xe2\x80\x9cx\x9cA", it, .{ c1 = true });
+
+        defer free(ignored);
+        expect_equal(ignored, "PRINT:65[]?0|");
+
+        // A character that breaks off leaves the control that follows it one.
+        broken := trace("\x1b_\xe2A\x9cA", it, .{ c1 = true });
+
+        defer free(broken);
+        expect_equal(broken, "PRINT:65[]?0|");
+    }
+
     disabled := trace("\x9b2m", 0);
 
     defer free(disabled);

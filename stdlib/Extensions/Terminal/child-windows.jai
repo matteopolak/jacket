@@ -3,8 +3,8 @@
 
 #scope_module
 
-open_windows_session :: (shell: string, command: string, cols: int, rows: int) -> Session, bool {
-    result: Session;
+open_windows_child :: (shell: string, command: string, cols: int, rows: int, directory: string) -> Child, bool {
+    result: Child;
 
     if cols < 1 || rows < 1 || cols > 32767 || rows > 32767 || !shell.count return result, false;
 
@@ -38,7 +38,7 @@ open_windows_session :: (shell: string, command: string, cols: int, rows: int) -
         return result, false;
     }
 
-    process, started := start_on_console(console, line);
+    process, started := start_on_console(console, line, directory);
 
     if !started {
         W.ClosePseudoConsole(console);
@@ -52,8 +52,8 @@ open_windows_session :: (shell: string, command: string, cols: int, rows: int) -
     return result, true;
 }
 
-read_windows_session :: (session: *Session, buffer: [] u8) -> int {
-    handles := *session.windows;
+read_windows_session :: (child: *Child, buffer: [] u8) -> int {
+    handles := *child.windows;
 
     if !handles.output return -1;
 
@@ -62,17 +62,17 @@ read_windows_session :: (session: *Session, buffer: [] u8) -> int {
     if W.PeekNamedPipe(handles.output, null, 0, null, *available, null) == .FALSE return -1;
 
     if available == 0 {
-        if !windows_poll_exit(session) return 0;
+        if !windows_poll_exit(child) return 0;
 
         // The child is gone and nothing is waiting. Closing the console makes it flush its last output and then end the
-        // pipe, so the reads that follow give what is left and then the end.
+        // pipe. Both take a moment, so the end is when the pipe is broken, not when it is empty.
         if handles.console {
             W.ClosePseudoConsole(handles.console);
             handles.console = null;
         }
 
         if W.PeekNamedPipe(handles.output, null, 0, null, *available, null) == .FALSE return -1;
-        if available == 0 return -1;
+        if available == 0 return 0;
     }
 
     want := cast(u32) min(cast(s64) available, buffer.count);
@@ -84,44 +84,47 @@ read_windows_session :: (session: *Session, buffer: [] u8) -> int {
     return got;
 }
 
-write_windows_session :: (session: *Session, text: string) -> int {
-    if !session.windows.input || !text.count return 0;
+write_windows_session :: (child: *Child, text: string) -> accepted: int, open: bool {
+    if !child.windows.input return 0, false;
 
     written: u32;
-    count := cast(u32) min(cast(s64) text.count, 1 << 16);
 
-    if W.WriteFile(session.windows.input, text.data, count, *written) == .FALSE return 0;
+    if text.count {
+        count := cast(u32) min(cast(s64) text.count, 1 << 16);
 
-    return written;
+        if W.WriteFile(child.windows.input, text.data, count, *written) == .FALSE return 0, false;
+    }
+
+    return written, written > 0 || !windows_poll_exit(child);
 }
 
-resize_windows_session :: (session: *Session, cols: int, rows: int) -> bool {
-    if cols < 1 || rows < 1 || cols > 32767 || rows > 32767 || !session.windows.console return false;
+resize_windows_session :: (child: *Child, cols: int, rows: int) -> bool {
+    if cols < 1 || rows < 1 || cols > 32767 || rows > 32767 || !child.windows.console return false;
 
-    return W.ResizePseudoConsole(session.windows.console, .{ cast(s16) cols, cast(s16) rows }) >= 0;
+    return W.ResizePseudoConsole(child.windows.console, .{ cast(s16) cols, cast(s16) rows }) >= 0;
 }
 
-windows_poll_exit :: (session: *Session) -> bool {
-    process := session.windows.process;
+windows_poll_exit :: (child: *Child) -> bool {
+    process := child.windows.process;
 
-    if session.exited || !process return session.exited;
+    if child.exited || !process return child.exited;
 
     if W.WaitForSingleObject(process, 0) == W.WAIT_OBJECT_0 {
         code: u32;
 
         W.GetExitCodeProcess(process, *code);
-        session.status = cast,force(s32) code;
-        session.exited = true;
+        child.status = cast,force(s32) code;
+        child.exited = true;
     }
 
-    return session.exited;
+    return child.exited;
 }
 
-close_windows_session :: (session: *Session) {
-    handles := *session.windows;
+close_windows_session :: (child: *Child) {
+    handles := *child.windows;
 
     if handles.process {
-        if !windows_poll_exit(session) {
+        if !windows_poll_exit(child) {
             W.TerminateProcess(handles.process, 1);
             W.WaitForSingleObject(handles.process, 0xffffffff);
         }
@@ -192,7 +195,7 @@ to_wide :: (text: string) -> *u16 {
     return wide;
 }
 
-start_on_console :: (console: W.HPCON, line: *u16) -> W.HANDLE, bool {
+start_on_console :: (console: W.HPCON, line: *u16, directory: string) -> W.HANDLE, bool {
     size: u64;
 
     // The first call only reports how large the attribute list must be, and fails.
@@ -222,7 +225,16 @@ start_on_console :: (console: W.HPCON, line: *u16) -> W.HANDLE, bool {
     startup.StartupInfo.hStdError = W.INVALID_HANDLE_VALUE;
     info: W.PROCESS_INFORMATION;
 
-    if W.CreateProcessW(null, line, null, null, .FALSE, W.EXTENDED_STARTUPINFO_PRESENT | W.CREATE_UNICODE_ENVIRONMENT, null, null, *startup.StartupInfo, *info) == .FALSE return null, false;
+    directory_wide: *u16;
+
+    if directory.count directory_wide = to_wide(directory);
+
+    defer free(directory_wide);
+
+    if W.CreateProcessW(null, line, null, null, .FALSE, W.EXTENDED_STARTUPINFO_PRESENT | W.CREATE_UNICODE_ENVIRONMENT, null, directory_wide, *startup.StartupInfo, *info) == .FALSE {
+        if W.GetLastError() == 267 Windows_Text.log_refused_working_folder(directory); // ERROR_DIRECTORY
+        return null, false;
+    }
 
     W.CloseHandle(info.hThread);
 
@@ -231,3 +243,4 @@ start_on_console :: (console: W.HPCON, line: *u16) -> W.HANDLE, bool {
 
 #import "Basic";
 #import "String";
+Windows_Text :: #import "internal/files/windows-text";
