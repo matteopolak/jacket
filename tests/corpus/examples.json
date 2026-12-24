@@ -438,6 +438,15 @@
       "stdout_contains": []
     },
     {
+      "id": "chess",
+      "directory": "examples/chess",
+      "main": "main.jai",
+      "title": "Chess",
+      "summary": "Chess against the computer in a terminal: all the rules, and an alpha-beta opponent that searches on several threads (native only: starts threads).",
+      "mode": "check",
+      "stdout_contains": []
+    },
+    {
       "id": "mirror",
       "directory": "examples/mirror",
       "main": "main.jai",
