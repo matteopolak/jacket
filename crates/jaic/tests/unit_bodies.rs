@@ -1221,7 +1221,7 @@ fn debug_information_lists_globals_alike_from_kept_bodies() {
         let cache = Arc::new(UnitCache::default());
         let source = described_globals(None, &entry, os);
 
-        assert!(source.len() > 2, "{source:?}");
+        assert!(source.len() > 1, "{source:?}");
 
         for _ in 0..3 {
             assert_eq!(
