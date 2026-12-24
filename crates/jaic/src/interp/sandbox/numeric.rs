@@ -477,15 +477,31 @@ mod tests {
                 (52, 1023, 0x7ff, 1u64 << 63)
             };
 
-            for _ in 0..2048 {
+            // The ends of the subnormal and normal ranges, of each sign, which random
+            // fields all but never give; then random ones, fewer where Miri interprets them.
+            let smallest_normal = 1u64 << fraction;
+            let largest = (exponent_mask << fraction) - 1;
+            let edges = [0, 1, smallest_normal - 1, smallest_normal, largest]
+                .into_iter()
+                .flat_map(|bits| [bits, bits | sign_mask]);
+            let random = std::iter::repeat_with(|| {
                 seed ^= seed << 13;
                 seed ^= seed >> 7;
                 seed ^= seed << 17;
-                let bits = if narrow {
+
+                if narrow {
                     seed & 0xffff_ffff
                 } else {
                     seed
-                };
+                }
+            })
+            .take(if cfg!(miri) {
+                128
+            } else {
+                2048
+            });
+
+            for bits in edges.chain(random) {
                 let exponent = (bits >> fraction) & exponent_mask;
 
                 if exponent == exponent_mask {
