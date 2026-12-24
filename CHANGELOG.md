@@ -424,6 +424,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - Text at huge sizes no longer renders, at gigabytes each, glyphs the atlas cannot hold.
 - Extensions/Geometry finds where nearly parallel segments meet instead of reporting them apart.
 - On Windows, a working folder too long to start a program in is logged as the reason.
+- `Extensions/Audio` opens Vorbis files with long or non-ASCII paths on Windows.
 
 #### Bindings
 
