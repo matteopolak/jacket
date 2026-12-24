@@ -229,3 +229,29 @@ previous_grapheme_takes_any_offset :: () {
         assert(error.kind == .NONE && start == expected, "offset % gave %, %", index, start, error.kind);
     }
 } @test
+
+// Laying a document out asks for the runs of each of its lines, here each a paragraph.
+bidi_runs_finds_the_paragraph_of_a_line :: () {
+    b: String_Builder;
+
+    defer free_buffers(*b);
+    for 1..50000 append(*b, "a \xd7\x90\n");
+
+    text := builder_to_string(*b);
+
+    defer free(text);
+    levels, error := bidi_levels(text, .AUTO);
+
+    defer free(*levels);
+    assert(error.kind == .NONE && levels.paragraphs.count == 50000);
+
+    runs: [..] Bidi_Run;
+
+    defer array_free(runs);
+
+    for levels.paragraphs {
+        runs.count = 0;
+        assert(bidi_runs(levels, it.start, it.end, *runs).kind == .NONE);
+        assert(runs.count == 3 && runs[0].start == it.start && runs[runs.count - 1].end == it.end);
+    }
+} @test
