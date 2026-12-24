@@ -37,6 +37,13 @@ the_title_and_the_id_are_the_heading_without_its_markup :: () {
     expect(contains(rendered.html, "<h1 id=\"using-a-b-links-a-logo\">"), rendered.html);
 } @test
 
+headings_in_other_scripts_keep_their_letters_in_the_id :: () {
+    expect_equal(html("# Über uns"), "<h1 id=\"Über-uns\">Über uns</h1>\n");
+    expect_equal(html("# 日本語"), "<h1 id=\"日本語\">日本語</h1>\n");
+    expect_equal(html("# One — two"), "<h1 id=\"one-two\">One — two</h1>\n");
+    expect_equal(html("# !!!"), "<h1>!!!</h1>\n");
+} @test
+
 a_hash_without_a_space_is_text :: () {
     expect_equal(html("#hashtag"), "<p>#hashtag</p>\n");
     expect_equal(html("####### seven"), "<p>####### seven</p>\n");

@@ -56,18 +56,29 @@ plain_text :: (html: string) -> string {
     return builder_to_string(*out,, temp);
 }
 
-// `Hello, World!` becomes `hello-world`: lower case letters and digits, one dash for each run of
-// anything else. The result is in temporary storage.
+// `Hello, World!` becomes `hello-world`: letters and digits, ASCII ones in lower case, and one
+// dash for each run of spaces and punctuation. Characters outside ASCII are kept, except the
+// general punctuation block (dashes, curly quotes, ellipsis). The result is in temporary storage.
 slugify :: (text: string) -> string {
     out: String_Builder;
     pending_dash := false;
+    i := 0;
 
-    for text {
-        c := it;
+    while i < text.count {
+        c := text[i];
 
         if c >= #char "A" && c <= #char "Z" c += 32;
 
-        if is_word_character(c) {
+        // U+2000 to U+207F are 0xE2 0x80 xx and 0xE2 0x81 xx in UTF-8.
+        punctuation := c == 0xE2 && i + 2 < text.count && (text[i + 1] == 0x80 || text[i + 1] == 0x81);
+
+        if punctuation {
+            pending_dash = true;
+            i += 3;
+            continue;
+        }
+
+        if is_word_character(c) || c >= 0x80 {
             if pending_dash && builder_string_length(*out) > 0 append(*out, #char "-");
 
             pending_dash = false;
@@ -75,6 +86,8 @@ slugify :: (text: string) -> string {
         } else {
             pending_dash = true;
         }
+
+        i += 1;
     }
 
     return builder_to_string(*out,, temp);
