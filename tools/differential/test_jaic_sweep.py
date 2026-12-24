@@ -365,6 +365,13 @@ class WindowsSetupTests(unittest.TestCase):
                 for argument in (a for command in case.get("setup", []) for a in command):
                     self.assertNotIn('"', argument, case["id"])
 
+    def test_sed_scripts_run_on_windows_are_not_read_as_file_patterns(self):
+        # Those tools expand an argument that holds one of these characters, which drops its backslashes.
+        for case in upstream_manifest.cases():
+            if "windows-x64" in case.get("only", []):
+                for argument in (a for command in case.get("setup", []) if command[0] == "sed" for a in command):
+                    self.assertNotRegex(argument, r"[?*\['(){}]", case["id"])
+
 
 if __name__ == "__main__":
     unittest.main()
