@@ -169,18 +169,9 @@ fn try_build(args: &[OsString], ctx: &Context) -> Result<PathBuf, String> {
     let jaic = crate::tools::locate(crate::tools::JAIC, "jacket build")?;
     let name = crate::android::project_name(loaded);
     let (bundle_id, executable) = plist::identifiers(&name);
-    let folder = crate::output::folder(project, Some(&loaded.config), ctx.cwd)?;
-    let out = folder.join("out").join(kind.word()).join(&ctx.profile.name);
-    let stage = folder
-        .join("cache")
-        .join(kind.word())
-        .join(&ctx.profile.name);
+    let session = crate::output::Session::open(project, Some(&loaded.config), ctx.cwd)?;
+    let (out, stage) = session.packaged(kind.word(), &ctx.profile.name)?;
     let rest = crate::target_words::replace(args, kind.word(), &[]);
-
-    for dir in [&out, &stage] {
-        std::fs::create_dir_all(dir)
-            .map_err(|e| format!("cannot write `{}`: {e}", dir.display()))?;
-    }
 
     let mut argv = compile::jaic_argv(false, &rest, ctx)?;
 

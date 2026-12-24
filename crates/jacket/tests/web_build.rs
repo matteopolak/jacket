@@ -217,3 +217,21 @@ fn web64_builds_a_memory64_module() {
 
     assert!(ok, "{text}");
 }
+
+#[test]
+fn a_web_build_registers_its_output_folder() {
+    if !toolchain::buildable("wasm32-unknown-web") {
+        return;
+    }
+
+    let root = project("web-folder");
+    let (ok, text) = jacket(&root, &["build", "--target", "web"]);
+
+    assert!(ok, "{text}");
+    assert!(root.join("target/.gitignore").is_file(), "git sees target/");
+
+    let (ok, text) = jacket(&root, &["clean"]);
+
+    assert!(ok, "{text}");
+    assert!(!root.join("target").exists(), "{text}");
+}

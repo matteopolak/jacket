@@ -116,14 +116,9 @@ fn try_build(args: &[OsString], bundle: bool, ctx: &Context) -> Result<Made, Str
     let project = loaded.dir();
     let name = project_name(loaded);
     let (package, library) = manifest::identifiers(&name);
-    let folder = crate::output::folder(project, Some(&loaded.config), ctx.cwd)?;
-    let out = folder.join("out").join("android").join(&ctx.profile.name);
-    let stage = folder.join("cache").join("android").join(&ctx.profile.name);
+    let session = crate::output::Session::open(project, Some(&loaded.config), ctx.cwd)?;
+    let (out, stage) = session.packaged("android", &ctx.profile.name)?;
     let rest = without_target(args);
-
-    std::fs::create_dir_all(&out).map_err(|e| format!("cannot write `{}`: {e}", out.display()))?;
-    std::fs::create_dir_all(&stage)
-        .map_err(|e| format!("cannot write `{}`: {e}", stage.display()))?;
 
     let mut libraries = Vec::new();
 
