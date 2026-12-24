@@ -413,13 +413,13 @@ copy_selection_to_clipboard :: (state: *Text_Input_State, cut := false) {
 
 // Inserts the clipboard text at the cursor with [insert_text], replacing the selection.
 //
-// Reports a native failure and leaves the text unchanged when the result would not fit.
+// A result that would not fit is refused: the text stays as it was and the refusal is written to standard error.
 // Sources: [@jblow-stream-2025-03-19-macrodata-refinement, 1:12:16], [@jblow-stream-2023-01-31-compilermans, 2:42:46], [@jblow-stream-2022-03-13-ui-situation, 0:23:12]
 insert_clipboard_at_cursor :: (state: *Text_Input_State) {
     clipboard := clipboard_read();
 
     defer free(clipboard);
-    if !insert_text(state, clipboard) report_native_failure("Clipboard text exceeds input capacity");
+    insert_user_text(state, clipboard);
 }
 
 // Moves the cursor one character left, to the previous character boundary.
