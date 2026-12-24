@@ -529,6 +529,9 @@ mod parsing;
 mod patience;
 pub use parsing::verify_relexing;
 #[cfg(test)]
+#[path = "awaited_compile_tests.rs"]
+mod awaited_compile_tests;
+#[cfg(test)]
 #[path = "path_identity_tests.rs"]
 mod path_identity_tests;
 mod programs;

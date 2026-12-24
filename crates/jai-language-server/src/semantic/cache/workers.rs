@@ -78,6 +78,9 @@ struct Pending {
     /// What it makes is not wanted any more (`drop_result`). A lent analysis whose lints gave
     /// way to other work is still wanted.
     dropped: bool,
+    /// A request waits for the compile (see `Cache::set_answering`): work nobody waits for does
+    /// not drop it.
+    awaited: bool,
     out: Out,
     /// Files whose contents changed on disk since it was handed over: a compile that read one
     /// is dropped when it comes back, as a kept one is (`invalidate`).
@@ -417,6 +420,7 @@ impl Cache {
             id,
             stop,
             dropped: false,
+            awaited: false,
             out,
             changed: Vec::new(),
             moved: Vec::new(),
@@ -680,9 +684,10 @@ impl Cache {
 
         if let Some(found) = workers
             .pending
-            .iter()
+            .iter_mut()
             .find(|p| p.answers(started.inputs.key, started.defers))
         {
+            found.awaited |= self.answering;
             let lent = matches!(found.out, Out::Lent { .. });
 
             self.compiles -= 1;
@@ -695,6 +700,18 @@ impl Cache {
                 self.checking += 1;
             }
 
+            return;
+        }
+
+        // A compile nobody waits for (a completion's placeholder text) does not take the place
+        // of one a request waits for: each would drop the other's for ever. It is asked for
+        // again, and runs once that one is in.
+        if !self.answering
+            && workers.pending.iter().any(|p| {
+                p.awaited && !p.dropped && p.of_program(&started.root, &started.dirs, started.os)
+            })
+        {
+            self.compiles -= 1;
             return;
         }
 
@@ -724,6 +741,7 @@ impl Cache {
             id,
             stop,
             dropped: false,
+            awaited: self.answering,
             out: Out::Compile(started),
             changed: Vec::new(),
             moved: Vec::new(),
