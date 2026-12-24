@@ -682,7 +682,9 @@ read_scalar :: (r: *Reader, value: *$T, $kind: Scalar) -> bool {
         #if kind == .STRING if !r.options.skip_utf8 && !Utf8.is_valid(bytes) return fail(r, .BAD_UTF8);
         if value.data release_scalar(r, value, kind);
 
-        if !r.options.borrow {
+        // An empty payload is never a view: one at the end of the input would point past it, where
+        // free takes the pointer for an allocation.
+        if !r.options.borrow || !n {
             // The following copy initializes every byte; avoid clearing it first.
             owned := payload_bytes(r, n);
             if n memcpy(owned.data, bytes.data, n);
