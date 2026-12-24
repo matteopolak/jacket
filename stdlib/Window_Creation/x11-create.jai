@@ -18,7 +18,8 @@
 // ```
 // Sources: [@tsoding-daily-2025-02-16-making-ui-jai, 0:03:14], [@konnortimmons1297/code_searcher, code_search.jai:539], [@irvingwash/pcompa, main.jai:299]
 create_window :: (width: int, height: int, window_name: string, window_x := 0, window_y := 0, parent: Window_Type = None, background_color_rgb := DEFAULT_WINDOW_CREATION_COLOR, wanted_msaa: s32 = DEFAULT_MSAA) -> Window {
-    if width <= 0 || height <= 0 || width > 0x7fffffff || height > 0x7fffffff return None;
+    // X carries a window's size in 16 bits.
+    if width <= 0 || height <= 0 || width > 0xffff || height > 0xffff return None;
 
     display := Connection.get_display();
     if !display return None;
