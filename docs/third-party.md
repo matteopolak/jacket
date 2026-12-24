@@ -31,6 +31,7 @@ Each recipe in `tools/bindings/recipes/` builds a library from its upstream sour
 | Recipe | Upstream | License |
 | --- | --- | --- |
 | `box2d` | erincatto/box2d | zlib |
+| `box3d` | erincatto/box3d | MIT |
 | `cgltf` | jkuhlmann/cgltf | MIT |
 | `enet` | lsalzman/enet | MIT |
 | `glfw` | glfw/glfw | zlib |

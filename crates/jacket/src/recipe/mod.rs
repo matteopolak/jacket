@@ -66,6 +66,11 @@ const SHIPPED: &[Shipped] = &[
         &[],
     ),
     (
+        "box3d",
+        include_str!("../../../../tools/bindings/recipes/box3d.toml"),
+        &[],
+    ),
+    (
         "cgltf",
         include_str!("../../../../tools/bindings/recipes/cgltf.toml"),
         &[(
