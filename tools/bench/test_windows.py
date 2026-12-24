@@ -2,9 +2,11 @@
 (the OS calls are replaced); the second runs the real Job Object and AppContainer code and needs Windows."""
 import ctypes
 import dataclasses
+import io
 import os
 import subprocess
 import sys
+import tarfile
 import tempfile
 import unittest
 from pathlib import Path
@@ -14,6 +16,7 @@ from bench import common, contain, measure, quiet, winapi, winjob, winsandbox
 from bench.dialects import JaicDialect, Mode, Request, executable_file
 from bench.measure import run_measured
 from bench.sandbox import LAUNCHER, Sandbox, SandboxedCommand, environment
+from ci import install_pinned
 from toolkit.repo import ROOT
 
 WINDOWS = sys.platform == 'win32'
@@ -511,6 +514,29 @@ class AppContainerTests(unittest.TestCase):
                 other.close()
         self.assertEqual(seen[0].stdout.strip(), 'theirs', seen[0].stderr)
         self.assertIn('PermissionError', seen[1].stderr)
+
+    def test_a_sandbox_reads_the_folders_of_an_unpacked_install(self):
+        with tempfile.TemporaryDirectory() as install, tempfile.TemporaryDirectory() as folder:
+            packed = io.BytesIO()
+            with tarfile.open(fileobj=packed, mode='w') as tar:
+                bin_folder = tarfile.TarInfo('llvm/bin')
+                bin_folder.type, bin_folder.mode = tarfile.DIRTYPE, 0o755
+                tar.addfile(bin_folder)
+                tool = tarfile.TarInfo('llvm/bin/tool')
+                tool.size = 4
+                tar.addfile(tool, io.BytesIO(b'tool'))
+            packed.seek(0)
+            with tarfile.open(fileobj=packed) as tar:
+                install_pinned.extract(tar, Path(install), strip=1)
+            scratch = Path(folder)
+            sandbox = Sandbox(reads=[Path(sys.base_prefix), Path(install)], writes=[scratch])
+            script = f'print(open({str(Path(install) / "bin" / "tool")!r}).read())'
+            try:
+                done = subprocess.run(sandbox.wrap([PYTHON, '-c', script]), cwd=scratch, env=environment(scratch),
+                                      capture_output=True, text=True, encoding='utf-8', timeout=60)
+            finally:
+                sandbox.close()
+        self.assertEqual(done.stdout.strip(), 'tool', done.stderr)
 
     def test_killing_the_launcher_kills_the_command(self):
         with tempfile.TemporaryDirectory() as folder:
