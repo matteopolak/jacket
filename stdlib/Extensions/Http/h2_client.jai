@@ -315,6 +315,17 @@ converse_h2 :: (client: *Client, conn: *H2_Conn, method: Method, method_text: st
         return .{}, false, client_error(.TRANSPORT, .CONNECTION_RESET, "the HTTP/2 connection was closed"), true;
     }
 
+    // HTTP/1.1's writer is the judge of what may be sent: a server or proxy that turns this request
+    // into HTTP/1.1 must not find a line of its own in it.
+    head: [..] u8;
+    head.allocator = temp;
+
+    _, valid := write_request_head(*head, method_text, url.target, headers, body.count);
+
+    if !valid {
+        return .{}, false, client_error(.INVALID_URL, .NONE, "a request header is not valid (a bad name or value, or one that sets the framing itself)"), false;
+    }
+
     fields: [..] Header_Field;
     fields.allocator = temp;
 
