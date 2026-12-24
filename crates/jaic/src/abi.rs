@@ -665,8 +665,12 @@ fn hfa(layout: &AggLayout) -> Option<PieceTy> {
 
     let stride = first.numeric_size();
 
-    // Members must be laid out back to back, or an HFA's registers would not
-    // line up with its memory image.
+    // Members must be laid out back to back and fill the struct, or an HFA's registers would not
+    // line up with its memory image. Padding (from an `#align`) makes it an ordinary composite.
+    if layout.size != layout.fields.len() as u64 * stride {
+        return None;
+    }
+
     if layout
         .fields
         .iter()
@@ -1254,6 +1258,18 @@ mod tests {
             classify_arg(Arch::Aarch64, &mixed, &LP64),
             Passing::Indirect
         );
+    }
+
+    #[test]
+    fn a_float_struct_with_tail_padding_is_not_homogeneous() {
+        let padded = layout(16, &[(0, Ty::F32), (4, Ty::F32)]);
+
+        for arch in [Arch::Aarch64, Arch::Win64Arm] {
+            let pieces = Passing::Registers(int_pieces(16));
+
+            assert_eq!(classify_arg(arch, &padded, &LP64), pieces);
+            assert_eq!(classify_ret(arch, &padded, &LP64), Some(int_pieces(16)));
+        }
     }
 
     #[test]
