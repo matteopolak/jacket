@@ -1712,18 +1712,22 @@ shape_piece :: (text: *Text_System, run: *Shaped_Run, s: string, piece: Shaping_
         pen += advance;
     }
 
-    // A cluster ends where the next one in the text starts, or at the end of the piece.
-    clusters := array_view(run.clusters, first_cluster, run.clusters.count - first_cluster);
-
-    for *cluster: clusters {
-        cluster.end = piece.end;
-
-        for clusters {
-            if it.start > cluster.start && it.start < cluster.end cluster.end = it.start;
-        }
-    }
+    end_clusters(array_view(run.clusters, first_cluster, run.clusters.count - first_cluster), rtl, piece.end);
 
     return pen;
+}
+
+// Ends each cluster of one piece where the next one in the text starts, or at `end`. The clusters are in
+// the order they show, so their starts only rise, or in right-to-left text only fall.
+end_clusters :: (clusters: [] Text_Cluster, rtl: bool, end: int) {
+    next := end;
+
+    for 0..clusters.count - 1 {
+        cluster := *clusters[ifx rtl then it else clusters.count - 1 - it];
+
+        cluster.end = next;
+        next = cluster.start;
+    }
 }
 
 run_key :: (s: string, style: Text_Style) -> u64 {

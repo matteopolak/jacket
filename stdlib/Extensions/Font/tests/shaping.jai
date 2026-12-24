@@ -235,4 +235,42 @@ a_font_in_memory_shapes_hebrew_right_to_left :: () {
     expect_equal(run.clusters[0].start, 2);
     expect(run.clusters[0].rtl);
     expect_equal(run.glyphs.count, 2);
+} @test
+
+// Ours: laying out a long line takes time in proportion to its length, not to its square.
+a_long_line_is_laid_out_in_linear_time :: () {
+    text: Text_System;
+
+    defer free(*text);
+    style := shaping_font(*text);
+
+    for unit: string.["ab ", "\xd7\x90\xd7\x91 "] {
+        builder: String_Builder;
+
+        for 1..100000 / unit.count append(*builder, unit);
+
+        line := builder_to_string(*builder);
+
+        defer free(line);
+        started := current_time_monotonic();
+        run := shaped_run(*text, line, style);
+        sdf := shaped_sdf_run(*text, line, .[.{ 0, style.font }]);
+
+        expect(to_float64_seconds(current_time_monotonic() - started) < 20);
+        require(run.clusters.count == sdf.clusters.count);
+
+        // Every cluster ends where the next one in the text starts.
+        total := 0;
+
+        for run.clusters total += it.end - it.start;
+
+        expect_equal(total, line.count);
+
+        total = 0;
+
+        for sdf.clusters total += it.end - it.start;
+
+        expect_equal(total, line.count);
+        reset_temporary_storage();
+    }
 } @test @needs(.TEST_FONT)

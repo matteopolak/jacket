@@ -277,7 +277,7 @@ shape_sdf_piece :: (text: *Text_System, run: *Sdf_Run, piece: Shaping_Piece, rtl
         pen += advance;
     }
 
-    end_clusters(run, first_cluster, piece.end);
+    end_clusters(array_view(run.clusters, first_cluster, run.clusters.count - first_cluster), rtl, piece.end);
 
     return pen;
 }
@@ -313,20 +313,7 @@ place_sdf_code_points :: (text: *Text_System, run: *Sdf_Run, piece: Shaping_Piec
         pen += glyph.advance;
     }
 
-    end_clusters(run, first_cluster, piece.end);
+    end_clusters(array_view(run.clusters, first_cluster, run.clusters.count - first_cluster), rtl, piece.end);
 
     return pen;
-}
-
-// Each cluster from `first` on ends where the next one in the text starts, or at `end`.
-end_clusters :: (run: *Sdf_Run, first: int, end: int) {
-    clusters := array_view(run.clusters, first, run.clusters.count - first);
-
-    for *cluster: clusters {
-        cluster.end = end;
-
-        for clusters {
-            if it.start > cluster.start && it.start < cluster.end cluster.end = it.start;
-        }
-    }
 }
