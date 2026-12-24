@@ -162,6 +162,10 @@ impl Compiler {
             result = result.map(Operand::named_constant);
         }
 
+        if result.is_err() && matches!(expr.kind, E::Member(..)) {
+            result = result.map_err(|d| Box::new(self.note_hidden_it(scope, expr, *d)));
+        }
+
         self.ed.expr_checked(expr.span, result.is_ok());
 
         if result.is_err()

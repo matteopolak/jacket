@@ -6,7 +6,7 @@ use std::sync::Arc;
 
 use super::module_rank::ModuleRanking;
 use super::name_caches::DeclaringKey;
-use super::scope::{ScopeId, UsingEntry};
+use super::scope::{EntityId, EntityKind, ScopeId, UsingEntry};
 use super::stdlib_index::{StdlibIndex, StdlibView, Wanted};
 use super::{Compiler, ModuleId, Sym, TypeId};
 use crate::ast::{Expr, ExprKind, StmtKind};
@@ -691,6 +691,68 @@ impl TypeState {
         }
 
         d
+    }
+}
+
+impl Compiler {
+    /// `d`, the failure of the member access `expr`, saying so when `it.name` fails only because
+    /// an inner loop's `it` hides an outer one that has the member.
+    pub(super) fn note_hidden_it(
+        &mut self,
+        scope: ScopeId,
+        expr: &Expr,
+        d: Diagnostic,
+    ) -> Diagnostic {
+        let ExprKind::Member(base, member) = &expr.kind else {
+            return d;
+        };
+        let ExprKind::Ident(it) = base.kind else {
+            return d;
+        };
+
+        if d.code != Code::NoMember || it.as_str() != "it" {
+            return d;
+        }
+
+        let Some(inner) = self.first_named(scope, it) else {
+            return d;
+        };
+        let inner_scope = self.entity(inner).scope;
+        let Some(outer) = self
+            .scope(inner_scope)
+            .parent
+            .and_then(|parent| self.first_named(parent, it))
+        else {
+            return d;
+        };
+        let outer = self.entity(outer);
+        let (
+            EntityKind::Local {
+                ty, ..
+            },
+            declared,
+        ) = (&outer.kind, outer.span)
+        else {
+            return d;
+        };
+        let (ty, member_span) = (self.ty.types.pointee(*ty).unwrap_or(*ty), member.span);
+
+        if !matches!(self.find_member(ty, member.name, member_span), Ok(Some(_))) {
+            return d;
+        }
+
+        d.with_note(
+            declared,
+            format!(
+                "`it` is the inner loop's, which hides the one of this loop that has `{}`: \
+                 name either loop's variable (`for value: array`)",
+                member.name
+            ),
+        )
+    }
+
+    fn first_named(&mut self, scope: ScopeId, name: Sym) -> Option<EntityId> {
+        self.lookup(scope, name).ok()?.first().copied()
     }
 }
 
