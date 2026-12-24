@@ -365,6 +365,13 @@ impl Resolved {
     pub fn binds_system_library(&self) -> bool {
         !self.bindings.system_library.is_empty()
     }
+
+    /// Whether there is no library at all: the headers declare types, and the program gets the
+    /// functions while it runs.
+    #[must_use]
+    pub fn binds_types_only(&self) -> bool {
+        self.bindings.library.is_empty()
+    }
 }
 
 impl Recipe {
@@ -834,6 +841,14 @@ impl Recipe {
 
         if compiles && !bindings.system_library.is_empty() {
             return Err("a recipe with a `system-library` compiles nothing".into());
+        }
+
+        if bindings.library.is_empty() == (compiles || !bindings.system_library.is_empty()) {
+            return Err(
+                "`bindings.library` names what is compiled or the `system-library`, and a recipe \
+                 with neither binds types only and names none"
+                    .into(),
+            );
         }
 
         let sources = extras(&sources)?;

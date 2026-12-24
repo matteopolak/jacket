@@ -242,7 +242,10 @@ def foreign_names(text: str, library: str) -> set[str]:
 def check_symbols(recipe: Recipe, module: Path) -> None:
     """The shared library has a symbol for every function the module names. It is read on Linux, whose `nm` lists what a
     shared library exports."""
-    library = tomllib.loads((RECIPES / f"{recipe.name}.toml").read_text(encoding="utf-8"))["bindings"]["library"]
+    library = tomllib.loads((RECIPES / f"{recipe.name}.toml").read_text(encoding="utf-8"))["bindings"].get("library")
+    # A recipe of types alone has none, and names no function.
+    if library is None:
+        return
     listed = run(["nm", "-D", "--defined-only", next(module.glob("*.so"))])
     exported = {line.split()[-1].partition("@")[0] for line in listed.splitlines()}
     named = set()

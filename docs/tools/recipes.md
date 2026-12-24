@@ -273,6 +273,10 @@ Any system generates the declarations of such a recipe for each of its targets, 
 jacket dep sync --target aarch64-apple-macosx11.0
 ```
 
+### Types only
+
+Some APIs are a header of types: the program gets the functions while it runs, as RenderDoc's application API gives them. Such a recipe has no `build` table, `system-library` or `bindings.library`, needs no C compiler and links nothing. A header that declares a function or a variable is an error.
+
 To add a version, [test it](#test-a-version) and add it to `versions` with the sha256 of its archive.
 
 `JACKET_RECIPES` names a folder of recipe files (`<name>.toml`) that add to or replace the shipped ones, with the files they name beside them. A recipe with several such files can keep them in a folder `<name>/` next to its `.toml`. It then reads all of them there, and none beside the `.toml`.

@@ -95,7 +95,7 @@ mod tests {
             .find(|(known, _)| *known == name)
             .ok_or_else(|| format!("no recipe `{name}`"))?;
         let text = format!(
-            "module = \"M\"\n[source]\ntag = \"v{{version}}\"\n[build]\nunits = [\"a.c\"]\n[dependencies]\n{needs}"
+            "module = \"M\"\n[source]\ntag = \"v{{version}}\"\n[bindings]\nlibrary = \"libm\"\n[build]\nunits = [\"a.c\"]\n[dependencies]\n{needs}"
         );
 
         Ok((Recipe::parse(name, &text, &[])?, "1.2".into()))

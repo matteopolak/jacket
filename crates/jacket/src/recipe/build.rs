@@ -213,7 +213,7 @@ impl Cache {
         } else {
             target::own_headers(target, &self.system_headers(&resolved)?)
         };
-        let builder = if resolved.binds_system_library() {
+        let builder = if resolved.binds_system_library() || resolved.binds_types_only() {
             None
         } else {
             Some(Builder::find(
@@ -678,14 +678,17 @@ pub(super) fn preamble(resolved: &Resolved) -> String {
         .map(|module| format!("#import \"{module}\";"))
         .collect();
 
-    lines.push(if resolved.binds_system_library() {
-        format!(
+    if resolved.binds_system_library() {
+        lines.push(format!(
             "{} :: #library,system \"{}\"; @native(external)",
             bindings.library, bindings.system_library
-        )
-    } else {
-        format!("{} :: #library \"lib{}\";", bindings.library, resolved.name)
-    });
+        ));
+    } else if !resolved.binds_types_only() {
+        lines.push(format!(
+            "{} :: #library \"lib{}\";",
+            bindings.library, resolved.name
+        ));
+    }
 
     let system = resolved
         .build
@@ -898,6 +901,22 @@ fn run_generator(
     std::fs::remove_file(&file).map_err(|e| format!("{}: {e}", file.display()))?;
 
     if output.status.success() && out.is_file() {
+        if resolved.binds_types_only() {
+            let text =
+                std::fs::read_to_string(out).map_err(|e| format!("{}: {e}", out.display()))?;
+
+            let linked = |line: &&str| line.contains(" #foreign") || line.contains(" #elsewhere");
+
+            if let Some(line) = text.lines().find(linked) {
+                return Err(format!(
+                    "the headers of {} declare functions or variables: the recipe needs a `build` \
+                     table or a `system-library`, and `bindings.library`, or leaves out `{}`",
+                    resolved.name,
+                    line.trim()
+                ));
+            }
+        }
+
         return Ok(());
     }
 
