@@ -1,7 +1,7 @@
 //! Compile-time using filters and aggregate name maps. Names refer back to the
 //! original member; mapping never creates copied runtime fields.
 use super::err_help;
-use super::scope::{UsingEntry, UsingProvider};
+use super::scope::{Found, UsingEntry, UsingProvider};
 use super::value::Aggregate;
 use super::{
     Arc, Compiler, Diagnostic, ModuleId, Result, ScopeId, SourcePath, Span, Sym, TypeId, Value,
@@ -273,7 +273,30 @@ impl Compiler {
             expr,
         } = filter
         else {
-            return self.resolve_name_filter(scope, filter);
+            let resolved = self.resolve_name_filter(scope, filter)?;
+
+            // A name `only` asks for has to be one the module gives.
+            if let ast::UsingFilter::Only(names) = &resolved {
+                for name in names {
+                    // `"+"` asks for an operator's overloads, which are no member of the module.
+                    let spelled = name.name.as_str();
+
+                    if !spelled.starts_with(|c: char| c == '_' || c.is_alphabetic()) {
+                        continue;
+                    }
+
+                    if matches!(
+                        self.module_member_lookup(module, name.name)?,
+                        Found::Entities(ids) if ids.is_empty()
+                    ) {
+                        return Err(Box::new(
+                            self.no_module_member(module, name.name, name.span),
+                        ));
+                    }
+                }
+            }
+
+            return Ok(resolved);
         };
         // Naming the mapper must not expand the importing module's other pending items: they
         // can need the names this very mapper is about to rename.
