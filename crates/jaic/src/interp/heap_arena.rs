@@ -34,6 +34,7 @@ mod backing {
 
     #[derive(Clone, Copy)]
     pub(super) enum Access {
+        Read,
         ReadWrite,
     }
 
@@ -153,7 +154,8 @@ impl HeapView {
         self.bits(offset)
     }
 
-    /// The shadow bits of every granule in `host..host + len`, combined.
+    /// The shadow bits of the first granule in `host..host + len` that has any, else `0`. It stops
+    /// there, so a length that runs far past a block costs no more than the block.
     #[inline(always)]
     pub(crate) fn poison_in(self, host: u64, len: usize) -> u8 {
         let first = host.wrapping_sub(self.base);
@@ -163,13 +165,11 @@ impl HeapView {
         }
 
         let last = first.saturating_add(len as u64 - 1).min(self.len - 1);
-        let mut bits = 0;
 
-        for granule in (first >> 4)..=(last >> 4) {
-            bits |= self.bits(granule << 4);
-        }
-
-        bits
+        (first >> 4..=last >> 4)
+            .map(|granule| self.bits(granule << 4))
+            .find(|&bits| bits != 0)
+            .unwrap_or(0)
     }
 
     #[inline(always)]
@@ -209,6 +209,17 @@ impl Arena {
             host_pages::release(base, SPAN);
             return None;
         };
+
+        // An access past the committed heap reads its shadow first. Where that reads as zero the
+        // access itself faults, so the error names the program's address. Windows charges for
+        // committed pages, touched or not, so there the shadow is committed with the heap.
+        #[cfg(unix)]
+        if !host_pages::commit(shadow, SPAN / (GRANULE * 4), Access::Read) {
+            host_pages::release(base, SPAN);
+            host_pages::release(shadow, SPAN / (GRANULE * 4));
+
+            return None;
+        }
 
         Some(Arc::new(Arena {
             base,

@@ -155,3 +155,20 @@ fn the_c_string_and_copy_stand_ins_accept_what_fits_in_a_block() {
 
     compile(&source).unwrap();
 }
+
+/// An access far past every block names the program's address and says that it was a write.
+#[cfg(any(target_os = "linux", target_os = "macos"))]
+#[test]
+fn an_access_far_past_the_heap_names_the_programs_address() {
+    if !jaic::interp::has_heap_arena() {
+        return;
+    }
+
+    let source = format!(
+        "{MALLOC}use :: (far: s64) {{ q := cast(*u8) malloc(16); q[far] = 9; }}\n\
+         #run use(1 << 35);\nmain :: () {{}}"
+    );
+    let error = compile(&source).expect_err("the access outside the heap must trap");
+
+    assert!(error.contains("write to address"), "{error}");
+}
