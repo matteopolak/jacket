@@ -496,6 +496,46 @@ answered_early :: () {
     Io.close(script.listener);
 }
 
+// An HTTP/2 connection idle past `idle_timeout` is closed by the next request, whatever origin it is for.
+idle_connections_expire :: () {
+    first, second: Script;
+    client_config, second_client_config: Tls.Tls_Config;
+
+    first.mode = .TRAILERS;
+    second.mode = .TRAILERS;
+
+    first_base := begin_script(*first, *client_config);
+    second_base := begin_script(*second, *second_client_config);
+
+    api: Client;
+
+    api.tls = *client_config;
+    api.idle_timeout = 100;
+
+    fetch :: (api: *Client, url: string) {
+        response, error := get(api, url);
+
+        check(error.kind == .NONE, "%: %", url, error_text(error));
+
+        text := read_text(*response);
+
+        free(text);
+        close(*response);
+    }
+
+    close_idle_connections();
+    fetch(*api, tprint("%/a", first_base));
+    Io.sleep(300);
+    fetch(*api, tprint("%/b", second_base));
+    Io.sleep(50);
+
+    check(http_statistics().idle_connections == 1, "only the connection just used is kept: %", http_statistics().idle_connections);
+
+    close_idle_connections();
+    Io.close(first.listener);
+    Io.close(second.listener);
+}
+
 main :: () {
     entry :: (_: *void) {
         run_script(.TRAILERS, string.["/trailer-empty", "/trailer-pseudo", "/trailer-open", "/trailer-upper", "/valid", "/trailer-length", "/trailer-name", "/trailer-value", "/trailer-framing", "/head-name", "/head-value", "/two-lengths", "/bad-length"], trailers);
@@ -503,6 +543,7 @@ main :: () {
         run_script(.GOAWAY_AFTER_THREE, string.["/r0", "/r1", "/r2"], goaway);
         exchange_not_replayed();
         answered_early();
+        idle_connections_expire();
     }
 
     Io.io_run(entry, null);

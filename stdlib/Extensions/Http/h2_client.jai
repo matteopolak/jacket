@@ -192,15 +192,16 @@ h2_connection :: (client: *Client, url: Url) -> *H2_Conn {
     now := now_ms();
 
     for pool.h2 {
-        if !h2_same_origin(it.owner, it.host, it.port, it.tls, it.tls_generation, owner, url.host, url.port, tls, Tls.tls_config_generation(tls)) continue;
-
         if it.dead || it.closing || it.goaway_received || it.goaway_sent continue;
 
+        // Connections that waited too long are closed on the way, those to other origins too.
         if it.open_local == 0 && now - it.idle_since > client.idle_timeout {
             h2_close_connection(it);
 
             continue;
         }
+
+        if !h2_same_origin(it.owner, it.host, it.port, it.tls, it.tls_generation, owner, url.host, url.port, tls, Tls.tls_config_generation(tls)) continue;
 
         limit := it.remote.max_concurrent_streams;
 
