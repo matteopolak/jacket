@@ -166,3 +166,11 @@ fn an_asm_block_that_never_ends() {
         )
     );
 }
+
+#[test]
+fn a_note_without_a_name() {
+    assert_snapshot!(
+        "lex-note-without-a-name",
+        rejected(Code::LexUnexpectedCharacter, "main :: () { x := 1; @\n}")
+    );
+}

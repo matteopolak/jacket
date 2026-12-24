@@ -573,6 +573,19 @@ impl<'a> Lexer<'a> {
             }
 
             let text = &self.src[from..self.at];
+
+            if text.is_empty() {
+                return Err(self
+                    .err(
+                        Code::LexUnexpectedCharacter,
+                        start,
+                        "`@` starts a note, and this one has no name",
+                    )
+                    .with_help(
+                        "write the note's name right after it, such as `@Note`, or remove the `@`",
+                    ));
+            }
+
             // `@help"two words"`: the note stops at the space, and the leftover quote
             // would start a string.
             #[expect(
