@@ -1,3 +1,5 @@
+#scope_module
+
 // Where a macro's expression, copied token by token, needs parentheses C does not: Jai has the shifts, `&`, `^` and `|` on one
 // level above `*`, and `%` below `*` and `/`.
 
