@@ -277,7 +277,12 @@ h2_build_request :: (ctx: *H2_Server_Stream, conn: *H2_Conn) -> s64, bool {
             declared = length;
         }
 
-        if name == "host" has_host = true;
+        if name == "host" {
+            if has_host || !host_value_ok(field.value) return -1, false;
+            if has_authority && !equal_nocase(field.value, authority) return -1, false;
+
+            has_host = true;
+        }
 
         if name == "cookie" {
             cookies += 1;
@@ -292,6 +297,18 @@ h2_build_request :: (ctx: *H2_Server_Stream, conn: *H2_Conn) -> s64, bool {
 
     if !has_method || method.count == 0 return -1, false;
     if !connect && (!has_path || !has_scheme || path.count == 0) return -1, false;
+    // A CONNECT names only the host to connect to (RFC 9113 section 8.5).
+    if connect && (has_path || has_scheme || authority.count == 0) return -1, false;
+
+    // What the HTTP/1.1 parser asks of the request line and `Host`.
+    for method if !is_token_char(it) return -1, false;
+
+    if !host_value_ok(authority) return -1, false;
+
+    if !connect {
+        if find_bad_target_byte(path.data, 0, path.count) >= 0 || contains(path, "#") return -1, false;
+        if path[0] != #char "/" && !(path == "*" && method == "OPTIONS") return -1, false;
+    }
 
     // Several cookie fields travel as one, as an HTTP/1.1 client would have sent them.
     if cookies > 0 {
@@ -325,7 +342,7 @@ h2_build_request :: (ctx: *H2_Server_Stream, conn: *H2_Conn) -> s64, bool {
 
     request.method = parse_method(method);
     request.method_text = method;
-    request.target = ifx connect && !has_path then authority else path;
+    request.target = ifx connect then authority else path;
     request.version = .HTTP_1_1;
     request.headers = ctx.headers;
     request.peer = conn.link.peer;
