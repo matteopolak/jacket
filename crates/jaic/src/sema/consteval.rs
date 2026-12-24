@@ -658,7 +658,9 @@ impl Compiler {
             Err(_) => return Ok(0),
         };
 
-        if self.ct.context_building {
+        // The runs that evaluate the context's own defaults have no context yet, whether this
+        // built them or a variable of the type did.
+        if self.ct.context_building || self.defaults_building.contains(&ty) {
             return Ok(0);
         }
 
