@@ -267,6 +267,18 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - The memory debugger's leak report no longer hides leaks behind false pointers on 32-bit targets.
 - `BuildCpp` output move failures name both files and say whether another process holds them.
 - A Linux program that imports `Clipboard` without using it starts on a machine without libX11.
+- An array accepts one of its own elements, and `Table` and `Hash_Map` their own keys and values, while growing.
+- `break` leaves a loop over a `Bucket_Array`, not only the current bucket.
+- `Thread_Group` no longer loses work at shutdown or when a worker stops, and several threads can wait for one.
+- Floats from 2^53 up to 10^17 print their value, not ten or a hundred times it.
+- `Deep_Copy` copies data nested to any depth, and no longer cuts short data that shares an address.
+- `+Iprof` no longer crashes programs with several threads or deeply nested zones.
+- The memory debugger no longer stops programs that reuse arena memory or reallocate on several threads.
+- `run_command` no longer reports a program that has ended as timed out.
+- `Debug`'s assert handlers can be installed, and its crash handler runs on stack overflow on Linux and macOS.
+- `polar_decomp`, `to_euler`, `angle_between`, `from_rotation_arc` and far raycasts are accurate in edge cases.
+- `Soa` stores the members of unnamed structs and unions.
+- `calendar_to_iso_string` writes at least four digits for the year.
 
 #### Bindings
 
