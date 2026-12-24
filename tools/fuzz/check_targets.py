@@ -43,11 +43,12 @@ Exit status is 1 when a finding is not listed as `known` for its module.
 | `skip` | the whole module is not fuzzed; the value is the reason |
 | `deny` | procedure, with the reason it is not fuzzed |
 | `pointers`, `nullable` | procedures that may get pointers / null pointers |
+| `parameters` | module parameters to import it with, as in `#import`, for a module that requires one |
 | `arity` | `{ "proc": N }` passes only the first N arguments |
 | `hooks` | property file, relative to `fuzz/stdlib/` |
 | `known` | expected precondition failures, reported as `known` |
 
-Skip a module that touches files, the network, processes, windows, threads or global state, that only wraps a native library, or that runs only inside a compile. Deny a procedure whose contract is an assertion on its arguments (a negative size, an index outside the text) or that has side effects, and say which. A procedure with a documented precondition belongs under `deny`; a property hook that draws valid arguments covers it. `check_targets.py` runs in CI and fails on an empty reason or a name that no module or declaration has.
+Each module's run has its own, initially empty user folders (`HOME`, `XDG_CONFIG_HOME`, `APPDATA`), removed after it. Skip a module that touches files elsewhere, the network, processes, windows, threads or global state, that only wraps a native library, or that runs only inside a compile. Deny a procedure whose contract is an assertion on its arguments (a negative size, an index outside the text) or that has side effects, and say which. A procedure with a documented precondition belongs under `deny`; a property hook that draws valid arguments covers it. `check_targets.py` runs in CI and fails on an empty reason or a name that no module or declaration has.
 
 Skipped modules, by reason:
 

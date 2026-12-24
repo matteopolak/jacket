@@ -13,10 +13,12 @@ See tools/fuzz/check_targets.py.
 from __future__ import annotations
 
 import argparse
+import contextlib
 import fnmatch
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -126,6 +128,7 @@ class Runner:
         def write_wrapper():
             wrapper.write_text('\n'.join([
                 f'MODULE :: "{module}";',
+                f'PARAMETERS :: #string END\n{settings.get("parameters", "")}\nEND;',
                 f'NAMES :: #string END\n{chr(10).join(n for n in module_names(module) if n not in absent)}\nEND;',
                 f'DENY :: #string END\n{lines("deny")}\nEND;',
                 f'POINTERS :: #string END\n{lines("pointers")}\nEND;',
@@ -302,6 +305,21 @@ def last_case(stdout: str) -> tuple[str, int, int] | None:
 def is_known(settings: dict, proc: str, signature: str) -> bool:
     short = proc.split('.', 1)[-1]
     return any(text in signature for text in settings.get('known', {}).get(short, []))
+
+
+@contextlib.contextmanager
+def own_home(runner: Runner, module: str):
+    """Points the user's folders at a new one while `module`'s harness runs, and removes it after: a module that saves
+    files (`Extensions/Storage`) writes there, not among the user's own."""
+    home = Path(tempfile.mkdtemp(prefix=f'home-{file_stem(module)}-', dir=runner.scratch))
+    before = runner.env
+    config = str(home / 'config')
+    runner.env = {**(os.environ if before is None else before), 'HOME': str(home), 'XDG_CONFIG_HOME': config, 'APPDATA': config}
+    try:
+        yield
+    finally:
+        runner.env = before
+        shutil.rmtree(home, ignore_errors=True)
 
 
 def fuzz_module(runner: Runner, module: str) -> Report:
@@ -539,7 +557,8 @@ def replay(runner: Runner, directory: Path) -> int:
         if harness is None:
             failures += 1
             continue
-        code, out, err = runner.run_harness(harness, case['proc'], case['seed'], 1, case['max_len'])
+        with own_home(runner, module):
+            code, out, err = runner.run_harness(harness, case['proc'], case['seed'], 1, case['max_len'])
         if f"CASE {case['proc']} " not in out:
             # The procedure or hook was renamed or removed: nothing ran, so nothing is proven.
             failures += 1
@@ -591,7 +610,8 @@ def main() -> int:
     modules = args.modules or fuzzed_modules(runner.config, runner.stdlib)
     new = 0
     for module in modules:
-        report = engine_module(runner, module) if args.engine else fuzz_module(runner, module)
+        with own_home(runner, module):
+            report = engine_module(runner, module) if args.engine else fuzz_module(runner, module)
         print(f'{module}: {len(report.procs)} cases, {report.calls} calls, {len(report.skipped)} not fuzzable'
               + (f', {report.coverage}' if report.coverage else ''))
         for line in report.skipped:

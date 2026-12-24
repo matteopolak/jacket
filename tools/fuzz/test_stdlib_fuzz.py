@@ -51,6 +51,22 @@ class EngineTests(unittest.TestCase):
         self.assertEqual(report.skipped, ['x takes a pointer'])
 
 
+class OwnHomeTests(unittest.TestCase):
+    def test_a_module_is_given_user_folders_of_its_own_that_are_removed_after(self):
+        import tempfile
+        import types
+        with tempfile.TemporaryDirectory() as scratch:
+            runner = types.SimpleNamespace(scratch=Path(scratch), env=None)
+            with sf.own_home(runner, 'Extensions/Storage'):
+                home = Path(runner.env['HOME'])
+                self.assertEqual(Path(runner.env['XDG_CONFIG_HOME']).parent, home)
+                self.assertEqual(Path(runner.env['APPDATA']).parent, home)
+                self.assertEqual(home.parent, Path(scratch))
+                (home / 'config').mkdir()
+            self.assertIsNone(runner.env)
+            self.assertFalse(home.exists())
+
+
 class EngineRoundsTests(unittest.TestCase):
     def test_a_crash_ends_one_round_and_the_next_round_gets_the_time_left(self):
         import tempfile
