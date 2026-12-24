@@ -494,6 +494,12 @@ impl<'ctx, 'p> DebugInfo<'ctx, 'p> {
     }
 }
 
+/// Whether `func` is the shim the compiler makes around `main`. It has no source, so a
+/// description of it would leave a debugger to put its code at whatever line comes before it.
+pub(crate) fn is_entry_shim(func: &Func) -> bool {
+    func.debug.is_none() && func.name == "__entry_point"
+}
+
 /// Line of the first statement of a function (blocks are not in source order, and the
 /// stack trace instrumentation moves the entry block's code to the end).
 fn first_line(func: &Func) -> Option<u32> {

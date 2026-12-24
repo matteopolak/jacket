@@ -1189,8 +1189,15 @@ fn check_gdb(backend: &str) {
         return;
     }
 
-    // gdb reads the debug information without complaint.
+    // gdb reads the debug information without complaint, and places no code of the compiler's own
+    // entry shim, which has no file, in one of the program's.
     assert!(!text.contains("warning:"), "{text}");
+    assert!(
+        !text
+            .lines()
+            .any(|line| line.contains("in __entry_point") && line.contains(" at ")),
+        "{text}"
+    );
 
     // gdb does not echo its commands: the second breakpoint's line divides the session.
     let (first, second) = text.split_once("Breakpoint 2 at").unwrap_or((&text, ""));
