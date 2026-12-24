@@ -33,13 +33,31 @@ main :: () {
     assert(Storage.delete("linked/slot") == .NONE);
     assert(is_link(Files.join(root, "linked")), "the linked folder inside is gone");
 
-    // A link to a folder is not a save.
+    // What can be loaded is listed, through a link too, and a link to a folder is not a save. A
+    // link back to a folder above it is not followed.
+    assert(!Files.failed(Files.make_link(Files.join(other, "back"), root)));
+    assert(!Files.failed(Files.make_link(Files.join(root, "alias"), Files.join(root, "slot"))));
+    assert(!Files.failed(Files.make_link(Files.join(root, "dangling"), Files.join(root, "nowhere"))));
+    assert(Storage.save("linked/slot", cast([] u8) "2") == .NONE);
+    expect_names(.["alias", "linked/slot", "slot"]);
+    assert(Storage.delete("linked/slot") == .NONE);
+    assert(Storage.delete("alias") == .NONE);
+
     assert(Storage.delete("linked") == .NOT_FOUND);
     assert(is_link(Files.join(root, "linked")), "delete removed a link to a folder");
 
     assert(Storage.delete("slot") == .NONE);
     assert(is_link(root), "the linked save folder is gone");
     print("ok\n");
+}
+
+expect_names :: (expected: [] string) {
+    names, error := Storage.list();
+    defer Storage.free_names(names);
+
+    assert(error == .NONE && names.count == expected.count, "listed %", names);
+
+    for names assert(it == expected[it_index], "listed %", names);
 }
 
 is_link :: (path: string) -> bool {

@@ -59,11 +59,11 @@ folder_list :: () -> [] string, Storage_Error {
     if !Fs.exists(root) return .[], .NONE;
 
     names: [..] string;
-    failure := Fs.walk(root, .{ recursive = true }, *names, (entry: *Fs.Entry, names: *[..] string) -> Fs.Walk_Step {
-        if is_storage_name(entry.path) array_add(names, copy_string(entry.path));
+    above: [..] string;
 
-        return .CONTINUE;
-    });
+    failure := list_folder(root, "", *above, *names);
+
+    array_free(above);
 
     if Fs.failed(failure) {
         free_names(names);
@@ -76,6 +76,62 @@ folder_list :: () -> [] string, Storage_Error {
 }
 
 #scope_file
+
+// Adds the names saved in `folder`, each after `prefix`. Saving and loading go through links, so
+// this does too: a link to a file is a save and a link to a folder is one to look in, except when
+// it leads back to a folder in `above`, which holds the ones being listed.
+list_folder :: (folder: string, prefix: string, above: *[..] string, names: *[..] string) -> Fs.Fs_Failure {
+    #if OS != .WASM {
+        for above.* {
+            same := Fs.same_file(it, folder);
+
+            if same return .{};
+        }
+    }
+
+    entries, failure, _ := Fs.list(folder, .{ include_directories = true });
+
+    defer Fs.free_entries(entries);
+
+    if Fs.failed(failure) return failure;
+
+    array_add(above, folder);
+    defer above.count -= 1;
+
+    for entries {
+        path := copy_string(Fs.join(folder, it.name));
+
+        defer free(path);
+
+        name := copy_string(ifx prefix.count then tprint("%/%", prefix, it.name) else it.name);
+        kind := it.kind;
+
+        if kind == .LINK {
+            info, stat_failure := Fs.stat(path);
+
+            // A link to nothing is not a save.
+            kind = ifx Fs.failed(stat_failure) then Fs.Kind.OTHER else info.kind;
+
+            #if OS == .WASM {
+                // WASI cannot tell that two folders are one, so a loop of links would not be noticed.
+                if kind == .DIRECTORY kind = .OTHER;
+            }
+        }
+
+        if kind == .DIRECTORY {
+            failure = list_folder(path, name, above, names);
+            free(name);
+
+            if Fs.failed(failure) return failure;
+        } else if (it.kind != .LINK || kind == .FILE) && is_storage_name(name) {
+            array_add(names, name);
+        } else {
+            free(name);
+        }
+    }
+
+    return .{};
+}
 
 // Removes `folder` and what is in it when that is only folders and the temporary files of saves
 // that never finished. Each folder's removal fails when it is not empty, so a save that arrives
