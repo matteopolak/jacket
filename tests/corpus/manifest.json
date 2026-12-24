@@ -4439,6 +4439,20 @@
       }
     },
     {
+      "id": "return-in-deferred-push-context",
+      "source": "negative/return-in-deferred-push-context.jai",
+      "sha256": "a1fcdc80e4a99842caed8825d9683d7270433cd2321e33e7cd46ab989c191c65",
+      "suite": "negative",
+      "feature": "a deferred push_context cannot return",
+      "kind": "negative",
+      "target": "host",
+      "dependencies": [],
+      "negative": {
+        "check": "`return` is not allowed in a deferred statement",
+        "code": "return-in-defer"
+      }
+    },
+    {
       "id": "misplaced-through",
       "source": "negative/misplaced-through.jai",
       "sha256": "dddf08c0f26e4418a7bf78973e7998006a601b43d502eef93b19c6bd449c03a2",

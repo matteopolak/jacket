@@ -946,6 +946,7 @@ impl Compiler {
                 ..
             } => Some(stmt.span),
             S::Block(block) => any(&block.stmts),
+            S::PushContext(push) => Self::return_in_deferred(&push.body),
             S::If {
                 then_branch,
                 else_branch,
