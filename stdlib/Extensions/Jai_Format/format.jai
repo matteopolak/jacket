@@ -1700,7 +1700,11 @@ line_indent :: (f: *Formatter, i: int) -> indent: int, ok: bool, message: string
         }
     }
 
-    if code == i {
+    // A statement may start behind a comment on its line.
+    starts_here := true;
+    for i + 1..code if f.breaks[it] > 0 starts_here = false;
+
+    if starts_here {
         top.stmt_new = indent;
         top.stmt_orig = f.columns[i];
     }
