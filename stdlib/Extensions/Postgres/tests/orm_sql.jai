@@ -18,6 +18,7 @@ main :: () {
     test_filter_functions();
     test_number_literals();
     test_order_by_pruned();
+    test_fragments();
     print("ok\n");
 }
 
@@ -74,6 +75,28 @@ test_order_by_pruned :: () {
     expect_sql(order_sql(#code Pg.sql("%(it.settings)")), " order by (\"public\".\"accounts\".\"settings\") limit 3");
     expect_sql(order_sql(#code it.settings, "select * from accounts"), " order by orm_source.\"settings\" limit 3");
     expect_sql(order_sql(#code it.id), " order by \"id\" limit 3");
+}
+
+// `%%` in a fragment is one percent sign for the server, in quoted text too, which the scan for
+// placeholders copies as it is.
+test_fragments :: () {
+    sent :: (sql: string) -> string {
+        return rewrite_placeholders(sql).sql;
+    }
+
+    expect_sql(sent(where_sql(#code Pg.sql("%(it.id) %% 2 = %rest"))), "(\"id\" % 2 = $1 )");
+    expect_sql(sent(where_sql(#code Pg.sql("%(it.email) like 'a%%' and %flag"))), "(\"email\" like 'a%' and $1 )");
+    expect_sql(sent(where_sql(#code Pg.sql("%(it.email) like 'it''s 5%%'"))), "(\"email\" like 'it''s 5%')");
+    expect_sql(sent(where_sql(#code Pg.sql("%(it.email) ~ E'\\'%%' and %flag"))), "(\"email\" ~ E'\\'%' and $1 )");
+    expect_sql(sent(where_sql(#code Pg.sql("%(it.email) like $$a%%$$ and %flag"))), "(\"email\" like $$a%$$ and $1 )");
+    expect_sql(sent(where_sql(#code Pg.sql("%flag /* 5%% */"))), "($1  /* 5% */)");
+
+    // A parameter has no place inside quotes.
+    PROBLEM :: #run -> string {
+        return orm_build(Account, .DELETE, #code Pg.sql("%(it.email) like '%name'"), NO_ORDER, NO_ORDER, false, -1, 0, "", .[], .[]).problem;
+    };
+
+    assert(contains(PROBLEM, "quoted"), PROBLEM);
 }
 
 //= stdout

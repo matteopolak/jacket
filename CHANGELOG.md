@@ -475,6 +475,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - Postgres filter functions such as `Pg.lower` and `Pg.if_some` always become SQL, and are compile errors outside a filter.
 - Postgres filters keep float and `u64` literals exact.
 - Postgres: `Pg.each` sorts correctly by a column that the loop only tests for null.
+- Postgres: `%%` inside a quoted string in `Pg.sql` is one percent sign.
 
 #### Bindings
 

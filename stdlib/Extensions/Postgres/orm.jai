@@ -1493,12 +1493,31 @@ orm_json_operator :: (sql: *Orm_Sql, call: *Code_Procedure_Call, name: string) {
 }
 
 // The text of a `Pg.sql` fragment or `from_sql`, with its `%` holes filled: `%(it.a.b)` is a
-// column, `%name` and `%(expression)` are parameters, `%%` stays a literal percent sign.
+// column, `%name` and `%(expression)` are parameters, `%%` is a literal percent sign. Quoted text and
+// comments hold only literal ones, which are written once there: `rewrite_placeholders` leaves such
+// text alone.
 orm_fragment :: (sql: *Orm_Sql, node: *Code_Node, text: string) {
     i := 0;
 
     while i < text.count {
         c := text[i];
+        quoted_end := scan_skip_text(text, i);
+
+        if quoted_end > i {
+            while i < quoted_end {
+                percent := text[i] == #char "%";
+
+                if percent && (i + 1 >= quoted_end || text[i + 1] != #char "%") {
+                    orm_fail(sql, node, tprint("a \% inside quoted text or a comment of \"%\" cannot be a parameter or a column; write \%\% for a percent sign", text));
+                    return;
+                }
+
+                append(*sql.builder, text[i]);
+                i += ifx percent then 2 else 1;
+            }
+
+            continue;
+        }
 
         if c != #char "%" {
             append(*sql.builder, c);

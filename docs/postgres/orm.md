@@ -42,7 +42,7 @@ search :: (db: *Pg.Connection, member: Pg.Nullable(s64)) {
     loans, error := Pg.select(db, Loan, where = #code Pg.if_some(member, #code it.member_id == member), order_by = #code it.id);
 ```
 
-When none of this is enough, `Pg.sql("lower(%(it.title)) = lower(%title)")` puts SQL of your own into the filter, where `%(it.column)` names a column and `%name` or `%(expression)` a parameter. Anything else in a filter is a compile error at that spot. To replace the table altogether, pass a query that returns the table's columns, such as `from_sql = "select * from books where author = %author"`.
+When none of this is enough, `Pg.sql("lower(%(it.title)) = lower(%title)")` puts SQL of your own into the filter, where `%(it.column)` names a column `%name` or `%(expression)` a parameter, and `%%` is a percent sign, inside quotes as well. Anything else in a filter is a compile error at that spot. To replace the table altogether, pass a query that returns the table's columns, such as `from_sql = "select * from books where author = %author"`.
 
 `select` also takes `order_by` with `direction = .DESCENDING`, `limit` and `offset`.
 

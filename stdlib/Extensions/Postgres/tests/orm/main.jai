@@ -152,6 +152,11 @@ test_json_and_sql :: (db: *Pg.Connection) {
     check(error.kind == .NONE && all.count == 1 && all[0].id == 1, Pg.error_text(error));
     Pg.free(*users);
 
+    // `%%` is one percent sign inside quotes too.
+    users, error = Pg.select(db, User, where = #code Pg.sql("%(it.email) || chr(37) = 'a@example.com%%' and %(it.id) %% 2 = 1"));
+    check(error.kind == .NONE && users.result.row_count == 1, tprint("a quoted percent sign: % rows", users.result.row_count));
+    Pg.free(*users);
+
     // A raw source returning the table's columns.
     first := 2;
 
