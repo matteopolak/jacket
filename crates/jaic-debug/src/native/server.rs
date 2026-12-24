@@ -259,6 +259,8 @@ impl<W: Write> Server<'_, W> {
             }
 
             message["body"]["supportsEvaluateForHovers"] = true.into();
+            // Its exception filters are those of C++ and Objective-C.
+            message["body"]["exceptionBreakpointFilters"] = json!([]);
         }
 
         self.send_editor(message)

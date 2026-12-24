@@ -79,6 +79,7 @@ impl Debugger {
 
         assert_eq!(capabilities["supportsConditionalBreakpoints"], true);
         assert_eq!(capabilities["supportsSetVariable"], false);
+        assert_eq!(capabilities["exceptionBreakpointFilters"], json!([]));
 
         Self {
             client,
