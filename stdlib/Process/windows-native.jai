@@ -66,6 +66,11 @@ native_launch :: (child: *Process, arguments: [] string, working_directory := ""
         free(attribute_memory);
     }
 
+    // Declared after the other clean-up so that it runs first, while the error of the failed call is still the last one.
+    failure: u32;
+
+    defer if !committed report_launch_failure(arguments[0], failure);
+
     flags: u32 = 4; // CREATE_SUSPENDED, until job ownership has been established.
     inherit: Windows_Api.BOOL;
 
@@ -127,11 +132,13 @@ native_launch :: (child: *Process, arguments: [] string, working_directory := ""
     result.info = process;
 
     if valid_handle(result.job_handle) && Windows_Api.AssignProcessToJobObject(result.job_handle, result.info.hProcess) == 0 {
+        failure = Windows_Api.GetLastError();
         terminate_and_wait(result.info.hProcess);
         return false;
     }
 
     if Windows_Api.ResumeThread(process.hThread) == -1 {
+        failure = Windows_Api.GetLastError();
         terminate_and_wait(result.info.hProcess);
         return false;
     }
@@ -602,3 +609,14 @@ ERROR_INSUFFICIENT_BUFFER :: 122;
 ERROR_OPERATION_ABORTED :: 995;
 ERROR_IO_INCOMPLETE :: 996;
 ERROR_NOT_FOUND :: 1168;
+
+// Logs why `program` could not be started, and leaves the system's error as the last one for the caller. `code` is that
+// error, or 0 when the last one still is.
+report_launch_failure :: (program: string, code: u32) {
+    if !code code = Windows_Api.GetLastError();
+
+    message := tprint("cannot run %: %\n", program, System.get_error_string(code));
+
+    context.logger(message, context.logger_data, Log_Info.{ common_flags = .ERROR });
+    Windows_Api.SetLastError(xx code);
+}

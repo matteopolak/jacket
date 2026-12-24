@@ -29,6 +29,8 @@ init_named_pipe_pair :: (pipe: *Process.Pipe, is_input: bool) -> success: bool, 
 //
 // A child that fills an output pipe nobody reads blocks until someone does, so read with `read_from_process` while it runs.
 //
+// A program the system cannot start gives `false`, after logging its name and the system's reason with the `.ERROR` flag.
+//
 // ```jai,only(windows)
 // process: Process;
 // assert(create_process(*process, "cmd.exe", "/c", "echo ready", capture_and_return_output = true));

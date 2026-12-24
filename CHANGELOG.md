@@ -308,6 +308,8 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - `Extensions/Args` reports a bad field note at your struct, not inside the library.
 - `rgb_to_hsv` no longer returns hue 360.
 - Unreadable clipboard data, such as another program's image, returns an empty string and logs.
+- `create_process` logs the program and the system's reason when it cannot start it.
+- `Extensions/Io` on io_uring no longer drops connections accepted ahead when `io_run` ends.
 - `Io.connect_unix` refuses at once when the listener's backlog is full, instead of hanging.
 - `Mail` encodes sender and recipient names outside ASCII.
 - `Mail` sends only the address in the envelope, refusing text that would add SMTP parameters.

@@ -14,6 +14,8 @@
 //
 // A child that fills an output pipe nobody reads blocks until someone does, so read with `read_from_process` while it runs.
 //
+// A program the system cannot start gives `false`, after logging its name and the system's reason with the `.ERROR` flag.
+//
 // ```jai,only(linux, macos)
 // process: Process;
 // assert(create_process(*process, "/bin/sh", "-c", "printf ready", capture_and_return_output = true));
@@ -38,9 +40,11 @@ create_process :: (process: *Process, args: ..string, working_directory := "", c
     handles: Launch_Handles;
 
     defer cleanup_handles(*handles);
-    if !new_pipe(*handles.input) return false;
 
-    if capture_and_return_output && (!new_pipe(*handles.output) || !new_pipe(*handles.error)) return false;
+    if !new_pipe(*handles.input) || (capture_and_return_output && (!new_pipe(*handles.output) || !new_pipe(*handles.error))) {
+        report_launch_failure(args[0], Posix_Api_Errno.errno());
+        return false;
+    }
 
     argv: [..] *u8;
 
@@ -61,7 +65,7 @@ create_process :: (process: *Process, args: ..string, working_directory := "", c
     pid, code := spawn_child(handles, argv.data, envp.entries.data, directory, working_directory.count > 0);
 
     if code != 0 {
-        Posix_Api_Set_Errno.set_errno(cast(Posix_Api_Errno.OS_Error_Code) code);
+        report_launch_failure(args[0], cast(Posix_Api_Errno.OS_Error_Code) code);
         return false;
     }
 
@@ -207,6 +211,15 @@ deinit :: (pipe: *Process.Pipe) {
 }
 
 #scope_module
+
+// Logs why `program` could not be started, and leaves `code` as the error number for the caller.
+report_launch_failure :: (program: string, code: Posix_Api_Errno.OS_Error_Code) {
+    message := tprint("cannot run %: %\n", program, System.get_error_string(code));
+
+    context.logger(message, context.logger_data, Log_Info.{ common_flags = .ERROR });
+    Posix_Api_Set_Errno.set_errno(code);
+}
+
 cancel_or_report :: (process: *Process) {
     if kill_process(process) return;
     success, result := get_process_result(process, 0);
