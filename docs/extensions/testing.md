@@ -57,6 +57,30 @@ A test is a file-level procedure taking nothing, a `*Test` or the arguments of i
 
 A `*Test` has `log`, shown on failure, `skip` and `fail`, `temp_dir` for a scratch folder, `cleanup(callback, data)`, run in the context the test started with so a body that sets `context.allocator` doesn't affect it, and `run(t, name, body)` for a subtest, which `jacket test parses/-7` can run alone.
 
+A matcher describes the value `assert_that` (or `require_that`, which returns from the caller) wants, and a failure reads `expected 4 to be greater than 5`:
+
+| Matcher | Holds when the value |
+| --- | --- |
+| `is(x)` | equals `x` |
+| `greater_than(x)`, `at_least(x)`, `less_than(x)`, `at_most(x)`, `between(low, high)` | compares that way |
+| `near(x, tolerance)` | is within `tolerance` of `x` |
+| `contains(part)`, `starts_with(prefix)`, `ends_with(suffix)` | holds that substring or element |
+| `is_empty()`, `has_length(n)` | has no elements, or exactly `n` |
+| `has_item(m)`, `each(m)` | has one element, or only elements, that match `m` |
+| `is_null()`, `not_null()`, `is_true()`, `is_false()` | is that |
+| `of_type(T)` | has type `T` |
+| `not(m)`, `all_of(..)`, `any_of(..)` | composes matchers |
+
+```jai fragment
+#import "Basic";
+#import "Extensions/Testing";
+
+checks_the_list :: () {
+    values := s32.[1, 2, 3];
+    assert_that(values, all_of(has_length(3), has_item(is(2)), not(is_empty())));
+} @test
+```
+
 ## Cases, snapshots and properties
 
 `@cases(LIST)` runs a test once per entry as a subtest, spreading struct entries over the arguments and naming each by its values joined with `,`; the list must be reachable from file level and can't contain spaces, so give a table a name. `all_values(T)` lists an enum's members and `run_cases` does the same by hand.
