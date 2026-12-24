@@ -723,4 +723,77 @@
         frame(*probe.ui);
         menu_probe_free(*probe);
     } @test
+
+    Removable :: struct {
+        show: *Signal(bool);
+        index: *Signal(int);
+    }
+
+    removing_a_dropdown_closes_its_menu :: () {
+        form: Removable;
+        ui := headless(.{ width = 400, height = 300 });
+
+        defer free(*ui);
+        mount(*ui, *form, (f: *Removable) {
+            f.show = signal(true);
+            f.index = signal(0);
+
+            for column() {
+                show(f, (f: *Removable) -> bool {
+                    return get(f.show);
+                }, (f: *Removable) {
+                    choices: [2] string = .["Low", "High"];
+                    dropdown(choices, f.index);
+                });
+            }
+        });
+        frame(*ui);
+        click(*ui, find_role(*ui, .COMBO_BOX));
+        frame(*ui);
+        frame(*ui);
+        expect(find_label(*ui, "High") != null);
+
+        set(form.show, false);
+        frame(*ui);
+        frame(*ui);
+
+        expect_equal(open_popup_count(*ui), 0);
+        expect(find_label(*ui, "High") == null);
+    } @test
+
+    removing_a_menu_bar_closes_its_menu :: () {
+        form: Removable;
+        ui := headless(.{ width = 400, height = 300 });
+
+        defer free(*ui);
+        mount(*ui, *form, (f: *Removable) {
+            f.show = signal(true);
+
+            for column() {
+                show(f, (f: *Removable) -> bool {
+                    return get(f.show);
+                }, (f: *Removable) {
+                    file: [1] Menu_Entry = .[.{ label = "New" }];
+                    menus: [1] Menu_Bar_Menu = .[.{ label = "File", items = file }];
+                    menu_bar(menus);
+                });
+            }
+        });
+        frame(*ui);
+        click(*ui, find_label(*ui, "File"));
+        frame(*ui);
+        frame(*ui);
+        expect(find_label(*ui, "New") != null);
+
+        set(form.show, false);
+        frame(*ui);
+        frame(*ui);
+
+        expect_equal(open_popup_count(*ui), 0);
+        send_key(*ui, .ARROW_RIGHT);
+        frame(*ui);
+        send_key(*ui, .ESCAPE);
+        frame(*ui);
+        expect(find_label(*ui, "New") == null);
+    } @test
 }
