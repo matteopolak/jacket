@@ -294,7 +294,7 @@ engine_stop :: (scheduler: *Scheduler) {
 
     pool_detach(scheduler, engine);
 
-    if engine.backend == .IO_URING uring_stop(engine);
+    if engine.backend == .IO_URING uring_stop(scheduler, engine);
     else if engine.backend == .IOCP || engine.backend == .IORING iocp_stop(engine);
     else if engine.poll_fd >= 0 sys_close(engine.poll_fd);
 

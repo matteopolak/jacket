@@ -1064,6 +1064,165 @@ counting_acceptor :: (job: Acceptor_Job) {
     }
 }
 
+// Connections an engine took from the backlog ahead of `accept` stay with the listener when the
+// `io_run` that took them ends: the next one accepts them, and closing the listener closes them.
+Across_Runs :: struct {
+    listener: Io.Tcp_Listener;
+    clients: [2] Io.Tcp_Stream;
+}
+
+accept_one_of_two :: (runs: *Across_Runs) {
+    thread: Thread;
+
+    thread_init(*thread, (thread: *Thread) -> s64 {
+        Io.io_run((runs: *Across_Runs) {
+            address, _ := Io.local_address(runs.listener);
+
+            for *runs.clients {
+                error: Io.Io_Error;
+                it.*, error = Io.connect(address);
+                assert(error == .NONE, "connect: %", error);
+                Io.write(it.*, tprint("%", it_index));
+            }
+
+            Io.sleep(50);
+
+            server, error := Io.accept(runs.listener);
+
+            assert(error == .NONE, "accept: %", error);
+            Io.close(server);
+        }, cast(*Across_Runs) thread.data);
+
+        return 0;
+    });
+
+    thread.data = runs;
+
+    thread_start(*thread);
+    assert(thread_is_done(*thread, -1));
+    thread_deinit(*thread);
+}
+
+test_accept_across_runs :: () {
+    runs: Across_Runs;
+    error: Io.Io_Error;
+
+    runs.listener, error = Io.tcp_listen(LOOPBACK);
+    assert(error == .NONE);
+    accept_one_of_two(*runs);
+
+    server: Io.Tcp_Stream;
+    accept_error: Io.Io_Error;
+
+    Io.with_deadline(5000, #code {
+        server, accept_error = Io.accept(runs.listener);
+    });
+
+    assert(accept_error == .NONE, "the second connection was lost: %", accept_error);
+
+    buffer: [8] u8;
+    count, read_error := Io.read(server, buffer);
+
+    assert(read_error == .NONE && count == 1 && buffer[0] == #char "1", "% %", count, read_error);
+    Io.close(server);
+    Io.close(runs.listener);
+    for runs.clients Io.close(it);
+
+    // Closed with a connection still waiting: its client hears of it.
+    runs.listener, error = Io.tcp_listen(LOOPBACK);
+    assert(error == .NONE);
+    accept_one_of_two(*runs);
+    Io.close(runs.listener);
+
+    Io.with_deadline(5000, #code {
+        count, read_error = Io.read(runs.clients[1], buffer);
+    });
+
+    assert(count == 0 && read_error != .TIMED_OUT, "the waiting connection was left open: % %", count, read_error);
+    for runs.clients Io.close(it);
+}
+
+// A thread that already waits in `accept` hears of a connection that another thread's `io_run`
+// accepted ahead and left behind when it ended.
+Between_Threads :: struct {
+    listener: Io.Tcp_Listener;
+    clients: [2] Io.Tcp_Stream;
+    queued: u32;
+    waiting: u32;
+    error: Io.Io_Error;
+}
+
+test_accept_left_by_another_thread :: () {
+    shared: Between_Threads;
+    error: Io.Io_Error;
+
+    shared.listener, error = Io.tcp_listen(LOOPBACK);
+    assert(error == .NONE);
+
+    leaver, waiter: Thread;
+
+    thread_init(*leaver, (thread: *Thread) -> s64 {
+        Io.io_run((shared: *Between_Threads) {
+            address, _ := Io.local_address(shared.listener);
+
+            for *shared.clients {
+                error: Io.Io_Error;
+                it.*, error = Io.connect(address);
+                assert(error == .NONE, "connect: %", error);
+            }
+
+            Io.sleep(50);
+
+            // Takes one connection, and on io_uring the other ahead of the next `accept`.
+            server, error := Io.accept(shared.listener);
+
+            assert(error == .NONE, "accept: %", error);
+            Io.close(server);
+            Atomics.atomic_write(*shared.queued, 1);
+
+            while Atomics.atomic_read(*shared.waiting) == 0 Io.sleep(2);
+
+            Io.sleep(50);
+        }, cast(*Between_Threads) thread.data);
+
+        return 0;
+    });
+
+    thread_init(*waiter, (thread: *Thread) -> s64 {
+        Io.io_run((shared: *Between_Threads) {
+            server: Io.Tcp_Stream;
+
+            Atomics.atomic_write(*shared.waiting, 1);
+
+            Io.with_deadline(5000, #code {
+                server, shared.error = Io.accept(shared.listener);
+            });
+
+            if shared.error == .NONE Io.close(server);
+        }, cast(*Between_Threads) thread.data);
+
+        return 0;
+    });
+
+    leaver.data = *shared;
+    waiter.data = *shared;
+
+    thread_start(*leaver);
+
+    while Atomics.atomic_read(*shared.queued) == 0 Io.sleep(2);
+
+    thread_start(*waiter);
+    assert(thread_is_done(*leaver, -1));
+    assert(thread_is_done(*waiter, -1));
+    thread_deinit(*leaver);
+    thread_deinit(*waiter);
+
+    assert(shared.error == .NONE, "the waiting thread was not told: %", shared.error);
+    for shared.clients Io.close(it);
+
+    Io.close(shared.listener);
+}
+
 test_accept_backlog :: () {
     listener, error := Io.tcp_listen(LOOPBACK);
 
@@ -2406,6 +2565,14 @@ run_tcp :: () {
     test_local_and_peer_address();
     test_close_wakes_waiters();
     test_accept_backlog();
+
+    // Both move a listener to another `io_run`, which a Windows socket cannot do: it stays with the completion
+    // port of the first one.
+    #if OS != .WINDOWS {
+        test_accept_across_runs();
+        test_accept_left_by_another_thread();
+    }
+
     test_accept_bursts();
     test_accept_two_acceptors();
     test_close_with_queued_connections();

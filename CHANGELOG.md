@@ -308,6 +308,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 
 #### Standard library
 
+- `Extensions/Io` on io_uring no longer drops connections accepted ahead when `io_run` ends.
 - `Extensions/UI` terminal views take input-method text, keep selections on their text and survive resizing during a drag.
 - `Extensions/UI` editors handle invalid UTF-8, tabs after accents and moves after undo; read-only ones ignore undo.
 - Closing a second `Extensions/UI` window with a popup open no longer corrupts memory.

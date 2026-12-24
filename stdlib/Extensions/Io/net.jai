@@ -1438,6 +1438,8 @@ close_handle :: (handle: Handle) -> Io_Error {
     if handle.fd < 0 return .NONE;
     if !retire_handle(handle) return .CLOSED;
 
+    drop_held_accepts(handle);
+
     scheduler := current_scheduler();
 
     if handle.kind == .SOCKET && scheduler.engine.backend == .IO_URING uring_listener_closing(scheduler, scheduler.engine, handle.fd);
@@ -1467,6 +1469,8 @@ close_without_waiting :: (handle: Handle) -> Io_Error {
     if handle.fd < 0 return .NONE;
     if !retire_handle(handle) return .CLOSED;
 
+    drop_held_accepts(handle);
+
     scheduler := context.io_scheduler;
     engine := scheduler.engine;
 
@@ -1486,6 +1490,18 @@ close_without_waiting :: (handle: Handle) -> Io_Error {
     sys_close_handle(handle);
 
     return .NONE;
+}
+
+// Closes the connections held for the listener `handle`.
+drop_held_accepts :: (handle: Handle) {
+    if handle.kind != .SOCKET return;
+
+    socket := take_held_accept(handle);
+
+    while socket >= 0 {
+        sys_close(socket);
+        socket = take_held_accept(handle);
+    }
 }
 
 // Closes a handle that never reached the engine, or whose operations all finished.
