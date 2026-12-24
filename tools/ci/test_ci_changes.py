@@ -892,6 +892,12 @@ class Tiers(unittest.TestCase):
         job = text.split("\n  windows-stdlib-build:\n")[1].split("\n  windows-stdlib:\n")[0]
         self.assertEqual(job.count("cargo build"), 1)
 
+    def test_a_new_push_to_a_probe_branch_cancels_the_run_before_it(self):
+        # A `tmp/win-probe-*` branch pushed again left the earlier runs holding Windows runners.
+        text = (ROOT / ".github/workflows/windows-probe.yml").read_text(encoding="utf-8")
+        group = "windows-probe-${{ github.event_name == 'push' && github.ref || github.run_id }}"
+        self.assertIn(f"\nconcurrency:\n  group: {group}\n  cancel-in-progress: true\n", text)
+
     def test_host_independent_work_runs_on_linux_x64_only(self):
         legs = ci_changes.test_matrix(True)
         for part in ("jai", "portability", "lint-windows", "wasm32", "i686", "cross"):

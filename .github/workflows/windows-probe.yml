@@ -45,6 +45,10 @@ on:
         description: Also smoke-test the benchmark harness (unit tests, then `compile --only hello` sandboxed and not)
         type: boolean
         default: false
+# A new push to a probe branch replaces the run before it; a dispatched probe has a group of its own.
+concurrency:
+  group: windows-probe-${{ github.event_name == 'push' && github.ref || github.run_id }}
+  cancel-in-progress: true
 permissions:
   contents: read
 env:
