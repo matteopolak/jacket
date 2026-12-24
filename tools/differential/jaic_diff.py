@@ -12,6 +12,9 @@ Backends:
   native-O2  `jaic -O2` (LLVM)
   native-direct  `jaic -backend direct` (our own code generator, crates/jaic-direct/src/lib.rs) and run the
              executable; a program it refuses by name ("direct does not support ...") is a skip; only when asked for
+  native-llvm  `jaic -backend llvm` (unoptimized LLVM) and run the executable; only when asked for
+  arm64-llvm, arm64-direct  the same and `-backend direct` for arm64 Linux, run under qemu-aarch64 (natively on an
+             arm64 host); only when asked for
   wasm       the browser engine (crates/jai-wasm in node, tools/differential/jaic_diff_wasm.ts): the interpreter compiled
              to wasm32, target OS .WASM, sandboxed host
   wasm-native  `jaic -os wasm -backend llvm` (wasm64 with Wasi_Runtime) run by node's WASI
@@ -30,6 +33,7 @@ another's succeeds is a disagreement, except that a backend may decline a progra
 
 import argparse
 import json
+import platform
 import re
 import select
 import shutil
@@ -53,13 +57,20 @@ WASM_BUILDS = {
     "wasm32-native": ["-target", "wasm32-wasi", "-backend", "llvm"],
     "wasm32-native-direct": ["-target", "wasm32-wasi", "-backend", "direct"],
 }
-ALL_BACKENDS = ["interp", "native", "native-O2", "wasm", "native-direct", *WASM_BUILDS]
+# Backends that build for arm64 Linux, with the flags that choose the target and code generator.
+ARM64_BUILDS = {
+    "arm64-llvm": ["-target", "aarch64-linux-gnu", "-backend", "llvm"],
+    "arm64-direct": ["-target", "aarch64-linux-gnu", "-backend", "direct"],
+}
+# Code generators chosen by flag, run like any native build.
+NATIVE_BUILDS = {"native-llvm": ["-backend", "llvm"], "native-direct": ["-backend", "direct"], **ARM64_BUILDS}
+ALL_BACKENDS = ["interp", "native", "native-O2", "wasm", *NATIVE_BUILDS, *WASM_BUILDS]
 # Those whose modules are wasm64, and a module with what they use that older nodes lack: a
 # 64-bit table and a 64-bit memory.
 WASM64_BUILDS = [name for name, flags in WASM_BUILDS.items() if "-os" in flags]
 WASM64_PROBE = [0, 97, 115, 109, 1, 0, 0, 0, 4, 4, 1, 112, 4, 0, 5, 3, 1, 4, 1]
 # The backends run only when `--backends` names them.
-ON_REQUEST = ["native-direct", *WASM_BUILDS]
+ON_REQUEST = [*NATIVE_BUILDS, *WASM_BUILDS]
 
 # Diagnostic codes (`DiagnosticKind::code` in crates/jaic-syntax/src/source.rs) with which the wasm engine
 # says a program needs something the sandbox lacks: they mean "cannot run here", never "ran
@@ -244,7 +255,7 @@ class Runner:
     def run_native(self, case, backend):
         wasm = backend in WASM_BUILDS
         opt = "O2" if backend == "native-O2" else "O0"
-        target = WASM_BUILDS.get(backend, ["-backend", "direct"] if backend == "native-direct" else [])
+        target = WASM_BUILDS.get(backend, NATIVE_BUILDS.get(backend, []))
         direct = "direct" in target
         name = re.sub(r"[^A-Za-z0-9_.-]", "_", case.id)
         exe = self.work / "bin" / f"{name}-{backend}{'.wasm' if wasm else ''}"
@@ -266,6 +277,8 @@ class Runner:
             # written; the program it compiled is not this executable.
             return Result("unsupported", note="the build wrote no executable at -exe (the program's metaprogram controls output)")
         run = ["node", "--no-warnings", ROOT / "tools/wasi_run.ts", exe] if wasm else [exe]
+        if backend in ARM64_BUILDS and platform.machine() not in ("aarch64", "arm64"):
+            run = ["qemu-aarch64", "-L", "/usr/aarch64-linux-gnu", exe]
         out, err, code = self.capped([*run, *case.args], case.path.parent, jaic=False)
         exe.unlink(missing_ok=True)
         if wasm and (missing := re.search(r"wasm link error: .*", err)):
@@ -396,6 +409,9 @@ def chosen_backends(a):
     for b in backends:
         if b not in ALL_BACKENDS:
             sys.exit(f"unknown backend {b}")
+    if any(b in ARM64_BUILDS for b in backends) and platform.machine() not in ("aarch64", "arm64") \
+            and not (shutil.which("qemu-aarch64") and shutil.which("aarch64-linux-gnu-gcc")):
+        sys.exit("the arm64 backends need `apt-get install qemu-user gcc-aarch64-linux-gnu libc6-dev-arm64-cross`")
     if "wasm" in backends and not a.wasm:
         sys.exit("the wasm backend needs --wasm <bundle dir>")
     if not a.allow_stale and (stale := sweep.stale_sources(Path(a.jaic))):
