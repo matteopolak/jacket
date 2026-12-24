@@ -177,3 +177,8 @@ on_signal :: (signal: s32, info: *Signal_Info, secret: *void) #c_call {
     address := info.fault.address;
     pid := info.fault.pid;
 }
+
+// The type of a member is known whatever the union holds.
+member_type :: (info: *Signal_Info) -> s64 {
+    return size_of(type_of(info.fault.pid));
+}

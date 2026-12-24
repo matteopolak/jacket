@@ -5,6 +5,7 @@ use jaic::ast::{BinOp, Expr, ExprKind as E, Stmt, StmtKind as S, UnOp};
 use jaic::ide::Found;
 use jaic::lints::{Category, LintInfo};
 use jaic::sema::ProcId;
+use jaic::sema::scope::EntityKind;
 use jaic::source::Span;
 
 use crate::syntax::Cx;
@@ -460,6 +461,18 @@ pub(crate) fn statement_lists<'a>(body: &'a [Stmt], f: &mut dyn FnMut(&'a [Stmt]
 
         true
     });
+}
+
+/// Whether the expression `chain` leads to is an argument of a compiler built-in, which looks at its type and reads
+/// nothing (`type_of(x)`, `size_of(type_of(x))`).
+pub(crate) fn in_builtin(cx: &Cx, chain: &[Node<'_>]) -> bool {
+    chain.iter().any(|n| {
+        matches!(n, Node::Expr(Expr { kind: E::Call { callee, .. }, .. })
+        if matches!(callee.kind, E::Ident(_))
+            && cx.entities(callee.span).iter().any(|&c| {
+                matches!(cx.compiler.entity(c).kind, EntityKind::Builtin(_))
+            }))
+    })
 }
 
 /// Visit every statement and expression the file's own code holds: its top-level statements

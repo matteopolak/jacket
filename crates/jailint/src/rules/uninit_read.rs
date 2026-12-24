@@ -13,7 +13,6 @@
 use jaic::ast::walk::{Node, walk_node};
 use jaic::ast::{AssignOp, DeclKind, Expr, ExprKind as E, Stmt, StmtKind as S};
 use jaic::sema::EntityId;
-use jaic::sema::scope::EntityKind;
 use jaic::types::{ArrayKind, TypeKind};
 
 use super::frees::{local_of, opaque};
@@ -162,13 +161,7 @@ fn not_a_read(cx: &Cx, e: &Expr, chain: &[Node<'_>]) -> bool {
         return true;
     }
 
-    chain.iter().any(|n| {
-        matches!(n, Node::Expr(Expr { kind: E::Call { callee, .. }, .. })
-        if matches!(callee.kind, E::Ident(_))
-            && cx.entities(callee.span).iter().any(|&c| {
-                matches!(cx.compiler.entity(c).kind, EntityKind::Builtin(_))
-            }))
-    })
+    super::in_builtin(cx, chain)
 }
 
 fn fixed_array(cx: &Cx, e: &Expr) -> bool {
