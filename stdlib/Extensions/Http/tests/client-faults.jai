@@ -11,6 +11,7 @@ base: string;
 
 reply_to :: (target: string) -> string {
     if target == "/redirect-query" return "HTTP/1.1 302 Found\r\nContent-Length: 0\r\nLocation: /target?next=http://app/home\r\n\r\n";
+    if target == "/dir/page?page=1" return "HTTP/1.1 302 Found\r\nContent-Length: 0\r\nLocation: ?page=2\r\n\r\n";
 
     return tprint("HTTP/1.1 200 OK\r\nContent-Length: %\r\n\r\n%", target.count, target);
 }
@@ -90,6 +91,13 @@ relative_with_url_in_query :: (api: *Client) {
     check(text == "/target?next=http://app/home", "a Location with a URL in its query: %", text);
 }
 
+// A `Location` that is only a query keeps the whole path.
+query_only_location :: (api: *Client) {
+    text := answer(api, .{ url = "/dir/page?page=1" });
+
+    check(text == "/dir/page?page=2", "a Location of just a query: %", text);
+}
+
 main :: () {
     if !supported() return;
 
@@ -110,6 +118,7 @@ main :: () {
         api.timeout = 5000;
 
         relative_with_url_in_query(*api);
+        query_only_location(*api);
 
         close_idle_connections();
         Io.close(listener);

@@ -903,6 +903,7 @@ resolve_location :: (base: string, location: string) -> string {
 
     if begins_with(location, "//") return tprint("%:%", url.scheme, location);
     if begins_with(location, "/") return tprint("%%", origin, location);
+    if begins_with(location, "?") return tprint("%%%", origin, url.path, location);
 
     slash := find_index_from_right(url.path, #char "/");
     directory := slice(url.path, 0, slash + 1);
