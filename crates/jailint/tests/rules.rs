@@ -426,6 +426,16 @@ fn private_declarations_in_files_with_insert_are_left_alone() {
 }
 
 #[test]
+fn privacy_is_what_the_compiler_decided_around_static_ifs() {
+    let file = repo().join("tests/lint/unused_private_declaration/scope-in-if.jai");
+    let (lints, text) = lint(&file, &[("unused_private_declaration", Level::Warn)]);
+    let shown = rendered(&lints, &text, &file);
+
+    assert!(shown.contains("`kept_private`"), "{shown}");
+    assert!(!shown.contains("`visible_elsewhere`"), "{shown}");
+}
+
+#[test]
 fn files_generated_with_a_tool_are_skipped_by_enum_member_prefix() {
     let file = repo().join("tests/lint/enum_member_prefix/generated.jai");
     let (lints, text) = lint(&file, &[("enum_member_prefix", Level::Warn)]);

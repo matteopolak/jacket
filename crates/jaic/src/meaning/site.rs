@@ -692,6 +692,37 @@ pub enum FileItem<'a> {
     Condition(&'a Expr),
 }
 
+/// Whether the compiler put `name`, declared in `file`, in the file's own scope (`#scope_file`).
+/// `None`: it declared no such name (an `#if` left it out), so only the source can say. The
+/// directives alone do not: one inside an `#if` does not reach past it.
+pub fn private_to_file(
+    compiler: &Compiler,
+    file: FileId,
+    name: &crate::ast::Ident,
+) -> Option<bool> {
+    let &scope = compiler.ns.file_scopes.get(&file)?;
+    let declares = |scope| {
+        compiler
+            .scope_all_names(scope)
+            .get(&name.name)
+            .is_some_and(|ids| {
+                ids.iter().any(|&id| {
+                    let span = compiler.entity(id).span;
+
+                    span.file == file && span.start <= name.span.start && name.span.end <= span.end
+                })
+            })
+    };
+
+    if declares(scope) {
+        return Some(true);
+    }
+
+    let module = compiler.scope(scope).module;
+
+    declares(compiler.ns.modules[module.0 as usize].scope).then_some(false)
+}
+
 /// The declarations of a statement list as they are made: what an `#if` holds is in the list's scope
 /// too.
 pub fn file_scope(stmts: &[Stmt]) -> Vec<FileItem<'_>> {

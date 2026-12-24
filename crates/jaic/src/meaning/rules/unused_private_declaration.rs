@@ -36,7 +36,7 @@
 //! declaration changes scope.
 use crate::ast::{Decl, DeclKind, ExprKind as E, ScopeKind, Stmt, StmtKind as S};
 use crate::lints::{Edit, Fix};
-use crate::meaning::site::{FileItem, file_scope};
+use crate::meaning::site::{FileItem, file_scope, private_to_file};
 use crate::meaning::{Finding, Site, State};
 use crate::source::Span;
 
@@ -63,13 +63,13 @@ pub fn check(cx: &Site, _state: &State, out: &mut Vec<Finding>) {
             _ => continue,
         };
 
-        if scope != ScopeKind::File {
-            continue;
-        }
-
         let [name] = decl.names.as_slice() else {
             continue;
         };
+
+        if !private_to_file(cx.compiler, cx.file, name).unwrap_or(scope == ScopeKind::File) {
+            continue;
+        }
 
         if read_from_outside(decl, name.name.as_str(), &cx.compiler.options.entry_point) {
             continue;
