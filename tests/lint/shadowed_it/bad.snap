@@ -10,3 +10,13 @@ warning[shadowed_it]: this loop's `it` hides the `it` of the loop on line 5, whi
    = help: name one of the iterators: `for name: ...`
    = note: `shadowed_it` is `warn` by default
    = note: see https://jacket.matteopolak.com/lint-rules/shadowed_it
+
+warning[shadowed_it]: `it_index` in this loop is its own counter, not the index of the loop on line 11
+  --> tests/lint/shadowed_it/bad.jai:12:9
+   |
+12 |         for column: 0..3 print("% % %", row, column, it_index);
+   |         ^^^^^^^^^^^^^^^^
+   |
+   = help: name that loop's index: `for value, index: ...`
+   = note: `shadowed_it` is `warn` by default
+   = note: see https://jacket.matteopolak.com/lint-rules/shadowed_it
