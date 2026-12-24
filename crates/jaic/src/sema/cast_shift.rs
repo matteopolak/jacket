@@ -4,7 +4,7 @@
 //! The warning fires when the operand of an explicit integer cast has an unparenthesized `<<` on
 //! its left spine and the operand's integer type is narrower than the cast's target. Parenthesizing
 //! either side (`(cast(u16) low) << 8`, `cast(u16) (low << 8)`) says which order was meant.
-use super::{Compiler, Span, TypeId, ast};
+use super::{Compiler, Result, Span, TypeId, ast};
 use crate::ast::{BinOp, ExprKind as E};
 use crate::diagnostics::{Code, Diagnostic};
 
@@ -27,6 +27,53 @@ pub(super) fn starts_with_shift(e: &ast::Expr) -> bool {
 }
 
 impl Compiler {
+    /// A mismatch inside `cast(T) a | b` is surprising when `a` alone was meant: say that the cast
+    /// covers the whole bitwise expression.
+    pub(in crate::sema) fn say_what_cast_covers<T>(
+        &self,
+        checked: Result<T>,
+        cast: Span,
+        target: Option<TypeId>,
+        value: &ast::Expr,
+    ) -> Result<T> {
+        let (mut error, target) = match (checked, target) {
+            (Err(error), Some(target)) => (error, target),
+            (checked, _) => return checked,
+        };
+        let E::Binary(op @ (BinOp::BitAnd | BinOp::BitOr | BinOp::BitXor), left, _) = &value.kind
+        else {
+            return Err(error);
+        };
+
+        if value.parenthesized() || left.parenthesized() || error.code != Code::TypeMismatch {
+            return Err(error);
+        }
+
+        let op = match op {
+            BinOp::BitAnd => "&",
+            BinOp::BitOr => "|",
+            _ => "^",
+        };
+        let to = self.ty.types.name(target);
+        let (whole, first) = (value.extent(), left.extent());
+        let text = &self.src.sources.get(whole.file).text;
+        let (Some(whole), Some(first)) = (
+            text.get(whole.start as usize..whole.end as usize),
+            text.get(first.start as usize..first.end as usize),
+        ) else {
+            return Err(error);
+        };
+
+        error.notes.push((
+            cast,
+            format!(
+                "the first `cast({to})` converts all of `{whole}`, since a cast binds more loosely than `{op}`; to convert only `{first}`, write `(cast({to}) {first}) {op} ...`"
+            ),
+        ));
+
+        Err(error)
+    }
+
     /// Warns for `cast(target) value` when `value` is a shift done in a type narrower than
     /// `target`. `operand` is the type `value` had before the cast.
     pub(in crate::sema) fn warn_cast_shift_precedence(

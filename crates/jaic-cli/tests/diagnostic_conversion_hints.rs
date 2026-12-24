@@ -124,3 +124,24 @@ fn a_return_with_too_many_values_names_the_results() {
         ],
     );
 }
+
+/// `cast(u16) a | b` converts `a | b`, which the mismatch inside it has to say.
+#[test]
+fn a_mismatch_under_a_cast_says_what_the_cast_covers() {
+    let flags = "Flags :: enum_flags u16 { A; }\n\
+                 main :: () {\n    f := Flags.A;\n    n: u8 = 3;\n    x := cast(u16) f | cast(u16) n;\n}\n";
+    let plain = check("cast-covers", flags, "");
+
+    assert_in_order(
+        &plain,
+        &[
+            "error[type-mismatch]: type mismatch: expected `Flags`, found `u16`",
+            "note: the first `cast(u16)` converts all of `f | cast(u16) n`, since a cast binds more loosely than `|`; to convert only `f`, write `(cast(u16) f) | ...`",
+        ],
+    );
+
+    let parenthesized = "Flags :: enum_flags u16 { A; }\n\
+                         main :: () {\n    f := Flags.A;\n    n: u8 = 3;\n    x := cast(u16) (f | cast(u16) n);\n}\n";
+
+    assert!(!check("cast-covers-parens", parenthesized, "").contains("binds more loosely"));
+}

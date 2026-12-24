@@ -199,6 +199,8 @@ main :: () {
 }
 ```
 
+A cast binds more loosely than the bitwise and shift operators and more tightly than the rest: `cast(u32) a << 16` casts `a << 16`, while `cast(s64) p - q` casts `p` alone. Parentheses say otherwise, as in `(cast(u32) a) << 16`.
+
 A cast takes a number. To read a member from its name, say from a file, look the name up: `enum_names` lists the members' names and `enum_values_as_s64` their numbers, in the same order.
 
 ```jai
