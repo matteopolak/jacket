@@ -233,10 +233,6 @@ impl Compiler {
 
                     self.note_operation_used(operation);
 
-                    if operation == crate::build::public_api::Operation::LoadedSource {
-                        self.ct.interp.sources = Some(self.src.sources.share());
-                    }
-
                     if matches!(
                         operation,
                         crate::build::public_api::Operation::TypeTable

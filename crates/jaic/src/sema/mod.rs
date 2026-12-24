@@ -910,6 +910,7 @@ impl Compiler {
 
         self.src.sources.share_typechecked_use(usage);
         self.ct.interp.link_workspaces(workspaces);
+        self.ct.interp.sources = Some(self.src.sources.share());
     }
 
     /// Let go of what only compile-time code uses: the workspaces (with the records and

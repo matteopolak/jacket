@@ -747,9 +747,15 @@ impl Exporter<'_> {
             }
             // The location directives are constants of the file they sit in: exported as the
             // literal they evaluate to when the compiler's sources are at hand.
-            E::File | E::Filepath | E::Line if self.c.is_some() => {
-                let c = self.c.as_deref().unwrap();
-                let src = c.src.sources.get(span.file);
+            E::File | E::Filepath | E::Line => {
+                let sources = match &self.c {
+                    Some(c) => &c.src.sources,
+                    None => self
+                        .sources
+                        .as_ref()
+                        .expect("an export has a compiler or sources"),
+                };
+                let src = sources.get(span.file);
 
                 match &e.kind {
                     E::Line => {

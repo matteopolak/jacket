@@ -408,9 +408,15 @@ pub(super) fn code_nodes(
 
     let mut reg = shared.borrow_mut();
 
+    let sources = interp
+        .sources
+        .as_ref()
+        .expect("a compiler that serves metaprograms shares its sources");
+
     Ok(crate::sema::code_export::export_code(
         &mut reg.records,
         &body,
+        sources,
     ))
 }
 
