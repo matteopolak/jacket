@@ -328,3 +328,29 @@ fuzz_image_transforms :: (r: *Rng) {
 
     Target.free(*copy);
 }
+
+// Any image, consistent or not, to any size the harness's memory holds: an empty result or one of that size.
+fuzz_image_resize :: (r: *Rng) {
+    source := image_random(r);
+    pixels := source.pixels;
+
+    defer {
+        source.pixels = pixels;
+        Target.free(*source);
+    }
+
+    // Some images claim a size their pixels don't hold.
+    if chance(r, 4) source.width = gen(r, s32);
+    if chance(r, 4) source.height = gen(r, s32);
+    if chance(r, 8) source.pixels.count = below(r, pixels.count + 1);
+
+    width := cast(s32) below(r, 600) - 4;
+    height := cast(s32) below(r, 600) - 4;
+    filter := cast(Target.Resize_Filter) below(r, 3);
+    scaled := Target.resize(source, width, height, filter);
+
+    if scaled.pixels.count > 0 {
+        assert(scaled.width == width && scaled.height == height && image_valid(scaled), "resize shape");
+        Target.free(*scaled);
+    }
+}
