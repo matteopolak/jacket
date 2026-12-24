@@ -238,6 +238,51 @@ append_native_c_type :: (builder: *String_Builder, type: CXType, policy: CXPrint
     append(builder, text);
 }
 
+// Writes the C declaration of `declarator`, a name or a function's name and parameters, with the type `type`.
+append_native_c_declaration :: (builder: *String_Builder, type: CXType, declarator: string, policy: CXPrintingPolicy) {
+    spelled: String_Builder;
+
+    append_native_c_type(*spelled, type, policy);
+
+    if spelled.failed {
+        builder.failed = true;
+        return;
+    }
+
+    text := builder_to_string(*spelled, allocator = temp);
+    at := declarator_place(text);
+    before := trim_right(slice(text, 0, at));
+
+    append(builder, before);
+    if !ends_with(before, "*") && !ends_with(before, "(") append(builder, " ");
+
+    append(builder, declarator);
+    append(builder, slice(text, at, text.count - at));
+}
+
+// Where the name goes in the C type `text`: after the pointers of the innermost `(*`, else in front of the brackets of an
+// array, else at the end.
+declarator_place :: (text: string) -> int {
+    at := find_index_from_left(text, "(*");
+
+    if at < 0 {
+        bracket := find_index_from_left(text, #char "[");
+        return ifx bracket < 0 then text.count else bracket;
+    }
+
+    // `int (*(*)(int))(char)` holds the name in its second `(*`.
+    while starts_with_at(text, at, "(*") {
+        at += 2;
+        while at < text.count && text[at] != #char "(" && text[at] != #char ")" && text[at] != #char "[" at += 1;
+    }
+
+    return at;
+}
+
+starts_with_at :: (text: string, at: int, prefix: string) -> bool {
+    return at + prefix.count <= text.count && slice(text, at, prefix.count) == prefix;
+}
+
 binding_static_wrapper :: (builder: *String_Builder, function: *Function, options: *Generate_Bindings_Options) -> bool {
     cursor := gm_declaration_cursor(cast(*Declaration) function);
     if clang_Cursor_isNull(cursor) != 0 {
@@ -256,13 +301,15 @@ binding_static_wrapper :: (builder: *String_Builder, function: *Function, option
 
     if options.static_wrapper_specifiers print_to_builder(builder, "% ", options.static_wrapper_specifiers);
 
-    append_native_c_type(builder, result, policy);
-    append(builder, " ");
-    if options.static_wrapper_convention print_to_builder(builder, "% ", options.static_wrapper_convention);
+    // The function's name and parameters, which a result such as `int (*)(int)` goes around.
+    declarator: String_Builder;
 
-    print_to_builder(builder, "%%(", options.static_wrapper_prefix, function.name);
+    defer free_buffers(*declarator);
+    if options.static_wrapper_convention print_to_builder(*declarator, "% ", options.static_wrapper_convention);
 
-    if count <= 0 append(builder, "void");
+    print_to_builder(*declarator, "%%(", options.static_wrapper_prefix, function.name);
+
+    if count <= 0 append(*declarator, "void");
 
     names: [..] string;
 
@@ -281,13 +328,15 @@ binding_static_wrapper :: (builder: *String_Builder, function: *Function, option
 
         array_add(*names, ifx text then copy_string(text) else sprint("argument%", it));
 
-        if it append(builder, ", ");
+        if it append(*declarator, ", ");
 
-        append_native_c_type(builder, clang_getArgType(native, cast(u32) it), policy);
-        print_to_builder(builder, " %", names[it]);
+        append_native_c_declaration(*declarator, clang_getArgType(native, cast(u32) it), names[it], policy);
     }
 
-    append(builder, ") { ");
+    append(*declarator, ")");
+    append_native_c_declaration(builder, result, builder_to_string(*declarator, allocator = temp), policy);
+
+    append(builder, " { ");
     if !(function.type.type_of_function.return_type.flags & .VOID) append(builder, "return ");
 
     print_to_builder(builder, "%(", function.name);
