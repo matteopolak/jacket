@@ -689,6 +689,12 @@ jobs:
             wasm=(--wasm target/ci-wasm)
           fi
           python3 tools/differential/jaic_diff.py --jaic target/debug/jaic --backends "$backends" "${wasm[@]}" corpus gen:1:40
+      # The compiled half of what the scripting-wasm job checks on the interpreter: it needs LLVM.
+      - name: Storage and Http hosts with compiled wasm, in Chrome
+        if: ${{ !cancelled() && steps.backends.outcome == 'success' && runner.os == 'Linux' && matrix.architecture == 'x86_64' }}
+        run: |
+          node tools/browser/check_storage_browser.ts --jaic target/debug/jaic
+          node tools/browser/check_http_browser.ts --jaic target/debug/jaic
       - name: Training sweep
         id: training-sweep
         if: ${{ !cancelled() && steps.setup.outcome == 'success' && contains(matrix.parts, ',diff,') }}
