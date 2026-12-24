@@ -47,6 +47,15 @@ main :: () {
     assert(L.peek_next_token(*lexer).l0 == 2 && L.peek_next_token(*lexer).c0 == 1);
     assert(!lexer.reported_error);
 
+    // Every escape of a string literal is read, and a backslash at the end of a line joins the lines.
+    assert(tokens(*lexer, "\"\\e\\a\\b\\f\\v\\%\\'\"") == "\"\x1B\x07\x08\x0C\x0B\x1F'\"");
+    assert(tokens(*lexer, "\"ab\\\ncd\" x") == "\"abcd\" x");
+    assert(!lexer.reported_error);
+    assert(L.peek_next_token(*lexer).type == .END_OF_INPUT);
+    L.set_input_from_string(*lexer, "\"a\\\nb\" x");
+    L.eat_token(*lexer);
+    assert(L.peek_next_token(*lexer).l0 == 2 && L.peek_next_token(*lexer).c0 == 4);
+
     print("ok\n");
 }
 

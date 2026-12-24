@@ -498,8 +498,16 @@ scan_string :: (lexer: *J.Lexer) -> *J.Token {
         else if c == #char "r" Basic.append(*builder, cast(u8) 13);
         else if c == #char "t" Basic.append(*builder, cast(u8) 9);
         else if c == #char "0" Basic.append(*builder, cast(u8) 0);
-        else if c == #char "\\" || c == #char "\"" Basic.append(*builder, cast(u8) c);
-        else if c == #char "x" || c == #char "u" || c == #char "U" {
+        else if c == #char "e" Basic.append(*builder, cast(u8) 0x1b);
+        else if c == #char "a" Basic.append(*builder, cast(u8) 0x07);
+        else if c == #char "b" Basic.append(*builder, cast(u8) 0x08);
+        else if c == #char "f" Basic.append(*builder, cast(u8) 0x0c);
+        else if c == #char "v" Basic.append(*builder, cast(u8) 0x0b);
+        else if c == #char "%" Basic.append(*builder, cast(u8) 0x1f);
+        else if c == #char "\\" || c == #char "\"" || c == #char "'" Basic.append(*builder, cast(u8) c);
+        else if c == 10 {
+            // A backslash at the end of a line joins it to the next.
+        } else if c == #char "x" || c == #char "u" || c == #char "U" {
             digits: s64 = 2;
             kind := J.Hex_Digit_Type.ASCII_8_BIT;
 
