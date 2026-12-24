@@ -467,6 +467,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 
 #### Examples
 
+- `imageview` exports to `.PNG` and `.JPG`, and a small cache no longer blanks thumbnails.
 - `music` keeps the first lyrics line of a file with a byte order mark.
 - `traceview` paints long traces without scanning every frame once per bar.
 - The editor example asks before discarding unsaved changes or overwriting a file changed outside.
