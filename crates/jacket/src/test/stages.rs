@@ -39,6 +39,13 @@ pub(super) fn configure(args: &TestArgs, cwd: &Path, bench: bool) -> Result<Conf
         Ok(loaded) => loaded,
         Err(error) => return Err(fail(error)),
     };
+
+    if let Some(loaded) = &loaded
+        && let Err(error) = project::check_toolchain(loaded)
+    {
+        return Err(fail(error));
+    }
+
     let build_profile = match crate::profile::for_tests(
         args.profile.as_deref(),
         args.release,

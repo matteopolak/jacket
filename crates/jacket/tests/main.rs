@@ -116,6 +116,8 @@ mod stopped_run_children;
 mod target_catalogue;
 #[path = "tests_beside_code.rs"]
 mod tests_beside_code;
+#[path = "toolchain_pin.rs"]
+mod toolchain_pin;
 #[path = "version_closed_pipe.rs"]
 mod version_closed_pipe;
 #[path = "web_build.rs"]

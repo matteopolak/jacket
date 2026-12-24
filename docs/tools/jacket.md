@@ -111,7 +111,7 @@ entry = ["src/main.jai"]        # string or array; relative to this file
 import-path = ["vendor"]       # more module folders (-import_dir)
 
 [toolchain]
-version = "0.19.1"              # another jacket release refuses to build this project
+version = "0.19.1"              # another jacket release refuses to build, check, test or document this project
 
 [lint]
 exclude = ["tests/negative/**"]
