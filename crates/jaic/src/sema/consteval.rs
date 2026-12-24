@@ -311,6 +311,12 @@ impl Compiler {
             )));
         }
 
+        // Code reading what a sketch made up would run with values no build gives it.
+        if self.reads_stand_ins(span) {
+            let why = "compile-time code is not run on a sketch's stand-in values";
+            return err(Code::Untrusted, span, why);
+        }
+
         if self.ct.interp.host.stop_requested() {
             return Err(Box::new(super::trap_report::stopped(span)));
         }

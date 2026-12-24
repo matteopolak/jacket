@@ -28,6 +28,8 @@ pub struct CompileTime {
     pub(crate) context_building: bool,
     /// The temporary storage of compile-time runs.
     pub(crate) temporary: super::temporary::Temporary,
+    /// The polymorphic procedure an editor is sketching (`ide::sketch`).
+    pub(crate) sketched: Option<crate::ide::sketch::Sketched>,
     /// Compile-time code run so far, of any kind.
     pub(crate) executions: u64,
     /// What `compile_time_state_changed` found, and the count of `executions` it holds for.
@@ -70,6 +72,7 @@ impl CompileTime {
             context_global: None,
             context_building: false,
             temporary: super::temporary::Temporary::default(),
+            sketched: None,
             executions: 0,
             state_changed: None,
             changed_runs: 0,

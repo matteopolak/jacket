@@ -137,6 +137,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - A macro's `return` that leaves out a result is an error, instead of returning garbage.
 - A macro's named results can be assigned in its body, as a procedure's can.
 - A pinned library's second module (`Vulkan/No_Prototypes`) uses the pinned version too.
+- Opening a file no longer runs an unused macro's compile-time code on made-up argument values.
 - A macro with results that reaches its end without `return` warns and stops, not returns garbage.
 - A missing library's error names the `jacket dep sync` command only when that command can work.
 - `jacket dep sync <file>` works with no project, and `jaic` uses what it builds.

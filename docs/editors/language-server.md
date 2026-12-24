@@ -56,6 +56,8 @@ With the setting off, there is no environment and no processes, and a `#run` tha
 
 Your compile-time code reads your open buffers and the files on disk, while what it writes itself stays in memory, and the editor produces no executable. The code has no network of its own. A program it starts with `compileTime.runInEditor` on is a real one, though, run with your permissions, so it can change your files and use the network like any other command. `exit` ends the `#run` that calls it without being an error, so a build script that prints its usage and exits when it gets no arguments shows no diagnostic, though the editor can't know what the script would have done next.
 
+A polymorph or macro that nothing uses is checked with made-up values for its parameters. Compile-time code in it that names a parameter, a local variable or a constant made from one doesn't run, since no build would give it that value.
+
 Editing a `#run` block, or a declaration it uses, directly or through others, runs it again. One that started a program keeps its value through edits to anything else, so a comment somewhere else doesn't start the program again. Edits made in quick succession are checked once, when you pause.
 
 ## Progress and updates
