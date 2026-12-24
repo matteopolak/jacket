@@ -37,7 +37,9 @@ get_guid_string :: (bustype: s16, vendor: s16, product: s16, version: s16) -> te
     return result;
 }
 
-// Parses one SDL mapping line. Returns the mapping and whether the line was valid. The caller owns
+// Parses one SDL mapping line. Returns the mapping and whether the line was valid. Fields for inputs that have no
+// [SDL_Input_Target] (the `misc` and `paddle` buttons, `touchpad`) and the `crc`, `hint`, `sdk`, `type` and `face`
+// qualifiers are skipped; half axes and inverted axes are not supported. The caller owns
 // the result: free its `guid`, `name` and `platform` strings and its `mappings` array.
 //
 // ```jai
@@ -83,6 +85,8 @@ parse_gamepad_mapping_string :: (input: string) -> map: SDL_Gamepad_Mapping, suc
             result.platform = copy_string(source);
             continue;
         }
+
+        if is_skipped_field(target_name) continue;
 
         entry: SDL_Input_Map;
         entry.target = input_name_to_input_target(target_name);
@@ -136,6 +140,17 @@ input_names := string.[
     "dpleft", "dpright", "dpup", "dpdown", "back", "guide", "start",
     "leftshoulder", "rightshoulder", "leftstick", "rightstick", "a", "b", "x", "y"
 ];
+
+// Names the SDL database uses that have nothing to set in an `SDL_Gamepad_Mapping`.
+skipped_names := string.[
+    "misc1", "misc2", "misc3", "misc4", "misc5", "misc6", "paddle1", "paddle2", "paddle3", "paddle4", "touchpad",
+    "crc", "hint", "sdk>=", "sdk<=", "type", "face"
+];
+
+is_skipped_field :: (name: string) -> bool {
+    for skipped_names if it == name return true;
+    return false;
+}
 
 hex_digits :: "0123456789abcdef";
 
