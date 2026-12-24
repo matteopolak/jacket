@@ -1,12 +1,11 @@
 // Assertions for responses and a small test runner. A failed expectation prints where it
 // happened, what was expected and what came back (the request, the status, the headers that
-// matter and the start of the body), counts as a failure and lets the test go on; `run_tests`
+// matter and the start of the body), fails the running test and lets it go on; `run_tests`
 // ends the program with a summary and a non-zero exit code when anything failed.
 //
-// The expectations also work in the `@test` procedures of `Extensions/Testing`: outside
-// `run_tests` and `begin_failure_capture`, a failure is reported through that module, so
-// `jacket test` fails the test. Both modules may be imported: `expect_equal` then means this
-// one, which hands what it does not report itself to Testing's.
+// `expect`, `expect_equal`, `run_tests` and `Test_Case` are `Extensions/Testing`'s own, so the
+// expectations work in its `@test` procedures, its other checks count in `run_tests`, and a
+// program may import both modules.
 //
 // ```jai,ignore
 // main :: () {
@@ -59,46 +58,31 @@ Problem :: struct @json(default) {
     field: string; // for bad input: the parameter, header or JSON path
 }
 
-// A condition the test relies on, for anything that is not a response: the state a handler left
-// behind, a count. `what` says what the condition means.
+// `Extensions/Testing`'s check of a condition the test relies on, for anything that is not a
+// response: `expect(store.count == 1, "one note is kept")`.
+expect :: Testing.expect;
+
+// `Extensions/Testing`'s `expect_equal`: `expect_equal(note.title, "milk")`.
+expect_equal :: Testing.expect_equal;
+
+// One test for `run_tests`: `.{ "math", check_math }`, a name to print and a procedure to run.
+Test_Case :: Testing.Test_Case;
+
+// `Extensions/Testing`'s runner: runs the tests one after another, prints a line for each, then a
+// summary, and exits with status 1 when any check failed. Clients made by `test_client` are
+// released after each test.
 //
 // ```jai,skip_on(wasm)
-// assert(expect(1 + 1 == 2, "arithmetic works"));
-// ```
-expect :: (condition: bool, what := "", loc := #caller_location) -> bool {
-    test_state.checks += 1;
-
-    if condition return true;
-
-    record_failure(loc, ifx what.count then tprint("expected: %", what) else "the condition is false");
-
-    return false;
-}
-
-// `actual == expected`, showing both when they differ. Under `run_tests` or
-// `begin_failure_capture` this module reports the failure; elsewhere, such as in a `@test`,
-// it is `Extensions/Testing`'s `expect_equal`, which also compares arrays and structs.
+// adds_up :: () {
+//     expect_equal(1 + 1, 2, "addition");
+// }
 //
-// ```jai,skip_on(wasm)
-// assert(expect_equal(2 + 2, 4));
-// assert(expect_equal("abc", "abc", "the name"));
-// assert(expect_equal(Client_Error_Kind.NONE, .NONE)); // `expected` takes its type from `actual`
+// main :: () {
+//     run_tests(.[.{ "adds up", adds_up }]);
+//     assert(test_failure_count() == 0);
+// }
 // ```
-expect_equal :: (actual: $T, expected: T, what: string = "", loc: Source_Code_Location = #caller_location) -> bool {
-    return check_equal(actual, expected, what, loc);
-}
-
-// `expect_equal` for two types that compare as `Extensions/Testing` compares them: numbers of
-// any width, and arrays of different kinds.
-//
-// ```jai,skip_on(wasm)
-// small: u8 = 4;
-// large: s64 = 4;
-// assert(expect_equal(small, large));
-// ```
-expect_equal :: (actual: $T, expected: $U, what: string = "", loc := #caller_location) -> bool {
-    return check_equal(actual, expected, what, loc);
-}
+run_tests :: Testing.run_tests;
 
 // The status of the response is exactly `status`.
 //
@@ -122,8 +106,6 @@ expect_equal :: (actual: $T, expected: $U, what: string = "", loc := #caller_loc
 // }
 // ```
 expect_status :: (response: Client_Response, status: int, loc := #caller_location) -> bool {
-    test_state.checks += 1;
-
     if response.status == status return true;
 
     fail_response(loc, tprint("expected status %, got %", status_label(status), status_label(response.status)), response);
@@ -153,8 +135,6 @@ expect_status :: (response: Client_Response, status: int, loc := #caller_locatio
 // }
 // ```
 expect_success :: (response: Client_Response, loc := #caller_location) -> bool {
-    test_state.checks += 1;
-
     if response.status >= HTTP_OK && response.status < HTTP_MULTIPLE_CHOICES return true;
 
     fail_response(loc, tprint("expected a 2xx status, got %", status_label(response.status)), response);
@@ -186,8 +166,6 @@ expect_success :: (response: Client_Response, loc := #caller_location) -> bool {
 // }
 // ```
 expect_header :: (response: Client_Response, name: string, value: string, loc := #caller_location) -> bool {
-    test_state.checks += 1;
-
     actual, found := find_header(response.headers, name);
 
     if found && header_matches(name, actual, value) return true;
@@ -223,8 +201,6 @@ expect_header :: (response: Client_Response, name: string, value: string, loc :=
 // }
 // ```
 expect_header :: (response: Client_Response, name: string, loc := #caller_location) -> bool {
-    test_state.checks += 1;
-
     _, found := find_header(response.headers, name);
 
     if found return true;
@@ -256,8 +232,6 @@ expect_header :: (response: Client_Response, name: string, loc := #caller_locati
 // }
 // ```
 expect_no_header :: (response: Client_Response, name: string, loc := #caller_location) -> bool {
-    test_state.checks += 1;
-
     actual, found := find_header(response.headers, name);
 
     if !found return true;
@@ -289,8 +263,6 @@ expect_no_header :: (response: Client_Response, name: string, loc := #caller_loc
 // }
 // ```
 expect_text :: (response: Client_Response, expected: string, loc := #caller_location) -> bool {
-    test_state.checks += 1;
-
     body, problem := checked_body(response);
 
     if problem.count == 0 && body == expected return true;
@@ -322,8 +294,6 @@ expect_text :: (response: Client_Response, expected: string, loc := #caller_loca
 // }
 // ```
 expect_body_contains :: (response: Client_Response, needle: string, loc := #caller_location) -> bool {
-    test_state.checks += 1;
-
     body, problem := checked_body(response);
 
     if problem.count == 0 && find_index_from_left(body, needle) >= 0 return true;
@@ -358,8 +328,6 @@ expect_body_contains :: (response: Client_Response, needle: string, loc := #call
 // }
 // ```
 expect_redirect :: (response: Client_Response, location: string, status := 0, loc := #caller_location) -> bool {
-    test_state.checks += 1;
-
     actual, found := find_header(response.headers, "Location");
 
     status_ok := ifx status > 0 then response.status == status else (response.status >= HTTP_MULTIPLE_CHOICES && response.status < HTTP_BAD_REQUEST);
@@ -408,8 +376,6 @@ expect_redirect :: (response: Client_Response, location: string, status := 0, lo
 // }
 // ```
 expect_json :: (response: Client_Response, $T: Type, status := 0, loc := #caller_location) -> T {
-    test_state.checks += 1;
-
     result: T;
 
     if status > 0 {
@@ -478,8 +444,6 @@ expect_json :: (response: Client_Response, $T: Type, status := 0, loc := #caller
 // }
 // ```
 expect_problem :: (response: Client_Response, status: int, detail := "", loc := #caller_location) -> Problem {
-    test_state.checks += 1;
-
     result: Problem;
 
     if response.status != status {
@@ -527,89 +491,6 @@ expect_problem :: (response: Client_Response, status: int, detail := "", loc := 
     return problem;
 }
 
-// Running tests
-
-// A test procedure. It takes no arguments.
-Test_Proc :: #type ();
-
-// One test for `run_tests`: a name to print and a procedure to run. The procedure makes its checks with the `expect_` calls;
-// a failed one is printed and counted, and the test goes on.
-//
-// ```jai,skip_on(wasm)
-// check_math :: () {
-//     expect_equal(1 + 1, 2, "addition");
-// }
-//
-// main :: () {
-//     run_tests(.[.{ name = "math", run = check_math }]);
-// }
-// ```
-Test_Case :: struct {
-    name: string;
-    run: Test_Proc;
-}
-
-// Runs the tests one after another on the calling thread, prints a line per test (and the
-// details of what failed), then a summary. Exits with status 1 when any expectation failed.
-// Clients made by `test_client` are released after each test.
-//
-// ```jai,skip_on(wasm)
-// adds_up :: () {
-//     expect_equal(1 + 1, 2, "addition");
-// }
-//
-// still_adds_up :: () {
-//     expect(2 * 3 == 6, "multiplication");
-// }
-//
-// main :: () {
-//     // Prints a line per test and a summary; exits with status 1 if a check failed.
-//     run_tests(.[
-//         .{ name = "adds up", run = adds_up },
-//         .{ name = "still adds up", run = still_adds_up },
-//     ]);
-//
-//     assert(test_failure_count() == 0);
-// }
-// ```
-run_tests :: (cases: [] Test_Case) {
-    started := to_milliseconds(current_time_monotonic());
-
-    for cases {
-        test_state.name = it.name;
-        test_state.running = true;
-        test_state.announced = false;
-        test_state.tests += 1;
-
-        before := test_state.failures;
-        checks_before := test_state.checks;
-
-        it.run();
-
-        free_test_clients();
-        reset_temporary_storage();
-
-        if test_state.failures > before {
-            test_state.failed_tests += 1;
-        } else {
-            print("  ok    % (% check%)\n", it.name, test_state.checks - checks_before, ifx test_state.checks - checks_before == 1 then "" else "s");
-        }
-    }
-
-    test_state.name = "";
-    test_state.running = false;
-
-    elapsed := to_milliseconds(current_time_monotonic()) - started;
-
-    if test_state.failed_tests {
-        print("\n% of % tests failed (% failed checks of %, % ms)\n", test_state.failed_tests, test_state.tests, test_state.failures, test_state.checks, elapsed);
-
-        exit(1);
-    }
-
-    print("\n% test%, % check%, all passed (% ms)\n", test_state.tests, ifx test_state.tests == 1 then "" else "s", test_state.checks, ifx test_state.checks == 1 then "" else "s", elapsed);
-}
-
 // Collects the failure text that would be printed instead of printing it, and does not count the
 // failures against the run: for tests of the test tools themselves. `end_failure_capture`
 // returns the text and how many failures there were.
@@ -628,8 +509,9 @@ run_tests :: (cases: [] Test_Case) {
 // }
 // ```
 begin_failure_capture :: () {
-    test_state.capture = New(String_Builder);
-    test_state.captured = 0;
+    capture = New(String_Builder);
+    captured = 0;
+    before_capture = Testing.intercept_failures(capture_failure);
 }
 
 // Ends a `begin_failure_capture` and returns the failure text collected since, in the temporary allocator, and how many
@@ -646,51 +528,52 @@ begin_failure_capture :: () {
 // }
 // ```
 end_failure_capture :: () -> string, int {
-    text := builder_to_string(test_state.capture,, temp);
-    count := test_state.captured;
+    Testing.intercept_failures(before_capture);
 
-    free(test_state.capture);
+    text := builder_to_string(capture,, temp);
+    count := captured;
 
-    test_state.capture = null;
-    test_state.captured = 0;
+    free(capture);
+
+    capture = null;
+    captured = 0;
 
     return text, count;
 }
 
-// Totals so far, for programs that run their own loop instead of `run_tests`.
+// The failed checks so far, for programs that run their own checks instead of `run_tests`.
 //
 // ```jai,skip_on(wasm)
-// main :: () {
-//     assert(test_failure_count() == 0);
-//
-//     begin_failure_capture();
-//     expect_equal(1, 2);
-//     end_failure_capture();
-//
-//     assert(test_failure_count() == 0); // captured failures do not count
-// }
+// assert(test_failure_count() == 0);
 // ```
 test_failure_count :: () -> int {
-    return test_state.failures;
+    return Testing.failed_check_count();
 }
 
 #scope_module
 
-Test_State :: struct {
-    tests: int;
-    failed_tests: int;
-    checks: int;
-    failures: int;
+// What `begin_failure_capture` collects, and the interceptor it replaced.
+capture: *String_Builder;
+captured: int;
+before_capture: Testing.Failure_Interceptor;
 
-    name: string;
-    running: bool; // inside `run_tests`
-    announced: bool;
+capture_failure :: (loc: Source_Code_Location, message: string) {
+    captured += 1;
 
-    capture: *String_Builder;
-    captured: int;
+    print(capture, "  %:%\n", shown_path(loc.fully_pathed_filename), loc.line_number);
+
+    line_start := true;
+
+    for message {
+        if line_start append(capture, "    ");
+
+        append(capture, string.{ 1, *it });
+
+        line_start = it == #char "\n";
+    }
+
+    append(capture, "\n");
 }
-
-test_state: Test_State;
 
 // The body of `response` for a check, without using it up, and why it is not available when it
 // is not. Copies of a response share the body, so reading through this one is seen by all.
@@ -729,90 +612,8 @@ shown_path :: (file: string) -> string {
     return slice(file, directory.count + 1, file.count - directory.count - 1);
 }
 
-// Both `expect_equal`. Testing's compares and reports wherever this module's report would not
-// be seen or cannot be made.
-check_equal :: (actual: $T, expected: $U, what: string, loc: Source_Code_Location) -> bool {
-    test_state.checks += 1;
-
-    ours := test_state.running || test_state.capture != null;
-
-    // `==` needs one type, and arrays and structs have none.
-    #if T == U && type_info(T).type != .ARRAY && type_info(T).type != .STRUCT {
-        if ours {
-            if actual == expected return true;
-
-            label := ifx what.count then tprint("%: ", what) else "";
-
-            #if T == string {
-                record_failure(loc, tprint("%expected \"%\", got \"%\"", label, expected, actual));
-            } else {
-                record_failure(loc, tprint("%expected %, got %", label, expected, actual));
-            }
-
-            return false;
-        }
-    }
-
-    if Testing.expect_equal(actual, expected, what, loc) return true;
-
-    // Testing printed the difference; `run_tests` and a capture still get the place.
-    if ours record_failure(loc, tprint("%the values differ", ifx what.count then tprint("%: ", what) else ""));
-    else count_failure();
-
-    return false;
-}
-
-// Counts a failed expectation, and returns the line that names the test before its first one.
-count_failure :: () -> string {
-    if test_state.capture {
-        test_state.captured += 1;
-
-        return "";
-    }
-
-    test_state.failures += 1;
-
-    if !test_state.name.count || test_state.announced return "";
-
-    test_state.announced = true;
-
-    return tprint("FAIL  %\n", test_state.name);
-}
-
 record_failure :: (loc: Source_Code_Location, text: string) {
-    builder: String_Builder;
-
-    append(*builder, count_failure());
-
-    // Nothing here reads the count: `Extensions/Testing` fails the running `@test`.
-    if !test_state.running && test_state.capture == null {
-        free_buffers(*builder);
-        Testing.expect(false, text, loc);
-
-        return;
-    }
-
-    print(*builder, "  %:%\n", shown_path(loc.fully_pathed_filename), loc.line_number);
-
-    line_start := true;
-
-    for text {
-        if line_start append(*builder, "    ");
-
-        append(*builder, string.{ 1, *it });
-
-        line_start = it == #char "\n";
-    }
-
-    append(*builder, "\n");
-
-    output := builder_to_string(*builder,, temp);
-
-    if test_state.capture {
-        append(test_state.capture, output);
-    } else {
-        print("%", output);
-    }
+    Testing.expect(false, text, loc = loc);
 }
 
 // A failure that shows the response and the request behind it. `focus` names a header to show

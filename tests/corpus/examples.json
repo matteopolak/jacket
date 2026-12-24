@@ -298,7 +298,7 @@
       "title": "HTTP server and client",
       "summary": "A notes API served and tested with Extensions/Http (native only: needs sockets).",
       "stdout_contains": [
-        "7 tests, 40 checks, all passed"
+        "7 passed, 0 failed, 0 skipped"
       ]
     },
     {

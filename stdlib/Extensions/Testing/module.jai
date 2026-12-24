@@ -123,6 +123,49 @@ fail :: (t: *Test, message := "failed", loc := #caller_location) {
     report_failure(loc, message);
 }
 
+// The test or subtest that is running, or null outside one. A helper uses it to [cleanup] after
+// the test that called it.
+//
+// ```jai
+// assert(current_test() != null); // an example runs as a test
+// ```
+current_test :: () -> *Test {
+    return current;
+}
+
+// How many checks have failed in this program, for one that runs its checks by itself instead of
+// through `run_tests`. Failures an interceptor takes are not counted.
+//
+// ```jai
+// assert(failed_check_count() == 0);
+// ```
+failed_check_count :: () -> int {
+    return failed_checks;
+}
+
+// Receives a failed check in place of the runner.
+Failure_Interceptor :: #type (loc: Source_Code_Location, message: string);
+
+// Hands every later failed check to `interceptor`, which neither fails the test nor counts, and
+// returns the one before. Null gives failures back to the runner. For testing checks themselves.
+//
+// ```jai
+// seen: int;
+// take :: (loc: Source_Code_Location, message: string) {
+//     print("%\n", message);
+// }
+// previous := intercept_failures(take);
+// expect(false, "shown, not failed");
+// intercept_failures(previous);
+// ```
+//
+// - interceptor: what to call, or null.
+intercept_failures :: (interceptor: Failure_Interceptor) -> Failure_Interceptor {
+    previous := failure_interceptor;
+    failure_interceptor = interceptor;
+    return previous;
+}
+
 // A directory for this test's files. `jacket test` creates it and deletes it after a pass
 // (`--keep-temp` keeps it); subtests share their test's directory.
 //

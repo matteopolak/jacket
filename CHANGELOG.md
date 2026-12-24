@@ -36,7 +36,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - `Extensions/Http`'s client runs in web pages through `fetch`, with the same calls; a server must allow the page.
 - `Extensions/Http` reads and sets cookies with safe defaults, and `Client.cookie_jar` keeps them between requests.
 - `Extensions/Http`'s `folder_response` serves one folder's files and refuses every way out of it.
-- `Extensions/Http` expectations fail `@test` procedures, and its `expect_equal` works beside `Extensions/Testing`'s.
+- `Extensions/Http` and `Extensions/Testing` share `expect`, `expect_equal`, `run_tests` and `Test_Case`, so both import.
 - `Extensions/Digest` computes CRC-32C with the processor's `crc32` instruction on x86-64 processors that have it.
 - `Extensions/SIMD` has `carryless_multiply` and `aes_decrypt_round`, which use the processor's instruction where it has one.
 - `Extensions/UI` has `tree_view`, `tab_strip`, `suggest_list`, `split_view`, `empty_state` and `command_palette`.
@@ -142,6 +142,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 
 - `Extensions/File`'s `write` also takes a string.
 - **Breaking:** `Extensions/Testing`'s `expect` and `require` take `loc` by name, not by position.
+- **Breaking:** `Testing.run_tests` runs `.{ name, run }` cases; `jacket test`'s table is now `Registered_Test`.
 - `free_package` moved from `Extensions/Assets` to `Extensions/Archive`, and `jacket migrate` imports it.
 - **Breaking:** `Extensions/SDL3` and `Extensions/Raylib` are now `Extensions/Bindings/SDL3` and `Extensions/Bindings/Raylib`.
 - **Breaking:** `Extensions/Pty` is now `Extensions/Terminal`'s `Child` API: `open_session` is `open_child`, and so on.

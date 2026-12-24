@@ -35,10 +35,10 @@ two :: (t: *Test) { expect_equal(beta(2), 4); run(t, \"inner\", inner); }
 inner :: (t: *Test) { expect_equal(delta(1), 3); }
 
 main :: () {
-    run_tests(.[
+    run_registered_tests(.[
         .{ name = \"one\", body = one },
         .{ name = \"two\", body = two },
-    ]);
+    ], .[]);
 }
 ";
 

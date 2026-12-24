@@ -1,7 +1,6 @@
 // test: skip_on(.WASM, reason = "needs the Http server and router, which are not built for wasm")
-// Extensions/Http and Extensions/Testing in one program: `expect_equal` is not ambiguous, each
-// failure is counted by whoever is running the test, and structs and arrays compare as
-// Testing compares them.
+// Extensions/Http and Extensions/Testing in one program: `expect_equal` is one declaration, its
+// failures can be captured, and outside a runner they are counted.
 #import "Basic";
 #import "String";
 #import "Extensions/Http";
@@ -39,16 +38,16 @@ failing :: () {
 }
 
 main :: () {
-    // Under this module's capture: its own words, and its count.
+    // Captured: the message and the count.
     begin_failure_capture();
     passing();
     failing();
     text, count := end_failure_capture();
 
     assert(count == 4, "% captured", count);
-    assert(find_index_from_left(text, "numbers: expected 2, got 1") >= 0, "%", text);
+    assert(find_index_from_left(text, "numbers: got:") >= 0, "%", text);
 
-    // With no runner, Testing reports and the failures are still counted here.
+    // With no runner, the failures are printed and counted.
     passing();
     failing();
     assert(test_failure_count() == 4, "% counted", test_failure_count());
