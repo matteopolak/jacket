@@ -30,6 +30,11 @@ fn definition_into_a_generated_string_points_at_a_served_document() {
     let served = s.generated_source(generated.uri.as_str()).expect("served");
 
     assert!(served.contains("made_here :: () -> int"), "{served}");
+    // VS Code writes a URI with an empty authority with one slash, and asks with that.
+    let normalized = generated.uri.as_str().replacen(":///", ":/", 1);
+
+    assert_eq!(s.generated_source(&normalized), Some(served));
+    assert!(s.generated_diagnostics(&normalized).is_some());
     assert_eq!(generated.range.start.line, 0);
 }
 

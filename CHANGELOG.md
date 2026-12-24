@@ -140,6 +140,8 @@ Adds an iOS target, C library bindings at any version, a language specification 
 #### Language and compiler
 
 - `#bake_arguments` that fixes every polymorph variable runs the `#modify` block on the values.
+- A float module parameter given an integer stays a float; a procedure or type is rejected.
+- VS Code shows generated code on go to definition, instead of saying the server is not running.
 - `return 1, b = 2;` works when the first result has no name.
 - A `return` that writes one result twice is an error.
 - A named `return` that leaves out an unnamed result is a compile error, not a run-time trap.
