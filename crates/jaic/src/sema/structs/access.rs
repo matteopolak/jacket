@@ -187,7 +187,20 @@ impl Compiler {
                 }
 
                 let code_scope = self.pr.code_scopes[code.0 as usize];
-                let ty = match self.check_expr_no_emit(code_scope, e)? {
+
+                if !self.codes_being_typed.insert(code) {
+                    return err(
+                        Code::CyclicCompileTime,
+                        e.span,
+                        "the type of this Code depends on itself",
+                    );
+                }
+
+                let checked = self.check_expr_no_emit(code_scope, e);
+
+                self.codes_being_typed.remove(&code);
+
+                let ty = match checked? {
                     Operand::Const {
                         ty,
                         value,

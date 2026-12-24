@@ -294,6 +294,8 @@ mod pthread_names;
 mod raw_pointers;
 #[path = "readiness_preservation.rs"]
 mod readiness_preservation;
+#[path = "recursive_code.rs"]
+mod recursive_code;
 #[path = "recursive_variadic_struct.rs"]
 mod recursive_variadic_struct;
 #[path = "reflection.rs"]

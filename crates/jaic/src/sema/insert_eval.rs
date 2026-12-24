@@ -3,7 +3,7 @@ use std::sync::Arc;
 
 use super::Value;
 use super::lower::{FnCtx, Operand};
-use super::{Compiler, Result, ScopeId, Span, TypeId, ast, err};
+use super::{Compiler, Result, ScopeId, Span, TypeId, ast, err, err_help};
 use crate::diagnostics::Code;
 
 impl Compiler {
@@ -78,7 +78,32 @@ impl Compiler {
             }
         };
 
-        self.check_expr(f, at, &inserted, expected)
+        let depth = self.code_insert_depth;
+
+        self.enter_code_insert(value.span)?;
+
+        let result = self.check_expr(f, at, &inserted, expected);
+
+        self.code_insert_depth = depth;
+        result
+    }
+
+    /// Code may insert itself (`A :: #code { #insert A; }`), so what is checked inside one
+    /// `#insert` is bounded. `check_insert` and `check_insert_expr` restore the depth.
+    pub(super) fn enter_code_insert(&mut self, at: Span) -> Result<()> {
+        const MAX_CODE_INSERT_DEPTH: u32 = 256;
+
+        if self.code_insert_depth == MAX_CODE_INSERT_DEPTH {
+            return err_help(
+                Code::InsertStringsNested,
+                at,
+                format!("#insert is nested more than {MAX_CODE_INSERT_DEPTH} deep"),
+                "Code that inserts itself never ends: stop the recursion with `#if`",
+            );
+        }
+
+        self.code_insert_depth += 1;
+        Ok(())
     }
 
     /// Evaluate the operand of `#insert`. `#insert -> string { ... }` (or `-> Code`) is a

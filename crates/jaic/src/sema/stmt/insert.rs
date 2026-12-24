@@ -18,6 +18,20 @@ impl Compiler {
         stmt: &ast::InsertStmt,
         span: Span,
     ) -> Result<()> {
+        let depth = self.code_insert_depth;
+        let result = self.check_insert_nested(f, scope, stmt, span);
+
+        self.code_insert_depth = depth;
+        result
+    }
+
+    fn check_insert_nested(
+        &mut self,
+        f: &mut FnCtx,
+        scope: ScopeId,
+        stmt: &ast::InsertStmt,
+        span: Span,
+    ) -> Result<()> {
         let ast::InsertStmt {
             value,
             flags,
@@ -64,6 +78,8 @@ impl Compiler {
             ..
         } = op
         {
+            self.enter_code_insert(span)?;
+
             // The body of a for_expansion loop.
             if let Some(frame_index) = f
                 .macros

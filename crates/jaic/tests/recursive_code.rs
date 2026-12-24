@@ -1,0 +1,37 @@
+//! `Code` that inserts or types itself must be reported, not followed until the stack ends.
+//!
+//! Ours: jaic's own representations, checks and compile pipeline
+use test_support::compiler::compile_with_stdlib;
+
+fn error_of(source: &str) -> String {
+    let (compiler, result) = compile_with_stdlib(source);
+
+    result
+        .map_err(|error| error.render(&compiler.src.sources))
+        .expect_err(source)
+}
+
+#[test]
+fn code_that_inserts_itself_is_reported() {
+    for source in [
+        "main :: () { A :: #code #insert A; #insert A; }",
+        "A :: #code #insert A; main :: () { #insert A; }",
+        "A :: #code 1 + #insert A; main :: () { x := #insert A; }",
+        "A :: #code #insert b; b :: #code #insert A; main :: () { #insert A; }",
+        "main :: () { A :: #code { #insert A; }; #insert A; }",
+    ] {
+        let error = error_of(source);
+
+        assert!(
+            error.contains("nested more than 256 deep"),
+            "{source}\n{error}"
+        );
+    }
+}
+
+#[test]
+fn code_typed_by_its_own_type_is_reported() {
+    let error = error_of("C :: #code C.type; main :: () { x: C.type; }");
+
+    assert!(error.contains("depends on itself"), "{error}");
+}

@@ -872,6 +872,10 @@ pub struct Compiler {
     pub unit_uses: unit_cache::UnitUses,
     /// Types whose default values are being evaluated, to find a default that needs itself.
     defaults_building: HashSet<TypeId>,
+    /// How many `#insert`s the code being checked is inside.
+    code_insert_depth: u32,
+    /// The `Code` values whose `.type` is being checked, to find one that needs its own.
+    codes_being_typed: HashSet<value::CodeId>,
     /// The part of a unit's key that the options fix for the whole compile, written once.
     unit_key_target: std::sync::OnceLock<String>,
     /// The units `fill_unit_cache` could not store, each with why.
@@ -950,6 +954,8 @@ impl Compiler {
             namespace_check: std::cell::Cell::new((0, 0, 0)),
             unit_uses: unit_cache::UnitUses::default(),
             defaults_building: HashSet::default(),
+            code_insert_depth: 0,
+            codes_being_typed: HashSet::default(),
             unit_key_target: std::sync::OnceLock::new(),
             unit_gaps: Vec::new(),
             ct: CompileTime::new(layout),
