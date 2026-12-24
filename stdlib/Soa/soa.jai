@@ -5,7 +5,9 @@
 // The layout helps when a loop touches one member of many elements. Each stored member is an ordinary array
 // named like the member (`soa.x[i]`), and `for` walks whole `T` values. The extent is fixed at compile time,
 // the storage lives in the value itself (no allocation) and starts zeroed. Constant, imported and overlapping
-// members of `T` are not stored.
+// members of `T` are not stored. The members of an unnamed struct or union inside `T` are stored under their own
+// names; of those that share bytes only the first is. No stored member may be called `T` or `N`, which name the
+// parameters of `Soa`.
 //
 // ```jai
 // Particle :: struct {
@@ -24,7 +26,11 @@
 // ```
 // Sources: [@farzher/clipman, src/modules/my_lru_cache.jai:2]
 Soa :: struct(T: Type, N: s64) #modify {
-    return (cast(*Type_Info) T).type == .STRUCT && N >= 0, "Soa requires a struct and nonnegative extent";
+    info := cast(*Type_Info) T;
+
+    if info.type != .STRUCT || N < 0 return false, "Soa requires a struct and nonnegative extent";
+
+    return !takes_parameter_name(cast(*Type_Info_Struct) info), "Soa cannot store a member named T or N: those name its parameters";
 } {
     #insert #run make_fields(T);
 }
@@ -87,17 +93,45 @@ stored :: (member: Type_Info_Struct_Member) -> bool {
     return (member.flags & (.CONSTANT | .IMPORTED | .OVERLAY)) == 0;
 }
 
-selected :: (info: *Type_Info_Struct, index: s64) -> bool {
-    member := info.members[index];
-    if !stored(member) return false;
+// Adds the members of `info`, which starts `base` bytes into the element, to `list`. An unnamed struct or union
+// stands for its own members.
+list_members :: (info: *Type_Info_Struct, base: s64, list: *[..] Type_Info_Struct_Member) {
+    for info.members {
+        if !stored(it) continue;
+
+        member := it;
+        member.offset_in_bytes += xx base;
+
+        if !member.name && member.type.type == .STRUCT {
+            list_members(cast(*Type_Info_Struct) member.type, member.offset_in_bytes, list);
+        } else {
+            array_add(list, member);
+        }
+    }
+}
+
+takes_parameter_name :: (info: *Type_Info_Struct) -> bool {
+    members: [..] Type_Info_Struct_Member;
+
+    defer array_free(members);
+
+    list_members(info, 0, *members);
+
+    for members if it.name == "T" || it.name == "N" return true;
+
+    return false;
+}
+
+// Whether no member before `members[index]` takes any of its bytes.
+selected :: (members: [] Type_Info_Struct_Member, index: s64) -> bool {
+    member := members[index];
 
     assert(member.type.runtime_size >= 0 && member.offset_in_bytes >= 0);
     start := member.offset_in_bytes;
     end := start + member.type.runtime_size;
 
     for previous: 0..index - 1 {
-        other := info.members[previous];
-        if !stored(other) continue;
+        other := members[previous];
         if start < other.offset_in_bytes + other.type.runtime_size && other.offset_in_bytes < end return false;
     }
 
@@ -110,7 +144,13 @@ make_fields :: ($T: Type) -> string {
 
     defer free_buffers(*builder);
 
-    for member, index: info.members if selected(info, index) {
+    members: [..] Type_Info_Struct_Member;
+
+    defer array_free(members);
+
+    list_members(info, 0, *members);
+
+    for member, index: members if selected(members, index) {
         append(*builder, member.name);
         append(*builder, ": [N] type_of(T.");
         append(*builder, member.name);
@@ -126,7 +166,13 @@ make_access :: ($T: Type, write: bool) -> string {
 
     defer free_buffers(*builder);
 
-    for member, index: info.members if selected(info, index) {
+    members: [..] Type_Info_Struct_Member;
+
+    defer array_free(members);
+
+    list_members(info, 0, *members);
+
+    for member, index: members if selected(members, index) {
         if write {
             append(*builder, "array.");
             append(*builder, member.name);
