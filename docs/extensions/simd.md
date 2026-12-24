@@ -23,7 +23,7 @@ main :: () {
 
 `v[i]` is lane `i`, also through a pointer: for `p: *u32x4`, `p[1]` is lane 1 of `p.*` and `(p + 1).*` is the next vector.
 
-A non-numeric lane, a count that isn't a power of two or a vector over 64 bytes is rejected at compile time. A `Mask(T, N)` has a lane of all ones or zeros per vector lane, the layout SSE, NEON and wasm compares produce. `#module_parameters(VECTOR_BYTES := 16)` is the preferred width, wasm builds run scalar code unless built with `+simd128`, and code outside a `#target_features` procedure targets the baseline CPU (SSE2 on x86-64).
+A non-numeric lane, a count that isn't a power of two or a vector over 64 bytes is rejected at compile time. A `Mask(T, N)` has a lane of all ones or zeros per vector lane, the layout SSE, NEON and wasm compares produce. `#module_parameters(VECTOR_BYTES := 16)` is the preferred width, wasm builds run scalar code unless built with `+simd128` (the direct backend refuses that, and uses `simd128` in a `#target_features "simd128"` procedure), and code outside a `#target_features` procedure targets the baseline CPU (SSE2 on x86-64).
 
 ## Choosing code by CPU
 

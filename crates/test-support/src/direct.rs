@@ -273,6 +273,7 @@ fn link_wasm(dir: &crate::TempDir, built: &Path, target: Target) -> Result<PathB
         "-msign-ext",
         "-mnontrapping-fptoint",
         "-mmultivalue",
+        "-msimd128",
     ];
     let program = if built.extension().is_some_and(|e| e == "o") {
         built.to_path_buf()

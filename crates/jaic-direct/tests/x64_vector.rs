@@ -187,6 +187,22 @@ fn vector_operands_that_are_spilled() {
     }
 }
 
+/// The same program for wasm: one lane at a time, and with `simd128`.
+#[test]
+fn wasm_vector_operations() {
+    for cpu_is_64 in [false, true] {
+        let mut target = Target::new(TargetOs::Wasm, TargetCpu::Wasm);
+
+        target.memory32 = !cpu_is_64;
+
+        for features in [None, Some("simd128")] {
+            for via in [Via::TextAsm, Via::Objects] {
+                same_as_interp(Input::Program(program(features)), target, via);
+            }
+        }
+    }
+}
+
 fn listing(features: Option<&str>, os: TargetOs) -> String {
     let target = Target::new(os, TargetCpu::X64);
     let path = build(Input::Program(program(features)), target, Via::TextAsm).unwrap();

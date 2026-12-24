@@ -707,9 +707,12 @@ impl OutputBackend for NativeBackend {
         let codegen = self.codegen_for(unoptimized, target);
         let mut caps = super::capabilities(codegen, unoptimized);
 
-        // `direct` lowers vectors for x86-64 only.
+        // `direct` lowers vectors for x86-64 and wasm.
         if codegen == Some(jaic_cli_args::cli::CodegenBackend::Direct)
-            && target.map_or(Options::host().cpu, |t| t.cpu) == TargetCpu::X64
+            && matches!(
+                target.map_or(Options::host().cpu, |t| t.cpu),
+                TargetCpu::X64 | TargetCpu::Wasm
+            )
         {
             caps.vectors = jaic::ir::VectorOps::Pieces;
         }

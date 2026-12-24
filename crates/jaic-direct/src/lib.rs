@@ -51,8 +51,8 @@
 //! Android. wasm32 and wasm64 (WASI) through the wasm writer. Baseline CPU only: SSE2 on x86-64,
 //! NEON where arm64 needs it, no SIMD on wasm (`#asm` blocks are written as they are); `-cpu` and
 //! the build's target features are refused. A procedure's own `#target_features` turns on the SHA
-//! instructions and, on x86-64, AVX2 for its 32-byte vector operations, byte lookups and byte
-//! masks. Everything that runs here is run: x86-64 natively, arm64 under `qemu-aarch64`,
+//! instructions, on x86-64 AVX2 for its 32-byte vector operations, byte lookups and byte masks,
+//! and on wasm `simd128` for all of them. Everything that runs here is run: x86-64 natively, arm64 under `qemu-aarch64`,
 //! wasm under Node (`tools/wasi_run.ts`); Windows and macOS objects are read back with LLVM's tools and
 //! handed over to a real machine.
 //!
