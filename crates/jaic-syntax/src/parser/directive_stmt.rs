@@ -381,6 +381,8 @@ impl Parser<'_> {
         let start = self.bump();
         let (flags, scope) = Self::split_insert_flags(self.parse_directive_flags()?);
         let replacements = self.parse_insert_replacements()?;
+
+        self.reject_replacements_after_the_code()?;
         let value = self.parse_expr()?;
 
         self.end_stmt("after `#insert`")?;

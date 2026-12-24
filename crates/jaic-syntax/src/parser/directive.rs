@@ -386,6 +386,8 @@ impl Parser<'_> {
         let start = self.bump();
         let (flags, scope) = Self::split_insert_flags(self.parse_directive_flags()?);
         let replacements = self.parse_insert_replacements()?;
+
+        self.reject_replacements_after_the_code()?;
         let value = self.parse_expr()?;
         let span = start.to(value.span);
         let kind = ExprKind::Insert(Box::new(InsertExpr {
@@ -396,6 +398,26 @@ impl Parser<'_> {
         }));
 
         Ok(mk(kind, span))
+    }
+
+    /// `#insert body(break = break)` passes the replacements to `body`; they go before the code.
+    pub(super) fn reject_replacements_after_the_code(&self) -> PResult<()> {
+        if !(matches!(self.tok_at(0), Tok::Ident(_))
+            && self.at_n(1, P::LParen)
+            && matches!(self.kw_at(2), Some("break" | "continue" | "remove"))
+            && self.at_n(3, P::Eq))
+        {
+            return Ok(());
+        }
+
+        let word = self.kw_at(2).unwrap_or("break");
+
+        Err(self
+            .error(
+                Code::ParseExpectedToken,
+                "expected the replacements of `#insert` before the code, found them after it",
+            )
+            .with_help(format!("write `#insert ({word} = ...) body;`")))
     }
 
     /// `#insert (remove = {..}, break = break x) code`: replacements for `#insert`ed identifiers.
