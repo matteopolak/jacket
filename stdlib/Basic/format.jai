@@ -104,6 +104,42 @@ render_item :: (builder: *String_Builder, item: Any, inside: bool, may_be_uninit
         return;
     }
 
+    // What holds other values is rendered here, so that a level of nesting costs as little stack as it can: a value that
+    // reaches itself is followed `PRINT_FOLLOW_LIMIT` deep, on a fiber's stack too.
+    formatting := !inside && (info == type_info(FormatStruct) || info == type_info(FormatArray) || info == type_info(FormatInt) || info == type_info(FormatFloat));
+
+    if !formatting {
+        if info.type == .STRUCT {
+            if formatter_struct_callback(builder, item, style) return;
+            render_struct(builder, cast(*Type_Info_Struct) info, item.value_pointer, style.default_format_struct, style, nesting);
+            return;
+        }
+
+        if info.type == .ARRAY {
+            render_array(builder, item, cast(*Type_Info_Array) info, style.default_format_array, may_be_uninitialized, style, nesting);
+            return;
+        }
+
+        if info.type == .ANY {
+            nested := (cast(*Any) item.value_pointer).*;
+
+            assert(nested.type != info || nested.value_pointer != item.value_pointer, "an Any cannot contain itself");
+            if !follow_value(builder, nesting) return;
+
+            render_item(builder, nested, inside, may_be_uninitialized, style, nesting);
+            nesting.follows -= 1;
+
+            return;
+        }
+    }
+
+    render_leaf(builder, item, inside, may_be_uninitialized, style, nesting);
+}
+
+// What `render_item` hands on: everything that is not itself a struct, an array or an `Any`.
+render_leaf :: (builder: *String_Builder, item: Any, inside: bool, may_be_uninitialized: bool, style: *Print_Style, nesting: *Print_Nesting) {
+    info := item.type;
+
     // Integers and strings are the most common items, so they are dispatched first.
     if info.type == .INTEGER {
         format := style.default_format_int;
@@ -173,12 +209,6 @@ render_item :: (builder: *String_Builder, item: Any, inside: bool, may_be_uninit
         return;
     }
 
-    if info.type == .STRUCT {
-        if formatter_struct_callback(builder, item, style) return;
-        render_struct(builder, cast(*Type_Info_Struct) info, item.value_pointer, style.default_format_struct, style, nesting);
-        return;
-    }
-
     if info.type == .VARIANT {
         if formatter_struct_callback(builder, item, style) return;
 
@@ -209,25 +239,8 @@ render_item :: (builder: *String_Builder, item: Any, inside: bool, may_be_uninit
         return;
     }
 
-    if info.type == .ARRAY {
-        render_array(builder, item, cast(*Type_Info_Array) info, style.default_format_array, may_be_uninitialized, style, nesting);
-        return;
-    }
-
     if info.type == .ENUM {
         render_enum(builder, item, cast(*Type_Info_Enum) info, style);
-        return;
-    }
-
-    if info.type == .ANY {
-        nested := (cast(*Any) item.value_pointer).*;
-
-        assert(nested.type != info || nested.value_pointer != item.value_pointer, "an Any cannot contain itself");
-        if !follow_value(builder, nesting) return;
-
-        render_item(builder, nested, inside, may_be_uninitialized, style, nesting);
-        nesting.follows -= 1;
-
         return;
     }
 
