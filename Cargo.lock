@@ -805,6 +805,7 @@ dependencies = [
  "jaic-native",
  "jaic-object",
  "mimalloc",
+ "object",
  "serde_json",
  "test-support",
 ]
