@@ -67,6 +67,8 @@ pub struct ExportState {
     pub(super) resolved_headers: HashMap<(ProcId, bool), i64>,
     /// Declarations made for `resolved_declaration` of names outside the exported tree.
     pub(super) resolved_decls: HashMap<EntityId, i64>,
+    /// The same for struct fields, which have no entity: by the struct's body scope and name.
+    pub(super) field_decls: HashMap<(ScopeId, Sym), i64>,
     /// What each name resolved to in each scope, so an identifier used many times in a body is
     /// looked up once. Dropped whenever an entity has been added since, as a new declaration
     /// (from a metaprogram) can change what a name means.
