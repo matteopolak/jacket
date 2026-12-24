@@ -189,6 +189,8 @@ Generate_Bindings_Options :: struct #type_info_none {
     mimic_spacing_flags := Mimic_Spacing_Flags.ALL;
     get_func_args_for_printing: Get_Function_Arguments_For_Printing_Func = _default_get_func_args_for_printing;
     will_print_bindings: #type ();
+    // Called for each declaration before the output is written, to change it or to leave it out. A function-like macro or a
+    // macro that names a type comes as a `MACRO_DEFINITION` without an expression: it can only be left out.
     visitor: Declaration_Visitor;
     visitor_with_data: Declaration_Visitor_With_Data;
     visitor_data: *void;

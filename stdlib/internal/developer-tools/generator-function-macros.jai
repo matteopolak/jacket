@@ -15,6 +15,7 @@
 Function_Macro :: struct {
     name: string;
     names_type: bool;
+    omitted: bool; // A visitor leaves it out.
     parameters: [..] string;
     body: [..] Function_Macro_Token;
     location: Location;
@@ -86,6 +87,22 @@ gm_record_type_macro :: (cur: CXCursor) {
     macro: Function_Macro;
     macro.names_type = true;
     fm_keep_macro(cur, *macro, texts[0].text, body);
+}
+
+// Offers the kept macros to the visitors of `options`, each as a macro definition without a value.
+fm_visit_macros :: (generator: *Generator, options: *Generate_Bindings_Options) {
+    for *macro: generator.function_macros {
+        declaration: Declaration;
+        declaration.kind = .MACRO_DEFINITION;
+        declaration.name = macro.name;
+        declaration.output_name = macro.name;
+        declaration.location = macro.location;
+
+        if options.visitor_with_data options.visitor_with_data(*declaration, null, options.visitor_data);
+        if options.visitor options.visitor(*declaration, null);
+
+        macro.omitted = (declaration.decl_flags & .OMIT_FROM_OUTPUT) != 0;
+    }
 }
 
 // Appends the bound function-like macros as inline procedures. `existing` holds the declarations already written,
@@ -192,6 +209,11 @@ fm_read_macro :: (state: *FM_State, macro: *Function_Macro) {
     parser.tokens = macro.body;
     parser.parameters = macro.parameters;
     parser.entry = entry;
+
+    if macro.omitted {
+        entry.rejected = true;
+        return;
+    }
 
     if macro.names_type {
         // A name that is no type of the headers makes the body a value or a part of something else.

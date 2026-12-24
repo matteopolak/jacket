@@ -72,6 +72,8 @@ gr_run :: (generator: *Generator, options: Generate_Bindings_Options) -> bool {
         for declaration: generator.global_scope.members visit_declarations(active.visitor, declaration);
     }
 
+    fm_visit_macros(generator, active);
+
     for declaration: generator.global_scope.members visit_declarations(omit_unnecessary_typedefs_and_macros, null, declaration);
 
     for declaration: generator.global_scope.members {
