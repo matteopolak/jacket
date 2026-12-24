@@ -255,7 +255,7 @@ Archive_Item :: struct {
     kind: Archive_Kind;
     link: string; // the target of a symlink or hardlink (TAR only)
     mtime: s64; // seconds since the Unix epoch
-    mode: u32; // TAR only: the permission bits, such as `0x1ED` for `0o755`; 0 writes `0x1A4` (`0o644`)
+    mode: u32; // TAR only: the permission bits, such as `0x1ED` for `0o755`; 0 writes `0o644`, or `0o755` for a folder
     method: Archive_Method; // ZIP only
 }
 

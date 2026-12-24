@@ -300,3 +300,17 @@ zip_entry_read_from_a_pipe :: (t: *Test) {
     defer free(*a);
     expect(a.entries[0].kind == .FILE);
 } @test
+
+// A folder written without permission bits must still be one its files can be reached through.
+tar_folder_default_mode :: (t: *Test) {
+    bytes, error := encode_archive(Archive_Item.[.{ name = "d/", kind = .DIRECTORY }, .{ name = "d/f" }], .TAR);
+
+    require(error.kind == .NONE);
+    defer free(bytes.data);
+    a, failure := read_archive(bytes, .TAR);
+
+    require(failure.kind == .NONE);
+    defer free(*a);
+    expect(a.entries[0].mode == 0x1ED);
+    expect(a.entries[1].mode == 0x1A4);
+} @test

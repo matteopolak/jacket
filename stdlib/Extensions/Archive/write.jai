@@ -355,7 +355,11 @@ tar_write :: (w: *Archive_Output, items: [] Archive_Item) -> Archive_Error {
 
         kind := ifx it.kind == .DIRECTORY then #char "5" else ifx it.kind == .SYMLINK then #char "2" else ifx it.kind == .HARDLINK then #char "1" else #char "0";
 
-        tar_header(w, it.name, it.link, ifx it.data.count > 0x1ffffffff then 0 else it.data.count, it.mtime, cast(u8) kind, it.mode & 0xFFF);
+        mode := it.mode & 0xFFF;
+
+        if !mode && it.kind == .DIRECTORY mode = 493; // 0o755: without the search bit nothing inside can be opened
+
+        tar_header(w, it.name, it.link, ifx it.data.count > 0x1ffffffff then 0 else it.data.count, it.mtime, cast(u8) kind, mode);
         emit(w, it.data);
         emit(w, slice(zero, 0, (512 - it.data.count % 512) % 512));
 
