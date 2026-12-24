@@ -217,6 +217,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 
 #### Standard library
 
+- `Program_Print` writes `#as` once on a struct member.
 - `Extensions/File`, `File` and `File_Utilities` work with paths past 260 characters on Windows.
 - Containers assert when an allocator misaligns storage for a type aligned above 16 bytes.
 - Managed PostgreSQL starts on Windows when an elevated user has no rights of their own on its folders.

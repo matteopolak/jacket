@@ -1037,8 +1037,6 @@ declaration :: (builder: *Basic.String_Builder, decl: *C.Code_Declaration, print
         return decl.type_inst != null;
     }
 
-    if print_using && decl.flags & .IS_MARKED_AS_AS Basic.append(builder, "#as ");
-
     if compound {
         if !compound.comma_separated_assignment return false;
 
