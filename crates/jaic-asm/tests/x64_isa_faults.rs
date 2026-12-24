@@ -31,6 +31,11 @@ struct Pages {
 impl Pages {
     fn new() -> Pages {
         use rustix::mm::{MapFlags, MprotectFlags, ProtFlags, mmap_anonymous, mprotect};
+        use rustix::process::{DumpableBehavior, set_dumpable_behavior};
+
+        // Thousands of the children fault, and a system that collects core dumps would write one
+        // for each: it takes far longer than the cases themselves.
+        set_dumpable_behavior(DumpableBehavior::NotDumpable).expect("turn core dumps off");
 
         let map = |bytes, prot, flags| {
             // SAFETY: a fresh anonymous mapping.
