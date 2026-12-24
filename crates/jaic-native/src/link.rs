@@ -8,6 +8,7 @@ use jaic::ir::Library;
 use jaic::target::Target as BuildTarget;
 use jaic_toolchain::Overrides;
 use jaic_toolchain::linker::{find_linker, find_sanitizer_driver};
+use jaic_toolchain::lookup::Lookup;
 
 use super::c_libraries;
 use super::link_options;
@@ -434,7 +435,11 @@ pub fn link(request: &LinkRequest) -> Result<(), String> {
             return if out.status.success() {
                 Ok(())
             } else {
-                Err(with_library_notes(link_failure(&ld.program, &out), request))
+                Err(with_library_notes(
+                    link_failure(&ld.program, &out),
+                    request,
+                    &lookup,
+                ))
             };
         }
     }
@@ -460,28 +465,28 @@ pub fn link(request: &LinkRequest) -> Result<(), String> {
         Err(with_library_notes(
             link_failure(&linker_found.program, &out),
             request,
+            &lookup,
         ))
     }
 }
 
-/// A cross link's failure, with what is known about the libraries it did not find.
-fn with_library_notes(failure: String, request: &LinkRequest) -> String {
-    match request
+/// A link's failure, with what is known about the libraries it did not find.
+fn with_library_notes(failure: String, request: &LinkRequest, lookup: &Lookup) -> String {
+    let cross = request
         .target
-        .filter(|target| *target != BuildTarget::host())
-    {
-        Some(target) => {
-            let notes = c_libraries::missing_note(
-                &failure,
-                request.libraries,
-                target,
-                request.cross_library_dirs,
-            );
+        .filter(|target| *target != BuildTarget::host());
+    let notes = if let Some(target) = cross {
+        c_libraries::missing_note(
+            &failure,
+            request.libraries,
+            target,
+            request.cross_library_dirs,
+        )
+    } else {
+        c_libraries::system_note(&failure, request.libraries, lookup)
+    };
 
-            failure + &notes
-        }
-        None => failure,
-    }
+    failure + &notes
 }
 
 /// Lets the executable `cmd` links open a system framework by its relative path

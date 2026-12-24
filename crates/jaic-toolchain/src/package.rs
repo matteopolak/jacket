@@ -55,6 +55,92 @@ impl PackageManager {
     }
 }
 
+/// The development package of each system library the standard library links on Linux: the name
+/// the linker is given, then `apt`, `dnf` and `pacman`.
+const SYSTEM_LIBRARIES: &[(&str, &str, &str, &str)] = &[
+    ("X11", "libx11-dev", "libX11-devel", "libx11"),
+    (
+        "Xcursor",
+        "libxcursor-dev",
+        "libXcursor-devel",
+        "libxcursor",
+    ),
+    ("Xext", "libxext-dev", "libXext-devel", "libxext"),
+    ("Xfixes", "libxfixes-dev", "libXfixes-devel", "libxfixes"),
+    ("Xi", "libxi-dev", "libXi-devel", "libxi"),
+    (
+        "Xinerama",
+        "libxinerama-dev",
+        "libXinerama-devel",
+        "libxinerama",
+    ),
+    ("Xrandr", "libxrandr-dev", "libXrandr-devel", "libxrandr"),
+    ("GL", "libgl-dev", "libglvnd-devel", "libglvnd"),
+    ("GLX", "libgl-dev", "libglvnd-devel", "libglvnd"),
+    ("EGL", "libegl-dev", "libglvnd-devel", "libglvnd"),
+    (
+        "vulkan",
+        "libvulkan-dev",
+        "vulkan-loader-devel",
+        "vulkan-icd-loader",
+    ),
+    ("asound", "libasound2-dev", "alsa-lib-devel", "alsa-lib"),
+    ("curl", "libcurl4-openssl-dev", "libcurl-devel", "curl"),
+    ("SDL2", "libsdl2-dev", "SDL2-devel", "sdl2"),
+    (
+        "xkbcommon",
+        "libxkbcommon-dev",
+        "libxkbcommon-devel",
+        "libxkbcommon",
+    ),
+    (
+        "wayland-client",
+        "libwayland-dev",
+        "wayland-devel",
+        "wayland",
+    ),
+];
+
+/// The note for system libraries a Linux link did not find, `None` when jacket knows none of them.
+pub fn system_libraries_note(names: &[&str], manager: Option<PackageManager>) -> Option<String> {
+    let mut known = Vec::new();
+    let mut packages: Vec<&str> = Vec::new();
+
+    for name in names {
+        let Some(&(_, apt, dnf, pacman)) = SYSTEM_LIBRARIES.iter().find(|row| row.0 == *name)
+        else {
+            continue;
+        };
+
+        known.push(format!("`{name}`"));
+
+        let package = match manager {
+            Some(PackageManager::Apt) => Some(apt),
+            Some(PackageManager::Dnf) => Some(dnf),
+            Some(PackageManager::Pacman) => Some(pacman),
+            _ => None,
+        };
+
+        if let Some(package) = package.filter(|package| !packages.contains(package)) {
+            packages.push(package);
+        }
+    }
+
+    let last = known.pop()?;
+    let list = if known.is_empty() {
+        last
+    } else {
+        format!("{} and {last}", known.join(", "))
+    };
+    let mut note = format!("install the development files of {list}");
+
+    if let Some(manager) = manager.filter(|_| !packages.is_empty()) {
+        note += &format!(" with `{}`", manager.install(&packages.join(" ")));
+    }
+
+    Some(note)
+}
+
 /// How a piece is installed with each manager, and where to get it with none.
 struct Row {
     label: &'static str,
@@ -528,6 +614,29 @@ mod tests {
 
     fn note(need: &Need, os: Os, manager: Option<PackageManager>) -> String {
         need.note(os, manager)
+    }
+
+    #[test]
+    fn missing_system_libraries_get_one_install_command() {
+        let note = |names: &[&str], manager| system_libraries_note(names, manager);
+
+        assert_eq!(
+            note(&["GL", "GLX", "asound", "mine"], Some(PackageManager::Apt)).unwrap(),
+            "install the development files of `GL`, `GLX` and `asound` with `apt install libgl-dev libasound2-dev`"
+        );
+        assert_eq!(
+            note(&["X11"], Some(PackageManager::Dnf)).unwrap(),
+            "install the development files of `X11` with `dnf install libX11-devel`"
+        );
+        assert_eq!(
+            note(&["curl"], Some(PackageManager::Pacman)).unwrap(),
+            "install the development files of `curl` with `pacman -S curl`"
+        );
+        assert_eq!(
+            note(&["vulkan"], None).unwrap(),
+            "install the development files of `vulkan`"
+        );
+        assert_eq!(note(&["mine"], Some(PackageManager::Apt)), None);
     }
 
     #[test]
