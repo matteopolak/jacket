@@ -30,7 +30,7 @@ Is_Set :: struct(T: Type) {
 // Reads the program's arguments into a struct. Each field of `T` is an option: a `bool` is a switch that is set by its name
 // alone, anything else takes the next argument as its value (`-count 3`), and a fixed-size array takes one argument per
 // element. Returns whether it worked, the filled struct, an `Is_Set` of which options appeared, and the arguments that were
-// not options. An unknown option, a missing or bad value or a repeated option makes it fail. Asking for `-help` prints the
+// not options, which include negative numbers such as `-5`. An unknown option, a missing or bad value or a repeated option makes it fail. Asking for `-help` prints the
 // options and fails.
 //
 // ```jai
@@ -85,7 +85,7 @@ parse_arguments :: ($T: Type, flags := Default_Argument_Flags, help_triggers: []
         }
 
         name := arg;
-        option := !free_only && S.begins_with(arg, prefix);
+        option := !free_only && S.begins_with(arg, prefix) && !negative_number(arg);
 
         if option name = S.slice(arg, prefix.count, arg.count);
 
@@ -231,6 +231,15 @@ store_argument :: (info: *Type_Info, dest: *void, value: string) -> bool {
     rest := value;
 
     return R.set_value_from_string(any, *rest) && rest.count == 0;
+}
+
+// A dash before a digit, or before a point and a digit: no option is named so, since names are identifiers.
+negative_number :: (arg: string) -> bool {
+    if arg.count < 2 || arg[0] != #char "-" return false;
+
+    first := ifx arg[1] == #char "." && arg.count > 2 then arg[2] else arg[1];
+
+    return first >= #char "0" && first <= #char "9";
 }
 
 show_if_requested :: ($T: Type, flags: Argument_Flags, triggers: [] string) {

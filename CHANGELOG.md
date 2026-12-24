@@ -424,6 +424,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - In the browser, `load_asset` reads files with `#`, `?` or `%` in their names.
 - `make_image` and `resize` in `Image` return an empty image for sizes whose byte count overflows.
 - ZIP archives write and read each entry's modification time.
+- parse_arguments takes a negative number such as -5 as a free argument.
 
 #### Bindings
 
