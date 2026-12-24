@@ -474,6 +474,19 @@ impl Recipe {
             .map(|(version, pin)| (version.as_str(), pin.sha256.as_str()))
     }
 
+    /// Whether only the versions of [`Recipe::tested`] can be fetched: nothing says where another
+    /// one is.
+    #[must_use]
+    pub fn has_only_tested(&self) -> bool {
+        !self.file.source.contains_key("url")
+    }
+
+    /// Whether `version` can be fetched.
+    #[must_use]
+    pub fn can_fetch(&self, version: &str) -> bool {
+        !self.has_only_tested() || self.pins.contains_key(version)
+    }
+
     /// The versions that are commits no tag names, with the commit.
     pub fn commits(&self) -> impl Iterator<Item = (&str, &str)> {
         self.pins

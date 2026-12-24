@@ -230,10 +230,14 @@ units = ["{name}.c"]
             format!("/{archive}"),
             std::fs::read(archives.join(&archive)).unwrap(),
         );
+        self.recipe(name, &[(&old, &self.hash(&archive))]);
+        self.recipe(name, changes);
+    }
+
+    /// Changes the text of a recipe.
+    fn recipe(&self, name: &str, changes: &[(&str, &str)]) {
         let file = self.recipes.join(format!("{name}.toml"));
-        let mut text = std::fs::read_to_string(&file)
-            .unwrap()
-            .replace(&old, &self.hash(&archive));
+        let mut text = std::fs::read_to_string(&file).unwrap();
 
         for (from, to) in changes {
             assert!(text.contains(from), "{from}");
@@ -301,6 +305,41 @@ units = ["{name}.c"]
 
 fn ok(run: &Run) {
     assert_eq!(run.code, 0, "{}{}", run.out, run.err);
+}
+
+/// A recipe with no address for the releases it does not list, as SQLite's, has only those it lists.
+#[test]
+fn a_range_chooses_among_the_versions_a_recipe_can_fetch() {
+    let world = World::new();
+    let hash = world.hash("small-1.0.0.tar.gz");
+    let url = format!(
+        "url = \"{}/small-{{version}}.tar.gz\"\n",
+        world.server.address
+    );
+    let own = format!("{}/small-1.0.0.tar.gz", world.server.address);
+
+    world.recipe(
+        "small",
+        &[
+            (&url, ""),
+            (
+                &format!("\"1.0.0\" = \"{hash}\""),
+                &format!("\"1.0.0\" = {{ sha256 = \"{hash}\", url = \"{own}\" }}"),
+            ),
+        ],
+    );
+    let run = world.jacket(&["dep", "add", "small@^2"]);
+
+    assert_ne!(run.code, 0);
+    assert!(
+        run.err
+            .contains("small: no version of its recipe satisfies `^2`; it has 1.0.0"),
+        "{}",
+        run.err
+    );
+
+    ok(&world.jacket(&["dep", "add", "small@^1"]));
+    assert!(world.project.toml().contains("resolved = \"1.0.0\""));
 }
 
 #[test]

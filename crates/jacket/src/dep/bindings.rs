@@ -108,6 +108,10 @@ fn upstream(ctx: &Ctx, recipe: &Recipe) -> Result<Vec<Tagged>> {
         .filter_map(|tag| {
             let version = recipe.version_of_tag(tag.name.as_str())?;
 
+            if !recipe.can_fetch(&version) {
+                return None;
+            }
+
             Some(Tagged {
                 version: recipe.parse_version(&version)?,
                 tag: tag.name.to_string(),
@@ -146,6 +150,13 @@ fn newest(
         .collect();
 
     if found.is_empty() {
+        if recipe.has_only_tested() {
+            return Err(DepError::new(format!(
+                "{name}: no version of its recipe satisfies `{said}`; it has {}",
+                tested(recipe)
+            )));
+        }
+
         return Err(DepError::new(format!(
             "{name}: no release of {url} satisfies `{said}`"
         )));
@@ -162,6 +173,14 @@ fn newest(
     pin.tag
         .and_then(|tag| recipe.version_of_tag(&tag))
         .ok_or_else(|| DepError::new(format!("{name}: no release was chosen")))
+}
+
+/// The versions `recipe` lists, oldest first.
+fn tested(recipe: &Recipe) -> String {
+    let mut versions: Vec<&str> = recipe.tested().map(|(version, _)| version).collect();
+
+    versions.sort_by_key(|version| recipe.parse_version(version));
+    versions.join(", ")
 }
 
 fn cache() -> Result<Cache> {
@@ -269,9 +288,6 @@ pub(super) fn search(ctx: &mut Ctx, text: Option<&str>) -> Result<()> {
     let mut lines = vec![view.header("search", &count(found.len(), "library", "libraries"))];
 
     for recipe in &found {
-        let mut versions: Vec<&str> = recipe.tested().map(|(version, _)| version).collect();
-
-        versions.sort_by_key(|version| recipe.parse_version(version));
         lines.push(format!(
             "{}  {}",
             view.bold(recipe.name()),
@@ -282,7 +298,7 @@ pub(super) fn search(ctx: &mut Ctx, text: Option<&str>) -> Result<()> {
             "tested",
             &format!(
                 "{}  {}",
-                versions.join(", "),
+                tested(recipe),
                 view.dim(&format!("ships {}", recipe.shipped_version()))
             ),
         ));

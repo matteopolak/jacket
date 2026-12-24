@@ -170,7 +170,7 @@ Some projects' archive addresses cannot be written from the version, as SQLite's
 "3.50.0" = { sha256 = "…", url = "https://sqlite.org/2025/sqlite-autoconf-3500000.tar.gz", root = "sqlite-autoconf-3500000" }
 ```
 
-Every listed version needs a `url` and a `root`, from its entry or from `source`. With no `source.url`, only the listed versions can be used.
+Every listed version needs a `url` and a `root`, from its entry or from `source`. With no `source.url`, only the listed versions can be used, and a range chooses among them.
 
 A commit that no tag names can be a version too, when a release lacks something the library needs. Give it a `commit`, and name it as a pre-release of the next patch, ending in the start of the commit:
 
