@@ -217,6 +217,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 
 #### Standard library
 
+- `Jai_Lexer` ends notes at unmatched brackets and reads bracketed and quoted notes whole.
 - `Jai_Lexer` accepts `\e \a \b \f \v \% \'` and backslash line continuations.
 - `Jai_Lexer` skips a byte order mark, a `#!` line and no-break spaces.
 - `Jai_Lexer` reads non-ASCII names as one identifier.

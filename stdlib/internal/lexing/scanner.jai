@@ -468,10 +468,19 @@ scan_number :: (lexer: *J.Lexer) -> *J.Token #no_aoc {
 scan_string :: (lexer: *J.Lexer) -> *J.Token {
     result := claim_token_slot(lexer);
     result.type = .STRING;
+    eat_character(lexer);
+    result.string_value = read_string_body(lexer);
+    close_token_span(lexer, result);
+
+    return result;
+}
+
+// Consumes a string literal from just after its opening quote and returns its value, escapes
+// decoded, allocated with `context.allocator`. Reports a parse error when it isn't closed.
+read_string_body :: (lexer: *J.Lexer) -> string {
     builder: Basic.String_Builder;
 
     Basic.init_string_builder(*builder);
-    eat_character(lexer);
     closed := false;
 
     while look(lexer, 0) >= 0 {
@@ -562,11 +571,11 @@ scan_string :: (lexer: *J.Lexer) -> *J.Token {
 
     if !closed report_parse_error(lexer, "unterminated string literal");
 
-    result.string_value = Basic.builder_to_string(*builder);
-    Basic.free_buffers(*builder);
-    close_token_span(lexer, result);
+    value := Basic.builder_to_string(*builder);
 
-    return result;
+    Basic.free_buffers(*builder);
+
+    return value;
 }
 
 // Reads the flags (`,cr`, `,\%`) and the terminator name, which may sit on later lines after
@@ -692,11 +701,58 @@ read_identifier :: (lexer: *J.Lexer, result: *J.Token) -> string {
     return name;
 }
 
-// Consumes input up to the next space or control byte and returns a copy of it, allocated with
-// `context.allocator`.
+// Consumes a note's text and returns a copy of it, allocated with `context.allocator`. The text
+// stops at a space, a control byte or a `)`, `]` or `}` that closes nothing it opened; inside its
+// own brackets it runs on to the end of the line. A note that starts with `"` is read as a string.
 read_note_text :: (lexer: *J.Lexer) -> string {
+    if look(lexer, 0) == #char "\"" {
+        eat_character(lexer);
+        return read_string_body(lexer);
+    }
+
     start := lexer.input_cursor;
-    while look(lexer, 0) > 32 eat_character(lexer);
+    open: [..] u8;
+
+    defer Basic.array_free(open);
+    quotes := 0;
+
+    while look(lexer, 0) >= 0 {
+        c := look(lexer, 0);
+
+        if open.count == 0 {
+            if c <= 32 || c == #char ")" || c == #char "]" || c == #char "}" break;
+        } else if c == 10 break;
+
+        if c == #char "(" Basic.array_add(*open, cast(u8) #char ")");
+        else if c == #char "[" Basic.array_add(*open, cast(u8) #char "]");
+        else if c == #char "{" Basic.array_add(*open, cast(u8) #char "}");
+        else if c == #char ")" || c == #char "]" || c == #char "}" {
+            // Closes the innermost group of its kind and any opened inside that one.
+            for < open if it == c {
+                open.count = it_index;
+                break;
+            }
+        } else if c == #char "\"" {
+            quotes += 1;
+
+            if open.count {
+                eat_character(lexer);
+
+                while look(lexer, 0) >= 0 && look(lexer, 0) != #char "\"" {
+                    if look(lexer, 0) == #char "\\" eat_character(lexer);
+                    eat_character(lexer);
+                }
+
+                if look(lexer, 0) == #char "\"" quotes += 1;
+            }
+        }
+
+        eat_character(lexer);
+    }
+
+    if open.count report_parse_error(lexer, "a note's bracket is not closed on its line");
+    else if quotes % 2 report_parse_error(lexer, "a quote in a note is not closed before the next whitespace");
+
     return Basic.copy_string(.{ lexer.input_cursor - start, lexer.input.data + start });
 }
 

@@ -56,6 +56,19 @@ main :: () {
     L.eat_token(*lexer);
     assert(L.peek_next_token(*lexer).l0 == 2 && L.peek_next_token(*lexer).c0 == 4);
 
+    // A note runs to whitespace or an unmatched closing bracket, and brackets it opens hold anything on the line.
+    assert(tokens(*lexer, "f(x @hidden) {}") == "f ( x @[hidden] ) { }");
+    assert(tokens(*lexer, "@a) @b] @c}") == "@[a] ) @[b] ] @[c] }");
+    assert(tokens(*lexer, "@note(hello world) @b[1, 2]{3 4} x") == "@[note(hello world)] @[b[1, 2]{3 4}] x");
+    assert(tokens(*lexer, "@skip_on(.MACOS, reason = \"a ) b\") @a((b c)d) x") == "@[skip_on(.MACOS, reason = \"a ) b\")] @[a((b c)d)] x");
+    assert(tokens(*lexer, "@should_fail(.{x=20,) @TEXCOORD; @k=\"v\"") == "@[should_fail(.{x=20,)] @[TEXCOORD;] @[k=\"v\"]");
+    assert(tokens(*lexer, "@\"two words\\n\" z") == "@[two words\n] z");
+    assert(!lexer.reported_error);
+    tokens(*lexer, "@a(b\nc)");
+    assert(lexer.reported_error);
+    tokens(*lexer, "@help\"two words\"");
+    assert(lexer.reported_error);
+
     print("ok\n");
 }
 
