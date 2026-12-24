@@ -45,8 +45,8 @@ has_pointer :: (info: *Type_Info) -> bool {
     return false;
 }
 
-// A random `T`: integers, floats, bools, strings, enums, fixed and slice arrays, structs of
-// those, and pointers when `r.pointers` is set. Memory for strings and views comes from the
+// A random `T`: integers, floats, bools, strings, enums, fixed and slice arrays, structs and
+// unions of those (one member of a union), and pointers when `r.pointers` is set. Memory for strings and views comes from the
 // [Rng] and lasts until [case_end].
 //
 // ```jai
@@ -85,11 +85,50 @@ fill :: (r: *Rng, info: *Type_Info, dst: *u8) {
             fill_array(r, cast(*Type_Info_Array) info, dst);
         case .STRUCT;
             s := cast(*Type_Info_Struct) info;
+            if s.textual_flags & .UNION {
+                fill_union(r, s, dst);
+                return;
+            }
+
             for m: s.members {
                 if m.flags & .CONSTANT continue;
                 fill(r, m.type, dst + m.offset_in_bytes);
             }
         case; // Other members deliberately do nothing.
+    }
+}
+
+// One member of a union: filling them all would write one over another and leave, say, a string
+// with another member's bytes for its pointer. A tagged union gets the tag of the member filled.
+fill_union :: (r: *Rng, info: *Type_Info_Struct, dst: *u8) {
+    if info.textual_flags & .UNION_IS_TAGGED {
+        bindings := info.tagged_union_bindings;
+        if !bindings.count return;
+
+        binding := bindings[below(r, bindings.count)];
+        tag := info.members[0];
+        member := info.members[binding.member_index];
+
+        store_bits(dst + tag.offset_in_bytes, tag.type.runtime_size, cast(u64) binding.constant_value);
+        fill(r, member.type, dst + member.offset_in_bytes);
+
+        return;
+    }
+
+    count := 0;
+    for info.members if !(it.flags & .CONSTANT) count += 1;
+
+    chosen := below(r, count);
+
+    for info.members {
+        if it.flags & .CONSTANT continue;
+
+        if chosen == 0 {
+            fill(r, it.type, dst + it.offset_in_bytes);
+            return;
+        }
+
+        chosen -= 1;
     }
 }
 

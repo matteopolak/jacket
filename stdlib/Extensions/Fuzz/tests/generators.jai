@@ -77,7 +77,49 @@ main :: () {
 
     assert(can_fill(type_info(Pair)) && !can_fill(type_info(Any)));
     assert(has_pointer(type_info(*s64)) && !has_pointer(type_info(Pair)));
+    check_unions();
     print("ok\n");
+}
+
+Text_Or_Words :: union {
+    text: string;
+    words: [2] u64;
+}
+
+Tag :: enum u8 {
+    NUMBER :: 3;
+    TEXT;
+}
+
+Tagged :: union kind: Tag {
+    .NUMBER,, number: s64;
+    .TEXT,, text: string;
+}
+
+// A union holds one of its members, whole: a string in it is never made of another member's bytes.
+check_unions :: () {
+    r: Rng;
+    r.max_len = 8;
+    strings := 0;
+    numbers := 0;
+
+    for seed: 1..400 {
+        rng_seed(*r, cast(u64) seed);
+        value := gen(*r, Text_Or_Words);
+        // Either the string, or two words that are no string: a null pointer or a count no string has.
+        if value.text.count >= 0 && value.text.count <= 8 * 4 && value.text.data strings += 1;
+
+        tagged := gen(*r, Tagged);
+        if tagged.kind == .TEXT assert(tagged.text.count >= 0 && tagged.text.count <= 8 * 4);
+        else {
+            assert(tagged.kind == .NUMBER);
+            numbers += 1;
+        }
+
+        case_end(*r);
+    }
+
+    assert(strings > 50 && numbers > 50);
 }
 
 //= stdout
