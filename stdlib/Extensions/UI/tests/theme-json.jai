@@ -133,4 +133,21 @@
         for ui.draw.cmds if (it.kind == .RECT || it.kind == .GRADIENT) && it.color == color return true;
         return false;
     }
+
+    theme_json_refuses_sizes_nothing_can_be_drawn_at :: () {
+        base := default_theme(.LIGHT);
+
+        for string.["1e40", "-5", "-0.5", "4097", "1e12"] {
+            loaded, error := theme_from_json(tprint("{\"font_size\": %}", it), base);
+
+            expect(Str.contains(error, "font_size"), it);
+            expect_equal(loaded.font_size, base.font_size);
+        }
+
+        for string.["0", "4096"] {
+            _, error := theme_from_json(tprint("{\"padding\": %}", it), base);
+
+            expect_equal(error, "");
+        }
+    } @test
 }
