@@ -58,6 +58,9 @@ evaluates the expression in the frame that reaches the line. An empty condition 
 To watch an expression, press the + beside WATCH or run "Add Watch…". It is evaluated in the selected
 frame at every stop, and saved in the configuration with the breakpoints.
 
+While paused, rest the pointer on a name to see its value, or put the caret on it and run "Evaluate at
+Caret".
+
 You can edit while the program is paused. Breakpoints and the highlighted line move with the text,
 and the program keeps running the code it was built from until you restart it. Breakpoints are saved
 in the configuration with the open files and come back on the next start of the same folder.

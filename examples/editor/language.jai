@@ -429,6 +429,10 @@ language_panel :: (pane: *Pane) {
         close_popup(pane.ed.hover_popup);
         close_popup(pane.ed.rename_popup);
 
+        // The hover may hold the editor that goes away.
+        close_mouse_hover(pane.ed);
+        pane.ed.mouse_hover.node = null;
+
         if pane.ed.completion.doc == pane.doc && pane.ed.completion.group == pane.group end_completion(pane.ed);
     });
 }

@@ -346,6 +346,7 @@ fill_debug_menu :: (data: *void, items: *[..] Menu_Entry) {
     array_add(items, .{ label = "Toggle Breakpoint", shortcut = "F9", on_select = handler(ed, toggle_breakpoint_at_caret) });
     array_add(items, .{ label = "Breakpoint Condition…", shortcut = "Shift+F9", on_select = handler(ed, edit_condition) });
     array_add(items, .{ label = "Add Watch…", on_select = handler(ed, ask_watch) });
+    array_add(items, .{ label = "Evaluate at Caret", enabled = paused, on_select = handler(ed, evaluate_at_caret) });
     array_add(items, .{ label = "Show Debugger", on_select = handler(ed, show_debugger) });
     array_add(items, .{ label = "Show Debug Console", on_select = handler(ed, (ed: *Editor) {
         show_panel(ed, "console");
@@ -464,6 +465,9 @@ EDITOR_COMMANDS :: Editor_Command.[
     } },
     .{ label = "Add Watch…", run = (ed: *Editor) {
         ask_watch(ed);
+    } },
+    .{ label = "Evaluate at Caret", run = (ed: *Editor) {
+        evaluate_at_caret(ed);
     } },
     .{ label = "Show Debugger", run = (ed: *Editor) {
         show_debugger(ed);

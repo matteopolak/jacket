@@ -852,6 +852,11 @@ debugger_smoke :: (ui: *UI_State, ed: *Editor, root: string) {
     }), "a watch is evaluated at the stop");
     check(named(client, "y") == "4", "a struct opens into its members");
 
+    Dap.evaluate_hover(client, "point.y");
+    check(wait_for_debugger(ui, ed, (ed: *Editor) -> bool {
+        return ed.debugger.client.hover.value == "4";
+    }), "a name under the pointer is evaluated");
+
     Dap.evaluate(client, "point.x * total");
     check(wait_for_debugger(ui, ed, (ed: *Editor) -> bool {
         return Str.contains(contents(*ed.debugger.output), "21");

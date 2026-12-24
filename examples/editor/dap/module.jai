@@ -88,6 +88,7 @@ Client :: struct {
     opened: [..] string; // the paths of the open variables, opened again at the next stop
     first_scope_closed: bool; // the locals were closed by hand
     watches: [..] Watch;
+    hover: Watch; // the expression last asked about for a popup, and its value in the selected frame
     stop_reason: string;
     exit_code: int;
     exited: bool;
@@ -231,6 +232,7 @@ select_frame :: (client: *Client, index: int) {
 
     client.frame = index;
     client.epoch += 1;
+    set_hover(client, "", "");
     clear_variables(client);
     client.revision += 1;
     request(client, "scopes", tprint("{\"frameId\":%}", client.frames[index].id));
@@ -279,6 +281,15 @@ remove_watch :: (client: *Client, index: int) {
     free(client.watches[index].value);
     array_ordered_remove_by_index(*client.watches, index);
     client.revision += 1;
+}
+
+// Ask what `expression` is in the selected frame, for a popup. `hover` takes it when the answer comes.
+evaluate_hover :: (client: *Client, expression: string) {
+    if client.phase != .STOPPED || client.frame < 0 || !expression.count return;
+
+    frame := client.frames[client.frame].id;
+
+    request(client, "evaluate", tprint("{\"expression\":%,\"context\":\"hover\",\"frameId\":%}", Rpc.quote(expression), frame), path = "hover", text = expression);
 }
 
 // Run a line of the debug console in the selected frame.
@@ -406,6 +417,14 @@ evaluate_watch :: (client: *Client, index: int) {
     request(client, "evaluate", tprint("{\"expression\":%,\"context\":\"watch\",\"frameId\":%}", Rpc.quote(expression), frame), path = "watch", text = expression);
 }
 
+set_hover :: (client: *Client, expression: string, value: string) {
+    free(client.hover.expression);
+    free(client.hover.value);
+    client.hover.expression = ifx expression.count then copy_string(expression) else "";
+    client.hover.value = ifx value.count then copy_string(value) else "";
+    client.revision += 1;
+}
+
 set_watch_value :: (client: *Client, expression: string, value: string) {
     for *client.watches {
         if it.expression != expression continue;
@@ -473,6 +492,7 @@ clear_frames :: (client: *Client) {
     }
 
     array_reset(*client.frames);
+    set_hover(client, "", "");
     client.frame = -1;
     clear_variables(client);
     client.revision += 1;
@@ -806,6 +826,13 @@ response :: (client: *Client, message: *Json_Value) {
 
             list_members(client, pending.node, ok, Rpc.get(body, "variables"), reason(message));
         case "evaluate";
+            if pending.path == "hover" {
+                // What cannot be evaluated has no popup.
+                if !stale && ok set_hover(client, pending.text, Rpc.text(Rpc.get(body, "result")));
+
+                return;
+            }
+
             if pending.path == "watch" {
                 if !stale set_watch_value(client, pending.text, ifx ok then Rpc.text(Rpc.get(body, "result")) else first_line(reason(message)));
 

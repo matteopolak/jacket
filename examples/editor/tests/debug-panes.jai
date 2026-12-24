@@ -496,6 +496,63 @@
         expect(shows(*session, "boom"));
     } @test
 
+    resting_on_a_name_while_paused_shows_its_value :: (t: *Test) {
+        session: Session;
+
+        open_session(t, *session, "normal");
+        defer close_session(*session);
+
+        start_debugging(*session.ed);
+        require(until(t, *session, paused));
+
+        // The console is a text editor too; the document's is the one above it.
+        node := find_role(*session.ui, .TEXT_EDITOR);
+        other := find_role(*session.ui, .TEXT_EDITOR, 1);
+
+        if other && other.rect.y < node.rect.y node = other;
+
+        text := contents(view(active_document(*session.ed)));
+        at := find_index_from_left(text, "x := 1");
+        word := text_range_rect(*session.ui, node, at, at + 1);
+
+        send_mouse_move(*session.ui, word.x + word.w / 4, word.y + word.h / 2);
+        require(until(t, *session, (session: *Session) -> bool {
+            return shows(session, "x = 21");
+        }));
+        stop_debugging(*session.ed);
+        require(until(t, *session, idle));
+    } @test
+
+    a_name_and_its_members_are_one_expression :: (t: *Test) {
+        text := "y := a.b_2.c + 3.5;";
+        at := find_index_from_left(text, "c +");
+
+        expect_equal(expression_at(text, at, at + 1), "a.b_2.c");
+        expect_equal(expression_at(text, find_index_from_left(text, "b_2"), find_index_from_left(text, ".c")), "a.b_2");
+        expect_equal(expression_at(text, find_index_from_left(text, "3"), find_index_from_left(text, "3") + 1), "");
+    } @test
+
+    the_hover_forgets_an_editor_that_is_taken_down :: (t: *Test) {
+        session: Session;
+
+        open_session(t, *session, "normal");
+        defer close_session(*session);
+
+        node := find_role(*session.ui, .TEXT_EDITOR);
+        word := text_range_rect(*session.ui, node, 0, 1);
+
+        send_mouse_move(*session.ui, word.x + word.w / 2, word.y + word.h / 2);
+        step(*session.ui);
+        expect(session.ed.mouse_hover.node != null);
+
+        other := tprint("%/other.jai", session.ed.root);
+
+        write_entire_file(other, PROGRAM);
+        open_document(*session.ed, other);
+        step(*session.ui);
+        expect(session.ed.mouse_hover.node == null);
+    } @test
+
     a_failed_build_is_read_in_the_console :: (t: *Test) {
         session: Session;
 

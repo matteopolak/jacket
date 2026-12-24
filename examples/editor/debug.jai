@@ -240,6 +240,31 @@ edit_condition :: (ed: *Editor) {
     set(ed.debug_prompt_open, true);
 }
 
+// Print in the console what the name at the caret is in the selected frame.
+evaluate_at_caret :: (ed: *Editor) {
+    doc := active_document(ed);
+
+    if !doc return;
+
+    text := contents(view(doc));
+    at := view(doc).cursor;
+    start, end := at, at;
+
+    while start > 0 && identifier_byte(text[start - 1]) start -= 1;
+    while end < text.count && identifier_byte(text[end]) end += 1;
+
+    expression := expression_at(text, start, end);
+
+    if !expression.count {
+        set_status(ed, "Put the caret on a name");
+        return;
+    }
+
+    show_panel(ed, "console");
+    Dap.evaluate(*ed.debugger.client, expression);
+    refresh_debugger(ed);
+}
+
 // Ask for an expression to watch.
 ask_watch :: (ed: *Editor) {
     ed.debugger.prompt = .WATCH;
@@ -712,6 +737,9 @@ refresh_debugger :: (ed: *Editor) {
     if client.revision == debugger.seen return;
 
     debugger.seen = client.revision;
+
+    if client.hover.value.count debugger_hover_reply(ed);
+
     list_rows(debugger);
 
     if debugger.phase != client.phase {
