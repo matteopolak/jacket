@@ -265,6 +265,16 @@ def report(outcome: Outcome, verbose: bool) -> None:
     sys.stdout.flush()
 
 
+def unmatched(patterns: list[str]) -> list[str]:
+    """The `-p` patterns that name no test file at all, so a renamed file cannot go unrun unnoticed."""
+    found = []
+    for given in patterns:
+        directory, pattern = split_path(given)
+        if not any(directory is None or label(folder) == directory for folder in folders(pattern)):
+            found.append(given)
+    return found
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("folders", nargs="*", help="only these folders (as tools/<name>; default all)")
@@ -274,6 +284,10 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("-j", "--jobs", type=int, default=min(4, os.cpu_count() or 1), help="folders to run at once (default %(default)s)")
     parser.add_argument("--timeout", type=float, help="seconds before a folder's process is killed (default %d, longer for the slow folders)" % DEFAULT_TIMEOUT)
     args = parser.parse_args(argv)
+    missing = unmatched(args.pattern or [])
+    if missing:
+        print(f"tools/run_tests.py: no test file matches {', '.join(missing)}", file=sys.stderr)
+        return 1
     outcomes = run_all(args.pattern or ["test_*.py"], args.folders, args.jobs, args.verbose, args.timeout, skip=args.skip)
     total = sum(o.tests for o in outcomes)
     failed = [o.name for o in outcomes if o.status in ("failed", "timeout")]

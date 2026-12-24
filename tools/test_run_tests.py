@@ -19,6 +19,9 @@ class Discovery(unittest.TestCase):
         names = {folder.name for folder in run_tests.folders("test_bump_version.py")}
         self.assertEqual(names, {"tools"})
 
+    def test_a_pattern_that_matches_no_file_is_named(self):
+        self.assertEqual(run_tests.unmatched(["test_bump_version.py", "test_no_such_file.py"]), ["test_no_such_file.py"])
+
     def test_hand_run_scripts_do_not_match_the_test_pattern(self):
         self.assertFalse(list(run_tests.TOOLS.rglob("test_sdl3.py")))
         self.assertFalse(list(run_tests.TOOLS.rglob("test_webgpu_native.py")))
