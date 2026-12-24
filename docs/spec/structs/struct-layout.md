@@ -10,6 +10,8 @@ Jai does not optimize struct layout. The compiler may insert padding between fie
 
 Structs are padded so that their fields are aligned. The padding is C-style, so a field can occupy existing padding without increasing the size of the struct. Compiler directives can control struct padding and alignment manually.[6][7][8]
 
+jaic also accepts `#align N` before the body of a struct or union, as in `S :: struct #align 16 { .. }`. `N` is a constant power of two of at most 4096, at least as large as the alignment the members need. It can use the struct's parameters. The size is rounded up to it, and with `#no_padding` it must be a multiple of it already.
+
 ## Size
 
 The byte size of a struct counts the storage for every member plus any padding between members. The target platform does not determine that size. A struct cannot be sized until the types of all its members are known, and the compiler derives the size from those member types.[9][10][11][12]

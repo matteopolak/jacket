@@ -38,6 +38,11 @@ def A(elem, n):
     return ("arr", elem, n)
 
 
+def W(align, ty):
+    """`ty` aligned as a whole: C's `aligned` attribute on the record, Jai's `struct #align`."""
+    return (ty[0], ty[1], ty[2], align)
+
+
 # 16 bytes aligned to 16 by a member. AAPCS64 starts such an argument at an even register and a
 # 16-byte stack slot (Apple keeps the next register, but aligns the stack slot).
 ALIGNED_SHAPES = [
@@ -49,6 +54,23 @@ ALIGNED_SHAPES = [
     ("a16_f32x2", S("f32", "f32", pack="member16")),
     # One int, padded: nothing in System V's second eightbyte.
     ("a16_i32", S("i32", pack="member16")),
+]
+
+# Aligned as a whole. AAPCS64 on Linux and AAPCS32 place these by their members' alignment, Apple
+# and Windows by the struct's.
+WHOLE_SHAPES = [
+    ("w16_i64x2", W(16, S("i64", "i64"))),
+    ("w16_i32x4", W(16, S("i32", "i32", "i32", "i32"))),
+    ("w16_i32", W(16, S("i32"))),
+    ("w16_f64x2", W(16, S("f64", "f64"))),
+    ("w16_f32x4", W(16, S("f32", "f32", "f32", "f32"))),
+    ("w16_f32x2", W(16, S("f32", "f32"))),
+    ("w16_i64x3", W(16, S("i64", "i64", "i64"))),
+    ("w8_i32x2", W(8, S("i32", "i32"))),
+    ("w16_union", W(16, U(A("i64", 2), "i32"))),
+    ("w16_nested", S(W(16, S("i64", "i64")))),
+    ("w16_array", S(A(W(16, S("i64", "i64")), 1))),
+    ("w16_packed", W(16, S("i8", "i64", pack="nopad_fields"))),
 ]
 
 # (name, type, big)
@@ -110,7 +132,7 @@ SHAPES = [
     ("pk_nested", S("i8", S("i8", "i32", pack="nopad"), pack="nopad"), False),
     # A kilobyte comes back through a hidden pointer (the interpreter used to stop at 512 bytes).
     ("big1k", S(A("i64", 128)), True),
-] + [(name, ty, False) for name, ty in ALIGNED_SHAPES]
+] + [(name, ty, False) for name, ty in ALIGNED_SHAPES + WHOLE_SHAPES]
 
 def build(ty, name, c_decls, jai_decls):
     """Declares `ty` (named `name` if it is an aggregate); returns its C type, its Jai type and
@@ -118,11 +140,12 @@ def build(ty, name, c_decls, jai_decls):
     if isinstance(ty, str):
         c, j, _ = SCALARS[ty]
         return c, j, [("", ty)]
-    kind, members, pack = ty
+    kind, members, pack = ty[:3]
+    whole = ty[3] if len(ty) > 3 else None
     c_fields, j_fields, leaves = [], [], []
     for i, m in enumerate(members):
         # `#no_padding` alone only drops trailing padding, so a packed member says `#align 1`.
-        align = " #align 1" if pack in ("nopad", "align1") else " #align 16" if pack == "member16" and i == 0 else ""
+        align = " #align 1" if pack in ("nopad", "align1", "nopad_fields") else " #align 16" if pack == "member16" and i == 0 else ""
         c_align = " __attribute__((aligned(16)))" if pack == "member16" and i == 0 else ""
         if isinstance(m, tuple) and m[0] == "arr":
             c, j, inner = build(m[1], f"{name}_f{i}", c_decls, jai_decls)
@@ -137,12 +160,15 @@ def build(ty, name, c_decls, jai_decls):
         # A union is written and checked through its first member only.
         if kind == "struct" or i == 0:
             leaves += found
-    attr = " __attribute__((packed))" if pack in ("nopad", "align1") else ""
+    attrs = ["packed"] if pack in ("nopad", "align1", "nopad_fields") else []
+    attrs += [f"aligned({whole})"] if whole else []
+    attr = f" __attribute__(({', '.join(attrs)}))" if attrs else ""
     keyword = "union" if kind == "union" else "struct"
     c_decls.append(f"typedef {keyword}{attr} {{ {' '.join(c_fields)} }} {name};")
     tail = " #no_padding" if pack == "nopad" else ""
     body = "".join(f"    {f}\n" for f in j_fields)
-    jai_decls.append(f"{name} :: {keyword} {{\n{body}}}{tail}\n")
+    directive = f" #align {whole}" if whole else ""
+    jai_decls.append(f"{name} :: {keyword}{directive} {{\n{body}}}{tail}\n")
     return name, name, leaves
 
 
@@ -258,7 +284,7 @@ def emit(shape):
             f'    if !passnarrow_{name}(cb_narrow_{name}, 7) fail("{name}: callback argument after a float on the stack");',
             f'    if !checknarrow_{name}(1, 2, 3, 4, 5, 6, 7, 8, 9, make_{name}(7), 10, 7) fail("{name}: argument after a float on the stack");',
         ]
-    if name in dict(ALIGNED_SHAPES):
+    if name in dict(ALIGNED_SHAPES + WHOLE_SHAPES):
         # The aggregate after an odd number of integers, with one integer register left, and on the
         # stack after an odd number of 8-byte slots; after doubles the same way for a float pair.
         for kind, count, c_type, j_type in (
@@ -295,7 +321,7 @@ VA_SHAPES = [
     ("f32i32", S("f32", "i32")),
     ("pk_i8i32", S("i8", "i32", pack="nopad")),
     ("pk_i8f64", S("i8", "f64", pack="align1")),
-] + ALIGNED_SHAPES
+] + ALIGNED_SHAPES + WHOLE_SHAPES
 
 
 def emit_variadic(shape):
@@ -325,7 +351,7 @@ def emit_variadic(shape):
         f'    if !va_{name}(3, make_{name}(7), make_{name}(10), make_{name}(13)) fail("{name}: three variadic aggregates");',
         f'    if !vaafter_{name}(1, 2, 3, 4, 5, 6, 7, 2, make_{name}(7), make_{name}(10)) fail("{name}: variadic aggregates after the registers");',
     ]
-    if name in dict(ALIGNED_SHAPES):
+    if name in dict(ALIGNED_SHAPES + WHOLE_SHAPES):
         # A variadic `long long` first, so the aggregate follows an odd number of 8-byte slots.
         c.append(
             f"int vaodd_{name}(int n, ...) {{\n    va_list ap;\n    va_start(ap, n);\n"

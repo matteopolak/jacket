@@ -110,14 +110,15 @@ impl Parser<'_> {
 
             match name {
                 "align" if after_body => break,
-                "align" => {
-                    let start = self.bump();
-
-                    flags.align = Some(self.parse_unary()?);
-                    self.note_lenient(
+                "align" if flags.align.is_some() => {
+                    return Err(self.error(
                         crate::diagnostics::Code::StructAlign,
-                        start.to(self.prev_span()),
-                    );
+                        "a struct has one `#align`",
+                    ));
+                }
+                "align" => {
+                    self.bump();
+                    flags.align = Some(self.parse_unary()?);
                 }
                 "modify" => {
                     self.bump();

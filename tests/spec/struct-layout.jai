@@ -60,6 +60,41 @@ Matrix :: struct {
     #overlay(_11) floats: [9] float;
 }
 
+// `#align` on a whole struct or union raises its alignment and rounds its size up.
+Whole :: struct #align 16 {
+    a: s64;
+    b: s32;
+}
+
+Whole_Union :: union #align 32 {
+    a: s64;
+    b: [3] u8;
+}
+
+Sized :: struct(ALIGNMENT: int) #align ALIGNMENT {
+    x: u8;
+}
+
+Holder :: struct {
+    head: u8;
+    whole: Whole;
+    spread: union #align 64 {
+        z: u8;
+    };
+}
+
+Padless :: struct #align 8 #no_padding {
+    a: s64;
+    b: s64;
+}
+
+Overlaid :: struct #align 16 {
+    a: s64;
+    #overlay(a) b: s32;
+}
+
+whole_global: [3] Whole;
+
 member_address :: (base: *$T, member: *$M) -> s64 {
     return cast(s64) (cast(*u8) member - cast(*u8) base);
 }
@@ -82,6 +117,24 @@ main :: () {
     assert(type_info(Gapped).members[2].offset_in_bytes == 4 && size_of(Gapped) == 9, "#no_padding keeps members aligned");
     assert(type_info(Squeezed).members[1].offset_in_bytes == 1 && size_of(Squeezed) == 9, "#align 1 packs a member");
     assert(size_of(Aligned) == 16 && type_info(Aligned).members[1].offset_in_bytes == 4, "#align raises the alignment and so the rounded size");
+
+    // `#align` on the struct.
+    assert(size_of(Whole) == 16 && align_of(Whole) == 16 && type_info(Whole).alignment == 16, "a struct aligned as a whole");
+    assert(size_of(Whole_Union) == 32 && align_of(Whole_Union) == 32, "a union aligned as a whole");
+    assert(size_of(Sized(32)) == 32 && align_of(Sized(4)) == 4, "the alignment can be a parameter");
+    assert(offset_of(Holder, "whole") == 16 && offset_of(Holder, "spread") == 64, "members of such a type are placed at it");
+    assert(size_of(Padless) == 16 && align_of(Padless) == 8, "#no_padding with a size that is a multiple already");
+    assert(size_of(Overlaid) == 16 && align_of(Overlaid) == 16, "#overlay shares storage inside an aligned struct");
+
+    local: [3] Whole;
+    for *local assert(cast(u64) it % 16 == 0, "a local is aligned");
+    for *whole_global assert(cast(u64) it % 16 == 0, "a global is aligned");
+
+    heap := New(Whole);
+
+    defer free(heap);
+
+    assert(cast(u64) heap % 16 == 0, "allocated storage is aligned");
 
     // Size is the members plus padding.
     assert(size_of(Small_Pack) == 3, "smaller members are not packed into bits");

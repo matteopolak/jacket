@@ -221,11 +221,10 @@ impl Compiler {
                     )
                 }
                 Code::StructAlign => (
-                    "`#align` is not a directive of a struct as a whole".to_string(),
-                    "aligns the struct",
+                    "`#align` after a struct declaration aligns nothing".to_string(),
+                    "a constant has no storage to align",
                     Some(
-                        "align the first member instead: `member: T #align N;`, which gives the struct the same alignment"
-                            .to_string(),
+                        "write it before the body: `S :: struct #align N { .. }`".to_string(),
                     ),
                     None,
                 ),

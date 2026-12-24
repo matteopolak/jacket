@@ -577,9 +577,7 @@ impl Compiler {
         }
 
         if let Some(a) = &src.lit.flags.align {
-            let a = self.eval_align(src.scope, a)?;
-
-            align = align.max(a);
+            align = self.struct_align(src.scope, a, align, no_padding.then_some(end))?;
         }
 
         let size = if no_padding {
@@ -859,6 +857,42 @@ impl Compiler {
 
     /// An `#align N` value. Generated bindings use odd values (`#align 9`), so only the range is
     /// checked: it runs from 0 to 4096.
+    /// The alignment `#align` gives a whole struct: a power of two that is at least `natural`,
+    /// the alignment its members need. `unpadded` is the size of a `#no_padding` struct, which
+    /// is not rounded up and so has to be a multiple of it already.
+    fn struct_align(
+        &mut self,
+        scope: ScopeId,
+        expr: &ast::Expr,
+        natural: u64,
+        unpadded: Option<u64>,
+    ) -> Result<u64> {
+        let n = self.eval_align(scope, expr)?;
+        let refuse = |message| err(Code::StructAlignmentOutRange, expr.span, message);
+
+        if !n.is_power_of_two() {
+            return refuse(format!(
+                "a struct's alignment must be a power of two, not {n}"
+            ));
+        }
+
+        if n < natural {
+            return refuse(format!(
+                "`#align {n}` is below the {natural} the struct's members need; `#align` only raises it"
+            ));
+        }
+
+        if let Some(size) = unpadded
+            && size % n != 0
+        {
+            return refuse(format!(
+                "`#no_padding` leaves the size at {size}, which `#align {n}` would have to round up"
+            ));
+        }
+
+        Ok(n)
+    }
+
     pub(super) fn eval_align(&mut self, scope: ScopeId, expr: &ast::Expr) -> Result<u64> {
         const MAX_ALIGN: i128 = 4096;
         let n = self.eval_int(scope, expr)?;

@@ -19,7 +19,7 @@
 //! | return | chunks in registers, else `sret` | same | same |
 //!
 //! - `agg_layout` (`sema/procs/abi.rs`) drops repeated fields at the same offset and type, so overlaid members (`Vector2`'s `x, y` over `component: [2] float`) count once.
-//! - A 16-byte aggregate that a member aligns to 16 is placed as clang places it on `AArch64`: an even first register (Apple keeps the next one), and a 16-byte aligned stack slot (`is_int_quad`, `aligns_stack_16`).
+//! - A 16-byte aggregate aligned to 16 is placed as clang places it on `AArch64`: an even first register (Apple keeps the next one), and a 16-byte aligned stack slot (`is_int_quad`, `aligns_stack_16`). Linux goes by the members' alignment (`AggLayout::member_align`), so `struct #align 16` alone moves nothing there; Apple and Windows go by the struct's. 32-bit ARM pairs registers by the members' alignment too.
 //! - `#no_padding` and `#align 1` members are C's packed attribute. System V puts an aggregate with a misaligned member in memory however small; the others look only at size.
 //! - An aggregate needing more registers than remain goes entirely on the stack. On x86-64 `abi::RegBudget` counts registers in `lower_sig`; on `AArch64` a multi-piece aggregate is one array parameter (`ParamPlan::AggArray`) that gets all its registers or none.
 //! - Variadic calls (`args: ..Any` on a `#foreign` procedure) follow the platform's variadic rules (`classify_vararg`): Apple arm64 puts variadic arguments on the stack, Win64 duplicates doubles into integer registers. A struct passed through `...` travels by value.
