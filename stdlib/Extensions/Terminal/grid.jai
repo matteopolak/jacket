@@ -134,7 +134,7 @@ put_code :: (g: *Grid, code: u32) {
 // Changes the screen to `cols` by `rows`, keeping the cells that still fit. When there are too few rows for the
 // cursor, the screen's top rows leave until its row fits: those of the primary screen go to the scrollback. A
 // change of width drops the scrollback (lines are not reflowed), and a wide character cut by the new right edge
-// becomes blank.
+// becomes blank. Both must be positive.
 //
 // ```jai
 // #import "Extensions/Terminal";
@@ -148,6 +148,7 @@ put_code :: (g: *Grid, code: u32) {
 // assert(g.cols == 8 && g.rows == 3);
 // ```
 resize_grid :: (g: *Grid, cols: int, rows: int) {
+    assert(cols > 0 && rows > 0);
     if cols == g.cols && rows == g.rows return;
 
     cells := NewArray(cols * rows, Cell);

@@ -58,6 +58,18 @@ pasted_control_characters_are_dropped :: () {
     expect_equal(string.{ session.pending.count, session.pending.data }, "\x1b[200~x[201~\ny\x1b[201~");
 } @test
 
+// Ours: there is no screen below one cell.
+a_size_below_one_cell_is_refused :: () {
+    session: Session;
+    session.grid = make_grid(10, 3);
+    defer close_session(*session);
+
+    expect(!resize(*session, 0, 3));
+    expect(!resize(*session, 10, 0));
+    expect(!resize(*session, -1, -1));
+    expect(session.grid.cols == 10 && session.grid.rows == 3);
+} @test
+
 #if OS == .MACOS || OS == .LINUX {
     output_and_resize_reach_the_grid :: () {
         session: Session;
