@@ -63,6 +63,42 @@ fn first_difference(expected: &str, found: &str) -> Option<String> {
     }
 }
 
+/// Where two executables differ: their sizes, and the first few places with the bytes from there.
+fn differing_bytes(expected: &[u8], found: &[u8]) -> String {
+    const SHOWN: usize = 24;
+
+    let mut text = format!(
+        "the executables differ: {} bytes without a cache, {} with one",
+        expected.len(),
+        found.len()
+    );
+    let differ = |at: &usize| expected[*at] != found[*at];
+    let common = expected.len().min(found.len());
+    let mut at = 0;
+
+    for _ in 0..8 {
+        let Some(next) = (at..common).find(differ) else {
+            break;
+        };
+        let line = |bytes: &[u8]| {
+            let bytes = &bytes[next..bytes.len().min(next + SHOWN)];
+
+            format!("{bytes:02x?} \"{}\"", bytes.escape_ascii())
+        };
+
+        text += &format!(
+            "\n  at {next:#x}: {}\n    with one: {}",
+            line(expected),
+            line(found)
+        );
+        at = next + SHOWN;
+    }
+
+    let count = (0..common).filter(differ).count();
+
+    text + &format!("\n  {count} bytes differ in all")
+}
+
 /// How `found` differs from `expected`, which no cache had a part in.
 fn difference(expected: &Built, found: &Built) -> Option<String> {
     if expected == found {
@@ -71,7 +107,17 @@ fn difference(expected: &Built, found: &Built) -> Option<String> {
 
     first_difference(&expected.output, &found.output)
         .or_else(|| first_difference(&expected.errors, &found.errors))
-        .or_else(|| Some("the executables differ".into()))
+        .or_else(|| match (&expected.executable, &found.executable) {
+            (Some(expected), Some(found)) => Some(differing_bytes(expected, found)),
+            (expected, _) => Some(format!(
+                "only the build {} a cache wrote an executable",
+                if expected.is_some() {
+                    "without"
+                } else {
+                    "with"
+                }
+            )),
+        })
 }
 
 /// The output of `source`, which must be the same with no cache, an empty one and a full one.
@@ -342,12 +388,23 @@ fn every_program_builds_to_the_same_bytes_from_a_cache() {
             return Some(format!("it does not build: {}", expected.errors));
         }
 
-        (0..2).find_map(|_| {
+        let difference = (0..2).find_map(|_| {
             difference(
                 &expected,
                 &build(program, own, &args, Some(&exe), Some(cache)),
             )
-        })
+        })?;
+        // The cache is not to blame for what two builds without one do not agree on either.
+        let again = build(program, own, &args, Some(&exe), None) == expected;
+
+        Some(format!(
+            "{difference}\n  two builds without a cache are {}",
+            if again {
+                "the same"
+            } else {
+                "different too"
+            }
+        ))
     });
 }
 
