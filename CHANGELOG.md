@@ -162,6 +162,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 
 #### Language and compiler
 
+- A note about a declaration underlines its name, not the whole header.
 - `inline 5;` is an error: `inline` needs a call or a procedure.
 - A lone `@` is an error, not an empty note.
 - A string literal spanning lines in a CRLF file holds `\n`, not `\r\n`.

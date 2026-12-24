@@ -72,7 +72,11 @@ impl Compiler {
         found
             .into_iter()
             .take(MAX_NEAR_MISSES)
-            .map(|(p, miss)| (self.proc(p).lit.header.span, miss.reason))
+            .map(|(p, miss)| {
+                let header = self.proc(p).lit.header.span;
+
+                (self.declared_name_span(header), miss.reason)
+            })
             .collect()
     }
 

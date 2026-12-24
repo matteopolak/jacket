@@ -12,5 +12,5 @@ main :: () {
 //|                  ^^^^^^^^^^^^^^^^
 //| $STDLIB/Basic/integer128.jai: note: `to_s128` is declared here
 //|     to_s128 :: (a: $T) -> S128 #modify {
-//|                ^^^^^^^^^^^^^^^^^^^^^^^^^
+//|     ^^^^^^^
 //|

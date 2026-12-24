@@ -18,5 +18,5 @@ main :: () {
 //|         ^^^^^^^^^^^^^
 //| $STDLIB/Hash/hash.jai: note: #modify rejected the arguments to `get_hash`: get_hash requires an integer, boolean, enum, pointer, or float
 //|     get_hash :: (x: $T, h := HASH_INIT) -> u32 #modify {
-//|                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+//|     ^^^^^^^^
 //|

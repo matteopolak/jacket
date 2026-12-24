@@ -562,7 +562,10 @@ impl Compiler {
                             at,
                             format!("the iterator declares no `{original}` for `{alias}` to name"),
                         )
-                        .with_note(header, format!("`{name}` is declared here")),
+                        .with_note(
+                            self.declared_name_span(header),
+                            format!("`{name}` is declared here"),
+                        ),
                     ));
                 }
 

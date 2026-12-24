@@ -189,6 +189,7 @@ mod modules;
 mod name_caches;
 mod namespace_hints;
 mod namespaces;
+mod note_spans;
 pub mod options_access;
 mod origin;
 mod output;

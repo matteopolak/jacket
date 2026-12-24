@@ -11,5 +11,5 @@ main :: () {
 //|         ^^^^^^^^^^^^^^^^^^^^^^^^
 //| $STDLIB/Basic/scalar.jai: note: `clamp` is declared here
 //|     clamp :: (x: $T, a: T, b: T) -> T #modify {
-//|              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+//|     ^^^^^
 //|
