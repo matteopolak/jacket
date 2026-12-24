@@ -53,6 +53,8 @@ Test_Flags :: enum_flags u32 {
 // Runs a program's own tests one after another, prints a line for each and a summary, and exits
 // with status 1 when a check failed. A test fails as under `jacket test`, by a failed `expect` or
 // any other check of this module; the command line is the program's, and leaks are not checked.
+// A test may run a list of its own. Temporary storage goes back to where it was after each test, so
+// what the caller has there stays.
 //
 // ```jai
 // adds_up :: () {
@@ -66,7 +68,9 @@ Test_Flags :: enum_flags u32 {
 //
 // - cases: the tests to run.
 run_tests :: (cases: [] Test_Case) {
-    runner_allocator = context.allocator;
+    // Inside a test, `context.allocator` is that test's tracker.
+    if !current runner_allocator = context.allocator;
+
     passed, failed, skipped := 0, 0, 0;
 
     for cases {
@@ -276,7 +280,13 @@ current: *Test;
 // What the runner's own records (tests, subtests) come from: never a test's tracker.
 runner_allocator: Allocator;
 current_case: *Registered_Test;
-previous_assertion_handler: type_of(context.assertion_failed);
+// The handlers `assertion_failed` stands in for, the innermost test's first. The last one stays when its test ends.
+assertion_handlers: *Assertion_Handler;
+
+Assertion_Handler :: struct {
+    proc: type_of(context.assertion_failed);
+    above: *Assertion_Handler; // of the test that runs this one's list
+}
 
 // What [intercept_failures] set, and the failed checks counted so far.
 failure_interceptor: Failure_Interceptor;
@@ -530,7 +540,14 @@ assertion_failed :: (loc: Source_Code_Location, message: string) -> bool {
     }
 
     // Run by hand, the usual handler prints the stack trace and stops the program.
-    if !reporting && !quiet return previous_assertion_handler(loc, message);
+    // In a list that a test runs, the usual handler can lead back here, for the handler of the test above.
+    if !reporting && !quiet {
+        handler := assertion_handlers;
+        if handler.above assertion_handlers = handler.above;
+        defer assertion_handlers = handler;
+
+        return handler.proc(loc, message);
+    }
 
     // Under jacket the failure's place is the report: the test ends here, and jacket runs the
     // tests after it in a new program.
@@ -553,16 +570,19 @@ run_case :: (test_case: *Registered_Test, temp_dir: string, plain: () = null) ->
     test.name = test_case.name;
     test.temp_dir = copy_string(temp_dir,, runner_allocator);
     // A test can run a list of its own.
-    outer_test, outer_case := current, current_case;
+    outer_test, outer_case, outer_handler := current, current_case, assertion_handlers;
+    mark := get_temporary_storage_mark();
 
     current = test;
     current_case = test_case;
     begin(test.name);
-    reset_temporary_storage();
-    outer := context.allocator;
-    tracker := start_tracking(outer);
+    // The runner's own storage starts empty; a program's list runs in the storage of whoever runs it.
+    if !plain reset_temporary_storage();
 
-    previous_assertion_handler = context.assertion_failed;
+    tracker := start_tracking(context.allocator);
+
+    assertion_handlers = New(Assertion_Handler,, runner_allocator);
+    assertion_handlers.* = .{ context.assertion_failed, ifx outer_test then outer_handler else null };
 
     {
         new_context := context;
@@ -587,9 +607,27 @@ run_case :: (test_case: *Registered_Test, temp_dir: string, plain: () = null) ->
     finish(test);
     current = outer_test;
     current_case = outer_case;
-    reset_temporary_storage();
+    if outer_test assertion_handlers = outer_handler;
+
+    if plain rewind_temporary_storage(mark);
+    else reset_temporary_storage();
 
     return test;
+}
+
+// Gives back the temporary storage used since `mark`. A test that reset the storage itself has freed what was there
+// before it too, and then there is nothing to go back to.
+rewind_temporary_storage :: (mark: Temporary_Storage_State) {
+    now := get_temporary_storage_mark();
+    page := now.top_overflow_page;
+
+    while page && page != mark.top_overflow_page page = page.next;
+
+    if page == mark.top_overflow_page && now.total_bytes_occupied >= mark.total_bytes_occupied {
+        set_temporary_storage_mark(mark);
+    } else {
+        reset_temporary_storage();
+    }
 }
 
 run_everything :: (cases: [] Registered_Test) {

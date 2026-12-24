@@ -50,9 +50,11 @@ Frame :: struct {
 }
 
 start_tracking :: (parent: Allocator) -> *Tracker {
-    tracker := New(Tracker,, parent);
+    // `parent` may be the tracker of a test that runs this one: the tracker and its table are not that test's memory.
+    tracker := New(Tracker,, runner_allocator);
     tracker.parent = parent;
     tracker.active = true;
+
     return tracker;
 }
 
@@ -209,12 +211,12 @@ grow :: (tracker: *Tracker) {
     old := tracker.live;
     count := ifx old.count then old.count * 2 else 256;
     bytes := count * size_of(Live_Allocation);
-    memory := tracker.parent.proc(.ALLOCATE, bytes, 0, null, tracker.parent.data);
+    memory := runner_allocator.proc(.ALLOCATE, bytes, 0, null, runner_allocator.data);
 
     memset(memory, 0, bytes);
     tracker.live = .{ count, memory };
     for old if it.memory tracker.live[slot_of(tracker, it.memory)] = it;
-    if old.data tracker.parent.proc(.FREE, 0, old.count * size_of(Live_Allocation), old.data, tracker.parent.data);
+    if old.data runner_allocator.proc(.FREE, 0, old.count * size_of(Live_Allocation), old.data, runner_allocator.data);
 }
 
 classify_file :: (tracker: *Tracker, file: string) -> File_Kind {

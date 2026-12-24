@@ -72,3 +72,23 @@ each_test_gets_a_temporary_directory :: (t: *Test) {
 logging :: (t: *Test) {
     log(t, "value is %", 42);
 } @test
+
+// The inner list's records are the runner's own: they are not leaks of the test that runs it.
+a_test_runs_a_list_of_its_own :: (t: *Test) {
+    kept := tprint("kept %", 12345);
+
+    run_tests(.[.{ tprint("inner %", 1), () {
+        free(alloc(tprint("inner %", 1).count));
+    } }]);
+
+    other := tprint("other %", 67890);
+
+    expect_equal(kept, "kept 12345");
+    expect_equal(other, "other 67890");
+    expect(current_test() == t);
+
+    // Nor are the records of a subtest that comes after it.
+    expect(run(t, "after", (t: *Test) {
+        expect(true);
+    }));
+} @test

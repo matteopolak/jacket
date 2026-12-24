@@ -93,7 +93,7 @@ checks_the_list :: () {
 
 `@compile_time` after `@test` runs the procedure in the compiler, for code meant for a `#run`. The Discovery plugin runs these while building and replays their reports, so failures are ordinary `FAIL`s, though a crash other than an `assert` stops the build, there's no leak tracking and `--interp` runs them in every interpreter process.
 
-Each test's `context.allocator` tracks: anything live at the end fails at the line that allocated it, found by walking the stack to the first frame outside the standard library (files under a library's `tests/` folder count as yours), and freeing a block it doesn't own fails at the first one. `@allow_leaks` turns leak reports off, temporary storage is reset per test and other allocators' memory isn't tracked.
+Each test's `context.allocator` tracks: anything live at the end fails at the line that allocated it, found by walking the stack to the first frame outside the standard library (files under a library's `tests/` folder count as yours), and freeing a block it doesn't own fails at the first one. `@allow_leaks` turns leak reports off, temporary storage is reset per test and other allocators' memory isn't tracked. A program without `jacket test` runs a list of its own with `run_tests(.[.{ "adds up", adds_up }])`, and so may a test: the inner list leaves the outer test's temporary strings and assertion handler as they were.
 
 A test that decodes every prefix of an input repeats the work once per byte, so its cost grows with the square of the size. `sampled_cut(length, count)` says whether to try a prefix: every length of an input under about 200 bytes, and for a larger one the first and last 32 lengths and about 97 evenly spaced cuts between (`edge` and `samples` change those):
 
