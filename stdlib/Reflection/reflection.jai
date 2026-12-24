@@ -41,7 +41,7 @@ unsigned_integer_range_from_size :: (size_in_bytes: int) -> (low: u64, high: u64
 }
 
 // Stores `value` at `pointer` as the integer type `info` describes, if it fits. Returns whether it did, and the lowest and
-// highest value of that type.
+// highest value of that type, cut to what the type of `value` holds.
 //
 // ```jai
 // small: u8;
@@ -55,25 +55,33 @@ range_check_and_store :: (value: $T, info: *Type_Info_Integer, pointer: *void) -
     #if T == u64 {
         lo, hi := unsigned_integer_range_from_size(info.runtime_size);
         if info.signed hi >>= 1;
-        if value > hi return false, lo, hi;
+
+        low, high := bounds_within(T, 0, hi);
+        if value > hi return false, low, high;
 
         store_integer(pointer, info.runtime_size, value);
 
-        return true, lo, hi;
+        return true, low, high;
     } else {
         if info.signed {
             lo, hi := signed_integer_range_from_size(info.runtime_size);
-            if value < lo || value > hi return false, cast(T) lo, cast(T) hi;
+            low, high := bounds_within(T, lo, cast(u64) hi);
+
+            if value < lo || value > hi return false, low, high;
+
             store_integer(pointer, info.runtime_size, cast,no_check(u64) value);
-            return true, cast(T) lo, cast(T) hi;
+
+            return true, low, high;
         }
 
         lo, hi := unsigned_integer_range_from_size(info.runtime_size);
-        if value < 0 || cast(u64) value > hi return false, cast(T) lo, cast,trunc(T) hi;
+        low, high := bounds_within(T, 0, hi);
+
+        if value < 0 || cast(u64) value > hi return false, low, high;
 
         store_integer(pointer, info.runtime_size, cast(u64) value);
 
-        return true, cast(T) lo, cast,trunc(T) hi;
+        return true, low, high;
     }
 }
 
@@ -132,7 +140,8 @@ enum_value_to_name :: (e_value: $Enum) -> string {
     return "";
 }
 
-// Reads the enum stored at `data`, whose type is `info`, as an `s64`.
+// Reads the enum stored at `data`, whose type is `info`, as an `s64`. A `u64` value from 2^63 up keeps its bits, so it
+// reads as a negative number.
 //
 // ```jai
 // Level :: enum u8 {
@@ -145,7 +154,7 @@ enum_value_to_name :: (e_value: $Enum) -> string {
 // Sources: [@apilatosba/vulkanjaiimguibackend, examples/imgui_inspector.jai:83], [@bsalmon842/bs_modules, ImGui_1_9/examples/imgui_inspector.jai:83], [@sjorsdonkers/toml-jai, src/serialize.jai:99]
 get_enum_value :: (data: *void, info: *Type_Info_Enum) -> s64 {
     if info.internal_type.signed return get_s64_from_void_pointer(data, info.internal_type.runtime_size);
-    return cast(s64) get_u64_from_void_pointer(data, info.internal_type.runtime_size);
+    return cast,no_check(s64) get_u64_from_void_pointer(data, info.internal_type.runtime_size);
 }
 
 // Stores `value` in the enum at `data`, whose type is `info`. The value is not checked against the members.
@@ -186,15 +195,15 @@ set_value_from_string :: (any: Any, text: *string) -> bool {
     pointer := any.value_pointer;
 
     if info.type == .BOOL {
-        if text.count >= TRUE_TEXT.count && S.begins_with(text.*, TRUE_TEXT) {
-            (cast(*bool) pointer).* = true;
-            advance(text, TRUE_TEXT.count);
-            return true;
-        }
+        input := eat_spaces(text.*);
 
-        if text.count >= FALSE_TEXT.count && S.begins_with(text.*, FALSE_TEXT) {
-            (cast(*bool) pointer).* = false;
-            advance(text, FALSE_TEXT.count);
+        for word, index: string.[FALSE_TEXT, TRUE_TEXT] {
+            if input.count < word.count || !S.begins_with(input, word) continue;
+
+            (cast(*bool) pointer).* = index == 1;
+            text.* = input;
+            advance(text, word.count);
+
             return true;
         }
 
@@ -246,13 +255,22 @@ set_value_from_string :: (any: Any, text: *string) -> bool {
         value, ok, rest := string_to_float64(text.*);
         if !ok return false;
 
-        if info.runtime_size == 4 {
-            (cast(*float32) pointer).* = cast(float32) value;
-        } else if info.runtime_size == 8 {
-            (cast(*float64) pointer).* = value;
-        } else return false;
+        if info.runtime_size != 4 && info.runtime_size != 8 return false;
+
+        spelled := text.*;
 
         text.* = rest;
+
+        // An infinity the text did not name is a number too large for the type.
+        stored := ifx info.runtime_size == 4 then cast(float64) cast(float32) value else value;
+        // jailint: allow(float_equality): only zero and infinity double to themselves
+        if stored != 0 && stored == stored * 2 && !names_infinity(spelled) return false;
+
+        if info.runtime_size == 4 {
+            (cast(*float32) pointer).* = cast(float32) value;
+        } else {
+            (cast(*float64) pointer).* = value;
+        }
 
         return true;
     }
@@ -291,6 +309,34 @@ S :: #import "String";
 
 TRUE_TEXT :: "true";
 FALSE_TEXT :: "false";
+
+// The bounds `low` to `high`, cut to what the integer type `T` holds.
+bounds_within :: ($T: Type, low: s64, high: u64) -> T, T {
+    #if size_of(T) > 8 {
+        return cast(T) low, cast(T) high;
+    } else {
+        type_low: s64;
+        type_high: u64;
+
+        if cast,no_check(T) -1 < 0 {
+            lowest, highest := signed_integer_range_from_size(size_of(T));
+            type_low = lowest;
+            type_high = cast(u64) highest;
+        } else {
+            _, type_high = unsigned_integer_range_from_size(size_of(T));
+        }
+
+        return cast,no_check(T) max(low, type_low), cast,no_check(T) min(high, type_high);
+    }
+}
+
+// Whether the number at the start of `text` is written as an infinity.
+names_infinity :: (text: string) -> bool {
+    rest := eat_spaces(text);
+    if rest.count && (rest[0] == #char "+" || rest[0] == #char "-") advance(*rest);
+
+    return rest.count > 0 && (rest[0] == #char "i" || rest[0] == #char "I");
+}
 
 store_integer :: (pointer: *void, size: s64, value: u64) {
     if size == 1 {
