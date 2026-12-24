@@ -14,5 +14,8 @@ gp_library_open :: (path: *u8) -> *void #c_call #foreign gp_native;
 gp_library_symbol :: (handle: *void, name: *u8) -> s32 #c_call #foreign gp_native;
 gp_library_close :: (handle: *void) -> void #c_call #foreign gp_native;
 gp_environment :: (name: *u8) -> *u8 #c_call #foreign gp_native;
+// The path of the machine's libclang, which this loads when no `clang_*` function has been called;
+// it stops the program with the install command when there is none.
+gp_libclang_path :: () -> *u8 #c_call #foreign gp_native;
 
 #scope_file

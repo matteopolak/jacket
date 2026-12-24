@@ -33,6 +33,13 @@ for thread in threads: thread.start()
 for thread in threads: thread.join()
 print(options, len(made))
 """
+# The path of the libclang in use, loaded by asking when nothing has been called.
+NAMES = """
+import ctypes, sys
+helper = ctypes.CDLL(sys.argv[1])
+helper.gp_libclang_path.restype = ctypes.c_char_p
+print(helper.gp_libclang_path().decode())
+"""
 
 
 class Loader(unittest.TestCase):
@@ -69,6 +76,14 @@ class Loader(unittest.TestCase):
             self.assertNotIn("clang-bindings/clang", text)
         helper = ctypes.CDLL(str(self.helper))
         self.assertEqual(sorted(n for n in declared if not hasattr(helper, n)), [])
+
+    def test_it_names_the_libclang_it_loaded(self):
+        prefix = Path(self.clang).resolve().parent.parent
+        done = self.create_index(NAMES, LLVM_PREFIX=str(prefix))
+        self.assertEqual(done.returncode, 0, done.stderr)
+        named = Path(done.stdout.strip())
+        self.assertTrue(named.name.startswith("libclang"), done.stdout)
+        self.assertTrue(named.is_file() and named.is_relative_to(prefix), done.stdout)
 
     def test_it_loads_the_named_install(self):
         done = self.create_index(LLVM_PREFIX=str(Path(self.clang).resolve().parent.parent))

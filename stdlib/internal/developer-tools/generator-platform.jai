@@ -415,6 +415,11 @@ gp_ensure_clang :: (source: string) {
     if !GP_FS.copy_file(source, basename) log_error("Bindings_Generator: failed to copy libclang from % to %\n", source, basename);
 }
 
+// The path of the machine's libclang, the one the generator loads.
+gp_libclang_file :: () -> string {
+    return to_string(gp_libclang_path());
+}
+
 gp_env :: (name: string) -> string {
     cname := to_c_string(name);
     defer free(cname);
@@ -557,3 +562,4 @@ gp_write_temp :: GP_Native.gp_write_temp;
 gp_library_open :: GP_Native.gp_library_open;
 gp_library_symbol :: GP_Native.gp_library_symbol;
 gp_environment :: GP_Native.gp_environment;
+gp_libclang_path :: GP_Native.gp_libclang_path;

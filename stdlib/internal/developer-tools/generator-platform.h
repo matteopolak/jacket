@@ -17,4 +17,7 @@ GP_EXPORT void *gp_library_open(const char *path);
 GP_EXPORT int gp_library_symbol(void *handle, const char *name);
 GP_EXPORT void gp_library_close(void *handle);
 GP_EXPORT const char *gp_environment(const char *name);
+// The path of the machine's libclang, which this loads when no `clang_*` function has been called; it stops the
+// program with the install command when there is none.
+GP_EXPORT const char *gp_libclang_path(void);
 #endif

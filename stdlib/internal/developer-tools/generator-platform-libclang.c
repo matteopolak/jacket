@@ -214,6 +214,7 @@ typedef void *GP_Library;
 #endif
 
 static GP_Library gp_library;
+static char gp_loaded[GP_PATH];
 
 /* Refuses a libclang older than GP_MINIMUM, which it says in `Ubuntu clang version 23.1.0` and the like. */
 static void gp_check_version(const char *folder) {
@@ -270,6 +271,7 @@ static void gp_load(void) {
     }
 #endif
     gp_check_version(folder);
+    memcpy(gp_loaded, path, sizeof gp_loaded);
 }
 
 #if defined(_WIN32)
@@ -280,9 +282,8 @@ static BOOL CALLBACK gp_load_callback(PINIT_ONCE once, PVOID parameter, PVOID *c
 }
 #endif
 
-/* The loaded `name`, kept in `slot` for the calls after this one. Threads may make their first calls together:
- * one loads and the others wait for it. */
-__attribute__((used)) static void (*gp_resolve(void (**slot)(void), const char *name))(void) {
+/* Threads may make their first calls together: one loads and the others wait for it. */
+static void gp_load_once(void) {
 #if defined(_WIN32)
     static INIT_ONCE once = INIT_ONCE_STATIC_INIT;
     InitOnceExecuteOnce(&once, gp_load_callback, NULL, NULL);
@@ -290,6 +291,17 @@ __attribute__((used)) static void (*gp_resolve(void (**slot)(void), const char *
     static pthread_once_t once = PTHREAD_ONCE_INIT;
     pthread_once(&once, gp_load);
 #endif
+}
+
+GP_EXPORT const char *gp_libclang_path(void) {
+    gp_load_once();
+    return gp_loaded;
+}
+
+/* The loaded `name`, kept in `slot` for the calls after this one. Threads may make their first calls together:
+ * one loads and the others wait for it. */
+__attribute__((used)) static void (*gp_resolve(void (**slot)(void), const char *name))(void) {
+    gp_load_once();
     void (*found)(void) = GP_SYMBOL(gp_library, name);
     if (!found) {
         char what[GP_PATH];
