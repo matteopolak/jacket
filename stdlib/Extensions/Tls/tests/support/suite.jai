@@ -1294,6 +1294,76 @@ test_root_must_be_self_signed :: () {
     Tls.tls_config_free(*whole);
 }
 
+// A server with `client_auth` checks its clients' certificates against the lists as well.
+test_client_revocation_lists :: () {
+    revoked := make_config("revoked_client", "ca");
+    good := make_config("client", "ca");
+    listed := make_config("server", "ca");
+    foreign := make_config("server", "ca");
+    plain := make_config("server", "ca");
+
+    listed.client_auth = true;
+    listed.crl_pem = load("ca.crl");
+    foreign.client_auth = true;
+    foreign.crl_pem = load("other_ca.crl");
+    plain.client_auth = true;
+
+    init(*revoked);
+    init(*good);
+    init(*listed);
+    init(*foreign);
+    init(*plain);
+
+    // Without a list nothing is revoked.
+    pair := connect_pair(*plain, *revoked);
+
+    expect_connected(pair);
+    close_pair(*pair);
+
+    pair = connect_pair(*listed, *revoked);
+
+    assert(pair.server.error.kind == .VERIFY, "a revoked client: %", Tls.error_text(pair.server.error));
+    assert(pair.server.stream == null);
+    assert(has(Tls.detail(*pair.server.error), "revoked"), "message: %", Tls.detail(*pair.server.error));
+    close_pair(*pair);
+
+    pair = connect_pair(*listed, *good);
+
+    expect_connected(pair);
+    close_pair(*pair);
+
+    pair = connect_pair(*foreign, *good);
+
+    assert(pair.server.error.kind == .VERIFY, "no list for the issuer: %", Tls.error_text(pair.server.error));
+    close_pair(*pair);
+
+    Tls.tls_config_free(*revoked);
+    Tls.tls_config_free(*good);
+    Tls.tls_config_free(*listed);
+    Tls.tls_config_free(*foreign);
+    Tls.tls_config_free(*plain);
+
+    // The system's verifier reads no list, so asking for one without roots is refused.
+    #if OS == .WINDOWS || OS == .MACOS {
+        unlisted := make_config("", "");
+
+        unlisted.crl_pem = load("ca.crl");
+
+        init(*unlisted);
+
+        server := make_config("server", "");
+
+        init(*server);
+
+        refused := connect_pair(*server, *unlisted);
+
+        assert(refused.client.error.kind == .CONFIG, "a list with the system's roots: %", Tls.error_text(refused.client.error));
+        close_pair(*refused);
+        Tls.tls_config_free(*unlisted);
+        Tls.tls_config_free(*server);
+    }
+}
+
 test_revocation_lists :: () {
     revoked := make_config("revoked", "");
     good := make_config("server", "");
@@ -2062,6 +2132,7 @@ run_all :: () {
     test_root_must_be_self_signed();
     progress("test_revocation_lists");
     test_revocation_lists();
+    test_client_revocation_lists();
     progress("test_ec_key_forms");
     test_ec_key_forms();
     progress("test_encrypted_key");

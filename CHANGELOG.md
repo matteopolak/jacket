@@ -308,6 +308,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - `Extensions/Args` reports a bad field note at your struct, not inside the library.
 - `rgb_to_hsv` no longer returns hue 360.
 - Unreadable clipboard data, such as another program's image, returns an empty string and logs.
+- `Extensions/Tls`: a server with `client_auth` refuses client certificates revoked by `crl_pem`.
 - `Extensions/Io`: a closed socket or file can no longer reach whichever one reuses its number.
 - `Extensions/Http` reads a server's answer while uploading, so an early refusal isn't lost or waited out.
 - Reading an `Http` response into temporary storage no longer crashes the next request, and small bodies don't leak.
