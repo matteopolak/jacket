@@ -24,6 +24,7 @@ class Pages(unittest.TestCase):
         jaic = cargo_binary("jaic")
         self.assertTrue(jaic.is_file(), f"{jaic} is missing: cargo build -p jaic-cli")
         pages = sorted((ROOT / "docs/extensions").glob("*.md"))
+        self.assertTrue(pages, "no page in docs/extensions")
         errors = problems(pages, jaic, gpu=bool(os.environ.get("JACKET_GPU")))
         self.assertEqual(errors, [], "\n".join(errors))
 
