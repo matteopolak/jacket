@@ -457,27 +457,29 @@ send_continue :: no_inline (frame: *Body_Frame) -> Http_Error {
 
     frame.continue_pending = false;
 
-    config := frame.config;
-    write_error: Io.Io_Error;
+    sent := flush_responses(frame);
+
+    if sent.kind != .NONE return sent;
+
+    write_continue(frame.out);
+
+    return flush_responses(frame);
+}
+
+// Sends what the connection's response buffer holds: the answers to earlier pipelined requests
+// and `100 Continue`. A client must not wait for them while the server waits for it.
+flush_responses :: (frame: *Body_Frame) -> Http_Error {
     out := frame.out;
 
-    if out.count > 0 {
-        Io.with_deadline(within(config.write_timeout), #code {
-            _, write_error = Io.write(frame.link.writer, out.*);
-        });
+    if out.count == 0 return .{};
 
-        out.count = 0;
-    }
+    write_error: Io.Io_Error;
 
-    if write_error == .NONE {
-        write_continue(out);
+    Io.with_deadline(within(frame.config.write_timeout), #code {
+        _, write_error = Io.write(frame.link.writer, out.*);
+    });
 
-        Io.with_deadline(within(config.write_timeout), #code {
-            _, write_error = Io.write(frame.link.writer, out.*);
-        });
-
-        out.count = 0;
-    }
+    out.count = 0;
 
     if write_error != .NONE {
         frame.dead = true;
@@ -502,6 +504,10 @@ fill :: no_inline (frame: *Body_Frame) -> Http_Error {
     sent := send_continue(frame);
 
     if sent.kind != .NONE return sent;
+
+    flushed := flush_responses(frame);
+
+    if flushed.kind != .NONE return flushed;
 
     count: s64;
     error: Io.Io_Error;

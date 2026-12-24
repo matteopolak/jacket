@@ -625,6 +625,23 @@ unread_pipeline :: (base: string, server: *Server) {
     Io.close(stream);
 }
 
+// The answer to a request does not wait for the body of the one pipelined behind it.
+response_before_next_body :: (base: string, server: *Server) {
+    stream := raw_connect(server);
+
+    send_text(stream, "GET /ping HTTP/1.1\r\nHost: t\r\n\r\nPOST /text HTTP/1.1\r\nHost: t\r\nContent-Length: 5\r\n\r\n");
+
+    responses := read_responses(stream, 1, 2000);
+
+    check(responses.count == 1 && responses[0].body == "pong", "the first answer arrives before the second body: %", responses.count);
+
+    send_text(stream, "hello");
+    responses = read_responses(stream, 1, 2000);
+    check(responses.count == 1 && responses[0].body == "5:hello", "then the second: %", responses.count);
+
+    Io.close(stream);
+}
+
 run_with :: (config: Server_Config, test: Server_Test) {
     local: App;
 
@@ -653,6 +670,7 @@ main :: () {
     run_with(plain, idle_holds_no_buffer);
     run_with(plain, crowd);
     run_with(plain, unread_pipeline);
+    run_with(plain, response_before_next_body);
 
     small: Server_Config;
 
