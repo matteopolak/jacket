@@ -174,6 +174,21 @@
         expect_equal(app.clicks.count, 1);
     } @test
 
+    a_mark_keeps_its_id_as_its_line_moves :: () {
+        edit: Text_Edit;
+
+        defer free(*edit);
+        set_contents(*edit, "one\ntwo\nthree");
+        set_line_marks(*edit, Line_Mark.[.{ line = 2, color = DOT, id = 7 }, .{ line = 0, color = DOT, id = 3 }]);
+        move_caret(*edit, 0);
+        insert_text(*edit, "zero\n");
+
+        marks := line_marks(*edit);
+
+        expect(marks[0].line == 3 && marks[0].id == 7);
+        expect(marks[1].line == 1 && marks[1].id == 3);
+    } @test
+
     views_of_one_text_keep_their_own_marks :: () {
         owner, view: Text_Edit;
 

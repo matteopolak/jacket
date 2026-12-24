@@ -110,6 +110,7 @@ Line_Mark :: struct {
     line: int; // counted from 0
     color: Color;
     kind: Line_Mark_Kind;
+    id: int; // the caller's own, to tell marks apart after their lines have moved
 }
 
 // Runs when the user clicks the gutter of a `text_editor`, with the line (from 0) that was clicked.
@@ -1243,7 +1244,7 @@ set_line_marks :: (edit: *Text_Edit, marks: [] Line_Mark) {
 
     for marks {
         line := clamp(it.line, 0, line_count(buffer) - 1);
-        array_add(*anchors.list, .{ text_start(buffer, line), it.color, it.kind });
+        array_add(*anchors.list, .{ text_start(buffer, line), it.color, it.kind, it.id });
     }
 
     touch(edit);
@@ -1267,7 +1268,7 @@ line_marks :: (edit: *Text_Edit) -> [] Line_Mark {
 
     if edit.line_anchors {
         for edit.line_anchors.list {
-            array_add(*marks, .{ line_of_offset(edit.line_anchors.buffer, it.offset), it.color, it.kind });
+            array_add(*marks, .{ line_of_offset(edit.line_anchors.buffer, it.offset), it.color, it.kind, it.id });
         }
     }
 
@@ -1718,6 +1719,7 @@ Line_Anchor :: struct {
     offset: int;
     color: Color;
     kind: Line_Mark_Kind;
+    id: int;
 }
 
 // The offset of the first byte of `line` that is not a space or a tab, or of the line's end.
