@@ -137,11 +137,11 @@ check_single_bits :: () {
 
     base := checksum(.CRC64, message);
 
-    for *message {
+    for *byte, position: message {
         for bit: 0..7 {
-            it.* ^= cast(u8) (1 << bit);
-            expect(checksum(.CRC64, message) != base, tprint("CRC-64 sees bit % of byte %", bit, it_index));
-            it.* ^= cast(u8) (1 << bit);
+            byte.* ^= cast(u8) (1 << bit);
+            expect(checksum(.CRC64, message) != base, tprint("CRC-64 sees bit % of byte %", bit, position));
+            byte.* ^= cast(u8) (1 << bit);
         }
     }
 }

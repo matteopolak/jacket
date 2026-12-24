@@ -1819,7 +1819,7 @@ main :: () {
 }
 ```
 
-Reports an unnamed `for` inside another where the inner loop uses its own `it` and the outer one reads its `it` again afterwards. Saving it with `row := it;` before the inner loop is the usual idiom and isn't reported.
+Reports an unnamed `for` inside another where the inner loop uses its own `it` and the outer one reads its `it` again afterwards. Saving it with `row := it;` before the inner loop is the usual idiom and isn't reported. It also reports a range loop inside another loop that counts up from 0 in a named counter and reads `it_index`, which only repeats that counter.
 
 ### shift_overflow
 
