@@ -170,8 +170,12 @@ thread_is_done :: (thread: *Thread, milliseconds: s32 = 0) -> bool {
         return false;
     } else {
         if read_done(thread) return true;
+
         status := wait_for(*thread.is_alive_semaphore, milliseconds);
+        // The thread posts once. Passing the post on wakes the next waiter.
+        if status == .SUCCESS signal(*thread.is_alive_semaphore);
         if status == .ERROR context.logger("thread completion wait failed\n", context.logger_data, Log_Info.{ common_flags = .ERROR });
+
         return status == .SUCCESS && read_done(thread);
     }
 } @CompletesBorrower(0)
