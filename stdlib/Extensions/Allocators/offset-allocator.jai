@@ -186,7 +186,8 @@ allocate :: (heap: *Offset_Allocator, size: s64, alignment := 1) -> Offset_Range
 }
 
 // Gives a range back and merges it with free neighbours. Returns false, changing nothing, for a range that is not live:
-// one already freed, one from another allocator, or the failed range `allocate` returns.
+// one already freed, or the failed range `allocate` returns. A range belongs to the allocator that made it; another
+// allocator cannot tell, and may free a range of its own for it.
 //
 // ```jai
 // heap: Offset_Allocator;

@@ -178,8 +178,9 @@ add :: (pool: *Handle_Pool($T), value: T) -> Handle(T), *T {
     return .{ cast(u32) index, slot.generation }, item;
 }
 
-// The item `handle` refers to, or null when the handle is null, was released, or came from another pool. The pointer lasts
-// until the next `release` or `reset`.
+// The item `handle` refers to, or null when the handle is null or was released. A handle belongs to the pool that made
+// it; another pool cannot tell, and may return one of its own items for it. The pointer lasts until the next `release`
+// or `reset`.
 //
 // ```jai
 // pool: Handle_Pool(s32);
