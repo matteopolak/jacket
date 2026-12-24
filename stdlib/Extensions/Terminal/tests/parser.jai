@@ -348,3 +348,13 @@ the_scrollback_stays_in_order_when_its_limit_changes :: () {
     feed(*g, "\r8\n");
     expect_equal(history_rows(*g), "78");
 } @test
+
+closing_a_session_twice_frees_its_queued_input_once :: () {
+    session: Session;
+
+    session.grid = make_grid(4, 2);
+    send_input(*session, "queued");
+    close_session(*session);
+    close_session(*session);
+    expect_equal(session.pending.count, 0);
+} @test
