@@ -74,6 +74,14 @@ reads_as_bare_note :: (text: string) -> bool {
     return !depth && !(quotes & 1);
 }
 
+// Writes the notes of a record, then the space that keeps a following `;` or `,` out of the last one.
+append_notes :: (builder: *Basic.String_Builder, notes: [] *C.Code_Note) {
+    if !notes.count return;
+
+    for note: notes note_text(builder, note.text);
+    Basic.append(builder, " ");
+}
+
 using_prefix :: (builder: *Basic.String_Builder, node: *C.Code_Using, bodies: bool, depth: s64) -> bool {
     if node.no_parameters return false;
 
@@ -165,6 +173,8 @@ print_node :: (builder: *Basic.String_Builder, node: *C.Code_Node, skip: bool, b
             if !arg.node || arg.node.kind != .NOTE return false;
             note_text(builder, (cast(*C.Code_Note) arg.node).text);
         }
+
+        Basic.append(builder, " ");
     }
 
     return true;
@@ -416,7 +426,13 @@ expression_inner :: (builder: *Basic.String_Builder, node: *C.Code_Node, skip: b
 
             if n.body_or_null block = n.body_or_null.block;
 
-            return procedure(builder, n, block, bodies, next);
+            // A lambda's body runs as far as it can, so as an operand it needs its own parentheses.
+            wrap := !skip && syntax_child(node, .LAMBDA_BODY);
+            if wrap Basic.append(builder, "(");
+            if !procedure(builder, n, block, bodies, next) return false;
+            if wrap Basic.append(builder, ")");
+
+            return true;
         case .DIRECTIVE_RUN;
             n := cast(*C.Code_Directive_Run) node;
             body := syntax_child(node, .RUN_BODY);
@@ -471,9 +487,7 @@ expression_inner :: (builder: *Basic.String_Builder, node: *C.Code_Node, skip: b
 
             if !enum_block(builder, n.block, bodies, next) return false;
 
-            for note: n.notes {
-                note_text(builder, note.text);
-            }
+            append_notes(builder, n.notes);
 
             return true;
         case .STRUCT;
@@ -520,9 +534,7 @@ expression_inner :: (builder: *Basic.String_Builder, node: *C.Code_Node, skip: b
 
             if !print_node(builder, n.block, true, bodies, next) return false;
 
-            for note: n.notes {
-                note_text(builder, note.text);
-            }
+            append_notes(builder, n.notes);
 
             return true;
         case .PROCEDURE_BODY;
@@ -896,7 +908,13 @@ expression_inner :: (builder: *Basic.String_Builder, node: *C.Code_Node, skip: b
             bare := syntax_int(node, .CONTEXT_BARE) && n.to_push == syntax_child(node, .ORIGINAL_CONTEXT);
             if n.to_push && !bare && !print_node(builder, n.to_push, false, bodies, next) return false;
 
-            if n.block {
+            if n.push_context_flags & .DEFER_POP {
+                // The block holds the statements that follow this one in the source.
+                if n.block for statement: n.block.statements {
+                    Basic.append(builder, ";\n");
+                    if !print_node(builder, statement, true, bodies, next) return false;
+                }
+            } else if n.block {
                 Basic.append(builder, " ");
                 if !print_node(builder, n.block, true, bodies, next) return false;
             }
@@ -1149,25 +1167,30 @@ declaration :: (builder: *Basic.String_Builder, decl: *C.Code_Declaration, print
         Basic.append(builder, decl.name);
     }
 
-    Basic.append(builder, ":");
-
-    if print_type && decl.type_inst {
-        Basic.append(builder, " ");
-        if !print_node(builder, decl.type_inst, true, bodies, depth + 1) return false;
-    }
-
+    typed := print_type && decl.type_inst;
+    constant := !parameter && decl.flags & .IS_CONSTANT;
     value := decl.expression;
     alias := syntax_child(decl, .ALIAS_EXPRESSION);
 
     if alias && value == syntax_child(decl, .INITIAL_EXPRESSION) value = alias;
 
+    // `:=` is one token: a list of return values does not take `: =`.
+    infer := !typed && !constant && (value || (!decl.expression && decl.flags & .IS_UNINITIALIZED));
+
+    Basic.append(builder, ifx infer then " :" else ":");
+
+    if typed {
+        Basic.append(builder, " ");
+        if !print_node(builder, decl.type_inst, true, bodies, depth + 1) return false;
+    }
+
     if value {
-        if !parameter && decl.flags & .IS_CONSTANT Basic.append(builder, ": ");
-        else Basic.append(builder, " = ");
+        if constant Basic.append(builder, ": ");
+        else Basic.append(builder, ifx infer then "= " else " = ");
         if !print_node(builder, value, true, bodies, depth + 1) return false;
     }
 
-    if !decl.expression && decl.flags & .IS_UNINITIALIZED Basic.append(builder, " = ---");
+    if !decl.expression && decl.flags & .IS_UNINITIALIZED Basic.append(builder, ifx infer then "= ---" else " = ---");
 
     if decl.alignment_expression {
         Basic.append(builder, " #align ");
@@ -1190,10 +1213,8 @@ declaration :: (builder: *Basic.String_Builder, decl: *C.Code_Declaration, print
         }
     }
 
-    for note: decl.notes {
-        if decl.expression && decl.expression.kind == .PROCEDURE_HEADER continue;
-        note_text(builder, note.text);
-    }
+    // A procedure prints its own notes.
+    if !decl.expression || decl.expression.kind != .PROCEDURE_HEADER append_notes(builder, decl.notes);
 
     return true;
 }
@@ -1316,9 +1337,7 @@ enum_block :: (builder: *Basic.String_Builder, block: *C.Code_Block, bodies: boo
                 if !print_node(builder, declaration.expression, true, bodies, depth + 1) return false;
             }
 
-            for note: declaration.notes {
-                note_text(builder, note.text);
-            }
+            append_notes(builder, declaration.notes);
         } else if member.kind == .IF {
             condition := cast(*C.Code_If) member;
 
@@ -1457,9 +1476,7 @@ procedure :: (builder: *Basic.String_Builder, n: *C.Code_Procedure_Header, block
         if !print_node(builder, block, true, bodies, next) return false;
     }
 
-    for note: n.notes {
-        note_text(builder, note.text);
-    }
+    append_notes(builder, n.notes);
 
     return true;
 }

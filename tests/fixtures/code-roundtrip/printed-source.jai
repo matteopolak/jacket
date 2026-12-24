@@ -51,7 +51,7 @@ main :: () {
         // A note written as a string keeps its quotes where the bare spelling would end early.
         check(#code {
             a: int; @"two words" @range(1, 64) @"close)" @"a\"b" @plain
-        }, "{ a: int @\"two words\" @range(1, 64) @\"close)\" @\"a\\\"b\" @plain; }");
+        }, "{ a: int @\"two words\" @range(1, 64) @\"close)\" @\"a\\\"b\" @plain ; }");
 
         // `xx` keeps its modifiers: without them the printed code checks what was not checked.
         check(#code {
