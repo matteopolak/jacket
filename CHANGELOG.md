@@ -217,6 +217,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 
 #### Standard library
 
+- `Jai_Lexer` reads `float16` and `float128` `0h` literals and marks `float64` patterns as requiring `float64`.
 - `Jai_Lexer` gives an error token for a stray backtick instead of corrupting what follows.
 - `Jai_Lexer` joins names written with a backslash separator, such as `to\ _pt`.
 - `Jai_Lexer` ends notes at unmatched brackets and reads bracketed and quoted notes whole.

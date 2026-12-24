@@ -266,12 +266,12 @@ exponent_overflows_float32 :: inline (value: float64) -> bool {
     return exponent > FLOAT32_MAX_EXPONENT || exponent < FLOAT32_MIN_EXPONENT;
 }
 
-// Lexes a `0h` float given by its bits: up to 8 hex digits are read as `float32` bits, more as
-// `float64` bits. A count other than 4, 8 or 16 is a parse error.
+// Lexes a `0h` float given by its bits: 4 hex digits are `float16` bits, 8 `float32`, 16 `float64`
+// and 32 `float128`. Any other count is a parse error.
 scan_hex_float :: (lexer: *J.Lexer, result: *J.Token) -> *J.Token #no_aoc {
     if has_radix_prefix(lexer, #char "h") eat_characters(lexer, 2);
 
-    bits: u64;
+    high, bits: u64;
     count: s64 = 0;
 
     while true {
@@ -284,6 +284,7 @@ scan_hex_float :: (lexer: *J.Lexer, result: *J.Token) -> *J.Token #no_aoc {
         digit := hex_value(c);
         if digit < 0 break;
 
+        high = (high << 4) | (bits >> 60);
         bits = (bits << 4) | cast(u64) digit;
         count += 1;
         eat_character(lexer);
@@ -291,17 +292,62 @@ scan_hex_float :: (lexer: *J.Lexer, result: *J.Token) -> *J.Token #no_aoc {
 
     result.type = .NUMBER;
     result.value_flags = .NUMBER | .HEX | .FLOAT;
-    if count != 4 && count != 8 && count != 16 report_parse_error(lexer, "0h float bit patterns require 4, 8 or 16 digits");
+    if count != 4 && count != 8 && count != 16 && count != 32 report_parse_error(lexer, "0h float bit patterns require 4, 8, 16 or 32 digits");
 
-    if count <= 8 result.float64_value = cast(float64) cast,force(float32) cast(u32) bits;
+    if count <= 4 result.float64_value = half_to_float64(cast(u16) bits);
+    else if count <= 8 result.float64_value = cast(float64) cast,force(float32) cast(u32) bits;
     else {
-        result.float64_value = cast,force(float64) bits;
-        result.value_flags |= .DEFAULTS_TO_FLOAT64;
+        if count <= 16 result.float64_value = cast,force(float64) bits;
+        else result.float64_value = quad_to_float64(high, bits);
+        result.value_flags |= .DEFAULTS_TO_FLOAT64 | .REQUIRES_FLOAT64;
     }
 
     close_token_span(lexer, result);
 
     return result;
+}
+
+// The value of the `float16` with bits `bits`.
+half_to_float64 :: (bits: u16) -> float64 {
+    sign := ((cast(u64) bits) >> 15) << 63;
+    exponent := ((cast(u64) bits) >> 10) & 0x1f;
+    fraction := cast(u64) bits & 0x3ff;
+
+    if exponent == 0 {
+        // Subnormal: a whole number of 2^-24.
+        magnitude := cast(float64) fraction * 0h3e70000000000000;
+        return cast,force(float64) (sign | cast,force(u64) magnitude);
+    }
+
+    rebased := exponent - 15 + 1023;
+    if exponent == 0x1f rebased = 0x7ff;
+
+    return cast,force(float64) (sign | (rebased << 52) | (fraction << 42));
+}
+
+// The `float64` nearest to the `float128` whose bits are `high` then `low`, to within a rounding.
+quad_to_float64 :: (high: u64, low: u64) -> float64 {
+    sign := high & 0x8000000000000000;
+    exponent := cast(s64) ((high >> 48) & 0x7fff);
+    fraction := cast(float64) (high & 0xffffffffffff) * 0h3cf0000000000000 + cast(float64) low * 0h38f0000000000000;
+
+    // Zero and the `float128` subnormals are far below the smallest `float64`.
+    magnitude: float64 = 0;
+
+    if exponent == 0x7fff {
+        magnitude = ifx fraction == 0 then 0h7ff0000000000000 else 0h7ff8000000000000;
+    } else if exponent - 16383 > 1023 {
+        magnitude = 0h7ff0000000000000;
+    } else if exponent - 16383 >= -1022 {
+        power := cast(u64) (exponent - 16383 + 1023) << 52;
+        magnitude = (1.0 + fraction) * cast,force(float64) power;
+    } else if exponent - 16383 >= -1076 {
+        // A `float64` subnormal, scaled in two steps so that each power of two is a normal number.
+        power := cast(u64) (exponent - 16383 + 1023 + 1022) << 52;
+        magnitude = (1.0 + fraction) * cast,force(float64) power * 0h0010000000000000;
+    }
+
+    return cast,force(float64) (sign | cast,force(u64) magnitude);
 }
 
 // Lexes an identifier, giving keywords their own token type.

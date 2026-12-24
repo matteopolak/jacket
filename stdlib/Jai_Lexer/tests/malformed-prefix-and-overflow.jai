@@ -48,4 +48,4 @@ main :: () {
 //| 1:5: number has a second decimal point
 //| 1:4: exponent requires decimal digits
 //| 1:14: unterminated block comment
-//| 1:6: 0h float bit patterns require 4, 8 or 16 digits
+//| 1:6: 0h float bit patterns require 4, 8, 16 or 32 digits

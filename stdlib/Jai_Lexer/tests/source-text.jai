@@ -83,6 +83,24 @@ main :: () {
     assert(tokens(*lexer, "`") == "ERROR");
     assert(lexer.reported_error);
 
+    // A `0h` pattern is a float of the width its digits give: 4, 8, 16 or 32.
+    assert(tokens(*lexer, "0h3c00 0hc000 0h3555 0h3f800000 0h3fff0000000000000000000000000000") == "1 -2 0.333252 1 1");
+    assert(tokens(*lexer, "0hC000_8000_0000_0000_0000_0000_0000_0000") == "-3");
+    assert(!lexer.reported_error);
+
+    for string.["0h0001", "0h7c00", "0h3ff0000000000000", "0h3fff0000000000000000000000000000"] {
+        L.set_input_from_string(*lexer, it);
+        number := L.peek_next_token(*lexer);
+        wide := it.count > 10;
+
+        assert(((number.value_flags & .REQUIRES_FLOAT64) != 0) == wide);
+        assert(((number.value_flags & .DEFAULTS_TO_FLOAT64) != 0) == wide);
+        if it_index == 0 assert(number.float64_value == 1.0 / 16777216.0);
+        if it_index == 1 assert(number.float64_value == 0h7ff0000000000000);
+    }
+
+    assert(!lexer.reported_error);
+
     print("ok\n");
 }
 
