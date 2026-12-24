@@ -5,7 +5,8 @@ variadics.jai for the sibling c-variadic-aggregates fixture (see crates/jaic/src
 Every shape gets: ret_ / check_ / call_ / apply_check_ (a C struct crossing the boundary as a
 result and as an argument), and pass_ / passtail_ / passfar_ / passd_ (C calls a Jai `#c_call`
 callback with the struct as an argument: first among few arguments, after five integers, after
-seven integers, and after eight doubles). A shape marked big is only returned.
+seven integers, and after eight doubles). A shape marked big is only returned. The shapes aligned to
+16 or as a whole are also passed after an odd number of arguments, and through function pointers.
 
 Nothing here is committed: the tests run this generator into a temporary folder
 (`test_support::generated::c_aggregate_fixtures`). To look at the output, run
@@ -299,6 +300,24 @@ def emit(shape):
             j.append(f"{fn} :: ({params}, r: {T}, seed: s32) -> s32 #foreign shapes;")
             values = ", ".join(str(i) for i in range(1, count + 1))
             checks.append(f'    if !{fn}({values}, make_{name}(7), 7) fail("{name}: argument after {count} {kind}");')
+        # The same calls through a function pointer C hands out: the struct after one register, on
+        # the stack, and as a result.
+        for count in (1, 9):
+            fn = f"after{count}i_{name}"
+            params = ", ".join(f"a{i}: s64" for i in range(1, count + 1))
+            values = ", ".join(str(i) for i in range(1, count + 1))
+            c.append(f"void *addr_{fn}(void) {{\n    return (void *) {fn};\n}}")
+            j.append(f"addr_{fn} :: () -> *void #foreign shapes;")
+            checks.append(
+                f"    {{ f := cast(#type ({params}, r: {T}, seed: s32) -> s32 #c_call) addr_{fn}();\n"
+                f'      if !f({values}, make_{name}(7), 7) fail("{name}: pointer argument after {count}"); }}'
+            )
+        c.append(f"void *addr_ret_{name}(void) {{\n    return (void *) ret_{name};\n}}")
+        j.append(f"addr_ret_{name} :: () -> *void #foreign shapes;")
+        checks.append(
+            f"    {{ f := cast(#type (seed: s32) -> {T} #c_call) addr_ret_{name}();\n"
+            f'      if !is_{name}(f(7), 7) fail("{name}: pointer result"); }}'
+        )
     return "\n".join(c), "\n".join(j), "\n".join(checks)
 
 
