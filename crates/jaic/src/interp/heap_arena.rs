@@ -236,7 +236,8 @@ impl Arena {
     /// block.
     pub(crate) fn alloc(&self, size: usize, align: usize) -> Option<usize> {
         let block = size.max(1).checked_next_multiple_of(GRANULE)?;
-        let size = block.checked_add(GRANULE)?;
+        // A size within the arena keeps the offsets below from overflowing.
+        let size = block.checked_add(GRANULE).filter(|&size| size <= SPAN)?;
         let align = align.max(GRANULE);
         let mut state = self.state.lock().unwrap();
         let reused = state.free.iter().find_map(|(&at, &len)| {
@@ -462,6 +463,23 @@ mod tests {
 
         // SAFETY: freed blocks stay mapped, which is what this checks.
         assert_eq!(unsafe { (block as *const u8).read() }, 7);
+    }
+
+    #[test]
+    fn a_block_no_arena_can_hold_is_refused_while_blocks_are_free() {
+        let Some(arena) = Arena::new() else {
+            return;
+        };
+        let _first = arena.alloc(64, 16).unwrap();
+        let freed = arena.alloc(64, 16).unwrap();
+
+        arena.free(freed, 64);
+
+        for size in [usize::MAX - 47, usize::MAX / 2, SPAN] {
+            assert_eq!(arena.alloc(size, 16), None, "{size}");
+        }
+
+        assert_eq!(arena.alloc(64, 16), Some(freed));
     }
 
     #[test]

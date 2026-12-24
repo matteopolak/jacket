@@ -210,6 +210,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - On Windows, relative source paths and `#filepath` work where real paths cannot be resolved, as in sandboxes.
 - `#target_features` procedures now get SIMD table lookups and SHA instructions from inline procedures.
 - With LLVM, a program builds to the same bytes whatever the number of threads.
+- Compile-time code that asks for more memory than exists gets null; the editor and `jailint` no longer hang.
 
 #### Standard library
 

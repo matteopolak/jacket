@@ -64,6 +64,21 @@ fn a_live_block_and_a_reused_block_are_fine() {
     compile(&source).unwrap();
 }
 
+/// `malloc` answers a request no heap can hold with null, whatever was freed before.
+#[test]
+fn a_block_too_big_for_the_heap_is_null() {
+    for size in ["0xffff_ffff_ffff_ffd0", "0x7fff_ffff_ffff_ffd0"] {
+        let source = format!(
+            "{MALLOC}use :: () -> bool {{\n\
+                first := malloc(64); q := malloc(64); free(q);\n\
+                return malloc({size}) == null;\n\
+             }}\n#assert(#run use());\nmain :: () {{}}"
+        );
+
+        compile(&source).unwrap();
+    }
+}
+
 #[test]
 fn an_access_past_the_end_of_a_live_block_is_a_runtime_trap() {
     if !jaic::interp::has_heap_arena() {

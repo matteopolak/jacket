@@ -598,11 +598,12 @@ impl SandboxHost {
     /// A zeroed 16-byte aligned block, or null when the request cannot be met (like `malloc`;
     /// an infallible allocation would abort the whole compiler on `alloc(1 << 60)`).
     fn alloc(&mut self, size: usize) -> u64 {
-        self.work = self.work.saturating_add(size as u64);
-
         let Some(block) = ZeroedBlock::in_heap(self.window.as_ref(), size, 16) else {
             return 0;
         };
+
+        self.work = self.work.saturating_add(size as u64);
+
         let addr = block.addr();
 
         self.allocations.insert(addr, (block, size));
