@@ -525,8 +525,9 @@ outputs = ["gltf-conformance/validator/.complete"]
 name = "the Debug native helper"
 run = "tools/developer_checks/build_developer_debug.py"
 below = "Debug"
-outputs = ["stdlib/Debug/debug-native/libdeveloper_tools_debug.*"]
+outputs = ["stdlib/Debug/debug-native/helper-sources.sha256"]
 root = "project"
+check = ["--check"]
 
 # `jacket doc` with no path documents this. Patterns match module folders, as elsewhere here.
 [doc]

@@ -400,11 +400,12 @@ mentions = ["pack-conformance/"]          # a test needs this when its code cont
 below = "Debug"                           # or when its file is below this stdlib folder
 outputs = ["pack-conformance/expected.jai"]  # `*` at the end: any file name with that start
 root = "output"                           # or "project": outputs are below the folder with jacket.toml
+check = ["--check"]                       # arguments that make `run` exit nonzero when outputs are stale
 before-build = true                       # tests read the outputs while they compile
 env = { PACK_SEED = "{project}/seed" }    # {project} is the folder with jacket.toml
 ```
 
-Setups are for the project, so they are not part of a `[test.profile.*]`. With `root = "output"`, an output older than `run` counts as missing, so a script that changed runs again. Entries that use the same `run` and `args` run once.
+Setups are for the project, so they are not part of a `[test.profile.*]`. With `root = "output"`, an output older than `run` counts as missing, so a script that changed runs again. When the outputs exist and the entry has `check`, `run` is started with `args` and `check`; a nonzero exit stops the run with what it printed and the command that builds the outputs. Entries that use the same `run` and `args` run once.
 
 `--profile NAME` also picks the [build profile](build-profiles.md) the tests are compiled with: `debug` by default, `release` with `--release`. A name that has only a `[test.profile.NAME]` builds as `debug`.
 

@@ -37,6 +37,10 @@ pub struct TestSetup {
     /// before they are built instead of after.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub before_build: bool,
+    /// Arguments that make `run` check that `outputs` are what it would build now. It runs with
+    /// them when the outputs exist, and exits nonzero when they are out of date.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub check: Vec<String>,
     /// Environment variables for it; `{project}` in a value is the folder with this file.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub env: BTreeMap<String, String>,

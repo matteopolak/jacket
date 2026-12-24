@@ -828,6 +828,11 @@ const DOCS: &[(&str, &str, &str)] = &[
     ),
     (
         "test.setup",
+        "check",
+        "Arguments that make the program exit nonzero when the outputs are out of date.",
+    ),
+    (
+        "test.setup",
         "env",
         "Environment variables for the program; `{project}` is the folder with this file.",
     ),
