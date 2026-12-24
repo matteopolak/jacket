@@ -537,6 +537,10 @@ answer_authentication :: (c: *Connection, config: Config, user: string, code: u3
         return auth_error(c, "channel binding required but not supported by server's authentication request");
     }
 
+    // Once SCRAM has begun, only its own steps may follow: another method would take the password
+    // without the server having proved it knows it.
+    if scram.started && (code == AUTH_CLEARTEXT || code == AUTH_MD5) return protocol_error(c, "a password request in the middle of SCRAM");
+
     if code == {
         case AUTH_CLEARTEXT;
             if !c.tls_used && !config.allow_cleartext_password {

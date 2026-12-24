@@ -97,6 +97,7 @@ main :: () {
         Pg.free(*result);
 
         Io.close(listener);
+        test_scram_exchange_order();
         print("ok\n");
     });
 }
@@ -303,6 +304,100 @@ huge_array_reply :: () -> [] u8 {
     message(*out, #char "Z", .[#char "I"]);
 
     return out;
+}
+
+// What the login server answers, in turn: the startup message, then each message the client sends.
+login_replies: [..][] u8;
+login_messages := 0; // how many messages the client sent after the startup
+
+// A server that asks for SCRAM and then leaves out or repeats a step never proved it knows the
+// password, so the login fails.
+test_scram_exchange_order :: () {
+    listener, error := Io.tcp_listen("127.0.0.1:0");
+
+    assert(error == .NONE, "listen");
+
+    Io.spawn(serve_login, listener);
+    url := tprint("postgres://fake:secret@127.0.0.1:%/fake?sslmode=disable&connect_timeout=5", Io.local_address(listener).port);
+    sasl := authentication(10, "SCRAM-SHA-256\0\0");
+    // A signature of 32 zero bytes, which nothing but an unfinished exchange would expect.
+    signature := authentication(12, "v=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=");
+
+    accepted: [..] u8;
+    accepted.allocator = temp;
+    array_add(*accepted, ..signature);
+    array_add(*accepted, ..authentication(0, ""));
+    message(*accepted, #char "Z", .[#char "I"]);
+
+    // The final message without the client's proof ever having been sent.
+    refused_login(url, .[sasl, accepted], 1);
+    // A cleartext password request in the middle of SCRAM must not get the password.
+    refused_login(tprint("%&require_auth=password,scram-sha-256", url), .[sasl, authentication(3, "")], 1);
+    // A second start of SCRAM.
+    refused_login(url, .[sasl, sasl], 1);
+
+    Io.close(listener);
+}
+
+// Logs in to the login server, which must fail, with `sent` messages from the client after the startup.
+refused_login :: (url: string, replies: [][] u8, sent: int) {
+    array_reset_keeping_memory(*login_replies);
+    array_add(*login_replies, ..replies);
+    login_messages = 0;
+
+    config, config_error := Pg.parse_config(url);
+
+    assert(config_error.kind == .NONE, Pg.error_text(config_error));
+    defer Pg.free(*config);
+
+    config.allow_cleartext_password = true;
+    db, error := Pg.connect(config);
+
+    assert(!db && error.kind == .PROTOCOL, "a broken SCRAM exchange gave % (%)", error.kind, Pg.error_text(error));
+    assert(login_messages == sent, "the client sent % messages, not %", login_messages, sent);
+}
+
+authentication :: (code: s64, data: string) -> [] u8 {
+    body: [..] u8;
+    body.allocator = temp;
+    put32(*body, code);
+    array_add(*body, ..cast([] u8) data);
+
+    out: [..] u8;
+    out.allocator = temp;
+    message(*out, #char "R", body);
+
+    return out;
+}
+
+serve_login :: (listener: Io.Tcp_Listener) {
+    while true {
+        stream, error := Io.accept(listener);
+        if error != .NONE return;
+
+        defer Io.close(stream, now = true);
+
+        header: [4] u8;
+        if !read_exactly(stream, header) continue;
+
+        startup := NewArray(read32(header) - 4, u8,, temp);
+        if !read_exactly(stream, startup) continue;
+
+        for login_replies {
+            if !write_all(stream, it) break;
+
+            type: [1] u8;
+            if !read_exactly(stream, type) break;
+
+            length: [4] u8;
+            if !read_exactly(stream, length) break;
+
+            body := NewArray(read32(length) - 4, u8,, temp);
+            if !read_exactly(stream, body) break;
+
+            if type[0] != #char "X" login_messages += 1;
+        }
+    }
 }
 
 // Passes requests to `parent`, failing the test on one over a mebibyte.
