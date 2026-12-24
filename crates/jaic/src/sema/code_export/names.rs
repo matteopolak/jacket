@@ -3,7 +3,7 @@ use super::Exporter;
 use super::constants::{inst_flags, node};
 use super::procs::procedure_flags;
 use crate::records::{Field, FieldRef, Item, RecordTag};
-use crate::sema::scope::{EntityKind, Resolved};
+use crate::sema::scope::{EntityId, EntityKind, Resolved};
 use crate::sema::{ProcId, Span, Sym, TypeId, Value, ast, procs};
 
 impl Exporter<'_> {
@@ -30,6 +30,13 @@ impl Exporter<'_> {
             c.meta.export.name_lookups.insert((scope, name), found);
             found?
         };
+
+        self.entity_declaration(name, id)
+    }
+
+    /// The declaration `resolved_declaration` points to for the entity `id`, made once.
+    pub(super) fn entity_declaration(&mut self, name: Sym, id: EntityId) -> Option<i64> {
+        let c = self.c.as_deref_mut()?;
 
         if let Some(&decl) = c.meta.export.resolved_decls.get(&id) {
             return Some(decl);

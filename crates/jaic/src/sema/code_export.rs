@@ -15,6 +15,7 @@ mod decls;
 mod expr;
 mod files;
 mod kept;
+mod members;
 mod modify;
 mod names;
 mod procs;
