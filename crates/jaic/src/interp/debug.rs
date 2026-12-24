@@ -351,6 +351,7 @@ impl Interp {
                     | TrapKind::CompileDependency(_)
                     | TrapKind::Specialize
                     | TrapKind::TypeTable
+                    | TrapKind::CodeExport
                     | TrapKind::Stopped
                     | TrapKind::Unknown
             )

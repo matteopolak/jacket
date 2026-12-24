@@ -54,7 +54,7 @@ impl Compiler {
         dir: &Path,
     ) -> Option<Box<Diagnostic>> {
         // A metaprogram can change files between two requests in the same run.
-        if self.ct.interp.run_effects.is_some() {
+        if self.ct.interp.in_run {
             return None;
         }
 
@@ -76,7 +76,7 @@ impl Compiler {
         dir: &Path,
         error: &Diagnostic,
     ) {
-        if !self.ed.is_live() || self.ct.interp.run_effects.is_some() {
+        if !self.ed.is_live() || self.ct.interp.in_run {
             return;
         }
 

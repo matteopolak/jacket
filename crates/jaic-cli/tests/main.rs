@@ -42,6 +42,8 @@ mod callable_provenance;
 mod cli;
 mod closed_output;
 
+#[path = "code_nodes_after_output.rs"]
+mod code_nodes_after_output;
 #[path = "code_roundtrips.rs"]
 mod code_roundtrips;
 #[path = "compile_time_services.rs"]

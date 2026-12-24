@@ -291,6 +291,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - A call that two imported modules both answer says how to name one import, not to rename a procedure.
 - Errors for a rejected polymorphic overload, a keyword used as a name and a mismatch under `cast` say why.
 - An optimized profile inlines again in the workspaces a build file creates.
+- `compiler_get_nodes` keeps names and types after a `#run` has printed or written.
 
 #### Standard library
 

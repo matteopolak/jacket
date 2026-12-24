@@ -148,6 +148,9 @@ pub enum TrapKind {
     /// Compile-time code reads the type table: its owning compiler makes it and resumes the run
     /// (`Interp::current_type_table`).
     TypeTable,
+    /// Compile-time code asked `compiler_get_nodes` for a code's names and types: its owning
+    /// compiler exports it (`Interp::code_export`) and resumes the run.
+    CodeExport,
     /// Execution ran past its step budget (`Interp::step_budget`).
     BudgetExhausted,
     /// The host asked execution to stop (`Host::stop_requested`): the wall-clock limit of an
@@ -186,6 +189,7 @@ impl Trap {
                     | TrapKind::CompileDependency(_)
                     | TrapKind::Specialize
                     | TrapKind::TypeTable
+                    | TrapKind::CodeExport
             )
         )
     }

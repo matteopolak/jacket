@@ -536,7 +536,7 @@ impl Compiler {
     /// Export `Code` value `code` with resolved names and types for `compiler_get_nodes`
     /// (asked for by the interpreter, see `call_thunk`). The registry's records are taken
     /// out meanwhile, as resolving declarations may run compile-time code.
-    pub fn export_code_typed(&mut self, code: usize) {
+    pub(in crate::sema) fn export_code_typed(&mut self, code: usize) -> Option<(i64, Vec<i64>)> {
         self.adopt_made_codes();
 
         // `code_of(f)`: f's locals have types once its body is lowered.
@@ -549,27 +549,17 @@ impl Compiler {
             let _ = self.lower_with_callees(p);
         }
 
-        let Some(shared) = self.ct.interp.workspaces() else {
-            return;
-        };
+        let shared = self.ct.interp.workspaces()?;
         let (Some(body), Some(&scope)) = (
             self.pr.codes.get(code).cloned(),
             self.pr.code_scopes.get(code),
         ) else {
-            return;
+            return None;
         };
-        // No further requests while exporting: nested compile-time code gets plain nodes.
-        let outer = self.ct.interp.run_effects.take();
         let mut records = Records::lend(&mut shared.borrow_mut().records);
         let exported = export_code_in(Some(self), scope, &mut records, (&body, None), Some(code));
 
         Records::give_back(&mut shared.borrow_mut().records, records);
-        self.ct.interp.run_effects = outer;
-        self.ct
-            .interp
-            .code_exports
-            .entry(code)
-            .or_default()
-            .push(exported);
+        Some(exported)
     }
 }

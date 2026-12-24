@@ -398,18 +398,11 @@ impl Compiler {
         let options_frame = crate::sema::options_access::Frame::enter();
 
         self.ide_watch_notes();
-        let effects = self.ct.interp.effects;
-        let outer = self.ct.interp.run_effects.replace(effects);
-        // Typed exports belong to this run (a nested one keeps the outer run's aside).
-        let outer_exports = (
-            std::mem::take(&mut self.ct.interp.code_exports),
-            std::mem::take(&mut self.ct.interp.code_export_cursor),
-            std::mem::take(&mut self.ct.interp.run_codes),
-        );
+        let outer = std::mem::replace(&mut self.ct.interp.in_run, true);
         let callee = self.out.program.funcs[id.0 as usize]
             .as_ref()
             .and_then(super::super::ir::Func::first_direct_callee);
-        let (mut stalls, mut elapsed) = (0, std::time::Duration::ZERO);
+        let mut elapsed = std::time::Duration::ZERO;
         let _running = crate::progress::enter(crate::progress::Phase::Running);
         // A run inside another, or in a workspace the metaprogram around it drives, draws on
         // that run's budget; any other starts a fresh one.
@@ -430,57 +423,10 @@ impl Compiler {
             .get(&span)
             .map(|&run| (run, self.ct.interp.call_depth()));
         let outer_run = std::mem::replace(&mut self.ct.interp.run_calls.run, plain_run);
-        let mut result = self.call_from_the_start(id, ctx, &mut deferred);
+        let waits = self.ct.interp.export_waits;
+        let result = self.call_from_the_start(id, ctx, &mut deferred);
 
         elapsed += self.meta.perf.finish_run(clock);
-
-        // Typed-code exports retain their existing effect-free retry protocol.
-        // Body dependencies above resume retained frames and never replay a run.
-        for _ in 0..10_000 {
-            if result.is_ok() || self.ct.interp.run_effects != Some(self.ct.interp.effects) {
-                break;
-            }
-
-            if let Some(code) = self.ct.interp.export_request.take() {
-                self.export_code_typed(code);
-            } else {
-                break;
-            }
-
-            // The earlier attempt may have edited the nodes it got (built once per record):
-            // the next one gets them exported anew.
-            let counts: Vec<(usize, usize)> = self
-                .ct
-                .interp
-                .code_exports
-                .iter()
-                .map(|(&code, exports)| (code, exports.len()))
-                .collect();
-
-            self.ct.interp.code_exports.clear();
-
-            for (code, n) in counts {
-                for _ in 0..n {
-                    self.export_code_typed(code);
-                }
-            }
-
-            self.ct.interp.run_effects = Some(self.ct.interp.effects);
-            self.ct.interp.code_export_cursor.clear();
-            self.ct.interp.run_codes.1 = 0;
-            // The attempt that stalled starts over: what it reported is reported again.
-            drop(
-                self.ct
-                    .interp
-                    .workspaces()
-                    .map(|w| crate::build::Workspaces::take_reported(&w, reported)),
-            );
-            stalls += 1;
-            let clock = self.meta.perf.start_run();
-
-            result = self.call_from_the_start(id, ctx, &mut deferred);
-            elapsed += self.meta.perf.finish_run(clock);
-        }
 
         self.note_reported(span, reported);
         self.note_run_events(span, result.is_err());
@@ -518,19 +464,13 @@ impl Compiler {
         self.meta.perf.runs.push(super::perf::RunStat {
             span,
             callee,
-            stalls,
+            stalls: self.ct.interp.export_waits - waits,
             elapsed,
             steps,
             outermost,
         });
-        (
-            self.ct.interp.code_exports,
-            self.ct.interp.code_export_cursor,
-            self.ct.interp.run_codes,
-        ) = outer_exports;
-        self.ct.interp.export_request = None;
         self.ct.interp.missing_func = None;
-        self.ct.interp.run_effects = outer;
+        self.ct.interp.in_run = outer;
         self.ct.interp.run_calls.run = outer_run;
         self.ct.interp.described = outer_described;
         self.ide_note_reads();

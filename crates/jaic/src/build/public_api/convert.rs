@@ -74,26 +74,11 @@ pub(super) fn get_code(cx: &Call, interp: &mut Interp) -> R<Rets> {
 
     let mut c = Convert::new(cx, interp);
     let body = c.code_body(cx.arg(0))?;
-    let (source, fingerprint) = c.finish();
+    let source = c.finish();
 
     // The empty code is one value, however it was made.
     if matches!(body, ast::CodeBody::Null(_)) {
         return Ok(Rets::one(0));
-    }
-
-    // A compile-time run that asks for typed nodes is run again from the start
-    // (`export_request`), and does what the earlier attempt did: its n-th code is the
-    // n-th code that attempt made, or it would ask for that new code's nodes again.
-    let (made, replayed) = &mut interp.run_codes;
-
-    if let Some(&id) = made.get(*replayed)
-        && interp
-            .made_codes
-            .iter()
-            .any(|m| m.id == id && m.scope_from == scope_from && *m.fingerprint == *fingerprint)
-    {
-        *replayed += 1;
-        return Ok(Rets::one(id as u64));
     }
 
     let id = interp.codes.len();
@@ -103,13 +88,7 @@ pub(super) fn get_code(cx: &Call, interp: &mut Interp) -> R<Rets> {
         id,
         scope_from,
         source,
-        fingerprint,
     });
-    let (made, replayed) = &mut interp.run_codes;
-
-    made.truncate(*replayed);
-    made.push(id);
-    *replayed = made.len();
     Ok(Rets::one(id as u64))
 }
 
@@ -130,7 +109,7 @@ pub(super) fn modify(cx: &Call, interp: &mut Interp) -> R<Rets> {
     }
 
     let stmts = c.statements(block)?;
-    let (source, _) = c.finish();
+    let source = c.finish();
     // The record the metaprogram holds says so as soon as the call returns.
     let (flags_at, flags_ty) = cx.field(ty, cx.arg(1), "body_flags")?;
     let flags = cx.number(interp, ty, cx.arg(1), "body_flags")?;
@@ -157,8 +136,6 @@ struct Convert<'a, 'b> {
     depth: usize,
     /// The spelled source the spans point into.
     text: String,
-    /// Every value read, in order.
-    print: Vec<u8>,
 }
 
 impl<'a, 'b> Convert<'a, 'b> {
@@ -168,60 +145,38 @@ impl<'a, 'b> Convert<'a, 'b> {
             interp,
             depth: 0,
             text: String::new(),
-            print: Vec::new(),
         }
     }
 
-    fn finish(self) -> (Arc<str>, Box<[u8]>) {
-        (self.text.into(), self.print.into())
+    fn finish(self) -> Arc<str> {
+        self.text.into()
     }
 
     fn ty(&self, name: &str) -> R<TypeId> {
         self.cx.schema().named(name)
     }
 
-    // Reading records. Pointers are logged by presence only: a rerun places records elsewhere.
+    // Reading records.
 
-    #[allow(
-        clippy::disallowed_methods,
-        reason = "a host-side fingerprint of the records read, not program data"
-    )]
     fn num(&mut self, at: u64, ty: TypeId, field: &str) -> R<u64> {
-        let value = self.cx.number(self.interp, ty, at, field)?;
-
-        self.print.extend_from_slice(&value.to_le_bytes());
-        Ok(value)
+        self.cx.number(self.interp, ty, at, field)
     }
 
     fn ptr(&mut self, at: u64, ty: TypeId, field: &str) -> R<u64> {
-        let value = self.cx.number(self.interp, ty, at, field)?;
-
-        self.print.push(u8::from(value != 0));
-        Ok(value)
+        self.cx.number(self.interp, ty, at, field)
     }
 
-    #[allow(
-        clippy::disallowed_methods,
-        reason = "a host-side fingerprint of the records read, not program data"
-    )]
     fn raw(&mut self, at: u64, ty: TypeId, field: &str) -> R<Vec<u8>> {
         let (count, data) = view(self.interp, self.cx.field(ty, at, field)?.0)?;
         let size = usize::try_from(count).map_err(|_| Trap::new("invalid syntax string size"))?;
-        let raw = bytes(self.interp, data, size)?;
 
-        self.print.extend_from_slice(&count.to_le_bytes());
-        self.print.extend_from_slice(&raw);
-        Ok(raw)
+        bytes(self.interp, data, size)
     }
 
     fn text(&mut self, at: u64, ty: TypeId, field: &str) -> R<String> {
         Ok(String::from_utf8_lossy(&self.raw(at, ty, field)?).into_owned())
     }
 
-    #[allow(
-        clippy::disallowed_methods,
-        reason = "a host-side fingerprint of the records read, not program data"
-    )]
     fn list(&mut self, at: u64, ty: TypeId, field: &str) -> R<Vec<u64>> {
         let (address, array) = self.cx.field(ty, at, field)?;
         let Kind::Array {
@@ -245,7 +200,6 @@ impl<'a, 'b> Convert<'a, 'b> {
             return Err(Trap::new("syntax array size overflow"));
         }
 
-        self.print.extend_from_slice(&count.to_le_bytes());
         let pointers = matches!(self.cx.schema().get(element)?.kind, Kind::Pointer(_));
 
         (0..count)
@@ -292,15 +246,6 @@ impl<'a, 'b> Convert<'a, 'b> {
             .syntax_field(id, key)
             .and_then(FieldRef::item)
             .unwrap_or(Item::Int(0));
-
-        match &item {
-            Item::Int(value) => self.print.extend_from_slice(&value.to_le_bytes()),
-            Item::Str(text) => {
-                self.print.extend_from_slice(&text.len().to_le_bytes());
-                self.print.extend_from_slice(text);
-            }
-            Item::Ref(id) => self.print.push(u8::from(*id != 0)),
-        }
 
         Ok(item)
     }

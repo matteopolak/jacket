@@ -336,8 +336,6 @@ pub struct MadeCode {
     pub scope_from: usize,
     /// The text its spans point into, until the compiler adopts it.
     pub source: std::sync::Arc<str>,
-    /// Every value its conversion read: a repeated run that reads the same makes the same code.
-    pub fingerprint: Box<[u8]>,
 }
 
 /// The compile-time interpreter: runs IR procedures against a simulated address space, sending
@@ -461,26 +459,27 @@ pub struct Interp {
     /// with `adopt_data_global`.
     pub pending_data_globals: Vec<PendingDataGlobal>,
     data_segment_tags: HashMap<GlobalId, u16>,
-    /// The codes the current compile-time run made, in order, and how many of them its
-    /// current attempt has made again: a repeated run (`export_request`) replays the earlier
-    /// attempt, so its `compiler_get_code` calls give the codes the earlier one got.
-    pub run_codes: (Vec<usize>, usize),
     /// Codes handed to `compiler_get_nodes`, newest last: the scopes a made code without
     /// its own scope falls back on for names its insertion site does not have.
     pub nodes_codes: Vec<usize>,
-    /// Observable effects so far: output, foreign calls, workspace changes. A compile-time
-    /// run is repeated (to serve `export_request`) only while this has not changed.
+    /// Observable effects so far: output, foreign calls, workspace changes. A run that made
+    /// any cannot be answered from an earlier one.
     pub effects: u64,
     /// Reads of what is outside the program and not a foreign call: the clock, the compiler's
     /// own state. A run that made any cannot be answered from an earlier one.
     pub ambient: u64,
-    /// `effects` when the current compile-time run started; `None` outside one.
-    pub run_effects: Option<u64>,
+    /// A compile-time run is going on.
+    pub in_run: bool,
     /// The procedures the running program registered with `atexit`, first registered first.
     exit_hooks: Vec<FuncId>,
-    /// Set with a trap when `compiler_get_nodes` needs the compiler to export a code with
-    /// resolved names and types (the compiler does, then runs the code again).
-    pub export_request: Option<usize>,
+    /// Set with a trap when `compiler_get_nodes` waits for the compiler to export a code with
+    /// resolved names and types.
+    export_request: Option<usize>,
+    /// How many times runs have waited for an export (`Run_Directive_Report.num_stalls`).
+    pub export_waits: u64,
+    /// The compiler's answer for the resumed call: the root record and node records, or
+    /// `None` when it had none to give. Each call gets nodes of its own, which it may edit.
+    pub code_export: Option<Option<(i64, Vec<i64>)>>,
     /// The function a trap found without a body (the compiler may lower it and run again).
     pub missing_func: Option<FuncId>,
     defer_missing_bodies: bool,
@@ -494,11 +493,6 @@ pub struct Interp {
     specialized: Option<u64>,
     inspected_callables: crate::fxhash::HashSet<FuncId>,
     ready_callables: crate::fxhash::HashSet<FuncId>,
-    /// Those typed exports (root record, node records), by code index, in the order the
-    /// run asks for them: each `compiler_get_nodes` call gets nodes of its own, which it may
-    /// edit. `code_export_cursor` counts the ones this run took; it starts over on each run.
-    pub code_exports: HashMap<usize, Vec<(i64, Vec<i64>)>>,
-    pub code_export_cursor: HashMap<usize, usize>,
     /// Set in the child process after compile-time code forks.
     forked_child: bool,
     /// Stack trace node data per procedure (`Stack_Trace_Procedure_Info`), built on first call.
@@ -771,13 +765,14 @@ impl Interp {
             made_codes: Vec::new(),
             pending_data_globals: Vec::new(),
             data_segment_tags: HashMap::default(),
-            run_codes: (Vec::new(), 0),
             nodes_codes: Vec::new(),
             effects: 0,
             ambient: 0,
-            run_effects: None,
+            in_run: false,
             exit_hooks: Vec::new(),
             export_request: None,
+            export_waits: 0,
+            code_export: None,
             missing_func: None,
             defer_missing_bodies: false,
             refused_files: Vec::new(),
@@ -786,8 +781,6 @@ impl Interp {
             specialized: None,
             inspected_callables: crate::fxhash::HashSet::default(),
             ready_callables: crate::fxhash::HashSet::default(),
-            code_exports: HashMap::default(),
-            code_export_cursor: HashMap::default(),
             forked_child: false,
             trace_infos: Vec::new(),
             quiet: crate::stack_trace::QuietCache::default(),

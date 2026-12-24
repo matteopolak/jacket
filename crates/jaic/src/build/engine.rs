@@ -401,18 +401,13 @@ pub(super) fn code_nodes(
 
     interp.nodes_codes.retain(|&c| c != code);
     interp.nodes_codes.push(code);
-    let taken = interp.code_export_cursor.entry(code).or_default();
 
-    if let Some((root, nodes)) = interp.code_exports.get(&code).and_then(|e| e.get(*taken)) {
-        *taken += 1;
-        return Ok((*root, nodes.clone()));
-    }
-
-    // Names and types need the compiler: while nothing observable happened in this
-    // compile-time run, ask it to export the code and run again (`call_thunk`).
-    if interp.run_effects == Some(interp.effects) {
-        interp.export_request = Some(code);
-        return Err(trap("compiler_get_nodes: typed export requested".into()));
+    // Names and types need the compiler, which a compile-time run waits for here; the call
+    // that resumes finds its answer. Code that cannot wait gets the nodes without them.
+    match interp.code_export.take() {
+        Some(Some(typed)) => return Ok(typed),
+        Some(None) => {}
+        None => interp.wait_for_code_export(code)?,
     }
 
     let mut reg = shared.borrow_mut();
