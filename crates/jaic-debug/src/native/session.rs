@@ -37,11 +37,31 @@ struct Frame {
 }
 
 /// What a `variablesReference` given to the editor stands for.
+/// What a list of `lldb-dap`'s holds, which says where the types of its entries come from.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Scope {
+    Locals,
+    Globals,
+    /// Registers, and the members of a value `lldb-dap` shows itself: no variables of the
+    /// program, so none has a type of the program.
+    Other,
+}
+
+impl Scope {
+    fn of(scope: &Value) -> Self {
+        match scope["name"].as_str() {
+            Some("Locals") => Self::Locals,
+            Some("Globals") => Self::Globals,
+            _ => Self::Other,
+        }
+    }
+}
+
 #[derive(Clone, Copy)]
 enum Handle {
-    /// The variables `lldb-dap` lists under a reference of its own, in the frame of this
+    /// The entries `lldb-dap` lists under a reference of its own, in the frame of this
     /// identifier.
-    Listed(i64, i64),
+    Listed(i64, i64, Scope),
     /// The members or elements of a value read here.
     Place(Place),
 }
@@ -273,34 +293,24 @@ impl<L: Lldb> Session<L> {
         found
     }
 
-    /// The type of a listed variable, or `None` where it cannot be told: the program's variables
-    /// of its name have different types and `lldb`'s name of the type does not choose one.
-    /// `Err` is a variable the frame has not reached, which holds nothing yet.
-    fn type_of(&self, frame: i64, listed: &Listed) -> Result<Option<u32>, ()> {
+    /// The type of a variable listed in `scope`, or `None` where it cannot be told: the
+    /// program's variables of its name have different types and `lldb`'s name of the type does
+    /// not choose one. What is not in scope yet is not listed at all: the debug information
+    /// gives each declaration a lexical block of its own.
+    fn type_of(&self, frame: i64, scope: Scope, listed: &Listed) -> Option<u32> {
         let (name, line) = declared(&listed.name);
-        let at = self.frames.get(&frame).map_or(0, |f| f.line);
-        let named: Vec<&Variable> = self
-            .procedures_of(frame)
-            .into_iter()
-            .flat_map(|p| &p.variables)
-            .filter(|v| v.name == name && line.is_none_or(|line| v.line == line))
-            .collect();
-        let reached = |v: &&&Variable| v.parameter || v.line < at;
-
-        if !named.is_empty() && !named.iter().any(|v| reached(&v)) {
-            return Err(());
-        }
-
-        let mut keys: Vec<u32> = named.iter().filter(reached).map(|v| v.ty).collect();
-
-        if keys.is_empty() {
-            keys = self
-                .globals
-                .iter()
-                .filter(|g| g.name == name)
-                .map(|g| g.ty)
-                .collect();
-        }
+        let named = |v: &&Variable| v.name == name && line.is_none_or(|line| v.line == line);
+        let mut keys: Vec<u32> = match scope {
+            Scope::Locals => self
+                .procedures_of(frame)
+                .into_iter()
+                .flat_map(|p| &p.variables)
+                .filter(named)
+                .map(|v| v.ty)
+                .collect(),
+            Scope::Globals => self.globals.iter().filter(named).map(|v| v.ty).collect(),
+            Scope::Other => Vec::new(),
+        };
 
         keys.sort_unstable();
         keys.dedup();
@@ -313,7 +323,7 @@ impl<L: Lldb> Session<L> {
             });
         }
 
-        Ok((keys.len() == 1).then(|| keys[0]))
+        (keys.len() == 1).then(|| keys[0])
     }
 
     fn call(&self, command: &str, arguments: &Value) -> Result<Value, String> {
@@ -331,10 +341,10 @@ impl<L: Lldb> Session<L> {
         let frame = arguments["frameId"].as_i64().unwrap_or(0);
 
         for scope in body["scopes"].as_array_mut().into_iter().flatten() {
+            let holds = Scope::of(scope);
             let reference = scope["variablesReference"].as_i64().unwrap_or(0);
 
-            // Registers are not Jai values: their list stays as `lldb-dap` shows it.
-            scope["variablesReference"] = self.keep(Handle::Listed(reference, frame)).into();
+            scope["variablesReference"] = self.keep(Handle::Listed(reference, frame, holds)).into();
         }
 
         Ok(body)
@@ -423,7 +433,7 @@ impl<L: Lldb> Session<L> {
         }
 
         let reference = if listed.reference > 0 {
-            self.keep(Handle::Listed(listed.reference, frame))
+            self.keep(Handle::Listed(listed.reference, frame, Scope::Other))
         } else {
             0
         };
@@ -443,14 +453,13 @@ impl<L: Lldb> Session<L> {
             .and_then(|at| self.handles.get(at).copied())
             .ok_or("that value is gone: the program has run since it was listed")?;
         let variables: Vec<Value> = match handle {
-            Handle::Listed(of, frame) => {
+            Handle::Listed(of, frame, scope) => {
                 let mut shown = Vec::new();
 
                 for listed in self.listed(of)? {
-                    // A variable not reached yet is left out.
-                    if let Ok(ty) = self.type_of(frame, &listed) {
-                        shown.push(self.listed_variable(&listed, frame, ty));
-                    }
+                    let ty = self.type_of(frame, scope, &listed);
+
+                    shown.push(self.listed_variable(&listed, frame, ty));
                 }
 
                 shown
@@ -478,31 +487,43 @@ impl<L: Lldb> Session<L> {
         Ok(json!({"variables": variables}))
     }
 
-    /// The variables of frame `frame` by name, the first of a name being the one in scope:
-    /// where it is, or, when its type cannot be told, the text `lldb-dap` has for it.
+    /// The variables of frame `frame` by name, each the one in scope: where it is, or, when its
+    /// type cannot be told, the text `lldb-dap` has for it.
     fn locals(&mut self, frame: &Value) -> Result<HashMap<String, Result<Place, Value>>, String> {
         let scopes = self.call("scopes", &json!({"frameId": frame}))?;
         let id = frame.as_i64().unwrap_or(0);
         let mut locals = HashMap::default();
+        // The line of the declaration behind each local: of two of one name, both in scope,
+        // the later one is the inner one.
+        let mut lines: HashMap<String, u32> = HashMap::default();
 
         for scope in scopes["scopes"].as_array().into_iter().flatten() {
             let registers = scope["presentationHint"] == "registers";
+            let holds = Scope::of(scope);
             let Some(reference) = scope["variablesReference"].as_i64().filter(|_| !registers)
             else {
                 continue;
             };
 
             for listed in self.listed(reference)? {
-                let Ok(ty) = self.type_of(id, &listed) else {
+                let (name, line) = declared(&listed.name);
+                let inner = holds == Scope::Locals
+                    && line.is_some_and(|line| lines.get(name).is_some_and(|&held| line > held));
+
+                if locals.contains_key(name) && !inner {
                     continue;
-                };
+                }
+
+                if let Some(line) = line.filter(|_| holds == Scope::Locals) {
+                    lines.insert(name.to_string(), line);
+                }
+
+                let ty = self.type_of(id, holds, &listed);
                 let found = self.place(&listed, ty).ok_or_else(
                     || json!({"result": listed.value, "type": listed.type_name, "variablesReference": 0}),
                 );
 
-                locals
-                    .entry(declared(&listed.name).0.to_string())
-                    .or_insert(found);
+                locals.insert(name.to_string(), found);
             }
         }
 

@@ -532,3 +532,126 @@ fn a_variable_not_reached_yet_is_not_shown() {
     assert!(names.contains(&"n") && !names.contains(&"sum"), "{names:?}");
     debugger.disconnect();
 }
+
+/// Names that are a local in one place and a global in another, and a name declared twice.
+const NAMES: &str = r#"#import "Basic";
+#load "bag.jai";
+
+total: float64 = 2.5;
+
+count :: () {
+    total := 7;
+    x := 1;
+    {
+        x := 2;
+        print("% %\n", x, total);
+    }
+    print("%\n", x);
+}
+
+main :: () {
+    bag: Bag;
+    for bag
+        print("%\n", it);
+    print("%\n", total);
+    count();
+}
+"#;
+
+impl Debugger {
+    /// The variables of the scope called `scope` in `frame`, as name and value.
+    fn variables(&mut self, frame: &Value, scope: &str) -> Vec<(String, String)> {
+        let scopes = self.client.ok("scopes", json!({"frameId": frame}));
+        let reference = scopes["scopes"]
+            .as_array()
+            .expect("scopes")
+            .iter()
+            .find(|s| s["name"] == scope)
+            .unwrap_or_else(|| panic!("no `{scope}` in {scopes}"))["variablesReference"]
+            .clone();
+        let variables = self
+            .client
+            .ok("variables", json!({"variablesReference": reference}));
+        let text = |v: &Value| v.as_str().unwrap_or("").to_string();
+
+        variables["variables"]
+            .as_array()
+            .expect("variables")
+            .iter()
+            .map(|v| (text(&v["name"]), text(&v["value"])))
+            .collect()
+    }
+}
+
+/// Declares `it` far down a file of its own, below every line of the loop's procedure.
+const BAG: &str = r"Bag :: struct { items: [2] int; }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+for_expansion :: (bag: Bag, body: Code, flags: For_Flags) #expand {
+    for i: 0..1 {
+        `it := bag.items[i] + 40;
+        `it_index := i;
+        #insert body;
+    }
+}
+";
+
+#[test]
+fn a_name_is_read_in_the_scope_it_is_listed_in() {
+    let temp = project("jacket-debug-names", NAMES);
+
+    temp.write("bag.jai", BAG);
+
+    let mut debugger = Debugger::start(&temp);
+
+    debugger.launch(json!([{"line": 19}]));
+
+    // A variable a `for_expansion` declares, in another file than the loop.
+    let (thread, _) = debugger.stopped();
+    let (frame, ..) = debugger.frame(&thread);
+    let locals = debugger.variables(&frame, "Locals");
+
+    assert!(
+        locals
+            .iter()
+            .any(|(name, value)| name == "it" && value == "40"),
+        "{locals:?}"
+    );
+    debugger.client.ok(
+        "setBreakpoints",
+        json!({"source": {"path": debugger.source}, "breakpoints": [{"line": 11}]}),
+    );
+    debugger.client.ok("continue", json!({"threadId": thread}));
+
+    let (thread, _) = debugger.stopped();
+    let (frame, ..) = debugger.frame(&thread);
+    let globals = debugger.variables(&frame, "Globals");
+
+    assert!(
+        globals
+            .iter()
+            .any(|(name, value)| name.contains("total") && value == "2.5"),
+        "{globals:?}"
+    );
+    // The innermost declaration of a name is the one in scope.
+    assert_eq!(debugger.evaluate(&frame, "x"), "2");
+    assert_eq!(debugger.evaluate(&frame, "total"), "7");
+    debugger.disconnect();
+}
