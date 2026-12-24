@@ -19,6 +19,7 @@
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
+use std::sync::OnceLock;
 
 use jaic_toolchain::builtins::find_builtins;
 use jaic_toolchain::linker::{SysrootUse, find_linker, find_sysroot};
@@ -321,6 +322,53 @@ pub fn built_jaic() -> PathBuf {
     workspace_bin("jaic-cli", "jaic")
 }
 
+/// A [`built_jaic`] that stays as it is while the test runs: another test run that rebuilds
+/// `jaic` puts a new file in its place, and what compares the file's size and time (the
+/// compile-time services) would see it change. A hard link keeps the file this process started
+/// with, and unlike a copy is never open for writing when it is run.
+///
+/// # Panics
+///
+/// When the build or the link fails.
+#[must_use]
+pub fn private_jaic() -> PathBuf {
+    static LINK: OnceLock<PathBuf> = OnceLock::new();
+
+    LINK.get_or_init(|| {
+        let built = built_jaic();
+        let meta = std::fs::metadata(&built).expect("the built jaic");
+        let stamp = meta
+            .modified()
+            .ok()
+            .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+            .map_or(0, |t| t.as_nanos());
+        let all = profile_dir().join("test-jaic");
+        let dir = all.join(format!("{stamp}-{}", meta.len()));
+
+        // Links to builds no run of the last day started with.
+        for old in std::fs::read_dir(&all).into_iter().flatten().flatten() {
+            let age = old.metadata().and_then(|m| m.modified()).ok();
+            let age = age.and_then(|t| t.elapsed().ok());
+
+            if old.path() != dir && age.is_some_and(|a| a.as_secs() > 24 * 60 * 60) {
+                let _ = std::fs::remove_dir_all(old.path());
+            }
+        }
+
+        let link = dir.join(built.file_name().expect("jaic has a file name"));
+
+        std::fs::create_dir_all(&dir).expect("a folder for the test's jaic");
+
+        match std::fs::hard_link(&built, &link) {
+            Err(e) if e.kind() != std::io::ErrorKind::AlreadyExists => {
+                panic!("cannot link {} to {}: {e}", link.display(), built.display())
+            }
+            _ => link,
+        }
+    })
+    .clone()
+}
+
 /// The `jaic` for the `jacket` test executable `jacket`; see [`built_jaic`].
 ///
 /// # Panics
@@ -373,7 +421,7 @@ fn unsanitized(command: &mut Command) -> &mut Command {
 /// When the build fails or the file is missing afterwards, naming the command.
 #[must_use]
 pub fn built_jaifmt() -> PathBuf {
-    static BUILT: std::sync::OnceLock<PathBuf> = std::sync::OnceLock::new();
+    static BUILT: OnceLock<PathBuf> = OnceLock::new();
 
     BUILT
         .get_or_init(|| {
