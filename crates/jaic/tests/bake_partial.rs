@@ -19,3 +19,17 @@ fn baking_a_type_leaves_a_dollar_parameter_to_the_call() {
     )
     .unwrap();
 }
+
+#[test]
+fn a_parameter_baked_twice_is_rejected() {
+    for source in [
+        "f :: (x: int, y: int) {} F :: #bake_arguments f(1, x = 2); main :: () { F(5); }",
+        "f :: (a: int, b: int) {} F :: #bake_arguments f(a = 1, a = 2); main :: () { F(5); }",
+        "f :: (a: $T) {} F :: #bake_arguments f(T = int, T = float); main :: () {}",
+        "S :: struct(N: int) {} T :: #bake_arguments S(N = 1, N = 2); main :: () {}",
+    ] {
+        let error = check(source).expect_err(source);
+
+        assert!(error.contains("given twice"), "{source}\n{error}");
+    }
+}
