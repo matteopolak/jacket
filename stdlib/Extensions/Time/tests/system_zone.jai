@@ -109,6 +109,46 @@
         expect(missing.kind != .NONE);
     } @test
 
+    // `%Z` says which of the two readings of a repeated wall time is meant.
+    pattern_abbreviation_chooses_in_a_fold :: (t: *Test) {
+        tzdir := save_variable("TZDIR");
+
+        defer restore_variable(tzdir);
+
+        directory := make_zone_directory();
+
+        // A version 2 file with one type, -05:00 "EST", and its rules in the footer, written as both of its blocks.
+        block := u8.[
+            0x54, 0x5a, 0x69, 0x66, 0x32, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 4,
+            0xff, 0xff, 0xb9, 0xb0, 0, 0, 0x45, 0x53, 0x54, 0,
+        ];
+        half := string.{ block.count, block.data };
+
+        write_entire_file(tprint("%/Example/Eastern", directory), tprint("%1%1\nEST5EDT,M3.2.0,M11.1.0\n", half));
+        set_variable("TZDIR", directory);
+
+        format_text :: "%Y-%m-%d %H:%M %Z %Q";
+
+        for seconds: s64.[1730611800, 1730615400] { // 01:30 EDT and, an hour later, 01:30 EST on 2024-11-03
+            zone, e := System_Time.time_zone_get("Example/Eastern");
+
+            expect_equal(e.kind, System_Time.Time_Error_Kind.NONE);
+
+            builder: String_Builder;
+
+            System_Time.format(*builder, System_Time.zoned_date_time(system_instant(seconds), zone), format_text);
+            text := builder_to_string(*builder,, temp);
+
+            parsed, pe := System_Time.parse_format(System_Time.Zoned_Date_Time, format_text, text);
+
+            expect_equal(pe.kind, System_Time.Time_Error_Kind.NONE, text);
+            expect_equal(parsed.timestamp.seconds, seconds, text);
+            System_Time.time_zone_free(*parsed.zone);
+            System_Time.time_zone_free(*zone);
+        }
+    } @test
+
     system_zone_without_tz_reads_the_machine_zone_file :: (t: *Test) {
         tz := save_variable("TZ");
 
