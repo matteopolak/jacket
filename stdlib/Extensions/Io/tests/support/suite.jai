@@ -1223,6 +1223,50 @@ test_accept_left_by_another_thread :: () {
     Io.close(shared.listener);
 }
 
+// Sockets opened in one `io_run` work in a later one, on another thread.
+test_streams_across_runs :: () {
+    pair: Across_Runs;
+    error: Io.Io_Error;
+
+    pair.listener, error = Io.tcp_listen(LOOPBACK);
+    assert(error == .NONE);
+
+    thread: Thread;
+
+    thread_init(*thread, (thread: *Thread) -> s64 {
+        Io.io_run((pair: *Across_Runs) {
+            address, _ := Io.local_address(pair.listener);
+            error: Io.Io_Error;
+
+            pair.clients[0], error = Io.connect(address);
+            assert(error == .NONE, "connect: %", error);
+            pair.clients[1], error = Io.accept(pair.listener);
+            assert(error == .NONE, "accept: %", error);
+        }, cast(*Across_Runs) thread.data);
+
+        return 0;
+    });
+
+    thread.data = *pair;
+
+    thread_start(*thread);
+    assert(thread_is_done(*thread, -1));
+    thread_deinit(*thread);
+
+    buffer: [8] u8;
+    count: s64;
+
+    Io.with_deadline(5000, #code {
+        Io.write(pair.clients[0], "moved");
+        count, error = Io.read(pair.clients[1], buffer);
+    });
+
+    assert(error == .NONE && string.{ count, buffer.data } == "moved", "% %", count, error);
+    for pair.clients Io.close(it);
+
+    Io.close(pair.listener);
+}
+
 test_accept_backlog :: () {
     listener, error := Io.tcp_listen(LOOPBACK);
 
@@ -2565,14 +2609,9 @@ run_tcp :: () {
     test_local_and_peer_address();
     test_close_wakes_waiters();
     test_accept_backlog();
-
-    // Both move a listener to another `io_run`, which a Windows socket cannot do: it stays with the completion
-    // port of the first one.
-    #if OS != .WINDOWS {
-        test_accept_across_runs();
-        test_accept_left_by_another_thread();
-    }
-
+    test_accept_across_runs();
+    test_accept_left_by_another_thread();
+    test_streams_across_runs();
     test_accept_bursts();
     test_accept_two_acceptors();
     test_close_with_queued_connections();

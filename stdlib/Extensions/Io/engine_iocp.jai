@@ -128,8 +128,61 @@ Iocp_State :: struct {
         return iocp_fail(op, error);
     }
 
+    // Makes the handle of `op` report to this scheduler's port and counts the operation. A handle tied to another
+    // `io_run` is moved; one that another `io_run` still has operations out on cannot be, and the operation fails.
+    iocp_claim :: (scheduler: *Scheduler, engine: *Engine, op: *Op) -> bool {
+        use := port_use(op.handle.fd);
+        tied := atomic_load(*use.run);
+
+        if !tied return true;
+
+        run := cast,trunc(u32) scheduler.run;
+
+        if tied != run {
+            if atomic_load(*use.pending) != 0 {
+                iocp_fail(op, E_INVAL);
+
+                return false;
+            }
+
+            error := move_to_port(op.handle.fd, engine.iocp.port);
+
+            if error {
+                iocp_fail(op, error);
+
+                return false;
+            }
+
+            atomic_store(*use.run, run);
+        }
+
+        Atomics.atomic_add(*use.pending, 1);
+
+        return true;
+    }
+
+    // The operation `iocp_claim` counted is over.
+    iocp_release :: (scheduler: *Scheduler, op: *Op) {
+        use := port_use(op.handle.fd);
+
+        if atomic_load(*use.run) == cast,trunc(u32) scheduler.run && atomic_load(*use.pending) != 0 Atomics.atomic_add(*use.pending, cast(u32) 0xffff_ffff);
+    }
+
     // Starts `op`. True: it finished now (the result is set). False: its packet will arrive.
     iocp_submit :: (scheduler: *Scheduler, engine: *Engine, op: *Op) -> bool {
+        // A close starts nothing, and the IoRing reports on its own.
+        if op.kind == .CLOSE || (engine.iocp.ring != 0 && op.handle.kind == .FILE && (op.kind == .READ || op.kind == .WRITE)) return iocp_begin(scheduler, engine, op);
+
+        if !iocp_claim(scheduler, engine, op) return true;
+
+        done := iocp_begin(scheduler, engine, op);
+
+        if done iocp_release(scheduler, op);
+
+        return done;
+    }
+
+    iocp_begin :: (scheduler: *Scheduler, engine: *Engine, op: *Op) -> bool {
         state := engine.iocp;
         socket := as_socket(op.handle.fd);
 
@@ -331,6 +384,8 @@ Iocp_State :: struct {
 
     // The packet of `op` arrived with this NTSTATUS and byte count.
     iocp_complete :: (scheduler: *Scheduler, engine: *Engine, op: *Op, status: s32, bytes: u32) {
+        iocp_release(scheduler, op);
+
         error := win_status_error(status);
         result: s64;
 

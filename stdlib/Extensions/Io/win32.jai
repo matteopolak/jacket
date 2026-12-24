@@ -121,6 +121,78 @@
         return .OTHER;
     }
 
+    // A handle's completion packets go to one port, and each `io_run` has its own. So the handle is moved when
+    // another `io_run` uses it: `NtSetInformationFile` with `FileReplaceCompletionInformation`.
+
+    Port_Use :: struct {
+        run: u32; // the `io_run` whose port the handle reports to, 0 when it is tied to none
+        pending: u32; // operations out on that port
+    }
+
+    port_use_pages: [4096] *Port_Use;
+
+    port_use :: (fd: s64) -> *Port_Use {
+        index := cast(u64) fd >> 2; // Handle values are multiples of 4.
+        page_number := index >> GENERATION_PAGE_BITS;
+
+        assert(page_number < port_use_pages.count, "handle % is past what Extensions/Io tracks", fd);
+
+        page := atomic_load(*port_use_pages[page_number]);
+
+        if !page {
+            fresh := cast(*Port_Use) alloc(GENERATIONS_PER_PAGE * size_of(Port_Use),, context.default_allocator);
+
+            memset(fresh, 0, GENERATIONS_PER_PAGE * size_of(Port_Use));
+            this_allocation_is_not_a_leak(fresh); // Kept for the whole run.
+
+            published, other := compare_and_swap(*port_use_pages[page_number], null, fresh);
+
+            if published {
+                page = fresh;
+            } else {
+                free(fresh,, context.default_allocator);
+                page = other;
+            }
+        }
+
+        return page + (index & (GENERATIONS_PER_PAGE - 1));
+    }
+
+    // Records that the handle `fd` reports to the running scheduler's port, or to none.
+    port_use_set :: (fd: s64, tied: bool) {
+        use := port_use(fd);
+
+        use.pending = 0;
+        atomic_store(*use.run, ifx tied then cast,trunc(u32) current_scheduler().run else 0);
+    }
+
+    FILE_REPLACE_COMPLETION_INFORMATION :: 61;
+
+    File_Completion_Information :: struct {
+        port: HANDLE;
+        key: u64;
+    }
+
+    Io_Status_Block :: struct {
+        status: u64;
+        information: u64;
+    }
+
+    NT_SET_INFORMATION_FILE :: #type (file: HANDLE, status: *Io_Status_Block, information: *void, length: u32, class: s32) -> s32 #c_call;
+
+    // Makes `port` the one `handle` reports to. Zero, or the Win32 error.
+    move_to_port :: (handle: s64, port: s64) -> s64 {
+        ntdll := Windows_Api.GetModuleHandleA("ntdll.dll");
+        function := cast(NT_SET_INFORMATION_FILE) Windows_Api.GetProcAddress(ntdll, "NtSetInformationFile");
+
+        if !function return E_INVAL;
+
+        information := File_Completion_Information.{ as_handle(port), KEY_OPERATION };
+        status: Io_Status_Block;
+
+        return win_status_error(function(as_handle(handle), *status, *information, size_of(File_Completion_Information), FILE_REPLACE_COMPLETION_INFORMATION));
+    }
+
     // The sys_* calls
 
     env_text :: (name: *u8, buffer: *[256] u8) -> string {
@@ -150,6 +222,8 @@
 
             return -error;
         }
+
+        port_use_set(cast(s64) socket, true);
 
         return cast(s64) socket;
     }
@@ -252,6 +326,8 @@
                 return -error;
             }
         }
+
+        port_use_set(cast(s64) handle, iocp.ring == 0);
 
         return cast(s64) handle;
     }
