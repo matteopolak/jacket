@@ -74,6 +74,79 @@ portable_decimal :: (mantissa_high: u64, mantissa_low: u64, binary_scale: s64, c
     return scientific_layout(rounded, decimal_exponent);
 }
 
+// Reads the digits of a number in `base`, with at most one point, from `cursor` into `number`. The digits past
+// `significant_limit` significant ones are dropped, and stand as one digit of 1 when any of them is not zero.
+parse_significand :: (text: string, cursor: *s64, base: u32, significant_limit: s64, number: *Natural) -> (digits: s64, significant: s64, scale: s64) {
+    digits: s64;
+    significant: s64;
+    scale: s64;
+    point := false;
+    inexact := false;
+
+    while cursor.* < text.count {
+        byte := text[cursor.*];
+        if byte == #char "." && !point {
+            point = true;
+            cursor.* += 1;
+            continue;
+        }
+
+        digit := digit_value(byte);
+        if digit >= base break;
+
+        if significant < significant_limit {
+            nat_multiply(number, base);
+            nat_add(number, digit);
+            if significant > 0 || digit != 0 significant += 1;
+            if point scale -= 1;
+        } else {
+            if digit != 0 inexact = true;
+            if !point scale += 1;
+        }
+
+        digits += 1;
+        cursor.* += 1;
+    }
+
+    if inexact {
+        nat_multiply(number, base);
+        nat_add(number, 1);
+        significant += 1;
+        scale -= 1;
+    }
+
+    return digits, significant, scale;
+}
+
+// The exponent after `marker` at `cursor`, saturated, or 0 and `cursor` unmoved when no digits follow it.
+parse_exponent :: (text: string, cursor: *s64, marker: u8) -> s64 {
+    if cursor.* >= text.count || to_lower(text[cursor.*]) != marker return 0;
+
+    end := cursor.* + 1;
+    minus := false;
+
+    if end < text.count && (text[end] == #char "+" || text[end] == #char "-") {
+        minus = text[end] == #char "-";
+        end += 1;
+    }
+
+    start := end;
+    exponent: s64;
+
+    while end < text.count && is_digit(text[end]) {
+        digit := cast(s64) (text[end] - #char "0");
+        if exponent <= (0x7fffffffffffffff - digit) / 10 exponent = exponent * 10 + digit;
+        else exponent = 0x7fffffffffffffff;
+        end += 1;
+    }
+
+    if end == start return 0;
+
+    cursor.* = end;
+
+    return ifx minus then -exponent else exponent;
+}
+
 parse_float_number :: (text: string, $T := float64) -> (result: T, success: bool, remainder: string) {
     #assert T == float64 || T == float32 || T == float128;
     layout := float_layout(T);
@@ -131,65 +204,26 @@ parse_float_number :: (text: string, $T := float64) -> (result: T, success: bool
         if status == .NO_DIGITS return 0, false, text;
     }
 
+    // A point halfway between two floats has at most this many significant digits, so later digits can
+    // only say on which side of one the number lies: they count towards its size and, when not all
+    // zero, as one more digit of 1. Without the limit a long text takes time quadratic in its length.
+    significant_limit: s64;
+    if base == 16 significant_limit = 32;
+    else significant_limit = ifx T == float128 then 11600 else 800;
+
     number := nat_from(0);
 
     defer array_free(number.words);
-    digits: s64;
-    fractional: s64;
-    point := false;
-    first_nonzero: s64 = -1;
-
-    while cursor < text.count {
-        byte := text[cursor];
-        if byte == #char "." && !point {
-            point = true;
-            cursor += 1;
-            continue;
-        }
-
-        digit := digit_value(byte);
-        if digit >= base break;
-        if digit != 0 && first_nonzero < 0 first_nonzero = digits;
-
-        nat_multiply(*number, base);
-        nat_add(*number, digit);
-        digits += 1;
-        if point fractional += 1;
-
-        cursor += 1;
-    }
+    // The value is `number` times the base to the power `scale`, before the exponent.
+    digits, significant, scale := parse_significand(text, *cursor, base, significant_limit, *number);
 
     if digits == 0 return 0, false, text;
 
-    exponent: s64;
-    marker: u8 = ifx base == 16 then cast(u8) 112 else 101;
-
-    if cursor < text.count && to_lower(text[cursor]) == marker {
-        end := cursor + 1;
-        minus := false;
-
-        if end < text.count && (text[end] == #char "+" || text[end] == #char "-") {
-            minus = text[end] == #char "-";
-            end += 1;
-        }
-
-        start := end;
-
-        while end < text.count && is_digit(text[end]) {
-            digit := cast(s64) (text[end] - #char "0");
-            if exponent <= (0x7fffffffffffffff - digit) / 10 exponent = exponent * 10 + digit;
-            else exponent = 0x7fffffffffffffff;
-            end += 1;
-        }
-
-        if end > start {
-            cursor = end;
-            if minus exponent = -exponent;
-        } else exponent = 0;
-    }
+    exponent := parse_exponent(text, *cursor, ifx base == 16 then cast(u8) 112 else 101);
 
     rest := advance(text, cursor);
-    if first_nonzero < 0 return float_bits(sign, T), true, rest;
+
+    if significant == 0 return float_bits(sign, T), true, rest;
 
     denominator := nat_from(1);
 
@@ -197,21 +231,21 @@ parse_float_number :: (text: string, $T := float64) -> (result: T, success: bool
 
     if base == 10 {
         // Compare decimal order before constructing a potentially enormous power.
-        order := digits - first_nonzero - fractional - 1;
+        order := significant - 1 + scale;
         if exponent > layout.decimal_high - order return float_bits(sign | infinity, T), true, rest;
         if exponent < layout.decimal_low - order return float_bits(sign, T), true, rest;
 
-        scale := exponent - fractional;
-        if scale >= 0 for i: 0..scale - 1 nat_multiply(*number, 10);
-        else for i: 0..(-scale) - 1 nat_multiply(*denominator, 10);
+        power := exponent + scale;
+        if power >= 0 for i: 0..power - 1 nat_multiply(*number, 10);
+        else for i: 0..(-power) - 1 nat_multiply(*denominator, 10);
     } else {
         order := nat_bit_count(number) - 1;
-        if exponent > layout.bias + 1 - order + fractional * 4 return float_bits(sign | infinity, T), true, rest;
-        if exponent < -layout.bias - layout.mantissa_bits - 1 - order + fractional * 4 return float_bits(sign, T), true, rest;
+        if exponent > layout.bias + 1 - order - scale * 4 return float_bits(sign | infinity, T), true, rest;
+        if exponent < -layout.bias - layout.mantissa_bits - 1 - order - scale * 4 return float_bits(sign, T), true, rest;
 
-        scale := exponent - fractional * 4;
-        if scale >= 0 nat_shift(*number, scale);
-        else nat_shift(*denominator, -scale);
+        power := exponent + scale * 4;
+        if power >= 0 nat_shift(*number, power);
+        else nat_shift(*denominator, -power);
     }
 
     return float_bits(sign | rational_bits(*number, *denominator, T), T), true, rest;
