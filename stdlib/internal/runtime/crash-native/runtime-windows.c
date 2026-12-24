@@ -16,6 +16,7 @@
 #include <string.h>
 #include "stack-iteration.h"
 #include "crash-windows.h"
+#include "windows-symbol-folders.h"
 
 #if defined(_M_ARM64) || defined(__aarch64__)
 _Static_assert(sizeof(CONTEXT) == 912, "public ARM64 context ABI");
@@ -241,6 +242,8 @@ static void walk_stack(const void *source, int skips, HANDLE process) {
     // a thread that loads a library, which makes `SymInitialize` fail, and a library loaded after
     // start-up would otherwise be missing from the report.
     SymRefreshModuleList(process);
+    if (!add_module_folders_to_symbol_path(process))
+        WRITE_TEXT("symbol search path not set; frames may be unnamed\n");
     native_walk walk = {0};
     // Public byte-shaped contexts need not have the SDK's alignment. Copy into
     // aligned native storage; never modify or reinterpret a foreign record.

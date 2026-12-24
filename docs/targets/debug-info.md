@@ -2,6 +2,8 @@
 
 The programs jacket builds carry DWARF, or CodeView in a PDB for `-windows-msvc` targets, so lldb, gdb and the Visual Studio debuggers work on them. You can set breakpoints by `file.jai:line` or by procedure name, step, read a backtrace in Jai names, and print locals, parameters and globals with their Jai types. It is written at every optimization level.
 
+A Windows program names its PDB without a folder. Debuggers, the crash report and `Debug` look for it beside the `.exe` or `.dll` it belongs to, so move the two together.
+
 ```sh
 jaic main.jai -exe prog
 lldb --batch -o 'b main.jai:19' -o run -o bt -o 'frame variable' ./prog
