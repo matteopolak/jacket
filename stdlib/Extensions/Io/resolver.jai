@@ -104,8 +104,8 @@ resolve_with_helper :: (host: string, port: u16, found: *Resolved) -> Io_Error {
     if fiber.canceled return .CANCELED;
     if fiber.deadline != 0 && now_nanoseconds() >= fiber.deadline return .TIMED_OUT;
 
-    state := wake_ensure(scheduler);
-    if !state return .UNSUPPORTED;
+    state, made := wake_ensure(scheduler);
+    if !state return error_from_result(made);
 
     job := find_job(state, host);
 
@@ -217,8 +217,9 @@ abandon_job :: (fiber: *Fiber) {
 
 // The scheduler's side
 
-wake_ensure :: (scheduler: *Scheduler) -> *Wake_State {
-    if scheduler.waker return scheduler.waker;
+// Without a state, the second result is the failure as a system call gives it (negative: -errno).
+wake_ensure :: (scheduler: *Scheduler) -> *Wake_State, s64 {
+    if scheduler.waker return scheduler.waker, 0;
 
     state := New(Wake_State);
     state.allocator = context.allocator;
@@ -228,10 +229,12 @@ wake_ensure :: (scheduler: *Scheduler) -> *Wake_State {
     } else {
         pipe: [2] s32;
 
-        if sys_pipe(*pipe, scheduler.engine.backend != .IO_URING) < 0 {
+        made := sys_pipe(*pipe, scheduler.engine.backend != .IO_URING);
+
+        if made < 0 {
             release_owned(state, state.allocator);
 
-            return null;
+            return null, made;
         }
 
         state.read_handle = .{ pipe[0], .STREAM };
@@ -246,7 +249,7 @@ wake_ensure :: (scheduler: *Scheduler) -> *Wake_State {
 
     wake_grow(state, RESOLVER_MIN_THREADS);
 
-    return state;
+    return state, 0;
 }
 
 // Starts helpers until there are `wanted` (at most `RESOLVER_MAX_THREADS`). A helper that cannot be
