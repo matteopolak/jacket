@@ -8,6 +8,14 @@
 SPARSE :: "{\"asset\":{\"version\":\"2.0\"},\"buffers\":[{\"byteLength\":8,\"uri\":\"data:application/octet-stream;base64,AQAAAACAAEA=\"}],\"bufferViews\":[{\"buffer\":0,\"byteLength\":1},{\"buffer\":0,\"byteOffset\":4,\"byteLength\":4}],\"accessors\":[{\"componentType\":5126,\"count\":3,\"type\":\"SCALAR\",\"sparse\":{\"count\":1,\"indices\":{\"bufferView\":0,\"componentType\":5121},\"values\":{\"bufferView\":1}}}]}";
 
 #scope_export
+error_text_names_the_place :: () {
+    _, error := gltf_load("{\"asset\":{\"version\":\"1.0\"}}");
+    defer gltf_error_free(*error);
+
+    expect_equal(error_text(error), tprint("% (/asset/version)", error.message));
+    expect_equal(error_text(Gltf_Error.{}), "no error");
+} @test
+
 roundtrip_and_sparse :: () {
     asset, error := gltf_load(SPARSE);
 
