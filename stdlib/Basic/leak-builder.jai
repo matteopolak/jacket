@@ -215,19 +215,12 @@ mark_debug_allocation :: (memory: *void, stop_ownership: bool) {
     }
 
     debug_unlock();
-
-    if !record && !stop_ownership {
-        log_error("memory debugger: unknown allocation marked as non-leak");
-        c_exit(1);
-    }
 }
 
 #scope_file
 RP :: #import "Pool";
 RT :: #import "Hash_Table";
 LC :: #import "Compiler";
-
-#import "internal/libc";
 
 Report_Allocation :: struct {
     allocation: *Allocation;
