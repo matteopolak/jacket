@@ -32,6 +32,8 @@ struct State {
     answers: HashMap<(PathBuf, Vec<u8>), Answer>,
     /// The sources fingerprint of each service and when it was last taken.
     sources: HashMap<PathBuf, (u64, Instant)>,
+    /// A compile collected a pending answer that `take_arrivals` has not reported.
+    collected: bool,
 }
 
 enum Answer {
@@ -93,6 +95,8 @@ impl ServiceProvider for EditorServices {
                         state
                             .answers
                             .insert(key, Answer::Done(reply.clone(), Instant::now()));
+                        // What was compiled while it was pending is still out of date.
+                        state.collected = true;
                         reply
                     }
                     None => ServiceReply::pending(),
@@ -119,17 +123,20 @@ impl ServiceProvider for EditorServices {
     }
 
     fn waiting(&self) -> bool {
-        self.state
-            .borrow()
-            .answers
-            .values()
-            .any(|answer| matches!(answer, Answer::Waiting(_)))
+        let state = self.state.borrow();
+
+        state.collected
+            || state
+                .answers
+                .values()
+                .any(|answer| matches!(answer, Answer::Waiting(_)))
     }
 
     fn take_arrivals(&self) -> bool {
-        let mut arrived = false;
+        let mut state = self.state.borrow_mut();
+        let mut arrived = std::mem::take(&mut state.collected);
 
-        for answer in self.state.borrow_mut().answers.values_mut() {
+        for answer in state.answers.values_mut() {
             if let Answer::Waiting(ticket) = answer
                 && let Some(reply) = ticket.poll()
             {
