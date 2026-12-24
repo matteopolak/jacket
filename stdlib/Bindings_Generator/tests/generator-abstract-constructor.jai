@@ -1,3 +1,4 @@
+// test: only(.LINUX,.MACOS)
 // Compilers write only the base-object constructor (`C2`) of an abstract class, which no program makes by itself.
 #import "Basic";
 #import "String";

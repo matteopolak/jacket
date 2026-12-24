@@ -1,3 +1,4 @@
+// test: skip_on(.WASM, reason = "Iprof has no clock for it")
 // Ours: zones nested deeper than the profiler tracks are ignored, and the tracked ones still close in order.
 #import "Basic";
 I :: #import "Iprof"(IMPORT_MODE = .CLIENT, MANUAL_MODE = true, USE_GRAPHICS = false);
