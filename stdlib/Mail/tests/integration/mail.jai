@@ -34,7 +34,7 @@ main :: () {
     message.to = .["<to@example.invalid>", "<second@example.invalid>"];
     message.cc = .["<cc@example.invalid>"];
     message.bcc = .["<bcc@example.invalid>"];
-    message.subject = "Portable stdlib";
+    message.subject = "Portable stdlib: π ≈ 3.14159, and a subject long enough to need more than one encoded word";
     message.body = "portable π body\r\n";
     message.html = args[3] != "plain";
     message.attachments = .[args[2]];

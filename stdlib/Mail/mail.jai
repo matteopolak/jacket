@@ -28,7 +28,8 @@ Mail_Server :: struct {
 // `<me@example.com>`. At least one recipient across the three lists is needed, and `bcc` recipients get the message without
 // being named in its headers. `body` is sent as UTF-8 text, or as HTML when `html` is set. Each entry of `attachments`
 // is the path of a file that is read when the message is sent and added as a base64 attachment. Headers (`from`,
-// `reply_to`, `subject`, the recipients) may not contain NUL, CR or LF. The strings are borrowed and never freed.
+// `reply_to`, `subject`, the recipients) and attachment paths may not contain NUL, CR or LF. A `subject` outside ASCII is
+// sent as RFC 2047 encoded words. The strings are borrowed and never freed.
 // Sources: [@kolin63/the_way_to_jai, examples/34/34.7_mailing.jai:35], [@ivo-balbaert/the_way_to_jai, examples/34/34.7_mailing.jai:35]
 Mail_Message :: struct {
     from: string;
@@ -126,7 +127,7 @@ mail_send :: (smtp: Mail_Server, msg: Mail_Message) -> bool {
     if !check(Curl_Api.curl_easy_setopt(easy, .MAIL_FROM, temp_c_string(msg.from))) return false;
     if !add_recipients(*recipients, msg.to) || !add_recipients(*recipients, msg.cc) || !add_recipients(*recipients, msg.bcc) return false;
     if !check(Curl_Api.curl_easy_setopt(easy, .MAIL_RCPT, recipients)) return false;
-    if !add_header(*headers, "From", .[msg.from]) || !add_header(*headers, "Subject", .[msg.subject]) return false;
+    if !add_header(*headers, "From", .[msg.from]) || !add_header(*headers, "Subject", .[encoded_words(msg.subject)]) return false;
     if msg.reply_to.count > 0 && !add_header(*headers, "Reply-To", .[msg.reply_to]) return false;
     if msg.to.count > 0 && !add_header(*headers, "To", msg.to) return false;
     if msg.cc.count > 0 && !add_header(*headers, "Cc", msg.cc) return false;
@@ -163,6 +164,7 @@ mail_send :: (smtp: Mail_Server, msg: Mail_Message) -> bool {
 #scope_file
 Curl_Api :: #import "internal/bindings/curl-api";
 R :: #import "Runtime_Support";
+#import "Base64";
 
 #if OS == .WINDOWS Native_Long :: s32;
 else Native_Long :: s64;
@@ -207,6 +209,39 @@ add_recipients :: (list: **Curl_Api.curl_slist, values: [] string) -> bool {
     return true;
 }
 
+// `value` as it may stand in a header: itself when it is ASCII, else RFC 2047 encoded words on folded lines.
+// The result is in temporary storage.
+encoded_words :: (value: string) -> string {
+    ascii := true;
+
+    for byte: value if byte >= 0x80 ascii = false;
+
+    if ascii return value;
+
+    // 39 bytes make 52 of base64 and a word of 64, which fits a 78 column line after "Subject: ".
+    WORD_BYTES :: 39;
+
+    builder: String_Builder;
+    builder.allocator = temp;
+    start := 0;
+
+    while start < value.count {
+        end := min(start + WORD_BYTES, value.count);
+
+        // A word holds whole characters: step back off a UTF-8 continuation byte.
+        while end < value.count && end > start + 1 && (value[end] & 0xc0) == 0x80 end -= 1;
+
+        if start > 0 append(*builder, "\r\n ");
+
+        chunk := base64_encode(.{ end - start, value.data + start },, temp);
+
+        print_to_builder(*builder, "=?UTF-8?B?%?=", chunk);
+        start = end;
+    }
+
+    return builder_to_string(*builder,, temp);
+}
+
 add_header :: (list: **Curl_Api.curl_slist, name: string, values: [] string) -> bool {
     builder: String_Builder;
 
@@ -214,8 +249,9 @@ add_header :: (list: **Curl_Api.curl_slist, name: string, values: [] string) -> 
     append(*builder, name);
     append(*builder, ": ");
 
+    // The values were checked by `mail_send`; an encoded subject has folds of its own.
     for value, index: values {
-        if !header_value(value) return failure("Mail header contains an unsupported byte\n");
+        if name != "Subject" && !header_value(value) return failure("Mail header contains an unsupported byte\n");
         if index > 0 append(*builder, ", ");
         append(*builder, value);
     }

@@ -135,7 +135,10 @@ def main():
                     assert set(recipients) == {b"<to@example.invalid>", b"<second@example.invalid>", b"<cc@example.invalid>", b"<bcc@example.invalid>"}
                     assert payload is not None
                     message = email.parser.BytesParser(policy=email.policy.default).parsebytes(payload)
-                    assert str(message["Subject"]) == "Portable stdlib"
+                    assert str(message["Subject"]) == "Portable stdlib: π ≈ 3.14159, and a subject long enough to need more than one encoded word"
+                    headers = payload.split(b"\r\n\r\n", 1)[0]
+                    assert headers.isascii(), "a header carries bytes outside ASCII"
+                    assert all(len(line) <= 78 for line in headers.split(b"\r\n") if b"=?" in line)
                     assert message["Bcc"] is None and message["Cc"] is not None and message["Reply-To"] is not None
                     assert email.utils.parseaddr(str(message["From"]))[1] == "sender@example.invalid"
                     assert email.utils.parseaddr(str(message["Reply-To"]))[1] == "reply@example.invalid"
