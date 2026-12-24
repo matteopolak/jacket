@@ -29,7 +29,7 @@ Mail_Server :: struct {
 // being named in its headers. `body` is sent as UTF-8 text, or as HTML when `html` is set. Each entry of `attachments`
 // is the path of a file that is read when the message is sent and added as a base64 attachment. Headers (`from`,
 // `reply_to`, `subject`, the recipients) and attachment paths may not contain NUL, CR or LF. A `subject` outside ASCII is
-// sent as RFC 2047 encoded words. The strings are borrowed and never freed.
+// sent as RFC 2047 encoded words, and the message is dated when it is sent. The strings are borrowed and never freed.
 // Sources: [@kolin63/the_way_to_jai, examples/34/34.7_mailing.jai:35], [@ivo-balbaert/the_way_to_jai, examples/34/34.7_mailing.jai:35]
 Mail_Message :: struct {
     from: string;
@@ -127,6 +127,7 @@ mail_send :: (smtp: Mail_Server, msg: Mail_Message) -> bool {
     if !check(Curl_Api.curl_easy_setopt(easy, .MAIL_FROM, temp_c_string(msg.from))) return false;
     if !add_recipients(*recipients, msg.to) || !add_recipients(*recipients, msg.cc) || !add_recipients(*recipients, msg.bcc) return false;
     if !check(Curl_Api.curl_easy_setopt(easy, .MAIL_RCPT, recipients)) return false;
+    if !add_date(*headers) return false;
     if !add_header(*headers, "From", .[msg.from]) || !add_header(*headers, "Subject", .[encoded_words(msg.subject)]) return false;
     if msg.reply_to.count > 0 && !add_header(*headers, "Reply-To", .[msg.reply_to]) return false;
     if msg.to.count > 0 && !add_header(*headers, "To", msg.to) return false;
@@ -207,6 +208,17 @@ add_recipients :: (list: **Curl_Api.curl_slist, values: [] string) -> bool {
     }
 
     return true;
+}
+
+// RFC 5322 3.6 requires the time the message was written.
+add_date :: (list: **Curl_Api.curl_slist) -> bool {
+    DAYS :: string.["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+    MONTHS :: string.["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+    now := to_calendar(current_time_consensus(), .UTC);
+    day := now.day_of_month_starting_at_0 + 1;
+
+    return append_list(list, tprint("Date: %, % % % %:%:% +0000", DAYS[now.day_of_week_starting_at_0], formatInt(day, minimum_digits = 2), MONTHS[now.month_starting_at_0], now.year, formatInt(now.hour, minimum_digits = 2), formatInt(now.minute, minimum_digits = 2), formatInt(now.second, minimum_digits = 2)));
 }
 
 // `value` as it may stand in a header: itself when it is ASCII, else RFC 2047 encoded words on folded lines.

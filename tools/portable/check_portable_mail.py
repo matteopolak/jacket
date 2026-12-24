@@ -139,6 +139,8 @@ def main():
                     headers = payload.split(b"\r\n\r\n", 1)[0]
                     assert headers.isascii(), "a header carries bytes outside ASCII"
                     assert all(len(line) <= 78 for line in headers.split(b"\r\n") if b"=?" in line)
+                    sent_at = email.utils.parsedate_to_datetime(str(message["Date"]))
+                    assert abs(sent_at.timestamp() - time.time()) < 120, f"Date: {message['Date']}"
                     assert message["Bcc"] is None and message["Cc"] is not None and message["Reply-To"] is not None
                     assert email.utils.parseaddr(str(message["From"]))[1] == "sender@example.invalid"
                     assert email.utils.parseaddr(str(message["Reply-To"]))[1] == "reply@example.invalid"
