@@ -80,6 +80,8 @@ Io_File :: struct {
 open_file :: (path: string, mode := File_Mode.READ) -> Io_File, Io_Error {
     current_fiber();
 
+    if has_zero_byte(path) return .{}, .INVALID;
+
     flags: s32;
 
     if mode == {
@@ -120,6 +122,8 @@ open_stream_file :: (path: string) -> Io_File, Io_Error {
     #if OS == .WINDOWS {
         return .{}, .UNSUPPORTED;
     } else {
+        if has_zero_byte(path) return .{}, .INVALID;
+
         fd := sys_open(temp_c_string(path), O_RDONLY | O_NONBLOCK, 0);
         if fd < 0 return .{}, error_from_result(fd);
 
@@ -435,4 +439,13 @@ write_file :: (path: string, data: [] u8) -> Io_Error {
 // [write_file] for a `string`.
 write_file :: (path: string, text: string) -> Io_Error {
     return write_file(path, ([] u8).{ text.count, text.data });
+}
+
+#scope_module
+
+// Whether `text` holds a zero byte, where the C string the system gets would end.
+has_zero_byte :: (text: string) -> bool {
+    for text if it == 0 return true;
+
+    return false;
 }

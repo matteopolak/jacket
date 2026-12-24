@@ -955,7 +955,7 @@ resolve_all :: (host: string, port: u16) -> [] Address, Io_Error {
         return list, .NONE;
     }
 
-    if host.count == 0 || host.count > MAX_HOST_NAME_LENGTH return .[], .INVALID;
+    if host.count == 0 || host.count > MAX_HOST_NAME_LENGTH || has_zero_byte(host) return .[], .INVALID;
 
     found: Resolved;
     error := resolve_with_helper(host, port, *found);
