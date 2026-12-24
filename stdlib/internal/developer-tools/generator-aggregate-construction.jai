@@ -54,41 +54,106 @@ gm_aggregate_expression :: (cur: CXCursor, children: [] CXCursor) -> *Expression
     return cast(*Expression) result;
 }
 
-// The values of the array `cur`, of the type `native`. C leaves out the last ones when they are zero.
+// The values of the array `cur`, of the type `native`. One that the header does not give is zero.
 gm_array_expression :: (cur: CXCursor, native: CXType, children: [] CXCursor) -> *Expression {
     session := gm_current_session();
+    element := clang_getCanonicalType(clang_getArrayElementType(native));
     values: [..] *Expression;
 
     defer array_free(values);
+    array_resize(*values, clang_getArraySize(native));
+
+    position := 0;
 
     for child: children {
-        value := gm_build_element(child, cur);
+        ok, place, written := gm_element_place(child, position);
+        if !ok return null;
+
+        value := gm_build_element(written, cur);
         if !value return null;
-        array_add(*values, value);
+
+        // `0` and `NULL` are the null pointer in C.
+        if element.kind == .Pointer && gm_zero_expression(value) value = gm_zero_element(session, element, cur);
+
+        if place < 0 || place >= values.count {
+            gm_construction_error("an array initializer has more values than the array");
+            return null;
+        }
+
+        values[place] = value;
+        position = place + 1;
     }
 
-    count := clang_getArraySize(native);
-
-    if values.count < count {
-        element := clang_getCanonicalType(clang_getArrayElementType(native));
-
+    for *values if !it.* {
         if element.kind == .Record || element.kind == .ConstantArray {
             gm_construction_error("an array of records or arrays needs all its values in the initializer");
             return null;
         }
 
-        zero := Generator_Session.new_owned(session, Literal);
-        zero.literal_kind = ifx element.kind == .Pointer then .NULL else .INTEGER;
-        fill_location(*zero.location, cur);
-
-        while values.count < count array_add(*values, cast(*Expression) zero);
+        it.* = gm_zero_element(session, element, cur);
     }
 
+    return gm_array_literal(session, values);
+}
+
+// The bytes and the zeros after them of an array of characters that a string initializes.
+gm_string_array_expression :: (cur: CXCursor, variable: CXCursor) -> *Expression {
+    session := gm_current_session();
+    text := gm_native_literal(cur, variable);
+
+    if !text || text.literal_kind != .STRING return null;
+
+    values: [..] *Expression;
+
+    defer array_free(values);
+
+    for 0..clang_getArraySize(clang_getCanonicalType(clang_getCursorType(variable))) - 1 {
+        byte := Generator_Session.new_owned(session, Literal);
+        byte.literal_kind = .INTEGER;
+        byte.int_value = ifx it < text.string_value.count then text.string_value[it] else 0;
+        fill_location(*byte.location, cur);
+        array_add(*values, cast(*Expression) byte);
+    }
+
+    return gm_array_literal(session, values);
+}
+
+gm_array_literal :: (session: *Generator_Session.Session, values: [] *Expression) -> *Expression {
     result := Generator_Session.new_owned(session, Struct_Literal);
     result.is_array = true;
     result.values = Generator_Session.copy_array(session, values);
 
     return cast(*Expression) result;
+}
+
+gm_zero_element :: (session: *Generator_Session.Session, element: CXType, cur: CXCursor) -> *Expression {
+    zero := Generator_Session.new_owned(session, Literal);
+    zero.literal_kind = ifx element.kind == .Pointer then .NULL else .INTEGER;
+    fill_location(*zero.location, cur);
+
+    return cast(*Expression) zero;
+}
+
+// Where in its array the value `cur` goes, and the value: `[2] = value` names the place, and any other is the `next` one.
+gm_element_place :: (cur: CXCursor, next: s64) -> ok: bool, place: s64, value: CXCursor {
+    if cur.kind != .UnexposedExpr return true, next, cur;
+
+    children := native_children(cur);
+
+    defer array_free(children);
+    // Only a designated value has more than the one expression that a conversion has.
+    if children.count < 2 return true, next, cur;
+
+    evaluated := clang_Cursor_Evaluate(children[0]);
+
+    defer if evaluated clang_EvalResult_dispose(evaluated);
+
+    if children.count != 2 || !evaluated || clang_EvalResult_getKind(evaluated) != .Int {
+        gm_construction_error("a designator of a range or of more than one place is not supported");
+        return false, 0, cur;
+    }
+
+    return true, clang_EvalResult_getAsLongLong(evaluated), children[1];
 }
 
 // One value of the initializer list `list`.

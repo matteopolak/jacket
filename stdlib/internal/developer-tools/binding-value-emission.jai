@@ -27,7 +27,10 @@ jai_target_expression_fragment :: (builder: *String_Builder, expression: *Expres
             values_of = record;
         }
 
-        return valid && jai_struct_literal_fragment(builder, node, scope, hexadecimal, enum_printed, depth, omit_name, values_of);
+        element := ifx target && node.is_array then target.array_element_type else null;
+        if element valid = true;
+
+        return valid && jai_struct_literal_fragment(builder, node, scope, hexadecimal, enum_printed, depth, omit_name, values_of, element);
     }
 
     if target_type {
@@ -469,8 +472,9 @@ jai_expression_fragment :: (builder: *String_Builder, expression: *Expression, s
     return false;
 }
 
-// With the `record` the values initialize, an unsigned value is written as its member's type.
-jai_struct_literal_fragment :: (builder: *String_Builder, node: *Struct_Literal, scope: *Declaration, hexadecimal: bool, enum_printed: *bool, depth: int, omit_name: bool, record: *Struct = null) -> bool {
+// With the `record` the values initialize, or the type of the array's elements, an unsigned value is written as the type of
+// its member or `element`.
+jai_struct_literal_fragment :: (builder: *String_Builder, node: *Struct_Literal, scope: *Declaration, hexadecimal: bool, enum_printed: *bool, depth: int, omit_name: bool, record: *Struct = null, element: *CType = null) -> bool {
     if !node || node.values.count < 0 || (node.values.count > 0 && !node.values.data) return false;
     if !BE_Traversal.enter(.STRUCT_LITERAL, node) return false;
 
@@ -502,8 +506,15 @@ jai_struct_literal_fragment :: (builder: *String_Builder, node: *Struct_Literal,
             print_to_builder(builder, "% = ", ifx member then member.output_name else node.member_names[index]);
         }
 
+        unsigned := value.kind == .LITERAL && (cast(*Literal) value).literal_kind == .UNSIGNED_INTEGER;
+
+        if element && (unsigned || value.kind == .STRUCT_LITERAL) {
+            if !jai_target_expression_fragment(builder, value, element, scope, hexadecimal, enum_printed, depth + 1) return false;
+            continue;
+        }
+
         // An unsigned value is written with the C type it had, which is not the member's: write it as the member's.
-        if member && value.kind == .LITERAL && (cast(*Literal) value).literal_kind == .UNSIGNED_INTEGER {
+        if member && unsigned {
             if !jai_target_expression_fragment(builder, value, member.type, scope, hexadecimal, enum_printed, depth + 1) return false;
         } else if member && value.kind == .STRUCT_LITERAL {
             // A record inside the record writes its own unsigned values as its members' types too.

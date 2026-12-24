@@ -190,8 +190,8 @@ if_nameindex_ :: Netdb_Api.if_nameindex_;
 
 if_nametoindex :: Posix_Api_Sockets.if_nametoindex;
 
-// The C library's own address variables, as the generated declarations name them.
-using,only(in6addr_any, in6addr_loopback) Netdb_Api;
+// Constants: Bionic has no variables for them before API level 24.
+using,only(in6addr_any, in6addr_loopback) Posix_Api_Sockets;
 
 inet_addr :: Posix_Api_Sockets.inet_addr;
 

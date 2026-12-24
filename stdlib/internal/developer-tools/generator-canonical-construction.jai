@@ -1236,7 +1236,7 @@ gm_build_declaration :: (cur: CXCursor, parent: CXCursor, only_structs: bool, ty
         gm_fill_native_comment(*declaration.comment, cur, declaration.location);
         declaration.storage_class = clang_Cursor_getStorageClass(cur);
         if cur.kind == .ClassTemplate declaration.decl_flags |= .TEMPLATE;
-        if clang_isConstQualifiedType(clang_getCursorType(cur)) != 0 || cur.kind == .EnumConstantDecl declaration.decl_flags |= .IS_CONST;
+        if clang_isConstQualifiedType(clang_getCursorType(cur)) != 0 || cur.kind == .EnumConstantDecl || gm_is_constant_array(cur) declaration.decl_flags |= .IS_CONST;
     }
 
     if !found GM_Table.table_add(*generator.declarations_by_cursor, canonical, declaration);
@@ -1402,7 +1402,7 @@ gm_build_declaration :: (cur: CXCursor, parent: CXCursor, only_structs: bool, ty
 
             literal.location = declaration.location;
             declaration.expression = cast(*Expression) literal;
-        } else if declaration.bitfield_width < 0 && !(declaration.type.array_element_type && declaration.type.array_element_count >= 0) {
+        } else if declaration.bitfield_width < 0 && (gm_is_constant_array(cur) || !(declaration.type.array_element_type && declaration.type.array_element_count >= 0)) {
             children := native_children(cur);
 
             defer array_free(children);
@@ -1415,7 +1415,9 @@ gm_build_declaration :: (cur: CXCursor, parent: CXCursor, only_structs: bool, ty
 
                 errors_before := session.model_errors;
 
-                declaration.expression = gm_build_expression(child, cur);
+                if declaration.type.array_element_type && child.kind == .StringLiteral declaration.expression = gm_string_array_expression(child, cur);
+                else declaration.expression = gm_build_expression(child, cur);
+
                 if !declaration.expression {
                     if !session.failed && session.model_errors == errors_before gm_construction_error("unrepresentable native initializer expression");
                     return null;

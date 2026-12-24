@@ -912,7 +912,7 @@ MODULES :: Module.[
         host_sdk = true,
         defines = .["_GNU_SOURCE"],
         headers = .["@sdk/usr/include/netdb.h", "@sdk/usr/include/ifaddrs.h", "@sdk/usr/include/net/if.h", "@sdk/usr/include/sys/select.h", "@sdk/usr/include/netinet/in.h"],
-        only = .["endhostent", "endnetent", "endprotoent", "freeifaddrs", "gethostbyaddr_r", "gethostbyname2_r", "getifaddrs", "getnetent", "getprotoent", "if_freenameindex", "if_nameindex", "pselect64", "sethostent", "setnetent", "setprotoent", "in6addr_any", "in6addr_loopback"],
+        only = .["endhostent", "endnetent", "endprotoent", "freeifaddrs", "gethostbyaddr_r", "gethostbyname2_r", "getifaddrs", "getnetent", "getprotoent", "if_freenameindex", "if_nameindex", "pselect64", "sethostent", "setnetent", "setprotoent"],
         // The record of `if_nameindex` is POSIX's; only the function of that name is written.
         record_aliases = .[.["if_nameindex", "if_nameindex"]],
         rename_functions = .[.["if_nameindex", "if_nameindex_"]],

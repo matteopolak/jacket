@@ -2249,6 +2249,8 @@ DEVCONF :: enum u32 {
 
 in_port_t :: u16;
 bindresvport :: (__fd: s32, __sin: *sockaddr_in) -> s32 #c_call #foreign libc;
+in6addr_any: in6_addr : .{ .{ .[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] } };
+in6addr_loopback: in6_addr : .{ .{ .[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1] } };
 
 tcphdr :: struct {
     using anonymous_0: union {

@@ -309,6 +309,7 @@ getpwent :: () -> *passwd #c_call #foreign libc;
 setpwent :: () -> void #c_call #foreign libc;
 endpwent :: () -> void #c_call #foreign libc;
 uuid_string_t :: __darwin_uuid_string_t;
+UUID_NULL: uuid_t : .[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
 uuid_clear :: (uu: uuid_t) -> void #c_call #foreign libc;
 uuid_compare :: (uu1: uuid_t, uu2: uuid_t) -> s32 #c_call #foreign libc;
 uuid_copy :: (dst: uuid_t, src: uuid_t) -> void #c_call #foreign libc;
