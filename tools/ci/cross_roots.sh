@@ -8,6 +8,9 @@ set -euo pipefail
 roots="$1" runner="$2" triple="$3"
 jacket="${JACKET:-$GITHUB_WORKSPACE/target/debug/jacket}"
 
+# Read first: in a process substitution a roots file that cannot be read would run no test and pass.
+roots_list=$(grep -v '^#' "$roots")
+
 while read -r root; do
   (cd "$root" && "$jacket" test --runner "$runner" -- -target "$triple") || exit 1
-done < <(grep -v '^#' "$roots")
+done <<< "$roots_list"
