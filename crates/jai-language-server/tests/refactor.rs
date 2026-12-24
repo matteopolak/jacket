@@ -361,7 +361,9 @@ f :: (k: Kind) -> int {
     let out = run(text, cursor(text, "if k", 0), "Add missing cases (2)");
 
     assert!(
-        out.contains("        case .TWO; return 2;\n        case .ONE;\n        case .THREE;\n        case; return 0;\n"),
+        out.contains(
+            "        case .TWO; return 2;\n        case .ONE; #through;\n        case .THREE; #through;\n        case; return 0;\n"
+        ),
         "{out}"
     );
 }
@@ -823,12 +825,13 @@ fn missing_cases_fill_every_switch_shape() {
         (
             "if k == ",
             "{ case .TWO; case; }",
-            "{ case .TWO;\n        case .ONE;\n        case .THREE;\n        case; }".to_string(),
+            "{ case .TWO;\n        case .ONE; #through;\n        case .THREE; #through;\n        case; }"
+                .to_string(),
         ),
         (
             "if k == ",
             "{\n        case .TWO; case; }",
-            "{\n        case .TWO;\n        case .ONE;\n        case .THREE;\n        case; }"
+            "{\n        case .TWO;\n        case .ONE; #through;\n        case .THREE; #through;\n        case; }"
                 .to_string(),
         ),
     ];
