@@ -71,16 +71,17 @@ fn a_cross_build_makes_one_host_twin() {
 fn each_instance_of_a_generated_module_costs_the_same_in_a_cross_build() {
     let dir = std::env::temp_dir().join(format!("cross-run-scaling-{}", std::process::id()));
 
-    let [one, two, four] = [1, 2, 4].map(|copies| stats(&dir, copies));
+    // From two on: the first instance also pays for what the instances share.
+    let [two, four, eight] = [2, 4, 8].map(|copies| stats(&dir, copies));
 
     for name in ["file-path-copies", "pending-expansions"] {
-        let [one, two, four] = [&one, &two, &four].map(|text| stat(text, name));
+        let [two, four, eight] = [&two, &four, &eight].map(|text| stat(text, name));
         // Per instance, the second step must not cost more than a little over the first.
-        let (first, second) = (two - one, (four - two) / 2);
+        let (first, second) = ((four - two) / 2, (eight - four) / 4);
 
         assert!(
             second <= first + first / 4 + 8,
-            "{name}: {one}, {two}, {four} for 1, 2 and 4 instances"
+            "{name}: {two}, {four}, {eight} for 2, 4 and 8 instances"
         );
     }
 
