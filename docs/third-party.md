@@ -43,6 +43,7 @@ Each recipe in `tools/bindings/recipes/` builds a library from its upstream sour
 | `lz4` | lz4/lz4 | BSD 2-Clause |
 | `mimalloc` | microsoft/mimalloc | MIT |
 | `miniaudio` | mackron/miniaudio | public domain or MIT-0 |
+| `ogg` | xiph/ogg | BSD 3-Clause |
 | `openxr` | KhronosGroup/OpenXR-SDK, with jsoncpp | Apache-2.0 or MIT, with jsoncpp (MIT or public domain) |
 | `opus` | xiph/opus | BSD 3-Clause |
 | `raylib` | raysan5/raylib, with the code of its `src/external`, GLFW among it | zlib, with MIT and public-domain parts |

@@ -144,6 +144,14 @@ const SHIPPED: &[Shipped] = &[
         &[],
     ),
     (
+        "ogg",
+        include_str!("../../../../tools/bindings/recipes/ogg.toml"),
+        &[(
+            "ogg.types.patch",
+            include_str!("../../../../tools/bindings/recipes/ogg.types.patch"),
+        )],
+    ),
+    (
         "openxr",
         include_str!("../../../../tools/bindings/recipes/openxr.toml"),
         &[],
