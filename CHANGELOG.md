@@ -148,6 +148,10 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - An invalid memory access in compile-time code is reported at its own line, not at the last call's.
 - A build program run with `-cache` uses an edited standard library file, not the version it kept.
 - The report of an invalid memory access in compile-time code always lists the calls around it.
+- Arguments after the first of a `..Code` parameter are no longer run.
+- Debuggers show the members of anonymous structs and unions, and of `using Type;`.
+- The language server no longer stops answering after an edit that leaves a file's text unchanged.
+- The editor's inline, extract, rename and `#run` replacement actions no longer change what the code does.
 - `return 1, b = 2;` works when the first result has no name.
 - A `return` that writes one result twice is an error.
 - A named `return` that leaves out an unnamed result is a compile error, not a run-time trap.
@@ -227,6 +231,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 
 #### Standard library
 
+- Reading an `Http` response into temporary storage no longer crashes the next request, and small bodies don't leak.
 - `Jai_Lexer` reads escapes, notes, numbers, here-strings and non-ASCII names as the compiler does.
 - `Program_Print` keeps the result names of `return name = value`, cast modifiers, quoted notes and `#as`.
 - `Extensions/File`, `File`, `File_Utilities`, `Io.open_file` and `Simp` images work with long Windows paths.
@@ -276,6 +281,10 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - `jacket watch` builds again after edits in import folders outside the project.
 - `jacket test`, `bench` and `doc` refuse a project whose `[toolchain] version` is another release.
 - An output folder that holds the project is refused; `jacket clean` removed your `out/`, `cache/` and `run/`.
+- `jacket test` and `jacket bench` find modules in the project's `modules` folder.
+- `jacket test --interp` reports a file that does not compile once, not as every test failing.
+- `jailint --fix` no longer adds `#load` lines to a test file it fixes.
+- `jacket migrate --apply` handles files loaded from another repository or a submodule.
 - A playground program that waits for the page, such as with `load_asset`, no longer fails.
 - `jacket doc --check` runs the editor blocks, so one that no longer compiles fails it.
 - `jacket doc` sites fit 320 pixel screens, and short examples keep line numbers beside their lines.
