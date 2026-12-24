@@ -198,11 +198,12 @@ check_refusals :: () {
         "/* unterminated comment\n",
         "f :: () {} @Note(open\n\n", // a note's open `(` runs to the end of the file
         "x := 1 \x01 2;\n", // a byte the lexer does not know
+        "t := #string END /* c\nbody\nEND;\n", // text after a here-string's terminator name
+        "t := #string END // c\nbody\nEND;\n",
     ];
     for bad {
         _, failure_ok := format_source(it);
-        ok := failure_ok.kind == .NONE;
-        if ok fail("malformed input was formatted: %", it);
+        if failure_ok.kind != .SYNTAX fail("malformed input was not refused as a syntax error: %", it);
     }
 }
 

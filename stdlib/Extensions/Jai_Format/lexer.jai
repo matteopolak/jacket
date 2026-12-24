@@ -222,7 +222,7 @@ lex :: (src: string) -> Lex_Result { // jailint: allow(cognitive_complexity)
             name := slice(src, name_start, at - name_start);
             if name == "string" {
                 ok, body := lex_here_string(src, *at);
-                if !ok fail("unterminated here-string", tok.start);
+                if !ok fail("unterminated here-string, or text after its terminator name", tok.start);
                 tok.kind = .HERE_STRING;
                 tok.body = body;
             } else {
@@ -491,7 +491,10 @@ lex_here_string :: (src: string, at: *s64) -> ok: bool, body: s64 {
 
     tag := slice(src, tag_start, i - tag_start);
     if !tag.count return false, 0;
-    while i < src.count && src[i] != #char "\n" i += 1;
+
+    // Only blanks may follow the name on its line, as in the compiler.
+    while i < src.count && (src[i] == #char " " || src[i] == #char "\t" || src[i] == #char "\r") i += 1;
+    if i < src.count && src[i] != #char "\n" return false, 0;
 
     i += 1;
     body := i;
