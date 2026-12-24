@@ -25,7 +25,7 @@ READ of size 8 at 0x7c1217fe0040 thread T0
     #5 0x55be6459a7ed in main uaf.jai:6:5
 ```
 
-`-sanitize` takes `address`, `undefined`, `fuzzer` or a list of them. `fuzzer` links libFuzzer, for a program that starts the engine itself, as [`Extensions/Fuzz`](../extensions/fuzz.md) does. The sanitizers read `ASAN_OPTIONS` and `UBSAN_OPTIONS` when the program runs.
+`-sanitize` takes `address`, `undefined`, `fuzzer` or a list of them. `fuzzer` links libFuzzer, for a program that starts the engine itself, as [`Extensions/Fuzz`](../extensions/fuzz.md) does. The sanitizers read `ASAN_OPTIONS` and `UBSAN_OPTIONS` when the program runs. On Linux, AddressSanitizer also reports memory still allocated at exit, including what window, graphics and audio libraries keep; `ASAN_OPTIONS=detect_leaks=0` leaves only the errors made while the program runs.
 
 A sanitized build is linked by `clang`, and the runtimes are compiler-rt's, both of which have to come from the same LLVM release as jacket's code generator. On Debian and Ubuntu the runtimes are in `libclang-rt-23-dev`, and `JAIC_LINKER` names a `clang` that jacket doesn't find itself.
 
