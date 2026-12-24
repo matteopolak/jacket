@@ -3,6 +3,7 @@
 // them once per backend. Nothing here may depend on the machine's network beyond loopback.
 #import "Basic";
 #load "udp.jai";
+#load "closed-handles.jai";
 Io :: #import "Extensions/Io";
 Atomics :: #import "Atomics";
 Files :: #import "Extensions/File";
@@ -383,9 +384,19 @@ test_connection_refused :: () {
 
     assert(Io.close(pair.listener) == .NONE);
 
-    _, connect_error := Io.connect(address);
+    unopened, connect_error := Io.connect(address);
 
     assert(connect_error == .CONNECTION_REFUSED, "connect to a closed port gave %", connect_error);
+
+    // The stream of a failed connect moves nothing through its reader and writer, and there is nothing to close.
+    buffer: [4] u8;
+    reader := Io.reader_of(unopened);
+    writer := Io.writer_of(unopened);
+    _, read_error := Io.read(reader, buffer);
+    _, write_error := Io.write(writer, "x");
+
+    assert(read_error == .CLOSED && write_error == .CLOSED, "% %", read_error, write_error);
+    assert(Io.close(reader) == .NONE && Io.close(writer) == .NONE);
 
     // A refused attempt leaves nothing behind: a new listener and connection on the same scheduler work.
     Io.close(pair.client);
@@ -2368,6 +2379,7 @@ run_tcp :: () {
     test_end_of_stream();
     test_connection_reset();
     test_connection_refused();
+    test_closed_handles();
     test_address_in_use();
     test_local_and_peer_address();
     test_close_wakes_waiters();

@@ -30,10 +30,80 @@ Handle_Kind :: enum u8 {
 }
 
 // An open descriptor, as the engine sees it. `fd` is a file descriptor on POSIX and a SOCKET or
-// HANDLE on Windows.
+// HANDLE on Windows. The system gives a closed one's number to the next socket or file, so a
+// handle from [handle_of] also holds which of the number's uses it is: every copy is closed once
+// any one of them is. One built from a number alone has `generation` 0 and is taken as open.
 Handle :: struct {
     fd: s64 = -1;
     kind: Handle_Kind;
+    generation: u32;
+}
+
+// The handle for a descriptor the system has just opened.
+handle_of :: (fd: s64, kind: Handle_Kind) -> Handle {
+    return .{ fd, kind, atomic_load(generation_slot(fd)) + 1 };
+}
+
+// Whether no copy of `handle` has been closed.
+handle_is_open :: (handle: Handle) -> bool {
+    if handle.fd < 0 return false;
+
+    return !handle.generation || atomic_load(generation_slot(handle.fd)) + 1 == handle.generation;
+}
+
+// Marks every copy of `handle` closed. False if one of them already was: the number may belong
+// to something else by now and must be left alone.
+retire_handle :: (handle: Handle) -> bool {
+    if handle.fd < 0 return false;
+
+    closes := generation_slot(handle.fd);
+
+    if !handle.generation {
+        Atomics.atomic_add(closes, 1);
+
+        return true;
+    }
+
+    retired := compare_and_swap(closes, handle.generation - 1, handle.generation);
+
+    return retired;
+}
+
+// One count for each number, in pages made as numbers are first used and shared by all threads.
+GENERATION_PAGE_BITS :: 12;
+GENERATIONS_PER_PAGE :: 1 << GENERATION_PAGE_BITS;
+generation_pages: [4096] *u32;
+
+generation_slot :: inline (fd: s64) -> *u32 {
+    #if OS == .WINDOWS {
+        index := cast(u64) fd >> 2; // Handle values are multiples of 4.
+    } else {
+        index := cast(u64) fd;
+    }
+
+    page_number := index >> GENERATION_PAGE_BITS;
+
+    assert(page_number < generation_pages.count, "descriptor % is past what Extensions/Io tracks", fd);
+
+    page := atomic_load(*generation_pages[page_number]);
+    if !page page = make_generation_page(page_number);
+
+    return page + (index & (GENERATIONS_PER_PAGE - 1));
+}
+
+make_generation_page :: no_inline (page_number: u64) -> *u32 {
+    bytes := GENERATIONS_PER_PAGE * size_of(u32);
+    fresh := cast(*u32) alloc(bytes,, context.default_allocator);
+
+    memset(fresh, 0, bytes);
+    this_allocation_is_not_a_leak(fresh); // Kept for the whole run.
+
+    published, other := compare_and_swap(*generation_pages[page_number], null, fresh);
+    if published return fresh;
+
+    free(fresh,, context.default_allocator);
+
+    return other;
 }
 
 // What an [Op] asks the engine to do.
@@ -418,6 +488,7 @@ await_op :: (op: *Op) -> Io_Error {
     fiber.platform_code = 0;
     if fiber.canceled return .CANCELED;
     if fiber.deadline != 0 && now_nanoseconds() >= fiber.deadline return .TIMED_OUT;
+    if !handle_is_open(op.handle) return .CLOSED;
 
     op.fiber = fiber;
 

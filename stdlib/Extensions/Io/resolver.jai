@@ -237,7 +237,7 @@ wake_ensure :: (scheduler: *Scheduler) -> *Wake_State, s64 {
             return null, made;
         }
 
-        state.read_handle = .{ pipe[0], .STREAM };
+        state.read_handle = handle_of(pipe[0], .STREAM);
         state.write_fd = pipe[1];
     }
 
