@@ -16,7 +16,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        recipe: [assimp, steam-audio]
+        recipe: [assimp]
         runner: [ubuntu-24.04, ubuntu-24.04-arm]
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 60
@@ -36,7 +36,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        recipe: [assimp, steam-audio]
+        recipe: [assimp]
     runs-on: windows-2025
     timeout-minutes: 90
     defaults:
