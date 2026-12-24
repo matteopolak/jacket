@@ -25,6 +25,7 @@ Completion :: struct {
     incomplete: bool; // the server wants asking again as the word grows
     word_length: int; // how long the word was when the list was last asked for
     session: int; // counts the lists, so an answer for an earlier one is known
+    answer: int; // counts the answers adopted, a refreshed list too: an item is known by its place in one
     resolved: [..] Completion_Resolved;
     request_id: int; // the request waited for; 0 for none
     request_text: string; // owned: the text it was about
@@ -215,6 +216,8 @@ adopt_completion :: (ed: *Editor, doc: *Document, items: *Json_Value, incomplete
 
     if !reopened c.session += 1;
 
+    c.answer += 1;
+
     bump(ed.popup_rev);
 }
 
@@ -386,10 +389,10 @@ completion_select :: (ed: *Editor, id: int) {
     uri := Lsp.uri(doc.path);
 
     for ed.language.pending {
-        if it.method == "completionItem/resolve" && it.cursor == id && it.version == c.session return;
+        if it.method == "completionItem/resolve" && it.cursor == id && it.version == c.answer return;
     }
 
-    Lsp.request(*ed.language, "completionItem/resolve", to_json(item.*,, temp), uri, c.session, id);
+    Lsp.request(*ed.language, "completionItem/resolve", to_json(item.*,, temp), uri, c.answer, id);
 }
 
 find_resolved :: (c: *Completion, id: int) -> *Completion_Resolved {
@@ -403,7 +406,7 @@ completion_resolved :: (ed: *Editor, pending: Lsp.Pending, result: *Json_Value) 
     c := *ed.completion;
     id := pending.cursor;
 
-    if pending.version != c.session || !c.doc || id < 0 || id >= c.items.items.count || find_resolved(c, id) return;
+    if pending.version != c.answer || !c.doc || id < 0 || id >= c.items.items.count || find_resolved(c, id) return;
 
     resolved: Completion_Resolved;
 
@@ -517,7 +520,10 @@ completion_accept :: (ed: *Editor, id: int) {
         if !range range = Lsp.get(edit, "insert");
 
         if range {
-            main.start = moved(Lsp.byte_offset(c.text, Lsp.read_position(Lsp.get(range, "start"))), c.cursor, typed, text.count);
+            // A range that starts at the request's caret starts where the typing since then did.
+            start := Lsp.byte_offset(c.text, Lsp.read_position(Lsp.get(range, "start")));
+
+            main.start = ifx start == c.cursor then start else moved(start, c.cursor, typed, text.count);
             main.end = moved(Lsp.byte_offset(c.text, Lsp.read_position(Lsp.get(range, "end"))), c.cursor, typed, text.count);
             main.text = Lsp.text(Lsp.get(edit, "newText"));
         }

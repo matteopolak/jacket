@@ -51,8 +51,20 @@ poll_language :: (ed: *Editor) {
 
     if client.failed {
         set_status(ed, "jailsp disconnected: language features unavailable");
+
+        if client.errors.count log_error("jailsp: %", client.errors);
+
         clear_language_popup(ed);
         Lsp.stop(client);
+        client.failed = true;
+
+        // What the server said of the files is no longer kept up to date.
+        for doc: ed.docs {
+            free_json(*doc.diagnostics);
+            array_reset(*doc.diagnostic_marks);
+            bump(doc.diagnostics_rev);
+        }
+
         return;
     }
 
@@ -153,6 +165,24 @@ receive_language :: (ed: *Editor, message: *Json_Value) {
         return;
     }
 
+    problem := Lsp.get(message, "error");
+
+    // A refusal of something the user asked for says why.
+    if problem && (pending.method == "textDocument/rename" || pending.method == "textDocument/prepareRename" || pending.method == "textDocument/definition" || pending.method == "textDocument/hover") {
+        set_status(ed, tprint("jailsp: %", Lsp.text(Lsp.get(problem, "message"))));
+
+        if pending.id == ed.mouse_hover.request ed.mouse_hover.request = 0;
+
+        return;
+    }
+
+    // A list that is open stays when asking for a fuller one fails.
+    if problem && pending.method == "textDocument/completion" && !ed.completion.manual {
+        if pending.id == ed.completion.request_id ed.completion.request_id = 0;
+
+        return;
+    }
+
     if Str.begins_with(pending.method, "textDocument/semanticTokens") {
         receive_semantic_tokens(ed, pending.method, pending.uri, pending.version, result);
         return;
@@ -179,7 +209,11 @@ receive_language :: (ed: *Editor, message: *Json_Value) {
     }
 
     doc := active_document(ed);
-    if !doc || Lsp.uri(doc.path) != pending.uri || doc.edit.buffer.version != pending.version || view(doc).cursor != pending.cursor return;
+    if !doc || Lsp.uri(doc.path) != pending.uri || doc.edit.buffer.version != pending.version || view(doc).cursor != pending.cursor {
+        if pending.method == "textDocument/rename" set_status(ed, "The symbol was not renamed: the text or the caret changed first");
+
+        return;
+    }
 
     if !result || result.kind == .NULL {
         set_status(ed, "No language result");
@@ -260,6 +294,7 @@ language_request :: (ed: *Editor, method: string, extra := "") -> int {
     uri := Lsp.uri(doc.path);
 
     Lsp.cancel_document(*ed.language, uri);
+    ed.completion.request_id = 0;
     pos := Lsp.position(contents(view(doc)), view(doc).cursor);
 
     return Lsp.request(*ed.language, method, tprint("{\"textDocument\":{\"uri\":%},\"position\":{\"line\":%,\"character\":%}%}", Lsp.quote(uri), pos.line, pos.character, extra), uri, doc.edit.buffer.version, view(doc).cursor);

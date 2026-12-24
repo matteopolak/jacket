@@ -33,8 +33,13 @@ set_token_legend :: (ed: *Editor, provider: *Json_Value) {
     full := Lsp.get(provider, "full");
 
     ed.language.semantic_tokens = ed.token_types.count > 0 && full != null;
-    ed.language.semantic_delta = Lsp.get(full, "delta") != null;
-    ed.language.semantic_range = Lsp.get(provider, "range") != null;
+    ed.language.semantic_delta = offered(Lsp.get(full, "delta"));
+    ed.language.semantic_range = offered(Lsp.get(provider, "range"));
+}
+
+// Whether a server capability is there: an object or `true`, not `false`.
+offered :: (capability: *Json_Value) -> bool {
+    return capability != null && !(capability.kind == .BOOL && !capability.boolean);
 }
 
 // Ask for the tokens of `doc`, whose text the server has at version `doc.lsp_version`. An older request is cancelled.
@@ -69,6 +74,12 @@ request_semantic_tokens :: (ed: *Editor, doc: *Document) {
 receive_semantic_tokens :: (ed: *Editor, method: string, uri: string, version: int, result: *Json_Value) {
     for doc: ed.docs {
         if Lsp.uri(doc.path) != uri continue;
+
+        // Without an answer the ids it might name are of no use: the next request is for everything.
+        if !result {
+            free(doc.token_result_id);
+            doc.token_result_id = "";
+        }
 
         if version != doc.lsp_version || !result return;
 
