@@ -85,6 +85,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - `jacket build` and `jacket dep` print a summary grouped by what was built or resolved.
 - Lints that check one statement at a time also run on code before a compile failure.
 - `shadowed_it` reports a named range loop that reads `it_index` inside another loop.
+- A `[[test.setup]]` entry can `check` its outputs, so a stale Debug helper stops `jacket test`.
 
 #### Examples
 

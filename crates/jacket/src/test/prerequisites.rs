@@ -149,13 +149,26 @@ impl Prerequisites {
     }
 
     /// The setups the `files` need whose outputs are missing, in the output directory `output`
-    /// (or in the project). Nothing for a setup whose script is not in the project, as in a
-    /// package without the build scripts.
+    /// (or in the project).
     fn needed(
         &mut self,
         files: &[PathBuf],
         output: &Path,
         early: bool,
+    ) -> Result<Vec<TestSetup>, String> {
+        let root = self.project.clone();
+
+        self.needed_where(files, early, |setup| !built(setup, &root, output))
+    }
+
+    /// The setups the `files` need that are `wanted`: those whose outputs are missing, or those
+    /// whose outputs are there to be checked. Nothing for a setup whose script is not in the project, as in a
+    /// package without the build scripts.
+    fn needed_where(
+        &mut self,
+        files: &[PathBuf],
+        early: bool,
+        wanted: impl Fn(&TestSetup) -> bool,
     ) -> Result<Vec<TestSetup>, String> {
         let pending: Vec<usize> = (0..self.setups.len())
             .filter(|&i| {
@@ -164,7 +177,7 @@ impl Prerequisites {
                 (!early || setup.before_build)
                     && !self.failed.iter().any(|(done, _)| done.name == setup.name)
                     && self.project.join(&setup.run).is_file()
-                    && !built(setup, &self.project, output)
+                    && wanted(setup)
             })
             .collect();
 
@@ -232,8 +245,12 @@ impl Prerequisites {
         let root = self.project.clone();
         let output = output_dir(&root);
         let mut ran: Vec<(String, Vec<String>)> = Vec::new();
+        let missing = self.needed(files, &output, early)?;
+        let checked = self.needed_where(files, early, |setup| {
+            !setup.check.is_empty() && built(setup, &root, &output)
+        })?;
 
-        for setup in self.needed(files, &output, early)? {
+        for setup in missing {
             // One script builds several outputs; a run that was due for two of them is one run.
             let key = (setup.run.clone(), setup.args.clone());
 
@@ -248,28 +265,48 @@ impl Prerequisites {
             );
 
             if let Err(error) = run_setup(&setup, python, &root, &self.stdlib) {
-                if !allow {
-                    return Err(format!(
-                        "{error}\nnote: or pass --allow-missing-prerequisites to skip the tests that need {}",
-                        setup.name
-                    ));
-                }
+                self.refuse(&setup, &error, "could not be built", allow)?;
+            }
+        }
 
-                crate::status::warning(format_args!(
-                    "{error}\nnote: the tests that need {} are skipped (--allow-missing-prerequisites)",
-                    setup.name
-                ));
-                let reason = format!(
-                    "missing test prerequisite: {} could not be built ({})",
-                    setup.name, setup.run
-                );
+        for setup in checked {
+            if let Err(error) = check_setup(&setup, python, &root, &self.stdlib) {
+                self.refuse(&setup, &error, "is out of date", allow)?;
+            }
+        }
 
-                // Every setup that runs the same program the same way fails with it.
-                for other in self.setups.clone() {
-                    if other.run == setup.run && other.args == setup.args {
-                        self.failed.push((other, reason.clone()));
-                    }
-                }
+        Ok(())
+    }
+
+    /// Stops the run with `error` about `setup`, or with `allow` skips the tests that need it,
+    /// giving `what` as the reason.
+    fn refuse(
+        &mut self,
+        setup: &TestSetup,
+        error: &str,
+        what: &str,
+        allow: bool,
+    ) -> Result<(), String> {
+        if !allow {
+            return Err(format!(
+                "{error}\nnote: or pass --allow-missing-prerequisites to skip the tests that need {}",
+                setup.name
+            ));
+        }
+
+        crate::status::warning(format_args!(
+            "{error}\nnote: the tests that need {} are skipped (--allow-missing-prerequisites)",
+            setup.name
+        ));
+        let reason = format!(
+            "missing test prerequisite: {} {what} ({})",
+            setup.name, setup.run
+        );
+
+        // Every setup that runs the same program the same way fails with it.
+        for other in self.setups.clone() {
+            if other.run == setup.run && other.args == setup.args {
+                self.failed.push((other, reason.clone()));
             }
         }
 
@@ -277,32 +314,61 @@ impl Prerequisites {
     }
 }
 
-/// Runs the program of `setup` in the project `root`.
-fn run_setup(setup: &TestSetup, python: &str, root: &Path, stdlib: &Path) -> Result<(), String> {
-    let script = setup.run.ends_with(".py");
-    let envs: Vec<(String, String)> = setup
+/// The command that builds what `setup` makes, as typed in the project.
+fn by_hand(setup: &TestSetup, root: &Path) -> String {
+    let envs: String = setup
         .env
         .iter()
         .map(|(name, value)| {
-            (
-                name.clone(),
-                value.replace("{project}", &root.display().to_string()),
+            format!(
+                "{name}={} ",
+                value.replace("{project}", &root.display().to_string())
             )
         })
         .collect();
-    let by_hand = format!(
-        "{}{}{} {}",
-        envs.iter()
-            .map(|(name, value)| format!("{name}={value} "))
-            .collect::<String>(),
-        if script {
-            "python3 "
-        } else {
-            ""
-        },
-        setup.run,
-        setup.args.join(" ")
-    );
+    let python = if setup.run.ends_with(".py") {
+        "python3 "
+    } else {
+        ""
+    };
+
+    format!("{envs}{python}{} {}", setup.run, setup.args.join(" "))
+        .trim_end()
+        .to_string()
+}
+
+/// Runs the program of `setup` with its `check` arguments.
+fn check_setup(setup: &TestSetup, python: &str, root: &Path, stdlib: &Path) -> Result<(), String> {
+    let args: Vec<String> = setup.args.iter().chain(&setup.check).cloned().collect();
+    let output = start_setup(setup, &args, python, root, stdlib)?;
+
+    if !output.status.success() {
+        return Err(format!(
+            "{} is out of date: {}\nhelp: run `{}`",
+            setup.name,
+            String::from_utf8_lossy(&output.stderr).trim(),
+            by_hand(setup, root)
+        ));
+    }
+
+    Ok(())
+}
+
+/// Runs the program of `setup` with `args` in the project `root`.
+fn start_setup(
+    setup: &TestSetup,
+    args: &[String],
+    python: &str,
+    root: &Path,
+    stdlib: &Path,
+) -> Result<std::process::Output, String> {
+    let script = setup.run.ends_with(".py");
+    let envs = setup.env.iter().map(|(name, value)| {
+        (
+            name,
+            value.replace("{project}", &root.display().to_string()),
+        )
+    });
     let mut command = Command::new(if script {
         python.into()
     } else {
@@ -313,8 +379,8 @@ fn run_setup(setup: &TestSetup, python: &str, root: &Path, stdlib: &Path) -> Res
         command.arg(root.join(&setup.run));
     }
 
-    let output = command
-        .args(&setup.args)
+    command
+        .args(args)
         .envs(envs)
         .env(jacket_config::env::STDLIB.name, stdlib)
         .current_dir(root)
@@ -334,16 +400,21 @@ fn run_setup(setup: &TestSetup, python: &str, root: &Path, stdlib: &Path) -> Res
             format!(
                 "{reason}\nnote: or build {} yourself: {}",
                 setup.name,
-                by_hand.trim_end()
+                by_hand(setup, root)
             )
-        })?;
+        })
+}
+
+/// Runs the program of `setup` in the project `root`.
+fn run_setup(setup: &TestSetup, python: &str, root: &Path, stdlib: &Path) -> Result<(), String> {
+    let output = start_setup(setup, &setup.args, python, root, stdlib)?;
 
     if !output.status.success() {
         return Err(format!(
             "could not build {}: {}\nhelp: run `{}` to see the failure",
             setup.name,
             String::from_utf8_lossy(&output.stderr).trim(),
-            by_hand.trim_end()
+            by_hand(setup, root)
         ));
     }
 
@@ -817,6 +888,48 @@ mod local_prerequisite_tests {
             assert!(error.contains("python3 tools/developer_checks"), "{error}");
         }
         let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn an_output_built_from_other_sources_stops_the_run_and_names_the_command() {
+        let root = test_support::TempDir::new("jacket-stale-setup");
+        let stdlib = root.join("stdlib");
+
+        root.write("source", "one");
+        root.write("stdlib/A/tests/needs.jai", "helper :: 1;");
+        std::fs::create_dir_all(root.join("tools")).unwrap();
+        test_support::program::write(
+            root.join("tools/build.sh"),
+            "#!/bin/sh\nif [ \"$1\" = --check ]; then\n  cmp -s source out/built && exit 0\n  \
+             echo 'out/built was made from another source' >&2\n  exit 1\nfi\n\
+             mkdir -p out && cp source out/built\n",
+        );
+        let setups = jacket_config::parse(
+            "[[test.setup]]\nname = \"the helper\"\nrun = \"tools/build.sh\"\n\
+             mentions = [\"helper\"]\noutputs = [\"out/built\"]\nroot = \"project\"\n\
+             check = [\"--check\"]\n",
+        )
+        .unwrap()
+        .test
+        .setup;
+        let files = [stdlib.join("A/tests/needs.jai")];
+        let prepare = |allow| {
+            let mut prerequisites = Prerequisites::new(&setups, root.path(), &stdlib);
+            let result = prerequisites.prepare(&files, allow);
+
+            result.map(|()| prerequisites.unavailable(&files[0]).unwrap())
+        };
+
+        assert_eq!(prepare(false), Ok(None));
+        assert_eq!(prepare(false), Ok(None));
+        root.write("source", "two");
+        let error = prepare(false).unwrap_err();
+
+        assert!(error.contains("the helper is out of date"), "{error}");
+        assert!(error.contains("made from another source"), "{error}");
+        assert!(error.contains("run `tools/build.sh`"), "{error}");
+        assert!(prepare(true).unwrap().unwrap().contains("the helper"));
     }
 
     #[cfg(unix)]
