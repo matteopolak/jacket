@@ -304,6 +304,21 @@ leftover :: () {
     leftovers_finished += 1;
 }
 
+// A canceled fiber's cleanup may start fibers while `io_run` is ending: they start canceled, so the
+// run still ends.
+late_finished: int;
+
+late :: () {
+    error := Io.sleep(1_000_000);
+    assert(error == .CANCELED, "a fiber spawned during the end of io_run slept: %", error);
+    late_finished += 1;
+}
+
+spawns_when_canceled :: () {
+    Io.sleep(1_000_000);
+    Io.spawn(late);
+}
+
 root :: () {
     test_sleep_order();
     test_sleep_while_busy();
@@ -313,12 +328,15 @@ root :: () {
 
     for 1..5 Io.spawn(leftover);
 
+    Io.spawn(spawns_when_canceled);
+
     Io.yield();
 }
 
 main :: () {
     Io.io_run(root);
     assert(leftovers_finished == 5, "leftovers ended: %", leftovers_finished);
+    assert(late_finished == 1, "late fibers ended: %", late_finished);
     print("ok\n");
 }
 

@@ -189,7 +189,8 @@ Scheduler :: struct {
 #scope_export
 
 // Runs `proc` as the first fiber of a new scheduler on this thread and returns when it has
-// returned. Fibers it started that are still alive then are canceled, and run until they end.
+// returned. Fibers it started that are still alive then are canceled, and run until they end; a
+// fiber that a canceled one starts meanwhile is canceled from the start.
 // Everything that waits (`sleep`, `accept`, `read`, channels) runs inside it, and only the calling
 // fiber waits, never the thread. The scheduler's memory is released when the call returns; the
 // caller keeps what `proc` allocated. Do not call it from inside another `io_run` on the same
@@ -513,7 +514,10 @@ start_fiber :: (scheduler: *Scheduler, block: Spawn_Block) -> Fiber_Handle {
 
     scheduler.next_id += 1;
     fiber.id = scheduler.next_id;
-    fiber.canceled = false;
+
+    // While `io_run` is ending every fiber is canceled, and so is one that such a fiber starts. A
+    // spawn inside `with_grace` is part of the cleanup and starts clear, like the block itself.
+    fiber.canceled = scheduler.draining && scheduler.current.canceled;
     fiber.wake_reason = .NONE;
     fiber.waiter = null;
     fiber.timer_slot = -1;
