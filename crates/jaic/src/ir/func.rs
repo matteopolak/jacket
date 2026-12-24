@@ -338,6 +338,8 @@ pub struct DebugField {
     pub name: String,
     pub ty: u32,
     pub offset: u64,
+    /// Declared `using`: the holder also reaches this member's members by their own names.
+    pub using: bool,
 }
 
 /// Name and declaration site of a procedure, for `context.stack_trace` nodes.
