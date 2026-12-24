@@ -17,7 +17,7 @@ text{font:14px ui-monospace,SFMono-Regular,Menlo,Consolas,'DejaVu Sans Mono',mon
 <text y="128" xml:space="preserve"><tspan x="16">  </tspan><tspan x="32.8" class="dim">hello                 </tspan><tspan x="217.60000000000002">    59 ms  </tspan><tspan x="310" class="dim"> 78%</tspan></text>
 <text y="148" xml:space="preserve"><tspan x="16">  </tspan><tspan x="32.8" class="dim">  parse                  0.8 ms    1%</tspan></text>
 <text y="168" xml:space="preserve"><tspan x="16">  </tspan><tspan x="32.8" class="dim">  type check              35 ms   46%</tspan></text>
-<text y="188" xml:space="preserve"><tspan x="16">  </tspan><tspan x="32.8" class="dim">  codegen                5.0 ms    7%  cranelift 0.134.4 </tspan><tspan x="511.6" class="dim">·</tspan><tspan x="520"> 10 threads</tspan></text>
+<text y="188" xml:space="preserve"><tspan x="16">  </tspan><tspan x="32.8" class="dim">  codegen                5.0 ms    7%  direct </tspan><tspan x="419.20000000000005" class="dim">·</tspan><tspan x="427.6"> 10 threads</tspan></text>
 <text y="208" xml:space="preserve"><tspan x="16">  </tspan><tspan x="32.8" class="dim">  link                    19 ms   24%  ld 27106.1 (Apple)</tspan></text>
 <text y="228" xml:space="preserve"><tspan x="16">  </tspan><tspan x="32.8" class="dim">output                </tspan><tspan x="217.60000000000002"> target/out/host/debug/hello</tspan></text>
 <text y="248" xml:space="preserve"><tspan x="16" class="green">✓</tspan><tspan x="24.4"> built </tspan><tspan x="83.2" class="b">debug</tspan><tspan x="125.2"> </tspan><tspan x="133.60000000000002" class="dim">[unoptimized]</tspan><tspan x="242.8"> in </tspan><tspan x="276.40000000000003" class="b">0.05 s</tspan></text>
