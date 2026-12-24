@@ -92,6 +92,22 @@ a_glyph_larger_than_the_atlas_is_not_drawn :: () {
     }
 } @test
 
+// Ours: a role that was set keeps its font when the other role, still unset, is measured.
+setting_only_the_code_font_keeps_it :: () {
+    text: Text_System;
+
+    defer free(*text);
+
+    font, ok := load_font_data(*text, copy_string(FONT), "Tiny");
+
+    require(ok);
+    set_default_font(*text, .MONO, font);
+
+    // `.SANS` has no font yet, so it draws with the one there is.
+    expect_equal(text_width(*text, "AA", .{ size = 8 }), 16.0);
+    expect_equal(text_width(*text, "AA", .{ font = .MONO, size = 8 }), 16.0);
+} @test
+
 bytes_that_are_not_a_font_are_refused :: () {
     text: Text_System;
 

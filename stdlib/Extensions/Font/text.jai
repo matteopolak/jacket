@@ -1058,6 +1058,8 @@ font_index :: (text: *Text_System, font: Font_Id) -> int {
         mono := font == .MONO || font == .MONO_SEMIBOLD;
         index := ifx mono && text.mono >= 0 then text.mono else text.sans;
 
+        if index < 0 index = text.mono;
+
         if index < 0 {
             add_synthetic_font(text);
             index = text.sans;
