@@ -41,6 +41,8 @@ impl Workspaces {
             created_target: None,
             run_target: None,
             run_ready: false,
+            run_built_program: false,
+            top_has_entry: None,
             type_table_used: false,
             list: vec![
                 Workspace::new(String::new()),
@@ -109,6 +111,18 @@ impl Workspaces {
     /// plugins) instead of written: the first workspace a metaprogram creates is the plugins'.
     pub fn run_instead_of_writing(shared: &SharedWorkspaces, id: i64) {
         shared.borrow_mut().run_target = Some(id);
+    }
+
+    /// `jacket run -interp` on a build file: when the top-level program declares no entry point,
+    /// keep the first executable a metaprogram builds for the embedder to run instead of writing it.
+    pub fn run_built_program(shared: &SharedWorkspaces) {
+        shared.borrow_mut().run_built_program = true;
+    }
+
+    /// Record whether the top-level program declares an entry point, which
+    /// [`Workspaces::run_built_program`] asks.
+    pub(crate) fn set_top_has_entry(&mut self, has_entry: bool) {
+        self.top_has_entry = Some(has_entry);
     }
 
     /// The compiler of the workspace chosen with [`Workspaces::run_instead_of_writing`], once

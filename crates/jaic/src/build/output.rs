@@ -103,6 +103,20 @@ pub(super) fn write_output(
         return Ok(Written::Done(true));
     }
 
+    {
+        let mut reg = shared.borrow_mut();
+
+        // A build file has nothing of its own to run, so what it builds is run.
+        if reg.run_built_program
+            && reg.run_target.is_none()
+            && reg.top_has_entry == Some(false)
+            && settings.output_type == OutputType::Executable
+            && !compiler.misses_main()
+        {
+            reg.run_target = Some(id);
+        }
+    }
+
     if shared.borrow().run_target == Some(id) {
         // The embedder runs this program once the metaprogram is done.
         shared.borrow_mut().run_ready = true;

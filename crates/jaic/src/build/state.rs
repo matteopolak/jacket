@@ -179,6 +179,10 @@ pub struct Workspaces {
     /// of being written.
     pub(super) run_target: Option<i64>,
     pub(super) run_ready: bool,
+    /// Set for `-interp` without plugins: the first executable a build file builds is run.
+    pub(super) run_built_program: bool,
+    /// Whether the top-level program declares an entry point; `None` until it was expanded.
+    pub(super) top_has_entry: Option<bool>,
     /// What the first workspace a plugin metaprogram creates starts from: the build options the
     /// command line asked for.
     pub(super) first_created: Option<BuildSettings>,

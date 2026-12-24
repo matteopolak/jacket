@@ -27,7 +27,7 @@ Inside a project it also fills in what `jacket.toml` says. With no `.jai` file n
 
 The [build profile](build-profiles.md) is turned into jaic flags too. It's `debug` unless you pick another with `--release` or `--profile NAME`, a flag of yours beats the profile's setting, and `--print-profile` shows the result without building. `build` and `run` write into the [output folder](output-folder.md), the executable to `target/out/<platform>/<profile>/` and object files to `target/cache/build/<key>/`, with `target/` beside `jacket.toml` (or beside the entry file when there isn't one). If your arguments place the output, with `-output_path` or `-exe dir/name`, it stays where you put it.
 
-`run` builds with `jaic` and then starts the executable, giving it whatever follows `--`. With `-interp`, `jaic` runs the program itself. The tools are looked for only beside the `jacket` executable, symlinks followed, and never on `PATH`.
+`run` builds with `jaic` and then starts the executable, giving it whatever follows `--`. With `-interp`, `jaic` runs the program itself, which for a build file is the first executable it builds. The tools are looked for only beside the `jacket` executable, symlinks followed, and never on `PATH`.
 
 ## Commands
 
