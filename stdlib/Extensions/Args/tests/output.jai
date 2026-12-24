@@ -1,4 +1,5 @@
 // test: only(.LINUX, reason = "needs /dev/full")
+// test: skip_on(mode = .INTERP, reason = "the program runs itself again, and the interpreter leaves no executable to run")
 // `write_output` when standard output does not take the text: a full disk, a reader that closed the
 // pipe, and a write a signal interrupts. The program runs itself once for each, as the child whose
 // standard output is replaced.
