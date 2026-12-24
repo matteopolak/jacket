@@ -129,15 +129,19 @@ free_buffer :: (buffer: *Text_Buffer) {
 // assert(line_count(*buffer) == 2);
 // ```
 set_text :: (buffer: *Text_Buffer, text: string) {
+    // `text` may be a view of this buffer, so it is copied before the old bytes are freed.
+    original: [..] u8;
+    original.allocator = buffer.original.allocator;
+    array_resize(*original, text.count);
+    if text.count memcpy(original.data, text.data, text.count);
+
     array_reset(*buffer.original);
     array_reset(*buffer.added);
+    buffer.original = original;
     array_reset(*buffer.pieces);
     free_history(*buffer.history);
 
     replaced := buffer.length;
-
-    array_resize(*buffer.original, text.count);
-    if text.count memcpy(buffer.original.data, text.data, text.count);
 
     if text.count array_add(*buffer.pieces, .{ false, 0, text.count });
 
@@ -492,8 +496,15 @@ apply_insert :: (buffer: *Text_Buffer, offset: int, text: string) {
 
     added_at := buffer.added.count;
 
+    // `text` may be a view of the added bytes, which growing them moves.
+    source := text;
+    from := text.data - buffer.added.data;
+    inside := text.data >= buffer.added.data && text.data < buffer.added.data + added_at;
+
     array_resize(*buffer.added, added_at + text.count);
-    memcpy(buffer.added.data + added_at, text.data, text.count);
+    if inside source.data = buffer.added.data + from;
+
+    memcpy(buffer.added.data + added_at, source.data, source.count);
 
     index := split_at(buffer, offset);
 
@@ -515,8 +526,8 @@ apply_insert :: (buffer: *Text_Buffer, offset: int, text: string) {
 
     at := line + 1;
 
-    for i: 0..text.count - 1 {
-        if text.data[i] == #char "\n" {
+    for i: 0..source.count - 1 {
+        if source.data[i] == #char "\n" {
             array_insert_at(*buffer.line_starts, offset + i + 1, at);
             at += 1;
         }
