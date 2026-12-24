@@ -359,10 +359,10 @@ pub(crate) fn split_run(args: &[OsString]) -> (&[OsString], &[OsString]) {
     }
 }
 
-/// The executable a successful jaic build wrote, read from the `JAIC_REPORT_EXE` file `report`
-/// (its last line). A metaprogram can pick the name, so jacket never guesses it: a missing or
-/// empty report, or a path that is not a file, is an error.
-pub(crate) fn reported_executable(report: &Path) -> Result<PathBuf, String> {
+/// The executables a successful jaic build wrote, in the order written, read from the
+/// `JAIC_REPORT_EXE` file `report`. A metaprogram can pick the names, so jacket never guesses
+/// them: a missing or empty report, or a path that is not a file, is an error.
+pub(crate) fn reported_executables(report: &Path) -> Result<Vec<PathBuf>, String> {
     let text = std::fs::read_to_string(report).map_err(|error| {
         if error.kind() == std::io::ErrorKind::NotFound {
             "jaic did not report the executable it wrote\nnote: the build wrote none; a metaprogram may have turned the output off".to_string()
@@ -374,22 +374,42 @@ pub(crate) fn reported_executable(report: &Path) -> Result<PathBuf, String> {
             )
         }
     })?;
-    let Some(line) = text.lines().rfind(|line| !line.trim().is_empty()) else {
+    let mut written: Vec<PathBuf> = Vec::new();
+
+    let reported: Vec<PathBuf> = text
+        .lines()
+        .filter(|line| !line.trim().is_empty())
+        .map(|line| PathBuf::from(line.trim()))
+        .collect();
+    let Some(last) = reported.last() else {
         return Err(format!(
             "jaic did not report the executable it wrote: `{}` is empty",
             report.display()
         ));
     };
-    let exe = PathBuf::from(line.trim());
 
-    if exe.is_file() {
-        Ok(exe)
-    } else {
-        Err(format!(
+    if !last.is_file() {
+        return Err(format!(
             "jaic reported writing `{}`, but there is no such file",
-            exe.display()
-        ))
+            last.display()
+        ));
     }
+
+    // A build may delete a program it wrote and used itself, so an earlier one can be gone.
+    for exe in reported {
+        if exe.is_file() && !written.contains(&exe) {
+            written.push(exe);
+        }
+    }
+
+    Ok(written)
+}
+
+/// The executable a build of one program wrote: the last one reported.
+pub(crate) fn reported_executable(report: &Path) -> Result<PathBuf, String> {
+    let mut written = reported_executables(report)?;
+
+    Ok(written.pop().expect("the list is not empty"))
 }
 
 #[cfg(test)]
@@ -419,8 +439,18 @@ mod tests {
 
         assert!(error.contains("but there is no such file"), "{error}");
         std::fs::write(&exe, "").unwrap();
+        let other = dir.join("other");
+
+        std::fs::write(&other, "").unwrap();
+        std::fs::write(
+            &report,
+            format!("{0}\n{1}\n{0}\n", exe.display(), other.display()),
+        )
+        .unwrap();
+        assert_eq!(reported_executables(&report).unwrap(), [exe.clone(), other]);
+        // A probe the build ran and deleted is no program to choose.
         std::fs::write(&report, format!("/old/one\n{}\n", exe.display())).unwrap();
-        assert_eq!(reported_executable(&report).unwrap(), exe);
+        assert_eq!(reported_executables(&report).unwrap(), [exe]);
         let _ = std::fs::remove_dir_all(&dir);
     }
 

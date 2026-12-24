@@ -24,6 +24,7 @@ src/main.jai or module.jai), and `[experimental]` settings become jaic flags unl
 `--profile NAME` (`--release` for `--profile release`) picks a build profile, `debug` by default;
 its settings become jaic flags unless you pass flags that choose them. `--print-profile` prints
 the profile's settings instead of building. These three are jacket's and never reach jaic.
+When a build writes several programs, `jacket run` lists them and runs none; `--bin NAME` picks one.
 `--debug-meta[=stdio|PORT]` starts a debugger session for the compile-time code (the build
 script, its metaprogram and every `#run`): jaic prints its address and waits for a client
 (docs/tools/debugging-compile-time-code.md). It reaches jaic as `-debug_compile_time`.
@@ -67,9 +68,10 @@ pub(crate) enum Command {
     /// Type-check without writing anything: `jaic -check <args>`
     #[command(disable_help_flag = true, trailing_var_arg = true)]
     Check(Passthrough),
-    /// Build, then run the program; arguments after `--` go to it (`-interp` runs it in jaic)
+    /// Build, then run the program; arguments after `--` go to it (`-interp` runs it in jaic,
+    /// `--bin NAME` picks one of several programs)
     #[command(disable_help_flag = true, trailing_var_arg = true)]
-    Run(Passthrough),
+    Run(RunArgs),
     /// Build, then build again whenever a `.jai` file changes (`--debug-meta` keeps one debugger
     /// session across the builds)
     #[command(disable_help_flag = true, trailing_var_arg = true)]
@@ -582,6 +584,16 @@ pub(crate) fn test_args(args: Vec<OsString>) -> Vec<OsString> {
             arg
         })
         .collect()
+}
+
+/// `jacket run`, as help and completions show it; `run_program` reads the arguments itself.
+#[derive(clap::Args, Debug)]
+pub(crate) struct RunArgs {
+    /// Run the program of this name when the build writes several
+    #[arg(long, value_name = "NAME")]
+    pub bin: Option<String>,
+    #[command(flatten)]
+    pub rest: Passthrough,
 }
 
 /// Arguments for a tool; clap never reads them.

@@ -17,6 +17,7 @@ mod migrate;
 mod output;
 mod profile;
 mod project;
+mod run_bin;
 mod shown;
 mod status;
 mod target;
@@ -437,7 +438,11 @@ fn no_runner(target: &target::Target, exe: &Path, cwd: &Path) -> String {
 /// `jacket run`: build with jaic, then start the executable with the arguments after `--`.
 fn run_program(args: &[OsString], ctx: &compile::Context) -> ExitCode {
     let (jaic_args, program_args) = compile::split_run(args);
-    let expansion = match target::expand(jaic_args, ctx.loaded.map(|loaded| &loaded.config)) {
+    let (jaic_args, bin) = match run_bin::take(jaic_args) {
+        Ok(taken) => taken,
+        Err(error) => return commands::fail(error),
+    };
+    let expansion = match target::expand(&jaic_args, ctx.loaded.map(|loaded| &loaded.config)) {
         Ok(expansion) => expansion,
         Err(error) => return commands::fail(error),
     };
@@ -484,7 +489,7 @@ fn run_program(args: &[OsString], ctx: &compile::Context) -> ExitCode {
         report.clone().into_os_string(),
     ));
     let started = tools::status(jaic.as_os_str(), &argv, &env);
-    let reported = compile::reported_executable(&report);
+    let reported = compile::reported_executables(&report);
     let _ = std::fs::remove_file(&report);
 
     // The intermediates are done with; the products stay claimed while the program runs.
@@ -506,7 +511,10 @@ fn run_program(args: &[OsString], ctx: &compile::Context) -> ExitCode {
         }
     }
 
-    let exe = match reported {
+    let typed: Vec<OsString> = std::iter::once(OsString::from("jacket"))
+        .chain(std::env::args_os().skip(1))
+        .collect();
+    let exe = match reported.and_then(|all| run_bin::choose(all, bin.as_deref(), &typed, ctx.cwd)) {
         Ok(exe) => exe,
         Err(error) => return commands::fail(error),
     };
