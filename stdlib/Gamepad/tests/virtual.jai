@@ -1,4 +1,4 @@
-// test: skip_on(.ANDROID, .WASM, reason = "needs the native SDL library, which has no wasm build") skip_on(.WINDOWS, cpu = .ARM64)
+// test: skip_on(.ANDROID, .IOS, .WASM, reason = "needs the native SDL library, which has no binding for Android, iOS or wasm") skip_on(.WINDOWS, cpu = .ARM64)
 #import "Basic";
 G :: #import "Gamepad";
 I :: #import "Input";

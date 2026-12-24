@@ -22,12 +22,11 @@
 // }
 // ```
 
-// test: skip_on(.ANDROID, reason = "Sound_Player has no Android audio backend; use Android/AAudio")
+// test: skip_on(.ANDROID, .IOS, reason = "Sound_Player has an audio backend on Windows, macOS and Linux only")
 
 #module_parameters (
-    // How many categories streams can be sorted into.
-    MAX_SOUND_CATEGORIES := 64,
     // Logs when the audio output cannot be opened or started.
+    // Sources: [@tackwin/iceescape, src/win32_wgpu_platform.jai:5], [@kyn21kx/total-chaos-remastered, multi_sound.jai:3], [@jdiaz97/bombjai, game.jai:29]
     VERBOSE := false
 );
 
@@ -48,7 +47,6 @@
 
 #if OS == .WINDOWS {
     #load "windows-abi.jai";
-    #load "../internal/audio/directsound-support.jai";
 }
 
 #scope_module

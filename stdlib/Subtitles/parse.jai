@@ -17,7 +17,26 @@ release_subtitles :: (subtitles: *Subtitles) {
 
 #scope_export
 // Reads and parses a subtitle file. Returns false when it cannot be read or is malformed; the
-// problem is reported through the log. Its sections, tables and, when `data_owned`, `data` belong to the caller.
+// problem is reported through the log. Its sections, tables and `data` belong to the caller.
+//
+// To free a script, load it with a pool and release the pool:
+//
+// ```jai,skip_on(wasm)
+// P :: #import "Pool";
+// F :: #import "Extensions/File";
+//
+// folder := F.make_temp_dir("jai-doc-subtitles-");
+// defer F.remove_temp_dir(*folder);
+// path := F.join(folder.path, "intro.txt");
+// assert(!F.failed(F.write_text(path, "[1]\n: intro\n= ALICE 1.25\nHello\n")));
+//
+// pool: P.Pool;
+// P.set_allocators(*pool);
+// defer P.release(*pool);
+//
+// ok, script := load_subtitles_from_file(path,, allocator = .{ P.pool_allocator_proc, *pool });
+// assert(ok && script.all_sections.count == 1);
+// ```
 // Sources: [@jblow-stream-2024-10-06-vr-christian-stream, 0:09:07]
 load_subtitles_from_file :: (path: string) -> bool, Subtitles {
     bytes, read_ok := F.read_entire_file(path);
@@ -48,6 +67,11 @@ parse_subtitles :: (data: string, short_name: string) -> bool, Subtitles {
 
     if handler.failed return false, .{};
 
+    // The names seen so far; `sections_by_name` is filled once the sections have stopped moving.
+    names: H.Table(string, bool);
+
+    defer H.deinit(*names);
+
     section_index: s64 = -1;
     instant_index: s64 = -1;
 
@@ -65,7 +89,9 @@ parse_subtitles :: (data: string, short_name: string) -> bool, Subtitles {
             embed, extra := T.break_by_spaces(rest);
 
             if name.count == 0 || extra.count != 0 return parse_failed(*subtitles, handler, "invalid section declaration");
-            for section: subtitles.all_sections if section.name == name return parse_failed(*subtitles, handler, "duplicate section name");
+            if H.table_find_pointer(*names, name) return parse_failed(*subtitles, handler, "duplicate section name");
+
+            H.table_add(*names, name, true);
 
             section := Records.Scene.{ name = name, embed = embed };
             if finalized section.flags = .FINALIZED;

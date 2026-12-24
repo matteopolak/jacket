@@ -76,6 +76,7 @@ Event :: struct {
     text_input_count: u16;
     typical_wheel_delta: s32;
     wheel_delta: s32;
+    wheel_precise: bool; // `wheel_delta` counts screen points (a trackpad), not fractions of `typical_wheel_delta` (a notched wheel)
     files: [..] string;
     touch_type: enum u8 {
         MOVED :: 0;

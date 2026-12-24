@@ -1,4 +1,4 @@
-// test: only(.MACOS) serial
+// test: only(.MACOS) needs(.DISPLAY) serial
 // Reviewed native focus and global key state, with public Event.window identity.
 // Run only under the serialized macOS native-runtime lease.
 #assert OS == .MACOS, "Input fixture requires macOS AppKit native focus injection";

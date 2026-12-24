@@ -1,4 +1,4 @@
-// test: skip_on(.ANDROID, .WASM, reason = "needs Window_Creation, which has no wasm target") serial
+// test: skip_on(.ANDROID, .IOS, .WASM, reason = "Window_Creation makes no windows on Android, iOS or wasm") serial
 // Window_Creation against the real window system: a window goes fullscreen and back with
 // toggle_fullscreen, reporting its client size each time. On macOS Simp.swap_buffers
 // presents a real Simp render target. On Linux the request goes to the window

@@ -2,6 +2,7 @@
 // Display. Commands borrow no Jai storage after returning; X transfers retain
 // their own payload snapshots across subsequent clipboard replacements.
 #define _POSIX_C_SOURCE 200809L
+#include "clipboard.h"
 #include "data.h"
 #include <X11/Xatom.h>
 #include <X11/Xlib.h>

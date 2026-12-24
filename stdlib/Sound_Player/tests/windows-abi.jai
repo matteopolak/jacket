@@ -1,4 +1,4 @@
-// test: skip_on(.ANDROID, .WASM, reason = "needs the Thread module, which has no wasm target (no OS threads)")
+// test: skip_on(.ANDROID, .IOS, .WASM, reason = "Sound_Player has an audio backend on Windows, macOS and Linux only")
 #import "Basic";
 #import "Sound_Player"; // jailint: allow(unused_import) only the Windows branch uses it
 

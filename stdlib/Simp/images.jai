@@ -69,3 +69,15 @@ deinit :: (bitmap: *Bitmap) {
     if bitmap.flags & .FREE_DATA_ON_DEINIT Basic.free(bitmap.data.data);
     bitmap.* = .{};
 }
+
+#scope_module
+
+// The bytes from one row of the first level to the next. A `stride` of 0, as a bitmap filled in by
+// hand has, means the rows follow each other with nothing between them.
+row_stride :: (bitmap: *Bitmap) -> int {
+    if bitmap.stride return bitmap.stride;
+
+    _, packed := get_image_size(bitmap.format, bitmap.width, bitmap.height);
+
+    return packed;
+}

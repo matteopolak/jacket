@@ -12,6 +12,7 @@
 
 #module_parameters()(
     // `void` draws with `Simp`. To draw with something else, pass a type that has its own `Font` and texture procedures.
+    // Sources: [@yasinkaraaslan/gaco, examples/get_rect/get_rect.jai:4], [@katajisto/trueno, src/ui/ui.jai:1], [@valignatev/hitboxer, main.jai:1736]
     Type_Indicator: Type = void
 );
 

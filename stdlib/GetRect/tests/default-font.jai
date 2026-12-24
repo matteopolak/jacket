@@ -1,4 +1,4 @@
-// test: skip_on(.ANDROID, .WASM, reason = "needs a native window, and Window_Type has no wasm target")
+// test: skip_on(.ANDROID, .IOS, .WASM, reason = "needs OpenGL, which has no binding for Android, iOS or wasm")
 // Text whose theme names no font uses the default font: the bundled one when `ui_init` gets
 // none, loaded once per pixel height, which follows the rectangle's height.
 #import "Basic";

@@ -98,7 +98,7 @@ backend_realloc_texture :: (texture: *Texture, bitmap: *Bitmap) {
     flags := texture.flags & ~ .sRGB;
     if bitmap.flags & .IS_SRGB flags |= .sRGB;
 
-    description, known := describe_gl_format(bitmap.format, (flags & .sRGB) != 0);
+    description, known := texture_gl_format(bitmap.format, (flags & .sRGB) != 0);
 
     assert(known && is_supported(bitmap.format), "unsupported texture reallocation format");
     assert((flags & .Render_Target) == 0 || !description.compressed, "compressed render targets are unsupported");
@@ -146,7 +146,7 @@ backend_update_texture :: (texture: *Texture, bitmap: *Bitmap) {
         return;
     }
 
-    description, known := describe_gl_format(bitmap.format, (texture.flags & .sRGB) != 0);
+    description, known := texture_gl_format(bitmap.format, (texture.flags & .sRGB) != 0);
 
     assert(known, "unknown texture subimage format");
     views, valid := texture_mip_views(bitmap);
@@ -209,12 +209,13 @@ texture_create_render_target :: (width: s32, height: s32, format: Texture_Format
 
 // Makes the OpenGL storage for `texture`, which has its size and format set, and marks it a render target.
 //
-// On success a previous OpenGL name of `texture` is deleted; on failure `texture` is left unchanged.
+// On success a previous OpenGL name of `texture` is deleted; on failure, such as a size past what the card takes,
+// `texture` is left unchanged and an error is logged.
 // Sources: [@valigo-2025-11-19-integrating-more-opengl-live-jai-programming, 1:32:36], [@valigo-2025-10-25-native-desktop-programming-immediate-mode-ui, 0:11:24], [@karl-zylinski-2025-08-04-watch-odin-programmer-try-jai-live, 1:08:16]
 backend_create_render_target :: (texture: *Texture) {
     assert(texture.width > 0 && texture.height > 0 && texture.depth == 1 && texture.array_length == 1 && texture.mipmap_count == 1);
     assert((texture.flags & ~(.sRGB | .Render_Target | .No_Skip_Mipmaps)) == 0, "only ordinary 2D render-target texture storage is implemented");
-    description, known := describe_gl_format(texture.format, (texture.flags & .sRGB) != 0);
+    description, known := texture_gl_format(texture.format, (texture.flags & .sRGB) != 0);
 
     assert(known && !description.compressed, "compressed or unknown render-target format");
     assert(is_supported(texture.format), "texture format is unsupported by the current OpenGL context");
@@ -225,7 +226,11 @@ backend_create_render_target :: (texture: *Texture) {
     handle: GLuint;
 
     GL.gl.glGenTextures(1, *handle);
-    if handle == 0 || GL.gl.glGetError() != GL.GL_NO_ERROR return;
+    error := GL.gl.glGetError();
+    if handle == 0 || error != GL.GL_NO_ERROR {
+        report_render_target_failure(texture, error);
+        return;
+    }
 
     GL.gl.glBindTexture(GL.GL_TEXTURE_2D, handle);
     prepare_client_unpack();
@@ -234,9 +239,10 @@ backend_create_render_target :: (texture: *Texture) {
     GL.gl.glTexParameteri(GL.GL_TEXTURE_2D, GL.GL_TEXTURE_MAG_FILTER, GL.GL_NEAREST);
     GL.gl.glTexParameteri(GL.GL_TEXTURE_2D, GL.GL_TEXTURE_WRAP_S, GL.GL_CLAMP_TO_EDGE);
     GL.gl.glTexParameteri(GL.GL_TEXTURE_2D, GL.GL_TEXTURE_WRAP_T, GL.GL_CLAMP_TO_EDGE);
-    error := GL.gl.glGetError();
+    error = GL.gl.glGetError();
     if error != GL.GL_NO_ERROR {
         GL.gl.glDeleteTextures(1, *handle);
+        report_render_target_failure(texture, error);
         return;
     }
 
@@ -257,7 +263,7 @@ backend_create_render_target :: (texture: *Texture) {
 is_supported :: (tf: Texture_Format) -> bool {
     description, known := describe_gl_format(tf, false);
     if !known return false;
-    if GL.gl.glGetString(GL.GL_VERSION) == null return false;
+    if !has_gl_context() return false;
 
     require_gl_texture_context();
     major, minor := GL.gl_get_version();
@@ -287,10 +293,17 @@ GL_Texture_State :: struct {
     unpack_buffer, skip_rows, skip_pixels, swap_bytes: s32;
 }
 
+// Whether an OpenGL context is current. macOS crashes on a GL call made before there is one, so CGL is asked there;
+// elsewhere GL is, which also counts a context that something other than the window system made.
+has_gl_context :: () -> bool {
+    #if OS == .MACOS return Contexts.current_native() != null;
+    else return GL.gl.glGetString(GL.GL_VERSION) != null;
+}
+
 // Every draw, clear and texture call checks the context, so the procedure table is resolved
 // only when the current context changes: resolving it looks up each GL entry point by name.
 require_gl_texture_context :: () {
-    assert(GL.gl.glGetString(GL.GL_VERSION) != null, "a current desktop OpenGL context is required");
+    assert(has_gl_context(), "a current desktop OpenGL context is required");
     native := Contexts.current_native();
 
     if native != loaded_gl_context {
@@ -348,9 +361,15 @@ upload_bitmap :: (texture: *Texture, bitmap: *Bitmap) -> bool {
     if bitmap.flags & .IS_SRGB flags |= .sRGB;
     if (flags & ~(.sRGB | .No_Skip_Mipmaps | .Render_Target)) != 0 return false;
 
-    description, known := describe_gl_format(bitmap.format, (flags & .sRGB) != 0);
+    description, known := texture_gl_format(bitmap.format, (flags & .sRGB) != 0);
     if !known return false;
     if (flags & .Render_Target) != 0 && description.compressed return false;
+
+    if !has_gl_context() {
+        context.logger("Simp: no OpenGL context is current: call set_render_target before loading a texture\n", context.logger_data, Log_Info.{ common_flags = .ERROR });
+        return false;
+    }
+
     if !is_supported(bitmap.format) return false;
 
     views, valid := texture_mip_views(bitmap);
@@ -450,7 +469,7 @@ texture_mip_views :: (bitmap: *Bitmap) -> [..] Bitmap, bool {
         _, row_bytes := get_image_size(bitmap.format, width, height);
         stride := (row_bytes + 3) & ~cast(int) 3;
 
-        if level == 0 stride = bitmap.stride;
+        if level == 0 stride = row_stride(bitmap);
 
         rows := cast(int) height;
         if get_image_bytes_per_texel(bitmap.format) == 0 rows = (rows + 3) / 4;
@@ -480,4 +499,19 @@ texture_mip_views :: (bitmap: *Bitmap) -> [..] Bitmap, bool {
     }
 
     return views, true;
+}
+
+report_render_target_failure :: (texture: *Texture, error: u32) {
+    context.logger(Basic.tprint("could not make a % x % render target (OpenGL error %)\n", texture.width, texture.height, error), context.logger_data, Log_Info.{ common_flags = .ERROR });
+}
+
+// `describe_gl_format`, with sRGB grayscale too. Core OpenGL has no one- or two-channel sRGB format, so such pixels
+// go into an sRGB one of three channels, to red, or red and green, as they do when not sRGB.
+texture_gl_format :: (tf: Texture_Format, srgb: bool) -> GL_Image_Format, bool {
+    gray := srgb && (tf == .R8 || tf == .RG8);
+    description, known := describe_gl_format(tf, srgb && !gray);
+
+    if gray description.internal = GL.GL_SRGB8;
+
+    return description, known;
 }

@@ -62,6 +62,7 @@ update_window_events :: () {
 #scope_module
 Cocoa :: #import "internal/window/cocoa";
 Objc_Api :: #import "internal/bindings/objc-api";
+Close_Request :: #import "internal/window/close-request";
 
 mac_custom_cursor := false;
 window_observer: *void;
@@ -105,7 +106,7 @@ install_window_notifications :: () -> bool {
         return false;
     }
 
-    for name: string.["NSWindowDidResizeNotification", "NSWindowDidMoveNotification", "NSWindowDidBecomeKeyNotification", "NSWindowDidResignKeyNotification", "NSWindowWillCloseNotification", "NSWindowDidMiniaturizeNotification", "NSWindowDidDeminiaturizeNotification"] {
+    for name: string.["NSWindowDidResizeNotification", "NSWindowDidMoveNotification", "NSWindowDidBecomeKeyNotification", "NSWindowDidResignKeyNotification", "NSWindowWillCloseNotification", "NSWindowDidMiniaturizeNotification", "NSWindowDidDeminiaturizeNotification", Close_Request.CLOSE_REQUESTED] {
         Objc_Api.NSNotificationCenter.addObserver(center, cast(Objc_Api.id) candidate, Objc_Api.selector("windowNotification:"), cast(*Objc_Api.NSString) Cocoa.native_string(name), null);
     }
 
@@ -166,6 +167,9 @@ process_mac_notification :: (notification: *void) {
         window_minimized = true;
     } else if name == "NSWindowDidDeminiaturizeNotification" {
         window_minimized = false;
+    } else if name == Close_Request.CLOSE_REQUESTED {
+        // The window is still open: the program decides.
+        add_to_frame(*events_this_frame, Event.{ type = .QUIT, window = window });
     } else {
         event: Event;
         event.window = window;
@@ -190,7 +194,7 @@ process_mac_notification :: (notification: *void) {
 
         if event.window_event_type == .LOST_FOCUS {
             for state, index: input_button_states {
-                if (state & .DOWN) != .NONE emit_mac_button(window, cast(Key_Code) index, false, false, .{});
+                if (state & .DOWN) != .NONE && follows_focus(cast(Key_Code) index) emit_mac_button(window, cast(Key_Code) index, false, false, .{});
             }
         }
     }
@@ -254,15 +258,24 @@ translate_mac_event :: (native: *void) {
         mac_motion_x -= cast(float64) dx;
         mac_motion_y -= cast(float64) dy;
     } else if type == NS_EVENT_SCROLL_WHEEL {
-        mac_scroll_y += Cocoa.result_message(native, "scrollingDeltaY", float64);
-        mac_scroll_x += Cocoa.result_message(native, "scrollingDeltaX", float64);
+        // A trackpad reports points; a notched wheel reports lines, which count as a 120th of a notch like Windows does.
+        precise := Cocoa.result_message(native, "hasPreciseScrollingDeltas", s8) != 0;
+
+        if precise {
+            mac_scroll_y += Cocoa.result_message(native, "scrollingDeltaY", float64);
+            mac_scroll_x += Cocoa.result_message(native, "scrollingDeltaX", float64);
+        } else {
+            mac_scroll_y += Cocoa.result_message(native, "deltaY", float64) * MAC_WHEEL_NOTCH;
+            mac_scroll_x += Cocoa.result_message(native, "deltaX", float64) * MAC_WHEEL_NOTCH;
+        }
+
         dy := cast(s32) mac_scroll_y;
         dx := cast(s32) mac_scroll_x;
 
         mac_scroll_y -= cast(float64) dy;
         mac_scroll_x -= cast(float64) dx;
-        if dy != 0 emit_mac_wheel(window, dy, false, flags);
-        if dx != 0 emit_mac_wheel(window, dx, true, flags);
+        if dy != 0 emit_mac_wheel(window, dy, false, precise, flags);
+        if dx != 0 emit_mac_wheel(window, dx, true, precise, flags);
     }
 
     if mac_custom_cursor && window {
@@ -283,13 +296,16 @@ disable_mac_cursor_rects :: (window: Window_Type) {
 mac_motion_x, mac_motion_y: float64;
 mac_scroll_x, mac_scroll_y: float64;
 
-emit_mac_wheel :: (window: Window_Type, delta: s32, horizontal: bool, flags: Event.Modifier_Flags) {
+MAC_WHEEL_NOTCH :: 120;
+
+emit_mac_wheel :: (window: Window_Type, delta: s32, horizontal: bool, precise: bool, flags: Event.Modifier_Flags) {
     event: Event;
     event.type = .MOUSE_WHEEL;
     event.window = window;
     event.modifier_flags = flags;
-    event.typical_wheel_delta = 1;
+    event.typical_wheel_delta = cast(s32) ifx precise then 1 else MAC_WHEEL_NOTCH;
     event.wheel_delta = delta;
+    event.wheel_precise = precise;
 
     if horizontal {
         mouse_wheel_delta.horizontal += delta;

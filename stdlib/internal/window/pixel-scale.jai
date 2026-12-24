@@ -23,7 +23,7 @@
         resource := XInternAtom(display, "RESOURCE_MANAGER", 1);
         actual: Atom;
         format: s32;
-        count, remaining: u64;
+        count, remaining: Atom; // C's `unsigned long`.
         bytes: *u8;
 
         if resource && XGetWindowProperty(display, XDefaultRootWindow(display), resource, 0, 16384, 0, XA_STRING, *actual, *format, *count, *remaining, *bytes) == 0 {

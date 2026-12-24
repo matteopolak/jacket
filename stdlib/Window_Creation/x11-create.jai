@@ -18,7 +18,8 @@
 // ```
 // Sources: [@tsoding-daily-2025-02-16-making-ui-jai, 0:03:14], [@konnortimmons1297/code_searcher, code_search.jai:539], [@irvingwash/pcompa, main.jai:299]
 create_window :: (width: int, height: int, window_name: string, window_x := 0, window_y := 0, parent: Window_Type = None, background_color_rgb := DEFAULT_WINDOW_CREATION_COLOR, wanted_msaa: s32 = DEFAULT_MSAA) -> Window {
-    if width <= 0 || height <= 0 || width > 0x7fffffff || height > 0x7fffffff return None;
+    // X carries a window's size in 16 bits.
+    if width <= 0 || height <= 0 || width > 0xffff || height > 0xffff return None;
 
     display := Connection.get_display();
     if !display return None;
@@ -81,11 +82,14 @@ create_window :: (width: int, height: int, window_name: string, window_x := 0, w
 
     defer Basic.free(title);
     XStoreName(display, window, title);
+    set_ewmh_properties(display, window, window_name);
     close_atom := XInternAtom(display, "WM_DELETE_WINDOW", 0);
     if close_atom == None || XSetWMProtocols(display, window, *close_atom, 1) == 0 {
         XDestroyWindow(display, window);
         return None;
     }
+
+    if !Link.session.windows.allocator.proc Link.session.windows.allocator = context.default_allocator;
 
     Basic.array_add(*Link.session.windows, window);
     Connection.register_window(window, colormap);
@@ -97,10 +101,18 @@ create_window :: (width: int, height: int, window_name: string, window_x := 0, w
 }
 
 #scope_module
-CWBackPixel :: cast(u64) 1 << 1;
-
 Basic :: #import "Basic";
+Posix :: #import "POSIX";
 Link :: #import "internal/window/x11-link";
 
-glx_native :: #library,system "GLX"; @native(external)
-visual_for_config :: (display: *Display, config: GLXFBConfig) -> *XVisualInfo #foreign glx_native "glXGetVisualFromFBConfig";
+visual_for_config :: glXGetVisualFromFBConfig;
+
+// The properties window managers and automation read: the title as UTF-8 (`WM_NAME` holds Latin-1
+// only) and the process that owns the window.
+set_ewmh_properties :: (display: *Display, window: Window, title: string) {
+    XChangeProperty(display, window, XInternAtom(display, "_NET_WM_NAME", 0), XInternAtom(display, "UTF8_STRING", 0), 8, PropModeReplace, title.data, cast(s32) title.count);
+
+    pid := cast(Atom) Posix.getpid(); // A property of 32 bits is an array of C longs, as wide as an atom.
+
+    XChangeProperty(display, window, XInternAtom(display, "_NET_WM_PID", 0), XA_CARDINAL, 32, PropModeReplace, cast(*u8) *pid, 1);
+}

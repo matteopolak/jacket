@@ -1,4 +1,4 @@
-// test: skip_on(.ANDROID, .WASM, reason = "needs a native window, and Window_Type has no wasm target") should_fail("texture loader callback required")
+// test: skip_on(.ANDROID, .IOS, .WASM, reason = "needs OpenGL, which has no binding for Android, iOS or wasm") should_fail("texture loader callback required")
 // Texture creation requires the caller's actual resource loader.
 #import "GetRect";
 

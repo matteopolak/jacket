@@ -1,4 +1,4 @@
-// test: skip_on(.ANDROID, .WASM, reason = "needs a native window, and Window_Type has no wasm target")
+// test: skip_on(.ANDROID, .IOS, .WASM, reason = "needs OpenGL, which has no binding for Android, iOS or wasm")
 // Ours: GetRect widget behaviours in the standard library
 // Behaviours of widgets that the other tests do not reach: dropdown lists and subwindows stay drawn while open and follow `z`,
 // `append_text` never replaces a selection, repeated Tab cycles the completions of the typed text, and a keyframe

@@ -31,10 +31,11 @@
 // }
 // ```
 
-// test: skip_on(.WASM, .ANDROID, reason = "needs OpenGL, which has no wasm target, nor an Android one")
+// test: skip_on(.WASM, .ANDROID, .IOS, reason = "needs OpenGL, which has no binding for wasm, Android or iOS")
 
 #module_parameters (
     // The graphics API to draw with. `.NONE` draws nothing.
+    // Sources: [@jblow-stream-2025-07-14-compiler-game-programming, 3:16:31], [@jblow-2023-05-15-treemap-viewer-part-4, 2:31:40]
     render_api := Render_API.OPENGL
 )() {
     // The graphics API to draw with.

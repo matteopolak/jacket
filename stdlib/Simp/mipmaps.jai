@@ -5,8 +5,10 @@ bitmap_build_mipmaps :: (bitmap: *Bitmap) {
     assert(bitmap.format == .R8 || bitmap.format == .RG8 || bitmap.format == .RGB8 || bitmap.format == .RGBA8, "mip generation requires an 8-bit R/RG/RGB/RGBA bitmap");
     channels := get_image_bytes_per_texel(bitmap.format);
 
-    assert(bitmap.stride >= bitmap.width * channels);
-    assert(bitmap.data.count >= cast(int) (bitmap.height - 1) * bitmap.stride + bitmap.width * channels);
+    source_stride := row_stride(bitmap);
+
+    assert(source_stride >= bitmap.width * channels);
+    assert(bitmap.data.count >= cast(int) (bitmap.height - 1) * source_stride + bitmap.width * channels);
     width := bitmap.width;
     height := bitmap.height;
     total: int;
@@ -26,7 +28,7 @@ bitmap_build_mipmaps :: (bitmap: *Bitmap) {
     assert(data != null, "mipmap storage allocation failed");
     memset(data, 0, total);
     base_stride := mip_stride(bitmap.width, channels);
-    for row: 0..bitmap.height - 1 memcpy(data + row * base_stride, bitmap.data.data + row * bitmap.stride, bitmap.width * channels);
+    for row: 0..bitmap.height - 1 memcpy(data + row * base_stride, bitmap.data.data + row * source_stride, bitmap.width * channels);
 
     width = bitmap.width;
     height = bitmap.height;

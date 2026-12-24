@@ -45,7 +45,7 @@ Texture_Format :: enum u32 {
 }
 
 // A decoded image in CPU memory. `data` holds `mipmap_count` levels, each half the size of the last, after the
-// first level; rows of the first level are `stride` bytes apart.
+// first level; rows of the first level are `stride` bytes apart, 0 meaning tightly packed.
 // Sources: [@thegag96/raspberry-jai, src/main.jai:105], [@hfr4/jai_aseprite_file_loader, example/example.jai:127], [@baileysostek/jaispritesheet, JaiSpritesheet/module.jai:15]
 Bitmap :: struct {
     data: [] u8;

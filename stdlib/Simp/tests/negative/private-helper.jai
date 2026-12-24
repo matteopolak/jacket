@@ -1,4 +1,4 @@
-// test: skip_on(.ANDROID, .WASM, reason = "needs OpenGL, which has no wasm target") compile_fail
+// test: skip_on(.ANDROID, .IOS, .WASM, reason = "needs OpenGL, which has no binding for Android, iOS or wasm") compile_fail
 #import "Simp";
 
 main :: () {

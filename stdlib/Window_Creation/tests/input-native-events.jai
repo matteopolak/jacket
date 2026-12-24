@@ -1,4 +1,4 @@
-// test: skip_on(.ANDROID, .WASM, reason = "needs Window_Creation, which has no wasm target") serial
+// test: skip_on(.ANDROID, .IOS, .WASM, reason = "Window_Creation makes no windows on Android, iOS or wasm") serial
 // Window_Creation and Input against the real window system (AppKit, Win32 or X11): windows open
 // and report their size through the event pump, key and mouse events posted to a window come back
 // as Input events routed to that window (a click must not end the program), and closing a window
@@ -199,6 +199,15 @@ main :: () {
 
     assert(closed, "no QUIT after closing the second window");
     assert(seen[0].quits == 0, "closing the second window sent QUIT to the first");
+
+    // The request is all that happens: the window stays until the program closes it.
+    #if OS == .LINUX {
+        attributes: XWindowAttributes;
+
+        assert(XGetWindowAttributes(x_global_display, second, *attributes) != 0, "the window was destroyed");
+        assert(attributes.map_state != IsUnmapped, "the window was unmapped");
+    }
+
     close_like_the_user(first);
     closed = pump(windows, seen, (seen: [] Seen) -> bool {
         return seen[0].quits > 0;

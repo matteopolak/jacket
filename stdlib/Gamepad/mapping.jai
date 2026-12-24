@@ -37,7 +37,10 @@ get_guid_string :: (bustype: s16, vendor: s16, product: s16, version: s16) -> te
     return result;
 }
 
-// Parses one SDL mapping line. Returns the mapping and whether the line was valid. The caller owns
+// Parses one SDL mapping line. Returns the mapping and whether the line was valid. Fields for inputs that have no
+// [SDL_Input_Target] (the `misc` and `paddle` buttons, `touchpad`) and the `crc`, `hint`, `sdk`, `type` and `face`
+// qualifiers are skipped. An entry for half an axis (`+a2`, `-lefty`) or an inverted one (`a1~`) cannot be held and is
+// left out of the mapping. The caller owns
 // the result: free its `guid`, `name` and `platform` strings and its `mappings` array.
 //
 // ```jai
@@ -84,6 +87,28 @@ parse_gamepad_mapping_string :: (input: string) -> map: SDL_Gamepad_Mapping, suc
             continue;
         }
 
+        if is_skipped_field(target_name) continue;
+
+        // `+` or `-` picks half of an axis and `~` turns one round. Such an entry is checked like any other, then left out.
+        held := true;
+
+        if target_name.count > 0 && (target_name[0] == #char "+" || target_name[0] == #char "-") {
+            target_name = slice(target_name, 1, target_name.count);
+            held = false;
+        }
+
+        if source[0] == #char "+" || source[0] == #char "-" {
+            source = slice(source, 1, source.count);
+            held = false;
+        }
+
+        if source.count > 1 && source[source.count - 1] == #char "~" {
+            source = slice(source, 0, source.count - 1);
+            held = false;
+        }
+
+        if source.count == 0 return .{}, false;
+
         entry: SDL_Input_Map;
         entry.target = input_name_to_input_target(target_name);
         if entry.target == .UNINITIALIZED return .{}, false;
@@ -114,7 +139,7 @@ parse_gamepad_mapping_string :: (input: string) -> map: SDL_Gamepad_Mapping, suc
             entry.index = value;
         }
 
-        array_add(*result.mappings, entry);
+        if held array_add(*result.mappings, entry);
     }
 
     committed = true;
@@ -136,6 +161,17 @@ input_names := string.[
     "dpleft", "dpright", "dpup", "dpdown", "back", "guide", "start",
     "leftshoulder", "rightshoulder", "leftstick", "rightstick", "a", "b", "x", "y"
 ];
+
+// Names the SDL database uses that have nothing to set in an `SDL_Gamepad_Mapping`.
+skipped_names := string.[
+    "misc1", "misc2", "misc3", "misc4", "misc5", "misc6", "paddle1", "paddle2", "paddle3", "paddle4", "touchpad",
+    "crc", "hint", "sdk>=", "sdk<=", "type", "face"
+];
+
+is_skipped_field :: (name: string) -> bool {
+    for skipped_names if it == name return true;
+    return false;
+}
 
 hex_digits :: "0123456789abcdef";
 

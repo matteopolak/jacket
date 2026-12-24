@@ -1,4 +1,6 @@
 prepare :: (window: WT.Window_Type, wanted_msaa: s32) -> s32 {
+    if is_closed(window) return 0;
+
     existing := find(window);
     if existing return existing.samples;
 
@@ -34,17 +36,22 @@ prepare :: (window: WT.Window_Type, wanted_msaa: s32) -> s32 {
         value.native = created;
         value.samples = actual;
 
-        if contexts.count > 0 {
+        if shared_root != null {
             Create :: #type (display: *X.Display, config: X.GLXFBConfig, shared: X.GLXContext, direct: s32, attributes: *s32) -> X.GLXContext #c_call;
             create := cast(Create) X.glXGetProcAddress("glXCreateContextAttribsARB");
 
             Basic.assert(create != null, "native GLX shared-context entry point is unavailable");
             attributes := s32.[0x2091, 3, 0x2092, 3, 0x9126, 1, 0];
 
-            value.native = create(X.x_global_display, config, contexts[0].native, 1, attributes.data);
+            value.native = create(X.x_global_display, config, shared_root, 1, attributes.data);
             X.glXDestroyContext(X.x_global_display, created);
             Basic.assert(value.native != null, "native shared GLX context creation failed");
         }
+
+        // The first context outlives its window, so that textures and shaders do too.
+        if shared_root == null shared_root = value.native;
+
+        Lifecycle.listen(close_window);
     } else #if OS == .WINDOWS {
         previous := Windows_Api.wglGetCurrentContext();
         previous_dc := Windows_Api.wglGetCurrentDC();
@@ -88,6 +95,8 @@ on_closing: Closing_Proc;
 // Selects the window's context. Returns false, selecting nothing, when the window has no context
 // (never prepared, or already closed).
 make_current :: (window: WT.Window_Type) -> bool {
+    if is_closed(window) return false;
+
     found := find(window);
     if found == null return false;
 
@@ -108,8 +117,10 @@ make_current :: (window: WT.Window_Type) -> bool {
     }
 
     #if OS == .MACOS Cocoa.void_message(found.native, "makeCurrentContext");
-    else #if OS == .LINUX Basic.assert(X.glXMakeCurrent(X.x_global_display, window, found.native) != 0, "GLX context selection failed");
-    else #if OS == .WINDOWS {
+    else #if OS == .LINUX {
+        selected := X.glXMakeCurrent(X.x_global_display, window, found.native);
+        Basic.assert(selected != 0, "GLX context selection failed");
+    } else #if OS == .WINDOWS {
         dc := found.aux;
         if found.retiring dc = found.retirement_dc;
         select_wgl(dc, found.native, window, "select");
@@ -121,6 +132,25 @@ make_current :: (window: WT.Window_Type) -> bool {
     }
 
     return true;
+}
+
+// Whether the window is gone, so that nothing can be drawn into it or asked about it.
+is_closed :: (window: WT.Window_Type) -> bool {
+    #if OS == .LINUX return Connection.is_closed(window);
+    else return false;
+}
+
+// Selects no window: what is drawn from here on goes nowhere, and textures stay usable.
+select_none :: () {
+    #if OS == .LINUX {
+        if !shared_root return;
+
+        selected := X.glXMakeCurrent(X.x_global_display, X.None, shared_root);
+
+        Basic.assert(selected != 0, "GLX context selection failed");
+        // A render target still bound here would take the drawing.
+        if GL.gl.glBindFramebuffer GL.gl.glBindFramebuffer(GL.GL_FRAMEBUFFER, 0);
+    }
 }
 
 // Does nothing for a window without a context.
@@ -156,9 +186,14 @@ swap :: (window: WT.Window_Type, vsync: bool) {
             swap_loaded_for = found.native;
         }
 
-        if GL.gl.wglSwapIntervalEXT Basic.assert(GL.gl.wglSwapIntervalEXT(cast(s32) vsync) != 0, "WGL swap interval failed");
+        if GL.gl.wglSwapIntervalEXT {
+            set := GL.gl.wglSwapIntervalEXT(cast(s32) vsync);
+            Basic.assert(set != 0, "WGL swap interval failed");
+        }
 
-        Basic.assert(Windows_Api.SwapBuffers(found.aux) != 0, "native window buffer swap failed");
+        swapped := Windows_Api.SwapBuffers(found.aux);
+
+        Basic.assert(swapped != 0, "native window buffer swap failed");
     }
 }
 
@@ -172,7 +207,7 @@ current_native :: () -> *void {
 Selection :: struct {
     native: *void;
     display_or_dc: *void;
-    drawable: u64;
+    #if OS == .LINUX drawable: X.GLXDrawable;
 }
 
 capture :: () -> Selection {
@@ -223,6 +258,10 @@ share_owner_selection :: () -> Selection {
         Basic.assert(shared_root != null);
         value.native = shared_root;
         value.display_or_dc = shared_dc;
+    } else #if OS == .LINUX {
+        // Only names the share group: nothing that needs a drawable is selected from this.
+        Basic.assert(shared_root != null);
+        value.native = shared_root;
     } else {
         Basic.assert(false, "this backend has no detached share-owner context");
     }
@@ -241,20 +280,26 @@ Lifecycle :: #import "internal/window/lifecycle";
     Cocoa :: #import "internal/window/cocoa";
     Objc_Api :: #import "internal/bindings/objc-api";
 
-    objc :: #library,system "objc"; @native(external)
-    message :: () #foreign objc "objc_msgSend";
-    native_gl :: #library,system "OpenGL"; @native(external)
-    native_current_context :: () -> *void #foreign native_gl "CGLGetCurrentContext";
-    native_set_context :: (native: *void) -> s32 #foreign native_gl "CGLSetCurrentContext";
+    Mac :: #import "macOS";
+
+    message :: Objc_Api.objc_msgSend;
+
+    native_current_context :: () -> *void {
+        return cast(*void) Mac.CGLGetCurrentContext();
+    }
+
+    native_set_context :: (native: *void) -> s32 {
+        return cast(s32) Mac.CGLSetCurrentContext(cast(Mac.CGLContextObj) native);
+    }
 }
 
 #if OS == .LINUX {
     X :: #import "X11";
     Link :: #import "internal/window/x11-link";
+    Connection :: #import "internal/window/connection";
 
-    native_glx :: #library,system "GLX"; @native(external)
-    current_display :: () -> *X.Display #foreign native_glx "glXGetCurrentDisplay";
-    current_drawable :: () -> X.GLXDrawable #foreign native_glx "glXGetCurrentDrawable";
+    current_display :: X.glXGetCurrentDisplay;
+    current_drawable :: X.glXGetCurrentDrawable;
 }
 
 #if OS == .WINDOWS {
@@ -286,7 +331,9 @@ Lifecycle :: #import "internal/window/lifecycle";
         // Copy the immutable pixel format exactly, including multisampling.
         bounds: Windows_Api.RECT;
 
-        Basic.assert(Windows_Api.GetWindowRect(value.window, *bounds) != 0, "retirement surface placement failed");
+        placed := Windows_Api.GetWindowRect(value.window, *bounds);
+
+        Basic.assert(placed != 0, "retirement surface placement failed");
         name := u16.[83, 84, 65, 84, 73, 67, 0];
 
         value.retirement_window = Windows_Api.CreateWindowExW(0, name.data, null, 0, bounds.left, bounds.top, 1, 1, null, null, null, null);
@@ -296,8 +343,14 @@ Lifecycle :: #import "internal/window/lifecycle";
         format := Windows_Api.GetPixelFormat(value.aux);
         descriptor: Windows_Api.PIXELFORMATDESCRIPTOR;
 
-        Basic.assert(format != 0 && Windows_Api.DescribePixelFormat(value.aux, format, cast(u32) size_of(Windows_Api.PIXELFORMATDESCRIPTOR), *descriptor) != 0, "retirement pixel format query failed");
-        Basic.assert(Windows_Api.SetPixelFormat(value.retirement_dc, format, *descriptor) != 0, "retirement pixel format installation failed");
+        described: s32;
+
+        if format != 0 described = Windows_Api.DescribePixelFormat(value.aux, format, cast(u32) size_of(Windows_Api.PIXELFORMATDESCRIPTOR), *descriptor);
+
+        Basic.assert(described != 0, "retirement pixel format query failed");
+        installed := Windows_Api.SetPixelFormat(value.retirement_dc, format, *descriptor);
+
+        Basic.assert(installed != 0, "retirement pixel format installation failed");
     }
 
     log_wgl_creation_failure :: (window: Windows_Api.HWND, samples: s32, error_after_cleanup: u32, previous: Windows_Api.HGLRC, previous_dc: Windows_Api.HDC) {
@@ -325,7 +378,11 @@ Lifecycle :: #import "internal/window/lifecycle";
             style := Windows_Api.GetClassLongW(window, .GCL_STYLE);
 
             Basic.assert(style != 0 || cast(u32) Windows_Api.GetLastError() == 0, "WGL diagnostic window class query failed");
-            if (style & (Windows_Api.CS_OWNDC | 0x40)) == 0 Basic.assert(Windows_Api.ReleaseDC(window, dc) != 0, "WGL diagnostic common DC release failed");
+
+            if (style & (Windows_Api.CS_OWNDC | 0x40)) == 0 {
+                released := Windows_Api.ReleaseDC(window, dc);
+                Basic.assert(released != 0, "WGL diagnostic common DC release failed");
+            }
         } else {
             context.logger("WGL target surface: GetDC failed during diagnostic capture\n", context.logger_data, Log_Info.{ common_flags = .ERROR });
         }
@@ -362,7 +419,24 @@ owned_native :: (native: *void) -> bool {
 }
 
 close_window :: (window: WT.Window_Type) {
-    #if OS == .MACOS {
+    #if OS == .LINUX {
+        for value, index: contexts if value.window == window {
+            previous := capture();
+
+            if on_closing on_closing(window, value.native);
+            if GL.gl.glFinish GL.gl.glFinish();
+
+            if previous.native == value.native {
+                select_none();
+            } else restore(previous);
+
+            if value.native != shared_root X.glXDestroyContext(X.x_global_display, value.native);
+
+            Basic.array_unordered_remove_by_index(*contexts, index);
+
+            return;
+        }
+    } else #if OS == .MACOS {
         for value, index: contexts if value.window == window {
             previous := capture();
             identity := Cocoa.result_message(value.native, "CGLContextObj", *void);
@@ -415,17 +489,27 @@ close_window :: (window: WT.Window_Type) {
             }
 
             if value.native != shared_root {
-                Basic.assert(Windows_Api.wglDeleteContext(value.native) != 0, "WGL context deletion failed");
-                Basic.assert(Windows_Api.ReleaseDC(value.retirement_window, value.retirement_dc) != 0, "retirement common DC release failed");
-                Basic.assert(Windows_Api.DestroyWindow(value.retirement_window) != 0, "retirement surface destruction failed");
+                deleted := Windows_Api.wglDeleteContext(value.native);
+
+                Basic.assert(deleted != 0, "WGL context deletion failed");
+                released := Windows_Api.ReleaseDC(value.retirement_window, value.retirement_dc);
+
+                Basic.assert(released != 0, "retirement common DC release failed");
+                destroyed := Windows_Api.DestroyWindow(value.retirement_window);
+
+                Basic.assert(destroyed != 0, "retirement surface destruction failed");
             }
 
             Windows_Api.SetLastError(0);
             style := Windows_Api.GetClassLongW(window, .GCL_STYLE); // A DWORD rather than a pointer.
 
             Basic.assert(style != 0 || cast(u32) Windows_Api.GetLastError() == 0, "native window class query failed");
+
             // The OS owns class/private DCs. Only common GetDC results need ReleaseDC.
-            if (style & (Windows_Api.CS_OWNDC | 0x40)) == 0 Basic.assert(Windows_Api.ReleaseDC(window, value.aux) != 0, "native window DC release failed");
+            if (style & (Windows_Api.CS_OWNDC | 0x40)) == 0 {
+                released := Windows_Api.ReleaseDC(window, value.aux);
+                Basic.assert(released != 0, "native window DC release failed");
+            }
 
             Basic.array_unordered_remove_by_index(*contexts, index);
 
@@ -433,6 +517,8 @@ close_window :: (window: WT.Window_Type) {
         }
     }
 }
+
+#scope_export
 
 find :: (window: WT.Window_Type) -> *Context {
     for *item: contexts if item.window == window return item;

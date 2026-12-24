@@ -43,9 +43,9 @@ initialize_application :: () -> bool {
 }
 
 create_content_window :: (width: s32, height: s32, title: string, x: s32, y: s32) -> *void {
+    if width <= 0 || height <= 0 return null;
     if !initialize_application() return null;
 
-    Basic.assert(width > 0 && height > 0, "native window dimensions must be positive");
     pool := autorelease_pool();
 
     defer release(pool);
@@ -118,7 +118,39 @@ next_event :: () -> *void {
     next := cast(Next) native_send;
     date := result_message(Objc_Api.objc_getClass("NSDate"), "distantPast", *void);
 
-    return next(application, Objc_Api.selector("nextEventMatchingMask:untilDate:inMode:dequeue:"), 0xffffffffffffffff, date, default_runloop_mode, 1);
+    return next(application, Objc_Api.selector("nextEventMatchingMask:untilDate:inMode:dequeue:"), 0xffffffffffffffff, date, cast(*void) Native_AppKit.NSDefaultRunLoopMode, 1);
+}
+
+// Ask for mouse entered, moved and exited events over the whole content of `window`, whichever app is active, so the
+// event queue wakes for the pointer.
+watch_pointer :: (window: *void) {
+    view := result_message(window, "contentView", *void);
+
+    if !view return;
+
+    Init :: #type (receiver: *void, selector: Objc_Api.Selector, rect: Objc_Api.NSRect, options: u64, owner: *void, info: *void) -> *void #c_call;
+    init := cast(Init) native_send;
+    allocated := result_message(native_class("NSTrackingArea"), "alloc", *void);
+    // entered and exited | moved | active always | the visible rectangle, which follows the view's size
+    area := init(allocated, Objc_Api.selector("initWithRect:options:owner:userInfo:"), .{}, 0x1 | 0x2 | 0x80 | 0x200, view, null);
+
+    argument_message(view, "addTrackingArea:", area);
+    release(area);
+}
+
+// Block until an event is waiting or `seconds` have passed, leaving the event in the queue.
+wait_for_event :: (seconds: float64) -> bool {
+    if !initialize_application() return false;
+
+    Next :: #type (receiver: *void, selector: Objc_Api.Selector, mask: u64, until: *void, mode: *void, dequeue: s8) -> *void #c_call;
+    next := cast(Next) native_send;
+    pool := autorelease_pool();
+
+    defer release(pool);
+
+    date := argument_result_message(native_class("NSDate"), "dateWithTimeIntervalSinceNow:", seconds, *void);
+
+    return next(application, Objc_Api.selector("nextEventMatchingMask:untilDate:inMode:dequeue:"), 0xffffffffffffffff, date, cast(*void) Native_AppKit.NSDefaultRunLoopMode, 0) != null;
 }
 
 dispatch_event :: (event: *void) {
@@ -240,17 +272,13 @@ STYLE_RESIZABLE :: 8;
 BACKING_BUFFERED :: 2;
 render_context_key: u64;
 
-objc :: #library,system "objc"; @native(external)
-appkit :: #library,system "AppKit"; @native(external)
-foundation :: #library,system "Foundation"; @native(external)
-default_runloop_mode: *void #elsewhere foundation "NSDefaultRunLoopMode";
-
-application_load :: () -> s8 #foreign appkit "NSApplicationLoad";
-
+Native_AppKit :: #import "Objective_C/AppKit";
 Objc :: #import "internal/objc-runtime";
 
+application_load :: Native_AppKit.NSApplicationLoad;
+
 native_class :: Objc.objc_getClass;
-native_send :: () #foreign objc "objc_msgSend";
+native_send :: Objc.objc_msgSend;
 set_association :: Objc.objc_setAssociatedObject;
 get_association :: Objc.objc_getAssociatedObject;
-#if CPU == .X64 native_send_stret :: () #foreign objc "objc_msgSend_stret";
+#if CPU == .X64 native_send_stret :: Objc.objc_msgSend_stret;

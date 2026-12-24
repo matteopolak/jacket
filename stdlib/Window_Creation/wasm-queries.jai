@@ -39,6 +39,8 @@ get_mouse_pointer_position :: (right_handed := false) -> x: int, y: int, success
 
 #scope_file
 
-jai_host_provides :: (name: *u8, count: u64) -> u32 #foreign;
-jai_canvas_pointer :: (x: *s32, y: *s32) -> u32 #foreign;
-jai_canvas_size :: (width: *u32, height: *u32) #foreign;
+Wasm_Host :: #import "internal/bindings/wasm-host";
+
+jai_host_provides :: Wasm_Host.jai_host_provides;
+jai_canvas_pointer :: Wasm_Host.jai_canvas_pointer;
+jai_canvas_size :: Wasm_Host.jai_canvas_size;

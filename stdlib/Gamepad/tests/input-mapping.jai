@@ -19,7 +19,7 @@ main :: () {
     malformed := string.[
         "", "guid-only", "guid,name,unknown:b1", "guid,name,a:b-1",
         "guid,name,a:b2147483648", "guid,name,a:h0", "guid,name,a:b1junk",
-        "guid,name,leftx:+a1", "guid,name,leftx:a1~", "guid,name,a:"
+        "guid,name,leftx:+", "guid,name,leftx:~", "guid,name,a:"
     ];
     for text: malformed {
         failed, ok := M.parse_gamepad_mapping_string(text);
@@ -27,6 +27,14 @@ main :: () {
         assert(failed.guid.data == null && failed.name.data == null);
         assert(failed.mappings.data == null);
     }
+
+    // Buttons with no target and the database's qualifiers leave the rest of the line usable.
+    extra, extra_ok := M.parse_gamepad_mapping_string("guid,Pad,crc:ab12,a:b0,misc1:b15,paddle1:b16,paddle4:b19,touchpad:b11,type:ps5,face:sony,hint:!SDL_GAMECONTROLLER_USE_BUTTON_LABELS:=1,sdk>=:29,sdk<=:30,b:b1,platform:Linux,");
+
+    assert(extra_ok);
+    assert(extra.platform == "Linux" && extra.mappings.count == 2);
+    assert(extra.mappings[0].target == .A && extra.mappings[1].target == .B);
+    M.release_mapping(extra);
 
     print("ok\n");
 }

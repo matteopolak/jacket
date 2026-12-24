@@ -13,6 +13,7 @@
 
 #module_parameters()(
     // `void` draws with `Simp`. To draw with something else, pass a type that has its own `Font` and texture procedures.
+    // Sources: [@ixilminiussi/hush, ui.jai:312]
     Type_Indicator: Type = void
 );
 

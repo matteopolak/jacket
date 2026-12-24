@@ -1,6 +1,6 @@
 // The type of a native window handle, so code can pass windows around without importing the
 // system's window module: an X11 `Window` on Linux, an `HWND` on Windows, an `NSWindow` pointer
-// on macOS and an `ANativeWindow` pointer on Android.
+// on macOS, an `ANativeWindow` pointer on Android and a `UIWindow` pointer, untyped, on iOS.
 
 #if OS == .LINUX {
     // The native window handle on this system; `INVALID_WINDOW` is the one that names no window.
@@ -27,6 +27,13 @@
     // The native window handle on this system; `INVALID_WINDOW` is the one that names no window.
     // Sources: [@saverio-cioccolini/no_api, module.jai:61], [@unnabbo/no_api, module.jai:61], [@kevinw/peel, src/SGPU_App_Common.jai:708]
     Window_Type :: *Android.ANativeWindow;
+    // The value that names no window.
+    // Sources: [@yasinkaraaslan/gaco, Gaco/backends/opengl.jai:144], [@irvingwash/pcompa, main.jai:232], [@qiekn/jai-software-rasterizer, 666_playground/modules/Checkno/backend/gl.jai:109]
+    INVALID_WINDOW: Window_Type : null;
+} else #if OS == .IOS {
+    // The native window handle on this system; `INVALID_WINDOW` is the one that names no window.
+    // Sources: [@saverio-cioccolini/no_api, module.jai:61], [@unnabbo/no_api, module.jai:61], [@kevinw/peel, src/SGPU_App_Common.jai:708]
+    Window_Type :: *void;
     // The value that names no window.
     // Sources: [@yasinkaraaslan/gaco, Gaco/backends/opengl.jai:144], [@irvingwash/pcompa, main.jai:232], [@qiekn/jai-software-rasterizer, 666_playground/modules/Checkno/backend/gl.jai:109]
     INVALID_WINDOW: Window_Type : null;

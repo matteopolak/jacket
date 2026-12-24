@@ -18,10 +18,10 @@ os_clipboard_get_text :: () -> string {
     query_length := cast(Length) objc_send;
     length := query_length(value, selector("lengthOfBytesUsingEncoding:"), 4);
 
-    if !check_native(length <= 0x7fffffffffffffff, "native clipboard text exceeds string storage limits") return alloc_string(0);
+    if length > 0x7fffffffffffffff return unreadable("native clipboard text exceeds string storage limits");
     if length == 0 return alloc_string(0);
 
-    if !check_native(bytes != null, "native clipboard UTF-8 conversion failed") return alloc_string(0);
+    if bytes == null return unreadable("native clipboard UTF-8 conversion failed");
 
     return copy_string(.{ cast(int) length, bytes });
 }
@@ -106,12 +106,12 @@ os_clipboard_set_bitmap :: (width: s32, height: s32, pixels: *u8, channels: s32,
 Objc_Api :: #import "internal/bindings/objc-api";
 
 NSBitmapFormatAlphaNonpremultiplied :: 1 << 1;
-objc :: #library,system "objc"; @native(external)
-appkit :: #library,system "AppKit"; @native(external)
-application_load :: () -> s8 #foreign appkit "NSApplicationLoad";
-objc_send :: () #foreign objc "objc_msgSend";
 
+Native_AppKit :: #import "Objective_C/AppKit";
 Objc :: #import "internal/objc-runtime";
+
+application_load :: Native_AppKit.NSApplicationLoad;
+objc_send :: Objc.objc_msgSend;
 
 objc_class :: Objc.objc_getClass;
 selector :: Objc.sel_registerName;

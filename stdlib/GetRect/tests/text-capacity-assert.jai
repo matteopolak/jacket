@@ -1,4 +1,4 @@
-// test: skip_on(.ANDROID, .WASM, reason = "needs a native window, and Window_Type has no wasm target") should_fail("text input capacity exceeded")
+// test: skip_on(.ANDROID, .IOS, .WASM, reason = "needs OpenGL, which has no binding for Android, iOS or wasm") should_fail("text input capacity exceeded")
 #import "Basic";
 G :: #import "GetRect";
 

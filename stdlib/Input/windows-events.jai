@@ -7,6 +7,7 @@ set_custom_cursor_handling :: (is_custom: bool) {
 // Collects the events of all windows into `events_this_frame` and the button states. Call once per frame.
 // Sources: [@konnortimmons1297/code_searcher, code_search.jai:558], [@irvingwash/pcompa, main.jai:210], [@arjenwitteveen/jai-midi, examples/keys.jai:86]
 update_window_events :: () {
+    Hooks.left_button = left_button;
     input_per_frame_event_and_flag_update();
     message: MSG;
     while PeekMessageW(*message, null, 0, 0, PM_REMOVE) != 0 {
@@ -90,7 +91,19 @@ MyWindowProc :: (hwnd: HWND, message: u32, wParam: WPARAM, lParam: LPARAM) -> s6
     }
 
     if message == WM_CHAR {
-        if wParam > 31 emit_windows_text(hwnd, cast(u32) wParam);
+        // UTF-16: a character beyond the first 65536, such as an emoji, comes as two messages. Ctrl+Backspace
+        // sends DEL, which is no text.
+        unit := cast(u32) wParam;
+
+        if unit >= 0xD800 && unit <= 0xDBFF {
+            high_surrogate = unit;
+        } else if unit >= 0xDC00 && unit <= 0xDFFF {
+            if high_surrogate emit_windows_text(hwnd, 0x10000 + ((high_surrogate - 0xD800) << 10) + (unit - 0xDC00));
+            high_surrogate = 0;
+        } else if unit > 31 && unit != 127 {
+            emit_windows_text(hwnd, unit);
+        }
+
         return 0;
     }
 
@@ -110,7 +123,7 @@ MyWindowProc :: (hwnd: HWND, message: u32, wParam: WPARAM, lParam: LPARAM) -> s6
             // Release held keys on focus loss; otherwise a missed native key-up
             // would leave the application stuck in a pressed state.
             for state, index: input_button_states {
-                if state & .DOWN emit_windows_button(hwnd, cast(Key_Code) index, false, false);
+                if state & .DOWN && follows_focus(cast(Key_Code) index) emit_windows_button(hwnd, cast(Key_Code) index, false, false);
             }
 
         }
@@ -142,6 +155,11 @@ MyWindowProc :: (hwnd: HWND, message: u32, wParam: WPARAM, lParam: LPARAM) -> s6
 
     if message == WM_DESTROY Window_Lifecycle.notify_closed(hwnd);
 
+    // Alt or F10 pressed on its own moves to the menu bar. In a window without one it would open the window's own menu,
+    // which holds the program and takes the keys that follow: a `c` closes the window. Alt+Space, which opens that menu
+    // on purpose, has its character in `lParam`.
+    if message == WM_SYSCOMMAND && (wParam & 0xfff0) == SC_KEYMENU && !lParam && !GetMenu(hwnd) return 0;
+
     if message == WM_CLOSE {
         event: Event;
         event.type = .QUIT;
@@ -155,24 +173,40 @@ MyWindowProc :: (hwnd: HWND, message: u32, wParam: WPARAM, lParam: LPARAM) -> s6
 
     if message == WM_LBUTTONDOWN || message == WM_LBUTTONUP {
         emit_windows_button(hwnd, .MOUSE_BUTTON_LEFT, message == WM_LBUTTONDOWN, false, windows_mouse_modifiers(wParam));
+        capture_while_held(hwnd, message == WM_LBUTTONDOWN, wParam);
         return 0;
     }
 
     if message == WM_RBUTTONDOWN || message == WM_RBUTTONUP {
         emit_windows_button(hwnd, .MOUSE_BUTTON_RIGHT, message == WM_RBUTTONDOWN, false, windows_mouse_modifiers(wParam));
+        capture_while_held(hwnd, message == WM_RBUTTONDOWN, wParam);
         return 0;
     }
 
     if message == WM_MBUTTONDOWN || message == WM_MBUTTONUP {
         emit_windows_button(hwnd, .MOUSE_BUTTON_MIDDLE, message == WM_MBUTTONDOWN, false, windows_mouse_modifiers(wParam));
+        capture_while_held(hwnd, message == WM_MBUTTONDOWN, wParam);
         return 0;
     }
 
     if message == WM_XBUTTONDOWN || message == WM_XBUTTONUP {
         code := Key_Code.MOUSE_BUTTON_EXTRA_1;
         if ((wParam >> 16) & 0xffff) == 2 code = .MOUSE_BUTTON_EXTRA_2;
+
         emit_windows_button(hwnd, code, message == WM_XBUTTONDOWN, false, windows_mouse_modifiers(wParam));
+        capture_while_held(hwnd, message == WM_XBUTTONDOWN, wParam);
+
         return 1;
+    }
+
+    // Another window took the mouse, so the releases will go there.
+    // `SetCapture` on the window that has it may name that window itself, which took nothing.
+    if message == WM_CAPTURECHANGED && cast(HWND) lParam != hwnd {
+        for code: Key_Code.[.MOUSE_BUTTON_LEFT, .MOUSE_BUTTON_RIGHT, .MOUSE_BUTTON_MIDDLE, .MOUSE_BUTTON_EXTRA_1, .MOUSE_BUTTON_EXTRA_2] {
+            if input_button_states[cast(int) code] & .DOWN emit_windows_button(hwnd, code, false, false);
+        }
+
+        return 0;
     }
 
     return DefWindowProcW(hwnd, message, wParam, lParam);
@@ -180,10 +214,21 @@ MyWindowProc :: (hwnd: HWND, message: u32, wParam: WPARAM, lParam: LPARAM) -> s6
 
 #scope_module
 Native_Fields :: #import "internal/input/native-fields";
+Hooks :: #import "internal/input/windows-hooks";
 Window_Lifecycle :: #import "internal/window/lifecycle";
 Devices :: #import "internal/input/windows-devices";
 
 custom_cursor := false;
+high_surrogate: u32; // the first half of a character, until `WM_CHAR` brings the second
+
+// A window keeps the mouse while a button pressed in it is held, so that a release outside it, which ends a drag,
+// still arrives. The low bits of a mouse message's `wParam` name the buttons held after it.
+capture_while_held :: (hwnd: HWND, down: bool, wParam: WPARAM) {
+    MK_BUTTONS :: 0x1 | 0x2 | 0x10 | 0x20 | 0x40;
+
+    if down SetCapture(hwnd);
+    else if !(wParam & MK_BUTTONS) ReleaseCapture();
+}
 
 Pointer_Record :: struct {
     window: HWND;
@@ -252,6 +297,10 @@ windows_modifiers :: () -> Event.Modifier_Flags {
     flags.cmd_meta_pressed = GetKeyState(cast(s32) VK_LWIN) < 0 || GetKeyState(cast(s32) VK_RWIN) < 0;
 
     return flags;
+}
+
+left_button :: (window: HWND, down: bool) {
+    emit_windows_button(window, .MOUSE_BUTTON_LEFT, down, false);
 }
 
 emit_windows_button :: (window: HWND, key: Key_Code, down: bool, repeat: bool, flags: Event.Modifier_Flags = windows_modifiers()) {

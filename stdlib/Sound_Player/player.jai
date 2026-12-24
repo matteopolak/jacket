@@ -131,6 +131,10 @@ sound_player_shutdown :: () {
 }
 
 #scope_module
+
+// How many categories streams can be sorted into.
+MAX_SOUND_CATEGORIES :: 64;
+
 audio_fatal :: (message: string) {
     // A caller's assertion callback may return. Never continue unsafe teardown
     // or a failed decode loop, even with optional assertions disabled.
@@ -227,6 +231,7 @@ start_playing :: (stream: *Sound_Stream) {
 
     stream.marked = true;
     update_desired_rate(stream);
+    stream.current_rate = stream.desired_rate;
     update_panning(stream);
     prepare_decoder_pages(stream);
     array_add(*active_streams, stream);
@@ -341,8 +346,7 @@ pre_entity_update :: () {
 
     for stream: active_streams {
         stream.marked = player_config.keep_sounds_alive_by_default;
-        if !(stream.user_flags & .REPEATING) && stream.repeat_end_position >= 0 && stream.play_cursor >= cast(float64) stream.repeat_end_position
-            stream.internal_flags |= .FADING_OUT;
+        if stream_played_out(stream, stream_end_frame(stream)) stream.internal_flags |= .FADING_OUT;
         stream.samples_streamed_since_entity_update = 0;
     }
 }
@@ -658,6 +662,17 @@ prepare_decoder_pages :: (stream: *Sound_Stream) {
         window.start = start;
         window.end = end;
         window.repeat_base = repeat_base;
+    }
+
+    // A damaged sound's stream ends where its packets do.
+    if decoder.damaged_end >= 0 {
+        if stream.repeat_end_position > decoder.damaged_end {
+            log_error("Sound_Player: this Ogg sound is damaged; its stream ends at frame %", decoder.damaged_end);
+            stream.repeat_end_position = decoder.damaged_end;
+        }
+
+        stream.samples_needed_to_start_playing = min(stream.samples_needed_to_start_playing, decoder.damaged_end);
+        if stream.repeat_end_position <= stream.repeat_start_position stream.user_flags &= ~ .REPEATING;
     }
 
     if stream.internal_flags & .WAITING_FOR_INITIAL_DECODER_PAGES {

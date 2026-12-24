@@ -5,7 +5,11 @@ init_gamepad :: () {
 
     owns_event_queue := SDL.SDL_WasInit(SDL.SDL_INIT_EVENTS) == 0;
 
-    sdl_set_main_ready();
+    // SDL would catch SIGINT and SIGTERM and wait for an event queue that nothing here reads. A caller
+    // with its own queue has already chosen.
+    if owns_event_queue SDL.SDL_SetHint(SDL.SDL_HINT_NO_SIGNAL_HANDLERS, "1");
+
+    SDL.SDL_SetMainReady();
     result := SDL.SDL_InitSubSystem(SDL.SDL_INIT_GAMECONTROLLER);
 
     Basic.assert(result == 0, "SDL2 game-controller initialization failed");
@@ -15,7 +19,10 @@ init_gamepad :: () {
         // avoid accumulating duplicate raw SDK events that this module never drains.
         SDL.SDL_GameControllerEventState(0);
         SDL.SDL_JoystickEventState(0);
-        Basic.assert(SDL.SDL_GameControllerEventState(-1) == 0 && SDL.SDL_JoystickEventState(-1) == 0, "SDL2 polling event configuration failed");
+        controller_events := SDL.SDL_GameControllerEventState(-1);
+        joystick_events := SDL.SDL_JoystickEventState(-1);
+
+        Basic.assert(controller_events == 0 && joystick_events == 0, "SDL2 polling event configuration failed");
     }
 
     gamepad.buttons = .{ Input.GAMEPAD_BUTTON_COUNT, button_storage.data };
@@ -43,9 +50,10 @@ update_gamepad :: () {
 
         for index: 0..count - 1 {
             if SDL.SDL_IsGameController(cast(s32) index) == SDL.SDL_FALSE continue;
+
+            // One that is listed may not open, as when the user has no right to read its device file.
             controller = SDL.SDL_GameControllerOpen(cast(s32) index);
-            Basic.assert(controller != null, "SDL2 game-controller open failed");
-            break;
+            if controller break;
         }
     }
 
@@ -89,8 +97,6 @@ update_gamepad :: () {
 }
 
 #scope_module
-sdk_lifetime :: #library,system "SDL2";
-sdl_set_main_ready :: () #foreign sdk_lifetime "SDL_SetMainReady";
 initialized := false;
 controller: *SDL.SDL_GameController;
 button_storage: [Input.GAMEPAD_BUTTON_COUNT] Key_Current_State;
@@ -123,5 +129,7 @@ update_button :: (index: int, down: bool) {
     event.type = .KEYBOARD;
     event.key_code = code;
     event.key_pressed = cast(u32) down;
+    if !Input.events_this_frame.allocator.proc Input.events_this_frame.allocator = context.default_allocator;
+
     Basic.array_add(*Input.events_this_frame, event);
 }
