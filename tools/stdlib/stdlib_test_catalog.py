@@ -5,7 +5,8 @@ docs/tools/jacket-test.md), not here. What is left is `tests/compiler/regression
 Every top-level `*.jai` file of a test directory is a case that must build and exit 0 in each
 mode; sub-directories hold helpers and fixtures and are never discovered.
 
-A test is one file. Directive lines at the end of the file refine its case with the keys in
+A test is one file. The CPUs that a `// test: only(.X64, ...)` line gives to `jacket test` hold here
+too. Directive lines at the end of the file refine its case with the keys in
 ROW_KEYS (expected output, required platform, unsupported modes, ...), one per line, the value
 JSON:
 
@@ -99,6 +100,8 @@ def test_directories(root=ROOT):
 
 DIRECTIVE = re.compile(r"^// test\.(\w+): (.*)$")
 SOURCE_LINE = re.compile(r"^//[/!]?\s*(?:Ours|Cites):")
+ONLY = re.compile(r"^// test:.*?\bonly\(([^\")]*)")
+CPUS = {".X64": "x64", ".ARM64": "arm64"}
 
 
 def directives(path):
@@ -124,6 +127,17 @@ def directives(path):
     return dict(reversed(found.items()))
 
 
+def required_cpus(path):
+    """The CPUs the `// test: only(...)` lines of the file at `path` name; empty when any will do."""
+    return [
+        cpu
+        for line in path.read_text(encoding="utf-8").splitlines()
+        if (match := ONLY.match(line))
+        for name, cpu in CPUS.items()
+        if name in re.split(r"[,\s]+", match.group(1))
+    ]
+
+
 def case_id(root, directory, name):
     prefix = COMPILER_DIRECTORIES.get(directory.relative_to(root).as_posix())
     if prefix is not None:
@@ -143,6 +157,9 @@ def entries(root=ROOT):
             row = directives(path)
             if "/" in name and not row:
                 continue
+            cpus = required_cpus(path)
+            if cpus:
+                row.setdefault("required_cpu", cpus)
             case = {
                 **row,
                 "id": case_id(root, directory, name),
@@ -209,8 +226,9 @@ def unavailable_reason(case, mode, actual_platform=None):
         else (actual_platform or "").partition("-")[2].partition("-")[0]
     )
     required_cpu = case.get("required_cpu")
-    if required_cpu and target_cpu and target_cpu != required_cpu:
-        return f"requires actual {required_cpu} CPU; execution remains required, not passed on {target_cpu}"
+    required_cpu = [required_cpu] if isinstance(required_cpu, str) else required_cpu
+    if required_cpu and target_cpu and target_cpu not in required_cpu:
+        return f"requires actual {'/'.join(required_cpu)} CPU; execution remains required, not passed on {target_cpu}"
     return None
 
 

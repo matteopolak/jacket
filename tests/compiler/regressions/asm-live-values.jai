@@ -1,3 +1,4 @@
+// test: only(.X64, .ARM64, reason = "`#asm` of these two CPUs")
 // Values the compiler keeps in registers around an `#asm` block are unchanged by it, whatever
 // registers of each class the block takes: the registers a procedure has to give back, on either CPU.
 // Ours: the block planner and each backend save what a block overwrites.
