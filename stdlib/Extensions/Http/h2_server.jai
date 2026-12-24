@@ -414,6 +414,19 @@ h2_send_response :: (ctx: *H2_Server_Stream, response: *Response) {
     config := *conn.server.app.config;
     request := *ctx.frame.request;
 
+    valid := response.status >= 100 && response.status <= HTTP_LAST_STATUS;
+
+    for response.headers if !field_syntax_ok(it) valid = false;
+
+    if !valid {
+        // What the HTTP/1.1 writer refuses, answered as it answers.
+        if response.source close_source(response.source);
+
+        failure := internal_error("the handler produced an invalid response");
+
+        response.* = problem_response(request, failure);
+    }
+
     fields: [..] Header_Field;
     fields.allocator = temp;
 
