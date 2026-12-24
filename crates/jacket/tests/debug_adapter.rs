@@ -469,6 +469,18 @@ fn a_failed_check_stops_at_its_line_with_the_message() {
     let (frame, procedure, line) = debugger.frame(&thread);
 
     assert_eq!((procedure.as_str(), line), ("fail", 5));
+
+    // What an editor shows at the stop.
+    let info = debugger
+        .client
+        .ok("exceptionInfo", json!({"threadId": thread}));
+
+    assert!(
+        info["description"]
+            .as_str()
+            .is_some_and(|text| text.contains("bounds")),
+        "{info}"
+    );
     assert_eq!(debugger.evaluate(&frame, "n"), "5");
     debugger.client.ok("continue", json!({"threadId": thread}));
 

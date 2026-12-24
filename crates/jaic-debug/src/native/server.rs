@@ -29,6 +29,8 @@ pub type Build<'a> = dyn FnMut(&Value, &mut String) -> Result<Built, String> + '
 enum Incoming {
     Editor(Option<Value>),
     Lldb(Option<Value>),
+    /// A stream stopped making sense: why, naming whose it is.
+    Garbled(String),
 }
 
 /// The streams of a session.
@@ -50,6 +52,14 @@ impl Wire {
         )?;
 
         Ok(self.seq)
+    }
+
+    /// Sends `lldb-dap` the editor's answer to its request `seq`.
+    fn answer(&mut self, seq: i64, mut response: Value) -> io::Result<()> {
+        self.seq += 1;
+        response["seq"] = self.seq.into();
+        response["request_seq"] = seq.into();
+        write_message(&mut self.to_lldb, &response)
     }
 
     fn next(&mut self) -> Option<Incoming> {
@@ -100,6 +110,8 @@ struct Server<'a, W: Write> {
     seq: i64,
     /// The editor's request behind each one forwarded to `lldb-dap`.
     forwarded: HashMap<i64, (i64, String)>,
+    /// `lldb-dap`'s request behind each one passed on to the editor.
+    asked: HashMap<i64, i64>,
     /// The last error the program printed, to show at the stop of a failed check.
     printed: String,
     build: &'a mut Build<'a>,
@@ -182,6 +194,29 @@ impl<W: Write> Server<'_, W> {
             return self.respond(request, &command, Err(e));
         }
 
+        // The editor knows a request by its own number, `lldb-dap` by the one it went under.
+        if command == "cancel"
+            && let Some(cancelled) = arguments["requestId"].as_i64()
+        {
+            let sent = self.forwarded.iter().find(|(_, held)| held.0 == cancelled);
+            let Some((&sent, _)) = sent else {
+                // Answered already, or answered here: nothing is left to cancel.
+                return self.respond(request, &command, Ok(json!({})));
+            };
+
+            arguments["requestId"] = sent.into();
+        }
+
+        // `lldb-dap` knows the stop of a failed check as a breakpoint.
+        if command == "exceptionInfo"
+            && self.session.failed_check().is_some()
+            && arguments["threadId"].as_i64() == self.session.failed_check()
+        {
+            let info = json!({"exceptionId": "runtime check", "description": self.printed, "breakMode": "always"});
+
+            return self.respond(request, &command, Ok(info));
+        }
+
         match self.session.handle(&command, &arguments) {
             Reply::Here(result) => self.respond(request, &command, result),
             Reply::Forward => match self.session.lldb().send(&command, &arguments) {
@@ -230,7 +265,15 @@ impl<W: Write> Server<'_, W> {
         }
 
         if message["type"] != "response" {
+            if message["type"] == "request"
+                && let Some(seq) = message["seq"].as_i64()
+            {
+                // The number [`Server::send_editor`] gives it next.
+                self.asked.insert(self.seq + 1, seq);
+            }
+
             self.note(&mut message);
+
             return self.send_editor(message);
         }
 
@@ -284,6 +327,10 @@ impl<W: Write> Server<'_, W> {
         let mut launched = false;
         let served = self.exchange(&mut launched);
 
+        // `lldb-dap` is ended once this returns: a `disconnect` still with it has to be done,
+        // or the program it was to end runs on.
+        self.finish_disconnect();
+
         // An editor that is gone without a `disconnect` leaves no program behind: ending
         // `lldb-dap` alone would let it run on.
         if launched {
@@ -302,18 +349,73 @@ impl<W: Write> Server<'_, W> {
         }
     }
 
+    fn finish_disconnect(&mut self) {
+        let pending = self
+            .forwarded
+            .iter()
+            .find(|(_, held)| held.1 == "disconnect");
+        let Some((&seq, _)) = pending else {
+            return;
+        };
+
+        while let Some(incoming) = self.session.lldb().next() {
+            match incoming {
+                Incoming::Lldb(Some(message))
+                    if message["type"] == "response" && message["request_seq"] == seq =>
+                {
+                    return;
+                }
+                Incoming::Lldb(None) | Incoming::Garbled(_) => return,
+                _ => {}
+            }
+        }
+    }
+
+    /// `lldb-dap` is of no more use: every request still with it fails, the editor is told the
+    /// session is over, and the reason is the session's error.
+    fn lost(&mut self, reason: String) -> io::Result<()> {
+        let mut pending: Vec<(i64, String)> =
+            self.forwarded.drain().map(|(_, held)| held).collect();
+
+        pending.sort_unstable();
+
+        for (request, command) in pending {
+            self.respond(request, &command, Err(reason.clone()))?;
+        }
+
+        self.send_editor(json!({"type": "event", "event": "terminated"}))?;
+
+        Err(io::Error::other(reason))
+    }
+
     /// Passes messages on until either stream ends.
     fn exchange(&mut self, launched: &mut bool) -> io::Result<()> {
+        // Set once the editor has asked for the end, after which `lldb-dap` may leave.
+        let mut ending = false;
+
         while let Some(incoming) = self.session.lldb().next() {
             match incoming {
                 Incoming::Editor(Some(message)) if message["type"] == "request" => {
                     *launched |= message["command"] == "launch";
+                    ending |= message["command"] == "disconnect";
                     // Ended by the editor: nothing is left for the end of the session to end.
                     *launched &= message["command"] != "disconnect";
                     self.request(&message)?;
                 }
-                Incoming::Editor(Some(_)) => {}
+                Incoming::Editor(Some(message)) => {
+                    if let Some(seq) = message["request_seq"]
+                        .as_i64()
+                        .and_then(|seq| self.asked.remove(&seq))
+                    {
+                        // A failed write means `lldb-dap` is gone, which its stream reports.
+                        let _ = self.session.lldb().answer(seq, message);
+                    }
+                }
                 Incoming::Lldb(Some(message)) => self.relay(message)?,
+                Incoming::Lldb(None) if !ending => {
+                    return self.lost("lldb-dap ended unexpectedly".to_string());
+                }
+                Incoming::Garbled(reason) => return self.lost(reason),
                 Incoming::Editor(None) | Incoming::Lldb(None) => break,
             }
         }
@@ -325,17 +427,27 @@ impl<W: Write> Server<'_, W> {
 fn pump(
     reader: impl Read + Send + 'static,
     to: Sender<Incoming>,
+    whose: &'static str,
     from: fn(Option<Value>) -> Incoming,
 ) {
     std::thread::spawn(move || {
         let mut reader = BufReader::new(reader);
 
         loop {
-            // A stream that stops making sense is over, as one that ends is.
-            let message = read_message(&mut reader).ok().flatten();
-            let ended = message.is_none();
+            let (incoming, ended) = match read_message(&mut reader) {
+                Ok(message) => {
+                    let ended = message.is_none();
 
-            if to.send(from(message)).is_err() || ended {
+                    (from(message), ended)
+                }
+                Err(e) => {
+                    let reason = format!("{whose} sent a message that cannot be read: {e}");
+
+                    (Incoming::Garbled(reason), true)
+                }
+            };
+
+            if to.send(incoming).is_err() || ended {
                 break;
             }
         }
@@ -381,8 +493,8 @@ pub fn serve(
 ) -> io::Result<()> {
     let (sender, incoming) = mpsc::channel();
 
-    pump(input, sender.clone(), Incoming::Editor);
-    pump(from_lldb, sender, Incoming::Lldb);
+    pump(input, sender.clone(), "the editor", Incoming::Editor);
+    pump(from_lldb, sender, "lldb-dap", Incoming::Lldb);
 
     let wire = Wire {
         incoming,
@@ -396,6 +508,7 @@ pub fn serve(
         editor: output,
         seq: 0,
         forwarded: HashMap::default(),
+        asked: HashMap::default(),
         printed: String::new(),
         build,
     }
@@ -545,5 +658,139 @@ mod tests {
         drop(editor);
         server.join().unwrap();
         lldb.join().unwrap();
+    }
+
+    /// A session over an `lldb-dap` that the test plays: what the editor sends goes in, and
+    /// both what the editor reads and what `lldb-dap` is asked come out.
+    struct Played {
+        editor: Option<PipeWriter>,
+        from_server: BufReader<PipeReader>,
+        asked: BufReader<PipeReader>,
+        lldb: Option<PipeWriter>,
+        server: std::thread::JoinHandle<io::Result<()>>,
+    }
+
+    impl Played {
+        fn new() -> Self {
+            let (input, editor) = std::io::pipe().unwrap();
+            let (from_server, output) = std::io::pipe().unwrap();
+            let (asked, to_lldb) = std::io::pipe().unwrap();
+            let (from_lldb, lldb) = std::io::pipe().unwrap();
+            let server = std::thread::spawn(move || {
+                let mut build = |_: &Value, _: &mut String| Err("no build".to_string());
+
+                serve(input, output, from_lldb, to_lldb, &mut build)
+            });
+
+            Self {
+                editor: Some(editor),
+                from_server: BufReader::new(from_server),
+                asked: BufReader::new(asked),
+                lldb: Some(lldb),
+                server,
+            }
+        }
+
+        fn editor(&mut self, message: Value) {
+            write_message(self.editor.as_mut().unwrap(), &message).unwrap();
+        }
+
+        fn request(&mut self, seq: i64, command: &str, arguments: Value) {
+            self.editor(
+                json!({"seq": seq, "type": "request", "command": command, "arguments": arguments}),
+            );
+        }
+
+        /// The next message for the editor.
+        fn told(&mut self) -> Value {
+            read_message(&mut self.from_server).unwrap().unwrap()
+        }
+
+        /// The next message for `lldb-dap`.
+        fn asked(&mut self) -> Value {
+            read_message(&mut self.asked).unwrap().unwrap()
+        }
+
+        fn lldb(&mut self, message: Value) {
+            write_message(self.lldb.as_mut().unwrap(), &message).unwrap();
+        }
+    }
+
+    #[test]
+    fn the_editors_answer_to_a_request_of_lldbs_reaches_it() {
+        let mut played = Played::new();
+
+        played.lldb(json!({"seq": 40, "type": "request", "command": "runInTerminal"}));
+
+        let request = played.told();
+
+        played.editor(
+            json!({"seq": 1, "type": "response", "request_seq": request["seq"],
+            "command": "runInTerminal", "success": true, "body": {"processId": 5}}),
+        );
+
+        let answer = played.asked();
+
+        assert_eq!(answer["request_seq"], 40);
+        assert_eq!(answer["body"]["processId"], 5);
+    }
+
+    #[test]
+    fn a_cancel_names_the_request_as_lldb_knows_it() {
+        let mut played = Played::new();
+
+        played.request(30, "pause", json!({}));
+        let pause = played.asked();
+
+        played.request(31, "cancel", json!({"requestId": 30}));
+        assert_eq!(played.asked()["arguments"]["requestId"], pause["seq"]);
+    }
+
+    #[test]
+    fn an_lldb_dap_that_ends_is_reported() {
+        let mut played = Played::new();
+
+        played.request(1, "initialize", json!({}));
+        played.asked();
+        played.lldb = None;
+
+        let response = played.told();
+
+        assert_eq!(response["request_seq"], 1);
+        assert_eq!(response["success"], false);
+        assert!(
+            response["message"].as_str().unwrap().contains("lldb-dap"),
+            "{response}"
+        );
+        assert_eq!(played.told()["event"], "terminated");
+        assert!(played.server.join().unwrap().is_err());
+    }
+
+    #[test]
+    fn a_message_that_is_no_message_fails_the_session() {
+        let mut played = Played::new();
+
+        std::io::Write::write_all(
+            played.editor.as_mut().unwrap(),
+            b"Content-Length: 3\r\n\r\n{{{",
+        )
+        .unwrap();
+        assert!(played.server.join().unwrap().is_err());
+    }
+
+    #[test]
+    fn an_editor_that_goes_right_after_a_disconnect_still_has_the_program_ended() {
+        let mut played = Played::new();
+
+        played.request(1, "disconnect", json!({"terminateDebuggee": true}));
+
+        let disconnect = played.asked();
+
+        played.editor = None;
+        std::thread::sleep(std::time::Duration::from_millis(100));
+        // Still waiting for `lldb-dap`, which jacket ends once the session is over.
+        assert!(!played.server.is_finished());
+        played.lldb(json!({"type": "response", "request_seq": disconnect["seq"], "success": true}));
+        played.server.join().unwrap().unwrap();
     }
 }

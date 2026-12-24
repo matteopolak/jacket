@@ -254,6 +254,11 @@ impl<L: Lldb> Session<L> {
         Ok(body)
     }
 
+    /// The thread stopped in a failed check.
+    pub fn failed_check(&self) -> Option<i64> {
+        self.failed_check
+    }
+
     /// Whether `thread`, stopped at a breakpoint, is in a failed check; its stack is then shown
     /// from the frame whose check failed.
     pub fn stopped_in_check(&mut self, thread: i64) -> bool {
