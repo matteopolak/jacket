@@ -896,8 +896,9 @@ orm_expression :: (sql: *Orm_Sql, node: *Code_Node) {
 orm_literal :: (sql: *Orm_Sql, literal: *Code_Literal) {
     if literal.value_type == {
         case .NUMBER;
-            if literal.value_flags & .FLOAT print_to_builder(*sql.builder, "%", literal._float64);
-            else print_to_builder(*sql.builder, "%", literal._s64);
+            if literal.value_flags & .FLOAT append(*sql.builder, orm_float_literal(literal._float64));
+            else if literal.value_flags & .MINUS_SIGN print_to_builder(*sql.builder, "%", literal._s64);
+            else print_to_builder(*sql.builder, "%", literal._u64);
 
         case .STRING;
             print_to_builder(*sql.builder, "'%'", replace(literal._string, "'", "''",, temp));
@@ -911,6 +912,20 @@ orm_literal :: (sql: *Orm_Sql, literal: *Code_Literal) {
         case;
             orm_parameter(sql, literal);
     }
+}
+
+// `value` as SQL that reads back as the same number and is never an integer, whose division would
+// drop the fraction.
+orm_float_literal :: (value: float64) -> string {
+    if value != value return "'NaN'::float8";
+    if value == FLOAT64_INFINITY return "'Infinity'::float8";
+    if value == -FLOAT64_INFINITY return "'-Infinity'::float8";
+
+    text := tprint("%", formatFloat(value, mode = .SHORTEST));
+
+    for text if it == #char "." || it == #char "e" return text;
+
+    return tprint("%.0", text);
 }
 
 orm_column :: (sql: *Orm_Sql, node: *Code_Node) {

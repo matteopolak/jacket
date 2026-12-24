@@ -16,6 +16,7 @@ Account :: struct @pg_table(public.accounts) {
 
 main :: () {
     test_filter_functions();
+    test_number_literals();
     print("ok\n");
 }
 
@@ -44,6 +45,20 @@ test_filter_functions :: () {
     expect_sql(where_sql(#code Pg.if_some(team, #code flag)), "(%  or % )");
     // Anything else that does not read `it` is still one parameter.
     expect_sql(where_sql(#code it.email == trim(name)), "(\"email\" = % )");
+}
+
+// A number literal keeps its value and stays a float or an integer.
+test_number_literals :: () {
+    expect_sql(where_sql(#code it.ratio > 2.0), "(\"ratio\" > 2.0)");
+    expect_sql(where_sql(#code it.id / 2.0 > 1), "((\"id\" / 2.0) > 1)");
+    expect_sql(where_sql(#code it.ratio < 1.0e-7), "(\"ratio\" < 1e-07)");
+    expect_sql(where_sql(#code it.ratio < 0.1234567890123), "(\"ratio\" < 0.1234567890123)");
+    expect_sql(where_sql(#code it.ratio > -1.5), "(\"ratio\" > -1.5)");
+    expect_sql(where_sql(#code it.ratio < 1.0e300), "(\"ratio\" < 1e+300)");
+    expect_sql(where_sql(#code it.ratio < 0h7ff0000000000000), "(\"ratio\" < 'Infinity'::float8)");
+    expect_sql(where_sql(#code it.ratio < 0h7ff8000000000000), "(\"ratio\" < 'NaN'::float8)");
+    expect_sql(where_sql(#code it.id < 18446744073709551615), "(\"id\" < 18446744073709551615)");
+    expect_sql(where_sql(#code it.id > -5), "(\"id\" > -5)");
 }
 
 //= stdout

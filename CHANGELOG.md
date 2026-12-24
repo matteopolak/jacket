@@ -473,6 +473,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - Protobuf: `from_json` and `merge_json` fail with `.MISSING_REQUIRED` when a required field is missing, like `decode`.
 - `@property` takes types that reach themselves, and reports string arguments as they were before the property changed them.
 - Postgres filter functions such as `Pg.lower` and `Pg.if_some` always become SQL, and are compile errors outside a filter.
+- Postgres filters keep float and `u64` literals exact.
 
 #### Bindings
 

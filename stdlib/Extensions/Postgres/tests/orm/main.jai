@@ -90,6 +90,11 @@ test_select :: (db: *Pg.Connection) {
     check(error.kind == .NONE && all.count == 1 && all[0].id == 1, Pg.error_text(error));
     Pg.free(*users);
 
+    // A float literal divides as a float: 1 / 2.0 is not 0.
+    users, error = Pg.select(db, User, where = #code it.id / 2.0 == 0.5);
+    check(error.kind == .NONE && users.result.row_count == 1, tprint("a division by 2.0: % rows, %", users.result.row_count, Pg.error_text(error)));
+    Pg.free(*users);
+
     // A json field, by its document key.
     users, error = Pg.select(db, User, where = #code it.settings.theme == "dark" && it.settings.font_size > 10);
     all = Pg.fetch_all(*users);
