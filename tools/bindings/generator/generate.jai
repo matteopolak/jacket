@@ -743,7 +743,7 @@ MODULES :: Module.[
         infer_macro_enums = .["/sys/socket.h", "/netinet/", "/netinet6/", "/arpa/", "/netdb.h", "/net/", "/ifaddrs.h", "/sys/un.h", "/bits/socket", "/bits/sockaddr.h", "/bits/in.h", "/bits/netdb.h", "/asm/socket.h", "/asm-generic/socket.h", "/linux/in.h", "/linux/if.h"],
         renames = .[.["stat", "stat_t"], .["stat64", "stat64_t"], .["sigaction", "sigaction_t"], .["statx", "statx_t"]],
         // The descriptors `pipe` fills in are the array a program holds, as in glibc's header.
-        pointer_parameter_types = .[.["pipe", "__fds", "[2] s32"]],
+        pointer_parameter_types = .[.["pipe", "__fds", "[2] s32"], .["socketpair", "__fds", "[2] s32"]],
         // `linux/hdlc/ioctl.h` also defines `CLOCK_*` (modes of a serial line), so the headers alone do not place them.
         typedef_enums_from_macros = .[.["clockid_t", "CLOCK_", "/time.h"]],
         omit_functions = .["pause", "free", "malloc", "calloc", "realloc", "memcmp", "memcpy", "memmove", "memset", "exit", "abort", "abs", "log", "basename", "isdigit", "acos", "asin", "atan", "atan2", "ceil", "cos", "exp", "floor", "isinf", "isnan", "ldexp", "pow", "sin", "sqrt", "tan"],

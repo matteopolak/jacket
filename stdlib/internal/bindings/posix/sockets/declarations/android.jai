@@ -1882,7 +1882,7 @@ sendmsg :: (__fd: s32, __msg: *msghdr, __flags: MSG) -> s64 #c_call #foreign lib
 setsockopt :: (__fd: s32, __level: s32, __option: s32, __value: *void, __value_length: socklen_t) -> s32 #c_call #foreign libc;
 shutdown :: (__fd: s32, __how: SHUT) -> s32 #c_call #foreign libc;
 socket :: (__af: s32, __type: SOCK, __protocol: IPPROTO) -> s32 #c_call #foreign libc;
-socketpair :: (__af: s32, __type: SOCK, __protocol: IPPROTO, __fds: *s32) -> s32 #c_call #foreign libc;
+socketpair :: (__af: s32, __type: SOCK, __protocol: IPPROTO, __fds: *[2] s32) -> s32 #c_call #foreign libc;
 recv :: (__fd: s32, __buf: *void, __n: u64, __flags: MSG) -> s64 #c_call #foreign libc;
 send :: (__fd: s32, __buf: *void, __n: u64, __flags: MSG) -> s64 #c_call #foreign libc;
 sendto :: (__fd: s32, __buf: *void, __n: u64, __flags: MSG, __dst_addr: *sockaddr, __dst_addr_length: socklen_t) -> s64 #c_call #foreign libc;
