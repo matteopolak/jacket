@@ -24,7 +24,6 @@ mod body_edit;
 mod fallback;
 mod inputs;
 mod replace;
-mod trivia;
 mod workers;
 
 /// What a session's compiles cost (`Cache::work`).
@@ -86,8 +85,6 @@ pub enum CompileKind {
     Body,
     /// One top-level declaration of a kept compile replaced.
     Declaration,
-    /// A kept compile moved over an edit of white space and comments.
-    Trivia,
 }
 
 pub(crate) struct Cache {
@@ -500,7 +497,7 @@ impl Cache {
         match record.kind {
             CompileKind::Body => self.replaced.0 += 1,
             CompileKind::Declaration => self.replaced.1 += 1,
-            CompileKind::Program | CompileKind::Trivia => {}
+            CompileKind::Program => {}
         }
 
         if self.record_log {
@@ -801,7 +798,6 @@ impl Cache {
                     .is_none()
                     .then(|| {
                         self.replace_body(root, dirs, &files, &inputs)
-                            .or_else(|| self.replace_trivia(root, dirs, &files, &inputs))
                             .or_else(|| self.replace_declaration(root, dirs, &files, &inputs))
                     })
                     .flatten();

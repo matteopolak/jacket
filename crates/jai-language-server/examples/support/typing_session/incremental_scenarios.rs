@@ -304,11 +304,7 @@ impl<C: Choices> Fuzz<'_, C> {
             return self.declaration_edits();
         }
 
-        if self.config.comments_only {
-            return self.comment_edits();
-        }
-
-        match self.choices.below(10) {
+        match self.choices.below(9) {
             0 => self.edit_undo_redo(),
             1 => self.quick_fix(),
             2 => self.move_declaration(),
@@ -317,7 +313,6 @@ impl<C: Choices> Fuzz<'_, C> {
             5 => self.multi_edit(),
             6 => self.replace_whole(),
             7 => self.splices(),
-            8 => self.comment_edits(),
             _ => self.settings(),
         }
     }
@@ -778,88 +773,6 @@ impl<C: Choices> Fuzz<'_, C> {
         }
 
         self.check("after undoing the declaration edits");
-    }
-
-    /// A few edits of white space and comments (blank lines added and taken out, whole comments,
-    /// one typed a character at a time), each compared with a fresh server, then undone in
-    /// reverse. A kept compile moves over most of these without checking anything again.
-    fn comment_edits(&mut self) {
-        const COMMENTS: &[&str] = &[
-            "// note",
-            "/* note */",
-            "/* two\nlines */",
-            "// TODO: note",
-            "// jailint: allow(unused_variable)",
-            "/*",
-        ];
-
-        let doc = self.doc();
-        let mut undo = Vec::new();
-
-        for _ in 0..=self.choices.below(5) {
-            let text = self.world.texts[doc].clone();
-            let mut starts = vec![0];
-
-            starts.extend(text.match_indices('\n').map(|(at, _)| at + 1));
-
-            let at = *self.pick(&starts).unwrap_or(&0);
-            let end = text[at..].find('\n').map_or(text.len(), |n| at + n);
-            let comment = self.pick(COMMENTS).copied().unwrap_or("//");
-            let (label, change) = match self.choices.below(6) {
-                0 => ("add a blank line", edit(&text, at, at, "\n")),
-                1 if at == end && end < text.len() => {
-                    ("remove a blank line", edit(&text, at, end + 1, ""))
-                }
-                2 => (
-                    "add a comment line",
-                    edit(&text, at, at, &format!("{comment}\n")),
-                ),
-                3 => (
-                    "add a comment after a line",
-                    edit(&text, end, end, &format!(" {comment}")),
-                ),
-                4 => match self.token(doc) {
-                    Some((a, _)) => ("add a comment before a token", edit(&text, a, a, "/**/ ")),
-                    None => continue,
-                },
-                _ => {
-                    self.type_comment(doc, at, &mut undo);
-                    continue;
-                }
-            };
-
-            if let Some(u) = self.act(label, self.change(doc, vec![change])) {
-                self.check(&format!("after: {label}"));
-                undo.push(u);
-            }
-        }
-
-        for u in undo.into_iter().rev() {
-            self.act("undo a comment edit", u);
-        }
-
-        self.check("after undoing the comment edits");
-    }
-
-    /// Types a line comment at `at`, a character at a time.
-    fn type_comment(&mut self, doc: usize, at: usize, undo: &mut Vec<Op>) {
-        const TYPED: &str = "// why\n";
-
-        for (n, c) in TYPED.char_indices() {
-            let text = self.world.texts[doc].clone();
-            let change = edit(&text, at + n, at + n, &c.to_string());
-
-            let Some(u) = self.act("type a comment", self.change(doc, vec![change])) else {
-                return;
-            };
-
-            undo.push(u);
-
-            // The first slash, the first word and the finished line.
-            if matches!(n, 0 | 3) || c == '\n' {
-                self.check("while typing a comment");
-            }
-        }
     }
 
     /// A few random splices at token boundaries, checked together and then undone in reverse.

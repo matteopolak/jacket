@@ -330,22 +330,17 @@ pub(super) fn compile(
         stdlib.watch(canonical.identity(&*env.fs, root));
     }
 
-    let overlay = |files, for_code| -> SharedFs {
-        Arc::new(OverlayFs {
-            stdlib: stdlib.clone(),
-            base: env.fs.clone(),
-            dir: dir.clone(),
-            files,
-            canonical: canonical.clone(),
-            reads: reads.clone(),
-            for_code,
-        })
-    };
-    let code_fs = overlay(files.clone(), true);
-    let fs = overlay(files, false);
+    let fs: SharedFs = Arc::new(OverlayFs {
+        stdlib: stdlib.clone(),
+        base: env.fs.clone(),
+        dir: dir.clone(),
+        files,
+        canonical: canonical.clone(),
+        reads: reads.clone(),
+    });
     // Trusted compile-time code may ask services and read the real environment (a database
     // URL, say); the rest of the sandbox stays.
-    let host = Shared::new(SandboxHost::with_files(code_fs, &dir.to_string_lossy()));
+    let host = Shared::new(SandboxHost::with_files(fs.clone(), &dir.to_string_lossy()));
 
     // Reading the clock is harmless, so the editor shows the real time (a `#run` that reads it
     // is a snapshot of its last evaluation; the hover says so).

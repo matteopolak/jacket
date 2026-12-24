@@ -2,14 +2,13 @@
 //!
 //! ```text
 //! cargo run --release -p jai-language-server --example incremental_fuzz -- \
-//!     [--seeds A..B] [--minutes N] [--scenarios N] [--declarations] [--comments] [--stdlib DIR] [--list FILE] FILE...
+//!     [--seeds A..B] [--minutes N] [--scenarios N] [--declarations] [--stdlib DIR] [--list FILE] FILE...
 //! ```
 //!
 //! Each file runs once per seed. With `--minutes` the seeds go on from `A` until the time is up
 //! (the long mode of the nightly job). A failure prints the file, the seed, the first difference
 //! from a fresh server and the shortest edit script as code, and the exit status is 1.
-//! `--declarations` runs only the scenario that adds, removes and replaces top-level declarations,
-//! `--comments` only the one that edits white space and comments.
+//! `--declarations` runs only the scenario that adds, removes and replaces top-level declarations.
 #[path = "support/typing_files.rs"]
 mod typing_files;
 #[path = "support/typing_session.rs"]
@@ -61,7 +60,6 @@ fn run() -> i32 {
             "--minutes" => minutes = Some(value().parse::<u64>().expect("minutes")),
             "--scenarios" => config.scenarios = value().parse().expect("count"),
             "--declarations" => config.declarations_only = true,
-            "--comments" => config.comments_only = true,
             "--probes" => config.full_probes = value().parse().expect("count"),
             "--stdlib" => stdlib = PathBuf::from(value()),
             "--list" => {
@@ -128,8 +126,6 @@ fn run() -> i32 {
                     config.scenarios,
                     if config.declarations_only {
                         " --declarations"
-                    } else if config.comments_only {
-                        " --comments"
                     } else {
                         ""
                     },

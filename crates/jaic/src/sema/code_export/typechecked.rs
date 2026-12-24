@@ -301,8 +301,6 @@ impl Compiler {
                     let polymorphed = self.header_record(r, *instance);
                     let mut location = Record::new(RecordTag::SourceCodeLocation);
 
-                    self.note_located(*span);
-
                     if let Some(file) = self.src.sources.try_get(span.file) {
                         let (line, column) = file.line_col(span.start);
 

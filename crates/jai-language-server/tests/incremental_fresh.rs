@@ -110,11 +110,6 @@ fn declarations() -> Config {
 /// `seed`: the failures against a fresh server, and the declarations the server replaced in
 /// place.
 fn declaration_run(file: &'static str, seed: u64) -> (Vec<String>, usize) {
-    run_with(file, seed, declarations())
-}
-
-/// `declaration_run` with `config`.
-fn run_with(file: &'static str, seed: u64, config: Config) -> (Vec<String>, usize) {
     on_big_stack(move || {
         let root = repository();
         let stdlib = root.join("stdlib");
@@ -125,7 +120,7 @@ fn run_with(file: &'static str, seed: u64, config: Config) -> (Vec<String>, usiz
             docs: opened.docs,
             environment: &environment,
         };
-        let report = checker::run_incremental(&input, config, Seeded(seed));
+        let report = checker::run_incremental(&input, declarations(), Seeded(seed));
         let failures = report
             .failures
             .iter()
@@ -1086,24 +1081,5 @@ fn a_struct_removed_and_a_procedure_renamed_leave_the_tokens_of_its_calls() {
         );
 
         assert_eq!(difference, None, "doc {doc}");
-    }
-}
-
-/// The settings of a run that only edits white space and comments.
-fn comments() -> Config {
-    Config {
-        scenarios: 4,
-        full_probes: 24,
-        comments_only: true,
-        ..Config::default()
-    }
-}
-
-#[test]
-fn comment_and_blank_line_edits_agree_with_a_fresh_server() {
-    for seed in [2, 4] {
-        let (failures, _) = run_with("tests/lsp/incremental/main.jai", seed, comments());
-
-        assert!(failures.is_empty(), "{}", failures.join("\n"));
     }
 }

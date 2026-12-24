@@ -1069,8 +1069,6 @@ impl Compiler {
             }
             E::Line => {
                 let (line, _) = self.src.sources.get(span.file).line_col(span.start);
-
-                self.note_located(span);
                 Ok(Operand::untyped_int(line as i128))
             }
             E::ProcedureName(_) => {

@@ -72,7 +72,6 @@ pub fn lsp_typing(data: &[u8]) {
             max_failures: 1,
             deadline: Some(super::input_deadline(120)),
             declarations_only: false,
-            comments_only: false,
         };
         let report = typing_session::run(&input, config.clone(), Bytes(Unstructured::new(&script)));
         let mut failures = report.failures;

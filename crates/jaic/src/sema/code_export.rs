@@ -213,9 +213,6 @@ impl Exporter<'_> {
         };
 
         if (span.file.0 as usize) < c.src.sources.len() {
-            // A node carries its line and column.
-            c.note_located(span);
-
             // Nodes come in runs from one file: remember the last file's module.
             let module = match c.meta.export.last_file_module {
                 Some((file, module)) if file == span.file => module,
