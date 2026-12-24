@@ -954,6 +954,8 @@ json_read_item :: (i: *Json_In, out: *$T, $flags: Json_Flags, names: [] string) 
         return json_read_enum(i, out, flags, names);
     } else #if info.type == .POINTER {
         if !out.* out.* = new_message(*i.pr, type_of(out.*.*));
+        else absorb_child(*i.pr, out.*);
+
         return json_read_message(i, out.*);
     } else return json_read_message(i, out);
 }

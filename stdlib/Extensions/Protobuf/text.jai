@@ -1285,6 +1285,8 @@ text_read_item :: (i: *Text_In, out: *$T, $flags: Json_Flags, names: [] string) 
     } else #if info.type == .ENUM return text_read_enum(i, out, flags, names);
     else #if info.type == .POINTER {
         if !out.* out.* = new_message(*i.pr, type_of(out.*.*));
+        else absorb_child(*i.pr, out.*);
+
         return text_read_block(i, out.*);
     } else return text_read_block(i, out);
 }

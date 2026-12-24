@@ -469,6 +469,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - Stripping the extension of a path that ends in `..` leaves it whole.
 - `delete_directory_tree` no longer empties what a link points to, however the link is named.
 - UI text editors no longer leave the caret inside a UTF-8 character and corrupt it.
+- Protobuf: `merge_json` and `merge_text` keep working when a child message was decoded on its own.
 
 #### Bindings
 

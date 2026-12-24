@@ -30,6 +30,80 @@ END);
 
 Base :: Api.extra.Base;
 
+Trees :: #import "Extensions/Protobuf/Schema"(TEXT = #string END
+syntax = "proto3";
+package trees;
+import "google/protobuf/struct.proto";
+message Leaf { string label = 1; string other = 2; repeated string tags = 3; Leaf next = 4; }
+message Tree {
+    Leaf child = 1;
+    oneof choice { Leaf picked = 2; }
+    google.protobuf.Struct data = 3;
+}
+END);
+
+Leaf :: Trees.trees.Leaf;
+Tree :: Trees.trees.Tree;
+
+// A leaf decoded on its own, so it owns the blocks that hold its strings.
+separate_leaf :: () -> *Leaf {
+    // Leaf { label "old label", other "kept", tags ["one"], next { label "below" } }
+    bytes := u8.[
+        0x0a, 0x09, 0x6f, 0x6c, 0x64, 0x20, 0x6c, 0x61, 0x62, 0x65, 0x6c,
+        0x12, 0x04, 0x6b, 0x65, 0x70, 0x74,
+        0x1a, 0x03, 0x6f, 0x6e, 0x65,
+        0x22, 0x07, 0x0a, 0x05, 0x62, 0x65, 0x6c, 0x6f, 0x77,
+    ];
+
+    leaf := New(Leaf);
+    error: Proto.Protobuf_Error;
+    leaf.*, error = Proto.decode(Leaf, bytes);
+
+    expect(error.kind == .NONE);
+
+    return leaf;
+}
+
+// Merges into a tree whose messages were each decoded on their own.
+merge_into_separate_messages :: (merge: (tree: *Tree) -> Proto.Protobuf_Error, name: string) {
+    state: Tracker;
+
+    ctx := context;
+    ctx.allocator = .{ tracker_proc, *state };
+
+    push_context ctx {
+        tree: Tree;
+        error: Proto.Protobuf_Error;
+
+        tree.child = separate_leaf();
+        // The leaf below is replaced by one with blocks of its own.
+        below := New(Leaf);
+        below.next = separate_leaf();
+        tree.child.next = below;
+        tree.choice.which = .PICKED;
+        tree.choice.picked = separate_leaf();
+        tree.data = New(type_of(tree.data.*));
+        // Struct { fields { "k": true } }
+        tree.data.*, error = Proto.decode(type_of(tree.data.*), u8.[0x0a, 0x07, 0x0a, 0x01, 0x6b, 0x12, 0x02, 0x20, 0x01]);
+        expect(error.kind == .NONE);
+
+        error = merge(*tree);
+        expect(error.kind == .NONE, tprint("%: %", name, Proto.error_text(error)));
+
+        for (*Leaf).[tree.child, tree.child.next.next, tree.choice.picked] {
+            expect_equal(it.label, "new");
+            expect_equal(it.other, "kept");
+            expect_equal(it.tags, string.["one", "two"]);
+        }
+
+        Proto.free_protobuf(*tree);
+    }
+
+    expect(state.live.count == 0, tprint("%: % blocks left", name, state.live.count));
+    expect(state.stray_frees == 0, tprint("%: % stray frees", name, state.stray_frees));
+    array_free(state.live);
+}
+
 // Records every live allocation and counts frees of memory it did not hand out, which is what
 // freeing a block-held pointer, a borrowed input or a record twice looks like.
 Tracker :: struct {
@@ -264,4 +338,35 @@ json_round_trip_with_unknown_fields :: () {
     require(again_error.kind == .NONE);
     defer free(again.data);
     expect_equal(again, text);
+} @test
+
+merging_into_messages_decoded_on_their_own :: () {
+    merge_into_separate_messages((tree: *Tree) -> Proto.Protobuf_Error {
+        leaf := Leaf.{ label = "new" };
+        leaf.tags.allocator = temp;
+        array_add(*leaf.tags, "two");
+
+        below := Leaf.{ next = *leaf };
+        child := leaf;
+        child.next = *below;
+
+        source := Tree.{ child = *child };
+        source.choice.which = .PICKED;
+        source.choice.picked = *leaf;
+
+        bytes, error := Proto.encode(source);
+        if error.kind != .NONE return error;
+
+        defer free(bytes.data);
+
+        return Proto.merge(tree, bytes);
+    }, "binary");
+
+    merge_into_separate_messages((tree: *Tree) -> Proto.Protobuf_Error {
+        return Proto.merge_json(tree, "{\"child\":{\"label\":\"new\",\"tags\":[\"two\"],\"next\":{\"next\":{\"label\":\"new\",\"tags\":[\"two\"]}}},\"picked\":{\"label\":\"new\",\"tags\":[\"two\"]},\"data\":{\"k\":1}}");
+    }, "JSON");
+
+    merge_into_separate_messages((tree: *Tree) -> Proto.Protobuf_Error {
+        return Proto.merge_text(tree, "child { label: 'new' tags: 'two' next { next { label: 'new' tags: 'two' } } } picked { label: 'new' tags: 'two' } data { fields { key: 'k' value { number_value: 1 } } }");
+    }, "text");
 } @test
