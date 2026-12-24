@@ -490,7 +490,7 @@ assertion_failed :: (loc: Source_Code_Location, message: string) -> bool {
 run_case :: (test_case: *Test_Case, temp_dir: string) -> *Test {
     test := New(Test,, runner_allocator);
     test.name = test_case.name;
-    test.temp_dir = temp_dir;
+    test.temp_dir = copy_string(temp_dir,, runner_allocator);
     current = test;
     current_case = test_case;
     begin(test.name);
