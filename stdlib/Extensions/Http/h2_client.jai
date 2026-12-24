@@ -377,7 +377,8 @@ converse_h2 :: (client: *Client, conn: *H2_Conn, method: Method, method_text: st
 
     if body.count == 0 {
         stream.local_ended = true;
-    } else if !h2_send_data(stream, body, true) {
+    } else if !h2_send_data(stream, body, true) && !(stream.has_head && stream.remote_ended && !stream.reset_by_peer && !stream.reset_sent) {
+        // A server that has answered in full may stop the upload (RST_STREAM NO_ERROR): its answer stands.
         failure := h2_stream_failure(stream);
 
         h2_reset_stream(conn, stream, .CANCEL);
