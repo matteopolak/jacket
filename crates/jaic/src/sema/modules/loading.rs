@@ -434,10 +434,12 @@ impl Compiler {
             return Ok(());
         }
 
-        let span = if span == Span::NONE {
-            module.argument_span
-        } else {
+        // The import that wrote the arguments; `span` may be the `#module_parameters` that
+        // asked.
+        let span = if module.argument_span == Span::NONE {
             span
+        } else {
+            module.argument_span
         };
         let mut used = HashSet::default();
 

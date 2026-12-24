@@ -1,0 +1,6 @@
+---
+source: crates/jaic/tests/diagnostic_messages_sema.rs
+---
+/main.jai:1:1: error[module-parameter-invalid]: module parameter `A` is supplied more than once
+    M :: #import "M"(A=1, A=2);
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^
