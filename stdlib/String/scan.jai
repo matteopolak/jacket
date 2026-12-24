@@ -130,10 +130,16 @@ scan2 :: (text: string, format: string, args: ..Any) -> bool {
         pointee := (cast(*Type_Info_Pointer) destination.type).pointer_to;
         if inferred directive = scan_directive_for(pointee);
 
-        wide_float := pointee.type == .FLOAT && pointee.runtime_size == 8;
-        value, ok := scan_value(directive, *rest, wide_float);
+        if pointee.type == .INTEGER && (directive == #char "d" || directive == #char "i") {
+            // Read at the target's own width, so every value it can hold is accepted and no other.
+            pointer := (cast(**void) destination.value_pointer).*;
+            if !pointer || !scan_integer(*rest, cast(*Type_Info_Integer) pointee, pointer) return false;
+        } else {
+            wide_float := pointee.type == .FLOAT && pointee.runtime_size == 8;
+            value, ok := scan_value(directive, *rest, wide_float);
 
-        if !ok || !store_scan_value(args[argument], value) return false;
+            if !ok || !store_scan_value(destination, value) return false;
+        }
 
         argument += 1;
     }
@@ -209,6 +215,35 @@ scan_value :: (directive: u8, text: *string, wide_float := false) -> Any, bool {
     return .{}, false;
 }
 
+// Reads a whole number that `T` can hold from `text` into `target`.
+scan_into :: (text: *string, target: *$T) -> bool {
+    value, ok, rest := string_to_int(text.*, 10, T);
+    if !ok return false;
+
+    target.* = value;
+    text.* = rest;
+
+    return true;
+}
+
+scan_integer :: (text: *string, info: *Type_Info_Integer, pointer: *void) -> bool {
+    if info.signed {
+        if info.runtime_size == 1 return scan_into(text, cast(*s8) pointer);
+        if info.runtime_size == 2 return scan_into(text, cast(*s16) pointer);
+        if info.runtime_size == 4 return scan_into(text, cast(*s32) pointer);
+        if info.runtime_size == 8 return scan_into(text, cast(*s64) pointer);
+
+        return scan_into(text, cast(*s128) pointer);
+    }
+
+    if info.runtime_size == 1 return scan_into(text, cast(*u8) pointer);
+    if info.runtime_size == 2 return scan_into(text, cast(*u16) pointer);
+    if info.runtime_size == 4 return scan_into(text, cast(*u32) pointer);
+    if info.runtime_size == 8 return scan_into(text, cast(*u64) pointer);
+
+    return scan_into(text, cast(*u128) pointer);
+}
+
 store_scan_value :: (destination: Any, value: Any) -> bool {
     if !destination.type || !destination.value_pointer || destination.type.type != .POINTER return false;
 
@@ -228,56 +263,6 @@ store_scan_value :: (destination: Any, value: Any) -> bool {
         if info.runtime_size == 8 {
             (cast(*float64) pointer).* = cast(float64) real;
             return true;
-        }
-    }
-
-    if info.type == .INTEGER && value.type.type == .INTEGER {
-        integer := cast(*Type_Info_Integer) info;
-        number := (cast(*s64) value.value_pointer).*;
-
-        if integer.signed {
-            if info.runtime_size == 1 {
-                if number < -128 || number > 127 return false;
-                (cast(*s8) pointer).* = cast(s8) number;
-                return true;
-            }
-
-            if info.runtime_size == 2 {
-                if number < -32768 || number > 32767 return false;
-                (cast(*s16) pointer).* = cast(s16) number;
-                return true;
-            }
-
-            if info.runtime_size == 4 {
-                if number < -2147483648 || number > 2147483647 return false;
-                (cast(*s32) pointer).* = cast(s32) number;
-                return true;
-            }
-        } else {
-            if number < 0 return false;
-
-            if info.runtime_size == 1 {
-                if number > 255 return false;
-                (cast(*u8) pointer).* = cast(u8) number;
-                return true;
-            }
-
-            if info.runtime_size == 2 {
-                if number > 65535 return false;
-                (cast(*u16) pointer).* = cast(u16) number;
-                return true;
-            }
-
-            if info.runtime_size == 4 {
-                if number > 4294967295 return false;
-                (cast(*u32) pointer).* = cast(u32) number;
-                return true;
-            }
-
-            if info.runtime_size == 8 {
-                (cast(*u64) pointer).* = cast(u64) number;
-                return true;
-            }
         }
     }
 
