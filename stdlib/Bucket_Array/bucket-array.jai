@@ -5,8 +5,9 @@
 // Storage is a list of fixed-size buckets of `items_per_bucket` slots, allocated one at a time from the
 // allocator in the `allocator` field (`context.allocator` when it is unset at the first add). Adding never
 // moves existing elements, so a pointer to an element stays valid until that element is removed or the
-// array is reset; this is what it is for. Removing leaves a hole that a later add fills, lowest free slot
-// first, so there is no gap-free order. `count` is the number of live elements.
+// array is reset; this is what it is for. Removing leaves a hole that a later add fills, so there is no
+// gap-free order. An add takes the lowest free slot of the bucket it picks, which need not be the first
+// bucket with a hole. `count` is the number of live elements.
 //
 // Elements are addressed by the `Bucket_Locator` that `bucket_array_add` returns. The `for` loop visits live
 // elements bucket by bucket, slot by slot, which is insertion order only until something has been removed.
@@ -70,10 +71,6 @@ Bucket_Locator :: struct {
     slot_index: s32;
 }
 
-// Takes a free slot, allocating a new bucket when all are full. Returns a pointer to the slot and its locator.
-//
-// - initialize: set to `false` to leave the slot's bytes as they were.
-
 // Claims a free slot and returns a pointer to it and its locator; the lower-level half of `bucket_array_add`.
 //
 // The element is set to the default value of the type, or left uninitialized with `$initialize` set to `false`, in which
@@ -123,11 +120,7 @@ find_and_occupy_empty_slot :: (array: *Bucket_Array, $initialize := true) -> *ar
     return pointer, Bucket_Locator.{ bucket.bucket_index, index };
 }
 
-// Puts `item` in a free slot and returns where it went and a pointer to it. The pointer stays valid as the array grows; use the locator to find or remove the item later.
-//
-// - item: copied into a free slot.
-
-// Stores `item` in the first free slot and returns its `Bucket_Locator` and a pointer to the stored copy.
+// Stores `item` in a free slot and returns its `Bucket_Locator` and a pointer to the stored copy.
 //
 // A new bucket is allocated when all are full; its memory is zeroed and nothing else is moved. The pointer
 // stays valid until the element is removed or the array reset.

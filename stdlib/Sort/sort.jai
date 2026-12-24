@@ -5,11 +5,6 @@
 intro_sort :: Intro.intro_sort;
 insertion_sort :: Intro.insertion_sort;
 
-// Sorts `array` in place and returns it. Equal elements may change places.
-//
-// - f: compares two elements: a negative number when the first goes first, a positive one when it goes
-//   second, 0 for a tie.
-
 // Sorts an array in place and returns the same view, so calls can be chained.
 //
 // There are two forms. `quick_sort(array, compare)` takes a three-way comparator, `compare(a, b)` returning a
@@ -88,10 +83,6 @@ bubble_sort :: (array: [] $T, compare: (T, T) -> $R) -> [] T {
 
     return array;
 }
-
-// Sorts `array` in place by the key `f` gives for each element, and returns it.
-//
-// - f: gives the key to sort by for an element.
 
 // Sorts an array in place and returns the same view, so calls can be chained.
 //
