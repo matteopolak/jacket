@@ -23,8 +23,6 @@ library = "libbox3d"
 # the generator writes.
 wrapper-prefix = "JAI_B3_"
 wrapper-specifiers = "B3_API"
-# Their C array parameters come out of the generator's wrapper source as `uint32_t[3] values`, which is not C.
-omit = ["b3StoreContactId", "b3LoadContactId"]
 
 [build]
 include = ["include", "src"]
