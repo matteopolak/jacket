@@ -254,6 +254,11 @@ const SHIPPED: &[Shipped] = &[
         )],
     ),
     (
+        "vorbis",
+        include_str!("../../../../tools/bindings/recipes/vorbis.toml"),
+        &[],
+    ),
+    (
         "xxhash",
         include_str!("../../../../tools/bindings/recipes/xxhash.toml"),
         &[(
