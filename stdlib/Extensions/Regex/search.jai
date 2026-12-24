@@ -89,9 +89,26 @@ build_programs :: (pool: *Memory_Pool.Pool, pattern: string, options: Regex_Opti
     return engine, true, .{};
 }
 
-// The leftmost-first match at or after `start`: its start and end, or end -1. `earliest` only
+// The leftmost-first match at or after `start`: its start and end, or end -1. An empty match never
+// splits a UTF-8 character. `earliest` only
 // promises to say whether there is one (the end may be early and the start is not computed).
 find_span :: (engine: *Engine, text: string, start: int, earliest := false) -> start: int, end: int {
+    from := start;
+
+    while true {
+        s, e := find_bytes_span(engine, text, from, earliest);
+        // With `earliest`, `s` is not known: the whole match has to be, to tell an empty one.
+        if earliest && e >= 0 && !is_boundary(text, e) s, e = find_bytes_span(engine, text, from);
+        if e < 0 || s != e || is_boundary(text, e) return s, e;
+
+        from = e + 1;
+    }
+
+    return -1, -1;
+}
+
+// [find_span] over bytes, where an empty match may be inside a character.
+find_bytes_span :: (engine: *Engine, text: string, start: int, earliest := false) -> start: int, end: int {
     if start < 0 || start > text.count return -1, -1;
 
     program := *engine.program;
@@ -184,7 +201,7 @@ for_matches :: (the_engine: *Engine, text: string, body: Code) #expand {
         `s, `e := find_span(engine, text, pos);
         if e < 0 break;
 
-        if s == e && (s == last_end || !is_boundary(engine, text, s)) {
+        if s == e && s == last_end {
             // Not allowed here: look again one character on.
             pos = s + next_char_size(text, s);
             continue;
@@ -197,7 +214,7 @@ for_matches :: (the_engine: *Engine, text: string, body: Code) #expand {
 }
 
 // Whether `pos` is at the start of a UTF-8 character or at either end of `text`.
-is_boundary :: (engine: *Engine, text: string, pos: int) -> bool {
+is_boundary :: (text: string, pos: int) -> bool {
     if pos == 0 || pos >= text.count return true;
     return (text[pos] & 0xC0) != 0x80;
 }
