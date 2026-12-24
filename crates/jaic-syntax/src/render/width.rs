@@ -21,13 +21,17 @@ pub(super) fn of(c: char) -> usize {
 
 /// The columns `text` takes.
 pub(super) fn text(text: &str) -> usize {
+    if text.is_ascii() {
+        return text.len();
+    }
+
     text.chars().map(of).sum()
 }
 
 /// What goes under the first `columns` columns of `line` to reach the next one: spaces, with
 /// each tab kept so that the terminal moves as it did for the line.
 pub(super) fn padding(line: &str, columns: usize) -> String {
-    let mut pad = String::new();
+    let mut pad = String::with_capacity(columns);
     let mut at = 0;
 
     for c in line.chars() {
@@ -38,7 +42,9 @@ pub(super) fn padding(line: &str, columns: usize) -> String {
         if c == '\t' {
             pad.push('\t');
         } else {
-            pad.extend(std::iter::repeat_n(' ', of(c)));
+            for _ in 0..of(c) {
+                pad.push(' ');
+            }
         }
 
         at += of(c);

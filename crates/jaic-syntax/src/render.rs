@@ -688,7 +688,7 @@ impl Renderer {
             let (start, end) = lines.line_range(line - 1).unwrap_or((0, 0));
             let source = &*printable(&label.text[start..end]);
             let first = label.start.clamp(start, end);
-            let column = width::text(&source.chars().take(col - 1).collect::<String>());
+            let column = source.chars().take(col - 1).map(width::of).sum::<usize>();
             let marked = width::text(&label.text[first..label.end.clamp(first, end)]);
             let marked = marked.clamp(
                 1,

@@ -1,6 +1,8 @@
 //! The stretch of a source line a diagnostic prints: all of it when it fits, or else a window
 //! around the marked span with an ellipsis at each cut end.
 
+use std::borrow::Cow;
+
 use super::width;
 
 /// The widest a source line is drawn where there is no terminal to fit.
@@ -24,24 +26,34 @@ pub(super) fn budget(terminal: Option<usize>, prefix: usize, plain: bool) -> usi
 }
 
 /// A line as printed, and where its columns went. Columns are terminal columns ([`width`]).
-pub(super) struct Window {
-    pub text: String,
+pub(super) struct Window<'a> {
+    pub text: Cow<'a, str>,
     /// Columns a mark moves left.
     shift: usize,
     /// The column a mark ends at, at most, when the end of the line is cut.
     limit: Option<usize>,
 }
 
-impl Window {
+impl<'a> Window<'a> {
     /// `line` in at most `width` columns, showing `span` (first column and the one after the
     /// last): centred on it, or from its start with `from_start`.
     pub(super) fn new(
-        line: &str,
+        line: &'a str,
         span: (usize, usize),
         from_start: bool,
         width: usize,
         ellipsis: &str,
-    ) -> Window {
+    ) -> Window<'a> {
+        let count = width::text(line);
+
+        if count <= width {
+            return Window {
+                text: Cow::Borrowed(line),
+                shift: 0,
+                limit: None,
+            };
+        }
+
         let chars: Vec<char> = line.chars().collect();
         // The column each character starts at, and the one after the last.
         let at: Vec<usize> = std::iter::once(0)
@@ -50,15 +62,6 @@ impl Window {
                 Some(*column)
             }))
             .collect();
-        let count = at[chars.len()];
-
-        if count <= width {
-            return Window {
-                text: line.to_string(),
-                shift: 0,
-                limit: None,
-            };
-        }
 
         let cut = width::text(ellipsis);
         let (first, last) = (span.0.min(count), span.1.min(count));
@@ -110,7 +113,7 @@ impl Window {
         }
 
         Window {
-            text,
+            text: Cow::Owned(text),
             shift: from - lead,
             limit: cut_end.then_some(lead + (at[stop] - from)),
         }
