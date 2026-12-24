@@ -12,11 +12,19 @@ use super::{Interp, MAX_DEPTH, Res, STACK_SIZE, exit_forked_child};
 use crate::ir::{self, FuncId, Program};
 use crate::program_memory::Registers;
 
+/// Where the stacks go back to when a fault ends a run (`Interp::guarded`).
+pub(super) struct Floor {
+    pub(super) sp: u64,
+    pub(super) depth: usize,
+    /// How many of `Interp::calls` stay.
+    pub(super) calls: usize,
+}
+
 /// What `exec` saved on entering a frame, to restore when it returns.
 pub(super) struct FrameExit {
     pub(super) id: FuncId,
     /// `sp` before the frame.
-    base: u64,
+    pub(super) base: u64,
     saved_loc: Option<(u32, u32, u32)>,
     /// `trace_loc` before the frame, when the program keeps stack traces.
     saved_trace_loc: Option<Option<Option<(u32, u32, u32)>>>,
@@ -110,7 +118,12 @@ impl Interp {
         let held =
             self.call_nesting == 1 && self.debug.as_mut().is_some_and(|debug| debug.begin_run());
 
-        let mut result = self.guarded(program, calls, |this| this.exec(program, func, args));
+        let floor = Floor {
+            sp: self.sp,
+            depth: self.depth,
+            calls,
+        };
+        let mut result = self.guarded(program, floor, |this| this.exec(program, func, args));
 
         if self.call_nesting == 1
             && matches!(&result, Err(trap) if trap.kind == Some(TrapKind::Suspended))
@@ -155,28 +168,28 @@ impl Interp {
     }
 
     /// Run `body` so that a fault in an interpreted load or store ends it with a trap instead
-    /// of the process (`guard.rs`): the call stacks go back to the `calls` frames the caller had
-    /// when it started, as if every frame in between had returned an error. Only compile-time
-    /// code is guarded, which is where the language server and `jailint` run untrusted programs.
+    /// of the process (`guard.rs`): the call stacks go back to `floor`, as if every frame above
+    /// it had returned an error. Only compile-time code is guarded, which is where the language
+    /// server and `jailint` run untrusted programs.
     pub(super) fn guarded<T>(
         &mut self,
         program: &Program,
-        calls: usize,
+        floor: Floor,
         body: impl FnOnce(&mut Self) -> Res<T>,
     ) -> Res<T> {
         if !self.compile_time {
             return body(self);
         }
 
-        let (sp, depth, nesting) = (self.sp, self.depth, self.call_nesting);
+        let nesting = self.call_nesting;
 
         match super::guard::guarded(|| body(self)) {
             Ok(result) => result,
             Err(fault) => {
-                let trap = self.fault_trap(program, fault, calls);
+                let trap = self.fault_trap(program, fault, floor.calls);
 
-                (self.sp, self.depth, self.call_nesting) = (sp, depth, nesting);
-                self.calls.truncate(calls);
+                (self.sp, self.depth, self.call_nesting) = (floor.sp, floor.depth, nesting);
+                self.calls.truncate(floor.calls);
                 Err(trap)
             }
         }

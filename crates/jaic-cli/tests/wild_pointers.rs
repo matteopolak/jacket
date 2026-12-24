@@ -55,3 +55,16 @@ fn a_wild_write_in_a_run_is_an_error() {
         "{err}"
     );
 }
+
+/// The first call of `print` makes the run wait for its body and go on later.
+#[test]
+fn a_wild_access_after_a_wait_lists_the_calls_around_it() {
+    let (status, err) = check(
+        "nested",
+        "#import \"Basic\";\ng :: (b: *int) {\n    print(\"a\\n\");\n    b[0] = 7;\n}\nf :: () {\n    g(cast(*int) 0x1234_5678_9000);\n}\n#run f();\nmain :: () {}\n",
+    );
+
+    assert_eq!(status.code(), Some(1), "{err}");
+    assert!(err.contains("`g` at "), "{err}");
+    assert!(err.contains("`f` at "), "{err}");
+}

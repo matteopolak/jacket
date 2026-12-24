@@ -125,7 +125,7 @@ enum Resume {
 
 /// An interpreted frame of a suspended thread.
 pub(super) struct SuspFrame {
-    exit: FrameExit,
+    pub(super) exit: FrameExit,
     /// The frame's layout and code (`Interp::frame`), which outlive the interpreter's use of
     /// them. Its registers are on the thread's own stack, with its slots.
     frame: *const Frame,
