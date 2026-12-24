@@ -382,9 +382,10 @@ transform :: (box: $A/Aabb, m: $M) -> A #modify {
     return result;
 }
 
-// The sphere after `m` moves it. A sphere stays a sphere only under a uniform scale: the radius
-// grows by the largest scale of `m` along any axis, so under a non-uniform scale or a shear the
-// result is a sphere around the moved one. `m` is as for [transform].
+// The sphere after `m` moves it. A sphere stays a sphere only under a uniform scale, which scales
+// the radius exactly; under a non-uniform scale or a shear the result is a sphere around the moved
+// one. Its radius is the smallest possible when `m` scales before or after it rotates, and may be
+// somewhat larger under a shear. `m` is as for [transform].
 //
 // ```jai
 // #import "Extensions/Linear";
@@ -398,15 +399,35 @@ transform :: (sphere: $S/Sphere, m: $M) -> S #modify {
 } {
     result: S;
     result.center = transform_point(m, sphere.center);
-    scale: S.T = 0;
+
+    // The square of the largest stretch of `m` is at most the largest sum of magnitudes along a
+    // line of `M^T M`, and likewise of `M M^T`. The first is exact when `m` scales
+    // and then rotates, the second when it rotates and then scales.
+    by_columns: S.T = 0;
+    by_rows: S.T = 0;
 
     for j: 0..S.N - 1 {
-        column: Vec(S.N, S.T);
-        for i: 0..S.N - 1 column.e[i] = placement_entry(m, i, j);
-        scale = smax(scale, length(column));
+        column_sum: S.T = 0;
+        row_sum: S.T = 0;
+
+        for k: 0..S.N - 1 {
+            column_dot: S.T = 0;
+            row_dot: S.T = 0;
+
+            for i: 0..S.N - 1 {
+                column_dot += placement_entry(m, i, j) * placement_entry(m, i, k);
+                row_dot += placement_entry(m, j, i) * placement_entry(m, k, i);
+            }
+
+            column_sum += sabs(column_dot);
+            row_sum += sabs(row_dot);
+        }
+
+        by_columns = smax(by_columns, column_sum);
+        by_rows = smax(by_rows, row_sum);
     }
 
-    result.radius = sphere.radius * scale;
+    result.radius = sphere.radius * root(smin(by_columns, by_rows));
 
     return result;
 }

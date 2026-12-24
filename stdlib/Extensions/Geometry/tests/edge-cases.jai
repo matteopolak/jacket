@@ -434,3 +434,31 @@ a_triangle_with_corners_on_one_line_meets_as_a_segment_or_a_point :: () {
 
     expect(overlaps(big, Aabb3.{ min = Vec3.{ -1, -1, -1 }, max = Vec3.ONE }), "a large triangle is not a line");
 } @test
+
+a_moved_sphere_is_enclosed_under_a_stretch_after_a_rotation_and_under_a_shear :: () {
+    sheared := Mat4.IDENTITY;
+    sheared.cols[1].x = 2;
+    maps := Mat4.[
+        scale(Mat4, Vec3.{ 3, 1, 1 }) * rotation_z(Mat4, 0.785),
+        sheared,
+        rotation_y(Mat4, 0.4) * sheared * scale(Mat4, Vec3.{ 1, 4, 2 }),
+    ];
+
+    for m, m_index: maps {
+        moved := transform(Sphere3.{ center = Vec3.ZERO, radius = 1 }, m);
+        reach: float32 = 0;
+
+        for i: 0..90 for j : 0..180 {
+            latitude := cast(float32) (i - 45) * PI / 90;
+            longitude := cast(float32) j * PI / 90;
+            point := Vec3.{ cos(latitude) * cos(longitude), cos(latitude) * sin(longitude), sin(latitude) };
+            reach = max(reach, length(transform_point(m, point)));
+        }
+
+        expect(moved.radius >= reach * 0.999999, tprint("map %: radius % but points reach %", m_index, moved.radius, reach));
+    }
+
+    stretched := transform(Sphere3.{ center = Vec3.ZERO, radius = 1 }, maps[0]);
+
+    expect(abs(stretched.radius - 3) < 1.0e-5, tprint("a stretch after a rotation is exact: %", stretched.radius));
+} @test
