@@ -215,7 +215,9 @@ send_key :: (session: *Session, key: Key_Code, ctrl := false) -> bool {
 // The cell shown at `at` (row * columns + column) of the visible screen, which scrolled back is partly history.
 visible_cell :: (session: *Session, at: int) -> Cell {
     g := *session.grid;
-    index := g.history.count - session.view_back * g.cols + at;
+    // The scrollback may have been cleared since the view moved.
+    back := min(session.view_back, g.history.count / g.cols);
+    index := g.history.count - back * g.cols + at;
 
     if index < g.history.count return history_cell(g, index);
 
