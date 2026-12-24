@@ -120,6 +120,9 @@ mod tests_beside_code;
 mod toolchain_pin;
 #[path = "version_closed_pipe.rs"]
 mod version_closed_pipe;
+#[cfg(unix)]
+#[path = "watch_folders.rs"]
+mod watch_folders;
 #[path = "web_build.rs"]
 mod web_build;
 #[path = "workspace_cli.rs"]

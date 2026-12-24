@@ -273,6 +273,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - `jaic` refuses to write an output over a source file it read, instead of destroying it.
 - `jacket` no longer takes the argument after a bare `-debug_compile_time` as its value.
 - A Linux link missing a system library now names the packages to install.
+- `jacket watch` builds again after edits in import folders outside the project.
 - `jacket test`, `bench` and `doc` refuse a project whose `[toolchain] version` is another release.
 - An output folder that holds the project is refused; `jacket clean` removed your `out/`, `cache/` and `run/`.
 - A playground program that waits for the page, such as with `load_asset`, no longer fails.

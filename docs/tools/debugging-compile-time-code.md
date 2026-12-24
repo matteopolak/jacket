@@ -53,7 +53,7 @@ Any DAP client can start `jaic FILE -debug_compile_time=stdio` (or `jacket build
 
 ## Staying attached across rebuilds
 
-`jacket watch --debug-meta` builds, then builds again whenever a `.jai` file in the project changes, and keeps one debug session for all of them. Attach or launch from the editor once (use `jacket watch --debug-meta=stdio` as the adapter command); the breakpoints you set stay, are set again in each build, and stop each time compile-time code reaches them. When a build ends the console says so and waits for the next edit. Disconnecting ends `jacket watch`.
+`jacket watch --debug-meta` builds, then builds again whenever a `.jai` file in the project or in an `-import_dir` folder changes, and keeps one debug session for all of them. Attach or launch from the editor once (use `jacket watch --debug-meta=stdio` as the adapter command); the breakpoints you set stay, are set again in each build, and stop each time compile-time code reaches them. When a build ends the console says so and waits for the next edit. Disconnecting ends `jacket watch`.
 
 - Only the stdio session is offered (`--debug-meta=PORT` is refused).
 - Breakpoints set between builds are kept and show as unverified until the next build.

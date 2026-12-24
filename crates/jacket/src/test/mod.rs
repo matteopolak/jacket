@@ -14,7 +14,7 @@ mod coverage_plan;
 mod deps;
 mod deps_store;
 mod diff;
-mod discover;
+pub(crate) mod discover;
 pub(crate) mod doctest;
 pub(crate) mod exec;
 mod filter;
