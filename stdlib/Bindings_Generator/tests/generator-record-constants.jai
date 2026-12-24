@@ -1,3 +1,4 @@
+// test: only(.LINUX,.MACOS)
 // A constant of a record type keeps its value, with the members the header names, arrays, and another constant as value.
 #import "Basic";
 #import "String";

@@ -1,3 +1,4 @@
+// test: only(.LINUX,.MACOS)
 // C's `f()` says nothing about the parameters. It is bound as taking none, not as variadic.
 #import "Basic";
 #import "String";

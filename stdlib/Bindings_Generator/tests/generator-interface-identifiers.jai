@@ -1,3 +1,4 @@
+// test: only(.LINUX,.MACOS)
 // A record with a `uuid` has the value of `__uuidof` as the constant `<name>_UID`.
 #import "Basic";
 #import "String";

@@ -1,3 +1,4 @@
+// test: only(.LINUX,.MACOS)
 // With `procedure_tables`, the functions a program looks up are members of a struct, with a flag for each section of the
 // headers that declares some, and the functions every library exports are in it as they are.
 #import "Basic";

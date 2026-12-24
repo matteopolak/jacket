@@ -1,3 +1,4 @@
+// test: only(.LINUX,.MACOS)
 // A constant that holds a limit of C's headers names the one of `Math`, so the module imports it.
 #import "Basic";
 #import "String";

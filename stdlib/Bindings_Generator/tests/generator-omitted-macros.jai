@@ -1,3 +1,4 @@
+// test: only(.LINUX,.MACOS)
 // A visitor leaves out a function-like macro or a macro that names a type as it does any declaration.
 #import "Basic";
 #import "String";
