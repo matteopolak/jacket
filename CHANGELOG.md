@@ -205,6 +205,8 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - `return` under a deferred `push_context` is an error, as under `defer` itself.
 - A float module parameter given an integer stays a float; a procedure or type is rejected.
 - A `return` that a macro, `Code` or `#insert` brings into a `defer` is rejected.
+- An enum member that would count past a signed type's maximum is an error instead of wrapping.
+- A flag in the sign bit of a signed `enum_flags` reads as negative in constants too.
 - `return 1, b = 2;` works when the first result has no name.
 - A `return` that writes one result twice is an error.
 - A named `return` that leaves out an unnamed result is a compile error, not a run-time trap.
