@@ -366,19 +366,19 @@ start_debugging :: (ed: *Editor) {
         return;
     }
 
-    // The build reads the disk, so what was typed goes there first.
+    // The build reads the disk, so what was typed goes there first, unless that would lose a change
+    // someone else made to a file: then ask, as Save does.
+    for ed.docs if it.path.count && is_dirty(it) && changed_outside(it) {
+        ask_save_over(ed, it);
+        return;
+    }
+
     saved := 0;
 
     for ed.docs {
         if !it.path.count || !is_dirty(it) continue;
+        if !write_document(ed, it) return;
 
-        if !write_entire_file(it.path, contents(*it.edit)) {
-            set_status(ed, tprint("Could not save %", it.path));
-            return;
-        }
-
-        it.saved_version = it.edit.buffer.version;
-        sync_doc(it);
         saved += 1;
     }
 

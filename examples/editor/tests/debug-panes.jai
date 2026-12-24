@@ -234,6 +234,41 @@
         require(until(t, *session, idle));
     } @test
 
+    reverting_a_file_keeps_breakpoints_on_their_lines :: (t: *Test) {
+        session: Session;
+
+        open_session(t, *session, "normal");
+        defer close_session(*session);
+
+        set_breakpoint_lines(*session.ed, session.source, int.[3]);
+        write_entire_file(session.source, tprint("new\n%", PROGRAM));
+        reload_document(*session.ed, active_document(*session.ed));
+        step(*session.ui);
+        expect_equal(breakpoints(*session).count, 1);
+        expect_equal(breakpoints(*session)[0], 4);
+    } @test
+
+    starting_asks_before_saving_over_a_change_made_outside :: (t: *Test) {
+        session: Session;
+
+        open_session(t, *session, "normal");
+        defer close_session(*session);
+
+        doc := active_document(*session.ed);
+
+        insert_text(view(doc), "mine\n");
+        sync_doc(doc);
+        write_entire_file(session.source, "theirs\n");
+        start_debugging(*session.ed);
+        step(*session.ui);
+
+        text, _ := read_entire_file(session.source,, temp);
+
+        expect_equal(text, "theirs\n");
+        expect(!debugging(*session.ed));
+        expect(peek(session.ed.question) == .SAVE_OVER);
+    } @test
+
     a_failed_build_is_read_in_the_console :: (t: *Test) {
         session: Session;
 
