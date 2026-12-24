@@ -85,6 +85,29 @@ fn a_lint_finding_is_named_by_its_rule() {
 }
 
 #[test]
+fn control_characters_of_the_source_are_drawn_not_sent_to_the_terminal() {
+    let source = "x := y; // \x1b]0;title\x07 \u{9b}31m\0\x7f\n";
+    let mut report = Report::new(Code::UnknownIdentifier, "unknown identifier `\x1b`");
+
+    report.primary = Some(label(source, "y;", Some("\x1b[31m")));
+    report.notes.push("a\x1bb".into());
+    report.help.push(Help {
+        message: "c\rd".into(),
+        fix: None,
+    });
+
+    for style in [Style::PLAIN, ASCII_STYLE, UNICODE_STYLE] {
+        let text = report.render_with(style);
+
+        assert!(
+            !text.contains(|c: char| c.is_control() && c != '\n'),
+            "{text:?}"
+        );
+        assert!(text.contains("//\u{20}\u{241b}]0;title\u{2407} \u{fffd}31m\u{2400}\u{2421}"));
+    }
+}
+
+#[test]
 fn plain_compact_is_the_long_standing_layout() {
     let text = unknown_name().render_with(Style::PLAIN);
 

@@ -649,7 +649,7 @@ impl Renderer {
         format!(
             "{}{}",
             self.paint.on(severity.color(), &head),
-            self.paint.on("1", &format!(": {message}"))
+            self.paint.on("1", &format!(": {}", printable(message)))
         )
     }
 
@@ -686,7 +686,7 @@ impl Renderer {
             self.line(&format!("{location}{head}"));
             // A label past the end of its text (a stale span) still renders, with an empty line.
             let (start, end) = lines.line_range(line - 1).unwrap_or((0, 0));
-            let source = &label.text[start..end];
+            let source = &*printable(&label.text[start..end]);
             let first = label.start.clamp(start, end);
             let width = label.text[first..label.end.clamp(first, end)]
                 .chars()
@@ -742,7 +742,7 @@ impl Renderer {
                 format!("{}({line},{col}): ", crate::display_path(&l.path.to_path()))
             })
         };
-        let flat = |text: &str| text.replace('\n', " ");
+        let flat = |text: &str| printable(text).replace('\n', " ");
         let head = format!("{}[{}]", report.severity.as_str(), report.shown_name());
         let at = place(report.primary.as_ref());
 
@@ -844,6 +844,7 @@ impl Renderer {
                 format!("{blank} {} ", r.paint.on(GUTTER, "="))
             };
             let continuation = " ".repeat(indent_width(&indent, r.paint.0));
+            let text = printable(text);
             let mut lines = text.lines();
             let mut out = format!(
                 "{indent}{}: {}",
@@ -866,7 +867,7 @@ impl Renderer {
                     self.line(&format!(
                         "{}: {}",
                         self.paint.on(Tone::Help.color(), "help"),
-                        help.message
+                        printable(&help.message)
                     ));
                     self.line(&format!("{blank} {bar}"));
 
@@ -885,8 +886,9 @@ impl Renderer {
                             display_width(&before, self.plain)
                         };
                         let change = (column(change.start), column(change.end));
+                        let code = printable(&code);
                         let code = if self.plain {
-                            code
+                            code.into_owned()
                         } else {
                             expand_tabs(&code)
                         };
@@ -1056,10 +1058,11 @@ impl Renderer {
                     Some((column.saturating_sub(1), column))
                 })
                 .unwrap_or((0, 0));
+            let shown = printable(source.trim_end());
             let whole = if self.plain {
-                source.trim_end().to_string()
+                shown.into_owned()
             } else {
-                expand_tabs(source.trim_end())
+                expand_tabs(&shown)
             };
             let window = Window::new(
                 &whole,
@@ -1128,7 +1131,7 @@ impl Renderer {
 
                 if let Some(message) = &label.message {
                     underline.push(' ');
-                    underline.push_str(&self.paint.on(color, message));
+                    underline.push_str(&self.paint.on(color, &printable(message)));
                 }
 
                 let side = if self.plain {
@@ -1168,7 +1171,7 @@ impl Renderer {
 
                 if let Some(message) = &label.message {
                     close.push(' ');
-                    close.push_str(message);
+                    close.push_str(&printable(message));
                 }
 
                 self.line(&format!(
@@ -1195,6 +1198,27 @@ fn display_width(text: &str, plain: bool) -> usize {
             })
             .sum()
     }
+}
+
+/// `text` with each control character but tab and line feed replaced by a picture of it (`␛` for
+/// escape), so a source file can't send the terminal commands through a diagnostic. One character
+/// stands for one, so columns stay where they were.
+fn printable(text: &str) -> Cow<'_, str> {
+    let hidden = |c: char| c.is_control() && c != '\t' && c != '\n';
+
+    if !text.contains(hidden) {
+        return Cow::Borrowed(text);
+    }
+
+    text.chars()
+        .map(|c| match c {
+            '\u{7f}' => '\u{2421}',
+            c if !hidden(c) => c,
+            c if c < ' ' => char::from_u32(0x2400 + u32::from(c)).unwrap_or('\u{fffd}'),
+            _ => '\u{fffd}',
+        })
+        .collect::<String>()
+        .into()
 }
 
 fn expand_tabs(text: &str) -> String {
