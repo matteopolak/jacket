@@ -800,6 +800,16 @@ is_integer_constant :: (decl: *B.Declaration) -> bool {
     return is_plain_integer(decl.type);
 }
 
+// Whether `decl` is a `const` variable with a value that is written as a constant: a number, an enum, a record or an array.
+is_value_constant :: (decl: *B.Declaration) -> bool {
+    if is_integer_constant(decl) return true;
+    if decl.kind != .DECLARATION || !decl.expression || !(decl.decl_flags & .IS_CONST) return false;
+
+    underlying := B.find_underlying_type(decl.type);
+
+    return underlying && !underlying.pointer_to;
+}
+
 // Whether `type` is a plain integer: not a pointer, an enum or a record.
 is_plain_integer :: (type: *B.CType) -> bool {
     underlying := B.find_underlying_type(type);
@@ -1216,7 +1226,7 @@ visit :: (decl: *B.Declaration, scope: *B.Declaration, data: *void) -> B.Declara
     if decl.kind == .TYPEDEF override_typedef(state, decl);
 
     // A static function or variable has no symbol to bind to; it shows up when a header's implementation
-    // section is read for the extern ones it holds. A `static const` integer has a value instead, which is
+    // section is read for the extern ones it holds. A `static const` one has a value instead, which is
     // bound as a constant of the type the header declares for it (`VK_ACCESS_2_*`, `WGPU*Usage_*`).
     if decl.kind == .FUNCTION && state.module.wrapper_prefix rename_wrapper(state.module, decl);
 
@@ -1226,7 +1236,7 @@ visit :: (decl: *B.Declaration, scope: *B.Declaration, data: *void) -> B.Declara
         return .STOP;
     }
 
-    if decl.kind == .DECLARATION && decl.storage_class == .Static && is_integer_constant(decl) return .STOP;
+    if decl.kind == .DECLARATION && decl.storage_class == .Static && is_value_constant(decl) return .STOP;
 
     if (decl.kind == .FUNCTION && !state.module.wrapper_prefix || decl.kind == .DECLARATION) && decl.storage_class == .Static {
         decl.decl_flags |= .OMIT_FROM_OUTPUT;

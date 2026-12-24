@@ -340,7 +340,8 @@ MODULES :: Module.[
         headers = .["stb/stb_image_write.h"],
         // The implementation section declares the extern `stbi_write_png_to_mem` and `stbi_zlib_compress`.
         defines = .["STB_IMAGE_WRITE_IMPLEMENTATION"],
-        omit = .["STB_IMAGE_WRITE_IMPLEMENTATION", "stbiw__ZHASH", "stbi__write_context", "stb_image_write_test"],
+        omit = .["STB_IMAGE_WRITE_IMPLEMENTATION", "stbi__write_context", "stb_image_write_test"],
+        omit_prefixes = .["stbiw__"],
         library = "libstb_image_write",
         pointer_difference = true,
         preamble = "libstb_image_write :: #library,system \"stb_image_write\";",

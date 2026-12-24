@@ -20,7 +20,8 @@ headers = ["stb_image_write.h"]
 library = "libstb_image_write"
 # The implementation section declares the extern `stbi_write_png_to_mem` and `stbi_zlib_compress`.
 defines = ["STB_IMAGE_WRITE_IMPLEMENTATION"]
-omit = ["STB_IMAGE_WRITE_IMPLEMENTATION", "stbiw__ZHASH", "stbi__write_context", "stb_image_write_test"]
+omit = ["STB_IMAGE_WRITE_IMPLEMENTATION", "stbi__write_context", "stb_image_write_test"]
+omit-prefixes = ["stbiw__"]
 pointer-difference = true
 
 [build]
