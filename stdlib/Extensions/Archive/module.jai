@@ -619,7 +619,7 @@ open_index :: (initial: Archive) -> Archive, Archive_Error {
         data, inflated := Deflate.inflate(input.bytes, .GZIP, .{ max_output = cap });
 
         free(*input);
-        if inflated.kind != .NONE return .{}, problem(.INVALID, inflated.message);
+        if inflated.kind != .NONE return .{}, problem(ifx inflated.kind == .TOO_LARGE then Archive_Error_Kind.LIMIT else .INVALID, inflated.message);
 
         a.owned = data;
         a.bytes = data;

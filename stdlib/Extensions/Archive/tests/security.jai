@@ -315,3 +315,20 @@ write_failure_names_entry :: (t: *Test) {
         expect(bytes.count == 0 && error.kind == .LIMIT && error.entry == "file");
     }
 } @test
+
+gzip_past_the_limits_is_a_limit_error :: (t: *Test) {
+    data := NewArray(100000, u8);
+
+    defer array_free(data);
+    bytes, error := encode_archive(Archive_Item.[.{ name = "zeros", data = data }], .TAR_GZIP);
+
+    require(error.kind == .NONE);
+    defer free(bytes.data);
+
+    for limits: Archive_Limits.[.{ max_total = 1000 }, .{ max_archive = 1000 }, .{ max_ratio = 2 }] {
+        a, failure := read_archive(bytes, .TAR_GZIP, limits);
+
+        expect(failure.kind == .LIMIT, tprint("% %", failure.kind, failure.message));
+        free(*a);
+    }
+} @test
