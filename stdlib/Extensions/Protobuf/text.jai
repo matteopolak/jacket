@@ -14,7 +14,7 @@ Text_Options :: struct {
     // Skip fields and extensions the message doesn't have instead of failing. A name the
     // schema reserved is always skipped.
     ignore_unknown_fields := false;
-    // Nesting of messages below the top-level one.
+    // Nesting of messages below the top-level one. Printing expands no Any past it.
     max_depth: s64 = 100;
     // The types a google.protobuf.Any may hold, written as `[type.googleapis.com/full.Name] { }`:
     // a schema module's `proto_text_registry`, or several joined into one array. An Any whose
@@ -392,9 +392,11 @@ text_put_extension :: (o: *Text_Out, first: *bool, v: *$E, extension: Repeated_E
     for *values text_one(o, first, name, it, json_extension_flags(kind), .[]);
 }
 
-// An Any with a known type prints expanded; anything else prints as its two fields.
+// An Any with a known type prints expanded; anything else prints as its two fields, as does one
+// that would expand past max_depth, where the parser would reject it.
 text_put_any :: (o: *Text_Out, first: *bool, v: *$T) -> bool {
     if !v.type_url.count && !v.value.count return false;
+    if o.depth >= o.options.max_depth return false;
     if !text_url_ok(v.type_url) return false;
 
     type := text_find_type(*o.options, v.type_url);

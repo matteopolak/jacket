@@ -331,3 +331,44 @@ json_any :: () {
 
     expect(bad.kind == .BAD_VALUE && bad.path == "any");
 } @test
+
+// `levels` Anys, each holding the next one's bytes.
+nested_anys :: (levels: int) -> Api.google.protobuf.Any_ {
+    value: Api.google.protobuf.Any_;
+
+    for 1..levels {
+        bytes := Proto.encode(value);
+
+        free(value.value.data);
+        value.type_url = "t/google.protobuf.Any";
+        value.value = bytes;
+    }
+
+    return value;
+}
+
+any_nesting_is_limited :: () {
+    options := Proto.Json_Options.{ registry = Api.proto_registry, max_depth = 5 };
+    shallow := nested_anys(4);
+
+    defer free(shallow.value.data);
+
+    text, error := Proto.to_json(shallow, options);
+
+    require(error.kind == .NONE);
+    defer free(text);
+
+    back, failure := Proto.from_json(Api.google.protobuf.Any_, text, options);
+
+    defer Proto.free_protobuf(*back);
+    expect(failure.kind == .NONE && Proto.equal(shallow, back));
+
+    // Each level decodes the next one's bytes, so only this limit ends the recursion.
+    deep := nested_anys(500);
+
+    defer free(deep.value.data);
+
+    _, too_deep := Proto.to_json(deep, options);
+
+    expect_equal(too_deep.kind, Proto.Protobuf_Error_Kind.TOO_DEEP);
+} @test

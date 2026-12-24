@@ -461,3 +461,37 @@ text_shared_type :: () {
     Holder :: Ed.ed.Holder;
     round_trip(Holder, "groupliketype { x: 1 } delimited_field { x: 2 }", "groupliketype { x: 1 } delimited_field { x: 2 }", one_line);
 } @test
+
+// `levels` Anys, each holding the next one's bytes.
+nested_text_anys :: (levels: int) -> Api.google.protobuf.Any_ {
+    value: Api.google.protobuf.Any_;
+
+    for 1..levels {
+        bytes := Proto.encode(value);
+
+        free(value.value.data);
+        value.type_url = "t/google.protobuf.Any";
+        value.value = bytes;
+    }
+
+    return value;
+}
+
+// Past max_depth an Any prints as its two fields, so the text still parses with the same limit.
+text_any_nesting_is_limited :: () {
+    options := Proto.Text_Options.{ registry = Api.proto_text_registry, single_line = true, max_depth = 5 };
+    deep := nested_text_anys(500);
+
+    defer free(deep.value.data);
+
+    text := Proto.to_text(deep, options);
+
+    defer free(text);
+    expect(contains(text, "type_url: "));
+
+    back, error := Proto.from_text(Api.google.protobuf.Any_, text, options);
+
+    defer Proto.free_protobuf(*back);
+    expect(error.kind == .NONE, error.message);
+    expect(Proto.equal(deep, back));
+} @test
