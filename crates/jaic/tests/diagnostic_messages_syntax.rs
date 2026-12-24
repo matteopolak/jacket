@@ -201,3 +201,14 @@ fn a_double_question_mark() {
         )
     );
 }
+
+#[test]
+fn a_pointer_type_written_with_a_caret() {
+    assert_snapshot!(
+        "parse-caret-pointer",
+        rejected(
+            Code::ParseExpectedToken,
+            "Thing :: struct {}\nf :: (x: ^Thing) {}"
+        )
+    );
+}
