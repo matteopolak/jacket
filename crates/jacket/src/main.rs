@@ -15,7 +15,6 @@ mod identity;
 mod ios;
 mod migrate;
 mod output;
-mod parallel;
 mod profile;
 mod project;
 mod shown;
@@ -38,7 +37,7 @@ use std::process::ExitCode;
 use clap::Parser;
 use cli::{Cli, Command, TOOL_COMMANDS};
 use jacket_config::Disk;
-use jacket_dep::{deb, dep, git, markup, net, prerequisite};
+use jacket_dep::{deb, dep, git, markup, net, parallel, prerequisite};
 
 fn main() -> ExitCode {
     jaic_toolchain::stop_with_parent::install();

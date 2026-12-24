@@ -10,6 +10,7 @@ pub mod git;
 pub mod highlight;
 pub mod markup;
 pub mod net;
+pub mod parallel;
 pub mod prerequisite;
 pub mod recipe;
 pub mod sha256;

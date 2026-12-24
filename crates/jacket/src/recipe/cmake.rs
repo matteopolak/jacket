@@ -275,7 +275,7 @@ fn build_in(job: &Job, work: &Path) -> Result<(), String> {
     configure.args(&cmake.options);
     run(&mut configure, "configuring with CMake").map_err(tail)?;
 
-    let jobs = std::thread::available_parallelism().map_or(2, std::num::NonZero::get);
+    let jobs = crate::parallel::threads();
     let mut compile = Command::new(&tool.program);
 
     compile.arg("--build").arg(&builddir);

@@ -16,6 +16,7 @@ use super::build::INLINE;
 use super::exports;
 use super::fetch::remove;
 use super::{Fetched, Needed, Resolved, System};
+use crate::parallel;
 use crate::prerequisite::{missing, spawn_error};
 
 /// The command errors name.
@@ -372,6 +373,44 @@ impl Compilers {
         })
     }
 
+    /// Compiles the units of `resolved` and the C files `extra` into `folder`, `jobs` at a time. The objects are in the
+    /// order of the units, and the error is that of the first unit that fails, whichever finishes first.
+    fn objects(
+        &self,
+        resolved: &Resolved,
+        source: &Fetched,
+        extra: &[PathBuf],
+        system: System,
+        folder: &Path,
+        jobs: usize,
+    ) -> Result<Vec<PathBuf>, String> {
+        let extension = match self {
+            Compilers::Cc {
+                ..
+            } => "o",
+            Compilers::Msvc {
+                ..
+            } => "obj",
+        };
+        // A unit is relative to the source; a file of the recipe's has its whole path.
+        let extra = extra.iter().map(|path| path.to_string_lossy().into_owned());
+        let units: Vec<String> = resolved.build.units.iter().cloned().chain(extra).collect();
+
+        parallel::try_map(&units, jobs, |number, unit| {
+            let file = Path::new(unit)
+                .file_name()
+                .map_or_else(String::new, |n| n.to_string_lossy().into_owned());
+            let object = folder.join(format!("{number}-{file}.{extension}"));
+
+            run(
+                &mut self.compile(resolved, system, source, unit, &object),
+                &format!("compiling {unit}"),
+            )?;
+
+            Ok(object)
+        })
+    }
+
     /// Writes the static library of `resolved`, compiled from `tree` and the C files `extra`,
     /// into `folder`, and with `shared` also the shared one, linked to those libraries.
     pub(super) fn build(
@@ -384,55 +423,29 @@ impl Compilers {
         shared: Option<&[Needed]>,
     ) -> Result<(), String> {
         let objects_dir = folder.join("objects");
-        let mut objects = Vec::new();
-        let create = |dir: &Path| {
-            std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))
-        };
+
+        if matches!(self, Compilers::Msvc { .. }) {
+            create(&folder.join("import"))?;
+        }
 
         create(&objects_dir)?;
-        let extension = match self {
-            Compilers::Cc {
-                ..
-            } => "o",
-            Compilers::Msvc {
-                ..
-            } => {
-                create(&folder.join("import"))?;
-                "obj"
-            }
-        };
+        let objects = self.objects(
+            resolved,
+            source,
+            extra,
+            system,
+            &objects_dir,
+            parallel::threads(),
+        )?;
 
-        // A unit is relative to the source; a file of the recipe's has its whole path.
-        let extra = extra.iter().map(|path| path.to_string_lossy().into_owned());
-
-        // The objects of the recipe's own C files, which the declarations are read from too.
-        let mut own = Vec::new();
-
-        for (number, unit) in resolved
-            .build
-            .units
+        // The objects of the recipe's own C files, which the declarations are read from too. What the unit for inline
+        // functions defines is the library's, for the prefixes to say.
+        let own: Vec<PathBuf> = objects[resolved.build.units.len()..]
             .iter()
-            .cloned()
-            .chain(extra)
-            .enumerate()
-        {
-            let file = Path::new(&unit)
-                .file_name()
-                .map_or_else(String::new, |n| n.to_string_lossy().into_owned());
-            let object = objects_dir.join(format!("{number}-{file}.{extension}"));
-
-            run(
-                &mut self.compile(resolved, system, source, &unit, &object),
-                &format!("compiling {unit}"),
-            )?;
-
-            // What the unit for inline functions defines is the library's, for the prefixes to say.
-            if number >= resolved.build.units.len() && file != INLINE {
-                own.push(object.clone());
-            }
-
-            objects.push(object);
-        }
+            .zip(extra)
+            .filter(|(_, file)| file.file_name().is_none_or(|name| name != INLINE))
+            .map(|(object, _)| object.clone())
+            .collect();
 
         run(
             &mut self.archive(&resolved.name, folder, &objects),
@@ -476,6 +489,10 @@ impl Compilers {
 
         remove(&objects_dir)
     }
+}
+
+fn create(folder: &Path) -> Result<(), String> {
+    std::fs::create_dir_all(folder).map_err(|e| format!("{}: {e}", folder.display()))
 }
 
 /// The import library of the DLL of `name`.
@@ -642,6 +659,76 @@ mod tests {
             "gdi32.lib",
         ] {
             assert!(link.iter().any(|a| a == expected), "{link:?}");
+        }
+    }
+
+    /// The first units take the longest, so that at four jobs a later one finishes before them.
+    #[test]
+    fn the_objects_and_the_error_do_not_depend_on_the_jobs() {
+        let folder = TempDir::new("recipe-jobs");
+        let lines = |number: usize| (8 - number) * 100;
+        let unit = |number: usize, text: &str| {
+            let functions: String = (0..lines(number))
+                .map(|line| format!("int f{number}_{line}(int x) {{ return x * {line}; }}\n"))
+                .collect();
+
+            folder.write(&format!("u{number}.c"), format!("{functions}{text}"));
+        };
+        let units: Vec<String> = (0..8).map(|n| format!("\"u{n}.c\"")).collect();
+        let recipe = Recipe::parse(
+            "small",
+            &format!(
+                "module = \"Small\"\n[source]\ntag = \"v{{version}}\"\n\
+                 url = \"https://example.com/{{tag}}/{{version}}.tar.gz\"\nroot = \"small\"\n\
+                 [bindings]\nheaders = [\"small.h\"]\nlibrary = \"libsmall\"\n\
+                 [build]\nunits = [{}]\n",
+                units.join(", ")
+            ),
+            &[],
+        )
+        .unwrap();
+        let system = System::host();
+        let resolved = recipe.resolve("1.0", system).unwrap();
+        let compilers = Compilers::find(system).unwrap();
+        let source = Fetched {
+            tree: folder.path().into(),
+            sha256: String::new(),
+            others: Vec::new(),
+        };
+        let compile = |jobs: usize| {
+            let out = folder.path().join(format!("out-{jobs}"));
+
+            create(&out).unwrap();
+
+            compilers
+                .objects(&resolved, &source, &[], system, &out, jobs)
+                .map(|objects| {
+                    let names = objects
+                        .iter()
+                        .map(|object| object.file_name().unwrap().to_owned());
+
+                    assert!(objects.iter().all(|object| object.is_file()));
+                    names.collect::<Vec<_>>()
+                })
+        };
+
+        for number in 0..8 {
+            unit(number, "");
+        }
+
+        assert_eq!(compile(1).unwrap(), compile(4).unwrap());
+
+        // Unit 3 fails long after unit 6.
+        unit(3, "#error third\n");
+        unit(6, "#error sixth\n");
+
+        for jobs in [1, 4, 8] {
+            let error = compile(jobs).unwrap_err();
+
+            assert!(
+                error.starts_with("compiling u3.c failed"),
+                "{jobs} jobs: {error}"
+            );
         }
     }
 }

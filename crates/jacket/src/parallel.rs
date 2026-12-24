@@ -4,10 +4,10 @@
 //! The thread count follows one rule: a command's own job count (`jacket test -j N`) when it has
 //! one, else [`threads`], the number of cores. Never more threads than items.
 use std::sync::Mutex;
-use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 /// The default thread count: the number of cores, 1 where the platform cannot say.
-pub(crate) fn threads() -> usize {
+pub fn threads() -> usize {
     std::thread::available_parallelism().map_or(1, std::num::NonZero::get)
 }
 
@@ -17,7 +17,7 @@ pub(crate) fn threads() -> usize {
 /// let lengths = parallel::map(&["a", "bcd"], parallel::threads(), |_, word| word.len());
 /// assert_eq!(lengths, [1, 3]);
 /// ```
-pub(crate) fn map<T: Sync, R: Send>(
+pub fn map<T: Sync, R: Send>(
     items: &[T],
     threads: usize,
     task: impl Fn(usize, &T) -> R + Sync,
@@ -52,28 +52,29 @@ pub(crate) fn map<T: Sync, R: Send>(
         .collect()
 }
 
-/// [`map`] for a task that can fail: once one fails no other item starts, and the error of the
-/// first failed item (in item order) is returned.
+/// [`map`] for a task that can fail: once one fails no later item starts, and the error of the
+/// first failed item (in item order) is returned, whichever failed first.
 ///
 /// ```ignore
 /// let parsed = parallel::try_map(&["1", "x"], 2, |_, text| text.parse::<u8>());
 /// assert!(parsed.is_err());
 /// ```
-pub(crate) fn try_map<T: Sync, R: Send, E: Send>(
+pub fn try_map<T: Sync, R: Send, E: Send>(
     items: &[T],
     threads: usize,
     task: impl Fn(usize, &T) -> Result<R, E> + Sync,
 ) -> Result<Vec<R>, E> {
-    let failed = AtomicBool::new(false);
+    let failed = AtomicUsize::new(usize::MAX);
     let results = map(items, threads, |index, item| {
-        if failed.load(Ordering::Relaxed) {
+        // An item before the failed one still runs: its error comes first.
+        if index > failed.load(Ordering::Relaxed) {
             return None;
         }
 
         let result = task(index, item);
 
         if result.is_err() {
-            failed.store(true, Ordering::Relaxed);
+            failed.fetch_min(index, Ordering::Relaxed);
         }
 
         Some(result)
@@ -110,6 +111,22 @@ mod tests {
         let zero_sized = [(), (), ()];
 
         assert_eq!(map(&zero_sized, 2, |index, ()| index), [0, 1, 2]);
+    }
+
+    /// Item 1 is taken before item 2 fails, and starts after it.
+    #[test]
+    fn an_item_before_the_failed_one_still_runs() {
+        for _ in 0..200 {
+            let result = try_map(&[0, 1, 2, 3], 4, |_, &item| {
+                if item == 0 {
+                    Ok(())
+                } else {
+                    Err(item)
+                }
+            });
+
+            assert_eq!(result, Err(1));
+        }
     }
 
     #[test]
