@@ -113,7 +113,8 @@ resize :: (arena: *Frame_Arena, memory: *void, old_size: s64, new_size: s64) -> 
     if new_size < 0 return null;
 
     offset := cast(*u8) memory - arena.memory;
-    if offset == arena.last_start {
+    // A block allocated after an empty one starts at the same offset, so the old size must reach the end too.
+    if offset == arena.last_start && offset + old_size == arena.used {
         if new_size > arena.capacity - offset return null;
 
         arena.used = offset + new_size;
