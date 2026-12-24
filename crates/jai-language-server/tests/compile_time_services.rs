@@ -18,9 +18,7 @@ fn session_with_services(jaic: PathBuf, folder: &std::path::Path) -> Session {
     environment.services = Some(Arc::new(EditorServices::new(Services::new(
         ServiceConfig {
             jaic: Some(jaic),
-            // The tests hold a request for as long as the first check takes; the limit that stops a
-            // hung service is not what they are about.
-            timeout: Duration::from_secs(3600),
+            timeout: HELD,
             ..ServiceConfig::default()
         },
     ))));
@@ -131,6 +129,9 @@ fn a_service_that_never_answers_fails_at_its_time_limit() {
     let services = Services::new(ServiceConfig {
         jaic: Some(test_support::toolchain::built_jaic()),
         timeout: Duration::from_secs(1),
+        // The second call comes before the back-off ends, however long this test is off the CPU.
+        backoff_min: HELD,
+        backoff_max: HELD,
         ..ServiceConfig::default()
     });
     let upper = test_support::lsp::repo_path("stdlib/Extensions/Service/tests/services/upper.jai");
