@@ -832,6 +832,7 @@ fn processor_has_the_instructions_of(name: &str) -> bool {
                 && std::arch::is_x86_feature_detected!("avx512dq")
                 && std::arch::is_x86_feature_detected!("avx512vl")
                 && std::arch::is_x86_feature_detected!("avx512cd")
+                && std::arch::is_x86_feature_detected!("avx512vpopcntdq")
         };
 
         match name {
@@ -1010,6 +1011,8 @@ fn assert_runs_interpreted_for_x64(name: &str) {
     let output = jaic!()
         .args(["-interp", "-cpu", "x64"])
         .arg(&source)
+        // The program computes every part rather than asking the host what it has.
+        .args(["--", "emulated"])
         .output()
         .unwrap();
 

@@ -813,6 +813,14 @@ check_gfni :: () {
 }
 
 has :: (feature: x86_Feature_Flag) -> bool {
+    // With `emulated` the interpreter computes the instructions, on any host: there is no processor
+    // to ask.
+    arguments := get_command_line_arguments();
+
+    defer array_free(arguments);
+
+    if arguments.count > 1 && arguments[1] == "emulated" return true;
+
     found := check_feature(get_cpu_info().feature_leaves, feature);
     if !found print("skip: the processor has no %\n", feature);
 

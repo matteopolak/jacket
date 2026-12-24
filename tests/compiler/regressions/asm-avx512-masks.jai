@@ -26,12 +26,20 @@ check_s32 :: (name: string, got: [] s32, want: [] s32) {
 }
 
 main :: () { // jailint: allow(cognitive_complexity)
-    leaves := get_cpu_info().feature_leaves;
+    arguments := get_command_line_arguments();
 
-    for x86_Feature_Flag.[.AVX512F, .AVX512DQ, .AVX512CD, .AVX512_VPOPCNTDQ] {
-        if !check_feature(leaves, it) {
-            print("skip: the processor has no %\n", it);
-            return;
+    defer array_free(arguments);
+
+    // With `emulated` the interpreter computes the instructions, on any host: there is no processor
+    // to ask.
+    if !(arguments.count > 1 && arguments[1] == "emulated") {
+        leaves := get_cpu_info().feature_leaves;
+
+        for x86_Feature_Flag.[.AVX512F, .AVX512DQ, .AVX512CD, .AVX512_VPOPCNTDQ] {
+            if !check_feature(leaves, it) {
+                print("skip: the processor has no %\n", it);
+                return;
+            }
         }
     }
 
