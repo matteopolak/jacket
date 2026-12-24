@@ -82,6 +82,8 @@ mod fmt_passthrough;
 mod forwarded_targets;
 #[path = "support/installed.rs"]
 mod installed;
+#[path = "interp_compile_errors.rs"]
+mod interp_compile_errors;
 #[path = "ios_check.rs"]
 mod ios_check;
 #[path = "ios_real.rs"]
@@ -108,16 +110,25 @@ mod output_folder;
 mod plain_timeouts;
 #[path = "prerequisites.rs"]
 mod prerequisites;
+#[path = "project_modules.rs"]
+mod project_modules;
 #[path = "run_installed.rs"]
 mod run_installed;
 #[path = "stopped_run_children.rs"]
 mod stopped_run_children;
 #[path = "target_catalogue.rs"]
 mod target_catalogue;
+#[path = "test_outputs.rs"]
+mod test_outputs;
 #[path = "tests_beside_code.rs"]
 mod tests_beside_code;
+#[path = "toolchain_pin.rs"]
+mod toolchain_pin;
 #[path = "version_closed_pipe.rs"]
 mod version_closed_pipe;
+#[cfg(unix)]
+#[path = "watch_folders.rs"]
+mod watch_folders;
 #[path = "web_build.rs"]
 mod web_build;
 #[path = "workspace_cli.rs"]

@@ -69,6 +69,16 @@ fn registers(text: &str, block: &AsmBlockSyntax) -> Vec<Reg> {
                     };
                     let class = match decl.class {
                         Some(c) => class_name(slice(text, c)),
+                        // An arm64 arrangement such as `.4s` makes the operands vectors.
+                        None if block.arm64 => {
+                            if inst.suffix.is_some_and(|s| {
+                                slice(text, s).starts_with(|c: char| c.is_ascii_digit())
+                            }) {
+                                "vec"
+                            } else {
+                                "gpr"
+                            }
+                        }
                         None => catalog::inline_register_class(mnemonic, width, i).unwrap_or("gpr"),
                     };
 
@@ -138,6 +148,15 @@ fn slot(text: &str, stmt: &AsmStmtSyntax) -> Option<Slot> {
     })
 }
 
+/// The entry for `mnemonic` in the set `block` takes.
+fn instruction(block: &AsmBlockSyntax, mnemonic: &str) -> Option<&'static AsmInstruction> {
+    if block.arm64 {
+        catalog::arm64_instruction(mnemonic)
+    } else {
+        catalog::instruction(mnemonic)
+    }
+}
+
 /// The Markdown documentation of an instruction.
 fn instruction_doc(i: &AsmInstruction) -> String {
     format!(
@@ -179,6 +198,25 @@ const SUFFIXES: &[(&str, &str)] = &[
     ("z", "512-bit vector (zmm)"),
 ];
 
+/// Size suffixes and arrangements after `mnemonic.` in an arm64 block.
+const ARM64_SUFFIXES: &[(&str, &str)] = &[
+    ("w", "32-bit registers"),
+    ("x", "64-bit registers (the default)"),
+    ("8b", "8 bytes"),
+    ("16b", "16 bytes"),
+    ("4h", "4 halfwords"),
+    ("8h", "8 halfwords"),
+    ("2s", "2 words"),
+    ("4s", "4 words"),
+    ("1d", "1 doubleword"),
+    ("2d", "2 doublewords"),
+    ("b", "byte"),
+    ("h", "halfword"),
+    ("s", "word of a vector register"),
+    ("d", "doubleword of a vector register"),
+    ("q", "whole vector register"),
+];
+
 impl Session {
     /// Hover on a mnemonic or a declared register inside an `#asm` block.
     pub(crate) fn asm_hover(&self, text: &str, byte: usize) -> Option<(usize, usize, HoverText)> {
@@ -196,7 +234,7 @@ impl Session {
             && byte <= inst.mnemonic.end as usize
         {
             let (ms, me) = (inst.mnemonic.start as usize, inst.mnemonic.end as usize);
-            let i = catalog::instruction(slice(text, inst.mnemonic))?;
+            let i = instruction(block, slice(text, inst.mnemonic))?;
             let text = HoverText::new(vec![
                 Block::Code(i.forms.join("\n")),
                 Block::Para(vec![Inline::Text(i.description.clone())]),
@@ -247,7 +285,7 @@ impl Session {
         else {
             return None;
         };
-        let i = catalog::instruction(&mnemonic)?;
+        let i = instruction(block, &mnemonic)?;
         let signatures: Vec<SignatureInformation> = i
             .forms
             .iter()
@@ -326,6 +364,20 @@ mod tests {
         assert!(matches!(slot_at("mov"), Some(Slot::Mnemonic)));
         assert!(matches!(slot_at("mov.q"), Some(Slot::Suffix)));
         assert!(matches!(slot_at("gp"), Some(Slot::Class)));
+    }
+
+    #[test]
+    fn a_block_knows_which_instructions_it_takes() {
+        let blocks = asm_blocks("#asm { } #asm ARM64, CRC32 { add.4s a:, b, c; }");
+
+        assert_eq!(
+            blocks.iter().map(|b| b.arm64).collect::<Vec<_>>(),
+            [false, true]
+        );
+        assert!(instruction(&blocks[0], "cmp").is_some());
+        assert!(instruction(&blocks[0], "csel").is_none());
+        assert!(instruction(&blocks[1], "csel").is_some());
+        assert!(instruction(&blocks[1], "vpaddd").is_none());
     }
 
     #[test]

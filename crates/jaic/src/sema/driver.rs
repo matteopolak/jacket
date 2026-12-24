@@ -347,7 +347,8 @@ impl Compiler {
     pub fn finish_program(&mut self) -> Result<()> {
         let result = self
             .finish_program_inner()
-            .and_then(|()| self.fail_on_rejections());
+            .and_then(|()| self.fail_on_rejections())
+            .and_then(|()| self.check_asm_target());
 
         self.diag.with_deferred_errors(result)
     }
@@ -685,11 +686,11 @@ impl Compiler {
     fn is_checked_whole(&self, module: ModuleId) -> bool {
         Some(module) == self.ns.main_module
             || self.options.check_unused_in().is_some_and(|dir| {
-                // The root scope, where the built-ins are, belongs to no module.
+                // The compiler's own declarations are in no module.
                 self.ns
                     .modules
                     .get(module.0 as usize)
-                    .and_then(|module| module.path.as_ref())
+                    .and_then(|m| m.path.as_ref())
                     .is_some_and(|path| path.starts_with(dir))
             })
     }

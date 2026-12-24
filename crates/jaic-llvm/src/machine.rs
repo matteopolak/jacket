@@ -58,6 +58,17 @@ pub(super) fn set_vectorizer_options() {
     });
 }
 
+/// No name index in the DWARF (`.debug_names`). LLVM writes one per object and the linkers
+/// only append them, and gdb refuses such a section with a warning at every start, so debuggers
+/// index the DWARF themselves, as for Clang's output. Set before the first build with debug
+/// information and for the whole process, so a build does not depend on those before it.
+pub(super) fn set_debug_options() {
+    static OPTIONS: std::sync::Once = std::sync::Once::new();
+    OPTIONS.call_once(|| {
+        llvm_c::parse_command_line_options(&["jaic", "-accel-tables=Disable"]);
+    });
+}
+
 /// The host triple. On macOS LLVM's default names the Darwin kernel version; objects are built
 /// for a deployment target instead (`jaic_native::macos_deployment_target`).
 fn host_triple(macos_version: Option<&str>) -> TargetTriple {

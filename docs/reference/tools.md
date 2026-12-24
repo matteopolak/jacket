@@ -93,7 +93,7 @@ By default jaic builds a native executable. Options may come before or after the
 | `-deps_file <file>` | after the compile, write the source files it read to the file, as -deps lists them |
 | `-emit_references <file>` | with -check, write one JSON line to the file for each use, in the program's own files, of a standard library declaration (its module, name, kind and where it is declared and used) |
 | `-no_workspace_output` | (-interp only) do not write what a metaprogram's workspaces ask for |
-| `-codegen_units <n>` | generate code as exactly &lt;n&gt; modules (1 is -no_split; only a build uses it) |
+| `-codegen_units <n>` | generate code as exactly &lt;n&gt; modules (1 is -no_split; only a build uses it, and not with -backend direct) |
 
 ##### Plugins
 
@@ -128,7 +128,7 @@ By default jaic builds a native executable. Options may come before or after the
 | `-profile` | count what the interpreter runs per procedure and print the busiest |
 | `-profile_runs` | print the compile-time runs (#run, constants, metaprograms) by the work they did |
 | `-run_budget <steps>` | steps (loop iterations and calls) one compile-time run may execute before it fails (default 1000000000; 0: no limit) |
-| `-debug_compile_time <stdio\|PORT>` | serve a debugger for compile-time code (#run, metaprograms) on 127.0.0.1, or as =stdio, or on =PORT, and wait for a Debug Adapter Protocol client (docs/tools/debugging-compile-time-code.md) |
+| `-debug_compile_time[=<stdio\|PORT>]` | serve a debugger for compile-time code (#run, metaprograms) on 127.0.0.1, or as =stdio, or on =PORT, and wait for a Debug Adapter Protocol client (docs/tools/debugging-compile-time-code.md) |
 
 ##### Performance
 
@@ -252,7 +252,8 @@ jailint [options] [paths...]
 | `--list` | List the rules and their default levels |
 | `-v, --verbose` | Show each program as it is compiled |
 | `-h, --help` | print this help |
-| `-V, --version` | print the version Files or folders to scan explicitly; without paths, use the project's entrypoints |
+| `-V, --version` | print the version |
+| `<paths>` | Files or folders to scan explicitly; without paths, use the project's entrypoints |
 
 #### Program
 
@@ -672,6 +673,7 @@ Path lists use the platform separator (`:` on Linux and macOS, `;` on Windows). 
 | `JACKET_CHECK_TIME_LIMIT` | Seconds one program check may take when the linter or language server runs compile-time code (`0`: no limit). CI sets it to `0`. | none | jailint, jailsp |
 | `JACKET_IOS_IDENTITY` | The code-signing identity (a name such as `Apple Development: Your Name (TEAMID)`, or its SHA-1) that signs an app built for an iOS device. Jacket never makes certificates. | unset: `jacket build --target ios` stops and says how to name one (the simulator app is signed ad hoc and needs none) | jacket |
 | `JACKET_IOS_PROFILE` | The provisioning profile (`.mobileprovision`) an app built for an iOS device carries and is signed with. The profile names the app's bundle identifier, the devices and the entitlements; download it from your Apple developer account. | `ios/embedded.mobileprovision` beside `jacket.toml` | jacket |
+| `JACKET_LIBCLANG_PREFIX` | The LLVM install whose libclang `jacket` and the bindings generator load, when `LLVM_PREFIX` names none. A packaged toolchain sets it (the Nix package does): unlike `LLVM_PREFIX` it changes nothing about linking. | unset: the machine's | jacket |
 | `JACKET_NO_UPDATE_CHECK` | Any non-empty value stops `jacket` and `jailsp` from looking for a newer release in the background and from telling you about one (docs/tools/update-notice.md). | unset | jacket, jailsp |
 | `JACKET_OUTPUT_DIR` | Relocates the build output directory (the `native-libs/` lookup and `jacket test --coverage` reports follow it). A relative path is below the checkout the tools and standard library are in, not the working directory. | `target/` in the project | jaic, jacket |
 | `JACKET_RECIPES` | A folder of recipe files (`<name>.toml`) that add to or replace the recipes jacket ships. | unset: only the recipes jacket ships | jacket, jaic |

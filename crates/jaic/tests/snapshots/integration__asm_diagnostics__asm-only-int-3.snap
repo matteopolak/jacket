@@ -1,7 +1,0 @@
----
-source: crates/jaic/tests/asm_diagnostics.rs
----
-<added string 1>:1:21: error[asm-only-int-3]: only `int 3` is supported
-    main :: () { #asm { int 5; } }
-                        ^^^^^
-help: `int 3` is a breakpoint; other software interrupts mean nothing outside the operating system

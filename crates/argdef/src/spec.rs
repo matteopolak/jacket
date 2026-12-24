@@ -100,10 +100,11 @@ impl Opt {
 
         let names = self.names.join(", ");
 
-        if self.kind == Kind::Value {
-            format!("{names} <{}>", self.value)
-        } else {
-            names
+        match self.kind {
+            Kind::Value if self.bare => format!("{names}[=<{}>]", self.value),
+            Kind::Value => format!("{names} <{}>", self.value),
+            Kind::Positional if names.is_empty() => format!("<{}>", self.value),
+            _ => names,
         }
     }
 }
@@ -404,7 +405,7 @@ impl Spec {
                 width: 1,
             };
 
-            if let Some(opt) = opt.filter(|o| o.kind == Kind::Value)
+            if let Some(opt) = opt.filter(|o| o.kind == Kind::Value && !o.bare)
                 && inline.is_none()
             {
                 let Some(value) = args.get(index + 1) else {

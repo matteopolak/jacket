@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Test library recipes against their upstream releases: fetch, check the hash, generate, check the record layouts,
 compile, link and run `recipes/tests/<name>.jai` (with `<name>-*.jai` there and in `recipes/<name>-*/tests/`), both
-built and interpreted. Where a library is
+built and interpreted. A program that imports another recipe's module gets that recipe's default version too. Where a library is
 the system's own and another system can read its declarations, they are generated and checked for each of its targets,
 and on a Mac against the headers of the installed SDK (sdk_check.py).
 
@@ -11,6 +11,8 @@ and on a Mac against the headers of the installed SDK (sdk_check.py).
     python3 tools/bindings/recipe_tests.py --fill DIR   # build every default version into DIR, as a release ships them
     python3 tools/bindings/recipe_tests.py metal --fill bindings   # that of one recipe
     python3 tools/bindings/recipe_tests.py --filled     # that a filled installation needs no generator or download
+
+On Linux `--filled` also fails when two static libraries define one symbol, which a program cannot link.
 
 It needs a built `jacket` and `jaic` (`--jacket`, else `$CARGO_TARGET_DIR/debug`) and LLVM for the bindings
 generator, which it compiles first unless `JACKET_BINDGEN` names one. Docs: docs/tools/recipes.md.
@@ -27,6 +29,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -34,6 +37,7 @@ sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parent
 from bindings import build_generator, sdk_check
 from bindings.sources import git_lookup, version_key
 from toolkit.host import exe_name
+from toolkit.process import run_tree
 from toolkit.repo import ROOT, cargo_binary
 import tomllib
 
@@ -49,13 +53,15 @@ SHARED = (
     "crates/jacket/src/dep/",
     ".github/workflows/recipes.yml",
 )
+# The seconds one command may take, and so the building of one library.
+LIMIT = 1200
 # Where the generator is compiled when none is named.
 GENERATOR = ROOT / ".work/recipes/generator"
 # The standard library modules that import a recipe's library. Their programs are in `recipes/<name>-<module>/tests/`,
 # a test root of its own, which tools/ci/stdlib_coverage.sh also runs.
 IMPORTERS = {"metal": ("stdlib/Metal/",), "sdl3": ("stdlib/Extensions/Audio/",)}
 # The recipes whose headers do not name the release, so their test program cannot print it.
-UNVERSIONED = {"cgltf", "metal", "spirv-reflect", "vma"}
+UNVERSIONED = {"cgltf", "ktx", "metal", "renderdoc", "sokol", "spirv-cross", "spirv-reflect", "stb", "tracy", "vma"}
 # The functions a header declares that the library has not on Linux, by how they start: another system's, or the
 # program's own.
 ELSEWHERE: dict[str, tuple[str, ...]] = {}
@@ -108,8 +114,10 @@ def names() -> list[str]:
 def affected(changed: list[str], recipes: list[str]) -> list[str]:
     """The recipes a change to the files `changed` can break.
 
-    >>> affected(["tools/bindings/recipes/lz4.toml", "README.md"], ["lz4", "raylib"])
-    ['lz4']
+    >>> affected(["tools/bindings/recipes/raylib.toml", "README.md"], ["lz4", "raylib"])
+    ['raylib']
+    >>> affected(["tools/bindings/recipes/lz4.toml"], ["lz4", "raylib"])
+    ['lz4', 'raylib']
     >>> affected(["tools/bindings/generator/engine.jai"], ["lz4", "raylib"])
     ['lz4', 'raylib']
     >>> affected(["tools/bindings/recipes/vulkan/system.h"], ["raylib", "vulkan"])
@@ -123,7 +131,9 @@ def affected(changed: list[str], recipes: list[str]) -> list[str]:
                f"tools/bindings/recipes/tests/{name}-", f"tools/bindings/recipes/{name}-", f"tools/bindings/recipes/{name}/")
         if any(path.startswith(own + IMPORTERS.get(name, ())) for path in changed):
             found.append(name)
-    return found
+    # A recipe whose test programs link another is run when that one changes.
+    known = modules()
+    return [name for name in recipes if name in found or set(imported(name, known)) & set(found)]
 
 
 def programs(recipe: str) -> list[Path]:
@@ -131,6 +141,59 @@ def programs(recipe: str) -> list[Path]:
     folder = RECIPES / "tests"
     others = [*folder.glob(f"{recipe}-*.jai"), *RECIPES.glob(f"{recipe}-*/tests/*.jai")]
     return [folder / f"{recipe}.jai", *sorted(others, key=lambda path: path.name)]
+
+
+def modules() -> dict[str, str]:
+    """Each recipe's module, and the recipe."""
+    return {tomllib.loads((RECIPES / f"{name}.toml").read_text(encoding="utf-8"))["module"]: name for name in names()}
+
+
+def imported(recipe: str, known: dict[str, str]) -> list[str]:
+    """The other recipes whose modules the test programs of `recipe` import.
+
+    >>> imported("raylib", modules())
+    ['lz4', 'stb', 'xxhash']
+    >>> imported("lz4", modules())
+    []
+    """
+    found = set()
+    for program in programs(recipe):
+        for module in re.findall(r'"Extensions/Bindings/(\w+)"', program.read_text(encoding="utf-8")):
+            found.add(known.get(module, recipe))
+    return sorted(found - {recipe})
+
+
+def of_zstd(symbol: str) -> bool:
+    return re.match(r"_?(ZSTD|ZSTDMT|ZDICT|HUF|FSE|HIST|COVER|POOL|ERR|FASTCOVER)_|g_ZSTD|g_debuglevel|div(sufsort|bwt)",
+                    symbol) is not None
+
+
+# Copies of one library that wait for recipe dependencies to be one: the recipes, and which names are the copy's.
+PENDING = (
+    ({"glfw", "raylib"}, lambda symbol: symbol.lstrip("_").startswith("glfw")),
+    ({"basis-universal", "ktx", "zstd"}, of_zstd),
+)
+
+
+def clashes(defined: dict[str, set[str]]) -> list[str]:
+    """What two libraries both define, given each recipe's global symbols."""
+    owners: dict[str, list[str]] = {}
+    for name, symbols in sorted(defined.items()):
+        for symbol in symbols:
+            owners.setdefault(symbol, []).append(name)
+    return sorted(f"{' and '.join(names)} both define {symbol}" for symbol, names in owners.items()
+                  if len(names) > 1 and not any(set(names) <= copies and copy(symbol) for copies, copy in PENDING))
+
+
+def defined_symbols(filled: Path) -> dict[str, set[str]]:
+    """The global symbols of each static library under `filled`; weak ones, of which a linker keeps one, are left out."""
+    known = modules()
+    found = {}
+    for module in built_modules(filled):
+        for library in module.glob("*.a"):
+            lines = [line.split() for line in run(["nm", "-g", "--defined-only", library]).splitlines()]
+            found[known[module.name]] = {line[2] for line in lines if len(line) == 3 and line[1] not in "WwVvu"}
+    return found
 
 
 def newest_release(recipe: Recipe, lookup=git_lookup) -> str:
@@ -183,8 +246,9 @@ class Failed(Exception):
 
 def run(command: list, **options) -> str:
     """The output of `command`; a failure carries it."""
-    done = subprocess.run([str(part) for part in command], capture_output=True, text=True, encoding="utf-8",
-                          errors="replace", timeout=1200, **options)
+    # `run_tree` so that a command stopped for its time takes the compilers it started with it.
+    done = run_tree([str(part) for part in command], capture_output=True, text=True, encoding="utf-8",
+                    errors="replace", timeout=LIMIT, **options)
     if done.returncode:
         raise Failed(f"`{' '.join(str(part) for part in command)}` exited {done.returncode}\n{done.stdout}{done.stderr}")
     return done.stdout
@@ -237,7 +301,10 @@ def foreign_names(text: str, library: str) -> set[str]:
 def check_symbols(recipe: Recipe, module: Path) -> None:
     """The shared library has a symbol for every function the module names. It is read on Linux, whose `nm` lists what a
     shared library exports."""
-    library = tomllib.loads((RECIPES / f"{recipe.name}.toml").read_text(encoding="utf-8"))["bindings"]["library"]
+    library = tomllib.loads((RECIPES / f"{recipe.name}.toml").read_text(encoding="utf-8"))["bindings"].get("library")
+    # A recipe of types alone has none, and names no function.
+    if library is None:
+        return
     listed = run(["nm", "-D", "--defined-only", next(module.glob("*.so"))])
     exported = {line.split()[-1].partition("@")[0] for line in listed.splitlines()}
     named = set()
@@ -302,6 +369,9 @@ def test_version(jacket: Path, environment: dict, recipe: Recipe, version: str) 
         # `jacket dep` works in a git repository.
         run(["git", "init", "-q", project])
         run([jacket, "dep", "add", f"{recipe.name}@{exactly(version)}"], cwd=project, env=environment)
+        for other in imported(recipe.name, modules()):
+            default = tomllib.loads((RECIPES / f"{other}.toml").read_text(encoding="utf-8"))["default"]
+            run([jacket, "dep", "add", f"{other}@{exactly(default)}"], cwd=project, env=environment)
         for program in programs(recipe.name):
             test_program(jacket, project, environment, recipe, program, version)
         if HOST == "linux" and not recipe.of_system:
@@ -317,12 +387,26 @@ def test_version(jacket: Path, environment: dict, recipe: Recipe, version: str) 
         return entry.get("sha256", "")
 
 
-def fill(jacket: Path, out: Path, *recipes: str) -> None:
-    """Builds the default version of `recipes`, or of every recipe, into `out`, the `bindings/` of an installation."""
+def fill(jacket: Path, out: Path, *recipes: str, limit: float = LIMIT) -> None:
+    """Builds the default version of `recipes`, or of every recipe, into `out`, the `bindings/` of an installation.
+
+    One `jacket dep fill` per recipe, each with its own `limit`, so the time allowed does not shrink as recipes are
+    added; its output goes straight to this process's, and a library another one needs comes from the cache.
+    """
     environment = dict(os.environ)
     if "JACKET_BINDGEN" not in environment:
         environment["JACKET_BINDGEN"] = str(build_generator.build(jacket.parent / exe_name("jaic"), GENERATOR))
-    print(run([jacket, "dep", "fill", *recipes, "--out", out.resolve()], env=environment), end="")
+    for name in recipes or names():
+        print(f"filling {name}", flush=True)
+        started = time.monotonic()
+        try:
+            done = run_tree([str(jacket), "dep", "fill", name, "--out", str(out.resolve())], env=environment,
+                            timeout=limit)
+        except subprocess.TimeoutExpired:
+            raise Failed(f"filling {name} took more than {limit:g} s") from None
+        if done.returncode:
+            raise Failed(f"filling {name} failed: `jacket dep fill {name}` exited {done.returncode}")
+        print(f"filled {name} in {time.monotonic() - started:.0f} s", flush=True)
 
 
 def test_filled(jacket: Path) -> list[str]:
@@ -334,6 +418,13 @@ def test_filled(jacket: Path) -> list[str]:
     lines = []
     try:
         fill(jacket, filled)
+        # ELF tells a weak definition from a strong one by its letter, which Mach-O's `nm` does not.
+        if HOST == "linux":
+            found = clashes(defined_symbols(filled))
+            if found:
+                raise Failed("a program cannot link both of these libraries:\n" + "\n".join(found[:40])
+                             + f"\n{len(found)} in all")
+            lines.append("- no two static libraries define one symbol")
         with tempfile.TemporaryDirectory(prefix="recipe-filled-") as work:
             project, cache = Path(work) / "project", Path(work) / "cache"
             project.mkdir()

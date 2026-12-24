@@ -88,12 +88,20 @@ impl Cx<'_> {
         // With tab stops each case gets an empty body line, the cursor starts on the first.
         let body = format!("{indent}{}", self.unit);
         let mut snippet = Snippet::default();
+        // Before a `case;`, each new case goes on into it, so what ran for its value still does.
+        let through = cases.iter().any(|c| c.values.is_empty());
         let case = |snippet: &mut Snippet, n: &str| {
             snippet.text(&format!("case .{n};"));
 
             if self.tabs() {
                 snippet.text(&format!("{nl}{body}"));
                 snippet.stop();
+
+                if through {
+                    snippet.text(&format!("{nl}{body}#through;"));
+                }
+            } else if through {
+                snippet.text(" #through;");
             }
         };
         let range = if starts_line(self.text, before) {

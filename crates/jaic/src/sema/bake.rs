@@ -67,7 +67,10 @@ impl Compiler {
                     .filter_map(|a| a.name)
                     .map(|n| n.name)
                     .collect();
-                let partial = !poly_args.is_empty() && poly_vars.iter().any(|v| !bound.contains(v));
+                // A `$` parameter left open needs a call's constant, as an unbound `$T` does.
+                let partial = !poly_args.is_empty()
+                    && (poly_vars.iter().any(|v| !bound.contains(v))
+                        || header.params.iter().any(|p| p.baked));
                 let binders = self.poly_binders(&lit.header);
 
                 if partial {

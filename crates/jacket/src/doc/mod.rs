@@ -78,6 +78,14 @@ pub(crate) fn highlight_lines(code: &str) -> Vec<String> {
 const MARKER: &str = ".jacket-doc";
 
 pub(crate) fn run(args: &DocArgs, cwd: &Path) -> ExitCode {
+    // A broken file is reported by the build below, with its notes.
+    if let Ok(Some(loaded)) = crate::project::load_with(cwd, false)
+        && let Err(error) = crate::project::check_toolchain(&loaded)
+    {
+        crate::status::error(format_args!("{error}"));
+        return ExitCode::from(2);
+    }
+
     let result = match &args.out {
         Some(out) => build(args, &cwd.join(out), cwd),
         None => in_output_folder(args, cwd),
@@ -100,7 +108,7 @@ fn in_output_folder(args: &DocArgs, cwd: &Path) -> Result<ExitCode, String> {
     let config = loaded.as_ref().map(|l| &l.config);
 
     if args.check {
-        let folder = crate::output::folder(project_dir, config, cwd);
+        let folder = crate::output::folder(project_dir, config, cwd)?;
 
         return build(args, &folder.join("out").join("doc"), cwd);
     }

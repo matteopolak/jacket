@@ -265,17 +265,22 @@ pub struct Lint {
     pub portability: Portability,
 }
 
-/// The code that is meant to build on every operating system, for `platform_leak`.
+/// The code that is meant to build on every operating system, for `platform_leak`, and the
+/// CPUs it is built for, for `unportable_asm`.
 #[derive(Clone, Debug, Default, PartialEq, Deserialize, Serialize)]
 pub struct Portability {
     /// The operating systems portable code is built for: `linux`, `macos`, `windows`. Left out,
     /// all three.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub targets: Vec<String>,
+    /// The CPUs the code is built for: `x64`, `arm64`, `wasm32`. Left out, `x64` and `arm64`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub cpus: Vec<String>,
     /// Patterns (relative to the file) of the code that must build on every target.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub portable: Vec<PathPattern>,
-    /// Globs of files that build only on the operating systems listed (none: on no target). When
+    /// Globs of files that build only on the operating systems and CPUs listed (none: on no
+    /// target; no CPU named: on every CPU). When
     /// several match a file, the most specific one (the most characters besides `*` and `?`)
     /// decides.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]

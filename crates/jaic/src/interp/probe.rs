@@ -10,6 +10,7 @@
 //!
 //! - macOS: `mach_vm_read_overwrite` and `mach_vm_write` transfer actual bytes.
 //! - Other Unix: actual bytes go through a per-thread pipe, returning `EFAULT` on bad pointers.
+//!   A forked child makes its own.
 //! - Windows: `ReadProcessMemory` / `WriteProcessMemory` transfer actual bytes.
 //! - wasm32: program memory is the linear memory, so the address only has to lie inside it.
 //!
@@ -223,10 +224,13 @@ impl Probe {
 
 #[cfg(all(unix, not(target_os = "macos")))]
 mod sys {
+    use std::cell::RefCell;
     #[cfg(target_os = "linux")]
     use std::ffi::c_long;
     use std::ffi::{c_int, c_void};
     use std::os::fd::{AsRawFd, OwnedFd};
+    use std::sync::LazyLock;
+    use std::sync::atomic::{AtomicU64, Ordering};
 
     use rustix::pipe::{PipeFlags, pipe_with};
 
@@ -307,19 +311,78 @@ mod sys {
         }
     }
 
+    /// One kernel-copy channel: a pipe's read and write end.
+    struct Pipe {
+        read: OwnedFd,
+        write: OwnedFd,
+        /// The value of `FORKS` when it was made.
+        forks: u64,
+    }
+
     thread_local! {
-        /// One kernel-copy channel per probing thread, closed when the thread exits; `None` when
-        /// the host would not make one.
-        static PIPE: Option<(OwnedFd, OwnedFd)> =
-            pipe_with(PipeFlags::CLOEXEC | PipeFlags::NONBLOCK).ok();
+        /// One channel per probing thread, closed when the thread exits; `None` when the host
+        /// would not make one.
+        static PIPE: RefCell<Option<Pipe>> = const { RefCell::new(None) };
+    }
+
+    /// How many forks lie between this process and the one that started. A forked child has its
+    /// parent's pipes, where each would take the other's bytes, so it makes its own. A static
+    /// because `forked` is called with no state.
+    static FORKS: AtomicU64 = AtomicU64::new(0);
+
+    /// Called in the child of a `fork` (or a `forkpty`, which calls it).
+    extern "C" fn forked() {
+        FORKS.fetch_add(1, Ordering::Relaxed);
+    }
+
+    /// A pipe of this process, for one thread.
+    fn new_pipe() -> Option<Pipe> {
+        unsafe extern "C" {
+            fn pthread_atfork(
+                prepare: Option<extern "C" fn()>,
+                parent: Option<extern "C" fn()>,
+                child: Option<extern "C" fn()>,
+            ) -> c_int;
+        }
+
+        static WATCHED: LazyLock<bool> = LazyLock::new(|| {
+            // SAFETY: the handler only changes an atomic, which a forked child may do.
+            unsafe { pthread_atfork(None, None, Some(forked)) == 0 }
+        });
+
+        if !*WATCHED {
+            return None;
+        }
+
+        let (read, write) = pipe_with(PipeFlags::CLOEXEC | PipeFlags::NONBLOCK).ok()?;
+
+        Some(Pipe {
+            read,
+            write,
+            forks: FORKS.load(Ordering::Relaxed),
+        })
     }
 
     /// This thread's pipe as (read end, write end).
     fn pipe_fds() -> Option<(c_int, c_int)> {
-        PIPE.with(|pipe| {
+        PIPE.with_borrow_mut(|pipe| {
+            if pipe
+                .as_ref()
+                .is_none_or(|pipe| pipe.forks != FORKS.load(Ordering::Relaxed))
+            {
+                *pipe = new_pipe();
+            }
+
             pipe.as_ref()
-                .map(|(read, write)| (read.as_raw_fd(), write.as_raw_fd()))
+                .map(|pipe| (pipe.read.as_raw_fd(), pipe.write.as_raw_fd()))
         })
+    }
+
+    /// Puts `byte` in this thread's pipe, as the first half of a copy does.
+    #[cfg(test)]
+    pub(super) fn leave_a_byte_in_the_pipe(byte: u8) -> bool {
+        // SAFETY: the kernel reads a local byte.
+        pipe_fds().is_some_and(|(_, to)| unsafe { sys_write(to, (&raw const byte).cast(), 1) } == 1)
     }
 
     /// Copy one byte from `src` to `dst` through the pipe: the kernel makes the accesses that
@@ -636,6 +699,43 @@ mod tests {
         // The pipe is empty again after a failure.
         assert!(read(data.as_ptr() as u64, &mut out[..10]));
         assert_eq!(out[..10], data[..10]);
+    }
+
+    /// A child that copied through its parent's pipe would take the parent's bytes, and the
+    /// parent the child's.
+    #[cfg(all(unix, not(target_os = "macos")))]
+    #[test]
+    fn a_forked_child_does_not_read_what_its_parent_copies() {
+        unsafe extern "C" {
+            fn fork() -> i32;
+
+            fn waitpid(pid: i32, status: *mut i32, options: i32) -> i32;
+
+            fn _exit(code: i32) -> !;
+        }
+
+        let mut out = [0];
+
+        assert!(read((&raw const *b"a").cast::<u8>() as u64, &mut out));
+        // A copy of the parent's that is half done while the child makes one.
+        assert!(sys::leave_a_byte_in_the_pipe(b'p'));
+
+        // SAFETY: the child only makes system calls and ends with `_exit`.
+        let child = unsafe { fork() };
+
+        if child == 0 {
+            let copied = read((&raw const *b"c").cast::<u8>() as u64, &mut out);
+
+            // SAFETY: ends the child without running this test process's exit code.
+            unsafe { _exit(i32::from(!(copied && out == *b"c"))) };
+        }
+
+        assert!(child > 0);
+        let mut status = -1;
+
+        // SAFETY: waits for the child just made.
+        assert_eq!(unsafe { waitpid(child, &raw mut status, 0) }, child);
+        assert_eq!(status, 0, "the child read its parent's byte");
     }
 
     #[test]

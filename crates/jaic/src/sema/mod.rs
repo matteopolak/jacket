@@ -111,12 +111,14 @@
 pub mod value;
 
 mod asm;
+mod asm_target;
 mod bake;
 pub(in crate::sema) mod binary;
 mod block_names;
 #[cfg(test)]
 mod body_failure_tests;
 pub mod chunked;
+mod described;
 #[cfg(test)]
 mod view_slot_tests;
 
@@ -226,6 +228,15 @@ pub use diagnostics::Diagnostics;
 pub use driver::ProgramSource;
 pub use epochs::Epochs;
 pub use import_trace::{FailedAssert, ImportEdge, ImportTrace};
+
+/// An `#asm` block the program's target cannot hold.
+#[derive(Clone, Copy, Debug)]
+pub struct OffTargetAsm {
+    pub span: crate::source::Span,
+    /// Whether it is an `#asm ARM64` block; otherwise it is x86-64.
+    pub arm: bool,
+}
+
 pub use meta_state::MetaState;
 pub use module_rank::{ModuleRanking, Rank, count_importers};
 pub use modules::{
@@ -859,6 +870,14 @@ pub struct Compiler {
     namespace_check: std::cell::Cell<(usize, u64, u32)>,
     /// What this compile used of `Options::unit_cache`.
     pub unit_uses: unit_cache::UnitUses,
+    /// Types whose default values are being evaluated, to find a default that needs itself.
+    defaults_building: HashSet<TypeId>,
+    /// Those whose initializer procedure was asked for meanwhile, and gets its body after.
+    initializers_waiting: HashSet<TypeId>,
+    /// How many `#insert`s the code being checked is inside.
+    code_insert_depth: u32,
+    /// The `Code` values whose `.type` is being checked, to find one that needs its own.
+    codes_being_typed: HashSet<value::CodeId>,
     /// The part of a unit's key that the options fix for the whole compile, written once.
     unit_key_target: std::sync::OnceLock<String>,
     /// The units `fill_unit_cache` could not store, each with why.
@@ -893,6 +912,7 @@ impl Compiler {
 
         self.src.sources.share_typechecked_use(usage);
         self.ct.interp.link_workspaces(workspaces);
+        self.ct.interp.sources = Some(self.src.sources.share());
     }
 
     /// Let go of what only compile-time code uses: the workspaces (with the records and
@@ -936,6 +956,10 @@ impl Compiler {
             #[cfg(debug_assertions)]
             namespace_check: std::cell::Cell::new((0, 0, 0)),
             unit_uses: unit_cache::UnitUses::default(),
+            defaults_building: HashSet::default(),
+            initializers_waiting: HashSet::default(),
+            code_insert_depth: 0,
+            codes_being_typed: HashSet::default(),
             unit_key_target: std::sync::OnceLock::new(),
             unit_gaps: Vec::new(),
             ct: CompileTime::new(layout),

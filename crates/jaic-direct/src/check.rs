@@ -68,6 +68,7 @@ pub fn inst_name(inst: &Inst) -> String {
             Callee::Indirect(..) => "Call(indirect)".into(),
         },
         Inst::Intrinsic(call) => format!("Intrinsic({:?})", call.op),
+        Inst::Asm(_) => "an `#asm` block".into(),
         Inst::Loc {
             ..
         } => "Loc".into(),
@@ -93,14 +94,13 @@ pub enum Rule {
     WideInt,
     LlvmIntrinsic,
     OverAlignedArgument,
-    X86Instruction,
     WasmStacks,
     WasmCycleCounter,
 }
 
 impl Rule {
     /// Every rule, in the order of the documented table.
-    pub const ALL: [Rule; 17] = [
+    pub const ALL: [Rule; 16] = [
         Rule::OptimizedBuild,
         Rule::Sanitizers,
         Rule::EmitIr,
@@ -115,7 +115,6 @@ impl Rule {
         Rule::WideInt,
         Rule::LlvmIntrinsic,
         Rule::OverAlignedArgument,
-        Rule::X86Instruction,
         Rule::WasmStacks,
         Rule::WasmCycleCounter,
     ];
@@ -137,7 +136,6 @@ impl Rule {
             Rule::WideInt => "wide-int",
             Rule::LlvmIntrinsic => "llvm-intrinsic",
             Rule::OverAlignedArgument => "argument-alignment",
-            Rule::X86Instruction => "x86-instruction",
             Rule::WasmStacks => "wasm-fibers",
             Rule::WasmCycleCounter => "wasm-cycle-counter",
         }
@@ -415,7 +413,6 @@ pub fn scan_finding(
                 TargetOs::Linux | TargetOs::Android | TargetOs::MacOS | TargetOs::Windows
             ) =>
         {
-            // arm64 lowers the SSE4.2 string compares itself (`a64/strcmp.rs`).
             let asked = crate::a64::refusals::Asked::new(program);
 
             scan_alignment(program)?;
@@ -423,10 +420,7 @@ pub fn scan_finding(
             scan_with::<A64Lower<'static, jaic_asm::a64::Text<'static>>>(
                 program,
                 target,
-                jaic::ir::Capabilities {
-                    string_compare: true,
-                    ..*caps
-                },
+                *caps,
                 &|program, inst| {
                     crate::a64::refusals::program_refusal(program, inst, target, &asked)
                         .or_else(|| argument_refusal(program, inst))
@@ -509,7 +503,7 @@ fn scan_funcs<L: TargetLower>(
                 }
 
                 // Only calls and intrinsics have gaps or need the whole program to judge.
-                let special = matches!(inst, Inst::Call(_) | Inst::Intrinsic(_));
+                let special = matches!(inst, Inst::Call(_) | Inst::Intrinsic(_) | Inst::Asm(_));
 
                 if special && jaic::ir::inst_gap(inst, &caps, program).is_some() {
                     decline(None);

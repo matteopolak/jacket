@@ -365,6 +365,95 @@ def shipped(bin_dir: Path) -> None:
                 print(f"{program.name}: ok", flush=True)
 
 
+def shipped_libclang(root: Path) -> list[str]:
+    """The files of an unpacked archive that are a libclang, which no archive holds.
+
+    >>> with tempfile.TemporaryDirectory() as work:
+    ...     _ = [(Path(work) / name).write_bytes(b"") for name in ("libclang.so", "libclang_rt.a")]
+    ...     shipped_libclang(Path(work))
+    ['libclang.so']
+    """
+    return sorted(str(file.relative_to(root)) for file in root.rglob("*")
+                  if re.match(r"libclang(-\d+)?\.(so|dylib|dll|lib)", file.name))
+
+
+# Built by upstream and shipped as released, so it cannot be linked again here.
+UPSTREAM_BUILT = ("wgpu_native.dll",)
+
+
+def redistributable_imports(listing: str) -> list[str]:
+    """The DLLs of the Visual C++ redistributable among what `llvm-readobj --coff-imports` lists. Windows itself
+    has the universal C runtime (`api-ms-win-crt-*`), and not these.
+
+    >>> redistributable_imports("Import {\\n  Name: VCRUNTIME140.dll\\n}\\nImport {\\n  Name: KERNEL32.dll\\n}\\n")
+    ['VCRUNTIME140.dll']
+    >>> redistributable_imports("  Name: api-ms-win-crt-heap-l1-1-0.dll\\n  Name: msvcp140_1.dll\\n")
+    ['msvcp140_1.dll']
+    """
+    names = re.findall(r"^\s*Name: (\S+)", listing, re.M)
+    return [name for name in names if re.match(r"(vcruntime|msvcp|concrt|vcomp)\d", name, re.I)]
+
+
+def windows_runtime(root: Path) -> None:
+    """No shipped program or DLL needs the Visual C++ redistributable."""
+    readobj = Path(os.environ.get("LLVM_PREFIX", "")) / "bin" / "llvm-readobj.exe"
+    if not readobj.is_file():
+        raise SystemExit(f"{readobj} does not exist; set LLVM_PREFIX to the LLVM the release is built with")
+    wrong = []
+    for file in sorted([*root.rglob("*.exe"), *root.rglob("*.dll")]):
+        listing = need(run([readobj, "--coff-imports", file]), f"reading the imports of {file.name}")
+        if (found := redistributable_imports(listing)) and file.name not in UPSTREAM_BUILT:
+            wrong.append(f"{file.relative_to(root)} imports {', '.join(found)}")
+    if wrong:
+        raise SystemExit("these need the Visual C++ redistributable:\n" + "\n".join(wrong))
+    print("C runtime: inside every program and DLL built here")
+
+
+def backend_install_name(root: Path) -> None:
+    """The macOS backend library records a name relative to the program, not the folder it was built in."""
+    library = root / "libjaic_backend.dylib"
+    name = need(run(["otool", "-D", library]), "reading the backend's install name").split()[-1]
+    if name != "@rpath/libjaic_backend.dylib":
+        raise SystemExit(f"{library.name} records the install name {name}")
+
+
+# Metal's declarations are written for every Apple target, and every platform's archive holds them all: the
+# folder under `bindings/` and the triple it is for. Text only, so nothing of the folder is linked.
+METAL_TARGETS = {
+    "macos-arm64": "aarch64-apple-macosx",
+    "macos-x64": "x86_64-apple-macosx",
+    "ios-arm64": "aarch64-apple-ios",
+    "ios-simulator-arm64": "aarch64-apple-ios-simulator",
+    "ios-simulator-x64": "x86_64-apple-ios-simulator",
+}
+
+
+METAL_FILES = ("module.jai", "declarations.jai", "LICENSE.txt")
+
+
+def missing_metal(root: Path) -> list[str]:
+    """The files of Metal's declarations and metal-cpp's licence that an archive lacks or holds empty."""
+    found = []
+    for folder in METAL_TARGETS:
+        for name in METAL_FILES:
+            path = root / "bindings" / folder / "Extensions/Bindings/Metal" / name
+            if not path.is_file() or not path.stat().st_size:
+                found.append(path.relative_to(root).as_posix())
+    return found
+
+
+def metal_bindings(root: Path, work: Path) -> None:
+    """Every archive holds Metal's declarations for each Apple target, and its `jaic` checks an import of them."""
+    if absent := missing_metal(root):
+        raise SystemExit("the archive lacks: " + ", ".join(absent))
+    program = work / "metal.jai"
+    program.write_text('#import "Extensions/Bindings/Metal";\nmain :: () {}\n', encoding="utf-8")
+    for triple in METAL_TARGETS.values():
+        need(run([root / exe("jaic"), program, "-check", "-no_dce", "-target", triple], cwd=work),
+             f"checking an import of Metal for {triple}")
+    print("Metal: declarations and licence for every Apple target")
+
+
 def archive(path: Path) -> None:
     """The checks of a release archive that no earlier step made: it unpacks, and what is inside works."""
     with tempfile.TemporaryDirectory(prefix="archive-") as work:
@@ -372,6 +461,13 @@ def archive(path: Path) -> None:
         absent = missing_licences(root)
         if absent:
             raise SystemExit("the archive lacks: " + ", ".join(absent))
+        if found := shipped_libclang(root):
+            raise SystemExit("the archive ships a libclang: " + ", ".join(found))
+        metal_bindings(root, Path(work))
+        if platform.system() == "Windows":
+            windows_runtime(root)
+        elif platform.system() == "Darwin":
+            backend_install_name(root)
         project(root)
         shipped(root)
 
@@ -481,10 +577,16 @@ def bindings(bin_dir: Path) -> None:
     shared = {"Darwin": "dylib", "Windows": "dll"}.get(platform.system(), "so")
     flag = "-dynamiclib" if platform.system() == "Darwin" else "-shared"
 
-    def generate(work: Path, extra: str = "") -> subprocess.CompletedProcess:
+    # The generator loads the machine's libclang. Where the LLVM jaic was built with has none (macOS x64), the
+    # one of the environment the release's generator is built in stands for it.
+    environment = dict(os.environ)
+    if sdk := environment.get("DEVELOPER_TOOLS_LLVM_PREFIX"):
+        environment = {k: v for k, v in environment.items() if not k.startswith("LLVM_SYS_")} | {"LLVM_PREFIX": sdk}
+
+    def generate(work: Path, extra: str = "", env: dict | None = None) -> subprocess.CompletedProcess:
         (work / "build.jai").write_text(BUILD.replace("EXTRA", extra), encoding="utf-8")
         (work / "add.jai").unlink(missing_ok=True)
-        return run([jaic, "-interp", "build.jai"], cwd=work)
+        return run([jaic, "-interp", "build.jai"], cwd=work, env=env or environment)
 
     with tempfile.TemporaryDirectory(prefix="bindings-") as work:
         work = Path(work)
@@ -521,6 +623,42 @@ def bindings(bin_dir: Path) -> None:
         if result.returncode == 0 or "unknown type name 'class'" not in text:
             raise SystemExit(f"an explicit -x c must keep the header C ({result.returncode}):\n{text}")
         print("generate_bindings, explicit -x c: stays C")
+
+        empty = work / "no-llvm"
+        (empty / "bin").mkdir(parents=True)
+        without = {k: v for k, v in environment.items() if not k.startswith("LLVM_SYS_")} | {"LLVM_PREFIX": str(empty)}
+
+        def refused(result: subprocess.CompletedProcess, what: str) -> None:
+            text = result.stdout + result.stderr
+            if result.returncode == 0 or "libclang of LLVM 21 or newer" not in text:
+                raise SystemExit(f"without libclang, {what} must say what to install ({result.returncode}):\n{text}")
+
+        refused(generate(work, env=without), "generate_bindings under -interp")
+
+        # The same from a built program, which loads the helper itself.
+        (work / "add.c").write_text(C_SOURCE, encoding="utf-8")
+        (work / "add.h").write_text(C_HEADER, encoding="utf-8")
+        (work / "build.jai").write_text(BUILD.replace("EXTRA", ""), encoding="utf-8")
+        program = work / exe("generate")
+        need(run([jaic, "build.jai", "-exe", program], cwd=work, env=environment), "building a program that binds")
+        (work / "add.jai").unlink(missing_ok=True)
+        need(run([program], cwd=work, env=environment), "generate_bindings from a built program")
+        if "add :: " not in (work / "add.jai").read_text(encoding="utf-8"):
+            raise SystemExit("the built program wrote no binding of `add`")
+        refused(run([program], cwd=work, env=without), "a built program")
+        print("generate_bindings, built program and -interp, with libclang and without: ok")
+
+        # The compiled generator of the archive, which jacket hands a request file.
+        generator = bin_dir / exe("jaibindgen")
+        if generator.is_file():
+            need(run([generator, "--help"], env=without), "jaibindgen --help without libclang")
+            (work / "request.json").write_text('{"os": "%s"}' % {"Darwin": "macos"}.get(
+                platform.system(), platform.system().lower()), encoding="utf-8")
+            refused(run([generator, "request.json"], cwd=work, env=without), "jaibindgen")
+            with_it = run([generator, "request.json"], cwd=work, env=environment)
+            if "libclang of LLVM" in with_it.stdout + with_it.stderr:
+                raise SystemExit(f"jaibindgen did not take the named libclang:\n{with_it.stdout}{with_it.stderr}")
+            print("jaibindgen, with libclang and without: ok")
 
 
 def hover(jailsp: Path, source: Path, env) -> None:

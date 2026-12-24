@@ -5,6 +5,7 @@ import io
 import os
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -20,6 +21,72 @@ RECIPES = ["lz4", "raylib"]
 
 def recipe(name, tag, separator=""):
     return tests.Recipe(name, "url", tag, separator, [], ["linux"], False)
+
+
+FAKE_JACKET = """#!{python}
+import subprocess, sys, time
+name = sys.argv[3]
+if name == "slow":
+    child = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"])
+    print("child", child.pid, flush=True)
+    time.sleep(60)
+print(name, "built", flush=True)
+sys.exit(1 if name == "broken" else 0)
+"""
+
+
+@unittest.skipIf(os.name == "nt", "the stand-in for jacket is a script")
+class Filling(unittest.TestCase):
+    def fill(self, folder: str, *recipes: str, limit: float = 30) -> tuple[str, str]:
+        """What `fill` printed with its children, and the error it raised."""
+        jacket = Path(folder, "jacket")
+        jacket.write_text(FAKE_JACKET.format(python=sys.executable), encoding="utf-8")
+        jacket.chmod(0o755)
+        said = Path(folder, "said")
+        error = ""
+        with said.open("w", encoding="utf-8") as out, mock.patch.dict(os.environ, {"JACKET_BINDGEN": "unused"}):
+            kept = os.dup(1)
+            os.dup2(out.fileno(), 1)
+            try:
+                with contextlib.redirect_stdout(out):
+                    tests.fill(jacket, Path(folder, "out"), *recipes, limit=limit)
+            except tests.Failed as failed:
+                error = str(failed)
+            finally:
+                os.dup2(kept, 1)
+                os.close(kept)
+        return said.read_text(encoding="utf-8"), error
+
+    def test_each_recipe_is_named_as_it_is_built(self):
+        with tempfile.TemporaryDirectory() as folder:
+            said, error = self.fill(folder, "one", "two")
+        self.assertEqual(error, "")
+        lines = [line.split(" in ")[0] for line in said.splitlines()]
+        self.assertEqual(lines, ["filling one", "one built", "filled one", "filling two", "two built", "filled two"])
+
+    def test_a_recipe_that_fails_is_named_and_the_rest_are_not_built(self):
+        with tempfile.TemporaryDirectory() as folder:
+            said, error = self.fill(folder, "broken", "two")
+        self.assertIn("filling broken failed", error)
+        self.assertNotIn("filling two", said)
+
+    def test_a_recipe_over_the_limit_is_named_and_what_it_started_is_stopped(self):
+        with tempfile.TemporaryDirectory() as folder:
+            said, error = self.fill(folder, "one", "slow", limit=3)
+        self.assertEqual(error, "filling slow took more than 3 s")
+        self.assertIn("filled one", said)
+        child = int(next(line.split()[1] for line in said.splitlines() if line.startswith("child ")))
+        # A killed process whose parent is gone may stay unreaped for a moment.
+        for _ in range(50):
+            status = Path(f"/proc/{child}/stat")
+            try:
+                os.kill(child, 0)
+            except ProcessLookupError:
+                return
+            if status.exists() and status.read_text(encoding="utf-8").rsplit(")", 1)[1].split()[0] == "Z":
+                return
+            time.sleep(0.1)
+        self.fail(f"the process {child} that the fill started is still running")
 
 
 class Selection(unittest.TestCase):
@@ -106,6 +173,19 @@ class Systems(unittest.TestCase):
             self.assertEqual(tests.main(), 0)
         ran.assert_not_called()
         self.assertIn("mimalloc: does not build for windows", said.getvalue())
+
+
+class Clashes(unittest.TestCase):
+    def test_a_symbol_two_libraries_define_is_named_with_both(self):
+        defined = {"lz4": {"LZ4_compress", "XXH32"}, "xxhash": {"XXH32", "XXH64"}, "lua": {"lua_close"}}
+        self.assertEqual(tests.clashes(defined), ["lz4 and xxhash both define XXH32"])
+
+    def test_copies_that_wait_for_recipe_dependencies_are_allowed_between_their_libraries_only(self):
+        defined = {"glfw": {"glfwInit"}, "raylib": {"glfwInit"}, "zstd": {"ZSTD_free"}, "ktx": {"ZSTD_free"}}
+        self.assertEqual(tests.clashes(defined), [])
+        self.assertEqual(tests.clashes({"ktx": {"glfwInit"}, "raylib": {"glfwInit"}}),
+                         ["ktx and raylib both define glfwInit"])
+
 
 
 class Sdk(unittest.TestCase):

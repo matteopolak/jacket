@@ -248,6 +248,10 @@ pub struct InsertReplacements {
     pub loop_index: usize,
     /// Scope of the `#insert` (the macro), where replacements are checked.
     pub scope: ScopeId,
+    /// The expansions the `#insert` is written in, which `return` and a backtick in a
+    /// replacement refer to, and `FnCtx::caller_code_macros` there.
+    pub macros: Vec<MacroFrame>,
+    pub caller_code_macros: Option<usize>,
     pub break_: Option<ast::Expr>,
     pub continue_: Option<ast::Expr>,
     pub remove: Option<ast::Expr>,

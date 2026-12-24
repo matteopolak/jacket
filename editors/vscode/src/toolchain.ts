@@ -245,8 +245,12 @@ export class ToolchainStore {
     return versions.toSorted((a, b) => compareVersions(b, a));
   }
 
-  /** Removes every version but `keep`, and leftovers of interrupted downloads. */
-  async removeAllBut(keep: string): Promise<string[]> {
+  /**
+   * Removes every version but `keep`, and leftovers of interrupted downloads. A folder that
+   * cannot be removed, such as one whose server is still running on Windows, is left for the
+   * next time and named to `kept`.
+   */
+  async removeAllBut(keep: string, kept: (entry: string, error: unknown) => void = () => {}, remove = fs.rm): Promise<string[]> {
     let entries: string[];
     try {
       entries = await fs.readdir(this.root);
@@ -256,8 +260,12 @@ export class ToolchainStore {
     const removed: string[] = [];
     for (const entry of entries) {
       if (entry === keep) continue;
-      await fs.rm(path.join(this.root, entry), { recursive: true, force: true });
-      removed.push(entry);
+      try {
+        await remove(path.join(this.root, entry), { recursive: true, force: true });
+        removed.push(entry);
+      } catch (error) {
+        kept(entry, error);
+      }
     }
     return removed;
   }
@@ -355,7 +363,7 @@ export async function install(options: InstallOptions): Promise<string> {
   } finally {
     await fs.rm(staging, { recursive: true, force: true });
   }
-  const removed = await store.removeAllBut(version);
+  const removed = await store.removeAllBut(version, (entry, error) => log(`could not remove the old toolchain folder ${entry}: ${String(error)}`));
   if (removed.length) log(`removed older toolchain folders: ${removed.join(", ")}`);
   return store.binDir(version, asset);
 }

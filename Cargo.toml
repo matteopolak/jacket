@@ -14,6 +14,7 @@ members = [
     "crates/jaic-codeview",
     "crates/jaic-object",
     "crates/jaic-asm",
+    "crates/jaic-isa",
     "crates/jaic-direct",
     "crates/jaic-dwarf",
     "crates/jaic-backend",

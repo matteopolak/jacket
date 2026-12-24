@@ -711,6 +711,11 @@ const TABLE: &[LintInfo] = &[
         "a `@Locks` call with a path that returns or ends without a matching `@Unlocks`",
     ),
     LintInfo::jailint(
+        "unportable_asm",
+        Category::Restriction,
+        "an `#asm` block in code built for a CPU that cannot hold it",
+    ),
+    LintInfo::jailint(
         "unportable_run",
         Category::Restriction,
         "a `#run` that makes a call some machine building the program cannot make; `#run,host` can",

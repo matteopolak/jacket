@@ -1,6 +1,6 @@
 // "Jai" debug configurations: build the file with `jaic -O0` (DWARF is on by default) and hand the
 // executable to CodeLLDB (`vadimcn.vscode-lldb`), which reads jaic's debug info.
-import { execFile } from "node:child_process";
+import { runBuild } from "./buildRun";
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
@@ -70,7 +70,7 @@ export class JaiDebugProvider implements vscode.DebugConfigurationProvider {
       const compiler = this.host.compiler();
       if (!compiler) return undefined;
       program = program ?? programPath(file, process.platform);
-      failure = await build(compiler.path, buildArguments(file, program, extra), compiler.env, buildCwd);
+      failure = await runBuild(compiler.path, buildArguments(file, program, extra), compiler.env, buildCwd);
     }
     if (failure || !program) {
       void vscode.window.showErrorMessage(`Jacket: the build failed.\n${failure ?? "it wrote no executable"}`, { modal: true });
@@ -80,21 +80,12 @@ export class JaiDebugProvider implements vscode.DebugConfigurationProvider {
   }
 }
 
-/** Runs the build; the compiler's output when it fails, otherwise undefined. */
-function build(compiler: string, args: string[], env: Record<string, string>, cwd: string): Promise<string | undefined> {
-  return new Promise((resolve) => {
-    execFile(compiler, args, { cwd, env: { ...process.env, ...env } }, (error, stdout, stderr) => {
-      resolve(error ? `${stdout}${stderr}`.trim() || error.message : undefined);
-    });
-  });
-}
-
 /** Runs a build that reports its executable through `JAIC_REPORT_EXE`: the executable, or the output of the failed build. */
 async function buildReporting(tool: string, args: string[], env: Record<string, string>, cwd: string): Promise<{ program?: string; failure?: string }> {
   const folder = fs.mkdtempSync(path.join(os.tmpdir(), "jacket-debug-"));
   const report = path.join(folder, "executable");
   try {
-    const failure = await build(tool, args, { ...env, JAIC_REPORT_EXE: report }, cwd);
+    const failure = await runBuild(tool, args, { ...env, JAIC_REPORT_EXE: report }, cwd);
     if (failure) return { failure };
     const program = reportedProgram(fs.existsSync(report) ? fs.readFileSync(report, "utf8") : "");
     return program ? { program } : { failure: "the build reported no executable; a build script may have turned the output off" };

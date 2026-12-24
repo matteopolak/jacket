@@ -253,11 +253,14 @@ def pin(table: dict, version: str) -> dict:
     return {"sha256": entry} if isinstance(entry, str) else entry
 
 
-def unpacked(recipe: str, url: str, sha256: str, root: str) -> Path:
+def unpacked(recipe: str, version: str, url: str, sha256: str, root: str) -> Path:
     """The folder `root` of the pinned archive at `url`, downloaded and unpacked once."""
     folder = cache_dir() / "recipe-sources" / recipe / sha256
     if not (folder / root).is_dir():
-        archive = pinned(url, sha256, f"pinned/{sha256}")
+        try:
+            archive = pinned(url, sha256, f"pinned/{sha256}")
+        except OSError as error:
+            raise SystemExit(f"could not fetch the source of {recipe} {version} from {url}\n{error}") from error
         partial = folder.with_name(sha256 + ".part")
         with tarfile.open(archive) as tar:
             tar.extractall(partial, filter="data")
@@ -270,9 +273,9 @@ def source_tree(recipe: str, table: dict, version: str) -> Path:
     source, own = table["source"], pin(table, version)
     written = version.replace(".", source.get("separator", "."))
     tag = source.get("tag", "").format(version=written)
-    url, root = (own.get(key, source.get(key, "")).replace("{tag}", tag).replace("{version}", version)
-                 for key in ("url", "root"))
-    return unpacked(recipe, url, own["sha256"], root)
+    url, root = (own.get(key, source.get(key, "")).replace("{tag}", tag).replace("{numbers}", written)
+                 .replace("{version}", version) for key in ("url", "root"))
+    return unpacked(recipe, version, url, own["sha256"], root)
 
 
 def other_trees(recipe: str, table: dict) -> dict[str, tuple[Path, dict]]:
@@ -280,7 +283,7 @@ def other_trees(recipe: str, table: dict) -> dict[str, tuple[Path, dict]]:
     found = {}
     for name, other in table.get("sources", {}).items():
         url, root = (other[key].replace("{version}", other["version"]) for key in ("url", "root"))
-        found[name] = (unpacked(recipe, url, other["sha256"], root), other)
+        found[name] = (unpacked(recipe, other["version"], url, other["sha256"], root), other)
     return found
 
 

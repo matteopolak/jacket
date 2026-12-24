@@ -1,3 +1,4 @@
+// test: only(.X64, reason = "x86-64 `#asm`")
 // SSE4.2 string compares (pcmpistri, pcmpestri, pcmpistrm, pcmpestrm) over bytes and words, with
 // every aggregation mode and polarity, implicit and explicit lengths, and the flags they set.
 // Each case's outputs are written as text and hashed (FNV-1a); the expected hash comes from the

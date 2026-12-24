@@ -10,6 +10,8 @@ mod aggregate_dependencies;
 mod ambiguous_imported_types;
 #[path = "asm_diagnostics.rs"]
 mod asm_diagnostics;
+#[path = "asm_syscall_sandbox.rs"]
+mod asm_syscall_sandbox;
 #[path = "assignment_count.rs"]
 mod assignment_count;
 #[path = "atomic_permissions.rs"]
@@ -18,6 +20,8 @@ mod atomic_permissions;
 mod atomics;
 #[path = "bake_overloads.rs"]
 mod bake_overloads;
+#[path = "bake_partial.rs"]
+mod bake_partial;
 #[path = "black_box.rs"]
 mod black_box;
 #[path = "body_waits.rs"]
@@ -292,6 +296,8 @@ mod pthread_names;
 mod raw_pointers;
 #[path = "readiness_preservation.rs"]
 mod readiness_preservation;
+#[path = "recursive_code.rs"]
+mod recursive_code;
 #[path = "recursive_variadic_struct.rs"]
 mod recursive_variadic_struct;
 #[path = "reflection.rs"]

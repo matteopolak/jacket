@@ -10,6 +10,8 @@ use test_support::jaic;
 use test_support::repo::root as repo_root;
 
 mod abi_layout;
+#[path = "native/asm_bad_pointers.rs"]
+mod asm_bad_pointers;
 #[path = "native/c_abi.rs"]
 mod c_abi;
 // Linked against the NDK and run on a Linux x86-64 kernel.
@@ -793,17 +795,89 @@ fn stdin_lines_are_read_natively() {
     );
 }
 
-/// Most of `#asm` lowers to portable IR, so the instruction tests (expectations recorded on x86
-/// hardware, or hand-computed for AVX-512) must also pass in compiled code on arm64. A native
-/// x86-64 build runs the bit, CRC32, AES and PCLMUL instructions themselves, so the machine needs
-/// them.
+/// The instruction tests (expectations recorded on x86 hardware, or hand-computed for AVX-512)
+/// in compiled code, whose instructions run as written. A test whose instructions this processor
+/// lacks is computed instead, and says so.
 #[test]
 fn asm_instructions_run_natively() {
-    asm_instructions_run_natively_with("native-asm-tests", &[], &ASM_TESTS);
+    // Another processor cannot hold these blocks; it computes them for x86-64 instead.
+    if !cfg!(target_arch = "x86_64") {
+        for name in ASM_TESTS {
+            assert_runs_interpreted_for_x64(name);
+        }
+
+        return;
+    }
+
+    let (here, lacking): (Vec<&str>, Vec<&str>) = ASM_TESTS
+        .into_iter()
+        .partition(|name| processor_has_the_instructions_of(name));
+
+    asm_instructions_run_natively_with("native-asm-tests", &[], &here);
+
+    for name in lacking {
+        eprintln!("{name}: this processor lacks its instructions, so it was not run natively");
+        assert_runs_interpreted_for_x64(name);
+    }
+}
+
+/// Whether this processor has what `name` of `ASM_TESTS` needs beyond AVX2, FMA, AES and
+/// PCLMULQDQ, which every x86-64 machine the tests run on has.
+fn processor_has_the_instructions_of(name: &str) -> bool {
+    #[cfg(target_arch = "x86_64")]
+    {
+        let avx512 = || {
+            std::arch::is_x86_feature_detected!("avx512f")
+                && std::arch::is_x86_feature_detected!("avx512bw")
+                && std::arch::is_x86_feature_detected!("avx512dq")
+                && std::arch::is_x86_feature_detected!("avx512vl")
+                && std::arch::is_x86_feature_detected!("avx512cd")
+        };
+
+        match name {
+            "asm-avx512-masks" => avx512(),
+            "asm-f16c-sha-gfni" => {
+                avx512()
+                    && std::arch::is_x86_feature_detected!("f16c")
+                    && std::arch::is_x86_feature_detected!("gfni")
+                    && std::arch::is_x86_feature_detected!("sha")
+            }
+            _ => true,
+        }
+    }
+
+    #[cfg(not(target_arch = "x86_64"))]
+    {
+        let _ = name;
+        false
+    }
+}
+
+/// `rbx` survives a block with `cpuid`, on the LLVM and the direct backend. Only x86-64 has the
+/// register and the instruction.
+#[cfg(target_arch = "x86_64")]
+#[test]
+fn asm_cpuid_keeps_rbx() {
+    let name = "asm-rbx-survives";
+
+    asm_instructions_run_natively_with("native-asm-rbx", &[], &[name]);
+    asm_instructions_run_natively_with("direct-asm-rbx", &["-backend", "direct"], &[name]);
+}
+
+/// Values live around a block that takes registers of each class are unchanged, those C keeps
+/// across a call included, with the optimized LLVM build and the direct backend, which has no
+/// optimized one. Each host runs the blocks of its own CPU.
+#[test]
+fn asm_keeps_the_values_around_a_block() {
+    let name = "asm-live-values";
+
+    asm_instructions_run_natively_with("native-asm-live", &["-o"], &[name]);
+    asm_instructions_run_natively_with("direct-asm-live", &["-backend", "direct"], &[name]);
 }
 
 /// The `#asm` instruction tests, in `tests/compiler/regressions`; the last two are string compares.
-const ASM_TESTS: [&str; 7] = [
+const ASM_TESTS: [&str; 8] = [
+    "asm-aggregate-operands",
     "asm-reciprocal-estimates",
     "asm-scalar-extended",
     "asm-simd-extended",
@@ -812,6 +886,70 @@ const ASM_TESTS: [&str; 7] = [
     "asm-string-compare",
     "asm-string-compare-operands",
 ];
+
+/// `#asm ARM64` on every host: compile time computes each instruction.
+#[test]
+fn asm_arm64_runs_at_compile_time() {
+    let source = repo_root().join("tests/compiler/regressions/asm-arm64.jai");
+    let output = jaic!()
+        .args(["-check", "-os", "linux", "-cpu", "arm64"])
+        .arg(&source)
+        .output()
+        .unwrap();
+
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+}
+
+/// The same program built for arm64 and run under `qemu-aarch64`: LLVM, and direct placing the
+/// words itself.
+#[test]
+#[cfg(all(target_os = "linux", target_arch = "x86_64"))]
+fn asm_arm64_runs_under_emulation() {
+    let dir = TempDir::new("native-asm-arm64");
+
+    for (name, program, args) in [
+        ("default", "asm-arm64", &[][..]),
+        ("optimized", "asm-arm64", &["-o"][..]),
+        ("direct", "asm-arm64", &["-backend", "direct"][..]),
+        ("live-optimized", "asm-live-values", &["-o"][..]),
+        (
+            "live-direct",
+            "asm-live-values",
+            &["-backend", "direct"][..],
+        ),
+    ] {
+        let source = repo_root().join(format!("tests/compiler/regressions/{program}.jai"));
+        let exe = dir.join(name);
+        let build = jaic!()
+            .args(args)
+            .args(["-target", "aarch64-linux-gnu", "-exe"])
+            .arg(&exe)
+            .arg(&source)
+            .current_dir(dir.path())
+            .output()
+            .unwrap();
+
+        assert!(
+            build.status.success(),
+            "{name}: {}",
+            String::from_utf8_lossy(&build.stderr)
+        );
+        let run = Command::new("qemu-aarch64")
+            .args(["-L", "/usr/aarch64-linux-gnu"])
+            .arg(&exe)
+            .output()
+            .expect(
+                "arm64 runs need qemu-aarch64 and the arm64 C library \
+                 (Debian: `apt install qemu-user gcc-aarch64-linux-gnu libc6-dev-arm64-cross`)",
+            );
+
+        assert_eq!(String::from_utf8_lossy(&run.stdout), "ok\n", "{name}");
+    }
+}
 
 /// The SHA extension instructions run as instructions with each backend where the processor has
 /// them (x86-64 with SHA-NI, as GitHub's runners do). Elsewhere the program says why it did not
@@ -862,16 +1000,25 @@ fn asm_instructions_run_natively_with(scratch: &str, args: &[&str], names: &[&st
 #[test]
 fn asm_string_compares_run_interpreted() {
     for name in ["asm-string-compare", "asm-string-compare-operands"] {
-        let source = repo_root().join(format!("tests/compiler/regressions/{name}.jai"));
-        let output = jaic!().arg("-interp").arg(&source).output().unwrap();
-
-        assert_eq!(
-            String::from_utf8_lossy(&output.stdout),
-            "ok\n",
-            "{name}: {}",
-            String::from_utf8_lossy(&output.stderr)
-        );
+        assert_runs_interpreted_for_x64(name);
     }
+}
+
+/// Run the `#asm` test `name` interpreted, as a program for x86-64, on any host.
+fn assert_runs_interpreted_for_x64(name: &str) {
+    let source = repo_root().join(format!("tests/compiler/regressions/{name}.jai"));
+    let output = jaic!()
+        .args(["-interp", "-cpu", "x64"])
+        .arg(&source)
+        .output()
+        .unwrap();
+
+    assert_eq!(
+        String::from_utf8_lossy(&output.stdout),
+        "ok\n",
+        "{name}: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
 }
 
 /// Workspaces a `#run` creates without adding any source have nothing to compile: `jaic`
@@ -967,8 +1114,12 @@ fn cranelift_names_itself_and_hands_llvm_what_it_cannot_build() {
         "#import \"Basic\";\nmain :: () { print(\"ok\\n\"); }\n",
     )
     .unwrap();
-    // `#asm` string compares (`Capabilities::string_compare`) are LLVM's.
-    let asm = repo_root().join("tests/compiler/regressions/asm-string-compare.jai");
+    // Cranelift has none of these blocks' instructions; each CPU has its own.
+    let asm = repo_root().join(if cfg!(target_arch = "x86_64") {
+        "tests/compiler/regressions/asm-string-compare.jai"
+    } else {
+        "tests/compiler/regressions/asm-arm64.jai"
+    });
 
     // Cranelift builds for Linux, macOS and x64 Windows; LLVM writes arm64 Windows builds.
     let unoptimized = if cfg!(all(windows, not(target_arch = "x86_64"))) {

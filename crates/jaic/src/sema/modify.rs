@@ -238,10 +238,6 @@ impl Compiler {
         what: &str,
         span: Span,
     ) -> Result<Vec<(Sym, Value, TypeId)>> {
-        if !self.ed.is_live() {
-            return self.run_modify_block_quoted(def_scope, block, names, what, span);
-        }
-
         let values = names
             .variables
             .iter()
@@ -249,6 +245,14 @@ impl Compiler {
             .map(|(name, value, ty)| (*name, super::instance_key_value(value, *ty)))
             .collect();
         let key = (block.span, def_scope, values);
+        let name = what.trim_matches('`');
+
+        if !self.ed.is_live() {
+            return self.without_reentry(key, name, |c| {
+                c.run_modify_block_quoted(def_scope, block, names, what, span)
+            });
+        }
+
         // A type probe never runs compile-time code, but it may reuse a run that already happened.
         let probe = self.ed.type_probe && !self.ed.quoted_probe;
 
@@ -266,7 +270,9 @@ impl Compiler {
             });
         }
 
-        let result = self.run_modify_block_quoted(def_scope, block, names, what, span);
+        let result = self.without_reentry(key.clone(), name, |c| {
+            c.run_modify_block_quoted(def_scope, block, names, what, span)
+        });
 
         if !self.ct.interp.is_closed() && !probe {
             self.pr.modify_results.insert(key, result.clone());

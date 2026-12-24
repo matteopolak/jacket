@@ -46,8 +46,8 @@ fn mnemonics(exe: &std::path::Path) -> Vec<String> {
         .collect()
 }
 
-/// Builds the test for `target` (the host when `None`) with `backend`. Cranelift must write the build
-/// where it supports the target; elsewhere (arm64 Windows) LLVM writes it and the build says so.
+/// Builds the test for `target` (the host when `None`) with `backend`. LLVM writes a Cranelift
+/// build, and the build says so.
 fn build(backend: &str, target: Option<&str>, dir: &TempDir, name: &str) -> std::path::PathBuf {
     let source = repo_root().join("stdlib/Extensions/SIMD/tests/sha.jai");
     let exe = exe_path(dir, name);
@@ -71,17 +71,26 @@ fn build(backend: &str, target: Option<&str>, dir: &TempDir, name: &str) -> std:
     let stderr = String::from_utf8_lossy(&build.stderr);
 
     assert!(build.status.success(), "{backend} {target:?}: {stderr}");
-    let falls_back = backend == "cranelift" && target.is_none() && !cranelift_builds_here();
+    // Cranelift leaves a program to LLVM where it cannot build the target, and for `#asm` blocks.
+    let refused = if backend != "cranelift" {
+        None
+    } else if target.is_none() && !cranelift_builds_here() {
+        Some("the target")
+    } else {
+        Some("an `#asm` block")
+    };
 
-    assert_eq!(
-        stderr.contains("fallback: Cranelift does not support the target"),
-        falls_back,
-        "{backend} {target:?}: {stderr}"
-    );
-    assert!(
-        falls_back || !stderr.contains("fallback"),
-        "{backend} {target:?}: {stderr}"
-    );
+    match refused {
+        Some(what) => assert!(
+            stderr.contains(&format!("fallback: Cranelift does not support {what}")),
+            "{backend} {target:?}: {stderr}"
+        ),
+        None => assert!(
+            !stderr.contains("fallback"),
+            "{backend} {target:?}: {stderr}"
+        ),
+    }
+
     exe
 }
 
@@ -90,10 +99,8 @@ fn sha_procedures_pass_and_use_the_instructions() {
     sha_procedures_with(&["llvm", "cranelift"]);
 }
 
-/// The same with our own code generator (`crates/jaic-direct/src/lib.rs`). Not on Windows x64,
-/// where it computes the SHA instructions with ordinary operations (`x64/intrinsics.rs`, `sha`).
+/// The same with our own code generator (`crates/jaic-direct/src/lib.rs`).
 #[test]
-#[cfg(not(all(windows, target_arch = "x86_64")))]
 fn sha_procedures_pass_and_use_the_instructions_with_direct() {
     sha_procedures_with(&["direct"]);
 }

@@ -36,7 +36,63 @@ record-constants = ["src/raylib.h"]
 
 [build]
 include = ["src", "src/external/glfw/include"]
-defines = ["PLATFORM_DESKTOP", "GRAPHICS_API_OPENGL_33"]
+defines = [
+    "PLATFORM_DESKTOP",
+    "GRAPHICS_API_OPENGL_33",
+    # Its copies of stb_perlin and stb_rect_pack have names of their own, so a program can link the stb recipe too.
+    "stb_perlin_fbm_noise3=rl_stb_perlin_fbm_noise3",
+    "stb_perlin_noise3=rl_stb_perlin_noise3",
+    "stb_perlin_noise3_derivatives=rl_stb_perlin_noise3_derivatives",
+    "stb_perlin_noise3_internal=rl_stb_perlin_noise3_internal",
+    "stb_perlin_noise3_seed=rl_stb_perlin_noise3_seed",
+    "stb_perlin_noise3_wrap_nonpow2=rl_stb_perlin_noise3_wrap_nonpow2",
+    "stb_perlin_ridge_noise3=rl_stb_perlin_ridge_noise3",
+    "stb_perlin_turbulence_noise3=rl_stb_perlin_turbulence_noise3",
+    "stbrp_init_target=rl_stbrp_init_target",
+    "stbrp_pack_rects=rl_stbrp_pack_rects",
+    "stbrp_setup_allow_out_of_mem=rl_stbrp_setup_allow_out_of_mem",
+    "stbrp_setup_heuristic=rl_stbrp_setup_heuristic",
+    # A global of miniaudio that `MA_API` does not cover.
+    "ma_atomic_global_lock=rl_ma_atomic_global_lock",
+    # And cgltf, whose recipe it can be linked beside.
+    "cgltf_accessor_index=rl_cgltf_accessor_index",
+    "cgltf_accessor_read_float=rl_cgltf_accessor_read_float",
+    "cgltf_accessor_read_index=rl_cgltf_accessor_read_index",
+    "cgltf_accessor_read_uint=rl_cgltf_accessor_read_uint",
+    "cgltf_accessor_unpack_floats=rl_cgltf_accessor_unpack_floats",
+    "cgltf_accessor_unpack_indices=rl_cgltf_accessor_unpack_indices",
+    "cgltf_animation_channel_index=rl_cgltf_animation_channel_index",
+    "cgltf_animation_index=rl_cgltf_animation_index",
+    "cgltf_animation_sampler_index=rl_cgltf_animation_sampler_index",
+    "cgltf_buffer_index=rl_cgltf_buffer_index",
+    "cgltf_buffer_view_data=rl_cgltf_buffer_view_data",
+    "cgltf_buffer_view_index=rl_cgltf_buffer_view_index",
+    "cgltf_calc_size=rl_cgltf_calc_size",
+    "cgltf_camera_index=rl_cgltf_camera_index",
+    "cgltf_component_size=rl_cgltf_component_size",
+    "cgltf_copy_extras_json=rl_cgltf_copy_extras_json",
+    "cgltf_decode_string=rl_cgltf_decode_string",
+    "cgltf_decode_uri=rl_cgltf_decode_uri",
+    "cgltf_find_accessor=rl_cgltf_find_accessor",
+    "cgltf_free=rl_cgltf_free",
+    "cgltf_image_index=rl_cgltf_image_index",
+    "cgltf_light_index=rl_cgltf_light_index",
+    "cgltf_load_buffer_base64=rl_cgltf_load_buffer_base64",
+    "cgltf_load_buffers=rl_cgltf_load_buffers",
+    "cgltf_material_index=rl_cgltf_material_index",
+    "cgltf_mesh_index=rl_cgltf_mesh_index",
+    "cgltf_node_index=rl_cgltf_node_index",
+    "cgltf_node_transform_local=rl_cgltf_node_transform_local",
+    "cgltf_node_transform_world=rl_cgltf_node_transform_world",
+    "cgltf_num_components=rl_cgltf_num_components",
+    "cgltf_parse=rl_cgltf_parse",
+    "cgltf_parse_file=rl_cgltf_parse_file",
+    "cgltf_sampler_index=rl_cgltf_sampler_index",
+    "cgltf_scene_index=rl_cgltf_scene_index",
+    "cgltf_skin_index=rl_cgltf_skin_index",
+    "cgltf_texture_index=rl_cgltf_texture_index",
+    "cgltf_validate=rl_cgltf_validate",
+]
 units = [
     "src/rcore.c",
     "src/rshapes.c",
@@ -51,17 +107,19 @@ units = [
 [build.macos]
 frameworks = ["Cocoa", "IOKit", "CoreFoundation", "CoreVideo", "QuartzCore"]
 libraries = ["objc"]
-unit-flags = { "src/rglfw.c" = ["-x", "objective-c"] }
+unit-flags = { "src/rglfw.c" = ["-x", "objective-c"], "src/raudio.c" = ["-DMA_API=static"] }
 
+# `MA_API=static` keeps raylib's miniaudio to itself, so a program can link the miniaudio recipe too.
 # GLFW and miniaudio load X11, OpenGL and the audio backends at run time.
 [build.linux]
 libraries = ["dl", "pthread", "m", "rt"]
-unit-flags = { "src/rglfw.c" = ["-D_GLFW_X11"] }
+unit-flags = { "src/rglfw.c" = ["-D_GLFW_X11"], "src/raudio.c" = ["-DMA_API=static"] }
 
 # BUILD_LIBTYPE_SHARED exports the API from the DLL.
 [build.windows]
 defines = ["BUILD_LIBTYPE_SHARED"]
 libraries = ["user32", "gdi32", "shell32", "winmm", "opengl32"]
+unit-flags = { "src/raudio.c" = ["-DMA_API=static"] }
 
 # Before 6.0 the file and text helpers were a unit of their own.
 [[when]]
@@ -76,3 +134,19 @@ build.units = [
     "src/rglfw.c",
     "src/utils.c",
 ]
+
+# What to install when the build does not find a header.
+[packages]
+"GL/gl.h" = { apt = "libgl-dev", dnf = "mesa-libGL-devel", pacman = "libglvnd" }
+"X11/XKBlib.h" = { apt = "libx11-dev", dnf = "libX11-devel", pacman = "libx11" }
+"X11/Xatom.h" = { apt = "x11proto-dev", dnf = "xorg-x11-proto-devel", pacman = "xorgproto" }
+"X11/Xcursor/Xcursor.h" = { apt = "libxcursor-dev", dnf = "libXcursor-devel", pacman = "libxcursor" }
+"X11/Xlib.h" = { apt = "libx11-dev", dnf = "libX11-devel", pacman = "libx11" }
+"X11/Xmd.h" = { apt = "x11proto-dev", dnf = "xorg-x11-proto-devel", pacman = "xorgproto" }
+"X11/Xresource.h" = { apt = "libx11-dev", dnf = "libX11-devel", pacman = "libx11" }
+"X11/cursorfont.h" = { apt = "libx11-dev", dnf = "libX11-devel", pacman = "libx11" }
+"X11/extensions/XInput2.h" = { apt = "libxi-dev", dnf = "libXi-devel", pacman = "libxi" }
+"X11/extensions/Xinerama.h" = { apt = "libxinerama-dev", dnf = "libXinerama-devel", pacman = "libxinerama" }
+"X11/extensions/Xrandr.h" = { apt = "libxrandr-dev", dnf = "libXrandr-devel", pacman = "libxrandr" }
+"X11/extensions/shape.h" = { apt = "libxext-dev", dnf = "libXext-devel", pacman = "libxext" }
+"X11/keysym.h" = { apt = "x11proto-dev", dnf = "xorg-x11-proto-devel", pacman = "xorgproto" }

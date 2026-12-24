@@ -16,7 +16,8 @@ use jaic_native::{Codegen, OptLevel, Options};
 
 use super::lower::Shard;
 use super::machine::{
-    set_coverage_options, set_vectorizer_options, target_machine, target_machine_with, verify_ir,
+    set_coverage_options, set_debug_options, set_vectorizer_options, target_machine,
+    target_machine_with, verify_ir,
 };
 use super::object_cache::{Objects, write_object};
 use super::partition::func_weight;
@@ -86,6 +87,10 @@ fn emit_module(
         llvm_c::discard_value_names(&context);
     }
 
+    if options.debug_info {
+        set_debug_options();
+    }
+
     let module = context.create_module("jai");
 
     module.set_triple(&triple);
@@ -126,9 +131,7 @@ fn emit_module(
     let unit = part.map_or(0, |p| p.shard.index);
 
     if let Some(ir_path) = &options.emit_ir {
-        module
-            .print_to_file(unit_path(ir_path, unit))
-            .map_err(|e| e.to_string())?;
+        write_ir(&module, &unit_path(ir_path, unit))?;
     }
 
     if verify_ir(options) {
@@ -361,9 +364,7 @@ impl Output<'_> {
         apply_abi_unwind_attributes(context, module, arch)?;
 
         if let Some(path) = &options.codegen.ir_after {
-            module
-                .print_to_file(unit_path(path, unit))
-                .map_err(|e| e.to_string())?;
+            write_ir(module, &unit_path(path, unit))?;
         }
 
         if let Some(path) = &options.codegen.bitcode_after
@@ -417,6 +418,18 @@ impl Output<'_> {
 
         Ok(vec![path.to_path_buf()])
     }
+}
+
+/// Write `module` as text at `path`.
+fn write_ir(module: &Module<'_>, path: &Path) -> Result<(), String> {
+    // LLVM gives the system's reason alone, so the file is named here.
+    module.print_to_file(path).map_err(|e| {
+        format!(
+            "could not write `{}`: {}",
+            jaic::display_path(path),
+            e.to_string().trim_end()
+        )
+    })
 }
 
 /// Where codegen unit `unit` writes its copy of an IR or bitcode output: the path itself for the

@@ -162,3 +162,85 @@ fn unwritten_workspace_output_warning_is_styled_and_relative() {
         "{plain:?}"
     );
 }
+
+/// A code generation that fails leaves no object file behind, empty or partial.
+#[test]
+fn a_failed_code_generation_leaves_no_object_file() {
+    let dir = TempDir::new("cli-failed-codegen-objects");
+
+    std::fs::write(dir.join("main.jai"), "main :: () {}\n").unwrap();
+
+    // The `direct` backend refuses sanitized builds once the output is prepared.
+    let output = test_support::jaic!()
+        .args(["main.jai", "-backend", "direct", "-sanitize", "address"])
+        .current_dir(&dir)
+        .output()
+        .unwrap();
+
+    assert!(!output.status.success());
+    let left: Vec<_> = std::fs::read_dir(&dir)
+        .unwrap()
+        .map(|e| e.unwrap().file_name())
+        .filter(|name| name != "main.jai")
+        .collect();
+
+    assert!(left.is_empty(), "{left:?}");
+}
+
+/// An IR file that cannot be written is named in the error.
+#[cfg(feature = "llvm")]
+#[test]
+fn an_ir_file_that_cannot_be_written_is_named() {
+    let dir = TempDir::new("cli-unwritable-ir");
+
+    std::fs::write(dir.join("main.jai"), "main :: () {}\n").unwrap();
+    let output = test_support::jaic!()
+        .args([
+            "main.jai",
+            "-backend",
+            "llvm",
+            "-emit_ir",
+            "missing/main.ll",
+        ])
+        .current_dir(&dir)
+        .output()
+        .unwrap();
+    let stderr = String::from_utf8_lossy(&output.stderr);
+
+    assert!(!output.status.success(), "{stderr}");
+    assert!(stderr.contains("main.ll`"), "{stderr}");
+}
+
+/// The objects of a link are the build's own, so a `<name>.o` the user keeps beside the output,
+/// such as a C object the program links, stays.
+#[test]
+fn a_link_leaves_the_object_named_like_its_output() {
+    let dir = TempDir::new("cli-object-beside-output");
+
+    std::fs::write(dir.join("main.jai"), "main :: () {}\n").unwrap();
+    std::fs::write(dir.join("prog.o"), "mine").unwrap();
+
+    let output = test_support::jaic!()
+        .args(["main.jai", "-exe", "prog"])
+        .current_dir(&dir)
+        .output()
+        .unwrap();
+
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert_eq!(std::fs::read_to_string(dir.join("prog.o")).unwrap(), "mine");
+
+    // Elsewhere the debug information, or objects kept for the debugger, stay beside the program.
+    if cfg!(target_os = "linux") {
+        let mut left: Vec<String> = std::fs::read_dir(&dir)
+            .unwrap()
+            .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
+            .collect();
+
+        left.sort();
+        assert_eq!(left, ["main.jai", "prog", "prog.o"]);
+    }
+}

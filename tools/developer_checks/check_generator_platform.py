@@ -10,11 +10,13 @@ from pathlib import Path
 
 sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from developer_checks import build_generator_platform
+from toolkit import llvm
 from developer_checks.build_developer_bindings import llvm_prefix
 from developer_checks.dev_common import JAIFMT, ROOT, labeled_runner, sha256_bytes, sha256_file, stdlib_env, cargo_binary, output_dir, TRIPLES
 
-ENV = stdlib_env(TMPDIR=str(output_dir()))
 PREFIX = llvm_prefix()
+# The install the helper library loads libclang from; it reads the llvm-sys variable first.
+ENV = stdlib_env(TMPDIR=str(output_dir()), LLVM_PREFIX=str(PREFIX), **{llvm.sys_prefix_var(): str(PREFIX)})
 
 
 run = labeled_runner("Generator platform", expected=None, stdout=True, timeout=60)
@@ -86,13 +88,13 @@ def check_copy_behavior():
                                 capture_output=True, text=True, timeout=60, encoding="utf-8")
         if result.returncode == 0 or "missing libclang source" not in result.stderr + result.stdout:
             raise RuntimeError("Missing source did not trigger the reviewed assertion")
-    bundled = ROOT / "stdlib/internal/developer-tools/clang-bindings/libclang.dylib"
-    copied_hash = sha256_file((work / bundled.name))
-    bundled_hash = sha256_file(bundled)
-    if copied_hash != bundled_hash:
+    installed = PREFIX / "lib/libclang.dylib"
+    copied_hash = sha256_file((work / installed.name))
+    installed_hash = sha256_file(installed)
+    if copied_hash != installed_hash:
         raise RuntimeError("No-argument helper did not copy the real configured SDK library")
     return {"cases": [case[0] for case in cases], "modes": 3,
-            "missing_source_assertions": 3, "bundled_sdk_sha256": bundled_hash,
+            "missing_source_assertions": 3, "installed_sdk_sha256": installed_hash,
             "copied_sdk_sha256": copied_hash}
 
 

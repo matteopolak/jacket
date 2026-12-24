@@ -1,23 +1,23 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { firstGuidePath, pageStatus, waitForFrames } from './doc_samples.ts';
+import { bookPath, pageStatus, waitForFrames } from './doc_samples.ts';
 import { createServer } from 'node:http';
 import { once } from 'node:events';
 import type { AddressInfo } from 'node:net';
 import vm from 'node:vm';
 
-test('the guide navigation target is already a page, including under a base path', () => {
+test('the header link to the book is found, including under a base path', () => {
   for (const base of ['/', '/reference/']) {
     const html = `<a class="card" href="wrong"></a><nav class="site-nav" aria-label="Site">
-      <a href="${base}">API</a><a href="${base}guides/testing">Guides</a><a href="${base}tools">Tools</a></nav>`;
-    assert.equal(firstGuidePath(html), `${base}guides/testing`);
+      <a href="${base}">API</a><a href="${base}learn">Learn</a><a href="${base}tools">Tools</a></nav>`;
+    assert.equal(bookPath(html), `${base}learn`);
   }
 });
 
-test('a missing guide fails instead of silently reducing browser coverage', () => {
+test('a missing book fails instead of silently reducing browser coverage', () => {
   assert.throws(
-    () => firstGuidePath('<nav class="site-nav"><a href="/">API</a></nav>'),
-    /No guide page/,
+    () => bookPath('<nav class="site-nav"><a href="/">API</a></nav>'),
+    /No book in the site navigation/,
   );
 });
 

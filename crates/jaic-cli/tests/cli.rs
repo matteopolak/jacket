@@ -1143,6 +1143,20 @@ fn add_and_run_strings_join_the_program() {
 
     assert!(checked.status.success());
     assert_eq!(String::from_utf8_lossy(&checked.stdout), "ran\n");
+
+    // Code without its `;`, as `-run` takes it and the build of a `+Plugin` does, also when
+    // a comment ends it.
+    for code in ["added :: 42", "added :: 42 // the answer"] {
+        let output = jaic(&["-interp", "-add", code, "-run", "print(\"ran\\n\") // why"]);
+
+        assert!(
+            output.status.success(),
+            "{code}: {}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        assert_eq!(String::from_utf8_lossy(&output.stdout), "ran\n42\n");
+    }
+
     // The option needs its code.
     let missing = jaic(&["-add"]);
 
@@ -1317,16 +1331,15 @@ fn new_syntax_nodes_carry_their_kind() {
     );
 }
 
+/// `-check_unused_in` reaches declarations of no module, the compiler's own among them.
 #[test]
-fn check_unused_in_passes_over_the_built_ins() {
-    let dir = TempDir::new("cli-check-unused-in");
+fn check_unused_in_names_a_folder_of_sources() {
+    let dir = test_support::TempDir::new("cli-check-unused-in");
 
-    std::fs::write(dir.join("empty.jai"), "main :: () {}\n").unwrap();
+    std::fs::write(dir.join("a.jai"), "main :: () {}\n").unwrap();
     let output = test_support::jaic!()
-        .args(["-check", "-check_unused_in"])
-        .arg(&dir)
-        .arg("empty.jai")
-        .current_dir(&dir)
+        .args(["-check", "-check_unused_in", ".", "a.jai"])
+        .current_dir(&*dir)
         .output()
         .unwrap();
 

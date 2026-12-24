@@ -1,3 +1,4 @@
+// test: only(.X64, reason = "x86-64 `#asm`")
 // General-purpose #asm instructions beyond the core ALU set: division, string
 // instructions, accumulator widening, double and through-carry shifts, BMI1/BMI2,
 // ADX, CRC32, parity, lahf/sahf, xlat and cmpxchg16b. The expected values were

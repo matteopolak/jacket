@@ -1,6 +1,6 @@
 # Machine code
 
-`#asm` (bswap, popcnt, lzcnt and a 128-bit multiply) and the 128-bit `float128`.
+`#asm` (bswap, popcnt, lzcnt and a 128-bit multiply), a plain path for other CPUs, and the 128-bit `float128`.
 
 ## Map
 

@@ -478,6 +478,32 @@ impl Compiler {
         self.keeping_instance_depth(|c| c.instantiate_struct_one(ps, args, span))
     }
 
+    /// The value of the default `d` of a parameter of type `ty` of the struct `name`, bound in
+    /// `param_scope`.
+    fn struct_param_default(
+        &mut self,
+        param_scope: ScopeId,
+        name: Sym,
+        d: &ast::Expr,
+        ty: TypeId,
+    ) -> Result<Operand> {
+        // The declared type lets `.FIRST` defaults find their enum.
+        let expected = (ty != TypeId::VOID).then_some(ty);
+
+        self.evaluating_parameter(name, d.span, |c| {
+            let op = c.eval_const_or_run(param_scope, d, expected)?;
+
+            // Naming a polymorphic struct as the type instantiates it.
+            if ty == TypeId::TYPE
+                && let Value::Type(t) = c.struct_arg_value(param_scope, op.clone(), ty, d.span)?
+            {
+                return Ok(Operand::Type(t));
+            }
+
+            Ok(op)
+        })
+    }
+
     fn instantiate_struct_one(
         &mut self,
         ps: PolyStructId,
@@ -612,7 +638,9 @@ impl Compiler {
             }
 
             let ty = match &p.ty {
-                Some(t) => self.eval_type(param_scope, t)?,
+                Some(t) => {
+                    self.evaluating_parameter(name, t.span, |c| c.eval_type(param_scope, t))?
+                }
                 None => TypeId::VOID,
             };
 
@@ -673,11 +701,7 @@ impl Compiler {
             let argument = match values[i].take() {
                 Some(op) => op,
                 None => match &p.default {
-                    Some(d) => {
-                        // The declared type lets `.FIRST` defaults find their enum.
-                        let expected = (ty != TypeId::VOID).then_some(ty);
-                        self.eval_const_or_run(param_scope, d, expected)?
-                    }
+                    Some(d) => self.struct_param_default(param_scope, name, d, ty)?,
                     None => {
                         return err_help(
                             Code::StructMissingArgumentParameter,

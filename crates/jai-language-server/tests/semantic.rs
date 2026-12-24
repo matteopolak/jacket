@@ -705,6 +705,17 @@ fn asm_mnemonic_completion_filters_the_compilers_instruction_table() {
 }
 
 #[test]
+fn an_arm64_asm_block_completes_arm64_instructions_only() {
+    let mut s = session();
+    let text = "main :: () {\n    x := 1;\n    #asm ARM64 {\n        cs\n    }\n}\n";
+
+    s.open(uri(), 1, text.into()).unwrap();
+    let found = names(&s, after(text, "        cs", 0, 0));
+
+    assert_eq!(found, ["csel", "cset", "csetm", "csinc", "csinv", "csneg"]);
+}
+
+#[test]
 fn asm_operand_completion_offers_registers_and_jai_variables() {
     let (s, text) = asm_session("add acc, ");
     let found = items(&s, after(&text, "add acc, ", 0, 0));

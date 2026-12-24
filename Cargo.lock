@@ -676,7 +676,9 @@ dependencies = [
  "foldhash",
  "jacket-config",
  "jaic",
+ "jaic-asm",
  "jaic-codec",
+ "jaic-isa",
  "jaic-syntax",
  "rayon",
  "rustix",
@@ -690,7 +692,9 @@ name = "jaic-asm"
 version = "0.47.0"
 dependencies = [
  "jacket-config",
+ "jaic-isa",
  "jaic-object",
+ "rustix",
 ]
 
 [[package]]
@@ -768,7 +772,6 @@ dependencies = [
  "cranelift-object",
  "gimli",
  "jaic",
- "jaic-asm",
  "jaic-codec",
  "jaic-codeview",
  "jaic-dwarf",
@@ -802,6 +805,7 @@ dependencies = [
  "jaic-codeview",
  "jaic-cranelift",
  "jaic-dwarf",
+ "jaic-isa",
  "jaic-native",
  "jaic-object",
  "mimalloc",
@@ -818,11 +822,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "jaic-isa"
+version = "0.47.0"
+
+[[package]]
 name = "jaic-llvm"
 version = "0.47.0"
 dependencies = [
  "inkwell",
  "jaic",
+ "jaic-asm",
+ "jaic-isa",
  "jaic-native",
  "llvm-sys",
  "mimalloc",

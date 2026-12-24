@@ -224,20 +224,14 @@ pub(super) fn add_source(
     let mut reg = shared.borrow_mut();
     let ws = reg.workspace(id)?;
 
-    if ws.stage == Stage::Done {
-        return Err(trap(format!(
-            "workspace `{}` has already been compiled; add its sources before it completes",
-            ws.name
-        )));
+    if let Some(why) = ws.closed() {
+        return Err(trap(why));
     }
 
     let source = if file {
         let fs = reg.env.fs.clone();
         // Resolved now: the metaprogram may change directory before it compiles.
-        let cwd = interp.host.working_directory().map_or_else(
-            || std::env::current_dir().unwrap_or_default(),
-            PathBuf::from,
-        );
+        let cwd = working_directory(interp);
         let path = fs.canonical(&cwd.join(interp.host.host_path(&value)));
 
         if !fs.is_file(&path) {
@@ -270,6 +264,21 @@ pub(super) fn add_source(
     }
 
     Ok(())
+}
+
+fn working_directory(interp: &Interp) -> PathBuf {
+    interp.host.working_directory().map_or_else(
+        || std::env::current_dir().unwrap_or_default(),
+        PathBuf::from,
+    )
+}
+
+/// `value` as the metaprogram reads it now, from its working directory.
+pub(super) fn absolute_path(interp: &Interp, value: &str) -> String {
+    working_directory(interp)
+        .join(interp.host.host_path(value))
+        .to_string_lossy()
+        .into_owned()
 }
 
 /// A module folder relative to a sandbox's own working directory: the process's is elsewhere.
@@ -408,9 +417,15 @@ pub(super) fn code_nodes(
 
     let mut reg = shared.borrow_mut();
 
+    let sources = interp
+        .sources
+        .as_ref()
+        .expect("a compiler that serves metaprograms shares its sources");
+
     Ok(crate::sema::code_export::export_code(
         &mut reg.records,
         &body,
+        sources,
     ))
 }
 

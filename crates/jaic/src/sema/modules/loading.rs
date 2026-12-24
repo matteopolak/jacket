@@ -24,6 +24,8 @@ pub(in crate::sema) enum FileLoadState {
 
 impl Compiler {
     pub(in crate::sema) fn read_source(&mut self, path: &Path, span: Span) -> Result<FileId> {
+        self.note_library_file(path, None);
+
         let Some(bytes) = self.src.fs.read(path) else {
             return Err(Box::new(self.src.unreadable_file(path, span)));
         };
@@ -45,6 +47,22 @@ impl Compiler {
 
         self.ed.keep_source(path, &bytes, source);
         Ok(file)
+    }
+
+    /// Ties what the module cache writes to `path`, if it is a file of the library: what this
+    /// compile makes from it is not used once the file has changed. `stamp` is what the file was
+    /// before it was read, when it has been read already.
+    fn note_library_file(&mut self, path: &Path, stamp: Option<u64>) {
+        let Some(cache) = self.options.unit_cache.clone() else {
+            return;
+        };
+        let canonical = self.src.canon(path);
+
+        if self.library_platform(&canonical).is_some()
+            && let Some(stamp) = stamp.or_else(|| cache.library_stamp(&canonical))
+        {
+            cache.note_library_file(&canonical, stamp);
+        }
     }
 
     /// Distribution boundary for library-owned helpers, checked before cache hits.
@@ -147,6 +165,8 @@ impl Compiler {
         if self.ed.allows_parse_ahead()
             && let Some(prepared) = self.src.ahead.as_ref().and_then(|a| a.claim(path))
         {
+            self.note_library_file(path, prepared.library_stamp());
+
             let (text, tree) = prepared.into_parts();
             let file = self.src.sources.add(path, text);
             let (ast, lexed) = tree.finish(file);
@@ -414,10 +434,12 @@ impl Compiler {
             return Ok(());
         }
 
-        let span = if span == Span::NONE {
-            module.argument_span
-        } else {
+        // The import that wrote the arguments; `span` may be the `#module_parameters` that
+        // asked.
+        let span = if module.argument_span == Span::NONE {
             span
+        } else {
+            module.argument_span
         };
         let mut used = HashSet::default();
 

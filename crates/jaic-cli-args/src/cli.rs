@@ -77,13 +77,17 @@ pub enum CodegenBackend {
 
 /// The source text `-run "code"` adds to the program: the code in a `#run` block.
 pub fn run_source(code: &str) -> String {
-    let end = if code.trim_end().ends_with([';', '}']) {
-        ""
-    } else {
-        ";"
-    };
+    format!("#run {{\n{}\n}};\n", ended(code))
+}
 
-    format!("#run {{\n{code}{end}\n}};\n")
+/// `code` given on the command line, with the `;` it may leave out: on a line of its own, so that
+/// a comment ending `code` does not take it.
+fn ended(code: &str) -> String {
+    if code.trim_end().ends_with([';', '}']) {
+        code.to_string()
+    } else {
+        format!("{code}\n;")
+    }
 }
 
 /// One `+Name` plugin with the arguments that follow it.
@@ -157,7 +161,7 @@ impl Cli {
     /// The source `-add` and `-run` add to the program: every `-add` string, then every `-run`
     /// as a `#run` block, each in command-line order.
     pub fn added_sources(&self) -> Vec<String> {
-        let code = self.shared.add.iter().cloned();
+        let code = self.shared.add.iter().map(|code| ended(code));
 
         code.chain(self.run.iter().map(|code| run_source(code)))
             .collect()
@@ -577,6 +581,13 @@ impl Cli {
             return Err(CliError::new(
                 "`-no_runtime_checks` and `-very_debug` contradict each other",
             ));
+        }
+
+        if self.tuning.codegen_units.is_some() && self.backend == Some(CodegenBackend::Direct) {
+            return Err(
+                CliError::new("`-codegen_units` does not apply to `-backend direct`")
+                    .help("`direct` divides its own work; leave the option out"),
+            );
         }
 
         if self.quiet && self.verbose {

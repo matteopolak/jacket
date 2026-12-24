@@ -36,6 +36,9 @@ main :: () {
         once, failure_once := format_source(source);
         if failure_once.kind != .NONE continue;
 
+        // Formatting an unchanged file again is the same call.
+        if once == source continue;
+
         twice, failure_twice := format_source(once);
 
         if failure_twice.kind != .NONE {

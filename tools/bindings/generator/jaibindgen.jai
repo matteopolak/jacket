@@ -2,6 +2,7 @@
 // Bindings_Generator. Compiled once, it needs no stdlib when it runs.
 //
 //     jaibindgen REQUEST.json
+//     jaibindgen --help
 //
 // The request holds a `Module` (engine.jai) as data, so a library is described without compiling any Jai, with
 // the system the declarations are for and the folders of its headers. `jacket` writes it from a recipe
@@ -22,11 +23,27 @@ Chosen :: struct @json(default) {
     os: string;
 }
 
+HELP :: #string END
+usage: jaibindgen REQUEST.json
+
+Writes a module's declarations from a request file, which `jacket dep add` and `jacket dep sync` write.
+It reads headers with this machine's libclang, of LLVM 21 or newer (Apple clang 21 or newer):
+  LLVM_PREFIX       an LLVM install to take it from, instead of the place below
+  macOS             the developer folder `xcode-select -p` prints
+  Linux             the install the `clang` on PATH belongs to
+  Windows           Program Files\LLVM
+END
+
 main :: () {
     args := get_command_line_arguments();
 
+    if args.count == 2 && (args[1] == "--help" || args[1] == "-h") {
+        print("%", HELP);
+        return;
+    }
+
     if args.count != 2 {
-        print("usage: jaibindgen REQUEST.json\n");
+        print("%", HELP);
         exit(2);
     }
 

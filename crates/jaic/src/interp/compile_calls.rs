@@ -1,4 +1,5 @@
 //! Retained compile-time calls. Only the owning compiler may service a dependency.
+use super::calls::Floor;
 use super::{FuncId, Interp, Program, Res, Rets, TrapKind, threads_inline};
 
 pub(crate) struct CompileContinuation {
@@ -228,11 +229,16 @@ impl Interp {
         let outer = std::mem::replace(&mut self.defer_missing_bodies, true);
 
         self.call_nesting += 1;
-        let calls = continuation.calls;
         let frames = continuation.frames;
+        // A fault leaves every parked frame, as an error does; the outermost is the last.
+        let floor = Floor {
+            sp: frames.last().map_or(self.sp, |frame| frame.exit.base),
+            depth: self.depth.saturating_sub(frames.len()),
+            calls: self.calls.len().saturating_sub(frames.len()),
+        };
         let clock = super::spent::code_runs();
         let result = self
-            .guarded(program, calls, |this| this.resume_frames(program, frames))
+            .guarded(program, floor, |this| this.resume_frames(program, frames))
             .map(Rets::into_vec);
 
         drop(clock);

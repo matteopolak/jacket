@@ -2,7 +2,7 @@
 // No npm install: one hash-pinned axe-core distribution and Node's built-in CDP WebSocket.
 // axe-core 4.10.3 predates the dependency-age policy's 14-day minimum. No transitive packages.
 import assert from 'node:assert/strict';
-import { firstGuidePath, pageStatus } from './doc_samples.ts';
+import { bookPath, pageStatus } from './doc_samples.ts';
 import { launchChrome, stopChrome, waitForDevToolsPort } from './chrome_startup.ts';
 import { Connection, exceptionText } from './cdp.ts';
 import { createHash } from 'node:crypto';
@@ -131,8 +131,8 @@ try {
       ],
     });
   }
-  const guide = firstGuidePath(home);
-  const pages = ['', 'api/String', 'api/Basic/print', foreignPath, guide, '404.html'];
+  const book = bookPath(home);
+  const pages = ['', 'api/String', 'api/Basic/print', foreignPath, book, '404.html'];
   await cdp('Page.enable');
   await cdp('Runtime.enable');
   let failures = 0,

@@ -353,7 +353,7 @@ impl Compiler {
             && wanted != given
             && !(wanted == ValueClass::Float && given == ValueClass::Integer)
         {
-            return err(
+            let mut error = crate::diagnostics::Diagnostic::new(
                 Code::ModuleParameterInvalid,
                 param.span,
                 format!(
@@ -361,6 +361,13 @@ impl Compiler {
                     name.name
                 ),
             );
+            let import = self.ns.modules[module.0 as usize].argument_span;
+
+            if import != Span::NONE {
+                error = error.with_note(import, "imported here");
+            }
+
+            return Err(Box::new(error));
         }
 
         if let Some((value, ty)) = provided {

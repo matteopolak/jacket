@@ -96,6 +96,8 @@ pub struct DiskStore {
     limit: u64,
     segments: Vec<Segment>,
     index: HashMap<(Kind, u64), Vec<At>>,
+    /// What each file the segments were made from was when the store was opened.
+    stamps: HashMap<String, Option<u64>>,
 }
 
 /// Names the build of the compiler that is running by what is in its file, so a rebuilt compiler
@@ -227,6 +229,7 @@ impl DiskStore {
             limit,
             segments: Vec::new(),
             index: HashMap::default(),
+            stamps: HashMap::default(),
         };
 
         store.read_segments();
@@ -261,10 +264,21 @@ impl DiskStore {
         };
 
         // A library file that is not what the segment was made from: nothing in it can be used.
-        if files
-            .iter()
-            .any(|(file, stamp)| file_stamp(Path::new(file)) != Some(*stamp))
-        {
+        // Most segments name the same files, so each is looked at once.
+        let changed = files.into_iter().any(|(file, stamp)| {
+            let now = if let Some(now) = self.stamps.get(&file) {
+                *now
+            } else {
+                let now = file_stamp(Path::new(&file));
+
+                self.stamps.insert(file, now);
+                now
+            };
+
+            now != Some(stamp)
+        });
+
+        if changed {
             let _ = std::fs::remove_file(&path);
 
             return;
@@ -283,6 +297,14 @@ impl DiskStore {
             path,
             bytes: std::sync::OnceLock::new(),
         });
+    }
+
+    /// What `file` was at some time before this call: when the store was opened, if a segment was
+    /// made from it, and otherwise now.
+    pub fn stamp_of(&self, file: &Path) -> Option<u64> {
+        file.to_str()
+            .and_then(|f| self.stamps.get(f).copied().flatten())
+            .or_else(|| file_stamp(file))
     }
 
     /// The bytes of segment `number`, read now if they were not.
@@ -322,24 +344,31 @@ impl DiskStore {
     /// when the folder is over its bound. Errors are the caller's to ignore: a cache that cannot
     /// be written is a cache that is not there.
     pub fn write(&self, entries: &[Written<'_>], manifest: &[PathBuf]) -> std::io::Result<()> {
-        self.write_encoded(entries, &[], manifest)
+        self.write_encoded(entries, &[], || {
+            manifest
+                .iter()
+                .filter_map(|f| Some((f.to_string_lossy().into_owned(), file_stamp(f)?)))
+                .collect()
+        })
     }
 
     /// [`DiskStore::write`] with more entries, which [`encode_entry`] made, after `entries`.
+    /// `manifest` gives each file they were made from with the stamp it had when it was read
+    /// ([`file_stamp`]), and is asked only when there is something to write.
     pub fn write_encoded(
         &self,
         entries: &[Written<'_>],
         encoded: &[u8],
-        manifest: &[PathBuf],
+        manifest: impl FnOnce() -> Vec<(String, u64)>,
     ) -> std::io::Result<()> {
         if entries.is_empty() && encoded.is_empty() {
             return Ok(());
         }
 
-        let files: Vec<(String, u64)> = manifest
-            .iter()
-            .filter_map(|f| Some((f.to_string_lossy().into_owned(), file_stamp(f)?)))
-            .collect();
+        let mut files = manifest();
+
+        files.sort_unstable();
+
         let mut bytes = MAGIC.to_vec();
 
         push_manifest(&mut bytes, &files);
@@ -426,6 +455,7 @@ impl DiskStore {
             limit: self.limit,
             segments: Vec::new(),
             index: HashMap::default(),
+            stamps: HashMap::default(),
         };
 
         for path in paths {

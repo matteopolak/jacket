@@ -37,6 +37,7 @@
 //! A slot moves only when every use of its address is a write, a read in the successor, a copy into another moving slot, or the address stored into another moving slot (an argument list pointing at its elements), and each value stored into it has one definition. Slots a debugger shows as variables never move. `-dev_no_sink` turns the pass off.
 use crate::layout::DataLayout;
 mod analysis;
+pub mod asm;
 mod builder;
 mod checks;
 mod checks_off;
@@ -53,7 +54,6 @@ mod null_checks;
 mod program;
 mod refs;
 mod sink;
-mod string_compare;
 
 pub use self::analysis::{inst_vals, inst_vals_mut, term_uses, term_uses_mut};
 pub(crate) use self::builder::fit;
@@ -71,9 +71,9 @@ pub use self::func::{
 };
 pub(crate) use self::inline::inline_calls;
 pub use self::insts::{
-    AggLayout, ArmSha, AtomicOp, CAbi, CallInst, Callee, Extend, FloatBits, Inst, Intrinsic,
-    IntrinsicInst, ORDER_ACQ_REL, ORDER_ACQUIRE, ORDER_RELAXED, ORDER_RELEASE, ORDER_SEQ_CST, Sig,
-    Term, WideIntOp, WideOp, X86Fence, X86Inst, X86Prefetch, X86Sha,
+    AggLayout, AtomicOp, CAbi, CallInst, Callee, Extend, FloatBits, Inst, Intrinsic, IntrinsicInst,
+    ORDER_ACQ_REL, ORDER_ACQUIRE, ORDER_RELAXED, ORDER_RELEASE, ORDER_SEQ_CST, Sig, Term,
+    WideIntOp, WideOp,
 };
 pub(crate) use self::lanes::use_vector_op;
 pub use self::lanes::{LaneKind, LaneOp, LaneProc, LaneSpec, VectorOps};
@@ -89,7 +89,6 @@ pub use self::program::{
 };
 pub use self::refs::{Ref, RefKind};
 pub use self::sink::{Plan as SinkPlan, plan as plan_sink, sink_initializers};
-pub use self::string_compare::{StringCompare, string_compare};
 pub use crate::int128::Arith as WideIntArith;
 pub use crate::wide_float::{Arith as WideArith, WideFloat};
 

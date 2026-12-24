@@ -361,6 +361,7 @@ jobs:
         run: |
           tag="$TAG"
           python3 tools/release.py notes "$tag" > notes.md
+          python3 tools/ci/check_metal_same.py dist/jacket-{linux,macos,windows}-*
           python3 tools/ci/toolchain_manifest.py --version "$tag" --archives dist --out dist/toolchain-manifest.json
           (cd dist && sha256sum -- * > SHA256SUMS)
           echo "TAG=$tag" >> "$GITHUB_ENV"

@@ -164,7 +164,7 @@ pub(super) fn notes_in(text: &str) -> (bool, bool) {
 
 /// The folders among jaic `flags` that `-import_dir` and `-I` name, as they are on disk. What
 /// counts as an option is the compiler's: see `jaic_cli_args::arguments::import_dirs`.
-pub(super) fn import_folders(flags: &[String]) -> Vec<PathBuf> {
+pub(crate) fn import_folders(flags: &[String]) -> Vec<PathBuf> {
     jaic_cli_args::arguments::import_dirs(flags)
         .iter()
         .map(|dir| super::watch::canonical(dir))

@@ -1,3 +1,4 @@
+// test: only(.X64, reason = "x86-64 `#asm`")
 #import "Basic";
 
 // An expanded `__reg` parameter binds any register declared by #asm, not only a vector one.

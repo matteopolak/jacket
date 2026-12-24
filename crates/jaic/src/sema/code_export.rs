@@ -74,6 +74,8 @@ struct Typechecked {
 pub(super) struct Exporter<'a> {
     /// `None` for `#code` exported from the interpreter (no types or locations).
     c: Option<&'a mut Compiler>,
+    /// The files the location directives in `#code` are read from when `c` is `None`.
+    sources: Option<crate::source::SourceMap>,
     r: &'a mut Records,
     /// Scope type expressions are evaluated in.
     scope: ScopeId,

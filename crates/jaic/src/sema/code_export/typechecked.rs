@@ -161,6 +161,7 @@ impl Compiler {
                     in_default: false,
                     code_args: Vec::new(),
                     own: false,
+                    sources: None,
                     out: &mut out,
                 };
                 let rec = ex.global_decl(&decl, index, &resolved, file_private);
@@ -376,6 +377,7 @@ impl Compiler {
             in_default: false,
             code_args: Vec::new(),
             own: false,
+            sources: None,
             out: &mut out,
         };
 
@@ -441,6 +443,7 @@ impl Compiler {
                     in_default: false,
                     code_args: Vec::new(),
                     own: false,
+                    sources: None,
                     out,
                 };
                 exporter.resolved_header(p)
@@ -503,6 +506,7 @@ impl Compiler {
                 in_default: false,
                 code_args: Vec::new(),
                 own: false,
+                sources: None,
                 out,
             };
 
@@ -557,7 +561,7 @@ impl Compiler {
         // No further requests while exporting: nested compile-time code gets plain nodes.
         let outer = self.ct.interp.run_effects.take();
         let mut records = Records::lend(&mut shared.borrow_mut().records);
-        let exported = export_code_in(Some(self), scope, &mut records, &body, Some(code));
+        let exported = export_code_in(Some(self), scope, &mut records, (&body, None), Some(code));
 
         Records::give_back(&mut shared.borrow_mut().records, records);
         self.ct.interp.run_effects = outer;

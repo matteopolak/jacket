@@ -2,62 +2,25 @@
 //!
 //! Atomics are exclusive-pair loops (`ldxr`/`stxr` and their acquire and release forms), the
 //! baseline without LSE. Rounding, `fma`, square root and absolute value are single
-//! instructions; `sin` and `cos` call the C library. The x86 machine intrinsics are refused by
-//! name, with the target, except those with an arm64 meaning: the SHA query (which answers "not
-//! here"), the fences (`dmb`), the prefetches (nothing) and `rdtsc` (`isb`, then the virtual
-//! counter).
+//! instructions; `sin` and `cos` call the C library.
 use jaic::ir::{
-    ArmSha, AtomicOp, CheckReason, Func, Intrinsic, IntrinsicInst, ORDER_ACQ_REL, ORDER_ACQUIRE,
+    AtomicOp, CheckReason, Func, Intrinsic, IntrinsicInst, ORDER_ACQ_REL, ORDER_ACQUIRE,
     ORDER_RELAXED, ORDER_RELEASE, ORDER_SEQ_CST, Ty, Val,
 };
 use jaic::target::Target;
 use jaic_asm::Prec;
-use jaic_asm::a64::{AddSub, Cond, Emit, Gpr, Logic, Mem, Rint, ShaOp, ShiftOp, Size, Width};
+use jaic_asm::a64::{AddSub, Cond, Emit, Gpr, Logic, Mem, Rint, ShiftOp, Size, Width};
 
 use super::checks::Opnd;
-use super::lower::{A64Lower, F0, F1, S0, S1, call_clobbers, fpr, gpr, prec, width};
+use super::lower::{A64Lower, F0, S0, S1, call_clobbers, fpr, gpr, prec, width};
 use crate::check::{Refusal, Rule};
 use crate::func::cx::FuncCx;
 use crate::reg::{PReg, RegClass};
 use crate::symbols::Helper;
 
-/// The x86-64 instruction `op` is, by its `#asm` name, when arm64 has no meaning for it: the
-/// identification and extended-state queries, the random numbers, `pause` (the portable `Pause`
-/// is `yield`), `rdtscp` with its processor number and the Linux x86-64 system calls (arm64 Linux
-/// numbers its calls differently). `rdtsc`, the fences and the prefetches have a meaning, below.
-fn x86_only(op: Intrinsic) -> Option<&'static str> {
-    Some(match op {
-        Intrinsic::CpuId => "cpuid",
-        Intrinsic::X86Xgetbv => "xgetbv",
-        Intrinsic::X86Random {
-            seed: true, ..
-        } => "rdseed",
-        Intrinsic::X86Random {
-            seed: false, ..
-        } => "rdrand",
-        Intrinsic::X86Pause => "pause",
-        Intrinsic::X86Timestamp {
-            aux: true,
-        } => "rdtscp",
-        Intrinsic::Syscall => "syscall",
-        Intrinsic::X86Inst(..) => "#asm",
-        _ => return None,
-    })
-}
-
 /// Why arm64 cannot lower `inst`, if it cannot.
 pub(crate) fn refuses(_func: &Func, inst: &IntrinsicInst, target: Target) -> Option<Refusal> {
     let windows = target.os == jaic::target::TargetOs::Windows;
-
-    if let Some(name) = x86_only(inst.op) {
-        return Some(Refusal::new(
-            Rule::X86Instruction,
-            format!(
-                "`{name}`, an x86-64 instruction, on {}",
-                jaic::target::target_name(target.os, target.cpu)
-            ),
-        ));
-    }
 
     match inst.op {
         Intrinsic::WideInt(op, _) => super::wide::refuses(op, windows)
@@ -72,34 +35,6 @@ fn acquires(order: u8) -> bool {
 
 fn releases(order: u8) -> bool {
     matches!(order, ORDER_RELEASE | ORDER_ACQ_REL | ORDER_SEQ_CST)
-}
-
-fn sha_op(op: ArmSha) -> ShaOp {
-    match op {
-        ArmSha::Sha1c => ShaOp::Sha1c,
-        ArmSha::Sha1p => ShaOp::Sha1p,
-        ArmSha::Sha1m => ShaOp::Sha1m,
-        ArmSha::Sha1h => ShaOp::Sha1h,
-        ArmSha::Sha1su0 => ShaOp::Sha1su0,
-        ArmSha::Sha1su1 => ShaOp::Sha1su1,
-        ArmSha::Sha256h => ShaOp::Sha256h,
-        ArmSha::Sha256h2 => ShaOp::Sha256h2,
-        ArmSha::Sha256su0 => ShaOp::Sha256su0,
-        ArmSha::Sha256su1 => ShaOp::Sha256su1,
-        ArmSha::Sha512h => ShaOp::Sha512h,
-        ArmSha::Sha512h2 => ShaOp::Sha512h2,
-        ArmSha::Sha512su0 => ShaOp::Sha512su0,
-        ArmSha::Sha512su1 => ShaOp::Sha512su1,
-    }
-}
-
-/// Whether `func` may use the instructions of `feature` (`#target_features`).
-fn has_feature(func: &Func, feature: &str) -> bool {
-    func.target_features.as_deref().is_some_and(|list| {
-        list.split(',')
-            .map(|f| f.trim().trim_start_matches('+'))
-            .any(|f| f == feature || (feature == "sha2" && f == "sha3"))
-    })
 }
 
 impl<E: Emit> A64Lower<'_, E> {
@@ -159,7 +94,6 @@ impl<E: Emit> A64Lower<'_, E> {
     pub(super) fn lower_intrinsic(&mut self, cx: &mut FuncCx<'_>, inst: &IntrinsicInst) {
         let a = &inst.args;
         let res = &inst.results;
-        let func = cx.func();
 
         match inst.op {
             Intrinsic::Memcpy => self.call_helper(cx, Helper::Memcpy, &a[..3], None),
@@ -262,17 +196,7 @@ impl<E: Emit> A64Lower<'_, E> {
 
                 self.e.mrs_cntvct(d);
             }
-            // `rdtsc`: the virtual counter, read after an `isb` so that the instructions before
-            // it have finished. It counts at the counter's own frequency, not the core's.
-            Intrinsic::X86Timestamp {
-                aux: false,
-            } => {
-                let d = gpr(cx.def_reg(self, res[0]));
-
-                self.e.isb();
-                self.e.mrs_cntvct(d);
-            }
-            Intrinsic::X86Sha(..) | Intrinsic::IsCompileTime => {
+            Intrinsic::IsCompileTime => {
                 // Not an x86 machine, and never compile time: the caller computes the result.
                 if let Some(&r) = res.first() {
                     let d = gpr(cx.def_reg(self, r));
@@ -280,15 +204,7 @@ impl<E: Emit> A64Lower<'_, E> {
                     self.e.mov_imm(Size::X, d, 0);
                 }
             }
-            Intrinsic::ArmSha(op) => self.sha(cx, func, inst, op),
             Intrinsic::Pause => self.e.yield_(),
-            // The x86 fences order the same accesses as these barriers; a prefetch is a hint.
-            Intrinsic::X86Fence(f) => self.e.dmb(match f {
-                jaic::ir::X86Fence::Load => jaic_asm::a64::Barrier::IshLd,
-                jaic::ir::X86Fence::Store => jaic_asm::a64::Barrier::IshSt,
-                jaic::ir::X86Fence::Full => jaic_asm::a64::Barrier::Ish,
-            }),
-            Intrinsic::X86Prefetch(_) => {}
             Intrinsic::BlackBox => {
                 let r = cx.use_reg(self, a[0]);
                 let d = cx.def_reg(self, res[0]);
@@ -382,16 +298,13 @@ impl<E: Emit> A64Lower<'_, E> {
 
                 self.e.brk(1);
             }
-            Intrinsic::StringCompare(ctl, explicit) => {
-                self.string_compare(cx, ctl, explicit, a, res);
-            }
             Intrinsic::ByteLookup(width) => self.byte_lookup(cx, a, width),
             Intrinsic::SignMask(width) => self.sign_mask(cx, a, res[0], width),
             Intrinsic::FiberInit => self.fiber_init(cx, a),
             Intrinsic::FiberSwitch => self.fiber_switch(cx, a),
             Intrinsic::FiberFree => {}
             Intrinsic::WideInt(op, signed) => self.wide_int(cx, op, signed, a, res),
-            op => unreachable!("`check::scan` refuses Intrinsic({op:?})"),
+            op @ Intrinsic::Wide(..) => unreachable!("`check::scan` refuses Intrinsic({op:?})"),
         }
     }
 
@@ -724,63 +637,5 @@ impl<E: Emit> A64Lower<'_, E> {
         let d = gpr(cx.def_reg(self, inst.results[0]));
 
         self.e.cset(Size::W, cond, d);
-    }
-
-    /// An Arm SHA instruction on operands in memory, when the function's features have it; else
-    /// the answer 0, and the caller computes the result.
-    fn sha(&mut self, cx: &mut FuncCx<'_>, func: &Func, inst: &IntrinsicInst, op: ArmSha) {
-        let res = inst.results.first().copied();
-
-        if !has_feature(func, op.feature()) {
-            if let Some(r) = res {
-                let d = gpr(cx.def_reg(self, r));
-
-                self.e.mov_imm(Size::X, d, 0);
-            }
-
-            return;
-        }
-
-        let regs: Vec<Gpr> = inst
-            .args
-            .iter()
-            .map(|&v| gpr(cx.use_reg(self, v)))
-            .collect();
-        let vm = fpr(cx.temp(self, RegClass::Float));
-        let at = |r: Gpr| Mem::offset(r, 0);
-        let scalar_n = matches!(op, ArmSha::Sha1c | ArmSha::Sha1p | ArmSha::Sha1m);
-
-        if op == ArmSha::Sha1h {
-            self.e.fload(Width::B4, F1, &at(regs[1]));
-            self.e.sha(ShaOp::Sha1h, F0, F1, F1);
-            self.e.fstore(Width::B4, F0, &at(regs[0]));
-        } else {
-            let sources = op.sources();
-
-            self.e.fload(Width::B16, F0, &at(regs[1]));
-
-            if sources >= 2 {
-                let w = if scalar_n {
-                    Width::B4
-                } else {
-                    Width::B16
-                };
-
-                self.e.fload(w, F1, &at(regs[2]));
-            }
-
-            if sources >= 3 {
-                self.e.fload(Width::B16, vm, &at(regs[3]));
-            }
-
-            self.e.sha(sha_op(op), F0, F1, vm);
-            self.e.fstore(Width::B16, F0, &at(regs[0]));
-        }
-
-        if let Some(r) = res {
-            let d = gpr(cx.def_reg(self, r));
-
-            self.e.mov_imm(Size::X, d, 1);
-        }
     }
 }

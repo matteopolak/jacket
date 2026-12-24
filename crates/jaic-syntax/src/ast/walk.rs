@@ -580,7 +580,7 @@ fn expr_children<'a>(x: &'a Expr, out: &mut impl FnMut(Node<'a>)) {
 
             for op in operands.flatten() {
                 match op {
-                    AsmOperand::Value(v) => e(v),
+                    AsmOperand::Value(v) | AsmOperand::Shift(_, v) => e(v),
                     AsmOperand::Mem(m) => {
                         for t in &m.terms {
                             e(&t.value);

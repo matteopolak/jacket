@@ -432,7 +432,9 @@ impl Record {
         // A reader takes the first field of a name, so a second one is lost.
         debug_assert!(
             self.slots.iter().all(|slot| slot.name != name),
-            "a record was given the same field twice"
+            "a {} was given the field `{}` twice",
+            self.tag,
+            NAMES.read().unwrap().list[usize::from(name.0)]
         );
         self.slots.push(Slot {
             name,

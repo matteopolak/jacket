@@ -335,8 +335,15 @@ fn compile_and_run(mut cli: Cli) -> ExitCode {
                 compiler.fill_unit_cache_as_resolved(CACHE_FILL_SHARE);
             }
 
-            cache.flush_disk(&compiler.library_files());
+            cache.flush_disk();
         });
+    }
+
+    for file in [&cli.deps_file, &cli.emit_references].into_iter().flatten() {
+        if let Err(message) = jaic::build::check_not_a_source(&compiler, file) {
+            print_error(&message);
+            return ExitCode::from(1);
+        }
     }
 
     if let Some(file) = &cli.deps_file

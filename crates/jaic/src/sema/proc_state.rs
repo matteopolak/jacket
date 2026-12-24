@@ -162,6 +162,8 @@ pub struct ProcState {
     /// Pinned general-purpose registers of the `#asm` block being lowered: (register number in
     /// x86 encoding order, address of its slot). Later pins of a register win.
     pub asm_pins: Vec<(u8, ir::Val)>,
+    /// Where each lowered `#asm` block is, by the address of its shared form.
+    pub asm_spans: crate::fxhash::HashMap<usize, crate::source::Span>,
     /// Callable metadata belongs to declarations, never structural `TypeIds`.
     pub(in crate::sema) callable_entities: HashMap<EntityId, Arc<ProcTypeParams>>,
     pub(in crate::sema) callable_fields: HashMap<(StructId, usize), Arc<ProcTypeParams>>,

@@ -553,19 +553,12 @@ impl Compiler {
             None => format!("in the expansion of `{name}`"),
         };
 
-        if matches!(
-            error.code,
-            Code::MissingReturnValue | Code::MissingReturnValue2
-        ) {
-            error.help.push(format!(
-                "`{name}` expands to a `return` from the procedure that calls it, and that procedure must return a value"
-            ));
-        }
+        // Macros that expand themselves, or each other, report each place once, not once per
+        // level.
+        let note = (error.span, note);
 
-        // A macro that expands itself reports the same place once, not once per level.
-        if error.notes.first() != Some(&(error.span, note.clone())) {
-            error.notes.insert(0, (error.span, note));
-        }
+        error.notes.retain(|seen| *seen != note);
+        error.notes.insert(0, note);
 
         error.span = call;
     }

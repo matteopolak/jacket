@@ -22,7 +22,7 @@ jacket dep check                        # in CI: confirm everything agrees
 | Command | Does |
 | --- | --- |
 | `jacket dep add <spec> [--name N] [--module P] [--scheme S] [--tag-prefix T] [--min-release-age AGE]` | Adds a submodule and an entry, or the entry of a [library](#libraries-jacket-builds). `<spec>` is `user/repo`, a host path or a URL, with an optional `#Module` and an optional `@<version-or-range>`, `@<tag>` or `@<rev>`. See below for how the version is chosen. `#Module` takes one of several modules in a repository; see [Several modules in one repository](#several-modules-in-one-repository). |
-| `jacket dep remove <name>` | Deinits the submodule and removes its folder and entry. |
+| `jacket dep remove <name>` | Deinits the submodule and removes its folder and entry. A checkout with uncommitted changes, or a commit that no remote or tag has, is an error. |
 | `jacket dep list [--all-tags] [--offline]` | Shows each dependency: name, asked-for version, resolved tag and commit, path, and the newer version the range allows. Then it shows a line per requirement in a dependency's own `[dependencies]`; see [Shared dependencies](#shared-dependencies-dedupe) for how those read with dedupe on. |
 | `jacket dep update [name] [--to <tag>] [--min-release-age AGE]` | Moves the submodule and the entry to the newest version the range and policy allow. |
 | `jacket dep sync [--target T]` | Checks out every pinned commit, like `git submodule update --init` for the managed submodules, and fetches and builds the libraries the program imports. Use it on a fresh clone. |
@@ -105,6 +105,8 @@ Git does the authentication. `dep` runs the `git` on `PATH`, so SSH keys and cre
 - Git runs with `ssh -o BatchMode=yes`, unless `GIT_SSH_COMMAND`, `GIT_SSH` or `core.sshCommand` names a command.
 
 ### Failed steps are undone
+
+Commands that change something run one at a time in a repository: the second prints `waiting for another jacket dep in this repository` and starts when the first ends.
 
 Every command takes a snapshot of `jacket.toml` and the submodule commits first. When a step fails, including sharing and nested checkouts, `dep` removes copies it added, adds back ones it removed, and moves back ones it moved.
 

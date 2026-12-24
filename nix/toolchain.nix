@@ -51,6 +51,7 @@ rustPlatform.buildRustPackage {
       # build of one compiles against.
       ../tools/bindings/recipes
       ../tools/native_libs/wasm/cxx
+      ../tools/native_libs/wasm/sjlj.c
       # jailint embeds each rule's `bad.jai` to show on its documentation page.
       (lib.fileset.fileFilter (file: file.name == "bad.jai") ../tests/lint)
     ];

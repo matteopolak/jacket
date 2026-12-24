@@ -45,6 +45,14 @@ const CASES: &[(&str, &str)] = &[
         "fixtures/code-roundtrip/aligned-struct-roundtrip.jai",
         "aligned structs ok\n",
     ),
+    (
+        "fixtures/code-roundtrip/printed-source.jai",
+        "printed source ok\n",
+    ),
+    (
+        "fixtures/code-roundtrip/location-directives-after-effects.jai",
+        "location directives ok\n",
+    ),
 ];
 
 fn source(path: &str) -> PathBuf {

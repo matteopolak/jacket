@@ -11,7 +11,7 @@
 //     --accept               snapshots that differ or are new replace the stored ones
 //     --args-from-stdin      alone: block until standard input ends, then take the arguments from
 //                            it, one per line (a program that is started before it is known what
-//                            to run); not available on wasm
+//                            to run); it first writes a `waiting` record; not available on wasm
 //     --seed N               the seed property tests start from
 //     --bench NAME...        measure these benchmarks and print a `bench` record each to standard
 //                            output; --samples N, --warmup MS and --measure-ms MS change the run
@@ -366,6 +366,10 @@ read_standard_input :: () -> string {
 
 // The program's name, then the lines standard input holds.
 arguments_from_stdin :: (program: string) -> [] string {
+    // Tells jacket that the program compiled and is waiting, so a compile error is not taken
+    // for a test run that stopped.
+    write_record(false, "waiting");
+
     text := read_standard_input();
 
     arguments: [..] string;

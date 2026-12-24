@@ -246,4 +246,38 @@ impl SandboxHost {
 
         Some(0)
     }
+
+    /// The `syscall`s of a sandboxed program, which map and release memory and nothing else:
+    /// Linux x86-64 numbers. Only ranges the sandbox mapped are touched; anything else is -1.
+    pub(super) fn memory_syscall(&mut self, args: &[u64; 7]) -> u64 {
+        const MMAP: u64 = 9;
+        const MUNMAP: u64 = 11;
+        const MADVISE: u64 = 28;
+        let [number, rest @ ..] = *args;
+        let arg = |i: usize| rest[i];
+
+        if self.darwin_files {
+            return u64::MAX;
+        }
+
+        let result = match number {
+            MMAP => self.virtual_memory_call(LibcFn::Mmap, arg),
+            MUNMAP => self.virtual_memory_call(LibcFn::Munmap, arg),
+            MADVISE => self
+                .mapped_host(arg(0), arg(1))
+                .and_then(|host| crate::interp::native::syscall(&[MADVISE, host, arg(1), arg(2)]))
+                .map(|value| value as u64),
+            _ => None,
+        };
+
+        result.unwrap_or(u64::MAX)
+    }
+
+    /// The host address of `base..base + len`, when one mapping of this sandbox holds it all.
+    fn mapped_host(&self, base: u64, len: u64) -> Option<u64> {
+        let (_, mapping) = self.mappings.range(..=base).next_back()?;
+        let end = base.checked_add(len)?;
+
+        (end <= mapping.base + mapping.len).then(|| mapping.host(base) as u64)
+    }
 }

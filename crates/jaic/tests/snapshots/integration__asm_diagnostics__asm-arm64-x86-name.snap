@@ -1,0 +1,6 @@
+---
+source: crates/jaic/tests/asm_diagnostics.rs
+---
+<added string 1>:1:35: error[asm-unsupported]: `addps` is an x86 instruction, and this block is `#asm ARM64`
+    main :: () { x := 1; #asm ARM64 { addps x, x; } }
+                                      ^^^^^

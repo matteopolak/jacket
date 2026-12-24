@@ -2,11 +2,19 @@
 
 #import "Basic";
 #import "Extensions/Bindings/Box2D";
+#import "Math";
 
 main :: () {
     version := b2GetVersion();
 
     print("version %.%.%\n", version.major, version.minor, version.revision);
+
+    // The headers' inline math.
+    sum := b2Add(.{1, 2}, .{3, 4});
+    assert(sum.x == 4 && sum.y == 6);
+    quarter := b2MakeRot(3.14159265 / 2);
+    turned := b2RotateVector(quarter, .{1, 0});
+    assert(abs(turned.x) < 0.001 && abs(turned.y - 1) < 0.001);
 
     // A ball falls under gravity.
     world_def := b2DefaultWorldDef();

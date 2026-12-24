@@ -281,6 +281,36 @@ impl<'a> Repo<'a> {
         Ok(!text.trim().is_empty())
     }
 
+    /// Whether the checkout of the submodule at `path` holds anything that removing it would
+    /// lose: uncommitted changes, or a checked out commit that no remote or tag has.
+    pub fn own_work(&self, dir: &Path, path: &SubPath) -> Result<bool> {
+        let sub = path.under(dir);
+        let checkout = Repo::at(&sub);
+
+        if !checkout.ask(&["status", "--porcelain"])?.trim().is_empty() {
+            return Ok(true);
+        }
+
+        let head = checkout.ask(&["rev-parse", "HEAD"])?;
+        // The pin the project records is the dependency's, though no branch may hold it any more.
+        let recorded = self.ask(&["rev-parse", &format!("HEAD:{path}")]).ok();
+
+        if recorded.is_some_and(|recorded| recorded.trim() == head.trim()) {
+            return Ok(false);
+        }
+
+        let unpushed = checkout.ask(&[
+            "rev-list",
+            "--max-count=1",
+            "HEAD",
+            "--not",
+            "--remotes",
+            "--tags",
+        ])?;
+
+        Ok(!unpushed.trim().is_empty())
+    }
+
     /// The files under `targets` with staged, unstaged or untracked changes (`status -z`).
     pub fn dirty(&self, targets: &[&Path]) -> Result<Vec<String>> {
         let mut args = vec![
@@ -435,6 +465,17 @@ pub fn cause(said: &str) -> Vec<&str> {
         .collect()
 }
 
+/// The line of git's `lines` that says why: ssh's, else git's first `fatal:` or `error:`, since
+/// what follows it repeats or advises; else the last.
+fn headline<'a>(lines: &[&'a str]) -> &'a str {
+    ["ssh:", "fatal:", "error:"]
+        .iter()
+        .find_map(|start| lines.iter().find(|l| l.starts_with(start)))
+        .or_else(|| lines.last())
+        .copied()
+        .unwrap_or("no output")
+}
+
 /// A failed command as an error: git's own words, or the install note when git is missing.
 pub fn failed(failure: &Failure, args: &[&str]) -> GitError {
     let command = args.first().copied().unwrap_or("");
@@ -446,10 +487,7 @@ pub fn failed(failure: &Failure, args: &[&str]) -> GitError {
             said,
         } => {
             let lines = cause(said);
-            let mut error = GitError::new(format!(
-                "`git {command}` failed: {}",
-                lines.last().copied().unwrap_or("no output")
-            ));
+            let mut error = GitError::new(format!("`git {command}` failed: {}", headline(&lines)));
 
             if lines.len() > 1 {
                 error = error.note(format!("git said:\n{}", lines.join("\n")));
@@ -470,13 +508,13 @@ pub fn reach(failure: &Failure, url: &dyn std::fmt::Display) -> GitError {
         } => said,
     };
     let lines = cause(said);
-    let last = lines.last().copied().unwrap_or("no output");
+    let why = headline(&lines);
     let mut error = if is_denied(said) {
-        GitError::new(format!("git was not allowed to read {url}: {last}")).note(
+        GitError::new(format!("git was not allowed to read {url}: {why}")).note(
             "check the address, then that git can sign in to that host: an SSH key loaded in your agent, or a credential helper",
         )
     } else {
-        GitError::new(format!("could not reach {url}: {last}"))
+        GitError::new(format!("could not reach {url}: {why}"))
             .note("check the address and your network connection, then try again")
     };
 
@@ -618,6 +656,12 @@ mod tests {
 
         assert!(long.message.ends_with("fatal: last"));
         assert!(long.notes[0].contains("error: first"));
+        let refused = failed(
+            &said("error: your changes would be overwritten:\n\tm.jai\nAborting"),
+            &["checkout"],
+        );
+
+        assert!(refused.message.ends_with("would be overwritten:"));
     }
 
     #[test]

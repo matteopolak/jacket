@@ -785,6 +785,17 @@ fn sanitized_builds_report_memory_errors() {
 
     assert!(!cross.status.success());
     assert!(String::from_utf8_lossy(&cross.stderr).contains("cross builds"));
+
+    // `-coverage` is refused by its own name, not only as a sanitizer.
+    let cross = jaic!()
+        .args(["errors.jai", "-coverage", "-os", "windows"])
+        .current_dir(&dir)
+        .output()
+        .unwrap();
+    let stderr = String::from_utf8_lossy(&cross.stderr);
+
+    assert!(!cross.status.success());
+    assert!(stderr.contains("-coverage"), "{stderr}");
 }
 
 /// `-sanitize address,fuzzer` links libFuzzer's engine after the program's objects, so that a

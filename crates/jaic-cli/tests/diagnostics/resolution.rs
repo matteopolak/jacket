@@ -571,6 +571,28 @@ fn require_in_a_procedure_that_returns_a_value_points_at_the_call() {
 }
 
 #[test]
+fn a_bare_return_that_leaves_only_the_macro_is_not_said_to_leave_the_caller() {
+    let dir = TempDir::new("macro-own-return");
+    let output = jaic_on(
+        &dir,
+        "r.jai",
+        "m :: () -> int #expand {\n    return;\n}\nmain :: () { x := m(); }\n",
+        "-check",
+        &[],
+    );
+    let text = stderr(&output);
+
+    assert_in_order(
+        &text,
+        &[
+            "r.jai:4:19: error[missing-return-value-2]: missing return value",
+            "help: the macro returns `s64`",
+        ],
+    );
+    assert!(!text.contains("procedure"), "{text}");
+}
+
+#[test]
 fn a_main_that_cannot_be_the_entry_point_is_an_error_in_every_mode() {
     let cases = [
         (

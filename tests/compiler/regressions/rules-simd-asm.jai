@@ -1,8 +1,14 @@
+// test: only(.X64, reason = "x86-64 `#asm`")
 // Checks behaviour described in docs/spec/foreign/intrinsics.md.
 // real CPUID/XGETBV operations require an actual x86-64 host/target.
 #import "Basic";
+#import "Machine_X64";
 
 main :: () {
+    has_avx512 := check_feature(get_cpu_info().feature_leaves, x86_Feature_Flag.AVX512F);
+
+    if !has_avx512 print("skip: asm.17 to asm.21 need AVX512F\n");
+
     // asm.1: variables are read and written in place; immediates and memory operands work.
     {
         total: s64 = 1;
@@ -243,7 +249,7 @@ main :: () {
     }
 
     // asm.17, asm.18: broadcast and rounding decorations.
-    {
+    if has_avx512 {
         out: [16] s32;
         po := out.data;
         f: float32 = 2.5;
@@ -274,7 +280,7 @@ main :: () {
     }
 
     // asm.19, asm.21: a compare writes a mask; zero and merge masking.
-    {
+    if has_avx512 {
         a: [16] s32;
         b: [16] s32;
 
@@ -314,7 +320,7 @@ main :: () {
     }
 
     // asm.20: a masked store writes only the selected elements.
-    {
+    if has_avx512 {
         dst: [16] s32;
         for *dst it.* = -1;
 
@@ -346,8 +352,15 @@ main :: () {
             movups.x [prs], z;
         }
 
-        assert(rc[0] == 1.0 / 3.0 && rc[1] == 0.25 && rc[3] == 2, "asm.24 rcp");
-        assert(rs[1] == 0.5 && rs[2] == 0.25, "asm.24 rsqrt");
+        // Both are estimates, within 1.5 * 2^-12 of the value: the processor's differs from the
+        // interpreter's.
+        near :: (got: float32, want: float32) -> bool {
+            off := ifx got > want then got - want else want - got;
+            return off <= want * (1.5 / 4096.0);
+        }
+
+        assert(near(rc[0], 1.0 / 3.0) && near(rc[1], 0.25) && near(rc[3], 2), "asm.24 rcp");
+        assert(near(rs[1], 0.5) && near(rs[2], 0.25), "asm.24 rsqrt");
     }
 
     // CPUID reports real processor data. Leaf zero has stable vendor fields;

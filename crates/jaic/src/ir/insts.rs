@@ -40,176 +40,6 @@ pub enum AtomicOp {
     Xor,
 }
 
-/// The fence of an [`Intrinsic::X86Fence`]: `Load` is `lfence`, `Store` is `sfence` and `Full` is `mfence`.
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, jaic_codec::Codec)]
-pub enum X86Fence {
-    Load,
-    Store,
-    Full,
-}
-
-/// The hint of an [`Intrinsic::X86Prefetch`]: `T0`, `T1` and `T2` are `prefetcht0` to `prefetcht2`, and `NonTemporal` is `prefetchnta`.
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, jaic_codec::Codec)]
-pub enum X86Prefetch {
-    T0,
-    T1,
-    T2,
-    NonTemporal,
-}
-
-/// An x86-64 instruction that an `#asm` block names, the operation of an [`Intrinsic::X86Inst`].
-/// Native x86-64 code runs the instruction itself; the interpreter computes it. Sema emits it only
-/// for an x86-64 target, so no other backend sees it.
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, jaic_codec::Codec)]
-pub enum X86Inst {
-    /// `(x)`: 16, 32 or 64 bits, as `lzcnt` and `tzcnt`.
-    Popcnt,
-    Lzcnt,
-    Tzcnt,
-    /// `(x)`: 32 or 64 bits, as the rest of BMI1 and BMI2.
-    Blsr,
-    Blsi,
-    Blsmsk,
-    /// `(a, b) -> !a & b`.
-    Andn,
-    /// `(src, control)`: the field of `src` that the two low bytes of `control` name.
-    Bextr,
-    /// `(src, index)`: `src` with the bits from `index` upwards cleared.
-    Bzhi,
-    /// `(src, mask)`.
-    Pdep,
-    /// `(src, mask)`.
-    Pext,
-    /// `(a, b) -> (high, low)`: the unsigned product.
-    Mulx,
-    /// `(src, count)`.
-    Shlx,
-    Shrx,
-    Sarx,
-    /// `(src)`, rotated right by the immediate.
-    Rorx(u8),
-    /// `(acc: I32, data) -> I32`: CRC-32C of `data` (8, 16, 32 or 64 bits) added to `acc`.
-    Crc32,
-    /// `(a, b, carry: I8) -> (sum, carry_out: I8)`, 32 or 64 bits.
-    Adcx,
-    Adox,
-    /// `(address) -> value`: a load with the bytes reversed (16, 32 or 64 bits).
-    MovbeLoad,
-    /// `(address, value)`: a store with the bytes reversed.
-    MovbeStore,
-    /// `(dst, state, key) -> I8`, the addresses of 16 bytes: one AES round.
-    Aesenc,
-    Aesenclast,
-    Aesdec,
-    Aesdeclast,
-    /// `(dst, state)`: the inverse of `MixColumns`.
-    Aesimc,
-    /// `(dst, state)` with the round constant.
-    Aeskeygenassist(u8),
-    /// `(dst, a, b)`: the carry-less product of the two quadwords that the immediate picks.
-    Pclmulqdq(u8),
-}
-
-impl X86Inst {
-    /// Whether the instruction has a form for operands of type `ty` (the source of `crc32`).
-    #[must_use]
-    pub fn has_size(self, ty: Ty) -> bool {
-        use X86Inst as X;
-
-        match self {
-            X::Popcnt | X::Lzcnt | X::Tzcnt | X::MovbeLoad | X::MovbeStore => {
-                matches!(ty, Ty::I16 | Ty::I32 | Ty::I64)
-            }
-            X::Crc32 => matches!(ty, Ty::I8 | Ty::I16 | Ty::I32 | Ty::I64),
-            _ => matches!(ty, Ty::I32 | Ty::I64),
-        }
-    }
-}
-
-/// An x86 SHA extension instruction (`sha256rnds2`, ...), the operation of an
-/// [`Intrinsic::X86Sha`]. The operands are 16-byte values in memory, in the layout of the
-/// instruction's `xmm` registers.
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, jaic_codec::Codec)]
-pub enum X86Sha {
-    /// `sha1rnds4` with the function number `0..=3` (the immediate, taken modulo 4).
-    Sha1Rnds4(u8),
-    Sha1Nexte,
-    Sha1Msg1,
-    Sha1Msg2,
-    /// Two SHA-256 rounds; the message words plus constants are the third source (`xmm0`).
-    Sha256Rnds2,
-    Sha256Msg1,
-    Sha256Msg2,
-}
-
-impl X86Sha {
-    /// The target feature a procedure needs to run the instruction.
-    #[must_use]
-    pub fn feature(self) -> &'static str {
-        "sha"
-    }
-
-    /// How many source addresses the instruction takes after the destination address: two, or
-    /// three for `sha256rnds2`.
-    #[must_use]
-    pub fn sources(self) -> usize {
-        if self == X86Sha::Sha256Rnds2 {
-            3
-        } else {
-            2
-        }
-    }
-}
-
-/// An Arm SHA-1, SHA-256 or SHA-512 instruction, the operation of an [`Intrinsic::ArmSha`]. The
-/// operands are in the order of the C intrinsics of the Arm C language extensions
-/// (`vsha256hq_u32(hash_abcd, hash_efgh, wk)`), which is the order of the instruction's registers
-/// (`Vd`, `Vn`, `Vm`). Vectors are 16-byte values in memory, a scalar is 4 bytes.
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, jaic_codec::Codec)]
-pub enum ArmSha {
-    /// `(abcd, e: scalar, wk)`: four SHA-1 rounds with the choose, parity and majority functions.
-    Sha1c,
-    Sha1p,
-    Sha1m,
-    /// `(x: scalar)`: `x` rotated left by 30.
-    Sha1h,
-    Sha1su0,
-    Sha1su1,
-    /// `(abcd, efgh, wk)`: four SHA-256 rounds, the new `abcd`.
-    Sha256h,
-    /// `(efgh, abcd, wk)`: the new `efgh`.
-    Sha256h2,
-    Sha256su0,
-    Sha256su1,
-    /// SHA-512: two rounds on `u64` pairs.
-    Sha512h,
-    Sha512h2,
-    Sha512su0,
-    Sha512su1,
-}
-
-impl ArmSha {
-    /// How many source addresses the instruction takes after the destination address.
-    #[must_use]
-    pub fn sources(self) -> usize {
-        match self {
-            ArmSha::Sha1h => 1,
-            ArmSha::Sha1su1 | ArmSha::Sha256su0 | ArmSha::Sha512su0 => 2,
-            _ => 3,
-        }
-    }
-
-    /// The target feature a procedure needs to run the instruction: `sha2` for SHA-1 and
-    /// SHA-256, `sha3` for SHA-512.
-    #[must_use]
-    pub fn feature(self) -> &'static str {
-        match self {
-            ArmSha::Sha512h | ArmSha::Sha512h2 | ArmSha::Sha512su0 | ArmSha::Sha512su1 => "sha3",
-            _ => "sha2",
-        }
-    }
-}
-
 /// Built-in operations with backend-specific implementations.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Hash, jaic_codec::Codec)]
 pub enum Intrinsic {
@@ -263,39 +93,6 @@ pub enum Intrinsic {
     ReturnAddress,
     /// Read the cycle counter (`rdtsc`).
     CycleCounter,
-    /// Real x86 RDTSC (I64), or RDTSCP (I64 timestamp, I32 `IA32_TSC_AUX`).
-    X86Timestamp {
-        aux: bool,
-    },
-    /// One hardware attempt: (value: width, carry: I8). Width is I16/I32/I64.
-    X86Random {
-        /// `rdseed` rather than `rdrand`.
-        seed: bool,
-        width: Ty,
-    },
-    X86Fence(X86Fence),
-    /// `(dst, a, b)` or, for `sha256rnds2`, `(dst, a, b, wk)`, all addresses of 16 bytes -> I8:
-    /// when the backend can run the SHA extension instruction here (the flag says an `#asm SHA`
-    /// block names it, or the target or the function's `#target_features` has it) it stores the result of `op` on
-    /// `a`, `b` (and `wk`) at `dst` and gives 1. Otherwise it stores nothing and gives 0, and
-    /// the caller computes the result with ordinary operations. The interpreter always gives 0.
-    X86Sha(X86Sha, bool),
-    /// The x86-64 instruction an `#asm` block names, with the operands of its `X86Inst` and the
-    /// operand size. The 16-byte ones (`Aesenc` to `Pclmulqdq`) give an I8 like `X86Sha`: 1 when
-    /// they ran, 0 in the interpreter, which leaves the result to ordinary operations.
-    X86Inst(X86Inst, Ty),
-    /// `(dst, a, ..)`: the addresses of the destination and of `op.sources()` operands -> I8,
-    /// like [`Intrinsic::X86Sha`] for an Arm SHA instruction: 1 when it ran, 0 when the backend
-    /// or the function's features lack it (the caller then computes the result).
-    ArmSha(ArmSha),
-    X86Pause,
-    /// One memory-address argument; a cache hint, not a data load or memory fence.
-    X86Prefetch(X86Prefetch),
-    /// `(leaf: I32, subleaf: I32) -> (eax, ebx, ecx, edx): I32`, real x86-64 CPUID.
-    CpuId,
-    /// `(index: I32) -> (edx, eax): I32`, real XGETBV; preserves flags.
-    /// Interpreter execution validates XSAVE/OSXSAVE and optional index-1 support.
-    X86Xgetbv,
     Pause,
     /// `(value) -> value`: the value, hidden from the optimizer (`black_box`). Native code is an
     /// empty inline assembly that takes the value in a register and gives it back, so nothing
@@ -304,11 +101,6 @@ pub enum Intrinsic {
     /// `(ptr)`: the memory at the address is read and written by code the optimizer cannot see
     /// (`black_box` of an aggregate, which the caller copied to a fresh stack slot first).
     BlackBoxMemory,
-    /// `(number, a1..a6) -> raw result`, all `I64`: a Linux x86-64 system call (`#asm` `syscall`).
-    /// The result is the kernel's raw return value, `-errno` on failure. Native code issues the
-    /// `syscall` instruction; the interpreter calls the host's `syscall` on Linux x86-64 and the
-    /// sandbox refuses it with `-EPERM`.
-    Syscall,
     /// Bit counting used by `#asm` lowering: (x, bits) -> count, same width as `x`.
     /// `Ctlz`/`Cttz` return `bits` for a zero input.
     Popcount,
@@ -345,11 +137,6 @@ pub enum Intrinsic {
     /// `(src) -> I64`; the payload is the width in bytes (16, 32 or 64). Bit i of the result is the
     /// top bit of byte i (`pmovmskb`).
     SignMask(u8),
-    /// `(a, b, len_a: I32, len_b: I32) -> (result: I32, b_ends: I8, a_ends: I8)`: the SSE4.2
-    /// string compare with control byte `.0` of the 16 bytes at `a` and `b`, with the explicit
-    /// lengths when `.1` (otherwise each string ends at its first zero element and the lengths are
-    /// ignored). See `ir::string_compare` for the results.
-    StringCompare(u8, bool),
     /// `(fiber, stack: *u8, size: s64, entry, data)`: prepare the `Fiber_Context` at `fiber` so
     /// that the first `FiberSwitch` to it calls the `#c_call` procedure `entry(data)` on the
     /// `size` bytes of memory at `stack`. `entry` must never return.
@@ -641,6 +428,8 @@ pub enum Inst {
     /// Boxed, like `Intrinsic`, so the common instructions stay small (an `Inst` is 24
     /// bytes instead of 120), which matters for IR memory and for the interpreter's cache use.
     Call(Box<CallInst>),
+    /// An `#asm` block.
+    Asm(Box<super::asm::AsmInst>),
     Intrinsic(Box<IntrinsicInst>),
     /// Source line marker for debug info and runtime error locations. `scope` indexes
     /// `FuncDebug::scopes` (0: the procedure itself, and always 0 without debug info).

@@ -49,8 +49,8 @@
 //!
 //! x86-64 and arm64: Linux (System V, AAPCS64), macOS, Windows (Microsoft x64, arm64 Windows),
 //! Android. wasm32 and wasm64 (WASI) through the wasm writer. Baseline CPU only: SSE2 scalar code on
-//! x86-64 (the SSE4.2 string compare is written with baseline instructions), NEON where arm64 needs
-//! it, no SIMD on wasm; `-cpu` and target features are refused, and `#target_features` only gates the
+//! x86-64, NEON where arm64 needs it, no SIMD on wasm (`#asm` blocks are written as they are);
+//! `-cpu` and target features are refused, and `#target_features` only gates the
 //! SHA instructions. Everything that runs here is run: x86-64 natively, arm64 under `qemu-aarch64`,
 //! wasm under Node (`tools/wasi_run.ts`); Windows and macOS objects are read back with LLVM's tools and
 //! handed over to a real machine.
@@ -173,15 +173,10 @@
 //! - **x86-64:** 128-bit division, remainder and float conversions without `Runtime_Support` on an OS
 //!   other than Linux or macOS; `@Module_Asm` when `jaic-direct` is used alone (the driver
 //!   assembles it with LLVM's assembler); other CPUs.
-//! - **arm64:** the x86-only instructions, by design: `cpuid`, `xgetbv`, `pause`, `rdtscp`, `rdrand`,
-//!   `rdseed`, and `syscall` (whose Linux numbers differ on arm64). The message names the instruction
-//!   and the target: `` direct does not support `cpuid`, an x86-64 instruction, on aarch64-linux
-//!   (arm64), in 'main' ``. In `#asm` sema refuses them first, for every backend (`` `cpuid` is an
-//!   x86-64 instruction and the target is aarch64-linux (arm64); no backend can compile it ``), except
-//!   `syscall`, which reaches the lowering. Also Windows 128-bit division and conversions in
-//!   hand-built IR (sema calls `Runtime_Support` for them there). `rdtsc` reads the virtual counter
-//!   after an `isb`; the portable `Pause` is `yield`.
-//! - **wasm:** fibers, the cycle counter (jaic's LLVM path refuses it too), the x86 machine intrinsics,
+//! - **arm64:** x86 `#asm` blocks (sema refuses them first, for every backend) and Windows 128-bit
+//!   division and conversions in hand-built IR (sema calls `Runtime_Support` for them there). The
+//!   cycle counter reads the virtual counter after an `isb`; the portable `Pause` is `yield`.
+//! - **wasm:** fibers, the cycle counter (jaic's LLVM path refuses it too), `#asm` blocks,
 //!   128-bit division, remainder, product checks and float conversions in hand-built IR (the compiler
 //!   writes them as Jai code on wasm), and `llvm.*` names outside the known set.
 //! - **Everywhere:** `-cpu` and target features (baseline CPU only), and 32-bit targets.
@@ -301,8 +296,6 @@ pub const CAPABILITIES: Capabilities = Capabilities {
     x87: false,
     x87_aggregates: true,
     quad_aggregates: true,
-    // x86-64 compares element by element (`x64/strcmp.rs`); arm64 and wasm refuse them.
-    string_compare: true,
     vectors: jaic::ir::VectorOps::None,
 };
 
@@ -505,6 +498,17 @@ fn lower_into<'a>(
     let external: Vec<bool> = program.globals.iter().map(|g| g.export.is_some()).collect();
 
     data::define_data(sink, program, &symbols)?;
+
+    // The globals the debug information describes, in the order output holds them: a build that
+    // took modules from a cache recorded them in another.
+    let keys = &program.global_keys;
+
+    program.debug_globals.sort_by_key(|g| {
+        (
+            keys.get(g.global.0 as usize).copied().unwrap_or(0),
+            g.global.0,
+        )
+    });
     program.release_globals();
 
     if is_binary && sink.spec().format == jaic_object::Format::Coff {

@@ -1,3 +1,4 @@
+// test: only(.X64, reason = "x86-64 `#asm`")
 // AVX-512 #asm: op-mask (omr / k) registers and the k* instructions, compares into
 // masks, `{k}` merge/zero masking, blendm, compress/expand, ternary logic,
 // two-table permutes, mask <-> vector moves, test-into-mask, rotates,
@@ -5,6 +6,7 @@
 // conflict detection and AVX-512 conversions. No hardware here runs AVX-512, so
 // the expectations are computed with ordinary Jai code next to each block.
 #import "Basic";
+#import "Machine_X64";
 
 failures := 0;
 
@@ -24,6 +26,15 @@ check_s32 :: (name: string, got: [] s32, want: [] s32) {
 }
 
 main :: () { // jailint: allow(cognitive_complexity)
+    leaves := get_cpu_info().feature_leaves;
+
+    for x86_Feature_Flag.[.AVX512F, .AVX512DQ, .AVX512CD, .AVX512_VPOPCNTDQ] {
+        if !check_feature(leaves, it) {
+            print("skip: the processor has no %\n", it);
+            return;
+        }
+    }
+
     // k-register arithmetic.
     {
         a: u64 = 0b1100_1010_1111_0000;

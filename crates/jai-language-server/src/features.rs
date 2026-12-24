@@ -370,7 +370,21 @@ fn inline_insert(text: &str, span: Span, code: &str) -> Option<(Span, String)> {
         return Some((Span::new(span.start, end), body));
     }
 
-    let code = code.trim().trim_end_matches(';').trim();
+    let code = code.trim();
+
+    // Code with a `;` is statements, though something precedes them on the line (`if c`, `defer`).
+    if code.contains(';') {
+        let rest = &text[span.end..];
+        let semi = rest.trim_start_matches([' ', '\t']);
+        let end = if semi.starts_with(';') {
+            span.end + (rest.len() - semi.len()) + 1
+        } else {
+            span.end
+        };
+        let code = code.lines().map(str::trim).collect::<Vec<_>>().join(" ");
+
+        return Some((Span::new(span.start, end), format!("{{ {code} }}")));
+    }
 
     if code.is_empty() {
         return None;

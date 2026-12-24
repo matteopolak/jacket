@@ -2,7 +2,7 @@
 use super::Exporter;
 use super::constants::node;
 use crate::builtin_keys::SyntaxKey;
-use crate::records::{FieldRef, Item, Record, RecordTag};
+use crate::records::{Field, FieldRef, Item, Record, RecordTag};
 use crate::sema::scope::Resolved;
 use crate::sema::{Span, Sym, TypeId, Value, ast};
 use crate::types::{LayoutState, TypeKind};
@@ -31,7 +31,7 @@ impl Exporter<'_> {
                 .field("type")
                 .is_none_or(|t| matches!(t, FieldRef::Ref(0)))
         {
-            value.ptr("type", ty);
+            value.set("type", Field::Item(Item::Ref(ty)));
         }
 
         for n in &d.names {

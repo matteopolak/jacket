@@ -7,7 +7,7 @@
 //! assembly, which `clang --target=wasm32-wasi -c` assembles (tests compare the two).
 //!
 //! What wasm refuses ([`refuses`], [`scan`]): the cycle counter (LLVM's wasm path refuses it
-//! too), fibers (wasm code cannot switch stacks), the x86 machine instructions (`#asm` refuses
+//! too), fibers (wasm code cannot switch stacks), `#asm` blocks (sema refuses
 //! them for wasm before the backend sees them; this is a backstop), 128-bit division, remainder, product overflow and float conversions (compiler-rt
 //! routines a WASI module does not have; on wasm sema calls `Runtime_Support`'s `__jaic_s128_divide`
 //! and the like instead, `sema::wide::int128_needs_runtime`, so only hand-built IR meets this), and `llvm.*` procedures other than the shared set and
@@ -70,19 +70,6 @@ pub(crate) fn refuses(inst: &Inst) -> Option<Refusal> {
         Intrinsic::FiberInit | Intrinsic::FiberSwitch | Intrinsic::FiberFree => {
             (Rule::WasmStacks, "fibers: wasm code cannot switch stacks")
         }
-        Intrinsic::X86Timestamp {
-            ..
-        }
-        | Intrinsic::X86Random {
-            ..
-        }
-        | Intrinsic::X86Fence(_)
-        | Intrinsic::X86Pause
-        | Intrinsic::X86Prefetch(_)
-        | Intrinsic::CpuId
-        | Intrinsic::X86Xgetbv
-        | Intrinsic::X86Inst(..)
-        | Intrinsic::Syscall => (Rule::X86Instruction, "an x86 instruction"),
         Intrinsic::WideInt(op, _) if !lower::wide_int_inline(op) => (
             Rule::WideInt,
             "128-bit division, remainder and float conversions call compiler-rt routines, \

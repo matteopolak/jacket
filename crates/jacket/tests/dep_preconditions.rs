@@ -495,3 +495,138 @@ fn a_remove_that_fails_leaves_the_entry_and_the_submodule() {
         before
     );
 }
+
+#[test]
+fn the_reason_a_repository_cannot_be_read_is_git_s_cause() {
+    let project = Project::waived("[project]\nentry = [\"main.jai\"]\n");
+    let missing = project
+        .root
+        .join("nothing.git")
+        .to_string_lossy()
+        .replace('\\', "/");
+    let run = project.jacket(&["dep", "add", &format!("{missing}@v1")]);
+
+    assert_eq!(run.code, 2, "{}{}", run.out, run.err);
+    let first = run.err.lines().next().unwrap();
+
+    assert!(first.contains("fatal: "), "{}", run.err);
+    assert!(first.contains("nothing.git"), "{}", run.err);
+}
+
+#[test]
+fn a_local_repository_whose_path_holds_spaces_can_be_added() {
+    let project = Project::waived("[project]\nentry = [\"main.jai\"]\n");
+    let origin = Origin::new(
+        &project.root.join("has spaces"),
+        "jaison",
+        &[("module.jai", "parse :: () {}\n")],
+    );
+
+    origin.tag("v1.0.0");
+    let run = project.jacket(&["dep", "add", &format!("{}@v1.0.0", origin.url())]);
+
+    assert_eq!(run.code, 0, "{}{}", run.out, run.err);
+    assert!(project.dir.join("modules/jaison/module.jai").is_file());
+    let run = project.jacket(&["dep", "check"]);
+
+    assert_eq!(run.code, 0, "{}{}", run.out, run.err);
+}
+
+#[test]
+fn a_copy_with_work_of_your_own_is_not_removed() {
+    let (project, _origin) = added();
+    let copy = project.dir.join("modules/jaison");
+    let edited = "answer :: 43;\n";
+
+    std::fs::write(copy.join("module.jai"), edited).unwrap();
+
+    let refused = |what: &str| {
+        let run = project.jacket(&["dep", "remove", "jaison"]);
+
+        assert_eq!(run.code, 2, "{what}: {}{}", run.out, run.err);
+        assert!(run.err.contains("work of your own"), "{what}: {}", run.err);
+        assert!(project.toml().contains("jaison"), "{what}");
+        assert_eq!(
+            std::fs::read_to_string(copy.join("module.jai")).unwrap(),
+            edited
+        );
+    };
+
+    refused("an edit");
+    // A commit that no remote has is lost with the clone too.
+    dep_support::git(&copy, &["commit", "-q", "-a", "-m", "mine"]);
+    refused("a commit");
+}
+
+#[test]
+fn a_recorded_pin_whose_branch_is_gone_can_still_be_removed() {
+    let (project, _origin) = added();
+    let copy = project.dir.join("modules/jaison");
+
+    // The pinned commit, on no branch or tag of the clone.
+    for args in [
+        &["tag", "-d", "v1.0.0"][..],
+        &["remote", "remove", "origin"][..],
+    ] {
+        dep_support::git(&copy, args);
+    }
+
+    dep_support::git(&project.dir, &["add", "-A"]);
+    dep_support::git(&project.dir, &["commit", "-q", "-m", "pin"]);
+    let run = project.jacket(&["dep", "remove", "jaison"]);
+
+    assert_eq!(run.code, 0, "{}{}", run.out, run.err);
+}
+
+#[test]
+fn commands_run_at_once_keep_each_other_s_changes() {
+    let project = Project::waived("[project]\nentry = [\"main.jai\"]\n");
+    let names = ["one", "two", "three", "four"];
+    let origins: Vec<Origin> = names
+        .iter()
+        .map(|name| {
+            let origin = Origin::new(&project.root, name, MODULE);
+
+            origin.tag("v1.0.0");
+            origin
+        })
+        .collect();
+
+    let running: Vec<_> = origins
+        .iter()
+        .map(|origin| {
+            std::process::Command::new(env!("CARGO_BIN_EXE_jacket"))
+                .current_dir(&project.dir)
+                .args(["dep", "add", &format!("{}@v1.0.0", origin.url())])
+                .env("JACKET_NO_UPDATE_CHECK", "1")
+                .stdout(std::process::Stdio::piped())
+                .stderr(std::process::Stdio::piped())
+                .spawn()
+                .unwrap()
+        })
+        .collect();
+    let finished: Vec<_> = running
+        .into_iter()
+        .map(|add| add.wait_with_output().unwrap())
+        .collect();
+
+    for add in &finished {
+        assert!(add.status.success(), "{add:?}");
+    }
+
+    for name in names {
+        assert!(project.toml().contains(name), "{name}: {}", project.toml());
+        assert!(
+            project
+                .dir
+                .join("modules")
+                .join(name)
+                .join("module.jai")
+                .is_file()
+        );
+    }
+
+    let run = project.jacket(&["dep", "check"]);
+
+    assert_eq!(run.code, 0, "{}{}", run.out, run.err);
+}

@@ -432,11 +432,12 @@ impl Parser<'_> {
         Ok(replacements)
     }
 
-    /// A replacement is an expression, a block, or a jump statement such as `break outer`.
+    /// A replacement is an expression, a block, or a jump statement such as `break outer` or `remove`.
     fn parse_replacement_value(&mut self) -> PResult<Expr> {
         let jump = match self.kw() {
             Some("break") => Some(StmtKind::Break as fn(Option<Ident>) -> StmtKind),
             Some("continue") => Some(StmtKind::Continue as fn(Option<Ident>) -> StmtKind),
+            Some("remove") => Some(StmtKind::Remove as fn(Option<Ident>) -> StmtKind),
             _ => None,
         };
         let Some(make) = jump else {

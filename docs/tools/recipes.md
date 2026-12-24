@@ -16,6 +16,31 @@ Building raylib on Linux also needs the X11 and OpenGL development files (on Deb
 
 SDL3 on Linux supports the window and audio systems whose development files are installed when it is built, and fails to build without X11 or Wayland; [SDL's list of packages](https://wiki.libsdl.org/SDL3/README-linux) covers each distribution. Install them before `jacket dep sync`; to add one later, delete `jacket/recipes/builds/sdl3` in the user cache folder and sync again.
 
+Lua's module has the function-like macros of its C API as procedures. The recipe lists the few the generator cannot read, such as `lua_register` and `luaL_newlib`. `lua_getextraspace` takes the state as a `*u8`.
+
+OpenXR's module binds the loader's API and the Vulkan structures of `openxr_platform.h`, whose types are the `Vulkan` module's. A program still finds a runtime, and a headset, when it runs.
+
+RenderDoc's module is the types of its application API, with no library to build: a program loads `RENDERDOC_GetAPI` from the RenderDoc it runs under. The C++ helpers that build annotation values are left out.
+
+Tracy's module is its C API with profiling on. A program that imports it listens on the network for a profiler and broadcasts that it is there; with `TRACY_ONLY_LOCALHOST=1` in its environment it listens on localhost only. TracyC.h's `TracyCZone` macros are not bound, so a zone's record is a global, which Tracy keeps a pointer to:
+
+```jai
+update_zone := ___tracy_source_location_data.{function = "update", file = "main.jai", line = 1};
+
+update :: () {
+    zone := ___tracy_emit_zone_begin(*update_zone, 1);
+    defer ___tracy_emit_zone_end(zone);
+}
+```
+
+KTX's module is all of libktx: reading, writing, Basis Universal and ASTC compression, and the OpenGL and Vulkan uploads. Its ETC software decoder is left out, because its licence is not open source, so an upload to a GPU without ETC fails. Memory the library returns, as `ktxTexture_WriteToMemory` does, is freed with the C library's `free`; on Windows with `HeapFree` on the process heap.
+
+Basis Universal's module is the C API the project ships over its C++ encoder and transcoder: `bu_` compresses and `bt_` transcodes. Its addresses are `u64`, and the data it reads is in memory from `bu_alloc` or `bt_alloc`.
+
+Stb's module is the stb libraries that no standard library module binds: rectangle packing, TrueType, Perlin noise, DXT compression, division, a C lexer, `#include` expansion and HexWave. stb publishes no releases, so its versions are commits.
+
+Sokol's module draws with OpenGL on Linux, Direct3D 11 on Windows and Metal on macOS, and plays audio through ALSA on Linux. Building it there needs the X11, OpenGL and ALSA development files (on Debian and Ubuntu: `libx11-dev`, `libxi-dev`, `libxcursor-dev`, `libgl1-mesa-dev` and `libasound2-dev`). The program calls `sapp_run` from its own `main`. sokol publishes no releases, so its versions are commits. Android, iOS and the web are not built.
+
 ## Other targets
 
 Each target has its own declarations, read from that target's headers, and its own build. `jacket dep sync --target <target>` makes them; a later `jacket dep sync` keeps them up to date. `<target>` is a word `jacket build --target` takes (`ios`, `ios-simulator`, `android`, `web`, `web64`), a `[target.NAME]` of `jacket.toml` or an LLVM triple.
@@ -70,7 +95,9 @@ The generator uses the libclang of this machine; jacket does not ship or downloa
 | Linux | that of the install the `clang` on `PATH` belongs to | the distribution's `clang` and `libclang-dev`, or [apt.llvm.org](https://apt.llvm.org) where those are older |
 | Windows | the LLVM installer's, in `Program Files\LLVM` | `winget install LLVM.LLVM` |
 
-`LLVM_PREFIX` (or `LLVM_SYS_231_PREFIX`) names another LLVM install to use instead.
+`LLVM_PREFIX` (or `LLVM_SYS_231_PREFIX`) names another LLVM install to use instead. On a Mac whose Xcode is too old, `brew install llvm` and set `LLVM_PREFIX="$(brew --prefix llvm)"`.
+
+It is loaded when a header is first read, by the generator and by any program that calls `generate_bindings`, so `jaibindgen --help` and a program that generates nothing run without it. When there is none, or it is older, the program prints what it found and how to install one, and stops. A library at the version a release ships built needs none.
 
 ## The file
 
@@ -105,13 +132,14 @@ An unknown key is an error.
 | Table | Keys |
 | --- | --- |
 | top level | `description`; `module`, the `<Name>` of the import; `default`, the version jacket ships, one of `versions`; `systems`, what the library builds for |
-| `source` | `repository`, the git repository whose tags are the releases; `tag` and `url` and `root` (the archive's folder), written with `{version}` (more than once when the tag repeats it) and, in the last two, `{tag}`; `scheme` (`semver`, `calendar` or `integer`); `separator`, what the tag writes between the version's numbers (curl's `_`); `license`, the files copied beside the library; `notices`, files whose comments that state a copyright (an XML file's `<copyright>`) are gathered into `THIRD-PARTY-NOTICES.txt`, with `folder/*.ext` for a folder; `patches`, [changes to the source](#patches); `kind` (`archive`, or `sdk` for headers installed on the machine, which cannot be built yet) |
+| `source` | `repository`, the git repository whose tags are the releases; `tag` and `url` and `root` (the archive's folder), written with `{version}` (more than once when the tag repeats it) and, in the last two, `{tag}` and `{numbers}` (the version with the tag's `separator`); `scheme` (`semver`, `calendar` or `integer`); `separator`, what the tag writes between the version's numbers (curl's `_`); `license`, the files copied beside the library; `notices`, files whose comments that state a copyright (an XML file's `<copyright>`) are gathered into `THIRD-PARTY-NOTICES.txt`, with `folder/*.ext` for a folder; `patches`, [changes to the source](#patches); `kind` (`archive`, or `sdk` for headers installed on the machine, which cannot be built yet) |
 | `versions` | the tested versions, each with the sha256 of its archive, or with [its own URL](#a-url-for-each-version) |
 | `sources.<name>` | [another pinned archive](#more-than-one-source): `version`, `url`, `root`, `sha256` and `license`, and `notices` |
 | `dependencies` | [the recipes the library is built with](#libraries-that-need-another), each with a range of versions |
 | `bindings` | `headers`, `library` (the `#library` constant) and the generator's options, named as the fields of `Module` in `tools/bindings/generator/engine.jai` with `-` for `_`; `imports`, modules the declarations import; `helpers`, hand-written Jai files beside the recipe; `groups`, [declarations a program can leave out](#declarations-a-program-can-leave-out); `system-library` and `system-headers`, for [a library of the system](#a-library-of-the-system) |
-| `build` | `units`, `include`, `defines`, `cflags`, `cxxflags`, `unit-flags` (arguments for one unit), `libraries` and `frameworks` (linked into the shared library and into programs); `exports`, for [headers that mark no exports](#exports); `sources`, C files beside the recipe that are built into the library and read for their declarations. A unit `@recipe/<file>` is a C or C++ file beside the recipe that is only built; `headers` and `forced-includes`, for [headers beside the recipe](#headers-beside-the-recipe) |
+| `build` | `units`, `include`, `defines` (which can write `{version}` and `{tag}`), `cflags`, `cxxflags`, `unit-flags` (arguments for one unit), `libraries` and `frameworks` (linked into the shared library and into programs); `exports`, for [headers that mark no exports](#exports); `sources`, C files beside the recipe that are built into the library and read for their declarations. A unit `@recipe/<file>` is a C or C++ file beside the recipe that is only built; `headers` and `forced-includes`, for [headers beside the recipe](#headers-beside-the-recipe) |
 | `build.cmake` | builds with CMake instead of compiling `units`: `static` and `shared`, the targets of the two libraries; `options` of the configure step; `script`, a CMake file beside the recipe, included after the source's targets |
+| `packages` | for a system header, the package that has it: `"X11/Xlib.h" = { apt = "libx11-dev", dnf = "libX11-devel", pacman = "libx11" }`. A build that does not find the header prints the command that installs it for the machine's package manager |
 
 Paths are relative to the source.
 
@@ -202,6 +230,9 @@ include = ["include", "@sdl3/include"]
 
 These are errors: a name that is no recipe, a recipe that needs itself (also through others), a range that is not one, a name that is also a source's, and `[dependencies]` in a recipe that builds with CMake.
 
+Some shipped recipes still carry their own copy of another library, so one program cannot link glfw with raylib, or
+two of basis-universal, ktx and zstd.
+
 ### Headers beside the recipe
 
 Some libraries are configured by a header their user writes. `headers` names such files beside the recipe. Their folder is searched first, both when the library is built and when its declarations are read. `forced-includes` names headers that are included before anything else in both, from any include folder:
@@ -267,6 +298,10 @@ Any system generates the declarations of such a recipe for each of its targets, 
 jacket dep sync --target aarch64-apple-macosx11.0
 ```
 
+### Types only
+
+Some APIs are a header of types: the program gets the functions while it runs, as RenderDoc's application API gives them. Such a recipe has no `build` table, `system-library` or `bindings.library`, needs no C compiler and links nothing. A header that declares a function or a variable is an error.
+
 To add a version, [test it](#test-a-version) and add it to `versions` with the sha256 of its archive.
 
 `JACKET_RECIPES` names a folder of recipe files (`<name>.toml`) that add to or replace the shipped ones, with the files they name beside them. A recipe with several such files can keep them in a folder `<name>/` next to its `.toml`. It then reads all of them there, and none beside the `.toml`.
@@ -275,7 +310,7 @@ To add a version, [test it](#test-a-version) and add it to `versions` with the s
 
 `tools/bindings/generator/jaibindgen.jai` is the generator as a program. It reads one request file, which holds the resolved `bindings` table as data, so no Jai is compiled per library, and needs no stdlib when it runs. jacket tells it the target and the include folders, so one generator serves every target.
 
-A release holds it beside `jacket`, with `libgenerator_platform`; it uses this machine's [libclang](#libclang). A checkout builds it with its own `jaic`, which needs [LLVM](../maintainers/tools/llvm-setup.md):
+A release holds it beside `jacket`, with `libgenerator_platform`; it loads this machine's [libclang](#libclang). A checkout builds it with its own `jaic` and a C compiler (on Windows, [LLVM](../maintainers/tools/llvm-setup.md)):
 
 ```sh
 python3 tools/bindings/build_generator.py --jaic target/debug/jaic --out target/debug
@@ -287,7 +322,7 @@ python3 tools/bindings/build_generator.py --jaic target/debug/jaic --out target/
 
 Sources and builds are under `jacket/recipes` in the user's cache folder and are shared by every project. A build's folder name is a hash of the resolved recipe, the source's sha256, the generator executable, the target, what the compilers and libclang's `clang` report as their versions, and the headers' folders; the same inputs reuse it.
 
-`python3 tools/ci/recipe_licences.py` reads every file a default version can compile and fails when one asks for a notice that `license` and `notices` do not carry; `tools/ci/test_recipe_licences.py` runs it with the other tool tests. `--all-versions` checks each pinned version. `--fill DIR --jacket JACKET` builds them as a release does and checks the files the compilers really read, on the system it runs on; `package_release.sh` fills every platform this way, so a release fails on a notice nobody ships.
+`python3 tools/ci/recipe_licences.py` reads every file a default version can compile and fails when one asks for a notice that `license` and `notices` do not carry; `tools/ci/test_recipe_licences.py` runs it with the other tool tests. `--all-versions` checks each pinned version. `--fill DIR --jacket JACKET` builds them as a release does and checks the files the compilers really read, on the system it runs on; `package_release.sh` fills every platform this way, so a release fails on a notice nobody ships. The fill builds one library at a time, printing each name and its time, and stops one that takes over 20 minutes.
 
 ## Test a version
 
@@ -299,6 +334,8 @@ python3 tools/bindings/recipe_tests.py lz4 1.9.4   # one version
 python3 tools/bindings/recipe_tests.py lz4         # every listed version
 python3 tools/bindings/recipe_tests.py --new       # each upstream's newest release, when not listed
 ```
+
+Two static libraries must not define one symbol, or a program cannot link both. `--filled` builds every default version and, on Linux, fails for a symbol two of them define. A recipe whose library carries a copy of another gives the copy names of its own with `defines`.
 
 It compiles the generator first, unless `JACKET_BINDGEN` names one. On Windows, set `LLVM_PREFIX` to the folder of an LLVM install.
 

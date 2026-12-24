@@ -134,6 +134,8 @@ fn every_fixture_row_prints_the_text_llvm_mc_assembled() {
 
 /// Methods whose operands allow fewer than twenty distinct cases.
 const FEW: &[(&str, usize)] = &[
+    // Bytes the caller encoded: there is nothing for the assembler to agree with.
+    ("verbatim", 0),
     ("ret", 1),
     ("ud2", 1),
     ("int3", 1),

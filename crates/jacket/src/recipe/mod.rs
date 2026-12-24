@@ -34,13 +34,14 @@ mod fetch;
 pub mod format;
 mod needs;
 mod notices;
+mod packages;
 mod patch;
 mod target;
 use std::collections::BTreeMap;
 use std::path::Path;
 
-pub(crate) use build::holds;
 pub use build::{Built, KeyInputs, Needed, Tools};
+pub(crate) use build::{find_libclang, holds};
 pub use fetch::{Cache, Fetched};
 use format::{Bindings, Build, Extra, Pin, Source, SourceKind};
 use jacket_config::version::{Range, Scheme, Version, parse_range, parse_tag};
@@ -61,8 +62,18 @@ type Shipped = (
 /// The recipes jacket ships.
 const SHIPPED: &[Shipped] = &[
     (
+        "basis-universal",
+        include_str!("../../../../tools/bindings/recipes/basis-universal.toml"),
+        &[],
+    ),
+    (
         "box2d",
         include_str!("../../../../tools/bindings/recipes/box2d.toml"),
+        &[],
+    ),
+    (
+        "box3d",
+        include_str!("../../../../tools/bindings/recipes/box3d.toml"),
         &[],
     ),
     (
@@ -97,6 +108,19 @@ const SHIPPED: &[Shipped] = &[
         &[],
     ),
     (
+        "ktx",
+        include_str!("../../../../tools/bindings/recipes/ktx.toml"),
+        &[(
+            "ktx.version-header.patch",
+            include_str!("../../../../tools/bindings/recipes/ktx/ktx.version-header.patch"),
+        )],
+    ),
+    (
+        "lua",
+        include_str!("../../../../tools/bindings/recipes/lua.toml"),
+        &[],
+    ),
+    (
         "lz4",
         include_str!("../../../../tools/bindings/recipes/lz4.toml"),
         &[],
@@ -120,6 +144,11 @@ const SHIPPED: &[Shipped] = &[
         &[],
     ),
     (
+        "openxr",
+        include_str!("../../../../tools/bindings/recipes/openxr.toml"),
+        &[],
+    ),
+    (
         "opus",
         include_str!("../../../../tools/bindings/recipes/opus.toml"),
         &[(
@@ -130,6 +159,11 @@ const SHIPPED: &[Shipped] = &[
     (
         "raylib",
         include_str!("../../../../tools/bindings/recipes/raylib.toml"),
+        &[],
+    ),
+    (
+        "renderdoc",
+        include_str!("../../../../tools/bindings/recipes/renderdoc.toml"),
         &[],
     ),
     (
@@ -163,6 +197,19 @@ const SHIPPED: &[Shipped] = &[
         ],
     ),
     (
+        "sokol",
+        include_str!("../../../../tools/bindings/recipes/sokol.toml"),
+        &[(
+            "sokol.c",
+            include_str!("../../../../tools/bindings/recipes/sokol/sokol.c"),
+        )],
+    ),
+    (
+        "spirv-cross",
+        include_str!("../../../../tools/bindings/recipes/spirv-cross.toml"),
+        &[],
+    ),
+    (
         "spirv-reflect",
         include_str!("../../../../tools/bindings/recipes/spirv-reflect.toml"),
         &[],
@@ -170,6 +217,19 @@ const SHIPPED: &[Shipped] = &[
     (
         "sqlite",
         include_str!("../../../../tools/bindings/recipes/sqlite.toml"),
+        &[],
+    ),
+    (
+        "stb",
+        include_str!("../../../../tools/bindings/recipes/stb.toml"),
+        &[(
+            "stb.c",
+            include_str!("../../../../tools/bindings/recipes/stb/stb.c"),
+        )],
+    ),
+    (
+        "tracy",
+        include_str!("../../../../tools/bindings/recipes/tracy.toml"),
         &[],
     ),
     (
@@ -276,6 +336,9 @@ struct File {
     build: Table,
     #[serde(default)]
     when: Vec<When>,
+    /// What to install for a system header, by the header.
+    #[serde(default)]
+    packages: BTreeMap<String, packages::Packages>,
 }
 
 /// What a recipe with no `systems` builds for.
@@ -337,6 +400,9 @@ pub struct Resolved {
     pub patches: Vec<(String, String)>,
     /// The headers that stand for the target's own, as (name, text); empty when those are read.
     pub system_headers: Vec<(String, String)>,
+    /// `[packages]`, which only an error reads.
+    #[serde(skip)]
+    pub packages: BTreeMap<String, packages::Packages>,
 }
 
 impl Resolved {
@@ -349,6 +415,13 @@ impl Resolved {
     #[must_use]
     pub fn binds_system_library(&self) -> bool {
         !self.bindings.system_library.is_empty()
+    }
+
+    /// Whether there is no library at all: the headers declare types, and the program gets the
+    /// functions while it runs.
+    #[must_use]
+    pub fn binds_types_only(&self) -> bool {
+        self.bindings.library.is_empty()
     }
 }
 
@@ -675,7 +748,7 @@ impl Recipe {
             sources,
             dependencies,
             bindings,
-            build,
+            mut build,
         } = self.options(matching.into_iter(), system).map_err(plain)?;
         let numbers = if source.separator.is_empty() {
             version.to_string()
@@ -683,8 +756,17 @@ impl Recipe {
             version.replace('.', &source.separator)
         };
         let tag = source.tag.replace("{version}", &numbers);
-        let fill = |text: &str| text.replace("{tag}", &tag).replace("{version}", version);
+        let fill = |text: &str| {
+            text.replace("{tag}", &tag)
+                .replace("{numbers}", &numbers)
+                .replace("{version}", version)
+        };
         let beside = |wanted: &str| self.beside(wanted).cloned().map_err(plain);
+
+        for define in &mut build.defines {
+            *define = fill(define);
+        }
+
         let helpers = bindings
             .helpers
             .iter()
@@ -741,6 +823,7 @@ impl Recipe {
             files,
             patches,
             system_headers,
+            packages: self.file.packages.clone(),
         })
     }
 
@@ -819,6 +902,14 @@ impl Recipe {
 
         if compiles && !bindings.system_library.is_empty() {
             return Err("a recipe with a `system-library` compiles nothing".into());
+        }
+
+        if bindings.library.is_empty() == (compiles || !bindings.system_library.is_empty()) {
+            return Err(
+                "`bindings.library` names what is compiled or the `system-library`, and a recipe \
+                 with neither binds types only and names none"
+                    .into(),
+            );
         }
 
         let sources = extras(&sources)?;

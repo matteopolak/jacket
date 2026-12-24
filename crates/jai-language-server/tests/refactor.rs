@@ -280,6 +280,35 @@ main :: () {
     declined(text, cursor(text, "a :=", 0), "Inline variable");
 }
 
+#[test]
+fn declines_to_inline_a_value_that_would_differ_at_the_use() {
+    for text in [
+        // A name the value reads is written, or declared again.
+        "main :: () {\n    a := 1;\n    x := a;\n    a = 5;\n    b := x;\n}\n",
+        "main :: () {\n    a := 1;\n    x := a + 1;\n    {\n        a := 100;\n        b := x + a;\n    }\n}\n",
+        "main :: () {\n    a := 1;\n    x := a;\n    for 0..3 {\n        b := x;\n        a += 1;\n    }\n}\n",
+        // Memory the value reads is written.
+        "P :: struct { a: int; }\nmain :: () {\n    p: P;\n    x := p.a;\n    q := *p;\n    q.a = 5;\n    b := x;\n}\n",
+        // A call may change what a global holds.
+        "g := 1;\nbump :: () { g += 1; }\nmain :: () {\n    x := g;\n    bump();\n    b := x;\n}\n",
+    ] {
+        declined(text, cursor(text, "x :=", 0), "Inline variable");
+    }
+}
+
+#[test]
+fn declines_to_extract_past_a_call_that_runs_first() {
+    let text = "n := 0;
+next :: () -> int { n += 1; return n; }
+two :: (a: int, b: int) {}
+main :: () {
+    two(next(), next() * 10);
+}
+";
+
+    declined(text, select(text, "next() * 10"), "Extract into variable");
+}
+
 // Fill in missing cases and fields
 
 const KINDS: &str = "Kind :: enum { ONE; TWO; THREE; FOUR; }
@@ -332,7 +361,9 @@ f :: (k: Kind) -> int {
     let out = run(text, cursor(text, "if k", 0), "Add missing cases (2)");
 
     assert!(
-        out.contains("        case .TWO; return 2;\n        case .ONE;\n        case .THREE;\n        case; return 0;\n"),
+        out.contains(
+            "        case .TWO; return 2;\n        case .ONE; #through;\n        case .THREE; #through;\n        case; return 0;\n"
+        ),
         "{out}"
     );
 }
@@ -794,12 +825,13 @@ fn missing_cases_fill_every_switch_shape() {
         (
             "if k == ",
             "{ case .TWO; case; }",
-            "{ case .TWO;\n        case .ONE;\n        case .THREE;\n        case; }".to_string(),
+            "{ case .TWO;\n        case .ONE; #through;\n        case .THREE; #through;\n        case; }"
+                .to_string(),
         ),
         (
             "if k == ",
             "{\n        case .TWO; case; }",
-            "{\n        case .TWO;\n        case .ONE;\n        case .THREE;\n        case; }"
+            "{\n        case .TWO;\n        case .ONE; #through;\n        case .THREE; #through;\n        case; }"
                 .to_string(),
         ),
     ];

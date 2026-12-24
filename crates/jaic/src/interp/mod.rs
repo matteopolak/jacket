@@ -174,6 +174,7 @@
 //!
 //! `crate::layout::DataLayout`, `interp/addresses.rs`, `interp/window.rs`, `interp/host_pages.rs`, `interp/sandbox/guest.rs`, `interp/atomics.rs`. Tests: `crates/jaic-cli/tests/n_bit_targets.rs` runs programs for i686, armv7, wasm32, s390x and powerpc64 in the interpreter; `crates/jaic/src/interp/sandbox/tests.rs` checks the records byte by byte.
 
+mod asm;
 mod atomics;
 mod code;
 mod compile_calls;
@@ -215,12 +216,12 @@ mod intrinsics;
     any(target_arch = "x86_64", target_arch = "aarch64")
 ))]
 pub mod native_frame;
+pub mod processor;
 #[cfg(all(
     any(unix, windows),
     any(target_arch = "x86_64", target_arch = "aarch64")
 ))]
 mod shadow;
-mod x86_inst;
 use intrinsics::wide_int_is_fast;
 mod ir_fallback;
 mod lanes;
@@ -404,6 +405,9 @@ pub struct Interp {
     trace_loc: Option<Option<(u32, u32, u32)>>,
     /// True while evaluating compile-time code (`#compile_time`).
     pub compile_time: bool,
+    /// The processor the compile-time code running now describes; `None` while it asks the
+    /// real one (a `#run,host`, or a target of `native`).
+    pub described: Option<processor::Processor>,
     /// The executable `jaic` would write for the program `jaic -interp` is running: what the
     /// program's own executable-path queries return (not `jaic`'s path), so paths relative to
     /// the executable (`../assets`) work the same in both. `None`: no substitution.
@@ -486,7 +490,7 @@ pub struct Interp {
     /// edit. `code_export_cursor` counts the ones this run took; it starts over on each run.
     pub code_exports: HashMap<usize, Vec<(i64, Vec<i64>)>>,
     pub code_export_cursor: HashMap<usize, usize>,
-    /// Set in the child process after compile-time code calls `fork`.
+    /// Set in the child process after compile-time code forks.
     forked_child: bool,
     /// Stack trace node data per procedure (`Stack_Trace_Procedure_Info`), built on first call.
     /// `Stack_Trace_Procedure_Info` addresses by `FuncId` (0 = not made yet).
@@ -732,6 +736,7 @@ impl Interp {
             loc: None,
             trace_loc: None,
             compile_time: true,
+            described: None,
             foreign_flags: Vec::new(),
             unit_events: unit_events::UnitEvents::default(),
             foreign_plans: Vec::new(),

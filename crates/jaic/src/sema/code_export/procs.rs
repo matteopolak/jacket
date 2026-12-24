@@ -684,8 +684,12 @@ pub(super) fn procedure_flags(h: &ast::ProcHeader, polymorphic: bool) -> i64 {
 
 /// Records for a `#code` value outside its compiler (`compiler_get_nodes`): the root node
 /// and every node below it.
-pub fn export_code(r: &mut Records, body: &ast::CodeBody) -> (i64, Vec<i64>) {
-    export_code_in(None, ScopeId(0), r, body, None)
+pub fn export_code(
+    r: &mut Records,
+    body: &ast::CodeBody,
+    sources: &crate::source::SourceMap,
+) -> (i64, Vec<i64>) {
+    export_code_in(None, ScopeId(0), r, (body, Some(sources.share())), None)
 }
 
 /// `export_code`, with names resolved and types filled in by `c` when given: identifiers
@@ -694,7 +698,7 @@ pub(super) fn export_code_in(
     c: Option<&mut Compiler>,
     scope: ScopeId,
     r: &mut Records,
-    body: &ast::CodeBody,
+    (body, sources): (&ast::CodeBody, Option<crate::source::SourceMap>),
     code: Option<usize>,
 ) -> (i64, Vec<i64>) {
     let mut out = Typechecked::default();
@@ -714,6 +718,7 @@ pub(super) fn export_code_in(
         in_default: false,
         code_args: Vec::new(),
         own,
+        sources,
         out: &mut out,
     };
     let root = match body {

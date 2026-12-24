@@ -1,3 +1,4 @@
+// test: only(.X64, reason = "x86-64 `#asm`")
 // SSE4.2 string compares with memory operands, and the index, mask and flag results of the
 // common search modes, each checked against a value worked out from the instruction's definition.
 #import "Basic";

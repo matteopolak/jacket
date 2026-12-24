@@ -232,8 +232,9 @@ impl Session {
         }
 
         // A change that leaves the text as it was (an editor reverting to the saved text, say) has
-        // nothing to check again.
-        if *text == *document.text {
+        // nothing to check again. A parse still being made is of the version before, and would be
+        // dropped: the text is queued again under this one.
+        if *text == *document.text && !document.parsing {
             if let Some(document) = self.documents.get_mut(uri) {
                 document.version = version;
             }

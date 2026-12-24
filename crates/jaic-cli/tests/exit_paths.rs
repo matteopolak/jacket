@@ -160,3 +160,52 @@ fn what_a_build_put_in_its_cache_serves_the_next() {
     // The second build keeps a few more library modules, and compiles nothing again.
     assert!(added * 10 < first, "{first} bytes, then {added} more");
 }
+
+/// The child has none of the compiler's other threads, so it would wait for them for good.
+#[cfg(unix)]
+#[test]
+fn a_child_that_compile_time_code_forks_ends_with_the_run() {
+    let dir = TempDir::new("forked-child");
+
+    for (name, fork) in [
+        ("fork", "fork()"),
+        ("forkpty", "forkpty(*terminal, null, null, null)"),
+    ] {
+        let file = format!("{name}.jai");
+
+        std::fs::write(
+            dir.join(&file),
+            format!(
+                r#"
+#import "Basic";
+#import "POSIX";
+
+ends :: () -> bool {{
+    terminal: s32;
+    child := {fork};
+    if child == 0 return false;
+    status: s32;
+    for 1..1000 {{
+        if waitpid(child, *status, WNOHANG) == child return true;
+        usleep(10_000);
+    }}
+    kill(child, SIGKILL);
+    waitpid(child, *status, 0);
+    return false;
+}}
+
+#assert #run ends() "the child of {name} went on compiling";
+main :: () {{}}
+"#
+            ),
+        )
+        .unwrap();
+        let output = run(&dir, &[&file, "-check"]);
+
+        assert!(
+            output.status.success(),
+            "{name}: {}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+    }
+}

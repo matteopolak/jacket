@@ -92,26 +92,26 @@ create_intermediate_directory :: (basename: string) -> string, bool {
         if Windows_Crypto.BCryptGenRandom(null, cast(*u8) random.data, cast(u32) size_of(type_of(random)), .BCRYPT_USE_SYSTEM_PREFERRED_RNG) < 0 return .{}, false;
 
         path := sprint("%.build-%-%-%-%", basename, random[0], random[1], random[2], random[3]);
-        wide, converted := Wide.utf8_to_wide(path);
+        wide := Wide_Path.utf16_path(path);
 
         defer free(wide);
-        if converted && Windows_Api.CreateDirectoryW(wide, null) != 0 return path, true;
+        if wide && Windows_Api.CreateDirectoryW(wide, null) != 0 return path, true;
 
         error := Windows_Api.GetLastError();
 
         free(path);
-        if !converted || cast(u32) error != WIN32_ALREADY_EXISTS return .{}, false;
+        if !wide || cast(u32) error != WIN32_ALREADY_EXISTS return .{}, false;
     }
 
     return .{}, false;
 }
 
 cleanup_file :: (path: string, failure: *string) -> bool {
-    wide, converted := Wide.utf8_to_wide(path);
+    wide := Wide_Path.utf16_path(path);
 
     defer free(wide);
 
-    if converted {
+    if wide {
         if Windows_Api.DeleteFileW(wide) != 0 return true;
         error := cast(u32) Windows_Api.GetLastError();
         if error == 2 || error == 3 return true;
@@ -418,10 +418,10 @@ append_link_arguments :: (args: *[..] string, compiler: string, staged: string, 
 // Says whether another process has the file `path` open, by asking for it with no sharing. Empty for a
 // path that names no file. A virus scanner or indexer that reads a new file shows up here.
 describe_held :: (path: string) -> string {
-    wide, converted := Wide.utf8_to_wide(path);
+    wide := Wide_Path.utf16_path(path);
 
     defer free(wide);
-    if !converted return "";
+    if !wide return "";
 
     attributes := Windows_Api.GetFileAttributesW(wide);
     if attributes == Windows_Api.INVALID_FILE_ATTRIBUTES || attributes & Windows_Api.FILE_ATTRIBUTE_DIRECTORY return "";
@@ -448,6 +448,7 @@ Windows_Crypto :: #import "internal/bindings/windows-api/crypto";
 #import "Basic";
 Windows_Api :: #import "internal/bindings/windows-api/kernel";
 Wide :: #import "Windows_Utf8";
+Wide_Path :: #import "internal/files/windows-text";
 U :: #import "File_Utilities";
 S :: #import "String";
 Process :: #import "Process";

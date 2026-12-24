@@ -59,7 +59,8 @@ impl Builder<'_> {
                 ..
             }
             | Inst::Call(..)
-            | Inst::Intrinsic(..) => self.inst_calls(bi, ii, inst),
+            | Inst::Intrinsic(..)
+            | Inst::Asm(..) => self.inst_calls(bi, ii, inst),
         }
     }
 
@@ -410,7 +411,7 @@ impl Builder<'_> {
                     None,
                 );
             }
-            Inst::Call(_) | Inst::Intrinsic(_) => {
+            Inst::Call(_) | Inst::Intrinsic(_) | Inst::Asm(_) => {
                 inst_vals(inst, &mut |_| {}, &mut |v| {
                     self.v(v);
                 });

@@ -277,9 +277,11 @@ fn library(dir: &Path) -> PathBuf {
     let library = dir.join("stdlib");
     let probe = dir.join("probe.jai");
 
+    // The files of a program that a build program makes are listed as well.
+    std::fs::write(&probe, WORKSPACE).unwrap();
     std::fs::write(
-        &probe,
-        "#import \"Basic\";\n#import \"Compiler\";\nmain :: () { print(\"%\", 1); }\n",
+        dir.join("main.jai"),
+        "#import \"Basic\";\n#import \"File\";\nmain :: () { print(\"%\", 1); }\n",
     )
     .unwrap();
     let out = test_support::jaic!()
@@ -426,6 +428,209 @@ fn an_edit_reaches_a_cached_module_that_uses_the_edited_one() {
         std::fs::write(&module, MODULE).unwrap();
         assert_eq!(build(&dir, &library, Some(&cache), &[]).text, clean.text);
     }
+}
+
+/// The program a build program makes, in a workspace of its own.
+const WORKSPACE: &str = r#"#import "Compiler";
+#run {
+    set_build_options_dc(.{ do_output = false });
+    w := compiler_create_workspace("program");
+    options := get_build_options(w);
+    options.output_type = .EXECUTABLE;
+    options.output_executable_name = "program";
+    set_build_options(options, w);
+    add_build_file("main.jai", w);
+}
+"#;
+
+/// Builds a program that prints what `zed` of the module `Zed` prints, over a cache that was
+/// filled before `edit` and again without one, both from its own file and through a build
+/// program, and expects "old" before the edit and "new" after it. A path of `files` and `edit`
+/// starts with `library/` or `project/`.
+fn an_edit_shows_through_a_cache(files: &[(&str, &str)], edit: &[(&str, &str)]) {
+    for (how, entry) in [("alone", "main.jai"), ("a workspace", "build.jai")] {
+        let dir = test_support::TempDir::new("cache-workspace");
+        let dir = std::fs::canonicalize(dir.path()).unwrap();
+        let library = library(&dir);
+        let project = dir.join("project");
+        let cache = dir.join("cache");
+        let write = |files: &[(&str, &str)]| {
+            for (path, text) in files {
+                let to = match path.strip_prefix("library/") {
+                    Some(below) => library.join(below),
+                    None => dir.join(path),
+                };
+
+                std::fs::create_dir_all(to.parent().unwrap()).unwrap();
+                std::fs::write(to, text).unwrap();
+            }
+        };
+        let print = |cache: Option<&Path>| {
+            let exe = project.join(format!("program{}", std::env::consts::EXE_SUFFIX));
+
+            std::fs::remove_file(&exe).ok();
+            let mut command = test_support::jaic!();
+
+            command
+                .env("JAIC_STDLIB", &library)
+                .args(["-quiet", entry, "-exe", "program"])
+                .current_dir(&project);
+
+            if let Some(cache) = cache {
+                command.arg("-cache").arg(cache);
+            }
+
+            let output = command.output().unwrap();
+
+            assert!(output.status.success(), "{how}: {output:?}");
+            let ran = std::process::Command::new(&exe).output().unwrap();
+
+            String::from_utf8_lossy(&ran.stdout).trim().to_owned()
+        };
+
+        write(files);
+        write(&[
+            ("project/build.jai", WORKSPACE),
+            (
+                "project/main.jai",
+                "#import \"Zed\";\nmain :: () { zed(); }\n",
+            ),
+        ]);
+
+        for _ in 0..3 {
+            assert_eq!(print(Some(&cache)), "old", "{how}");
+        }
+
+        write(edit);
+        assert_eq!(print(None), "new", "{how}: without a cache");
+        assert_eq!(print(Some(&cache)), "new", "{how}: over the cache");
+        assert_eq!(print(Some(&cache)), "new", "{how}: once more");
+    }
+}
+
+const OLD: &str = "#import \"Basic\";\nzed :: () { print(\"old\\n\"); }\n";
+const NEW: &str = "#import \"Basic\";\nzed :: () { print(\"new\\n\"); }\n";
+
+#[test]
+fn an_edit_of_a_loaded_library_file_shows() {
+    an_edit_shows_through_a_cache(
+        &[
+            ("library/Zed/module.jai", "#load \"part.jai\";\n"),
+            ("library/Zed/part.jai", OLD),
+        ],
+        &[("library/Zed/part.jai", NEW)],
+    );
+}
+
+#[test]
+fn an_edit_of_a_library_file_a_loaded_file_loads_shows() {
+    an_edit_shows_through_a_cache(
+        &[
+            ("library/Zed/module.jai", "#load \"a.jai\";\n"),
+            ("library/Zed/a.jai", "#load \"b.jai\";\n"),
+            ("library/Zed/b.jai", OLD),
+        ],
+        &[("library/Zed/b.jai", NEW)],
+    );
+}
+
+#[test]
+fn an_edit_of_a_loaded_file_of_the_projects_own_module_shows() {
+    an_edit_shows_through_a_cache(
+        &[
+            ("project/modules/Zed/module.jai", "#load \"a.jai\";\n"),
+            ("project/modules/Zed/a.jai", "#load \"b.jai\";\n"),
+            ("project/modules/Zed/b.jai", OLD),
+        ],
+        &[("project/modules/Zed/b.jai", NEW)],
+    );
+}
+
+const READS: &str = "#import \"Basic\";\n#import \"File\";\nTEXT :: #run read_entire_file(\"data.txt\");\n\
+    zed :: () { print(\"%\\n\", TEXT); }\n";
+
+#[test]
+fn an_edit_of_a_file_a_run_of_the_library_reads_shows() {
+    an_edit_shows_through_a_cache(
+        &[
+            ("library/Zed/module.jai", READS),
+            ("project/data.txt", "old"),
+        ],
+        &[("project/data.txt", "new")],
+    );
+}
+
+#[test]
+fn an_edit_of_a_file_a_run_of_the_projects_own_module_reads_shows() {
+    an_edit_shows_through_a_cache(
+        &[
+            ("project/modules/Zed/module.jai", READS),
+            ("project/data.txt", "old"),
+        ],
+        &[("project/data.txt", "new")],
+    );
+}
+
+const ASKS: &str = "#import \"Basic\";\n#load \"names.jai\";\n#if #exists(EXTRA) { WORD :: \"new\"; } \
+    else { WORD :: \"old\"; }\nzed :: () { print(\"%\\n\", WORD); }\n";
+
+#[test]
+fn a_name_added_to_a_loaded_library_file_is_seen_by_what_asks_for_it() {
+    an_edit_shows_through_a_cache(
+        &[
+            ("library/Zed/module.jai", ASKS),
+            ("library/Zed/names.jai", "OTHER :: 1;\n"),
+        ],
+        &[("library/Zed/names.jai", "EXTRA :: 1;\n")],
+    );
+}
+
+/// `zed` of the library's `Zed` prints what `yan` of whichever `Yan` it finds gives.
+const RELAYS: &str =
+    "#import \"Yan\";\n#import \"Basic\";\nzed :: () { print(\"%\\n\", yan()); }\n";
+
+#[test]
+fn a_module_added_that_shadows_a_library_module_is_the_one_used() {
+    an_edit_shows_through_a_cache(
+        &[("library/Zed/module.jai", OLD)],
+        &[("project/modules/Zed/module.jai", NEW)],
+    );
+    an_edit_shows_through_a_cache(
+        &[
+            ("library/Zed/module.jai", RELAYS),
+            (
+                "library/Yan/module.jai",
+                "yan :: () -> string { return \"old\"; }\n",
+            ),
+        ],
+        &[(
+            "library/Zed/modules/Yan/module.jai",
+            "yan :: () -> string { return \"new\"; }\n",
+        )],
+    );
+}
+
+/// What a build keeps is tied to what it read, not to what the file is when the build ends.
+#[test]
+fn a_library_file_that_changes_during_a_build_shows_in_the_next() {
+    let dir = test_support::TempDir::new("cache-during");
+    let dir = std::fs::canonicalize(dir.path()).unwrap();
+    let library = library(&dir);
+    let cache = dir.join("cache");
+
+    std::fs::create_dir_all(library.join("Zed")).unwrap();
+    std::fs::write(library.join("Zed/module.jai"), "#load \"part.jai\";\n").unwrap();
+    std::fs::write(library.join("Zed/part.jai"), OLD).unwrap();
+    std::fs::write(dir.join("new.txt"), NEW).unwrap();
+    std::fs::write(
+        dir.join("program.jai"),
+        "#import \"File\";\n#import \"Zed\";\n#run {\n    text := read_entire_file(\"new.txt\");\n    \
+            write_entire_file(\"stdlib/Zed/part.jai\", text);\n}\nmain :: () { zed(); }\n",
+    )
+    .unwrap();
+
+    assert_eq!(build(&dir, &library, Some(&cache), &[]).text, "old\n");
+    assert_eq!(build(&dir, &library, Some(&cache), &[]).text, "new\n");
 }
 
 #[test]

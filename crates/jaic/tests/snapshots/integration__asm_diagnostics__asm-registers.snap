@@ -1,0 +1,6 @@
+---
+source: crates/jaic/tests/asm_diagnostics.rs
+---
+<added string 1>:1:33: error[asm-registers]: `mul` needs one variable in two registers: use two variables
+    main :: () { a: u64 = 1; #asm { mul a, a, a; } }
+                                    ^^^^^^^^^^^

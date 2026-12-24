@@ -33,7 +33,7 @@ let
         else
           version;
       tag = lib.replaceStrings [ "{version}" ] [ written ] recipe.source.tag;
-      fill = lib.replaceStrings [ "{version}" "{tag}" ] [ version tag ];
+      fill = lib.replaceStrings [ "{version}" "{numbers}" "{tag}" ] [ version written tag ];
       extra = other: {
         inherit (other) sha256;
         url = lib.replaceStrings [ "{version}" ] [ other.version ] other.url;

@@ -220,6 +220,7 @@ impl Interp {
                     vals[r.0 as usize] = v;
                 }
             }
+            Inst::Asm(asm) => self.asm(asm, vals)?,
             Inst::Intrinsic(call) => {
                 let ir::IntrinsicInst {
                     results,

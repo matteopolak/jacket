@@ -1165,3 +1165,38 @@ main :: () {
     assert_eq!(after, old, "{shown}");
     assert!(shown.contains("several names"), "{shown}");
 }
+
+#[test]
+fn a_file_loaded_from_outside_the_work_tree_is_guarded_by_its_own_repository() {
+    let old = "helper :: (p: *int) -> int {\n    return <<p;\n}\n";
+    let new = "helper :: (p: *int) -> int {\n    return p.*;\n}\n";
+    let shared = repository("migrate-shared", old);
+    let load = format!(
+        "#load \"{}\";\n",
+        shared
+            .join("main.jai")
+            .display()
+            .to_string()
+            .replace('\\', "/")
+    );
+    let dir = repository("migrate-loads-outside", &format!("{OLD}{load}"));
+    // Committed in a repository of its own, so git can give it back.
+    let out = migrate(&dir, &["--apply"]);
+
+    assert!(out.status.success(), "{}", text(&out));
+    assert_eq!(
+        std::fs::read_to_string(shared.join("main.jai")).unwrap(),
+        new
+    );
+    // A change in that repository is one the migration would mix with its own.
+    git(&dir, &["checkout", "-q", "."]);
+    std::fs::write(shared.join("main.jai"), format!("{old}// mine\n")).unwrap();
+    let out = migrate(&dir, &["--apply"]);
+
+    assert_eq!(out.status.code(), Some(2), "{}", text(&out));
+    assert!(
+        text(&out).contains("commit or stash them first"),
+        "{}",
+        text(&out)
+    );
+}

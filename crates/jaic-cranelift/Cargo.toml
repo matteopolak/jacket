@@ -10,7 +10,6 @@ description = "Experimental Cranelift backend for unoptimized jaic builds: lower
 [dependencies]
 jaic = { path = "../jaic" }
 jaic-native = { path = "../jaic-native" }
-jaic-asm = { path = "../jaic-asm" }
 jaic-dwarf = { path = "../jaic-dwarf" }
 jaic-codeview = { path = "../jaic-codeview" }
 jaic-object = { path = "../jaic-object" }

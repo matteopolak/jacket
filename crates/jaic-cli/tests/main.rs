@@ -62,6 +62,8 @@ mod default_metaprogram;
 mod deferred_calls;
 #[path = "deps.rs"]
 mod deps;
+#[path = "destroyed_workspaces.rs"]
+mod destroyed_workspaces;
 #[path = "diagnostic_codes.rs"]
 mod diagnostic_codes;
 #[path = "diagnostic_conversion_hints.rs"]
@@ -135,6 +137,8 @@ mod n_bit_targets;
 mod named_import_run_context;
 #[path = "native_link_always.rs"]
 mod native_link_always;
+#[path = "output_over_sources.rs"]
+mod output_over_sources;
 #[path = "overload_resolution.rs"]
 mod overload_resolution;
 #[path = "overloads.rs"]
@@ -151,6 +155,8 @@ mod plugins;
 mod poly_instance_keys;
 #[path = "probe_copies.rs"]
 mod probe_copies;
+#[path = "provided_imports.rs"]
+mod provided_imports;
 #[path = "run_budget.rs"]
 mod run_budget;
 #[path = "run_executable.rs"]

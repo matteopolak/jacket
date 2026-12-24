@@ -4,9 +4,9 @@
     python3 tools/bindings/build_generator.py --jaic target/debug/jaic --out DIR
     python3 tools/bindings/build_generator.py --jaic DIR/jaic --out DIR --release
 
-It needs LLVM (docs/maintainers/tools/llvm-setup.md). `--release` makes the program one that can move: it then
-finds the generator's helper library beside itself and uses the libclang of the machine it runs on, which jacket
-points it at. On Linux that needs `patchelf`. Docs: docs/tools/recipes.md.
+It needs a C compiler (and, on Windows, LLVM: docs/maintainers/tools/llvm-setup.md). The program links no
+libclang: its helper library finds and loads the machine's when it first reads a header. `--release` makes it one
+that can move, finding that helper beside itself; on Linux that needs `patchelf`. Docs: docs/tools/recipes.md.
 """
 
 import argparse
@@ -22,6 +22,7 @@ sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parent
 from native_libs.build_native_libs import output_dir as native_libs
 from toolkit.host import exe_name, require_tool
 from toolkit.repo import ROOT
+from toolkit import static_runtime
 
 CHECKS = ROOT / "tools/developer_checks"
 
@@ -47,38 +48,26 @@ def rpaths(load_commands: str) -> list[str]:
 def linked(load_commands: str) -> str:
     """The libraries `otool -L` lists, one a line.
 
-    >>> linked("jaibindgen:\\n\\t@rpath/libclang.13.dylib (compatibility version 13.0.0, current version 13.0.0)\\n")
-    '@rpath/libclang.13.dylib'
+    >>> linked("jaibindgen:\\n\\t@rpath/libgenerator_platform.dylib (compatibility version 0.0.0, current version 0.0.0)\\n")
+    '@rpath/libgenerator_platform.dylib'
     """
     return "\n".join(re.findall(r"^\s+(\S+) \(compatibility", load_commands, re.M))
 
 
 def renames(needed: str, helper: str) -> dict[str, str]:
-    """For the libraries a generator needs, the names to load instead: libclang by its
-    unversioned name, and the helper library by name alone, where the linker recorded the path it was built at.
+    """For the libraries a generator needs, the name to load instead: the helper library by name alone, where
+    the linker recorded the path it was built at.
 
-    >>> renames("libclang.so.23.1\\n/b/libgenerator_platform.so\\nlibc.so.6\\n", "libgenerator_platform.so")
-    {'libclang.so.23.1': 'libclang.so', '/b/libgenerator_platform.so': 'libgenerator_platform.so'}
-    >>> renames("libclang-18.so.18\\nlibclang.so\\n", "libgenerator_platform.so")
-    {'libclang-18.so.18': 'libclang.so'}
-    >>> renames("@rpath/libclang.13.dylib\\n@rpath/libclang.dylib\\n", "libgenerator_platform.dylib")
-    {'@rpath/libclang.13.dylib': '@rpath/libclang.dylib'}
+    >>> renames("/b/libgenerator_platform.so\\nlibc.so.6\\n", "libgenerator_platform.so")
+    {'/b/libgenerator_platform.so': 'libgenerator_platform.so'}
     >>> renames("@rpath/libgenerator_platform.dylib\\n", "libgenerator_platform.dylib")
     {}
     """
-    found = {}
-    for name in needed.split():
-        if name.startswith("libclang") and name != "libclang.so":
-            found[name] = "libclang.so"
-        elif name.startswith("@rpath/libclang") and name != "@rpath/libclang.dylib":
-            found[name] = "@rpath/libclang.dylib"
-        elif name.endswith("/" + helper) and not name.startswith("@"):
-            found[name] = helper
-    return found
+    return {name: helper for name in needed.split() if name.endswith("/" + helper) and not name.startswith("@")}
 
 
 def relocate(generator: Path, helper: Path) -> None:
-    """Makes `generator` load `helper` from its own folder and libclang from wherever the loader is told."""
+    """Makes `generator` load `helper` from its own folder."""
     beside = generator.parent / helper.name
     if helper.resolve() != beside.resolve():
         shutil.copy2(helper, beside)
@@ -87,8 +76,7 @@ def relocate(generator: Path, helper: Path) -> None:
             run(["install_name_tool", "-delete_rpath", path, generator])
         for name, wanted in renames(linked(run(["otool", "-L", generator])), helper.name).items():
             # A Mac loads a bare name from the working folder only: the helper goes through the run path.
-            wanted = "@rpath/" + wanted if wanted == helper.name else wanted
-            run(["install_name_tool", "-change", name, wanted, generator])
+            run(["install_name_tool", "-change", name, "@rpath/" + wanted, generator])
         run(["install_name_tool", "-add_rpath", "@executable_path", generator])
         run(["codesign", "--force", "-s", "-", generator])
     elif platform.system() == "Linux":
@@ -103,6 +91,7 @@ def build(jaic: Path, out: Path, release: bool = False) -> Path:
     out = out.resolve()
     out.mkdir(parents=True, exist_ok=True)
     generator = out / exe_name("jaibindgen")
+    environment = None
     if platform.system() == "Windows":
         cpu = "arm64" if platform.machine().lower() == "arm64" else "x64"
         libraries = native_libs(f"windows-{cpu}")
@@ -111,32 +100,14 @@ def build(jaic: Path, out: Path, release: bool = False) -> Path:
             raise SystemExit("set LLVM_PREFIX to the folder of an LLVM install")
         run([sys.executable, ROOT / "tools/ci/package_bindings_helpers.py", "--platform", f"windows-{cpu}",
              "--llvm-prefix", prefix, "--out", libraries])
-        # A release holds no libclang for it: the machine's is found on the search path.
-        wanted = "generator_platform.dll" if release else "*.dll"
-        for library in libraries.glob(wanted):
-            shutil.copy2(library, out / library.name)
     else:
-        # A program that moves uses the machine's libclang, so the SDK's is only linked against.
-        in_place = ["--in-place"] if release else []
-        run([sys.executable, CHECKS / "build_developer_bindings.py", *in_place])
         run([sys.executable, CHECKS / "build_generator_platform.py"])
-        suffix = "dylib" if platform.system() == "Darwin" else "so"
-        staged = ROOT / f"stdlib/internal/developer-tools/clang-bindings/libclang.{suffix}"
-        if not staged.exists():
-            raise SystemExit(f"{staged} is missing; set LLVM_PREFIX to an install that has libclang "
-                             "(docs/maintainers/tools/llvm-setup.md)")
-    # What was staged above is in the checkout's stdlib, whichever jaic compiles. Windows links the import
-    # library of native-libs instead.
-    environment = None
-    if platform.system() != "Windows":
+        # The helper just built is in the checkout's stdlib, whichever jaic compiles.
         environment = {**os.environ, "JAIC_STDLIB": str(ROOT / "stdlib")}
-    run([jaic, ROOT / "tools/bindings/generator/jaibindgen.jai", "-O2", "-no_debug_info", "-exe", generator],
-        env=environment)
-    if release and platform.system() == "Windows":
-        # jaic puts the DLLs a program names beside it, and this one would be loaded instead of the machine's.
-        (out / "libclang.dll").unlink(missing_ok=True)
-    elif release or platform.system() == "Darwin":
-        # A Mac build always moves: an rpath of its own would win over the libclang jacket picked.
+    runtime = static_runtime.arguments() if release else []
+    run([jaic, ROOT / "tools/bindings/generator/jaibindgen.jai", "-O2", "-no_debug_info", *runtime, "-exe",
+         generator], env=environment)
+    if platform.system() != "Windows" and (release or platform.system() == "Darwin"):
         suffix = "dylib" if platform.system() == "Darwin" else "so"
         relocate(generator, ROOT / f"stdlib/internal/developer-tools/libgenerator_platform.{suffix}")
     return generator

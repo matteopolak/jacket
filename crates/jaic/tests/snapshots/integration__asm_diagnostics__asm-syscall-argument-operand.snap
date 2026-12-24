@@ -1,7 +1,0 @@
----
-source: crates/jaic/tests/asm_diagnostics.rs
----
-<added string 1>:1:60: error[asm-syscall-argument-operand]: a `syscall` argument must be a register pinned to di, si, d, 10, 8 or 9
-    main :: () { x: s64 = 1; y: s64 = 2; p: *u8 = null; #asm { syscall t1:, t2:, y, x; } }
-                                                               ^^^^^^^^^^^^^^^^^^^^^^
-help: pin the register first, as in `mov.q arg: gpr === di, value;`, then name `arg` after the first three operands

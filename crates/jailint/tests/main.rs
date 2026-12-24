@@ -36,6 +36,8 @@ mod shared_parses;
 mod storage_aliases;
 #[path = "targets.rs"]
 mod targets;
+#[path = "unportable_asm.rs"]
+mod unportable_asm;
 
 #[test]
 fn every_test_file_is_built() {

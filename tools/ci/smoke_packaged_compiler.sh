@@ -52,14 +52,21 @@ set -e
 test "$status" = 42
 # jailint finds the packaged stdlib next to itself.
 "$jailint" -D warnings main.jai
-# Bindings_Generator runs from the archive alone: its helper library and libclang
-# (the Xcode toolchain's on macOS) are found without a checkout (#26, #27).
+# Bindings_Generator runs from the archive with the machine's libclang: its helper library is
+# found without a checkout (#26, #27). Where the LLVM jaic was built with has no libclang (macOS
+# x64), the one of the environment the release's generator is built in stands for it.
 printf 'typedef struct Pair { int a; float b; } Pair;\n' > bindings.h
 printf '%s\n' '#import "Basic";' '#import "Bindings_Generator";' '#import "Compiler";' \
   '#run {' '    set_build_options_dc(.{do_output = false});' '    options: Generate_Bindings_Options;' \
   '    array_add(*options.source_files, "bindings.h");' '    options.generate_library_declarations = false;' \
   '    assert(generate_bindings(options, "bindings.jai"));' '}' > generate.jai
-"$jaic" generate.jai
+(
+  if [ -n "${DEVELOPER_TOOLS_LLVM_PREFIX:-}" ]; then
+    for variable in $(compgen -e LLVM_SYS_); do unset "$variable"; done
+    export LLVM_PREFIX="$DEVELOPER_TOOLS_LLVM_PREFIX"
+  fi
+  "$jaic" generate.jai
+)
 grep -q 'Pair :: struct' bindings.jai
 if [ -n "$LLVM" ]; then
   "$jaic" main.jai -exe main
@@ -157,13 +164,9 @@ case "$RUNNER_OS" in
 esac
 if [ -n "$LLVM" ]; then test -f "$backend" || { echo "the archive has no $backend"; exit 1; }; fi
 if [ "$RUNNER_OS" = "macOS" ]; then
-  for image in "$jaic" "$backend"; do
-    [ -f "$image" ] || continue
-    otool -L "$image"
-    if otool -L "$image" | grep -E '/opt/homebrew|/usr/local|@rpath'; then
-      echo "$image links a library outside the system"; exit 1
-    fi
-  done
+  images=("$jaic")
+  if [ -f "$backend" ]; then images+=("$backend"); fi
+  bash "$GITHUB_WORKSPACE/tools/ci/macos_links_only_system.sh" "${images[@]}"
 fi
 if [ "$RUNNER_OS" = "Linux" ]; then
   for image in "$jaic" "$backend"; do

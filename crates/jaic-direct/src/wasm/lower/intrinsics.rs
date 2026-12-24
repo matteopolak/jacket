@@ -207,11 +207,6 @@ impl<E: Emit> Lower<'_, '_, E> {
                 self.ptr_const(0);
                 self.result(call, 0);
             }
-            Intrinsic::X86Sha(..) | Intrinsic::ArmSha(_) => {
-                // Not on this machine: the caller computes the result itself.
-                self.e.i32_const(0);
-                self.result(call, 0);
-            }
             Intrinsic::Pause | Intrinsic::BlackBoxMemory => {}
             Intrinsic::BlackBox => {
                 self.push(args[0]);
@@ -247,7 +242,6 @@ impl<E: Emit> Lower<'_, '_, E> {
             | Intrinsic::UMulOverflow => self.overflow(call),
             Intrinsic::MulWide => self.mul_wide(call),
             Intrinsic::WideInt(op, signed) => self.wide_int(op, signed, args),
-            Intrinsic::StringCompare(ctl, explicit) => self.string_compare(call, ctl, explicit),
             Intrinsic::ByteLookup(width) => self.byte_lookup(call, width),
             Intrinsic::SignMask(width) => self.sign_mask(call, width),
             other => unreachable!("`check::scan` refuses Intrinsic({other:?}) on wasm"),

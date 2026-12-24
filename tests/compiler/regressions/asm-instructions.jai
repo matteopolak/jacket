@@ -1,3 +1,4 @@
+// test: only(.X64, reason = "x86-64 `#asm`")
 // Ours: jaic runs the x86-64 instruction an #asm statement names
 // The `#asm` instructions that native x86-64 code runs as themselves give what compile-time
 // execution computes, over every pair of a set of edge inputs (a zero mask among them). Each

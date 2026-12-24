@@ -47,6 +47,10 @@ mod imp {
     }
 
     impl Prepared {
+        pub fn library_stamp(&self) -> Option<u64> {
+            unreachable!()
+        }
+
         pub fn into_parts(self) -> (Arc<str>, PreparedTree) {
             unreachable!()
         }
@@ -76,6 +80,8 @@ mod imp {
     pub struct Prepared {
         text: Arc<str>,
         tree: PreparedTree,
+        /// What a library file was before it was read (`UnitCache::library_stamp`).
+        library_stamp: Option<u64>,
     }
 
     /// The tree of a `Prepared`, before it is placed in a compile.
@@ -86,6 +92,12 @@ mod imp {
     }
 
     impl Prepared {
+        /// What the file was before it was read (`UnitCache::library_stamp`), for a file of the
+        /// library that is read for a compile whose module cache is written to files.
+        pub fn library_stamp(&self) -> Option<u64> {
+            self.library_stamp
+        }
+
         /// The file's text and its tree.
         pub fn into_parts(self) -> (Arc<str>, PreparedTree) {
             (self.text, self.tree)
@@ -159,6 +171,8 @@ mod imp {
         architecture: &'static str,
         /// The compile runs lints, so the lexing of each file they cover is kept.
         keep_lexed: bool,
+        /// The compile's module cache, which is tied to what each library file was when read.
+        cache: Option<Arc<crate::sema::unit_cache::UnitCache>>,
     }
 
     /// Handle to the parse workers, started with `start`; dropping it shuts them down.
@@ -218,6 +232,7 @@ mod imp {
                     options.layout().ptr_bytes() as u32,
                 ),
                 keep_lexed,
+                cache: options.unit_cache.clone(),
             });
             let ahead = ParseAhead {
                 shared,
@@ -295,6 +310,7 @@ mod imp {
             cpu: TargetCpu::X64,
             architecture: "X64",
             keep_lexed: true,
+            cache: None,
         }
     }
 
@@ -407,11 +423,17 @@ mod imp {
         }
 
         fn parse(&self, path: &Path) -> Option<Prepared> {
+            let platform = self.library_platform(path);
+            let library_stamp = self
+                .cache
+                .as_ref()
+                .filter(|_| platform.is_some())
+                .and_then(|cache| cache.library_stamp(path));
             let bytes = std::fs::read(path).ok()?;
             let text: Arc<str> = String::from_utf8(bytes)
                 .unwrap_or_else(|e| String::from_utf8_lossy(e.as_bytes()).into_owned())
                 .into();
-            let (file, lexed) = match self.library_platform(path) {
+            let (file, lexed) = match platform {
                 Some(target) => {
                     let parsed = crate::parser::parse_file_for_target(
                         relocate::PLACEHOLDER_FILE,
@@ -442,6 +464,7 @@ mod imp {
                     file,
                     lexed,
                 },
+                library_stamp,
             })
         }
 

@@ -68,7 +68,7 @@ impl<'a> Probe<'a> {
         let mut comments = self.comments.borrow_mut();
         let listed = comments.entry(path.to_path_buf()).or_insert_with(|| {
             let text = std::fs::read_to_string(path).ok()?;
-            file_platforms(&text)
+            file_platforms(&text).map(|listed| listed.systems)
         });
 
         listed.as_ref().is_none_or(|systems| systems.contains(&os))

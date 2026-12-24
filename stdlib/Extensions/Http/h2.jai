@@ -140,12 +140,15 @@ H2_Conn :: struct {
     owner: *void;
     idle_since: s64;
     settings_ack_pending: int;
+    // Made the connection and its streams, and frees them, whoever drops the last reference.
+    allocator: Allocator;
 }
 
 // A new connection over `link`. `local` are the limits we announce; nothing is sent yet.
 h2_conn_new :: (role: H2_Role, link: Link, local: H2_Settings) -> *H2_Conn {
     conn := New(H2_Conn);
 
+    conn.allocator = context.allocator;
     conn.role = role;
     conn.link = link;
     conn.local = local;
@@ -157,12 +160,18 @@ h2_conn_new :: (role: H2_Role, link: Link, local: H2_Settings) -> *H2_Conn {
     return conn;
 }
 
+// The allocator the connection's memory goes back to. One made by hand has none recorded.
+h2_allocator :: (conn: *H2_Conn) -> Allocator {
+    return ifx conn.allocator.proc then conn.allocator else context.allocator;
+}
+
 // Drops a reference; the last one frees the connection.
 h2_conn_release :: (conn: *H2_Conn) {
     conn.refs -= 1;
 
     if conn.refs > 0 return;
 
+    push_allocator(h2_allocator(conn));
     hpack_encoder_free(*conn.encoder);
     hpack_decoder_free(*conn.decoder);
 
@@ -180,6 +189,8 @@ h2_conn_release :: (conn: *H2_Conn) {
 }
 
 h2_stream_free :: (stream: *H2_Stream) {
+    push_allocator(h2_allocator(stream.conn));
+
     array_reset(*stream.recv);
     hpack_block_free(*stream.head);
     hpack_block_free(*stream.trailers);
@@ -527,6 +538,8 @@ h2_find_stream :: (conn: *H2_Conn, id: u32) -> *H2_Stream {
 
 // A new stream with the windows both sides start with.
 h2_stream_new :: (conn: *H2_Conn, id: u32) -> *H2_Stream {
+    push_allocator(h2_allocator(conn));
+
     stream := New(H2_Stream);
 
     stream.id = id;

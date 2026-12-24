@@ -58,7 +58,7 @@ impl JsonSession {
             steps: super::steps::Steps::default(),
             program_status: None,
             program_status_at: None,
-            indexing_from_setting: false,
+            indexing_setting: None,
         }
     }
 

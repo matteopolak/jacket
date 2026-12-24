@@ -639,7 +639,7 @@ impl Compiler {
 
                 let label = label.map(|l| l.name);
 
-                if self.try_insert_replacement(f, label, |r| &r.break_, span)? {
+                if self.try_insert_replacement(f, label, |r| &r.break_)? {
                     return Ok(());
                 }
 
@@ -654,7 +654,7 @@ impl Compiler {
 
                 let label = label.map(|l| l.name);
 
-                if self.try_insert_replacement(f, label, |r| &r.continue_, span)? {
+                if self.try_insert_replacement(f, label, |r| &r.continue_)? {
                     return Ok(());
                 }
 
@@ -669,7 +669,7 @@ impl Compiler {
 
                 let label = label.map(|l| l.name);
 
-                if self.try_insert_replacement(f, label, |r| &r.remove, span)? {
+                if self.try_insert_replacement(f, label, |r| &r.remove)? {
                     return Ok(());
                 }
 

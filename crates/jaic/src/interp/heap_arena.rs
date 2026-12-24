@@ -34,6 +34,7 @@ mod backing {
 
     #[derive(Clone, Copy)]
     pub(super) enum Access {
+        Read,
         ReadWrite,
     }
 
@@ -153,7 +154,8 @@ impl HeapView {
         self.bits(offset)
     }
 
-    /// The shadow bits of every granule in `host..host + len`, combined.
+    /// The shadow bits of the first granule in `host..host + len` that has any, else `0`. It stops
+    /// there, so a length that runs far past a block costs no more than the block.
     #[inline(always)]
     pub(crate) fn poison_in(self, host: u64, len: usize) -> u8 {
         let first = host.wrapping_sub(self.base);
@@ -163,13 +165,11 @@ impl HeapView {
         }
 
         let last = first.saturating_add(len as u64 - 1).min(self.len - 1);
-        let mut bits = 0;
 
-        for granule in (first >> 4)..=(last >> 4) {
-            bits |= self.bits(granule << 4);
-        }
-
-        bits
+        (first >> 4..=last >> 4)
+            .map(|granule| self.bits(granule << 4))
+            .find(|&bits| bits != 0)
+            .unwrap_or(0)
     }
 
     #[inline(always)]
@@ -210,6 +210,17 @@ impl Arena {
             return None;
         };
 
+        // An access past the committed heap reads its shadow first. Where that reads as zero the
+        // access itself faults, so the error names the program's address. Windows charges for
+        // committed pages, touched or not, so there the shadow is committed with the heap.
+        #[cfg(unix)]
+        if !host_pages::commit(shadow, SPAN / (GRANULE * 4), Access::Read) {
+            host_pages::release(base, SPAN);
+            host_pages::release(shadow, SPAN / (GRANULE * 4));
+
+            return None;
+        }
+
         Some(Arc::new(Arena {
             base,
             shadow,
@@ -236,7 +247,8 @@ impl Arena {
     /// block.
     pub(crate) fn alloc(&self, size: usize, align: usize) -> Option<usize> {
         let block = size.max(1).checked_next_multiple_of(GRANULE)?;
-        let size = block.checked_add(GRANULE)?;
+        // A size within the arena keeps the offsets below from overflowing.
+        let size = block.checked_add(GRANULE).filter(|&size| size <= SPAN)?;
         let align = align.max(GRANULE);
         let mut state = self.state.lock().unwrap();
         let reused = state.free.iter().find_map(|(&at, &len)| {
@@ -462,6 +474,23 @@ mod tests {
 
         // SAFETY: freed blocks stay mapped, which is what this checks.
         assert_eq!(unsafe { (block as *const u8).read() }, 7);
+    }
+
+    #[test]
+    fn a_block_no_arena_can_hold_is_refused_while_blocks_are_free() {
+        let Some(arena) = Arena::new() else {
+            return;
+        };
+        let _first = arena.alloc(64, 16).unwrap();
+        let freed = arena.alloc(64, 16).unwrap();
+
+        arena.free(freed, 64);
+
+        for size in [usize::MAX - 47, usize::MAX / 2, SPAN] {
+            assert_eq!(arena.alloc(size, 16), None, "{size}");
+        }
+
+        assert_eq!(arena.alloc(64, 16), Some(freed));
     }
 
     #[test]

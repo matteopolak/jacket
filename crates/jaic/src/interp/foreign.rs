@@ -122,8 +122,11 @@ const OBSERVABLE: u8 = 4;
 /// straight to native code.
 const SPECIAL: u8 = 16;
 
-/// The call is `fork` or `vfork`.
+/// The call returns in a new process ([`FORKING_SYMBOLS`]).
 const FORKS: u8 = 32;
+
+/// The C library procedures that return in a new process, with the result 0 there.
+const FORKING_SYMBOLS: [&str; 4] = ["fork", "vfork", "forkpty", "daemon"];
 
 /// The call is to the target's C library, of another OS than the host's, and the host
 /// answers it in compile-time code (`Reach::Answered`, `answers`).
@@ -383,7 +386,7 @@ impl Interp {
             flags |= SPECIAL;
         }
 
-        if matches!(symbol, "fork" | "vfork") {
+        if FORKING_SYMBOLS.contains(&symbol) {
             flags |= FORKS;
         }
 
@@ -780,7 +783,8 @@ impl Interp {
 
         let result = result?;
 
-        if effects & FORKS != 0 && symbol == "fork" && result.first() == Some(&0) {
+        // The child of a `vfork` runs on its parent's memory, where this would mark the parent.
+        if forks && symbol != "vfork" && result.first() == Some(&0) {
             self.forked_child = true;
             #[cfg(target_os = "macos")]
             native::main_thread::disable();

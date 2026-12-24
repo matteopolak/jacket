@@ -61,6 +61,28 @@ fn a_conversion_error_names_the_cast() {
 }
 
 #[test]
+fn a_number_passed_for_a_float_names_the_cast() {
+    let source = "f :: (x: float) {}\nmain :: () {\n    n := 3;\n    f(n);\n}\n";
+    let rich = check("int-float", source, "unicode");
+
+    assert_in_order(
+        &rich,
+        &[
+            "argument of type `s64` does not match parameter type `float32`",
+            "help: convert with `cast(float32)`",
+            "f(cast(float32) n);",
+        ],
+    );
+
+    let source = "main :: () {\n    a: float32 = 1;\n    b: float64 = 2;\n    a += b;\n}\n";
+
+    assert_in_order(
+        &check("float-narrow", source, ""),
+        &["help: convert with `cast(float32)`, which rounds to the nearest `float32`"],
+    );
+}
+
+#[test]
 fn the_cast_shows_the_changed_code() {
     let rich = check("mismatch-rich", MISMATCH, "unicode");
 

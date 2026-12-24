@@ -1,4 +1,4 @@
-"""How the generator is compiled and made to move; no compiler runs."""
+"""The steps of the generator's build on Windows, with no compiler run."""
 
 import sys
 import tempfile
@@ -6,38 +6,27 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-sys.path.insert(0, str(Path(__file__).parent))
-import build_generator as generator
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
+from bindings import build_generator
 
 
-class Build(unittest.TestCase):
-    def test_the_compile_reads_the_checkouts_stdlib_where_libclang_was_staged(self):
-        # The packaged jaic of a release would read the stdlib beside it, where nothing was staged, and
-        # link the system's libclang.
-        with tempfile.TemporaryDirectory() as work:
-            root = Path(work)
-            staged = root / "stdlib/internal/developer-tools/clang-bindings/libclang.so"
-            staged.parent.mkdir(parents=True)
-            staged.write_bytes(b"not an image")
-            with mock.patch.object(generator, "ROOT", root), \
-                    mock.patch.object(generator.platform, "system", return_value="Linux"), \
-                    mock.patch.object(generator, "run") as ran:
-                generator.build(Path("/package/jaic"), root / "out")
-        compile_ = ran.call_args_list[-1]
-
-        self.assertEqual(compile_.args[0][0], Path("/package/jaic"))
-        self.assertEqual(compile_.kwargs["env"]["JAIC_STDLIB"], str(root / "stdlib"))
-
-    def test_nothing_is_linked_without_the_staged_libclang(self):
-        # The compiler would look further and take the machine's, Xcode's on a Mac, however old.
-        with tempfile.TemporaryDirectory() as work, \
-                mock.patch.object(generator, "ROOT", Path(work)), \
-                mock.patch.object(generator.platform, "system", return_value="Darwin"), \
-                mock.patch.object(generator, "run") as ran:
-            with self.assertRaisesRegex(SystemExit, "libclang.dylib.*LLVM_PREFIX"):
-                generator.build(Path("/package/jaic"), Path(work) / "out")
-
-        self.assertNotIn(Path("/package/jaic"), [call.args[0][0] for call in ran.call_args_list])
+class Windows(unittest.TestCase):
+    def test_it_needs_only_what_package_bindings_helpers_makes(self):
+        """The helpers are a static library, which the generator links, and `libgenerator_platform.dll`, which
+        only `jaic -interp` loads; nothing is copied beside the program."""
+        with tempfile.TemporaryDirectory() as folder:
+            libraries, out = Path(folder, "native"), Path(folder, "out")
+            libraries.mkdir()
+            for name in ("generator_platform.lib", "libgenerator_platform.dll", "libgenerator_platform.lib"):
+                (libraries / name).write_bytes(b"x")
+            ran = []
+            with (mock.patch.object(build_generator.platform, "system", return_value="Windows"),
+                  mock.patch.object(build_generator, "native_libs", return_value=libraries),
+                  mock.patch.object(build_generator, "run", side_effect=lambda command, **_: ran.append(command)),
+                  mock.patch.dict(build_generator.os.environ, {"LLVM_PREFIX": folder})):
+                build_generator.build(Path(folder, "jaic"), out)
+            self.assertEqual(len(ran), 2)
+            self.assertEqual(list(out.iterdir()), [])
 
 
 if __name__ == "__main__":

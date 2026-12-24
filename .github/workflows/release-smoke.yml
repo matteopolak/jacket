@@ -74,7 +74,14 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        runner: [ubuntu-24.04, ubuntu-24.04-arm, macos-15, macos-15-intel, windows-2025, windows-11-arm]
+        # `llvm` is the LLVM whose libclang Bindings_Generator is given below.
+        include:
+          - {runner: ubuntu-24.04, llvm: 'LLVM-{version}-Linux-X64.tar.xz'}
+          - {runner: ubuntu-24.04-arm, llvm: 'LLVM-{version}-Linux-ARM64.tar.xz'}
+          - {runner: macos-15, llvm: 'LLVM-{version}-macOS-ARM64.tar.xz'}
+          - {runner: macos-15-intel, llvm: conda-forge}
+          - {runner: windows-2025, llvm: 'clang+llvm-{version}-x86_64-pc-windows-msvc.tar.xz'}
+          - {runner: windows-11-arm, llvm: 'clang+llvm-{version}-aarch64-pc-windows-msvc.tar.xz'}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 30
     env:
@@ -98,12 +105,24 @@ jobs:
       - name: New project, build, run and hover
         shell: bash
         run: python tools/ci/release_smoke.py project --bin "${{ steps.fetch.outputs.bin }}"
-      - name: Bindings_Generator
-        shell: bash
-        run: python tools/ci/release_smoke.py bindings --bin "${{ steps.fetch.outputs.bin }}"
       - name: Shipped libraries, with no generator or download
         shell: bash
         run: python tools/ci/release_smoke.py shipped --bin "${{ steps.fetch.outputs.bin }}"
+      # Releases ship no libclang and the runners' own are older than the generator takes. Installed after the steps
+      # that must work with none.
+      - name: Install a libclang for Bindings_Generator
+        if: matrix.llvm != 'conda-forge'
+        shell: bash
+        env:
+          ARCHIVE: ${{ matrix.llvm }}
+        run: python tools/ci/install_pinned.py llvm-release "$ARCHIVE"
+      - name: Install a libclang for Bindings_Generator (macOS x64, which has no official LLVM)
+        if: matrix.llvm == 'conda-forge'
+        shell: bash
+        run: tools/ci/install_ci_llvm_macos.sh --static
+      - name: Bindings_Generator
+        shell: bash
+        run: python tools/ci/release_smoke.py bindings --bin "${{ steps.fetch.outputs.bin }}"
   install-sh:
     needs: meta
     name: install.sh (${{ matrix.runner }})

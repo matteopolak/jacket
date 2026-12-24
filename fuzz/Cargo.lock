@@ -643,7 +643,9 @@ dependencies = [
  "find-msvc-tools",
  "foldhash",
  "jacket-config",
+ "jaic-asm",
  "jaic-codec",
+ "jaic-isa",
  "jaic-syntax",
  "rayon",
  "rustix",
@@ -655,6 +657,7 @@ dependencies = [
 name = "jaic-asm"
 version = "0.47.0"
 dependencies = [
+ "jaic-isa",
  "jaic-object",
 ]
 
@@ -703,7 +706,6 @@ dependencies = [
  "cranelift-object",
  "gimli",
  "jaic",
- "jaic-asm",
  "jaic-codec",
  "jaic-codeview",
  "jaic-dwarf",
@@ -734,6 +736,7 @@ dependencies = [
  "jaic-codec",
  "jaic-codeview",
  "jaic-dwarf",
+ "jaic-isa",
  "jaic-native",
  "jaic-object",
 ]
@@ -744,6 +747,10 @@ version = "0.47.0"
 dependencies = [
  "jaic",
 ]
+
+[[package]]
+name = "jaic-isa"
+version = "0.47.0"
 
 [[package]]
 name = "jaic-native"

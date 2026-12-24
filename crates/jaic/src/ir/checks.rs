@@ -8,8 +8,6 @@ raw_enum! {
     pub enum CheckReason {
         /// A procedure with results fell off the end of its body (`Intrinsic::Trap`).
         MissingReturn = 1,
-        /// An `#asm` divide faulted (`#DE`: divisor zero or quotient too big; `Intrinsic::Trap`).
-        AsmDivide = 2,
         /// An array index out of range (a: the index, b: the count).
         Bounds = 3,
         /// An integer cast whose value does not fit the target (a: the value's bits, b:
@@ -73,9 +71,6 @@ pub fn check_message(reason: impl Into<Option<CheckReason>>, a: u64, b: u64) -> 
     match reason {
         CheckReason::MissingReturn => {
             "reached the end of a procedure that must return a value".into()
-        }
-        CheckReason::AsmDivide => {
-            "#asm division fault: the divisor is zero or the quotient does not fit".into()
         }
         CheckReason::Bounds => {
             let (index, count) = (a as i64, b as i64);

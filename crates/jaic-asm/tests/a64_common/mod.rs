@@ -4,8 +4,8 @@
 #![allow(clippy::too_many_lines, reason = "one arm per Emit method")]
 
 use jaic_asm::a64::{
-    AddSub, Barrier, Cond, Emit, Extend, FArith, Fpr, Gpr, Logic, Mem, Rint, ShaOp, ShiftOp, Size,
-    Text, Width,
+    AddSub, Barrier, Cond, Emit, Extend, FArith, Fpr, Gpr, Logic, Mem, Rint, ShiftOp, Size, Text,
+    Width,
 };
 use jaic_asm::{Code, Label, Prec, Product};
 use jaic_object::SymId;
@@ -87,7 +87,6 @@ pub(crate) const METHODS: &[&str] = &[
     "nop",
     "cnt_8b",
     "addv_8b",
-    "sha",
 ];
 
 const CONDS: [Cond; 16] = [
@@ -735,12 +734,6 @@ pub(crate) fn replay<E: Emit>(e: &mut E, call: &str) {
 
             e.addv_8b(d, x);
         }
-        "sha" => {
-            let o = sha_op(a.word());
-            let (d, x, y) = (a.fpr(), a.fpr(), a.fpr());
-
-            e.sha(o, d, x, y);
-        }
         other => panic!("{call}: unknown method {other:?}"),
     }
 }
@@ -756,26 +749,6 @@ fn logic(name: &str) -> Logic {
         "Eon" => Logic::Eon,
         "Bics" => Logic::Bics,
         other => panic!("logic operation {other:?}"),
-    }
-}
-
-fn sha_op(name: &str) -> ShaOp {
-    match name {
-        "Sha1c" => ShaOp::Sha1c,
-        "Sha1p" => ShaOp::Sha1p,
-        "Sha1m" => ShaOp::Sha1m,
-        "Sha1h" => ShaOp::Sha1h,
-        "Sha1su0" => ShaOp::Sha1su0,
-        "Sha1su1" => ShaOp::Sha1su1,
-        "Sha256h" => ShaOp::Sha256h,
-        "Sha256h2" => ShaOp::Sha256h2,
-        "Sha256su0" => ShaOp::Sha256su0,
-        "Sha256su1" => ShaOp::Sha256su1,
-        "Sha512h" => ShaOp::Sha512h,
-        "Sha512h2" => ShaOp::Sha512h2,
-        "Sha512su0" => ShaOp::Sha512su0,
-        "Sha512su1" => ShaOp::Sha512su1,
-        other => panic!("sha operation {other:?}"),
     }
 }
 

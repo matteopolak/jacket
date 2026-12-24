@@ -8,8 +8,8 @@
 use jaic_object::{RelocKind, SymId};
 
 use super::{
-    AddSub, Barrier, Cond, Emit, Extend, FArith, Fpr, Gpr, Logic, Mem, MovOp, Rint, ShaOp, ShiftOp,
-    Size, Width, mov_sequence,
+    AddSub, Barrier, Cond, Emit, Extend, FArith, Fpr, Gpr, Logic, Mem, MovOp, Rint, ShiftOp, Size,
+    Width, mov_sequence,
 };
 use crate::{AsmError, Code, CodeBuf, FixupKind, Label, Prec, Product};
 
@@ -804,6 +804,12 @@ impl Emit for Asm {
         self.word(0xd53b_e040 | r(dst));
     }
 
+    fn verbatim(&mut self, words: &[u32]) {
+        for &word in words {
+            self.word(word);
+        }
+    }
+
     fn brk(&mut self, imm: u16) {
         self.word(0xd420_0000 | (u32::from(imm) << 5));
     }
@@ -818,33 +824,6 @@ impl Emit for Asm {
 
     fn addv_8b(&mut self, dst: Fpr, src: Fpr) {
         self.word(0x0e31_b800 | (v(src) << 5) | v(dst));
-    }
-
-    fn sha(&mut self, op: ShaOp, dst: Fpr, a: Fpr, b: Fpr) {
-        // (opcode, whether it has a second source register)
-        let (base, three) = match op {
-            ShaOp::Sha1c => (0x5e00_0000, true),
-            ShaOp::Sha1p => (0x5e00_1000, true),
-            ShaOp::Sha1m => (0x5e00_2000, true),
-            ShaOp::Sha1su0 => (0x5e00_3000, true),
-            ShaOp::Sha256h => (0x5e00_4000, true),
-            ShaOp::Sha256h2 => (0x5e00_5000, true),
-            ShaOp::Sha256su1 => (0x5e00_6000, true),
-            ShaOp::Sha1h => (0x5e28_0800, false),
-            ShaOp::Sha1su1 => (0x5e28_1800, false),
-            ShaOp::Sha256su0 => (0x5e28_2800, false),
-            ShaOp::Sha512h => (0xce60_8000, true),
-            ShaOp::Sha512h2 => (0xce60_8400, true),
-            ShaOp::Sha512su1 => (0xce60_8800, true),
-            ShaOp::Sha512su0 => (0xcec0_8000, false),
-        };
-        let m = if three {
-            v(b) << 16
-        } else {
-            0
-        };
-
-        self.word(base | m | (v(a) << 5) | v(dst));
     }
 }
 

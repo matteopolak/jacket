@@ -1,0 +1,20 @@
+---
+source: crates/jailint/tests/rules.rs
+---
+warning[unportable_asm]: this x86-64 `#asm` block does not build for arm64
+  --> tests/lint/unportable_asm/bad.jai:6:9
+   |
+ 6 |         bsf.q n, x;
+   |         ^^^^^^^^^^ x86-64 instructions
+   |
+   = help: put it in `#if CPU == .X64`, with a plain path in the `else`
+   = note: see https://jacket.matteopolak.com/lint-rules/unportable_asm
+
+warning[unportable_asm]: this x86-64 `#asm` block does not build for arm64
+  --> tests/lint/unportable_asm/bad.jai:17:16
+   |
+17 |         #asm { mov n, 1; }
+   |                ^^^^^^^^ x86-64 instructions
+   |
+   = help: put it in `#if CPU == .X64`, with a plain path in the `else`
+   = note: see https://jacket.matteopolak.com/lint-rules/unportable_asm

@@ -16,11 +16,12 @@ Algorithms and file formats that are published openly (RFCs, papers, the Unicode
 | Lucide icons | `crates/jacket/src/doc/site/assets/icons.svg`, `site.css` | lucide-static 0.468.0 | ISC (notice in `icons.svg`) | Copied icons in the docs site |
 | Colour themes | `stdlib/Extensions/UI/themes/` (`<theme>.LICENSE` beside each file) | catppuccin/palette (07d02aa1), dracula/visual-studio-code (b50e62e3), nordtheme/nord (1cef7160), gruvbox-community/gruvbox (180ad859), tokyo-night/tokyo-night-vscode-theme (7c0f11ea), Binaryify/OneDark-Pro (c2f18e25), altercation/solarized (62f656a0) | MIT | Each theme's palette, mapped to the theme roles by `tools/generators/gen_themes.py` |
 | Native libraries | `tools/bindings/sources.json` | stb, pl_mpeg, mimalloc, rpmalloc (1.4 and 2.0), xxHash, lz4, mbedtls, meshoptimizer, meow_hash, FreeType, HarfBuzz, Dear ImGui, MojoShader, wgpu-native, each at a pinned revision | Each project's own, copied to `licenses/<name>/` in every archive | Built or downloaded at release time and shipped in `native-libs/`; `licenses/wgpu-native/THIRD_PARTY_RUST.txt` holds the notices of wgpu-native's Rust crates |
-| LLVM | `libjaic_backend`; `native-libs/` on Linux and Windows | llvm/llvm-project, the version in `.github/pins.json` | Apache-2.0 WITH LLVM-exception | Code generation and libclang; the licence is in `licenses/llvm/` |
+| LLVM | `libjaic_backend` | llvm/llvm-project, the version in `.github/pins.json` | Apache-2.0 WITH LLVM-exception | Code generation; the licence is in `licenses/llvm/` |
 | Zstandard | `libjaic_backend` | facebook/zstd | BSD 3-Clause (or GPL-2.0, not used) | Linked into LLVM; the licence is in `licenses/zstd/` |
 | Meow hash | `stdlib/internal/hash/meow/`, `stdlib/Extensions/Digest/` (`LICENSE-meow_hash`) | cmuratori/meow_hash, commit aeb07a2e | zlib | Hash logic adapted from the C source; test vectors are output of that source |
 | webgpu-headers | `stdlib/Extensions/WebGPU/` (`LICENSE-webgpu-headers`) | webgpu-native/webgpu-headers, commit 673658bc | BSD 3-Clause | `generated.jai` is generated from its `webgpu.yml` |
 | metal-cpp | `bindings/<platform>/Extensions/Bindings/Metal/` in every archive (`LICENSE.txt`) | apple/metal-cpp, the version in `tools/bindings/recipes/metal.toml` | Apache-2.0 | Declarations and their comments generated from its headers |
+| Arm A64 encodings | `crates/jaic-isa/src/a64/` (`LICENSE-AARCHMRS`) | Arm's AARCHMRS A-profile data, 2026-09 | BSD 3-Clause, [below](#arm-aarchmrs) | `codes.rs` is generated from it by `tools/generators/gen_a64_isa.py` |
 | io_uring ABI | `stdlib/Extensions/Io_Uring/bindings.jai` | Linux `io_uring.h`, v7.0 | (GPL-2.0 WITH Linux-syscall-note) OR MIT, used under MIT | Constants and struct layouts generated from the header |
 
 ### Libraries jacket builds
@@ -29,24 +30,60 @@ Each recipe in `tools/bindings/recipes/` builds a library from its upstream sour
 
 | Recipe | Upstream | License |
 | --- | --- | --- |
+| `basis-universal` | BinomialLLC/basis_universal, with zstd | Apache-2.0, with BSD and MIT parts |
 | `box2d` | erincatto/box2d | zlib |
+| `box3d` | erincatto/box3d | MIT |
 | `cgltf` | jkuhlmann/cgltf | MIT |
 | `enet` | lsalzman/enet | MIT |
 | `glfw` | glfw/glfw | zlib |
 | `harfbuzz` | harfbuzz/harfbuzz | Old MIT |
 | `imgui` | ocornut/imgui | MIT |
+| `ktx` | KhronosGroup/KTX-Software, with Basis Universal, astc-encoder, dfdutils, zstd and the Vulkan headers | Apache-2.0, with BSD, MIT and public-domain parts |
+| `lua` | lua.org | MIT |
 | `lz4` | lz4/lz4 | BSD 2-Clause |
 | `mimalloc` | microsoft/mimalloc | MIT |
 | `miniaudio` | mackron/miniaudio | public domain or MIT-0 |
+| `openxr` | KhronosGroup/OpenXR-SDK, with jsoncpp | Apache-2.0 or MIT, with jsoncpp (MIT or public domain) |
 | `opus` | xiph/opus | BSD 3-Clause |
 | `raylib` | raysan5/raylib, with the code of its `src/external`, GLFW among it | zlib, with MIT and public-domain parts |
+| `renderdoc` | baldurk/renderdoc, its application header | MIT |
 | `sdl3` | libsdl-org/SDL | zlib, with BSD, MIT, fdlibm, Khronos (MIT or Apache-2.0), Mesa (MIT) and OpenVR (BSD 3-Clause) parts |
+| `sokol` | floooh/sokol | zlib |
+| `spirv-cross` | KhronosGroup/SPIRV-Cross | Apache-2.0 or MIT, with MIT Khronos headers |
 | `spirv-reflect` | KhronosGroup/SPIRV-Reflect | Apache-2.0, with an MIT header |
 | `sqlite` | sqlite.org | public domain |
+| `stb` | nothings/stb | MIT or public domain |
+| `tracy` | wolfpld/tracy | BSD 3-Clause, with BSD, MIT and public-domain parts |
 | `ufbx` | ufbx/ufbx | MIT or public domain |
 | `vma` | GPUOpen-LibrariesAndSDKs/VulkanMemoryAllocator | MIT |
 | `xxhash` | Cyan4973/xxHash | BSD 2-Clause |
 | `zstd` | facebook/zstd | BSD 3-Clause (or GPL-2.0, used under BSD), with an MIT part |
+
+## Arm AARCHMRS
+
+The arm64 `#asm` instruction encodings compiled into the tools come from this data.
+
+```text
+Copyright (c) 2010-2026 Arm Limited or its affiliates. All rights reserved.
+This document is Non-Confidential and licensed under the BSD 3-clause license.
+
+Redistribution and use in source and binary forms, with or without modification, are permitted provided that the
+following conditions are met:
+1. Redistributions of source code must retain the above copyright notice, this list of conditions and the following
+   disclaimer.
+2. Redistributions in binary form must reproduce the above copyright notice, this list of conditions and the following
+   disclaimer in the documentation and/or other materials provided with the distribution.
+3. Neither the name of the copyright holder nor the names of its contributors may be used to endorse or promote
+   products derived from this software without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES,
+INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
+SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
+SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY,
+WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+```
 
 ## Translated tests and data
 

@@ -937,6 +937,7 @@ Request_Note :: struct {
     method: Method;
     url: string;
     body: [] u8;
+    allocator: Allocator; // the caller's, for the response; unset: the context's
 }
 
 // `text` as an absolute URL: a relative one is joined to the client's base URL.
@@ -986,7 +987,8 @@ build_response :: (status: int, reason: string, headers: [] Header_Field, note: 
 
     for headers size += it.name.count + it.value.count;
 
-    memory := cast(*u8) alloc(size);
+    allocator := ifx note.allocator.proc then note.allocator else context.allocator;
+    memory := cast(*u8) alloc(size,, allocator);
 
     response: Client_Response;
 

@@ -9,6 +9,7 @@ use super::error::Error;
 use super::plan::{ParamPlan, RetPlan};
 use super::state::FnState;
 use super::{Backend, R};
+use crate::debuginfo::is_entry_shim;
 
 impl<'ctx> Backend<'ctx, '_> {
     pub(super) fn define_function(&self, func: &Func, function: FunctionValue<'ctx>) -> R<()> {
@@ -40,7 +41,9 @@ impl<'ctx> Backend<'ctx, '_> {
             target: self.function_target(func),
         };
 
-        if let Some(debug) = &self.debug {
+        if let Some(debug) = &self.debug
+            && !is_entry_shim(func)
+        {
             let local = func.linkage == IrLinkage::Internal;
 
             st.dbg = Some(debug.begin_function(func, function, local, &self.builder, &st.allocas));

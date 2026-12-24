@@ -101,4 +101,4 @@ clang_EvalResult_dispose :: (E: CXEvalResult) -> void #foreign libclang;
 
 #scope_file
 
-libclang :: #library "../internal/developer-tools/clang-bindings/clang"; @native(developer)
+libclang :: #library "../internal/developer-tools/generator_platform"; @native(packaged)

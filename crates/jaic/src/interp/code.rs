@@ -22,6 +22,7 @@
 //! whose definition cannot run again in between: constants anywhere, and other values
 //! within one block.
 mod build;
+mod fault;
 mod flow;
 mod lower_ends;
 mod lower_insts;
@@ -30,6 +31,7 @@ mod promote;
 mod run;
 
 pub(super) use self::build::{Form, build, entry_locs, fingerprint};
+pub(super) use self::fault::Faulted;
 pub(super) use self::op::{Code, CodeBlock, Op};
 use super::mask;
 use crate::ir::inst_vals;

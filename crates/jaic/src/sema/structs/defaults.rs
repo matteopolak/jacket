@@ -7,7 +7,9 @@ use crate::ir::Ty;
 use crate::sema::convert::Site;
 use crate::sema::lower::{FnCtx, Operand};
 use crate::sema::value::Aggregate;
-use crate::sema::{Arc, Compiler, FileId, Result, ScopeId, Span, TypeId, Value, ast, err, ir};
+use crate::sema::{
+    Arc, Compiler, FileId, Result, ScopeId, Span, TypeId, Value, ast, err, err_help, ir,
+};
 use crate::types::{ArrayKind, TypeKind};
 
 impl Compiler {
@@ -26,10 +28,30 @@ impl Compiler {
         let TypeKind::Struct(s) = *self.ty.types.kind(ty) else {
             return self.default_image(ty, span);
         };
+
+        if !self.defaults_building.insert(ty) {
+            let name = self.ty.types.name(ty);
+
+            return err_help(
+                Code::CyclicCompileTime,
+                span,
+                format!("a default value of `{name}` needs the default value of `{name}`"),
+                format!("write the value out instead of taking it from a `{name}`"),
+            );
+        }
+
         let frame = self.ide_enter(Owner::Layout(s));
         let image = self.default_image(ty, span);
 
         self.ide_leave(frame);
+        self.defaults_building.remove(&ty);
+
+        if self.initializers_waiting.remove(&ty) && image.is_ok() {
+            let func = self.ty.initializers[&ty];
+
+            self.build_initializer(ty, func, span)?;
+        }
+
         image
     }
 
@@ -244,6 +266,11 @@ impl Compiler {
             } => Ok(value),
             Operand::Type(t) => Ok(Value::Type(t)),
             Operand::Procs(p) if p.len() == 1 => Ok(Value::Proc(p[0])),
+            Operand::Void => err(
+                Code::ExpressionNoValue,
+                span,
+                "this expression has no value, so it cannot initialize a variable",
+            ),
             other => {
                 // Conversions that need code (e.g. boxing into Any) run as a thunk.
                 let op = self.run_thunk(scratch, other, span)?.without_callable();
@@ -373,6 +400,21 @@ impl Compiler {
 
         self.ty.initializers.insert(ty, func);
         self.effects_type_func(func);
+
+        // A default may hold the type itself (`base.type = T;`), whose type info names this
+        // procedure. Naming it needs no body, and the body needs the default being built.
+        if self.defaults_building.contains(&ty) {
+            self.initializers_waiting.insert(ty);
+        } else if let Err(error) = self.build_initializer(ty, func, span) {
+            // A later request must report it too, not get a procedure that does nothing.
+            self.ty.initializers.remove(&ty);
+            return Err(error);
+        }
+
+        Ok((func, proc_ty))
+    }
+
+    fn build_initializer(&mut self, ty: TypeId, func: ir::FuncId, span: Span) -> Result<()> {
         let sig = ir::Sig {
             params: vec![Ty::Ptr],
             returns: vec![],
@@ -381,12 +423,13 @@ impl Compiler {
             c_fixed: 0,
             c_abi: None,
         };
+        let name = format!("__init_{}", self.ty.types.name(ty));
         let mut f = FnCtx::new(name, sig, FileId(0));
         let addr = f.b.param(0);
 
         self.init_default(&mut f, ty, addr, span)?;
         f.b.ret(Vec::new());
         self.out.program.funcs[func.0 as usize] = Some(f.b.finish());
-        Ok((func, proc_ty))
+        Ok(())
     }
 }

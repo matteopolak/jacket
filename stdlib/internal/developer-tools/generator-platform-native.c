@@ -13,6 +13,8 @@
 #include <windows.h>
 #else
 #include <dlfcn.h>
+#include <pthread.h>
+#include <sys/stat.h>
 #include <unistd.h>
 #endif
 
@@ -106,3 +108,5 @@ GP_EXPORT void gp_library_close(void *handle) {
 GP_EXPORT const char *gp_environment(const char *name) {
     return getenv(name);
 }
+
+#include "generator-platform-libclang.c"

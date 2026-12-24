@@ -267,6 +267,58 @@ fn describes(tool: &Path, file: &Path) {
     }
 }
 
+/// The members of an anonymous union or struct, and those a `using Type;` adds, are members of
+/// the type that holds them.
+// Windows builds carry CodeView instead (`msvc_builds_write_a_pdb`, `jaic-cranelift`'s
+// `tests/codeview.rs`).
+#[cfg(not(windows))]
+#[test]
+fn dwarf_describes_the_members_of_anonymous_aggregates() {
+    let Some(tool) = dwarfdump() else {
+        toolchain::unavailable(
+            "`llvm-dwarfdump` is not installed",
+            "install LLVM and point `LLVM_PREFIX` at it",
+        );
+        return;
+    };
+
+    for backend in ["llvm", "direct"] {
+        let dir = TempDir::new(&format!("debug-info-anonymous-{backend}"));
+        let exe = build_source(
+            &dir,
+            &fixture_named("anonymous.jai"),
+            "prog",
+            &["-backend", backend],
+            None,
+            true,
+        );
+        let file = debug_file(&exe);
+
+        if let Err(text) = verify(&tool, &file) {
+            panic!("llvm-dwarfdump --verify failed ({backend}):\n{text}");
+        }
+
+        let (_, info) = run_dwarfdump(&tool, &["--debug-info"], &file);
+
+        for member in [
+            "header_id",
+            "kind",
+            "integer",
+            "real",
+            "low_half",
+            "high_half",
+            "second",
+        ] {
+            let expected = format!("DW_AT_name\t(\"{member}\")");
+
+            assert!(
+                info.contains(&expected),
+                "{backend}: no member {member} in:\n{info}"
+            );
+        }
+    }
+}
+
 /// Split codegen writes one compile unit per object; each must be complete on its own.
 // Windows builds carry CodeView instead (`msvc_builds_write_a_pdb`, `jaic-cranelift`'s
 // `tests/codeview.rs`).
@@ -1111,6 +1163,13 @@ fn direct_gdb_breaks_by_line_steps_and_backtraces() {
     check_gdb("direct");
 }
 
+/// The same for LLVM's.
+#[test]
+#[cfg(all(feature = "llvm", target_os = "linux"))]
+fn gdb_breaks_by_line_steps_and_backtraces() {
+    check_gdb("llvm");
+}
+
 /// gdb on a build: breakpoints by `file:line` in both files, `next`, and backtraces with Jai
 /// names and lines.
 #[cfg(target_os = "linux")]
@@ -1164,7 +1223,7 @@ fn check_gdb(backend: &str) {
                 "-ex",
                 "continue",
             ])
-            .args(["-ex", "bt", "-ex", "next"])
+            .args(["-ex", "bt", "-ex", "next", "-ex", "print counter"])
             .arg(&exe),
         LLDB_LIMIT,
     ) else {
@@ -1173,11 +1232,24 @@ fn check_gdb(backend: &str) {
     let mut text = String::from_utf8_lossy(&out.stdout).into_owned();
 
     text.push_str(&String::from_utf8_lossy(&out.stderr));
+    // Some descriptions name a file by its whole path.
+    let fixtures = fixture().parent().unwrap().canonicalize().unwrap();
+    let text = text.replace(&format!("{}/", fixtures.display()), "");
 
     if text.contains("ptrace: Operation not permitted") || text.contains("Couldn't get registers") {
         toolchain::skip(&format!("gdb cannot trace processes here:\n{text}"));
         return;
     }
+
+    // gdb reads the debug information without complaint, and places no code of the compiler's own
+    // entry shim, which has no file, in one of the program's.
+    assert!(!text.contains("warning:"), "{text}");
+    assert!(
+        !text
+            .lines()
+            .any(|line| line.contains("in __entry_point") && line.contains(" at ")),
+        "{text}"
+    );
 
     // gdb does not echo its commands: the second breakpoint's line divides the session.
     let (first, second) = text.split_once("Breakpoint 2 at").unwrap_or((&text, ""));
@@ -1191,7 +1263,13 @@ fn check_gdb(backend: &str) {
         assert!(first.contains(expected), "missing {expected:?} in:\n{text}");
     }
 
-    for expected in ["main () at", "main.jai:27", "29\t    counter += 1;"] {
+    // A global is known by the name the program gives it.
+    for expected in [
+        "main () at",
+        "main.jai:27",
+        "29\t    counter += 1;",
+        "$1 = ",
+    ] {
         assert!(
             second.contains(expected),
             "missing {expected:?} in:\n{text}"

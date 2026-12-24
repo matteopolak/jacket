@@ -509,6 +509,33 @@ fn more_module_arguments_than_parameters() {
     );
 }
 
+#[test]
+fn a_module_argument_given_twice_is_reported_at_the_import() {
+    assert_snapshot!(
+        "module-parameter-supplied-twice",
+        rejected_with_modules(
+            Code::ModuleParameterInvalid,
+            "M :: #import \"M\"(A=1, A=2);\nmain :: () {}",
+            &[(
+                "/modules/M/module.jai",
+                "#module_parameters(A: int, B := 0);"
+            )]
+        )
+    );
+}
+
+#[test]
+fn a_module_argument_of_the_wrong_kind_notes_the_import() {
+    assert_snapshot!(
+        "module-parameter-wrong-kind",
+        rejected_with_modules(
+            Code::ModuleParameterInvalid,
+            "M :: #import \"M\"(A=\"x\");\nmain :: () {}",
+            &[("/modules/M/module.jai", "#module_parameters(A: int);")]
+        )
+    );
+}
+
 // -- interpolated strings -------------------------------------------------------
 
 const INTERPOLATES: &str = "#import \"Basic\";
@@ -758,4 +785,13 @@ fn a_procedure_body_that_is_not_the_workspaces() {
             (compiler, Err(error))
         )
     );
+}
+
+#[test]
+fn a_run_without_a_value_cannot_initialize_a_global() {
+    let (compiler, result) =
+        test_support::compiler::compile_with_stdlib("f :: () {}\nx := #run f();\nmain :: () {}");
+    let error = result.unwrap_err().render(&compiler.src.sources);
+
+    assert!(error.contains("expression-no-value"), "{error}");
 }

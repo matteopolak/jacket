@@ -57,6 +57,8 @@ pub(super) struct Workspace {
     pub(super) failed_load: Option<FailedLoad>,
     /// A source was added: the workspace's build options can no longer change.
     pub(super) source_added: bool,
+    /// `compiler_destroy_workspace` was called on it.
+    pub(super) destroyed: bool,
     /// The sources the `Parsed` stage was reached with, loaded again if its settling fails on
     /// imports a metaprogram may still provide.
     pub(super) parsed_sources: Vec<ProgramSource>,
@@ -76,16 +78,27 @@ pub(super) struct FailedLoad {
 
 impl Workspace {
     pub(super) fn queue_source(&mut self, source: ProgramSource) -> Result<(), String> {
-        if self.stage == Stage::Done {
-            return Err(format!(
-                "workspace `{}` has already been compiled; add its sources before it completes",
-                self.name
-            ));
+        if let Some(why) = self.closed() {
+            return Err(why);
         }
 
         self.pending.push(source);
         self.source_added = true;
         Ok(())
+    }
+
+    /// Why the workspace takes no more source, if it does not.
+    pub(super) fn closed(&self) -> Option<String> {
+        if self.destroyed {
+            return Some(format!("workspace `{}` was destroyed", self.name));
+        }
+
+        (self.stage == Stage::Done).then(|| {
+            format!(
+                "workspace `{}` has already been compiled; add its sources before it completes",
+                self.name
+            )
+        })
     }
 
     pub(super) fn new(name: String) -> Self {
@@ -109,6 +122,7 @@ impl Workspace {
             live: Vec::new(),
             failed_load: None,
             source_added: false,
+            destroyed: false,
             parsed_sources: Vec::new(),
         }
     }

@@ -6,7 +6,7 @@ use std::sync::Arc;
 use jaic::ide::{IdeFacts, IdeRoot};
 use jaic::interp::{SandboxHost, SharedHost};
 use jaic::ir::{Callee, Inst};
-use jaic::sema::{Compiler, NativeFs, Options, ProgramSource};
+use jaic::sema::{Compiler, DeadCode, NativeFs, Options, ProgramSource, VirtualFs};
 use jaic::shared::Shared;
 use jaic::target::TargetOs;
 
@@ -337,6 +337,87 @@ fn a_body_finished_during_a_failed_attempt_keeps_the_procedures_it_uses() {
     }
 
     assert!(broken.is_empty(), "{broken:#?}");
+}
+
+/// The error of a program whose body `waits` holds `body`, and then misses a name that a later body
+/// declares when `failing`. `rest` is written after it; the module `Part` has an error in a
+/// constant nothing uses.
+fn error_after_an_attempt(body: &str, rest: &str, failing: bool) -> Option<String> {
+    let mut files = VirtualFs::default();
+
+    files.insert(
+        "/modules/Part.jai",
+        b"part :: () -> int { return 1; }\nUNUSED :: nothing_declares_this;\n".as_slice(),
+    );
+
+    let mut options = Options::host();
+
+    options.runtime_support = false;
+    options.import_paths = vec!["/modules".into()];
+    options.dead_code = DeadCode::None;
+
+    let late = if failing {
+        "y := late;"
+    } else {
+        ""
+    };
+    let source = format!(
+        "anchor :: 0;\n\
+         waits :: () {{ {body} {late} }}\n\
+         provide :: () {{ declare(); }}\n\
+         declare :: () #expand {{ #insert,scope(#scope_ident(anchor)) #code late :: 1; }}\n\
+         {rest}\n\
+         main :: () {{ waits(); provide(); }}"
+    );
+    let mut compiler = Compiler::new(options, Arc::new(files));
+
+    compiler
+        .compile_sources(&[ProgramSource::String(source)])
+        .err()
+        .map(|error| error.message.clone())
+}
+
+/// An error in unused code is reported whether or not a body that failed and was tried again was the
+/// first to use what is around it.
+#[test]
+fn a_failed_attempt_hides_no_error_in_unused_code_it_was_the_first_to_reach() {
+    let mut hidden = Vec::new();
+
+    for (body, rest) in [
+        // A file.
+        (
+            "#if size_of(int) == 8 { #import \"Part\"; } n := part();",
+            "",
+        ),
+        // A struct of a file, and an instance of one.
+        (
+            "b: Box; b.count = 1;",
+            "Box :: struct { UNUSED :: nothing_declares_this; count: int; }",
+        ),
+        (
+            "b: Box(int);",
+            "Box :: struct (T: Type) { UNUSED :: nothing_declares_this; count: T; }",
+        ),
+        // A constant and a procedure in a body that a run finished.
+        (
+            "x: [#run fill()] int;",
+            "fill :: () -> int { UNUSED :: nothing_declares_this; return 1; }",
+        ),
+        (
+            "x: [#run fill()] int;",
+            "fill :: () -> int { unused :: () { x := nothing_declares_this; } return 1; }",
+        ),
+    ] {
+        let expected = error_after_an_attempt(body, rest, false);
+
+        assert!(expected.is_some(), "{body} {rest}: no error to hide");
+
+        if error_after_an_attempt(body, rest, true) != expected {
+            hidden.push((body, rest));
+        }
+    }
+
+    assert!(hidden.is_empty(), "{hidden:#?}");
 }
 
 /// Bodies waiting for `LATE`, each declaring a struct of its own to fill a `Box` with.

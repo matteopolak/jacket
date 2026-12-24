@@ -1,0 +1,7 @@
+---
+source: crates/jaic/tests/asm_diagnostics.rs
+---
+<added string 1>:1:46: error[asm-no-instruction-form]: `fmla` needs an arrangement
+    main :: () { #asm ARM64 { add.4s a:, b:, c:; fmla a, b, c; } }
+                                                 ^^^^^^^^^^^^
+help: write the lanes after the name, such as `fmla.2d`

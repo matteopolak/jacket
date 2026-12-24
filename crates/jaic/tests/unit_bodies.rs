@@ -662,7 +662,7 @@ fn a_second_process_reads_what_the_first_one_kept() {
     let first = open();
     let (cold, cold_uses, _) = compile_facts(Some(&first), &entry, &stdlib, 1, false);
 
-    first.flush_disk(&[]);
+    first.flush_disk();
     assert_eq!(cold_uses.hit, 0);
 
     // A cache with nothing in memory, as another process has.

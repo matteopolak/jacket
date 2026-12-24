@@ -11,6 +11,9 @@ use test_support::toolchain;
 
 use crate::dep_support::{Origin, Project, Run};
 
+#[path = "dep_bindings/machine.rs"]
+mod machine;
+
 /// Serves source archives by path and remembers what was asked for.
 #[derive(Clone)]
 struct Server {

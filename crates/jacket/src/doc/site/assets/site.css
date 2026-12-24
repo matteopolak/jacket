@@ -293,9 +293,16 @@ main :is(p, li, dd, td, blockquote) a {
   text-underline-offset: 0.15em;
 }
 
-/* In code a link is coloured but not underlined until hovered; a classed link takes its token colour. */
+/* A link in code is underlined faintly, since its colour alone doesn't tell it from the code
+   around it; a classed link takes its token colour. */
 main pre a:where(:not([class])) {
   color: var(--link);
+}
+
+main pre a {
+  text-decoration: underline;
+  text-decoration-color: color-mix(in oklch, currentcolor 45%, transparent);
+  text-underline-offset: 0.15em;
 }
 
 a:hover {
@@ -503,8 +510,7 @@ a.ty {
 }
 
 main pre a:hover {
-  text-decoration: underline;
-  text-underline-offset: 0.15em;
+  text-decoration-color: currentcolor;
 }
 
 code,
@@ -2255,7 +2261,7 @@ pre {
   line-height: 1.7;
   text-align: right;
   white-space: pre;
-  color: color-mix(in oklch, var(--muted), transparent 35%);
+  color: var(--muted);
   user-select: none;
 }
 
@@ -2378,6 +2384,17 @@ pre {
 .ex.compact .ed textarea {
   padding: 0;
   font-size: 13px;
+}
+
+/* A compact block pads its row, not the code, so its numbers have the code's size and no padding
+   above them; the room at their left is where a line's icon sits. */
+.ex.compact .ed.num > .gut {
+  padding: 0 12px 0 24px;
+  font-size: 13px;
+}
+
+.ex.compact .ed.num .gut .dg-flag {
+  left: 24px;
 }
 
 /* An editable example: the textarea lies over the coloured code and shows through it. */
@@ -3153,6 +3170,19 @@ pre {
 
     .site-nav {
       gap: 8px;
+    }
+  }
+
+  /* The narrowest phones: the links, the theme button and the repository on one row. */
+  @media (width < 360px) {
+    .site-nav {
+      gap: 6px;
+      font-size: 13px;
+    }
+
+    .site-nav .icon-btn {
+      width: 28px;
+      height: 28px;
     }
   }
 

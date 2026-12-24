@@ -6,8 +6,10 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use jaic::target::Target;
+use jaic_toolchain::Lookup;
 use jaic_toolchain::libclang::{self, Libclang};
 use jaic_toolchain::package::Need;
+use jaic_toolchain::package::PackageManager;
 use jaic_toolchain::{Host, Overrides, System as ThisMachine};
 use serde::Serialize;
 
@@ -16,6 +18,7 @@ use super::compile::{Compilers, import_library, version_of};
 use super::fetch::{Staging, publish, remove};
 use super::format::SourceKind;
 use super::notices;
+use super::packages;
 use super::patch;
 use super::target::{self, Headers};
 use super::{Cache, Fetched, Recipe, Resolved, System, order};
@@ -130,11 +133,11 @@ impl Resolved {
 
 /// The LLVM install the user named for libclang, with the variable that named it.
 fn configured_llvm() -> Result<Option<(PathBuf, &'static str)>, String> {
-    use jacket_config::env::{LLVM_PREFIX, LLVM_SYS_PREFIX};
+    use jacket_config::env::{LIBCLANG_PREFIX, LLVM_PREFIX, LLVM_SYS_PREFIX};
 
     jacket_config::llvm::check_configured()?;
 
-    Ok([&LLVM_SYS_PREFIX, &LLVM_PREFIX]
+    Ok([&LLVM_SYS_PREFIX, &LLVM_PREFIX, &LIBCLANG_PREFIX]
         .into_iter()
         .find_map(|var| {
             var.non_empty()
@@ -143,7 +146,7 @@ fn configured_llvm() -> Result<Option<(PathBuf, &'static str)>, String> {
 }
 
 /// The machine's libclang.
-fn find_libclang() -> Result<Libclang, String> {
+pub(crate) fn find_libclang() -> Result<Libclang, String> {
     let configured = configured_llvm()?;
     let named = configured
         .as_ref()
@@ -213,7 +216,7 @@ impl Cache {
         } else {
             target::own_headers(target, &self.system_headers(&resolved)?)
         };
-        let builder = if resolved.binds_system_library() {
+        let builder = if resolved.binds_system_library() || resolved.binds_types_only() {
             None
         } else {
             Some(Builder::find(
@@ -287,11 +290,16 @@ impl Cache {
 
         generate(
             &resolved, system, &source, tools, &libclang, &headers, &module,
-        )?;
+        )
+        .and_then(|()| match &builder {
+            Some(builder) => builder.build(&resolved, &source, &module, needs),
+            None => Ok(()),
+        })
+        .map_err(|error| {
+            let lookup = Lookup::new(&jaic_toolchain::System);
 
-        if let Some(builder) = &builder {
-            builder.build(&resolved, &source, &module, needs)?;
-        }
+            packages::note(error, &resolved.packages, PackageManager::detect(&lookup))
+        })?;
 
         finish(&resolved, &source, &module, &libraries)?;
         publish(staging.path(), &dir)?;
@@ -678,14 +686,17 @@ pub(super) fn preamble(resolved: &Resolved) -> String {
         .map(|module| format!("#import \"{module}\";"))
         .collect();
 
-    lines.push(if resolved.binds_system_library() {
-        format!(
+    if resolved.binds_system_library() {
+        lines.push(format!(
             "{} :: #library,system \"{}\"; @native(external)",
             bindings.library, bindings.system_library
-        )
-    } else {
-        format!("{} :: #library \"lib{}\";", bindings.library, resolved.name)
-    });
+        ));
+    } else if !resolved.binds_types_only() {
+        lines.push(format!(
+            "{} :: #library \"lib{}\";",
+            bindings.library, resolved.name
+        ));
+    }
 
     let system = resolved
         .build
@@ -898,6 +909,22 @@ fn run_generator(
     std::fs::remove_file(&file).map_err(|e| format!("{}: {e}", file.display()))?;
 
     if output.status.success() && out.is_file() {
+        if resolved.binds_types_only() {
+            let text =
+                std::fs::read_to_string(out).map_err(|e| format!("{}: {e}", out.display()))?;
+
+            let linked = |line: &&str| line.contains(" #foreign") || line.contains(" #elsewhere");
+
+            if let Some(line) = text.lines().find(linked) {
+                return Err(format!(
+                    "the headers of {} declare functions or variables: the recipe needs a `build` \
+                     table or a `system-library`, and `bindings.library`, or leaves out `{}`",
+                    resolved.name,
+                    line.trim()
+                ));
+            }
+        }
+
         return Ok(());
     }
 

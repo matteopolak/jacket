@@ -289,11 +289,30 @@ pub fn execute(
     files: &[(&str, &str)],
     temporary_size: Option<i64>,
 ) {
+    execute_variants(&VARIANTS, name, entry, source, files, temporary_size);
+}
+
+/// [`execute`] for the native variants alone: for programs with `#asm` blocks, which WebAssembly
+/// cannot hold.
+pub fn execute_native(name: &str, entry: &str, source: &str) {
+    let native: Vec<Variant> = VARIANTS.into_iter().filter(|v| !v.wasm).collect();
+
+    execute_variants(&native, name, entry, source, &[], None);
+}
+
+fn execute_variants(
+    variants: &[Variant],
+    name: &str,
+    entry: &str,
+    source: &str,
+    files: &[(&str, &str)],
+    temporary_size: Option<i64>,
+) {
     if !tools_available() {
         return;
     }
 
-    for variant in VARIANTS {
+    for variant in variants {
         let dir = crate::TempDir::new(&format!("{name}-{}", variant.label()));
         let mut options = variant.options();
 
@@ -323,6 +342,6 @@ pub fn execute(
         let object = dir.join("program.o");
 
         variant.emit(&c, &object, None);
-        check(&variant, &dir, &object, &[entry], None, &[], &[]);
+        check(variant, &dir, &object, &[entry], None, &[], &[]);
     }
 }

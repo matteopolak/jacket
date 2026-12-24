@@ -13,6 +13,7 @@
     Windows_Api :: #import "internal/bindings/windows-api/kernel";
     Windows_Api_Errors :: #import "internal/bindings/windows-api/errors";
     Winsock :: #import "Socket";
+    Wide_Path :: #import "internal/files/windows-text";
 
     HANDLE :: Windows_Api.HANDLE;
     SOCKET :: Winsock.SOCKET;
@@ -196,14 +197,11 @@
         length := 0;
         while path[length] length += 1;
 
-        wide := cast(*u16) alloc((length + 1) * 2);
+        wide := Wide_Path.utf16_path(.{ length, path });
+
+        if !wide return -(ifx length then E_INVAL else E_NOENT);
 
         defer free(wide);
-
-        converted := Windows_Api.MultiByteToWideChar(Windows_Api.CP_UTF8, 0, path, cast(s32) length, wide, cast(s32) length);
-        if converted <= 0 && length > 0 return -E_INVAL;
-
-        wide[converted] = 0;
 
         access: u32;
         write := (flags & 3) != O_RDONLY;

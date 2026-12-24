@@ -535,7 +535,11 @@ pub(super) fn version_of(program: &str) -> Result<String, String> {
 /// Runs `command`, which `what` names in an error.
 pub(super) fn run(command: &mut Command, what: &str) -> Result<(), String> {
     let program = command.get_program().to_string_lossy().into_owned();
+    // In English, whatever the system's language, because `packages::note` reads what is said.
+    // `LC_ALL` is for gcc and clang, `VSLANG` for Microsoft's tools.
     let output = command
+        .env("LC_ALL", "C")
+        .env("VSLANG", "1033")
         .output()
         .map_err(|e| spawn_error(&e, &Need::CDriver, &program, COMMAND))?;
 

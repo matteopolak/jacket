@@ -90,7 +90,9 @@ impl Compiler {
                         }
                     }
 
-                    self.collect_fields(scope, &inserted, out)?;
+                    self.within_code_insert(value.span, |c| {
+                        c.collect_fields(scope, &inserted, out)
+                    })?;
                 }
                 ast::StmtKind::Place(e) => {
                     let Some(path) = member_path(e) else {

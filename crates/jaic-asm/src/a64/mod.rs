@@ -5,6 +5,8 @@ use jaic_object::SymId;
 use crate::{Label, Prec};
 
 mod asm;
+pub mod block;
+pub mod table;
 mod text;
 
 pub use asm::Asm;
@@ -220,25 +222,6 @@ pub enum Barrier {
     IshLd,
     /// `ishst`: stores.
     IshSt,
-}
-
-/// An Arm SHA instruction on `v` registers; operand shapes follow the Arm ARM.
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
-pub enum ShaOp {
-    Sha1c,
-    Sha1p,
-    Sha1m,
-    Sha1h,
-    Sha1su0,
-    Sha1su1,
-    Sha256h,
-    Sha256h2,
-    Sha256su0,
-    Sha256su1,
-    Sha512h,
-    Sha512h2,
-    Sha512su0,
-    Sha512su1,
 }
 
 /// Whether `imm` is a 12-bit `add`/`sub` immediate, optionally shifted left by 12, and which.
@@ -646,15 +629,16 @@ pub trait Emit: crate::Code {
     fn mrs_cntvct(&mut self, dst: Gpr);
 
     fn brk(&mut self, imm: u16);
+
+    /// Instructions already encoded, placed as they are (an `#asm ARM64` block).
+    fn verbatim(&mut self, words: &[u32]);
+
     fn nop(&mut self);
 
     /// `cnt v.8b`, then `addv b, v.8b`: a population count of a 64-bit value moved into `src`.
     fn cnt_8b(&mut self, dst: Fpr, src: Fpr);
 
     fn addv_8b(&mut self, dst: Fpr, src: Fpr);
-
-    /// `dst`, `a`, `b` as the instruction's `Vd`, `Vn`, `Vm`.
-    fn sha(&mut self, op: ShaOp, dst: Fpr, a: Fpr, b: Fpr);
 }
 
 #[cfg(test)]

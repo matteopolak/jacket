@@ -112,6 +112,7 @@ unknown_allow
 unnecessary_force_cast
 unnecessary_semicolon
 unpaired_lock
+unportable_asm
 unportable_run
 unreachable-statements
 unreachable_declaration

@@ -27,7 +27,7 @@ A non-numeric lane, a count that isn't a power of two or a vector over 64 bytes 
 
 ## Choosing code by CPU
 
-`cpu_features()` reports `sse42`, `avx2`, `avx512`, `neon`, `sve`, `sha`, `sha2`, `sha512`, `aes` and `carryless_multiply`, and `best_vector_tier()` returns `.BASELINE`, `.SSE42`, `.AVX2`, `.AVX512` or `.SVE`. x86-64 detection uses `cpuid` and `xgetbv`, so a feature the OS hasn't enabled reads as absent; arm64 always has `neon` and gets `sve` from `getauxval` on Linux and Android; other targets report nothing. Detection is cached on the first call, and `limit_vector_tier(.AVX2)` hides every tier above, if called before the first dispatched call. A `#target_features` procedure is undefined on a CPU without the feature, so `pick_target` chooses among versions:
+`cpu_features()` reports `sse42`, `avx2`, `avx512`, `neon`, `sve`, `sha`, `sha2`, `sha512`, `aes` and `carryless_multiply`, and `best_vector_tier()` returns `.BASELINE`, `.SSE42`, `.AVX2`, `.AVX512` or `.SVE`. x86-64 detection uses `cpuid` and `xgetbv`, so a feature the OS hasn't enabled reads as absent; 32-bit x86 reports nothing, as `#asm` is x86-64 only; arm64 always has `neon` and gets `sve` from `getauxval` on Linux and Android; other targets report nothing. Detection is cached on the first call, and `limit_vector_tier(.AVX2)` hides every tier above, if called before the first dispatched call. A `#target_features` procedure is undefined on a CPU without the feature, so `pick_target` chooses among versions:
 
 ```jai fragment
 count_base :: (data: *u8, n: s64) -> s64 { return count_body(u8x16, data, n); }
@@ -41,11 +41,11 @@ count_first :: (data: *u8, n: s64) -> s64 {
 count :: (data: *u8, n: s64) -> s64 { return count_table(data, n); }
 ```
 
-The first call fills the table and later ones are one indirect call; keep `count_body` `inline` so each version is vectorized for its own features. At compile time `pick_target` returns the baseline without probing a processor, so macros that inspect the caller's `Code` stay portable when it targets another CPU. `lookup` and the SHA procedures, being `inline`, use the features of the procedure they are written in, so in an LLVM build a version gets its own instructions, while the direct and Cranelift backends read a `lookup` one byte at a time on x86-64 in every procedure; under about 64 bytes the indirect call costs more than it saves; and to test a version, call it directly, AVX2 code only where `cpu_features().avx2`.
+The first call fills the table and later ones are one indirect call; keep `count_body` `inline` so each version is vectorized for its own features. At compile time `pick_target` returns the baseline without probing a processor, so macros that inspect the caller's `Code` stay portable when it targets another CPU. `lookup`, being `inline`, uses the features of the procedure it is written in, so in an LLVM build a version gets its own instructions, while the direct and Cranelift backends read a `lookup` one byte at a time on x86-64 in every procedure; under about 64 bytes the indirect call costs more than it saves; and to test a version, call it directly, AVX2 code only where `cpu_features().avx2`.
 
 ## SHA instructions
 
-The arm64 SHA-1, SHA-256 and SHA-512 instructions and the x86-64 SHA-NI ones are procedures on `u32x4` and `u64x2`. Each compiles to its instruction for a CPU that has it and in a procedure declared `#target_features` for it, and elsewhere, the interpreter and other architectures included, computes the same result with ordinary operations.
+The arm64 SHA-1, SHA-256 and SHA-512 instructions and the x86-64 SHA-NI ones are procedures on `u32x4` and `u64x2`. In a program for its processor each is the instruction, in an `#asm` block, so the processor must have it. Compile-time execution and programs for other processors compute the same result.
 
 | Instructions | Procedures | Target feature | Ask with |
 | --- | --- | --- | --- |
@@ -64,7 +64,7 @@ rounds :: (abcd: u32x4, efgh: u32x4, wk: u32x4) -> u32x4, u32x4 #target_features
 abcd, efgh = rounds(abcd, efgh, wk);   // only where can_call_arm_sha2()
 ```
 
-`tests/sha.jai` computes SHA-1, SHA-256 and SHA-512 digests with each set and compares every procedure on random operands with the portable code, and `jaic-cli/tests/native/sha_procedures.rs` checks that both backends' executables hold the instructions; both skip a CPU without the feature, the SHA-NI digests running on GitHub's x86-64 runners.
+`tests/sha.jai` computes SHA-1, SHA-256 and SHA-512 digests with each set and compares every procedure on random operands with the portable code, and `jaic-cli/tests/native/sha_procedures.rs` checks that the executables hold the instructions; both skip a CPU without the feature, the SHA-NI digests running on GitHub's x86-64 runners.
 
 ## Carry-less multiply and AES round
 
@@ -86,7 +86,7 @@ main :: () {
 5 82
 ```
 
-Use these procedures, and the vectors above, when the code has to run on any target. Write `#asm` when you need an instruction the module has no name for: the block is x86-64 only, and you check `cpuid` and provide the other path yourself.
+Use these procedures, and the vectors above, when the code has to run on any target. Write `#asm` or `#asm ARM64` when you need an instruction the module has no name for: a block is for one CPU, and you check `cpu_features()` and provide the other path yourself.
 
 ## Testing dispatch
 

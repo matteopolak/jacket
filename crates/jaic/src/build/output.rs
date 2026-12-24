@@ -49,6 +49,33 @@ pub fn report_executable(settings: &BuildSettings, output: &std::path::Path) -> 
         })
 }
 
+/// Refuses to write `path` over a source file `compiler` read: `-exe` with a module's name, or a
+/// source file with no extension, whose program would be written under that same name.
+pub fn check_not_a_source(compiler: &Compiler, path: &std::path::Path) -> Result<(), String> {
+    // A path that does not exist yet is no file at all.
+    let Ok(target) = crate::canonicalize(path) else {
+        return Ok(());
+    };
+    let name = target.file_name().unwrap_or_default();
+    let overwrites = compiler.src.sources.files().any(|source| {
+        // Resolving a path costs system calls: only a file of the same name can be the one.
+        source
+            .file_name()
+            .is_some_and(|n| n.eq_ignore_ascii_case(name))
+            && crate::canonicalize(source).is_ok_and(|source| source == target)
+    });
+
+    if overwrites {
+        return Err(format!(
+            "`{}` is a source file of this program, which writing it would overwrite\n\
+             help: choose another name for the output",
+            crate::display_path(path)
+        ));
+    }
+
+    Ok(())
+}
+
 /// What [`write_output`] did.
 pub(super) enum Written {
     /// Whether the output was written (or not wanted).
@@ -159,6 +186,11 @@ pub(super) fn write_now(
     let settings = shared.borrow_mut().ws(id)?.settings.clone();
     let output = output_file(shared, &settings, compiler)?;
     let name = output.display().to_string().into_bytes();
+
+    if let Err(message) = check_not_a_source(compiler, &output) {
+        (shared.borrow_mut().env.report)(ReportSeverity::Error, &format!("error: {message}"));
+        return Ok(Written::Done(false));
+    }
 
     super::profile::turn_off_checks(compiler, &settings);
     // Output preparation prunes checked-but-unreferenced bodies and freezes runtime globals for

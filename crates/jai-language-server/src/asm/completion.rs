@@ -10,7 +10,7 @@ use jaic::parser::asm_ide::{
 use jaic::sema::asm_catalog as catalog;
 use jaic::source::FileId;
 
-use super::{SUFFIXES, Slot, instruction_item, locate, registers, simple, slot};
+use super::{ARM64_SUFFIXES, SUFFIXES, Slot, instruction_item, locate, registers, simple, slot};
 use crate::session::{Session, contains};
 use crate::{CompletionItem, CompletionKind, CompletionList, DocumentUri, SymbolKind};
 
@@ -35,10 +35,20 @@ impl Session {
             } => {
                 let typed = text[word_start as usize..byte].to_ascii_uppercase();
 
+                let modifiers = if block.arm64 {
+                    catalog::arm64_feature_modifiers()
+                } else {
+                    catalog::feature_modifiers()
+                };
+                // `ARM64` is offered until it, or an x86 feature, is written.
+                let arm64 =
+                    (block.features.iter().all(|f| f.end as usize >= byte)).then_some(&"ARM64");
+
                 return Some(CompletionList {
                     is_incomplete: false,
-                    items: catalog::feature_modifiers()
-                        .iter()
+                    items: arm64
+                        .into_iter()
+                        .chain(modifiers)
                         .filter(|f| f.starts_with(&typed))
                         .map(|f| simple(f, CompletionKind::Constant, "#asm feature modifier"))
                         .collect(),
@@ -57,7 +67,13 @@ impl Session {
             Slot::Mnemonic => {
                 let mut items: Vec<CompletionItem> = Vec::new();
 
-                for i in catalog::instructions() {
+                let instructions = if block.arm64 {
+                    catalog::arm64_instructions()
+                } else {
+                    catalog::instructions()
+                };
+
+                for i in instructions {
                     if !i.mnemonic.starts_with(&lower) {
                         continue;
                     }
@@ -71,7 +87,10 @@ impl Session {
                 }
 
                 if prefix.is_empty() {
-                    for class in catalog::register_classes() {
+                    for class in catalog::register_classes()
+                        .into_iter()
+                        .filter(|c| !block.arm64 || matches!(c.name, "gpr" | "vec"))
+                    {
                         items.push(CompletionItem {
                             label: format!("name: {}", class.name),
                             kind: CompletionKind::Snippet,
@@ -85,16 +104,23 @@ impl Session {
 
                 items
             }
-            Slot::Suffix => SUFFIXES
-                .iter()
-                .filter(|(s, _)| s.starts_with(&lower))
-                .map(|(s, d)| simple(s, CompletionKind::Keyword, d))
-                .collect(),
+            Slot::Suffix => if block.arm64 {
+                ARM64_SUFFIXES
+            } else {
+                SUFFIXES
+            }
+            .iter()
+            .filter(|(s, _)| s.starts_with(&lower))
+            .map(|(s, d)| simple(s, CompletionKind::Keyword, d))
+            .collect(),
             Slot::Class => catalog::register_classes()
                 .into_iter()
+                .filter(|c| !block.arm64 || matches!(c.name, "gpr" | "vec"))
                 .filter(|c| c.name.starts_with(&lower))
                 .map(|c| simple(c.name, CompletionKind::TypeAlias, c.description))
                 .collect(),
+            // Registers cannot be pinned in an arm64 block.
+            Slot::Pin if block.arm64 => Vec::new(),
             Slot::Pin => catalog::pin_names()
                 .into_iter()
                 .filter(|n| n.starts_with(&lower))

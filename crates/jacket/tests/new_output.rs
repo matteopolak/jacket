@@ -129,3 +129,16 @@ fn a_library_with_module_parameters_checks_and_builds_as_a_module() {
 
     assert!(!ok && text.contains("has no `main` procedure"), "{text}");
 }
+
+#[test]
+fn new_in_the_current_directory_points_at_init() {
+    let root = TempDir::new("jacket-new-output-dot");
+    let made = jacket(&root, &["new", "."], false);
+    let errors = String::from_utf8_lossy(&made.stderr);
+
+    assert_eq!(made.status.code(), Some(2), "{made:?}");
+    assert!(
+        errors.contains("`.` does not name a new directory") && errors.contains("`jacket init`"),
+        "{errors}"
+    );
+}

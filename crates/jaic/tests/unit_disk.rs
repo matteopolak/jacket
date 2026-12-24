@@ -275,7 +275,7 @@ fn compiled_code_made_by_one_run_is_read_by_the_next() {
     first.put_code("f", &[1, 2, 3]);
     // One key is written once.
     first.put_code("f", &[9]);
-    first.flush_disk(&[]);
+    first.flush_disk();
 
     let second = UnitCache::default();
 
@@ -285,9 +285,9 @@ fn compiled_code_made_by_one_run_is_read_by_the_next() {
 
     // One run's flush writes only what was made since the last.
     second.put_code("g", &[4]);
-    second.flush_disk(&[]);
+    second.flush_disk();
     second.put_code("h", &[5]);
-    second.flush_disk(&[]);
+    second.flush_disk();
 
     let third = UnitCache::default();
 

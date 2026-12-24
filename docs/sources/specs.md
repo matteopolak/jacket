@@ -157,3 +157,21 @@ https://pubs.opengroup.org/onlinepubs/9699919799/functions/socketpair.html
 System V Application Binary Interface: ELF, SCO, System V ABI
 
 https://www.sco.com/developers/gabi/latest/contents.html
+
+## spec-amd64-apm
+
+AMD64 Architecture Programmer's Manual, volumes 3 to 5, AMD
+
+https://docs.amd.com/v/u/en-US/40332
+
+## spec-intel-sdm
+
+Intel 64 and IA-32 Architectures Software Developer's Manual, volume 2, Intel
+
+https://www.intel.com/content/www/us/en/developer/articles/technical/intel-sdm.html
+
+## spec-arm-arm
+
+Arm Architecture Reference Manual for A-profile architecture, Arm
+
+https://developer.arm.com/documentation/ddi0487/latest

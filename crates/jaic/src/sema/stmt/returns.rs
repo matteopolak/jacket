@@ -50,7 +50,7 @@ impl Compiler {
             if ops.len() > frame.result_slots.len() {
                 let types: Vec<TypeId> = frame.result_slots.iter().map(|s| s.0).collect();
 
-                return Err(Box::new(self.too_many_returns(&types, values, span)));
+                return Err(Box::new(self.macro_too_many_returns(&types, values, span)));
             }
 
             let given = ops.len();
@@ -70,7 +70,9 @@ impl Compiler {
                     )
                 };
 
-                return Err(Box::new(diagnostic.with_help(self.returns_help(&types))));
+                return Err(Box::new(
+                    diagnostic.with_help(self.returns_help("macro", &types)),
+                ));
             }
 
             for (op, (ty, slot)) in ops.into_iter().zip(&frame.result_slots) {
@@ -80,10 +82,16 @@ impl Compiler {
                 self.store_value(f, *ty, *slot, v, span)?;
             }
 
-            // The results not written here are the named ones.
-            self.store_named_results(f, &frame, given, span)?;
+            // The results not written here are the named ones. With none written they are
+            // read after the deferred statements, as a procedure's `return;` reads them.
+            if given == 0 {
+                self.emit_defers(f, frame.defer_depth.position(), span)?;
+                self.store_named_results(f, &frame, 0, span)?;
+            } else {
+                self.store_named_results(f, &frame, given, span)?;
+                self.emit_defers(f, frame.defer_depth.position(), span)?;
+            }
 
-            self.emit_defers(f, frame.defer_depth.position(), span)?;
             f.b.jump(frame.exit_block);
 
             return Ok(());
@@ -103,12 +111,31 @@ impl Compiler {
             f.backtick_scope = caller;
         }
 
-        let result = self.check_proc_return(f, scope, values, span);
+        let mut result = self.check_proc_return(f, scope, values, span);
 
         f.backtick_scope = saved_backtick;
 
         if backtick {
             f.macros = saved_macros;
+        }
+
+        // Written in the macro's own body, so the call site shows no `return`.
+        if let Err(error) = &mut result
+            && backtick
+            && matches!(
+                error.code,
+                Code::MissingReturnValue | Code::MissingReturnValue2
+            )
+            && let Some(frame) = f.macros.last()
+            && frame.body.file == span.file
+            && frame.body.start <= span.start
+            && span.end <= frame.body.end
+        {
+            let name = self.proc(frame.proc).name;
+
+            error.help.push(format!(
+                "`{name}` expands to a `return` from the procedure that calls it, and that procedure must return a value"
+            ));
         }
 
         result
@@ -176,11 +203,16 @@ impl Compiler {
                 positional += 1;
                 positional - 1
             };
+
             let Some(&(ty, slot)) = frame.result_slots.get(index) else {
                 let types: Vec<TypeId> = frame.result_slots.iter().map(|s| s.0).collect();
 
-                return Err(Box::new(self.too_many_returns(&types, values, span)));
+                return Err(Box::new(self.macro_too_many_returns(&types, values, span)));
             };
+
+            if let Some(n) = v.name {
+                self.ide_note_result_use(frame.proc, n, ty);
+            }
 
             if written[index] {
                 return Err(Box::new(self.written_twice(index, v.value.span)));
@@ -198,12 +230,33 @@ impl Compiler {
 
         let types: Vec<TypeId> = frame.result_slots.iter().map(|s| s.0).collect();
 
-        self.require_unnamed_results(&types, &written, |i| frame.named_results[i].is_some(), span)?;
+        self.require_unnamed_results(
+            ("macro", &types),
+            &written,
+            |i| frame.named_results[i].is_some(),
+            span,
+        )?;
         self.emit_defers(f, frame.defer_depth.position(), span)?;
         self.store_named_results(f, frame, 0, span)?;
         f.b.jump(frame.exit_block);
 
         Ok(())
+    }
+
+    /// The name in `return name = value` is a use of the result `proc`'s header declares.
+    fn ide_note_result_use(&mut self, proc: crate::sema::ProcId, name: ast::Ident, ty: TypeId) {
+        let declared = self
+            .proc(proc)
+            .lit
+            .header
+            .returns
+            .iter()
+            .filter_map(|r| r.name)
+            .find(|d| d.name == name.name);
+
+        if let Some(declared) = declared {
+            self.ide_note_named_field(name.span, name.name, declared.span, ty);
+        }
     }
 
     /// `return second = 2, first = 1;`: values are evaluated in source order
@@ -256,9 +309,14 @@ impl Compiler {
                 positional += 1;
                 positional - 1
             };
+
             let Some(&ty) = types.get(index) else {
                 return Err(Box::new(self.too_many_returns(&types, values, span)));
             };
+
+            if let Some(n) = v.name {
+                self.ide_note_result_use(proc, n, ty);
+            }
 
             if written[index] {
                 return Err(Box::new(self.written_twice(index, v.value.span)));
@@ -289,7 +347,12 @@ impl Compiler {
             written[index] = true;
         }
 
-        self.require_unnamed_results(&types, &written, |i| f.named_results[i].is_some(), span)?;
+        self.require_unnamed_results(
+            ("procedure", &types),
+            &written,
+            |i| f.named_results[i].is_some(),
+            span,
+        )?;
         self.emit_fallthrough_return(f, span)
     }
 
@@ -305,7 +368,7 @@ impl Compiler {
     /// A result without a name has no value but the one a `return` writes for it.
     fn require_unnamed_results(
         &self,
-        types: &[TypeId],
+        (owner, types): (&str, &[TypeId]),
         written: &[bool],
         named: impl Fn(usize) -> bool,
         span: Span,
@@ -320,33 +383,52 @@ impl Compiler {
                 span,
                 format!("missing return value {} of {}", i + 1, types.len()),
             )
-            .with_help(self.returns_help(types)),
+            .with_help(self.returns_help(owner, types)),
         ))
     }
 
-    /// What the procedure returns, for the help of a `return` with the wrong values.
-    fn returns_help(&self, types: &[TypeId]) -> String {
+    /// What the procedure or macro returns, for the help of a `return` with the wrong values.
+    fn returns_help(&self, owner: &str, types: &[TypeId]) -> String {
         if types.is_empty() {
-            return "the procedure returns nothing".into();
+            return format!("the {owner} returns nothing");
         }
 
         let names: Vec<String> = types
             .iter()
             .map(|&t| format!("`{}`", self.ty.types.name(t)))
             .collect();
-        format!("the procedure returns {}", names.join(", "))
+        format!("the {owner} returns {}", names.join(", "))
     }
 
     /// `return a, b, c;` in a procedure with fewer results: what it returns, and the
     /// statement without the values past the last result.
     fn too_many_returns(&self, types: &[TypeId], values: &[ast::Arg], span: Span) -> Diagnostic {
+        self.too_many_returns_of("procedure", types, values, span)
+    }
+
+    fn macro_too_many_returns(
+        &self,
+        types: &[TypeId],
+        values: &[ast::Arg],
+        span: Span,
+    ) -> Diagnostic {
+        self.too_many_returns_of("macro", types, values, span)
+    }
+
+    fn too_many_returns_of(
+        &self,
+        owner: &str,
+        types: &[TypeId],
+        values: &[ast::Arg],
+        span: Span,
+    ) -> Diagnostic {
         let mut d = Diagnostic::new(
             Code::TooManyReturnValues,
             span,
-            format!("too many return values (procedure returns {})", types.len()),
+            format!("too many return values ({owner} returns {})", types.len()),
         );
 
-        d = d.with_help(self.returns_help(types));
+        d = d.with_help(self.returns_help(owner, types));
         let keep = types.len();
         let Some(last) = values.last().filter(|_| values.len() > keep) else {
             return d;
@@ -457,13 +539,13 @@ impl Compiler {
                         span,
                         format!("missing return value {} of {}", i + 1, types.len()),
                     )
-                    .with_help(self.returns_help(&types)),
+                    .with_help(self.returns_help("procedure", &types)),
                 ));
             }
         } else if ops.is_empty() && !types.is_empty() {
             return Err(Box::new(
                 Diagnostic::new(Code::MissingReturnValue2, span, "missing return value")
-                    .with_help(self.returns_help(&types)),
+                    .with_help(self.returns_help("procedure", &types)),
             ));
         }
 

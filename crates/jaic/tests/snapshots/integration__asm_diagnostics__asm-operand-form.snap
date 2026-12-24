@@ -1,7 +1,7 @@
 ---
 source: crates/jaic/tests/asm_diagnostics.rs
 ---
-<added string 1>:1:60: error[asm-operand-form]: `stmxcsr` takes a memory operand
-    main :: () { x: s64 = 1; y: s64 = 2; p: *u8 = null; #asm { stmxcsr x; } }
-                                                               ^^^^^^^^^
-help: write the address in brackets, as in `[p]`
+<added string 1>:1:60: error[asm-operand-form]: `movzx` needs a source size and a larger destination size
+    main :: () { x: s64 = 1; y: s64 = 2; p: *u8 = null; #asm { movzx x, y; } }
+                                                               ^^^^^^^^^^
+help: write them after the mnemonic, as in `movzxbw` (byte to word) or `movsxwq` (word to quadword)

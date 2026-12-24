@@ -628,6 +628,14 @@ static WORD_STOPS: [bool; 256] = stops(b"\"@/#\\");
 /// assert_eq!(count("a"), Some(2));
 /// assert_eq!(count("b"), Some(1));
 /// assert_eq!(count("x1f"), None);
+///
+/// // A number ends where a name starts.
+/// let counts = identifier_counts("add.2d 1e5, 0x1f;").unwrap();
+///
+/// let mut words: Vec<&str> = counts.iter().map(|c| c.0).collect();
+///
+/// words.sort_unstable();
+/// assert_eq!(words, ["add", "d"]);
 /// ```
 #[must_use]
 pub fn identifier_counts(text: &str) -> Option<Vec<(&str, usize)>> {
@@ -650,9 +658,11 @@ pub fn identifier_counts(text: &str) -> Option<Vec<(&str, usize)>> {
 
             let end = word_end(&src[..to], at);
 
-            // A word that starts with a digit is a number.
+            // A word that starts with a digit is a number, maybe with a name after it.
             if !src[at].is_ascii_digit() {
                 counts.add(&text[at..end]);
+            } else if let Some(name) = name_after_number(&text[at..end]) {
+                counts.add(name);
             }
 
             at = end;
@@ -960,6 +970,24 @@ fn procedure_end(src: &[u8], from: usize, reject: &[&str], suffix: &[&str]) -> O
 
 /// The start of a layout check's condition in the text.
 const LAYOUT_CHECK: &[u8] = b"#assert(";
+
+/// The name the lexer reads after the digits of `word`, as the `d` of `add.2d`.
+fn name_after_number(word: &str) -> Option<&str> {
+    if ["0x", "0X", "0b", "0B", "0h", "0H"]
+        .iter()
+        .any(|prefix| word.starts_with(prefix))
+    {
+        return None;
+    }
+
+    let name = word.trim_start_matches(|c: char| c.is_ascii_digit() || c == '_');
+    // `1e5`, and the `1e` of `1e-5`, are one number.
+    let exponent = name
+        .strip_prefix(['e', 'E'])
+        .is_some_and(|rest| rest.bytes().all(|b| b.is_ascii_digit() || b == b'_'));
+
+    (!name.is_empty() && !exponent).then_some(name)
+}
 
 /// The most digits of a number that every integer type of 64 bits holds.
 const PLAIN_DIGITS: usize = 18;

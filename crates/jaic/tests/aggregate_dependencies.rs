@@ -33,3 +33,45 @@ fn recursive_storage_is_still_rejected() {
 
     assert!(error.contains("contains itself"), "{error}");
 }
+
+#[test]
+fn member_defaults_that_need_their_own_struct_are_reported() {
+    for source in [
+        "S :: struct { a: int = S.{}.a; } main :: () {}",
+        "S :: struct { a: T; } T :: struct { b: int = S.{}.a.b; } main :: () { s: S; }",
+        "S :: struct { s: *S; a: int = S.{}.a + 1; } main :: () {}",
+    ] {
+        let error = check(source).unwrap_err();
+
+        assert!(error.contains("cyclic-compile-time"), "{source}\n{error}");
+    }
+}
+
+#[test]
+fn a_member_default_may_name_a_procedure_that_uses_the_struct() {
+    check(
+        "S :: struct { run: () = use_it; n: int = #run seven(); }\n\
+         use_it :: () { s: S; }\n\
+         seven :: () -> int { return 7; }\n\
+         main :: () { s: S; s.run(); }",
+    )
+    .unwrap();
+}
+
+#[test]
+fn a_member_default_may_be_the_type_it_is_declared_in() {
+    // Writing the default builds the type's info, which names its initializer.
+    for main in [
+        "d: D;",
+        "p := initializer_of(D); d: D = ---; p(*d);",
+        "info := type_info(D);",
+    ] {
+        let source = format!(
+            "Base :: struct {{ kind: Type; }}\n\
+             D :: struct {{ using base: Base; base.kind = D; n := 3; }}\n\
+             main :: () {{ {main} }}"
+        );
+
+        check(&source).unwrap_or_else(|error| panic!("{source}\n{error}"));
+    }
+}

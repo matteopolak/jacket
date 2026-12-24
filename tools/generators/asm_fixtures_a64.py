@@ -855,31 +855,6 @@ def addv_8b(c):
     return Row(f"addv_8b(v{d}, v{a})", [f"addv b{d}, v{a}.8b"])
 
 
-SHA = {
-    "Sha1c": lambda d, n, m: f"sha1c q{d}, s{n}, v{m}.4s",
-    "Sha1p": lambda d, n, m: f"sha1p q{d}, s{n}, v{m}.4s",
-    "Sha1m": lambda d, n, m: f"sha1m q{d}, s{n}, v{m}.4s",
-    "Sha1h": lambda d, n, m: f"sha1h s{d}, s{n}",
-    "Sha1su0": lambda d, n, m: f"sha1su0 v{d}.4s, v{n}.4s, v{m}.4s",
-    "Sha1su1": lambda d, n, m: f"sha1su1 v{d}.4s, v{n}.4s",
-    "Sha256h": lambda d, n, m: f"sha256h q{d}, q{n}, v{m}.4s",
-    "Sha256h2": lambda d, n, m: f"sha256h2 q{d}, q{n}, v{m}.4s",
-    "Sha256su0": lambda d, n, m: f"sha256su0 v{d}.4s, v{n}.4s",
-    "Sha256su1": lambda d, n, m: f"sha256su1 v{d}.4s, v{n}.4s, v{m}.4s",
-    "Sha512h": lambda d, n, m: f"sha512h q{d}, q{n}, v{m}.2d",
-    "Sha512h2": lambda d, n, m: f"sha512h2 q{d}, q{n}, v{m}.2d",
-    "Sha512su0": lambda d, n, m: f"sha512su0 v{d}.2d, v{n}.2d",
-    "Sha512su1": lambda d, n, m: f"sha512su1 v{d}.2d, v{n}.2d, v{m}.2d",
-}
-
-
-@method
-def sha(c):
-    op = c.pick(list(SHA))
-    d, a, b2 = c.reg(), c.reg(), c.reg()
-    return Row(f"sha({op}, v{d}, v{a}, v{b2})", [SHA[op](d, a, b2)])
-
-
 # Rows, assembling, writing
 
 

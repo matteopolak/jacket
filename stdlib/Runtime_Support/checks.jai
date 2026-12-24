@@ -9,7 +9,6 @@ report_native_check :: (reason: s64, a: s64, b: s64, fatal: bool, line: s64, fil
     else write_string(": warning: ", true);
 
     if reason == CHECK_MISSING_RETURN write_string("reached the end of a procedure that must return a value", true);
-    else if reason == CHECK_ASM_DIVISION write_string("#asm division fault: the divisor is zero or the quotient does not fit", true);
     else if reason == CHECK_ARRAY_BOUNDS {
         write_string("array bounds check failed: index ", true);
         write_number(a, 10, true);
@@ -70,7 +69,6 @@ report_native_check :: (reason: s64, a: s64, b: s64, fatal: bool, line: s64, fil
 #scope_file
 
 CHECK_MISSING_RETURN :: 1;
-CHECK_ASM_DIVISION :: 2;
 CHECK_ARRAY_BOUNDS :: 3;
 CHECK_CAST_OVERFLOW :: 4;
 CHECK_INCOMPLETE_SWITCH :: 5;

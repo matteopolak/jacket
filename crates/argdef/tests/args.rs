@@ -269,6 +269,27 @@ fn scanning_reports_options_up_to_a_marker() {
 }
 
 #[test]
+fn scanning_leaves_the_argument_after_an_optional_value_alone() {
+    let args = ["-debug", "a.jai", "-debug=stdio", "-check"].map(String::from);
+    let scan = Demo::spec().scan(&args);
+    let seen: Vec<(&str, Option<&str>, usize)> = scan
+        .tokens
+        .iter()
+        .map(|t| (t.name, t.value.as_deref(), t.width))
+        .collect();
+
+    assert_eq!(
+        seen,
+        [
+            ("-debug", None, 1),
+            ("a.jai", None, 1),
+            ("-debug", Some("stdio"), 1),
+            ("-check", None, 1),
+        ]
+    );
+}
+
+#[test]
 fn help_lists_sections_in_order_with_doc_comments() {
     let text = Demo::spec().help().render(false);
 
@@ -588,4 +609,93 @@ fn a_bare_option_takes_a_value_only_after_an_equals_sign() {
     assert_eq!(some.tuning.debug.as_deref(), Some("stdio"));
     assert_eq!(some.files, ["a.jai"]);
     assert!(parse(&["a.jai"]).unwrap().tuning.debug.is_none());
+}
+
+/// The derive names `Result`, `Some` and `Ok` by their full paths, so a module's own aliases of
+/// those names don't reach the code it writes.
+mod aliased_prelude {
+    #![allow(dead_code, non_snake_case)]
+    use argdef::Args;
+
+    type Result<T> = core::result::Result<T, std::fmt::Error>;
+
+    fn Ok() {
+    }
+
+    fn Some() {
+    }
+
+    #[derive(Args, Default)]
+    pub(super) struct Aliased {
+        /// a flag
+        #[arg(name = "-out", value = "file")]
+        out: Option<String>,
+    }
+}
+
+#[test]
+fn a_struct_derives_beside_aliases_of_prelude_names() {
+    assert!(aliased_prelude::Aliased::parse(&["-out".to_string(), "x".to_string()]).is_ok());
+}
+
+#[test]
+fn an_optional_value_is_shown_and_completed_as_optional() {
+    #[derive(Args, Default)]
+    #[args(name = "listed", usage = "listed [options]")]
+    struct Listed {
+        /// listen
+        #[arg(name = "-debug", value = "mode", bare)]
+        debug: Option<String>,
+    }
+
+    let spec = Listed::spec();
+    let help = spec.help().render(false);
+
+    assert!(help.contains("  -debug[=<mode>]"), "{help}");
+    assert!(!spec.completions(Shell::Bash).contains("        -debug)"));
+
+    let zsh = spec.completions(Shell::Zsh);
+
+    assert!(zsh.contains("'-debug[listen]' \\\n"), "{zsh}");
+    assert!(zsh.contains("'-debug=-[listen]:mode: '"), "{zsh}");
+
+    let fish = spec.completions(Shell::Fish);
+
+    assert!(
+        fish.contains("complete -c listed -o debug -d 'listen'"),
+        "{fish}"
+    );
+}
+
+#[test]
+fn a_value_name_is_quoted_for_zsh() {
+    #[derive(Args, Default)]
+    #[args(name = "listed", usage = "listed [options]")]
+    struct Listed {
+        /// odd
+        #[arg(name = "-odd", value = "it's:x")]
+        odd: Option<String>,
+    }
+
+    let zsh = Listed::spec().completions(Shell::Zsh);
+
+    assert!(zsh.contains(":it'\\''s\\:x: '"), "{zsh}");
+}
+
+#[test]
+fn a_documented_positional_is_listed_by_its_name() {
+    #[derive(Args, Default)]
+    #[args(name = "listed", usage = "listed paths")]
+    struct Listed {
+        /// files to read
+        #[arg(positional)]
+        paths: Vec<String>,
+    }
+
+    let help = Listed::spec().help().render(false);
+
+    assert!(
+        help.contains("  <paths>                   files to read"),
+        "{help}"
+    );
 }

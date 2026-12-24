@@ -7,6 +7,8 @@ use crate::{Label, Prec};
 mod asm;
 mod text;
 
+pub mod block;
+pub mod table;
 pub use asm::Asm;
 pub use text::Text;
 
@@ -207,18 +209,6 @@ pub enum Prefetch {
     T1,
     T2,
     Nta,
-}
-
-/// A SHA extension instruction on `xmm` registers (`sha256rnds2` takes `xmm0` as its third operand).
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
-pub enum ShaOp {
-    Sha1Rnds4(u8),
-    Sha1Nexte,
-    Sha1Msg1,
-    Sha1Msg2,
-    Sha256Rnds2,
-    Sha256Msg1,
-    Sha256Msg2,
 }
 
 /// A packed SSE2 instruction on two `xmm` registers, `dst = dst op src`, for [`Emit::packed`].
@@ -523,6 +513,10 @@ pub trait Emit: crate::Code {
     fn push(&mut self, r: Gpr);
     fn pop(&mut self, r: Gpr);
     fn ud2(&mut self);
+
+    /// Instructions already encoded, placed as they are (an `#asm` block).
+    fn verbatim(&mut self, bytes: &[u8]);
+
     fn int3(&mut self);
 
     /// `bytes` bytes of padding (one instruction of that length, or the assembler's choice).
@@ -589,7 +583,6 @@ pub trait Emit: crate::Code {
     fn rdrand(&mut self, size: Size, dst: Gpr);
     fn rdseed(&mut self, size: Size, dst: Gpr);
     fn syscall(&mut self);
-    fn sha(&mut self, op: ShaOp, dst: Xmm, src: Xmm);
 
     /// The extension instruction `op`; `dst`, `a` and `b` are register numbers (see [`ExtOp`],
     /// which also says which are unused and passed as 0).

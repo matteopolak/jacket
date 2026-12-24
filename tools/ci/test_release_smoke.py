@@ -105,5 +105,20 @@ class Published(unittest.TestCase):
         self.assertFalse(smoke.run_published([]))
 
 
+class Metal(unittest.TestCase):
+    def test_every_apple_target_needs_the_declarations_and_the_licence(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            for target in smoke.METAL_TARGETS:
+                module = root / "bindings" / target / "Extensions/Bindings/Metal"
+                module.mkdir(parents=True)
+                for name in smoke.METAL_FILES:
+                    (module / name).write_text("x", encoding="utf-8")
+            self.assertEqual(smoke.missing_metal(root), [])
+            (root / "bindings/ios-arm64/Extensions/Bindings/Metal/LICENSE.txt").unlink()
+            self.assertEqual(smoke.missing_metal(root),
+                             ["bindings/ios-arm64/Extensions/Bindings/Metal/LICENSE.txt"])
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -183,10 +183,13 @@ impl Workspaces {
         let ws = self.ws(id)?;
 
         ws.pending.clear();
-
-        if matches!(ws.stage, Stage::Open | Stage::Parsed) {
-            ws.stage = Stage::Done;
-        }
+        ws.events.clear();
+        ws.destroyed = true;
+        // Whatever was still ahead of it, down to the program being written, does not happen.
+        ws.stage = Stage::Done;
+        ws.link = None;
+        ws.awaiting_write = false;
+        ws.failed_load = None;
 
         Ok(())
     }
@@ -465,6 +468,15 @@ pub fn wasi_runtime_import(target: Option<crate::target::Target>) -> Option<&'st
 pub fn dead_code_setting(shared: &SharedWorkspaces, id: i64) -> Option<DeadCode> {
     let reg = shared.borrow();
     reg.list.get(id as usize)?.settings.dead_code_elimination
+}
+
+/// `llvm_options.target_system_cpu` and `_features` of workspace `id`, as compile-time code last
+/// set them.
+pub fn processor_setting(shared: &SharedWorkspaces, id: i64) -> Option<(String, String)> {
+    let reg = shared.borrow();
+    let settings = &reg.list.get(id as usize)?.settings;
+
+    Some((settings.llvm_cpu.clone(), settings.llvm_features.clone()))
 }
 
 /// `entry_point_name` as compile-time code last set it for workspace `id` (possibly the one

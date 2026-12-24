@@ -96,7 +96,9 @@ ls "$dir/bindings"/*/Extensions/Bindings
 python3 tools/ci/link_identical.py "$dir/bindings"
 # jaifmt is a Jai program: built by the packaged jaic against the packaged stdlib, -O2
 # with the default checks (not jaifmt/build.jai's unchecked build), no debug files.
-"$dir/jaic$exe" jaifmt/main.jai -O2 -no_debug_info -exe "$dir/jaifmt"
+# On Windows the C runtime goes inside it, as in the Rust tools.
+# shellcheck disable=SC2046
+"$dir/jaic$exe" jaifmt/main.jai -O2 -no_debug_info $(python3 tools/toolkit/static_runtime.py) -exe "$dir/jaifmt"
 ls "$dir"
 if [ "$RUNNER_OS" = "Windows" ]; then
   7z a -tzip "$dir.zip" "$dir" > /dev/null

@@ -601,7 +601,7 @@ async function runCombo(tab: Tab, page: string, width: number, theme: string): P
   });
 
   await guard('back', async () => {
-    const other = page === '' ? 'guides/testing' : '';
+    const other = page === '' ? 'learn/testing' : '';
     await tab.goto(new URL(other, base).href);
     await tab.history(-1);
     const rec = await tab.read();
@@ -671,7 +671,11 @@ async function runCombo(tab: Tab, page: string, width: number, theme: string): P
       };
       const shut = async (how: string, action: () => Promise<unknown>) => {
         await action();
-        await delay(250);
+        // The dialog closes once its slide has finished, however long the page takes to draw it, and
+        // the page unlocks and takes the focus back on the `close` event that follows.
+        const deadline = performance.now() + 5000;
+        while ((await state()).open && performance.now() < deadline) await delay(20);
+        await waitForFrames((expression) => tab.evaluate(expression));
         const s = await state();
         if (s.open) problems.push(`${how}: the drawer stayed open`);
         if (s.expanded !== 'false')
@@ -886,7 +890,7 @@ async function pagesToCheck() {
   const notes = [];
   const sample = [
     ['home', ''],
-    ['guide', listed.find((p) => p.startsWith('guides/'))],
+    ['book chapter', listed.find((p) => p.startsWith('learn/'))],
     ['format rules overview', 'format-rules'],
     ['format setting page', 'format-rules/max-width'],
     ['lint rules', 'lint-rules'],

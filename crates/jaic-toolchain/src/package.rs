@@ -44,7 +44,8 @@ impl PackageManager {
     }
 
     /// The command that installs `packages` (already spelled for this manager).
-    fn install(self, packages: &str) -> String {
+    #[must_use]
+    pub fn install(self, packages: &str) -> String {
         match self {
             PackageManager::Brew => format!("brew install {packages}"),
             PackageManager::Apt => format!("apt install {packages}"),
@@ -53,6 +54,92 @@ impl PackageManager {
             PackageManager::Winget => format!("winget install {packages}"),
         }
     }
+}
+
+/// The development package of each system library the standard library links on Linux: the name
+/// the linker is given, then `apt`, `dnf` and `pacman`.
+const SYSTEM_LIBRARIES: &[(&str, &str, &str, &str)] = &[
+    ("X11", "libx11-dev", "libX11-devel", "libx11"),
+    (
+        "Xcursor",
+        "libxcursor-dev",
+        "libXcursor-devel",
+        "libxcursor",
+    ),
+    ("Xext", "libxext-dev", "libXext-devel", "libxext"),
+    ("Xfixes", "libxfixes-dev", "libXfixes-devel", "libxfixes"),
+    ("Xi", "libxi-dev", "libXi-devel", "libxi"),
+    (
+        "Xinerama",
+        "libxinerama-dev",
+        "libXinerama-devel",
+        "libxinerama",
+    ),
+    ("Xrandr", "libxrandr-dev", "libXrandr-devel", "libxrandr"),
+    ("GL", "libgl-dev", "libglvnd-devel", "libglvnd"),
+    ("GLX", "libgl-dev", "libglvnd-devel", "libglvnd"),
+    ("EGL", "libegl-dev", "libglvnd-devel", "libglvnd"),
+    (
+        "vulkan",
+        "libvulkan-dev",
+        "vulkan-loader-devel",
+        "vulkan-icd-loader",
+    ),
+    ("asound", "libasound2-dev", "alsa-lib-devel", "alsa-lib"),
+    ("curl", "libcurl4-openssl-dev", "libcurl-devel", "curl"),
+    ("SDL2", "libsdl2-dev", "SDL2-devel", "sdl2"),
+    (
+        "xkbcommon",
+        "libxkbcommon-dev",
+        "libxkbcommon-devel",
+        "libxkbcommon",
+    ),
+    (
+        "wayland-client",
+        "libwayland-dev",
+        "wayland-devel",
+        "wayland",
+    ),
+];
+
+/// The note for system libraries a Linux link did not find, `None` when jacket knows none of them.
+pub fn system_libraries_note(names: &[&str], manager: Option<PackageManager>) -> Option<String> {
+    let mut known = Vec::new();
+    let mut packages: Vec<&str> = Vec::new();
+
+    for name in names {
+        let Some(&(_, apt, dnf, pacman)) = SYSTEM_LIBRARIES.iter().find(|row| row.0 == *name)
+        else {
+            continue;
+        };
+
+        known.push(format!("`{name}`"));
+
+        let package = match manager {
+            Some(PackageManager::Apt) => Some(apt),
+            Some(PackageManager::Dnf) => Some(dnf),
+            Some(PackageManager::Pacman) => Some(pacman),
+            _ => None,
+        };
+
+        if let Some(package) = package.filter(|package| !packages.contains(package)) {
+            packages.push(package);
+        }
+    }
+
+    let last = known.pop()?;
+    let list = if known.is_empty() {
+        last
+    } else {
+        format!("{} and {last}", known.join(", "))
+    };
+    let mut note = format!("install the development files of {list}");
+
+    if let Some(manager) = manager.filter(|_| !packages.is_empty()) {
+        note += &format!(" with `{}`", manager.install(&packages.join(" ")));
+    }
+
+    Some(note)
 }
 
 /// How a piece is installed with each manager, and where to get it with none.
@@ -420,10 +507,7 @@ impl Need {
             Need::CDriver if os == Os::MacOs => {
                 return "install the Xcode command line tools with `xcode-select --install`".into();
             }
-            // The Command Line Tools carry libclang, and jacket looks nowhere else on a Mac.
-            Need::Libclang if os == Os::MacOs => {
-                return "install the Xcode command line tools with `xcode-select --install`".into();
-            }
+            Need::Libclang => return libclang_note(os, manager).into(),
             // Homebrew's `llvm` is keg-only, so installing it would not put `dsymutil` on PATH;
             // the Xcode tools do.
             Need::Dsymutil if os == Os::MacOs => {
@@ -459,6 +543,33 @@ impl Need {
             }
             _ => row.elsewhere.to_string(),
         }
+    }
+}
+
+/// How to get a libclang new enough for the bindings generator. The generator's own loader
+/// (stdlib/internal/developer-tools/generator-platform-libclang.c) says the same.
+fn libclang_note(os: Os, manager: Option<PackageManager>) -> &'static str {
+    match (os, manager) {
+        // The Command Line Tools carry libclang, and jacket looks nowhere else on a Mac.
+        (Os::MacOs, _) => "install the Xcode command line tools with `xcode-select --install`",
+        (_, Some(PackageManager::Winget)) => {
+            "install libclang, LLVM 21 or newer, with `winget install LLVM.LLVM`"
+        }
+        (_, Some(PackageManager::Apt)) => {
+            "install libclang, LLVM 21 or newer, with `apt install clang libclang-dev`; where that \
+             is older, take `clang-21 libclang-21-dev` from https://apt.llvm.org and set \
+             LLVM_PREFIX=/usr/lib/llvm-21"
+        }
+        (_, Some(PackageManager::Dnf)) => {
+            "install libclang, LLVM 21 or newer, with `dnf install clang clang-devel`"
+        }
+        (_, Some(PackageManager::Pacman)) => {
+            "install libclang, LLVM 21 or newer, with `pacman -S clang`"
+        }
+        (_, Some(PackageManager::Brew)) => {
+            "install libclang, LLVM 21 or newer, with `brew install llvm`"
+        }
+        (_, None) => "download LLVM from https://github.com/llvm/llvm-project/releases",
     }
 }
 
@@ -507,6 +618,29 @@ mod tests {
     }
 
     #[test]
+    fn missing_system_libraries_get_one_install_command() {
+        let note = |names: &[&str], manager| system_libraries_note(names, manager);
+
+        assert_eq!(
+            note(&["GL", "GLX", "asound", "mine"], Some(PackageManager::Apt)).unwrap(),
+            "install the development files of `GL`, `GLX` and `asound` with `apt install libgl-dev libasound2-dev`"
+        );
+        assert_eq!(
+            note(&["X11"], Some(PackageManager::Dnf)).unwrap(),
+            "install the development files of `X11` with `dnf install libX11-devel`"
+        );
+        assert_eq!(
+            note(&["curl"], Some(PackageManager::Pacman)).unwrap(),
+            "install the development files of `curl` with `pacman -S curl`"
+        );
+        assert_eq!(
+            note(&["vulkan"], None).unwrap(),
+            "install the development files of `vulkan`"
+        );
+        assert_eq!(note(&["mine"], Some(PackageManager::Apt)), None);
+    }
+
+    #[test]
     fn the_manager_is_detected_from_the_tools_on_the_machine() {
         let detect = |host: &FakeHost| PackageManager::detect(&Lookup::new(host));
 
@@ -532,6 +666,37 @@ mod tests {
         windows.file(r"C:\WindowsApps/winget.exe");
         assert_eq!(detect(&windows), Some(PackageManager::Winget));
         assert_eq!(detect(&FakeHost::new(Os::Linux, "x86_64")), None);
+    }
+
+    #[test]
+    fn the_generators_loader_says_what_jacket_says_about_libclang() {
+        let loader =
+            include_str!("../../../stdlib/internal/developer-tools/generator-platform-libclang.c");
+        // C joins adjacent literals.
+        let loader = loader
+            .split("\"\n")
+            .map(str::trim_start)
+            .collect::<Vec<_>>();
+        let loader = loader.join("\"").replace("\"\"", "");
+        let managers = [
+            (Os::Windows, Some(PackageManager::Winget)),
+            (Os::Linux, Some(PackageManager::Apt)),
+            (Os::Linux, Some(PackageManager::Dnf)),
+            (Os::Linux, Some(PackageManager::Pacman)),
+            (Os::Linux, Some(PackageManager::Brew)),
+            (Os::Linux, None),
+            (Os::MacOs, None),
+        ];
+
+        for (os, manager) in managers {
+            let said = note(&Need::Libclang, os, manager);
+
+            assert!(loader.contains(&said), "{said}");
+        }
+
+        let minimum = format!("#define GP_MINIMUM {}\n", crate::libclang::MINIMUM);
+
+        assert!(loader.contains(&minimum));
     }
 
     #[test]

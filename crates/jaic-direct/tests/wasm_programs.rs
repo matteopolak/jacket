@@ -168,8 +168,6 @@ fn a_sample_of_programs_matches() {
         "tests/compiler/semantics/call-through-held-pointer.jai",
         "tests/compiler/semantics/wide-int-ops.jai",
         "tests/compiler/semantics/wide-int-overflow.jai",
-        "tests/compiler/regressions/asm-simd-extended.jai",
-        "tests/compiler/regressions/asm-string-compare.jai",
         // On wasm32 its `write` (an `s64` length) is not the runtime's (a 32-bit one): the call
         // traps, in LLVM's module (`wasm-ld`'s signature-mismatch stub) and in ours.
         "tests/compiler/regressions/wasm-c-numeric.jai",

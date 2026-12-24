@@ -12,18 +12,14 @@
 // ```
 // Sources: [@jdswebb/jai-ml, src/rendering.jai:654], [@james-oswald/jai-simp-and-embed, main1.jai:13]
 bitmap_load :: (bitmap: *Bitmap, filepath: string) -> bool {
-    filename := Basic.to_c_string(filepath);
+    // `stb_image` opens files with `fopen`, which on Windows reads neither a long path nor one outside the ANSI code page.
+    bytes, read := File.read_entire_file(filepath);
 
-    defer Basic.free(filename);
-    w, h, channels: s32;
-    pixels := Image.stbi_load(filename, *w, *h, *channels, 0);
+    if !read return false;
 
-    if !pixels return false;
+    defer Basic.free(bytes);
 
-    defer Image.stbi_image_free(pixels);
-    adopt_decoded_pixels(bitmap, pixels, w, h, channels);
-
-    return true;
+    return bitmap_load_from_memory(bitmap, cast([] u8) bytes);
 }
 
 // Like `bitmap_load`, for an image that is already in memory.
@@ -104,15 +100,34 @@ bitmap_save :: (bitmap: *Bitmap, filepath: string, save_alpha := false) -> bool 
         }
     }
 
-    filename := Basic.to_c_string(filepath);
+    // As in `bitmap_load`, the file is written here and not by `stb_image_write`.
+    encoded: Basic.String_Builder;
 
-    defer Basic.free(filename);
-    if has_suffix(filepath, ".png") return Image_Write.stbi_write_png(filename, bitmap.width, bitmap.height, cast(s32) channels, pixels, cast(s32) row_bytes) != 0;
-    if has_suffix(filepath, ".bmp") return Image_Write.stbi_write_bmp(filename, bitmap.width, bitmap.height, cast(s32) channels, pixels) != 0;
-    if has_suffix(filepath, ".tga") return Image_Write.stbi_write_tga(filename, bitmap.width, bitmap.height, cast(s32) channels, pixels) != 0;
-    if has_suffix(filepath, ".jpg") || has_suffix(filepath, ".jpeg") return Image_Write.stbi_write_jpg(filename, bitmap.width, bitmap.height, cast(s32) channels, pixels, 80) != 0;
+    Basic.init_string_builder(*encoded);
+    defer Basic.free_buffers(*encoded);
 
-    return false;
+    append_encoded :: (_context: *void, data: *void, size: s32) #c_call {
+        push_context .{} {
+            Basic.append(cast(*Basic.String_Builder) _context, cast(*u8) data, size);
+        }
+    }
+
+    written: s32;
+
+    if has_suffix(filepath, ".png") written = Image_Write.stbi_write_png_to_func(append_encoded, *encoded, bitmap.width, bitmap.height, cast(s32) channels, pixels, cast(s32) row_bytes);
+    else if has_suffix(filepath, ".bmp") written = Image_Write.stbi_write_bmp_to_func(append_encoded, *encoded, bitmap.width, bitmap.height, cast(s32) channels, pixels);
+    else if has_suffix(filepath, ".tga") written = Image_Write.stbi_write_tga_to_func(append_encoded, *encoded, bitmap.width, bitmap.height, cast(s32) channels, pixels);
+    else if has_suffix(filepath, ".jpg") || has_suffix(filepath, ".jpeg") written = Image_Write.stbi_write_jpg_to_func(append_encoded, *encoded, bitmap.width, bitmap.height, cast(s32) channels, pixels, 80);
+
+    if written == 0 return false;
+
+    file, opened := File.file_open(filepath, true);
+
+    if !opened return false;
+
+    defer File.file_close(*file);
+
+    return File.file_write(*file, *encoded) && File.file_flush(file);
 }
 
 #scope_module

@@ -7,7 +7,7 @@
 //! build. Each is claimed for the build's length, so two builds wait for each other only when
 //! they write the same entry.
 use std::ffi::OsString;
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 
 use jacket_config::Config;
 use jacket_output::{Claim, Folder, Kind};
@@ -20,14 +20,52 @@ pub(crate) const DEFAULT_DIR: &str = "target";
 pub(crate) const DEFAULT_MAX_SIZE: u64 = 5 << 30;
 
 /// The output folder: `JACKET_TARGET_DIR` (from `cwd`), else `[output] dir` (from the project),
-/// else `target/` in the project.
-pub(crate) fn folder(project_dir: &Path, config: Option<&Config>, cwd: &Path) -> PathBuf {
-    folder_from(
-        jacket_config::env::TARGET_DIR.non_empty(),
-        project_dir,
-        config,
-        cwd,
-    )
+/// else `target/` in the project. A folder that holds the project is an error: git ignores
+/// everything in the output folder, and `jacket clean` removes `out/`, `cache/` and `run/` from it.
+pub(crate) fn folder(
+    project_dir: &Path,
+    config: Option<&Config>,
+    cwd: &Path,
+) -> Result<PathBuf, String> {
+    let env = jacket_config::env::TARGET_DIR.non_empty();
+    let source = if env.is_some() {
+        jacket_config::env::TARGET_DIR.name
+    } else {
+        "`[output] dir` in jacket.toml"
+    };
+    let folder = folder_from(env, project_dir, config, cwd);
+
+    if resolved(project_dir).starts_with(resolved(&folder)) {
+        return Err(format!(
+            "the output folder `{}` holds the project itself\nhelp: set {source} to a folder of its own, such as `{DEFAULT_DIR}`",
+            folder.display()
+        ));
+    }
+
+    Ok(folder)
+}
+
+/// `path` without `.`, `..` or links, as far as it exists.
+fn resolved(path: &Path) -> PathBuf {
+    let mut out = PathBuf::new();
+
+    for part in path.components() {
+        match part {
+            Component::CurDir => {}
+            Component::ParentDir => {
+                out.pop();
+            }
+            part => {
+                out.push(part);
+
+                if let Ok(real) = out.canonicalize() {
+                    out = real;
+                }
+            }
+        }
+    }
+
+    out
 }
 
 fn folder_from(
@@ -147,7 +185,7 @@ impl Session {
         cwd: &Path,
     ) -> Result<Session, String> {
         let cap = max_size(config)?;
-        let index = Folder::open(&folder(project_dir, config, cwd))?;
+        let index = Folder::open(&folder(project_dir, config, cwd)?)?;
 
         Ok(Session {
             index,

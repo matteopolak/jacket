@@ -4,6 +4,9 @@ use std::path::{Path, PathBuf};
 
 use jaic::ir::Library;
 use jaic::target::Target;
+use jaic_toolchain::host::Os;
+use jaic_toolchain::lookup::Lookup;
+use jaic_toolchain::package::{PackageManager, system_libraries_note};
 
 use super::wasm::BUILT_FROM_SOURCE;
 
@@ -43,6 +46,32 @@ pub(crate) fn missing_note(
         .collect()
 }
 
+/// The note for a link for this Linux machine that did not find system libraries jacket knows the
+/// packages of; empty otherwise.
+pub(crate) fn system_note(message: &str, libraries: &[Library], lookup: &Lookup) -> String {
+    if lookup.host.os() != Os::Linux {
+        return String::new();
+    }
+
+    let mut names: Vec<&str> = Vec::new();
+
+    for library in libraries.iter().filter(|library| library.system) {
+        let name = Path::new(&library.name)
+            .file_name()
+            .and_then(|n| n.to_str());
+        let Some(name) = name.map(|name| name.strip_prefix("lib").unwrap_or(name)) else {
+            continue;
+        };
+
+        if not_found(message, name) && !names.contains(&name) {
+            names.push(name);
+        }
+    }
+
+    system_libraries_note(&names, PackageManager::detect(lookup))
+        .map_or_else(String::new, |note| format!("\nnote: {note}"))
+}
+
 /// Whether a linker's output says it found no library `name`: GNU ld, lld, Apple's ld and MSVC's link.
 fn not_found(message: &str, name: &str) -> bool {
     let after = |start: String| {
@@ -64,6 +93,8 @@ fn not_found(message: &str, name: &str) -> bool {
 
 #[cfg(test)]
 mod tests {
+    use jaic_toolchain::testing::FakeHost;
+
     use super::*;
 
     fn system(name: &str) -> Library {
@@ -94,6 +125,32 @@ mod tests {
             "{said}"
         );
         assert!(!said.contains("jacket dep"), "{said}");
+    }
+
+    #[test]
+    fn a_link_for_this_machine_names_the_packages_to_install() {
+        let host = FakeHost::debian();
+        let libraries = [
+            system("libGLX"),
+            system("asound"),
+            system("X11"),
+            system("mine"),
+        ];
+        let output = "ld: cannot find -lGLX: No such file\nld.lld: error: unable to find library -lasound\n\
+                      ld: cannot find -lmine: No such file";
+
+        assert_eq!(
+            system_note(output, &libraries, &Lookup::new(&host)),
+            "\nnote: install the development files of `GLX` and `asound` with `apt install libgl-dev libasound2-dev`"
+        );
+        assert_eq!(
+            system_note(
+                "undefined reference to `main`",
+                &libraries,
+                &Lookup::new(&host)
+            ),
+            ""
+        );
     }
 
     #[test]

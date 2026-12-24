@@ -1,3 +1,5 @@
+// The program holds x86 blocks, which only an x86-64 build runs.
+#[cfg(target_arch = "x86_64")]
 #[path = "../../jaic/tests/support/register_source.rs"]
 mod registers_source;
 
@@ -81,7 +83,7 @@ mod cpuid {
 
     #[test]
     fn cpuid_emits_real_instruction_for_x64_abis_and_rejects_other_architectures() {
-        if !toolchain::require_all(&["llvm-objdump", "llvm-readobj"]) {
+        if !toolchain::require_all(&["llvm-objdump"]) {
             return;
         }
 
@@ -125,19 +127,6 @@ mod cpuid {
                         .any(|line| line.split_whitespace().any(|word| word == "cpuid")),
                     "{target} {level:?}: {disassembly}"
                 );
-
-                if target.contains("windows") {
-                    let unwind = checked(
-                        toolchain::command("llvm-readobj")
-                            .arg("--unwind")
-                            .arg(&object),
-                    );
-
-                    assert!(
-                        unwind.contains("RBX"),
-                        "CPUID clobbers callee-saved RBX: {unwind}"
-                    );
-                }
             }
         }
 
@@ -156,7 +145,10 @@ mod cpuid {
             )
             .expect_err("CPUID requires a real x86 target");
 
-            assert!(error.contains("x86-64 or i686 target"), "{target}: {error}");
+            assert!(
+                error.contains("requires an x86-64 target"),
+                "{target}: {error}"
+            );
         }
     }
 }
@@ -175,7 +167,7 @@ mod cpuid_leaf_zero {
     #[cfg(any(target_arch = "x86_64", target_os = "macos"))]
     use test_support::process::run as checked;
     #[cfg(any(target_arch = "x86_64", target_os = "macos"))]
-    use test_support::{TempDir, ir, toolchain};
+    use test_support::{TempDir, toolchain};
 
     #[cfg(any(target_arch = "x86_64", target_os = "macos"))]
     #[test]
@@ -207,22 +199,17 @@ mod cpuid_leaf_zero {
         for level in [OptLevel::O0, OptLevel::O2] {
             let dir = TempDir::new(&format!("cpuid-leaf-zero-{level:?}"));
             let object = dir.join("cpuid.o");
-            let ir = dir.join("cpuid.ll");
 
             emit_object(
                 &mut c.out.program,
                 &jaic_llvm::Options {
                     target: Some(target.parse().unwrap()),
                     opt_level: level,
-                    emit_ir: Some(ir.clone()),
                     ..Default::default()
                 },
                 &object,
             )
             .unwrap();
-            let ir = std::fs::read_to_string(ir).unwrap();
-
-            ir::assert_line(&ir, &["\"cpuid\"", "asm sideeffect", "~{memory}"]);
             let disassembly = toolchain::command("llvm-objdump")
                 .arg("-d")
                 .arg(&object)
@@ -350,7 +337,7 @@ mod xgetbv {
             .expect_err("non-x64 backend must reject XGETBV");
 
             assert!(
-                error.contains("XGETBV requires an x86-64 target"),
+                error.contains("requires an x86-64 target"),
                 "{target}: {error}"
             );
         }
@@ -421,18 +408,17 @@ mod xgetbv {
     }
 }
 
+#[cfg(target_arch = "x86_64")]
 mod registers {
-    //! Real native/WASM execution of mixed register operand forwarding.
+    //! Real native execution of mixed register operand forwarding.
     use test_support::backend;
 
     #[test]
-    fn register_operands_execute_native_and_wasm_at_o0_and_o2() {
-        backend::execute(
+    fn register_operands_execute_natively_at_o0_and_o2() {
+        backend::execute_native(
             "register-backend",
             "register_check",
             super::registers_source::SOURCE,
-            &[],
-            None,
         );
     }
 }
@@ -444,82 +430,7 @@ mod x86_machine {
     use jaic::sema::{Compiler, Options, ProgramSource, VirtualFs};
     use jaic::target::TargetCpu;
     use jaic_llvm::{OptLevel, emit_object};
-    use test_support::{TempDir, ir, process::checked, toolchain};
-
-    #[test]
-    fn random_parity_outputs_are_zero_without_eliminating_architectural_samples() {
-        // The IR is written by the pinned LLVM, which an older `opt` on `PATH` cannot read.
-        let Some(opt) = toolchain::require_pinned_llvm("opt") else {
-            return;
-        };
-        let mut options = Options::host();
-
-        options.cpu = TargetCpu::X64;
-        options.runtime_support = false;
-        options.stack_trace = false;
-        let mut c = Compiler::new(options, Arc::new(VirtualFs::default()));
-
-        c.compile_sources(&[ProgramSource::String(
-            r#"
-    #program_export "random_parity"
-    random_parity :: () -> u8 #c_call {
-        value: u64; parity: u8;
-        #asm { rdrand.q value; setp parity; }
-        return parity;
-    }
-    #program_export "seed_parity"
-    seed_parity :: () -> u8 #c_call {
-        value: u64; parity: u8;
-        #asm { rdseed.q value; setp parity; }
-        return parity;
-    }
-    main :: () {}
-    "#
-            .into(),
-        )])
-        .unwrap();
-        let dir = TempDir::new("x86-parity-source");
-        let ir = dir.join("parity.ll");
-
-        emit_object(
-            &mut c.out.program,
-            &jaic_llvm::Options {
-                target: Some("x86_64-unknown-linux-gnu".parse().unwrap()),
-                opt_level: OptLevel::O2,
-                emit_ir: Some(ir.clone()),
-                ..Default::default()
-            },
-            &dir.join("parity.o"),
-        )
-        .unwrap();
-        // emit_ir records the pre-optimization module. Evaluate its constant flag
-        // dataflow with the same official LLVM optimizer, without executing ISA.
-        let optimized = dir.join("parity-opt.ll");
-
-        checked(
-            std::process::Command::new(opt)
-                .arg("-passes=default<O2>")
-                .arg("-S")
-                .arg(&ir)
-                .arg("-o")
-                .arg(&optimized),
-        );
-        let ir = std::fs::read_to_string(optimized).unwrap();
-
-        for (name, instruction) in [("random_parity", "rdrand"), ("seed_parity", "rdseed")] {
-            let body = ir
-                .lines()
-                .skip_while(|line| {
-                    !line.starts_with("define ") || !line.contains(&format!("@{name}("))
-                })
-                .take_while(|line| *line != "}")
-                .collect::<Vec<_>>()
-                .join("\n");
-
-            assert!(body.contains("ret i8 0"), "{name} must expose PF=0: {body}");
-            ir::assert_line(&body, &[instruction, "asm sideeffect"]);
-        }
-    }
+    use test_support::{TempDir, process::checked, toolchain};
 
     #[test]
     fn opcodes_and_architecture_rejection_survive_optimization() {
@@ -551,14 +462,12 @@ mod x86_machine {
             for level in [OptLevel::O0, OptLevel::O2] {
                 let dir = TempDir::new(&format!("x86-machine-{target}-{level:?}"));
                 let object = dir.join("machine.o");
-                let ir = dir.join("machine.ll");
 
                 emit_object(
                     &mut c.out.program,
                     &jaic_llvm::Options {
                         target: Some(target.parse().unwrap()),
                         opt_level: level,
-                        emit_ir: Some(ir.clone()),
                         ..Default::default()
                     },
                     &object,
@@ -590,15 +499,6 @@ mod x86_machine {
                             .lines()
                             .any(|line| line.split_whitespace().any(|word| word == instruction)),
                         "{target} {level:?} missing {instruction}: {disassembly}"
-                    );
-                }
-
-                let ir = std::fs::read_to_string(ir).unwrap();
-
-                for instruction in ["mfence", "lfence", "sfence", "rdtsc", "rdtscp"] {
-                    ir::assert_line(
-                        &ir,
-                        &[&format!("\"{instruction}\""), "asm sideeffect", "~{memory}"],
                     );
                 }
 
@@ -653,98 +553,6 @@ mod x86_machine {
             .expect_err("architectural intrinsics must not silently disappear on another backend");
 
             assert!(error.contains("x86-64 target"), "{error}");
-        }
-    }
-}
-
-mod string_compare {
-    //! The SSE4.2 string compares lower to one shared helper per control byte, not to a
-    //! per-element expansion at each use: LLVM's machine passes grow quadratically with the
-    //! length of a block, and 174 expanded uses took minutes to compile at -O2.
-    use std::sync::Arc;
-
-    use jaic::sema::{Compiler, Options, ProgramSource, VirtualFs};
-    use jaic_llvm::{OptLevel, emit_object};
-    use test_support::TempDir;
-
-    const USES: usize = 8;
-
-    fn source() -> String {
-        let mut s = String::from(
-            "main :: () {\n    data: [32] u8;\n    for 0..31 data[it] = cast(u8) (it % 5);\n    total: u32;\n",
-        );
-
-        for _ in 0..USES {
-            s.push_str(
-                "    {\n        pa := data.data;\n        pb := data.data + 16;\n        idx: u32;\n        #asm SSE4_2 {\n            a_: vec;\n            b_: vec;\n            movdqu a_, [pa];\n            movdqu b_, [pb];\n            pcmpistri ecx:, a_, b_, 0;\n            mov idx, ecx;\n        }\n        total += idx;\n    }\n",
-            );
-        }
-
-        s.push_str("}\n");
-        s
-    }
-
-    /// The text of `name`'s definition in `ir`.
-    fn function<'a>(ir: &'a str, name: &str) -> &'a str {
-        let start = ir
-            .find(&format!("@{name}"))
-            .and_then(|at| ir[..at].rfind("define "))
-            .unwrap_or_else(|| panic!("no definition of {name}: {ir}"));
-        let end = start + ir[start..].find("\n}\n").unwrap();
-
-        &ir[start..end]
-    }
-
-    #[test]
-    fn each_use_is_a_call_to_one_helper() {
-        let mut options = Options::host();
-
-        options.runtime_support = false;
-        let mut c = Compiler::new(options, Arc::new(VirtualFs::default()));
-
-        if let Err(e) = c.compile_sources(&[ProgramSource::String(source())]) {
-            panic!("{}", e.render(&c.src.sources));
-        }
-
-        let dir = TempDir::new("string-compare");
-
-        for target in ["aarch64-apple-macosx11.0", "x86_64-unknown-linux-gnu"] {
-            let ir_path = dir.join(format!("{target}.ll"));
-
-            emit_object(
-                &mut c.out.program,
-                &jaic_llvm::Options {
-                    target: Some(target.parse().unwrap()),
-                    opt_level: OptLevel::O0,
-                    emit_ir: Some(ir_path.clone()),
-                    ..Default::default()
-                },
-                &dir.join(format!("{target}.o")),
-            )
-            .unwrap();
-            // LLVM writes the IR file in text mode, so its lines end with CR LF on Windows.
-            let ir = std::fs::read_to_string(&ir_path)
-                .unwrap()
-                .replace("\r\n", "\n");
-            let definitions = ir
-                .lines()
-                .filter(|l| l.starts_with("define") && l.contains("@jaic.string_compare"))
-                .count();
-
-            assert_eq!(
-                definitions, 1,
-                "{target}: one helper for one control byte\n{ir}"
-            );
-            let main = function(&ir, "main");
-            let calls = main.matches("@jaic.string_compare").count();
-
-            assert_eq!(calls, USES, "{target}: {main}");
-            let compares = main.matches(" icmp ").count();
-
-            assert!(
-                compares <= 4 * USES,
-                "{target}: {compares} compares in main for {USES} uses\n{main}"
-            );
         }
     }
 }

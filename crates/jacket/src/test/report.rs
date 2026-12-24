@@ -454,7 +454,7 @@ impl Reporter {
         not_run: usize,
         elapsed: Duration,
         flaky_fails: bool,
-    ) {
+    ) -> Result<(), String> {
         let count = |s: Status| outcomes.iter().filter(|o| o.status == s).count();
         let counts = [
             ("passed", count(Status::Pass)),
@@ -467,11 +467,10 @@ impl Reporter {
             ("not run", not_run),
         ];
 
-        if let Some(path) = self.junit.clone()
-            && let Err(error) = std::fs::write(&path, junit(cases, outcomes, elapsed))
-        {
-            crate::status::warning(format_args!("cannot write {}: {error}", path.display()));
-        }
+        let written = self.junit.as_ref().map_or(Ok(()), |path| {
+            std::fs::write(path, junit(cases, outcomes, elapsed))
+                .map_err(|error| format!("cannot write {}: {error}", path.display()))
+        });
 
         if self.format == OutputFormat::Json {
             let mut value =
@@ -483,7 +482,7 @@ impl Reporter {
 
             self.json(&value);
 
-            return;
+            return written;
         }
 
         let failing: Vec<&Outcome> = outcomes
@@ -563,6 +562,8 @@ impl Reporter {
                 );
             }
         }
+
+        written
     }
 }
 

@@ -258,3 +258,21 @@ fn a_named_argument_far_from_every_parameter_lists_them() {
         ],
     );
 }
+
+#[test]
+fn a_member_of_a_hidden_outer_it_says_which_it_is_meant() {
+    let source = "P :: struct { x: int; }\nmain :: () {\n    ps: [2] P;\n    for * ps {\n        for 1..2 it.x += 1;\n    }\n}\n";
+
+    assert_in_order(
+        &check("hidden-it", source, ""),
+        &[
+            "error[no-member]: type `s64` has no member `x`",
+            "t.jai:4:5: note: `it` is the inner loop's, which hides the one of this loop that has `x`",
+        ],
+    );
+
+    // An outer `it` without the member is not the one meant.
+    let source = "main :: () {\n    for 1..2 {\n        for 1..2 it.x += 1;\n    }\n}\n";
+
+    assert!(!check("plain-it", source, "").contains("hides"));
+}

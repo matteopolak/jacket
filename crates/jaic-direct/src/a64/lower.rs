@@ -11,7 +11,7 @@
 //! not fit the return registers are at the bottom, from `sp`. Incoming stack arguments are at
 //! `x29 + 16`. Only caller-saved registers are allocated, so nothing else is saved.
 //!
-//! `x16` and `x17` (`v31` and `v30` for floats) are the lowering's own scratch registers inside
+//! `x16` and `x17` (`v31` for floats) are the lowering's own scratch registers inside
 //! one instruction; addresses that need more than a base and a displacement are built in `x16`.
 use jaic::ir::{BinOp, BlockId, Callee, CmpOp, Func, Inst, IntrinsicInst};
 use jaic::ir::{Term, Ty, Val};
@@ -97,9 +97,8 @@ pub(super) const S1: Gpr = Gpr(17);
 /// The scratch register of the moves the allocator asks for (`Moves`), which it may ask for in the
 /// middle of an instruction, while `S0` and `S1` hold the target's operands.
 pub(super) const S2: Gpr = Gpr(15);
-/// The float scratch registers.
+/// The float scratch register.
 pub(super) const F0: Fpr = Fpr(31);
-pub(super) const F1: Fpr = Fpr(30);
 
 /// What an AAPCS64 call destroys: `x0`-`x17`, `v0`-`v7` and `v16`-`v31` (the low halves of
 /// `v8`-`v15` are kept by the callee, and nothing is allocated there).
@@ -672,6 +671,7 @@ impl<E: Emit> TargetLower for A64Lower<'_, E> {
                 _ => true,
             },
             Inst::Intrinsic(i) => return super::intrinsics::refuses(func, i, target),
+            Inst::Asm(_) => true,
         };
 
         (!ok).then(|| Refusal::fault(name()))
@@ -939,9 +939,12 @@ impl<E: Emit> TargetLower for A64Lower<'_, E> {
             } => self.copy_or_zero(cx, *dst, None, *size),
             Inst::Call(_)
             | Inst::Intrinsic(_)
+            | Inst::Asm(_)
             | Inst::Loc {
                 ..
-            } => unreachable!("the driver lowers calls, intrinsics and line markers"),
+            } => {
+                unreachable!("the driver lowers calls, intrinsics, `#asm` blocks and line markers")
+            }
         }
     }
 
@@ -952,6 +955,10 @@ impl<E: Emit> TargetLower for A64Lower<'_, E> {
         call: &jaic::ir::CallInst,
     ) {
         self.lower_llvm(cx, op, &call.args, &call.results);
+    }
+
+    fn asm(&mut self, cx: &mut FuncCx<'_>, asm: &jaic::ir::asm::AsmInst) {
+        self.asm_block(cx, asm);
     }
 
     fn intrinsic(&mut self, cx: &mut FuncCx<'_>, inst: &IntrinsicInst) {

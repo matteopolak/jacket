@@ -561,6 +561,10 @@ impl<M: SpanMap + ?Sized> Relocator<'_, M> {
                 self.span(&mut mem.span);
             }
             AsmOperand::Decl(decl) => self.asm_decl(decl),
+            AsmOperand::Shift(kind, by) => {
+                self.ident(kind);
+                self.expr(by);
+            }
         }
     }
 

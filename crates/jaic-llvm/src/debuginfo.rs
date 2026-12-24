@@ -397,13 +397,7 @@ impl<'ctx, 'p> DebugInfo<'ctx, 'p> {
     }
 
     /// Describe a program global (call where the global is defined).
-    pub(crate) fn global(
-        &self,
-        gv: GlobalValue<'ctx>,
-        linkage_name: &str,
-        local: bool,
-        g: &DebugGlobal,
-    ) {
+    pub(crate) fn global(&self, gv: GlobalValue<'ctx>, local: bool, g: &DebugGlobal) {
         let Some(ty) = self.ty(g.ty) else {
             return;
         };
@@ -417,7 +411,8 @@ impl<'ctx, 'p> DebugInfo<'ctx, 'p> {
                     file,
                 },
                 name: &g.name,
-                linkage: linkage_name,
+                // No linkage name, as for procedures: gdb knows a variable by it when there is one.
+                linkage: "",
                 line: g.line,
                 ty,
                 local,
@@ -497,6 +492,12 @@ impl<'ctx, 'p> DebugInfo<'ctx, 'p> {
             _marker: std::marker::PhantomData,
         }
     }
+}
+
+/// Whether `func` is the shim the compiler makes around `main`. It has no source, so a
+/// description of it would leave a debugger to put its code at whatever line comes before it.
+pub(crate) fn is_entry_shim(func: &Func) -> bool {
+    func.debug.is_none() && func.name == "__entry_point"
 }
 
 /// Line of the first statement of a function (blocks are not in source order, and the

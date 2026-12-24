@@ -91,6 +91,7 @@ export class JacketTests implements vscode.Disposable {
       this.controller,
       this.problems,
       vscode.workspace.onDidSaveTextDocument((document) => this.saved(document)),
+      vscode.workspace.onDidChangeWorkspaceFolders(() => void this.foldersChanged()),
       vscode.workspace.onDidGrantWorkspaceTrust(() => void this.discoverAll()),
     );
   }
@@ -109,11 +110,20 @@ export class JacketTests implements vscode.Disposable {
     });
   }
 
+  /** Drops the tests of folders that left the workspace and finds those of new ones. */
+  private foldersChanged(): Promise<void> {
+    for (const item of gather(this.controller.items)) {
+      if (item.uri && !vscode.workspace.getWorkspaceFolder(item.uri)) this.controller.items.delete(item.id);
+    }
+    return this.discoverAll();
+  }
+
   private saved(document: vscode.TextDocument): void {
     const file = canonical(document.uri.fsPath);
     const folder = vscode.workspace.getWorkspaceFolder(document.uri)?.uri.fsPath;
-    // A saved file can add or remove tests when it is a test file, or the settings that say where tests are.
-    const testFile = this.controller.items.get(file) !== undefined || /[\\/]tests[\\/]/.test(file);
+    // A saved file can add or remove tests when it is a test file or holds a test beside the code,
+    // or it is the settings that say where tests are.
+    const testFile = this.controller.items.get(file) !== undefined || /[\\/]tests[\\/]/.test(file) || /@test\b/.test(document.getText());
     if (!folder || !(path.basename(file) === "jacket.toml" || (document.languageId === "jai" && testFile))) return;
     clearTimeout(this.refreshes.get(folder));
     this.refreshes.set(
@@ -210,15 +220,10 @@ export class JacketTests implements vscode.Disposable {
   /** The lens commands: run `argument`'s test through the explorer, or say why it cannot be debugged. */
   async runLens(argument: LensArgument, debug: boolean): Promise<void> {
     if (debug) return this.debugUnavailable();
-    const cancellation = new vscode.CancellationTokenSource();
-    try {
-      await this.run(new vscode.TestRunRequest([this.lensItem(argument)]), cancellation.token);
-    } finally {
-      cancellation.dispose();
-    }
+    await this.run(new vscode.TestRunRequest([this.lensItem(argument)]));
   }
 
-  private run(request: vscode.TestRunRequest, token: vscode.CancellationToken): Promise<void> {
+  private run(request: vscode.TestRunRequest, token?: vscode.CancellationToken): Promise<void> {
     if (!vscode.workspace.isTrusted) {
       void vscode.window.showWarningMessage("Jacket: trust this workspace to run tests: they execute its code at compile time and run time.");
       return Promise.resolve();
@@ -228,7 +233,8 @@ export class JacketTests implements vscode.Disposable {
     const run = this.controller.createTestRun(request);
     return this.enqueue(async () => {
       try {
-        for (const batch of this.batches(request)) await this.runBatch(run, batch, jacket, token);
+        // A run a lens started is stopped only through its own token.
+        for (const batch of this.batches(request)) await this.runBatch(run, batch, jacket, token ?? run.token);
       } finally {
         run.end();
       }

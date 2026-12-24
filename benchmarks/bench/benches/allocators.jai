@@ -22,7 +22,7 @@ heap_window :: (b: *Bench) {
             size := 8 + (state >> 20) % 512;
 
             live[slot] = alloc(cast(int) size);
-            live[slot][0] = cast(u8) it;
+            live[slot][0] = cast,trunc(u8) it;
             checksum = (checksum ^ cast,no_check(u64) live[slot][0]) * 1099511628211;
         }
 
@@ -41,7 +41,7 @@ temporary_storage :: (b: *Bench) {
 
         for 0..3_000_000 - 1 {
             piece := cast(*u8) talloc(16 + it % 48);
-            piece[0] = cast(u8) it;
+            piece[0] = cast,trunc(u8) it;
             checksum = (checksum ^ cast,no_check(u64) piece[0]) * 1099511628211;
             if it % 1000 == 999 reset_temporary_storage();
         }
@@ -66,7 +66,7 @@ pool_allocations :: (b: *Bench) {
 
             for 0..50_000 - 1 {
                 piece := cast(*u8) alloc(24 + it % 40);
-                piece[0] = cast(u8) it;
+                piece[0] = cast,trunc(u8) it;
                 checksum = (checksum ^ cast,no_check(u64) piece[0]) * 1099511628211;
             }
 
@@ -91,7 +91,7 @@ flat_pool_allocations :: (b: *Bench) {
 
             for 0..50_000 - 1 {
                 piece := cast(*u8) alloc(24 + it % 40);
-                piece[0] = cast(u8) it;
+                piece[0] = cast,trunc(u8) it;
                 checksum = (checksum ^ cast,no_check(u64) piece[0]) * 1099511628211;
             }
 

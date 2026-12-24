@@ -404,6 +404,29 @@ fn failed_checks_say_what_and_where_with_direct() {
     failed_checks_say_what_and_where_with(&["-backend", "direct"]);
 }
 
+/// An `#asm` divide is the processor's: a zero divisor stops the program with its fault, though
+/// nothing reads the quotient, optimized or not.
+fn assert_asm_divide_faults(dir: &TempDir, args: &[&str]) {
+    let source = dir.join("asm_divide.jai");
+
+    std::fs::write(
+        &source,
+        "divisor: u64;\nmain :: () {\n    hi: u64 = 0;\n    lo: u64 = 7;\n    d := divisor;\n    #asm { div hi, lo, d; }\n}\n",
+    )
+    .unwrap();
+
+    let optimized = args
+        .is_empty()
+        .then_some(("asm_divide_optimized", Some("-o")));
+
+    for (name, level) in [("asm_divide", None)].into_iter().chain(optimized) {
+        let all: Vec<&str> = args.iter().copied().chain(level).collect();
+        let output = build_and_run_with(&source, dir, name, &all).unwrap();
+
+        assert!(!output.status.success(), "{name}: ran to the end");
+    }
+}
+
 /// [`failed_checks_say_what_and_where`] with the extra `jaic` arguments `args`.
 fn failed_checks_say_what_and_where_with(args: &[&str]) {
     let dir = TempDir::new(&format!("native-checks{}", args.join("")));
@@ -421,26 +444,10 @@ fn failed_checks_say_what_and_where_with(args: &[&str]) {
         assert_eq!(String::from_utf8_lossy(&output.stdout), "", "{name}");
     }
 
-    // An `#asm` divide fault is reported even when nothing else in the program has a check
-    // (no Basic, no indexing), so it is the only code that needs the reporting procedure.
-    let source = dir.join("asm_divide.jai");
-
-    std::fs::write(
-        &source,
-        "divisor: u64;\nmain :: () {\n    hi: u64 = 0;\n    lo: u64 = 7;\n    d := divisor;\n    #asm { div hi, lo, d; }\n}\n",
-    )
-    .unwrap();
-    let output = build_and_run_with(&source, &dir, "asm_divide", args).unwrap();
-    let err = String::from_utf8_lossy(&output.stderr);
-
-    assert!(
-        !output.status.success(),
-        "asm_divide: ran to the end\n{err}"
-    );
-    assert!(
-        err.contains("asm_divide.jai:6: error: #asm division fault: the divisor is zero or the quotient does not fit\n"),
-        "asm_divide: stderr was {err:?}"
-    );
+    // The case is an x86 block, which only an x86-64 build holds.
+    if cfg!(target_arch = "x86_64") {
+        assert_asm_divide_faults(&dir, args);
+    }
 
     // .NONFATAL reports a warning and goes on with the low bits.
     let meta = dir.join("nonfatal.jai");

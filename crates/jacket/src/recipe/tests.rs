@@ -7,6 +7,8 @@ use test_support::TempDir;
 
 use super::*;
 
+mod no_build;
+
 const SMALL: &str = r#"
 module = "Small"
 
@@ -22,6 +24,13 @@ library = "libsmall"
 [build]
 units = ["small.c"]
 "#;
+
+/// `SMALL` fetched from `address`, with a library that exports the names that start with `prefix`, which a Windows DLL needs.
+fn exporting(prefix: &str, address: &str) -> String {
+    SMALL
+        .replace("https://example.com", address)
+        .replace("[build]", &format!("[build]\nexports = [\"{prefix}\"]"))
+}
 
 fn parse(text: &str) -> Result<Recipe, String> {
     Recipe::parse("small", text, &[])
@@ -160,7 +169,8 @@ fn the_shipped_recipes_resolve_every_tested_version_on_every_system() {
                     [
                         "https://github.com/",
                         "https://www.sqlite.org/",
-                        "https://downloads.xiph.org/"
+                        "https://downloads.xiph.org/",
+                        "https://www.lua.org/"
                     ]
                     .iter()
                     .any(|site| resolved.url.starts_with(site)),
@@ -265,6 +275,30 @@ fn a_tag_and_url_are_written_from_the_version() {
 }
 
 #[test]
+fn a_root_can_write_the_numbers_as_the_tag_does() {
+    let text = SMALL.replace(
+        "root = \"small-{version}\"",
+        "separator = \"_\"\nroot = \"small-{numbers}\"",
+    );
+    let resolved = parse(&text)
+        .unwrap()
+        .resolve("2.60", System::Linux)
+        .unwrap();
+
+    assert_eq!(resolved.root, "small-2_60");
+    assert_eq!(resolved.url, "https://example.com/v2_60/small-2.60.tar.gz");
+}
+
+#[test]
+fn another_basis_universal_release_names_its_own_folder() {
+    let recipe = Recipe::shipped("basis-universal").unwrap();
+    let resolved = recipe.resolve("2.60", System::Linux).unwrap();
+
+    assert_eq!(resolved.root, "basis_universal-2_60");
+    assert!(resolved.url.ends_with("/v2_60.tar.gz"), "{}", resolved.url);
+}
+
+#[test]
 fn a_tag_can_write_the_version_twice() {
     let recipe = Recipe::shipped("metal").unwrap();
 
@@ -278,70 +312,6 @@ fn a_tag_can_write_the_version_twice() {
     ] {
         assert_eq!(recipe.version_of_tag(tag).as_deref(), version, "{tag}");
     }
-}
-
-/// `SMALL` as the declarations of a system's library, whose headers include `sys/base.h`.
-const SYSTEM: &str = r#"
-module = "Small"
-default = "1.0.0"
-systems = ["macos", "ios"]
-
-[source]
-tag = "v{version}"
-url = "https://example.com/{tag}/small-{version}.tar.gz"
-root = "small-{version}"
-
-[bindings]
-headers = ["small.h"]
-library = "Small"
-system-library = "SmallKit"
-system-headers = { file = "small.system.h", names = ["sys/base.h"] }
-"#;
-
-const SYSTEM_HEADERS: &[(&str, &str)] = &[("small.system.h", "#define BASE_RESULT int\n")];
-
-#[test]
-fn a_system_library_is_shipped_for_every_system_of_its_recipe() {
-    let recipe = Recipe::parse("small", SYSTEM, SYSTEM_HEADERS).unwrap();
-    let platforms = |recipe: &Recipe, host: &str| -> Vec<String> {
-        recipe
-            .shipped_targets(Target::parse(host).unwrap())
-            .unwrap()
-            .iter()
-            .filter_map(|target| target.bindings_platform())
-            .collect()
-    };
-
-    for host in ["x86_64-unknown-linux-gnu", "aarch64-apple-macosx"] {
-        assert_eq!(
-            platforms(&recipe, host),
-            [
-                "macos-arm64",
-                "macos-x64",
-                "ios-arm64",
-                "ios-simulator-arm64",
-                "ios-simulator-x64"
-            ]
-        );
-    }
-
-    let compiled = parse(&format!("default = \"1.0.0\"\n{SMALL}")).unwrap();
-
-    assert_eq!(
-        platforms(&compiled, "x86_64-unknown-linux-gnu"),
-        ["linux-x64"]
-    );
-}
-
-#[test]
-fn a_recipe_that_compiles_binds_no_system_library() {
-    let text = SMALL.replace(
-        "library = \"libsmall\"",
-        "library = \"libsmall\"\nsystem-library = \"c\"",
-    );
-    let error = parse(&text).unwrap_err();
-
-    assert!(error.contains("compiles nothing"), "{error}");
 }
 
 /// A `.tar.gz` of the folder `small-1.0.0` holding a one-function library.
@@ -401,7 +371,7 @@ fn served_at(body: Vec<u8>, requests: usize) -> String {
 fn served_to(body: Vec<u8>, requests: usize) -> Recipe {
     let address = served_at(body, requests);
 
-    parse(&SMALL.replace("https://example.com", &address)).unwrap()
+    parse(&exporting("small_", &address)).unwrap()
 }
 
 /// Serves `body` to one request.
@@ -583,9 +553,7 @@ fn a_unit_beside_the_recipe_is_compiled_and_not_bound() {
 
     dir.write("in/small-1.0.0/small.h", "int small_answer(void);\n");
     let address = served_at(archive_of(&dir), 1);
-    let text = SMALL
-        .replace("https://example.com", &address)
-        .replace("\"small.c\"", "\"@recipe/answer.cpp\"");
+    let text = exporting("small_", &address).replace("\"small.c\"", "\"@recipe/answer.cpp\"");
     let unit = "extern \"C\" {\n#include \"small.h\"\n\
                 int small_hidden(void) { return 42; }\n\
                 int small_answer(void) { return small_hidden(); }\n}\n";
@@ -647,7 +615,7 @@ fn headers_beside_the_recipe_configure_the_build_and_the_declarations() {
         "#include <small.h>\nint small_answer(void) { return sizeof(Small); }\n",
     );
     let address = served_at(archive_of(&dir), 1);
-    let text = SMALL.replace("https://example.com", &address).replace(
+    let text = exporting("own_", &address).replace(
         "[build]",
         "[build]\nheaders = [\"config.h\", \"names.h\"]\nforced-includes = [\"names.h\"]",
     );
@@ -691,9 +659,8 @@ fn a_patched_library_leaves_the_fetched_source_alone() {
     let dir = TempDir::new("recipe-patched");
     let cache = Cache::new(dir.path().join("cache"));
     let address = served_at(archive(&dir), 1);
-    let text = SMALL
-        .replace("https://example.com", &address)
-        .replace("[source]", "[source]\npatches = [\"small.patch\"]");
+    let text =
+        exporting("small_", &address).replace("[source]", "[source]\npatches = [\"small.patch\"]");
     let generator = jacket_config::env::TEST_BINDGEN
         .os()
         .expect("JACKET_TEST_BINDGEN");
@@ -822,8 +789,7 @@ fn a_recipes_system_folder_hides_the_machines_headers() {
         "int small_answer(void) { return 42; }\n",
     );
     let address = served_at(archive_of(&dir), 1);
-    let text = SMALL
-        .replace("https://example.com", &address)
+    let text = exporting("small_", &address)
         .replace("[build]", "system-includes = [\"include\"]\n\n[build]");
     let recipe = parse(&text).unwrap();
     let generator = jacket_config::env::TEST_BINDGEN
@@ -861,9 +827,7 @@ fn a_cpp_header_finds_the_cpp_library() {
         "int small_answer(void) { return 42; }\n",
     );
     let address = served_at(archive_of(&dir), 1);
-    let text = SMALL
-        .replace("https://example.com", &address)
-        .replace("[build]", "cplusplus = true\n\n[build]");
+    let text = exporting("small_", &address).replace("[build]", "cplusplus = true\n\n[build]");
     let recipe = parse(&text).unwrap();
     let generator = jacket_config::env::TEST_BINDGEN
         .os()
@@ -907,9 +871,7 @@ fn the_methods_of_a_class_are_bound_to_the_library() {
         "#include \"small.h\"\nint Small::answer() const { return value; }\n",
     );
     let address = served_at(archive_of(&dir), 1);
-    let text = SMALL
-        .replace("https://example.com", &address)
-        .replace("small.c\"", "small.cpp\"");
+    let text = exporting("Small", &address).replace("small.c\"", "small.cpp\"");
     let recipe = parse(&text).unwrap();
     let generator = jacket_config::env::TEST_BINDGEN
         .os()
@@ -934,53 +896,6 @@ fn the_methods_of_a_class_are_bound_to_the_library() {
     assert!(
         declarations.contains("#cpp_method #foreign libsmall \""),
         "{declarations}"
-    );
-}
-
-/// A system library's declarations are written on any machine, from the recipe's own headers.
-#[test]
-#[ignore = "needs a compiled jaibindgen in JACKET_TEST_BINDGEN"]
-fn a_system_library_needs_neither_its_sdk_nor_a_compiler() {
-    let dir = TempDir::new("recipe-system");
-    let cache = Cache::new(dir.path().join("cache"));
-
-    dir.write(
-        "in/small-1.0.0/small.h",
-        "#include <sys/base.h>\nBASE_RESULT small_answer(void);\n",
-    );
-    let address = served_at(archive_of(&dir), 1);
-    let text = SYSTEM.replace("https://example.com", &address);
-    let recipe = Recipe::parse("small", &text, SYSTEM_HEADERS).unwrap();
-    let generator = jacket_config::env::TEST_BINDGEN
-        .os()
-        .expect("JACKET_TEST_BINDGEN");
-    let tools = Tools::new(generator.into());
-    let fetched = cache
-        .fetch(&recipe.resolve("1.0.0", System::Ios).unwrap(), None)
-        .unwrap();
-    let texts: Vec<String> = ["aarch64-apple-ios", "x86_64-apple-macosx"]
-        .iter()
-        .map(|target| {
-            let target = Target::parse(target).unwrap();
-            let built = cache
-                .build(&recipe, "1.0.0", Some(&fetched.sha256), &tools, target, &[])
-                .unwrap();
-            let module = built.dir.join("Extensions/Bindings/Small");
-
-            std::fs::read_to_string(module.join("declarations.jai")).unwrap()
-        })
-        .collect();
-
-    assert_eq!(texts[0], texts[1]);
-    assert!(
-        texts[0].contains("Small :: #library,system \"SmallKit\"; @native(external)"),
-        "{}",
-        texts[0]
-    );
-    assert!(
-        texts[0].contains("small_answer :: () -> s32 #c_call #foreign Small;"),
-        "{}",
-        texts[0]
     );
 }
 
@@ -1371,4 +1286,15 @@ fn a_mistake_in_a_group_is_an_error_naming_it() {
 
         assert!(error.contains(says), "{lines}: {error}");
     }
+}
+
+#[test]
+fn a_define_names_the_version_being_built() {
+    let text = SMALL.replace(
+        "units = [\"small.c\"]",
+        "units = [\"small.c\"]\ndefines = [\"SMALL_VERSION=v{version}\", \"PLAIN\"]",
+    );
+    let resolved = parse(&text).unwrap().resolve("1.2", System::Linux).unwrap();
+
+    assert_eq!(resolved.build.defines, ["SMALL_VERSION=v1.2", "PLAIN"]);
 }

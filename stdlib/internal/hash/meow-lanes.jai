@@ -19,7 +19,7 @@ mask_lengths: [32] u8 = u8.[255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 25
 shift_adjustments: [32] u8 = u8.[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15];
 
 // Stops the program with a message on an x64 processor without AES-NI, which the mixing steps run.
-// Compile-time execution and other processors compute them.
+// Compile-time execution computes them; a build for another CPU stops here.
 require_aes :: () {
     #if CPU == .X64 {
         if #compile_time || aes_found return;
@@ -34,6 +34,8 @@ require_aes :: () {
         aes_found = (c & (1 << 25)) != 0;
 
         if !aes_found assert(false, "meow_hash needs a processor with AES-NI");
+    } else {
+        #assert CPU == .X64 "meow_hash needs an x64 CPU: its hash is held in x86 registers and computed with AES instructions.";
     }
 }
 
@@ -51,16 +53,11 @@ mix_lanes :: (r1: Lane, r2: Lane, r3: Lane, r4: Lane, r5: Lane, i1: Lane, i2: La
 
 // One mixing step that reads its four input vectors from `Source + Offset`, at byte offsets 15, 0, 1 and 16.
 mix_block :: (r1: Lane, r2: Lane, r3: Lane, r4: Lane, r5: Lane, Source: *u8, $Offset: s64) #expand {
-    base := Source + Offset;
-    p15 := base + 15;
-    p1 := base + 1;
-    p16 := base + 16;
-
     #asm {
-        movdqu.x i1:, [p15];
-        movdqu.x i2:, [base];
-        movdqu.x i3:, [p1];
-        movdqu.x i4:, [p16];
+        movdqu.x i1:, [Source + Offset + 15];
+        movdqu.x i2:, [Source + Offset];
+        movdqu.x i3:, [Source + Offset + 1];
+        movdqu.x i4:, [Source + Offset + 16];
     }
 
     mix_lanes(r1, r2, r3, r4, r5, i1, i2, i3, i4);
@@ -90,17 +87,12 @@ absorb_blocks :: (Count: u64, Source: *void, h0: Lane, h1: Lane, h2: Lane, h3: L
         remaining -= 1;
 
         if prefetch_ahead {
-            ahead := block + PREFETCH_DISTANCE;
-            ahead1 := ahead + 0x40;
-            ahead2 := ahead + 0x80;
-            ahead3 := ahead + 0xc0;
-
             #if CPU == .X64 {
                 #asm {
-                    prefetcht0 [ahead];
-                    prefetcht0 [ahead1];
-                    prefetcht0 [ahead2];
-                    prefetcht0 [ahead3];
+                    prefetcht0 [block + PREFETCH_DISTANCE];
+                    prefetcht0 [block + PREFETCH_DISTANCE + 0x40];
+                    prefetcht0 [block + PREFETCH_DISTANCE + 0x80];
+                    prefetcht0 [block + PREFETCH_DISTANCE + 0xc0];
                 }
             }
         }

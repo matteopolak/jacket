@@ -9,8 +9,8 @@ Adds an iOS target, C library bindings at any version, a language specification 
 #### Language and compiler
 
 - `Code_Block` from `compiler_get_nodes` has `parent` and `owning_statement`.
-- A call's `arguments_sorted` follows the parameters, with defaults and variadic values as `Code_Make_Varargs`.
 - `struct #align N` and `union #align N` align the whole type.
+- A call's `arguments_sorted` follows the parameters, with defaults and variadic values as `Code_Make_Varargs`.
 - `-backend direct` no longer calls straight-line `inline` procedures; their bodies go at the call.
 - `Extensions/SIMD` operations compile to vector instructions in unoptimized builds too (LLVM, `direct` on x86-64).
 - `jaic -module_units -cache <dir>` rebuilds an optimized program after an edit by optimizing only the folders the edit changed.
@@ -57,6 +57,8 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - `jacket dep add` adds SDL3, raylib, lz4, xxHash, mimalloc, HarfBuzz or ImGui at any version ([recipes](docs/tools/recipes.md)).
 - Such a library is imported as `Extensions/Bindings/<Name>`.
 - `jacket dep add` also adds game libraries: GLFW, miniaudio, ufbx, ENet, zstd, Box2D, SQLite, cgltf, Opus, SPIRV-Reflect, VMA.
+- `jacket dep add` also adds Lua, SPIRV-Cross, OpenXR, RenderDoc, Tracy, Box3D, KTX, Basis Universal, stb, sokol.
+- A library build that misses a system header says which package to install.
 - Releases ship these libraries already built at their default versions; other versions build on your machine.
 - `jacket dep sync --target` builds a library's bindings for another system or CPU.
 - `pl_mpeg` binds the MPEG-1 video and MP2 audio decoder.
@@ -95,6 +97,14 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - A `Code` variable holding `#code,null` is false at run time, as `#if` has it.
 - Macro result types can use a `Code` argument's `.type`, as in `-> body.type`.
 - **Breaking:** `size_of` and `align_of` take a type: write `size_of(type_of(x))` for a value.
+- **Breaking:** `#asm` in a program for another CPU, 32-bit x86 included, is an error.
+- **Breaking:** `#asm` runs each written instruction: SHA without SHA-NI now faults.
+- **Breaking:** eighteen `#asm` spellings no processor has, and AVX-512ER, are removed.
+- **Breaking:** `meow_hash` builds only for x64. `Extensions/Digest`'s `meow` runs everywhere.
+- **Breaking:** `cpuid` in a plain `#run` describes the target's processor, not this machine's.
+- `#asm ARM64 { }` holds arm64 instructions, run natively or at compile time, with editor completion.
+- `jailint` rule `unportable_asm` reports `#asm` blocks a build for another CPU cannot hold.
+- `#asm` takes every x86-64 instruction up to AVX-512, with `!d`, `!u` and `!z` rounding.
 - **Breaking:** a name that two `using`s bring in is ambiguous, and `..` spreads only into a variadic parameter.
 - **Breaking:** in a cross build a plain `#run` describes the target, and `#run,host` this machine.
 - **Breaking:** a `#run,host` that cannot run is an error, and `JAIC_NO_HOST_TWIN` is gone.
@@ -136,7 +146,16 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - A `main` private to its file is an error under `jaic -interp` too, and the error says so.
 - `jailint` no longer offers to delete a declaration after an `#if` that holds `#scope_file`.
 - `#bake_arguments` that fixes every polymorph variable runs the `#modify` block on the values.
+- VS Code stops tests started from a lens, opens generated code and survives builds that print a lot.
+- In `#insert` replacements, `return` leaves the macro, and backticks and `remove` work.
 - Members below their type's alignment (`#align`, `#no_padding`) no longer fault on strict-alignment targets.
+- An invalid memory access in compile-time code is reported at its own line, not at the last call's.
+- A build program run with `-cache` uses an edited standard library file, not the version it kept.
+- The report of an invalid memory access in compile-time code always lists the calls around it.
+- Arguments after the first of a `..Code` parameter are no longer run.
+- Debuggers show the members of anonymous structs and unions, and of `using Type;`.
+- The language server no longer stops answering after an edit that leaves a file's text unchanged.
+- The editor's inline, extract, rename and `#run` replacement actions no longer change what the code does.
 - `return 1, b = 2;` works when the first result has no name.
 - A `return` that writes one result twice is an error.
 - A named `return` that leaves out an unnamed result is a compile error, not a run-time trap.
@@ -153,6 +172,8 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - A cross link that misses a standard-library C library says jacket cannot build it.
 - `jacket dep sync` lists every missing tool at once, and Apple errors link to Xcode.
 - A wasm build fails, naming the library, instead of writing a module that cannot load.
+- `jaibindgen` and `generate_bindings` use this machine's libclang; releases no longer ship one.
+- On Windows, `jaifmt` and `jaibindgen` no longer need the Visual C++ redistributable.
 - macOS programs and compile-time code open system frameworks by their relative paths. (#116, @diimdeep)
 - A build script that exits after a failed program no longer hides that program's errors in the editor.
 - A fix preview cuts a long line around the change, as diagnostics cut source lines.
@@ -209,10 +230,15 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - On Windows, relative source paths and `#filepath` work where real paths cannot be resolved, as in sandboxes.
 - `#target_features` procedures now get SIMD table lookups and SHA instructions from inline procedures.
 - With LLVM, a program builds to the same bytes whatever the number of threads.
+- Compile-time code that asks for more memory than exists gets null; the editor and `jailint` no longer hang.
+- Compile-time code that calls `fork` or `forkpty` no longer mixes up the processes' memory or hangs.
 
 #### Standard library
 
-- `Extensions/File`, `File` and `File_Utilities` work with paths past 260 characters on Windows.
+- Reading an `Http` response into temporary storage no longer crashes the next request, and small bodies don't leak.
+- `Jai_Lexer` reads escapes, notes, numbers, here-strings and non-ASCII names as the compiler does.
+- `Program_Print` keeps the result names of `return name = value`, cast modifiers, quoted notes and `#as`.
+- `Extensions/File`, `File`, `File_Utilities`, `Io.open_file` and `Simp` images work with long Windows paths.
 - Containers assert when an allocator misaligns storage for a type aligned above 16 bytes.
 - Managed PostgreSQL starts on Windows when an elevated user has no rights of their own on its folders.
 - `Curl` on Linux and Windows declares its polling, WebSocket and URL flags, and `harfbuzz` its version.
@@ -252,8 +278,20 @@ Adds an iOS target, C library bindings at any version, a language specification 
 
 #### Tools and editors
 
+- gdb knows a global variable of an LLVM-built program by its name.
+- `jaic` never overwrites a source file it read or a `<name>.o` you keep, and concurrent builds don't collide.
+- A Linux link missing a system library now names the packages to install.
+- `jacket dep remove` keeps uncommitted and unpushed work, and `jacket dep` commands run one at a time.
+- `jacket watch` builds again after edits in import folders outside the project.
+- `jacket test`, `bench` and `doc` refuse a project whose `[toolchain] version` is another release.
+- An output folder that holds the project is refused; `jacket clean` removed your `out/`, `cache/` and `run/`.
+- `jacket test` and `jacket bench` find modules in the project's `modules` folder.
+- `jacket test --interp` reports a file that does not compile once, not as every test failing.
+- `jailint --fix` no longer adds `#load` lines to a test file it fixes.
+- `jacket migrate --apply` handles files loaded from another repository or a submodule.
 - A playground program that waits for the page, such as with `load_asset`, no longer fails.
 - `jacket doc --check` runs the editor blocks, so one that no longer compiles fails it.
+- `jacket doc` sites fit 320 pixel screens, and short examples keep line numbers beside their lines.
 - `jaifmt --stdin` fails when the formatted source cannot be written.
 - `jacket test` reports a broken declaration that nothing in a doc example calls.
 - `--help`, `--version` and listings no longer panic into `| head`; a full disk fails.

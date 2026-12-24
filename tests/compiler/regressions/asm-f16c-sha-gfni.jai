@@ -1,12 +1,13 @@
+// test: only(.X64, reason = "x86-64 `#asm`")
 // F16C, SHA and GFNI #asm instructions against answers that do not come from the
-// implementation (the SHA blocks here compute with ordinary operations; asm-sha-hardware.jai runs
-// them as instructions): FIPS 180-4 digests computed with the SHA message and round
-// instructions, GF(2^8) products and affine maps against plain Jai arithmetic and
+// implementation, each where the processor has it: FIPS 180-4 digests computed with the SHA
+// message and round instructions, GF(2^8) products and affine maps against plain Jai arithmetic and
 // the AES S-box, and half-precision conversions against exact values and a
 // rounding reference built from float64 comparisons. The F16C hashes were recorded
 // with the same sequences on x86-64 (Rosetta 2 with ROSETTA_ADVERTISE_AVX=1, which
 // implements F16C); SHA and GFNI had no x86 hardware available.
 #import "Basic";
+#import "Machine_X64";
 
 failures := 0;
 
@@ -345,7 +346,7 @@ check_f16c :: () {
     }
 
     // EVEX: sixteen lanes and write masks on half-sized elements.
-    {
+    if has(.AVX512F) {
         fs: [16] float32;
         for 0..15 fs[it] = cast(float32) it;
 
@@ -811,10 +812,17 @@ check_gfni :: () {
     }
 }
 
+has :: (feature: x86_Feature_Flag) -> bool {
+    found := check_feature(get_cpu_info().feature_leaves, feature);
+    if !found print("skip: the processor has no %\n", feature);
+
+    return found;
+}
+
 main :: () {
-    check_f16c();
-    check_sha();
-    check_gfni();
+    if has(.F16C) check_f16c();
+    if has(.SHA) check_sha();
+    if has(.GFNI) check_gfni();
     if failures exit(1);
 
     print("ok\n");

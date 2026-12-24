@@ -38,10 +38,17 @@ intern_name :: (lexer: *J.Lexer, name: string, token_to_fill: *J.Token) -> J.Poo
 // Skips spaces, control bytes and comments, then lexes the next token. At the end of the input it
 // returns an `.END_OF_INPUT` token.
 scan_next_token :: (lexer: *J.Lexer) -> *J.Token {
+    if lexer.input_cursor == 0 skip_file_prologue(lexer);
+
     while true {
         c := look(lexer, 0);
         if c >= 0 && c <= 32 {
             eat_character(lexer);
+            continue;
+        }
+
+        if no_break_space_at(lexer, 0) {
+            eat_characters(lexer, 2);
             continue;
         }
 
@@ -74,7 +81,7 @@ scan_next_token :: (lexer: *J.Lexer) -> *J.Token {
         lexer.previous_token_line_number = lexer.current_line_number;
     }
 
-    if opens_identifier(cast(u8) c) return scan_word(lexer);
+    if name_opens(lexer, 0) return scan_word(lexer);
     if opens_number(c) || (c == #char "." && opens_number(look(lexer, 1))) return scan_number(lexer);
     if c == #char "\"" return scan_string(lexer);
     if c == 64 return scan_note(lexer);
@@ -85,7 +92,7 @@ scan_next_token :: (lexer: *J.Lexer) -> *J.Token {
 
         eat_character(lexer);
 
-        if look(lexer, 0) >= 0 && opens_identifier(cast(u8) look(lexer, 0)) {
+        if name_opens(lexer, 0) {
             result := scan_word(lexer);
             result.ident_is_backticked = true;
             result.l0 = line;
@@ -95,9 +102,16 @@ scan_next_token :: (lexer: *J.Lexer) -> *J.Token {
         }
 
         report_parse_error(lexer, "backtick requires an identifier");
+        result := claim_token_slot(lexer);
+        result.type = .ERROR;
+        result.l0 = line;
+        result.c0 = column;
+        close_token_span(lexer, result);
+
+        return result;
     }
 
-    if c == #char "#" && matches_text(lexer, "#string") && !in_identifier_body(look(lexer, 7)) {
+    if c == #char "#" && matches_text(lexer, "#string") && !name_continues(lexer, 7) {
         line := lexer.current_line_number;
         column := lexer.current_character_index;
 
@@ -110,7 +124,13 @@ scan_next_token :: (lexer: *J.Lexer) -> *J.Token {
             return token;
         }
 
-        return make_one_character_token(lexer, .ERROR);
+        result := claim_token_slot(lexer);
+        result.type = .ERROR;
+        result.l0 = line;
+        result.c0 = column;
+        close_token_span(lexer, result);
+
+        return result;
     }
 
     token_type, width := punctuation(lexer);
@@ -121,6 +141,12 @@ scan_next_token :: (lexer: *J.Lexer) -> *J.Token {
     close_token_span(lexer, result);
 
     return result;
+}
+
+// Skips a byte order mark and a `#!` line at the start of the input.
+skip_file_prologue :: (lexer: *J.Lexer) {
+    if matches_text(lexer, "\xEF\xBB\xBF") eat_characters(lexer, 3);
+    if matches_text(lexer, "#!") skip_line(lexer);
 }
 
 // Consumes `count` characters.
@@ -134,9 +160,25 @@ has_radix_prefix :: (lexer: *J.Lexer, letter: u8) -> bool {
     return look(lexer, 0) == #char "0" && (next == letter || next == letter - 32);
 }
 
-// Returns whether `c` can continue an identifier: a letter, digit or `_`.
+// Returns whether `c` can continue an identifier: a letter, digit, `_` or non-ASCII byte.
 in_identifier_body :: (c: s32) -> bool {
     return c >= 0 && c <= 255 && (opens_identifier(cast(u8) c) || (c >= #char "0" && c <= #char "9"));
+}
+
+// Returns whether an identifier can start `ahead` bytes from here. A no-break space cannot start one.
+name_opens :: (lexer: *J.Lexer, ahead: s64) -> bool {
+    c := look(lexer, ahead);
+    return c >= 0 && opens_identifier(cast(u8) c) && !no_break_space_at(lexer, ahead);
+}
+
+// Returns whether the byte `ahead` bytes from here continues an identifier.
+name_continues :: (lexer: *J.Lexer, ahead: s64) -> bool {
+    return in_identifier_body(look(lexer, ahead)) && !no_break_space_at(lexer, ahead);
+}
+
+// Returns whether U+00A0 is `ahead` bytes from here.
+no_break_space_at :: (lexer: *J.Lexer, ahead: s64) -> bool {
+    return look(lexer, ahead) == 0xc2 && look(lexer, ahead + 1) == 0xa0;
 }
 
 // Returns the number of newlines in a string token's value, or 0 for a token that isn't a string.
@@ -211,7 +253,7 @@ read_hex_escape :: (lexer: *J.Lexer, type: J.Hex_Digit_Type) -> (value: u8, succ
 // position. Fails an `assert` when `TOKEN_WINDOW` tokens are already queued.
 claim_token_slot :: (lexer: *J.Lexer) -> *J.Token {
     Basic.assert(lexer.num_incoming_tokens < J.TOKEN_WINDOW, "lexer lookahead exceeds its public token capacity");
-    index := (lexer.token_array_cursor + lexer.num_incoming_tokens) % J.TOKEN_WINDOW;
+    index := (lexer.token_array_cursor + lexer.num_incoming_tokens) % lexer.tokens.count;
     token := *lexer.tokens[index];
     token.* = .{};
     token.l0 = lexer.current_line_number;
@@ -230,12 +272,12 @@ exponent_overflows_float32 :: inline (value: float64) -> bool {
     return exponent > FLOAT32_MAX_EXPONENT || exponent < FLOAT32_MIN_EXPONENT;
 }
 
-// Lexes a `0h` float given by its bits: up to 8 hex digits are read as `float32` bits, more as
-// `float64` bits. A count other than 4, 8 or 16 is a parse error.
+// Lexes a `0h` float given by its bits: 4 hex digits are `float16` bits, 8 `float32`, 16 `float64`
+// and 32 `float128`. Any other count is a parse error.
 scan_hex_float :: (lexer: *J.Lexer, result: *J.Token) -> *J.Token #no_aoc {
     if has_radix_prefix(lexer, #char "h") eat_characters(lexer, 2);
 
-    bits: u64;
+    high, bits: u64;
     count: s64 = 0;
 
     while true {
@@ -248,6 +290,7 @@ scan_hex_float :: (lexer: *J.Lexer, result: *J.Token) -> *J.Token #no_aoc {
         digit := hex_value(c);
         if digit < 0 break;
 
+        high = (high << 4) | (bits >> 60);
         bits = (bits << 4) | cast(u64) digit;
         count += 1;
         eat_character(lexer);
@@ -255,17 +298,62 @@ scan_hex_float :: (lexer: *J.Lexer, result: *J.Token) -> *J.Token #no_aoc {
 
     result.type = .NUMBER;
     result.value_flags = .NUMBER | .HEX | .FLOAT;
-    if count != 4 && count != 8 && count != 16 report_parse_error(lexer, "0h float bit patterns require 4, 8 or 16 digits");
+    if count != 4 && count != 8 && count != 16 && count != 32 report_parse_error(lexer, "0h float bit patterns require 4, 8, 16 or 32 digits");
 
-    if count <= 8 result.float64_value = cast(float64) cast,force(float32) cast(u32) bits;
+    if count <= 4 result.float64_value = half_to_float64(cast(u16) bits);
+    else if count <= 8 result.float64_value = cast(float64) cast,force(float32) cast(u32) bits;
     else {
-        result.float64_value = cast,force(float64) bits;
-        result.value_flags |= .DEFAULTS_TO_FLOAT64;
+        if count <= 16 result.float64_value = cast,force(float64) bits;
+        else result.float64_value = quad_to_float64(high, bits);
+        result.value_flags |= .DEFAULTS_TO_FLOAT64 | .REQUIRES_FLOAT64;
     }
 
     close_token_span(lexer, result);
 
     return result;
+}
+
+// The value of the `float16` with bits `bits`.
+half_to_float64 :: (bits: u16) -> float64 {
+    sign := ((cast(u64) bits) >> 15) << 63;
+    exponent := ((cast(u64) bits) >> 10) & 0x1f;
+    fraction := cast(u64) bits & 0x3ff;
+
+    if exponent == 0 {
+        // Subnormal: a whole number of 2^-24.
+        magnitude := cast(float64) fraction * 0h3e70000000000000;
+        return cast,force(float64) (sign | cast,force(u64) magnitude);
+    }
+
+    rebased := exponent - 15 + 1023;
+    if exponent == 0x1f rebased = 0x7ff;
+
+    return cast,force(float64) (sign | (rebased << 52) | (fraction << 42));
+}
+
+// The `float64` nearest to the `float128` whose bits are `high` then `low`, to within a rounding.
+quad_to_float64 :: (high: u64, low: u64) -> float64 {
+    sign := high & 0x8000000000000000;
+    exponent := cast(s64) ((high >> 48) & 0x7fff);
+    fraction := cast(float64) (high & 0xffffffffffff) * 0h3cf0000000000000 + cast(float64) low * 0h38f0000000000000;
+
+    // Zero and the `float128` subnormals are far below the smallest `float64`.
+    magnitude: float64 = 0;
+
+    if exponent == 0x7fff {
+        magnitude = ifx fraction == 0 then 0h7ff0000000000000 else 0h7ff8000000000000;
+    } else if exponent - 16383 > 1023 {
+        magnitude = 0h7ff0000000000000;
+    } else if exponent - 16383 >= -1022 {
+        power := cast(u64) (exponent - 16383 + 1023) << 52;
+        magnitude = (1.0 + fraction) * cast,force(float64) power;
+    } else if exponent - 16383 >= -1076 {
+        // A `float64` subnormal, scaled in two steps so that each power of two is a normal number.
+        power := cast(u64) (exponent - 16383 + 1023 + 1022) << 52;
+        magnitude = (1.0 + fraction) * cast,force(float64) power * 0h0010000000000000;
+    }
+
+    return cast,force(float64) (sign | cast,force(u64) magnitude);
 }
 
 // Lexes an identifier, giving keywords their own token type.
@@ -288,6 +376,12 @@ scan_note :: (lexer: *J.Lexer) -> *J.Token {
     close_token_span(lexer, result);
 
     return result;
+}
+
+// Returns whether the input is at a number's decimal point: a `.` that starts neither `..` nor a
+// member access such as `1.foo`.
+ends_in_point :: (lexer: *J.Lexer) -> bool {
+    return look(lexer, 0) == #char "." && look(lexer, 1) != #char "." && !name_opens(lexer, 1);
 }
 
 // Lexes a decimal, `0x` hexadecimal, `0b` binary or `0h` float literal.
@@ -353,10 +447,11 @@ scan_number :: (lexer: *J.Lexer) -> *J.Token #no_aoc {
     fraction_start: s64 = -1;
     fraction_last_nonzero: s64 = -1;
     fraction_count: s64 = 0;
+    leading_zeros: s64 = 0;
 
     while opens_number(look(lexer, 0)) || look(lexer, 0) == #char "_" eat_character(lexer);
 
-    if look(lexer, 0) == #char "." && look(lexer, 1) != #char "." {
+    if ends_in_point(lexer) {
         floating = true;
         eat_character(lexer);
         fraction_start = lexer.input_cursor;
@@ -365,18 +460,20 @@ scan_number :: (lexer: *J.Lexer) -> *J.Token #no_aoc {
             if look(lexer, 0) != #char "_" {
                 fraction_count += 1;
                 if look(lexer, 0) != #char "0" fraction_last_nonzero = fraction_count;
+                else if fraction_last_nonzero < 0 leading_zeros += 1;
             }
 
             eat_character(lexer);
         }
 
-        if look(lexer, 0) == #char "." && look(lexer, 1) != #char "." {
+        if ends_in_point(lexer) {
             eat_character(lexer);
             report_parse_error(lexer, "number has a second decimal point");
         }
     }
 
-    if look(lexer, 0) == #char "e" || look(lexer, 0) == #char "E" {
+    // An `e` that starts a name, as in `1else`, is not an exponent.
+    if (look(lexer, 0) == #char "e" || look(lexer, 0) == #char "E") && (opens_number(look(lexer, 1)) || !name_continues(lexer, 1)) {
         floating = true;
         eat_character(lexer);
         if look(lexer, 0) == #char "+" || look(lexer, 0) == #char "-" eat_character(lexer);
@@ -407,10 +504,21 @@ scan_number :: (lexer: *J.Lexer) -> *J.Token #no_aoc {
 
         result.float64_value = value;
         result.value_flags |= .FLOAT;
-        precise := fraction_last_nonzero > 8;
+        // Below one, the zeros before the first other digit don't count.
+        digits := fraction_last_nonzero;
+        below_one := true;
+
+        for c: spelling {
+            if c == #char "." || c == #char "e" || c == #char "E" break;
+            if c != #char "0" below_one = false;
+        }
+
+        if below_one digits -= leading_zeros;
+
+        precise := digits > 8;
         if precise result.value_flags |= .REQUIRES_FLOAT64_DUE_TO_SIGNIFICANT_DIGITS;
         if precise || exponent_overflows_float32(value) result.value_flags |= .REQUIRES_FLOAT64;
-        else if fraction_last_nonzero >= 8 result.value_flags |= .DEFAULTS_TO_FLOAT64;
+        else if digits >= 8 result.value_flags |= .DEFAULTS_TO_FLOAT64;
     } else {
         value: u64;
         overflow := false;
@@ -439,10 +547,19 @@ scan_number :: (lexer: *J.Lexer) -> *J.Token #no_aoc {
 scan_string :: (lexer: *J.Lexer) -> *J.Token {
     result := claim_token_slot(lexer);
     result.type = .STRING;
+    eat_character(lexer);
+    result.string_value = read_string_body(lexer);
+    close_token_span(lexer, result);
+
+    return result;
+}
+
+// Consumes a string literal from just after its opening quote and returns its value, escapes
+// decoded, allocated with `context.allocator`. Reports a parse error when it isn't closed.
+read_string_body :: (lexer: *J.Lexer) -> string {
     builder: Basic.String_Builder;
 
     Basic.init_string_builder(*builder);
-    eat_character(lexer);
     closed := false;
 
     while look(lexer, 0) >= 0 {
@@ -469,8 +586,16 @@ scan_string :: (lexer: *J.Lexer) -> *J.Token {
         else if c == #char "r" Basic.append(*builder, cast(u8) 13);
         else if c == #char "t" Basic.append(*builder, cast(u8) 9);
         else if c == #char "0" Basic.append(*builder, cast(u8) 0);
-        else if c == #char "\\" || c == #char "\"" Basic.append(*builder, cast(u8) c);
-        else if c == #char "x" || c == #char "u" || c == #char "U" {
+        else if c == #char "e" Basic.append(*builder, cast(u8) 0x1b);
+        else if c == #char "a" Basic.append(*builder, cast(u8) 0x07);
+        else if c == #char "b" Basic.append(*builder, cast(u8) 0x08);
+        else if c == #char "f" Basic.append(*builder, cast(u8) 0x0c);
+        else if c == #char "v" Basic.append(*builder, cast(u8) 0x0b);
+        else if c == #char "%" Basic.append(*builder, cast(u8) 0x1f);
+        else if c == #char "\\" || c == #char "\"" || c == #char "'" Basic.append(*builder, cast(u8) c);
+        else if c == 10 {
+            // A backslash at the end of a line joins it to the next.
+        } else if c == #char "x" || c == #char "u" || c == #char "U" {
             digits: s64 = 2;
             kind := J.Hex_Digit_Type.ASCII_8_BIT;
 
@@ -525,11 +650,11 @@ scan_string :: (lexer: *J.Lexer) -> *J.Token {
 
     if !closed report_parse_error(lexer, "unterminated string literal");
 
-    result.string_value = Basic.builder_to_string(*builder);
-    Basic.free_buffers(*builder);
-    close_token_span(lexer, result);
+    value := Basic.builder_to_string(*builder);
 
-    return result;
+    Basic.free_buffers(*builder);
+
+    return value;
 }
 
 // Reads the flags (`,cr`, `,\%`) and the terminator name, which may sit on later lines after
@@ -552,7 +677,7 @@ scan_heredoc :: (lexer: *J.Lexer) -> *J.Token {
             eat_character(lexer);
             if look(lexer, 0) == #char "%" escape_percent = true;
             if look(lexer, 0) >= 0 eat_character(lexer);
-        } else if matches_text(lexer, "cr") && !in_identifier_body(look(lexer, 2)) {
+        } else if matches_text(lexer, "cr") && !name_continues(lexer, 2) {
             eat_character(lexer);
             eat_character(lexer);
             cr = true;
@@ -562,14 +687,14 @@ scan_heredoc :: (lexer: *J.Lexer) -> *J.Token {
         }
     }
 
-    if look(lexer, 0) < 0 || !opens_identifier(cast(u8) look(lexer, 0)) {
+    if !name_opens(lexer, 0) {
         report_parse_error(lexer, "here-string requires a terminator identifier");
         return null;
     }
 
     ident_start := lexer.input_cursor;
 
-    while in_identifier_body(look(lexer, 0)) eat_character(lexer);
+    while name_continues(lexer, 0) eat_character(lexer);
 
     delimiter := string.{ lexer.input_cursor - ident_start, lexer.input.data + ident_start };
 
@@ -588,7 +713,7 @@ scan_heredoc :: (lexer: *J.Lexer) -> *J.Token {
 
         while look(lexer, 0) == #char " " || look(lexer, 0) == #char "\t" eat_character(lexer);
 
-        if matches_text(lexer, delimiter) && !in_identifier_body(look(lexer, delimiter.count)) {
+        if matches_text(lexer, delimiter) && !name_continues(lexer, delimiter.count) {
             content := string.{ line_start - start, lexer.input.data + start };
 
             for 1..delimiter.count eat_character(lexer);
@@ -611,8 +736,8 @@ scan_heredoc :: (lexer: *J.Lexer) -> *J.Token {
                     continue;
                 }
 
-                if c == #char "\r" && !cr && i + 1 < content.count && content[i + 1] == 10 continue;
-                if c == 10 && cr && (i == 0 || content[i - 1] != #char "\r") Basic.append(*builder, cast(u8) 13);
+                if c == #char "\r" continue;
+                if c == 10 && cr Basic.append(*builder, cast(u8) 13);
 
                 Basic.append(*builder, c);
             }
@@ -639,13 +764,42 @@ scan_heredoc :: (lexer: *J.Lexer) -> *J.Token {
 }
 
 // Consumes an identifier, stores its name in `result` and returns the name, which lives in the
-// lexer's atom pool. Reports a parse error when it is longer than `IDENT_LENGTH_LIMIT`.
+// lexer's atom pool. A backslash, with any blanks after it, joins what follows to the name. Reports
+// a parse error when it is longer than `IDENT_LENGTH_LIMIT`.
 read_identifier :: (lexer: *J.Lexer, result: *J.Token) -> string {
+    joined: Basic.String_Builder;
+
+    defer Basic.free_buffers(*joined);
+
     start := lexer.input_cursor;
 
-    while in_identifier_body(look(lexer, 0)) eat_character(lexer);
+    while name_continues(lexer, 0) eat_character(lexer);
 
     text := string.{ lexer.input_cursor - start, lexer.input.data + start };
+    separated := false;
+
+    while look(lexer, 0) == #char "\\" {
+        if !separated Basic.append(*joined, text);
+
+        separated = true;
+
+        eat_character(lexer);
+
+        while look(lexer, 0) == #char " " || look(lexer, 0) == #char "\t" eat_character(lexer);
+
+        part := lexer.input_cursor;
+
+        while name_continues(lexer, 0) eat_character(lexer);
+
+        if part == lexer.input_cursor break;
+
+        Basic.append(*joined, string.{ lexer.input_cursor - part, lexer.input.data + part });
+    }
+
+    if separated text = Basic.builder_to_string(*joined);
+
+    defer if separated Basic.free(text);
+
     if text.count > J.IDENT_LENGTH_LIMIT report_parse_error(lexer, "identifier exceeds maximum length");
 
     name := intern_name(lexer, text, result);
@@ -655,11 +809,58 @@ read_identifier :: (lexer: *J.Lexer, result: *J.Token) -> string {
     return name;
 }
 
-// Consumes input up to the next space or control byte and returns a copy of it, allocated with
-// `context.allocator`.
+// Consumes a note's text and returns a copy of it, allocated with `context.allocator`. The text
+// stops at a space, a control byte or a `)`, `]` or `}` that closes nothing it opened; inside its
+// own brackets it runs on to the end of the line. A note that starts with `"` is read as a string.
 read_note_text :: (lexer: *J.Lexer) -> string {
+    if look(lexer, 0) == #char "\"" {
+        eat_character(lexer);
+        return read_string_body(lexer);
+    }
+
     start := lexer.input_cursor;
-    while look(lexer, 0) > 32 eat_character(lexer);
+    open: [..] u8;
+
+    defer Basic.array_free(open);
+    quotes := 0;
+
+    while look(lexer, 0) >= 0 {
+        c := look(lexer, 0);
+
+        if open.count == 0 {
+            if c <= 32 || c == #char ")" || c == #char "]" || c == #char "}" break;
+        } else if c == 10 break;
+
+        if c == #char "(" Basic.array_add(*open, cast(u8) #char ")");
+        else if c == #char "[" Basic.array_add(*open, cast(u8) #char "]");
+        else if c == #char "{" Basic.array_add(*open, cast(u8) #char "}");
+        else if c == #char ")" || c == #char "]" || c == #char "}" {
+            // Closes the innermost group of its kind and any opened inside that one.
+            for < open if it == c {
+                open.count = it_index;
+                break;
+            }
+        } else if c == #char "\"" {
+            quotes += 1;
+
+            if open.count {
+                eat_character(lexer);
+
+                while look(lexer, 0) >= 0 && look(lexer, 0) != #char "\"" {
+                    if look(lexer, 0) == #char "\\" eat_character(lexer);
+                    eat_character(lexer);
+                }
+
+                if look(lexer, 0) == #char "\"" quotes += 1;
+            }
+        }
+
+        eat_character(lexer);
+    }
+
+    if open.count report_parse_error(lexer, "a note's bracket is not closed on its line");
+    else if quotes % 2 report_parse_error(lexer, "a quote in a note is not closed before the next whitespace");
+
     return Basic.copy_string(.{ lexer.input_cursor - start, lexer.input.data + start });
 }
 
@@ -669,7 +870,7 @@ token_ahead :: (lexer: *J.Lexer, lookahead_index: s32) -> *J.Token {
     wanted := lookahead_index + 1;
     while lexer.num_incoming_tokens < wanted scan_next_token(lexer);
 
-    slot := (lexer.token_array_cursor + lookahead_index) % J.TOKEN_WINDOW;
+    slot := (lexer.token_array_cursor + lookahead_index) % lexer.tokens.count;
 
     return *lexer.tokens[slot];
 }
@@ -687,9 +888,9 @@ close_token_span :: (lexer: *J.Lexer, token: *J.Token) {
     token.c1 = lexer.current_character_index;
 }
 
-// True for a character that can begin an identifier: a letter or `_`.
+// True for a byte that can begin an identifier: a letter, `_` or any byte of a non-ASCII character.
 opens_identifier :: inline (c: u8) -> bool {
-    if c == #char "_" return true;
+    if c == #char "_" || c >= 0x80 return true;
     lowered := c | 0x20;
     return lowered >= #char "a" && lowered <= #char "z";
 }

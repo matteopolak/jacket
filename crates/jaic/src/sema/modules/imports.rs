@@ -258,8 +258,15 @@ impl Compiler {
                         return Ok(id);
                     }
 
-                    self.ns.failed_imports.push((host, name.to_string()));
-                    let error = self.module_not_found(&wanted, &dir, import.span);
+                    self.ns
+                        .failed_imports
+                        .push((host.clone(), name.to_string()));
+                    let mut error = self.module_not_found(&wanted, &dir, import.span);
+
+                    // The build program answered, with something that is not there.
+                    if let Some(offer) = offered(&provided, &host, name) {
+                        error = error.with_note(crate::source::Span::NONE, missing_offer(offer));
+                    }
 
                     self.ide_record_missing_module(from_scope, import.span, &wanted, &dir, &error);
 
@@ -434,12 +441,7 @@ impl Compiler {
         import: &ast::Import,
     ) -> Result<Option<ModuleId>> {
         let span = import.span;
-        let Some(provided) = provided
-            .iter()
-            .rev()
-            .find(|p| p.target == name && (p.host.is_empty() || p.host == host))
-            .cloned()
-        else {
+        let Some(provided) = offered(provided, host, name).cloned() else {
             return Ok(None);
         };
         let entry = match provided.kind {
@@ -488,6 +490,33 @@ impl Compiler {
             Some(w) => crate::build::import_rules(&w, self.meta.workspace),
             None => (Vec::new(), Vec::new()),
         }
+    }
+}
+
+/// The latest `provide_import` answer for `host`'s import of `name`.
+fn offered<'a>(
+    provided: &'a [ProvidedImport],
+    host: &str,
+    name: &str,
+) -> Option<&'a ProvidedImport> {
+    provided
+        .iter()
+        .rev()
+        .find(|p| p.target == name && (p.host.is_empty() || p.host == host))
+}
+
+/// What to say about an answer that led to no file.
+fn missing_offer(offer: &ProvidedImport) -> String {
+    let value = &offer.value;
+
+    match offer.kind {
+        ProvidedKind::PathToFile => {
+            format!("the build program provided the file `{value}`, which does not exist")
+        }
+        ProvidedKind::PathToDirectory => {
+            format!("the build program provided the folder `{value}`, which has no module.jai")
+        }
+        _ => format!("the build program provided the module `{value}`, which was not found"),
     }
 }
 
