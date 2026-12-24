@@ -381,7 +381,7 @@ pub struct Interp {
     /// What the run in progress did that a cached module could not replay (`unit_events`).
     pub unit_events: unit_events::UnitEvents,
     /// How each foreign procedure is called, made on its first native call.
-    foreign_plans: Vec<Option<std::sync::Arc<foreign::ForeignPlan>>>,
+    foreign_plans: Vec<Option<foreign::ForeignPlan>>,
     /// How many of the program's libraries `load_required_libraries` has looked at.
     libraries_loaded: usize,
     libraries: HashMap<usize, Result<Option<native::Library>, String>>,

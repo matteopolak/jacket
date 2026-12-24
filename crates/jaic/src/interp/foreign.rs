@@ -806,6 +806,8 @@ impl Interp {
             reaches_jai,
         );
 
+        self.keep_foreign_plan(id, plan);
+
         if translated {
             self.take_errno_from_host(program);
         }
@@ -886,7 +888,9 @@ impl Interp {
         Err(trap)
     }
 
-    /// The call plan of foreign procedure `id` (resolved to `addr`), made on its first call.
+    /// The call plan of foreign procedure `id` (resolved to `addr`), made on its first call. The
+    /// caller has it for the length of its call and puts it back (`keep_foreign_plan`): one that a
+    /// callback or another thread makes meanwhile works out its own.
     fn foreign_plan(
         &mut self,
         program: &Program,
@@ -894,9 +898,13 @@ impl Interp {
         addr: u64,
         sig: &ir::Sig,
         forks: bool,
-    ) -> std::sync::Arc<ForeignPlan> {
-        if let Some(Some(plan)) = self.foreign_plans.get(id.0 as usize) {
-            return plan.clone();
+    ) -> ForeignPlan {
+        if let Some(plan) = self
+            .foreign_plans
+            .get_mut(id.0 as usize)
+            .and_then(Option::take)
+        {
+            return plan;
         }
 
         let foreign = &program.foreigns[id.0 as usize];
@@ -911,17 +919,20 @@ impl Interp {
         } else {
             NativeScheduling::Short
         };
-        let plan = std::sync::Arc::new(ForeignPlan {
+
+        ForeignPlan {
             scheduling,
             native: native::Plan::new(sig),
-        });
+        }
+    }
 
+    /// Keeps the call plan of foreign procedure `id` for its next call.
+    fn keep_foreign_plan(&mut self, id: ForeignId, plan: ForeignPlan) {
         if self.foreign_plans.len() <= id.0 as usize {
-            self.foreign_plans.resize(id.0 as usize + 1, None);
+            self.foreign_plans.resize_with(id.0 as usize + 1, || None);
         }
 
-        self.foreign_plans[id.0 as usize] = Some(plan.clone());
-        plan
+        self.foreign_plans[id.0 as usize] = Some(plan);
     }
 
     /// Call C function `addr` (foreign procedure `symbol`, when it is one). Unless scheduling
