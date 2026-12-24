@@ -202,8 +202,15 @@ sort_by_key :: (array: [] $T, key: (T) -> $R) {
     }
 
     by_key :: (a: Keyed, b: Keyed) -> s64 {
-        if a.key < b.key return -1;
-        if b.key < a.key return 1;
+        #if R == string {
+            order := compare_strings(a.key, b.key);
+
+            if order return order;
+        } else {
+            if a.key < b.key return -1;
+            if b.key < a.key return 1;
+        }
+
         if a.position < b.position return -1;
         if a.position > b.position return 1;
 
