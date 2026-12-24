@@ -41,6 +41,8 @@ apply_dialog_result :: (ed: *Editor, kind: Dialog_Kind, result: Dialog_Result) {
         set(ed.prompt_kind, kind);
         set(ed.quick_open_open, true);
         set_contents(*ed.quick_open_path, "");
+        free(ed.replace_asked);
+        ed.replace_asked = "";
     }
 }
 

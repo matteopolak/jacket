@@ -756,9 +756,11 @@ refresh_debugger :: (ed: *Editor) {
 
         if file_exists(path) {
             doc := open_document(ed, path);
-            start := line_start(text_buffer(view(doc)), clamp(line, 0, line_count(text_buffer(view(doc))) - 1));
 
-            select_range(doc, start, start);
+            if doc {
+                start := line_start(text_buffer(view(doc)), clamp(line, 0, line_count(text_buffer(view(doc))) - 1));
+                select_range(doc, start, start);
+            }
         }
     }
 

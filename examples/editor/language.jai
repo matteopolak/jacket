@@ -206,6 +206,9 @@ receive_language :: (ed: *Editor, message: *Json_Value) {
         ed.back_path = copy_string(doc.path);
         ed.back_cursor = view(doc).cursor;
         target := open_document(ed, path);
+
+        if !target return;
+
         at := Lsp.byte_offset(contents(*target.edit), Lsp.read_position(Lsp.get(range, "start")));
 
         select_range(target, at, at);
@@ -323,6 +326,8 @@ apply_workspace_edit :: (ed: *Editor, edit: *Json_Value) -> edits: int, files: i
 
         doc := open_document(ed, path);
 
+        if !doc continue;
+
         edits += apply_text_edits(doc, *member.value);
         files += 1;
     }
@@ -380,7 +385,10 @@ language_key :: (ed: *Editor, event: Input_Event) {
 
     if event.key == .ARROW_LEFT && event.mods.alt && ed.back_path.count {
         doc := open_document(ed, ed.back_path);
-        at := min(ed.back_cursor, doc.edit.buffer.length);
+
+        if !doc return;
+
+        at := on_character(contents(*doc.edit), ed.back_cursor);
         select_range(doc, at, at);
     }
 }
@@ -414,7 +422,7 @@ format_document :: (ed: *Editor) {
 
     select_all(view(doc));
     insert_text(view(doc), formatted);
-    at := min(cursor, doc.edit.buffer.length);
+    at := on_character(formatted, cursor);
 
     select_range(doc, at, at);
     set_status(ed, "Document formatted");

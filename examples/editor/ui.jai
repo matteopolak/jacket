@@ -358,7 +358,10 @@ go_back :: (ed: *Editor) {
     if !ed.back_path.count return;
 
     doc := open_document(ed, ed.back_path);
-    at := min(ed.back_cursor, doc.edit.buffer.length);
+
+    if !doc return;
+
+    at := on_character(contents(*doc.edit), ed.back_cursor);
 
     select_range(doc, at, at);
 }
@@ -681,6 +684,22 @@ quick_open_overlay :: (ed: *Editor) {
 submit_prompt :: (ed: *Editor) {
     path := contents(*ed.quick_open_path);
     if !path.count return;
+
+    // The native dialogs ask this themselves.
+    if peek(ed.prompt_kind) == .SAVE {
+        full := absolute_path(ifx is_absolute(path) then path else tprint("%/%", ed.root, path));
+        doc := active_document(ed);
+
+        if doc && full != doc.path && file_exists(full) && full != ed.replace_asked {
+            free(ed.replace_asked);
+            ed.replace_asked = copy_string(full);
+            set_status(ed, tprint("% exists: press Enter again to replace it", file_name_of(full)));
+            return;
+        }
+
+        free(ed.replace_asked);
+        ed.replace_asked = "";
+    }
 
     if use_selected_path(ed, peek(ed.prompt_kind), path) {
         set(ed.quick_open_open, false);
@@ -1449,7 +1468,7 @@ problem_row :: (ed: *Editor, item: *Each_Item) {
         doc := find_document(row.ed, row.doc_id);
         if !doc return;
 
-        for row.ed.docs if it == doc set(row.ed.active, it_index);
+        for row.ed.docs if it == doc show_document(row.ed, it_index);
 
         at := Lsp.byte_offset(contents(view(doc)), .{ line = row.line, character = row.character });
 
