@@ -424,6 +424,11 @@ impl<'a, S> Writer<'a, S> {
         let Some(debug) = debug else {
             return;
         };
+
+        if let Some(result) = debug.result.and_then(|key| self.ty(key)) {
+            self.tree.set(sp, DW_AT_TYPE, Val::Ref(result));
+        }
+
         let scopes = self.scopes(debug, f, sp, symbol);
 
         for (var, home) in debug.vars.iter().zip(&f.vars) {

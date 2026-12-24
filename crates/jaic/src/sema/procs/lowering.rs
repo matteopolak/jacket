@@ -506,7 +506,7 @@ impl Compiler {
 
         if func_id.is_some() {
             f.b.func.debug_hidden = header.flags.no_debug();
-            self.begin_func_debug(&mut f, id, span);
+            self.begin_func_debug(&mut f, id, span, &sig.returns);
         }
 
         if sig.has_context
