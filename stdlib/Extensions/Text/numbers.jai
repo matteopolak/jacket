@@ -137,24 +137,25 @@ format_digits :: (value: u64, base: int, min_digits: int, negative: bool) -> str
     assert(base >= 2 && base <= 36, "Text.format_int: the base is 2 to 36");
 
     letters := "0123456789abcdefghijklmnopqrstuvwxyz";
-    buffer: [80] u8;
+    buffer: [64] u8; // a `u64` has at most 64 digits; the padding goes straight into the result
     at := buffer.count;
     rest := value;
 
-    while rest > 0 || buffer.count - at < min_digits {
+    while rest > 0 {
         at -= 1;
         buffer[at] = letters[cast(int) (rest % cast(u64) base)];
         rest /= cast(u64) base;
     }
 
-    if negative {
-        at -= 1;
-        buffer[at] = #char "-";
-    }
+    digits := buffer.count - at;
+    zeros := max(min_digits - digits, 0);
+    sign := ifx negative then 1 else 0;
+    result := alloc_string(sign + zeros + digits);
 
-    result := alloc_string(buffer.count - at);
+    if negative result.data[0] = #char "-";
 
-    memcpy(result.data, buffer.data + at, result.count);
+    memset(result.data + sign, #char "0", zeros);
+    memcpy(result.data + sign + zeros, buffer.data + at, digits);
 
     return result;
 }
