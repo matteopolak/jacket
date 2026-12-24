@@ -298,7 +298,10 @@ pub(crate) fn clean(args: &crate::cli::CleanArgs, cwd: &Path) -> ExitCode {
         }
     }
 
-    let folder = crate::output::folder(project_dir, config, cwd);
+    let folder = match crate::output::folder(project_dir, config, cwd) {
+        Ok(folder) => folder,
+        Err(error) => return fail(error),
+    };
     let shown = crate::shown::path(&folder, cwd);
     let run = crate::status::Run::begin(
         "clean",

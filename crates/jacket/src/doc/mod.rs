@@ -100,7 +100,7 @@ fn in_output_folder(args: &DocArgs, cwd: &Path) -> Result<ExitCode, String> {
     let config = loaded.as_ref().map(|l| &l.config);
 
     if args.check {
-        let folder = crate::output::folder(project_dir, config, cwd);
+        let folder = crate::output::folder(project_dir, config, cwd)?;
 
         return build(args, &folder.join("out").join("doc"), cwd);
     }

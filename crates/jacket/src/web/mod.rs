@@ -126,7 +126,7 @@ fn try_build(args: &[OsString], ctx: &Context) -> Result<Made, String> {
         .ok_or("`--target web` needs a program: name a .jai file, or run it in a project with an entry")?;
     let project = ctx.loaded.map_or(ctx.cwd, Loaded::dir);
     let named = program_name(&main, ctx.loaded, compile::named_input(&rest).is_some());
-    let root = crate::output::folder(project, ctx.loaded.map(|l| &l.config), ctx.cwd);
+    let root = crate::output::folder(project, ctx.loaded.map(|l| &l.config), ctx.cwd)?;
     let out = root.join("out").join("web").join(&ctx.profile.name);
     let stage = root.join("cache").join("web").join(&ctx.profile.name);
     let wasm_name = format!("{named}.wasm");

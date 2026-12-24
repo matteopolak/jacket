@@ -461,3 +461,40 @@ fn clean_by_kind_keeps_the_rest() {
         "{stderr}"
     );
 }
+
+#[test]
+fn a_folder_that_holds_the_project_is_refused_and_nothing_is_removed() {
+    for dir in [".", "", "..", "sub/.."] {
+        let (root, bin) = project(&format!("[output]\ndir = \"{dir}\"\n"));
+        let kept = root.join("out/notes.txt");
+
+        std::fs::create_dir_all(root.join("out")).unwrap();
+        std::fs::write(&kept, "mine").unwrap();
+
+        for args in [&["build", "m.jai"][..], &["clean"][..]] {
+            let (output, seen) = jacket(&root, &bin, args, &[]);
+            let errors = String::from_utf8_lossy(&output.stderr);
+
+            assert_eq!(output.status.code(), Some(2), "{dir:?} {args:?}: {errors}");
+            assert!(seen.is_empty(), "{seen:?}");
+            assert!(errors.contains("holds the project"), "{errors}");
+        }
+
+        assert!(kept.is_file());
+        assert!(!root.join(".gitignore").exists());
+        assert!(!root.join("lock").exists());
+    }
+
+    let (root, bin) = project("");
+    let (output, _) = jacket(
+        &root,
+        &bin,
+        &["build", "m.jai"],
+        &[("JACKET_TARGET_DIR", ".")],
+    );
+    let errors = String::from_utf8_lossy(&output.stderr);
+
+    assert_eq!(output.status.code(), Some(2), "{errors}");
+    assert!(errors.contains("JACKET_TARGET_DIR"), "{errors}");
+    assert!(!root.join(".gitignore").exists());
+}

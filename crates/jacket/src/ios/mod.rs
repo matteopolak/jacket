@@ -169,7 +169,7 @@ fn try_build(args: &[OsString], ctx: &Context) -> Result<PathBuf, String> {
     let jaic = crate::tools::locate(crate::tools::JAIC, "jacket build")?;
     let name = crate::android::project_name(loaded);
     let (bundle_id, executable) = plist::identifiers(&name);
-    let folder = crate::output::folder(project, Some(&loaded.config), ctx.cwd);
+    let folder = crate::output::folder(project, Some(&loaded.config), ctx.cwd)?;
     let out = folder.join("out").join(kind.word()).join(&ctx.profile.name);
     let stage = folder
         .join("cache")

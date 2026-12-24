@@ -59,6 +59,8 @@ max-size = "5 GiB"      # B, KB, MB, GB, TB (powers of 1000), KiB, MiB, GiB, TiB
 
 A `max-size` or `JACKET_TARGET_MAX_SIZE` that isn't a size is an error naming which of the two it came from.
 
+A folder that holds the project, such as `.` or `..`, is an error, because git ignores everything in the output folder and `jacket clean` removes `out/`, `cache/` and `run/` from it.
+
 A value that isn't a size is rejected before anything is built. (`JACKET_OUTPUT_DIR` is something else: it's the Jacket repository's own build tree, below the toolchain checkout.)
 
 After `build`, `run`, `test`, `bench` or `doc`, if the total is over the limit, jacket removes the least recently used entries until it's down to 80% of it, so the next command doesn't have to do it again, and says how many went and how large they were. It never removes `keep/` entries, entries another jacket is using or ones the current command used, and if that leaves the folder over the limit it says so. An entry's last use is the modification time of its lock file.
