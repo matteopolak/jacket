@@ -891,7 +891,7 @@ mod tests {
         let text = c.added_sources();
 
         assert_eq!(text[0], "x :: 1;");
-        assert_eq!(text[1], "#run {\nf();\n};\n");
+        assert_eq!(text[1], "#run {\nf()\n;\n};\n");
         assert_eq!(text[2], "#run {\ng();\n};\n");
     }
 
