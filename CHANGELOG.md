@@ -196,6 +196,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - Error carets line up after wide characters.
 - A lambda that writes its parameter types binds `$T` from them.
 - A named return value can be declared with `: =`.
+- Simp logs why a texture loaded before a render target fails.
 - `jailint` no longer offers to delete a declaration after an `#if` that holds `#scope_file`.
 - `#bake_arguments` that fixes every polymorph variable runs the `#modify` block on the values.
 - VS Code stops tests started from a lens, opens generated code and survives builds that print a lot.

@@ -357,6 +357,12 @@ upload_bitmap :: (texture: *Texture, bitmap: *Bitmap) -> bool {
     description, known := describe_gl_format(bitmap.format, (flags & .sRGB) != 0);
     if !known return false;
     if (flags & .Render_Target) != 0 && description.compressed return false;
+
+    if GL.gl.glGetString(GL.GL_VERSION) == null {
+        context.logger("Simp: no OpenGL context is current: call set_render_target before loading a texture\n", context.logger_data, Log_Info.{ common_flags = .ERROR });
+        return false;
+    }
+
     if !is_supported(bitmap.format) return false;
 
     views, valid := texture_mip_views(bitmap);
