@@ -63,8 +63,9 @@ runs:
       env:
         BREW: ${{ inputs.brew }}
       run: |
-        brew install openssl@3 pkg-config
-        for package in $BREW; do brew list "$package" > /dev/null 2>&1 || brew install "$package"; done
+        # Only what the image lacks: `brew install` of an installed formula upgrades it, which on
+        # Intel, where Homebrew ships no bottles, compiles OpenSSL from source for over ten minutes.
+        for package in openssl@3 pkg-config $BREW; do brew list "$package" > /dev/null 2>&1 || brew install "$package"; done
     - name: Install the Linux native libraries
       if: runner.os == 'Linux'
       shell: bash
