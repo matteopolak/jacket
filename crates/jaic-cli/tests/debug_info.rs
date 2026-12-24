@@ -1111,6 +1111,13 @@ fn direct_gdb_breaks_by_line_steps_and_backtraces() {
     check_gdb("direct");
 }
 
+/// The same for LLVM's.
+#[test]
+#[cfg(all(feature = "llvm", target_os = "linux"))]
+fn gdb_breaks_by_line_steps_and_backtraces() {
+    check_gdb("llvm");
+}
+
 /// gdb on a build: breakpoints by `file:line` in both files, `next`, and backtraces with Jai
 /// names and lines.
 #[cfg(target_os = "linux")]
@@ -1173,11 +1180,17 @@ fn check_gdb(backend: &str) {
     let mut text = String::from_utf8_lossy(&out.stdout).into_owned();
 
     text.push_str(&String::from_utf8_lossy(&out.stderr));
+    // Some descriptions name a file by its whole path.
+    let fixtures = fixture().parent().unwrap().canonicalize().unwrap();
+    let text = text.replace(&format!("{}/", fixtures.display()), "");
 
     if text.contains("ptrace: Operation not permitted") || text.contains("Couldn't get registers") {
         toolchain::skip(&format!("gdb cannot trace processes here:\n{text}"));
         return;
     }
+
+    // gdb reads the debug information without complaint.
+    assert!(!text.contains("warning:"), "{text}");
 
     // gdb does not echo its commands: the second breakpoint's line divides the session.
     let (first, second) = text.split_once("Breakpoint 2 at").unwrap_or((&text, ""));

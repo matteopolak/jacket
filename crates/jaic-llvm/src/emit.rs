@@ -16,7 +16,8 @@ use jaic_native::{Codegen, OptLevel, Options};
 
 use super::lower::Shard;
 use super::machine::{
-    set_coverage_options, set_vectorizer_options, target_machine, target_machine_with, verify_ir,
+    set_coverage_options, set_debug_options, set_vectorizer_options, target_machine,
+    target_machine_with, verify_ir,
 };
 use super::object_cache::{Objects, write_object};
 use super::partition::func_weight;
@@ -84,6 +85,10 @@ fn emit_module(
 
     if !wants_ir_text(options) {
         llvm_c::discard_value_names(&context);
+    }
+
+    if options.debug_info {
+        set_debug_options();
     }
 
     let module = context.create_module("jai");
