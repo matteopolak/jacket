@@ -13,3 +13,8 @@ f :: () {
 // a comment at column zero is reindented
     return;
 }
+
+Noted :: struct {
+    path: string; /* c */ @positional
+    other: int; /* d */ /* e */ @two @three
+}
