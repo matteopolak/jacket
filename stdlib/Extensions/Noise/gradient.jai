@@ -19,16 +19,18 @@ gradient_noise :: (n: *Noise, x: float32) -> float32 {
     return perlin1(n, x, 0);
 }
 
-// Smooth noise in [-1, 1] at a 2D, 3D or 4D point: the same value for the same point and seed, the
-// value 0 at every whole-number point, and smooth in between. Features are about one unit wide, so
-// scale the coordinates to choose their size: `p * 0.05` makes features 20 units wide.
+// Smooth noise at a 2D, 3D or 4D point: the same value for the same point and seed, the value 0 at
+// every whole-number point, and smooth in between. 2D values are in [-1, 1]; 3D and 4D values are
+// too, but for rare points that reach about 1.04 in magnitude, so clamp them where the range must
+// hold. Features are about one unit wide, so scale the coordinates to choose their size: `p * 0.05`
+// makes features 20 units wide.
 //
 // ```jai
 // #import "Extensions/Linear";
 // n := make_noise(1);
 // assert(gradient_noise(*n, Vec2.{ 2, 5 }) == 0); // lattice points are always 0
 // h := gradient_noise(*n, Vec3.{ 0.3, 1.7, 2.2 });
-// assert(h >= -1 && h <= 1);
+// assert(h >= -1.04 && h <= 1.04);
 // ```
 gradient_noise :: (n: *Noise, p: $V/Vec) -> float32 #modify {
     return vector_is_float32(V, 2, 4);
@@ -162,7 +164,8 @@ gradient_dot4 :: inline (hash: u32, twist: u32, x: float32, y: float32, z: float
     return (ifx (g & 1) == 0 then a else -a) + (ifx (g & 2) == 0 then b else -b) + (ifx (g & 4) == 0 then c else -c);
 }
 
-// The result is 2/3 of the sum, so the largest possible value (1.5, at a cell's center) maps to 1.
+// The result is 2/3 of the sum, which maps the value 1.5 that a cell's center can reach to 1. Points
+// near the center can pass it, up to about 1.025 after scaling.
 FOURTH_SCALE :: 2.0 / 3.0;
 
 perlin1 :: (n: *Noise, x: float32, period: s32) -> float32 {

@@ -505,3 +505,22 @@ cellular_second_nearest_point_can_lie_beyond_the_next_cells :: () {
 
     expect(beyond > 0, "no sample needed cells beyond the next ones");
 } @test
+
+// Improved noise is not clamped: in 3D and 4D a few points pass 1 by a little. The classic values
+// stay as they are, and this holds them to the documented bound.
+gradient_noise_passes_one_slightly_in_three_and_four_dimensions :: () {
+    n := make_noise(0);
+    peak := gradient_noise(*n, Vec3.{ 28.48199, 3.569186, 22.477966 });
+
+    expect(abs(peak + 1.011098) < 1.0e-5, tprint("%", peak));
+
+    rng := rng_seeded(11);
+
+    for 1..20000 {
+        p := Vec4.{ uniform(*rng, -50, 50), uniform(*rng, -50, 50), uniform(*rng, -50, 50), uniform(*rng, -50, 50) };
+        a := gradient_noise(*n, Vec3.{ p.x, p.y, p.z });
+        b := gradient_noise(*n, p);
+
+        expect(abs(a) <= 1.04 && abs(b) <= 1.04, tprint("% % at %", a, b, p));
+    }
+} @test
