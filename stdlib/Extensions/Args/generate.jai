@@ -190,6 +190,8 @@ read_field :: (analysis: *Analysis, member: *Type_Info_Struct_Member) -> Field {
         } else if begins_with(note, "range(") && ends_with(note, ")") {
             body := slice(note, 6, note.count - 7);
             found, low, high := split_from_left(body, #char ",");
+            low = trim(low);
+            high = trim(high);
 
             if !found || !is_number(low) || !is_number(high) {
                 complain(analysis, name, tprint("`@%` needs two numbers, as in `@range(1,64)`", note));
