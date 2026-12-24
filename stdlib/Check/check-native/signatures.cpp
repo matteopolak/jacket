@@ -74,7 +74,6 @@ struct Parser {
   Pool pool;
   Native_Signature signature;
   int long_bytes = 8;
-  bool char_signed = true;
 
   Native_Type *scalar(int kind, int bytes) {
     auto type = pool.make<Native_Type>();
@@ -84,7 +83,7 @@ struct Parser {
   Native_Type *primitive(std::string_view name) {
     if (name == "void") return scalar(0, 0);
     if (name == "bool") return scalar(1, 1);
-    if (name == "char") return scalar(char_signed ? 2 : 3, 1);
+    if (name == "char") return scalar(DEVELOPER_CHECK_CHAR, 1);
     if (name == "signed char") return scalar(2, 1);
     if (name == "unsigned char" || name == "char8_t") return scalar(3, 1);
     if (name == "short") return scalar(2, 2);
@@ -165,7 +164,7 @@ struct Parser {
       auto kind = static_cast<const M::PrimitiveTypeNode *>(node)->PrimKind;
       if (kind == M::PrimitiveKind::Void) return scalar(0, 0);
       if (kind == M::PrimitiveKind::Bool) return scalar(1, 1);
-      if (kind == M::PrimitiveKind::Char) return scalar(char_signed ? 2 : 3, 1);
+      if (kind == M::PrimitiveKind::Char) return scalar(DEVELOPER_CHECK_CHAR, 1);
       if (kind == M::PrimitiveKind::Schar) return scalar(2, 1);
       if (kind == M::PrimitiveKind::Uchar || kind == M::PrimitiveKind::Char8) return scalar(3, 1);
       if (kind == M::PrimitiveKind::Short) return scalar(2, 2);
@@ -226,7 +225,7 @@ struct Parser {
 };
 
 extern "C" DEVELOPER_CHECK_API const Native_Signature *developer_check_parse(
-    const char *name, int64_t count, int32_t windows, int32_t long_bytes, int32_t char_signed) {
+    const char *name, int64_t count, int32_t windows, int32_t long_bytes) {
   thread_local Parser parser;
   parser.pool.reset();
   parser.signature = {nullptr, nullptr, 0, 0, 1, "invalid mangled function"};
@@ -235,7 +234,6 @@ extern "C" DEVELOPER_CHECK_API const Native_Signature *developer_check_parse(
     ~Usage() { parser.signature.used_bytes = static_cast<int64_t>(parser.pool.used); }
   } usage{parser};
   parser.long_bytes = long_bytes;
-  parser.char_signed = char_signed != 0;
   if (!name || count <= 0 || count > 1024 || (long_bytes != 4 && long_bytes != 8)) return &parser.signature;
   try {
     std::string_view spelling(name, static_cast<size_t>(count));

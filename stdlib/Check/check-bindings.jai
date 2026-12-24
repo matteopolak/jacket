@@ -31,8 +31,7 @@ verify_elsewhere_binding :: (header: *Code_Procedure_Header, os: Operating_Syste
     if header.procedure_flags & .CPP_METHOD receiver = 1;
     if receiver > procedure.argument_types.count return binding_problem(header, "C++ method has no receiver argument");
 
-    char_signed := !(cpu == .ARM64 && (os == .LINUX || os == .ANDROID || os == .NN_SWITCH2));
-    signature := binding_parse(header.foreign_function_name.data, header.foreign_function_name.count, cast(s32) windows, cast(s32) ifx windows then 4 else 8, cast(s32) char_signed);
+    signature := binding_parse(header.foreign_function_name.data, header.foreign_function_name.count, cast(s32) windows, cast(s32) ifx windows then 4 else 8);
 
     if !signature return binding_problem(header, "native signature parser returned no result");
 
@@ -108,6 +107,16 @@ binding_base_type :: (type: *Type_Info) -> *Type_Info {
     return null;
 }
 
+// Whether the C++ type `native` is the Jai type `name`, whose name leaves the namespaces out.
+binding_same_name :: (native: string, name: string) -> bool {
+    if native == name return true;
+
+    start := native.count - name.count;
+    if !name || start < 2 || native[start - 1] != #char ":" || native[start - 2] != #char ":" return false;
+
+    return string.{ name.count, native.data + start } == name;
+}
+
 binding_same_returns :: (native: *Binding_Native_Type, returns: [] *Type_Info, depth := 0) -> bool {
     if returns.count == 0 return native && native.kind == .VOID;
     return returns.count == 1 && binding_same_type(native, returns[0], depth + 1);
@@ -126,6 +135,8 @@ binding_same_type :: (native: *Binding_Native_Type, type: *Type_Info, depth := 0
         return (cast(*Type_Info_Integer) type).signed == (native.kind == .SIGNED);
     }
 
+    if native.kind == .CHAR return type.type == .INTEGER && type.runtime_size == 1;
+
     if native.kind == .FLOAT return type.type == .FLOAT && type.runtime_size == native.bytes;
 
     if native.kind == .POINTER {
@@ -137,8 +148,8 @@ binding_same_type :: (native: *Binding_Native_Type, type: *Type_Info, depth := 0
 
     if native.kind == .NAMED {
         if !native.name return false;
-        if type.type == .STRUCT return (cast(*Type_Info_Struct) type).name == to_string(native.name);
-        if type.type == .ENUM return (cast(*Type_Info_Enum) type).name == to_string(native.name);
+        if type.type == .STRUCT return binding_same_name(to_string(native.name), (cast(*Type_Info_Struct) type).name);
+        if type.type == .ENUM return binding_same_name(to_string(native.name), (cast(*Type_Info_Enum) type).name);
         return false;
     }
 

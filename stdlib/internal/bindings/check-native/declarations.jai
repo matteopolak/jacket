@@ -27,6 +27,9 @@ developer_check_kind :: enum u32 {
     DEVELOPER_CHECK_FIXED_ARRAY :: FIXED_ARRAY;
     PROCEDURE :: cast(u32) (8);
     DEVELOPER_CHECK_PROCEDURE :: PROCEDURE;
+    // Plain `char`, which is a byte of either signedness in Jai: bindings write `u8` for C text.
+    CHAR :: cast(u32) (9);
+    DEVELOPER_CHECK_CHAR :: CHAR;
     // A type the reader does not compare, such as `long double`.
     OTHER :: cast(u32) (99);
     DEVELOPER_CHECK_OTHER :: OTHER;
@@ -51,6 +54,6 @@ developer_check_signature :: struct {
     error: *u8;
 }
 
-developer_check_parse :: (name: *u8, count: s64, windows: s32, long_bytes: s32, char_signed: s32) -> *developer_check_signature #c_call #foreign binding_native;
+developer_check_parse :: (name: *u8, count: s64, windows: s32, long_bytes: s32) -> *developer_check_signature #c_call #foreign binding_native;
 
 #scope_file

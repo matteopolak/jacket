@@ -8,6 +8,11 @@ Original_Check_Record :: struct {
     value: s32;
 }
 
+// A C++ type in a namespace is the Jai type of its own name.
+Original_Check_Inner :: struct {
+    value: s32;
+}
+
 main :: () {
     header: Code_Procedure_Header;
     header.name = "independent_jai_name";
@@ -43,6 +48,15 @@ main :: () {
         header.procedure_flags |= .CPP_METHOD;
         assert(C.verify_elsewhere_binding(*header, os, .ARM64));
         header.procedure_flags &= ~header.procedure_flags.CPP_METHOD;
+        // Plain `char` is a byte of either signedness; `signed char` is not.
+        header.foreign_function_name = names.text;
+        header.type = type_info(#type (*u8, u8, s8) #c_call);
+        assert(C.verify_elsewhere_binding(*header, os, .ARM64));
+        header.type = type_info(#type (*s8, s8, s8) #c_call);
+        assert(C.verify_elsewhere_binding(*header, os, .ARM64));
+        header.foreign_function_name = names.space;
+        header.type = type_info(#type (*Original_Check_Inner) #c_call);
+        assert(C.verify_elsewhere_binding(*header, os, .ARM64));
     }
 
     // Ordinary Itanium function mangling does not encode the return type.

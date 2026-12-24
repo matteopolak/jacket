@@ -24,6 +24,8 @@ typedef enum developer_check_kind {
   DEVELOPER_CHECK_NAMED,
   DEVELOPER_CHECK_FIXED_ARRAY,
   DEVELOPER_CHECK_PROCEDURE,
+  // Plain `char`, which is a byte of either signedness in Jai: bindings write `u8` for C text.
+  DEVELOPER_CHECK_CHAR,
   // A type the reader does not compare, such as `long double`.
   DEVELOPER_CHECK_OTHER = 99
 } developer_check_kind;
@@ -48,8 +50,7 @@ typedef struct developer_check_signature {
 } developer_check_signature;
 
 DEVELOPER_CHECK_API const developer_check_signature *developer_check_parse(const char *name, int64_t count,
-                                                                           int32_t windows, int32_t long_bytes,
-                                                                           int32_t char_signed);
+                                                                           int32_t windows, int32_t long_bytes);
 #ifdef __cplusplus
 }
 #endif

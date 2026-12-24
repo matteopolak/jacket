@@ -313,6 +313,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - `Extensions/Io` on Windows: sockets and files keep working in a later `io_run` and on other threads.
 - `Extensions/Io` on io_uring no longer drops connections accepted ahead when `io_run` ends.
 - `Iprof.draw_graph` keeps the open call graph's zone when the mouse is not on the graph.
+- `+Check` accepts `u8` or `s8` for C++ `char`, and types from C++ namespaces.
 - A `Pool` used as `context.allocator` before `set_allocators` asserts instead of overflowing the stack.
 - Linux `System.get_number_of_processors` counts physical and performance processors, not all logical ones.
 - `Subtitles` loads a script with very many sections without slowing down quadratically.

@@ -12,3 +12,8 @@ struct Original_Check_Method {
   int method(int a, double b);
 };
 int Original_Check_Method::method(int a, double b) { return a + static_cast<int>(b); }
+namespace original_space {
+struct Original_Check_Inner { int value; };
+}
+void original_check_text(const char *text, char one, signed char two) { (void)(*text + one + two); }
+void original_check_space(original_space::Original_Check_Inner *inner) { ++inner->value; }
