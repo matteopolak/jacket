@@ -143,7 +143,9 @@ h2_server_headers :: (conn: *H2_Conn, id: u32, stream: *H2_Stream, block: Hpack_
 
     limit := conn.local.max_concurrent_streams;
 
-    if conn.draining || conn.goaway_sent || (limit >= 0 && conn.open_remote >= limit) {
+    // A reset closes a stream at once but not its handler, so handlers are what is counted: a peer
+    // could otherwise open and reset without end.
+    if conn.draining || conn.goaway_sent || (limit >= 0 && max(conn.open_remote, conn.serving) >= limit) {
         hpack_block_free(*owned);
         h2_refuse_stream(conn, id, .REFUSED_STREAM);
 
@@ -194,6 +196,8 @@ h2_server_headers :: (conn: *H2_Conn, id: u32, stream: *H2_Stream, block: Hpack_
 
     stream.fiber = Io.spawn(h2_serve_request, ctx);
     stream.has_fiber = true;
+
+    conn.serving += 1;
 
     Io.add(*conn.tasks, 1);
 
@@ -395,6 +399,7 @@ h2_serve_request :: (ctx: *H2_Server_Stream) {
     }
 
     stream.has_fiber = false;
+    conn.serving -= 1;
 
     h2_stream_release(stream);
     h2_free_request(ctx);

@@ -87,6 +87,7 @@ H2_Conn :: struct {
     last_peer_stream: u32; // the highest stream id the peer opened
     next_stream: u32 = 1; // the id of the next stream we open (client)
     open_remote: int; // streams the peer opened and that are not closed
+    serving: int; // request handlers still running, their stream closed or not
     queued_replies: int; // see H2_QUEUED_REPLIES
     open_local: int; // streams we opened and that are not closed
     admission_changed: *Io.Condition; // client pool capacity; null on servers
