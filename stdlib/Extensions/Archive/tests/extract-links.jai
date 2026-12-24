@@ -219,6 +219,27 @@
         expect(!Links_Fs.failed(hard_failure) && text == "lib");
     } @test
 
+    dot_folder_entries_are_the_destination :: (t: *Test) {
+        // What `tar -cf x.tar -C folder .` writes.
+        dest := temp_dir(t);
+        archive, bytes := links_tar(Archive_Item.[
+            .{ name = "./", kind = .DIRECTORY },
+            .{ name = "./d/", kind = .DIRECTORY },
+            .{ name = "./d/a.txt", data = cast([] u8) "hi" },
+        ]);
+
+        defer free(bytes.data);
+        defer free(*archive);
+        require(extract(*archive, dest).kind == .NONE);
+        text, read_failure := Links_Fs.read_text(Links_Fs.join(dest, "d/a.txt"));
+
+        defer free(text);
+
+        expect(!Links_Fs.failed(read_failure) && text == "hi");
+        links_refused(t, .[.{ name = ".", data = cast([] u8) "x" }], "file-named-as-the-destination");
+        links_refused(t, .[.{ name = ".", kind = .SYMLINK, link = "a" }], "link-named-as-the-destination");
+    } @test
+
     links_in_a_stripped_package :: (t: *Test) {
         if !links_can_be_made(t) skip(t, "this user may not create symlinks");
 
