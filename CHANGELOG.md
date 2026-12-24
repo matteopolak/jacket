@@ -63,6 +63,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - `webgpu_create_surface` works in the browser, where it gives the page's canvas.
 - `Extensions/Audio.write_wav` writes 16-bit samples as a WAV file.
 - `error_text` in `Extensions/Gltf` describes a `Gltf_Error` in one line.
+- gltf_load reads files that require KHR_mesh_quantization.
 
 #### Bindings
 
