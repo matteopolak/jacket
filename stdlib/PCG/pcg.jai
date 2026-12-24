@@ -76,16 +76,7 @@ random_seed :: (state: *u64, new_seed: u32) #no_aoc {
 // ```
 // Sources: [@jblow-stream-2020-12-04-compiler-lets-make-this-cephes-math, 2:02:26], [@murky15/codebase, code/archive/bean_game/main.jai:1023], [@dbechrd/jai-simpler, audio.jai:60]
 random_get_within_range :: (state: *u64, min: float, max: float) -> float {
-    value := min + (max - min) * Unit.below_one(random_get(state));
-
-    // Rounding can land a hair outside the range; the bounds can be given in either order.
-    low := ifx min <= max then min else max;
-    high := ifx min <= max then max else min;
-
-    if value < low return low;
-    if value > high return high;
-
-    return value;
+    return Unit.between(min, max, Unit.below_one(random_get(state)));
 }
 
 // The next 32 random bits, advancing the state. Any `u64` is a valid state, including 0.

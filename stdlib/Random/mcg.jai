@@ -311,7 +311,7 @@ random_get_zero_to_one_open_new :: inline () -> float64 {
 // - min: one end of the range. The ends may be given in either order.
 // - max: the other end.
 
-// A `float` between `min` and `max`, both ends possible, computed as `min + (max - min) * r` and clamped back into the range if rounding strays.
+// A `float` between `min` and `max`, both ends possible, computed as `min + (max - min) * r` and clamped back into the range if rounding strays. Finite bounds too far apart for that difference are weighted as `min * (1 - r) + max * r`.
 //
 // The bounds can be given in either order: with `min > max` the result lies between `max` and `min`. Equal bounds give that value. The draw has 24 bits of resolution, so the result takes at most 2^24 distinct values across the range.
 //
@@ -328,18 +328,10 @@ random_get_zero_to_one_open_new :: inline () -> float64 {
 // ```
 // Sources: [@jblow-stream-2023-12-18-game-n-compiler, 1:24:04], [@mimhufford/adventofcode, 2023/25.jai:51], [@notstrahinja/win9x-keygen, main.jai:7]
 random_get_within_range :: inline (state: *Random_State, min: float, max: float) -> float {
-    // The bounds can be given in either order; rounding is clamped back into the range.
-    value := min + (max - min) * random_get_zero_to_one(state);
-    low := ifx min <= max then min else max;
-    high := ifx min <= max then max else min;
-
-    if value < low return low;
-    if value > high return high;
-
-    return value;
+    return Unit.between(min, max, random_get_zero_to_one(state));
 }
 
-// A `float` between `min` and `max`, both ends possible, computed as `min + (max - min) * r` and clamped back into the range if rounding strays.
+// A `float` between `min` and `max`, both ends possible, computed as `min + (max - min) * r` and clamped back into the range if rounding strays. Finite bounds too far apart for that difference are weighted as `min * (1 - r) + max * r`.
 //
 // The bounds can be given in either order: with `min > max` the result lies between `max` and `min`. Equal bounds give that value. The draw has 24 bits of resolution, so the result takes at most 2^24 distinct values across the range.
 //
@@ -360,5 +352,7 @@ random_get_within_range :: inline (min: float, max: float) -> float {
 }
 
 #scope_file
+
+Unit :: #import "internal/numerics/unit-draw";
 
 #add_context random_state: Random_State = .{ 1, 0 };
