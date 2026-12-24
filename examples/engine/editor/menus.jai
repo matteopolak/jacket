@@ -14,37 +14,38 @@ editor_new_scene :: (ed: *Editor) {
     fire_scene_hook(ed, .SCENE_OPENED, "");
 }
 
-// Replaces the scene with the one in a file. Returns false, and leaves the scene as it was, when
-// the file cannot be read or parsed.
+// Replaces the scene with the one in a file. Returns false, and leaves the scene, the history and a running game as
+// they were, when the file cannot be read or parsed.
 editor_open_scene :: (ed: *Editor, path: string) -> bool {
+    return open_scene_file(ed, path).ok;
+}
+
+// What every way to open a scene file runs. The result says why it failed, or how many warnings there were.
+open_scene_file :: (ed: *Editor, path: string) -> Scene_Load {
     text, read := read_entire_file(path);
+
     if !read {
         log("Cannot read the scene %", path, level = .ERROR);
-        return false;
+        return .{ error = "the file cannot be read" };
     }
 
     defer Basic.free(text.data);
 
+    // Nothing is touched until the whole file is known to be good: loading the old scene again would give its entities
+    // new handles, which the history and the selection do not know.
+    scene, error := parse_scene(text);
+
+    if error.count {
+        log("Cannot open the scene %: %", path, error, level = .ERROR);
+        return .{ error = error };
+    }
+
+    defer free(*scene);
+
     if is_playing(ed) editor_stop(ed);
 
-    // Parse into the live world only once the old scene is saved, so a bad file can be undone.
-    preview := timeline_suspend_preview(ed);
-    backup := scene_to_string(*ed.game.world, *ed.game.assets);
-    timeline_resume_preview(ed, preview);
-
-    defer Basic.free(backup.data);
-
     clear(*ed.game.world);
-    loaded := load_scene(ed.game, text);
-
-    if !loaded.ok {
-        log("Cannot open the scene %: %", path, loaded.error, level = .ERROR);
-        clear(*ed.game.world);
-        load_scene(ed.game, backup);
-        update_world_matrices(*ed.game.world);
-
-        return false;
-    }
+    loaded := load_scene(ed.game, *scene);
 
     reset_after_load(ed);
     set_scene_path(ed, path);
@@ -53,7 +54,7 @@ editor_open_scene :: (ed: *Editor, path: string) -> bool {
 
     fire_scene_hook(ed, .SCENE_OPENED, path);
 
-    return true;
+    return loaded;
 }
 
 // Writes the scene to a file and remembers the path. Returns false when it cannot be written.

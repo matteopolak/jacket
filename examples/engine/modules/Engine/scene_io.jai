@@ -107,11 +107,53 @@ save_scene :: (world: *World, assets: *Assets, path: string) -> bool {
 // assert(get(*game.world, result.entities[0], Name).text == "a");
 // ```
 load_scene :: (game: *Game, text: string) -> Scene_Load {
-    tree, error := Json.from_json(Json.Json_Value, text);
-    if error.kind != .NONE return .{ error = Json.error_text(error) };
-    defer Json.free_json(*tree);
+    scene, error := parse_scene(text);
+    if error.count return .{ error = error };
+    defer free(*scene);
 
-    return load_scene_tree(*game.world, *game.assets, *tree, NO_ENTITY);
+    return load_scene(game, *scene);
+}
+
+// A scene read from text but not loaded yet: `load_scene` makes its entities. Release it with `free`.
+Parsed_Scene :: struct {
+    tree: Json.Json_Value;
+}
+
+// Reads a scene without touching a world, so a program can keep its scene when the text is not one. The error is
+// "" when the text is a scene that this program can load.
+//
+// ```jai
+// _, error := parse_scene("{\"entities\":3}");
+// assert(error.count > 0);
+// ```
+parse_scene :: (text: string) -> Parsed_Scene, error: string {
+    scene: Parsed_Scene;
+
+    tree, error := Json.from_json(Json.Json_Value, text);
+
+    if error.kind != .NONE return scene, Json.error_text(error);
+
+    problem := scene_tree_error(*tree);
+
+    if problem.count {
+        Json.free_json(*tree);
+        return scene, problem;
+    }
+
+    scene.tree = tree;
+
+    return scene, "";
+}
+
+// `load_scene` for a scene that was parsed before.
+load_scene :: (game: *Game, scene: *Parsed_Scene) -> Scene_Load {
+    return load_scene_tree(*game.world, *game.assets, *scene.tree, NO_ENTITY);
+}
+
+// Releases a parsed scene.
+free :: (scene: *Parsed_Scene) {
+    Json.free_json(*scene.tree);
+    scene.* = .{};
 }
 
 // `load_scene` from a file.
@@ -700,23 +742,40 @@ warn :: (reader: *Reader, format: string, args: ..Any) {
     log("scene: %", tprint(format, ..args), level = .WARNING);
 }
 
+// Why a tree cannot be loaded as a scene, or "". Everything that makes a load fail is found here, before any entity
+// is made.
+scene_tree_error :: (tree: *Value) -> string {
+    if tree.kind != .OBJECT return "a scene is a JSON object";
+
+    format, has_format := member_string(tree, "format");
+    if has_format && format != FORMAT return tprint("not a scene (format '%')", format);
+
+    version, has_version := member_s64(tree, "version");
+    if has_version && version > VERSION return tprint("scene version % is newer than this program (%)", version, VERSION);
+
+    list := Json.get(tree, "entities");
+    if !list || list.kind != .ARRAY return "the scene has no 'entities' list";
+
+    for list.items {
+        id, ok := member_s64(*it, "id");
+        if !ok id = it_index;
+        if id < 0 || id > 1 << 24 return tprint("entity % has a bad id", it_index);
+    }
+
+    return "";
+}
+
 // Creates the entities of a scene tree. `parent` (if valid) adopts the first entity.
 load_scene_tree :: (world: *World, assets: *Assets, tree: *Value, parent: Entity) -> Scene_Load {
     result: Scene_Load;
 
-    if tree.kind != .OBJECT return .{ error = "a scene is a JSON object" };
+    error := scene_tree_error(tree);
+
+    if error.count return .{ error = error };
 
     register_builtin_components();
 
-    format, has_format := member_string(tree, "format");
-    if has_format && format != FORMAT return .{ error = tprint("not a scene (format '%')", format) };
-
-    version, has_version := member_s64(tree, "version");
-    if has_version && version > VERSION return .{ error = tprint("scene version % is newer than this program (%)", version, VERSION) };
-
     list := Json.get(tree, "entities");
-    if !list || list.kind != .ARRAY return .{ error = "the scene has no 'entities' list" };
-
     reader: Reader;
     reader.assets = assets;
 
@@ -726,7 +785,6 @@ load_scene_tree :: (world: *World, assets: *Assets, tree: *Value, parent: Entity
     for list.items {
         id, ok := member_s64(*it, "id");
         if !ok id = it_index;
-        if id < 0 || id > 1 << 24 return .{ error = tprint("entity % has a bad id", it_index) };
         max_id = max(max_id, id);
     }
 

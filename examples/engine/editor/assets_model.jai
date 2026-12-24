@@ -1508,8 +1508,7 @@ import_file :: (ed: *Editor, item: Browser_Item) -> Open_Result {
     return .IMPORTED;
 }
 
-// Replaces the open scene with a scene file (the key of a DISK item). The history and the
-// selection start over, as they do not apply to the new scene.
+// Opens a scene file (the key of a DISK item), as File > Open does.
 browser_load_scene :: (ed: *Editor, key: string) -> bool {
     b := *ed.browser;
     index := find_item(b, key);
@@ -1518,28 +1517,12 @@ browser_load_scene :: (ed: *Editor, key: string) -> bool {
 
     name := copy_string(b.items[index].name,, temp);
     path := copy_string(Fs.join(b.root, b.items[index].path),, temp);
-    text, read := read_entire_file(path);
-
-    if !read {
-        browser_say(ed, "cannot read '%'", path);
-        return false;
-    }
-
-    defer Basic.free(text.data);
-
-    clear(*ed.game.world);
-    result := load_scene(ed.game, text);
-
-    clear_selection(ed);
-    clear_undo(ed);
-    after_scene_change(ed, true);
+    result := open_scene_file(ed, path);
 
     if !result.ok {
         browser_say(ed, "cannot load '%': %", path, result.error);
         return false;
     }
-
-    log("loaded scene %", path);
 
     if result.warnings {
         browser_say(ed, "loaded % with % warning%: see the Console", name, result.warnings, ifx result.warnings == 1 then "" else "s");

@@ -1,0 +1,126 @@
+// Opening, saving and replacing scene files: what becomes of the scene, its file, the history and a
+// running game, and when the editor asks before unsaved work is lost.
+
+// Two scene files, "first" and "second", with one entity of that name each.
+Scene_Files :: struct {
+    game: *Game;
+    ed: *Editor;
+    dir: Fs.Temp_Dir;
+    first: string;
+    second: string;
+}
+
+open_scene_files :: (f: *Scene_Files) {
+    f.game = editor_test_game();
+    f.ed = editor_test_editor(f.game);
+
+    dir, failure := Fs.make_temp_dir("jacket-scenes-");
+
+    assert(!Fs.failed(failure), "no temporary folder");
+    f.dir = dir;
+
+    f.first = write_scene_file(f, "first");
+    f.second = write_scene_file(f, "second");
+    browser_set_root(f.ed, dir.path);
+    expect(editor_open_scene(f.ed, f.first));
+}
+
+close_scene_files :: (f: *Scene_Files) {
+    close_editor(f.ed);
+    destroy_game(f.game);
+    Fs.remove_temp_dir(*f.dir);
+}
+
+write_scene_file :: (f: *Scene_Files, name: string) -> string {
+    path := copy_string(Fs.join(f.dir.path, tprint("%.scene", name)),, temp);
+
+    Fs.write_text(path, tprint("{\"format\":\"jacket-scene\",\"entities\":[{\"id\":0,\"components\":{\"Name\":{\"text\":\"%\"},\"Transform\":{}}}]}", name));
+
+    return path;
+}
+
+file_text :: (path: string) -> string {
+    text, failure := Fs.read_text(path,, temp);
+    expect(!Fs.failed(failure));
+    return text;
+}
+
+// Loads a file of the root the way the asset browser does, answering its question with yes.
+load_in_browser :: (f: *Scene_Files, name: string) -> bool {
+    expect_equal(browser_open(f.ed, tprint("d:%.scene", name)), Open_Result.CONFIRM);
+    return browser_confirm(f.ed);
+}
+
+scene_files_the_browser_opens_a_scene_like_the_menu :: (t: *Test) {
+    f: Scene_Files;
+
+    open_scene_files(*f);
+    defer close_scene_files(*f);
+    ed := f.ed;
+    world := *f.game.world;
+    before := file_text(f.first);
+
+    // A saved edit, so the saved place in the history is not its start.
+    rename_entity(ed, find_entity(world, "first"), "renamed");
+    expect(editor_save_scene(ed, f.first));
+    first_text := file_text(f.first);
+
+    expect(first_text != before);
+    editor_play(ed);
+
+    expect(load_in_browser(*f, "second"));
+    expect(!is_playing(ed));
+    expect(is_valid(find_entity(world, "second")));
+    expect(!is_valid(find_entity(world, "renamed")));
+    expect_equal(ed.undo.done.count, 0);
+    expect(!scene_is_dirty(ed));
+
+    // Ctrl+S goes to the file that was loaded, not to the one that was open before.
+    rename_entity(ed, find_entity(world, "second"), "other");
+    save_scene_clicked(ed);
+    expect_equal(file_text(f.first), first_text);
+    expect(contains(file_text(f.second), "other"));
+} @test
+
+scene_files_a_bad_file_changes_nothing :: (t: *Test) {
+    f: Scene_Files;
+
+    open_scene_files(*f);
+    defer close_scene_files(*f);
+    ed := f.ed;
+    world := *f.game.world;
+
+    e := find_entity(world, "first");
+
+    rename_entity(ed, e, "renamed");
+    select_only(ed, e);
+
+    bad_files := string.["not json {", "[]", "{\"format\":\"other\",\"entities\":[]}", "{}", "{\"entities\":[{\"id\":-4}]}"];
+
+    for text: bad_files {
+        path := Fs.join(f.dir.path, "bad.scene");
+
+        Fs.write_text(path, text);
+        browser_refresh(ed);
+
+        for from_browser: bool.[false, true] {
+            if from_browser expect(!load_in_browser(*f, "bad"));
+            else expect(!editor_open_scene(ed, path));
+
+            expect(alive(world, e));
+            expect(is_selected(ed, e) && ed.primary == e);
+            expect_equal(ed.scene_path, f.first);
+            expect(scene_is_dirty(ed));
+        }
+    }
+
+    // The history still reaches the entity.
+    expect(undo(ed));
+    expect_equal(get(world, e, Name).text, "first");
+    expect(!scene_is_dirty(ed));
+
+    // A running game goes on.
+    editor_play(ed);
+    expect(!editor_open_scene(ed, Fs.join(f.dir.path, "bad.scene")));
+    expect(is_playing(ed));
+} @test
