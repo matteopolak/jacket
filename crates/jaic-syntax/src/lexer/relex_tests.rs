@@ -177,6 +177,12 @@ fn a_file_of_the_standard_library_has_the_tokens_of_a_lexing_of_the_whole() {
         (6, 0..4, 25)
     };
 
+    assert!(
+        files.len() >= count,
+        "stdlib/Basic has only {} `.jai` files",
+        files.len()
+    );
+
     for file in files.into_iter().take(count) {
         let mut text = std::fs::read_to_string(&file).unwrap();
 

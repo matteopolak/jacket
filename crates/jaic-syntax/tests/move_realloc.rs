@@ -27,6 +27,7 @@ fn stdlib_files() -> Vec<std::path::PathBuf> {
         .filter(|p| p.extension().is_some_and(|e| e == "jai"))
         .collect();
 
+    assert!(!files.is_empty(), "no `.jai` files in stdlib/Basic");
     files.sort();
     files
 }
