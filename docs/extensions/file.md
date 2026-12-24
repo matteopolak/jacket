@@ -145,6 +145,49 @@ Links to folders are listed and never entered, so a walk can't loop, and a folde
 
 `copy` and `move` fail with `EXISTS` unless you pass `overwrite`. `move` checks that the target is free before renaming, so another program can create it in between, and a folder can't be moved across volumes. `replace` moves one file over another in a single step, which is the last step if you write a file safely by hand. `copy` gives the new file the original's permissions, and with `overwrite` it writes into the file a link leads to, while `move`, `replace` and `copy_tree` take the place of the link. `erase` removes one file, link or empty folder, and `trash` moves something to the user's trash (`~/.Trash` on macOS, the freedesktop trash with its `info` record on Linux; Windows has none and fails with `UNSUPPORTED`, unless you name a trash folder yourself).
 
+## Watching a folder
+
+`#import "File_Watcher"` reports changes to the files in a folder, on Linux, macOS and Windows. Add folders with `add_directories`, then call `process_changes` from your own loop to run the callback for each change:
+
+```jai,skip_on(wasm)
+#import "Basic";
+#import "File_Watcher";
+F :: #import "Extensions/File";
+
+on_change :: (watcher: *File_Watcher(bool), change: *File_Change, seen: *bool) {
+    if F.file_name(change.full_path) != "notes.txt" return;
+
+    print("changed: notes.txt\n");
+    seen.* = true;
+}
+
+main :: () {
+    folder, _ := F.make_temp_dir("watched-");
+    defer F.remove_temp_dir(*folder);
+
+    seen: bool;
+    watcher: File_Watcher(bool);
+    assert(init(*watcher, on_change, *seen));
+    defer deinit(*watcher);
+
+    assert(add_directories(*watcher, folder.path));
+    F.write_text(F.join(folder.path, "notes.txt"), "hello");
+
+    for 1..100 {
+        process_changes(*watcher);
+        if seen break;
+
+        sleep_milliseconds(20);
+    }
+}
+```
+
+```text
+changed: notes.txt
+```
+
+Subfolders are watched too. Changes to one path within 0.1 seconds arrive as one `File_Change`, with their `events` combined.
+
 ## Paths
 
 The path procedures work on text and don't touch the disk, apart from `absolute`, which needs the working folder. Their results are in temporary storage, so copy what you keep:
