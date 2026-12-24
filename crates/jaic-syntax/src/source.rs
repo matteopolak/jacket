@@ -600,6 +600,28 @@ impl FileTable {
 pub struct SourceMap {
     table: Arc<FileTable>,
     typechecked_use: TypecheckedUse,
+    library: LibraryRoot,
+}
+
+/// The spellings of the standard library's folder, with `/` between the parts: files of it that
+/// declare or deliver what a build is searched for are not counted as asking for it.
+#[derive(Clone, Default)]
+struct LibraryRoot(Arc<[String]>);
+
+impl LibraryRoot {
+    /// Whether `path` is the library's own `file`. A project's file of that name is not.
+    fn holds(&self, path: &SourcePath, file: &str) -> bool {
+        let Some(path) = path.as_file() else {
+            return false;
+        };
+        let path = crate::paths::to_slash(&path.to_string_lossy());
+
+        self.0.iter().any(|root| {
+            path.strip_prefix(root.as_str())
+                .and_then(|rest| rest.strip_prefix('/'))
+                == Some(file)
+        })
+    }
 }
 
 impl Clone for SourceMap {
@@ -616,6 +638,7 @@ impl Clone for SourceMap {
         Self {
             table: Arc::new(copy),
             typechecked_use: self.typechecked_use.clone(),
+            library: self.library.clone(),
         }
     }
 }
@@ -672,15 +695,28 @@ const TYPES_READ: u8 = 16;
 /// of another workspace.
 const MESSAGES_TAKEN: u8 = 32;
 
-const MESSAGE_NAME: &[u8] = b"Message_Typechecked";
-const NODES_NAME: &[u8] = b"compiler_get_nodes";
+/// Some source names `get_type_table` or `get_runtime_info`, which gives the same table, outside
+/// [`TYPE_TABLE_FILES`]: compile-time code may list the types a workspace of the build made.
+const TYPE_TABLE_NAMED: u8 = 64;
 
-/// How many bytes of each name the search window holds: the shorter name's length.
-const WINDOW: usize = 18;
+/// The names a source is searched for, each with the bit that asks for it and says it was found.
+const NAMES: [(u8, &[u8]); 4] = [
+    (TYPECHECKED_NAMED, b"Message_Typechecked"),
+    (CODE_NODES_NAMED, b"compiler_get_nodes"),
+    (TYPE_TABLE_NAMED, b"get_type_table"),
+    (TYPE_TABLE_NAMED, b"get_runtime_info"),
+];
+
+/// The library files that name the type table and list no types: the declarations, and the leak
+/// report, which reads the program's globals.
+const TYPE_TABLE_FILES: [&str; 2] = ["Compiler/workspace.jai", "Basic/leak-builder.jai"];
+
+/// How many bytes of each name the search window holds: the shortest name's length.
+const WINDOW: usize = 14;
 
 /// For each pair of bytes, how far the search window moves when the pair ends it: the distance
-/// from the pair's last use in either name (its first `WINDOW` bytes) to the window's end, or
-/// `WINDOW - 1` when neither name has the pair. Zero for the pair that ends a name's window.
+/// from the pair's last use in any name (its first `WINDOW` bytes) to the window's end, or
+/// `WINDOW - 1` when no name has the pair. Zero for the pair that ends a name's window.
 static NAME_SHIFTS: [u8; 1 << 16] = name_shifts();
 
 #[allow(
@@ -688,15 +724,15 @@ static NAME_SHIFTS: [u8; 1 << 16] = name_shifts();
     reason = "evaluated at compile time into a static"
 )]
 const fn name_shifts() -> [u8; 1 << 16] {
-    let names = [MESSAGE_NAME, NODES_NAME];
     let mut shifts = [(WINDOW - 1) as u8; 1 << 16];
     let mut name = 0;
 
-    while name < names.len() {
+    while name < NAMES.len() {
         let mut end = 1;
 
         while end < WINDOW {
-            let pair = (names[name][end - 1] as usize) << 8 | names[name][end] as usize;
+            let text = NAMES[name].1;
+            let pair = (text[end - 1] as usize) << 8 | text[end] as usize;
             let shift = (WINDOW - 1 - end) as u8;
 
             if shift < shifts[pair] {
@@ -712,13 +748,13 @@ const fn name_shifts() -> [u8; 1 << 16] {
     shifts
 }
 
-/// Whether `text` spells `Message_Typechecked` (first) and `compiler_get_nodes` (second),
-/// anywhere: in code, a comment, a string or part of a longer name. It looks for both at once
-/// and stops when it has found all it was asked for. The window moves by the shift of the two
-/// bytes that end it (the Wu-Manber search), so most bytes are never compared with a name.
-fn names_in(text: &str, message: bool, nodes: bool) -> (bool, bool) {
+/// The bits of the names of `wanted` that `text` spells anywhere: in code, a comment, a string or
+/// part of a longer name. It looks for all of them at once and stops when it has found what it
+/// was asked for. The window moves by the shift of the two bytes that end it (the Wu-Manber
+/// search), so most bytes are never compared with a name.
+fn names_in(text: &str, wanted: u8) -> u8 {
     let bytes = text.as_bytes();
-    let (mut found_message, mut found_nodes) = (false, false);
+    let mut found = 0;
     let mut end = WINDOW - 1;
 
     while end < bytes.len() {
@@ -733,31 +769,51 @@ fn names_in(text: &str, message: bool, nodes: bool) -> (bool, bool) {
 
         let start = end + 1 - WINDOW;
 
-        found_message |= bytes[start..].starts_with(MESSAGE_NAME);
-        found_nodes |= bytes[start..].starts_with(NODES_NAME);
+        for (bit, name) in NAMES {
+            if bytes[start..].starts_with(name) {
+                found |= bit;
+            }
+        }
 
-        if (found_message || !message) && (found_nodes || !nodes) {
+        if wanted & !found == 0 {
             break;
         }
 
         end += 1;
     }
 
-    (found_message, found_nodes)
+    found & wanted
 }
 
-fn note_typechecked_name(usage: &TypecheckedUse, table: &FileTable, path: &SourcePath, text: &str) {
-    let want_nodes = usage.get() & CODE_NODES_NAMED == 0;
-    let want_message = table.bits.load(Relaxed) & TYPECHECKED_NAMED == 0;
+fn note_typechecked_name(
+    usage: &TypecheckedUse,
+    table: &FileTable,
+    library: &LibraryRoot,
+    path: &SourcePath,
+    text: &str,
+) {
+    // The message is asked for by each table, the others by the build.
+    let known = usage.get() & !TYPECHECKED_NAMED | table.bits.load(Relaxed) & TYPECHECKED_NAMED;
+    let wanted = NAMES.iter().fold(0, |bits, (bit, _)| bits | bit) & !known;
 
-    if !want_nodes && !want_message {
+    if wanted == 0 {
         return;
     }
 
-    let (has_message, has_nodes) = names_in(text, want_message, want_nodes);
+    let found = names_in(text, wanted);
+    let has_message = found & TYPECHECKED_NAMED != 0;
+    let mut asked = found & (CODE_NODES_NAMED | TYPE_TABLE_NAMED);
 
-    if has_nodes && !crate::paths::to_slash(&path.to_string()).ends_with("Compiler/workspace.jai") {
-        usage.set(usage.get() | CODE_NODES_NAMED);
+    if asked & TYPE_TABLE_NAMED != 0
+        && TYPE_TABLE_FILES
+            .iter()
+            .any(|file| library.holds(path, file))
+    {
+        asked &= !TYPE_TABLE_NAMED;
+    }
+
+    if asked != 0 && !library.holds(path, "Compiler/workspace.jai") {
+        usage.set(usage.get() | asked);
     }
 
     if has_message {
@@ -765,15 +821,19 @@ fn note_typechecked_name(usage: &TypecheckedUse, table: &FileTable, path: &Sourc
     }
 
     // The record type itself and the delivery code of the `Compiler` module.
-    if has_message
-        && !crate::paths::to_slash(&path.to_string()).ends_with("Compiler/contract-records.jai")
-    {
+    if has_message && !library.holds(path, "Compiler/contract-records.jai") {
         table.bits.fetch_or(TYPECHECKED_NAMED, Relaxed);
         usage.set(usage.get() | TYPECHECKED_NAMED);
     }
 }
 
 impl SourceMap {
+    /// Whether code of the build may list the types a workspace made (`get_type_table`,
+    /// `get_runtime_info`). The answer only turns to `true`, as sources are added.
+    pub fn may_list_types(&self) -> bool {
+        self.typechecked_use.get() & TYPE_TABLE_NAMED != 0
+    }
+
     /// Whether compile-time code of the build may see the types of checked expressions: some
     /// source asks for typed code trees (`CODE_NODES_NAMED`), or a source of another map names
     /// `Message_Typechecked` (`TYPECHECKED_NAMED`). Bits only turn on, as sources are added. This
@@ -922,6 +982,21 @@ impl SourceMap {
         NodeReads(all)
     }
 
+    /// Names the standard library's folder by each path its files may be added under. Without
+    /// one, every file counts as the program's.
+    pub fn set_library_root(&mut self, roots: impl IntoIterator<Item = PathBuf>) {
+        self.library = LibraryRoot(
+            roots
+                .into_iter()
+                .map(|root| {
+                    crate::paths::to_slash(&root.to_string_lossy())
+                        .trim_end_matches('/')
+                        .to_owned()
+                })
+                .collect(),
+        );
+    }
+
     /// Report this map's sources to `usage` (the build's) from now on.
     pub fn share_typechecked_use(&mut self, usage: TypecheckedUse) {
         usage.set(usage.get() | self.typechecked_use.get());
@@ -934,13 +1009,25 @@ impl SourceMap {
     pub fn add(&mut self, path: impl Into<SourcePath>, text: Arc<str>) -> FileId {
         let path = path.into();
 
-        note_typechecked_name(&self.typechecked_use, &self.table, &path, &text);
+        note_typechecked_name(
+            &self.typechecked_use,
+            &self.table,
+            &self.library,
+            &path,
+            &text,
+        );
         self.table.push(SourceFile::new(path, text))
     }
 
     /// Adds a source that is already built and returns its id.
     pub fn add_file(&mut self, file: SourceFile) -> FileId {
-        note_typechecked_name(&self.typechecked_use, &self.table, &file.path, &file.text);
+        note_typechecked_name(
+            &self.typechecked_use,
+            &self.table,
+            &self.library,
+            &file.path,
+            &file.text,
+        );
         self.table.push(file)
     }
 
@@ -950,6 +1037,7 @@ impl SourceMap {
         Self {
             table: self.table.clone(),
             typechecked_use: self.typechecked_use.clone(),
+            library: self.library.clone(),
         }
     }
 

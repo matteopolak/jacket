@@ -232,6 +232,7 @@ fn naming_the_typechecked_message_is_tracked_per_build() {
 
     a.share_typechecked_use(first.clone());
     b.share_typechecked_use(second.clone());
+    b.set_library_root(["/lib".into()]);
     a.add("/app/main.jai", "m: *Message_Typechecked;".into());
     assert!(named(&first));
     assert!(!named(&second));
@@ -255,6 +256,7 @@ fn naming_the_typechecked_message_is_tracked_per_build() {
 fn flags_of(path: &str, text: &str) -> (bool, bool, bool) {
     let mut map = SourceMap::default();
 
+    map.set_library_root(["/lib/".into(), "C:\\lib".into()]);
     map.add(path, text.into());
 
     let usage = map.typechecked_use.get();
@@ -347,6 +349,22 @@ fn the_files_that_define_the_names_do_not_count() {
     assert_eq!(
         flags_of("C:\\lib\\Compiler\\workspace.jai", "compiler_get_nodes"),
         (false, false, false)
+    );
+    // Only the library's own files are left out, not a program's that are named like them.
+    assert_eq!(
+        flags_of("/app/modules/Compiler/workspace.jai", "compiler_get_nodes"),
+        (false, true, true)
+    );
+    assert_eq!(
+        flags_of("/library/Compiler/workspace.jai", "compiler_get_nodes"),
+        (false, true, true)
+    );
+    assert_eq!(
+        flags_of(
+            "/app/Compiler/contract-records.jai",
+            "Message_Typechecked :: struct {}"
+        ),
+        (true, false, false)
     );
 }
 

@@ -73,6 +73,8 @@ pub(super) fn step(
         compiler.epochs.code_may_arrive = ws.intercepted;
         compiler.meta.perf.track_polys = ws.intercepted
             && ws.intercept_flags & (INTERCEPT_REPORT_RUNS | INTERCEPT_REPORT_POLYMORPHS) != 0;
+        compiler.epochs.checking_is_reported =
+            ws.intercepted && (compiler.meta.perf.track_polys || typechecked_named(&compiler));
     }
     compiler.ct.interp.step_budget = *budget;
     compiler.ct.interp.nested_eval = nested;

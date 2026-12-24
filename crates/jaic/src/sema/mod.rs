@@ -941,6 +941,14 @@ impl Compiler {
             ct: CompileTime::new(layout),
         };
 
+        if let Some(root) = c.options.stdlib_root() {
+            let canonical = c.src.canon(root);
+
+            c.src
+                .sources
+                .set_library_root([root.to_path_buf(), canonical]);
+        }
+
         c.ct.interp.eval_steps = c.options.eval_step_limit();
 
         if c.ct.interp.eval_steps.is_none() && crate::interp::profile::run_costs() {

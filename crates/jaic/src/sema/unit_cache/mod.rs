@@ -53,6 +53,12 @@
 //!
 //! The key (`body_key`) is the unit, file, name and ordinal of the procedure, a hash of the arguments of an instance, and, for a procedure of the program's own files, the text of its file. A file of the program has two keys (`program_files.rs`): its text, and its interface (its tokens with every procedure body left out), so an edit to one body leaves the stored bodies of other files valid. A file whose bodies could reach into others (a macro, a polymorphic procedure or struct, `#modify`, `#insert`, `#add_context`, `#code`, `#run`, `#assert` and a few more) counts its whole token list as interface, and a program that runs its own code while it compiles takes every file's text as its interface.
 //!
+//! ## Compiles that take nothing
+//!
+//! What a hit spares the compiler is also missing from what the compiler can report: which library declarations were resolved, which types exist, which `#run`s ran. So a compile that code can ask for these takes nothing from the cache (`library_epoch`): a workspace whose metaprogram names `Message_Typechecked` or asks for a performance report, and every workspace of a build in which a source names the type table (`SourceMap::may_list_types`).
+//!
+//! A source that names the table can arrive after bodies were taken: a `#run` prints and then a `#load` it decides brings the file. The list then has those bodies' types in another order and may lack some. They cannot be made up for by then: a unit taken from the cache has no syntax tree to check, and starting over would repeat what the runs so far printed and wrote.
+//!
 //! ## Compile-time answers
 //!
 //! A `#run` is answered from the cache only when everything it could depend on is in its key (the code of the thunk, the options, the library state) and everything it did was a computation: no output, no clock, no foreign procedure outside the pure list, no compiler operation, no global left changed, and no code of the program being compiled. It is used only while no global has changed, as the run could read one. Temporary storage is not part of that: each run has its own (`sema/temporary.rs`). A constant made by a run is left out of its unit and made again, its run answered from the cache where that holds. Any doubt is a refusal, and a refusal is remembered.

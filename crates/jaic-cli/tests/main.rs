@@ -28,6 +28,8 @@ mod c_call_extension;
 mod cache_edits;
 #[path = "cache_order.rs"]
 mod cache_order;
+#[path = "cache_reports.rs"]
+mod cache_reports;
 #[path = "cache_stats.rs"]
 mod cache_stats;
 #[path = "cached_constants.rs"]

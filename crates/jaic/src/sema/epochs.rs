@@ -50,6 +50,10 @@ pub struct Epochs {
     /// Set when a metaprogram intercepts this workspace: it may still add code, so a
     /// `#if #exists(name)` of a name nothing declares yet waits for it (`placeholders_final`).
     pub code_may_arrive: bool,
+    /// Set when a metaprogram may read what this workspace checked and ran: the contents of its
+    /// `TYPECHECKED` messages or a performance report. What the module cache spares the compiler
+    /// would be missing there, so nothing is taken from it (`library_epoch`).
+    pub checking_is_reported: bool,
     /// Set as the `#exists` of a name nothing declares is decided: nothing else can progress,
     /// so it is `false` instead of waiting for a metaprogram.
     pub exists_decided: bool,

@@ -184,6 +184,12 @@ impl Compiler {
         let Some(cache) = self.options.unit_cache.clone() else {
             return;
         };
+
+        // A compile that takes nothing from the cache leaves the library to those that do.
+        if self.its_work_is_listed() {
+            return;
+        }
+
         let epoch = self.library_epoch().unwrap_or(0);
         let modules: Vec<(ModuleId, LoadedUnit)> = self
             .ns
