@@ -1356,6 +1356,14 @@ OWN_MODULE_PREFIXES = {
 }
 
 
+# Files never written to the corpus, by repository and path: listings of the official modules'
+# declarations, which the clean-room rules keep out of every search and sweep.
+LEFT_OUT_FILES = {
+    "cbouwense/dwarfs-clone": ("tags",),
+    "jai-toolbox/jaidoc": ("jai_core_api.txt", "jai_modules_api.txt"),
+}
+
+
 def blob_id(data: bytes) -> str:
     """The Git object id of a file's content."""
     return hashlib.sha1(b"blob %d\0" % len(data) + data).hexdigest()
@@ -1379,8 +1387,8 @@ def tree_blobs(cache: Path, revision: str, sizes: dict[str, int] | None = None) 
 
 
 def select_paths(repo: str, paths: list[str], sizes: dict[str, int] | None = None) -> list[str]:
-    """The files of a repository that are pinned: every file, except binaries, vendored base-library
-    modules, `.psd` files and files over the repository's size cap (when `sizes` says how big they are)."""
+    """The files of a repository that are pinned: every file, except `LEFT_OUT_FILES`, binaries, vendored
+    base-library modules, `.psd` files and files over the repository's size cap (when `sizes` says how big they are)."""
     if repo in SOURCE_PREFIXES:
         paths = [p for p in paths if p.startswith(SOURCE_PREFIXES[repo]) or "/" not in p]
     every_path = set(paths)
@@ -1388,6 +1396,7 @@ def select_paths(repo: str, paths: list[str], sizes: dict[str, int] | None = Non
         p
         for p in paths
         if not is_forbidden_file(p)
+        and p not in LEFT_OUT_FILES.get(repo, ())
         and not (
             repo in UNREVIEWED_REPOSITORIES
             and vendored_base_module(p, every_path)

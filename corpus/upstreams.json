@@ -7171,7 +7171,7 @@
       "latest_jai_change": "2026-02-26T18:09:06-05:00",
       "source_of_truth": "https://github.com/jai-toolbox/jaidoc/tree/dcf2e72348f807f6fb5998920ce4322524f46f90",
       "selection": "recent-source",
-      "file_count": 4,
+      "file_count": 2,
       "cases": [
         {"id": "inventory-jai-toolbox-jaidoc-build", "path": "jai-toolbox--jaidoc/build.jai", "mode": "check", "review": "pending"}
       ]
@@ -9011,7 +9011,7 @@
       "latest_jai_change": "2026-12-09T16:14:09-05:00",
       "source_of_truth": "https://github.com/cbouwense/dwarfs-clone/tree/f66cd5c3534de8a3b0a2d00b7e80c7ddfad881c9",
       "selection": "recent-source",
-      "file_count": 71
+      "file_count": 70
     },
     {
       "repository": "gabrielmfern/Handmade-Hero",
