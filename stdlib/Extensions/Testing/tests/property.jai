@@ -286,3 +286,27 @@ a_ring_stays_a_ring :: (node: Prop_Node) {
 a_ring_is_printed_once :: (node: Prop_Node) {
     expect(node.next == null);
 } @test @property @generate(rings) @should_fail(<cycle>)
+
+// A property may write to what it is given: the input it is judged on, and the next try, are unchanged.
+Prop_Texts :: struct {
+    name: string;
+    lines: [] string;
+}
+
+overwrite :: (text: string) -> string {
+    before := copy_temporary_string(text);
+    for *cast([] u8) text it.* = #char "Z";
+    return before;
+}
+
+a_changed_string_is_reported_as_it_was_made :: (text: string) {
+    before := overwrite(text);
+    for before expect(it < #char "a" || it > #char "z", "lower case");
+} @test @property @should_fail(a_changed_string_is_reported_as_it_was_made("a"))
+
+a_changed_inner_string_is_reported_as_it_was_made :: (texts: Prop_Texts) {
+    for texts.lines {
+        before := overwrite(it);
+        for before expect(it < #char "a" || it > #char "z", "lower case");
+    }
+} @test @property @"should_fail(lines=[\"a\"])"

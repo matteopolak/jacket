@@ -56,12 +56,21 @@ Copied_Struct :: struct {
     copy: *void;
 }
 
-// Copies the value at `source` to `destination` (room for the same type) with its arrays,
-// and what pointers lead to, in new memory.
+// Copies the value at `source` to `destination` (room for the same type) with its strings,
+// its arrays and what pointers lead to, in new memory.
 deep_copy :: (info: *Type_Info, source: *void, destination: *void, copied: *Copied_Structs) {
     copy_bytes(destination, source, info.runtime_size);
 
     if info.type == {
+        case .STRING;
+            text := (cast(*string) source).*;
+
+            if text.count {
+                target := talloc(text.count);
+                copy_bytes(target, text.data, text.count);
+                // jailint: allow(temp_storage_escape): the copy lives in temporary storage too, for the one trial.
+                (cast(*string) destination).data = target;
+            }
         case .ARRAY;
             array := cast(*Type_Info_Array) info;
             element_type, count, data := array_view(Any.{ info, source });
