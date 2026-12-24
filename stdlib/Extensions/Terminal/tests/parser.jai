@@ -287,3 +287,8 @@ a_reset_clears_the_modes_a_program_left_behind :: () {
     defer free(text);
     expect_equal(text, "    ");
 } @test
+
+an_unknown_erase_parameter_erases_nothing :: () {
+    expect_equal(two_rows("abcd\x1b[5J"), "abcd|    ");
+    expect_equal(two_rows("abcd\r\x1b[5K"), "abcd|    ");
+} @test

@@ -211,6 +211,8 @@ csi :: (g: *Grid, final: u8) {
                 return;
             }
 
+            if g.params[0] > 2 return;
+
             at := g.y * g.cols + g.x;
             start := ifx g.params[0] == 0 then at else 0;
             end := ifx g.params[0] == 1 then at else g.cells.count - 1;
@@ -218,6 +220,8 @@ csi :: (g: *Grid, final: u8) {
             for i: start..end erase_cell(g, i % g.cols, i / g.cols);
 
         case #char "K";
+            if g.params[0] > 2 return;
+
             start := ifx g.params[0] == 0 then g.x else 0;
             end := ifx g.params[0] == 1 then g.x else g.cols - 1;
 
