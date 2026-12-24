@@ -279,9 +279,11 @@ statistics :: (heap: *Offset_Allocator) -> Offset_Statistics {
     for bin: 0..BINS - 1 {
         block := heap.free_heads[bin];
 
+        // `allocate` looks only at the first block of a size class, and higher bins hold larger blocks.
+        if block != NONE stats.largest_free = heap.blocks[block].size;
+
         while block != NONE {
             stats.free_blocks += 1;
-            stats.largest_free = max(stats.largest_free, heap.blocks[block].size);
             block = heap.blocks[block].next_free;
         }
     }
