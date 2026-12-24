@@ -65,9 +65,11 @@ pub fn plugin_metaprogram(program: &PluginProgram) -> String {
 
     for (i, plugin) in plugins.iter().enumerate() {
         text += &format!(
-            "__plugin_{i} :: #import {}{};\n",
+            // The comment is what an error on this line shows of the command line.
+            "__plugin_{i} :: #import {}{}; // from `+{}`\n",
             quote(&plugin.module),
-            plugin.import_parameters
+            plugin.import_parameters,
+            plugin.module
         );
     }
 
@@ -194,8 +196,8 @@ mod tests {
         let text = generate(&plugins, None, None, &[], None);
 
         assert!(text.starts_with("Compiler :: #import \"Compiler\";\n"));
-        assert!(text.contains("__plugin_0 :: #import \"Check\";\n"));
-        assert!(text.contains("__plugin_1 :: #import \"Lint\"(LEVEL=2);\n"));
+        assert!(text.contains("__plugin_0 :: #import \"Check\"; // from `+Check`\n"));
+        assert!(text.contains("__plugin_1 :: #import \"Lint\"(LEVEL=2); // from `+Lint`\n"));
         assert!(text.contains("plugins: [2] *Compiler.Metaprogram_Plugin;"));
     }
 
