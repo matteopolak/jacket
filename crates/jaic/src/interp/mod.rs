@@ -254,6 +254,7 @@ mod threads_inline;
 #[cfg(all(test, not(target_arch = "wasm32")))]
 mod threads_inline_tests;
 mod trap;
+pub mod visibility;
 mod window;
 mod windows;
 mod windows_memory;

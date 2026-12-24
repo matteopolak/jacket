@@ -8,6 +8,7 @@ use super::Interp;
 use super::debug::Handle;
 use super::expression::{self, Value};
 use super::inspect::{self, Child, Memory, Place, ProgramTypes, Scalar, Types};
+use super::visibility;
 use crate::debugger::{ScopeInfo, VariableInfo};
 use crate::ir::{FuncId, Inst, Program};
 
@@ -54,79 +55,7 @@ impl FuncLayout {
             return std::sync::Arc::clone(known);
         }
 
-        let scope = self
-            .locs
-            .iter()
-            .filter(|&&(file, line, ..)| (file, line) == (loc.0, loc.1))
-            .fold(
-                None,
-                |best: Option<(u32, u32)>, &(_, _, col, scope)| match best {
-                    Some((c, _)) if c == loc.2 && col != loc.2 => best,
-                    _ => Some((col, scope)),
-                },
-            )
-            .map_or(0, |(_, scope)| scope);
-        // The scope and its enclosing ones, innermost first.
-        let mut chain = vec![scope];
-
-        while let Some(&last) = chain.last() {
-            let parent = debug.scopes.get(last as usize).map_or(0, |s| s.parent);
-
-            if parent == last || chain.len() > debug.scopes.len() {
-                break;
-            }
-
-            chain.push(parent);
-        }
-
-        let mut visible: Vec<(usize, usize)> = debug
-            .vars
-            .iter()
-            .enumerate()
-            .filter_map(|(at, v)| {
-                let rank = chain.iter().position(|&s| s == v.scope)?;
-                let declared = v.arg > 0 || (v.line, v.col) <= (loc.1, loc.2);
-
-                declared.then_some((rank, at))
-            })
-            .collect();
-
-        // Innermost scope first, then the latest declaration.
-        visible.sort_by_key(|&(rank, at)| {
-            (
-                rank,
-                std::cmp::Reverse((debug.vars[at].line, debug.vars[at].col)),
-            )
-        });
-
-        let mut names: Vec<&str> = Vec::new();
-        let mut shown: Vec<usize> = Vec::new();
-
-        for (_, at) in visible {
-            let name = debug.vars[at].name.as_str();
-
-            if !names.contains(&name) {
-                names.push(name);
-                shown.push(at);
-            }
-        }
-
-        shown.sort_by_key(|&at| {
-            let v = &debug.vars[at];
-
-            (
-                v.arg == 0,
-                if v.arg > 0 {
-                    v.arg
-                } else {
-                    0
-                },
-                v.line,
-                v.col,
-            )
-        });
-
-        let shown: std::sync::Arc<[usize]> = shown.into();
+        let shown: std::sync::Arc<[usize]> = visibility::shown_at(debug, &self.locs, loc).into();
 
         memo.insert(loc, std::sync::Arc::clone(&shown));
         shown
