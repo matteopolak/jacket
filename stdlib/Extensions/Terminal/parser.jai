@@ -128,6 +128,15 @@ reset_screen :: (g: *Grid) {
     for y: 0..g.rows - 1 clear_row(g, y);
 }
 
+// Relative moves stop at a scroll region's margin unless the cursor is already past it.
+up :: (g: *Grid, rows: int) -> int {
+    return max(ifx g.y >= g.top then g.top else 0, g.y - rows);
+}
+
+down :: (g: *Grid, rows: int) -> int {
+    return min(ifx g.y <= g.bottom then g.bottom else g.rows - 1, g.y + rows);
+}
+
 // DECSCUSR: 0 and 1 are a blinking block, 2 a steady block, 3 and 4 an underline, 5 and 6 a bar (odd values blink).
 set_cursor_style :: (g: *Grid, style: int) {
     if style < 0 || style > 6 return;
@@ -187,15 +196,15 @@ csi :: (g: *Grid, final: u8) {
     }
 
     if final == {
-        case #char "A"; g.y = max(0, g.y - n);
-        case #char "B"; g.y = min(g.rows - 1, g.y + n);
+        case #char "A"; g.y = up(g, n);
+        case #char "B"; g.y = down(g, n);
         case #char "C"; g.x = min(g.cols - 1, g.x + n);
         case #char "D"; g.x = max(0, g.x - n);
         case #char "E";
-            g.y = min(g.rows - 1, g.y + n);
+            g.y = down(g, n);
             g.x = 0;
         case #char "F";
-            g.y = max(0, g.y - n);
+            g.y = up(g, n);
             g.x = 0;
         case #char "G"; g.x = min(g.cols - 1, n - 1);
         case #char "d"; g.y = min(g.rows - 1, n - 1);
