@@ -53,7 +53,7 @@ Gltf_Error :: struct {
 // ```
 Gltf_Options :: struct {
     max_size: s64 = 64 * 1024 * 1024; // input bytes
-    max_buffer_bytes: s64 = 512 * 1024 * 1024; // all buffers together
+    max_buffer_bytes: s64 = 512 * 1024 * 1024; // all buffers together, and the values all accessors read from them
     max_count: s64 = 1000000; // objects in the whole document
     max_depth: s64 = 64; // JSON nesting
 }

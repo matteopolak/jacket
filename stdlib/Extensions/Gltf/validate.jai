@@ -66,11 +66,21 @@ validate_storage :: (asset: *Gltf_Asset, options: Gltf_Options) -> Gltf_Error {
 
 validate_layout :: (asset: *Gltf_Asset, options: Gltf_Options) -> Gltf_Error {
     d := *asset.document;
+    // Accessors may read the same bytes, so their total, not the buffers', is the work a document asks for.
+    expanded: s64;
+
     for a, i: d.accessors {
         p := tprint("/accessors/%", i);
         size, rows, cols := layout(a);
 
         if !size || !rows || !a.count || a.count > options.max_count return failure(.INVALID, "invalid accessor type or count", p);
+
+        read := cast(s64) a.count * size * rows * cols;
+
+        if read > options.max_buffer_bytes - expanded return failure(.LIMIT, "accessor values exceed the buffer budget", p);
+
+        expanded += read;
+
         if a.normalized && (a.component_type == .UNSIGNED_INT || a.component_type == .FLOAT) return failure(.INVALID, "component cannot be normalized", tprint("%/normalized", p));
         if !valid_ref(a.buffer_view, d.buffer_views.count) return failure(.INVALID, "buffer view index out of range", tprint("%/bufferView", p));
         if a.buffer_view.state == .NULL return failure(.INVALID, "null buffer view", p);
