@@ -65,7 +65,7 @@ Hand-written policy in `ci_changes.py`:
 
 **Windows compiler build.** `windows-stdlib-build` builds `jaic.exe` and `jacket.exe` once per CPU and uploads them as `windows-stdlib-compiler-<cpu>`; the `windows-stdlib` legs start with it, set up as it compiles, and fetch the artifact with `tools/ci/wait_for_compiler.py` (failing if the build job fails or takes over 40 minutes) into `target/<triple>/release/`. The list of builds is `windows_stdlib_builds` in `ci_changes.py`.
 
-**macOS pushes.** The fast tier has one `stdlib-runtime` job per Mac (`platform_only`): the catalogue, the producer suites and `jacket test` limited to the modules written for macOS. `tools/ci/platform_modules.py` lists them: a module whose sources outside `tests/` name macOS APIs or `.MACOS`. The rest of the stdlib behaves the same on every host and Linux x64 runs it. The full tier runs everything on every Mac.
+**macOS pushes.** The fast tier has one `stdlib-runtime` job per Mac (`platform_only`): the catalogue, the producer suites and `jacket test` limited to the modules written for macOS. `tools/ci/platform_modules.py` lists them: a module whose sources outside `tests/` name macOS APIs or `.MACOS`. The rest of the stdlib behaves the same on every host and Linux x64 runs it. The full tier runs everything on every Mac. On Intel it splits `jacket test` between the `suites` job and a job of its own (`time:1/2` and `time:2/2`): together they were more than one job's time limit.
 
 ## Test times
 
@@ -320,7 +320,7 @@ def stdlib_matrix(full):
         ]
         legs += suite_legs(platform, ("tooling",))
     for platform in ("macos-arm64", "macos-x64"):
-        # Keep two jobs per Mac and all Jacket modes together. Intel's tooling uses the
+        # Two jobs per Mac, with all Jacket modes together; Intel splits `jacket test` into a third. Its tooling uses the
         # catalogue job so the full Jacket run leaves it a budget.
         catalogue = dict(
             platform=platform,
@@ -334,15 +334,21 @@ def stdlib_matrix(full):
             catalogue["suites"] = "tooling"
             producers = SUITES
         legs.append(catalogue)
-        legs.append(
-            dict(
-                platform=platform,
-                shard="suites",
-                suites=producers,
-                jacket_test="all",
-                timeout=MACOS_TIMEOUT,
-            )
+        suites = dict(
+            platform=platform,
+            shard="suites",
+            suites=producers,
+            jacket_test="all",
+            timeout=MACOS_TIMEOUT,
         )
+        legs.append(suites)
+        if platform == "macos-x64":
+            # On the Intel runners `jacket test` alone takes over half the timeout, so it is split: each
+            # test runs in exactly one of the two.
+            suites["jacket_test"] = "time:1/2"
+            legs.append(
+                dict(platform=platform, shard="jacket test 2 of 2", jacket_test="time:2/2", timeout=MACOS_TIMEOUT)
+            )
     return legs
 
 

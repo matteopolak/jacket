@@ -708,7 +708,7 @@ class Tiers(unittest.TestCase):
                 self.assertEqual([row["parts"] for row in legs], [",rust,", ",targets,diff,"])
                 self.assertEqual([row["shard"] for row in legs], ["1/1", "1/1"])
                 self.assertEqual(legs[0]["expr"], ci_changes.NOT_WASM)
-                self.assertEqual([row["timeout"] for row in legs], [150, 150])
+                self.assertEqual([row["timeout"] for row in legs], [150, 150, 150])
 
     def test_each_target_share_is_complete_and_unique(self):
         for full in (False, True):
@@ -791,17 +791,21 @@ class Tiers(unittest.TestCase):
             )
         macos = [leg for leg in tests if leg["runner"] in self.MACOS]
         macos += [leg for leg in stdlib if leg["platform"].startswith("macos")]
-        self.assertEqual(len(macos), 8)
+        self.assertEqual(len(macos), 9)
         for leg in macos:
             self.assertGreaterEqual(leg["timeout"], 120, leg)
 
-    def test_full_intel_producer_work_uses_both_existing_jobs(self):
+    def test_full_intel_work_splits_jacket_test_between_two_of_its_three_jobs(self):
         legs = [
             row
             for row in ci_changes.stdlib_matrix(True)
             if row["platform"] == "macos-x64"
         ]
-        self.assertEqual(len(legs), 2)
+        self.assertEqual(len(legs), 3)
+        self.assertEqual(sorted(row["jacket_test"] for row in legs if row.get("jacket_test")), ["time:1/2", "time:2/2"])
+        # The second share runs nothing else, so no step keyed on a suite or a mode runs twice.
+        other = next(row for row in legs if row.get("jacket_test") == "time:2/2")
+        self.assertFalse(other.get("suites") or other.get("modes"), other)
         catalogue = next(row for row in legs if row["shard"] == "1/1")
         runtime = next(row for row in legs if row["shard"] == "suites")
         self.assertEqual(
@@ -826,8 +830,8 @@ class Tiers(unittest.TestCase):
             ),
         )
         self.assertEqual((catalogue["modes"], catalogue["o2"]), ("interp,native", True))
-        self.assertEqual(runtime["jacket_test"], "all")
-        self.assertEqual([row["timeout"] for row in legs], [150, 150])
+        self.assertEqual(runtime["jacket_test"], "time:1/2")
+        self.assertEqual([row["timeout"] for row in legs], [150, 150, 150])
 
     def test_every_test_leg_names_its_parts_with_delimiters(self):
         for full in (False, True):
