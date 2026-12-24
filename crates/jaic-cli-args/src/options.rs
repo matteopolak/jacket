@@ -81,7 +81,7 @@ pub fn read_backend(name: &str, text: &str) -> Result<CodegenBackend, Error> {
             "`{name}` takes llvm, cranelift or direct, not `{text}`"
         ))
         .help(format!(
-            "`{name} cranelift` builds with the experimental Cranelift code generator"
+            "`{name} cranelift` builds with the Cranelift code generator"
         ))),
     }
 }

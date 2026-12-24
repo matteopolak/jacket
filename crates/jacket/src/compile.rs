@@ -22,6 +22,7 @@
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 
+use jacket_config::profile::Backend;
 use jacket_config::profile::Resolved;
 use jacket_config::{Files, Loaded};
 use jaic_cli_args::arguments::Compiler;
@@ -123,7 +124,8 @@ pub(crate) fn place_profile(
 }
 
 /// What `[project]` and `[experimental]` ask of the compiler, in command-line order.
-fn supplied(loaded: &Loaded) -> Result<Vec<Supplied>, String> {
+/// `llvm`: LLVM writes the build, the only one `-codegen_units` divides.
+fn supplied(loaded: &Loaded, llvm: bool) -> Result<Vec<Supplied>, String> {
     let mut out: Vec<Supplied> = loaded
         .config
         .project
@@ -196,7 +198,7 @@ fn supplied(loaded: &Loaded) -> Result<Vec<Supplied>, String> {
         });
     }
 
-    if let Some(n) = experimental.codegen_units {
+    if llvm && let Some(n) = experimental.codegen_units {
         out.push(Supplied {
             flag: "-codegen_units".into(),
             value: Some(n.to_string()),
@@ -230,6 +232,35 @@ pub(crate) fn absolute_flag_paths(flags: &mut [String], cwd: &Path) {
     }
 }
 
+/// Whether LLVM writes what `args` build with `profile`: `-backend` or the profile's backend,
+/// and without either, an optimized build. What a metaprogram sets for its workspaces is not
+/// known here.
+fn builds_with_llvm(args: &Compiler, profile: &Resolved) -> bool {
+    let data = profile.data();
+    let named = args.option("-backend").and_then(|arg| arg.value.as_deref());
+
+    match (named, data.backend) {
+        (Some(name), _) => name == "llvm",
+        (None, Backend::Llvm) => true,
+        (None, Backend::Direct | Backend::Cranelift) => false,
+        (None, Backend::Auto) => {
+            let has = |flags: &[&str]| flags.iter().any(|flag| args.has(flag));
+            let asked = has(&[
+                "-O1",
+                "-O2",
+                "-O3",
+                "-o",
+                "-optimized",
+                "-od",
+                "-optimized_debug",
+            ]);
+            let unoptimized = has(&["-O0", "-very_debug"]);
+
+            asked || (!unoptimized && data.opt_level.0 > 0)
+        }
+    }
+}
+
 /// The flags the project adds in front of `args` (jaic's arguments, user-written): its import
 /// folders, each `[experimental]` setting the arguments do not already carry, then each setting
 /// of `profile` they do not choose themselves. `build`, `check`, `run` and `test` all take their
@@ -243,7 +274,7 @@ pub(crate) fn project_flags(
 ) -> Result<Vec<OsString>, String> {
     let read = Compiler::read(args);
     let mut all = match loaded {
-        Some(loaded) => supplied(loaded)?,
+        Some(loaded) => supplied(loaded, builds_with_llvm(&read, profile))?,
         None => Vec::new(),
     };
     let mut out: Vec<OsString> = Vec::new();
@@ -605,7 +636,7 @@ mod tests {
         );
 
         assert_eq!(
-            argv(false, &[], Some(&with), vec!["/w/m.jai"]),
+            argv(false, &["-O2"], Some(&with), vec!["/w/m.jai"]),
             [
                 "/w/m.jai",
                 "-import_dir",
@@ -614,7 +645,8 @@ mod tests {
                 "2",
                 "-serial_parse",
                 "-codegen_units",
-                "4"
+                "4",
+                "-O2"
             ]
         );
         assert_eq!(
@@ -634,6 +666,26 @@ mod tests {
                 "-no_split"
             ]
         );
+    }
+
+    #[test]
+    fn codegen_units_reach_only_the_builds_llvm_writes() {
+        let with = loaded("[experimental]\ncodegen-units = 4\n");
+        let passed = |args: &[&str], profile: &Resolved| {
+            project_flags(&os(args), Some(&with), profile)
+                .unwrap()
+                .iter()
+                .any(|a| a == "-codegen_units")
+        };
+        let debug = crate::profile::debug();
+        let release = crate::profile::resolve(None, "release").unwrap();
+
+        assert!(!passed(&[], &debug));
+        assert!(!passed(&["-backend", "direct"], &release));
+        assert!(!passed(&["-O0"], &release));
+        assert!(passed(&[], &release));
+        assert!(passed(&["-O2"], &debug));
+        assert!(passed(&["-backend", "llvm"], &debug));
     }
 
     #[test]

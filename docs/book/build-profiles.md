@@ -25,7 +25,7 @@ $ jacket run
 ❯ calc  aarch64-apple-darwin · jaic 0.47.0
   front end                 21 ms   17%
   prepare output           3.0 ms    2%
-  codegen                   66 ms   53%  cranelift 0.134.4 · 10 threads
+  codegen                   66 ms   53%  direct · 10 threads
   link                      34 ms   28%  ld 27106.1 (Apple)
   output                 target/out/host/debug/main
 ✓ built debug [unoptimized] in 0.13 s

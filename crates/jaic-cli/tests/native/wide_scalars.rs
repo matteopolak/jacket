@@ -231,11 +231,11 @@ main :: () {
     );
 }
 
-/// `float16` and `float128` arithmetic is not Cranelift's own: each operation becomes a call to a
-/// soft-numbers procedure that is instantiated once the backend is known, so the build stays in
-/// Cranelift with `-backend cranelift` and with no `-backend` at all.
+/// `float16` and `float128` arithmetic is neither Cranelift's nor `direct`'s own: each operation
+/// becomes a call to a soft-numbers procedure that is instantiated once the backend is known, so
+/// the build stays in Cranelift with `-backend cranelift` and in `direct` with no `-backend`.
 #[test]
-fn wide_float_text_builds_without_leaving_cranelift() {
+fn wide_float_text_builds_without_leaving_the_fast_backends() {
     if !cranelift_builds_here() {
         return;
     }
@@ -270,8 +270,7 @@ fn wide_float_text_builds_without_leaving_cranelift() {
 
     assert!(build.status.success(), "{stderr}");
     assert!(
-        test_support::status::backend(&stderr)
-            .is_some_and(|b| b.starts_with("cranelift ") && !b.contains("fallback")),
+        test_support::status::backend(&stderr).is_some_and(|b| b == "direct"),
         "{stderr}"
     );
     let run = Command::new(&by_default).output().unwrap();

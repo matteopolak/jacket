@@ -30,7 +30,7 @@ New here? [Install Jacket](#installing), then read [the book](book/README.md).
 
 - [A command line](tools/cli.md) that builds, type-checks (`-check`) or runs a program in the interpreter (`-interp`). Every flag is in the [reference](reference/tools.md#compiling).
 - [Native builds](targets/README.md): executables, shared libraries and static libraries for macOS, Linux and Windows on x86-64 and arm64.
-- [Code generators](targets/README.md#code-generators): LLVM for optimized builds, Cranelift for fast unoptimized ones, and an experimental backend of jaic's own, `direct`.
+- [Code generators](targets/README.md#code-generators): LLVM for optimized builds, and `direct`, jacket's own, for fast unoptimized ones.
 - [Cross compiling](book/other-targets.md): `-os` and `-cpu` pick the target, and [`jacket toolchain`](targets/toolchain-discovery.md) says what a target still needs.
 - [Windows](targets/windows.md): natively with the Microsoft toolchain, or from macOS and Linux with MinGW-w64.
 - [Android](targets/android.md): `jacket build --target android` makes a debug-signed APK for arm64 and x86-64.

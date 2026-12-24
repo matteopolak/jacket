@@ -66,12 +66,10 @@ impl Flavor {
 pub enum CodegenBackend {
     /// LLVM: every build; the default for optimized ones.
     Llvm,
-    /// Cranelift: unoptimized native builds only, and their default
-    /// (`crates/jaic-cranelift/src/lib.rs`).
+    /// Cranelift: unoptimized native builds only (`crates/jaic-cranelift/src/lib.rs`).
     Cranelift,
-    /// A build it cannot write fails.
-    /// jaic IR compiled by the `direct` backend, written here (`crates/jaic-direct/src/lib.rs`).
-    /// Only asked for by name; a build it cannot write fails.
+    /// jaic IR compiled by the `direct` backend, written here (`crates/jaic-direct/src/lib.rs`):
+    /// the default for unoptimized builds. Named with `-backend`, a build it cannot write fails.
     Direct,
 }
 
@@ -315,9 +313,9 @@ pub struct Cli {
     /// generate code as one module instead of several
     #[arg(name = "-no_split")]
     pub no_split: bool,
-    /// the code generator: cranelift (the default for unoptimized builds), llvm (the default
-    /// for optimized ones) or direct (the default for unoptimized wasm builds); what the default
-    /// cannot build goes to llvm (`crates/jaic-cranelift/src/lib.rs`, `crates/jaic-direct/src/lib.rs`)
+    /// the code generator: direct (the default for unoptimized builds), llvm (the default for
+    /// optimized ones) or cranelift; what the default cannot build goes to llvm
+    /// (`crates/jaic-direct/src/lib.rs`, `crates/jaic-cranelift/src/lib.rs`)
     #[arg(
         name = "-backend",
         value = "name",

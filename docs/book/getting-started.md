@@ -94,7 +94,7 @@ $ jacket run
   hello                     65 ms   76%
     parse                  1.1 ms    1%
     type check              39 ms   45%
-    codegen                6.2 ms    7%  cranelift 0.134.4 · 10 threads
+    codegen                6.2 ms    7%  direct · 10 threads
     link                    19 ms   22%  ld 27106.1 (Apple)
   output                 target/out/host/debug/hello
 ✓ built debug [unoptimized] in 0.07 s

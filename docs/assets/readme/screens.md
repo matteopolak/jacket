@@ -14,7 +14,7 @@ $ jacket run users.jai
   front end                 33 ms   50%
   compile-time code        1.1 ms    2%
   prepare output           2.5 ms    4%
-  codegen                   12 ms   18%  cranelift 0.134.4 · 10 threads
+  codegen                   12 ms   18%  direct · 10 threads
   link                      18 ms   27%  ld 27106.1 (Apple)
   output                 target/out/host/debug/users
 ✓ built debug [unoptimized] in 0.07 s
@@ -42,7 +42,7 @@ $ jacket run
   hello                     59 ms   78%
     parse                  0.8 ms    1%
     type check              35 ms   46%
-    codegen                5.0 ms    7%  cranelift 0.134.4 · 10 threads
+    codegen                5.0 ms    7%  direct · 10 threads
     link                    19 ms   24%  ld 27106.1 (Apple)
   output                 target/out/host/debug/hello
 ✓ built debug [unoptimized] in 0.05 s

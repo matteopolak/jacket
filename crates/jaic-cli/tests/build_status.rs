@@ -92,7 +92,7 @@ fn stderr(output: &Output) -> String {
         .join("\n")
 }
 
-/// The first word of the backend a `codegen` row names (`cranelift`, `llvm`).
+/// The first word of the backend a `codegen` row names (`direct`, `llvm`).
 fn note(row: &str) -> String {
     test_support::status::backend(&format!("  {row}"))
         .and_then(|backend| backend.split_whitespace().next().map(str::to_string))
@@ -115,16 +115,8 @@ fn a_pipe_gets_no_status() {
 #[test]
 fn plain_lines_have_no_control_codes() {
     let dir = scratch("plain", HELLO);
-    // Cranelift writes unoptimized builds except on arm64 Windows and MinGW
-    // (Cranelift backend (`crates/jaic-cranelift/src/lib.rs`)).
-    let backend = if cfg!(all(
-        windows,
-        any(target_arch = "aarch64", target_env = "gnu")
-    )) {
-        "llvm"
-    } else {
-        "cranelift"
-    };
+    // `direct` writes unoptimized builds on every host these tests run on.
+    let backend = "direct";
     let output_name = if cfg!(windows) {
         "hello.exe"
     } else {
