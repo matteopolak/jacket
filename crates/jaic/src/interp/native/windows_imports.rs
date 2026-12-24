@@ -60,6 +60,9 @@ pub(crate) struct Import {
 pub(crate) struct Archive {
     pub providers: Vec<String>,
     pub imports: Vec<Import>,
+    /// Whether it also holds objects of its own, as a static library does that calls DLLs, and
+    /// an import library with helper functions.
+    pub has_objects: bool,
     expected: u16,
     incompatible_symbols: Vec<(u16, String)>,
 }
@@ -297,6 +300,32 @@ fn object(data: &[u8]) -> Result<Vec<Record>, String> {
     Ok(found)
 }
 
+/// Whether the archive member `data` is a COFF object for `expected` that is no part of an import
+/// library: those hold their pieces in `.idata` sections.
+fn own_object(data: &[u8], expected: u16) -> Result<bool, String> {
+    if data.len() < 20 {
+        return Ok(false);
+    }
+
+    // An object with more than 65,535 sections (`/bigobj`), which no import library is made of.
+    if u16_at(data, 0)? == 0 && u16_at(data, 2)? == 0xffff {
+        return Ok(u16_at(data, 4)? != 0 && u16_at(data, 6)? == expected);
+    }
+
+    if u16_at(data, 0)? != expected {
+        return Ok(false);
+    }
+
+    let start = 20 + u16_at(data, 16)? as usize;
+    let table = bytes(data, start, u16_at(data, 2)? as usize * 40)?;
+
+    Ok(table
+        .as_chunks::<40>()
+        .0
+        .iter()
+        .all(|header| !header.starts_with(b".idata")))
+}
+
 /// Read one real archive's provider records. Empty means no supported imports;
 /// multiple providers are returned explicitly, never collapsed to a fake handle.
 pub(crate) fn archive(data: &[u8], expected: u16) -> Result<Archive, String> {
@@ -309,6 +338,7 @@ pub(crate) fn archive(data: &[u8], expected: u16) -> Result<Archive, String> {
     let mut incompatible = None;
     let mut imports = Vec::new();
     let mut incompatible_symbols = Vec::new();
+    let mut has_objects = false;
 
     while cursor < data.len() {
         let header = bytes(data, cursor, 60)?;
@@ -344,6 +374,8 @@ pub(crate) fn archive(data: &[u8], expected: u16) -> Result<Archive, String> {
         }
 
         if !matches!(name, "/" | "//" | "/SYM64/") {
+            has_objects = has_objects || own_object(payload, expected)?;
+
             for record in object(payload)? {
                 let actual = record.machine;
                 let name = record.provider;
@@ -401,6 +433,7 @@ pub(crate) fn archive(data: &[u8], expected: u16) -> Result<Archive, String> {
     Ok(Archive {
         providers: result,
         imports,
+        has_objects,
         expected,
         incompatible_symbols,
     })
@@ -419,6 +452,18 @@ pub(crate) fn providers(data: &[u8], expected: u16) -> Result<Vec<String>, Strin
 pub(crate) enum Candidate {
     Archive(PathBuf),
     Dll(PathBuf),
+}
+
+/// The DLLs that `candidates` names in the folder of the archive at `path`. When the archive
+/// [has objects of its own](Archive::has_objects) and one of these exists, that DLL is the library.
+pub(crate) fn dlls_beside<'a>(path: &Path, candidates: &'a [Candidate]) -> Vec<&'a Path> {
+    candidates
+        .iter()
+        .filter_map(|candidate| match candidate {
+            Candidate::Dll(dll) if dll.parent() == path.parent() => Some(dll.as_path()),
+            _ => None,
+        })
+        .collect()
 }
 
 /// Match source/configured/SDK location precedence; within each location an

@@ -102,6 +102,8 @@ pub(super) enum Library {
         path: std::path::PathBuf,
         archive: super::windows_imports::Archive,
         modules: Vec<(String, usize)>,
+        /// Where a DLL would be if the archive, which has objects of its own, were a static library.
+        absent: Vec<std::path::PathBuf>,
     },
     /// A static library with no DLL behind it (`Uuid.lib`): the data it defines is copied out
     /// of its objects when a symbol asks for it.
@@ -117,7 +119,7 @@ pub(super) const NO_MATCH: &str = "no matching DLL or import archive found";
 
 /// Resolve real provider metadata using the same SDK LIB directories as linking.
 pub(super) fn open(name: &str, system: bool, base_dir: &str) -> Result<Library, String> {
-    use super::windows_imports::{Candidate, archive, candidates};
+    use super::windows_imports::{Candidate, archive, candidates, dlls_beside};
     let lower = name.to_ascii_lowercase();
 
     if system && let Some(dll) = Toolchain::interpreter().interpreter_dll(&lower) {
@@ -155,9 +157,9 @@ pub(super) fn open(name: &str, system: bool, base_dir: &str) -> Result<Library, 
     // The first static archive without a DLL: what is left when nothing else provides the library.
     let mut static_archive = None;
 
-    'candidates: for candidate in
-        candidates(name, system, base_dir, &dirs, cfg!(target_env = "gnu"))?
-    {
+    let all = candidates(name, system, base_dir, &dirs, cfg!(target_env = "gnu"))?;
+
+    'candidates: for candidate in &all {
         match candidate {
             Candidate::Dll(path) => match load_checked(&path.to_string_lossy()) {
                 Ok(handle) => return Ok(Library::Module(handle)),
@@ -168,7 +170,7 @@ pub(super) fn open(name: &str, system: bool, base_dir: &str) -> Result<Library, 
                 Err(error) => failure = format!("{}: {error}", path.display()),
             },
             Candidate::Archive(path) => {
-                let data = match std::fs::read(&path) {
+                let data = match std::fs::read(path) {
                     Ok(data) => data,
                     Err(error) if error.kind() == std::io::ErrorKind::NotFound => continue,
                     Err(error) => return Err(format!("{}: {error}", path.display())),
@@ -188,6 +190,18 @@ pub(super) fn open(name: &str, system: bool, base_dir: &str) -> Result<Library, 
                         static_archive = Some((path.clone(), data));
                     }
 
+                    continue;
+                }
+
+                // A static library can hold import records too, of the DLLs it calls. Its own
+                // functions are in the DLL beside it, a candidate after it.
+                let absent = if archive.has_objects {
+                    dlls_beside(path, &all)
+                } else {
+                    Vec::new()
+                };
+
+                if absent.iter().any(|dll| dll.is_file()) {
                     continue;
                 }
 
@@ -225,8 +239,7 @@ pub(super) fn open(name: &str, system: bool, base_dir: &str) -> Result<Library, 
                         }
                     }
 
-                    // A static archive of a DLL's own dependencies (wgpu_native.lib) names DLLs
-                    // that are not shipped beside it; the DLL candidate after it is the library.
+                    // A provider that is not installed: a candidate after it may be the library.
                     let Some(handle) = loaded else {
                         failure = format!(
                             "{} selects {provider}, which could not be loaded: {failure}",
@@ -246,9 +259,10 @@ pub(super) fn open(name: &str, system: bool, base_dir: &str) -> Result<Library, 
                 }
 
                 return Ok(Library::Imports {
-                    path,
+                    path: path.clone(),
                     archive,
                     modules,
+                    absent: absent.into_iter().map(Into::into).collect(),
                 });
             }
         }
@@ -314,15 +328,28 @@ pub(super) fn lookup_library(lib: Option<&Library>, symbol: &str) -> Result<Opti
             path,
             archive,
             modules,
+            absent,
         }) => {
             let Some(import) = archive
                 .select(symbol)
                 .map_err(|error| format!("{}: {error}", path.display()))?
             else {
-                return Err(format!(
+                let mut error = format!(
                     "{} has no compatible import record for symbol `{symbol}`",
                     path.display()
-                ));
+                );
+
+                if !absent.is_empty() {
+                    let looked: Vec<String> =
+                        absent.iter().map(|dll| dll.display().to_string()).collect();
+
+                    error += &format!(
+                        ", and there is no DLL of it beside it: looked for {}",
+                        looked.join(" and ")
+                    );
+                }
+
+                return Err(error);
             };
             let module = modules
                 .iter()
