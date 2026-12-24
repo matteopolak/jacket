@@ -452,7 +452,11 @@ impl Compiler {
             false,
         );
 
-        self.debug_var(f, mscope, name, param.span, (param.ty, addr), 0);
+        // A named variable keeps its value on every path, and `assert` is `#no_debug`: its
+        // arguments are built only where it fails.
+        if !header.flags.no_debug() {
+            self.debug_var(f, mscope, name, param.span, (param.ty, addr), 0);
+        }
 
         if let Some(info) = &param.callable {
             self.pr.callable_entities.insert(e, info.clone());
