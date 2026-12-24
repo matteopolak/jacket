@@ -12,7 +12,7 @@
 //! Record ids are global to a top-level compilation, start at 1, and 0 means
 //! null. Records live until the compilation ends, so a record id (and the
 //! struct the metaprogram built from it) keeps its identity across messages.
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::hash::BuildHasherDefault;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering::Relaxed};
@@ -113,18 +113,24 @@ static NAMES: RwLock<Names> = RwLock::new(Names {
     by_text: HashMap::with_hasher(BuildHasherDefault::new()),
 });
 
-/// What this thread has seen of `NAMES`, so that after warm-up no lookup takes the lock:
-/// literals by address (a pointer hash, not a string hash), names by text, and a copy of the
-/// spellings for `as_str`.
+/// What this thread has seen of `NAMES`, so that after warm-up no lookup takes the lock: names by
+/// text, and a copy of the spellings for `as_str`.
 #[derive(Default)]
 struct Seen {
-    by_address: HashMap<(usize, usize), Name>,
     by_text: HashMap<&'static str, Name>,
     list: Vec<&'static str>,
 }
 
+/// How many literals [`Name::of`] remembers, one per place. The compiler has a few hundred.
+const LITERALS: usize = 1024;
+
+/// A literal by its address and length, and its name. No literal is at address 0.
+type Literal = (usize, usize, Name);
+
 thread_local! {
     static SEEN: RefCell<Seen> = RefCell::default();
+    static BY_ADDRESS: [Cell<Literal>; LITERALS] =
+        const { [const { Cell::new((0, 0, Name(0))) }; LITERALS] };
 }
 
 fn names() -> std::sync::RwLockReadGuard<'static, Names> {
@@ -133,19 +139,29 @@ fn names() -> std::sync::RwLockReadGuard<'static, Names> {
 
 impl Name {
     /// The name `name`, interned on first use.
+    #[inline]
     pub fn of(name: &'static str) -> Name {
-        let key = (name.as_ptr() as usize, name.len());
+        let (at, len) = (name.as_ptr().addr(), name.len());
 
-        if let Some(id) = SEEN.with_borrow(|seen| seen.by_address.get(&key).copied()) {
-            return id;
-        }
+        BY_ADDRESS.with(|places| {
+            // Literals lie one after another, so the low bits tell them apart.
+            let place = &places[(at ^ (at >> 10)) % LITERALS];
+            let (known_at, known_len, id) = place.get();
 
+            if known_at == at && known_len == len {
+                return id;
+            }
+
+            Name::first_of(name, place)
+        })
+    }
+
+    /// `Name::of` for a literal that is not at its `place`.
+    #[cold]
+    fn first_of(name: &'static str, place: &Cell<Literal>) -> Name {
         let id = Name::find(name).unwrap_or_else(|| Name::add(name));
 
-        // The table lives as long as the thread: its growth is not the compile's.
-        crate::placement::long_lived(|| {
-            SEEN.with_borrow_mut(|seen| seen.by_address.insert(key, id))
-        });
+        place.set((name.as_ptr().addr(), name.len(), id));
         id
     }
 
