@@ -6,7 +6,7 @@ Args :: #import "Extensions/Args";
 Cli :: struct {
     paths: [..] string; @positional
     check: bool; @short=c
-    jobs: int = 4; @short=j @range(1,64)
+    jobs: int = 4; @short=j @range(1, 64)
     name: string;
 }
 
