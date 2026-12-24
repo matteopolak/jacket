@@ -282,6 +282,15 @@ class Newest(unittest.TestCase):
         self.assertIn("raylib:", out.getvalue())
         self.assertIn("mojoshader: upstream tags no releases", out.getvalue())
 
+    def test_a_new_release_that_its_project_publishes_built_needs_its_hashes_first(self):
+        out = io.StringIO()
+        with mock.patch.object(tests, "names", lambda: ["webgpu"]), \
+                mock.patch.object(tests, "newest_release", lambda recipe: "99.0.0.0"), \
+                mock.patch("sys.argv", ["recipe_tests.py", "--new"]), \
+                mock.patch.dict(os.environ, {"GITHUB_STEP_SUMMARY": ""}), contextlib.redirect_stdout(out):
+            self.assertEqual(tests.main(), 0)
+        self.assertIn("webgpu: 99.0.0.0 is the newest release; list the hashes", out.getvalue())
+
 
 if __name__ == "__main__":
     unittest.main()

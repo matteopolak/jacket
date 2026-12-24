@@ -362,6 +362,11 @@ pub(super) const SHIPPED: &[Shipped] = &[
         )],
     ),
     (
+        "webgpu",
+        include_str!("../../../../tools/bindings/recipes/webgpu.toml"),
+        &[],
+    ),
+    (
         "x11",
         include_str!("../../../../tools/bindings/recipes/x11.toml"),
         &[(

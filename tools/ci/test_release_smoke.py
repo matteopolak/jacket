@@ -25,6 +25,7 @@ class ShippedNotices(unittest.TestCase):
         self.assertEqual(smoke.notice_names("lz4"), ["lib-LICENSE"])
         self.assertIn("THIRD-PARTY-NOTICES.txt", smoke.notice_names("sdl3"))
         self.assertIn("src-hidapi-LICENSE.txt", smoke.notice_names("sdl3"))
+        self.assertIn("THIRD-PARTY-RUST.txt", smoke.notice_names("webgpu"))
 
     def test_an_absent_or_empty_licence_is_reported(self):
         with tempfile.TemporaryDirectory() as work:
