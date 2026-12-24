@@ -35,6 +35,9 @@ Json_Any_Proc :: #type (out: *Json_Out, input: *Json_In, bytes: [] u8, result: *
 Json_Any :: struct(T: Type) {
     run :: (out: *Json_Out, input: *Json_In, bytes: [] u8, result: *[] u8) -> bool {
         if out {
+            // Each Any level is decoded from the last one's bytes, so nothing else bounds them.
+            if out.w.depth > out.options.max_depth return json_write_fail(out, .TOO_DEEP, "messages are nested too deeply");
+
             value, error := decode(T, bytes);
 
             defer T.proto_free(*value);
@@ -89,6 +92,7 @@ Json_Out :: struct {
     w: Json.Json_Writer;
     options: Json_Options;
     error: Protobuf_Error;
+    chain: Message_Chain;
 }
 
 // The state of a running from_json, for Any codecs.
@@ -100,8 +104,9 @@ Json_In :: struct {
 }
 
 // The proto3 JSON of a generated message, allocated with context.allocator. Fails with
-// `.BAD_VALUE` for a value JSON can't express (a Timestamp out of range, a NaN in a Value) and
-// `.UNKNOWN_TYPE` for an Any whose type isn't in `options.registry`.
+// `.BAD_VALUE` for a value JSON can't express (a Timestamp out of range, a NaN in a Value),
+// `.UNKNOWN_TYPE` for an Any whose type isn't in `options.registry` and `.TOO_DEEP` for a message
+// that contains itself or an Any nested deeper than `options.max_depth`.
 to_json :: (value: $T, options := Json_Options.{}) -> string, Protobuf_Error {
     builder: String_Builder;
     error := write_json(*builder, value, options);
@@ -130,7 +135,8 @@ write_json :: (builder: *String_Builder, value: $T, options := Json_Options.{}) 
 }
 
 // Decodes a message from its proto3 JSON. A failure releases everything and returns a zero
-// value; the error's `message` says what was wrong and `path` where.
+// value; the error's `message` says what was wrong and `path` where. A message without all its
+// required fields fails with `.MISSING_REQUIRED`, as it does in `decode` and `from_text`.
 from_json :: ($T: Type, text: string, options := Json_Options.{}) -> T, Protobuf_Error {
     value: T;
     error := merge_json(*value, text, options);
@@ -139,7 +145,8 @@ from_json :: ($T: Type, text: string, options := Json_Options.{}) -> T, Protobuf
 }
 
 // Merges proto3 JSON into a message: present scalars replace, repeated fields append, messages
-// merge and map keys replace. On failure the merged prefix stays owned by value.
+// merge and map keys replace. On failure the merged prefix stays owned by value; a required field that
+// neither it nor the text sets is a failure.
 merge_json :: (value: *$T, text: string, options := Json_Options.{}) -> Protobuf_Error {
     i: Json_In;
 
@@ -160,7 +167,7 @@ merge_json :: (value: *$T, text: string, options := Json_Options.{}) -> Protobuf
         if i.r.pos < text.count ok = Json.json_fail(*i.r, .SYNTAX, "unexpected data after the value");
     }
 
-    if ok return .{};
+    if ok return check_required(value);
 
     e := Json.json_reader_error(*i.r);
     kind: Protobuf_Error_Kind = .BAD_JSON;
@@ -177,6 +184,18 @@ merge_json :: (value: *$T, text: string, options := Json_Options.{}) -> Protobuf
 #scope_module
 
 Json :: #import "Extensions/Json";
+
+// The first required field missing from a message read as JSON or text, or no error.
+check_required :: (value: *$T) -> Protobuf_Error {
+    r := Reader.{ options = .{ max_depth = 2147483647 } };
+
+    #if T.proto_has_required {
+        context.protobuf_chain = .{};
+        T.proto_check(value, *r);
+    }
+
+    return r.error;
+}
 
 JSON_FLOAT_MAX :: 1.7976931348623157e308;
 
@@ -212,6 +231,11 @@ json_key :: inline (o: *Json_Out, first: *bool, key: string, name: string) {
 }
 
 json_write_message :: (o: *Json_Out, v: *$T) -> bool {
+    link := Message_Link.{ address = v, type = T };
+    if o.chain.cyclic || !follow_message(*o.chain, *link) return json_write_fail(o, .TOO_DEEP, "a message contains itself");
+
+    defer o.chain.top = link.above;
+
     KIND :: #run json_well_known_of(type_info(T));
 
     #if KIND != .NONE && KIND != .EMPTY return json_write_special(o, v, KIND);
@@ -944,6 +968,8 @@ json_read_item :: (i: *Json_In, out: *$T, $flags: Json_Flags, names: [] string) 
         return json_read_enum(i, out, flags, names);
     } else #if info.type == .POINTER {
         if !out.* out.* = new_message(*i.pr, type_of(out.*.*));
+        else absorb_child(*i.pr, out.*);
+
         return json_read_message(i, out.*);
     } else return json_read_message(i, out);
 }
@@ -1149,7 +1175,11 @@ enum_json_name :: ($T: Type, number: s64, names: [] string) -> string, bool {
 
 // Sets `out` to the member of `T` that `text` names, the reverse of `enum_json_name`.
 enum_from_json_name :: ($T: Type, text: string, names: [] string, out: *T) -> bool {
-    #insert #run enum_from_json_name_code(T);
+    value, found := Utf8.enum_from_name(T, text, names);
+
+    if found out.* = value;
+
+    return found;
 }
 
 enum_json_name_code :: (T: Type) -> string {
@@ -1162,20 +1192,6 @@ enum_json_name_code :: (T: Type) -> string {
     }
 
     append(*b, "return \"\", false;");
-
-    return builder_to_string(*b);
-}
-
-enum_from_json_name_code :: (T: Type) -> string {
-    info := cast(*Type_Info_Enum) type_info(T);
-    b: String_Builder;
-    b.allocator = temp;
-
-    for info.values {
-        print(*b, "if text == (ifx names.count then names[%] else %) {\n    out.* = cast(T) %;\n    return true;\n}\n", it_index, json_jai_literal(info.names[it_index], false,, temp), it);
-    }
-
-    append(*b, "return false;");
 
     return builder_to_string(*b);
 }

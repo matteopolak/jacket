@@ -184,8 +184,7 @@ Parser :: struct {
     content_length_seen: bool;
     content_length: s64;
     encoding_seen: bool;
-    chunked: bool;
-    other_coding: bool;
+    coding_list: [..] Transfer_Coding; // every coding of every Transfer-Encoding line, in the order the sender applied them
     host_count: int;
     close: bool;
     keep_alive_token: bool;
@@ -313,6 +312,7 @@ free :: (p: *Parser) {
     array_reset(*p.bytes);
     array_reset(*p.spans);
     array_reset(*p.list);
+    array_reset(*p.coding_list);
     array_reset(*p.tbytes);
     array_reset(*p.tspans);
     array_reset(*p.tlist);
@@ -657,8 +657,7 @@ begin_message :: (p: *Parser) {
     p.content_length_seen = false;
     p.content_length = 0;
     p.encoding_seen = false;
-    p.chunked = false;
-    p.other_coding = false;
+    p.coding_list.count = 0;
     p.host_count = 0;
     p.close = false;
     p.keep_alive_token = false;
@@ -1142,6 +1141,7 @@ finish_head :: (p: *Parser) -> int {
     head := *p.head;
     head.version = p.version;
     head.headers = p.list;
+    head.codings = p.coding_list;
     head.content_length = -1;
 
     if p.kind == .REQUEST {
@@ -1157,8 +1157,6 @@ finish_head :: (p: *Parser) -> int {
     content_length_seen := p.content_length_seen;
     content_length := p.content_length;
     encoding_seen := p.encoding_seen;
-    chunked := p.chunked;
-    other_coding := p.other_coding;
     host_count := p.host_count;
     close := p.close;
     keep_alive := p.keep_alive_token;
@@ -1193,14 +1191,10 @@ finish_head :: (p: *Parser) -> int {
             return -1;
         }
 
-        if !chunked {
-            fail(p, .BAD_TRANSFER_ENCODING, "Transfer-Encoding must end in chunked");
+        verdict := judge_codings(p);
 
-            return -1;
-        }
-
-        if other_coding {
-            fail(p, .UNSUPPORTED_TRANSFER_ENCODING, "only the chunked transfer coding is supported");
+        if verdict.kind != .NONE {
+            fail(p, verdict.kind, verdict.message);
 
             return -1;
         }
@@ -1223,7 +1217,7 @@ finish_head :: (p: *Parser) -> int {
     if no_body {
         kind = .NONE;
     } else if encoding_seen {
-        kind = .CHUNKED;
+        kind = ifx p.coding_list[p.coding_list.count - 1] == .CHUNKED then Body_Kind.CHUNKED else Body_Kind.UNTIL_CLOSE;
     } else if content_length_seen {
         if content_length > 0 kind = .LENGTH;
     } else if p.kind == .RESPONSE {
@@ -1291,8 +1285,10 @@ note_header :: (p: *Parser, id: Header_Name, value: string) -> bool {
         case .TRANSFER_ENCODING;
             p.encoding_seen = true;
 
-            if !scan_transfer_encoding(value, *p.chunked, *p.other_coding) {
-                fail(p, .BAD_TRANSFER_ENCODING, "Transfer-Encoding is empty, repeats chunked or does not end in chunked");
+            message := scan_transfer_encoding(value, *p.coding_list);
+
+            if message.count > 0 {
+                fail(p, .BAD_TRANSFER_ENCODING, message);
 
                 return false;
             }
@@ -1313,7 +1309,7 @@ note_header :: (p: *Parser, id: Header_Name, value: string) -> bool {
             }
 
         case .CONNECTION;
-            if has_token(value, "close") p.close = true;
+            if has_token(value, "close") || has_word(value, "close") p.close = true;
             if has_token(value, "keep-alive") p.keep_alive_token = true;
             if has_token(value, "upgrade") p.upgrade_token = true;
 
@@ -1342,10 +1338,10 @@ note_header :: (p: *Parser, id: Header_Name, value: string) -> bool {
     return true;
 }
 
-// Reads a Transfer-Encoding value as a list of codings. `chunked` is set when the last coding is
-// chunked; `other` when it has another coding. False for an empty list element, chunked twice
-// or chunked followed by another coding.
-scan_transfer_encoding :: (value: string, chunked: *bool, other: *bool) -> bool {
+// Reads a Transfer-Encoding value as a list of codings and appends them to `list`. Returns why
+// the value is refused, or an empty string: an empty list element, a name that is not a token,
+// chunked twice, a name that merely contains `chunked`, or more codings than a message may have.
+scan_transfer_encoding :: (value: string, list: *[..] Transfer_Coding) -> string {
     i := 0;
 
     while i <= value.count {
@@ -1361,21 +1357,140 @@ scan_transfer_encoding :: (value: string, chunked: *bool, other: *bool) -> bool 
 
         item := slice(value, start, stop - start);
 
-        if item.count == 0 return false;
+        if item.count == 0 return "Transfer-Encoding has an empty list element";
 
         for item {
-            if !is_token_char(it) return false;
+            if !is_token_char(it) return "Transfer-Encoding holds something that is not a coding name";
         }
 
-        if chunked.* return false; // something follows chunked
+        coding := coding_named(item);
 
-        if equal_nocase(item, "chunked") chunked.* = true;
-        else other.* = true;
+        // `chunkedchunked` is no coding: a parser that matches on a prefix or a suffix would frame it as chunked.
+        if coding == .OTHER && find_nocase(item, "chunked") >= 0 return "Transfer-Encoding names a coding that merely contains chunked";
+
+        if coding == .CHUNKED {
+            for list.* {
+                if it == .CHUNKED return "Transfer-Encoding applies chunked twice";
+            }
+        }
+
+        if list.count >= MAX_CODINGS return "Transfer-Encoding lists too many codings";
+
+        array_add(list, coding);
 
         i = end + 1;
     }
 
-    return true;
+    return "";
+}
+
+MAX_CODINGS :: 16;
+
+// The coding `name` stands for (RFC 9112 7): the names HTTP registers that the codec understands, `x-gzip` as gzip (7.2),
+// and OTHER for the rest.
+coding_named :: (name: string) -> Transfer_Coding {
+    if equal_nocase(name, "chunked") return .CHUNKED;
+    if equal_nocase(name, "deflate") return .DEFLATE;
+    if equal_nocase(name, "gzip") || equal_nocase(name, "x-gzip") return .GZIP;
+
+    return .OTHER;
+}
+
+// The name of `coding` as it is written in Transfer-Encoding.
+coding_name :: (coding: Transfer_Coding) -> string {
+    if coding == .CHUNKED return "chunked";
+    if coding == .DEFLATE return "deflate";
+    if coding == .GZIP return "gzip";
+
+    return "other";
+}
+
+// The first coding the Transfer-Encoding headers name that the codec cannot decode, or an empty string.
+first_unknown_coding :: (headers: [] Header_Field) -> string {
+    for header: headers {
+        if !equal_nocase(header.name, "transfer-encoding") continue;
+
+        start := 0;
+
+        for 0..header.value.count {
+            if it < header.value.count && header.value[it] != #char "," continue;
+
+            item := slice(header.value, start, it - start);
+
+            while item.count > 0 && is_ows(item[0]) item = slice(item, 1, item.count - 1);
+            while item.count > 0 && is_ows(item[item.count - 1]) item.count -= 1;
+
+            if item.count > 0 && coding_named(item) == .OTHER return item;
+
+            start = it + 1;
+        }
+    }
+
+    return "";
+}
+
+find_nocase :: (text: string, needle: string) -> int {
+    if needle.count == 0 return 0;
+
+    for 0..text.count - needle.count {
+        if equal_nocase(slice(text, it, needle.count), needle) return it;
+    }
+
+    return -1;
+}
+
+// What the Transfer-Encoding lines of the message allow. A request must end in chunked (RFC 9112 6.3: its length
+// cannot be known otherwise) and may only have codings that can be undone (6.1: 501 otherwise). A response whose
+// last coding is not chunked ends with the connection, and a coding that is not understood is for the reader to
+// deal with.
+judge_codings :: (p: *Parser) -> Parse_Error {
+    verdict: Parse_Error;
+
+    if p.kind == .RESPONSE return verdict;
+
+    list := p.coding_list;
+
+    for list {
+        if it == .CHUNKED && it_index != list.count - 1 {
+            verdict.kind = .BAD_TRANSFER_ENCODING;
+            verdict.message = "chunked must be the last transfer coding of a request";
+
+            return verdict;
+        }
+    }
+
+    for list {
+        if it == .OTHER {
+            verdict.kind = .UNSUPPORTED_TRANSFER_ENCODING;
+            verdict.message = "the transfer coding is not one the server can decode";
+
+            return verdict;
+        }
+    }
+
+    if list[list.count - 1] != .CHUNKED {
+        verdict.kind = .BAD_TRANSFER_ENCODING;
+        verdict.message = "Transfer-Encoding must end in chunked";
+    }
+
+    return verdict;
+}
+
+// Whether `word` is one of the blank-separated words of `value`. A Connection value such as `close foo` is not a
+// token list, but it still asks for the connection to close: reading past it as keep-alive would let the bytes
+// after the message be taken for the next request.
+has_word :: (value: string, word: string) -> bool {
+    start := 0;
+
+    for 0..value.count {
+        if it < value.count && !is_ows(value[it]) && value[it] != #char "," continue;
+
+        if it > start && equal_nocase(slice(value, start, it - start), word) return true;
+
+        start = it + 1;
+    }
+
+    return false;
 }
 
 // A Host value may not hold blanks, userinfo or path separators.

@@ -38,6 +38,9 @@ serve_h2 :: (connection: *Connection, link: Link) {
     conn.connection = connection;
     conn.app = server.app;
     conn.write_timeout = config.write_timeout;
+    conn.min_data_rate = config.min_data_rate;
+    conn.data_rate_grace = config.data_rate_grace;
+    conn.write_credit = config.data_rate_grace;
     conn.idle_timeout = config.idle_timeout;
     conn.body_timeout = config.body_timeout;
     conn.max_header_list = config.max_head_size;
@@ -132,6 +135,14 @@ h2_server_headers :: (conn: *H2_Conn, id: u32, stream: *H2_Stream, block: Hpack_
         return .NO_ERROR;
     }
 
+    // Trailers that were in flight when this side reset the stream and forgot it. The block is decoded already, so
+    // the header table stays in step.
+    if id % 2 == 1 && h2_recently_reset(conn, id) {
+        hpack_block_free(*owned);
+
+        return .NO_ERROR;
+    }
+
     // Streams are opened by the client, with ids that only grow.
     if id % 2 == 0 || id <= conn.last_peer_stream {
         hpack_block_free(*owned);
@@ -143,7 +154,9 @@ h2_server_headers :: (conn: *H2_Conn, id: u32, stream: *H2_Stream, block: Hpack_
 
     limit := conn.local.max_concurrent_streams;
 
-    if conn.draining || conn.goaway_sent || (limit >= 0 && conn.open_remote >= limit) {
+    // A reset closes a stream at once but not its handler, so handlers are what is counted: a peer
+    // could otherwise open and reset without end.
+    if conn.draining || conn.goaway_sent || (limit >= 0 && max(conn.open_remote, conn.serving) >= limit) {
         hpack_block_free(*owned);
         h2_refuse_stream(conn, id, .REFUSED_STREAM);
 
@@ -194,6 +207,8 @@ h2_server_headers :: (conn: *H2_Conn, id: u32, stream: *H2_Stream, block: Hpack_
 
     stream.fiber = Io.spawn(h2_serve_request, ctx);
     stream.has_fiber = true;
+
+    conn.serving += 1;
 
     Io.add(*conn.tasks, 1);
 
@@ -273,7 +288,12 @@ h2_build_request :: (ctx: *H2_Server_Stream, conn: *H2_Conn) -> s64, bool {
             declared = length;
         }
 
-        if name == "host" has_host = true;
+        if name == "host" {
+            if has_host || !host_value_ok(field.value) return -1, false;
+            if has_authority && !equal_nocase(field.value, authority) return -1, false;
+
+            has_host = true;
+        }
 
         if name == "cookie" {
             cookies += 1;
@@ -288,6 +308,18 @@ h2_build_request :: (ctx: *H2_Server_Stream, conn: *H2_Conn) -> s64, bool {
 
     if !has_method || method.count == 0 return -1, false;
     if !connect && (!has_path || !has_scheme || path.count == 0) return -1, false;
+    // A CONNECT names only the host to connect to (RFC 9113 section 8.5).
+    if connect && (has_path || has_scheme || authority.count == 0) return -1, false;
+
+    // What the HTTP/1.1 parser asks of the request line and `Host`.
+    for method if !is_token_char(it) return -1, false;
+
+    if !host_value_ok(authority) return -1, false;
+
+    if !connect {
+        if find_bad_target_byte(path.data, 0, path.count) >= 0 || contains(path, "#") return -1, false;
+        if path[0] != #char "/" && !(path == "*" && method == "OPTIONS") return -1, false;
+    }
 
     // Several cookie fields travel as one, as an HTTP/1.1 client would have sent them.
     if cookies > 0 {
@@ -321,7 +353,7 @@ h2_build_request :: (ctx: *H2_Server_Stream, conn: *H2_Conn) -> s64, bool {
 
     request.method = parse_method(method);
     request.method_text = method;
-    request.target = ifx connect && !has_path then authority else path;
+    request.target = ifx connect then authority else path;
     request.version = .HTTP_1_1;
     request.headers = ctx.headers;
     request.peer = conn.link.peer;
@@ -357,6 +389,7 @@ h2_serve_request :: (ctx: *H2_Server_Stream) {
     body.h2 = stream;
     body.collected = *ctx.collected;
     body.config = config;
+    body.write_credit = *ctx.conn.write_credit;
     body.limit = config.max_body_size;
     body.length = stream.declared;
     body.body.content_length = stream.declared;
@@ -395,6 +428,7 @@ h2_serve_request :: (ctx: *H2_Server_Stream) {
     }
 
     stream.has_fiber = false;
+    conn.serving -= 1;
 
     h2_stream_release(stream);
     h2_free_request(ctx);
@@ -414,6 +448,19 @@ h2_send_response :: (ctx: *H2_Server_Stream, response: *Response) {
     config := *conn.server.app.config;
     request := *ctx.frame.request;
 
+    valid := response.status >= 100 && response.status <= HTTP_LAST_STATUS;
+
+    for response.headers if !field_syntax_ok(it) valid = false;
+
+    if !valid {
+        // What the HTTP/1.1 writer refuses, answered as it answers.
+        if response.source close_source(response.source);
+
+        failure := internal_error("the handler produced an invalid response");
+
+        response.* = problem_response(request, failure);
+    }
+
     fields: [..] Header_Field;
     fields.allocator = temp;
 
@@ -424,9 +471,11 @@ h2_send_response :: (ctx: *H2_Server_Stream, response: *Response) {
 
     array_add(*fields, status);
 
-    if config.server_name.count > 0 array_add(*fields, .{ name = "server", value = config.server_name });
+    _, dated := find_header(response.headers, "Date");
+    _, named := find_header(response.headers, "Server");
 
-    array_add(*fields, .{ name = "date", value = http_date_now(*conn.server.dates) });
+    if !named && config.server_name.count > 0 array_add(*fields, .{ name = "server", value = config.server_name });
+    if !dated array_add(*fields, .{ name = "date", value = http_date_now(*conn.server.dates) });
 
     head_only := request.method == .HEAD;
     length: s64 = response.body.count;
@@ -464,7 +513,12 @@ h2_send_response :: (ctx: *H2_Server_Stream, response: *Response) {
         array_add(*fields, .{ name = "content-length", value = tprint("%", length), id = .CONTENT_LENGTH });
     }
 
-    if !h2_send_headers(conn, stream.id, fields, !has_body) return;
+    // Waited for even with no body to follow: the head is queued like any other frame.
+    if !h2_wait_for_room(conn, stream) || !h2_send_headers(conn, stream.id, fields, !has_body) {
+        if response.source close_source(response.source);
+
+        return;
+    }
 
     if !has_body {
         stream.local_ended = true;
@@ -545,9 +599,15 @@ h2_next_piece :: (frame: *Body_Frame) -> [] u8, Http_Error {
 
         error: Io.Io_Error;
 
-        Io.with_deadline(within(frame.config.body_timeout), #code {
+        start := now_ms();
+
+        Io.with_deadline(body_limit(frame), #code {
             error = Io.wait(*stream.changed);
         });
+
+        frame.waited += now_ms() - start;
+        frame.received += conn.data_received - stream.received_mark;
+        stream.received_mark = conn.data_received;
 
         if error == .TIMED_OUT return .[], refuse(frame, http_error(408, "the request body was not received in time"));
 

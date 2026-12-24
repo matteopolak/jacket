@@ -25,7 +25,12 @@ Mode :: enum {
     TRAILERS;
     REFUSE_FIRST;
     GOAWAY_AFTER_THREE;
+    ANSWER_EARLY;
+    ANSWER_AND_STOP_READING;
 }
+
+// Set once the client has its answer in `answered_while_uploading`.
+upload_refused: bool;
 
 // What the fake server does, and what it saw.
 Script :: struct {
@@ -116,6 +121,10 @@ respond :: (tls: *Tls.Tls_Stream, encoder: *Hpack_Encoder, id: u32, path: string
     if path == "/head-name" hpack_encode_field(encoder, *block, "bad name", "value");
     if path == "/head-value" hpack_encode_field(encoder, *block, "x-bad", "bad\r\nvalue");
     if path == "/trailer-length" hpack_encode_field(encoder, *block, "content-length", "100");
+    // Two lengths that disagree, the last one true, and one that is not a number.
+    if path == "/two-lengths" hpack_encode_field(encoder, *block, "content-length", "999");
+    if path == "/two-lengths" hpack_encode_field(encoder, *block, "content-length", tprint("%", tprint("ok %", path).count));
+    if path == "/bad-length" hpack_encode_field(encoder, *block, "content-length", "3x");
 
     body := tprint("ok %", path);
     out: [..] u8;
@@ -219,6 +228,39 @@ handle_connection :: (handling: Handling) {
         id := frame.header.stream;
 
         if script.mode == {
+            case .ANSWER_EARLY;
+                // The whole response, then RST_STREAM NO_ERROR: the rest of the upload is not wanted.
+                head: [..] u8;
+                head.allocator = temp;
+
+                hpack_encode_start(*encoder, *head);
+                hpack_encode_field(*encoder, *head, ":status", "413");
+
+                reply: [..] u8;
+                reply.allocator = temp;
+
+                h2_put_headers(*reply, id, head, true, 16384);
+                h2_put_rst_stream(*reply, id, .NO_ERROR);
+                put(tls, reply);
+
+            case .ANSWER_AND_STOP_READING;
+                // The whole response and nothing else: no RST_STREAM, and no window for the rest of the upload.
+                head: [..] u8;
+                head.allocator = temp;
+
+                hpack_encode_start(*encoder, *head);
+                hpack_encode_field(*encoder, *head, ":status", "413");
+
+                reply: [..] u8;
+                reply.allocator = temp;
+
+                h2_put_headers(*reply, id, head, true, 16384);
+                put(tls, reply);
+
+                while !upload_refused Io.sleep(10);
+
+                return;
+
             case .TRAILERS;
                 respond(tls, *encoder, id, path);
                 script.answered[index] += 1;
@@ -290,7 +332,7 @@ fetch_one :: (job: Job) {
 
     defer close(*response);
 
-    if job.path == "/head-name" || job.path == "/head-value" {
+    if job.path == "/head-name" || job.path == "/head-value" || job.path == "/two-lengths" || job.path == "/bad-length" {
         check(error.kind == .TRANSPORT && response.status == 0, "malformed initial fields fail the head: %", job.path);
         return;
     }
@@ -451,12 +493,107 @@ goaway :: (script: *Script, bodies: [] string, statuses: [] int) {
     check(script.requests.count == 2 && script.requests[1] == 2, "and the two above the last stream id were sent again: % requests", ifx script.requests.count == 2 then script.requests[1] else -1);
 }
 
+// A response that ends before the upload does is the result of the request.
+answered_early :: () {
+    script: Script;
+    client_config: Tls.Tls_Config;
+
+    script.mode = .ANSWER_EARLY;
+
+    api: Client;
+
+    api.base_url = begin_script(*script, *client_config);
+    api.tls = *client_config;
+
+    big := NewArray(1024 * 1024, u8);
+
+    defer array_free(big);
+
+    response, error := send(*api, .{ method = .POST, url = "/upload", body = big, timeout = 5000 });
+
+    check(error.kind == .NONE && response.status == 413, "the early response: % %", response.status, error_text(error));
+
+    close(*response);
+    close_idle_connections();
+    Io.close(script.listener);
+}
+
+// An answer with no RST_STREAM and no window for the rest of the upload is still the result.
+answered_while_uploading :: () {
+    script: Script;
+    client_config: Tls.Tls_Config;
+
+    script.mode = .ANSWER_AND_STOP_READING;
+
+    api: Client;
+
+    api.base_url = begin_script(*script, *client_config);
+    api.tls = *client_config;
+
+    big := NewArray(1024 * 1024, u8);
+
+    defer array_free(big);
+
+    response, error := send(*api, .{ method = .POST, url = "/upload", body = big, timeout = 5000 });
+
+    upload_refused = true;
+
+    check(error.kind == .NONE && response.status == 413, "the answer to a refused upload: % %", response.status, error_text(error));
+
+    close(*response);
+    close_idle_connections();
+    Io.close(script.listener);
+}
+
+// An HTTP/2 connection idle past `idle_timeout` is closed by the next request, whatever origin it is for.
+idle_connections_expire :: () {
+    first, second: Script;
+    client_config, second_client_config: Tls.Tls_Config;
+
+    first.mode = .TRAILERS;
+    second.mode = .TRAILERS;
+
+    first_base := begin_script(*first, *client_config);
+    second_base := begin_script(*second, *second_client_config);
+
+    api: Client;
+
+    api.tls = *client_config;
+    api.idle_timeout = 100;
+
+    fetch :: (api: *Client, url: string) {
+        response, error := get(api, url);
+
+        check(error.kind == .NONE, "%: %", url, error_text(error));
+
+        text := read_text(*response);
+
+        free(text);
+        close(*response);
+    }
+
+    close_idle_connections();
+    fetch(*api, tprint("%/a", first_base));
+    Io.sleep(300);
+    fetch(*api, tprint("%/b", second_base));
+    Io.sleep(50);
+
+    check(http_statistics().idle_connections == 1, "only the connection just used is kept: %", http_statistics().idle_connections);
+
+    close_idle_connections();
+    Io.close(first.listener);
+    Io.close(second.listener);
+}
+
 main :: () {
     entry :: (_: *void) {
-        run_script(.TRAILERS, string.["/trailer-empty", "/trailer-pseudo", "/trailer-open", "/trailer-upper", "/valid", "/trailer-length", "/trailer-name", "/trailer-value", "/trailer-framing", "/head-name", "/head-value"], trailers);
+        run_script(.TRAILERS, string.["/trailer-empty", "/trailer-pseudo", "/trailer-open", "/trailer-upper", "/valid", "/trailer-length", "/trailer-name", "/trailer-value", "/trailer-framing", "/head-name", "/head-value", "/two-lengths", "/bad-length"], trailers);
         run_script(.REFUSE_FIRST, string.["/refused"], refused);
         run_script(.GOAWAY_AFTER_THREE, string.["/r0", "/r1", "/r2"], goaway);
         exchange_not_replayed();
+        answered_early();
+        answered_while_uploading();
+        idle_connections_expire();
     }
 
     Io.io_run(entry, null);

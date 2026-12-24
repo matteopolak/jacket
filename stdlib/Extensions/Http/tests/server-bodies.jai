@@ -6,6 +6,7 @@
 #import "String";
 #import "Extensions/Json";
 #import "File";
+Compress :: #import "Extensions/Deflate";
 
 Point :: struct {
     x: int;
@@ -110,6 +111,10 @@ missing_file :: () -> Response {
     return file_response("/nonexistent/for/sure.txt");
 }
 
+a_directory :: () -> Response {
+    return file_response(tprint("%/fixtures", #filepath));
+}
+
 // ---- Tests
 
 reading :: (base: string, server: *Server) {
@@ -159,6 +164,121 @@ reading :: (base: string, server: *Server) {
     send_text(stream, "POST /declared HTTP/1.1\r\nHost: t\r\nTransfer-Encoding: chunked\r\n\r\n3\r\nabc\r\n0\r\n\r\n");
     responses = read_responses(stream, 1, 2000);
     check(responses.count == 1 && responses[0].body == "-1", "content_length of a chunked body: %", responses.count);
+    Io.close(stream);
+}
+
+// A request whose body is `data` under `Transfer-Encoding: <header>`, in chunks of `piece` bytes.
+coded_request :: (path: string, header: string, data: [] u8, piece: int) -> string {
+    return tprint("POST % HTTP/1.1\r\nHost: t\r\n%\r\n\r\n%", path, header, chunked_text(data, piece));
+}
+
+coded :: (base: string, server: *Server) {
+    // Eleven distinct bytes repeated, so the sum tells the body arrived whole and in order.
+    plain: [..] u8;
+    sum := 0;
+
+    for 0..2999 {
+        value := cast(u8) (it % 11 + 40);
+
+        array_add(*plain, value);
+        sum += value;
+    }
+
+    expected := tprint("3000 bytes sum %", sum);
+
+    gzipped := Compress.deflate(plain, .GZIP);
+    zlibbed := Compress.deflate(plain, .ZLIB);
+    both := Compress.deflate(gzipped, .ZLIB);
+
+    stream := raw_connect(server);
+
+    send_text(stream, coded_request("/sum", "Transfer-Encoding: gzip, chunked", gzipped, 7));
+
+    responses := read_responses(stream, 1, 2000);
+
+    check(responses.count == 1 && responses[0].status == 200 && responses[0].body == expected, "gzip, chunked: % %", responses.count, ifx responses.count > 0 then responses[0].body else "");
+
+    send_text(stream, coded_request("/sum", "Transfer-Encoding: deflate\r\nTransfer-Encoding: chunked", zlibbed, 64));
+
+    responses = read_responses(stream, 1, 2000);
+
+    check(responses.count == 1 && responses[0].status == 200 && responses[0].body == expected, "deflate on its own line, then chunked: % %", responses.count, ifx responses.count > 0 then responses[0].body else "");
+
+    send_text(stream, coded_request("/whole", "Transfer-Encoding: x-gzip, DEFLATE, Chunked", both, 1000));
+
+    responses = read_responses(stream, 1, 2000);
+
+    check(responses.count == 1 && responses[0].status == 200 && responses[0].body == "3000", "gzip, then deflate, then chunked is undone in reverse: % %", responses.count, ifx responses.count > 0 then responses[0].body else "");
+
+    // The connection carries on after a coded body.
+    send_text(stream, "GET /ping HTTP/1.1\r\nHost: t\r\n\r\n");
+
+    responses = read_responses(stream, 1, 2000);
+
+    check(responses.count == 1 && responses[0].body == "pong", "the connection is reused after a coded body: %", responses.count);
+    Io.close(stream);
+
+    // Data that is not the coding it names is a 400, and the connection closes.
+    stream = raw_connect(server);
+
+    send_text(stream, coded_request("/sum", "Transfer-Encoding: gzip, chunked", plain, 100));
+
+    reply := read_until_closed(stream, 2000);
+
+    check(contains(reply, " 400 "), "a body that is not gzip: %", reply);
+    Io.close(stream);
+
+    // A coding the server cannot undo is refused before the body is read (RFC 9112 6.1).
+    stream = raw_connect(server);
+
+    send_text(stream, coded_request("/sum", "Transfer-Encoding: pigeons, chunked", plain, 100));
+
+    reply = read_until_closed(stream, 2000);
+
+    check(contains(reply, " 501 "), "an unknown coding: %", reply);
+    Io.close(stream);
+
+    // A handler that never reads the body leaves it undecoded.
+    stream = raw_connect(server);
+
+    send_text(stream, coded_request("/ignores", "Transfer-Encoding: gzip, chunked", gzipped, 100));
+
+    responses = read_responses(stream, 1, 2000);
+
+    check(responses.count == 1 && responses[0].body == "ignored", "a coded body the handler leaves unread: %", responses.count);
+    Io.close(stream);
+}
+
+coded_limits :: (base: string, server: *Server) {
+    // The server's limit is 1000 bytes: the decoded body counts, not the few bytes it packs into.
+    zeros: [..] u8;
+
+    for 1..200_000 array_add(*zeros, 0);
+
+    packed := Compress.deflate(zeros, .GZIP);
+
+    check(packed.count < 1000, "the bomb packs small: %", packed.count);
+
+    stream := raw_connect(server);
+
+    send_text(stream, coded_request("/sum", "Transfer-Encoding: gzip, chunked", packed, 100));
+
+    reply := read_until_closed(stream, 2000);
+
+    check(contains(reply, " 413 "), "a decoded body over the limit: %", reply);
+    Io.close(stream);
+
+    small: [..] u8;
+
+    for 1..900 array_add(*small, #char "a");
+
+    stream = raw_connect(server);
+
+    send_text(stream, coded_request("/sum", "Transfer-Encoding: gzip, chunked", Compress.deflate(small, .GZIP), 100));
+
+    responses := read_responses(stream, 1, 2000);
+
+    check(responses.count == 1 && responses[0].status == 200 && responses[0].body == tprint("900 bytes sum %", 900 * 97), "a decoded body under the limit: %", responses.count);
     Io.close(stream);
 }
 
@@ -320,7 +440,19 @@ files :: (base: string, server: *Server) {
     response = get_path(*client, tprint("%/missing-file", base));
     check(response.status == 404 && contains(body_of(response), "does not exist"), "a missing file is a 404: % %", response.status, body_of(response));
 
+    response = get_path(*client, tprint("%/directory", base));
+    check(response.status == 404 && contains(body_of(response), "does not exist"), "a directory is a 404: % %", response.status, header_of(response, "Content-Length"));
+
     stream := raw_connect(server);
+
+    send_text(stream, "HEAD /directory HTTP/1.1\r\nHost: t\r\n\r\n");
+
+    refused := read_responses(stream, 1, 2000, .HEAD);
+
+    check(refused.count == 1 && refused[0].status == 404, "HEAD of a directory is a 404: %", refused.count);
+    Io.close(stream);
+
+    stream = raw_connect(server);
 
     send_text(stream, "HEAD /file HTTP/1.1\r\nHost: t\r\n\r\n");
 
@@ -348,6 +480,7 @@ run_with :: (config: Server_Config, test: Server_Test) {
     get(*local, "/events", events);
     get(*local, "/file", small_file);
     get(*local, "/big-file", big_file);
+    get(*local, "/directory", a_directory);
     get(*local, "/missing-file", missing_file);
 
     run_server(*local, test);
@@ -373,6 +506,7 @@ main :: () {
 
     run_with(plain, reading);
     run_with(plain, unread);
+    run_with(plain, coded);
     run_with(plain, created_response);
     run_with(plain, streaming);
     run_with(plain, files);
@@ -382,6 +516,7 @@ main :: () {
     small.max_body_size = 1000;
 
     run_with(small, limits);
+    run_with(small, coded_limits);
 
     finish();
 }

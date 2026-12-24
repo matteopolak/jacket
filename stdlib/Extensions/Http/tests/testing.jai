@@ -654,10 +654,10 @@ failure_messages :: () {
     text, count = end_failure_capture();
 
     expect_equal(count, 4);
-    expect(find_index_from_left(text, "expected: arithmetic") >= 0, "expect with a reason");
-    expect(find_index_from_left(text, "the condition is false") >= 0, "expect without");
-    expect(find_index_from_left(text, "the count: expected 3, got 2") >= 0, "numbers");
-    expect(find_index_from_left(text, "expected \"b\", got \"a\"") >= 0, "strings");
+    expect(find_index_from_left(text, "    arithmetic\n") >= 0, "expect with a reason");
+    expect(find_index_from_left(text, "expected true, got false") >= 0, "expect without");
+    expect(find_index_from_left(text, "the count: got:  2\n    want: 3") >= 0, "numbers");
+    expect(find_index_from_left(text, "want: \"b\"") >= 0, "strings");
 
     // No response at all names the request and why.
     begin_failure_capture();

@@ -153,7 +153,11 @@ open_call :: (channel: *Channel, method: Method, options := Call_Options.{}) -> 
     if failure.kind != .NONE {
         channel.active_calls -= 1;
         result := rpc_transport_status(failure);
-        if rpc_remaining(options.deadline_ms) == 0 result = .{ code = .DEADLINE_EXCEEDED, cause = .DEADLINE };
+
+        if rpc_remaining(options.deadline_ms) == 0 {
+            free_status(*result);
+            result = .{ code = .DEADLINE_EXCEEDED, cause = .DEADLINE };
+        }
 
         return .{}, result;
     }
@@ -205,6 +209,7 @@ send_bytes :: (call: *Call, message: [] u8, options := Send_Options.{}) -> Statu
 
     if remaining == 0 return rpc_fail(state, .DEADLINE_EXCEEDED, .DEADLINE);
 
+    state.unfinished_write = true;
     Io.with_deadline(remaining, #code {
         error = Http.exchange_write(*state.exchange, bytes);
     });
@@ -213,6 +218,7 @@ send_bytes :: (call: *Call, message: [] u8, options := Send_Options.{}) -> Statu
         return rpc_write_error(state, error);
     }
 
+    state.unfinished_write = false;
     state.sent += 1;
 
     return .{};
@@ -368,9 +374,11 @@ receive_bytes :: (call: *Call) -> message: [] u8, kind: Receive_Kind {
             return .[], .ERROR;
         }
 
+        state.reading_exchange = true;
         Io.with_deadline(remaining, #code {
             state.input_count, error = Http.exchange_read(*state.exchange, state.input);
         });
+        state.reading_exchange = false;
 
         if error.kind != .NONE {
             rpc_record_transport(state, *error);
@@ -414,7 +422,7 @@ receive_bytes :: (call: *Call) -> message: [] u8, kind: Receive_Kind {
     return .[], .ERROR;
 }
 
-// Decodes into owned Protobuf storage. Release a MESSAGE with Proto.free.
+// Decodes into owned Protobuf storage. Release a MESSAGE with Proto.free_protobuf.
 //.
 //
 // ```jai,no_run,skip_on(wasm)
@@ -651,6 +659,8 @@ Call_State :: struct {
     status: Status;
     sent: int;
     received: int;
+    reading_exchange: bool; // a fiber is in exchange_read
+    unfinished_write: bool; // a message is being written, or its write failed
     send_closed: bool;
     read_closed: bool;
     last_compressed: bool;
@@ -690,7 +700,7 @@ rpc_transport_status :: (error: Http.Client_Error) -> Status {
     if error.kind == .TOO_LARGE return .{ code = .RESOURCE_EXHAUSTED, cause = .LIMIT };
     if error.kind == .TIMED_OUT return .{ code = .DEADLINE_EXCEEDED, cause = .DEADLINE };
     if error.transport == .CANCELED return .{ code = .CANCELLED, cause = .CANCELLED };
-    return .{ code = .UNAVAILABLE, cause = .TRANSPORT };
+    return .{ code = .UNAVAILABLE, cause = .TRANSPORT, message = copy_string(error.message) };
 }
 
 rpc_fail :: (state: *Call_State, code: Status_Code, cause: Local_Cause) -> Status {
@@ -701,7 +711,15 @@ rpc_terminal :: (state: *Call_State, status: Status) -> Status {
     if !state.terminal {
         state.status = status;
         state.terminal = true;
-        Http.exchange_cancel(*state.exchange);
+        // A server still owes the status, so its stream stays open for serve_call's trailers. It
+        // resets when another fiber is blocked on the stream, which only a reset wakes, when part
+        // of a message may be on it, or at the deadline, which the client enforces itself.
+        reset := state.client || state.reading_exchange || state.unfinished_write || status.cause == .DEADLINE;
+
+        if reset Http.exchange_cancel(*state.exchange);
+    } else {
+        late := status;
+        free_status(*late);
     }
 
     return clone_status(state.status);

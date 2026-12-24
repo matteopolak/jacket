@@ -2,7 +2,7 @@
 
 proto_SCALARS :: string.["int32", "int64", "uint32", "uint64", "sint32", "sint64", "fixed32", "fixed64", "sfixed32", "sfixed64", "float", "double", "bool", "string", "bytes"];
 proto_JAI_TYPES :: string.["s32", "s64", "u32", "u64", "s32", "s64", "u32", "u64", "s32", "s64", "float32", "float64", "bool", "string", "[] u8"];
-proto_KEYWORDS :: string.["if", "else", "for", "while", "loop", "break", "continue", "return", "defer", "using", "struct", "union", "enum", "enum_flags", "flags", "type", "Type", "true", "false", "null", "cast", "autocast", "xx", "new", "delete", "remove", "then", "case", "inline", "no_inline", "bake", "sizeof", "size_of", "type_of", "type_info", "align_of", "void", "bool", "int", "s8", "s16", "s32", "s64", "u8", "u16", "u32", "u64", "float", "float32", "float64", "string", "Any", "Context", "Code", "it", "it_index", "operator", "push_context", "push_allocator", "context", "reschedule", "yield", "assert", "debug", "print", "log"];
+proto_KEYWORDS :: string.["if", "ifx", "code_of", "initializer_of", "is_constant", "interface", "else", "for", "while", "loop", "break", "continue", "return", "defer", "using", "struct", "union", "enum", "enum_flags", "flags", "type", "Type", "true", "false", "null", "cast", "autocast", "xx", "new", "delete", "remove", "then", "case", "inline", "no_inline", "bake", "sizeof", "size_of", "type_of", "type_info", "align_of", "void", "bool", "int", "s8", "s16", "s32", "s64", "u8", "u16", "u32", "u64", "float", "float32", "float64", "string", "Any", "Context", "Code", "it", "it_index", "operator", "push_context", "push_allocator", "context", "reschedule", "yield", "assert", "debug", "print", "log"];
 
 // Buckets index the fixed keyword list. Exact comparison handles hash collisions.
 proto_KEYWORD_BUCKETS :: #run -> [128] s64 {
@@ -114,14 +114,50 @@ proto_find_type :: (s: *proto_Schema, initial_scope: string, input_name: string,
     return null;
 }
 
+// A numeric default as generated code spells it. A leading zero makes a .proto integer octal,
+// which Jai would read as decimal; every other form means the same in both.
+proto_decimal_default :: (text: string) -> string, bool {
+    start: s64;
+    if text.count && (text[0] == #char "-" || text[0] == #char "+") start = 1;
+
+    if text.count - start < 2 || text[start] != #char "0" return text, true;
+
+    for start + 1..text.count - 1 if !proto_digit(text[it]) return text, true;
+
+    value: u64;
+
+    for start + 1..text.count - 1 {
+        digit := cast(u64) (text[it] - #char "0");
+        if digit > 7 || value > (0xffff_ffff_ffff_ffff - digit) / 8 return "", false;
+
+        value = value * 8 + digit;
+    }
+
+    return copy_string(tprint("%%", slice(text, 0, start), value)), true;
+}
+
+// A float default with digits on both sides of its point, as Jai needs: `.5` and `5.` are
+// valid in a .proto file.
+proto_whole_point :: (text: string) -> string {
+    b: String_Builder;
+
+    for text {
+        if it == #char "." && (!it_index || !proto_digit(text[it_index - 1])) append(*b, "0");
+        append(*b, it);
+        if it == #char "." && (it_index + 1 == text.count || !proto_digit(text[it_index + 1])) append(*b, "0");
+    }
+
+    return builder_to_string(*b);
+}
+
 proto_field_type :: (f: *proto_Field) -> string {
     if f.target {
         if f.target.kind == .MESSAGE {
-            if f.repeated return f.target.jai;
-            return proto_schema_format("*%", f.target.jai);
+            if f.repeated return f.target.ref;
+            return proto_schema_format("*%", f.target.ref);
         }
 
-        return f.target.jai;
+        return f.target.ref;
     }
 
     for proto_SCALARS if it == f.scalar return proto_JAI_TYPES[it_index];
@@ -215,6 +251,7 @@ proto_resolve_schema :: (s: *proto_Schema) { // jailint: allow(cognitive_complex
     }
 
     proto_resolve_services(s);
+    proto_name_references(s);
 
     for node: s.nodes {
 
@@ -302,6 +339,14 @@ proto_resolve_schema :: (s: *proto_Schema) { // jailint: allow(cognitive_complex
                 }
 
                 if !found proto_schema_fail(s, f.token, "unknown enum default");
+            }
+
+            if f.has_default && !f.default_string && !f.target && f.scalar != "bool" {
+                decimal, ok := proto_decimal_default(f.default_value);
+                if f.scalar == "float" || f.scalar == "double" decimal = proto_whole_point(decimal);
+
+                if ok f.default_value = decimal;
+                else proto_schema_fail(s, f.token, "invalid numeric default");
             }
 
             f.wire_kind = proto_field_kind(f);
@@ -503,6 +548,62 @@ proto_resolve_services :: (s: *proto_Schema) {
             if !method.input || !method.output proto_schema_fail(s, method.token, "unknown RPC input or output message");
             else if method.input.kind != .MESSAGE || method.output.kind != .MESSAGE proto_schema_fail(s, method.token, "RPC endpoints must be messages");
         }
+    }
+}
+
+// The members a generated service's client and server structs have besides its methods'.
+proto_CALL_MEMBERS :: string.["call", "send", "receive", "cancelled", "deadline", "metadata", "received_compressed", "peer_address", "set_initial_metadata", "close_send", "finish", "cancel", "close"];
+
+// The parameters and locals of the generated procedures.
+proto_LOCAL_NAMES :: string.["a", "app", "b", "c", "call", "channel", "client", "data", "entry", "field", "final", "found", "handlers", "invoke", "item", "key", "kind", "n", "number", "ok", "old", "old_extra", "options", "other", "other_key", "p", "previous", "r", "raw", "request", "response", "self", "slot", "state", "status", "tag", "typed", "v", "value", "w", "wire"];
+
+// How generated code refers to each type and extension. A member of a message, package or
+// service, or a parameter or local of a generated procedure, can hide the first part of a dotted
+// name where it is used, so such a name goes through a file-scope alias, which no schema name can hide: user names never keep the `proto_` prefix.
+proto_name_references :: (s: *proto_Schema) {
+    members: proto_symbols.Map(string, bool);
+    packages: [..] string;
+
+    for name: proto_LOCAL_NAMES proto_symbols.insert(*members, name, true);
+
+    for node: s.nodes {
+        if node.synthetic continue;
+        if node.parent || node.package.count proto_symbols.insert(*members, proto_jai_name(node.name), true);
+        if node.oneofs.count proto_symbols.insert(*members, "none", true);
+        for name: node.oneofs proto_symbols.insert(*members, proto_jai_name(name), true);
+        for f: node.fields proto_symbols.insert(*members, ifx f.oneof.count then proto_oneof_name(f.name) else proto_jai_name(f.name), true);
+
+        array_add(*packages, node.package);
+    }
+
+    if s.options.grpc for service: s.services {
+        array_add(*packages, service.package);
+        if service.package.count proto_symbols.insert(*members, proto_jai_name(service.name), true);
+
+        for name: string.["Handlers", "register"] proto_symbols.insert(*members, name, true);
+        for name: proto_CALL_MEMBERS proto_symbols.insert(*members, name, true);
+
+        for method: service.methods {
+            for suffix: string.["", "_Client", "_Server", "_open", "_call", "_serve"] proto_symbols.insert(*members, proto_schema_format("%%", method.jai, suffix), true);
+        }
+    }
+
+    for package: packages {
+        for split(package, ".") if it_index proto_symbols.insert(*members, proto_jai_name(it), true);
+    }
+
+    for node: s.nodes {
+        node.ref = node.jai;
+        if node.synthetic continue;
+
+        first := node.jai;
+
+        for node.jai if it == #char "." {
+            first.count = it_index;
+            break;
+        }
+
+        if proto_symbols.find(*members, first) node.ref = proto_schema_format("proto_type_%", it_index);
     }
 }
 

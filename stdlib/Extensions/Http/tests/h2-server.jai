@@ -74,6 +74,23 @@ streamed :: () -> Response {
     return stream_response(produce, null, "text/plain");
 }
 
+bad_header :: () -> Response {
+    return with_header(text("x"), "x-echo", "a\r\nset-cookie: evil=1");
+}
+
+started_slow: int;
+
+// Work that goes on after its stream was reset, as a handler's commit to a database would.
+stubborn :: () -> string {
+    started_slow += 1;
+
+    Io.with_grace(1000, #code {
+        Io.sleep(400);
+    });
+
+    return "done";
+}
+
 sized_head :: () -> Response {
     return with_header(status_only(200), "Content-Length", "1234");
 }
@@ -98,6 +115,40 @@ echo_text :: (body: *Body) -> string, Http_Error {
 
 app: App;
 small_app: App;
+
+heads_answered: int;
+
+// A HEAD answer with a header large enough that a few hundred fill a connection.
+wide_head :: () -> Response {
+    heads_answered += 1;
+
+    value := alloc_string(16 * 1024);
+
+    for *value it.* = #char "x";
+
+    response := status_only(200);
+
+    return with_header(response, "x-wide", value);
+}
+
+// Answers with no body wait for room like the others: a client that does not read cannot pile them up.
+unread_heads :: (base: string, server: *Server) {
+    peer := connect_peer(server);
+
+    defer disconnect(peer);
+
+    handshake(peer);
+
+    heads_answered = 0;
+
+    for batch: 0..29 {
+        for 1..40 request(peer, "HEAD", "/wide");
+
+        Io.sleep(10);
+    }
+
+    check(heads_answered < 900, "% answers were queued for a client that reads none of them", heads_answered);
+}
 
 // ---- The peer
 
@@ -588,6 +639,122 @@ large_response :: (base: string, server: *Server) {
     check(header_of(streamed_result, "grpc-status") == "0", "stream terminal fields reach peer");
 }
 
+// A peer that widens a stream's window a byte at a time, each inside `write_timeout`, is cut off by the rate.
+trickled_window :: (base: string, server: *Server) {
+    peer := connect_peer(server, preface = false);
+
+    defer disconnect(peer);
+
+    out: [..] u8;
+    out.allocator = temp;
+
+    add_bytes(*out, H2_PREFACE.data, H2_PREFACE.count);
+    h2_put_settings(*out, .[.{ id = cast(u16) H2_Setting.INITIAL_WINDOW_SIZE, value = 0 }]);
+    send_bytes(peer, out);
+    handshake(peer);
+
+    id := request(peer, "GET", "/big");
+    reset := false;
+
+    for 1..100 {
+        out.count = 0;
+        h2_put_window_update(*out, id, 1);
+        send_bytes(peer, out);
+
+        while !reset {
+            frame := next_frame(peer, 50);
+
+            if !frame.ok break;
+
+            reset = frame.header.type == .RST_STREAM && frame.header.stream == id;
+        }
+
+        if reset break;
+    }
+
+    check(reset, "the trickled stream was not reset");
+}
+
+// A peer that stops reading for less than the grace period keeps its connection, whatever its size at full rate.
+paused_reader :: (base: string, server: *Server) {
+    peer := connect_peer(server, preface = false);
+
+    defer disconnect(peer);
+
+    out: [..] u8;
+    out.allocator = temp;
+
+    add_bytes(*out, H2_PREFACE.data, H2_PREFACE.count);
+    h2_put_settings(*out, .[.{ id = cast(u16) H2_Setting.INITIAL_WINDOW_SIZE, value = 0x7fff_ffff }]);
+    h2_put_window_update(*out, 0, 0x7fff_0000);
+    send_bytes(peer, out);
+    handshake(peer);
+
+    REQUESTS :: 60;
+
+    for 1..REQUESTS request(peer, "GET", "/big");
+
+    Io.sleep(500);
+
+    ended := 0;
+    received := 0;
+
+    while ended < REQUESTS {
+        mark := get_temporary_storage_mark();
+        frame := next_frame(peer);
+
+        if !frame.ok break;
+
+        if frame.header.type == .DATA received += frame.payload.count;
+        if frame.header.stream && frame.header.flags & H2_END_STREAM ended += 1;
+
+        set_temporary_storage_mark(mark);
+    }
+
+    check(received == REQUESTS * BIG, "% of % bytes reached a peer that paused", received, REQUESTS * BIG);
+}
+
+// The same for a request body that arrives a byte at a time: 408.
+trickled_upload :: (base: string, server: *Server) {
+    peer := connect_peer(server);
+
+    defer disconnect(peer);
+
+    handshake(peer);
+
+    id := request(peer, "POST", "/echo", end_stream = false);
+    status := 0;
+    out: [..] u8;
+    out.allocator = temp;
+
+    for 1..100 {
+        out.count = 0;
+        h2_put_data(*out, id, .[#char "x"], false);
+        send_bytes(peer, out);
+
+        while !status {
+            frame := next_frame(peer, 50);
+
+            if !frame.ok break;
+
+            if frame.header.type == .HEADERS && frame.header.stream == id {
+                block, _ := h2_headers_payload(frame.header.flags, frame.payload);
+                decoded: Hpack_Block;
+
+                check(hpack_decode(*peer.decoder, block, 64 * 1024, *decoded) == .NO_ERROR, "the response head decodes");
+
+                for decoded.fields if it.name == ":status" status = parse_int(it.value);
+
+                hpack_block_free(*decoded);
+            }
+        }
+
+        if status break;
+    }
+
+    check(status == 408, "a trickled upload: %", status);
+}
+
 // A request body larger than the window the server gives: the peer has to wait for the server's updates.
 large_request :: (base: string, server: *Server) {
     peer := connect_peer(server);
@@ -952,6 +1119,26 @@ closed_streams :: (base: string, server: *Server) {
 
     expect_reset(peer, id, .STREAM_CLOSED, "DATA after RST_STREAM");
 
+    // More body than the head declared, before the request has ended.
+    id = request(peer, "POST", "/size", .[.{ name = "content-length", value = "5" }], end_stream = false);
+    out.count = 0;
+    h2_put_data(*out, id, bytes_of("far more than five"), false);
+    send_bytes(peer, out);
+
+    expect_reset(peer, id, .PROTOCOL_ERROR, "a body longer than its Content-Length");
+
+    // Trailers already on their way when the server answered and reset the upload.
+    id = request(peer, "POST", "/nowhere", .[], false);
+    early: Exchange;
+    early.results.allocator = temp;
+    read_results(peer, *early, .[id]);
+    Io.sleep(50);
+
+    out.count = 0;
+    h2_put_data(*out, id, bytes_of("late"), false);
+    send_bytes(peer, out);
+    send_headers(peer, id, .[.{ name = "x-checksum", value = "1" }], true);
+
     result := fetch(peer, "GET", "/ping");
 
     check(result.status == 200 && text_of(result) == "pong", "the connection carries on");
@@ -983,6 +1170,58 @@ stream_limit :: (base: string, server: *Server) {
     result := fetch(peer, "GET", "/ping");
 
     check(result.status == 200, "and a stream can be opened again once they have ended");
+}
+
+// The method, target and host a request over HTTP/1.1 could not have are malformed over HTTP/2 too, and so is a
+// `host` that names something else than `:authority`.
+request_targets_and_hosts :: (base: string, server: *Server) {
+    peer := connect_peer(server);
+
+    defer disconnect(peer);
+
+    handshake(peer);
+
+    refused :: (peer: *Peer, method: string, path: string, authority: string, hosts: [] string, what: string) {
+        extra: [..] Header_Field;
+        extra.allocator = temp;
+
+        for hosts array_add(*extra, .{ name = "host", value = it });
+
+        id := peer.next_id;
+
+        peer.next_id += 2;
+        request_on(peer, id, method, path, extra, true, authority);
+        expect_reset(peer, id, .PROTOCOL_ERROR, what);
+    }
+
+    refused(peer, "GET", "/ping", "localhost", .["localhost", "localhost"], "two host fields");
+    refused(peer, "GET", "/ping", "good.example", .["evil.example"], "a host that is not the authority");
+    refused(peer, "GET", "/ping", "user@localhost", .[], "userinfo in the authority");
+    refused(peer, "GET", "/ping", "", .["a b"], "a space in the host");
+    refused(peer, "GET", "/ping?a b", "localhost", .[], "a space in the path");
+    refused(peer, "GET", "ping", "localhost", .[], "a path with no leading slash");
+    refused(peer, "GET", "*", "localhost", .[], "an asterisk for GET");
+    refused(peer, "GET", "/ping#top", "localhost", .[], "a fragment in the path");
+    refused(peer, "GE T", "/ping", "localhost", .[], "a method that is not a token");
+
+    result := fetch(peer, "GET", "/ping", .[.{ name = "host", value = "LocalHost" }]);
+
+    check(result.status == 200, "a host equal to the authority is fine: %", result.status);
+
+    // A CONNECT names the host to connect to (RFC 9113 section 8.5). Without one it has no target.
+    for fields: ([] Header_Field).[
+        .[.{ name = ":method", value = "CONNECT" }],
+        .[.{ name = ":method", value = "CONNECT" }, .{ name = ":authority", value = "" }],
+        .[.{ name = ":method", value = "CONNECT" }, .{ name = ":authority", value = "localhost" }, .{ name = ":path", value = "" }],
+    ] {
+        nowhere := connect_peer(server);
+
+        handshake(nowhere);
+
+        send_headers(nowhere, 1, fields, true);
+        expect_reset(nowhere, 1, .PROTOCOL_ERROR, tprint("CONNECT without a target %", it_index));
+        disconnect(nowhere);
+    }
 }
 
 // An HTTP/1.1 client on the same server, and a client that offers only h2 or nothing.
@@ -1083,6 +1322,80 @@ shutdown :: (base: string, server: *Server) {
     check(exchange.goaway && exchange.goaway_code == 0, "the server says GOAWAY with NO_ERROR: %", exchange.goaway_code);
 }
 
+// A handler's header value may not end its line: the answer is HTTP/1.1's 500.
+response_injection :: (base: string, server: *Server) {
+    peer := connect_peer(server);
+
+    defer disconnect(peer);
+
+    handshake(peer);
+
+    result := fetch(peer, "GET", "/bad-header");
+
+    check(result.status == 500, "a header with CR LF: %", result.status);
+    check(header_of(result, "x-echo") == "", "is not sent: '%'", header_of(result, "x-echo"));
+}
+
+// Resetting a stream does not free its place while its handler still runs (CVE-2023-44487).
+rapid_reset :: (base: string, server: *Server) {
+    peer := connect_peer(server);
+
+    defer disconnect(peer);
+
+    handshake(peer);
+
+    started_slow = 0;
+
+    for 1..20 {
+        id := request(peer, "GET", "/stubborn");
+
+        Io.sleep(2);
+
+        out: [..] u8;
+        out.allocator = temp;
+
+        h2_put_rst_stream(*out, id, .CANCEL);
+        send_bytes(peer, out);
+    }
+
+    Io.sleep(100);
+
+    check(started_slow <= 2, "handlers running for reset streams count against the limit of 2: %", started_slow);
+}
+
+// Frames that must be answered cannot pile up without bound while the peer reads nothing.
+ping_flood :: (base: string, server: *Server) {
+    peer := connect_peer(server);
+
+    defer disconnect(peer);
+
+    handshake(peer);
+
+    pings: [..] u8;
+
+    defer array_reset(*pings);
+
+    for 1..1000 h2_put_ping(*pings, u8.[1, 2, 3, 4, 5, 6, 7, 8], false);
+
+    refused := false;
+
+    for 1..2000 {
+        error: Io.Io_Error;
+
+        Io.with_deadline(5000, #code {
+            _, error = Io.write(Tls.writer_of(peer.tls), pings);
+        });
+
+        if error != .NONE {
+            refused = true;
+
+            break;
+        }
+    }
+
+    check(refused, "the server gives up on a peer that floods it and reads nothing");
+}
+
 main :: () {
     if !supported() return;
 
@@ -1095,8 +1408,10 @@ main :: () {
     get(*app, "/big", big);
     get(*app, "/streamed", streamed);
     get(*app, "/missing", missing);
+    get(*app, "/bad-header", bad_header);
     get(*app, "/sized", ping);
     head(*app, "/sized", sized_head);
+    head(*app, "/wide", wide_head);
     post(*app, "/size", size_of_body, max_body = 8 * 1024 * 1024);
     post(*app, "/echo", echo_text);
 
@@ -1120,16 +1435,37 @@ main :: () {
     run_server(*app, closed_streams);
     run_server(*app, negotiation);
     run_server(*app, bad_preface);
+    run_server(*app, response_injection);
+    run_server(*app, request_targets_and_hosts);
+    run_server(*app, ping_flood);
+    run_server(*app, unread_heads);
     run_server(*app, shutdown);
+
+    app.config.min_data_rate = 500;
+    app.config.data_rate_grace = 500;
+
+    run_server(*app, trickled_window);
+    run_server(*app, trickled_upload);
+
+    // So fast that only the grace period covers a pause.
+    app.config.min_data_rate = 1_000_000_000;
+    app.config.data_rate_grace = 5_000;
+
+    run_server(*app, paused_reader);
+
+    app.config.min_data_rate = 240;
+    app.config.data_rate_grace = 10_000;
 
     get(*small_app, "/sleepy", sleepy);
     get(*small_app, "/ping", ping);
+    get(*small_app, "/stubborn", stubborn);
 
     small_app.config.tls = *server_config;
     defer small_app.config.tls = null;
     small_app.config.h2_max_streams = 2;
 
     run_server(*small_app, stream_limit);
+    run_server(*small_app, rapid_reset);
 
     finish();
 }

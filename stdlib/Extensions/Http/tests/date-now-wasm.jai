@@ -12,4 +12,5 @@ main :: () {
 //|         text := Http.http_date_now(*cache); // jailint: allow(unused_variable) the call itself is what must be diagnosed
 //|                      ^^^^^^^^^^^^^
 //| help: a member with a similar name exists: `http_date`
+//| help: `http_date_now` is declared in the `Extensions/Http` module for Linux, Windows, macOS, iOS and Android only
 //|

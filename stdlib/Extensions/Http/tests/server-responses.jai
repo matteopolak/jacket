@@ -164,7 +164,25 @@ public_home :: () -> string {
 app: App;
 custom: App;
 
+// A handler that passes another server's answer on brings its own `Date` and `Server`.
+relayed :: () -> Response {
+    return with_header(with_header(json_text("{}", 200), "Date", "Thu, 01 Jan 1970 00:00:00 GMT"), "Server", "origin");
+}
+
+times :: (reply: Reply, name: string) -> int {
+    count := 0;
+
+    for reply.headers if equal_nocase(it.name, name) count += 1;
+
+    return count;
+}
+
 responses :: (api: *Client) {
+    own := get_path(api, "/relayed");
+
+    check(times(own, "Date") == 1 && header_of(own, "Date") == "Thu, 01 Jan 1970 00:00:00 GMT", "one Date, the response's: % %", times(own, "Date"), header_of(own, "Date"));
+    check(times(own, "Server") == 1 && header_of(own, "Server") == "origin", "one Server, the response's: % %", times(own, "Server"), header_of(own, "Server"));
+
     // ---- Return mapping
     response := get_path(api, "/struct");
 
@@ -328,6 +346,7 @@ always_conflict :: () -> Http_Error {
 main :: () {
     if !supported() return;
 
+    get(*app, "/relayed", relayed);
     get(*app, "/struct", as_struct);
     get(*app, "/list", as_list);
     get(*app, "/string", as_string);

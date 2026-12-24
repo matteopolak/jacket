@@ -214,18 +214,9 @@ Raw_Response :: struct {
     closed: bool; // the connection ended with it
 }
 
-// Reads `count` responses from `stream` with the response codec, as a pipelining client would.
+// Reads `count` responses from `stream` with the response codec, as a pipelining client would. It gives up when nothing
+// arrives for `milliseconds`: how long all of them take is up to the machine.
 read_responses :: (stream: Io.Tcp_Stream, count: int, milliseconds: s64, method := Method.GET) -> [..] Raw_Response {
-    results: [..] Raw_Response;
-
-    Io.with_deadline(milliseconds, #code {
-        results = collect_responses(stream, count, method);
-    });
-
-    return results;
-}
-
-collect_responses :: (stream: Io.Tcp_Stream, count: int, method: Method) -> [..] Raw_Response {
     results: [..] Raw_Response;
 
     parser: Parser;
@@ -240,7 +231,12 @@ collect_responses :: (stream: Io.Tcp_Stream, count: int, method: Method) -> [..]
     body: [..] u8;
 
     while results.count < count {
-        read, error := Io.read(stream, buffer);
+        read: int;
+        error: Io.Io_Error;
+
+        Io.with_deadline(milliseconds, #code {
+            read, error = Io.read(stream, buffer);
+        });
 
         if error != .NONE || read == 0 {
             if results.count < count {
@@ -323,4 +319,42 @@ closes_within :: (stream: Io.Tcp_Stream, milliseconds: s64) -> bool {
     });
 
     return closed;
+}
+
+// The chunks of `data`, `piece` bytes each.
+chunked_text :: (data: [] u8, piece: int) -> string {
+    builder: String_Builder;
+    at := 0;
+
+    while at < data.count {
+        count := min(piece, data.count - at);
+
+        append(*builder, tprint("%\r\n", hex_of(count)));
+        append(*builder, string.{ count, data.data + at });
+        append(*builder, "\r\n");
+
+        at += count;
+    }
+
+    append(*builder, "0\r\n\r\n");
+
+    return builder_to_string(*builder,, temp);
+}
+
+hex_of :: (value: int) -> string {
+    digits := "0123456789abcdef";
+    builder: String_Builder;
+    started := false;
+
+    for < 0..15 {
+        digit := (value >> (it * 4)) & 15;
+
+        if digit != 0 started = true;
+
+        if started append(*builder, digits[digit]);
+    }
+
+    if !started return "0";
+
+    return builder_to_string(*builder,, temp);
 }

@@ -8,24 +8,53 @@
 // The evaluation may fetch missing intermediates over the network and so can block the scheduler
 // thread for a moment (there is no way to run it asynchronously).
 
-security :: #system_library "Security"; @native(external)
-core_foundation :: #system_library "CoreFoundation"; @native(external)
+#scope_file
+Mac :: #import "macOS";
 
+#scope_module
 CFTypeRef :: *void;
 
 CF_STRING_ENCODING_UTF8 :: 0x08000100;
 
-CFDataCreate :: (allocator: *void, bytes: *u8, length: s64) -> CFTypeRef #foreign core_foundation;
-CFArrayCreate :: (allocator: *void, values: *CFTypeRef, count: s64, callbacks: *void) -> CFTypeRef #foreign core_foundation;
-CFStringCreateWithBytes :: (allocator: *void, bytes: *u8, count: s64, encoding: u32, external: u8) -> CFTypeRef #foreign core_foundation;
-CFStringGetCString :: (text: CFTypeRef, buffer: *u8, size: s64, encoding: u32) -> u8 #foreign core_foundation;
-CFErrorCopyDescription :: (error: CFTypeRef) -> CFTypeRef #foreign core_foundation;
-CFRelease :: (value: CFTypeRef) #foreign core_foundation;
+CFDataCreate :: (allocator: *void, bytes: *u8, length: s64) -> CFTypeRef {
+    return cast(CFTypeRef) Mac.CFDataCreate(cast(Mac.CFAllocatorRef) allocator, bytes, length);
+}
 
-SecCertificateCreateWithData :: (allocator: *void, data: CFTypeRef) -> CFTypeRef #foreign security;
-SecPolicyCreateSSL :: (server: u8, hostname: CFTypeRef) -> CFTypeRef #foreign security;
-SecTrustCreateWithCertificates :: (certificates: CFTypeRef, policies: CFTypeRef, trust: *CFTypeRef) -> s32 #foreign security;
-SecTrustEvaluateWithError :: (trust: CFTypeRef, error: *CFTypeRef) -> u8 #foreign security;
+CFArrayCreate :: (allocator: *void, values: *CFTypeRef, count: s64, callbacks: *void) -> CFTypeRef {
+    return cast(CFTypeRef) Mac.CFArrayCreate(cast(Mac.CFAllocatorRef) allocator, values, count, cast(*Mac.CFArrayCallBacks) callbacks);
+}
+
+CFStringCreateWithBytes :: (allocator: *void, bytes: *u8, count: s64, encoding: u32, external: u8) -> CFTypeRef {
+    return cast(CFTypeRef) Mac.CFStringCreateWithBytes(cast(Mac.CFAllocatorRef) allocator, bytes, count, encoding, external);
+}
+
+CFStringGetCString :: (text: CFTypeRef, buffer: *u8, size: s64, encoding: u32) -> u8 {
+    return cast(u8) Mac.CFStringGetCString(cast(Mac.CFStringRef) text, buffer, size, encoding);
+}
+
+CFErrorCopyDescription :: (error: CFTypeRef) -> CFTypeRef {
+    return cast(CFTypeRef) Mac.CFErrorCopyDescription(cast(Mac.CFErrorRef) error);
+}
+
+CFRelease :: (value: CFTypeRef) {
+    Mac.CFRelease(value);
+}
+
+SecCertificateCreateWithData :: (allocator: *void, data: CFTypeRef) -> CFTypeRef {
+    return cast(CFTypeRef) Mac.SecCertificateCreateWithData(cast(Mac.CFAllocatorRef) allocator, cast(Mac.CFDataRef) data);
+}
+
+SecPolicyCreateSSL :: (server: u8, hostname: CFTypeRef) -> CFTypeRef {
+    return cast(CFTypeRef) Mac.SecPolicyCreateSSL(cast(Mac.Boolean) server, cast(Mac.CFStringRef) hostname);
+}
+
+SecTrustCreateWithCertificates :: (certificates: CFTypeRef, policies: CFTypeRef, trust: *CFTypeRef) -> s32 {
+    return Mac.SecTrustCreateWithCertificates(certificates, policies, cast(*Mac.SecTrustRef) trust);
+}
+
+SecTrustEvaluateWithError :: (trust: CFTypeRef, error: *CFTypeRef) -> u8 {
+    return cast(u8) Mac.SecTrustEvaluateWithError(cast(Mac.SecTrustRef) trust, cast(*Mac.CFErrorRef) error);
+}
 
 // Asks Security.framework whether `chain` (DER, the server's certificate first) is a valid chain
 // for `server_name`. "" if it is, else why not.

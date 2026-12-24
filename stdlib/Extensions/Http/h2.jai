@@ -17,6 +17,10 @@
 // How much of an unsent frame queue a sender tolerates before it waits for the writer.
 H2_QUEUE_LIMIT :: 256 * 1024;
 
+// Answers to the peer's own frames (PING and SETTINGS acknowledgements, refusals) that may wait for
+// the writer. A peer that keeps asking and reads nothing is told to calm down.
+H2_QUEUED_REPLIES :: 1024;
+
 // Unacknowledged connection-level bytes that are returned to the peer in one WINDOW_UPDATE.
 H2_UPDATE_BATCH :: 16 * 1024;
 
@@ -35,8 +39,14 @@ H2_Stream :: struct {
     refs := 1; // the connection's table; whoever uses the stream adds one
 
     send_window: s64; // what we may still send
+    // Against the connection's `min_data_rate`: what waiting on the peer may still take, and the connection's totals
+    // when this stream last waited. Streams share the link, so progress on any of them counts.
+    write_credit: s64;
+    sent_mark: s64;
+    received_mark: s64;
     recv_window: s64; // what the peer may still send
     unacked: s64; // bytes the user took that the peer has not been told about
+    held: s64; // bytes received that still take room in the connection's window
 
     recv: [..] u8; // DATA received and not yet taken
     received: s64; // DATA bytes received in all, for the `content-length` check
@@ -83,6 +93,8 @@ H2_Conn :: struct {
     last_peer_stream: u32; // the highest stream id the peer opened
     next_stream: u32 = 1; // the id of the next stream we open (client)
     open_remote: int; // streams the peer opened and that are not closed
+    serving: int; // request handlers still running, their stream closed or not
+    queued_replies: int; // see H2_QUEUED_REPLIES
     open_local: int; // streams we opened and that are not closed
     admission_changed: *Io.Condition; // client pool capacity; null on servers
 
@@ -125,6 +137,11 @@ H2_Conn :: struct {
     write_timeout: s64;
     idle_timeout: s64;
     body_timeout: s64;
+    min_data_rate: s64; // bytes a second the peer must take (servers); see pace.jai
+    data_rate_grace: s64;
+    write_credit: s64;
+    data_sent: s64; // DATA bytes of every stream, what the rate of a flow-controlled stream is measured by
+    data_received: s64; // likewise for request bodies
     max_header_list: s64;
     max_headers: int;
 
@@ -140,12 +157,15 @@ H2_Conn :: struct {
     owner: *void;
     idle_since: s64;
     settings_ack_pending: int;
+    // Made the connection and its streams, and frees them, whoever drops the last reference.
+    allocator: Allocator;
 }
 
 // A new connection over `link`. `local` are the limits we announce; nothing is sent yet.
 h2_conn_new :: (role: H2_Role, link: Link, local: H2_Settings) -> *H2_Conn {
     conn := New(H2_Conn);
 
+    conn.allocator = context.allocator;
     conn.role = role;
     conn.link = link;
     conn.local = local;
@@ -157,12 +177,18 @@ h2_conn_new :: (role: H2_Role, link: Link, local: H2_Settings) -> *H2_Conn {
     return conn;
 }
 
+// The allocator the connection's memory goes back to. One made by hand has none recorded.
+h2_allocator :: (conn: *H2_Conn) -> Allocator {
+    return ifx conn.allocator.proc then conn.allocator else context.allocator;
+}
+
 // Drops a reference; the last one frees the connection.
 h2_conn_release :: (conn: *H2_Conn) {
     conn.refs -= 1;
 
     if conn.refs > 0 return;
 
+    push_allocator(h2_allocator(conn));
     hpack_encoder_free(*conn.encoder);
     hpack_decoder_free(*conn.decoder);
 
@@ -180,6 +206,8 @@ h2_conn_release :: (conn: *H2_Conn) {
 }
 
 h2_stream_free :: (stream: *H2_Stream) {
+    push_allocator(h2_allocator(stream.conn));
+
     array_reset(*stream.recv);
     hpack_block_free(*stream.head);
     hpack_block_free(*stream.trailers);
@@ -192,7 +220,10 @@ h2_stream_free :: (stream: *H2_Stream) {
 h2_stream_release :: (stream: *H2_Stream) {
     stream.refs -= 1;
 
-    if stream.refs == 0 h2_stream_free(stream);
+    if stream.refs == 0 {
+        h2_drop_received(stream);
+        h2_stream_free(stream);
+    }
 }
 
 // Queues the connection's first frames and starts its writer. The client also sends the preface.
@@ -250,13 +281,12 @@ h2_writer :: (conn: *H2_Conn) {
 
         conn.out = conn.spare;
         conn.out.count = 0;
+        conn.queued_replies = 0;
         conn.spare = batch;
 
         error: Io.Io_Error;
 
-        Io.with_deadline(within(conn.write_timeout), #code {
-            _, error = Io.write(conn.link.writer, conn.spare);
-        });
+        error = paced_write(conn.link.writer, conn.spare, conn.write_timeout, conn.min_data_rate, conn.data_rate_grace, *conn.write_credit);
 
         conn.spare.count = 0;
 
@@ -375,12 +405,15 @@ h2_send_headers :: (conn: *H2_Conn, stream: u32, fields: [] Header_Field, end_st
 // Sends `data` on `stream`, as flow control and the peer's frame size allow, waiting for window
 // when there is none. With `end_stream` the stream ends after the last byte. False when the
 // stream or the connection is gone, or the peer stopped taking data for `write_timeout`.
-h2_send_data :: (stream: *H2_Stream, data: [] u8, end_stream: bool) -> bool {
+// With `unless_refused`, it also stops once the peer has answered in full with a status of 300 or more.
+h2_send_data :: (stream: *H2_Stream, data: [] u8, end_stream: bool, unless_refused := false) -> bool {
     conn := stream.conn;
     sent := 0;
 
     while sent < data.count || (end_stream && !stream.local_ended) {
         if conn.dead || stream.reset_by_peer || stream.reset_sent || stream.local_ended return false;
+
+        if unless_refused && stream.remote_ended && stream.status >= 300 return false;
 
         if !h2_wait_for_room(conn, stream) return false;
 
@@ -389,10 +422,22 @@ h2_send_data :: (stream: *H2_Stream, data: [] u8, end_stream: bool) -> bool {
 
         if left > 0 && count <= 0 {
             error: Io.Io_Error;
+            start: s64;
+            limit := within(conn.write_timeout);
 
-            Io.with_deadline(within(conn.write_timeout), #code {
+            if conn.min_data_rate > 0 {
+                start = now_ms();
+                limit = paced_limit(conn.write_timeout, stream.write_credit);
+            }
+
+            Io.with_deadline(limit, #code {
                 error = Io.wait(*stream.changed);
             });
+
+            if conn.min_data_rate > 0 {
+                stream.write_credit = paced_credit(stream.write_credit, conn.data_sent - stream.sent_mark, now_ms() - start, conn.min_data_rate, conn.data_rate_grace);
+                stream.sent_mark = conn.data_sent;
+            }
 
             if error != .NONE {
                 h2_reset_stream(conn, stream, .CANCEL);
@@ -409,6 +454,7 @@ h2_send_data :: (stream: *H2_Stream, data: [] u8, end_stream: bool) -> bool {
 
         h2_put_data(*conn.out, stream.id, .{ count, data.data + sent }, last);
 
+        conn.data_sent += count;
         stream.send_window -= count;
         conn.send_window -= count;
         sent += count;
@@ -436,10 +482,12 @@ h2_reset_stream :: (conn: *H2_Conn, stream: *H2_Stream, code: H2_Error) {
     if !conn.dead {
         h2_put_rst_stream(*conn.out, stream.id, code);
 
+        conn.queued_replies += 1;
+
         Io.notify_one(*conn.wake_writer);
     }
 
-    array_reset(*stream.recv);
+    h2_drop_received(stream);
 
     Io.notify_all(*stream.changed);
     h2_check_closed(stream);
@@ -468,6 +516,8 @@ h2_refuse_stream :: (conn: *H2_Conn, id: u32, code: H2_Error) {
     h2_note_reset(conn, id);
 
     h2_put_rst_stream(*conn.out, id, code);
+
+    conn.queued_replies += 1;
 
     Io.notify_one(*conn.wake_writer);
 }
@@ -527,11 +577,16 @@ h2_find_stream :: (conn: *H2_Conn, id: u32) -> *H2_Stream {
 
 // A new stream with the windows both sides start with.
 h2_stream_new :: (conn: *H2_Conn, id: u32) -> *H2_Stream {
+    push_allocator(h2_allocator(conn));
+
     stream := New(H2_Stream);
 
     stream.id = id;
     stream.conn = conn;
     stream.send_window = conn.remote.initial_window_size;
+    stream.write_credit = conn.data_rate_grace;
+    stream.sent_mark = conn.data_sent;
+    stream.received_mark = conn.data_received;
     stream.recv_window = conn.local.initial_window_size;
     stream.refs = 1;
 
@@ -545,6 +600,38 @@ h2_stream_new :: (conn: *H2_Conn, id: u32) -> *H2_Stream {
 
 // The user took `count` bytes of a stream's data: the peer may send that much more.
 h2_consumed :: (stream: *H2_Stream, count: int) {
+    // A reset already gave the connection's part back.
+    held := min(count, stream.held);
+
+    stream.held -= held;
+    h2_connection_credit(stream.conn, held);
+    h2_stream_credit(stream, count);
+}
+
+// Forgets the bytes of `stream` that nobody will take.
+h2_drop_received :: (stream: *H2_Stream) {
+    array_reset(*stream.recv);
+    h2_connection_credit(stream.conn, stream.held);
+
+    stream.held = 0;
+}
+
+// `count` bytes received on the connection take no room any more: the peer may send that much more.
+h2_connection_credit :: (conn: *H2_Conn, count: s64) {
+    conn.recv_unacked += count;
+
+    if conn.recv_unacked < H2_UPDATE_BATCH || conn.dead return;
+
+    h2_put_window_update(*conn.out, 0, cast(u32) conn.recv_unacked);
+
+    conn.recv_window += conn.recv_unacked;
+    conn.recv_unacked = 0;
+
+    Io.notify_one(*conn.wake_writer);
+}
+
+// The same for one stream.
+h2_stream_credit :: (stream: *H2_Stream, count: s64) {
     conn := stream.conn;
 
     stream.unacked += count;
@@ -605,6 +692,8 @@ h2_read_loop :: (conn: *H2_Conn) {
 
         code := h2_dispatch(conn, header, payload);
 
+        if code == .NO_ERROR && conn.queued_replies > H2_QUEUED_REPLIES code = .ENHANCE_YOUR_CALM;
+
         if code != .NO_ERROR {
             h2_terminate(conn, code);
 
@@ -660,16 +749,10 @@ h2_on_data :: (conn: *H2_Conn, header: H2_Frame_Header, payload: [] u8) -> H2_Er
 
     if conn.recv_window < 0 return .FLOW_CONTROL_ERROR;
 
-    conn.recv_unacked += payload.count;
+    // What no stream keeps is done with at once.
+    kept := 0;
 
-    if conn.recv_unacked >= H2_UPDATE_BATCH {
-        h2_put_window_update(*conn.out, 0, cast(u32) conn.recv_unacked);
-
-        conn.recv_window += conn.recv_unacked;
-        conn.recv_unacked = 0;
-
-        Io.notify_one(*conn.wake_writer);
-    }
+    defer h2_connection_credit(conn, payload.count - kept);
 
     data, error := h2_data_payload(header.flags, payload);
 
@@ -715,12 +798,23 @@ h2_on_data :: (conn: *H2_Conn, header: H2_Frame_Header, payload: [] u8) -> H2_Er
         return .NO_ERROR;
     }
 
+    // More than the head declared: the handler never sees the excess.
+    if stream.declared >= 0 && stream.received + data.count > stream.declared {
+        h2_reset_stream(conn, stream, .PROTOCOL_ERROR);
+
+        return .NO_ERROR;
+    }
+
     // Padding is discarded here, so it has already been consumed by the receiver.
-    h2_consumed(stream, payload.count - data.count);
+    h2_stream_credit(stream, payload.count - data.count);
 
     append_bytes(*stream.recv, data.data, data.count);
 
+    kept = data.count;
+    stream.held += data.count;
+
     stream.received += data.count;
+    conn.data_received += data.count;
 
     if (header.flags & H2_END_STREAM) != 0 {
         if stream.declared >= 0 && stream.declared != stream.received {
@@ -839,7 +933,7 @@ h2_on_reset :: (conn: *H2_Conn, header: H2_Frame_Header, payload: [] u8) -> H2_E
     // A refused stream was not processed at all.
     stream.refused = stream.reset_code == cast(u32) H2_Error.REFUSED_STREAM;
 
-    array_reset(*stream.recv);
+    h2_drop_received(stream);
 
     Io.notify_all(*stream.changed);
     h2_check_closed(stream);
@@ -882,6 +976,8 @@ h2_on_settings :: (conn: *H2_Conn, header: H2_Frame_Header, payload: [] u8) -> H
 
     h2_put_settings_ack(*conn.out);
 
+    conn.queued_replies += 1;
+
     Io.notify_one(*conn.wake_writer);
 
     // Windows may have opened, and a new frame size may let a waiting sender continue.
@@ -896,6 +992,8 @@ h2_on_ping :: (conn: *H2_Conn, header: H2_Frame_Header, payload: [] u8) -> H2_Er
 
     if (header.flags & H2_ACK) == 0 && !conn.dead {
         h2_put_ping(*conn.out, payload, true);
+
+        conn.queued_replies += 1;
 
         Io.notify_one(*conn.wake_writer);
     }

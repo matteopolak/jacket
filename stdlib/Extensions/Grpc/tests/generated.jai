@@ -6,6 +6,21 @@ P :: #import "Extensions/Protobuf";
 Api :: #import "Extensions/Protobuf/Schema"(GRPC = true, TEXT = "syntax='proto3'; package fixture; message Payload { bytes data=1; } service Echo { rpc Unary(Payload) returns(Payload); rpc Reject(Payload) returns(Payload); rpc Bidi(stream Payload) returns(stream Payload); } service Immediate { rpc Unary(Payload) returns(Payload); }");
 #load "../../Tls/tests/fixtures/certs.jai";
 
+// Methods named like their messages, whose generated members then name the messages.
+Shadowed :: #import "Extensions/Protobuf/Schema"(GRPC = true, TEXT = "syntax='proto3'; message Echo { int32 a=1; } message metadata {} message request {} service S { rpc Echo(Echo) returns(Echo); rpc Get(metadata) returns(metadata); rpc request(request) returns(request); rpc channel(Echo) returns(Echo); rpc handlers(Echo) returns(Echo); rpc invoke(Echo) returns(Echo); }");
+
+shadowed_types :: (channel: *G.Channel, app: *App) {
+    handlers: Shadowed.S.Handlers;
+
+    Shadowed.S.register(app, *handlers);
+    Shadowed.S.Echo_call(channel, .{ a = 1 });
+    Shadowed.S.Get_call(channel, .{});
+    Shadowed.S.request_call(channel, .{});
+    Shadowed.S.channel_call(channel, .{});
+    Shadowed.S.handlers_call(channel, .{});
+    Shadowed.S.invoke_call(channel, .{});
+}
+
 unary :: (call: *Api.fixture.Echo.Unary_Server, state: *void) -> G.Status {
     count := cast(*int) state;
     count.* += 1;
@@ -128,6 +143,9 @@ exercise :: (base: string, _server: *Server) {
 app: App;
 
 main :: () {
+    // Checked, not run: the generated service has to compile.
+    if false shadowed_types(null, null);
+
     if !supported() return;
 
     count := 0;

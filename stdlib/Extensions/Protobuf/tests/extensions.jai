@@ -165,6 +165,24 @@ scalar_extensions :: () {
     expect_equal(Proto.unknown_fields(*back).count, before);
 } @test
 
+// Checking a message extension that ends in an empty string frees nothing of the input.
+empty_string_ends_an_extension :: () {
+    // text = { s: "" }
+    bytes := hex("b206020a00");
+
+    defer free(bytes.data);
+
+    m, error := Proto.decode(Edition.ed.Base, bytes);
+
+    require(error.kind == .NONE);
+    defer Proto.free_protobuf(*m);
+
+    text, found := Proto.get(*m, Edition.ed.text);
+
+    defer Proto.free_protobuf(*text);
+    expect(found && text.s.has && text.s.value.count == 0);
+} @test
+
 // Last occurrence wins; other fields and wire types are not disturbed.
 last_value_wins :: () {
     // count=1, id=5, count=2, then count as a length-delimited field (wrong wire type).

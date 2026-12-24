@@ -14,7 +14,7 @@ Text_Options :: struct {
     // Skip fields and extensions the message doesn't have instead of failing. A name the
     // schema reserved is always skipped.
     ignore_unknown_fields := false;
-    // Nesting of messages below the top-level one.
+    // Nesting of messages below the top-level one. Printing expands no Any past it.
     max_depth: s64 = 100;
     // The types a google.protobuf.Any may hold, written as `[type.googleapis.com/full.Name] { }`:
     // a schema module's `proto_text_registry`, or several joined into one array. An Any whose
@@ -78,6 +78,7 @@ Text_Out :: struct {
     b: *String_Builder;
     options: Text_Options;
     depth: s64;
+    chain: Message_Chain;
 }
 
 // The state of a running from_text, for Any codecs.
@@ -105,7 +106,8 @@ to_text :: (value: $T, options := Text_Options.{}) -> string {
     return builder_to_string(*builder);
 }
 
-// Appends the text format of a message to a builder.
+// Appends the text format of a message to a builder. A message that contains itself is printed once: the field
+// that leads back to it is left out, and the first one found is logged.
 write_text :: (builder: *String_Builder, value: $T, options := Text_Options.{}) {
     o := Text_Out.{ b = builder, options = options };
     v := value;
@@ -143,12 +145,7 @@ merge_text :: (value: *$T, text: string, options := Text_Options.{}) -> Protobuf
 
     if !text_read_message(*i, value, 0) return i.error;
 
-    #if T.proto_has_required {
-        r := Reader.{ options = .{ max_depth = 2147483647 } };
-        if !T.proto_check(value, *r) return r.error;
-    }
-
-    return .{};
+    return check_required(value);
 }
 
 #scope_module
@@ -169,6 +166,16 @@ text_end :: inline (o: *Text_Out) {
 
 // `name {`, then the fields of the message one level in, then `}`.
 text_write_block :: (o: *Text_Out, first: *bool, name: string, v: *$T) {
+    link := Message_Link.{ address = v, type = T };
+    cyclic := o.chain.cyclic;
+
+    if !follow_message(*o.chain, *link) {
+        if !cyclic log_error("Extensions/Protobuf: a message of type % contains itself; the field % is left out where it does", T, name);
+        return;
+    }
+
+    defer o.chain.top = link.above;
+
     text_start(o, first);
     append(o.b, name);
     append(o.b, " {");
@@ -392,9 +399,11 @@ text_put_extension :: (o: *Text_Out, first: *bool, v: *$E, extension: Repeated_E
     for *values text_one(o, first, name, it, json_extension_flags(kind), .[]);
 }
 
-// An Any with a known type prints expanded; anything else prints as its two fields.
+// An Any with a known type prints expanded; anything else prints as its two fields, as does one
+// that would expand past max_depth, where the parser would reject it.
 text_put_any :: (o: *Text_Out, first: *bool, v: *$T) -> bool {
     if !v.type_url.count && !v.value.count return false;
+    if o.depth >= o.options.max_depth return false;
     if !text_url_ok(v.type_url) return false;
 
     type := text_find_type(*o.options, v.type_url);
@@ -981,6 +990,12 @@ text_read_entry :: (i: *Text_In, map: *$M, $E: Type, $O: Type, $flags: Json_Flag
     have_key := false;
     have_value := false;
 
+    // A message value belongs to the map once the entry is complete; a failure before that drops
+    // it, and with it any map it holds, which decode storage doesn't.
+    stored := false;
+
+    #if type_info(E.V).type == .POINTER defer if !stored && v release_field(*i.pr, *v, .MESSAGE);
+
     while true {
         c = text_peek(i);
 
@@ -1005,16 +1020,15 @@ text_read_entry :: (i: *Text_In, map: *$M, $E: Type, $O: Type, $flags: Json_Flag
 
             have_value = true;
 
-            if !text_colon(i, !text_is_message(E.V)) || !text_read_item(i, *v, flags, names) {
-                #if type_info(E.V).type == .POINTER if v release_field(*i.pr, *v, .MESSAGE);
-                return text_path(i, "value");
-            }
+            if !text_colon(i, !text_is_message(E.V)) || !text_read_item(i, *v, flags, names) return text_path(i, "value");
         } else return text_fail_at(i, .UNKNOWN_FIELD, tprint("a map entry has no field `%`", name), start);
 
         text_separator(i);
     }
 
     #if E.value_kind == .MESSAGE if !v v = new_message(*i.pr, type_of(v.*));
+
+    stored = true;
 
     #if MODE == .ARRAY array_add(map, .{ k, v });
     else #if MODE == .CUSTOM O.proto_map_insert(map, k, v);
@@ -1264,6 +1278,8 @@ text_read_item :: (i: *Text_In, out: *$T, $flags: Json_Flags, names: [] string) 
     } else #if info.type == .ENUM return text_read_enum(i, out, flags, names);
     else #if info.type == .POINTER {
         if !out.* out.* = new_message(*i.pr, type_of(out.*.*));
+        else absorb_child(*i.pr, out.*);
+
         return text_read_block(i, out.*);
     } else return text_read_block(i, out);
 }

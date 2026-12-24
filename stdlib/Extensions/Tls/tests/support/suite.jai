@@ -661,6 +661,301 @@ cutter_close :: (data: *void, now: bool) -> Io.Io_Error {
     return Io.close(cutter.tcp, now);
 }
 
+// A writer whose sends can be made to wait first, and then to fail.
+Stalling :: struct {
+    tcp: Io.Tcp_Stream;
+    failing := false;
+    behind: *Late_Write; // a send waits for this write, once there is one
+    sending := false; // a send is waiting for it
+}
+
+stalling_write :: (data: *void, bytes: [] u8) -> s64, Io.Io_Error {
+    stalling := cast(*Stalling) data;
+
+    if stalling.behind {
+        stalling.sending = true;
+
+        // One that is to fail cannot be waited for: it returns only after this send does.
+        wait_all(.[ifx stalling.failing then *stalling.behind.started else *stalling.behind.done]);
+    }
+
+    if !stalling.failing return Io.write_some(stalling.tcp, bytes);
+
+    Io.sleep(10); // the other write is behind this one by now
+
+    return 0, .CONNECTION_RESET;
+}
+
+stalling_close :: (data: *void, now: bool) -> Io.Io_Error {
+    return Io.close((cast(*Stalling) data).tcp, now);
+}
+
+Late_Write :: struct {
+    stream: *Tls.Tls_Stream;
+    first: *Stalling;
+    started: bool;
+    done: bool;
+    error: Io.Io_Error;
+}
+
+// A write queued behind a send that then fails did not reach the peer either, and says so.
+test_write_behind_a_failed_send :: () {
+    server_config := make_config("server", "");
+    client_config := make_config("", "ca");
+
+    init(*server_config);
+    init(*client_config);
+
+    listener, error := Io.tcp_listen(LOOPBACK);
+
+    assert(error == .NONE);
+
+    address, _ := Io.local_address(listener);
+
+    serve :: (state: *Cutting) {
+        tcp, error := Io.accept(state.listener);
+
+        assert(error == .NONE);
+
+        stream, handshake_error := Tls.tls_accept(state.config, Io.reader_of(tcp), Io.writer_of(tcp));
+
+        assert(handshake_error.kind == .NONE, "%", Tls.error_text(handshake_error));
+
+        state.stream = stream;
+    }
+
+    state: Cutting;
+    state.config = *server_config;
+    state.listener = listener;
+
+    Io.spawn(serve, *state);
+
+    stalling: Stalling;
+
+    stalling.tcp, error = Io.connect(address);
+    assert(error == .NONE);
+
+    writer := Io.Writer.{ data = *stalling, write_proc = stalling_write, close_proc = stalling_close };
+    stream, handshake_error := Tls.tls_connect(*client_config, Io.reader_of(stalling.tcp), writer, "localhost");
+
+    assert(handshake_error.kind == .NONE, "%", Tls.error_text(handshake_error));
+
+    for 1..1000 {
+        if state.stream break;
+        Io.sleep(1);
+    }
+
+    assert(state.stream != null, "the server did not finish its handshake");
+
+    late: Late_Write;
+    late.stream = stream;
+    late.first = *stalling;
+    stalling.failing = true;
+    stalling.behind = *late;
+
+    Io.spawn((late: *Late_Write) {
+        wait_all(.[*late.first.sending]);
+        late.started = true;
+
+        _, late.error = Tls.write_some(late.stream, cast([] u8) "second");
+        late.done = true;
+    }, *late);
+
+    _, first_error := Tls.write_some(stream, cast([] u8) "first");
+
+    wait_all(.[*late.done]);
+
+    assert(first_error == .CONNECTION_RESET, "%", first_error);
+    assert(late.error == .CONNECTION_RESET, "the write behind the failed one returned %", late.error);
+
+    Tls.close(stream, true);
+    Tls.close(state.stream, true);
+    Io.close(listener);
+
+    Tls.tls_config_free(*server_config);
+    Tls.tls_config_free(*client_config);
+}
+
+// A write that ran out of time behind another one took nothing: sent again, it arrives once.
+test_write_timed_out_behind_another :: () {
+    server_config := make_config("server", "");
+    client_config := make_config("", "ca");
+
+    init(*server_config);
+    init(*client_config);
+
+    listener, error := Io.tcp_listen(LOOPBACK);
+
+    assert(error == .NONE);
+
+    address, _ := Io.local_address(listener);
+
+    serve :: (state: *Cutting) {
+        tcp, error := Io.accept(state.listener);
+
+        assert(error == .NONE);
+
+        stream, handshake_error := Tls.tls_accept(state.config, Io.reader_of(tcp), Io.writer_of(tcp));
+
+        assert(handshake_error.kind == .NONE, "%", Tls.error_text(handshake_error));
+
+        state.stream = stream;
+    }
+
+    state: Cutting;
+    state.config = *server_config;
+    state.listener = listener;
+
+    Io.spawn(serve, *state);
+
+    stalling: Stalling;
+
+    stalling.tcp, error = Io.connect(address);
+    assert(error == .NONE);
+
+    writer := Io.Writer.{ data = *stalling, write_proc = stalling_write, close_proc = stalling_close };
+    stream, handshake_error := Tls.tls_connect(*client_config, Io.reader_of(stalling.tcp), writer, "localhost");
+
+    assert(handshake_error.kind == .NONE, "%", Tls.error_text(handshake_error));
+
+    for 1..1000 {
+        if state.stream break;
+        Io.sleep(1);
+    }
+
+    assert(state.stream != null, "the server did not finish its handshake");
+
+    late: Late_Write;
+    late.stream = stream;
+    late.first = *stalling;
+    stalling.behind = *late;
+
+    Io.spawn((late: *Late_Write) {
+        wait_all(.[*late.first.sending]);
+
+        count := 0;
+
+        Io.with_deadline(10, #code {
+            count, late.error = Tls.write_some(late.stream, cast([] u8) "second");
+        });
+
+        assert(count == 0, "a write that failed took % bytes", count);
+        late.done = true;
+    }, *late);
+
+    _, first_error := Tls.write_some(stream, cast([] u8) "first");
+
+    wait_all(.[*late.done]);
+
+    assert(first_error == .NONE, "%", first_error);
+    assert(late.error == .TIMED_OUT, "the write behind another returned %", late.error);
+
+    _, again_error := Tls.write(stream, "second");
+
+    assert(again_error == .NONE, "%", again_error);
+    Tls.close(stream);
+
+    arrived, read_error := Io.read_all(Tls.reader_of(state.stream));
+
+    defer array_free(arrived);
+
+    assert(read_error == .NONE, "%", read_error);
+    assert(cast(string) arrived == "firstsecond", "the peer read \"%\"", cast(string) arrived);
+
+    Tls.close(state.stream, true);
+    Io.close(listener);
+
+    Tls.tls_config_free(*server_config);
+    Tls.tls_config_free(*client_config);
+}
+
+Corrupted :: struct {
+    listener: Io.Tcp_Listener;
+    config: *Tls.Tls_Config;
+    tcp: Io.Tcp_Stream;
+    stream: *Tls.Tls_Stream;
+}
+
+// A record that does not authenticate breaks the stream, and the peer is told why.
+test_alert_for_a_corrupted_record :: () {
+    server_config := make_config("server", "");
+    client_config := make_config("", "ca");
+
+    init(*server_config);
+    init(*client_config);
+
+    listener, error := Io.tcp_listen(LOOPBACK);
+
+    assert(error == .NONE);
+
+    address, _ := Io.local_address(listener);
+
+    serve :: (state: *Corrupted) {
+        tcp, error := Io.accept(state.listener);
+
+        assert(error == .NONE);
+
+        stream, handshake_error := Tls.tls_accept(state.config, Io.reader_of(tcp), Io.writer_of(tcp));
+
+        assert(handshake_error.kind == .NONE, "%", Tls.error_text(handshake_error));
+
+        state.tcp = tcp;
+        state.stream = stream;
+    }
+
+    state: Corrupted;
+    state.config = *server_config;
+    state.listener = listener;
+
+    Io.spawn(serve, *state);
+
+    tcp: Io.Tcp_Stream;
+    tcp, error = Io.connect(address);
+    assert(error == .NONE);
+
+    stream, handshake_error := Tls.tls_connect(*client_config, Io.reader_of(tcp), Io.writer_of(tcp), "localhost");
+
+    assert(handshake_error.kind == .NONE, "%", Tls.error_text(handshake_error));
+
+    for 1..1000 {
+        if state.stream break;
+        Io.sleep(1);
+    }
+
+    assert(state.stream != null, "the server did not finish its handshake");
+
+    // An application data record of 32 bytes that no key produced, around the server's TLS stream.
+    record: [37] u8;
+    record[0] = 23;
+    record[1] = 3;
+    record[2] = 3;
+    record[4] = 32;
+
+    _, send_error := Io.write_some(state.tcp, record);
+
+    assert(send_error == .NONE, "%", send_error);
+
+    buffer: [64] u8;
+    _, client_error := Tls.read(stream, buffer);
+
+    assert(client_error == .CONNECTION_ABORTED, "%", client_error);
+
+    server_error: Io.Io_Error;
+
+    Io.with_deadline(5000, #code {
+        _, server_error = Tls.read(state.stream, buffer);
+    });
+
+    assert(server_error == .CONNECTION_ABORTED, "the server was not sent an alert: %", server_error);
+
+    Tls.close(stream, true);
+    Tls.close(state.stream, true);
+    Io.close(listener);
+
+    Tls.tls_config_free(*server_config);
+    Tls.tls_config_free(*client_config);
+}
+
 test_cut_in_the_middle_of_a_record :: () {
     server_config := make_config("server", "");
     client_config := make_config("", "ca");
@@ -1001,6 +1296,42 @@ test_client_certificates :: () {
 
     assert(pair.server.error.kind == .VERIFY, "untrusted client: %", Tls.error_text(pair.server.error));
 
+    // A `verify_proc` replaces the check on the server too: it sees the client's chain, with no name.
+    seen: Seen;
+    judged := make_config("server", "");
+
+    judged.client_auth = true;
+    judged.verify_proc = record_chain;
+    judged.verify_data = *seen;
+
+    init(*judged);
+
+    seen.accept = true;
+    pair = connect_pair(*judged, *with_certificate);
+
+    expect_connected(pair);
+
+    assert(seen.calls == 1 && seen.certificates == 1 && seen.name == "", "seen: % % '%'", seen.calls, seen.certificates, seen.name);
+
+    close_pair(*pair);
+
+    seen.accept = false;
+    pair = connect_pair(*judged, *with_certificate);
+
+    assert(pair.server.error.kind == .VERIFY, "rejected client: %", Tls.error_text(pair.server.error));
+    assert(Tls.detail(*pair.server.error) == "this test says no");
+    assert(pair.server.stream == null);
+
+    close_pair(*pair);
+
+    // With no certificate there is nothing to judge: the client is refused.
+    seen.accept = true;
+    pair = connect_pair(*judged, *without);
+
+    assert(pair.server.error.kind != .NONE, "a client with no certificate was accepted");
+    assert(pair.server.stream == null);
+
+    Tls.tls_config_free(*judged);
     Tls.tls_config_free(*server_config);
     Tls.tls_config_free(*with_certificate);
     Tls.tls_config_free(*without);
@@ -1050,6 +1381,53 @@ test_certificate_names :: () {
     close_pair(*pair);
 
     Tls.tls_config_free(*server_config);
+    Tls.tls_config_free(*client_config);
+}
+
+// A URI entry is not a host name: only the dNSName entries name a server (RFC 9525 section 6.3).
+test_names_outside_dns_entries :: () {
+    uri := make_config("uri", "");
+    client_config := make_config("", "ca");
+
+    init(*uri);
+    init(*client_config);
+
+    pair := connect_pair(*uri, *client_config, "localhost");
+
+    assert(pair.client.error.kind == .VERIFY, "a URI entry: %", Tls.error_text(pair.client.error));
+    assert(pair.client.stream == null);
+
+    pair = connect_pair(*uri, *client_config, "other.test");
+
+    expect_connected(pair);
+    close_pair(*pair);
+
+    // A zero byte would cut the name short for the library.
+    pair = connect_pair(*uri, *client_config, "other.test\0.evil.test");
+
+    assert(pair.client.error.kind == .CONFIG, "a zero byte: %", Tls.error_text(pair.client.error));
+
+    Tls.tls_config_free(*uri);
+    Tls.tls_config_free(*client_config);
+}
+
+// Every reason is in the text, however many there are.
+test_several_reasons :: () {
+    expired := make_config("expired", "");
+    client_config := make_config("", "other_ca");
+
+    init(*expired);
+    init(*client_config);
+
+    pair := connect_pair(*expired, *client_config, "other.test");
+
+    assert(pair.client.error.kind == .VERIFY);
+
+    text := Tls.detail(*pair.client.error);
+
+    assert(has(text, "expired") && has(text, "Common Name") && has(text, "trusted"), "message: '%'", text);
+
+    Tls.tls_config_free(*expired);
     Tls.tls_config_free(*client_config);
 }
 
@@ -1176,6 +1554,109 @@ test_root_must_be_self_signed :: () {
     Tls.tls_config_free(*strict);
     Tls.tls_config_free(*both);
     Tls.tls_config_free(*root_only);
+
+    // Two intermediates that lead to no root do not make each other one.
+    deeper := make_chain_config(string.["deeper", "inter2", "inter"], "deeper", "");
+
+    init(*deeper);
+
+    loose := make_config("", "");
+
+    loose.roots_pem = join(load("inter2.pem"), "\n", load("inter.pem"));
+    loose.root_must_be_self_signed = true;
+
+    init(*loose);
+
+    pair = connect_pair(*deeper, *loose);
+
+    assert(pair.client.error.kind == .VERIFY, "two intermediates as the roots: %", Tls.error_text(pair.client.error));
+
+    // With the root listed the same chain is whole.
+    whole := make_config("", "");
+
+    whole.roots_pem = join(load("inter2.pem"), "\n", load("inter.pem"), "\n", load("ca.pem"));
+    whole.root_must_be_self_signed = true;
+
+    init(*whole);
+
+    pair = connect_pair(*deeper, *whole);
+
+    expect_connected(pair);
+    close_pair(*pair);
+
+    Tls.tls_config_free(*deeper);
+    Tls.tls_config_free(*loose);
+    Tls.tls_config_free(*whole);
+}
+
+// A server with `client_auth` checks its clients' certificates against the lists as well.
+test_client_revocation_lists :: () {
+    revoked := make_config("revoked_client", "ca");
+    good := make_config("client", "ca");
+    listed := make_config("server", "ca");
+    foreign := make_config("server", "ca");
+    plain := make_config("server", "ca");
+
+    listed.client_auth = true;
+    listed.crl_pem = load("ca.crl");
+    foreign.client_auth = true;
+    foreign.crl_pem = load("other_ca.crl");
+    plain.client_auth = true;
+
+    init(*revoked);
+    init(*good);
+    init(*listed);
+    init(*foreign);
+    init(*plain);
+
+    // Without a list nothing is revoked.
+    pair := connect_pair(*plain, *revoked);
+
+    expect_connected(pair);
+    close_pair(*pair);
+
+    pair = connect_pair(*listed, *revoked);
+
+    assert(pair.server.error.kind == .VERIFY, "a revoked client: %", Tls.error_text(pair.server.error));
+    assert(pair.server.stream == null);
+    assert(has(Tls.detail(*pair.server.error), "revoked"), "message: %", Tls.detail(*pair.server.error));
+    close_pair(*pair);
+
+    pair = connect_pair(*listed, *good);
+
+    expect_connected(pair);
+    close_pair(*pair);
+
+    pair = connect_pair(*foreign, *good);
+
+    assert(pair.server.error.kind == .VERIFY, "no list for the issuer: %", Tls.error_text(pair.server.error));
+    close_pair(*pair);
+
+    Tls.tls_config_free(*revoked);
+    Tls.tls_config_free(*good);
+    Tls.tls_config_free(*listed);
+    Tls.tls_config_free(*foreign);
+    Tls.tls_config_free(*plain);
+
+    // The system's verifier reads no list, so asking for one without roots is refused.
+    #if OS == .WINDOWS || OS == .MACOS {
+        unlisted := make_config("", "");
+
+        unlisted.crl_pem = load("ca.crl");
+
+        init(*unlisted);
+
+        server := make_config("server", "");
+
+        init(*server);
+
+        refused := connect_pair(*server, *unlisted);
+
+        assert(refused.client.error.kind == .CONFIG, "a list with the system's roots: %", Tls.error_text(refused.client.error));
+        close_pair(*refused);
+        Tls.tls_config_free(*unlisted);
+        Tls.tls_config_free(*server);
+    }
 }
 
 test_revocation_lists :: () {
@@ -1783,6 +2264,79 @@ test_many_connections :: () {
     Tls.tls_config_free(*client_config);
 }
 
+// A buffer the library still holds bytes in does not come from the allocator of the fiber that happened to fill it.
+Lasting :: struct {
+    memory: [] u8;
+    used: s64;
+    over: bool;
+}
+
+lasting_allocator :: (mode: Allocator_Mode, size: s64, old_size: s64, old_memory: *void, data: *void) -> *void {
+    if mode != .ALLOCATE && mode != .RESIZE && mode != .FREE return null;
+
+    arena := cast(*Lasting) data;
+
+    assert(!arena.over, "% through an allocator that is gone", mode);
+
+    if mode == .FREE return null;
+
+    start := (arena.used + 15) & ~15;
+
+    assert(start + size <= arena.memory.count, "the arena is full");
+
+    arena.used = start + size;
+
+    result := arena.memory.data + start;
+
+    if mode == .RESIZE && old_memory memcpy(result, old_memory, min(old_size, size));
+
+    return result;
+}
+
+test_read_ahead_outlives_the_caller :: () {
+    server_config := make_config("server", "");
+    client_config := make_config("", "ca");
+
+    init(*server_config);
+    init(*client_config);
+
+    pair := connect_pair(*server_config, *client_config);
+
+    expect_connected(pair);
+
+    // Two records, both on the connection before the first read asks for one of them.
+    for string.["first", "second"] {
+        count, error := Tls.write(pair.server.stream, it);
+
+        assert(error == .NONE && count == it.count, "write: %", error);
+    }
+
+    Io.sleep(100);
+
+    arena := Lasting.{ memory = NewArray(1024 * 1024, u8) };
+    buffer: [64] u8;
+
+    {
+        push_allocator(lasting_allocator, *arena);
+
+        count, error := Io.read_full(Tls.reader_of(pair.client.stream), .{ 5, buffer.data });
+
+        assert(error == .NONE && string.{ count, buffer.data } == "first", "read: %", error);
+    }
+
+    memset(arena.memory.data, 0xAB, arena.memory.count);
+    arena.over = true;
+
+    count, error := Io.read_full(Tls.reader_of(pair.client.stream), .{ 6, buffer.data });
+
+    assert(error == .NONE && string.{ count, buffer.data } == "second", "read: %", error);
+
+    close_pair(*pair);
+    free(arena.memory.data);
+    Tls.tls_config_free(*server_config);
+    Tls.tls_config_free(*client_config);
+}
+
 // Over a pipe, which cannot say when it is readable
 
 Piped :: struct {
@@ -1922,6 +2476,12 @@ run_all :: () {
     test_close_notify();
     progress("test_cut_in_the_middle_of_a_record");
     test_cut_in_the_middle_of_a_record();
+    progress("test_write_behind_a_failed_send");
+    test_write_behind_a_failed_send();
+    progress("test_write_timed_out_behind_another");
+    test_write_timed_out_behind_another();
+    progress("test_alert_for_a_corrupted_record");
+    test_alert_for_a_corrupted_record();
     progress("test_handshake_deadline");
     test_handshake_deadline();
     progress("test_handshake_cancel");
@@ -1934,6 +2494,10 @@ run_all :: () {
     test_client_certificates();
     progress("test_certificate_names");
     test_certificate_names();
+    progress("test_names_outside_dns_entries");
+    test_names_outside_dns_entries();
+    progress("test_several_reasons");
+    test_several_reasons();
     progress("test_name_check_off");
     test_name_check_off();
     progress("test_leaf_is_not_a_root");
@@ -1942,6 +2506,7 @@ run_all :: () {
     test_root_must_be_self_signed();
     progress("test_revocation_lists");
     test_revocation_lists();
+    test_client_revocation_lists();
     progress("test_ec_key_forms");
     test_ec_key_forms();
     progress("test_encrypted_key");
@@ -1962,6 +2527,8 @@ run_all :: () {
     test_many_connections();
     progress("test_over_a_pipe");
     test_over_a_pipe();
+    progress("test_read_ahead_outlives_the_caller");
+    test_read_ahead_outlives_the_caller();
     progress("test_config_errors");
     test_config_errors();
 }

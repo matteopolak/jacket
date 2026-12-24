@@ -287,7 +287,7 @@ exchange_read :: (exchange: *Http2_Exchange, buffer: [] u8) -> count: int, failu
             return count, .{};
         }
 
-        if state.block.data free(state.block.data);
+        if state.block.data free(state.block.data,, h2_allocator(stream.conn));
 
         state.block = .[];
         state.at = 0;
@@ -443,6 +443,8 @@ close_exchange :: (exchange: *Http2_Exchange) {
 
     assert(!state.reading && !state.writing, "join exchange operations before closing");
 
+    push_allocator(h2_allocator(state.stream.conn));
+
     if state.stream.conn.role == .SERVER && state.stream.local_ended {
         h2_reset_stream(state.stream.conn, state.stream, .NO_ERROR);
     } else exchange_cancel(exchange);
@@ -512,7 +514,7 @@ H2_Exchange_State :: struct {
 }
 
 h2_exchange_state :: (stream: *H2_Stream) -> *H2_Exchange_State {
-    state := New(H2_Exchange_State);
+    state := New(H2_Exchange_State,, h2_allocator(stream.conn));
     state.stream = stream;
     stream.refs += 1;
     stream.conn.refs += 1;

@@ -113,9 +113,9 @@ stream_response :: (produce: Stream_Producer, data: *void, content_type: string,
 
 // A response with the contents of the file at `path`, read in pieces as the client takes them
 // (`Content-Length` is the file's size when the response is sent). An empty `content_type` is
-// chosen from the file's extension (`application/octet-stream` when unknown). A file that cannot
-// be opened is a 404, or a 500 for any other failure; a file that shrinks while it is sent cuts
-// the connection.
+// chosen from the file's extension (`application/octet-stream` when unknown). A missing file, or a
+// path that is not a regular file (a directory, a pipe), is a 404 and any other failure to open it
+// a 500; a file that shrinks while it is sent cuts the connection.
 //
 // - path: the file to send.
 // - content_type: the `Content-Type` header value. Empty picks one from the extension.
@@ -298,6 +298,7 @@ Response_Source :: struct {
     length: s64; // the size of the file, once open; -1 for a stream
     handle: Io.Io_File;
     opened: bool;
+    hidden: bool; // any failure to open is a 404 (`folder_response`)
 }
 
 Stream_Frame :: struct {
@@ -305,6 +306,9 @@ Stream_Frame :: struct {
     link: Link;
     out: *[..] u8;
     write_timeout: s64;
+    min_data_rate: s64;
+    data_rate_grace: s64;
+    write_credit: s64;
     failed: bool;
     h2: *H2_Stream; // the body goes out as DATA frames of this stream instead of to `link`
 }
@@ -316,13 +320,7 @@ string_bytes :: (text: string) -> [] u8 {
 flush :: (frame: *Stream_Frame, data: [] u8) -> bool {
     if frame.h2 return h2_send_data(frame.h2, data, false);
 
-    error: Io.Io_Error;
-
-    Io.with_deadline(within(frame.write_timeout), #code {
-        _, error = Io.write(frame.link.writer, data);
-    });
-
-    return error == .NONE;
+    return paced_write(frame.link.writer, data, frame.write_timeout, frame.min_data_rate, frame.data_rate_grace, *frame.write_credit) == .NONE;
 }
 
 // Opens the file of a `file_response` and learns its size; false, with `error` the response to
@@ -330,10 +328,21 @@ flush :: (frame: *Stream_Frame, data: [] u8) -> bool {
 open_source :: no_inline (source: *Response_Source, error: *Http_Error) -> bool {
     if source.file.count == 0 return true;
 
+    // Asked before opening: a directory opens and reports a size, and opening a pipe waits for a writer.
+    info, stat_failure := Files.stat(source.file);
+
+    if !Files.failed(stat_failure) && info.kind != .FILE {
+        error.* = http_error(404, "the file does not exist");
+
+        return false;
+    }
+
     file, open_error := Io.open_file(source.file);
 
     if open_error != .NONE {
-        error.* = ifx open_error == .NOT_FOUND || open_error == .IS_A_DIRECTORY then http_error(404, "the file does not exist") else internal_error("the file cannot be read");
+        missing := source.hidden || open_error == .NOT_FOUND || open_error == .IS_A_DIRECTORY;
+
+        error.* = ifx missing then http_error(404, "the file does not exist") else internal_error("the file cannot be read");
 
         return false;
     }
@@ -365,6 +374,9 @@ send_source :: no_inline (server: *Server, link: Link, out: *[..] u8, source: *R
     frame.link = link;
     frame.out = out;
     frame.write_timeout = config.write_timeout;
+    frame.min_data_rate = config.min_data_rate;
+    frame.data_rate_grace = config.data_rate_grace;
+    frame.write_credit = config.data_rate_grace;
     frame.stream.chunked = chunked;
 
     // The head goes out first, with whatever the connection still owed.
@@ -464,6 +476,17 @@ content_type_of_path :: (path: string) -> string {
     if equal_nocase(extension, "wasm") return "application/wasm";
     if equal_nocase(extension, "pdf") return "application/pdf";
     if equal_nocase(extension, "woff2") return "font/woff2";
+    if equal_nocase(extension, "woff") return "font/woff";
+    if equal_nocase(extension, "ttf") return "font/ttf";
+    if equal_nocase(extension, "otf") return "font/otf";
+    if equal_nocase(extension, "avif") return "image/avif";
+    if equal_nocase(extension, "mp3") return "audio/mpeg";
+    if equal_nocase(extension, "ogg") return "audio/ogg";
+    if equal_nocase(extension, "mp4") return "video/mp4";
+    if equal_nocase(extension, "webm") return "video/webm";
+    if equal_nocase(extension, "webmanifest") return "application/manifest+json";
+    if equal_nocase(extension, "map") return "application/json";
+    if equal_nocase(extension, "zip") return "application/zip";
 
     return "application/octet-stream";
 }

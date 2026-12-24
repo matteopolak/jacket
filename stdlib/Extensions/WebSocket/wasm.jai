@@ -156,14 +156,16 @@ free :: (client: *Ws_Client) {
 
 #scope_module
 
+Wasm_Host :: #import "internal/bindings/wasm-host";
+
 // Host procedures (no library: the sandbox resolves them by name; see websocket_host.mjs).
 // Whether the page provides the host procedure `name` (0 when it has no host at all).
-jai_host_provides :: (name: *u8, count: u64) -> u32 #foreign;
-jai_websocket_open :: (url: *u8, length: s32) -> s32 #foreign;
-jai_websocket_state :: (handle: s32) -> s32 #foreign;
-jai_websocket_send :: (handle: s32, data: *u8, length: s32) -> s32 #foreign;
-jai_websocket_peek :: (handle: s32, size: *s64, text: *u32) -> u32 #foreign;
-jai_websocket_take :: (handle: s32, buffer: *u8, capacity: s64) -> s64 #foreign;
-jai_websocket_close_code :: (handle: s32) -> s32 #foreign;
-jai_websocket_close :: (handle: s32) #foreign;
-jai_websocket_free :: (handle: s32) #foreign;
+jai_host_provides :: Wasm_Host.jai_host_provides;
+jai_websocket_open :: Wasm_Host.jai_websocket_open;
+jai_websocket_state :: Wasm_Host.jai_websocket_state;
+jai_websocket_send :: Wasm_Host.jai_websocket_send;
+jai_websocket_peek :: Wasm_Host.jai_websocket_peek;
+jai_websocket_take :: Wasm_Host.jai_websocket_take;
+jai_websocket_close_code :: Wasm_Host.jai_websocket_close_code;
+jai_websocket_close :: Wasm_Host.jai_websocket_close;
+jai_websocket_free :: Wasm_Host.jai_websocket_free;

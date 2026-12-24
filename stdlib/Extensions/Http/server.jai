@@ -167,6 +167,8 @@ Connection :: struct {
     previous: *Connection;
     server: *Server;
     stream: Link;
+    socket: Io.Tcp_Stream; // the socket under `stream`, when `over_tcp`
+    over_tcp: bool;
     fiber: Io.Fiber_Handle;
     secure: bool; // the TLS handshake is still to be done (`config.tls`)
     idle: bool; // waiting for the first byte of a request: safe to cut off
@@ -453,18 +455,24 @@ accept_loop :: (server: *Server) {
             continue;
         }
 
-        adopt(server, tcp_link(stream), server.tls != null);
+        adopt(server, tcp_link(stream), server.tls != null, *stream);
     }
 }
 
 // Serves `stream` on a new fiber of the running scheduler. With `secure` the fiber first does the
 // TLS handshake (`config.tls`) on it.
-adopt :: (server: *Server, stream: Link, secure := false) {
+adopt :: (server: *Server, stream: Link, secure := false, socket: *Io.Tcp_Stream = null) {
     connection := New(Connection);
 
     connection.server = server;
     connection.stream = stream;
     connection.secure = secure;
+
+    if socket {
+        connection.socket = socket.*;
+        connection.over_tcp = true;
+    }
+
     connection.next = server.connections;
 
     if server.connections server.connections.previous = connection;
@@ -669,10 +677,19 @@ serve_connection :: (connection: *Connection) { // jailint: allow(cognitive_comp
         }
     }
 
-    defer close(stream);
+    // Set once the connection's last response is written.
+    answered_last := false;
+
+    defer {
+        // A TLS stream cannot yet end its sending side alone.
+        if answered_last && connection.over_tcp && !connection.secure linger(connection.socket, stream);
+
+        close(stream);
+    }
 
     peer := stream.peer;
     write_error: Io.Io_Error;
+    write_credit := config.data_rate_grace;
 
     limits: Limits;
 
@@ -723,9 +740,7 @@ serve_connection :: (connection: *Connection) { // jailint: allow(cognitive_comp
             if pending.count == 0 {
                 // About to wait for the client: it gets what it is owed first.
                 if out.count > 0 {
-                    Io.with_deadline(within(config.write_timeout), #code {
-                        _, write_error = Io.write(stream.writer, out);
-                    });
+                    write_error = paced_write(stream.writer, out, config.write_timeout, config.min_data_rate, config.data_rate_grace, *write_credit);
 
                     if write_error != .NONE return;
 
@@ -734,7 +749,9 @@ serve_connection :: (connection: *Connection) { // jailint: allow(cognitive_comp
                     trim(*out, RETAIN_OUTPUT);
                 }
 
-                idle := idle(parser);
+                // One empty line before a request is let by (RFC 9112 2.2): some clients send one after a body. Anything
+                // more, empty lines included, is the start of a request and runs against `header_timeout`.
+                idle := idle(parser) && parser.skipped_lines <= 1;
 
                 connection.idle = idle;
 
@@ -751,6 +768,7 @@ serve_connection :: (connection: *Connection) { // jailint: allow(cognitive_comp
 
                         if timeout <= 0 {
                             send_failure(server, stream, *out, http_error(408, "the request head was not received in time"));
+                            answered_last = true;
 
                             return;
                         }
@@ -825,6 +843,7 @@ serve_connection :: (connection: *Connection) { // jailint: allow(cognitive_comp
 
                 if error == .TIMED_OUT && !idle {
                     send_failure(server, stream, *out, http_error(408, "the request head was not received in time"));
+                    answered_last = true;
 
                     return;
                 }
@@ -853,6 +872,7 @@ serve_connection :: (connection: *Connection) { // jailint: allow(cognitive_comp
 
         if event.kind == .ERROR {
             send_failure(server, stream, *out, parse_failure(parser));
+            answered_last = true;
 
             return;
         }
@@ -886,10 +906,14 @@ serve_connection :: (connection: *Connection) { // jailint: allow(cognitive_comp
         body.link = stream;
         body.buffer = buffer;
         body.pending = *pending;
+        // What came with the head pays for its time as what is read later does.
+        body.received = ifx head.body == .LENGTH then min(pending.count, head.content_length) else pending.count;
         body.out = *out;
         body.collected = *body_buffer;
         body.config = config;
+        body.write_credit = *write_credit;
         body.limit = config.max_body_size;
+        body.codings = head.codings;
         body.length = ifx head.body == .LENGTH then head.content_length else -1;
         body.body.content_length = body.length;
         body.continue_pending = head.expect_continue;
@@ -916,7 +940,8 @@ serve_connection :: (connection: *Connection) { // jailint: allow(cognitive_comp
         served_here += 1;
         server.served += 1;
 
-        keep_alive := head.keep_alive && !server.stopping && reusable;
+        // A handler closes the connection by answering `Connection: close`.
+        keep_alive := head.keep_alive && !server.stopping && reusable && !says_close(response.headers);
 
         if config.max_requests_per_connection > 0 && served_here >= config.max_requests_per_connection keep_alive = false;
 
@@ -935,35 +960,39 @@ serve_connection :: (connection: *Connection) { // jailint: allow(cognitive_comp
             if kind == .UNTIL_CLOSE keep_alive = false;
         }
 
-        // A big body goes out from where it is instead of being copied after the head.
-        if response.body.count >= LARGE_BODY && request.method != .HEAD && body_allowed(response.status) {
-            Io.with_deadline(within(config.write_timeout), #code {
-                _, write_error = Io.write(stream.writer, out);
-            });
+        // A big body goes out from where it is instead of being copied after the head. Small
+        // responses to pipelined requests are written together, but only up to what a connection
+        // keeps: the write then waits for a client that is not reading.
+        large := response.body.count >= LARGE_BODY && request.method != .HEAD && body_allowed(response.status);
+
+        if large || out.count >= RETAIN_OUTPUT {
+            write_error = paced_write(stream.writer, out, config.write_timeout, config.min_data_rate, config.data_rate_grace, *write_credit);
 
             if write_error != .NONE return;
 
             out.count = 0;
 
             trim(*out, RETAIN_OUTPUT);
+        }
 
-            Io.with_deadline(within(config.write_timeout), #code {
-                _, write_error = Io.write(stream.writer, response.body);
-            });
+        if large {
+            write_error = paced_write(stream.writer, response.body, config.write_timeout, config.min_data_rate, config.data_rate_grace, *write_credit);
 
             if write_error != .NONE return;
         }
 
         reset_temporary_storage();
 
-        // One big request must not make the connection heavy for the rest of its life.
+        // One big request must not make the connection heavy for the rest of its life. The
+        // response no longer points into the collected body.
+        body_buffer.count = 0;
         trim(*body_buffer, RETAIN_OUTPUT);
         trim(parser, RETAIN_HEAD);
 
         if !keep_alive {
-            Io.with_deadline(within(config.write_timeout), #code {
-                _, write_error = Io.write(stream.writer, out);
-            });
+            write_error = paced_write(stream.writer, out, config.write_timeout, config.min_data_rate, config.data_rate_grace, *write_credit);
+
+            answered_last = write_error == .NONE;
 
             return;
         }
@@ -973,6 +1002,29 @@ serve_connection :: (connection: *Connection) { // jailint: allow(cognitive_comp
 }
 
 LARGE_BODY :: 64 * 1024;
+
+// How long, and for how many bytes, a connection being closed goes on reading what its client sends.
+LINGER_MS :: 5000;
+LINGER_BYTES :: 1024 * 1024;
+
+// Ends the sending side, then reads and drops what the client still sends until it closes. Closing
+// with bytes unread resets the connection, which can lose the response (RFC 9112 9.6).
+linger :: no_inline (socket: Io.Tcp_Stream, stream: Link) {
+    if Io.shutdown_write(socket) != .NONE return;
+
+    buffer: [4096] u8;
+    left := LINGER_BYTES;
+
+    Io.with_deadline(LINGER_MS, #code {
+        while left > 0 {
+            count, error := Io.read(stream.reader, buffer);
+
+            if error != .NONE || count == 0 break;
+
+            left -= count;
+        }
+    });
+}
 
 // A connection whose last two requests began less than this many milliseconds apart keeps its read
 // buffer while it waits for the next one, for at most this long. Waiting without a buffer costs a
@@ -1157,11 +1209,18 @@ stated_length :: (headers: [] Header_Field) -> s64, [] Header_Field, bool {
 split_target :: (request: *Request) {
     target := request.target;
 
-    if begins_with(target, "http://") || begins_with(target, "https://") {
-        rest := slice(target, ifx begins_with(target, "http://") then 7 else 8, target.count - ifx begins_with(target, "http://") then 7 else 8);
-        slash := find_index_from_left(rest, #char "/");
+    // Only origin-form starts with "/", and `*` has nothing to split; a CONNECT never routes.
+    scheme_end := find_index_from_left(target, "://");
 
-        target = ifx slash >= 0 then slice(rest, slash, rest.count - slash) else "/";
+    if scheme_end >= 0 && !begins_with(target, "/") {
+        rest := slice(target, scheme_end + 3, target.count - scheme_end - 3);
+
+        // The authority ends where the path or the query starts.
+        end := 0;
+
+        while end < rest.count && rest[end] != #char "/" && rest[end] != #char "?" end += 1;
+
+        target = slice(rest, end, rest.count - end);
     }
 
     question := find_index_from_left(target, #char "?");
@@ -1172,6 +1231,9 @@ split_target :: (request: *Request) {
     } else {
         request.path = target;
     }
+
+    // An absolute-form target may name no path at all.
+    if !request.path.count request.path = "/";
 }
 
 // The error response for a message the codec refused.

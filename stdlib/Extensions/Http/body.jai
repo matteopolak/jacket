@@ -260,6 +260,34 @@ read_json :: (body: *Body, $T: Type) -> T, Http_Error {
     return value, .{};
 }
 
+// The body of the request being handled, the `*Body` an extractor gives, for code that has only
+// the `*Request`: a [register_handler] callback or middleware. Valid while the request is handled.
+//
+// ```jai,skip_on(wasm)
+// #import "Basic";
+//
+// echo :: (request: *Request, data: *void) -> Response {
+//     sent, error := read_all(body_of(request));
+//     if error.kind != .NONE return error_response(request, error);
+//     return bytes_response(sent, "application/octet-stream");
+// }
+//
+// main :: () {
+//     app: App;
+//     defer free(*app);
+//
+//     register_handler(*app, .POST, "/echo", echo, null);
+//
+//     response, _ := post(test_client(*app), "/echo", cast([] u8) "hello");
+//     text, _ := read_text(*response,, temp);
+//     print("% %\n", response.status, text);
+//     close(*response);
+// }
+// ```
+body_of :: (request: *Request) -> *Body {
+    return *frame_of(request).body.body;
+}
+
 #scope_module
 
 // Everything the connection loop and the reading procedures share about one request body. The
@@ -275,6 +303,11 @@ Body_Frame :: struct {
     out: *[..] u8; // the connection's response buffer (flushed before `100 Continue`)
     collected: *[..] u8; // where `read_all` joins pieces
     config: *Server_Config;
+    write_credit: *s64; // the connection's, for `paced_write`
+
+    // What the client has sent of the body and how long it was waited for, against `min_data_rate`.
+    received: s64;
+    waited: s64;
 
     limit: s64; // -1: none
     length: s64 = -1; // declared, or -1
@@ -287,6 +320,11 @@ Body_Frame :: struct {
     carry: [] u8; // the rest of a piece `read` has not copied out yet
     hold: [] u8; // a piece of the read buffer `read_all` still points into
 
+    // Transfer codings under chunked (`Transfer-Encoding: gzip, chunked`): the chunked body is collected, decoded
+    // once the last chunk has arrived, and handed out whole.
+    codings: [] Transfer_Coding;
+    decoded: bool; // the decoded body has been handed out
+
     finished: bool; // the parser reported the end of the body
     continue_pending: bool; // the client asked for `100 Continue` and has not had it
     failure: Http_Error; // sticky: the first thing that went wrong
@@ -294,38 +332,13 @@ Body_Frame :: struct {
     dead: bool; // the client is gone: nothing can be sent
 }
 
-body_of :: (request: *Request) -> *Body {
-    return *frame_of(request).body.body;
-}
-
 // Bytes a handler may leave unread before the connection closes instead of reading them.
 UNREAD_LIMIT :: 64 * 1024;
-
-media_type_is :: (value: string, wanted: string) -> bool {
-    return equal_nocase(media_type_of(value), wanted);
-}
 
 media_type_has_suffix :: (value: string, suffix: string) -> bool {
     media := media_type_of(value);
 
     return media.count > suffix.count && equal_nocase(slice(media, media.count - suffix.count, suffix.count), suffix);
-}
-
-// `application/json; charset=utf-8` is the media type `application/json`.
-media_type_of :: (value: string) -> string {
-    media := value;
-    semicolon := find_index_from_left(media, #char ";");
-
-    if semicolon >= 0 media = slice(media, 0, semicolon);
-
-    while media.count > 0 && is_ows(media[media.count - 1]) media.count -= 1;
-
-    while media.count > 0 && is_ows(media[0]) {
-        media.data += 1;
-        media.count -= 1;
-    }
-
-    return media;
 }
 
 refuse :: (frame: *Body_Frame, error: Http_Error) -> Http_Error {
@@ -345,6 +358,8 @@ take_piece :: (frame: *Body_Frame) -> [] u8, Http_Error {
 
     if frame.limit >= 0 && frame.length > frame.limit return .[], too_large(frame);
 
+    if frame.codings.count > 1 return take_decoded(frame);
+
     piece, error := next_piece(frame);
 
     if error.kind != .NONE return .[], error;
@@ -354,6 +369,70 @@ take_piece :: (frame: *Body_Frame) -> [] u8, Http_Error {
     if frame.limit >= 0 && frame.total > frame.limit return .[], too_large(frame);
 
     return piece, .{};
+}
+
+// The body of a request whose codings sit under chunked, decoded: the first call collects the chunked body and
+// undoes the codings, the second reports the end. The size limit applies to the decoded bytes, which is what the
+// handler gets, and to the bytes collected before decoding.
+take_decoded :: no_inline (frame: *Body_Frame) -> [] u8, Http_Error {
+    if frame.decoded return .[], .{};
+
+    encoded: [..] u8;
+
+    defer array_reset(*encoded);
+
+    while true {
+        piece, error := next_piece(frame);
+
+        if error.kind != .NONE return .[], error;
+
+        if piece.count == 0 break;
+
+        if frame.limit >= 0 && encoded.count + piece.count > frame.limit return .[], too_large(frame);
+
+        array_add(*encoded, ..piece);
+    }
+
+    plain, failure := undo_codings(frame.codings, .{ encoded.count, encoded.data }, frame.limit,, temp);
+
+    frame.decoded = true;
+
+    if failure.kind == .TOO_LARGE return .[], too_large(frame);
+
+    if failure.kind != .NONE return .[], refuse(frame, http_error(400, tprint("the request body is not valid % data: %", frame.codings[0], failure.message)));
+
+    frame.total += plain.count;
+
+    return plain, .{};
+}
+
+// Undoes `codings` (as `Head.codings` lists them, the last being chunked, which framing has already removed) on `data`,
+// the last applied first. The result is allocated with the current allocator; `max_output` caps what any step may expand
+// to (negative: Deflate's own cap).
+undo_codings :: (codings: [] Transfer_Coding, data: [] u8, max_output: s64) -> [] u8, Deflate.Deflate_Error {
+    options: Deflate.Inflate_Options;
+
+    if max_output >= 0 options.max_output = max_output;
+
+    current := data;
+    owned := false;
+
+    for < codings {
+        if it == .CHUNKED continue;
+
+        container := ifx it == .GZIP then Deflate.Deflate_Container.GZIP else Deflate.Deflate_Container.ZLIB;
+
+        next, error := Deflate.inflate(current, container, options);
+
+        if owned free(current.data);
+
+        if error.kind != .NONE return .[], error;
+
+        current = next;
+        owned = true;
+    }
+
+    return current, .{};
 }
 
 // The next piece of the body as the parser finds it, reading from the connection when it needs
@@ -407,27 +486,26 @@ send_continue :: no_inline (frame: *Body_Frame) -> Http_Error {
 
     frame.continue_pending = false;
 
-    config := frame.config;
-    write_error: Io.Io_Error;
+    sent := flush_responses(frame);
+
+    if sent.kind != .NONE return sent;
+
+    write_continue(frame.out);
+
+    return flush_responses(frame);
+}
+
+// Sends what the connection's response buffer holds: the answers to earlier pipelined requests
+// and `100 Continue`. A client must not wait for them while the server waits for it.
+flush_responses :: (frame: *Body_Frame) -> Http_Error {
     out := frame.out;
 
-    if out.count > 0 {
-        Io.with_deadline(within(config.write_timeout), #code {
-            _, write_error = Io.write(frame.link.writer, out.*);
-        });
+    if out.count == 0 return .{};
 
-        out.count = 0;
-    }
+    config := frame.config;
+    write_error := paced_write(frame.link.writer, out.*, config.write_timeout, config.min_data_rate, config.data_rate_grace, frame.write_credit);
 
-    if write_error == .NONE {
-        write_continue(out);
-
-        Io.with_deadline(within(config.write_timeout), #code {
-            _, write_error = Io.write(frame.link.writer, out.*);
-        });
-
-        out.count = 0;
-    }
+    out.count = 0;
 
     if write_error != .NONE {
         frame.dead = true;
@@ -440,8 +518,6 @@ send_continue :: no_inline (frame: *Body_Frame) -> Http_Error {
 
 // Reads from the connection into the read buffer; everything the parser had is used up.
 fill :: no_inline (frame: *Body_Frame) -> Http_Error {
-    config := frame.config;
-
     // The read below overwrites the buffer a `read_all` view points into.
     if frame.hold.count > 0 {
         append_bytes(frame.collected, frame.hold.data, frame.hold.count);
@@ -453,12 +529,21 @@ fill :: no_inline (frame: *Body_Frame) -> Http_Error {
 
     if sent.kind != .NONE return sent;
 
+    flushed := flush_responses(frame);
+
+    if flushed.kind != .NONE return flushed;
+
     count: s64;
     error: Io.Io_Error;
 
-    Io.with_deadline(within(config.body_timeout), #code {
+    start := now_ms();
+
+    Io.with_deadline(body_limit(frame), #code {
         count, error = Io.read(frame.link.reader, frame.buffer);
     });
+
+    frame.waited += now_ms() - start;
+    frame.received += count;
 
     if error == .TIMED_OUT return refuse(frame, http_error(408, "the request body was not received in time"));
 
@@ -471,6 +556,15 @@ fill :: no_inline (frame: *Body_Frame) -> Http_Error {
     frame.pending.* = .{ count, frame.buffer.data };
 
     return .{};
+}
+
+// The deadline for the next wait for body bytes: `body_timeout`, or what `min_data_rate` still allows if less.
+body_limit :: (frame: *Body_Frame) -> s64 {
+    config := frame.config;
+
+    if config.min_data_rate <= 0 return within(config.body_timeout);
+
+    return paced_limit(config.body_timeout, config.data_rate_grace + rate_time(frame.received, config.min_data_rate) - frame.waited);
 }
 
 // After the handler: reads and drops what it left of the body. False when the connection cannot

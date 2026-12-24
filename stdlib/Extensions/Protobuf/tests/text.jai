@@ -39,6 +39,7 @@ message All {
   reserved "old";
 }
 message Tree { Tree child = 1; int32 v = 2; }
+message Labels { map<string, string> text = 1; map<string, Labels> nested = 2; }
 message Holder {
   google.protobuf.Any any = 1;
   repeated google.protobuf.Any anys = 2;
@@ -105,6 +106,14 @@ rejects :: ($T: Type, text: string, kind: Proto.Protobuf_Error_Kind, path := "",
 
     expect(error.kind == kind, tprint("got % (%) for %", error.kind, error.message, text), loc = loc);
     if path.count expect_equal(error.path, path, loc = loc);
+}
+
+// Parsing text must fail.
+rejects_any :: ($T: Type, text: string, loc := #caller_location) {
+    value, error := Proto.from_text(T, text);
+
+    defer Proto.free_protobuf(*value);
+    expect(error.kind != .NONE, text, loc = loc);
 }
 
 one_line :: Proto.Text_Options.{ single_line = true };
@@ -460,4 +469,48 @@ text_unknown_fields :: () {
 text_shared_type :: () {
     Holder :: Ed.ed.Holder;
     round_trip(Holder, "groupliketype { x: 1 } delimited_field { x: 2 }", "groupliketype { x: 1 } delimited_field { x: 2 }", one_line);
+} @test
+
+// `levels` Anys, each holding the next one's bytes.
+nested_text_anys :: (levels: int) -> Api.google.protobuf.Any_ {
+    value: Api.google.protobuf.Any_;
+
+    for 1..levels {
+        bytes := Proto.encode(value);
+
+        free(value.value.data);
+        value.type_url = "t/google.protobuf.Any";
+        value.value = bytes;
+    }
+
+    return value;
+}
+
+// Past max_depth an Any prints as its two fields, so the text still parses with the same limit.
+text_any_nesting_is_limited :: () {
+    options := Proto.Text_Options.{ registry = Api.proto_text_registry, single_line = true, max_depth = 5 };
+    deep := nested_text_anys(500);
+
+    defer free(deep.value.data);
+
+    text := Proto.to_text(deep, options);
+
+    defer free(text);
+    expect(contains(text, "type_url: "));
+
+    back, error := Proto.from_text(Api.google.protobuf.Any_, text, options);
+
+    defer Proto.free_protobuf(*back);
+    expect(error.kind == .NONE, error.message);
+    expect(Proto.equal(deep, back));
+} @test
+
+// A map entry that fails after its value was read frees what the value holds, here a map of its
+// own. The leak check of the test is what fails.
+text_failed_map_entry_frees_its_value :: () {
+    entry := "nested { key: 'k' value { text { key: 'a' value: 'b' } }";
+
+    for rest: string.["bogus: 1 }", "key: 'again' }", "value {} }", "5 }", ""] {
+        rejects_any(Api.demo.Labels, tprint("% %", entry, rest));
+    }
 } @test

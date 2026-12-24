@@ -150,5 +150,6 @@
 }
 
 #import "Basic";
+#import "String";
 #import "Atomics";
 Io :: #import "Extensions/Io";

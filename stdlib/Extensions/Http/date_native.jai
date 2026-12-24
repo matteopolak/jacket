@@ -14,6 +14,13 @@
 // assert(text.count == 29 && ends_with(text, " GMT"));
 // ```
 http_date_now :: (cache: *Date_Cache) -> string #no_aoc {
+    return http_date(cache, unix_seconds_now());
+}
+
+#scope_module
+
+// Seconds since 1970-01-01 UTC.
+unix_seconds_now :: () -> s64 #no_aoc {
     now := current_time_consensus();
     epoch := APOLLO_TIME_FOR_JAN_1_1970;
     elapsed: Apollo_Time;
@@ -25,5 +32,7 @@ http_date_now :: (cache: *Date_Cache) -> string #no_aoc {
 
     assert(ok, "HTTP date seconds exceed the supported range");
 
-    return http_date(cache, seconds);
+    return seconds;
 }
+
+#scope_export

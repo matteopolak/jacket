@@ -525,6 +525,7 @@ Ragged_Mode :: enum {
     UNTIL_CLOSE; // HTTP/1.0, no Content-Length: the body ends with the connection
     CUT_LENGTH; // promises 100000 bytes and sends 20000
     KEEP_ALIVE; // a complete keep-alive answer, then the connection is dropped
+    REFUSE_UPLOAD; // a 413 during an upload, on a connection that stays open and is read no further
 }
 
 Ragged :: struct {
@@ -544,6 +545,9 @@ ragged_body :: (count: int) -> string {
 
     return text;
 }
+
+// Set once the client has its answer from a `.REFUSE_UPLOAD` server.
+upload_refused: bool;
 
 // Reads until the end of a request head; false when the client went away first.
 read_request_head :: (stream: *Tls.Tls_Stream) -> bool {
@@ -596,6 +600,12 @@ ragged_server :: (state: *Ragged) {
 
                 case .KEEP_ALIVE;
                     Tls.write(stream, "HTTP/1.1 200 OK\r\nContent-Length: 4\r\n\r\npong");
+
+                case .REFUSE_UPLOAD;
+                    // Answers, takes no more of the request and leaves the connection open.
+                    Tls.write(stream, "HTTP/1.1 413 Content Too Large\r\nContent-Length: 9\r\nConnection: close\r\n\r\ntoo large");
+
+                    while !upload_refused Io.sleep(10);
             }
         }
 
@@ -712,6 +722,28 @@ ragged_eof :: (base: string, server: *Server) {
 
     check(state.accepted == 4, "each request needed a new connection: %", state.accepted);
 
+    stop_ragged(*state);
+
+    // An upload refused halfway: the answer is the result, and leaving the connection does not wait for the upload.
+    api.base_url = start_ragged(*state, .REFUSE_UPLOAD, *server_config);
+
+    big_upload := NewArray(8 * 1024 * 1024, u8);
+
+    defer array_free(big_upload);
+
+    refused: Client_Error;
+
+    response, refused = send(*api, .{ method = .POST, url = "/", body = big_upload, timeout = 5000 });
+
+    check(refused.kind == .NONE && response.status == 413, "a refused upload: % %", response.status, error_text(refused));
+
+    text, _ := read_text(*response);
+
+    check(text == "too large", "and its body: %", text);
+
+    free(text);
+    close(*response);
+    upload_refused = true;
     stop_ragged(*state);
 }
 

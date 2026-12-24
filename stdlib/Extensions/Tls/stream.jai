@@ -20,6 +20,8 @@ Tls_Stream :: struct {
     // the receive callback asks the library to retry and the fiber waits outside, and the send
     // callback only appends to `out`.
     lock: Io.Fiber_Mutex;
+    // What the stream keeps is allocated here, not with the allocator of whichever fiber is using it.
+    allocator: Allocator;
 
     // What the library has produced and the connection has not taken yet, in order. Appended to
     // under `lock` by the send callback; `flush` writes it out under `flush_lock`, so the bytes
@@ -36,6 +38,7 @@ Tls_Stream :: struct {
     // Set once the connection is unusable (an Io call failed in the middle of a record, a record
     // did not decrypt, the peer cut the connection short): what every later call returns.
     broken: Io.Io_Error;
+    send_failed: bool; // a write to the connection failed, and what was queued is gone
     // The error behind `broken`, for `last_error`.
     failure: Tls_Error;
 
@@ -114,6 +117,9 @@ tls_connect :: (config: *Tls_Config, reader: Io.Reader, writer: Io.Writer, serve
         return null, make_error(.CONFIG, "tls_connect needs the server's name to check its certificate against");
     }
 
+    // The library takes the name as a C string: a zero byte would cut it short.
+    for server_name if it == 0 return null, make_error(.CONFIG, "the server name has a zero byte in it");
+
     stream, error := open_stream(native.client, reader, writer);
 
     if error.kind != .NONE return null, error;
@@ -153,11 +159,11 @@ tls_connect :: (config: *Tls_Config, reader: Io.Reader, writer: Io.Writer, serve
     }
 
     if error.kind == .NONE && !literal && name.count > 0 && native.name_in_library {
-        error = verify_has_dns_names(stream);
+        error = verify_dns_name(stream, name);
     }
 
     if error.kind == .NONE && native.external_verify {
-        error = verify_externally(stream, native, ifx native.check_name then name else "");
+        error = verify_externally(stream, native.external_verify, native.external_data, ifx native.check_name then name else "");
     }
 
     if error.kind != .NONE {
@@ -207,6 +213,10 @@ tls_accept :: (config: *Tls_Config, reader: Io.Reader, writer: Io.Writer) -> *Tl
     if error.kind != .NONE return null, error;
 
     error = run_handshake(stream);
+
+    if error.kind == .NONE && native.client_verify {
+        error = verify_externally(stream, native.client_verify, native.client_verify_data, "");
+    }
 
     if error.kind != .NONE {
         release_stream(stream);
@@ -430,6 +440,16 @@ write_some :: (stream: *Tls_Stream, bytes: [] u8) -> s64, Io.Io_Error {
 
     defer leave(stream);
 
+    // Held before the library takes a byte: a write that gives up waiting for its turn has taken
+    // nothing, so its caller can send the same bytes again.
+    lock_error := Io.lock(*stream.flush_lock);
+
+    if lock_error != .NONE return 0, lock_error;
+
+    held := true;
+
+    defer if held Io.unlock(*stream.flush_lock);
+
     taken := 0;
 
     while true {
@@ -460,14 +480,24 @@ write_some :: (stream: *Tls_Stream, bytes: [] u8) -> s64, Io.Io_Error {
 
         // Nothing was taken: an alert or a handshake message (a renegotiation, a key update) went
         // into `out`. Send it, then wait for the peer if the library needs to hear from it.
-        error = flush(stream, true);
+        error = flush_held(stream);
 
         if error != .NONE return 0, error;
 
         if result == MBEDTLS_ERR_SSL_WANT_READ {
+            // The peer may be waiting for what another fiber has to send.
+            Io.unlock(*stream.flush_lock);
+            held = false;
+
             error = wait_for_input(stream);
 
             if error != .NONE return 0, error;
+
+            error = Io.lock(*stream.flush_lock);
+
+            if error != .NONE return 0, error;
+
+            held = true;
 
             continue;
         }
@@ -479,7 +509,7 @@ write_some :: (stream: *Tls_Stream, bytes: [] u8) -> s64, Io.Io_Error {
 
     // The write is done when its bytes are on the connection: this is where it waits when the
     // peer is slow, and why a writer cannot pile up unbounded output.
-    error := flush(stream, true);
+    error := flush_held(stream);
 
     if error != .NONE return 0, error;
 
@@ -729,7 +759,8 @@ open_stream :: (conf: *mbedtls_ssl_config, reader: Io.Reader, writer: Io.Writer)
     stream.writer = writer;
     stream.ssl = ssl;
     stream.can_wait = reader.wait_proc != null;
-    stream.out.allocator = context.allocator;
+    stream.allocator = context.allocator;
+    stream.out.allocator = stream.allocator;
 
     mbedtls_ssl_set_bio(ssl, stream, bio_send, bio_receive, null);
     jai_tls_ssl_set_user(ssl, stream);
@@ -739,6 +770,8 @@ open_stream :: (conf: *mbedtls_ssl_config, reader: Io.Reader, writer: Io.Writer)
 
 release_stream :: (stream: *Tls_Stream) {
     jai_tls_ssl_free(stream.ssl);
+
+    push_allocator(stream.allocator);
 
     array_free(stream.out);
 
@@ -914,13 +947,13 @@ bio_receive :: (context_data: *void, buffer: *u8, length: u64) -> s32 #c_call {
             if stream.can_wait {
                 if stream.ahead_size < READ_AHEAD_MIN stream.ahead_size = READ_AHEAD_MIN;
 
-                stream.ahead = .{ stream.ahead_size, alloc(stream.ahead_size) };
+                stream.ahead = .{ stream.ahead_size, alloc(stream.ahead_size,, stream.allocator) };
 
                 count, error = Io.read(stream.reader, stream.ahead);
 
                 // Nothing was read, so nothing is kept.
                 if error != .NONE || count == 0 {
-                    free(stream.ahead.data);
+                    free(stream.ahead.data,, stream.allocator);
 
                     stream.ahead = .{};
                 }
@@ -972,7 +1005,7 @@ serve_ahead :: (stream: *Tls_Stream, buffer: *u8, length: u64) -> s32 {
         stream.ahead_start = 0;
         stream.ahead_end = 0;
 
-        free(stream.ahead.data);
+        free(stream.ahead.data,, stream.allocator);
 
         stream.ahead = .{};
     }
@@ -1034,6 +1067,15 @@ flush :: (stream: *Tls_Stream, wait: bool) -> Io.Io_Error {
 
     defer Io.unlock(*stream.flush_lock);
 
+    return flush_held(stream);
+}
+
+// `flush` for a caller that holds the lock.
+flush_held :: (stream: *Tls_Stream) -> Io.Io_Error {
+    // The write that held the lock failed and dropped what was queued, this caller's bytes among it.
+    // A stream broken by a read still sends what it has queued: the alert that says why.
+    if stream.send_failed return stream.broken;
+
     failure := Io.Io_Error.NONE;
 
     while stream.out.count > 0 && failure == .NONE {
@@ -1069,6 +1111,7 @@ flush :: (stream: *Tls_Stream, wait: bool) -> Io.Io_Error {
 
     if failure != .NONE {
         array_reset(*stream.out);
+        stream.send_failed = true;
 
         // A write that fails because the stream is being closed under it says so.
         if stream.closing failure = .CLOSED;
@@ -1128,7 +1171,8 @@ handshake_failure :: (stream: *Tls_Stream, result: s32) -> Tls_Error {
 
 // The reasons mbedTLS found, in words.
 verify_failure :: (flags: u32) -> Tls_Error {
-    buffer: [160] u8;
+    // Room for every reason: the library gives no text at all when they do not fit.
+    buffer: [1024] u8;
 
     count := mbedtls_x509_crt_verify_info(buffer.data, buffer.count, temp_c_string(""), flags);
     text := string.{ max(count, 0), buffer.data };
@@ -1187,24 +1231,38 @@ verify_address :: (stream: *Tls_Stream, name: string) -> Tls_Error {
     return verify_failure(MBEDTLS_X509_BADCERT_CN_MISMATCH);
 }
 
-// A host name is matched against the dNSName entries only (RFC 9525 section 6.3): the library falls
-// back to the subject's common name for a certificate without a subject alternative name, which
-// this refuses.
-verify_has_dns_names :: (stream: *Tls_Stream) -> Tls_Error {
+// A host name is matched against the dNSName entries only (RFC 9525 section 6.3). The library also
+// accepts a URI entry that spells the name, and the subject's common name, which this refuses.
+verify_dns_name :: (stream: *Tls_Stream, name: string) -> Tls_Error {
     names: Certificate_Names;
 
     defer free_certificate_names(*names);
 
-    if !certificate_names(peer_certificate_der(stream), *names) || names.dns.count == 0 {
-        return verify_failure(MBEDTLS_X509_BADCERT_CN_MISMATCH);
+    if certificate_names(peer_certificate_der(stream), *names) {
+        for names.dns if dns_entry_matches(it, name) return .{};
     }
 
-    return .{};
+    return verify_failure(MBEDTLS_X509_BADCERT_CN_MISMATCH);
 }
 
-// The client's second look at the server's certificate chain, by the verifier the config names
-// (the operating system's, or the user's).
-verify_externally :: (stream: *Tls_Stream, native: *Tls_Native, server_name: string) -> Tls_Error {
+// Whether the dNSName `entry` names `name`, ignoring ASCII case. A leading "*." stands for exactly
+// one label (RFC 9525 section 6.3).
+dns_entry_matches :: (entry: string, name: string) -> bool {
+    if equal_nocase(entry, name) return true;
+    if entry.count < 3 || entry[0] != #char "*" || entry[1] != #char "." return false;
+
+    dot := 0;
+
+    while dot < name.count && name[dot] != #char "." dot += 1;
+
+    if dot == 0 || dot == name.count return false;
+
+    return equal_nocase(.{ entry.count - 1, entry.data + 1 }, .{ name.count - dot, name.data + dot });
+}
+
+// A second look at the peer's certificate chain, by the verifier the config names (the operating
+// system's, or the user's).
+verify_externally :: (stream: *Tls_Stream, verify: Tls_Verify_Proc, data: *void, server_name: string) -> Tls_Error {
     chain: [..][] u8;
 
     defer array_free(chain);
@@ -1220,9 +1278,9 @@ verify_externally :: (stream: *Tls_Stream, native: *Tls_Native, server_name: str
         certificate = jai_tls_crt_next(certificate);
     }
 
-    if chain.count == 0 return make_error(.VERIFY, "the server sent no certificate");
+    if chain.count == 0 return make_error(.VERIFY, "the peer sent no certificate");
 
-    reason := native.external_verify(chain, server_name, native.external_data);
+    reason := verify(chain, server_name, data);
 
     if reason.count > 0 return make_error(.VERIFY, reason);
 

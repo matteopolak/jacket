@@ -161,6 +161,10 @@ upgrade_request :: (request: *Http.Request, plain: Ws_Handler, typed: Data_Handl
         candidate, error := ws_negotiate(joined_header(request.headers, "Sec-WebSocket-Extensions"));
         // Declining an invalid/unsupported extension offer leaves the base protocol usable.
         if error.kind == .NONE compression = candidate;
+
+        // The client's `client_no_context_takeover` only says it can reset its context for each
+        // message (RFC 7692 7.1.1.2): agreeing would make it do so, for no gain to this server.
+        compression.client_no_context_takeover = false;
     }
 
     state := New(Upgrade_State,, temp);
@@ -292,6 +296,7 @@ ws_connect :: (url: string, options := Ws_Options.{}) -> Ws_Connection, Ws_Error
     connection.state.codec.role = .CLIENT;
     connection.state.codec.limits = config.limits;
     connection.state.codec.compression = compression;
+    keep_buffers(*connection);
     connection.options = config;
     connection.protocol = copy_string(protocol);
     connection.state.link = upgrade.link;
@@ -459,6 +464,15 @@ Upgrade_State :: struct {
     protocol: string;
 }
 
+// The buffers grow during whichever read or write needs them to, under an allocator that may not last as long as the
+// connection.
+keep_buffers :: (connection: *Ws_Connection) {
+    connection.state.dictionary.allocator = context.allocator;
+    connection.state.codec.state.message.allocator = context.allocator;
+    connection.state.codec.state.control.allocator = context.allocator;
+    connection.state.codec.state.dictionary.allocator = context.allocator;
+}
+
 serve_websocket :: (link: Http.Link, pending: [] u8, data: *void) {
     state := cast(*Upgrade_State) data;
     connection: Ws_Connection;
@@ -468,6 +482,7 @@ serve_websocket :: (link: Http.Link, pending: [] u8, data: *void) {
     connection.protocol = copy_string(state.protocol);
     connection.state.codec.limits = state.config.limits;
     connection.state.codec.compression = state.compression;
+    keep_buffers(*connection);
     defer free(*connection);
     if state.typed state.typed(*connection, state.data);
     else state.plain(*connection);
@@ -560,7 +575,8 @@ read_event :: (connection: *Ws_Connection) -> Ws_Event {
 
         if event.kind == .PING {
             failure := send_message(connection, event.data, .PONG);
-            if failure.kind != .NONE return .{ kind = .ERROR, error = failure };
+            // Nothing follows a close, ours included: a ping that crosses it goes unanswered.
+            if failure.kind != .NONE && failure.kind != .CLOSED return .{ kind = .ERROR, error = failure };
         }
 
         if event.kind != .NEED_MORE continue;

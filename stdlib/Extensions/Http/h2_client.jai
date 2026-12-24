@@ -83,7 +83,19 @@ h2_client_headers :: (conn: *H2_Conn, id: u32, stream: *H2_Stream, block: Hpack_
 
         saw_regular = true;
 
-        if field.name == "content-length" declared = h2_parse_length(field.value);
+        if field.name == "content-length" {
+            length := h2_parse_length(field.value);
+
+            // A length that is not a number, or two that disagree, make the response malformed (RFC 9113 section 8.1.1).
+            if length < 0 || (declared >= 0 && declared != length) {
+                hpack_block_free(*owned);
+                h2_reset_stream(conn, stream, .PROTOCOL_ERROR);
+
+                return .NO_ERROR;
+            }
+
+            declared = length;
+        }
     }
 
     if status < 100 || status > H2_MAX_STATUS {
@@ -180,15 +192,16 @@ h2_connection :: (client: *Client, url: Url) -> *H2_Conn {
     now := now_ms();
 
     for pool.h2 {
-        if !h2_same_origin(it.owner, it.host, it.port, it.tls, it.tls_generation, owner, url.host, url.port, tls, Tls.tls_config_generation(tls)) continue;
-
         if it.dead || it.closing || it.goaway_received || it.goaway_sent continue;
 
+        // Connections that waited too long are closed on the way, those to other origins too.
         if it.open_local == 0 && now - it.idle_since > client.idle_timeout {
             h2_close_connection(it);
 
             continue;
         }
+
+        if !h2_same_origin(it.owner, it.host, it.port, it.tls, it.tls_generation, owner, url.host, url.port, tls, Tls.tls_config_generation(tls)) continue;
 
         limit := it.remote.max_concurrent_streams;
 
@@ -315,6 +328,17 @@ converse_h2 :: (client: *Client, conn: *H2_Conn, method: Method, method_text: st
         return .{}, false, client_error(.TRANSPORT, .CONNECTION_RESET, "the HTTP/2 connection was closed"), true;
     }
 
+    // HTTP/1.1's writer is the judge of what may be sent: a server or proxy that turns this request
+    // into HTTP/1.1 must not find a line of its own in it.
+    head: [..] u8;
+    head.allocator = temp;
+
+    _, valid := write_request_head(*head, method_text, url.target, headers, body.count);
+
+    if !valid {
+        return .{}, false, client_error(.INVALID_URL, .NONE, "a request header is not valid (a bad name or value, or one that sets the framing itself)"), false;
+    }
+
     fields: [..] Header_Field;
     fields.allocator = temp;
 
@@ -366,7 +390,8 @@ converse_h2 :: (client: *Client, conn: *H2_Conn, method: Method, method_text: st
 
     if body.count == 0 {
         stream.local_ended = true;
-    } else if !h2_send_data(stream, body, true) {
+    } else if !h2_send_data(stream, body, true, unless_refused = true) && !(stream.has_head && stream.remote_ended && !stream.reset_by_peer && !stream.reset_sent) {
+        // A server that has answered in full may stop the upload (RST_STREAM NO_ERROR) or refuse it: its answer stands.
         failure := h2_stream_failure(stream);
 
         h2_reset_stream(conn, stream, .CANCEL);
@@ -396,6 +421,11 @@ converse_h2 :: (client: *Client, conn: *H2_Conn, method: Method, method_text: st
             return .{}, true, io_failure(error, "waiting for the response"), false;
         }
     }
+
+    // An upload the answer stopped leaves the stream half open; it is reset once the body has been taken.
+    abandoned := !stream.local_ended && stream.remote_ended;
+
+    if abandoned stream.refs += 1;
 
     list: [..] Header_Field;
     list.allocator = temp;
@@ -441,6 +471,11 @@ converse_h2 :: (client: *Client, conn: *H2_Conn, method: Method, method_text: st
         }
     }
 
+    if abandoned {
+        h2_reset_stream(conn, stream, .CANCEL);
+        h2_stream_release(stream);
+    }
+
     return response, true, .{}, false;
 }
 
@@ -467,7 +502,7 @@ h2_fill_pending :: (source: *Body_Source) -> bool, Client_Error {
 
         if stream.recv.count > 0 {
             // The data stays where the connection put it, and goes back to the allocator when the next piece is taken.
-            if source.h2_block.data free(source.h2_block.data);
+            if source.h2_block.data free(source.h2_block.data,, h2_allocator(conn));
 
             source.h2_block = .{ stream.recv.count, stream.recv.data };
             source.pending = source.h2_block;
@@ -540,6 +575,8 @@ h2_source_release :: (source: *Body_Source) {
 // a link for HTTP/1.1. Requests that arrive while the first connection to a likely HTTP/2 origin is being
 // made wait for it, so that they share it instead of each making its own.
 open_connection :: (client: *Client, url: Url, max_h2_connections := 0, http2_only := false) -> conn: *H2_Conn, link: Link, reused: bool, Client_Error {
+    push_allocator(pool_allocator());
+
     pool := client_pool();
     owner := client.transport.data;
     tls := tls_config_of(client, url);

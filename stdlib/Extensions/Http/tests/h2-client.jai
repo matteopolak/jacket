@@ -292,6 +292,34 @@ client_off :: (base: string, server: *Server) {
     api.http2 = true;
 }
 
+// What HTTP/1.1 refuses to write is refused over HTTP/2 too: a CR or LF would reach whatever a proxy
+// turns the request into.
+injection :: (base: string, server: *Server) {
+    config := client_config(string.["h2", "http/1.1"]);
+
+    defer release_tls_config(*config);
+
+    api: Client;
+
+    api.base_url = base;
+    api.tls = *config;
+
+    refused :: (api: *Client, request: Client_Request) {
+        response, error := send(api, request);
+
+        check(error.kind == .INVALID_URL, "% should be refused: % %", request.url, error.kind, response.status);
+        close(*response);
+    }
+
+    check(get_path(*api, "/ping").http2, "the connection speaks h2");
+
+    refused(*api, .{ url = "/ping", headers = Header_Field.[.{ name = "x-user", value = "a\r\nEvil: 1" }] });
+    refused(*api, .{ url = "/ping", headers = Header_Field.[.{ name = "bad name:", value = "v" }] });
+    refused(*api, .{ url = "/p q HTTP/1.1\r\nX: y" });
+
+    close_all();
+}
+
 // Freeing a config closes the idle HTTP/2 connection made with it, and the `h2`-less copy that
 // `api.http2 = false` makes of it.
 released_config :: (base: string, server: *Server) {
@@ -387,6 +415,7 @@ main :: () {
     run_server(*app, http1_client);
     run_server(*quiet, switched_off);
     run_server(*app, client_off);
+    run_server(*app, injection);
 
     finish();
 }

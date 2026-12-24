@@ -4,14 +4,14 @@
 // the same heads, body bytes, trailers and error. Mutated input also has to leave the parser
 // failed or waiting, never stuck or crashed.
 //
-//     PYTHONPATH=tools python3 tools/conformance/http/fetch.py
+//     python3 tools/conformance/http/fetch.py
 //     jaic stdlib/Extensions/Http/tests/chunking.jai -interp
 
 #load "support/support.jai";
 Env_Output :: #import "Extensions/System";
 Env_Output_File :: #import "File";
 
-#insert #run Env_Output_File.read_entire_file(Env_Output.output_path("llhttp-conformance/cases.jai"));
+#insert #run,host Env_Output_File.read_entire_file(Env_Output.output_path("llhttp-conformance/cases.jai"));
 
 MUTATIONS :: 24;
 

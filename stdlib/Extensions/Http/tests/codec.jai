@@ -406,7 +406,8 @@ test_status_mapping :: () {
     check(error_kind_of(.REQUEST, "GET / HTTP/0.9\r\n\r\n") == .VERSION_NOT_SUPPORTED, "HTTP/0.9");
     check(error_kind_of(.REQUEST, "GET / http/1.1\r\n\r\n") == .BAD_VERSION, "lowercase http");
     check(error_kind_of(.REQUEST, "GET / HTTP/1.10\r\n\r\n") == .BAD_VERSION, "HTTP/1.10");
-    check(error_kind_of(.REQUEST, "POST / HTTP/1.1\r\nHost: a\r\nTransfer-Encoding: gzip, chunked\r\n\r\n") == .UNSUPPORTED_TRANSFER_ENCODING, "gzip under chunked");
+    check(error_kind_of(.REQUEST, "POST / HTTP/1.1\r\nHost: a\r\nTransfer-Encoding: gzip, chunked\r\n\r\n") == .NONE, "gzip under chunked is framed by chunked");
+    check(error_kind_of(.REQUEST, "POST / HTTP/1.1\r\nHost: a\r\nTransfer-Encoding: compress, chunked\r\n\r\n") == .UNSUPPORTED_TRANSFER_ENCODING, "compress under chunked");
 }
 
 test_writers :: () {
@@ -479,6 +480,12 @@ test_writers :: () {
     write_chunk(*out, "hello");
     write_chunk(*out, "");
     write_chunk(*out, "0123456789abcdef");
+
+    // A field written by hand carries no id; its name still says what it is.
+    for string.["Host", "content-length", "Transfer-Encoding"] {
+        check(!write_last_chunk(*out, .[.{ name = it, value = "1" }]), tprint("a % trailer was written", it));
+    }
+
     check(write_last_chunk(*out, .[.{ name = "Digest", value = "sha-256=abc" }]), "last chunk with a trailer");
     text := text_of(out);
 

@@ -6,14 +6,14 @@
 // deviation that no longer differs. Fixtures that ran with an llhttp leniency flag may differ
 // (the codec has no lenient mode). Every case also has to give one result however its input is cut.
 //
-//     PYTHONPATH=tools python3 tools/conformance/http/fetch.py
+//     python3 tools/conformance/http/fetch.py
 //     jaic stdlib/Extensions/Http/tests/llhttp.jai -interp
 
 #load "support/support.jai";
 Env_Output :: #import "Extensions/System";
 Env_Output_File :: #import "File";
 
-#insert #run Env_Output_File.read_entire_file(Env_Output.output_path("llhttp-conformance/cases.jai"));
+#insert #run,host Env_Output_File.read_entire_file(Env_Output.output_path("llhttp-conformance/cases.jai"));
 
 // The expected log in the form `observe` writes: body runs merged, error reasons dropped, and
 // for the llhttp_finish cases the outcome of ending the input.
@@ -77,7 +77,12 @@ main :: () {
         run.eof = it.finish >= 0;
 
         whole := observe_every_cut(run, it.input, it.id);
+
+        defer free(whole);
+
         expected := canonical(it);
+
+        defer free(expected);
 
         if whole == expected {
             matched += 1;

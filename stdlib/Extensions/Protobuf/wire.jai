@@ -682,7 +682,9 @@ read_scalar :: (r: *Reader, value: *$T, $kind: Scalar) -> bool {
         #if kind == .STRING if !r.options.skip_utf8 && !Utf8.is_valid(bytes) return fail(r, .BAD_UTF8);
         if value.data release_scalar(r, value, kind);
 
-        if !r.options.borrow {
+        // An empty payload is never a view: one at the end of the input would point past it, where
+        // free takes the pointer for an allocation.
+        if !r.options.borrow || !n {
             // The following copy initializes every byte; avoid clearing it first.
             owned := payload_bytes(r, n);
             if n memcpy(owned.data, bytes.data, n);
@@ -782,8 +784,18 @@ check_message :: (value: *$T, r: *Reader) -> bool {
     r.depth += 1;
     defer r.depth -= 1;
 
-    #if T.proto_has_required return T.proto_check(value, r);
-    else return true;
+    #if T.proto_has_required {
+        // What contains itself is left for `size_message` to report.
+        chain := *context.protobuf_chain;
+        if chain.cyclic return true;
+
+        link := Message_Link.{ address = value, type = T };
+        if !follow_message(chain, *link) return true;
+
+        defer chain.top = link.above;
+
+        return T.proto_check(value, r);
+    } else return true;
 }
 
 // Constructs special floating schema defaults during generation, preserving IEEE values.

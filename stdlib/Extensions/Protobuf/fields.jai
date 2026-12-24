@@ -42,9 +42,23 @@ size_field :: inline (value: $T, $kind: Scalar, $tag: s64, cache: *[..] u32, for
     } else return TAG_SIZE + scalar_size(value, kind);
 }
 
-// Saturates oversized message sizes before storing the u32 cache entry.
+// Saturates oversized message sizes before storing the u32 cache entry. A message that contains itself has no
+// size: the walk stops there and `encode` and `size` report it.
 size_message :: (value: *$T, cache: *[..] u32) -> s64 {
+    chain := *context.protobuf_chain;
+    if chain.cyclic return 0;
+
+    link := Message_Link.{ address = value, type = T };
+    if !follow_message(chain, *link) return 0;
+
+    defer chain.top = link.above;
+
     return T.proto_size(value, cache);
+}
+
+// A map entry is a copy made for the walk, so only the message it holds is followed.
+size_message :: (entry: *Entry_Codec, cache: *[..] u32) -> s64 {
+    return type_of(entry.*).proto_size(entry, cache);
 }
 
 // Writes one singular field using the preorder size cache.

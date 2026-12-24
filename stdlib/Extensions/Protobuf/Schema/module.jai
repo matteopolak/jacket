@@ -96,7 +96,9 @@ protobuf_generate :: (text: string, options := Generate_Options.{}) -> string, S
     return builder_to_string(*builder,, allocator), .{};
 }
 
-#insert #run proto_generate_schema();
+// Schema files, and the files a schema given as text imports, are on the machine building the
+// program. The code generated from them is the same for every target.
+#insert #run,host proto_generate_schema();
 
 #load "lexer.jai";
 #load "parser.jai";
@@ -145,6 +147,7 @@ proto_generate_schema :: () -> string {
 #import "Compiler";
 #import "File";
 #import "File_Utilities";
+Unicode :: #import "Unicode";
 Sorting :: #import "Sort";
 
 proto_symbols :: #import "Extensions/Hash_Map";

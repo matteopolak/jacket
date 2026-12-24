@@ -234,6 +234,35 @@ timeouts :: (base: string, server: *Server) {
     check(elapsed < 1500, "a trickled head was cut off at the header timeout: % ms, % bytes sent", elapsed, sent);
     Io.close(stream);
 
+    // Empty lines before a request line do not start the header timeout again.
+    stream = raw_connect(server);
+    started = current_time_monotonic();
+
+    for 1..40 {
+        _, error := Io.write(stream, "\r\n");
+        if error != .NONE break;
+        Io.sleep(50);
+
+        if elapsed_milliseconds(started) > 1200 break;
+    }
+
+    responses = read_responses(stream, 1, 200);
+    check(responses.count == 1 && responses[0].status == 408, "empty lines were cut off at the header timeout: %", responses.count);
+    check(closes_within(stream, 100), "and the connection is closed");
+    Io.close(stream);
+
+    // One stray empty line after a request (some clients send one after a body) does not turn
+    // the idle wait into the header timeout.
+    stream = raw_connect(server);
+    send_text(stream, "GET /ping HTTP/1.1\r\nHost: t\r\n\r\n\r\n");
+    responses = read_responses(stream, 1, 3000);
+    check(responses.count == 1 && responses[0].status == 200, "a request before a stray line");
+    Io.sleep(400);
+    send_text(stream, "GET /ping HTTP/1.1\r\nHost: t\r\n\r\n");
+    responses = read_responses(stream, 1, 3000);
+    check(responses.count == 1 && responses[0].status == 200, "the connection waited its idle timeout: %", responses.count);
+    Io.close(stream);
+
     // A body that stops.
     stream = raw_connect(server);
     send_text(stream, "POST /text HTTP/1.1\r\nHost: t\r\nContent-Length: 10\r\n\r\n123");
@@ -591,6 +620,281 @@ forced_shutdown :: (base: string, server: *Server) {
     Io.close(stream);
 }
 
+BLOB_SIZE :: 60_000;
+BLOB_REQUESTS :: 300;
+
+blobs_answered := 0;
+
+blob :: () -> Response {
+    blobs_answered += 1;
+
+    body := NewArray(BLOB_SIZE, u8,, temp);
+
+    memset(body.data, #char "b", body.count);
+
+    return bytes_response(body, "application/octet-stream");
+}
+
+// A client that pipelines many requests and reads nothing: the responses must not pile up in the server.
+unread_pipeline :: (base: string, server: *Server) {
+    stream := raw_connect(server);
+    batch: String_Builder;
+
+    for 1..BLOB_REQUESTS append(*batch, "GET /blob HTTP/1.1\r\nHost: t\r\n\r\n");
+
+    send_text(stream, builder_to_string(*batch,, temp));
+    Io.sleep(300);
+
+    check(blobs_answered < BLOB_REQUESTS - 100, "% of % requests were answered into memory for a client that reads nothing", blobs_answered, BLOB_REQUESTS);
+
+    responses := read_responses(stream, BLOB_REQUESTS, 10000);
+
+    check(responses.count == BLOB_REQUESTS, "every response arrives once the client reads: %", responses.count);
+
+    Io.close(stream);
+}
+
+// The answer to a request does not wait for the body of the one pipelined behind it.
+response_before_next_body :: (base: string, server: *Server) {
+    stream := raw_connect(server);
+
+    send_text(stream, "GET /ping HTTP/1.1\r\nHost: t\r\n\r\nPOST /text HTTP/1.1\r\nHost: t\r\nContent-Length: 5\r\n\r\n");
+
+    responses := read_responses(stream, 1, 2000);
+
+    check(responses.count == 1 && responses[0].body == "pong", "the first answer arrives before the second body: %", responses.count);
+
+    send_text(stream, "hello");
+    responses = read_responses(stream, 1, 2000);
+    check(responses.count == 1 && responses[0].body == "5:hello", "then the second: %", responses.count);
+
+    Io.close(stream);
+}
+
+DOWNLOAD_SIZE :: 8_000_000;
+
+download :: () -> Response {
+    body := NewArray(DOWNLOAD_SIZE, u8,, temp);
+
+    for *body it.* = #char "d";
+
+    return bytes_response(body, "application/octet-stream");
+}
+
+// A client still sending while the server closes gets the whole response: the unread bytes must not
+// turn the close into a reset that drops what is queued.
+close_with_unread_input :: (base: string, server: *Server) {
+    stream := raw_connect(server);
+
+    send_text(stream, "GET /download HTTP/1.1\r\nHost: t\r\nConnection: close\r\n\r\n");
+    Io.sleep(200);
+    send_text(stream, "\r\n");
+
+    received := 0;
+    last := Io.Io_Error.NONE;
+    buffer: [16 * 1024] u8;
+
+    Io.with_deadline(20_000, #code {
+        while true {
+            count, error := Io.read(stream, buffer);
+
+            if error != .NONE || count == 0 {
+                last = error;
+
+                break;
+            }
+
+            received += count;
+        }
+    });
+
+    check(last == .NONE && received > DOWNLOAD_SIZE, "the whole response, then a clean end: % bytes, %", received, last);
+
+    Io.close(stream);
+}
+
+goodbye :: () -> Response {
+    return with_header(text("bye"), "Connection", "close");
+}
+
+// A handler that answers `Connection: close` gets the connection closed, and the header goes out once.
+handler_closes :: (base: string, server: *Server) {
+    stream := raw_connect(server);
+
+    send_text(stream, "GET /goodbye HTTP/1.1\r\nHost: t\r\n\r\nGET /ping HTTP/1.1\r\nHost: t\r\n\r\n");
+
+    sent := read_until_closed(stream, 2000);
+
+    check(contains(sent, "bye") && !contains(sent, "pong"), "nothing is answered after the handler closed: %", sent);
+
+    first := find_index_from_left(sent, "Connection: close");
+
+    check(first >= 0 && first == find_index_from_right(sent, "Connection: close"), "one Connection header: %", sent);
+    check(closes_within(stream, 1000), "and the server closed");
+    Io.close(stream);
+
+    // The client asked too.
+    stream = raw_connect(server);
+    send_text(stream, "GET /goodbye HTTP/1.1\r\nHost: t\r\nConnection: close\r\n\r\n");
+    sent = read_until_closed(stream, 2000);
+    first = find_index_from_left(sent, "Connection: close");
+    check(first >= 0 && first == find_index_from_right(sent, "Connection: close"), "still one Connection header: %", sent);
+    Io.close(stream);
+}
+
+// Body bytes that arrive with the head count toward `min_data_rate` like any others, so a pause after them is allowed
+// for as long as they pay for.
+early_body :: (base: string, server: *Server) {
+    stream := raw_connect(server);
+    body := alloc_string(8192);
+
+    defer free(body);
+    memset(body.data, #char "x", body.count);
+
+    send_text(stream, tprint("POST /text HTTP/1.1\r\nHost: t\r\nContent-Length: %\r\n\r\n%", body.count + 1, body));
+    Io.sleep(2000);
+    Io.write(stream, "x");
+
+    responses := read_responses(stream, 1, 5000);
+
+    check(responses.count == 1 && responses[0].status == 200, "a pause after an early body: % %", responses.count, ifx responses.count then responses[0].status);
+    Io.close(stream);
+}
+
+// A body sent a byte at a time, each inside `body_timeout`, is refused once the average falls under `min_data_rate`.
+trickled_body :: (base: string, server: *Server) {
+    stream := raw_connect(server);
+
+    send_text(stream, "POST /text HTTP/1.1\r\nHost: t\r\nContent-Length: 1000\r\n\r\n");
+
+    sent := 0;
+
+    while sent < 100 {
+        _, error := Io.write(stream, "x");
+
+        if error != .NONE break;
+
+        sent += 1;
+
+        // The server reads on for 5 s after answering, so a client still sending inside that time gets the answer.
+        // One that goes on longer, as this loop would, resets the connection, and Windows then drops the answer unread.
+        answered := false;
+
+        Io.with_deadline(50, #code {
+            answered = Io.wait_readable(stream) == .NONE;
+        });
+
+        if answered break;
+    }
+
+    responses := read_responses(stream, 1, 5000);
+
+    check(responses.count == 1 && responses[0].status == 408, "a trickled body: % responses after % bytes", responses.count, sent);
+
+    Io.close(stream);
+}
+
+// The average counts, not each piece: a body at twice the rate for longer than the grace period is taken whole.
+steady_body :: (base: string, server: *Server) {
+    stream := raw_connect(server);
+
+    send_text(stream, "POST /text HTTP/1.1\r\nHost: t\r\nContent-Length: 1000\r\n\r\n");
+
+    for 1..10 {
+        send_text(stream, "0123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789");
+        Io.sleep(100);
+    }
+
+    responses := read_responses(stream, 1, 5000);
+
+    check(responses.count == 1 && responses[0].status == 200, "a steady body: %", responses.count);
+
+    Io.close(stream);
+}
+
+HUGE_SIZE :: 64_000_000;
+
+huge :: () -> Response {
+    body := NewArray(HUGE_SIZE, u8,, temp);
+
+    memset(body.data, #char "h", body.count);
+
+    return bytes_response(body, "application/octet-stream");
+}
+
+// With no `write_timeout`, a client that takes nothing is still dropped by the rate.
+unread_response :: (base: string, server: *Server) {
+    stream := raw_connect(server);
+
+    send_text(stream, "GET /huge HTTP/1.1\r\nHost: t\r\n\r\n");
+    Io.sleep(2500);
+
+    received := 0;
+    buffer: [16 * 1024] u8;
+
+    Io.with_deadline(20_000, #code {
+        while received < HUGE_SIZE {
+            count, error := Io.read(stream, buffer);
+
+            if error != .NONE || count == 0 break;
+
+            received += count;
+        }
+    });
+
+    check(received < HUGE_SIZE, "a client that does not read was not cut off: % bytes", received);
+
+    Io.close(stream);
+}
+
+quiet_events :: (stream: *Stream, data: *void) {
+    for 1..3 {
+        if !send_chunk(stream, "data: tick\n\n") return;
+
+        Io.sleep(700);
+    }
+}
+
+events :: () -> Response {
+    return stream_response(quiet_events, null, "text/event-stream");
+}
+
+late_echo :: (link: Link, pending: [] u8, data: *void) {
+    buffer: [32] u8;
+    count, error := Io.read(link.reader, buffer);
+
+    if error == .NONE Io.write(link.writer, string.{ count, buffer.data });
+}
+
+hold_route :: (request: *Request) -> Response {
+    return upgrade_response("example", late_echo);
+}
+
+// Neither a stream that has nothing to send nor an upgraded connection that is silent is measured.
+quiet_streams :: (base: string, server: *Server) {
+    stream := raw_connect(server);
+
+    send_text(stream, "GET /events HTTP/1.1\r\nHost: t\r\nConnection: close\r\n\r\n");
+
+    sent := read_until_closed(stream, 10_000);
+    last := find_index_from_right(sent, "data: tick");
+
+    check(last >= 0 && last != find_index_from_left(sent, "data: tick") && ends_with(sent, "0\r\n\r\n"), "the whole event stream: %", sent);
+
+    Io.close(stream);
+
+    stream = raw_connect(server);
+    send_text(stream, "GET /hold HTTP/1.1\r\nHost: t\r\nConnection: Upgrade\r\nUpgrade: example\r\n\r\n");
+    Io.sleep(1000);
+    send_text(stream, "still here");
+
+    sent = read_until_closed(stream, 5000);
+
+    check(contains(sent, "still here"), "a quiet upgraded connection: %", sent);
+
+    Io.close(stream);
+}
+
 run_with :: (config: Server_Config, test: Server_Test) {
     local: App;
 
@@ -600,6 +904,12 @@ run_with :: (config: Server_Config, test: Server_Test) {
     get(*local, "/echo/{rest...}", echo_rest);
     post(*local, "/text", echo_text);
     get(*local, "/slow/{ms}", slow);
+    get(*local, "/blob", blob);
+    get(*local, "/download", download);
+    get(*local, "/goodbye", goodbye);
+    get(*local, "/huge", huge);
+    get(*local, "/events", events);
+    get(*local, "/hold", hold_route);
 
     run_server(*local, test);
 }
@@ -617,6 +927,10 @@ main :: () {
     run_with(plain, pipelining);
     run_with(plain, idle_holds_no_buffer);
     run_with(plain, crowd);
+    run_with(plain, unread_pipeline);
+    run_with(plain, response_before_next_body);
+    run_with(plain, close_with_unread_input);
+    run_with(plain, handler_closes);
 
     small: Server_Config;
 
@@ -636,6 +950,32 @@ main :: () {
 
     run_with(quick, timeouts);
     run_with(quick, busy_then_idle);
+
+    // Only the minimum rate is short.
+    paced: Server_Config;
+
+    paced.min_data_rate = 500;
+    paced.data_rate_grace = 500;
+
+    run_with(paced, trickled_body);
+    run_with(paced, steady_body);
+    run_with(paced, early_body);
+    run_with(paced, quiet_streams);
+
+    reading: Server_Config;
+
+    reading.write_timeout = 0;
+    reading.min_data_rate = 100_000_000;
+    reading.data_rate_grace = 500;
+
+    run_with(reading, unread_response);
+
+    unpaced: Server_Config;
+
+    unpaced.min_data_rate = 0;
+    unpaced.data_rate_grace = 0;
+
+    run_with(unpaced, steady_body);
 
     cap: Server_Config;
 

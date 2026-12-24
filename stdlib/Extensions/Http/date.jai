@@ -168,19 +168,7 @@ parse_http_date :: (text: string) -> s64, bool {
     if !ok1 || !ok2 || !ok3 || !ok4 || !ok5 return 0, false;
     if day < 1 || day > 31 || hour > MAX_HOUR || minute > MAX_MINUTE || second > 60 return 0, false;
 
-    // Civil date to days since 1970-01-01.
-    y := year;
-    if month <= 2 y -= 1;
-
-    era := y / YEARS_PER_ERA;
-    year_of_era := y - era * YEARS_PER_ERA;
-    shifted := month - 3;
-
-    if month <= 2 shifted = month + MONTHS_PER_YEAR - 3;
-
-    day_of_year := (MONTH_CYCLE_DAYS * shifted + 2) / MONTH_CYCLE_MONTHS + day - 1;
-    day_of_era := year_of_era * DAYS_PER_YEAR + year_of_era / 4 - year_of_era / 100 + day_of_year;
-    days := era * DAYS_PER_ERA + day_of_era - DAYS_FROM_YEAR_0_TO_1970;
+    days := days_from_civil(year, month, day);
 
     // The weekday must agree with the date.
     expected := (days + 3) % 7;
@@ -193,6 +181,23 @@ parse_http_date :: (text: string) -> s64, bool {
 }
 
 #scope_module
+
+// Days from 1970-01-01 to a date of the proleptic Gregorian calendar.
+days_from_civil :: (year: int, month: int, day: int) -> int {
+    y := year;
+    if month <= 2 y -= 1;
+
+    era := y / YEARS_PER_ERA;
+    year_of_era := y - era * YEARS_PER_ERA;
+    shifted := month - 3;
+
+    if month <= 2 shifted = month + MONTHS_PER_YEAR - 3;
+
+    day_of_year := (MONTH_CYCLE_DAYS * shifted + 2) / MONTH_CYCLE_MONTHS + day - 1;
+    day_of_era := year_of_era * DAYS_PER_YEAR + year_of_era / 4 - year_of_era / 100 + day_of_year;
+
+    return era * DAYS_PER_ERA + day_of_era - DAYS_FROM_YEAR_0_TO_1970;
+}
 
 two_digits :: (text: *[HTTP_DATE_SIZE] u8, at: int, value: int) {
     text.*[at] = cast(u8) (#char "0" + value / 10 % 10);

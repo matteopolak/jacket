@@ -50,7 +50,7 @@ REFUSED :: Smuggle.[
     .{ "a leading empty element", "POST / HTTP/1.1\r\nHost: a\r\nTransfer-Encoding: ,chunked\r\n\r\n", .BAD_TRANSFER_ENCODING },
     .{ "a parameter", "POST / HTTP/1.1\r\nHost: a\r\nTransfer-Encoding: chunked;q=1\r\n\r\n", .BAD_TRANSFER_ENCODING },
     .{ "in HTTP/1.0", "POST / HTTP/1.0\r\nTransfer-Encoding: chunked\r\n\r\n0\r\n\r\n", .BAD_TRANSFER_ENCODING },
-    .{ "a coding we cannot undo", "POST / HTTP/1.1\r\nHost: a\r\nTransfer-Encoding: gzip, chunked\r\n\r\n", .UNSUPPORTED_TRANSFER_ENCODING },
+    .{ "a coding we cannot undo", "POST / HTTP/1.1\r\nHost: a\r\nTransfer-Encoding: compress, chunked\r\n\r\n", .UNSUPPORTED_TRANSFER_ENCODING },
 
     // Header syntax that hides a header from one parser and not another.
     .{ "whitespace before the colon", "POST / HTTP/1.1\r\nHost: a\r\nTransfer-Encoding : chunked\r\n\r\n0\r\n\r\n", .WHITESPACE_BEFORE_COLON },
@@ -178,7 +178,7 @@ main :: () {
     // The same shapes for responses: no Content-Length with Transfer-Encoding either.
     check(error_kind_of(.RESPONSE, "HTTP/1.1 200 OK\r\nContent-Length: 5\r\nTransfer-Encoding: chunked\r\n\r\n0\r\n\r\n") == .CONTENT_LENGTH_WITH_TRANSFER_ENCODING, "CL.TE in a response");
     check(error_kind_of(.RESPONSE, "HTTP/1.1 200 OK\r\nContent-Length: 5\r\nContent-Length: 6\r\n\r\nhello!") == .DUPLICATE_CONTENT_LENGTH, "two lengths in a response");
-    check(error_kind_of(.RESPONSE, "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked, gzip\r\n\r\n") == .BAD_TRANSFER_ENCODING, "chunked not last in a response");
+    check(error_kind_of(.RESPONSE, "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked, chunked\r\n\r\n") == .BAD_TRANSFER_ENCODING, "chunked twice in a response");
     check(error_kind_of(.RESPONSE, "HTTP/1.1 200 OK\r\nX: a\nContent-Length: 5\r\n\r\nhello") == .BAD_LINE_ENDING, "a bare LF in a response");
     check(error_kind_of(.RESPONSE, "HTTP/1.1 200 OK\r\nContent-Length : 5\r\n\r\nhello") == .WHITESPACE_BEFORE_COLON, "a space before the colon in a response");
     check(error_kind_of(.RESPONSE, "HTTP/1.1 200 OK\nContent-Length: 5\r\n\r\nhello") == .BAD_LINE_ENDING, "a bare LF in the status line");

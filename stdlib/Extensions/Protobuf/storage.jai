@@ -405,7 +405,7 @@ extra_of :: (value: *$T) -> *Message_Extra {
 }
 
 // The unknown bytes of a message for in-place changes; a message without any gets a record
-// made from context.allocator, which `Proto.free` releases.
+// made from context.allocator, which `Proto.free_protobuf` releases.
 //
 // ```
 // array_add(Proto.unknown_bytes(*message), ..encoded_field);

@@ -20,7 +20,7 @@ Response_Options :: struct {
     version := Version.HTTP_1_1;
     reason: string; // empty for the standard phrase of the status
     request_method := Method.GET; // HEAD responses and CONNECT tunnels carry no body
-    keep_alive := true; // false adds `Connection: close`
+    keep_alive := true; // false adds `Connection: close`, unless the headers already say it
     date: string; // when not empty, sent as the Date header (see Date_Cache)
     server: string; // when not empty, sent as the Server header
 }
@@ -180,7 +180,8 @@ write_request_head :: (out: *[..] u8, method: string, target: string, headers: [
 // - status: the status code.
 // - headers: sent as given. Framing headers are added for you, so passing one is an error.
 // - body_length: the body size in bytes, 0 for none, or -1 when it is not known yet.
-// - options: version, reason phrase, request method, keep-alive, and the `Date` and `Server` values.
+// - options: version, reason phrase, request method, keep-alive, and the `Date` and `Server` values,
+//   each left out when `headers` already has one.
 //
 // ```jai
 // out: [..] u8;
@@ -222,13 +223,17 @@ write_response_head :: (out: *[..] u8, status: int, headers: [] Header_Field, bo
     put(out, reason);
     put(out, "\r\n");
 
-    if options.date.count > 0 && find_bad_value_byte(options.date.data, 0, options.date.count) < 0 {
+    // A response that brings its own, such as one passed on from another server, keeps it.
+    _, dated := find_header(headers, "Date");
+    _, named := find_header(headers, "Server");
+
+    if !dated && options.date.count > 0 && find_bad_value_byte(options.date.data, 0, options.date.count) < 0 {
         put(out, "Date: ");
         put(out, options.date);
         put(out, "\r\n");
     }
 
-    if options.server.count > 0 && find_bad_value_byte(options.server.data, 0, options.server.count) < 0 {
+    if !named && options.server.count > 0 && find_bad_value_byte(options.server.data, 0, options.server.count) < 0 {
         put(out, "Server: ");
         put(out, options.server);
         put(out, "\r\n");
@@ -238,7 +243,8 @@ write_response_head :: (out: *[..] u8, status: int, headers: [] Header_Field, bo
 
     kind := Body_Kind.NONE;
     framing_headers := true;
-    keep_alive := options.keep_alive;
+    closing := says_close(headers);
+    keep_alive := options.keep_alive && !closing;
 
     if status < HTTP_OK || status == HTTP_NO_CONTENT framing_headers = false;
     if options.request_method == .CONNECT && status >= HTTP_OK && status < HTTP_MULTIPLE_CHOICES framing_headers = false;
@@ -268,7 +274,7 @@ write_response_head :: (out: *[..] u8, status: int, headers: [] Header_Field, bo
     if options.request_method == .HEAD || status == HTTP_NOT_MODIFIED kind = .NONE;
 
     if options.version == .HTTP_1_1 {
-        if !keep_alive put(out, "Connection: close\r\n");
+        if !keep_alive && !closing put(out, "Connection: close\r\n");
     } else if keep_alive {
         put(out, "Connection: keep-alive\r\n");
     }
@@ -375,7 +381,9 @@ write_last_chunk :: (out: *[..] u8, trailers: [] Header_Field) -> bool {
     if !fields_ok(trailers) return false;
 
     for trailers {
-        if it.id == .CONTENT_LENGTH || it.id == .TRANSFER_ENCODING || it.id == .HOST return false;
+        id := ifx it.id == .UNKNOWN then lookup_header_name(it.name) else it.id;
+
+        if id == .CONTENT_LENGTH || id == .TRANSFER_ENCODING || id == .HOST return false;
     }
 
     put(out, "0\r\n");
@@ -441,6 +449,18 @@ put_headers :: (out: *[..] u8, headers: [] Header_Field) {
         put(out, it.value);
         put(out, "\r\n");
     }
+}
+
+// Whether a `Connection` header asks for the connection to close.
+says_close :: (headers: [] Header_Field) -> bool {
+    for header: headers {
+        id := header.id;
+        if id == .UNKNOWN id = lookup_header_name(header.name);
+
+        if id == .CONNECTION && has_token(header.value, "close") return true;
+    }
+
+    return false;
 }
 
 // Every header has a token name and a value without control bytes (a CR or LF in a value would
