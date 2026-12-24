@@ -125,7 +125,10 @@ fn two_nans_keep_the_first_payload_through_avx2_arithmetic() {
 fn declared_for(dir: &TempDir, feature: &str) -> std::path::PathBuf {
     let source = repo_root().join("tests/compiler/native/vector-ops/main.jai");
     let declared = dir.path().join("main.jai");
-    let mut program = std::fs::read_to_string(source).unwrap();
+    // A Windows checkout may end its lines in CRLF.
+    let mut program = std::fs::read_to_string(source)
+        .unwrap()
+        .replace("\r\n", "\n");
 
     for header in [
         "check :: ($V: Type)",
