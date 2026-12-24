@@ -1,6 +1,6 @@
 # Debugging a program
 
-`jacket debug` builds your program and serves your editor's debugger over the [Debug Adapter Protocol](https://microsoft.github.io/debug-adapter-protocol/), on standard input and output. It controls the program with the `lldb-dap` of your machine and shows variables and expressions as Jai values. It debugs programs that jacket builds, on Linux and macOS.
+`jacket debug` builds your program and serves your editor's debugger over the [Debug Adapter Protocol](https://microsoft.github.io/debug-adapter-protocol/), on standard input and output. It controls the program with the `lldb-dap` of your machine and shows variables and expressions as Jai values. A variable not declared yet is not listed. It debugs programs that jacket builds, on Linux and macOS.
 
 ```sh
 jacket debug                      # the project's program
@@ -17,3 +17,9 @@ jacket does not ship it, and it needs the one of LLDB 20 or newer, which can rea
 ## Expressions
 
 Watch, hover and the debug console take the same expressions as [the compile-time debugger](debugging-compile-time-code.md): paths, arithmetic, comparisons and casts. They only read the program's memory. In the debug console, a line that starts with a backtick is a command for lldb itself.
+
+## What stops the program
+
+Breakpoints, with conditions, hit counts and log points, and whatever the processor traps: `debug_break`, a failed `assert`, a bad address. A failed bounds, overflow or null check prints its message and ends the program without stopping the debugger.
+
+A value the adapter cannot type is shown as lldb has it: when two variables of one name in a procedure have different types of one name, for example.

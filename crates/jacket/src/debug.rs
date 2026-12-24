@@ -5,6 +5,7 @@ use std::io::IsTerminal;
 use std::path::Path;
 use std::process::{ExitCode, Stdio};
 
+use jaic::debug_table::Table;
 use jaic_debug::native::{self, Built, lldb_dap};
 use serde_json::{Value, json};
 
@@ -43,11 +44,13 @@ impl Command<'_, '_> {
                 std::env::temp_dir().join(format!("jacket-debug-exe-{}.txt", std::process::id()))
             }
         };
+        let types = report.with_extension("types");
         let _ = std::fs::remove_file(&report);
         let output = std::process::Command::new(self.jaic)
             .args(&argv)
             .envs(self.env.iter().map(|(name, value)| (name, value)))
             .env(jacket_config::env::REPORT_EXE.name, &report)
+            .env(jacket_config::env::DEBUG_TYPES.name, &types)
             .stdin(Stdio::null())
             .output()
             .map_err(|e| tools::not_started(self.jaic, &e))?;
@@ -72,15 +75,17 @@ impl Command<'_, '_> {
             .chain(std::env::args_os().skip(1))
             .collect();
         let program = run_bin::choose(reported?, bin, &typed, self.ctx.cwd)?;
-        let args: Vec<_> = self
+        let table = Table::read(&program, &types)?;
+        // `run` refused an argument that is not UTF-8.
+        let args: Vec<&str> = self
             .program_args
             .iter()
-            .map(|a| a.to_string_lossy())
+            .filter_map(|a| a.to_str())
             .collect();
 
         Ok(Built {
             program,
-            types: jaic::fxhash::HashMap::default(),
+            table,
             // What the editor leaves out of its request is as `jacket run` would have it.
             defaults: json!({"args": args, "cwd": self.ctx.cwd}),
         })
@@ -128,6 +133,14 @@ pub(crate) fn run(args: &[OsString], ctx: &compile::Context) -> ExitCode {
                 "`jacket debug` needs a built program with debug information, which `{flag}` leaves out"
             ));
         }
+    }
+
+    // The protocol is JSON: an argument that is not UTF-8 would reach the program changed.
+    if let Some(argument) = program_args.iter().find(|a| a.to_str().is_none()) {
+        return fail(format!(
+            "`jacket debug` can only give a program arguments that are UTF-8, and `{}` is not",
+            argument.to_string_lossy()
+        ));
     }
 
     let Some(jaic) = tools::require(tools::JAIC, "jacket debug") else {

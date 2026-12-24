@@ -4,8 +4,8 @@ use std::io::{self, BufReader, Read, Write};
 use std::path::PathBuf;
 use std::sync::mpsc::{self, Receiver, Sender};
 
+use jaic::debug_table::Table;
 use jaic::fxhash::HashMap;
-use jaic::ir::DebugType;
 use serde_json::{Value, json};
 
 use super::lldb_dap;
@@ -16,7 +16,7 @@ use crate::wire::{read_message, write_message};
 pub struct Built {
     pub program: PathBuf,
     /// The types of the program, to show its values with.
-    pub types: HashMap<u32, DebugType>,
+    pub table: Table,
     /// Arguments of the launch request to use where the editor's has none.
     pub defaults: Value,
 }
@@ -148,7 +148,7 @@ impl<W: Write> Server<'_, W> {
 
         let built = built?;
 
-        self.session.set_types(built.types);
+        self.session.set_table(built.table);
 
         for (name, value) in built.defaults.as_object().into_iter().flatten() {
             if arguments[name].is_null() {
@@ -234,9 +234,35 @@ impl<W: Write> Server<'_, W> {
     }
 
     fn serve(&mut self) -> io::Result<()> {
+        let mut launched = false;
+        let served = self.exchange(&mut launched);
+
+        // An editor that is gone without a `disconnect` leaves no program behind: ending
+        // `lldb-dap` alone would let it run on.
+        if launched {
+            // A program that has already ended, or was disconnected, leaves nothing to end.
+            let _ = self
+                .session
+                .lldb()
+                .call("disconnect", &json!({"terminateDebuggee": true}));
+        }
+
+        match served {
+            // The editor closed its end while something was still on the way to it, as it may
+            // right after the response to `disconnect`.
+            Err(e) if e.kind() == io::ErrorKind::BrokenPipe => Ok(()),
+            other => other,
+        }
+    }
+
+    /// Passes messages on until either stream ends.
+    fn exchange(&mut self, launched: &mut bool) -> io::Result<()> {
         while let Some(incoming) = self.session.lldb().next() {
             match incoming {
                 Incoming::Editor(Some(message)) if message["type"] == "request" => {
+                    *launched |= message["command"] == "launch";
+                    // Ended by the editor: nothing is left for the end of the session to end.
+                    *launched &= message["command"] != "disconnect";
                     self.request(&message)?;
                 }
                 Incoming::Editor(Some(_)) => {}
@@ -319,7 +345,7 @@ pub fn serve(
     };
 
     Server {
-        session: Session::new(wire, HashMap::default()),
+        session: Session::new(wire, Table::default()),
         editor: output,
         seq: 0,
         forwarded: HashMap::default(),
@@ -361,6 +387,12 @@ mod tests {
                     assert_eq!(request["arguments"]["args"], json!(["a"]));
                     assert_eq!(request["arguments"]["release"], true);
                     launch = seq;
+                }
+                "disconnect" => {
+                    assert_eq!(request["arguments"]["terminateDebuggee"], true);
+                    answer(seq, json!({}));
+
+                    break;
                 }
                 "configurationDone" => {
                     answer(seq, json!({}));
@@ -413,7 +445,7 @@ mod tests {
 
                 Ok(Built {
                     program: "/built/program".into(),
-                    types: HashMap::default(),
+                    table: Table::default(),
                     defaults: json!({"args": ["a"], "release": false}),
                 })
             };

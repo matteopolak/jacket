@@ -2,6 +2,7 @@
 //! the install command when there is none.
 use std::path::Path;
 use std::process::{Child, Command, Stdio};
+use std::time::{Duration, Instant};
 
 use serde_json::{Value, json};
 use test_support::dap::Client;
@@ -330,4 +331,157 @@ fn two_sessions_of_one_project_debug_at_once() {
     assert_eq!(second.frame(&thread).2, 7);
     second.disconnect();
     first.disconnect();
+}
+
+/// Whether a process still runs: one that has ended and is not yet reaped does not.
+fn runs(pid: u32) -> bool {
+    Command::new("ps")
+        .args(["-o", "stat=", "-p", &pid.to_string()])
+        .output()
+        .is_ok_and(|out| {
+            let state = String::from_utf8_lossy(&out.stdout);
+
+            !state.trim().is_empty() && !state.trim().starts_with('Z')
+        })
+}
+
+#[test]
+fn an_editor_that_goes_without_a_disconnect_leaves_no_program_running() {
+    let temp = project("jacket-debug-gone", "main :: () { while true {} }\n");
+    let mut debugger = Debugger::start(&temp);
+
+    debugger.launch(json!([]));
+
+    let process = debugger.client.event("process");
+    let pid = process["body"]["systemProcessId"]
+        .as_u64()
+        .and_then(|pid| u32::try_from(pid).ok())
+        .expect("a process id");
+
+    assert!(runs(pid));
+    drop(debugger.client);
+    debugger.jacket.wait().expect("jacket ends");
+
+    let gave_up = Instant::now() + Duration::from_secs(10);
+
+    while runs(pid) && Instant::now() < gave_up {
+        std::thread::sleep(Duration::from_millis(20));
+    }
+
+    assert!(!runs(pid), "the program still runs");
+}
+
+/// Two types both called `Point`: each variable is shown with its own.
+const NAMESAKES: &str = r#"#import "Basic";
+
+Colour :: enum { RED; GREEN; }
+
+near :: () {
+    Point :: struct { x: int; y: int; }
+    a := Point.{1, 2};
+    numbers: [..] int;
+    array_add(*numbers, 7, 8);
+
+    {
+        Point :: struct { name: string; colour: Colour; }
+        b := Point.{"here", .GREEN};
+        pointer := *a;
+
+        print("% % % %\\n", a, b, pointer.x, numbers);
+    }
+}
+
+main :: () {
+    near();
+}
+"#;
+
+#[test]
+fn variables_are_jai_values_each_with_its_own_type() {
+    let temp = project("jacket-debug-values", NAMESAKES);
+    let mut debugger = Debugger::start(&temp);
+
+    debugger.launch(json!([{"line": 16}]));
+
+    let (thread, _) = debugger.stopped();
+    let (frame, ..) = debugger.frame(&thread);
+
+    assert_eq!(debugger.evaluate(&frame, "a"), "{x = 1, y = 2}");
+    assert_eq!(
+        debugger.evaluate(&frame, "b"),
+        r#"{name = "here", colour = GREEN}"#
+    );
+    assert_eq!(debugger.evaluate(&frame, "a.x + a.y * 10"), "21");
+    assert_eq!(debugger.evaluate(&frame, "pointer.x"), "1");
+    assert_eq!(debugger.evaluate(&frame, "numbers[1]"), "8");
+    assert_eq!(debugger.evaluate(&frame, "b.name"), r#""here""#);
+
+    let refused = debugger.client.request(
+        "evaluate",
+        json!({"expression": "cast(*Point) *a", "frameId": frame}),
+    );
+
+    assert_eq!(refused["success"], false, "{refused}");
+    debugger.disconnect();
+}
+
+#[test]
+fn a_launch_after_a_build_that_failed_debugs_the_program() {
+    let temp = project("jacket-debug-again", "main :: () { nothing(); }\n");
+    let mut debugger = Debugger::start(&temp);
+    let refused = debugger.client.request("launch", json!({}));
+
+    assert_eq!(refused["success"], false, "{refused}");
+    temp.write("main.jai", PROGRAM);
+    debugger.launch(json!([{"line": 6}]));
+    assert_eq!(debugger.stopped().1, "breakpoint");
+    debugger.disconnect();
+}
+
+#[test]
+fn an_argument_that_is_not_utf_8_is_refused() {
+    use std::os::unix::ffi::OsStrExt;
+
+    let temp = project("jacket-debug-argument", PROGRAM);
+    let jacket = Path::new(env!("CARGO_BIN_EXE_jacket"));
+    let _ = toolchain::paired_jaic(jacket);
+    let out = Command::new(jacket)
+        .args(["debug", "--"])
+        .arg(std::ffi::OsStr::from_bytes(b"caf\xe9"))
+        .current_dir(temp.path())
+        .env("JAIC_STDLIB", test_support::repo::stdlib())
+        .stdin(Stdio::null())
+        .output()
+        .expect("start jacket");
+
+    assert!(!out.status.success());
+    assert!(
+        String::from_utf8_lossy(&out.stderr).contains("UTF-8"),
+        "{out:?}"
+    );
+}
+
+#[test]
+fn a_variable_not_reached_yet_is_not_shown() {
+    let temp = project("jacket-debug-unreached", PROGRAM);
+    let mut debugger = Debugger::start(&temp);
+
+    debugger.launch(json!([{"line": 6}]));
+
+    let (thread, _) = debugger.stopped();
+    let (frame, ..) = debugger.frame(&thread);
+    let scopes = debugger.client.ok("scopes", json!({"frameId": frame}));
+    let locals = debugger.client.ok(
+        "variables",
+        json!({"variablesReference": scopes["scopes"][0]["variablesReference"]}),
+    );
+    let names: Vec<&str> = locals["variables"]
+        .as_array()
+        .expect("variables")
+        .iter()
+        .filter_map(|v| v["name"].as_str())
+        .collect();
+
+    assert!(names.contains(&"n") && !names.contains(&"sum"), "{names:?}");
+    debugger.disconnect();
 }
