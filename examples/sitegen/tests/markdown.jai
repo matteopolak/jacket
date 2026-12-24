@@ -21,6 +21,11 @@ headings_get_a_level_and_an_id :: () {
     expect_equal(html("## Closed ##"), "<h2 id=\"closed\">Closed</h2>\n");
 } @test
 
+a_hash_that_belongs_to_a_word_stays_in_the_heading :: () {
+    expect_equal(html("# C#"), "<h1 id=\"c\">C#</h1>\n");
+    expect_equal(html("## F# ##"), "<h2 id=\"f\">F#</h2>\n");
+} @test
+
 a_hash_without_a_space_is_text :: () {
     expect_equal(html("#hashtag"), "<p>#hashtag</p>\n");
     expect_equal(html("####### seven"), "<p>####### seven</p>\n");
