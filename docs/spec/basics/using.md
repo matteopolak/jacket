@@ -45,6 +45,16 @@ A struct member declared with `using` is anonymous, so the nested value can be r
 
 A struct body can contain several `using` members, so one struct can use several interface structs. A `using` inside a struct can refer to a substruct or to a function. A struct defines a namespace, and `using` can bring its member variables into another struct's body.[28][29][30]
 
+A `using` of a module in a struct body brings the module's names into that body, for member defaults, constants and member procedures. It adds no members to the struct, so `S.name` does not reach them.
+
+```jai
+Circle :: struct {
+    using Math;
+
+    radius := sqrt(16.0);
+}
+```
+
 If a function parameter has the type of a struct member marked `using`, the containing struct can be passed as the argument for that parameter. A pointer to the containing struct can be passed for a pointer to the member, and it then points at the member. Two `using` members of the same type make the conversion an error. A `using` expression used by value produces a local copy on the stack.[31][32]
 
 ## Parameters
