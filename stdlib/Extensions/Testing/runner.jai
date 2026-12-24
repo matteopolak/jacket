@@ -8,6 +8,8 @@
 //     --run NAME...          run these tests (`test` or `test/subtest`; a test named with several
 //                            subtests runs once, with each) and report to jacket
 //     --temp DIR             with --run: the I-th test's directory is DIR/I
+//     --dir DIR              change to DIR before running. `jaic -interp` starts a program in its
+//                            main file's folder; not available on wasm
 //     --accept               snapshots that differ or are new replace the stored ones
 //     --args-from-stdin      alone: block until standard input ends, then take the arguments from
 //                            it, one per line (a program that is started before it is known what
@@ -66,6 +68,9 @@ run_tests :: (cases: [] Test_Case, benches: [] Bench_Case) {
         } else if argument == "--temp" && i + 1 < arguments.count {
             i += 1;
             temp_root = arguments[i];
+        } else if argument == "--dir" && i + 1 < arguments.count {
+            i += 1;
+            enter(arguments[i]);
         } else if argument == "--accept" {
             accepting = true;
         } else if argument == "--seed" && i + 1 < arguments.count {
@@ -552,4 +557,16 @@ indented :: (message: string) -> string {
     }
 
     return builder_to_string(*builder,, temp);
+}
+
+// `--dir`: the folder the tests read their files from.
+enter :: (folder: string) {
+    #if OS == .NONE {
+        assert(false, "`--dir` is not available on this target");
+    } else {
+        if !set_working_directory(folder) {
+            print("cannot change to the folder '%'\n", folder, to_standard_error = true);
+            leave(2);
+        }
+    }
 }

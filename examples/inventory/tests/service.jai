@@ -47,7 +47,7 @@ with_service :: (body: (client: *Client, state: *State)) {
         register_service(*app, *handlers, *state);
         server, failed := Http.start(*app);
 
-        require(failed.kind == .NONE);
+        require(failed.kind == .NONE, "%: %", failed.kind, failed.message);
         defer Http.close(*server);
 
         client: Client;

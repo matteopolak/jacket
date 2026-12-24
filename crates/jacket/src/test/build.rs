@@ -752,12 +752,23 @@ fn targets_wasm(toolchain: &Toolchain) -> bool {
 }
 
 /// The arguments that follow the program's own: the seed, `--accept`, and `--run` with `names`,
-/// each with its temporary folder under `temp` (`temp/0`, `temp/1`, ...).
-fn run_arguments(names: &[String], temp: &Path, run: &RunFlags) -> Vec<String> {
+/// each with its temporary folder under `temp` (`temp/0`, `temp/1`, ...). `folder` is where the
+/// tests run under `--interp`, which starts a program in its main file's folder (the build folder)
+/// whatever folder the process was started in, so the program has to change to it itself.
+fn run_arguments(
+    names: &[String],
+    temp: &Path,
+    folder: Option<&Path>,
+    run: &RunFlags,
+) -> Vec<String> {
     let mut tail = vec!["--seed".to_string(), run.seed.to_string()];
 
     if run.accept {
         tail.push("--accept".to_string());
+    }
+
+    if let Some(folder) = folder {
+        tail.extend(["--dir".to_string(), path_text(folder)]);
     }
 
     tail.push("--run".to_string());
@@ -788,12 +799,14 @@ pub(super) fn invocation(
         args.push("--".into());
         (toolchain.jaic.clone(), args)
     } else {
-        let extra = run_arguments(names, temp, run);
+        let extra = run_arguments(names, temp, None, run);
         program_and_args(&built.program, &toolchain.runner, &extra)
     };
 
     if toolchain.interp {
-        args.append(&mut run_arguments(names, temp, run));
+        let folder = (!targets_wasm(toolchain)).then_some(cwd);
+
+        args.append(&mut run_arguments(names, temp, folder, run));
     }
 
     Invocation {
@@ -813,12 +826,13 @@ pub(super) fn warm_start(
     built: &Built,
     names: &[String],
     temp: &Path,
+    folder: &Path,
     run: &RunFlags,
 ) -> Option<Started> {
     let mut warm = built.warm.lock().ok()?.take()?;
     let mut process = warm.process.take()?;
     // One argument per line; the process reads to the end of its input.
-    let mut text = run_arguments(names, temp, run).join("\n");
+    let mut text = run_arguments(names, temp, Some(folder), run).join("\n");
 
     text.push('\n');
 
@@ -1217,17 +1231,17 @@ mod tests {
             accept: false,
         };
         let names = ["a".to_string(), "b/c".to_string()];
-        let process = warm_start(&built, &names, Path::new("/t"), &run).unwrap();
+        let process = warm_start(&built, &names, Path::new("/t"), Path::new("/f"), &run).unwrap();
 
         // Closing its input is what lets the process go on: it ends once it has read them all.
         process.finish().unwrap();
         assert_eq!(
             std::fs::read_to_string(&received).unwrap(),
-            "--seed\n7\n--run\na\nb/c\n--temp\n/t\n"
+            "--seed\n7\n--dir\n/f\n--run\na\nb/c\n--temp\n/t\n"
         );
         // The process is spoken for: the next run starts its own.
         assert!(built.warm.lock().unwrap().is_none());
-        assert!(warm_start(&built, &names, Path::new("/t"), &run).is_none());
+        assert!(warm_start(&built, &names, Path::new("/t"), Path::new("/f"), &run).is_none());
         let _ = std::fs::remove_dir_all(&dir);
     }
 

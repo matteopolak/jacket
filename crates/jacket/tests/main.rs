@@ -88,6 +88,8 @@ mod forwarded_targets;
 mod installed;
 #[path = "interp_compile_errors.rs"]
 mod interp_compile_errors;
+#[path = "interp_working_directory.rs"]
+mod interp_working_directory;
 #[path = "ios_check.rs"]
 mod ios_check;
 #[path = "ios_real.rs"]

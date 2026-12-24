@@ -49,6 +49,8 @@ The search leaves out hidden folders, the files git ignores, the paths `[format]
 
 All the unit test files make up one program, so two of them can't `#load` the same helper file (you'd get `module-already-loaded`). Put shared helpers in a folder with a `module.jai` and `#import,dir` it from each.
 
+Unit tests run in their root's folder, so a relative path reads a file from there, with `--interp` too.
+
 ### Two layouts
 
 - **A library** (`Name/module.jai`, `Name/tests/`): the parent folder is an import folder, so tests `#import "Name"`. A library inside the standard library gets no extra import folder. `stdlib/Extensions/Name` tests write `#import "Extensions/Name"`, and `#import "Name"` finds `stdlib/Name`. Only a library root has doc tests.

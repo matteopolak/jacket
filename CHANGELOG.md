@@ -394,6 +394,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 
 #### Tools and editors
 
+- `jacket test --interp` runs unit tests in their root's folder, as a native run does.
 - `jailint`'s `double_free` no longer counts a stored argument as freed with its storage.
 - `jailint`'s `shadowed_local` no longer reports a name that `a:, b = f();` assigns.
 - gdb knows a global variable of an LLVM-built program by its name.

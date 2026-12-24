@@ -298,7 +298,7 @@ fn run_unit(plan: &Plan, cases: &[usize], live: &mut dyn FnMut(Live)) -> Vec<Out
         };
         // The first run of a root under `--interp` is the process that found its tests.
         let warm = if run_dir.is_none() {
-            build::warm_start(built, &names, &temp, &run_flags)
+            build::warm_start(built, &names, &temp, cwd, &run_flags)
         } else {
             None
         };
