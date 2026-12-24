@@ -116,7 +116,7 @@ schema_hash :: (migrations: [] Migration) -> string {
 // Applies the pending migrations in order, each in its own transaction, and returns how many it
 // applied. An advisory lock keeps two processes from migrating at once. It refuses (applying
 // nothing) when an applied migration changed or disappeared, or a pending one is numbered below
-// the newest applied one, unless `options` allows it.
+// the newest applied one, unless `options` allows it. The connection must not be in a transaction.
 //
 // - c: the connection to migrate.
 // - migrations: all the migrations, applied or not.
@@ -134,6 +134,9 @@ migrate :: (c: *Connection, migrations: [] Migration, options := Migrate_Options
 // - failure: set when a migration fails.
 // - options: what to allow.
 migrate_reporting :: (c: *Connection, migrations: [] Migration, failure: *Migration_Failure, options := Migrate_Options.{}) -> applied: s64, Pg_Error {
+    // A migration's `begin` and `commit` or `rollback` would end the caller's transaction.
+    if c.status != .IDLE return 0, make_error(.USAGE, "migrate needs a connection that is not in a transaction");
+
     error := execute_script(c, "select pg_advisory_lock(hashtext('jacket_migrations'))");
     if error.kind != .NONE return 0, error;
 

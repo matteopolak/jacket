@@ -169,6 +169,33 @@ test_migrate :: (port: u16) {
     assert(error.kind == .SERVER && failure.name == "0004_quiet" && failure.line == 3, "% %", failure.name, failure.line);
 
     assert(notices.count == 0, "the migrations sent notices: %", notices);
+
+    test_in_caller_transaction(db);
+}
+
+// Each migration begins and ends a transaction, which would end the caller's: a failing one would
+// undo the caller's work, and a passing one would commit it. So a caller's transaction is refused.
+test_in_caller_transaction :: (db: *Pg.Connection) {
+    error := Pg.execute_script(db, "begin; create temp table mig_callers(x int)");
+
+    assert(error.kind == .NONE, "%", Pg.error_text(error));
+
+    bad := BAD[0];
+    bad.version = 4;
+    applied:, error = Pg.migrate(db, .[MIGRATIONS[0], MIGRATIONS[1], MIGRATIONS[2], bad]);
+
+    assert(error.kind == .USAGE && applied == 0, "%", Pg.error_text(error));
+    assert(db.status == .IN_TRANSACTION, "status %", db.status);
+
+    result:, error = Pg.query_dynamic(db, "select to_regclass('mig_callers') is not null");
+
+    assert(error.kind == .NONE, "%", Pg.error_text(error));
+    there, _ := Pg.get(*result, 0, 0, bool);
+
+    assert(there, "the caller's table is gone");
+    Pg.free(*result);
+    error = Pg.execute_script(db, "rollback");
+    assert(error.kind == .NONE, "%", Pg.error_text(error));
 }
 
 //= stdout

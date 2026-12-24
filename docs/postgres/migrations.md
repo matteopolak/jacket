@@ -59,7 +59,7 @@ jaic "$tool" -interp -- migrate
 
 ## Applying them
 
-Each pending file runs in its own transaction, together with the row that records it in the `jacket_migrations` table. When a statement fails, that file is rolled back, the ones before it stay applied, and the error says where it stopped:
+Give `migrate` a connection that isn't in a transaction. Each pending file runs in its own transaction, together with the row that records it in the `jacket_migrations` table. When a statement fails, that file is rolled back, the ones before it stay applied, and the error says where it stopped:
 
 ```text
 migration 0003_shelves.sql failed at line 3: relation "boks" does not exist
