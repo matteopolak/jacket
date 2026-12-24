@@ -417,6 +417,43 @@ def backend_install_name(root: Path) -> None:
         raise SystemExit(f"{library.name} records the install name {name}")
 
 
+# Metal's declarations are written for every Apple target, and every platform's archive holds them all: the
+# folder under `bindings/` and the triple it is for. Text only, so nothing of the folder is linked.
+METAL_TARGETS = {
+    "macos-arm64": "aarch64-apple-macosx",
+    "macos-x64": "x86_64-apple-macosx",
+    "ios-arm64": "aarch64-apple-ios",
+    "ios-simulator-arm64": "aarch64-apple-ios-simulator",
+    "ios-simulator-x64": "x86_64-apple-ios-simulator",
+}
+
+
+METAL_FILES = ("module.jai", "declarations.jai", "LICENSE.txt")
+
+
+def missing_metal(root: Path) -> list[str]:
+    """The files of Metal's declarations and metal-cpp's licence that an archive lacks or holds empty."""
+    found = []
+    for folder in METAL_TARGETS:
+        for name in METAL_FILES:
+            path = root / "bindings" / folder / "Extensions/Bindings/Metal" / name
+            if not path.is_file() or not path.stat().st_size:
+                found.append(path.relative_to(root).as_posix())
+    return found
+
+
+def metal_bindings(root: Path, work: Path) -> None:
+    """Every archive holds Metal's declarations for each Apple target, and its `jaic` checks an import of them."""
+    if absent := missing_metal(root):
+        raise SystemExit("the archive lacks: " + ", ".join(absent))
+    program = work / "metal.jai"
+    program.write_text('#import "Extensions/Bindings/Metal";\nmain :: () {}\n', encoding="utf-8")
+    for triple in METAL_TARGETS.values():
+        need(run([root / exe("jaic"), program, "-check", "-no_dce", "-target", triple], cwd=work),
+             f"checking an import of Metal for {triple}")
+    print("Metal: declarations and licence for every Apple target")
+
+
 def archive(path: Path) -> None:
     """The checks of a release archive that no earlier step made: it unpacks, and what is inside works."""
     with tempfile.TemporaryDirectory(prefix="archive-") as work:
@@ -426,6 +463,7 @@ def archive(path: Path) -> None:
             raise SystemExit("the archive lacks: " + ", ".join(absent))
         if found := shipped_libclang(root):
             raise SystemExit("the archive ships a libclang: " + ", ".join(found))
+        metal_bindings(root, Path(work))
         if platform.system() == "Windows":
             windows_runtime(root)
         elif platform.system() == "Darwin":

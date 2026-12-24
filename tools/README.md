@@ -119,6 +119,7 @@ extension's pinned `@resvg/resvg-js`; `--check` compares the result.
 | `check_glibc_floor.py` | Fail when a packaged Linux executable or library needs a newer glibc than the release floor. | CI |
 | `check_guide_files.py` | Check that a book chapter's `jai` block headed `// <path>.jai` is a stretch of that file in the chapter's examples. | tools |
 | `check_images_ui.py` | Check cross-target macros and runtime dispatch used by images and UI. | CI, tools |
+| `check_metal_same.py` | Every release archive holds the same Metal declarations: each platform generates its own copy from the pinned | CI |
 | `check_miri_skips.py` | Fail when an entry of `run_miri.py`'s skip list names no test in its crate's sources. | CI, tools |
 | `check_mutants_excludes.py` | Fail when an `exclude_re` pattern of .cargo/mutants.toml that names a file or a function no longer matches any mutant. | CI |
 | `check_native_libs.py` | Every native library the shipped standard library binds must come with the release archive. | tools |
@@ -144,7 +145,7 @@ extension's pinned `@resvg/resvg-js`; `--check` compares the result.
 | `pins.py` | Keep the tool versions that the workflows spell out equal to .github/pins.json. | CI, tools |
 | `platform_modules.py` | Prints the stdlib module folders whose own sources are written for one OS, one per line. | tools |
 | `recipe_licences.py` | Check that every licence compiled into a library jacket builds is shipped with it. | tools |
-| `release_smoke.py` | Pieces of the post-release smoke test (.github/workflows/release-smoke.yml). | CI |
+| `release_smoke.py` | Pieces of the post-release smoke test (.github/workflows/release-smoke.yml). | CI, tools |
 | `run_miri.py` | Run every library test of the crates with unsafe code under Miri, except the ones listed in SKIP. | CI, tools |
 | `rust_notices.py` | Write the licenses of the Rust crates linked into the shipped tools, for a release archive. | tools |
 | `scheduled_report.py` | Write the wiki's Scheduled checks page: the latest scheduled run of every workflow that runs on a timer, | CI, tools |
