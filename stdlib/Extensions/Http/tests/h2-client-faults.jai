@@ -117,6 +117,10 @@ respond :: (tls: *Tls.Tls_Stream, encoder: *Hpack_Encoder, id: u32, path: string
     if path == "/head-name" hpack_encode_field(encoder, *block, "bad name", "value");
     if path == "/head-value" hpack_encode_field(encoder, *block, "x-bad", "bad\r\nvalue");
     if path == "/trailer-length" hpack_encode_field(encoder, *block, "content-length", "100");
+    // Two lengths that disagree, the last one true, and one that is not a number.
+    if path == "/two-lengths" hpack_encode_field(encoder, *block, "content-length", "999");
+    if path == "/two-lengths" hpack_encode_field(encoder, *block, "content-length", tprint("%", tprint("ok %", path).count));
+    if path == "/bad-length" hpack_encode_field(encoder, *block, "content-length", "3x");
 
     body := tprint("ok %", path);
     out: [..] u8;
@@ -306,7 +310,7 @@ fetch_one :: (job: Job) {
 
     defer close(*response);
 
-    if job.path == "/head-name" || job.path == "/head-value" {
+    if job.path == "/head-name" || job.path == "/head-value" || job.path == "/two-lengths" || job.path == "/bad-length" {
         check(error.kind == .TRANSPORT && response.status == 0, "malformed initial fields fail the head: %", job.path);
         return;
     }
@@ -494,7 +498,7 @@ answered_early :: () {
 
 main :: () {
     entry :: (_: *void) {
-        run_script(.TRAILERS, string.["/trailer-empty", "/trailer-pseudo", "/trailer-open", "/trailer-upper", "/valid", "/trailer-length", "/trailer-name", "/trailer-value", "/trailer-framing", "/head-name", "/head-value"], trailers);
+        run_script(.TRAILERS, string.["/trailer-empty", "/trailer-pseudo", "/trailer-open", "/trailer-upper", "/valid", "/trailer-length", "/trailer-name", "/trailer-value", "/trailer-framing", "/head-name", "/head-value", "/two-lengths", "/bad-length"], trailers);
         run_script(.REFUSE_FIRST, string.["/refused"], refused);
         run_script(.GOAWAY_AFTER_THREE, string.["/r0", "/r1", "/r2"], goaway);
         exchange_not_replayed();
