@@ -21,9 +21,12 @@ A command `jacket` does not know runs `jacket-<command>` from `PATH`, as `cargo`
 | `jacket build` | Compile a program: `jaic <args>`, flags untouched |
 | `jacket check` | Type-check without writing anything: `jaic -check <args>` |
 | `jacket run` | Build, then run the program; arguments after `--` go to it (`-interp` runs it in jaic, `--bin NAME` picks one of several programs) |
+| `jacket debug` | Build the program and debug it: a Debug Adapter Protocol server on the standard streams, for an editor (needs `lldb-dap`; arguments after `--` go to the program) |
 | `jacket watch` | Build, then build again whenever a `.jai` file changes (`--debug-meta` keeps one debugger session across the builds) |
 | `jacket clean` | Remove the project's output folder (`target/`); `--dry-run` shows what it holds |
 | `jacket jaic` | Run `jaic` with exactly these arguments |
+
+`jacket debug` serves an editor's debugger: [debugging a program](../tools/debugging-programs.md).
 
 #### jaic
 

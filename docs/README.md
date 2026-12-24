@@ -18,7 +18,7 @@ New to Jai or Jacket? Install it ([install channels](tools/install.md)) and read
 ## Tools
 
 - [`jacket`](tools/jacket.md) and its [`jacket.toml`](tools/jacket.md#jackettoml), [build profiles](tools/build-profiles.md) ([in a metaprogram](extensions/build-profile.md)), the [output folder](tools/output-folder.md), [dependencies](tools/dependencies.md), [library recipes](tools/recipes.md) and the [update notice](tools/update-notice.md).
-- [`jaic` command line](tools/cli.md), [diagnostics](tools/diagnostics.md), [stack traces](tools/stack-traces.md), [debugging compile-time code](tools/debugging-compile-time-code.md), [compile-time limits](tools/compile-time-limits.md) and [doc comments](tools/doc-comments.md).
+- [`jaic` command line](tools/cli.md), [diagnostics](tools/diagnostics.md), [stack traces](tools/stack-traces.md), [debugging a program](tools/debugging-programs.md), [debugging compile-time code](tools/debugging-compile-time-code.md), [compile-time limits](tools/compile-time-limits.md) and [doc comments](tools/doc-comments.md).
 - [`jacket test`](tools/jacket-test.md), [`jacket bench`](tools/jacket-bench.md), [`jacket doc`](tools/jacket-doc.md) and [`jacket migrate`](tools/jacket-migrate.md).
 - [`jaifmt`](tools/jaifmt.md) ([settings](tools/jaifmt-rules.md)) and [`jailint`](tools/jailint.md).
 - [The playground](tools/playground.md).

@@ -16,7 +16,13 @@ pub struct Built {
     pub program: PathBuf,
     /// The types of the program, to show its values with.
     pub types: HashMap<u32, DebugType>,
+    /// Arguments of the launch request to use where the editor's has none.
+    pub defaults: Value,
 }
+
+/// Builds the program a `launch` request is for. What the compiler said goes into the string,
+/// for the debug console; the error is the message of the failed request.
+pub type Build<'a> = dyn FnMut(&Value, &mut String) -> Result<Built, String> + 'a;
 
 /// Who sent a message; `None` is the end of their stream.
 enum Incoming {
@@ -93,7 +99,7 @@ struct Server<'a, W: Write> {
     seq: i64,
     /// The editor's request behind each one forwarded to `lldb-dap`.
     forwarded: HashMap<i64, (i64, String)>,
-    build: &'a mut dyn FnMut(&Value) -> Result<Built, String>,
+    build: &'a mut Build<'a>,
 }
 
 impl<W: Write> Server<'_, W> {
@@ -128,19 +134,41 @@ impl<W: Write> Server<'_, W> {
         self.send_editor(response)
     }
 
+    /// Builds the program and names it in the `launch` arguments.
+    fn build(&mut self, arguments: &mut Value) -> Result<(), String> {
+        let mut console = String::new();
+        let built = (self.build)(arguments, &mut console);
+
+        if !console.is_empty() {
+            let output = json!({"type": "event", "event": "output", "body": {"category": "console", "output": console}});
+
+            self.send_editor(output).map_err(|e| e.to_string())?;
+        }
+
+        let built = built?;
+
+        self.session.set_types(built.types);
+
+        for (name, value) in built.defaults.as_object().into_iter().flatten() {
+            if arguments[name].is_null() {
+                arguments[name] = value.clone();
+            }
+        }
+
+        arguments["program"] = built.program.to_string_lossy().into_owned().into();
+
+        Ok(())
+    }
+
     fn request(&mut self, message: &Value) -> io::Result<()> {
         let request = message["seq"].as_i64().unwrap_or(0);
         let command = message["command"].as_str().unwrap_or_default().to_string();
         let mut arguments = message["arguments"].clone();
 
-        if command == "launch" {
-            match (self.build)(&arguments) {
-                Ok(built) => {
-                    self.session.set_types(built.types);
-                    arguments["program"] = built.program.to_string_lossy().into_owned().into();
-                }
-                Err(e) => return self.respond(request, &command, Err(e)),
-            }
+        if command == "launch"
+            && let Err(e) = self.build(&mut arguments)
+        {
+            return self.respond(request, &command, Err(e));
         }
 
         match self.session.handle(&command, &arguments) {
@@ -241,7 +269,7 @@ pub fn serve(
     output: impl Write,
     from_lldb: impl Read + Send + 'static,
     to_lldb: impl Write + 'static,
-    build: &mut dyn FnMut(&Value) -> Result<Built, String>,
+    build: &mut Build<'_>,
 ) -> io::Result<()> {
     let (sender, incoming) = mpsc::channel();
 
@@ -294,6 +322,9 @@ mod tests {
                 ),
                 "launch" => {
                     assert_eq!(request["arguments"]["program"], "/built/program");
+                    // A default fills what the editor left out and nothing else.
+                    assert_eq!(request["arguments"]["args"], json!(["a"]));
+                    assert_eq!(request["arguments"]["release"], true);
                     launch = seq;
                 }
                 "configurationDone" => {
@@ -318,12 +349,14 @@ mod tests {
         let (from_lldb, from_lldb_writer) = std::io::pipe().unwrap();
         let lldb = std::thread::spawn(move || script(to_lldb_reader, from_lldb_writer));
         let server = std::thread::spawn(move || {
-            let mut build = |arguments: &Value| {
+            let mut build = |arguments: &Value, console: &mut String| {
                 assert_eq!(arguments["release"], true);
+                console.push_str("built\n");
 
                 Ok(Built {
                     program: "/built/program".into(),
                     types: HashMap::default(),
+                    defaults: json!({"args": ["a"], "release": false}),
                 })
             };
 
@@ -348,6 +381,10 @@ mod tests {
 
         request(11, "launch", json!({"release": true}));
         request(12, "configurationDone", json!({}));
+
+        let output = next();
+
+        assert_eq!(output["body"]["output"], "built\n");
 
         assert_eq!(next()["request_seq"], 12);
         assert_eq!(next()["request_seq"], 11);

@@ -8,5 +8,5 @@ pub mod lldb_dap;
 mod server;
 mod session;
 
-pub use server::{Built, serve};
+pub use server::{Build, Built, serve};
 pub use session::{Lldb, Reply, Session};
