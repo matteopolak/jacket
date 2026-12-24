@@ -12,7 +12,7 @@ use crate::ir::Ty;
 use crate::lang_items;
 use crate::sema::CompileTime;
 use crate::sema::SourceState;
-use crate::sema::unit_cache::{RunSlot, StoredValue};
+use crate::sema::unit_cache::{RunSlot, StoredValue, Taken, TakenRun};
 use crate::types::TypeKind;
 
 impl Compiler {
@@ -163,6 +163,12 @@ impl Compiler {
             self.count_use(|u| u.run_hit += 1);
             self.effects_answered();
             values.extend(kept.iter().map(StoredValue::value));
+            self.note_taken(Taken::Run(Box::new(TakenRun {
+                thunk: f,
+                results: out.iter().map(|&(ty, g, _)| (ty, g)).collect(),
+                answer: Arc::clone(kept),
+                span,
+            })));
         } else {
             let host_before = self.ct.interp.host.effects();
             let printed_at = self.ide_output_mark();
@@ -233,7 +239,7 @@ impl Compiler {
 
     /// How the compile-time code at `span` is named to someone watching the build: the start
     /// of its expression and where it is, `#run build() (first.jai:18)`.
-    fn run_label(&self, span: Span) -> String {
+    pub(in crate::sema) fn run_label(&self, span: Span) -> String {
         let file = self.src.sources.get(span.file);
         let (line, _) = file.line_col(span.start);
         let text = file

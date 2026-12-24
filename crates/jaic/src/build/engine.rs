@@ -449,12 +449,15 @@ pub(super) fn type_table(
     };
 
     shared.borrow_mut().current.push(id);
-    compiler.refresh_type_table();
+    let made = compiler.refresh_type_table();
+
     shared.borrow_mut().current.pop();
-    let found = compiler.ct.interp.ct_type_table;
+    let found = made
+        .map(|()| compiler.ct.interp.ct_type_table)
+        .map_err(|error| trap(compiler.render(&error)));
 
     shared.borrow_mut().workspace(id)?.compiler = Some(compiler);
-    Ok(found)
+    found
 }
 
 /// `compiler_set_type_info_flags`: applied by the compiler after the running `#run` returns.

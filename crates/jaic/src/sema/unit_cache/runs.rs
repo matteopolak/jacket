@@ -581,7 +581,7 @@ impl Compiler {
     }
 
     /// What `result` is as an answer to keep, when it can be.
-    fn modify_answer(
+    pub(super) fn modify_answer(
         &mut self,
         result: &crate::sema::Result<Vec<(Sym, Value, TypeId)>>,
         what: &str,

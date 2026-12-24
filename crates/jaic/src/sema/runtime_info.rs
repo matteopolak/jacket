@@ -449,20 +449,24 @@ impl Compiler {
     /// enum's value. That type is left out, and a later call that finds it finished makes the
     /// table again. Describing a type can run such code too, so passes nest; each describes the
     /// types the ones around it have not begun.
-    pub fn refresh_type_table(&mut self) {
+    ///
+    /// An error is the compiler's own: something the module cache answered cannot be made again.
+    pub fn refresh_type_table(&mut self) -> Result<()> {
         let key = (
             self.ns.entities.len(),
             self.ty.types.count(),
             self.ty.infos.len(),
         );
 
-        if key == self.ty.snapshot_key
+        if self.ty.taken.is_empty()
+            && key == self.ty.snapshot_key
             && (self.ty.snapshot_unfinished.is_empty()
                 || self.ty.snapshot_unfinished == self.ty.unfinished())
         {
-            return;
+            return Ok(());
         }
 
+        self.recheck_taken()?;
         crate::stats::TYPE_TABLE_PASSES.bump();
         let span = Span::NONE;
 
@@ -524,6 +528,7 @@ impl Compiler {
             self.ty.types.count(),
             self.ty.infos.len(),
         );
+        Ok(())
     }
 
     /// Resolve the plain structs and enums declared at file, module and root level, so their

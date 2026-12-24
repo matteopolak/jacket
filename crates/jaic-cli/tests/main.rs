@@ -112,6 +112,8 @@ mod interpreter_assertions;
 mod language_contracts;
 #[path = "large_data.rs"]
 mod large_data;
+#[path = "late_type_table.rs"]
+mod late_type_table;
 #[path = "llvm_inbounds.rs"]
 mod llvm_inbounds;
 #[path = "llvm_ir_shape.rs"]

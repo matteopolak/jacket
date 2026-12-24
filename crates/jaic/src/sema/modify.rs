@@ -7,21 +7,30 @@
 //! (types and values) is assignable, and the final values select the instance.
 use super::lower::FnCtx;
 use super::scope::{EntityKind, ScopeKind};
-use super::unit_cache::ModifySlot;
+use super::unit_cache::{ModifySlot, Taken};
 use super::{
     Compiler, Diagnostic, ProcId, Result, ScopeId, Span, Sym, TypeId, Value, ast, err, ir,
 };
 use crate::diagnostics::Code;
 use crate::ide::Owner;
 use crate::ir::Ty;
-use crate::sema::SourceState;
+use crate::sema::{Arc, SourceState};
 
 /// The names a `#modify` block sees: those it may assign, those it only reads, and where the
 /// header declares each (a name without an entry is declared at the call).
-struct ModifyNames {
+pub(in crate::sema) struct ModifyNames {
     variables: Vec<(Sym, Value, TypeId)>,
     constants: Vec<(Sym, Value, TypeId)>,
     declared: Vec<(Sym, Span)>,
+}
+
+/// A block the cache answered, as it would have been run (`unit_cache::Taken`).
+pub(in crate::sema) struct TakenModify {
+    scope: ScopeId,
+    block: ast::Block,
+    names: ModifyNames,
+    pub what: String,
+    pub span: Span,
 }
 
 impl Compiler {
@@ -321,6 +330,16 @@ impl Compiler {
         {
             self.count_use(|u| u.modify_hit += 1);
             self.effects_answered();
+            self.note_taken(Taken::Modify(
+                Box::new(TakenModify {
+                    scope: def_scope,
+                    block: block.clone(),
+                    names,
+                    what: what.to_string(),
+                    span,
+                }),
+                Arc::clone(answer),
+            ));
 
             return result;
         }
@@ -338,6 +357,20 @@ impl Compiler {
 
         self.modify_keep(slot, &mark, what, &result);
         result
+    }
+
+    /// Runs a block that the cache answered.
+    pub(in crate::sema) fn rerun_modify(
+        &mut self,
+        taken: TakenModify,
+    ) -> Result<Vec<(Sym, Value, TypeId)>> {
+        self.run_modify_block_thunk(
+            taken.scope,
+            &taken.block,
+            taken.names,
+            &taken.what,
+            taken.span,
+        )
     }
 
     fn run_modify_block_thunk(

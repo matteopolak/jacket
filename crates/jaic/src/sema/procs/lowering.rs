@@ -416,6 +416,7 @@ impl Compiler {
         if let Some(func) = replayed {
             if !self.options.verify_stored_bodies {
                 self.out.program.funcs[func_id.0 as usize] = Some(func);
+                self.note_taken(crate::sema::unit_cache::Taken::Body(id));
 
                 return Ok(());
             }
@@ -440,7 +441,11 @@ impl Compiler {
     }
 
     /// Lower a body into `func_id`, or only typecheck it (`None`: the code is dropped).
-    fn lower_body_code(&mut self, id: ProcId, func_id: Option<ir::FuncId>) -> Result<()> {
+    pub(in crate::sema) fn lower_body_code(
+        &mut self,
+        id: ProcId,
+        func_id: Option<ir::FuncId>,
+    ) -> Result<()> {
         // Body checking is not a constant's value dependency. Actual emitted
         // body uses are recorded in its FnCtx; #assert/type-only scratch uses
         // must not leak into a surrounding callback/global initializer.

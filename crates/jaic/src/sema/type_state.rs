@@ -12,6 +12,8 @@ use crate::types::{StructId, TypeId, Types};
 
 /// Types and what the compile keeps per type.
 pub struct TypeState {
+    /// What the cache answered so far, to be checked again if the type table is read.
+    pub(in crate::sema) taken: super::unit_cache::TakenList,
     /// The type table.
     pub types: Types,
     /// Source and lexical context of nominal enums and distinct types.
@@ -133,6 +135,7 @@ impl TypeState {
             fields_only_info: None,
             snapshot_infos: HashSet::default(),
             in_snapshot: false,
+            taken: Vec::default(),
             snapshot_key: (usize::MAX, 0, 0),
             snapshot_declared: 0,
             snapshot_unfinished: Vec::default(),

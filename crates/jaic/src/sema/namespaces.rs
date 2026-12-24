@@ -75,6 +75,9 @@ pub struct Namespaces {
     pub placeholders_declared: bool,
     /// Overload sets already checked for identical parameter lists.
     pub overload_sets_checked: HashSet<Vec<EntityId>>,
+    /// While something is checked again (`unit_cache::Taken`): how many files there were when it
+    /// was first asked for. A lookup does not see what the program's later files declare.
+    pub(in crate::sema) files_then: Option<u32>,
     /// Imports that found no module: (importing module, wanted module). Metaprograms that
     /// intercept the workspace get a `FAILED_IMPORT` message for each.
     pub failed_imports: Vec<(String, String)>,
@@ -132,6 +135,7 @@ impl Default for Namespaces {
             default_scopes: HashMap::default(),
             placeholders_declared: false,
             overload_sets_checked: HashSet::default(),
+            files_then: None,
             failed_imports: Vec::default(),
             reexport_visiting: Vec::default(),
             thunk_scopes: HashMap::default(),

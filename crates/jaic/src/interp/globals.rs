@@ -417,6 +417,53 @@ impl Interp {
         changed
     }
 
+    /// Puts every global that [`Self::state_changed`] looks at back to what it starts with. What
+    /// each held, for [`Self::put_back`]; `None`, with nothing done, once code has started a
+    /// thread, which may use them at any time.
+    pub fn rewind(&mut self, program: &Program) -> Option<Vec<(u64, Vec<u8>)>> {
+        if self.multi {
+            return None;
+        }
+
+        let mut before = Vec::new();
+        let mut wanted = Vec::new();
+
+        for g in self.state.clone() {
+            let Some(addr) = self.materialized_global(g) else {
+                continue;
+            };
+            let global = &program.globals[g.0 as usize];
+
+            // What a global starts with may point at one no code has used yet.
+            for r in &global.relocs {
+                if let ir::RelocTarget::Global(target) = r.target {
+                    let _ = self.global_addr(program, target);
+                }
+            }
+
+            if !self.initial_contents(program, g, &mut wanted) {
+                continue;
+            }
+
+            let Some(held) = self.read(addr, wanted.len()) else {
+                continue;
+            };
+
+            if held != wanted && self.write(addr, &wanted) {
+                before.push((addr, held));
+            }
+        }
+
+        Some(before)
+    }
+
+    /// Ends what [`Self::rewind`] began.
+    pub fn put_back(&mut self, before: &[(u64, Vec<u8>)]) {
+        for (addr, held) in before {
+            assert!(self.write(*addr, held), "a rewound global can be written");
+        }
+    }
+
     /// Whether global `g`, which code has used, holds its initial contents. `wanted` and `held`
     /// are room to work in.
     fn holds_initial(
@@ -429,6 +476,19 @@ impl Interp {
         let Some(addr) = self.materialized_global(g) else {
             return true;
         };
+
+        if !self.initial_contents(program, g, wanted) {
+            return false;
+        }
+
+        held.resize(wanted.len(), 0);
+        self.memory.read(self.host_addr(addr), held);
+        held == wanted
+    }
+
+    /// Makes `wanted` what global `g` starts with. `false` when it would point at something code
+    /// has not used, so it cannot hold that.
+    fn initial_contents(&mut self, program: &Program, g: GlobalId, wanted: &mut Vec<u8>) -> bool {
         let global = &program.globals[g.0 as usize];
         let size = global.size as usize;
 
@@ -452,9 +512,7 @@ impl Interp {
             );
         }
 
-        held.resize(size, 0);
-        self.memory.read(self.host_addr(addr), held);
-        held == wanted
+        true
     }
 
     /// Where global `g` lives in interpreter memory, if compile-time code has used it.

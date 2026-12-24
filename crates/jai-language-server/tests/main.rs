@@ -198,6 +198,8 @@ mod jacket_toml;
 mod kept_decorations;
 #[path = "late_manifest.rs"]
 mod late_manifest;
+#[path = "late_type_table.rs"]
+mod late_type_table;
 #[path = "lent_for_lints.rs"]
 mod lent_for_lints;
 #[path = "linked_editing.rs"]

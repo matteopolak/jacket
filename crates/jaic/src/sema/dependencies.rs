@@ -182,7 +182,15 @@ impl Compiler {
                 CompileCall::NeedsTypeTable {
                     continuation,
                 } => {
-                    self.refresh_type_table();
+                    if let Err(error) = self.refresh_type_table() {
+                        self.ct
+                            .interp
+                            .cancel_compiler_call(&self.out.program, continuation);
+                        *deferred = Some(error);
+
+                        return Err(crate::interp::Trap::new("the type table cannot be made"));
+                    }
+
                     self.ct.interp.answer_type_table();
 
                     call = self
@@ -259,7 +267,7 @@ impl Compiler {
                 }
 
                 if self.reaches_type_table(function) {
-                    self.refresh_type_table();
+                    self.refresh_type_table()?;
                 }
 
                 self.settle_record_reads();
@@ -305,7 +313,7 @@ impl Compiler {
 
         // Code handed to a thread or to C cannot wait for the table when it reads it.
         if callable && result.is_ok() && self.reaches_type_table(function) {
-            self.refresh_type_table();
+            self.refresh_type_table()?;
         }
 
         // The run that waits for this body goes on to read the messages.

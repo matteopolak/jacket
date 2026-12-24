@@ -57,7 +57,7 @@
 //!
 //! What a hit spares the compiler is also missing from what the compiler can report: which library declarations were resolved, which types exist, which `#run`s ran. So a compile that code can ask for these takes nothing from the cache (`library_epoch`): a workspace whose metaprogram names `Message_Typechecked` or asks for a performance report, and every workspace of a build in which a source names the type table (`SourceMap::may_list_types`).
 //!
-//! A source that names the table can arrive after bodies were taken: a `#run` prints and then a `#load` it decides brings the file. The list then has those bodies' types in another order and may lack some. They cannot be made up for by then: a unit taken from the cache has no syntax tree to check, and starting over would repeat what the runs so far printed and wrote.
+//! A source that names the table can arrive after things were taken: a `#run` prints and then a `#load` it decides brings the file. From then on nothing is taken, and before the table is read, what was taken is checked and run as without a cache, for the types that makes (`recheck.rs`). The types are in the order of their declarations, so when they were made does not show.
 //!
 //! ## Compile-time answers
 //!
@@ -89,6 +89,7 @@ mod memory;
 mod names;
 mod params;
 mod program_files;
+mod recheck;
 mod runs;
 mod slots;
 pub(in crate::sema) use export::relative_to;
@@ -105,6 +106,7 @@ pub(in crate::sema) use marks::MarkIndex;
 pub use marks::{MarkEntity, MarkImport, MarkLocal, MarkSpan, StoredMarks};
 pub use memory::{CacheStats, Lookup, UnitCache, UnitKey, UnitUses};
 pub(in crate::sema) use program_files::FileKeys as ProgramFileKeys;
+pub(in crate::sema) use recheck::{Taken, TakenList, TakenRun};
 pub(in crate::sema) use runs::{ModifySlot, RunSlot};
 pub use runs::{RunSnapshot, StoredModify, StoredValue};
 pub(in crate::sema) use slots::BodySlot;

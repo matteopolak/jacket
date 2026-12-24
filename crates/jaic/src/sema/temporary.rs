@@ -53,6 +53,15 @@ impl Temporary {
         self.depth > 0
     }
 
+    /// Has the runs inside the one going on start with the context `start`, where `changed` says
+    /// whether a global had changed. What it was before, to be given back the same way.
+    pub(in crate::sema) fn restart(&mut self, start: Vec<u8>, changed: bool) -> (Vec<u8>, bool) {
+        (
+            std::mem::replace(&mut self.context, start),
+            std::mem::replace(&mut self.changed, changed),
+        )
+    }
+
     /// Whether `g` is memory of temporary storage.
     pub(crate) fn holds(&self, g: ir::GlobalId) -> bool {
         self.buffers.contains(&g)
