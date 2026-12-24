@@ -1,5 +1,9 @@
 # Included by jacket's CMake project after GLFW's own, with JACKET_SOURCE naming GLFW's source.
 # GLFW builds one library, static or shared; this adds the shared one from the same sources.
+# SDL compiles this Wayland protocol too: GLFW's copy has a name of its own, so a program can link both.
+target_compile_definitions(glfw PRIVATE
+  wp_fractional_scale_manager_v1_interface=glfw_wp_fractional_scale_manager_v1_interface)
+
 get_target_property(glfw_sources glfw SOURCES)
 set(compiled)
 foreach(source IN LISTS glfw_sources)

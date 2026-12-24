@@ -25,6 +25,8 @@ library = "liblz4"
 [build]
 include = ["lib"]
 units = ["lib/lz4.c", "lib/lz4hc.c", "lib/lz4frame.c", "lib/xxhash.c"]
+# Its copy of xxHash has names of its own, as in lz4's own build, so a program can link the xxHash recipe too.
+defines = ["XXH_NAMESPACE=LZ4_"]
 
 # Exports the API from the DLL.
 [build.windows]
