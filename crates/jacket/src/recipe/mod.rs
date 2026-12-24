@@ -34,6 +34,7 @@ mod fetch;
 pub mod format;
 mod needs;
 mod notices;
+mod packages;
 mod patch;
 mod target;
 use std::collections::BTreeMap;
@@ -335,6 +336,9 @@ struct File {
     build: Table,
     #[serde(default)]
     when: Vec<When>,
+    /// What to install for a system header, by the header.
+    #[serde(default)]
+    packages: BTreeMap<String, packages::Packages>,
 }
 
 /// What a recipe with no `systems` builds for.
@@ -396,6 +400,9 @@ pub struct Resolved {
     pub patches: Vec<(String, String)>,
     /// The headers that stand for the target's own, as (name, text); empty when those are read.
     pub system_headers: Vec<(String, String)>,
+    /// `[packages]`, which only an error reads.
+    #[serde(skip)]
+    pub packages: BTreeMap<String, packages::Packages>,
 }
 
 impl Resolved {
@@ -816,6 +823,7 @@ impl Recipe {
             files,
             patches,
             system_headers,
+            packages: self.file.packages.clone(),
         })
     }
 

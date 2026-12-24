@@ -134,3 +134,19 @@ build.units = [
     "src/rglfw.c",
     "src/utils.c",
 ]
+
+# What to install when the build does not find a header.
+[packages]
+"GL/gl.h" = { apt = "libgl-dev", dnf = "mesa-libGL-devel", pacman = "libglvnd" }
+"X11/XKBlib.h" = { apt = "libx11-dev", dnf = "libX11-devel", pacman = "libx11" }
+"X11/Xatom.h" = { apt = "x11proto-dev", dnf = "xorg-x11-proto-devel", pacman = "xorgproto" }
+"X11/Xcursor/Xcursor.h" = { apt = "libxcursor-dev", dnf = "libXcursor-devel", pacman = "libxcursor" }
+"X11/Xlib.h" = { apt = "libx11-dev", dnf = "libX11-devel", pacman = "libx11" }
+"X11/Xmd.h" = { apt = "x11proto-dev", dnf = "xorg-x11-proto-devel", pacman = "xorgproto" }
+"X11/Xresource.h" = { apt = "libx11-dev", dnf = "libX11-devel", pacman = "libx11" }
+"X11/cursorfont.h" = { apt = "libx11-dev", dnf = "libX11-devel", pacman = "libx11" }
+"X11/extensions/XInput2.h" = { apt = "libxi-dev", dnf = "libXi-devel", pacman = "libxi" }
+"X11/extensions/Xinerama.h" = { apt = "libxinerama-dev", dnf = "libXinerama-devel", pacman = "libxinerama" }
+"X11/extensions/Xrandr.h" = { apt = "libxrandr-dev", dnf = "libXrandr-devel", pacman = "libxrandr" }
+"X11/extensions/shape.h" = { apt = "libxext-dev", dnf = "libXext-devel", pacman = "libxext" }
+"X11/keysym.h" = { apt = "x11proto-dev", dnf = "xorg-x11-proto-devel", pacman = "xorgproto" }

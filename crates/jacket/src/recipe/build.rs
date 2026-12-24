@@ -6,8 +6,10 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use jaic::target::Target;
+use jaic_toolchain::Lookup;
 use jaic_toolchain::libclang::{self, Libclang};
 use jaic_toolchain::package::Need;
+use jaic_toolchain::package::PackageManager;
 use jaic_toolchain::{Host, Overrides, System as ThisMachine};
 use serde::Serialize;
 
@@ -16,6 +18,7 @@ use super::compile::{Compilers, import_library, version_of};
 use super::fetch::{Staging, publish, remove};
 use super::format::SourceKind;
 use super::notices;
+use super::packages;
 use super::patch;
 use super::target::{self, Headers};
 use super::{Cache, Fetched, Recipe, Resolved, System, order};
@@ -287,11 +290,16 @@ impl Cache {
 
         generate(
             &resolved, system, &source, tools, &libclang, &headers, &module,
-        )?;
+        )
+        .and_then(|()| match &builder {
+            Some(builder) => builder.build(&resolved, &source, &module, needs),
+            None => Ok(()),
+        })
+        .map_err(|error| {
+            let lookup = Lookup::new(&jaic_toolchain::System);
 
-        if let Some(builder) = &builder {
-            builder.build(&resolved, &source, &module, needs)?;
-        }
+            packages::note(error, &resolved.packages, PackageManager::detect(&lookup))
+        })?;
 
         finish(&resolved, &source, &module, &libraries)?;
         publish(staging.path(), &dir)?;

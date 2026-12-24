@@ -44,7 +44,8 @@ impl PackageManager {
     }
 
     /// The command that installs `packages` (already spelled for this manager).
-    fn install(self, packages: &str) -> String {
+    #[must_use]
+    pub fn install(self, packages: &str) -> String {
         match self {
             PackageManager::Brew => format!("brew install {packages}"),
             PackageManager::Apt => format!("apt install {packages}"),
