@@ -32,7 +32,9 @@ Map_File_Info :: struct {
 //
 // ```jai
 // Files :: #import "Extensions/File";
-// base := Files.temp_root();
+// folder := Files.make_temp_dir("jai-doc-");
+// defer Files.remove_temp_dir(*folder);
+// base := folder.path;
 // path := tprint("%/jai-doc-tell.bin", base);
 // defer file_delete(path);
 // assert(write_entire_file(path, "abc"));
@@ -54,7 +56,9 @@ file_tell :: (file: File) -> (success: bool, position: s64) {
 //
 // ```jai
 // Files :: #import "Extensions/File";
-// base := Files.temp_root();
+// folder := Files.make_temp_dir("jai-doc-");
+// defer Files.remove_temp_dir(*folder);
+// base := folder.path;
 // path := tprint("%/jai-doc-write-string.bin", base);
 // defer file_delete(path);
 // file, ok := file_open(path, for_writing = true);
@@ -78,7 +82,9 @@ file_write :: inline (file: *File, data: string) -> bool {
 //
 // ```jai
 // Files :: #import "Extensions/File";
-// base := Files.temp_root();
+// folder := Files.make_temp_dir("jai-doc-");
+// defer Files.remove_temp_dir(*folder);
+// base := folder.path;
 // path := tprint("%/jai-doc-write-builder.bin", base);
 // defer file_delete(path);
 // builder: String_Builder;
@@ -118,7 +124,9 @@ file_write :: (file: *File, builder: *String_Builder, do_reset := true) -> bool 
 //
 // ```jai
 // Files :: #import "Extensions/File";
-// base := Files.temp_root();
+// folder := Files.make_temp_dir("jai-doc-");
+// defer Files.remove_temp_dir(*folder);
+// base := folder.path;
 // path := tprint("%/jai-doc-read-rest.bin", base);
 // defer file_delete(path);
 //
@@ -177,7 +185,9 @@ read_entire_file :: (f: File, zero_terminated := false) -> string, bool {
 //
 // ```jai
 // Files :: #import "Extensions/File";
-// base := Files.temp_root();
+// folder := Files.make_temp_dir("jai-doc-");
+// defer Files.remove_temp_dir(*folder);
+// base := folder.path;
 // path := tprint("%/jai-doc-read-entire.txt", base);
 // defer file_delete(path);
 //
@@ -205,7 +215,9 @@ read_entire_file :: (name: string, zero_terminated := false, log_errors := false
 //
 // ```jai
 // Files :: #import "Extensions/File";
-// base := Files.temp_root();
+// folder := Files.make_temp_dir("jai-doc-");
+// defer Files.remove_temp_dir(*folder);
+// base := folder.path;
 // path := tprint("%/jai-doc-write-entire.txt", base);
 // defer file_delete(path);
 //
@@ -255,7 +267,9 @@ write_entire_file :: (name: string, builder: *String_Builder, do_reset := true) 
 //
 // ```jai
 // Files :: #import "Extensions/File";
-// base := Files.temp_root();
+// folder := Files.make_temp_dir("jai-doc-");
+// defer Files.remove_temp_dir(*folder);
+// base := folder.path;
 // path := tprint("%/jai-doc-map-file.txt", base);
 // defer file_delete(path);
 //

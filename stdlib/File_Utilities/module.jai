@@ -11,7 +11,9 @@
 // ```jai
 // Files :: #import "Extensions/File";
 // #import "File";
-// base := Files.temp_root();
+// folder := Files.make_temp_dir("jai-doc-");
+// defer Files.remove_temp_dir(*folder);
+// base := folder.path;
 // path := tprint("%/jai-doc-file-utilities.txt", base);
 // defer file_delete(path);
 //
@@ -40,7 +42,9 @@
     // ```jai
     // Files :: #import "Extensions/File";
     // #import "File";
-    // base := Files.temp_root();
+    // folder := Files.make_temp_dir("jai-doc-");
+    // defer Files.remove_temp_dir(*folder);
+    // base := folder.path;
     // root := tprint("%/jai-doc-delete-tree", base);
     //
     // assert(make_directory_if_it_does_not_exist(tprint("%/a/b", root), recursive = true));

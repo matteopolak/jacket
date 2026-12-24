@@ -8,7 +8,9 @@
 //
 // ```jai
 // Files :: #import "Extensions/File";
-// base := Files.temp_root();
+// folder := Files.make_temp_dir("jai-doc-");
+// defer Files.remove_temp_dir(*folder);
+// base := folder.path;
 // path := tprint("%/jai-doc-file-module.txt", base);
 // defer file_delete(path);
 //

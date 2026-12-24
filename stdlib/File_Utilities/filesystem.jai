@@ -4,7 +4,9 @@
 // ```jai
 // Files :: #import "Extensions/File";
 // #import "File";
-// base := Files.temp_root();
+// folder := Files.make_temp_dir("jai-doc-");
+// defer Files.remove_temp_dir(*folder);
+// base := folder.path;
 // root := tprint("%/jai-doc-is-directory", base);
 // file := tprint("%/file", root);
 // defer {
@@ -54,7 +56,9 @@ is_directory :: (path: string) -> bool, success: bool {
 // ```jai
 // Files :: #import "Extensions/File";
 // #import "File";
-// base := Files.temp_root();
+// folder := Files.make_temp_dir("jai-doc-");
+// defer Files.remove_temp_dir(*folder);
+// base := folder.path;
 // root := tprint("%/jai-doc-visit-files", base);
 // defer {
 //     file_delete(tprint("%/top", root));
@@ -103,7 +107,9 @@ visit_files :: (dir_name: string, recursive: bool, user_data: $T, proc: (info: *
 // ```jai
 // Files :: #import "Extensions/File";
 // #import "File";
-// base := Files.temp_root();
+// folder := Files.make_temp_dir("jai-doc-");
+// defer Files.remove_temp_dir(*folder);
+// base := folder.path;
 // path := tprint("%/jai-doc-exists.txt", base);
 // defer file_delete(path);
 // assert(!file_exists(path));
@@ -131,7 +137,9 @@ file_exists :: (path: string) -> bool {
 // ```jai
 // Files :: #import "Extensions/File";
 // #import "File";
-// base := Files.temp_root();
+// folder := Files.make_temp_dir("jai-doc-");
+// defer Files.remove_temp_dir(*folder);
+// base := folder.path;
 // path := tprint("%/jai-doc-modtime.txt", base);
 // defer file_delete(path);
 //
@@ -162,7 +170,9 @@ file_modtime_and_size :: (file_path: string) -> (modtime: Apollo_Time, size: s64
 // ```jai
 // Files :: #import "Extensions/File";
 // #import "File";
-// base := Files.temp_root();
+// folder := Files.make_temp_dir("jai-doc-");
+// defer Files.remove_temp_dir(*folder);
+// base := folder.path;
 // path := tprint("%/jai-doc-file-modtime.txt", base);
 // defer file_delete(path);
 // assert(write_entire_file(path, "x"));
@@ -185,7 +195,9 @@ file_modtime :: (file_path: string) -> (modtime: Apollo_Time, file_exists: bool)
 // ```jai
 // Files :: #import "Extensions/File";
 // #import "File";
-// base := Files.temp_root();
+// folder := Files.make_temp_dir("jai-doc-");
+// defer Files.remove_temp_dir(*folder);
+// base := folder.path;
 // source := tprint("%/jai-doc-copy-source.txt", base);
 // dest := tprint("%/jai-doc-copy-dest.txt", base);
 // defer {
@@ -249,7 +261,9 @@ copy_file :: (source: string, dest: string, silent := true) -> bool {
 // ```jai
 // Files :: #import "Extensions/File";
 // #import "File";
-// base := Files.temp_root();
+// folder := Files.make_temp_dir("jai-doc-");
+// defer Files.remove_temp_dir(*folder);
+// base := folder.path;
 // current := tprint("%/jai-doc-replace.txt", base);
 // fresh := tprint("%/jai-doc-replace.new", base);
 // defer {
@@ -281,7 +295,9 @@ atomic_file_replace_or_just_rename_if_destination_file_does_not_exist :: (old_fi
 // ```jai
 // Files :: #import "Extensions/File";
 // #import "File";
-// base := Files.temp_root();
+// folder := Files.make_temp_dir("jai-doc-");
+// defer Files.remove_temp_dir(*folder);
+// base := folder.path;
 // root := tprint("%/jai-doc-file-list", base);
 // defer {
 //     file_delete(tprint("%/a.txt", root));
@@ -328,7 +344,9 @@ file_list :: (path: string, recursive := false, follow_directory_symlinks := tru
 // ```jai
 // Files :: #import "Extensions/File";
 // #import "File";
-// base := Files.temp_root();
+// folder := Files.make_temp_dir("jai-doc-");
+// defer Files.remove_temp_dir(*folder);
+// base := folder.path;
 // source := tprint("%/jai-doc-copy-tree", base);
 // dest := tprint("%/jai-doc-copy-tree-copy", base);
 // defer {
