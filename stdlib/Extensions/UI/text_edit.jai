@@ -839,6 +839,7 @@ undo_edit :: (edit: *Text_Edit) -> bool {
     defer touch(edit);
     ok, cursor := undo(changing(edit));
     if ok {
+        edit.goal_x = -1;
         edit.cursor = min(cursor, text_buffer(edit).length);
         edit.anchor = edit.cursor;
     }
@@ -862,6 +863,7 @@ redo_edit :: (edit: *Text_Edit) -> bool {
     defer touch(edit);
     ok, cursor := redo(changing(edit));
     if ok {
+        edit.goal_x = -1;
         edit.cursor = min(cursor, text_buffer(edit).length);
         edit.anchor = edit.cursor;
     }

@@ -282,6 +282,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 
 #### Standard library
 
+- Moving up or down after undo in an `Extensions/UI` editor keeps the current column.
 - A minimized window no longer logs a zero-size warning for every `Extensions/UI` widget.
 - Resizing a terminal view during a mouse drag no longer crashes the program on copy.
 - A read-only `Extensions/UI` text editor is no longer changed by Ctrl+Z or Ctrl+Y.

@@ -70,6 +70,25 @@
         expect_equal(contents(*app.edit), "");
     } @test
 
+    vertical_movement_after_undo_starts_from_the_restored_column :: () {
+        ui := headless(.{ width = 400, height = 200 });
+        edit: Text_Edit;
+
+        defer free(*ui);
+        defer free(*edit);
+        set_contents(*edit, "a long first line\nsecond long line\nthird long line");
+        insert_text(*edit, "x"); // at the start, where undo puts the caret back
+        move_caret(*edit, 10);
+        handle_key(*ui, *edit, .{ kind = .KEY, key = .ARROW_DOWN }, .{}, .{}, 10);
+        undo_edit(*edit);
+        handle_key(*ui, *edit, .{ kind = .KEY, key = .ARROW_DOWN }, .{}, .{}, 10);
+
+        line, column := caret_position(*edit);
+
+        expect_equal(line, 1);
+        expect_equal(column, 0);
+    } @test
+
     typing_edits_the_focused_editor :: () {
         app: Editor_App;
 
