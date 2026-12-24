@@ -337,7 +337,8 @@ main :: () {
 
     // cmpxchg16b: d:a against [mem]; on a match c:b is stored.
     {
-        cell: [2] u64 = .[0x1111, 0x2222];
+        // `cmpxchg16b` faults on an operand that is not aligned to 16 bytes.
+        cell: [2] u64 #align 16 = .[0x1111, 0x2222];
         pcell := cell.data;
         d: u64 = 0x2222;
         a: u64 = 0x1111;

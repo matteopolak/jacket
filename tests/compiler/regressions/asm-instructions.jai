@@ -4,6 +4,7 @@
 // execution computes, over every pair of a set of edge inputs (a zero mask among them). Each
 // result and flag goes into a hash; `#run` and the program must agree on it.
 #import "Basic";
+#import "Machine_X64";
 
 inputs := u64.[0, 1, 2, 3, 0x80000000, 0x7fffffff, 0xffffffff, 0x8000_0000_0000_0000, 0xffff_ffff_ffff_ffff, 0x9E3779B97F4A7C15, 0x00FF_00FF_00FF_00FF, 0x1234_5678_9abc_def0, 64, 32, 63, 31, 0x0804];
 
@@ -136,6 +137,15 @@ aes :: (x: u64, y: u64) {
 
     mix(out[0]);
     mix(out[1]);
+}
+
+// The 256-bit forms need VAES and VPCLMULQDQ, which AVX2 does not include: Skylake and Coffee Lake stop at
+// them as illegal instructions. They have a hash of their own, compared only where the CPU has them.
+wide_aes :: (x: u64, y: u64) {
+    a := u64.[x, y, x * 3, y * 5];
+    b := u64.[y, x, ~x, ~y];
+    pa := a.data;
+    pb := b.data;
     wide: [4] u64;
     pw := wide.data;
 
@@ -159,7 +169,16 @@ run :: () -> u64 {
     return h;
 }
 
+run_wide :: () -> u64 {
+    h = 1469598103934665603;
+
+    for x: inputs for y : inputs wide_aes(x, y);
+
+    return h;
+}
+
 COMPILE_TIME :: #run run();
+COMPILE_TIME_WIDE :: #run run_wide();
 
 main :: () {
     h = 1469598103934665603;
@@ -168,6 +187,17 @@ main :: () {
     if computed != COMPILE_TIME {
         print("FAIL: 0x% when run, 0x% at compile time\n", formatInt(computed, base = 16), formatInt(COMPILE_TIME, base = 16));
         exit(1);
+    }
+
+    leaves := get_cpu_info().feature_leaves;
+
+    if check_feature(leaves, .VAES) && check_feature(leaves, .VPCLMULQDQ) {
+        computed_wide := run_wide();
+
+        if computed_wide != COMPILE_TIME_WIDE {
+            print("FAIL: wide AES gives 0x% when run, 0x% at compile time\n", formatInt(computed_wide, base = 16), formatInt(COMPILE_TIME_WIDE, base = 16));
+            exit(1);
+        }
     }
 
     print("asm instructions match\n");
