@@ -124,7 +124,13 @@ scan_next_token :: (lexer: *J.Lexer) -> *J.Token {
             return token;
         }
 
-        return make_one_character_token(lexer, .ERROR);
+        result := claim_token_slot(lexer);
+        result.type = .ERROR;
+        result.l0 = line;
+        result.c0 = column;
+        close_token_span(lexer, result);
+
+        return result;
     }
 
     token_type, width := punctuation(lexer);

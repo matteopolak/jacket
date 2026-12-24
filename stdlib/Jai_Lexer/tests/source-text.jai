@@ -114,6 +114,16 @@ main :: () {
     assert(tokens(*lexer, "1. 1..2 1e5 1e-1") == "1 1 DOUBLE_DOT 2 100000 0.1");
     assert(!lexer.reported_error);
 
+    // A bad here-string header is one error token at the `#string`, and no input is lost.
+    assert(tokens(*lexer, "#string,bogus") == "ERROR bogus");
+    assert(tokens(*lexer, "#string 5 abc") == "ERROR 5 abc");
+    L.set_input_from_string(*lexer, "x #string 5");
+    L.eat_token(*lexer);
+    error := L.peek_next_token(*lexer);
+
+    assert(error.type == .ERROR && error.l0 == 1 && error.c0 == 3);
+    assert(lexer.reported_error);
+
     print("ok\n");
 }
 
