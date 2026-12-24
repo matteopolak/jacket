@@ -216,9 +216,10 @@ new_step_id :: (stack: *Undo_Stack) -> u64 {
 
 // The id of the state the scene is in: that of the newest step that changed it. A count of steps would not do, as
 // undoing one and making another gives a different scene with as many. Steps on a struct the editor owns (render,
-// physics, navigation, theme) are undoable too but are not part of the scene.
+// physics, navigation, theme) are undoable too but are not part of the scene, and neither are those made while playing.
 scene_step :: (ed: *Editor) -> u64 {
-    for < ed.undo.done if !it.raw return it.id;
+    steps := ifx ed.has_snapshot then ed.undo_mark else ed.undo.done.count;
+    for < array_view(ed.undo.done, 0, steps) if !it.raw return it.id;
     return ed.undo.base;
 }
 

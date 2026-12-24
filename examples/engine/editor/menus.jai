@@ -57,13 +57,20 @@ open_scene_file :: (ed: *Editor, path: string) -> Scene_Load {
     return loaded;
 }
 
-// Writes the scene to a file and remembers the path. Returns false when it cannot be written.
+// Writes the scene to a file and remembers the path. While playing that is the scene from before Play, which Stop
+// brings back, and not what the game has made of it. Returns false when it cannot be written.
 editor_save_scene :: (ed: *Editor, path: string) -> bool {
     if !path.count return false;
 
-    preview := timeline_suspend_preview(ed);
-    written := save_scene(*ed.game.world, *ed.game.assets, path);
-    timeline_resume_preview(ed, preview);
+    written: bool;
+
+    if ed.has_snapshot {
+        written = write_entire_file(path, ed.snapshot);
+    } else {
+        preview := timeline_suspend_preview(ed);
+        written = save_scene(*ed.game.world, *ed.game.assets, path);
+        timeline_resume_preview(ed, preview);
+    }
 
     if !written {
         log("Cannot write the scene %", path, level = .ERROR);

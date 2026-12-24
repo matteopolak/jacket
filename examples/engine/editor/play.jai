@@ -30,6 +30,7 @@ scene_entities :: (world: *World) -> [..] Entity {
 take_snapshot :: (ed: *Editor) {
     game := ed.game;
 
+    timeline_restore(ed); // its preview is only on the screen, not in the scene
     Basic.free(ed.snapshot.data);
     ed.snapshot = scene_to_string(*game.world, *game.assets);
 
@@ -112,6 +113,9 @@ restore_snapshot :: (ed: *Editor) {
     for *ed.undo.undone free_command(it);
 
     ed.undo.undone.count = 0;
+
+    // What the timeline remembers of the entity is from the game that ends here.
+    timeline_release_capture(*ed.timeline);
 
     clear(world);
 

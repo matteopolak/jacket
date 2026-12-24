@@ -125,6 +125,68 @@ scene_files_a_bad_file_changes_nothing :: (t: *Test) {
     expect(is_playing(ed));
 } @test
 
+scene_files_saving_while_playing_keeps_the_scene_from_before :: (t: *Test) {
+    f: Scene_Files;
+
+    open_scene_files(*f);
+    defer close_scene_files(*f);
+    ed := f.ed;
+    world := *f.game.world;
+
+    e := find_entity(world, "first");
+
+    rename_entity(ed, e, "edited");
+    expect(editor_save_scene(ed, f.first));
+    wanted := file_text(f.first);
+
+    rename_entity(ed, e, "first");
+    rename_entity(ed, e, "edited");
+    expect(scene_is_dirty(ed));
+
+    editor_play(ed);
+    get(world, e, Transform).position.x = 50; // the simulation moved it
+    rename_entity(ed, e, "edited while playing");
+
+    expect(editor_save_scene(ed, f.first));
+    expect_equal(file_text(f.first), wanted);
+    expect(!scene_is_dirty(ed)); // edits made while playing are not part of the scene
+
+    editor_stop(ed);
+    expect(!scene_is_dirty(ed));
+    expect(undo(ed));
+    expect(scene_is_dirty(ed));
+} @test
+
+// A timeline preview is on the screen only: neither the game nor the saved file gets it.
+scene_files_saving_while_playing_leaves_the_timeline_preview_out :: (t: *Test) {
+    f: Scene_Files;
+
+    open_scene_files(*f);
+    defer close_scene_files(*f);
+    ed := f.ed;
+    world := *f.game.world;
+
+    e := spawn_with(world, Name.{ intern("lamp") }, Transform.{}, Light.{ intensity = 3 });
+
+    timeline_set_entity(ed, e);
+    track := timeline_add_track(ed, "Light.intensity");
+
+    timeline_add_key(ed, track, 0, 1);
+    timeline_add_key(ed, track, 2, 9);
+    timeline_scrub(ed, 2);
+
+    editor_play(ed);
+    timeline_scrub(ed, 1);
+    expect(editor_save_scene(ed, f.first));
+    expect(contains(file_text(f.first), "\"intensity\": 3"));
+
+    // What the timeline remembered while playing went with the game.
+    get(world, e, Light).intensity = 20;
+    editor_stop(ed);
+    timeline_restore(ed);
+    expect_equal(get(world, e, Light).intensity, 3.0);
+} @test
+
 scene_files_the_dirty_mark_knows_which_edit_was_saved :: (t: *Test) {
     f: Scene_Files;
 
