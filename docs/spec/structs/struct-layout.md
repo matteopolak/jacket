@@ -34,6 +34,8 @@ Line :: struct (T: Type, ALIGNMENT: int) #align ALIGNMENT {
 - Allocators promise 16-byte alignment. For a type that needs more, `New`, dynamic arrays and the standard containers check the pointer they get and assert when it is not aligned. Give them an allocator that aligns that far, such as a `Pool` with its `alignment` set.
 - `Handle_Pool` and `Object_Pool` reject such a type at compile time.
 
+A member can also sit below its type's alignment, with `#align N` on it or in a `#no_padding` struct. Reading and writing it through the struct assumes no alignment. An `Any` or a by-value argument made from it holds an aligned copy. A pointer to it, such as `*p.d` or a view of an array member, is used like any other pointer, so on a target that faults on unaligned access, copy the value out instead of passing the pointer on. The atomic operations take such a pointer too and need it aligned: some targets fault and others lose speed or atomicity, so keep a member used atomically at its natural alignment.
+
 ## Size
 
 The byte size of a struct counts the storage for every member plus any padding between members. The target platform does not determine that size. A struct cannot be sized until the types of all its members are known, and the compiler derives the size from those member types.[9][10][11][12]

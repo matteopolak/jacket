@@ -807,7 +807,13 @@ impl Compiler {
                 ty,
                 addr,
             } => {
-                let value = self.ir_ty(ty).map_or(addr, |t| f.b.load(t, addr));
+                let value = match self.ir_ty(ty) {
+                    Some(t) => f.b.load(t, addr),
+                    // Code that gets a value's address reads it as aligned, so an under-aligned
+                    // member is handed on as a copy.
+                    None if f.b.is_under_aligned(addr) => self.aligned_copy(f, ty, addr, span)?,
+                    None => addr,
+                };
 
                 if !f.type_only
                     && let Some(record) = &mut f.lifetimes

@@ -10,6 +10,7 @@ use crate::sema::{
     Arc, Compiler, EntityId, PreludeType, ProcTypeParams, Result, ScopeId, Span, Sym, TypeId, ast,
     err, ir,
 };
+use crate::types::Field;
 use crate::types::{ArrayKind, LayoutState, StructId, TypeKind};
 
 impl Compiler {
@@ -151,6 +152,7 @@ impl Compiler {
             match step {
                 PathStep::Offset(o) => offset += o,
                 PathStep::Deref => return Ok(None),
+                PathStep::UnderAligned => {}
             }
         }
 
@@ -176,6 +178,63 @@ impl Compiler {
             line: at("line_number")?,
             column: at("character_number")?,
         })
+    }
+
+    /// Whether a `member` at `offset` in an `owner` may be at an address that is not a multiple of
+    /// its alignment: `#align` below it, or `#no_padding`, whose size spaces an array's elements.
+    pub(in crate::sema) fn under_aligned(
+        &mut self,
+        owner: TypeId,
+        offset: u64,
+        member: TypeId,
+        span: Span,
+    ) -> Result<bool> {
+        let owner = self.ty.types.repr_struct(owner);
+        let Some(s) = self.ty.types.as_struct(owner) else {
+            return Ok(false);
+        };
+        let info = self.ty.types.struct_info(s);
+
+        // Nearly every struct: nothing to work out per access.
+        if !info.under_aligned_members {
+            return Ok(false);
+        }
+
+        let layout = (info.align, info.size);
+
+        self.placed_below_alignment(offset, layout, member, span)
+    }
+
+    /// Whether any of the `fields` of a struct of this alignment and size is such a member.
+    pub(in crate::sema) fn any_under_aligned(
+        &mut self,
+        fields: &[Field],
+        layout: (u64, u64),
+        span: Span,
+    ) -> Result<bool> {
+        for field in fields {
+            if self.placed_below_alignment(field.offset, layout, field.ty, span)? {
+                return Ok(true);
+            }
+        }
+
+        Ok(false)
+    }
+
+    /// Whether a `member` at `offset`, in a struct of this alignment and size, is at an address
+    /// that need not be a multiple of the member's alignment.
+    fn placed_below_alignment(
+        &mut self,
+        offset: u64,
+        (align, size): (u64, u64),
+        member: TypeId,
+        span: Span,
+    ) -> Result<bool> {
+        // The lowest set bit: the largest power of two that divides the offset, the alignment and
+        // the size, which spaces the elements of an array.
+        let guaranteed = (offset | align | size).isolate_lowest_one();
+
+        Ok(guaranteed != 0 && guaranteed < self.align_of(member, span)?)
     }
 
     /// `find_member`, skipping structs already searched: `using` pointers can form a cycle
@@ -207,11 +266,14 @@ impl Compiler {
             .enumerate()
             .find(|(_, f)| f.name == Some(name))
         {
-            return Ok(Some((
-                Few::one(PathStep::Offset(f.offset)),
-                f.ty,
-                Some((s, index)),
-            )));
+            let (offset, fty) = (f.offset, f.ty);
+            let mut path = Few::one(PathStep::Offset(offset));
+
+            if self.under_aligned(ty, offset, fty, span)? {
+                path.push(PathStep::UnderAligned);
+            }
+
+            return Ok(Some((path, fty, Some((s, index)))));
         }
 
         let no_filters = UsingFilters::default();
@@ -221,7 +283,7 @@ impl Compiler {
         // Only a search that goes on into `using` members needs to remember `s`.
         searched.push(s);
 
-        if let Some(found) = self.find_promoted_member(candidates, span, searched)? {
+        if let Some(found) = self.find_promoted_member(candidates, Some(ty), span, searched)? {
             // The access goes through the `using` member without naming it.
             self.note_converting_members(ty);
 
@@ -278,6 +340,8 @@ impl Compiler {
     pub(super) fn find_promoted_member(
         &mut self,
         candidates: Vec<(TypeId, u64, Sym)>,
+        // The struct holding the `using` members, once it is laid out.
+        owner: Option<TypeId>,
         span: Span,
         searched: &mut Vec<StructId>,
     ) -> Result<Option<MemberResolution>> {
@@ -289,6 +353,12 @@ impl Compiler {
 
             if let Some((path, ty, origin)) = self.find_member_in(inner, name, span, searched)? {
                 let mut full = Few::one(PathStep::Offset(offset));
+
+                if let Some(owner) = owner
+                    && self.under_aligned(owner, offset, field_ty, span)?
+                {
+                    full.push(PathStep::UnderAligned);
+                }
 
                 if deref {
                     full.push(PathStep::Deref);
@@ -545,6 +615,28 @@ impl Compiler {
         Ok(self.find_member(target, name, Span::NONE)?.is_some())
     }
 
+    /// A copy of the `ty` value at `addr` where the type's alignment holds.
+    pub fn aligned_copy(
+        &mut self,
+        f: &mut FnCtx,
+        ty: TypeId,
+        addr: ir::Val,
+        span: Span,
+    ) -> Result<ir::Val> {
+        let size = self.size_of(ty, span)?;
+        let align = self.align_of(ty, span)?;
+        let copy = f.b.alloca(size.max(1), align);
+
+        f.b.copy(copy, addr, size);
+        Ok(copy)
+    }
+
+    pub(in crate::sema) fn mark_under_aligned(&mut self, f: &mut FnCtx, addr: ir::Val) {
+        let ptr_bytes = self.options.layout.ptr_bytes();
+
+        f.b.mark_under_aligned(addr, ptr_bytes);
+    }
+
     pub(in crate::sema) fn apply_path(
         &mut self,
         f: &mut FnCtx,
@@ -555,6 +647,10 @@ impl Compiler {
             addr = match step {
                 PathStep::Offset(o) => f.b.ptr_offset(addr, *o),
                 PathStep::Deref => f.b.load(Ty::Ptr, addr),
+                PathStep::UnderAligned => {
+                    self.mark_under_aligned(f, addr);
+                    addr
+                }
             };
         }
 

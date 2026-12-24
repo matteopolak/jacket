@@ -1242,7 +1242,7 @@ fn flat_offset(path: &[structs::PathStep]) -> u64 {
     path.iter()
         .map(|step| match step {
             structs::PathStep::Offset(offset) => *offset,
-            structs::PathStep::Deref => 0,
+            structs::PathStep::Deref | structs::PathStep::UnderAligned => 0,
         })
         .sum()
 }

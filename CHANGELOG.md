@@ -134,6 +134,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - `a, b := ifx c then f() else g();` gives each name its own value, not the first one twice.
 - `jaifmt --stdin` says why it refuses input, and accepts empty input.
 - `#bake_arguments` that fixes every polymorph variable runs the `#modify` block on the values.
+- Members below their type's alignment (`#align`, `#no_padding`) no longer fault on strict-alignment targets.
 - `return 1, b = 2;` works when the first result has no name.
 - A `return` that writes one result twice is an error.
 - A named `return` that leaves out an unnamed result is a compile error, not a run-time trap.
