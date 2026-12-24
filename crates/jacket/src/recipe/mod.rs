@@ -196,6 +196,14 @@ const SHIPPED: &[Shipped] = &[
         ],
     ),
     (
+        "sokol",
+        include_str!("../../../../tools/bindings/recipes/sokol.toml"),
+        &[(
+            "sokol.c",
+            include_str!("../../../../tools/bindings/recipes/sokol/sokol.c"),
+        )],
+    ),
+    (
         "spirv-cross",
         include_str!("../../../../tools/bindings/recipes/spirv-cross.toml"),
         &[],

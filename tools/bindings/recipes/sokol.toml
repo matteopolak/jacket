@@ -1,0 +1,70 @@
+# The sokol headers: a window and input, 3D graphics, audio, file loading and more. docs/tools/recipes.md
+# describes the format. Graphics are OpenGL on Linux, Direct3D 11 on Windows and Metal on macOS. Left out:
+# the Dear ImGui, Nuklear, fontstash and Spine headers, which are glue to another library.
+description = "Window, input, 3D graphics, audio and file loading headers"
+module = "Sokol"
+default = "0.0.1-9319c728"
+
+[source]
+repository = "https://github.com/floooh/sokol"
+tag = "{version}"
+license = ["LICENSE"]
+
+# The repository makes no releases, so a version is a commit.
+[versions]
+"0.0.1-9319c728" = { commit = "9319c728a4eb46123c1f2ad16932e7b2693ba540", sha256 = "18a2697b5ed9b562e50eeeb681aa950623135b42eddd189abb57ca002b97b5ec", url = "https://github.com/floooh/sokol/archive/9319c728a4eb46123c1f2ad16932e7b2693ba540.tar.gz", root = "sokol-9319c728a4eb46123c1f2ad16932e7b2693ba540" }
+
+[bindings]
+folder = "."
+headers = [
+    "sokol_log.h",
+    "sokol_gfx.h",
+    "sokol_app.h",
+    "sokol_glue.h",
+    "sokol_time.h",
+    "sokol_audio.h",
+    "sokol_fetch.h",
+    "sokol_args.h",
+    "sokol_filedialog.h",
+    "util/sokol_gl.h",
+    "util/sokol_shape.h",
+    "util/sokol_debugtext.h",
+    "util/sokol_color.h",
+    "util/sokol_framebuffer.h",
+    "util/sokol_letterbox.h",
+    "util/sokol_memtrack.h",
+    "util/sokol_cmdbuf.h",
+]
+library = "libsokol"
+# The program calls `sapp_run` from its own `main`.
+defines = ["SOKOL_NO_ENTRY"]
+
+[bindings.linux]
+defines = ["SOKOL_GLCORE"]
+
+[bindings.windows]
+defines = ["SOKOL_D3D11"]
+
+[bindings.macos]
+defines = ["SOKOL_METAL"]
+
+[build]
+include = ["."]
+units = ["@recipe/sokol.c"]
+defines = ["SOKOL_NO_ENTRY"]
+
+# Audio goes through ALSA; the default backend also needs PulseAudio's libraries.
+[build.linux]
+defines = ["SOKOL_GLCORE", "SAUDIO_USE_ALSA"]
+libraries = ["X11", "Xi", "Xcursor", "GL", "asound", "dl", "m", "pthread"]
+
+# SOKOL_DLL exports the API from the DLL.
+[build.windows]
+defines = ["SOKOL_D3D11", "SOKOL_DLL"]
+libraries = ["kernel32", "user32", "shell32", "gdi32", "ole32", "d3d11", "dxgi"]
+
+# The implementation is Objective-C on macOS.
+[build.macos]
+defines = ["SOKOL_METAL"]
+cflags = ["-x", "objective-c", "-fobjc-arc"]
+frameworks = ["Cocoa", "QuartzCore", "Metal", "MetalKit", "AudioToolbox", "UniformTypeIdentifiers"]

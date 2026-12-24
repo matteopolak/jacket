@@ -48,6 +48,7 @@ Each recipe in `tools/bindings/recipes/` builds a library from its upstream sour
 | `raylib` | raysan5/raylib, with the code of its `src/external`, GLFW among it | zlib, with MIT and public-domain parts |
 | `renderdoc` | baldurk/renderdoc, its application header | MIT |
 | `sdl3` | libsdl-org/SDL | zlib, with BSD, MIT, fdlibm, Khronos (MIT or Apache-2.0), Mesa (MIT) and OpenVR (BSD 3-Clause) parts |
+| `sokol` | floooh/sokol | zlib |
 | `spirv-cross` | KhronosGroup/SPIRV-Cross | Apache-2.0 or MIT, with MIT Khronos headers |
 | `spirv-reflect` | KhronosGroup/SPIRV-Reflect | Apache-2.0, with an MIT header |
 | `sqlite` | sqlite.org | public domain |

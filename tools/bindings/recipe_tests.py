@@ -59,7 +59,7 @@ GENERATOR = ROOT / ".work/recipes/generator"
 # a test root of its own, which tools/ci/stdlib_coverage.sh also runs.
 IMPORTERS = {"metal": ("stdlib/Metal/",), "sdl3": ("stdlib/Extensions/Audio/",)}
 # The recipes whose headers do not name the release, so their test program cannot print it.
-UNVERSIONED = {"cgltf", "ktx", "metal", "renderdoc", "spirv-cross", "spirv-reflect", "stb", "tracy", "vma"}
+UNVERSIONED = {"cgltf", "ktx", "metal", "renderdoc", "sokol", "spirv-cross", "spirv-reflect", "stb", "tracy", "vma"}
 # The functions a header declares that the library has not on Linux, by how they start: another system's, or the
 # program's own.
 ELSEWHERE: dict[str, tuple[str, ...]] = {}

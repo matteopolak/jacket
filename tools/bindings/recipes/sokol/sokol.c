@@ -1,0 +1,20 @@
+// The implementations of the sokol headers the `sokol` recipe binds, for the backend its defines name.
+#define SOKOL_IMPL
+// The program calls `sapp_run` from its own `main`.
+#include "sokol_log.h"
+#include "sokol_gfx.h"
+#include "sokol_app.h"
+#include "sokol_glue.h"
+#include "sokol_time.h"
+#include "sokol_audio.h"
+#include "sokol_fetch.h"
+#include "sokol_args.h"
+#include "sokol_filedialog.h"
+#include "util/sokol_gl.h"
+#include "util/sokol_shape.h"
+#include "util/sokol_debugtext.h"
+#include "util/sokol_color.h"
+#include "util/sokol_framebuffer.h"
+#include "util/sokol_letterbox.h"
+#include "util/sokol_memtrack.h"
+#include "util/sokol_cmdbuf.h"
