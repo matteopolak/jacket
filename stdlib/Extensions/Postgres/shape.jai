@@ -214,8 +214,10 @@ value_arguments :: (call_node: *Code_Procedure_Call, first: s64) -> [] *Code_Nod
     nodes: [..] *Code_Node;
     nodes.allocator = temp;
 
-    for first..call_node.arguments_sorted.count - 1 {
-        node := call_node.arguments_sorted[it];
+    written := written_arguments(call_node);
+
+    for first..written.count - 1 {
+        node := written[it];
         option := false;
 
         for call_node.arguments_unsorted {

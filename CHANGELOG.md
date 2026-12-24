@@ -10,6 +10,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 
 - `Code_Block` from `compiler_get_nodes` has `parent` and `owning_statement`.
 - `struct #align N` and `union #align N` align the whole type.
+- A call's `arguments_sorted` follows the parameters, with defaults and variadic values as `Code_Make_Varargs`.
 - `-backend direct` no longer calls straight-line `inline` procedures; their bodies go at the call.
 - `Extensions/SIMD` operations compile to vector instructions in unoptimized builds too (LLVM, `direct` on x86-64).
 - `jaic -module_units -cache <dir>` rebuilds an optimized program after an edit by optimizing only the folders the edit changed.

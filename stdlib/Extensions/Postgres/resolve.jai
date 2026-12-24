@@ -82,6 +82,15 @@ call_of :: (call: Code) -> *Code_Procedure_Call {
     return cast(*Code_Procedure_Call) root;
 }
 
+// The argument values as the call writes them: variadic values one by one, and no defaults.
+written_arguments :: (call_node: *Code_Procedure_Call) -> [] *Code_Node {
+    nodes := NewArray(call_node.arguments_unsorted.count, *Code_Node,, temp);
+
+    for call_node.arguments_unsorted nodes[it_index] = it.expression;
+
+    return nodes;
+}
+
 #scope_export
 
 // The project's migrations folder, schema file and query cache, from the module parameters
@@ -498,7 +507,9 @@ prepare_query :: (sql: string, call: Code, sql_index: s64, project_file := "") -
     call_node := call_of(call);
     sql_node: *Code_Node;
 
-    if sql_index < call_node.arguments_sorted.count sql_node = call_node.arguments_sorted[sql_index];
+    written := written_arguments(call_node);
+
+    if sql_index < written.count sql_node = written[sql_index];
 
     where := node_location(ifx sql_node then sql_node else cast(*Code_Node) call_node);
     file := ifx project_file then project_file else where.fully_pathed_filename;
@@ -626,8 +637,10 @@ spread_length :: (node: *Code_Node) -> (spread: bool, length: s64) {
 
 // `..values` passed as an argument.
 has_spread :: (call_node: *Code_Procedure_Call, first: s64) -> bool {
-    for first..call_node.arguments_sorted.count - 1 {
-        if spread_length(call_node.arguments_sorted[it]) return true;
+    written := written_arguments(call_node);
+
+    for first..written.count - 1 {
+        if spread_length(written[it]) return true;
     }
 
     return false;

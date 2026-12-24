@@ -9,6 +9,7 @@
 //! retain their checked procedure-instance types; untyped syntax remains untyped.
 //! The record of every exported procedure body remembers its procedure, so
 //! `compiler_modify_procedure` can map a modified statement list back.
+mod arguments;
 mod asm_syntax;
 mod constants;
 mod decls;
