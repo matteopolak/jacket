@@ -685,13 +685,42 @@ scan_heredoc :: (lexer: *J.Lexer) -> *J.Token {
 }
 
 // Consumes an identifier, stores its name in `result` and returns the name, which lives in the
-// lexer's atom pool. Reports a parse error when it is longer than `IDENT_LENGTH_LIMIT`.
+// lexer's atom pool. A backslash, with any blanks after it, joins what follows to the name. Reports
+// a parse error when it is longer than `IDENT_LENGTH_LIMIT`.
 read_identifier :: (lexer: *J.Lexer, result: *J.Token) -> string {
+    joined: Basic.String_Builder;
+
+    defer Basic.free_buffers(*joined);
+
     start := lexer.input_cursor;
 
     while name_continues(lexer, 0) eat_character(lexer);
 
     text := string.{ lexer.input_cursor - start, lexer.input.data + start };
+    separated := false;
+
+    while look(lexer, 0) == #char "\\" {
+        if !separated Basic.append(*joined, text);
+
+        separated = true;
+
+        eat_character(lexer);
+
+        while look(lexer, 0) == #char " " || look(lexer, 0) == #char "\t" eat_character(lexer);
+
+        part := lexer.input_cursor;
+
+        while name_continues(lexer, 0) eat_character(lexer);
+
+        if part == lexer.input_cursor break;
+
+        Basic.append(*joined, string.{ lexer.input_cursor - part, lexer.input.data + part });
+    }
+
+    if separated text = Basic.builder_to_string(*joined);
+
+    defer if separated Basic.free(text);
+
     if text.count > J.IDENT_LENGTH_LIMIT report_parse_error(lexer, "identifier exceeds maximum length");
 
     name := intern_name(lexer, text, result);

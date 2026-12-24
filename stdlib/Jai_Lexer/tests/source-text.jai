@@ -69,6 +69,13 @@ main :: () {
     tokens(*lexer, "@help\"two words\"");
     assert(lexer.reported_error);
 
+    // A backslash inside a name is an ignored separator.
+    assert(tokens(*lexer, "to\\ _pt := f(a.to\\, b);") == "to_pt COLON_EQUALS f ( a . to , b ) ;");
+    assert(tokens(*lexer, "wh\\\t ile x\\") == "KEYWORD_WHILE x");
+    assert(!lexer.reported_error);
+    L.set_input_from_string(*lexer, "wh\\ ile");
+    assert(L.peek_next_token(*lexer).type == .KEYWORD_WHILE);
+
     print("ok\n");
 }
 
