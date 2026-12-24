@@ -211,27 +211,12 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - `#target_features` procedures now get SIMD table lookups and SHA instructions from inline procedures.
 - With LLVM, a program builds to the same bytes whatever the number of threads.
 - Compile-time code that asks for more memory than exists gets null; the editor and `jailint` no longer hang.
-- An access far outside compile-time heap memory reports the program's address and whether it wrote.
-- After a `fork`, compile-time and `-interp` programs no longer read bytes the other process copied.
-- A child that a `#run` makes with `forkpty` or `daemon` ends with the run instead of hanging.
+- Compile-time code that calls `fork` or `forkpty` no longer mixes up the processes' memory or hangs.
 
 #### Standard library
 
-- `Jai_Lexer` drops stray carriage returns from here-strings, as compiling them does.
-- `Jai_Lexer` no longer loses a character after a bad `#string` header.
-- `Jai_Lexer` lexes `1.foo` and `1else` as a number followed by separate tokens.
-- `Jai_Lexer` no longer says small decimals such as `0.000000001` require `float64`.
-- `Jai_Lexer` reads `float16` and `float128` `0h` literals and marks `float64` patterns as requiring `float64`.
-- `Jai_Lexer` gives an error token for a stray backtick instead of corrupting what follows.
-- `Jai_Lexer` joins names written with a backslash separator, such as `to\ _pt`.
-- `Jai_Lexer` ends notes at unmatched brackets and reads bracketed and quoted notes whole.
-- `Jai_Lexer` accepts `\e \a \b \f \v \% \'` and backslash line continuations.
-- `Jai_Lexer` skips a byte order mark, a `#!` line and no-break spaces.
-- `Jai_Lexer` reads non-ASCII names as one identifier.
-- `Program_Print` keeps the modifiers of `xx,no_check`, `xx,trunc` and `xx,force`.
-- `Program_Print` quotes a note that has spaces or a stray bracket.
-- `Program_Print` keeps the result names of `return name = value`.
-- `Program_Print` writes `#as` once on a struct member.
+- `Jai_Lexer` reads escapes, notes, numbers, here-strings and non-ASCII names as the compiler does.
+- `Program_Print` keeps the result names of `return name = value`, cast modifiers, quoted notes and `#as`.
 - `Extensions/File`, `File` and `File_Utilities` work with paths past 260 characters on Windows.
 - Containers assert when an allocator misaligns storage for a type aligned above 16 bytes.
 - Managed PostgreSQL starts on Windows when an elevated user has no rights of their own on its folders.
