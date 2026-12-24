@@ -33,6 +33,9 @@ register_window :: (window: X11.Window, colormap: X11.Colormap) {
 }
 
 release_window :: (window: X11.Window) {
+    // The id may go to another window later.
+    CursorMode.release_cursor(window);
+
     for resource, index: resources if resource.window == window {
         if resource.colormap != 0 X11.XFreeColormap(X11.x_global_display, resource.colormap);
         Basic.array_unordered_remove_by_index(*resources, index);
@@ -72,6 +75,7 @@ CONNECT_RETRY_FIRST_MILLISECONDS :: 10;
 X11 :: #import "X11";
 Link :: #import "internal/window/x11-link";
 Basic :: #import "Basic";
+CursorMode :: #import "internal/input/cursor-mode";
 
 Resource :: struct {
     window: X11.Window;
