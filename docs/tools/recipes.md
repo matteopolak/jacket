@@ -229,6 +229,9 @@ include = ["include", "@sdl3/include"]
 
 These are errors: a name that is no recipe, a recipe that needs itself (also through others), a range that is not one, a name that is also a source's, and `[dependencies]` in a recipe that builds with CMake.
 
+Some shipped recipes still carry their own copy of another library, so one program cannot link glfw with raylib, or
+two of basis-universal, ktx and zstd.
+
 ### Headers beside the recipe
 
 Some libraries are configured by a header their user writes. `headers` names such files beside the recipe. Their folder is searched first, both when the library is built and when its declarations are read. `forced-includes` names headers that are included before anything else in both, from any include folder:
@@ -330,6 +333,8 @@ python3 tools/bindings/recipe_tests.py lz4 1.9.4   # one version
 python3 tools/bindings/recipe_tests.py lz4         # every listed version
 python3 tools/bindings/recipe_tests.py --new       # each upstream's newest release, when not listed
 ```
+
+Two static libraries must not define one symbol, or a program cannot link both. `--filled` builds every default version and, on Linux, fails for a symbol two of them define. A recipe whose library carries a copy of another gives the copy names of its own with `defines`.
 
 It compiles the generator first, unless `JACKET_BINDGEN` names one. On Windows, set `LLVM_PREFIX` to the folder of an LLVM install.
 

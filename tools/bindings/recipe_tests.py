@@ -12,6 +12,8 @@ and on a Mac against the headers of the installed SDK (sdk_check.py).
     python3 tools/bindings/recipe_tests.py metal --fill bindings   # that of one recipe
     python3 tools/bindings/recipe_tests.py --filled     # that a filled installation needs no generator or download
 
+On Linux `--filled` also fails when two static libraries define one symbol, which a program cannot link.
+
 It needs a built `jacket` and `jaic` (`--jacket`, else `$CARGO_TARGET_DIR/debug`) and LLVM for the bindings
 generator, which it compiles first unless `JACKET_BINDGEN` names one. Docs: docs/tools/recipes.md.
 
@@ -159,6 +161,39 @@ def imported(recipe: str, known: dict[str, str]) -> list[str]:
         for module in re.findall(r'"Extensions/Bindings/(\w+)"', program.read_text(encoding="utf-8")):
             found.add(known.get(module, recipe))
     return sorted(found - {recipe})
+
+
+def of_zstd(symbol: str) -> bool:
+    return re.match(r"_?(ZSTD|ZSTDMT|ZDICT|HUF|FSE|HIST|COVER|POOL|ERR|FASTCOVER)_|g_ZSTD|g_debuglevel|div(sufsort|bwt)",
+                    symbol) is not None
+
+
+# Copies of one library that wait for recipe dependencies to be one: the recipes, and which names are the copy's.
+PENDING = (
+    ({"glfw", "raylib"}, lambda symbol: symbol.lstrip("_").startswith("glfw")),
+    ({"basis-universal", "ktx", "zstd"}, of_zstd),
+)
+
+
+def clashes(defined: dict[str, set[str]]) -> list[str]:
+    """What two libraries both define, given each recipe's global symbols."""
+    owners: dict[str, list[str]] = {}
+    for name, symbols in sorted(defined.items()):
+        for symbol in symbols:
+            owners.setdefault(symbol, []).append(name)
+    return sorted(f"{' and '.join(names)} both define {symbol}" for symbol, names in owners.items()
+                  if len(names) > 1 and not any(set(names) <= copies and copy(symbol) for copies, copy in PENDING))
+
+
+def defined_symbols(filled: Path) -> dict[str, set[str]]:
+    """The global symbols of each static library under `filled`; weak ones, of which a linker keeps one, are left out."""
+    known = modules()
+    found = {}
+    for module in built_modules(filled):
+        for library in module.glob("*.a"):
+            lines = [line.split() for line in run(["nm", "-g", "--defined-only", library]).splitlines()]
+            found[known[module.name]] = {line[2] for line in lines if len(line) == 3 and line[1] not in "WwVvu"}
+    return found
 
 
 def newest_release(recipe: Recipe, lookup=git_lookup) -> str:
@@ -383,6 +418,13 @@ def test_filled(jacket: Path) -> list[str]:
     lines = []
     try:
         fill(jacket, filled)
+        # ELF tells a weak definition from a strong one by its letter, which Mach-O's `nm` does not.
+        if HOST == "linux":
+            found = clashes(defined_symbols(filled))
+            if found:
+                raise Failed("a program cannot link both of these libraries:\n" + "\n".join(found[:40])
+                             + f"\n{len(found)} in all")
+            lines.append("- no two static libraries define one symbol")
         with tempfile.TemporaryDirectory(prefix="recipe-filled-") as work:
             project, cache = Path(work) / "project", Path(work) / "cache"
             project.mkdir()
