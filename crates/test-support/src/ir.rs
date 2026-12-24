@@ -131,7 +131,11 @@ pub fn assert_single_widening_multiply(disassembly: &str, arm64: bool, unused_lo
 
         for line in &code {
             assert!(
-                !line.contains("#32") && !line.contains("$0x20") && !line.contains("0xffffffff"),
+                // `$0x20` on the stack pointer is a 32-byte frame, not a half.
+                line.ends_with("%rsp")
+                    || (!line.contains("#32")
+                        && !line.contains("$0x20")
+                        && !line.contains("0xffffffff")),
                 "{name} splits into 32-bit halves: {line}\n{}",
                 code.join("\n")
             );
