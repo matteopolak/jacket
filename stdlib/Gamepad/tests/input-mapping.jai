@@ -19,7 +19,7 @@ main :: () {
     malformed := string.[
         "", "guid-only", "guid,name,unknown:b1", "guid,name,a:b-1",
         "guid,name,a:b2147483648", "guid,name,a:h0", "guid,name,a:b1junk",
-        "guid,name,leftx:+a1", "guid,name,leftx:a1~", "guid,name,a:"
+        "guid,name,leftx:+", "guid,name,leftx:~", "guid,name,a:"
     ];
     for text: malformed {
         failed, ok := M.parse_gamepad_mapping_string(text);

@@ -163,6 +163,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - `Extensions/Fuzz` releases what each case allocated and did not free.
 - `Deep_Copy` copies fixed array members, and what they point to, instead of asserting.
 - `thread_deinit` releases a thread that was never started instead of asserting.
+- SDL mapping lines with half or inverted axes are read, without those entries.
 
 #### Tools and editors
 
