@@ -279,8 +279,14 @@ def source_tree(recipe: str, table: dict, version: str) -> Path:
 
 
 def other_trees(recipe: str, table: dict) -> dict[str, tuple[Path, dict]]:
-    """The folder and table of each `[sources]` entry."""
+    """The folder and table of each `[sources]` entry, and of each recipe in `[dependencies]`, at the version jacket
+    ships: its module ships the notices of what a build reads of it."""
     found = {}
+    for name in table.get("dependencies", {}):
+        needed = tomllib.loads((RECIPES / f"{name}.toml").read_text(encoding="utf-8"))
+        needed = of_version(needed, needed["default"])
+        found |= other_trees(name, needed)
+        found[name] = (source_tree(name, needed, needed["default"]), needed["source"])
     for name, other in table.get("sources", {}).items():
         url, root = (other[key].replace("{version}", other["version"]) for key in ("url", "root"))
         found[name] = (unpacked(recipe, other["version"], url, other["sha256"], root), other)
