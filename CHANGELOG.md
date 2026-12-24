@@ -145,6 +145,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - VS Code stops tests started from a lens, opens generated code and survives builds that print a lot.
 - In `#insert` replacements, `return` leaves the macro, and backticks and `remove` work.
 - Members below their type's alignment (`#align`, `#no_padding`) no longer fault on strict-alignment targets.
+- An invalid memory access in compile-time code is reported at its own line, not at the last call's.
 - The report of an invalid memory access in compile-time code always lists the calls around it.
 - `return 1, b = 2;` works when the first result has no name.
 - A `return` that writes one result twice is an error.

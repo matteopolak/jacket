@@ -186,7 +186,7 @@ impl Interp {
         match super::guard::guarded(|| body(self)) {
             Ok(result) => result,
             Err(fault) => {
-                let trap = self.fault_trap(program, fault, floor.calls);
+                let trap = self.fault_trap(program, &fault, floor.calls);
 
                 (self.sp, self.depth, self.call_nesting) = (floor.sp, floor.depth, nesting);
                 self.calls.truncate(floor.calls);
@@ -197,21 +197,29 @@ impl Interp {
 
     /// The trap for `fault`, with the procedures running above the `calls` frames the call
     /// started with.
-    fn fault_trap(&self, program: &Program, fault: super::guard::Fault, calls: usize) -> Trap {
-        let access = match fault.write {
+    fn fault_trap(&self, program: &Program, fault: &super::guard::Fault, calls: usize) -> Trap {
+        let faulted = self.faulted_op(program, fault, calls);
+        let (loc, address, write) = match &faulted {
+            Some(op) => (op.loc.or(self.loc), op.address, Some(op.write)),
+            None => (
+                self.loc,
+                self.addresses.reported(fault.address),
+                fault.write,
+            ),
+        };
+        let access = match write {
             Some(true) => "write to",
             Some(false) => "read from",
             None => "access to",
         };
         let mut trap = Trap::new(format!(
-            "invalid memory access: {access} address {:#x} faulted; it is not memory the program owns",
-            self.addresses.reported(fault.address)
+            "invalid memory access: {access} address {address:#x} faulted; it is not memory the program owns",
         ))
-        .at(self.loc)
+        .at(loc)
         .of_kind(Some(TrapKind::MemoryFault));
 
         for k in (calls.min(self.calls.len())..self.calls.len()).rev() {
-            let loc = self.calls.get(k + 1).map_or(self.loc, |c| c.1);
+            let loc = self.calls.get(k + 1).map_or(loc, |c| c.1);
 
             if let Some(Some(func)) = program.funcs.get(self.calls[k].0.0 as usize) {
                 trap.push_frame(func, loc);
@@ -219,6 +227,29 @@ impl Interp {
         }
 
         trap
+    }
+
+    /// The access `fault` is of, when an op of the innermost frame above the `calls` ones made it.
+    fn faulted_op(
+        &self,
+        program: &Program,
+        fault: &super::guard::Fault,
+        calls: usize,
+    ) -> Option<super::code::Faulted> {
+        let id = self.calls.get(calls..)?.last()?.0.0 as usize;
+        let func = program.funcs.get(id)?.as_ref()?;
+        let code = &self.frames.get(id)?.as_ref()?.code;
+
+        // The procedure may have changed since it started to run.
+        if code.source != super::code::fingerprint(func) {
+            return None;
+        }
+
+        // The registers are the last thing on the stack (`enter`).
+        let end = self.stack.addr() + self.sp;
+        let regs = self.memory().registers(end - code.regs as u64 * 8);
+
+        self.faulted_access(code, regs, fault)
     }
 
     /// The body of procedure `id`, or a trap when it has none (yet).

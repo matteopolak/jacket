@@ -13,6 +13,9 @@
 //!   abandoned, so values they owned leak, and the caller must put any state they were in the
 //!   middle of changing back (`Interp::call` restores its stacks).
 //!
+//! Nothing notes where a load or store runs; `code/fault.rs` finds the op that faulted from the
+//! address and the registers in the `Fault`.
+//!
 //! Only SIGSEGV and SIGBUS on macOS and Linux (x86-64, arm64) are recovered; elsewhere
 //! `guarded` just runs the closure and a fault is reported by `crash.rs` and ends the process.
 #![allow(unsafe_code)]
@@ -24,7 +27,13 @@ pub(crate) struct Fault {
     pub address: u64,
     /// Whether it was a store, when the processor says.
     pub write: Option<bool>,
+    /// The general registers at the access, then zeros. The dispatch loop's cursor is one of
+    /// them in an optimized build (`code/fault.rs`).
+    pub registers: [u64; REGISTERS],
 }
+
+/// The most general registers a supported processor has.
+pub(crate) const REGISTERS: usize = 31;
 
 #[cfg(all(
     any(target_os = "macos", target_os = "linux"),
@@ -34,7 +43,7 @@ mod imp {
     use std::cell::Cell;
     use std::ffi::c_void;
 
-    use super::Fault;
+    use super::{Fault, REGISTERS};
 
     /// Words `guard_run` saves.
     const SAVED: usize = 24;
@@ -184,7 +193,7 @@ mod imp {
         }
     }
 
-    pub(crate) fn guarded<F: FnOnce() -> R, R>(f: F) -> Result<R, Fault> {
+    pub(crate) fn guarded<F: FnOnce() -> R, R>(f: F) -> Result<R, Box<Fault>> {
         crate::interp::crash::install();
         let mut job = Job {
             f: Some(f),
@@ -231,7 +240,9 @@ mod imp {
         }
 
         // SAFETY: the handler wrote the field through the pointer stored in `INNERMOST`.
-        Err(unsafe { std::ptr::read_volatile(&raw const (*guard_ptr).fault) })
+        Err(Box::new(unsafe {
+            std::ptr::read_volatile(&raw const (*guard_ptr).fault)
+        }))
     }
 
     /// If the thread has a guard, record the fault and arrange for the interrupted context to
@@ -246,6 +257,8 @@ mod imp {
         // SAFETY: `guard` is live while it is `INNERMOST`; `context` is the kernel's.
         unsafe {
             let resume = recover as *const () as usize;
+            // Before the context is changed.
+            let registers = registers(context);
             let (write, sp) = set_resume(context, resume, &raw mut (*guard).regs as usize);
 
             std::ptr::write_volatile(&raw mut (*guard).faulted_at, sp);
@@ -255,10 +268,39 @@ mod imp {
                 Fault {
                     address: address as u64,
                     write,
+                    registers,
                 },
             );
         }
         true
+    }
+
+    /// The general registers the context holds, laid out as `set_resume` describes.
+    unsafe fn registers(context: *mut c_void) -> [u64; REGISTERS] {
+        let count = if cfg!(target_arch = "aarch64") {
+            REGISTERS
+        } else {
+            16
+        };
+        let mut registers = [0; REGISTERS];
+
+        // SAFETY: `context` is the kernel's `ucontext_t`, laid out as `set_resume` describes.
+        unsafe {
+            let context = context.cast::<u8>();
+            let first = if cfg!(target_os = "macos") {
+                std::ptr::read_unaligned(context.add(48).cast::<*mut u8>()).add(16)
+            } else if cfg!(target_arch = "aarch64") {
+                context.add(176 + 8)
+            } else {
+                context.add(40)
+            };
+
+            for (i, register) in registers.iter_mut().take(count).enumerate() {
+                *register = std::ptr::read_unaligned(first.add(i * 8).cast::<u64>());
+            }
+        }
+
+        registers
     }
 
     /// Make the context resume at `pc` with the first argument register holding `arg`; returns
@@ -369,7 +411,7 @@ mod imp {
 mod imp {
     use super::Fault;
 
-    pub(crate) fn guarded<R>(f: impl FnOnce() -> R) -> Result<R, Fault> {
+    pub(crate) fn guarded<R>(f: impl FnOnce() -> R) -> Result<R, Box<Fault>> {
         Ok(f())
     }
 

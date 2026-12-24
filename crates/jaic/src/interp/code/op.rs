@@ -536,6 +536,15 @@ impl Code {
         Some(self.locs[loc as usize])
     }
 
+    /// The op at the host address `address`, when one starts there.
+    pub(in crate::interp) fn op_at(&self, address: u64) -> Option<usize> {
+        let from = address.checked_sub(self.ops.as_ptr().addr() as u64)?;
+        let size = size_of::<Op>() as u64;
+        let op = (from / size) as usize;
+
+        (from % size == 0 && op < self.ops.len()).then_some(op)
+    }
+
     /// The registers that take the results of the call at `op` (an `Op::Call` or
     /// `Op::CallPointer`, or an `Op::Ir` running a call instruction of `func`).
     pub(in crate::interp) fn call_results(&self, func: &ir::Func, op: usize) -> Vec<u32> {
