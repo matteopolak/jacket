@@ -212,3 +212,14 @@ fn a_pointer_type_written_with_a_caret() {
         )
     );
 }
+
+#[test]
+fn insert_replacements_after_the_code() {
+    assert_snapshot!(
+        "parse-insert-replacements-after-the-code",
+        rejected(
+            Code::ParseExpectedToken,
+            "each :: (body: Code) #expand { for 0..2 { #insert body(break = break); } }"
+        )
+    );
+}
