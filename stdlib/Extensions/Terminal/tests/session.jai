@@ -70,6 +70,21 @@ a_size_below_one_cell_is_refused :: () {
     expect(session.grid.cols == 10 && session.grid.rows == 3);
 } @test
 
+// Ours: a view left scrolled back over a cleared scrollback reads the screen.
+a_view_over_a_cleared_scrollback_shows_the_screen :: () {
+    session: Session;
+    session.grid = make_grid(10, 3);
+    defer close_session(*session);
+
+    for 1..20 feed(*session.grid, "a\r\n");
+
+    feed(*session.grid, "z");
+    scroll_view(*session, 5);
+    feed(*session.grid, "\x1b[3J");
+    expect_equal(visible_cell(*session, 0).code, cast(u32) #char "a");
+    expect_equal(visible_cell(*session, 20).code, cast(u32) #char "z");
+} @test
+
 #if OS == .MACOS || OS == .LINUX {
     output_and_resize_reach_the_grid :: () {
         session: Session;
