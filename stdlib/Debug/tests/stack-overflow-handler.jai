@@ -6,13 +6,14 @@ D :: #import "Debug"(USE_GRAPHICS = false);
 
 limit := 0x7fffffff;
 
-descend :: (depth: int) -> int {
+// Each call gets a pointer into its caller's frame, so an optimized build can't turn the calls into a loop.
+descend :: (depth: int, above: *u8) -> int {
     frame: [4096] u8;
-    frame[depth & 4095] = 1;
+    frame[depth & 4095] = above.* + 1;
 
     if depth == limit return 0;
 
-    below := descend(depth + 1);
+    below := descend(depth + 1, *frame[depth & 4095]);
 
     // Used after the call, so the frame stays.
     return below + frame[depth & 4095];
@@ -25,7 +26,9 @@ main :: () {
         write_string("handler ran\n");
     };
 
-    print("%\n", descend(0));
+    first: u8;
+
+    print("%\n", descend(0, *first));
 }
 
 //= stdout
