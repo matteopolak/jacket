@@ -372,6 +372,12 @@ scan_note :: (lexer: *J.Lexer) -> *J.Token {
     return result;
 }
 
+// Returns whether the input is at a number's decimal point: a `.` that starts neither `..` nor a
+// member access such as `1.foo`.
+ends_in_point :: (lexer: *J.Lexer) -> bool {
+    return look(lexer, 0) == #char "." && look(lexer, 1) != #char "." && !name_opens(lexer, 1);
+}
+
 // Lexes a decimal, `0x` hexadecimal, `0b` binary or `0h` float literal.
 scan_number :: (lexer: *J.Lexer) -> *J.Token #no_aoc {
     result := claim_token_slot(lexer);
@@ -439,7 +445,7 @@ scan_number :: (lexer: *J.Lexer) -> *J.Token #no_aoc {
 
     while opens_number(look(lexer, 0)) || look(lexer, 0) == #char "_" eat_character(lexer);
 
-    if look(lexer, 0) == #char "." && look(lexer, 1) != #char "." {
+    if ends_in_point(lexer) {
         floating = true;
         eat_character(lexer);
         fraction_start = lexer.input_cursor;
@@ -454,13 +460,14 @@ scan_number :: (lexer: *J.Lexer) -> *J.Token #no_aoc {
             eat_character(lexer);
         }
 
-        if look(lexer, 0) == #char "." && look(lexer, 1) != #char "." {
+        if ends_in_point(lexer) {
             eat_character(lexer);
             report_parse_error(lexer, "number has a second decimal point");
         }
     }
 
-    if look(lexer, 0) == #char "e" || look(lexer, 0) == #char "E" {
+    // An `e` that starts a name, as in `1else`, is not an exponent.
+    if (look(lexer, 0) == #char "e" || look(lexer, 0) == #char "E") && (opens_number(look(lexer, 1)) || !name_continues(lexer, 1)) {
         floating = true;
         eat_character(lexer);
         if look(lexer, 0) == #char "+" || look(lexer, 0) == #char "-" eat_character(lexer);

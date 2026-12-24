@@ -108,6 +108,12 @@ main :: () {
         assert(((flags & .REQUIRES_FLOAT64) != 0) == (it_index >= 2));
     }
 
+    // A `.` before a name, or an `e` that starts one, is not part of the number.
+    assert(tokens(*lexer, "1.foo 1._x 2.0.y 1.e5") == "1 . foo 1 . _x 2 . y 1 . e5");
+    assert(tokens(*lexer, "a 1else 2 1e_5 3Else") == "a 1 KEYWORD_ELSE 2 1 e_5 3 Else");
+    assert(tokens(*lexer, "1. 1..2 1e5 1e-1") == "1 1 DOUBLE_DOT 2 100000 0.1");
+    assert(!lexer.reported_error);
+
     print("ok\n");
 }
 
