@@ -21,7 +21,11 @@ static ALLOCATOR: jaic::memory_limit::CountingAllocator<mimalloc::MiMalloc> =
 
 fn main() -> ExitCode {
     // Errors about the command line or configuration go to stderr in its own style.
-    let args: Vec<String> = std::env::args().skip(1).collect();
+    // Only for the colour flag: the command line itself is read as the system gave it.
+    let args: Vec<String> = std::env::args_os()
+        .skip(1)
+        .map(|a| a.to_string_lossy().into_owned())
+        .collect();
     let color = jaic::render::ColorChoice::from_args(&args, jaic_cli_args::shared::COLOR_NAMES);
 
     jaic::render::init(color);
@@ -77,7 +81,7 @@ fn project_entries(
 }
 
 fn run() -> Result<ExitCode, String> {
-    let Some(args) = cli::parse(std::env::args().skip(1))? else {
+    let Some(args) = cli::parse(std::env::args_os().skip(1))? else {
         return Ok(ExitCode::SUCCESS);
     };
     let cwd = std::env::current_dir().map_err(|e| e.to_string())?;

@@ -1,5 +1,6 @@
 //! `jailint`'s command line: its own flags are declared here, and the ones it shares with `jaic`
 //! (`-os`, `-I`, `-j`, ...) come from `jaic_cli_args::shared::SharedFlags`.
+use std::ffi::OsString;
 use std::path::PathBuf;
 
 use argdef::{Args as _, Error, ErrorKind};
@@ -213,8 +214,8 @@ fn describe(error: Error) -> String {
 }
 
 /// Parse `argv` (without the program name). `None` when a flag answered by itself.
-pub(crate) fn parse(argv: impl IntoIterator<Item = String>) -> Result<Option<Args>, String> {
-    let argv: Vec<String> = argv.into_iter().collect();
+pub(crate) fn parse(argv: impl IntoIterator<Item = OsString>) -> Result<Option<Args>, String> {
+    let argv: Vec<OsString> = argv.into_iter().collect();
     let own = Own::parse(&argv).map_err(describe)?;
 
     if own.help {
@@ -278,7 +279,7 @@ mod tests {
     use super::*;
 
     fn parse_all(args: &[&str]) -> Result<Option<Args>, String> {
-        parse(args.iter().map(ToString::to_string))
+        parse(args.iter().map(OsString::from))
     }
 
     #[test]

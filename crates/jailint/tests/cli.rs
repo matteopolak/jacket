@@ -742,3 +742,19 @@ fn a_listing_fails_only_when_the_write_itself_does() {
         }
     }
 }
+
+/// A path that is not UTF-8 is a mistake on the command line, not a crash.
+#[cfg(unix)]
+#[test]
+fn an_argument_that_is_not_utf8_is_reported() {
+    use std::os::unix::ffi::OsStringExt;
+
+    let output = Command::new(env!("CARGO_BIN_EXE_jailint"))
+        .arg(std::ffi::OsString::from_vec(b"a\xff.jai".to_vec()))
+        .output()
+        .expect("run jailint");
+    let stderr = String::from_utf8_lossy(&output.stderr);
+
+    assert_eq!(output.status.code(), Some(2), "{stderr}");
+    assert!(stderr.contains("is not valid UTF-8"), "{stderr}");
+}
