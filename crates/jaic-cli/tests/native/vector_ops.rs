@@ -58,28 +58,8 @@ fn avx2_procedures_match_the_interpreter() {
     }
 
     let dir = TempDir::new("vector-ops-avx2");
-    let wide = dir.path().join("main.jai");
-    let mut program = std::fs::read_to_string(&source).unwrap();
+    let wide = declared_for(&dir, "avx2");
 
-    for header in [
-        "check :: ($V: Type)",
-        "check_bytes :: ($V: Type)",
-        "chain :: ($V: Type)",
-        "unaligned :: ()",
-        "add_scalar :: (a: Vector($T, $N), b: T) -> Vector(T, N) #no_aoc",
-        "multiply_scalar :: (a: Vector($T, $N), b: T) -> Vector(T, N) #no_aoc",
-        "less_scalar :: (a: Vector($T, $N), b: T) -> Mask(T, N)",
-    ] {
-        let start = format!("\n{header} {{\n");
-
-        assert_eq!(program.matches(&start).count(), 1, "{header}");
-        program = program.replace(
-            &start,
-            &format!("\n{header} #target_features \"avx2\" {{\n"),
-        );
-    }
-
-    std::fs::write(&wide, program).unwrap();
     avx2_builds_print(&dir, &wide, &expected);
 
     // `direct`'s `lookup` and `to_bits` reach the procedure only if they are inlined into it.
@@ -139,6 +119,68 @@ fn two_nans_keep_the_first_payload_through_avx2_arithmetic() {
     }
 
     avx2_builds_print(&TempDir::new("avx2-nans"), &source, &expected);
+}
+
+/// `vector-ops` with each procedure that works on vectors declared for `feature`, in `dir`.
+fn declared_for(dir: &TempDir, feature: &str) -> std::path::PathBuf {
+    let source = repo_root().join("tests/compiler/native/vector-ops/main.jai");
+    let declared = dir.path().join("main.jai");
+    let mut program = std::fs::read_to_string(source).unwrap();
+
+    for header in [
+        "check :: ($V: Type)",
+        "check_bytes :: ($V: Type)",
+        "chain :: ($V: Type)",
+        "unaligned :: ()",
+        "add_scalar :: (a: Vector($T, $N), b: T) -> Vector(T, N) #no_aoc",
+        "multiply_scalar :: (a: Vector($T, $N), b: T) -> Vector(T, N) #no_aoc",
+        "less_scalar :: (a: Vector($T, $N), b: T) -> Mask(T, N)",
+    ] {
+        let start = format!("\n{header} {{\n");
+
+        assert_eq!(program.matches(&start).count(), 1, "{header}");
+        program = program.replace(
+            &start,
+            &format!("\n{header} #target_features \"{feature}\" {{\n"),
+        );
+    }
+
+    std::fs::write(&declared, program).unwrap();
+    declared
+}
+
+/// `direct` writes wasm vector operations one lane at a time, and as `simd128` instructions in
+/// procedures declared for it.
+#[test]
+fn wasm_vector_operations_match_the_interpreter() {
+    let source = repo_root().join("tests/compiler/native/vector-ops/main.jai");
+    let expected = checked(jaic!().arg("-interp").arg(&source));
+    let dir = TempDir::new("vector-ops-wasm");
+    let simd = declared_for(&dir, "simd128");
+
+    for target in ["wasm32-unknown-wasi", "wasm64-unknown-wasi"] {
+        for (i, program) in [&source, &simd].into_iter().enumerate() {
+            let module = dir.path().join(format!("{i}-{target}.wasm"));
+
+            checked(
+                jaic!()
+                    .args(["-backend", "direct", "-target", target])
+                    .arg(program)
+                    .arg("-exe")
+                    .arg(&module),
+            );
+
+            let output = checked(
+                test_support::toolchain::node()
+                    .expect("node is needed to run the wasm builds")
+                    .arg("--no-warnings")
+                    .arg(test_support::repo::path("tools/wasi_run.ts"))
+                    .arg(&module),
+            );
+
+            assert_eq!(output, expected, "{target}, {}", program.display());
+        }
+    }
 }
 
 fn processor_has_avx2() -> bool {

@@ -814,6 +814,11 @@ impl<E: Emit> Lower<'_, '_, E> {
         let dst = self.in_local(call.args[0]);
         let table = self.in_local(call.args[1]);
         let idx = self.in_local(call.args[2]);
+
+        if self.simd {
+            return self.swizzle_lookup(dst, table, idx, width);
+        }
+
         let k = self.temp(WasmTy::I32);
 
         self.counted_loop(u64::from(width), &mut |l, i| {
@@ -851,6 +856,13 @@ impl<E: Emit> Lower<'_, '_, E> {
         let ptr = self.ptr;
         let ops = int_ops(ptr);
         let src = self.in_local(call.args[0]);
+
+        if self.simd {
+            self.bitmask(src, width);
+
+            return self.result(call, 0);
+        }
+
         let m = self.temp(WasmTy::I64);
 
         self.e.i64_const(0);

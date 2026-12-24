@@ -16,6 +16,8 @@ use std::fmt::Write;
 use jaic_asm::CodeReloc;
 use jaic_object::{RelocKind, SymId, WasmTy};
 
+use super::simd::{Simd, SimdMem};
+
 macro_rules! ops {
     ($($name:ident = $code:expr, $text:literal;)*) => {
         /// The instructions without immediates.
@@ -211,6 +213,13 @@ pub trait Emit {
 
     /// A load or store at the address on the stack plus `offset`, naturally aligned.
     fn mem(&mut self, kind: Mem, offset: u64);
+
+    /// A `simd128` instruction.
+    fn simd(&mut self, op: Simd);
+
+    /// A `v128` access at the address on the stack plus `offset`, naturally aligned; a store of a
+    /// lane stores lane 0.
+    fn simd_mem(&mut self, kind: SimdMem, offset: u64);
 
     /// `block`, with a result of `ty` or none.
     fn block(&mut self, ty: Option<WasmTy>);
@@ -505,6 +514,24 @@ impl Emit for Bin {
         self.code.push(kind.code());
         self.code.push(kind.align());
         uleb(&mut self.code, offset);
+    }
+
+    fn simd(&mut self, op: Simd) {
+        self.code.push(0xfd);
+        uleb(&mut self.code, u64::from(op.code()));
+    }
+
+    fn simd_mem(&mut self, kind: SimdMem, offset: u64) {
+        let (code, align, _) = kind.parts();
+
+        self.code.push(0xfd);
+        uleb(&mut self.code, u64::from(code));
+        self.code.push(align);
+        uleb(&mut self.code, offset);
+
+        if kind.has_lane() {
+            self.code.push(0);
+        }
     }
 
     fn block(&mut self, ty: Option<WasmTy>) {
@@ -857,6 +884,20 @@ impl Emit for Text<'_> {
 
     fn mem(&mut self, kind: Mem, offset: u64) {
         self.line_with(kind.name(), offset);
+    }
+
+    fn simd(&mut self, op: Simd) {
+        self.line(op.name());
+    }
+
+    fn simd_mem(&mut self, kind: SimdMem, offset: u64) {
+        let (_, _, name) = kind.parts();
+
+        if kind.has_lane() {
+            self.line_with(name, format_args!("{offset}, 0"));
+        } else {
+            self.line_with(name, offset);
+        }
     }
 
     fn block(&mut self, ty: Option<WasmTy>) {

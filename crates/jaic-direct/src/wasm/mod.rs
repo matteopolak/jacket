@@ -30,6 +30,7 @@ pub mod cfg;
 pub mod emit;
 pub mod lower;
 pub mod reducible;
+pub mod simd;
 
 use emit::Emit;
 use lower::{Extra, Shared};
