@@ -1048,8 +1048,14 @@ impl Compiler {
                 ),
             );
 
-            for (header, reason) in self.near_miss_notes(procs, &args, &errors, &[], span) {
-                d = d.with_note(header, reason);
+            let mut notes = self.near_miss_notes(procs, &args, &errors, &[], span);
+
+            if notes.is_empty() {
+                notes = self.candidate_notes(procs);
+            }
+
+            for (at, note) in notes {
+                d = d.with_note(at, note);
             }
 
             return Err(Box::new(d));

@@ -56,6 +56,23 @@ impl Compiler {
         self.closest_near_misses(found, homes)
     }
 
+    /// The first [`MAX_NEAR_MISSES`] of `procs`, as notes, for a call none of them nearly takes:
+    /// where to look for what the name does take.
+    pub(in crate::sema) fn candidate_notes(&self, procs: &[ProcId]) -> Vec<(Span, String)> {
+        procs
+            .iter()
+            .take(MAX_NEAR_MISSES)
+            .map(|&p| {
+                let header = self.proc(p).lit.header.span;
+
+                (
+                    self.declared_name_span(header),
+                    "a candidate is declared here".to_string(),
+                )
+            })
+            .collect()
+    }
+
     /// The closest of `found`, as notes: the nearest reason first, then the overloads declared
     /// beside an operand's struct, then declaration order.
     pub(in crate::sema) fn closest_near_misses(

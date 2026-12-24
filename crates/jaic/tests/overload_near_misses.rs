@@ -105,7 +105,7 @@ main :: () { m(width = 1, depth = 2); }",
 }
 
 #[test]
-fn overloads_with_no_near_miss_get_no_note() {
+fn overloads_with_no_near_miss_list_the_first_three_candidates() {
     let (d, text) = rendered(
         "n :: (s: string) {}
 n :: (b: bool, c: bool, e: bool) {}
@@ -113,7 +113,17 @@ main :: () { n(1.5); }",
     );
 
     assert!(d.message.ends_with("among 2 overloads"), "{text}");
-    assert!(notes(&d).is_empty(), "{text}");
+    assert_eq!(notes(&d), ["a candidate is declared here"; 2], "{text}");
+
+    let (d, text) = rendered(
+        "n :: (s: string) {}
+n :: (b: bool, c: bool, d: bool, e: bool) {}
+n :: (s: string, t: string, u: string) {}
+n :: (b: bool, c: bool, e: bool) {}
+main :: () { n(1.5); }",
+    );
+
+    assert_eq!(d.notes.len(), 3, "{text}");
 }
 
 #[test]
