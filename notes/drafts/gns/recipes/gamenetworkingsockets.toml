@@ -1,0 +1,193 @@
+# GameNetworkingSockets, Valve's reliable and unreliable messages over UDP, with encryption.
+# docs/tools/recipes.md describes the format. The `.pb.cc` and `.pb.h` files beside the recipe are what
+# protoc 21.12 writes from the patched `.proto` files; tools/bindings/check_gns_protos.py compares them.
+description = "Reliable and unreliable messaging over UDP, encrypted"
+module = "GameNetworkingSockets"
+default = "1.6.1"
+
+[source]
+repository = "https://github.com/ValveSoftware/GameNetworkingSockets"
+tag = "v{version}"
+url = "https://github.com/ValveSoftware/GameNetworkingSockets/archive/refs/tags/{tag}.tar.gz"
+root = "GameNetworkingSockets-{version}"
+license = ["LICENSE"]
+# SHA-1, used where libsodium has none, is Jouni Malinen's.
+notices = ["src/external/sha1-wpa/*.c", "src/external/sha1-wpa/*.h"]
+patches = ["gamenetworkingsockets.lite.patch"]
+
+[versions]
+"1.6.1" = "4091ddcb5285134d5d0e97385ae4792b828e5b103c8ae2c79652dc7d177366d9"
+
+[dependencies]
+protobuf-lite = "^21.12"
+libsodium = ">=1.0.19"
+
+[bindings]
+cplusplus = true
+headers = ["include/steam/steamnetworkingsockets.h", "include/steam/steamnetworkingsockets_flat.h"]
+includes = ["include"]
+library = "libgamenetworkingsockets"
+# Declared by the headers, and only in the Steam client's library or a build with options this has not.
+omit-functions = [
+    "SteamGameServerNetworkingSockets_LibV12",
+    "SteamGameServerNetworkingSockets_Lib",
+    "SteamGameServerNetworkingSockets",
+    "SteamGameServerNetworkingMessages_LibV2",
+    "SteamGameServerNetworkingMessages_Lib",
+    "SteamGameServerNetworkingMessages",
+    "SteamNetworkingSockets_SetCustomMemoryAllocator",
+    # Operators, which the generator cannot write.
+    "CSteamID.operator==",
+    "CSteamID.operator!=",
+    "CSteamID.operator<",
+    "CSteamID.operator>",
+    "CGameID.operator==",
+    "CGameID.operator!=",
+    "CGameID.operator<",
+    "SteamNetworkingIPAddr.operator==",
+    "SteamNetworkingIdentity.operator==",
+]
+
+[build]
+headers = [
+    "steamnetworkingsockets_messages_certs.pb.h",
+    "steamnetworkingsockets_messages.pb.h",
+    "steamnetworkingsockets_messages_udp.pb.h",
+]
+include = ["include", "src/public", "src/common", "@protobuf-lite/src", "@libsodium/src/libsodium/include"]
+defines = [
+    "STEAMNETWORKINGSOCKETS_FOREXPORT",
+    "STEAMNETWORKINGSOCKETS_ENABLE_ICE",
+    "VALVE_CRYPTO_ENABLE_25519",
+    "ENABLE_OPENSSLCONNECTION",
+    "GOOGLE_PROTOBUF_NO_RTTI",
+]
+units = [
+    "src/common/steamid.cpp",
+    "src/steamnetworkingsockets/steamnetworkingsockets_certs.cpp",
+    "src/steamnetworkingsockets/steamnetworkingsockets_certstore.cpp",
+    "src/steamnetworkingsockets/steamnetworkingsockets_shared.cpp",
+    "src/tier0/dbg.cpp",
+    "src/tier0/platformtime.cpp",
+    "src/tier0/valve_tracelogging.cpp",
+    "src/tier1/netadr.cpp",
+    "src/tier1/utlbuffer.cpp",
+    "src/tier1/utlmemory.cpp",
+    "src/tier1/ipv6text.c",
+    "src/vstdlib/strtools.cpp",
+    "src/steamnetworkingsockets/steamnetworkingsockets_stats.cpp",
+    "src/steamnetworkingsockets/steamnetworkingsockets_thinker.cpp",
+    "src/steamnetworkingsockets/clientlib/csteamnetworkingsockets.cpp",
+    "src/steamnetworkingsockets/clientlib/csteamnetworkingmessages.cpp",
+    "src/steamnetworkingsockets/clientlib/steamnetworkingsockets_flat.cpp",
+    "src/steamnetworkingsockets/clientlib/steamnetworkingsockets_connections.cpp",
+    "src/steamnetworkingsockets/clientlib/steamnetworkingsockets_socketthread.cpp",
+    "src/steamnetworkingsockets/clientlib/steamnetworkingsockets_lowlevel_misc.cpp",
+    "src/steamnetworkingsockets/clientlib/steamnetworkingsockets_spew.cpp",
+    "src/steamnetworkingsockets/clientlib/steamnetworkingsockets_taskqueue.cpp",
+    "src/steamnetworkingsockets/clientlib/steamnetworkingsockets_ice_client.cpp",
+    "src/steamnetworkingsockets/clientlib/steamnetworkingsockets_p2p.cpp",
+    "src/steamnetworkingsockets/clientlib/steamnetworkingsockets_p2p_ice.cpp",
+    "src/steamnetworkingsockets/clientlib/steamnetworkingsockets_p2p_webrtc.cpp",
+    "src/steamnetworkingsockets/clientlib/steamnetworkingsockets_snp.cpp",
+    "src/steamnetworkingsockets/clientlib/steamnetworkingsockets_udp.cpp",
+    "src/common/crypto.cpp",
+    "src/common/crypto_textencode.cpp",
+    "src/common/keypair.cpp",
+    "@recipe/steamnetworkingsockets_messages_certs.pb.cc",
+    "@recipe/steamnetworkingsockets_messages.pb.cc",
+    "@recipe/steamnetworkingsockets_messages_udp.pb.cc",
+]
+# The inline methods of the headers' types are exported with the API.
+exports = ["Steam", "ISteam", "GameNetworkingSockets_", "CSteamID", "CGameID", "CalculateSteamNetworking"]
+
+[build.linux]
+units = [
+    "src/common/crypto_libsodium.cpp",
+    "src/common/crypto_25519_libsodium.cpp",
+    "src/common/crypto_sha1_wpa.cpp",
+    "src/external/sha1-wpa/sha1-internal.c",
+    "src/external/sha1-wpa/sha1.c",
+]
+defines = [
+    "LINUX",
+    "VALVE_CRYPTO_LIBSODIUM",
+    "VALVE_CRYPTO_25519_LIBSODIUM",
+    "VALVE_CRYPTO_SHA1_WPA",
+]
+cflags = ["-fno-strict-aliasing"]
+# Its statics are used from several threads.
+cxxflags = ["-std=gnu++17", "-fthreadsafe-statics", "-fno-strict-aliasing"]
+libraries = ["stdc++", "m", "pthread"]
+
+[build.macos]
+units = [
+    "src/common/crypto_libsodium.cpp",
+    "src/common/crypto_25519_libsodium.cpp",
+    "src/common/crypto_sha1_wpa.cpp",
+    "src/external/sha1-wpa/sha1-internal.c",
+    "src/external/sha1-wpa/sha1.c",
+]
+defines = [
+    "OSX",
+    "VALVE_CRYPTO_LIBSODIUM",
+    "VALVE_CRYPTO_25519_LIBSODIUM",
+    "VALVE_CRYPTO_SHA1_WPA",
+]
+cflags = ["-fno-strict-aliasing"]
+cxxflags = ["-std=gnu++17", "-fthreadsafe-statics", "-fno-strict-aliasing"]
+libraries = ["c++"]
+
+# Windows uses its own BCrypt. The DLL cannot take protobuf from protobuf-lite's DLL, whose data a
+# program reaches only through marks that the static libraries do not have, so it compiles protobuf's
+# lite units too.
+[build.windows]
+units = [
+    "src/common/crypto_bcrypt.cpp",
+    "src/common/crypto_25519_donna.cpp",
+    "src/external/curve25519-donna/curve25519.c",
+    "src/external/curve25519-donna/curve25519_VALVE_sse2.c",
+    "src/external/ed25519-donna/ed25519_VALVE.c",
+    "src/external/ed25519-donna/ed25519_VALVE_sse2.c",
+    "@protobuf-lite/src/google/protobuf/any_lite.cc",
+    "@protobuf-lite/src/google/protobuf/arena.cc",
+    "@protobuf-lite/src/google/protobuf/arenastring.cc",
+    "@protobuf-lite/src/google/protobuf/arenaz_sampler.cc",
+    "@protobuf-lite/src/google/protobuf/extension_set.cc",
+    "@protobuf-lite/src/google/protobuf/generated_enum_util.cc",
+    "@protobuf-lite/src/google/protobuf/generated_message_tctable_lite.cc",
+    "@protobuf-lite/src/google/protobuf/generated_message_util.cc",
+    "@protobuf-lite/src/google/protobuf/implicit_weak_message.cc",
+    "@protobuf-lite/src/google/protobuf/inlined_string_field.cc",
+    "@protobuf-lite/src/google/protobuf/io/coded_stream.cc",
+    "@protobuf-lite/src/google/protobuf/io/io_win32.cc",
+    "@protobuf-lite/src/google/protobuf/io/strtod.cc",
+    "@protobuf-lite/src/google/protobuf/io/zero_copy_stream.cc",
+    "@protobuf-lite/src/google/protobuf/io/zero_copy_stream_impl.cc",
+    "@protobuf-lite/src/google/protobuf/io/zero_copy_stream_impl_lite.cc",
+    "@protobuf-lite/src/google/protobuf/map.cc",
+    "@protobuf-lite/src/google/protobuf/message_lite.cc",
+    "@protobuf-lite/src/google/protobuf/parse_context.cc",
+    "@protobuf-lite/src/google/protobuf/repeated_field.cc",
+    "@protobuf-lite/src/google/protobuf/repeated_ptr_field.cc",
+    "@protobuf-lite/src/google/protobuf/stubs/bytestream.cc",
+    "@protobuf-lite/src/google/protobuf/stubs/common.cc",
+    "@protobuf-lite/src/google/protobuf/stubs/int128.cc",
+    "@protobuf-lite/src/google/protobuf/stubs/status.cc",
+    "@protobuf-lite/src/google/protobuf/stubs/statusor.cc",
+    "@protobuf-lite/src/google/protobuf/stubs/stringpiece.cc",
+    "@protobuf-lite/src/google/protobuf/stubs/stringprintf.cc",
+    "@protobuf-lite/src/google/protobuf/stubs/structurally_valid.cc",
+    "@protobuf-lite/src/google/protobuf/stubs/strutil.cc",
+    "@protobuf-lite/src/google/protobuf/stubs/time.cc",
+    "@protobuf-lite/src/google/protobuf/wire_format_lite.cc",
+]
+defines = [
+    "_WINDOWS",
+    "VALVE_CRYPTO_BCRYPT",
+    "VALVE_CRYPTO_25519_DONNA",
+    "ED25519_HASH_BCRYPT",
+    "_CRT_NONSTDC_NO_WARNINGS",
+]
+cxxflags = ["/std:c++17", "/Zc:threadSafeInit"]
+libraries = ["ws2_32", "crypt32", "winmm", "iphlpapi", "bcrypt", "advapi32"]

@@ -1,0 +1,74 @@
+The recipe links protobuf-lite, so the messages ask for it, and the spew that printed a message's fields prints
+its type, because a lite message has no DebugString.
+
+--- a/src/common/steamnetworkingsockets_messages.proto
++++ b/src/common/steamnetworkingsockets_messages.proto
+@@ -5,7 +5,7 @@
+ //
+ //=============================================================================
+ syntax = "proto2";
+-option optimize_for = SPEED;
++option optimize_for = LITE_RUNTIME;
+ 
+ import "steamnetworkingsockets_messages_certs.proto";
+ 
+--- a/src/common/steamnetworkingsockets_messages_certs.proto
++++ b/src/common/steamnetworkingsockets_messages_certs.proto
+@@ -5,7 +5,7 @@
+ //=============================================================================
+ syntax = "proto2";
+ 
+-option optimize_for = SPEED;
++option optimize_for = LITE_RUNTIME;
+ 
+ // We don't use the service generation functionality
+ option cc_generic_services = false;
+--- a/src/common/steamnetworkingsockets_messages_udp.proto
++++ b/src/common/steamnetworkingsockets_messages_udp.proto
+@@ -5,7 +5,7 @@
+ //
+ //=============================================================================
+ syntax = "proto2";
+-option optimize_for = SPEED;
++option optimize_for = LITE_RUNTIME;
+ 
+ // We don't use the service generation functionality
+ option cc_generic_services = false;
+--- a/src/steamnetworkingsockets/clientlib/steamnetworkingsockets_p2p.cpp
++++ b/src/steamnetworkingsockets/clientlib/steamnetworkingsockets_p2p.cpp
+@@ -1787,7 +1787,7 @@
+ 	// Spew
+ 	int nLogLevel = LogLevel_P2PRendezvous();
+ 	SpewVerboseGroup( nLogLevel, "[%s] Sending P2PRendezvous (%s)\n", GetDescription(), pszDebugReason );
+-	SpewDebugGroup( nLogLevel, "%s\n\n", Indent( msg.DebugString() ).c_str() );
++	SpewDebugGroup( nLogLevel, "%s\n\n", Indent( msg.GetTypeName() ).c_str() );
+ 
+ 	int cbMsg = ProtoMsgByteSize( msg );
+ 	uint8 *pMsg = (uint8 *)alloca( cbMsg );
+@@ -2098,7 +2098,7 @@
+ {
+ 	AssertLocksHeldByCurrentThread();
+ 
+-	SpewVerboseGroup( LogLevel_P2PRendezvous(), "[%s] Queue reliable signal message %s: { %s }\n", GetDescription(), pszDebug, msg.ShortDebugString().c_str() );
++	SpewVerboseGroup( LogLevel_P2PRendezvous(), "[%s] Queue reliable signal message %s: { %s }\n", GetDescription(), pszDebug, msg.GetTypeName().c_str() );
+ 	OutboundMessage *p = push_back_get_ptr( m_vecUnackedOutboundMessages );
+ 	p->m_nID = ++m_nLastSendRendesvousMessageID;
+ 	p->m_usecRTO = 1;
+@@ -2918,7 +2918,7 @@
+ 		}
+ 
+ 		SpewVerboseGroup( nLogLevel, "[%s] Recv P2PRendezvous\n", pConnBase->GetDescription() );
+-		SpewDebugGroup( nLogLevel, "%s\n\n", Indent( msg.DebugString() ).c_str() );
++		SpewDebugGroup( nLogLevel, "%s\n\n", Indent( msg.GetTypeName() ).c_str() );
+ 
+ 		pConn = pConnBase->AsSteamNetworkConnectionP2P();
+ 		if ( !pConn )
+@@ -3210,7 +3210,7 @@
+ 			{
+ 				// Old client using custom signaling that previously did not specify virtual ports.
+ 				// This is OK.  Otherwise, this is weird.
+-				AssertMsg( !bDefaultSignaling, "P2P connect request with no to_virtual_port? /+/ %s", msgConnectRequest.ShortDebugString().c_str() );
++				AssertMsg( !bDefaultSignaling, "P2P connect request with no to_virtual_port? /+/ %s", msgConnectRequest.GetTypeName().c_str() );
+ 			}
+ 
+ 			// Special case for servers in known POPs

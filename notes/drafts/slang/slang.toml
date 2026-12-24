@@ -1,0 +1,87 @@
+# Slang, a shading language and its compiler, as its project publishes it, without slang-llvm (no CPU targets).
+# docs/tools/recipes.md describes the format.
+#
+# DRAFT: jacket cannot load this yet. `[build.prebuilt]` has no `runtime` or `license` key, requires `static`
+# and does not fill `{version}` into paths. NOTES.md says what has to change.
+description = "Compiles shaders to SPIR-V, DXIL, MSL, GLSL, HLSL and WGSL, and reflects them"
+module = "Slang"
+default = "2026.24.2"
+
+# The licence; the notices of the code inside the libraries are in the published archives.
+[source]
+repository = "https://github.com/shader-slang/slang"
+scheme = "calendar"
+tag = "v{version}"
+url = "https://github.com/shader-slang/slang/archive/refs/tags/{tag}.tar.gz"
+root = "slang-{version}"
+license = ["LICENSE"]
+
+[bindings]
+# slang.h includes slang-deprecated.h, which declares the C functions of the reflection.
+headers = ["@prebuilt/include/slang.h", "@prebuilt/include/slang-deprecated.h"]
+includes = ["@prebuilt/include"]
+library = "libslang"
+cplusplus = true
+# The interfaces are reached through their tables; the C++ reflection classes are inline and have no symbols.
+com-interfaces = true
+flatten = ["slang"]
+typed-enums = true
+# Declared by the headers, not exported by the libraries.
+omit-functions = [
+    "slang_getEmbeddedCoreModule",
+    "spReflection_GetSession",
+    "spReflectionTypeLayout_getSubObjectRangeDescriptorRangeBindingCount",
+    "spReflectionTypeLayout_getSubObjectRangeDescriptorRangeBindingType",
+    "spReflectionTypeLayout_getSubObjectRangeDescriptorRangeCount",
+    "spReflectionTypeLayout_getSubObjectRangeDescriptorRangeIndexOffset",
+    "spReflectionTypeLayout_getSubObjectRangeDescriptorRangeSpaceOffset",
+    "spReflectionTypeLayout_getSubObjectRangeObjectCount",
+    "spReflectionTypeLayout_getSubObjectRangeTypeLayout",
+]
+
+[build.prebuilt]
+url = "https://github.com/shader-slang/slang/releases/download/{tag}/slang-{version}-{target}.tar.gz"
+# The project publishes no static library.
+# `license`: the notices of the code inside the libraries, from the published archive.
+license = [
+    "third-party-notices/cmark-COPYING",
+    "third-party-notices/glslang-LICENSE.txt",
+    "third-party-notices/lz4-LICENSE",
+    "third-party-notices/miniz-LICENSE",
+    "third-party-notices/spirv-tools-LICENSE",
+    "third-party-notices/unordered_dense-LICENSE",
+]
+
+# `runtime`: copied under their own names beside `lib<name>`: programs record the compiler's name, and the compiler
+# loads slang-glslang (spirv-opt, the SPIR-V validator, GLSL) by name.
+[build.linux.prebuilt]
+shared = "lib/libslang-compiler.so.0.{version}"
+runtime = ["lib/libslang-compiler.so.0.{version}", "lib/libslang-glslang-{version}.so"]
+
+[build.macos.prebuilt]
+shared = "lib/libslang-compiler.0.{version}.dylib"
+runtime = ["lib/libslang-compiler.0.{version}.dylib", "lib/libslang-glslang-{version}.dylib"]
+
+[build.windows.prebuilt]
+shared = "bin/slang-compiler.dll"
+import-library = "lib/slang-compiler.lib"
+runtime = ["bin/slang-compiler.dll", "bin/slang-glslang.dll"]
+license = ["third-party-notices/mimalloc-LICENSE"]
+
+# linux-x64 takes the build for glibc 2.27, which is also the x86_64 one without slang-llvm.
+[build.prebuilt.targets]
+linux-arm64 = "linux-aarch64"
+linux-x64 = "linux-x86_64-glibc-2.27"
+macos-arm64 = "macos-aarch64"
+macos-x64 = "macos-x86_64"
+windows-x64 = "windows-x86_64"
+
+# Tested versions: the sha256 of the source archive, then of the library's archive for each target.
+[versions."2026.24.2"]
+sha256 = "d9911a04a817a172d02433c57bef9eef3c02177fd0ed306f5c77b1558f7c867b"
+[versions."2026.24.2".prebuilt]
+linux-arm64 = "baed51d976d78514d89d1715cc5a6420ac1b4374d909c3f4326558cd5dd3d830"
+linux-x64 = "350ed550bc6f6628b76165aa68159deca4345a22ec68abfed328f7f3739fbe92"
+macos-arm64 = "e32ec16326f23a1fe707d8006c185497f74e85075645ecf87c628d7d7b1f362f"
+macos-x64 = "dab1be5481d2cba650f731d48a93b25d3aee818393504a2be705a413465f90e0"
+windows-x64 = "b02d0ed88d9268734266d41f42b9b813aa55df7aef0d7356bce8f27eaf14bf60"

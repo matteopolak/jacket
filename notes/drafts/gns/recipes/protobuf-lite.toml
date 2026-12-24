@@ -1,0 +1,75 @@
+# protobuf-lite, the runtime of Protocol Buffers messages without reflection. docs/tools/recipes.md
+# describes the format. 21.12 is the last release that needs no Abseil.
+description = "Protocol Buffers lite runtime, for libraries that use it"
+module = "Protobuf_Lite"
+default = "21.12"
+
+[source]
+repository = "https://github.com/protocolbuffers/protobuf"
+tag = "v{version}"
+url = "https://github.com/protocolbuffers/protobuf/releases/download/{tag}/protobuf-cpp-3.{version}.tar.gz"
+root = "protobuf-3.{version}"
+license = ["LICENSE"]
+
+[versions]
+"21.12" = "4eab9b524aa5913c6fffb20b2a8abf5ef7f95a80bc0701f3a6dbb4c607f73460"
+
+[bindings]
+headers = ["@recipe/protobuf_lite.h"]
+library = "libprotobuf_lite"
+
+[build]
+headers = ["protobuf_lite.h"]
+include = ["src"]
+defines = ["GOOGLE_PROTOBUF_NO_RTTI"]
+units = [
+    "src/google/protobuf/any_lite.cc",
+    "src/google/protobuf/arena.cc",
+    "src/google/protobuf/arenastring.cc",
+    "src/google/protobuf/arenaz_sampler.cc",
+    "src/google/protobuf/extension_set.cc",
+    "src/google/protobuf/generated_enum_util.cc",
+    "src/google/protobuf/generated_message_tctable_lite.cc",
+    "src/google/protobuf/generated_message_util.cc",
+    "src/google/protobuf/implicit_weak_message.cc",
+    "src/google/protobuf/inlined_string_field.cc",
+    "src/google/protobuf/io/coded_stream.cc",
+    "src/google/protobuf/io/io_win32.cc",
+    "src/google/protobuf/io/strtod.cc",
+    "src/google/protobuf/io/zero_copy_stream.cc",
+    "src/google/protobuf/io/zero_copy_stream_impl.cc",
+    "src/google/protobuf/io/zero_copy_stream_impl_lite.cc",
+    "src/google/protobuf/map.cc",
+    "src/google/protobuf/message_lite.cc",
+    "src/google/protobuf/parse_context.cc",
+    "src/google/protobuf/repeated_field.cc",
+    "src/google/protobuf/repeated_ptr_field.cc",
+    "src/google/protobuf/stubs/bytestream.cc",
+    "src/google/protobuf/stubs/common.cc",
+    "src/google/protobuf/stubs/int128.cc",
+    "src/google/protobuf/stubs/status.cc",
+    "src/google/protobuf/stubs/statusor.cc",
+    "src/google/protobuf/stubs/stringpiece.cc",
+    "src/google/protobuf/stubs/stringprintf.cc",
+    "src/google/protobuf/stubs/structurally_valid.cc",
+    "src/google/protobuf/stubs/strutil.cc",
+    "src/google/protobuf/stubs/time.cc",
+    "src/google/protobuf/wire_format_lite.cc",
+    "@recipe/protobuf_lite.cc",
+]
+
+# protobuf keeps function statics that threads share.
+[build.linux]
+defines = ["HAVE_PTHREAD"]
+cxxflags = ["-fthreadsafe-statics"]
+libraries = ["stdc++", "m", "pthread"]
+
+[build.macos]
+defines = ["HAVE_PTHREAD"]
+cxxflags = ["-fthreadsafe-statics"]
+libraries = ["c++"]
+
+# Its own export marks need the program to know whether it links the DLL, so the DLL exports by name.
+[build.windows]
+cxxflags = ["/Zc:threadSafeInit"]
+exports = ["google", "protobuf_lite_"]

@@ -1,0 +1,5 @@
+Rows for the "Libraries jacket builds" table of docs/third-party.md, in alphabetical order:
+
+| `gamenetworkingsockets` | ValveSoftware/GameNetworkingSockets, with its SHA-1, ed25519-donna and curve25519-donna code, and `.pb` files protoc 21.12 writes from its messages; on Windows with protobuf-lite | BSD 3-Clause, with BSD (SHA-1, curve25519-donna) and public-domain (ed25519-donna) parts |
+| `libsodium` | jedisct1/libsodium | ISC, with BSD, MIT and public-domain parts |
+| `protobuf-lite` | protocolbuffers/protobuf, release 21.12 | BSD 3-Clause |

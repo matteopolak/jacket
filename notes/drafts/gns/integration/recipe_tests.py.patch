@@ -1,0 +1,15 @@
+--- a/tools/bindings/recipe_tests.py
++++ b/tools/bindings/recipe_tests.py
+@@ -62,9 +62,9 @@
+ # a test root of its own, which tools/ci/stdlib_coverage.sh also runs.
+ IMPORTERS = {"metal": ("stdlib/Metal/",), "sdl3": ("stdlib/Extensions/Audio/",)}
+ # The recipes whose headers do not name the release, so their test program cannot print it.
+-UNVERSIONED = {"cgltf", "dxc", "evdev", "gl", "ktx", "mbedtls", "metal", "mojoshader", "ogg", "pl_mpeg", "recast",
+-               "renderdoc", "sokol", "spirv-cross", "spirv-reflect", "stb", "stb_image", "stb_image_resize",
+-               "stb_image_write", "stb_vorbis", "tracy", "vma", "x11"}
++UNVERSIONED = {"cgltf", "dxc", "evdev", "gamenetworkingsockets", "gl", "ktx", "mbedtls", "metal", "mojoshader",
++               "ogg", "pl_mpeg", "recast", "renderdoc", "sokol", "spirv-cross", "spirv-reflect", "stb", "stb_image",
++               "stb_image_resize", "stb_image_write", "stb_vorbis", "tracy", "vma", "x11"}
+ # The recipes whose headers name the release without its patch number.
+ PATCH_UNNAMED = {"meshoptimizer"}
+ # The functions a header declares that the library has not on Linux, by how they start: another system's, or the
