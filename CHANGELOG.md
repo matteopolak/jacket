@@ -192,6 +192,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - A note about a declaration underlines its name, not the whole header.
 - `inline 5;` is an error: `inline` needs a call or a procedure.
 - A lone `@` is an error, not an empty note.
+- `jacket run -interp` loads only the library an absolute `#library` path names.
 - A string literal spanning lines in a CRLF file holds `\n`, not `\r\n`.
 - `a, b := ifx c then f() else g();` gives each name its own value, not the first one twice.
 - `jaifmt --stdin` says why it refuses input, and accepts empty input.

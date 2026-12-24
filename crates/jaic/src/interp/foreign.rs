@@ -722,6 +722,14 @@ impl Interp {
                         format!("beside `{}` and ", library.base_dir)
                     };
 
+                    // An absolute name is looked up nowhere else.
+                    if std::path::Path::new(&library.name).is_absolute() {
+                        return format!(
+                            " (library `{}` was not found or does not define it)",
+                            library.name
+                        );
+                    }
+
                     format!(
                         " (library `{}` was not found or does not define it; looked {beside}in {}){}",
                         library.name,

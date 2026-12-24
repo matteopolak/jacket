@@ -321,43 +321,51 @@ impl Library {
             }
         };
 
-        if !system {
-            let base = joined(base_dir, &dir);
-
-            candidates.push(joined(&base, &format!("{file}.{ext}")));
-            candidates.push(joined(&base, &format!("lib{file}.{ext}")));
-        }
-
-        // A name that already carries the library extension (`libstdc++.so.6`, a versioned
-        // soname) is a complete file name: hand it to the loader as written.
-        if file.contains(&format!(".{ext}")) {
+        // An absolute name is that file and no other, with or without the extension and `lib`:
+        // a file of the same name in a library folder or on the system is another library.
+        if std::path::Path::new(name).is_absolute() {
+            candidates.push(format!("{name}.{ext}"));
+            candidates.push(joined(&dir, &format!("lib{file}.{ext}")));
             candidates.push(name.to_string());
-        }
+        } else {
+            if !system {
+                let base = joined(base_dir, &dir);
 
-        // A name with a directory part (`../internal/runtime/crash-native/portable_crash`) that is not beside the
-        // source is looked up by file name.
-        let bare = file.strip_prefix("lib").unwrap_or(&file);
-
-        for d in library_dirs() {
-            candidates.push(d.join(format!("lib{bare}.{ext}")).display().to_string());
-        }
-
-        candidates.push(format!("lib{name}.{ext}"));
-        candidates.push(format!("{name}.{ext}"));
-
-        // Without the development package only the versioned name exists (`libatomic.so.1`,
-        // which GCC links through its own `libatomic.so`).
-        if cfg!(target_os = "linux") {
-            for version in 0..=9 {
-                candidates.push(format!("lib{bare}.so.{version}"));
+                candidates.push(joined(&base, &format!("{file}.{ext}")));
+                candidates.push(joined(&base, &format!("lib{file}.{ext}")));
             }
-        }
 
-        if cfg!(target_os = "macos") {
-            candidates.push(format!(
-                "/System/Library/Frameworks/{name}.framework/{name}"
-            ));
-            candidates.push(format!("{}/lib{name}.dylib", homebrew_lib_dir()));
+            // A name that already carries the library extension (`libstdc++.so.6`, a versioned
+            // soname) is a complete file name: hand it to the loader as written.
+            if file.contains(&format!(".{ext}")) {
+                candidates.push(name.to_string());
+            }
+
+            // A name with a directory part (`../internal/runtime/crash-native/portable_crash`) that is not beside the
+            // source is looked up by file name.
+            let bare = file.strip_prefix("lib").unwrap_or(&file);
+
+            for d in library_dirs() {
+                candidates.push(d.join(format!("lib{bare}.{ext}")).display().to_string());
+            }
+
+            candidates.push(format!("lib{name}.{ext}"));
+            candidates.push(format!("{name}.{ext}"));
+
+            // Without the development package only the versioned name exists (`libatomic.so.1`,
+            // which GCC links through its own `libatomic.so`).
+            if cfg!(target_os = "linux") {
+                for version in 0..=9 {
+                    candidates.push(format!("lib{bare}.so.{version}"));
+                }
+            }
+
+            if cfg!(target_os = "macos") {
+                candidates.push(format!(
+                    "/System/Library/Frameworks/{name}.framework/{name}"
+                ));
+                candidates.push(format!("{}/lib{name}.dylib", homebrew_lib_dir()));
+            }
         }
 
         for c in candidates {
@@ -1355,5 +1363,13 @@ mod library_name_tests {
     #[test]
     fn versioned_soname_opens_verbatim() {
         assert!(Library::open("libm.so.6", true, "").is_some());
+    }
+
+    /// The system has `libm.so.6`, which is not the `libm` of another folder.
+    #[test]
+    fn an_absolute_name_opens_only_the_file_it_names() {
+        assert!(Library::open("m", false, "").is_some());
+        assert!(Library::open("/no-such-folder/libm", false, "").is_none());
+        assert!(Library::open("/no-such-folder/m", true, "").is_none());
     }
 }
