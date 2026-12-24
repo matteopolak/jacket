@@ -1,0 +1,57 @@
+name: tmp recipe runs
+on:
+  push:
+    branches: [tmp/recipes-assimp]
+permissions:
+  contents: read
+env:
+  GITHUB_TOKEN: ${{ github.token }}
+  PYTHONUTF8: '1'
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  unix:
+    name: ${{ matrix.recipe }} (${{ matrix.runner }})
+    strategy:
+      fail-fast: false
+      matrix:
+        recipe: [assimp, steam-audio]
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: {persist-credentials: false}
+      - uses: ./.github/actions/setup-unix
+        with: {font: 'false'}
+      - name: Build jaic and jacket
+        run: cargo build --locked -p jaic-cli -p jacket
+      - name: Test every listed version
+        env:
+          RECIPE: ${{ matrix.recipe }}
+        run: python3 tools/bindings/recipe_tests.py "$RECIPE"
+  windows:
+    name: ${{ matrix.recipe }} (windows-2025)
+    strategy:
+      fail-fast: false
+      matrix:
+        recipe: [assimp, steam-audio]
+    runs-on: windows-2025
+    timeout-minutes: 90
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: {persist-credentials: false}
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with: {python-version: '3.14'}
+      - uses: ./.github/actions/setup-windows
+        with: {cpu: x64, triple: x86_64-pc-windows-msvc}
+      - name: Build jaic and jacket
+        run: cargo build --locked -p jaic-cli -p jacket --no-default-features --features jaic-cli/static-llvm
+      - name: Test every listed version
+        env:
+          RECIPE: ${{ matrix.recipe }}
+        run: python tools/bindings/recipe_tests.py "$RECIPE" --jacket target/x86_64-pc-windows-msvc/debug/jacket.exe
