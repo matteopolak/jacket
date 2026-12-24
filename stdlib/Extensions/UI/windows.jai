@@ -822,7 +822,8 @@ window_record :: (ui: *UI_State) -> *UI_Window {
 // Lets the handler answer before the OS window goes. Only AppKit needs telling.
 hold_native_close :: (win: *UI_Window) {
     #if OS == .MACOS {
-        if win.on_close.proc && win.native != NO_WINDOW Close_Request.ask_before_close(win.native);
+        // Outside `run_app` there is no OS window to tell, whatever a test put in `native`.
+        if win.on_close.proc && win.native != NO_WINDOW && root_ui(win.ui).live Close_Request.ask_before_close(win.native);
     }
 }
 
