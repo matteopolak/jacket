@@ -21,6 +21,7 @@ init_runtime :: () {
 
     if profile_ready return;
 
+    profile_thread = context.thread_index;
     profile_owner = context.default_allocator;
     Profile_Pool.set_allocators(*profile_pool, profile_owner);
     frequency, frequency_ok := profile_clock_frequency();
@@ -103,6 +104,9 @@ Profile_Trace :: #import "Extensions/Iprof_Trace/observer";
 
 profile_pool: Profile_Pool.Pool;
 profile_ready: bool;
+// The thread that started the runtime. The zone stack is a process global, so only this one is profiled
+// automatically.
+profile_thread: u32;
 profile_owner: Allocator;
 profile_last_tick: s64;
 profile_activation_count: s64;

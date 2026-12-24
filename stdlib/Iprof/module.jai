@@ -11,7 +11,7 @@
 // 5. Read the result with `create_report()`, then `log_text_report(report)` or `save_csv_report(report, path)`.
 //
 // Zones, the open-zone stack and the history are process globals, so zones cannot be opened from
-// several threads.
+// several threads. Automatic zones on threads other than the one that started the profiler are left out.
 //
 // ```jai,skip_on(wasm)
 // #import "Iprof"(IMPORT_MODE = .CLIENT, MANUAL_MODE = true, USE_GRAPHICS = false, DO_HISTORY = false);
