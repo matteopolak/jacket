@@ -79,3 +79,31 @@ space_is_not_a_directive :: () {
 
     assert(pe.kind == .SYNTAX && pe.message == "unknown pattern directive");
 } @test
+
+pattern_signed_years :: () {
+    old := PT.Date.{ -44, 3, 15 };
+    b: String_Builder;
+
+    defer free_buffers(*b);
+    e := PT.format(*b, old, "%Y-%m-%d");
+
+    assert(e.kind == .NONE);
+    text := builder_to_string(*b);
+
+    defer free(text);
+    back, pe := PT.parse_format(PT.Date, "%Y-%m-%d", text);
+
+    assert(pe.kind == .NONE && PT.equal(back, old), text);
+    compact, ce := PT.parse_format(PT.Date, "%Y%m%d", "-00440315");
+
+    assert(ce.kind == .NONE && PT.equal(compact, old));
+    week, we := PT.parse_format(PT.Date, "%G-W%V-%u", "-0044-W11-2");
+
+    assert(we.kind == .NONE && week.year == -44);
+    iso, ie := PT.parse_format(PT.Date, "%Y-%m-%d", "-000044-03-15");
+
+    assert(ie.kind == .NONE && PT.equal(iso, old));
+    plus, ue := PT.parse_format(PT.Date, "%Y-%m-%d", "+002024-02-29");
+
+    assert(ue.kind == .NONE && plus.year == 2024);
+} @test
