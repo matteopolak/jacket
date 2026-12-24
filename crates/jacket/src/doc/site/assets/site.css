@@ -1838,13 +1838,14 @@ a.btn:hover {
   color: var(--fg2);
 }
 
-/* The outline on the right of a module page, wide screens only. It stays unseen until early.js
-   has opened the lists on screen. */
-html.placing .toc {
-  visibility: hidden;
-}
+/* The outline on the right of a module page, wide screens only. */
 .toc {
   display: none;
+}
+
+/* It stays unseen until early.js has opened the lists on screen. */
+html.placing .toc {
+  visibility: hidden;
 }
 
 /* Drawn like the left sidebar: plain rows, and item lists that fold under their heading. */
