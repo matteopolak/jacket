@@ -501,6 +501,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - In the browser, a second mouse button, AltGr characters and a last line without a newline arrive.
 - The playground's `current_time_consensus()` gives the real time.
 - `dep remove` refuses while a workspace member takes the dependency, and `dep check` reports leftovers.
+- A docs site page’s outline no longer jumps while a long page loads.
 
 #### Examples
 

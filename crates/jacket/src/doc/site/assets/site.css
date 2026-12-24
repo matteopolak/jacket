@@ -1838,7 +1838,11 @@ a.btn:hover {
   color: var(--fg2);
 }
 
-/* The outline on the right of a module page, wide screens only */
+/* The outline on the right of a module page, wide screens only. It stays unseen until early.js
+   has opened the lists on screen. */
+html.placing .toc {
+  visibility: hidden;
+}
 .toc {
   display: none;
 }
