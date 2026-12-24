@@ -732,6 +732,8 @@ plan_lines :: (f: *Formatter) {
             if f.breaks[i] == 0 || f.verbatim[i] || f.verbatim[i - 1] || is_comment(f, i - 1) continue;
             if is_punct(f, i, "{") && joins_header(f, i - 1) f.breaks[i] = 0;
             if is_ident(f, i, "else") && is_punct(f, i - 1, "}") f.breaks[i] = 0;
+            // A flag is written against its keyword: no break stays after its comma.
+            if is_punct(f, i - 1, ",") && is_flag_comma(f, i - 1) f.breaks[i] = 0;
         }
     }
 
@@ -1887,13 +1889,12 @@ context_before :: (f: *Formatter, i: int) -> Context_Kind {
 // (Directive flags never get here: they are handled by `directive_zone`.)
 is_flag_comma :: (f: *Formatter, comma: int) -> bool {
     next := comma + 1;
-    if f.tokens[next].kind != .IDENT || f.tokens[next].newlines > 0 || f.tokens[comma].newlines > 0 return false;
+    if f.tokens[next].kind != .IDENT return false;
     if is_shift_flag_comma(f, comma) return true;
 
     // Back over earlier flags (`cast,no_check,trunc`) to the keyword they belong to.
     p := comma - 1;
-    while p >= 2 && f.tokens[p].kind == .IDENT && !is_flag_keyword(f, p) && is_punct(f, p - 1, ",")
-        && f.tokens[p].newlines == 0 && f.tokens[p - 1].newlines == 0 p -= 2;
+    while p >= 2 && f.tokens[p].kind == .IDENT && !is_flag_keyword(f, p) && is_punct(f, p - 1, ",") p -= 2;
 
     return p >= 0 && f.tokens[p].kind == .IDENT && is_flag_keyword(f, p);
 }

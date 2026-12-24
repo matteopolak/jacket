@@ -10,4 +10,8 @@ main :: () {
     h := cast, trunc, no_check (float).25;
     i >>=, logical 1;
     j := k >>, logical -1;
+    l := S.{ x, cast,
+no_check(s64) y };
+    m := f(a, xx,
+force b);
 }
