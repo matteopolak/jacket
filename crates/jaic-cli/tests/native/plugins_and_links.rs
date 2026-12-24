@@ -1043,7 +1043,11 @@ fn a_linker_that_writes_no_output_is_an_error() {
     assert_eq!(
         std::fs::read_dir(dir.path())
             .unwrap()
-            .filter(|e| e.as_ref().unwrap().path().is_dir())
+            .filter(|e| {
+                let name = e.as_ref().unwrap().file_name();
+
+                name.to_string_lossy().starts_with(".jaic-link-")
+            })
             .count(),
         0,
         "the private folder is removed"
