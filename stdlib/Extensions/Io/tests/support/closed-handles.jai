@@ -181,6 +181,79 @@ closed_while_waiting :: () {
     Io.close(pair.listener);
 }
 
+// A write still queued when its file is closed ends `.CLOSED` or writes to that file, never to
+// the file that takes the number next.
+QUEUED_FILES :: 24;
+
+Queued :: struct {
+    files: [QUEUED_FILES] Io.Io_File;
+    errors: [QUEUED_FILES] Io.Io_Error;
+    data: [] u8;
+    done: Io.Wait_Group;
+}
+
+Queued_One :: struct {
+    queued: *Queued;
+    index: s64;
+}
+
+closed_with_writes_queued :: (now: bool) {
+    queued: Queued;
+    ones: [QUEUED_FILES] Queued_One;
+
+    // Longer than what is written inline, so that epoll and kqueue hand it to a worker.
+    queued.data = NewArray(256 * 1024, u8);
+    defer array_free(queued.data);
+
+    for *queued.data it.* = #char "a";
+
+    Io.add(*queued.done, QUEUED_FILES);
+
+    for *ones {
+        it.* = .{ *queued, it_index };
+
+        error: Io.Io_Error;
+        queued.files[it_index], error = Io.open_file(tprint("%.%", CLOSED_PATH, it_index), .WRITE);
+        assert(error == .NONE, "%", error);
+
+        Io.spawn((one: *Queued_One) {
+            _, one.queued.errors[one.index] = Io.write_at(*one.queued.files[one.index], cast(string) one.queued.data, 0);
+            Io.done(*one.queued.done);
+        }, it);
+    }
+
+    Io.yield();
+
+    for *queued.files Io.close(it, now = now);
+
+    next: [QUEUED_FILES] Io.Io_File;
+
+    for *next {
+        error: Io.Io_Error;
+        it.*, error = Io.open_file(tprint("%.next.%", CLOSED_PATH, it_index), .WRITE);
+        assert(error == .NONE, "%", error);
+    }
+
+    Io.wait(*queued.done);
+
+    // Whatever was still being written is over once a later write on the same workers is.
+    Io.sleep(50);
+
+    for *next {
+        size, _ := Io.file_size(it);
+
+        assert(size == 0, "the file opened next got % bytes of another file's write", size);
+        Io.close(it);
+    }
+
+    for queued.errors assert(it == .NONE || it == .CLOSED, "a write queued before close ended with %", it);
+
+    for 0..QUEUED_FILES - 1 {
+        file_delete(tprint("%.%", CLOSED_PATH, it));
+        file_delete(tprint("%.next.%", CLOSED_PATH, it));
+    }
+}
+
 // A stream built from the system's number (one another library opened, say) works like any
 // other, whatever had the number before.
 closed_adopted :: () {
@@ -239,6 +312,8 @@ test_closed_handles :: () {
     closed_listeners();
     closed_streams();
     closed_while_waiting();
+    closed_with_writes_queued(true);
+    closed_with_writes_queued(false);
     closed_adopted();
     closed_elsewhere();
     closed_files();

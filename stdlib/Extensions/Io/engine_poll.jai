@@ -202,7 +202,7 @@ poll_attempt :: (op: *Op, ready := false) -> bool {
             result = sys_write(fd, op.buffer, op.length, ifx op.handle.kind == .FILE then op.offset else -1);
 
         case .CLOSE;
-            result = sys_close(fd);
+            result = ifx op.handle.kind == .FILE && pool_close(fd) then 0 else sys_close(fd);
     }
 
     if result == -E_AGAIN return false;

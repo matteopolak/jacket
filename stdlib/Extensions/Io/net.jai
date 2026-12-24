@@ -1470,8 +1470,18 @@ close_without_waiting :: (handle: Handle) -> Io_Error {
     scheduler := context.io_scheduler;
     engine := scheduler.engine;
 
-    if engine.backend == .EPOLL || engine.backend == .KQUEUE poll_close(scheduler, engine, handle.fd);
-    else if engine.backend == .IO_URING && handle.kind == .SOCKET uring_listener_abandoned(scheduler, engine, handle.fd);
+    // What is queued on the number must be over, or bound to its file, before another file can take it.
+    if engine.backend == .IO_URING uring_close_now(scheduler, engine, handle);
+
+    #if OS == .WINDOWS {
+        if engine.backend != .EPOLL && handle.kind == .FILE && engine.iocp ring_wait_idle(scheduler, engine);
+    }
+
+    if engine.backend == .EPOLL || engine.backend == .KQUEUE {
+        poll_close(scheduler, engine, handle.fd);
+
+        if handle.kind == .FILE && pool_close(handle.fd) return .NONE;
+    }
 
     sys_close_handle(handle);
 
