@@ -31,6 +31,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - `Extensions/Storage` saves a program's settings and save games, natively and in web pages. (#117, @max3a3)
 - `Extensions/Http`'s client runs in web pages through `fetch`, with the same calls; a server must allow the page.
 - `Extensions/Http` reads and sets cookies with safe defaults, and `Client.cookie_jar` keeps them between requests.
+- `Extensions/Http`'s `folder_response` serves one folder's files and refuses every way out of it.
 - `Extensions/Digest` computes CRC-32C with the processor's `crc32` instruction on x86-64 processors that have it.
 - `Extensions/SIMD` has `carryless_multiply` and `aes_decrypt_round`, which use the processor's instruction where it has one.
 - `Extensions/UI` has `tree_view`, `tab_strip`, `suggest_list`, `split_view`, `empty_state` and `command_palette`.

@@ -279,6 +279,54 @@ main :: () {
 }
 ```
 
+## Static files
+
+`folder_response(folder, path)` serves the files below one folder. Give it the value of a `{path...}` route:
+
+```jai
+#import "Basic";
+#import "Extensions/Http";
+Files :: #import "Extensions/File";
+
+folder: string;
+
+asset :: (path: Rest("path")) -> Response, Http_Error {
+    return folder_response(folder, path.value);
+}
+
+main :: () {
+    temporary := Files.make_temp_dir("jai-doc-site-");
+    defer Files.remove_temp_dir(*temporary);
+    folder = temporary.path;
+    Files.write_text(Files.join(folder, "site.css"), "p {}");
+
+    app: App;
+    defer free(*app);
+    get(*app, "/assets/{path...}", asset);
+    api := test_client(*app);
+
+    found, _ := get(api, "/assets/site.css");
+    defer close(*found);
+    assert(found.status == 200);
+
+    outside, _ := get(api, "/assets/%2e%2e/secret.txt");
+    defer close(*outside);
+    assert(outside.status == 404);
+}
+```
+
+A `GET` route also answers `HEAD`. The `Content-Type` comes from the extension, and `X-Content-Type-Options: nosniff` is added. Every refusal is the same 404.
+
+These are refused:
+
+- `..`, `.`, empty names, backslashes, `:`, `%` and control bytes;
+- names starting with `.`, unless you pass `dotfiles = true`;
+- Windows device names such as `CON`, `NUL` and `COM1`, trailing dots or spaces, and short names such as `PROGRA~1`;
+- symbolic links and junctions below the folder, wherever they point;
+- anything that is not a regular file, folders included.
+
+There is no index file: route `/` to `file_response` yourself. `folder_path` applies the same rules and returns the file's path, for a handler that reads the file itself. The file is checked first and opened afterwards, so don't serve a folder that untrusted users can write to.
+
 ## Testing
 
 `test_client(*app)` is the ordinary [client](http-client.md) connected to the app through a pipe in memory. Parsing, framing, keep-alive, limits, middleware and error mapping are the same code a real connection runs, and the client and server fibers share one thread, so no test needs to sleep. The expectations (`expect_status`, `expect_json`, `expect_problem`, `expect_header`, `expect_text`, `expect_redirect`, `expect_equal` and others) record a failure with the request and body and carry on, and `run_tests` exits 1 if any failed.

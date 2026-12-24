@@ -78,6 +78,7 @@
     #load "h2_server.jai";
     #load "h2_client.jai";
     #load "h2_exchange.jai";
+    #load "folder.jai";
     #load "cookies.jai";
     #load "cookie_jar.jai";
     #load "server.jai";

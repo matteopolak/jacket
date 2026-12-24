@@ -298,6 +298,7 @@ Response_Source :: struct {
     length: s64; // the size of the file, once open; -1 for a stream
     handle: Io.Io_File;
     opened: bool;
+    hidden: bool; // any failure to open is a 404 (`folder_response`)
 }
 
 Stream_Frame :: struct {
@@ -333,7 +334,9 @@ open_source :: no_inline (source: *Response_Source, error: *Http_Error) -> bool 
     file, open_error := Io.open_file(source.file);
 
     if open_error != .NONE {
-        error.* = ifx open_error == .NOT_FOUND || open_error == .IS_A_DIRECTORY then http_error(404, "the file does not exist") else internal_error("the file cannot be read");
+        missing := source.hidden || open_error == .NOT_FOUND || open_error == .IS_A_DIRECTORY;
+
+        error.* = ifx missing then http_error(404, "the file does not exist") else internal_error("the file cannot be read");
 
         return false;
     }
@@ -464,6 +467,17 @@ content_type_of_path :: (path: string) -> string {
     if equal_nocase(extension, "wasm") return "application/wasm";
     if equal_nocase(extension, "pdf") return "application/pdf";
     if equal_nocase(extension, "woff2") return "font/woff2";
+    if equal_nocase(extension, "woff") return "font/woff";
+    if equal_nocase(extension, "ttf") return "font/ttf";
+    if equal_nocase(extension, "otf") return "font/otf";
+    if equal_nocase(extension, "avif") return "image/avif";
+    if equal_nocase(extension, "mp3") return "audio/mpeg";
+    if equal_nocase(extension, "ogg") return "audio/ogg";
+    if equal_nocase(extension, "mp4") return "video/mp4";
+    if equal_nocase(extension, "webm") return "video/webm";
+    if equal_nocase(extension, "webmanifest") return "application/manifest+json";
+    if equal_nocase(extension, "map") return "application/json";
+    if equal_nocase(extension, "zip") return "application/zip";
 
     return "application/octet-stream";
 }
