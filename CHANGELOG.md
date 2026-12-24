@@ -8,6 +8,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 
 #### Language and compiler
 
+- A call that no overload nearly takes lists up to three candidates.
 - `Code_Block` from `compiler_get_nodes` has `parent` and `owning_statement`.
 - `struct #align N` and `union #align N` align the whole type.
 - A call's `arguments_sorted` follows the parameters, with defaults and variadic values as `Code_Make_Varargs`.
