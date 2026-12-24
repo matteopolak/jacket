@@ -293,9 +293,16 @@ main :is(p, li, dd, td, blockquote) a {
   text-underline-offset: 0.15em;
 }
 
-/* In code a link is coloured but not underlined until hovered; a classed link takes its token colour. */
+/* A link in code is underlined faintly, since its colour alone doesn't tell it from the code
+   around it; a classed link takes its token colour. */
 main pre a:where(:not([class])) {
   color: var(--link);
+}
+
+main pre a {
+  text-decoration: underline;
+  text-decoration-color: color-mix(in oklch, currentcolor 45%, transparent);
+  text-underline-offset: 0.15em;
 }
 
 a:hover {
@@ -503,8 +510,7 @@ a.ty {
 }
 
 main pre a:hover {
-  text-decoration: underline;
-  text-underline-offset: 0.15em;
+  text-decoration-color: currentcolor;
 }
 
 code,
