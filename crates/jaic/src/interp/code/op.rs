@@ -442,14 +442,16 @@ pub(in crate::interp) struct Code {
     pub source: (usize, usize, usize, usize),
 }
 
-/// The dispatch loop's place in a procedure's ops, kept as a pointer so fetching the next op
-/// neither indexes nor reloads the array. The loop never runs past the end: `build` ends every
-/// block with an op that leaves it (a jump, a return...), so running on from one op to the next
-/// stays inside `ops`, and every jump target is an op index.
+/// The dispatch loop's place in a procedure's ops, kept as a pointer so fetching an op neither
+/// indexes nor reloads the array. It is the one pointer a running op needs, so the compiler has
+/// a register for it across the calls ops make. The loop never runs past the end: `build` ends
+/// every block with an op that leaves it (a jump, a return...), so running on from one op to the
+/// next stays inside `ops`, and every jump target is an op index.
 #[derive(Clone, Copy)]
 pub(in crate::interp) struct Cursor<'a> {
     first: *const Op,
-    next: *const Op,
+    /// The op that runs, or the one before the target of a jump that has just run.
+    op: *const Op,
     ops: std::marker::PhantomData<&'a [Op]>,
 }
 
@@ -465,45 +467,45 @@ impl<'a> Cursor<'a> {
         Self {
             first,
             // A start past the end would be a bug in whoever saved it, so it is checked.
-            next: ops[at..].as_ptr(),
+            op: ops[at..].as_ptr(),
             ops: std::marker::PhantomData,
         }
     }
 
-    /// The op `peek` returns, stepping past it.
+    /// The op at the cursor.
     #[inline(always)]
-    pub(in crate::interp) fn fetch(&mut self) -> &'a Op {
-        let op = self.peek();
-
-        self.advance();
-        op
+    pub(in crate::interp) fn op(&self) -> &'a Op {
+        // SAFETY: see the type.
+        unsafe { &*self.op }
     }
 
-    /// The next op.
+    /// Steps to the next op and returns it: the second of a pair (`fuse`).
     #[inline(always)]
-    pub(in crate::interp) fn peek(&self) -> &'a Op {
-        // SAFETY: see the type.
-        unsafe { &*self.next }
+    pub(in crate::interp) fn second(&mut self) -> &'a Op {
+        self.advance();
+        self.op()
     }
 
     #[inline(always)]
     pub(in crate::interp) fn advance(&mut self) {
-        // SAFETY: see the type; one past the end is in bounds for a pointer.
-        self.next = unsafe { self.next.add(1) };
+        // Wrapping, as the op before a jump to op 0 is not in the array.
+        self.op = self.op.wrapping_add(1);
     }
 
-    /// Go on at op `target`, a jump's: whether that is backwards from `from` (`place`).
+    /// Makes op `target`, a jump's, the one the next `advance` steps to: whether that is
+    /// backwards from `from` (`place`).
     #[inline(always)]
     pub(in crate::interp) fn jump(&mut self, target: usize, from: *const Op) -> bool {
-        // SAFETY: see the type.
-        self.next = unsafe { self.first.add(target) };
-        self.next <= from
+        let to = self.first.wrapping_add(target);
+
+        self.op = to.wrapping_sub(1);
+        to <= from
     }
 
-    /// Where the next op is, for `index_of` and `jump`.
+    /// Where the op at the cursor is, for `index_of` and `jump`.
     #[inline(always)]
     pub(in crate::interp) fn place(&self) -> *const Op {
-        self.next
+        self.op
     }
 
     /// The index of the op at `place`.
@@ -512,10 +514,16 @@ impl<'a> Cursor<'a> {
         (place.addr() - self.first.addr()) / size_of::<Op>()
     }
 
-    /// The index of the next op.
+    /// The index of the op at the cursor.
     #[inline(always)]
     pub(in crate::interp) fn index(&self) -> usize {
-        self.index_of(self.next)
+        self.index_of(self.op)
+    }
+
+    /// The index of the op the next `advance` steps to.
+    #[inline(always)]
+    pub(in crate::interp) fn next_index(&self) -> usize {
+        self.index_of(self.op.wrapping_add(1))
     }
 }
 
