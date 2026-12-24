@@ -179,6 +179,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 #### Language and compiler
 
 - A sign-bit flag reads negative, and named decimal constants no longer wrap.
+- Padding in a struct that `#run` returns is zero, so building the same program again gives the same bytes.
 - Printing deeply nested values on a fiber no longer overflows the interpreter's stack.
 - A struct whose inserted `Code` declares it again is an error, not a hang.
 - A note about a declaration underlines its name, not the whole header.
