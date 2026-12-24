@@ -35,8 +35,7 @@ run :: () {
         go(w);
     }
 
-    call(a,
-         b);
+    call(a, b);
 
     if p {
         q();

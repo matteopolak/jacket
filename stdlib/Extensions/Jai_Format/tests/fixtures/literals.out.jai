@@ -26,6 +26,9 @@ main :: () {
         other(..rest);
     }
     group\_fraction := 3;
+    ab\ := 1;
+    f(arrow.to\, arrow.from, ab\);
+    ab\ = ab\ + 1;
 }
 
 operator == :: (a: V, b: V) -> bool {

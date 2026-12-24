@@ -17,7 +17,7 @@ jacket fmt --stdin < in.jai        # format standard input, for editors
 
 jaifmt gives the same output however the input was spaced. It puts one statement on each line and each block body on its own lines, joins `{` to the line it opens, fixes indentation, and leaves either no space or one space between tokens. Running it twice changes nothing.
 
-It keeps what you chose on purpose: your comments, your blank lines (up to a limit) and where you broke a long expression. It never re-wraps long lines.
+It keeps what you chose on purpose: your comments, your blank lines (up to a limit) and where you broke a long expression. It never re-wraps long lines. A comma after the last item of a list lays it out one item per line; without it, a list written over several lines is joined when it fits `max-width`.
 
 It can't change what your program means. Before writing a file, jaifmt lexes its own output and compares it with the input. If any token or comment differs, it leaves the file alone and reports an error. A file that doesn't lex, has unbalanced brackets or nests brackets more than 1000 deep is also left alone.
 

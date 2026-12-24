@@ -79,9 +79,9 @@ build_jaifmt :: () {
     add_build_file(tprint("%1%2", #filepath, source), w);
 }
 
-// "dir/name" -> "dir", "name"; a bare name stays in the current directory.
+// "dir/name" -> "dir/", "name"; a bare name stays in the current directory. `\` separates too, as Windows paths do.
 split_output :: (output: string) -> string, string {
-    slash := find_index_from_right(output, #char "/");
-    if slash < 0 return ".", output;
-    return slice(output, 0, slash), slice(output, slash + 1, output.count - slash - 1);
+    directory := path_strip_filename(output);
+    if !directory return ".", output;
+    return directory, path_filename(output);
 }

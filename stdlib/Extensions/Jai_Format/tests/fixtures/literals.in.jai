@@ -18,6 +18,9 @@ main :: () {
     p :: (a: int) #modify { return true; } {}
     args :: (rest: ..int) { other(..rest); }
     group\_fraction := 3;
+    ab\ := 1;
+    f(arrow.to\, arrow.from, ab\);
+    ab\ =ab\  +1;
 }
 operator == :: (a: V, b: V) -> bool { return a.x==b.x; }
 operator []= :: (a: *V, i: int, x: float) {}

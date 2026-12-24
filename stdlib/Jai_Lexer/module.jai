@@ -1,7 +1,7 @@
-// A lexer for Jai source text: the tokens a metaprogram can read, one at a time, with a few tokens of lookahead.
+// A lexer for Jai source text: the tokens a metaprogram can read, one at a time, each seen before it is taken.
 //
 // Point a [Lexer] at text with [set_input_from_string] or [set_input_from_file], look at the next token with
-// [peek_next_token] or `token_ahead`, and move on with [eat_token]. A problem in the text is printed to standard error and
+// [peek_next_token], and move on with [eat_token]. A problem in the text is printed to standard error and
 // sets `reported_error`; lexing carries on.
 //
 // ```jai
@@ -162,7 +162,8 @@ Lexer :: struct {
     current_character_index: s32 = 1;
     current_external_file_error_report_line_number: s32 = 1;
 
-    tokens: [TOKEN_WINDOW] Token;
+    // The tokens read ahead, and the one eaten last.
+    tokens: [TOKEN_WINDOW + 1] Token;
     token_array_cursor: s32;
     num_incoming_tokens: s32;
     eof_token: Token;

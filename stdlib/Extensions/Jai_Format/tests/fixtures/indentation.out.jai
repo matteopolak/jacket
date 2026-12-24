@@ -13,9 +13,7 @@ main :: () {
         }
     }
     // A call continued over several lines keeps its alignment.
-    result := add(total,
-                  10,
-                  20);
+    result := add(total, 10, 20);
     if total > 10 &&
        result > 0 {
         print("big\n");
@@ -30,8 +28,6 @@ main :: () {
         print("braceless body keeps its offset\n");
 }
 
-add :: (a: int,
-        b: int,
-        c: int) -> int {
+add :: (a: int, b: int, c: int) -> int {
     return a + b + c;
 }

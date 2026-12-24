@@ -11,6 +11,7 @@
 #import "String";
 #import "File";
 #import "File_Utilities";
+#import "Hash_Table";
 #import "Sort";
 
 #import "Extensions/Jai_Format";
@@ -91,7 +92,7 @@ main :: () {
     if options.range.count && !options.stdin fatal_usage("--range needs --stdin", "as in `jaifmt --stdin --range 120:240 < file.jai`");
 
     if options.stdin {
-        exit(cast(s32) format_stdin(explicit_config, options.range));
+        exit(cast(s32) format_stdin(explicit_config, options.range, options.check));
     }
 
     // With no path, the project: the directory of the nearest jacket.toml, else this one.
@@ -129,6 +130,7 @@ main :: () {
         }
     }
 
+    files = distinct_files(files);
     quick_sort(files, compare_strings);
 
     if options.jobs < 0 fatal_usage("--jobs must be at least 1");
@@ -218,16 +220,30 @@ print_error :: (format: string, args: ..Any) {
     print(format, ..args, to_standard_error = true);
 }
 
-// Paths are kept with forward slashes, which Windows accepts too; `C:/...` counts as absolute.
+// Paths are kept with forward slashes, which Windows accepts too; `C:/...` counts as absolute. `.` and `..` are gone from
+// the result, so walking up from it visits the folders that really hold the file.
 absolute_path :: (path: string) -> string {
-    slashed := replace(path, "\\", "/",, temp);
-    if begins_with(slashed, "/") || (slashed.count > 1 && slashed[1] == #char ":") {
-        return copy_string(trim_trailing_slashes(slashed));
+    full := replace(path, "\\", "/",, temp);
+
+    if !begins_with(full, "/") && !(full.count > 1 && full[1] == #char ":") {
+        full = tprint("%/%", replace(get_working_directory(), "\\", "/",, temp), full);
     }
 
-    cwd := replace(get_working_directory(), "\\", "/",, temp);
+    parts := split(full, "/",, temp);
 
-    return copy_string(trim_trailing_slashes(tprint("%/%", cwd, slashed)));
+    for < parts {
+        if it != ".." continue;
+
+        // Up to the last `..` the file system answers, since a `..` after a symbolic link is not the name before it.
+        passed := join(..array_view(parts, 0, it_index + 1), separator = "/",, temp);
+        folder, ok := get_absolute_path(passed);
+
+        if ok full = tprint("%/%", folder, join(..array_view(parts, it_index + 1), separator = "/",, temp));
+
+        break;
+    }
+
+    return copy_string(Files.normalize(full));
 }
 
 // `path` relative to the working directory when it lies inside it, for messages.
@@ -235,13 +251,6 @@ shown :: (path: string) -> string {
     cwd := tprint("%/", replace(get_working_directory(), "\\", "/",, temp));
     if begins_with(path, cwd) return slice(path, cwd.count, path.count - cwd.count);
     return path;
-}
-
-trim_trailing_slashes :: (path: string) -> string {
-    result := path;
-    while result.count > 1 && result[result.count - 1] == #char "/" result.count -= 1;
-    while begins_with(result, ".") result = slice(result, 2, result.count - 2);
-    return result;
 }
 
 config_for :: (path: string, explicit_config: *Format_Config, totals: *Totals) -> *Format_Config {
@@ -292,6 +301,39 @@ collect_files :: (directory: string, explicit_config: *Format_Config, files: *[.
     }
 
     visit_files(directory, true, *walk, visitor, visit_directories = true, follow_directory_symlinks = false);
+}
+
+// `paths` with each file once, however many paths lead to it: two workers on one file would undo each other's work. The
+// file's own path is kept over a symbolic link to it, so its messages and settings are those of the file.
+distinct_files :: (paths: [] string) -> [..] string {
+    kept: [..] string;
+    links: [..] string;
+    seen: Table(string, bool);
+
+    defer deinit(*seen);
+
+    for paths {
+        // A path the system cannot follow is kept as it is, and reading it reports why.
+        file, ok := get_absolute_path(it);
+
+        if ok && file != it {
+            array_add(*links, it);
+        } else if !table_contains(*seen, it) {
+            table_add(*seen, it, true);
+            array_add(*kept, it);
+        }
+    }
+
+    for links {
+        file, _ := get_absolute_path(it);
+
+        if table_contains(*seen, file) continue;
+
+        table_add(*seen, file, true);
+        array_add(*kept, it);
+    }
+
+    return kept;
 }
 
 // Prints what happened to one file and adds it to the totals. Called in file order, so output
@@ -348,8 +390,16 @@ check_ignored :: (file: string, explicit_config: *Format_Config) -> int {
     return ifx is_ignored(config.*, path) then 0 else 1;
 }
 
-format_stdin :: (explicit_config: *Format_Config, range := "") -> int {
-    source := read_all_stdin();
+format_stdin :: (explicit_config: *Format_Config, range := "", check := false) -> int {
+    source, read_ok := read_all_stdin();
+
+    defer free(source);
+
+    if !read_ok {
+        report_error("could not read standard input", "nothing was formatted");
+        return 2;
+    }
+
     from, to: s64;
 
     if range.count {
@@ -380,51 +430,48 @@ format_stdin :: (explicit_config: *Format_Config, range := "") -> int {
         config = found;
     }
 
-    output, formatted, error := ifx range.count then format_range(source, from, to, config.*) else format_source(source, config.*);
-    if !formatted {
-        report_format_error("<stdin>", error);
+    output, failure := ifx range.count then format_range(source, from, to, config.*) else format_source(source, config.*);
+    if failure.kind != .NONE {
+        report_format_error("<stdin>", error_text(failure));
         return 2;
     }
 
-    write_string(output);
+    if check {
+        if output == source return 0;
+
+        print_error("<stdin> is not formatted\n");
+        return 1;
+    }
+
+    Args.write_output(output);
 
     return 0;
 }
 
-// Pipes have no length, so read in chunks until end of input.
-read_all_stdin :: () -> string {
+// Pipes have no length, so read in chunks until end of input. Not ok when a read fails: the text so far is not all of it.
+read_all_stdin :: () -> string, ok: bool {
+    input, failure := Files.standard_input();
+
+    if Files.failed(failure) return "", false;
+
     builder: String_Builder;
     buffer: [65536] u8;
 
     while true {
-        n := read_stdin_chunk(buffer.data, buffer.count);
-        if n <= 0 break;
-        append(*builder, buffer.data, n);
+        count, read_failure := Files.read(*input, buffer);
+
+        if Files.failed(read_failure) return "", false;
+        if !count break;
+
+        append(*builder, buffer.data, count);
     }
 
-    return builder_to_string(*builder);
+    return builder_to_string(*builder), true;
 }
 
-#if OS == .WINDOWS {
-    Windows :: #import "Windows";
-
-    // A pipe at end of input reports ERROR_BROKEN_PIPE, which ends the loop like a 0 read.
-    read_stdin_chunk :: (buffer: *u8, size: int) -> int {
-        got: u32;
-        if !Windows.ReadFile(Windows.GetStdHandle(Windows.STD_INPUT_HANDLE), buffer, cast(u32) size, *got, null) return -1;
-        return got;
-    }
-} else {
-    POSIX :: #import "POSIX";
-
-    read_stdin_chunk :: (buffer: *u8, size: int) -> int {
-        return POSIX.read(POSIX.STDIN_FILENO, buffer, cast(u64) size);
-    }
-}
-
-// The config for files in `directory`: the nearest jacket.toml's `[format]` in it or a parent,
-// else the defaults. Results are cached per directory, and each jacket.toml is parsed once however
-// many directories use it.
+// The config for files in `directory`: that of the nearest jacket.toml in it or a parent, with what
+// it inherits, else the defaults. Results are cached per directory, and each jacket.toml is parsed
+// once however many directories use it.
 config_for_directory :: (directory: string) -> *Format_Config, ok: bool, error: string {
     for config_cache if it.directory == directory return it.config, it.ok, it.error;
 
@@ -451,7 +498,7 @@ config_for_directory :: (directory: string) -> *Format_Config, ok: bool, error: 
             entry.owner = copy_string(owner);
             entry.config = New(Format_Config);
 
-            config, file, failure_ok := find_config(owner, read_config_file, owner);
+            config, file, failure_ok := find_config(owner, read_config_file);
             ok := failure_ok.kind == .NONE;
             error := error_text(failure_ok);
 

@@ -4,6 +4,7 @@
 
 Thread :: #import "Thread";
 System :: #import "System";
+Files :: #import "Extensions/File";
 
 Status :: enum {
     UNCHANGED;
@@ -96,9 +97,19 @@ format_one :: (outcome: *Outcome) {
     outcome.status = .CHANGED;
     outcome.diff_line = first_difference_line(source, output);
 
-    if outcome.write && !write_entire_file(outcome.path, output.data, output.count) {
-        outcome.status = .WRITE_FAILED;
-    }
+    if outcome.write && !replace_source(outcome.path, output) outcome.status = .WRITE_FAILED;
+}
+
+// Not in place: a write that stops part way would lose the source. Replacing a file asks only its folder for permission,
+// so a read-only one is refused here.
+replace_source :: (path: string, text: string) -> bool {
+    existing, failure := Files.open(path, .READ_WRITE);
+
+    if Files.failed(failure) return false;
+
+    Files.close(*existing);
+
+    return !Files.failed(Files.write_text(path, text));
 }
 
 first_difference_line :: (a: string, b: string) -> int {
