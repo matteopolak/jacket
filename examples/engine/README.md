@@ -37,7 +37,7 @@ The window-system libraries come from `tools/native_libs/build_native_libs.py` a
 | Editor plugins | files in a project's `editor/` folder (`games/showcase/editor` has four); `cd editor && jaic build.jai - ../games/showcase editor && ./editor --project ../games/showcase` builds them in, and `--hot-reload` swaps them as you edit; see [Editor extensions](#editor-extensions) |
 | Hot reload | `cd editor && jaic main.jai -exe editor && ./editor --project ../games/scripted_demo --hot-reload` |
 | Multiplayer | `cd games/arena`, build `main.jai` and `server.jai`, then `./arena-server` and `./arena --join 127.0.0.1:7777` (or just `./arena` to host and play) |
-| In the browser | `cd games/web_demo && jacket build --target web main.jai`, then serve `target/out/web/debug` over http; see [In the browser](#in-the-browser) |
+| In the browser | `cd games/web_demo && jacket build --target web main.jai`, then serve `examples/target/out/web/debug/engine/games/web_demo` over http; see [In the browser](#in-the-browser) |
 | glTF samples | `python3 tools/fetch_samples.py` (CC0 models, pinned by sha256) |
 
 Each program folder (`editor` and every game) has a `jacket.toml` naming its entry, so `jacket build` and `jacket run` inside
@@ -103,7 +103,7 @@ WebGPU, with nothing compiled in the browser. It needs a browser with WebGPU and
 ```bash
 cd examples/engine/games/web_demo
 jacket build --target web main.jai
-python3 -m http.server -d ../../../target/out/web/debug 8000
+python3 -m http.server -d ../../../target/out/web/debug/engine/games/web_demo 8000
 ```
 
 A game built with its scripts builds from its build file the same way: `jacket build --target web build.jai` in
@@ -132,7 +132,7 @@ program's pointer width, so every game builds both ways. To check a built site i
 software GPU, so frames are slow; Playwright is needed):
 
 ```bash
-node examples/engine/tools/web_smoke.mjs --site examples/target/out/web/debug --press Space --audio --expect "texture loaded"
+node examples/engine/tools/web_smoke.mjs --site examples/target/out/web/debug/engine/games/web_demo --press Space --audio --expect "texture loaded"
 ```
 
 It checks that the page starts, draws, asks for frames, plays sound and passes keys, and `--png` saves a frame.

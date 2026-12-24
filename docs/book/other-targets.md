@@ -56,7 +56,7 @@ $ jacket run --target wasi
 
 The library needed no changes. Code generation switched to LLVM, since the faster backend used for debug builds only covers desktop machines.
 
-For a web page, `--target web` needs no table. It writes the module together with an `index.html` and the JavaScript that loads it, ready for any static server:
+For a web page, `--target web` needs no table. It writes the module together with an `index.html` and the JavaScript that loads it, ready for any static server. A program in another folder of the project than its entry gets a site of its own, under `out/web/<profile>/<folder>`:
 
 ```sh
 jacket build --target web main.jai
