@@ -984,13 +984,14 @@ stale :: (base: string, server: *Server) {
     free(text.data);
     check(http_statistics().connections_opened == opened + 2, "on a new connection: % opened", http_statistics().connections_opened - opened);
 
-    // A POST is not repeated behind the caller's back.
+    // The close is seen before anything is sent, so a POST, which is never repeated, goes on a new connection too.
     Io.sleep(300);
 
     post_response, post_error := post(*api, tprint("%/users", base), New_User.{ "Once" });
 
+    check(post_error.kind == .NONE && post_response.status == 201, "a POST after the server closed the idle connection: %", error_text(post_error));
     close(*post_response);
-    check(post_error.kind == .TRANSPORT, "a POST on a stale connection fails instead of repeating: %", error_text(post_error));
+    check(http_statistics().connections_opened == opened + 3, "on a new connection: % opened", http_statistics().connections_opened - opened);
 }
 
 // Servers made by hand, for responses our own server does not give.

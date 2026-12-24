@@ -1804,6 +1804,44 @@ Pool_Entry :: struct {
     owner: *void; // the transport's data: a connection is only reused by the transport that made it
     stream: Link;
     since: s64;
+    watch: *Idle_Watch; // null for a stream that cannot say when something arrives
+}
+
+// The fiber that waits on an idle connection. Nothing was asked on it, so whatever arrives (the end of the stream, a
+// reset, a `408` before the server closes) says the connection cannot carry another request.
+Idle_Watch :: struct {
+    fiber: Io.Fiber_Handle;
+    done: Io.Wait_Group;
+    reader: Io.Reader;
+    spoke: bool;
+}
+
+watch_idle :: (watch: *Idle_Watch) {
+    error := Io.wait_readable(watch.reader);
+
+    // Canceled: the connection is being taken out of the pool, and nothing had arrived.
+    if error != .CANCELED watch.spoke = true;
+
+    Io.done(*watch.done);
+}
+
+// Ends the watch of an entry that has left the pool, before its stream is used or closed. True when the connection
+// cannot be used any more.
+stop_watch :: (watch: *Idle_Watch) -> bool {
+    if !watch return false;
+
+    Io.cancel(watch.fiber);
+
+    // A canceled wait still has to leave the stream.
+    Io.with_grace(Io.NO_DEADLINE, #code {
+        Io.wait(*watch.done);
+    });
+
+    spoke := watch.spoke;
+
+    free(watch);
+
+    return spoke;
 }
 
 Client_Pool :: struct {
@@ -1952,6 +1990,7 @@ drop_pool :: (value: *void) {
     for pool.idle {
         close(it.stream, now = true);
         free(it.host.data);
+        free(it.watch); // its fiber ended with the scheduler
     }
 
     for pool.h2 h2_conn_release(it);
@@ -1998,15 +2037,16 @@ checkout :: (client: *Client, url: Url) -> Link, reused: bool, Client_Error {
         if now - entry.since > client.idle_timeout {
             drop_entry(pool, index);
         } else if entry.owner == owner && entry.port == url.port && entry.tls == tls && entry.tls_generation == generation && entry.host == url.host {
-            stream := entry.stream;
-
             free(entry.host.data);
             array_ordered_remove_by_index(*pool.idle, index);
 
-            return stream, true, .{};
+            if !stop_watch(entry.watch) return entry.stream, true, .{};
+
+            close(entry.stream);
         }
 
-        index -= 1;
+        // Stopping a watch and closing can wait: other fibers may have taken entries meanwhile.
+        index = min(index, pool.idle.count) - 1;
     }
 
     stream: Link;
@@ -2052,6 +2092,7 @@ drop_entry :: (pool: *Client_Pool, index: int) {
     // pool meanwhile.
     array_ordered_remove_by_index(*pool.idle, index);
     free(entry.host.data);
+    stop_watch(entry.watch);
     close(entry.stream);
 }
 
@@ -2076,6 +2117,15 @@ checkin :: (owner: *void, max_idle: int, host: string, port: u16, tls: *Tls.Tls_
     entry.stream = stream;
     entry.since = now_ms();
 
+    if Io.can_wait_readable(stream.reader) {
+        entry.watch = New(Idle_Watch);
+        entry.watch.reader = stream.reader;
+
+        Io.add(*entry.watch.done, 1);
+
+        entry.watch.fiber = Io.spawn(watch_idle, entry.watch);
+    }
+
     array_add(*pool.idle, entry);
 
     // Too many for this host: the oldest ones go. They leave the pool before any close, since a
@@ -2086,7 +2136,7 @@ checkin :: (owner: *void, max_idle: int, host: string, port: u16, tls: *Tls.Tls_
         if it.owner == owner && it.port == port && it.tls == tls && it.tls_generation == generation && it.host == host count += 1;
     }
 
-    excess: [..] Link;
+    excess: [..] Pool_Entry;
     excess.allocator = temp;
 
     index := 0;
@@ -2095,7 +2145,7 @@ checkin :: (owner: *void, max_idle: int, host: string, port: u16, tls: *Tls.Tls_
         it := pool.idle[index];
 
         if it.owner == owner && it.port == port && it.tls == tls && it.tls_generation == generation && it.host == host {
-            array_add(*excess, it.stream);
+            array_add(*excess, it);
             free(it.host.data);
             array_ordered_remove_by_index(*pool.idle, index);
             count -= 1;
@@ -2104,7 +2154,10 @@ checkin :: (owner: *void, max_idle: int, host: string, port: u16, tls: *Tls.Tls_
         }
     }
 
-    for excess close(it);
+    for excess {
+        stop_watch(it.watch);
+        close(it.stream);
+    }
 }
 
 // TLS
