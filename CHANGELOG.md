@@ -74,6 +74,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - Such a library is imported as `Extensions/Bindings/<Name>`.
 - `jacket dep add` also adds game libraries: GLFW, miniaudio, ufbx, ENet, zstd, Box2D, SQLite, cgltf, Opus, SPIRV-Reflect, VMA.
 - `jacket dep add` also adds Lua, SPIRV-Cross, OpenXR, RenderDoc, Tracy, Box3D, KTX, Basis Universal, stb, sokol, Ogg, Vorbis, raygui, Recast.
+- `jacket dep add` also adds SDL3_image.
 - A library build that misses a system header says which package to install.
 - Releases ship these libraries already built at their default versions; other versions build on your machine.
 - `jacket dep sync --target` builds a library's bindings for another system or CPU.

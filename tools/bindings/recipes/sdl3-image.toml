@@ -1,0 +1,70 @@
+# SDL_image, images read into SDL surfaces and textures. docs/tools/recipes.md describes the format.
+description = "Image files as SDL surfaces and textures"
+module = "SDL3_image"
+default = "3.4.10"
+
+[source]
+repository = "https://github.com/libsdl-org/SDL_image"
+tag = "release-{version}"
+url = "https://github.com/libsdl-org/SDL_image/releases/download/{tag}/SDL3_image-{version}.tar.gz"
+root = "SDL3_image-{version}"
+license = ["LICENSE.txt"]
+# The decoders that are part of the source: stb_image, nanosvg, qoi and tiny_jpeg.
+notices = ["src/IMG_gif.c", "src/stb_image.h", "src/nanosvg.h", "src/nanosvgrast.h", "src/qoi.h", "src/tiny_jpeg.h", "src/xmlman.c"]
+
+[versions]
+"3.4.10" = "081f583c499b34e0b573d84b7e13cdb6f74328eb35510e1a38504f22a20f7ebb"
+
+[dependencies]
+sdl3 = ">=3.4"
+
+[bindings]
+headers = ["include/SDL3_image/SDL_image.h"]
+includes = ["include", "@sdl3/include"]
+library = "SDL3_image"
+
+# PNG and JPEG are read and written by the bundled stb_image and tiny_jpeg. AVIF, JPEG XL, TIFF and WebP need
+# libraries of their own, so their functions are there and report that the format is not supported.
+[build]
+include = ["include", "src", "@sdl3/include"]
+units = [
+    "src/IMG.c",
+    "src/IMG_WIC.c",
+    "src/IMG_ani.c",
+    "src/IMG_anim_decoder.c",
+    "src/IMG_anim_encoder.c",
+    "src/IMG_avif.c",
+    "src/IMG_bmp.c",
+    "src/IMG_gif.c",
+    "src/IMG_gpu.c",
+    "src/IMG_jpg.c",
+    "src/IMG_jxl.c",
+    "src/IMG_lbm.c",
+    "src/IMG_libpng.c",
+    "src/IMG_pcx.c",
+    "src/IMG_png.c",
+    "src/IMG_pnm.c",
+    "src/IMG_qoi.c",
+    "src/IMG_stb.c",
+    "src/IMG_svg.c",
+    "src/IMG_tga.c",
+    "src/IMG_tif.c",
+    "src/IMG_webp.c",
+    "src/IMG_xcf.c",
+    "src/IMG_xpm.c",
+    "src/IMG_xv.c",
+    "src/IMG_xxx.c",
+    "src/xmlman.c",
+]
+defines = [
+    "USE_STBIMAGE",
+    "LOAD_ANI", "LOAD_BMP", "LOAD_GIF", "LOAD_JPG", "LOAD_LBM", "LOAD_PCX", "LOAD_PNG", "LOAD_PNM",
+    "LOAD_QOI", "LOAD_SVG", "LOAD_TGA", "LOAD_XCF", "LOAD_XPM", "LOAD_XV",
+    "SAVE_AVIF=0", "SAVE_WEBP=0",
+]
+exports = ["IMG_"]
+# raylib has a QOI codec of its own, so SDL_image's takes names of its own for a program to link both.
+unit-flags = { "src/IMG_qoi.c" = ["-Dqoi_encode=IMG_qoi_encode", "-Dqoi_decode=IMG_qoi_decode"] }
+
+[build.linux]
+libraries = ["m"]

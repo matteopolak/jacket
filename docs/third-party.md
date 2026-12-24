@@ -62,6 +62,7 @@ Each recipe in `tools/bindings/recipes/` builds a library from its upstream sour
 | `rpmalloc2` | mjansson/rpmalloc | public domain or MIT |
 | `sdl2` | libsdl-org/SDL, release 2 | zlib, with BSD, MIT, fdlibm, Khronos (MIT or Apache-2.0) and Mesa (MIT) parts |
 | `sdl3` | libsdl-org/SDL | zlib, with BSD, MIT, fdlibm, Khronos (MIT or Apache-2.0), Mesa (MIT) and OpenVR (BSD 3-Clause) parts |
+| `sdl3-image` | libsdl-org/SDL_image, with stb_image, nanosvg, qoi and tiny_jpeg | zlib, with MIT, zlib and public-domain parts |
 | `sokol` | floooh/sokol | zlib |
 | `spirv-cross` | KhronosGroup/SPIRV-Cross | Apache-2.0 or MIT, with MIT Khronos headers |
 | `spirv-reflect` | KhronosGroup/SPIRV-Reflect | Apache-2.0, with an MIT header |

@@ -16,6 +16,8 @@ Building raylib on Linux also needs the X11 and OpenGL development files (on Deb
 
 SDL3 on Linux supports the window and audio systems whose development files are installed when it is built, and fails to build without X11 or Wayland; [SDL's list of packages](https://wiki.libsdl.org/SDL3/README-linux) covers each distribution. Install them before `jacket dep sync`; to add one later, delete `jacket/recipes/builds/sdl3` in the user cache folder and sync again. SDL2 is the same, with `sdl2` for the folder.
 
+SDL3_image's module reads PNG and JPEG with the decoders in its source, beside the formats SDL_image handles itself. AVIF, JPEG XL, TIFF and WebP need other libraries, which the recipe does not build, so loading them fails with an error. It uses the `SDL3` module's types.
+
 Lua's module has the function-like macros of its C API as procedures. The recipe lists the few the generator cannot read, such as `lua_register` and `luaL_newlib`. `lua_getextraspace` takes the state as a `*u8`.
 
 OpenXR's module binds the loader's API and the Vulkan structures of `openxr_platform.h`, whose types are the `Vulkan` module's. A program still finds a runtime, and a headset, when it runs.
