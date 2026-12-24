@@ -152,6 +152,19 @@ class RepoDirectory:
         return directory if self.whole_project else directory / entry
 
 
+def run_setup_command(case: dict, command: list[str]) -> None:
+    """Runs one setup command of `case`. A failure stops the run: the case would be measured without
+    what the command should have made."""
+    try:
+        done = subprocess.run(command, cwd=(CORPUS / case['path']).parent, capture_output=True,
+                              stdin=subprocess.DEVNULL)
+    except OSError as error:
+        sys.exit(f'{case["id"]}: the setup command {command} could not start: {error}')
+    if done.returncode:
+        output = (done.stdout + done.stderr).decode(errors='replace').strip()
+        sys.exit(f'{case["id"]}: the setup command {command} failed with exit {done.returncode}:\n{output}')
+
+
 @dataclass(frozen=True)
 class CorpusProject:
     """A pinned upstream project (`python3 tools/fetch_upstreams.py`), optionally with setup commands from
@@ -171,11 +184,7 @@ class CorpusProject:
     def materialize(self, scratch: Path) -> Path:
         for case, command in self.setup_steps():
             if not isinstance(command, dict):
-                try:
-                    subprocess.run(command, cwd=(CORPUS / case['path']).parent, capture_output=True,
-                                   stdin=subprocess.DEVNULL)
-                except OSError:
-                    pass  # `available()` reports a missing tool; a setup that cannot start changes nothing
+                run_setup_command(case, command)
         name = Path(self.project).parts[0]
         made = not (scratch / 'sources' / name).exists()
         copy = copy_in(self.directory, scratch, CORPUS / name)

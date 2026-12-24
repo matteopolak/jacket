@@ -54,14 +54,21 @@ class SetupToolTests(unittest.TestCase):
         for tool in ('sh', 'clang', 'ar'):
             self.assertIn(tool, reason)
 
-    def test_materialize_survives_a_setup_program_that_cannot_start(self):
-        with tempfile.TemporaryDirectory() as folder:
-            base = Path(folder)
-            (base / 'upstream' / 'gabrielmfern--forbear').mkdir(parents=True)
-            project = self.forbear()
-            with mock.patch.object(workloads, 'CORPUS', base / 'upstream'), \
-                    mock.patch('subprocess.run', side_effect=FileNotFoundError('sh')):
-                self.assertTrue(project.materialize(base / 'scratch').is_dir())
+    def test_a_failed_setup_command_stops_the_run(self):
+        failures = {
+            'cannot start': mock.Mock(side_effect=FileNotFoundError('sh')),
+            'exits 2': mock.Mock(return_value=subprocess.CompletedProcess(['sh'], 2, b'', b'ar: no such file\n')),
+        }
+        for name, run in failures.items():
+            with self.subTest(name), tempfile.TemporaryDirectory() as folder:
+                base = Path(folder)
+                (base / 'upstream' / 'gabrielmfern--forbear').mkdir(parents=True)
+                project = self.forbear()
+                with mock.patch.object(workloads, 'CORPUS', base / 'upstream'), \
+                        mock.patch('subprocess.run', run), self.assertRaises(SystemExit) as stopped:
+                    project.materialize(base / 'scratch')
+                self.assertIn('forbear-tests: the setup command', str(stopped.exception))
+                self.assertIn('ar: no such file' if name == 'exits 2' else 'sh', str(stopped.exception))
 
     def test_tools_that_are_installed_leave_it_available(self):
         with tempfile.TemporaryDirectory() as folder:
