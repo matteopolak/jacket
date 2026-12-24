@@ -46,6 +46,7 @@ Each recipe in `tools/bindings/recipes/` builds a library from its upstream sour
 | `ogg` | xiph/ogg | BSD 3-Clause |
 | `openxr` | KhronosGroup/OpenXR-SDK, with jsoncpp | Apache-2.0 or MIT, with jsoncpp (MIT or public domain) |
 | `opus` | xiph/opus | BSD 3-Clause |
+| `raygui` | raysan5/raygui | zlib |
 | `raylib` | raysan5/raylib, with the code of its `src/external`, GLFW among it | zlib, with MIT and public-domain parts |
 | `renderdoc` | baldurk/renderdoc, its application header | MIT |
 | `sdl3` | libsdl-org/SDL | zlib, with BSD, MIT, fdlibm, Khronos (MIT or Apache-2.0), Mesa (MIT) and OpenVR (BSD 3-Clause) parts |

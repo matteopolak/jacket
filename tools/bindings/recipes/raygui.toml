@@ -1,0 +1,32 @@
+# raygui, immediate-mode controls drawn with raylib. docs/tools/recipes.md describes the format.
+description = "Immediate-mode GUI controls for raylib"
+module = "Raygui"
+default = "5.0"
+
+[source]
+repository = "https://github.com/raysan5/raygui"
+tag = "{version}"
+url = "https://github.com/raysan5/raygui/archive/refs/tags/{tag}.tar.gz"
+root = "raygui-{version}"
+license = ["LICENSE"]
+
+[versions]
+"5.0" = "0f194c4a5e837c0930aca0b6315db45d00f76fa0052d841eea94598d390c39d6"
+
+[dependencies]
+raylib = ">=6"
+
+[bindings]
+headers = ["src/raygui.h"]
+includes = ["src", "@raylib/src"]
+library = "libraygui"
+
+[build]
+include = ["src", "@raylib/src"]
+# The header holds the library; this unit compiles its implementation.
+units = ["@recipe/raygui.c"]
+# Only a Windows build for raylib's own DLL marks exports.
+exports = ["Gui"]
+
+[build.linux]
+libraries = ["m"]

@@ -165,6 +165,14 @@ const SHIPPED: &[Shipped] = &[
         )],
     ),
     (
+        "raygui",
+        include_str!("../../../../tools/bindings/recipes/raygui.toml"),
+        &[(
+            "raygui.c",
+            include_str!("../../../../tools/bindings/recipes/raygui.c"),
+        )],
+    ),
+    (
         "raylib",
         include_str!("../../../../tools/bindings/recipes/raylib.toml"),
         &[],
