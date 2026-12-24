@@ -176,7 +176,10 @@ def rebuild_jaifmt(jaic: Path, quiet: bool = False) -> bool:
 
 def ensure_jaifmt(jobs: str) -> Path:
     """target/jaifmt, built by jaic as in CI; rebuilt when jaic or jaifmt's sources are newer."""
-    if cargo_build(["-p", "jaic-cli"], jobs):
+    # Inside a workspace test run (`built_jaifmt`), the run has built `jaic`, and a build for
+    # `jaic-cli` alone would replace it while other tests start it.
+    built = os.environ.get("JAIC_TEST_BINARIES_BUILT") and cargo_binary("jaic").is_file()
+    if not built and cargo_build(["-p", "jaic-cli"], jobs):
         sys.exit("could not build jaic")
     if not rebuild_jaifmt(cargo_binary("jaic")):
         sys.exit("could not build jaifmt")
