@@ -470,6 +470,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - `delete_directory_tree` no longer empties what a link points to, however the link is named.
 - UI text editors no longer leave the caret inside a UTF-8 character and corrupt it.
 - Protobuf: `merge_json` and `merge_text` keep working when a child message was decoded on its own.
+- Protobuf: `from_json` and `merge_json` fail with `.MISSING_REQUIRED` when a required field is missing, like `decode`.
 
 #### Bindings
 

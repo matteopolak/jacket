@@ -135,7 +135,8 @@ write_json :: (builder: *String_Builder, value: $T, options := Json_Options.{}) 
 }
 
 // Decodes a message from its proto3 JSON. A failure releases everything and returns a zero
-// value; the error's `message` says what was wrong and `path` where.
+// value; the error's `message` says what was wrong and `path` where. A message without all its
+// required fields fails with `.MISSING_REQUIRED`, as it does in `decode` and `from_text`.
 from_json :: ($T: Type, text: string, options := Json_Options.{}) -> T, Protobuf_Error {
     value: T;
     error := merge_json(*value, text, options);
@@ -144,7 +145,8 @@ from_json :: ($T: Type, text: string, options := Json_Options.{}) -> T, Protobuf
 }
 
 // Merges proto3 JSON into a message: present scalars replace, repeated fields append, messages
-// merge and map keys replace. On failure the merged prefix stays owned by value.
+// merge and map keys replace. On failure the merged prefix stays owned by value; a required field that
+// neither it nor the text sets is a failure.
 merge_json :: (value: *$T, text: string, options := Json_Options.{}) -> Protobuf_Error {
     i: Json_In;
 
@@ -165,7 +167,7 @@ merge_json :: (value: *$T, text: string, options := Json_Options.{}) -> Protobuf
         if i.r.pos < text.count ok = Json.json_fail(*i.r, .SYNTAX, "unexpected data after the value");
     }
 
-    if ok return .{};
+    if ok return check_required(value);
 
     e := Json.json_reader_error(*i.r);
     kind: Protobuf_Error_Kind = .BAD_JSON;
@@ -182,6 +184,18 @@ merge_json :: (value: *$T, text: string, options := Json_Options.{}) -> Protobuf
 #scope_module
 
 Json :: #import "Extensions/Json";
+
+// The first required field missing from a message read as JSON or text, or no error.
+check_required :: (value: *$T) -> Protobuf_Error {
+    r := Reader.{ options = .{ max_depth = 2147483647 } };
+
+    #if T.proto_has_required {
+        context.protobuf_chain = .{};
+        T.proto_check(value, *r);
+    }
+
+    return r.error;
+}
 
 JSON_FLOAT_MAX :: 1.7976931348623157e308;
 

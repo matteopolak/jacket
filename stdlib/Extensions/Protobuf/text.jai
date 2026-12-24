@@ -145,14 +145,7 @@ merge_text :: (value: *$T, text: string, options := Text_Options.{}) -> Protobuf
 
     if !text_read_message(*i, value, 0) return i.error;
 
-    #if T.proto_has_required {
-        context.protobuf_chain = .{};
-
-        r := Reader.{ options = .{ max_depth = 2147483647 } };
-        if !T.proto_check(value, *r) return r.error;
-    }
-
-    return .{};
+    return check_required(value);
 }
 
 #scope_module

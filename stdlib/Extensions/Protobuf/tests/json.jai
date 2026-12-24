@@ -65,6 +65,43 @@ message Known {
 END);
 Closed :: #import "Extensions/Protobuf/Schema"(TEXT = "syntax='proto2'; enum E { A = 1; B = 2; } message M { optional E e = 1; repeated E es = 2; optional int32 x = 3; }");
 
+Needs :: #import "Extensions/Protobuf/Schema"(TEXT = #string END
+syntax = "proto2";
+package needs;
+message Part { required int32 id = 1; optional string note = 2; }
+message Whole {
+    required string name = 1;
+    required Part first = 2;
+    repeated Part parts = 3;
+    map<string, Part> by_name = 4;
+    oneof choice { Part picked = 5; }
+}
+END);
+
+// Reads one message as JSON, as text and from the wire; every reader must miss the same required field.
+all_miss :: (json: string, text: string, bytes: [] u8, path: string, loc := #caller_location) {
+    Whole :: Needs.needs.Whole;
+
+    from_json, json_error := Proto.from_json(Whole, json);
+    from_text, text_error := Proto.from_text(Whole, text);
+    decoded, wire_error := Proto.decode(Whole, bytes);
+
+    defer {
+        Proto.free_protobuf(*from_json);
+        Proto.free_protobuf(*from_text);
+        Proto.free_protobuf(*decoded);
+    }
+
+    want: Proto.Protobuf_Error_Kind = ifx path then .MISSING_REQUIRED else .NONE;
+
+    expect_equal(json_error.kind, want, loc = loc);
+    expect_equal(json_error.path, path, loc = loc);
+    expect_equal(text_error.kind, want, loc = loc);
+    expect_equal(text_error.path, path, loc = loc);
+    expect_equal(wire_error.kind, want, loc = loc);
+    expect_equal(wire_error.path, path, loc = loc);
+}
+
 // Decodes text and encodes it again; the output must be `want`.
 round_trip :: ($T: Type, text: string, want: string, options := Proto.Json_Options.{}, loc := #caller_location) {
     value, error := Proto.from_json(T, text, options);
@@ -371,4 +408,34 @@ any_nesting_is_limited :: () {
     _, too_deep := Proto.to_json(deep, options);
 
     expect_equal(too_deep.kind, Proto.Protobuf_Error_Kind.TOO_DEEP);
+} @test
+
+json_requires_what_text_and_wire_require :: () {
+    all_miss("{}", "", .[], "name");
+    all_miss("{\"name\":\"n\"}", "name: 'n'", u8.[0x0a, 0x01, 0x6e], "first");
+    all_miss("{\"name\":\"n\",\"first\":{}}", "name: 'n' first {}", u8.[0x0a, 0x01, 0x6e, 0x12, 0x00], "first.id");
+    // Set to its zero value is set.
+    all_miss("{\"name\":\"\",\"first\":{\"id\":0}}", "name: '' first { id: 0 }", u8.[0x0a, 0x00, 0x12, 0x02, 0x08, 0x00], "");
+
+    START :: "{\"name\":\"n\",\"first\":{\"id\":1},";
+    TEXT :: "name: 'n' first { id: 1 } ";
+
+    all_miss(tprint("%\"parts\":[{\"id\":2},{\"note\":\"x\"}]}", START), tprint("%parts { id: 2 } parts { note: 'x' }", TEXT), u8.[0x0a, 0x01, 0x6e, 0x12, 0x02, 0x08, 0x01, 0x1a, 0x02, 0x08, 0x02, 0x1a, 0x03, 0x12, 0x01, 0x78], "parts[1].id");
+    all_miss(tprint("%\"byName\":{\"k\":{}}}", START), tprint("%by_name { key: 'k' value {} }", TEXT), u8.[0x0a, 0x01, 0x6e, 0x12, 0x02, 0x08, 0x01, 0x22, 0x05, 0x0a, 0x01, 0x6b, 0x12, 0x00], "by_name.id");
+    all_miss(tprint("%\"picked\":{}}", START), tprint("%picked {}", TEXT), u8.[0x0a, 0x01, 0x6e, 0x12, 0x02, 0x08, 0x01, 0x2a, 0x00], "picked.id");
+} @test
+
+merged_json_completes_a_message :: () {
+    whole: Needs.needs.Whole;
+
+    defer Proto.free_protobuf(*whole);
+
+    // What was read stays when a required field is still missing, so a second part can add it.
+    expect_equal(Proto.merge_json(*whole, "{\"name\":\"n\"}").kind, .MISSING_REQUIRED);
+    expect_equal(whole.name.value, "n");
+    expect_equal(Proto.merge_json(*whole, "{\"first\":{\"id\":1}}").kind, .NONE);
+    // An error in the JSON itself is reported before a missing field.
+    _, error := Proto.from_json(Needs.needs.Whole, "{} x");
+
+    expect_equal(error.kind, .BAD_JSON);
 } @test
