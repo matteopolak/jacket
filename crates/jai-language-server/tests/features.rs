@@ -1,4 +1,6 @@
 //! Metaprogramming, format-string and navigation features against the repository's stdlib.
+#[path = "features/expansion_edits.rs"]
+mod expansion_edits;
 #[path = "features/generated_lenses.rs"]
 mod generated_lenses;
 #[path = "features/hover_and_completion.rs"]
