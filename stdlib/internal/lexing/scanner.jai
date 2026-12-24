@@ -253,7 +253,7 @@ read_hex_escape :: (lexer: *J.Lexer, type: J.Hex_Digit_Type) -> (value: u8, succ
 // position. Fails an `assert` when `TOKEN_WINDOW` tokens are already queued.
 claim_token_slot :: (lexer: *J.Lexer) -> *J.Token {
     Basic.assert(lexer.num_incoming_tokens < J.TOKEN_WINDOW, "lexer lookahead exceeds its public token capacity");
-    index := (lexer.token_array_cursor + lexer.num_incoming_tokens) % J.TOKEN_WINDOW;
+    index := (lexer.token_array_cursor + lexer.num_incoming_tokens) % lexer.tokens.count;
     token := *lexer.tokens[index];
     token.* = .{};
     token.l0 = lexer.current_line_number;
@@ -870,7 +870,7 @@ token_ahead :: (lexer: *J.Lexer, lookahead_index: s32) -> *J.Token {
     wanted := lookahead_index + 1;
     while lexer.num_incoming_tokens < wanted scan_next_token(lexer);
 
-    slot := (lexer.token_array_cursor + lookahead_index) % J.TOKEN_WINDOW;
+    slot := (lexer.token_array_cursor + lookahead_index) % lexer.tokens.count;
 
     return *lexer.tokens[slot];
 }

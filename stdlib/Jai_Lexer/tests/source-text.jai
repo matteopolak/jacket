@@ -128,6 +128,12 @@ main :: () {
     assert(tokens(*lexer, "#string END\n a\r b\r\nEND\n") == "\" a b\n\"");
     assert(tokens(*lexer, "#string,cr END\n a\r b\r\nEND\n") == "\" a b\r\n\"");
 
+    // Looking as far ahead as possible keeps the last token that was eaten.
+    L.set_input_from_string(*lexer, "a b c d e f g h i j");
+    L.eat_token(*lexer);
+    assert(L.token_ahead(*lexer, 7).ident_value.name == "i");
+    assert(L.get_last_token(*lexer).ident_value.name == "a");
+
     print("ok\n");
 }
 

@@ -198,7 +198,8 @@ Lexer :: struct {{
     current_character_index: s32 = 1;
     current_external_file_error_report_line_number: s32 = 1;
 
-    tokens: [TOKEN_WINDOW] Token;
+    // The tokens read ahead, and the one eaten last.
+    tokens: [TOKEN_WINDOW + 1] Token;
     token_array_cursor: s32;
     num_incoming_tokens: s32;
     eof_token: Token;

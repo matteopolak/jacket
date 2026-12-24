@@ -60,14 +60,14 @@ peek_next_token :: (lexer: *J.Lexer) -> *J.Token {
 // Sources: [@kujukuju/kodajai, src/shaders/hotswap/ExternalShaderLoader.jai:36], [@daseinphaos/jai-outliner, main.jai:97], [@lunatoid/rematch, modules/TM_JSON.jai:478]
 eat_token :: (lexer: *J.Lexer) {
     if lexer.num_incoming_tokens == 0 scan_next_token(lexer);
-    lexer.token_array_cursor = (lexer.token_array_cursor + 1) % J.TOKEN_WINDOW;
+    lexer.token_array_cursor = (lexer.token_array_cursor + 1) % lexer.tokens.count;
     lexer.num_incoming_tokens -= 1;
 }
 
 // Returns a copy of the token most recently consumed with [eat_token], for reporting its position after you have moved on.
 // Sources: [@jblow-stream-2022-01-10-delivering-value-people, 2:17:52], [@jblow-stream-2021-03-22-compiler-fixins, 2:02:36]
 get_last_token :: (lexer: *J.Lexer) -> J.Token {
-    return lexer.tokens[(lexer.token_array_cursor + J.TOKEN_WINDOW - 1) % J.TOKEN_WINDOW];
+    return lexer.tokens[(lexer.token_array_cursor + lexer.tokens.count - 1) % lexer.tokens.count];
 }
 
 // Consumes one byte and returns a token of type `c` for it.
