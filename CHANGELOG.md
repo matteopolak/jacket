@@ -191,6 +191,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - An optimized `-shared` build writes a library instead of asking for `main`.
 - C calls pass float structs that `#align` pads, on Arm, as C does.
 - On x86-64, C calls no longer spend a register on a struct's padding.
+- On i686, C calls pass over-aligned structs where C expects them.
 - macOS arm64 programs with over 8 MiB of constants, such as a font, no longer crash or fail to build.
 - On arm64, C calls pass 16-byte-aligned structs in the registers and stack slots clang uses.
 - `jaic -interp` can pass any procedure to native code and passes Apple arm64 float structs on the stack correctly.
