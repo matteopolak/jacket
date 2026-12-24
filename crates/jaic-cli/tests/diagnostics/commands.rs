@@ -606,3 +606,24 @@ fn rich_layouts_on_request() {
     );
     assert!(!msvc.contains('\x1b') && !msvc.contains('│'), "{msvc}");
 }
+
+#[test]
+fn a_main_private_to_its_file_is_reported_by_a_build_and_a_run() {
+    let dir = TempDir::new("cli-private-main");
+
+    std::fs::write(dir.join("p.jai"), "#scope_file\nmain :: () {}\n").unwrap();
+
+    for args in [&["p.jai"][..], &["-interp", "p.jai"]] {
+        let output = jaic(&dir, args, &[]);
+        let text = stderr(&output);
+
+        assert_eq!(output.status.code(), Some(3), "{args:?}: {text}");
+        assert_in_order(
+            &text,
+            &[
+                "error[cli-failure]: `p.jai` has no `main` procedure",
+                "help: `main` in `p.jai` is private to its file (`#scope_file`)",
+            ],
+        );
+    }
+}
