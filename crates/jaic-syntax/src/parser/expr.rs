@@ -347,6 +347,21 @@ impl Parser<'_> {
         let start = self.bump();
         let mut operand = self.parse_unary()?;
 
+        if is_plain_value(&operand) {
+            let word = if hint == CallHint::Inline {
+                "inline"
+            } else {
+                "no_inline"
+            };
+
+            return Err(crate::diagnostics::Diagnostic::new(
+                Code::ParseExpectedToken,
+                start.to(operand.span),
+                format!("expected a call after `{word}`"),
+            )
+            .with_help(format!("write `{word} f(x)`, or remove `{word}`")));
+        }
+
         if let ExprKind::Call {
             hint: slot, ..
         } = &mut operand.kind
@@ -1184,5 +1199,25 @@ impl Parser<'_> {
         }
 
         self.parse_expr()
+    }
+}
+
+/// Whether `operand` is only a value, which `inline` and `no_inline` have nothing to do with: they
+/// mark a call or a procedure, and what a directive makes may be either.
+fn is_plain_value(operand: &Expr) -> bool {
+    match &operand.kind {
+        ExprKind::Int(..)
+        | ExprKind::Float(..)
+        | ExprKind::Str(_)
+        | ExprKind::Bool(_)
+        | ExprKind::Null
+        | ExprKind::Ident(_) => true,
+        ExprKind::Member(base, _) | ExprKind::Index(base, _) => is_plain_value(base),
+        ExprKind::Unary(_, value)
+        | ExprKind::Cast {
+            value, ..
+        } => is_plain_value(value),
+        ExprKind::Binary(_, left, right) => is_plain_value(left) && is_plain_value(right),
+        _ => false,
     }
 }
