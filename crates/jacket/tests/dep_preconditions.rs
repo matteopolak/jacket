@@ -495,3 +495,20 @@ fn a_remove_that_fails_leaves_the_entry_and_the_submodule() {
         before
     );
 }
+
+#[test]
+fn the_reason_a_repository_cannot_be_read_is_git_s_cause() {
+    let project = Project::waived("[project]\nentry = [\"main.jai\"]\n");
+    let missing = project
+        .root
+        .join("nothing.git")
+        .to_string_lossy()
+        .replace('\\', "/");
+    let run = project.jacket(&["dep", "add", &format!("{missing}@v1")]);
+
+    assert_eq!(run.code, 2, "{}{}", run.out, run.err);
+    let first = run.err.lines().next().unwrap();
+
+    assert!(first.contains("fatal: "), "{}", run.err);
+    assert!(first.contains("nothing.git"), "{}", run.err);
+}

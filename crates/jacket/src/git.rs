@@ -435,6 +435,17 @@ pub fn cause(said: &str) -> Vec<&str> {
         .collect()
 }
 
+/// The line of git's `lines` that says why: ssh's, else git's first `fatal:` or `error:`, since
+/// what follows it repeats or advises; else the last.
+fn headline<'a>(lines: &[&'a str]) -> &'a str {
+    ["ssh:", "fatal:", "error:"]
+        .iter()
+        .find_map(|start| lines.iter().find(|l| l.starts_with(start)))
+        .or_else(|| lines.last())
+        .copied()
+        .unwrap_or("no output")
+}
+
 /// A failed command as an error: git's own words, or the install note when git is missing.
 pub fn failed(failure: &Failure, args: &[&str]) -> GitError {
     let command = args.first().copied().unwrap_or("");
@@ -446,10 +457,7 @@ pub fn failed(failure: &Failure, args: &[&str]) -> GitError {
             said,
         } => {
             let lines = cause(said);
-            let mut error = GitError::new(format!(
-                "`git {command}` failed: {}",
-                lines.last().copied().unwrap_or("no output")
-            ));
+            let mut error = GitError::new(format!("`git {command}` failed: {}", headline(&lines)));
 
             if lines.len() > 1 {
                 error = error.note(format!("git said:\n{}", lines.join("\n")));
@@ -470,13 +478,13 @@ pub fn reach(failure: &Failure, url: &dyn std::fmt::Display) -> GitError {
         } => said,
     };
     let lines = cause(said);
-    let last = lines.last().copied().unwrap_or("no output");
+    let why = headline(&lines);
     let mut error = if is_denied(said) {
-        GitError::new(format!("git was not allowed to read {url}: {last}")).note(
+        GitError::new(format!("git was not allowed to read {url}: {why}")).note(
             "check the address, then that git can sign in to that host: an SSH key loaded in your agent, or a credential helper",
         )
     } else {
-        GitError::new(format!("could not reach {url}: {last}"))
+        GitError::new(format!("could not reach {url}: {why}"))
             .note("check the address and your network connection, then try again")
     };
 
@@ -618,6 +626,12 @@ mod tests {
 
         assert!(long.message.ends_with("fatal: last"));
         assert!(long.notes[0].contains("error: first"));
+        let refused = failed(
+            &said("error: your changes would be overwritten:\n\tm.jai\nAborting"),
+            &["checkout"],
+        );
+
+        assert!(refused.message.ends_with("would be overwritten:"));
     }
 
     #[test]
