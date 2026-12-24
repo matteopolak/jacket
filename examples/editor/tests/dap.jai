@@ -54,6 +54,36 @@
         return -1;
     }
 
+    a_client_is_as_new_after_shutdown :: (t: *Test) {
+        client: Dap.Client;
+
+        defer Dap.shutdown(*client);
+        Dap.set_breakpoints(*client, "/nowhere/main.jai", int.[3]);
+        scripted(t, *client, "normal");
+        require(wait_for(t, *client, listed));
+        Dap.shutdown(*client);
+        expect_equal(client.breakpoints.allocated, 0);
+        expect_equal(client.output.allocated, 0);
+        expect_equal(client.opened.count, 0);
+        Dap.set_breakpoints(*client, "/nowhere/main.jai", int.[3]);
+        scripted(t, *client, "normal");
+        require(wait_for(t, *client, listed));
+    } @test
+
+    closing_the_first_scope_is_remembered :: (t: *Test) {
+        client: Dap.Client;
+
+        defer Dap.shutdown(*client);
+        scripted(t, *client, "normal");
+        require(wait_for(t, *client, listed));
+        Dap.toggle(*client, client.scopes[0]);
+        Dap.step_over(*client);
+        require(wait_for(t, *client, (client: *Dap.Client) -> bool {
+            return client.stop_reason == "step" && client.scopes.count > 0;
+        }));
+        expect(!client.variables[client.scopes[0]].open);
+    } @test
+
     a_session_stops_at_a_breakpoint_and_shows_the_stack_and_variables :: (t: *Test) {
         client: Dap.Client;
 

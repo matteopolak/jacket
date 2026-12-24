@@ -79,6 +79,7 @@ Client :: struct {
     variables: [..] Variable;
     scopes: [..] int;
     opened: [..] string; // the paths of the open variables, opened again at the next stop
+    first_scope_closed: bool; // the locals were closed by hand
     stop_reason: string;
     exit_code: int;
     exited: bool;
@@ -235,6 +236,9 @@ toggle :: (client: *Client, node: int) {
 
     variable.open = !variable.open;
     remember(client, variable.path, variable.open);
+
+    if client.scopes.count && node == client.scopes[0] client.first_scope_closed = !variable.open;
+
     client.revision += 1;
 
     if variable.open && !variable.fetched request_members(client, node);
@@ -300,23 +304,24 @@ poll :: (client: *Client) {
 
     if now_milliseconds() < client.deadline return;
 
-    if client.phase == .STARTING stop_now(client, "The debugger did not answer");
-    else stop_now(client, end_text(client));
+    if client.phase == .STARTING {
+        if client.errors.count say(client, tprint("%\n", client.errors));
+
+        stop_now(client, "The debugger did not answer");
+    } else stop_now(client, end_text(client));
 }
 
-// Release everything, ending a session first. It may wait a moment for the program to be killed: call it
-// when the window is gone.
+// Release everything, ending a session first, and leave the client as new. It may wait a moment for the
+// program to be killed: call it when the window is gone.
 shutdown :: (client: *Client) {
-    if client.phase == .RUNNING || client.phase == .STOPPED {
-        end_session(client);
+    if client.phase == .RUNNING || client.phase == .STOPPED end_session(client);
 
-        for 0..199 {
-            poll(client);
+    if client.phase == .ENDING for 0..199 {
+        poll(client);
 
-            if client.phase == .IDLE break;
+        if client.phase == .IDLE break;
 
-            sleep_milliseconds(10);
-        }
+        sleep_milliseconds(10);
     }
 
     stop_now(client, "");
@@ -327,6 +332,13 @@ shutdown :: (client: *Client) {
     for client.opened free(it);
 
     array_free(client.opened);
+
+    // Counters go on, so that a reader sees the change.
+    revision, epoch := client.revision, client.epoch;
+
+    client.* = .{};
+    client.revision = revision + 1;
+    client.epoch = epoch + 1;
 }
 
 // Forget every breakpoint.
@@ -677,12 +689,20 @@ response :: (client: *Client, message: *Json_Value) {
         case "setBreakpoints";
             if !ok {
                 say(client, tprint("%\n", reason(message)));
+                refused(client, pending.path);
                 return;
             }
 
             placed(client, pending.path, Rpc.get(body, "breakpoints"));
+        case "configurationDone";
+            if !ok say(client, tprint("%\n", reason(message)));
         case "threads";
-            if stale || !ok return;
+            if stale return;
+
+            if !ok {
+                say(client, tprint("%\n", reason(message)));
+                return;
+            }
 
             clear_threads(client);
 
@@ -703,7 +723,12 @@ response :: (client: *Client, message: *Json_Value) {
 
             list_frames(client, Rpc.get(body, "stackFrames"));
         case "scopes";
-            if stale || !ok return;
+            if stale return;
+
+            if !ok {
+                say(client, tprint("%\n", reason(message)));
+                return;
+            }
 
             list_scopes(client, Rpc.get(body, "scopes"));
         case "variables";
@@ -743,6 +768,17 @@ first_line :: (text: string) -> string {
     end := find_index_from_left(text, "\n");
 
     return ifx end < 0 then text else slice(text, 0, end);
+}
+
+// The adapter refused the breakpoints of `path`: none of them is placed.
+refused :: (client: *Client, path: string) {
+    for *client.breakpoints {
+        if it.path != path continue;
+
+        array_reset(*it.verified);
+        it.answered = true;
+        client.revision += 1;
+    }
 }
 
 placed :: (client: *Client, path: string, list: *Json_Value) {
@@ -801,7 +837,7 @@ list_scopes :: (client: *Client, list: *Json_Value) {
         node.scope = true;
         node.parent = -1;
         // The first scope holds the locals and starts open; others are opened by hand.
-        node.open = !client.scopes.count || was_open(client, node.path);
+        node.open = (!client.scopes.count && !client.first_scope_closed) || was_open(client, node.path);
 
         if Rpc.flag(Rpc.get(scope, "expensive")) && !was_open(client, node.path) node.open = false;
 
@@ -818,18 +854,20 @@ list_members :: (client: *Client, parent: int, ok: bool, list: *Json_Value, fail
     if parent < 0 || parent >= client.variables.count return;
 
     client.variables[parent].asked = false;
-    client.variables[parent].fetched = true;
     client.revision += 1;
+
+    // A list that failed is asked for again the next time.
+    if !ok {
+        say(client, tprint("%: %\n", client.variables[parent].name, failure));
+        return;
+    }
+
+    client.variables[parent].fetched = true;
 
     // A "more" row is replaced by what it asked for.
     children := client.variables[parent].children;
 
     if children.count && client.variables[children[children.count - 1]].more client.variables[parent].children.count -= 1;
-
-    if !ok {
-        say(client, tprint("%: %\n", client.variables[parent].name, failure));
-        return;
-    }
 
     count := 0;
 
