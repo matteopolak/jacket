@@ -60,6 +60,8 @@ main :: () {
         test_run_script();
         step("test_copy_in_notices");
         test_copy_in_notices();
+        step("test_copy_in_statement");
+        test_copy_in_statement();
         step("test_startup_parameters");
         test_startup_parameters();
         step("test_notices_and_describe");
@@ -994,6 +996,45 @@ test_copy_in_notices :: () {
 
     assert_ok(error, "copy_in with a notice for every row");
     assert(stored == rows.count && notices == rows.count, "% rows, % notices", stored, notices);
+}
+
+// copy_in runs a `COPY ... FROM STDIN` and nothing else: another statement would run, rows unused.
+test_copy_in_statement :: () {
+    db := connect_ok(config_for("postgres"));
+
+    defer Pg.close(db);
+    assert_ok(Pg.execute_script(db, "create temp table kept(x int); insert into kept values (1), (2)"), "create");
+
+    Row :: struct {
+        x: s32;
+    }
+
+    rows := Row.[.{ 3 }];
+
+    for string.[
+        "delete from kept",
+        "copy kept to stdout",
+        "copy (delete from kept returning x) to stdout",
+        "copy (select x from kept) to stdout",
+        "copy kept from '/dev/null'",
+        "copy kept from stdin (format binary); delete from kept",
+        "/* from stdin */ truncate kept",
+    ] {
+        stored, error := Pg.copy_in(db, it, rows);
+
+        assert(error.kind == .USAGE && stored == 0, "%: % %", it, stored, Pg.error_text(error));
+        assert(scalar(db, "select string_agg(x::text, ',' order by x) from kept", string) == "1,2", "% ran", it);
+    }
+
+    for string.[
+        "copy kept from stdin (format binary)",
+        "-- load\n  COPY pg_temp.\"kept\" (x) FROM /* the rows */ STDIN (FORMAT binary);",
+    ] {
+        stored, error := Pg.copy_in(db, it, rows);
+
+        assert_ok(error, it);
+        assert(stored == 1, "%", stored);
+    }
 }
 
 test_startup_parameters :: () {

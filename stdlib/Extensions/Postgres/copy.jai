@@ -7,7 +7,7 @@
 // member goes as `jsonb` unless it has the `@pg_json` note, which sends it as `json`.
 //
 // - c: the connection to run on.
-// - sql: the `copy ... from stdin (format binary)` statement.
+// - sql: the `copy ... from stdin (format binary)` statement. Anything else is refused and not run.
 // - rows: the structs to send, one per row.
 // - columns: the members to send, in column order. Empty sends every member.
 //
@@ -18,6 +18,8 @@
 // Not run: it needs a PostgreSQL server.
 copy_in :: (c: *Connection, sql: string, rows: [] $Row, columns: [] string = .[]) -> s64, Pg_Error {
     #assert type_info(Row).type == .STRUCT "copy_in takes an array of structs";
+
+    if !is_copy_from_stdin(sql) return 0, make_error(.USAGE, "copy_in needs a single COPY ... FROM STDIN statement");
 
     state: Copy_State;
     state.data = cast(*u8) rows.data;
@@ -193,6 +195,74 @@ copy_out :: (pool: *Pool, sql: string, $Row: Type, columns: [] string = .[]) -> 
 }
 
 #scope_module
+
+// Whether `sql` is one `COPY <table> [(<columns>)] FROM STDIN` statement. Asked before it is sent:
+// the server would run any other statement.
+is_copy_from_stdin :: (sql: string) -> bool {
+    statements := split_statements(sql);
+
+    if statements.count != 1 return false;
+
+    rest := statements[0];
+
+    if !equal_nocase(next_sql_token(*rest), "copy") return false;
+
+    token := next_sql_token(*rest);
+
+    if token == "(" return false; // a query, which only copies out
+
+    depth := 0; // inside the column list
+
+    while token {
+        if token == "(" depth += 1;
+        else if token == ")" depth -= 1;
+        else if !depth && equal_nocase(token, "to") return false;
+        else if !depth && equal_nocase(token, "from") {
+            // The server reads `from stdout` as `from stdin`.
+            source := next_sql_token(*rest);
+
+            return equal_nocase(source, "stdin") || equal_nocase(source, "stdout");
+        }
+
+        token = next_sql_token(*rest);
+    }
+
+    return false;
+}
+
+// The next word, quoted text or single character of `rest`, past spaces and comments; "" at the end.
+next_sql_token :: (rest: *string) -> string {
+    text := rest.*;
+    at := 0;
+
+    while at < text.count {
+        if is_space(text[at]) {
+            at += 1;
+        } else if begins_with(advance(text, at), "--") {
+            while at < text.count && text[at] != #char "\n" at += 1;
+        } else if begins_with(advance(text, at), "/*") {
+            at = scan_skip_comment(text, at);
+        } else {
+            break;
+        }
+    }
+
+    end := at;
+
+    if end < text.count {
+        if text[end] == #char "\"" || text[end] == #char "'" {
+            end = scan_skip_quoted(text, end, text[end], false);
+        } else if scan_is_word(text[end]) {
+            while end < text.count && scan_is_word(text[end]) end += 1;
+        } else {
+            end += 1;
+        }
+    }
+
+    rest.* = advance(text, end);
+
+    return slice(text, at, end - at);
+}
 
 // The pieces of `copy_out` to a callback.
 Copy_Stream :: struct {
