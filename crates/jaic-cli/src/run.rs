@@ -334,7 +334,7 @@ fn compile_and_run(mut cli: Cli) -> ExitCode {
                 compiler.fill_unit_cache_as_resolved(CACHE_FILL_SHARE);
             }
 
-            cache.flush_disk(&compiler.library_files());
+            cache.flush_disk();
         });
     }
 

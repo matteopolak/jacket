@@ -36,7 +36,7 @@ impl Process {
 
     /// Writes what this process compiled, as the build does when it ends.
     fn finish(&self) {
-        self.cache.flush_disk(&[]);
+        self.cache.flush_disk();
     }
 }
 

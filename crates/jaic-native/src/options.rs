@@ -166,7 +166,7 @@ impl CodeStore {
 
     /// Writes the functions kept since the cache was last written.
     pub fn flush(&self) {
-        self.cache.flush_code();
+        self.cache.flush_disk();
     }
 
     /// How many functions were found and how many were not, since this store was made.

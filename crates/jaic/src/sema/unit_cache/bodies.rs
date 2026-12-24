@@ -932,28 +932,6 @@ impl Compiler {
         Some(self.unit_cache_key(&self.unit_path(&path), &key).into())
     }
 
-    /// The files of the library this compile loaded, which what it keeps was made from.
-    pub fn library_files(&mut self) -> Vec<std::path::PathBuf> {
-        let listed: Vec<std::path::PathBuf> = self
-            .src
-            .files
-            .iter()
-            .filter_map(|i| i.path.as_file().map(std::path::Path::to_path_buf))
-            .collect();
-
-        let mut files = Vec::new();
-
-        for path in listed {
-            let canonical = self.src.canon(&path);
-
-            if self.library_platform(&canonical).is_some() {
-                files.push(canonical);
-            }
-        }
-
-        files
-    }
-
     /// What the program's own files make, as far as they are loaded and while nothing may add
     /// more code: a hash of the path and interface of each of them (their text, where any file
     /// runs code at compile time). An edit inside a procedure body leaves it as it was. A file
