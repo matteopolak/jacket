@@ -14,6 +14,7 @@ Engine :: struct {
     backward: Dfa;
     onepass: OnePass; // the one-pass capture table, if the pattern has one (onepass.ok)
     fixed_length := -1; // every match is this many bytes long: no need to look for the start
+    literals: Literal_Set; // the matches, when the pattern is a short list of literals
     pool: *Memory_Pool.Pool; // holds the parse tree, the programs and this struct; null for an engine built at compile time
     // Copies (`copy_engine`) copy the programs and the one-pass table by value, which shares what they point to, and have DFAs of their own.
     origin: *Engine; // for a copy: the engine whose pool holds the shared parts; null for an engine from `compile`
@@ -47,6 +48,8 @@ build_engine :: (pattern: string, options: Regex_Options) -> *Engine, bool, Rege
     dfa_init(*engine.backward, *engine.reverse, true);
     engine.onepass = onepass_build(*engine.program, ONEPASS_STATE_LIMIT);
     engine.fixed_length = fixed_length(*engine.program);
+    push_allocator(Memory_Pool.pool_allocator_proc, pool);
+    engine.literals = literals_of(*engine.program);
 
     return engine, true, .{};
 }
@@ -59,6 +62,7 @@ copy_engine :: (origin: *Engine) -> *Engine {
     engine.reverse = origin.reverse;
     engine.onepass = origin.onepass;
     engine.fixed_length = origin.fixed_length;
+    engine.literals = origin.literals;
     engine.origin = origin;
 
     dfa_init(*engine.forward, *engine.program, false);
@@ -114,6 +118,11 @@ find_bytes_span :: (engine: *Engine, text: string, start: int, earliest := false
     program := *engine.program;
     if program.anchored && start > 0 return -1, -1;
 
+    if engine.literals.ends.count {
+        found, s, e := literal_search(engine, text, start);
+        if found return s, e;
+    }
+
     end, gave_up := dfa_find_end(*engine.forward, text, start, program.anchored, earliest);
     if !gave_up {
         if end < 0 return -1, -1;
@@ -129,6 +138,37 @@ find_bytes_span :: (engine: *Engine, text: string, start: int, earliest := false
     if !pike_search(program, text, start, text.count, program.anchored, slots) return -1, -1;
 
     return slots[0], slots[1];
+}
+
+// The leftmost literal at or after `start`: found is false if the DFA has no way to jump
+// between the places one could start, and the search has to go through the DFA instead.
+literal_search :: (engine: *Engine, text: string, start: int) -> found: bool, start: int, end: int {
+    d := *engine.forward;
+    // Without looks, every side has the same start state and the same skip.
+    index := START_INDEX(CONTEXT_EDGE, false);
+    skip := *d.skips[index];
+
+    if !skip.computed {
+        if dfa_start(d, CONTEXT_EDGE, false) == UNKNOWN return false, -1, -1;
+        skip = dfa_skip(d, index);
+    }
+
+    if skip.state == UNKNOWN || skip.kind == .REQUIRED return false, -1, -1;
+
+    fence := -1;
+    i := start;
+
+    while i < text.count {
+        at := skip_to(skip, text, i, *fence, checked = false);
+        if at < 0 break;
+
+        end := literal_at(*engine.literals, text, at);
+        if end >= 0 return true, at, end;
+
+        i = at + 1;
+    }
+
+    return true, -1, -1;
 }
 
 // The length every match has, or -1 if they differ (or the program is too big to tell).

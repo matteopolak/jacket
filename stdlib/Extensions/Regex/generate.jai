@@ -46,6 +46,7 @@ static_engine :: (pattern: string, full: bool) -> Engine {
     }
 
     engine.fixed_length = fixed_length(*engine.program);
+    engine.literals = literals_of(*engine.program);
     dfa_free(*forward);
     dfa_free(*backward);
 

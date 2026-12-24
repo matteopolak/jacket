@@ -941,12 +941,14 @@ fill_struct :: ($pattern: string, engine: *Engine, text: string, s: int, e: int,
 Byte_Search :: #import "Extensions/Text";
 Text :: #import "Extensions/Text";
 Memory_Pool :: #import "Pool";
+#import "Bit_Operations";
 
 #load "unicode.jai";
 #load "syntax.jai";
 #load "program.jai";
 #load "nfa.jai";
 #load "onepass.jai";
+#load "literals.jai";
 #load "dfa.jai";
 #load "search.jai";
 #load "generate.jai";

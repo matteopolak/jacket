@@ -499,7 +499,8 @@ dfa_skip :: (d: *Dfa, index: int) -> *Skip {
 }
 
 // The next position at or after `i` where a match could start, or -1.
-skip_to :: inline (skip: *Skip, text: string, i: int, fence: *int) -> int {
+// With `checked` false, the caller checks the candidates itself.
+skip_to :: inline (skip: *Skip, text: string, i: int, fence: *int, $checked := true) -> int {
     if skip.kind == .REQUIRED {
         found := Byte_Search.find(*skip.set, text, i);
         if found < 0 return -1;
@@ -534,7 +535,12 @@ skip_to :: inline (skip: *Skip, text: string, i: int, fence: *int) -> int {
         if found < 0 return -1;
 
         candidate := found - skip.offset;
-        if fits_checks(skip, text, candidate) return candidate;
+
+        #if checked {
+            if fits_checks(skip, text, candidate) return candidate;
+        } else {
+            return candidate;
+        }
 
         at = found + 1;
     }
