@@ -118,6 +118,8 @@ has_alpha :: (format: Pixel_Format) -> bool {
 make_image :: (width: s32, height: s32, format: Pixel_Format) -> Image {
     image: Image;
     if width <= 0 || height <= 0 || bytes_per_pixel(format) == 0 return image;
+    // More bytes than an s64 counts.
+    if cast(s64) width * height > 0x7fff_ffff_ffff_ffff / bytes_per_pixel(format) return image;
 
     image.width = width;
     image.height = height;
