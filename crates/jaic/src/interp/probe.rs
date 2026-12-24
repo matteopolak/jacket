@@ -106,6 +106,7 @@ impl Probe {
             return false;
         }
 
+        crate::stats::PROBE_COPIES.bump();
         out.is_empty() || sys::copy(addr, out.as_mut_ptr() as u64, out.len(), false)
     }
 
@@ -115,7 +116,32 @@ impl Probe {
             return false;
         }
 
+        crate::stats::PROBE_COPIES.bump();
         bytes.is_empty() || sys::copy(bytes.as_ptr() as u64, addr, bytes.len(), true)
+    }
+
+    /// Were all pages of `addr..addr + len` found accessible since memory was last released?
+    /// Never asks the system.
+    #[inline(always)]
+    pub(super) fn remembered(&self, addr: u64, len: usize, write: bool) -> bool {
+        let Some(last) = addr.checked_add(len.saturating_sub(1) as u64) else {
+            return false;
+        };
+        let epoch = EPOCH.load(Ordering::Relaxed);
+        let known = &self.known[usize::from(write)];
+
+        (addr / PAGE..=last / PAGE)
+            .all(|page| known[page as usize % REMEMBERED].get() == (page + 1, epoch))
+    }
+
+    /// Remember the pages of `addr..addr + len`, which a copy just proved accessible.
+    pub(super) fn remember(&self, addr: u64, len: usize, write: bool) {
+        let epoch = EPOCH.load(Ordering::Relaxed);
+        let last = addr + len.saturating_sub(1) as u64;
+
+        for page in addr / PAGE..=last / PAGE {
+            self.known[usize::from(write)][page as usize % REMEMBERED].set((page + 1, epoch));
+        }
     }
 
     /// Can every page of `addr..addr + len` be read (or written)? Asks the system about the

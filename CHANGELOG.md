@@ -131,6 +131,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - A `return` that writes one result twice is an error.
 - A named `return` that leaves out an unnamed result is a compile error, not a run-time trap.
 - Hover keeps a parameter's size after an edit to the polymorphic struct it uses.
+- Compile-time code that uses SIMD byte lookups or 128-bit integers runs faster on Windows.
 - A macro's `return` that leaves out a result is an error, instead of returning garbage.
 - A macro's named results can be assigned in its body, as a procedure's can.
 - A pinned library's second module (`Vulkan/No_Prototypes`) uses the pinned version too.

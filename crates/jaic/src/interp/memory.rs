@@ -106,6 +106,41 @@ impl Interp {
         }
     }
 
+    /// Fill `out` from the operand of an interpreted instruction. A bad pointer is reported as
+    /// `fetch` reports it, but only the first access to a page costs a system call: these run
+    /// once per step of a program's inner loop.
+    pub(super) fn load_operand(&self, addr: u64, out: &mut [u8]) -> Res<()> {
+        let host = self.host_addr(addr);
+
+        if self.probe.remembered(host, out.len(), false) {
+            self.memory().read(host, out);
+        } else if self.probe.read(host, out) {
+            self.probe.remember(host, out.len(), false);
+        } else {
+            return self.unreadable(addr, out.len());
+        }
+
+        Ok(())
+    }
+
+    /// `load_operand` for the operand an instruction writes.
+    pub(super) fn store_operand(&mut self, addr: u64, bytes: &[u8]) -> Res<()> {
+        self.check_writable(addr, bytes.len())?;
+        let host = self.host_addr(addr);
+
+        if self.probe.remembered(host, bytes.len(), true) {
+            self.memory().write(host, bytes);
+        } else if self.probe.write(host, bytes) {
+            self.probe.remember(host, bytes.len(), true);
+        } else if addr < 4096 {
+            return self.null_trap(null_access("write", addr));
+        } else {
+            return Err(Trap::unwritable(addr, bytes.len()).at(self.loc));
+        }
+
+        Ok(())
+    }
+
     /// The `struct timespec` at `addr` an emulated library call was given, as seconds and
     /// nanoseconds: a 64-bit `time_t` (every target the interpreter runs has one, 32-bit Linux
     /// through its `*64` time entry points) then a `long` of `CModel::time_long` bytes.
