@@ -106,7 +106,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           BRANCH: ${{ github.ref_name }}
         run: |
-          sha="$(gh run list --repo "$GITHUB_REPOSITORY" --workflow ci.yml --branch "$BRANCH" --event push --status success --limit 1 --json headSha -q '.[0].headSha' || true)"
+          sha="$(gh run list --repo "$GITHUB_REPOSITORY" --workflow ci.yml --branch "$BRANCH" --event push --status success --limit 1 --json headSha -q '.[0].headSha')"
           echo "sha=$sha" >> "$GITHUB_OUTPUT"
       - id: select
         env:
