@@ -117,21 +117,33 @@ begin_pipeline :: (c: *Connection) -> *Pipeline, Pg_Error {
     if c.busy return null, make_error(.USAGE, "the connection is in use by another fiber; borrow one per fiber from a pool");
     if !Io.in_scheduler() return null, make_error(.USAGE, "Postgres calls must run on a fiber: call them inside Io.io_run");
 
+    c.used = true;
+    queue_session_reset(c);
+
     p := *c.pipeline;
     p.* = .{ connection = c, active = true };
+    p.steps.allocator = c.allocator;
+    p.early.allocator = c.allocator;
     start_result(p);
 
     return p, .{};
 }
 
-// Ends pipeline mode. It fails, and the pipeline stays, while results are unread.
+// Ends pipeline mode. It fails, and the pipeline stays, while results are unread, or after an error
+// without a sync point: the server would skip every later statement. Statements that succeeded
+// without one stay in an open batch, which the connection's next request ends, and a pool closes a
+// connection released with it.
 //
 // - p: the pipeline from `begin_pipeline`.
 end_pipeline :: (p: *Pipeline) -> Pg_Error {
     if !p.active return .{};
 
     if p.head < p.steps.count || p.early.count return make_error(.USAGE, "cannot exit pipeline mode with uncollected results");
-    if p.connection.out.count return make_error(.USAGE, "cannot exit pipeline mode with unsent statements: flush or sync first");
+    if p.unsynced && p.aborted return make_error(.USAGE, "cannot exit pipeline mode after an error before a sync point: sync and read its result");
+    // A session reset queued by `begin_pipeline` is not a statement: the connection's next request carries it.
+    if p.connection.out.count && !p.connection.reset_queued return make_error(.USAGE, "cannot exit pipeline mode with unsent statements: flush or sync first");
+
+    if p.unsynced p.connection.batch_open = true;
 
     free_pipeline(p);
 
@@ -196,6 +208,8 @@ prepare :: (p: *Pipeline, name: string, sql: string, types: [] u32 = .[]) -> Pg_
 
     put_parse(p.connection, name, sql, types);
     add_step(p, .PREPARE);
+
+    if name.count p.connection.own_statements = true;
 
     return .{};
 }

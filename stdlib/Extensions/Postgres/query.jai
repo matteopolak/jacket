@@ -42,7 +42,7 @@ Result :: struct {
 // those, and one-dimensional arrays of them.
 //
 // - c: the connection.
-// - sql: one statement, with `$1`, `$2`, ... for the parameters.
+//   A COPY to or from the client is a `.USAGE` error: use `copy_in`, `copy_out` or `run_script`.
 // - args: the parameter values, `$1` first.
 query_dynamic :: (c: *Connection, sql: string, args: ..Any) -> Result, Pg_Error {
     values := args; // `sql` is not a print format: keep it and `args` out of one call
@@ -204,7 +204,7 @@ Script_Hooks :: struct {
     // COPY ... FROM STDIN: called until it says `done`, each time for the next piece of data (any
     // split; rows need not line up with calls). A non-empty `failure` aborts the COPY with that
     // message instead, and the server answers with an error. Without this hook the COPY fails.
-    copy_in: (hooks: *Script_Hooks, copy: *Copy_Info) -> data : string, done: bool, failure: string;
+    copy_in: (hooks: *Script_Hooks, copy: *Copy_Info) -> data: string, done: bool, failure: string;
 
     // COPY ... TO STDOUT: called with each piece of data the server sends (one row in text and CSV
     // formats). Without this hook the data is dropped.
@@ -517,6 +517,10 @@ run_encoded :: (c: *Connection, sql: string, params: [] Param, argument_error: P
 
 #scope_file
 
+copy_refused :: () -> Pg_Error {
+    return make_error(.USAGE, "a query cannot send or receive COPY data: use copy_in, copy_out or run_script");
+}
+
 // One trip to the server for a statement. `again` asks the caller to repeat it: the statement it
 // used from the cache had gone stale.
 exchange :: (c: *Connection, sql: string, params: [] Param, types: [] u32, result_format: Format, cache: bool, expected: string, may_retry: bool) -> Result, Pg_Error, again: bool {
@@ -568,7 +572,28 @@ exchange :: (c: *Connection, sql: string, params: [] Param, types: [] u32, resul
             case #char "3"; #through;
             case #char "t"; #through;
             case #char "I"; #through;
-            case #char "s";
+            case #char "s"; #through;
+            // The data and end of a COPY TO STDOUT, which is refused below.
+            case #char "d"; #through;
+            case #char "c";
+
+            case #char "G";
+                // COPY FROM STDIN waits for data. The server ignored the Sync already sent, so
+                // another one follows the CopyFail.
+                if failure.kind == .NONE failure = copy_refused();
+
+                begin_message(c, #char "f");
+                put_cstring(*c.out, "COPY is not supported here");
+                end_message(c);
+                put_sync(c);
+                error = send(c);
+                if error.kind != .NONE {
+                    free(*result);
+                    return .{}, error, false;
+                }
+
+            case #char "H";
+                if failure.kind == .NONE failure = copy_refused();
 
             case #char "n";
                 use.described = true;
@@ -697,6 +722,11 @@ begin_request :: (c: *Connection, sql: string) -> Pg_Error {
 
     c.busy = true;
 
+    // An empty request only asks whether the connection is alive.
+    if sql.count c.used = true;
+
+    queue_session_reset(c);
+
     return .{};
 }
 
@@ -792,6 +822,22 @@ send_copy_data :: (c: *Connection, hooks: *Script_Hooks, copy: *Copy_Info) -> Pg
 
     COPY_CHUNK :: 64 * 1024; // flush when this much is waiting
 
+    // The server can talk while it takes the rows (notices, or the error that ends the COPY), and
+    // stops taking them once nobody reads it. A second fiber takes what it says into the input
+    // buffer, for the caller to read after the data.
+    reading: Io.Wait_Group;
+
+    Io.add(*reading);
+    reader := Io.spawn(buffer_input, Input_Reader.{ c, *reading });
+
+    // Nothing else may read until that fiber has ended, so a cancel or deadline waits for it.
+    defer {
+        Io.cancel(reader);
+        Io.with_grace(Io.NO_DEADLINE, #code {
+            Io.wait(*reading);
+        });
+    }
+
     while true {
         data, done, failure := hooks.copy_in(hooks, copy);
 
@@ -820,6 +866,31 @@ send_copy_data :: (c: *Connection, hooks: *Script_Hooks, copy: *Copy_Info) -> Pg
     end_message(c);
 
     return send(c);
+}
+
+Input_Reader :: struct {
+    connection: *Connection;
+    done: *Io.Wait_Group;
+}
+
+// Appends what arrives to the input buffer until it is canceled or a read fails; the next
+// `read_message` meets the failure again.
+buffer_input :: (job: Input_Reader) {
+    c := job.connection;
+
+    defer Io.done(job.done);
+
+    // Waiting takes nothing off the connection, so a cancel there loses no bytes.
+    while !(Io.can_wait_readable(c.reader) && Io.wait_readable(c.reader) != .NONE) {
+        reserve_for(*c.input, c.input.count + 16 * 1024);
+
+        room := [] u8.{ c.input.allocated - c.input.count, c.input.data + c.input.count };
+        got, io := Io.read(c.reader, room);
+
+        if io != .NONE || got == 0 break;
+
+        c.input.count += got;
+    }
 }
 
 // "INSERT 0 5" is 5, "UPDATE 3" is 3, "CREATE TABLE" is 0.

@@ -12,7 +12,14 @@
 // One line of the hand-written `db/json_columns.jai`:
 //
 // ```jai,skip_on(wasm)
+// Pg :: #import "Extensions/Postgres";
+//
+// Settings :: struct {
+//     theme: string;
+// }
 // Json_Columns :: Pg.Json_Column.[.{ "users.settings", Settings, .{ unknown_fields = .DENY } }];
+//
+// assert(Json_Columns[0].column == "users.settings");
 // ```
 //
 // `column` is "table.column", with the schema in front when it is not `public`. `options` says how
@@ -164,8 +171,10 @@ plain_label :: (label: string) -> bool {
 
 SCHEMA_HASH_MARKER :: "// schema hash: ";
 
+#scope_export
+
 // Does a file called `name` sit in the folder of `file`? For the generated file to load
-// `json_columns.jai` when there is one.
+// `json_columns.jai` when there is one. Public because the generated file calls it.
 //
 // - file: a file in the folder to look in.
 // - name: the file name to look for.
@@ -174,7 +183,7 @@ file_exists_beside :: (file: string, name: string) -> bool {
 }
 
 // The options of the `Json_Columns` entry for `column`, packed as the second parameter of
-// `Sql_Json(T, OPTIONS)`; 0 when it has none.
+// `Sql_Json(T, OPTIONS)`; 0 when it has none. Public because the generated file calls it.
 //
 // - column: "table.column", as in `Json_Column`.
 json_column_options :: (column: string) -> u32 #expand {

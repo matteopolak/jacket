@@ -28,40 +28,15 @@ rewrite_placeholders :: (source: string) -> Rewrite {
     while i < source.count {
         c := source[i];
 
-        if c == #char "'" {
-            // E'..' strings give a backslash its meaning.
-            escapes := i > 0 && (source[i - 1] == #char "E" || source[i - 1] == #char "e") && (i < 2 || !scan_is_word(source[i - 2]));
-            end := scan_skip_quoted(source, i, #char "'", escapes);
+        end := scan_skip_text(source, i);
 
+        if end > i {
             scan_append(*out, source, i, end);
             i = end;
-        } else if c == #char "\"" {
-            end := scan_skip_quoted(source, i, #char "\"", false);
-            scan_append(*out, source, i, end);
-            i = end;
-        } else if c == #char "-" && i + 1 < source.count && source[i + 1] == #char "-" {
-            end := i;
-            while end < source.count && source[end] != #char "\n" end += 1;
-            scan_append(*out, source, i, end);
-            i = end;
-        } else if c == #char "/" && i + 1 < source.count && source[i + 1] == #char "*" {
-            end := scan_skip_comment(source, i);
-            scan_append(*out, source, i, end);
-            i = end;
-        } else if c == #char "$" {
-            if i > 0 && scan_is_word(source[i - 1]) {
-                // `a$1` is one identifier.
-                array_add(*out, c);
-                i += 1;
-            } else if i + 1 < source.count && scan_is_digit(source[i + 1]) {
-                result.error = "Postgres' own $n placeholders are not used here; write % and pass the value as an argument";
-                result.error_offset = i;
-                return result;
-            } else {
-                end := scan_skip_dollar(source, i);
-                scan_append(*out, source, i, ifx end > i then end else i + 1);
-                i = ifx end > i then end else i + 1;
-            }
+        } else if c == #char "$" && i + 1 < source.count && scan_is_digit(source[i + 1]) && !(i > 0 && scan_is_word(source[i - 1])) {
+            result.error = "Postgres' own $n placeholders are not used here; write % and pass the value as an argument";
+            result.error_offset = i;
+            return result;
         } else if c == #char "%" {
             edit: Rewrite_Edit;
             edit.source_offset = i;
@@ -177,6 +152,36 @@ scan_is_word :: (c: u8) -> bool {
 
 scan_append :: (out: *[..] u8, text: string, from: s64, to: s64) {
     for from..to - 1 array_add(out, text[it]);
+}
+
+// If a string, a quoted identifier, a comment or a dollar quote opens at `start`, where it ends; else
+// `start`.
+scan_skip_text :: (text: string, start: s64) -> s64 {
+    c := text[start];
+    next: u8 = ifx start + 1 < text.count then text[start + 1] else 0;
+
+    if c == #char "'" {
+        // E'..' strings give a backslash its meaning.
+        escapes := start > 0 && (text[start - 1] == #char "E" || text[start - 1] == #char "e") && (start < 2 || !scan_is_word(text[start - 2]));
+
+        return scan_skip_quoted(text, start, c, escapes);
+    }
+
+    if c == #char "\"" return scan_skip_quoted(text, start, c, false);
+
+    if c == #char "-" && next == #char "-" {
+        end := start;
+        while end < text.count && text[end] != #char "\n" end += 1;
+
+        return end;
+    }
+
+    if c == #char "/" && next == #char "*" return scan_skip_comment(text, start);
+
+    // `a$1` is one identifier.
+    if c == #char "$" && !(start > 0 && scan_is_word(text[start - 1])) return scan_skip_dollar(text, start);
+
+    return start;
 }
 
 // Just past the quote that closes the one at `start`; the end of the text if it never closes.

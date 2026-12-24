@@ -30,10 +30,11 @@ Prepared :: struct {
     project_file: string; // the file the project is found from (see `find_project_root`)
 }
 
-prepared_memo: [..] *Prepared;
+// Kept from one `#run` to the next: each query is checked in a run of its own.
+#no_reset prepared_memo: [..] *Prepared;
 
 // The managed server's binaries and cluster are ready (see `prepare_managed`).
-managed_prepared: bool;
+#no_reset managed_prepared: bool;
 
 // Where to look, from the environment and the project: see `typed_settings`.
 Typed_Settings :: struct {
@@ -61,7 +62,7 @@ node_location :: (node: *Code_Node) -> Source_Code_Location {
 }
 
 // Reports at a byte of the SQL string, or at the string itself when it is not a literal.
-report_at_byte :: (sql_node: *Code_Node, sql: string, byte: s64, message: string) {
+report_at_byte :: (sql_node: *Code_Node, byte: s64, message: string) {
     if sql_node && sql_node.kind == .LITERAL {
         literal := cast(*Code_Literal) sql_node;
         location, _ := String_Literal.location_of_byte(literal, byte);
@@ -80,6 +81,15 @@ call_of :: (call: Code) -> *Code_Procedure_Call {
     root, _ := compiler_get_nodes(call);
 
     return cast(*Code_Procedure_Call) root;
+}
+
+// The argument values as the call writes them: variadic values one by one, and no defaults.
+written_arguments :: (call_node: *Code_Procedure_Call) -> [] *Code_Node {
+    nodes := NewArray(call_node.arguments_unsorted.count, *Code_Node,, temp);
+
+    for call_node.arguments_unsorted nodes[it_index] = it.expression;
+
+    return nodes;
 }
 
 #scope_export
@@ -332,7 +342,7 @@ describe_with_service :: (prepared: *Prepared, settings: Typed_Settings, sql: st
     }
 
     if kind == "sql_error" {
-        report_sql_error(prepared, sql, get(*document, "error"), stale);
+        report_sql_error(prepared, get(*document, "error"), stale);
         return .{}, false, "", false;
     }
 
@@ -364,7 +374,7 @@ describe_with_service :: (prepared: *Prepared, settings: Typed_Settings, sql: st
 }
 
 // The server's complaint, at the character it points to inside the SQL string.
-report_sql_error :: (prepared: *Prepared, sql: string, details: *Json_Value, stale: *Json_Value) {
+report_sql_error :: (prepared: *Prepared, details: *Json_Value, stale: *Json_Value) {
     if !details {
         report_at(prepared.sql_node, "the database rejected the query");
         return;
@@ -394,14 +404,14 @@ report_sql_error :: (prepared: *Prepared, sql: string, details: *Json_Value, sta
     if position && byte_node {
         rewritten_byte, _ := as_s64(byte_node);
         source_byte := source_offset_of(*prepared.rewrite, rewritten_byte);
-        report_at_byte(prepared.sql_node, sql, source_byte, builder_to_string(*builder));
+        report_at_byte(prepared.sql_node, source_byte, builder_to_string(*builder));
     } else {
         report_at(prepared.sql_node, builder_to_string(*builder));
     }
 }
 
 // Failures already reported in this compile, so many queries do not repeat one error.
-reported_failures: [..] string;
+#no_reset reported_failures: [..] string;
 
 // Reports a failed migration at its line in the migration file, once per compile, and returns the
 // text ("migration 0007_add_teams.sql failed at line 3: ...") and whether this call reported it.
@@ -440,7 +450,7 @@ Cache_Verdict :: enum u8 {
     UNCHECKED; // could not be checked (no database): use it if nothing better
 }
 
-check_cache_entry :: (prepared: *Prepared, settings: Typed_Settings, entry: Query_Entry, note: *string) -> Cache_Verdict {
+check_cache_entry :: (settings: Typed_Settings, entry: Query_Entry, note: *string) -> Cache_Verdict {
     if entry.search_path != settings.search_path return .STALE;
 
     if settings.schema_hash && entry.schema_hash == settings.schema_hash return .GOOD;
@@ -498,7 +508,9 @@ prepare_query :: (sql: string, call: Code, sql_index: s64, project_file := "") -
     call_node := call_of(call);
     sql_node: *Code_Node;
 
-    if sql_index < call_node.arguments_sorted.count sql_node = call_node.arguments_sorted[sql_index];
+    written := written_arguments(call_node);
+
+    if sql_index < written.count sql_node = written[sql_index];
 
     where := node_location(ifx sql_node then sql_node else cast(*Code_Node) call_node);
     file := ifx project_file then project_file else where.fully_pathed_filename;
@@ -514,7 +526,7 @@ prepare_query :: (sql: string, call: Code, sql_index: s64, project_file := "") -
     prepared.rewrite = rewrite_placeholders(sql);
 
     if prepared.rewrite.error {
-        report_at_byte(sql_node, sql, prepared.rewrite.error_offset, prepared.rewrite.error);
+        report_at_byte(sql_node, prepared.rewrite.error_offset, prepared.rewrite.error);
         return prepared;
     }
 
@@ -538,7 +550,7 @@ prepare_query :: (sql: string, call: Code, sql_index: s64, project_file := "") -
     unreachable := "";
 
     if found {
-        verdict := check_cache_entry(prepared, settings, cached, *unreachable);
+        verdict := check_cache_entry(settings, cached, *unreachable);
 
         if verdict == .GOOD {
             prepared.entry = cached;
@@ -626,8 +638,10 @@ spread_length :: (node: *Code_Node) -> (spread: bool, length: s64) {
 
 // `..values` passed as an argument.
 has_spread :: (call_node: *Code_Procedure_Call, first: s64) -> bool {
-    for first..call_node.arguments_sorted.count - 1 {
-        if spread_length(call_node.arguments_sorted[it]) return true;
+    written := written_arguments(call_node);
+
+    for first..written.count - 1 {
+        if spread_length(written[it]) return true;
     }
 
     return false;

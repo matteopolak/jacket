@@ -41,7 +41,17 @@ select :: (db: $D, $T: Type, $where: Code = EVERY_ROW, $order_by: Code = NO_ORDE
 // `fields` is a comma-separated list of `T`'s field names.
 //
 // ```jai,skip_on(wasm)
+// Pg :: #import "Extensions/Postgres";
+//
+// User :: struct {
+//     id: s64;
+//     email: string;
+//     name: string;
+// }
 // Contact :: Pg.Partial(User, "id, email");
+//
+// contact: Contact;
+// assert(contact.email == "");
 // ```
 Partial :: struct(T: Type, fields: string) {
     #insert #run orm_partial_body(T, fields);
@@ -103,10 +113,12 @@ insert_many :: (db: $D, values: [] $T, $call := #caller_code) -> [] T, Pg_Error 
 // A select whose columns come from the loop that reads it: only the fields of `T` the body reads,
 // plus the primary key, are fetched; the other fields of `it` stay zero. A json document read only
 // for some top-level fields comes back with just those keys, and `it.author.email` (a to-one
-// relation) is fetched in the same statement, making `it` an `Orm_Item` that `using`s a `T`. When `it` is used whole
-// (passed to a procedure, stored, `*it`), every column is fetched. The query runs when the loop
-// starts, and a failure lands in `error` (which is cleared first). Strings in `it` read from the
-// result, which is freed when the loop ends: copy what you keep.
+// relation) is fetched in the same statement, making `it` an `Orm_Item` that `using`s a `T`. Every
+// column is fetched when `it` is used whole (passed to a procedure, stored, `*it`), and when the
+// body calls a macro or has an `#insert`, which can read what the loop cannot see. A loop that
+// names its variable (`for user: Pg.each(...)`) works the same under that name. The query runs
+// when the loop starts, and a failure lands in `error` (which is cleared first). Strings in `it`
+// read from the result, which is freed when the loop ends: copy what you keep.
 //
 // - db: a connection or pool.
 // - T: the table struct.
@@ -156,7 +168,7 @@ copy_many :: (db: $D, values: [] $T) -> s64, Pg_Error {
 // - parents: the rows to load for.
 // - relation: the name of the `@pg_has_many` relation.
 // - call: the code of the call, which lets the query text be checked while compiling. Leave the default.
-load_many :: (db: $D, parents: [] $T, $relation: string, $call := #caller_code) -> Loaded_Many(#insert,scope(call) #run orm_relation_target(T, relation, .HAS_MANY)), Pg_Error #expand {
+load_many :: (db: $D, parents: [] $T, $relation: string, $call := #caller_code) -> Loaded_Many(#insert,scope(call) #run orm_relation_target(T, relation, .HAS_MANY, call)), Pg_Error #expand {
     #insert #run orm_load_code(T, relation, .HAS_MANY, "", orm_project_argument(call));
 }
 
@@ -166,7 +178,7 @@ load_many :: (db: $D, parents: [] $T, $relation: string, $call := #caller_code) 
 // - parents: the rows to load for.
 // - relation: the name of the `@pg_belongs_to` relation.
 // - call: the code of the call, which lets the query text be checked while compiling. Leave the default.
-load_one :: (db: $D, parents: [] $T, $relation: string, $call := #caller_code) -> Loaded_One(#insert,scope(call) #run orm_relation_target(T, relation, .BELONGS_TO)), Pg_Error #expand {
+load_one :: (db: $D, parents: [] $T, $relation: string, $call := #caller_code) -> Loaded_One(#insert,scope(call) #run orm_relation_target(T, relation, .BELONGS_TO, call)), Pg_Error #expand {
     #insert #run orm_load_code(T, relation, .BELONGS_TO, "", orm_project_argument(call));
 }
 
@@ -190,8 +202,9 @@ free :: (loaded: *Loaded_One) {
     loaded.* = .{};
 }
 
-// What the filters may call; they only mean something inside `where`, as SQL. Two more have no
-// procedure here, because their names are common ones:
+// What the filters may call. Inside `where` each one is SQL, whatever its arguments are; as Jai it
+// has nothing to compute, so a call anywhere else is a compile error. Two more have no procedure here,
+// because their names are common ones:
 //
 // - `Pg.contains(it.settings, value)`: `@>`, the jsonb column (or a document inside it) contains
 //   `value`, sent as json.
@@ -203,7 +216,9 @@ free :: (loaded: *Loaded_One) {
 //
 // - value: the text to test.
 // - pattern: the `like` pattern.
-like :: (value: string, pattern: string) -> bool {
+like :: (value: $T, pattern: string) -> bool #modify {
+    return false, ONLY_IN_A_FILTER;
+} {
     return false;
 }
 
@@ -211,7 +226,9 @@ like :: (value: string, pattern: string) -> bool {
 //
 // - value: the text to test.
 // - pattern: the `like` pattern.
-ilike :: (value: string, pattern: string) -> bool {
+ilike :: (value: $T, pattern: string) -> bool #modify {
+    return false, ONLY_IN_A_FILTER;
+} {
     return false;
 }
 
@@ -219,21 +236,27 @@ ilike :: (value: string, pattern: string) -> bool {
 //
 // - value: the value to look for.
 // - values: the values it may be.
-in :: (value: $T, values: [] T) -> bool {
+in :: (value: $T, values: [] T) -> bool #modify {
+    return false, ONLY_IN_A_FILTER;
+} {
     return false;
 }
 
 // `lower(value)`.
 //
 // - value: the text.
-lower :: (value: string) -> string {
+lower :: (value: $T) -> string #modify {
+    return false, ONLY_IN_A_FILTER;
+} {
     return "";
 }
 
 // `upper(value)`.
 //
 // - value: the text.
-upper :: (value: string) -> string {
+upper :: (value: $T) -> string #modify {
+    return false, ONLY_IN_A_FILTER;
+} {
     return "";
 }
 
@@ -242,7 +265,9 @@ upper :: (value: string) -> string {
 //
 // - value: the optional value.
 // - condition: the filter used when `value` is set.
-if_some :: (value: $T, condition: Code) -> bool {
+if_some :: (value: $T, condition: Code) -> bool #modify {
+    return false, ONLY_IN_A_FILTER;
+} {
     return false;
 }
 
@@ -250,7 +275,9 @@ if_some :: (value: $T, condition: Code) -> bool {
 //
 // - document: the jsonb column.
 // - key: the top-level key.
-has_key :: (document: $T, key: string) -> bool {
+has_key :: (document: $T, key: string) -> bool #modify {
+    return false, ONLY_IN_A_FILTER;
+} {
     return false;
 }
 
@@ -258,11 +285,18 @@ has_key :: (document: $T, key: string) -> bool {
 //
 // - document: the jsonb column.
 // - path: the jsonpath.
-json_path :: (document: $T, path: string) -> bool {
+json_path :: (document: $T, path: string) -> bool #modify {
+    return false, ONLY_IN_A_FILTER;
+} {
     return false;
 }
 
 #scope_module
+
+ONLY_IN_A_FILTER :: "this has a meaning only as SQL, in the code given to Pg.select, Pg.update, Pg.delete or Pg.each";
+
+// The filter functions with a procedure above, and `sql`. (`contains` always names a column.)
+FILTER_FUNCTIONS :: string.["like", "ilike", "in", "lower", "upper", "if_some", "has_key", "json_path", "sql"];
 
 Orm_Print :: #import "Program_Print";
 Orm_Hash :: #import "Hash_Table"; // jailint: allow(unused_import) the code load_many and load_one generate uses it
@@ -362,6 +396,9 @@ Orm_Sql :: struct {
     subqueries: s64;
     // `left join lateral ...` clauses for has-many relations a loop reads in one query.
     joins: [..] string;
+    // While `order by` is written: the columns whose name the select list gives to another value.
+    // A bare name would mean that value, so these are written with their table.
+    replaced: [..] string;
 }
 
 orm_fail :: (sql: *Orm_Sql, node: *Code_Node, message: string) {
@@ -393,8 +430,9 @@ is_ident :: (node: *Code_Node, name: string) -> bool {
     return node && node.kind == .IDENT && (cast(*Code_Ident) node).name == name;
 }
 
-// Whether `node` reads `it` anywhere.
-mentions_it :: (node: *Code_Node) -> bool {
+// Whether `node` has a meaning only as SQL: it reads `it` or calls a filter function somewhere.
+// Anything else is a Jai value, passed as a parameter.
+needs_sql :: (node: *Code_Node) -> bool {
     if !node return false;
 
     if node.kind == {
@@ -403,24 +441,26 @@ mentions_it :: (node: *Code_Node) -> bool {
 
         case .BINARY_OPERATOR;
             binary := cast(*Code_Binary_Operator) node;
-            if binary.operator_type == #char "." return mentions_it(binary.left);
+            if binary.operator_type == #char "." return needs_sql(binary.left);
 
-            return mentions_it(binary.left) || mentions_it(binary.right);
+            return needs_sql(binary.left) || needs_sql(binary.right);
 
         case .UNARY_OPERATOR;
-            return mentions_it((cast(*Code_Unary_Operator) node).subexpression);
+            return needs_sql((cast(*Code_Unary_Operator) node).subexpression);
 
         case .PROCEDURE_CALL;
             call := cast(*Code_Procedure_Call) node;
-            for call.arguments_unsorted if mentions_it(it.expression) return true;
+            if array_find(FILTER_FUNCTIONS, called_name(call)) return true;
+
+            for call.arguments_unsorted if needs_sql(it.expression) return true;
 
             return false;
 
         case .CAST;
-            return mentions_it((cast(*Code_Cast) node).expression);
+            return needs_sql((cast(*Code_Cast) node).expression);
 
         case .DIRECTIVE_CODE;
-            return mentions_it((cast(*Code_Directive_Code) node).expression);
+            return needs_sql((cast(*Code_Directive_Code) node).expression);
         case; // Other members deliberately do nothing.
     }
 
@@ -483,7 +523,7 @@ orm_parameter :: (sql: *Orm_Sql, node: *Code_Node, wrap := "") {
 }
 
 // The struct a relation leads to, as text to insert where the call was written.
-orm_relation_target :: (T: Type, name: string, kind: Orm_Relation_Kind) -> string {
+orm_relation_target :: (T: Type, name: string, kind: Orm_Relation_Kind, call: Code) -> string {
     relation, problem := orm_relation(T, name);
 
     if !problem && relation.kind == .NONE problem = tprint("% has no relation \"%\"", T, name);
@@ -495,7 +535,7 @@ orm_relation_target :: (T: Type, name: string, kind: Orm_Relation_Kind) -> strin
     if !problem && relation.own_columns.count != relation.target_columns.count problem = tprint("%.%: the relation note pairs % columns with %", T, name, relation.own_columns.count, relation.target_columns.count);
 
     if problem {
-        compiler_report(problem);
+        compiler_report(problem, node_location(call_of(call)));
         return "void";
     }
 
@@ -513,8 +553,14 @@ orm_is_nullable :: (T: Type) -> bool {
     return is_nullable_info(type_info(T));
 }
 
-// `select <every column of Target> from <its table> where "<column>" = any($1)`, or for a key on
-// several columns `where ("a", "b") in (select * from unnest($1, $2))`, one array per column.
+// The rows of `Target` whose `columns` are one of the keys given as one array per column, each row
+// with the place of its key (from 1) as `orm__key`:
+//
+//   select <every column>, orm_key.orm__key from <table> as orm_row
+//   join unnest($1 ::int8[]) with ordinality as orm_key(k0, orm__key) on orm_row."id" = orm_key.k0
+//
+// The server compares the keys, by the rules of the column's type, and says which one matched, so
+// nothing here has to compare them again.
 orm_load_sql :: (Target: Type, columns: string, keys: [] Type) -> string {
     table, problem := orm_table(Target);
 
@@ -527,43 +573,33 @@ orm_load_sql :: (Target: Type, columns: string, keys: [] Type) -> string {
     builder.allocator = temp;
 
     append(*builder, "select ");
+    for orm_columns(Target) print_to_builder(*builder, "orm_row.%, ", quote_identifier(it.name));
 
-    for orm_columns(Target) {
-        if it_index append(*builder, ", ");
-        append(*builder, quote_identifier(it.name));
-    }
-
-    print_to_builder(*builder, " from % where ", table);
+    print_to_builder(*builder, "orm_key.orm__key from % as orm_row join unnest(", table);
 
     names := split(columns, ",",, temp);
 
-    if names.count == 1 {
-        print_to_builder(*builder, "% = any(\%%)", quote_identifier(names[0]), orm_array_cast(keys[0]));
-        return builder_to_string(*builder);
-    }
-
-    append(*builder, "(");
-
     for names {
         if it_index append(*builder, ", ");
-        append(*builder, quote_identifier(it));
+
+        cast_to := parameter_cast(keys[it_index]);
+
+        // An array of no elements of the column's type gives that type to the parameter beside it.
+        if cast_to print_to_builder(*builder, "\% ::%[]", cast_to);
+        else print_to_builder(*builder, "array(select % from % limit 0) || \%", quote_identifier(it), table);
     }
 
-    append(*builder, ") in (select * from unnest(");
+    append(*builder, ") with ordinality as orm_key(");
+    for names print_to_builder(*builder, "k%, ", it_index);
 
-    for keys {
-        if it_index append(*builder, ", ");
-        print_to_builder(*builder, "\%%", orm_array_cast(it));
+    append(*builder, "orm__key) on ");
+
+    for names {
+        if it_index append(*builder, " and ");
+        print_to_builder(*builder, "orm_row.% = orm_key.k%", quote_identifier(it), it_index);
     }
-
-    append(*builder, "))");
 
     return builder_to_string(*builder);
-}
-
-orm_array_cast :: (Key: Type) -> string {
-    cast_to := parameter_cast(Key);
-    return ifx cast_to then tprint(" ::%[]", cast_to) else "";
 }
 
 // One part of a key on several columns, length-prefixed so parts cannot run together.
@@ -572,9 +608,10 @@ orm_key_part :: (builder: *String_Builder, value: $V) {
     print_to_builder(builder, "%:%;", text.count, text);
 }
 
-// The body of `load_many` and `load_one`: collect the keys, run one query, and hand each row to
-// the parents whose key it carries. A key on one column is that column's value; on several, a
-// string made of the parts. A parent or row with a null part has no key and matches nothing.
+// The body of `load_many` and `load_one`: collect the different keys, run one query, and hand each
+// row to the parents of the key the server matched it with. A key on one column is that column's
+// value; on several, a string made of the parts. A parent with a null part has no key and matches
+// nothing.
 // `project` is the `project_file` argument of the query (see `orm_project_argument`).
 orm_load_code :: (T: Type, name: string, kind: Orm_Relation_Kind, target: string, project: string) -> string {
     relation, problem := orm_relation(T, name);
@@ -624,28 +661,29 @@ orm_load_code :: (T: Type, name: string, kind: Orm_Relation_Kind, target: string
 
     append(*builder, "}\n");
 
-    // The same for a fetched row, through the related struct's columns (nullable or not).
-    append(*builder, "orm_child_key :: (row: Orm_Target) -> Orm_Key, bool {\n    key: Orm_Key;\n");
-
-    for relation.target_columns print_to_builder(*builder, "    #if orm_is_nullable(type_of(row.%1)) if row.%1.null return key, false;\n", it);
-
-    if single {
-        print_to_builder(*builder, "    #if orm_is_nullable(type_of(row.%1)) return row.%1.value, true; else return row.%1, true;\n", relation.target_columns[0]);
-    } else {
-        append(*builder, "    builder: String_Builder;\n    builder.allocator = temp;\n");
-        for relation.target_columns print_to_builder(*builder, "    #if orm_is_nullable(type_of(row.%1)) orm_key_part(*builder, row.%1.value); else orm_key_part(*builder, row.%1);\n", it);
-        append(*builder, "    return builder_to_string(*builder), true;\n");
-    }
-
-    append(*builder, "}\n");
-
     print_to_builder(*builder, "orm_loaded: %(Orm_Target);\n", ifx kind == .HAS_MANY then "Loaded_Many" else "Loaded_One");
 
     for relation.own_columns print_to_builder(*builder, "orm_keys_%1: [..] Orm_K%1;\norm_keys_%1.allocator = temp;\n", it_index);
 
-    // One array per key column, each parent with a whole key adding its parts.
-    append(*builder, "for parents {\n");
-    for relation.own_columns if own_nullable[it_index] print_to_builder(*builder, "    if it.%.null continue;\n", it);
+    // Each different key once, a part per array, and which of them each parent has (-1 for none).
+    append(*builder, #string DONE
+orm_key_at: Orm_Hash.Table(Orm_Key, s64);
+orm_key_at.allocator = temp;
+orm_parent_keys := NewArray(parents.count, s64,, temp);
+for parents {
+    orm_parent_keys[it_index] = -1;
+    key, has := orm_parent_key(it);
+    if !has continue;
+    known := Orm_Hash.table_find_pointer(*orm_key_at, key);
+    if known {
+        orm_parent_keys[it_index] = known.*;
+        continue;
+    }
+    orm_parent_keys[it_index] = orm_keys_0.count;
+    Orm_Hash.table_add(*orm_key_at, key, orm_keys_0.count);
+
+DONE);
+
     for relation.own_columns print_to_builder(*builder, "    array_add(*orm_keys_%1, it.%2%3);\n", it_index, it, ifx own_nullable[it_index] then ".value" else "");
 
     append(*builder, "}\n");
@@ -663,8 +701,14 @@ if orm_error.kind != .NONE {
     return orm_loaded, orm_error;
 }
 orm_found := NewArray(orm_rows.result.row_count, Orm_Target);
+orm_found_keys := NewArray(orm_found.count, s64,, temp);
 for * orm_found {
     orm_read_error := read_row(*orm_rows, it_index, it);
+    if orm_read_error.kind == .NONE {
+        orm_place: s64;
+        orm_place, orm_read_error = get(*orm_rows.result, it_index, orm_rows.result.columns.count - 1, s64);
+        orm_found_keys[it_index] = orm_place - 1;
+    }
     if orm_read_error.kind != .NONE {
         array_free(orm_found);
         free(*orm_rows);
@@ -677,63 +721,38 @@ DONE);
 
     if kind == .HAS_MANY {
         append(*builder, #string DONE
-// Parent key to its first index; parents sharing a key share their items.
-orm_parent: Orm_Hash.Table(Orm_Key, s64);
-orm_parent.allocator = temp;
-for parents {
-    key, has := orm_parent_key(it);
-    if has && !Orm_Hash.table_contains(*orm_parent, key) Orm_Hash.table_add(*orm_parent, key, it_index);
-}
-orm_counts := NewArray(parents.count, s64,, temp);
-for orm_found {
-    key, has := orm_child_key(it);
-    if !has continue;
-    index := Orm_Hash.table_find_pointer(*orm_parent, key);
-    if index orm_counts[index.*] += 1;
-}
-// Group the rows by parent in place, so each parent's items are one slice of `rows`.
-orm_starts := NewArray(parents.count, s64,, temp);
+orm_counts := NewArray(orm_keys_0.count, s64,, temp);
+for orm_found_keys orm_counts[it] += 1;
+// Group the rows by key in place, so the items of each are one slice of `rows`; parents sharing a
+// key share their items.
+orm_starts := NewArray(orm_counts.count, s64,, temp);
 orm_next := 0;
 for orm_counts {
     orm_starts[it_index] = orm_next;
     orm_next += it;
 }
-orm_grouped := NewArray(orm_next, Orm_Target);
+orm_grouped := NewArray(orm_found.count, Orm_Target);
 orm_fill := array_copy(orm_starts,, temp);
 for orm_found {
-    key, has := orm_child_key(it);
-    if !has continue;
-    index := Orm_Hash.table_find_pointer(*orm_parent, key);
-    if !index continue;
-    orm_grouped[orm_fill[index.*]] = it;
-    orm_fill[index.*] += 1;
+    key := orm_found_keys[it_index];
+    orm_grouped[orm_fill[key]] = it;
+    orm_fill[key] += 1;
 }
 array_free(orm_found);
 orm_loaded.rows = orm_grouped;
 orm_loaded.items = NewArray(parents.count, [] Orm_Target);
-for parents {
-    key, has := orm_parent_key(it);
-    if !has continue;
-    index := Orm_Hash.table_find_pointer(*orm_parent, key);
-    orm_loaded.items[it_index] = array_view(orm_grouped, orm_starts[index.*], orm_counts[index.*]);
-}
+for orm_parent_keys if it >= 0 orm_loaded.items[it_index] = array_view(orm_grouped, orm_starts[it], orm_counts[it]);
 return orm_loaded, .{};
 DONE);
     } else {
         append(*builder, #string DONE
-orm_found_at: Orm_Hash.Table(Orm_Key, s64);
-orm_found_at.allocator = temp;
-for orm_found {
-    key, has := orm_child_key(it);
-    if has Orm_Hash.table_set(*orm_found_at, key, it_index);
-}
+orm_row_of := NewArray(orm_keys_0.count, *Orm_Target,, temp);
+for * orm_found orm_row_of[orm_found_keys[it_index]] = it;
 orm_loaded.items = NewArray(parents.count, Nullable(Orm_Target));
-for parents {
-    orm_loaded.items[it_index].null = true;
-    key, has := orm_parent_key(it);
-    if !has continue;
-    index := Orm_Hash.table_find_pointer(*orm_found_at, key);
-    if index orm_loaded.items[it_index] = .{ value = orm_found[index.*] };
+for orm_parent_keys {
+    row := ifx it >= 0 then orm_row_of[it] else null;
+    if row orm_loaded.items[it_index].value = row.*;
+    else orm_loaded.items[it_index].null = true;
 }
 return orm_loaded, .{};
 DONE);
@@ -756,14 +775,16 @@ orm_hole :: (sql: *Orm_Sql, text: string, wrap := "", in_module := false) {
     append(*sql.builder, "% ");
 
     // `%` alone takes the type Postgres infers; with the argument's Jai type known, cast to it so
-    // an s64 compares with an int4 column.
+    // an s64 compares with an int4 column. (`parameter_cast` leaves some types to the server.)
     if index < sql.parameter_types.count {
         cast_to := parameter_cast(sql.parameter_types[index]);
         if cast_to print_to_builder(*sql.builder, "::% ", cast_to);
     }
 }
 
-// The Postgres type a parameter of type `T` is sent as, or "" to let the server infer it.
+// The Postgres type a parameter of type `T` is sent as, or "" to let the server infer it. A string is
+// inferred: it stands for a value of any type written as text, and calling it `text` would compare a
+// `citext` column by the rules of `text`.
 parameter_cast :: (T: Type) -> string {
     info := type_info(T);
 
@@ -771,12 +792,15 @@ parameter_cast :: (T: Type) -> string {
 
     if info.type == {
         case .BOOL; return "bool";
-        case .STRING; return "text";
         case .FLOAT; return ifx info.runtime_size == 4 then "float4" else "float8";
 
         case .INTEGER;
-            if info.runtime_size == 8 return "int8";
-            if info.runtime_size == 4 return "int4";
+            // The sizes `scalar_oid` sends: an unsigned type goes to the next wider signed one.
+            size := info.runtime_size;
+            if !(cast(*Type_Info_Integer) info).signed size *= 2;
+
+            if size >= 8 return "int8";
+            if size == 4 return "int4";
 
             return "int2";
 
@@ -805,13 +829,7 @@ parameter_cast :: (T: Type) -> string {
 orm_expression :: (sql: *Orm_Sql, node: *Code_Node) {
     if sql.problem return;
 
-    // A fragment names its columns inside its text.
-    if node.kind == .PROCEDURE_CALL && called_name(cast(*Code_Procedure_Call) node) == "sql" {
-        orm_call(sql, cast(*Code_Procedure_Call) node);
-        return;
-    }
-
-    if !mentions_it(node) {
+    if !needs_sql(node) {
         if node.kind == .LITERAL {
             orm_literal(sql, cast(*Code_Literal) node);
             return;
@@ -865,8 +883,9 @@ orm_expression :: (sql: *Orm_Sql, node: *Code_Node) {
 orm_literal :: (sql: *Orm_Sql, literal: *Code_Literal) {
     if literal.value_type == {
         case .NUMBER;
-            if literal.value_flags & .FLOAT print_to_builder(*sql.builder, "%", literal._float64);
-            else print_to_builder(*sql.builder, "%", literal._s64);
+            if literal.value_flags & .FLOAT append(*sql.builder, orm_float_literal(literal._float64));
+            else if literal.value_flags & .MINUS_SIGN print_to_builder(*sql.builder, "%", literal._s64);
+            else print_to_builder(*sql.builder, "%", literal._u64);
 
         case .STRING;
             print_to_builder(*sql.builder, "'%'", replace(literal._string, "'", "''",, temp));
@@ -880,6 +899,20 @@ orm_literal :: (sql: *Orm_Sql, literal: *Code_Literal) {
         case;
             orm_parameter(sql, literal);
     }
+}
+
+// `value` as SQL that reads back as the same number and is never an integer, whose division would
+// drop the fraction.
+orm_float_literal :: (value: float64) -> string {
+    if value != value return "'NaN'::float8";
+    if value == FLOAT64_INFINITY return "'Infinity'::float8";
+    if value == -FLOAT64_INFINITY return "'-Infinity'::float8";
+
+    text := tprint("%", formatFloat(value, mode = .SHORTEST));
+
+    for text if it == #char "." || it == #char "e" return text;
+
+    return tprint("%.0", text);
 }
 
 orm_column :: (sql: *Orm_Sql, node: *Code_Node) {
@@ -901,6 +934,8 @@ orm_column_path :: (sql: *Orm_Sql, node: *Code_Node, path: [] string, as_documen
     }
 
     if path.count == 1 {
+        if array_find(sql.replaced, path[0]) print_to_builder(*sql.builder, "%.", sql.outer);
+
         append(*sql.builder, quote_identifier(path[0]));
         return;
     }
@@ -1419,6 +1454,11 @@ orm_json_operator :: (sql: *Orm_Sql, call: *Code_Procedure_Call, name: string) {
 
     if name == {
         case "contains";
+            if needs_sql(value) {
+                orm_fail(sql, value, "Pg.contains takes a Jai value to look for, not SQL");
+                return;
+            }
+
             append(*sql.builder, " @> ");
             orm_parameter(sql, value, "orm_json_value");
             append(*sql.builder, "::jsonb");
@@ -1437,12 +1477,31 @@ orm_json_operator :: (sql: *Orm_Sql, call: *Code_Procedure_Call, name: string) {
 }
 
 // The text of a `Pg.sql` fragment or `from_sql`, with its `%` holes filled: `%(it.a.b)` is a
-// column, `%name` and `%(expression)` are parameters, `%%` stays a literal percent sign.
+// column, `%name` and `%(expression)` are parameters, `%%` is a literal percent sign. Quoted text and
+// comments hold only literal ones, which are written once there: `rewrite_placeholders` leaves such
+// text alone.
 orm_fragment :: (sql: *Orm_Sql, node: *Code_Node, text: string) {
     i := 0;
 
     while i < text.count {
         c := text[i];
+        quoted_end := scan_skip_text(text, i);
+
+        if quoted_end > i {
+            while i < quoted_end {
+                percent := text[i] == #char "%";
+
+                if percent && (i + 1 >= quoted_end || text[i + 1] != #char "%") {
+                    orm_fail(sql, node, tprint("a \% inside quoted text or a comment of \"%\" cannot be a parameter or a column; write \%\% for a percent sign", text));
+                    return;
+                }
+
+                append(*sql.builder, text[i]);
+                i += ifx percent then 2 else 1;
+            }
+
+            continue;
+        }
 
         if c != #char "%" {
             append(*sql.builder, c);
@@ -1582,6 +1641,7 @@ orm_build :: (T: Type, kind: Orm_Kind, where: Code, order_by: Code, set: Code, d
     sql.wraps.allocator = temp;
     sql.relation_names.allocator = temp;
     sql.joins.allocator = temp;
+    sql.replaced.allocator = temp;
     sql.parameter_types = types;
     sql.relation_types = relations;
 
@@ -1646,6 +1706,13 @@ orm_build :: (T: Type, kind: Orm_Kind, where: Code, order_by: Code, set: Code, d
         order := orm_root(order_by);
 
         if order && !is_null_code(order) {
+            if columns {
+                for split(columns, ",",, temp) {
+                    entry := orm_read_entry(it);
+                    if entry.pruned array_add(*sql.replaced, entry.name);
+                }
+            }
+
             append(*sql.builder, " order by ");
             orm_expression(*sql, order);
             if desc append(*sql.builder, " desc");
@@ -2207,6 +2274,8 @@ orm_relation_target_name :: (T: Type, name: string) -> string {
 // that leaves nothing to prune or join.
 orm_read_columns :: (T: Type, body: Code) -> string {
     _, nodes := compiler_get_nodes(body);
+    // `it`, or the name the loop gave it: an `it` in the body is then another loop's.
+    variable := jaic_loop_variable(body);
 
     // A chain `it.a.b.c` is nested `.` operators; the outermost one is not the left side of another.
     inner: [..] *Code_Node;
@@ -2233,10 +2302,10 @@ orm_read_columns :: (T: Type, body: Code) -> string {
     related.allocator = temp;
 
     for nodes {
-        if is_ident(it, "it") uses += 1;
+        if is_ident(it, variable) uses += 1;
         if array_find(inner, it) continue;
 
-        path := orm_it_path(it);
+        path := orm_it_path(it, variable);
         if !path.count continue;
 
         chains += 1;
@@ -2285,6 +2354,13 @@ orm_read_columns :: (T: Type, body: Code) -> string {
 
     whole := uses > chains;
 
+    // Inserted code and macros can read anything through `it`, and what they read is not among
+    // the body's nodes.
+    for nodes {
+        if it.kind == .DIRECTIVE_INSERT whole = true;
+        if it.kind == .PROCEDURE_CALL && (cast(*Code_Procedure_Call) it).macro_expansion_block whole = true;
+    }
+
     builder: String_Builder;
     builder.allocator = temp;
     count := 0;
@@ -2317,8 +2393,12 @@ orm_read_columns :: (T: Type, body: Code) -> string {
     return builder_to_string(*builder);
 }
 
-// `["a", "b", "c"]` for `it.a.b.c`; empty when `node` is not such a chain.
-orm_it_path :: (node: *Code_Node) -> [] string {
+// What the `for` whose body is `body` calls `it`: `user` in `for user: Pg.each(...)`.
+jaic_loop_variable :: (body: Code) -> string #compiler;
+
+// `["a", "b", "c"]` for `it.a.b.c`, where `it` is named `variable`; empty when `node` is not
+// such a chain.
+orm_it_path :: (node: *Code_Node, variable: string) -> [] string {
     names: [..] string;
     names.allocator = temp;
 
@@ -2330,7 +2410,7 @@ orm_it_path :: (node: *Code_Node) -> [] string {
         node = binary.left;
     }
 
-    if !is_ident(node, "it") return .[];
+    if !is_ident(node, variable) return .[];
 
     return names;
 }
@@ -2515,7 +2595,7 @@ EVERY_ROW :: #code true;
 // Not run: it needs a PostgreSQL server.
 Loaded_Many :: struct(Item: Type) {
     items: [][] Item;
-    // Every item once; `items` are views into it.
+    // The items of every different key; `items` are views into it.
     rows: [] Item;
     result: Result;
 }

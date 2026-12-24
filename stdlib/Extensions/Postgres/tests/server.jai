@@ -42,6 +42,8 @@ main :: () {
         test_values(.TEXT);
         step("test_values");
         test_values(.BINARY);
+        step("test_binary_types");
+        test_binary_types();
         step("test_arrays");
         test_arrays();
         step("test_json(.TEXT)");
@@ -56,6 +58,10 @@ main :: () {
         test_scripts_and_status();
         step("test_run_script");
         test_run_script();
+        step("test_copy_in_notices");
+        test_copy_in_notices();
+        step("test_copy_in_statement");
+        test_copy_in_statement();
         step("test_startup_parameters");
         test_startup_parameters();
         step("test_notices_and_describe");
@@ -80,10 +86,15 @@ main :: () {
         test_statement_timeout();
         step("test_copy_out");
         test_copy_out();
+        step("test_copy_as_query");
+        test_copy_as_query();
         step("test_listener");
         test_listener();
         step("test_multiple_hosts");
         test_multiple_hosts();
+        test_kept_state_outlives_the_caller();
+        test_borrower_prepared_statements();
+        test_listener_closed_by_a_canceled_fiber();
     });
     print("ok\n");
 }
@@ -530,6 +541,73 @@ Theme_Only :: struct {
     theme: string;
 }
 
+// Binary values are bytes: reading one as another type converts it, as the text format would, or
+// fails, and never reinterprets the bytes.
+test_binary_types :: () {
+    db := connect_ok(config_for("postgres"));
+
+    defer Pg.close(db);
+
+    reads :: (db: *Pg.Connection, sql: string, expected: $T, location := #caller_location) {
+        result, error := Pg.query_binary(db, sql);
+
+        defer Pg.free(*result);
+        assert_ok(error, sql, location);
+        value, decode_error := Pg.get(*result, 0, 0, T);
+
+        assert_ok(decode_error, sql, location);
+        assert(value == expected, "% read as %, expected %", sql, value, expected, loc = location);
+    }
+
+    refused :: (db: *Pg.Connection, sql: string, $T: Type, location := #caller_location) {
+        result, error := Pg.query_binary(db, sql);
+
+        defer Pg.free(*result);
+        assert_ok(error, sql, location);
+        value, decode_error := Pg.get(*result, 0, 0, T);
+
+        assert(decode_error.kind == .DECODE, "% was read as %: %", sql, T, value, loc = location);
+    }
+
+    reads(db, "select 5::int2", cast(float64) 5);
+    reads(db, "select -5::int4", cast(float64) -5);
+    reads(db, "select 5::int8", cast(float32) 5);
+    reads(db, "select 4294967295::oid", cast(float64) 4294967295);
+    reads(db, "select 2.5::float4", cast(float64) 2.5);
+    reads(db, "select -12.5::numeric", cast(float64) -12.5);
+    reads(db, "select 0.00::numeric", cast(float64) 0);
+    reads(db, "select 'pg_class'::regclass", cast(u32) 1259);
+    reads(db, "select '4294967295'::xid", cast(s64) 4294967295);
+    reads(db, "select '18446744073709551'::xid8", cast(s64) 18446744073709551);
+
+    floats, error := Pg.query_binary(db, "select '{1,2}'::int8[]");
+
+    assert_ok(error, "int8[]");
+    values, decode_error := Pg.get(*floats, 0, 0, [] float64);
+
+    assert_ok(decode_error, "int8[] as floats");
+    assert(values.count == 2 && values[0] == 1 && values[1] == 2, "%", values);
+    Pg.free(*floats);
+
+    refused(db, "select 1.5::float4", s32);
+    refused(db, "select 2.5::float8", s64);
+    refused(db, "select '2000-01-02'::date", s32);
+    refused(db, "select '2000-01-02'::date", float64);
+    refused(db, "select '00:00:01'::time", s64);
+    refused(db, "select 'ab'::text", s16);
+    refused(db, "select 'abcd'::text", s32);
+    refused(db, "select 'a'::text", bool);
+    refused(db, "select 'abcd'::text", float32);
+    refused(db, "select '1 day'::interval", Pg.Sql_Uuid);
+    refused(db, "select '00000000-0000-0000-0000-000000000001'::uuid", Pg.Sql_Interval);
+    refused(db, "select 1::int4", Pg.Sql_Date);
+    refused(db, "select 1::int8", Pg.Timestamp);
+    refused(db, "select 1::int8", Pg.Sql_Time);
+    refused(db, "select '2000-01-01 00:00:00+00'::timestamptz", Pg.Local_Timestamp);
+    refused(db, "select 1::int8", Pg.Numeric);
+    refused(db, "select '{1.5}'::float8[]", [] s64);
+}
+
 test_arrays :: () {
     db := connect_ok(config_for("postgres"));
 
@@ -856,6 +934,112 @@ SQL;
     assert(scalar(db, "select 5", s64) == 5);
 }
 
+// `query_dynamic` cannot feed or collect a COPY: it says so, and the connection stays usable.
+test_copy_as_query :: () {
+    db := connect_ok(config_for("postgres"));
+
+    defer Pg.close(db);
+
+    error := Pg.execute_script(db, "create temp table refused(id int); insert into refused values (1)");
+
+    assert(error.kind == .NONE);
+
+    for string.["copy refused from stdin", "copy refused to stdout", "copy (select generate_series(1, 10000)) to stdout"] {
+        _, error = Pg.query_dynamic(db, it);
+        assert(error.kind == .USAGE, "% gave % %", it, error.kind, Pg.error_text(error));
+        assert(scalar(db, "select count(*) from refused", s64) == 1);
+    }
+
+    // Inside a transaction the refused COPY FROM STDIN fails the transaction, and rollback ends it.
+    error = Pg.execute_script(db, "begin");
+    assert(error.kind == .NONE);
+    _, error = Pg.query_binary(db, "copy refused from stdin");
+
+    assert(error.kind == .USAGE && db.status == .FAILED);
+    error = Pg.execute_script(db, "rollback");
+    assert(error.kind == .NONE);
+    assert(scalar(db, "select 5", s64) == 5);
+}
+
+// A server that talks while it takes COPY data, here a notice for every row, stops taking more once
+// nobody reads what it says: copy_in reads while it sends.
+test_copy_in_notices :: () {
+    db := connect_ok(config_for("postgres"));
+
+    defer Pg.close(db);
+    assert_ok(Pg.execute_script(db, "create temp table noisy(x int, s text); create function pg_temp.note() returns trigger language plpgsql as $$ begin raise notice 'row % %', new.x, new.s; return new; end $$; create trigger note before insert on noisy for each row execute function pg_temp.note()"), "create");
+
+    notices: s64;
+
+    db.user_data = *notices;
+    db.on_notice = (c: *Pg.Connection, notice: *Pg.Pg_Error) {
+        (cast(*s64) c.user_data).* += 1;
+    };
+
+    Row :: struct {
+        x: s32;
+        s: string;
+    }
+
+    pad: [200] u8;
+
+    for *pad it.* = #char "x";
+
+    rows: [..] Row;
+
+    defer array_free(rows);
+    for 1..100_000 array_add(*rows, .{ cast(s32) it, cast(string) pad });
+
+    stored: s64;
+    error: Pg.Pg_Error;
+
+    Io.with_deadline(60_000, #code {
+        stored, error = Pg.copy_in(db, "copy noisy(x, s) from stdin (format binary)", rows);
+    });
+
+    assert_ok(error, "copy_in with a notice for every row");
+    assert(stored == rows.count && notices == rows.count, "% rows, % notices", stored, notices);
+}
+
+// copy_in runs a `COPY ... FROM STDIN` and nothing else: another statement would run, rows unused.
+test_copy_in_statement :: () {
+    db := connect_ok(config_for("postgres"));
+
+    defer Pg.close(db);
+    assert_ok(Pg.execute_script(db, "create temp table kept(x int); insert into kept values (1), (2)"), "create");
+
+    Row :: struct {
+        x: s32;
+    }
+
+    rows := Row.[.{ 3 }];
+
+    for string.[
+        "delete from kept",
+        "copy kept to stdout",
+        "copy (delete from kept returning x) to stdout",
+        "copy (select x from kept) to stdout",
+        "copy kept from '/dev/null'",
+        "copy kept from stdin (format binary); delete from kept",
+        "/* from stdin */ truncate kept",
+    ] {
+        stored, error := Pg.copy_in(db, it, rows);
+
+        assert(error.kind == .USAGE && stored == 0, "%: % %", it, stored, Pg.error_text(error));
+        assert(scalar(db, "select string_agg(x::text, ',' order by x) from kept", string) == "1,2", "% ran", it);
+    }
+
+    for string.[
+        "copy kept from stdin (format binary)",
+        "-- load\n  COPY pg_temp.\"kept\" (x) FROM /* the rows */ STDIN (FORMAT binary);",
+    ] {
+        stored, error := Pg.copy_in(db, it, rows);
+
+        assert_ok(error, it);
+        assert(stored == 1, "%", stored);
+    }
+}
+
 test_startup_parameters :: () {
     config := config_for("postgres");
     parameters := Pg.Startup_Parameter.[
@@ -1021,6 +1205,11 @@ expect_timeout_recovers :: (db: *Pg.Connection, status := Pg.Transaction_Status.
     if status == .IDLE assert(scalar(db, "select 41 + 1", s64) == 42);
 }
 
+// No parameter type is a struct of procedures.
+Unencodable :: struct {
+    callback: () -> void;
+}
+
 test_pool :: () {
     settings: Pg.Pool_Config;
     settings.max_size = 2;
@@ -1057,13 +1246,110 @@ test_pool :: () {
 
     // Left in a transaction: rolled back before it goes back.
     // (Separate calls: a BEGIN in a script pulls the statements before it into the transaction.)
-    assert(Pg.execute_script(c, "create temp table pool_check (x int)").kind == .NONE);
+    assert(Pg.execute_script(c, "drop table if exists pool_check; create table pool_check (x int)").kind == .NONE);
     assert(Pg.execute_script(c, "begin; insert into pool_check values (1)").kind == .NONE);
     assert(c.status == .IN_TRANSACTION);
     Pg.release(pool, c);
     c = acquire_ok(pool);
     assert(c == a && c.status == .IDLE);
     assert(scalar(c, "select count(*) from pool_check", s64) == 0);
+    assert(Pg.execute_script(c, "drop table pool_check").kind == .NONE);
+
+    // What a borrower sets on the session is gone for the next one; prepared statements stay.
+    before := scalar(c, "select current_setting('search_path')", string);
+
+    typed, typed_error := Pg.query_cached(c, "select $1::int + 1", 1);
+
+    assert_ok(typed_error, "a prepared query");
+    Pg.free(*typed);
+    prepared := Pg.statement_cache_count(c);
+
+    assert(prepared > 0);
+
+    assert(Pg.execute_script(c, "set search_path = pg_catalog; set statement_timeout = 12345").kind == .NONE);
+    assert(Pg.execute_script(c, "listen pool_channel; create temp table pool_temp (x int)").kind == .NONE);
+    assert(Pg.execute_script(c, "select pg_advisory_lock(4242)").kind == .NONE);
+    assert(Pg.execute_script(c, "create role pool_role; set role pool_role").kind == .NONE);
+    assert(Pg.execute_script(c, "declare pool_cursor cursor with hold for select 1").kind == .NONE);
+    Pg.release(pool, c);
+    c = acquire_ok(pool);
+    assert(c == a);
+
+    assert(scalar(c, "select current_setting('search_path')", string) == before);
+    assert(scalar(c, "select current_setting('statement_timeout')", string) != "12345ms");
+    assert(scalar(c, "select count(*) from pg_listening_channels()", s64) == 0, "still listening");
+    assert(scalar(c, "select count(*) from pg_locks where locktype = 'advisory' and pid = pg_backend_pid()", s64) == 0, "lock still held");
+    assert(scalar(c, "select count(*) from pg_class where relname = 'pool_temp'", s64) == 0, "temporary table left");
+    assert(scalar(c, "select current_user = session_user", bool), "role left");
+    assert(scalar(c, "select count(*) from pg_cursors where name = 'pool_cursor'", s64) == 0, "cursor left");
+    assert(Pg.statement_cache_count(c) == prepared);
+
+    typed, typed_error = Pg.query_cached(c, "select $1::int + 1", 2);
+    assert_ok(typed_error, "the prepared query after a reset");
+    Pg.free(*typed);
+    assert(Pg.execute_script(c, "drop role pool_role").kind == .NONE);
+
+    // Session authorization too, and a connection that ran nothing is left alone.
+    assert(Pg.execute_script(c, "create role pool_other; set session authorization pool_other").kind == .NONE);
+    Pg.release(pool, c);
+    c = acquire_ok(pool);
+    assert(scalar(c, "select session_user::text", string) == "postgres");
+    assert(Pg.execute_script(c, "drop role pool_other").kind == .NONE);
+
+    // A pipeline or a transaction as the first request carries the reset too.
+    assert(Pg.execute_script(c, "set search_path = pg_catalog").kind == .NONE);
+    Pg.release(pool, c);
+    c = acquire_ok(pool);
+    pipe, pipe_error := Pg.begin_pipeline(c);
+
+    assert_ok(pipe_error, "enter");
+    assert_ok(Pg.query_dynamic(pipe, "select current_setting('search_path')"), "queue");
+    assert_ok(Pg.sync(pipe), "sync");
+    row := next_item(pipe, .RESULT);
+    path, path_error := Pg.get(*row.result, 0, 0, string);
+
+    assert_ok(path_error, "get");
+    assert(path == before, "%", path);
+    Pg.free(*row);
+    row = next_item(pipe, .SYNC);
+    Pg.free(*row);
+    assert_ok(Pg.end_pipeline(pipe), "exit");
+
+    // A first request that never leaves, for an argument that cannot be encoded, does not queue a second reset.
+    Pg.release(pool, c);
+    c = acquire_ok(pool);
+    _, unencodable := Pg.query_dynamic(c, "select $1", Unencodable.{});
+
+    assert(unencodable.kind == .USAGE, "%", Pg.error_text(unencodable));
+    Pg.release(pool, c);
+    c = acquire_ok(pool);
+    assert(scalar(c, "select 1::bigint", s64) == 1);
+    assert(scalar(c, "select 2::bigint", s64) == 2, "replies out of step");
+
+    // A pipeline with nothing in it ends on a connection that is due a reset.
+    Pg.release(pool, c);
+    c = acquire_ok(pool);
+    pipe, pipe_error = Pg.begin_pipeline(c);
+    assert_ok(pipe_error, "enter an empty pipeline");
+    assert_ok(Pg.end_pipeline(pipe), "exit an empty pipeline");
+    assert(scalar(c, "select 3::bigint", s64) == 3);
+
+    // Waiting for a notification as the first call undoes what the last borrower left, too.
+    assert(Pg.execute_script(c, "listen left_behind; select pg_advisory_lock(4243)").kind == .NONE);
+    Pg.release(pool, c);
+    c = acquire_ok(pool);
+    teller := acquire_ok(pool);
+
+    assert(teller != c);
+    assert(Pg.notify(teller, "left_behind").kind == .NONE);
+    Io.with_deadline(300, #code {
+        heard, silence := Pg.wait_for_notification(c);
+
+        assert(silence.kind == .TIMED_OUT, "heard % (%)", heard.channel, Pg.error_text(silence));
+    });
+    assert(scalar(teller, tprint("select count(*) from pg_locks where locktype = 'advisory' and pid = %", c.backend_pid), s64) == 0, "lock still held");
+    Pg.release(pool, teller);
+    assert(scalar(c, "select 4::bigint", s64) == 4, "replies out of step");
 
     // A dead connection fails its health check and is replaced.
     dead_pid := c.backend_pid;
@@ -1347,6 +1633,61 @@ test_pipeline :: () {
     assert(info.parameter_types.count == 1 && info.parameter_types[0] == 23 && info.columns.count == 1);
     Pg.free(*info);
     assert_ok(Pg.close_prepared(db, "pipe_get"), "close_prepared");
+
+    test_pipeline_without_sync();
+}
+
+// Without a sync point the server's batch is still open, or it skips everything after an error. A
+// failed batch cannot be left, and a pool hands neither kind on.
+test_pipeline_without_sync :: () {
+    other := connect_ok(config_for("postgres"));
+
+    defer Pg.close(other);
+    assert_ok(Pg.execute_script(other, "drop table if exists pipe_unsynced; create table pipe_unsynced(x int)"), "create");
+
+    pool, pool_error := Pg.create_pool(config_for("postgres"), .{ max_size = 1 });
+
+    assert_ok(pool_error, "pool");
+    defer Pg.close(pool);
+
+    Batch :: struct {
+        sql: string;
+        kind: Pg.Pipeline_Kind;
+    }
+
+    for Batch.[.{ "select 1/0", .ERROR }, .{ "insert into pipe_unsynced values (1)", .RESULT }] {
+        db, error := Pg.acquire(pool);
+
+        assert_ok(error, "acquire");
+
+        p, pipeline_error := Pg.begin_pipeline(db);
+
+        assert_ok(pipeline_error, "enter");
+        assert_ok(Pg.query_dynamic(p, it.sql), "queue");
+        assert_ok(Pg.flush(p, .SEND_AND_REQUEST), "flush");
+
+        item := next_item(p, it.kind);
+
+        Pg.free(*item);
+        // libpq leaves an open batch; after an error every later statement would be skipped.
+        assert(Pg.end_pipeline(p).kind == ifx it.kind == .ERROR then Pg.Error_Kind.USAGE else .NONE, "exit");
+        Pg.release(pool, db);
+
+        next, next_error := Pg.acquire(pool);
+
+        assert_ok(next_error, "acquire");
+
+        result, insert_error := Pg.query_dynamic(next, "insert into pipe_unsynced values (2)");
+
+        assert_ok(insert_error, "insert");
+        assert(result.rows_affected == 1, "the next borrower's insert was skipped");
+        Pg.free(*result);
+        Pg.release(pool, next);
+    }
+
+    // Only the next borrower's rows: the batch that was never synced is rolled back.
+    assert(scalar(other, "select string_agg(x::text, ',') from pipe_unsynced", string) == "2,2");
+    assert_ok(Pg.execute_script(other, "drop table pipe_unsynced"), "drop");
 }
 
 next_item :: (p: *Pg.Pipeline, kind: Pg.Pipeline_Kind, location := #caller_location) -> Pg.Pipeline_Result {
@@ -1422,6 +1763,187 @@ test_pipeline_deadline :: () {
 }
 
 // Notifications: a wait, a callback, one in the middle of a query, and the wait's deadline.
+// An allocator that stops being usable, as an arena that was reset does.
+request_memory: [] u8;
+request_used: s64;
+request_over: bool;
+
+request_allocator :: (mode: Allocator_Mode, size: s64, old_size: s64, old_memory: *void, data: *void) -> *void {
+    if mode != .ALLOCATE && mode != .RESIZE && mode != .FREE return null;
+
+    assert(!request_over, "% through an allocator that is gone", mode);
+
+    if mode == .FREE return null;
+
+    start := (request_used + 15) & ~15;
+
+    assert(start + size <= request_memory.count, "the request's memory is full");
+
+    request_used = start + size;
+
+    result := request_memory.data + start;
+
+    if mode == .RESIZE && old_memory memcpy(result, old_memory, min(old_size, size));
+
+    return result;
+}
+
+// What a connection and a pool keep is not allocated with the allocator of whoever used them first.
+test_kept_state_outlives_the_caller :: () {
+    request_memory = NewArray(4 * 1024 * 1024, u8);
+
+    defer free(request_memory.data);
+
+    request_used = 0;
+    request_over = false;
+
+    pool, error := Pg.create_pool(config_for("postgres"), .{ max_size = 1 });
+
+    assert_ok(error, "pool");
+
+    plain := connect_ok(config_for("postgres"));
+
+    {
+        push_allocator(request_allocator, null);
+
+        use_session(plain, "first");
+
+        c := acquire_ok(pool);
+
+        use_session(c, "first");
+        Pg.release(pool, c);
+    }
+
+    memset(request_memory.data, 0xAB, request_memory.count);
+    request_over = true;
+
+    use_session(plain, "second");
+
+    c := acquire_ok(pool);
+
+    use_session(c, "second");
+    Pg.release(pool, c);
+
+    Pg.close(plain);
+    Pg.close(pool);
+}
+
+// Runs what makes a connection remember something: a parameter report, a prepared statement, a notification and a
+// pipeline.
+use_session :: (c: *Pg.Connection, name: string) {
+    result, error := Pg.query_dynamic(c, tprint("set application_name = '%'", name));
+
+    Pg.free(*result);
+    assert_ok(error, "set");
+    assert(Pg.parameter(c, "application_name") == name, "%", Pg.parameter(c, "application_name"));
+    assert(scalar(c, "select 41 + 1", s64) == 42);
+
+    // A channel of its own, so the other connection's notices do not arrive here.
+    channel := tprint("pg_kept_%", c.backend_pid);
+
+    assert_ok(Pg.listen(c, channel), "listen");
+    assert_ok(Pg.notify(c, channel, name), "notify");
+
+    notification, found := Pg.next_notification(c);
+
+    assert(found && notification.payload == name, "%", notification.payload);
+    Pg.free(*notification);
+
+    pipe, pipe_error := Pg.begin_pipeline(c);
+
+    assert_ok(pipe_error, "pipeline");
+    assert_ok(Pg.query_dynamic(pipe, "select 1"), "queue");
+
+    assert_ok(Pg.sync(pipe), "sync");
+
+    while Pg.unread(pipe) {
+        queued, queued_error := Pg.next_result(pipe);
+
+        assert_ok(queued_error, "read");
+        Pg.free(*queued.result);
+    }
+
+    assert_ok(Pg.end_pipeline(pipe), "end");
+}
+
+// A listener closed by a fiber that was canceled has still ended, and its connection is back, when `close` returns.
+test_listener_closed_by_a_canceled_fiber :: () {
+    pool, error := Pg.create_pool(config_for("postgres"), .{ max_size = 1 });
+
+    assert_ok(error, "pool");
+
+    defer Pg.close(pool);
+
+    Closing :: struct {
+        listener: *Pg.Listener;
+        pool: *Pg.Pool;
+        done: bool;
+    }
+
+    listener, listen_error := Pg.listen(pool, "pg_canceled_close");
+
+    assert_ok(listen_error, "listen");
+
+    state := Closing.{ listener, pool, false };
+    closer := Io.spawn((state: *Closing) {
+        Io.sleep(100_000);
+        Pg.close(state.listener);
+        assert(state.pool.idle.count == 1, "close returned before the listener had ended");
+        state.done = true;
+    }, *state);
+
+    Io.sleep(20);
+    Io.cancel(closer);
+
+    for 1..500 {
+        if state.done break;
+        Io.sleep(10);
+    }
+
+    assert(state.done, "the listener was not closed");
+}
+
+// Statements a borrower prepared under its own names are gone for the next one; the library's own stay usable.
+test_borrower_prepared_statements :: () {
+    pool, error := Pg.create_pool(config_for("postgres"), .{ max_size = 1 });
+
+    assert_ok(error, "pool");
+
+    defer Pg.close(pool);
+
+    for round: 1..3 {
+        c := acquire_ok(pool);
+
+        defer Pg.release(pool, c);
+
+        assert(scalar(c, "select 40 + 2", s64) == 42);
+
+        result, prepare_error := Pg.query_dynamic(c, tprint("prepare by_sql as select %", round));
+
+        Pg.free(*result);
+        assert_ok(prepare_error, "prepare");
+        assert(scalar(c, "execute by_sql", s64) == round);
+        assert(scalar(c, "select 40 + 2", s64) == 42);
+
+        pipe, pipe_error := Pg.begin_pipeline(c);
+
+        assert_ok(pipe_error, "pipeline");
+        assert_ok(Pg.prepare(pipe, "by_protocol", tprint("select %", round)), "queue prepare");
+        assert_ok(Pg.execute_prepared(pipe, "by_protocol"), "queue execute");
+        assert_ok(Pg.sync(pipe), "sync");
+
+        while Pg.unread(pipe) {
+            queued, queued_error := Pg.next_result(pipe);
+
+            assert_ok(queued_error, "read");
+            assert(queued.kind != .ERROR, "%", Pg.error_text(queued.error));
+            Pg.free(*queued.result);
+        }
+
+        assert_ok(Pg.end_pipeline(pipe), "end");
+    }
+}
+
 test_notifications :: () {
     listener := connect_ok(config_for("postgres"));
     sender := connect_ok(config_for("postgres"));

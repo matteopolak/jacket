@@ -39,21 +39,27 @@ expect_ok "$work/queries" "queries"
 count=$(find "$project/db/queries" -type f | wc -l)
 [ "$count" -gt 10 ] || fail "cache entries were not written ($count)"
 
+# 1b. Which columns can never be NULL, for each shape of statement and plan.
+"$jaic" "$here/../nullability.jai" -exe "$work/nullability" || fail "build nullability"
+expect_ok "$work/nullability" "nullability"
+
 # 2. Offline: the committed cache alone is enough.
 rm -f "$work/queries"
 JACKET_PG_OFFLINE=1 DATABASE_URL='' "$jaic" "$project/queries.jai" -exe "$work/queries" || fail "offline build"
 expect_ok "$work/queries" "offline queries"
 
 # 2b. An entry written by another format is a miss: an error offline, described again online.
-grep -q '"format": 1' "$project"/db/queries/*.json || fail "entries do not record their format"
+format=$(sed -n 's/^ENTRY_FORMAT :: \([0-9]*\);$/\1/p' "$here/../../entry.jai")
+[ -n "$format" ] || fail "no ENTRY_FORMAT in entry.jai"
+grep -q "\"format\": $format," "$project"/db/queries/*.json || fail "entries do not record their format"
 for entry in "$project"/db/queries/*.json; do
-    sed 's/"format": 1/"format": 0/' "$entry" > "$entry.tmp" && mv "$entry.tmp" "$entry"
+    sed "s/\"format\": $format,/\"format\": 0,/" "$entry" > "$entry.tmp" && mv "$entry.tmp" "$entry"
 done
 if JACKET_PG_OFFLINE=1 DATABASE_URL='' "$jaic" "$project/queries.jai" -exe "$work/old_format" > "$work/out" 2>&1; then fail "entries of another format were used"; fi
 grep -q "JACKET_PG_OFFLINE" "$work/out" || fail "the old format error does not name the setting"
 "$jaic" "$project/queries.jai" -exe "$work/queries" > /dev/null || fail "build over entries of another format"
 expect_ok "$work/queries" "queries over entries of another format"
-[ "$(grep -L '"format": 1' "$project"/db/queries/*.json | wc -l)" -eq 0 ] || fail "entries of another format were not rewritten"
+[ "$(grep -L "\"format\": $format," "$project"/db/queries/*.json | wc -l)" -eq 0 ] || fail "entries of another format were not rewritten"
 
 # 3. Offline with an empty cache is an error naming the query.
 rm -rf "$project/db"
@@ -157,6 +163,19 @@ rm -f "$project/db/queries/1111111111111111.json"
 # A relative root is taken from the folder the tool was started in.
 (cd "$project" && "$jaic" "$tool" -interp -- check --root .) > "$work/out" 2>&1 || { cat "$work/out"; fail "tool check with a relative root"; }
 (cd "$work" && "$jaic" "$tool" -interp -- check --root project) > "$work/out" 2>&1 || { cat "$work/out"; fail "tool check with a relative root below"; }
+# The build command runs in the folder the tool was started in, as it would typed there.
+(cd "$project" && "$jaic" "$tool" -interp -- check --root . --build "$jaic queries.jai -exe $work/queries") > "$work/out" 2>&1 || { cat "$work/out"; fail "tool check with a build command relative to the shell"; }
+# With the build's list of queries, an entry nothing uses is found; without the list, check says that
+# it looked for neither unused nor missing entries.
+[ -f "$project/db/queries/used.txt" ] || fail "tool check --build left no list of the queries it compiled"
+"$jaic" "$tool" -interp -- check --root "$project" > "$work/out" 2>&1 || { cat "$work/out"; fail "tool check with used.txt"; }
+if grep -q "note: no db/queries/used.txt" "$work/out"; then fail "tool check said there is no used.txt when there is one"; fi
+mv "$project/db/queries/used.txt" "$work/used.txt"
+"$jaic" "$tool" -interp -- check --root "$project" > "$work/out" 2>&1 || { cat "$work/out"; fail "tool check without used.txt"; }
+grep -q "note: no db/queries/used.txt, so unused and missing entries were not checked" "$work/out" || fail "tool check without used.txt did not say what it left out"
+mv "$work/used.txt" "$project/db/queries/used.txt"
+# The same from a shell that sets no PWD, as cmd and PowerShell do not.
+(cd "$project" && env -u PWD "$jaic" "$tool" -interp -- check --root . --build "$jaic queries.jai -exe $work/queries") > "$work/out" 2>&1 || { cat "$work/out"; fail "tool check without PWD"; }
 
 # 7. Row type identity: `select *` returns the table's struct from db/schema.jai.
 cp -R "$here/identity" "$work/identity"
@@ -165,6 +184,7 @@ expect_ok "$work/identity_test" "row type identity"
 
 # 8. The ORM: select, insert, update and delete through table structs.
 cp -R "$here/../orm" "$work/orm"
+admin -d "$database" -f "$here/../orm/citext.sql" > /dev/null
 "$jaic" "$work/orm/main.jai" -exe "$work/orm_test" || fail "build orm"
 expect_ok "$work/orm_test" "orm"
 # Pg.each fetched only what its loop body reads.

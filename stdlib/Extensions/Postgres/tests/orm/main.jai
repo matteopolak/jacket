@@ -30,6 +30,7 @@ main :: () {
         test_select(db);
         test_json_and_sql(db);
         test_relations(db);
+        test_case_insensitive(db);
         test_writes(db);
         test_json_maybe(db);
         test_copy(db);
@@ -90,6 +91,20 @@ test_select :: (db: *Pg.Connection) {
     check(error.kind == .NONE && all.count == 1 && all[0].id == 1, Pg.error_text(error));
     Pg.free(*users);
 
+    // A float literal divides as a float: 1 / 2.0 is not 0.
+    users, error = Pg.select(db, User, where = #code it.id / 2.0 == 0.5);
+    check(error.kind == .NONE && users.result.row_count == 1, tprint("a division by 2.0: % rows, %", users.result.row_count, Pg.error_text(error)));
+    Pg.free(*users);
+
+    // Unsigned parameters keep their large values.
+    large: u32 = 4_000_000_000;
+    half: u16 = 40_000;
+    larges := u32.[1, 4_000_000_000];
+
+    users, error = Pg.select(db, User, where = #code it.id < large && it.score < half && Pg.in(it.id, larges));
+    check(error.kind == .NONE && users.result.row_count == 1, tprint("unsigned parameters: % rows, %", users.result.row_count, Pg.error_text(error)));
+    Pg.free(*users);
+
     // A json field, by its document key.
     users, error = Pg.select(db, User, where = #code it.settings.theme == "dark" && it.settings.font_size > 10);
     all = Pg.fetch_all(*users);
@@ -145,6 +160,11 @@ test_json_and_sql :: (db: *Pg.Connection) {
     users, error = Pg.select(db, User, where = #code it.id > 0 && Pg.sql("lower(%(it.email)) = lower(%email) and %(it.settings.font_size) > %(10 + 2)"));
     all = Pg.fetch_all(*users);
     check(error.kind == .NONE && all.count == 1 && all[0].id == 1, Pg.error_text(error));
+    Pg.free(*users);
+
+    // `%%` is one percent sign inside quotes too.
+    users, error = Pg.select(db, User, where = #code Pg.sql("%(it.email) || chr(37) = 'a@example.com%%' and %(it.id) %% 2 = 1"));
+    check(error.kind == .NONE && users.result.row_count == 1, tprint("a quoted percent sign: % rows", users.result.row_count));
     Pg.free(*users);
 
     // A raw source returning the table's columns.
@@ -219,6 +239,71 @@ test_relations :: (db: *Pg.Connection) {
     Pg.free(*members);
 }
 
+// A string parameter takes the type of the column it meets, so `citext` compares as `citext`: in a
+// filter, in a list, and as the key of a relation.
+test_case_insensitive :: (db: *Pg.Connection) {
+    name := "GENERAL";
+    channels, error := Pg.select(db, Channel, where = #code it.name == name);
+
+    check(error.kind == .NONE && channels.result.row_count == 1, tprint("citext == a string: % rows, %", channels.result.row_count, Pg.error_text(error)));
+    Pg.free(*channels);
+
+    names := string.["GENERAL", "RANDOM", "a \"quoted\\ name"];
+
+    channels, error = Pg.select(db, Channel, where = #code Pg.in(it.name, names), order_by = #code it.name);
+    all_channels := Pg.fetch_all(*channels);
+
+    check(error.kind == .NONE && all_channels.count == 2, tprint("citext in strings: % rows, %", all_channels.count, Pg.error_text(error)));
+    Pg.free(*channels);
+
+    counted, count_error := Pg.query_scalar(db, "select count(*) from channels where name = any(%)", names);
+
+    check(count_error.kind == .NONE && counted == 2, tprint("Pg.query with a list for citext: %, %", counted, Pg.error_text(count_error)));
+
+    labels := string.["news"];
+    messages:, error = Pg.select(db, Message, where = #code it.labels == labels);
+
+    check(error.kind == .NONE && messages.result.row_count == 1, tprint("citext[] == strings: % rows, %", messages.result.row_count, Pg.error_text(error)));
+    Pg.free(*messages);
+
+    messages, error = Pg.select(db, Message, order_by = #code it.id);
+    all_messages := Pg.fetch_all(*messages);
+
+    Pg.free(*messages);
+    check(error.kind == .NONE && all_messages.count == 3, Pg.error_text(error));
+
+    sources:, error = Pg.load_one(db, all_messages, "source");
+
+    check(error.kind == .NONE && sources.items.count == 3, Pg.error_text(error));
+    for sources.items check(!it.null && it.value.name == (ifx it_index < 2 then "General" else "random"), tprint("the channel of message %: %", it_index, it));
+
+    Pg.free(*sources);
+
+    lists:, error = Pg.load_many(db, all_channels, "messages");
+
+    check(error.kind == .NONE && lists.items.count == 2 && lists.items[0].count == 2 && lists.items[1].count == 1, tprint("messages of each channel: %, %", lists.items, Pg.error_text(error)));
+    Pg.free(*lists);
+
+    // The same through a key on two columns.
+    awards:, error = Pg.select(db, Award, order_by = #code it.id);
+    all_awards := Pg.fetch_all(*awards);
+
+    Pg.free(*awards);
+    badges:, error = Pg.load_one(db, all_awards, "badge");
+
+    check(error.kind == .NONE && badges.items.count == 3 && badges.items[0].value.title == "gold" && badges.items[1].value.title == "gold" && badges.items[2].value.title == "tin", tprint("badges by two columns: %, %", badges.items, Pg.error_text(error)));
+    Pg.free(*badges);
+
+    // A column of a type with no Jai type of its own takes a string too.
+    host := Pg.some("10.0.0.1");
+    changed:, error = Pg.update(db, Message, set = #code it.host = host, where = #code it.channel == name);
+
+    check(error.kind == .NONE && changed == 2, tprint("inet = a string: %, %", changed, Pg.error_text(error)));
+    sent:, error = Pg.insert(db, Message.{ channel = "random", host = host });
+
+    check(error.kind == .NONE && sent.host.value == "10.0.0.1", Pg.error_text(error));
+}
+
 test_writes :: (db: *Pg.Connection) {
     user := User.{ email = "orm@example.com" };
     user.display_name = .{ value = "Orm" };
@@ -243,6 +328,19 @@ test_writes :: (db: *Pg.Connection) {
     all := Pg.fetch_all(*users);
 
     check(error.kind == .NONE && all.count == 1 && all[0].score == 6 && all[0].display_name.null, Pg.error_text(error));
+    Pg.free(*users);
+
+    // A filter function is SQL even where it does not read `it`.
+    kept := "ORM@example.com";
+    others:, error = Pg.select(db, User, where = #code Pg.lower(it.email) != Pg.lower(kept));
+
+    check(error.kind == .NONE && others.result.row_count == 2, tprint("lower of a parameter: % rows", others.result.row_count));
+    Pg.free(*others);
+
+    wanted := Pg.some(inserted.id);
+
+    users, error = Pg.select(db, User, where = #code Pg.if_some(wanted, #code Pg.sql("%(it.id) = %wanted")));
+    check(error.kind == .NONE && users.result.row_count == 1, tprint("a fragment inside if_some: % rows", users.result.row_count));
     Pg.free(*users);
 
     gone:, error = Pg.delete(db, User, where = #code it.id == inserted.id);
@@ -406,6 +504,90 @@ test_each :: (db: *Pg.Connection) {
 
     check(error.kind == .NONE && emails.count == 2 && emails[0] == "a@example.com", Pg.error_text(error));
 
+    // A loop variable with a name of its own prunes by that name, and `it` in the body is then
+    // somebody else's, here an outer loop's.
+    Outer :: struct {
+        first: string;
+    }
+
+    outers := Outer.[.{ "x" }];
+    seen: [..] string;
+    seen.allocator = temp;
+
+    for outers {
+        for user: Pg.each(db, User, *error, order_by = #code it.id) {
+            check(it.first == "x", "the outer loop's it");
+            array_add(*seen, copy_string(user.email,, temp));
+        }
+    }
+
+    check(error.kind == .NONE && seen.count == 2 && seen[0] == "a@example.com", tprint("a named loop inside a loop: %", seen));
+
+    // Two bodies of the same text, where `it` is each row in one and the outer loop's in the
+    // other: each loop reads its own columns.
+    Sender :: struct {
+        email: string;
+    }
+
+    senders := Sender.[.{ "outer@example.com" }];
+    rows_seen: [..] string;
+    rows_seen.allocator = temp;
+    outer_seen: [..] string;
+    outer_seen.allocator = temp;
+
+    for senders {
+        {
+            list := *rows_seen;
+
+            for Pg.each(db, User, *error, order_by = #code it.id) {
+                array_add(list, copy_string(it.email,, temp));
+            }
+        }
+
+        {
+            list := *outer_seen;
+
+            for user: Pg.each(db, User, *error, order_by = #code it.id) {
+                array_add(list, copy_string(it.email,, temp));
+            }
+        }
+    }
+
+    check(error.kind == .NONE && rows_seen.count == 2 && rows_seen[0] == "a@example.com", tprint("the row's it: %", rows_seen));
+    check(outer_seen.count == 2 && outer_seen[0] == "outer@example.com" && outer_seen[1] == "outer@example.com", tprint("the outer it: %", outer_seen));
+
+    // Relations work through the name too.
+    named := 0;
+
+    for post: Pg.each(db, Post, *error, order_by = #code it.id) {
+        if post.author.email == "a@example.com" && post.title.count > 0 named += 1;
+    }
+
+    check(error.kind == .NONE && named == 2, tprint("a named loop variable: % posts", named));
+
+    // Code inserted into the body may read any column.
+    inserted := 0;
+    snippet :: #code if it.email != "" inserted += 1;
+
+    for Pg.each(db, User, *error, order_by = #code it.id) {
+        #insert,scope() snippet;
+    }
+
+    check(error.kind == .NONE && inserted == 2, tprint("an inserted snippet: % emails", inserted));
+
+    // So may a macro the body calls, through a backtick.
+    mailed := 0;
+
+    count_mail :: (count: *s64) #expand {
+        if `it.email != "" count.* += 1;
+    }
+
+    for Pg.each(db, User, *error, order_by = #code it.id) {
+        count_mail(*mailed);
+    }
+
+    check(error.kind == .NONE && mailed == 2, tprint("a macro reading the row: % emails", mailed));
+
     // `it` used whole fetches everything.
     users: [..] User;
     users.allocator = temp;
@@ -431,6 +613,24 @@ test_each :: (db: *Pg.Connection) {
     }
 
     check(error.kind == .NONE && themes.count == 2 && themes[0] == "dark" && themes[1] == "none", Pg.error_text(error));
+
+    // The order is that of the column, not of what the loop reads of it: of the two new users, the
+    // second one inserted has the smaller document.
+    smaller := User.{ email = "smaller@example.com" };
+    smaller.settings = .{ value = .{ value = .{ theme = "a" } } };
+    larger := User.{ email = "larger@example.com" };
+    larger.settings = .{ value = .{ value = .{ theme = "b" } } };
+    larger, error = Pg.insert(db, larger);
+    smaller, error = Pg.insert(db, smaller);
+    first_ids: [..] s64;
+    first_ids.allocator = temp;
+
+    for Pg.each(db, User, *error, where = #code it.id > 2, order_by = #code it.settings, limit = 1) {
+        if !it.settings.null array_add(*first_ids, it.id);
+    }
+
+    check(error.kind == .NONE && first_ids.count == 1 && first_ids[0] == smaller.id, tprint("ordered by a pruned document: % instead of %", first_ids, smaller.id));
+    Pg.delete(db, User, where = #code it.id > 2);
 
     // A field of a to-one relation, read in the loop, comes from a subquery in the same statement.
     authors := 0;

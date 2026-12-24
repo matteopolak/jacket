@@ -151,6 +151,11 @@ send :: (c: *Connection) -> Pg_Error {
     if c.broken return make_error(.CLOSED, "the connection was broken by an earlier failure");
     if !c.out.count return .{};
 
+    if c.reset_queued {
+        c.reset_queued = false;
+        c.reset_unread = true;
+    }
+
     _, io := Io.write(c.writer, c.out);
 
     c.out.count = 0;
@@ -262,6 +267,18 @@ read_u64 :: (at: *u8) -> u64 {
 
 // - c: the connection to read from.
 read_message :: (c: *Connection) -> type: u8, body: [] u8, Pg_Error {
+    if c.reset_unread {
+        error := read_session_reset(c);
+        if error.kind != .NONE return 0, .[], error;
+    }
+
+    type, body, error := read_one_message(c);
+
+    return type, body, error;
+}
+
+// The next message as it arrives, the answer to a session reset included.
+read_one_message :: (c: *Connection) -> type: u8, body: [] u8, Pg_Error {
     if c.broken return 0, .[], make_error(.CLOSED, "the connection was broken by an earlier failure");
 
     error := fill(c, HEADER_BYTES);
@@ -281,7 +298,12 @@ read_message :: (c: *Connection) -> type: u8, body: [] u8, Pg_Error {
 
     body := [] u8.{ length - 4, c.input.data + c.input_start + HEADER_BYTES };
 
+    // CommandComplete of a `PREPARE` statement, however it was sent.
+    if type == #char "C" && begins_with(cast(string) body, "PREPARE\0") c.own_statements = true;
+
     c.input_start += 1 + length;
+
+    if type == #char "Z" c.batch_open = false; // ReadyForQuery: the server's batch has ended
 
     if c.on_trace trace_message(c, false, type, body);
 
@@ -304,10 +326,11 @@ fill :: (c: *Connection, count: s64) -> Pg_Error {
         c.input_start = 0;
     }
 
-    want := max(count, 16 * 1024);
-    if c.input.allocated < want array_reserve(*c.input, want);
-
     while c.input.count < count {
+        // `count` may come from a message's header, which nothing has vouched for before the login:
+        // room is made as the bytes arrive.
+        if c.input.count == c.input.allocated array_reserve(*c.input, max(min(count, c.input.count * 2), 16 * 1024));
+
         room := [] u8.{ c.input.allocated - c.input.count, c.input.data + c.input.count };
         got, io := Io.read(c.reader, room);
 

@@ -538,12 +538,11 @@ load_attributes :: (db: *Connection, columns: [] Column) -> Table_Attributes, Pg
     return attributes, .{};
 }
 
-// The generic plan of the statement, for the outer joins that make columns nullable and the
-// expressions behind computed columns.
+// The generic plan of the statement, for the outer joins and grouping sets that make columns nullable
+// and the expressions behind computed columns.
 Query_Plan :: struct {
     found: bool;
-    outputs: [..] string; // the top node's output expressions, one per result column
-    nullable_aliases: [..] string; // relations on the nullable side of an outer join
+    top: Json_Value; // the node at the top; its outputs are the result columns
 }
 
 explain_plan :: (db: *Connection, sql: string, parameters: s64, columns: s64) -> Query_Plan {
@@ -582,13 +581,12 @@ explain_plan :: (db: *Connection, sql: string, parameters: s64, columns: s64) ->
         return plan;
     }
 
-    text := text_cell(*result, 0, 0);
-    document, parse_error := Json_Module.from_json(Json_Value, text);
+    // Copied: the tree reads its strings from the text.
+    document, parse_error := Json_Module.from_json(Json_Value, copy_string(text_cell(*result, 0, 0)));
 
-    if parse_error.kind != .NONE {
-        free(*result);
-        return plan;
-    }
+    free(*result);
+
+    if parse_error.kind != .NONE return plan;
 
     root := at(*document, 0);
     top: *Json_Value;
@@ -597,21 +595,15 @@ explain_plan :: (db: *Connection, sql: string, parameters: s64, columns: s64) ->
 
     if top {
         plan.found = true;
-        outputs := get(top, "Output");
-
-        if outputs for 0..count(outputs) - 1 {
-            array_add(*plan.outputs, copy_string(string_member_at(outputs, it)));
-        }
-
-        collect_nullable_aliases(top, false, *plan.nullable_aliases);
+        plan.top = top.*;
     }
-
-    free(*result);
 
     return plan;
 }
 
 string_member :: (object: *Json_Value, key: string) -> string {
+    if !object return "";
+
     member := get(object, key);
     if !member return "";
 
@@ -638,50 +630,255 @@ string_member_at :: (array: *Json_Value, index: s64) -> string {
     return text;
 }
 
-// Every relation under the nullable side of an outer join, however deep. A left join makes its
-// inner side nullable, a right join its outer side, a full join both. The planner may flip a join
-// from the one written, so the node's own `Join Type` is what counts.
-collect_nullable_aliases :: (node: *Json_Value, nullable: bool, aliases: *[..] string) {
-    if nullable {
-        alias := string_member(node, "Alias");
-        if alias array_add(aliases, copy_string(alias));
-    }
-
-    join := string_member(node, "Join Type");
-    children := get(node, "Plans");
-
-    if !children return;
-
-    for 0..count(children) - 1 {
-        child := at(children, it);
-        side := string_member(child, "Parent Relationship");
-
-        below := nullable;
-
-        if join == "Left" && side == "Inner" below = true;
-        if join == "Right" && side == "Outer" below = true;
-        if join == "Full" && (side == "Inner" || side == "Outer") below = true;
-
-        collect_nullable_aliases(child, below, aliases);
-    }
+// What a value is followed down a plan for. A column declared NOT NULL holds a value where its table
+// is read, and can only lose it on the way up; anything else must be an expression that is never NULL.
+Plan_Value :: struct {
+    plan: *Query_Plan;
+    origin: string; // `schema.table.column` of a NOT NULL column, or empty
 }
 
-// Table, column and expression, as the planner prints a column: `p.id`.
-output_alias :: (output: string) -> string {
-    if !output.count || output[0] == #char "(" || output[0] == #char "'" return "";
+// Whether output `index` of `node` is never NULL.
+output_never_null :: (value: Plan_Value, node: *Json_Value, index: s64) -> bool {
+    outputs := get(node, "Output");
 
-    dot := find_index_from_left(output, #char ".");
-    if dot <= 0 return "";
+    if outputs && index < count(outputs) return plan_never_null(value, node, string_member_at(outputs, index));
 
-    // Only a plain reference: alias, dot, column, nothing else.
-    for output {
-        if it == #char "(" || it == #char " " || it == #char "," return "";
+    // Append, Merge Append and the like list no output: a row is one child's, column by column.
+    children := input_nodes(node);
+
+    for children if !output_never_null(value, it, index) return false;
+
+    return children.count > 0;
+}
+
+// Whether `text`, an output of `node` or a part of one, is never NULL. A node prints what it gets
+// from below as `alias.column`, or as an expression in parentheses that is an output there; the
+// value is followed to the node that makes it, and is lost on the nullable side of an outer join and
+// where a grouping set leaves it out.
+plan_never_null :: (value: Plan_Value, node: *Json_Value, text: string) -> bool {
+    e := without_parentheses(text);
+    is_column := is_column_reference(e);
+
+    if is_column || e.count != trim(text).count {
+        found := false;
+        silent: *Json_Value; // an input that lists no output, so it may be the one
+
+        for child: input_nodes(node) {
+            source := child;
+            while source && !get(source, "Output") {
+                silent = child;
+                inputs := input_nodes(source);
+                source = ifx inputs then inputs[0] else null;
+            }
+
+            if !source continue;
+
+            outputs := get(source, "Output");
+
+            for 0..count(outputs) - 1 {
+                if without_parentheses(string_member_at(outputs, it)) != e continue;
+
+                found = true;
+                if loses_value(node, child, e) || !output_never_null(value, child, it) return false;
+            }
+        }
+
+        if found return true;
+        if silent && is_column && loses_value(node, silent, e) return false;
     }
 
-    alias := slice(output, 0, dot);
-    if alias.count > 1 && alias[0] == #char "\"" alias = slice(alias, 1, alias.count - 2);
+    if !is_column return known_non_null(e, value, node);
+    if !value.origin return false;
 
-    return alias;
+    kind := string_member(node, "Node Type");
+
+    if kind == "CTE Scan" return subplan_never_null(value, cte_plan(*value.plan.top, string_member(node, "CTE Name")));
+
+    if kind == "Subquery Scan" {
+        for input_nodes(node) return subplan_never_null(value, it);
+    }
+
+    return true;
+}
+
+// Whether the NOT NULL column `value.origin` still holds a value in the output of a CTE or a
+// subquery. The plan does not say which output a name of the scan stands for, so every output that
+// may be that column has to.
+subplan_never_null :: (value: Plan_Value, node: *Json_Value) -> bool {
+    if !node return false;
+    if !can_lose_values(value.plan, node) return true;
+
+    outputs := get(node, "Output");
+    if !outputs return false;
+
+    found := false;
+
+    for 0..count(outputs) - 1 {
+        text := without_parentheses(string_member_at(outputs, it));
+        if !is_column_reference(text) continue;
+
+        alias, column := split_column_reference(text);
+        scan := scan_of_alias(node, alias);
+        table := string_member(scan, "Relation Name");
+
+        if table && tprint("%.%.%", string_member(scan, "Schema"), table, column) != value.origin continue;
+        if scan && !reads_origin(value, scan) continue;
+
+        found = true;
+        if !output_never_null(value, node, it) return false;
+    }
+
+    return found;
+}
+
+// Whether a value of `child` can be NULL in the output of `node`, whatever it is below.
+loses_value :: (node: *Json_Value, child: *Json_Value, text: string) -> bool {
+    join := string_member(node, "Join Type");
+    side := string_member(child, "Parent Relationship");
+
+    // The planner may flip a join from the one written, so the node's own `Join Type` is what
+    // counts. `left join ... where <right side> is null` is an anti join.
+    if (join == "Left" || join == "Anti") && side == "Inner" return true;
+    if (join == "Right" || join == "Right Anti") && side == "Outer" return true;
+    if join == "Full" return true;
+
+    sets := get(node, "Grouping Sets");
+    if !sets return false;
+
+    // Only a key that is in every set always has its value.
+    for 0..count(sets) - 1 {
+        for name: string.["Group Keys", "Hash Keys"] {
+            groups := get(at(sets, it), name);
+            if !groups continue;
+
+            for group_index: 0..count(groups) - 1 {
+                group := at(groups, group_index);
+                has := false;
+
+                for 0..count(group) - 1 {
+                    key := without_parentheses(string_member_at(group, it));
+                    // A key names its table even where the outputs of a one-table plan do not.
+                    if key == text || ends_with(key, tprint(".%", text)) has = true;
+                }
+
+                if !has return true;
+            }
+        }
+    }
+
+    return false;
+}
+
+// Whether an outer join or grouping sets are anywhere in the plan `node`, or in a CTE it reads.
+can_lose_values :: (plan: *Query_Plan, node: *Json_Value) -> bool {
+    if !node return true;
+    if get(node, "Grouping Sets") return true;
+
+    for string.["Left", "Right", "Full", "Anti", "Right Anti"] if string_member(node, "Join Type") == it return true;
+
+    if string_member(node, "Node Type") == "CTE Scan" && can_lose_values(plan, cte_plan(*plan.top, string_member(node, "CTE Name"))) return true;
+
+    for input_nodes(node) if can_lose_values(plan, it) return true;
+
+    return false;
+}
+
+// The nodes whose rows `node` reads: not the subplans its expressions and CTEs run.
+input_nodes :: (node: *Json_Value) -> [] *Json_Value {
+    inputs: [..] *Json_Value;
+    inputs.allocator = temp;
+
+    children := get(node, "Plans");
+    if !children return inputs;
+
+    for 0..count(children) - 1 {
+        side := string_member(at(children, it), "Parent Relationship");
+        if side != "InitPlan" && side != "SubPlan" array_add(*inputs, at(children, it));
+    }
+
+    return inputs;
+}
+
+// The plan of a materialized CTE, which hangs under some node as a subplan; or null.
+cte_plan :: (node: *Json_Value, name: string) -> *Json_Value {
+    if string_member(node, "Subplan Name") == tprint("CTE %", name) return node;
+
+    children := get(node, "Plans");
+    if !children return null;
+
+    for 0..count(children) - 1 {
+        found := cte_plan(at(children, it), name);
+        if found return found;
+    }
+
+    return null;
+}
+
+// The scan named `alias` in the plan `node` (the first one, for an empty alias), or null.
+scan_of_alias :: (node: *Json_Value, alias: string) -> *Json_Value {
+    name := string_member(node, "Alias");
+    if name && (!alias || name == alias) return node;
+
+    for input_nodes(node) {
+        found := scan_of_alias(it, alias);
+        if found return found;
+    }
+
+    return null;
+}
+
+// Whether the plan `node`, or a CTE it reads, scans the table of `value.origin`.
+reads_origin :: (value: Plan_Value, node: *Json_Value) -> bool {
+    table := string_member(node, "Relation Name");
+    if table && begins_with(value.origin, tprint("%.%.", string_member(node, "Schema"), table)) return true;
+
+    if string_member(node, "Node Type") == "CTE Scan" {
+        plan := cte_plan(*value.plan.top, string_member(node, "CTE Name"));
+        if plan && reads_origin(value, plan) return true;
+    }
+
+    for input_nodes(node) if reads_origin(value, it) return true;
+
+    return false;
+}
+
+// `alias.column` or `column`, each a name or a quoted name, and nothing else.
+is_column_reference :: (text: string) -> bool {
+    _, column := split_column_reference(text);
+    return column != "";
+}
+
+split_column_reference :: (text: string) -> alias: string, column: string {
+    first, rest := leading_name(text);
+    if !first return "", "";
+    if !rest return "", ifx is_literal(text) then "" else first;
+    if rest[0] != #char "." return "", "";
+
+    second, after := leading_name(advance(rest, 1));
+    if !second || after return "", "";
+
+    return first, second;
+}
+
+// The name at the start of `text`, without its quotes, and what follows it.
+leading_name :: (text: string) -> name: string, rest: string {
+    if text && text[0] == #char "\"" {
+        end := scan_skip_quoted(text, 0, #char "\"", false);
+        return replace(slice(text, 1, end - 2), "\"\"", "\"",, temp), advance(text, end);
+    }
+
+    end := 0;
+    if text && !scan_is_digit(text[0]) while end < text.count && scan_is_word(text[end]) end += 1;
+
+    return slice(text, 0, end), advance(text, end);
+}
+
+// `text` without the parentheses around the whole of it.
+without_parentheses :: (text: string) -> string {
+    e := trim(text);
+    while e.count > 1 && e[0] == #char "(" && matching_paren(e, 0) == e.count - 1 e = trim(slice(e, 1, e.count - 2));
+
+    return e;
 }
 
 column_entry :: (types: *Described_Types, attributes: *Table_Attributes, plan: *Query_Plan, column: Column, index: s64) -> Query_Column {
@@ -695,8 +892,6 @@ column_entry :: (types: *Described_Types, attributes: *Table_Attributes, plan: *
     entry.base = base_name(types, column.type_oid);
     entry.oid = column.type_oid;
 
-    output := ifx index < plan.outputs.count then plan.outputs[index] else "";
-
     entry.nullable = true;
 
     attribute: *Table_Attribute;
@@ -706,12 +901,9 @@ column_entry :: (types: *Described_Types, attributes: *Table_Attributes, plan: *
         entry.origin = attribute.origin;
         entry.nullable = !attribute.not_null;
 
-        if !entry.nullable && plan.found {
-            alias := output_alias(output);
-            if alias for plan.nullable_aliases if it == alias entry.nullable = true;
-        }
+        if !entry.nullable && plan.found entry.nullable = !output_never_null(.{ plan, attribute.origin }, *plan.top, index);
     } else if plan.found {
-        entry.nullable = !known_non_null(output);
+        entry.nullable = !output_never_null(.{ plan = plan }, *plan.top, index);
     }
 
     if entry.forced == .NON_NULL entry.nullable = false;
@@ -743,27 +935,69 @@ parse_alias :: (alias: string, entry: *Query_Column) {
 }
 
 // An output expression that can never be NULL: the short list the design names. Anything else
-// computed is nullable until the alias says otherwise.
-known_non_null :: (expression: string) -> bool {
-    e := trim(expression);
+// computed is nullable until the alias says otherwise. With `node`, the expression is one that plan
+// node computes, and its parts are followed down the plan. An expression in `keys` is grouped by, and
+// NULL in a grouping set without it.
+known_non_null :: (expression: string, value := Plan_Value.{}, node: *Json_Value = null, keys := "") -> bool {
+    e := without_parentheses(expression);
 
-    // Peel parentheses that wrap the whole expression.
-    while e.count > 1 && e[0] == #char "(" && matching_paren(e, 0) == e.count - 1 {
-        e = trim(slice(e, 1, e.count - 2));
-    }
+    if keys && contains(keys, e) return false;
 
-    if begins_with(e, "count(") return true;
-    if begins_with(e, "EXISTS(") || begins_with(e, "EXISTS (") return true;
-    if begins_with(e, "row_number() OVER") || begins_with(e, "rank() OVER") || begins_with(e, "dense_rank() OVER") return true;
     if ends_with(e, " IS NULL") || ends_with(e, " IS NOT NULL") return true;
     if is_literal(e) return true;
 
-    if begins_with(e, "COALESCE(") && ends_with(e, ")") {
-        arguments := split_arguments(slice(e, 9, e.count - 10));
-        if arguments.count return known_non_null(arguments[arguments.count - 1]);
+    name, arguments, rest := leading_call(e);
+
+    if name == {
+        case "count"; return ends_the_call(rest);
+        case "row_number"; #through;
+        case "rank"; #through;
+        case "dense_rank"; return begins_with(rest, "OVER ") && ends_the_call(rest);
+        case "EXISTS"; return !rest;
+
+        case "COALESCE";
+            values := split_arguments(arguments);
+
+            last := values[values.count - 1];
+
+            return !rest && (ifx node then plan_never_null(value, node, last) else known_non_null(last, keys = keys));
     }
 
     return false;
+}
+
+// `name(arguments) rest` or `name (arguments) rest`; an empty name when `e` does not start so.
+leading_call :: (e: string) -> name: string, arguments: string, rest: string {
+    end := 0;
+    while end < e.count && scan_is_word(e[end]) end += 1;
+
+    open := end;
+    if open < e.count && e[open] == #char " " open += 1;
+    if !end || open >= e.count || e[open] != #char "(" return "", "", "";
+
+    close := matching_paren(e, open);
+    if close < 0 return "", "", "";
+
+    return slice(e, 0, end), slice(e, open + 1, close - open - 1), trim(advance(e, close + 1));
+}
+
+// Whether what follows an aggregate's or a window function's arguments belongs to the call: nothing,
+// `FILTER (...)`, `OVER (...)` or `OVER window`, and then nothing else.
+ends_the_call :: (after: string) -> bool {
+    rest := after;
+
+    if begins_with(rest, "FILTER (") _, _, rest = leading_call(rest);
+    if !rest return true;
+    if !begins_with(rest, "OVER ") return false;
+
+    window := trim(advance(rest, 5));
+
+    if begins_with(window, "(") return matching_paren(window, 0) == window.count - 1;
+    if begins_with(window, "\"") return scan_skip_quoted(window, 0, #char "\"", false) == window.count;
+
+    for window if !scan_is_word(it) return false;
+
+    return true;
 }
 
 is_literal :: (e: string) -> bool {
@@ -798,8 +1032,10 @@ matching_paren :: (text: string, start: s64) -> s64 {
     while i < text.count {
         c := text[i];
 
-        if c == #char "'" {
-            i = scan_skip_quoted(text, i, #char "'", false);
+        end := scan_skip_text(text, i);
+
+        if end > i {
+            i = end;
             continue;
         }
 
@@ -828,8 +1064,10 @@ split_arguments :: (text: string) -> [] string {
     while i < text.count {
         c := text[i];
 
-        if c == #char "'" {
-            i = scan_skip_quoted(text, i, #char "'", false);
+        end := scan_skip_text(text, i);
+
+        if end > i {
+            i = end;
             continue;
         }
 
@@ -956,60 +1194,104 @@ refine_from_body :: (db: *Connection, entry: *Query_Entry) {
         return;
     }
 
-    body := text_cell(*result, 0, 0);
-    start := find_index_from_left(body, "SELECT ");
+    lists, keys := result_lists(text_cell(*result, 0, 0));
 
-    if start < 0 {
-        free(*result);
-        return;
-    }
+    for *column, index: entry.columns {
+        if !column.nullable || column.origin || column.forced != .NONE continue;
 
-    list := advance(body, start + 7);
-    end := top_level_from(list);
+        never_null := lists.count > 0;
 
-    list = slice(list, 0, end);
-    items := split_arguments(list);
+        for lists {
+            items := split_arguments(it);
 
-    if items.count == entry.columns.count {
-        for *column: entry.columns {
-            if !column.nullable || column.origin || column.forced != .NONE continue;
+            if items.count != entry.columns.count {
+                never_null = false;
+                break;
+            }
 
-            item := items[it_index];
+            item := items[index];
             as := last_top_level_as(item);
 
             if as >= 0 item = trim(slice(item, 0, as));
-
-            if known_non_null(item) column.nullable = false;
+            if !known_non_null(item, keys = keys) never_null = false;
         }
+
+        if never_null column.nullable = false;
     }
 
     free(*result);
 }
 
-// Where the select list ends: the first top-level ` FROM `, or the end of the text.
-top_level_from :: (text: string) -> s64 {
+// The lists of a deparsed statement that make its result columns: the RETURNING list, or the select
+// list of every arm of a UNION (INTERSECT, EXCEPT). None when an arm is not a plain SELECT. `keys` is
+// the GROUP BY clause when it has grouping sets, which leave out a value they group by.
+result_lists :: (body: string) -> lists: [] string, keys: string {
+    // Words of the statement itself: a CTE, a subquery or an argument is inside parentheses.
+    lists: [..] string;
+    lists.allocator = temp;
+    keys: string;
+
+    arms := 1;
+    list_start := -1;
+    group_start := -1;
+    returning := false;
     depth := 0;
     i := 0;
 
-    while i < text.count {
-        c := text[i];
+    while i <= body.count {
+        rest := advance(body, i);
+        word: string;
 
-        if c == #char "'" {
-            i = scan_skip_quoted(text, i, #char "'", false);
-            continue;
+        if i < body.count {
+            end := scan_skip_text(body, i);
+
+            if end > i {
+                i = end;
+                continue;
+            }
+
+            if rest[0] == #char "(" depth += 1;
+            if rest[0] == #char ")" depth -= 1;
+
+            if depth == 0 && scan_is_word(rest[0]) word, _ = leading_name(rest);
         }
 
-        if c == #char "(" depth += 1;
-        if c == #char ")" depth -= 1;
+        ends_all := i == body.count || (depth == 0 && rest[0] == #char ";");
+        joins_arms := word == "UNION" || word == "INTERSECT" || word == "EXCEPT";
+        ends_group := ends_all || joins_arms || word == "HAVING" || word == "WINDOW" || word == "RETURNING" || begins_with(rest, "ORDER BY ");
 
-        if depth == 0 && begins_with(advance(text, i), "\nFROM ") return i;
-        if depth == 0 && begins_with(advance(text, i), " FROM ") return i;
-        if depth == 0 && begins_with(advance(text, i), ";") return i;
+        if list_start >= 0 && (ends_all || joins_arms || word == "FROM" || word == "WHERE" || word == "HAVING" || word == "LIMIT" || word == "OFFSET" || begins_with(rest, "GROUP BY ") || begins_with(rest, "ORDER BY ")) {
+            array_add(*lists, trim(slice(body, list_start, i - list_start)));
+            list_start = -1;
+        }
 
-        i += 1;
+        if group_start >= 0 && ends_group {
+            clause := slice(body, group_start, i - group_start);
+            for string.["ROLLUP(", "CUBE(", "GROUPING SETS"] if contains(clause, it) keys = clause;
+
+            group_start = -1;
+        }
+
+        if ends_all break;
+        if joins_arms arms += 1;
+        if depth == 0 && begins_with(rest, "GROUP BY ") group_start = i;
+
+        if word == "RETURNING" {
+            // An INSERT's own SELECT feeds the table, not the result.
+            array_reset_keeping_memory(*lists);
+            returning = true;
+            arms = 1;
+            keys = "";
+        }
+
+        if word == "RETURNING" || (word == "SELECT" && !returning) list_start = i + word.count;
+
+        i += max(word.count, 1);
     }
 
-    return text.count;
+    if lists.count != arms return .[], "";
+
+    return lists, keys;
 }
 
 // The index of the ` AS ` that names a select-list item, or -1.
@@ -1021,8 +1303,10 @@ last_top_level_as :: (item: string) -> s64 {
     while i < item.count {
         c := item[i];
 
-        if c == #char "'" {
-            i = scan_skip_quoted(item, i, #char "'", false);
+        end := scan_skip_text(item, i);
+
+        if end > i {
+            i = end;
             continue;
         }
 

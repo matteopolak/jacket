@@ -15,7 +15,7 @@
 // the ones that changed. `check` does the same without writing, and fails when an entry differs,
 // is unused, or a compiled query has no entry. "Compiled" and "unused" come from
 // `db/queries/used.txt`, which a build writes while JACKET_PG_CHECK is set; `--build COMMAND`
-// runs your build that way first. See docs/postgres/typed-queries.md.
+// runs your build that way first, in the folder you started the tool in. See docs/postgres/typed-queries.md.
 //
 // `generate` reads the migrations' schema database on the server DATABASE_URL names and writes
 // `db/schema.jai` (or FILE) from it. `migrate` applies db/migrations to DATABASE_URL itself,
@@ -33,8 +33,15 @@ Json :: #import "Extensions/Json";
 Pg :: #import "Extensions/Postgres";
 #import "Extensions/System";
 
-libc :: #system_library "libc"; @native(external)
-system :: (command: *u8) -> s32 #foreign libc;
+#if OS == .WINDOWS {
+    Crt_Api :: #import "internal/bindings/c-runtime-windows";
+
+    system :: Crt_Api.system;
+} else {
+    Posix_Stdlib :: #import "internal/bindings/posix/stdlib";
+
+    system :: Posix_Stdlib.system;
+}
 
 Options :: struct {
     command: string;
@@ -107,8 +114,8 @@ main :: () {
     exit(cast(s32) ifx failures then 1 else 0);
 }
 
-// jaic runs the tool from the tool's own folder, so a relative path is taken from the folder the
-// shell was in (PWD), when the shell says.
+// `jaic -interp` runs the tool from the tool's own folder, and sets PWD to the folder it was
+// started in: relative paths are taken from there. A compiled tool has its shell's PWD, if any.
 from_shell :: (path: string) -> string {
     if is_absolute_path(path) return path;
 
@@ -202,7 +209,7 @@ describe_entries :: () {
     if options.build {
         if Typed_Files.file_exists(used_path) file_delete(used_path);
 
-        status := system(temp_c_string(tprint("JACKET_PG_CHECK=1 JACKET_PG_ROOT=\"%\" %", options.root, options.build)));
+        status := run_build();
 
         if status != 0 {
             problem(tprint("the build failed (%)", status));
@@ -288,14 +295,31 @@ describe_entries :: () {
         }
     }
 
-    if have_used for used if !array_contains(present, it) {
-        problem(tprint("the query % was compiled but has no entry: run `prepare`", it));
-    } else if !have_used && check_only {
+    if have_used {
+        for used if !array_contains(present, it) problem(tprint("the query % was compiled but has no entry: run `prepare`", it));
+    } else if check_only {
         print("note: no db/queries/used.txt, so unused and missing entries were not checked (use --build)\n");
-        break;
     }
 
     print("% entr% %\n", present.count, ifx present.count == 1 then "y" else "ies", ifx check_only then tprint("checked, % differ", changed) else tprint("described, % rewritten", changed));
+}
+
+// Runs the `--build` command through the shell, in the folder the tool was started in (jaic runs
+// the tool from the tool's own), with the variables that make the build record its queries.
+run_build :: () -> s32 {
+    folder := get_working_directory();
+
+    defer set_working_directory(folder);
+
+    set_working_directory(from_shell("."));
+
+    #if OS == .WINDOWS {
+        command := tprint("set \"JACKET_PG_CHECK=1\" && set \"JACKET_PG_ROOT=%\" && %", options.root, options.build);
+    } else {
+        command := tprint("JACKET_PG_CHECK=1 JACKET_PG_ROOT=\"%\" %", options.root, options.build);
+    }
+
+    return system(temp_c_string(command));
 }
 
 array_contains :: (array: [] string, value: string) -> bool {
@@ -383,9 +407,21 @@ migrations_folder :: () -> string {
     return Pg.migrations_path(options.root);
 }
 
+// The project's migrations; a project that has not made its folder yet has none.
+read_project_migrations :: () -> [] Pg.Migration, problem: string {
+    folder := migrations_folder();
+    _, found := Typed_Files.is_directory(folder);
+
+    if !found && !Typed_Files.file_exists(folder) return .[], "";
+
+    migrations, why := Pg.read_migrations(folder);
+
+    return migrations, why;
+}
+
 // The project's migrations, or a problem reported.
 project_migrations :: () -> [] Pg.Migration, bool {
-    migrations, why := Pg.read_migrations(migrations_folder());
+    migrations, why := read_project_migrations();
 
     if why {
         problem(why);
@@ -522,7 +558,7 @@ next_migration_path :: (label: string) -> string, bool {
     }
 
     folder := migrations_folder();
-    migrations, why := Pg.read_migrations(folder);
+    migrations, why := read_project_migrations();
 
     if why {
         problem(why);

@@ -18,6 +18,8 @@ Parameter :: struct {
 Connection :: struct {
     status: Transaction_Status;
     backend_pid: s32;
+    // What the connection keeps is allocated here, not with the allocator of whichever fiber is using it.
+    allocator: Allocator;
     // From `server_version`: 170011 for 17.11, 150004 for 15.4.
     server_version: s64;
     // What the server reported with ParameterStatus: server_version, TimeZone, client_encoding,
@@ -35,6 +37,7 @@ Connection :: struct {
     protocol_requested: u32; // the minor version the startup message asked for
     protocol_required: u32; // the lowest minor version `min_protocol_version` accepts
     tls_used: bool;
+    tls_failed: bool; // the handshake failed, other than by running out of time
     // Authentication used SCRAM-SHA-256-PLUS: the password exchange is bound to this TLS session.
     channel_binding_used: bool;
 
@@ -66,10 +69,17 @@ Connection :: struct {
     reader: Io.Reader;
     writer: Io.Writer;
     out: [..] u8;
+    // Resetting a pooled connection for its next borrower (pool.jai).
+    used: bool; // something ran since it was borrowed
+    reset_due: bool; // the next request carries the reset
+    reset_queued: bool; // it is at the front of `out`
+    own_statements: bool; // a borrower prepared statements under its own names, which the reset has to drop
+    reset_unread: bool; // its answer comes before the request's
     message_start: s64;
     message_type: u8; // of the message being written; 0 for the startup messages
     trace_regress: bool;
     pipeline: Pipeline; // pipeline mode, when `pipeline.active`
+    batch_open: bool; // a pipeline was left with statements no sync point has ended
     statements: Statement_Cache; // prepared statements, by query (statements.jai)
     input: [..] u8;
     input_start: s64;
@@ -100,6 +110,18 @@ connect :: (config: Config) -> *Connection, Pg_Error {
         for config.hosts array_add(*hosts, it);
     } else {
         array_add(*hosts, .{ config.host, config.hostaddr, config.port });
+    }
+
+    // The name is not checked in this mode, so the system's roots would vouch for any server with any certificate.
+    if config.ssl_mode == .VERIFY_CA && !config.ssl_root_cert_pem {
+        return null, make_error(.CONFIG, "sslmode=verify-ca needs a root certificate: give sslrootcert, or use verify-full");
+    }
+
+    if config.ssl_mode == .VERIFY_FULL {
+        for hosts {
+            // Checked before `connect_host` fills in localhost, which would be the wrong name.
+            if it.hostaddr && !it.host return null, make_error(.CONFIG, HOST_NAME_REQUIRED);
+        }
     }
 
     if config.load_balance_hosts == .RANDOM shuffle_hosts(hosts);
@@ -143,6 +165,8 @@ close :: (c: *Connection, now := false) {
     }
 
     close_transport(c, now);
+
+    push_allocator(c.allocator);
 
     for c.parameters {
         free(it.name);
@@ -190,7 +214,8 @@ shuffle_hosts :: (hosts: [] Host_Port) {
 }
 
 // One host, with the retries sslmode asks for: `allow` tries a plain connection and then TLS, and
-// `prefer` falls back to a plain connection when the server refused the login over TLS.
+// `prefer` falls back to a plain connection when the handshake failed or the server refused the
+// login over TLS.
 connect_host :: (config: Config, host: Host_Port, wanted: Target_Session_Attrs) -> *Connection, Pg_Error {
     attempt := config;
     attempt.host = ifx host.host then host.host else "localhost";
@@ -214,9 +239,9 @@ connect_host :: (config: Config, host: Host_Port, wanted: Target_Session_Attrs) 
         return c, error;
     }
 
-    c, error, tls_used := connect_once(attempt, wanted);
+    c, error, tls_refused := connect_once(attempt, wanted);
 
-    if config.ssl_mode == .PREFER && error.kind == .SERVER && tls_used && !unix_socket {
+    if config.ssl_mode == .PREFER && tls_refused && !unix_socket {
         attempt.ssl_mode = .DISABLE;
 
         c, error, _ = connect_once(attempt, wanted);
@@ -225,9 +250,17 @@ connect_host :: (config: Config, host: Host_Port, wanted: Target_Session_Attrs) 
     return c, error;
 }
 
-// One connection attempt to `config.host`. `tls_used` says whether it got as far as using TLS.
-connect_once :: (config: Config, wanted: Target_Session_Attrs) -> *Connection, Pg_Error, tls_used: bool {
+// One connection attempt to `config.host`. `tls_refused` says whether TLS is what may have failed it:
+// the handshake did, or the server refused the login over it.
+connect_once :: (config: Config, wanted: Target_Session_Attrs) -> *Connection, Pg_Error, tls_refused: bool {
     c := New(Connection);
+    c.allocator = context.allocator;
+    c.parameters.allocator = c.allocator;
+    c.notifications.allocator = c.allocator;
+    c.out.allocator = c.allocator;
+    c.input.allocator = c.allocator;
+    c.statements.entries.allocator = c.allocator;
+
     if config.on_notice c.on_notice = config.on_notice;
 
     c.user_data = config.user_data;
@@ -252,13 +285,13 @@ connect_once :: (config: Config, wanted: Target_Session_Attrs) -> *Connection, P
     }
 
     if error.kind != .NONE {
-        tls_used := c.tls_used;
+        tls_refused := c.tls_failed || (c.tls_used && error.kind == .SERVER);
         close(c, now = true);
 
-        return null, error, tls_used;
+        return null, error, tls_refused;
     }
 
-    return c, .{}, c.tls_used;
+    return c, .{}, false;
 }
 
 // Why the server is not the kind `target_session_attrs` asked for, or "" when it is.
@@ -361,6 +394,8 @@ valid_cancel_key :: (c: *Connection, key: [] u8) -> bool {
 }
 
 set_parameter :: (c: *Connection, name: string, value: string) {
+    push_allocator(c.allocator);
+
     for *c.parameters {
         if it.name == name {
             free(it.value);
@@ -416,17 +451,17 @@ handle_async :: (c: *Connection, type: u8, body: [] u8) -> bool {
             notification: Notification;
 
             notification.backend_pid = get_s32(*r);
-            notification.channel = copy_string(get_cstring(*r));
-            notification.payload = copy_string(get_cstring(*r));
+            notification.channel = copy_string(get_cstring(*r),, c.allocator);
+            notification.payload = copy_string(get_cstring(*r),, c.allocator);
 
             if r.bad {
-                free(*notification);
+                free(*notification,, c.allocator);
                 return true; // a malformed one is dropped, like an unknown notice field
             }
 
             if c.on_notification {
                 c.on_notification(c, *notification);
-                free(*notification);
+                free(*notification,, c.allocator);
             } else {
                 array_add(*c.notifications, notification);
             }

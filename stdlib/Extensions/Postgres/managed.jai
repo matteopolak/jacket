@@ -40,7 +40,7 @@ Managed_Settings :: struct {
 // The settings the compile-time describe service uses: the defaults, with `JACKET_PG_MANAGED_VERSION`
 // (a pinned release such as "16.15.1") and `JACKET_PG_MANAGED_CACHE` (the cache folder) applied.
 // Managed mode as the project's jacket.toml sets it, under `[postgres]`: `managed = true` turns it
-// on (-1 when the file or key is missing) and `managed_version = "16.11.1"` picks a release.
+// on (-1 when the file or key is missing) and `managed-version = "16.15.1"` picks a release.
 // JACKET_PG_MANAGED and JACKET_PG_MANAGED_VERSION win over both.
 project_managed_settings :: (root: string) -> managed: s64, version: string {
     path := Files.join(root, "jacket.toml");
@@ -76,7 +76,7 @@ project_managed_settings :: (root: string) -> managed: s64, version: string {
         if key == "managed" {
             if value == "true" managed = 1;
             else if value == "false" managed = 0;
-        } else if key == "managed_version" && value.count >= 2 && value[0] == #char "\"" && value[value.count - 1] == #char "\"" {
+        } else if key == "managed-version" && value.count >= 2 && value[0] == #char "\"" && value[value.count - 1] == #char "\"" {
             version = copy_string(slice(value, 1, value.count - 2),, temp);
         }
     }
@@ -361,6 +361,12 @@ prepare_managed_locked :: (settings: Managed_Settings) -> bin: string, error: st
         made := Files.make_dir(data, parents = true);
         if Files.failed(made) return "", sprint("cannot create %: %", data, Files.describe(made));
 
+        cache := settings.cache_dir;
+        if !cache cache = managed_cache_dir();
+
+        grant_error := managed_grant_user(cache, data);
+        if grant_error return "", grant_error;
+
         ok, text := managed_run(managed_tool(bin, "initdb"), "-D", data, "-U", "postgres", "--auth=trust", "-E", "UTF8", "--locale=C", "--no-sync");
         if !ok return "", sprint("initdb failed: %", text);
 
@@ -417,6 +423,12 @@ start_managed_locked :: (settings: Managed_Settings) -> Managed_Server, error: s
 
         made := Files.make_dir(socket_dir, parents = true);
         if Files.failed(made) return .{}, sprint("cannot create %: %", socket_dir, Files.describe(made));
+
+        // A folder the settings name is the caller's to protect; the one chosen here is this user's alone.
+        if !settings.socket_dir {
+            private_error := managed_private_folder(socket_dir);
+            if private_error return .{}, private_error;
+        }
     }
 
     written := Files.write_text(sprint("%/jacket.conf", data), managed_conf(port, socket_dir, settings.extra_conf));
@@ -538,6 +550,41 @@ managed_run :: (args: ..string) -> bool, string {
     return true, copy_string(result.out,, temp);
 }
 
+// On Windows, `initdb` and `pg_ctl` give up the Administrators group before they work, so a user who runs elevated loses
+// any access to `folders` that came only through that group. This gives the user rights of their own on each, and on
+// everything inside. An error text, empty when it worked and on other systems.
+managed_grant_user :: (folders: ..string) -> string {
+    #if OS == .WINDOWS {
+        system := environment_variable("SystemRoot");
+
+        // The user's SID, which names the account whatever its spelling: the line is `"DOMAIN\name","S-1-5-..."`.
+        ok, line := managed_run(sprint("%/System32/whoami.exe", system), "/user", "/fo", "csv", "/nh");
+
+        if !ok return sprint("cannot find the current user: %", line);
+
+        found := find_index_from_left(line, ",\"S-");
+        if found < 0 return sprint("cannot find the current user's SID in: %", line);
+
+        sid := slice(line, found + 2, line.count - found - 2);
+        end := find_index_from_left(sid, #char "\"");
+
+        if end < 0 return sprint("cannot find the current user's SID in: %", line);
+
+        sid.count = end;
+
+        for folder: folders {
+            native := copy_string(folder,, temp);
+
+            for *native if it.* == #char "/" it.* = #char "\\";
+
+            granted, text := managed_run(sprint("%/System32/icacls.exe", system), native, "/grant", sprint("*%:(OI)(CI)F", sid), "/q");
+            if !granted return sprint("cannot give yourself rights on %: %", folder, text);
+        }
+    }
+
+    return "";
+}
+
 // Unpacks the `.tar.gz` at `archive` into the folder `into`, without its top folder: an error text, empty when it worked.
 managed_unpack :: (archive: string, into: string) -> string {
     bytes, read_failure := Files.read_all(archive);
@@ -597,7 +644,29 @@ managed_default_socket_dir :: (data: string) -> string {
     inside := sprint("%/sock", data);
     if inside.count + 16 <= 100 return inside;
 
+    free(inside);
+
     return sprint("/tmp/jacket-pg-%", slice(Digest.to_hex(Digest.digest(.SHA256, data)), 0, 16));
+}
+
+// Makes `folder` this user's alone, or says why it cannot be trusted: under /tmp another user can have made it first,
+// and whoever owns it can put their own server where clients connect.
+#if OS != .WINDOWS {
+    managed_private_folder :: (folder: string) -> error: string {
+        info, failure := Files.stat(folder, follow_links = false);
+        if Files.failed(failure) return sprint("cannot inspect the socket folder %: %", folder, Files.describe(failure));
+
+        status: POSIX_Files.stat_t;
+
+        if info.kind != .DIRECTORY || POSIX_Files.stat(temp_c_string(folder), *status) != 0 || status.st_uid != POSIX_Files.geteuid() {
+            return sprint("the socket folder % is not a folder of this user's; remove it or set Managed_Settings.socket_dir", folder);
+        }
+
+        closed := Files.set_permissions(folder, 0x1C0); // 0700
+        if Files.failed(closed) return sprint("cannot make the socket folder % private: %", folder, Files.describe(closed));
+
+        return "";
+    }
 }
 
 managed_conf :: (port: u16, socket_dir: string, extra: string) -> string {
@@ -607,7 +676,7 @@ managed_conf :: (port: u16, socket_dir: string, extra: string) -> string {
     print_to_builder(*builder, "port = %\n", port);
 
     if socket_dir {
-        print_to_builder(*builder, "listen_addresses = ''\nunix_socket_directories = '%'\n", socket_dir);
+        print_to_builder(*builder, "listen_addresses = ''\nunix_socket_directories = '%'\nunix_socket_permissions = 0700\n", socket_dir);
     } else {
         print_to_builder(*builder, "listen_addresses = '127.0.0.1'\n");
     }

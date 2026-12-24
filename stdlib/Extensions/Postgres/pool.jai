@@ -32,6 +32,8 @@ Pool :: struct {
     changed: Io.Condition;
     closed: bool;
     maintaining: bool; // the background fiber runs: the pool is not freed under it
+    allocator: Allocator; // the creator's: what the pool and its connections keep is allocated here
+    acquiring: s64; // fibers inside `take_connection`: the pool is not freed under them either
     thread_index: u32;
     maintainer: Io.Fiber_Handle;
 }
@@ -46,6 +48,8 @@ create_pool :: (config: Config, settings := Pool_Config.{}) -> *Pool, Pg_Error {
     if settings.min_idle > settings.max_size return null, make_error(.CONFIG, "min_idle is more than max_size");
 
     pool := New(Pool);
+    pool.allocator = context.allocator;
+    pool.idle.allocator = pool.allocator;
     pool.config = copy_config(config);
     pool.settings = settings;
     pool.thread_index = context.thread_index;
@@ -70,8 +74,7 @@ close :: (pool: *Pool) {
     pool.open -= pool.idle.count;
     pool.idle.count = 0;
     Io.notify_all(*pool.changed);
-
-    if pool.open == 0 && !pool.maintaining free(pool);
+    free_if_done(pool);
 }
 
 // A connection for this fiber alone, until `release`. Waits for one when `max_size` are in use,
@@ -97,6 +100,11 @@ acquire :: (pool: *Pool) -> *Connection, Pg_Error {
 // Gives a connection back. One left inside a transaction is rolled back first; a broken one, or
 // one past `max_lifetime`, is closed instead.
 //
+// The next borrower gets a session as it was after login: settings, the role, `listen`s, advisory
+// locks, temporary tables, cursors and statements prepared under names of its own (`PREPARE`, `prepare`) are undone,
+// by statements sent along with that borrower's first request. Statements the library prepared and cached are kept,
+// except after a borrower that prepared its own.
+//
 // - pool: the pool.
 // - c: a connection from `acquire` on this pool.
 release :: (pool: *Pool, c: *Connection) {
@@ -114,12 +122,21 @@ release :: (pool: *Pool, c: *Connection) {
 
     drop_notifications(c);
 
+    // Closing rolls the batch back; the next borrower's request would commit it.
+    if c.batch_open c.broken = true;
+
     if !c.broken && c.status != .IDLE {
         // The borrower's deadline or cancel may have ended the transaction's work: finish anyway.
         Io.with_grace(c.cancel_timeout, #code {
             error := execute_script(c, "rollback");
             if error.kind != .NONE c.broken = true;
         });
+    }
+
+    // What the borrower left on the session is undone ahead of the next one's first request.
+    if c.used {
+        c.used = false;
+        c.reset_due = true;
     }
 
     if pool.closed || c.broken || c.status != .IDLE || expired(pool, c) {
@@ -129,6 +146,59 @@ release :: (pool: *Pool, c: *Connection) {
 
     array_add(*pool.idle, .{ c, now_milliseconds() });
     Io.notify_one(*pool.changed);
+}
+
+// `set session authorization default` also leaves a role set with `set role`, and `reset all` puts back
+// the settings the connection logged in with.
+SESSION_RESET :: "set session authorization default; reset all; close all; unlisten *; select pg_advisory_unlock_all(); discard sequences; discard temp";
+
+// Puts the reset of a connection that is due one at the front of `out`, which is empty between requests.
+queue_session_reset :: (c: *Connection) {
+    if !c.reset_due return;
+
+    c.reset_due = false;
+
+    // Still unsent from a request that failed before it could send.
+    if c.reset_queued return;
+
+    c.reset_queued = true;
+
+    reset := SESSION_RESET;
+
+    if c.own_statements {
+        // Only all of them can be named from here, so the library's own go too and are prepared again.
+        c.own_statements = false;
+        reset = tprint("%; deallocate all", SESSION_RESET);
+        forget_all_statements(*c.statements);
+    }
+
+    begin_message(c, #char "Q");
+    put_cstring(*c.out, reset);
+    end_message(c);
+}
+
+// Reads the answer to the reset up to its ReadyForQuery. A connection the server would not reset is
+// not used further.
+read_session_reset :: (c: *Connection) -> Pg_Error {
+    failure: Pg_Error;
+
+    while true {
+        type, body, error := read_one_message(c);
+        if error.kind != .NONE return error;
+
+        // What the last borrower was listening for is not this one's.
+        if type == #char "A" continue;
+        if handle_async(c, type, body) continue;
+
+        if type == #char "E" && failure.kind == .NONE failure = parse_server_error(body);
+        if type == #char "Z" break;
+    }
+
+    c.reset_unread = false;
+
+    if failure.kind != .NONE c.broken = true;
+
+    return failure;
 }
 
 // A round trip that runs nothing: an empty Sync. Fails if the connection is dead.
@@ -258,6 +328,13 @@ transaction :: (c: *Connection, body: (tx: *Connection) -> Pg_Error, options := 
 #scope_module
 
 take_connection :: (pool: *Pool) -> *Connection, Pg_Error {
+    pool.acquiring += 1;
+
+    defer {
+        pool.acquiring -= 1;
+        free_if_done(pool);
+    }
+
     while true {
         if pool.closed return null, make_error(.USAGE, "the pool is closed");
 
@@ -276,6 +353,7 @@ take_connection :: (pool: *Pool) -> *Connection, Pg_Error {
                 if error.kind == .TIMED_OUT || error.kind == .CANCELED {
                     // The borrower ran out of time, not the connection.
                     array_add(*pool.idle, entry);
+                    Io.notify_one(*pool.changed);
                     return null, error;
                 }
 
@@ -290,7 +368,15 @@ take_connection :: (pool: *Pool) -> *Connection, Pg_Error {
 
         if pool.open < pool.settings.max_size {
             pool.open += 1;
-            c, error := connect(pool.config);
+            c: *Connection;
+            error: Pg_Error;
+
+            {
+                // The connection stays in the pool long after this borrower.
+                push_allocator(pool.allocator);
+
+                c, error = connect(pool.config);
+            }
 
             if error.kind != .NONE {
                 slot_freed(pool); // free for another try
@@ -321,14 +407,21 @@ slot_freed :: (pool: *Pool) {
     pool.open -= 1;
 
     if pool.closed {
-        if pool.open == 0 && !pool.maintaining free(pool);
+        free_if_done(pool);
         return;
     }
 
     Io.notify_one(*pool.changed);
 }
 
+// Frees a closed pool once nothing is left that would read it: no connection, no fiber.
+free_if_done :: (pool: *Pool) {
+    if pool.closed && pool.open == 0 && !pool.maintaining && !pool.acquiring free(pool);
+}
+
 free :: (pool: *Pool) {
+    push_allocator(pool.allocator);
+
     array_free(pool.idle);
     free(*pool.config);
     // Not `free(pool)`: that is this procedure.
@@ -359,7 +452,7 @@ MAINTAIN_INTERVAL :: 1_000;
 maintain :: (pool: *Pool) {
     defer {
         pool.maintaining = false;
-        if pool.closed && pool.open == 0 free(pool);
+        free_if_done(pool);
     }
 
     while !pool.closed {

@@ -18,7 +18,17 @@ Base64 :: #import "Base64";
     chmod_open :: (path: string) {
         POSIX.chmod(temp_c_string(path), 0x1A4); // 0644
     }
+
+    set_variable :: (name: string, value: string) {
+        POSIX.setenv(temp_c_string(name), temp_c_string(value), 1);
+    }
 } else {
+    Windows :: #import "Windows";
+
+    set_variable :: (name: string, value: string) {
+        Windows.SetEnvironmentVariableA(temp_c_string(name), temp_c_string(value));
+    }
+
     chmod_private :: (path: string) {}
     chmod_open :: (path: string) {}
 }
@@ -27,10 +37,14 @@ main :: () {
     test_urls();
     test_conninfo();
     test_conninfo_empty();
+    test_refused_options();
     test_require_auth();
     test_saslprep();
     test_scram();
     test_passfile();
+    test_dotenv_is_temporary();
+    test_missing_migrations_folder();
+    test_schema_target_without_migrations();
     test_ssl_options();
     test_sqlstates();
     test_uuids();
@@ -290,9 +304,20 @@ test_conninfo :: () {
     assert(error.kind == .NONE && config.min_protocol_version == .V3_0 && config.max_protocol_version == .LATEST);
     Pg.free(*config);
 
+    // The system's own roots, unless a variable names others.
+    set_variable("SSL_CERT_FILE", "");
+    set_variable("SSL_CERT_DIR", "");
     config, error = Pg.parse_config("sslrootcert=system");
     assert(error.kind == .NONE && config.ssl_mode == .VERIFY_FULL && config.ssl_root_cert_pem == "");
     Pg.free(*config);
+
+    assert(write_entire_file("system-roots.pem", "roots"));
+    set_variable("SSL_CERT_FILE", "system-roots.pem");
+    config, error = Pg.parse_config("sslrootcert=system");
+    assert(error.kind == .NONE && config.ssl_root_cert_pem == "roots");
+    Pg.free(*config);
+    set_variable("SSL_CERT_FILE", "");
+    file_delete("system-roots.pem");
 
     // libpq's error texts.
     errors :: string.[
@@ -332,6 +357,51 @@ test_conninfo :: () {
     _, found = Pg.conninfo_get(info, "port");
     assert(!found);
     Pg.free(*info);
+}
+
+// Options the client cannot honor are refused, not ignored, and `verify-full` needs a name to check.
+test_refused_options :: () {
+    refused :: (text: string, mentions: string) {
+        _, error := Pg.parse_config(text);
+        assert(error.kind == .CONFIG && contains(Pg.error_text(error), mentions), "% gave % %", text, error.kind, Pg.error_text(error));
+    }
+
+    refused("service=prod", "service");
+    refused("postgres:///app?service=prod", "service");
+    refused("host=/tmp requirepeer=postgres", "requirepeer");
+    refused("hostaddr=127.0.0.1 sslmode=verify-full", "host name must be specified");
+    refused("host=db, hostaddr=127.0.0.1,127.0.0.2 sslmode=verify-full", "host name must be specified");
+
+    set_variable("PGSERVICE", "prod");
+    config, error := Pg.parse_config("", use_environment = true);
+
+    assert(error.kind == .CONFIG && contains(Pg.error_text(error), "service"));
+    set_variable("PGSERVICE", "");
+
+    for string.["host=db hostaddr=127.0.0.1 sslmode=verify-full", "hostaddr=127.0.0.1 sslmode=verify-ca", "service='' host=db"] {
+        config, error = Pg.parse_config(it);
+        assert(error.kind == .NONE, "% gave %", it, Pg.error_text(error));
+        Pg.free(*config);
+    }
+
+    // A config built by hand is checked when it connects.
+    Io.io_run(() {
+        by_hand: Pg.Config;
+        by_hand.host = "";
+        by_hand.hostaddr = "127.0.0.1";
+        by_hand.ssl_mode = .VERIFY_FULL;
+        by_hand.user = "app";
+        db, error := Pg.connect(by_hand);
+
+        assert(!db && error.kind == .CONFIG && contains(Pg.error_text(error), "host name must be specified"), Pg.error_text(error));
+
+        // `verify-ca` checks the chain and not the name, so any certificate the system trusts would pass: it needs
+        // roots of its own.
+        by_hand.host = "db.invalid";
+        by_hand.ssl_mode = .VERIFY_CA;
+        db, error = Pg.connect(by_hand);
+        assert(!db && error.kind == .CONFIG && contains(Pg.error_text(error), "verify-ca needs a root certificate"), Pg.error_text(error));
+    });
 }
 
 test_require_auth :: () {
@@ -624,6 +694,42 @@ test_numerics :: () {
     assert(ok && f < 0 && f * 0 != f * 0);
     assert(Pg.or_else(Pg.Nullable(s64).{ null = true }, 7) == 7);
     assert(Pg.or_else(Pg.some(3), 7) == 3);
+}
+
+// A mistyped migrations folder is a problem, not a project with no migrations.
+test_missing_migrations_folder :: () {
+    migrations, problem := Pg.read_migrations("/no/such/migrations");
+
+    assert(!migrations.count && contains(problem, "no migrations folder"), "'%'", problem);
+}
+
+// A project without migrations has no schema database: its queries are checked against the server's own.
+test_schema_target_without_migrations :: () {
+    schemas: Pg.Schema_Databases;
+    target, problem := Pg.schema_target(*schemas, null, .{}, "");
+
+    assert(!problem && !target.database && !target.failed && !target.built, "'%'", problem);
+}
+
+// A value is in temporary storage, as documented: reading one leaves nothing on the heap.
+heap_allocations: s64;
+heap: Allocator;
+
+counting_heap :: (mode: Allocator_Mode, size: s64, old_size: s64, old_memory: *void, data: *void) -> *void {
+    if mode == .ALLOCATE heap_allocations += 1;
+
+    return heap.proc(mode, size, old_size, old_memory, heap.data);
+}
+
+test_dotenv_is_temporary :: () {
+    heap = context.allocator;
+
+    push_allocator(counting_heap, null);
+
+    value, found := Pg.dotenv_value("A=\"quoted\\nvalue\"", "A");
+
+    assert(found && value == "quoted\nvalue", "'%'", value);
+    assert(!heap_allocations, "% allocations on the heap", heap_allocations);
 }
 
 //= stdout

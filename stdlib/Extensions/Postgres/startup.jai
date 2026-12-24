@@ -306,6 +306,7 @@ negotiate_tls :: (c: *Connection, config: Config) -> Pg_Error {
 
         if tls_error.kind != .NONE {
             c.broken = true;
+            c.tls_failed = tls_error.io != .TIMED_OUT && tls_error.io != .CANCELED;
             if tls_error.kind == .IO return io_failure(tls_error.io, Tls.error_text(tls_error));
             return make_error(.TLS, tls_failure_text(tls_error));
         }
@@ -430,6 +431,7 @@ send_cancel_request :: (c: *Connection) -> Pg_Error {
 
     while true {
         count, io := Io.read(side.reader, buffer);
+        if io == .TIMED_OUT return io_failure(io, "the server did not finish the cancel request");
         if io != .NONE || count == 0 break;
     }
 
@@ -537,6 +539,10 @@ answer_authentication :: (c: *Connection, config: Config, user: string, code: u3
         return auth_error(c, "channel binding required but not supported by server's authentication request");
     }
 
+    // Once SCRAM has begun, only its own steps may follow: another method would take the password
+    // without the server having proved it knows it.
+    if scram.started && (code == AUTH_CLEARTEXT || code == AUTH_MD5) return protocol_error(c, "a password request in the middle of SCRAM");
+
     if code == {
         case AUTH_CLEARTEXT;
             if !c.tls_used && !config.allow_cleartext_password {
@@ -638,9 +644,15 @@ contains_zero :: (text: string) -> bool {
 // Asks the server to cancel the statement `c` is running, as libpq's PQcancel does. Meant for
 // another fiber than the one waiting for the statement (a signal handler's, say): the waiting
 // call then returns the server's "canceling statement due to user request". Does nothing useful
-// when no statement is running.
+// when no statement is running. Gives up after `Config.cancel_timeout` milliseconds.
 //
 // - c: the connection whose statement is to be stopped.
 cancel_query :: (c: *Connection) -> Pg_Error {
-    return send_cancel_request(c);
+    error: Pg_Error;
+
+    Io.with_deadline(c.cancel_timeout, #code {
+        error = send_cancel_request(c);
+    });
+
+    return error;
 }

@@ -7,8 +7,8 @@
 Io :: #import "Extensions/Io";
 Pg :: #import "Extensions/Postgres";
 
-MIGRATIONS :: #run Pg.load_migrations("migrations");
-BAD :: #run Pg.load_migrations("migrations_bad");
+MIGRATIONS :: #run,host Pg.load_migrations("migrations");
+BAD :: #run,host Pg.load_migrations("migrations_bad");
 
 port: u16;
 
@@ -169,6 +169,68 @@ test_migrate :: (port: u16) {
     assert(error.kind == .SERVER && failure.name == "0004_quiet" && failure.line == 3, "% %", failure.name, failure.line);
 
     assert(notices.count == 0, "the migrations sent notices: %", notices);
+
+    test_in_caller_transaction(db);
+    reset(db);
+    test_search_path(db);
+}
+
+// A migration may change `search_path` (a pg_dump script empties it). The run still records it in
+// the same table, and the next migration and the caller get the path the connection had.
+test_search_path :: (db: *Pg.Connection) {
+    migration :: (version: s64, name: string, sql: string, transaction := true) -> Pg.Migration {
+        return .{ version = version, name = name, sql = sql, sha256 = name, transaction = transaction };
+    }
+
+    migrations := Pg.Migration.[
+        migration(1, "0001_dump", "select pg_catalog.set_config('search_path', '', false); create table public.mig_teams(id int)"),
+        migration(2, "0002_elsewhere", "create schema mig_app; set search_path = mig_app"),
+        migration(3, "0003_after", "alter table mig_teams add column name text"),
+        migration(4, "0004_alone", "set search_path = mig_app", false),
+        migration(5, "0005_after", "create table mig_partial(id int)"),
+    ];
+
+    applied, error := Pg.migrate(db, migrations);
+
+    assert(error.kind == .NONE && applied == 5, "% %", applied, Pg.error_text(error));
+    applied, error = Pg.migrate(db, migrations);
+    assert(error.kind == .NONE && applied == 0, "% %", applied, Pg.error_text(error));
+
+    result:, error = Pg.query_dynamic(db, "select to_regclass('public.mig_partial') is not null, (select count(*) from public.jacket_migrations)");
+
+    assert(error.kind == .NONE, "%", Pg.error_text(error));
+    public_table, _ := Pg.get(*result, 0, 0, bool);
+    rows, _ := Pg.get(*result, 0, 1, s64);
+
+    assert(public_table && rows == 5, "% %", public_table, rows);
+    Pg.free(*result);
+    error = Pg.execute_script(db, "drop schema mig_app");
+    assert(error.kind == .NONE, "%", Pg.error_text(error));
+}
+
+// Each migration begins and ends a transaction, which would end the caller's: a failing one would
+// undo the caller's work, and a passing one would commit it. So a caller's transaction is refused.
+test_in_caller_transaction :: (db: *Pg.Connection) {
+    error := Pg.execute_script(db, "begin; create temp table mig_callers(x int)");
+
+    assert(error.kind == .NONE, "%", Pg.error_text(error));
+
+    bad := BAD[0];
+    bad.version = 4;
+    applied:, error = Pg.migrate(db, .[MIGRATIONS[0], MIGRATIONS[1], MIGRATIONS[2], bad]);
+
+    assert(error.kind == .USAGE && applied == 0, "%", Pg.error_text(error));
+    assert(db.status == .IN_TRANSACTION, "status %", db.status);
+
+    result:, error = Pg.query_dynamic(db, "select to_regclass('mig_callers') is not null");
+
+    assert(error.kind == .NONE, "%", Pg.error_text(error));
+    there, _ := Pg.get(*result, 0, 0, bool);
+
+    assert(there, "the caller's table is gone");
+    Pg.free(*result);
+    error = Pg.execute_script(db, "rollback");
+    assert(error.kind == .NONE, "%", Pg.error_text(error));
 }
 
 //= stdout

@@ -26,8 +26,11 @@ Schema_Databases :: struct {
 // - state: what earlier calls learned; updated here.
 // - db: a connection to the server's own database.
 // - config: how `db` was reached; a database that gets built is connected to the same way.
-// - folder: the project's migrations folder.
+// - folder: the project's migrations folder; empty for a project without migrations, whose queries are checked
+//   against the server's own database.
 schema_target :: (state: *Schema_Databases, db: *Connection, config: Config, folder: string) -> Schema_Target, problem: string {
+    if !folder return .{}, "";
+
     migrations, problem := read_migrations(folder,, temp);
     if problem return .{}, problem;
     if !migrations.count return .{}, "";

@@ -91,7 +91,7 @@ dotenv_text :: (text: string) -> string {
             index += 1;
         }
 
-        return builder_to_string(*builder);
+        return builder_to_string(*builder,, temp);
     }
 
     // Unquoted: a `#` after whitespace starts a comment.

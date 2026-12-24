@@ -40,8 +40,8 @@ Migration_Failure :: struct {
 MIGRATIONS_TABLE :: "jacket_migrations";
 
 // The migrations in `folder`, sorted by version, for embedding: `#run load_migrations(...)`.
-// A relative folder starts at the calling file's folder. A badly named file or a repeated version
-// stops the compile.
+// A relative folder starts at the calling file's folder. A badly named file or a repeated version,
+// or a folder that is not there, stops the compile.
 //
 // - folder: the migrations folder.
 // - location: the call site, which a relative `folder` starts from. Leave the default.
@@ -68,6 +68,12 @@ read_migrations :: (folder: string, relative_to := "") -> [] Migration, problem:
     }
 
     migrations: [..] Migration;
+
+    // A folder that is not there would pass for one with no migrations, and `migrate` would succeed having done nothing.
+    directory, found := File_Utilities.is_directory(path);
+
+    if !found || !directory return .[], tprint("there is no migrations folder %", path);
+
     files := File_Utilities.file_list(path);
 
     for file: files {
@@ -116,7 +122,7 @@ schema_hash :: (migrations: [] Migration) -> string {
 // Applies the pending migrations in order, each in its own transaction, and returns how many it
 // applied. An advisory lock keeps two processes from migrating at once. It refuses (applying
 // nothing) when an applied migration changed or disappeared, or a pending one is numbered below
-// the newest applied one, unless `options` allows it.
+// the newest applied one, unless `options` allows it. The connection must not be in a transaction.
 //
 // - c: the connection to migrate.
 // - migrations: all the migrations, applied or not.
@@ -134,6 +140,9 @@ migrate :: (c: *Connection, migrations: [] Migration, options := Migrate_Options
 // - failure: set when a migration fails.
 // - options: what to allow.
 migrate_reporting :: (c: *Connection, migrations: [] Migration, failure: *Migration_Failure, options := Migrate_Options.{}) -> applied: s64, Pg_Error {
+    // A migration's `begin` and `commit` or `rollback` would end the caller's transaction.
+    if c.status != .IDLE return 0, make_error(.USAGE, "migrate needs a connection that is not in a transaction");
+
     error := execute_script(c, "select pg_advisory_lock(hashtext('jacket_migrations'))");
     if error.kind != .NONE return 0, error;
 
@@ -148,13 +157,19 @@ migrate_reporting :: (c: *Connection, migrations: [] Migration, failure: *Migrat
     refusal := check_status(status, options);
     if refusal.kind != .NONE return 0, refusal;
 
+    // A migration may set `search_path` (a pg_dump script empties it); each one starts, and the
+    // run ends, with the connection's own.
+    path:, error = search_path(c);
+
+    if error.kind != .NONE return 0, error;
+
     applied := 0;
 
     for migration: migrations {
         state := status[it_index].state;
         if state != .PENDING && state != .OUT_OF_ORDER continue;
 
-        error = apply_migration(c, migration, it_index, failure);
+        error = apply_migration(c, migration, it_index, path, failure);
         if error.kind != .NONE return applied, error;
 
         applied += 1;
@@ -336,7 +351,28 @@ check_status :: (status: [] Migration_Status, options: Migrate_Options) -> Pg_Er
     return .{};
 }
 
-apply_migration :: (c: *Connection, migration: Migration, index: s64, failure: *Migration_Failure) -> Pg_Error {
+// The connection's `search_path`, in temporary storage.
+search_path :: (c: *Connection) -> string, Pg_Error {
+    result, error := query_dynamic(c, "select current_setting('search_path')");
+
+    if error.kind != .NONE return "", error;
+
+    defer free(*result);
+
+    path, _ := get(*result, 0, 0, string);
+
+    return copy_temporary_string(path), .{};
+}
+
+set_search_path :: (c: *Connection, path: string) -> Pg_Error {
+    result, error := query_dynamic(c, "select set_config('search_path', $1, false)", path);
+
+    free(*result);
+
+    return error;
+}
+
+apply_migration :: (c: *Connection, migration: Migration, index: s64, path: string, failure: *Migration_Failure) -> Pg_Error {
     started := current_time_monotonic();
 
     if migration.transaction {
@@ -344,6 +380,7 @@ apply_migration :: (c: *Connection, migration: Migration, index: s64, failure: *
         if error.kind != .NONE return error;
 
         error = execute_script(c, migration.sql);
+        if error.kind == .NONE error = set_search_path(c, path);
         if error.kind == .NONE error = record_migration(c, migration, started);
         if error.kind == .NONE error = execute_script(c, "commit");
 
@@ -372,9 +409,13 @@ apply_migration :: (c: *Connection, migration: Migration, index: s64, failure: *
 
         if error.kind != .NONE {
             failure.* = migration_failure(migration.name, index, migration.sql, it, error);
+            set_search_path(c, path); // the statement's own error is the one to report
             return failed_migration(migration, error);
         }
     }
+
+    error := set_search_path(c, path);
+    if error.kind != .NONE return error;
 
     return record_migration(c, migration, started);
 }

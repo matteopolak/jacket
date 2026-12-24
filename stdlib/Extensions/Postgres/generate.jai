@@ -119,6 +119,12 @@ schema_source :: (catalog: Catalog, hash: string) -> source: string, problem: st
     names, problem := assign_names(catalog);
     if problem return "", problem;
 
+    for key: catalog.foreign_keys {
+        if !key.columns.count || key.columns.count != key.target_columns.count {
+            return "", tprint("a foreign key from %.% to %.% does not pair its columns", key.schema, key.table, key.target_schema, key.target_table);
+        }
+    }
+
     builder: String_Builder;
     builder.allocator = temp;
 

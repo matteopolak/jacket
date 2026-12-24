@@ -59,22 +59,54 @@ Format :: enum u16 {
 
 #scope_module
 
-// Sets `out` to the member of `T` whose Postgres label is `text`: a comparison per member, written
-// for `T` when the program compiles.
+// Sets `out` to the member of `T` whose Postgres label is `text`.
 enum_from_label :: (text: string, out: *$T) -> bool {
-    #insert -> string {
-        info := cast(*Type_Info_Enum) type_info(T);
-        builder: String_Builder;
-        builder.allocator = temp;
+    LABELS :: #run enum_labels(type_info(T));
 
-        for info.values {
-            print_to_builder(*builder, "if text == % {\n    out.* = cast,no_check(T) %;\n    return true;\n}\n", jai_string(enum_label(info.names[it_index]),, temp), it);
-        }
+    value, found := Text.enum_from_name(T, text, LABELS);
 
-        return builder_to_string(*builder);
-    };
+    if found out.* = value;
+
+    return found;
+}
+
+// Whether a binary value of type `oid` has the layout of one of `types`. COPY sends no types (0),
+// so there the layout is what the program says it is.
+binary_is :: (oid: u32, types: ..Oid) -> bool {
+    if !oid return true;
+
+    for types if oid == xx it return true;
 
     return false;
+}
+
+// The other types that hold an unsigned integer: xid, cid, xid8 and the `reg` types (regproc,
+// regprocedure, regoper, regoperator, regclass, regtype, regconfig, regdictionary, regnamespace,
+// regrole, regcollation).
+IDENTIFIER_OIDS :: u32.[28, 29, 5069, 24, 2202, 2203, 2204, 2205, 2206, 3734, 3769, 4089, 4096, 4191];
+
+// Whether a binary value of type `oid` is an unsigned integer: an object id, a transaction id or
+// a `reg` type.
+is_binary_identifier :: (oid: u32) -> bool {
+    if oid == xx Oid.OID return true;
+
+    for IDENTIFIER_OIDS if it == oid return true;
+
+    return false;
+}
+
+// The integer a binary int2, int4, int8 or object id holds.
+decode_binary_integer :: (bytes: [] u8, oid: u32) -> s64, bool {
+    identifier := is_binary_identifier(oid);
+
+    if !identifier && !binary_is(oid, .INT2, .INT4, .INT8) return 0, false;
+
+    if bytes.count == 2 return cast,no_check(s16) read_u16(bytes.data), true;
+    if bytes.count == 4 && identifier return read_u32(bytes.data), true;
+    if bytes.count == 4 return cast,no_check(s32) read_u32(bytes.data), true;
+    if bytes.count == 8 return cast,no_check(s64) read_u64(bytes.data), true;
+
+    return 0, false;
 }
 
 // Decodes one non-null value into `out`. Returns "" on success, otherwise why it failed.
@@ -84,6 +116,7 @@ decode :: (bytes: [] u8, format: Format, oid: u32, out: *$T, json: *Json_Layers 
 
     #if T == bool {
         if binary {
+            if !binary_is(oid, .BOOL) return tprint("a binary % is not a bool", type_name(oid));
             if bytes.count != 1 return "a binary bool is one byte";
             out.* = bytes[0] != 0;
         } else {
@@ -102,11 +135,9 @@ decode :: (bytes: [] u8, format: Format, oid: u32, out: *$T, json: *Json_Layers 
         value: s64;
 
         if binary {
-            if bytes.count == 2 value = cast,no_check(s16) read_u16(bytes.data);
-            else if bytes.count == 4 && oid == xx Oid.OID value = read_u32(bytes.data);
-            else if bytes.count == 4 value = cast,no_check(s32) read_u32(bytes.data);
-            else if bytes.count == 8 value = cast,no_check(s64) read_u64(bytes.data);
-            else return tprint("a binary % is not an integer", type_name(oid));
+            valid: bool;
+            value, valid = decode_binary_integer(bytes, oid);
+            if !valid return tprint("a binary % is not an integer", type_name(oid));
         } else {
             valid: bool;
             rest: string;
@@ -132,14 +163,27 @@ decode :: (bytes: [] u8, format: Format, oid: u32, out: *$T, json: *Json_Layers 
         value: float64;
 
         if binary {
-            if bytes.count == 4 {
+            if bytes.count == 4 && binary_is(oid, .FLOAT4) {
                 bits := read_u32(bytes.data);
                 value = (cast(*float32) *bits).*;
-            } else if bytes.count == 8 {
+            } else if bytes.count == 8 && binary_is(oid, .FLOAT8) {
                 bits := read_u64(bytes.data);
                 value = (cast(*float64) *bits).*;
+            } else if oid == xx Oid.NUMERIC {
+                number: Numeric;
+                why := decode_numeric_binary(bytes, *number);
+
+                if why return why;
+
+                valid: bool;
+                value, valid = numeric_to_float64(number);
+                if !valid return tprint("\"%\" is not a number", number.text);
             } else {
-                return tprint("a binary % is not a float", type_name(oid));
+                // Integers convert, as their text does.
+                integer, valid := decode_binary_integer(bytes, oid);
+                if !oid || !valid return tprint("a binary % is not a float", type_name(oid));
+
+                value = cast(float64) integer;
             }
         } else {
             if text == "NaN" value = FLOAT64_NAN;
@@ -189,7 +233,7 @@ decode :: (bytes: [] u8, format: Format, oid: u32, out: *$T, json: *Json_Layers 
                 document, why := json_document(bytes, format, oid);
                 if why return why;
                 text = document;
-            } else if !is_text_like(oid) {
+            } else if oid && !is_text_like(oid) {
                 return tprint("binary % is not text; read it as [] u8, or use text results", type_name(oid));
             }
         }
@@ -212,6 +256,7 @@ decode :: (bytes: [] u8, format: Format, oid: u32, out: *$T, json: *Json_Layers 
         return "";
     } else #if T == Sql_Uuid {
         if binary {
+            if !binary_is(oid, .UUID) return tprint("a binary % is not a uuid", type_name(oid));
             if bytes.count != 16 return "a binary uuid is 16 bytes";
             memcpy(out.bytes.data, bytes.data, 16);
         } else {
@@ -223,8 +268,15 @@ decode :: (bytes: [] u8, format: Format, oid: u32, out: *$T, json: *Json_Layers 
         return "";
     } else #if T == Timestamp || T == Local_Timestamp {
         if binary {
+            // A wall-clock reading is not an instant's, but an instant can be read from either.
+            fits := binary_is(oid, .TIMESTAMP);
+
+            #if T == Timestamp fits = binary_is(oid, .TIMESTAMP, .TIMESTAMPTZ);
+            if !fits return tprint("a binary % is not a %", type_name(oid), T);
             if bytes.count != 8 return "a binary timestamp is 8 bytes";
+
             out.microseconds = cast,no_check(s64) read_u64(bytes.data);
+
             return "";
         }
 
@@ -235,6 +287,7 @@ decode :: (bytes: [] u8, format: Format, oid: u32, out: *$T, json: *Json_Layers 
         return "";
     } else #if T == Sql_Date {
         if binary {
+            if !binary_is(oid, .DATE) return tprint("a binary % is not a date", type_name(oid));
             if bytes.count != 4 return "a binary date is 4 bytes";
             out.days = cast,no_check(s32) read_u32(bytes.data);
             return "";
@@ -248,6 +301,7 @@ decode :: (bytes: [] u8, format: Format, oid: u32, out: *$T, json: *Json_Layers 
         return "";
     } else #if T == Sql_Time {
         if binary {
+            if !binary_is(oid, .TIME) return tprint("a binary % is not a time", type_name(oid));
             if bytes.count != 8 return "a binary time is 8 bytes";
             out.microseconds = cast,no_check(s64) read_u64(bytes.data);
             return "";
@@ -261,6 +315,7 @@ decode :: (bytes: [] u8, format: Format, oid: u32, out: *$T, json: *Json_Layers 
         return "";
     } else #if T == Sql_Interval {
         if binary {
+            if !binary_is(oid, .INTERVAL) return tprint("a binary % is not an interval", type_name(oid));
             if bytes.count != 16 return "a binary interval is 16 bytes";
 
             out.microseconds = cast,no_check(s64) read_u64(bytes.data);
@@ -285,8 +340,13 @@ decode :: (bytes: [] u8, format: Format, oid: u32, out: *$T, json: *Json_Layers 
 
         return "";
     } else #if T == Numeric {
-        if binary return decode_numeric_binary(bytes, out);
+        if binary {
+            if !binary_is(oid, .NUMERIC) return tprint("a binary % is not a numeric", type_name(oid));
+            return decode_numeric_binary(bytes, out);
+        }
+
         out.text = text;
+
         return "";
     } else #if type_info(T).type == .ARRAY {
         if binary return decode_array_binary(bytes, out, json);
@@ -307,13 +367,13 @@ ARRAY_TYPES :: struct {
     array: Oid;
     element: Oid;
 } .[
-.{ .BOOL_ARRAY, .BOOL }, .{ .BYTEA_ARRAY, .BYTEA }, .{ .INT2_ARRAY, .INT2 }, .{ .INT4_ARRAY, .INT4 },
-.{ .INT8_ARRAY, .INT8 }, .{ .TEXT_ARRAY, .TEXT }, .{ .VARCHAR_ARRAY, .VARCHAR },
-.{ .FLOAT4_ARRAY, .FLOAT4 }, .{ .FLOAT8_ARRAY, .FLOAT8 }, .{ .TIMESTAMP_ARRAY, .TIMESTAMP },
-.{ .TIMESTAMPTZ_ARRAY, .TIMESTAMPTZ }, .{ .DATE_ARRAY, .DATE }, .{ .NUMERIC_ARRAY, .NUMERIC },
-.{ .UUID_ARRAY, .UUID }, .{ .JSON_ARRAY, .JSON }, .{ .JSONB_ARRAY, .JSONB },
-.{ .CHAR_ARRAY, .CHAR }, .{ .NAME_ARRAY, .NAME }, .{ .BPCHAR_ARRAY, .BPCHAR }, .{ .OID_ARRAY, .OID },
-.{ .TIME_ARRAY, .TIME }, .{ .INTERVAL_ARRAY, .INTERVAL },
+    .{ .BOOL_ARRAY, .BOOL }, .{ .BYTEA_ARRAY, .BYTEA }, .{ .INT2_ARRAY, .INT2 }, .{ .INT4_ARRAY, .INT4 },
+    .{ .INT8_ARRAY, .INT8 }, .{ .TEXT_ARRAY, .TEXT }, .{ .VARCHAR_ARRAY, .VARCHAR },
+    .{ .FLOAT4_ARRAY, .FLOAT4 }, .{ .FLOAT8_ARRAY, .FLOAT8 }, .{ .TIMESTAMP_ARRAY, .TIMESTAMP },
+    .{ .TIMESTAMPTZ_ARRAY, .TIMESTAMPTZ }, .{ .DATE_ARRAY, .DATE }, .{ .NUMERIC_ARRAY, .NUMERIC },
+    .{ .UUID_ARRAY, .UUID }, .{ .JSON_ARRAY, .JSON }, .{ .JSONB_ARRAY, .JSONB },
+    .{ .CHAR_ARRAY, .CHAR }, .{ .NAME_ARRAY, .NAME }, .{ .BPCHAR_ARRAY, .BPCHAR }, .{ .OID_ARRAY, .OID },
+    .{ .TIME_ARRAY, .TIME }, .{ .INTERVAL_ARRAY, .INTERVAL },
 ];
 
 element_oid :: (array_oid: u32) -> u32 {
@@ -701,6 +761,10 @@ numeric_binary :: (text: string) -> string, string {
 
     count := last - first;
     if !count weight = 0;
+
+    // Postgres's own limits, which its 16-bit fields cannot go past: 131072 digits before the
+    // point and 16383 after it.
+    if weight > 0x7fff || fraction.count > 0x3fff return "", "a numeric has too many digits";
 
     put_u16(*out, cast(u16) count);
     put_u16(*out, cast,no_check(u16) weight);
@@ -1210,19 +1274,95 @@ encode_enum_array :: (value: Any) -> Param, string {
 
         if it append(*builder, ",");
 
-        append(*builder, "\"");
-
-        for label {
-            if it == #char "\"" || it == #char "\\" append(*builder, "\\");
-            print_to_builder(*builder, "%", slice(label, it_index, 1));
-        }
-
-        append(*builder, "\"");
+        append_array_text(*builder, label);
     }
 
     append(*builder, "}");
 
     return .{ data = builder_to_string(*builder) }, "";
+}
+
+// An argument for an array parameter of another type than `text[]`.
+encode_array_argument :: (value: Any) -> Param, string {
+    if is_string_list(value.type) return encode_string_array(value);
+
+    return encode_param(value);
+}
+
+// A list of strings (see `is_string_list`) as an array literal in text form, with no type, so the
+// server reads the elements as the type the statement wants: a binary `text[]` is only ever text.
+encode_string_array :: (value: Any) -> Param, string {
+    if is_nullable_info(value.type) {
+        members := (cast(*Type_Info_Struct) value.type).members;
+        list: Any;
+
+        for members {
+            at := value.value_pointer + it.offset_in_bytes;
+
+            if it.name == "null" && (cast(*bool) at).* return .{ null = true }, "";
+            if it.name == "value" list = .{ it.type, at };
+        }
+
+        return encode_string_array(list);
+    }
+
+    view := any_array_view(value);
+    element := (cast(*Type_Info_Array) value.type).element_type;
+    builder: String_Builder;
+    builder.allocator = temp;
+
+    append(*builder, "{");
+
+    for 0..view.count / element.runtime_size - 1 {
+        at := view.data + it * element.runtime_size;
+
+        if it append(*builder, ",");
+
+        text: string;
+
+        if is_nullable_info(element) {
+            item := (cast(*Nullable(string)) at).*;
+
+            if item.null {
+                append(*builder, "NULL");
+                continue;
+            }
+
+            text = item.value;
+        } else {
+            text = (cast(*string) at).*;
+        }
+
+        if contains_zero(text) return .{}, "a string parameter holds a zero byte, which Postgres text cannot store";
+
+        append_array_text(*builder, text);
+    }
+
+    append(*builder, "}");
+
+    return .{ data = builder_to_string(*builder) }, "";
+}
+
+// One element of an array literal, quoted.
+append_array_text :: (builder: *String_Builder, text: string) {
+    append(builder, "\"");
+
+    for text {
+        if it == #char "\"" || it == #char "\\" append(builder, "\\");
+        append(builder, it);
+    }
+
+    append(builder, "\"");
+}
+
+// The labels of an enum's members, in declaration order.
+enum_labels :: (info: *Type_Info) -> [] string {
+    names := (cast(*Type_Info_Enum) info).names;
+    labels := NewArray(names.count, string,, temp);
+
+    for names labels[it_index] = enum_label(it);
+
+    return labels;
 }
 
 // The label of a Jai enum value, as a Postgres enum spells it.

@@ -97,6 +97,12 @@ main :: () {
         Pg.free(*result);
 
         Io.close(listener);
+        test_scram_exchange_order();
+        test_message_length_is_not_trusted();
+        test_prefer_goes_on_without_tls();
+        test_cancel_has_a_deadline();
+        test_pool_closed_under_a_waiter();
+        test_timed_out_health_check_wakes_a_waiter();
         print("ok\n");
     });
 }
@@ -305,6 +311,205 @@ huge_array_reply :: () -> [] u8 {
     return out;
 }
 
+// What the login server answers, in turn: the startup message, then each message the client sends.
+login_replies: [..][] u8;
+login_messages := 0; // how many messages the client sent after the startup
+
+// A server that asks for SCRAM and then leaves out or repeats a step never proved it knows the
+// password, so the login fails.
+test_scram_exchange_order :: () {
+    listener, error := Io.tcp_listen("127.0.0.1:0");
+
+    assert(error == .NONE, "listen");
+
+    Io.spawn(serve_login, listener);
+    url := tprint("postgres://fake:secret@127.0.0.1:%/fake?sslmode=disable&connect_timeout=5", Io.local_address(listener).port);
+    sasl := authentication(10, "SCRAM-SHA-256\0\0");
+    // A signature of 32 zero bytes, which nothing but an unfinished exchange would expect.
+    signature := authentication(12, "v=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=");
+
+    accepted: [..] u8;
+    accepted.allocator = temp;
+    array_add(*accepted, ..signature);
+    array_add(*accepted, ..authentication(0, ""));
+    message(*accepted, #char "Z", .[#char "I"]);
+
+    // The final message without the client's proof ever having been sent.
+    refused_login(url, .[sasl, accepted], 1);
+    // A cleartext password request in the middle of SCRAM must not get the password.
+    refused_login(tprint("%&require_auth=password,scram-sha-256", url), .[sasl, authentication(3, "")], 1);
+    // A second start of SCRAM.
+    refused_login(url, .[sasl, sasl], 1);
+
+    Io.close(listener);
+}
+
+// The length of a message is only a claim: memory is taken for the bytes that arrive.
+test_message_length_is_not_trusted :: () {
+    listener, error := Io.tcp_listen("127.0.0.1:0");
+
+    assert(error == .NONE, "listen");
+
+    Io.spawn((listener: Io.Tcp_Listener) {
+        stream, error := Io.accept(listener);
+        if error != .NONE return;
+
+        startup: [512] u8;
+
+        Io.read(stream, startup);
+        write_all(stream, .[#char "R", 0x3f, 0xff, 0xff, 0xff, 0, 0, 0, 0]); // almost a gibibyte
+        Io.close(stream);
+    }, listener);
+
+    config, config_error := Pg.parse_config(tprint("postgres://u@127.0.0.1:%/d?sslmode=disable&connect_timeout=5", Io.local_address(listener).port));
+
+    assert(config_error.kind == .NONE, Pg.error_text(config_error));
+
+    {
+        parent = context.allocator;
+        push_allocator(small_allocations, null);
+        db, connect_error := Pg.connect(config);
+
+        assert(!db && connect_error.kind != .NONE, "a message that never came was accepted");
+    }
+
+    Pg.free(*config);
+    Io.close(listener);
+}
+
+// sslmode=prefer: "first try an SSL connection; if that fails, try a non-SSL connection". The server
+// offers TLS and then ends the connection, or answers the handshake with something else.
+test_prefer_goes_on_without_tls :: () {
+    serve_broken_tls :: (server: *Broken_Tls) {
+        while true {
+            stream, error := Io.accept(server.listener);
+            if error != .NONE return;
+
+            defer Io.close(stream);
+
+            header: [8] u8;
+            if !read_exactly(stream, header) continue;
+
+            if read32(array_view(header, 4, 4)) == 80877103 { // SSLRequest
+                server.requests += 1;
+                write_all(stream, .[#char "S"]);
+
+                hello: [4096] u8;
+
+                Io.read(stream, hello);
+                write_all(stream, cast([] u8) server.answer);
+                continue;
+            }
+
+            rest := NewArray(read32(header) - 8, u8,, temp);
+            if !read_exactly(stream, rest) continue;
+
+            server.plain += 1;
+            write_all(stream, .[#char "R", 0, 0, 0, 8, 0, 0, 0, 0, #char "Z", 0, 0, 0, 5, #char "I"]);
+            Io.read(stream, header);
+        }
+    }
+
+    for string.["", "this is not a TLS record"] {
+        server: Broken_Tls;
+        server.answer = it;
+        error: Io.Io_Error;
+        server.listener, error = Io.tcp_listen("127.0.0.1:0");
+
+        assert(error == .NONE, "listen");
+        Io.spawn(serve_broken_tls, *server);
+
+        for mode: string.["prefer", "require"] {
+            config, config_error := Pg.parse_config(tprint("postgres://u@127.0.0.1:%/d?sslmode=%&connect_timeout=5", Io.local_address(server.listener).port, mode));
+
+            assert(config_error.kind == .NONE, Pg.error_text(config_error));
+            db, connect_error := Pg.connect(config);
+
+            if mode == "prefer" {
+                assert(connect_error.kind == .NONE, "prefer did not go on without TLS: %", Pg.error_text(connect_error));
+                assert(server.requests == 1 && server.plain == 1, "% TLS and % plain attempts", server.requests, server.plain);
+                Pg.close(db);
+            } else {
+                assert(!db && connect_error.kind != .NONE, "require connected without TLS");
+                assert(server.requests == 2 && server.plain == 1, "% TLS and % plain attempts", server.requests, server.plain);
+            }
+
+            Pg.free(*config);
+        }
+
+        Io.close(server.listener);
+        Io.sleep(10); // the server's fiber leaves before its state does
+    }
+}
+
+Broken_Tls :: struct {
+    listener: Io.Tcp_Listener;
+    answer: string;
+    requests: int;
+    plain: int;
+}
+
+// Logs in to the login server, which must fail, with `sent` messages from the client after the startup.
+refused_login :: (url: string, replies: [][] u8, sent: int) {
+    array_reset_keeping_memory(*login_replies);
+    array_add(*login_replies, ..replies);
+    login_messages = 0;
+
+    config, config_error := Pg.parse_config(url);
+
+    assert(config_error.kind == .NONE, Pg.error_text(config_error));
+    defer Pg.free(*config);
+
+    config.allow_cleartext_password = true;
+    db, error := Pg.connect(config);
+
+    assert(!db && error.kind == .PROTOCOL, "a broken SCRAM exchange gave % (%)", error.kind, Pg.error_text(error));
+    assert(login_messages == sent, "the client sent % messages, not %", login_messages, sent);
+}
+
+authentication :: (code: s64, data: string) -> [] u8 {
+    body: [..] u8;
+    body.allocator = temp;
+    put32(*body, code);
+    array_add(*body, ..cast([] u8) data);
+
+    out: [..] u8;
+    out.allocator = temp;
+    message(*out, #char "R", body);
+
+    return out;
+}
+
+serve_login :: (listener: Io.Tcp_Listener) {
+    while true {
+        stream, error := Io.accept(listener);
+        if error != .NONE return;
+
+        defer Io.close(stream, now = true);
+
+        header: [4] u8;
+        if !read_exactly(stream, header) continue;
+
+        startup := NewArray(read32(header) - 4, u8,, temp);
+        if !read_exactly(stream, startup) continue;
+
+        for login_replies {
+            if !write_all(stream, it) break;
+
+            type: [1] u8;
+            if !read_exactly(stream, type) break;
+
+            length: [4] u8;
+            if !read_exactly(stream, length) break;
+
+            body := NewArray(read32(length) - 4, u8,, temp);
+            if !read_exactly(stream, body) break;
+
+            if type[0] != #char "X" login_messages += 1;
+        }
+    }
+}
+
 // Passes requests to `parent`, failing the test on one over a mebibyte.
 parent: Allocator;
 
@@ -482,6 +687,247 @@ put_cstring :: (out: *[..] u8, text: string) {
 
 read32 :: (bytes: [] u8) -> s64 {
     return ((cast(s64) bytes[0]) << 24) | ((cast(s64) bytes[1]) << 16) | ((cast(s64) bytes[2]) << 8) | bytes[3];
+}
+
+// A server that takes a cancel request and never closes its connection does not hold the caller.
+test_cancel_has_a_deadline :: () {
+    listener, error := Io.tcp_listen("127.0.0.1:0");
+
+    assert(error == .NONE);
+
+    Io.spawn((listener: Io.Tcp_Listener) {
+        // Trust login with a cancel key, then silence on both connections.
+        greeting := u8.[#char "R", 0, 0, 0, 8, 0, 0, 0, 0, #char "K", 0, 0, 0, 12, 0, 0, 0, 1, 0, 0, 0, 2, #char "Z", 0, 0, 0, 5, #char "I"];
+        startup: [512] u8;
+
+        first, _ := Io.accept(listener);
+
+        Io.read(Io.reader_of(first), startup);
+        Io.write(Io.writer_of(first), greeting);
+
+        second, _ := Io.accept(listener);
+
+        Io.read(Io.reader_of(second), startup);
+        Io.read(Io.reader_of(first), startup); // until the client closes
+
+        Io.close(second);
+        Io.close(first);
+    }, listener);
+
+    address, _ := Io.local_address(listener);
+    config, parse_error := Pg.parse_config(tprint("postgres://u@127.0.0.1:%/d?sslmode=disable", address.port));
+
+    assert(parse_error.kind == .NONE);
+
+    config.cancel_timeout = 200;
+
+    c, connect_error := Pg.connect(config);
+
+    assert(connect_error.kind == .NONE, Pg.error_text(connect_error));
+
+    Io.with_deadline(5000, #code {
+        cancel_error := Pg.cancel_query(c);
+
+        assert(cancel_error.kind != .NONE, "an unanswered cancel request was reported as sent");
+    });
+
+    Pg.close(c);
+    Pg.free(*config);
+    Io.close(listener);
+}
+
+// The pool's memory, wiped as it is freed: whoever still reads it sees a pool that is not closed.
+watched_pool: *Pg.Pool;
+underlying: Allocator;
+
+wipe_pool_on_free :: (mode: Allocator_Mode, size: s64, old_size: s64, old_memory: *void, data: *void) -> *void {
+    if mode == .FREE && old_memory && old_memory == watched_pool {
+        memset(old_memory, 0, size_of(Pg.Pool));
+        watched_pool = null;
+    }
+
+    return underlying.proc(mode, size, old_size, old_memory, underlying.data);
+}
+
+// A health check that the borrower ran out of time for gives the connection back to whoever else is waiting.
+pings: int;
+
+test_timed_out_health_check_wakes_a_waiter :: () {
+    listener, error := Io.tcp_listen("127.0.0.1:0");
+
+    assert(error == .NONE);
+
+    server := Io.spawn((listener: Io.Tcp_Listener) {
+        while true {
+            tcp, accept_error := Io.accept(listener);
+
+            if accept_error != .NONE return;
+
+            Io.spawn((tcp: Io.Tcp_Stream) {
+                greeting := u8.[#char "R", 0, 0, 0, 8, 0, 0, 0, 0, #char "Z", 0, 0, 0, 5, #char "I"];
+                ready := u8.[#char "Z", 0, 0, 0, 5, #char "I"];
+                buffer: [512] u8;
+
+                Io.read(Io.reader_of(tcp), buffer);
+                Io.write(Io.writer_of(tcp), greeting);
+
+                while true {
+                    count, read_error := Io.read(Io.reader_of(tcp), buffer);
+
+                    if read_error != .NONE || count == 0 break;
+
+                    // The first Sync is never answered.
+                    if buffer[0] != #char "S" continue;
+
+                    pings += 1;
+
+                    if pings > 1 Io.write(Io.writer_of(tcp), ready);
+                }
+
+                Io.close(tcp);
+            }, tcp);
+        }
+    }, listener);
+
+    address, _ := Io.local_address(listener);
+    config, parse_error := Pg.parse_config(tprint("postgres://u@127.0.0.1:%/d?sslmode=disable", address.port));
+
+    assert(parse_error.kind == .NONE);
+
+    pool, pool_error := Pg.create_pool(config, .{ max_size = 1, health_check_after = 0, acquire_timeout = 10_000 });
+
+    assert(pool_error.kind == .NONE, Pg.error_text(pool_error));
+
+    c, acquire_error := Pg.acquire(pool);
+
+    assert(acquire_error.kind == .NONE, Pg.error_text(acquire_error));
+    Pg.release(pool, c);
+    Io.sleep(5);
+
+    Waiter :: struct {
+        pool: *Pg.Pool;
+        done: bool;
+    }
+
+    impatient := Waiter.{ pool = pool };
+    patient := Waiter.{ pool = pool };
+
+    Io.spawn((waiter: *Waiter) {
+        Io.with_deadline(100, #code {
+            _, timed_out := Pg.acquire(waiter.pool);
+
+            assert(timed_out.kind == .TIMED_OUT, Pg.error_text(timed_out));
+        });
+        waiter.done = true;
+    }, *impatient);
+
+    Io.sleep(20);
+
+    Io.spawn((waiter: *Waiter) {
+        got, waited := Pg.acquire(waiter.pool);
+
+        assert(waited.kind == .NONE, Pg.error_text(waited));
+        Pg.release(waiter.pool, got);
+        waiter.done = true;
+    }, *patient);
+
+    for 1..300 {
+        if patient.done break;
+        Io.sleep(10);
+    }
+
+    assert(impatient.done && patient.done, "the second borrower was not told the connection is free");
+
+    Pg.close(pool);
+    Pg.free(*config);
+    Io.cancel(server);
+    Io.close(listener);
+}
+
+// A pool closed while a fiber waits in `acquire` outlives that wait, even when the last borrowed connection is broken.
+test_pool_closed_under_a_waiter :: () {
+    listener, error := Io.tcp_listen("127.0.0.1:0");
+
+    assert(error == .NONE);
+
+    Io.spawn((listener: Io.Tcp_Listener) {
+        greeting := u8.[#char "R", 0, 0, 0, 8, 0, 0, 0, 0, #char "Z", 0, 0, 0, 5, #char "I"];
+        buffer: [512] u8;
+
+        tcp, _ := Io.accept(listener);
+
+        Io.read(Io.reader_of(tcp), buffer);
+        Io.write(Io.writer_of(tcp), greeting);
+
+        while true {
+            count, read_error := Io.read(Io.reader_of(tcp), buffer);
+            if read_error != .NONE || count == 0 break;
+        }
+
+        Io.close(tcp);
+    }, listener);
+
+    address, _ := Io.local_address(listener);
+    config, parse_error := Pg.parse_config(tprint("postgres://u@127.0.0.1:%/d?sslmode=disable", address.port));
+
+    assert(parse_error.kind == .NONE);
+
+    underlying = context.allocator;
+
+    pool: *Pg.Pool;
+    pool_error: Pg.Pg_Error;
+
+    {
+        push_allocator(wipe_pool_on_free, null);
+
+        pool, pool_error = Pg.create_pool(config, .{ max_size = 1 });
+    }
+
+    assert(pool_error.kind == .NONE, Pg.error_text(pool_error));
+
+    watched_pool = pool;
+
+    c, acquire_error := Pg.acquire(pool);
+
+    assert(acquire_error.kind == .NONE, Pg.error_text(acquire_error));
+
+    Waiter :: struct {
+        pool: *Pg.Pool;
+        error: Pg.Pg_Error;
+        done: bool;
+    }
+
+    waiter := Waiter.{ pool = pool };
+
+    Io.spawn((waiter: *Waiter) {
+        // The last fiber out frees the pool, so this one watches too.
+        push_allocator(wipe_pool_on_free, null);
+
+        _, waiter.error = Pg.acquire(waiter.pool);
+        waiter.done = true;
+    }, *waiter);
+
+    Io.sleep(20);
+
+    c.broken = true; // the server went away
+
+    {
+        push_allocator(wipe_pool_on_free, null);
+
+        Pg.close(pool);
+        Pg.release(pool, c);
+
+        for 1..500 {
+            if waiter.done break;
+            Io.sleep(2);
+        }
+    }
+
+    assert(waiter.done && waiter.error.kind == .USAGE, "the waiting acquire: %", Pg.error_text(waiter.error));
+    assert(watched_pool == null, "the closed pool was never freed");
+
+    Pg.free(*config);
+    Io.close(listener);
 }
 
 //= stdout

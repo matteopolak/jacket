@@ -22,7 +22,8 @@ pbkdf2_sha256 :: (password: string, salt: string, iterations: s64) -> [32] u8 {
 
 // The client side of one SCRAM exchange: what it sent and the signature it expects back.
 Scram :: struct {
-    started: bool;
+    started: bool; // the client's first message is sent
+    proof_sent: bool; // the client's final message is sent: `server_signature` is known
     verified: bool; // the server proved it knows the password
     plus: bool; // channel binding is in use
     nonce: string;
@@ -48,6 +49,8 @@ free_scram :: (s: *Scram) {
 // - s: the exchange state, filled in for the later steps.
 // - mechanisms: the SASL mechanism names the server offered.
 scram_start :: (c: *Connection, config: Config, s: *Scram, mechanisms: [] string) -> Pg_Error {
+    if s.started return protocol_error(c, "a second SASL start");
+
     offers_plain := array_find(mechanisms, "SCRAM-SHA-256");
     offers_plus := array_find(mechanisms, "SCRAM-SHA-256-PLUS");
 
@@ -105,7 +108,7 @@ scram_start :: (c: *Connection, config: Config, s: *Scram, mechanisms: [] string
 // - s: the exchange state from `scram_start`.
 // - data: the server-first message.
 scram_continue :: (c: *Connection, config: Config, s: *Scram, data: [] u8) -> Pg_Error {
-    if !s.started return protocol_error(c, "a SASL continuation without a SASL start");
+    if !s.started || s.proof_sent return protocol_error(c, "a SASL continuation out of order");
 
     server_first := cast(string) data;
     server_nonce, salt_text, iteration_text: string;
@@ -143,6 +146,7 @@ scram_continue :: (c: *Connection, config: Config, s: *Scram, data: [] u8) -> Pg
 
     final: string;
     final, s.server_signature = scram_client_proof(config.password, s.client_first_bare, s.binding, server_first, server_nonce, salt, iterations);
+    s.proof_sent = true;
 
     begin_message(c, #char "p");
     put_bytes(*c.out, final);
@@ -234,7 +238,7 @@ salted_password :: (password: string, salt: string, iterations: s64) -> [32] u8 
 // - s: the exchange state, marked verified when the signature is right.
 // - data: the server-final message.
 scram_finish :: (c: *Connection, s: *Scram, data: [] u8) -> Pg_Error {
-    if !s.started return protocol_error(c, "a SASL final message without a SASL start");
+    if !s.proof_sent || s.verified return protocol_error(c, "a SASL final message out of order");
 
     text := cast(string) data;
     if begins_with(text, "e=") return auth_error(c, tprint("the server rejected SCRAM: %", advance(text, 2)));
