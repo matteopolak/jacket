@@ -608,17 +608,16 @@ class DirectDefaultJob(unittest.TestCase):
         self.assertEqual([leg["platform"] for leg in ci_changes.direct_default_matrix(False)], ["linux-x64"])
         self.assertEqual(
             [leg["platform"] for leg in ci_changes.direct_default_matrix(True)],
-            ["linux-x64", "linux-arm64", "macos-arm64", "windows-x64", "windows-arm64"],
+            ["linux-x64", "linux-arm64", "macos-arm64", "macos-x64", "windows-x64", "windows-arm64"],
         )
         for leg in ci_changes.direct_default_matrix(True):
             with self.subTest(platform=leg["platform"]):
                 self.assertEqual("triple" in leg, leg["platform"].startswith("windows-"))
 
-    def test_only_the_platforms_that_are_clean_block(self):
-        legs = ci_changes.direct_default_matrix(True)
-        self.assertEqual([leg["platform"] for leg in legs if leg.get("blocking")], ["linux-x64", "linux-arm64", "macos-arm64"])
+    def test_every_platform_blocks_and_windows_requires_cdb(self):
         jobs = job_inputs.jobs_of((ROOT / job_inputs.WORKFLOW).read_text(encoding="utf-8"))
-        self.assertIn("continue-on-error: ${{ !matrix.blocking }}", jobs["direct-default"])
+        self.assertNotIn("continue-on-error", jobs["direct-default"])
+        self.assertIn("JACKET_TEST_REQUIRE_DEBUGGERS", jobs["direct-default"])
 
 
 class SanitizerModes(unittest.TestCase):

@@ -26,7 +26,7 @@ A build that names `-backend direct` and that direct cannot write fails with `di
 support WHAT, in 'FUNCTION'`, and `(N functions declined in all)` when more than one function is.
 The report counts the declined functions over every part and lists them by reason. In the `native`
 part direct is only the default, so what it refuses goes to LLVM there (crates/jaic-direct/src/lib.rs,
-"Fallback"). The exit status is 1 when a part fails; the CI job that runs this does not block.
+"Fallback"). The exit status is 1 when a part fails, which fails the CI run on every platform.
 """
 
 import argparse
