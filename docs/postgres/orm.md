@@ -114,7 +114,7 @@ $ jacket run orm.jai
   front end                432 ms   61%
   compile-time code         68 ms   10%
   prepare output            29 ms    4%
-  codegen                  106 ms   15%  cranelift 0.134.4 · 4 threads
+  codegen                  106 ms   15%  direct · 4 threads
   link                      35 ms    5%  lld 23.1.8 via cc 13.3.0
   unaccounted               34 ms    5%
   output                 target/out/host/debug/orm

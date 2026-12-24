@@ -14,7 +14,7 @@ From the bottom up. The last column lists workspace crates, then the external cr
 | `jaic-toolchain` | finding linkers, archivers, sysroots, builtins, Xcode and native library folders; install notes; the toolchain cache | `jaic`, `jacket-config` |
 | `jaic-native` | the link command, linker-argument translation, the direct macOS `ld` link, wasm and freestanding links | `jaic`, `jaic-toolchain`, `jacket-config` |
 | `jaic-llvm` | LLVM code generation over the shared IR | `jaic`, `jaic-native`, `jacket-config`; `inkwell` |
-| `jaic-cranelift` | Cranelift code generation for unoptimized builds (Cranelift backend) | `jaic`, `jaic-native`; `cranelift-*`, `gimli`, `object` |
+| `jaic-cranelift` | Cranelift code generation (`-backend cranelift`) | `jaic`, `jaic-native`; `cranelift-*`, `gimli`, `object` |
 | `jaic-backend` | `jaic-llvm` as the shared library (`libjaic_backend`) a release `jaic` opens on its first LLVM build (lazy backend) | `jaic-llvm`, `jaic-native` |
 | `jaic-cli-args` | `jaic`'s option table and `Cli` (command-line driver) | `jaic` |
 | `jaic-cli` | the `jaic` binary | `jaic`, `jaic-cli-args`, `jaic-toolchain`, `jacket-config`; `jaic-native`, `jaic-llvm`, `jaic-cranelift` behind `llvm` |
@@ -99,7 +99,7 @@ cargo run -p jaic-cli -- file.jai -check [-I dir] [-os linux|windows|macos|wasm|
 cargo run -p jaic-cli -- file.jai -interp
 ```
 
-- `dynamic-llvm` (default), `static-llvm` and `lazy-llvm` (release archives: `jaic` opens `libjaic_backend` beside it on the first LLVM build, see lazy backend) need LLVM 23 ([LLVM setup](../tools/llvm-setup.md)). Each also links `jaic-cranelift`, which writes unoptimized builds; those for wasm are `jaic-direct`'s.
+- `dynamic-llvm` (default), `static-llvm` and `lazy-llvm` (release archives: `jaic` opens `libjaic_backend` beside it on the first LLVM build, see lazy backend) need LLVM 23 ([LLVM setup](../tools/llvm-setup.md)). Each also links `jaic-cranelift` (`-backend cranelift`); unoptimized builds are `jaic-direct`'s.
 - `mimalloc` is on with either LLVM feature (allocator).
 - `--no-default-features` builds a check-and-interpret `jaic` without LLVM.
 

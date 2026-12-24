@@ -69,7 +69,7 @@ build.jai: wrote bin/calc
     parse                  0.8 ms    1%
     type check              11 ms   11%
     compile-time code      6.9 ms    7%
-    codegen                6.5 ms    7%  cranelift 0.134.4 · 10 threads
+    codegen                6.5 ms    7%  direct · 10 threads
     link                    51 ms   52%  ld 27106.1 (Apple)
   output                 bin/calc
 ✓ built debug [unoptimized] in 0.10 s
@@ -109,7 +109,7 @@ build.jai: wrote bin/calc
     parse                  0.7 ms    1%
     type check              10 ms   16%
     compile-time code      7.3 ms   11%
-    codegen                6.7 ms   10%  cranelift 0.134.4 · 10 threads
+    codegen                6.7 ms   10%  direct · 10 threads
     link                    17 ms   26%  ld 27106.1 (Apple)
   output                 bin/calc
 ✓ built debug [unoptimized] in 0.07 s  1 warning

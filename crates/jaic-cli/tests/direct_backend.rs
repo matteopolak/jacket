@@ -1012,3 +1012,37 @@ fn timings_report_directs_stages() {
         );
     }
 }
+
+/// `direct` has no module count, so asking for one is an error and not ignored.
+#[test]
+fn codegen_units_need_llvm() {
+    let dir = TempDir::new("direct-units");
+    let source = dir.write("hello.jai", HELLO);
+    let build = |flags: &[&str]| {
+        test_support::command::jaic_unflagged(env!("CARGO_BIN_EXE_jaic"))
+            .args(["-codegen_units", "3", "-exe"])
+            .arg(dir.path().join("hello"))
+            .args(flags)
+            .arg(&source)
+            .output()
+            .expect("jaic runs")
+    };
+    let refused = build(&[]);
+    let stderr = String::from_utf8_lossy(&refused.stderr);
+
+    assert!(!refused.status.success(), "{stderr}");
+    assert!(
+        stderr.contains("`-codegen_units` does not apply to `direct`"),
+        "{stderr}"
+    );
+
+    for flags in [&["-O2"][..], &["-backend", "llvm"][..]] {
+        let built = build(flags);
+
+        assert!(
+            built.status.success(),
+            "{flags:?}: {}",
+            String::from_utf8_lossy(&built.stderr)
+        );
+    }
+}

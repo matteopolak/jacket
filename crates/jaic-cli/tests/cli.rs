@@ -361,18 +361,17 @@ fn timings_name_the_slowest_functions() {
         .filter(|l| l.starts_with("jaic-slow-function: "))
         .collect();
 
-    // Only Cranelift times its functions; where it cannot write this build (Windows on arm64,
-    // for one) jaic chooses LLVM, whose build says so on its `backend` line.
-    let chose_cranelift = report
+    // Where `direct` cannot write this build jaic chooses LLVM, which times no functions.
+    let chose_direct = report
         .lines()
-        .any(|l| l.trim_start().starts_with("backend") && l.contains("cranelift"));
+        .any(|l| l.split_whitespace().eq(["backend", "direct"]));
 
-    if !chose_cranelift {
+    if !chose_direct {
         assert!(
             report.contains("(fallback:") && lines.is_empty(),
             "{report}"
         );
-        test_support::toolchain::skip("jaic does not choose Cranelift for this host");
+        test_support::toolchain::skip("jaic does not choose direct for this host");
 
         return;
     }
@@ -560,7 +559,8 @@ fn timings_report_codegen_input() {
         .map(|l| l.split(' ').collect())
         .collect();
 
-    for stage in ["lower", "emit"] {
+    // `direct` lowers straight to machine code: it has no IR to build first.
+    for stage in ["emit", "unit"] {
         assert!(
             stages.iter().any(|s| s[0] == stage),
             "no {stage} stage in {report}"

@@ -1265,15 +1265,10 @@ fn the_harness_backend_yields_to_the_tests_own() {
     }
 }
 
-/// Without `-backend`, unoptimized builds use Cranelift and optimized builds LLVM, and the
+/// Without `-backend`, unoptimized builds use `direct` and optimized builds LLVM, and the
 /// backend shows on the `codegen` row.
 #[test]
-fn unoptimized_builds_default_to_cranelift() {
-    // Windows builds are LLVM's, so there is no default to show; the fallback test covers its line.
-    if cfg!(windows) {
-        return;
-    }
-
+fn unoptimized_builds_default_to_direct() {
     let dir = TempDir::new("native-default-backend");
     let hello = dir.join("hello.jai");
 
@@ -1284,9 +1279,9 @@ fn unoptimized_builds_default_to_cranelift() {
     .unwrap();
 
     for (args, backend) in [
-        (&["-verbose"][..], Some("cranelift")),
+        (&["-verbose"][..], Some("direct")),
         (&["-o"][..], Some("llvm")),
-        (&[][..], Some("cranelift")),
+        (&[][..], Some("direct")),
     ] {
         let exe = exe_path(&dir, "program");
         let output = test_support::command::jaic_unflagged(JAIC)
@@ -1308,7 +1303,8 @@ fn unoptimized_builds_default_to_cranelift() {
                 let line = line.unwrap_or_else(|| panic!("{args:?}: no backend: {stderr}"));
 
                 assert!(
-                    line.starts_with(&format!("{backend} ")) && !line.contains("fallback"),
+                    (line == backend || line.starts_with(&format!("{backend} ")))
+                        && !line.contains("fallback"),
                     "{args:?}: {line}"
                 );
             }

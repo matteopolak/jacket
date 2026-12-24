@@ -61,7 +61,7 @@ $ jacket run main.jai
   front end                 29 ms   35%
   compile-time code        1.1 ms    1%
   prepare output           3.2 ms    4%
-  codegen                   18 ms   21%  cranelift 0.134.4 · 10 threads
+  codegen                   18 ms   21%  direct · 10 threads
   link                      32 ms   39%  ld 27106.1 (Apple)
   output                 target/out/host/debug/main
 ✓ built debug [unoptimized] in 0.09 s
@@ -148,7 +148,7 @@ $ jacket run tokens.jai
 ❯ calc  aarch64-apple-darwin · jaic 0.47.0
   front end                 23 ms   30%
   prepare output           3.7 ms    5%
-  codegen                   16 ms   21%  cranelift 0.134.4 · 10 threads
+  codegen                   16 ms   21%  direct · 10 threads
   link                      34 ms   44%  ld 27106.1 (Apple)
   output                 target/out/host/debug/tokens
 ✓ built debug [unoptimized] in 0.08 s

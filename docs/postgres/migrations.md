@@ -31,7 +31,7 @@ $ jacket run migrate.jai
   front end                225 ms   53%
   compile-time code         20 ms    5%
   prepare output            21 ms    5%
-  codegen                   97 ms   23%  cranelift 0.134.4 · 4 threads
+  codegen                   97 ms   23%  direct · 4 threads
   link                      37 ms    9%  lld 23.1.8 via cc 13.3.0
   unaccounted               26 ms    6%
   output                 target/out/host/debug/migrate
