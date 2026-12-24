@@ -193,3 +193,43 @@ fn tagged_unions_say_which_tag_selects_which_member() {
     );
     assert_eq!(cases("Plain"), None);
 }
+
+const USING: &str = "
+Body :: struct { position: float; }
+Player :: struct { using body: Body; other: Body; }
+Named :: struct { using Body; }
+
+main :: () #program_export {
+    player: Player;
+    named: Named;
+}
+";
+
+/// The description marks a member whose own members are reached through it, so a tool can look
+/// `player.position` up in `player.body`.
+#[test]
+fn members_brought_in_by_using_are_marked() {
+    let compiler = compile(USING, None);
+    let types = &compiler.out.program.debug_types;
+    let members = |name: &str| {
+        let ty = types.values().find(|t| t.name == name).expect("described");
+        let jaic::ir::DebugTypeKind::Struct {
+            fields, ..
+        } = &ty.kind
+        else {
+            panic!("{name} is a struct");
+        };
+
+        fields
+            .iter()
+            .map(|f| (f.name.clone(), f.using))
+            .collect::<Vec<_>>()
+    };
+
+    assert_eq!(
+        members("Player"),
+        [("body".into(), true), ("other".into(), false)]
+    );
+    // An unnamed `using` member is its members, which are reached directly.
+    assert_eq!(members("Named"), [("position".into(), false)]);
+}

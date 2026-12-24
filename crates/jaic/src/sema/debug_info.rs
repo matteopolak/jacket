@@ -484,7 +484,10 @@ impl Compiler {
             let at = offset + member.offset;
 
             match member.name {
-                Some(name) => out.push(field(name.as_str(), member.ty.0, at)),
+                Some(name) => out.push(DebugField {
+                    using: member.using,
+                    ..field(name.as_str(), member.ty.0, at)
+                }),
                 None => {
                     if let TypeKind::Struct(inner) = self.ty.types.kind(member.ty) {
                         self.debug_members(*inner, at, out);
@@ -500,5 +503,6 @@ fn field(name: &str, ty: u32, offset: u64) -> DebugField {
         name: name.into(),
         ty,
         offset,
+        using: false,
     }
 }
