@@ -2554,11 +2554,12 @@ test_unix_sockets :: () {
         // A listener whose backlog is full refuses at once, on every engine.
         unlink_test_socket(temp_c_string(path));
 
-        small, small_error := Io.unix_listen(path, backlog = 0);
+        // Not 0, which BSD and macOS take as the system's largest backlog. Linux queues one more than asked.
+        small, small_error := Io.unix_listen(path, backlog = 1);
 
         assert(small_error == .NONE, "unix_listen: %", small_error);
 
-        waiting: [2] Io.Tcp_Stream;
+        waiting: [3] Io.Tcp_Stream;
         full_error: Io.Io_Error;
 
         Io.with_deadline(5000, #code {
