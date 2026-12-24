@@ -209,7 +209,8 @@ texture_create_render_target :: (width: s32, height: s32, format: Texture_Format
 
 // Makes the OpenGL storage for `texture`, which has its size and format set, and marks it a render target.
 //
-// On success a previous OpenGL name of `texture` is deleted; on failure `texture` is left unchanged.
+// On success a previous OpenGL name of `texture` is deleted; on failure, such as a size past what the card takes,
+// `texture` is left unchanged and an error is logged.
 // Sources: [@valigo-2025-11-19-integrating-more-opengl-live-jai-programming, 1:32:36], [@valigo-2025-10-25-native-desktop-programming-immediate-mode-ui, 0:11:24], [@karl-zylinski-2025-08-04-watch-odin-programmer-try-jai-live, 1:08:16]
 backend_create_render_target :: (texture: *Texture) {
     assert(texture.width > 0 && texture.height > 0 && texture.depth == 1 && texture.array_length == 1 && texture.mipmap_count == 1);
@@ -225,7 +226,11 @@ backend_create_render_target :: (texture: *Texture) {
     handle: GLuint;
 
     GL.gl.glGenTextures(1, *handle);
-    if handle == 0 || GL.gl.glGetError() != GL.GL_NO_ERROR return;
+    error := GL.gl.glGetError();
+    if handle == 0 || error != GL.GL_NO_ERROR {
+        report_render_target_failure(texture, error);
+        return;
+    }
 
     GL.gl.glBindTexture(GL.GL_TEXTURE_2D, handle);
     prepare_client_unpack();
@@ -234,9 +239,10 @@ backend_create_render_target :: (texture: *Texture) {
     GL.gl.glTexParameteri(GL.GL_TEXTURE_2D, GL.GL_TEXTURE_MAG_FILTER, GL.GL_NEAREST);
     GL.gl.glTexParameteri(GL.GL_TEXTURE_2D, GL.GL_TEXTURE_WRAP_S, GL.GL_CLAMP_TO_EDGE);
     GL.gl.glTexParameteri(GL.GL_TEXTURE_2D, GL.GL_TEXTURE_WRAP_T, GL.GL_CLAMP_TO_EDGE);
-    error := GL.gl.glGetError();
+    error = GL.gl.glGetError();
     if error != GL.GL_NO_ERROR {
         GL.gl.glDeleteTextures(1, *handle);
+        report_render_target_failure(texture, error);
         return;
     }
 
@@ -480,4 +486,8 @@ texture_mip_views :: (bitmap: *Bitmap) -> [..] Bitmap, bool {
     }
 
     return views, true;
+}
+
+report_render_target_failure :: (texture: *Texture, error: u32) {
+    context.logger(Basic.tprint("could not make a % x % render target (OpenGL error %)\n", texture.width, texture.height, error), context.logger_data, Log_Info.{ common_flags = .ERROR });
 }
