@@ -77,6 +77,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 
 #### Examples
 
+- `examples/mirror` synchronises two folders, locally or over TCP, with a watch mode.
 - The Jacket editor has docked panes, tabs, nested splits, a file tree, a command palette, a terminal and colour themes.
 - The Jacket editor shows completions, hover text and diagnostics from the language server, and renames symbols with F2.
 - The Jacket editor reopens its files, splits and zoom on the next start.

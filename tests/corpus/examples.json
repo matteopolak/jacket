@@ -429,6 +429,15 @@
       "stdout_contains": []
     },
     {
+      "id": "mirror",
+      "directory": "examples/mirror",
+      "main": "main.jai",
+      "title": "Folder synchroniser",
+      "summary": "Keeps two folders the same, here or over TCP, with a three-way plan, conflict copies and a watch mode (native only: needs files and Io fibers).",
+      "mode": "check",
+      "stdout_contains": []
+    },
+    {
       "id": "chip8",
       "directory": "examples/chip8",
       "main": "main.jai",
