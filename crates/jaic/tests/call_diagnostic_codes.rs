@@ -215,6 +215,27 @@ help: a macro that expands itself needs a condition that stops it, such as an `#
 }
 
 #[test]
+fn call_macro_expansion_too_names_each_macro_of_a_cycle_once() {
+    let source = r"a :: () #expand { b(); }
+b :: () #expand { a(); }
+main :: () { a(); }
+";
+    let expected = r"<added string 1>:3:14: error[call-macro-expansion-too]: macro expansion is too deeply nested
+    main :: () { a(); }
+                 ^^^
+<added string 1>:1:19: note: in the expansion of `a`
+    a :: () #expand { b(); }
+                      ^^^
+<added string 1>:2:19: note: in the expansion of `b`
+    b :: () #expand { a(); }
+                      ^^^
+help: a macro that expands itself needs a condition that stops it, such as an `#if` on a constant
+";
+
+    assert_eq!(rendered(source, None), expected);
+}
+
+#[test]
 fn call_named_arguments() {
     let source = r"main :: () { a: [1](int) -> (); a[0](x = 1); }
 ";
