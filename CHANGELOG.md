@@ -423,6 +423,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - `parse_arguments` takes a negative number such as `-5` as a free argument.
 - Text at huge sizes no longer renders, at gigabytes each, glyphs the atlas cannot hold.
 - Extensions/Geometry finds where nearly parallel segments meet instead of reporting them apart.
+- On Windows, a working folder too long to start a program in is logged as the reason.
 
 #### Bindings
 

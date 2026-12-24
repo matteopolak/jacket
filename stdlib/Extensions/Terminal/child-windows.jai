@@ -231,7 +231,10 @@ start_on_console :: (console: W.HPCON, line: *u16, directory: string) -> W.HANDL
 
     defer free(directory_wide);
 
-    if W.CreateProcessW(null, line, null, null, .FALSE, W.EXTENDED_STARTUPINFO_PRESENT | W.CREATE_UNICODE_ENVIRONMENT, null, directory_wide, *startup.StartupInfo, *info) == .FALSE return null, false;
+    if W.CreateProcessW(null, line, null, null, .FALSE, W.EXTENDED_STARTUPINFO_PRESENT | W.CREATE_UNICODE_ENVIRONMENT, null, directory_wide, *startup.StartupInfo, *info) == .FALSE {
+        if W.GetLastError() == 267 Windows_Text.log_refused_working_folder(directory); // ERROR_DIRECTORY
+        return null, false;
+    }
 
     W.CloseHandle(info.hThread);
 
@@ -240,3 +243,4 @@ start_on_console :: (console: W.HPCON, line: *u16, directory: string) -> W.HANDL
 
 #import "Basic";
 #import "String";
+Windows_Text :: #import "internal/files/windows-text";

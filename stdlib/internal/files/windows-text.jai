@@ -43,6 +43,26 @@ utf16_path :: (text: string) -> *u16 {
     return long;
 }
 
+// Windows starts no program in a folder whose full path is longer than 258 characters, with or without `\\?\`. Call this
+// when `CreateProcessW` refused `folder` (ERROR_DIRECTORY): it logs an error if the folder is there and its length is why.
+log_refused_working_folder :: (folder: string) {
+    path := utf16_path(folder);
+    written := to_utf16(folder);
+
+    defer free(path);
+    defer free(written);
+    if !path || !written return;
+
+    attributes := Windows_Api.GetFileAttributesW(path);
+
+    if attributes == 0xffff_ffff || !(attributes & 0x10) return; // FILE_ATTRIBUTE_DIRECTORY
+
+    // The size asked for counts the terminating NUL.
+    length := cast(s64) Windows_Api.GetFullPathNameW(written, 0, null, null) - 1;
+
+    if length > 258 log_error("Windows starts no program in a working folder whose full path is longer than 258 characters. This one has %: %", length, folder);
+}
+
 // Converts count units; -1 reads up to the terminating NUL, which the result does not include.
 from_utf16 :: (text: *u16, count: s32 = -1) -> string, bool {
     bytes := Windows_Api.WideCharToMultiByte(65001, 0x80, text, count, null, 0, null, null);

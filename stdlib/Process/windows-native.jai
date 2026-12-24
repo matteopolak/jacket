@@ -43,7 +43,7 @@ native_launch :: (child: *Process, arguments: [] string, working_directory := ""
     directory: *u16;
 
     if working_directory.count > 0 {
-        directory = Text.to_utf16(working_directory); // `CreateProcessW` takes no `\\?\` folder
+        directory = Text.to_utf16(working_directory); // a `\\?\` form would not lift Windows' limit
         if !directory return false;
     }
 
@@ -119,7 +119,10 @@ native_launch :: (child: *Process, arguments: [] string, working_directory := ""
     if block.count flags |= 0x400; // CREATE_UNICODE_ENVIRONMENT
 
     process: Windows_Api.PROCESS_INFORMATION;
-    if Windows_Api.CreateProcessW(null, command, null, null, inherit, flags, ifx block.count then block.data else null, directory, *startup.info, *process) == 0 return false;
+    if Windows_Api.CreateProcessW(null, command, null, null, inherit, flags, ifx block.count then block.data else null, directory, *startup.info, *process) == 0 {
+        if Windows_Api.GetLastError() == 267 Text.log_refused_working_folder(working_directory); // ERROR_DIRECTORY
+        return false;
+    }
 
     result.info = process;
 
