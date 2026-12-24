@@ -159,7 +159,7 @@ test_cancel :: () {
 
     mutex: Io.Fiber_Mutex;
 
-    Io.lock(*mutex);
+    assert(Io.lock(*mutex) == .NONE);
     never: Io.Wait_Group;
 
     Io.add(*never, 1);
@@ -304,6 +304,40 @@ leftover :: () {
     leftovers_finished += 1;
 }
 
+// A canceled fiber's cleanup may start fibers while `io_run` is ending: they start canceled, so the
+// run still ends.
+late_finished: int;
+
+late :: () {
+    error := Io.sleep(1_000_000);
+    assert(error == .CANCELED, "a fiber spawned during the end of io_run slept: %", error);
+    late_finished += 1;
+}
+
+spawns_when_canceled :: () {
+    Io.sleep(1_000_000);
+    Io.spawn(late);
+}
+
+// A handle kept after its `io_run` returned names nothing: the run's memory is gone, and `cancel`
+// must not look there (the sanitized run of this test reports it when it does).
+test_cancel_after_the_run :: () {
+    Kept :: struct {
+        handle: Io.Fiber_Handle;
+    }
+
+    kept: Kept;
+
+    Io.io_run((kept: *Kept) {
+        kept.handle = Io.spawn(() {});
+    }, *kept);
+
+    Io.cancel(kept.handle);
+    Io.io_run((kept: *Kept) {
+        Io.cancel(kept.handle);
+    }, *kept);
+}
+
 root :: () {
     test_sleep_order();
     test_sleep_while_busy();
@@ -313,12 +347,16 @@ root :: () {
 
     for 1..5 Io.spawn(leftover);
 
+    Io.spawn(spawns_when_canceled);
+
     Io.yield();
 }
 
 main :: () {
     Io.io_run(root);
     assert(leftovers_finished == 5, "leftovers ended: %", leftovers_finished);
+    assert(late_finished == 1, "late fibers ended: %", late_finished);
+    test_cancel_after_the_run();
     print("ok\n");
 }
 

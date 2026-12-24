@@ -29,6 +29,8 @@ Fs_Error :: enum u8 {
     UNSUPPORTED;
     // Anything else; `code` has the system's number.
     OTHER;
+    // There was no memory for what `read_all` or `read_text` was reading.
+    OUT_OF_MEMORY;
 }
 
 // What a failing call returns. `error` is `.NONE` when the call worked. `code` is the system's number (`errno`, or
@@ -95,9 +97,9 @@ Open_Mode :: enum u8 {
 // How `write_all` and `write_text` put the bytes down.
 Write_Mode :: enum u8 {
     // Write a new file beside the target, sync it, and rename it over the target. A reader finds the old content or the
-    // new. The folder of the target must be writable.
+    // new. The folder of the target must be writable. The target of a symbolic link is what the link leads to. Its permissions are kept.
     REPLACE;
-    // Empty the target and write into it. A crash can leave it short; links and permissions of the target stay.
+    // Empty the target and write into it. A crash can leave it short; hard links and permissions of the target stay.
     IN_PLACE;
     // Add to the end, creating the file when missing.
     APPEND;
@@ -123,6 +125,10 @@ Stream :: struct {
     appending: bool;
     // The last use was a write, so a read must first reposition (the C library's rule for a stream used both ways).
     last_was_write: bool;
+    // The program's standard input (`standard_input`): read straight from the system, and left open by `close`.
+    is_standard_input: bool;
+    // Whether the stream holds a lock (`lock`, `try_lock`), which `close` gives up.
+    locked: bool;
 }
 
 // Whether `stream` is open.

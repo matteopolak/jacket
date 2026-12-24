@@ -13,6 +13,7 @@
     Windows_Api :: #import "internal/bindings/windows-api/kernel";
     Windows_Api_Errors :: #import "internal/bindings/windows-api/errors";
     Winsock :: #import "Socket";
+    Wide_Path :: #import "internal/files/windows-text";
 
     HANDLE :: Windows_Api.HANDLE;
     SOCKET :: Winsock.SOCKET;
@@ -35,6 +36,8 @@
     SIO_GET_EXTENSION_FUNCTION_POINTER :: 0xC800_0006;
     SO_UPDATE_ACCEPT_CONTEXT :: 0x700B;
     SO_UPDATE_CONNECT_CONTEXT :: 0x7010;
+    SIO_UDP_CONNRESET :: 0x9800_000C;
+    SIO_UDP_NETRESET :: 0x9800_000F;
 
     // Completion keys of the packets that belong to no operation.
     KEY_OPERATION :: 0;
@@ -118,6 +121,76 @@
         return .OTHER;
     }
 
+    // A handle's completion packets go to one port, and each `io_run` has its own. So the handle is moved when
+    // another `io_run` uses it: `NtSetInformationFile` with `FileReplaceCompletionInformation`.
+
+    // One word per handle, so it changes in one step: above, the `io_run` whose port the handle reports to (0 when
+    // it is tied to none); below, the operations out on that port.
+    port_use_pages: [4096] *u64;
+
+    port_use :: (fd: s64) -> *u64 {
+        index := cast(u64) fd >> 2; // Handle values are multiples of 4.
+        page_number := index >> GENERATION_PAGE_BITS;
+
+        assert(page_number < port_use_pages.count, "handle % is past what Extensions/Io tracks", fd);
+
+        page := atomic_load(*port_use_pages[page_number]);
+
+        if !page {
+            fresh := cast(*u64) alloc(GENERATIONS_PER_PAGE * size_of(u64),, context.default_allocator);
+
+            memset(fresh, 0, GENERATIONS_PER_PAGE * size_of(u64));
+            this_allocation_is_not_a_leak(fresh); // Kept for the whole run.
+
+            published, other := compare_and_swap(*port_use_pages[page_number], null, fresh);
+
+            if published {
+                page = fresh;
+            } else {
+                free(fresh,, context.default_allocator);
+                page = other;
+            }
+        }
+
+        return page + (index & (GENERATIONS_PER_PAGE - 1));
+    }
+
+    port_use_of :: (run: u64, pending: u64) -> u64 {
+        return (run & 0xffff_ffff) << 32 | pending;
+    }
+
+    // Records that the handle `fd` reports to the running scheduler's port, or to none.
+    port_use_set :: (fd: s64, tied: bool) {
+        atomic_store(port_use(fd), ifx tied then port_use_of(current_scheduler().run, 0) else 0);
+    }
+
+    FILE_REPLACE_COMPLETION_INFORMATION :: 61;
+
+    File_Completion_Information :: struct {
+        port: HANDLE;
+        key: u64;
+    }
+
+    Io_Status_Block :: struct {
+        status: u64;
+        information: u64;
+    }
+
+    NT_SET_INFORMATION_FILE :: #type (file: HANDLE, status: *Io_Status_Block, information: *void, length: u32, class: s32) -> s32 #c_call;
+
+    // Makes `port` the one `handle` reports to. Zero, or the Win32 error.
+    move_to_port :: (handle: s64, port: s64) -> s64 {
+        ntdll := Windows_Api.GetModuleHandleA("ntdll.dll");
+        function := cast(NT_SET_INFORMATION_FILE) Windows_Api.GetProcAddress(ntdll, "NtSetInformationFile");
+
+        if !function return E_INVAL;
+
+        information := File_Completion_Information.{ as_handle(port), KEY_OPERATION };
+        status: Io_Status_Block;
+
+        return win_status_error(function(as_handle(handle), *status, *information, size_of(File_Completion_Information), FILE_REPLACE_COMPLETION_INFORMATION));
+    }
+
     // The sys_* calls
 
     env_text :: (name: *u8, buffer: *[256] u8) -> string {
@@ -129,8 +202,14 @@
 
     // A socket that completion packets will be reported for: overlapped, not inherited, and tied
     // to the running scheduler's port.
-    sys_socket :: (family: s32, nonblocking: bool) -> s64 {
-        socket := Winsock.WSASocketW(family, .STREAM, .TCP, null, 0, Winsock.WSA_FLAG_OVERLAPPED | Winsock.WSA_FLAG_NO_HANDLE_INHERIT);
+    sys_socket :: (family: s32, nonblocking: bool, datagram := false) -> s64 {
+        FLAGS :: Winsock.WSA_FLAG_OVERLAPPED | Winsock.WSA_FLAG_NO_HANDLE_INHERIT;
+
+        socket: SOCKET;
+
+        if datagram socket = Winsock.WSASocketW(family, .DGRAM, .UDP, null, 0, FLAGS);
+        else socket = Winsock.WSASocketW(family, .STREAM, .TCP, null, 0, FLAGS);
+
         if socket == Winsock.INVALID_SOCKET return -wsa_error();
 
         port := current_scheduler().engine.iocp.port;
@@ -141,6 +220,8 @@
 
             return -error;
         }
+
+        port_use_set(cast(s64) socket, true);
 
         return cast(s64) socket;
     }
@@ -196,14 +277,11 @@
         length := 0;
         while path[length] length += 1;
 
-        wide := cast(*u16) alloc((length + 1) * 2);
+        wide := Wide_Path.utf16_path(.{ length, path });
+
+        if !wide return -(ifx length then E_INVAL else E_NOENT);
 
         defer free(wide);
-
-        converted := Windows_Api.MultiByteToWideChar(Windows_Api.CP_UTF8, 0, path, cast(s32) length, wide, cast(s32) length);
-        if converted <= 0 && length > 0 return -E_INVAL;
-
-        wide[converted] = 0;
 
         access: u32;
         write := (flags & 3) != O_RDONLY;
@@ -246,6 +324,8 @@
                 return -error;
             }
         }
+
+        port_use_set(cast(s64) handle, iocp.ring == 0);
 
         return cast(s64) handle;
     }

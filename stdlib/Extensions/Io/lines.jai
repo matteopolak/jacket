@@ -143,7 +143,7 @@ read_line :: (reader: *Line_Reader) -> string, Io_Error {
             reader.scanned += 1;
 
             // One byte over the limit may be the `\r` of a line that is exactly at it.
-            if reader.scanned > reader.limit + 1 return "", .INVALID;
+            if reader.scanned - 1 > reader.limit return "", .INVALID;
         }
 
         if reader.ended {

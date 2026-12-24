@@ -49,7 +49,13 @@ make_channel :: ($T: Type, capacity := 0) -> *Channel(T) {
     channel := New(Channel(T));
     channel.capacity = capacity;
     channel.allocator = context.allocator;
-    if capacity > 0 channel.buffer = cast(*T) alloc(capacity * size_of(T));
+
+    if capacity > 0 {
+        channel.buffer = cast(*T) alloc(capacity * size_of(T));
+        assert(channel.buffer != null, "Io: no memory for a channel of % values", capacity);
+    }
+
+    check_element_alignment(channel.buffer);
 
     return channel;
 }
@@ -285,6 +291,8 @@ Fiber_Mutex :: struct {
 }
 
 // Takes the lock, waiting for whoever holds it. Pair it with [unlock].
+// Check the result: `.CANCELED` and `.TIMED_OUT` mean the lock was not taken, so do not unlock.
+// Ignoring the result is a warning.
 //
 // ```jai
 // Io :: #import "Extensions/Io";
@@ -311,7 +319,7 @@ lock :: (mutex: *Fiber_Mutex) -> Io_Error {
 
     // `unlock` hands the lock over, so a woken waiter already holds it.
     return wait_on(scheduler, fiber, *mutex.waiters, *waiter);
-} @Locks
+} @Locks @UseResult
 
 // Takes the lock if it is free, without waiting; returns whether it did.
 //
@@ -547,3 +555,7 @@ take_ready :: (channel: *Channel($T), result: *T) -> bool {
 
     return true;
 }
+
+#scope_file
+
+#import "internal/allocation/element-alignment";

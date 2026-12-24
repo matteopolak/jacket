@@ -5,7 +5,7 @@
 // limit, even when data is ready. `0` is a limit that has already passed. Deadlines nest; the
 // earlier one wins, and the previous deadline is back when `body` ends. A negative `milliseconds`
 // adds no limit (`NO_DEADLINE`), so a timeout setting that may be off needs no second code path.
-// Channel and lock operations are not IO and ignore it.
+// Waiting on a channel, wait group, mutex or condition is limited too.
 //
 // ```jai
 // Io :: #import "Extensions/Io";

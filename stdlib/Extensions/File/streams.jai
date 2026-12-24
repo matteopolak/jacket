@@ -31,16 +31,54 @@ open :: (path: string, mode := Open_Mode.READ) -> Stream, Fs_Failure {
     return stream, .{};
 }
 
+// The program's standard input, to read what is typed at the keyboard or piped in, with `read_line` or `read`. It
+// fails with `UNSUPPORTED` on wasm and `NOT_FOUND` when the program has no standard input (a Windows program without
+// a console). Text is UTF-8, also from a Windows console, where Ctrl+Z at the start of a line ends the input.
+// `close` leaves the program's standard input open. The stream takes no more from the system than it returns, so a
+// program started afterwards reads on from there. Do not mix it with other readers of standard input, such as the C
+// library's `scanf`.
+//
+// ```jai
+// input, failure := standard_input();
+// if !failed(failure) {
+//     name, ok := read_line(*input);
+//     if ok print("Hello, %.\n", name);
+// }
+// ```
+standard_input :: () -> Stream, Fs_Failure {
+    handle, failure := sys_standard_input();
+
+    if failed(failure) return .{}, failure;
+
+    stream: Stream;
+    stream.handle = handle;
+    stream.readable = true;
+    stream.is_standard_input = true;
+
+    return stream, .{};
+}
+
 // Flushes and closes `stream` and leaves it closed. Closing a closed stream does nothing and succeeds. The stream is
 // closed even when this reports a failure, which then means some bytes did not reach the system.
 close :: (stream: *Stream) -> Fs_Failure {
     if !stream.handle return .{};
 
+    unlocked: Fs_Failure;
+
+    // Closing alone is not enough: a program that is just starting can hold a copy of the file for a moment, and the
+    // lock lasts as long as any copy.
+    #if OS != .WASM if stream.locked unlocked = unlock(stream);
+
     handle := stream.handle;
+    standard := stream.is_standard_input;
 
     stream.* = .{};
 
-    return sys_close(handle);
+    if standard return .{};
+
+    closed := sys_close(handle);
+
+    return ifx failed(unlocked) then unlocked else closed;
 }
 
 // Reads up to `into.count` bytes at the position and returns how many it got. 0 means the end of the file (or that
@@ -48,6 +86,8 @@ close :: (stream: *Stream) -> Fs_Failure {
 read :: (stream: *Stream, into: [] u8) -> s64, Fs_Failure {
     if !stream.handle || !stream.readable return 0, .{ .INVALID, 0, "" };
     if into.count == 0 return 0, .{};
+
+    if stream.is_standard_input return sys_read_standard_input(into.data, into.count);
 
     before_read(stream);
 
@@ -94,6 +134,20 @@ write :: (stream: *Stream, data: [] u8) -> Fs_Failure {
     return sys_write(stream.handle, data.data, data.count);
 }
 
+// `write` of the bytes of `text`.
+//
+// ```jai
+// folder := make_temp_dir("jai-doc-write-");
+// defer remove_temp_dir(*folder);
+//
+// stream, _ := open(join(folder.path, "a.txt"), .REPLACE);
+// defer close(*stream);
+// assert(!failed(write(*stream, "abc")));
+// ```
+write :: (stream: *Stream, text: string) -> Fs_Failure {
+    return write_string(stream, text);
+}
+
 // Writes all of `text`. (`write_text` is the whole-file form.)
 write_string :: (stream: *Stream, text: string) -> Fs_Failure {
     if !stream.handle || !stream.writable return .{ .INVALID, 0, "" };
@@ -107,6 +161,7 @@ write_string :: (stream: *Stream, text: string) -> Fs_Failure {
 // position. A position past the end is allowed: a write there leaves zeros in between.
 seek :: (stream: *Stream, offset: s64, from: Seek_From) -> s64, Fs_Failure {
     if !stream.handle return -1, .{ .INVALID, 0, "" };
+    if stream.is_standard_input return -1, .{ .UNSUPPORTED, 0, "" };
 
     stream.last_was_write = false;
 
@@ -158,6 +213,7 @@ truncate :: (stream: *Stream, length: s64) -> Fs_Failure {
 // is `sync`.
 flush :: (stream: *Stream) -> Fs_Failure {
     if !stream.handle return .{ .INVALID, 0, "" };
+    if stream.is_standard_input return .{};
 
     return sys_flush(stream.handle);
 }
@@ -167,6 +223,7 @@ flush :: (stream: *Stream) -> Fs_Failure {
 // report success without writing; nothing here can see that.
 sync :: (stream: *Stream) -> Fs_Failure {
     if !stream.handle return .{ .INVALID, 0, "" };
+    if stream.is_standard_input return .{ .UNSUPPORTED, 0, "" };
 
     // Windows flushes only a handle that can write; a stream opened to read has nothing of its own to flush.
     #if OS == .WINDOWS {
@@ -246,14 +303,27 @@ read_all :: (path: string, max_size := 1 << 30) -> [] u8, Fs_Failure {
     if !failed(stat_failure) && info.kind == .DIRECTORY return .[], .{ .IS_A_DIRECTORY, 0, path };
 
     // The size from the system is only a guess for the first allocation: files such as those under /proc report 0.
-    capacity := max(min(info.size + 1, max_size + 1), 64);
+    // One byte more than allowed tells a file that is too long from one that just fits.
+    most := ifx max_size == 0x7fff_ffff_ffff_ffff then max_size else max_size + 1;
+    capacity := max(min(info.size + 1, most), 64);
     data := cast(*u8) alloc(capacity);
+
+    if !data return .[], .{ .OUT_OF_MEMORY, 0, path };
+
     count := 0;
 
     while true {
         if count == capacity {
-            capacity = min(capacity * 2, max_size + 1);
-            data = cast(*u8) realloc(data, capacity, count);
+            capacity = min(capacity * 2, most);
+            grown := cast(*u8) realloc(data, capacity, count);
+
+            if !grown {
+                free(data);
+
+                return .[], .{ .OUT_OF_MEMORY, 0, path };
+            }
+
+            data = grown;
         }
 
         room: [] u8;
@@ -370,6 +440,9 @@ free_lines :: (lines: [] string) {
 // Writes the bytes `data` to the file `path`. `mode` says how: the default replaces the file atomically (see
 // `Write_Mode`). With `.REPLACE` a failure leaves the old file as it was.
 //
+// A symbolic link at `path` stays in every mode, and the file it leads to is written, created when nothing is there.
+// Links that lead back to themselves fail with `LOOP`.
+//
 // ```jai
 // folder := make_temp_dir("jai-doc-write-all-");
 // defer remove_temp_dir(*folder);
@@ -444,31 +517,54 @@ store_bytes :: (path: string, data: *void, count: s64, mode: Write_Mode) -> Fs_F
     return close_failure;
 }
 
-// Writes `path.partN` beside the target, syncs it and renames it over. The partial file is removed on failure.
+// Writes `target.partN` beside the target, syncs it and renames it over. The partial file is removed on failure. The
+// target is `path`, or what the links at `path` lead to: renaming over a link would put a file in its place.
 write_replacing :: (path: string, data: *void, count: s64) -> Fs_Failure {
-    // An existing target keeps its place if it is a link or a folder: do not rename over those.
-    info, stat_failure := sys_stat(path, false);
+    target, link_failure := resolve_links(path);
+
+    if failed(link_failure) {
+        link_failure.path = path;
+        return link_failure;
+    }
+
+    info, stat_failure := sys_stat(target, true);
 
     if !failed(stat_failure) && info.kind == .DIRECTORY return .{ .IS_A_DIRECTORY, 0, path };
 
-    beside := tprint("%.part%", path, temp_suffix());
-    handle, failure := sys_create_exclusive(beside, false);
+    // Over a file, the new one starts closed to others and then takes the old one's permissions, before any byte of
+    // the content is in it. Windows has only the read-only flag, which stops the rename.
+    keep := false;
 
-    if failed(failure) return failure;
+    #if OS != .WINDOWS && OS != .WASM {
+        keep = !failed(stat_failure);
+    }
+
+    beside := tprint("%.part%", target, temp_suffix());
+    handle, failure := sys_create_exclusive(beside, keep);
+
+    if failed(failure) {
+        failure.path = path;
+        return failure;
+    }
 
     stream: Stream;
     stream.handle = handle;
     stream.writable = true;
 
-    problem := sys_write(handle, data, count);
+    problem: Fs_Failure;
 
+    #if OS != .WINDOWS && OS != .WASM {
+        if keep problem = sys_set_permissions(beside, info.permissions & 0x1FF);
+    }
+
+    if !failed(problem) problem = sys_write(handle, data, count);
     if !failed(problem) problem = sys_sync(handle);
 
     close_problem := close(*stream);
 
     if !failed(problem) problem = close_problem;
 
-    if !failed(problem) problem = sys_rename(beside, path);
+    if !failed(problem) problem = sys_rename(beside, target);
 
     if failed(problem) {
         sys_remove_file(beside);

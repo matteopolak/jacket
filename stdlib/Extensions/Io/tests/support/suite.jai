@@ -2,6 +2,8 @@
 // fiber inside `io_run`, on whichever backend that scheduler has, so `backends.jai` can run all of
 // them once per backend. Nothing here may depend on the machine's network beyond loopback.
 #import "Basic";
+#load "udp.jai";
+#load "closed-handles.jai";
 Io :: #import "Extensions/Io";
 Atomics :: #import "Atomics";
 Files :: #import "Extensions/File";
@@ -382,9 +384,19 @@ test_connection_refused :: () {
 
     assert(Io.close(pair.listener) == .NONE);
 
-    _, connect_error := Io.connect(address);
+    unopened, connect_error := Io.connect(address);
 
     assert(connect_error == .CONNECTION_REFUSED, "connect to a closed port gave %", connect_error);
+
+    // The stream of a failed connect moves nothing through its reader and writer, and there is nothing to close.
+    buffer: [4] u8;
+    reader := Io.reader_of(unopened);
+    writer := Io.writer_of(unopened);
+    _, read_error := Io.read(reader, buffer);
+    _, write_error := Io.write(writer, "x");
+
+    assert(read_error == .CLOSED && write_error == .CLOSED, "% %", read_error, write_error);
+    assert(Io.close(reader) == .NONE && Io.close(writer) == .NONE);
 
     // A refused attempt leaves nothing behind: a new listener and connection on the same scheduler work.
     Io.close(pair.client);
@@ -469,6 +481,11 @@ test_resolve :: () {
     address, error := Io.resolve("127.0.0.1", 99);
 
     assert(error == .NONE && address.port == 99 && address.bytes[0] == 127);
+
+    // Nor is a name cut at a zero byte.
+    _, cut_error := Io.resolve_all("localhost\0.example", 1);
+
+    assert(cut_error == .INVALID, "a host with a zero byte gave %", cut_error);
 
     // A name goes through the system resolver on a helper thread.
     address, error = Io.resolve("localhost", 4242);
@@ -1047,6 +1064,209 @@ counting_acceptor :: (job: Acceptor_Job) {
     }
 }
 
+// Connections an engine took from the backlog ahead of `accept` stay with the listener when the
+// `io_run` that took them ends: the next one accepts them, and closing the listener closes them.
+Across_Runs :: struct {
+    listener: Io.Tcp_Listener;
+    clients: [2] Io.Tcp_Stream;
+}
+
+accept_one_of_two :: (runs: *Across_Runs) {
+    thread: Thread;
+
+    thread_init(*thread, (thread: *Thread) -> s64 {
+        Io.io_run((runs: *Across_Runs) {
+            address, _ := Io.local_address(runs.listener);
+
+            for *runs.clients {
+                error: Io.Io_Error;
+                it.*, error = Io.connect(address);
+                assert(error == .NONE, "connect: %", error);
+                Io.write(it.*, tprint("%", it_index));
+            }
+
+            Io.sleep(50);
+
+            server, error := Io.accept(runs.listener);
+
+            assert(error == .NONE, "accept: %", error);
+            Io.close(server);
+        }, cast(*Across_Runs) thread.data);
+
+        return 0;
+    });
+
+    thread.data = runs;
+
+    thread_start(*thread);
+    assert(thread_is_done(*thread, -1));
+    thread_deinit(*thread);
+}
+
+test_accept_across_runs :: () {
+    runs: Across_Runs;
+    error: Io.Io_Error;
+
+    runs.listener, error = Io.tcp_listen(LOOPBACK);
+    assert(error == .NONE);
+    accept_one_of_two(*runs);
+
+    server: Io.Tcp_Stream;
+    accept_error: Io.Io_Error;
+
+    Io.with_deadline(5000, #code {
+        server, accept_error = Io.accept(runs.listener);
+    });
+
+    assert(accept_error == .NONE, "the second connection was lost: %", accept_error);
+
+    buffer: [8] u8;
+    count, read_error := Io.read(server, buffer);
+
+    assert(read_error == .NONE && count == 1 && buffer[0] == #char "1", "% %", count, read_error);
+    Io.close(server);
+    Io.close(runs.listener);
+    for runs.clients Io.close(it);
+
+    // Closed with a connection still waiting: its client hears of it.
+    runs.listener, error = Io.tcp_listen(LOOPBACK);
+    assert(error == .NONE);
+    accept_one_of_two(*runs);
+    Io.close(runs.listener);
+
+    Io.with_deadline(5000, #code {
+        count, read_error = Io.read(runs.clients[1], buffer);
+    });
+
+    assert(count == 0 && read_error != .TIMED_OUT, "the waiting connection was left open: % %", count, read_error);
+    for runs.clients Io.close(it);
+}
+
+// A thread that already waits in `accept` hears of a connection that another thread's `io_run`
+// accepted ahead and left behind when it ended.
+Between_Threads :: struct {
+    listener: Io.Tcp_Listener;
+    clients: [2] Io.Tcp_Stream;
+    queued: u32;
+    waiting: u32;
+    error: Io.Io_Error;
+}
+
+test_accept_left_by_another_thread :: () {
+    shared: Between_Threads;
+    error: Io.Io_Error;
+
+    shared.listener, error = Io.tcp_listen(LOOPBACK);
+    assert(error == .NONE);
+
+    leaver, waiter: Thread;
+
+    thread_init(*leaver, (thread: *Thread) -> s64 {
+        Io.io_run((shared: *Between_Threads) {
+            address, _ := Io.local_address(shared.listener);
+
+            for *shared.clients {
+                error: Io.Io_Error;
+                it.*, error = Io.connect(address);
+                assert(error == .NONE, "connect: %", error);
+            }
+
+            Io.sleep(50);
+
+            // Takes one connection, and on io_uring the other ahead of the next `accept`.
+            server, error := Io.accept(shared.listener);
+
+            assert(error == .NONE, "accept: %", error);
+            Io.close(server);
+            Atomics.atomic_write(*shared.queued, 1);
+
+            while Atomics.atomic_read(*shared.waiting) == 0 Io.sleep(2);
+
+            Io.sleep(50);
+        }, cast(*Between_Threads) thread.data);
+
+        return 0;
+    });
+
+    thread_init(*waiter, (thread: *Thread) -> s64 {
+        Io.io_run((shared: *Between_Threads) {
+            server: Io.Tcp_Stream;
+
+            Atomics.atomic_write(*shared.waiting, 1);
+
+            Io.with_deadline(5000, #code {
+                server, shared.error = Io.accept(shared.listener);
+            });
+
+            if shared.error == .NONE Io.close(server);
+        }, cast(*Between_Threads) thread.data);
+
+        return 0;
+    });
+
+    leaver.data = *shared;
+    waiter.data = *shared;
+
+    thread_start(*leaver);
+
+    while Atomics.atomic_read(*shared.queued) == 0 Io.sleep(2);
+
+    thread_start(*waiter);
+    assert(thread_is_done(*leaver, -1));
+    assert(thread_is_done(*waiter, -1));
+    thread_deinit(*leaver);
+    thread_deinit(*waiter);
+
+    assert(shared.error == .NONE, "the waiting thread was not told: %", shared.error);
+    for shared.clients Io.close(it);
+
+    Io.close(shared.listener);
+}
+
+// Sockets opened in one `io_run` work in a later one, on another thread.
+test_streams_across_runs :: () {
+    pair: Across_Runs;
+    error: Io.Io_Error;
+
+    pair.listener, error = Io.tcp_listen(LOOPBACK);
+    assert(error == .NONE);
+
+    thread: Thread;
+
+    thread_init(*thread, (thread: *Thread) -> s64 {
+        Io.io_run((pair: *Across_Runs) {
+            address, _ := Io.local_address(pair.listener);
+            error: Io.Io_Error;
+
+            pair.clients[0], error = Io.connect(address);
+            assert(error == .NONE, "connect: %", error);
+            pair.clients[1], error = Io.accept(pair.listener);
+            assert(error == .NONE, "accept: %", error);
+        }, cast(*Across_Runs) thread.data);
+
+        return 0;
+    });
+
+    thread.data = *pair;
+
+    thread_start(*thread);
+    assert(thread_is_done(*thread, -1));
+    thread_deinit(*thread);
+
+    buffer: [8] u8;
+    count: s64;
+
+    Io.with_deadline(5000, #code {
+        Io.write(pair.clients[0], "moved");
+        count, error = Io.read(pair.clients[1], buffer);
+    });
+
+    assert(error == .NONE && string.{ count, buffer.data } == "moved", "% %", count, error);
+    for pair.clients Io.close(it);
+
+    Io.close(pair.listener);
+}
+
 test_accept_backlog :: () {
     listener, error := Io.tcp_listen(LOOPBACK);
 
@@ -1365,6 +1585,13 @@ test_close_with_queued_connections :: () {
 }
 
 test_close_now_releases_the_port :: () {
+    close_now_releases(second_accept = false);
+    close_now_releases(second_accept = true);
+}
+
+// With `second_accept`, another accept was started on the listener and given up on before the close; without,
+// nothing is waiting on it.
+close_now_releases :: (second_accept: bool) {
     // The port is kept busy by an accepted connection while the listener is gone, so no other
     // program can be handed it by the kernel in between. Listening on it again then relies on
     // address reuse (a port with a live connection, as after a server restart) and succeeds only
@@ -1372,15 +1599,16 @@ test_close_now_releases_the_port :: () {
     pair := make_pair();
     address, _ := Io.local_address(pair.listener);
 
-    // Arms a second accept, then gives up on it.
-    listener := pair.listener;
-    error: Io.Io_Error;
+    if second_accept {
+        listener := pair.listener;
+        error: Io.Io_Error;
 
-    Io.with_deadline(5, #code {
-        _, error = Io.accept(listener);
-    });
+        Io.with_deadline(5, #code {
+            _, error = Io.accept(listener);
+        });
 
-    assert(error == .TIMED_OUT);
+        assert(error == .TIMED_OUT);
+    }
 
     Io.close(pair.listener, now = true);
     Io.sleep(5);
@@ -1694,7 +1922,10 @@ test_file_modes_and_offsets :: () {
     // Append adds to the end of what is there.
     file, error = Io.open_file(path, .APPEND);
     assert(error == .NONE);
-    Io.write(*file, "++");
+    Io.write(*file, "+");
+    assert(file.position == 14, "the position after appending is %", file.position);
+    Io.write(*file, "+");
+    assert(file.position == 15, "the position after appending is %", file.position);
     Io.close(*file);
 
     content, read_error := Io.read_file(path);
@@ -1728,8 +1959,34 @@ test_file_errors :: () {
     _, error = Io.open_file(scratch, .WRITE);
     assert(error == .IS_A_DIRECTORY, "opening a directory for writing gave %", error);
 
+    // Some files have no size to ask for, and are still read to their end.
+    #if OS == .LINUX {
+        status, status_error := Io.read_file("/proc/self/status");
+
+        assert(status_error == .NONE && status.count > 0, "reading a /proc file gave %", status_error);
+        free(status.data);
+
+        _, shared_error := Io.read_file("/dev/shm");
+
+        assert(shared_error == .IS_A_DIRECTORY, "reading a directory gave %", shared_error);
+    }
+
     _, error = Io.open_file(tprint("%/no-such-directory/file", scratch), .WRITE);
     assert(error == .NOT_FOUND, "missing directory gave %", error);
+
+    // The system would take a path only up to its zero byte, and open something else.
+    cut := tprint("%/cut\0.txt", scratch);
+
+    _, error = Io.open_file(cut, .WRITE);
+    assert(error == .INVALID, "a path with a zero byte gave %", error);
+    _, cut_failure := Files.stat(tprint("%/cut", scratch));
+
+    assert(Files.failed(cut_failure), "the path was cut at its zero byte");
+
+    #if OS != .WINDOWS {
+        _, error = Io.open_stream_file("/dev/null\0x");
+        assert(error == .INVALID, "a stream path with a zero byte gave %", error);
+    }
 }
 
 File_Job :: struct {
@@ -2297,6 +2554,29 @@ test_unix_sockets :: () {
 
         assert(refused_error == .CONNECTION_REFUSED, "stale socket: %", refused_error);
 
+        // A listener whose backlog is full refuses at once, on every engine.
+        unlink_test_socket(temp_c_string(path));
+
+        // Not 0, which BSD and macOS take as the system's largest backlog. Linux queues one more than asked.
+        small, small_error := Io.unix_listen(path, backlog = 1);
+
+        assert(small_error == .NONE, "unix_listen: %", small_error);
+
+        waiting: [3] Io.Tcp_Stream;
+        full_error: Io.Io_Error;
+
+        Io.with_deadline(5000, #code {
+            for *waiting {
+                it.*, full_error = Io.connect_unix(path);
+                if full_error != .NONE break;
+            }
+        });
+
+        assert(full_error == .CONNECTION_REFUSED, "a full backlog: %", full_error);
+        for waiting Io.close(it);
+
+        Io.close(small);
+
         // Without `replace` an existing file blocks the bind.
         _, stale_error := Io.unix_listen(path);
 
@@ -2336,10 +2616,14 @@ run_tcp :: () {
     test_end_of_stream();
     test_connection_reset();
     test_connection_refused();
+    test_closed_handles();
     test_address_in_use();
     test_local_and_peer_address();
     test_close_wakes_waiters();
     test_accept_backlog();
+    test_accept_across_runs();
+    test_accept_left_by_another_thread();
+    test_streams_across_runs();
     test_accept_bursts();
     test_accept_two_acceptors();
     test_close_with_queued_connections();
@@ -2367,17 +2651,177 @@ run_timeouts :: () {
 run_files :: () {
     last_backend = Io.backend_name();
 
+    // First: the other tests may start kernel threads of their own.
+    #if OS == .LINUX test_named_pipe_without_kernel_threads();
+
     test_file_round_trip();
     test_file_modes_and_offsets();
     test_file_errors();
     test_files_from_many_fibers();
     test_file_cancel_and_close_under_read();
+
+    #if OS != .WINDOWS {
+        test_named_pipe_as_a_file();
+        test_named_pipe_alone();
+    }
+}
+
+#if OS != .WINDOWS {
+    suite_mkfifo :: (path: *u8, mode: u32) -> s32 #foreign suite_libc "mkfifo";
+    suite_open :: (path: *u8, flags: s32) -> s32 #foreign suite_libc "open";
+    suite_close :: (fd: s32) -> s32 #foreign suite_libc "close"; @FreesArgument
+    suite_unlink :: (path: *u8) -> s32 #foreign suite_libc "unlink";
+
+    // A named pipe is read and written like a file, and only the fiber that uses it waits.
+    test_named_pipe_as_a_file :: () {
+        make_scratch();
+
+        path := tprint("%/named-pipe", scratch);
+
+        assert(suite_mkfifo(temp_c_string(path), 0x180) == 0);
+
+        // Open both ways, so that no other open waits for the other end.
+        held := suite_open(temp_c_string(path), 2);
+
+        assert(held >= 0);
+
+        Fed :: struct {
+            path: string;
+            held: s32;
+            ticks: int;
+            done: bool;
+        }
+
+        fed := Fed.{ path = path, held = held };
+
+        Io.spawn((fed: *Fed) {
+            while !fed.done {
+                Io.sleep(1);
+                fed.ticks += 1;
+            }
+        }, *fed);
+
+        Io.spawn((fed: *Fed) {
+            Io.sleep(20);
+            assert(Io.write_file(fed.path, "through a pipe") == .NONE);
+            Io.sleep(20);
+            suite_close(fed.held); // the last writer: the reader meets the end
+        }, *fed);
+
+        data, error := Io.read_file(path);
+
+        fed.done = true;
+
+        assert(error == .NONE && cast(string) data == "through a pipe", "read a pipe: % '%'", error, cast(string) data);
+        assert(fed.ticks > 5, "the other fibers stood still");
+        free(data.data);
+        Io.sleep(5); // the ticking fiber leaves before its state does
+        suite_unlink(temp_c_string(path));
+    }
+
+    // A kernel thread that finishes a read can keep the pipe open after `close`, and the next writer then writes to nobody.
+    #if OS == .LINUX test_named_pipe_without_kernel_threads :: () {
+        make_scratch();
+
+        path := tprint("%/quiet-pipe", scratch);
+
+        assert(suite_mkfifo(temp_c_string(path), 0x180) == 0);
+
+        before := thread_ids();
+
+        defer Files.free_entries(before);
+
+        for 1..3 {
+            Io.spawn((path: *string) {
+                Io.sleep(10);
+                assert(Io.write_file(path.*, "quiet") == .NONE);
+            }, *path);
+
+            data, error := Io.read_file(path);
+
+            assert(error == .NONE && cast(string) data == "quiet", "read a pipe: % '%'", error, cast(string) data);
+            free(data.data);
+        }
+
+        after := thread_ids();
+
+        defer Files.free_entries(after);
+
+        // A thread of an earlier test may end in the meantime.
+        for thread: after {
+            known := false;
+
+            for before if it.name == thread.name known = true;
+
+            assert(known, "reading a named pipe started the kernel thread %", thread.name);
+        }
+
+        suite_unlink(temp_c_string(path));
+    }
+
+    // The ids of this process's threads, those the kernel runs for io_uring included. One that ends
+    // while they are listed may be missing.
+    #if OS == .LINUX thread_ids :: () -> [] Files.Entry {
+        entries, _, _ := Files.list("/proc/self/task", .{ include_directories = true });
+
+        assert(entries.count > 0);
+
+        return entries;
+    }
+
+    // Whichever end of a named pipe is opened first waits for the other, and keeps no other fiber waiting.
+    test_named_pipe_alone :: () {
+        path := tprint("%/lone-pipe", scratch);
+
+        assert(suite_mkfifo(temp_c_string(path), 0x180) == 0);
+
+        Io.spawn((path: *string) {
+            Io.sleep(20);
+            assert(Io.write_file(path.*, "after the reader") == .NONE);
+        }, *path);
+
+        data, error := Io.read_file(path);
+
+        assert(error == .NONE && cast(string) data == "after the reader", "the reader first: % '%'", error, cast(string) data);
+        free(data.data);
+
+        Io.spawn((path: *string) {
+            assert(Io.write_file(path.*, "before the reader") == .NONE);
+        }, *path);
+
+        Io.sleep(20);
+        data, error = Io.read_file(path);
+
+        assert(error == .NONE && cast(string) data == "before the reader", "the writer first: % '%'", error, cast(string) data);
+        free(data.data);
+
+        // With no other end the wait keeps to its limit.
+        buffer: [4] u8;
+        file, opened := Io.open_stream_file(path);
+
+        assert(opened == .NONE);
+
+        Io.with_deadline(20, #code {
+            _, late := Io.read(*file, buffer);
+            assert(late == .TIMED_OUT, "a read with no writer: %", late);
+        });
+
+        Io.close(*file);
+
+        Io.with_deadline(20, #code {
+            late := Io.write_file(path, "nobody");
+            assert(late == .TIMED_OUT, "a write with no reader: %", late);
+        });
+
+        suite_unlink(temp_c_string(path));
+    }
 }
 
 run_all :: () {
     last_backend = Io.backend_name();
 
     run_tcp();
+    run_udp();
     run_timeouts();
     run_files();
     test_threads_share_a_port();

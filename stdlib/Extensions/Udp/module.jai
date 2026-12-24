@@ -1,6 +1,6 @@
 // Non-blocking UDP datagram sockets over IPv4, a thin layer on `Socket` for games and discovery protocols.
-// `Extensions/Io` has no UDP, so this module is the supported way to send and receive datagrams. Calls never block:
-// poll `udp_receive` once per frame (or from a fiber that yields between polls).
+// Calls never block: poll `udp_receive` once per frame. A program on `Extensions/Io` fibers uses its `udp_bind` instead,
+// where a receive waits without polling.
 //
 // ```jai
 // #import "Extensions/Udp";
@@ -203,9 +203,8 @@ to_sockaddr :: (address: Udp_Address) -> sockaddr_in {
     result.sin_port = htons(address.port);
     bits := htonl(address.ip);
 
-    #if OS == .MACOS result.sin_len = size_of(sockaddr_in);
-    #if OS == .WINDOWS result.sin_addr.S_un.S_addr = bits;
-    else result.sin_addr.s_addr = bits;
+    #if OS == .MACOS || OS == .IOS result.sin_len = size_of(sockaddr_in);
+    result.sin_addr.s_addr = bits;
 
     return result;
 }
@@ -214,8 +213,7 @@ from_sockaddr :: (address: sockaddr_in) -> Udp_Address {
     result: Udp_Address;
     result.port = ntohs(address.sin_port);
 
-    #if OS == .WINDOWS result.ip = ntohl(address.sin_addr.S_un.S_addr);
-    else result.ip = ntohl(address.sin_addr.s_addr);
+    result.ip = ntohl(address.sin_addr.s_addr);
 
     return result;
 }

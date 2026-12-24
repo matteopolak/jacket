@@ -56,6 +56,8 @@ Io_File :: struct {
     position: s64;
     // Opened with `.APPEND`: every write goes to the end, whatever the offset.
     append: bool;
+    // A POSIX named pipe read as a stream.
+    named_pipe: bool;
     // `open_stream_file` restores these POSIX status flags before closing a duplicated stream.
     restore_status_flags: s32 = -1;
 }
@@ -80,6 +82,8 @@ Io_File :: struct {
 open_file :: (path: string, mode := File_Mode.READ) -> Io_File, Io_Error {
     current_fiber();
 
+    if has_zero_byte(path) return .{}, .INVALID;
+
     flags: s32;
 
     if mode == {
@@ -89,11 +93,27 @@ open_file :: (path: string, mode := File_Mode.READ) -> Io_File, Io_Error {
         case .READ_WRITE; flags = O_RDWR | O_CREAT;
     }
 
-    fd := sys_open(temp_c_string(path), flags, 0x1a4);
-    if fd < 0 return .{}, error_from_result(fd);
+    #if OS == .WINDOWS {
+        fd := sys_open(temp_c_string(path), flags, 0x1a4);
+        if fd < 0 return .{}, error_from_result(fd);
+    } else {
+        fd, wait_error := open_without_blocking(path, flags);
+        if wait_error != .NONE return .{}, wait_error;
+        if fd < 0 return .{}, error_from_result(fd);
+
+        if current_scheduler().engine.backend == .IO_URING {
+            if mode == .READ && sys_is_fifo(fd) return stream_file(fd);
+
+            // It answers "not now" for a file that does not block, where it would wait otherwise.
+            c_fcntl(cast(s32) fd, F_SETFL, flags);
+        } else if sys_file_size(fd) == -E_SPIPE {
+            // A named pipe or a terminal has no offsets to read at: the engine waits for it as for any stream.
+            return stream_file(fd);
+        }
+    }
 
     file: Io_File;
-    file.handle = .{ fd, .FILE };
+    file.handle = handle_of(fd, .FILE);
     file.append = mode == .APPEND;
 
     return file, .NONE;
@@ -120,20 +140,14 @@ open_stream_file :: (path: string) -> Io_File, Io_Error {
     #if OS == .WINDOWS {
         return .{}, .UNSUPPORTED;
     } else {
+        if has_zero_byte(path) return .{}, .INVALID;
+
         fd := sys_open(temp_c_string(path), O_RDONLY | O_NONBLOCK, 0);
         if fd < 0 return .{}, error_from_result(fd);
 
-        // /dev/fd paths may duplicate a descriptor and ignore open's O_NONBLOCK flag.
-        flags := c_fcntl(cast(s32) fd, F_GETFL);
-        prepared := sys_nonblocking(cast(s32) fd);
+        file, error := stream_file(fd);
 
-        if flags < 0 || prepared < 0 {
-            if flags >= 0 c_fcntl(cast(s32) fd, F_SETFL, flags);
-            sys_close(fd);
-            return .{}, .OTHER;
-        }
-
-        return .{ handle = .{ fd, .STREAM }, restore_status_flags = flags }, .NONE;
+        return file, error;
     }
 }
 
@@ -205,19 +219,55 @@ read_full :: (file: *Io_File, buffer: [] u8) -> s64, Io_Error {
 read_at :: (file: *Io_File, buffer: [] u8, offset: s64) -> s64, Io_Error {
     if buffer.count == 0 return 0, .NONE;
 
-    op := begin_op(.READ, file.handle);
-    op.buffer = buffer.data;
-    op.length = buffer.count;
-    op.offset = offset;
+    #if OS != .WINDOWS {
+        if file.named_pipe && current_scheduler().engine.backend == .IO_URING {
+            count, error := read_ready_pipe(file.handle, buffer);
 
-    error := await_op(op);
-    count := op.result;
+            return count, error;
+        }
+    }
 
-    end_op(op);
+    looked_again := false;
 
-    if error != .NONE return 0, error;
+    while true {
+        op := begin_op(.READ, file.handle);
+        op.buffer = buffer.data;
+        op.length = buffer.count;
+        op.offset = offset;
+        op.named_pipe = file.named_pipe;
 
-    return count, .NONE;
+        error := await_op(op);
+        count := op.result;
+        had_writer := op.had_writer;
+
+        end_op(op);
+
+        if error != .NONE return 0, error;
+
+        #if OS != .WINDOWS {
+            // A named pipe reads as ended until somebody opens it for writing.
+            if count == 0 && offset == 0 && !had_writer && sys_is_fifo(file.handle.fd) {
+                events := sys_events(file.handle.fd);
+
+                if events == 0 {
+                    error = wait_until_readable(file.handle);
+                    if error != .NONE return 0, error;
+
+                    continue;
+                }
+
+                // The writer may have come since the read.
+                if (events & POLL_IN) && !looked_again {
+                    looked_again = true;
+                    continue;
+                }
+            }
+        }
+
+        return count, .NONE;
+    }
+
+    return 0, .NONE;
 }
 
 // Writes some of `data` at the file's position (at the end, for `.APPEND`) and moves the
@@ -252,7 +302,10 @@ write_some :: (file: *Io_File, data: [] u8) -> s64, Io_Error {
 
     if error != .NONE return 0, error;
 
-    file.position += count;
+    // Another writer may have added to the file too, so its size says where this write ended.
+    size := ifx file.append then sys_file_size(file.handle.fd) else -1;
+
+    file.position = ifx size >= 0 then size else file.position + count;
 
     return count, .NONE;
 }
@@ -348,6 +401,8 @@ write_at :: (file: *Io_File, text: string, offset: s64) -> s64, Io_Error {
 file_size :: (file: *Io_File) -> s64, Io_Error {
     current_fiber();
 
+    if !handle_is_open(file.handle) return 0, .CLOSED;
+
     size := sys_file_size(file.handle.fd);
     if size < 0 return 0, error_from_result(size);
 
@@ -368,16 +423,14 @@ file_size :: (file: *Io_File) -> s64, Io_Error {
 // ```
 close :: (file: *Io_File, now := false) -> Io_Error {
     #if OS != .WINDOWS {
-        if file.restore_status_flags >= 0 {
+        if file.restore_status_flags >= 0 && handle_is_open(file.handle) {
             c_fcntl(cast(s32) file.handle.fd, F_SETFL, file.restore_status_flags);
             file.restore_status_flags = -1;
         }
     }
 
     if now {
-        close_without_waiting(file.handle);
-
-        return .NONE;
+        return close_without_waiting(file.handle);
     }
 
     return close_handle(file.handle);
@@ -404,8 +457,9 @@ read_file :: (path: string) -> [] u8, Io_Error {
 
     defer close(*file);
 
+    // Only a hint for the first allocation: a `/proc` file, say, has no size to ask for.
     size, size_error := file_size(*file);
-    if size_error != .NONE return .[], size_error;
+    if size_error != .NONE size = 0;
 
     return read_all(reader_of(*file), size);
 }
@@ -435,4 +489,68 @@ write_file :: (path: string, data: [] u8) -> Io_Error {
 // [write_file] for a `string`.
 write_file :: (path: string, text: string) -> Io_Error {
     return write_file(path, ([] u8).{ text.count, text.data });
+}
+
+#scope_module
+
+#if OS != .WINDOWS {
+    // How often a named pipe opened for writing looks for its reader, in milliseconds. No event tells of one.
+    READER_POLL :: 5;
+
+    // `open`, which for a named pipe would keep the whole thread until somebody opens the other end. For
+    // reading it opens at once, and [read_at] waits for the writer. For writing the fiber waits here.
+    open_without_blocking :: (path: string, flags: s32) -> s64, Io_Error {
+        while true {
+            fd := sys_open(temp_c_string(path), flags | O_NONBLOCK, 0x1a4);
+            if fd != -E_NXIO || !sys_is_fifo(temp_c_string(path)) return fd, .NONE;
+
+            error := sleep(READER_POLL);
+            if error != .NONE return -1, error;
+        }
+
+        return -1, .NONE;
+    }
+
+    // Reads a named pipe on io_uring: waits until it has data or its last writer has left, then reads at once. The
+    // ring's own read can end on a kernel thread, which may keep the pipe open past `close`: a writer that opens
+    // the pipe then finds this reader and loses what it writes.
+    read_ready_pipe :: (handle: Handle, buffer: [] u8) -> s64, Io_Error {
+        while true {
+            error := wait_until_readable(handle);
+            if error != .NONE return 0, error;
+
+            // Another fiber may have closed it since.
+            if !handle_is_open(handle) return 0, .CLOSED;
+
+            count := sys_read(handle.fd, buffer.data, buffer.count, -1);
+            if count >= 0 return count, .NONE;
+
+            // Another reader took what there was.
+            if count != -E_AGAIN return 0, error_from_result(count);
+        }
+
+        return 0, .NONE;
+    }
+
+    // The open descriptor `fd` as a stream that does not block. Closes it when that fails.
+    stream_file :: (fd: s64) -> Io_File, Io_Error {
+        // /dev/fd paths may duplicate a descriptor and ignore open's O_NONBLOCK flag.
+        flags := c_fcntl(cast(s32) fd, F_GETFL);
+        prepared := sys_nonblocking(cast(s32) fd);
+
+        if flags < 0 || prepared < 0 {
+            if flags >= 0 c_fcntl(cast(s32) fd, F_SETFL, flags);
+            sys_close(fd);
+            return .{}, .OTHER;
+        }
+
+        return .{ handle = handle_of(fd, .STREAM), named_pipe = sys_is_fifo(fd), restore_status_flags = flags }, .NONE;
+    }
+}
+
+// Whether `text` holds a zero byte, where the C string the system gets would end.
+has_zero_byte :: (text: string) -> bool {
+    for text if it == 0 return true;
+
+    return false;
 }

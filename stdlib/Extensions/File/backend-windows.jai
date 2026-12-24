@@ -14,6 +14,7 @@ W_ACCESS_DENIED :: 5;
 W_NOT_SAME_DEVICE :: 17;
 W_FILE_EXISTS :: 80;
 W_INVALID_PARAMETER :: 87;
+W_BROKEN_PIPE :: 109;
 W_BUFFER_OVERFLOW :: 111;
 W_INSUFFICIENT_BUFFER :: 122;
 W_DIR_NOT_EMPTY :: 145;
@@ -27,6 +28,7 @@ W_PRIVILEGE_NOT_HELD :: 1314;
 W_FILE_APPEND_DATA: u32 : 0x0004;
 W_FILE_WRITE_ATTRIBUTES: u32 : 0x0100;
 W_DIRECTORY_NAME_INVALID :: 267;
+W_CANT_RESOLVE_FILENAME :: 1921;
 
 classify :: (code: s32) -> Fs_Error {
     if code == {
@@ -42,6 +44,7 @@ classify :: (code: s32) -> Fs_Error {
         case W_DIRECTORY; return .NOT_A_DIRECTORY;
         case W_FILENAME_EXCED_RANGE; return .TOO_LONG;
         case W_INVALID_PARAMETER; return .INVALID;
+        case W_CANT_RESOLVE_FILENAME; return .LOOP;
     }
 
     return .OTHER;
@@ -153,6 +156,92 @@ sys_read :: (handle: *void, data: *void, count: s64) -> s64, Fs_Failure {
     }
 
     return total, .{};
+}
+
+sys_standard_input :: () -> *void, Fs_Failure {
+    handle := Windows_Api.GetStdHandle(.STD_INPUT_HANDLE);
+
+    if !handle || handle == Windows_Api.INVALID_HANDLE_VALUE return null, .{ .NOT_FOUND, 0, "" };
+
+    return handle, .{};
+}
+
+// A console is read as UTF-16, whatever code page it uses; a pipe or a file gives its bytes unchanged.
+sys_read_standard_input :: (data: *void, count: s64) -> s64, Fs_Failure {
+    handle, failure := sys_standard_input();
+
+    if failed(failure) return 0, failure;
+
+    mode: u32;
+
+    if Windows_Api.GetConsoleMode(handle, *mode) != 0 return read_console(handle, data, count);
+
+    got: u32;
+
+    if Windows_Api.ReadFile(handle, data, cast(u32) min(count, 1 << 30), *got, null) == 0 {
+        // The writer of a pipe closed it: that is its end.
+        if Windows_Api.GetLastError() == W_BROKEN_PIPE return 0, .{};
+
+        return 0, system_failure("");
+    }
+
+    return got, .{};
+}
+
+// What a console gave that the caller had no room for, as UTF-8, and the half of a surrogate pair still waiting for the
+// other. Every standard input stream shares them, as they share the console.
+CONSOLE_UNITS :: 256;
+
+console_bytes: [CONSOLE_UNITS * 3 + 3] u8;
+console_start: s64;
+console_end: s64;
+console_high: u16;
+console_in_line: bool;
+
+read_console :: (handle: HANDLE, data: *void, count: s64) -> s64, Fs_Failure {
+    while console_start == console_end {
+        units: [CONSOLE_UNITS + 1] u16 = ---;
+        held := 0;
+
+        if console_high {
+            units[0] = console_high;
+            held = 1;
+        }
+
+        got: u32;
+
+        if Windows_Api.ReadConsoleW(handle, units.data + held, CONSOLE_UNITS, *got, null) == 0 return 0, system_failure("");
+        if got == 0 return 0, .{};
+
+        // Ctrl+Z at the start of a line is the console's end of input.
+        if !console_in_line && units[held] == 0x1A return 0, .{};
+
+        total := held + cast(s64) got;
+
+        console_in_line = units[total - 1] != #char "\n";
+        console_high = 0;
+
+        if units[total - 1] >= 0xD800 && units[total - 1] <= 0xDBFF {
+            console_high = units[total - 1];
+            total -= 1;
+        }
+
+        if total == 0 continue;
+
+        bytes := Windows_Api.WideCharToMultiByte(65001, 0, units.data, cast(s32) total, console_bytes.data, console_bytes.count, null, null);
+
+        if bytes <= 0 return 0, system_failure("");
+
+        console_start = 0;
+        console_end = bytes;
+    }
+
+    give := min(count, console_end - console_start);
+
+    memcpy(data, console_bytes.data + console_start, give);
+    console_start += give;
+
+    return give, .{};
 }
 
 sys_write :: (handle: *void, data: *void, count: s64) -> Fs_Failure {
@@ -655,7 +744,8 @@ sys_make_link :: (path: string, target: string) -> Fs_Failure {
 
     defer free(name);
 
-    destination := wide(text);
+    // The link's text is stored as written: a relative one stays relative.
+    destination := ifx text.count then Text.to_utf16(text) else null;
 
     if !destination return invalid_path(target);
 
@@ -664,6 +754,62 @@ sys_make_link :: (path: string, target: string) -> Fs_Failure {
     if Windows_Api.CreateSymbolicLinkW(name, destination, flags) == 0 return system_failure(path);
 
     return .{};
+}
+
+// The path a link's text names. A relative one is read from the folder the link is really in, and `..` is taken out of
+// a path before Windows follows the links in it, so that folder is asked for first.
+sys_link_destination :: (link: string, target: string) -> string {
+    folder := parent(link);
+
+    if !folder.count folder = ".";
+
+    real, found := final_path(folder);
+
+    if found folder = real;
+
+    // `\x` is on the drive of the link.
+    rooted := target.count > 0 && target[0] == #char "/" && !(target.count > 1 && target[1] == #char "/");
+
+    if rooted && folder.count > 1 && folder[1] == #char ":" return tprint("%1%2", string.{ 2, folder.data }, target);
+
+    return join(folder, target);
+}
+
+// The path of the folder `path` with every link followed, in temporary storage.
+final_path :: (path: string) -> string, bool {
+    name := wide(path);
+
+    if !name return "", false;
+
+    defer free(name);
+
+    sharing: u32 = Windows_Api.FILE_SHARE_READ | Windows_Api.FILE_SHARE_WRITE | Windows_Api.FILE_SHARE_DELETE;
+    handle := Windows_Api.CreateFileW(name, Windows_Api.FILE_READ_ATTRIBUTES, sharing, null, Windows_Api.OPEN_EXISTING, Windows_Api.FILE_FLAG_BACKUP_SEMANTICS, null);
+
+    if handle == Windows_Api.INVALID_HANDLE_VALUE return "", false;
+
+    defer Windows_Api.CloseHandle(handle);
+
+    // The longest path Windows has, in UTF-16.
+    capacity: u32 = 32768;
+    buffer := cast(*u16) alloc(capacity * 2,, temp);
+    length := Windows_Api.GetFinalPathNameByHandleW(handle, buffer, capacity, .VOLUME_NAME_DOS);
+
+    if !length || length >= capacity return "", false;
+
+    text, converted := Text.utf8_text(buffer, length,, temp);
+
+    if !converted return "", false;
+
+    for *text {
+        if it.* == #char "\\" it.* = #char "/";
+    }
+
+    // `//?/C:/x` is `C:/x`, and `//?/UNC/host/x` is `//host/x`.
+    if text.count > 8 && string.{ 8, text.data } == "//?/UNC/" return tprint("//%", string.{ text.count - 8, text.data + 8 }), true;
+    if text.count > 4 && string.{ 4, text.data } == "//?/" return string.{ text.count - 4, text.data + 4 }, true;
+
+    return text, true;
 }
 
 // The text of a link, from `context.allocator`: the print name in the reparse data (`/` for `\`).

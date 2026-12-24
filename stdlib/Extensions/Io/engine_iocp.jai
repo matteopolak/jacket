@@ -28,7 +28,6 @@
 // What the Windows engine keeps. The fields exist everywhere so that `Engine` has one shape.
 Iocp_State :: struct {
     port: s64;
-    sockets_started: bool;
     accept_ex: *void;
     connect_ex: *void;
 
@@ -57,10 +56,16 @@ Iocp_State :: struct {
         engine.iocp = state;
         engine.backend = .IOCP;
 
+        // Never undone: the last `WSACleanup` closes every socket of the process, those a program keeps from one
+        // `io_run` to the next included.
         wsa_data: Winsock.WSADATA;
 
-        assert(Winsock.WSAStartup(0x0202, *wsa_data) == 0, "Io: Winsock did not start");
-        state.sockets_started = true;
+        started := Winsock.WSAStartup(0x0202, *wsa_data);
+
+        if started != 0 {
+            log_error("Io: Winsock did not start (error %)", started);
+            exit(1);
+        }
 
         state.port = cast(s64) Windows_Api.CreateIoCompletionPort(Windows_Api.INVALID_HANDLE_VALUE, null, 0, 1);
         assert(state.port != 0, "Io: could not create a completion port");
@@ -102,8 +107,6 @@ Iocp_State :: struct {
 
         Windows_Api.CloseHandle(as_handle(state.port));
 
-        if state.sockets_started Winsock.WSACleanup();
-
         free(state);
         engine.iocp = null;
     }
@@ -128,8 +131,77 @@ Iocp_State :: struct {
         return iocp_fail(op, error);
     }
 
+    // Counts the operation on the handle of `op` and makes the handle report to this scheduler's port. A handle tied
+    // to another `io_run` is moved; one that another `io_run` still has operations out on cannot be, and the
+    // operation fails. The count is taken first, so only one `io_run` at a time gets to move a handle.
+    iocp_claim :: (scheduler: *Scheduler, engine: *Engine, op: *Op) -> bool {
+        use := port_use(op.handle.fd);
+        run := scheduler.run & 0xffff_ffff;
+
+        while true {
+            old := atomic_load(use);
+            tied := old >> 32;
+
+            if !tied return true;
+
+            pending := old & 0xffff_ffff;
+
+            if tied != run && pending {
+                iocp_fail(op, E_INVAL);
+
+                return false;
+            }
+
+            if !compare_and_swap(use, old, port_use_of(run, pending + 1)) continue;
+
+            if tied == run return true;
+
+            error := move_to_port(op.handle.fd, engine.iocp.port);
+
+            if error {
+                atomic_store(use, old);
+                iocp_fail(op, error);
+
+                return false;
+            }
+
+            return true;
+        }
+
+        return true;
+    }
+
+    // The operation `iocp_claim` counted is over. The count of a handle closed since is gone: the number may be
+    // another handle's by now, with operations of its own.
+    iocp_release :: (scheduler: *Scheduler, op: *Op) {
+        if !handle_is_open(op.handle) return;
+
+        use := port_use(op.handle.fd);
+
+        while true {
+            old := atomic_load(use);
+
+            if old >> 32 != scheduler.run & 0xffff_ffff || !(old & 0xffff_ffff) return;
+
+            if compare_and_swap(use, old, old - 1) return;
+        }
+    }
+
     // Starts `op`. True: it finished now (the result is set). False: its packet will arrive.
     iocp_submit :: (scheduler: *Scheduler, engine: *Engine, op: *Op) -> bool {
+        // A close starts nothing, and the IoRing reports on its own.
+        if op.kind == .CLOSE || (engine.iocp.ring != 0 && op.handle.kind == .FILE && (op.kind == .READ || op.kind == .WRITE)) return iocp_begin(scheduler, engine, op);
+
+        if !iocp_claim(scheduler, engine, op) return true;
+
+        done := iocp_begin(scheduler, engine, op);
+
+        if done iocp_release(scheduler, op);
+
+        return done;
+    }
+
+    iocp_begin :: (scheduler: *Scheduler, engine: *Engine, op: *Op) -> bool {
         state := engine.iocp;
         socket := as_socket(op.handle.fd);
 
@@ -175,6 +247,10 @@ Iocp_State :: struct {
                 result := Winsock.WSASend(socket, *buffer, 1, null, 0, *op.overlapped, null);
 
                 return iocp_started(op, result == 0, wsa_error());
+
+            case .SEND_TO; #through;
+            case .RECV_FROM;
+                return iocp_datagram(op);
 
             case .READ; #through;
             case .WRITE;
@@ -327,6 +403,8 @@ Iocp_State :: struct {
 
     // The packet of `op` arrived with this NTSTATUS and byte count.
     iocp_complete :: (scheduler: *Scheduler, engine: *Engine, op: *Op, status: s32, bytes: u32) {
+        iocp_release(scheduler, op);
+
         error := win_status_error(status);
         result: s64;
 
@@ -362,6 +440,10 @@ Iocp_State :: struct {
                 // A failed connection is readable too: the receive that follows reports why.
                 result = ifx error == E_CANCELED then -error else 0;
 
+            case .RECV_FROM;
+                result = iocp_datagram_result(op, error, bytes);
+
+            case .SEND_TO; #through;
             case .RECV; #through;
             case .SEND; #through;
             case .READ; #through;

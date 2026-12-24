@@ -36,6 +36,18 @@
         }
     } @test
 
+    ended_program_is_not_timed_out :: (t: *Test) {
+        #if OS != .WINDOWS {
+            // The background `sleep` keeps the output open past the time limit.
+            result := run("/bin/sh", "-c", "sleep 2 & echo hi", timeout_ms = 300);
+
+            defer free_run(*result);
+
+            expect(succeeded(result));
+            expect_equal(result.out, "hi\n");
+        }
+    } @test
+
     signal_is_reported :: (t: *Test) {
         #if OS != .WINDOWS {
             result := run("/bin/sh", "-c", "kill -9 $$", timeout_ms = 5000);

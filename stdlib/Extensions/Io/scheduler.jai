@@ -20,40 +20,7 @@
 //     assert(error == .TIMED_OUT);
 // });
 // ```
-Io_Error :: enum u8 {
-    NONE;
-    // `cancel` was called for this fiber, now or earlier.
-    CANCELED;
-    // The channel was closed (and, for a receive, is empty), or the handle was closed while the
-    // fiber waited on it.
-    CLOSED;
-    // The `with_deadline` limit passed.
-    TIMED_OUT;
-    // `read_full` hit the end of the stream before it had everything.
-    END_OF_FILE;
-    CONNECTION_RESET;
-    CONNECTION_REFUSED;
-    CONNECTION_ABORTED;
-    BROKEN_PIPE;
-    NOT_CONNECTED;
-    ADDRESS_IN_USE;
-    ADDRESS_UNAVAILABLE;
-    NETWORK_UNREACHABLE;
-    HOST_UNREACHABLE;
-    NOT_FOUND;
-    ALREADY_EXISTS;
-    PERMISSION_DENIED;
-    INVALID;
-    NO_SPACE;
-    TOO_MANY_OPEN_FILES;
-    IS_A_DIRECTORY;
-    // This system has no implementation yet (IO on Windows), or the operation does not apply.
-    UNSUPPORTED;
-    // The name could not be resolved.
-    RESOLVE_FAILED;
-    // Anything else; see `platform_code()`.
-    OTHER;
-}
+Io_Error :: Io_Errors.Io_Error;
 
 // One line describing `error`.
 //
@@ -88,7 +55,9 @@ error_text :: (error: Io_Error) -> string {
         case .IS_A_DIRECTORY; return "is a directory";
         case .UNSUPPORTED; return "not supported on this system";
         case .RESOLVE_FAILED; return "the name could not be resolved";
+        case .TRUNCATED; return "the datagram was larger than the buffer";
         case .OTHER; return "an operating system error";
+        case .OUT_OF_MEMORY; return "out of memory";
     }
 
     return "unknown error";
@@ -152,6 +121,8 @@ Fiber :: struct {
     temporary_ready: bool;
 }
 
+#scope_export
+
 // A name for one fiber, returned by [spawn]. It stays safe to use after the fiber has ended: the
 // `generation` tells a reused fiber slot from the one the handle named, so [cancel] on a stale
 // handle does nothing.
@@ -168,6 +139,9 @@ Fiber :: struct {
 Fiber_Handle :: struct {
     fiber: *Fiber;
     generation: u64;
+    // The `io_run` the fiber belongs to, and its thread. The fiber's memory goes when that returns.
+    run: u64;
+    thread: u32;
 }
 
 #scope_module
@@ -178,7 +152,12 @@ Timer :: struct {
     fiber: *Fiber;
 }
 
+// How many schedulers the process has started.
+runs: u64;
+
 Scheduler :: struct {
+    // Which `io_run` of the process this is, counted from 1.
+    run: u64;
     // The thread's own stack, which the scheduler loop runs on.
     ctx: Fiber_Context;
     thread_index: u32;
@@ -205,6 +184,8 @@ Scheduler :: struct {
     engine: *Engine;
     // Helper threads and the pipe they wake the scheduler through (resolver.jai).
     waker: *Wake_State;
+    // Where other threads leave the handles they closed (close_elsewhere.jai).
+    closed_mail: *Closed_Mail;
     // What libraries keep per scheduler (`scheduler_local`), dropped when the scheduler ends.
     locals: [..] Local_Entry;
     // The alternate signal stack the stack overflow report runs on (overflow.jai).
@@ -219,7 +200,8 @@ Scheduler :: struct {
 #scope_export
 
 // Runs `proc` as the first fiber of a new scheduler on this thread and returns when it has
-// returned. Fibers it started that are still alive then are canceled, and run until they end.
+// returned. Fibers it started that are still alive then are canceled, and run until they end; a
+// fiber that a canceled one starts meanwhile is canceled from the start.
 // Everything that waits (`sleep`, `accept`, `read`, channels) runs inside it, and only the calling
 // fiber waits, never the thread. The scheduler's memory is released when the call returns; the
 // caller keeps what `proc` allocated. Do not call it from inside another `io_run` on the same
@@ -257,7 +239,8 @@ io_run :: (proc: $P, data: $T) {
 }
 
 // Starts `proc` as a new fiber on the current scheduler and returns its handle. It first runs when
-// the calling fiber blocks or yields, and not at all if the scheduler ends first. The new fiber
+// the calling fiber blocks or yields; one that has not run when the root fiber returns runs then,
+// already canceled. The new fiber
 // starts with a copy of the caller's `context` and temporary storage of its own. Fibers share one
 // OS thread, so they can use shared data without locks as long as they do not block in the middle
 // of updating it.
@@ -376,9 +359,16 @@ sleep :: (milliseconds: s64) -> Io_Error {
 // ```
 cancel :: (handle: Fiber_Handle) {
     fiber := handle.fiber;
-    if !fiber || fiber.generation != handle.generation || fiber.state == .FREE || fiber.state == .DEAD return;
+    if !fiber return;
 
-    assert(fiber.scheduler.thread_index == context.thread_index, "Io: a fiber can only be canceled from its own thread");
+    assert(handle.thread == context.thread_index, "Io: a fiber can only be canceled from its own thread");
+
+    // Once the run that made the handle has returned, there is no fiber to look at.
+    scheduler := context.io_scheduler;
+
+    if !scheduler || scheduler.run != handle.run return;
+    if fiber.generation != handle.generation || fiber.state == .FREE || fiber.state == .DEAD return;
+
     cancel_fiber(fiber);
 }
 
@@ -426,7 +416,7 @@ in_scheduler :: () -> bool {
 current :: () -> Fiber_Handle {
     fiber := current_fiber();
 
-    return .{ fiber, fiber.generation };
+    return .{ fiber, fiber.generation, fiber.scheduler.run, fiber.scheduler.thread_index };
 }
 
 // Gives the memory of the running fiber's stack that no frame uses any more back to the system: the
@@ -543,7 +533,10 @@ start_fiber :: (scheduler: *Scheduler, block: Spawn_Block) -> Fiber_Handle {
 
     scheduler.next_id += 1;
     fiber.id = scheduler.next_id;
-    fiber.canceled = false;
+
+    // While `io_run` is ending every fiber is canceled, and so is one that such a fiber starts. A
+    // spawn inside `with_grace` is part of the cleanup and starts clear, like the block itself.
+    fiber.canceled = scheduler.draining && scheduler.current.canceled;
     fiber.wake_reason = .NONE;
     fiber.waiter = null;
     fiber.timer_slot = -1;
@@ -575,7 +568,7 @@ start_fiber :: (scheduler: *Scheduler, block: Spawn_Block) -> Fiber_Handle {
     fiber.state = .READY;
     push_ready(scheduler, fiber);
 
-    return .{ fiber, fiber.generation };
+    return .{ fiber, fiber.generation, scheduler.run, scheduler.thread_index };
 }
 
 // The first code of every fiber, on its own stack and without a context.
@@ -806,7 +799,10 @@ run_scheduler :: (block: Spawn_Block) {
 
     scheduler := New(Scheduler);
     scheduler.thread_index = context.thread_index;
+    scheduler.run = cast(u64) Atomics.atomic_add(*runs, 1) + 1;
     scheduler.allocator = context.allocator;
+    scheduler.timers.allocator = scheduler.allocator;
+    scheduler.locals.allocator = scheduler.allocator;
 
     guard_overflow(scheduler);
     engine_start(scheduler);

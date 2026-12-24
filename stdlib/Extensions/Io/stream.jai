@@ -229,12 +229,23 @@ read_all :: (reader: Reader, size_hint := 0) -> [] u8, Io_Error {
     capacity := max(size_hint + 1, 4096);
 
     data := cast(*u8) alloc(capacity);
+
+    if !data return .[], .OUT_OF_MEMORY;
+
     used := 0;
 
     while true {
         if used == capacity {
             capacity *= 2;
-            data = cast(*u8) realloc(data, capacity, used);
+            grown := cast(*u8) realloc(data, capacity, used);
+
+            if !grown {
+                free(data);
+
+                return .[], .OUT_OF_MEMORY;
+            }
+
+            data = grown;
         }
 
         count, error := read(reader, .{ capacity - used, data + used });
@@ -383,7 +394,7 @@ reader_of :: (file: *Io_File) -> Reader {
 // });
 // ```
 reader_of :: (stream: Tcp_Stream) -> Reader {
-    return .{ cast(*void) stream.handle.fd, tcp_read_proc, tcp_close_proc, tcp_wait_proc };
+    return .{ tcp_data(stream), tcp_read_proc, tcp_close_proc, tcp_wait_proc };
 }
 
 // One end of a pipe from [make_pipe] as a [Reader]. The reader points at the pipe end, which must
@@ -439,7 +450,7 @@ writer_of :: (file: *Io_File) -> Writer {
 // }
 // ```
 writer_of :: (stream: Tcp_Stream) -> Writer {
-    return .{ cast(*void) stream.handle.fd, tcp_write_proc, tcp_close_proc };
+    return .{ tcp_data(stream), tcp_write_proc, tcp_close_proc };
 }
 
 // One end of a pipe from `make_pipe` as a `Writer`. The writer points at the pipe end, which must outlive it.
@@ -476,10 +487,49 @@ file_close_proc :: (data: *void, now: bool) -> Io_Error {
     return close(cast(*Io_File) data, now);
 }
 
+// A socket's reader and writer carry its number and above it the generation, in the one pointer they have, so they are
+// closed when the socket is. A number of all ones is -1, a stream that was never opened.
+//
+// A 4-byte pointer leaves the generation 12 bits: 0 is still a stream built from a number alone, and the others repeat
+// after 4095 closes of that number.
+NUMBER_BITS :: ifx size_of(*void) == 8 then 32 else 20;
+NUMBER_MASK: u64 : (1 << NUMBER_BITS) - 1;
+
+packed_generation :: (generation: u32) -> u64 {
+    #if size_of(*void) == 8 {
+        return generation;
+    } else {
+        return ifx generation then cast(u64) (1 + (generation - 1) % 4095) else 0;
+    }
+}
+
+tcp_data :: (stream: Tcp_Stream) -> *void {
+    generation := packed_generation(stream.handle.generation);
+    number := (cast,trunc(u64) stream.handle.fd) & NUMBER_MASK;
+
+    return cast(*void) ((generation << NUMBER_BITS) | number);
+}
+
 tcp_of :: (data: *void) -> Tcp_Stream {
     stream: Tcp_Stream;
+    bits := cast(u64) data;
+    number := bits & NUMBER_MASK;
+    packed := bits >> NUMBER_BITS;
 
-    stream.handle = .{ cast(s64) data, .SOCKET };
+    if number == NUMBER_MASK {
+        stream.handle = .{ -1, .SOCKET, cast(u32) packed };
+        return stream;
+    }
+
+    stream.handle = .{ cast(s64) number, .SOCKET, cast(u32) packed };
+
+    #if size_of(*void) == 4 {
+        if packed {
+            // The number's generation now if it packs to the same, else the one before it, which is closed.
+            current := handle_of(stream.handle.fd, .SOCKET).generation;
+            stream.handle.generation = ifx packed_generation(current) == packed then current else current - 1;
+        }
+    }
 
     return stream;
 }

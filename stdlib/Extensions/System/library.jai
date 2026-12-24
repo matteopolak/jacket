@@ -35,7 +35,7 @@ Library_Error :: struct {
 open_library :: (path: string) -> Shared_Library, Library_Error {
     library: Shared_Library;
 
-    #if OS == .LINUX || OS == .MACOS {
+    #if OS == .LINUX || OS == .MACOS || OS == .IOS {
         handle := Posix.dlopen(temp_c_string(path), Posix.RTLD_NOW | Posix.RTLD_LOCAL);
 
         if !handle return library, .{ .NOT_FOUND, dl_message() };
@@ -67,7 +67,7 @@ find_symbol :: (library: Shared_Library, name: string) -> *void, Library_Error {
 
     address: *void; // stays null where there are no libraries to look in
 
-    #if OS == .LINUX || OS == .MACOS {
+    #if OS == .LINUX || OS == .MACOS || OS == .IOS {
         address = Posix.dlsym(library.handle, temp_c_string(name));
 
         if !address return null, .{ .SYMBOL, dl_message() };
@@ -92,7 +92,7 @@ find_symbol :: (library: Shared_Library, name: string) -> *void, Library_Error {
 close_library :: (library: *Shared_Library) {
     if !library.handle return;
 
-    #if OS == .LINUX || OS == .MACOS {
+    #if OS == .LINUX || OS == .MACOS || OS == .IOS {
         Posix.dlclose(library.handle);
     } else #if OS == .WINDOWS {
         Win.FreeLibrary(library.handle);
@@ -104,7 +104,7 @@ close_library :: (library: *Shared_Library) {
 
 #scope_file
 
-#if OS == .LINUX || OS == .MACOS {
+#if OS == .LINUX || OS == .MACOS || OS == .IOS {
     // Only the dynamic loader's bindings: all of POSIX would declare the whole C library in every program that
     // imports System.
     Posix :: #import "internal/bindings/posix/dynamic-loading";

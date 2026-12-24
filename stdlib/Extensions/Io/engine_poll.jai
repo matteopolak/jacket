@@ -64,6 +64,12 @@ poll_submit :: (scheduler: *Scheduler, engine: *Engine, op: *Op) -> bool {
 
     state := *engine.fds[fd];
 
+    if op.handle.generation && op.handle.generation != state.generation {
+        // The descriptor this remembers was closed elsewhere, which also ended what the kernel knew of it.
+        poll_fail(scheduler, engine, fd, -E_CANCELED, true, true);
+        state.* = .{ generation = op.handle.generation };
+    }
+
     if engine.backend == .EPOLL && state.registered && op.handle.kind != .FILE && op.kind != .CONNECT {
         // Nothing has changed since the last try found nothing: wait without another system call.
         if ifx poll_wants_write(op) then state.write_blocked else state.read_blocked {
@@ -103,6 +109,8 @@ poll_wait :: (scheduler: *Scheduler, engine: *Engine, fd: s64, op: *Op) -> bool 
         return true;
     }
 
+    if engine.backend == .KQUEUE && op.named_pipe array_add_if_unique(*engine.named_pipes, fd);
+
     return false;
 }
 
@@ -113,7 +121,7 @@ EPOLLOUT :: 0x4;
 
 // Whether `op` waits for the descriptor to become writable.
 poll_wants_write :: (op: *Op) -> bool {
-    return op.kind == .SEND || op.kind == .WRITE || op.kind == .CONNECT;
+    return op.kind == .SEND || op.kind == .SEND_TO || op.kind == .WRITE || op.kind == .CONNECT;
 }
 
 // `poll_attempt` plus what epoll remembers about the result (see the header).
@@ -185,6 +193,14 @@ poll_attempt :: (op: *Op, ready := false) -> bool {
             op.wants_write = true;
             result = sys_send(fd, op.buffer, op.length);
 
+        case .SEND_TO;
+            op.wants_write = true;
+            result = sys_send_datagram(fd, cast(*Datagram) op.buffer);
+
+        case .RECV_FROM;
+            op.wants_write = false;
+            result = sys_receive_datagram(fd, cast(*Datagram) op.buffer);
+
         case .READ;
             op.wants_write = false;
             result = sys_read(fd, op.buffer, op.length, ifx op.handle.kind == .FILE then op.offset else -1);
@@ -194,10 +210,14 @@ poll_attempt :: (op: *Op, ready := false) -> bool {
             result = sys_write(fd, op.buffer, op.length, ifx op.handle.kind == .FILE then op.offset else -1);
 
         case .CLOSE;
-            result = sys_close(fd);
+            result = ifx op.handle.kind == .FILE && pool_close(fd) then 0 else sys_close(fd);
     }
 
-    if result == -E_AGAIN return false;
+    if result == -E_AGAIN {
+        if op.kind == .READ op.had_writer = true;
+
+        return false;
+    }
 
     op.result = result;
 
@@ -353,13 +373,20 @@ Timespec :: struct {
 KQ_READ :: -1;
 KQ_WRITE :: -2;
 
-#if OS == .MACOS {
+#if OS == .MACOS || OS == .IOS {
     EV_ADD :: 0x1;
     EV_ONESHOT :: 0x10;
     EV_ERROR :: 0x4000;
 
-    c_kqueue :: () -> s32 #foreign libc "kqueue";
-    c_kevent :: (kq: s32, changes: *Kevent, change_count: s32, events: *Kevent, event_count: s32, timeout: *Timespec) -> s32 #foreign libc "kevent";
+    Posix_Poll :: #import "internal/bindings/posix/poll";
+
+    c_kqueue :: Posix_Poll.kqueue;
+
+    // `Kevent` and `Timespec` have the layout of the header's `kevent` and `timespec`.
+    c_kevent :: inline (kq: s32, changes: *Kevent, change_count: s32, events: *Kevent, event_count: s32, timeout: *Timespec) -> s32 {
+        return Posix_Poll.kevent_(kq, cast(*Posix_Poll.kevent) changes, change_count, cast(*Posix_Poll.kevent) events, event_count,
+                                  cast(*Posix_Types.timespec) timeout);
+    }
 
     kqueue_start :: (engine: *Engine) {
         engine.backend = .KQUEUE;
@@ -390,9 +417,14 @@ KQ_WRITE :: -2;
         limit: Timespec;
         limit_pointer: *Timespec;
 
-        if timeout >= 0 {
-            limit.seconds = timeout / 1_000_000_000;
-            limit.nanoseconds = timeout % 1_000_000_000;
+        NAMED_PIPE_LOOK_NS :: 5_000_000;
+        wait := timeout;
+
+        if engine.named_pipes.count && (wait < 0 || wait > NAMED_PIPE_LOOK_NS) wait = NAMED_PIPE_LOOK_NS;
+
+        if wait >= 0 {
+            limit.seconds = wait / 1_000_000_000;
+            limit.nanoseconds = wait % 1_000_000_000;
             limit_pointer = *limit;
         }
 
@@ -435,6 +467,16 @@ KQ_WRITE :: -2;
                 poll_ready(scheduler, engine, fd, false, true);
             }
         }
+
+        for < engine.named_pipes {
+            state := *engine.fds[it];
+
+            if !state.read_head || !state.read_head.named_pipe {
+                remove it;
+            } else {
+                poll_ready(scheduler, engine, it, true, false);
+            }
+        }
     }
 } else {
     kqueue_start :: (engine: *Engine) {}
@@ -473,9 +515,18 @@ KQ_WRITE :: -2;
     EPOLL_CTL_MOD :: 3;
     EPOLL_CLOEXEC :: 0x80000;
 
-    c_epoll_create1 :: (flags: s32) -> s32 #foreign libc "epoll_create1";
-    c_epoll_ctl :: (epfd: s32, operation: s32, fd: s32, event: *Epoll_Event) -> s32 #foreign libc "epoll_ctl";
-    c_epoll_wait :: (epfd: s32, events: *Epoll_Event, max_events: s32, milliseconds: s32) -> s32 #foreign libc "epoll_wait";
+    Posix_Poll :: #import "internal/bindings/posix/poll";
+
+    c_epoll_create1 :: Posix_Poll.epoll_create1;
+
+    // `Epoll_Event` has the layout of the header's `epoll_event`, with the data split into the descriptor and a word.
+    c_epoll_ctl :: inline (epfd: s32, operation: s32, fd: s32, event: *Epoll_Event) -> s32 {
+        return Posix_Poll.epoll_ctl(epfd, operation, fd, cast(*Posix_Poll.epoll_event) event);
+    }
+
+    c_epoll_wait :: inline (epfd: s32, events: *Epoll_Event, max_events: s32, milliseconds: s32) -> s32 {
+        return Posix_Poll.epoll_wait(epfd, cast(*Posix_Poll.epoll_event) events, max_events, milliseconds);
+    }
 
     // `epoll_pwait2` (Linux 5.11) takes the timeout in nanoseconds; `epoll_wait` rounds it up to a
     // whole millisecond, which delays a timer 100 us away by up to 1 ms. The raw system call: libc
@@ -494,7 +545,9 @@ KQ_WRITE :: -2;
         Long :: s32;
     }
 
-    raw_syscall :: (number: Long, a1: Long, a2: Long, a3: Long, a4: Long, a5: Long, a6: Long) -> Long #foreign libc "syscall";
+    raw_syscall :: (number: Long, a1: Long, a2: Long, a3: Long, a4: Long, a5: Long, a6: Long) -> Long {
+        return Posix_Files.syscall(number, a1, a2, a3, a4, a5, a6);
+    }
 
     // Set when the kernel answers ENOSYS (or a sandbox refuses the call): `epoll_wait` from then on.
     epoll_pwait2_missing: bool;

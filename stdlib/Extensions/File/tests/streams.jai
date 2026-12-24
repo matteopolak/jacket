@@ -26,7 +26,8 @@ main :: () {
     stream, failure := F.open(path, .REPLACE);
 
     check(failure);
-    check(F.write_string(*stream, "hello "));
+    check(F.write(*stream, "hel"));
+    check(F.write_string(*stream, "lo "));
     check(F.write(*stream, u8.[119, 111, 114, 108, 100]));
     assert(F.position(*stream) == 11);
     check(F.close(*stream));

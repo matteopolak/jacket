@@ -145,9 +145,10 @@ remove_tree :: (path: string) -> Fs_Failure {
     return first;
 }
 
-// Copies the content of the file `from` to `to`. With `overwrite` false it fails with `EXISTS` when `to` is there.
-// Only the bytes are copied: the new file has the usual permissions and a new modification time. A failure leaves no
-// half-written `to` that did not exist before.
+// Copies the content of the file `from` to `to`. With `overwrite` false it fails with `EXISTS` when `to` is there; with
+// it true a symbolic link at `to` stays and the file it leads to is replaced.
+// The new file has the bytes and the permissions of the original (not on wasm) and a new modification time. A failure
+// leaves no half-written `to` that did not exist before, and an existing one as it was.
 //
 // ```jai
 // folder := make_temp_dir("jai-doc-copy-");
@@ -164,6 +165,59 @@ remove_tree :: (path: string) -> Fs_Failure {
 // assert(text == "data");
 // ```
 copy :: (from: string, to: string, overwrite := false) -> Fs_Failure {
+    return copy_file(from, to, overwrite, through_link = true);
+}
+
+#scope_file
+
+#if OS != .WASM {
+    // Whether `path`, which may not exist yet, is the folder `folder` or below it, by the folders the system finds.
+    leads_into :: (path: string, folder: string) -> bool, Fs_Failure {
+        device, number, failure := sys_identity(folder);
+
+        if failed(failure) return false, failure;
+
+        at := path;
+
+        while !is_directory(at) {
+            above := parent(at);
+
+            if above == at || !above.count return false, .{};
+
+            at = above;
+        }
+
+        // Windows takes `..` out of a path before it follows the links in it, so the climb starts from the real folder.
+        #if OS == .WINDOWS {
+            real, found := final_path(at);
+
+            if found at = real;
+        }
+
+        last_device: u64;
+        last_number: u64;
+        first := true;
+
+        // `..` of the topmost folder is that folder again.
+        while true {
+            at_device, at_number, at_failure := sys_identity(at);
+
+            if failed(at_failure) return false, at_failure;
+            if at_device == device && at_number == number return true, .{};
+            if !first && at_device == last_device && at_number == last_number return false, .{};
+
+            first = false;
+            last_device = at_device;
+            last_number = at_number;
+            at = tprint("%/..", at);
+        }
+
+        return false, .{};
+    }
+}
+
+// `copy`. With `through_link` false a link at `to` is itself replaced: what `move` and `copy_tree` need.
+copy_file :: (from: string, to: string, overwrite: bool, through_link: bool) -> Fs_Failure {
     // Asked before opening: Windows refuses to open a folder as a file, with a failure that says nothing of folders.
     info, stat_failure := sys_stat(from, true);
 
@@ -175,14 +229,31 @@ copy :: (from: string, to: string, overwrite := false) -> Fs_Failure {
 
     defer close(*source);
 
-    // Over an existing file the copy goes beside it first, so a failure leaves the old file alone.
-    target := to;
+    final := to;
 
-    if overwrite && exists(to) target = tprint("%.part%", to, temp_suffix());
+    if overwrite && through_link {
+        resolved, link_failure := resolve_links(to);
 
-    destination, open_failure := open(target, ifx overwrite && target == to then Open_Mode.REPLACE else Open_Mode.CREATE_NEW);
+        if failed(link_failure) {
+            link_failure.path = to;
+            return link_failure;
+        }
 
-    if failed(open_failure) return open_failure;
+        final = resolved;
+    }
+
+    // With `overwrite` the copy goes beside `to` first, so a failure leaves an old file alone.
+    target := final;
+
+    if overwrite target = tprint("%.part%", final, temp_suffix());
+
+    // Always a new file, so the one a failure removes is the one made here.
+    destination, open_failure := open(target, .CREATE_NEW);
+
+    if failed(open_failure) {
+        open_failure.path = to;
+        return open_failure;
+    }
 
     block := cast(*u8) alloc(65536);
 
@@ -219,17 +290,18 @@ copy :: (from: string, to: string, overwrite := false) -> Fs_Failure {
         if !failed(problem) && !failed(stat_failure) problem = sys_set_permissions(target, info.permissions);
     }
 
-    if !failed(problem) && target != to problem = sys_rename(target, to);
+    if !failed(problem) && target != final problem = sys_rename(target, final);
 
     if failed(problem) {
-        // Only a file this call made is removed.
-        if target != to || !overwrite sys_remove_file(target);
+        sys_remove_file(target);
 
         return problem;
     }
 
     return .{};
 }
+
+#scope_export
 
 // Copies the folder `from` and everything in it to `to`, which is created (with its parents) and may already exist. Files
 // that are already in `to` fail with `EXISTS` unless `overwrite` is true. Links and special files are skipped. Copying a
@@ -260,6 +332,14 @@ copy_tree :: (from: string, to: string, overwrite := false) -> Fs_Failure {
     if failed(to_failure) return to_failure;
     if is_within(to_absolute, from_absolute) return .{ .INVALID, 0, to };
 
+    // Two names can lead to one folder, through a link or a letter's case, so the folders themselves are compared too.
+    #if OS != .WASM {
+        inside, inside_failure := leads_into(to_absolute, from);
+
+        if failed(inside_failure) return inside_failure;
+        if inside return .{ .INVALID, 0, to };
+    }
+
     made := make_dir(to, parents = true);
 
     if failed(made) return made;
@@ -282,7 +362,8 @@ copy_tree :: (from: string, to: string, overwrite := false) -> Fs_Failure {
 
             if problem.error == .EXISTS && is_directory(target) problem = .{};
         } else if entry.kind == .FILE {
-            problem = copy(join(state.from, entry.path), target, state.overwrite);
+            // Never through a link in the destination, which could lead out of it.
+            problem = copy_file(join(state.from, entry.path), target, state.overwrite, through_link = false);
         }
 
         if failed(problem) && !failed(state.first) state.first = problem;
@@ -298,7 +379,7 @@ copy_tree :: (from: string, to: string, overwrite := false) -> Fs_Failure {
 }
 
 // Moves `from` to `to`. With `overwrite` false it fails with `EXISTS` when `to` is there (checked first, so another
-// program can still create it in between). A file moved across volumes is copied and then removed; a folder cannot be,
+// program can still create it in between). Like a rename, it takes the place of a symbolic link at `to`. A file moved across volumes is copied and then removed; a folder or a link cannot be,
 // and fails with `CROSS_DEVICE`.
 //
 // ```jai
@@ -330,7 +411,7 @@ move :: (from: string, to: string, overwrite := false) -> Fs_Failure {
 
     if info.kind != .FILE return failure;
 
-    copied := copy(from, to, overwrite);
+    copied := copy_file(from, to, overwrite, through_link = false);
 
     if failed(copied) return copied;
 
@@ -432,9 +513,11 @@ replace :: (from: string, to: string) -> Fs_Failure {
     // assert(!failed(close(*file)));
     // ```
     lock :: (stream: *Stream, mode := Lock_Mode.EXCLUSIVE) -> Fs_Failure {
-        if !stream.handle return .{ .INVALID, 0, "" };
+        if !stream.handle || stream.is_standard_input return .{ .INVALID, 0, "" };
 
-        _, failure := sys_lock(stream.handle, mode, true);
+        locked, failure := sys_lock(stream.handle, mode, true);
+
+        if locked stream.locked = true;
 
         return failure;
     }
@@ -456,12 +539,16 @@ replace :: (from: string, to: string) -> Fs_Failure {
     // assert(!failed(close(*first)) && !failed(close(*second)));
     // ```
     try_lock :: (stream: *Stream, mode := Lock_Mode.EXCLUSIVE) -> bool, Fs_Failure {
-        if !stream.handle return false, .{ .INVALID, 0, "" };
+        if !stream.handle || stream.is_standard_input return false, .{ .INVALID, 0, "" };
 
-        return sys_lock(stream.handle, mode, false);
+        locked, failure := sys_lock(stream.handle, mode, false);
+
+        if locked stream.locked = true;
+
+        return locked, failure;
     }
 
-    // Gives up the lock of `stream` so others can take it. Closing the stream does the same. Not on wasm: the name does
+    // Gives up the lock of `stream` so others can take it, once what was written has reached the system. Closing the stream does the same. Not on wasm: the name does
     // not exist there.
     //
     // ```jai,skip_on(wasm)
@@ -475,9 +562,17 @@ replace :: (from: string, to: string) -> Fs_Failure {
     // assert(!failed(close(*file)));
     // ```
     unlock :: (stream: *Stream) -> Fs_Failure {
-        if !stream.handle return .{ .INVALID, 0, "" };
+        if !stream.handle || stream.is_standard_input return .{ .INVALID, 0, "" };
 
-        return sys_unlock(stream.handle);
+        flushed: Fs_Failure;
+
+        if stream.writable flushed = sys_flush(stream.handle);
+
+        failure := sys_unlock(stream.handle);
+
+        if !failed(failure) stream.locked = false;
+
+        return ifx failed(flushed) then flushed else failure;
     }
 
     // Makes a symbolic link at `path` that holds the text `target`. The text is kept as given: a relative one is read from the
@@ -569,5 +664,138 @@ replace :: (from: string, to: string) -> Fs_Failure {
         if failed(second) return false, second;
 
         return first_device == second_device && first_number == second_number, .{};
+    }
+}
+
+// Moves `path` to the user's trash, where the user can still get it back.
+//
+// - path: the file or folder.
+// - trash_folder: where the trash is. Empty is the system's: `<home>/.Trash` on macOS and `<data>/Trash` on Linux (the
+//   freedesktop layout, with a `files` folder and an `info` folder that records the old place). Windows has no
+//   trash folder to move into and fails with `UNSUPPORTED`.
+//
+// A name already in the trash gets a number after it. The trash must be on the same volume as `path`, or this fails with
+// `CROSS_DEVICE`.
+//
+// ```jai
+// folder := make_temp_dir("jai-doc-trash-");
+// defer remove_temp_dir(*folder);
+// path := join(folder.path, "old.txt");
+// bin := join(folder.path, "bin");
+//
+// assert(!failed(write_text(path, "x")));
+// assert(!failed(trash(path, bin)));
+// assert(!exists(path));
+// ```
+trash :: (path: string, trash_folder := "") -> Fs_Failure {
+    _, there := stat(path, follow_links = false);
+
+    if failed(there) return there;
+
+    folder := trash_folder;
+
+    if !folder.count {
+        #if OS == .WINDOWS {
+            return .{ .UNSUPPORTED, 0, path };
+        } else #if OS == .MACOS || OS == .IOS {
+            if !home_directory().count return .{ .NOT_FOUND, 0, path };
+
+            folder = join(home_directory(), ".Trash");
+        } else {
+            data, _ := Env.read_variable("XDG_DATA_HOME");
+
+            if !data.count || data[0] != #char "/" {
+                if !home_directory().count return .{ .NOT_FOUND, 0, path };
+
+                data = join(home_directory(), ".local/share");
+            }
+
+            folder = join(data, "Trash");
+        }
+    }
+
+    #if OS == .LINUX {
+        files := join(folder, "files");
+        info := join(folder, "info");
+    } else {
+        files := folder;
+    }
+
+    made := make_dir(files, parents = true);
+
+    if failed(made) return made;
+
+    #if OS == .LINUX {
+        made = make_dir(info, parents = true);
+
+        if failed(made) return made;
+    }
+
+    name := file_name(path);
+    target := join(files, name);
+
+    for 2..1000 {
+        if !exists(target) break;
+
+        target = join(files, tprint("% %", name, it));
+    }
+
+    #if OS == .LINUX {
+        whole, resolved := absolute(path);
+
+        if failed(resolved) return resolved;
+
+        now := to_calendar(current_time_consensus(), .LOCAL);
+        record := tprint("[Trash Info]\nPath=%\nDeletionDate=%-%-%T%:%:%\n", whole, now.year, pad2(now.month_starting_at_0 + 1), pad2(now.day_of_month_starting_at_0 + 1), pad2(now.hour), pad2(now.minute), pad2(now.second));
+        record_path := join(info, tprint("%.trashinfo", file_name(target)));
+        written := write_text(record_path, record);
+
+        if failed(written) return written;
+    }
+
+    moved := move(path, target);
+
+    #if OS == .LINUX {
+        // Nothing arrived, so there is nothing to record.
+        if failed(moved) && !exists(target) sys_remove_file(record_path);
+    }
+
+    return moved;
+}
+
+#scope_module
+
+// Where a write to `path` lands: `path`, or what the symbolic links there lead to, which may not exist. A path read
+// from a link is in temporary storage.
+resolve_links :: (path: string) -> string, Fs_Failure {
+    #if OS != .WASM {
+        current := path;
+
+        // As many links as Linux follows in one path.
+        for 0..40 {
+            info, failure := sys_stat(current, false);
+
+            if failed(failure) || info.kind != .LINK return current, .{};
+
+            target, read_failure := sys_read_link(current,, temp);
+
+            // A Windows reparse point that is not a link, such as a file kept in the cloud, is written itself.
+            if read_failure.error == .INVALID return current, .{};
+            if failed(read_failure) return "", read_failure;
+
+            current = sys_link_destination(current, target);
+        }
+
+        return "", .{ .LOOP, 0, path };
+    } else {
+        return path, .{};
+    }
+}
+
+#scope_file
+
+#if OS == .LINUX {
+    pad2 :: (value: s64) -> string {
+        return ifx value < 10 then tprint("0%", value) else tprint("%", value);
     }
 }

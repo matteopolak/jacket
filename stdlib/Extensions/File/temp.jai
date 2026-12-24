@@ -9,7 +9,7 @@
 // assert(temp_root().count > 0);
 // ```
 temp_root :: () -> string {
-    return resolve_temp_root(Env.environment_variable("TMPDIR"), Env.environment_variable("TEMP"));
+    return resolve_temp_root(Env.read_variable("TMPDIR"), Env.read_variable("TEMP"));
 }
 
 // The temporary folder for given `TMPDIR` and `TEMP` values: the first that is not empty, else the platform default,
@@ -122,7 +122,7 @@ remove_temp_dir :: (folder: *Temp_Dir) -> Fs_Failure {
 
 #scope_module
 
-Env :: #import "Extensions/System";
+Env :: #import "internal/environment";
 
 temp_name_state: u64;
 

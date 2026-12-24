@@ -45,6 +45,21 @@ double_star_is_any_depth :: () {
     assert(!F.glob_match("a/**/c", "b/c"));
     assert(F.glob_match("**/*.jai", "x.jai") && F.glob_match("**/*.jai", "a/b/x.jai"));
     assert(!F.glob_match("**/*.jai", "a/b/x.txt"));
+    assert(F.glob_match("**/a/**/b/**", "x/a/b/a/y/b") && !F.glob_match("**/a/**/b", "a/b/c"));
+}
+
+// The work grows with the pattern times the path, not with every way to share the parts out.
+many_double_stars_end :: () {
+    pattern: String_Builder;
+    path: String_Builder;
+
+    for 1..40 append(*pattern, "**/a/");
+    for 1..200 append(*path, "a/");
+
+    append(*pattern, "b");
+    append(*path, "c");
+
+    assert(!F.glob_match(builder_to_string(*pattern,, temp), builder_to_string(*path,, temp)));
 }
 
 backslash_counts_as_slash :: () {
@@ -95,6 +110,7 @@ missing_folder_fails :: () {
 main :: () {
     parts_match_alone();
     double_star_is_any_depth();
+    many_double_stars_end();
     backslash_counts_as_slash();
     finds_by_pattern();
     missing_folder_fails();

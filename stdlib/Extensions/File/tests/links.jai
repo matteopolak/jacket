@@ -52,6 +52,31 @@ LinkFs :: #import "Extensions/File";
         assert(LinkFs.make_link(link, "").error == .INVALID);
     } @test
 
+    copy_tree_through_a_link_into_itself :: (t: *Test) {
+        folder := LinkFs.make_temp_dir("jai-links-test-");
+
+        defer LinkFs.remove_temp_dir(*folder);
+
+        source := LinkFs.join(folder.path, "source");
+        inner := LinkFs.join(source, "inner");
+
+        links_ok(LinkFs.make_dir(inner, parents = true));
+
+        if link_refused(LinkFs.make_link(LinkFs.join(folder.path, "link"), "source")) skip(t, "this user may not create symlinks");
+
+        links_ok(LinkFs.make_link(LinkFs.join(folder.path, "deep"), "source/inner"));
+
+        assert(LinkFs.copy_tree(source, LinkFs.join(folder.path, "link/copy")).error == .INVALID);
+        assert(LinkFs.copy_tree(source, LinkFs.join(folder.path, "deep/a/b")).error == .INVALID);
+        assert(!LinkFs.exists(LinkFs.join(source, "copy")) && !LinkFs.exists(LinkFs.join(inner, "a")));
+
+        // Beside it through a link is no trouble.
+        links_ok(LinkFs.make_dir(LinkFs.join(folder.path, "other")));
+        links_ok(LinkFs.make_link(LinkFs.join(folder.path, "aside"), "other"));
+        links_ok(LinkFs.copy_tree(source, LinkFs.join(folder.path, "aside/copy")));
+        assert(LinkFs.is_directory(LinkFs.join(folder.path, "other/copy/inner")));
+    } @test
+
     read_link_of_other_things :: (t: *Test) {
         folder := LinkFs.make_temp_dir("jai-links-test-");
 

@@ -88,6 +88,20 @@ main :: () {
     check(F.lock(*second));
     check(F.close(*second));
 
+    // Whoever gets the lock next sees everything written under it.
+    writer, writer_failure := F.open(path, .REPLACE);
+
+    check(writer_failure);
+    check(F.lock(*writer));
+    check(F.write(*writer, "written under the lock"));
+    check(F.unlock(*writer));
+
+    contents, contents_failure := F.read_text(path);
+
+    check(contents_failure);
+    assert(contents == "written under the lock", "%", contents);
+    check(F.close(*writer));
+
     // A closed stream has nothing to lock.
     bad := F.lock(*first);
 

@@ -10,6 +10,7 @@
 
 #if OS == .LINUX {
     #import "File";
+    #import "POSIX";
     Io_Uring :: #import "Extensions/Io_Uring";
 }
 
@@ -26,6 +27,37 @@ main :: () {
     open :: (path: *u8, flags: s32, mode: u32) -> s32 #foreign libc;
     close :: (descriptor: s32) -> s32 #foreign libc; @FreesArgument
     unlink :: (path: *u8) -> s32 #foreign libc;
+
+    alarms := 0;
+
+    on_alarm :: (signal: s32) #c_call {
+        alarms += 1;
+    }
+
+    // Signals that come faster than the limit do not start the wait over.
+    check_interrupted_wait :: (ring: *Io_Uring.Ring) {
+        action: sigaction_t;
+
+        action.sa_handler = on_alarm;
+        assert(sigaction(SIGALRM, *action, null) == 0);
+
+        timer: itimerval;
+
+        timer.it_interval.tv_usec = 10_000;
+        timer.it_value.tv_usec = 10_000;
+        assert(setitimer(ITIMER_REAL, *timer, null) == 0);
+
+        cqe: *Io_Uring.io_uring_cqe;
+        start := current_time_monotonic();
+        timed := Io_Uring.wait_cqe_timeout(ring, *cqe, 100_000_000);
+        waited := to_milliseconds(current_time_monotonic() - start);
+        stopped: itimerval;
+
+        assert(setitimer(ITIMER_REAL, *stopped, null) == 0);
+        assert(timed == -ETIME, "the interrupted wait returned %", timed);
+        assert(alarms > 1, "the wait was never interrupted");
+        assert(waited >= 100, "the wait took % ms of 100", waited);
+    }
 
     O_RDWR :: 2;
     O_CREAT :: 0x40;
@@ -142,6 +174,7 @@ main :: () {
         if ring.features & Io_Uring.IORING_FEAT_EXT_ARG {
             timed := Io_Uring.wait_cqe_timeout(*ring, *cqe, 2_000_000);
             assert(timed == -ETIME, "wait_cqe_timeout returned %", timed);
+            check_interrupted_wait(*ring);
         }
 
         if have_read_write {

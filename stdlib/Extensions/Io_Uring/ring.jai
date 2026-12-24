@@ -310,18 +310,24 @@ wait_cqe_timeout :: (ring: *Ring, cqe: **io_uring_cqe, nanoseconds: s64) -> s32 
     if !(ring.features & IORING_FEAT_EXT_ARG) return -ERR_OPNOTSUPP;
 
     timeout: __kernel_timespec;
-    timeout.tv_sec = nanoseconds / 1000000000;
-    timeout.tv_nsec = nanoseconds % 1000000000;
-
     argument: io_uring_getevents_arg;
     argument.ts = cast(u64) cast(*void) *timeout;
 
+    left := nanoseconds;
+    end := monotonic_nanoseconds() + nanoseconds;
+
     while true {
+        timeout.tv_sec = left / 1000000000;
+        timeout.tv_nsec = left % 1000000000;
         result = io_uring_enter(ring.fd, 0, 1, IORING_ENTER_GETEVENTS | IORING_ENTER_EXT_ARG, *argument, size_of(io_uring_getevents_arg));
         if result < 0 && result != -ERR_INTR return result;
 
         result = peek_cqe(ring, cqe);
         if result != -ERR_AGAIN return result;
+
+        // A signal ended the wait: only what is left of the limit is waited for again.
+        left = end - monotonic_nanoseconds();
+        if left < 0 left = 0;
     }
 
     return -ERR_AGAIN;
@@ -403,11 +409,11 @@ supports :: (probe: *Probe, opcode: io_uring_op) -> bool {
 
 #scope_file
 
-libc :: #system_library "libc"; @native(external)
-
 #import "internal/libc";
 
+Posix_Files :: #import "internal/bindings/posix/files";
 Posix_Memory :: #import "internal/bindings/posix/memory";
+Posix_Time :: #import "internal/bindings/posix/time";
 Posix_Types :: #import "internal/bindings/posix/types";
 
 // The system's `mmap` and `munmap`, whose `size_t` and `off_t` the headers give for each target.
@@ -419,15 +425,26 @@ munmap :: (address: *void, length: u64) -> s32 {
     return Posix_Memory.munmap(address, cast(Posix_Types.size_t) length);
 }
 
-close :: (descriptor: s32) -> s32 #foreign libc; @FreesArgument
+close :: Posix_Files.close;
 
-PROT_READ_WRITE :: 3;
-MAP_SHARED :: 0x01;
-MAP_POPULATE :: 0x8000;
-MAP_FAILED :: cast(*void) -1;
+PROT_READ_WRITE :: Posix_Memory.PROT_READ | Posix_Memory.PROT_WRITE;
+MAP_SHARED :: Posix_Memory.MAP_SHARED;
+MAP_FAILED :: Posix_Memory.MAP_FAILED;
+
+// Only Linux has it; tests/protocol.jai loads this file on other systems for the queues alone.
+#if OS == .LINUX MAP_POPULATE :: Posix_Memory.MAP_POPULATE;
+else MAP_POPULATE: s32 : 0;
 
 errno_value :: () -> s32 {
     return c_errno_address().*;
+}
+
+monotonic_nanoseconds :: () -> s64 {
+    now: Posix_Time.timespec;
+
+    Posix_Time.clock_gettime(cast(Posix_Time.clockid_t) Posix_Time.CLOCK_MONOTONIC, *now);
+
+    return cast(s64) now.tv_sec * 1000000000 + cast(s64) now.tv_nsec;
 }
 
 byte_offset :: (base: *void, bytes: $T) -> *void {

@@ -21,7 +21,7 @@ glob_match :: (pattern: string, path: string) -> bool {
     defer array_free(pattern_parts);
     defer array_free(path_parts);
 
-    return match_parts(pattern_parts, 0, path_parts, 0);
+    return match_parts(pattern_parts, path_parts);
 }
 
 // The files and folders below `folder` whose path (relative to `folder`) matches `pattern`, sorted as `list` sorts them,
@@ -86,21 +86,34 @@ split_parts :: (text: string) -> [..] string {
     return parts;
 }
 
-match_parts :: (pattern: [] string, p: s64, path: [] string, t: s64) -> bool {
-    if p == pattern.count return t == path.count;
+// Without recursion: `**` first stands for nothing, and on a mismatch the last one takes one more part. An earlier `**` never needs to
+// take more, as the last one can take whatever it would have.
+match_parts :: (pattern: [] string, path: [] string) -> bool {
+    p := 0;
+    t := 0;
+    star := -1;
+    mark := 0;
 
-    if pattern[p] == "**" {
-        for skip: t..path.count {
-            if match_parts(pattern, p + 1, path, skip) return true;
+    while t < path.count {
+        if p < pattern.count && pattern[p] == "**" {
+            star = p;
+            mark = t;
+            p += 1;
+        } else if p < pattern.count && match_part(pattern[p], path[t]) {
+            p += 1;
+            t += 1;
+        } else if star >= 0 {
+            p = star + 1;
+            mark += 1;
+            t = mark;
+        } else {
+            return false;
         }
-
-        return false;
     }
 
-    if t == path.count return false;
-    if !match_part(pattern[p], path[t]) return false;
+    while p < pattern.count && pattern[p] == "**" p += 1;
 
-    return match_parts(pattern, p + 1, path, t + 1);
+    return p == pattern.count;
 }
 
 // `*` and `?` inside one name, without recursion: remember the last `*` and back up to it on a mismatch.

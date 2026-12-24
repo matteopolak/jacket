@@ -45,6 +45,7 @@ Pipe_Stream :: struct {
 Pipe_Link :: struct {
     halves: [2] Pipe_Half;
     ends: [2] Pipe_Stream;
+    // Ends not closed yet, plus reads that are waiting.
     open: s64;
     allocator: Allocator;
 }
@@ -90,7 +91,9 @@ make_pipe :: () -> *Pipe_Stream, *Pipe_Stream {
 // and everything it sent has been read.
 read :: (stream: *Pipe_Stream, buffer: [] u8) -> s64, Io_Error {
     if buffer.count == 0 return 0, .NONE;
-    if deadline_passed() return 0, .TIMED_OUT;
+
+    refused := pipe_refused();
+    if refused != .NONE return 0, refused;
 
     while true {
         if stream.closed return 0, .CLOSED;
@@ -122,9 +125,16 @@ read :: (stream: *Pipe_Stream, buffer: [] u8) -> s64, Io_Error {
 
         if half.finished return 0, .NONE;
 
+        // Both ends may be closed before this fiber runs again.
+        link := stream.link;
+
+        link.open += 1;
+
         error := pipe_wait(half);
+        freed := pipe_release(link);
 
         if error != .NONE return 0, error;
+        if freed return 0, .CLOSED;
     }
 
     return 0, .NONE;
@@ -143,7 +153,9 @@ write :: (stream: *Pipe_Stream, data: [] u8) -> s64, Io_Error {
 // The same: a pipe never waits, so `write_some` takes all of `data` too.
 write_some :: (stream: *Pipe_Stream, data: [] u8) -> s64, Io_Error {
     if stream.closed return 0, .CLOSED;
-    if data.count > 0 && deadline_passed() return 0, .TIMED_OUT;
+
+    refused := ifx data.count > 0 then pipe_refused() else .NONE;
+    if refused != .NONE return 0, refused;
 
     half := stream.outbound;
 
@@ -215,7 +227,7 @@ shutdown_write :: (stream: *Pipe_Stream) -> Io_Error {
 
 // Closes this end: the other end reads what was already sent and then 0, writes to it fail, and
 // a fiber waiting in `read` on this end returns `.CLOSED`. Close each end once: the memory of both
-// goes when the second one is closed.
+// goes when the second one is closed and no read is waiting on it.
 close :: (stream: *Pipe_Stream, now := false) -> Io_Error {
     stream.closed = true;
     stream.outbound.finished = true;
@@ -224,30 +236,38 @@ close :: (stream: *Pipe_Stream, now := false) -> Io_Error {
     pipe_wake(stream.outbound, 0);
     pipe_wake(stream.inbound, 1);
 
-    link := stream.link;
-
-    link.open -= 1;
-
-    if link.open == 0 {
-        array_reset(*link.halves[0].data);
-        array_reset(*link.halves[1].data);
-
-        release_owned(link, link.allocator);
-    }
+    pipe_release(stream.link);
 
     return .NONE;
 }
 
 #scope_module
 
-// Whether the running fiber's `with_deadline` limit has passed: a pipe call then fails before it
-// starts, like a socket call does.
-deadline_passed :: () -> bool {
-    if !in_scheduler() return false;
+// Drops one reference to `link`, and frees it with the last. Whether it did.
+pipe_release :: (link: *Pipe_Link) -> bool {
+    link.open -= 1;
+
+    if link.open > 0 return false;
+
+    array_reset(*link.halves[0].data);
+    array_reset(*link.halves[1].data);
+
+    release_owned(link, link.allocator);
+
+    return true;
+}
+
+// Why a pipe call of the running fiber fails before it starts, like a socket call does: the fiber
+// was canceled, or its `with_deadline` limit has passed. `.NONE` if it may go on.
+pipe_refused :: () -> Io_Error {
+    if !in_scheduler() return .NONE;
 
     fiber := current_fiber();
 
-    return fiber.deadline != 0 && now_nanoseconds() >= fiber.deadline;
+    if fiber.canceled return .CANCELED;
+    if fiber.deadline != 0 && now_nanoseconds() >= fiber.deadline return .TIMED_OUT;
+
+    return .NONE;
 }
 
 // Wakes the readers of `half`; `reason` 1 tells them their own end was closed.

@@ -142,6 +142,24 @@ main :: () {
         assert(e4 == .END_OF_FILE, "pipe end: %", e4);
     });
 
+    // The largest limit there is means no limit, not a negative one.
+    Io.io_run(() {
+        near, far := Io.make_pipe();
+
+        defer Io.close(near);
+        defer Io.close(far);
+
+        Io.write(far, "short\n");
+
+        unlimited := Io.make_line_reader(Io.reader_of(near), 0x7fff_ffff_ffff_ffff);
+
+        defer Io.free(*unlimited);
+
+        line, error := Io.read_line(*unlimited);
+
+        assert(error == .NONE && line == "short", "with no limit: %", error);
+    });
+
     print("ok\n");
 }
 

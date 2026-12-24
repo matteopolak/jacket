@@ -244,6 +244,11 @@ relative_to :: (path: string, base: string) -> string, bool {
 
     a := components(left);
     b := components(right);
+
+    // `.` is the folder both start from, not a name in it.
+    if left == "." a.count = 0;
+    if right == "." b.count = 0;
+
     shared := 0;
 
     while shared < a.count && shared < b.count && a[shared] == b[shared] shared += 1;
@@ -306,7 +311,7 @@ is_within :: (path: string, base: string) -> bool {
 absolute :: (path: string) -> string, Fs_Failure {
     if is_absolute(path) return normalize(path), .{};
 
-    folder, failure := working_directory();
+    folder, failure := working_directory(,, temp);
 
     if failed(failure) return "", failure;
 

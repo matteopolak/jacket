@@ -132,8 +132,8 @@ free_run :: (result: *Run_Result) {
 // close-on-exec, so release what you can first.
 //
 // The program is searched for on `PATH` unless it has a slash. It returns only when the program could not be started,
-// with false, and this program goes on as before. On Windows, which cannot replace a running program, it always
-// returns false.
+// with false, and this program goes on as before. Windows cannot replace a running program: there the new program runs
+// as a child with the same environment and standard streams, and this one waits for it and ends with its exit code.
 //
 // ```jai,only(linux, macos)
 // assert(!replace_process("/jai-doc-no-such-program"));
@@ -143,7 +143,13 @@ replace_process :: (args: ..string) -> bool {
     if !args.count return false;
 
     #if OS == .WINDOWS {
-        return false;
+        status := Process.run_command(..args);
+
+        if status.type == .FAILED_TO_LAUNCH return false;
+
+        exit(status.exit_code);
+
+        return true;
     } else {
         argv := NewArray(args.count + 1, *u8,, temp);
         for args argv[it_index] = temp_c_string(it);

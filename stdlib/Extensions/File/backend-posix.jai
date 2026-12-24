@@ -3,6 +3,8 @@
 
 #scope_module
 
+Streams :: #import "internal/files/open-stream";
+
 #if OS == .WASM {
     P :: #import "internal/files/wasi-libc";
 
@@ -90,7 +92,7 @@ sys_open :: (path: string, mode: Open_Mode) -> *void, Fs_Failure {
         case .READ_WRITE; flags = "r+b";
     }
 
-    handle := P.fopen(c_path(path), c_path(flags));
+    handle := Streams.open_stream(c_path(path), flags.data);
 
     if !handle return null, system_failure(path);
 
@@ -137,6 +139,31 @@ sys_write :: (handle: *void, data: *void, count: s64) -> Fs_Failure {
     }
 
     return .{};
+}
+
+// Standard input has no `FILE` here: the C library would read ahead into its own buffer.
+sys_standard_input :: () -> *void, Fs_Failure {
+    #if OS == .WASM {
+        return null, .{ .UNSUPPORTED, 0, "" };
+    } else {
+        // `read` needs no handle; `Stream` needs one that is not null.
+        return cast(*void) 1, .{};
+    }
+}
+
+sys_read_standard_input :: (data: *void, count: s64) -> s64, Fs_Failure {
+    #if OS == .WASM {
+        return 0, .{ .UNSUPPORTED, 0, "" };
+    } else {
+        while true {
+            got := cast(s64) P.read(0, data, xx min(count, TRANSFER_LIMIT));
+
+            if got >= 0 return got, .{};
+            if Errno.errno() != Errno.EINTR return 0, system_failure("");
+        }
+
+        return 0, .{};
+    }
 }
 
 sys_seek :: (handle: *void, offset: s64, from: Seek_From) -> s64, Fs_Failure {
@@ -323,7 +350,7 @@ sys_create_exclusive :: (path: string, private: bool) -> *void, Fs_Failure {
 }
 
 sys_sync_dir :: (path: string) -> Fs_Failure {
-    folder := P.fopen(c_path(path), c_path("rb"));
+    folder := Streams.open_stream(c_path(path), "rb".data);
 
     if !folder return system_failure(path);
 
@@ -457,6 +484,11 @@ sys_sync_dir :: (path: string) -> Fs_Failure {
         }
 
         return "", .{};
+    }
+
+    // The path a link's text names: a relative one is read from the folder of the link, which the system finds.
+    sys_link_destination :: (link: string, target: string) -> string {
+        return join(parent(link), target);
     }
 
     // Which file a path names: the device and the number on it. Two paths with the same pair are one file.

@@ -18,13 +18,13 @@
 // ```jai
 // Io :: #import "Extensions/Io";
 //
-// address, ok := parse_address("[::1]:8080");
+// address, ok := Io.parse_address("[::1]:8080");
 // assert(ok && address.family == .IPV6 && address.port == 8080);
 //
-// address, ok = parse_address("127.0.0.1:80");
+// address, ok = Io.parse_address("127.0.0.1:80");
 // assert(ok && address.family == .IPV4);
 //
-// address, ok = parse_address("not an address");
+// address, ok = Io.parse_address("not an address");
 // assert(!ok && address.family == .NONE);
 // ```
 Address_Family :: enum u8 {
@@ -93,11 +93,11 @@ Tcp_Stream :: struct {
 // ```jai
 // Io :: #import "Extensions/Io";
 //
-// address := address_v4(127, 0, 0, 1, 8080);
+// address := Io.address_v4(127, 0, 0, 1, 8080);
 //
 // assert(address.family == .IPV4);
 // assert(address.bytes[0] == 127 && address.bytes[3] == 1);
-// assert(address_to_string(address) == "127.0.0.1:8080");
+// assert(Io.address_to_string(address) == "127.0.0.1:8080");
 // ```
 address_v4 :: (a: u8, b: u8, c: u8, d: u8, port: u16) -> Address {
     address: Address;
@@ -338,7 +338,7 @@ tcp_listen :: (address: Address, backlog := 1024, reuse_port := false) -> Tcp_Li
     fd := sys_socket(family_number(address.family), sockets_nonblocking());
     if fd < 0 return .{}, error_from_result(fd);
 
-    handle := Handle.{ fd, .SOCKET };
+    handle := handle_of(fd, .SOCKET);
 
     result := sys_prepare_listener(fd, reuse_port);
 
@@ -382,6 +382,8 @@ tcp_listen :: (address: Address, backlog := 1024, reuse_port := false) -> Tcp_Li
 accept :: (listener: Tcp_Listener) -> Tcp_Stream, Io_Error {
     stream: Tcp_Stream;
 
+    if !handle_is_open(listener.handle) return stream, .CLOSED;
+
     #if OS == .LINUX {
         if current_scheduler().engine.backend == .IO_URING {
             used, fd, error := uring_accept(listener.handle);
@@ -389,7 +391,7 @@ accept :: (listener: Tcp_Listener) -> Tcp_Stream, Io_Error {
             if used {
                 if error != .NONE return stream, error;
 
-                stream.handle = .{ fd, .SOCKET };
+                stream.handle = handle_of(fd, .SOCKET);
                 sys_set_option(fd, IPPROTO_TCP, TCP_NODELAY, 1);
 
                 return stream, .NONE;
@@ -405,7 +407,7 @@ accept :: (listener: Tcp_Listener) -> Tcp_Stream, Io_Error {
 
     if error != .NONE return stream, error;
 
-    stream.handle = .{ fd, .SOCKET };
+    stream.handle = handle_of(fd, .SOCKET);
     sys_set_option(fd, IPPROTO_TCP, TCP_NODELAY, 1);
 
     return stream, .NONE;
@@ -439,7 +441,7 @@ connect :: (address: Address) -> Tcp_Stream, Io_Error {
     fd := sys_socket(family_number(address.family), sockets_nonblocking());
     if fd < 0 return stream, error_from_result(fd);
 
-    handle := Handle.{ fd, .SOCKET };
+    handle := handle_of(fd, .SOCKET);
 
     op := begin_op(.CONNECT, handle);
     op.address = storage;
@@ -498,7 +500,7 @@ unix_listen :: (path: string, backlog := 128, replace := false) -> Tcp_Listener,
         fd := sys_socket(AF_UNIX, sockets_nonblocking());
         if fd < 0 return .{}, error_from_result(fd);
 
-        handle := Handle.{ fd, .SOCKET };
+        handle := handle_of(fd, .SOCKET);
 
         if replace c_unlink(temp_c_string(path));
 
@@ -549,23 +551,28 @@ connect_unix :: (path: string) -> Tcp_Stream, Io_Error {
 
         if length == 0 return stream, .INVALID;
 
-        fd := sys_socket(AF_UNIX, sockets_nonblocking());
+        fiber := current_fiber();
+
+        fiber.platform_code = 0;
+        if fiber.canceled return stream, .CANCELED;
+        if fiber.deadline != 0 && now_nanoseconds() >= fiber.deadline return stream, .TIMED_OUT;
+
+        fd := sys_socket(AF_UNIX, true);
         if fd < 0 return stream, error_from_result(fd);
 
-        handle := Handle.{ fd, .SOCKET };
+        handle := handle_of(fd, .SOCKET);
 
-        op := begin_op(.CONNECT, handle);
-        op.address = storage;
-        op.address_length = length;
+        // A Unix connect is over at once, so it needs no engine. Made to wait, a full backlog would hang: no readiness
+        // event says there is room. Linux answers `E_AGAIN` where other systems refuse.
+        result := sys_connect(fd, *storage, length);
 
-        error := await_op(op);
+        if result >= 0 && !sockets_nonblocking() result = sys_set_blocking(fd);
 
-        end_op(op);
-
-        if error != .NONE {
+        if result < 0 {
             discard_handle(handle);
+            fiber.platform_code = cast(s32) -result;
 
-            return stream, error;
+            return stream, ifx result == -E_AGAIN then Io_Error.CONNECTION_REFUSED else error_from_code(-result);
         }
 
         stream.handle = handle;
@@ -747,13 +754,7 @@ read :: (stream: Tcp_Stream, buffer: [] u8) -> s64, Io_Error {
 // });
 // ```
 wait_readable :: (stream: Tcp_Stream) -> Io_Error {
-    op := begin_op(.WAIT_READABLE, stream.handle);
-
-    error := await_op(op);
-
-    end_op(op);
-
-    return error;
+    return wait_until_readable(stream.handle);
 }
 
 // Reads until `buffer` is full. `.END_OF_FILE` if the peer closed first, with the bytes read.
@@ -855,10 +856,14 @@ write :: (stream: Tcp_Stream, text: string) -> s64, Io_Error {
 shutdown_write :: (stream: Tcp_Stream) -> Io_Error {
     current_fiber();
 
+    if !handle_is_open(stream.handle) return .CLOSED;
+
     return error_from_result(sys_shutdown(stream.handle.fd, SHUT_WR));
 }
 
-// Closes the socket. Fibers still waiting on it return `.CLOSED`. Works for a canceled fiber too,
+// Closes the socket. Fibers still waiting on it, of any thread, return `.CLOSED`, and so does any later use of a
+// copy of `stream` or of its readers and writers, also once the system has given its number to
+// another socket. Works for a canceled fiber too,
 // so `defer close(conn)` always cleans up. With `now` it closes at once without waiting, for code
 // that cannot block: a `Local_Drop`, or a fiber that must not give up its turn. Fibers still
 // waiting on the socket are not woken, so use the plain call unless the scheduler is ending.
@@ -877,21 +882,18 @@ shutdown_write :: (stream: Tcp_Stream) -> Io_Error {
 // ```
 close :: (stream: Tcp_Stream, now := false) -> Io_Error {
     if now {
-        close_without_waiting(stream.handle);
-
-        return .NONE;
+        return close_without_waiting(stream.handle);
     }
 
     return close_handle(stream.handle);
 }
 
-// Closes the listening socket. A fiber waiting in `accept` on it returns `.CLOSED`. The listener must not be used afterwards.
+// Closes the listening socket. A fiber waiting in `accept` on it returns `.CLOSED`, and so does any
+// later `accept` or `close` of a copy of the listener.
 // With `now` it closes at once without waiting and without waking such fibers; use it only where the code cannot block.
 close :: (listener: Tcp_Listener, now := false) -> Io_Error {
     if now {
-        close_without_waiting(listener.handle);
-
-        return .NONE;
+        return close_without_waiting(listener.handle);
     }
 
     return close_handle(listener.handle);
@@ -955,7 +957,7 @@ resolve_all :: (host: string, port: u16) -> [] Address, Io_Error {
         return list, .NONE;
     }
 
-    if host.count == 0 || host.count > MAX_HOST_NAME_LENGTH return .[], .INVALID;
+    if host.count == 0 || host.count > MAX_HOST_NAME_LENGTH || has_zero_byte(host) return .[], .INVALID;
 
     found: Resolved;
     error := resolve_with_helper(host, port, *found);
@@ -987,11 +989,11 @@ CONNECT_ATTEMPT_DELAY_MS :: 250;
 // Io :: #import "Extensions/Io";
 //
 // Io.io_run(() {
-//     listener, _ := Io.tcp_listen("[::1]:0");
+//     listener, _ := Io.tcp_listen("127.0.0.1:0");
 //     defer Io.close(listener);
 //     address, _ := Io.local_address(listener);
 //
-//     client, error := Io.connect("::1", address.port);
+//     client, error := Io.connect("localhost", address.port);
 //     assert(error == .NONE);
 //     Io.close(client);
 // });
@@ -1106,6 +1108,16 @@ connect_any :: (addresses: [] Address, delay_ms := CONNECT_ATTEMPT_DELAY_MS) -> 
 
 #scope_module
 
+wait_until_readable :: (handle: Handle) -> Io_Error {
+    op := begin_op(.WAIT_READABLE, handle);
+
+    error := await_op(op);
+
+    end_op(op);
+
+    return error;
+}
+
 // What one attempt of [connect_any] reports to it.
 Attempt_Result :: struct {
     stream: Tcp_Stream;
@@ -1149,7 +1161,7 @@ release_race :: (race: *Connect_Race) {
     release_owned(race, race.allocator);
 }
 
-#if OS == .MACOS UNIX_PATH_MAX :: 104;
+#if OS == .MACOS || OS == .IOS UNIX_PATH_MAX :: 104;
 else UNIX_PATH_MAX :: 108;
 
 // Writes a `sockaddr_un` for `path` into `storage` and returns its length, 0 if the path is
@@ -1164,7 +1176,7 @@ unix_sockaddr :: (path: string, storage: *Sock_Storage) -> u32 {
 
     length := cast(u32) (2 + path.count + 1);
 
-    #if OS == .MACOS {
+    #if OS == .MACOS || OS == .IOS {
         bytes[0] = cast(u8) length;
         bytes[1] = AF_UNIX;
     } else {
@@ -1352,7 +1364,7 @@ to_sockaddr :: (address: Address, storage: *Sock_Storage) -> u32 {
     bytes := cast(*u8) storage;
 
     if address.family == .IPV4 {
-        #if OS == .MACOS {
+        #if OS == .MACOS || OS == .IOS {
             bytes[0] = SOCKADDR_IN_SIZE;
             bytes[1] = AF_INET;
         } else {
@@ -1367,7 +1379,7 @@ to_sockaddr :: (address: Address, storage: *Sock_Storage) -> u32 {
     }
 
     if address.family == .IPV6 {
-        #if OS == .MACOS {
+        #if OS == .MACOS || OS == .IOS {
             bytes[0] = SOCKADDR_IN6_SIZE;
             bytes[1] = AF_INET6;
         } else {
@@ -1391,7 +1403,7 @@ from_sockaddr :: (storage: *Sock_Storage) -> Address {
     bytes := cast(*u8) storage;
     address: Address;
 
-    #if OS == .MACOS family := bytes[1];
+    #if OS == .MACOS || OS == .IOS family := bytes[1];
     else family := bytes[FAMILY_BYTE];
 
     if family == AF_INET {
@@ -1411,6 +1423,8 @@ from_sockaddr :: (storage: *Sock_Storage) -> Address {
 }
 
 socket_address :: (handle: Handle, peer: bool) -> Address, Io_Error {
+    if !handle_is_open(handle) return .{}, .CLOSED;
+
     current_fiber();
 
     storage: Sock_Storage;
@@ -1426,8 +1440,13 @@ socket_address :: (handle: Handle, peer: bool) -> Address, Io_Error {
 // fiber was canceled.
 close_handle :: (handle: Handle) -> Io_Error {
     if handle.fd < 0 return .NONE;
+    if !retire_handle(handle) return .CLOSED;
+
+    drop_held_accepts(handle);
 
     scheduler := current_scheduler();
+
+    tell_others_closed(scheduler, handle);
 
     if handle.kind == .SOCKET && scheduler.engine.backend == .IO_URING uring_listener_closing(scheduler, scheduler.engine, handle.fd);
 
@@ -1452,14 +1471,53 @@ close_handle :: (handle: Handle) -> Io_Error {
 
 // Closes `handle` at once, on the calling thread's scheduler, without parking the fiber (it may
 // run outside any fiber, in a `Local_Drop`).
-close_without_waiting :: (handle: Handle) {
+close_without_waiting :: (handle: Handle) -> Io_Error {
+    if handle.fd < 0 return .NONE;
+    if !retire_handle(handle) return .CLOSED;
+
+    drop_held_accepts(handle);
+
     scheduler := context.io_scheduler;
+
+    tell_others_closed(scheduler, handle);
+
+    // Outside `io_run` no operation is left on the handle: the system's close is all there is.
+    if !scheduler {
+        sys_close_handle(handle);
+
+        return .NONE;
+    }
+
     engine := scheduler.engine;
 
-    if engine.backend == .EPOLL || engine.backend == .KQUEUE poll_close(scheduler, engine, handle.fd);
-    else if engine.backend == .IO_URING && handle.kind == .SOCKET uring_listener_abandoned(scheduler, engine, handle.fd);
+    // What is queued on the number must be over, or bound to its file, before another file can take it.
+    if engine.backend == .IO_URING uring_close_now(scheduler, engine, handle);
+
+    #if OS == .WINDOWS {
+        if engine.backend != .EPOLL && handle.kind == .FILE && engine.iocp ring_wait_idle(scheduler, engine);
+    }
+
+    if engine.backend == .EPOLL || engine.backend == .KQUEUE {
+        poll_close(scheduler, engine, handle.fd);
+
+        if handle.kind == .FILE && pool_close(handle.fd) return .NONE;
+    }
 
     sys_close_handle(handle);
+
+    return .NONE;
+}
+
+// Closes the connections held for the listener `handle`.
+drop_held_accepts :: (handle: Handle) {
+    if handle.kind != .SOCKET return;
+
+    socket := take_held_accept(handle);
+
+    while socket >= 0 {
+        sys_close(socket);
+        socket = take_held_accept(handle);
+    }
 }
 
 // Closes a handle that never reached the engine, or whose operations all finished.

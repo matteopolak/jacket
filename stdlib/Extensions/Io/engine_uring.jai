@@ -18,6 +18,7 @@
 // arrive while nobody waits are queued for the next call.
 Accept_Slot :: struct {
     fd: s64;
+    listener: Handle;
     // The armed request, null when the kernel has ended it (or it was never armed).
     op: *Op;
     // `close` ran: queued sockets are closed, and the slot is freed when the request ends.
@@ -46,6 +47,11 @@ Accept_Wait :: struct {
     // `user_data` of entries nobody waits for.
     UNTRACKED :: 1;
 
+    // `user_data` of the message one ring sends another: connections are held for the listener
+    // whose descriptor is above these bits. Operations are aligned, so none looks like this.
+    HELD_ACCEPT :: 2;
+    HELD_ACCEPT_SHIFT :: 4;
+
     MSG_NOSIGNAL :: 0x4000;
     POLLIN :: 0x1;
     // Accepted sockets block: io_uring waits for them itself.
@@ -57,6 +63,8 @@ Accept_Wait :: struct {
         ring: Uring.Ring;
         // Listeners that have (or had) a multishot accept armed.
         accepts: [..] *Accept_Slot;
+        // The ring is in `accept_rings`.
+        listed: bool;
     }
 
     // Accepted connections wait here when no fiber is in `accept`; more than this and the
@@ -67,6 +75,7 @@ Accept_Wait :: struct {
     uring_start :: (engine: *Engine) -> string {
         state := New(Uring_State);
         state.allocator = context.allocator;
+        state.accepts.allocator = state.allocator;
 
         flags := u32.[
             Uring.IORING_SETUP_SINGLE_ISSUER | Uring.IORING_SETUP_DEFER_TASKRUN | Uring.IORING_SETUP_COOP_TASKRUN,
@@ -101,7 +110,7 @@ Accept_Wait :: struct {
         probe: Uring.Probe;
         probed := Uring.probe_ops(ring, *probe);
 
-        needed := Uring.io_uring_op.[.ACCEPT, .CONNECT, .RECV, .SEND, .READ, .WRITE, .CLOSE, .ASYNC_CANCEL, .POLL_ADD, .SENDMSG_ZC];
+        needed := Uring.io_uring_op.[.ACCEPT, .CONNECT, .RECV, .SEND, .READ, .WRITE, .CLOSE, .ASYNC_CANCEL, .POLL_ADD, .SENDMSG, .RECVMSG, .SENDMSG_ZC];
         usable := probed == 0 && (ring.features & Uring.IORING_FEAT_EXT_ARG) != 0;
 
         for needed {
@@ -130,11 +139,158 @@ Accept_Wait :: struct {
         return "";
     }
 
-    // Closes queued accepted sockets, frees the accept slots and closes the ring.
-    uring_stop :: (engine: *Engine) {
-        for engine.uring.accepts {
-            for i: it.head..it.queue.count - 1 sys_close(it.queue[i]);
+    // A connection a multishot request had taken from a listener's backlog when its engine stopped.
+    // It is the listener's still: a later `accept` on any thread gets it, and closing the listener
+    // closes it.
+    Held_Accept :: struct {
+        listener: Handle;
+        socket: s32;
+    }
 
+    held_accepts: [..] Held_Accept;
+    // How many, read without the lock.
+    held_accept_count: s32;
+    // The rings of the threads that have accepted ahead, which are told of a connection left here.
+    accept_rings: [..] s32;
+    // 0 free, 1 taken: guards `held_accepts` and `accept_rings`.
+    held_accept_lock: s32;
+
+    lock_held_accepts :: () {
+        while !compare_and_swap(*held_accept_lock, cast(s32) 0, cast(s32) 1) {
+            sleep_milliseconds(0);
+        }
+    }
+
+    unlock_held_accepts :: () {
+        atomic_store(*held_accept_lock, cast(s32) 0);
+    }
+
+    hold_accept :: (listener: Handle, socket: s32) {
+        lock_held_accepts();
+        defer unlock_held_accepts();
+
+        held_accepts.allocator = context.default_allocator;
+        array_add(*held_accepts, .{ listener, socket });
+        this_allocation_is_not_a_leak(held_accepts.data);
+        atomic_store(*held_accept_count, cast(s32) held_accepts.count);
+    }
+
+    // The oldest connection held for `listener`, or -1.
+    take_held_accept :: (listener: Handle) -> s32 {
+        if !atomic_load(*held_accept_count) return -1;
+
+        lock_held_accepts();
+        defer unlock_held_accepts();
+
+        for held_accepts {
+            if it.listener.fd != listener.fd continue;
+
+            socket := it.socket;
+
+            array_ordered_remove_by_index(*held_accepts, it_index);
+            atomic_store(*held_accept_count, cast(s32) held_accepts.count);
+
+            return socket;
+        }
+
+        return -1;
+    }
+
+    list_ring :: (engine: *Engine) {
+        if engine.uring.listed return;
+
+        lock_held_accepts();
+        defer unlock_held_accepts();
+
+        accept_rings.allocator = context.default_allocator;
+        array_add(*accept_rings, engine.uring.ring.fd);
+        this_allocation_is_not_a_leak(accept_rings.data);
+        engine.uring.listed = true;
+    }
+
+    unlist_ring :: (engine: *Engine) {
+        if !engine.uring.listed return;
+
+        lock_held_accepts();
+        defer unlock_held_accepts();
+
+        array_unordered_remove_by_value(*accept_rings, engine.uring.ring.fd);
+        engine.uring.listed = false;
+    }
+
+    // A thread already waiting in `accept` looked for held connections before there were any, so
+    // each listener this ring left connections for is announced to the other rings.
+    tell_other_rings :: (scheduler: *Scheduler, engine: *Engine) {
+        for slot: engine.uring.accepts {
+            if slot.closing continue;
+
+            lock_held_accepts();
+            defer unlock_held_accepts();
+
+            held := false;
+
+            for held_accepts if it.listener.fd == slot.fd held = true;
+
+            if !held continue;
+
+            for accept_rings {
+                sqe := uring_entry(scheduler, engine);
+
+                Uring.prep_rw(sqe, .MSG_RING, it, null, 0, (cast(u64) slot.fd << HELD_ACCEPT_SHIFT) | HELD_ACCEPT);
+                sqe.user_data = UNTRACKED;
+
+                // Submitted under the lock: a ring is closed only after it has left the list.
+                uring_wait(scheduler, engine, 0);
+            }
+        }
+    }
+
+    // Another thread left connections for listener `fd`: the fiber waiting on it takes the oldest.
+    held_accept_arrived :: (scheduler: *Scheduler, engine: *Engine, fd: s64) {
+        slot := accept_slot(engine.uring, fd);
+
+        if !slot || !slot.waiter return;
+
+        socket := take_held_accept(slot.listener);
+
+        if socket < 0 return;
+
+        waiter := slot.waiter;
+
+        waiter.result = socket;
+        slot.waiter = null;
+        scheduler.pending -= 1;
+
+        wake(waiter.fiber);
+    }
+
+    // Stops the multishot requests, keeps what they had accepted for their listeners and closes the ring.
+    uring_stop :: (scheduler: *Scheduler, engine: *Engine) {
+        // Until the kernel has ended a request it may still be taking connections off the backlog.
+        while true {
+            running: *Accept_Slot;
+
+            for engine.uring.accepts if it.op {
+                running = it;
+                break;
+            }
+
+            if !running break;
+
+            engine_cancel(scheduler, running.op);
+            uring_wait(scheduler, engine, -1);
+        }
+
+        unlist_ring(engine);
+
+        for engine.uring.accepts {
+            for i: it.head..it.queue.count - 1 hold_accept(it.listener, it.queue[i]);
+        }
+
+        // Reads the slots and can reap completions that look them up, so it comes before they are freed.
+        tell_other_rings(scheduler, engine);
+
+        for engine.uring.accepts {
             array_reset(*it.queue);
             release_owned(it, engine.uring.allocator);
         }
@@ -205,6 +361,12 @@ Accept_Wait :: struct {
                 // One shot; the result is the events that fired, which `wait_readable` ignores.
                 Uring.prep_rw(sqe, .POLL_ADD, fd, null, 0, 0);
                 sqe.poll32_events = POLLIN;
+
+            case .SEND_TO;
+                Uring.prep_rw(sqe, .SENDMSG, fd, *(cast(*Datagram) op.buffer).message, 1, 0);
+
+            case .RECV_FROM;
+                Uring.prep_rw(sqe, .RECVMSG, fd, *(cast(*Datagram) op.buffer).message, 1, 0);
         }
 
         sqe.user_data = cast(u64) cast(*void) op;
@@ -293,7 +455,9 @@ Accept_Wait :: struct {
 
             atomic_store(ring.cq_head, head + 1);
 
-            if user_data > 15 {
+            if (user_data & ((1 << HELD_ACCEPT_SHIFT) - 1)) == HELD_ACCEPT {
+                held_accept_arrived(scheduler, engine, cast(s64) (user_data >> HELD_ACCEPT_SHIFT));
+            } else if user_data > 15 {
                 op := cast(*Op) cast(*void) user_data;
 
                 if op.slot {
@@ -329,13 +493,25 @@ Accept_Wait :: struct {
         engine := scheduler.engine;
         state := engine.uring;
 
+        note_use(scheduler, handle);
+        if !handle_is_open(handle) return true, 0, .CLOSED;
+
         slot := accept_slot(state, handle.fd);
 
         if !slot {
             slot = allocate_owned(Accept_Slot, state.allocator);
+            slot.queue.allocator = state.allocator;
             slot.fd = handle.fd;
+            slot.listener = handle;
             array_add(*state.accepts, slot);
         }
+
+        // Listed first, then looked: a connection held after the look is announced to this ring.
+        list_ring(engine);
+
+        held := take_held_accept(handle);
+
+        if held >= 0 return true, held, .NONE;
 
         // A second acceptor at the same time uses an ordinary accept. One that arrives while the
         // request is being canceled (the queue was full) does not: sockets the request took before
@@ -490,27 +666,38 @@ Accept_Wait :: struct {
         if !slot.op accept_free(state, slot);
     }
 
-    // `close(now = true)`: the descriptor is closed without waiting, so the multishot request has
-    // to be canceled by hand or it would keep the socket open.
-    uring_listener_abandoned :: (scheduler: *Scheduler, engine: *Engine, fd: s64) {
-        state := engine.uring;
-        slot := accept_slot(state, fd);
+    // Another thread closed `handle`: if this ring accepts on it ahead of time, that ends.
+    uring_closed_elsewhere :: (scheduler: *Scheduler, engine: *Engine, handle: Handle) {
+        slot := accept_slot(engine.uring, handle.fd);
 
-        if !slot return;
+        if !slot || slot.listener.generation != handle.generation return;
 
-        had_request := slot.op != null;
+        op := slot.op;
 
-        uring_listener_closing(scheduler, engine, fd);
+        uring_listener_closing(scheduler, engine, handle.fd);
+        if op engine_cancel(scheduler, op);
+    }
 
-        if !had_request return;
+    // `close(now = true)`: the descriptor is closed without waiting. Requests still in the submission queue name it by
+    // number, so they go to the kernel first, and every request on it is canceled, a multishot accept among them.
+    uring_close_now :: (scheduler: *Scheduler, engine: *Engine, handle: Handle) {
+        // An armed multishot accept is nobody's pending operation, and it keeps the port listening until canceled.
+        slot := accept_slot(engine.uring, handle.fd);
+        accepting := slot && slot.op;
+
+        if handle.kind == .SOCKET uring_listener_closing(scheduler, engine, handle.fd);
+
+        ring := *engine.uring.ring;
+
+        if !accepting && !scheduler.pending && !Uring.sq_pending(ring) return;
 
         sqe := uring_entry(scheduler, engine);
         sqe.opcode = cast(u8) Uring.io_uring_op.ASYNC_CANCEL;
-        sqe.fd = cast(s32) fd;
+        sqe.fd = cast(s32) handle.fd;
         sqe.cancel_flags = Uring.IORING_ASYNC_CANCEL_FD | Uring.IORING_ASYNC_CANCEL_ALL;
         sqe.user_data = UNTRACKED;
 
-        Uring.submit(*engine.uring.ring);
+        Uring.submit(ring);
     }
 
     // `base` moved forward by `bytes`.
@@ -527,11 +714,19 @@ Accept_Wait :: struct {
     }
 
     // Does nothing: the io_uring engine exists only on Linux.
-    uring_stop :: (engine: *Engine) {}
+    uring_stop :: (scheduler: *Scheduler, engine: *Engine) {}
+
+    // Does nothing: the io_uring engine exists only on Linux.
+    take_held_accept :: (listener: Handle) -> s32 {
+        return -1;
+    }
+
     // Does nothing: the io_uring engine exists only on Linux.
     uring_listener_closing :: (scheduler: *Scheduler, engine: *Engine, fd: s64) {}
     // Does nothing: the io_uring engine exists only on Linux.
-    uring_listener_abandoned :: (scheduler: *Scheduler, engine: *Engine, fd: s64) {}
+    uring_closed_elsewhere :: (scheduler: *Scheduler, engine: *Engine, handle: Handle) {}
+    // Does nothing: the io_uring engine exists only on Linux.
+    uring_close_now :: (scheduler: *Scheduler, engine: *Engine, handle: Handle) {}
     // Does nothing: the io_uring engine exists only on Linux.
     uring_submit :: (scheduler: *Scheduler, engine: *Engine, op: *Op) {}
     // Does nothing: the io_uring engine exists only on Linux.
