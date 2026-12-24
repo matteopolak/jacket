@@ -1,4 +1,8 @@
 """The whole-project language-server comparison: what counts as a disagreement."""
+import os
+import signal
+import subprocess
+import sys
 import tempfile
 import threading
 import time
@@ -6,6 +10,7 @@ import unittest
 from pathlib import Path
 
 from lsp import project_compare as pc
+from toolkit.repo import ROOT
 
 
 def run(jaic=(), lsp=(), status="ok", jaic_status="ok"):
@@ -159,6 +164,25 @@ class SettingsTests(unittest.TestCase):
 
     def test_a_folder_whose_manifest_names_an_entry_is_left_alone(self):
         self.assertIsNone(pc.settings_text(self.project('[project]\nentry = ["main.jai"]\n')))
+
+
+class StressTests(unittest.TestCase):
+    def test_the_stress_processes_end_when_the_comparison_is_killed(self):
+        code = ("import sys, time; sys.path.insert(0, sys.argv[1]); from lsp import project_compare as pc\n"
+                "print(*(h.pid for h in pc.start_stress(2)), flush=True); time.sleep(600)")
+        parent = subprocess.Popen([sys.executable, "-c", code, str(ROOT / "tools")],
+                                  stdout=subprocess.PIPE, text=True, encoding="utf-8")
+        pids = [int(pid) for pid in parent.stdout.readline().split()]
+        self.assertEqual(len(pids), 2)
+        try:
+            parent.kill()
+            # The stress processes inherit this pipe: it ends only once they have ended too.
+            parent.communicate(timeout=60)
+        except subprocess.TimeoutExpired:
+            for pid in pids:
+                os.kill(pid, signal.SIGTERM)
+            parent.communicate()
+            self.fail("the stress processes outlived the comparison")
 
 
 if __name__ == "__main__":

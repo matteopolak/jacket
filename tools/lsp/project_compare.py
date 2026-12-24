@@ -546,11 +546,15 @@ def start_stress(count: int) -> list[subprocess.Popen]:
     They run at the priority `jaic::priority` gives the server's background threads. Equal shares shake the order of
     answers, which is what the stress is for; hogs at normal priority starve the server's compiles instead, and
     large projects time out."""
-    lower = "import os\nif hasattr(os, 'nice'): os.nice(10)\nwhile True: pass"
+    # A process ends when its standard input does: the pipe closes with this process, however it was ended.
+    busy = ("import os, sys, threading\n"
+            "if hasattr(os, 'nice'): os.nice(10)\n"
+            "threading.Thread(target=lambda: (sys.stdin.buffer.read(), os._exit(0)), daemon=True).start()\n"
+            "while True: pass")
     options = dict(NEW_GROUP)
     if os.name == "nt":
         options["creationflags"] = options.get("creationflags", 0) | subprocess.BELOW_NORMAL_PRIORITY_CLASS
-    return [subprocess.Popen([sys.executable, "-c", lower], **options) for _ in range(count)]
+    return [subprocess.Popen([sys.executable, "-c", busy], stdin=subprocess.PIPE, **options) for _ in range(count)]
 
 
 class Boxed(compare.Runner):
