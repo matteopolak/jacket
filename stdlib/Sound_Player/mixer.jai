@@ -129,8 +129,7 @@ accumulate_stream :: (stream: *Sound_Stream, accumulator: [] Audio_Dest_Sample, 
     data := stream.sound_data;
     if data.nchannels == 0 return false;
 
-    end := data.nsamples_times_nchannels / data.nchannels;
-    if stream.repeat_end_position >= 0 end = min(end, stream.repeat_end_position);
+    end := stream_end_frame(stream);
     if (stream.user_flags & .REPEATING) && end <= max(cast(s64) 0, stream.repeat_start_position) return false;
 
     written: s64;
@@ -179,6 +178,17 @@ accumulate_stream :: (stream: *Sound_Stream, accumulator: [] Audio_Dest_Sample, 
 }
 
 #scope_module
+// The frame the stream stops or loops at: the end of the sound, or `repeat_end_position` if that is sooner.
+stream_end_frame :: (stream: *Sound_Stream) -> s64 {
+    data := stream.sound_data;
+    if data.nchannels == 0 return 0;
+
+    end := data.nsamples_times_nchannels / data.nchannels;
+    if stream.repeat_end_position >= 0 end = min(end, stream.repeat_end_position);
+
+    return end;
+}
+
 stream_played_out :: (stream: *Sound_Stream, end: s64) -> bool {
     if stream.user_flags & .REPEATING return false;
     if stream.current_rate < 0 return stream.play_cursor < 0;
