@@ -335,6 +335,29 @@ fn overload_notes_name_the_types_of_a_member_value_that_does_not_convert() {
 }
 
 #[test]
+fn a_constant_that_does_not_fit_a_member_is_given_with_its_type() {
+    let (_, error) = failure(
+        "Options :: struct { width: s32; }\n\
+         run :: (options: Options, app: *$T) {}\n\
+         W :: 640.0;\n\
+         main :: () { a: int; run(.{ width = W + 16 }, *a); }",
+    );
+    let text = error
+        .notes
+        .iter()
+        .map(|(_, n)| n.as_str())
+        .chain([error.message.as_str()])
+        .collect::<Vec<_>>()
+        .join("\n");
+
+    assert!(
+        text.contains("the value for member `width` is `float64`, and `width` is `s32`"),
+        "{text}"
+    );
+    assert!(!text.contains("not a type it can build"), "{text}");
+}
+
+#[test]
 fn a_literal_member_value_takes_the_member_type() {
     let (_, result) = compile_source(
         "V2 :: struct { x: float32; y: float32; }\n\

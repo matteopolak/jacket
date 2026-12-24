@@ -177,10 +177,15 @@ impl Compiler {
         };
 
         if arg.span != Span::NONE {
-            d = d.with_note(
-                arg.span,
-                format!("this argument is {what}, and `{shown}` is not a type it can build"),
-            );
+            // When the message already says which value does not fit, the literal could be a
+            // `shown` once that is put right: claiming otherwise would contradict it.
+            let claim = if d.data == Data::Argument(ArgumentFault::CannotInferBecause) {
+                String::new()
+            } else {
+                format!(", and `{shown}` is not a type it can build")
+            };
+
+            d = d.with_note(arg.span, format!("this argument is {what}{claim}"));
         }
 
         d.with_help(help)

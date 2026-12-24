@@ -208,9 +208,7 @@ impl Compiler {
                 ty, ..
             }
             | Operand::Const {
-                ty,
-                untyped: false,
-                ..
+                ty, ..
             } => Some((ty, member)),
             _ => None,
         };
