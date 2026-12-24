@@ -280,6 +280,24 @@ one_pass :: () {
     check(!Regex.is_one_pass(Regex.Static("(a+)(a+)")), "a Static pattern is not always one-pass");
 }
 
+// An empty match never splits a UTF-8 character, from `find`, `is_match` and `captures` too.
+empty_matches_in_characters :: () {
+    re := compiled("\\B");
+
+    check(!Regex.is_match(*re, "é"), "\\B holds only inside é");
+    _, found := Regex.find(*re, "é");
+
+    check(!found, "find does not split é");
+    match: Regex.Regex_Match;
+    match, found = Regex.find(*re, "é  ");
+    check(found && match.start == 3, "find goes on to the next character boundary");
+    caps: Regex.Regex_Captures;
+    caps, found = Regex.captures(*re, "é  ");
+    check(found && caps.slots[0] == 3, "captures goes on to the next character boundary");
+    check(!Regex.is_match(Regex.Static("\\B"), "é"), "a Static pattern does not split é");
+    Regex.free(*re);
+}
+
 // A group index past the end, however large, names no group.
 group_indexes_out_of_range :: () {
     re := compiled("(a)");
@@ -310,6 +328,7 @@ main :: () {
     options();
     linear();
     one_pass();
+    empty_matches_in_characters();
 
     if failures {
         print("% regex checks failed\n", failures);
