@@ -119,3 +119,15 @@ test('paths that leave base, and files over the limit, are refused', async () =>
     await site.close();
   }
 });
+
+test('a file name with URL punctuation names that file', async () => {
+  const site = await serve((request, response) => void response.end(decodeURIComponent(request.url!)));
+  try {
+    const { fetchPath, take } = setup(`${site.origin}/game/`);
+    for (const path of ['level #1.txt', 'really?.txt', '100%.txt', '%2e%2e/a.txt', 'a b/c&d.txt']) {
+      assert.equal(take(await fetchPath(path)), `/game/${path}`, path);
+    }
+  } finally {
+    await site.close();
+  }
+});
