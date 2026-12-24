@@ -116,6 +116,27 @@ main :: () {
 }
 ```
 
+The shifts `<<` and `>>` and the bitwise `&`, `|` and `^` all bind equally, tighter than `*`, and apply from left to right. That differs from C, so put parentheses around each shift when packing values together:
+
+```jai
+#import "Basic";
+
+main :: () {
+    red: u32 = 1;
+    green: u32 = 2;
+
+    print("% %\n", red | (green << 8), red | green << 8); // the second is (red | green) << 8
+    print("%\n", 1 + 2 << 3); // 1 + (2 << 3)
+}
+```
+
+```text
+513 768
+17
+```
+
+`jacket lint` warns where the two readings differ.
+
 ## Branches and loops
 
 An `if` needs no parentheses around its condition, and a body that is a single statement needs no braces, although you may put a `then` before it to make the boundary easier to see. When you want a value instead of a branch, there is `ifx`, which the calculator uses to pick the sign. (You can also write `ifx` with braced blocks as a statement, where it behaves like a plain `if`.)
