@@ -262,7 +262,10 @@ reserve :: (map: *Map, expected_count: s64) {
 
     while max_load(capacity) < wanted capacity *= 2;
 
-    if capacity > map.capacity rebuild(map, capacity);
+    if capacity > map.capacity {
+        old, old_size := rebuild(map, capacity);
+        free_block(map, old, old_size);
+    }
 }
 
 // Removes every entry and keeps the memory.
@@ -629,12 +632,15 @@ first_free_slot :: (map: *Map, start: s64) -> s64 {
 
 claim :: (map: *Map, key: map.Key, value: map.Value, start: s64, tag: u8, free_slot: s64) -> *map.Value {
     slot := free_slot;
+    // `key` and `value` may point into the block a rebuild replaces, so it is freed once they are stored.
+    old: *u8;
+    old_size: s64;
 
     // Only an empty slot counts against the load limit: a deleted one was already spent. When
     // the limit is reached the map is rebuilt first, which moves where free slots are.
     if map.control[slot] == EMPTY && map.growth_left == 0 {
-        if map.count < max_load(map.capacity) / 2 rebuild(map, map.capacity);
-        else rebuild(map, map.capacity * 2);
+        if map.count < max_load(map.capacity) / 2 old, old_size = rebuild(map, map.capacity);
+        else old, old_size = rebuild(map, map.capacity * 2);
 
         slot = first_free_slot(map, start);
     }
@@ -647,6 +653,8 @@ claim :: (map: *Map, key: map.Key, value: map.Value, start: s64, tag: u8, free_s
     item.key = key;
     item.value = value;
     map.count += 1;
+
+    free_block(map, old, old_size);
 
     return *item.value;
 }
@@ -666,8 +674,13 @@ remove_slot :: (map: *Map, slot: s64) {
     map.count -= 1;
 }
 
+free_block :: (map: *Map, block: *u8, size: s64) {
+    if block map.allocator.proc(.FREE, 0, size, block, map.allocator.data);
+}
+
 // Moves every entry into fresh storage of `new_capacity` slots, which drops the deleted slots.
-rebuild :: (map: *Map, new_capacity: s64) {
+// Returns the old block still allocated, for the caller to free with `free_block`.
+rebuild :: (map: *Map, new_capacity: s64) -> old: *u8, old_size: s64 {
     assert(new_capacity >= GROUP_SIZE && new_capacity >= map.count);
     if !map.allocator.proc map.allocator = context.allocator;
 
@@ -725,7 +738,7 @@ rebuild :: (map: *Map, new_capacity: s64) {
 
     map.growth_left = max_load(new_capacity) - map.count;
 
-    if old_control map.allocator.proc(.FREE, 0, old_size, old_control, map.allocator.data);
+    return old_control, old_size;
 }
 
 #import "internal/allocation/element-alignment";

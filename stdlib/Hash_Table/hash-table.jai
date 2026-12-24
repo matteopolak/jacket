@@ -124,25 +124,10 @@ next_power_of_two :: inline (x: int) -> int {
 // ```
 // Sources: [@jblow-stream-2023-09-12-super-morning-o-bros, 1:43:01], [@jblow-stream-2022-04-29-hash-science, 3:04:21], [@jblow-stream-2021-11-28-delivering-bitter-herb-people, 2:41:46]
 expand :: (table: *Table, new_allocated := -1) {
-    size := new_allocated;
-    if size < 0 size = max(table.SIZE_MIN, table.allocated * 2);
-
-    size = next_power_of_two(max(size, max(table.SIZE_MIN, table.count * 100 / cast(s64) table.LOAD_FACTOR_PERCENT + 1)));
-    if !table.allocator.proc table.allocator = context.allocator;
-
-    memory := table.allocator.proc(.ALLOCATE, size * size_of(table.Entry), 0, null, table.allocator.data);
-
-    assert(memory != null, "hash table allocation failed");
-    check_element_alignment(memory);
-    memset(memory, 0, size * size_of(table.Entry));
     old := table.entries;
 
-    table.entries = .{ size, cast(*table.Entry) memory };
-    table.allocated = size;
-    table.count = 0;
-    table.slots_filled = 0;
-    for entry: old if entry.hash >= FIRST_VALID_HASH insert_entry(table, entry.key, entry.value, entry.hash);
-    if old.data table.allocator.proc(.FREE, 0, old.count * size_of(table.Entry), old.data, table.allocator.data);
+    rehash(table, new_allocated);
+    free_replaced(table, old);
 }
 
 // Makes sure `items` more entries can be added without the table growing again.
@@ -161,16 +146,10 @@ expand :: (table: *Table, new_allocated := -1) {
 // ```
 // Sources: [@jblow-stream-2023-09-12-super-morning-o-bros, 2:02:14], [@yanchith/editor, src/editor/font.jai:264], [@dstasio/vulkan_sandbox, source/main.jai:164]
 table_ensure_space :: (table: *Table, items: s64) {
-    assert(items >= 0);
+    old := table.entries;
 
-    if table.allocated == 0 || (table.slots_filled + items) * 100 >= table.allocated * cast(s64) table.LOAD_FACTOR_PERCENT {
-        needed := (table.count + items) * 100 / cast(s64) table.LOAD_FACTOR_PERCENT + 1;
-
-        // Removed entries still fill slots. When they outnumber the live ones, rehashing at
-        // the size the live entries need reclaims them instead of doubling the table.
-        if table.slots_filled - table.count > table.count expand(table, needed);
-        else expand(table, max(table.allocated * 2, needed));
-    }
+    make_room(table, items);
+    free_replaced(table, old);
 }
 
 // Rehashes the table so that `expected_count` entries (or the current count, if larger) fit within the load factor.
@@ -209,8 +188,16 @@ table_resize :: (table: *Table, expected_count: s64) {
 // ```
 // Sources: [@jblow-2022-01-18-game-engine-programming-simple-package-format, 2:28:25], [@jblow-stream-2019-09-04-game-pro-gramming, 1:08:30], [@jblow-stream-2022-04-29-hash-science, 2:55:01]
 table_add :: (table: *Table, key: table.Key_Type, value: table.Value_Type) -> *table.Value_Type {
-    table_ensure_space(table, 1);
-    return insert_entry(table, key, value, valid_hash(table, key));
+    hash := valid_hash(table, key);
+    old := table.entries;
+
+    make_room(table, 1);
+
+    stored := insert_entry(table, key, value, hash);
+
+    free_replaced(table, old);
+
+    return stored;
 }
 
 // Sets the value of `key`, replacing the first entry with an equal key, or adding one if there is none. Returns a pointer to the stored value.
@@ -237,9 +224,15 @@ table_set :: (table: *Table, key: table.Key_Type, value: table.Value_Type) -> *t
         return *entry.value;
     }
 
-    table_ensure_space(table, 1);
+    old := table.entries;
 
-    return insert_entry(table, key, value, hash);
+    make_room(table, 1);
+
+    stored := insert_entry(table, key, value, hash);
+
+    free_replaced(table, old);
+
+    return stored;
 }
 
 // A pointer to the value stored for `key`, or `null` when there is none, so the value can be changed in place.
@@ -406,9 +399,15 @@ find_or_add :: (table: *Table, key: table.Key_Type) -> (entry: *table.Value_Type
 
     value: table.Value_Type;
 
-    table_ensure_space(table, 1);
+    old := table.entries;
 
-    return insert_entry(table, key, value, hash), true;
+    make_room(table, 1);
+
+    stored := insert_entry(table, key, value, hash);
+
+    free_replaced(table, old);
+
+    return stored, true;
 }
 
 // Removes every entry but keeps the allocated slots, so refilling the table up to its old size allocates nothing.
@@ -575,6 +574,48 @@ walk_probe_hash :: inline (table: $T, index: *u32, first: *bool) -> u32 {
     else index.* = cast,trunc(u32) ((cast(u64) index.* + 1) & cast(u64) (table.allocated - 1));
 
     return table.entries[index.*].hash;
+}
+
+// Moves the entries into a new array, sized as `expand` describes. The old one stays allocated, as the arguments of
+// the add that asked for room may point into it: read `table.entries` first, and give it to `free_replaced` after.
+rehash :: (table: *Table, new_allocated: s64) {
+    size := new_allocated;
+    if size < 0 size = max(table.SIZE_MIN, table.allocated * 2);
+
+    size = next_power_of_two(max(size, max(table.SIZE_MIN, table.count * 100 / cast(s64) table.LOAD_FACTOR_PERCENT + 1)));
+    if !table.allocator.proc table.allocator = context.allocator;
+
+    memory := table.allocator.proc(.ALLOCATE, size * size_of(table.Entry), 0, null, table.allocator.data);
+
+    assert(memory != null, "hash table allocation failed");
+    check_element_alignment(memory);
+    memset(memory, 0, size * size_of(table.Entry));
+    old := table.entries;
+
+    table.entries = .{ size, cast(*table.Entry) memory };
+    table.allocated = size;
+    table.count = 0;
+    table.slots_filled = 0;
+    for entry: old if entry.hash >= FIRST_VALID_HASH insert_entry(table, entry.key, entry.value, entry.hash);
+}
+
+// Frees `old`, the entries before a `rehash` or `make_room`, unless the table still uses them.
+free_replaced :: (table: *Table, old: [] table.Entry) {
+    if old.data && old.data != table.entries.data table.allocator.proc(.FREE, 0, old.count * size_of(table.Entry), old.data, table.allocator.data);
+}
+
+// `table_ensure_space`, leaving the array it replaces (if it replaces one) as `rehash` does.
+make_room :: (table: *Table, items: s64) {
+    assert(items >= 0);
+
+    if table.allocated == 0 || (table.slots_filled + items) * 100 >= table.allocated * cast(s64) table.LOAD_FACTOR_PERCENT {
+        needed := (table.count + items) * 100 / cast(s64) table.LOAD_FACTOR_PERCENT + 1;
+
+        // Removed entries still fill slots. When they outnumber the live ones, rehashing at
+        // the size the live entries need reclaims them instead of doubling the table.
+        if table.slots_filled - table.count > table.count rehash(table, needed);
+        else rehash(table, max(table.allocated * 2, needed));
+    }
 }
 
 valid_hash :: (table: *Table, key: table.Key_Type) -> u32 {
