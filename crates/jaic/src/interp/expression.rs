@@ -626,10 +626,14 @@ impl<T: Types, M: Memory> Frame<'_, T, M> {
                 .then(|| self.types.named(name))
                 .flatten()
                 .ok_or_else(|| {
-                    format!(
-                        "there is no type `{}{name}` to cast to",
-                        "*".repeat(target.stars - 1)
-                    )
+                    let stars = "*".repeat(target.stars - 1);
+
+                    match self.types.namesakes(name) {
+                        several @ 2.. => format!(
+                            "`{name}` names {several} different types of this program, so a cast cannot choose one"
+                        ),
+                        _ => format!("there is no type `{stars}{name}` to cast to"),
+                    }
                 })?;
             let addr = match scalar? {
                 Scalar::Pointer(p) => p,
