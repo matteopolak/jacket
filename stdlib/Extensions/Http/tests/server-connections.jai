@@ -756,7 +756,16 @@ trickled_body :: (base: string, server: *Server) {
         if error != .NONE break;
 
         sent += 1;
-        Io.sleep(50);
+
+        // The server reads on for 5 s after answering, so a client still sending inside that time gets the answer.
+        // One that goes on longer, as this loop would, resets the connection, and Windows then drops the answer unread.
+        answered := false;
+
+        Io.with_deadline(50, #code {
+            answered = Io.wait_readable(stream) == .NONE;
+        });
+
+        if answered break;
     }
 
     responses := read_responses(stream, 1, 5000);
