@@ -885,6 +885,13 @@ class Tiers(unittest.TestCase):
         text = (ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8")
         self.assertNotIn("job: smoke", text)
 
+    def test_the_windows_stdlib_compiler_is_built_by_one_cargo_command(self):
+        # Two commands resolve the shared crates' features apart, so the second compiled `jaic` and
+        # its crates again, about five minutes that every `windows-stdlib` leg waited for.
+        text = (ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8")
+        job = text.split("\n  windows-stdlib-build:\n")[1].split("\n  windows-stdlib:\n")[0]
+        self.assertEqual(job.count("cargo build"), 1)
+
     def test_host_independent_work_runs_on_linux_x64_only(self):
         legs = ci_changes.test_matrix(True)
         for part in ("jai", "portability", "lint-windows", "wasm32", "i686", "cross"):

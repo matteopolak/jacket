@@ -2395,9 +2395,8 @@ jobs:
           triple: ${{ matrix.triple }}
           rust-cache-key: windows-stdlib
       - name: Build jaic with the LLVM backend and jacket
-        run: |
-          cargo build --locked --release -p jaic-cli --no-default-features --features static-llvm
-          cargo build --locked --release -p jacket
+        # One command, so the crates both use are compiled once.
+        run: cargo build --locked --release -p jaic-cli -p jacket --no-default-features --features jaic-cli/static-llvm
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: windows-stdlib-compiler-${{ matrix.cpu }}
