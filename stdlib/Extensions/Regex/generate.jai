@@ -682,9 +682,12 @@ digit_at :: (text: string, index: int) -> int, int {
     code, size := decode_utf8(text, index);
     if size == 1 return -1, 1;
 
-    if !digit_table_ready {
+    if begin_once(*digit_state) {
+        // The table outlives the call that first needed it, and so its allocator.
+        push_allocator(context.default_allocator);
+
         digit_table = unicode_perl_digit();
-        digit_table_ready = true;
+        finish_once(*digit_state);
     }
 
     // Decimal digits come in runs of ten, zero first.
@@ -694,4 +697,4 @@ digit_at :: (text: string, index: int) -> int, int {
 }
 
 digit_table: [..] Char_Range;
-digit_table_ready := false;
+digit_state: s32;

@@ -136,7 +136,25 @@ searching :: () {
     check(found && m.text == "héllo wörld@ünï", "a pattern compiled lazily at run time");
 }
 
+// The table of non-ASCII digits outlives the allocator of the call that first needed it.
+digits_after_temporary_storage :: () {
+    Count :: Regex.Static("(?<n>\\d+)");
+    mark := get_temporary_storage_mark();
+    first, ok := Regex.parse(Count, "١٢",, temp);
+
+    check(ok && first.n == 12, "Arabic-Indic digits");
+    set_temporary_storage_mark(mark);
+
+    reused := NewArray(2000, u8, initialize = false,, temp);
+    for *reused it.* = 0x41;
+
+    second, ok_again := Regex.parse(Count, "١٢");
+
+    check(ok_again && second.n == 12, "Arabic-Indic digits after temporary storage was reused");
+}
+
 main :: () {
+    digits_after_temporary_storage(); // first: nothing before it has built the table
     types();
     parsing();
     into();
