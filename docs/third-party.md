@@ -51,6 +51,7 @@ Each recipe in `tools/bindings/recipes/` builds a library from its upstream sour
 | `spirv-cross` | KhronosGroup/SPIRV-Cross | Apache-2.0 or MIT, with MIT Khronos headers |
 | `spirv-reflect` | KhronosGroup/SPIRV-Reflect | Apache-2.0, with an MIT header |
 | `sqlite` | sqlite.org | public domain |
+| `stb` | nothings/stb | MIT or public domain |
 | `tracy` | wolfpld/tracy | BSD 3-Clause, with BSD, MIT and public-domain parts |
 | `ufbx` | ufbx/ufbx | MIT or public domain |
 | `vma` | GPUOpen-LibrariesAndSDKs/VulkanMemoryAllocator | MIT |

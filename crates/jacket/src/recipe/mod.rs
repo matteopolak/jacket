@@ -211,6 +211,14 @@ const SHIPPED: &[Shipped] = &[
         &[],
     ),
     (
+        "stb",
+        include_str!("../../../../tools/bindings/recipes/stb.toml"),
+        &[(
+            "stb.c",
+            include_str!("../../../../tools/bindings/recipes/stb/stb.c"),
+        )],
+    ),
+    (
         "tracy",
         include_str!("../../../../tools/bindings/recipes/tracy.toml"),
         &[],
