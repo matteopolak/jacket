@@ -83,7 +83,19 @@ h2_client_headers :: (conn: *H2_Conn, id: u32, stream: *H2_Stream, block: Hpack_
 
         saw_regular = true;
 
-        if field.name == "content-length" declared = h2_parse_length(field.value);
+        if field.name == "content-length" {
+            length := h2_parse_length(field.value);
+
+            // A length that is not a number, or two that disagree, make the response malformed (RFC 9113 section 8.1.1).
+            if length < 0 || (declared >= 0 && declared != length) {
+                hpack_block_free(*owned);
+                h2_reset_stream(conn, stream, .PROTOCOL_ERROR);
+
+                return .NO_ERROR;
+            }
+
+            declared = length;
+        }
     }
 
     if status < 100 || status > H2_MAX_STATUS {
