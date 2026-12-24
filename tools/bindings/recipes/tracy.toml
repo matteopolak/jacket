@@ -1,0 +1,51 @@
+# Tracy's C API and the client that sends to the profiler, built with profiling on. docs/tools/recipes.md
+# describes the format. `TracyCZone` and the other macros of TracyC.h declare a `static` source location where
+# they are used, so a program declares that record itself and calls the `___tracy_*` procedures.
+description = "The Tracy profiler's C API"
+module = "Tracy"
+default = "0.15.1"
+
+[source]
+repository = "https://github.com/wolfpld/tracy"
+tag = "v{version}"
+url = "https://github.com/wolfpld/tracy/archive/refs/tags/{tag}.tar.gz"
+root = "tracy-{version}"
+# The client has libbacktrace in it, and code of its own under other names.
+license = ["LICENSE", "public/libbacktrace/LICENSE"]
+notices = [
+    "public/client/tracy_SPSCQueue.h",
+    "public/client/tracy_concurrentqueue.h",
+    "public/client/tracy_rpmalloc.hpp",
+    "public/common/tracy_lz4.cpp",
+    "public/common/tracy_lz4.hpp",
+    "server/tracy_robin_hood.h",
+]
+
+[versions]
+"0.15.1" = "a76f40ad734dcbf1f0fcb9b010b20be7aa61799ccd1f0cfd9204d741055625a4"
+
+[bindings]
+headers = ["public/tracy/TracyC.h"]
+includes = ["public"]
+defines = ["TRACY_ENABLE"]
+library = "libtracy"
+
+[build]
+include = ["public"]
+units = ["public/TracyClient.cpp"]
+defines = ["TRACY_ENABLE"]
+
+# The client has threads of its own, which the static ones must be safe from.
+[build.linux]
+cxxflags = ["-fthreadsafe-statics"]
+libraries = ["stdc++", "pthread", "dl", "m"]
+
+[build.macos]
+cxxflags = ["-fthreadsafe-statics"]
+libraries = ["c++"]
+
+# TRACY_EXPORTS exports the API from the DLL.
+[build.windows]
+cxxflags = ["/Zc:threadSafeInit"]
+defines = ["TRACY_EXPORTS"]
+libraries = ["ws2_32", "advapi32", "user32", "dbghelp", "secur32"]

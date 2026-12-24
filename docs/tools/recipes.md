@@ -22,6 +22,17 @@ OpenXR's module binds the loader's API and the Vulkan structures of `openxr_plat
 
 RenderDoc's module is the types of its application API, with no library to build: a program loads `RENDERDOC_GetAPI` from the RenderDoc it runs under. The C++ helpers that build annotation values are left out.
 
+Tracy's module is its C API with profiling on. A program that imports it listens on the network for a profiler and broadcasts that it is there; with `TRACY_ONLY_LOCALHOST=1` in its environment it listens on localhost only. TracyC.h's `TracyCZone` macros are not bound, so a zone's record is a global, which Tracy keeps a pointer to:
+
+```jai
+update_zone := ___tracy_source_location_data.{function = "update", file = "main.jai", line = 1};
+
+update :: () {
+    zone := ___tracy_emit_zone_begin(*update_zone, 1);
+    defer ___tracy_emit_zone_end(zone);
+}
+```
+
 ## Other targets
 
 Each target has its own declarations, read from that target's headers, and its own build. `jacket dep sync --target <target>` makes them; a later `jacket dep sync` keeps them up to date. `<target>` is a word `jacket build --target` takes (`ios`, `ios-simulator`, `android`, `web`, `web64`), a `[target.NAME]` of `jacket.toml` or an LLVM triple.
