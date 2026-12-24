@@ -350,7 +350,7 @@ resolve_resource :: (uri: string, resolver: Gltf_Resolver, limit: s64, image: bo
         if comma < 0 return "", false;
 
         header := slice(uri, 0, comma);
-        valid := ifx image then (header == "data:image/png;base64" || header == "data:image/jpeg;base64") else (header == "data:application/octet-stream;base64" || header == "data:application/gltf-buffer;base64");
+        valid := ifx image then (header == "data:image/png;base64" || header == "data:image/jpeg;base64" || header == "data:image/ktx2;base64" || header == "data:image/webp;base64") else (header == "data:application/octet-stream;base64" || header == "data:application/gltf-buffer;base64");
         encoded := slice(uri, comma + 1, uri.count - comma - 1);
 
         if !valid || encoded.count / 4 * 3 - 2 > limit return "", false;
@@ -381,10 +381,12 @@ validate_images :: (asset: *Gltf_Asset, resolver: Gltf_Resolver, options: Gltf_O
             data = slice(asset.buffers[view.buffer], view.byte_offset, view.byte_length);
         } else continue; // Extension-only image sources remain opaque.
 
-        format := Raster.read_image_info(cast([] u8) data).format;
-        mime := ifx format == .PNG then "image/png" else ifx format == .JPEG then "image/jpeg" else "";
+        mime := image_type(data);
 
-        if !mime.count || (image.mime_type.count && image.mime_type != mime) || (begins_with(image.uri, "data:") && !begins_with(image.uri, tprint("data:%;", mime))) return failure(.INVALID, "image format and MIME type must agree", p);
+        if !image_type_allowed(*asset.document, mime) || (image.mime_type.count && image.mime_type != mime) || (begins_with(image.uri, "data:") && !begins_with(image.uri, tprint("data:%;", mime))) return failure(.INVALID, "image format and MIME type must agree", p);
+
+        // `Extensions/Image` reads neither extension format, so their signature is all that is checked.
+        if mime != "image/png" && mime != "image/jpeg" continue;
 
         // Only the header is read, as the Khronos validator does; callers decode the pixels they use.
         _, failure_ok := Raster.read_image_info(cast([] u8) data, .{ max_pixels = min(Raster.DEFAULT_MAX_PIXELS, (options.max_buffer_bytes - total) / 4) });
@@ -395,6 +397,18 @@ validate_images :: (asset: *Gltf_Asset, resolver: Gltf_Resolver, options: Gltf_O
     }
 
     return .{};
+}
+
+// The media type the bytes' signature names, or "".
+image_type :: (data: string) -> string {
+    format := Raster.read_image_info(cast([] u8) data).format;
+
+    if format == .PNG return "image/png";
+    if format == .JPEG return "image/jpeg";
+    if begins_with(data, "\xabKTX 20\xbb\r\n\x1a\n") return "image/ktx2";
+    if data.count >= 12 && begins_with(data, "RIFF") && slice(data, 8, 4) == "WEBP" return "image/webp";
+
+    return "";
 }
 
 Raster :: #import "Extensions/Image";
