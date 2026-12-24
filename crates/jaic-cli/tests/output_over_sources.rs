@@ -1,5 +1,7 @@
 //! No option may write over a file the compile read.
 
+use std::env::consts::EXE_SUFFIX;
+
 use test_support::TempDir;
 
 /// Runs jaic in `dir` and checks that it refuses, leaving every file of `sources` as it was.
@@ -40,8 +42,10 @@ fn an_output_does_not_overwrite_a_source_file() {
 
     refuses(&dir, &sources, &["main.jai", "-exe", "helper.jai"]);
     refuses(&dir, &sources, &["main.jai", "-exe", "main.jai"]);
-    // A source with no extension names its own program.
-    refuses(&dir, &[("tool", "main :: () {}\n")], &["tool"]);
+    // A source named as an executable is named (no extension on Unix) names its own program.
+    let tool = format!("tool{EXE_SUFFIX}");
+
+    refuses(&dir, &[(&tool, "main :: () {}\n")], &[&tool]);
 }
 
 #[test]
@@ -61,6 +65,7 @@ fn the_other_written_files_do_not_overwrite_a_source_file() {
 #[test]
 fn a_workspace_output_does_not_overwrite_its_source_file() {
     let dir = TempDir::new("cli-workspace-output-over-source");
+    let program = format!("program{EXE_SUFFIX}");
     let meta = r#"#import "Compiler";
 #run {
     set_build_options_dc(.{do_output = false});
@@ -69,13 +74,14 @@ fn a_workspace_output_does_not_overwrite_its_source_file() {
     options.output_executable_name = "program";
     options.output_path = ".";
     set_build_options(options, w);
-    add_build_file("program", w);
+    add_build_file("SOURCE", w);
 }
-"#;
+"#
+    .replace("SOURCE", &program);
 
     refuses(
         &dir,
-        &[("meta.jai", meta), ("program", "main :: () {}\n")],
+        &[("meta.jai", &meta), (&program, "main :: () {}\n")],
         &["meta.jai"],
     );
 }
