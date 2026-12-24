@@ -17,12 +17,20 @@ export function jacketBuildArguments(target: string, extra: readonly string[]): 
   return ["build", target, ...extra];
 }
 
-/** The executable a build reported in its `JAIC_REPORT_EXE` file: the last line, which a build script may have named. */
-export function reportedProgram(report: string): string | undefined {
-  const line = report
+/**
+ * The executable to debug of those a build reported in its `JAIC_REPORT_EXE` file: the one `bin`
+ * names by its file name, else the last line, which a build script may have named.
+ */
+export function reportedProgram(report: string, bin?: string): string | undefined {
+  const lines = report
     .split(/\r?\n/)
     .map((text) => text.trim())
-    .filter((text) => text.length > 0)
-    .pop();
-  return line;
+    .filter((text) => text.length > 0);
+  return bin === undefined ? lines.pop() : lines.find((line) => path.basename(line).replace(/\.exe$/, "") === bin);
+}
+
+/** `jacket.run.arguments` as `jacket run` reads them: what follows `--` is the program's. */
+export function splitArguments(extra: readonly string[]): { build: string[]; program: string[] } {
+  const end = extra.indexOf("--");
+  return end < 0 ? { build: [...extra], program: [] } : { build: extra.slice(0, end), program: extra.slice(end + 1) };
 }

@@ -8,7 +8,7 @@ import * as os from "node:os";
 import * as path from "node:path";
 import * as vscode from "vscode";
 import { setting } from "./settings";
-import { buildArguments, jacketBuildArguments, programPath, reportedProgram } from "./debugBuild";
+import { buildArguments, jacketBuildArguments, programPath, reportedProgram, splitArguments } from "./debugBuild";
 import { adapterCommand, completeConfiguration, followOn, type CompileTimeConfiguration } from "./compileTimeDebug";
 import { jacketDebug, jacketDebugArguments, optimizedWarning, projectConfiguration, type NativeConfiguration } from "./nativeDebug";
 
@@ -73,7 +73,7 @@ export class JaiDebugProvider implements vscode.DebugConfigurationProvider, vsco
       void vscode.window.showWarningMessage('Jacket: name the file to debug: set "file" in the launch configuration, or open a .jai file.');
       return undefined;
     }
-    const extra = setting<string[]>("run.arguments", [], folder?.uri);
+    const extra = splitArguments(setting<string[]>("run.arguments", [], folder?.uri));
     // A project entry or a build script is built by `jacket`, which reports the executable it wrote:
     // a build script may name it anything.
     const viaJacket = config.via === "project" || config.via === "script";
@@ -85,32 +85,33 @@ export class JaiDebugProvider implements vscode.DebugConfigurationProvider, vsco
     if (viaJacket) {
       const jacket = this.host.jacket();
       if (!jacket) return undefined;
-      const built = await buildReporting(jacket.path, jacketBuildArguments(target, extra), jacket.env, buildCwd);
+      const built = await buildReporting(jacket.path, jacketBuildArguments(target, extra.build), jacket.env, buildCwd, config.bin);
       failure = built.failure;
       program = program ?? built.program;
     } else {
       const compiler = this.host.compiler();
       if (!compiler) return undefined;
       program = program ?? programPath(file, process.platform);
-      failure = await runBuild(compiler.path, buildArguments(file, program, extra), compiler.env, buildCwd);
+      failure = await runBuild(compiler.path, buildArguments(file, program, extra.build), compiler.env, buildCwd);
     }
     if (failure || !program) {
       void vscode.window.showErrorMessage(`Jacket: the build failed.\n${failure ?? "it wrote no executable"}`, { modal: true });
       return undefined;
     }
-    return lldbConfiguration(config.name ?? `Debug ${path.basename(file)}`, program, config.args ?? [], cwd);
+    return lldbConfiguration(config.name ?? `Debug ${path.basename(file)}`, program, config.args ?? extra.program, cwd);
   }
 }
 
 /** Runs a build that reports its executable through `JAIC_REPORT_EXE`: the executable, or the output of the failed build. */
-async function buildReporting(tool: string, args: string[], env: Record<string, string>, cwd: string): Promise<{ program?: string; failure?: string }> {
+async function buildReporting(tool: string, args: string[], env: Record<string, string>, cwd: string, bin?: string): Promise<{ program?: string; failure?: string }> {
   const folder = fs.mkdtempSync(path.join(os.tmpdir(), "jacket-debug-"));
   const report = path.join(folder, "executable");
   try {
     const failure = await runBuild(tool, args, { ...env, JAIC_REPORT_EXE: report }, cwd);
     if (failure) return { failure };
-    const program = reportedProgram(fs.existsSync(report) ? fs.readFileSync(report, "utf8") : "");
-    return program ? { program } : { failure: "the build reported no executable; a build script may have turned the output off" };
+    const program = reportedProgram(fs.existsSync(report) ? fs.readFileSync(report, "utf8") : "", bin);
+    if (program) return { program };
+    return { failure: bin === undefined ? "the build reported no executable; a build script may have turned the output off" : `the build wrote no program named ${bin}` };
   } finally {
     fs.rmSync(folder, { recursive: true, force: true });
   }
