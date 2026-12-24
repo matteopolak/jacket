@@ -1,5 +1,4 @@
 //! Entering, running and leaving procedures, trace hooks and runtime hooks.
-use std::sync::atomic::Ordering;
 
 #[cfg(not(target_arch = "wasm32"))]
 use super::frames::ExecState;
@@ -9,9 +8,7 @@ use super::frames::poison_registers;
 use super::host::Hook;
 use super::rets::Rets;
 use super::trap::{Trap, TrapKind};
-use super::{
-    COMPILE_TIME_CALLS, COMPILE_TIME_NANOS, Interp, MAX_DEPTH, Res, STACK_SIZE, exit_forked_child,
-};
+use super::{Interp, MAX_DEPTH, Res, STACK_SIZE, exit_forked_child};
 use crate::ir::{self, FuncId, Program};
 use crate::program_memory::Registers;
 
@@ -102,10 +99,9 @@ impl Interp {
         }
 
         let (sp, depth, calls) = (self.sp, self.depth, self.calls.len());
-        let started =
-            (self.compile_time && self.call_nesting == 0).then(crate::platform::Stopwatch::start);
+        let clock = (self.compile_time && self.call_nesting == 0).then(super::spent::call_begins);
 
-        if started.is_some() {
+        if clock.is_some() {
             crate::progress::programs::compile_time_began();
         }
 
@@ -134,10 +130,7 @@ impl Interp {
             debug.end_run(held);
         }
 
-        if let Some(started) = started {
-            COMPILE_TIME_NANOS.fetch_add(started.elapsed().as_nanos() as u64, Ordering::Relaxed);
-            COMPILE_TIME_CALLS.fetch_add(1, Ordering::Relaxed);
-        }
+        drop(clock);
 
         let result = result.map(Rets::into_vec);
 

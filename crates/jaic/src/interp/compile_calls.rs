@@ -198,9 +198,12 @@ impl Interp {
         self.call_nesting += 1;
         let calls = continuation.calls;
         let frames = continuation.frames;
+        let clock = super::spent::code_runs();
         let result = self
             .guarded(program, calls, |this| this.resume_frames(program, frames))
             .map(Rets::into_vec);
+
+        drop(clock);
 
         self.call_nesting -= 1;
         self.defer_missing_bodies = outer;

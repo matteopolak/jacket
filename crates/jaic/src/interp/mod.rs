@@ -185,6 +185,7 @@ mod errno;
 pub use calls::CLOSED;
 #[cfg(not(target_arch = "wasm32"))]
 pub use crash::CRASH_STATUS;
+pub use spent::compile_time_spent;
 mod addresses;
 mod arith;
 mod calls;
@@ -242,6 +243,7 @@ pub mod profile;
 mod read_only;
 mod rets;
 mod sandbox;
+pub(crate) mod spent;
 mod thread_sync;
 #[cfg(not(target_arch = "wasm32"))]
 mod threads;
@@ -256,7 +258,6 @@ mod windows_native;
 #[cfg(unix)]
 mod windows_system;
 use std::collections::BTreeMap;
-use std::sync::atomic::{AtomicU64, Ordering};
 
 pub use foreign::checkout_build_hint;
 pub use heap_arena::has_heap_arena;
@@ -318,22 +319,6 @@ type Res<T> = std::result::Result<T, Trap>;
 
 /// A running procedure and the location it was called from (`Interp::calls`).
 type Call = (FuncId, Option<(u32, u32, u32)>);
-
-/// Nanoseconds spent inside outermost compile-time calls (`#run`, metaprograms, macros),
-/// summed over every interpreter; `-timings_raw` reports it as the `interp` phase.
-static COMPILE_TIME_NANOS: AtomicU64 = AtomicU64::new(0);
-
-static COMPILE_TIME_CALLS: AtomicU64 = AtomicU64::new(0);
-
-/// Wall time compile-time code has spent running so far and how many outermost calls that
-/// took. It includes any compilation the code itself triggers (a metaprogram building a
-/// workspace), so it overlaps `front end`.
-pub fn compile_time_spent() -> (std::time::Duration, u64) {
-    (
-        std::time::Duration::from_nanos(COMPILE_TIME_NANOS.load(Ordering::Relaxed)),
-        COMPILE_TIME_CALLS.load(Ordering::Relaxed),
-    )
-}
 
 /// A code `compiler_get_code` made.
 pub struct MadeCode {

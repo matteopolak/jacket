@@ -509,3 +509,79 @@ main :: () {
 
     assert!(share("WideInt") > 10.0 && share("Ir") < 1.0, "{kinds}");
 }
+
+/// `-timings_raw`'s `interp` and `total`, in seconds, for a check of `program.jai` in `dir`.
+fn interp_and_total(dir: &Path, program: &str) -> (f64, f64) {
+    let source = dir.join("program.jai");
+
+    std::fs::write(&source, program).unwrap();
+    let output = test_support::jaic!()
+        .arg(&source)
+        .args(["-check", "-timings_raw"])
+        .output()
+        .unwrap();
+    let stderr = String::from_utf8_lossy(&output.stderr);
+
+    assert!(output.status.success(), "{stderr}");
+    let seconds = |phase: &str| {
+        stderr
+            .lines()
+            .find_map(|line| line.strip_prefix(&format!("jaic-timing: {phase} ")))
+            .and_then(|rest| rest.split(' ').next()?.parse::<f64>().ok())
+            .unwrap_or_else(|| panic!("no {phase} in {stderr}"))
+    };
+
+    (seconds("interp"), seconds("total"))
+}
+
+#[test]
+fn the_time_of_a_run_that_waited_for_a_body_includes_what_it_did_after() {
+    let dir = TempDir::new("cli-spent-waited");
+    let program = |before: &str| {
+        format!(
+            "#import \"Basic\";\n\
+             late :: () -> int {{ return 1; }}\n\
+             spin :: () -> int {{ x := 1; for 1..3_000_000 x = x * 31 + it; return x; }}\n\
+             #run {{ {before} assert(spin() != 0); }}\n\
+             main :: () {{}}\n"
+        )
+    };
+    let (direct, _) = interp_and_total(&dir, &program(""));
+    // The body of a procedure called through a value is compiled when the call reaches it.
+    let (waited, _) = interp_and_total(&dir, &program("p := late; assert(p() == 1);"));
+
+    // Both run the same long loop. Only the instant before the wait would be far less.
+    assert!(waited > direct / 5.0, "{waited} against {direct}");
+}
+
+#[test]
+fn the_time_of_compile_time_code_leaves_out_the_workspace_it_waits_for() {
+    let dir = TempDir::new("cli-spent-workspace");
+    let mut inner = String::from("main :: () {}\n");
+
+    for i in 0..4000 {
+        inner.push_str(&format!(
+            "p{i} :: (a: int) -> int {{ b := a * {i}; return b + a; }}\n"
+        ));
+    }
+
+    std::fs::write(dir.join("inner.jai"), inner).unwrap();
+    let (interp, total) = interp_and_total(
+        &dir,
+        "#import \"Compiler\";\n\
+         #run {\n\
+             w := compiler_create_workspace(\"inner\");\n\
+             options := get_build_options();\n\
+             options.output_type = .NO_OUTPUT;\n\
+             set_build_options(options, w);\n\
+             compiler_begin_intercept(w);\n\
+             add_build_file(\"inner.jai\", w);\n\
+             while true { m := compiler_wait_for_message(); if m.kind == .COMPLETE break; }\n\
+             compiler_end_intercept(w);\n\
+         }\n\
+         main :: () {}\n",
+    );
+
+    // Checking the procedures of the workspace is nearly all there is to do.
+    assert!(interp < total / 2.0, "{interp} of {total}");
+}

@@ -31,6 +31,9 @@ pub(super) fn step(
     budget: &mut Option<u64>,
     nested: bool,
 ) -> Result<(), String> {
+    // The metaprogram that asked for the step waits for it.
+    let _clock = crate::interp::spent::compiler_works();
+
     if shared.borrow().current.contains(&id) {
         return Err(format!(
             "compile-time workspace dependency cycle: workspace {id} is already active"
