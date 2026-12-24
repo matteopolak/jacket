@@ -82,6 +82,8 @@ mod fmt_passthrough;
 mod forwarded_targets;
 #[path = "support/installed.rs"]
 mod installed;
+#[path = "interp_compile_errors.rs"]
+mod interp_compile_errors;
 #[path = "ios_check.rs"]
 mod ios_check;
 #[path = "ios_real.rs"]

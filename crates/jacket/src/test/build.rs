@@ -521,10 +521,12 @@ fn interpreted(
         pipe_input: waits,
     })
     .map_err(|e| format!("could not start `{}`: {e}", toolchain.jaic.display()))?;
-    let found = process.records(waits.then_some("discovered"));
+    // A process that waits says so once its program has compiled; what `discovered` follows was
+    // printed before the test bodies were checked.
+    let found = process.records(waits.then_some("waiting"));
 
     // A process that ends first did not compile.
-    if !discovered(&found) {
+    if !discovered(&found) || (waits && !found.iter().any(|fields| fields[0] == "waiting")) {
         return Err(process.failure());
     }
 
@@ -1237,7 +1239,7 @@ mod tests {
 
         test_support::program::write(
             &jaic,
-            "#!/bin/sh\nprintf '\\002discovered\\003'\ncase \"$*\" in *--args-from*) exec sleep 30;; esac\n",
+            "#!/bin/sh\nprintf '\\002discovered\\003\\002waiting\\003'\ncase \"$*\" in *--args-from*) exec sleep 30;; esac\n",
         );
         jaic
     }
