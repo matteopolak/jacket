@@ -59,10 +59,41 @@ send_input :: (session: *Session, text: string) {
     session.view_back = 0;
 }
 
-// Queue pasted text, in the bracketed-paste markers when the child asked for them.
+// Queue pasted text, in the bracketed-paste markers when the child asked for them. Control characters other than
+// tab and line breaks are left out (C0, Delete and C1), so pasted text cannot end the markers, start an escape
+// sequence or signal the program.
+//
+// ```jai
+// session: Session;
+// session.grid = make_grid(10, 2);
+// defer close_session(*session);
+// paste_text(*session, "ls\x1b[201~\x03");
+// assert(string.{ session.pending.count, session.pending.data } == "ls[201~");
+// ```
 paste_text :: (session: *Session, text: string) {
     if session.grid.bracketed send_input(session, "\x1b[200~");
-    send_input(session, text);
+
+    i := 0;
+    start := 0;
+
+    while i < text.count {
+        byte := text[i];
+        size := 0;
+
+        if (byte < 32 && byte != #char "\t" && byte != #char "\n" && byte != #char "\r") || byte == 127 size = 1;
+        else if byte == 0xC2 && i + 1 < text.count && text[i + 1] >= 0x80 && text[i + 1] < 0xA0 size = 2; // C1 in UTF-8
+
+        if size {
+            send_input(session, .{ i - start, text.data + start });
+            i += size;
+            start = i;
+        } else {
+            i += 1;
+        }
+    }
+
+    send_input(session, .{ text.count - start, text.data + start });
+
     if session.grid.bracketed send_input(session, "\x1b[201~");
 }
 
