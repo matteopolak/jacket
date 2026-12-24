@@ -93,6 +93,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 
 #### Language and compiler
 
+- A `for` range end without a type takes the other's: `for cast(u16) 3..5` counts in `u16`.
 - `Module.name` for a name declared under `#scope_module` now warns (`module-private-name`).
 - **Breaking:** mistakes once accepted are now errors, such as `x / 0`, `i = j = 5` and `if x;`.
 - **Breaking:** `#code,typed` typechecks its expression where it is written.

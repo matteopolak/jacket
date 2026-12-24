@@ -358,21 +358,20 @@ impl Compiler {
         // Integer range, inclusive.
         let av = self.check_expr(f, scope, a, None)?;
         let bv = self.check_expr(f, scope, b, None)?;
+        let untyped = |o: &Operand| {
+            matches!(
+                o,
+                Operand::Const {
+                    untyped: true,
+                    ..
+                }
+            )
+        };
         let ty = match (&av, &bv) {
-            (
-                Operand::Const {
-                    untyped: true, ..
-                },
-                Operand::Const {
-                    untyped: true, ..
-                },
-            ) => TypeId::S64,
-            (
-                Operand::Const {
-                    untyped: true, ..
-                },
-                other,
-            ) => other.ty(),
+            // An end without a type takes the other's.
+            (lo, hi) if untyped(lo) && untyped(hi) => TypeId::S64,
+            (lo, hi) if untyped(lo) => hi.ty(),
+            (lo, hi) if untyped(hi) && !hi.has_own_type() => lo.ty(),
             // `for a..b` with `a: u32` and `b: s64` counts in the type both fit into.
             (lo, hi)
                 if lo.ty() != hi.ty()

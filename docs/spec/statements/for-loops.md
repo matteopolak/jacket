@@ -12,6 +12,8 @@ A `for` loop header may be written without parentheses. The body may be written 
 
 A range is written as `start..end` with integer bounds, and the loop iterates over the indices the range spans. The bounds may be expressions and may be named constants. A counted loop takes the form `for i: 0..7`. A loop running from an enum's lowest value to its highest value assumes that the enum's whole value space is filled.[3][4][5][6][7][8]
 
+Both bounds are counted in one integer type. A bound without a type of its own, such as a literal, takes the type of the other, so `for cast(u16) 3..5` and `for 3..cast(u16) 5` both count in `u16`, and a literal that the type cannot hold is an error. Two literals count in `s64`.
+
 ### Evaluation
 
 The right-hand side of a numeric range is evaluated a single time, ahead of the first pass. Numeric range loops do not loop endlessly when an endpoint sits at the largest or smallest value the loop variable's type can hold. For signed ranges, the loop tests the endpoint at its start.[9][10][11]
