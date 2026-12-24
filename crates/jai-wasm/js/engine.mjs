@@ -162,8 +162,11 @@ export async function createEngine(wasmBytes, { host, assets, storage, http } = 
       if (stdin !== undefined) playPush(4, String(stdin));
   }
   function crashed(error) {
-    if (!(error instanceof WebAssembly.RuntimeError)) return error;
-    const crash = new Error(`The compiler crashed: ${panicMessage() || error.message}`);
+    // A call stack that ran out unwinds through the module as a trap does (`InternalError` in Firefox).
+    const overflow = (error instanceof RangeError && /call stack/i.test(error.message)) || /too much recursion/i.test(error?.message);
+    if (!(error instanceof WebAssembly.RuntimeError) && !overflow) return error;
+    const reason = overflow ? "the program recursed too deeply for this browser's call stack" : panicMessage() || error.message;
+    const crash = new Error(`The compiler crashed: ${reason}`);
     crash.compilerCrashed = true; // the instance is unusable; callers must create a new engine
     return crash;
   }
@@ -193,7 +196,7 @@ export async function createEngine(wasmBytes, { host, assets, storage, http } = 
       const at = api.jai_lsp_input(bytes.length);
       if (address(at) === 0) languageCheck(1);
       view(Uint8Array, at, bytes.length, "language input").set(bytes);
-      languageCheck(api.jai_lsp_dispatch());
+      try { languageCheck(api.jai_lsp_dispatch()); } catch (error) { throw crashed(error); }
       const result = JSON.parse(readLanguage("output", 2 * 1024 * 1024)); if (!Array.isArray(result)) throw new Error("Invalid language response envelope."); return result;
     } } : {})
   };
