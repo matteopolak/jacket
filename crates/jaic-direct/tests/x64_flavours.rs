@@ -80,14 +80,16 @@ fn snapshot(name: &str, text: &str) {
         .get()
         .is_some_and(|v| v == "always");
 
-    if update || !path.exists() {
+    // A missing snapshot fails below: written here, a lost file would pass.
+    if update {
         std::fs::create_dir_all(path.parent().unwrap()).unwrap();
         std::fs::write(&path, text).unwrap();
 
         return;
     }
 
-    let want = std::fs::read_to_string(&path).unwrap();
+    let want = std::fs::read_to_string(&path)
+        .unwrap_or_else(|e| panic!("{}: {e}; INSTA_UPDATE=always writes it", path.display()));
 
     assert_eq!(
         text,
