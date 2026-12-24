@@ -893,7 +893,7 @@ without_credentials :: (headers: [] Header_Field) -> [] Header_Field {
 
 // The URL a `Location` header means, relative to the URL it came with.
 resolve_location :: (base: string, location: string) -> string {
-    if find_index_from_left(location, "://") > 0 return copy_string(location,, temp);
+    if has_scheme(location) return copy_string(location,, temp);
 
     url, problem := parse_url(base);
 

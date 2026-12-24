@@ -944,9 +944,26 @@ Request_Note :: struct {
     allocator: Allocator; // the caller's, for the response; unset: the context's
 }
 
+// Whether `text` starts with `scheme://`. A `://` further in, as in a query, is not a scheme.
+has_scheme :: (text: string) -> bool {
+    marker := find_index_from_left(text, "://");
+
+    if marker <= 0 return false;
+
+    for 0..marker - 1 {
+        c := text[it];
+        letter := (c >= #char "a" && c <= #char "z") || (c >= #char "A" && c <= #char "Z");
+        other := (c >= #char "0" && c <= #char "9") || c == #char "+" || c == #char "-" || c == #char ".";
+
+        if !letter && !(it > 0 && other) return false;
+    }
+
+    return true;
+}
+
 // `text` as an absolute URL: a relative one is joined to the client's base URL.
 absolute_url :: (client: *Client, text: string) -> string, Client_Error {
-    if find_index_from_left(text, "://") > 0 return text, .{};
+    if has_scheme(text) return text, .{};
 
     base := client.base_url;
 
