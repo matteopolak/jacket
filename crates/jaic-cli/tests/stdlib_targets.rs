@@ -27,6 +27,24 @@ const TARGETS: [&str; 10] = [
     "wasm",
 ];
 
+/// The targets this run checks: all, or with `JACKET_STDLIB_TARGETS_OS` those of one system.
+fn targets() -> Vec<&'static str> {
+    let Some(os) = jacket_config::env::STDLIB_TARGETS_OS.non_empty() else {
+        return TARGETS.to_vec();
+    };
+    let os = os.to_string_lossy().into_owned();
+    let named: Vec<_> = TARGETS
+        .into_iter()
+        .filter(|target| target.split('-').next() == Some(os.as_str()))
+        .collect();
+
+    assert!(
+        !named.is_empty(),
+        "JACKET_STDLIB_TARGETS_OS names no target: `{os}`"
+    );
+    named
+}
+
 /// Whether `key` (`Module os-cpu`) fails because compile-time code calls a foreign procedure of
 /// another OS, which only a host of that OS can run. The same program passes there, so the
 /// result does not say anything about the module on the other hosts.
@@ -229,7 +247,7 @@ fn every_stdlib_module_checks_for_every_target() {
     let (part, parts) = part();
     let all_jobs: Vec<(String, &str)> = modules(&stdlib, &skip)
         .into_iter()
-        .flat_map(|m| TARGETS.map(|os| (m.clone(), os)))
+        .flat_map(|m| targets().into_iter().map(move |os| (m.clone(), os)))
         .collect();
 
     assert!(

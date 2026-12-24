@@ -176,7 +176,9 @@ cargo test -p jaic-cli --test stdlib_targets
 
 Edit the list only after confirming the restriction is real (`skip Module`, `Module target: file: first error`). A platform-only module should stop on the wrong target with an `#assert`. A new target extends `TARGETS` in the test.
 
-The same CI step also runs `jacket test --check-only --os <os>` for linux, macos, windows and wasm, which type-checks every test and doc example for each target ([Checking examples for another OS](../../tools/jacket-test.md#checking-examples-for-another-os)).
+`JACKET_STDLIB_TARGETS_OS=macos` checks that system's targets alone. CI runs the whole check on Linux x64 and, in the full tier, the `macos-*` targets on the Macs, where compile-time code can call macOS.
+
+The same CI job also runs `jacket test --check-only --os <os>` for linux, macos, windows and wasm, which type-checks every test and doc example for each target ([Checking examples for another OS](../../tools/jacket-test.md#checking-examples-for-another-os)).
 
 ## Objective-C selector check
 

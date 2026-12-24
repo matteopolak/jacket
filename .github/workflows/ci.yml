@@ -574,25 +574,27 @@ jobs:
           target/debug/jacket test --target Mps2_An386 --path stdlib/Extensions/Embedded
       - name: Stdlib type-checks and Objective-C selectors
         id: stdlib-targets
-        if: ${{ !cancelled() && steps.setup.outcome == 'success' && contains(matrix.parts, ',targets,') }}
-        # Every stdlib module with -no_dce for linux, macos, windows and wasm, against
-        # tests/compiler/stdlib-targets.txt. targets_part can share this work independently
-        # of native Rust's shard. Objective-C selectors check their arguments and, on macOS,
-        # the runtime (docs/maintainers/tools/testing.md), only in the first target share.
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' && contains(matrix.parts, ',targets,') && matrix.runner != 'ubuntu-24.04-arm' }}
+        # Every stdlib module with -no_dce for every target, against tests/compiler/stdlib-targets.txt.
+        # The CPU is named, so Linux x64 says it all but what compile-time code calls on a Mac, which a
+        # Mac checks for the macOS targets (ci_changes.py). Objective-C selectors check their arguments
+        # and, on macOS, the runtime (docs/maintainers/tools/testing.md), only in the first share.
         env:
-          JACKET_STDLIB_TARGETS_PART: ${{ matrix.targets_part || matrix.shard }}
+          JACKET_STDLIB_TARGETS_PART: ${{ matrix.shard }}
+          JACKET_STDLIB_TARGETS_OS: ${{ runner.os == 'macOS' && 'macos' || '' }}
         run: |
           objc=()
           [[ "$JACKET_STDLIB_TARGETS_PART" == 1/* ]] && objc=(--test objc_selectors)
           cargo nextest run --profile ci --ignore-default-filter -p jaic-cli --locked --test stdlib_targets "${objc[@]}"
       - name: Stdlib tests and doc examples type-check for every OS
         id: doc-targets
-        if: ${{ !cancelled() && steps.setup.outcome == 'success' && contains(matrix.parts, ',targets,') }}
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' && contains(matrix.parts, ',targets,') && runner.os == 'Linux' }}
         # Every test and doc example of the standard library, type-checked (not built or run) for
         # linux, macos, windows and wasm, so a mistake that only shows on another OS fails here and
-        # not after the merge (docs/tools/jacket-test.md). The target-work share of each OS's tests.
+        # not after the merge (docs/tools/jacket-test.md). This leg's share of each OS's tests, for the
+        # host's CPU: x64 and arm64 Linux cover both.
         env:
-          JACKET_PART: ${{ matrix.targets_part || matrix.shard }}
+          JACKET_PART: ${{ matrix.shard }}
         run: |
           cargo build -q -p jaic-cli -p jacket --locked
           for os in linux macos windows wasm; do

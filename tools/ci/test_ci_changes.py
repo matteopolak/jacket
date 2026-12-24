@@ -701,38 +701,45 @@ class Tiers(unittest.TestCase):
                 with self.subTest(full=full, runner=runner, part=part):
                     self.assertEqual(got, ci_changes.shards(len(got)))
 
-    def test_full_macos_target_work_is_shared_without_sharding_native_rust(self):
+    def test_a_mac_checks_only_what_a_mac_alone_can(self):
         for runner in self.MACOS:
             legs = [row for row in ci_changes.test_matrix(True) if row["runner"] == runner]
             with self.subTest(runner=runner):
                 self.assertEqual([row["part"] for row in legs], ["rust", "checks"])
+                self.assertEqual([row["parts"] for row in legs], [",rust,", ",targets,diff,"])
                 self.assertEqual([row["shard"] for row in legs], ["1/1", "1/1"])
-                self.assertEqual([row.get("targets_part") for row in legs], ["2/2", "1/2"])
-                self.assertTrue(all(",targets," in row["parts"] for row in legs))
                 self.assertEqual(legs[0]["expr"], ci_changes.NOT_WASM)
                 self.assertEqual([row["timeout"] for row in legs], [150, 150])
-        for full in (False, True):
-            for row in ci_changes.test_matrix(full):
-                if not full or row["runner"] not in self.MACOS:
-                    self.assertNotIn("targets_part", row)
 
-    def test_each_target_and_doc_share_is_complete_and_unique(self):
+    def test_each_target_share_is_complete_and_unique(self):
         for full in (False, True):
             groups = {}
             for row in ci_changes.test_matrix(full):
                 if ",targets," in row["parts"]:
-                    groups.setdefault(row["runner"], []).append(row.get("targets_part", row["shard"]))
+                    groups.setdefault(row["runner"], []).append(row["shard"])
             for runner, shares in groups.items():
                 with self.subTest(full=full, runner=runner):
                     self.assertEqual(Counter(shares), Counter(ci_changes.shards(len(shares))))
 
-    def test_target_steps_use_their_share_and_native_rust_keeps_its_shard(self):
+    def test_a_check_that_reads_no_host_runs_where_it_says_something_new(self):
         text = (ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8")
         job = text[text.index("\n  test:\n"):text.index("\n  vscode-extension:\n")]
-        self.assertIn("JACKET_STDLIB_TARGETS_PART: ${{ matrix.targets_part || matrix.shard }}", job)
-        self.assertIn("JACKET_PART: ${{ matrix.targets_part || matrix.shard }}", job)
-        self.assertIn('--partition "slice:${{ matrix.shard }}"', job)
-        self.assertIn('[[ "$JACKET_STDLIB_TARGETS_PART" == 1/* ]] && objc=(--test objc_selectors)', job)
+
+        def step(name):
+            return job[job.index(f"- name: {name}\n"):].split("\n      - name: ")[0]
+
+        # The CPU is named for every target: Linux x64 says it all, but what compile-time code calls on a Mac.
+        targets = step("Stdlib type-checks and Objective-C selectors")
+        self.assertIn("matrix.runner != 'ubuntu-24.04-arm'", targets)
+        self.assertIn("JACKET_STDLIB_TARGETS_OS: ${{ runner.os == 'macOS' && 'macos' || '' }}", targets)
+        self.assertIn('[[ "$JACKET_STDLIB_TARGETS_PART" == 1/* ]] && objc=(--test objc_selectors)', targets)
+        # Tests and doc examples are checked for the host's CPU: one Linux run of each.
+        self.assertIn("runner.os == 'Linux'", step("Stdlib tests and doc examples type-check for every OS"))
+        legs = ci_changes.test_matrix(True)
+        lint = {(leg["runner"], leg["part"]) for leg in legs if ",lint" in leg["parts"]}
+        self.assertEqual(lint, {("ubuntu-24.04", "lint"), ("ubuntu-24.04", "lint-windows"),
+                                ("ubuntu-24.04", "lint-macos"), ("ubuntu-24.04-arm", "lint"),
+                                ("ubuntu-24.04-arm", "lint-macos")})
 
     def test_the_fast_tier_fits_the_macos_limit(self):
         tests = ci_changes.test_matrix(False)
@@ -769,7 +776,7 @@ class Tiers(unittest.TestCase):
             legs = [leg for leg in tests if leg["runner"] == runner]
             self.assertEqual([leg["part"] for leg in legs], ["rust", "checks"])
             self.assertEqual(
-                {leg["parts"] for leg in legs}, {",rust,targets,", ",targets,lint,diff,"}
+                {leg["parts"] for leg in legs}, {",rust,", ",targets,diff,"}
             )
         macos = [leg for leg in tests if leg["runner"] in self.MACOS]
         macos += [leg for leg in stdlib if leg["platform"].startswith("macos")]
@@ -874,7 +881,7 @@ class Tiers(unittest.TestCase):
 
     def test_host_independent_work_runs_on_linux_x64_only(self):
         legs = ci_changes.test_matrix(True)
-        for part in ("jai", "portability", "lint-windows", "lint-macos", "wasm32", "i686", "cross"):
+        for part in ("jai", "portability", "lint-windows", "wasm32", "i686", "cross"):
             self.assertEqual(
                 {leg["runner"] for leg in legs if leg["part"] == part}, {"ubuntu-24.04"}
             )

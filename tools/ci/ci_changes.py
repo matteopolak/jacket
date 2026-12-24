@@ -55,7 +55,7 @@ Hand-written policy in `ci_changes.py`:
 
 ## Splitting work across jobs
 
-**Compiler target checks.** Full-tier macOS (Apple silicon and Intel) divides the stdlib module/target checks and the cross-OS doc checks between its `rust` and `checks` jobs (`targets_part=2/2` and `1/2`). Objective-C selectors run only in the first share. `matrix.shard` still selects the whole native Rust suite on each full-tier Mac Rust job; the target steps use `matrix.targets_part` when set, else `matrix.shard`. When changing the matrix, update both target-step environment values together and keep a complete, disjoint set of shares per platform. `test_ci_changes.py` checks the shares.
+**Compiler target checks.** A check runs once for each answer it can give. `jaic -check -os <os> -cpu <cpu>` over the stdlib (`stdlib_targets`) names its CPU, so Linux x64 covers every target; the full tier's Macs check the `macos-*` targets alone (`JACKET_STDLIB_TARGETS_OS`), where compile-time code can call macOS, and the Objective-C selectors against its runtime. `jacket test --check-only --os <os>` checks for the host's CPU, so it runs on Linux x64 and Linux arm64. The Jai lint of the other targets (`lint-windows`, `lint-macos`) runs on Linux x64, and `lint-macos` also on Linux arm64 for macOS on arm64. `test_ci_changes.py` checks the shares and where each runs.
 
 **Producer suites.** Full-tier Intel macOS runs `tooling` and `bindings` on its catalogue job; the other producer suites stay with the native/interpreted/O2 Jacket run. Tooling rebuilds native tools that bindings reads, so keep them together (`check_stdlib_suites.py` runs them in one resource group). The `suites` matrix field selects the drivers. Keep each producer suite exactly once, keep the independent catalogue, Jacket and WebGPU coverage, and update `test_ci_changes.py` with the matrix.
 
@@ -219,10 +219,14 @@ def test_matrix(full):
     share of the tests. The other hosts leave out what does not depend on the host: the WebAssembly
     target tests (NOT_WASM), the policy tests and Jai format check (the `jai` leg) and the native
     tests built in four parts (`split`, on Linux arm64 only). A macOS host runs two jobs: `rust`
-    (the whole test suite, formatted and linted once) and `checks` (the stdlib target checks, the
-    Jai lint and the backend agreement, which share one debug build of jaic). Each full macOS host
-    shares target checks and docs through `targets_part`, independently of native Rust's `shard`;
-    whole, they outlast the 10 minutes a test gets."""
+    (the whole test suite, formatted and linted once) and `checks` (the stdlib check for the macOS
+    targets and the backend agreement, which share one debug build of jaic).
+
+    What a check says depends on the host only as far as the code it runs at compile time does, or the
+    CPU it is left to choose, so each runs where it says something new. The stdlib target check names
+    every CPU: Linux x64 runs it whole, and a Mac runs the macOS targets, where compile-time code can
+    call macOS. Tests and doc examples are checked for the host's CPU: Linux x64 and Linux arm64. The
+    Jai lint of a macOS CPU is `lint-macos` on the Linux of that CPU."""
     legs = [leg(X64, "rust", s) for s in shards(6)]
     legs += [leg(X64, "targets", s) for s in shards(TARGETS_PARTS)]
     parts = ("jai", "lint", "portability", "lint-windows", "lint-macos", "diff")
@@ -238,12 +242,10 @@ def test_matrix(full):
     legs += [leg(ARM, "rust", s, expr=NOT_WASM) for s in shards(3)]
     # Whole, the target check is one test that outlasts its 10 minutes on Linux arm64.
     legs += [leg(ARM, "targets", s) for s in shards(TARGETS_PARTS)]
-    legs += [leg(ARM, part) for part in ("lint", "diff", "split")]
+    legs += [leg(ARM, part) for part in ("lint", "lint-macos", "diff", "split")]
     for host in (MAC, INTEL):
         rust = leg(host, "rust", expr=NOT_WASM, timeout=MACOS_TIMEOUT)
-        checks = leg(host, "checks", parts="targets,lint,diff", timeout=MACOS_TIMEOUT)
-        rust.update(parts=",rust,targets,", targets_part="2/2")
-        checks["targets_part"] = "1/2"
+        checks = leg(host, "checks", parts="targets,diff", timeout=MACOS_TIMEOUT)
         legs.extend([rust, checks])
     return legs
 

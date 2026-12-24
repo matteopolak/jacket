@@ -517,6 +517,11 @@ vars! {
         default: "`1/1`",
         summary: "`K/N`: the stdlib-by-target check takes every Nth module and target pair from the Kth, so CI can split it.",
     }
+    STDLIB_TARGETS_OS {
+        name: "JACKET_STDLIB_TARGETS_OS", group: Testing, readers: [Tests],
+        default: "unset: every target",
+        summary: "An operating system (`macos`): the stdlib-by-target check takes only its targets, as CI does on a Mac.",
+    }
     DATABASE_URL {
         name: "JACKET_DATABASE_URL", group: Testing, readers: [Tests],
         default: "unset: the Postgres tests skip",
