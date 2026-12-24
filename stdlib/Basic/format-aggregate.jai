@@ -38,7 +38,9 @@ append_struct_info :: (builder: *String_Builder, info: *Type_Info_Struct, base_p
 
     if format selected = format.*;
 
-    render_struct(builder, info, base_pointer, selected, style);
+    nesting: Print_Nesting;
+
+    render_struct(builder, info, base_pointer, selected, style, *nesting);
 }
 
 // Prints the array in `any`, of type `info_array`, to `builder` with `format`, as `print` does.
@@ -46,11 +48,13 @@ append_struct_info :: (builder: *String_Builder, info: *Type_Info_Struct, base_p
 // - may_be_uninitialized: print an array whose data pointer may be garbage as its count alone.
 // Sources: [@jblow-stream-2025-03-17-documentholio, 1:44:02], [@valigo-2025-02-02-jai-metaprogramming-detecting-implicit, 2:38:13], [@jblow-stream-2022-09-11-compiler-ez-claps, 0:49:10]
 print_array :: (builder: *String_Builder, any: Any, info_array: *Type_Info_Array, format: FormatArray, may_be_uninitialized := false) {
-    render_array(builder, any, info_array, format, may_be_uninitialized, formatter_style());
+    nesting: Print_Nesting;
+
+    render_array(builder, any, info_array, format, may_be_uninitialized, formatter_style(), *nesting);
 }
 
 #scope_module
-render_struct_format :: (builder: *String_Builder, format: FormatStruct, style: *Print_Style) {
+render_struct_format :: (builder: *String_Builder, format: FormatStruct, style: *Print_Style, nesting: *Print_Nesting) {
     value := format.value;
     if !value.type || !value.value_pointer {
         append(builder, "(null Any)");
@@ -72,14 +76,14 @@ render_struct_format :: (builder: *String_Builder, format: FormatStruct, style: 
         return;
     }
 
-    render_struct(builder, cast(*Type_Info_Struct) value.type, value.value_pointer, format, style);
+    render_struct(builder, cast(*Type_Info_Struct) value.type, value.value_pointer, format, style, nesting);
 }
 
-render_struct :: (builder: *String_Builder, info: *Type_Info_Struct, base: *void, format: FormatStruct, style: *Print_Style) {
+render_struct :: (builder: *String_Builder, info: *Type_Info_Struct, base: *void, format: FormatStruct, style: *Print_Style, nesting: *Print_Nesting) {
     assert(base != null);
 
     if (info.textual_flags & .UNION_IS_TAGGED) != 0 {
-        render_tagged_union(builder, info, base, style);
+        render_tagged_union(builder, info, base, style, nesting);
         return;
     }
 
@@ -137,7 +141,7 @@ render_struct :: (builder: *String_Builder, info: *Type_Info_Struct, base: *void
 
         value := Any.{ member.type, cast(*u8) base + member.offset_in_bytes };
 
-        render_item(builder, value, true, false, style);
+        render_item(builder, value, true, false, style, nesting);
         if long_form append(builder, format.long_form_separator_between_fields);
         if lines append(builder, cast(u8) 10);
 
@@ -151,7 +155,7 @@ render_struct :: (builder: *String_Builder, info: *Type_Info_Struct, base: *void
     append(builder, format.end_string);
 }
 
-render_array :: (builder: *String_Builder, any: Any, info: *Type_Info_Array, format: FormatArray, may_be_uninitialized: bool, style: *Print_Style) {
+render_array :: (builder: *String_Builder, any: Any, info: *Type_Info_Array, format: FormatArray, may_be_uninitialized: bool, style: *Print_Style, nesting: *Print_Nesting) {
     assert(any.value_pointer != null && info.element_type != null);
     count := info.array_count;
     data := cast(*u8) any.value_pointer;
@@ -163,6 +167,15 @@ render_array :: (builder: *String_Builder, any: Any, info: *Type_Info_Array, for
     }
 
     assert(count >= 0 && (data != null || count == 0), "invalid array representation");
+
+    element := formatter_base_type(info.element_type).type;
+    // Only a view's or a resizable array's elements can lead back here, and only ones that hold other values.
+    follows := info.array_type != .FIXED && (element == .STRUCT || element == .ARRAY || element == .ANY);
+
+    if follows && !follow_value(builder, nesting) return;
+
+    defer if follows nesting.follows -= 1;
+
     emitted := count;
     if format.stop_printing_after_this_many_elements >= 0 emitted = min(emitted, format.stop_printing_after_this_many_elements);
 
@@ -174,7 +187,7 @@ render_array :: (builder: *String_Builder, any: Any, info: *Type_Info_Array, for
 
     for index: 0..emitted - 1 {
         item := Any.{ info.element_type, data + index * info.element_type.runtime_size };
-        render_item(builder, item, true, may_be_uninitialized, style);
+        render_item(builder, item, true, may_be_uninitialized, style, nesting);
         if index + 1 < emitted || format.draw_separator_after_last_element append(builder, format.separator);
         if builder.failed break;
     }
@@ -187,7 +200,7 @@ render_array :: (builder: *String_Builder, any: Any, info: *Type_Info_Array, for
 }
 
 #scope_file
-render_tagged_union :: (builder: *String_Builder, info: *Type_Info_Struct, base: *void, style: *Print_Style) {
+render_tagged_union :: (builder: *String_Builder, info: *Type_Info_Struct, base: *void, style: *Print_Style, nesting: *Print_Nesting) {
     assert(info.members.count > 0, "tagged union requires a discriminator");
     tag := info.members[0];
     tag_type := formatter_base_type(tag.type);
@@ -214,9 +227,9 @@ render_tagged_union :: (builder: *String_Builder, info: *Type_Info_Struct, base:
     member := info.members[selected];
 
     append(builder, "{");
-    render_item(builder, Any.{ tag.type, cast(*u8) base + tag.offset_in_bytes }, false, false, style);
+    render_item(builder, Any.{ tag.type, cast(*u8) base + tag.offset_in_bytes }, false, false, style, nesting);
     append(builder, ", ");
-    render_item(builder, Any.{ member.type, cast(*u8) base + member.offset_in_bytes }, false, false, style);
+    render_item(builder, Any.{ member.type, cast(*u8) base + member.offset_in_bytes }, false, false, style, nesting);
     append(builder, "}");
 }
 

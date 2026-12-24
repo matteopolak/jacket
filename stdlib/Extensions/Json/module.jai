@@ -280,6 +280,9 @@ error_text :: (error: Json_Error) -> string {
 //
 // - pretty: indents with two spaces and puts members on their own lines.
 //
+// A pointer, view or table that leads back to a value being written is written as `null`, and an error is logged.
+// A value reached twice without such a way back is written twice.
+//
 // ```jai
 // Point :: struct {
 //     x: int;

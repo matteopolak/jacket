@@ -215,6 +215,11 @@ owner_type :: (base: string, owner: string) -> string {
 
 // ---- encoding ----
 
+// Whether writing a value of type `info` can follow further pointers, views or tables.
+json_can_reach :: (info: *Type_Info) -> bool {
+    return info.type == .STRUCT || info.type == .ARRAY || info.type == .POINTER || info.type == .VARIANT;
+}
+
 emit_encode :: (g: *Gen, value: string, info: *Type_Info, style: Enum_Style) {
     out := *g.out;
 
@@ -252,15 +257,31 @@ emit_encode :: (g: *Gen, value: string, info: *Type_Info, style: Enum_Style) {
             id := next_id(g);
 
             print(out, "{\npointer_% := %;\nif !pointer_% json_write_null(w);\nelse {\n", id, value, id);
+
+            nests := json_can_reach(pointee);
+
+            if nests print(out, "link_% := Json_Link.{ cast(*void) pointer_%, type_of(pointer_%.*), 1, null, null, 0 };\nif json_follow(w, *link_%) {\n", id, id, id, id);
+
             emit_encode(g, tprint("pointer_%.*", id), pointee, style);
-            print(out, "}\n}\n");
+
+            if nests print(out, "json_unfollow(w, *link_%);\n}\n", id);
+
+            append(out, "}\n}\n");
         case .ARRAY;
             array := cast(*Type_Info_Array) info;
             id := next_id(g);
 
+            // Only a view's or a resizable array's elements can lie behind the value itself.
+            follows := array.array_type != .FIXED && json_can_reach(array.element_type);
+
+            if follows print(out, "{\nlink_% := Json_Link.{ cast(*void) %.data, type_of(%), %.count, null, null, 0 };\nif json_follow(w, *link_%) ", id, value, value, value, id);
+
             print(out, "{\njson_begin_array(w);\nfirst_% := true;\nfor index_%: 0..%.count - 1 {\njson_item(w, *first_%);\n", id, id, value, id);
             emit_encode(g, tprint("%[index_%]", value, id), array.element_type, style);
-            print(out, "}\njson_end_array(w, first_%);\n}\n", id);
+            print(out, "}\njson_end_array(w, first_%);\n", id);
+
+            if follows print(out, "json_unfollow(w, *link_%);\n}\n}\n", id);
+            else append(out, "}\n");
         case .STRUCT;
             if is_json_value(info) {
                 print(out, "json_write_value(w, %);\n", address_of(value));
@@ -285,9 +306,16 @@ emit_encode :: (g: *Gen, value: string, info: *Type_Info, style: Enum_Style) {
 
                 id := next_id(g);
 
+                follows := json_can_reach(element);
+
+                if follows print(out, "{\nlink_% := Json_Link.{ cast(*void) %, type_of(%), 1, null, null, 0 };\nif json_follow(w, *link_%) ", id, address_of(value), value, id);
+
                 print(out, "{\njson_begin_object(w);\nfirst_% := true;\nfor entry_%, key_%: % {\njson_key_dynamic(w, *first_%, key_%);\n", id, id, id, value, id, id);
                 emit_encode(g, tprint("entry_%", id), element, style);
-                print(out, "}\njson_end_object(w, first_%);\n}\n", id);
+                print(out, "}\njson_end_object(w, first_%);\n", id);
+
+                if follows print(out, "json_unfollow(w, *link_%);\n}\n}\n", id);
+                else append(out, "}\n");
             } else {
                 print(out, "json_encode(w, %);\n", address_of(value));
             }

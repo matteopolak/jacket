@@ -250,12 +250,76 @@ Json_Writer :: struct {
     builder: *String_Builder;
     pretty: bool;
     depth: int;
+    chain: *Json_Link; // the pointers, views and tables followed to reach the value being written
+    cyclic: bool; // a value that reaches itself was found
+    after_cycle: s32; // pointers, views and tables followed since then
     tree: bool; // building a `Json_Value` instead of text (see `to_json_value`)
     root: Json_Value; // in a tree, the finished value
     frames: *Inline_Stack(Build_Frame, BUILD_INLINE_FRAMES); // in a tree, the arrays and objects being built (kept by `to_json_value`, so a text writer stays small)
 }
 
 #scope_module
+
+// One pointer, view or table being written. Each lives in the frame that follows it.
+Json_Link :: struct {
+    address: *void;
+    type: Type;
+    count: s64; // a view's elements: a shorter view of the same memory is another value
+    above: *Json_Link;
+    mark: *Json_Link; // the link at the highest power of two depth so far
+    depth: s64;
+}
+
+// A value that reaches itself is followed forever unless stopped. Down a chain that does not end, the values repeat
+// with some period, so comparing each link with one marked ancestor, moved at every power of two, finds it (Brent's
+// method) at a constant cost per link, however long a list is. Once one is found, every link is compared with all
+// those above it, so that each way back is cut where it closes. Densely linked values have more ways through them
+// than can be written; `JSON_AFTER_CYCLE_LIMIT` ends those.
+JSON_AFTER_CYCLE_LIMIT :: 100000;
+
+// Returns true to follow `link`, after which the caller passes it to `json_unfollow`; or writes `null` and returns false.
+json_follow :: (w: *Json_Writer, link: *Json_Link) -> bool {
+    same :: (a: *Json_Link, b: *Json_Link) -> bool {
+        return a.address == b.address && a.type == b.type && a.count == b.count;
+    }
+
+    above := w.chain;
+
+    link.above = above;
+    link.depth = ifx above then above.depth + 1 else 1;
+
+    if w.cyclic {
+        stop := w.after_cycle >= JSON_AFTER_CYCLE_LIMIT;
+        ancestor := above;
+
+        while ancestor && !stop {
+            stop = same(ancestor, link);
+            ancestor = ancestor.above;
+        }
+
+        if stop {
+            json_write_null(w);
+            return false;
+        }
+
+        w.after_cycle += 1;
+    } else if above && same(above.mark, link) {
+        w.cyclic = true;
+        log_error("Extensions/Json: a value of type % reaches itself; null is written where it does", link.type);
+        json_write_null(w);
+
+        return false;
+    }
+
+    link.mark = ifx (link.depth & (link.depth - 1)) == 0 then link else above.mark;
+    w.chain = link;
+
+    return true;
+}
+
+json_unfollow :: (w: *Json_Writer, link: *Json_Link) {
+    w.chain = link.above;
+}
 
 // An array or object being built in a tree, and the key of the member whose value comes next.
 Build_Frame :: struct {
@@ -947,6 +1011,12 @@ json_write_value :: (w: *Json_Writer, value: *Json_Value) {
         case .STRING;
             json_write_string(w, value.text);
         case .ARRAY;
+            link := Json_Link.{ address = value.items.data, type = Json_Value, count = value.items.count };
+
+            if !json_follow(w, *link) return;
+
+            defer json_unfollow(w, *link);
+
             json_begin_array(w);
 
             first := true;
@@ -958,6 +1028,12 @@ json_write_value :: (w: *Json_Writer, value: *Json_Value) {
 
             json_end_array(w, first);
         case .OBJECT;
+            link := Json_Link.{ address = value.members.data, type = Json_Value, count = value.members.count };
+
+            if !json_follow(w, *link) return;
+
+            defer json_unfollow(w, *link);
+
             json_begin_object(w);
 
             first := true;
