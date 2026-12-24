@@ -1,6 +1,6 @@
 # Installing Jacket
 
-A release is `jaic`, `jacket`, `jailsp`, `jailint` and `jaifmt` with the standard library, built for macOS (arm64 and Intel), Linux (x86-64 and arm64) and Windows (x86-64 and arm64). Every way of installing below ends up with those same archives, their SHA-256 sums checked, so pick whichever suits how you manage your machine.
+A release is `jaic`, `jacket`, `jailsp`, `jailint` and `jaifmt` with the standard library, built for macOS (arm64 and Intel), Linux (x86-64 with glibc 2.39 or newer, arm64 with glibc 2.35 or newer) and Windows (x86-64 and arm64). Every way of installing below except Nix, which builds from source, installs those same archives, so pick whichever suits how you manage your machine.
 
 | Channel | Platforms | How |
 | --- | --- | --- |
@@ -29,13 +29,13 @@ nix run github:matteopolak/jacket -- hello.jai -interp   # run without installin
 nix develop                                              # a shell to build Jacket itself
 ```
 
-The Nix package is laid out like the archives but lacks the bundled native libraries, which are built from pinned sources that need the network. Libraries your program links come from the Nix store or the system. A program built by the Nix `jaic` uses the store's glibc, so it won't run on a system without Nix.
+The Nix package is laid out like the archives but lacks the bundled native libraries, which are built from pinned sources that need the network. It also has no `jaifmt`, so `jacket fmt` does not work with it. Libraries your program links come from the Nix store or the system. A program built by the Nix `jaic` uses the store's glibc, so it won't run on a system without Nix.
 
 On Linux the package holds no libclang: to generate bindings, [install the flake's](recipes.md#libclang). On macOS it uses its own.
 
 ## libclang
 
-No install holds libclang. Building a library at a version or for a target the release does not ship built, and calling `generate_bindings`, load the machine's own, LLVM 21 or newer; [library recipes](recipes.md#libclang) has where each system keeps it and how to install it. The Nix package depends on one. Everything else runs without it.
+No install holds libclang. Building a library at a version or for a target the release does not ship built, and calling `generate_bindings`, load the machine's own, LLVM 21 or newer; [library recipes](recipes.md#libclang) has where each system keeps it and how to install it. The Nix package depends on one on macOS only. Everything else runs without it.
 
 ## Updating
 
@@ -43,6 +43,6 @@ For an install made from the archives, `jacket upgrade` replaces it with the new
 
 ## Building from source
 
-With LLVM 23 installed, `cargo build -p jaic-cli -p jai-language-server -p jailint --release --locked` builds the compiler and tools. The [development guide](../maintainers/tools/development.md) covers the rest.
+With LLVM 23 installed, `cargo build -p jaic-cli -p jacket -p jai-language-server -p jailint --release --locked` builds the compiler and tools, without the formatter `jaifmt`, which `jaic` builds with `jaic jaifmt/main.jai -O2 -exe jaifmt`. The [development guide](../maintainers/tools/development.md) covers the rest.
 
 Native builds of your own programs also need a linker and the system's libraries, which a development machine usually has. [Prerequisites](prerequisites.md) says what each command needs.

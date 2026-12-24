@@ -13,7 +13,7 @@
 # Each version is unpacked into <dir>\<version>; <dir>\current is a directory junction to the
 # installed one and is the folder added to the user PATH. Running it again installs the
 # requested (or latest) version, moves the junction and removes the versions it installed before.
-# See docs/tools/package-managers.md.
+# See docs/tools/install.md.
 
 & {
     $ErrorActionPreference = 'Stop'
@@ -29,7 +29,7 @@
     switch -regex ($arch) {
         '^(X64|AMD64)$' { $platform = 'windows-x64' }
         '^ARM64$' { $platform = 'windows-arm64' }
-        default { throw "There is no prebuilt Jai toolchain for Windows on $arch; see https://github.com/$repo#install" }
+        default { throw "There is no prebuilt Jai toolchain for Windows on $arch; see https://github.com/$repo/blob/main/docs/tools/install.md" }
     }
 
     $version = "$env:JAI_VERSION".Trim()
