@@ -2,8 +2,13 @@
 // Checks behaviour described in docs/spec/foreign/intrinsics.md.
 // real CPUID/XGETBV operations require an actual x86-64 host/target.
 #import "Basic";
+#import "Machine_X64";
 
 main :: () {
+    has_avx512 := check_feature(get_cpu_info().feature_leaves, x86_Feature_Flag.AVX512F);
+
+    if !has_avx512 print("skip: asm.17 to asm.21 need AVX512F\n");
+
     // asm.1: variables are read and written in place; immediates and memory operands work.
     {
         total: s64 = 1;
@@ -244,7 +249,7 @@ main :: () {
     }
 
     // asm.17, asm.18: broadcast and rounding decorations.
-    {
+    if has_avx512 {
         out: [16] s32;
         po := out.data;
         f: float32 = 2.5;
@@ -275,7 +280,7 @@ main :: () {
     }
 
     // asm.19, asm.21: a compare writes a mask; zero and merge masking.
-    {
+    if has_avx512 {
         a: [16] s32;
         b: [16] s32;
 
@@ -315,7 +320,7 @@ main :: () {
     }
 
     // asm.20: a masked store writes only the selected elements.
-    {
+    if has_avx512 {
         dst: [16] s32;
         for *dst it.* = -1;
 
