@@ -321,6 +321,8 @@ pub struct FnCtx {
     /// Debug scope index of each sema scope seen so far (`debug_info.rs`).
     pub debug_scopes: crate::fxhash::HashMap<ScopeId, u32>,
     /// The scope each macro expansion was called from, so its lexical block nests in the caller's.
+    /// The debug scope the last declaration opened, until a statement's position uses it.
+    pub debug_opened: Option<(ScopeId, u32)>,
     pub debug_macro_callers: crate::fxhash::HashMap<ScopeId, ScopeId>,
     /// The branch each `#if` statement of the body took, by statement span (`flow.rs`).
     /// A macro expanded in the body returned from it (a backtick `return`): the shape of the
@@ -504,6 +506,7 @@ impl FnCtx {
             hoisted_consts: HashSet::default(),
             checks_off: ast::CheckBits::NONE,
             debug_scopes: HashMap::default(),
+            debug_opened: None,
             debug_macro_callers: HashMap::default(),
             macro_returned: false,
             caller_code_macros: None,

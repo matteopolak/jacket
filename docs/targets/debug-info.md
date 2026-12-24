@@ -43,3 +43,7 @@ A `using` member is an ordinary member under its own name, so lldb, gdb and cdb 
 
 A procedure that takes the hidden context has a variable named `context`, of type `Context`: `p context.depth`. It is the running context, so inside `push_context` it is the pushed one. A `#c_call` or `#no_context` procedure has none.
 
+## Locals
+
+A local is in a lexical block that starts at its declaration, so a debugger shows it only from there on. Declarations with no statement between them share a block. A macro's value parameters and locals are in the expansion's block. `it` and `it_index` are locals of the loop, and a `for_expansion` declares its own with `` `it := ``.
+

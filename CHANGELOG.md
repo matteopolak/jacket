@@ -19,6 +19,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - Compile-time debugging steps by statement, shows columns, and links frames in `#insert` text to their `#insert`.
 - Debuggers see what a procedure returns instead of `void`.
 - Debuggers show `context` as a variable, the pushed one inside `push_context`.
+- Debuggers show a local from its declaration on, and a macro's parameters.
 
 #### Targets
 

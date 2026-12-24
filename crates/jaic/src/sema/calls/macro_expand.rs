@@ -457,6 +457,8 @@ impl Compiler {
             false,
         );
 
+        self.debug_var(f, mscope, name, param.span, (param.ty, addr), 0);
+
         if let Some(info) = &param.callable {
             self.pr.callable_entities.insert(e, info.clone());
         }
