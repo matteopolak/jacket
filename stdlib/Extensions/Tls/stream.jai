@@ -157,7 +157,7 @@ tls_connect :: (config: *Tls_Config, reader: Io.Reader, writer: Io.Writer, serve
     }
 
     if error.kind == .NONE && native.external_verify {
-        error = verify_externally(stream, native, ifx native.check_name then name else "");
+        error = verify_externally(stream, native.external_verify, native.external_data, ifx native.check_name then name else "");
     }
 
     if error.kind != .NONE {
@@ -207,6 +207,10 @@ tls_accept :: (config: *Tls_Config, reader: Io.Reader, writer: Io.Writer) -> *Tl
     if error.kind != .NONE return null, error;
 
     error = run_handshake(stream);
+
+    if error.kind == .NONE && native.client_verify {
+        error = verify_externally(stream, native.client_verify, native.client_verify_data, "");
+    }
 
     if error.kind != .NONE {
         release_stream(stream);
@@ -1220,9 +1224,9 @@ verify_externally :: (stream: *Tls_Stream, native: *Tls_Native, server_name: str
         certificate = jai_tls_crt_next(certificate);
     }
 
-    if chain.count == 0 return make_error(.VERIFY, "the server sent no certificate");
+    if chain.count == 0 return make_error(.VERIFY, "the peer sent no certificate");
 
-    reason := native.external_verify(chain, server_name, native.external_data);
+    reason := verify(chain, server_name, data);
 
     if reason.count > 0 return make_error(.VERIFY, reason);
 

@@ -84,7 +84,8 @@ Tls_Config :: struct {
     root_must_be_self_signed := false;
 
     // Server: ask the client for a certificate and check it against `roots_pem` (or the system's
-    // roots on Linux). Clients without a valid certificate fail the handshake.
+    // roots on Linux). Clients without a valid certificate fail the handshake. With `verify_proc`,
+    // that procedure judges the client's chain instead.
     client_auth := false;
 
     min_version := Tls_Version.TLS_1_2;
@@ -132,6 +133,9 @@ Tls_Native :: struct {
     // For a client: checks the chain after the handshake. Null: mbedTLS has checked it (or no check).
     external_verify: Tls_Verify_Proc;
     external_data: *void;
+    // The server's `verify_proc`, for the clients' chains.
+    client_verify: Tls_Verify_Proc;
+    client_verify_data: *void;
 }
 
 #scope_export
@@ -443,7 +447,13 @@ build_server :: (config: *Tls_Config, native: *Tls_Native, min: mbedtls_ssl_prot
         return from_library(.CONFIG, status);
     }
 
-    if config.client_auth {
+    if config.client_auth && config.verify_proc {
+        // The procedure judges the chain after the handshake, so no authorities are needed here.
+        mbedtls_ssl_conf_authmode(conf, MBEDTLS_SSL_VERIFY_OPTIONAL);
+
+        native.client_verify = config.verify_proc;
+        native.client_verify_data = config.verify_data;
+    } else if config.client_auth {
         trust := native.roots;
 
         #if !SYSTEM_VERIFIER {

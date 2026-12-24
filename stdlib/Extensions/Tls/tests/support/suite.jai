@@ -1001,6 +1001,42 @@ test_client_certificates :: () {
 
     assert(pair.server.error.kind == .VERIFY, "untrusted client: %", Tls.error_text(pair.server.error));
 
+    // A `verify_proc` replaces the check on the server too: it sees the client's chain, with no name.
+    seen: Seen;
+    judged := make_config("server", "");
+
+    judged.client_auth = true;
+    judged.verify_proc = record_chain;
+    judged.verify_data = *seen;
+
+    init(*judged);
+
+    seen.accept = true;
+    pair = connect_pair(*judged, *with_certificate);
+
+    expect_connected(pair);
+
+    assert(seen.calls == 1 && seen.certificates == 1 && seen.name == "", "seen: % % '%'", seen.calls, seen.certificates, seen.name);
+
+    close_pair(*pair);
+
+    seen.accept = false;
+    pair = connect_pair(*judged, *with_certificate);
+
+    assert(pair.server.error.kind == .VERIFY, "rejected client: %", Tls.error_text(pair.server.error));
+    assert(Tls.detail(*pair.server.error) == "this test says no");
+    assert(pair.server.stream == null);
+
+    close_pair(*pair);
+
+    // With no certificate there is nothing to judge: the client is refused.
+    seen.accept = true;
+    pair = connect_pair(*judged, *without);
+
+    assert(pair.server.error.kind != .NONE, "a client with no certificate was accepted");
+    assert(pair.server.stream == null);
+
+    Tls.tls_config_free(*judged);
     Tls.tls_config_free(*server_config);
     Tls.tls_config_free(*with_certificate);
     Tls.tls_config_free(*without);
