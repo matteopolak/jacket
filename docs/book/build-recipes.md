@@ -34,7 +34,7 @@ $ jacket run
     parse                  1.3 ms    1%
     type check              11 ms    7%
     compile-time code      9.1 ms    6%
-    codegen                 23 ms   16%  cranelift 0.134.4 · 10 threads
+    codegen                 23 ms   16%  direct · 10 threads
     link                    27 ms   18%  ld 27106.1 (Apple)
   output                 bin/hello
 ✓ built debug [unoptimized] in 0.15 s
@@ -118,7 +118,7 @@ $ jacket run
     parse                  1.2 ms    1%
     type check             8.7 ms    7%
     compile-time code      8.8 ms    7%
-    codegen                 55 ms   41%  cranelift 0.134.4 · 10 threads
+    codegen                 55 ms   41%  direct · 10 threads
     link                    31 ms   23%  ld 27106.1 (Apple)
   output                 target/out/host/debug/hello
 ✓ built debug [unoptimized] in 0.14 s
@@ -150,7 +150,7 @@ $ jacket run - goodbye
     parse                  1.1 ms    1%
     type check             7.6 ms    6%
     compile-time code      9.4 ms    8%
-    codegen                 42 ms   34%  cranelift 0.134.4 · 10 threads
+    codegen                 42 ms   34%  direct · 10 threads
     link                    29 ms   24%  ld 27106.1 (Apple)
   output                 target/out/host/debug/hello
 ✓ built debug [unoptimized] in 0.13 s
@@ -225,7 +225,7 @@ $ jacket build
     parse                  1.0 ms   <1%
     type check             6.9 ms    1%
     compile-time code      9.1 ms    2%
-    codegen                7.9 ms    2%  cranelift 0.134.4 · 10 threads
+    codegen                7.9 ms    2%  direct · 10 threads
     link                   449 ms   88%  lld 23.1.7 via cc 21.0.0
   output                 bin/hello
 ✓ built debug [unoptimized] in 0.51 s

@@ -180,7 +180,7 @@ $ jacket run main.jai
   front end                 24 ms   45%
   compile-time code        1.2 ms    2%
   prepare output           2.1 ms    4%
-  codegen                  8.5 ms   16%  cranelift 0.134.4 · 10 threads
+  codegen                  8.5 ms   16%  direct · 10 threads
   link                      17 ms   33%  ld 27106.1 (Apple)
   output                 target/out/host/debug/main
 ✓ built debug [unoptimized] in 0.06 s

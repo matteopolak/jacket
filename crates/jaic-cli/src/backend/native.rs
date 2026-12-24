@@ -139,6 +139,16 @@ mod generate {
             }
             Err(e) => return Err(e.to_string()),
         };
+
+        // Said rather than ignored: the count would hold had LLVM written this build.
+        if options.codegen.units.is_some() {
+            return Err(
+                "`-codegen_units` does not apply to `direct`, which writes unoptimized builds\n\
+                 help: build with `-O2`, or name `-backend llvm`"
+                    .into(),
+            );
+        }
+
         let mut objects = jaic_direct::emit_checked(program, &checked, options, path)
             .map_err(|e| e.to_string())?;
 
@@ -676,23 +686,10 @@ fn cross_library_dirs(target: Option<Target>) -> Vec<PathBuf> {
 
 impl NativeBackend {
     /// The code generator `-backend` names, else for an unoptimized build the one
-    /// `-unoptimized_backend` names, or `direct` for a wasm `target`; `None` leaves the choice
-    /// to `generate::with`.
-    fn codegen_for(
-        &self,
-        unoptimized: bool,
-        target: Option<Target>,
-    ) -> Option<jaic_cli_args::cli::CodegenBackend> {
-        let wasm = target.is_some_and(jaic::target::Target::is_wasm);
-
-        self.codegen.or_else(|| {
-            unoptimized
-                .then(|| {
-                    self.unoptimized_codegen
-                        .or(wasm.then_some(jaic_cli_args::cli::CodegenBackend::Direct))
-                })
-                .flatten()
-        })
+    /// `-unoptimized_backend` names; `None` leaves the choice to `generate::with`.
+    fn codegen_for(&self, unoptimized: bool) -> Option<jaic_cli_args::cli::CodegenBackend> {
+        self.codegen
+            .or_else(|| unoptimized.then_some(self.unoptimized_codegen).flatten())
     }
 }
 
@@ -703,11 +700,12 @@ impl OutputBackend for NativeBackend {
             BitcodeOptimization::O0 | BitcodeOptimization::Unset
         );
 
-        let target = self.workspace_target(settings).ok().flatten();
-        let codegen = self.codegen_for(unoptimized, target);
+        let codegen = self.codegen_for(unoptimized);
         let mut caps = super::capabilities(codegen, unoptimized);
 
-        if codegen == Some(jaic_cli_args::cli::CodegenBackend::Direct) {
+        if codegen.or(unoptimized.then_some(crate::backend::UNOPTIMIZED_DEFAULT))
+            == Some(jaic_cli_args::cli::CodegenBackend::Direct)
+        {
             caps.vectors = jaic::ir::VectorOps::Pieces;
         }
 
@@ -776,7 +774,7 @@ impl OutputBackend for NativeBackend {
 
         let objects = timings::time("codegen", || {
             generate::with(
-                self.codegen_for(options.opt_level == jaic_native::OptLevel::O0, target),
+                self.codegen_for(options.opt_level == jaic_native::OptLevel::O0),
                 self.codegen.is_some(),
                 program,
                 &options,
@@ -914,10 +912,7 @@ impl OutputBackend for NativeBackend {
         let prepared = self.prepare(settings, output, false)?;
         let objects = timings::time("codegen", || {
             generate::with(
-                self.codegen_for(
-                    prepared.options.opt_level == jaic_native::OptLevel::O0,
-                    prepared.target,
-                ),
+                self.codegen_for(prepared.options.opt_level == jaic_native::OptLevel::O0),
                 self.codegen.is_some(),
                 program,
                 &prepared.options,

@@ -72,7 +72,7 @@ Output must not depend on threads or hash order: determinism. Every diagnostic n
 | Backend | What runs |
 | --- | --- |
 | `interp` | `jaic -interp` |
-| `native` / `native-O2` | `jaic` (Cranelift) / `jaic -O2` (LLVM), then the executable |
+| `native` / `native-O2` | `jaic` (`direct`) / `jaic -O2` (LLVM), then the executable |
 | `native-direct` | `jaic -backend direct`, then the executable; only when named in `--backends` |
 | `wasm` | the browser engine (`crates/jai-wasm`) via `jaic_diff_wasm.ts` |
 | `wasm-native` / `wasm-native-direct` | `jaic -os wasm` (wasm64) with `-backend llvm` / `direct`, under node's WASI; only when named; needs node 24 (the run stops at once without it), and LLVM's `wasm-ld` |

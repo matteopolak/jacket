@@ -77,7 +77,7 @@ impl<'de> Deserialize<'de> for OptLevel {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Backend {
-    /// jaic's choice: cranelift for an unoptimized build, llvm for an optimized one.
+    /// jaic's choice: direct for an unoptimized build, llvm for an optimized one.
     #[default]
     Auto,
     Llvm,

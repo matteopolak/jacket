@@ -93,7 +93,7 @@ $ jacket run
     parse                  0.9 ms    1%
     type check              15 ms   19%
     compile-time code      9.1 ms   12%
-    codegen                8.4 ms   11%  cranelift 0.134.4 · 10 threads
+    codegen                8.4 ms   11%  direct · 10 threads
     link                    19 ms   24%  ld 27106.1 (Apple)
   output                 calc
 ✓ built debug [unoptimized] in 0.08 s

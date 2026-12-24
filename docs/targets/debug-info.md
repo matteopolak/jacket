@@ -25,4 +25,4 @@ In VS Code, with CodeLLDB installed, a launch configuration of type `jai` builds
 
 On Linux the DWARF is in the executable. macOS linkers leave it in the object files: an unoptimized build keeps them in a `.build` folder beside the program, where lldb finds them (add `.build/` to `.gitignore`), and an optimized build collects it into a `.dSYM` bundle with `dsymutil`. Setting `JAIC_DSYM` writes the bundle at any level.
 
-The DWARF is version 4 on Apple targets and 5 elsewhere, except that the Cranelift backend writes 4 everywhere. The compile unit calls its language C99, so the expressions you give lldb are C expressions: the second element of an array view is `p xs.data[1]`.
+The DWARF is version 4 on Apple targets and 5 elsewhere, except that `direct` (unoptimized builds) and Cranelift write 4 everywhere. The compile unit calls its language C99, so the expressions you give lldb are C expressions: the second element of an array view is `p xs.data[1]`.

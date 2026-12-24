@@ -125,7 +125,7 @@ $ jacket run
   front end                391 ms   59%
   compile-time code         58 ms    9%
   prepare output            29 ms    4%
-  codegen                  121 ms   18%  cranelift 0.134.4 · 4 threads
+  codegen                  121 ms   18%  direct · 4 threads
   link                      33 ms    5%  lld 23.1.8 via cc 13.3.0
   unaccounted               35 ms    5%
   output                 target/out/host/debug/queries
