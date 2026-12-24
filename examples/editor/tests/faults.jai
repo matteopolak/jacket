@@ -246,3 +246,186 @@ shortcuts_leave_the_terminal_its_control_keys :: (t: *Test) {
         expect_equal(ed.docs.count, 1);
     }
 } @test
+
+// An editor on `a.jai` holding `text`, with no language server.
+language_editor :: (t: *Test, ui: *UI_State, ed: *Editor, text: string) -> *Document {
+    root := temp_dir(t);
+
+    write_entire_file(tprint("%/a.jai", root), text);
+    mounted(ui, ed, root);
+
+    doc := open_document(ed, tprint("%/a.jai", root));
+
+    frame(ui);
+    frame(ui);
+
+    return doc;
+}
+
+// What the server might send, handled as if it came.
+server_sends :: (ed: *Editor, text: string) {
+    message, _ := from_json(Json_Value, text);
+
+    defer free_json(*message);
+
+    push_ui(ed.ui);
+    receive_language(ed, *message);
+    pop_ui();
+}
+
+// A request the editor is waiting for.
+awaiting :: (ed: *Editor, doc: *Document, method: string, id: int, version: int, cursor: int) {
+    array_add(*ed.language.pending, .{ id = id, method = copy_string(method), uri = copy_string(Lsp.uri(doc.path)), version = version, cursor = cursor });
+}
+
+an_edit_of_an_empty_range_replaces_what_was_typed_since :: (t: *Test) {
+    ui := headless(.{ width = 900, height = 600 });
+    ed: Editor;
+
+    defer {
+        free(*ui);
+        close_editor(*ed);
+    }
+
+    doc := language_editor(t, *ui, *ed, "x.\n");
+
+    move_caret(*doc.edit, 2);
+    sync_doc(doc);
+
+    items, _ := from_json(Json_Value, "[{\"label\":\"count\",\"textEdit\":{\"range\":{\"start\":{\"line\":0,\"character\":2},\"end\":{\"line\":0,\"character\":2}},\"newText\":\"count\"}}]");
+
+    defer free_json(*items);
+    adopt_completion(*ed, doc, *items, false, contents(*doc.edit), 2, 2);
+    frame(*ui);
+    focus_node(*ui, find_role(*ui, .TEXT_EDITOR));
+    send_text(*ui, "co");
+    frame(*ui);
+    frame(*ui);
+    send_key(*ui, .ENTER);
+    frame(*ui);
+    expect_equal(contents(*doc.edit), "x.count\n");
+} @test
+
+details_asked_of_an_earlier_list_are_dropped :: (t: *Test) {
+    ui := headless(.{ width = 900, height = 600 });
+    ed: Editor;
+
+    defer {
+        free(*ui);
+        close_editor(*ed);
+    }
+
+    doc := language_editor(t, *ui, *ed, "re\n");
+
+    move_caret(*doc.edit, 2);
+    sync_doc(doc);
+
+    items, _ := from_json(Json_Value, "[{\"label\":\"read\"}]");
+
+    defer free_json(*items);
+    adopt_completion(*ed, doc, *items, true, contents(*doc.edit), 2, 0);
+    frame(*ui);
+    frame(*ui);
+    ed.completion.can_resolve = true;
+    ed.language.running = true;
+    completion_select(*ed, 0);
+
+    asked: Lsp.Pending;
+
+    // The request is the one still waiting, or what it would have carried.
+    for ed.language.pending if it.method == "completionItem/resolve" asked = it;
+
+    ed.language.running = false;
+    adopt_completion(*ed, doc, *items, true, contents(*doc.edit), 2, 0);
+    completion_resolved(*ed, asked, null);
+    expect_equal(ed.completion.resolved.count, 0);
+} @test
+
+diagnostics_go_with_a_server_that_dies :: (t: *Test) {
+    ui := headless(.{ width = 900, height = 600 });
+    ed: Editor;
+
+    defer {
+        free(*ui);
+        close_editor(*ed);
+    }
+
+    doc := language_editor(t, *ui, *ed, "x\n");
+
+    doc.diagnostics, _ = from_json(Json_Value, "[{\"range\":{\"start\":{\"line\":0,\"character\":0},\"end\":{\"line\":0,\"character\":1}},\"message\":\"old\"}]");
+    // A server that ends at once.
+    require(Lsp.start(*ed.language, "true", ed.root));
+
+    for 0..999 {
+        if !ed.language.running break;
+
+        push_ui(*ui);
+        poll_language(*ed);
+        pop_ui();
+        sleep_milliseconds(5);
+    }
+
+    expect_equal(doc.diagnostics.items.count, 0);
+    expect(ed.language.failed);
+} @test
+
+a_refused_request_says_what_the_server_said :: (t: *Test) {
+    ui := headless(.{ width = 900, height = 600 });
+    ed: Editor;
+
+    defer {
+        free(*ui);
+        close_editor(*ed);
+    }
+
+    doc := language_editor(t, *ui, *ed, "x\n");
+
+    awaiting(*ed, doc, "textDocument/rename", 3, doc.edit.buffer.version, view(doc).cursor);
+    server_sends(*ed, "{\"id\":3,\"error\":{\"code\":-32602,\"message\":\"that name is taken\"}}");
+    expect(contains(peek(ed.status), "that name is taken"));
+
+    awaiting(*ed, doc, "textDocument/rename", 4, doc.edit.buffer.version, view(doc).cursor);
+    move_caret(*doc.edit, 1);
+    server_sends(*ed, "{\"id\":4,\"result\":{\"changes\":{}}}");
+    expect(contains(peek(ed.status), "not renamed"));
+
+    doc.token_result_id = copy_string("7");
+    awaiting(*ed, doc, "textDocument/semanticTokens/full/delta", 5, doc.lsp_version, 0);
+    server_sends(*ed, "{\"id\":5,\"error\":{\"code\":-32603,\"message\":\"unknown result\"}}");
+    expect_equal(doc.token_result_id, "");
+} @test
+
+a_cancelled_completion_request_can_be_asked_again :: (t: *Test) {
+    ui := headless(.{ width = 900, height = 600 });
+    ed: Editor;
+
+    defer {
+        free(*ui);
+        close_editor(*ed);
+    }
+
+    language_editor(t, *ui, *ed, "x\n");
+    ed.completion.request_id = 9;
+    ed.language.ready = true;
+    push_ui(*ui);
+    language_request(*ed, "textDocument/hover");
+    pop_ui();
+    ed.language.ready = false;
+    expect_equal(ed.completion.request_id, 0);
+} @test
+
+a_capability_that_is_false_is_not_one :: (t: *Test) {
+    ed: Editor;
+    provider, _ := from_json(Json_Value, "{\"legend\":{\"tokenTypes\":[\"type\"],\"tokenModifiers\":[]},\"full\":{\"delta\":false},\"range\":false}");
+
+    defer {
+        free_json(*provider);
+        for ed.token_types free(it.data);
+
+        array_free(ed.token_types);
+    }
+
+    set_token_legend(*ed, *provider);
+    expect(ed.language.semantic_tokens);
+    expect(!ed.language.semantic_delta && !ed.language.semantic_range);
+} @test
