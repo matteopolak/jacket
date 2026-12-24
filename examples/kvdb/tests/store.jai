@@ -4,6 +4,7 @@
 #import "String";
 #import "File";
 #import "Extensions/Testing";
+F :: #import "Extensions/File";
 #import,dir "../store";
 
 #import,dir "support";
@@ -371,4 +372,28 @@ compacting_an_empty_store_gives_an_empty_log :: (t: *Test) {
     expect(result.ok);
     expect_equal(result.bytes_after, 0);
     expect_equal(log_bytes(path).count, 0);
+} @test
+
+// Ours: a log that cannot be read is not an empty store, which `compact` would then write over it.
+a_log_too_large_to_read_is_an_error_and_is_left_alone :: (t: *Test) {
+    path := log_path(t);
+    log, failure := F.open(path, .REPLACE);
+
+    require(!F.failed(failure));
+    require(!F.failed(F.truncate(*log, (1 << 30) + 1)));
+    F.close(*log);
+
+    store: Store;
+    opened := store_open(*store, path);
+
+    expect_equal(opened.status, Open_Status.IO_ERROR);
+
+    kept, reopened := F.open(path, .READ);
+
+    require(!F.failed(reopened));
+    defer F.close(*kept);
+
+    size, _ := F.size(*kept);
+
+    expect_equal(size, (1 << 30) + 1);
 } @test
