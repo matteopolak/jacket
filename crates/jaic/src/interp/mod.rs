@@ -174,6 +174,7 @@
 //!
 //! `crate::layout::DataLayout`, `interp/addresses.rs`, `interp/window.rs`, `interp/host_pages.rs`, `interp/sandbox/guest.rs`, `interp/atomics.rs`. Tests: `crates/jaic-cli/tests/n_bit_targets.rs` runs programs for i686, armv7, wasm32, s390x and powerpc64 in the interpreter; `crates/jaic/src/interp/sandbox/tests.rs` checks the records byte by byte.
 
+mod asm;
 mod atomics;
 mod code;
 mod compile_calls;
@@ -220,7 +221,6 @@ pub mod native_frame;
     any(target_arch = "x86_64", target_arch = "aarch64")
 ))]
 mod shadow;
-mod x86_inst;
 use intrinsics::wide_int_is_fast;
 mod ir_fallback;
 mod lanes;

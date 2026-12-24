@@ -65,7 +65,6 @@ help: did you mean `release`?
 | `wide-int` | 128-bit division or float conversion with neither `Runtime_Support` nor a runtime library routine (Windows, Android), and any of them in hand-built IR on WebAssembly |
 | `llvm-intrinsic` | an `llvm.*` procedure `jaic` does not know |
 | `argument-alignment` | a struct aligned above 16 bytes passed to or from C by value as an argument, on x86-64 and arm64 |
-| `x86-instruction` | an x86-64 instruction (`cpuid`, `syscall`, ...) on arm64 or WebAssembly |
 | `wasm-fibers` | fibers on WebAssembly |
 | `wasm-cycle-counter` | the cycle counter on WebAssembly |
 

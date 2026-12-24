@@ -85,9 +85,6 @@ pick_target :: (baseline: $F, sse42: F = null, avx2: F = null, avx512: F = null,
 
 #scope_file
 
-// Whether the processor is an x86 one, 32-bit or 64-bit, which `cpuid` describes.
-X86_FAMILY :: CPU == .X64 || ARCHITECTURE == .X86;
-
 detected := false;
 features: Cpu_Features;
 limit := Vector_Tier.SVE;
@@ -95,7 +92,7 @@ limit := Vector_Tier.SVE;
 detect :: () {
     found: Cpu_Features;
 
-    #if X86_FAMILY detect_x86(*found);
+    #if CPU == .X64 detect_x86(*found);
     #if CPU == .ARM64 detect_arm64(*found);
 
     if limit < .SVE found.sve = false;
@@ -107,7 +104,8 @@ detect :: () {
     detected = true;
 }
 
-#if X86_FAMILY {
+// `#asm` is x86-64 only, so a 32-bit x86 program cannot ask and reports no features.
+#if CPU == .X64 {
     cpuid :: (leaf: u32, subleaf: u32) -> (a: u32, b: u32, c: u32, d: u32) {
         a = leaf;
         c = subleaf;
@@ -115,9 +113,7 @@ detect :: () {
         return a, b, c, d;
     }
 
-    // What `cpuid` alone tells, which is all a 32-bit program can ask: SSE4.2, and SHA-NI, which needs
-    // SSSE3 and SSE4.1 as well and no operating system support. The vector tiers above it need `xgetbv`,
-    // which 32-bit x86 lacks, so they stay off there.
+    // SHA-NI needs SSSE3 and SSE4.1 as well, and no operating system support.
     detect_x86 :: (found: *Cpu_Features) {
         highest, _b, _c, _d := cpuid(0, 0);
         if highest < 1 return;
@@ -138,11 +134,9 @@ detect :: () {
             found.sha = (ebx7 & (1 << 29)) != 0 && (ecx & (1 << 9)) != 0 && (ecx & (1 << 19)) != 0;
         }
 
-        #if CPU == .X64 detect_wide_vectors(found, ecx, highest);
+        detect_wide_vectors(found, ecx, highest);
     }
-}
 
-#if CPU == .X64 {
     // Control register 0 of the extended state: which register files the operating system saves
     // when it switches threads. Only valid when cpuid reports OSXSAVE.
     enabled_state :: () -> u64 {

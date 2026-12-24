@@ -67,9 +67,9 @@ fn bit_intrinsics_agree(backends: &[&str]) {
     }
 }
 
-/// The `#asm` string compares are LLVM's: the fallback names them, as `Capabilities` does.
+/// `#asm` blocks are left to LLVM, and the fallback says so.
 #[test]
-fn the_asm_string_compares_are_named_as_llvms() {
+fn a_cranelift_build_with_asm_falls_back_to_llvm() {
     if !cfg!(target_arch = "x86_64") {
         return;
     }
@@ -93,14 +93,12 @@ fn the_asm_string_compares_are_named_as_llvms() {
 
     assert!(
         line.starts_with("llvm ")
-            && line
-                .contains("fallback: Cranelift does not support the `#asm` SSE4.2 string compares"),
+            && line.contains("fallback: Cranelift does not support an `#asm` block"),
         "{line}"
     );
 }
 
-/// Our own code generator compiles the `#asm` string compares itself (element by element: an
-/// `#asm SSE4_2` block does not say the machine has SSE4.2), and the program's hashes of the
+/// Our own code generator writes the blocks itself, and the program's hashes of the
 /// hardware's answers match.
 #[test]
 // arm64 has no lowering for them: LLVM builds these there.

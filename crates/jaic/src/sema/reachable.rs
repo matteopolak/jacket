@@ -1,6 +1,10 @@
 //! Which code the entry points reach, and dropping the rest before output is written.
 
+use std::sync::Arc;
+
+use super::driver::ProgramMark;
 use super::{Output, ir};
+use crate::ir::asm;
 
 /// The functions, globals and foreign symbols the entry points reach, by index.
 pub(super) struct Reachable {
@@ -20,6 +24,36 @@ impl Output {
     /// describes every global, which is no use of one.
     pub(super) fn reachable_code(&mut self) -> Option<Reachable> {
         let mark = self.unreferenced_from.take()?;
+
+        Some(self.reachable_from(&mark))
+    }
+
+    /// The `#asm` blocks the program holds, walking from its entry points; code only compile time
+    /// runs is not part of it.
+    pub(super) fn asm_blocks_in_program(&self) -> Vec<Arc<asm::AsmBlock>> {
+        // Without a mark nothing was lowered for checking alone.
+        let mark = self.unreferenced_from.unwrap_or(ProgramMark {
+            funcs: 0,
+            globals: 0,
+            foreigns: 0,
+        });
+        let live = self.reachable_from(&mark).funcs;
+
+        self.program
+            .funcs
+            .iter()
+            .zip(live)
+            .filter_map(|(f, live)| f.as_ref().filter(|_| live))
+            .flat_map(|f| &f.blocks)
+            .flat_map(|b| &b.insts)
+            .filter_map(|inst| match inst {
+                ir::Inst::Asm(asm) => Some(asm.block.clone()),
+                _ => None,
+            })
+            .collect()
+    }
+
+    fn reachable_from(&self, mark: &ProgramMark) -> Reachable {
         let program = &self.program;
         let described = self.described_data.map(|d| d.records.0 as usize);
         let keep_older = !program.module_asm.is_empty();
@@ -107,11 +141,11 @@ impl Output {
             }
         }
 
-        Some(Reachable {
+        Reachable {
             funcs,
             globals,
             foreigns,
-        })
+        }
     }
 
     /// Drops what `reachable_code` found nothing reaches, and what was made since (the code a

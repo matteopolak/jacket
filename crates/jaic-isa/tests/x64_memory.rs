@@ -80,6 +80,7 @@ fn execute(
         length,
         mask: mask.map(|_| (1, false)),
         broadcast: false,
+        round: None,
     };
     let mut state = State::new(ram);
 

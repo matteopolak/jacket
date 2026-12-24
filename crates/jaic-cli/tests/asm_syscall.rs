@@ -1,11 +1,10 @@
-//! `#asm` `syscall`: type-checking for Linux x86-64, the sandbox refusing it (memory mapping
-//! aside), and real calls on a Linux x86-64 host.
+//! `#asm` `syscall`: type-checking for Linux x86-64, the wasm refusing it, and real calls on a Linux x86-64 host.
 use test_support::TempDir;
 
-/// A Linux futex wrapper written with `#asm` `syscall` type-checks for x86-64 Linux, and the
-/// sandbox (`-os wasm`) never makes the call.
+/// A Linux futex wrapper written with `#asm` `syscall` type-checks for x86-64 Linux, and is
+/// refused for WebAssembly.
 #[test]
-fn asm_syscall_checks_and_sandbox_refuses_it() {
+fn asm_syscall_checks_for_linux_and_is_refused_for_wasm() {
     let dir = TempDir::new("cli-asm-syscall");
     let source = dir.join("futex.jai");
 
@@ -48,20 +47,17 @@ main :: () {
         String::from_utf8_lossy(&output.stderr)
     );
 
-    // The sandbox refuses the call with -EPERM instead of running it.
+    // A build for another processor has no place for the block.
     let output = test_support::jaic!()
-        .arg("-interp")
+        .arg("-check")
         .arg(&source)
         .args(["-os", "wasm"])
         .output()
         .unwrap();
+    let stderr = String::from_utf8_lossy(&output.stderr);
 
-    assert!(
-        output.status.success(),
-        "{}",
-        String::from_utf8_lossy(&output.stderr)
-    );
-    assert_eq!(String::from_utf8_lossy(&output.stdout), "-1\n");
+    assert!(!output.status.success(), "{stderr}");
+    assert!(stderr.contains("this `#asm` block is x86-64"), "{stderr}");
 }
 
 /// On a Linux x86-64 host `syscall` really calls the kernel: `getpid` (39) is the process id,
@@ -214,60 +210,6 @@ fn asm_syscall_listed_arguments_reach_the_kernel() {
     assert_eq!(String::from_utf8_lossy(&output.stdout), "listed\n7\n");
 }
 
-/// On a Linux x86-64 host the sandbox (`-os wasm`) makes anonymous `mmap` and `munmap`, so
-/// allocators built on raw system calls work, and still refuses calls with outside effects.
-#[cfg(all(target_os = "linux", target_arch = "x86_64"))]
-#[test]
-fn asm_syscall_sandbox_maps_anonymous_memory() {
-    let dir = TempDir::new("cli-asm-syscall-sandbox-mmap");
-    let source = dir.join("mmap.jai");
-
-    std::fs::write(
-        &source,
-        r#"#import "Basic";
-raw :: (number: s64, a1: s64, a2: s64, a3: s64, a4: s64, a5: s64, a6: s64) -> s64 {
-    result: s64 = ---;
-    #asm SYSCALL_SYSRET {
-        mov.q call: gpr === a, number;
-        mov.q r1:   gpr === di, a1;
-        mov.q r2:   gpr === si, a2;
-        mov.q r3:   gpr === d, a3;
-        mov.q r4:   gpr === 10, a4;
-        mov.q r5:   gpr === 8, a5;
-        mov.q r6:   gpr === 9, a6;
-        syscall t1:, t2:, call, r1, r2, r3, r4, r5, r6;
-        mov result, call;
-    }
-    return result;
-}
-main :: () {
-    // mmap(null, 4096, READ|WRITE, PRIVATE|ANONYMOUS, -1, 0)
-    address := raw(9, 0, 4096, 3, 0x22, -1, 0);
-    page := cast(*s64) address;
-    page.* = 42;
-    value := page.*;
-    print("% %\n", value, raw(11, address, 4096, 0, 0, 0, 0));
-    // getpid is not a memory call, so the sandbox refuses it.
-    print("%\n", raw(39, 0, 0, 0, 0, 0, 0));
-}
-"#,
-    )
-    .unwrap();
-    let output = test_support::jaic!()
-        .arg("-interp")
-        .arg(&source)
-        .args(["-os", "wasm"])
-        .output()
-        .unwrap();
-
-    assert!(
-        output.status.success(),
-        "{}",
-        String::from_utf8_lossy(&output.stderr)
-    );
-    assert_eq!(String::from_utf8_lossy(&output.stdout), "42 0\n-1\n");
-}
-
 /// Builds `source` with our own code generator into `dir` and runs it.
 #[cfg(all(target_os = "linux", target_arch = "x86_64"))]
 fn run_with_direct(source: &std::path::Path, dir: &TempDir, name: &str) -> std::process::Output {
@@ -332,4 +274,63 @@ fn asm_syscall_listed_arguments_reach_the_kernel_with_direct() {
 
     assert!(output.status.success(), "{output:?}");
     assert_eq!(String::from_utf8_lossy(&output.stdout), "listed\n7\n");
+}
+
+/// A wrapper with all six arguments needs more registers than x86-64 has, so its program
+/// variables are read from memory.
+#[cfg(all(target_os = "linux", target_arch = "x86_64"))]
+#[test]
+fn asm_syscall_with_six_arguments_runs_natively() {
+    let dir = TempDir::new("cli-asm-syscall-six");
+    let source = dir.join("six.jai");
+
+    std::fs::write(
+        &source,
+        r#"#import "Basic";
+raw :: (number: s64, a1: s64, a2: s64, a3: s64, a4: s64, a5: s64, a6: s64) -> s64 {
+    result: s64 = ---;
+    #asm SYSCALL_SYSRET {
+        mov.q call: gpr === a, number;
+        mov.q r1:   gpr === di, a1;
+        mov.q r2:   gpr === si, a2;
+        mov.q r3:   gpr === d, a3;
+        mov.q r4:   gpr === 10, a4;
+        mov.q r5:   gpr === 8, a5;
+        mov.q r6:   gpr === 9, a6;
+        syscall t1:, t2:, call, r1, r2, r3, r4, r5, r6;
+        mov result, call;
+    }
+    return result;
+}
+main :: () {
+    // mmap(null, 4096, READ|WRITE, PRIVATE|ANONYMOUS, -1, 0), then munmap.
+    address := raw(9, 0, 4096, 3, 0x22, -1, 0);
+    page := cast(*s64) address;
+    page.* = 42;
+    print("% %\n", page.*, raw(11, address, 4096, 0, 0, 0, 0));
+}
+"#,
+    )
+    .unwrap();
+
+    for backend in ["llvm", "direct"] {
+        let exe = dir.join(backend);
+        let build = test_support::jaic!()
+            .args(["-backend", backend])
+            .arg(&source)
+            .arg("-exe")
+            .arg(&exe)
+            .output()
+            .unwrap();
+
+        assert!(
+            build.status.success(),
+            "{}",
+            String::from_utf8_lossy(&build.stderr)
+        );
+        let output = std::process::Command::new(&exe).output().unwrap();
+
+        assert!(output.status.success(), "{backend}: {output:?}");
+        assert_eq!(String::from_utf8_lossy(&output.stdout), "42 0\n");
+    }
 }

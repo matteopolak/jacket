@@ -245,6 +245,12 @@ macOS linux-x64: macOS/module.jai: #assert failed: macOS requires its documented
 macOS wasm: macOS/module.jai: #assert failed: macOS requires its documented native platform
 macOS windows-arm64: macOS/module.jai: #assert failed: macOS requires its documented native platform
 macOS windows-x64: macOS/module.jai: #assert failed: macOS requires its documented native platform
+meow_hash android-arm64: internal/hash/meow-lanes.jai: #assert failed: meow_hash needs an x64 CPU: its hash is held in x86 registers and computed with AES instructions.
+meow_hash ios-arm64: internal/hash/meow-lanes.jai: #assert failed: meow_hash needs an x64 CPU: its hash is held in x86 registers and computed with AES instructions.
+meow_hash linux-arm64: internal/hash/meow-lanes.jai: #assert failed: meow_hash needs an x64 CPU: its hash is held in x86 registers and computed with AES instructions.
+meow_hash macos-arm64: internal/hash/meow-lanes.jai: #assert failed: meow_hash needs an x64 CPU: its hash is held in x86 registers and computed with AES instructions.
+meow_hash wasm: internal/hash/meow-lanes.jai: #assert failed: meow_hash needs an x64 CPU: its hash is held in x86 registers and computed with AES instructions.
+meow_hash windows-arm64: internal/hash/meow-lanes.jai: #assert failed: meow_hash needs an x64 CPU: its hash is held in x86 registers and computed with AES instructions.
 nvidia_aftermath android-arm64: nvidia_aftermath/module.jai: #assert failed: nvidia_aftermath requires its documented native platform
 nvidia_aftermath android-x64: nvidia_aftermath/module.jai: #assert failed: nvidia_aftermath requires its documented native platform
 nvidia_aftermath ios-arm64: nvidia_aftermath/module.jai: #assert failed: nvidia_aftermath requires its documented native platform

@@ -175,8 +175,7 @@ fn supported(enc: &Enc) -> bool {
 
 /// Instructions that do more than access their memory operand.
 fn skipped(sem: Sem, enc: &Enc) -> bool {
-    enc.layout == Layout::Missing
-        || enc.layout == Layout::Vsib
+    enc.layout == Layout::Vsib
         || enc.layout == Layout::Str
         || match sem {
             Sem::Core(op) => matches!(op, Op::Lea | Op::Int3 | Op::Syscall),
@@ -392,6 +391,7 @@ impl Probe {
                         length,
                         mask: (enc.space == Space::Evex).then_some((1, false)),
                         broadcast: false,
+                        round: None,
                     };
                     let setup = Setup {
                         address: base + PAGE as u64 - inside,
@@ -439,6 +439,7 @@ impl Probe {
                     length,
                     mask: None,
                     broadcast: false,
+                    round: None,
                 };
                 let setup = Setup {
                     address: self.pages.data as u64 + offset,
@@ -468,7 +469,7 @@ fn the_processor_and_the_evaluator_fault_alike() {
 
         for enc in instruction.encodings() {
             // No processor made since Knights Landing has AVX-512ER.
-            if skipped(sem, enc) || enc.feature == "AVX512ER" {
+            if skipped(sem, enc) {
                 continue;
             }
 

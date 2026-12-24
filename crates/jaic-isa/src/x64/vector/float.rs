@@ -93,9 +93,9 @@ pub(super) fn float_math(r: &mut Rows) {
 }
 
 fn reciprocals(r: &mut Rows) {
-    for (stem, unary, plain, ap14, ap28) in [
-        ("rcp", U1::Rcp, 0x53, 0x4c, 0xca),
-        ("rsqrt", U1::Rsqrt, 0x52, 0x4e, 0xcc),
+    for (stem, unary, plain, ap14) in [
+        ("rcp", U1::Rcp, 0x53, 0x4c),
+        ("rsqrt", U1::Rsqrt, 0x52, 0x4e),
     ] {
         for (suffix, ty, scalar, pp) in FLOATS {
             let low = u8::from(scalar);
@@ -103,21 +103,14 @@ fn reciprocals(r: &mut Rows) {
             // There is no double-precision `rcp`, and the `sd` spelling is not taken.
             let set = sse(precision(ty), false, (pp, M0F, plain));
 
-            match suffix {
-                "ps" | "ss" => r.add(format!("{stem}{suffix}"), kind, set),
-                "pd" => r.missing(format!("{stem}{suffix}"), kind, set),
-                _ => {}
+            if matches!(suffix, "ps" | "ss") {
+                r.add(format!("{stem}{suffix}"), kind, set);
             }
 
             r.add(
                 format!("{stem}14{suffix}"),
                 kind,
                 evex("AVX512F", (P66, M38, ap14 + low)).w(lane_w(ty)),
-            );
-            r.add(
-                format!("{stem}28{suffix}"),
-                kind,
-                evex("AVX512ER", (P66, M38, ap28 + low)).w(lane_w(ty)),
             );
         }
     }

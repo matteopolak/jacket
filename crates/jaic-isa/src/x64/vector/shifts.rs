@@ -58,16 +58,16 @@ pub(super) fn shifts(r: &mut Rows) {
     for (ty, letter) in LANES {
         let small = matches!(ty, Ty::I8 | Ty::I16);
 
-        for (stem, b, op, byte_feature) in [
-            ("psllv", B2::Shlv, (0x47, 0x12), "AVX2"),
-            ("psrlv", B2::Shrv, (0x45, 0x10), "AVX2"),
-            ("psrav", B2::Sarv, (0x46, 0x11), "AVX2"),
+        for (stem, b, op) in [
+            ("psllv", B2::Shlv, (0x47, 0x12)),
+            ("psrlv", B2::Shrv, (0x45, 0x10)),
+            ("psrav", B2::Sarv, (0x46, 0x11)),
         ] {
             let name = format!("{stem}{letter}");
             let kind = VOp::Bin(b, ty);
 
             match ty {
-                Ty::I8 => r.missing(name, kind, vex(byte_feature, (P66, M38, op.0))),
+                Ty::I8 => {}
                 Ty::I16 => r.add(name, kind, evex("AVX512BW", (P66, M38, op.1)).w(W1)),
                 Ty::I64 if b == B2::Sarv => {
                     r.add(name, kind, evex("AVX512F", (P66, M38, op.0)).w(W1));
@@ -86,9 +86,7 @@ pub(super) fn shifts(r: &mut Rows) {
             let name = format!("{stem}{letter}");
             let set = evex("AVX512F", (P66, M38, op)).w(lane_w(ty));
 
-            if small {
-                r.missing(name, VOp::Bin(b, ty), set);
-            } else {
+            if !small {
                 r.add(name, VOp::Bin(b, ty), set);
             }
         }
@@ -101,9 +99,7 @@ pub(super) fn shifts(r: &mut Rows) {
                 .lay(Vm)
                 .imm();
 
-            if small {
-                r.missing(name, VOp::RotImm(left, ty), set);
-            } else {
+            if !small {
                 r.add(name, VOp::RotImm(left, ty), set);
             }
         }

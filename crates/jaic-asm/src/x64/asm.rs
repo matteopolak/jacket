@@ -858,6 +858,10 @@ impl Emit for Asm {
         self.plus_r(&[], false, 0x58, r.0, false);
     }
 
+    fn verbatim(&mut self, bytes: &[u8]) {
+        self.buf.put(bytes);
+    }
+
     fn ud2(&mut self) {
         self.buf.put(&[0x0f, 0x0b]);
     }

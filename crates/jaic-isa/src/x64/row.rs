@@ -63,8 +63,6 @@ pub enum Layout {
     Vsib,
     /// A string instruction: its operands are the implicit registers.
     Str,
-    /// No processor has this instruction.
-    Missing,
 }
 
 /// One way to encode an instruction.

@@ -19,9 +19,3 @@ pub(super) const RUNTIME_TEMPORARY_STORAGE_SIZE: &str = "__jaic_runtime_temporar
 /// Label for the temporary-storage size when a diagnostic names where it was set.
 pub(super) const TEMPORARY_STORAGE_SIZE_LABEL: &str =
     "__jaic_runtime_configuration.temporary_storage_size";
-
-/// The global lock behind `lock cmpxchg16b`-style pair exchanges.
-pub(super) const ASM_CMPXCHG_LOCK: &str = "__jaic_asm_cmpxchg_lock";
-
-/// The global holding the AES S-box table.
-pub(super) const ASM_AES_SBOX: &str = "__jaic_asm_aes_sbox";

@@ -1,7 +1,7 @@
 ---
 source: crates/jaic/tests/asm_diagnostics.rs
 ---
-<added string 1>:1:60: error[asm-immediate]: immediate 300 does not fit in 8 bits
+<added string 1>:1:60: error[asm-immediate]: immediate 300 does not fit in this `mov`
     main :: () { x: s64 = 1; y: s64 = 2; p: *u8 = null; #asm { mov.b x, 300; } }
                                                                ^^^^^^^^^^^^
-help: an operand of 8 bits holds -128 to 255; use a wider size suffix (`.w`, `.d` or `.q`) for larger values
+help: an immediate has at most 32 bits, sign-extended, except in `mov.q`; use a wider size suffix or a variable

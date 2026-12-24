@@ -8,14 +8,11 @@ use cranelift_module::{DataDescription, DataId, FuncId, Linkage, Module, ModuleR
 use cranelift_object::ObjectModule;
 use jaic::abi::Arch;
 use jaic::fxhash::HashMap;
-use jaic::ir::{
-    ArmSha, Linkage as IrLinkage, Program, RelocTarget, Ty, X86Fence, X86Inst, X86Prefetch, X86Sha,
-};
+use jaic::ir::{ArmSha, Linkage as IrLinkage, Program, RelocTarget, X86Sha};
 use jaic::target::Target;
 
 use super::abi::{Lowered, lower_sig};
 use super::record::{Ident, Idents};
-use super::x86_inst;
 use super::{Error, R, unsupported};
 
 /// What a foreign symbol is to the code that uses it.
@@ -57,37 +54,12 @@ pub(crate) enum Helper {
     /// after setting `%al`, which System V has a variadic call pass as an upper bound on the
     /// vector registers its arguments use, and which Cranelift does not set.
     VariadicCall,
-    /// x86-64 `cpuid`: `jaic.cpuid(leaf, subleaf, out)` stores eax, ebx, ecx and edx at `out`
-    /// (Cranelift has no `cpuid`, and it returns four values, one of them in `rbx`, which the
-    /// code must keep).
-    CpuId,
-    /// x86-64 `xgetbv`: `jaic.xgetbv(index, out)` stores edx then eax at `out`.
-    Xgetbv,
-    /// x86-64 `rdtscp`: `jaic.rdtscp(out) -> timestamp` stores `IA32_TSC_AUX` as a 32-bit value
-    /// at `out`.
-    Rdtscp,
-    /// x86-64 `lfence`, `sfence` or `mfence`.
-    Fence(X86Fence),
-    /// x86-64 `prefetcht0`, `prefetcht1`, `prefetcht2` or `prefetchnta` of the address given.
-    Prefetch(X86Prefetch),
-    /// x86-64 `rdrand` or `rdseed` of `bits` (16, 32 or 64): `jaic.rdrand32(out) -> value`
-    /// stores the success flag (CF) as a byte at `out`; the value is the low `bits` of the
-    /// result.
-    Random {
-        seed: bool,
-        bits: u8,
-    },
     /// x86-64 SHA extension instruction: `jaic.sha256rnds2(dst, a, b, wk)` stores the result on
     /// the 16-byte values at `a`, `b` (and `wk`) at `dst`.
     Sha(X86Sha),
-    /// An x86-64 instruction an `#asm` block names, on operands of this size (`x86_inst`).
-    X86Inst(X86Inst, Ty),
     /// arm64 SHA instruction: `jaic.arm_sha256h(dst, a, b, c)` stores the result on the values at
     /// `a`, `b` and `c` at `dst`.
     ArmSha(ArmSha),
-    /// x86-64 `syscall`: `jaic.syscall(args) -> result` loads the number and six arguments from
-    /// the seven 64-bit words at `args`.
-    Syscall,
     /// `jaic::fiber`'s `jaic_fiber_switch(from, to)`.
     FiberSwitch,
     /// `jaic::fiber`'s `jaic_fiber_prepare(top, entry, arg) -> sp`.
@@ -108,10 +80,6 @@ pub(crate) enum Helper {
 
 impl Helper {
     fn name(self) -> Cow<'static, str> {
-        if let Helper::X86Inst(op, ty) = self {
-            return Cow::Owned(x86_inst::name(op, ty));
-        }
-
         Cow::Borrowed(match self {
             Helper::Memcmp => "memcmp",
             Helper::Write => "write",
@@ -124,38 +92,6 @@ impl Helper {
             Helper::NullFail => "jaic.null_fail",
             Helper::CycleCounter => "jaic.cycle_counter",
             Helper::Pause => "jaic.pause",
-            Helper::CpuId => "jaic.cpuid",
-            Helper::Xgetbv => "jaic.xgetbv",
-            Helper::Rdtscp => "jaic.rdtscp",
-            Helper::Fence(X86Fence::Load) => "jaic.lfence",
-            Helper::Fence(X86Fence::Store) => "jaic.sfence",
-            Helper::Fence(X86Fence::Full) => "jaic.mfence",
-            Helper::Prefetch(X86Prefetch::T0) => "jaic.prefetcht0",
-            Helper::Prefetch(X86Prefetch::T1) => "jaic.prefetcht1",
-            Helper::Prefetch(X86Prefetch::T2) => "jaic.prefetcht2",
-            Helper::Prefetch(X86Prefetch::NonTemporal) => "jaic.prefetchnta",
-            Helper::Random {
-                seed: false,
-                bits: 16,
-            } => "jaic.rdrand16",
-            Helper::Random {
-                seed: false,
-                bits: 32,
-            } => "jaic.rdrand32",
-            Helper::Random {
-                seed: false, ..
-            } => "jaic.rdrand64",
-            Helper::Random {
-                seed: true,
-                bits: 16,
-            } => "jaic.rdseed16",
-            Helper::Random {
-                seed: true,
-                bits: 32,
-            } => "jaic.rdseed32",
-            Helper::Random {
-                seed: true, ..
-            } => "jaic.rdseed64",
             Helper::Sha(op) => match op {
                 X86Sha::Sha1Rnds4(0) => "jaic.sha1rnds4_0",
                 X86Sha::Sha1Rnds4(1) => "jaic.sha1rnds4_1",
@@ -184,7 +120,6 @@ impl Helper {
                 ArmSha::Sha512su0 => "jaic.arm_sha512su0",
                 ArmSha::Sha512su1 => "jaic.arm_sha512su1",
             },
-            Helper::Syscall => "jaic.syscall",
             Helper::VariadicCall => "jaic.variadic_call",
             Helper::FiberSwitch => "jaic.fiber_switch",
             Helper::FiberPrepare => "jaic.fiber_prepare",
@@ -198,7 +133,6 @@ impl Helper {
             Helper::Floatuntisf => "__floatuntisf",
             Helper::Fixdfti => "__fixdfti",
             Helper::Fixunsdfti => "__fixunsdfti",
-            Helper::X86Inst(..) => unreachable!("named above"),
         })
     }
 
@@ -222,24 +156,8 @@ impl Helper {
             Helper::ArmSha(op) if aarch64 => Some(Cow::Owned(machine_code::a64_sha(op))),
             Helper::Pause if aarch64 => Some(Cow::Borrowed(&machine_code::AARCH64_YIELD)),
             Helper::Pause => Some(Cow::Borrowed(&machine_code::X64_PAUSE)),
-            Helper::CpuId if win64 => Some(Cow::Borrowed(&machine_code::WIN64_CPUID)),
-            Helper::CpuId if !aarch64 => Some(Cow::Borrowed(&machine_code::X64_CPUID)),
-            Helper::Xgetbv if win64 => Some(Cow::Borrowed(&machine_code::WIN64_XGETBV)),
-            Helper::Xgetbv if !aarch64 => Some(Cow::Borrowed(&machine_code::X64_XGETBV)),
             // Only System V needs `%al` set (`Helper::VariadicCall`).
-            Helper::Rdtscp
-            | Helper::Fence(_)
-            | Helper::Prefetch(_)
-            | Helper::Sha(_)
-            | Helper::X86Inst(..)
-            | Helper::Random {
-                ..
-            }
-            | Helper::Syscall
-                if !aarch64 =>
-            {
-                Some(Cow::Owned(self.x86_code(win64)))
-            }
+            Helper::Sha(op) if !aarch64 => Some(Cow::Owned(machine_code::x64_sha(op, win64))),
             Helper::VariadicCall if arch == Arch::X86_64 => Some(Cow::Borrowed(&X64_VARIADIC_CALL)),
             Helper::FiberSwitch if aarch64 => Some(Cow::Borrowed(&code::AARCH64_SWITCH)),
             Helper::FiberSwitch if win64 => Some(Cow::Borrowed(&code::WIN64_SWITCH)),
@@ -251,26 +169,6 @@ impl Helper {
         }
     }
 
-    /// The bytes of an x86-64 helper whose code depends on its operands (`machine_code`); `win64`
-    /// is the Microsoft x64 convention rather than System V.
-    fn x86_code(self, win64: bool) -> Vec<u8> {
-        use jaic_native::machine_code;
-
-        match self {
-            Helper::Rdtscp => machine_code::x64_rdtscp(win64),
-            Helper::Fence(kind) => machine_code::x64_fence(kind),
-            Helper::Prefetch(hint) => machine_code::x64_prefetch(hint, win64),
-            Helper::Sha(op) => machine_code::x64_sha(op, win64),
-            Helper::X86Inst(op, ty) => x86_inst::code(op, ty, win64),
-            Helper::Random {
-                seed,
-                bits,
-            } => machine_code::x64_random(seed, bits, win64),
-            Helper::Syscall => machine_code::x64_syscall(win64),
-            _ => unreachable!("`x86_code` is for the x86-64 helpers whose code has operands"),
-        }
-    }
-
     /// Defined in this object (by Cranelift or as machine code) rather than imported.
     pub(crate) fn is_local(self) -> bool {
         matches!(
@@ -278,16 +176,8 @@ impl Helper {
             Helper::NullFail
                 | Helper::CycleCounter
                 | Helper::Pause
-                | Helper::CpuId
-                | Helper::Xgetbv
-                | Helper::Rdtscp
-                | Helper::Fence(_)
-                | Helper::Prefetch(_)
                 | Helper::Sha(_)
-                | Helper::X86Inst(..)
                 | Helper::ArmSha(_)
-                | Helper::Random { .. }
-                | Helper::Syscall
                 | Helper::VariadicCall
                 | Helper::FiberSwitch
                 | Helper::FiberPrepare
@@ -304,14 +194,6 @@ impl Helper {
             Helper::Sinf | Helper::Cosf | Helper::Roundf => (&[F32], &[F32]),
             Helper::NullFail => (&[I64, I64, I64], &[]),
             Helper::CycleCounter => (&[], &[I64]),
-            Helper::CpuId => (&[I32, I32, I64], &[]),
-            Helper::Xgetbv => (&[I32, I64], &[]),
-            Helper::Rdtscp
-            | Helper::Random {
-                ..
-            }
-            | Helper::Syscall => (&[I64], &[I64]),
-            Helper::Prefetch(_) => (&[I64], &[]),
             Helper::Sha(op) => (
                 if op.sources() == 3 {
                     &[I64; 4]
@@ -328,8 +210,6 @@ impl Helper {
                 },
                 &[],
             ),
-            Helper::Fence(_) => (&[], &[]),
-            Helper::X86Inst(op, ty) => return x86_inst::signature(op, ty, call_conv),
             Helper::FiberSwitch => (&[I64, I64], &[]),
             Helper::FiberPrepare => (&[I64, I64, I64], &[I64]),
             Helper::Divti3 | Helper::Udivti3 | Helper::Modti3 | Helper::Umodti3 => {
@@ -1017,29 +897,6 @@ fn helpers_used(program: &Program, arch: Arch) -> Vec<Helper> {
                 }),
                 Intrinsic::CycleCounter => add(Helper::CycleCounter),
                 Intrinsic::Pause => add(Helper::Pause),
-                Intrinsic::CpuId if arch.is_x86_64() => add(Helper::CpuId),
-                Intrinsic::X86Xgetbv if arch.is_x86_64() => add(Helper::Xgetbv),
-                Intrinsic::X86Timestamp {
-                    aux,
-                } if arch.is_x86_64() => add(if aux {
-                    Helper::Rdtscp
-                } else {
-                    Helper::CycleCounter
-                }),
-                Intrinsic::X86Random {
-                    seed,
-                    width,
-                } if arch.is_x86_64() => add(Helper::Random {
-                    seed,
-                    bits: match width {
-                        Ty::I16 => 16,
-                        Ty::I32 => 32,
-                        _ => 64,
-                    },
-                }),
-                Intrinsic::X86Fence(kind) if arch.is_x86_64() => add(Helper::Fence(kind)),
-                Intrinsic::X86Pause if arch.is_x86_64() => add(Helper::Pause),
-                Intrinsic::X86Prefetch(hint) if arch.is_x86_64() => add(Helper::Prefetch(hint)),
                 Intrinsic::X86Sha(op, named)
                     if arch.is_x86_64() && (named || has_feature(func, op.feature())) =>
                 {
@@ -1048,8 +905,6 @@ fn helpers_used(program: &Program, arch: Arch) -> Vec<Helper> {
                 Intrinsic::ArmSha(op) if arch.is_aarch64() && has_feature(func, op.feature()) => {
                     add(Helper::ArmSha(op));
                 }
-                Intrinsic::Syscall if arch.is_x86_64() => add(Helper::Syscall),
-                Intrinsic::X86Inst(op, ty) if arch.is_x86_64() => add(Helper::X86Inst(op, ty)),
                 Intrinsic::WideInt(..) => {
                     for &helper in super::wide_int::helpers(call.op, arch) {
                         add(helper);

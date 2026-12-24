@@ -672,6 +672,7 @@ impl<E: Emit> TargetLower for A64Lower<'_, E> {
                 _ => true,
             },
             Inst::Intrinsic(i) => return super::intrinsics::refuses(func, i, target),
+            Inst::Asm(_) => false,
         };
 
         (!ok).then(|| Refusal::fault(name()))
@@ -939,9 +940,12 @@ impl<E: Emit> TargetLower for A64Lower<'_, E> {
             } => self.copy_or_zero(cx, *dst, None, *size),
             Inst::Call(_)
             | Inst::Intrinsic(_)
+            | Inst::Asm(_)
             | Inst::Loc {
                 ..
-            } => unreachable!("the driver lowers calls, intrinsics and line markers"),
+            } => {
+                unreachable!("the driver lowers calls, intrinsics, `#asm` blocks and line markers")
+            }
         }
     }
 

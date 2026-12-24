@@ -1,3 +1,4 @@
+// test: only(.X64, reason = "meow_hash needs an x64 CPU")
 #import "Basic";
 M :: #import "meow_hash";
 L :: #import "internal/hash/meow-lanes";

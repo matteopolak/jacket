@@ -10,6 +10,8 @@ mod aggregate_dependencies;
 mod ambiguous_imported_types;
 #[path = "asm_diagnostics.rs"]
 mod asm_diagnostics;
+#[path = "asm_syscall_sandbox.rs"]
+mod asm_syscall_sandbox;
 #[path = "assignment_count.rs"]
 mod assignment_count;
 #[path = "atomic_permissions.rs"]

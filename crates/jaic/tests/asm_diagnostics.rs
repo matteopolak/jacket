@@ -1,5 +1,5 @@
 //! The messages of `#asm` diagnostics, as rendered: headline, snippet, notes and help.
-//! Each case is a short program that triggers one code; x86-64-only instructions name their CPU.
+//! Each case is a short program that triggers one code; x86-64 blocks name their CPU.
 //!
 //! Ours: how jaic words, codes and hints its diagnostics
 use jaic::target::TargetCpu;
@@ -50,35 +50,51 @@ macro_rules! cases {
 }
 
 cases! {
-    cache_operation: "asm-cache-operation", Some(TargetCpu::X64), r"main :: () { x: s64 = 1; y: s64 = 2; p: *u8 = null; #asm { clflush [p]; } }";
     cannot_take_lock: "asm-cannot-take-lock", Some(TargetCpu::X64), r"main :: () { x: s64 = 1; y: s64 = 2; p: *u8 = null; #asm { lock_clflush [p]; } }";
-    expected_general_purpose: "asm-expected-general-purpose", None, r"main :: () {
-    f: float32 = 1;
-    #asm SSE4_1 { a_: vec; pinsrd a_, f, 1; }
-}";
     immediate: "asm-immediate", None, r"main :: () { x: s64 = 1; y: s64 = 2; p: *u8 = null; #asm { mov.b x, 300; } }";
-    invalid_operand_sizes: "asm-invalid-operand-sizes", None, r"main :: () { x: s64 = 1; y: s64 = 2; p: *u8 = null; #asm { movsxwb x, y; } }";
-    lea_source: "asm-lea-source", None, r"main :: () { x: s64 = 1; y: s64 = 2; p: *u8 = null; #asm { lea.q x, y; } }";
-    mask_operand: "asm-mask-operand", None, r"main :: () { x: s64 = 1; y: s64 = 2; p: *u8 = null; #asm AVX512F { k1: kmask; kandw k1, x, y; } }";
+    mask_operand: "asm-mask-operand", None, r"main :: () { x: s64 = 1; y: s64 = 2; #asm AVX512F { k1: omr; kandw k1, x, y; } }";
     memory_operand_term: "asm-memory-operand-term", None, r"main :: () { x: s64 = 1; y: s64 = 2; p: *u8 = null; #asm { mov.q x, [1.5]; } }";
-    needs_element_size: "asm-needs-element-size", None, r"main :: () { x: s64 = 1; y: s64 = 2; p: *u8 = null; #asm { movs x, y; } }";
-    needs_source_destination: "asm-needs-source-destination", None, r"main :: () { x: s64 = 1; y: s64 = 2; p: *u8 = null; #asm { movzx x, y; } }";
     no_instruction_form: "asm-no-instruction-form", None, r"main :: () { x: s64 = 1; y: s64 = 2; p: *u8 = null; #asm { mov?7 x, y; } }";
-    only_int_3: "asm-only-int-3", None, r"main :: () { #asm { int 5; } }";
     operand_count: "asm-operand-count", None, r"main :: () { x: s64 = 1; y: s64 = 2; p: *u8 = null; #asm { mov.q x; } }";
-    operand_form: "asm-operand-form", Some(TargetCpu::X64), r"main :: () { x: s64 = 1; y: s64 = 2; p: *u8 = null; #asm { stmxcsr x; } }";
+    operand_form: "asm-operand-form", Some(TargetCpu::X64), r"main :: () { x: s64 = 1; y: s64 = 2; p: *u8 = null; #asm { movzx x, y; } }";
     operand_must_variable_constant: "asm-operand-must-variable-constant", None, r"main :: () { x: s64 = 1; y: s64 = 2; p: *u8 = null; #asm { mov.q x, s64; } }";
     operand_type: "asm-operand-type", None, r"S :: struct { a: s64; b: s64; }
 main :: () { x: s64 = 1; y: s64 = 2; p: *u8 = null; s: S; #asm { add.q x, s; } }";
     register_argument_nested: "asm-register-argument-nested", None, r"c0 :: #code x; c1 :: #code c0; c2 :: #code c1; c3 :: #code c2; c4 :: #code c3; c5 :: #code c4; c6 :: #code c5; c7 :: #code c6; c8 :: #code c7; c9 :: #code c8; c10 :: #code c9;
 main :: () { x: s64 = 1; #asm { mov.q x, c10; } }";
-    register_size: "asm-register-size", Some(TargetCpu::X64), r"main :: () { x: s64 = 1; y: s64 = 2; p: *u8 = null; #asm { rdrand.b x; } }";
-    requires_x86_64: "asm-requires-x86-64", Some(TargetCpu::Arm64), r"main :: () { #asm { pause; } }";
+    registers: "asm-registers", Some(TargetCpu::X64), r"main :: () { a: u64 = 1; #asm { mul a, a, a; } }";
     scale_memory_operand: "asm-scale-memory-operand", None, r"main :: () { x: s64 = 1; y: s64 = 2; p: *u8 = null; #asm { mov.q x, [y + y*x]; } }";
     simd_register_operand: "asm-simd-register-operand", None, r"main :: () { r: __reg; }";
     size_suffix: "asm-size-suffix", None, r#"main :: () { x: s64 = 1; y: s64 = 2; p: *u8 = null; #asm { mov?"a" x, y; } }"#;
-    syscall_argument_operand: "asm-syscall-argument-operand", Some(TargetCpu::X64), r"main :: () { x: s64 = 1; y: s64 = 2; p: *u8 = null; #asm { syscall t1:, t2:, y, x; } }";
+    target_mismatch: "asm-target-mismatch", Some(TargetCpu::Arm64), r#"#program_export "f" f :: () #c_call { #asm { pause; } } main :: () {}"#;
+    unset_flag: "asm-unset-flag", Some(TargetCpu::X64), r"main :: () { x: s64 = 1; y: s64 = 2; #asm { adc x, y; } }";
     unknown_register_class: "asm-unknown-register-class", None, r"main :: () { x: s64 = 1; y: s64 = 2; p: *u8 = null; #asm { mov.q r: foo === a, x; } }";
+}
+
+/// An operand computed from a variable the block has already changed would read the old value.
+#[test]
+fn an_address_from_a_changed_variable() {
+    for (name, body) in [
+        (
+            "asm-changed-index",
+            "a := s64.[1, 2]; i := 0; y := 0; #asm { add.q i, 1; mov.q y, a[i]; }",
+        ),
+        (
+            "asm-changed-pointer",
+            "s: struct { x: s64; }; p := *s; y := 0; #asm { add.q p, 8; mov.q y, p.x; }",
+        ),
+        (
+            "asm-changed-term",
+            "a := s64.[1, 2]; k := s64.[0, 1]; i := 0; y := 0; #asm { inc.q i; mov.q y, [a.data + k[i]*8]; }",
+        ),
+    ] {
+        check_named(
+            name,
+            "asm-operand-changed",
+            &format!("main :: () {{ {body} }}"),
+            Some(TargetCpu::X64),
+        );
+    }
 }
 
 /// `lock_` on an instruction that is not a read-modify-write one is refused.

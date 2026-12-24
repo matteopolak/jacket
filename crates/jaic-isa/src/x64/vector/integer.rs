@@ -193,7 +193,6 @@ fn named_binary(r: &mut Rows) {
         let kind = VOp::Bin(B2::Sign, ty);
 
         if ty == Ty::I64 {
-            r.missing(name, kind, sse("SSSE3", true, (P66, M38, 0x0b)));
             continue;
         }
 

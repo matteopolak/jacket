@@ -72,13 +72,11 @@ pub fn feature_modifiers() -> &'static [&'static str] {
 pub fn register_classes() -> Vec<RegisterClass> {
     REG_CLASSES
         .iter()
-        .map(|&(name, reg, _)| RegisterClass {
+        .map(|&(name, reg)| RegisterClass {
             name,
             description: match (reg, name) {
                 (AsmReg::Gpr, _) => "general-purpose register (a 64-bit local)",
-                (AsmReg::Vec, "str") => {
-                    "MMX register: a vector register used by the 8-byte `.q` forms"
-                }
+                (AsmReg::Mmx, _) => "MMX register: a vector register used by the 8-byte `.q` forms",
                 (AsmReg::Vec, _) => {
                     "vector register: xmm, ymm or zmm by the size suffix (a 64-byte local)"
                 }
@@ -136,24 +134,6 @@ fn destination_class(op: VOp, width: u64) -> &'static str {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::sema::asm::mask::lookup_kop;
-    use crate::sema::asm::model::lookup_op;
-    use crate::sema::asm::scalar::{XOp, lookup_xop};
-    use crate::sema::asm::vec::lookup_vec;
-
-    /// Whether the lowering takes `name`, by its lookups in the order it tries them.
-    fn lowering_accepts(name: &str) -> bool {
-        if let Some(base) = name.strip_prefix("lock_") {
-            return lookup_op(base).is_some()
-                || matches!(lookup_xop(base), Some(XOp::CmpxchgPair(_)));
-        }
-
-        lookup_op(name).is_some()
-            || lookup_xop(name).is_some()
-            || lookup_kop(name).is_some()
-            || lookup_vec(name).is_some()
-            || name.strip_prefix('v').and_then(lookup_vec).is_some()
-    }
 
     #[test]
     fn every_listed_mnemonic_is_accepted_and_described() {
@@ -207,78 +187,5 @@ mod tests {
         assert_eq!(instruction("permd").unwrap().mnemonic, "vpermd");
         assert_eq!(instruction("lock_add").unwrap().mnemonic, "lock_add");
         assert!(instruction("fsin").is_none());
-    }
-
-    /// The table and the lowering take the same spellings, checked on the string literals of
-    /// the `asm` sources (alone and joined with short suffixes).
-    #[test]
-    fn the_table_takes_the_spellings_the_lowering_takes() {
-        let sources = [
-            include_str!("../asm.rs"),
-            include_str!("scalar.rs"),
-            include_str!("mask.rs"),
-            include_str!("vec.rs"),
-            include_str!("simd.rs"),
-            include_str!("simd/ext.rs"),
-        ];
-        let mut literals = std::collections::BTreeSet::new();
-
-        for source in sources {
-            for (i, part) in source.split('"').enumerate() {
-                if i % 2 == 1
-                    && !part.is_empty()
-                    && part
-                        .bytes()
-                        .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_')
-                {
-                    literals.insert(part.to_owned());
-                }
-            }
-        }
-
-        let letters = ["b", "w", "d", "q"];
-        let mut tails: Vec<String> = vec![String::new()];
-
-        tails.extend(literals.iter().filter(|l| l.len() <= 3).cloned());
-
-        for a in letters {
-            tails.push(a.to_owned());
-            tails.push(format!("{a}2m"));
-
-            for b in letters {
-                tails.push(format!("{a}{b}"));
-            }
-        }
-
-        let mut differ = Vec::new();
-
-        for head in &literals {
-            for tail in &tails {
-                for name in [format!("{head}{tail}"), format!("v{head}{tail}")] {
-                    if lowering_accepts(&name) != is_supported(&name) {
-                        differ.push(name);
-                    }
-                }
-            }
-        }
-
-        differ.sort();
-        differ.dedup();
-        assert!(differ.is_empty(), "lowering and table disagree: {differ:?}");
-
-        // And every listed spelling is one the lowering takes.
-        for i in instructions() {
-            assert!(lowering_accepts(&i.mnemonic), "{}", i.mnemonic);
-        }
-    }
-
-    #[test]
-    fn inline_declarations_take_the_class_the_lowering_gives_them() {
-        assert_eq!(inline_register_class("add", 16, 0), Some("gpr"));
-        assert_eq!(inline_register_class("vpaddd", 32, 0), Some("vec"));
-        assert_eq!(inline_register_class("pmovmskb", 16, 0), Some("gpr"));
-        assert_eq!(inline_register_class("vpcmpeqd", 64, 0), Some("omr"));
-        assert_eq!(inline_register_class("kandw", 16, 1), Some("omr"));
-        assert!(register_classes().iter().any(|c| c.name == "kmask"));
     }
 }

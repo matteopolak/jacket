@@ -340,6 +340,7 @@ fn defs(inst: &Inst) -> Vec<Val> {
         } => vec![*dst],
         Inst::Call(call) => call.results.clone(),
         Inst::Intrinsic(call) => call.results.clone(),
+        Inst::Asm(_) => Vec::new(),
         Inst::Store {
             ..
         }
@@ -427,6 +428,7 @@ fn uses_mut(inst: &mut Inst, f: &mut impl FnMut(&mut Val)) {
             call.args.iter_mut().for_each(f);
         }
         Inst::Intrinsic(call) => call.args.iter_mut().for_each(f),
+        Inst::Asm(asm) => asm.args.iter_mut().for_each(f),
         Inst::IConst {
             ..
         }

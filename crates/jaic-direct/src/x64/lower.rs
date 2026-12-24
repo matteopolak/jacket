@@ -900,6 +900,10 @@ impl<E: Emit> TargetLower for X64Lower<'_, E> {
         self.lower_inst(cx, inst);
     }
 
+    fn asm(&mut self, cx: &mut FuncCx<'_>, asm: &jaic::ir::asm::AsmInst) {
+        self.asm_block(cx, asm);
+    }
+
     fn intrinsic(&mut self, cx: &mut FuncCx<'_>, inst: &IntrinsicInst) {
         self.lower_intrinsic(cx, inst);
     }

@@ -33,7 +33,6 @@ mod calls;
 mod debug;
 mod intrinsics;
 mod memory;
-mod strcmp;
 mod wide;
 
 use arith::int_ops;

@@ -4,6 +4,7 @@
 //! blocks are visited in reverse post-order, so definitions dominate uses),
 //! every `Slot` an entry-block alloca, and every aggregate stays in memory.
 //! `Conv::C` signatures are translated to the real C ABI by [`Backend::lower_sig`].
+mod asm;
 mod checks;
 mod control;
 mod error;
@@ -16,7 +17,6 @@ mod symbols;
 mod types;
 mod vector;
 mod wide;
-mod x86_inst;
 
 use std::cell::{OnceCell, RefCell};
 

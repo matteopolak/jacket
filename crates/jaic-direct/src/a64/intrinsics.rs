@@ -2,10 +2,7 @@
 //!
 //! Atomics are exclusive-pair loops (`ldxr`/`stxr` and their acquire and release forms), the
 //! baseline without LSE. Rounding, `fma`, square root and absolute value are single
-//! instructions; `sin` and `cos` call the C library. The x86 machine intrinsics are refused by
-//! name, with the target, except those with an arm64 meaning: the SHA query (which answers "not
-//! here"), the fences (`dmb`), the prefetches (nothing) and `rdtsc` (`isb`, then the virtual
-//! counter).
+//! instructions; `sin` and `cos` call the C library. The x86 SHA query answers "not here".
 use jaic::ir::{
     ArmSha, AtomicOp, CheckReason, Func, Intrinsic, IntrinsicInst, ORDER_ACQ_REL, ORDER_ACQUIRE,
     ORDER_RELAXED, ORDER_RELEASE, ORDER_SEQ_CST, Ty, Val,
@@ -21,43 +18,9 @@ use crate::func::cx::FuncCx;
 use crate::reg::{PReg, RegClass};
 use crate::symbols::Helper;
 
-/// The x86-64 instruction `op` is, by its `#asm` name, when arm64 has no meaning for it: the
-/// identification and extended-state queries, the random numbers, `pause` (the portable `Pause`
-/// is `yield`), `rdtscp` with its processor number and the Linux x86-64 system calls (arm64 Linux
-/// numbers its calls differently). `rdtsc`, the fences and the prefetches have a meaning, below.
-fn x86_only(op: Intrinsic) -> Option<&'static str> {
-    Some(match op {
-        Intrinsic::CpuId => "cpuid",
-        Intrinsic::X86Xgetbv => "xgetbv",
-        Intrinsic::X86Random {
-            seed: true, ..
-        } => "rdseed",
-        Intrinsic::X86Random {
-            seed: false, ..
-        } => "rdrand",
-        Intrinsic::X86Pause => "pause",
-        Intrinsic::X86Timestamp {
-            aux: true,
-        } => "rdtscp",
-        Intrinsic::Syscall => "syscall",
-        Intrinsic::X86Inst(..) => "#asm",
-        _ => return None,
-    })
-}
-
 /// Why arm64 cannot lower `inst`, if it cannot.
 pub(crate) fn refuses(_func: &Func, inst: &IntrinsicInst, target: Target) -> Option<Refusal> {
     let windows = target.os == jaic::target::TargetOs::Windows;
-
-    if let Some(name) = x86_only(inst.op) {
-        return Some(Refusal::new(
-            Rule::X86Instruction,
-            format!(
-                "`{name}`, an x86-64 instruction, on {}",
-                jaic::target::target_name(target.os, target.cpu)
-            ),
-        ));
-    }
 
     match inst.op {
         Intrinsic::WideInt(op, _) => super::wide::refuses(op, windows)
@@ -262,16 +225,6 @@ impl<E: Emit> A64Lower<'_, E> {
 
                 self.e.mrs_cntvct(d);
             }
-            // `rdtsc`: the virtual counter, read after an `isb` so that the instructions before
-            // it have finished. It counts at the counter's own frequency, not the core's.
-            Intrinsic::X86Timestamp {
-                aux: false,
-            } => {
-                let d = gpr(cx.def_reg(self, res[0]));
-
-                self.e.isb();
-                self.e.mrs_cntvct(d);
-            }
             Intrinsic::X86Sha(..) | Intrinsic::IsCompileTime => {
                 // Not an x86 machine, and never compile time: the caller computes the result.
                 if let Some(&r) = res.first() {
@@ -282,13 +235,6 @@ impl<E: Emit> A64Lower<'_, E> {
             }
             Intrinsic::ArmSha(op) => self.sha(cx, func, inst, op),
             Intrinsic::Pause => self.e.yield_(),
-            // The x86 fences order the same accesses as these barriers; a prefetch is a hint.
-            Intrinsic::X86Fence(f) => self.e.dmb(match f {
-                jaic::ir::X86Fence::Load => jaic_asm::a64::Barrier::IshLd,
-                jaic::ir::X86Fence::Store => jaic_asm::a64::Barrier::IshSt,
-                jaic::ir::X86Fence::Full => jaic_asm::a64::Barrier::Ish,
-            }),
-            Intrinsic::X86Prefetch(_) => {}
             Intrinsic::BlackBox => {
                 let r = cx.use_reg(self, a[0]);
                 let d = cx.def_reg(self, res[0]);
@@ -382,16 +328,13 @@ impl<E: Emit> A64Lower<'_, E> {
 
                 self.e.brk(1);
             }
-            Intrinsic::StringCompare(ctl, explicit) => {
-                self.string_compare(cx, ctl, explicit, a, res);
-            }
             Intrinsic::ByteLookup(width) => self.byte_lookup(cx, a, width),
             Intrinsic::SignMask(width) => self.sign_mask(cx, a, res[0], width),
             Intrinsic::FiberInit => self.fiber_init(cx, a),
             Intrinsic::FiberSwitch => self.fiber_switch(cx, a),
             Intrinsic::FiberFree => {}
             Intrinsic::WideInt(op, signed) => self.wide_int(cx, op, signed, a, res),
-            op => unreachable!("`check::scan` refuses Intrinsic({op:?})"),
+            op @ Intrinsic::Wide(..) => unreachable!("`check::scan` refuses Intrinsic({op:?})"),
         }
     }
 

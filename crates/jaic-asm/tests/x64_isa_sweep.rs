@@ -9,9 +9,10 @@ use std::path::Path;
 use std::process::Command;
 
 use jaic_asm::x64::table::{Address, Insn, Operand, encode, mmx, select, text};
+use jaic_isa::x64::block::{Rounds, rounds};
 use jaic_isa::x64::{
-    Arg, Class, Enc, Instruction, Lane, Layout, Op, Sem, Space, VOp, broadcast_element,
-    instructions, lengths, operands, sizes,
+    Arg, Class, Enc, Lane, Layout, Op, Sem, Space, VOp, broadcast_element, instructions, lengths,
+    operands, sizes,
 };
 use x64_ops::llvm;
 
@@ -98,6 +99,7 @@ fn every_special_address_disassembles_like_the_assembler_output() {
                 length,
                 mask: None,
                 broadcast: false,
+                round: None,
             };
 
             cases.push(case(&insn));
@@ -152,12 +154,6 @@ fn operand(rng: &mut Rng, enc: &Enc, arg: Arg, memory: bool, size: u16, high: bo
     }
 }
 
-/// Encodings `llvm-mc` cannot assemble the text of.
-fn unsupported(instruction: &Instruction) -> bool {
-    // LLVM dropped the Knights Landing AVX-512ER instructions.
-    instruction.feature == "AVX512ER"
-}
-
 struct Case {
     ours: Vec<u8>,
     theirs: String,
@@ -183,17 +179,9 @@ fn cases() -> Vec<Case> {
     let mut out = Vec::new();
 
     for instruction in instructions() {
-        if unsupported(instruction) {
-            continue;
-        }
-
         let sem = instruction.sem();
 
         for enc in instruction.encodings() {
-            if enc.layout == Layout::Missing {
-                continue;
-            }
-
             let shape = operands(sem, enc);
             let memory_forms: &[bool] = if shape.iter().any(|a| matches!(a, Arg::RegMem(..))) {
                 &[false, true]
@@ -236,9 +224,11 @@ fn cases() -> Vec<Case> {
                                 length,
                                 mask: mask(&mut rng, sem, enc, round),
                                 broadcast: false,
+                                round: None,
                             };
 
                             picked(&mut out, sem, &insn, memory);
+                            out.extend(rounded(sem, &insn, memory, round).map(|r| case(&r)));
                         }
                     }
                 }
@@ -247,6 +237,25 @@ fn cases() -> Vec<Case> {
     }
 
     out
+}
+
+/// `insn` with a rounding mode, where one is written for it: an `EVEX` conversion between
+/// registers, 512 bits wide or scalar. The truncating ones only suppress exceptions.
+fn rounded<'a>(sem: Sem, insn: &Insn<'a>, memory: bool, mode: usize) -> Option<Insn<'a>> {
+    let mode = u8::try_from(mode).unwrap();
+    let allowed = match rounds(sem, insn.size)? {
+        Rounds::Mode => true,
+        Rounds::Suppress => mode == 0,
+    };
+    let scalar = lengths(sem, insn.enc) == [16];
+
+    let taken =
+        allowed && insn.enc.space == Space::Evex && !memory && (insn.length == 64 || scalar);
+
+    taken.then_some(Insn {
+        round: Some(mode),
+        ..*insn
+    })
 }
 
 /// The encoding under test, what `select` picks for the same operands, and that one with its
@@ -492,14 +501,10 @@ fn questions() -> Vec<Question> {
     let mut out = Vec::new();
 
     for instruction in instructions() {
-        if unsupported(instruction) {
-            continue;
-        }
-
         let sem = instruction.sem();
 
         for enc in instruction.encodings() {
-            if enc.space != Space::Evex || enc.layout == Layout::Missing {
+            if enc.space != Space::Evex {
                 continue;
             }
 
@@ -553,6 +558,7 @@ fn questions() -> Vec<Question> {
                                 length,
                                 mask,
                                 broadcast,
+                                round: None,
                             };
 
                             out.push(Question {

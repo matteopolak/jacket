@@ -40,9 +40,6 @@ pub struct Capabilities {
     /// A C aggregate of binary128 `long double`s passed in vector registers (`AArch64` outside
     /// Apple), as a parameter or result.
     pub quad_aggregates: bool,
-    /// The SSE4.2 string compares of `#asm` (`pcmpistri`, `pcmpestri`, `pcmpistrm`,
-    /// `pcmpestrm`: `Intrinsic::StringCompare`).
-    pub string_compare: bool,
     /// The vector operations (`Inst::Vector`). `ALL` has none: the loop a lane procedure is
     /// written as runs on every backend, and one that lowers vectors says which.
     pub vectors: super::VectorOps,
@@ -62,7 +59,6 @@ impl Capabilities {
         x87: true,
         x87_aggregates: true,
         quad_aggregates: true,
-        string_compare: true,
         vectors: super::VectorOps::None,
     };
 }
@@ -80,8 +76,6 @@ pub enum Gap {
     X87Aggregate,
     /// A C aggregate of binary128 `long double`s, passed or returned by value on `AArch64`.
     QuadAggregate,
-    /// An `#asm` SSE4.2 string compare.
-    StringCompare,
     /// A 128-bit integer operation that needs a routine (`/`, `%`, float conversions, and
     /// `*` and shifts without native `int128`) which the backend does not have.
     Int128(WideIntOp),
@@ -106,10 +100,6 @@ impl Gap {
             }
             Gap::QuadAggregate => {
                 "a C struct of binary128 `long double`s, passed or returned by value on AArch64"
-                    .to_string()
-            }
-            Gap::StringCompare => {
-                "the `#asm` SSE4.2 string compares (`pcmpistri`, `pcmpestri`, `pcmpistrm`, `pcmpestrm`)"
                     .to_string()
             }
             Gap::Int128(_) => "`s128` and `u128` division and float conversions on a target without the runtime routines"
@@ -163,7 +153,6 @@ fn gap_of(inst: &Inst, caps: Capabilities, routines: &HashMap<String, FuncId>) -
                 float_gap(op, fmt, caps).filter(|_| !routines.contains_key(&soft_routine(op, fmt)))
             }
             Intrinsic::WideInt(op, _) => wide_int_gap(op, caps),
-            Intrinsic::StringCompare(..) if !caps.string_compare => Some(Gap::StringCompare),
             _ => None,
         },
         _ => None,

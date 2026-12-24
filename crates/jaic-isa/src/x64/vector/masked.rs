@@ -156,9 +156,7 @@ pub(super) fn masked(r: &mut Rows) {
             let name = format!("{stem}{letter}");
             let set = evex("AVX512CD", (P66, M38, op)).w(lane_w(ty));
 
-            if small {
-                r.missing(name, VOp::Unary(unary, ty, false), set);
-            } else {
+            if !small {
                 r.add(name, VOp::Unary(unary, ty, false), set);
             }
         }

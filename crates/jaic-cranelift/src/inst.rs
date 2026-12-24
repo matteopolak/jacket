@@ -235,6 +235,7 @@ impl Cx<'_, '_> {
                 self.zero(d, *size);
             }
             Inst::Call(call) => self.call_inst(&call.results, &call.callee, &call.args)?,
+            Inst::Asm(_) => return Err(self.unsupported("an `#asm` block")),
             Inst::Intrinsic(call) => {
                 let want: Vec<Ty> = call
                     .results

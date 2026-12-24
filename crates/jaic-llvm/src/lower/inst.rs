@@ -92,6 +92,7 @@ impl<'ctx> Backend<'ctx, '_> {
                     self.set(st, *r, v);
                 }
             }
+            Inst::Asm(asm) => self.asm_block(st, asm)?,
             Inst::Intrinsic(call) => {
                 let jaic::ir::IntrinsicInst {
                     results,

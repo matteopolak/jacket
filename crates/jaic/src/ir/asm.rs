@@ -1,0 +1,239 @@
+//! The `#asm` block an [`Inst::Asm`](super::Inst::Asm) runs.
+use std::sync::Arc;
+
+use jaic_codec::{Codec, Decode, Encode, Reader};
+use jaic_isa::x64::block::{Bank, Block, Config, Error, Line, MemoryRef, Source, Variable, build};
+use jaic_isa::x64::named;
+
+use super::Val;
+
+/// One instruction line, by name.
+#[derive(Clone, Debug)]
+pub struct AsmLine {
+    /// The instruction's name in the table, without a size suffix.
+    pub name: String,
+    /// The mnemonic as written, which for `movzx` and `movsx` names the sizes.
+    pub written: String,
+    pub suffix: Option<String>,
+    pub dynamic: Option<u16>,
+    pub operands: Vec<Source>,
+    pub mask: Option<(usize, bool)>,
+    /// The embedded rounding mode (`jaic_isa::x64::Insn::round`).
+    pub round: Option<u8>,
+}
+
+/// A block as it was written, over variables.
+#[derive(Clone, Debug)]
+pub struct AsmSource {
+    pub vex: bool,
+    /// The vector length in bytes of a line without a size.
+    pub length: u16,
+    pub variables: Vec<Variable>,
+    pub lines: Vec<AsmLine>,
+}
+
+/// A block and the instructions built from it.
+pub struct AsmBlock {
+    pub source: AsmSource,
+    pub built: Block,
+}
+
+impl AsmBlock {
+    /// Assigns the block its registers.
+    ///
+    /// # Errors
+    /// The first line no processor could run as written. A name the table does not have is
+    /// the caller's to report.
+    pub fn new(source: AsmSource) -> Result<AsmBlock, Error> {
+        let lines: Vec<Line<'_>> = source
+            .lines
+            .iter()
+            .filter_map(|line| {
+                Some(Line {
+                    instruction: named(&line.name)?,
+                    written: &line.written,
+                    suffix: line.suffix.as_deref(),
+                    dynamic: line.dynamic,
+                    operands: line.operands.clone(),
+                    mask: line.mask,
+                    round: line.round,
+                })
+            })
+            .collect();
+        let config = Config {
+            vex: source.vex,
+            length: source.length,
+        };
+        let built = build(config, &source.variables, &lines)?;
+
+        Ok(AsmBlock {
+            source,
+            built,
+        })
+    }
+}
+
+impl std::fmt::Debug for AsmBlock {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        self.source.fmt(f)
+    }
+}
+
+/// Runs a block over the variables at `args`, one for each, and writes them back.
+#[derive(Clone, Debug, jaic_codec::Codec)]
+pub struct AsmInst {
+    pub block: Arc<AsmBlock>,
+    /// The address of each variable's storage.
+    pub args: Vec<Val>,
+}
+
+impl std::hash::Hash for AsmInst {
+    fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
+        let mut bytes = Vec::new();
+
+        self.block.source.encode(&mut bytes);
+        bytes.hash(state);
+        self.args.hash(state);
+    }
+}
+
+#[derive(Codec)]
+enum StoredSource {
+    Var(usize),
+    Imm(i64),
+    Mem {
+        base: Option<usize>,
+        index: Option<(usize, u8)>,
+        disp: i32,
+        broadcast: bool,
+    },
+}
+
+impl From<Source> for StoredSource {
+    fn from(source: Source) -> StoredSource {
+        match source {
+            Source::Var(v) => StoredSource::Var(v),
+            Source::Imm(v) => StoredSource::Imm(v),
+            Source::Mem(m) => StoredSource::Mem {
+                base: m.base,
+                index: m.index,
+                disp: m.disp,
+                broadcast: m.broadcast,
+            },
+        }
+    }
+}
+
+impl From<StoredSource> for Source {
+    fn from(source: StoredSource) -> Source {
+        match source {
+            StoredSource::Var(v) => Source::Var(v),
+            StoredSource::Imm(v) => Source::Imm(v),
+            StoredSource::Mem {
+                base,
+                index,
+                disp,
+                broadcast,
+            } => Source::Mem(MemoryRef {
+                base,
+                index,
+                disp,
+                broadcast,
+            }),
+        }
+    }
+}
+
+impl Encode for AsmSource {
+    fn encode(&self, out: &mut Vec<u8>) {
+        self.vex.encode(out);
+        self.length.encode(out);
+        self.variables.len().encode(out);
+
+        for v in &self.variables {
+            (v.bank as u8).encode(out);
+            v.bytes.encode(out);
+            v.signed.encode(out);
+            v.natural.encode(out);
+            v.pin.encode(out);
+        }
+
+        self.lines.len().encode(out);
+
+        for line in &self.lines {
+            line.name.encode(out);
+            line.written.encode(out);
+            line.suffix.encode(out);
+            line.dynamic.encode(out);
+            line.operands
+                .iter()
+                .map(|&o| StoredSource::from(o))
+                .collect::<Vec<_>>()
+                .encode(out);
+            line.mask.encode(out);
+            line.round.encode(out);
+        }
+    }
+}
+
+impl Decode for AsmSource {
+    fn decode(input: &mut Reader<'_>) -> Option<Self> {
+        let vex = bool::decode(input)?;
+        let length = u16::decode(input)?;
+        let mut variables = Vec::new();
+
+        for _ in 0..usize::decode(input)? {
+            let bank = match u8::decode(input)? {
+                0 => Bank::Gpr,
+                1 => Bank::Vec,
+                2 => Bank::Mmx,
+                3 => Bank::Mask,
+                _ => return None,
+            };
+
+            variables.push(Variable {
+                bank,
+                bytes: u16::decode(input)?,
+                signed: bool::decode(input)?,
+                natural: bool::decode(input)?,
+                pin: Option::decode(input)?,
+            });
+        }
+
+        let mut lines = Vec::new();
+
+        for _ in 0..usize::decode(input)? {
+            lines.push(AsmLine {
+                name: String::decode(input)?,
+                written: String::decode(input)?,
+                suffix: Option::decode(input)?,
+                dynamic: Option::decode(input)?,
+                operands: Vec::<StoredSource>::decode(input)?
+                    .into_iter()
+                    .map(Source::from)
+                    .collect(),
+                mask: Option::decode(input)?,
+                round: Option::decode(input)?,
+            });
+        }
+
+        Some(AsmSource {
+            vex,
+            length,
+            variables,
+            lines,
+        })
+    }
+}
+
+impl Encode for AsmBlock {
+    fn encode(&self, out: &mut Vec<u8>) {
+        self.source.encode(out);
+    }
+}
+
+impl Decode for AsmBlock {
+    fn decode(input: &mut Reader<'_>) -> Option<Self> {
+        AsmBlock::new(AsmSource::decode(input)?).ok()
+    }
+}

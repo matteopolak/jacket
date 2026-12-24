@@ -3,7 +3,7 @@
 //! as soon as it is compiled.
 use std::sync::Arc;
 
-use jaic::ir::{AggLayout, CAbi, CallInst, Callee, Conv, Inst, Intrinsic, IntrinsicInst, Sig, Ty};
+use jaic::ir::{AggLayout, CAbi, CallInst, Callee, Conv, Inst, Sig, Ty};
 use jaic::sema::{Compiler, Options, ProgramSource, VirtualFs};
 use jaic::target::TargetCpu;
 use test_support::TempDir;
@@ -59,23 +59,6 @@ fn refused(target: &str, make: impl Fn(&mut jaic::ir::Func) -> Inst) -> (String,
         } => (what, whole),
         other @ jaic_cranelift::Error::Failed(_) => panic!("not refused as unsupported: {other}"),
     }
-}
-
-#[test]
-fn a_random_instruction_of_an_odd_width_is_refused_before_lowering() {
-    let (what, whole) = refused("x86_64-unknown-linux-gnu", |_| {
-        Inst::Intrinsic(Box::new(IntrinsicInst {
-            results: Vec::new(),
-            op: Intrinsic::X86Random {
-                seed: false,
-                width: Ty::I8,
-            },
-            args: Vec::new(),
-        }))
-    });
-
-    assert!(what.contains("random instruction"), "{what}");
-    assert!(whole, "the program lost its bodies");
 }
 
 #[test]

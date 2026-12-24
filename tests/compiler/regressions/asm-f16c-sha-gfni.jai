@@ -1,6 +1,6 @@
 // F16C, SHA and GFNI #asm instructions against answers that do not come from the
-// implementation (the SHA blocks here compute with ordinary operations; asm-sha-hardware.jai runs
-// them as instructions): FIPS 180-4 digests computed with the SHA message and round
+// implementation (compiled, the machine needs the instructions; asm-sha-hardware.jai asks for
+// SHA-NI before running it): FIPS 180-4 digests computed with the SHA message and round
 // instructions, GF(2^8) products and affine maps against plain Jai arithmetic and
 // the AES S-box, and half-precision conversions against exact values and a
 // rounding reference built from float64 comparisons. The F16C hashes were recorded

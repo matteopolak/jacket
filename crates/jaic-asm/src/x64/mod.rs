@@ -7,6 +7,7 @@ use crate::{Label, Prec};
 mod asm;
 mod text;
 
+pub mod block;
 pub mod table;
 pub use asm::Asm;
 pub use text::Text;
@@ -524,6 +525,10 @@ pub trait Emit: crate::Code {
     fn push(&mut self, r: Gpr);
     fn pop(&mut self, r: Gpr);
     fn ud2(&mut self);
+
+    /// Instructions already encoded, placed as they are (an `#asm` block).
+    fn verbatim(&mut self, bytes: &[u8]);
+
     fn int3(&mut self);
 
     /// `bytes` bytes of padding (one instruction of that length, or the assembler's choice).

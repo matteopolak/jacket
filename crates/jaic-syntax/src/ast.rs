@@ -465,7 +465,7 @@ pub enum ExprKind {
     UnknownDirective(Box<UnknownDirective>),
     /// `` `x ``: refer to the macro caller's scope.
     Backtick(Box<Expr>),
-    /// `#asm { ... }`: x64 instructions over Jai variables (lowered by `sema::asm`).
+    /// `#asm { ... }`: x86-64 instructions over Jai variables (lowered by `sema::asm`).
     Asm(Arc<AsmBlock>),
 }
 

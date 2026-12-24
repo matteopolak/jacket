@@ -80,6 +80,7 @@ fn a_gather_index_above_15_is_encoded_under_evex() {
         length: 16,
         mask: Some((1, false)),
         broadcast: false,
+        round: None,
     });
 
     assert_eq!(bytes[0], 0x62);

@@ -75,9 +75,9 @@
 //!
 //! An `inline` procedure is lowered on its own, before LLVM inlines it, so `jaic::ir::add_feature_copies` first gives each `#target_features` caller a copy with its features; without it `lookup` would get the build's instructions everywhere.
 //!
-//! `X86Sha` (the x86 SHA instructions of `#asm` and `Extensions/SIMD`) goes to `x86::sha` with the function's own target (an `#asm SHA` block whose procedure lacks the feature gets inline assembly instead): `Target::extended` applies the procedure's `#target_features` to the machine's, so a procedure with `sha` gets `llvm.x86.sha*` and any other gets `0`, which makes the caller compute the result. `ArmSha` (`aarch64.rs`, `llvm.aarch64.crypto.*`) needs the `sha2` or `sha3` feature.
+//! `X86Sha` (the x86 SHA instructions of `Extensions/SIMD`) goes to `x86::sha` with the function's own target: `Target::extended` applies the procedure's `#target_features` to the machine's, so a procedure with `sha` gets `llvm.x86.sha*` and any other gets `0`, which makes the caller compute the result. `ArmSha` (`aarch64.rs`, `llvm.aarch64.crypto.*`) needs the `sha2` or `sha3` feature.
 //!
-//! `StringCompare` (the SSE4.2 string compares of `#asm`) lowers to a call to `jaic.string_compare.<ctl>.<i|e>`, an internal helper made once per module and control byte from lane-wide vector compares. `ir::string_compare` is the reference both the helper and the interpreter follow. It stays a call: expanded at each use, the element compares would make very long blocks.
+//! `StringCompare` (an SSE4.2 string compare) lowers to a call to `jaic.string_compare.<ctl>.<i|e>`, an internal helper made once per module and control byte from lane-wide vector compares. `ir::string_compare` is the reference both the helper and the interpreter follow. It stays a call: expanded at each use, the element compares would make very long blocks.
 //!
 //! ## Changing the backend
 //!

@@ -3,7 +3,7 @@
 //! [`emit_objects`] lowers an `ir::Program` to Cranelift IR, compiles its functions in parallel on
 //! jaic's thread pool and writes them as one object file, which the caller links exactly as it
 //! links LLVM's objects. It covers what an `-O0` build of a native program needs; anything else
-//! (optimized builds, sanitizers, other targets, `#asm`-only instructions...) is an
+//! (optimized builds, sanitizers, other targets, `#asm` blocks...) is an
 //! [`Error::Unsupported`] naming the construct, and the driver builds with LLVM instead
 //! (`crates/jaic-cli/src/backend/native.rs`).
 //!
@@ -48,17 +48,17 @@
 //!
 //! **Wide floats.** `float16`, `float128` and `long double` are not Cranelift's own. The x87 routines (`long_double_*`) widen each operand to the binary128 that holds it exactly and round once to 64 bits; their results match the processor's, NaN choice and default NaN included (`tests/compiler/native/c-long-double/soft-x87.jai`). Unnormals, pseudo-NaNs and pseudo-infinities, which the processor rejects as operands, give the default NaN, and a pseudo-denormal is read as the smallest normal's range. `soft-x87-table.jai` checks the routines against hardware results for these encodings (`crates/jaic/tests/fixtures/x87-edges.txt`). The compiler instantiates the `stdlib/internal/soft-numbers` procedures for the operations a program uses once the backend is known (`Compiler::prepare_compiled_output_for`, with `CAPABILITIES`), and `jaic::ir::legalize_func` replaces each operation with the call as the function is lowered. This holds with `-backend cranelift` and without `-backend`; a build Cranelift still cannot write (`jaic::ir::first_gap`) goes to LLVM, which ignores the procedures.
 //!
-//! **Helpers.** Instructions Cranelift has no operation for are small functions written as bytes (`data::Helper::machine_code`): `rdtsc`, `rdtscp`, `pause`, `lfence`, `sfence`, `mfence`, the four `prefetch` hints, `rdrand` and `rdseed` of 16, 32 and 64 bits, `syscall`, `cpuid` and `xgetbv` on x86-64, the x86 SHA instructions (`Helper::Sha`, called only from procedures with the `sha` target feature, which `#asm SHA` adds), and `cntvct_el0`, `yield` and the arm64 SHA instructions (`Helper::ArmSha`, for procedures with `sha2` or `sha3`) on arm64. The x86-64 helpers have Microsoft x64 variants where the calling convention changes the bytes. Each fence and each prefetch hint is its own instruction, since Cranelift has only one fence and no prefetch. Fibers use the same stack-switch and stack-prepare routines as LLVM builds, copied as bytes from `jaic::fiber::code`; a test in `jaic::fiber` checks the copies against the assembled routines. `cpuid`, `xgetbv`, `rdtscp`, `rdrand` and `rdseed` take an output pointer (`jaic.cpuid(leaf, subleaf, out)`, `jaic.rdrand32(out)`) because they return several values (or a success flag) and `cpuid` overwrites `rbx`; the call site reads the results back from a stack slot. `syscall` takes a pointer to the seven words (number and six arguments) it loads into the kernel's registers, and returns the raw result. `sin`, `cos` and `round` call libc.
+//! **Helpers.** Instructions Cranelift has no operation for are small functions written as bytes (`data::Helper::machine_code`): the cycle counter (`rdtsc`, or `cntvct_el0` on arm64), the spin hint (`pause` or `yield`), the x86 SHA instructions (`Helper::Sha`, called only from procedures with the `sha` target feature) and the arm64 SHA instructions (`Helper::ArmSha`, for procedures with `sha2` or `sha3`). The x86-64 helpers have Microsoft x64 variants where the calling convention changes the bytes. Fibers use the same stack-switch and stack-prepare routines as LLVM builds, copied as bytes from `jaic::fiber::code`; a test in `jaic::fiber` checks the copies against the assembled routines. `sin`, `cos` and `round` call libc.
 //!
 //! ## What it does not do
 //!
 //! - optimized builds (`-o`, `-od`, `-O1` and above), sanitizers, coverage, LLVM IR or bitcode output, `-cpu` features
 //! - targets other than x86-64 and arm64 on Linux and macOS, and x86-64 Windows (MSVC)
-//! - `#asm` SIMD string compares (`StringCompare`), the x86 machine instructions on targets other than x86-64, `@Section` on procedures
+//! - `#asm` blocks, SIMD string compares (`StringCompare`), `@Section` on procedures
 //! - Microsoft C++ member results
 //! - the address of a DLL's variable in a global's initializer
 //!
-//! Each of these is an `Error::Unsupported`. Options, the constructs `jaic_cranelift::CAPABILITIES` leaves out (`jaic::ir::first_gap`: `float16`, `float128` and `long double` arithmetic, the 128-bit routines a Windows toolchain lacks; and by value, as `jaic::abi::SigPlan::gap` finds them, the `#asm` SSE4.2 string compares (`pcmpistri` and its kin), a C `long double` (or a struct holding only one) passed or returned by value on x86-64, as in a call to `sqrtl`, whose result is in `st(0)` and whose argument is 16-byte aligned on the stack, and a struct of binary128 `long double`s on `AArch64`, which Cranelift has no vector register for) and `llvm.*` operations `jaic::ir::LlvmIntrinsic` does not name (`check_options`, `check_program`) are found before any function is compiled, so LLVM takes the build without the wasted Cranelift work; the call signatures and operations that depend on their operands are found by `check_lowering`, before any function is compiled. The driver (`generate::with` in `crates/jaic-cli/src/backend/native.rs`) then has LLVM write the build and says so on the `codegen` row:
+//! Each of these is an `Error::Unsupported`. Options, the constructs `jaic_cranelift::CAPABILITIES` leaves out (`jaic::ir::first_gap`: `float16`, `float128` and `long double` arithmetic, the 128-bit routines a Windows toolchain lacks; and by value, as `jaic::abi::SigPlan::gap` finds them, a C `long double` (or a struct holding only one) passed or returned by value on x86-64, as in a call to `sqrtl`, whose result is in `st(0)` and whose argument is 16-byte aligned on the stack, and a struct of binary128 `long double`s on `AArch64`, which Cranelift has no vector register for) and `llvm.*` operations `jaic::ir::LlvmIntrinsic` does not name (`check_options`, `check_program`) are found before any function is compiled, so LLVM takes the build without the wasted Cranelift work; the call signatures and operations that depend on their operands are found by `check_lowering`, before any function is compiled. The driver (`generate::with` in `crates/jaic-cli/src/backend/native.rs`) then has LLVM write the build and says so on the `codegen` row:
 //!
 //! ```text
 //!   codegen              llvm <version> (fallback: Cranelift does not support optimized builds (`-o`, `-od`, `-O1` and above))
@@ -98,7 +98,6 @@ mod record;
 mod unwind;
 mod wide_int;
 mod wire;
-mod x86_inst;
 
 use std::path::{Path, PathBuf};
 
@@ -614,7 +613,7 @@ fn check_program(program: &Program, arch: jaic::abi::Arch) -> R<()> {
 
     for func in program.funcs.iter().flatten() {
         for inst in func.blocks.iter().flat_map(|b| &b.insts) {
-            if let Some(what) = uncompilable(program, arch, inst) {
+            if let Some(what) = uncompilable(program, inst) {
                 let name = if func.name.is_empty() {
                     func.origin.thunk_name().to_string()
                 } else {
@@ -631,8 +630,8 @@ fn check_program(program: &Program, arch: jaic::abi::Arch) -> R<()> {
 
 /// What lowering `inst` would reject as unsupported, if anything: the same constructs `Cx`
 /// reports as it reaches them.
-fn uncompilable(program: &Program, arch: jaic::abi::Arch, inst: &jaic::ir::Inst) -> Option<String> {
-    use jaic::ir::{Callee, Inst, Intrinsic};
+fn uncompilable(program: &Program, inst: &jaic::ir::Inst) -> Option<String> {
+    use jaic::ir::{Callee, Inst};
 
     let llvm = |id: &jaic::ir::ForeignId| {
         Some(program.foreigns[id.0 as usize].symbol.as_str()).filter(|s| s.starts_with("llvm."))
@@ -650,25 +649,7 @@ fn uncompilable(program: &Program, arch: jaic::abi::Arch, inst: &jaic::ir::Inst)
             }
             _ => return None,
         },
-        Inst::Intrinsic(call) => match call.op {
-            Intrinsic::CpuId
-            | Intrinsic::X86Xgetbv
-            | Intrinsic::X86Timestamp {
-                ..
-            }
-            | Intrinsic::X86Random {
-                ..
-            }
-            | Intrinsic::X86Fence(_)
-            | Intrinsic::X86Pause
-            | Intrinsic::X86Prefetch(_)
-            | Intrinsic::Syscall
-                if !arch.is_x86_64() =>
-            {
-                format!("the `#asm` instruction {:?}", call.op)
-            }
-            _ => return None,
-        },
+        Inst::Asm(_) => "an `#asm` block".to_owned(),
         _ => return None,
     })
 }
@@ -687,8 +668,6 @@ pub const CAPABILITIES: jaic::ir::Capabilities = jaic::ir::Capabilities {
     // vector registers: LLVM compiles these (`jaic::abi::SigPlan::gap`).
     x87_aggregates: false,
     quad_aggregates: false,
-    // LLVM lowers them; Cranelift has no `pcmpistri`.
-    string_compare: false,
     vectors: jaic::ir::VectorOps::None,
 };
 
@@ -739,7 +718,7 @@ pub(crate) fn call_site_sig_of<'s>(
 /// [`check_program`], what refusal this backend has is found here, so that LLVM can take the
 /// build while the program is whole.
 fn check_lowering(shared: &Shared) -> R<()> {
-    use jaic::ir::{Callee, Inst, Intrinsic, Ty};
+    use jaic::ir::{Callee, Inst, Intrinsic};
 
     let program = shared.program;
     let symbols = shared.symbols;
@@ -785,15 +764,6 @@ fn check_lowering(shared: &Shared) -> R<()> {
                     }
                 }
                 Inst::Intrinsic(call) => match call.op {
-                    Intrinsic::X86Random {
-                        width, ..
-                    } if shared.arch.is_x86_64()
-                        && !matches!(width, Ty::I16 | Ty::I32 | Ty::I64) =>
-                    {
-                        return Err(named(unsupported(
-                            "an x86 random instruction of this width",
-                        )));
-                    }
                     Intrinsic::WideInt(op, _) if !wide_int::supported(op, shared.arch) => {
                         return Err(named(unsupported(
                             "`s128` and `u128` division and float conversions on a target without the runtime routines",

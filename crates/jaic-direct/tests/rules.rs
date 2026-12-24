@@ -10,7 +10,6 @@ use jaic_direct::{Error, Rule, check_build};
 use jaic_native::{OptLevel, Options};
 
 const X64: &str = "x86_64-unknown-linux-gnu";
-const ARM64: &str = "aarch64-unknown-linux-gnu";
 const WASM: &str = "wasm64-unknown-wasi";
 
 fn sig(params: Vec<Ty>) -> Sig {
@@ -131,7 +130,6 @@ fn build(rule: Rule) -> (Program, &'static str, Options) {
             });
             on(X64, p)
         }
-        Rule::X86Instruction => on(ARM64, intrinsic(Intrinsic::CpuId, 1)),
         Rule::WasmStacks => on(WASM, intrinsic(Intrinsic::FiberFree, 1)),
         Rule::WasmCycleCounter => on(WASM, intrinsic(Intrinsic::CycleCounter, 0)),
     }

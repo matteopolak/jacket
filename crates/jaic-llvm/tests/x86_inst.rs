@@ -190,24 +190,33 @@ fn the_bit_count_intrinsics_use_no_instruction_the_build_cpu_lacks() {
     }
 }
 
-/// The carry goes in and out in one byte that is written before the other inputs are read, so
-/// its register must be no input's.
+/// A block that writes a `ymm` register clears the upper halves only where the procedure has no
+/// AVX: where it has, the compiler may hold live values there.
 #[test]
-fn the_carry_output_of_adcx_and_adox_is_early_clobber() {
-    let mut c = compile(SOURCE);
-    let dir = TempDir::new("llvm-x86-inst-carry");
+fn upper_halves_are_cleared_only_in_a_procedure_without_avx() {
+    if !toolchain::require_all(&["llvm-objdump"]) {
+        return;
+    }
+
+    let block = "#asm AVX { pxor.y t:, t, t; movdqu.y [out], t; }";
+    let mut c = compile(&format!(
+        "with_avx :: (out: *u8) #c_call #program_export \"with_avx\" #target_features \"+avx\" {{ {block} {block} }}\n\
+         without_avx :: (out: *u8) #c_call #program_export \"without_avx\" {{ {block} {block} }}\n"
+    ));
+    let dir = TempDir::new("llvm-x86-upper-halves");
     let target = "x86_64-unknown-linux-gnu";
 
-    build(&mut c, &dir, target, OptLevel::O0);
+    for level in [OptLevel::O0, OptLevel::O2] {
+        let object = build(&mut c, &dir, target, level);
+        let zeroed = |name| {
+            mnemonics(&object, name)
+                .iter()
+                .filter(|w| *w == "vzeroupper")
+                .count()
+        };
 
-    let ir = std::fs::read_to_string(dir.join(format!("{target}-O0.ll"))).unwrap();
-
-    for instruction in ["adcx", "adox"] {
-        let line = ir
-            .lines()
-            .find(|line| line.contains(" asm ") && line.contains(instruction))
-            .unwrap_or_else(|| panic!("no {instruction} assembly"));
-
-        assert!(line.contains("\"=r,=&q,0,r,1,~{flags}\""), "{line}");
+        // One after each block. In the AVX procedure the only one is LLVM's own, at the end.
+        assert_eq!(zeroed("without_avx"), 2, "{level:?}");
+        assert!(zeroed("with_avx") <= 1, "{level:?}");
     }
 }

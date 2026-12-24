@@ -94,6 +94,11 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - A `Code` variable holding `#code,null` is false at run time, as `#if` has it.
 - Macro result types can use a `Code` argument's `.type`, as in `-> body.type`.
 - **Breaking:** `size_of` and `align_of` take a type: write `size_of(type_of(x))` for a value.
+- **Breaking:** `#asm` in a program for another CPU, 32-bit x86 included, is an error.
+- **Breaking:** `#asm` runs each written instruction: SHA without SHA-NI now faults.
+- **Breaking:** eighteen `#asm` spellings no processor has, and AVX-512ER, are removed.
+- **Breaking:** `meow_hash` builds only for x64. `Extensions/Digest`'s `meow` runs everywhere.
+- `#asm` takes every x86-64 instruction up to AVX-512, with `!d`, `!u` and `!z` rounding.
 - **Breaking:** a name that two `using`s bring in is ambiguous, and `..` spreads only into a variadic parameter.
 - **Breaking:** in a cross build a plain `#run` describes the target, and `#run,host` this machine.
 - **Breaking:** a `#run,host` that cannot run is an error, and `JAIC_NO_HOST_TWIN` is gone.

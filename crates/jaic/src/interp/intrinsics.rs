@@ -1,7 +1,7 @@
 //! Compiler intrinsics and wide-float operations.
 use super::rets::Rets;
 use super::trap::null_access;
-use super::{Interp, Res, host_insts, native};
+use super::{Interp, Res, host_insts};
 use crate::ir::{self, CmpOp, Ty};
 
 /// Whether `Interp::wide_int_fast` does the operation: everything but the conversions from and to floats.
@@ -95,67 +95,15 @@ impl Interp {
             }),
             // The instruction is native-code only: the caller computes it with ordinary operations.
             I::X86Sha(..) | I::ArmSha(_) => Rets::one(0),
-            I::X86Inst(op, ty) => self.x86_inst(op, ty, a)?,
             I::ReturnAddress => Rets::one(0),
             I::CycleCounter => {
                 self.effects += 1;
                 Rets::one(host_insts::cycle_counter()?)
             }
-            I::X86Timestamp {
-                ..
-            }
-            | I::X86Random {
-                ..
-            }
-            | I::X86Xgetbv
-            | I::X86Fence(_)
-            | I::X86Prefetch(_) => {
-                self.effects += 1;
-                host_insts::execute(op, a)?
-            }
-            I::CpuId => {
-                self.effects += 1;
-                #[cfg(target_arch = "x86_64")]
-                {
-                    // CPUID is mandatory on x86-64; the standard wrapper preserves ABI registers.
-                    let info = std::arch::x86_64::__cpuid_count(a[0] as u32, a[1] as u32);
-
-                    Rets::collect(
-                        [info.eax, info.ebx, info.ecx, info.edx]
-                            .into_iter()
-                            .map(u64::from),
-                    )
-                }
-
-                #[cfg(not(target_arch = "x86_64"))]
-                return self.trap("CPUID execution requires an x86-64 interpreter host");
-            }
-            I::Syscall => {
-                // The sandbox makes only system calls that map or release memory; any other
-                // gets EPERM.
-                let sandboxed = !self.host.native_linking();
-                let ret = if sandboxed && !native::memory_only_syscall(a) {
-                    None
-                } else {
-                    // It may release or protect memory found accessible, as a foreign call may.
-                    super::probe::invalidate();
-                    native::syscall(a)
-                };
-
-                match ret {
-                    Some(ret) => Rets::one(ret as u64),
-                    None if sandboxed => Rets::one(-1i64 as u64),
-                    None => {
-                        return self.trap(
-                            "a `syscall` runs only on a Linux x86-64 host (compile-time execution here cannot make system calls)",
-                        );
-                    }
-                }
-            }
             I::BlackBox => Rets::one(a[0]),
             I::BlackBoxMemory => Rets::default(),
             // `pause` is a hint with no result, so every host answers it.
-            I::Pause | I::X86Pause => {
+            I::Pause => {
                 std::hint::spin_loop();
 
                 if self.multi && self.host.cooperative_threads() {
@@ -233,15 +181,6 @@ impl Interp {
 
                 self.store_operand(a[0], indices)?;
                 Rets::default()
-            }
-            I::StringCompare(ctl, explicit) => {
-                let mut x = [0u8; 16];
-                let mut y = [0u8; 16];
-
-                self.load_operand(a[0], &mut x)?;
-                self.load_operand(a[1], &mut y)?;
-                let r = ir::string_compare(ctl, explicit, &x, &y, a[2] as i32, a[3] as i32);
-                Rets::from(vec![r.result as u64, r.b_ends as u64, r.a_ends as u64])
             }
             I::SignMask(width) => {
                 // The bytes are read as a vector load reads them (`read_lanes`): a probe of

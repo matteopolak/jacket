@@ -790,6 +790,7 @@ pub fn broadcast_element(sem: Sem, enc: &Enc) -> u16 {
         | VOp::Ternlog(ty)
         | VOp::BlendMask(ty) => wide(ty),
         VOp::Cvt(Conv::IntToFloat(..) | Conv::FloatToInt(..) | Conv::FloatToFloat(..))
+        | VOp::CvtDq(_)
         | VOp::Pshufd
         | VOp::Shufps
         | VOp::Shufpd

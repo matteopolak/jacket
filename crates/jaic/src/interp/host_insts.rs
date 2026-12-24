@@ -2,189 +2,171 @@
 //! separated from portable scheduler hints and compiler API hooks.
 // Machine instructions (inline assembly) run for the program.
 #![allow(unsafe_code)]
-use super::{Res, Rets, Trap};
-use crate::ir::Intrinsic;
-#[cfg(target_arch = "x86_64")]
-use crate::ir::{Ty, X86Fence, X86Prefetch};
+use super::{Res, Trap};
 
-pub(super) fn execute(op: Intrinsic, arguments: &[u64]) -> Res<Rets> {
-    #[cfg(not(target_arch = "x86_64"))]
-    {
-        let _ = (op, arguments);
+#[cfg(not(target_arch = "x86_64"))]
+const NEEDS_X86: &str = "x86 architectural instruction requires an x86-64 interpreter host";
 
-        Err(Trap::new(
-            "x86 architectural instruction requires an x86-64 interpreter host",
-        ))
-    }
+/// `rdtsc`, or `rdtscp` with its processor id in the second place. A host that is not x86-64
+/// reads its own clock, and names processor 0.
+pub(super) fn timestamp(aux: bool) -> Res<(u64, u64)> {
     #[cfg(target_arch = "x86_64")]
     {
         use std::arch::{asm, x86_64::__cpuid_count};
-        let maximum = __cpuid_count(0, 0).eax;
-        let leaf1 = (maximum >= 1).then(|| __cpuid_count(1, 0));
 
-        match op {
-            Intrinsic::X86Timestamp {
-                aux,
-            } => {
-                let available = if aux {
-                    __cpuid_count(0x8000_0000, 0).eax >= 0x8000_0001
-                        && __cpuid_count(0x8000_0001, 0).edx & (1 << 27) != 0
-                } else {
-                    leaf1.is_some_and(|leaf| leaf.edx & (1 << 4) != 0)
-                };
+        let available = if aux {
+            __cpuid_count(0x8000_0000, 0).eax >= 0x8000_0001
+                && __cpuid_count(0x8000_0001, 0).edx & (1 << 27) != 0
+        } else {
+            __cpuid_count(1, 0).edx & (1 << 4) != 0
+        };
 
-                if !available {
-                    return Err(Trap::new(if aux {
-                        "RDTSCP is unavailable on the executing x86-64 processor (CPUID)"
-                    } else {
-                        "RDTSC is unavailable on the executing x86-64 processor (CPUID)"
-                    }));
-                }
-
-                let hi: u32;
-                let lo: u32;
-                let auxiliary: Option<u32>;
-
-                // SAFETY: CPUID establishes instruction support. No process memory is read.
-                unsafe {
-                    if aux {
-                        let value: u32;
-
-                        asm!("rdtscp", out("eax") lo, out("edx") hi, out("ecx") value, options(nostack, preserves_flags));
-                        auxiliary = Some(value);
-                    } else {
-                        asm!("rdtsc", out("eax") lo, out("edx") hi, options(nostack, preserves_flags));
-                        auxiliary = None;
-                    }
-                }
-                let timestamp = (u64::from(hi) << 32) | u64::from(lo);
-
-                Ok(if let Some(value) = auxiliary {
-                    Rets::collect([timestamp, u64::from(value)].into_iter())
-                } else {
-                    Rets::one(timestamp)
-                })
-            }
-            Intrinsic::X86Xgetbv => {
-                let [index] = arguments else {
-                    return Err(Trap::new("invalid XGETBV operands"));
-                };
-                // ECX selects the index; high RCX bits are ignored architecturally.
-                let index = *index as u32;
-                let features = if maximum >= 0xd {
-                    __cpuid_count(0xd, 1).eax
-                } else {
-                    0
-                };
-
-                xgetbv_prerequisites(index, leaf1.map_or(0, |l| l.ecx), features)
-                    .map_err(Trap::new)?;
-                let hi: u32;
-                let lo: u32;
-
-                // SAFETY: real CPUID above establishes XSAVE, OSXSAVE, and index-1
-                // support when required. Invalid indices never reach the instruction.
-                unsafe {
-                    asm!("xgetbv", in("ecx") index, out("edx") hi, out("eax") lo,
-                        options(nomem, nostack, preserves_flags));
-                }
-                Ok(Rets::collect([u64::from(hi), u64::from(lo)].into_iter()))
-            }
-            Intrinsic::X86Random {
-                seed,
-                width,
-            } => {
-                let available = if seed {
-                    maximum >= 7 && __cpuid_count(7, 0).ebx & (1 << 18) != 0
-                } else {
-                    leaf1.is_some_and(|leaf| leaf.ecx & (1 << 30) != 0)
-                };
-
-                if !available {
-                    return Err(Trap::new(if seed {
-                        "RDSEED is unavailable on the executing x86-64 processor (CPUID)"
-                    } else {
-                        "RDRAND is unavailable on the executing x86-64 processor (CPUID)"
-                    }));
-                }
-
-                let carry: u8;
-                let value: u64;
-
-                // SAFETY: real CPUID guards the fixed instruction. Each attempt preserves
-                // the hardware destination and CF, including resource-exhaustion failure.
-                unsafe {
-                    macro_rules! attempt {
-                        ($instruction:literal, $modifier:literal, $ty:ty) => {{
-                            let result: $ty;
-                            asm!(concat!($instruction, " {result:", $modifier, "}"), "setc {carry}", result = out(reg) result, carry = out(reg_byte) carry, options(nomem, nostack));
-                            result as u64
-                        }};
-                    }
-
-                    value = match (seed, width) {
-                        (false, Ty::I16) => attempt!("rdrand", "x", u16),
-                        (false, Ty::I32) => attempt!("rdrand", "e", u32),
-                        (false, Ty::I64) => attempt!("rdrand", "r", u64),
-                        (true, Ty::I16) => attempt!("rdseed", "x", u16),
-                        (true, Ty::I32) => attempt!("rdseed", "e", u32),
-                        (true, Ty::I64) => attempt!("rdseed", "r", u64),
-                        _ => return Err(Trap::new("invalid x86 random instruction width")),
-                    };
-                }
-                Ok(Rets::collect([value, u64::from(carry)].into_iter()))
-            }
-            Intrinsic::X86Fence(kind) => {
-                // SAFETY: SSE2 is required by the x86-64 ABI. Memory clobbers deliberately
-                // prevent compiler motion across the actual architectural fence.
-                unsafe {
-                    match kind {
-                        X86Fence::Load => asm!("lfence", options(nostack, preserves_flags)),
-                        X86Fence::Store => asm!("sfence", options(nostack, preserves_flags)),
-                        X86Fence::Full => asm!("mfence", options(nostack, preserves_flags)),
-                    }
-                }
-                Ok(Rets::default())
-            }
-            Intrinsic::X86Prefetch(hint) => {
-                let [address] = arguments else {
-                    return Err(Trap::new("invalid x86 prefetch operands"));
-                };
-
-                // SAFETY: x64 baseline cache hints preserve flags and do not perform a data
-                // load. The operand is the interpreted program's own computed address.
-                unsafe {
-                    match hint {
-                        X86Prefetch::T0 => {
-                            asm!("prefetcht0 [{address}]",address=in(reg) *address,options(nostack, preserves_flags));
-                        }
-                        X86Prefetch::T1 => {
-                            asm!("prefetcht1 [{address}]",address=in(reg) *address,options(nostack, preserves_flags));
-                        }
-                        X86Prefetch::T2 => {
-                            asm!("prefetcht2 [{address}]",address=in(reg) *address,options(nostack, preserves_flags));
-                        }
-                        X86Prefetch::NonTemporal => {
-                            asm!("prefetchnta [{address}]",address=in(reg) *address,options(nostack, preserves_flags));
-                        }
-                    }
-                }
-                Ok(Rets::default())
-            }
-            _ => Err(Trap::new("invalid x86 architectural operation")),
+        if !available {
+            return Err(Trap::new(if aux {
+                "RDTSCP is unavailable on the executing x86-64 processor (CPUID)"
+            } else {
+                "RDTSC is unavailable on the executing x86-64 processor (CPUID)"
+            }));
         }
+
+        let hi: u32;
+        let lo: u32;
+        let mut processor = 0u32;
+
+        // SAFETY: CPUID establishes instruction support. No process memory is read.
+        unsafe {
+            if aux {
+                asm!("rdtscp", out("eax") lo, out("edx") hi, out("ecx") processor, options(nostack, preserves_flags));
+            } else {
+                asm!("rdtsc", out("eax") lo, out("edx") hi, options(nostack, preserves_flags));
+            }
+        }
+        Ok(((u64::from(hi) << 32) | u64::from(lo), u64::from(processor)))
+    }
+    #[cfg(not(target_arch = "x86_64"))]
+    {
+        let _ = aux;
+
+        Ok((cycle_counter()?, 0))
+    }
+}
+
+/// `xgetbv` of register `index`, as (`edx`, `eax`).
+pub(super) fn xgetbv(index: u32) -> Res<(u64, u64)> {
+    #[cfg(target_arch = "x86_64")]
+    {
+        use std::arch::{asm, x86_64::__cpuid_count};
+
+        let maximum = __cpuid_count(0, 0).eax;
+        let features = if maximum >= 0xd {
+            __cpuid_count(0xd, 1).eax
+        } else {
+            0
+        };
+
+        xgetbv_prerequisites(index, __cpuid_count(1, 0).ecx, features).map_err(Trap::new)?;
+        let hi: u32;
+        let lo: u32;
+
+        // SAFETY: real CPUID above establishes XSAVE, OSXSAVE, and index-1 support when
+        // required. Invalid indices never reach the instruction.
+        unsafe {
+            asm!("xgetbv", in("ecx") index, out("edx") hi, out("eax") lo,
+                options(nomem, nostack, preserves_flags));
+        }
+        Ok((u64::from(hi), u64::from(lo)))
+    }
+    #[cfg(not(target_arch = "x86_64"))]
+    {
+        let _ = index;
+
+        Err(Trap::new(NEEDS_X86))
+    }
+}
+
+/// `rdrand` or `rdseed` of `size` bytes: the value and the carry flag. A host that is not x86-64
+/// draws from the system's randomness.
+pub(super) fn random(seed: bool, size: u16) -> Res<(u64, u64)> {
+    #[cfg(target_arch = "x86_64")]
+    {
+        use std::arch::{asm, x86_64::__cpuid_count};
+
+        let available = if seed {
+            __cpuid_count(0, 0).eax >= 7 && __cpuid_count(7, 0).ebx & (1 << 18) != 0
+        } else {
+            __cpuid_count(1, 0).ecx & (1 << 30) != 0
+        };
+
+        if !available {
+            return Err(Trap::new(if seed {
+                "RDSEED is unavailable on the executing x86-64 processor (CPUID)"
+            } else {
+                "RDRAND is unavailable on the executing x86-64 processor (CPUID)"
+            }));
+        }
+
+        let carry: u8;
+
+        // SAFETY: real CPUID guards the fixed instruction. Each attempt preserves the
+        // hardware destination and CF, including resource-exhaustion failure.
+        let value = unsafe {
+            macro_rules! attempt {
+                ($instruction:literal, $modifier:literal, $ty:ty) => {{
+                    let result: $ty;
+                    asm!(concat!($instruction, " {result:", $modifier, "}"), "setc {carry}", result = out(reg) result, carry = out(reg_byte) carry, options(nomem, nostack));
+                    result as u64
+                }};
+            }
+
+            match (seed, size) {
+                (false, 2) => attempt!("rdrand", "x", u16),
+                (false, 4) => attempt!("rdrand", "e", u32),
+                (false, _) => attempt!("rdrand", "r", u64),
+                (true, 2) => attempt!("rdseed", "x", u16),
+                (true, 4) => attempt!("rdseed", "e", u32),
+                (true, _) => attempt!("rdseed", "r", u64),
+            }
+        };
+
+        Ok((value, u64::from(carry)))
+    }
+    #[cfg(not(target_arch = "x86_64"))]
+    {
+        use std::hash::BuildHasher;
+
+        static DRAWS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+        let _ = seed;
+        let draw = DRAWS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        // Each `RandomState` is keyed from the system's randomness.
+        let value = std::collections::hash_map::RandomState::new().hash_one(draw);
+
+        Ok((value & (u64::MAX >> (64 - 8 * size)), 1))
+    }
+}
+
+/// `eax`, `ebx`, `ecx` and `edx` of the processor's `cpuid`.
+pub(super) fn cpuid(leaf: u32, subleaf: u32) -> Res<[u64; 4]> {
+    #[cfg(target_arch = "x86_64")]
+    {
+        // CPUID is mandatory on x86-64; the standard wrapper preserves ABI registers.
+        let info = std::arch::x86_64::__cpuid_count(leaf, subleaf);
+
+        Ok([info.eax, info.ebx, info.ecx, info.edx].map(u64::from))
+    }
+    #[cfg(not(target_arch = "x86_64"))]
+    {
+        let _ = (leaf, subleaf);
+
+        Err(Trap::new(
+            "CPUID execution requires an x86-64 interpreter host",
+        ))
     }
 }
 
 pub(super) fn cycle_counter() -> Res<u64> {
     #[cfg(target_arch = "x86_64")]
     {
-        Ok(execute(
-            Intrinsic::X86Timestamp {
-                aux: false,
-            },
-            &[],
-        )?[0])
+        Ok(timestamp(false)?.0)
     }
     #[cfg(target_arch = "aarch64")]
     {
@@ -198,9 +180,10 @@ pub(super) fn cycle_counter() -> Res<u64> {
     }
     #[cfg(not(any(target_arch = "x86_64", target_arch = "aarch64")))]
     {
-        Err(Trap::new(
-            "no architectural cycle counter is available on this interpreter host",
-        ))
+        // No counter to read: successive reads still go forward.
+        static TICKS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+        Ok(TICKS.fetch_add(1, std::sync::atomic::Ordering::Relaxed))
     }
 }
 

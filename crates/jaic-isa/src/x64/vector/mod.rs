@@ -12,7 +12,7 @@ mod moves;
 mod shifts;
 mod shuffles;
 
-use super::row::Layout::{Missing, Mr};
+use super::row::Layout::Mr;
 use super::row::Pp::{F2, F3, Np, P66};
 use super::row::Space::{Evex, Legacy, Vex};
 use super::row::W::{W0, W1};
@@ -114,11 +114,6 @@ impl Rows<'_> {
             sem: Sem::Vector(op),
             encs: set.0,
         });
-    }
-
-    /// A spelling the lowering takes that no processor has.
-    fn missing(&mut self, name: impl Into<std::borrow::Cow<'static, str>>, op: VOp, set: Set) {
-        self.add(name, op, set.lay(Missing));
     }
 }
 

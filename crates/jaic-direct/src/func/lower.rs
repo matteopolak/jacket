@@ -151,6 +151,13 @@ pub trait TargetLower: Moves {
     /// Everything but `Call`, `Intrinsic` and `Loc`.
     fn inst(&mut self, cx: &mut FuncCx<'_>, inst: &Inst);
 
+    /// An x86 `#asm` block; a target that refuses it never gets here.
+    fn asm(&mut self, cx: &mut FuncCx<'_>, asm: &jaic::ir::asm::AsmInst) {
+        let _ = (cx, asm);
+
+        unreachable!("`refuses` turns `#asm` blocks away on this target");
+    }
+
     fn intrinsic(&mut self, cx: &mut FuncCx<'_>, inst: &IntrinsicInst);
 
     /// `next` is the block emitted after this one, for fall-through.
@@ -322,6 +329,7 @@ pub fn lower_func_debug<T: TargetLower>(
             match inst {
                 Inst::Call(call) => lower_call(t, &mut cx, env, call),
                 Inst::Intrinsic(call) => t.intrinsic(&mut cx, call),
+                Inst::Asm(asm) => t.asm(&mut cx, asm),
                 Inst::Loc {
                     ..
                 } => {

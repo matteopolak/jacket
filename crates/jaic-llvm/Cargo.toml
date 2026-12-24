@@ -9,6 +9,8 @@ description = "LLVM backend for the jaic compiler core: lowers jaic IR to native
 
 [dependencies]
 jaic = { path = "../jaic" }
+jaic-asm = { path = "../jaic-asm" }
+jaic-isa = { path = "../jaic-isa" }
 jaic-native = { path = "../jaic-native" }
 inkwell.workspace = true
 sha2 = "=0.11.3"

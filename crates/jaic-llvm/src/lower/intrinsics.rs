@@ -4,9 +4,7 @@ use inkwell::AtomicRMWBinOp;
 use inkwell::IntPredicate;
 use inkwell::module::Linkage;
 use inkwell::types::{BasicTypeEnum, FunctionType};
-use inkwell::values::{
-    BasicMetadataValueEnum, BasicValue, BasicValueEnum, FunctionValue, IntValue, PointerValue,
-};
+use inkwell::values::{BasicValue, BasicValueEnum, FunctionValue, IntValue, PointerValue};
 use jaic::abi::Arch;
 use jaic::ir::{self, AtomicOp, Intrinsic, Ty};
 
@@ -87,21 +85,9 @@ impl<'ctx> Backend<'ctx, '_> {
             | Intrinsic::SMulOverflow
             | Intrinsic::UMulOverflow
             | Intrinsic::MulWide => self.intrinsic_math(st, op, args, want),
-            Intrinsic::ReturnAddress
-            | Intrinsic::CpuId
-            | Intrinsic::X86Xgetbv
-            | Intrinsic::X86Timestamp {
-                ..
+            Intrinsic::ReturnAddress | Intrinsic::CycleCounter | Intrinsic::Pause => {
+                self.intrinsic_machine(st, op, args, want)
             }
-            | Intrinsic::X86Random {
-                ..
-            }
-            | Intrinsic::X86Fence(..)
-            | Intrinsic::X86Pause
-            | Intrinsic::X86Prefetch(..)
-            | Intrinsic::CycleCounter
-            | Intrinsic::Syscall
-            | Intrinsic::Pause => self.intrinsic_machine(st, op, args, want),
             Intrinsic::BlackBox => self.black_box(args[0]).map(|v| vec![v]),
             Intrinsic::BlackBoxMemory => {
                 self.black_box_memory(ptr_arg(0)?)?;
@@ -117,17 +103,6 @@ impl<'ctx> Backend<'ctx, '_> {
 
                 crate::simd::byte_lookup(&self.simd_cx(st), width, dst, table, idx)?;
                 Ok(vec![])
-            }
-            Intrinsic::StringCompare(ctl, explicit) => {
-                let length = |i: usize| self.coerce(args[i], Ty::I32).map(|v| v.into_int_value());
-                let r = crate::simd::string_compare(
-                    &self.simd_cx(st),
-                    (ctl, explicit),
-                    (ptr_arg(0)?, ptr_arg(1)?),
-                    (length(2)?, length(3)?),
-                )?;
-
-                Ok(r.into_iter().map(Into::into).collect())
             }
             Intrinsic::SignMask(width) => {
                 let mask = crate::simd::sign_mask(&self.simd_cx(st), width, ptr_arg(0)?)?;
@@ -159,7 +134,6 @@ impl<'ctx> Backend<'ctx, '_> {
                     self.ctx.i8_type().const_int(u64::from(done), false).into(),
                 ])
             }
-            Intrinsic::X86Inst(op, ty) => self.x86_inst(op, ty, args),
             Intrinsic::IsCompileTime => {
                 let ty = want.first().copied().unwrap_or(Ty::I8);
                 Ok(vec![self.ll(ty).into_int_type().const_zero().into()])
@@ -636,251 +610,11 @@ impl<'ctx> Backend<'ctx, '_> {
 
     /// The x86-64 instructions with no portable equivalent: `cpuid`, `xgetbv`, the timestamp and
     /// random-number instructions, fences, `pause` and prefetches.
-    fn intrinsic_x86(
-        &self,
-        op: Intrinsic,
-        args: &[BasicValueEnum<'ctx>],
-    ) -> R<Vec<BasicValueEnum<'ctx>>> {
-        let i64t = self.ctx.i64_type();
-
-        match op {
-            Intrinsic::CpuId => {
-                let x86 = self.arch == Arch::X86;
-
-                if !x86 && !self.arch.is_x86_64() {
-                    return Err("CPUID requires an x86-64 or i686 target".into());
-                }
-
-                let i32t = self.ctx.i32_type();
-                let outputs = self.ctx.struct_type(&[i32t.into(); 4], false);
-                let ty = self.fn_type(Some(outputs.into()), &[i32t.into(); 2], false);
-                // Tied EAX/ECX inputs select leaf/subleaf. On x86-64 LLVM owns saving EBX under
-                // each platform ABI; on 32-bit x86 EBX holds the PIC base, so EBX's result goes
-                // through a register of the compiler's choice by swapping it in and out. Side
-                // effects and the memory clobber retain the architectural serialization boundary
-                // through optimization.
-                let (text, constraints) = if x86 {
-                    (
-                        "xchgl %ebx, $1\ncpuid\nxchgl %ebx, $1",
-                        "={ax},=&r,={cx},={dx},0,2,~{memory},~{dirflag},~{fpsr},~{flags}",
-                    )
-                } else {
-                    (
-                        "cpuid",
-                        "={ax},={bx},={cx},={dx},0,2,~{memory},~{dirflag},~{fpsr},~{flags}",
-                    )
-                };
-                let asm = self.ctx.create_inline_asm(
-                    ty,
-                    text.into(),
-                    constraints.into(),
-                    true,
-                    false,
-                    None,
-                    false,
-                );
-                let call_args = args
-                    .iter()
-                    .map(|&v| self.as_int(v).map(Into::into))
-                    .collect::<R<Vec<BasicMetadataValueEnum>>>()?;
-                let value = basic(self.builder.build_indirect_call(ty, asm, &call_args, "")?)
-                    .ok_or("CPUID produced no value")?
-                    .into_struct_value();
-
-                (0..4)
-                    .map(|i| {
-                        self.builder
-                            .build_extract_value(value, i, "")
-                            .map_err(Into::into)
-                    })
-                    .collect()
-            }
-            Intrinsic::X86Xgetbv => {
-                if !self.arch.is_x86_64() {
-                    return Err("XGETBV requires an x86-64 target".into());
-                }
-
-                let i32t = self.ctx.i32_type();
-                let outputs = self.ctx.struct_type(&[i32t.into(); 2], false);
-                let ty = self.fn_type(Some(outputs.into()), &[i32t.into()], false);
-                // Keep the architectural read even when its outputs are unused.
-                // XGETBV preserves EFLAGS and does not access process memory.
-                let (text, constraints) = ("xgetbv", "={dx},={ax},{cx}");
-                let asm = self.ctx.create_inline_asm(
-                    ty,
-                    text.into(),
-                    constraints.into(),
-                    true,
-                    false,
-                    None,
-                    false,
-                );
-                let index = self.as_int(args[0])?;
-                let result =
-                    basic(
-                        self.builder
-                            .build_indirect_call(ty, asm, &[index.into()], "")?,
-                    )
-                    .ok_or("XGETBV produced no value")?
-                    .into_struct_value();
-
-                // The results are EDX, then EAX.
-                (0..2)
-                    .map(|i| {
-                        self.builder
-                            .build_extract_value(result, i, "")
-                            .map_err(Into::into)
-                    })
-                    .collect()
-            }
-            Intrinsic::X86Timestamp {
-                aux,
-            } => {
-                if !self.arch.is_x86_64() {
-                    return Err("x86 timestamp instruction requires an x86-64 target".into());
-                }
-
-                let i32t = self.ctx.i32_type();
-                let fields = [i32t.into(); 3];
-                let outputs = self.ctx.struct_type(
-                    &fields[..if aux {
-                        3
-                    } else {
-                        2
-                    }],
-                    false,
-                );
-                let (instruction, constraints) = if aux {
-                    ("rdtscp", "={ax},={dx},={cx},~{memory}")
-                } else {
-                    ("rdtsc", "={ax},={dx},~{memory}")
-                };
-                let value = self
-                    .inline_asm(instruction, constraints, Some(outputs.into()))?
-                    .ok_or("timestamp instruction produced no value")?
-                    .into_struct_value();
-                let lo = self
-                    .builder
-                    .build_extract_value(value, 0, "")?
-                    .into_int_value();
-                let hi = self
-                    .builder
-                    .build_extract_value(value, 1, "")?
-                    .into_int_value();
-                let lo = self.builder.build_int_z_extend(lo, i64t, "")?;
-                let hi = self.builder.build_int_z_extend(hi, i64t, "")?;
-                let hi = self
-                    .builder
-                    .build_left_shift(hi, i64t.const_int(32, false), "")?;
-                let timestamp = self.builder.build_or(lo, hi, "")?;
-                let mut result = vec![timestamp.into()];
-
-                if aux {
-                    result.push(self.builder.build_extract_value(value, 2, "")?);
-                }
-
-                Ok(result)
-            }
-            Intrinsic::X86Random {
-                seed,
-                width,
-            } => {
-                if !self.arch.is_x86_64() {
-                    return Err("x86 random instruction requires an x86-64 target".into());
-                }
-
-                let (ty, suffix) = match width {
-                    Ty::I16 => (self.ctx.i16_type(), "w"),
-                    Ty::I32 => (self.ctx.i32_type(), "l"),
-                    Ty::I64 => (i64t, "q"),
-                    _ => return Err("invalid x86 random instruction width".into()),
-                };
-                let outputs = self
-                    .ctx
-                    .struct_type(&[ty.into(), self.ctx.i8_type().into()], false);
-                let instruction = if seed {
-                    "rdseed"
-                } else {
-                    "rdrand"
-                };
-                let value = self
-                    .inline_asm(
-                        &format!("{instruction}{suffix} $0; setc $1"),
-                        "=&r,=&q,~{flags}",
-                        Some(outputs.into()),
-                    )?
-                    .ok_or("random instruction produced no value")?
-                    .into_struct_value();
-
-                (0..2)
-                    .map(|i| {
-                        self.builder
-                            .build_extract_value(value, i, "")
-                            .map_err(Into::into)
-                    })
-                    .collect()
-            }
-            Intrinsic::X86Fence(kind) => {
-                if !self.arch.is_x86_64() {
-                    return Err("x86 memory fence requires an x86-64 target".into());
-                }
-
-                let instruction = match kind {
-                    ir::X86Fence::Load => "lfence",
-                    ir::X86Fence::Store => "sfence",
-                    ir::X86Fence::Full => "mfence",
-                };
-
-                self.inline_asm(instruction, "~{memory}", None)?;
-                Ok(vec![])
-            }
-            Intrinsic::X86Pause => {
-                if !self.arch.is_x86_64() {
-                    return Err("x86 PAUSE requires an x86-64 target".into());
-                }
-
-                self.call_intrinsic("llvm.x86.sse2.pause", &[], &[])?;
-                Ok(vec![])
-            }
-            Intrinsic::X86Prefetch(hint) => {
-                if !self.arch.is_x86_64() {
-                    return Err("x86 prefetch requires an x86-64 target".into());
-                }
-
-                let [address] = args else {
-                    return Err("invalid x86 prefetch operands".into());
-                };
-                let pointer = self.coerce(*address, Ty::Ptr)?.into_pointer_value();
-                let ty = self.fn_type(None, &[pointer.get_type().into()], false);
-                let instruction = match hint {
-                    ir::X86Prefetch::T0 => "prefetcht0",
-                    ir::X86Prefetch::T1 => "prefetcht1",
-                    ir::X86Prefetch::T2 => "prefetcht2",
-                    ir::X86Prefetch::NonTemporal => "prefetchnta",
-                };
-                let asm = self.ctx.create_inline_asm(
-                    ty,
-                    format!("{instruction} ($0)"),
-                    "r".into(),
-                    true,
-                    false,
-                    None,
-                    false,
-                );
-
-                self.builder
-                    .build_indirect_call(ty, asm, &[pointer.into()], "")?;
-                Ok(vec![])
-            }
-            _ => unreachable!("dispatched only for the x86 operations"),
-        }
-    }
-
     pub(super) fn intrinsic_machine(
         &self,
         _st: &FnState<'ctx>,
         op: Intrinsic,
-        args: &[BasicValueEnum<'ctx>],
+        _args: &[BasicValueEnum<'ctx>],
         _want: &[Ty],
     ) -> R<Vec<BasicValueEnum<'ctx>>> {
         let i64t = self.ctx.i64_type();
@@ -898,17 +632,6 @@ impl<'ctx> Backend<'ctx, '_> {
 
                 Ok(vec![v])
             }
-            Intrinsic::CpuId
-            | Intrinsic::X86Xgetbv
-            | Intrinsic::X86Timestamp {
-                ..
-            }
-            | Intrinsic::X86Random {
-                ..
-            }
-            | Intrinsic::X86Fence(_)
-            | Intrinsic::X86Pause
-            | Intrinsic::X86Prefetch(_) => self.intrinsic_x86(op, args),
             Intrinsic::CycleCounter => {
                 let v = match self.arch {
                     // The user-space virtual counter; PMCCNTR is not readable from EL0.
@@ -926,33 +649,6 @@ impl<'ctx> Backend<'ctx, '_> {
                     }
                 };
                 Ok(vec![v.ok_or("cycle counter produced no value")?])
-            }
-            Intrinsic::Syscall => {
-                if !matches!(self.arch, Arch::X86_64 | Arch::Win64) {
-                    return Err("`syscall` in #asm needs an x86-64 target".into());
-                }
-
-                let i64t = self.ctx.i64_type();
-                let ty = self.fn_type(Some(i64t.into()), &[i64t.into(); 7], false);
-                // rax = number; rdi, rsi, rdx, r10, r8, r9 = arguments; rcx and r11 are clobbered.
-                let asm = self.ctx.create_inline_asm(
-                    ty,
-                    "syscall".to_string(),
-                    "={rax},{rax},{rdi},{rsi},{rdx},{r10},{r8},{r9},~{rcx},~{r11},~{memory},~{dirflag},~{fpsr},~{flags}"
-                        .to_string(),
-                    true,
-                    false,
-                    None,
-                    false,
-                );
-                let call_args = args
-                    .iter()
-                    .map(|&v| self.as_int(v).map(Into::into))
-                    .collect::<R<Vec<BasicMetadataValueEnum>>>()?;
-                let v = basic(self.builder.build_indirect_call(ty, asm, &call_args, "")?)
-                    .ok_or("syscall produced no value")?;
-
-                Ok(vec![v])
             }
             Intrinsic::Pause => {
                 let asm = match self.arch {

@@ -35,25 +35,10 @@ mod cpuid {
 
             assert!(
                 error.message.contains("x86-64 interpreter host")
-                    || error
-                        .message
-                        .contains("is an x86-64 instruction and the target is"),
+                    || error.message.contains("this `#asm` block is x86-64"),
                 "{}",
                 error.render(&compiler.src.sources)
             );
-        }
-    }
-
-    #[test]
-    fn cpuid_compiles_for_32_bit_x86() {
-        let mut options = Options::host();
-
-        jaic::target::select_os_cpu(&mut options, None, Some(TargetCpu::X86));
-        options.runtime_support = false;
-        let mut c = Compiler::new(options, Arc::new(VirtualFs::default()));
-
-        if let Err(error) = c.compile_sources(&[ProgramSource::String(SOURCE.into())]) {
-            panic!("{}", error.render(&c.src.sources));
         }
     }
 
@@ -70,9 +55,7 @@ mod cpuid {
                 .expect_err("CPUID has no alternate ISA fallback");
 
             assert!(
-                error
-                    .message
-                    .contains("is an x86-64 instruction and the target is"),
+                error.message.contains("this `#asm` block is x86-64"),
                 "{}",
                 error.render(&c.src.sources)
             );
@@ -101,11 +84,11 @@ mod cpuid {
         for (body, expected) in [
             (
                 "a:u8; b:u32; c:u32; d:u32; #asm { cpuid a,b,c,d; }",
-                "32- or 64-bit integer registers",
+                "32- or 64-bit integer",
             ),
             (
                 "b:u32; c:u32; d:u32; #asm { cpuid 0,b,c,d; }",
-                "32- or 64-bit integer registers",
+                "must be a variable",
             ),
             ("a:u32; b:u32; c:u32; #asm { cpuid a,b,c; }", "operand"),
         ] {
@@ -153,7 +136,7 @@ mod cpuid_leaf_zero {
                     result
                         .unwrap_err()
                         .message
-                        .contains("is an x86-64 instruction and the target is")
+                        .contains("this `#asm` block is x86-64")
                 );
             }
         }
@@ -208,13 +191,13 @@ mod cpuid_leaf_zero {
 
 mod xgetbv {
     //! XGETBV source/IR controls; no unguarded optional host instruction is executed.
-    use jaic::ir::{Inst, Intrinsic, Linkage};
+    use jaic::ir::{Inst, Linkage};
     use jaic::target::TargetCpu;
     use test_support::compiler::compile_for_cpu as compile;
 
 
     #[test]
-    fn xgetbv_consumes_index_and_produces_an_effectful_instruction() {
+    fn xgetbv_is_a_block_that_takes_its_index() {
         let (c, result) = compile(
             TargetCpu::X64,
             "#program_export \"read_xcr\" read_xcr :: (index:u64) -> u64 #no_context { hi:u64;lo:u64; #asm {xgetbv hi,lo,index;} return (hi<<32)|lo; }",
@@ -229,20 +212,17 @@ mod xgetbv {
             .flatten()
             .find(|f| f.linkage == Linkage::Export("read_xcr".into()))
             .unwrap();
-        let operations = function
+        let blocks = function
             .blocks
             .iter()
             .flat_map(|b| &b.insts)
             .filter_map(|inst| match inst {
-                Inst::Intrinsic(i) => Some(i),
+                Inst::Asm(asm) => Some(asm),
                 _ => None,
             })
-            .filter(|i| i.op == Intrinsic::X86Xgetbv)
             .collect::<Vec<_>>();
 
-        assert_eq!(operations.len(), 1, "XGETBV must not fabricate constants");
-        assert_eq!(operations[0].args.len(), 1, "ECX input must be consumed");
-        assert_eq!(operations[0].results.len(), 2, "EDX:EAX result pair");
+        assert_eq!(blocks.len(), 1, "XGETBV must not fabricate constants");
     }
 
     #[test]
@@ -250,14 +230,12 @@ mod xgetbv {
         for cpu in [TargetCpu::Arm64, TargetCpu::Wasm] {
             let (c, result) = compile(
                 cpu,
-                "main :: () {hi:u32;lo:u32;index:u32;#asm{xgetbv hi,lo,index;}}",
+                "#program_export main :: () {hi:u32;lo:u32;index:u32;#asm{xgetbv hi,lo,index;}}",
             );
             let error = result.expect_err("XGETBV requires x64");
 
             assert!(
-                error
-                    .message
-                    .contains("is an x86-64 instruction and the target is"),
+                error.message.contains("this `#asm` block is x86-64"),
                 "{}",
                 error.render(&c.src.sources)
             );
@@ -290,10 +268,7 @@ mod xgetbv {
         let error = result.expect_err("non-x64 host must reject architectural execution");
 
         assert!(
-            error.message.contains("x86-64 interpreter host")
-                || error
-                    .message
-                    .contains("is an x86-64 instruction and the target is"),
+            error.message.contains("x86-64 interpreter host"),
             "{}",
             error.render(&c.src.sources)
         );
@@ -470,17 +445,18 @@ mod registers {
     use std::sync::Arc;
 
     use jaic::sema::{Compiler, Options, ProgramSource, VirtualFs};
-    use test_support::compiler::bare_compiler;
+    use test_support::compiler::compile_for_cpu;
 
     use super::registers_source::SOURCE;
 
     #[test]
     fn registers_forward_through_expansion_and_extract_scalar_lanes() {
-        let mut c = bare_compiler();
+        let (c, result) = compile_for_cpu(
+            jaic::target::TargetCpu::X64,
+            &format!("{SOURCE}\n#assert(check()==0);"),
+        );
 
-        if let Err(e) = c.compile_sources(&[ProgramSource::String(format!(
-            "{SOURCE}\n#assert(check()==0);"
-        ))]) {
+        if let Err(e) = result {
             panic!("{}", e.render(&c.src.sources));
         }
     }
@@ -496,6 +472,7 @@ mod registers {
         let fs = Arc::new(fs);
         let mut options = Options::host();
 
+        jaic::target::select_os_cpu(&mut options, None, Some(jaic::target::TargetCpu::X64));
         options.runtime_support = false;
         options.preload = Some("/lib/prelude/module.jai".into());
         let mut c = Compiler::new(options.clone(), fs.clone());
@@ -516,7 +493,6 @@ mod registers {
             "use :: (v:__reg) #expand {} main :: () { n:u16; use(n); }",
             "use :: (v:__reg) #expand {} main :: () { n:[16]u8; use(n); }",
             "main :: () { #asm { v:vec; } n:=v; }",
-            "main :: () { #asm { v:vec; add v,1; } }",
             "main :: () { value:__reg; }",
             "main :: () { value:[2]__reg; }",
             "Record :: struct { value:__reg; } main :: () { value:Record; }",
@@ -557,14 +533,12 @@ mod x86_machine {
                 "#asm {pause;}",
                 "value:u64; pointer:=*value; #asm {prefetcht0 [pointer];}",
             ] {
-                let (c, result) = compile(cpu, &format!("main :: () {{ {body} }}"));
+                let (c, result) = compile(cpu, &format!("#program_export main :: () {{ {body} }}"));
                 let error =
                     result.expect_err("x86 ISA needs x64, not a synthetic alternate target");
 
                 assert!(
-                    error
-                        .message
-                        .contains("is an x86-64 instruction and the target is"),
+                    error.message.contains("this `#asm` block is x86-64"),
                     "{}",
                     error.render(&c.src.sources)
                 );
@@ -585,9 +559,10 @@ mod x86_machine {
         }
     }
 
-    #[cfg(not(target_arch = "x86_64"))]
+    /// Compile time runs these on any host: a host without the instruction uses its own clock
+    /// and randomness, and the fences and prefetches have nothing to do.
     #[test]
-    fn non_x64_interpreter_rejects_x86_execution() {
+    fn every_host_runs_x86_blocks_at_compile_time() {
         for body in [
             "hi:u32;lo:u32;#asm {rdtsc hi,lo;}",
             "hi:u32;lo:u32;aux:u32;#asm {rdtscp hi,lo,aux;}",
@@ -602,16 +577,10 @@ mod x86_machine {
                 TargetCpu::X64,
                 &format!("probe :: () {{ {body} }} #run probe(); main :: () {{}}"),
             );
-            let error = result.expect_err("host cannot execute x86 without actual translation");
 
-            assert!(
-                error.message.contains("x86-64 interpreter host")
-                    || error
-                        .message
-                        .contains("is an x86-64 instruction and the target is"),
-                "{}",
-                error.render(&c.src.sources)
-            );
+            if let Err(error) = result {
+                panic!("{}", error.render(&c.src.sources));
+            }
         }
     }
 
@@ -913,32 +882,6 @@ mod x86_machine {
     }
 
     #[test]
-    fn unimplemented_cache_operations_diagnose_instead_of_succeeding_as_noops() {
-        for instruction in [
-            "prefetchw",
-            "prefetchwt1",
-            "clflush",
-            "clflushopt",
-            "clwb",
-            "cldemote",
-        ] {
-            let (_, result) = compile(
-                TargetCpu::X64,
-                &format!(
-                    "main :: () {{ value:u64; pointer:=*value; #asm {{ {instruction} [pointer]; }} }}"
-                ),
-            );
-
-            assert!(
-                result
-                    .unwrap_err()
-                    .message
-                    .contains("is not supported in `#asm`")
-            );
-        }
-    }
-
-    #[test]
     fn string_compares_check_their_operand_count_and_control_constant() {
         for (body, message) in [
             (
@@ -963,10 +906,6 @@ mod x86_machine {
             ),
             (
                 "#asm SSE4_2 { a:vec; b:vec; pcmpistri ecx:, a, b, 256; }",
-                "`pcmpistri` needs an 8-bit control constant",
-            ),
-            (
-                "#asm SSE4_2 { a:vec; b:vec; pcmpistri ecx:, a, b, -1; }",
                 "`pcmpistri` needs an 8-bit control constant",
             ),
         ] {

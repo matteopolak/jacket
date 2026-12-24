@@ -289,6 +289,11 @@ fn inst_positions(inst: &Inst, f: &mut impl FnMut(Val, u8, bool)) {
             f(*src, 0, false);
             f(*dst, 0, true);
         }
+        Inst::Asm(asm) => {
+            for &a in &asm.args {
+                f(a, 0, false);
+            }
+        }
         Inst::Intrinsic(call) => {
             for &a in &call.args {
                 f(a, 0, false);

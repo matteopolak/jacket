@@ -547,6 +547,14 @@ impl Emit for Text<'_> {
         self.line(format_args!("popq\t{}", reg(Size::B8, r)));
     }
 
+    fn verbatim(&mut self, bytes: &[u8]) {
+        for row in bytes.chunks(12) {
+            let row: Vec<String> = row.iter().map(|b| format!("0x{b:02x}")).collect();
+
+            self.line(format_args!(".byte\t{}", row.join(", ")));
+        }
+    }
+
     fn ud2(&mut self) {
         self.line(format_args!("ud2"));
     }

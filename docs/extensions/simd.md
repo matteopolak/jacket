@@ -27,7 +27,7 @@ A non-numeric lane, a count that isn't a power of two or a vector over 64 bytes 
 
 ## Choosing code by CPU
 
-`cpu_features()` reports `sse42`, `avx2`, `avx512`, `neon`, `sve`, `sha`, `sha2`, `sha512`, `aes` and `carryless_multiply`, and `best_vector_tier()` returns `.BASELINE`, `.SSE42`, `.AVX2`, `.AVX512` or `.SVE`. x86-64 detection uses `cpuid` and `xgetbv`, so a feature the OS hasn't enabled reads as absent; arm64 always has `neon` and gets `sve` from `getauxval` on Linux and Android; other targets report nothing. Detection is cached on the first call, and `limit_vector_tier(.AVX2)` hides every tier above, if called before the first dispatched call. A `#target_features` procedure is undefined on a CPU without the feature, so `pick_target` chooses among versions:
+`cpu_features()` reports `sse42`, `avx2`, `avx512`, `neon`, `sve`, `sha`, `sha2`, `sha512`, `aes` and `carryless_multiply`, and `best_vector_tier()` returns `.BASELINE`, `.SSE42`, `.AVX2`, `.AVX512` or `.SVE`. x86-64 detection uses `cpuid` and `xgetbv`, so a feature the OS hasn't enabled reads as absent; 32-bit x86 reports nothing, as `#asm` is x86-64 only; arm64 always has `neon` and gets `sve` from `getauxval` on Linux and Android; other targets report nothing. Detection is cached on the first call, and `limit_vector_tier(.AVX2)` hides every tier above, if called before the first dispatched call. A `#target_features` procedure is undefined on a CPU without the feature, so `pick_target` chooses among versions:
 
 ```jai fragment
 count_base :: (data: *u8, n: s64) -> s64 { return count_body(u8x16, data, n); }

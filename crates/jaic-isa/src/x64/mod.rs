@@ -1,11 +1,14 @@
 //! x86-64.
+pub mod block;
 mod describe;
 mod eval;
 mod forms;
 mod general;
 mod insn;
 mod mask;
+mod plan;
 mod row;
+mod select;
 mod sem;
 mod shape;
 mod vector;
@@ -16,6 +19,7 @@ use std::sync::OnceLock;
 pub use eval::{Flags, State, flags, run};
 pub use insn::{Address, Insn, Operand};
 pub use row::{Enc, Layout, Map, NO_EXT, Pp, Row, Space, W};
+pub use select::{immediate_bytes, mmx, select};
 pub use sem::*;
 pub use shape::{
     Arg, Class, Masking, Width, alignment, broadcast_element, lengths, masking, memory_element,
@@ -147,9 +151,41 @@ pub fn instructions() -> impl Iterator<Item = &'static Instruction> {
     table().values()
 }
 
+/// The instruction to write instead of a name no processor has.
+#[must_use]
+pub fn replacement(name: &str) -> Option<&'static str> {
+    let bare = name.strip_prefix('v').unwrap_or(name);
+
+    Some(match bare {
+        "psignq" => "psignd",
+        "prolb" | "prolw" => "prold",
+        "prorb" | "prorw" => "prord",
+        "prolvb" | "prolvw" => "prolvd",
+        "prorvb" | "prorvw" => "prorvd",
+        "psllvb" => "psllvw",
+        "psrlvb" => "psrlvw",
+        "psravb" => "psravw",
+        "plzcntb" | "plzcntw" => "plzcntd",
+        "pconflictb" | "pconflictw" => "pconflictd",
+        "rcppd" => "rcp14pd",
+        "rsqrtpd" => "rsqrt14pd",
+        _ => return None,
+    })
+}
+
+/// Whether `name` is an AVX-512ER instruction, which no current processor has and the table
+/// leaves out.
+#[must_use]
+pub fn is_exponential_reciprocal(name: &str) -> bool {
+    let bare = name.strip_prefix('v').unwrap_or(name);
+
+    ["rcp28", "rsqrt28", "exp2p"]
+        .into_iter()
+        .any(|stem| bare.starts_with(stem))
+}
+
 /// The instruction a block means by `name` (without a `.q` or `?T` suffix). A vector
-/// instruction is found with or without its `v`, `lock_` is taken on any general-purpose
-/// instruction, and `movzx` and `movsx` with any size suffix.
+/// instruction is found with or without its `v`, and `movzx` and `movsx` with any size suffix.
 #[must_use]
 pub fn named(name: &str) -> Option<&'static Instruction> {
     let table = table();
@@ -158,8 +194,9 @@ pub fn named(name: &str) -> Option<&'static Instruction> {
         return Some(found);
     }
 
-    if let Some(base) = name.strip_prefix("lock_") {
-        return table.get(base).filter(|i| matches!(i.sem(), Sem::Core(_)));
+    // The table lists `lock_` for the instructions that can take it.
+    if name.starts_with("lock_") {
+        return None;
     }
 
     let vector = |n: &str| table.get(n).filter(|i| matches!(i.sem(), Sem::Vector(_)));

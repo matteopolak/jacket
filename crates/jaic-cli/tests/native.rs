@@ -10,6 +10,8 @@ use test_support::jaic;
 use test_support::repo::root as repo_root;
 
 mod abi_layout;
+#[path = "native/asm_bad_pointers.rs"]
+mod asm_bad_pointers;
 #[path = "native/c_abi.rs"]
 mod c_abi;
 // Linked against the NDK and run on a Linux x86-64 kernel.
@@ -793,17 +795,78 @@ fn stdin_lines_are_read_natively() {
     );
 }
 
-/// Most of `#asm` lowers to portable IR, so the instruction tests (expectations recorded on x86
-/// hardware, or hand-computed for AVX-512) must also pass in compiled code on arm64. A native
-/// x86-64 build runs the bit, CRC32, AES and PCLMUL instructions themselves, so the machine needs
-/// them.
+/// The instruction tests (expectations recorded on x86 hardware, or hand-computed for AVX-512)
+/// in compiled code, whose instructions run as written. A test whose instructions this processor
+/// lacks is computed instead, and says so.
 #[test]
 fn asm_instructions_run_natively() {
-    asm_instructions_run_natively_with("native-asm-tests", &[], &ASM_TESTS);
+    // Another processor cannot hold these blocks; it computes them for x86-64 instead.
+    if !cfg!(target_arch = "x86_64") {
+        for name in ASM_TESTS {
+            assert_runs_interpreted_for_x64(name);
+        }
+
+        return;
+    }
+
+    let (here, lacking): (Vec<&str>, Vec<&str>) = ASM_TESTS
+        .into_iter()
+        .partition(|name| processor_has_the_instructions_of(name));
+
+    asm_instructions_run_natively_with("native-asm-tests", &[], &here);
+
+    for name in lacking {
+        eprintln!("{name}: this processor lacks its instructions, so it was not run natively");
+        assert_runs_interpreted_for_x64(name);
+    }
+}
+
+/// Whether this processor has what `name` of `ASM_TESTS` needs beyond AVX2, FMA, AES and
+/// PCLMULQDQ, which every x86-64 machine the tests run on has.
+fn processor_has_the_instructions_of(name: &str) -> bool {
+    #[cfg(target_arch = "x86_64")]
+    {
+        let avx512 = || {
+            std::arch::is_x86_feature_detected!("avx512f")
+                && std::arch::is_x86_feature_detected!("avx512bw")
+                && std::arch::is_x86_feature_detected!("avx512dq")
+                && std::arch::is_x86_feature_detected!("avx512vl")
+                && std::arch::is_x86_feature_detected!("avx512cd")
+        };
+
+        match name {
+            "asm-avx512-masks" => avx512(),
+            "asm-f16c-sha-gfni" => {
+                avx512()
+                    && std::arch::is_x86_feature_detected!("f16c")
+                    && std::arch::is_x86_feature_detected!("gfni")
+                    && std::arch::is_x86_feature_detected!("sha")
+            }
+            _ => true,
+        }
+    }
+
+    #[cfg(not(target_arch = "x86_64"))]
+    {
+        let _ = name;
+        false
+    }
+}
+
+/// `rbx` survives a block with `cpuid`, on the LLVM and the direct backend. Only x86-64 has the
+/// register and the instruction.
+#[cfg(target_arch = "x86_64")]
+#[test]
+fn asm_cpuid_keeps_rbx() {
+    let name = "asm-rbx-survives";
+
+    asm_instructions_run_natively_with("native-asm-rbx", &[], &[name]);
+    asm_instructions_run_natively_with("direct-asm-rbx", &["-backend", "direct"], &[name]);
 }
 
 /// The `#asm` instruction tests, in `tests/compiler/regressions`; the last two are string compares.
-const ASM_TESTS: [&str; 7] = [
+const ASM_TESTS: [&str; 8] = [
+    "asm-aggregate-operands",
     "asm-reciprocal-estimates",
     "asm-scalar-extended",
     "asm-simd-extended",
@@ -862,16 +925,25 @@ fn asm_instructions_run_natively_with(scratch: &str, args: &[&str], names: &[&st
 #[test]
 fn asm_string_compares_run_interpreted() {
     for name in ["asm-string-compare", "asm-string-compare-operands"] {
-        let source = repo_root().join(format!("tests/compiler/regressions/{name}.jai"));
-        let output = jaic!().arg("-interp").arg(&source).output().unwrap();
-
-        assert_eq!(
-            String::from_utf8_lossy(&output.stdout),
-            "ok\n",
-            "{name}: {}",
-            String::from_utf8_lossy(&output.stderr)
-        );
+        assert_runs_interpreted_for_x64(name);
     }
+}
+
+/// Run the `#asm` test `name` interpreted, as a program for x86-64, on any host.
+fn assert_runs_interpreted_for_x64(name: &str) {
+    let source = repo_root().join(format!("tests/compiler/regressions/{name}.jai"));
+    let output = jaic!()
+        .args(["-interp", "-cpu", "x64"])
+        .arg(&source)
+        .output()
+        .unwrap();
+
+    assert_eq!(
+        String::from_utf8_lossy(&output.stdout),
+        "ok\n",
+        "{name}: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
 }
 
 /// Workspaces a `#run` creates without adding any source have nothing to compile: `jaic`

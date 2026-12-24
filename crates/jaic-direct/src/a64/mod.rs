@@ -7,5 +7,4 @@ pub mod lower;
 mod ops;
 pub mod refusals;
 mod runtime;
-mod strcmp;
 mod wide;

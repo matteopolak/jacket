@@ -1,188 +1,10 @@
 //! Encoding and printing the instructions of the `jaic-isa` table.
-pub use jaic_isa::x64::{Address, Insn, Operand};
+use jaic_isa::x64::block::round_decoration;
+pub use jaic_isa::x64::{Address, Insn, Operand, mmx, select};
 use jaic_isa::x64::{
-    Arg, Class, Enc, Instruction, Layout, Map, Masking, NO_EXT, Pp, Sem, Space, VOp, W,
-    broadcast_element, lengths, masking, operands, sizes,
+    Arg, Class, Layout, Map, NO_EXT, Pp, Sem, Space, VOp, W, broadcast_element, immediate_bytes,
+    operands,
 };
-
-/// Picks the encoding for `operands`: the first of the instruction's encodings that takes them.
-#[must_use]
-pub fn select(
-    instruction: &Instruction,
-    operands_given: &[Operand],
-    size: u16,
-    length: u16,
-    mask: Option<(u8, bool)>,
-    broadcast: bool,
-) -> Option<&'static Enc> {
-    let sem = instruction.sem();
-    let needs_evex = mask.is_some()
-        || broadcast
-        || (matches!(sem, Sem::Vector(_)) && length == 64)
-        || operands_given
-            .iter()
-            .any(|o| matches!(o, Operand::Vec(16..)));
-    let to_memory = matches!(operands_given.first(), Some(Operand::Mem(_)));
-
-    // `k0` in `aaa` means no mask.
-    if mask.is_some_and(|(k, _)| !(1..8).contains(&k)) {
-        return None;
-    }
-
-    if broadcast && !operands_given.iter().any(|o| matches!(o, Operand::Mem(_))) {
-        return None;
-    }
-
-    // `lock` is only valid with a memory destination.
-    if instruction.name.starts_with("lock_")
-        && !matches!(operands_given.first(), Some(Operand::Mem(_)))
-    {
-        return None;
-    }
-
-    instruction.encodings().find(|enc| {
-        let shape = operands(sem, enc);
-
-        enc.layout != Layout::Missing
-            && (!needs_evex || enc.space == Space::Evex)
-            && sizes(sem, enc).contains(&size)
-            && (size != 1 || enc.byte || sizes(sem, enc) == [1])
-            && lengths_of(sem, enc).contains(&length)
-            && shape.len() == operands_given.len()
-            && shape.iter().zip(operands_given).all(|(&arg, &operand)| {
-                accepts(enc, arg, operand, size) && encodable(enc, arg, operand, length)
-            })
-            && mask.is_none_or(|(_, zero)| match masking(sem, enc) {
-                Masking::None => false,
-                // Memory keeps what a clear mask bit leaves out.
-                Masking::Merge => !zero,
-                Masking::Zero => !(zero && to_memory),
-            })
-            && (!broadcast || broadcast_element(sem, enc) != 0)
-    })
-}
-
-/// Whether the bytes have room for the operand's registers.
-fn encodable(enc: &Enc, arg: Arg, operand: Operand, length: u16) -> bool {
-    let evex = enc.space == Space::Evex;
-    let vectors = match enc.space {
-        _ if length == 8 => 8,
-        Space::Evex => 32,
-        _ => 16,
-    };
-
-    match operand {
-        Operand::Gpr(n) => n < 16,
-        Operand::Mask(n) => n < 8,
-        Operand::Vec(n) => n < vectors,
-        Operand::Mem(a) => {
-            a.base.is_none_or(|b| b < 16)
-                && a.index.is_none_or(|(index, scale)| {
-                    let exists = match arg {
-                        Arg::Vsib(..) if evex => index < 32,
-                        Arg::Vsib(..) => index < 16,
-                        // 4 in the `SIB` byte says there is no index.
-                        _ => index < 16 && index != 4,
-                    };
-
-                    exists && matches!(scale, 1 | 2 | 4 | 8)
-                })
-        }
-        Operand::Imm(_) => true,
-    }
-}
-
-/// [`lengths`], with the MMX length of the legacy integer instructions that have one.
-fn lengths_of(sem: Sem, enc: &Enc) -> Vec<u16> {
-    let mut out = lengths(sem, enc).to_vec();
-
-    if mmx(sem, enc) {
-        out.push(8);
-    }
-
-    out
-}
-
-/// Whether the legacy encoding has a 64-bit MMX form: the same opcode without `66`.
-#[must_use]
-pub fn mmx(sem: Sem, enc: &Enc) -> bool {
-    use jaic_isa::x64::{B2, Lane, Shift, Ty};
-
-    let Sem::Vector(op) = sem else {
-        return false;
-    };
-
-    // `andpd` and its family are SSE only.
-    let float_logic = enc.map == Map::M0F && (0x54..=0x57).contains(&enc.op);
-
-    if enc.space != Space::Legacy || enc.pp != Pp::P66 || float_logic {
-        return false;
-    }
-
-    match op {
-        VOp::Lanes(lane, ty, false) => match lane {
-            Lane::Add | Lane::Sub => true,
-            Lane::And | Lane::Or | Lane::Xor | Lane::AndNot => true,
-            Lane::CmpEq | Lane::CmpGt => ty != Ty::I64,
-            Lane::Mul => ty == Ty::I16,
-            Lane::MinS | Lane::MaxS => ty == Ty::I16,
-            Lane::MinU | Lane::MaxU => ty == Ty::I8,
-            _ => false,
-        },
-        VOp::Shift(kind, ty) => !(kind == Shift::Arith && ty == Ty::I64),
-        VOp::Bin(b, ty) => !matches!(b, B2::Shlv | B2::Shrv | B2::Sarv) && ty != Ty::I64,
-        VOp::Horizontal(_, _, ty) => matches!(ty, Ty::I16 | Ty::I32),
-        VOp::Pmaddwd
-        | VOp::Pmaddubsw
-        | VOp::Psadbw
-        | VOp::MulEven(false)
-        | VOp::Pshufb
-        | VOp::Palignr => true,
-        VOp::Unpack(_, ty) => ty != Ty::I64,
-        VOp::Pack(from, unsigned) => !(from == Ty::I32 && unsigned),
-        _ => false,
-    }
-}
-
-/// The bytes of an immediate operand of `arg` at this operand size.
-fn imm_bytes(arg: u8, size: u16) -> u16 {
-    if arg == 0 {
-        size.min(4)
-    } else {
-        u16::from(arg)
-    }
-}
-
-fn accepts(enc: &Enc, arg: Arg, operand: Operand, size: u16) -> bool {
-    match (arg, operand) {
-        (Arg::Reg(class, _) | Arg::RegMem(class, ..), Operand::Gpr(_)) => class == Class::Gpr,
-        (Arg::Reg(class, _) | Arg::RegMem(class, ..), Operand::Vec(_)) => class == Class::Vec,
-        (Arg::Reg(class, _) | Arg::RegMem(class, ..), Operand::Mask(_)) => class == Class::Mask,
-        (Arg::Mem(_) | Arg::RegMem(..) | Arg::Vsib(..), Operand::Mem(_)) => true,
-        (Arg::Cl, Operand::Gpr(register)) => register == 1,
-        (Arg::One, Operand::Imm(value)) => value == 1,
-        (Arg::Imm(bytes), Operand::Imm(value)) => {
-            let bytes = imm_bytes(bytes, size);
-
-            if bytes >= 8 {
-                return true;
-            }
-
-            let bits = u32::from(bytes) * 8;
-            // Sign-extended immediates must be signed values; the others may be either.
-            let sign_extended =
-                matches!(enc.op, 0x83 | 0x6b) && enc.map == Map::One || (size == 8 && bytes == 4);
-            let high = if sign_extended {
-                (1i64 << (bits - 1)) - 1
-            } else {
-                (1i64 << bits) - 1
-            };
-
-            (-(1i64 << (bits - 1))..=high).contains(&value)
-        }
-        _ => false,
-    }
-}
 
 /// The operands that go into the instruction's bytes, split into registers and memory on one
 /// side and immediates on the other.
@@ -195,7 +17,7 @@ fn split(insn: &Insn<'_>) -> (Vec<Operand>, Vec<(i64, u16)>) {
         match (arg, operand) {
             (Arg::Cl | Arg::One, _) => {}
             (Arg::Imm(bytes), Operand::Imm(value)) => {
-                immediates.push((value, imm_bytes(bytes, insn.size)));
+                immediates.push((value, immediate_bytes(bytes, insn.size)));
             }
             _ => places.push(operand),
         }
@@ -272,7 +94,7 @@ fn place(insn: &Insn<'_>, places: &[Operand]) -> Placed {
             p.rm = places.first().copied();
         }
         Layout::O => p.opcode = places.first().map_or(0, |&o| number(o)),
-        Layout::Zo | Layout::Str | Layout::Missing => {}
+        Layout::Zo | Layout::Str => {}
         Layout::Is4 => {
             p.reg = number(places[0]);
             p.vvvv = number(places[1]);
@@ -462,13 +284,15 @@ pub fn encode(insn: &Insn<'_>) -> Vec<u8> {
                 }
                 _ => (p.vvvv >> 4) & 1,
             };
-            let length = match insn.length {
-                32 => 1,
-                64 => 2,
+            // With `EVEX.b` on registers, the length bits are the rounding mode.
+            let length = match (insn.round, insn.length) {
+                (Some(mode), _) => mode,
+                (None, 32) => 1,
+                (None, 64) => 2,
                 _ => 0,
             };
             let (aaa, zero) = insn.mask.map_or((0, 0), |(k, z)| (k & 7, u8::from(z)));
-            let b_bit = u8::from(insn.broadcast);
+            let b_bit = u8::from(insn.broadcast || insn.round.is_some());
 
             out.extend([
                 0x62,
@@ -567,17 +391,32 @@ fn size_keyword(bytes: u16) -> &'static str {
     }
 }
 
-fn address_text(address: Address, index_bytes: Option<u16>) -> String {
+/// What to write for a register instead of its name: asked with whether it is a vector
+/// register, its number and the bytes the operand takes of it.
+pub type Names<'a> = dyn Fn(bool, u8, u16) -> Option<String> + 'a;
+
+fn named_gpr(names: &Names<'_>, register: u8, bytes: u16) -> String {
+    names(false, register, bytes).unwrap_or_else(|| gpr_name(register, bytes))
+}
+
+fn named_vector(names: &Names<'_>, register: u8, bytes: u16, mmx: bool) -> String {
+    (!mmx)
+        .then(|| names(true, register, bytes))
+        .flatten()
+        .unwrap_or_else(|| vector_name(register, bytes, mmx))
+}
+
+fn address_text(address: Address, index_bytes: Option<u16>, names: &Names<'_>) -> String {
     let mut parts = Vec::new();
 
     if let Some(base) = address.base {
-        parts.push(gpr_name(base, 8));
+        parts.push(named_gpr(names, base, 8));
     }
 
     if let Some((index, scale)) = address.index {
         let name = match index_bytes {
-            Some(bytes) => vector_name(index, bytes, false),
-            None => gpr_name(index, 8),
+            Some(bytes) => named_vector(names, index, bytes, false),
+            None => named_gpr(names, index, 8),
         };
 
         parts.push(format!("{name}*{scale}"));
@@ -635,6 +474,12 @@ fn mnemonic(insn: &Insn<'_>) -> String {
 /// The instruction in Intel syntax, as `llvm-mc` reads it.
 #[must_use]
 pub fn text(insn: &Insn<'_>) -> String {
+    text_named(insn, &|_, _, _| None)
+}
+
+/// [`text`], with the registers `names` answers for written its way: a backend's placeholders.
+#[must_use]
+pub fn text_named(insn: &Insn<'_>, names: &Names<'_>) -> String {
     let sem = insn.instruction.sem();
     let shape = operands(sem, insn.enc);
     let mmx = insn.length == 8;
@@ -650,13 +495,14 @@ pub fn text(insn: &Insn<'_>) -> String {
             (Arg::Vsib(index, element), Operand::Mem(a)) => format!(
                 "{}{}",
                 size_keyword(element),
-                address_text(a, Some(bytes(index).max(16)))
+                address_text(a, Some(bytes(index).max(16)), names)
             ),
             (Arg::Mem(width) | Arg::RegMem(_, _, width), Operand::Mem(a)) => {
                 let keyword = if matches!(sem, Sem::Core(jaic_isa::x64::Op::Lea)) {
                     ""
-                } else if mmx {
-                    // An MMX source is 64 bits, or 32 for the low-half unpacks.
+                } else if mmx && !matches!(sem, Sem::Vector(VOp::MovScalarInt(_))) {
+                    // An MMX source is 64 bits, or 32 for the low-half unpacks. `movd` and
+                    // `movq` say their own width.
                     let unpacks_low = matches!(sem, Sem::Vector(VOp::Unpack(false, _)));
 
                     size_keyword(if unpacks_low {
@@ -674,18 +520,18 @@ pub fn text(insn: &Insn<'_>) -> String {
                     format!(
                         "{}{}{{1to{}}}",
                         size_keyword(element),
-                        address_text(a, None),
+                        address_text(a, None, names),
                         bytes(width) / element.max(1)
                     )
                 } else {
-                    format!("{keyword}{}", address_text(a, None))
+                    format!("{keyword}{}", address_text(a, None, names))
                 }
             }
             (Arg::Reg(_, width) | Arg::RegMem(_, width, _), Operand::Gpr(n)) => {
-                gpr_name(n, bytes(width))
+                named_gpr(names, n, bytes(width))
             }
             (Arg::Reg(_, width) | Arg::RegMem(_, width, _), Operand::Vec(n)) => {
-                vector_name(n, bytes(width), mmx)
+                named_vector(names, n, bytes(width), mmx)
             }
             (_, Operand::Mask(n)) => format!("k{n}"),
             other => unreachable!("an operand the shape does not take: {other:?}"),
@@ -698,6 +544,14 @@ pub fn text(insn: &Insn<'_>) -> String {
         if zero {
             first.push_str(" {z}");
         }
+    }
+
+    if let Some(mode) = insn.round {
+        // Before an integer source, after every other operand.
+        let integer = matches!(insn.operands.last(), Some(Operand::Gpr(_)));
+        let at = args.len() - usize::from(integer);
+
+        args.insert(at, round_decoration(sem, mode).to_owned());
     }
 
     let mnemonic = mnemonic(insn);

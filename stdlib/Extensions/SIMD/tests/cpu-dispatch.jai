@@ -58,7 +58,7 @@ tiers :: () {
     }
 
     #if ARCHITECTURE == .X86 {
-        check(!f.avx2 && !f.avx512, "wide vectors on 32-bit x86, which cannot ask the operating system");
+        check(!f.sse42 && !f.avx2 && !f.avx512 && !f.sha, "features on 32-bit x86, which has no #asm to ask with");
     }
 
     best := SIMD.best_vector_tier();

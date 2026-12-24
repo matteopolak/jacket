@@ -1183,32 +1183,12 @@ fn branches_loops_and_values_across_blocks() {
     }));
 }
 
-fn refusal(p: Program, target: Target) -> String {
-    test_support::direct::build(Input::Program(p), target, Via::TextAsm)
-        .expect_err("the lowering refuses this")
-}
-
 #[test]
 #[cfg_attr(
     not(target_os = "linux"),
     ignore = "runs arm64 Linux programs, natively or under qemu-aarch64: needs a Linux host"
 )]
-fn what_arm64_does_not_do_is_refused_by_name() {
-    let p = main_only(|b, _| {
-        let n = b.iconst(Ty::I64, 39);
-        let r = b
-            .intrinsic(Intrinsic::Syscall, vec![n, n, n, n, n, n, n], &[Ty::I64])
-            .get(0);
-
-        b.ret(vec![r]);
-    });
-
-    assert_eq!(
-        refusal(p, arm64()),
-        "direct does not support `syscall`, an x86-64 instruction, on aarch64-linux (arm64), in 'main'"
-    );
-
-
+fn a_call_with_more_arguments_than_registers_runs() {
     // 30 integer arguments: 22 of them pass through a scratch register, so the call holds only
     // the eight argument registers and runs (the reference allocator refused it).
     let p = program(vec![

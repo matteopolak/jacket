@@ -1,14 +1,20 @@
 // Close to the machine: inline x64 assembly with #asm, and the 128-bit float.
 
 demo_machine :: () {
-    // #asm blocks name Jai variables directly. jaic lowers each instruction
-    // to plain operations, so the same block runs natively and in the browser.
+    // `#asm` is x86-64 only, so a program for another CPU needs a plain path next to each
+    // block. Both paths print the same, and the block also runs at compile time on any machine.
     word: u64 = 0x0123_4567_89ab_cdef;
 
-    #asm {
-        mov swapped:, word;
-        bswap swapped;
-        mov word, swapped;
+    #if CPU == .X64 {
+        #asm {
+            mov swapped:, word;
+            bswap swapped;
+            mov word, swapped;
+        }
+    } else {
+        swapped: u64;
+        for 0..7 swapped = swapped << 8 | ((word >> cast(u64) (it * 8)) & 0xff);
+        word = swapped;
     }
 
     print("bswap reverses the bytes: 0x%\n", formatInt(word, base = 16));
@@ -16,9 +22,14 @@ demo_machine :: () {
     bits: u64 = 0b1011_0000_1111;
     ones, leading: u64;
 
-    #asm {
-        popcnt ones, bits;
-        lzcnt leading, bits;
+    #if CPU == .X64 {
+        #asm {
+            popcnt ones, bits;
+            lzcnt leading, bits;
+        }
+    } else {
+        ones = cast(u64) bit_count(bits);
+        leading = cast(u64) leading_zeros(bits);
     }
 
     print("0b% has % bits set and % leading zeros\n", formatInt(bits, base = 2), ones, leading);
@@ -28,7 +39,14 @@ demo_machine :: () {
     low: u64 = 0xffff_ffff_ffff_ffff;
     three: u64 = 3;
 
-    #asm { mul high, low, three; }
+    #if CPU == .X64 {
+        #asm { mul high, low, three; }
+    } else {
+        product := cast(u128) low * cast(u128) three;
+        high = cast(u64) (product >> 64);
+        low = cast,trunc(u64) product;
+    }
+
     print("(2^64 - 1) * 3 = % * 2^64 + %\n", high, low);
 
     // float128 is IEEE binary128: a 113-bit mantissa, in software where the

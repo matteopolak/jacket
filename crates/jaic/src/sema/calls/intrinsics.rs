@@ -74,11 +74,8 @@ impl Compiler {
             "abs" | "fabs" => ir::Intrinsic::Fabs,
             "multiply_64bits_with_overflow" => ir::Intrinsic::MulWide,
             "rdtsc" => {
-                self.require_x86_64("rdtsc", span)?;
-
-                ir::Intrinsic::X86Timestamp {
-                    aux: false,
-                }
+                self.require_x64_rdtsc(span)?;
+                ir::Intrinsic::CycleCounter
             }
             "get_cpu_cycle_count" => {
                 if self.options.cpu() == TargetCpu::Wasm {
@@ -175,10 +172,8 @@ impl Compiler {
             );
         }
 
-        if matches!(
-            op,
-            ir::Intrinsic::X86Timestamp { .. } | ir::Intrinsic::CycleCounter
-        ) && (!values.is_empty() || returns.as_slice() != [Ty::I64])
+        if matches!(op, ir::Intrinsic::CycleCounter)
+            && (!values.is_empty() || returns.as_slice() != [Ty::I64])
         {
             return err(
                 Code::CallRequiresNoArguments,
@@ -307,6 +302,18 @@ impl Compiler {
     /// `black_box(value)`: `value` unchanged, but unknown to the optimizer. A scalar goes through
     /// an operation that takes and returns it; an aggregate is copied to a fresh stack slot that
     /// the operation may read and write, and the slot is the result.
+    fn require_x64_rdtsc(&self, span: Span) -> Result<()> {
+        if self.options.cpu() == TargetCpu::X64 {
+            return Ok(());
+        }
+
+        err(
+            Code::AsmTargetMismatch,
+            span,
+            "`rdtsc` is an x86-64 instruction; put the call in `#if CPU == .X64`",
+        )
+    }
+
     fn emit_black_box(
         &mut self,
         f: &mut FnCtx,
@@ -636,11 +643,6 @@ fn intrinsic_memory_effects(
             reads: 0b110,
             writes: 0b1,
             count: Some(3),
-        }),
-        ir::Intrinsic::StringCompare(..) => Some(Memory {
-            reads: 0b11,
-            writes: 0,
-            count: None,
         }),
         ir::Intrinsic::X86Sha(..) | ir::Intrinsic::ArmSha(_) => {
             let sources = sha_sources(op);

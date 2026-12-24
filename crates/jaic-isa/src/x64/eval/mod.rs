@@ -19,8 +19,7 @@ mod vector;
 
 use super::insn::{Address, Insn, Operand};
 use super::{
-    Arg, Class, Enc, Layout, Op, Sem, Space, VOp, W, Width, alignment, broadcast_element,
-    memory_element,
+    Arg, Class, Enc, Op, Sem, Space, VOp, W, Width, alignment, broadcast_element, memory_element,
 };
 use crate::{Fault, Memory};
 
@@ -403,8 +402,20 @@ impl Run<'_, '_, '_> {
 /// # Errors
 /// See [`Fault`]. Registers and memory written before a fault stay written.
 pub fn run(insn: &Insn<'_>, state: &mut State<'_>) -> Result<(), Fault> {
-    if insn.enc.layout == Layout::Missing {
-        return Err(Fault::Unsupported("an instruction no processor has"));
+    // An embedded rounding mode stands in for `MXCSR`'s for this instruction.
+    if let Some(mode) = insn.round {
+        let held = state.mxcsr;
+        let plain = Insn {
+            round: None,
+            ..*insn
+        };
+
+        state.mxcsr = held & !(3 << 13) | u32::from(mode) << 13;
+        let result = run(&plain, state);
+
+        state.mxcsr = held;
+
+        return result;
     }
 
     let sem = insn.instruction.sem();

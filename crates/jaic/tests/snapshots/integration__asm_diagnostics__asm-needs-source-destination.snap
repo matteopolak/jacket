@@ -1,7 +1,0 @@
----
-source: crates/jaic/tests/asm_diagnostics.rs
----
-<added string 1>:1:60: error[asm-needs-source-destination]: `movzx` needs source and destination sizes
-    main :: () { x: s64 = 1; y: s64 = 2; p: *u8 = null; #asm { movzx x, y; } }
-                                                               ^^^^^^^^^^
-help: write the sizes after the mnemonic, as in `movzxbw` (byte to word) or `movsxwq` (word to quadword)

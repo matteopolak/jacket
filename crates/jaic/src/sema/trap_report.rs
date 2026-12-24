@@ -525,9 +525,7 @@ fn help_for(kind: TrapKind) -> Option<String> {
                 "the value is not one of the enum's members (was it cast from an integer, or left uninitialized?); add a `case;` to handle other values"
             }
             ir::CheckReason::DivideByZero => "check the divisor against zero first",
-            ir::CheckReason::AsmDivide
-            | ir::CheckReason::NullPointer
-            | ir::CheckReason::AtomicAlignment => return None,
+            ir::CheckReason::NullPointer | ir::CheckReason::AtomicAlignment => return None,
         },
         TrapKind::NullPointer => {
             "check the pointer against null before using it, or make sure it is set"

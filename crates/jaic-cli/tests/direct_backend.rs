@@ -121,31 +121,15 @@ fn a_shared_object_with_an_exported_function_links() {
 #[cfg(all(target_os = "linux", target_arch = "x86_64"))]
 fn a_declined_build_counts_the_functions() {
     let dir = TempDir::new("direct-backend-declined");
-    let syscall = |name: &str| {
-        format!(
-            "#program_export \"{name}\"\n\
-             {name} :: (fd: s64, data: *u8, count: s64) -> s64 #c_call {{\n\
-                 result: s64 = ---;\n\
-                 #asm SYSCALL_SYSRET {{\n\
-                     clobber_c: gpr === c;\n\
-                     clobber_11: gpr === 11;\n\
-                     mov.q number: gpr === a, 1;\n\
-                     mov.q third: gpr === d, count;\n\
-                     mov.q second: gpr === si, data;\n\
-                     mov.q first: gpr === di, fd;\n\
-                     syscall clobber_c, clobber_11, number, third, first, second;\n\
-                     mov result, number;\n\
-                 }}\n\
-                 return result;\n\
-             }}\n"
-        )
+    let declined = |name: &str| {
+        format!("#program_export \"{name}\"\n{name} :: () #c_call {{\n    pause();\n}}\n")
     };
     let source = dir.write(
         "two.jai",
         format!(
-            "{}{}main :: () {{}}\n",
-            syscall("write_one"),
-            syscall("write_two")
+            "pause :: () #intrinsic \"llvm.x86.sse2.pause\";\n{}{}main :: () {{}}\n",
+            declined("first"),
+            declined("second")
         ),
     );
     let out = test_support::jaic!()
@@ -165,7 +149,7 @@ fn a_declined_build_counts_the_functions() {
 
     assert!(!out.status.success(), "{stderr}");
     assert!(
-        stderr.contains("in 'write_one' (2 functions declined in all)"),
+        stderr.contains("in 'first' (2 functions declined in all)"),
         "{stderr}"
     );
 }

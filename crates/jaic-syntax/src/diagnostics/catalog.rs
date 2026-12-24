@@ -515,18 +515,6 @@ catalog! {
     }
 
     "checker/asm" => {
-        AsmRequiresX8664 = "asm-requires-x86-64", Error,
-            "an `#asm` instruction or intrinsic that only exists on x86-64, used for another target";
-        AsmRegisterSize = "asm-register-size", Error,
-            "an `#asm` operand that is the wrong register size for its instruction";
-        AsmSyscallArgumentOperand = "asm-syscall-argument-operand", Error,
-            "a `syscall` argument operand must be a register pinned to di, si, d, 10, 8 or 9";
-        AsmLeaSource = "asm-lea-source", Error,
-            "#asm lea source must be a bracketed address expression";
-        AsmInvalidOperandSizes = "asm-invalid-operand-sizes", Error,
-            "invalid operand sizes in `<…>`";
-        AsmNeedsSourceDestination = "asm-needs-source-destination", Error,
-            "`<…>` needs source and destination sizes (for example movzxbw)";
         AsmVectorOperand = "asm-vector-operand", Error,
             "an `#asm` vector operand, size suffix or index that the instruction does not accept";
         AsmSizeSuffix = "asm-size-suffix", Error,
@@ -557,14 +545,14 @@ catalog! {
             "an `#asm` immediate that does not fit or is not allowed there";
         AsmCannotTakeLock = "asm-cannot-take-lock", Error,
             "`<name>` cannot take the lock_ prefix";
-        AsmNeedsElementSize = "asm-needs-element-size", Error,
-            "`<name>` needs an element size (.b/.w/.d/.q)";
-        AsmCacheOperation = "asm-cache-operation", Error,
-            "<name> cache operation is not implemented";
-        AsmOnlyInt3 = "asm-only-int-3", Error,
-            "only 'int 3' is supported (software interrupts have no meaning outside the OS)";
-        AsmExpectedGeneralPurpose = "asm-expected-general-purpose", Error,
-            "expected a general-purpose register or memory operand";
+        AsmRegisters = "asm-registers", Error,
+            "more registers than the processor has, or one variable needed in two";
+        AsmOperandChanged = "asm-operand-changed", Error,
+            "an `#asm` operand computed from a variable the block has already changed";
+        AsmUnsetFlag = "asm-unset-flag", Error,
+            "an instruction reads a flag its `#asm` block never set";
+        AsmTargetMismatch = "asm-target-mismatch", Error,
+            "`#asm` for one processor in code built for another";
     }
 
     "checker/binary" => {

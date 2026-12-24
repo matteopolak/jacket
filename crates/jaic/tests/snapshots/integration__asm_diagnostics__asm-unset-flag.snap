@@ -1,0 +1,7 @@
+---
+source: crates/jaic/tests/asm_diagnostics.rs
+---
+<added string 1>:1:45: error[asm-unset-flag]: `adc` reads a flag this block has not set
+    main :: () { x: s64 = 1; y: s64 = 2; #asm { adc x, y; } }
+                                                ^^^^^^^^
+help: flags do not last past a block: set them earlier in the same block

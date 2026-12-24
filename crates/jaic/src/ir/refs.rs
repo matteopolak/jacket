@@ -129,7 +129,8 @@ impl Func {
                     | Inst::Vector {
                         ..
                     }
-                    | Inst::Intrinsic(_) => true,
+                    | Inst::Intrinsic(_)
+                    | Inst::Asm(_) => true,
                 };
 
                 if !kept {
@@ -329,7 +330,8 @@ impl Func {
                     | Inst::Vector {
                         ..
                     }
-                    | Inst::Intrinsic(_) => inst.hash(state),
+                    | Inst::Intrinsic(_)
+                    | Inst::Asm(_) => inst.hash(state),
                 }
             }
 

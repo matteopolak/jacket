@@ -71,17 +71,28 @@ fn build(backend: &str, target: Option<&str>, dir: &TempDir, name: &str) -> std:
     let stderr = String::from_utf8_lossy(&build.stderr);
 
     assert!(build.status.success(), "{backend} {target:?}: {stderr}");
-    let falls_back = backend == "cranelift" && target.is_none() && !cranelift_builds_here();
+    // Cranelift leaves a program to LLVM where it cannot build the target, and for the `#asm`
+    // blocks that ask an x86-64 processor what it has.
+    let x86 = target.map_or(cfg!(target_arch = "x86_64"), |t| t.starts_with("x86_64"));
+    let refused = if backend != "cranelift" {
+        None
+    } else if target.is_none() && !cranelift_builds_here() {
+        Some("the target")
+    } else {
+        x86.then_some("an `#asm` block")
+    };
 
-    assert_eq!(
-        stderr.contains("fallback: Cranelift does not support the target"),
-        falls_back,
-        "{backend} {target:?}: {stderr}"
-    );
-    assert!(
-        falls_back || !stderr.contains("fallback"),
-        "{backend} {target:?}: {stderr}"
-    );
+    match refused {
+        Some(what) => assert!(
+            stderr.contains(&format!("fallback: Cranelift does not support {what}")),
+            "{backend} {target:?}: {stderr}"
+        ),
+        None => assert!(
+            !stderr.contains("fallback"),
+            "{backend} {target:?}: {stderr}"
+        ),
+    }
+
     exe
 }
 

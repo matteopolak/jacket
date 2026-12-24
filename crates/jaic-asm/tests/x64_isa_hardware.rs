@@ -761,10 +761,6 @@ fn the_processor_and_the_evaluator_agree() {
         }
 
         for enc in instruction.encodings() {
-            if enc.layout == Layout::Missing {
-                continue;
-            }
-
             let shape = operands(sem, enc);
             let memory_forms: &[bool] = if shape.iter().any(|a| matches!(a, Arg::RegMem(..))) {
                 &[false, true]
@@ -865,6 +861,7 @@ fn check(
         length,
         mask: c.mask,
         broadcast: false,
+        round: None,
     };
     let before = c.cpu.clone();
     let initial = c.window.bytes;

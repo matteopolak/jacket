@@ -417,7 +417,8 @@ impl Builder {
                 ..
             }
             | Inst::Call(_)
-            | Inst::Intrinsic(_) => self.last_store = None,
+            | Inst::Intrinsic(_)
+            | Inst::Asm(_) => self.last_store = None,
         }
 
         let insts = &mut self.func.blocks[self.current.0 as usize].insts;

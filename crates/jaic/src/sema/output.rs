@@ -32,10 +32,6 @@ pub struct Output {
     pub packs: HashMap<PackKey, ir::GlobalId>,
     /// What compile-time code printed.
     pub output: Vec<u8>,
-    /// Spin lock word shared by `lock_cmpxchg8b`/`lock_cmpxchg16b` in `#asm` blocks.
-    pub asm_pair_lock: Option<ir::GlobalId>,
-    /// The AES S-boxes used by `aesenc` & co. in `#asm` blocks.
-    pub asm_aes_tables: Option<ir::GlobalId>,
     /// The declaration of each global variable of a host twin, so a pointer to one that a run
     /// returns can be matched with the target's own (`host_import`). Empty elsewhere.
     pub(in crate::sema) declared_globals:

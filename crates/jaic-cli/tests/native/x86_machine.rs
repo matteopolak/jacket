@@ -1,5 +1,5 @@
 //! The x86-64 `#asm` machine instructions (`pause`, fences, prefetch, `rdtsc`, `rdtscp`, `rdrand`,
-//! `rdseed` and, on Linux, `syscall`) in programs Cranelift writes, which run on an x86-64 host
+//! `rdseed` and, on Linux, `syscall`) in native programs, which run on an x86-64 host
 //! (`tests/compiler/semantics/x86-machine-run.jai`).
 #[cfg(target_arch = "x86_64")]
 #[test]
@@ -47,11 +47,14 @@ fn x86_machine_instructions_run(builds: &[(&str, &str)]) {
                 .lines()
                 .find(|line| line.trim_start().starts_with("codegen"))
                 .unwrap_or_default();
+            // Cranelift leaves `#asm` blocks to LLVM, and says so.
+            let expected = if backend == "cranelift" {
+                stderr.contains("fallback: Cranelift does not support an `#asm` block")
+            } else {
+                codegen.contains(backend) && !stderr.contains("fallback")
+            };
 
-            assert!(
-                codegen.contains(backend) && !stderr.contains("fallback"),
-                "{stderr}"
-            );
+            assert!(expected, "{backend}: {stderr}");
         }
 
         let run = Command::new(&exe).output().unwrap();

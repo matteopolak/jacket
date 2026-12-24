@@ -24,7 +24,11 @@ fn dynamic_packs_survive_continuation_unwind_and_rewind() {
     #program_export "jaic_wasi_green_control"
     get_control :: () -> *Control #no_context { return *control; }
     #program_export "jaic_wasi_frames_exhausted"
-    exhausted :: () #no_context { #asm { int3; } }
+    exhausted :: () #no_context {
+        // Traps natively and in WebAssembly.
+        zero: int;
+        zero = 1 / zero;
+    }
     #program_export "pthread_create"
     spawn :: () #no_context {}
     #program_export "jaic_wasi_suspend"

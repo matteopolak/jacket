@@ -35,6 +35,9 @@ pub struct Insn<'a> {
     pub mask: Option<(u8, bool)>,
     /// The memory operand is one element, repeated to the vector length (`{1to16}`).
     pub broadcast: bool,
+    /// An embedded rounding mode as `MXCSR` numbers them (`!n`, `!d`, `!u`, `!z`): 0 to
+    /// nearest, 1 down, 2 up, 3 toward zero. It implies that exceptions are suppressed.
+    pub round: Option<u8>,
 }
 
 impl Insn<'_> {
