@@ -111,6 +111,10 @@ missing_file :: () -> Response {
     return file_response("/nonexistent/for/sure.txt");
 }
 
+a_directory :: () -> Response {
+    return file_response(tprint("%/fixtures", #filepath));
+}
+
 // ---- Tests
 
 reading :: (base: string, server: *Server) {
@@ -436,7 +440,19 @@ files :: (base: string, server: *Server) {
     response = get_path(*client, tprint("%/missing-file", base));
     check(response.status == 404 && contains(body_of(response), "does not exist"), "a missing file is a 404: % %", response.status, body_of(response));
 
+    response = get_path(*client, tprint("%/directory", base));
+    check(response.status == 404 && contains(body_of(response), "does not exist"), "a directory is a 404: % %", response.status, header_of(response, "Content-Length"));
+
     stream := raw_connect(server);
+
+    send_text(stream, "HEAD /directory HTTP/1.1\r\nHost: t\r\n\r\n");
+
+    refused := read_responses(stream, 1, 2000, .HEAD);
+
+    check(refused.count == 1 && refused[0].status == 404, "HEAD of a directory is a 404: %", refused.count);
+    Io.close(stream);
+
+    stream = raw_connect(server);
 
     send_text(stream, "HEAD /file HTTP/1.1\r\nHost: t\r\n\r\n");
 
@@ -464,6 +480,7 @@ run_with :: (config: Server_Config, test: Server_Test) {
     get(*local, "/events", events);
     get(*local, "/file", small_file);
     get(*local, "/big-file", big_file);
+    get(*local, "/directory", a_directory);
     get(*local, "/missing-file", missing_file);
 
     run_server(*local, test);

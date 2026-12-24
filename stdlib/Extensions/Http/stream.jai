@@ -113,9 +113,9 @@ stream_response :: (produce: Stream_Producer, data: *void, content_type: string,
 
 // A response with the contents of the file at `path`, read in pieces as the client takes them
 // (`Content-Length` is the file's size when the response is sent). An empty `content_type` is
-// chosen from the file's extension (`application/octet-stream` when unknown). A file that cannot
-// be opened is a 404, or a 500 for any other failure; a file that shrinks while it is sent cuts
-// the connection.
+// chosen from the file's extension (`application/octet-stream` when unknown). A missing file, or a
+// path that is not a regular file (a directory, a pipe), is a 404 and any other failure to open it
+// a 500; a file that shrinks while it is sent cuts the connection.
 //
 // - path: the file to send.
 // - content_type: the `Content-Type` header value. Empty picks one from the extension.
@@ -330,6 +330,15 @@ flush :: (frame: *Stream_Frame, data: [] u8) -> bool {
 // send instead, when it cannot be.
 open_source :: no_inline (source: *Response_Source, error: *Http_Error) -> bool {
     if source.file.count == 0 return true;
+
+    // Asked before opening: a directory opens and reports a size, and opening a pipe waits for a writer.
+    info, stat_failure := Files.stat(source.file);
+
+    if !Files.failed(stat_failure) && info.kind != .FILE {
+        error.* = http_error(404, "the file does not exist");
+
+        return false;
+    }
 
     file, open_error := Io.open_file(source.file);
 
