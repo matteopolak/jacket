@@ -221,26 +221,36 @@ impl<'a> Curl<'a> {
         // error), so a file that was asked for and is not there is a failure as well.
         let saved = self.output.is_none_or(Path::exists);
 
-        outcome(
-            self.url,
-            output.status.success() && saved,
-            output.stdout,
-            &output.stderr,
-        )
+        let failure = if !output.status.success() {
+            Some(format!("curl stopped with {}", output.status))
+        } else if !saved {
+            Some("curl wrote no file".to_string())
+        } else {
+            None
+        };
+
+        outcome(self.url, failure, output.stdout, &output.stderr)
     }
 }
 
-/// The body of a request that `succeeded`, else the error that names `url` and what `curl`
-/// printed.
-fn outcome(url: &str, succeeded: bool, body: Vec<u8>, stderr: &[u8]) -> Result<Vec<u8>, String> {
-    if succeeded {
-        Ok(body)
-    } else {
-        Err(format!(
-            "could not fetch {url}: {}",
-            String::from_utf8_lossy(stderr).trim()
-        ))
-    }
+/// The body of a request without a `failure`, else the error that names `url` and what `curl` printed, or the `failure` when
+/// it printed nothing.
+fn outcome(
+    url: &str,
+    failure: Option<String>,
+    body: Vec<u8>,
+    stderr: &[u8],
+) -> Result<Vec<u8>, String> {
+    let Some(failure) = failure else {
+        return Ok(body);
+    };
+    let printed = String::from_utf8_lossy(stderr);
+    let reason = match printed.trim() {
+        "" => &failure,
+        printed => printed,
+    };
+
+    Err(format!("could not fetch {url}: {reason}"))
 }
 
 /// An HTTP answer: the status, the headers (names in lower case) and the body.
@@ -381,21 +391,20 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_failed_request_names_the_address_and_what_curl_printed() {
-        let error = outcome(
-            "https://h/f",
-            false,
-            Vec::new(),
-            b"curl: (22) The requested URL returned error: 404\n",
-        )
-        .unwrap_err();
+    fn a_failed_request_names_the_address_and_what_curl_printed_or_how_it_ended() {
+        let stopped = || Some("curl stopped with exit code: 22".to_string());
+        let printed = b"curl: (22) The requested URL returned error: 404\n";
 
         assert_eq!(
-            error,
+            outcome("https://h/f", stopped(), Vec::new(), printed).unwrap_err(),
             "could not fetch https://h/f: curl: (22) The requested URL returned error: 404"
         );
         assert_eq!(
-            outcome("https://h/f", true, b"x".to_vec(), b"").unwrap(),
+            outcome("https://h/f", stopped(), Vec::new(), b"").unwrap_err(),
+            "could not fetch https://h/f: curl stopped with exit code: 22"
+        );
+        assert_eq!(
+            outcome("https://h/f", None, b"x".to_vec(), b"").unwrap(),
             b"x"
         );
     }
