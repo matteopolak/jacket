@@ -373,6 +373,10 @@ impl Compiler {
             name: stored.name.clone(),
             file: files.get(stored.file as usize)?.0,
             line: stored.line,
+            result: match stored.result {
+                Some(at) => Some(*types.get(at as usize)?),
+                None => None,
+            },
             scopes: stored
                 .scopes
                 .iter()

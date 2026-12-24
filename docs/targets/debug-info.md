@@ -9,6 +9,8 @@ jaic main.jai -exe prog
 lldb --batch -o 'b main.jai:19' -o run -o bt -o 'frame variable' ./prog
 ```
 
+A procedure's result has its type, so a debugger prints what one returns (gdb `finish`). The debug formats give a procedure one result type, which is the first of several.
+
 A debugger on its own shows a `string` as the struct it is, a count and a pointer. The [visualizers](debugger-visualizers.md) make it show the text, and do the same for arrays, `Any`, `Table` and the rest.
 
 `-no_debug_info` turns debug information off, as does `options.emit_debug_info = .NONE` in a build program.
