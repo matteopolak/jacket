@@ -196,7 +196,13 @@ impl Parser<'_> {
     }
 
     fn parse_keyword_stmt(&mut self, backtick: bool) -> PResult<Stmt> {
-        match self.kw().and_then(Keyword::of) {
+        let keyword = self.kw().and_then(Keyword::of);
+
+        if let Some(keyword) = keyword.filter(|k| !backtick && k.only_starts_statements()) {
+            self.reject_keyword_before_colon(keyword)?;
+        }
+
+        match keyword {
             Some(Keyword::If) => self.parse_if(),
             Some(Keyword::Ifx) => self.parse_ifx_stmt(),
             Some(Keyword::While) => self.parse_while(),
@@ -216,6 +222,25 @@ impl Parser<'_> {
     }
 
     // -- simple statements --------------------------------------------------
+
+    /// `remove := 1;` or `for: int;`: the word starts a statement, so it would be read as that
+    /// statement and only fail at the colon.
+    fn reject_keyword_before_colon(&mut self, keyword: Keyword) -> PResult<()> {
+        let declares = match self.tok_at(1) {
+            Tok::Punct(P::ColonColon | P::ColonEq) => true,
+            // `for :name` and `while: value` are loops.
+            Tok::Punct(P::Colon) => !matches!(keyword, Keyword::For | Keyword::While),
+            _ => false,
+        };
+
+        if !declares {
+            return Ok(());
+        }
+
+        let name = self.ident("as the name")?;
+
+        self.reject_keyword_name(name, false).map(drop)
+    }
 
     /// Declaration, assignment or expression statement followed by `;`.
     pub(super) fn parse_terminated_simple(&mut self) -> PResult<Stmt> {
