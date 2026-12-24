@@ -258,7 +258,9 @@ mod tests {
         let interp = Interp::new(Box::new(crate::interp::host::NativeHost), layout);
         let code = two_stores();
         let values = [0x1000_0000_u64, 7];
-        let regs = interp.memory().registers(values.as_ptr().addr() as u64);
+        let regs = interp
+            .memory()
+            .registers(values.as_ptr().expose_provenance() as u64);
         let mut registers = [0; REGISTERS];
 
         registers[4] = cursor.map_or(0, |op| (&raw const code.ops[op]).addr() as u64);
