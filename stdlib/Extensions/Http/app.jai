@@ -44,6 +44,12 @@ Server_Config :: struct {
     // How long one write of a response may take; a slower client is disconnected.
     write_timeout := 30_000;
 
+    // The slowest a client may send a request body or take a response, in bytes a second, on average over the time
+    // the server spends waiting for it, after `data_rate_grace` milliseconds. 0 or less: no minimum. A slower sender
+    // gets 408, a slower reader is disconnected. A stream that has nothing to send is not measured.
+    min_data_rate := 240;
+    data_rate_grace := 10_000;
+
     // How long `stop` waits for requests in progress before it cuts connections off. Here 0 or less
     // does not mean no limit: the wait is over at once and connections are cut without waiting, so
     // there is no way to wait forever.

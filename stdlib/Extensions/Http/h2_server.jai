@@ -38,6 +38,8 @@ serve_h2 :: (connection: *Connection, link: Link) {
     conn.connection = connection;
     conn.app = server.app;
     conn.write_timeout = config.write_timeout;
+    conn.min_data_rate = config.min_data_rate;
+    conn.data_rate_grace = config.data_rate_grace;
     conn.idle_timeout = config.idle_timeout;
     conn.body_timeout = config.body_timeout;
     conn.max_header_list = config.max_head_size;
@@ -378,6 +380,7 @@ h2_serve_request :: (ctx: *H2_Server_Stream) {
     body.h2 = stream;
     body.collected = *ctx.collected;
     body.config = config;
+    body.write_credit = *ctx.conn.write_credit;
     body.limit = config.max_body_size;
     body.length = stream.declared;
     body.body.content_length = stream.declared;
@@ -582,9 +585,15 @@ h2_next_piece :: (frame: *Body_Frame) -> [] u8, Http_Error {
 
         error: Io.Io_Error;
 
-        Io.with_deadline(within(frame.config.body_timeout), #code {
+        start := now_ms();
+
+        Io.with_deadline(body_limit(frame), #code {
             error = Io.wait(*stream.changed);
         });
+
+        frame.waited += now_ms() - start;
+        frame.received += conn.data_received - stream.received_mark;
+        stream.received_mark = conn.data_received;
 
         if error == .TIMED_OUT return .[], refuse(frame, http_error(408, "the request body was not received in time"));
 

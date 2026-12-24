@@ -605,6 +605,83 @@ large_response :: (base: string, server: *Server) {
     check(header_of(streamed_result, "grpc-status") == "0", "stream terminal fields reach peer");
 }
 
+// A peer that widens a stream's window a byte at a time, each inside `write_timeout`, is cut off by the rate.
+trickled_window :: (base: string, server: *Server) {
+    peer := connect_peer(server, preface = false);
+
+    defer disconnect(peer);
+
+    out: [..] u8;
+    out.allocator = temp;
+
+    add_bytes(*out, H2_PREFACE.data, H2_PREFACE.count);
+    h2_put_settings(*out, .[.{ id = cast(u16) H2_Setting.INITIAL_WINDOW_SIZE, value = 0 }]);
+    send_bytes(peer, out);
+    handshake(peer);
+
+    id := request(peer, "GET", "/big");
+    reset := false;
+
+    for 1..100 {
+        out.count = 0;
+        h2_put_window_update(*out, id, 1);
+        send_bytes(peer, out);
+
+        while !reset {
+            frame := next_frame(peer, 50);
+
+            if !frame.ok break;
+
+            reset = frame.header.type == .RST_STREAM && frame.header.stream == id;
+        }
+
+        if reset break;
+    }
+
+    check(reset, "the trickled stream was not reset");
+}
+
+// The same for a request body that arrives a byte at a time: 408.
+trickled_upload :: (base: string, server: *Server) {
+    peer := connect_peer(server);
+
+    defer disconnect(peer);
+
+    handshake(peer);
+
+    id := request(peer, "POST", "/echo", end_stream = false);
+    status := 0;
+    out: [..] u8;
+    out.allocator = temp;
+
+    for 1..100 {
+        out.count = 0;
+        h2_put_data(*out, id, .[#char "x"], false);
+        send_bytes(peer, out);
+
+        while !status {
+            frame := next_frame(peer, 50);
+
+            if !frame.ok break;
+
+            if frame.header.type == .HEADERS && frame.header.stream == id {
+                block, _ := h2_headers_payload(frame.header.flags, frame.payload);
+                decoded: Hpack_Block;
+
+                check(hpack_decode(*peer.decoder, block, 64 * 1024, *decoded) == .NO_ERROR, "the response head decodes");
+
+                for decoded.fields if it.name == ":status" status = parse_int(it.value);
+
+                hpack_block_free(*decoded);
+            }
+        }
+
+        if status break;
+    }
+
+    check(status == 408, "a trickled upload: %", status);
+}
+
 // A request body larger than the window the server gives: the peer has to wait for the server's updates.
 large_request :: (base: string, server: *Server) {
     peer := connect_peer(server);
@@ -1268,6 +1345,15 @@ main :: () {
     run_server(*app, request_targets_and_hosts);
     run_server(*app, ping_flood);
     run_server(*app, shutdown);
+
+    app.config.min_data_rate = 500;
+    app.config.data_rate_grace = 500;
+
+    run_server(*app, trickled_window);
+    run_server(*app, trickled_upload);
+
+    app.config.min_data_rate = 240;
+    app.config.data_rate_grace = 10_000;
 
     get(*small_app, "/sleepy", sleepy);
     get(*small_app, "/ping", ping);

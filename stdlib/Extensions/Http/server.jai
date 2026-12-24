@@ -689,6 +689,7 @@ serve_connection :: (connection: *Connection) { // jailint: allow(cognitive_comp
 
     peer := stream.peer;
     write_error: Io.Io_Error;
+    write_credit := config.data_rate_grace;
 
     limits: Limits;
 
@@ -739,9 +740,7 @@ serve_connection :: (connection: *Connection) { // jailint: allow(cognitive_comp
             if pending.count == 0 {
                 // About to wait for the client: it gets what it is owed first.
                 if out.count > 0 {
-                    Io.with_deadline(within(config.write_timeout), #code {
-                        _, write_error = Io.write(stream.writer, out);
-                    });
+                    write_error = paced_write(stream.writer, out, config.write_timeout, config.min_data_rate, config.data_rate_grace, *write_credit);
 
                     if write_error != .NONE return;
 
@@ -910,6 +909,7 @@ serve_connection :: (connection: *Connection) { // jailint: allow(cognitive_comp
         body.out = *out;
         body.collected = *body_buffer;
         body.config = config;
+        body.write_credit = *write_credit;
         body.limit = config.max_body_size;
         body.codings = head.codings;
         body.length = ifx head.body == .LENGTH then head.content_length else -1;
@@ -964,9 +964,7 @@ serve_connection :: (connection: *Connection) { // jailint: allow(cognitive_comp
         large := response.body.count >= LARGE_BODY && request.method != .HEAD && body_allowed(response.status);
 
         if large || out.count >= RETAIN_OUTPUT {
-            Io.with_deadline(within(config.write_timeout), #code {
-                _, write_error = Io.write(stream.writer, out);
-            });
+            write_error = paced_write(stream.writer, out, config.write_timeout, config.min_data_rate, config.data_rate_grace, *write_credit);
 
             if write_error != .NONE return;
 
@@ -976,9 +974,7 @@ serve_connection :: (connection: *Connection) { // jailint: allow(cognitive_comp
         }
 
         if large {
-            Io.with_deadline(within(config.write_timeout), #code {
-                _, write_error = Io.write(stream.writer, response.body);
-            });
+            write_error = paced_write(stream.writer, response.body, config.write_timeout, config.min_data_rate, config.data_rate_grace, *write_credit);
 
             if write_error != .NONE return;
         }
@@ -992,9 +988,7 @@ serve_connection :: (connection: *Connection) { // jailint: allow(cognitive_comp
         trim(parser, RETAIN_HEAD);
 
         if !keep_alive {
-            Io.with_deadline(within(config.write_timeout), #code {
-                _, write_error = Io.write(stream.writer, out);
-            });
+            write_error = paced_write(stream.writer, out, config.write_timeout, config.min_data_rate, config.data_rate_grace, *write_credit);
 
             answered_last = write_error == .NONE;
 
