@@ -402,10 +402,16 @@ pub fn run(input: Input<'_>, target: Target, via: Via) -> Result<Ran, String> {
         return Err(format!("no runner for {target} programs on {host}"));
     };
     let output = command.args(args).output().map_err(|e| e.to_string())?;
+    let mut stdout = String::from_utf8_lossy(&output.stdout).into_owned();
+
+    // The C driver's `printf` writes in text mode: the lines of a Windows program end in CRLF.
+    if cfg!(windows) && target == host {
+        stdout = stdout.replace("\r\n", "\n");
+    }
 
     Ok(Ran {
         status: output.status.code(),
-        stdout: String::from_utf8_lossy(&output.stdout).into_owned(),
+        stdout,
         stderr: String::from_utf8_lossy(&output.stderr).into_owned(),
     })
 }
