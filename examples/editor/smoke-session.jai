@@ -244,6 +244,9 @@ show_state :: (ui: *UI_State, ed: *Editor, state: string) {
         }
 
         bump(ed.popup_rev);
+    } else if state == "debug" {
+        check(stop_at_the_print(ui, ed), "the picture's program stops at its print");
+        for 1..4 step(ui);
     } else if state == "terminal" {
         show_terminal(ed, ed.root);
 
@@ -724,6 +727,7 @@ run_smoke :: (gpu_frame: bool = false) {
     free(*metrics);
 
     language_smoke(*ui, *ed, root);
+    debugger_smoke(*ui, *ed, root);
 
     free(*ui);
     close_editor(*ed);
@@ -737,6 +741,120 @@ run_smoke :: (gpu_frame: bool = false) {
     }
 
     print("\nall checks passed\n");
+}
+
+// The program the debugger checks run.
+DEBUGGED :: #string END
+#import "Basic";
+
+Point :: struct {
+    x: int;
+    y: int;
+}
+
+main :: () {
+    point := Point.{3, 4};
+    total := point.x + point.y;
+    print("total %\n", total);
+}
+END
+
+// Step frames until `done` answers true, for as long as a build of a small program may take.
+wait_for_debugger :: (ui: *UI_State, ed: *Editor, done: (ed: *Editor) -> bool) -> bool {
+    for 0..11999 {
+        step(ui);
+
+        if done(ed) return true;
+
+        sleep_milliseconds(10);
+    }
+
+    return false;
+}
+
+stopped_with_variables :: (ed: *Editor) -> bool {
+    client := *ed.debugger.client;
+
+    if client.phase == .IDLE return true;
+
+    return client.phase == .STOPPED && client.variables.count > 1 && client.pending.count == 0;
+}
+
+// Set a breakpoint on the first `print` of the active document, start, and open its first struct. False when
+// the program did not stop.
+stop_at_the_print :: (ui: *UI_State, ed: *Editor) -> bool {
+    doc := active_document(ed);
+    at := find_index_from_left(contents(*doc.edit), "print(");
+
+    if at < 0 return false;
+
+    move_caret(view(doc), at);
+    toggle_breakpoint_at_caret(ed);
+    start_debugging(ed);
+
+    if !wait_for_debugger(ui, ed, stopped_with_variables) || !stopped(ed) return false;
+
+    for variable: ed.debugger.client.variables {
+        if variable.scope || !variable.reference continue;
+
+        Dap.toggle(*ed.debugger.client, it_index);
+        refresh_debugger(ed);
+        break;
+    }
+
+    return wait_for_debugger(ui, ed, stopped_with_variables);
+}
+
+// A real run: `jacket debug` builds the program above and drives it with the machine's lldb-dap.
+debugger_smoke :: (ui: *UI_State, ed: *Editor, root: string) {
+    if environment_variable("EDITOR_REQUIRE_DEBUGGER") != "1" {
+        print("skip  debugger (set EDITOR_REQUIRE_DEBUGGER=1 with `jacket` and lldb-dap installed)\n");
+        return;
+    }
+
+    project := tprint("%/debugged", root);
+
+    make_directory_if_it_does_not_exist(project);
+    write_entire_file(tprint("%/main.jai", project), DEBUGGED);
+    check(use_selected_path(ed, .FOLDER, project), "the debugged project opens as the folder");
+    open_document(ed, tprint("%/main.jai", project));
+    step(ui);
+
+    paused := stop_at_the_print(ui, ed);
+    client := *ed.debugger.client;
+    output := contents(*ed.debugger.output);
+
+    check(paused, "the debugger stops at the breakpoint");
+
+    if !paused {
+        print("%\n%\n", client.ended, output);
+        return;
+    }
+
+    check(client.frames.count > 0 && ends_with(client.frames[client.frame].path, "main.jai"), "the stack starts in main.jai");
+
+    named :: (client: *Dap.Client, name: string) -> string {
+        for client.variables if it.name == name return it.value;
+
+        return "";
+    }
+
+    check(named(client, "total") == "7", "a local has its value");
+    check(named(client, "y") == "4", "a struct opens into its members");
+
+    Dap.evaluate(client, "point.x * total");
+    check(wait_for_debugger(ui, ed, (ed: *Editor) -> bool {
+        return Str.contains(contents(*ed.debugger.output), "21");
+    }), "the console evaluates in the stopped frame");
+
+    step_over(ed);
+    check(wait_for_debugger(ui, ed, stopped_with_variables) && stopped(ed), "step over stops again");
+
+    start_debugging(ed);
+    check(wait_for_debugger(ui, ed, (ed: *Editor) -> bool {
+        return !debugging(ed);
+    }) && client.ended == "The program exited with code 0", "continue runs to the end");
+    check(Str.contains(contents(*ed.debugger.output), "total 7"), "the program's output is in the console");
 }
 
 // Live server coverage uses exactly the same frame pump and request handlers as the window.

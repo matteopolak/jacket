@@ -2,7 +2,7 @@
 
 A small native editor with tabs, a watched file tree with file icons, plain/regex search, a command
 palette, context menus, a problems list, native file dialogs, IME composition, proportional UI text,
-and language features from this repository's `jailsp`. Its windows are built from `Extensions/UI`
+language features from this repository's `jailsp`, and a debugger that runs `jacket debug`. Its windows are built from `Extensions/UI`
 the way the game engine's editor is: the same theme, an integrated title bar that holds the menus,
 and a dock of panes you can drag, split and tab. Editing, saving, search and formatting remain
 available if the server cannot start.
@@ -23,6 +23,37 @@ server. `JAI_EDITOR_CONFIG` overrides `~/.jai-editor.json`; settings include fon
 theme (see [Color themes](#color-themes)), line numbers and the dock layout. A font size of 0 (the default) uses the theme's code size.
 The config path is copied into owned storage across frames.
 `JAI_UI_FONT` selects the proportional face; code uses the MONO slot.
+
+## Debugging
+
+The editor debugs on Linux and macOS. It runs `jacket debug`, which builds the program and drives an
+installed `lldb-dap`; when `lldb-dap` is missing, `jacket` says how to install it. Put `jacket` on
+`PATH` or set `JAI_EDITOR_DEBUGGER` to its absolute path.
+
+1. Open a folder. F5 debugs the project of its `jacket.toml`, else its `main.jai`, else the `.jai`
+   file in use.
+2. Click left of a line number, or press F9, to set or remove a breakpoint. A breakpoint is grey
+   until the debugger has placed it.
+3. Press F5. The editor saves changed files, because the build reads the disk, and opens the Debug
+   pane beside the files and the Debug Console below.
+
+| Key | Action while debugging |
+| --- | --- |
+| F5 | Start, or continue a paused program |
+| Shift+F5 | Stop |
+| F6 | Pause |
+| F9 | Set or remove a breakpoint on the caret's line |
+| F10 / F11 / Shift+F11 | Step over / into / out |
+
+The same actions are buttons in the Debug pane, entries of the Debug menu and commands in the
+palette, which also has Restart Debugging. At a pause, the program's line is highlighted, the Debug
+pane lists the call stack and the variables, and a variable with members loads them when you open it.
+Click a frame to see its line and variables. The Debug Console shows the program's output and the
+debugger's messages; type an expression in its input line to evaluate it in the selected frame.
+
+You can edit while the program is paused. Breakpoints and the highlighted line move with the text,
+and the program keeps running the code it was built from until you restart it. Breakpoints last as
+long as the editor runs.
 
 ## Semantic colours
 
@@ -138,12 +169,21 @@ only while one of them exists. Documents closed in a handler are freed by `reap_
 frame has taken down the widgets that showed them. The editor widget reports edits and caret moves
 only through its input handler, which `build_pane` wraps to call `sync_doc`.
 
-`lsp/module.jai` owns the stdio child, byte-counted JSON-RPC frames, request IDs, cancellation,
-URI escaping and UTF-8/UTF-16 conversion. A bounded writer queue/thread keeps writes outside UI
-frames. Each poll reads both output pipes with timeout zero and parses at most 32 messages. Limits:
-8 MiB/frame, 16 MiB queued output, 15 seconds to initialize. Shutdown kills/reaps the child and
+`rpc/module.jai` owns a stdio child and its byte-counted frames, which the language server and the
+debug adapter both use. A bounded writer queue/thread keeps writes outside UI frames. Each poll reads
+both output pipes with timeout zero. Limits: 8 MiB/frame and 16 MiB queued output.
+
+`lsp/module.jai` owns JSON-RPC request IDs, cancellation,
+URI escaping and UTF-8/UTF-16 conversion. Each poll parses at most 32 messages, and the server has 15 seconds to
+initialize. Shutdown kills/reaps the child and
 joins the writer. `language.jai` synchronizes document lifecycle and incremental changes; replies
 must match document, version and caret. The server starts with `trusted=false`.
+
+`dap/module.jai` is the Debug Adapter Protocol client. It has no UI: `start` begins a session, `poll`
+reads what has arrived, and the panes read its frames, variables and output. `debug.jai` holds the
+breakpoints and draws the two panes. An open document keeps its breakpoints as line marks, which move
+with its text. The program's line numbers are those of the files as built, so `lines.jai` maps a line
+between that text and the edited one.
 
 `Extensions/Desktop` owns native dialogs and opt-in text services (the editor draws its own menu bar). It temporarily filters
 AppKit event retrieval during its pump and subclasses the existing content view for
@@ -162,7 +202,9 @@ This does not provide full script shaping or bidirectional layout.
 
 Add language operations in `language.jai`, checking versions before applying replies and freeing
 owned JSON. Keep the Client/Process addresses stable until shutdown. Add framing/coordinate cases
-in `tests/protocol.jai` and live-server cases in `smoke-session.jai`; never block on pipes in a handler
+in `tests/protocol.jai` and live-server cases in `smoke-session.jai`. Debug protocol cases go in
+`tests/dap.jai`, with the scripted adapter `tests/fake-adapter.sh`, and pane cases in
+`tests/debug-panes.jai`; never block on pipes in a handler
 or timer.
 
 Add unique IDs and ASCII-letter/Shift shortcuts to `editor_menus`; its entries fill the menu bar.
@@ -193,7 +235,9 @@ sh examples/editor/tools/smoke.sh
 The smoke script builds into `T` (a removed temporary directory when unset) and runs the real binary's `--smoke`:
 editing, search, clipboard, config, menu routing/dialog fallback, Save As, composition/undo,
 real-font kerning, and live diagnostics/hover/definition/completion/synchronization/formatting.
-Absent jailsp skips live checks; `EDITOR_REQUIRE_LSP=1` makes it required for a direct run. The
+Absent jailsp skips live checks; `EDITOR_REQUIRE_LSP=1` makes it required for a direct run.
+`EDITOR_REQUIRE_DEBUGGER=1` adds a real debugger run, which needs `lldb-dap`; the script sets it when
+it finds `jacket` beside the compiler or in `JACKET`, and fails in CI when it finds neither. The
 session advances the UI's clock by a tenth of a second per frame instead of waiting, so the poll
 timers and the caret blink come due on their own.
 `EDITOR_SMOKE_GPU=1` enables optional screenshot coverage; `EDITOR_SMOKE_OPEN` names the file to show

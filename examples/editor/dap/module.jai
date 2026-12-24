@@ -572,13 +572,22 @@ event :: (client: *Client, name: string, body: *Json_Value) {
             client.epoch += 1;
             clear_frames(client);
             free(client.stop_reason);
+            why := Rpc.text(Rpc.get(body, "reason"));
             description := Rpc.text(Rpc.get(body, "description"));
 
-            client.stop_reason = copy_string(ifx description.count then description else Rpc.text(Rpc.get(body, "reason")));
+            // An exception's reason says little; its description says which.
+            if why == "exception" && description.count why = description;
+
+            client.stop_reason = copy_string(why);
 
             id := Rpc.number(Rpc.get(body, "threadId"));
 
             if id client.thread = id;
+
+            // A failed check says what it was.
+            message := Rpc.text(Rpc.get(body, "text"));
+
+            if Rpc.text(Rpc.get(body, "reason")) == "exception" && message.count say(client, tprint("%\n", message));
 
             client.revision += 1;
             request(client, "threads", "{}");
@@ -756,7 +765,10 @@ list_frames :: (client: *Client, list: *Json_Value) {
 
     if list for *frame: list.items {
         source := Rpc.get(frame, "source");
-        array_add(*client.frames, .{ Rpc.number(Rpc.get(frame, "id")), copy_string(Rpc.text(Rpc.get(frame, "name"))), copy_string(Rpc.text(Rpc.get(source, "path"))), Rpc.number(Rpc.get(frame, "line")) });
+        // A source the adapter makes up (disassembly) is not a file.
+        path := ifx Rpc.number(Rpc.get(source, "sourceReference")) then "" else Rpc.text(Rpc.get(source, "path"));
+
+        array_add(*client.frames, .{ Rpc.number(Rpc.get(frame, "id")), copy_string(Rpc.text(Rpc.get(frame, "name"))), copy_string(path), Rpc.number(Rpc.get(frame, "line")) });
     }
 
     client.revision += 1;

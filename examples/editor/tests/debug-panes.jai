@@ -1,0 +1,263 @@
+// The debugger in the editor, as headless frames, against the scripted adapter of fake-adapter.sh in
+// place of `jacket`. `jacket debug` runs on Linux and macOS.
+#if OS == .LINUX || OS == .MACOS {
+    #import "Basic";
+    #import "String";
+    #import "File";
+    #import "Extensions/Testing";
+    #import "Extensions/UI";
+
+    PROGRAM :: "one\ntwo\nmain :: () {\n    x := 1;\n}\n";
+
+    // An editor on a folder with `main.jai`, whose debugger runs the adapter in `scenario` in place of jacket.
+    Session :: struct {
+        ui: UI_State;
+        ed: Editor;
+        source: string;
+        log: string;
+    }
+
+    open_session :: (t: *Test, session: *Session, scenario: string, width: float = 1100, height: float = 700) {
+        root := temp_dir(t);
+
+        session.source = sprint("%/main.jai", root);
+        session.log = sprint("%/log", root);
+        write_entire_file(session.source, PROGRAM);
+
+        program := tprint("%/fake-jacket", root);
+        script := tprint("#!/bin/sh\nexec sh %fake-adapter.sh % % % 3\n", #filepath, scenario, session.log, session.source);
+
+        write_entire_file(program, script);
+        POSIX.chmod(to_c_string(program,, temp), 0x1ed);
+
+        session.ui = headless(.{ width = width, height = height });
+        mounted(*session.ui, *session.ed, root);
+        free(session.ed.debugger.program);
+        session.ed.debugger.program = copy_string(program);
+        open_document(*session.ed, session.source);
+        step(*session.ui);
+    }
+
+    close_session :: (session: *Session) {
+        free(*session.ui);
+        close_editor(*session.ed);
+        free(session.source);
+        free(session.log);
+    }
+
+    // One frame a tenth of a second later.
+    step :: (ui: *UI_State) {
+        ui.now += 0.1;
+        frame(ui);
+    }
+
+    // Frames until `done`; the clock moves with them so the poll timer comes due, and the adapter gets time.
+    until :: (t: *Test, session: *Session, done: (session: *Session) -> bool) -> bool {
+        for 0..1999 {
+            step(*session.ui);
+
+            if done(session) return true;
+
+            sleep_milliseconds(5);
+        }
+
+        expect(false);
+
+        return false;
+    }
+
+    shows :: (session: *Session, label: string) -> bool {
+        return find_label(*session.ui, label) != null;
+    }
+
+    paused :: (session: *Session) -> bool {
+        return session.ed.debugger.client.phase == .STOPPED && shows(session, "s64 n = 3");
+    }
+
+    idle :: (session: *Session) -> bool {
+        return !debugging(*session.ed);
+    }
+
+    console :: (session: *Session) -> string {
+        return contents(*session.ed.debugger.output);
+    }
+
+    key :: (session: *Session, code: Key_Code, mods: Modifiers = .{}) {
+        send_key(*session.ui, code, mods);
+        step(*session.ui);
+    }
+
+    // The breakpoint lines of the file, from 0.
+    breakpoints :: (session: *Session) -> [] int {
+        return breakpoint_lines(*session.ed, session.source);
+    }
+
+    breakpoints_toggle_by_key_and_gutter_and_stay_on_their_lines :: (t: *Test) {
+        session: Session;
+
+        open_session(t, *session, "normal");
+        defer close_session(*session);
+
+        node := find_role(*session.ui, .TEXT_EDITOR);
+
+        click(*session.ui, node);
+        step(*session.ui);
+
+        doc := active_document(*session.ed);
+
+        move_caret(view(doc), line_start(text_buffer(view(doc)), 3));
+        key(*session, .F9);
+        expect_equal(breakpoints(*session).count, 1);
+        expect_equal(breakpoints(*session)[0], 3);
+
+        // A line typed above moves it with its text.
+        move_caret(view(doc), 0);
+        send_text(*session.ui, "// a note\n");
+        step(*session.ui);
+        expect_equal(breakpoints(*session)[0], 4);
+
+        // A closed file keeps it, and shows it again.
+        close_document(*session.ed, doc);
+        step(*session.ui);
+        expect_equal(breakpoints(*session)[0], 4);
+        open_document(*session.ed, session.source);
+        step(*session.ui);
+        expect_equal(breakpoints(*session)[0], 4);
+        expect_equal(line_marks(*active_document(*session.ed).edit).count, 1);
+
+        // A click in the gutter takes it away again, without moving the caret.
+        editor := find_role(*session.ui, .TEXT_EDITOR);
+        line_height := active_document(*session.ed).edit.caret_rect.h;
+
+        send_mouse_move(*session.ui, editor.rect.x + 4, editor.rect.y + 4.5 * line_height);
+        send_mouse_down(*session.ui);
+        send_mouse_up(*session.ui);
+        step(*session.ui);
+        expect_equal(breakpoints(*session).count, 0);
+    } @test
+
+    f5_saves_builds_and_shows_the_stopped_line_stack_and_variables :: (t: *Test) {
+        session: Session;
+
+        open_session(t, *session, "normal");
+        defer close_session(*session);
+
+        doc := active_document(*session.ed);
+
+        click(*session.ui, find_role(*session.ui, .TEXT_EDITOR));
+        step(*session.ui);
+        set_contents(view(doc), PROGRAM);
+        move_caret(view(doc), 0);
+        send_text(*session.ui, "// saved before the build\n");
+        step(*session.ui);
+        set_breakpoint_lines(*session.ed, session.source, int.[3]);
+
+        key(*session, .F5);
+        require(until(t, *session, paused));
+
+        saved, _ := read_entire_file(session.source,, temp);
+
+        expect(starts_with(saved, "// saved before the build"));
+        expect(shows(*session, "frame main  main.jai:3"));
+        expect(shows(*session, "Point point = {x = 3, y = 4}"));
+        expect(shows(*session, "Paused: breakpoint"));
+        expect(contains(console(*session), "hello"));
+
+        // The stopped line is the one the frame names, in the saved text.
+        line, _ := caret_position(view(active_document(*session.ed)));
+
+        expect_equal(line, 2);
+
+        bands := 0;
+
+        for line_marks(*active_document(*session.ed).edit) if it.kind == .BACKGROUND bands += 1;
+
+        expect_equal(bands, 1);
+
+        click(*session.ui, find_label(*session.ui, "Point point = {x = 3, y = 4}"));
+        require(until(t, *session, (session: *Session) -> bool {
+            return shows(session, "s64 y = 4");
+        }));
+
+        key(*session, .F10);
+        require(until(t, *session, (session: *Session) -> bool {
+            return shows(session, "Paused: step") && shows(session, "s64 n = 4") && shows(session, "s64 y = 4");
+        }));
+        line, _ = caret_position(view(active_document(*session.ed)));
+        expect_equal(line, 3);
+
+        click(*session.ui, find_label(*session.ui, "Evaluate in the stopped frame"));
+        step(*session.ui);
+        send_text(*session.ui, "point.x * n");
+        key(*session, .ENTER);
+        require(until(t, *session, (session: *Session) -> bool {
+            return contains(console(session), "> point.x * n\n21\n");
+        }));
+
+        key(*session, .F5);
+        require(until(t, *session, idle));
+        expect(shows(*session, "The program exited with code 3"));
+        expect(line_marks(*active_document(*session.ed).edit).count == 1);
+    } @test
+
+    breakpoints_toggled_after_an_edit_name_the_lines_of_the_built_program :: (t: *Test) {
+        session: Session;
+
+        open_session(t, *session, "normal");
+        defer close_session(*session);
+
+        start_debugging(*session.ed);
+        require(until(t, *session, paused));
+
+        doc := active_document(*session.ed);
+
+        move_caret(view(doc), 0);
+        insert_text(view(doc), "new\nnew\n");
+        sync_doc(doc);
+        step(*session.ui);
+
+        // Line 6 of the edited text is line 4 of the built one.
+        toggle_breakpoint(*session.ed, session.source, 5);
+        require(until(t, *session, (session: *Session) -> bool {
+            text, _ := read_entire_file(session.log,, temp);
+
+            return contains(text, "\"breakpoints\":[{\"line\":4}]");
+        }));
+
+        // The stopped line moved down with its text.
+        line, _ := caret_position(view(active_document(*session.ed)));
+        path, stopped := stopped_at(*session.ed);
+
+        expect(path == session.source && stopped == 4 && line > 0);
+
+        stop_debugging(*session.ed);
+        require(until(t, *session, idle));
+    } @test
+
+    a_failed_build_is_read_in_the_console :: (t: *Test) {
+        session: Session;
+
+        open_session(t, *session, "no-build");
+        defer close_session(*session);
+
+        key(*session, .F5);
+        require(until(t, *session, idle));
+        expect(contains(console(*session), "error: unknown name"));
+        expect(starts_with(session.ed.debugger.client.ended, "Cannot debug: the build failed"));
+        expect(shows(*session, "Cannot debug: the build failed; the debug console has the compiler's messages"));
+    } @test
+
+    an_adapter_that_dies_leaves_the_editor_ready_to_start_again :: (t: *Test) {
+        session: Session;
+
+        open_session(t, *session, "dies");
+        defer close_session(*session);
+
+        key(*session, .F5);
+        require(until(t, *session, idle));
+        expect(contains(console(*session), "the adapter crashed"));
+        expect(shows(*session, "Start"));
+    } @test
+
+    POSIX :: #import "POSIX";
+}

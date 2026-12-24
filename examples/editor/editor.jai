@@ -21,6 +21,7 @@
 #import "Extensions/Text_Buffer";
 
 Lsp :: #import,dir "lsp";
+Dap :: #import,dir "dap";
 Term :: #import "Extensions/Terminal";
 Str :: #import "String";
 Fmt :: #import "Extensions/Jai_Format";
@@ -37,6 +38,8 @@ Re :: #import "Extensions/Regex";
 #load "files.jai";
 #load "hover.jai";
 #load "markdown.jai";
+#load "lines.jai";
+#load "debug.jai";
 #load "ui.jai";
 
 // Where a document's caret is, for the status line.
@@ -158,6 +161,7 @@ Editor :: struct {
     terminal_ended: bool; // its shell exited: the next use starts another
     problems: [..] Problem; // the diagnostics of every open document, listed for the problems pane
 
+    debugger: Debugger;
     language: Lsp.Client;
     token_types: [..] string; // the server's legend of semantic token types and modifiers
     token_modifiers: [..] string;
@@ -201,6 +205,7 @@ init_state :: (ed: *Editor) {
     ed.popup_rev = signal(0);
     ed.tick = signal(0);
     ed.poll_rev = signal(0);
+    init_debugger(ed);
 
     // The settings that are saved on exit follow the signals that change them.
     effect(ed, (ed: *Editor) {
@@ -275,6 +280,7 @@ save_settings :: (ed: *Editor) -> problem: string {
 // documents and are taken down with it.
 close_editor :: (ed: *Editor) {
     Lsp.stop(*ed.language);
+    free_debugger(ed);
     free(ed.hover);
     free(ed.back_path);
     free_completion(ed);
@@ -460,6 +466,7 @@ open_document :: (ed: *Editor, path: string) -> *Document {
     doc.saved_version = doc.edit.buffer.version;
     sync_doc(doc);
     array_add(*ed.docs, doc);
+    restore_breakpoints(ed, doc);
     bump(ed.docs_rev);
     show_document(ed, ed.docs.count - 1);
 
@@ -609,6 +616,7 @@ close_document :: (ed: *Editor, doc: *Document) {
     }
 
     clear_language_popup(ed);
+    remember_breakpoints(ed, doc);
 
     array_ordered_remove_by_index(*ed.docs, index);
     doc.retired_at = ed.ui.reactive.flush_id;
@@ -1194,12 +1202,16 @@ on_file_change :: (watcher: *File_Watcher(Editor), change: *File_Change, ed: *Ed
 
             for view: it.views array_add(*cursors, ifx view then view.cursor else 0);
 
+            old := copy_string(contents(*it.edit),, temp);
+            breakpoints := breakpoint_lines(ed, it.path);
+
             set_contents(*it.edit, text);
             move_caret(*it.edit, min(cursors[0], it.edit.buffer.length));
 
             for view, index: it.views if view move_caret(view, min(cursors[index + 1], it.edit.buffer.length));
 
             it.saved_version = it.edit.buffer.version;
+            move_breakpoints(ed, it, old, breakpoints);
             sync_doc(it);
         }
     }
@@ -1210,7 +1222,7 @@ plan_poll :: (ed: *Editor) {
     ed.next_poll = 0;
 
     if ed.watching ed.next_poll = ed.watch_wait;
-    if ed.language.running ed.next_poll = LANGUAGE_POLL_SECONDS;
+    if ed.language.running || debugging(ed) ed.next_poll = LANGUAGE_POLL_SECONDS;
 }
 
 // There is no operating-system wakeup for the watcher or the pipes of the language server, so a
@@ -1220,6 +1232,7 @@ poll_tick :: (ed: *Editor) {
 
     reap_documents(ed);
     poll_language(ed);
+    poll_debugger(ed);
 
     if ed.watching {
         changed, needs_wait, wait_seconds := process_changes(*ed.watcher);
