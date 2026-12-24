@@ -11,6 +11,12 @@ Group_Files :: struct @json(default) {
     active: string; // the file the group showed; empty for none
 }
 
+// The breakpoints of one file, named like the files of `Group_Files`; lines from 0.
+Breakpoint_Lines :: struct @json(default) {
+    file: string;
+    lines: [] int;
+}
+
 Config :: struct @json(default) {
     font_size: float; // points; 0 is the theme's code size
     theme: string = DEFAULT_THEME_ID; // the id of a bundled theme; "dark" and "light" from earlier versions still work
@@ -19,7 +25,8 @@ Config :: struct @json(default) {
     layout: string; // the dock's panes, as the dock saves them
     groups: string; // how the editor groups are split, as `split_tree_save` writes it; empty for one group
     group_files: [] Group_Files; // the open documents of each group, reopened on start when `files_root` is the folder being opened
-    files_root: string; // the folder `group_files` belongs to
+    files_root: string; // the folder `group_files` and `breakpoints` belong to
+    breakpoints: [] Breakpoint_Lines;
     last_root: string;
     ui_zoom: float = 1; // how big the interface is: 1 is the normal size, see `set_zoom`
 }

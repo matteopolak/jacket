@@ -52,8 +52,8 @@ Click a frame to see its line and variables. The Debug Console shows the program
 debugger's messages; type an expression in its input line to evaluate it in the selected frame.
 
 You can edit while the program is paused. Breakpoints and the highlighted line move with the text,
-and the program keeps running the code it was built from until you restart it. Breakpoints last as
-long as the editor runs.
+and the program keeps running the code it was built from until you restart it. Breakpoints are saved
+in the configuration with the open files and come back on the next start of the same folder.
 
 ## Semantic colours
 

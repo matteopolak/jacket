@@ -376,6 +376,51 @@
         expect(session.ed.debugger.output.buffer.added.count <= 2 * MOST_CONSOLE);
     } @test
 
+    breakpoints_come_back_with_the_session :: (t: *Test) {
+        root := temp_dir(t);
+        source := tprint("%/main.jai", root);
+        other := tprint("%/lib.jai", root);
+
+        write_entire_file(source, PROGRAM);
+        write_entire_file(other, PROGRAM);
+
+        ui := headless(.{ width = 900, height = 600 });
+        ed: Editor;
+
+        mounted(*ui, *ed, root);
+        open_document(*ed, source);
+        set_breakpoint_lines(*ed, source, int.[3]);
+        set_breakpoint_lines(*ed, other, int.[1, 2]);
+
+        // A change that is not saved is not in the file the lines are kept for.
+        doc := active_document(*ed);
+
+        insert_text(view(doc), "new\n");
+        sync_doc(doc);
+        push_ui(*ui);
+        save_layout(*ed);
+        pop_ui();
+
+        saved := to_json(ed.config,, temp);
+
+        free(*ui);
+        close_editor(*ed);
+
+        config, _ := from_json(Config, saved);
+        again := headless(.{ width = 900, height = 600 });
+        next: Editor;
+
+        mounted_from(*again, *next, root, config);
+        defer {
+            free(*again);
+            close_editor(*next);
+        }
+        expect_equal(breakpoint_lines(*next, source).count, 1);
+        expect_equal(breakpoint_lines(*next, source)[0], 3);
+        expect_equal(breakpoint_lines(*next, other).count, 2);
+        expect(contains(saved, "lib.jai") && !contains(saved, tprint("%/lib.jai", root)));
+    } @test
+
     a_failed_build_is_read_in_the_console :: (t: *Test) {
         session: Session;
 

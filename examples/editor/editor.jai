@@ -514,6 +514,7 @@ save_group_files :: (ed: *Editor) {
     }
 
     ed.config.group_files = entries;
+    save_breakpoints(ed);
 }
 
 // Open the documents the configuration kept in each group of the restored split. A file that is gone is skipped, a group
@@ -521,6 +522,8 @@ save_group_files :: (ed: *Editor) {
 // group has the keyboard.
 restore_documents :: (ed: *Editor) {
     before := active_document(ed);
+
+    restore_saved_breakpoints(ed);
 
     if ed.config.group_files.count && absolute_path(ed.config.files_root) == absolute_path(ed.root) {
         for entry: ed.config.group_files {

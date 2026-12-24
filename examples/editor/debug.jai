@@ -248,6 +248,40 @@ move_breakpoints :: (ed: *Editor, doc: *Document, old: string, lines: [] int) {
     mark_document(ed, doc, moved);
 }
 
+// Keep the breakpoints in the configuration, at the lines the files on disk have them on.
+save_breakpoints :: (ed: *Editor) {
+    free_json(*ed.config.breakpoints);
+
+    entries: [..] Breakpoint_Lines;
+
+    for path: breakpoint_files(ed) {
+        lines: [..] int;
+        doc := document_at(ed, path);
+
+        for line: breakpoint_lines(ed, path) {
+            if doc && is_dirty(doc) && doc.on_disk array_add(*lines, map_line(contents(*doc.edit), doc.disk_text, line));
+            else array_add(*lines, line);
+        }
+
+        relative, inside := Fs.relative_to(path, ed.root);
+
+        array_add(*entries, .{ copy_string(ifx inside then relative else path), lines });
+    }
+
+    ed.config.breakpoints = entries;
+}
+
+// Take back the breakpoints the configuration kept for this folder.
+restore_saved_breakpoints :: (ed: *Editor) {
+    if !ed.config.breakpoints.count || absolute_path(ed.config.files_root) != absolute_path(ed.root) return;
+
+    for entry: ed.config.breakpoints {
+        path := ifx is_absolute(entry.file) then entry.file else tprint("%/%", ed.root, entry.file);
+
+        if file_exists(path) set_breakpoint_lines(ed, path, entry.lines);
+    }
+}
+
 // --- Where lines are ---
 
 document_at :: (ed: *Editor, path: string) -> *Document {
