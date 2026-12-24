@@ -10,7 +10,7 @@ IsAtomicScalar :: (T: Type) -> bool #compile_time {
            info.type == .POINTER || info.type == .ENUM || info.type == .PROCEDURE;
 }
 
-// Adds `to_add` to `*dest` and returns the value `*dest` held before.
+// Adds `to_add` to `*dest` and returns the value `*dest` held before. A pointer moves by `to_add` bytes, not elements, here and in [atomic_increment] and [atomic_decrement].
 //
 // ```jai
 // hits: s32 = 10;
