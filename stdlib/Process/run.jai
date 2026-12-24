@@ -11,6 +11,8 @@
 // - With `print_captured_output` the captured text is also written out as it arrives.
 // - With `timeout_ms` of `0` or more the program is killed when that time has passed, and `timeout_reached` is `true`; the
 //   result then says how the kill ended it (`SIGNALED` with `9` on Unix targets). `-1` waits for ever.
+// - A program that ends in time is not a timeout, even when something it started keeps its output open: the call reads until
+//   the time is up and returns what it has, with `timeout_reached` `false`.
 // - Output is read while the program runs, so a program that writes more than a pipe holds does not block.
 //
 // `arg_quoting` is for Windows, see `Process_Argument_Quoting`.
@@ -57,6 +59,8 @@ run_command :: (args: ..string, working_directory := "", capture_and_return_outp
 
     timed_out := false;
     result: Process_Result;
+    // Reads left once the program has ended and the time is up: 1 MiB from each pipe, the most one holds by default.
+    last_reads := 64;
 
     while true {
         success, current := get_process_result(*process, 0);
@@ -71,6 +75,7 @@ run_command :: (args: ..string, working_directory := "", capture_and_return_outp
         if finished && (!capture_and_return_output || (process.output.eof && process.error.eof)) break;
 
         wait_time: s64 = 20;
+        time_up := false;
 
         if timeout_ms >= 0 {
             now, ok := clock_milliseconds();
@@ -80,17 +85,23 @@ run_command :: (args: ..string, working_directory := "", capture_and_return_outp
             }
 
             remaining := deadline - now;
-            if remaining <= 0 {
-                timed_out = true;
 
+            time_up = remaining <= 0;
+
+            if time_up {
                 if !finished {
+                    timed_out = true;
                     cancel_or_report(*process);
+                    break;
                 }
 
-                break;
+                // Something the program started still holds a pipe. Take what is already there and stop.
+                if last_reads == 0 break;
+
+                last_reads -= 1;
             }
 
-            wait_time = min(wait_time, remaining);
+            wait_time = clamp(remaining, 0, wait_time);
         }
 
         if capture_and_return_output {
@@ -116,6 +127,8 @@ run_command :: (args: ..string, working_directory := "", capture_and_return_outp
                 cancel_or_report(*process);
                 break;
             }
+
+            if time_up && out_count == 0 && error_count == 0 break;
         } else {
             success, current = get_process_result(*process, wait_time);
             if !success {
