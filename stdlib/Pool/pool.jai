@@ -143,6 +143,13 @@ get :: (pool: *Pool, nbytes: s64) -> *void {
 
     if !pool.current_memblock || skipped + nbytes > pool.bytes_left {
         block := pool.unused_memblocks;
+        // Kept blocks from before `memblock_size` was raised are too small now.
+        while block && block_bytes(block) < pool.memblock_size {
+            pool.unused_memblocks = block.next;
+            free_block(pool, block);
+            block = pool.unused_memblocks;
+        }
+
         if block pool.unused_memblocks = block.next;
         else block = allocate_block(pool, pool.memblock_size);
         if !block return null;
@@ -153,7 +160,7 @@ get :: (pool: *Pool, nbytes: s64) -> *void {
 
         pool.current_memblock = block;
         pool.current_pos = cast(*u8) block + HEADER_SIZE;
-        pool.bytes_left = pool.memblock_size - HEADER_SIZE;
+        pool.bytes_left = block_bytes(block) - HEADER_SIZE;
         aligned = align_forward(cast(s64) pool.current_pos, pool.alignment);
         skipped = aligned - cast(s64) pool.current_pos;
     }
@@ -195,7 +202,7 @@ reset :: (pool: *Pool) {
     while block {
         next := block.next;
 
-        if pool.overwrite_memory memset(cast(*u8) block + HEADER_SIZE, STAMP, pool.memblock_size - HEADER_SIZE);
+        if pool.overwrite_memory memset(cast(*u8) block + HEADER_SIZE, STAMP, block_bytes(block) - HEADER_SIZE);
 
         if pool.free_memblocks_on_reset free_block(pool, block);
         else {
@@ -251,7 +258,7 @@ calculate_used_memory :: (pool: Pool) -> inband_size: s64, outband_count: s64 {
     bytes: s64;
 
     while block {
-        bytes += pool.memblock_size;
+        bytes += block_bytes(block);
         block = block.next;
     }
 
@@ -318,16 +325,14 @@ pool_allocator_proc :: (mode: Allocator_Mode, requested_size: s64, old_size: s64
         block := pool.used_memblocks;
         while block {
             address := cast(u64) old_memory;
-            if address >= cast(u64) block + HEADER_SIZE && address < cast(u64) block + cast(u64) pool.memblock_size return cast(*void) 1;
+            if address >= cast(u64) block + HEADER_SIZE && address < cast(u64) block + cast(u64) block_bytes(block) return cast(*void) 1;
             block = block.next;
         }
 
-        // Oversized blocks record their full extent just before the block.
         block = pool.out_of_band_allocations;
         while block {
             address := cast(u64) old_memory;
-            extent := cast(u64) (cast(*s64) (cast(*u8) block - 8)).*;
-            if address >= cast(u64) block + HEADER_SIZE && address < cast(u64) block + extent - 8 return cast(*void) 1;
+            if address >= cast(u64) block + HEADER_SIZE && address < cast(u64) block + cast(u64) block_bytes(block) return cast(*void) 1;
             block = block.next;
         }
 
@@ -362,6 +367,11 @@ allocate_block :: (pool: *Pool, bytes: s64) -> *Memblock {
     Debug_Context.allocator_acquired(pool.block_allocator, raw, bytes + 8);
 
     return cast(*Memblock) (cast(*u8) raw + 8);
+}
+
+// The size a block was allocated with, its header included. The word before it records that plus its own 8 bytes.
+block_bytes :: (block: *Memblock) -> s64 {
+    return (cast(*s64) (cast(*u8) block - 8)).* - 8;
 }
 
 free_block :: (pool: *Pool, block: *Memblock) {
