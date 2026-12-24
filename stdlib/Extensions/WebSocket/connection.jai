@@ -564,7 +564,8 @@ read_event :: (connection: *Ws_Connection) -> Ws_Event {
 
         if event.kind == .PING {
             failure := send_message(connection, event.data, .PONG);
-            if failure.kind != .NONE return .{ kind = .ERROR, error = failure };
+            // Nothing follows a close, ours included: a ping that crosses it goes unanswered.
+            if failure.kind != .NONE && failure.kind != .CLOSED return .{ kind = .ERROR, error = failure };
         }
 
         if event.kind != .NEED_MORE continue;
