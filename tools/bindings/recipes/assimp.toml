@@ -26,6 +26,22 @@ notices = [
     "contrib/stb/*.h",
     "contrib/unzip/*.h",
     "contrib/zip/src/*.h",
+    "code/AssetLib/Assjson/*.cpp",
+    "code/AssetLib/Assjson/*.h",
+    "code/AssetLib/Blender/BlenderScene.cpp",
+    "code/AssetLib/Blender/BlenderSceneGen.h",
+    "code/AssetLib/IFC/IFCReaderGen1_2x3.cpp",
+    "code/AssetLib/IFC/IFCReaderGen2_2x3.cpp",
+    "code/AssetLib/IFC/IFCReaderGen_2x3.h",
+    "code/AssetLib/MDC/MDCNormalTable.h",
+    "code/Common/CreateAnimMesh.cpp",
+    "contrib/pugixml/src/*.cpp",
+    "contrib/pugixml/src/*.hpp",
+    "contrib/rapidjson/include/rapidjson/schema.h",
+    "contrib/rapidjson/include/rapidjson/uri.h",
+    "contrib/utf8cpp/source/utf8.h",
+    "contrib/utf8cpp/source/utf8/*.h",
+    "include/assimp/Compiler/pstdint.h",
 ]
 patches = ["assimp.offline.patch"]
 
@@ -39,6 +55,13 @@ url = "https://github.com/lighttransport/tinyusdz/archive/{version}.tar.gz"
 root = "LightUSD-{version}"
 sha256 = "5a9aa6702a1d922d9ef12f52ea7a7a4f11425fb03e210dd0fdd2c3a000d56e4b"
 license = ["LICENSE", "src/lz4/LICENSE"]
+notices = [
+    "src/*.cc",
+    "src/*.hh",
+    "src/external/dtoa_milo.h",
+    "src/external/filesystem/include/ghc/filesystem.hpp",
+    "src/external/floaxie/floaxie/*.h",
+]
 
 [bindings]
 folder = "include"
