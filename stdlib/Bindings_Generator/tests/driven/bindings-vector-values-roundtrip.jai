@@ -48,6 +48,11 @@ main :: () {
     Counted.Destructor(*counted);
     assert(counted.value == -1, "and so does its destructor");
 
+    reader: Reader;
+
+    Reader.Constructor(*reader);
+    assert(reader.kind == 5, "a record with a virtual method that cannot be written is still written");
+
     listener: Listener;
 
     Listener.Constructor(*listener);

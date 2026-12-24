@@ -15,6 +15,10 @@ float volume(Box box) {
 }
 void offset(Vec &value, Vec by) { value = value.plus(by); }
 
+struct Unseen {};
+Reader::~Reader() {}
+void Reader::take(Unseen) const {}
+
 int seq::total(Span<const int> values) {
     int sum = 0;
     for (unsigned long long i = 0; i < values.size; i++) sum += values.data[i];

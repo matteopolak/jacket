@@ -76,6 +76,15 @@ struct Shape {
     virtual int corners() const = 0;
 };
 
+// A virtual method that no procedure type can spell: the record stays, and only the method is left out.
+struct Unseen;
+struct Reader {
+    Reader() : kind(5) {}
+    virtual ~Reader();
+    virtual void take(Unseen value) const;
+    int kind;
+};
+
 struct Listener {
     Listener() {}
     virtual ~Listener() = default;

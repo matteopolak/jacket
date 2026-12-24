@@ -115,6 +115,22 @@ gm_needs_value_wrapper :: (function: *Function) -> bool {
     return (function.flags & .VIRTUAL) != 0 && gm_metadata_native_abi() && !gm_vtable_signature(type);
 }
 
+// Whether the result or a parameter of the function type `signature` is a record the headers only declare, of which
+// C++ can copy no value.
+gm_passes_undefined_record :: (signature: CXType) -> bool {
+    undefined :: (value: CXType) -> bool {
+        canonical := clang_getCanonicalType(value);
+
+        return canonical.kind == .Record && clang_Type_getSizeOf(canonical) == cast(s64) CXTypeLayoutError.Incomplete;
+    }
+
+    if undefined(clang_getResultType(signature)) return true;
+
+    for 0..clang_getNumArgTypes(signature) - 1 if undefined(clang_getArgType(signature, cast(u32) it)) return true;
+
+    return false;
+}
+
 // Why no wrapper can be written for `function`, or "" when one can.
 gm_value_wrapper_refusal :: (function: *Function) -> string {
     options := gp_current_options();
@@ -124,6 +140,8 @@ gm_value_wrapper_refusal :: (function: *Function) -> string {
     if clang_Cursor_isNull(cursor) != 0 return "passes a SIMD vector by value and has no declaration to wrap";
 
     type := function.type.type_of_function;
+
+    if gm_passes_undefined_record(clang_getCursorType(cursor)) return "passes by value a record the headers do not define";
     if type.flags & .VARIADIC return "passes a SIMD vector by value and is variadic";
     if function.decl_flags & (.PRIVATE | .PROTECTED | .TEMPLATE) return "passes a SIMD vector by value and no other code can use it";
     if clang_Type_getCXXRefQualifier(clang_getCursorType(cursor)) != .None return "passes a SIMD vector by value and has a reference qualifier";
