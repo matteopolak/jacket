@@ -41,6 +41,8 @@ update_window_events :: () {
             x11_handle_client_message(display, window, *native);
         } else if native.type == DestroyNotify Connection.release_window(window);
     }
+
+    release_keys_of_closed_windows(display);
 }
 
 #scope_module
@@ -289,6 +291,7 @@ x11_button :: (window: Window, code: Key_Code, down: bool, repeat: bool, flags: 
     state := *input_button_states[cast(int) code];
 
     if down {
+        held_in[cast(int) code] = window;
         state.* |= .DOWN;
         if !repeat state.* |= .START;
     } else state.* = (state.* & ~Key_Current_State.DOWN) | .END;
@@ -304,6 +307,20 @@ x11_button :: (window: Window, code: Key_Code, down: bool, repeat: bool, flags: 
 }
 
 #scope_file
+
+// A closed window gets no more events, so nothing would release what was held in it.
+release_keys_of_closed_windows :: (display: *Display) {
+    for state, index: input_button_states {
+        window := held_in[index];
+
+        if (state & .DOWN) != .NONE && window && !Link.window_is_ours(display, window) {
+            x11_button(window, cast(Key_Code) index, false, false, .{});
+        }
+    }
+}
+
+// The window each key or button was last pressed in.
+held_in: [NUM_BUTTON_STATES] Window;
 
 // The code each X key code went down as, until it is released.
 pressed_codes: [256] Key_Code;
