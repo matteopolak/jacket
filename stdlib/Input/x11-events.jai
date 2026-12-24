@@ -238,7 +238,7 @@ x11_wheel :: (window: Window, button: u32, flags: Event.Modifier_Flags) {
 x11_handle_motion :: (display: *Display, window: Window, native: *XEvent) {
     Basic.assert(native.type == MotionNotify);
 
-    if !Cursor.custom_cursor XUndefineCursor(display, window);
+    if !Cursor.custom_cursor && !Cursor.is_kept(window) XUndefineCursor(display, window);
 
     dx, dy := Connection.pointer_motion(window, native.xmotion.x, native.xmotion.y);
 
