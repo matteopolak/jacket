@@ -411,6 +411,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - Interrupting `jacket dep` waits until a half-made change is undone.
 - `jacket build --target web` gives programs in different folders separate sites.
 - `jacket toolchain add` sysroots link libraries inside the sysroot, not to host paths.
+- Ctrl-C during a `jacket watch` build no longer reports the build as failed.
 
 #### Examples
 

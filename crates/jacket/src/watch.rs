@@ -67,6 +67,11 @@ pub(crate) fn run(args: &[OsString], ctx: &Context) -> ExitCode {
             return code;
         }
 
+        // An interrupt ends this process from another thread; say nothing while it does.
+        while jaic_toolchain::stop_with_parent::stopping() {
+            std::thread::park();
+        }
+
         if !debug {
             let result = if code == ExitCode::SUCCESS {
                 "built"

@@ -31,6 +31,13 @@ pub fn install() {
     imp::install();
 }
 
+/// Whether a signal is stopping this process. A child that ended just now was most likely
+/// stopped by the same interrupt, so what it left is not a failure to report. Always false on
+/// Windows, where the process ends at once.
+pub fn stopping() -> bool {
+    imp::stopping()
+}
+
 /// Records process `pid`, a child of this process that leads its own process group, so that its
 /// group is stopped with this process on Unix (a program in a group of its own is not found by
 /// its parent alone once the parent between them has gone). Windows needs nothing.
@@ -93,6 +100,10 @@ mod imp {
     static HELD: AtomicUsize = AtomicUsize::new(0);
     static SIGNALS: AtomicUsize = AtomicUsize::new(0);
     static INSTALL: Once = Once::new();
+
+    pub(super) fn stopping() -> bool {
+        SIGNALS.load(Ordering::SeqCst) > 0
+    }
 
     /// Runs in the signal: it only writes the number to the pipe the stopping thread reads.
     extern "C" fn on_signal(sig: c_int) {
@@ -302,6 +313,10 @@ mod imp {
     }
 
     pub(super) fn track(_pid: u32) {
+    }
+
+    pub(super) fn stopping() -> bool {
+        false
     }
 
     /// Ends the process, which closes the job and so kills every program it started.
