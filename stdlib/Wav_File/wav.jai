@@ -26,7 +26,8 @@ WAVE_FORMAT_DVI_ADPCM :: 0x0011;
 
 // Reads the format and sample data out of a WAV file held in memory. `samples` points into
 // `file_data`; nothing is copied. `success` is false when the file is not a RIFF/WAVE with a
-// readable `fmt ` and `data` chunk in PCM or ADPCM.
+// readable `fmt ` and `data` chunk in PCM or ADPCM. PCM written as `WAVE_FORMAT_EXTENSIBLE` is read
+// and reported as `WAVE_FORMAT_PCM`.
 //
 // ```jai
 // bytes: [48] u8 = .[
@@ -69,8 +70,10 @@ get_wav_header :: (file_data: string) -> (format: Waveformatex, samples: string,
             result.nAvgBytesPerSec = cast,no_check(s32) read_u32(bytes + 8);
             result.nBlockAlign = cast,no_check(s16) read_u16(bytes + 12);
             result.wBitsPerSample = cast,no_check(s16) read_u16(bytes + 14);
-            if result.wFormatTag != WAVE_FORMAT_PCM && result.wFormatTag != WAVE_FORMAT_DVI_ADPCM return result, data, false, details;
             if available >= 18 result.cbSize = cast,no_check(s16) read_u16(bytes + 16);
+            // The extensible form carries the encoding in a GUID; PCM written that way is reported as PCM.
+            if cast,no_check(u16) result.wFormatTag == EXTENSIBLE && available >= 40 && cast(u16) result.cbSize >= 22 && is_pcm_guid(bytes + 24) result.wFormatTag = WAVE_FORMAT_PCM;
+            if result.wFormatTag != WAVE_FORMAT_PCM && result.wFormatTag != WAVE_FORMAT_DVI_ADPCM return result, data, false, details;
 
             if result.wFormatTag == WAVE_FORMAT_DVI_ADPCM {
                 if available < 20 || cast(u16) result.cbSize < 2 return result, data, false, details;
@@ -95,6 +98,17 @@ get_wav_header :: (file_data: string) -> (format: Waveformatex, samples: string,
 }
 
 #scope_file
+
+EXTENSIBLE :: 0xFFFE;
+
+// The GUID that marks integer PCM in an extensible `fmt ` chunk.
+is_pcm_guid :: (bytes: *u8) -> bool {
+    expected := u8.[1, 0, 0, 0, 0, 0, 0x10, 0, 0x80, 0, 0, 0xAA, 0, 0x38, 0x9B, 0x71];
+
+    for expected if bytes[it_index] != it return false;
+
+    return true;
+}
 
 tag :: (bytes: *u8, expected: string) -> bool {
     for i: 0..3 if bytes[i] != expected[i] return false;
