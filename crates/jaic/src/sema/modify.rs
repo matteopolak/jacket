@@ -39,7 +39,9 @@ impl Compiler {
         let header = p.lit.header.clone();
         let name = p.name;
 
-        if header.params.iter().any(|p| p.auto_bake)
+        // A `#bake_arguments` copy ran the blocks where it was made.
+        if header.baked
+            || header.params.iter().any(|p| p.auto_bake)
             || self.pr.auto_bake_variants.values().any(|&v| v == id)
         {
             return Ok(());
