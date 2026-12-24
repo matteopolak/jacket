@@ -8,6 +8,7 @@ use jaic::fxhash::HashMap;
 use jaic::ir::DebugType;
 use serde_json::{Value, json};
 
+use super::lldb_dap;
 use super::session::{Lldb, Reply, Session};
 use crate::wire::{read_message, write_message};
 
@@ -197,13 +198,23 @@ impl<W: Write> Server<'_, W> {
 
         message["request_seq"] = request.into();
 
+        // Editors show `body.error.format` to the user; an older `lldb-dap` gives only `message`.
+        if message["success"] == false && !message["body"]["error"]["format"].is_string() {
+            let reason = outcome(&message).expect_err("the response failed");
+
+            message["body"] = json!({"error": {"id": 1, "format": reason, "showUser": true}});
+        }
+
         // What `lldb-dap` can do with its own values is not on offer for the values shown here.
         if command == "initialize" && message["success"] == true {
             if message["body"]["supportsReadMemoryRequest"] != true {
                 return self.respond(
                     request,
                     &command,
-                    Err("this lldb-dap cannot read memory: install a newer lldb".into()),
+                    Err(format!(
+                        "this lldb-dap cannot read memory\n{}",
+                        lldb_dap::INSTALL
+                    )),
                 );
             }
 

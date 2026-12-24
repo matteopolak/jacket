@@ -12,7 +12,7 @@ An editor starts this command; you do not type to it. The arguments of the edito
 
 ## lldb-dap
 
-jacket does not ship it. Install it with `apt install lldb` (Debian, Ubuntu), `dnf install lldb` (Fedora) or `xcode-select --install` (macOS), or set `JACKET_LLDB_DAP` to its path. It has to be able to read the program's memory (LLDB 18 does).
+jacket does not ship it, and it needs the one of LLDB 20 or newer, which can read the program's memory. Install it with `apt install lldb-20` (Debian, Ubuntu), `dnf install lldb` (Fedora) or `xcode-select --install` (macOS), or set `JACKET_LLDB_DAP` to its path.
 
 ## Expressions
 

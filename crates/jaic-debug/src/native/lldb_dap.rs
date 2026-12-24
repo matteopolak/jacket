@@ -5,12 +5,16 @@ use std::process::{Child, Command, Stdio};
 
 use jacket_config::env;
 
-const MISSING: &str = "`lldb-dap` is needed to debug and was not found\n\
-    note: install it (Debian and Ubuntu: `apt install lldb`; Fedora: `dnf install lldb`; \
-    macOS: `xcode-select --install`), or set JACKET_LLDB_DAP to its path";
+/// The first LLDB whose `lldb-dap` can read memory.
+const OLDEST: u32 = 20;
 
-/// The newest `lldb-dap` or `lldb-dap-N` in `dirs`; `lldb-vscode` was its name before LLVM 18.
-fn in_dirs(dirs: &[PathBuf]) -> Option<PathBuf> {
+/// How to get an `lldb-dap` that works.
+pub(crate) const INSTALL: &str = "note: install LLDB 20 or newer (Debian and Ubuntu: \
+    `apt install lldb-20`; Fedora: `dnf install lldb`; macOS: `xcode-select --install`), \
+    or set JACKET_LLDB_DAP to its path";
+
+/// `lldb-dap` in `dirs`, else the newest `lldb-dap-N` there with N at least `oldest`.
+fn in_dirs(dirs: &[PathBuf], oldest: u32) -> Option<PathBuf> {
     let suffix = std::env::consts::EXE_SUFFIX;
     let plain = format!("lldb-dap{suffix}");
 
@@ -33,6 +37,7 @@ fn in_dirs(dirs: &[PathBuf]) -> Option<PathBuf> {
 
             Some((version(entry.file_name().to_str()?)?, entry.path()))
         })
+        .filter(|&(version, _)| version >= oldest)
         .max_by_key(|&(version, _)| version)
         .map(|(_, path)| path)
 }
@@ -56,10 +61,12 @@ fn find_in(named: Option<OsString>, path: Option<OsString>) -> Result<PathBuf, S
 
     let dirs: Vec<PathBuf> = path.iter().flat_map(std::env::split_paths).collect();
 
-    in_dirs(&dirs)
-        .or_else(|| in_dirs(&jacket_config::llvm::bin_dirs(None)))
+    // One that is too old is taken last, so that the message can say it is too old.
+    in_dirs(&dirs, OLDEST)
+        .or_else(|| in_dirs(&jacket_config::llvm::bin_dirs(None), OLDEST))
         .or_else(xcode)
-        .ok_or_else(|| MISSING.to_string())
+        .or_else(|| in_dirs(&dirs, 0))
+        .ok_or_else(|| format!("`lldb-dap` is needed to debug and was not found\n{INSTALL}"))
 }
 
 fn xcode() -> Option<PathBuf> {
@@ -120,11 +127,12 @@ mod tests {
 
         let newest = file("lldb-dap-23");
 
-        assert_eq!(in_dirs(&dirs), Some(newest));
+        assert_eq!(in_dirs(&dirs, OLDEST), Some(newest));
+        assert_eq!(in_dirs(&dirs, 24), None);
 
         let plain = file("lldb-dap");
 
-        assert_eq!(in_dirs(&dirs), Some(plain));
+        assert_eq!(in_dirs(&dirs, OLDEST), Some(plain));
     }
 
     #[test]
