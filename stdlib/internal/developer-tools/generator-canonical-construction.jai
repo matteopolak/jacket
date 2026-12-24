@@ -782,6 +782,14 @@ gm_build_type :: (native: CXType, cur: CXCursor, accurate: bool, depth: int, sup
             if clang_Cursor_isNull(template_cur) == 0 return gm_template_instance(native, declaration_cur, template_cur, cur, depth, supplied, use_supplied);
         }
 
+        // The C++ library's namespace is not written, so what it names a number or a pointer is that type here, and one
+        // of its enumerations is its integer.
+        if (native.kind == .Typedef || native.kind == .Enum) && gm_in_cpp_library(declaration_cur) {
+            canonical := clang_getCanonicalType(native);
+            if canonical.kind == .Enum canonical = clang_getEnumDeclIntegerType(clang_getTypeDeclaration(canonical));
+            if canonical.kind != .Record return gm_apply_qualifiers(gm_build_type(canonical, cur, accurate, depth + 1, supplied, use_supplied, array_dimension), native);
+        }
+
         declaration := gm_build_declaration(declaration_cur, clang_getCursorSemanticParent(declaration_cur), false, true);
 
         if !declaration return null;
