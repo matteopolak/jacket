@@ -193,3 +193,20 @@ fn a_statement_keyword_declared_as_a_name_says_it_is_a_keyword() {
         );
     }
 }
+
+#[test]
+fn a_module_member_that_is_only_there_with_a_prefix_is_named() {
+    let output = check(
+        "prefixed-member",
+        "Io :: #import \"Extensions/Io\";\n\nmain :: () {\n    Io.listen(\"127.0.0.1:0\");\n}\n",
+        "",
+    );
+
+    assert_in_order(
+        &output,
+        &[
+            "module `Extensions/Io` has no exported member `listen`",
+            "help: it declares `tcp_listen` and `unix_listen`",
+        ],
+    );
+}

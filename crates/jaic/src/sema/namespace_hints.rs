@@ -256,8 +256,32 @@ impl Compiler {
                 span,
                 near,
             );
+        } else if let Some(prefixed) = ending_in(&names, name.as_str()) {
+            d = d.with_help(format!("it declares {prefixed}"));
         }
 
         d
+    }
+}
+
+/// The names that are `wanted` behind a prefix, `tcp_listen` for `listen`: too far from it to
+/// read as a misspelling. `None` where there is none, or so many that the word says little.
+fn ending_in(names: &[&str], wanted: &str) -> Option<String> {
+    let suffix = format!("_{wanted}");
+    let mut found: Vec<String> = names
+        .iter()
+        .filter(|n| n.ends_with(&suffix))
+        .map(|n| format!("`{n}`"))
+        .collect();
+
+    found.sort();
+    found.dedup();
+
+    let last = found.pop()?;
+
+    match found.len() {
+        0 => Some(last),
+        1..=2 => Some(format!("{} and {last}", found.join(", "))),
+        _ => None,
     }
 }
