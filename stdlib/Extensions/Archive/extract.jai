@@ -7,6 +7,8 @@
 // link can lead another one out); no entry may be placed below a link, so no later entry is written through
 // one. A hard link must name a file entry that comes earlier. Anything else fails with `.PATH` and nothing is written.
 //
+// A folder entry that names `dest_dir` itself (`./`, as `tar -C folder .` writes) is skipped.
+//
 // `strip_components` drops that many leading folders from every name and link target, as `tar --strip-components` does; an
 // entry with no name left is skipped. Files get the permission bits of their entry (no more than `0o777`: never a set-user-id
 // bit), or `0o644` when it has none.
@@ -57,7 +59,8 @@ extract :: (a: *Archive, dest_dir: string, limits := Archive_Limits.{}, strip_co
         if it.kind == .OTHER return problem(.PATH, "special entries are rejected", it.offset, it.name);
 
         name, valid := safe_name(it.name);
-        if !valid return problem(.PATH, "unsafe extraction path", it.offset, it.name);
+        // Only a folder may stand for `dest_dir` itself (`./`); it needs nothing done.
+        if !valid || (!name.count && it.kind != .DIRECTORY) return problem(.PATH, "unsafe extraction path", it.offset, it.name);
 
         full := name;
 
@@ -213,6 +216,7 @@ extract :: (a: *Archive, dest_dir: string, limits := Archive_Limits.{}, strip_co
     }
 }
 
+// `name` without `.` parts and doubled slashes; empty when that leaves nothing. False for a name that could leave the folder.
 safe_name :: (name: string) -> string, bool {
     if !name.count || name[0] == #char "/" return "", false;
 
@@ -239,7 +243,7 @@ safe_name :: (name: string) -> string, bool {
         at = end + 1;
     }
 
-    if !builder_string_length(*out) return "", false;
+    if !builder_string_length(*out) return "", true;
 
     return builder_to_string(*out), true;
 }
