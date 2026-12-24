@@ -497,6 +497,28 @@ impl Types {
         self.new_enum(info)
     }
 
+    /// Gives the enum type `ty` its members, and its `E.loose` variant if a member's value
+    /// already asked for that, which it returns.
+    pub(crate) fn set_enum_members(
+        &mut self,
+        ty: TypeId,
+        members: std::sync::Arc<[(Sym, i128)]>,
+    ) -> Option<TypeId> {
+        let TypeKind::Enum(e) = *self.kind(ty) else {
+            return None;
+        };
+        let first = e.0 as usize;
+        // The variant was made after the enum.
+        let loose = (first + 1..self.enums.len()).find(|&i| self.enums[i].loose_of == Some(ty));
+
+        self.enums[first].members = members.clone();
+
+        loose.map(|i| {
+            self.enums[i].members = members;
+            self.intern(TypeKind::Enum(EnumId(i as u32)))
+        })
+    }
+
     /// Whether `ty` is an `E.loose` enum.
     pub fn is_loose_enum(&self, ty: TypeId) -> bool {
         matches!(self.kind(ty), TypeKind::Enum(e) if self.enums[e.0 as usize].loose_of.is_some())

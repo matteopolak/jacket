@@ -208,6 +208,17 @@ impl Compiler {
         Ok(g)
     }
 
+    /// Fills in the descriptor of `ty` again if it has one: compile-time code that ran while the
+    /// type's members were read got it without them.
+    pub(super) fn describe_again(&mut self, ty: TypeId, span: Span) -> Result<()> {
+        if let Some(g) = self.ty.infos.remove(&ty) {
+            self.ty.failed_infos.insert(ty, g);
+            self.describe_type(ty, span)?;
+        }
+
+        Ok(())
+    }
+
     /// The descriptor a pointer refers to. A struct still being laid out gets its global now
     /// and its contents once the layout is done.
     pub(super) fn type_info_global_later(
