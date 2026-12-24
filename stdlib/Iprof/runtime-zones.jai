@@ -1,4 +1,5 @@
-// The deepest nesting of zones that is tracked.
+// The deepest nesting of zones that is tracked. Zones opened below it are ignored, and their time counts
+// toward the deepest tracked zone.
 // Sources: [@jblow-2016-03-04-demo-code-modification, 1:19:35]
 MAX_DEPTH :: 100;
 // The zones of the program in manual mode, where there is a fixed number of them.
@@ -105,6 +106,8 @@ profile_ready: bool;
 profile_owner: Allocator;
 profile_last_tick: s64;
 profile_activation_count: s64;
+// How many ignored zones are open below `MAX_DEPTH`.
+profile_untracked_count: s64;
 profile_activations: [MAX_DEPTH] Profile_Activation;
 
 profile_now :: () -> s64 {
@@ -177,7 +180,6 @@ profile_push :: (zone: *Zone, cached: *Call_Node) -> *Call_Node {
     if !profile_ready init_runtime();
 
     assert(zone != null && zone.initted, "Iprof: profiling zone is not initialized");
-    assert(profile_activation_count < MAX_DEPTH, "Iprof: maximum profiling depth exceeded");
     parent := open_node;
 
     assert(parent != null, "Iprof: profiling stack was modified");
@@ -211,6 +213,12 @@ profile_zone_begin :: (zone_index: s64) {
     if !profile_ready init_runtime();
 
     assert(zone_index >= 0 && zone_index < zones.count && node_by_zone_slot.count == zones.count, "Iprof: invalid or resized profiling zone array (index %, zones %, caches %)", zone_index, zones.count, node_by_zone_slot.count);
+
+    if profile_activation_count == MAX_DEPTH {
+        profile_untracked_count += 1;
+        return;
+    }
+
     node := profile_push(*zones[zone_index], node_by_zone_slot[zone_index]);
 
     node_by_zone_slot[zone_index] = node;
@@ -222,6 +230,12 @@ profile_zone_end :: () {
     defer Iprof_Context.set_active(prior_runtime_guard);
 
     assert(profile_ready && profile_activation_count > 0, "Iprof: zone_end without an active zone");
+
+    if profile_untracked_count > 0 {
+        profile_untracked_count -= 1;
+        return;
+    }
+
     activation := profile_activations[profile_activation_count - 1];
 
     assert(open_node == activation.node && open_node.parent != null, "Iprof: profiling stack was modified");
