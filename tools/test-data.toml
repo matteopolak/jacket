@@ -435,3 +435,9 @@ repo = "altercation/solarized"
 commit = "62f656a02f93c5190a8753159e34b385588d5ff3"
 license = "MIT"
 follow = false
+
+# Arm's machine-readable A-profile instructions, the source of the arm64 encodings in jaic-isa (tools/generators/gen_a64_isa.py).
+[aarchmrs]
+url = "https://developer.arm.com/-/cdn-downloads/permalink/Exploration-Tools-OS-Machine-Readable-Data/AARCHMRS_BSD/AARCHMRS_OPENSOURCE_A_profile_FAT-2026-09.tar.gz"
+sha256 = "d5bf3f538663fb18be081ba8e9f08b188ed06f81dd19d4aa2da5b2795103a4ec"
+license = "BSD-3-Clause"

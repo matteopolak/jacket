@@ -5,6 +5,7 @@ use jaic_object::SymId;
 use crate::{Label, Prec};
 
 mod asm;
+pub mod table;
 mod text;
 
 pub use asm::Asm;

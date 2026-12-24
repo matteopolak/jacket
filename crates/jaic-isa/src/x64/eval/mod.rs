@@ -22,6 +22,7 @@ use super::{
     Arg, Class, Enc, Layout, Op, Sem, Space, VOp, W, Width, alignment, broadcast_element,
     memory_element,
 };
+use crate::{Fault, Memory};
 
 /// The arithmetic flags and the direction flag, at their `RFLAGS` positions.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
@@ -50,48 +51,6 @@ impl Flags {
             self.0 & !flag
         };
     }
-}
-
-/// Why an instruction did not complete.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum Fault {
-    /// `div` or `idiv` by zero, or a quotient too wide.
-    Divide,
-    /// Memory that cannot be read or written, at this address.
-    Memory(u64),
-    /// An address the instruction requires to be aligned, and it is not.
-    Unaligned(u64),
-    /// The result depends on the machine: the caller supplies it.
-    Host,
-    /// Something this evaluator does not compute, named.
-    Unsupported(&'static str),
-}
-
-/// The memory instructions read and write.
-pub trait Memory {
-    /// Fills `bytes` from `address`.
-    ///
-    /// # Errors
-    /// [`Fault::Memory`] when the range cannot be read.
-    fn load(&mut self, address: u64, bytes: &mut [u8]) -> Result<(), Fault>;
-
-    /// Writes `bytes` at `address`.
-    ///
-    /// # Errors
-    /// [`Fault::Memory`] when the range cannot be written.
-    fn store(&mut self, address: u64, bytes: &[u8]) -> Result<(), Fault>;
-
-    /// Reads `length` bytes (at most 16) at `address`, changes them and writes them back as
-    /// one step no other thread can come between.
-    ///
-    /// # Errors
-    /// [`Fault::Memory`] when the range cannot be read or written.
-    fn update(
-        &mut self,
-        address: u64,
-        length: usize,
-        change: &mut dyn FnMut(&mut [u8]),
-    ) -> Result<(), Fault>;
 }
 
 /// The registers and memory an instruction works on.

@@ -9,4 +9,9 @@
 //! assert_eq!(paddd.feature, "AVX2");
 //! assert_eq!(paddd.forms()[0], "vpaddd dst: vec, a: vec, b: vec/mem");
 //! ```
+pub mod a64;
+mod aes;
+mod machine;
 pub mod x64;
+
+pub use machine::{Fault, Memory};

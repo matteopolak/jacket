@@ -327,6 +327,7 @@ extension's pinned `@resvg/resvg-js`; `--check` compares the result.
 | `asm_fixtures.py` | Write the x86-64 encoder fixtures: every `x64::Emit` method over a table of operand cases. | tools |
 | `asm_fixtures_a64.py` | Generate `crates/jaic-asm/tests/fixtures/a64.txt`: arm64 operand cases and the bytes `llvm-mc` gives them. | tools |
 | `check_generated.py` | Run every generator of checked-in files with --check: each must reproduce its output exactly. | CI, tools |
+| `gen_a64_isa.py` | Generate the arm64 encodings `jaic-isa` uses from Arm's machine-readable architecture data (AARCHMRS, pinned in | tools |
 | `gen_jai_icon.py` | Generate the vector data of the Jai file icon from the logo drawn in the VS Code extension. | tools |
 | `gen_regex_unicode.py` | Generate stdlib/Extensions/Regex/unicode_data.jai from the Unicode Character Database. | tools |
 | `gen_themes.py` | Generate the bundled colour themes of Extensions/UI from their upstream palettes. | tools |

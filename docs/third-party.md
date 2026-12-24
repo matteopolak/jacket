@@ -21,6 +21,7 @@ Algorithms and file formats that are published openly (RFCs, papers, the Unicode
 | Meow hash | `stdlib/internal/hash/meow/`, `stdlib/Extensions/Digest/` (`LICENSE-meow_hash`) | cmuratori/meow_hash, commit aeb07a2e | zlib | Hash logic adapted from the C source; test vectors are output of that source |
 | webgpu-headers | `stdlib/Extensions/WebGPU/` (`LICENSE-webgpu-headers`) | webgpu-native/webgpu-headers, commit 673658bc | BSD 3-Clause | `generated.jai` is generated from its `webgpu.yml` |
 | metal-cpp | `bindings/<platform>/Extensions/Bindings/Metal/` in every archive (`LICENSE.txt`) | apple/metal-cpp, the version in `tools/bindings/recipes/metal.toml` | Apache-2.0 | Declarations and their comments generated from its headers |
+| Arm A64 encodings | `crates/jaic-isa/src/a64/` (`LICENSE-AARCHMRS`) | Arm's AARCHMRS A-profile data, 2026-09 | BSD 3-Clause, [below](#arm-aarchmrs) | `codes.rs` is generated from it by `tools/generators/gen_a64_isa.py` |
 | io_uring ABI | `stdlib/Extensions/Io_Uring/bindings.jai` | Linux `io_uring.h`, v7.0 | (GPL-2.0 WITH Linux-syscall-note) OR MIT, used under MIT | Constants and struct layouts generated from the header |
 
 ### Libraries jacket builds
@@ -47,6 +48,32 @@ Each recipe in `tools/bindings/recipes/` builds a library from its upstream sour
 | `vma` | GPUOpen-LibrariesAndSDKs/VulkanMemoryAllocator | MIT |
 | `xxhash` | Cyan4973/xxHash | BSD 2-Clause |
 | `zstd` | facebook/zstd | BSD 3-Clause (or GPL-2.0, used under BSD), with an MIT part |
+
+## Arm AARCHMRS
+
+The arm64 `#asm` instruction encodings compiled into the tools come from this data.
+
+```text
+Copyright (c) 2010-2026 Arm Limited or its affiliates. All rights reserved.
+This document is Non-Confidential and licensed under the BSD 3-clause license.
+
+Redistribution and use in source and binary forms, with or without modification, are permitted provided that the
+following conditions are met:
+1. Redistributions of source code must retain the above copyright notice, this list of conditions and the following
+   disclaimer.
+2. Redistributions in binary form must reproduce the above copyright notice, this list of conditions and the following
+   disclaimer in the documentation and/or other materials provided with the distribution.
+3. Neither the name of the copyright holder nor the names of its contributors may be used to endorse or promote
+   products derived from this software without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES,
+INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
+SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
+SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY,
+WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+```
 
 ## Translated tests and data
 

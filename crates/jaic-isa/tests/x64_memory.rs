@@ -1,5 +1,6 @@
 //! What the x86 evaluator touches in memory, and as how many steps.
-use jaic_isa::x64::{Address, Fault, Insn, Memory, Operand, State, named, run};
+use jaic_isa::x64::{Address, Insn, Operand, State, named, run};
+use jaic_isa::{Fault, Memory};
 
 const BASE: u64 = 0x1000;
 
