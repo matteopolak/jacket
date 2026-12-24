@@ -304,6 +304,27 @@ validate_scenes :: (asset: *Gltf_Asset, parents: [] s64, roots: [] s64) -> Gltf_
     return .{};
 }
 
+// Every texture of the primitive's material reads a `TEXCOORD_n` set the primitive has.
+material_texture_coordinates :: (d: *Gltf_Document, prim: Gltf_Primitive, p: string) -> Gltf_Error {
+    if prim.material.state != .SET return .{};
+
+    material := d.materials[prim.material.value];
+
+    infos := (*Gltf_Texture_Info).[material.normal_texture, material.occlusion_texture, material.emissive_texture, null, null];
+
+    if material.pbr_metallic_roughness {
+        infos[3] = material.pbr_metallic_roughness.base_color_texture;
+        infos[4] = material.pbr_metallic_roughness.metallic_roughness_texture;
+    }
+
+    for info: infos if info {
+        found, _ := table_find(*prim.attributes, tprint("TEXCOORD_%", info.tex_coord));
+        if !found return failure(.INVALID, "material needs texture coordinates the primitive lacks", tprint("%/material", p));
+    }
+
+    return .{};
+}
+
 validate_meshes :: (asset: *Gltf_Asset, options: Gltf_Options) -> Gltf_Error {
     d := *asset.document;
     joint_limits: [..] s64;
@@ -350,6 +371,9 @@ validate_meshes :: (asset: *Gltf_Asset, options: Gltf_Options) -> Gltf_Error {
                     if a.byte_offset % 4 != 0 || (reference(v.byte_stride) == -1 && element_size(a) % 4 != 0) return failure(.INVALID, "vertex data must be four-byte aligned", p);
                 }
             }
+
+            material_error := material_texture_coordinates(d, prim, p);
+            if material_error.kind != .NONE return material_error;
 
             skin_error := skin_attributes(asset, prim, joint_limits[i], count, p);
             if skin_error.kind != .NONE return skin_error;
