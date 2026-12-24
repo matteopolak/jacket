@@ -684,6 +684,35 @@ close_with_unread_input :: (base: string, server: *Server) {
     Io.close(stream);
 }
 
+goodbye :: () -> Response {
+    return with_header(text("bye"), "Connection", "close");
+}
+
+// A handler that answers `Connection: close` gets the connection closed, and the header goes out once.
+handler_closes :: (base: string, server: *Server) {
+    stream := raw_connect(server);
+
+    send_text(stream, "GET /goodbye HTTP/1.1\r\nHost: t\r\n\r\nGET /ping HTTP/1.1\r\nHost: t\r\n\r\n");
+
+    sent := read_until_closed(stream, 2000);
+
+    check(contains(sent, "bye") && !contains(sent, "pong"), "nothing is answered after the handler closed: %", sent);
+
+    first := find_index_from_left(sent, "Connection: close");
+
+    check(first >= 0 && first == find_index_from_right(sent, "Connection: close"), "one Connection header: %", sent);
+    check(closes_within(stream, 1000), "and the server closed");
+    Io.close(stream);
+
+    // The client asked too.
+    stream = raw_connect(server);
+    send_text(stream, "GET /goodbye HTTP/1.1\r\nHost: t\r\nConnection: close\r\n\r\n");
+    sent = read_until_closed(stream, 2000);
+    first = find_index_from_left(sent, "Connection: close");
+    check(first >= 0 && first == find_index_from_right(sent, "Connection: close"), "still one Connection header: %", sent);
+    Io.close(stream);
+}
+
 run_with :: (config: Server_Config, test: Server_Test) {
     local: App;
 
@@ -695,6 +724,7 @@ run_with :: (config: Server_Config, test: Server_Test) {
     get(*local, "/slow/{ms}", slow);
     get(*local, "/blob", blob);
     get(*local, "/download", download);
+    get(*local, "/goodbye", goodbye);
 
     run_server(*local, test);
 }
@@ -715,6 +745,7 @@ main :: () {
     run_with(plain, unread_pipeline);
     run_with(plain, response_before_next_body);
     run_with(plain, close_with_unread_input);
+    run_with(plain, handler_closes);
 
     small: Server_Config;
 
