@@ -33,11 +33,19 @@ gm_native_text :: (native: CXString) -> string {
 // template has none.
 gm_symbol_name :: (cur: CXCursor) -> string {
     name := gm_native_text(clang_Cursor_getMangling(cur));
+    if !name return name;
 
-    if !name || cur.kind != .Destructor || gm_itanium_abi() return name;
+    if gm_itanium_abi() {
+        // That is the constructor of a whole object. Compilers write only the one of a base for a class no program can
+        // make an object of.
+        if cur.kind != .Constructor || !clang_CXXRecord_isAbstract(clang_getCursorSemanticParent(cur)) return name;
+    } else {
+        // For Microsoft's ABI that is the function that also destroys virtual bases. Compilers write it only for classes
+        // that have some, which the generator refuses.
+        if cur.kind != .Destructor return name;
+    }
 
-    // For Microsoft's ABI that is the function that also destroys virtual bases. Compilers write it only for classes that
-    // have some, which the generator refuses. The first name of the set is the destructor's own.
+    // The first name of the set is the one of a base, and the destructor's own.
     names := clang_Cursor_getCXXManglings(cur);
     if !names return name;
 
