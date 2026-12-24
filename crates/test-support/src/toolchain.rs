@@ -644,6 +644,16 @@ pub fn function_symbols(exe: &Path) -> Vec<String> {
         return pdb_function_names(&String::from_utf8_lossy(&dump.stdout));
     }
 
+    defined_symbols(exe)
+        .into_iter()
+        .filter(|(kind, _)| matches!(kind.as_str(), "t" | "T"))
+        .map(|(_, name)| name)
+        .collect()
+}
+
+/// What `llvm-nm` lists of the symbols `exe` defines, by address: the letter of each one's kind
+/// and its name.
+fn defined_symbols(exe: &Path) -> Vec<(String, String)> {
     let nm = llvm_tool("llvm-nm").unwrap_or_else(|e| panic!("{e}"));
     let listed = Command::new(&nm)
         .args(["--numeric-sort", "--defined-only"])
@@ -655,10 +665,23 @@ pub fn function_symbols(exe: &Path) -> Vec<String> {
         .lines()
         .filter_map(
             |line| match line.split_whitespace().collect::<Vec<_>>()[..] {
-                [_, "t" | "T", name] => Some(name.to_string()),
+                [_, kind, name] => Some((kind.to_string(), name.to_string())),
                 _ => None,
             },
         )
+        .collect()
+}
+
+/// The functions and data the executable `exe` defines, by address, as its symbol table spells
+/// them. Not for Windows, whose executables have none.
+///
+/// # Panics
+/// When `llvm-nm` is not installed.
+#[must_use]
+pub fn symbols(exe: &Path) -> Vec<String> {
+    defined_symbols(exe)
+        .into_iter()
+        .map(|(_, name)| name)
         .collect()
 }
 
