@@ -414,7 +414,8 @@ query_frustum :: (bvh: *$B/Bvh, frustum: $F/Frustum_Of, results: *[..] B.Handle)
         }
 
         if node.left < 0 {
-            array_add(results, bvh.items[node.item].handle);
+            // A node inside the volume is not classified, so an empty box is turned away here.
+            if !is_empty(node.box) array_add(results, bvh.items[node.item].handle);
         } else {
             stack[top] = node.right;
             inside[top] = wholly;

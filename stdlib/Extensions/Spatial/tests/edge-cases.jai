@@ -235,3 +235,23 @@ an_item_larger_than_the_world_is_stored_moved_and_deleted :: () {
     query_radius(*grid, Vec3.{ 50.5, 50.5, 0.5 }, 0.25, *found);
     expect(found.count == 1 && found[0] == 1000, tprint("%", found));
 } @test
+
+an_item_with_an_empty_box_is_in_no_view_volume :: () {
+    items: [3] Bvh_Item(3, float32, int);
+    items[0] = .{ 0, unit_box(0, 0, 0) };
+    items[1] = .{ 1, .{} };
+    items[2] = .{ 2, unit_box(1, 0, 0) };
+
+    bvh: Bvh(3, float32, int);
+
+    build(*bvh, items);
+    defer free(*bvh);
+
+    found: [..] int;
+
+    defer array_free(found);
+
+    // The whole tree lies inside, so no node below the root is classified.
+    query_frustum(*bvh, frustum_zo(Frustum, orthographic_rh_zo(Mat4, -100, 100, -100, 100, -100, 100)), *found);
+    expect(found.count == 2 && !array_find(found, 1), tprint("%", found));
+} @test
