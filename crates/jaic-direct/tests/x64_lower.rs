@@ -875,7 +875,10 @@ fn a_division_by_zero_stops_the_program() {
     });
     let ran = run(Input::Program(p), Target::host(), Via::TextAsm).unwrap();
 
-    assert_eq!(ran.status, None, "the check traps: {ran:?}");
+    // A trap is a signal on Unix, and the status of an illegal instruction on Windows.
+    let trapped = cfg!(windows).then_some(0xc000_001d_u32 as i32);
+
+    assert_eq!(ran.status, trapped, "the check traps: {ran:?}");
 }
 
 #[test]
