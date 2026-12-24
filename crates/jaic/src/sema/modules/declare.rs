@@ -1,5 +1,5 @@
 //! Declaring a file's statements into its scopes and expanding pending items.
-use super::parameters::{ParameterContract, ParameterContractState};
+use super::parameters::{ContractCheck, ParameterContract, ParameterContractState};
 use crate::diagnostics::Code;
 use crate::ide::Recorder;
 use crate::sema::namespaces::Expanding;
@@ -631,7 +631,7 @@ impl Compiler {
                         self.ns.modules[module.0 as usize].parameter_contracts.push(
                             ParameterContract {
                                 entity: id,
-                                pattern: pattern.clone(),
+                                check: ContractCheck::Pattern(pattern.clone()),
                                 scope: eval_scope,
                                 state: ParameterContractState::Waiting,
                             },

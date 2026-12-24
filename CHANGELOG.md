@@ -209,6 +209,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - Now errors: string escapes above 255, misspelled cast modifiers, `using` on a number, duplicate `case;`, misplaced `#through`.
 - Also errors: parameters baked twice, `for_expansion` without `#expand`, `return` in deferred code, enum members past their type's maximum.
 - Returning named struct results in another order, or past a `defer`, gives the values written.
+- A module parameter defaulted to an enum member has that enum's type.
 - `return 1, b = 2;` works when the first result has no name.
 - A `return` that writes one result twice is an error.
 - A named `return` that leaves out an unnamed result is a compile error, not a run-time trap.

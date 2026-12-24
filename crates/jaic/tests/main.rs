@@ -220,6 +220,8 @@ mod mixed_comparisons;
 mod modify_answers;
 #[path = "module_parameter_defaults.rs"]
 mod module_parameter_defaults;
+#[path = "module_parameter_enums.rs"]
+mod module_parameter_enums;
 #[path = "module_private_names.rs"]
 mod module_private_names;
 #[path = "module_this.rs"]

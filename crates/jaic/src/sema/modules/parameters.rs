@@ -14,9 +14,27 @@ use crate::sema::{
 /// Registration must not consume a default while an importing type is forming.
 pub struct ParameterContract {
     pub(super) entity: EntityId,
-    pub(super) pattern: ast::Expr,
+    pub(super) check: ContractCheck,
     pub(super) scope: ScopeId,
     pub(super) state: ParameterContractState,
+}
+
+pub(super) enum ContractCheck {
+    /// The parameter's polymorphic type, matched against its value.
+    Pattern(ast::Expr),
+    /// A literal given to a parameter whose type may be one the module declares after its
+    /// header: converted once those declarations are there.
+    Literal {
+        from: TypeFrom,
+        own_type: bool,
+    },
+}
+
+#[derive(Clone)]
+pub(super) enum TypeFrom {
+    Written(ast::Expr),
+    /// `E := Kind.X`: the parameter has the default's type, when that is an enum.
+    EnumDefault(ast::Expr),
 }
 
 pub(super) enum ParameterContractState {
@@ -392,52 +410,37 @@ impl Compiler {
         };
 
         if let Some((value, ty)) = provided {
+            if let Some(from) = self.literal_checked_later(param, &value, eval_scope) {
+                let later = matches!(from, TypeFrom::Written(_));
+
+                self.ns.modules[module.0 as usize]
+                    .parameter_contracts
+                    .push(ParameterContract {
+                        entity: id,
+                        check: ContractCheck::Literal {
+                            from,
+                            own_type,
+                        },
+                        scope: eval_scope,
+                        state: ParameterContractState::Waiting,
+                    });
+
+                if later {
+                    return Ok(());
+                }
+            }
+
             // Convert the original constant rather than reconstructing a literal AST:
             // reconstruction loses lexical precision, relocation identity and declared types.
             if let Some(target) = param.ty.as_ref().filter(|t| !procs::has_poly(t)) {
                 let expected = self.eval_type(eval_scope, target)?;
-                let actual = if ty == TypeId::VOID {
-                    self.type_of_value(&value)?
-                } else {
-                    ty
-                };
-                // Only a number the import gives without a type converts as a literal would:
-                // any other value already has the type it shows (`#code main` is `Code`).
-                let untyped = own_type
-                    || ty == TypeId::VOID && matches!(value, Value::Int(_) | Value::Float(_, _));
-                let mut f = self.thunk_ctx(ir::FuncOrigin::ConstInit, self.scope_file(eval_scope));
-                let op = self.convert(
-                    &mut f,
-                    lower::Operand::Const {
-                        ty: actual,
-                        value,
-                        untyped,
-                        origin: if own_type {
-                            Origin::Run
-                        } else {
-                            Origin::Computed
-                        },
-                    },
-                    expected,
-                    Site::opaque(param.span),
-                )?;
-                let op = if op.is_const() {
-                    op
-                } else {
-                    self.run_thunk(f, op, param.span)?
-                };
-                let Some(value) = op.const_value() else {
-                    return err(
-                        Code::ModuleParameterInvalid,
-                        param.span,
-                        "module parameter conversion did not produce a constant",
-                    );
-                };
 
-                self.entity_mut(id).kind = EntityKind::Const {
-                    value,
-                    ty: expected,
-                };
+                self.convert_module_argument(
+                    (id, eval_scope),
+                    (value, ty, own_type),
+                    expected,
+                    param.span,
+                )?;
 
                 return Ok(());
             }
@@ -457,6 +460,169 @@ impl Compiler {
             };
             entity.untyped_const = untyped;
             entity.own_type = own_type;
+        }
+
+        Ok(())
+    }
+
+    /// Make the parameter `id` the constant the import's `value` converts to as an `expected`.
+    fn convert_module_argument(
+        &mut self,
+        (id, eval_scope): (EntityId, ScopeId),
+        (value, ty, own_type): (Value, TypeId, bool),
+        expected: TypeId,
+        span: Span,
+    ) -> Result<()> {
+        let actual = if ty == TypeId::VOID {
+            self.type_of_value(&value)?
+        } else {
+            ty
+        };
+        // Only a number the import gives without a type converts as a literal would:
+        // any other value already has the type it shows (`#code main` is `Code`).
+        let untyped =
+            own_type || ty == TypeId::VOID && matches!(value, Value::Int(_) | Value::Float(_, _));
+        let mut f = self.thunk_ctx(ir::FuncOrigin::ConstInit, self.scope_file(eval_scope));
+        let op = self.convert(
+            &mut f,
+            lower::Operand::Const {
+                ty: actual,
+                value,
+                untyped,
+                origin: if own_type {
+                    Origin::Run
+                } else {
+                    Origin::Computed
+                },
+            },
+            expected,
+            Site::opaque(span),
+        )?;
+        let op = if op.is_const() {
+            op
+        } else {
+            self.run_thunk(f, op, span)?
+        };
+        let Some(value) = op.const_value() else {
+            return err(
+                Code::ModuleParameterInvalid,
+                span,
+                "module parameter conversion did not produce a constant",
+            );
+        };
+
+        self.entity_mut(id).kind = EntityKind::Const {
+            value,
+            ty: expected,
+        };
+
+        Ok(())
+    }
+
+    /// Where the type of `param`, given the literal `value`, is found once the module's
+    /// declarations are there.
+    fn literal_checked_later(
+        &mut self,
+        param: &ast::Param,
+        value: &Value,
+        scope: ScopeId,
+    ) -> Option<TypeFrom> {
+        ValueClass::of_value(value)?;
+
+        match (&param.ty, &param.default) {
+            (Some(ty), _) if !procs::has_poly(ty) => self
+                .eval_type(scope, ty)
+                .is_err_and(|error| error.code == Code::UnknownIdentifier)
+                .then(|| TypeFrom::Written(ty.clone())),
+            (None, Some(default))
+                if matches!(
+                    default.kind,
+                    ast::ExprKind::Member(..) | ast::ExprKind::Binary(..)
+                ) =>
+            {
+                Some(TypeFrom::EnumDefault(default.clone()))
+            }
+            _ => None,
+        }
+    }
+
+    /// The contract of [`ContractCheck::Literal`].
+    fn check_literal_argument(
+        &mut self,
+        (id, eval_scope): (EntityId, ScopeId),
+        from: &TypeFrom,
+        own_type: bool,
+    ) -> Result<()> {
+        let wanted = match from {
+            TypeFrom::Written(written) => self.eval_type(eval_scope, written)?,
+            TypeFrom::EnumDefault(default) => {
+                let Some(wanted) = self.enum_named_by(eval_scope, default)? else {
+                    return Ok(());
+                };
+
+                // A member of that enum is what the parameter has already.
+                if matches!(self.resolve_entity(id)?, scope::Resolved::Const { ty, .. } if ty == wanted)
+                {
+                    return Ok(());
+                }
+
+                wanted
+            }
+        };
+        // What the import gives, not what the constant made of it: a number without a type
+        // converts as it does in a declaration.
+        let name = self.entity(id).name;
+        let module = self.scope(self.entity(id).scope).module;
+        let (value, ty) = self.ns.modules[module.0 as usize]
+            .params
+            .iter()
+            .find(|(n, ..)| *n == name)
+            .map(|(_, v, ty)| (v.clone(), *ty))
+            .expect("the import gives this parameter");
+        let span = self.entity(id).span;
+
+        self.convert_module_argument((id, eval_scope), (value, ty, own_type), wanted, span)
+    }
+
+    /// The enum whose member `default` is written with (`Kind.X`, `Flags.A | Flags.B`). Only
+    /// the name is read: a default the import replaces is never computed.
+    fn enum_named_by(&mut self, scope: ScopeId, default: &ast::Expr) -> Result<Option<TypeId>> {
+        match &default.kind {
+            ast::ExprKind::Member(base, _) => match self.eval_type(scope, base) {
+                Ok(ty) => Ok(
+                    matches!(self.ty.types.kind(ty), crate::types::TypeKind::Enum(_)).then_some(ty),
+                ),
+                Err(error) if error.code == Code::CircularDependency => Err(error),
+                Err(_) => Ok(None),
+            },
+            ast::ExprKind::Binary(_, a, b) => Ok(match self.enum_named_by(scope, a)? {
+                Some(ty) => Some(ty),
+                None => self.enum_named_by(scope, b)?,
+            }),
+            _ => Ok(None),
+        }
+    }
+
+    /// Records how the check of the contract at `index` came out.
+    fn settle_contract(
+        &mut self,
+        module: ModuleId,
+        index: usize,
+        result: Result<()>,
+    ) -> Result<()> {
+        let contract = &mut self.ns.modules[module.0 as usize].parameter_contracts[index];
+
+        match result {
+            // Resolving the parameter reached an import that forwards this very parameter as
+            // an argument: the import is being resolved, so check the contract again later.
+            Err(error) if error.code == Code::CircularDependency => {
+                contract.state = ParameterContractState::Waiting;
+            }
+            Ok(()) => contract.state = ParameterContractState::Checked,
+            Err(error) => {
+                contract.state = ParameterContractState::Failed(error.clone());
+                return Err(error);
+            }
         }
 
         Ok(())
@@ -485,8 +651,23 @@ impl Compiler {
                 ParameterContractState::Waiting => {}
             }
 
-            let (entity, pattern, eval_scope) =
-                (contract.entity, contract.pattern.clone(), contract.scope);
+            let (entity, eval_scope) = (contract.entity, contract.scope);
+            let pattern = match &contract.check {
+                ContractCheck::Pattern(pattern) => pattern.clone(),
+                ContractCheck::Literal {
+                    from,
+                    own_type,
+                } => {
+                    let (from, own_type) = (from.clone(), *own_type);
+                    let checked =
+                        self.check_literal_argument((entity, eval_scope), &from, own_type);
+
+                    self.settle_contract(module, index, checked)?;
+                    index += 1;
+
+                    continue;
+                }
+            };
 
             self.ns.modules[module.0 as usize].parameter_contracts[index].state =
                 ParameterContractState::Checking;
@@ -565,21 +746,8 @@ impl Compiler {
 
                 Ok(())
             })();
-            let contract = &mut self.ns.modules[module.0 as usize].parameter_contracts[index];
 
-            match result {
-                // Resolving the parameter reached an import that forwards this very parameter as
-                // an argument: the import is being resolved, so check the contract again later.
-                Err(error) if error.code == Code::CircularDependency => {
-                    contract.state = ParameterContractState::Waiting;
-                }
-                Ok(()) => contract.state = ParameterContractState::Checked,
-                Err(error) => {
-                    contract.state = ParameterContractState::Failed(error.clone());
-                    return Err(error);
-                }
-            }
-
+            self.settle_contract(module, index, result)?;
             index += 1;
         }
 
@@ -670,8 +838,12 @@ impl Compiler {
             return Ok(None);
         }
 
-        let ty = self.eval_type(scope, ty)?;
-        Ok(ValueClass::of_type(self.ty.types.kind(ty)))
+        match self.eval_type(scope, ty) {
+            Ok(ty) => Ok(ValueClass::of_type(self.ty.types.kind(ty))),
+            // A type the module declares after its header is checked with the contracts.
+            Err(error) if error.code == Code::UnknownIdentifier => Ok(None),
+            Err(error) => Err(error),
+        }
     }
 }
 
