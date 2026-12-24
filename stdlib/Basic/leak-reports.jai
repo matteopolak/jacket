@@ -169,6 +169,13 @@ log_leak_report :: (report: Leak_Report, options: Leak_Report_Options = .{}) {
         }
     }
 
+    traced := false;
+    for report.sorted_summaries if it.alloc_site_trace && it.alloc_site_trace.nodes.count traced = true;
+
+    if report.sorted_summaries.count && !traced {
+        log_error("No leak has a stack trace, so they are not told apart by call site. A release build records none.\n");
+    }
+
     log_error("Memory leaks: % allocations / % bytes\n", count, bytes);
     log("Marked non-leaks: % allocations / % bytes\n", report.marked_as_non_leak_allocations, report.marked_as_non_leak_bytes);
 }
