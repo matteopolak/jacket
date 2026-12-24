@@ -62,7 +62,7 @@ SERVER UNIQUE_VIOLATION
 
 `transaction(pool_or_connection, [data,] body, options)` runs `body(tx, data)` between `BEGIN` and `COMMIT`, rolling back on a body error or a failed statement the body ignored, and rerunning it up to `options.retries` times on `40001` and `40P01`. `Transaction_Options` also sets `isolation` and `read_only`, `.{}` being read-write at the server's level. It takes a procedure rather than `#code`, so two transactions in one scope don't collide.
 
-`pool.jai` is one pool per scheduler and has no locks, so with `io_run_threads` make one per thread ([with the Http server](#with-the-http-server)). `acquire` hands out the most recently used idle connection, opens more up to `max_size` and otherwise waits up to `acquire_timeout`, `release` rolls back an open transaction and closes broken or over-age connections, and a background fiber enforces `idle_timeout`, `max_lifetime` and `min_idle`.
+`create_pool(config, settings)` returns a `*Pool` and must be called on a fiber. A pool has no locks and belongs to the scheduler thread that made it, so with `io_run_threads` make one per thread ([with the Http server](#with-the-http-server)); using another thread's pool is an assertion failure. `acquire` hands out the most recently used idle connection, opens more up to `max_size` and otherwise waits up to `acquire_timeout`, `release` rolls back an open transaction and closes broken or over-age connections, and a background fiber enforces `idle_timeout`, `max_lifetime` and `min_idle`.
 
 ### With the Http server
 
