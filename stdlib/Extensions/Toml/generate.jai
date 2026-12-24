@@ -219,6 +219,9 @@ toml_finish_leaf :: (plan: *Plan, leaf: *Leaf, member: *Type_Info_Struct_Member,
         ok = false;
     }
 
+    // A pointer is an optional value: the writer omits a null one.
+    if member.type.type == .POINTER leaf.optional = true;
+
     return ok;
 }
 

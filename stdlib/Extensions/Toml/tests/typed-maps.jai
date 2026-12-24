@@ -265,7 +265,28 @@ untyped_tables :: () {
     assert(stats.live == 0, tprint("leaked % allocations", stats.live));
 }
 
+// A pointer is an optional value: the writer omits a null one, and reading leaves it null.
+absent_pointers :: () {
+    Optional :: struct {
+        id: int;
+        count: *int;
+        server: *Server;
+    }
+
+    text, write_error := to_toml(Optional.{ id = 1 });
+
+    assert(write_error.kind == .NONE && text == "id = 1\n", text);
+    defer free(text);
+
+    value, error := from_toml(Optional, text);
+
+    assert(error.kind == .NONE, tprint("%: %", error.message, toml_error_path(*error)));
+    assert(value.id == 1 && !value.count && !value.server);
+    free_toml(*value);
+}
+
 main :: () {
+    absent_pointers();
     untyped_tables();
     maps();
     value_arrays();
