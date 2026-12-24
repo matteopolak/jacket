@@ -1,0 +1,42 @@
+# SDL_ttf, text drawn with fonts into SDL surfaces and textures. docs/tools/recipes.md describes the format.
+description = "Text drawn from font files with SDL"
+module = "SDL3_ttf"
+default = "3.2.2"
+
+[source]
+repository = "https://github.com/libsdl-org/SDL_ttf"
+tag = "release-{version}"
+url = "https://github.com/libsdl-org/SDL_ttf/releases/download/{tag}/SDL3_ttf-{version}.tar.gz"
+root = "SDL3_ttf-{version}"
+license = ["LICENSE.txt"]
+notices = ["src/stb_rect_pack.h"]
+
+[versions]
+"3.2.2" = "63547d58d0185c833213885b635a2c0548201cc8f301e6587c0be1a67e1e045d"
+
+[dependencies]
+sdl3 = ">=3.4"
+freetype = ">=2.13"
+harfbuzz = ">=8.5"
+
+[bindings]
+headers = ["include/SDL3_ttf/SDL_ttf.h", "include/SDL3_ttf/SDL_textengine.h"]
+includes = ["include", "@sdl3/include"]
+library = "SDL3_ttf"
+
+# Color emoji in SVG fonts needs plutosvg, which has no recipe.
+[build]
+include = ["include", "src", "@sdl3/include", "@freetype/include", "@harfbuzz/src"]
+units = [
+    "src/SDL_hashtable.c",
+    "src/SDL_hashtable_ttf.c",
+    "src/SDL_gpu_textengine.c",
+    "src/SDL_renderer_textengine.c",
+    "src/SDL_surface_textengine.c",
+    "src/SDL_ttf.c",
+]
+defines = ["BUILD_SDL", "TTF_USE_HARFBUZZ=1"]
+exports = ["TTF_"]
+
+[build.linux]
+libraries = ["m"]

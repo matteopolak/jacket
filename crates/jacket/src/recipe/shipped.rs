@@ -297,6 +297,11 @@ pub(super) const SHIPPED: &[Shipped] = &[
         &[],
     ),
     (
+        "sdl3-ttf",
+        include_str!("../../../../tools/bindings/recipes/sdl3-ttf.toml"),
+        &[],
+    ),
+    (
         "sokol",
         include_str!("../../../../tools/bindings/recipes/sokol.toml"),
         &[(
