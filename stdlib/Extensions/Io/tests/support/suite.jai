@@ -1585,6 +1585,13 @@ test_close_with_queued_connections :: () {
 }
 
 test_close_now_releases_the_port :: () {
+    close_now_releases(second_accept = false);
+    close_now_releases(second_accept = true);
+}
+
+// With `second_accept`, another accept was started on the listener and given up on before the close; without,
+// nothing is waiting on it.
+close_now_releases :: (second_accept: bool) {
     // The port is kept busy by an accepted connection while the listener is gone, so no other
     // program can be handed it by the kernel in between. Listening on it again then relies on
     // address reuse (a port with a live connection, as after a server restart) and succeeds only
@@ -1592,15 +1599,16 @@ test_close_now_releases_the_port :: () {
     pair := make_pair();
     address, _ := Io.local_address(pair.listener);
 
-    // Arms a second accept, then gives up on it.
-    listener := pair.listener;
-    error: Io.Io_Error;
+    if second_accept {
+        listener := pair.listener;
+        error: Io.Io_Error;
 
-    Io.with_deadline(5, #code {
-        _, error = Io.accept(listener);
-    });
+        Io.with_deadline(5, #code {
+            _, error = Io.accept(listener);
+        });
 
-    assert(error == .TIMED_OUT);
+        assert(error == .TIMED_OUT);
+    }
 
     Io.close(pair.listener, now = true);
     Io.sleep(5);

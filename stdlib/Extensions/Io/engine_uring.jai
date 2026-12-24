@@ -664,11 +664,15 @@ Accept_Wait :: struct {
     // `close(now = true)`: the descriptor is closed without waiting. Requests still in the submission queue name it by
     // number, so they go to the kernel first, and every request on it is canceled, a multishot accept among them.
     uring_close_now :: (scheduler: *Scheduler, engine: *Engine, handle: Handle) {
+        // An armed multishot accept is nobody's pending operation, and it keeps the port listening until canceled.
+        slot := accept_slot(engine.uring, handle.fd);
+        accepting := slot && slot.op;
+
         if handle.kind == .SOCKET uring_listener_closing(scheduler, engine, handle.fd);
 
         ring := *engine.uring.ring;
 
-        if !scheduler.pending && !Uring.sq_pending(ring) return;
+        if !accepting && !scheduler.pending && !Uring.sq_pending(ring) return;
 
         sqe := uring_entry(scheduler, engine);
         sqe.opcode = cast(u8) Uring.io_uring_op.ASYNC_CANCEL;
