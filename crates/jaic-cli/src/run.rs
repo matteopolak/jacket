@@ -1016,7 +1016,7 @@ fn compile_front_end(
         let source = cli.plugin_metaprogram(path, wasi);
 
         timings::time("front end", || {
-            let compiled = compiler.compile_sources(&[ProgramSource::Generated(source)]);
+            let compiled = compiler.compile_sources(&[ProgramSource::Plugins(source)]);
 
             timings::set_script(path);
             timings::set_workspaces(workspaces.borrow().created_workspaces());
