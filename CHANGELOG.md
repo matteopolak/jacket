@@ -18,6 +18,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - `jaic -module_units -cache <dir>` rebuilds an optimized program after an edit by optimizing only the folders the edit changed.
 - Compile-time debugging steps by statement, shows columns, and links frames in `#insert` text to their `#insert`.
 - Debuggers see what a procedure returns instead of `void`.
+- Debuggers show `context` as a variable, the pushed one inside `push_context`.
 
 #### Targets
 

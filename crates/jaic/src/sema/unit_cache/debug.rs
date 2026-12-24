@@ -28,6 +28,7 @@ pub struct StoredVar {
     pub ty: u32,
     pub addr: ir::Val,
     pub arg: u32,
+    pub indirect: bool,
     pub scope: u32,
     pub line: u32,
     pub col: u32,
@@ -61,9 +62,15 @@ impl Compiler {
         for var in &debug.vars {
             vars.push(StoredVar {
                 name: var.name.clone(),
-                ty: place(self, var.ty)?,
+                // The `context` variable's type is not known yet, and stays a marker.
+                ty: if var.ty == ir::DebugVar::CONTEXT_TYPE {
+                    var.ty
+                } else {
+                    place(self, var.ty)?
+                },
                 addr: var.addr,
                 arg: var.arg,
+                indirect: var.indirect,
                 scope: var.scope,
                 line: var.line,
                 col: var.col,

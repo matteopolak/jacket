@@ -396,9 +396,14 @@ impl Compiler {
                 .map(|v| {
                     Some(ir::DebugVar {
                         name: v.name.clone(),
-                        ty: *types.get(v.ty as usize)?,
+                        ty: if v.ty == ir::DebugVar::CONTEXT_TYPE {
+                            v.ty
+                        } else {
+                            *types.get(v.ty as usize)?
+                        },
                         addr: v.addr,
                         arg: v.arg,
+                        indirect: v.indirect,
                         scope: v.scope,
                         line: v.line,
                         col: v.col,
