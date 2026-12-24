@@ -54,7 +54,9 @@ def check_block(jaic, name, line, words, program, expected, gpu):
             commands.append([str(Path(folder, "page.exe" if os.name == "nt" else "page"))])
         for command in commands:
             try:
-                result = subprocess.run(command, cwd=folder, env=stdlib_env(), capture_output=True, text=True,
+                # A program that reads its input finds the end of it, whatever this check was started from.
+                result = subprocess.run(command, cwd=folder, env=stdlib_env(), stdin=subprocess.DEVNULL,
+                                        capture_output=True, text=True,
                                         encoding="utf-8", errors="replace", timeout=TIMEOUT)
             except subprocess.TimeoutExpired:
                 return f"{where}: did not finish in {TIMEOUT} s"
