@@ -84,6 +84,74 @@ work :: (number: *int) {
 total 6
 ```
 
+## Channels
+
+A `Channel(T)` carries values between fibers. `make_channel(T, capacity)` returns a `*Channel(T)`; `send` blocks while it is full, `recv` blocks while it is empty and returns the value with an `Io_Error`, and `try_send` and `try_recv` never block. After `close`, `send` fails with `.CLOSED` and `recv` returns what is buffered, then `.CLOSED`. `free` it once no fiber waits on it:
+
+```jai
+#import "Basic";
+Io :: #import "Extensions/Io";
+
+main :: () {
+    Io.io_run(() {
+        words := Io.make_channel(string, 8);
+        defer Io.free(words);
+
+        Io.spawn(produce, words);
+
+        while true {
+            word, error := Io.recv(words);
+            if error != .NONE break;
+            print("%\n", word);
+        }
+    });
+}
+
+produce :: (words: *Io.Channel(string)) {
+    Io.send(words, "one");
+    Io.send(words, "two");
+    Io.close(words);
+}
+```
+
+```text
+one
+two
+```
+
+## Lines
+
+`make_line_reader(source, limit)` reads lines from any `Reader`, and `read_line` returns one without its ending, then `.END_OF_FILE` at the end. The line points into the reader's buffer, so copy it to keep it past the next call, and `free` the reader when done:
+
+```jai
+#import "Basic";
+Io :: #import "Extensions/Io";
+
+main :: () {
+    Io.io_run(() {
+        near, far := Io.make_pipe();
+        defer Io.close(far);
+
+        Io.write(near, "alpha\nbeta\n");
+        Io.close(near);
+
+        lines := Io.make_line_reader(Io.reader_of(far));
+        defer Io.free(*lines);
+
+        while true {
+            line, error := Io.read_line(*lines);
+            if error != .NONE break;
+            print("[%]\n", line);
+        }
+    });
+}
+```
+
+```text
+[alpha]
+[beta]
+```
+
 ## Readers, writers and deadlines
 
 `Reader` and `Writer` are small vtables, so sources can be added, a TLS stream being one, and `reader_of` and `writer_of` wrap `*Io_File`, `Tcp_Stream` and `*Pipe_Stream`. They offer `read` (0 is the end), `read_full`, `write` (all of it), `write_some`, `close`, `wait_readable` (returns when a read wouldn't wait, which the HTTP server uses to keep idle connections without buffers), `read_all`, `read_file`, `write_file` and `read_json`. A reader and writer over one TCP stream share the connection, so close only one.
