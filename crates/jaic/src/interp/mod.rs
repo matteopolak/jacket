@@ -214,6 +214,11 @@ mod intrinsics;
     any(target_arch = "x86_64", target_arch = "aarch64")
 ))]
 pub mod native_frame;
+#[cfg(all(
+    any(unix, windows),
+    any(target_arch = "x86_64", target_arch = "aarch64")
+))]
+mod shadow;
 mod x86_inst;
 use intrinsics::wide_int_is_fast;
 mod ir_fallback;

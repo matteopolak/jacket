@@ -223,7 +223,7 @@ impl Region {
         if self.len > 0 {
             let low = self.committed_low;
 
-            shadow::unpoison(low, self.base as usize + self.len - low);
+            super::shadow::unpoison(low, self.base as usize + self.len - low);
         }
     }
 
@@ -275,27 +275,6 @@ impl Drop for Region {
         if self.len > 0 {
             super::host_pages::release(self.base as usize, self.len);
         }
-    }
-}
-
-/// `AddressSanitizer`'s marks on memory, which only a build under it has.
-#[cfg(all(
-    any(unix, windows),
-    any(target_arch = "x86_64", target_arch = "aarch64")
-))]
-mod shadow {
-    #[cfg(asan)]
-    pub(super) fn unpoison(low: usize, len: usize) {
-        unsafe extern "C" {
-            fn __asan_unpoison_memory_region(address: *const u8, size: usize);
-        }
-
-        // SAFETY: the runtime only writes its own shadow of the range.
-        unsafe { __asan_unpoison_memory_region(low as *const u8, len) }
-    }
-
-    #[cfg(not(asan))]
-    pub(super) fn unpoison(_low: usize, _len: usize) {
     }
 }
 
