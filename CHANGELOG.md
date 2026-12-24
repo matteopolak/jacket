@@ -146,6 +146,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - VS Code installs a newer toolchain while an older version is still running on Windows.
 - Changing an unrelated editor setting no longer undoes the indexing choice from the status bar.
 - VS Code shows generated code on go to definition, instead of saying the server is not running.
+- In `#insert` replacements, `return` leaves the macro, and backticks and `remove` work.
 - `return 1, b = 2;` works when the first result has no name.
 - A `return` that writes one result twice is an error.
 - A named `return` that leaves out an unnamed result is a compile error, not a run-time trap.
