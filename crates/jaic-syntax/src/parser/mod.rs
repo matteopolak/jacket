@@ -90,6 +90,7 @@ mod items;
 #[cfg(test)]
 mod items_tests;
 mod lists;
+mod pointer_hint;
 mod procedure;
 mod scratch;
 mod stmt;
@@ -1267,6 +1268,8 @@ impl<'a> Parser<'a> {
                 describe(found, &self.lits)
             ),
         );
+
+        let error = self.caret_pointer_hint(what, error);
 
         match found {
             Tok::Punct(p) => error.with_data(Data::FoundPunct(p)),
