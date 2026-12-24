@@ -568,6 +568,11 @@ global_keys :: (data: *void, ui: *UI_State, event: Input_Event) -> bool {
         return true;
     }
 
+    // Where Ctrl is the editor's modifier it is the shell's too: a terminal with the keyboard keeps it.
+    #if OS != .MACOS {
+        if event.mods.ctrl && !event.mods.shift && event.key != cast(Key_Code) #char "`" && ui.focus && ui.focus.label == "terminal" return false;
+    }
+
     if primary_held(event.mods) {
         if event.key == {
             case cast(Key_Code) #char "S";
