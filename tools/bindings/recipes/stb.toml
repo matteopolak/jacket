@@ -2,8 +2,7 @@
 # stb_image, stb_image_write, stb_image_resize and stb_vorbis have modules of their own. Left out:
 # stb_ds, whose interface is macros over the caller's own types; stb_textedit, stb_tilemap_editor,
 # stb_voxel_render and stb_connected_components, which are configured by macros their user writes;
-# stb_herringbone_wang_tile, which needs stb_image built into it; stb_leakcheck, which replaces malloc; and
-# stb_easy_font, whose `static` functions need C wrappers, which the generator writes with `unsigned char[4] color`.
+# stb_herringbone_wang_tile, which needs stb_image built into it; and stb_leakcheck, which replaces malloc.
 description = "Fonts, rectangle packing, noise, DXT compression and more small libraries"
 module = "Stb"
 default = "0.0.1-21866938"
@@ -21,6 +20,7 @@ notices = [
     "stb_c_lexer.h",
     "stb_include.h",
     "stb_hexwave.h",
+    "stb_easy_font.h",
 ]
 
 # The repository makes no releases, so a version is a commit.
@@ -37,14 +37,18 @@ headers = [
     "stb_c_lexer.h",
     "stb_include.h",
     "stb_hexwave.h",
+    "stb_easy_font.h",
 ]
 library = "libstb"
-# stb_truetype.h names `size_t` before its implementation includes anything that declares it.
-forced-includes = ["stddef.h"]
+# stb_easy_font defines its functions `static`; they are bound through C wrappers the generator writes.
+wrapper-prefix = "JAI_STB_"
+folder = "."
 
 [build]
 include = ["."]
 units = ["@recipe/stb.c"]
+# stb_truetype.h names `size_t` before anything declares it, in the implementation and in the wrappers.
+forced-includes = ["stddef.h"]
 # The headers mark no exports.
 exports = ["stb", "hexwave_"]
 
