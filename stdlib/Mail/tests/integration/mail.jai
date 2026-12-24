@@ -1,11 +1,14 @@
 #import "Basic";
+#import "String";
 M :: #import "Mail";
 
 errors: s64;
+path_refused: bool;
 
 capture :: (message: string, data: *void, info: Log_Info) {
     assert(message.count > 0 && (info.common_flags & .ERROR) != 0);
     errors += 1;
+    if contains(message, "attachment path") path_refused = true;
 }
 
 main :: () {
@@ -50,7 +53,7 @@ main :: () {
     // The file's name goes into a part header, so it may not end the line.
     named := message;
     named.attachments = .["missing\"\r\nInjected: header"];
-    assert(!M.mail_send(smtp, named) && errors > 0);
+    assert(!M.mail_send(smtp, named) && path_refused);
     errors = 0;
     sent := M.mail_send(smtp, message);
     if args[3] == "reject" || args[3] == "tls" || args[3] == "stall" assert(!sent && errors > 0);
