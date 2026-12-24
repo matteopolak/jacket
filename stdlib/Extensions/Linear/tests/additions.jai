@@ -5,10 +5,10 @@
 #import "Extensions/Linear";
 
 integer_vectors_take_remainders :: () {
-    expect(IVec3.{ 7, -7, 8 } % IVec3.{ 4, 4, 4 } == IVec3.{ 3, -3, 0 }, "IVec3 % IVec3 follows the dividend's sign");
-    expect(IVec2.{ 7, -7 } % 4 == IVec2.{ 3, -3 }, "IVec2 % scalar");
-    expect(UVec4.{ 5, 6, 7, 8 } % UVec4.{ 3, 3, 3, 3 } == UVec4.{ 2, 0, 1, 2 }, "UVec4 % UVec4");
-    expect(UVec3.{ 5, 6, 7 } % 3 == UVec3.{ 2, 0, 1 }, "UVec3 % scalar");
+    expect(IVec3.{ 7, -7, 8 } % IVec3.{ 4, 4, 4 } == IVec3.{ 3, -3, 0 }, "the remainder of an IVec3 and an IVec3 follows the dividend's sign");
+    expect(IVec2.{ 7, -7 } % 4 == IVec2.{ 3, -3 }, "the remainder of an IVec2 and a scalar");
+    expect(UVec4.{ 5, 6, 7, 8 } % UVec4.{ 3, 3, 3, 3 } == UVec4.{ 2, 0, 1, 2 }, "the remainder of two UVec4");
+    expect(UVec3.{ 5, 6, 7 } % 3 == UVec3.{ 2, 0, 1 }, "the remainder of a UVec3 and a scalar");
 
     cell := IVec2.{ 13, 29 };
 

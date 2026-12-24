@@ -53,7 +53,7 @@ A test is a file-level procedure taking nothing, a `*Test` or the arguments of i
 
 ## Checks, cases, snapshots and the test program
 
-`expect`, `expect_equal`, `expect_near`, `expect_null`, `expect_not_null`, `assert_that` and `expect_snapshot` report at their own line and return whether they held, and each `require_` form also returns from the caller. `expect_equal` compares numbers by value (integer against float without rounding either), strings by bytes, arrays and structs element by element and pointers by address, and shows the first differing byte, a line diff for multi-line strings, the differing indexes or the path of the first differing member.
+`expect`, `expect_equal`, `expect_near`, `expect_null`, `expect_not_null`, `assert_that` and `expect_snapshot` report at their own line and return whether they held, and each `require_` form also returns from the caller. `expect` and `require` format their message like `print` when given arguments (`expect(ok, "row %", row)`) and show it as it is otherwise, and `expect_equal` of an enum takes a bare member name (`expect_equal(state, .WAITING)`). `expect_equal` compares numbers by value (integer against float without rounding either), strings by bytes, arrays and structs element by element and pointers by address, and shows the first differing byte, a line diff for multi-line strings, the differing indexes or the path of the first differing member.
 
 A `*Test` has `log`, shown on failure, `skip` and `fail`, `temp_dir` for a scratch folder, `cleanup(callback, data)`, run in the context the test started with so a body that sets `context.allocator` doesn't affect it, and `run(t, name, body)` for a subtest, which `jacket test parses/-7` can run alone.
 

@@ -49,6 +49,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - `Extensions/Digest` has `CRC64`, and `Extensions/Build_Profile`'s `Build_Hooks` has an `import` hook.
 - The `Http` client and server decode `gzip` and `deflate` transfer codings and refuse the ones they cannot decode.
 - `Process` can capture a child's output inside a Windows AppContainer.
+- `Extensions/Testing`: `expect` and `require` format their message, and `expect_equal(state, .WAITING)` compiles.
 - `Extensions/Text` has `enum_from_name`, the enum member a string names.
 - `Extensions/File` has `standard_input`, a stream of what is typed or piped in, Windows consoles included.
 
@@ -119,6 +120,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 #### Standard library
 
 - `Extensions/File`'s `write` also takes a string.
+- **Breaking:** `Extensions/Testing`'s `expect` and `require` take `loc` by name, not by position.
 - `free_package` moved from `Extensions/Assets` to `Extensions/Archive`, and `jacket migrate` imports it.
 - **Breaking:** `Extensions/SDL3` and `Extensions/Raylib` are now `Extensions/Bindings/SDL3` and `Extensions/Bindings/Raylib`.
 - **Breaking:** `Extensions/Pty` is now `Extensions/Terminal`'s `Child` API: `open_session` is `open_child`, and so on.

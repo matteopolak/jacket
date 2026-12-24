@@ -13,7 +13,7 @@ Shape :: enum {
 
 passing :: (value: $T, matcher: Matcher, loc := #caller_location) {
     message := explain(value, matcher);
-    if message expect(false, tprint("should have matched: %", message), loc);
+    if message expect(false, tprint("should have matched: %", message), loc = loc);
 }
 
 failing :: (value: $T, matcher: Matcher, message: string, loc := #caller_location) {

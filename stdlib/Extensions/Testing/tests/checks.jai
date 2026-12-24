@@ -11,6 +11,53 @@ true_passes :: () {
     expect(expect(1 + 1 == 2), "expect returns whether it held");
 } @test
 
+Mode :: enum u8 {
+    IDLE;
+    WAITING;
+}
+
+Access :: enum_flags {
+    READ;
+    WRITE;
+}
+
+enum_values_compare_with_a_bare_member_name :: () {
+    mode := Mode.WAITING;
+
+    expect_equal(mode, .WAITING);
+    expect_equal(mode, Mode.WAITING);
+    expect_equal(Mode.IDLE, .IDLE, "starting mode");
+    expect_equal(Access.READ | Access.WRITE, .READ | .WRITE);
+    require_equal(mode, .WAITING);
+    require_equal(mode, Mode.WAITING);
+} @test
+
+a_wrong_member_name_fails :: () {
+    expect_equal(Mode.IDLE, .WAITING);
+} @test @should_fail(WAITING)
+
+expect_formats_its_message :: () {
+    expect(false, "% of %", 2, "three");
+} @test @should_fail(2 of three)
+
+require_formats_its_message_and_returns :: () {
+    require(false, "case %", 7);
+    expect(false, "not reached");
+} @test @should_fail(case 7)
+
+an_escaped_percent_sign_is_written :: () {
+    expect(false, "50\% done");
+} @test @should_fail(50% done)
+
+a_message_without_arguments_is_shown_as_it_is :: () {
+    message := "50% off";
+    expect(false, message);
+} @test @should_fail(50% off)
+
+a_message_with_arguments_is_formatted :: () {
+    expect(false, "% of %", 1, 2);
+} @test @should_fail(1 of 2)
+
 false_fails_with_its_message :: () {
     expect(false, "custom_message");
 } @test @should_fail(custom_message)

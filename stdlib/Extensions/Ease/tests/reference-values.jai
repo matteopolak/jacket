@@ -48,7 +48,7 @@ Spring_Case :: struct {
 
 generated_within :: (got: float64, want: float64, tolerance: float64, label: string, loc := #caller_location) {
     if abs(got - want) <= tolerance return;
-    expect(false, tprint("%: got %, want % (tolerance %)", label, got, want, tolerance), loc);
+    expect(false, tprint("%: got %, want % (tolerance %)", label, got, want, tolerance), loc = loc);
 }
 
 Env_Output :: #import "Extensions/System";

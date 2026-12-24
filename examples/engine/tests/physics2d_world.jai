@@ -112,7 +112,7 @@ physics2d_energy_never_increases_in_closed_box :: (t: *Test) {
 
     final := p2w_energy(w);
 
-    expect(peak <= start * 1.02, "energy never rose by more than 2%");
+    expect(peak <= start * 1.02, "energy never rose by more than a fiftieth");
     expect(final < start, "energy was lost to inelastic contacts");
 
     for i: 0..w.pos.count - 1 {
