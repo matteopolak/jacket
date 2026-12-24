@@ -42,7 +42,7 @@ init_global_display :: () {
     XSetLocaleModifiers("");
     Link.session.input_method = XOpenIM(display, null, null, null);
     if Link.session.input_method {
-        Link.session.input_context = XCreateIC(Link.session.input_method, XNInputStyle,
+        Link.session.input_context = XCreateIC(Link.session.input_method, XNInputStyle.data,
                                           cast(XIMStyle) (XIMPreeditNothing | XIMStatusNothing), cast(*void) null);
     }
 

@@ -448,6 +448,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - Erased cells in `Extensions/Terminal` no longer keep underline or inverse.
 - `Treemap` shrinks borders wider than a small item instead of aborting.
 - The `game2d` example follows the window when it is resized.
+- `X11.init_global_display` creates its input context.
 
 #### Bindings
 
