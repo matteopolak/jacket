@@ -1734,6 +1734,18 @@ test_file_errors :: () {
     _, error = Io.open_file(scratch, .WRITE);
     assert(error == .IS_A_DIRECTORY, "opening a directory for writing gave %", error);
 
+    // Some files have no size to ask for, and are still read to their end.
+    #if OS == .LINUX {
+        status, status_error := Io.read_file("/proc/self/status");
+
+        assert(status_error == .NONE && status.count > 0, "reading a /proc file gave %", status_error);
+        free(status.data);
+
+        _, shared_error := Io.read_file("/dev/shm");
+
+        assert(shared_error == .IS_A_DIRECTORY, "reading a directory gave %", shared_error);
+    }
+
     _, error = Io.open_file(tprint("%/no-such-directory/file", scratch), .WRITE);
     assert(error == .NOT_FOUND, "missing directory gave %", error);
 

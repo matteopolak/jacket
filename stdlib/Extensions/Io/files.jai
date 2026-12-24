@@ -408,8 +408,9 @@ read_file :: (path: string) -> [] u8, Io_Error {
 
     defer close(*file);
 
+    // Only a hint for the first allocation: a `/proc` file, say, has no size to ask for.
     size, size_error := file_size(*file);
-    if size_error != .NONE return .[], size_error;
+    if size_error != .NONE size = 0;
 
     return read_all(reader_of(*file), size);
 }
