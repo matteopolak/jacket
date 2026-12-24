@@ -10,7 +10,7 @@ use super::dedupe;
 use super::git::Submodule;
 use super::resolve::{self, Asked, Reading};
 use super::types::{RefName, Revision, SubPath};
-use super::{Ctx, Project, Result};
+use super::{Ctx, DepError, Project, Result};
 
 pub(super) fn check(ctx: &mut Ctx, project: &Project, offline: bool) -> Result<bool> {
     let known = ctx.git.submodules(&project.dir)?;
@@ -74,6 +74,14 @@ pub(super) fn check(ctx: &mut Ctx, project: &Project, offline: bool) -> Result<b
         }
     }
 
+    for (file, name) in inherited(project)? {
+        if !project.config.dependencies.contains_key(&name) {
+            problems.push(format!(
+                "{name}: {file} takes it from the workspace, and [workspace.dependencies] has no such entry"
+            ));
+        }
+    }
+
     problems.extend(dedupe::problems(ctx, project)?);
 
     if problems.is_empty() {
@@ -103,6 +111,39 @@ pub(super) fn check(ctx: &mut Ctx, project: &Project, offline: bool) -> Result<b
     }
 
     Ok(false)
+}
+
+/// The `{ workspace = true }` entries of a workspace's packages: the file of each, from the
+/// root, and the dependency it names. Nothing outside a workspace.
+pub(super) fn inherited(project: &Project) -> Result<Vec<(String, String)>> {
+    if project.table != "workspace.dependencies" {
+        return Ok(Vec::new());
+    }
+
+    let members = jacket_config::workspace::members(&jacket_config::Disk, &project.dir)
+        .map_err(|e| DepError::new(e.to_string()))?;
+    let dirs = std::iter::once(project.dir.clone()).chain(members.into_iter().map(|m| m.dir));
+    let mut out = Vec::new();
+
+    for dir in dirs {
+        let file = dir.join(jacket_config::FILE_NAME);
+        let text = std::fs::read_to_string(&file)
+            .map_err(|e| DepError::new(format!("{}: {e}", file.display())))?;
+        let (config, _) = jacket_config::parse_noting(&text)
+            .map_err(|e| DepError::new(format!("{}: {e}", file.display())))?;
+        let shown = file.strip_prefix(&project.dir).unwrap_or(&file);
+        let shown = shown.display().to_string().replace('\\', "/");
+
+        out.extend(
+            config
+                .dependencies
+                .into_iter()
+                .filter(|(_, entry)| entry.workspace)
+                .map(|(name, _)| (shown.clone(), name)),
+        );
+    }
+
+    Ok(out)
 }
 
 fn check_pin(
