@@ -16,7 +16,7 @@ jacket bench --path benchmarks/bench --save-baseline before
 jacket bench --path benchmarks/bench --baseline before table_
 ```
 
-Baselines are kept in `target/keep/bench-baselines/` and aren't committed. The flags that control measuring (`--samples`, `--warmup`, `--measure-ms`, `--resamples`, `--noise-threshold`, `--significance`) and their defaults are in the [command-line reference](../reference/tools.md#benchmarking). The selection and build options are those of `jacket test`.
+Baselines are kept in `target/keep/bench-baselines/` and aren't committed. A run in which every benchmark failed leaves the saved baseline as it was. The flags that control measuring (`--samples`, `--warmup`, `--measure-ms`, `--resamples`, `--noise-threshold`, `--significance`) and their defaults are in the [command-line reference](../reference/tools.md#benchmarking). The selection and build options are those of `jacket test`.
 
 ## The repository's benchmarks
 

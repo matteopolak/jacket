@@ -1,5 +1,6 @@
-//! What `jacket test` was asked for beyond the run: a job count larger than the tests, and a
-//! `--junit` report that cannot be written.
+//! What `jacket test` and `jacket bench` were asked for beyond the run: a job count larger than
+//! the tests, a `--junit` report that cannot be written, and a baseline of a run that measured
+//! nothing.
 use std::path::Path;
 use std::process::{Command, Output};
 
@@ -34,4 +35,45 @@ fn a_report_that_cannot_be_written_fails_the_run_and_extra_jobs_start_no_threads
 
     assert_eq!(lost.status.code(), Some(2), "{lost:?}");
     assert!(errors.contains("error: cannot write"), "{errors}");
+}
+
+#[test]
+fn a_run_that_measured_nothing_keeps_the_saved_baseline() {
+    let _ = toolchain::paired_jaic(Path::new(env!("CARGO_BIN_EXE_jacket")));
+    let root = TempDir::new("jacket-bench-baseline");
+    let save = |body: &str| {
+        root.write(
+            "benches/a.jai",
+            format!("#import \"Basic\";\none :: (b: *Bench) {{ {body} }} @bench\n"),
+        );
+        Command::new(env!("CARGO_BIN_EXE_jacket"))
+            .args([
+                "bench",
+                "--samples",
+                "10",
+                "--warmup",
+                "1",
+                "--measure-ms",
+                "5",
+            ])
+            .args(["--resamples", "100", "--save-baseline", "before"])
+            .current_dir(&*root)
+            .env("JAIC_STDLIB", test_support::repo::stdlib())
+            .env("JACKET_NO_UPDATE_CHECK", "1")
+            .output()
+            .expect("start jacket")
+    };
+
+    root.write("jacket.toml", "");
+
+    let good = save("for b black_box(it);");
+    let path = root.join("target/keep/bench-baselines/before.json");
+
+    assert!(good.status.success(), "{good:?}");
+
+    let baseline = std::fs::read_to_string(&path).unwrap();
+    let failed = save("assert(false);");
+
+    assert_eq!(failed.status.code(), Some(1), "{failed:?}");
+    assert_eq!(std::fs::read_to_string(&path).unwrap(), baseline);
 }
