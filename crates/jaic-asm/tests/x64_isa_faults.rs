@@ -159,6 +159,13 @@ impl Rng {
     }
 }
 
+fn vendor_is_amd() -> bool {
+    // `cpuid` leaf 0 spells the vendor in ebx, edx, ecx.
+    let leaf = std::arch::x86_64::__cpuid(0);
+
+    [leaf.ebx, leaf.edx, leaf.ecx] == [*b"Auth", *b"enti", *b"cAMD"].map(u32::from_le_bytes)
+}
+
 fn supported(enc: &Enc) -> bool {
     macro_rules! has {
         ($($name:tt),+) => {
@@ -323,6 +330,13 @@ impl Probe {
             Err(Fault::Memory(_) | Fault::Unaligned(_)) => false,
             Err(fault) => panic!("{}: {fault:?}", insn.instruction.name),
         };
+        // The one place the vendors' manuals differ: Intel's SHA instructions fault on an
+        // operand that is not 16-byte aligned (exception class 4), AMD's list no such fault. The
+        // evaluator faults, as a program that runs on both must not rely on completing.
+        let amd_completes = matches!(insn.instruction.sem(), Sem::Vector(VOp::Sha(_)))
+            && matches!(outcome, Err(Fault::Unaligned(_)))
+            && vendor_is_amd();
+        let expected = evaluator || amd_completes;
         let name = &insn.instruction.name;
         let note = || {
             format!(
@@ -339,7 +353,7 @@ impl Probe {
         };
 
         // What a faulting instruction stored before faulting is not compared.
-        if evaluator != completed || completed && self.pages.bytes()[..] != mirror[..] {
+        if expected != completed || evaluator && self.pages.bytes()[..] != mirror[..] {
             self.wrong
                 .entry(format!("{name} {what}"))
                 .or_insert_with(note);
