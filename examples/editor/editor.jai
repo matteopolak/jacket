@@ -69,6 +69,7 @@ Document :: struct {
     sides: int; // the groups that show it, a bit each by group number
     side: int; // the group whose view the editor acts on
     close_armed: bool; // closing a document with unsaved changes needs a second request
+    armed_version: int; // the text the first request was about: an edit since then needs a new one
     disk_text: string; // what the file held when it was last read or written; owned
     on_disk: bool; // `disk_text` is known: the file was read or written
 
@@ -133,6 +134,7 @@ Editor :: struct {
     query_rev: *Signal(int); // the search text changed
     search_rev: *Signal(int); // the matches were found again
     quick_open_open: *Signal(bool);
+    replace_asked: string; // the existing file the Save As prompt was last asked to replace
     prompt_kind: *Signal(Dialog_Kind);
     question: *Signal(Question);
     asked_doc: u64;
@@ -289,6 +291,7 @@ close_editor :: (ed: *Editor) {
     Lsp.stop(*ed.language);
     free(ed.hover);
     free(ed.back_path);
+    free(ed.replace_asked);
     free_completion(ed);
     free(*ed.rename_field);
     free_mouse_hover(ed);
@@ -439,6 +442,14 @@ open_document :: (ed: *Editor, path: string) -> *Document {
         }
     }
 
+    text, ok := read_entire_file(full);
+
+    // What is there and cannot be read is not a new file.
+    if !ok && file_exists(full) {
+        set_status(ed, tprint("Could not read %", full));
+        return null;
+    }
+
     entered := enter_ui(ed);
 
     defer leave_ui(entered);
@@ -459,8 +470,6 @@ open_document :: (ed: *Editor, path: string) -> *Document {
     doc.caret = signal(Doc_Caret.{});
     doc.diagnostics_rev = signal(0);
     pop_scope();
-
-    text, ok := read_entire_file(full);
 
     if ok {
         set_contents(*doc.edit, text);
@@ -515,6 +524,15 @@ save_group_files :: (ed: *Editor) {
 restore_documents :: (ed: *Editor) {
     before := active_document(ed);
 
+    // A file opened before the split was loaded may be on a group the split does not have.
+    for doc, index: ed.docs {
+        for group: 0..MAX_GROUPS - 1 {
+            if !split_has(*ed.groups, group) doc.sides &= ~(1 << group);
+        }
+
+        if !doc.sides show_document(ed, index, split_leaves(*ed.groups)[0]);
+    }
+
     if ed.config.group_files.count && absolute_path(ed.config.files_root) == absolute_path(ed.root) {
         for entry: ed.config.group_files {
             if !split_has(*ed.groups, entry.group) continue;
@@ -529,6 +547,8 @@ restore_documents :: (ed: *Editor) {
                 if !file_exists(full) continue;
 
                 doc := open_document(ed, full);
+
+                if !doc continue;
 
                 if !in_group(doc, entry.group) {
                     for ed.docs if it == doc show_document(ed, it_index, entry.group);
@@ -653,13 +673,23 @@ replace_text :: (doc: *Document, text: string) {
         for view: doc.views array_add(*cursors, ifx view then view.cursor else 0);
 
         set_contents(*doc.edit, text);
-        move_caret(*doc.edit, min(cursors[0], doc.edit.buffer.length));
+        move_caret(*doc.edit, on_character(text, cursors[0]));
 
-        for view, index: doc.views if view move_caret(view, min(cursors[index + 1], doc.edit.buffer.length));
+        for view, index: doc.views if view move_caret(view, on_character(text, cursors[index + 1]));
+
     }
 
     doc.saved_version = doc.edit.buffer.version;
     sync_doc(doc);
+}
+
+// The offset of the character of `text` that byte `at` is in, or of its end.
+on_character :: (text: string, at: int) -> int {
+    at = clamp(at, 0, text.count);
+
+    while at > 0 && at < text.count && (text[at] & 0xC0) == 0x80 at -= 1;
+
+    return at;
 }
 
 // --- Questions before something is lost ---
@@ -729,8 +759,9 @@ close_active :: (ed: *Editor) {
     // A document shown on both sides keeps its other tab.
     if close_tab_of_group(ed, doc) return;
 
-    if is_dirty(doc) && !doc.close_armed {
+    if is_dirty(doc) && (!doc.close_armed || doc.armed_version != doc.edit.buffer.version) {
         doc.close_armed = true;
+        doc.armed_version = doc.edit.buffer.version;
         set_status(ed, tprint("% has unsaved changes: close again to discard them", doc.name));
         return;
     }
@@ -773,6 +804,12 @@ close_document :: (ed: *Editor, doc: *Document) {
 // where `doc` was in the list, when it has left it.
 leave_group :: (ed: *Editor, doc: *Document, group: int, index: int) {
     doc.sides &= ~(1 << group);
+
+    // The caret in use is that of a group that still has the document.
+    if doc.side == group for 0..MAX_GROUPS - 1 if in_group(doc, it) {
+        doc.side = it;
+        break;
+    }
 
     if peek(ed.shown[group]) != doc.id return;
 
