@@ -1,0 +1,426 @@
+diff --git a/stdlib/Extensions/Digest/engine.jai b/stdlib/Extensions/Digest/engine.jai
+index b8c64ed7..f1b76020 100644
+--- a/stdlib/Extensions/Digest/engine.jai
++++ b/stdlib/Extensions/Digest/engine.jai
+@@ -32,12 +32,12 @@ engine_start :: (algorithm: Algorithm, seed: u64) -> Engine {
+ process_block :: (e: *Engine, block: *u8) {
+     if e.algorithm == {
+         case .MD5; md5_block(e, block);
+-        case .SHA1; sha1_block(e, block);
+-        case .SHA224; sha256_block(e, block);
+-        case .SHA256; sha256_block(e, block);
+-        case .SHA384; sha512_block(e, block);
+-        case .SHA512; sha512_block(e, block);
+-        case .SHA512_256; sha512_block(e, block);
++        case .SHA1; sha1_compress(e, block);
++        case .SHA224; sha256_compress(e, block);
++        case .SHA256; sha256_compress(e, block);
++        case .SHA384; sha512_compress(e, block);
++        case .SHA512; sha512_compress(e, block);
++        case .SHA512_256; sha512_compress(e, block);
+         case .XXH32; xxh32_block(e, block);
+         case .XXH64; xxh64_block(e, block);
+         case; // The byte-at-a-time algorithms have no blocks.
+diff --git a/stdlib/Extensions/Digest/module.jai b/stdlib/Extensions/Digest/module.jai
+index 46862163..4e9e01eb 100644
+--- a/stdlib/Extensions/Digest/module.jai
++++ b/stdlib/Extensions/Digest/module.jai
+@@ -24,6 +24,7 @@
+ #load "constants.jai";
+ #load "md5.jai";
+ #load "sha.jai";
++#load "sha_hardware.jai";
+ #load "checksums.jai";
+ #load "xxh3.jai";
+ #load "engine.jai";
+diff --git a/stdlib/Extensions/Digest/sha_hardware.jai b/stdlib/Extensions/Digest/sha_hardware.jai
+new file mode 100644
+index 00000000..5c787ba3
+--- /dev/null
++++ b/stdlib/Extensions/Digest/sha_hardware.jai
+@@ -0,0 +1,305 @@
++// The SHA compressions on the processor's SHA instructions, through the procedures of
++// Extensions/SIMD: SHA-NI on x86-64 (SHA-1 and SHA-256) and the SHA extensions of arm64 (SHA-1,
++// SHA-256 and SHA-512). Each `*_compress` picks between them and the ordinary block procedure of
++// `sha.jai`, which is what runs at compile time and on a processor without the instructions.
++
++#scope_module
++
++sha1_compress :: (state: *Engine, block: *u8) {
++    #if CPU == .X64 {
++        if !#compile_time && SIMD.cpu_features().sha {
++            sha1_block_x86(state, block);
++            return;
++        }
++    }
++
++    #if CPU == .ARM64 {
++        if !#compile_time && SIMD.cpu_features().sha2 {
++            sha1_block_arm(state, block);
++            return;
++        }
++    }
++
++    sha1_block(state, block);
++}
++
++sha256_compress :: (state: *Engine, block: *u8) {
++    #if CPU == .X64 {
++        if !#compile_time && SIMD.cpu_features().sha {
++            sha256_block_x86(state, block);
++            return;
++        }
++    }
++
++    #if CPU == .ARM64 {
++        if !#compile_time && SIMD.cpu_features().sha2 {
++            sha256_block_arm(state, block);
++            return;
++        }
++    }
++
++    sha256_block(state, block);
++}
++
++sha512_compress :: (state: *Engine, block: *u8) {
++    #if CPU == .ARM64 {
++        if !#compile_time && SIMD.cpu_features().sha512 {
++            sha512_block_arm(state, block);
++            return;
++        }
++    }
++
++    sha512_block(state, block);
++}
++
++#scope_file
++
++SIMD :: #import "Extensions/SIMD";
++
++// The helpers are macros and the lanes are written out: a build without optimization calls every
++// procedure and runs every loop, which costs more than the instructions save.
++
++// The big-endian word at `at`. SHA instructions are only used on little-endian processors.
++big_endian32 :: (at: *u8) -> u32 #expand {
++    word := (cast(*u32) at).*;
++
++    return (word >> 24) | ((word >> 8) & 0xFF00) | ((word << 8) & 0xFF0000) | (word << 24);
++}
++
++big_endian64 :: (at: *u8) -> u64 #expand {
++    return ((cast(u64) big_endian32(at)) << 32) | cast(u64) big_endian32(at + 4);
++}
++
++words4 :: (a: u32, b: u32, c: u32, d: u32) -> SIMD.u32x4 #expand {
++    out: SIMD.u32x4;
++
++    out.lanes = u32.[a, b, c, d];
++
++    return out;
++}
++
++words2 :: (a: u64, b: u64) -> SIMD.u64x2 #expand {
++    out: SIMD.u64x2;
++
++    out.lanes = u64.[a, b];
++
++    return out;
++}
++
++// The four message words from `at`, the first in lane 0.
++message4 :: (at: *u8) -> SIMD.u32x4 #expand {
++    return words4(big_endian32(at), big_endian32(at + 4), big_endian32(at + 8), big_endian32(at + 12));
++}
++
++add4 :: (into: SIMD.u32x4, other: SIMD.u32x4) -> SIMD.u32x4 #expand {
++    a := into;
++    b := other;
++
++    return words4(a.lanes[0] + b.lanes[0], a.lanes[1] + b.lanes[1], a.lanes[2] + b.lanes[2], a.lanes[3] + b.lanes[3]);
++}
++
++#if CPU == .X64 {
++    // The x86 SHA-1 instructions count words from the top lane down.
++    sha1_block_x86 :: (state: *Engine, block: *u8) #target_features "sha" {
++        w: [4] SIMD.u32x4;
++
++        for 0..3 {
++            at := block + 16 * it;
++
++            w[it] = words4(big_endian32(at + 12), big_endian32(at + 8), big_endian32(at + 4), big_endian32(at));
++        }
++
++        h := *state.words32;
++        abcd := words4(h.*[3], h.*[2], h.*[1], h.*[0]);
++        before: SIMD.u32x4;
++
++        for group: 0..19 {
++            // The schedule keeps the last four groups.
++            slot := group & 3;
++
++            if group >= 4 {
++                mixed := SIMD.sha1msg1(w[slot], w[(group + 1) & 3]);
++                other := w[(group + 2) & 3];
++
++                mixed = words4(mixed.lanes[0] ^ other.lanes[0], mixed.lanes[1] ^ other.lanes[1], mixed.lanes[2] ^ other.lanes[2], mixed.lanes[3] ^ other.lanes[3]);
++
++                w[slot] = SIMD.sha1msg2(mixed, w[(group + 3) & 3]);
++            }
++
++            input: SIMD.u32x4;
++
++            if group == 0 {
++                input = w[0];
++                input.lanes[3] += h.*[4];
++            } else {
++                input = SIMD.sha1nexte(before, w[slot]);
++            }
++
++            before = abcd;
++            abcd = SIMD.sha1rnds4(abcd, input, group / 5);
++        }
++
++        last := SIMD.sha1nexte(before, words4(0, 0, 0, 0));
++
++        h.*[0] += abcd.lanes[3];
++        h.*[1] += abcd.lanes[2];
++        h.*[2] += abcd.lanes[1];
++        h.*[3] += abcd.lanes[0];
++        h.*[4] += last.lanes[3];
++    }
++
++    sha256_block_x86 :: (state: *Engine, block: *u8) #target_features "sha" {
++        w: [4] SIMD.u32x4;
++
++        for 0..3 w[it] = message4(block + 16 * it);
++
++        rounds := cast(*SIMD.u32x4) SHA256_ROUNDS.data;
++        h := *state.words32;
++        abef := words4(h.*[5], h.*[4], h.*[1], h.*[0]);
++        cdgh := words4(h.*[7], h.*[6], h.*[3], h.*[2]);
++
++        for group: 0..15 {
++            slot := group & 3;
++
++            if group >= 4 {
++                next := SIMD.sha256msg1(w[slot], w[(group + 1) & 3]);
++                middle := w[(group + 2) & 3];
++                last := w[(group + 3) & 3];
++                carried := words4(middle.lanes[1], middle.lanes[2], middle.lanes[3], last.lanes[0]);
++
++                next = add4(next, carried);
++
++                w[slot] = SIMD.sha256msg2(next, last);
++            }
++
++            input := w[slot];
++            constants := (rounds + group).*;
++
++            input = add4(input, constants);
++
++            // Two rounds on the low half of the schedule words, then two on the high half.
++            cd := SIMD.sha256rnds2(cdgh, abef, input);
++            abef = SIMD.sha256rnds2(abef, cd, words4(input.lanes[2], input.lanes[3], 0, 0));
++            cdgh = cd;
++        }
++
++        h.*[0] += abef.lanes[3];
++        h.*[1] += abef.lanes[2];
++        h.*[4] += abef.lanes[1];
++        h.*[5] += abef.lanes[0];
++        h.*[2] += cdgh.lanes[3];
++        h.*[3] += cdgh.lanes[2];
++        h.*[6] += cdgh.lanes[1];
++        h.*[7] += cdgh.lanes[0];
++    }
++}
++
++#if CPU == .ARM64 {
++    SHA1_GROUP_CONSTANTS :: u32.[0x5A827999, 0x6ED9EBA1, 0x8F1BBCDC, 0xCA62C1D6];
++
++    sha1_block_arm :: (state: *Engine, block: *u8) #target_features "sha2" {
++        w: [4] SIMD.u32x4;
++
++        for 0..3 w[it] = message4(block + 16 * it);
++
++        h := *state.words32;
++        abcd := words4(h.*[0], h.*[1], h.*[2], h.*[3]);
++        e := h.*[4];
++
++        for group: 0..19 {
++            slot := group & 3;
++
++            if group >= 4 w[slot] = SIMD.sha1su1(SIMD.sha1su0(w[slot], w[(group + 1) & 3], w[(group + 2) & 3]), w[(group + 3) & 3]);
++
++            input := w[slot];
++
++            for 0..3 input.lanes[it] += SHA1_GROUP_CONSTANTS[group / 5];
++
++            next := SIMD.sha1h(abcd.lanes[0]);
++
++            if group < 5 abcd = SIMD.sha1c(abcd, e, input);
++            else if group >= 10 && group < 15 abcd = SIMD.sha1m(abcd, e, input);
++            else abcd = SIMD.sha1p(abcd, e, input);
++
++            e = next;
++        }
++
++        for 0..3 h.*[it] += abcd.lanes[it];
++
++        h.*[4] += e;
++    }
++
++    sha256_block_arm :: (state: *Engine, block: *u8) #target_features "sha2" {
++        w: [4] SIMD.u32x4;
++
++        for 0..3 w[it] = message4(block + 16 * it);
++
++        rounds := cast(*SIMD.u32x4) SHA256_ROUNDS.data;
++        h := *state.words32;
++        abcd := words4(h.*[0], h.*[1], h.*[2], h.*[3]);
++        efgh := words4(h.*[4], h.*[5], h.*[6], h.*[7]);
++
++        for group: 0..15 {
++            slot := group & 3;
++
++            if group >= 4 w[slot] = SIMD.sha256su1(SIMD.sha256su0(w[slot], w[(group + 1) & 3]), w[(group + 2) & 3], w[(group + 3) & 3]);
++
++            input := w[slot];
++            constants := (rounds + group).*;
++
++            input = add4(input, constants);
++
++            before := abcd;
++
++            abcd = SIMD.sha256h(abcd, efgh, input);
++            efgh = SIMD.sha256h2(efgh, before, input);
++        }
++
++        for 0..3 {
++            h.*[it] += abcd.lanes[it];
++            h.*[it + 4] += efgh.lanes[it];
++        }
++    }
++
++    sha512_block_arm :: (state: *Engine, block: *u8) #target_features "sha3" {
++        m: [8] SIMD.u64x2;
++
++        for 0..7 m[it] = words2(big_endian64(block + 16 * it), big_endian64(block + 16 * it + 8));
++
++        h := *state.words64;
++        ab := words2(h.*[0], h.*[1]);
++        cd := words2(h.*[2], h.*[3]);
++        ef := words2(h.*[4], h.*[5]);
++        gh := words2(h.*[6], h.*[7]);
++
++        for pair: 0..39 {
++            slot := pair & 7;
++
++            if pair >= 8 {
++                far := m[(pair + 4) & 7];
++                near := m[(pair + 5) & 7];
++
++                m[slot] = SIMD.sha512su1(SIMD.sha512su0(m[slot], m[(pair + 1) & 7]), m[(pair + 7) & 7], words2(far.lanes[1], near.lanes[0]));
++            }
++
++            first := m[slot].lanes[0] + SHA512_ROUNDS[2 * pair];
++            second := m[slot].lanes[1] + SHA512_ROUNDS[2 * pair + 1];
++            half := words2(gh.lanes[0] + second, gh.lanes[1] + first);
++            t := SIMD.sha512h(half, words2(ef.lanes[1], gh.lanes[0]), words2(cd.lanes[1], ef.lanes[0]));
++            next_ef := words2(cd.lanes[0] + t.lanes[0], cd.lanes[1] + t.lanes[1]);
++            next_ab := SIMD.sha512h2(t, cd, ab);
++
++            gh = ef;
++            ef = next_ef;
++            cd = ab;
++            ab = next_ab;
++        }
++
++        for 0..1 {
++            h.*[it] += ab.lanes[it];
++            h.*[it + 2] += cd.lanes[it];
++            h.*[it + 4] += ef.lanes[it];
++            h.*[it + 6] += gh.lanes[it];
++        }
++    }
++}
+diff --git a/stdlib/Extensions/Digest/tests/hardware.jai b/stdlib/Extensions/Digest/tests/hardware.jai
+new file mode 100644
+index 00000000..de37afe5
+--- /dev/null
++++ b/stdlib/Extensions/Digest/tests/hardware.jai
+@@ -0,0 +1,74 @@
++// The digests that run on the processor's instructions agree with the ordinary code, which is what
++// runs at compile time, on inputs of many lengths and starting addresses, fed whole and in pieces.
++//
++// Ours: the digests of Extensions/Digest, computed two ways
++#import "Basic";
++#import "Extensions/Digest";
++
++CASES :: 24;
++SIZE :: 1024;
++
++// Lengths around the block sizes, then longer ones.
++LENGTHS :: int.[0, 1, 15, 16, 31, 55, 56, 63, 64, 65, 111, 112, 127, 128, 129, 191, 255, 256, 257, 300, 511, 640, 777, 900];
++
++input :: () -> [SIZE] u8 {
++    bytes: [SIZE] u8;
++    x: u32 = 2463534242;
++
++    for 0..SIZE - 1 {
++        x ^= x << 13;
++        x ^= x >> 17;
++        x ^= x << 5;
++        bytes[it] = cast,trunc(u8) x;
++    }
++
++    return bytes;
++}
++
++Sums :: struct {
++    sha1: [CASES] Sha1_Sum;
++    sha256: [CASES] Sha256_Sum;
++    sha512: [CASES] Sha512_Sum;
++}
++
++sums :: () -> Sums {
++    bytes := input();
++    out: Sums;
++
++    for 0..CASES - 1 {
++        // Every case starts at another alignment.
++        data := array_view(cast([] u8) bytes, it % 17, LENGTHS[it]);
++
++        out.sha1[it] = digest(.SHA1, data);
++        out.sha256[it] = digest(.SHA256, data);
++        out.sha512[it] = digest(.SHA512, data);
++    }
++
++    return out;
++}
++
++ORDINARY :: #run sums();
++
++main :: () {
++    now := sums();
++    expected := ORDINARY;
++    bytes := input();
++
++    for 0..CASES - 1 {
++        length := LENGTHS[it];
++
++        assert(to_hex(now.sha1[it]) == to_hex(expected.sha1[it]), "SHA-1 of % bytes", length);
++        assert(to_hex(now.sha256[it]) == to_hex(expected.sha256[it]), "SHA-256 of % bytes", length);
++        assert(to_hex(now.sha512[it]) == to_hex(expected.sha512[it]), "SHA-512 of % bytes", length);
++
++        // The same bytes in two pieces.
++        data := array_view(cast([] u8) bytes, it % 17, length);
++        state := begin(.SHA256);
++
++        update(*state, array_view(data, 0, length / 3));
++        update(*state, array_view(data, length / 3));
++        assert(to_hex(finish(*state)) == to_hex(expected.sha256[it]), "SHA-256 of % bytes in pieces", length);
++    }
++
++    print("ok\n");
++}

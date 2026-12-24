@@ -1,0 +1,224 @@
+diff --git a/CHANGELOG.md b/CHANGELOG.md
+index bb30d038..7e0b0133 100644
+--- a/CHANGELOG.md
++++ b/CHANGELOG.md
+@@ -19,7 +19,7 @@ Adds an iOS target, C library bindings at any version, a language specification
+ - Compile-time debugging steps by statement, shows columns, and links frames in `#insert` text to their `#insert`.
+ - Debuggers see what a procedure returns instead of `void`.
+ - Debuggers show `context` as a variable, the pushed one inside `push_context`.
+-- Debuggers show a local from its declaration on, and a macro's parameters.
++- Debuggers show a macro's parameters, and a shadowed variable until the new one is declared.
+ - Debuggers stop and step in macros from other files and in `#insert` text.
+ 
+ #### Targets
+diff --git a/crates/jaic-cli/tests/debug_info/locals.rs b/crates/jaic-cli/tests/debug_info/locals.rs
+index 1dfce96c..0f6524b5 100644
+--- a/crates/jaic-cli/tests/debug_info/locals.rs
++++ b/crates/jaic-cli/tests/debug_info/locals.rs
+@@ -1,5 +1,6 @@
+-//! A local is shown from its declaration on, a macro's parameters and locals while its body
+-//! runs, and the `it` and `it_index` of a `for` over a type's own `for_expansion`.
++//! A macro's parameters and locals are shown while its body runs, the `it` and `it_index` of a
++//! `for` over a type's own `for_expansion` in the loop, and a local that hides another only from
++//! its declaration on.
+ use super::*;
+ 
+ #[test]
+@@ -17,25 +18,11 @@ fn gdb_shows_the_locals_that_exist() {
+             None,
+             false,
+         );
+-        // In the macro, before `late` is declared, after it, in the loop and after all.
++        // In the macro, in the loop and after both.
+         let stops = [
+-            (
+-                18,
+-                &["value", "factor", "wide", "early", "late", "pair"][..],
+-                &[][..],
+-            ),
+-            (24, &["early"], &["late", "pair", "wide"]),
+-            (26, &["early", "late"], &["pair"]),
+-            (
+-                29,
+-                &["early", "late", "pair", "it", "it_index"],
+-                &["wide", "value"],
+-            ),
+-            (
+-                31,
+-                &["early", "late", "pair"],
+-                &["wide", "value", "factor", "it"],
+-            ),
++            (18, &["value", "factor", "wide", "early", "late", "pair"][..], &[][..]),
++            (29, &["early", "late", "pair", "it", "it_index"], &["wide", "value"]),
++            (31, &["early", "late", "pair"], &["wide", "value", "factor", "it"]),
+         ];
+ 
+         for (line, shown, hidden) in stops {
+@@ -67,5 +54,19 @@ fn gdb_shows_the_locals_that_exist() {
+                 );
+             }
+         }
++
++        // The outer `early` until the inner one is declared, then the inner one.
++        for (line, value) in [(33, "$1 = 1"), (35, "$1 = 100")] {
++            let mut gdb = toolchain::command("gdb");
++
++            gdb.args(["-nx", "-batch", "-ex", &format!("break locals.jai:{line}")]);
++            gdb.args(["-ex", "run", "-ex", "print early"]);
++
++            let out = test_support::process::output_within(gdb.arg(&exe), LLDB_LIMIT)
++                .unwrap_or_else(|| panic!("gdb did not finish in {LLDB_LIMIT:?}"));
++            let text = String::from_utf8_lossy(&out.stdout).into_owned();
++
++            assert!(text.contains(value), "{backend}:{line} lacks {value}:\n{text}");
++        }
+     }
+ }
+diff --git a/crates/jaic/src/sema/debug_info.rs b/crates/jaic/src/sema/debug_info.rs
+index e207e4cf..17ef7e75 100644
+--- a/crates/jaic/src/sema/debug_info.rs
++++ b/crates/jaic/src/sema/debug_info.rs
+@@ -95,20 +95,20 @@ impl Compiler {
+         parent
+     }
+ 
+-    /// The debug scope of a local declared now in `scope`: a block nested in the current one,
+-    /// which the rest of `scope` then belongs to, so a debugger shows the local only from here
+-    /// on. Declarations with no statement between them share one.
+-    fn debug_local_scope(&self, f: &mut FnCtx, scope: ScopeId, line: u32, col: u32) -> u32 {
++    /// The debug scope of a local declared now in `scope`. A declaration that hides a name the
++    /// procedure already shows there opens a block, which the rest of `scope` then belongs to,
++    /// so a debugger shows the outer variable until here. Any other local is in the block it was
++    /// written in: a block for each declaration would grow the debug sections by a fifth.
++    fn debug_local_scope(&self, f: &mut FnCtx, scope: ScopeId, name: &str, line: u32, col: u32) -> u32 {
+         let parent = self.debug_scope(f, scope, line, col);
+-
+-        if f.debug_opened == Some((scope, parent)) {
+-            return parent;
+-        }
+-
+         let Some(debug) = f.b.func.debug.as_mut() else {
+             return parent;
+         };
+ 
++        if !hides(debug, parent, name) {
++            return parent;
++        }
++
+         debug.scopes.push(ir::DebugScope {
+             parent,
+             line,
+@@ -117,7 +117,6 @@ impl Compiler {
+         let opened = debug.scopes.len() as u32 - 1;
+ 
+         f.debug_scopes.insert(scope, opened);
+-        f.debug_opened = Some((scope, opened));
+         opened
+     }
+ 
+@@ -139,7 +138,7 @@ impl Compiler {
+         let scope = if arg > 0 {
+             0
+         } else {
+-            self.debug_local_scope(f, scope, line, col)
++            self.debug_local_scope(f, scope, name.as_str(), line, col)
+         };
+ 
+         if let Some(debug) = f.b.func.debug.as_mut() {
+@@ -576,3 +575,24 @@ fn field(name: &str, ty: u32, offset: u64) -> DebugField {
+         using: false,
+     }
+ }
++
++/// Whether `name` is a variable of the debug scope `scope` or of one around it.
++fn hides(debug: &ir::FuncDebug, scope: u32, name: &str) -> bool {
++    let mut at = scope;
++
++    loop {
++        if debug.vars.iter().any(|v| v.scope == at && v.name == name) {
++            return true;
++        }
++
++        let Some(info) = debug.scopes.get(at as usize) else {
++            return false;
++        };
++
++        if info.parent == at {
++            return false;
++        }
++
++        at = info.parent;
++    }
++}
+diff --git a/crates/jaic/src/sema/lower.rs b/crates/jaic/src/sema/lower.rs
+index 90194625..fffe4ec4 100644
+--- a/crates/jaic/src/sema/lower.rs
++++ b/crates/jaic/src/sema/lower.rs
+@@ -321,8 +321,6 @@ pub struct FnCtx {
+     /// Debug scope index of each sema scope seen so far (`debug_info.rs`).
+     pub debug_scopes: crate::fxhash::HashMap<ScopeId, u32>,
+     /// The scope each macro expansion was called from, so its lexical block nests in the caller's.
+-    /// The debug scope the last declaration opened, until a statement's position uses it.
+-    pub debug_opened: Option<(ScopeId, u32)>,
+     pub debug_macro_callers: crate::fxhash::HashMap<ScopeId, ScopeId>,
+     /// The branch each `#if` statement of the body took, by statement span (`flow.rs`).
+     /// A macro expanded in the body returned from it (a backtick `return`): the shape of the
+@@ -506,7 +504,6 @@ impl FnCtx {
+             hoisted_consts: HashSet::default(),
+             checks_off: ast::CheckBits::NONE,
+             debug_scopes: HashMap::default(),
+-            debug_opened: None,
+             debug_macro_callers: HashMap::default(),
+             macro_returned: false,
+             caller_code_macros: None,
+diff --git a/crates/jaic/src/sema/stmt/block.rs b/crates/jaic/src/sema/stmt/block.rs
+index eb484fc0..2575b25e 100644
+--- a/crates/jaic/src/sema/stmt/block.rs
++++ b/crates/jaic/src/sema/stmt/block.rs
+@@ -493,7 +493,6 @@ impl Compiler {
+             let debug_scope = self.debug_scope(f, scope, line, col);
+ 
+             f.b.loc(span.file.0, line, col, debug_scope);
+-            f.debug_opened = None;
+         }
+ 
+         if f.macros.is_empty() && f.backtick_scope.is_none() && Self::names_a_caller(&stmt.kind) {
+diff --git a/crates/jaic/src/sema/stmt/loops.rs b/crates/jaic/src/sema/stmt/loops.rs
+index 5f2d9878..9fe8142b 100644
+--- a/crates/jaic/src/sema/stmt/loops.rs
++++ b/crates/jaic/src/sema/stmt/loops.rs
+@@ -34,7 +34,6 @@ impl Compiler {
+             let debug_scope = self.debug_scope(f, scope, line, col);
+ 
+             f.b.loc(span.file.0, line, col, debug_scope);
+-            f.debug_opened = None;
+         }
+     }
+ 
+diff --git a/docs/targets/debug-info.md b/docs/targets/debug-info.md
+index 938e95f1..e494718b 100644
+--- a/docs/targets/debug-info.md
++++ b/docs/targets/debug-info.md
+@@ -45,7 +45,7 @@ A procedure that takes the hidden context has a variable named `context`, of typ
+ 
+ ## Locals
+ 
+-A local is in a lexical block that starts at its declaration, so a debugger shows it only from there on. Declarations with no statement between them share a block. A macro's value parameters and locals are in the expansion's block. `it` and `it_index` are locals of the loop, and a `for_expansion` declares its own with `` `it := ``.
++A local that hides a name the procedure already shows opens a lexical block at its declaration, so a debugger shows the outer variable until there. Any other local is listed from the start of its block, with leftover values until its declaration runs. A macro's value parameters and locals are in the expansion's block. `it` and `it_index` are locals of the loop, and a `for_expansion` declares its own with `` `it := ``.
+ 
+ ## Other files
+ 
+diff --git a/tests/compiler/native/debug-info/locals.jai b/tests/compiler/native/debug-info/locals.jai
+index deadda2f..7c5d7d2c 100644
+--- a/tests/compiler/native/debug-info/locals.jai
++++ b/tests/compiler/native/debug-info/locals.jai
+@@ -29,4 +29,9 @@ main :: () {
+         print("% %\n", it, it_index);  // line 29
+     }
+     print("%\n", scaled(late, 10));
++    {
++        print("%\n", early);  // line 33
++        early := 100;
++        print("%\n", early);  // line 35
++    }
+ }

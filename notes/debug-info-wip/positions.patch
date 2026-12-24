@@ -1,0 +1,380 @@
+From 0f22d822ca307011bbd5a62837176c46643ea996 Mon Sep 17 00:00:00 2001
+From: Matthew Polak <me@matteopolak.com>
+Date: Thu, 24 Dec 2026 20:58:57 +0000
+Subject: [PATCH] feat(jaic): debuggers stop in macros from other files and in
+ inserted text
+
+---
+ CHANGELOG.md                                  |  1 +
+ crates/jaic-cli/tests/debug_info.rs           |  3 ++
+ crates/jaic-cli/tests/debug_info/foreign.rs   | 48 +++++++++++++++++++
+ crates/jaic-dwarf/src/lib.rs                  |  9 +++-
+ crates/jaic-llvm/src/debuginfo.rs             | 48 ++++++++++++++-----
+ crates/jaic-llvm/src/llvm_c/debuginfo.rs      |  6 +++
+ crates/jaic-llvm/src/lower/inst.rs            |  2 +-
+ crates/jaic/src/sema/debug_info.rs            | 15 ++----
+ crates/jaic/src/sema/stmt/block.rs            |  4 +-
+ crates/jaic/src/sema/stmt/loops.rs            |  4 +-
+ docs/targets/debug-info.md                    |  4 ++
+ tests/compiler/native/debug-info/foreign.jai  | 11 +++++
+ .../native/debug-info/foreign_part.jai        |  5 ++
+ 13 files changed, 130 insertions(+), 30 deletions(-)
+ create mode 100644 crates/jaic-cli/tests/debug_info/foreign.rs
+ create mode 100644 tests/compiler/native/debug-info/foreign.jai
+ create mode 100644 tests/compiler/native/debug-info/foreign_part.jai
+
+diff --git a/CHANGELOG.md b/CHANGELOG.md
+index 1790e3b2..bb30d038 100644
+--- a/CHANGELOG.md
++++ b/CHANGELOG.md
+@@ -20,6 +20,7 @@ Adds an iOS target, C library bindings at any version, a language specification
+ - Debuggers see what a procedure returns instead of `void`.
+ - Debuggers show `context` as a variable, the pushed one inside `push_context`.
+ - Debuggers show a local from its declaration on, and a macro's parameters.
++- Debuggers stop and step in macros from other files and in `#insert` text.
+ 
+ #### Targets
+ 
+diff --git a/crates/jaic-cli/tests/debug_info.rs b/crates/jaic-cli/tests/debug_info.rs
+index a434f35d..e91b8e91 100644
+--- a/crates/jaic-cli/tests/debug_info.rs
++++ b/crates/jaic-cli/tests/debug_info.rs
+@@ -12,6 +12,9 @@ use test_support::toolchain;
+ #[path = "debug_info/context.rs"]
+ mod context;
+ #[cfg(not(windows))]
++#[path = "debug_info/foreign.rs"]
++mod foreign;
++#[cfg(not(windows))]
+ #[path = "debug_info/locals.rs"]
+ mod locals;
+ #[cfg(not(windows))]
+diff --git a/crates/jaic-cli/tests/debug_info/foreign.rs b/crates/jaic-cli/tests/debug_info/foreign.rs
+new file mode 100644
+index 00000000..79b20195
+--- /dev/null
++++ b/crates/jaic-cli/tests/debug_info/foreign.rs
+@@ -0,0 +1,48 @@
++//! A macro's body from another file has positions, so a breakpoint in it stops there with the
++//! macro's locals, and the procedure it was expanded into stays what it was.
++use super::*;
++
++#[test]
++#[cfg(target_os = "linux")]
++fn gdb_stops_in_another_files_macro() {
++    need_tools(&["gdb"]);
++
++    for backend in ["llvm", "cranelift", "direct"] {
++        let dir = TempDir::new(&format!("debug-info-foreign-{backend}"));
++        let exe = build_source(
++            &dir,
++            &fixture_named("foreign.jai"),
++            "prog",
++            &["-backend", backend],
++            None,
++            false,
++        );
++        let mut gdb = toolchain::command("gdb");
++
++        gdb.args([
++            "-nx",
++            "-batch",
++            "-ex",
++            "break foreign_part.jai:4",
++            "-ex",
++            "run",
++        ]);
++        gdb.args([
++            "-ex",
++            "print inner",
++            "-ex",
++            "backtrace",
++            "-ex",
++            "break foreign.jai:10",
++        ]);
++        gdb.args(["-ex", "continue", "-ex", "print total"]);
++
++        let out = test_support::process::output_within(gdb.arg(&exe), LLDB_LIMIT)
++            .unwrap_or_else(|| panic!("gdb did not finish in {LLDB_LIMIT:?}"));
++        let text = String::from_utf8_lossy(&out.stdout).into_owned();
++
++        for want in ["$1 = 1", "main", "foreign_part.jai:4", "$2 = 3"] {
++            assert!(text.contains(want), "{backend} lacks {want}:\n{text}");
++        }
++    }
++}
+diff --git a/crates/jaic-dwarf/src/lib.rs b/crates/jaic-dwarf/src/lib.rs
+index 3389b584..b8c88971 100644
+--- a/crates/jaic-dwarf/src/lib.rs
++++ b/crates/jaic-dwarf/src/lib.rs
+@@ -1030,13 +1030,18 @@ pub fn absolute_path(program: &Program, id: u32) -> PathBuf {
+ 
+ /// Line of the first statement of a function (blocks are not in source order).
+ pub fn first_line(func: &Func) -> Option<u32> {
++    // A macro's body and `#insert` text have lines of their own files.
++    let own = func.debug.as_ref().map(|d| d.file);
++
+     func.blocks
+         .iter()
+         .flat_map(|b| &b.insts)
+         .filter_map(|i| match i {
+             Inst::Loc {
+-                line, ..
+-            } if *line > 0 => Some(*line),
++                line,
++                file,
++                ..
++            } if *line > 0 && own.is_none_or(|own| own == *file) => Some(*line),
+             _ => None,
+         })
+         .min()
+diff --git a/crates/jaic-llvm/src/debuginfo.rs b/crates/jaic-llvm/src/debuginfo.rs
+index c7202ad8..16ff1d8f 100644
+--- a/crates/jaic-llvm/src/debuginfo.rs
++++ b/crates/jaic-llvm/src/debuginfo.rs
+@@ -488,6 +488,9 @@ impl<'ctx, 'p> DebugInfo<'ctx, 'p> {
+             entry,
+             start: (0, 0, 0),
+             current: (0, 0, 0),
++            own_file: debug.map_or(0, |d| d.file),
++            current_file: debug.map_or(0, |d| d.file),
++            block_files: HashMap::default(),
+             stand_in: debug.map_or_else(Vec::new, stand_in_scopes),
+             scopes,
+             block_entry: vec![None; func.blocks.len()],
+@@ -506,13 +509,18 @@ pub(crate) fn is_entry_shim(func: &Func) -> bool {
+ /// Line of the first statement of a function (blocks are not in source order, and the
+ /// stack trace instrumentation moves the entry block's code to the end).
+ fn first_line(func: &Func) -> Option<u32> {
++    // A macro's body and `#insert` text have lines of their own files.
++    let own = func.debug.as_ref().map(|d| d.file);
++
+     func.blocks
+         .iter()
+         .flat_map(|b| &b.insts)
+         .filter_map(|i| match i {
+             Inst::Loc {
+-                line, ..
+-            } if *line > 0 => Some(*line),
++                line,
++                file,
++                ..
++            } if *line > 0 && own.is_none_or(|own| own == *file) => Some(*line),
+             _ => None,
+         })
+         .min()
+@@ -554,6 +562,9 @@ fn stand_in_scopes(debug: &jaic::ir::FuncDebug) -> Vec<u32> {
+         .collect()
+ }
+ 
++/// A location's (line, column, scope) and file.
++type Position = ((u32, u32, u32), u32);
++
+ /// Per-function debug state while its body is lowered.
+ pub(crate) struct FnDebug<'ctx> {
+     file: Md,
+@@ -562,13 +573,19 @@ pub(crate) struct FnDebug<'ctx> {
+     /// (line, col, scope) at the function's start (line 0: before the first statement).
+     start: (u32, u32, u32),
+     current: (u32, u32, u32),
++    /// The procedure's file and the current location's, which differ in another file's macro
++    /// body and in `#insert` text.
++    own_file: u32,
++    current_file: u32,
++    /// The `DILexicalBlockFile` for a scope (by index) and another file.
++    block_files: HashMap<(u32, u32), Md>,
+     /// The scope whose block describes each `FuncDebug::scopes` entry: itself when it declares a
+     /// variable, else the nearest enclosing one that does (`stand_in_scopes`).
+     stand_in: Vec<u32>,
+     /// `DIScope` per `FuncDebug::scopes` entry, created on first use.
+     scopes: Vec<Option<Md>>,
+     /// The location in effect where each IR block starts (from its first lowered predecessor).
+-    block_entry: Vec<Option<(u32, u32, u32)>>,
++    block_entry: Vec<Option<Position>>,
+     /// Variables whose address is an instruction result: the slot it is copied to.
+     pub watch: Vec<(Val, PointerValue<'ctx>)>,
+     _marker: std::marker::PhantomData<&'ctx ()>,
+@@ -601,8 +618,17 @@ impl<'ctx> FnDebug<'ctx> {
+     }
+ 
+     fn apply(&mut self, di: &DebugInfo<'ctx, '_>, func: &Func, builder: &Builder<'ctx>) {
+-        let (line, col, scope) = self.current;
+-        let scope = self.scope(di, func, scope);
++        let (line, col, index) = self.current;
++        let mut scope = self.scope(di, func, index);
++
++        if self.current_file != self.own_file {
++            let file = self.current_file;
++
++            scope = *self
++                .block_files
++                .entry((index, file))
++                .or_insert_with(|| raw::lexical_block_file(di.builder, scope, di.file(file)));
++        }
+ 
+         raw::set_location(builder, raw::location(di.ctx, line, col, scope));
+     }
+@@ -613,12 +639,11 @@ impl<'ctx> FnDebug<'ctx> {
+         di: &DebugInfo<'ctx, '_>,
+         func: &Func,
+         builder: &Builder<'ctx>,
+-        line: u32,
+-        col: u32,
+-        scope: u32,
++        (file, line, col, scope): (u32, u32, u32, u32),
+     ) {
+-        if self.current != (line, col, scope) {
++        if self.current != (line, col, scope) || self.current_file != file {
+             self.current = (line, col, scope);
++            self.current_file = file;
+             self.apply(di, func, builder);
+         }
+     }
+@@ -631,7 +656,8 @@ impl<'ctx> FnDebug<'ctx> {
+         builder: &Builder<'ctx>,
+         b: usize,
+     ) {
+-        self.current = self.block_entry[b].unwrap_or(self.start);
++        (self.current, self.current_file) =
++            self.block_entry[b].unwrap_or((self.start, self.own_file));
+         self.apply(di, func, builder);
+     }
+ 
+@@ -641,7 +667,7 @@ impl<'ctx> FnDebug<'ctx> {
+             let entry = &mut self.block_entry[b.0 as usize];
+ 
+             if entry.is_none() {
+-                *entry = Some(self.current);
++                *entry = Some((self.current, self.current_file));
+             }
+         };
+ 
+diff --git a/crates/jaic-llvm/src/llvm_c/debuginfo.rs b/crates/jaic-llvm/src/llvm_c/debuginfo.rs
+index caf29ffc..84013233 100644
+--- a/crates/jaic-llvm/src/llvm_c/debuginfo.rs
++++ b/crates/jaic-llvm/src/llvm_c/debuginfo.rs
+@@ -117,6 +117,12 @@ pub(crate) fn lexical_block(b: LLVMDIBuilderRef, scope: Md, file: Md, line: u32,
+     unsafe { di::LLVMDIBuilderCreateLexicalBlock(b, scope, file, line, col) }
+ }
+ 
++/// `scope` as seen from `file`, for code that comes from another file than the scope's.
++pub(crate) fn lexical_block_file(b: LLVMDIBuilderRef, scope: Md, file: Md) -> Md {
++    // SAFETY: `b`, `scope` and `file` are live metadata of one builder.
++    unsafe { di::LLVMDIBuilderCreateLexicalBlockFile(b, scope, file, 0) }
++}
++
+ pub(crate) fn location(ctx: &Context, line: u32, col: u32, scope: Md) -> Md {
+     // SAFETY: `ctx` is the context the module was created in and `scope` is live metadata of
+     // it; the inlined-at location is null (none).
+diff --git a/crates/jaic-llvm/src/lower/inst.rs b/crates/jaic-llvm/src/lower/inst.rs
+index 00996b7e..c6fe3453 100644
+--- a/crates/jaic-llvm/src/lower/inst.rs
++++ b/crates/jaic-llvm/src/lower/inst.rs
+@@ -119,7 +119,7 @@ impl<'ctx> Backend<'ctx, '_> {
+                 st.loc = (*file, *line);
+ 
+                 if let (Some(debug), Some(dbg)) = (&self.debug, &mut st.dbg) {
+-                    dbg.loc(debug, func, &self.builder, *line, *col, *scope);
++                    dbg.loc(debug, func, &self.builder, (*file, *line, *col, *scope));
+                 }
+             }
+         }
+diff --git a/crates/jaic/src/sema/debug_info.rs b/crates/jaic/src/sema/debug_info.rs
+index 600b0362..e207e4cf 100644
+--- a/crates/jaic/src/sema/debug_info.rs
++++ b/crates/jaic/src/sema/debug_info.rs
+@@ -16,16 +16,11 @@ use crate::source::Span;
+ use crate::types::{ArrayKind, LayoutState, StructId, TypeId, TypeKind};
+ 
+ impl Compiler {
+-    /// Whether statements of `file` get positions although the procedure is in another file: a
+-    /// debugger steps through the text an `#insert` made, which is a source of its own.
+-    pub(super) fn debugs_virtual(&self, file: crate::source::FileId) -> bool {
+-        crate::debugger::attached().is_some() && self.src.sources.get(file).is_virtual()
+-    }
+-
+-    /// Whether the statement being checked is in a macro's body: the body is another file's text
+-    /// (a library's, usually) but runs in the caller's frame, so a debugger needs its positions.
+-    pub(super) fn debugs_macro_body(&self, f: &FnCtx) -> bool {
+-        !f.macros.is_empty() && crate::debugger::attached().is_some()
++    /// Whether a statement of another file than the procedure's gets a position: the text of an
++    /// `#insert`, and a macro's body, which runs in the caller's frame. A debugger steps there.
++    pub(super) fn debugs_foreign_text(&self, f: &FnCtx, file: crate::source::FileId) -> bool {
++        (self.options.debug_info() || crate::debugger::attached().is_some())
++            && (!f.macros.is_empty() || self.src.sources.get(file).is_virtual())
+     }
+ 
+     /// Start the debug side table of a procedure body being lowered.
+diff --git a/crates/jaic/src/sema/stmt/block.rs b/crates/jaic/src/sema/stmt/block.rs
+index 3c5c0e32..eb484fc0 100644
+--- a/crates/jaic/src/sema/stmt/block.rs
++++ b/crates/jaic/src/sema/stmt/block.rs
+@@ -488,9 +488,7 @@ impl Compiler {
+     pub fn check_stmt(&mut self, f: &mut FnCtx, scope: ScopeId, stmt: &ast::Stmt) -> Result<()> {
+         let span = stmt.span;
+ 
+-        if (span.file == f.file || self.debugs_virtual(span.file) || self.debugs_macro_body(f))
+-            && !f.b.is_terminated()
+-        {
++        if (span.file == f.file || self.debugs_foreign_text(f, span.file)) && !f.b.is_terminated() {
+             let (line, col) = self.src.sources.get(span.file).line_col(span.start);
+             let debug_scope = self.debug_scope(f, scope, line, col);
+ 
+diff --git a/crates/jaic/src/sema/stmt/loops.rs b/crates/jaic/src/sema/stmt/loops.rs
+index 92ef7617..5f2d9878 100644
+--- a/crates/jaic/src/sema/stmt/loops.rs
++++ b/crates/jaic/src/sema/stmt/loops.rs
+@@ -29,9 +29,7 @@ impl Compiler {
+     /// body in the output, so without its own marker it would report the body's last statement
+     /// and a breakpoint on that statement would stop on the step instead of before the statement.
+     fn mark_loop_step(&mut self, f: &mut FnCtx, scope: ScopeId, span: Span) {
+-        if (span.file == f.file || self.debugs_virtual(span.file) || self.debugs_macro_body(f))
+-            && !f.b.is_terminated()
+-        {
++        if (span.file == f.file || self.debugs_foreign_text(f, span.file)) && !f.b.is_terminated() {
+             let (line, col) = self.src.sources.get(span.file).line_col(span.start);
+             let debug_scope = self.debug_scope(f, scope, line, col);
+ 
+diff --git a/docs/targets/debug-info.md b/docs/targets/debug-info.md
+index 8115a529..938e95f1 100644
+--- a/docs/targets/debug-info.md
++++ b/docs/targets/debug-info.md
+@@ -47,3 +47,7 @@ A procedure that takes the hidden context has a variable named `context`, of typ
+ 
+ A local is in a lexical block that starts at its declaration, so a debugger shows it only from there on. Declarations with no statement between them share a block. A macro's value parameters and locals are in the expansion's block. `it` and `it_index` are locals of the loop, and a `for_expansion` declares its own with `` `it := ``.
+ 
++## Other files
++
++A macro's body and `#insert` text have positions of their own, so breakpoints bind in them and stepping goes into them. LLVM describes them with a `DILexicalBlockFile`. A procedure's own declaration line comes from its own file only.
++
+diff --git a/tests/compiler/native/debug-info/foreign.jai b/tests/compiler/native/debug-info/foreign.jai
+new file mode 100644
+index 00000000..350b4228
+--- /dev/null
++++ b/tests/compiler/native/debug-info/foreign.jai
+@@ -0,0 +1,11 @@
++// Ours: the debug information jaic writes for code from another file than the procedure's: a
++// macro's body and `#insert` text (crates/jaic-cli/tests/debug_info/foreign.rs).
++#import "Basic";
++#load "foreign_part.jai";
++
++main :: () {
++    total := 0;
++    add_one(*total);
++    #insert "total += 2;";
++    print("%\n", total);  // line 10
++}
+diff --git a/tests/compiler/native/debug-info/foreign_part.jai b/tests/compiler/native/debug-info/foreign_part.jai
+new file mode 100644
+index 00000000..2b1efc83
+--- /dev/null
++++ b/tests/compiler/native/debug-info/foreign_part.jai
+@@ -0,0 +1,5 @@
++// Ours: the macro of foreign.jai, in a file of its own. Keep line numbers stable.
++add_one :: (total: *int) #expand {
++    inner := 1;
++    <<total += inner;  // line 4
++}
+-- 
+2.43.0
+
