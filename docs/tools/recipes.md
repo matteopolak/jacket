@@ -216,6 +216,20 @@ functions = true
 
 A group needs a name that is not another's, a `without`, and something to select. `exported`, `record-aliases`, `record-constants` and `wrapper-prefix` do not work with groups.
 
+### Functions a program looks up
+
+OpenGL's functions past version 1.1 are not in a library that programs link: a program asks the driver for the address of each. `[[bindings.procedure-tables]]` writes the functions as members of a struct instead of as foreign procedures:
+
+```toml
+[[bindings.procedure-tables]]
+name = "Core_Procedures"
+sections = ["GL_VERSION_*", "GL_KHR_debug"]
+```
+
+The headers' sections decide what is in it. A section is `#ifndef GL_KHR_debug`, `#define GL_KHR_debug 1` and what follows until the `#endif`. For each section the table takes, the struct has a `bool` with its name, which says whether the driver has it, and a procedure pointer for each function in it. A `*` stands for any text, `!` before a name leaves the section out, and a table that names no section to take takes all the others. A function outside the sections is a pointer too when the headers have a `PFN<NAME>PROC` type for it. Any other function is in every library, so it stays a foreign procedure, in the struct.
+
+The program, or a module over the generated one, makes a variable of the struct and sets its members. A recipe can have several tables. They do not work with `cplusplus`, `groups` or `wrapper-prefix`.
+
 ### Libraries that need another
 
 A library that calls one with a recipe of its own names that recipe, and the versions it works with, in `[dependencies]`:

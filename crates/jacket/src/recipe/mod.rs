@@ -744,6 +744,7 @@ impl Recipe {
 
         check_exports(&build)?;
         check_groups(&bindings)?;
+        check_procedure_tables(&bindings)?;
 
         if build.cmake.is_some() && !(build.headers.is_empty() && build.forced_includes.is_empty())
         {
@@ -934,6 +935,42 @@ fn check_groups(bindings: &Bindings) -> Result<(), String> {
         Some((key, _)) if !groups.is_empty() => {
             Err(format!("`{key}` does not work with `bindings.groups`"))
         }
+        _ => Ok(()),
+    }
+}
+
+/// Each struct of functions has a name of its own that a program can write.
+fn check_procedure_tables(bindings: &Bindings) -> Result<(), String> {
+    let tables = &bindings.procedure_tables;
+
+    for (place, table) in tables.iter().enumerate() {
+        let name = &table.name;
+        let word = name.starts_with(|c: char| c.is_ascii_uppercase())
+            && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_');
+
+        if !word {
+            return Err(format!(
+                "`{name}` in `bindings.procedure-tables` names a struct, as `Core_Procedures`: \
+                 letters, digits and `_`, the first a capital"
+            ));
+        }
+
+        if tables[..place].iter().any(|other| other.name == *name) {
+            return Err(format!("two procedure tables are named `{name}`"));
+        }
+    }
+
+    // A static function has a wrapper of its own to call, and a C++ one a name that no program looks up.
+    let without = [
+        ("cplusplus", bindings.cplusplus),
+        ("groups", !bindings.groups.is_empty()),
+        ("wrapper-prefix", !bindings.wrapper_prefix.is_empty()),
+    ];
+
+    match without.iter().find(|(_, set)| *set) {
+        Some((key, _)) if !tables.is_empty() => Err(format!(
+            "`{key}` does not work with `bindings.procedure-tables`"
+        )),
         _ => Ok(()),
     }
 }

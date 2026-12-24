@@ -196,6 +196,15 @@ pub struct TypedefFrom {
     pub from: Vec<String>,
 }
 
+/// One `[[bindings.procedure-tables]]`: a struct with the functions that a program looks up while it runs.
+#[derive(Clone, Debug, Default, Deserialize, Serialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct ProcedureTable {
+    pub name: String,
+    /// The sections of the headers it takes, in which a `*` stands for any text and `!` leaves one out.
+    pub sections: Vec<String>,
+}
+
 /// One `[[bindings.groups]]`: declarations that a program can leave out.
 #[derive(Clone, Debug, Default, Deserialize, Serialize)]
 #[serde(
@@ -306,5 +315,6 @@ pub struct Bindings {
     pub wrapper_specifiers: String,
     pub wrapper_convention: String,
     pub groups: Vec<Group>,
+    pub procedure_tables: Vec<ProcedureTable>,
     pub no_layout_checks: bool,
 }

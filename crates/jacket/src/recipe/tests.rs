@@ -7,6 +7,7 @@ use test_support::TempDir;
 
 use super::*;
 
+mod groups;
 mod no_build;
 
 const SMALL: &str = r#"
@@ -1266,40 +1267,6 @@ fn the_shipped_recipes_find_the_libraries_they_need() {
         Ok((recipe, version))
     })
     .unwrap();
-}
-
-#[test]
-fn a_mistake_in_a_group_is_an_error_naming_it() {
-    let with = |lines: &str| parse(&SMALL.replace("[build]", &format!("{lines}\n[build]")));
-    let good = "[[bindings.groups]]\nname = \"calls\"\nwithout = \"No_Calls\"\nfunctions = true\n";
-
-    with(good).unwrap();
-
-    for (lines, says) in [
-        (good.replace("\"calls\"", "\"module\""), "`module` in"),
-        (good.replace("\"calls\"", "\"../up\""), "`../up` in"),
-        (good.replace("\"No_Calls\"", "\"../Up\""), "needs `without`"),
-        (
-            good.replace("without = \"No_Calls\"\n", ""),
-            "needs `without`",
-        ),
-        (
-            good.replace("functions = true\n", ""),
-            "`calls` selects nothing",
-        ),
-        (
-            format!("{good}{}", good.replace("\"calls\"", "\"more\"")),
-            "`calls` and `more` share",
-        ),
-        (
-            format!("exported = \"A :: 1;\"\n{good}"),
-            "`exported` does not work",
-        ),
-    ] {
-        let error = with(&lines).unwrap_err();
-
-        assert!(error.contains(says), "{lines}: {error}");
-    }
 }
 
 #[test]

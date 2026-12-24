@@ -25,7 +25,7 @@ use super::target::{self, Headers};
 use super::{Cache, Fetched, Recipe, Resolved, System, order};
 
 /// Raise when the files a build writes change for the same inputs.
-const FORMAT: u32 = 4;
+const FORMAT: u32 = 5;
 
 /// The C source the generator writes for the functions that headers define `static`.
 const WRAPPERS: &str = "wrappers.c";

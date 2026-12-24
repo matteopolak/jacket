@@ -171,6 +171,8 @@ Module :: struct @json(default, deny_unknown_fields) {
     wrapper_prefix: string;
     wrapper_specifiers: string;
     wrapper_convention: string;
+    // Structs that hold the functions as members (`procedure_tables`).
+    procedure_tables: [] Procedure_Table;
     windows_headers: [] string;
     windows_defines: [] string;
     // The members of a record take the values of the header's initializer macro for it (`member_defaults_from_initializer_macros`).
@@ -198,6 +200,12 @@ Module :: struct @json(default, deny_unknown_fields) {
 Objc_Methods :: struct @json(default, deny_unknown_fields) {
     class: string;
     selectors: [] string;
+}
+
+// One struct of the functions a program looks up (`procedure_tables`).
+Procedure_Table :: struct @json(default, deny_unknown_fields) {
+    name: string;
+    sections: [] string;
 }
 
 // The types of one function-like macro, as `function_like_macro_types` takes them.
@@ -424,6 +432,8 @@ apply_module_options :: (options: *B.Generate_Bindings_Options, module: *Module,
     if module.bind_referenced_types || (BINDINGS_OS == Operating_System_Tag.LINUX && module.linux_bind_referenced_types) options.bind_referenced_system_types = true;
 
     options.bind_type_macros = module.type_macros;
+
+    for module.procedure_tables array_add(*options.procedure_tables, .{ name = it.name, sections = it.sections });
 
     if module.function_macros {
         options.bind_function_like_macros = true;

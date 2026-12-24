@@ -336,6 +336,61 @@ fn static_functions_and_macros_of_a_header_that_needs_another_are_called() {
     );
 }
 
+/// A program sets the members of a procedure table and calls through them, and the functions that are no member's are
+/// the library's own.
+#[test]
+#[ignore = "needs a compiled jaibindgen in JACKET_TEST_BINDGEN"]
+fn a_program_fills_a_table_of_the_functions_it_looks_up() {
+    let world = World::new();
+    let generator = jacket_config::env::TEST_BINDGEN
+        .non_empty()
+        .expect("JACKET_TEST_BINDGEN");
+    let env = [("JACKET_BINDGEN", generator.to_str().unwrap())];
+
+    world.source(
+        "small",
+        &[
+            (
+                "small.h",
+                "typedef void (*SmAny)(void);\nSmAny smFind(const char *name);\n\
+                 #ifndef SM_VERSION_2\n#define SM_VERSION_2 1\nint smTwice(int value);\n#endif\n\
+                 #ifndef SM_EXT_other\n#define SM_EXT_other 1\nint smOther(int value);\n#endif\n",
+            ),
+            (
+                "small.c",
+                "#include \"small.h\"\nstatic int twice(int value) { return value * 2; }\n\
+                 SmAny smFind(const char *name) { return name[2] == 'T' ? (SmAny) twice : 0; }\n",
+            ),
+        ],
+        &[
+            (
+                "[build]",
+                "[[bindings.procedure-tables]]\nname = \"Core\"\nsections = [\"SM_VERSION_*\"]\n\
+                 [[bindings.procedure-tables]]\nname = \"All\"\n\n[build]",
+            ),
+            ("[\"small_\"]", "[\"sm\"]"),
+        ],
+    );
+    world.main(
+        "#import \"Basic\";\nSmall :: #import \"Extensions/Bindings/Small\";\n\n\
+         using sm: Small.Core;\n\n\
+         #assert !#exists(Small.Core.smOther);\n#assert #exists(Small.All.smOther);\n\n\
+         main :: () {\n    assert(!smTwice);\n    smTwice = xx smFind(\"smTwice\");\n\
+         \x20   sm.SM_VERSION_2 = smTwice != null;\n\
+         \x20   print(\"answers % %\\n\", smTwice(21), SM_VERSION_2);\n}\n",
+    );
+    ok(&world.jacket_with(&["dep", "sync"], &env));
+    let run = compiler(&world, &["run", "main.jai"]);
+
+    ok(&run);
+    assert!(
+        run.out.contains("answers 42 true"),
+        "{}{}",
+        run.out,
+        run.err
+    );
+}
+
 /// The module without a group has the other declarations, and names the group's nowhere.
 #[test]
 #[ignore = "needs a compiled jaibindgen in JACKET_TEST_BINDGEN"]
