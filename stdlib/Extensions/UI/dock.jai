@@ -45,7 +45,8 @@ Dock :: struct {
     ui: *UI_State; // the first window's UI
     panes: [..] *Dock_Pane;
     areas: [..] *Dock_Area; // the first is the main window's
-    dead: [..] *Dock_Area; // closed areas, freed on the next change
+    dead: [..] *Dock_Area; // closed areas, freed once nothing is left to run that could read them
+    dead_nodes: [..] *Dock_Node; // groups and splits taken out of their trees, freed with them
     drag: Dock_Drag;
     panels: bool; // each group is a rounded panel on the window, with a gap around it; see `dock_panels`
 }
@@ -635,7 +636,7 @@ dock_load :: (dock: *Dock, text: string) -> string {
 
     main := dock.areas[0];
 
-    free_tree(main.root);
+    bury_tree(dock, main.root);
     main.root = loaded[0].root;
     clear_views(main);
     touch_area(main);
@@ -1080,10 +1081,10 @@ unlink_group :: (area: *Dock_Area, group: *Dock_Node) {
         else if outer.first == split outer.first = sibling;
         else outer.second = sibling;
 
-        free_node(split);
+        bury_node(area.dock, split);
     }
 
-    free_node(group);
+    bury_node(area.dock, group);
 }
 
 // After `take_pane`: show the change, and close a window that is left empty.
@@ -1254,7 +1255,7 @@ redock_area :: (dock: *Dock, area: *Dock_Area) {
     defer array_free(panes);
 
     collect_panes(area.root, *panes);
-    free_tree(area.root);
+    bury_tree(dock, area.root);
     area.root = null;
 
     array_ordered_remove_by_value(*dock.areas, area);
@@ -1266,7 +1267,7 @@ redock_area :: (dock: *Dock, area: *Dock_Area) {
 // A window that is going away: its area waits to be freed until nothing can touch it.
 retire_area :: (dock: *Dock, area: *Dock_Area) {
     cancel_drag_over(dock, area);
-    free_tree(area.root);
+    bury_tree(dock, area.root);
     area.root = null;
     clear_views(area);
 
@@ -1274,10 +1275,32 @@ retire_area :: (dock: *Dock, area: *Dock_Area) {
     array_add(*dock.dead, area);
 }
 
+// Free what earlier changes took out. An effect waiting to run may still read it, as when a handler changes the dock
+// twice before anything is shown, and then it waits for a later change.
 reap_dead :: (dock: *Dock) {
+    r := reactive_of(dock.ui);
+
+    if r.flushing || r.queue.count return;
+
     for dock.dead free_area(it);
+    for dock.dead_nodes free_node(it);
 
     dock.dead.count = 0;
+    dock.dead_nodes.count = 0;
+}
+
+// A node no longer in any tree. Effects that still hold it find no panes there.
+bury_node :: (dock: *Dock, node: *Dock_Node) {
+    node.panes.count = 0;
+    array_add(*dock.dead_nodes, node);
+}
+
+bury_tree :: (dock: *Dock, node: *Dock_Node) {
+    if !node return;
+
+    bury_tree(dock, node.first);
+    bury_tree(dock, node.second);
+    bury_node(dock, node);
 }
 
 collect_panes :: (node: *Dock_Node, into: *[..] *Dock_Pane) {
@@ -1314,6 +1337,7 @@ free_area :: (area: *Dock_Area) {
 free_dock :: (dock: *Dock) {
     for dock.areas free_area(it);
     for dock.dead free_area(it);
+    for dock.dead_nodes free_node(it);
 
     for dock.panes {
         free(it.id.data);
@@ -1323,6 +1347,7 @@ free_dock :: (dock: *Dock) {
 
     array_free(dock.areas);
     array_free(dock.dead);
+    array_free(dock.dead_nodes);
     array_free(dock.panes);
     free(dock);
 }
@@ -1535,6 +1560,9 @@ build_group :: (area: *Dock_Area, group: *Dock_Node) {
     if area.dock.panels {
         bind(node, data, (data: *Group_Data, node: *Node) {
             get(data.group.version);
+
+            if !data.group.panes.count return;
+
             node.style = panel_style(node.style, data.group, !floats_header(data.group));
             set_style(node, node.style);
         });
@@ -1542,6 +1570,8 @@ build_group :: (area: *Dock_Area, group: *Dock_Node) {
 
     effect(data, (data: *Group_Data) {
         get(data.group.version);
+
+        if !data.group.panes.count return; // taken out; the area is about to be built again
 
         view := find_view(data.area, data.group);
 
@@ -1679,6 +1709,9 @@ build_group_body :: (data: *Group_Data) {
     if data.dock.panels && view.header {
         bind(body, data, (data: *Group_Data, body: *Node) {
             get(data.group.version);
+
+            if !data.group.panes.count return;
+
             body.style = panel_style(body.style, data.group, true);
             set_style(body, body.style);
         });

@@ -936,6 +936,29 @@ END
         expect_near(rect.y, corner.y, 1);
     } @test
 
+    // A floating window can lose both its panes before anything is shown again.
+    closing_both_panes_of_a_floating_window_in_one_handler :: () {
+        editor: Editor;
+
+        start_editor(*editor);
+        defer free(*editor.ui);
+        dock_pane(editor.dock, "tools", "Tools", *editor, (e: *Editor) {
+            button("drop", .{ on_click = handler(e, (e: *Editor) {
+                dock_close_pane(e.dock, "console");
+                dock_close_pane(e.dock, "assets");
+            }) });
+        });
+        dock_select(editor.dock, "tools");
+        dock_detach(editor.dock, "console", 900, 40);
+        dock_move(editor.dock, "assets", "console", .CENTER);
+        frame_all(*editor.ui);
+
+        click(*editor.ui, find_label(*editor.ui, "drop"));
+        frame_all(*editor.ui);
+        expect(!dock_is_open(editor.dock, "console"));
+        expect(!dock_is_open(editor.dock, "assets"));
+    } @test
+
     theme_of :: (ui: *UI_State) -> Theme {
         push_ui(ui);
         defer pop_ui();
