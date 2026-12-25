@@ -1,4 +1,5 @@
 import json
+import re
 import zipfile
 import tempfile
 from unittest import mock
@@ -6,6 +7,7 @@ import unittest
 from pathlib import Path
 
 import release_smoke as smoke
+from toolkit.repo import ROOT
 
 
 class Sums(unittest.TestCase):
@@ -60,6 +62,23 @@ class ShippedNotices(unittest.TestCase):
             (root / below / "module.jai").write_text("x", encoding="utf-8")
             absent = [name for name in smoke.missing_notices(root, "linux-x64") if "Metal" in name]
             self.assertEqual(absent, [str(below / "LICENSE.txt")])
+
+
+class ShippedTargets(unittest.TestCase):
+    def test_a_system_library_is_checked_for_the_targets_a_release_fills(self):
+        source = (ROOT / "crates/jacket/src/recipe/target.rs").read_text(encoding="utf-8")
+        table = source[source.index("fn targets(system: System)"):].split(".iter()")[0]
+        filled = {name.lower(): re.findall(r'"([^"]+)"', triples)
+                  for name, triples in re.findall(r"System::(\w+) => &\[(.*?)\]", table, re.DOTALL)}
+        of_system = [recipe for name in smoke.recipe_tests.names()
+                     if (recipe := smoke.recipe_tests.load(name)).of_system]
+        self.assertTrue(of_system)
+        for recipe in of_system:
+            # The recipe tests name an OS version and Apple's `arm64`; `targets` names neither.
+            checked = {re.sub(r"[\d.]+$", "", target).replace("arm64-", "aarch64-")
+                       for target in smoke.released(recipe).targets}
+            expected = {target for system in recipe.systems for target in filled[system]}
+            self.assertEqual(checked, expected, recipe.name)
 
 
 class ArchiveLicences(unittest.TestCase):

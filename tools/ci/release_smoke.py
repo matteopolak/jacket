@@ -27,7 +27,9 @@ A release run that publishes nothing (a forced tag update, or a tag that is not 
 - `version`: `jacket version` lists jacket and each tool it fronts, all at the release's version.
 - `bindings`: `B.generate_bindings` through `jaic -interp` on a C header, and on a C++ class with and without `-x c`.
 - `shipped`: every recipe's licences and notices are beside its built library, and the recipe's test programs
-  build and run with the generator, the cache and the network out of reach.
+  build and run with the generator, the cache and the network out of reach. A system library's program is also checked
+  for each target the release fills bindings for, which leaves out i686 and s390x Linux and
+  MinGW.
 - `project`: `jacket new smoke`, `jacket build`, `jacket run` (prints `Hello from smoke!`), then `jailsp` is initialized, given the project's `main.jai` and asked for a hover on `main`; on macOS, `frameworks` then checks that a system framework opens by its relative path when built, interpreted and in `#run`, and that each shipped tool records the rpath for it.
 - `backend`: `-check` and `-interp` never load the backend library (lazy backend) and work with `JAIC_BACKEND` pointing at nothing; where an unoptimized build takes Cranelift, which is in `jaic`, it still works there; a `-backend llvm` build with that setting fails naming the code generation library, and without it loads the library and runs. An archive with no backend library beside `jaic` skips the check.
 
@@ -340,6 +342,28 @@ def offline_environment(folder: Path) -> dict[str, str]:
     return environment
 
 
+# Targets a release fills no bindings for (`targets` in crates/jacket/src/recipe/target.rs): a program for one needs the
+# generator. recipes.yml checks the declarations of system libraries for them.
+NOT_RELEASED = ("i686-", "s390x-", "x86_64-pc-windows-gnu")
+
+
+class Released(recipe_tests.Recipe):
+    """A recipe as a release has it: checked for the targets the release holds its bindings for."""
+
+    @property
+    def targets(self) -> list[str]:
+        return [target for target in super().targets if not target.startswith(NOT_RELEASED)]
+
+
+def released(recipe: recipe_tests.Recipe) -> Released:
+    """`recipe` as a release has it.
+
+    >>> [target for target in released(recipe_tests.load("curl")).targets if target.startswith("i686")]
+    []
+    """
+    return Released(**vars(recipe))
+
+
 def shipped(bin_dir: Path) -> None:
     """Every library `bin_dir` ships built is complete and usable as a user with nothing else gets it."""
     bin_dir = bin_dir.resolve()
@@ -360,7 +384,7 @@ def shipped(bin_dir: Path) -> None:
                 continue
             for program in recipe_tests.programs(recipe):
                 try:
-                    recipe_tests.test_program(jacket, project, environment, recipe_tests.load(recipe), program,
+                    recipe_tests.test_program(jacket, project, environment, released(recipe_tests.load(recipe)), program,
                                               synced="shipped")
                 except recipe_tests.Failed as error:
                     raise SystemExit(str(error)) from None
