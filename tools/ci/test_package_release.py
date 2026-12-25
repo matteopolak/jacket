@@ -23,14 +23,13 @@ class MacosDeploymentTarget(unittest.TestCase):
             top = Path(scratch)
             out, stubs, log = top / "target/pgo/dist", top / "stubs", top / "log"
             for folder in (out, stubs, top / "stdlib", top / "editors/debugger", top / "playground",
-                           top / f"jacket-{name}/native-libs/{name}", top / f"jacket-{name}/bindings/x/Extensions/Bindings"):
+                           top / f"jacket-{name}/native-libs/{name}", top / "bindings/any/Extensions/Bindings"):
                 folder.mkdir(parents=True)
             programs = [out / tool for tool in ("jaic", "jailsp", "jailint", "jacket", "libjaic_backend.dylib")]
             for program in programs + [stubs / tool for tool in ("python3", "strip", "codesign")]:
                 program.write_text(STUB, encoding="utf-8")
                 program.chmod(0o755)
             if filled:
-                shutil.rmtree(top / f"jacket-{name}/bindings")
                 (out / "bindings/x/Extensions/Bindings").mkdir(parents=True)
                 (out / "bindings/x/made_by_the_training.jai").touch()
             for file in ("README.md", "CHANGELOG.md", "LICENSE", "LICENSE-EXCEPTION",
@@ -45,6 +44,7 @@ class MacosDeploymentTarget(unittest.TestCase):
                 ["bash", str(ROOT / "tools/ci/package_release.sh")], cwd=top, env=env, capture_output=True, text=True, encoding="utf-8"
             )
             self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertTrue((top / f"jacket-{name}/bindings/any/Extensions/Bindings").is_dir())
             if filled:
                 self.assertTrue((top / f"jacket-{name}/bindings/x/made_by_the_training.jai").is_file())
             return log.read_text(encoding="utf-8").splitlines()

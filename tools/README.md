@@ -89,8 +89,9 @@ extension's pinned `@resvg/resvg-js`; `--check` compares the result.
 | `generator/comment_survey.py` | Counts the comment styles of the C headers the bindings are generated from. | - |
 | `generator/generate.py` | Generate stdlib binding modules from pinned C headers with Bindings_Generator. | CI, tools |
 | `prepare_sdl_python_tests.py` | Prepare hash-pinned public C header inputs and explicit SDL test scratch. | CI, tools |
-| `public_names.py` | List the public names of a module as one system sees them, or how two such lists differ. | - |
+| `public_names.py` | List the public names of a module as one system sees them, or how two such lists differ. | tools |
 | `recipe_tests.py` | Test library recipes against their upstream releases: fetch, check the hash, generate, check the record layouts, | CI, tools |
+| `record_layouts.py` | Compare the layouts of a module's public records with those of another checkout, target by target. | - |
 | `run_webgpu_native.py` | Run the native WebGPU tests: `headless` and `window` (stdlib/Extensions/WebGPU/tests/driven), `ui-images` | CI |
 | `sources.py` | The upstream sources the generated bindings are read from: check them for newer releases, bump them, fetch them. | tools |
 | `webgpu_gen.py` | Generate what the browser playground needs of the WebGPU bindings, from webgpu-headers' machine-readable spec. | - |

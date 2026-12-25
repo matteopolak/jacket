@@ -8,6 +8,11 @@ from unittest import mock
 import build_pgo
 
 
+def filled_by(cmd):
+    """The folder a `recipe_licences.py --fill` command writes."""
+    return Path(cmd[cmd.index("--fill") + 1])
+
+
 class BuildEnvTests(unittest.TestCase):
     def test_extends_the_target_rustflags_ci_already_sets(self):
         env = build_pgo.build_env("aarch64-pc-windows-msvc",
@@ -230,8 +235,9 @@ class TrainingEvidenceTests(unittest.TestCase):
             def run(cmd, env=None, **kw):
                 commands.append((list(map(str, cmd)), env))
                 if "--fill" in commands[-1][0]:
-                    (root / "bindings/linux-x64").mkdir(parents=True)
-                    (root / "bindings/linux-x64/a.jai").write_text("made once", encoding="utf-8")
+                    made = filled_by(cmd) / "linux-x64"
+                    made.mkdir(parents=True)
+                    (made / "a.jai").write_text("made once", encoding="utf-8")
 
             for program in ("i/jaic", "dist/jacket"):
                 (root / program).parent.mkdir()
@@ -239,7 +245,7 @@ class TrainingEvidenceTests(unittest.TestCase):
             with mock.patch.object(build_pgo, "ROOT", root), mock.patch.object(build_pgo, "run", side_effect=run):
                 with build_pgo.shipped_bindings(root / "i/jaic", root / "dist/jacket", root / "work", env):
                     self.assertTrue((root / "bindings/linux-x64").is_dir())
-            self.assertFalse((root / "bindings").exists())
+            self.assertEqual(list((root / "bindings").glob("*")), [])
             kept = root / "dist/bindings/linux-x64/a.jai"
             self.assertEqual(kept.read_text(encoding="utf-8"), "made once")
         generator, fill = commands
@@ -266,7 +272,8 @@ class TrainingEvidenceTests(unittest.TestCase):
 
                 def run(cmd, env=None, **kw):
                     used.append(env.get("MACOSX_DEPLOYMENT_TARGET"))
-                    (root / "bindings").mkdir(exist_ok=True)
+                    if "--fill" in cmd:
+                        filled_by(cmd).mkdir(parents=True)
 
                 with mock.patch.object(build_pgo, "ROOT", root), mock.patch.object(build_pgo, "run", side_effect=run), \
                         mock.patch.object(build_pgo.sys, "platform", "darwin"), \
@@ -283,12 +290,13 @@ class TrainingEvidenceTests(unittest.TestCase):
                 (root / program).touch()
 
             def fill(cmd, **kw):
-                (root / "bindings").mkdir(exist_ok=True)
+                if "--fill" in cmd:
+                    (filled_by(cmd) / "linux-x64").mkdir(parents=True)
 
             with mock.patch.object(build_pgo, "ROOT", root), mock.patch.object(build_pgo, "run", side_effect=fill):
                 with self.assertRaises(SystemExit), build_pgo.shipped_bindings(root / "i/jaic", root / "dist/jacket", root / "w", {}):
                     raise SystemExit("training failed")
-            self.assertFalse((root / "bindings").exists())
+            self.assertEqual(list((root / "bindings").glob("*")), [])
             self.assertFalse((root / "dist/bindings").exists())
 
     def test_bindings_filled_elsewhere_serve_the_training_and_go_to_the_archive(self):
@@ -296,11 +304,15 @@ class TrainingEvidenceTests(unittest.TestCase):
             root = Path(tmp)
             (root / "made/linux-x64").mkdir(parents=True)
             (root / "dist").mkdir()
+            (root / "bindings/any").mkdir(parents=True)
+            (root / "bindings/any/a.jai").write_text("the repository's", encoding="utf-8")
             with mock.patch.object(build_pgo, "ROOT", root), mock.patch.object(build_pgo, "run") as run:
                 with build_pgo.shipped_bindings("jaic", root / "dist/jacket", root / "w", {}, root / "made"):
                     self.assertTrue((root / "bindings/linux-x64").is_dir())
-            self.assertFalse((root / "bindings").exists())
-            self.assertTrue((root / "dist/bindings/linux-x64").is_dir())
+            # The repository's own folder is left alone, and the archive takes it from there.
+            self.assertEqual([p.name for p in (root / "bindings").iterdir()], ["any"])
+            self.assertTrue((root / "bindings/any/a.jai").is_file())
+            self.assertEqual([p.name for p in (root / "dist/bindings").iterdir()], ["linux-x64"])
             run.assert_not_called()
 
     def test_a_stride_thins_the_sweeps_and_the_linted_regressions(self):
@@ -328,12 +340,12 @@ class TrainingEvidenceTests(unittest.TestCase):
     def test_bindings_already_in_the_checkout_are_not_overwritten(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            (root / "bindings").mkdir()
+            (root / "bindings/linux-x64").mkdir(parents=True)
             with mock.patch.object(build_pgo, "ROOT", root), mock.patch.object(build_pgo, "run") as run:
                 with self.assertRaises(SystemExit) as stop, build_pgo.shipped_bindings("jaic", "jacket", root / "w", {}):
                     pass
             self.assertIn("remove it", str(stop.exception))
-            self.assertTrue((root / "bindings").is_dir())
+            self.assertTrue((root / "bindings/linux-x64").is_dir())
             run.assert_not_called()
 
     def test_lint_steps_expect_a_clean_exit_and_only_the_stdlib_subset(self):

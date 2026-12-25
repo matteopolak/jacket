@@ -261,22 +261,31 @@ def fill_bindings(jaic, jacket, work, env, filled):
 def shipped_bindings(jaic, jacket, work, env, prefilled=None):
     """The checkout's `bindings/` as an installation has it beside `stdlib/`, for the time of the training.
 
-    Copied from `prefilled` (a `--fill-bindings` folder) or else filled here by `fill_bindings`. Afterwards it
-    is moved beside `jacket`, where tools/ci/package_release.sh takes it for the archive. For example,
+    The folders of `prefilled` (a `--fill-bindings` folder), or else of one filled here by `fill_bindings`, go beside
+    `bindings/any`, which the repository holds. Afterwards they are moved beside `jacket`, where
+    tools/ci/package_release.sh takes them for the archive. For example,
     `with shipped_bindings(jaic, jacket, work, env):`.
     """
-    filled = ROOT / "bindings"
-    if filled.exists():
-        sys.exit(f"build_pgo: {filled} is there already; remove it, since the training fills it")
+    checkout = ROOT / "bindings"
+    there = sorted(path.name for path in checkout.glob("*") if path.name != "any")
+    if there:
+        sys.exit(f"build_pgo: {checkout} holds {', '.join(there)} already; remove it, since the training fills it")
+    if not prefilled:
+        prefilled = Path(work) / "bindings"
+        shutil.rmtree(prefilled, ignore_errors=True)
+        fill_bindings(jaic, jacket, work, env, prefilled)
+    folders = sorted(path.name for path in prefilled.iterdir())
+    kept = Path(jacket).parent / "bindings"
     try:
-        if prefilled:
-            shutil.copytree(prefilled, filled, symlinks=True)
-        else:
-            fill_bindings(jaic, jacket, work, env, filled)
+        for name in folders:
+            shutil.copytree(prefilled / name, checkout / name, symlinks=True)
         yield
-        shutil.move(filled, Path(jacket).parent / "bindings")
+        kept.mkdir(parents=True, exist_ok=True)
+        for name in folders:
+            shutil.move(checkout / name, kept / name)
     finally:
-        shutil.rmtree(filled, ignore_errors=True)
+        for name in folders:
+            shutil.rmtree(checkout / name, ignore_errors=True)
 
 
 # --- training workload -------------------------------------------------------------------------
