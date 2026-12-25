@@ -361,6 +361,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 #### Standard library
 
 - On macOS, writing to a child process that closed its input no longer kills a threaded program.
+- Freeing decoded JSON or TOML no longer frees a fixed array's default strings.
 - `+Check` accepts correct bindings for C++ `wchar_t`, `long double` pointers and variadic functions.
 - `Iprof.select_parent` moves the highlighted row to the parent too.
 - `Iprof` manual mode's first update no longer charges the whole frame to the zones.

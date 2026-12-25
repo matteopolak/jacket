@@ -447,14 +447,24 @@ owns_memory :: (info: *Type_Info) -> bool {
 // what a struct holds is released the way the format releases it.
 Free_Struct :: #type (g: *Gen, out: *String_Builder, target: string, info: *Type_Info, default: string);
 
-// Releases the elements of `target` (a resizable array or view), one `for` loop.
-emit_free_elements :: (g: *Gen, out: *String_Builder, target: string, element: *Type_Info, emit_struct: Free_Struct) {
+// Releases the elements of `target` (an array or view), one `for` loop. `default` is what a fixed
+// array held before it was decoded, element by element, or "" for zero values. With `limit`, only
+// the elements before that index are released.
+emit_free_elements :: (g: *Gen, out: *String_Builder, target: string, element: *Type_Info, emit_struct: Free_Struct, default := "", limit := "") {
     if !owns_memory(element) return;
 
     id := next_id(g);
+    element_default := "";
 
-    print(out, "for *item_%: % {\n", id, target);
-    emit_free_value(g, out, tprint("item_%.*", id), element, "", emit_struct);
+    if default.count || limit.count {
+        print(out, "for *item_%, at_%: % {\n", id, id, target);
+        if limit.count print(out, "if at_% >= % break;\n", id, limit);
+        if default.count element_default = tprint("%[at_%]", default, id);
+    } else {
+        print(out, "for *item_%: % {\n", id, target);
+    }
+
+    emit_free_value(g, out, tprint("item_%.*", id), element, element_default, emit_struct);
     print(out, "}\n");
 }
 
@@ -481,7 +491,7 @@ emit_free_value :: (g: *Gen, out: *String_Builder, target: string, info: *Type_I
             array := cast(*Type_Info_Array) info;
 
             if array.array_type == .FIXED {
-                emit_free_elements(g, out, target, array.element_type, emit_struct);
+                emit_free_elements(g, out, target, array.element_type, emit_struct, default);
 
                 return;
             }

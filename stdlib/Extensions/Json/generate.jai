@@ -716,8 +716,14 @@ emit_decode_array :: (g: *Gen, target: string, array: *Type_Info_Array, style: E
     // What a failure inside the array releases: the elements read so far and their storage.
     cleanup: String_Builder;
 
+    // A fixed array is decoded in place, over what it held before: only the elements read so far
+    // are released, back to that.
+    before := "";
+
     if array.array_type == .FIXED {
-        emit_free_elements(g, *cleanup, target, array.element_type, emit_free_struct);
+        if owns_memory(array.element_type) before = tprint("before_%", id);
+
+        emit_free_elements(g, *cleanup, target, array.element_type, emit_free_struct, before, tprint("index_%", id));
     } else if array.array_type == .VIEW {
         emit_free_elements(g, *cleanup, tprint("list_%", id), array.element_type, emit_free_struct);
         print(*cleanup, "array_reset(*list_%);\n", id);
@@ -731,6 +737,8 @@ emit_decode_array :: (g: *Gen, target: string, array: *Type_Info_Array, style: E
 
     if array.array_type == .VIEW print(out, "{\nlist_%: [..] type_of(%[0]);\n", id, target);
     else print(out, "{\n");
+
+    if before.count print(out, "% := %;\n", before, target);
 
     print(out, "first_% := true;\nindex_% := 0;\nif !json_begin_array(r) { % }\n", id, id, fail);
 
