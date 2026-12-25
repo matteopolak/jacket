@@ -304,6 +304,15 @@ place_sdf_code_points :: (text: *Text_System, run: *Sdf_Run, piece: Shaping_Piec
     for 0..starts.count - 1 {
         start := starts[ifx rtl then starts.count - 1 - it else it];
         code := decode_at(run.text, start);
+
+        if code == #char "\t" {
+            width := 4 * get_sdf_glyph(text, #char " ", font).advance;
+
+            array_add(*run.clusters, .{ start = start, x = pen, width = width, rtl = rtl });
+            pen += width;
+            continue;
+        }
+
         glyph := get_sdf_glyph(text, code, font);
 
         array_add(*run.clusters, .{ start = start, x = pen, width = glyph.advance, rtl = rtl });
