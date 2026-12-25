@@ -306,6 +306,8 @@ pub struct Symbols<'n> {
     globals: Vec<SymId>,
     foreigns: Vec<Option<(SymId, SymAccess)>>,
     helpers: Vec<SymId>,
+    /// The exports code reaches through the GOT, ascending.
+    preemptible: Vec<SymId>,
     /// The first symbol of the file names and their count.
     files: (u32, u32),
     /// Which file names a failed check's report has asked for: only those are written
@@ -351,6 +353,7 @@ impl<'n> Symbols<'n> {
             Box::new(move |i, out| out.push_str(&names.funcs[i as usize])),
         );
         let mut funcs = vec![SymId(u32::MAX); program.funcs.len()];
+        let mut named_exports = Vec::new();
 
         for (n, &i) in names.func_order.iter().enumerate() {
             funcs[i] = SymId(first.0 + n as u32);
@@ -361,6 +364,7 @@ impl<'n> Symbols<'n> {
         for &i in &names.func_order {
             if let Some(Linkage::Export(name)) = program.funcs[i].as_ref().map(|f| &f.linkage) {
                 funcs[i] = declare(sink, name, SymKind::Func);
+                named_exports.push(funcs[i]);
             }
         }
 
@@ -380,8 +384,22 @@ impl<'n> Symbols<'n> {
         for &i in &names.global_order {
             if let Some(name) = &program.globals[i].export {
                 globals[i] = declare(sink, name, SymKind::Data);
+                named_exports.push(globals[i]);
             }
         }
+
+        // In an ELF shared library a program's own definition of the name takes an export's place,
+        // so a linker refuses any other reference to its address. Every object may end up in one;
+        // a freestanding program does not, and its linker script may place no GOT.
+        let elf = sink.spec().format == jaic_object::Format::Elf;
+        let mut preemptible: Vec<SymId> = if elf && target.os != jaic::target::TargetOs::None {
+            named_exports
+        } else {
+            Vec::new()
+        };
+
+        preemptible.sort_unstable_by_key(|sym| sym.0);
+        preemptible.dedup();
 
         let fcount = names.files.len() as u32;
         let ffirst = sink.local_symbols(
@@ -448,6 +466,7 @@ impl<'n> Symbols<'n> {
             globals,
             foreigns,
             helpers,
+            preemptible,
             files: (ffirst.0, fcount),
             files_used: (0..fcount)
                 .map(|_| std::sync::atomic::AtomicBool::new(false))
@@ -474,6 +493,28 @@ impl<'n> Symbols<'n> {
     /// The symbol of global `id`.
     pub fn global(&self, id: GlobalId) -> SymId {
         self.globals[id.0 as usize]
+    }
+
+    /// Whether code takes the address of `sym`, an export, from the GOT.
+    pub fn through_got(&self, sym: SymId) -> bool {
+        self.preemptible
+            .binary_search_by_key(&sym.0, |s| s.0)
+            .is_ok()
+    }
+
+    /// The symbol whose address `inst` gives when that is a fixed distance from the code.
+    pub fn direct_address(&self, inst: &jaic::ir::Inst) -> Option<SymId> {
+        let sym = match inst {
+            jaic::ir::Inst::GlobalAddr {
+                global, ..
+            } => self.global(*global),
+            jaic::ir::Inst::FuncAddr {
+                func, ..
+            } => self.func(*func),
+            _ => return None,
+        };
+
+        (!self.through_got(sym)).then_some(sym)
     }
 
     /// The symbol of foreign `id` and how code reaches it.

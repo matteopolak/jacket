@@ -383,6 +383,17 @@ impl<'p, E: Emit> A64Lower<'p, E> {
         }
     }
 
+    /// `dst` = the address of the program's own `sym`.
+    fn symbol_address(&mut self, cx: &mut FuncCx<'_>, dst: Val, sym: SymId) {
+        let d = gpr(cx.def_reg(self, dst));
+
+        if self.env.symbols.through_got(sym) {
+            self.e.adrp_ldr_got(d, sym);
+        } else {
+            self.e.adrp_add_sym(d, sym, 0);
+        }
+    }
+
     /// `dst = &sym + disp`. A COFF page relocation carries no offset (the object writer refuses
     /// one) and a Mach-O one only 24 signed bits (8 MiB), so there a far offset is a separate
     /// add, through S2 when it needs a register.
@@ -845,18 +856,16 @@ impl<E: Emit> TargetLower for A64Lower<'_, E> {
                 global,
             } => {
                 let sym = self.env.symbols.global(*global);
-                let d = gpr(cx.def_reg(self, *dst));
 
-                self.e.adrp_add_sym(d, sym, 0);
+                self.symbol_address(cx, *dst, sym);
             }
             Inst::FuncAddr {
                 dst,
                 func,
             } => {
                 let sym = self.env.symbols.func(*func);
-                let d = gpr(cx.def_reg(self, *dst));
 
-                self.e.adrp_add_sym(d, sym, 0);
+                self.symbol_address(cx, *dst, sym);
             }
             Inst::ForeignAddr {
                 dst,

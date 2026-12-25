@@ -438,6 +438,17 @@ impl<'a, E: Emit> X64Lower<'a, E> {
         mem(&cx.use_addr(self, addr, &AnyDisp))
     }
 
+    /// `dst` = the address of the program's own `sym`.
+    fn symbol_address(&mut self, cx: &mut FuncCx<'_>, dst: Val, sym: SymId) {
+        let d = gpr(cx.def_reg(self, dst));
+
+        if self.env().symbols.through_got(sym) {
+            self.e.mov_got(d, sym);
+        } else {
+            self.e.lea_sym(d, sym, 0);
+        }
+    }
+
     pub(super) fn null_check(&mut self, cx: &FuncCx<'_>, addr: Val, r: Gpr, kind: u64) {
         let needed = self.nulls.needed(cx, addr);
 
@@ -1204,18 +1215,16 @@ impl<E: Emit> X64Lower<'_, E> {
                 global,
             } => {
                 let sym = self.env().symbols.global(*global);
-                let d = gpr(cx.def_reg(self, *dst));
 
-                self.e.lea_sym(d, sym, 0);
+                self.symbol_address(cx, *dst, sym);
             }
             Inst::FuncAddr {
                 dst,
                 func,
             } => {
                 let sym = self.env().symbols.func(*func);
-                let d = gpr(cx.def_reg(self, *dst));
 
-                self.e.lea_sym(d, sym, 0);
+                self.symbol_address(cx, *dst, sym);
             }
             Inst::ForeignAddr {
                 dst,

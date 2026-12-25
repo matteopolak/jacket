@@ -297,15 +297,7 @@ pub fn lower_func_debug<T: TargetLower>(
 ) -> Result<(FrameDesc, Option<Debug>), Error> {
     let mut locs = Vec::new();
 
-    analysis.run_with(func, &|inst| match inst {
-        Inst::GlobalAddr {
-            global, ..
-        } => Some(env.symbols.global(*global)),
-        Inst::FuncAddr {
-            func, ..
-        } => Some(env.symbols.func(*func)),
-        _ => None,
-    });
+    analysis.run_with(func, &|inst| env.symbols.direct_address(inst));
     t.code().clear();
 
     let order = std::mem::take(&mut analysis.layout.order);
