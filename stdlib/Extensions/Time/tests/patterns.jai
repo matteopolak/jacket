@@ -107,3 +107,42 @@ pattern_signed_years :: () {
 
     assert(ue.kind == .NONE && plus.year == 2024);
 } @test
+
+// `%Z` reads UTC and GMT as offset zero, beside a numeric offset too, so `%z %Z` output reads back.
+pattern_universal_abbreviations :: () {
+    for text: string.["2024-01-01 00:00 UTC", "2024-01-01 00:00 GMT"] {
+        stamp, e := PT.parse_format(PT.Timestamp, "%Y-%m-%d %H:%M %Z", text);
+        assert(e.kind == .NONE && stamp.seconds == 1704067200, text);
+    }
+
+    for text: string.["2024-01-01 00:00 +0000 UTC", "2024-01-01 00:00 +0000 GMT"] {
+        stamp, e := PT.parse_format(PT.Timestamp, "%Y-%m-%d %H:%M %z %Z", text);
+        assert(e.kind == .NONE && stamp.seconds == 1704067200, text);
+        _, ne := PT.parse_format(PT.Zoned_Date_Time, "%Y-%m-%d %H:%M %z %Z", text);
+        assert(ne.kind == .NONE, text);
+    }
+
+    named, ue := PT.parse_format(PT.Zoned_Date_Time, "%Y-%m-%d %H:%M %Q %Z", "2024-01-01 00:00 UTC GMT");
+
+    assert(ue.kind == .NONE && named.offset.seconds == 0);
+
+    epoch, _ := PT.timestamp_from_seconds(0);
+    b: String_Builder;
+
+    defer free_buffers(*b);
+    assert(PT.format(*b, epoch, "%Y-%m-%d %H:%M %z %Z").kind == .NONE);
+    text := builder_to_string(*b);
+
+    defer free(text);
+    back, be := PT.parse_format(PT.Timestamp, "%Y-%m-%d %H:%M %z %Z", text);
+
+    assert(be.kind == .NONE && back.seconds == 0, text);
+
+    // An offset other than zero is neither.
+    _, wrong := PT.parse_format(PT.Timestamp, "%Y-%m-%d %H:%M %z %Z", "2024-01-01 00:00 +0100 UTC");
+
+    assert(wrong.kind == .INVALID_VALUE);
+    _, offset_only := PT.parse_format(PT.Offset, "%z %Z", "+0100 GMT");
+
+    assert(offset_only.kind == .INVALID_VALUE);
+} @test

@@ -336,9 +336,12 @@ finish_pattern :: ($T: Type, v: *Pattern_Parse, r: *Text_Reader, options: Time_O
             zone = z;
         }
     } else if v.has_offset zone = time_zone_fixed(v.offset);
-    else if v.abbreviation == "UTC" || v.abbreviation == "GMT" {
+    else if universal_abbreviation(v.abbreviation) {
         v.has_offset = true;
     } else if v.abbreviation.count != 0 return .{}, .{ .INVALID_VALUE, "abbreviation requires an explicit zone", r.at };
+
+    // Without rules there is one offset, and UTC or GMT says it is zero.
+    if zone.kind != .RULES && universal_abbreviation(v.abbreviation) && v.has_offset && v.offset.seconds != 0 return .{}, .{ .INVALID_VALUE, "conflicting abbreviation", r.at };
 
     #if T == Time_Zone {
         if v.name.count == 0 && !v.has_offset return .{}, .{ .INVALID_VALUE, "zone field required", r.at };
@@ -464,7 +467,7 @@ finish_pattern :: ($T: Type, v: *Pattern_Parse, r: *Text_Reader, options: Time_O
         }
 
         if v.has_offset && offset_at(zone, instant).seconds != v.offset.seconds return .{}, .{ .OFFSET_CONFLICT, "conflicting offset", r.at };
-        if v.abbreviation.count != 0 && abbreviation_at(zone, instant) != v.abbreviation return .{}, .{ .INVALID_VALUE, "conflicting abbreviation", r.at };
+        if v.abbreviation.count != 0 && !abbreviation_names(v.abbreviation, zone, instant) return .{}, .{ .INVALID_VALUE, "conflicting abbreviation", r.at };
         if v.seen[11] && has_date && compare(to_civil(zone, instant).date, d) != 0 return .{}, .{ .INVALID_VALUE, "conflicting epoch date", r.at };
 
         if v.seen[11] {
@@ -480,6 +483,17 @@ finish_pattern :: ($T: Type, v: *Pattern_Parse, r: *Text_Reader, options: Time_O
     }
 
     return .{}, .{ .UNSUPPORTED, "unsupported pattern type", r.at };
+}
+
+universal_abbreviation :: (name: string) -> bool {
+    return name == "UTC" || name == "GMT";
+}
+
+// Whether `%Z` text fits the zone at an instant. UTC and fixed zones have no names of their own
+// besides offset zero's.
+abbreviation_names :: (name: string, zone: Time_Zone, instant: Timestamp) -> bool {
+    if zone.kind != .RULES && universal_abbreviation(name) return offset_at(zone, instant).seconds == 0;
+    return abbreviation_at(zone, instant) == name;
 }
 
 read_pattern_word :: (r: *Text_Reader, v: *Pattern_Parse, d: u8) {
