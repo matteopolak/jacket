@@ -306,6 +306,9 @@ pub struct FnCtx {
     pub pending_for_body: Option<ForBody>,
     /// The procedure the last resolved call chose, for the type of its callee expression.
     pub(crate) last_called: Option<ProcId>,
+    /// An expression (by address) that is used twice and runs once: what checking it the first
+    /// time gave, for the second use (the `ifx` without `then`).
+    pub(in crate::sema) reused: Option<(usize, Option<Operand>)>,
     /// Checking only for the type of an expression (`type_of`, `size_of`): no code is kept, so
     /// names that only exist as types, such as the fields of a struct being laid out, resolve.
     pub type_only: bool,
@@ -582,6 +585,7 @@ impl FnCtx {
             insert_replacements: Vec::new(),
             pending_for_body: None,
             last_called: None,
+            reused: None,
             call_hint: ir::InlineHint::Default,
             type_only: false,
             backtick_scope: None,

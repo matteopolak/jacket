@@ -183,6 +183,14 @@ impl Compiler {
             self.ct.expr_polls -= 1;
         }
 
+        let address = std::ptr::from_ref(expr) as usize;
+
+        if let Some((wanted, Some(first))) = &f.reused
+            && *wanted == address
+        {
+            return Ok(first.clone());
+        }
+
         // `c: Cursor = ARROW;`: nothing is called `ARROW`, so it is the member of the enum wanted.
         let member = match (&expr.kind, expected) {
             (E::Ident(_), Some(t)) => self.bare_member_expr(scope, expr, Some(t))?,
@@ -225,6 +233,22 @@ impl Compiler {
         }
 
         self.ed.expr_checked(expr.span, result.is_ok());
+
+        // Only what has code behind it: a constant is cheaply checked again, and by its new context.
+        if let Some((wanted, first)) = &mut f.reused
+            && *wanted == address
+            && let Ok(
+                op @ (Operand::Value {
+                    ..
+                }
+                | Operand::Place {
+                    ..
+                }
+                | Operand::Multi(_)),
+            ) = &result
+        {
+            *first = Some(op.clone());
+        }
 
         if result.is_err()
             && self.ed.recovers_exprs()

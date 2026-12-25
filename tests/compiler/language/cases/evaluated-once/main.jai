@@ -23,7 +23,43 @@ integer_plus_pointer :: () {
     array_reset(*calls);
 }
 
+next_number :: () -> int {
+    array_add(*calls, "next");
+    return 10 * calls.count;
+}
+
+ifx_without_then :: () {
+    compared := ifx next_number() >= 5 else 0;
+
+    assert(compared == 10 && calls.count == 1);
+    negated := ifx !(next_number() > 1000) else 7;
+
+    assert(negated == 20 && calls.count == 2);
+    argument := ifx positive(next_number()) else 0;
+
+    assert(argument == 30 && calls.count == 3);
+    array_reset(*calls);
+}
+
+positive :: (n: int) -> bool {
+    return n > 0;
+}
+
+two :: () -> int, int {
+    array_add(*calls, "two");
+    return 1, 2;
+}
+
+ifx_on_two_values :: () {
+    first := ifx two() > 0 else 5;
+
+    assert(first == 1 && calls.count == 1);
+    array_reset(*calls);
+}
+
 main :: () {
+    ifx_on_two_values();
     integer_plus_pointer();
+    ifx_without_then();
     print("ok\n");
 }

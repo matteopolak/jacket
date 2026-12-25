@@ -338,12 +338,20 @@ impl Compiler {
         expected: Option<TypeId>,
         span: Span,
     ) -> Result<Operand> {
+        // Without a `then`, a part of the condition is the value as well: it runs once.
+        let outer = f.reused.take();
+
+        if then_value.is_none() {
+            f.reused = implicit_then_expr(cond).map(|e| (std::ptr::from_ref(e) as usize, None));
+        }
+
         let cond_op = self.check_expr(
             f,
             scope,
             cond,
             then_value.map_or(expected, |_| Some(TypeId::BOOL)),
         )?;
+        let reused = std::mem::replace(&mut f.reused, outer);
 
         self.ide_note_ifx(cond, then_value, else_value);
 
@@ -419,6 +427,7 @@ impl Compiler {
             f.b.switch_to(then_block);
         }
 
+        let outer = std::mem::replace(&mut f.reused, reused);
         let then_op = match (then_value, implicit_then) {
             (Some(e), _) | (None, Some(e)) => self.check_expr(f, scope, e, then_hint)?,
             (None, None) => Operand::Value {
@@ -426,6 +435,8 @@ impl Compiler {
                 val: cv,
             },
         };
+
+        f.reused = outer;
         // The type the else-value is checked against comes from the then-value.
         let hint = match &then_op {
             Operand::Multi(_) => expected,
