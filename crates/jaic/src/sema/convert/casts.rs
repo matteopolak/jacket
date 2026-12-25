@@ -376,6 +376,22 @@ impl Compiler {
             }
         );
 
+        // A float literal tests for non-zero like any float; converted to an integer first it would
+        // lose its fraction.
+        if let Operand::Const {
+            value: value @ Value::Float(..),
+            ..
+        } = &op
+            && self.ty.types.repr(to) == TypeId::BOOL
+        {
+            return Ok(Operand::Const {
+                ty: to,
+                value: Value::Bool(value.truth() == Some(true)),
+                untyped: false,
+                origin: Origin::Computed,
+            });
+        }
+
         // A number, enum or pointer cast to `bool` tests for non-zero; keeping its low byte
         // would make `cast(bool) 2` a bool that `!` does not negate.
         if self.ty.types.repr(to) == TypeId::BOOL

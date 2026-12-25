@@ -13,6 +13,16 @@ shifts :: () {
     assert(byte >> large == 0 && wide << larger == 0 && wide << seven == 128);
 }
 
+HALF :: cast(bool) 0.5;
+
+casts :: () {
+    half := 0.5;
+    literal: bool = xx 0.25;
+
+    assert(cast(bool) 0.5 && cast(bool) half && cast(bool) 256.0 && literal && HALF);
+    assert(!cast(bool) 0.0);
+}
+
 Id :: #type,distinct u32;
 
 rotations :: () {
@@ -38,5 +48,6 @@ main :: () {
     rotations();
     array_casts();
     shifts();
+    casts();
     print("ok\n");
 }
