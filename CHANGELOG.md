@@ -626,6 +626,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - The sitegen example keeps `C#` headings and addresses with parentheses, and never reads its own output back.
 - The engine editor asks before dropping unsaved changes, saves the scene from before Play, and keeps undo history correct.
 - The editor example no longer discards later edits, overwrites files unasked or corrupts text through late language server answers.
+- Engine: saving a scene or prefab keeps what prefab instances changed, and a failed save leaves the old file.
 
 ## [0.47.0] - 2026-12-19
 

@@ -29,6 +29,9 @@
 // type with `component_info`/`add` does that; `register_components` is for types not used yet).
 // Output is deterministic: entities in creation order, components by name.
 //
+// Writing entities as text records what the prefab instances among them changed first (see prefabs.jai),
+// so a loaded instance keeps its changes when it catches up with its prefab.
+//
 // ```jai,no_run
 // text := scene_to_string(*game.world, *game.assets);
 // result := load_scene(other_game, text);
@@ -75,7 +78,9 @@ Scene_Load :: struct {
 // assert(contains(text, "\"hero\""));
 // ```
 scene_to_string :: (world: *World, assets: *Assets) -> string {
-    tree := scene_tree(world, assets, NO_ENTITY);
+    record_all_overrides(world, assets);
+
+    tree := scene_tree(world, assets, saved_entities(world));
     defer Json.free_json(*tree);
 
     return Json.to_json(tree, pretty = true);
@@ -167,7 +172,9 @@ load_scene_file :: (game: *Game, path: string) -> Scene_Load {
 
 // The scene as TOML, for scenes edited by hand. It holds the same data as the JSON form.
 save_scene_toml :: (world: *World, assets: *Assets) -> string {
-    tree := scene_tree(world, assets, NO_ENTITY);
+    record_all_overrides(world, assets);
+
+    tree := scene_tree(world, assets, saved_entities(world));
     defer Json.free_json(*tree);
 
     return tree_to_toml(*tree);
@@ -197,7 +204,9 @@ load_scene_toml :: (game: *Game, text: string) -> Scene_Load {
 // assert(is_valid(copy) && entity_count(*game.world) == 4);
 // ```
 serialize_entity :: (world: *World, assets: *Assets, e: Entity) -> string {
-    tree := scene_tree(world, assets, e);
+    record_all_overrides(world, assets, e);
+
+    tree := scene_tree(world, assets, saved_entities(world, e));
     defer Json.free_json(*tree);
 
     return Json.to_json(tree, pretty = true);
@@ -285,14 +294,61 @@ copy_entity :: (world: *World, e: Entity) -> Entity {
 // The scene ids of entities outside a prefab start here, above any `source_id`.
 PREFAB_FOREIGN_ID :: 1_000_000;
 
-// `scene_tree` for prefabs: the entity and its descendants, ids by `source_id` (see `scene_tree`).
-scene_subtree :: (world: *World, assets: *Assets, root: Entity, prefab: string, saved: *[..] Entity) -> Json.Json_Value {
-    return scene_tree(world, assets, root, prefab, saved);
+// The entities a scene is written from, in the order they are written: the whole world, or `root` and its descendants
+// (temporary storage).
+saved_entities :: (world: *World, root := NO_ENTITY) -> [..] Entity {
+    saved: [..] Entity;
+    saved.allocator = temp;
+
+    for record: world.records {
+        if record.archetype < 0 continue;
+
+        e := Entity.{ cast(u32) it_index, record.generation };
+        if !alive(world, e) || has(world, e, Editor_Only) continue;
+        if is_valid(root) && !is_under(world, e, root) continue;
+
+        array_add(*saved, e);
+    }
+
+    return saved;
+}
+
+// `scene_tree` for prefabs: ids by `source_id`.
+scene_subtree :: (world: *World, assets: *Assets, saved: [] Entity, prefab: string) -> Json.Json_Value {
+    return scene_tree(world, assets, saved, prefab);
 }
 
 // Creates the entities of a scene tree (see `load_scene`); `parent` adopts the first entity.
 load_scene_value :: (world: *World, assets: *Assets, tree: *Json.Json_Value, parent: Entity) -> Scene_Load {
     return load_scene_tree(world, assets, tree, parent);
+}
+
+// Whether `e` is `root` or below it.
+is_under :: (world: *World, e: Entity, root: Entity) -> bool {
+    at := e;
+    steps := 0;
+
+    while is_valid(at) && steps <= world.alive_count {
+        if at == root return true;
+        parent := get(world, at, Parent);
+        at = ifx parent then parent.entity else NO_ENTITY;
+        steps += 1;
+    }
+
+    return false;
+}
+
+// A component's JSON as a scene would write it: every field there, numbers in one spelling. Entity references keep
+// their ids.
+normal_component :: (assets: *Assets, info: *Component_Info, value: *Json.Json_Value) -> Json.Json_Value {
+    reader := Reader.{ assets = assets, component = info.name, plain_ids = true };
+    writer := Writer.{ assets = assets, plain_ids = true };
+    buffer := alloc(max(info.size, 1),, temp);
+
+    default_component(info.id, buffer);
+    if info.size > 0 read_value(*reader, cast(*Type_Info) info.info, buffer, value, info.name);
+
+    return write_value(*writer, cast(*Type_Info) info.info, buffer);
 }
 
 // Reads one component's JSON into an entity, adding the component if it is missing. Fields the
@@ -454,31 +510,18 @@ report_unsaved_members :: (component: string, info: *Type_Info_Struct, prefix: s
 Writer :: struct {
     assets: *Assets;
     ids: [] s64; // entity index -> scene id, -1 when not saved
+    plain_ids: bool; // an entity's index is its scene id (see `normal_component`)
 }
 
-// The tree for the whole world (`root` empty) or for one entity and its descendants. With
-// `prefab`, entities that are part of that prefab (see `Prefab_Instance`) are written with their
-// `source_id` as scene id, so the ids mean the same in every instance; the others get ids that
-// cannot clash. `saved_out` receives the entities in the order they are written.
-scene_tree :: (world: *World, assets: *Assets, root: Entity, prefab := "", saved_out: *[..] Entity = null) -> Value {
+// The tree for `saved` (see `saved_entities`). With `prefab`, entities that are part of that prefab (see
+// `Prefab_Instance`) are written with their `source_id` as scene id, so the ids mean the same in every instance; the
+// others get ids that cannot clash.
+scene_tree :: (world: *World, assets: *Assets, saved: [] Entity, prefab := "") -> Value {
     writer: Writer;
     writer.assets = assets;
     writer.ids = NewArray(world.records.count, s64,, temp);
     for *writer.ids it.* = -1;
-
-    saved: [..] Entity;
-    saved.allocator = temp;
-
-    for record: world.records {
-        if record.archetype < 0 continue;
-
-        e := Entity.{ cast(u32) it_index, record.generation };
-        if !alive(world, e) || has(world, e, Editor_Only) continue;
-        if is_valid(root) && !is_under(world, e, root) continue;
-
-        writer.ids[e.index] = saved.count;
-        array_add(*saved, e);
-    }
+    for saved writer.ids[it.index] = it_index;
 
     if prefab.count {
         for saved {
@@ -486,8 +529,6 @@ scene_tree :: (world: *World, assets: *Assets, root: Entity, prefab := "", saved
             writer.ids[it.index] = ifx member && member.prefab == prefab then cast(s64) member.source_id else PREFAB_FOREIGN_ID + it_index;
         }
     }
-
-    if saved_out for saved array_add(saved_out, it);
 
     document := Json.json_object();
 
@@ -555,21 +596,6 @@ name_less :: (a: string, b: string) -> bool {
     }
 
     return a.count < b.count;
-}
-
-// Whether `e` is `root` or below it.
-is_under :: (world: *World, e: Entity, root: Entity) -> bool {
-    at := e;
-    steps := 0;
-
-    while is_valid(at) && steps <= world.alive_count {
-        if at == root return true;
-        parent := get(world, at, Parent);
-        at = ifx parent then parent.entity else NO_ENTITY;
-        steps += 1;
-    }
-
-    return false;
 }
 
 // The number node for a float, written as the shortest text that reads back to the same value.
@@ -666,7 +692,10 @@ write_struct :: (writer: *Writer, info: *Type_Info_Struct, data: *u8) -> Value {
     if info == cast(*Type_Info_Struct) Entity {
         e := (cast(*Entity) data).*;
         id := -1;
-        if is_valid(e) && e.index < cast(u32) writer.ids.count id = writer.ids[e.index];
+
+        if writer.plain_ids && is_valid(e) id = e.index;
+        else if is_valid(e) && e.index < cast(u32) writer.ids.count id = writer.ids[e.index];
+
         return Json.json_int(id);
     }
 
@@ -733,6 +762,7 @@ read_unsigned :: (size: s64, data: *u8) -> u64 {
 Reader :: struct {
     assets: *Assets;
     entities: [] Entity; // scene id -> entity
+    plain_ids: bool; // a scene id is the index of its entity (see `normal_component`)
     warnings: s64;
     component: string; // for messages
 }
@@ -1097,6 +1127,11 @@ read_struct :: (reader: *Reader, info: *Type_Info_Struct, data: *u8, value: *Val
 
         if id < 0 {
             (cast(*Entity) data).* = NO_ENTITY;
+            return true;
+        }
+
+        if reader.plain_ids {
+            (cast(*Entity) data).* = .{ cast(u32) id, 1 };
             return true;
         }
 

@@ -423,3 +423,105 @@ prefabs_sync_only_what_is_behind :: (t: *Test) {
     tick(game, 1.0 / 60);
     assert(sync_prefab_instances(game, prefab) == 0);
 } @test
+
+// The instance of `name` in a loaded scene that stands at `x`.
+prefab_loaded_at :: (game: *Game, loaded: Scene_Load, x: float) -> Entity {
+    for loaded.entities {
+        t := get(*game.world, it, Transform);
+        if t && t.position.x == x && prefab_root(*game.world, it) == it return it;
+    }
+
+    return NO_ENTITY;
+}
+
+saving_a_scene_keeps_what_instances_changed :: (t: *Test) {
+    game := prefab_game();
+
+    defer destroy_game(game);
+    lamp := prefab_lamp(game);
+    prefab := save_prefab(game, lamp, "lamp.prefab", write_file = false);
+    a := instantiate_prefab(game, prefab, Transform.{ position = Vec3.{ 1, 0, 0 } });
+
+    // Nobody calls `record_overrides`: writing the scene does.
+    get(*game.world, a, Light).intensity = 9;
+    get(*game.world, prefab_child(game, a, "post"), Transform).position = Vec3.{ 0, 3, 0 };
+    despawn(*game.world, prefab_child(game, a, "bulb"));
+    add(*game.world, a, Spin.{ speed = 3 });
+    remove_component(*game.world, lamp, Light);
+
+    json := scene_to_string(*game.world, *game.assets);
+    toml := save_scene_toml(*game.world, *game.assets);
+    piece := serialize_entity(*game.world, *game.assets, a);
+
+    defer {
+        Prefab_Basic.free(json.data);
+        Prefab_Basic.free(toml.data);
+        Prefab_Basic.free(piece.data);
+    }
+
+    for text, form: string.[json, toml, piece] {
+        other := prefab_game();
+
+        defer destroy_game(other);
+        add_prefab(other, "lamp.prefab", get(*game.assets.prefabs, prefab).text);
+        loaded := ifx form == 1 then load_scene_toml(other, text) else load_scene(other, text);
+
+        assert(loaded.ok);
+        for 1..3 tick(other, 1.0 / 60);
+
+        b := prefab_loaded_at(other, loaded, 1);
+
+        assert(is_valid(b));
+        expect(prefab_intensity(other, b) == 9, tprint("form %: the intensity is %", form, prefab_intensity(other, b)));
+        expect(get(*other.world, prefab_child(other, b, "post"), Transform).position == Vec3.{ 0, 3, 0 }, "the moved post");
+        expect(!is_valid(prefab_child(other, b, "bulb")), "the deleted bulb came back");
+        expect(has(*other.world, b, Spin), "the added component is gone");
+        if form != 2 expect(!has(*other.world, prefab_loaded_at(other, loaded, 0), Light), "the removed component came back");
+    }
+} @test
+
+saving_a_scene_overrides_only_what_differs :: (t: *Test) {
+    game := prefab_game();
+
+    defer destroy_game(game);
+
+    // Written by hand: most fields are left to their defaults, and one component is from another program.
+    prefab := add_prefab(game, "lamp.prefab", "{\"format\":\"jacket-scene\",\"root\":1,\"entities\":[{\"id\":1,\"components\":{\"Transform\":{},\"Light\":{\"intensity\":2.0},\"Elsewhere\":{\"a\":1}}}]}");
+    a := instantiate_prefab(game, prefab);
+    text := scene_to_string(*game.world, *game.assets);
+
+    defer Prefab_Basic.free(text.data);
+    expect_equal(override_count(*game.world, a), 0);
+
+    // So the instance follows every one of them.
+    other := prefab_game();
+
+    defer destroy_game(other);
+    add_prefab(other, "lamp.prefab", "{\"format\":\"jacket-scene\",\"root\":1,\"entities\":[{\"id\":1,\"components\":{\"Transform\":{},\"Light\":{\"intensity\":3,\"range\":4}}}]}");
+    loaded := load_scene(other, text);
+
+    assert(loaded.ok);
+    tick(other, 1.0 / 60);
+    light := get(*other.world, loaded.entities[0], Light);
+
+    expect(light.intensity == 3 && light.range == 4, tprint("intensity % range %", light.intensity, light.range));
+} @test
+
+saving_a_prefab_keeps_what_nested_instances_changed :: (t: *Test) {
+    game := prefab_game();
+
+    defer destroy_game(game);
+    crate := prefab_named(game, "crate", .{});
+
+    add(*game.world, crate, Light.{ intensity = 1 });
+    crate_prefab := save_prefab(game, crate, "crate.prefab", write_file = false);
+    room := prefab_named(game, "room", .{});
+    inside := instantiate_prefab(game, crate_prefab, room);
+
+    get(*game.world, inside, Light).intensity = 7;
+    copy := instantiate_prefab(game, save_prefab(game, room, "room.prefab", write_file = false));
+
+    for 1..3 tick(game, 1.0 / 60);
+
+    expect_equal(prefab_intensity(game, prefab_child(game, copy, "crate")), 7);
+} @test

@@ -8,7 +8,8 @@
 //
 // Changing an instance makes an *override*: a component field, a component added or removed, or
 // an entity deleted. Overrides are stored on the instance (in `Prefab_Instance.overrides`, saved
-// with the scene) and found by comparing the instance with its prefab (`record_overrides`). When
+// with the scene) and found by comparing the instance with its prefab (`record_overrides`), which
+// everything that writes entities as text (a scene, a copy, a prefab) does first. When
 // the prefab changes (its file is reloaded, or it is saved again), `sync_prefab_instances` brings
 // every instance up to date: everything the prefab sets is applied except what the instance
 // overrides. Edits made to an instance since it was last in sync are recorded as overrides first,
@@ -122,6 +123,9 @@ save_prefab :: (game: *Game, root: Entity, path: string, write_file := true) -> 
 
     defer set_temporary_storage_mark(mark);
 
+    // Instances of other prefabs keep their changes in the file.
+    record_all_overrides(world, *game.assets, root);
+
     name := intern(path);
     members := subtree(world, root);
 
@@ -232,18 +236,10 @@ record_overrides :: (game: *Game, root: Entity) -> s64 {
 
     defer set_temporary_storage_mark(mark);
 
-    handle := find(*game.assets.prefabs, member.prefab);
-    prefab := get(*game.assets.prefabs, handle);
-
-    if !prefab return -1;
-
-    text, found := base_text(*game.assets, handle, prefab, member.applied);
-    if !found return -1;
-
-    tree, ok := parse_tree(text);
+    base, ok := base_tree(*game.assets, member.prefab, member.applied);
     if !ok return -1;
 
-    diff_instance(game, root, member.prefab, *tree);
+    diff_instance(world, *game.assets, root, saved_entities(world, root), member.prefab, *base);
 
     return override_count(world, root);
 }
@@ -349,6 +345,81 @@ run_prefabs :: (game: *Game) {
 
 #scope_module
 
+// `record_overrides` for every instance, or for those that `within` is part of or holds, so that text written from the
+// entities has what they changed. Instances that cannot be compared with their prefab keep what was recorded.
+record_all_overrides :: (world: *World, assets: *Assets, within := NO_ENTITY) {
+    mark := get_temporary_storage_mark();
+
+    defer set_temporary_storage_mark(mark);
+
+    around := ifx is_valid(within) then prefab_root(world, within) else NO_ENTITY;
+    roots: [..] Entity;
+    roots.allocator = temp;
+
+    for view: query(world, .[Prefab_Instance]) {
+        for member, i: column(view, Prefab_Instance) {
+            e := entities(view)[i];
+            if member.root != e || has(world, e, Editor_Only) continue; // not written
+            if is_valid(within) && e != around && !is_under(world, e, within) continue;
+
+            array_add(*roots, e);
+        }
+    }
+
+    if !roots.count return;
+
+    // The entities of each instance, found in one pass over the world: an entity is part of every root above it.
+    root_of := NewArray(world.records.count, s64,, temp);
+    saved := NewArray(roots.count, [..] Entity,, temp);
+
+    for *root_of it.* = -1;
+    for roots root_of[it.index] = it_index;
+    for *saved it.allocator = temp;
+
+    for e: saved_entities(world) {
+        at := e;
+        steps := 0;
+
+        while is_valid(at) && steps <= world.alive_count {
+            if root_of[at.index] >= 0 array_add(*saved[root_of[at.index]], e);
+            at = parent_of(world, at);
+            steps += 1;
+        }
+    }
+
+    // Instances of one prefab are compared with the same tree.
+    Base :: struct {
+        prefab: string;
+        applied: u32;
+        tree: Value;
+        ok: bool;
+    }
+
+    bases: [..] Base;
+    bases.allocator = temp;
+
+    for root, root_index: roots {
+        member := get(world, root, Prefab_Instance);
+        base: *Base;
+
+        for *bases if it.prefab == member.prefab && it.applied == member.applied base = it;
+
+        if !base {
+            tree, ok := base_tree(assets, member.prefab, member.applied);
+            array_add(*bases, .{ member.prefab, member.applied, tree, ok });
+            base = *bases[bases.count - 1];
+        }
+
+        if !base.ok continue;
+
+        instance_mark := get_temporary_storage_mark();
+
+        defer set_temporary_storage_mark(instance_mark);
+
+        diff_instance(world, assets, root, saved[root_index], member.prefab, *base.tree);
+    }
+}
+
 // Replaces or adds the prefab `name`. The old text is kept as `previous`, for finding what
 // instances changed since they were in sync.
 store_prefab :: (assets: *Assets, name: string, text: string, path: string, modified: Apollo_Time) -> Prefab_Handle {
@@ -401,8 +472,8 @@ prefab_text :: (game: *Game, root: Entity, name: string, old_text: string) -> st
         if ok old_root, has_old_root = root_item(*old_tree);
     }
 
-    saved: [..] Entity;
-    tree := scene_subtree(world, *game.assets, root, name, *saved);
+    saved := saved_entities(world, root);
+    tree := scene_subtree(world, *game.assets, saved, name);
     list := child(*tree, "entities");
 
     root_id: s64 = -1;
@@ -600,21 +671,54 @@ base_text :: (assets: *Assets, handle: Prefab_Handle, prefab: *Prefab, applied: 
     return "", false;
 }
 
+// The tree an instance of the prefab `name` that was in sync with version `applied` is compared against, for
+// `diff_instance` (in temporary storage). False if the prefab or that version of it is gone.
+base_tree :: (assets: *Assets, name: string, applied: u32) -> Value, bool {
+    handle := find(*assets.prefabs, name);
+    prefab := get(*assets.prefabs, handle);
+
+    if !prefab return .{}, false;
+
+    text, found := base_text(assets, handle, prefab, applied);
+    if !found return .{}, false;
+
+    tree, ok := parse_tree(text);
+    if ok normalize_tree(assets, *tree);
+
+    return tree, ok;
+}
+
+// Writes every component of a prefab tree the way a scene would: a file made by hand or by an older program leaves
+// fields out and spells numbers its own way, and neither is something an instance changed.
+normalize_tree :: (assets: *Assets, tree: *Value) {
+    push_allocator(temp);
+
+    list := child(tree, "entities");
+    if !list return;
+
+    for *item: list.items {
+        components := child(item, "components");
+        if !components continue;
+
+        for *component: components.members {
+            info := find_component(component.key);
+            if info component.value = normal_component(assets, info, *component.value);
+        }
+    }
+}
+
 // Top-level members of components that are the instance's own, never compared or synced.
 is_own :: (component: string, is_root: bool) -> bool {
     if component == "Prefab_Instance" || component == "Parent" return true;
     return is_root && component == "Transform";
 }
 
-// Finds what an instance changed against `base` (a prefab tree) and stores it on its entities.
-diff_instance :: (game: *Game, root: Entity, name: string, base: *Value) {
-    world := *game.world;
-
+// Finds what an instance changed against `base` (a prefab tree, normalized) and stores it on its entities. `saved` has
+// the root and everything below it (see `saved_entities`).
+diff_instance :: (world: *World, assets: *Assets, root: Entity, saved: [] Entity, name: string, base: *Value) {
     push_allocator(temp);
 
-    saved: [..] Entity;
-    saved.allocator = temp;
-    now := scene_subtree(world, *game.assets, root, name, *saved);
+    now := scene_subtree(world, assets, saved, name);
     now_list := child(*now, "entities");
     base_list := child(base, "entities");
 
@@ -700,6 +804,7 @@ diff_components :: (now: *Value, base: *Value, is_root: bool) -> Value {
 
         for *member: base.members {
             if is_own(member.key, is_root) continue;
+            if !find_component(member.key) continue; // skipped when the prefab was loaded, not removed
             if !child(now, member.key) Json.push(*remove_part, Json.json_string(member.key));
         }
     }
@@ -738,6 +843,8 @@ sync_roots :: (game: *Game, handle: Prefab_Handle, only: Entity) -> s64 {
 
     if prefab.previous.count old, has_old = parse_tree(prefab.previous);
 
+    old_base, has_old_base := base_tree(*game.assets, name, prefab.previous_version);
+
     roots: [..] Entity;
     roots.allocator = temp;
 
@@ -758,8 +865,8 @@ sync_roots :: (game: *Game, handle: Prefab_Handle, only: Entity) -> s64 {
     for root: roots {
         applied := get(world, root, Prefab_Instance).applied;
 
-        if has_old && applied == prefab.previous_version && applied != 0 {
-            diff_instance(game, root, name, *old);
+        if has_old_base && applied == prefab.previous_version && applied != 0 {
+            diff_instance(world, *game.assets, root, saved_entities(world, root), name, *old_base);
         }
 
         sync_instance(game, root, name, *base, ifx has_old then *old else null, version);
