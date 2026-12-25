@@ -2656,7 +2656,11 @@ run_files :: () {
     test_file_errors();
     test_files_from_many_fibers();
     test_file_cancel_and_close_under_read();
-    #if OS != .WINDOWS test_named_pipe_as_a_file();
+
+    #if OS != .WINDOWS {
+        test_named_pipe_as_a_file();
+        test_named_pipe_alone();
+    }
 }
 
 #if OS != .WINDOWS {
@@ -2709,6 +2713,53 @@ run_files :: () {
         assert(fed.ticks > 5, "the other fibers stood still");
         free(data.data);
         Io.sleep(5); // the ticking fiber leaves before its state does
+        suite_unlink(temp_c_string(path));
+    }
+
+    // Whichever end of a named pipe is opened first waits for the other, and keeps no other fiber waiting.
+    test_named_pipe_alone :: () {
+        path := tprint("%/lone-pipe", scratch);
+
+        assert(suite_mkfifo(temp_c_string(path), 0x180) == 0);
+
+        Io.spawn((path: *string) {
+            Io.sleep(20);
+            assert(Io.write_file(path.*, "after the reader") == .NONE);
+        }, *path);
+
+        data, error := Io.read_file(path);
+
+        assert(error == .NONE && cast(string) data == "after the reader", "the reader first: % '%'", error, cast(string) data);
+        free(data.data);
+
+        Io.spawn((path: *string) {
+            assert(Io.write_file(path.*, "before the reader") == .NONE);
+        }, *path);
+
+        Io.sleep(20);
+        data, error = Io.read_file(path);
+
+        assert(error == .NONE && cast(string) data == "before the reader", "the writer first: % '%'", error, cast(string) data);
+        free(data.data);
+
+        // With no other end the wait keeps to its limit.
+        buffer: [4] u8;
+        file, opened := Io.open_stream_file(path);
+
+        assert(opened == .NONE);
+
+        Io.with_deadline(20, #code {
+            _, late := Io.read(*file, buffer);
+            assert(late == .TIMED_OUT, "a read with no writer: %", late);
+        });
+
+        Io.close(*file);
+
+        Io.with_deadline(20, #code {
+            late := Io.write_file(path, "nobody");
+            assert(late == .TIMED_OUT, "a write with no reader: %", late);
+        });
+
         suite_unlink(temp_c_string(path));
     }
 }

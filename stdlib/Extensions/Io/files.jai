@@ -91,19 +91,26 @@ open_file :: (path: string, mode := File_Mode.READ) -> Io_File, Io_Error {
         case .READ_WRITE; flags = O_RDWR | O_CREAT;
     }
 
-    fd := sys_open(temp_c_string(path), flags, 0x1a4);
-    if fd < 0 return .{}, error_from_result(fd);
+    #if OS == .WINDOWS {
+        fd := sys_open(temp_c_string(path), flags, 0x1a4);
+        if fd < 0 return .{}, error_from_result(fd);
+    } else {
+        fd, wait_error := open_without_blocking(path, flags);
+        if wait_error != .NONE return .{}, wait_error;
+        if fd < 0 return .{}, error_from_result(fd);
+
+        if current_scheduler().engine.backend == .IO_URING {
+            // It answers "not now" for a file that does not block, where it would wait otherwise.
+            c_fcntl(cast(s32) fd, F_SETFL, flags);
+        } else if sys_file_size(fd) == -E_SPIPE {
+            // A named pipe or a terminal has no offsets to read at: the engine waits for it as for any stream.
+            return stream_file(fd);
+        }
+    }
 
     file: Io_File;
     file.handle = handle_of(fd, .FILE);
     file.append = mode == .APPEND;
-
-    #if OS != .WINDOWS {
-        // A named pipe or a terminal has no offsets to read at. The readiness backends wait for it as for any stream.
-        backend := current_scheduler().engine.backend;
-
-        if (backend == .EPOLL || backend == .KQUEUE) && sys_file_size(fd) == -E_SPIPE return stream_file(fd);
-    }
 
     return file, .NONE;
 }
@@ -208,19 +215,45 @@ read_full :: (file: *Io_File, buffer: [] u8) -> s64, Io_Error {
 read_at :: (file: *Io_File, buffer: [] u8, offset: s64) -> s64, Io_Error {
     if buffer.count == 0 return 0, .NONE;
 
-    op := begin_op(.READ, file.handle);
-    op.buffer = buffer.data;
-    op.length = buffer.count;
-    op.offset = offset;
+    looked_again := false;
 
-    error := await_op(op);
-    count := op.result;
+    while true {
+        op := begin_op(.READ, file.handle);
+        op.buffer = buffer.data;
+        op.length = buffer.count;
+        op.offset = offset;
 
-    end_op(op);
+        error := await_op(op);
+        count := op.result;
 
-    if error != .NONE return 0, error;
+        end_op(op);
 
-    return count, .NONE;
+        if error != .NONE return 0, error;
+
+        #if OS != .WINDOWS {
+            // A named pipe reads as ended until somebody opens it for writing.
+            if count == 0 && offset == 0 && sys_is_fifo(file.handle.fd) {
+                events := sys_events(file.handle.fd);
+
+                if events == 0 {
+                    error = wait_until_readable(file.handle);
+                    if error != .NONE return 0, error;
+
+                    continue;
+                }
+
+                // The writer may have come since the read.
+                if (events & POLL_IN) && !looked_again {
+                    looked_again = true;
+                    continue;
+                }
+            }
+        }
+
+        return count, .NONE;
+    }
+
+    return 0, .NONE;
 }
 
 // Writes some of `data` at the file's position (at the end, for `.APPEND`) and moves the
@@ -447,6 +480,23 @@ write_file :: (path: string, text: string) -> Io_Error {
 #scope_module
 
 #if OS != .WINDOWS {
+    // How often a named pipe opened for writing looks for its reader, in milliseconds. No event tells of one.
+    READER_POLL :: 5;
+
+    // `open`, which for a named pipe would keep the whole thread until somebody opens the other end. For
+    // reading it opens at once, and [read_at] waits for the writer. For writing the fiber waits here.
+    open_without_blocking :: (path: string, flags: s32) -> s64, Io_Error {
+        while true {
+            fd := sys_open(temp_c_string(path), flags | O_NONBLOCK, 0x1a4);
+            if fd != -E_NXIO || !sys_is_fifo(temp_c_string(path)) return fd, .NONE;
+
+            error := sleep(READER_POLL);
+            if error != .NONE return -1, error;
+        }
+
+        return -1, .NONE;
+    }
+
     // The open descriptor `fd` as a stream that does not block. Closes it when that fails.
     stream_file :: (fd: s64) -> Io_File, Io_Error {
         // /dev/fd paths may duplicate a descriptor and ignore open's O_NONBLOCK flag.

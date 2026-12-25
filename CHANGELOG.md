@@ -712,6 +712,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - `Extensions/Audio` with SDL3 keeps the error of a device that opens but does not start
 - `Extensions/UI`'s `empty_state` shows the start of its rows in a pane that is too narrow
 - `Extensions/Io` pipes answer `.CANCELED` to a canceled fiber also when a read or write need not wait
+- `Extensions/Io` waits for the writer or reader of a named pipe, instead of an early end or a stopped thread
 
 #### Bindings
 

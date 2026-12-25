@@ -754,13 +754,7 @@ read :: (stream: Tcp_Stream, buffer: [] u8) -> s64, Io_Error {
 // });
 // ```
 wait_readable :: (stream: Tcp_Stream) -> Io_Error {
-    op := begin_op(.WAIT_READABLE, stream.handle);
-
-    error := await_op(op);
-
-    end_op(op);
-
-    return error;
+    return wait_until_readable(stream.handle);
 }
 
 // Reads until `buffer` is full. `.END_OF_FILE` if the peer closed first, with the bytes read.
@@ -1113,6 +1107,16 @@ connect_any :: (addresses: [] Address, delay_ms := CONNECT_ATTEMPT_DELAY_MS) -> 
 }
 
 #scope_module
+
+wait_until_readable :: (handle: Handle) -> Io_Error {
+    op := begin_op(.WAIT_READABLE, handle);
+
+    error := await_op(op);
+
+    end_op(op);
+
+    return error;
+}
 
 // What one attempt of [connect_any] reports to it.
 Attempt_Result :: struct {

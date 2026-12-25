@@ -25,6 +25,7 @@ E_UNSUPPORTED :: 0x7fff_0001;
     E_MFILE :: 24;
     E_NOSPC :: 28;
     E_PIPE :: 32;
+    E_NXIO :: 6;
     E_SPIPE :: 29;
     E_AGAIN :: 35;
     E_INPROGRESS :: 36;
@@ -113,6 +114,7 @@ E_UNSUPPORTED :: 0x7fff_0001;
     E_MFILE :: 24;
     E_NOSPC :: 28;
     E_PIPE :: 32;
+    E_NXIO :: 6;
     E_SPIPE :: 29;
     E_NOSYS :: 38;
     E_NOTSOCK :: 88;
@@ -169,6 +171,7 @@ MAX_TRANSFER :: 0x4000_0000;
 #if OS != .WINDOWS {
     // `libc` is declared in stacks.jai.
     Posix_Sockets :: #import "internal/bindings/posix/sockets";
+    Posix_Poll :: #import "internal/bindings/posix/poll";
     Close_On_Exec :: #import "internal/net/close-on-exec";
 
     // Close-on-exec from the start, where the system can.
@@ -240,6 +243,7 @@ MAX_TRANSFER :: 0x4000_0000;
     }
 
     c_sysconf :: Posix_Files.sysconf;
+    c_poll :: Posix_Poll.poll;
 
     #if OS != .MACOS && OS != .IOS {
         c_accept4 :: (fd: s32, address: *void, length: *u32, flags: s32) -> s32 #c_call {
@@ -487,6 +491,7 @@ MAX_TRANSFER :: 0x4000_0000;
 
             code := errno_now();
             if code == E_AGAIN return -E_AGAIN;
+            if code == E_NOTSOCK return ifx sys_events(fd) == 0 then -E_AGAIN else 0;
             if code != E_INTR return 0;
         }
 
@@ -534,6 +539,32 @@ MAX_TRANSFER :: 0x4000_0000;
         }
 
         return 0;
+    }
+
+    POLL_IN :: cast(s64) Posix_Poll.POLLIN;
+
+    // The readable, hang-up and error events that hold for `fd` now. A named pipe has none until its first
+    // writer, and a hang-up once the last one has gone.
+    sys_events :: (fd: s64) -> s64 {
+        entry := Posix_Poll.pollfd.{ fd = cast(s32) fd, events = cast(s16) Posix_Poll.POLLIN };
+
+        while c_poll(*entry, 1, 0) < 0 {
+            if errno_now() != E_INTR return Posix_Poll.POLLERR;
+        }
+
+        return entry.revents;
+    }
+
+    sys_is_fifo :: (path: *u8) -> bool {
+        status: Posix_Files.stat_t;
+
+        return Posix_Files.stat(path, *status) == 0 && (status.st_mode & 0xF000) == 0x1000;
+    }
+
+    sys_is_fifo :: (fd: s64) -> bool {
+        status: Posix_Files.stat_t;
+
+        return Posix_Files.fstat(cast(s32) fd, *status) == 0 && (status.st_mode & 0xF000) == 0x1000;
     }
 
     sys_file_size :: (fd: s64) -> s64 {
