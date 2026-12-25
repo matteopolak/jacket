@@ -8,14 +8,16 @@ App :: struct {
 
 build_terminal :: (app: *App) {
     for column(.{ grow = 1, background = theme().panel }) {
-        label(app, (app: *App) -> string {
-            if app.view get(terminal_version(app.view));
-
-            return ifx app.session.grid.title.count then app.session.grid.title else "Jacket terminal";
-        }, .{ padding = 4 });
+        title := label("", .{ padding = 4 });
 
         app.view = terminal_view(*app.session, .{ font_size = 15, on_exit = handler(app, (app: *App) {
             current_ui().quit = true;
         }) });
+
+        // Bound after the view exists, so that the title follows what the shell changes.
+        bind(title, app, (app: *App, node: *Node) {
+            get(terminal_version(app.view));
+            set_text(node, ifx app.session.grid.title.count then app.session.grid.title else "Jacket terminal");
+        });
     }
 }

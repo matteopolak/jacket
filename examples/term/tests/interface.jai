@@ -28,6 +28,22 @@
         expect(find_label(*ui, "terminal") != null);
     } @test
 
+    window_title_follows_the_shell_while_it_is_open :: () {
+        app: App;
+
+        require(Term.start_session(*app.session, "/bin/sh", "true", 40, 8));
+        defer Term.close_session(*app.session);
+        ui := headless(.{ width = 500, height = 240 });
+
+        defer free(*ui);
+        mount(*ui, *app, build_terminal);
+        frame(*ui);
+        Term.feed(*app.session.grid, "\x1b]2;a later title\x07");
+        terminal_changed(app.view);
+        frame(*ui);
+        expect(find_label(*ui, "a later title") != null);
+    } @test
+
     window_has_a_title_before_the_shell_sets_one :: () {
         app: App;
 
