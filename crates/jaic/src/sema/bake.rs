@@ -10,6 +10,7 @@ use super::{
     Value, ast, calls, err, procs, value,
 };
 use crate::diagnostics::Code;
+use crate::types::ArrayKind;
 
 impl Compiler {
     /// Checks a `#bake_arguments` expression: returns the procedure or polymorphic struct that `callee` names with the parameters in `args` fixed to compile-time values.
@@ -470,7 +471,23 @@ impl Compiler {
                     .filter(|&t| t != TypeId::TYPE && t != TypeId::CODE),
                 _ => None,
             };
+            // A baked variadic is the whole pack, so its value is an array of the elements.
+            let declared = declared.map(|t| {
+                if param.variadic {
+                    self.ty.types.array(t, ArrayKind::View)
+                } else {
+                    t
+                }
+            });
             let (value, ty) = self.bake_value(scope, &arg.value, declared)?;
+
+            if param.variadic && pattern.is_some() {
+                return err(
+                    Code::CallBakeArguments,
+                    arg.value.span,
+                    "cannot bake a polymorphic variadic parameter",
+                );
+            }
 
             // `($v: $T)` baked with `v = 3`: `T` is what the value's type says, and the body and
             // the other parameter types still name it.

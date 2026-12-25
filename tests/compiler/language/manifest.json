@@ -297,5 +297,12 @@
     "mode": "native",
     "expected_stdout": "ok\n",
     "covers": "overload choice, argument order and name binding give what the program says (native)"
+  },
+  {
+    "name": "bake-variadic-element",
+    "main": "cases/bake-variadic-element/main.jai",
+    "mode": "check_error",
+    "expected_stderr_contains": "expected `[] s64`, found `s64`",
+    "expected_error_reason": "A baked variadic parameter takes an array of its elements."
   }
 ]
