@@ -229,7 +229,7 @@ Statuses:
 A test past its timeout has its process group killed and is `TIMEOUT`. A timeout of 0 disables the limit.
 
 - Plain golden programs use their declared timeout from process launch, even without Testing records.
-- Framed unit programs keep a separate deadline for each test.
+- Framed unit programs keep a separate deadline for each test, from when it starts. Under `--interp`, the time the module takes to compile first is not counted.
 - Closing both output streams does not end supervision. Jacket waits for the process and checks its completion before declaring an expired deadline.
 
 A test whose process dies of a signal (or a Windows exception such as `0xC0000005`) shows the last 64 lines of its stdout and stderr under the failure, for unit tests and golden tests alike. Native test builds pass `-backtrace_on_crash`, so stderr also has `crash signal N at 0xADDR` and a `native stack:` trace. `-no_backtrace_on_crash` after `--` turns the trace off. `--interp` runs have none.

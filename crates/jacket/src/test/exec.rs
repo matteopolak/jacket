@@ -561,30 +561,16 @@ pub(crate) fn run_child(
             break;
         }
 
-        let now = Instant::now();
-        let (test_deadline, slow_at) =
-            state
-                .running(&outcome)
-                .map_or((None, None), |(name, started)| {
-                    let deadline = (limits.timeout)(&name).map(|t| started + t);
-                    let slow = limits
-                        .slow
-                        .filter(|_| !state.reported_slow)
-                        .map(|s| started + s);
-
-                    (deadline, slow)
-                });
-        let deadline = [test_deadline, process_deadline]
-            .into_iter()
-            .flatten()
-            .min();
-        let wake = [deadline, slow_at]
-            .into_iter()
-            .flatten()
-            .min()
-            .map_or(Duration::from_millis(500), |at| {
-                at.saturating_duration_since(now)
-            });
+        let wake = [
+            state.deadline(&outcome, limits, process_deadline),
+            state.slow_at(limits),
+        ]
+        .into_iter()
+        .flatten()
+        .min()
+        .map_or(Duration::from_millis(500), |at| {
+            at.saturating_duration_since(Instant::now())
+        });
 
         if open > 0 {
             match rx.recv_timeout(wake) {
@@ -603,7 +589,12 @@ pub(crate) fn run_child(
         let observation = after_wait(
             open,
             || child.try_wait().transpose(),
-            || deadline.is_some_and(|d| Instant::now() >= d),
+            // Asked again: what was read may have ended the test we waited for and started another.
+            || {
+                state
+                    .deadline(&outcome, limits, process_deadline)
+                    .is_some_and(|at| Instant::now() >= at)
+            },
         );
 
         if let WaitState::Exited(exited) = observation {
@@ -630,12 +621,11 @@ pub(crate) fn run_child(
             break;
         }
 
-        if let Some((name, started)) = state.running(&outcome)
-            && slow_at.is_some_and(|s| now >= s)
-            && !state.reported_slow
+        if let Some((name, began)) = state.running(&outcome)
+            && state.slow_at(limits).is_some_and(|at| now >= at)
         {
             state.reported_slow = true;
-            live(Live::Slow(&name, now - started));
+            live(Live::Slow(&name, now - began));
         }
     }
 
@@ -722,7 +712,11 @@ struct State {
     out_test: Option<usize>,
     /// The test running, by its records.
     current: Option<usize>,
+    /// Since when its recorded time counts.
     started: Option<Instant>,
+    /// When its start was read: its limit counts from here, not from the process's start, when the
+    /// first test would pay for a compiler that still builds the program (`--interp`).
+    began: Option<Instant>,
     subtest_started: Vec<(String, Instant)>,
     reported_slow: bool,
     /// When the last test ended; at first, when the process started.
@@ -730,10 +724,31 @@ struct State {
 }
 
 impl State {
-    /// The test running and when it started.
+    /// The test running and when it began.
     fn running(&self, outcome: &Outcome) -> Option<(String, Instant)> {
         let test = outcome.tests.get(self.current?)?;
-        Some((test.name.clone(), self.started?))
+        Some((test.name.clone(), self.began?))
+    }
+
+    /// When the process has run too long: the running test's limit or its own.
+    fn deadline(
+        &self,
+        outcome: &Outcome,
+        limits: &Limits,
+        process: Option<Instant>,
+    ) -> Option<Instant> {
+        let test = self
+            .running(outcome)
+            .and_then(|(name, began)| Some(began + (limits.timeout)(&name)?));
+
+        test.into_iter().chain(process).min()
+    }
+
+    /// When the running test is to be reported as slow, if it has not been.
+    fn slow_at(&self, limits: &Limits) -> Option<Instant> {
+        let slow = limits.slow.filter(|_| !self.reported_slow)?;
+
+        Some(self.began? + slow)
     }
 
     fn give(outcome: &mut Outcome, test: Option<usize>, bytes: &[u8], out: bool) {
@@ -806,9 +821,10 @@ impl State {
                     ..Raw::default()
                 });
                 self.current = Some(outcome.tests.len() - 1);
-                // A test's time runs from the end of the one before (or the process's start):
-                // its records come in quick succession, often in one read.
+                // A test's recorded time runs from the end of the one before (or the process's
+                // start): its records come in quick succession, often in one read.
                 self.started = Some(self.last_end.unwrap_or(now));
+                self.began = Some(now);
                 self.reported_slow = false;
 
                 if outcome.tests.len() == 1 {
@@ -845,6 +861,7 @@ impl State {
 
                     self.current = None;
                     self.started = None;
+                    self.began = None;
                     self.last_end = Some(now);
                 }
             }
@@ -1222,6 +1239,58 @@ mod process_tests {
                 .iter()
                 .all(|test| test.end.as_deref() == Some("pass"))
         );
+    }
+
+    #[test]
+    fn the_time_before_the_first_test_is_not_charged_to_it() {
+        let limit = |_: &str| Some(Duration::from_millis(500));
+        let limits = Limits {
+            process_timeout: None,
+            timeout: &limit,
+            slow: Some(Duration::from_millis(400)),
+            stream: false,
+        };
+        let mut slow = 0;
+        // Under `--interp` the process compiles the module before it runs a test.
+        let outcome = run(
+            &script(
+                r"sleep 1; printf '\002start\037a\003' >&2; sleep 0.1; printf '\002end\037a\037pass\003' >&2",
+            ),
+            &limits,
+            &mut |event| slow += usize::from(matches!(event, Live::Slow(..))),
+        );
+
+        assert_eq!(outcome.ending, Ending::Exited(0), "{outcome:?}");
+        assert_eq!(outcome.tests[0].end.as_deref(), Some("pass"));
+        assert_eq!(slow, 0);
+        // The recorded time has it: the partitions of a run weigh tests by what they cost.
+        assert!(outcome.tests[0].duration >= Duration::from_secs(1));
+    }
+
+    #[test]
+    fn a_test_is_not_stopped_at_the_deadline_of_the_one_before() {
+        let limit = |_: &str| Some(Duration::from_secs(1));
+        let limits = Limits {
+            process_timeout: None,
+            timeout: &limit,
+            slow: None,
+            stream: false,
+        };
+        // Jacket is held up at the start of `b` until `a`'s deadline has passed.
+        let outcome = run(
+            &script(
+                r"printf '\002start\037a\003' >&2; sleep 0.6; printf '\002end\037a\037pass\003\002start\037b\003' >&2; sleep 0.4; printf '\002end\037b\037pass\003' >&2",
+            ),
+            &limits,
+            &mut |event| {
+                if matches!(event, Live::Started("b")) {
+                    std::thread::sleep(Duration::from_millis(600));
+                }
+            },
+        );
+
+        assert_eq!(outcome.ending, Ending::Exited(0), "{outcome:?}");
+        assert_eq!(outcome.tests[1].end.as_deref(), Some("pass"));
     }
 
     #[test]

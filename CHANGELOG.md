@@ -674,6 +674,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - `dep remove` refuses while a workspace member takes the dependency, and `dep check` reports leftovers.
 - A docs site page’s outline no longer jumps while a long page loads.
 - `jailint` no longer panics when a procedure stores a parameter's address outside itself.
+- `jacket test --interp` no longer counts compiling a module against the limit of its first test.
 - On Windows, `jacket test --list` shows inserted tests after their file's own.
 - Windows: `jacket` messages name installed tools without the `\\?\` path prefix.
 - `jacket dep add` no longer calls a `git://` address a local path.
