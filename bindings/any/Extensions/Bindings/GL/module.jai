@@ -2,14 +2,14 @@
 
 #if OS == .WINDOWS {
     #load "declarations/windows.jai";
-} else #if OS == .LINUX {
+} else #if OS == .LINUX || OS == .ANDROID {
     #load "declarations/linux.jai";
 } else {
     #load "declarations/macos.jai";
 }
 #if OS == .WINDOWS {
     #load "all_procedures/windows.jai";
-} else #if OS == .LINUX {
+} else #if OS == .LINUX || OS == .ANDROID {
     #load "all_procedures/linux.jai";
 } else {
     #load "all_procedures/macos.jai";
