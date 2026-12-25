@@ -936,9 +936,12 @@ parse_alias :: (alias: string, entry: *Query_Column) {
 
 // An output expression that can never be NULL: the short list the design names. Anything else
 // computed is nullable until the alias says otherwise. With `node`, the expression is one that plan
-// node computes, and its parts are followed down the plan.
-known_non_null :: (expression: string, value := Plan_Value.{}, node: *Json_Value = null) -> bool {
+// node computes, and its parts are followed down the plan. An expression in `keys` is grouped by, and
+// NULL in a grouping set without it.
+known_non_null :: (expression: string, value := Plan_Value.{}, node: *Json_Value = null, keys := "") -> bool {
     e := without_parentheses(expression);
+
+    if keys && contains(keys, e) return false;
 
     if ends_with(e, " IS NULL") || ends_with(e, " IS NOT NULL") return true;
     if is_literal(e) return true;
@@ -957,7 +960,7 @@ known_non_null :: (expression: string, value := Plan_Value.{}, node: *Json_Value
 
             last := values[values.count - 1];
 
-            return !rest && (ifx node then plan_never_null(value, node, last) else known_non_null(last));
+            return !rest && (ifx node then plan_never_null(value, node, last) else known_non_null(last, keys = keys));
     }
 
     return false;
@@ -1029,8 +1032,10 @@ matching_paren :: (text: string, start: s64) -> s64 {
     while i < text.count {
         c := text[i];
 
-        if c == #char "'" {
-            i = scan_skip_quoted(text, i, #char "'", false);
+        end := scan_skip_text(text, i);
+
+        if end > i {
+            i = end;
             continue;
         }
 
@@ -1059,8 +1064,10 @@ split_arguments :: (text: string) -> [] string {
     while i < text.count {
         c := text[i];
 
-        if c == #char "'" {
-            i = scan_skip_quoted(text, i, #char "'", false);
+        end := scan_skip_text(text, i);
+
+        if end > i {
+            i = end;
             continue;
         }
 
@@ -1187,60 +1194,104 @@ refine_from_body :: (db: *Connection, entry: *Query_Entry) {
         return;
     }
 
-    body := text_cell(*result, 0, 0);
-    start := find_index_from_left(body, "SELECT ");
+    lists, keys := result_lists(text_cell(*result, 0, 0));
 
-    if start < 0 {
-        free(*result);
-        return;
-    }
+    for *column, index: entry.columns {
+        if !column.nullable || column.origin || column.forced != .NONE continue;
 
-    list := advance(body, start + 7);
-    end := top_level_from(list);
+        never_null := lists.count > 0;
 
-    list = slice(list, 0, end);
-    items := split_arguments(list);
+        for lists {
+            items := split_arguments(it);
 
-    if items.count == entry.columns.count {
-        for *column: entry.columns {
-            if !column.nullable || column.origin || column.forced != .NONE continue;
+            if items.count != entry.columns.count {
+                never_null = false;
+                break;
+            }
 
-            item := items[it_index];
+            item := items[index];
             as := last_top_level_as(item);
 
             if as >= 0 item = trim(slice(item, 0, as));
-
-            if known_non_null(item) column.nullable = false;
+            if !known_non_null(item, keys = keys) never_null = false;
         }
+
+        if never_null column.nullable = false;
     }
 
     free(*result);
 }
 
-// Where the select list ends: the first top-level ` FROM `, or the end of the text.
-top_level_from :: (text: string) -> s64 {
+// The lists of a deparsed statement that make its result columns: the RETURNING list, or the select
+// list of every arm of a UNION (INTERSECT, EXCEPT). None when an arm is not a plain SELECT. `keys` is
+// the GROUP BY clause when it has grouping sets, which leave out a value they group by.
+result_lists :: (body: string) -> lists: [] string, keys: string {
+    // Words of the statement itself: a CTE, a subquery or an argument is inside parentheses.
+    lists: [..] string;
+    lists.allocator = temp;
+    keys: string;
+
+    arms := 1;
+    list_start := -1;
+    group_start := -1;
+    returning := false;
     depth := 0;
     i := 0;
 
-    while i < text.count {
-        c := text[i];
+    while i <= body.count {
+        rest := advance(body, i);
+        word: string;
 
-        if c == #char "'" {
-            i = scan_skip_quoted(text, i, #char "'", false);
-            continue;
+        if i < body.count {
+            end := scan_skip_text(body, i);
+
+            if end > i {
+                i = end;
+                continue;
+            }
+
+            if rest[0] == #char "(" depth += 1;
+            if rest[0] == #char ")" depth -= 1;
+
+            if depth == 0 && scan_is_word(rest[0]) word, _ = leading_name(rest);
         }
 
-        if c == #char "(" depth += 1;
-        if c == #char ")" depth -= 1;
+        ends_all := i == body.count || (depth == 0 && rest[0] == #char ";");
+        joins_arms := word == "UNION" || word == "INTERSECT" || word == "EXCEPT";
+        ends_group := ends_all || joins_arms || word == "HAVING" || word == "WINDOW" || word == "RETURNING" || begins_with(rest, "ORDER BY ");
 
-        if depth == 0 && begins_with(advance(text, i), "\nFROM ") return i;
-        if depth == 0 && begins_with(advance(text, i), " FROM ") return i;
-        if depth == 0 && begins_with(advance(text, i), ";") return i;
+        if list_start >= 0 && (ends_all || joins_arms || word == "FROM" || word == "WHERE" || word == "HAVING" || word == "LIMIT" || word == "OFFSET" || begins_with(rest, "GROUP BY ") || begins_with(rest, "ORDER BY ")) {
+            array_add(*lists, trim(slice(body, list_start, i - list_start)));
+            list_start = -1;
+        }
 
-        i += 1;
+        if group_start >= 0 && ends_group {
+            clause := slice(body, group_start, i - group_start);
+            for string.["ROLLUP(", "CUBE(", "GROUPING SETS"] if contains(clause, it) keys = clause;
+
+            group_start = -1;
+        }
+
+        if ends_all break;
+        if joins_arms arms += 1;
+        if depth == 0 && begins_with(rest, "GROUP BY ") group_start = i;
+
+        if word == "RETURNING" {
+            // An INSERT's own SELECT feeds the table, not the result.
+            array_reset_keeping_memory(*lists);
+            returning = true;
+            arms = 1;
+            keys = "";
+        }
+
+        if word == "RETURNING" || (word == "SELECT" && !returning) list_start = i + word.count;
+
+        i += max(word.count, 1);
     }
 
-    return text.count;
+    if lists.count != arms return .[], "";
+
+    return lists, keys;
 }
 
 // The index of the ` AS ` that names a select-list item, or -1.
@@ -1252,8 +1303,10 @@ last_top_level_as :: (item: string) -> s64 {
     while i < item.count {
         c := item[i];
 
-        if c == #char "'" {
-            i = scan_skip_quoted(item, i, #char "'", false);
+        end := scan_skip_text(item, i);
+
+        if end > i {
+            i = end;
             continue;
         }
 

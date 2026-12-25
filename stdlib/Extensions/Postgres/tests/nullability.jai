@@ -6,6 +6,7 @@
 
 main :: () {
     test_expressions();
+    test_result_lists();
 
     if environment_variable("JAI_PG_TEST_PORT") && environment_variable("DATABASE_URL") {
         Io.io_run(() {
@@ -39,6 +40,24 @@ test_expressions :: () {
 
     for never_null assert(known_non_null(it), "% is never NULL", it);
     for maybe_null assert(!known_non_null(it), "% can be NULL", it);
+}
+
+// The select list that makes the result, in a statement as the server prints it.
+test_result_lists :: () {
+    expect_lists :: (body: string, wanted: ..string) {
+        lists := result_lists(body);
+        assert(lists.count == wanted.count, "% lists in %", lists.count, body);
+        for lists assert(it == wanted[it_index], "% instead of %", it, wanted[it_index]);
+    }
+
+    expect_lists("BEGIN ATOMIC\n WITH c AS (\n         SELECT count(*) AS n\n           FROM a\n        )\n SELECT sum(b.x) AS total\n   FROM b;\nEND", "sum(b.x) AS total");
+    expect_lists("BEGIN ATOMIC\n SELECT 1 AS n\nUNION ALL\n SELECT NULL::integer AS n;\nEND", "1 AS n", "NULL::integer AS n");
+    expect_lists("BEGIN ATOMIC\n INSERT INTO a (x)  SELECT 1\n           FROM b\n  RETURNING NULLIF(a.x, 0) AS r;\nEND", "NULLIF(a.x, 0) AS r");
+    expect_lists("BEGIN ATOMIC\n SELECT 1 AS n\nUNION\n( SELECT 2 AS n\n LIMIT 1);\nEND");
+
+    _, keys := result_lists("BEGIN ATOMIC\n SELECT a.x\n   FROM a\n  GROUP BY ROLLUP(a.x)\n  ORDER BY a.x;\nEND");
+
+    assert(keys == "GROUP BY ROLLUP(a.x)\n  ", keys);
 }
 
 // A statement and, for each of its columns, `-` when it is never NULL and `?` when it can be.
@@ -116,6 +135,17 @@ STATEMENTS :: Case.[
     .{ "select u.id, l.title from users u, lateral (select p.title from posts p where p.author_id = u.id limit 1) l", "--" },
     .{ "select u.id, l.title from users u left join lateral (select p.title from posts p where p.author_id = u.id limit 1) l on true", "-?" },
     .{ "update posts p set title = 'x' from users u left join members m on m.id = u.id where u.id = p.author_id returning p.id, u.email, m.name", "--?" },
+    // The select list, for what the plan names no expression of.
+    .{ "select coalesce(display_name, 'x') as name, count(*) as n from users group by rollup (coalesce(display_name, 'x'))", "?-" },
+    .{ "with c as (select count(*) as n from posts) select sum(b.score) as total from users b", "?" },
+    .{ "with c as materialized (select count(*) as n from posts) select exists (select 1 from posts) as any, max(n) as most from c", "-?" },
+    .{ "select exists (select 1 from posts) as n union all select null::bool", "?" },
+    .{ "select exists (select 1 from posts) as n union all select exists (select 1 from users)", "-" },
+    .{ "select null::bool as n union all select exists (select 1 from posts)", "?" },
+    .{ "insert into posts (author_id, title) select 1, 'x' from users where exists (select 1 from posts) returning nullif(id, 0) as r, title", "?-" },
+    .{ "insert into posts (author_id, title) select 1, 'x' returning exists (select 1 from users) as any, nullif(id, 0) as r", "-?" },
+    .{ "select exists (select 1 from posts) as any, org from teams group by rollup (org)", "-?" },
+    .{ "select id, exists (select 1 from posts) as \"a returning FROM b\" from users where email = 'union SELECT 1'", "--" },
 ];
 
 //= stdout
