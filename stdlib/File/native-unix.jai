@@ -155,8 +155,15 @@ is_valid :: (file: File) -> bool {
 // Sources: [@valigo-2025-11-05-systems-programming-linux-jai-test-runner, 2:02:23], [@valigo-2024-12-26-metaprogramming-jai-implementing-odins-else-jai, 1:51:10], [@jblow-stream-2022-07-06-bananas-resurrections, 0:31:04]
 file_read :: (f: File, vdata: *void, bytes_to_read: s64) -> (success: bool, total_read: s64) {
     if bytes_to_read <= 0 || !vdata || !f.handle return false, 0;
+
     count := Posix_Api_Files.fread(vdata, 1, cast(Posix_Api_Types.size_t) bytes_to_read, f.handle);
-    return Posix_Api_Files.ferror(f.handle) == 0, cast(s64) count;
+    success := Posix_Api_Files.ferror(f.handle) == 0;
+
+    // The C library remembers the end it met and reads no further. A file can grow after that: moving to
+    // where it stands makes it look again. This fails on a pipe or a terminal, whose end stays one.
+    if success && cast(s64) count < bytes_to_read Posix_Api_Files.fseeko(f.handle, 0, Posix_Api_Files.SEEK_CUR);
+
+    return success, cast(s64) count;
 }
 
 // The position of the next read or write, in bytes from the start of the file, and whether it could be read.
