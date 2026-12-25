@@ -518,14 +518,14 @@ impl Compiler {
         }
     }
 
-    /// Ready `d`, found by this twin, for the target compiler to report: the scope or module it
-    /// names is an index of the twin's own tables, so the suggestion is worked out here.
+    /// Ready `d`, found by this twin, for the target compiler to report: the scope, module or
+    /// operator it names is an index of the twin's own tables, so the suggestion is worked out here.
     fn hand_back(&self, d: &mut Diagnostic) {
         if let Some(suggested) = self.with_name_suggestion(d) {
             *d = suggested;
         }
 
-        if matches!(d.data, Data::Scope(_) | Data::Module(_)) {
+        if matches!(d.data, Data::Scope(_) | Data::Module(_) | Data::Operator(_)) {
             d.data = Data::None;
         }
     }

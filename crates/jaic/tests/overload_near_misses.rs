@@ -10,7 +10,7 @@ fn rendered(source: &str) -> (Diagnostic, String) {
     let Err(d) = result else {
         panic!("expected an error in:\n{source}");
     };
-    let text = d.render(&compiler.src.sources);
+    let text = compiler.render(&d);
 
     (*d, text)
 }

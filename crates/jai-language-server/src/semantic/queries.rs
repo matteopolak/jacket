@@ -621,7 +621,9 @@ impl Analysis {
                 .iter()
                 .enumerate()
                 .map(|(i, e)| {
-                    let wanted = rank[i] < ENRICHED_ERRORS;
+                    // Finding the modules for an operator is one lookup in the index.
+                    let wanted = rank[i] < ENRICHED_ERRORS
+                        || matches!(e.data, jaic::diagnostics::Data::Operator(_));
 
                     wanted
                         .then(|| self.suggestion(e))

@@ -291,6 +291,15 @@ fn many_overloads_are_counted_and_unrelated_ones_get_no_note() {
     assert!(!text.contains("is declared here"), "{text}");
 }
 
+/// The error of `main`, which has one, with the help it is shown with.
+fn shown_error(result: Result<(), Box<Diagnostic>>, compiler: &Compiler) -> Diagnostic {
+    let error = result.expect_err("no overload takes the operands");
+
+    compiler
+        .with_name_suggestion(&error)
+        .expect("an operator's help is worked out when the error is shown")
+}
+
 fn import_suggestions(d: &Diagnostic) -> Vec<String> {
     d.suggestions()
         .iter()
@@ -306,7 +315,7 @@ fn an_unrelated_struct_gets_no_import_suggestion() {
         "Mine :: struct { n: int; }
         main :: () { a, b: Mine; c := a + b; }",
     );
-    let error = result.expect_err("no overload");
+    let error = shown_error(result, &compiler);
 
     assert!(import_suggestions(&error).is_empty(), "{error:?}");
     let text = error.render(&compiler.src.sources);
@@ -320,7 +329,7 @@ fn a_module_with_an_overload_for_the_operands_is_suggested() {
         "T :: #import \"Other\";
         main :: () { a, b: T.Thing; c := a + b; }",
     );
-    let error = result.expect_err("Ops is not imported");
+    let error = shown_error(result, &compiler);
 
     // `Ops` takes `Thing`; `Vec` declares `operator +` for another type.
     assert_eq!(import_suggestions(&error), ["Ops"]);
@@ -334,11 +343,11 @@ fn a_module_with_an_overload_for_the_operands_is_suggested() {
 
 #[test]
 fn a_unary_operator_no_module_overloads_gets_no_import_suggestion() {
-    let (result, ..) = compile(
+    let (result, _, compiler) = compile(
         "T :: #import \"Other\";
         main :: () { a: T.Thing; c := -a; }",
     );
-    let error = result.expect_err("no `operator -` for Thing");
+    let error = shown_error(result, &compiler);
 
     assert!(import_suggestions(&error).is_empty(), "{error:?}");
 }
@@ -377,7 +386,7 @@ fn a_modify_that_rejects_every_overload_does_not_ask_for_the_import_it_has() {
         "P :: #import \"Picky\";
         main :: () { a: P.Pair(int); b: P.Pair(float); c := a + b; }",
     );
-    let error = result.expect_err("the element types differ");
+    let error = shown_error(result, &compiler);
     let text = error.render(&compiler.src.sources);
 
     assert!(text.contains("mixed element types"), "{text}");
@@ -392,7 +401,7 @@ fn a_modify_that_rejects_a_plain_import_does_not_ask_for_it_again() {
         "#import \"Picky\";
         main :: () { a: Pair(int); b: Pair(float); c := a + b; }",
     );
-    let error = result.expect_err("the element types differ");
+    let error = shown_error(result, &compiler);
     let text = error.render(&compiler.src.sources);
 
     assert!(import_suggestions(&error).is_empty(), "{text}");

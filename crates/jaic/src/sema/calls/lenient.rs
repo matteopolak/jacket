@@ -9,10 +9,11 @@ use super::{
     CallArg, Compiler, Diagnostic, Operand, ProcId, Result, ScopeId, Span, Sym, TypeId, TypeKind,
     scope,
 };
-use crate::diagnostics::Code;
+use crate::diagnostics::{Code, Data};
 use crate::sema::ModuleId;
 use crate::sema::ast;
 use crate::sema::binary::Binary;
+use crate::sema::diagnostics::MissingOperator;
 use crate::source::{Applicability, Suggestion};
 
 /// How a warning or error rewrites the expression: `{prefix}Alias.operator {text}({args})`
@@ -492,8 +493,7 @@ impl Compiler {
         declared: &[ProcId],
         rewrite: Option<Rewrite>,
     ) -> Diagnostic {
-        // The error of a type probe is dropped, and looking for a module that helps reads the
-        // standard library's index.
+        // The error of a type probe is dropped.
         if self.ed.type_probe {
             return d;
         }
@@ -546,15 +546,24 @@ impl Compiler {
             return d;
         }
 
-        let tried_names: Vec<&str> = tried
-            .iter()
-            .filter_map(|m| self.ns.modules.get(m.0 as usize))
-            .map(|m| m.name.as_ref())
-            .collect();
+        let missing = self.missing_operator(text, tys, &tried);
+        let missing = self.diag.note_missing_operator(missing);
+
+        d.with_data(Data::Operator(missing))
+    }
+
+    /// `d` with the modules to import for `missing`, looked for in the standard library, which is
+    /// why only an error that is shown gets them.
+    pub(in crate::sema) fn with_operator_imports(
+        &self,
+        mut d: Diagnostic,
+        missing: &MissingOperator,
+    ) -> Diagnostic {
+        let text = missing.text.as_str();
         let imports: Vec<_> = self
-            .imports_declaring_operator(text, tys)
+            .imports_declaring_operator(missing)
             .into_iter()
-            .filter(|i| !tried_names.contains(&i.module.as_str()))
+            .filter(|i| !missing.tried.contains(&i.module))
             .collect();
 
         for (i, import) in imports.iter().enumerate() {

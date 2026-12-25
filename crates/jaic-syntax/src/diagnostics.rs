@@ -59,7 +59,7 @@
 //! ## Adding and changing diagnostics
 //!
 //! - New diagnostic: add a variant in the right catalog area (name the problem, not the message), build it at the narrowest span the user wrote, add help or notes. A test must name the code.
-//! - Code never matches message text: sema and editors react to `Diagnostic::code` and `data` (`Data::Scope`, `Data::Module`). Rewording is free, but update tests that match text (`tests/corpus/manifest.json`, `parser/tests.rs`, CLI and language-server tests).
+//! - Code never matches message text: sema and editors react to `Diagnostic::code` and `data` (`Data::Scope`, `Data::Module`, `Data::Operator`). Rewording is free, but update tests that match text (`tests/corpus/manifest.json`, `parser/tests.rs`, CLI and language-server tests).
 //! - Renaming or removing a code deletes the old name everywhere; `-A`/`-D` report it as an unknown code.
 //! - New runtime check: an `ir::CheckReason` variant with wording in `ir::check_message`, raised with `Interp::check_trap`. Helps key off `Trap::kind`.
 //! - Lint findings carry labels as `Finding::secondary`; `jailint` maps spans in generated `#insert` code back to the insert site and shares the file text (`SecondaryLabel`).
@@ -115,6 +115,9 @@ pub enum Data {
     /// `Module.name` with no such export: the index of the sema module, for the help worked out
     /// when the error is rendered (the modules that declare the name).
     Module(u32),
+    /// An operator that nothing in reach declares for its operands: the index of what sema noted
+    /// about it, for the help worked out when the error is rendered (the modules that declare it).
+    Operator(u32),
     /// A call-mismatch about one argument: which way it failed, so overload ranking and the notes
     /// added for it do not read the message.
     Argument(ArgumentFault),

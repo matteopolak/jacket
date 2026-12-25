@@ -4,6 +4,7 @@
 use std::path::Path;
 use std::sync::Arc;
 
+use super::diagnostics::MissingOperator;
 use super::module_rank::ModuleRanking;
 use super::name_caches::DeclaringKey;
 use super::scope::{EntityId, EntityKind, ScopeId, UsingEntry};
@@ -95,7 +96,7 @@ impl Compiler {
 
     /// `d` with a `help: a similar name exists` line when it reports an unknown identifier
     /// and a visible name is close to it, the namespaced import that provides it, and the
-    /// modules that declare it; the same modules for an unknown member of a module.
+    /// modules that declare it; the same modules for an unknown member of a module or an operator.
     pub fn with_name_suggestion(&self, d: &Diagnostic) -> Option<Diagnostic> {
         match (d.code, d.data) {
             (Code::UnknownIdentifier | Code::ScopeMemberUnknown, Data::Scope(scope)) => {
@@ -103,6 +104,11 @@ impl Compiler {
             }
             (Code::UnknownModuleMember, Data::Module(module)) => {
                 self.suggest_module_member(d, ModuleId(module))
+            }
+            (_, Data::Operator(missing)) => {
+                let missing = self.diag.missing_operators.get(missing as usize)?;
+
+                Some(self.with_operator_imports(d.clone(), missing))
             }
             _ => None,
         }
@@ -361,19 +367,14 @@ impl Compiler {
         found
     }
 
-    /// The modules whose source declares `operator <text>` for operands of types `tys` (as
-    /// [`Self::imports_declaring`] ranks and limits them). A module qualifies when it declares
-    /// the struct of an operand or an overload whose parameters name every struct operand; with
-    /// no struct operand any module that declares the operator does.
-    pub(super) fn imports_declaring_operator(
+    /// What [`Self::imports_declaring_operator`] needs to know of `operator <text>` on operands of
+    /// types `tys`, whose overloads in the modules `tried` do not take them.
+    pub(super) fn missing_operator(
         &self,
         text: &str,
         tys: &[TypeId],
-    ) -> Vec<ImportSuggestion> {
-        if self.caches.unseen.get() {
-            return Vec::new();
-        }
-
+        tried: &[ModuleId],
+    ) -> MissingOperator {
         let mut names = Vec::new();
         let mut homes = Vec::new();
 
@@ -399,7 +400,37 @@ impl Compiler {
             );
         }
 
-        let key = DeclaringKey::Operator(text.to_string(), names.clone(), homes.clone());
+        MissingOperator {
+            text: text.to_string(),
+            names,
+            homes,
+            tried: tried
+                .iter()
+                .filter_map(|m| self.ns.modules.get(m.0 as usize))
+                .map(|m| m.name.clone())
+                .collect(),
+        }
+    }
+
+    /// The modules whose source declares the operator `missing` for its operands (as
+    /// [`Self::imports_declaring`] ranks and limits them). A module qualifies when it declares
+    /// the struct of an operand or an overload whose parameters name every struct operand; with
+    /// no struct operand any module that declares the operator does.
+    pub(super) fn imports_declaring_operator(
+        &self,
+        missing: &MissingOperator,
+    ) -> Vec<ImportSuggestion> {
+        if self.caches.unseen.get() {
+            return Vec::new();
+        }
+
+        let MissingOperator {
+            text,
+            names,
+            homes,
+            ..
+        } = missing;
+        let key = DeclaringKey::Operator(text.clone(), names.clone(), homes.clone());
 
         if let Some(found) = self.caches.declaring_imports.borrow().get(&key) {
             return found.clone();
@@ -407,7 +438,7 @@ impl Compiler {
 
         let found = match self.stdlib_view_for(Wanted::Operator(text)) {
             Some(view) => {
-                let modules = view.modules_exporting_operator(text, &names, &homes);
+                let modules = view.modules_exporting_operator(text, names, homes);
                 self.ranked_imports(&view, Vec::new(), modules)
             }
             None => Vec::new(),
