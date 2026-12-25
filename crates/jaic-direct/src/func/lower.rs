@@ -172,6 +172,10 @@ pub trait TargetLower: Moves {
         unreachable!("`check::scan` refuses stack arguments on this target");
     }
 
+    /// Zero-extends the narrow integer `ty` in `r`: C leaves the bits above it undefined, and
+    /// the lowering reads whole registers.
+    fn zero_extend(&mut self, ty: Ty, r: PReg);
+
     /// Loads the incoming parameter at `offset` in the caller's outgoing area into `dst`.
     fn load_param(&mut self, ty: Ty, dst: PReg, offset: u32) {
         let _ = (ty, dst, offset);

@@ -37,6 +37,7 @@ jaic_main:
 	fmov	x4, d0
 	str	d1, [x29, #-72]
 	bl	snprintf
+	ubfm	x0, x0, #0, #31
 	ldrb	w9, [x29, #-64]
 	ldrb	w10, [x29, #-63]
 	ldrb	w11, [x29, #-62]
@@ -286,6 +287,7 @@ agg0.200:
 	sub	sp, sp, #48
 	b	.L0_4
 .L0_5:
+	ubfm	x3, x3, #0, #31
 	str	x0, [x29, #-16]
 	str	x1, [x29, #-8]
 	sub	x16, x29, #16

@@ -1111,6 +1111,10 @@ impl<E: Emit> TargetLower for A64Lower<'_, E> {
         self.store_ty(ty, src, m);
     }
 
+    fn zero_extend(&mut self, ty: Ty, r: PReg) {
+        self.extend(ty, false, gpr(r), gpr(r));
+    }
+
     fn load_param(&mut self, ty: Ty, dst: PReg, offset: u32) {
         let m = self.mem(
             &Addr {

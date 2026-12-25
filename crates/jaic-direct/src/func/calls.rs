@@ -9,7 +9,7 @@
 //! stored through the IR out-pointer, or through the hidden result pointer, which is the IR
 //! out-pointer itself. A callee does the mirror image: pieces are stored into a frame area whose
 //! address is the parameter.
-use jaic::ir::{CallInst, Callee, LlvmIntrinsic, Sig, Ty, Val};
+use jaic::ir::{CallInst, Callee, Conv, LlvmIntrinsic, Sig, Ty, Val};
 use jaic_object::SymId;
 
 use super::cx::{Addr, AddrBase, FuncCx};
@@ -174,10 +174,17 @@ pub fn bind_params<T: TargetLower>(t: &mut T, cx: &mut FuncCx<'_>, plan: &CallPl
                 t.move_bits(*ty, f, *r);
             }
             ArgPlan::Scalar {
+                ty,
                 loc: ArgLoc::Reg(r),
-                ..
+            } => {
+                // Before the definition, which may store the register to the value's home.
+                if sig.conv != Conv::Jai && RegClass::of(*ty) == RegClass::Int {
+                    t.zero_extend(*ty, *r);
+                }
+
+                cx.def_in(t, Val(i as u32), *r);
             }
-            | ArgPlan::Indirect {
+            ArgPlan::Indirect {
                 loc: ArgLoc::Reg(r),
                 ..
             } => cx.def_in(t, Val(i as u32), *r),
@@ -623,7 +630,17 @@ fn call_with<T: TargetLower>(
         } => {
             for (i, res) in call.results.iter().enumerate() {
                 if let Some(r) = in_regs.get(i) {
+                    // At the width C returns, which a routine of the backend's own may read in a
+                    // narrower value (`memcmp`'s sign).
+                    if sig.conv != Conv::Jai
+                        && let Some(&ty) = sig.returns.get(i)
+                        && RegClass::of(ty) == RegClass::Int
+                    {
+                        t.zero_extend(ty, *r);
+                    }
+
                     cx.def_in(t, *res, *r);
+
                     continue;
                 }
 

@@ -951,6 +951,10 @@ impl<E: Emit> TargetLower for X64Lower<'_, E> {
         self.store_from(ty, &Mem::base(Gpr::RSP, sp_offset as i32), src);
     }
 
+    fn zero_extend(&mut self, ty: Ty, r: PReg) {
+        self.ext(ty, gpr(r));
+    }
+
     fn load_param(&mut self, ty: Ty, dst: PReg, offset: u32) {
         self.load_into(ty, dst, &Mem::base(Gpr::RBP, 16 + offset as i32));
     }
