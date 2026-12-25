@@ -244,8 +244,8 @@ pub struct OffTargetAsm {
 pub use meta_state::MetaState;
 pub use module_rank::{ModuleRanking, Rank, count_importers};
 pub use modules::{
-    BootstrapModule, FileSystem, NativeFs, PackageImports, SharedFs, VirtualFs, content_stamp,
-    find_module_in, import_entry,
+    BootstrapModule, FileSystem, Libraries, NativeFs, PackageImports, SharedFs, VirtualFs,
+    content_stamp, find_module_in, import_entry,
 };
 pub use name_caches::NameCaches;
 pub use namespaces::Namespaces;

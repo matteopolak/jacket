@@ -18,7 +18,7 @@ pub(super) fn import_dir(stdlib: &Path, root: &Path, project: &[OsString]) -> Ve
 }
 
 /// The folders that hold the generated modules (`Extensions/Bindings/<Name>`) a library can import: the project's builds,
-/// which `flags` (of [`import_dir`]) names, then the ones shipped beside `stdlib`. A module is documented for every target
+/// which `flags` (of [`import_dir`]) names, then the ones shipped beside `stdlib`, the default declarations last. A module is documented for every target
 /// at once, so the builds of all of them are here.
 pub(super) fn binding_folders(stdlib: &Path, flags: &[OsString]) -> Vec<PathBuf> {
     let built = flags
@@ -35,7 +35,10 @@ pub(super) fn binding_folders(stdlib: &Path, flags: &[OsString]) -> Vec<PathBuf>
         .filter(|path| path.is_dir())
         .collect();
 
-    shipped.sort();
+    // A build comes before the declarations every target can use, as it does in a compile.
+    let default = jaic::project::default_bindings_dir(stdlib);
+
+    shipped.sort_by_key(|dir| (Some(dir) == default.as_ref(), dir.clone()));
     built.chain(shipped).collect()
 }
 
@@ -63,4 +66,26 @@ pub(super) fn not_built(
             )
         })
         .collect())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_default_declarations_are_the_last_binding_folder() {
+        let dir = test_support::TempDir::new("doc-binding-folders");
+        let stdlib = dir.path().join("stdlib");
+
+        for name in ["any", "linux-x64", "windows-x64"] {
+            std::fs::create_dir_all(dir.path().join("bindings").join(name)).unwrap();
+        }
+
+        let names: Vec<_> = binding_folders(&stdlib, &[])
+            .iter()
+            .map(|path| path.file_name().unwrap().to_owned())
+            .collect();
+
+        assert_eq!(names, ["linux-x64", "windows-x64", "any"]);
+    }
 }

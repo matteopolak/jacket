@@ -185,6 +185,7 @@ fn unbuilt_libraries(plan: &Plan, start: &Path, stdlib: &Path) {
         });
     let dirs: Vec<PathBuf> = jaic::project::shipped_bindings_dir(stdlib, target)
         .into_iter()
+        .chain(jaic::project::default_bindings_dir(stdlib))
         .chain(
             built
                 .iter()

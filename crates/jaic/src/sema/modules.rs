@@ -3,6 +3,7 @@
 mod declare;
 mod filesystem;
 mod imports;
+mod libraries;
 mod library_help;
 mod loading;
 mod not_found;
@@ -16,6 +17,7 @@ pub use self::filesystem::{
     BootstrapModule, FileSystem, NativeFs, PackageImports, SharedFs, VirtualFs, content_stamp,
     find_module_in, import_entry,
 };
+pub use self::libraries::Libraries;
 pub(super) use self::loading::FileLoadState;
 pub(super) use self::parameters::INFERRED_PARAM;
 pub(super) use self::parameters::ParameterContract;

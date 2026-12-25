@@ -457,6 +457,14 @@ A release holds the default version of every recipe, built, in `bindings/<os>-<c
 
 A library that jacket compiles is in the releases for its own platform. A library of the system has nothing to compile, so every release holds its declarations for each of the library's platforms. A program that uses `Metal` can be checked for macOS and iOS from any of them.
 
+An import of `Extensions/Bindings/<Name>` that no import folder answers is looked for in this order:
+
+1. the project's build for the target
+2. `bindings/<os>-<cpu>/` of the installation
+3. `bindings/any/` of the installation, which holds declarations that serve every target
+
+When the project asks for a version of the library, only its own build is used, and an import without one is an error that names the command that builds it.
+
 The license files a recipe names are beside each module. The runner fails when one is missing.
 
 A checkout fills its own `bindings/` with `jacket dep fill`, which needs what any build from a recipe needs. Named recipes are filled alone:

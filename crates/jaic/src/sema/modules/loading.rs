@@ -2,7 +2,7 @@
 use std::path::Path;
 
 use super::filesystem::find_module_in;
-use super::library_help::library_of;
+use super::libraries::Libraries;
 use super::parameters::{is_mark, sets_only};
 use crate::diagnostics::Code;
 use crate::ide::Recorder;
@@ -90,7 +90,8 @@ impl Compiler {
                 self.src
                     .canon(&source.path.to_path())
                     .starts_with(self.src.canon(stdlib))
-            });
+            })
+            || self.is_of_a_built_library(origin);
 
         if from_library {
             return Ok(());
@@ -102,6 +103,18 @@ impl Compiler {
             "standard-library internal sources are private",
             "import a public library module instead, such as `#import \"Basic\";`",
         )
+    }
+
+    /// Whether `file` belongs to a library jacket builds. Its declarations name the types of the system by the modules
+    /// behind the public ones, as the standard library does, so that a program can have a `Windows` module of its own.
+    fn is_of_a_built_library(&self, file: FileId) -> bool {
+        self.src.sources.try_get(file).is_some_and(|source| {
+            let path = self.src.canon(&source.path.to_path());
+
+            self.libraries()
+                .folders()
+                .any(|dir| path.starts_with(self.src.canon(&dir)))
+        })
     }
 
     /// Whether `path` was already loaded (or is being loaded) into `module`.
@@ -503,34 +516,17 @@ impl Compiler {
         .or_else(|| self.built_library(name, from_dir))
     }
 
-    /// A library jacket builds, found after the import path: the project's build for the
-    /// target, else the one the installation ships, unless the project asks for a version of
-    /// its own. A build for another target is never used.
+    /// A library jacket builds, found after the import path.
     fn built_library(&self, name: &str, from_dir: &Path) -> Option<PathBuf> {
-        let library = library_of(name)?;
-        let target = self.options.target();
-        let platform = target.bindings_platform()?;
-        let bindings = self.options.bindings();
-        let built: Vec<PathBuf> = bindings
-            .built
-            .iter()
-            .filter(|(at, _)| *at == platform)
-            .map(|(_, dir)| dir.clone())
-            .collect();
+        self.libraries().find(&*self.src.fs, name, from_dir)
+    }
 
-        find_module_in(&*self.src.fs, &built, &[], name, from_dir).or_else(|| {
-            if bindings
-                .pinned
-                .iter()
-                .any(|pinned| pinned.eq_ignore_ascii_case(library))
-            {
-                return None;
-            }
-
-            let dir = crate::project::shipped_bindings_dir(self.options.stdlib_root()?, target)?;
-
-            find_module_in(&*self.src.fs, &[dir], &[], name, from_dir)
-        })
+    fn libraries(&self) -> Libraries<'_> {
+        Libraries {
+            bindings: self.options.bindings(),
+            stdlib: self.options.stdlib_root(),
+            target: self.options.target(),
+        }
     }
 
     /// Where the runtime's entry file is, on the import path.

@@ -138,6 +138,21 @@ pub fn shipped_bindings_dir(stdlib: &Path, target: crate::target::Target) -> Opt
     Some(stdlib.parent()?.join("bindings").join(platform))
 }
 
+/// The folder an installation keeps the declarations of the libraries' default versions in, for every target:
+/// `bindings/any/` beside `stdlib/`. An import finds them when there is no build of the library, which
+/// [`shipped_bindings_dir`] or the project holds.
+///
+/// ```
+/// use std::path::Path;
+///
+/// let dir = jaic::project::default_bindings_dir(Path::new("/jacket/stdlib"));
+///
+/// assert_eq!(dir.unwrap(), Path::new("/jacket/bindings/any"));
+/// ```
+pub fn default_bindings_dir(stdlib: &Path) -> Option<PathBuf> {
+    Some(stdlib.parent()?.join("bindings").join("any"))
+}
+
 /// Put `dirs` into `paths`, a list an environment built with [`import_paths`] (its own `modules`
 /// folder first, the standard library last): where `import_paths` would put `extra`, before the
 /// last path, skipping one already there. A tool whose environment owns the base list (the

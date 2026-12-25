@@ -147,6 +147,7 @@ pub fn library_dirs(inputs: &ProgramInputs) -> Vec<PathBuf> {
                 .map(|(_, built)| built.clone()),
         )
         .chain(crate::project::shipped_bindings_dir(&inputs.stdlib, host))
+        .chain(crate::project::default_bindings_dir(&inputs.stdlib))
         .collect()
 }
 

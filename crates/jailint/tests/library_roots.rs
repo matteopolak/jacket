@@ -438,3 +438,22 @@ fn module_in_a_modules_folder_sees_its_sibling_modules() {
 
     assert!(result.incomplete.is_empty(), "{:?}", result.incomplete);
 }
+
+/// The declarations of a library's default version are beside the standard library.
+#[test]
+fn a_program_is_linted_with_the_default_declarations_of_a_library() {
+    let root = fixture("default-bindings");
+    let module = root.join("bindings/any/Extensions/Bindings/Tiny/module.jai");
+    let program = root.join("app/main.jai");
+
+    std::fs::create_dir_all(module.parent().unwrap()).unwrap();
+    std::fs::write(&module, "WHICH :: 5;\n").unwrap();
+    std::fs::write(
+        &program,
+        "#import \"Extensions/Bindings/Tiny\";\n#assert WHICH == 5;\nmain :: () {}\n",
+    )
+    .unwrap();
+    let result = run(&options(&root, program));
+
+    assert!(result.incomplete.is_empty(), "{:?}", result.incomplete);
+}

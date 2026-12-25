@@ -245,3 +245,26 @@ fn document_links_share_import_options_within_one_request() {
         "one import-path lookup for the whole request"
     );
 }
+
+/// The declarations of a library's default version are beside the standard library.
+#[test]
+fn an_import_of_a_library_goes_to_the_declarations_the_compiler_reads() {
+    let mut s = session();
+    let declarations = stdlib()
+        .parent()
+        .unwrap()
+        .join("bindings/any/Extensions/Bindings/Tiny/module.jai");
+    let declarations = DocumentUri::from_path(&declarations).unwrap();
+    let main = file_uri("/lsp-links-test/main.jai");
+    let text = "#import \"Extensions/Bindings/Tiny\";\nmain :: () { value: int = WHICH; }\n";
+
+    s.open(declarations.clone(), 1, "WHICH :: 5;\n".into())
+        .unwrap();
+    s.open(main.clone(), 1, text.into()).unwrap();
+
+    for marker in ["\"Extensions", "WHICH"] {
+        let (uri, _) = target(&s, at_offset(text, marker, 1));
+
+        assert_eq!(uri, declarations.as_str(), "{marker}");
+    }
+}

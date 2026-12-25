@@ -4,6 +4,8 @@
 use test_support::TempDir;
 #[path = "diagnostics/commands.rs"]
 mod commands;
+#[path = "diagnostics/library_bindings.rs"]
+mod library_bindings;
 #[path = "diagnostics/resolution.rs"]
 mod resolution;
 #[path = "diagnostics/runtime_failures.rs"]

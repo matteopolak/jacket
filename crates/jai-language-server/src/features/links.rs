@@ -2,8 +2,9 @@
 use std::cell::OnceCell;
 use std::path::{Path, PathBuf};
 
+use jaic::ast::ImportSource;
 use jaic::project::{DirectiveLink as Link, LinkSource};
-use jaic::sema::FileSystem;
+use jaic::sema::{FileSystem, Libraries, Options};
 
 use super::OpenFiles;
 use crate::analysis::Span;
@@ -15,17 +16,17 @@ impl Session {
 
     /// The file a `#load` or `#import` of `uri` brings in, resolved as the compiler does:
     /// `#load` relative to the loading file; a module in `modules/` next to the file, then on
-    /// the import path (`Name.jai` before `Name/module.jai`); `,file` and `,dir` relative to
-    /// the file. Open documents count as files.
+    /// the import path (`Name.jai` before `Name/module.jai`), then among the libraries jacket builds; `,file` and
+    /// `,dir` relative to the file. Open documents count as files.
     pub(crate) fn link_target(&self, uri: &DocumentUri, link: &Link) -> Option<DocumentUri> {
-        self.link_target_with_paths(uri, link, &OnceCell::new())
+        self.link_target_with_options(uri, link, &OnceCell::new())
     }
 
-    fn link_target_with_paths(
+    fn link_target_with_options(
         &self,
         uri: &DocumentUri,
         link: &Link,
-        paths: &OnceCell<(Vec<PathBuf>, Vec<jaic::sema::PackageImports>)>,
+        options: &OnceCell<Option<Options>>,
     ) -> Option<DocumentUri> {
         let files = OpenFiles {
             session: self,
@@ -33,15 +34,22 @@ impl Session {
         let path = match &link.source {
             LinkSource::Load(path) => PathBuf::from(uri.load(path).ok()?.path()),
             LinkSource::Import(source) => {
-                let (import_paths, packages) = paths.get_or_init(|| {
-                    let root = PathBuf::from(self.root(uri).path());
-
-                    self.options_for(&root)
-                        .map_or_default(|o| (o.import_paths, o.package_imports))
-                });
+                let options = options
+                    .get_or_init(|| self.options_for(&PathBuf::from(self.root(uri).path())))
+                    .as_ref()?;
                 let dir = Path::new(uri.path()).parent()?;
 
-                jaic::sema::import_entry(&files, import_paths, packages, source, dir)?
+                jaic::sema::import_entry(
+                    &files,
+                    &options.import_paths,
+                    &options.package_imports,
+                    source,
+                    dir,
+                )
+                .or_else(|| match source {
+                    ImportSource::Module(name) => Libraries::new(options).find(&files, name, dir),
+                    _ => None,
+                })?
             }
         };
 
@@ -61,13 +69,13 @@ impl Session {
             .expect("opened document has analysis")
             .links
             .clone();
-        // All links share the same program and options during this request. Keep the
-        // paths only for this call, so edits and watched-file changes need no invalidation.
-        let paths = OnceCell::new();
+        // All links share the same program and options during this request. Keep them
+        // only for this call, so edits and watched-file changes need no invalidation.
+        let options = OnceCell::new();
         let mut out: Vec<(Range, String)> = links
             .iter()
             .filter_map(|link| {
-                let target = self.link_target_with_paths(uri, link, &paths)?;
+                let target = self.link_target_with_options(uri, link, &options)?;
 
                 Some((
                     self.range_of(uri, Span::new(link.string.start, link.string.end))?,
