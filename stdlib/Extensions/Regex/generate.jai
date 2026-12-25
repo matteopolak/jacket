@@ -4,6 +4,9 @@
 
 #scope_module
 
+KELVIN_SIGN :: 0x212A; // folds to k
+LONG_S :: 0x17F; // folds to s
+
 // Bigger than this and the DFA is built lazily at run time instead of stored in the program.
 STATIC_STATE_LIMIT :: 256;
 
@@ -229,7 +232,12 @@ folded_letter :: (node: *Node) -> string, bool {
     seen := 0;
 
     for node.ranges {
-        if it.lo > 0x7F continue;
+        // Outside ASCII, only the two characters that fold to an ASCII letter may stand beside it.
+        if it.lo > 0x7F {
+            for c: it.lo..it.hi if c != KELVIN_SIGN && c != LONG_S return "", false;
+            continue;
+        }
+
         if it.hi > 0x7F return "", false;
 
         for c: it.lo..it.hi {
