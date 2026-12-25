@@ -361,6 +361,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 #### Standard library
 
 - On macOS, writing to a child process that closed its input no longer kills a threaded program.
+- `rpfree(null)` does nothing before initialization instead of aborting.
 - Memory viewer updates no longer crash on an empty stack trace.
 - Memory viewer updates no longer stall after many allocations.
 - A running memory viewer sees a program's next run on Linux and macOS.

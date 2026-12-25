@@ -385,6 +385,9 @@ boundary_thread_statistics :: (stats: *rpmalloc_thread_statistics_t) {
 }
 
 boundary_rpfree :: inline (ptr: *void) {
+    // Nothing to do, and the allocator need not be initialized for that.
+    if !ptr return;
+
     previous_context := NativeContext.enter(cast(*void) *context);
 
     defer NativeContext.leave(previous_context);
