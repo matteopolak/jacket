@@ -209,6 +209,7 @@ get_render_dimensions :: (window: Window_Type) -> (width: s32, height: s32) {
 // Sources: [@irvingwash/pcompa, main.jai:231]
 disable_window :: (window: Window_Type) {
     for item: disabled_windows if item == window return;
+    if !disabled_windows.allocator.proc disabled_windows.allocator = context.default_allocator;
     Basic.array_add(*disabled_windows, window);
 }
 

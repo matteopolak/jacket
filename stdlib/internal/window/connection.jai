@@ -34,6 +34,8 @@ register_window :: (window: X11.Window, colormap: X11.Colormap) {
         break;
     }
 
+    if !resources.allocator.proc resources.allocator = context.default_allocator;
+
     Basic.array_add(*resources, Resource.{ window = window, colormap = colormap });
 }
 

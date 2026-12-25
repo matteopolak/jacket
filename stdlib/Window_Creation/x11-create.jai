@@ -89,6 +89,8 @@ create_window :: (width: int, height: int, window_name: string, window_x := 0, w
         return None;
     }
 
+    if !Link.session.windows.allocator.proc Link.session.windows.allocator = context.default_allocator;
+
     Basic.array_add(*Link.session.windows, window);
     Connection.register_window(window, colormap);
     XMapWindow(display, window);

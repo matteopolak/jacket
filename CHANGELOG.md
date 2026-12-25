@@ -705,6 +705,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - `Extensions/Io`: closing a socket on another thread wakes the fibers that wait on it with `.CLOSED`.
 - `Extensions/Gltf` checks a file in time that grows with its size, however often its parts are shared
 - `decode_ico` no longer decodes the same broken picture again for each entry that names it
+- A window created while `context.allocator` is temporary storage no longer leads to overwritten memory
 
 #### Bindings
 
