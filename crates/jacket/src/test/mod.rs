@@ -24,6 +24,7 @@ mod library_location;
 mod listing_cache;
 mod outcome;
 mod partition;
+pub(crate) use deps_store::is_entry as is_deps_entry;
 pub(crate) use outcome::{Outcome, Status};
 pub(crate) mod options;
 mod prerequisites;

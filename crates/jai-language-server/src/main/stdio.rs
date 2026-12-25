@@ -657,7 +657,7 @@ fn start_lookup() {
 fn index_store() -> Option<std::path::PathBuf> {
     jacket_config::jaic_cache_dir()
         .ok()
-        .map(|dir| dir.join("jailsp"))
+        .map(|dir| dir.join(jacket_config::JAILSP_DIR))
 }
 
 /// Modules come from disk: the `modules` folder next to the main file, then `stdlib`

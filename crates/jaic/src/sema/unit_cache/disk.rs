@@ -138,7 +138,7 @@ pub fn remembered_stamp(root: &Path, exe: &Path) -> Option<u64> {
         .duration_since(std::time::UNIX_EPOCH)
         .ok()?;
     let file = format!("{}\t{}\t{}", exe.display(), meta.len(), time.as_nanos());
-    let list = root.join("build-stamps");
+    let list = root.join(jacket_config::BUILD_STAMPS);
     let text = std::fs::read_to_string(&list).unwrap_or_default();
     let mut lines: Vec<&str> = text.lines().collect();
 
@@ -161,7 +161,11 @@ pub fn remembered_stamp(root: &Path, exe: &Path) -> Option<u64> {
     out.push('\n');
 
     // Written whole to a name of its own and renamed: another run reads whole lists only.
-    let temporary = root.join(format!(".build-stamps-{}", std::process::id()));
+    let temporary = root.join(format!(
+        ".{}-{}",
+        jacket_config::BUILD_STAMPS,
+        std::process::id()
+    ));
 
     if std::fs::create_dir_all(root).is_ok()
         && std::fs::write(&temporary, out).is_ok()

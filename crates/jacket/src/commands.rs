@@ -471,44 +471,109 @@ fn report_cleaned(run: &crate::status::Run, cleaned: &jacket_output::Cleaned, sh
 /// `--user-cache`: jaic's cache and jacket's (test inputs, the doc theme), shared by every
 /// project, a row each. Their sizes come from walking them, since no index covers them. Returns
 /// the bytes removed (or that would be).
+///
+/// jacket's folder goes whole. `JAIC_CACHE_DIR` and `JACKET_TEST_DEPS_DIR` can name any folder,
+/// so from those only what the tools write goes.
 fn clean_user_caches(run: &crate::status::Run, dry_run: bool) -> Result<u64, String> {
-    use jacket_output::size::show;
+    let jaic = jacket_config::jaic_cache_dir()
+        .map_err(|error| format!("cannot find jaic's cache folder: {error}"))?;
+    let jacket = jacket_config::user_cache_dir()
+        .map_err(|error| format!("cannot find jacket's cache folder: {error}"))?
+        .join("jacket");
+    let mut total = 0;
 
-    let mut dirs = Vec::new();
+    total += clean_entries(
+        run,
+        "jaic",
+        &jaic,
+        jacket_config::is_jaic_cache_entry,
+        dry_run,
+    )?;
 
-    match jacket_config::jaic_cache_dir() {
-        Ok(dir) => dirs.push(("jaic", dir)),
-        Err(error) => return Err(format!("cannot find jaic's cache folder: {error}")),
-    }
-
-    match jacket_config::user_cache_dir() {
-        Ok(root) => dirs.push(("jacket", root.join("jacket"))),
-        Err(error) => return Err(format!("cannot find jacket's cache folder: {error}")),
+    if jacket.exists() {
+        total += remove_cached(
+            run,
+            "jacket",
+            &jacket,
+            std::slice::from_ref(&jacket),
+            dry_run,
+        )?;
     }
 
     if let Some(dir) = jacket_config::env::TEST_DEPS_DIR.non_empty() {
-        dirs.push(("test deps", PathBuf::from(dir)));
+        let dir = PathBuf::from(dir);
+
+        total += clean_entries(run, "test deps", &dir, crate::test::is_deps_entry, dry_run)?;
     }
 
-    let mut total = 0;
-
-    for (label, dir) in dirs {
-        if !dir.exists() {
-            continue;
-        }
-
-        let bytes = jacket_output::measure(&dir);
-
-        if !dry_run {
-            std::fs::remove_dir_all(&dir)
-                .map_err(|error| format!("cannot remove {}: {error}", dir.display()))?;
-        }
-
-        total += bytes;
-        run.row(label, &format!("{:<10} {}", show(bytes), dir.display()));
+    // A cache folder of its own has nothing left in it; one with other files stays.
+    if !dry_run && jacket_config::env::CACHE_DIR.non_empty().is_none() {
+        let _ = std::fs::remove_dir(&jaic);
     }
 
     Ok(total)
+}
+
+/// Removes the entries of `dir` that `ours` names, in one row. Returns their bytes.
+fn clean_entries(
+    run: &crate::status::Run,
+    label: &str,
+    dir: &Path,
+    ours: fn(&str) -> bool,
+    dry_run: bool,
+) -> Result<u64, String> {
+    let failed = |error: std::io::Error| format!("cannot read {}: {error}", dir.display());
+    let entries = match std::fs::read_dir(dir) {
+        Ok(entries) => entries,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(0),
+        Err(error) => return Err(failed(error)),
+    };
+    let mut found = Vec::new();
+
+    for entry in entries {
+        let entry = entry.map_err(failed)?;
+
+        if entry.file_name().to_str().is_some_and(ours) {
+            found.push(entry.path());
+        }
+    }
+
+    if found.is_empty() {
+        return Ok(0);
+    }
+
+    remove_cached(run, label, dir, &found, dry_run)
+}
+
+/// Removes `paths` (not with `dry_run`), and prints the row of `dir`. Returns their bytes.
+fn remove_cached(
+    run: &crate::status::Run,
+    label: &str,
+    dir: &Path,
+    paths: &[PathBuf],
+    dry_run: bool,
+) -> Result<u64, String> {
+    let mut bytes = 0;
+
+    for path in paths {
+        bytes += jacket_output::measure(path);
+
+        if !dry_run {
+            // A link is removed, not what it leads to.
+            let removed = if std::fs::symlink_metadata(path).is_ok_and(|meta| meta.is_dir()) {
+                std::fs::remove_dir_all(path)
+            } else {
+                std::fs::remove_file(path)
+            };
+
+            removed.map_err(|error| format!("cannot remove {}: {error}", path.display()))?;
+        }
+    }
+
+    let size = jacket_output::size::show(bytes);
+
+    run.row(label, &format!("{size:<10} {}", dir.display()));
+    Ok(bytes)
 }
 
 // ---- version ---------------------------------------------------------------------------------

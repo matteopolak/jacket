@@ -88,6 +88,23 @@ pub fn jaic_cache_dir() -> Result<PathBuf, String> {
     user_cache_dir().map(|root| root.join("jaic"))
 }
 
+/// The folder of the unpacked crash runtime in [`jaic_cache_dir`].
+pub const CRASH_RUNTIME_DIR: &str = "crash-runtime";
+
+/// The folder of `jailsp`'s stdlib index in [`jaic_cache_dir`].
+pub const JAILSP_DIR: &str = "jailsp";
+
+/// The file of remembered compiler stamps in [`jaic_cache_dir`].
+pub const BUILD_STAMPS: &str = "build-stamps";
+
+/// Whether `name`, an entry of [`jaic_cache_dir`], is one the tools write there. The folder can
+/// be one the user named, so `jacket clean --user-cache` removes these and nothing else.
+pub fn is_jaic_cache_entry(name: &str) -> bool {
+    [CRASH_RUNTIME_DIR, JAILSP_DIR, BUILD_STAMPS].contains(&name)
+        // The list is written under a name of its own, then renamed.
+        || name.starts_with(&format!(".{BUILD_STAMPS}-"))
+}
+
 /// `path` with every `\` written `/`: the spelling paths take in program text, module keys,
 /// golden output and generated sources, so they read the same on every host.
 pub fn to_slash(path: &str) -> String {

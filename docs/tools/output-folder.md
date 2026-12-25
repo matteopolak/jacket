@@ -33,7 +33,7 @@ The parts of those paths are:
 
 jacket owns the names above and nothing else, so it never reads or removes another tool's files in the folder, such as Cargo's `debug/` in a mixed repository. Each directory under `out/`, `cache/build/`, `run/` and `keep/` is an *entry*, of kind `out`, `build`, `run` or `keep`, and entries are what get claimed, sized, evicted and cleaned.
 
-Two caches live elsewhere because every project shares them and they're keyed by toolchain: the jaic cache (`JAIC_CACHE_DIR`, the crash runtime) and jacket's user cache (`<user cache>/jacket`, holding test inputs for `--changed`, the doc theme binary and release dates). `jacket clean --user-cache` removes them.
+Two caches live elsewhere because every project shares them and they're keyed by toolchain: the jaic cache (`JAIC_CACHE_DIR`: the crash runtime and `jailsp`'s stdlib index) and jacket's user cache (`<user cache>/jacket`, holding test inputs for `--changed`, the doc theme binary and release dates). `jacket clean --user-cache` removes them, and the entries of `JACKET_TEST_DEPS_DIR` when it's set. In a folder that `JAIC_CACHE_DIR` or `JACKET_TEST_DEPS_DIR` names, it removes only what the tools wrote there.
 
 ## Which builds use it
 

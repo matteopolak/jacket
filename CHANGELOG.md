@@ -508,6 +508,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 
 - `jacket toolchain add` run twice at once, or interrupted, no longer leaves incomplete files.
 - A second `jacket upgrade`, even `--check`, no longer deletes a running one's files.
+- `jacket clean --user-cache` no longer deletes your own files in `JAIC_CACHE_DIR` or `JACKET_TEST_DEPS_DIR`.
 - A `jacket upgrade` that cannot put the old files back keeps them and says where.
 - `jacket test --interp` runs unit tests in their root's folder, as a native run does.
 - `jailint`'s `double_free` no longer counts a stored argument as freed with its storage.

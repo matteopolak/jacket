@@ -35,7 +35,9 @@ pub(crate) fn dir() -> Result<Option<PathBuf>, String> {
 
 /// Unpacks the runtime into its folder under `root` and returns that folder.
 fn unpack_under(root: &Path) -> Result<PathBuf, String> {
-    let dir = root.join("crash-runtime").join(embedded::DIGEST);
+    let dir = root
+        .join(jacket_config::CRASH_RUNTIME_DIR)
+        .join(embedded::DIGEST);
 
     unpack(&dir).map_err(|e| {
         format!(

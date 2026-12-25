@@ -19,6 +19,7 @@ mod build_profiles;
 mod changed_none;
 #[path = "check_only_native_module.rs"]
 mod check_only_native_module;
+mod clean_user_cache;
 #[path = "compile_coverage.rs"]
 mod compile_coverage;
 // Only the Unix-only build tests read the recorded arguments.
