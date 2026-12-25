@@ -1236,3 +1236,27 @@ fn an_undo_that_cannot_read_the_submodules_says_so_and_changes_nothing_more() {
     // Nothing was removed on a guess.
     assert!(world.project.dir.join("modules/alpha").exists());
 }
+
+#[test]
+fn a_dependency_asking_for_both_a_version_and_a_tag_is_named() {
+    let world = World::new(true);
+    let origin = dep_support::Origin::new(
+        &world.project.root,
+        "alpha",
+        &[
+            ("module.jai", "x :: 1;\n"),
+            (
+                "jacket.toml",
+                "[dependencies]\nbeta = { git = \"someone/beta\", version = \"^1\", tag = \"v1.0.0\" }\n",
+            ),
+        ],
+    );
+
+    origin.release("v1.0.0", &[]);
+    let run = world
+        .project
+        .jacket(&["dep", "add", &format!("{}@^1", origin.url())]);
+
+    assert_eq!(run.code, 2, "{}{}", run.out, run.err);
+    assert!(run.err.contains("beta, required by alpha"), "{}", run.err);
+}

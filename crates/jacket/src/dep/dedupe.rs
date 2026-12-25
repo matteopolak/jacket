@@ -143,10 +143,10 @@ fn gather(ctx: &Ctx, project: &Project) -> Result<(BTreeMap<String, Vec<Need>>, 
 
     for (by, dependencies) in manifests {
         for (name, entry) in dependencies {
-            if name != import_name(&by)
-                && entry.bindings.is_none()
-                && let Ok(need) = Need::new(by.clone(), entry)
-            {
+            if name != import_name(&by) && entry.bindings.is_none() {
+                let need = Need::new(by.clone(), entry)
+                    .map_err(|why| DepError::new(format!("{name}, required by {by}: {why}")))?;
+
                 needs.entry(name).or_default().push(need);
             }
         }
