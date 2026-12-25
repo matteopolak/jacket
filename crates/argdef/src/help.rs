@@ -58,36 +58,38 @@ impl Spec {
     /// ```
     pub fn help(&self) -> Help {
         let meta = &self.meta;
-        let mut titles: Vec<&str> = meta.sections.to_vec();
+
+        // An option with no section goes under "Options", as one that names that section does.
+        fn title(section: &'static str) -> &'static str {
+            if section.is_empty() {
+                "Options"
+            } else {
+                section
+            }
+        }
+
+        let mut titles: Vec<&str> = meta.sections.iter().map(|s| title(s)).collect();
 
         for opt in self.opts.iter().filter(|o| o.listed()) {
-            if !titles.contains(&opt.section) {
-                titles.push(opt.section);
+            if !titles.contains(&title(opt.section)) {
+                titles.push(title(opt.section));
             }
         }
 
         let sections = titles
             .into_iter()
-            .map(|title| {
+            .map(|heading| {
                 let rows: Vec<Row> = self
                     .opts
                     .iter()
-                    .filter(|o| o.listed() && o.section == title)
+                    .filter(|o| o.listed() && title(o.section) == heading)
                     .map(|o| Row {
                         label: o.label(),
                         text: o.help.to_string(),
                     })
                     .collect();
 
-                (
-                    if title.is_empty() {
-                        "Options"
-                    } else {
-                        title
-                    }
-                    .to_string(),
-                    rows,
-                )
+                (heading.to_string(), rows)
             })
             .filter(|(_, rows)| !rows.is_empty())
             .collect();

@@ -161,6 +161,19 @@ pub trait Args: Default + Sized {
         let mut opts = Vec::new();
 
         Self::options(0, &mut opts);
+
+        // The derive refuses a spelling given twice in one struct; `flatten` joins several.
+        if cfg!(debug_assertions) {
+            let mut seen = std::collections::BTreeSet::new();
+
+            for name in opts.iter().flat_map(|o| o.names.iter().chain(o.aliases)) {
+                assert!(
+                    seen.insert(*name),
+                    "`{name}` is spelt by more than one option"
+                );
+            }
+        }
+
         Spec {
             meta: Self::META,
             opts,

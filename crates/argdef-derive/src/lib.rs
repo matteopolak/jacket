@@ -16,7 +16,8 @@ pub fn derive_args(input: TokenStream) -> TokenStream {
         .into()
 }
 
-/// The lines of the `///` comments in `attrs`, each without its leading space.
+/// The lines of the doc comments in `attrs`, each without its leading space; a block comment's
+/// lines without the `*` they start with.
 fn doc_lines(attrs: &[Attribute]) -> Vec<String> {
     let mut lines = Vec::new();
 
@@ -28,14 +29,37 @@ fn doc_lines(attrs: &[Attribute]) -> Vec<String> {
                 ..
             }) = &pair.value
         {
-            let line = text.value();
+            let text = text.value();
 
-            lines.push(
-                line.strip_prefix(' ')
-                    .unwrap_or(&line)
-                    .trim_end()
-                    .to_string(),
-            );
+            if text.contains('\n') {
+                let block: Vec<&str> = text
+                    .split('\n')
+                    .map(|line| {
+                        let line = line.trim();
+
+                        line.strip_prefix('*').map_or(line, str::trim_start)
+                    })
+                    .collect();
+                // The lines the comment's own marks are on hold nothing.
+                let first = block.iter().position(|l| !l.is_empty()).unwrap_or(0);
+                let end = block
+                    .iter()
+                    .rposition(|l| !l.is_empty())
+                    .map_or(0, |i| i + 1);
+
+                lines.extend(
+                    block[first..end.max(first)]
+                        .iter()
+                        .map(|l| (*l).to_string()),
+                );
+            } else {
+                lines.push(
+                    text.strip_prefix(' ')
+                        .unwrap_or(&text)
+                        .trim_end()
+                        .to_string(),
+                );
+            }
         }
     }
 
@@ -322,6 +346,18 @@ fn check(
         return Ok(());
     }
 
+    // Only an option that takes a value of its own is read with `parse`.
+    if arg.parse.is_some()
+        && (arg.positional
+            || arg.rest.is_some()
+            || arg.group.is_some()
+            || arg.with.is_some()
+            || arg.set.is_some()
+            || matches!(shape(&field.ty), Shape::Bool))
+    {
+        return wrong("`parse` does nothing on a switch, `with`, positional, rest or group");
+    }
+
     if arg.positional {
         if !is_string_vec(&field.ty) || !arg.names.is_empty() {
             return wrong("a `positional` field is a `Vec<String>` with no `name`");
@@ -597,6 +633,10 @@ mod tests {
                 "unknown `args` key `colour`",
             ),
             ("struct A { a: bool }", "a field needs"),
+            (
+                "struct A { #[arg(name = \"-a\", parse = number)] a: bool }",
+                "`parse` does nothing",
+            ),
         ];
 
         for (source, expected) in cases {
