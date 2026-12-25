@@ -21,7 +21,8 @@ local function server(bufnr)
   return client
 end
 
----The quickfix items in `jailint` output: a `level[rule]: message` line, then ` --> file:line:col`.
+---The quickfix items in `jailint` output: a `level[rule]: message` line, then ` --> file:line:col`. A finding about a
+---whole program, such as one that did not compile, has no place and becomes an item of text alone.
 ---@param output string
 ---@return vim.quickfix.entry[]
 function M.parse_jailint(output)
@@ -29,6 +30,7 @@ function M.parse_jailint(output)
   for line in output:gmatch('[^\r\n]+') do
     local level, rule, text = line:match('^(%a+)%[([%w_-]+)%]: (.*)$')
     if level then
+      items[#items + 1] = header
       header = { type = level == 'error' and 'E' or 'W', text = ('%s: %s'):format(rule, text) }
     else
       local file, lnum, col = line:match('^%s*%-%->%s+(.-):(%d+):(%d+)%s*$')
@@ -38,6 +40,7 @@ function M.parse_jailint(output)
       end
     end
   end
+  items[#items + 1] = header
   return items
 end
 
@@ -56,7 +59,9 @@ local function lint()
     end
     local items = M.parse_jailint(out.stderr .. '\n' .. out.stdout)
     for _, item in ipairs(items) do
-      item.filename = vim.fs.normalize(vim.fs.joinpath(root, item.filename))
+      if item.filename then
+        item.filename = vim.fs.normalize(vim.fs.joinpath(root, item.filename))
+      end
     end
     vim.fn.setqflist({}, ' ', { title = 'jailint', items = items })
     if #items > 0 then
