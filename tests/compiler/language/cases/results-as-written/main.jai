@@ -182,6 +182,106 @@ placed :: ($T: Type, p: Point, mark: int, q: Point) -> int {
     return p.x * 100 + mark * 10 + q.x;
 }
 
+S0 :: struct {}
+
+chosen :: (s: S0) -> int {
+    return 0;
+}
+
+S1 :: struct {}
+
+chosen :: (s: S1) -> int {
+    return 1;
+}
+
+S2 :: struct {}
+
+chosen :: (s: S2) -> int {
+    return 2;
+}
+
+S3 :: struct {}
+
+chosen :: (s: S3) -> int {
+    return 3;
+}
+
+S4 :: struct {}
+
+chosen :: (s: S4) -> int {
+    return 4;
+}
+
+S5 :: struct {}
+
+chosen :: (s: S5) -> int {
+    return 5;
+}
+
+S6 :: struct {}
+
+chosen :: (s: S6) -> int {
+    return 6;
+}
+
+S7 :: struct {}
+
+chosen :: (s: S7) -> int {
+    return 7;
+}
+
+S8 :: struct {}
+
+chosen :: (s: S8) -> int {
+    return 8;
+}
+
+S9 :: struct {}
+
+chosen :: (s: S9) -> int {
+    return 9;
+}
+
+S10 :: struct {}
+
+chosen :: (s: S10) -> int {
+    return 10;
+}
+
+S11 :: struct {}
+
+chosen :: (s: S11) -> int {
+    return 11;
+}
+
+S12 :: struct {}
+
+chosen :: (s: S12) -> int {
+    return 12;
+}
+
+S13 :: struct {}
+
+chosen :: (s: S13) -> int {
+    return 13;
+}
+
+S14 :: struct {}
+
+chosen :: (s: S14) -> int {
+    return 14;
+}
+
+S15 :: struct {}
+
+chosen :: (s: S15) -> int {
+    return 15;
+}
+
+chosen :: (a: $T, b: T) -> int {
+    return 100;
+}
+
 main :: () {
     assert(picked(2) == pick(2), "#procedure_of_call took %", picked(2));
 
@@ -270,6 +370,8 @@ main :: () {
 
     calls = 0;
     assert(placed(int, .{ tick() }, tick(), .{ tick() }) == 123, "a $T before a literal shifted the arguments");
+
+    assert(chosen(S7.{}) == 7 && chosen(1, 2) == 100, "a large set with a bare T picked wrongly");
 
     print("ok\n");
 }

@@ -372,8 +372,34 @@ impl Compiler {
                 self.caches.param_is_code.insert(key, is_code);
                 Some(is_code)
             }
+            // `b: T` beside `a: $T` never resolves here: it stands for whatever a call binds, and
+            // an answer of "not yet" would have each large overload set summarized again.
+            Err(_) if self.header_introduces(proc, name) => {
+                self.caches.param_is_code.insert(key, false);
+                Some(false)
+            }
             Err(_) => None,
         }
+    }
+
+    /// Whether a parameter of `proc` introduces the polymorphic variable `name` with `$name`.
+    fn header_introduces(&self, proc: ProcId, name: Sym) -> bool {
+        let lit = self.proc(proc).lit.clone();
+        let mut found = false;
+        let mut stack = Vec::new();
+
+        for ty in lit.header.params.iter().filter_map(|p| p.ty.as_ref()) {
+            ast::walk::walk_node(ast::walk::Node::Expr(ty), &mut stack, &mut |node, _| {
+                found |= matches!(node, ast::walk::Node::Expr(e) if matches!(
+                    e.kind,
+                    ast::ExprKind::PolyVar { name: n, .. }
+                    | ast::ExprKind::PolyRestricted { name: n, .. } if n == name
+                ));
+                !found
+            });
+        }
+
+        found
     }
 
     /// The type `name` stands for in `scope` when it is declared as exactly one type, found
