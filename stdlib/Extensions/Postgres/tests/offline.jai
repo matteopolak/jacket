@@ -42,6 +42,7 @@ main :: () {
     test_saslprep();
     test_scram();
     test_passfile();
+    test_dotenv_is_temporary();
     test_missing_migrations_folder();
     test_ssl_options();
     test_sqlstates();
@@ -699,6 +700,27 @@ test_missing_migrations_folder :: () {
     migrations, problem := Pg.read_migrations("/no/such/migrations");
 
     assert(!migrations.count && contains(problem, "no migrations folder"), "'%'", problem);
+}
+
+// A value is in temporary storage, as documented: reading one leaves nothing on the heap.
+heap_allocations: s64;
+heap: Allocator;
+
+counting_heap :: (mode: Allocator_Mode, size: s64, old_size: s64, old_memory: *void, data: *void) -> *void {
+    if mode == .ALLOCATE heap_allocations += 1;
+
+    return heap.proc(mode, size, old_size, old_memory, heap.data);
+}
+
+test_dotenv_is_temporary :: () {
+    heap = context.allocator;
+
+    push_allocator(counting_heap, null);
+
+    value, found := Pg.dotenv_value("A=\"quoted\\nvalue\"", "A");
+
+    assert(found && value == "quoted\nvalue", "'%'", value);
+    assert(!heap_allocations, "% allocations on the heap", heap_allocations);
 }
 
 //= stdout
