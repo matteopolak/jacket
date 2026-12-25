@@ -1200,7 +1200,8 @@ declaration :: (builder: *Basic.String_Builder, decl: *C.Code_Declaration, print
     Basic.append(builder, syntax_string(decl, .FLAGS));
 
     if syntax_int(decl, .FOREIGN) {
-        Basic.append(builder, " #foreign");
+        // Only `#elsewhere` gives a variable a library, and that word is already among its flags.
+
         library := syntax_child(decl, .FOREIGN_LIBRARY);
         if library {
             Basic.append(builder, " ");
