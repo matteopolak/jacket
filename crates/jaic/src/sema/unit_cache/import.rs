@@ -8,7 +8,7 @@
 //! string constant) starts resolved; every other entity starts unresolved and resolves from its
 //! syntax when something asks, as for an uncached unit.
 use std::hash::Hash;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use super::export::unit_name;
@@ -16,8 +16,10 @@ use super::records::{
     Answer, EntityRecord, Outcome, ScopeSlot, ScopeStatement, SpanRecord, StatementKind, SymValue,
     TypeRef, UnitRecords,
 };
+use crate::filesystem::FileSystem;
 use crate::fxhash::HashMap;
 use crate::intern::Sym;
+use crate::sema::modules::module_listed;
 use crate::sema::scope::{EntityId, EntityState, Resolved, ScopeKind};
 use crate::sema::{
     Compiler, FileInfo, ModuleId, Result, ScopeId, SourcePath, Span, TypeId, Value, ast,
@@ -105,8 +107,8 @@ impl Compiler {
         // program's own `#run`s change it.
         let target = self.unit_key_target.get_or_init(|| {
             format!(
-                "{:?} {:?} {:?} {:?} {:?} {:?} {:?}",
-                (o.os, o.cpu, o.host),
+                "{:?} {:?} {:?} {:?} {:?} {:?} {:?} {:?}",
+                (o.os, o.cpu, o.host, o.abi),
                 o.layout,
                 (o.long_double, o.own_long_double, o.msvc),
                 (o.import_paths.as_slice(), &o.preload, &o.preload_stdlib),
@@ -117,6 +119,7 @@ impl Compiler {
                 ),
                 o.backtrace_on_crash,
                 (o.debug_info, o.keep_expression_types),
+                (&o.bindings, self.replaced_library_modules()),
             )
         });
 
@@ -136,7 +139,75 @@ impl Compiler {
         )
             .hash(&mut print);
 
+        let (remaps, provided) = self.import_rules();
+
+        if !(remaps.is_empty() && provided.is_empty()) {
+            format!("{remaps:?} {provided:?}").hash(&mut print);
+        }
+
         format!("{unit}\0{params:?}\0{target}\0{:032x}", print.finish128())
+    }
+
+    /// The modules of the library that a folder searched before it has one of the same name as
+    /// (up to case): the library's own files import that one.
+    fn replaced_library_modules(&self) -> Vec<PathBuf> {
+        let Some(root) = self.options.stdlib_root() else {
+            return Vec::new();
+        };
+        let mut replaced = Vec::new();
+
+        for dir in &*self.options.import_paths {
+            if !dir.starts_with(root) {
+                note_replaced(&*self.src.fs, dir, root, &mut replaced);
+            }
+        }
+
+        replaced
+    }
+
+    /// Notes that `importer` imports `imported`, which may take it, and each module that imports
+    /// it, out of what the state of the library says (`beyond_library`).
+    pub(in crate::sema) fn note_import_beyond_library(
+        &mut self,
+        importer: ModuleId,
+        imported: ModuleId,
+    ) {
+        if self.options.unit_cache.is_none() || self.pr.beyond_library.contains(&importer) {
+            return;
+        }
+
+        let outside = self.pr.beyond_library.contains(&imported)
+            || self.module_is_of_library(imported) == Some(false);
+
+        if !outside || self.module_is_of_library(importer) != Some(true) {
+            return;
+        }
+
+        let mut found = vec![importer];
+
+        while let Some(module) = found.pop() {
+            if !self.pr.beyond_library.insert(module) {
+                continue;
+            }
+
+            for at in 0..self.ns.modules.len() {
+                let by = ModuleId(at as u32);
+
+                if self.ns.modules[at].imported.contains(&module)
+                    && self.module_is_of_library(by) == Some(true)
+                {
+                    found.push(by);
+                }
+            }
+        }
+    }
+
+    /// Whether `module` is one of the library, or `None` for one with no file of its own.
+    fn module_is_of_library(&mut self, module: ModuleId) -> Option<bool> {
+        let path = self.ns.modules[module.0 as usize].path.clone()?;
+        let real = self.src.canon(&path);
+
+        Some(self.library_platform(&real).is_some())
     }
 
     /// A compile that declared a unit from memory did not read its files, so the file system is
@@ -407,4 +478,35 @@ pub(in crate::sema) struct Replay {
     /// Which files were declared, and the scope of each.
     done: Vec<bool>,
     scopes: Vec<Option<ScopeId>>,
+}
+
+/// Adds to `replaced` each module below `dir` that the library has too, below its folder
+/// `library`, as the path there.
+fn note_replaced(fs: &dyn FileSystem, dir: &Path, library: &Path, replaced: &mut Vec<PathBuf>) {
+    let own = fs.list_dir(dir);
+
+    if own.is_empty() {
+        return;
+    }
+
+    for (entry, is_dir) in fs.list_dir(library) {
+        for (name, own_is_dir) in &own {
+            let stem = |name: &str| name.strip_suffix(".jai").unwrap_or(name).to_lowercase();
+
+            if stem(name) != stem(&entry) {
+                continue;
+            }
+
+            let at = library.join(&entry);
+
+            if module_listed(fs, dir, name, *own_is_dir).is_some() {
+                replaced.push(at.clone());
+            }
+
+            // The name of a module may have a `/`.
+            if is_dir && *own_is_dir {
+                note_replaced(fs, &dir.join(name), &at, replaced);
+            }
+        }
+    }
 }

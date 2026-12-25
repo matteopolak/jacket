@@ -871,6 +871,10 @@ impl Compiler {
 
     /// What names a unit of the library in a stored body: a hash of what the unit is stored under.
     pub(in crate::sema) fn module_unit_key(&mut self, module: ModuleId) -> Option<Arc<str>> {
+        if self.pr.beyond_library.contains(&module) {
+            return None;
+        }
+
         if let Some(known) = self.pr.unit_keys.get(&module) {
             return known.clone();
         }

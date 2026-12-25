@@ -959,6 +959,7 @@ impl Compiler {
         &mut self,
         slot: ModifySlot,
         mark: &RunMark,
+        block: crate::source::FileId,
         what: &str,
         result: &crate::sema::Result<Vec<(Sym, Value, TypeId)>>,
     ) {
@@ -966,11 +967,17 @@ impl Compiler {
             return;
         };
         let answer = crate::placement::long_lived(|| self.modify_answer(result, what));
+        let beyond = self
+            .src
+            .files
+            .iter()
+            .find(|f| f.id == block)
+            .is_none_or(|f| self.pr.beyond_library.contains(&f.module));
 
         match slot {
             ModifySlot::Missing(key, epoch) => {
                 let kept = answer
-                    .filter(|_| self.run_only_computed(mark))
+                    .filter(|_| self.run_only_computed(mark) && !beyond)
                     .map(Arc::new);
 
                 self.count_use(|u| u.run_built += u32::from(kept.is_some()));

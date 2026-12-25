@@ -380,7 +380,7 @@ impl Compiler {
             self.effects_taint();
         }
 
-        self.modify_keep(slot, &mark, what, &result);
+        self.modify_keep(slot, &mark, block.span.file, what, &result);
         result
     }
 

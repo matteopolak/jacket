@@ -66,6 +66,9 @@ pub struct ProcState {
     pub body_queue: Vec<ProcId>,
     /// What the bodies being lowered do, innermost last (`unit_cache::EffectLog`).
     pub(in crate::sema) effects: Vec<super::unit_cache::EffectLog>,
+    /// Modules of the library that import one from outside it, directly or through others: nothing
+    /// a library state says tells what they are made of.
+    pub(in crate::sema) beyond_library: crate::fxhash::HashSet<super::ModuleId>,
     /// What each unit of the library is stored under, once its module has loaded.
     pub(in crate::sema) unit_keys: HashMap<super::ModuleId, Option<std::sync::Arc<str>>>,
     /// What `Compiler::sym_type` made of each type it could name, by type.

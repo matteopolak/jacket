@@ -359,6 +359,12 @@ impl Compiler {
             });
         }
 
+        if self.pr.beyond_library.contains(&module) {
+            return Err(ExportError::Unsupported(
+                "an import from outside the library".into(),
+            ));
+        }
+
         let module_params = self.ns.modules[module.0 as usize].params.clone();
         let Some(params) = self.unit_params(&module_params) else {
             return Err(ExportError::Unsupported(

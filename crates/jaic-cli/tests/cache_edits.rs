@@ -588,6 +588,10 @@ fn a_name_added_to_a_loaded_library_file_is_seen_by_what_asks_for_it() {
     );
 }
 
+/// What `Yan` says shows in no name `zed` refers to.
+const FOLDS: &str = "#import \"Yan\";\n#import \"Basic\";\n\
+    #if WORD == \"old\" { zed :: () { print(\"old\\n\"); } } else { zed :: () { print(\"new\\n\"); } }\n";
+
 /// `zed` of the library's `Zed` prints what `yan` of whichever `Yan` it finds gives.
 const RELAYS: &str =
     "#import \"Yan\";\n#import \"Basic\";\nzed :: () { print(\"%\\n\", yan()); }\n";
@@ -611,6 +615,23 @@ fn a_module_added_that_shadows_a_library_module_is_the_one_used() {
             "yan :: () -> string { return \"new\"; }\n",
         )],
     );
+
+    // The project's own comes before the library's for a module of the library too.
+    for zed in [RELAYS, FOLDS] {
+        an_edit_shows_through_a_cache(
+            &[
+                ("library/Zed/module.jai", zed),
+                (
+                    "library/Yan/module.jai",
+                    "yan :: () -> string { return \"old\"; }\nWORD :: \"old\";\n",
+                ),
+            ],
+            &[(
+                "project/modules/Yan/module.jai",
+                "yan :: () -> string { return \"new\"; }\nWORD :: \"new\";\n",
+            )],
+        );
+    }
 }
 
 /// `zed` prints "old" where both of its procedures see the old value, "new" where both see the
@@ -731,6 +752,35 @@ fn a_place_in_another_file_that_moved_is_new_in_every_body() {
         "PLACE :: #location();\n",
         "// Moved.\n\n\nPLACE :: #location();\n",
     );
+}
+
+/// A module of the library whose compile-time code reaches a module of the project: nothing the
+/// library is known by says what that module holds.
+#[test]
+fn an_edit_of_a_project_module_the_librarys_compile_time_code_calls_shows() {
+    let yan = |ty: &str, text: &str| {
+        format!(
+            "pick :: () -> Type {{ return {ty}; }}\nyan :: () -> string {{ return \"{text}\"; }}\nWORD :: \"{text}\";\n"
+        )
+    };
+
+    for zed in [
+        "#import \"Yan\";\n#import \"Basic\";\n\
+         as_picked :: (x: $T) -> int #modify { T = pick(); return true; } { return size_of(T); }\n\
+         zed :: () { x: u8 = 1; print(\"%\\n\", ifx as_picked(x) == 8 then \"old\" else \"new\"); }\n",
+        "#import \"Yan\";\n#import \"Basic\";\nK :: #run yan();\n\
+         zed :: () { print(\"%\\n\", K); }\n",
+        FOLDS,
+        "#import \"Basic\";\nzed :: () { Y :: #import \"Yan\"; print(\"%\\n\", Y.WORD); }\n",
+    ] {
+        an_edit_shows_through_a_cache(
+            &[
+                ("library/Zed/module.jai", zed),
+                ("project/modules/Yan/module.jai", &yan("s64", "old")),
+            ],
+            &[("project/modules/Yan/module.jai", &yan("s16", "new"))],
+        );
+    }
 }
 
 /// The bodies of the program's own files are lowered under the options of their workspace.

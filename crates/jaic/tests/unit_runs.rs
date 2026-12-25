@@ -232,6 +232,23 @@ fn programs_give_the_same_with_and_without_a_cache(
     let stdlib = mini_library(&dir, library);
     let cache = Arc::new(UnitCache::default());
 
+    // `Basic` and what it imports: nothing is kept of a library that imports from outside it.
+    for module in [
+        "Basic",
+        "Default_Allocator",
+        "Hash",
+        "Hash_Table",
+        "Pool",
+        "Runtime_Support",
+        "Runtime_Support_Crash_Handler",
+        "internal",
+    ] {
+        copy_folder(
+            &test_support::repo::root().join("stdlib").join(module),
+            &stdlib.join(module),
+        );
+    }
+
     programs
         .iter()
         .map(|program| {
@@ -244,6 +261,21 @@ fn programs_give_the_same_with_and_without_a_cache(
             uses
         })
         .collect()
+}
+
+fn copy_folder(from: &std::path::Path, to: &std::path::Path) {
+    std::fs::create_dir_all(to).unwrap();
+
+    for entry in std::fs::read_dir(from).unwrap() {
+        let path = entry.unwrap().path();
+        let to = to.join(path.file_name().unwrap());
+
+        if path.is_dir() {
+            copy_folder(&path, &to);
+        } else {
+            std::fs::copy(&path, &to).unwrap();
+        }
+    }
 }
 
 /// A library whose procedures allocate temporary storage or ask how much of it is used.
