@@ -79,7 +79,7 @@ python3 tools/lsp/project_compare.py --sets repo --runs 3
 python3 tools/lsp/project_compare.py --sets upstream --stress 4   # sandboxed
 python3 tools/lsp/project_compare.py --project examples/sitegen --entry main.jai
 ```
-For each project it runs `jaic -check -no_dce -deps` on the entry (the server checks every body of the project's files, so the compiler does too), starts `jailsp` over stdio, opens the workspace folder, the entry and every project file the program read, then pulls diagnostics for each file and for the workspace (pulling again while the server asks for a refresh). Only error diagnostics from the compiler count; lints and `jacket.toml` problems do not. The project's own `jacket.toml` is used when it names the entry; otherwise the entry (and any `-I` folders of a corpus case) is sent as an open `jacket.toml`, as the single-file comparison does.
+For each project it runs `jaic -check -no_dce -deps` on the entry (the server checks every body of the project's files, so the compiler does too), starts `jailsp` over stdio, opens the workspace folder, the entry and every project file the program read, then pulls diagnostics for each file and for the workspace (pulling again while the server asks for a refresh, or cancels a pull and asks for another try). It takes the server as idle only by what it says after reading the last opened file. Only error diagnostics from the compiler count; lints and `jacket.toml` problems do not. The project's own `jacket.toml` is used when it names the entry; otherwise the entry (and any `-I` folders of a corpus case) is sent as an open `jacket.toml`, as the single-file comparison does.
 
 | Set | Projects |
 | --- | --- |
@@ -96,6 +96,7 @@ A finding is one of:
 | `hang` | the server did not answer within `--timeout`; the report holds the request in flight, the thread stacks (`gdb`, `lldb` or `eu-stack` on Linux, `sample` on macOS) and the server's log tail |
 | `memory` | the server's resident memory passed `--max-rss` (default 6144 MiB); the report is as for `hang` |
 | `crash` | the server exited |
+| `lsp-refused` | the server answered a diagnostic pull with a failure that asks for no other try; the report holds its text |
 | `jaic-hang` | `jaic -check` did not finish within `--jaic-timeout` |
 | `jaic-crash` | `jaic -check` exited with a status other than 0 or 1 |
 

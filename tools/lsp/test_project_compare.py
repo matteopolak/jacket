@@ -110,6 +110,47 @@ class CheckedTests(unittest.TestCase):
             pc.wait_until_checked(Server(), time.monotonic())
 
 
+class SettleTests(unittest.TestCase):
+    def test_an_idle_said_before_the_opened_file_was_read_is_not_believed(self):
+        # The server said it was idle, then reads the `didOpen`: its next word of that comes between two answers.
+        server = Server(False)
+        asked, finished = [], threading.Event()
+
+        def finish():
+            finished.set()
+            server.say(False)
+
+        later = threading.Timer(0.05, finish)
+        self.addCleanup(later.cancel)
+
+        def ask(method, params):
+            asked.append(method)
+            if len(asked) == 2:
+                server.say(True)
+                later.start()
+            return {"result": {}}
+
+        pc.settle_server(server, ask, time.monotonic() + 60)
+        self.assertTrue(finished.is_set())
+
+
+class PullTests(unittest.TestCase):
+    def pull(self, *answers):
+        replies = iter(answers)
+        return pc.pull(lambda method, params: next(replies), "workspace/diagnostic", {}, time.monotonic() + 60,
+                       pause=lambda seconds: None)
+
+    def test_a_cancelled_pull_is_asked_again(self):
+        cancelled = {"error": {"code": -32802, "message": "later", "data": {"retriggerRequest": True}}}
+        self.assertEqual(self.pull(cancelled, cancelled, {"result": {"items": [1]}}), {"items": [1]})
+
+    def test_a_failed_pull_is_not_a_report_without_errors(self):
+        for error in ({"code": -32603, "message": "broke"},
+                      {"code": -32802, "message": "gave up", "data": {"retriggerRequest": False}}):
+            with self.assertRaisesRegex(pc.Refused, error["message"]):
+                self.pull({"error": error})
+
+
 class ParsingTests(unittest.TestCase):
     def test_compiler_errors_are_read_with_their_lines(self):
         text = "/p/a.jai:3:7: error[check]: nope\n/p/a.jai:5:1: warning: hm\nb.jai:2:1: error: other\n    code\n"

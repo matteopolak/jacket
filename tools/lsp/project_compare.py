@@ -352,10 +352,39 @@ def wait_until_checked(client: Client, deadline: float) -> None:
             client.check_memory()
 
 
+def settle_server(client: Client, ask, deadline: float) -> None:
+    """Wait until the server, having read everything sent to it, says it is not checking.
+
+    A `checking: false` it sent before it read the last `didOpen` says nothing about that file. It says its state
+    between the messages it handles, so once a second request, sent after the first was answered, is answered
+    too, whatever it says of the earlier messages has arrived."""
+    for _ in range(2):
+        ask("jai/stats", {})
+    wait_until_checked(client, deadline)
+
+
+class Refused(Exception):
+    """The server answered a pull with a failure that does not ask for another try."""
+
+
+def pull(ask, method: str, params: dict, deadline: float, pause=time.sleep) -> dict:
+    """The result of a diagnostic pull, asked again for as long as the server says to; any other failure raises
+    `Refused` with its text, so that it never reads as a report with no errors."""
+    while True:
+        response = ask(method, params)
+        error = response.get("error")
+        if not error:
+            return response.get("result") or {}
+        again = error.get("code") in RETRY_CODES and (error.get("data") or {}).get("retriggerRequest", True)
+        if not again or time.monotonic() >= deadline:
+            raise Refused(f"{method}: {error.get('code')} {error.get('message')}")
+        pause(0.2)
+
+
 def lsp_result(runner, project: Project, files: list[str], args) -> dict:
     """Opens `project` in the server as an editor does and returns the compiler errors it reports.
 
-    Status `ok`, `timeout` (with `stacks` and the request in flight) or `crash`."""
+    Status `ok`, `timeout` (with `stacks` and the request in flight), `crash` or `refused` (a pull failed)."""
     started = time.monotonic()
     deadline = started + args.timeout
     command = [str(args.jailsp), "--stdio"]
@@ -381,7 +410,7 @@ def lsp_result(runner, project: Project, files: list[str], args) -> dict:
     def settle():
         inflight["what"] = "waiting for the server to stop checking"
         try:
-            wait_until_checked(client, deadline)
+            settle_server(client, ask, deadline)
         except Timeout:
             raise Stuck({"detail": f"no answer to {inflight['what']}", "request": inflight["what"],
                          "stacks": dump_stacks(client.process.pid), "log": client.tail()}) from None
@@ -389,6 +418,8 @@ def lsp_result(runner, project: Project, files: list[str], args) -> dict:
             raise Stuck({"detail": f"{e} while {inflight['what']}", "request": inflight["what"],
                          "stacks": dump_stacks(client.process.pid), "log": client.tail(), "memory": True}) from None
 
+    # What each round was told, so that a run that loses an error says where.
+    trace: list[dict] = []
     try:
         root_uri = file_uri(project.root)
         ask("initialize", {"processId": os.getpid(), "rootUri": root_uri, "capabilities": capabilities(True),
@@ -420,18 +451,11 @@ def lsp_result(runner, project: Project, files: list[str], args) -> dict:
             items = []
             for path in ordered:
                 uri = file_uri(Path(path))
-                for _ in range(20):
-                    response = ask("textDocument/diagnostic", {"textDocument": {"uri": uri}})
-                    if response.get("error", {}).get("code") in RETRY_CODES:
-                        time.sleep(0.2)
-                        continue
-                    break
-                result = response.get("result") or {}
+                result = pull(ask, "textDocument/diagnostic", {"textDocument": {"uri": uri}}, deadline)
                 items.append({"uri": uri, "items": result.get("items", [])})
                 for related, report in (result.get("relatedDocuments") or {}).items():
                     items.append({"uri": related, "items": report.get("items", [])})
-            response = ask("workspace/diagnostic", {"previousResultIds": []})
-            items += (response.get("result") or {}).get("items", [])
+            items += pull(ask, "workspace/diagnostic", {"previousResultIds": []}, deadline).get("items", [])
             errors = error_items(items)
             errors = [dict(t) for t in {tuple(sorted(e.items())) for e in errors}]
             # An editor pulls again when the server says its answers moved: it may also have started checking
@@ -441,12 +465,19 @@ def lsp_result(runner, project: Project, files: list[str], args) -> dict:
                 checked_again = any(checking_states(client)[states:])
             new = [m for _, m in client.server_requests[seen:] if m.get("method") == "workspace/diagnostic/refresh"]
             refreshes += len(new)
+            with client.condition:
+                told = checking_states(client)
+            trace.append({"statesBefore": told[:states], "statesAfter": told[states:], "refreshes": len(new),
+                          "errors": len(errors)})
             if not (new or checked_again) or rounds >= args.refresh_rounds:
                 break
         by_file = [{"file": uri_path.get(e["uri"]) or e["uri"], "line": e["line"], "message": e["message"],
                     "code": e["code"]} for e in errors]
         return {"status": "ok", "errors": by_file, "seconds": round(time.monotonic() - started, 2),
-                "refreshes": refreshes, "rounds": rounds, "log": server_log(client)}
+                "refreshes": refreshes, "rounds": rounds, "trace": trace, "log": server_log(client)}
+    except Refused as e:
+        return {"status": "refused", "errors": [], "detail": str(e), "trace": trace,
+                "seconds": round(time.monotonic() - started, 2)}
     except Stuck as stuck:
         return {"status": "memory" if stuck.report.get("memory") else "timeout", "errors": [],
                 "seconds": round(time.monotonic() - started, 2), **stuck.report}
@@ -509,7 +540,7 @@ def check_project(runner, project: Project, args) -> dict:
 
 
 def findings(result: dict, args) -> list[dict]:
-    """The findings of a project's runs: `kind` is `lsp-only`, `jaic-only`, `hang`, `crash`, `jaic-hang` or
+    """The findings of a project's runs: `kind` is `lsp-only`, `jaic-only`, `hang`, `crash`, `lsp-refused`, `jaic-hang` or
     `unstable` (the runs differ), with the file and line where one applies."""
     out = []
     runs = result["runs"]
@@ -518,8 +549,8 @@ def findings(result: dict, args) -> list[dict]:
             out.append({"kind": "jaic-hang", "file": result["entry"], "line": 0})
         elif run["jaic"]["status"] == "crash":
             out.append({"kind": "jaic-crash", "file": result["entry"], "line": 0, "detail": run["jaic"]["tail"][-200:]})
-        elif run["lsp"]["status"] in ("timeout", "crash", "memory"):
-            kind = {"timeout": "hang", "crash": "crash", "memory": "memory"}[run["lsp"]["status"]]
+        elif run["lsp"]["status"] in ("timeout", "crash", "memory", "refused"):
+            kind = {"timeout": "hang", "crash": "crash", "memory": "memory", "refused": "lsp-refused"}[run["lsp"]["status"]]
             out.append({"kind": kind, "file": result["entry"], "line": 0, "detail": run["lsp"].get("detail", "")})
     for kind, name in (("lsp_only", "lsp-only"), ("jaic_only", "jaic-only")):
         for run in runs:
