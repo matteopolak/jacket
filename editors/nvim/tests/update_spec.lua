@@ -51,6 +51,12 @@ T['the server config takes the notification and says the plugin handles updates'
   cfg.before_init(params, {})
   assert(params.initializationOptions.handlesUpdates == true, vim.inspect(params))
   assert(params.initializationOptions.trusted ~= nil, 'the other settings are still sent')
+
+  local mine = { initializationOptions = { inlayHints = { closingBraceMinLines = 3 }, extra = true } }
+  local server = { settings = { jai = { trusted = false } } }
+  cfg.before_init(mine, server)
+  assert(mine.initializationOptions.inlayHints.closingBraceMinLines == 3 and mine.initializationOptions.extra, vim.inspect(mine))
+  assert(server.settings.jai.trusted == false and server.settings.jai.completion, vim.inspect(server))
 end
 
 return T

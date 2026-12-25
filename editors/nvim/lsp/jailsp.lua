@@ -29,7 +29,9 @@ return {
     -- Read when the server starts, so `setup()` and `vim.g.jai` may come later than this file.
     local settings = config.server_settings()
     -- `handlesUpdates`: jailsp sends `jai/updateAvailable` and no message of its own.
-    params.initializationOptions = vim.tbl_extend('force', settings, { handlesUpdates = true })
-    cfg.settings = { jai = settings }
+    -- What the user set with `vim.lsp.config('jailsp', ...)` wins.
+    local options = vim.tbl_deep_extend('force', settings, params.initializationOptions or {})
+    params.initializationOptions = vim.tbl_extend('force', options, { handlesUpdates = true })
+    cfg.settings = vim.tbl_deep_extend('force', { jai = settings }, cfg.settings or {})
   end,
 }
