@@ -361,6 +361,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 #### Standard library
 
 - On macOS, writing to a child process that closed its input no longer kills a threaded program.
+- `Regex` searches no longer take quadratic time when a required byte is far ahead.
 - `Extensions/Time.parse_format` rejects `AM` or `PM` and repeated fields that contradict the rest.
 - `to_json_value` keeps what `json_write_raw` writes as its value, not as a string.
 - `Extensions/Time.parse` reads back offsets and zoned times 24 to 25 hours from UTC.

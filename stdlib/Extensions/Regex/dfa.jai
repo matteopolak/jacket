@@ -581,10 +581,11 @@ dfa_analyze_start :: (d: *Dfa, index: int) {
 // With `checked` false, the caller checks the candidates itself.
 skip_to :: inline (skip: *Skip, text: string, i: int, fence: *int, $checked := true) -> int {
     if skip.kind == .REQUIRED {
+        // Up to the last required byte found, there is nothing to search for again.
+        if i <= fence.* return i;
+
         found := Byte_Search.find(*skip.set, text, i);
         if found < 0 return -1;
-        // Walk back once per required byte: a second visit would go over the same bytes again.
-        if found == fence.* return i;
 
         fence.* = found;
         at := found;
