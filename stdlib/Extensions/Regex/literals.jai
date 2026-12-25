@@ -19,8 +19,6 @@ Literal_Set :: struct {
 literals_of :: (program: *Program) -> Literal_Set {
     if program.has_looks return .{};
 
-    auto_release_temp();
-
     path: [..][32] u8;
     path.allocator = temp;
     positions: [..][32] u8;

@@ -458,17 +458,18 @@ dfa_skip :: inline (d: *Dfa, index: int) -> *Skip {
 dfa_analyze_start :: (d: *Dfa, index: int) {
     skip := *d.skips[index];
 
-    // The analysis is as large as the program, many times over: none of it stays in temporary storage.
-    auto_release_temp();
-
     skip.computed = true;
     s := d.starts[index];
     if s == UNKNOWN || s == DEAD || d.reverse return;
 
+    // States built here must outlive this call: their allocator may be temporary storage.
     for cls: 0..d.stride - 2 {
         if d.rows[s + cast(u32) cls] == UNKNOWN dfa_compute(d, s, cls);
         if d.gave_up return;
     }
+
+    // The analysis is as large as the program, many times over: none of it stays in temporary storage.
+    auto_release_temp();
 
     // A start state that matches, or leaves on every byte, has nothing to skip.
     stays := false;
