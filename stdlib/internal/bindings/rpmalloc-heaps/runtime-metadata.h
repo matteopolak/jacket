@@ -159,6 +159,10 @@ binding_metadata_commit_heaps(BindingMetadataReservation *reservation,
 }
 static void binding_metadata_unmap(void *address, size_t size, size_t release) {
   size_t extent = release ? release : size;
+  /* Only then are there views to reclaim: the other operations do not walk
+   * every view to find none. */
+  if (release)
+    views_retired = 1;
   for (SpanView *view = span_views; view; view = view->next)
     if (view->native && (uintptr_t)view->native >= (uintptr_t)address &&
         (uintptr_t)view->native - (uintptr_t)address < extent) {
