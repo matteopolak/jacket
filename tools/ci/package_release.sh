@@ -52,7 +52,7 @@ rm -rf "$dir/debugger/__pycache__"
 # licenses/), and what Bindings_Generator's generate_bindings needs at run time (docs/maintainers/tools/releases.md,
 # "Bindings_Generator"). It ends by checking that every library the packaged stdlib binds is in the
 # archive, built into jaic, or the system's on purpose. macOS: the libraries are built for the
-# oldest macOS the jaic binary runs on, not the runner's.
+# oldest macOS the jaic binary runs on, not the runner's, and so is everything built below.
 if [ "$RUNNER_OS" = "macOS" ]; then
   MACOSX_DEPLOYMENT_TARGET=11.0
   if [ "$NAME" = macos-x64 ]; then MACOSX_DEPLOYMENT_TARGET=10.12; fi
@@ -60,7 +60,6 @@ if [ "$RUNNER_OS" = "macOS" ]; then
 fi
 python3 tools/native_libs/package_native_libs.py --platform "$NAME" --package "$dir" \
   --llvm-prefix "${LLVM_PREFIX:-$RUNNER_TEMP/llvm}"
-unset MACOSX_DEPLOYMENT_TARGET
 ls -l "$dir/native-libs/$NAME"
 # jaibindgen, the generator jacket runs for any other version or target, beside jacket. It is a Jai
 # program like jaifmt, and uses the libclang of the machine it runs on. It is built against an
@@ -83,14 +82,8 @@ done
 # The libraries jacket builds, at each recipe's default version, in bindings/<os>-<cpu> beside
 # stdlib/, where jaic looks: a program that imports one needs no generator, libclang, C compiler or
 # download. The packaged generator writes them.
-MACOSX_DEPLOYMENT_TARGET_SAVED="${MACOSX_DEPLOYMENT_TARGET:-}"
-if [ "$RUNNER_OS" = "macOS" ]; then
-  export MACOSX_DEPLOYMENT_TARGET=11.0
-  if [ "$NAME" = macos-x64 ]; then export MACOSX_DEPLOYMENT_TARGET=10.12; fi
-fi
 "${with_sdk[@]}" JACKET_BINDGEN="$PWD/$dir/jaibindgen$exe" \
   python3 tools/ci/recipe_licences.py --fill "$dir/bindings" --jacket "$dir/jacket$exe"
-if [ -z "$MACOSX_DEPLOYMENT_TARGET_SAVED" ]; then unset MACOSX_DEPLOYMENT_TARGET; fi
 ls "$dir/bindings"/*/Extensions/Bindings
 # Metal's declarations are the same for every system that has it; the tar archive holds them once.
 python3 tools/ci/link_identical.py "$dir/bindings"
