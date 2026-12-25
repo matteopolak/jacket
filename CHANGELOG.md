@@ -587,6 +587,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - `jailint`'s lifetime rules do far less work on very long procedures.
 - `jacket watch --help` prints the help and ends instead of watching.
 - `jacket dep add` names an invalid member `jacket.toml` instead of saying the module is missing.
+- `jacket doc` reads a module's `// test:` header from the documented library.
 
 #### Examples
 

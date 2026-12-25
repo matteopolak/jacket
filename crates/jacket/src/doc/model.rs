@@ -567,7 +567,7 @@ pub(super) fn parse(id: &str, json: &str, root: &Path, stdlib: &Path) -> Result<
             })
             .collect(),
         test_notes: crate::test::options::header_notes(
-            &std::fs::read_to_string(stdlib.join(id).join("module.jai")).unwrap_or_default(),
+            &std::fs::read_to_string(root.join(id).join("module.jai")).unwrap_or_default(),
         ),
     };
 
@@ -692,6 +692,17 @@ pub(super) fn owner<'a>(modules: &'a [Module], file: &str) -> Option<&'a Module>
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_test_header_is_read_from_the_documented_library() {
+        let library = test_support::TempDir::new("doc-header");
+
+        library.write("Foo/module.jai", "// test: skip_on(wasm)\n");
+        let json = r#"{"file":"","docs":"","docs_line":1,"platforms":[],"items":[]}"#;
+        let module = parse("Foo", json, &library, Path::new("/no/stdlib")).unwrap();
+
+        assert_ne!(module.test_notes, crate::test::options::header_notes(""));
+    }
 
     #[test]
     fn items_come_out_with_groups_and_relative_files() {
