@@ -171,8 +171,11 @@ Iocp_State :: struct {
         return true;
     }
 
-    // The operation `iocp_claim` counted is over.
+    // The operation `iocp_claim` counted is over. The count of a handle closed since is gone: the number may be
+    // another handle's by now, with operations of its own.
     iocp_release :: (scheduler: *Scheduler, op: *Op) {
+        if !handle_is_open(op.handle) return;
+
         use := port_use(op.handle.fd);
 
         while true {

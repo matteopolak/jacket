@@ -687,6 +687,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - `Extensions/Vt` with `c1` no longer ends a title at a byte inside a UTF-8 character.
 - `Extensions/Toml` `[[x]]` headers replace a `[] T` field's default instead of adding to it.
 - `file_read` on Unix reads what was added to a file after its end was reached.
+- Windows: an operation that ended after its handle was closed no longer upsets the next handle's count.
 
 #### Bindings
 
