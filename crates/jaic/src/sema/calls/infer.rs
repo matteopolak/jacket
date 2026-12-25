@@ -132,6 +132,8 @@ impl Compiler {
             };
 
             st.bindings.push((name, Value::Type(t), TypeId::TYPE));
+            // A number given for the variable converts to the type the call names.
+            st.prebound.push(name);
         }
 
         Ok(())

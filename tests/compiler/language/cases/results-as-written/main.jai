@@ -132,6 +132,10 @@ both :: (n: int) -> int #expand {
     return n + other;
 }
 
+typed :: (x: $T) -> Type {
+    return type_of(x);
+}
+
 main :: () {
     assert(picked(2) == pick(2), "#procedure_of_call took %", picked(2));
 
@@ -206,6 +210,8 @@ main :: () {
     assert(!(3 != sized) && 4 != sized, "!= with the operands of a #symmetric == exchanged");
 
     assert(both(1) == 30, "a macro's parameter in a list of targets");
+
+    assert(typed(1, T = float64) == float64, "a number beside the type the call names");
 
     print("ok\n");
 }
