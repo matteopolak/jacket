@@ -178,11 +178,13 @@ stdenv.mkDerivation {
       --out $dir/native-libs/${platform}
     LLVM_PREFIX=${sdk} JACKET_BINDGEN=$dir/jaibindgen $dir/jacket dep fill ${lib.concatStringsSep " " recipes.names} --out $dir/bindings
 
-    makeWrapper $dir/jaic $out/bin/jaic \
-      ${lib.optionalString stdenv.hostPlatform.isDarwin "--set-default JAIC_LINKER ${stdenv.cc}/bin/cc"} \
-      ${libclangDefault} \
-      --suffix PATH : ${toolPath}
-    makeWrapper $dir/jacket $out/bin/jacket ${libclangDefault}
+    # Both find the linker: `jacket build` starts the jaic beside it, not the wrapper.
+    for tool in jaic jacket; do
+      makeWrapper $dir/$tool $out/bin/$tool \
+        ${lib.optionalString stdenv.hostPlatform.isDarwin "--set-default JAIC_LINKER ${stdenv.cc}/bin/cc"} \
+        ${libclangDefault} \
+        --suffix PATH : ${toolPath}
+    done
     makeWrapper $dir/jailsp $out/bin/jailsp
     makeWrapper $dir/jailint $out/bin/jailint
     runHook postInstall
@@ -208,6 +210,15 @@ stdenv.mkDerivation {
     $out/bin/jaic record.jai -exe record
     status=0; ./record || status=$?
     test "$status" = 42
+    popd
+    # As installed, with no compiler on PATH: the wrappers alone find the linker.
+    bare=$(mktemp -d)
+    cp $work/hello.jai $bare/
+    pushd $bare
+    env -i HOME=$bare TMPDIR=$TMPDIR $out/bin/jaic hello.jai -exe by-jaic
+    ./by-jaic | grep -qx 'hello from nix'
+    env -i HOME=$bare TMPDIR=$TMPDIR $out/bin/jacket new app --no-git
+    (cd app && env -i HOME=$bare TMPDIR=$TMPDIR $out/bin/jacket run)
     popd
     # A shipped library is used with no generator, download or cache.
     test -x $out/libexec/jaic/jaibindgen
