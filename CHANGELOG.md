@@ -600,6 +600,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - An Android program can import both `Socket` and `POSIX`.
 - Windows and macOS calls no longer vanish with `ENABLE_ASSERT = false`; `run_command` returns again.
 - File_Watcher keeps watching a folder made again after another was moved away.
+- On Windows, deleting a watched folder reports it removed instead of failing the whole watcher.
 
 #### Bindings
 
