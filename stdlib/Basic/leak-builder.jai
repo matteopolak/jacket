@@ -256,7 +256,7 @@ pool_trace_copy :: (report: *Leak_Report, trace: *Packed_Stack_Trace, options: L
     begin, end := trace_bounds(trace, options);
     count := end - begin;
     result := cast(*Packed_Stack_Trace) report_memory(report, size_of(Packed_Stack_Trace));
-    result.nodes = .{ count, cast(*Stack_Trace_Node) report_memory(report, count * size_of(Stack_Trace_Node)) };
+    result.nodes = .{ count, ifx count then cast(*Stack_Trace_Node) report_memory(report, count * size_of(Stack_Trace_Node)) else null };
     memcpy(result.nodes.data, trace.nodes.data + begin, count * size_of(Stack_Trace_Node));
     for *node, index: result.nodes node.next = ifx index + 1 < result.nodes.count then result.nodes.data + index + 1 else null;
 

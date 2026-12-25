@@ -17,7 +17,8 @@ raw_trace_copy :: (allocator: Allocator, node: *Stack_Trace_Node) -> *Packed_Sta
         debug_break();
     }
 
-    result.nodes = .{ count, cast(*Stack_Trace_Node) (cast(*u8) result + size_of(Packed_Stack_Trace)) };
+    // An empty trace has no first node: callers walk `next` from `nodes.data`.
+    result.nodes = .{ count, ifx count then cast(*Stack_Trace_Node) (cast(*u8) result + size_of(Packed_Stack_Trace)) else null };
     current = node;
 
     for index: 0..count - 1 {
