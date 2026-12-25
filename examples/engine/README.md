@@ -396,6 +396,7 @@ of it. `instantiate_prefab` makes more. Every entity of an instance has a `Prefa
 - **Overrides:** what an instance changes (a field, a component added or removed, an entity deleted) is found by
   comparing it with its prefab (`record_overrides`) and kept on the instance. Saving a scene or a prefab, copying
   entities as text and Play record every instance first, so changes are saved with the scene.
+- **Files:** saving a scene or a prefab replaces its file in one step, so a crash or a full disk leaves the old file.
 - **Updates:** when the prefab changes, through hot reload of its `.prefab` file or a new `save_prefab`, the `prefabs`
   system syncs every instance: the prefab's values apply except the overrides. Edits not recorded yet are recorded
   against the old text first. The root's `Transform` and `Parent` are the instance's own.

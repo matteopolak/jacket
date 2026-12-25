@@ -85,7 +85,7 @@ editor_save_scene :: (ed: *Editor, path: string) -> bool {
     written: bool;
 
     if ed.has_snapshot {
-        written = write_entire_file(path, ed.snapshot);
+        written = write_game_file(path, ed.snapshot);
     } else {
         preview := timeline_suspend_preview(ed);
         written = save_scene(*ed.game.world, *ed.game.assets, path);

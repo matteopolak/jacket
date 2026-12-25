@@ -411,3 +411,25 @@ scene_files_closing_the_window_asks_when_work_would_be_lost :: (t: *Test) {
     expect(ui.quit);
     expect(is_valid(find_entity(*rig.game.world, "Edited")));
 } @test
+
+scene_files_saving_while_playing_replaces_the_old_file :: (t: *Test) {
+    f: Scene_Files;
+
+    open_scene_files(*f);
+    defer close_scene_files(*f);
+    ed := f.ed;
+    old := Fs.join(f.dir.path, "first.old",, temp);
+
+    // Another name for the file of before: written in place, it would change too.
+    assert(file_link(old, f.first));
+    before := file_text(old);
+
+    rename_entity(ed, find_entity(*f.game.world, "first"), "renamed");
+
+    editor_play(ed);
+    expect(editor_save_scene(ed, f.first));
+    editor_stop(ed);
+
+    expect(contains(file_text(f.first), "renamed"));
+    expect_equal(file_text(old), before);
+} @test

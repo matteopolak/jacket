@@ -7,6 +7,7 @@
 #import,dir "../modules/Engine";
 
 Scene_Fs :: #import "Extensions/File";
+Scene_Raw :: #import "File";
 
 // --- Components of the tests: nested structs, enums, flags, arrays, references ---
 
@@ -711,3 +712,46 @@ scene_warns_once_for_each_member_it_cannot_write :: (t: *Test) {
         expect(named == 1, tprint("% is named % times in %", member, named, warnings));
     }
 } @test
+
+// A second name for a file shows how it was saved over: a file written in place changes under both names, a
+// replaced one keeps the old content under the other name, so there is always one whole file.
+saving_replaces_the_old_file :: (t: *Test) {
+    folder, failure := Scene_Fs.make_temp_dir("jacket-engine-save-");
+
+    assert(!Scene_Fs.failed(failure));
+    defer Scene_Fs.remove_temp_dir(*folder);
+
+    game := create_game(.{ window = false, threads = 0, asset_root = folder.path });
+
+    defer destroy_game(game);
+    e := spawn_with(*game.world, Name.{ intern("before") });
+
+    for name: string.["level.scene", "thing.prefab"] {
+        path := Scene_Fs.join(folder.path, name);
+        old := Scene_Fs.join(folder.path, tprint("%.old", name));
+
+        set_name(game, e, "before");
+        expect(scene_save_as(game, e, name, path));
+        assert(Scene_Raw.file_link(old, path));
+
+        set_name(game, e, "after");
+        expect(scene_save_as(game, e, name, path));
+
+        expect(contains(Scene_Fs.read_text(path,, temp), "after"));
+        expect(contains(Scene_Fs.read_text(old,, temp), "before"), tprint("% was written over in place", name));
+        assert(!Scene_Fs.failed(Scene_Fs.erase(old)));
+    }
+
+    // Nothing else is left behind, and a file that cannot be written is reported.
+    entries, _, _ := Scene_Fs.list(folder.path,, temp);
+
+    expect_equal(entries.count, 2);
+    expect(!save_scene(*game.world, *game.assets, Scene_Fs.join(folder.path, "missing", "level.scene")));
+    expect(!is_valid(save_prefab(game, e, "missing/thing.prefab")));
+} @test
+
+// Saves the world as a scene, or `e` as a prefab, by the name of the file.
+scene_save_as :: (game: *Game, e: Entity, name: string, path: string) -> bool {
+    if ends_with(name, ".prefab") return is_valid(save_prefab(game, e, name));
+    return save_scene(*game.world, *game.assets, path);
+}

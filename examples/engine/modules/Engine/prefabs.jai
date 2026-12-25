@@ -114,7 +114,7 @@ add_prefab :: (game: *Game, name: string, text: string) -> Prefab_Handle {
 // `write_file = false` nothing is written and the prefab only lives in memory). The entities
 // become an instance of the prefab: entities without a `Prefab_Instance` get one. If the prefab
 // exists, it is replaced and its other instances update. Returns the prefab, or an empty handle
-// if the file cannot be written.
+// if the file cannot be written (an old file is then as it was).
 save_prefab :: (game: *Game, root: Entity, path: string, write_file := true) -> Prefab_Handle {
     world := *game.world;
     if !alive(world, root) return .{};
@@ -139,7 +139,7 @@ save_prefab :: (game: *Game, root: Entity, path: string, write_file := true) -> 
 
     if write_file {
         full := resolve_asset_path(*game.assets, path);
-        if !File.write_entire_file(full, text) {
+        if !write_game_file(full, text) {
             log("cannot write prefab '%'", full, level = .WARNING);
             return .{};
         }
@@ -449,7 +449,6 @@ store_prefab :: (assets: *Assets, name: string, text: string, path: string, modi
 #scope_file
 
 Basic :: #import "Basic";
-File :: #import "File";
 File_Utilities :: #import "File_Utilities";
 Json :: #import "Extensions/Json";
 Sort :: #import "Sort";

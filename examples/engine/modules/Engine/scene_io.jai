@@ -93,12 +93,12 @@ save_scene :: (world: *World, assets: *Assets, builder: *String_Builder) {
     append(builder, text);
 }
 
-// Writes the scene as JSON to a file. False if the file cannot be written.
+// Writes the scene as JSON to a file. False if the file cannot be written; an old file is then as it was.
 save_scene :: (world: *World, assets: *Assets, path: string) -> bool {
     text := scene_to_string(world, assets);
     defer Basic.free(text.data);
 
-    return File.write_entire_file(path, text);
+    return write_game_file(path, text);
 }
 
 // Creates the scene's entities in the game's world (it does not clear the world first) and
@@ -417,7 +417,6 @@ remap_entities :: (info: *Type_Info, data: *u8, from: [] Entity, to: [] Entity) 
 #scope_file
 
 Basic :: #import "Basic";
-File :: #import "File";
 Json :: #import "Extensions/Json";
 Toml :: #import "Extensions/Toml";
 #import "String";
