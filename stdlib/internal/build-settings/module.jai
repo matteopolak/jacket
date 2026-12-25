@@ -162,6 +162,12 @@ add_linker_arguments :: (options: *Build_Options, arguments: ..string) {
     combined.data = context.allocator.proc(.ALLOCATE, count * size_of(string), 0, null, context.allocator.data);
     combined.count = count;
 
+    if !combined.data && count {
+        context.assertion_failed(#location(), "add_linker_arguments: out of memory");
+
+        return;
+    }
+
     for before combined[it_index] = it;
     for arguments combined[before.count + it_index] = it;
 
