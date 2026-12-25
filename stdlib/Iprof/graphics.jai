@@ -127,6 +127,7 @@ draw :: (x: float, y: float, full_width: float, requested_height: float, config:
 
         if profile_mouse_valid && mouse_x >= x && mouse_x <= x + full_width && mouse_y >= row_y && mouse_y < row_y + step {
             pending_cursor_zone = row.zone;
+            update_cursor = false;
             set_cursor(i);
         }
     }

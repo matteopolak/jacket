@@ -361,6 +361,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 #### Standard library
 
 - On macOS, writing to a child process that closed its input no longer kills a threaded program.
+- `Iprof.select_parent` moves the highlighted row to the parent too.
 - `Iprof` manual mode's first update no longer charges the whole frame to the zones.
 - `Sort.sort_by_key` and `Extensions/Io.read_all` report running out of memory instead of crashing.
 - `add_linker_arguments` reports running out of memory instead of crashing.

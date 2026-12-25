@@ -117,6 +117,16 @@ create_report :: () -> *Report {
         if !row.zone.highlevel row.zone.highlevel = row;
     }
 
+    // `select_parent` asks for the cursor on its zone, wherever this report put that zone's own row.
+    if update_cursor {
+        for row, i: profile_report.records if row.zone == pending_cursor_zone && row.prefix == #char "-" {
+            row_cursor = i;
+            break;
+        }
+
+        update_cursor = false;
+    }
+
     row_cursor = max(cast(s64) 0, min(row_cursor, profile_report.records.count - 1));
     pending_cursor_zone = ifx profile_report.records.count > 0 then profile_report.records[row_cursor].zone else null;
     profile_report.hilight = row_cursor;
