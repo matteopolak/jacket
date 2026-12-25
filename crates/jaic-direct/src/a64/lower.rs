@@ -1089,14 +1089,15 @@ impl<E: Emit> TargetLower for A64Lower<'_, E> {
     fn store_stack_arg(&mut self, ty: Ty, sp_offset: u32, src: PReg) {
         self.out_bytes = self.out_bytes.max(sp_offset + 8);
 
-        let m = self.mem(
-            &Addr {
-                base: AddrBase::Reg(PReg::int(31)),
-                index: None,
-                disp: sp_offset as i32,
-            },
-            width(ty),
-        );
+        // `src` is usually `S0`, which `mem` builds a far address in: build it in `S1` instead.
+        let w = width(ty);
+        let m = match i32::try_from(sp_offset) {
+            Ok(d) if load_offset_ok(w, d) => Mem::offset(Gpr::SP, d),
+            _ => {
+                self.add_const_with(S1, Gpr::SP, i64::from(sp_offset), S1);
+                Mem::offset(S1, 0)
+            }
+        };
 
         self.store_ty(ty, src, m);
     }
