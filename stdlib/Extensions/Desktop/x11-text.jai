@@ -216,10 +216,17 @@ filter_text_key :: (key: *X11.XKeyEvent) -> bool {
     // A shortcut is not text, and neither is a key with Alt or the logo key held.
     if (key.state & (X11.ControlMask | X11.Mod1Mask | X11.Mod4Mask)) != 0 return false;
 
-    bytes: [128] u8;
+    small: [128] u8;
+    bytes: [] u8 = small;
     status: s32;
     symbol: X11.KeySym;
-    count := X11.Xutf8LookupString(found.ic, key, bytes.data, bytes.count, *symbol, *status);
+    count := X11.Xutf8LookupString(found.ic, key, bytes.data, cast(s32) bytes.count, *symbol, *status);
+
+    // A sequence or an input method may commit more than that: the count is then what it needs.
+    if status == X11.XBufferOverflow {
+        bytes = NewArray(count, u8, allocator = temp);
+        count = X11.Xutf8LookupString(found.ic, key, bytes.data, cast(s32) bytes.count, *symbol, *status);
+    }
 
     if status != X11.XLookupChars && status != X11.XLookupBoth return false;
     if count <= 0 || bytes[0] < 32 || bytes[0] == 127 return false;

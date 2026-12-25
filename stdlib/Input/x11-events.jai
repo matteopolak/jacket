@@ -27,7 +27,10 @@ update_window_events :: () {
         if !Link.window_is_ours(display, window) continue;
 
         if native.type == KeyPress || native.type == KeyRelease {
-            x11_handle_key(display, window, *native);
+            // A dead key, or a key of a compose sequence, is taken by the input method: it types nothing itself.
+            composing := native.type == KeyPress && x11_compose(display, window, *native);
+
+            x11_handle_key(display, window, *native, !composing);
         } else if native.type == ButtonPress || native.type == ButtonRelease {
             x11_handle_mouse_button(window, *native);
         } else if native.type == MotionNotify {
@@ -60,7 +63,7 @@ Hooks :: #import "internal/input/x11-hooks";
 Cursor :: #import "internal/input/cursor-mode";
 Connection :: #import "internal/window/connection";
 
-x11_handle_key :: (display: *Display, window: Window, native: *XEvent) {
+x11_handle_key :: (display: *Display, window: Window, native: *XEvent, types: bool) {
     // An auto-repeat arrives as a release immediately followed by an identical press; drop the pair.
     if native.type == KeyRelease && XPending(display) > 0 {
         next: XEvent;
@@ -91,7 +94,7 @@ x11_handle_key :: (display: *Display, window: Window, native: *XEvent) {
 
     if code != .UNKNOWN x11_button(window, code, native.type == KeyPress, repeat, flags);
 
-    if native.type == KeyPress x11_text_input(display, window, *native.xkey, .{ count, bytes.data }, flags);
+    if native.type == KeyPress && types x11_text_input(display, window, *native.xkey, .{ count, bytes.data }, flags);
 }
 
 // The code of a key is that of its unshifted symbol in the layout in use, so Shift does not change it.
@@ -146,10 +149,17 @@ x11_text_input :: (display: *Display, window: Window, key: *XKeyEvent, latin1: s
         return;
     }
 
-    bytes: [128] u8;
+    small: [128] u8;
+    bytes: [] u8 = small;
     status: s32;
     symbol: KeySym;
-    count := Xutf8LookupString(ic, key, bytes.data, bytes.count, *symbol, *status);
+    count := Xutf8LookupString(ic, key, bytes.data, cast(s32) bytes.count, *symbol, *status);
+
+    // A sequence may commit more than that: the count is then what it needs.
+    if status == XBufferOverflow {
+        bytes = Basic.NewArray(count, u8, allocator = Basic.temp);
+        count = Xutf8LookupString(ic, key, bytes.data, cast(s32) bytes.count, *symbol, *status);
+    }
 
     if status != XLookupChars && status != XLookupBoth return;
 
@@ -175,6 +185,23 @@ x11_text_character :: (window: Window, character: u32, flags: Event.Modifier_Fla
     add_to_frame(*events_this_frame, event);
 }
 
+// Offers a key press to Xlib's input method, which holds back the keys of a sequence and then sends one press of no
+// key that types the result. Returns whether it took this one.
+x11_compose :: (display: *Display, window: Window, native: *XEvent) -> bool {
+    ic := text_context(display);
+    if !ic return false;
+
+    // Xlib filters the events of the window a context was made for, so another window needs another context.
+    if window != composing_window {
+        composing_window = window;
+        XDestroyIC(ic);
+        input_context = XCreateIC(input_method, XNInputStyle.data, cast(u64) (XIMPreeditNothing | XIMStatusNothing), XNClientWindow.data, window, XNFocusWindow.data, window, cast(*void) null);
+        ic = input_context;
+    }
+
+    return XFilterEvent(native, None) != 0;
+}
+
 // The context that turns key presses into text in any script. It uses the input method built into Xlib, not one the
 // user's session may run: that one needs every event offered to it first, which `Extensions/Desktop` does for programs
 // that compose text. Null when Xlib cannot open it.
@@ -198,6 +225,7 @@ text_context :: (display: *Display) -> XIC {
 
     XSetLocaleModifiers(previous);
 
+    input_method = method;
     if method input_context = XCreateIC(method, XNInputStyle.data, cast(u64) (XIMPreeditNothing | XIMStatusNothing), cast(*void) null);
 
     return input_context;
@@ -333,6 +361,8 @@ held_in: [NUM_BUTTON_STATES] Window;
 pressed_codes: [256] Key_Code;
 
 input_context: XIC;
+input_method: XIM;
+composing_window: Window;
 text_context_tried: bool;
 
 US_Row :: struct {
