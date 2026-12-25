@@ -1073,7 +1073,12 @@ parse_posix_class :: (p: *Parser) -> [..] Char_Range, is_posix: bool, ok: bool {
 
     p.pos = i + 2;
     ranges_normalize(*ranges);
-    if negate ranges = negate_ranges(p, ranges);
+
+    // Case folding comes first: folding the complement would let the excluded letters back in.
+    if negate {
+        if p.flags.case_insensitive ranges = fold_ranges(p, ranges);
+        ranges = negate_ranges(p, ranges);
+    }
 
     return ranges, true, true;
 }
