@@ -955,6 +955,11 @@ impl Compiler {
 
         let mut own: Vec<(String, Arc<super::ProgramFileKeys>)> = Vec::new();
         let mut closed = true;
+        // A test or an example may lie in the library's folder and is a program all the same.
+        let main = self
+            .ns
+            .main_module
+            .map_or_default(|m| self.ns.modules[m.0 as usize].files.clone());
 
         let listed: Vec<(SourcePath, FileId)> = self
             .src
@@ -968,7 +973,7 @@ impl Compiler {
                 SourcePath::File(path) => {
                     let canonical = self.src.canon(path);
 
-                    if self.library_platform(&canonical).is_none() {
+                    if self.library_platform(&canonical).is_none() || main.contains(id) {
                         match self.program_file_keys(*id) {
                             Some(keys) => {
                                 own.push((canonical.to_string_lossy().into_owned(), keys));

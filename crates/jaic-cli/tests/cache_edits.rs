@@ -786,6 +786,47 @@ fn a_changed_build_option_shows_in_the_programs_bodies() {
     }
 }
 
+/// The tests and examples of a module lie in the library's folder, and are programs all the same.
+#[test]
+fn two_programs_in_the_librarys_folder_do_not_take_each_others_bodies() {
+    let dir = test_support::TempDir::new("cache-library-programs");
+    let dir = std::fs::canonicalize(dir.path()).unwrap();
+    let library = library(&dir);
+    let tests = library.join("Zed/tests");
+    let cache = dir.join("cache");
+
+    std::fs::create_dir_all(&tests).unwrap();
+
+    for name in ["first", "second"] {
+        std::fs::write(
+            tests.join(format!("{name}.jai")),
+            format!("#import \"Basic\";\nmain :: () {{ print(\"{name}\\n\"); }}\n"),
+        )
+        .unwrap();
+    }
+
+    for name in ["first", "second", "first"] {
+        let exe = dir.join(format!("program{}", std::env::consts::EXE_SUFFIX));
+
+        std::fs::remove_file(&exe).ok();
+
+        let output = test_support::jaic!()
+            .env("JAIC_STDLIB", &library)
+            .arg(tests.join(format!("{name}.jai")))
+            .args(["-quiet", "-exe"])
+            .arg(&exe)
+            .arg("-cache")
+            .arg(&cache)
+            .output()
+            .unwrap();
+
+        assert!(output.status.success(), "{output:?}");
+        let ran = std::process::Command::new(&exe).output().unwrap();
+
+        assert_eq!(String::from_utf8_lossy(&ran.stdout).trim(), name);
+    }
+}
+
 /// What a build keeps is tied to what it read, not to what the file is when the build ends.
 #[test]
 fn a_library_file_that_changes_during_a_build_shows_in_the_next() {
