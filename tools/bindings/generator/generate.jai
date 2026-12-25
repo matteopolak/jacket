@@ -310,14 +310,6 @@ MODULES :: Module.[
         preamble = "libmbedtls :: #library,system \"mbedtls\";\n#if OS == .WINDOWS {\n    link_bcrypt :: #library,system,link_always \"bcrypt\"; @native(external)\n    link_ws2_32 :: #library,system,link_always \"ws2_32\"; @native(external)\n}",
     },
     .{
-        name = "harfbuzz",
-        headers = .["harfbuzz/src/hb.h"],
-        library = "libharfbuzz",
-        // The allocator the library uses: `size_t` is as wide as a pointer, and nothing outside it needs these.
-        omit = .["hb_malloc", "hb_calloc", "hb_realloc", "hb_free"],
-        preamble = "libharfbuzz :: #library,system \"harfbuzz\";",
-    },
-    .{
         name = "DirectSound",
         folder = "mingw_w64/mingw-w64-headers/include",
         headers = .["mmsystem.h", "mmreg.h", "dsound.h", "ksmedia.h"],

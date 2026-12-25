@@ -20,7 +20,7 @@ SDL3_image's module reads PNG and JPEG with the decoders in its source and WebP 
 
 SDL3_ttf's module draws text with the `freetype` recipe and shapes it with the `harfbuzz` recipe. Color emoji that a font stores as SVG are drawn by plutosvg, which the library includes.
 
-HarfBuzz's module has `hb-ft.h`, which shapes text with a face that FreeType opened, so it is built with the `freetype` recipe.
+HarfBuzz's module has `hb-ft.h`, which shapes text with a face that FreeType opened, so it is built with the `freetype` recipe. `Extensions/Bindings/HarfBuzz/Core`, which the standard library's `harfbuzz` module is, leaves `hb-ft.h` out and needs no FreeType.
 
 SDL3_mixer's module decodes WAV, AIFF, VOC, AU, FLAC, MP3, Ogg Vorbis, Opus, WavPack, MIDI and MOD, S3M, XM and IT modules. MIDI needs TiMidity instrument files, which the library does not include. Game console formats need libgme, which is under the LGPL, so loading them fails.
 
@@ -236,6 +236,8 @@ functions = true
 ```
 
 `Extensions/Bindings/Vulkan` then has everything, and `Extensions/Bindings/Vulkan/No_Prototypes` everything but the functions. A module with a parameter chooses between the two. The two declare types of their own, so a program should use one of them.
+
+`dependencies` names the recipes of `[dependencies]` that only the group's declarations use: the other files do not import them, and the module without the group does not link them. `Extensions/Bindings/HarfBuzz/Core` has no `hb-ft.h`, so a program that imports it needs no FreeType.
 
 A group needs a name that is not another's, a `without`, and something to select. `exported`, `record-aliases`, `record-constants` and `wrapper-prefix` do not work with groups.
 

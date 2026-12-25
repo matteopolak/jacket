@@ -34,11 +34,20 @@ library = "libharfbuzz"
 # The allocator the library uses, which nothing outside it needs.
 omit = ["hb_malloc", "hb_calloc", "hb_realloc", "hb_free"]
 
+# `hb-ft.h` alone names FreeType's types, so the module without it neither imports nor links FreeType.
+[[bindings.groups]]
+name = "freetype"
+without = "Core"
+paths = ["hb-ft.h"]
+dependencies = ["freetype"]
+
 [build]
 exports = ["hb_"]
 include = ["src", "@freetype/include"]
-defines = ["HAVE_FREETYPE"]
-units = ["src/harfbuzz.cc"]
+# `hb-ft.cc` is a unit of its own, so that only a program that calls it links FreeType. `harfbuzz.cc` includes
+# it too and, without the define, compiles it to nothing.
+units = ["src/harfbuzz.cc", "src/hb-ft.cc"]
+unit-flags = { "src/hb-ft.cc" = ["-DHAVE_FREETYPE"] }
 
 [build.linux]
 defines = ["HAVE_PTHREAD"]

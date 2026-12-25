@@ -130,11 +130,15 @@ impl Resolved {
     pub fn key(&self, inputs: &KeyInputs) -> String {
         // Strings, numbers and maps with string keys always serialize.
         let mut text =
-            serde_json::to_string(&(FORMAT, self, preamble(self), inputs)).unwrap_or_default();
+            serde_json::to_string(&(FORMAT, self, preamble(self, ""), inputs)).unwrap_or_default();
 
         // The generator does not read these names, so `self` does not serialize them.
         for (file, without) in self.bindings.optional_files() {
             text.push_str(&format!("\n{file} {without}"));
+        }
+
+        for group in &self.bindings.groups {
+            text.push_str(&format!("\n{} {:?}", group.name, group.dependencies));
         }
 
         crate::sha256::hex_of(text.as_bytes())[..24].to_string()
@@ -722,12 +726,22 @@ fn said(output: &std::process::Output) -> String {
 }
 
 /// The text before the declarations: the imports, the library they bind, the system libraries it
-/// needs and the recipe's own.
-pub(super) fn preamble(resolved: &Resolved) -> String {
+/// needs and the recipe's own, for the file of the group `group` (empty for the declarations in none).
+pub(super) fn preamble(resolved: &Resolved, group: &str) -> String {
     let bindings = &resolved.bindings;
+    // The modules of the dependencies that only another file's declarations use.
+    let theirs: Vec<String> = bindings
+        .groups
+        .iter()
+        .filter(|other| other.name != group)
+        .flat_map(|other| &other.dependencies)
+        .filter_map(|name| Recipe::find(name).ok())
+        .map(|recipe| recipe.import())
+        .collect();
     let mut lines: Vec<String> = bindings
         .imports
         .iter()
+        .filter(|module| !theirs.contains(module))
         .map(|module| format!("#import \"{module}\";"))
         .collect();
 
@@ -788,7 +802,7 @@ fn request(
     };
 
     bindings.name.clone_from(&resolved.name);
-    bindings.preamble = preamble(resolved);
+    bindings.preamble = preamble(resolved, group);
 
     if bindings.folder.is_empty() {
         for header in &mut bindings.headers {
@@ -1114,6 +1128,22 @@ fn finish(
     let optional: Vec<(String, &str)> = resolved.bindings.optional_files().collect();
     // The text of a module without the file `left_out`, whose files are at `above`.
     let module = |left_out: &str, above: &str| {
+        // A library that only the group left out uses is not linked.
+        let unused = resolved
+            .bindings
+            .groups
+            .iter()
+            .filter(|group| group.name == left_out)
+            .flat_map(|group| &group.dependencies);
+        let needs: Vec<String> = needs
+            .iter()
+            .filter(|need| {
+                !unused
+                    .clone()
+                    .any(|name| need.ends_with(&format!("lib{name}")))
+            })
+            .cloned()
+            .collect();
         let files = std::iter::once("declarations.jai".to_string())
             .chain(
                 optional
@@ -1129,7 +1159,7 @@ fn finish(
         format!(
             "{} from its recipe. Do not edit.\n\n{loads}{}",
             header(&resolved.name, &resolved.version),
-            links(needs)
+            links(&needs)
         )
     };
 

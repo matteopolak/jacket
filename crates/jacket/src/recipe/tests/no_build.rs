@@ -133,7 +133,7 @@ fn a_recipe_that_binds_types_only_names_no_library() {
     let resolved = recipe.resolve("1.0.0", System::Linux).unwrap();
 
     assert!(resolved.binds_types_only());
-    assert!(!super::build::preamble(&resolved).contains("#library"));
+    assert!(!super::build::preamble(&resolved, "").contains("#library"));
 
     for text in [
         types.replace(

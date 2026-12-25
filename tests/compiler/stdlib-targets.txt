@@ -8,8 +8,8 @@
 skip Default_Metaprogram
 
 # Bindings to native libraries that have no wasm build.
-Curl wasm: Curl/declarations.jai: unknown identifier `time_t`
-Mail wasm: Curl/declarations.jai: unknown identifier `time_t`
+Curl wasm: ../bindings/any/Extensions/Bindings/Curl/declarations/macos.jai: unknown identifier `time_t`
+Mail wasm: ../bindings/any/Extensions/Bindings/Curl/declarations/macos.jai: unknown identifier `time_t`
 
 # Modules for other platforms or CPUs, and procedures that stop the build on a target they do not support.
 Android ios-arm64: Android/module.jai: #assert failed: Android requires its documented native platform
@@ -334,10 +334,3 @@ Extensions/Grpc linux-x86: Extensions/Tls/module.jai: #assert failed: Extensions
 Extensions/Http linux-x86: Extensions/Tls/module.jai: #assert failed: Extensions/Tls binds mbedTLS, which has no 32-bit build
 Extensions/WebSocket linux-x86: Extensions/Tls/module.jai: #assert failed: Extensions/Tls binds mbedTLS, which has no 32-bit build
 rpmalloc linux-x86: internal/bindings/rpmalloc-sdk/module.jai: #assert failed: The private rpmalloc SDK backend requires the verified 64-bit C ABI
-
-# Declarations with the layouts of 64-bit CPUs alone. Their recipes have the layouts of each target: the lines go when
-# the modules import those.
-Extensions/Allocators linux-x86: ../bindings/any/Extensions/Bindings/Mimalloc/declarations.jai: #assert failed: `(size_of(mi_heap_area_s) == 56)` is false
-Extensions/Font linux-x86: harfbuzz/declarations.jai: #assert failed: `(size_of(hb_color_line_t) == 104)` is false
-Extensions/UI linux-x86: harfbuzz/declarations.jai: #assert failed: `(size_of(hb_color_line_t) == 104)` is false
-harfbuzz linux-x86: harfbuzz/declarations.jai: #assert failed: `(size_of(hb_color_line_t) == 104)` is false

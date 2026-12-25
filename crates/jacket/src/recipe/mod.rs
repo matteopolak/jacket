@@ -758,7 +758,7 @@ impl Recipe {
         check_paths(&sources, &dependencies, &bindings, &build)?;
 
         check_exports(&build)?;
-        check_groups(&bindings)?;
+        check_groups(&bindings, &dependencies)?;
         check_procedure_tables(&bindings)?;
 
         if build.cmake.is_some() && !(build.headers.is_empty() && build.forced_includes.is_empty())
@@ -893,7 +893,10 @@ fn extras(tables: &Table) -> Result<Vec<Extra>, String> {
 }
 
 /// Each group of declarations has a file and a module of its own, and declarations in it.
-fn check_groups(bindings: &Bindings) -> Result<(), String> {
+fn check_groups(
+    bindings: &Bindings,
+    dependencies: &BTreeMap<String, String>,
+) -> Result<(), String> {
     let groups = &bindings.groups;
 
     for (place, group) in groups.iter().enumerate() {
@@ -924,6 +927,16 @@ fn check_groups(bindings: &Bindings) -> Result<(), String> {
             return Err(format!(
                 "the groups `{}` and `{name}` share a name",
                 same.name
+            ));
+        }
+
+        if let Some(other) = group
+            .dependencies
+            .iter()
+            .find(|needed| !dependencies.contains_key(*needed))
+        {
+            return Err(format!(
+                "the group `{name}` names `{other}`, which is not in `[dependencies]`"
             ));
         }
 

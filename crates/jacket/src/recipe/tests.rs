@@ -142,7 +142,7 @@ fn a_linked_library_gets_a_valid_name() {
         "[build]\nlibraries = [\"stdc++\", \"X11-xcb\", \"m\"]",
     );
     let resolved = parse(&text).unwrap().resolve("1.0", System::Linux).unwrap();
-    let written = super::build::preamble(&resolved);
+    let written = super::build::preamble(&resolved, "");
 
     for (name, library) in [("stdc__", "stdc++"), ("x11_xcb", "X11-xcb"), ("m", "m")] {
         let line = format!("link_{name} :: #library,system,link_always \"{library}\";");

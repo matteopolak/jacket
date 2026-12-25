@@ -76,7 +76,6 @@ def ios_target(cpu='arm64', simulator=False):
 MODULES = {
     'rpmalloc': ['rpmalloc'],
     'mbedtls': ['mbedtls'],
-    'harfbuzz': ['harfbuzz'],
     'DirectSound': ['mingw_w64'],
     'dxgi': ['mingw_w64'],
     'd3d_common': ['mingw_w64'],
@@ -178,7 +177,7 @@ SYSTEM_PARTS = {
 # Bindings of C libraries whose records follow the width of a pointer or of `size_t`. Each is read for the host (`declarations.jai`),
 # for every Linux CPU (`declarations/linux.jai`) and for WebAssembly's memory (`declarations/wasm.jai`), so the 32-bit
 # targets have layouts of their own.
-CPU_MERGED = {'Windows', 'harfbuzz', 'POSIX_macos', 'POSIX_ios', 'POSIX_linux', 'POSIX_android', 'WebGPU', 'ObjC_Runtime', 'WASI_Libc', 'WASI_Socket_Libc', *SYSTEM_PARTS}
+CPU_MERGED = {'Windows', 'POSIX_macos', 'POSIX_ios', 'POSIX_linux', 'POSIX_android', 'WebGPU', 'ObjC_Runtime', 'WASI_Libc', 'WASI_Socket_Libc', *SYSTEM_PARTS}
 CPU_ORDER = ['x64', 'arm64', 'x86', 'arm', 'powerpc64', 's390x', 'wasm32', 'wasm64']
 CPU_FILE = re.compile(r'^(?P<stem>.+)-(?P<cpu>x64|arm64|x86|arm|powerpc64|s390x|wasm32|wasm64)(?P<group>-[a-z0-9_]+)?\.jai$')
 
@@ -343,12 +342,6 @@ LINUX_CPUS = {
 HOST_AND_LINUX = {'ImGui', 'nvidia_aftermath'}
 LINUX_MODULES = {'POSIX_linux': 'POSIX', 'ImGui': 'ImGui',
                  'nvidia_aftermath': 'nvidia_aftermath'}
-
-# Modules with a WebAssembly file, `declarations/wasm.jai`, and the library of tools/bindings/sources.json they bind.
-# Their headers are read for each memory width as `build_native_libs.py` compiles the library for it: freestanding,
-# against the C library header of tools/native_libs/wasm, with the defines of the library's `wasm` section.
-WASM_MODULES = {'harfbuzz': 'harfbuzz'}
-WASM_SUPPORT = ROOT / 'tools' / 'native_libs' / 'wasm'
 
 # `POSIX_android` is one file per CPU, each read from the NDK sysroot (the `android_ndk` pin): the clang target (the
 # lowest API level the stdlib supports) and the folder of the sysroot that holds that CPU's headers.
@@ -1105,13 +1098,6 @@ def main():
                 outputs = [('declarations.jai', 'Operating_System_Tag.LINUX',
                             [f'--target={triple}', '-nostdlibinc', f'-isystem{root / "usr/include"}'])]
                 sysroots['declarations.jai'] = root
-            if module in WASM_MODULES:
-                wasm = MANIFEST.data['libraries'][WASM_MODULES[module]]['wasm']
-                headers = [f'-isystem{WASM_SUPPORT / d}' for d in wasm.get('include', [])] + [f'-isystem{WASM_SUPPORT}']
-                for cpu in ('wasm32', 'wasm64'):
-                    outputs.append((f'declarations/wasm-{cpu}.jai', 'Operating_System_Tag.WASM',
-                                    [f'--target={cpu}-unknown-unknown', '-nostdlibinc', *headers,
-                                     *(f'-D{d}' for d in wasm.get('defines', []))]))
             if module in WINDOWS:
                 outputs.append(('declarations/windows.jai', 'Operating_System_Tag.WINDOWS',
                                 msvc_arguments(windows) if module in MSVC_CXX else windows))

@@ -244,6 +244,10 @@ pub struct Group {
     /// The module in the library's folder that has every declaration but these.
     #[serde(skip_serializing)]
     pub without: String,
+    /// The recipes of `[dependencies]` that only these declarations use: the other files do not import
+    /// them, and the module without the group does not link them.
+    #[serde(skip_serializing)]
+    pub dependencies: Vec<String>,
     pub functions: bool,
     pub unlocated_functions: bool,
     pub names: Vec<String>,

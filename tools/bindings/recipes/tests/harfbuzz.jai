@@ -43,7 +43,7 @@ main :: () {
     text := "jacket";
     buffer := hb_buffer_create();
 
-    hb_buffer_add_utf8(buffer, text.data, xx text.count, 0, xx text.count);
+    hb_buffer_add_utf8(buffer, text.data, cast(s32) text.count, 0, cast(s32) text.count);
     hb_buffer_guess_segment_properties(buffer);
     assert(hb_buffer_get_direction(buffer) == .LTR);
     hb_shape(hb_font_get_empty(), buffer, null, 0);
