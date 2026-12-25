@@ -181,12 +181,21 @@ impl Compiler {
 
         let covered = match self.src.sources.try_get(file).map(|s| &s.path) {
             Some(SourcePath::File(path)) => self.options.stdlib_root().is_none_or(|stdlib| {
-                !within(path, stdlib)
-                    && !self
-                        .src
-                        .fs
-                        .canonical(path)
-                        .starts_with(self.src.fs.canonical(stdlib))
+                // The standard library, the bindings an installation has beside it and the
+                // builds of the project's bindings are libraries, not the program's own.
+                let installed = stdlib.parent().map(|dir| dir.join("bindings"));
+                let libraries = std::iter::once(stdlib).chain(installed.as_deref()).chain(
+                    self.options
+                        .bindings
+                        .built
+                        .iter()
+                        .map(|(_, dir)| dir.as_path()),
+                );
+                let canonical = self.src.fs.canonical(path);
+
+                !libraries.into_iter().any(|dir| {
+                    within(path, dir) || canonical.starts_with(self.src.fs.canonical(dir))
+                })
             }),
             _ => false,
         };
