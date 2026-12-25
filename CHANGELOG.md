@@ -703,6 +703,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - `Mail`: long recipient lists, subjects and names are folded, so servers do not refuse the line.
 - `Extensions/File`: `trash` leaves no `.trashinfo` file when the move fails.
 - `Extensions/Io`: closing a socket on another thread wakes the fibers that wait on it with `.CLOSED`.
+- `Extensions/Gltf` checks a file in time that grows with its size, however often its parts are shared
 
 #### Bindings
 

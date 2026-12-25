@@ -53,7 +53,7 @@ Gltf_Error :: struct {
 // ```
 Gltf_Options :: struct {
     max_size: s64 = 64 * 1024 * 1024; // input bytes
-    max_buffer_bytes: s64 = 512 * 1024 * 1024; // all buffers together, and the values all accessors read from them
+    max_buffer_bytes: s64 = 512 * 1024 * 1024; // all buffers together, the values all accessors read from them, and the pairs of joints and weights meshes use
     max_count: s64 = 1000000; // objects in the whole document
     max_depth: s64 = 64; // JSON nesting
 }
@@ -403,6 +403,8 @@ resolve_resource :: (uri: string, resolver: Gltf_Resolver, limit: s64, image: bo
 }
 
 validate_images :: (asset: *Gltf_Asset, resolver: Gltf_Resolver, options: Gltf_Options, total: s64) -> Gltf_Error {
+    types := image_types(*asset.document);
+
     for image, i: asset.document.images {
         p := tprint("/images/%", i);
         data: string;
@@ -422,7 +424,7 @@ validate_images :: (asset: *Gltf_Asset, resolver: Gltf_Resolver, options: Gltf_O
 
         mime := image_type(data);
 
-        if !image_type_allowed(*asset.document, mime) || (image.mime_type.count && image.mime_type != mime) || (begins_with(image.uri, "data:") && !begins_with(image.uri, tprint("data:%;", mime))) return failure(.INVALID, "image format and MIME type must agree", p);
+        if !image_type_allowed(types, mime) || (image.mime_type.count && image.mime_type != mime) || (begins_with(image.uri, "data:") && !begins_with(image.uri, tprint("data:%;", mime))) return failure(.INVALID, "image format and MIME type must agree", p);
 
         // `Extensions/Image` reads neither extension format, so their signature is all that is checked.
         if mime != "image/png" && mime != "image/jpeg" continue;
