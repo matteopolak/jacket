@@ -332,5 +332,19 @@
     "mode": "check_error",
     "expected_stderr_contains": "Duplicate case",
     "expected_error_reason": "Two equal cases of a #if switch."
+  },
+  {
+    "name": "using-only-enum",
+    "main": "cases/using-only-enum/main.jai",
+    "mode": "check_error",
+    "expected_stderr_contains": "type `E` has no member `Nope`",
+    "expected_error_reason": "using,only names a member the aggregate does not have."
+  },
+  {
+    "name": "using-only-struct",
+    "main": "cases/using-only-struct/main.jai",
+    "mode": "check_error",
+    "expected_stderr_contains": "type `S` has no member `Nope`",
+    "expected_error_reason": "using,only names a member the aggregate does not have."
   }
 ]

@@ -287,6 +287,8 @@ impl Compiler {
                 "name another enum, as in `using Color;`",
             );
         };
+
+        self.reject_missing_only_names(source, &filter)?;
         let strict = self.ty.types.enums[source_id.0 as usize]
             .loose_of
             .map_or(source_id, |t| match self.ty.types.kind(t) {

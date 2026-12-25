@@ -201,6 +201,34 @@ impl Compiler {
         Ok(names)
     }
 
+    /// A name `only` asks an aggregate for has to be one it has.
+    pub(super) fn reject_missing_only_names(
+        &mut self,
+        ty: TypeId,
+        filter: &ast::UsingFilter,
+    ) -> Result<()> {
+        let ast::UsingFilter::Only(names) = filter else {
+            return Ok(());
+        };
+        let ty = self.ty.types.pointee(ty).unwrap_or(ty);
+
+        for name in names {
+            if !self.type_has_member(ty, name.name)? {
+                return err(
+                    Code::NoMember,
+                    name.span,
+                    format!(
+                        "type `{}` has no member `{}`",
+                        self.ty.types.name(ty),
+                        name.name
+                    ),
+                );
+            }
+        }
+
+        Ok(())
+    }
+
     pub(super) fn filter_using_entry(
         &mut self,
         scope: ScopeId,
@@ -254,7 +282,17 @@ impl Compiler {
 
             self.map_member_names(scope, expr, mapper, &names, span)?
         } else {
-            self.resolve_name_filter(scope, filter)?
+            let resolved = self.resolve_name_filter(scope, filter)?;
+
+            if let UsingEntry::Place {
+                ty, ..
+            }
+            | UsingEntry::Type(ty) = entry
+            {
+                self.reject_missing_only_names(ty, &resolved)?;
+            }
+
+            resolved
         };
         Ok(UsingEntry::Filtered(Box::new(entry), Arc::new(filter)))
     }
