@@ -7,7 +7,6 @@ import json
 import os
 from pathlib import Path
 import platform
-import shlex
 import subprocess
 import sys
 
@@ -16,9 +15,7 @@ from binding_providers.build_dependencies import INPUTS
 from binding_providers.rpmalloc_profiles import PROFILES, c_definitions
 from binding_providers.build_rpmalloc import platform_c_flags
 from toolkit.hashing import sha256_file
-from toolkit.host import require_tool
 from toolkit.repo import ROOT
-from toolkit.upstream import Manifest
 
 
 def selected_libraries():
@@ -39,46 +36,38 @@ def selected_libraries():
     return sorted(selected), [profiles[name] for name in names], manifest["native_abi"]
 
 
-# Probes this script builds that are not libraries of `build_dependencies.py`: the ABI probe against FreeType and the
-# vendored sources, and the rpmalloc counter probes against the profile libraries.
-ABI_PROBE = "abi_probe"
-ABI_PROBE_LIBRARIES = {"lz4", "xxhash070", "meshoptimizer", "mojoshader"}
+# Probes this script builds that are not libraries of `build_dependencies.py`: the rpmalloc counter probes against the
+# profile libraries.
 COUNTER_PROBES = {"rpmalloc_live_config_probe", "rpmalloc_adaptive_probe"}
 
 
 def provided_names():
     """Every name a test can link that this script builds (what `--library` accepts)."""
     libraries, _, _ = selected_libraries()
-    return {*libraries, ABI_PROBE, *COUNTER_PROBES}
+    return {*libraries, *COUNTER_PROBES}
 
 
 def select(requested, libraries, profiles):
-    """What to build for the probes `requested` (all when none): (libraries, profiles, whether the ABI probe, whether
-    the counter probes).
+    """What to build for the probes `requested` (all when none): (libraries, profiles, whether the counter probes).
 
-    A probe brings the libraries it is built from (the ABI probe the vendored sources it includes, the counter probes
-    the rpmalloc profiles), and nothing else, so the pinned archives of the others are never fetched.
+    A counter probe brings the rpmalloc profiles it is built from and nothing else, so the pinned archives of the others
+    are never fetched.
 
         >>> select(["stb_image"], ["lz4", "stb_image"], [])
-        (['stb_image'], [], False, False)
-        >>> select(["abi_probe"], ["lz4", "xxhash070", "meshoptimizer", "mojoshader", "imgui"], [])[0]
-        ['lz4', 'meshoptimizer', 'mojoshader', 'xxhash070']
+        (['stb_image'], [], False)
     """
     if not requested:
-        return libraries, profiles, True, True
+        return libraries, profiles, True
     asked = set(requested)
-    unknown = asked - set(libraries) - {ABI_PROBE} - COUNTER_PROBES
+    unknown = asked - set(libraries) - COUNTER_PROBES
     if unknown:
         raise ValueError("not provided by this script: " + ", ".join(sorted(unknown)))
     chosen = asked & set(libraries)
-    abi = ABI_PROBE in asked
     counters = bool(asked & COUNTER_PROBES)
-    if abi:
-        chosen |= ABI_PROBE_LIBRARIES
     if counters:
         chosen |= {name for p in profiles for name in (p["sdk"], p["callbacks"])}
     used = [p for p in profiles if p["sdk"] in chosen or p["callbacks"] in chosen]
-    return sorted(chosen), used, abi, counters
+    return sorted(chosen), used, counters
 
 
 def build_counter_probes(output, profiles):
@@ -230,15 +219,9 @@ def main():
         )
     all_libraries, all_profiles, abi = selected_libraries()
     try:
-        libraries, profiles, with_abi_probe, with_counters = select(args.library, all_libraries, all_profiles)
+        libraries, profiles, with_counters = select(args.library, all_libraries, all_profiles)
     except ValueError as error:
         parser.error(str(error))
-    if with_abi_probe:
-        # The ABI probe compiles against FreeType; check before building anything.
-        pkg_config = require_tool(
-            "pkg-config",
-            "install pkg-config and FreeType (`brew install pkg-config freetype`, or `apt install pkg-config libfreetype-dev`)",
-        )
     input_files = [
         Path(__file__).resolve(),
         ROOT / "tools/binding_providers/ci-rpmalloc-profiles.json",
@@ -247,7 +230,6 @@ def main():
         ROOT / "tools/binding_providers/prepare_rpmalloc.py",
         ROOT / "tools/binding_providers/rpmalloc_profiles.py",
         ROOT / "tools/binding_providers/config.py",
-        ROOT / "stdlib/Bindings_Generator/tests/driven/sdk/abi_probe.c",
         ROOT / "stdlib/Bindings_Generator/tests/driven/sdk/rpmalloc_live_config_probe.c",
         ROOT / "stdlib/Bindings_Generator/tests/driven/sdk/rpmalloc_adaptive_probe.c",
     ]
@@ -281,47 +263,6 @@ def main():
     if with_counters:
         build_counter_probes(output, all_profiles)
     suffix = "dylib" if platform.system() == "Darwin" else "so"
-    compile_command = None
-    if with_abi_probe:
-        vendor = ROOT / ".work/vendor"
-        pins = Manifest()
-        includes = [
-            vendor / "lz4/lib",
-            vendor / "xxhash070",
-            vendor / "meshoptimizer/src",
-            vendor / pins.pin("mojoshader")["archive"]["root"],
-        ]
-        font_flags = shlex.split(
-            subprocess.check_output([pkg_config, "--cflags", "freetype2"], text=True, encoding="utf-8")
-        )
-        flags = ["-dynamiclib"] if platform.system() == "Darwin" else ["-shared", "-fPIC"]
-        probe = output / ("libabi_probe." + suffix)
-        compile_command = ["cc", "-Wall", "-Wextra", "-Werror", *flags, *font_flags]
-        for include in includes:
-            compile_command += ["-isystem", str(include)]
-        compile_command += [
-            str(ROOT / "stdlib/Bindings_Generator/tests/driven/sdk/abi_probe.c"),
-            "-o",
-            str(probe),
-        ]
-        subprocess.run(compile_command, check=True)
-        # The compiler links a named `#library` from the static `lib<name>.a` in the native
-        # directories, so the probe is also published as an archive.
-        probe_object = output / "abi_probe.o"
-        static_command = [
-            "cc",
-            "-Wall",
-            "-Wextra",
-            "-Werror",
-            "-fPIC",
-            "-c",
-            *font_flags,
-        ]
-        for include in includes:
-            static_command += ["-isystem", str(include)]
-        static_command += [str(ROOT / "stdlib/Bindings_Generator/tests/driven/sdk/abi_probe.c"), "-o", str(probe_object)]
-        subprocess.run(static_command, check=True)
-        subprocess.run(["ar", "rcs", str(output / "libabi_probe.a"), str(probe_object)], check=True)
     queries = []
     keys = [
         "statistics",
@@ -368,7 +309,6 @@ def main():
                 "native_abi": abi,
                 "source_inputs": source_hashes,
                 "assets": hashes,
-                "abi_probe_command": compile_command,
                 "qualification": "Actual native ABI flag queries only; not allocator lifecycle, full SDK, sanitizer or platform runtime proof",
             },
             indent=2,

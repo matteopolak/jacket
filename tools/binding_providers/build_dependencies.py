@@ -40,7 +40,7 @@ INPUTS = {
     'binding_rpmalloc_callbacks_nostats': {'rpmalloc'},
     'rpmalloc_callback_probe': {'rpmalloc'}, 'rpmalloc_storage_probe': {'rpmalloc'},
     'fsevents_context_probe': set(),
-    'posix_abi_probe': set(), 'imgui_abi_probe': {'imgui'},
+    'posix_abi_probe': set(), 'posix_stream_probe': set(), 'imgui_abi_probe': {'imgui'},
 }
 
 LIBRARY_DEPENDENCIES = {
@@ -145,6 +145,12 @@ def main():
         run(['cc','-dynamiclib',ROOT/'stdlib/Bindings_Generator/tests/driven/sdk/apple_abi_probe.m',
              '-framework','Foundation','-framework','Metal',
              '-o',args.output/'libapple_abi_probe.dylib'])
+        # What the AppKit and Metal tests ask Apple's own frameworks through.
+        for name in ('appkit_probe', 'appkit_ui_probe', 'appkit_receiver_probe', 'appkit_backing_scale_probe',
+                     'appkit_metal_contract_probe', 'metal_attachment_probe', 'metal_resource_probe'):
+            run(['cc','-dynamiclib',ROOT/f'stdlib/Bindings_Generator/tests/driven/sdk/{name}.m',
+                 '-framework','AppKit','-framework','Metal','-framework','QuartzCore',
+                 '-o',args.output/f'lib{name}.dylib'])
     runtime_sdl_headers = (prepare_runtime_headers(
         vendor/manifest['sdl2-runtime-headers']['archive']['root'],
         args.output/'sdl2-runtime-headers')
@@ -160,6 +166,7 @@ def main():
         'sdl_abi_probe': [ROOT/'stdlib/Bindings_Generator/tests/driven/sdk/sdl_abi_probe.c'],
         'sdl_runtime_abi_probe': [ROOT/'stdlib/Bindings_Generator/tests/driven/sdk/sdl_runtime_abi_probe.c'],
         'posix_abi_probe': [ROOT/'stdlib/Bindings_Generator/tests/driven/sdk/posix_abi_probe.c'],
+        'posix_stream_probe': [ROOT/'stdlib/Bindings_Generator/tests/driven/sdk/posix_stream_probe.c'],
         'rpmalloc_sdk_probe': [ROOT/'stdlib/Bindings_Generator/tests/driven/sdk/generated/rpmalloc_sdk_probe.c'],
         'rpmalloc_callback_probe': [ROOT/'stdlib/Bindings_Generator/tests/driven/sdk/rpmalloc_callback_probe.c',
                                    ROOT/'stdlib/Bindings_Generator/tests/driven/sdk/rpmalloc_sdk_config_probe.c'],

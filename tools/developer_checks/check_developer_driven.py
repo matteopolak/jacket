@@ -32,14 +32,9 @@ from repo_output import output_dir
 # The files that name programs without running them: this check and the ones that read its tables.
 OWN_FILES = {"check_developer_driven.py", "test_developer_tools.py", "driven_sources.py"}
 
-SDK_REASON = (
-    "built against the pinned third-party libraries and platform probes that tools/binding_providers/"
-    "build_dependencies.py compiles from downloaded sources for the target platform"
-)
-
 # Programs this host cannot run: a pattern over the name relative to its `tests/driven` folder, and the reason.
 NOT_RUN = [
-    (r"^sdk/", SDK_REASON),
+    (r"^sdk/(gl-context|dxc-compile-unit)\.jai$|^sdk/negative/", "stale: written against names or behaviour that have changed"),
     (
         r"^(bindings-canonical-(bridge|driver|libraries)|bindings-public-cpp-bridge|generator-opaque-printer|"
         r"generator-platform-logical(-output)?|debug-(break-once|final-contract)|generator-runtime-ci-loader)\.jai$",
