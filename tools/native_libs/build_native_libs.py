@@ -99,6 +99,8 @@ from toolkit.platforms import LINUX_CROSS_PREFIXES, MINGW_PREFIXES, WASM_TARGETS
 from toolkit import llvm, upstream
 from toolkit.repo import ROOT
 
+from native_libs import source_notices
+
 # Platforms that get static archives only, from `<prefix>-gcc` and `<prefix>-ar`.
 CROSS_PREFIXES = {**MINGW_PREFIXES, **LINUX_CROSS_PREFIXES}
 
@@ -283,14 +285,21 @@ def toolchain(lib: dict, plat: str) -> list[str]:
     return [compiler_version(command) for command in commands]
 
 
+def licensed_sources(names: set[str], manifest: dict) -> list[str]:
+    """The sources `names` whose licences a build ships, with the sources that official binaries among them were
+    built from (`built-from`)."""
+    pins = manifest['sources']
+    return sorted(names | {pins[name]['built-from'] for name in names if 'built-from' in pins.get(name, {})})
+
+
 def library_key(name: str, manifest: dict, plat: str) -> str:
     """A hash of everything library `name` is built from for `plat`: its manifest entry, its pinned
     source, the repository files of a `local` folder, the build scripts with what they import, the other
     files a builder reads and the compilers. Worktrees share one store of builds (`store_dir`) and CI
     restores older output folders, so a build from anything else must not pass for this one."""
     lib = manifest['libraries'][name]
-    sources = sorted({*([lib['source']] if 'source' in lib else []),
-                      *(p['source'] for p in lib.get('prebuilt', {}).values())})
+    sources = licensed_sources({*([lib['source']] if 'source' in lib else []),
+                                *(p['source'] for p in lib.get('prebuilt', {}).values())}, manifest)
     local = {}
     if 'local' in lib:
         folder = ROOT / lib['local']
@@ -298,6 +307,7 @@ def library_key(name: str, manifest: dict, plat: str) -> str:
                  for path in sorted(folder.rglob('*')) if path.is_file()}
     builder = lib.get('builder')
     record = {'library': lib, 'sources': {s: manifest['sources'].get(s) for s in sources}, 'local': local,
+              'notices': {s: source_notices.entries(s, manifest['sources'].get(s) or {}) for s in sources},
               'scripts': script_hashes(name, builder), 'toolchain': toolchain(lib, plat),
               'inputs': [file_hashes(ROOT / path) for path in BUILDER_INPUTS.get(builder, [])]}
     if 'wasm' in lib:
@@ -792,10 +802,12 @@ def shipped_files(manifest: dict, plat: str) -> list[str]:
             files.append(f'lib{name}.{"dylib" if plat.startswith("macos") else "so"}')
         if lib['source'] != 'repo':
             sources.add(lib['source'])
-    for source in sorted(sources):
+    for source in licensed_sources(sources, manifest):
         for entry in manifest['sources'][source].get('license', []):
             named = entry if isinstance(entry, str) else entry.get('as') or entry['file']
             files.append(f'licenses/{source}/{named.split("/")[-1]}')
+        if source_notices.entries(source, manifest['sources'][source]):
+            files.append(f'licenses/{source}/{source_notices.FILE}')
     return files
 
 
@@ -816,7 +828,7 @@ def copy_licenses(name: str, source: dict, src: Path, out: Path) -> None:
     """Put the licence files of a source (`license` in the manifest) into `<out>/licenses/<name>/`,
     so a package that ships the libraries ships their licences. An entry is a path inside the
     source, or `{"file": path, "head": N, "as": name}` for a licence that is only a file's first N
-    lines (saved under `name`)."""
+    lines (saved under `name`). The notices its recipe lists (`source_notices`) go beside them."""
     target = out / 'licenses' / name
     target.mkdir(parents=True, exist_ok=True)
     for entry in source.get('license', []):
@@ -826,6 +838,8 @@ def copy_licenses(name: str, source: dict, src: Path, out: Path) -> None:
         if head:
             text = b''.join(text.splitlines(keepends=True)[:head])
         (target / (as_name or Path(rel).name)).write_bytes(text)
+    if entries := source_notices.entries(name, source):
+        (target / source_notices.FILE).write_text(source_notices.gather(src, entries), encoding="utf-8")
 
 
 def main() -> None:
@@ -903,7 +917,9 @@ def main() -> None:
         build(name, lib, src, target, plat)
         if source_name not in licensed:
             licensed.add(source_name)
-            copy_licenses(source_name, manifest['sources'][source_name], src, target)
+            for of in licensed_sources({source_name}, manifest):
+                pin = manifest['sources'][of]
+                copy_licenses(of, pin, fetch(pin, cache / of), target)
 
     licensed = set()
     for name in names:

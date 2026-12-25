@@ -568,6 +568,7 @@
         "root": "SDL2-2.32.10"
       },
       "license": ["LICENSE.txt"],
+      "built-from": "sdl2-source",
       "why": "held: the official SDL2 archive for Windows that SDL is linked from"
     },
     "sdl2-mingw": {
@@ -579,7 +580,25 @@
         "root": "SDL2-2.32.10"
       },
       "license": ["LICENSE.txt"],
+      "built-from": "sdl2-source",
       "why": "held: the official SDL2 archive for MinGW that SDL is linked from"
+    },
+    "sdl2-source": {
+      "repository": "libsdl-org/SDL",
+      "revision": "release-2.32.10",
+      "version": "^release-(.+)$",
+      "archive": {
+        "url": "https://github.com/libsdl-org/SDL/releases/download/{revision}/SDL2-{version}.tar.gz",
+        "sha256": "5f5993c530f084535c65a6879e9b26ad441169b3e25d789d83287040a9ca5165",
+        "root": "SDL2-{version}"
+      },
+      "license": [
+        {"file": "src/hidapi/LICENSE.txt", "as": "hidapi-LICENSE.txt"},
+        {"file": "src/hidapi/LICENSE-bsd.txt", "as": "hidapi-LICENSE-bsd.txt"},
+        {"file": "src/video/yuv2rgb/LICENSE", "as": "yuv2rgb-LICENSE.txt"}
+      ],
+      "recipe": "sdl2",
+      "why": "held: the source of the official SDL2 archives, read for the licences and notices of what they contain"
     },
     "sdl2-headers": {
       "repository": "libsdl-org/SDL",

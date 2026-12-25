@@ -273,6 +273,7 @@ An entry under `sources` holds everything about one upstream:
 - `revision` is the tag or commit pinned. `version` is a pattern that cuts the version out of it, for the `{version}` of the archive's `url` and `root`; `{revision}` is the revision itself, so a bump changes the revision and the hashes only.
 - `archive` is a release downloaded whole, with the folder it unpacks to. `files` are single files with their hashes, read from the archive when there is one and else from the repository at the revision.
 - `license` lists the files that carry the licence, which a release archive ships.
+- `built-from` names the source that official binaries were built from, so that a release ships its licences and notices too.
 - `latest` says how the newest release is found: a tag pattern or the head of a branch. A source that is moved by hand has `latest: null` and a `why` instead.
 
 The macOS SDK is the one `xcrun` finds, and it must be the SDK of the pinned Xcode ([macOS bindings](#macos-bindings)); its entry records that SDK's version, which is also the deployment minimum the headers are read for. Every module in `generate.py` names its sources, and the generator reads them through the manifest. No header is committed: they are fetched into `.work/bindings/` when a module is generated.
