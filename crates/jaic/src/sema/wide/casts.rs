@@ -377,7 +377,11 @@ impl Compiler {
         to: TypeId,
     ) -> Option<Conversion> {
         let (from_wide, to_wide) = (self.ty.wide(from), self.ty.wide(to));
-        let int_info = self.ty.types.int_info(from);
+        // An enum is not an integer without a cast, unless it is `#specified` loose.
+        let int_info = self.ty.types.int_info(from).filter(|_| {
+            !matches!(self.ty.types.kind(from), TypeKind::Enum(_))
+                || self.ty.types.is_loose_enum(from)
+        });
 
         match (from_wide, to_wide) {
             (Some(a), Some(b)) if a == b && self.ty.types.repr(from) == self.ty.types.repr(to) => {
