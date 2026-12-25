@@ -96,7 +96,8 @@ impl<E: Emit> A64Lower<'_, E> {
         let res = &inst.results;
 
         match inst.op {
-            Intrinsic::Memcpy => self.call_helper(cx, Helper::Memcpy, &a[..3], None),
+            // The ranges of the intrinsic may overlap.
+            Intrinsic::Memcpy => self.call_helper(cx, Helper::Memmove, &a[..3], None),
             Intrinsic::Memset => self.call_helper(cx, Helper::Memset, &a[..3], None),
             Intrinsic::Memcmp => {
                 self.call_helper(cx, Helper::Memcmp, &a[..3], None);
