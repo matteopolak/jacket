@@ -168,6 +168,44 @@ test_close_wakes_reader :: () {
     Io.close(far);
 }
 
+Ticker :: struct {
+    end: *Io.Pipe_Stream;
+    read: Io.Io_Error;
+    write: Io.Io_Error;
+}
+
+// Looks only at the pipe's errors, as a loop may: after a cancel every sleep returns at once.
+tick :: (ticker: *Ticker) {
+    for 1..100_000 {
+        _, ticker.write = Io.write(ticker.end, "tick");
+        if ticker.write != .NONE break;
+
+        Io.sleep(1);
+    }
+
+    buffer: [4] u8;
+
+    _, ticker.read = Io.read(ticker.end, buffer);
+}
+
+test_cancel_without_a_wait :: () {
+    near, far := Io.make_pipe();
+    ticker := Ticker.{ end = far };
+
+    // There are bytes for the canceled fiber to read too.
+    Io.write(near, "reply");
+    handle := Io.spawn(tick, *ticker);
+
+    Io.sleep(5);
+    Io.cancel(handle);
+    Io.sleep(5);
+
+    assert(ticker.write == .CANCELED && ticker.read == .CANCELED, "a canceled fiber's pipe: % %", ticker.write, ticker.read);
+
+    Io.close(near);
+    Io.close(far);
+}
+
 test_deadline_and_cancel :: () {
     near, far := Io.make_pipe();
 
@@ -390,6 +428,7 @@ test_all :: () {
     test_close_wakes_reader();
     test_both_closed_before_the_reader_runs();
     test_deadline_and_cancel();
+    test_cancel_without_a_wait();
     test_write_between_deadline_and_wakeup();
     test_large_transfer();
     test_read_full_stops_at_the_end();

@@ -91,7 +91,9 @@ make_pipe :: () -> *Pipe_Stream, *Pipe_Stream {
 // and everything it sent has been read.
 read :: (stream: *Pipe_Stream, buffer: [] u8) -> s64, Io_Error {
     if buffer.count == 0 return 0, .NONE;
-    if deadline_passed() return 0, .TIMED_OUT;
+
+    refused := pipe_refused();
+    if refused != .NONE return 0, refused;
 
     while true {
         if stream.closed return 0, .CLOSED;
@@ -151,7 +153,9 @@ write :: (stream: *Pipe_Stream, data: [] u8) -> s64, Io_Error {
 // The same: a pipe never waits, so `write_some` takes all of `data` too.
 write_some :: (stream: *Pipe_Stream, data: [] u8) -> s64, Io_Error {
     if stream.closed return 0, .CLOSED;
-    if data.count > 0 && deadline_passed() return 0, .TIMED_OUT;
+
+    refused := ifx data.count > 0 then pipe_refused() else .NONE;
+    if refused != .NONE return 0, refused;
 
     half := stream.outbound;
 
@@ -253,14 +257,17 @@ pipe_release :: (link: *Pipe_Link) -> bool {
     return true;
 }
 
-// Whether the running fiber's `with_deadline` limit has passed: a pipe call then fails before it
-// starts, like a socket call does.
-deadline_passed :: () -> bool {
-    if !in_scheduler() return false;
+// Why a pipe call of the running fiber fails before it starts, like a socket call does: the fiber
+// was canceled, or its `with_deadline` limit has passed. `.NONE` if it may go on.
+pipe_refused :: () -> Io_Error {
+    if !in_scheduler() return .NONE;
 
     fiber := current_fiber();
 
-    return fiber.deadline != 0 && now_nanoseconds() >= fiber.deadline;
+    if fiber.canceled return .CANCELED;
+    if fiber.deadline != 0 && now_nanoseconds() >= fiber.deadline return .TIMED_OUT;
+
+    return .NONE;
 }
 
 // Wakes the readers of `half`; `reason` 1 tells them their own end was closed.
