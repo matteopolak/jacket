@@ -8,6 +8,7 @@
 #define STB_C_LEXER_IMPLEMENTATION
 #define STB_INCLUDE_IMPLEMENTATION
 #define STB_HEXWAVE_IMPLEMENTATION
+#define STB_HERRINGBONE_WANG_TILE_IMPLEMENTATION
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -21,3 +22,4 @@
 #include "stb_c_lexer.h"
 #include "stb_include.h"
 #include "stb_hexwave.h"
+#include "stb_herringbone_wang_tile.h"

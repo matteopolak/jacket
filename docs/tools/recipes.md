@@ -45,7 +45,7 @@ KTX's module is all of libktx: reading, writing, Basis Universal and ASTC compre
 
 Basis Universal's module is the C API the project ships over its C++ encoder and transcoder: `bu_` compresses and `bt_` transcodes. Its addresses are `u64`, and the data it reads is in memory from `bu_alloc` or `bt_alloc`.
 
-Stb's module is the stb libraries that no standard library module binds: rectangle packing, TrueType, Perlin noise, DXT compression, division, a C lexer, `#include` expansion, HexWave and the quads of a built-in font. stb publishes no releases, so its versions are commits.
+Stb's module is the stb libraries that no standard library module binds: rectangle packing, TrueType, Perlin noise, DXT compression, division, a C lexer, `#include` expansion, HexWave, a font of quads and herringbone Wang tiles. stb publishes no releases, so its versions are commits.
 
 Sokol's module draws with OpenGL on Linux, Direct3D 11 on Windows and Metal on macOS, and plays audio through ALSA on Linux. Building it there needs the X11, OpenGL and ALSA development files (on Debian and Ubuntu: `libx11-dev`, `libxi-dev`, `libxcursor-dev`, `libgl1-mesa-dev` and `libasound2-dev`). The program calls `sapp_run` from its own `main`. sokol publishes no releases, so its versions are commits. Android, iOS and the web are not built.
 

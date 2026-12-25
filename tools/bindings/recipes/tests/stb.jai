@@ -219,19 +219,50 @@ wave :: () {
     assert(high > 0.5 && low < -0.5 && high < 1.5 && low > -1.5, "% %", low, high);
 }
 
+// Text as quads of four 16-byte vertices.
 easy_font :: () {
+    vertices: [4096] u8;
+    red := u8.[255, 0, 0, 255];
     text := "Hi\0";
 
     assert(stb_easy_font_width(text.data) > 0);
     assert(stb_easy_font_height(text.data) == 12);
 
-    // Every quad is four vertices of 16 bytes.
-    color := u8.[255, 0, 0, 255];
-    vertices: [4096] u8;
-    quads := stb_easy_font_print(0, 0, text.data, *color, vertices.data, vertices.count);
+    quads := stb_easy_font_print(0, 0, text.data, *red, vertices.data, vertices.count);
 
-    assert(quads > 0 && quads * 4 * 16 <= vertices.count);
+    assert(quads > 0 && quads * 64 <= vertices.count, "% quads", quads);
     assert(vertices[12] == 255 && vertices[13] == 0);
+}
+
+// A template image of tiles with one edge color, cut back into a tileset which then fills a map.
+wang_tiles :: () {
+    config: stbhw_config;
+    config.short_side_len = 8;
+    config.num_vary_x = 1;
+    config.num_vary_y = 1;
+
+    for 0..config.num_color.count - 1 config.num_color[it] = 1;
+
+    width, height: s32;
+
+    stbhw_get_template_size(*config, *width, *height);
+    assert(width > 0 && height > 0);
+
+    template := NewArray(width * height * 3, u8);
+
+    defer array_free(template);
+
+    assert(stbhw_make_template(*config, template.data, width, height, width * 3) != 0);
+
+    tiles: stbhw_tileset;
+
+    assert(stbhw_build_tileset_from_image(*tiles, template.data, width * 3, width, height) != 0);
+    defer stbhw_free_tileset(*tiles);
+    assert(tiles.num_h_tiles > 0 && tiles.num_v_tiles > 0);
+
+    map: [64 * 64 * 3] u8;
+
+    assert(stbhw_generate_image(*tiles, null, map.data, 64 * 3, 64, 64) != 0);
 }
 
 main :: () {
@@ -244,6 +275,7 @@ main :: () {
     include();
     wave();
     easy_font();
+    wang_tiles();
     print("ok\n");
 }
 

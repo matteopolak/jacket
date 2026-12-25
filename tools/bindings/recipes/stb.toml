@@ -1,8 +1,8 @@
 # The stb single-file libraries that no standard library module binds. docs/tools/recipes.md describes the format.
 # stb_image, stb_image_write, stb_image_resize and stb_vorbis have modules of their own. Left out:
 # stb_ds, whose interface is macros over the caller's own types; stb_textedit, stb_tilemap_editor,
-# stb_voxel_render and stb_connected_components, which are configured by macros their user writes;
-# stb_herringbone_wang_tile, which needs stb_image built into it; and stb_leakcheck, which replaces malloc.
+# stb_voxel_render and stb_connected_components, which are configured by macros their user writes; and
+# stb_leakcheck, which replaces malloc.
 description = "Fonts, rectangle packing, noise, DXT compression and more small libraries"
 module = "Stb"
 default = "0.0.1-21866938"
@@ -21,6 +21,7 @@ notices = [
     "stb_include.h",
     "stb_hexwave.h",
     "stb_easy_font.h",
+    "stb_herringbone_wang_tile.h",
 ]
 
 # The repository makes no releases, so a version is a commit.
@@ -38,6 +39,7 @@ headers = [
     "stb_include.h",
     "stb_hexwave.h",
     "stb_easy_font.h",
+    "stb_herringbone_wang_tile.h",
 ]
 library = "libstb"
 # stb_easy_font defines its functions `static`; they are bound through C wrappers the generator writes.
