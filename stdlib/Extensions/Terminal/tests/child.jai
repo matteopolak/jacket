@@ -171,6 +171,34 @@ closed_child_takes_nothing :: (child: *Child) {
         expect(contains(output, "\x1b["), "the console draws with escape sequences");
     } @test
 
+    windows_the_last_output_arrives_before_the_end :: () {
+        // The console host draws after the child has ended, so one run would pass by luck.
+        for 1..40 {
+            child, ok := open_child("cmd.exe", "echo last-words");
+
+            require(ok);
+            defer close_child(*child);
+
+            output: [..] u8;
+
+            defer array_free(output);
+
+            buffer: [256] u8;
+
+            for 0..9999 {
+                n := read_child(*child, buffer);
+
+                if n < 0 break;
+
+                for 0..n - 1 array_add(*output, buffer[it]);
+
+                if n == 0 sleep_milliseconds(2);
+            }
+
+            expect(contains(.{ output.count, output.data }, "last-words"));
+        }
+    } @test
+
     windows_a_write_takes_part_of_a_long_text :: () {
         child, ok := open_child("cmd.exe", "ping -n 30 127.0.0.1 > nul");
 

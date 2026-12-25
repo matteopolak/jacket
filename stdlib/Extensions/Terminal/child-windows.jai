@@ -65,14 +65,14 @@ read_windows_session :: (child: *Child, buffer: [] u8) -> int {
         if !windows_poll_exit(child) return 0;
 
         // The child is gone and nothing is waiting. Closing the console makes it flush its last output and then end the
-        // pipe, so the reads that follow give what is left and then the end.
+        // pipe. Both take a moment, so the end is when the pipe is broken, not when it is empty.
         if handles.console {
             W.ClosePseudoConsole(handles.console);
             handles.console = null;
         }
 
         if W.PeekNamedPipe(handles.output, null, 0, null, *available, null) == .FALSE return -1;
-        if available == 0 return -1;
+        if available == 0 return 0;
     }
 
     want := cast(u32) min(cast(s64) available, buffer.count);

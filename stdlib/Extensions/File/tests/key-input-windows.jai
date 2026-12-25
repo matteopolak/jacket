@@ -153,11 +153,7 @@ wait_for_exit :: (child: *Child) -> string {
 
         append(*output, buffer.data, n);
 
-        if n == 0 {
-            if poll_exit(child) break;
-
-            sleep_milliseconds(2);
-        }
+        if n == 0 sleep_milliseconds(2);
     }
 
     return builder_to_string(*output);
