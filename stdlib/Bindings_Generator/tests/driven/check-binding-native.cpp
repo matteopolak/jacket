@@ -17,3 +17,5 @@ struct Original_Check_Inner { int value; };
 }
 void original_check_text(const char *text, char one, signed char two) { (void)(*text + one + two); }
 void original_check_space(original_space::Original_Check_Inner *inner) { ++inner->value; }
+void original_check_wide(const wchar_t *text, wchar_t one, long double *value) { *value += *text + one; }
+void original_check_variadic(const char *format, ...) { (void)*format; }

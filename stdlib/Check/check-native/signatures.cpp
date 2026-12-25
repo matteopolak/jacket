@@ -98,7 +98,12 @@ struct Parser {
     if (name == "unsigned __int128") return scalar(3, 16);
     if (name == "float") return scalar(4, 4);
     if (name == "double") return scalar(4, 8);
-    if (name == "..." || name == "long double" || name == "wchar_t" || name == "decltype(nullptr)" || name == "__float128") return scalar(99, 0);
+    /* `...` has no width, and a `long double` of an LP64 target is wider than any Jai float: -1 and its size. */
+    if (name == "...") return scalar(DEVELOPER_CHECK_OTHER, -1);
+    if (name == "long double") return scalar(DEVELOPER_CHECK_OTHER, long_bytes == 8 ? 16 : 0);
+    /* Itanium targets have a 4-byte `wchar_t`, signed or not by the target. */
+    if (name == "wchar_t") return scalar(DEVELOPER_CHECK_CHAR, 4);
+    if (name == "decltype(nullptr)" || name == "__float128") return scalar(99, 0);
     auto type = scalar(6, 0);
     type->name = pool.copy(name);
     return type;
@@ -191,12 +196,13 @@ struct Parser {
     }
     case M::NodeKind::FunctionSignature: {
       auto function = static_cast<const M::FunctionSignatureNode *>(node);
-      if (function->IsVariadic) return scalar(99, 0);
       auto type = scalar(8, 0);
       type->child = microsoft(function->ReturnType, depth + 1);
-      type->argument_count = function->Params ? static_cast<int64_t>(function->Params->Count) : 0;
+      int64_t named = function->Params ? static_cast<int64_t>(function->Params->Count) : 0;
+      type->argument_count = named + (function->IsVariadic ? 1 : 0);
       type->arguments = pool.array(static_cast<size_t>(type->argument_count));
-      for (int64_t i = 0; i < type->argument_count; ++i) {
+      if (function->IsVariadic) type->arguments[named] = scalar(DEVELOPER_CHECK_OTHER, -1);
+      for (int64_t i = 0; i < named; ++i) {
         auto parameter = function->Params->Nodes[i];
         if (!M::TypeNode::classof(parameter)) return scalar(99, 0);
         type->arguments[i] = microsoft(static_cast<const M::TypeNode *>(parameter), depth + 1);

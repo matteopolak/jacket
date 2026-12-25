@@ -24,9 +24,9 @@ typedef enum developer_check_kind {
   DEVELOPER_CHECK_NAMED,
   DEVELOPER_CHECK_FIXED_ARRAY,
   DEVELOPER_CHECK_PROCEDURE,
-  // Plain `char`, which is a byte of either signedness in Jai: bindings write `u8` for C text.
+  // Plain `char` or `wchar_t`, an integer of `bytes` bytes of either signedness in Jai: bindings write `u8` for C text.
   DEVELOPER_CHECK_CHAR,
-  // A type the reader does not compare, such as `long double`.
+  // `...` when `bytes` is -1, a `long double` of `bytes` bytes when positive, else a type the reader does not compare.
   DEVELOPER_CHECK_OTHER = 99
 } developer_check_kind;
 

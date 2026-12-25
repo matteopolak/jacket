@@ -57,6 +57,13 @@ main :: () {
         header.foreign_function_name = names.space;
         header.type = type_info(#type (*Original_Check_Inner) #c_call);
         assert(C.verify_elsewhere_binding(*header, os, .ARM64));
+        // `wchar_t` is an integer of its width, and a wide `long double` is its bytes, as the generator writes them.
+        header.foreign_function_name = names.wide;
+        header.type = ifx index == 0 then type_info(#type (*s32, s32, *[16] u8) #c_call) else type_info(#type (*u16, u16, *float64) #c_call);
+        assert(C.verify_elsewhere_binding(*header, os, .ARM64));
+        header.foreign_function_name = names.variadic;
+        header.type = type_info(#type (*u8, ..Any) #c_call);
+        assert(C.verify_elsewhere_binding(*header, os, .ARM64));
     }
 
     // Ordinary Itanium function mangling does not encode the return type.

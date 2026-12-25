@@ -45,7 +45,7 @@ def prepare():
     if body.count("DEBUG_BINDINGS :: false;") != 1:
         raise RuntimeError("Debug accounting staging must change only the reviewed debug constant")
     debug_staged.write_text("// Test-only debug accounting configuration.\n" + body.replace("DEBUG_BINDINGS :: false;", "DEBUG_BINDINGS :: true;"), encoding="utf-8")
-    fields = ["scalars", "zero", "reference", "callback", "array", "record", "method", "text", "space"]
+    fields = ["scalars", "zero", "reference", "callback", "array", "record", "method", "text", "space", "wide", "variadic"]
     rows = []
     for target in ["arm64-apple-macos13", TRIPLES["windows-x64"]]:
         native = output_dir(f"developer-tools-check-{target}.o")

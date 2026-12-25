@@ -41,9 +41,12 @@ verify_elsewhere_binding :: (header: *Code_Procedure_Header, os: Operating_Syste
     }
 
     if signature.status != 0 return binding_problem(header, tprint("could not parse foreign signature (%)", to_string(signature.error)));
-    if signature.argument_count != procedure.argument_types.count - receiver return binding_problem(header, "foreign argument count does not match Jai declaration");
 
-    for index: 0..signature.argument_count - 1 {
+    count := binding_argument_count(signature.arguments, signature.argument_count, procedure.argument_types.count - receiver);
+
+    if count != procedure.argument_types.count - receiver return binding_problem(header, "foreign argument count does not match Jai declaration");
+
+    for index: 0..count - 1 {
         if !binding_same_type(signature.arguments[index], procedure.argument_types[index + receiver])
             return binding_problem(header, tprint("foreign argument % type does not match Jai declaration", index + 1));
     }
@@ -117,6 +120,14 @@ binding_same_name :: (native: string, name: string) -> bool {
     return string.{ name.count, native.data + start } == name;
 }
 
+// How many of a C++ function's `count` parameters a Jai declaration with `declared` arguments has to match. The type of
+// a `#c_call` procedure does not record a trailing `..Any`, so C's `...` may have no argument to compare with.
+binding_argument_count :: (arguments: **Binding_Native_Type, count: s64, declared: s64) -> s64 {
+    if count > 0 && declared == count - 1 && arguments[count - 1].kind == .OTHER && arguments[count - 1].bytes < 0 return declared;
+
+    return count;
+}
+
 binding_same_returns :: (native: *Binding_Native_Type, returns: [] *Type_Info, depth := 0) -> bool {
     if returns.count == 0 return native && native.kind == .VOID;
     return returns.count == 1 && binding_same_type(native, returns[0], depth + 1);
@@ -135,7 +146,20 @@ binding_same_type :: (native: *Binding_Native_Type, type: *Type_Info, depth := 0
         return (cast(*Type_Info_Integer) type).signed == (native.kind == .SIGNED);
     }
 
-    if native.kind == .CHAR return type.type == .INTEGER && type.runtime_size == 1;
+    if native.kind == .CHAR return type.type == .INTEGER && type.runtime_size == native.bytes;
+
+    if native.kind == .OTHER {
+        if type.type != .ARRAY return false;
+
+        array := cast(*Type_Info_Array) type;
+
+        // `..Any` for C's `...`, and the bytes the generator writes for a wide `long double`.
+        if native.bytes < 0 return array.array_type == .VIEW && array.element_type.type == .ANY;
+
+        element := cast(*Type_Info_Integer) array.element_type;
+
+        return native.bytes > 0 && array.array_type == .FIXED && array.array_count == native.bytes && element.type == .INTEGER && element.runtime_size == 1;
+    }
 
     if native.kind == .FLOAT return type.type == .FLOAT && type.runtime_size == native.bytes;
 
@@ -163,7 +187,9 @@ binding_same_type :: (native: *Binding_Native_Type, type: *Type_Info, depth := 0
         if type.type != .PROCEDURE return false;
 
         procedure := cast(*Type_Info_Procedure) type;
-        if !(procedure.procedure_flags & .IS_C_CALL) || procedure.argument_types.count != native.argument_count return false;
+        count := binding_argument_count(native.arguments, native.argument_count, procedure.argument_types.count);
+
+        if !(procedure.procedure_flags & .IS_C_CALL) || procedure.argument_types.count != count return false;
         if !binding_same_returns(native.child, procedure.return_types, depth + 1) return false;
         for argument, index: procedure.argument_types if !binding_same_type(native.arguments[index], argument, depth + 1) return false;
 

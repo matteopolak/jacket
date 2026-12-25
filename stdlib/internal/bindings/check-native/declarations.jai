@@ -27,10 +27,12 @@ developer_check_kind :: enum u32 {
     DEVELOPER_CHECK_FIXED_ARRAY :: FIXED_ARRAY;
     PROCEDURE :: cast(u32) (8);
     DEVELOPER_CHECK_PROCEDURE :: PROCEDURE;
-    // Plain `char`, which is a byte of either signedness in Jai: bindings write `u8` for C text.
+    // Plain `char` or `wchar_t`, an integer of `bytes` bytes of either signedness in Jai: bindings
+    // write `u8` for C text.
     CHAR :: cast(u32) (9);
     DEVELOPER_CHECK_CHAR :: CHAR;
-    // A type the reader does not compare, such as `long double`.
+    // `...` when `bytes` is -1, a `long double` of `bytes` bytes when positive, else a type the reader
+    // does not compare.
     OTHER :: cast(u32) (99);
     DEVELOPER_CHECK_OTHER :: OTHER;
 }
