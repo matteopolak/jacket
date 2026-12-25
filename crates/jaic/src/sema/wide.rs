@@ -823,7 +823,14 @@ impl Compiler {
             untyped: false,
             origin: Origin::Computed,
         };
-        let order = int128::compare(signed, a, b);
+        // A 128-bit constant is held as bytes, so only a narrower one shows its sign here. It is
+        // below every unsigned value.
+        let negative = |v: &Value| !signed && matches!(v, Value::Int(i) if *i < 0);
+        let order = match (negative(lv), negative(rv)) {
+            (true, false) => std::cmp::Ordering::Less,
+            (false, true) => std::cmp::Ordering::Greater,
+            _ => int128::compare(signed, a, b),
+        };
         let kind = match op {
             BinOp::Eq => return Ok(Some(Operand::bool(order.is_eq()))),
             BinOp::Ne => return Ok(Some(Operand::bool(order.is_ne()))),
