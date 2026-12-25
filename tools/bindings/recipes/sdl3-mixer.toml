@@ -15,10 +15,19 @@ license = ["LICENSE.txt", "src/dr_libs/LICENSE", "src/timidity/COPYING", "src/ti
 [versions]
 "3.2.6" = "21ae2d101350e0aae075383c01a51aa5a66f18bf87181fd83df1707926b50569"
 
+# The reader of Opus files, without its HTTP streams.
+[sources.opusfile]
+version = "0.12"
+url = "https://downloads.xiph.org/releases/opus/opusfile-{version}.tar.gz"
+root = "opusfile-{version}"
+sha256 = "118d8601c12dd6a44f52423e68ca9083cc9f2bfe72da7a8c1acb22a80ae3550b"
+license = ["COPYING"]
+
 [dependencies]
 sdl3 = ">=3.4"
 ogg = "^1.3"
 vorbis = "^1.3"
+opus = "^1.5"
 
 [bindings]
 headers = ["include/SDL3_mixer/SDL_mixer.h"]
@@ -27,10 +36,19 @@ library = "SDL3_mixer"
 
 # The decoders in the source: WAV, AIFF, VOC, AU, FLAC (dr_flac), MP3 (dr_mp3) and MIDI (TiMidity, which plays with
 # instrument files that are not part of the library). Ogg Vorbis is read with the `vorbis` recipe's libvorbisfile,
-# since a second stb_vorbis in a program would not link with the first. Opus, tracker modules, game
-# console formats and WavPack need other libraries, so loading them fails.
+# since a second stb_vorbis in a program would not link with the first. Opus is read with libopusfile and the
+# `opus` recipe's library. Tracker modules, game console formats and WavPack need other libraries, so loading them
+# fails.
 [build]
-include = ["include", "src", "@sdl3/include", "@vorbis/include", "@ogg/include"]
+include = [
+    "include",
+    "src",
+    "@sdl3/include",
+    "@vorbis/include",
+    "@ogg/include",
+    "@opus/include",
+    "@opusfile/include",
+]
 units = [
     "src/SDL_mixer.c",
     "src/SDL_mixer_metadata_tags.c",
@@ -62,11 +80,15 @@ units = [
     "src/timidity/resample.c",
     "src/timidity/tables.c",
     "src/timidity/timidity.c",
+    "@opusfile/src/info.c",
+    "@opusfile/src/internal.c",
+    "@opusfile/src/opusfile.c",
+    "@opusfile/src/stream.c",
 ]
 defines = [
     "BUILD_SDL",
     "DECODER_AIFF", "DECODER_AU", "DECODER_FLAC_DRFLAC", "DECODER_MIDI_TIMIDITY", "DECODER_MP3_DRMP3",
-    "DECODER_OGGVORBIS_VORBISFILE", "DECODER_VOC", "DECODER_WAV",
+    "DECODER_OGGVORBIS_VORBISFILE", "DECODER_OPUS", "DECODER_VOC", "DECODER_WAV",
 ]
 exports = ["MIX_"]
 

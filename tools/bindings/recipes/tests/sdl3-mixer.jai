@@ -2,6 +2,8 @@
 // so it opens no audio device.
 
 #import "Basic";
+#import "Extensions/Bindings/Ogg";
+#import "Extensions/Bindings/Opus";
 #import "Extensions/Bindings/SDL3";
 #import "Extensions/Bindings/SDL3_mixer";
 
@@ -17,7 +19,7 @@ main :: () {
     decoders: [..] string;
 
     for 0..MIX_GetNumAudioDecoders() - 1 array_add(*decoders, to_string(MIX_GetAudioDecoder(xx it)));
-    for string.["WAV", "DRFLAC", "DRMP3", "VORBIS"] assert(array_find(decoders, it), "no % in %", it, decoders);
+    for string.["WAV", "DRFLAC", "DRMP3", "VORBIS", "OPUS"] assert(array_find(decoders, it), "no % in %", it, decoders);
 
     spec := SDL_AudioSpec.{ format = .S16, channels = 1, freq = 48000 };
     mixer := MIX_CreateMixer(*spec);
@@ -46,7 +48,79 @@ main :: () {
     assert(MIX_Generate(mixer, mixed.data, size_of(type_of(mixed))) == size_of(type_of(mixed)));
     for mixed assert(it == 1000, "sample % is %", it_index, it);
 
+    // A second of silence as an Ogg Opus stream, which opusfile reads back.
+    ogg := opus_file();
+
+    silence := MIX_LoadAudio_IO(mixer, SDL_IOFromConstMem(ogg.data, xx ogg.count), false, true);
+
+    assert(silence != null, "%", to_string(SDL_GetError()));
+    defer MIX_DestroyAudio(silence);
+    assert(MIX_GetAudioDuration(silence) == 48000, "% frames", MIX_GetAudioDuration(silence));
+
     print("ok\n");
+}
+
+// 50 packets of 20 ms after the two headers of RFC 7845, without pre-skip.
+opus_file :: () -> [] u8 {
+    bytes: [..] u8;
+    error: s32;
+    encoder := opus_encoder_create(48000, 1, OPUS_APPLICATION_AUDIO, *error);
+
+    assert(encoder != null);
+    defer opus_encoder_destroy(encoder);
+
+    stream: ogg_stream_state;
+
+    assert(ogg_stream_init(*stream, 1) == 0);
+    defer ogg_stream_clear(*stream);
+
+    head: [..] u8;
+
+    text(*head, "OpusHead");
+    little(*head, 1, 1); // Version.
+    little(*head, 1, 1); // Channels.
+    little(*head, 0, 2); // Pre-skip.
+    little(*head, 48000, 4);
+    little(*head, 0, 3); // Gain and channel mapping.
+    add_packet(*bytes, *stream, head, 0, 0, last = false);
+
+    tags: [..] u8;
+
+    text(*tags, "OpusTags");
+    little(*tags, 0, 4); // Vendor.
+    little(*tags, 0, 4); // Comments.
+    add_packet(*bytes, *stream, tags, 1, 0, last = false);
+
+    pcm: [960] s16;
+    packet: [4000] u8;
+
+    for 1..50 {
+        size := opus_encode(encoder, pcm.data, pcm.count, packet.data, packet.count);
+        assert(size > 0);
+        data := array_view(packet, 0, size);
+        add_packet(*bytes, *stream, data, it + 1, it * pcm.count, last = it == 50);
+    }
+
+    return bytes;
+}
+
+// Each packet has a page of its own.
+add_packet :: (bytes: *[..] u8, stream: *ogg_stream_state, data: [] u8, number: s64, granule: s64, last: bool) {
+    packet: ogg_packet;
+    packet.packet = data.data;
+    packet.bytes = xx data.count;
+    packet.b_o_s = xx ifx number == 0 then 1 else 0;
+    packet.e_o_s = xx ifx last then 1 else 0;
+    packet.granulepos = granule;
+    packet.packetno = number;
+    assert(ogg_stream_packetin(stream, *packet) == 0);
+
+    page: ogg_page;
+
+    while ogg_stream_flush(stream, *page) {
+        for 0..page.header_len - 1 array_add(bytes, page.header[it]);
+        for 0..page.body_len - 1 array_add(bytes, page.body[it]);
+    }
 }
 
 // `FRAMES` frames of `value`, as a WAV file.
