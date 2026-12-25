@@ -699,6 +699,11 @@ def main():
     )
     ap.add_argument("--verbose", "-v", action="store_true")
     ap.add_argument(
+        "--stop-on-missing-module",
+        action="store_true",
+        help="exit at the first failing case whose program imports a module that is not there, naming it",
+    )
+    ap.add_argument(
         "--timeout",
         type=float,
         default=None,
@@ -1081,6 +1086,10 @@ def main():
                 outcomes.append((cid, "pass", ""))
                 continue
             first = failure_cause(err, code, out)
+            missing = re.search(r"module `[^`]+` not found", err) if a.stop_on_missing_module else None
+            if missing:
+                pool.shutdown(wait=False, cancel_futures=True)
+                sys.exit(f"jaic_sweep: {cid}: {missing.group()}; no further case is run")
             failed.append((cid, first))
             outcomes.append((cid, "fail", first))
             if a.verbose:

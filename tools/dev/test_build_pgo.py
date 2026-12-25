@@ -211,6 +211,58 @@ class TrainingEvidenceTests(unittest.TestCase):
             build_pgo.fail_on(["sweep (check and run) (exit 1)"])
         self.assertIn("sweep (check and run) (exit 1)", str(stop.exception))
 
+    def test_training_sweeps_stop_at_the_first_missing_module(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            args = mock.Mock(jobs=2, step_timeout=30, verbose=False)
+            with mock.patch.object(build_pgo, "training_step", return_value={"status": "completed"}) as step, mock.patch.object(build_pgo, "lsp_session", return_value=(0, "session")):
+                build_pgo.train({"jaic": "jaic", "jailint": "jailint", "jailsp": "jailsp"}, args, {}, True, Path(tmp))
+        sweeps = [c.args[1] for c in step.call_args_list if c.args[0].startswith("sweep")]
+        self.assertEqual(len(sweeps), 3)
+        for command in sweeps:
+            self.assertIn("--stop-on-missing-module", command)
+
+    def test_training_runs_with_the_bindings_an_installation_ships_and_leaves_none(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            env = {"LLVM_SYS_231_PREFIX": "/static", "LLVM_PREFIX": "/sdk", "PATH": "p"}
+            commands = []
+
+            def run(cmd, env=None, **kw):
+                commands.append((list(map(str, cmd)), env))
+                if "--fill" in commands[-1][0]:
+                    (root / "bindings/linux-x64").mkdir(parents=True)
+
+            for program in ("i/jaic", "dist/jacket"):
+                (root / program).parent.mkdir()
+                (root / program).touch()
+            with mock.patch.object(build_pgo, "ROOT", root), mock.patch.object(build_pgo, "run", side_effect=run):
+                with build_pgo.shipped_bindings(root / "i/jaic", root / "dist/jacket", root / "work", env):
+                    self.assertTrue((root / "bindings/linux-x64").is_dir())
+            self.assertFalse((root / "bindings").exists())
+        generator, fill = commands
+        self.assertIn(str(root / "tools/bindings/build_generator.py"), generator[0])
+        self.assertIn(str(root / "i/jaic"), generator[0])
+        self.assertIn(str(root / "tools/ci/recipe_licences.py"), fill[0])
+        self.assertEqual(Path(fill[0][-1]).parent, root / "i")
+        self.assertEqual(Path(fill[0][-1]).stem, "jacket")
+        for _, used in commands:
+            self.assertEqual(used["LLVM_PREFIX"], "/sdk")
+            self.assertNotIn("LLVM_SYS_231_PREFIX", used)
+            # What the instrumented jaic does here is not training.
+            self.assertEqual(Path(used["LLVM_PROFILE_FILE"]).parent, root / "work/unused-profiles")
+        self.assertEqual(Path(fill[1]["JACKET_BINDGEN"]).parent, root / "work/generator")
+
+    def test_bindings_already_in_the_checkout_are_not_overwritten(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "bindings").mkdir()
+            with mock.patch.object(build_pgo, "ROOT", root), mock.patch.object(build_pgo, "run") as run:
+                with self.assertRaises(SystemExit) as stop, build_pgo.shipped_bindings("jaic", "jacket", root / "w", {}):
+                    pass
+            self.assertIn("remove it", str(stop.exception))
+            self.assertTrue((root / "bindings").is_dir())
+            run.assert_not_called()
+
     def test_lint_steps_expect_a_clean_exit_and_only_the_stdlib_subset(self):
         with tempfile.TemporaryDirectory() as tmp:
             args = mock.Mock(jobs=2, step_timeout=30, verbose=False)

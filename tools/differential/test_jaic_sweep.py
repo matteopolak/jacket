@@ -24,6 +24,26 @@ class ExampleCaseTests(unittest.TestCase):
                 self.assertIn("contains", expect, cid)
 
 
+@unittest.skipUnless(os.name == "posix", "the stand-in jaic is a shell script")
+class MissingModuleTests(unittest.TestCase):
+    def test_a_missing_module_stops_the_sweep_and_is_named(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            jaic = Path(tmp) / "jaic"
+            jaic.write_text(
+                "#!/bin/sh\necho 'a.jai:1:1: error[module-not]: module `Extensions/Bindings/Gone` not found' >&2\nexit 1\n",
+                encoding="utf-8",
+            )
+            jaic.chmod(0o755)
+            done = subprocess.run(
+                [sys.executable, jaic_sweep.__file__, "--jaic", str(jaic), "--allow-stale", "--jobs", "1",
+                 "--stop-on-missing-module", "examples"],
+                capture_output=True, text=True, encoding="utf-8", timeout=120,
+            )
+        self.assertEqual(done.returncode, 1)
+        self.assertIn("module `Extensions/Bindings/Gone` not found", done.stderr)
+        self.assertNotIn("passed,", done.stdout)
+
+
 class CodegenBackendTests(unittest.TestCase):
     def test_the_codegen_row_names_the_backend_without_the_threads(self):
         stderr = (
