@@ -133,6 +133,9 @@ pub struct Program {
     pub func_keys: Vec<u64>,
     /// The keys in `func_keys`, for the check that each is taken once.
     pub used_func_keys: crate::fxhash::HashSet<u64>,
+    /// For a key several functions have asked for, the one the last of them got: where the next
+    /// one carries on from. Thousands of `#run`s can ask for one.
+    pub alike_funcs: crate::fxhash::HashMap<u64, u64>,
     /// Each function's signature as soon as it is reserved for a procedure, before its body
     /// is lowered (`reserve_func_with_sig`); `None` for functions reserved without one.
     pub reserved_sigs: Vec<Option<Sig>>,
@@ -217,6 +220,7 @@ impl Program {
     /// function not in the list has is taken from it, so list every function that has code.
     pub fn rename_funcs(&mut self, keys: Vec<(usize, u64)>) {
         self.used_func_keys = keys.iter().map(|&(_, key)| key).collect();
+        self.alike_funcs.clear();
 
         for (i, key) in keys {
             self.func_keys[i] = key;
@@ -245,10 +249,17 @@ impl Program {
             }
         }
 
+        let asked = key;
         let mut key = key;
 
-        while !self.used_func_keys.insert(key) {
-            key = key.wrapping_mul(0x9e37_79b9_7f4a_7c15).rotate_left(29) ^ 1;
+        if !self.used_func_keys.insert(key) {
+            key = self.alike_funcs.get(&asked).copied().unwrap_or(asked);
+
+            while !self.used_func_keys.insert(key) {
+                key = key.wrapping_mul(0x9e37_79b9_7f4a_7c15).rotate_left(29) ^ 1;
+            }
+
+            self.alike_funcs.insert(asked, key);
         }
 
         self.funcs.push(None);
@@ -918,6 +929,24 @@ impl Program {
 mod tests {
     use super::*;
     use crate::ir::{Block, Builder, Conv, Inst, Sig};
+
+    #[test]
+    fn functions_asking_for_one_key_get_the_keys_of_its_chain() {
+        let mut program = Program::default();
+        let mut expected = 7_u64;
+
+        for i in 0..100 {
+            let id = program.reserve_func(format!("f{i}"), 7);
+
+            assert_eq!(program.func_keys[id.0 as usize], expected);
+            // The next one starts here rather than walking the chain from its beginning.
+            assert_eq!(
+                program.alike_funcs.get(&7).copied(),
+                (i > 0).then_some(expected)
+            );
+            expected = expected.wrapping_mul(0x9e37_79b9_7f4a_7c15).rotate_left(29) ^ 1;
+        }
+    }
 
     /// A program of a hundred thousand lines holds millions of instructions, a block for each few
     /// of them and a global for each string literal, all until the backend has written the object.
