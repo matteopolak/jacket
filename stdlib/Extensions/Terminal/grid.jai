@@ -146,6 +146,7 @@ put_code :: (g: *Grid, code: u32) {
     g.cells[g.y * g.cols + g.x] = .{ code = code, width = width, attr = g.attr };
     if width == 2 g.cells[g.y * g.cols + g.x + 1] = .{ code = 0, width = 0, attr = g.attr };
 
+    g.last_graphic = code;
     g.x += width;
     if g.x >= g.cols {
         g.x = g.cols - 1;

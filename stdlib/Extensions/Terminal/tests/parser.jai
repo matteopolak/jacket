@@ -392,3 +392,66 @@ closing_a_session_twice_frees_its_queued_input_once :: () {
     close_session(*session);
     expect_equal(session.pending.count, 0);
 } @test
+
+// Whether row `row` of `g` reads `expected`.
+expect_row :: (g: *Grid, row: int, expected: string) {
+    text := row_text(g, row);
+
+    defer free(text);
+    expect_equal(text, expected);
+}
+
+// Ours: REP (ECMA-48 CSI b) writes the graphic character before it again, as far as the screen holds.
+repeat_writes_the_preceding_character_again :: () {
+    g := make_grid(8, 3);
+
+    defer free_grid(*g);
+    feed(*g, "a\x1b[3b|\x1b[b");
+    expect_row(*g, 0, "aaaa||  ");
+
+    // Nothing to repeat after a control or at the start.
+    feed(*g, "\x1bc\x1b[5bx\r\x1b[2b\x1b[31m\x1b[2b");
+    expect_row(*g, 0, "x       ");
+
+    // It wraps as printing does, a pending wrap included.
+    feed(*g, "\x1bc12345678\x1b[2b");
+    expect_row(*g, 0, "12345678");
+    expect_row(*g, 1, "88      ");
+
+    // A huge count writes one screenful at most.
+    feed(*g, "\x1bcz\x1b[999999999b");
+    expect(g.history.count <= 8, tprint("% cells of history", g.history.count));
+    expect_row(*g, 2, "z       ");
+} @test
+
+// Ours: CBT (ECMA-48 CSI Z) moves back by tab stops, every eight columns.
+back_tab_returns_to_earlier_stops :: () {
+    g := make_grid(40, 1);
+
+    defer free_grid(*g);
+    feed(*g, "\x1b[1;20H\x1b[Z");
+    expect_equal(g.x, 16);
+    feed(*g, "\x1b[Z");
+    expect_equal(g.x, 8);
+    feed(*g, "\x1b[1;30H\x1b[2Z");
+    expect_equal(g.x, 16);
+    feed(*g, "\x1b[99Z");
+    expect_equal(g.x, 0);
+} @test
+
+// Ours: the DEC special graphics set, designated by ESC ( 0 or ESC ) 0 and shifted in by SO, draws lines.
+line_drawing_characters_are_drawn :: () {
+    g := make_grid(8, 3);
+
+    defer free_grid(*g);
+    feed(*g, "\x1b(0lqk x\x1b(Blqk");
+    expect_row(*g, 0, "┌─┐ │lqk");
+    feed(*g, "\r\n\x1b)0q\x0eq\x0fq\x0eAm");
+    expect_row(*g, 1, "q─qA└   ");
+
+    // The saved cursor keeps the sets; a reset returns both to ASCII.
+    feed(*g, "\x0f\r\n\x1b(0\x1b7\x1b(Bq\x1b8q");
+    expect_row(*g, 2, "─       ");
+    feed(*g, "\x1bcq\x0eq");
+    expect_row(*g, 0, "qq      ");
+} @test

@@ -19,13 +19,37 @@ feed :: (g: *Grid, bytes: string) {
 
 #scope_module
 
+// Bits of `Grid.charsets`: which of G0 and G1 hold the DEC special graphics set, and whether SO has G1 in use.
+G0_LINES :: 1;
+G1_LINES :: 2;
+SHIFTED_OUT :: 4;
+
+// The special graphics set of the VT100, from 0x5F: what each byte draws in place of ASCII.
+LINE_DRAWING :: u32.[
+    0x20, 0x25C6, 0x2592, 0x2409, 0x240C, 0x240D, 0x240A, 0xB0, 0xB1, 0x2424, 0x240B, 0x2518, 0x2510, 0x250C, 0x2514, 0x253C,
+    0x23BA, 0x23BB, 0x2500, 0x23BC, 0x23BD, 0x251C, 0x2524, 0x2534, 0x252C, 0x2502, 0x2264, 0x2265, 0x3C0, 0x2260, 0xA3, 0xB7,
+];
+
+graphic :: (g: *Grid, code: u32) -> u32 {
+    set := ifx g.charsets & SHIFTED_OUT then G1_LINES else G0_LINES;
+
+    if g.charsets & set && code >= 0x5F && code <= 0x7E return LINE_DRAWING[code - 0x5F];
+
+    return code;
+}
+
 terminal_action :: (data: *void, action: Vt.Vt_Action) {
     g := cast(*Grid) data;
 
     if action.kind == .PRINT {
-        put_code(g, action.code);
+        put_code(g, graphic(g, action.code));
         return;
     }
+
+    // Only a graphic character just written can be repeated.
+    repeated := g.last_graphic;
+
+    g.last_graphic = 0;
 
     byte := cast(u8) action.code;
 
@@ -34,6 +58,8 @@ terminal_action :: (data: *void, action: Vt.Vt_Action) {
         if byte == 9 g.x = min(g.cols - 1, (g.x / 8 + 1) * 8);
         if byte == 10 || byte == 11 || byte == 12 linefeed(g);
         if byte == 13 g.x = 0;
+        if byte == 14 g.charsets |= SHIFTED_OUT;
+        if byte == 15 g.charsets &= ~cast(u8) SHIFTED_OUT;
 
         // Only a control that places the cursor forgets a wrap; a bell or a NUL after a full line does not.
         if byte >= 8 && byte <= 13 g.wrap_pending = false;
@@ -57,7 +83,7 @@ terminal_action :: (data: *void, action: Vt.Vt_Action) {
         if action.private_marker != 0 && action.private_marker != #char "?" return;
 
         g.private_mode = action.private_marker == #char "?";
-        csi(g, byte);
+        csi(g, byte, repeated);
     } else if action.kind == .OSC_DISPATCH {
         if action.osc.count < 2 return;
         if action.osc[0] != "0" && action.osc[0] != "2" return;
@@ -69,6 +95,14 @@ terminal_action :: (data: *void, action: Vt.Vt_Action) {
         free(g.title);
         g.title = copy_string(string.{ last.data + last.count - first.data, first.data });
     } else if action.kind == .ESC_DISPATCH {
+        // ESC ( and ESC ) designate G0 and G1: 0 is the line drawing set, any other one reads as ASCII.
+        if action.intermediates == "(" || action.intermediates == ")" {
+            set := cast(u8) (ifx action.intermediates == "(" then G0_LINES else G1_LINES);
+
+            if byte == #char "0" g.charsets |= set;
+            else g.charsets &= ~set;
+        }
+
         if action.intermediates.count != 0 return;
 
         if byte == #char "7" {
@@ -94,12 +128,14 @@ save_cursor :: (g: *Grid) {
     g.save_x = g.x;
     g.save_y = g.y;
     g.save_wrap = g.wrap_pending;
+    g.save_charsets = g.charsets;
 }
 
 restore_cursor :: (g: *Grid) {
     g.x = min(g.save_x, g.cols - 1);
     g.y = min(g.save_y, g.rows - 1);
     g.wrap_pending = g.save_wrap;
+    g.charsets = g.save_charsets;
 }
 
 // RIS: both screens blank, and everything a program can set back to how a new grid has it. The scrollback,
@@ -117,12 +153,14 @@ reset_screen :: (g: *Grid) {
     g.x = 0;
     g.y = 0;
     g.wrap_pending = false;
+    g.charsets = 0;
     g.top = 0;
     g.bottom = g.rows - 1;
     save_cursor(g);
     g.primary_x = 0;
     g.primary_y = 0;
     g.primary_wrap = false;
+    g.primary_charsets = 0;
 
     for *g.saved it.* = .{};
     for y: 0..g.rows - 1 clear_row(g, y);
@@ -145,7 +183,7 @@ set_cursor_style :: (g: *Grid, style: int) {
     g.cursor_blink = style == 0 || style % 2 == 1;
 }
 
-csi :: (g: *Grid, final: u8) {
+csi :: (g: *Grid, final: u8, repeated: u32) {
     n := max(1, g.params[0]);
 
     // Saving the cursor saves a pending wrap with it.
@@ -154,44 +192,20 @@ csi :: (g: *Grid, final: u8) {
         return;
     }
 
+    // REP writes as printing does, so a pending wrap happens. A screenful is as much as can show.
+    if final == #char "b" && !g.private_mode {
+        if repeated {
+            for 1..min(n, g.cells.count) put_code(g, repeated);
+        }
+
+        return;
+    }
+
     // Attributes and reports leave the cursor where it is, so a wrap stays pending.
     if final != #char "m" && final != #char "n" && final != #char "c" && !g.private_mode g.wrap_pending = false;
 
     if g.private_mode {
-        if final == #char "h" || final == #char "l" {
-            enabled := final == #char "h";
-
-            for i: 0..g.param_count - 1 {
-                p := g.params[i];
-                if p == 1 g.application_cursor = enabled;
-                if p == 2004 g.bracketed = enabled;
-                if p == 25 g.cursor_visible = enabled;
-                if p == 12 g.cursor_blink = enabled;
-
-                if p == 1049 && enabled != g.alternate {
-                    swap(*g.cells, *g.saved);
-                    g.alternate = enabled;
-
-                    if enabled {
-                        g.primary_x = g.x;
-                        g.primary_y = g.y;
-                        g.primary_wrap = g.wrap_pending;
-                        g.wrap_pending = false;
-                        g.x = 0;
-                        g.y = 0;
-                        for y: 0..g.rows - 1 clear_row(g, y);
-                    } else {
-                        g.x = min(g.primary_x, g.cols - 1);
-                        g.y = min(g.primary_y, g.rows - 1);
-                        g.wrap_pending = g.primary_wrap;
-                    }
-
-                    g.top = 0;
-                    g.bottom = g.rows - 1;
-                }
-            }
-        }
-
+        if final == #char "h" || final == #char "l" set_private_modes(g, final == #char "h");
         return;
     }
 
@@ -206,6 +220,9 @@ csi :: (g: *Grid, final: u8) {
         case #char "F";
             g.y = up(g, n);
             g.x = 0;
+        case #char "Z";
+            // Back to the n-th tab stop before the cursor; stops are every eight columns.
+            g.x = max(0, ((g.x + 7) / 8 - n) * 8);
         case #char "G"; g.x = min(g.cols - 1, n - 1);
         case #char "d"; g.y = min(g.rows - 1, n - 1);
         case #char "H"; #through;
@@ -281,6 +298,41 @@ csi :: (g: *Grid, final: u8) {
             if g.params[0] == 6 reply(g, tprint("\x1b[%;%R", g.y + 1, g.x + 1));
         case #char "c"; reply(g, "\x1b[?1;2c");
         case;
+    }
+}
+
+// DECSET and DECRST (`CSI ? Ps h` and `l`).
+set_private_modes :: (g: *Grid, enabled: bool) {
+    for i: 0..g.param_count - 1 {
+        p := g.params[i];
+        if p == 1 g.application_cursor = enabled;
+        if p == 2004 g.bracketed = enabled;
+        if p == 25 g.cursor_visible = enabled;
+        if p == 12 g.cursor_blink = enabled;
+
+        if p == 1049 && enabled != g.alternate {
+            swap(*g.cells, *g.saved);
+            g.alternate = enabled;
+
+            if enabled {
+                g.primary_x = g.x;
+                g.primary_y = g.y;
+                g.primary_wrap = g.wrap_pending;
+                g.primary_charsets = g.charsets;
+                g.wrap_pending = false;
+                g.x = 0;
+                g.y = 0;
+                for y: 0..g.rows - 1 clear_row(g, y);
+            } else {
+                g.x = min(g.primary_x, g.cols - 1);
+                g.y = min(g.primary_y, g.rows - 1);
+                g.wrap_pending = g.primary_wrap;
+                g.charsets = g.primary_charsets;
+            }
+
+            g.top = 0;
+            g.bottom = g.rows - 1;
+        }
     }
 }
 

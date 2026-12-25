@@ -100,6 +100,10 @@ Grid :: struct {
     cursor_shape: Cursor_Shape;
     cursor_blink: bool = true;
     wrap_pending: bool;
+    charsets: u8; // `G0_LINES`, `G1_LINES` and `SHIFTED_OUT`
+    save_charsets: u8;
+    primary_charsets: u8;
+    last_graphic: u32; // what `CSI b` repeats, 0 after a control
     parser: Vt.Vt_Parser;
     params: [32] int;
     param_count: int = 1;
