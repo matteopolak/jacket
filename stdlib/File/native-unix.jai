@@ -475,12 +475,14 @@ make_directory_if_it_does_not_exist :: (name: string, recursive := false) -> dir
 
     if recursive {
         // `a/b/` names the same folder as `a/b`, and its parent is `a`.
-        folder := Strings.trim_right(name, "/\\");
+        folder := Strings.trim_right(name, "/");
         if folder.count == 0 folder = name;
 
-        parent := Strings.path_strip_filename(folder);
+        parent := folder;
+        while parent.count > 0 && parent[parent.count - 1] != 47 parent.count -= 1;
+
         if parent.count > 1 && parent != folder {
-            parent = Strings.trim_right(parent, "/\\");
+            parent = Strings.trim_right(parent, "/");
             if parent.count > 0 && !make_directory_if_it_does_not_exist(parent, true) return false;
         }
     }

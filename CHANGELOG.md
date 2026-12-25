@@ -665,6 +665,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - The HTTP server counts body bytes that arrive with the request head toward `min_data_rate`.
 - A reader or writer of a closed TCP stream stays closed on 32-bit targets.
 - `run_command` no longer aborts a program that ignores `SIGCHLD`.
+- On Unix `make_directory_if_it_does_not_exist` with `recursive` no longer splits a name at `\`.
 
 #### Bindings
 
