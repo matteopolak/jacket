@@ -94,3 +94,7 @@ exports = ["MIX_"]
 
 [build.linux]
 libraries = ["m"]
+
+# opusfile calls `fdopen` by that name, which the C runtime has in oldnames.lib.
+[build.windows]
+libraries = ["oldnames"]
