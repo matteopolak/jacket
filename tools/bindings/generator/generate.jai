@@ -486,56 +486,6 @@ MODULES :: Module.[
         preamble = "#import \"internal/bindings/windows-api\";\n#import \"dxgi\";\n#import \"d3d_common\";\n#import \"d3d12_shader\";\n#import \"d3d_compiler\";\nd3d12 :: #library,system \"d3d12\"; @native(external)",
     },
     .{
-        name = "SDL",
-        enum_constants = true,
-        bit_enums_are_flags = true,
-        // The `SDL_INIT_*` macros are the flags of `SDL_Init`, which the headers take as an integer.
-        typedef_enums_from_macros = .[.["SDL_InitFlags", "SDL_INIT_", "/sdl.h"]],
-        // The last value of each (`SDL_NUM_SCANCODES`) hides the prefix the others share.
-        enum_prefixes = .[.["SDL_Scancode", "SDL_SCANCODE_"], .["SDL_SystemCursor", "SDL_SYSTEM_CURSOR_"], .["SDL_LogPriority", "SDL_LOG_PRIORITY_"]],
-        parameter_types = .[
-            .["SDL_Init", "flags", "SDL_InitFlags"],
-            .["SDL_InitSubSystem", "flags", "SDL_InitFlags"],
-            .["SDL_QuitSubSystem", "flags", "SDL_InitFlags"],
-            .["SDL_WasInit", "flags", "SDL_InitFlags"],
-            .["SDL_CreateWindow", "flags", "SDL_WindowFlags"],
-            .["SDL_CreateWindowAndRenderer", "window_flags", "SDL_WindowFlags"],
-            .["SDL_CreateRenderer", "flags", "SDL_RendererFlags"],
-        ],
-        // The flags of a window or renderer read as the enum they belong to, so `SDL_WINDOW_OPENGL | SDL_WINDOW_RESIZABLE` is an
-        // `SDL_WindowFlags`, which `SDL_CreateWindow` takes, and so does what `SDL_GetWindowFlags` returns.
-        typed_enum_constants = .["SDL_WindowFlags", "SDL_RendererFlags"],
-        result_types = .[.["SDL_GetWindowFlags", "SDL_WindowFlags"]],
-        // The `type` of an event is one of `SDL_EventType`, and `SDL_Keycode` is the keys' enum.
-        member_types = .[.["SDL_*Event", "type", "SDL_EventType"]],
-        typedef_types = .[.["SDL_Keycode", "SDL_KeyCode"]],
-        folder = "sdl2-runtime-headers/include/SDL2",
-        headers = .["SDL.h"],
-        // Their members depend on the windowing system: `SDL_syswm` declares them for each.
-        omit = .["SDL_SysWMinfo", "SDL_SysWMmsg"],
-        // A button number shifted into its mask, and the record that `SDL_VERSION` fills.
-        function_macros = true,
-        function_macro_types = .[
-            .{ name = "SDL_BUTTON", parameters = .["s32"], result = "u32" },
-            .{ name = "SDL_VERSION", parameters = .["*SDL_version"] },
-        ],
-        library = "SDL2",
-        preamble = "#if OS == .WINDOWS {\n    FILE :: struct {}\n} else {\n    #import \"POSIX\";\n}",
-        exported = "SDL2 :: #library,system \"SDL2\";",
-    },
-    .{
-        // The window handles of `SDL_GetWindowWMInfo`, read once per windowing system (`declarations/syswm-<os>.jai`).
-        name = "SDL_syswm",
-        enum_constants = true,
-        folder = "sdl2-runtime-headers/include/SDL2",
-        // The header alone is staged in a folder of its own (`generate.py`), so that the SDL headers it includes are system headers and stay unbound.
-        headers = .["@sdl_syswm/SDL_syswm.h"],
-        system_includes = .["sdl2-runtime-headers/include/SDL2", "x11/include", "xorgproto/include", "mingw_w64/mingw-w64-headers/include"],
-        // `SDL2`, the `#library` constant, is the one `SDL/declarations.jai` exports: both files are one module.
-        library = "SDL2",
-        preamble = "#if OS == .WINDOWS {\n    #import \"Windows\";\n} else #if OS == .LINUX {\n    #import \"X11\";\n}",
-    },
-    .{
         name = "POSIX_macos",
         groups = POSIX_PARTS,
         remainder = "types",

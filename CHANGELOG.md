@@ -161,7 +161,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 
 #### Standard library
 
-- **Breaking:** the enums of `Curl`, `Vulkan`, `stb_image`, `stb_image_resize`, `stb_vorbis` and `xxHash` are `s32` on Windows.
+- **Breaking:** the enums of `Curl`, `SDL`, `Vulkan`, `stb_image`, `stb_image_resize`, `stb_vorbis` and `xxHash` are `s32` on Windows.
 - **Breaking:** `xxHash` lengths on x86 and ARM are `u32`, the library's `size_t`.
 - `Extensions/File`'s `write` also takes a string.
 - **Breaking:** `Extensions/Testing`'s `expect` and `require` take `loc` by name, not by position.
@@ -178,6 +178,8 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - `jacket dep add curl@<version>` also changes the version the `Curl` module gives.
 - **Breaking:** `Curl` on Linux has an opaque `FILE` and no glibc `_IO_` records.
 - `jacket dep add` also changes the version of the `lz4`, `pl_mpeg`, `stb_image` and `stb_vorbis` modules.
+- `jacket dep add sdl2@<version>` also changes the version the `SDL` module gives; it links the system's SDL2.
+- **Breaking:** `SDL` drops five sdl2-compat `SDL_HINT_` constants and the C headers' build settings.
 - `jacket dep add vulkan@<version>` also changes the version the `Vulkan` module gives.
 - `jacket dep add x11@<version>` also changes the version the `X11` module gives.
 - **Breaking:** on ARM, `X11`'s wide character pointers are `*s32`, as on x64.
@@ -211,6 +213,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 
 ### Fixed
 
+- On Windows, `SDL` has Windows' own `long`, `wchar_t`, `SDL_RWops` and `SDL_AudioCVT` layouts.
 #### Language and compiler
 
 - A polymorphic procedure can again be passed to a `$f` procedure parameter.

@@ -92,7 +92,8 @@ names = [
 ]
 
 [bindings.windows]
-imports = ["Windows"]
+# The types alone: all of `Windows` costs every program that imports this module.
+imports = ["internal/bindings/windows-api/types"]
 preamble = "FILE :: struct {}"
 helpers = ["windows.jai"]
 # `SDL_endian.h` writes its own `_m_prefetch`, which Clang has built in: the second is the include guard that leaves it

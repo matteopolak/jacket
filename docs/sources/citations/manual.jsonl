@@ -89,6 +89,8 @@
 {"declaration": "Runtime_Support.__jai_runtime_init", "key": "dstasio/vulkan_sandbox", "locator": "source/main.jai:580", "tier": "code", "date": "2026-05-18"}
 {"declaration": "Runtime_Support.__jai_runtime_init", "key": "kujukuju/jaiwasmgl", "locator": "jai/filled.jai:27", "tier": "code", "date": "2024-09-25"}
 {"declaration": "Runtime_Support.__jai_runtime_init", "key": "stvff/miv", "locator": "plugins/qoi.jai:18", "tier": "code", "date": "2026-10-25"}
+{"declaration": "SDL.SDL_CreateThread", "key": "spec-sdl-sdl2-thread-h", "locator": "SDL_CreateThread", "tier": "spec", "date": ""}
+{"declaration": "SDL.SDL_CreateThreadWithStackSize", "key": "spec-sdl-sdl2-thread-h", "locator": "SDL_CreateThreadWithStackSize", "tier": "spec", "date": ""}
 {"declaration": "Simp.find_or_create_glyph", "key": "nick-celestin-zizic/clay-jai", "locator": "example/source/main.jai:351", "tier": "code", "date": "2026-12-10"}
 {"declaration": "Sort.bubble_sort", "key": "grouflon/yae-jai", "locator": "resources/animation.jai:308", "tier": "code", "date": "2026-12-03"}
 {"declaration": "Sort.bubble_sort", "key": "ivo-balbaert/the_way_to_jai", "locator": "examples/34/34.1_sorting.jai:20", "tier": "code", "date": "2026-06-11"}

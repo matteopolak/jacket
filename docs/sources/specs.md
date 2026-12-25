@@ -152,6 +152,12 @@ socketpair, The Open Group, POSIX.1
 
 https://pubs.opengroup.org/onlinepubs/9699919799/functions/socketpair.html
 
+## spec-sdl-sdl2-thread-h
+
+SDL_thread.h, SDL, SDL 2
+
+https://github.com/libsdl-org/SDL/blob/release-2.32.10/include/SDL_thread.h
+
 ## spec-sysv-gabi-elf
 
 System V Application Binary Interface: ELF, SCO, System V ABI

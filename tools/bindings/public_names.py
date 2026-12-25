@@ -121,7 +121,7 @@ class Reader:
             elif found := re.match(r'#load\s+"([^"]+)"', statement):
                 if public:
                     self.file(path.parent / found[1], condition)
-            elif found := re.match(r'using\s+\w+\s*::\s*#import\s+"([^"]+)"', statement):
+            elif found := re.match(r'using(?:,except\([^)]*\))?\s+\w+\s*::\s*#import\s+"([^"]+)"', statement):
                 if folder := self.imported(found[1]):
                     self.module(folder)
             elif statement.startswith("#module_parameters"):

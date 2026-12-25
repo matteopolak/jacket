@@ -16,9 +16,6 @@ class MacosTarget(unittest.TestCase):
         self.assertEqual([arguments for _, arguments in targets],
                          [[generate.macos_target('arm64')], [generate.macos_target('x86_64')]])
 
-    def test_the_syswm_reading_uses_it_too(self):
-        self.assertIn(generate.macos_target(), generate.SYSWM_MACOS_ARGUMENTS)
-
 
 class IosTarget(unittest.TestCase):
     def minimum(self):

@@ -50,6 +50,9 @@ class Default(NamedTuple):
     library: str | None  # the library of tools/bindings/sources.json that the text's library is; None: the system's
     own: tuple[str, ...] = ()  # the systems with files of their own
     wasm: bool = False  # the library has a WebAssembly build, whose layouts are in declarations/wasm.jai
+    # The recipe builds the library, and the text links the system's copy of it instead: the headers alone are read,
+    # and the helpers that link a built copy are left out.
+    linked: bool = False
 
 
 # The recipes with a text in the repository.
@@ -58,6 +61,7 @@ LIBRARIES = {
     "x11": Default(None),
     "vulkan": Default(None),
     "gl": Default(None),
+    "sdl2": Default("SDL2", ("windows", "macos"), linked=True),
     "mimalloc": Default("mimalloc"),
     "lz4": Default("lz4", wasm=True),
     "pl_mpeg": Default("pl_mpeg", wasm=True),
@@ -290,6 +294,8 @@ def made(recipe: str, filled: Path) -> dict[str, str]:
         if system != "wasm" and library is not None:
             system = ""
         text = written(folder, library)
+        if LIBRARIES[recipe].linked:
+            text = without_helpers(recipe, text)
         if readings.setdefault(system, {}).setdefault(cpu, text) != text:
             raise ValueError(f"the declarations of {module} are not the same for every platform")
     wasm = readings.pop("wasm", None)
@@ -369,7 +375,7 @@ OWN_TRIPLES = {"linux": "x86_64-unknown-linux-gnu", "windows": "x86_64-pc-window
 
 def of_other_systems(recipe: str, jacket: Path, work: Path, system: str) -> dict[str, str]:
     """The files of the other systems that have their own and that `system` can read, by name."""
-    library, own, _ = LIBRARIES[recipe]
+    library, own, _, _ = LIBRARIES[recipe]
     if library is None or not stand_ins(recipe):
         return {}
     found = {}
@@ -382,9 +388,19 @@ def of_other_systems(recipe: str, jacket: Path, work: Path, system: str) -> dict
     return found
 
 
+def without_helpers(recipe: str, texts: dict[str, str]) -> dict[str, str]:
+    """The files `texts` without the helpers of the recipe, and without the lines that load them."""
+    bindings = tomllib.loads((recipe_tests.RECIPES / f"{recipe}.toml").read_text(encoding="utf-8"))["bindings"]
+    helpers = {name for table in (bindings, *bindings.values()) if isinstance(table, dict)
+               for name in table.get("helpers", [])}
+    loads = {f'#load "{name}";\n' for name in helpers}
+    return {name: "".join(line for line in text.splitlines(keepends=True) if line not in loads)
+            for name, text in texts.items() if name not in helpers}
+
+
 def read_other_cpus(recipe: str, jacket: Path, out: Path, system: str) -> None:
     """Adds to `out` the declarations of `recipe` for the CPUs no release build covers, when `system` writes them."""
-    library, own, wasm = LIBRARIES[recipe]
+    library, own, wasm, linked = LIBRARIES[recipe]
     if system in own:
         return
     # A recipe with stand-ins for the system's headers needs no C library of the CPU.
@@ -415,15 +431,20 @@ def main() -> int:
     with tempfile.TemporaryDirectory(prefix="default-declarations-") as work:
         for recipe in args.recipe or LIBRARIES:
             jacket = (args.jacket or cargo_binary("jacket")).resolve()
-            recipe_tests.fill(jacket, Path(work), recipe)
-            read_other_cpus(recipe, jacket, Path(work), system)
+            linked = LIBRARIES[recipe].linked
+            # Headers that stand-ins serve read the same anywhere, so every machine stands for Linux.
+            host = "linux" if linked else system
+            # `wchar_t` is unsigned on 64-bit ARM, so it is read beside x86-64.
+            read = (OWN_TRIPLES[host], "aarch64-unknown-linux-gnu") if linked else ()
+            recipe_tests.fill(jacket, Path(work), recipe, declarations=read)
+            read_other_cpus(recipe, jacket, Path(work), host)
             folder, own = DEFAULTS / module_of(recipe), LIBRARIES[recipe].own
-            texts = of_system(made(recipe, Path(work)), system, own)
-            others_read = of_other_systems(recipe, jacket, Path(work), system)
+            texts = of_system(made(recipe, Path(work)), host, own)
+            others_read = of_other_systems(recipe, jacket, Path(work), host)
             texts |= others_read
             # A system's file that was read here is compared too.
             apart_from_here = tuple(o for o in own if not any(name.endswith(f"/{o}.jai") for name in others_read))
-            have = held(ROOT / folder, system, apart_from_here)
+            have = held(ROOT / folder, host, apart_from_here)
             different += differences(folder.as_posix(), have, texts)
             if not args.check:
                 write(ROOT / folder, texts, have.keys() - texts.keys())

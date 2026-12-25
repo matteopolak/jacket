@@ -72,8 +72,9 @@ class DefaultDeclarations(unittest.TestCase):
             self.assertTrue(module.startswith('#if OS == .WASM {\n    #load "declarations/wasm.jai";\n} else #if'), module)
 
     def test_each_text_is_of_the_version_that_native_libs_builds(self):
-        for recipe, (library, _, _) in defaults.LIBRARIES.items():
-            if library is None:
+        for recipe, (library, _, _, linked) in defaults.LIBRARIES.items():
+            # A linked library is the system's, whatever version the text is read from.
+            if library is None or linked:
                 continue
             with self.subTest(recipe):
                 self.assertEqual(defaults.pinned_revision(library), defaults.source_revision(recipe))
