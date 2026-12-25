@@ -242,6 +242,21 @@ directory_identity :: (path: string) -> Windows_Api.FILE_ID_INFO, bool {
     identity: Windows_Api.FILE_ID_INFO;
     success := Windows_Api.GetFileInformationByHandleEx(handle, .FileIdInfo, *identity, size_of(Windows_Api.FILE_ID_INFO)) != 0;
 
+    // FAT32 and exFAT have no `FileIdInfo`; the older volume serial and file index tell folders apart there.
+    if !success {
+        information: Windows_Api.BY_HANDLE_FILE_INFORMATION;
+
+        success = Windows_Api.GetFileInformationByHandle(handle, *information) != 0;
+
+        if success {
+            identity = .{};
+            identity.VolumeSerialNumber = information.dwVolumeSerialNumber;
+            index := ((cast(u64) information.nFileIndexHigh) << 32) | cast(u64) information.nFileIndexLow;
+
+            for 0..7 identity.FileId.Identifier[it] = cast(u8) ((index >> (8 * it)) & 0xff);
+        }
+    }
+
     if Windows_Api.CloseHandle(handle) == 0 success = false;
 
     return identity, success;
