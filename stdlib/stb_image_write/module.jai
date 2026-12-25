@@ -5,4 +5,4 @@
 // `Extensions/Image` encodes PNG, QOI, BMP and PPM in plain Jai into a buffer you own (`encode_image`), on every target including wasm. It has no JPEG, TGA or HDR
 // encoder.
 
-#load "declarations.jai";
+using Bindings :: #import "Extensions/Bindings/Stb_Image_Write";

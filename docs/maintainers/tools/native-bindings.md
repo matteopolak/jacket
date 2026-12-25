@@ -4,7 +4,7 @@ The stdlib modules that bind a C library (lz4, the stb libraries, meshoptimizer,
 
 - Every source is pinned in `tools/bindings/sources.json` ([header sources](#header-sources)). A library the release builds uses the pin its build uses, so its bindings describe the same version that ships (native libraries).
 
-`xxHash` is a small hand-written module around `Extensions/Bindings/XxHash`, whose default declarations are in `bindings/any`. Its [recipe](../../tools/recipes.md) writes them: `python3 tools/bindings/default_declarations.py xxhash`.
+`stb_image_write` and `xxHash` are small hand-written modules around `Extensions/Bindings/<Name>`, whose default declarations are in `bindings/any`. The [recipe](../../tools/recipes.md) of each writes them: `python3 tools/bindings/default_declarations.py xxhash`.
 
 Each generated file starts with the pins it came from. Edit the generator, never the file.
 

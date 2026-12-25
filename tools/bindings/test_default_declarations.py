@@ -21,6 +21,7 @@ class DefaultDeclarations(unittest.TestCase):
                 (module / "declarations.jai").write_text('libxxhash :: #library "libxxhash";\n', encoding="utf-8")
                 (module / "LICENSE").write_text("terms\n", encoding="utf-8")
                 (module / "libxxhash.a").write_bytes(b"\xff\x00")
+                (module / "xxhash.c").write_text("int unit;\n", encoding="utf-8")
             texts = defaults.made("xxhash", filled)
             self.assertEqual(texts, {"LICENSE": "terms\n", "module.jai": '#load "declarations.jai";\n',
                                      "declarations.jai": 'libxxhash :: #library,system "xxhash070";\n'})
@@ -75,8 +76,7 @@ class DefaultDeclarations(unittest.TestCase):
             if library is None:
                 continue
             with self.subTest(recipe):
-                tag = defaults.recipe_tests.load(recipe).tag.replace("{version}", defaults.default_version(recipe))
-                self.assertEqual(defaults.pinned_revision(library), tag)
+                self.assertEqual(defaults.pinned_revision(library), defaults.source_revision(recipe))
 
     def test_the_repository_holds_the_text_of_each_listed_recipe_and_no_other(self):
         modules = {defaults.module_of(recipe) for recipe in defaults.LIBRARIES}

@@ -53,8 +53,14 @@ class Default(NamedTuple):
 
 
 # The recipes with a text in the repository.
-LIBRARIES = {"gl": Default(None), "xxhash": Default("xxhash070", ("windows",))}
+LIBRARIES = {
+    "gl": Default(None),
+    "stb_image_write": Default("stb_image_write"),
+    "xxhash": Default("xxhash070", ("windows",)),
+}
 BUILT = {".a", ".dll", ".dylib", ".lib", ".pdb", ".so"}
+# What the recipe compiled into them, which jacket leaves beside them.
+COMPILED = {".c", ".cmake", ".cpp", ".h"}
 LOAD = re.compile(r'^#load "([^"]+\.jai)";$', re.M)
 LIBRARY = re.compile(r'^(\w+ :: #library) "[^"]*";$', re.M)
 
@@ -139,9 +145,9 @@ def of_system(texts: dict[str, str], system: str, own: tuple[str, ...]) -> dict[
 
 
 def written(module: Path, library: str | None) -> dict[str, str]:
-    """The files of the text for the built module in the folder `module`, by name: all but its libraries."""
+    """The files of the text for the built module in the folder `module`, by name: all but its libraries and their sources."""
     texts = {path.relative_to(module).as_posix(): path.read_text(encoding="utf-8")
-             for path in sorted(module.rglob("*")) if path.is_file() and path.suffix not in BUILT}
+             for path in sorted(module.rglob("*")) if path.is_file() and path.suffix not in BUILT | COMPILED}
     if library is None:
         return texts
     # A procedure table's file names the library too.
@@ -236,6 +242,21 @@ def module_of(recipe: str) -> str:
 
 def default_version(recipe: str) -> str:
     return tomllib.loads((recipe_tests.RECIPES / f"{recipe}.toml").read_text(encoding="utf-8"))["default"]
+
+
+def source_revision(recipe: str) -> str:
+    """The commit or tag of the source of the recipe's default version.
+
+    >>> source_revision("xxhash")
+    'v0.7.0'
+    >>> source_revision("stb_image_write") == pinned_revision("stb_image_write")
+    True
+    """
+    data = tomllib.loads((recipe_tests.RECIPES / f"{recipe}.toml").read_text(encoding="utf-8"))
+    version = data["versions"][data["default"]]
+    if isinstance(version, dict) and "commit" in version:
+        return version["commit"]
+    return data["source"]["tag"].replace("{version}", data["default"])
 
 
 def pinned_revision(library: str) -> str:

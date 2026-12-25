@@ -328,17 +328,6 @@ MODULES :: Module.[
         preamble = "libstb_image_resize :: #library,system \"stb_image_resize\";",
     },
     .{
-        name = "stb_image_write",
-        headers = .["stb/stb_image_write.h"],
-        // The implementation section declares the extern `stbi_write_png_to_mem` and `stbi_zlib_compress`.
-        defines = .["STB_IMAGE_WRITE_IMPLEMENTATION"],
-        omit = .["STB_IMAGE_WRITE_IMPLEMENTATION", "stbi__write_context", "stb_image_write_test"],
-        omit_prefixes = .["stbiw__"],
-        library = "libstb_image_write",
-        pointer_difference = true,
-        preamble = "libstb_image_write :: #library,system \"stb_image_write\";",
-    },
-    .{
         name = "stb_vorbis",
         headers = .["stb/stb_vorbis.c"],
         defines = .["STB_VORBIS_HEADER_ONLY"],

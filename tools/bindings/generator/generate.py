@@ -79,7 +79,6 @@ MODULES = {
     'mbedtls': ['mbedtls'],
     'stb_image': ['stb', 'debian_sysroot'],
     'stb_image_resize': ['stb'],
-    'stb_image_write': ['stb'],
     'stb_vorbis': ['stb', 'debian_sysroot'],
     'pl_mpeg': ['pl_mpeg', 'debian_sysroot'],
     'meshoptimizer': ['meshoptimizer', 'debian_sysroot'],
