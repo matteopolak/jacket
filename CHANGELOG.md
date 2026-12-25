@@ -360,6 +360,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - `Extensions/Tls` writes queued behind a failed send report the failure instead of success.
 - Postgres `sslmode=verify-ca` without a root certificate is an error, not a connection that accepts any host.
 - `Io.close(listener, now = true)` on io_uring releases the port when nothing is waiting in `accept`.
+- `resize` with `.BOX` averages evenly at large downscaling ratios.
 - `decode_ico` returns an error for a truncated DIB header instead of failing a bounds check.
 - `Extensions/UI` terminal views take input-method text, keep selections on their text and survive resizing during a drag.
 - `Extensions/UI` editors handle invalid UTF-8, tabs after accents and moves after undo; read-only ones ignore undo.
