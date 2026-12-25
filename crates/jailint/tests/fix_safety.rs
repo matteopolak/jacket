@@ -408,3 +408,118 @@ main :: () {{
 
     assert!(out.contains("it.*.value"), "{out}");
 }
+
+/// The second guard: whatever rule offers it, no fix over any case of any rule may leave a
+/// program that stops compiling. (The first, checking again after `--fix`, is not built.)
+#[test]
+fn every_fix_over_every_case_leaves_a_program_that_compiles() {
+    let cases = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/lint");
+    let mut folders = vec![cases];
+    let mut files = Vec::new();
+
+    while let Some(folder) = folders.pop() {
+        for entry in std::fs::read_dir(folder).unwrap() {
+            let path = entry.unwrap().path();
+
+            if path.is_dir() {
+                folders.push(path);
+            } else if path.extension().is_some_and(|e| e == "jai") {
+                files.push(path);
+            }
+        }
+    }
+
+    files.sort();
+    let mut applied = 0;
+    let broken: Vec<String> = files
+        .iter()
+        .filter_map(|f| broken_by_fixes(f, &mut applied))
+        .collect();
+
+    assert!(broken.is_empty(), "{}", broken.join("\n"));
+    // The cases hold a fix for most rules that have one: far fewer means none were tried.
+    assert!(applied > 50, "only {applied} fixes applied");
+}
+
+/// `file` with every rule's fixes applied beside its neighbours, when it compiled before and
+/// no longer does.
+fn broken_by_fixes(file: &Path, total: &mut usize) -> Option<String> {
+    let dir = TempDir::new("jailint-every-fix");
+    let folder = file.parent().unwrap();
+
+    for entry in std::fs::read_dir(folder).unwrap() {
+        let path = entry.unwrap().path();
+
+        if path.is_file() {
+            std::fs::copy(&path, dir.join(path.file_name().unwrap().to_str().unwrap())).unwrap();
+        }
+    }
+
+    let copy = dir.join(file.file_name().unwrap().to_str().unwrap());
+    let run = || {
+        let mut config = Config {
+            root: dir.path().to_path_buf(),
+            ..Config::default()
+        };
+        let others = jaic::meaning::rules::RULES.iter().map(|r| r.name);
+
+        for name in RULES.iter().map(|r| r.name).chain(others) {
+            config.levels.rules.insert(name.to_string(), Level::Warn);
+        }
+
+        jailint::driver::run(&jailint::driver::Options {
+            compiler_options: jaic::sema::Options::host(),
+            source: None,
+            paths: vec![copy.clone()],
+            import_dirs: Vec::new(),
+            stdlib: Path::new(env!("CARGO_MANIFEST_DIR")).join("../../stdlib"),
+            config,
+            jobs: 1,
+            verbose: false,
+            add_sources: Vec::new(),
+            limits: jaic::ide::lint_compile::CheckLimits::new(
+                jaic::ide::lint_compile::CheckLimits::DEFAULT_EVAL_STEPS,
+                0.0,
+            ),
+            library: false,
+            overlay: std::collections::BTreeMap::new(),
+        })
+    };
+    let mut report = run();
+
+    if !report.incomplete.is_empty() {
+        return None;
+    }
+
+    let mut applied_rules = Vec::new();
+
+    // A fix around another waits for the next pass; one that undoes another would never end.
+    for _ in 0..8 {
+        let text = std::fs::read_to_string(&copy).unwrap();
+        let lints: Vec<&Lint> = report
+            .lints
+            .iter()
+            .filter(|l| Path::new(&l.path).file_name() == copy.file_name())
+            .collect();
+        let (out, applied) = jailint::fix::apply(&text, &lints);
+
+        if applied == 0 {
+            return None;
+        }
+
+        *total += applied;
+        applied_rules.extend(jailint::fix::choose(&lints).iter().map(|l| l.rule));
+        std::fs::write(&copy, &out).unwrap();
+        report = run();
+
+        if !report.incomplete.is_empty() {
+            return Some(format!(
+                "{}: after {applied_rules:?}: {:?}",
+                file.display(),
+                report.incomplete
+            ));
+        }
+    }
+
+    None
+}
