@@ -315,6 +315,24 @@ toml_read_float :: (r: *Toml_Reader, out: *float64, message: string) -> bool {
     return true;
 }
 
+// A finite number that only an infinity is near in float32 is out of range; `inf` and `nan` in the
+// text are kept.
+toml_read_float32 :: (r: *Toml_Reader, out: *float32, message: string) -> bool {
+    start := r.pos;
+    number: float64;
+
+    if !toml_read_float(r, *number, message) return false;
+
+    narrow := cast(float32) number;
+
+    // Only an infinity or a NaN differs from itself by something other than zero.
+    if narrow - narrow != 0 && number - number == 0 return toml_fail(r, .RANGE, ifx message.count then message else "float out of range for float32", start);
+
+    out.* = narrow;
+
+    return true;
+}
+
 toml_read_datetime :: (r: *Toml_Reader, out: *Toml_Datetime, message: string) -> bool {
     start := r.pos;
     node := toml_read_leaf(r, message, "expected a date or time");

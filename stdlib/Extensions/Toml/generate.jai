@@ -300,6 +300,12 @@ emit_read :: (g: *Gen, target: string, info: *Type_Info, leaf: *Leaf) {
                 return;
             }
 
+            if info.runtime_size == 4 {
+                print(out, "if !toml_read_float32(r, %, %) return false;\n", address_of(target), message);
+
+                return;
+            }
+
             id := next_id(g);
 
             print(out, "{\nnumber_%: float64;\nif !toml_read_float(r, *number_%, %) return false;\n% = cast(type_of(%)) number_%;\n}\n", id, id, message, target, target, id);
