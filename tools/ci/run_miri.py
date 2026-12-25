@@ -124,6 +124,7 @@ SKIP: dict[str, dict[str, str]] = {
         "interp::executable_path::tests::omitted_interpreter_arguments_still_name_the_windows_executable": DLOPEN,
         "interp::executable_path::tests::the_command_line_of_a_32_bit_program_is_in_its_memory": DLOPEN,
         "interp::fibers::tests::a_native_stack_grows_to_its_full_depth": PROTECTION,
+        "interp::fibers::tests::a_value_stack_grows_into_its_reservation": PROTECTION,
         "interp::foreign::native_handoff_tests::": DLOPEN,
         "interp::globals::tests::a_large_block_reads_zero_after_the_allocator_reused_memory": PROTECTION,
         "interp::guard::tests::a_closure_that_does_not_fault_returns_its_value": SIGNALS,
