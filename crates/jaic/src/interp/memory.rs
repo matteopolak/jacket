@@ -352,7 +352,9 @@ impl Interp {
         }
 
         if addr >= self.addresses.data_limit() {
-            return self.trap(format!("read through an address no memory has ({addr:#x})"));
+            return self.trap(format!(
+                "invalid memory access: read through an address no memory has ({addr:#x})"
+            ));
         }
 
         Ok(self.in_register_order(ty, self.memory.load(ty, self.host_addr(addr))))
@@ -491,13 +493,13 @@ impl Interp {
 
         let (Ok(size), Some(past)) = (usize::try_from(len), past) else {
             return self.trap(format!(
-                "{access} through an address no memory has ({at:#x})"
+                "invalid memory access: {access} through an address no memory has ({at:#x})"
             ));
         };
 
         if past > self.addresses.data_limit() {
             return self.trap(format!(
-                "{access} through an address no memory has ({at:#x})"
+                "invalid memory access: {access} through an address no memory has ({at:#x})"
             ));
         }
 
@@ -517,7 +519,7 @@ impl Interp {
 
         if !self.probe.accessible(host, size, access == "write") {
             return self.trap(format!(
-                "{access} through an address no memory has ({at:#x})"
+                "invalid memory access: {access} through an address no memory has ({at:#x})"
             ));
         }
 
@@ -555,7 +557,7 @@ impl Interp {
 
         if addr >= self.addresses.data_limit() {
             return self.trap(format!(
-                "write through an address no memory has ({addr:#x})"
+                "invalid memory access: write through an address no memory has ({addr:#x})"
             ));
         }
 
