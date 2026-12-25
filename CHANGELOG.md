@@ -361,6 +361,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 #### Standard library
 
 - On macOS, writing to a child process that closed its input no longer kills a threaded program.
+- `Extensions/Time.parse` reads back offsets and zoned times 24 to 25 hours from UTC.
 - Untagged variants report syntax and depth limit errors as `.SYNTAX` and `.LIMIT`, not `.TYPE`.
 - `Extensions/Time.parse_format` reads `GMT`, and `UTC` or `GMT` after a zero `%z` offset.
 - Decoding nested untagged variants no longer takes time or message size exponential in the depth.

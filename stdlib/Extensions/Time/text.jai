@@ -32,7 +32,9 @@ parse :: ($T: Type, text: string, options: Time_Options = .{}) -> T, Time_Error 
     } else #if T == Timestamp {
         r.leap_allowed = true;
         wall := read_wall(*r);
-        o := read_offset(*r);
+
+        // RFC 3339 ends a timestamp's offset hours at 23, short of what an `Offset` holds.
+        o := read_offset(*r, max_hours = 23);
 
         if r.error.kind == .NONE && r.at != text.count text_fail(*r);
 
@@ -521,7 +523,7 @@ fraction :: (b: *String_Builder, ns: s64) {
     digits(b, v, width);
 }
 
-read_offset :: (r: *Text_Reader) -> Offset {
+read_offset :: (r: *Text_Reader, max_hours: s64 = 25) -> Offset {
     c := peek(r);
     if c == 90 || c == 122 {
         r.at += 1;
@@ -545,7 +547,7 @@ read_offset :: (r: *Text_Reader) -> Offset {
         sec = read_number(r, 2);
     }
 
-    if h > 23 || m > 59 || sec > 59 text_fail(r, .INVALID_VALUE, "invalid offset component");
+    if h > max_hours || m > 59 || sec > 59 text_fail(r, .INVALID_VALUE, "invalid offset component");
 
     v, e := offset((h * 3600 + m * 60 + sec) * (ifx c == 45 then -1 else 1));
     if e.kind != .NONE text_fail(r, e.kind, e.message);
