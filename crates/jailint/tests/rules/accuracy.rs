@@ -685,3 +685,33 @@ fn lifetime_loop_elements_are_new_on_every_run() {
         );
     }
 }
+
+#[test]
+fn a_deferred_free_of_a_returned_value_is_reported_once() {
+    let path = repo().join("tests/lint/defer_frees_returned/both-rules.jai");
+    let both = [
+        ("defer_frees_returned", Level::Deny),
+        ("use_after_free", Level::Deny),
+    ];
+    let reported = |levels: &[(&str, Level)]| {
+        let (lints, _) = lint(&path, levels);
+
+        lints.iter().map(|l| l.rule).collect::<Vec<_>>()
+    };
+
+    assert_eq!(reported(&both), ["defer_frees_returned"; 2]);
+    assert_eq!(reported(&both[1..]), ["use_after_free"; 2]);
+    // A lower level does not stand in for a higher one: the run must still fail.
+    assert_eq!(
+        reported(&[
+            ("defer_frees_returned", Level::Warn),
+            ("use_after_free", Level::Deny),
+        ]),
+        [
+            "defer_frees_returned",
+            "use_after_free",
+            "defer_frees_returned",
+            "use_after_free"
+        ]
+    );
+}

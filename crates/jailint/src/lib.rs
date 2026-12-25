@@ -720,6 +720,8 @@ fn lint_file(
         return None;
     }
 
+    drop_repeated(&mut out);
+
     sort_lints(&mut out);
     let (version, _) = run.summary_changes(c);
     let was_reused = reused.is_some();
@@ -748,6 +750,23 @@ fn lint_file(
     let _ = was_reused;
 
     Some(out)
+}
+
+/// A `defer` that frees a returned value is one bug: `defer_frees_returned` names it and has the
+/// fix, so `use_after_free` of the same value is left out, unless its level is the higher one.
+fn drop_repeated(out: &mut Vec<Lint>) {
+    let named: Vec<_> = out
+        .iter()
+        .filter(|l| l.rule == "defer_frees_returned")
+        .map(|l| (l.level, l.start, l.end))
+        .collect();
+
+    out.retain(|l| {
+        l.rule != "use_after_free"
+            || !named.iter().any(|&(level, start, end)| {
+                (level == Level::Deny || l.level != Level::Deny) && l.start <= start && end <= l.end
+            })
+    });
 }
 
 /// What a rule reports, before the level and suppressions are applied.

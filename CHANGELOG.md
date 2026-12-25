@@ -582,6 +582,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - `jailint`'s strict lifetime mode no longer reports `for items free(it);` as a double free.
 - `use_after_free` reports a dynamic array's `data` read after its storage was freed.
 - `manual_array_find` finds a loop that records the value found, as in `s = it`.
+- `defer free(p); return p;` is reported once, not by `use_after_free` too.
 
 #### Examples
 

@@ -224,7 +224,7 @@ main :: () {
 }
 ```
 
-Reports a `defer` that frees a local or parameter which is then returned. The `defer` has to be a single call that frees its first argument.
+Reports a `defer` that frees a local or parameter which is then returned. The `defer` has to be a single call that frees its first argument. `use_after_free` leaves that value to this rule, unless its own level is higher.
 
 ### double_free
 

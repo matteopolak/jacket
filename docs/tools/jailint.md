@@ -327,7 +327,7 @@ Reports the condition behind a branch that never runs, such as `if count < 5` in
 Only reports a `Context` that no declaration provides, so one your program declares or imports is left alone.
 
 ### defer_frees_returned
-Reports a `defer` that frees a local or parameter which is then returned. The `defer` has to be a single call that frees its first argument.
+Reports a `defer` that frees a local or parameter which is then returned. The `defer` has to be a single call that frees its first argument. `use_after_free` leaves that value to this rule, unless its own level is higher.
 
 ### defer_in_loop
 A loop body's scope ends on every iteration, so `defer free(buffer)` inside it frees a buffer declared outside after the first pass.
