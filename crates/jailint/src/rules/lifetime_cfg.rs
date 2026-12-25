@@ -145,7 +145,11 @@ fn copy_targets(cells: usize, blocks: &[Block]) -> Vec<Vec<usize>> {
                     forward[source].push(target);
                 }
             }
-            Op::PointerLoad(target, source, ..) => forward[*source].push(*target),
+            Op::PointerLoad(target, source, ..)
+            | Op::Resource(resources::Op::Inherit {
+                target,
+                source,
+            }) => forward[*source].push(*target),
             _ => {}
         }
     }

@@ -86,6 +86,14 @@ pub(super) fn strict_path(
 
                     origin = true;
                 }
+                Op::Resource(Resource::Inherit {
+                    target,
+                    source,
+                }) if relevant.get(target) == Some(&before.cell)
+                    && relevant.contains_key(source) =>
+                {
+                    before.cell = relevant[source];
+                }
                 Op::PointerLoad(target, source, ..)
                     if relevant.get(target) == Some(&before.cell) =>
                 {

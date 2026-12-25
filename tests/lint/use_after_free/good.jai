@@ -301,3 +301,59 @@ other_member :: (pair: *Pair) -> *string {
     return pair
         .names.data;
 }
+
+// The array is empty again, or has new storage, when its data is read.
+data_read_after_reset :: () {
+    values: [..] int;
+    array_add(*values, 1);
+
+    array_reset(*values);
+
+    if values.data print("%\n", values.data.*);
+}
+
+data_read_after_new_storage :: () {
+    values: [..] int;
+
+    array_add(*values, 1);
+
+    array_free(values);
+    values = [..] int.{};
+    array_add(*values, 2);
+    print("%\n", values.data.*);
+}
+
+data_read_after_assignment :: () {
+    values: [..] int;
+
+    array_add(*values, 1);
+
+    free(values.data);
+    values.data = New(int);
+    print("%\n", values.data.*);
+}
+
+discard :: (values: *[..] int) {
+    array_free(values.*);
+    values.data = null;
+    values.count = 0;
+    values.allocated = 0;
+}
+
+data_read_after_discard :: () {
+    values: [..] int;
+    array_add(*values, 1);
+
+    discard(*values);
+
+    if values.data print("%\n", values.data.*);
+}
+
+// Each element's array is another one.
+each_array_freed :: (lists: [][..] int) {
+    for list: lists {
+        if list.count print("%\n", list.data.*);
+
+        array_free(list);
+    }
+}

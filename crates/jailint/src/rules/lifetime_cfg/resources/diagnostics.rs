@@ -1,4 +1,5 @@
 //! Lifetime diagnostics and on-demand witnesses, separate from fixed-point state.
+use super::witnesses::witnesses;
 use super::{
     CfgOp, Cx, DEAD, Event, Finding, FreeSpans, HashMap, HashSet, LIVE, LifetimeBody,
     LifetimeOperand, Model, Op, Origin, Reports, Span, States, VecDeque, contains, inside, kills,
@@ -98,7 +99,7 @@ pub(super) fn emit(proof: Proof<'_>, out: &mut Reports) {
                 if matches!(kind, Origin::Stack(_) | Origin::Statement(_)) {
                     let mut f = finding(*at,"this pointer refers to stack storage whose lifetime has ended".into(),Some("keep the value in the enclosing scope, or copy it into caller-owned storage".into()));
 
-                    label(&mut f, origin, &witnesses);
+                    label(&mut f, (kind, origin), &witnesses);
 
                     if let Some(site) = mapped {
                         map_finding(&mut f, *at, site);
@@ -148,15 +149,18 @@ pub(super) fn emit(proof: Proof<'_>, out: &mut Reports) {
                     ));
                 }
 
-                label(&mut f, origin, &witnesses);
+                label(&mut f, (kind, origin), &witnesses);
                 push(&mut out.use_after_free, f);
             }
             CfgOp::Resource(Op::Free {
                 cell,
                 span,
                 callee,
+                data,
                 ..
-            }) if index(*cell).is_some_and(|c| super::super::dead(cx, state[c])) => {
+            }) if (!data || matches!(kind, Origin::Released))
+                && index(*cell).is_some_and(|c| super::super::dead(cx, state[c])) =>
+            {
                 let witnesses = witnesses(model, states, relevant, i, kind, region, cx);
 
                 if witnesses.is_empty() {
@@ -220,7 +224,7 @@ pub(super) fn emit(proof: Proof<'_>, out: &mut Reports) {
                     )
                 };
 
-                label(&mut f, origin, &witnesses);
+                label(&mut f, (kind, origin), &witnesses);
                 push(&mut out.double_free, f);
             }
             CfgOp::Resource(Op::FreeRegion {
@@ -249,7 +253,7 @@ pub(super) fn emit(proof: Proof<'_>, out: &mut Reports) {
 
                 let mut f = finding(*span,"this call frees storage that was already released".into(),Some("remove the second call, or initialize the released field with a new allocation first".into()));
 
-                label(&mut f, origin, &witnesses);
+                label(&mut f, (kind, origin), &witnesses);
                 push(&mut out.double_free, f);
             }
             CfgOp::Resource(
@@ -597,7 +601,7 @@ impl Proof<'_> {
             let witnesses = witnesses(model, states, relevant, i, kind, region, cx);
             let mut f = finding(*span,"this returns storage released by deferred cleanup".into(),Some("transfer ownership to the caller, or return a copy made outside the released storage".into()));
 
-            label(&mut f, origin, &witnesses);
+            label(&mut f, (kind, origin), &witnesses);
             push(&mut out.use_after_free, f);
         }
     }
@@ -612,82 +616,15 @@ fn push(out: &mut Vec<Finding>, f: Finding) {
     }
 }
 
-fn label(f: &mut Finding, origin: Span, witnesses: &[(usize, Span)]) {
-    f.secondary.push((origin, "storage derived here".into()));
+fn label(f: &mut Finding, (kind, origin): (Origin, Span), witnesses: &[(usize, Span)]) {
+    // A release found through an array's data has no earlier place to name.
+    if !matches!(kind, Origin::Released) {
+        f.secondary.push((origin, "storage derived here".into()));
+    }
 
     for &(_, site) in witnesses {
         f.secondary.push((site, "storage invalidated here".into()));
     }
-}
-
-fn witnesses(
-    model: &Model,
-    states: &States<'_>,
-    relevant: &HashMap<usize, usize>,
-    use_at: usize,
-    kind: Origin,
-    region: Option<usize>,
-    cx: &Cx,
-) -> Vec<(usize, Span)> {
-    let index = |c: usize| relevant.get(&c).copied();
-    let mut queue: VecDeque<_> = states.predecessors(use_at).iter().copied().collect();
-    let mut seen = HashSet::default();
-    let mut result = Vec::new();
-
-    while let Some(i) = queue.pop_front() {
-        if !seen.insert(i) {
-            continue;
-        }
-
-        let Some(state) = states.get(i) else {
-            continue;
-        };
-
-        if let CfgOp::Resource(op) = &model.blocks[i].op
-            && kills(
-                cx,
-                op,
-                kind,
-                region,
-                &state[..=super::retained::born(relevant.len(), kind)],
-                &index,
-            )
-        {
-            let (Op::Free {
-                span: site, ..
-            }
-            | Op::FreeRegion {
-                span: site, ..
-            }
-            | Op::MayFree {
-                span: site, ..
-            }
-            | Op::MayRegion {
-                span: site, ..
-            }
-            | Op::Advance(_, site)
-            | Op::MayAdvance(_, site)
-            | Op::MayReset(site)
-            | Op::MayRestore(_, site)
-            | Op::Reset(site)
-            | Op::Restore(_, site)
-            | Op::ScopeEnd(_, site)
-            | Op::StatementEnd(site)) = *op
-            else {
-                unreachable!()
-            };
-
-            result.push((i, site));
-
-            continue;
-        }
-
-        queue.extend(states.predecessors(i));
-    }
-
-    result.sort_by_key(|(_, s)| (s.file.0, s.start, s.end));
-    result.dedup_by_key(|(_, s)| *s);
-    result
 }
 
 fn free_name(cx: &Cx, body: &LifetimeBody, site: Span) -> String {
@@ -934,7 +871,7 @@ impl Proof<'_> {
         };
 
         self.states.get(at).is_some_and(|state| {
-            super::kills(
+            kills(
                 self.cx,
                 op,
                 self.kind,

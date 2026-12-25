@@ -22,18 +22,23 @@ mod addresses;
 mod boxed;
 mod calls;
 mod diagnostics;
+mod kills;
 mod quiescent;
 mod retained;
 mod retained_witness;
 mod stores;
 mod temporary;
+mod witnesses;
 use diagnostics::{Proof, emit};
+use kills::kills;
 use quiescent::FreeSpans;
 
 use super::region::{Graph, Scope, States};
 
 #[derive(Clone, Copy, Debug)]
 pub(super) enum Origin {
+    /// A dynamic array's data pointer, at the release of the array's storage.
+    Released,
     Heap,
     Temporary,
     Stack(ScopeId),
@@ -44,6 +49,12 @@ pub(super) enum Origin {
 
 #[derive(Clone, Debug)]
 pub(super) enum Op {
+    /// A load of a dynamic array's data: released when the array's storage was (`source`, the
+    /// array's data place, which the release kills).
+    Inherit {
+        target: usize,
+        source: usize,
+    },
     Read {
         cell: usize,
         span: Span,
@@ -65,6 +76,9 @@ pub(super) enum Op {
         contents: bool,
         /// With `contents`, the member chains holding the released storage; `None` means unknown.
         fields: Option<Vec<Vec<jaic::intern::Sym>>>,
+        /// The release of a dynamic array's data pointer, made up beside the release of its
+        /// storage (`Origin::Released`): it says nothing about any other value.
+        data: bool,
     },
     FreeRegion {
         region: usize,
@@ -892,6 +906,17 @@ fn candidate(block: &Block) -> Option<(usize, Origin, Span, Option<usize>)> {
     }
 }
 
+/// Gives `target` what is known of `source`, with `marks` its mark too.
+fn inherit(state: &mut [u8], target: Option<usize>, source: Option<usize>, marks: usize) {
+    if let (Some(target), Some(source)) = (target, source) {
+        state[target] = state[source];
+
+        if marks > 0 {
+            state[target + marks] = state[source + marks];
+        }
+    }
+}
+
 /// Stores what a copy took: each target's value, and with `marks` after the values, its mark.
 fn store_copies(state: &mut [u8], copied: &[(usize, u8, u8)], marks: usize) {
     for &(target, value, mark) in copied {
@@ -899,6 +924,26 @@ fn store_copies(state: &mut [u8], copied: &[(usize, u8, u8)], marks: usize) {
 
         if marks > 0 {
             state[target + marks] = mark;
+        }
+    }
+}
+
+/// Marks every live value dead, and where `op` only may release, still live too.
+fn release(values: &mut [u8], op: &Op) {
+    for value in values {
+        if *value & LIVE != 0 {
+            *value = if matches!(
+                op,
+                Op::MayFree { .. }
+                    | Op::MayRegion { .. }
+                    | Op::MayReset(_)
+                    | Op::MayRestore(..)
+                    | Op::MayAdvance(..)
+            ) {
+                *value | DEAD
+            } else {
+                (*value & !LIVE) | DEAD
+            };
         }
     }
 }
@@ -994,12 +1039,22 @@ fn solve(
         state.extend_from_slice(states.visited(i).unwrap());
 
         match &model.blocks[i].op {
+            // A dynamic array's released data is its own value's business only.
+            CfgOp::Resource(Op::Seed {
+                origin: Origin::Released,
+                ..
+            }) if !matches!(origin_kind, Origin::Released) => {}
             CfgOp::Borrow(target, ..)
             | CfgOp::ElementBorrow(target, ..)
             | CfgOp::Resource(Op::Seed {
                 cell: target, ..
             }) => {
-                if i == seed && matches!(origin_kind, Origin::Heap | Origin::Temporary) {
+                if i == seed
+                    && matches!(
+                        origin_kind,
+                        Origin::Heap | Origin::Temporary | Origin::Released
+                    )
+                {
                     // Each execution creates a new generation. Retain already-dead aliases,
                     // but do not make old live aliases refer to this fresh allocation.
                     retained::new_generation(&mut state, width, origin_kind);
@@ -1078,24 +1133,13 @@ fn solve(
                     }
                 }
             }
+            CfgOp::Resource(Op::Inherit {
+                target,
+                source,
+            }) => inherit(&mut state, index(*target), index(*source), marks),
             CfgOp::Barrier => state[..width].fill(UNKNOWN),
             CfgOp::Resource(op) if kills(cx, op, origin_kind, region, &state[..=born], &index) => {
-                for value in &mut state[..width] {
-                    if *value & LIVE != 0 {
-                        *value = if matches!(
-                            op,
-                            Op::MayFree { .. }
-                                | Op::MayRegion { .. }
-                                | Op::MayReset(_)
-                                | Op::MayRestore(..)
-                                | Op::MayAdvance(..)
-                        ) {
-                            *value | DEAD
-                        } else {
-                            (*value & !LIVE) | DEAD
-                        };
-                    }
-                }
+                release(&mut state[..width], op);
             }
             CfgOp::Resource(Op::Mark(cell)) if matches!(origin_kind, Origin::Temporary) => {
                 if let Some(cell) = index(*cell) {
@@ -1191,81 +1235,4 @@ fn allocation_site(model: &Model, operations: &quiescent::Index, seed: usize) ->
     };
 
     Some(site)
-}
-
-fn kills(
-    cx: &Cx,
-    op: &Op,
-    origin: Origin,
-    region: Option<usize>,
-    state: &[u8],
-    index: &impl Fn(usize) -> Option<usize>,
-) -> bool {
-    match op {
-        Op::MayFree {
-            cell, ..
-        } => {
-            cx.lifetime_mode == jacket_config::LifetimeMode::Strict
-                && !matches!(origin, Origin::Stack(_) | Origin::Statement(_))
-                && index(*cell).is_some_and(|c| state[c] & LIVE != 0)
-        }
-        Op::MayRegion {
-            region: r,
-            cells,
-            ..
-        } => {
-            cx.lifetime_mode == jacket_config::LifetimeMode::Strict
-                && !matches!(origin, Origin::Stack(_) | Origin::Statement(_))
-                && (region == Some(*r)
-                    || cells
-                        .iter()
-                        .any(|c| index(*c).is_some_and(|n| state[n] & LIVE != 0)))
-        }
-        Op::MayReset(_) => {
-            cx.lifetime_mode == jacket_config::LifetimeMode::Strict
-                && matches!(origin, Origin::Temporary)
-        }
-        Op::MayRestore(cell, _) => {
-            cx.lifetime_mode == jacket_config::LifetimeMode::Strict
-                && matches!(origin, Origin::Temporary)
-                && index(*cell).is_some_and(|c| state[c + (state.len() - 1) / 2] & DEAD != 0)
-        }
-        Op::Advance(p, _) | Op::MayAdvance(p, _) => matches!(origin, Origin::Until(id) if id == *p),
-        Op::Free {
-            cell, ..
-        } => {
-            !matches!(origin, Origin::Stack(_) | Origin::Statement(_))
-                && index(*cell).is_some_and(|c| {
-                    if cx.lifetime_mode == jacket_config::LifetimeMode::Strict {
-                        state[c] & LIVE != 0
-                    } else {
-                        state[c] == LIVE
-                    }
-                })
-        }
-        Op::FreeRegion {
-            region: r,
-            cell,
-            ..
-        } => {
-            region == Some(*r)
-                || index(*cell).is_some_and(|c| {
-                    if cx.lifetime_mode == jacket_config::LifetimeMode::Strict {
-                        state[c] & LIVE != 0
-                    } else {
-                        state[c] == LIVE
-                    }
-                })
-        }
-        Op::Reset(_) => matches!(origin, Origin::Temporary),
-        Op::Restore(cell, _) => {
-            matches!(origin, Origin::Temporary)
-                && index(*cell).is_some_and(|c| state[c + (state.len() - 1) / 2] == DEAD)
-        }
-        Op::ScopeEnd(parent, _) => {
-            matches!(origin, Origin::Stack(child) if inside(cx, child, *parent))
-        }
-        Op::StatementEnd(span) => matches!(origin, Origin::Statement(at) if contains(*span, at)),
-        _ => false,
-    }
 }

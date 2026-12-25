@@ -100,7 +100,9 @@ impl Index {
             }
 
             if let CfgOp::Resource(Op::Free {
-                span, ..
+                span,
+                data: false,
+                ..
             }) = &block.op
             {
                 frees.push(*span);
@@ -127,6 +129,9 @@ impl Index {
                         ..
                     }
                     | Op::Mark(..)
+                    | Op::Inherit {
+                        ..
+                    }
                     | Op::Exit => {}
                     _ => out.general.push(i),
                 }
@@ -171,7 +176,7 @@ impl Index {
     pub(super) fn independent_quiet(&self, kind: Origin) -> bool {
         self.general.is_empty()
             && match kind {
-                Origin::Heap | Origin::Incoming => true,
+                Origin::Heap | Origin::Incoming | Origin::Released => true,
                 Origin::Until(_) => self.until.is_empty(),
                 Origin::Stack(_) | Origin::Statement(_) | Origin::Temporary => false,
             }
@@ -246,7 +251,7 @@ pub(super) fn quiet(
     possible[width..width * 2].fill(DEAD);
     possible[width * 2] = UNKNOWN;
     let specific: &[usize] = match kind {
-        Origin::Heap | Origin::Incoming => &[],
+        Origin::Heap | Origin::Incoming | Origin::Released => &[],
         Origin::Temporary => &operations.temporary,
         Origin::Stack(_) => &operations.scope,
         Origin::Statement(_) => &operations.statement,

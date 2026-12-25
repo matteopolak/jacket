@@ -5,8 +5,8 @@ use std::rc::Rc;
 use super::super::lifetime_summary::Site as SummarySite;
 use super::{
     Action, Block, Cell, Cells, Cx, Event, Facts, HashMap, HashSet, Kind, LifetimeBody,
-    LifetimeOperand, Mutation, Op, Places, Prepared, Resolver, Selector, Site, Span, Summaries,
-    TypeId, resizable, resources, view,
+    LifetimeOperand, Mutation, Op, Places, Prepared, Projection, Resolver, Selector, Site, Span,
+    Summaries, TypeId, resizable, resources, view,
 };
 
 /// One procedure's lowered CFG with the places, cells and call chains its operations name.
@@ -104,6 +104,7 @@ fn build(
         resources,
         elements: Facts::new(cx.compiler, body),
         grown: HashMap::default(),
+        array_data: HashMap::default(),
         address_queries: address_queries(cx, body, summaries),
     };
     let mut blocks: Vec<_> = body
@@ -189,6 +190,43 @@ fn build(
     blocks
 }
 
+/// The cell that holds the data pointer of the dynamic array `region`, as far as releases go.
+fn data_cell(places: &mut Places, cells: &mut Cells, region: usize) -> usize {
+    let data = places.project(region, Projection::Field(jaic::intern::Sym::intern("data")));
+
+    cells.id(Cell::Place(data))
+}
+
+/// The array `region`'s storage is released at `span`: its data pointer now dangles.
+fn release_data(places: &mut Places, cells: &mut Cells, region: usize, span: Span) -> [Op; 2] {
+    let cell = data_cell(places, cells, region);
+
+    [
+        Op::Resource(resources::Op::Seed {
+            possible: false,
+            cell,
+            origin: resources::Origin::Released,
+            span,
+        }),
+        Op::Resource(resources::Op::Free {
+            cell,
+            span,
+            callee: jaic::sema::ProcId(u32::MAX),
+            contents: false,
+            fields: None,
+            data: true,
+        }),
+    ]
+}
+
+/// `target`, just borrowed from the array `region`, dangles if the array's storage was released.
+fn inherit_release(places: &mut Places, cells: &mut Cells, region: usize, target: usize) -> Op {
+    Op::Resource(resources::Op::Inherit {
+        target,
+        source: data_cell(places, cells, region),
+    })
+}
+
 struct Builder<'a> {
     cx: &'a Cx<'a>,
     places: &'a mut Places,
@@ -199,6 +237,8 @@ struct Builder<'a> {
     resources: resources::Builder<'a>,
     elements: Facts<'a>,
     grown: HashMap<Span, usize>,
+    /// The values loaded from a dynamic array's data, and the array.
+    array_data: HashMap<usize, usize>,
     address_queries: HashSet<Span>,
     tasks: super::tasks::Builder,
 }
@@ -326,9 +366,41 @@ impl Builder<'_> {
                     _ => None,
                 };
 
+                // Releasing a dynamic array's storage also releases what a later load of
+                // its data reads.
+                let (released, freed) = match op {
+                    resources::Op::FreeRegion {
+                        region,
+                        span,
+                        ..
+                    } if resizable(self.cx, self.places, region) => (
+                        Some(release_data(self.places, self.cells, region, span)),
+                        None,
+                    ),
+                    resources::Op::Free {
+                        cell,
+                        span,
+                        contents: false,
+                        ..
+                    } => (
+                        None,
+                        self.array_data
+                            .get(&cell)
+                            .map(|&region| release_data(self.places, self.cells, region, span)),
+                    ),
+                    _ => (None, None),
+                };
+                let added = released
+                    .into_iter()
+                    .flatten()
+                    .chain([Op::Resource(op)])
+                    .chain(freed.into_iter().flatten());
+
                 match before {
-                    Some(at) => ops.insert(at, Op::Resource(op)),
-                    None => ops.push(Op::Resource(op)),
+                    Some(at) => {
+                        ops.splice(at..at, added);
+                    }
+                    None => ops.extend(added),
                 }
             }
         }
@@ -374,6 +446,7 @@ impl Builder<'_> {
             grown,
             resources,
             tasks,
+            array_data,
             ..
         } = self;
         let mut ops = selections(places, event);
@@ -467,8 +540,13 @@ impl Builder<'_> {
                         elements.fixed_length(position.region),
                         span,
                     ));
+
+                    if resizable(cx, places, r) {
+                        ops.push(inherit_release(places, cells, r, target));
+                    }
                 } else if resizable(cx, places, r) {
                     ops.push(Op::Borrow(target, r, span));
+                    ops.push(inherit_release(places, cells, r, target));
                 } else {
                     ops.push(Op::Copy(vec![(target, cells.id(Cell::Place(r)))]));
                 }
@@ -485,6 +563,8 @@ impl Builder<'_> {
                 if let Some(&(r, at)) = places.data.get(&p) {
                     if resizable(cx, places, r) {
                         ops.push(Op::Borrow(target, r, at));
+                        ops.push(inherit_release(places, cells, r, target));
+                        array_data.insert(target, r);
                     } else {
                         ops.push(Op::Copy(vec![(target, cells.id(Cell::Place(r)))]));
                     }

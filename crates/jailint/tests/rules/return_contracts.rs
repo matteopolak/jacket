@@ -406,3 +406,19 @@ fn lifetime_a_stored_parameter_address_is_reported() {
 
     assert_eq!(findings.len(), 1, "{}", rendered(&findings, &text, &path));
 }
+
+/// Modelling the release of a dynamic array's data hides no earlier release of the array's owner.
+#[test]
+fn lifetime_resetting_an_array_still_reports_the_earlier_release_of_its_owner() {
+    let path = repo().join("tests/lint/pointer_lifetime/strict/callback-then-reset.jai");
+    let (findings, text) = lint_with(
+        &path,
+        &[("use_after_free", Level::Warn)],
+        Config {
+            lifetime_mode: Some(jacket_config::LifetimeMode::Strict),
+            ..Config::default()
+        },
+    );
+
+    assert_eq!(findings.len(), 1, "{}", rendered(&findings, &text, &path));
+}
