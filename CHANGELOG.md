@@ -599,6 +599,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - `Pg` tools read `managed-version` from `jacket.toml`.
 - An Android program can import both `Socket` and `POSIX`.
 - Windows and macOS calls no longer vanish with `ENABLE_ASSERT = false`; `run_command` returns again.
+- File_Watcher keeps watching a folder made again after another was moved away.
 
 #### Bindings
 

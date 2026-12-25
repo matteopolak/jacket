@@ -251,6 +251,7 @@ State :: struct {
         read_capacity: s32;
         path_storage: *Pool.Pool;
         moves: [..] Pending_Move;
+        moved: [..] Moved_Watch;
     }
     #if OS == .WINDOWS spare_directory: *Directory_Info;
 }

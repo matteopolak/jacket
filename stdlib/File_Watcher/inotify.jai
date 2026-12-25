@@ -18,6 +18,13 @@ Pending_Move :: struct {
     deadline: float64;
 }
 
+// A watch on a folder that a pending move took away. The watch is known by its descriptor, not its path, since another
+// folder can be made at that path before the move is paired or given up.
+Moved_Watch :: struct {
+    cookie: u32;
+    descriptor: s32;
+}
+
 backend_init :: (watcher: *$T/File_Watcher, state: *State) -> bool {
     descriptor := Inotify.inotify_init1(Inotify.IN_NONBLOCK | Inotify.IN_CLOEXEC);
     if descriptor < 0 {
@@ -44,6 +51,7 @@ backend_init :: (watcher: *$T/File_Watcher, state: *State) -> bool {
     state.read_capacity = watcher.buffer_size;
     state.path_storage = paths;
     state.moves.allocator = state.owner;
+    state.moved.allocator = state.owner;
     watcher.inotify_instance = descriptor;
     watcher.inotify_data = buffer;
     watcher.path_pool = paths;
@@ -105,9 +113,31 @@ register_path :: (watcher: *$T/File_Watcher, state: *State, path: string) -> boo
     }
 
     found, _ := HT.table_find(*watcher.watch_paths, wd);
-    if found return true;
+    stored: string;
 
-    stored := pooled_path(watcher.path_pool, path);
+    if found {
+        // A folder that was moved away and is back in the tree keeps its watch, under the path it has now.
+        returned := false;
+        index := 0;
+
+        while index < state.moved.count {
+            if state.moved[index].descriptor == wd {
+                returned = true;
+                B.array_unordered_remove_by_index(*state.moved, index);
+            } else index += 1;
+        }
+
+        if !returned return true;
+
+        stored = pooled_path(watcher.path_pool, path);
+        if !stored return false;
+
+        HT.table_set(*watcher.watch_paths, wd, stored);
+
+        return true;
+    }
+
+    stored = pooled_path(watcher.path_pool, path);
     if stored && HT.table_add(*watcher.watch_paths, wd, stored) != null return true;
 
     if Inotify.inotify_rm_watch(state.descriptor, wd) != 0 {
@@ -158,35 +188,55 @@ path_below :: (path: string, root: string) -> bool {
     return path == root || (path.count > root.count && Strings.begins_with(path, root) && (root == "/" || path[root.count] == #char "/"));
 }
 
-remove_tree :: (watcher: *$T/File_Watcher, state: *State, path: string) -> bool {
-    descriptors: [..] s32;
+// Drops the watches the move `cookie` took away.
+remove_moved :: (watcher: *$T/File_Watcher, state: *State, cookie: u32) -> bool {
+    index := 0;
 
-    defer B.array_free(descriptors);
-    for name, wd: watcher.watch_paths if path_below(name, path) B.array_add(*descriptors, wd);
+    while index < state.moved.count {
+        watch := state.moved[index];
 
-    for wd: descriptors {
-        if Inotify.inotify_rm_watch(state.descriptor, wd) != 0 && cast(s32) Posix_Api_Errno.errno() != Posix_Api_Errno.EINVAL {
+        if watch.cookie != cookie {
+            index += 1;
+            continue;
+        }
+
+        if Inotify.inotify_rm_watch(state.descriptor, watch.descriptor) != 0 && cast(s32) Posix_Api_Errno.errno() != Posix_Api_Errno.EINVAL {
             report_errno("inotify_rm_watch");
             return false;
         }
 
-        HT.table_remove(*watcher.watch_paths, wd);
+        HT.table_remove(*watcher.watch_paths, watch.descriptor);
+        B.array_unordered_remove_by_index(*state.moved, index);
     }
 
     return true;
 }
 
-move_paths :: (watcher: *$T/File_Watcher, from: string, to: string) -> bool {
-    for *path: watcher.watch_paths {
-        if !path_below(path.*, from) continue;
+// Gives the watches the move `cookie` took from `from` their paths under `to`.
+move_paths :: (watcher: *$T/File_Watcher, state: *State, cookie: u32, from: string, to: string) -> bool {
+    index := 0;
 
-        renamed := B.sprint("%%", to, string.{ path.count - from.count, path.data + from.count });
+    while index < state.moved.count {
+        watch := state.moved[index];
 
-        defer B.free(renamed);
-        replacement := pooled_path(watcher.path_pool, renamed);
-        if !replacement return false;
+        if watch.cookie != cookie {
+            index += 1;
+            continue;
+        }
 
-        path.* = replacement;
+        found, path := HT.table_find(*watcher.watch_paths, watch.descriptor);
+
+        if found && path_below(path, from) {
+            renamed := B.sprint("%%", to, string.{ path.count - from.count, path.data + from.count });
+
+            defer B.free(renamed);
+            replacement := pooled_path(watcher.path_pool, renamed);
+            if !replacement return false;
+
+            HT.table_set(*watcher.watch_paths, watch.descriptor, replacement);
+        }
+
+        B.array_unordered_remove_by_index(*state.moved, index);
     }
 
     return true;
@@ -203,6 +253,14 @@ handle_inotify :: (watcher: *$T/File_Watcher, state: *State, record: Event_Recor
 
     if record.flags & Inotify.IN_IGNORED {
         HT.table_remove(*watcher.watch_paths, record.descriptor);
+
+        index := 0;
+
+        while index < state.moved.count {
+            if state.moved[index].descriptor == record.descriptor B.array_unordered_remove_by_index(*state.moved, index);
+            else index += 1;
+        }
+
         return true;
     }
 
@@ -218,12 +276,14 @@ handle_inotify :: (watcher: *$T/File_Watcher, state: *State, record: Event_Recor
         stored := pooled_path(watcher.path_pool, path);
         if !stored return false;
         B.array_add(*state.moves, Pending_Move.{ cookie = record.cookie, path = stored, deadline = B.seconds_since_init() + MOVE_PAIRING_SECONDS });
+
+        for watched, wd: watcher.watch_paths if path_below(watched, path) B.array_add(*state.moved, Moved_Watch.{ record.cookie, wd });
     }
 
     if record.flags & Inotify.IN_MOVED_TO && record.flags & Inotify.IN_ISDIR {
         for move, index: state.moves {
             if move.cookie != record.cookie continue;
-            if !move_paths(watcher, move.path, path) return false;
+            if !move_paths(watcher, state, record.cookie, move.path, path) return false;
             B.array_ordered_remove_by_index(*state.moves, index);
             break;
         }
@@ -297,7 +357,7 @@ backend_drain :: (watcher: *$T/File_Watcher, state: *State) -> bool {
             continue;
         }
 
-        if !remove_tree(watcher, state, move.path) return false;
+        if !remove_moved(watcher, state, move.cookie) return false;
 
         B.array_ordered_remove_by_index(*state.moves, index);
     }
@@ -328,6 +388,7 @@ backend_deinit :: (watcher: *$T/File_Watcher, state: *State) -> bool {
     Pool.release(state.path_storage);
     state.owner.proc(.FREE, 0, size_of(Pool.Pool), state.path_storage, state.owner.data);
     B.array_free(state.moves);
+    B.array_free(state.moved);
 
     return true;
 }
