@@ -4,6 +4,7 @@ import json
 import sys
 import tempfile
 import unittest
+from unittest import mock
 from collections import Counter
 from pathlib import Path
 
@@ -356,6 +357,26 @@ class StageSecondsTests(unittest.TestCase):
 
     def test_a_failed_run_has_no_steps(self):
         self.assertEqual(stage_seconds(Compiler('x', Path('/x')), self.run_of(ok=False)), {})
+
+
+class CandidateFailureTests(unittest.TestCase):
+    def status(self, baseline_error, candidate_error):
+        comparison = cmd_compare.Comparison.__new__(cmd_compare.Comparison)
+        comparison.blocks, comparison.scratch = [], None
+        comparison.compilers = {name: mock.Mock(path=None) for name in cmd_compare.NAMES}
+        errors = dict(zip(cmd_compare.NAMES, (baseline_error, candidate_error)))
+        comparison.observe = lambda job, name, workdir: cmd_compare.Observed(1, [], error=errors[name])
+        job = mock.MagicMock()
+        job.workload.source.available.return_value = None
+        job.workload.plans.values.return_value = [mock.Mock(entry='a.jai')]
+        with mock.patch.object(cmd_compare, 'warm_file_cache'), mock.patch.object(cmd_compare, 'provenance'):
+            comparison.job(job)
+        return comparison.blocks[0]['status']
+
+    def test_a_job_only_the_candidate_fails_fails_the_comparison(self):
+        self.assertEqual(self.status('', 'crashed'), 'failed')
+        self.assertEqual(self.status('crashed', 'crashed'), 'skipped')
+        self.assertEqual(self.status('crashed', ''), 'skipped')
 
 
 if __name__ == '__main__':
