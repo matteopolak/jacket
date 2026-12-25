@@ -88,3 +88,9 @@ fn windows_system_calls() {
 fn windows_file_and_text_calls() {
     run_for("windows-files.jai", &["windows"]);
 }
+
+/// The thread scheduler answers these, so every host runs them.
+#[test]
+fn windows_locks_and_named_objects() {
+    run_for("windows-sync.jai", &["windows"]);
+}

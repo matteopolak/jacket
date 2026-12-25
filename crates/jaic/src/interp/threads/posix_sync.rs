@@ -16,17 +16,9 @@ use crate::interp::errno::{EAGAIN, EBUSY, EINVAL, ETIMEDOUT_LINUX};
 use crate::interp::foreign::SyncFn;
 use crate::interp::posix::PosixAbi;
 
-/// A read-write lock's holders.
-#[derive(Clone, Copy, Default)]
-struct RwLock {
-    readers: u32,
-    writer: bool,
-}
-
 /// What the scheduler keeps for these calls. Thread-specific destructors are not run.
 #[derive(Default)]
 pub(super) struct PosixSync {
-    locks: HashMap<u64, RwLock>,
     next_key: u64,
     /// Thread-specific values by key and thread.
     values: HashMap<(u64, usize), u64>,
@@ -77,12 +69,12 @@ impl Interp {
                             count,
                             max: i32::MAX as u32,
                         },
-                    )
+                    );
                 });
                 0
             }
             F::SemDestroy => {
-                self.with_sched(|s| s.objects.remove(&object));
+                self.with_sched(|s| s.objects.remove(object));
                 0
             }
             F::SemPost => {
@@ -101,7 +93,7 @@ impl Interp {
                 self.take_semaphore(abi, object, wait, ETIMEDOUT_LINUX)?
             }
             F::SemGetValue => {
-                let count = self.with_sched(|s| match s.objects.get(&object) {
+                let count = self.with_sched(|s| match s.objects.get(object) {
                     Some(Object::Semaphore {
                         count, ..
                     }) => Some(*count),
@@ -138,7 +130,7 @@ impl Interp {
             }
             // `semaphore_destroy(task, semaphore)`.
             F::MachDestroy => {
-                self.with_sched(|s| s.objects.remove(&(MACH_HANDLES | arg(1) as u32 as u64)));
+                self.with_sched(|s| s.objects.remove(MACH_HANDLES | arg(1) as u32 as u64));
                 0
             }
             F::MachSignal => {
@@ -209,33 +201,25 @@ impl Interp {
             }
             F::Accept => 0,
             F::RwInit => {
-                self.with_sched(|s| s.posix.locks.remove(&object));
+                self.with_sched(|s| s.rwlocks.init(object));
                 0
             }
             F::RwTryRead | F::RwTryWrite => {
-                if self.try_rwlock(object, fun == F::RwTryWrite) {
+                if self.with_sched(|s| s.rwlocks.try_lock(object, fun == F::RwTryWrite)) {
                     0
                 } else {
                     number(EBUSY)
                 }
             }
             F::RwReadLock | F::RwWriteLock => {
-                while !self.try_rwlock(object, fun == F::RwWriteLock) {
+                while !self.with_sched(|s| s.rwlocks.try_lock(object, fun == F::RwWriteLock)) {
                     self.block(Block::Object(Some(Instant::now() + POLL)))?;
                 }
 
                 0
             }
             F::RwUnlock => {
-                self.with_sched(|s| {
-                    let lock = s.posix.locks.entry(object).or_default();
-
-                    if lock.writer {
-                        lock.writer = false;
-                    } else {
-                        lock.readers = lock.readers.saturating_sub(1);
-                    }
-                });
+                self.with_sched(|s| s.rwlocks.unlock(object));
                 0
             }
             F::KeyCreate => {
@@ -307,7 +291,7 @@ impl Interp {
         self.with_sched(|s| {
             let Some(Object::Semaphore {
                 count, ..
-            }) = s.objects.get_mut(&handle)
+            }) = s.objects.get_mut(handle)
             else {
                 return false;
             };
@@ -326,7 +310,7 @@ impl Interp {
         milliseconds: u32,
         late: u64,
     ) -> Res<u64> {
-        if !self.with_sched(|s| s.objects.contains_key(&handle)) {
+        if !self.with_sched(|s| s.objects.contains_key(handle)) {
             return self.sync_failed(abi, EINVAL);
         }
 
@@ -334,20 +318,5 @@ impl Interp {
             0 => Ok(0),
             _ => self.sync_failed(abi, late),
         }
-    }
-
-    fn try_rwlock(&mut self, lock: u64, write: bool) -> bool {
-        self.with_sched(|s| {
-            let lock = s.posix.locks.entry(lock).or_default();
-            let free = !lock.writer && (!write || lock.readers == 0);
-
-            if free && write {
-                lock.writer = true;
-            } else if free {
-                lock.readers += 1;
-            }
-
-            free
-        })
     }
 }

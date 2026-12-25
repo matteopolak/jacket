@@ -499,7 +499,7 @@ impl Interp {
         deadline: Option<Instant>,
     ) -> Res<u64> {
         // Give the mutex up completely while waiting, and take it back as it was.
-        let (me, held) = self.with_sched(|s| {
+        let held = self.with_sched(|s| {
             let me = s.current().unwrap_or(0);
             let held = s.mutexes.release_all(mutex, me);
 
@@ -507,23 +507,37 @@ impl Interp {
                 s.wake(Block::Mutex(mutex));
             }
 
-            s.cond_waiters.enqueue(cond, me);
-            s.threads[me].timed_out = false;
-            (me, held)
+            held
         });
-
-        self.block(Block::Cond(cond, deadline))?;
-        let timed_out = self.with_sched(|s| std::mem::take(&mut s.threads[me].timed_out));
+        let code = self.queue_on_cond(cond, deadline)?;
 
         if held > 0 {
             self.lock_mutex(mutex, held)?;
         }
 
-        Ok(if timed_out {
-            ETIMEDOUT
-        } else {
-            0
-        })
+        Ok(code)
+    }
+
+    /// Wait to be woken through `cond`: 0, or `ETIMEDOUT`. The caller has given its lock up; no
+    /// other thread runs before this one waits.
+    pub(super) fn queue_on_cond(&mut self, cond: u64, deadline: Option<Instant>) -> Res<u64> {
+        let me = self.with_sched(|s| {
+            let me = s.current().unwrap_or(0);
+
+            s.cond_waiters.enqueue(cond, me);
+            s.threads[me].timed_out = false;
+            me
+        });
+
+        self.block(Block::Cond(cond, deadline))?;
+
+        Ok(
+            if self.with_sched(|s| std::mem::take(&mut s.threads[me].timed_out)) {
+                ETIMEDOUT
+            } else {
+                0
+            },
+        )
     }
 
     pub(super) fn wake_cond(&mut self, cond: u64, all: bool) {

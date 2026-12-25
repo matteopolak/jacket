@@ -19,6 +19,12 @@ pub(super) struct NativeWindows {
 }
 
 impl NativeWindows {
+    /// The code `GetLastError` answers next: a call answered elsewhere failed with it.
+    #[cfg(not(any(windows, target_arch = "wasm32")))]
+    pub(super) fn set_last_error(&mut self, code: u32) {
+        self.calls.last_error = u64::from(code);
+    }
+
     pub(super) fn foreign(
         &mut self,
         symbol: &str,

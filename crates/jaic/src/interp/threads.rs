@@ -38,6 +38,7 @@ compile_error!("native interpreter worker cancellation requires Rust panic=unwin
 mod ops;
 mod posix_sync;
 mod pthread;
+mod rwlocks;
 mod sched;
 mod shared;
 #[cfg(test)]

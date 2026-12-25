@@ -66,7 +66,7 @@ fn managed_thread_lookup_accepts_native_handle_range_without_events() {
         "real thread handles must not depend on event creation"
     );
     interp.with_sched(|s| {
-        s.objects.remove(&4);
+        s.objects.remove(4);
     });
     assert!(!interp.owns(4));
 }

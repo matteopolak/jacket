@@ -4,9 +4,10 @@ use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Condvar, Mutex};
 use std::time::{Duration, Instant};
 
+use super::rwlocks::RwLocks;
 use super::{pthread, win32};
+use crate::interp::ExecState;
 use crate::interp::thread_sync::{CondQueues, Mutexes, Slots};
-use crate::interp::{ExecState, HashMap};
 
 /// Interpreter value stack of a thread other than the first.
 pub(super) const THREAD_STACK: usize = 8 << 20;
@@ -228,11 +229,13 @@ pub(in crate::interp) struct Sched {
     /// (`with_sched`).
     pub(super) woke: bool,
     pub(super) mutexes: Mutexes,
-    /// Read-write locks and thread-specific values of a foreign POSIX program.
+    /// The read-write locks of a foreign POSIX program, and Win32 SRW locks.
+    pub(super) rwlocks: RwLocks,
+    /// Thread-specific values of a foreign POSIX program.
     pub(super) posix: super::posix_sync::PosixSync,
     pub(super) cond_waiters: CondQueues<usize>,
     /// Win32 handles the scheduler made (threads, semaphores, events).
-    pub(super) objects: HashMap<u64, win32::Object>,
+    pub(super) objects: win32::Objects,
     pub(super) next_object: u64,
     /// Which slots are free and what handles name: nothing can refer to a free slot any
     /// more, and `add` fills those first.
@@ -256,9 +259,10 @@ impl Sched {
             callbacks: false,
             woke: false,
             mutexes: Mutexes::default(),
+            rwlocks: RwLocks::default(),
             posix: super::posix_sync::PosixSync::default(),
             cond_waiters: CondQueues::default(),
-            objects: HashMap::default(),
+            objects: win32::Objects::default(),
             next_object: 0,
             slots,
             ending: Vec::new(),
