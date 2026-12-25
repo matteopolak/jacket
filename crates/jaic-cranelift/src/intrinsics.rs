@@ -60,33 +60,42 @@ impl Cx<'_, '_> {
     fn byte_lookup(&mut self, width: u8, dst: Value, table: Value, indices: Value) {
         let flags = MemFlagsData::new();
 
+        // `dst` may overlap either input, so every byte is read before the first is written.
         // Baseline x86-64 has no `pshufb` (SSSE3), and `swizzle` there is a call to a library
         // routine nothing links: look the bytes up one at a time.
         if self.sh.arch.is_x86_64() {
             let zero = self.b.ins().iconst(types::I8, 0);
+            let mut found = Vec::with_capacity(usize::from(width));
 
             for k in 0..i32::from(width) {
                 let byte = self.b.ins().load(types::I8, flags, indices, k);
                 let index = self.b.ins().uextend(types::I64, byte);
                 let low = self.b.ins().band_imm_s(index, 15);
                 let at = self.b.ins().iadd(table, low);
-                let found = self.b.ins().load(types::I8, flags, at, 0);
+                let value = self.b.ins().load(types::I8, flags, at, 0);
                 let inside = self.b.ins().icmp_imm_s(IntCC::UnsignedLessThan, index, 16);
-                let out = self.b.ins().select(inside, found, zero);
 
-                self.b.ins().store(flags, out, dst, k);
+                found.push(self.b.ins().select(inside, value, zero));
+            }
+
+            for (k, value) in (0..).zip(found) {
+                self.b.ins().store(flags, value, dst, k);
             }
 
             return;
         }
 
         let table = self.b.ins().load(types::I8X16, flags, table, 0);
+        let mut found = Vec::with_capacity(usize::from(width) / 16);
 
         for k in 0..i32::from(width) / 16 {
             let idx = self.b.ins().load(types::I8X16, flags, indices, 16 * k);
-            let out = self.b.ins().swizzle(table, idx);
 
-            self.b.ins().store(flags, out, dst, 16 * k);
+            found.push(self.b.ins().swizzle(table, idx));
+        }
+
+        for (k, value) in (0..).zip(found) {
+            self.b.ins().store(flags, value, dst, 16 * k);
         }
     }
 
