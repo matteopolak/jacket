@@ -419,10 +419,18 @@ impl DocMap {
                 r.shift = 0;
             }
             _ => {
+                // Blocks replaced inside this one earlier are part of it now.
+                let old_end = block.1.wrapping_sub_signed(growth);
+                let inside = self.runs[at..]
+                    .iter()
+                    .take_while(|r| r.doc.0 >= block.0 && r.doc.1 <= old_end && r.segment.is_some())
+                    .count();
+                let inside_growth: isize =
+                    self.runs.drain(at..at + inside).map(|r| r.growth()).sum();
+                let before = self.growth_before(at);
                 let compile = (
-                    block.0.wrapping_sub_signed(self.growth_before(at)),
-                    (block.1.wrapping_sub_signed(growth))
-                        .wrapping_sub_signed(self.growth_before(at)),
+                    block.0.wrapping_sub_signed(before),
+                    old_end.wrapping_sub_signed(before + inside_growth),
                 );
 
                 self.runs.insert(
@@ -487,6 +495,19 @@ mod tests {
 
         map.replace((7, 16), 4, SEG);
         map
+    }
+
+    #[test]
+    fn a_block_around_an_edited_one_counts_its_growth_once() {
+        // The body of `fn a` was edited (grew by 4), then the whole declaration (by 2).
+        let mut map = one();
+
+        map.replace((0, 18), 2, FileId(8));
+        assert_eq!(map.len(), 1);
+        assert_eq!(map.place(10), Place::Replaced(FileId(8), 10));
+        // `fn b` follows the declaration, which was 0..12 of the checked text.
+        assert_eq!(map.to_doc(12, Bias::After), Some(18));
+        assert_eq!(map.to_doc(21, Bias::Outside), Some(27));
     }
 
     #[test]
