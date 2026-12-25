@@ -603,6 +603,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - File_Watcher keeps watching a folder made again after another was moved away.
 - On Windows, deleting a watched folder reports it removed instead of failing the whole watcher.
 - On Windows, walking a folder on FAT32 or exFAT lists its files again.
+- On Windows, account and thread names stay as written when the current folder is long.
 
 #### Bindings
 

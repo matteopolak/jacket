@@ -296,7 +296,7 @@ release_local_memory :: (memory: *void) {
 }
 
 account_profile :: (username: string) -> string, bool {
-    name := Text.utf16_path(username);
+    name := Text.to_utf16(username);
 
     defer free(name);
     if !name return "", false;
@@ -327,7 +327,7 @@ account_profile :: (username: string) -> string, bool {
     if !encoded return "", false;
 
     defer free(sid_utf8);
-    key_name := Text.utf16_path(tprint("SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\ProfileList\\%", sid_utf8));
+    key_name := Text.to_utf16(tprint("SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\ProfileList\\%", sid_utf8));
 
     defer free(key_name);
     key: Windows_Api.HKEY;
@@ -338,7 +338,7 @@ account_profile :: (username: string) -> string, bool {
         assert(closed == 0, "profile registry cleanup failed");
     }
 
-    value_name := Text.utf16_path("ProfileImagePath");
+    value_name := Text.to_utf16("ProfileImagePath");
 
     defer free(value_name);
     bytes: u32;

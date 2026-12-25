@@ -176,7 +176,7 @@ windows_thread_entry :: (data: *void) -> u32 #c_call {
 }
 
 set_windows_thread_name :: (thread: *Thread, name: string) {
-    wide := Text.utf16_path(name);
+    wide := Text.to_utf16(name);
     defer free(wide);
     if !wide || Windows_Api.SetThreadDescription(thread.windows_thread, wide) < 0
         context.logger("thread name could not be set\n", context.logger_data, Log_Info.{ common_flags = .WARNING });
