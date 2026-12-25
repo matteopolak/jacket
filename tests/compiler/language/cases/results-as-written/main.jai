@@ -178,5 +178,14 @@ main :: () {
     only, _ = 5;
     assert(only == 5, "a discarded target took the value with it");
 
+    Flag :: enum_flags {
+        A;
+        B;
+    }
+
+    one, two: Flag;
+    one, two |= .B, .A;
+    assert(one == .B && two == .A, "paired compound assignment gave % %", one, two);
+
     print("ok\n");
 }

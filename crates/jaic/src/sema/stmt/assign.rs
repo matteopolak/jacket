@@ -437,7 +437,13 @@ impl Compiler {
         let mut values = Vec::new();
 
         for (i, value) in rhs.iter().enumerate() {
-            let operand = self.check_expr(f, scope, value, None)?;
+            // `flags, more |= .A, .B;`: a value typed by its target takes the target's type.
+            let expected = if crate::sema::calls::is_deferred(value) {
+                Some(self.check_expr_no_emit(scope, &lhs[i])?.ty())
+            } else {
+                None
+            };
+            let operand = self.check_expr(f, scope, value, expected)?;
 
             if matches!(operand, Operand::Const { .. }) {
                 values.push(value.clone());
