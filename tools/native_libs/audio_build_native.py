@@ -219,7 +219,10 @@ def build(target, out, cc, ar, mingw=False, runtime=False, require_device=False,
     objects = []
     for filename in ["output.c"] + (["focus.m"] if osname == "macos" else []):
         obj = out / (Path(filename).stem + objext)
-        command([*cc, *flags, "-Wall", "-Wextra", "-Werror", "-c",
+        # With selector stubs Apple's linker gives `objc_msgSend` a second slot, and which of the two the program's
+        # own code reads differs from one link of the same objects to the next.
+        stubs = ["-fno-objc-msgsend-selector-stubs"] if filename.endswith(".m") else []
+        command([*cc, *flags, *stubs, "-Wall", "-Wextra", "-Werror", "-c",
                  ROOT / "stdlib/internal/audio/native" / filename, "-o", obj])
         verify_object(obj, entry)
         objects.append(obj)

@@ -217,5 +217,17 @@ class Checkouts(unittest.TestCase):
         self.assertTrue((view / 'libglue.so').is_file())
 
 
+class ObjectiveC(unittest.TestCase):
+    def test_an_objective_c_file_is_compiled_without_selector_stubs(self):
+        # Selector stubs make Apple's linker give `objc_msgSend` a second slot, and which one the program's own code
+        # reads then differs from one link of the same objects to the next.
+        lib = builder.load_manifest()['libraries']['jai_audio_output']
+        compiled = {}
+        with tempfile.TemporaryDirectory() as folder, mock.patch.object(
+                builder, 'compile_unit', lambda command: compiled.setdefault(Path(command[-3]).name, command)):
+            builder.compile_units('jai_audio_output', lib, builder.ROOT, Path(folder), 'macos-arm64')
+        self.assertIn('-fno-objc-msgsend-selector-stubs', compiled['focus.m'])
+        self.assertNotIn('-fno-objc-msgsend-selector-stubs', compiled['output.c'])
+
 if __name__ == '__main__':
     unittest.main()

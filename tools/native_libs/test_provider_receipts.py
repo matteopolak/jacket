@@ -2,12 +2,12 @@
 
 import importlib.util
 import os
-from unittest import mock
 import json
 from pathlib import Path
 import subprocess
 import tempfile
 import unittest
+from unittest import mock
 from toolkit.repo import ROOT, cargo_target_dir
 
 spec = importlib.util.spec_from_file_location("audio_builder", ROOT / "tools/native_libs/audio_build_native.py")
@@ -17,6 +17,26 @@ spec.loader.exec_module(builder)
 
 def builder_complete_line():
     return "native-device-opened: SDK pause/resume, fresh discovery and controlled reopen passed"
+
+
+class ObjectiveCFlagTests(unittest.TestCase):
+    def test_the_focus_query_is_compiled_without_selector_stubs(self):
+        # Selector stubs make Apple's linker give `objc_msgSend` a second slot, and which one the program's own code
+        # reads then differs from one link of the same objects to the next.
+        compiled = {}
+
+        def record(arguments, owned=True):
+            if "-c" not in arguments:
+                raise InterruptedError
+            compiled[str(arguments[arguments.index("-c") + 1]).rsplit("/", 1)[-1]] = arguments
+
+        target = next(name for name, entry in builder.PLAN["platforms"].items() if entry["os"] == "macos")
+        with tempfile.TemporaryDirectory() as folder, \
+                mock.patch.object(builder, "command", record), mock.patch.object(builder, "verify_object"), \
+                self.assertRaises(InterruptedError):
+            builder.build(target, Path(folder), ["cc"], ["ar"])
+        self.assertIn("-fno-objc-msgsend-selector-stubs", compiled["focus.m"])
+        self.assertNotIn("-fno-objc-msgsend-selector-stubs", compiled["output.c"])
 
 
 class ReceiptTests(unittest.TestCase):

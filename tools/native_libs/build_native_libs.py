@@ -621,6 +621,10 @@ def compile_units(name: str, lib: dict, src: Path, tmp: Path, plat: str) -> list
         command = [*cxx, *cxx_flags] if unit.suffix in ('.cpp', '.cc') else compiler
         # Flags one unit needs on one OS.
         unit_flags = lib.get('unit_cflags', {}).get(unit.relative_to(src).as_posix() if unit.is_relative_to(src) else '', {}).get(plat.split('-')[0], [])
+        if unit.suffix in ('.m', '.mm'):
+            # With selector stubs Apple's linker gives `objc_msgSend` a second slot, and which of the two the
+            # program's own code reads differs from one link of the same objects to the next.
+            unit_flags = [*unit_flags, '-fno-objc-msgsend-selector-stubs']
         compile_unit([*command, *flags, *unit_flags, '-c', str(unit), '-o', str(obj)])
         objects.append(obj)
     return objects
