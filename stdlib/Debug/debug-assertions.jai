@@ -6,18 +6,18 @@ attach_to_debugger :: () -> bool {
     return request_debugger();
 }
 
-// An assert handler that prints the failure and then attaches a debugger. [init] installs it
-// when `USE_GRAPHICS` is false.
+// An assert handler that prints the failure, attaches a debugger and stops in it. Without one it
+// returns false, so the program goes on. [init] installs it when `USE_GRAPHICS` is false.
 // Sources: [@kevinw/peel, src/host.jai:36]
 break_assert :: (loc: Source_Code_Location, message: string) -> bool {
     print_assert(loc, message);
-    return attach_to_debugger();
+    return stop_in_debugger();
 }
 
 #if USE_GRAPHICS {
-    // An assert handler that prints the failure and asks in a dialog what to do: Retry attaches a
-    // debugger, Ignore skips this assert from now on, Abort exits with `Exit_Code.Assert`. With
-    // [set_report_mode] off it only prints. [init] installs it when `USE_GRAPHICS` is true.
+    // An assert handler that prints the failure and asks in a dialog what to do: Retry stops in a
+    // debugger, attaching one if it can (without one the program goes on), Ignore skips this assert from now on, Abort
+    // exits with `Exit_Code.Assert`. With [set_report_mode] off it only prints. [init] installs it when `USE_GRAPHICS` is true.
     // Sources: [@jblow-stream-cutting-down-trees, 2:40:00], [@jblow-stream-2021-07-24-soko-ban, 1:45:52], [@jblow-stream-2021-03-24-weissman-zero, 5:08:10]
     interactive_assert :: (loc: Source_Code_Location, message: string) -> bool {
         print_assert(loc, message);
@@ -32,7 +32,7 @@ break_assert :: (loc: Source_Code_Location, message: string) -> bool {
             return false;
         }
 
-        if response == .Debug return attach_to_debugger();
+        if response == .Debug return stop_in_debugger();
 
         abort(.Assert);
 
@@ -41,6 +41,16 @@ break_assert :: (loc: Source_Code_Location, message: string) -> bool {
 }
 
 #scope_module
+
+// Stops in the debugger, attaching one first if none is. Returns false when there is none.
+// `assert` ignores what a handler returns, so the handler has to stop by itself.
+stop_in_debugger :: () -> bool #no_debug {
+    if !attach_to_debugger() return false;
+
+    breakpoint();
+
+    return true;
+}
 
 // Asks the system to attach a debugger to this process. Returns false when it can't, which is
 // always on systems other than Windows.

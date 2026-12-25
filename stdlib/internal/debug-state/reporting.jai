@@ -1,7 +1,7 @@
 // What the Debug module shares between its instances: whether failed asserts ask in a dialog, and the assert
 // locations the user chose to ignore. Imported by file, so every instance of Debug shares one copy.
 
-interactive_reporting: bool;
+interactive_reporting := true;
 
 // Remembers that the assert at `loc` was ignored, so it does not ask again.
 remember_ignored_assert :: (loc: Source_Code_Location) {
