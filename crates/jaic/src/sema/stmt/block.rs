@@ -988,7 +988,7 @@ impl Compiler {
             None => Self::caller_cleanup_owner(f, backtick),
         };
         let entry = DeferEntry {
-            action: DeferAction::Statement(body.clone()),
+            action: DeferAction::Statement(body.clone(), self.name_mark(scope)),
             active: None,
             lifetime_site: f.lifetimes.as_ref().and_then(|r| r.source_site),
             scope,

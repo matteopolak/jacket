@@ -53,9 +53,18 @@ impl CleanupMark {
     }
 }
 
+/// How much a scope has declared: the names of the program's entities and its `using`s.
+#[derive(Clone, Copy)]
+pub struct NameMark {
+    pub entities: usize,
+    pub usings: usize,
+}
+
 #[derive(Clone)]
 pub enum DeferAction {
-    Statement(ast::Stmt),
+    /// The statement, and what its scope held where the `defer` is written: it cannot see
+    /// what is declared below it.
+    Statement(ast::Stmt, NameMark),
     RestoreContext {
         previous: Option<Val>,
         saved_slot: Val,

@@ -69,6 +69,16 @@ kind :: (h: Height) -> string {
     return "variant";
 }
 
+named := "global";
+seen := "";
+
+deferred_name :: (early: bool) {
+    defer seen = named;
+    if early return;
+    named := "local";
+    named = "written";
+}
+
 main :: () {
     assert(picked(2) == pick(2), "#procedure_of_call took %", picked(2));
 
@@ -102,6 +112,9 @@ main :: () {
     height: Height;
 
     assert(kind(flatten(height)) == "base", "a result of the base type became the variant");
+
+    deferred_name(false);
+    assert(seen == "global", "a defer read a name declared below it: %", seen);
 
     print("ok\n");
 }

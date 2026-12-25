@@ -7,6 +7,7 @@ use super::model::{
 use crate::diagnostics::Code;
 use crate::sema::Diagnostics;
 use crate::sema::calls::LARGE_OVERLOAD_SET;
+use crate::sema::frames::NameMark;
 use crate::sema::namespaces::Expanding;
 use crate::sema::{
     Arc, Compiler, Diagnostic, FileId, HashMap, ModuleId, Result, Span, Sym, Value, ast,
@@ -26,6 +27,12 @@ fn late_order(place: u64) -> u32 {
 }
 
 const LATE: u32 = 1 << 31;
+
+/// What [`Compiler::hide_names_after`] took out of a scope.
+pub(in crate::sema) struct HiddenNames {
+    names: Vec<(Sym, EntityId)>,
+    usings: Vec<UsingEntry>,
+}
 
 impl Compiler {
     /// Adds an empty scope inside `parent` and returns its id. A procedure scope is one level deeper than its parent's `proc_depth`.
@@ -124,6 +131,53 @@ impl Compiler {
             }
         }
 
+        self.namespace_changed(scope);
+    }
+
+    /// How much `scope` has declared so far.
+    pub(in crate::sema) fn name_mark(&self, scope: ScopeId) -> NameMark {
+        NameMark {
+            entities: self.ns.entities.len(),
+            usings: self.scope(scope).usings.len(),
+        }
+    }
+
+    /// Take out of `scope` the variables and `using`s declared since `mark`, to be put back
+    /// with [`Self::restore_names`]. Constants are visible throughout their block.
+    pub(in crate::sema) fn hide_names_after(
+        &mut self,
+        scope: ScopeId,
+        mark: NameMark,
+    ) -> HiddenNames {
+        let names: Vec<(Sym, EntityId)> = self
+            .scope_all_names(scope)
+            .iter()
+            .flat_map(|(&name, ids)| ids.iter().map(move |&id| (name, id)))
+            .filter(|&(_, id)| {
+                id.0 as usize >= mark.entities
+                    && matches!(self.entity(id).kind, EntityKind::Local { .. })
+            })
+            .collect();
+
+        for &(name, id) in &names {
+            self.unbind_name(scope, name, id);
+        }
+
+        let usings = &mut self.scope_mut(scope).usings;
+        let usings = usings.split_off(mark.usings.min(usings.len()));
+
+        HiddenNames {
+            names,
+            usings,
+        }
+    }
+
+    pub(in crate::sema) fn restore_names(&mut self, scope: ScopeId, hidden: HiddenNames) {
+        for (name, id) in hidden.names {
+            self.bind_name(scope, name, id);
+        }
+
+        self.scope_mut(scope).usings.extend(hidden.usings);
         self.namespace_changed(scope);
     }
 

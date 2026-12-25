@@ -718,7 +718,7 @@ impl Compiler {
                     && let Some(record) = &mut f.lifetimes
                 {
                     let deferred = match &entry.action {
-                        DeferAction::Statement(stmt) => Some(stmt.span),
+                        DeferAction::Statement(stmt, _) => Some(stmt.span),
                         DeferAction::RestoreContext {
                             ..
                         } => None,
@@ -755,14 +755,17 @@ impl Compiler {
                         f.set_context(Some(previous_ptr));
                         f.restore_context_binding(*previous);
                     }
-                    DeferAction::Statement(stmt) => {
+                    DeferAction::Statement(stmt, mark) => {
                         let level = f.deferred_level.replace(f.macros.len());
                         let inner = self.new_hidden_scope(entry.scope);
                         let saved_backtick =
                             std::mem::replace(&mut f.backtick_scope, entry.caller_scope);
                         let saved_macro =
                             std::mem::replace(&mut f.deferred_macro, self.macro_of_scope(inner));
+                        let hidden = self.hide_names_after(entry.scope, *mark);
                         let result = self.check_stmt(f, inner, stmt);
+
+                        self.restore_names(entry.scope, hidden);
 
                         f.deferred_macro = saved_macro;
                         f.backtick_scope = saved_backtick;
