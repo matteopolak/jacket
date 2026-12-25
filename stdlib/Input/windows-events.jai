@@ -91,7 +91,19 @@ MyWindowProc :: (hwnd: HWND, message: u32, wParam: WPARAM, lParam: LPARAM) -> s6
     }
 
     if message == WM_CHAR {
-        if wParam > 31 emit_windows_text(hwnd, cast(u32) wParam);
+        // UTF-16: a character beyond the first 65536, such as an emoji, comes as two messages. Ctrl+Backspace
+        // sends DEL, which is no text.
+        unit := cast(u32) wParam;
+
+        if unit >= 0xD800 && unit <= 0xDBFF {
+            high_surrogate = unit;
+        } else if unit >= 0xDC00 && unit <= 0xDFFF {
+            if high_surrogate emit_windows_text(hwnd, 0x10000 + ((high_surrogate - 0xD800) << 10) + (unit - 0xDC00));
+            high_surrogate = 0;
+        } else if unit > 31 && unit != 127 {
+            emit_windows_text(hwnd, unit);
+        }
+
         return 0;
     }
 
@@ -202,6 +214,7 @@ Window_Lifecycle :: #import "internal/window/lifecycle";
 Devices :: #import "internal/input/windows-devices";
 
 custom_cursor := false;
+high_surrogate: u32; // the first half of a character, until `WM_CHAR` brings the second
 
 // A window keeps the mouse while a button pressed in it is held, so that a release outside it, which ends a drag,
 // still arrives. The low bits of a mouse message's `wParam` name the buttons held after it.
