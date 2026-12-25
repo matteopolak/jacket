@@ -317,7 +317,8 @@ write_json :: (builder: *String_Builder, value: $T, pretty := false) {
 
 // Where a document comes from when it is not in memory yet: `fill` puts the next piece of text in
 // `buffer` and returns how many bytes it wrote (0 at the end), and a non-empty string when the
-// source failed (what went wrong). `data` is handed to it as it is. Json does not know what the
+// source failed (what went wrong). A count below zero or past the end of `buffer` is a failed
+// source too. `data` is handed to it as it is. Json does not know what the
 // pieces come from; `Io.read_json` makes one from an `Io.Reader`.
 //
 // ```jai,no_run
@@ -396,10 +397,15 @@ from_json :: ($T: Type, source: Json_Source, options := Json_Options.{}) -> T, J
     while true {
         if text.count == text.allocated array_reserve(*text, max(4096, text.count * 2));
 
-        count, failure := source.fill(source.data, .{ text.allocated - text.count, text.data + text.count });
+        target: [] u8 = .{ text.allocated - text.count, text.data + text.count };
+        count, failure := source.fill(source.data, target);
 
         if failure.count {
             return empty, Json_Error.{ kind = .READ, message = copy_string(failure,, temp), line = 1, column = 1 };
+        }
+
+        if count < 0 || count > target.count {
+            return empty, Json_Error.{ kind = .READ, message = "the source returned an invalid count", line = 1, column = 1 };
         }
 
         if count == 0 break;

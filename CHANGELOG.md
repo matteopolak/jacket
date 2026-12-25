@@ -361,6 +361,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 #### Standard library
 
 - On macOS, writing to a child process that closed its input no longer kills a threaded program.
+- `from_json` refuses a `Json_Source` count outside its buffer instead of writing out of bounds.
 - `from_query` and `from_param` read `enum_flags` values.
 - `Extensions/Time.time_zone_system` reads a `TZ` naming a file, such as `:/etc/localtime`.
 - A repeated variant tag key follows `duplicate_keys`: an error, or the last one wins.

@@ -45,6 +45,25 @@ source_of :: (pieces: *Pieces) -> Json_Source {
     return .{ pieces, next_piece };
 }
 
+Lie :: struct {
+    count: s64;
+    reads: int;
+}
+
+lying_piece :: (data: *void, buffer: [] u8) -> s64, string {
+    lie := cast(*Lie) data;
+
+    lie.reads += 1;
+
+    // A second lie would mean the first was taken at its word.
+    if lie.reads > 2 return 0, "";
+    if lie.reads == 2 return lie.count, "";
+
+    buffer[0] = #char "[";
+
+    return 1, "";
+}
+
 check_person :: (person: Person, what: string) {
     assert(person.name == "Zo\xc3\xab \"Z\" \xc3\xa9" && person.age == 31 && person.tags.count == 3 && person.tags[2] == "ccc", "%: % % %", what, person.name, person.age, person.tags.count);
 }
@@ -124,6 +143,16 @@ main :: () {
     _, empty := scanned(Person, source_of(*pieces));
 
     assert(empty.kind == .SYNTAX, "an empty source: %", error_text(empty));
+
+    // Ours: a count the buffer cannot have is a failed source, not bytes to decode. The first read
+    // of each source is honest, so the next buffer offered is a partly filled one.
+    for s64.[-1, -4096, 1 << 20, 0x7fff_ffff_ffff_ffff] {
+        lie := Lie.{ count = it };
+
+        _, refused := from_json([] int, Json_Source.{ *lie, lying_piece });
+
+        assert(refused.kind == .READ && lie.reads == 2, "a count of %: % after % reads", it, error_text(refused), lie.reads);
+    }
 
     print("ok\n");
 }
