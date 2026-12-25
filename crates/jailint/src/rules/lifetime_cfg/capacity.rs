@@ -1,5 +1,8 @@
 //! Known local array bounds refine a growth contract without assuming every add reallocates.
-use super::{Block, Cx, Event, HashMap, HashSet, LifetimeBody, Op, Span, VecDeque};
+use std::collections::BTreeMap;
+
+use super::region::Graph;
+use super::{Block, Cx, Event, HashMap, LifetimeBody, Op, Span, VecDeque};
 
 #[derive(Clone, Copy, Debug)]
 pub(super) enum Change {
@@ -58,26 +61,51 @@ pub(super) fn refine(cx: &Cx, body: &LifetimeBody, blocks: &mut [Block]) {
         }
     }
 
-    let regions: HashSet<_> = blocks
-        .iter()
-        .filter_map(|b| match b.op {
-            Op::Capacity(r, ..) => Some(r),
-            _ => None,
-        })
-        .collect();
+    // The blocks that say something about each region, and those that forget every one.
+    let mut own = BTreeMap::<usize, Vec<usize>>::new();
+    let mut capacities = BTreeMap::<usize, Vec<usize>>::new();
+    let mut barriers = Vec::new();
 
-    for region in regions {
-        // Equal incoming facts survive joins. Loops or rebinding widen to unknown.
-        let mut states = vec![None; blocks.len()];
+    for (i, block) in blocks.iter().enumerate() {
+        match block.op {
+            Op::EmptyArray(r)
+            | Op::Replace(r)
+            | Op::Grow(r, _)
+            | Op::MayGrow(r, _)
+            | Op::MayReach(r, _)
+            | Op::Mutate(r, ..)
+            | Op::MayMutate(r, ..) => own.entry(r).or_default().push(i),
+            Op::Capacity(r, ..) => {
+                own.entry(r).or_default().push(i);
+                capacities.entry(r).or_default().push(i);
+            }
+            Op::Barrier => barriers.push(i),
+            _ => {}
+        }
+    }
 
-        states[0] = Some(None);
-        let mut queue = VecDeque::from([0]);
+    if capacities.is_empty() {
+        return;
+    }
+
+    let graph = Graph::new(blocks);
+    let barriers = graph.numbers(barriers);
+
+    for (region, adds) in capacities {
+        let own = graph.numbers(own.remove(&region).unwrap_or_default());
+        // Equal incoming facts survive joins. Loops or rebinding widen to unknown. A region's
+        // walk passes over the blocks that say nothing about it.
+        let start = graph.land(0, Some(&own), &barriers);
+        let mut states = HashMap::default();
+
+        states.insert(start, None);
+        let mut queue = VecDeque::from([start]);
 
         while let Some(i) = queue.pop_front() {
-            let mut state = states[i].unwrap();
+            let mut state: Option<(u64, u64)> = states[&i];
 
             match blocks[i].op {
-                Op::EmptyArray(r) if r == region => state = Some((0u64, 0u64)),
+                Op::EmptyArray(r) if r == region => state = Some((0, 0)),
                 Op::Replace(r) | Op::Grow(r, _) | Op::MayGrow(r, _) | Op::MayReach(r, _)
                     if r == region =>
                 {
@@ -106,39 +134,47 @@ pub(super) fn refine(cx: &Cx, body: &LifetimeBody, blocks: &mut [Block]) {
                 _ => {}
             }
 
+            // There is nothing left for a barrier to forget once the region is unknown.
+            let clearing: &[usize] = if state.is_some() {
+                &barriers
+            } else {
+                &[]
+            };
+
             for &next in &blocks[i].next {
-                let joined = match states[next] {
+                let next = graph.land(next, Some(&own), clearing);
+                let old = states.get(&next).copied();
+                let joined = match old {
                     None => state,
                     Some(old) if old == state => old,
-                    _ => None,
+                    Some(_) => None,
                 };
 
-                if states[next] != Some(joined) {
-                    states[next] = Some(joined);
+                if old != Some(joined) {
+                    states.insert(next, joined);
                     queue.push_back(next);
                 }
             }
         }
 
-        for (i, block) in blocks.iter_mut().enumerate() {
-            if let Op::Capacity(r, change, span) = block.op
-                && r == region
-            {
-                let room = matches!(change, Change::UnknownAppend)
-                    || states[i]
-                        .flatten()
-                        .is_some_and(|(count, capacity)| match change {
-                            Change::Append => count < capacity,
-                            Change::Reserve(n) => n <= capacity,
-                            Change::UnknownAppend => true,
-                        });
+        for i in adds {
+            let Op::Capacity(r, change, span) = blocks[i].op else {
+                continue;
+            };
+            let room = matches!(change, Change::UnknownAppend)
+                || states.get(&i).copied().flatten().is_some_and(
+                    |(count, capacity)| match change {
+                        Change::Append => count < capacity,
+                        Change::Reserve(n) => n <= capacity,
+                        Change::UnknownAppend => true,
+                    },
+                );
 
-                block.op = if room {
-                    Op::MayGrow(r, span)
-                } else {
-                    Op::Grow(r, span)
-                };
-            }
+            blocks[i].op = if room {
+                Op::MayGrow(r, span)
+            } else {
+                Op::Grow(r, span)
+            };
         }
     }
 }

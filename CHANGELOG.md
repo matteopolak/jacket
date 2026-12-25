@@ -584,6 +584,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - `defer free(p); return p;` is reported once, not by `use_after_free` too.
 - `unknown_allow` reports a `/* jailint: ... */` block comment, which is not read.
 - `jailint` and `jailsp` report a path that is not UTF-8 instead of panicking.
+- `jailint`'s lifetime rules do far less work on very long procedures.
 
 #### Examples
 

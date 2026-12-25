@@ -39,6 +39,8 @@ fn dead(cx: &Cx, state: u8) -> bool {
 
 use build::Procedure;
 mod iteration;
+mod observed;
+mod table;
 mod tasks;
 mod witness;
 
@@ -540,7 +542,8 @@ impl Lifetimes {
             chains,
         };
         let graph = Graph::new(&model.blocks);
-        let observed = Observed::new(&model.blocks);
+        let observed = observed::Observed::new(&model.blocks, &model.places);
+        let clearing = graph.numbers(observed.clearing.iter().copied());
 
         for (origin, block) in model.blocks.iter().enumerate() {
             if jaic::interrupt::should_stop() {
@@ -565,11 +568,7 @@ impl Lifetimes {
                     continue;
                 }
 
-                if model
-                    .exposed
-                    .iter()
-                    .any(|&p| model.places.contains(p, region))
-                {
+                if is_exposed(&model.places, &model.exposed, region) {
                     *rejected_candidates.entry("address-exposed").or_default() += 1;
                     continue;
                 }
@@ -592,7 +591,7 @@ impl Lifetimes {
                 *solved += usize::from(solve(
                     cx,
                     &model,
-                    (&graph, &observed),
+                    (&graph, &observed, &clearing),
                     origin,
                     &name,
                     out,
@@ -631,44 +630,17 @@ impl Lifetimes {
     }
 }
 
-/// What the candidates of one CFG ask about its blocks, indexed once.
-struct Observed {
-    /// The blocks that read each cell.
-    reads: HashMap<usize, Vec<usize>>,
-    /// The regions some block grows.
-    grown: HashSet<usize>,
-}
-
-impl Observed {
-    fn new(blocks: &[Block]) -> Self {
-        let mut reads = HashMap::<usize, Vec<usize>>::default();
-        let mut grown = HashSet::default();
-
-        for (i, block) in blocks.iter().enumerate() {
-            match block.op {
-                Op::Use(cell, _)
-                | Op::ObserveValue(cell, _)
-                | Op::Resource(resources::Op::Read {
-                    cell, ..
-                }) => reads.entry(cell).or_default().push(i),
-                Op::Grow(region, _) => {
-                    grown.insert(region);
-                }
-                _ => {}
-            }
-        }
-
-        Self {
-            reads,
-            grown,
-        }
-    }
+/// Whether the address of `place`, or of a place holding it, was taken.
+fn is_exposed(places: &Places, exposed: &HashSet<usize>, place: usize) -> bool {
+    std::iter::once(place)
+        .chain(places.ancestors(place))
+        .any(|p| exposed.contains(&p))
 }
 
 fn solve(
     cx: &Cx,
     model: &Model,
-    (graph, observed): (&Graph, &Observed),
+    (graph, observed, clearing): (&Graph, &observed::Observed, &[usize]),
     candidate: usize,
     region_name: &str,
     out: &mut Vec<Finding>,
@@ -708,9 +680,7 @@ fn solve(
 
     let reads: Vec<_> = relevant
         .keys()
-        .filter_map(|c| observed.reads.get(c))
-        .flatten()
-        .copied()
+        .flat_map(|&c| observed.reads.get(c))
         .collect();
 
     if reads.is_empty() {
@@ -720,17 +690,14 @@ fn solve(
     let exposed_cells: HashSet<_> = relevant
         .iter()
         .filter_map(|(&cell, &dense)| match cells.values[cell] {
-            Cell::Place(p)
-                if places.unresolved(p) || exposed.iter().any(|&a| places.contains(a, p)) =>
-            {
-                Some(dense)
-            }
+            Cell::Place(p) if places.unresolved(p) || is_exposed(places, exposed, p) => Some(dense),
             _ => None,
         })
         .collect();
     // Before the candidate every cell is unknown, which no operation changes, so the sweep
     // starts at the candidate and stops past the last read of its cells.
-    let scope = graph.scope(blocks, candidate, reads);
+    let touched = observed.touched(places, &relevant, region, candidate);
+    let scope = graph.scope(blocks, candidate, reads, Some(touched));
     let (mut states, mut queue) = scope.begin(graph, vec![UNKNOWN; relevant.len()]);
 
     // The state of the block being visited, reused from one block to the next.
@@ -859,9 +826,20 @@ fn solve(
             state[cell] = UNKNOWN;
         }
 
+        let cleared = state.iter().all(|&v| v == UNKNOWN);
+
         for &next in &blocks[i].next {
-            if scope.contains(next) && states.join(next, &state) {
-                queue.push_back(next);
+            if let Some(to) = scope.step(
+                &mut states,
+                next,
+                if cleared {
+                    &[]
+                } else {
+                    clearing
+                },
+            ) && states.join(to, &state)
+            {
+                queue.push_back(to);
             }
         }
     }

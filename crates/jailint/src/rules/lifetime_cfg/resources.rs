@@ -33,7 +33,7 @@ use diagnostics::{Proof, emit};
 use kills::kills;
 use quiescent::FreeSpans;
 
-use super::region::{Graph, Scope, States};
+use super::region::{Graph, States};
 
 #[derive(Clone, Copy, Debug)]
 pub(super) enum Origin {
@@ -133,6 +133,8 @@ pub(crate) struct Reports {
     /// Blocks visited by the per-candidate dataflow, over every candidate.
     sweep_blocks: usize,
     fast_quiet: usize,
+    /// Releasing operations looked at to prove candidates quiet, over every candidate.
+    quiet_checks: usize,
     covered_fresh_loads: usize,
 }
 
@@ -732,6 +734,7 @@ impl Resources {
         let observable = quiescent::observable(&model);
         let operations = quiescent::Index::new(&model);
         let graph = Graph::new(&model.blocks);
+        let clearing = graph.numbers(operations.barriers().iter().copied());
         let covered = quiescent::covered_loads(&model);
         let mut traced_candidates = 0;
 
@@ -759,11 +762,7 @@ impl Resources {
                         && !model.places.stable_projection(region)
                     {
                         Some("indirect-region")
-                    } else if model
-                        .exposed
-                        .iter()
-                        .any(|&p| model.places.contains(p, region))
-                    {
+                    } else if super::is_exposed(&model.places, &model.exposed, region) {
                         Some("address-exposed")
                     } else {
                         None
@@ -795,7 +794,7 @@ impl Resources {
                     &model,
                     candidate,
                     &observable,
-                    (&operations, &graph),
+                    (&operations, &graph, &clearing),
                     reports,
                 ));
             }
@@ -833,7 +832,7 @@ impl Resources {
             };
 
             eprintln!(
-                "lifetime-resource-stats file={} bodies={} contracts={} cfgs={} candidates={} sidecar_bytes={} rejected={:?} rejected_candidates={:?} use_after_free={} double_free={} stack_escapes={} temp_escapes={} external_primary={} sweep_blocks={} fast_quiet={} covered_fresh_loads={}",
+                "lifetime-resource-stats file={} bodies={} contracts={} cfgs={} candidates={} sidecar_bytes={} rejected={:?} rejected_candidates={:?} use_after_free={} double_free={} stack_escapes={} temp_escapes={} external_primary={} sweep_blocks={} fast_quiet={} quiet_checks={} covered_fresh_loads={}",
                 cx.compiler.src.sources.get(cx.file).path,
                 self.bodies,
                 self.contracts,
@@ -849,6 +848,7 @@ impl Resources {
                 self.reports.external_primary,
                 self.reports.sweep_blocks,
                 self.reports.fast_quiet,
+                self.reports.quiet_checks,
                 self.reports.covered_fresh_loads
             );
         }
@@ -948,38 +948,19 @@ fn release(values: &mut [u8], op: &Op) {
     }
 }
 
-fn solve(
-    cx: &Cx,
-    body: &LifetimeBody,
+/// The cells the values of `starts` are copied into, and for a temporary's origin those the
+/// watermarks are in, each with its place in a state.
+fn copy_closure(
     model: &Model,
-    seed: usize,
-    observable: &[bool],
-    (operations, graph): (&quiescent::Index, &Graph),
-    out: &mut Reports,
-) -> bool {
-    let Some((first, origin_kind, origin, region)) = candidate(&model.blocks[seed]) else {
-        return false;
-    };
-
-    if operations.independent_quiet(origin_kind) {
-        out.fast_quiet += 1;
-        return true;
-    }
-
+    operations: &quiescent::Index,
+    starts: [Option<usize>; 2],
+    kind: Origin,
+) -> HashMap<usize, usize> {
     let mut relevant = HashMap::default();
-    let source = match model.blocks[seed].op {
-        CfgOp::PointerLoad(_, source, ..) => Some(source),
-        _ => None,
-    };
-    let mut queue = VecDeque::from([first]);
+    let mut queue: VecDeque<_> = starts.into_iter().flatten().collect();
 
-    queue.extend(source);
-
-    if matches!(origin_kind, Origin::Temporary) {
-        queue.extend(model.blocks.iter().filter_map(|b| match b.op {
-            CfgOp::Resource(Op::Mark(cell)) => Some(cell),
-            _ => None,
-        }));
+    if matches!(kind, Origin::Temporary) {
+        queue.extend(operations.marks());
     }
 
     while let Some(cell) = queue.pop_front() {
@@ -991,6 +972,32 @@ fn solve(
         queue.extend(&model.forward[cell]);
     }
 
+    relevant
+}
+
+fn solve(
+    cx: &Cx,
+    body: &LifetimeBody,
+    model: &Model,
+    seed: usize,
+    observable: &[bool],
+    (operations, graph, clearing): (&quiescent::Index, &Graph, &[usize]),
+    out: &mut Reports,
+) -> bool {
+    let Some((first, origin_kind, origin, region)) = candidate(&model.blocks[seed]) else {
+        return false;
+    };
+
+    if operations.independent_quiet(origin_kind) {
+        out.fast_quiet += 1;
+        return true;
+    }
+
+    let source = match model.blocks[seed].op {
+        CfgOp::PointerLoad(_, source, ..) => Some(source),
+        _ => None,
+    };
+    let relevant = copy_closure(model, operations, [Some(first), source], origin_kind);
     let index = |cell: usize| relevant.get(&cell).copied();
 
     if !operations.used(&relevant) {
@@ -1000,11 +1007,11 @@ fn solve(
     if quiescent::quiet(
         cx,
         model,
-        origin_kind,
-        region,
+        (origin_kind, region),
         &relevant,
         observable,
         operations,
+        &mut out.quiet_checks,
     ) {
         out.fast_quiet += 1;
         return true;
@@ -1018,14 +1025,19 @@ fn solve(
     let tokens = retained::tokens(operations.tokens(), born + 1);
     // Before the seed every cell is unknown, which no operation changes; only a task token or
     // a temporary's watermark makes the states ahead of the seed differ from the entry's.
+    // A task's state also changes at decisions, so with one the sweep visits every block.
+    let touched = tokens
+        .is_empty()
+        .then(|| operations.touched(cx, model, origin_kind, region, &relevant, seed));
     let scope = if tokens.is_empty() && !matches!(origin_kind, Origin::Temporary) {
         graph.scope(
             &model.blocks,
             seed,
             operations.observations(relevant.keys()),
+            touched,
         )
     } else {
-        Scope::whole()
+        graph.whole(touched)
     };
     let (mut states, mut queue) = scope.begin(graph, vec![UNKNOWN; born + 1 + tokens.len()]);
 
@@ -1158,10 +1170,20 @@ fn solve(
             state[id] = UNKNOWN;
         }
 
+        let cleared = state[..width].iter().all(|&v| v == UNKNOWN);
+
         for &next in &model.blocks[i].next {
-            if !scope.contains(next) {
+            let Some(to) = scope.step(
+                &mut states,
+                next,
+                if cleared {
+                    &[]
+                } else {
+                    clearing
+                },
+            ) else {
                 continue;
-            }
+            };
 
             let changed = if let CfgOp::Decision(_, yes, _, Some(token), _) = model.blocks[i].op
                 && next == yes
@@ -1170,13 +1192,13 @@ fn solve(
                 let mut outgoing = state.clone();
 
                 outgoing[at] = UNKNOWN;
-                states.join(next, &outgoing)
+                states.join(to, &outgoing)
             } else {
-                states.join(next, &state)
+                states.join(to, &state)
             };
 
             if changed {
-                queue.push_back(next);
+                queue.push_back(to);
             }
         }
     }
@@ -1212,11 +1234,7 @@ fn exposed_cells(model: &Model, relevant: &HashMap<usize, usize>) -> Vec<usize> 
                 return None;
             };
 
-            model
-                .exposed
-                .iter()
-                .any(|&a| model.places.contains(a, p))
-                .then_some(dense)
+            super::is_exposed(&model.places, &model.exposed, p).then_some(dense)
         })
         .collect()
 }

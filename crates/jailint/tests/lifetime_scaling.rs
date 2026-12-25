@@ -82,6 +82,76 @@ fn a_procedure_four_times_longer_costs_about_four_times_the_dataflow() {
     );
 }
 
+/// One scope holding `count` allocations, so that every one is alive at once: each freed by a
+/// `defer` where `deferred`, and right away otherwise. Every eighth sits behind a branch.
+fn one_scope(count: usize, deferred: bool) -> String {
+    let mut text = String::from("#import \"Basic\";\nbig :: (flag: bool) {\n");
+    let release = if deferred {
+        "defer "
+    } else {
+        ""
+    };
+
+    for i in 0..count {
+        text.push_str(&format!(
+            "    p{i} := New(int);\n    p{i}.* = {i};\n    {release}free(p{i});\n"
+        ));
+
+        if i % 8 == 0 {
+            text.push_str(&format!(
+                "    if flag && {i} > 1 {{ print(\"%\", {i}); }}\n"
+            ));
+        }
+    }
+
+    text.push_str("}\nmain :: () { big(true); }\n");
+    text
+}
+
+/// The total of one counter over the per-candidate statistics.
+fn counted(source: &str, name: &str) -> usize {
+    let dir = TempDir::new("lifetime-scaling-counter");
+
+    std::fs::write(dir.join("main.jai"), source).unwrap();
+    let output = Command::new(env!("CARGO_BIN_EXE_jailint"))
+        .arg("main.jai")
+        .current_dir(&dir)
+        .env("JAILINT_LIFETIME_STATS", "1")
+        .env("NO_COLOR", "1")
+        .output()
+        .unwrap();
+
+    String::from_utf8_lossy(&output.stderr)
+        .lines()
+        .filter(|l| l.starts_with("lifetime-resource-stats"))
+        .map(|l| field(l, name))
+        .sum()
+}
+
+#[test]
+fn allocations_alive_together_do_not_each_sweep_the_whole_procedure() {
+    let swept = |count| counted(&one_scope(count, true), "sweep_blocks");
+    let (small, large) = (swept(50), swept(200));
+
+    assert!(small > 0, "no dataflow ran");
+    assert!(
+        large < small * 6,
+        "{small} blocks for 50 allocations, {large} for 200"
+    );
+}
+
+#[test]
+fn a_candidate_looks_only_at_the_releases_of_its_own_values() {
+    let checked = |count| counted(&one_scope(count, false), "quiet_checks");
+    let (small, large) = (checked(50), checked(200));
+
+    assert!(small > 0, "no candidate was checked");
+    assert!(
+        large < small * 6,
+        "{small} releases for 50 allocations, {large} for 200"
+    );
+}
+
 #[test]
 fn each_procedure_is_lowered_once_for_all_the_lifetime_rules() {
     let text = stats(10);
