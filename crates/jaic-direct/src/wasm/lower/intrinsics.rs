@@ -832,8 +832,6 @@ impl<E: Emit> Lower<'_, '_, E> {
 
     /// `ByteLookup(width)(dst, table, indices)`.
     pub(super) fn byte_lookup(&mut self, call: &IntrinsicInst, width: u8) {
-        let ptr = self.ptr;
-        let ops = int_ops(ptr);
         let dst = self.in_local(call.args[0]);
         let table = self.in_local(call.args[1]);
         let idx = self.in_local(call.args[2]);
@@ -842,36 +840,62 @@ impl<E: Emit> Lower<'_, '_, E> {
             return self.swizzle_lookup(dst, table, idx, width);
         }
 
+        // `dst` may overlap either operand: the table is read into two locals first, and each
+        // block of indices into two more before the block of results is written.
+        let [lo, hi, ilo, ihi] = std::array::from_fn(|_| self.temp(WasmTy::I64));
         let k = self.temp(WasmTy::I32);
-
-        self.counted_loop(u64::from(width), &mut |l, i| {
-            // k = indices[i]; dst[i] = k < 16 ? table[k] : 0, per 16-byte block of the table.
-            l.e.local_get(idx);
-            l.e.local_get(i);
-            l.e.op(ops.add);
-            l.e.mem(Mem::I32Load8U, 0);
-            l.e.local_set(k);
-            l.e.local_get(dst);
-            l.e.local_get(i);
-            l.e.op(ops.add);
-            l.e.local_get(table);
-            l.e.local_get(k);
-            l.e.i32_const(15);
-            l.e.op(Op::I32And);
-
-            if ptr == WasmTy::I64 {
-                l.e.op(Op::I64ExtendI32U);
+        let load_halves = |l: &mut Self, from: u32, at: u64, halves: [u32; 2]| {
+            for (half, local) in (0..).zip(halves) {
+                l.e.local_get(from);
+                l.e.mem(Mem::I64Load, at + 8 * half);
+                l.e.local_set(local);
             }
+        };
 
-            l.e.op(ops.add);
-            l.e.mem(Mem::I32Load8U, 0);
-            l.e.i32_const(0);
-            l.e.local_get(k);
-            l.e.i32_const(16);
-            l.e.op(Op::I32LtU);
-            l.e.select(WasmTy::I32);
-            l.e.mem(Mem::I32Store8, 0);
-        });
+        load_halves(self, table, 0, [lo, hi]);
+
+        for block in (0..u64::from(width)).step_by(16) {
+            load_halves(self, idx, block, [ilo, ihi]);
+
+            for j in 0..16u64 {
+                // k = indices[j]; dst[j] = k < 16 ? table[k] : 0.
+                self.e.local_get(if j < 8 {
+                    ilo
+                } else {
+                    ihi
+                });
+                self.e.i64_const(8 * (j as i64 % 8));
+                self.e.op(Op::I64ShrU);
+                self.e.op(Op::I32WrapI64);
+                self.e.i32_const(0xff);
+                self.e.op(Op::I32And);
+                self.e.local_set(k);
+
+                self.e.local_get(dst);
+                self.e.local_get(lo);
+                self.e.local_get(hi);
+                self.e.local_get(k);
+                self.e.i32_const(8);
+                self.e.op(Op::I32LtU);
+                self.e.select(WasmTy::I64);
+                self.e.local_get(k);
+                self.e.i32_const(7);
+                self.e.op(Op::I32And);
+                self.e.i32_const(3);
+                self.e.op(Op::I32Shl);
+                self.e.op(Op::I64ExtendI32U);
+                self.e.op(Op::I64ShrU);
+                self.e.op(Op::I32WrapI64);
+                self.e.i32_const(0xff);
+                self.e.op(Op::I32And);
+                self.e.i32_const(0);
+                self.e.local_get(k);
+                self.e.i32_const(16);
+                self.e.op(Op::I32LtU);
+                self.e.select(WasmTy::I32);
+                self.e.mem(Mem::I32Store8, block + j);
+            }
+        }
     }
 
     /// `SignMask(width)(src) -> I64`.

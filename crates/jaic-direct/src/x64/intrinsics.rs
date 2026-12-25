@@ -434,7 +434,9 @@ impl<E: Emit> X64Lower<'_, E> {
     }
 
     /// `(dst, table, indices)`: an index of 16 or more gives 0. One byte at a time (baseline
-    /// x86-64 has no `pshufb`), or with `vpshufb` in a function that may use AVX2.
+    /// x86-64 has no `pshufb`), or with `vpshufb` in a function that may use AVX2. `dst` may
+    /// overlap either operand, so the table is copied first, and each block of indices before
+    /// the block of results is written.
     fn byte_lookup(&mut self, cx: &mut FuncCx<'_>, width: u8, args: &[Val]) {
         if self.avx2 {
             return self.byte_lookup_avx2(cx, width, args);
@@ -444,25 +446,37 @@ impl<E: Emit> X64Lower<'_, E> {
         let table = self.int_use(cx, args[1]);
         let idx = self.int_use(cx, args[2]);
         let t = gpr(cx.temp(self, RegClass::Int));
+        let v = xmm(cx.temp(self, RegClass::Float));
+        // The table in the first 16 bytes, the indices of one block in the second.
+        let area = cx.frame_area(32, 16).disp;
+        let at = |disp| Mem::base(Gpr::RBP, disp);
 
-        for k in 0..i32::from(width) {
-            let skip = self.e.label();
+        self.e.movdqu_rm(v, &Mem::base(table, 0));
+        self.e.movdqu_mr(&at(area), v);
 
-            self.e.alu_rr(Alu::Xor, Size::B4, t, t);
-            self.e.movzx_rm(Size::B1, Gpr::R11, &Mem::base(idx, k));
-            self.e.alu_ri(Alu::Cmp, Size::B4, Gpr::R11, 16);
-            self.e.jcc(Cond::Ae, skip);
-            self.e.movzx_rm(
-                Size::B1,
-                t,
-                &Mem {
-                    base: jaic_asm::x64::Base::Reg(table),
-                    index: Some((Gpr::R11, Scale::S1)),
-                    disp: 0,
-                },
-            );
-            self.e.bind(skip);
-            self.e.mov_mr(Size::B1, &Mem::base(dst, k), t);
+        for block in (0..i32::from(width)).step_by(16) {
+            self.e.movdqu_rm(v, &Mem::base(idx, block));
+            self.e.movdqu_mr(&at(area + 16), v);
+
+            for k in 0..16 {
+                let skip = self.e.label();
+
+                self.e.alu_rr(Alu::Xor, Size::B4, t, t);
+                self.e.movzx_rm(Size::B1, Gpr::R11, &at(area + 16 + k));
+                self.e.alu_ri(Alu::Cmp, Size::B4, Gpr::R11, 16);
+                self.e.jcc(Cond::Ae, skip);
+                self.e.movzx_rm(
+                    Size::B1,
+                    t,
+                    &Mem {
+                        base: jaic_asm::x64::Base::Reg(Gpr::RBP),
+                        index: Some((Gpr::R11, Scale::S1)),
+                        disp: area,
+                    },
+                );
+                self.e.bind(skip);
+                self.e.mov_mr(Size::B1, &Mem::base(dst, block + k), t);
+            }
         }
     }
 
@@ -473,6 +487,11 @@ impl<E: Emit> X64Lower<'_, E> {
         let order = xmm(cx.temp(self, RegClass::Float));
         let bias = xmm(cx.temp(self, RegClass::Float));
         let out = self.xs;
+        // The table is read before `dst`, which may overlap it, is written.
+        let copy = Mem::base(Gpr::RBP, cx.frame_area(32, 16).disp);
+
+        self.e.ybroadcast16(out, &Mem::base(table, 0));
+        self.e.ymovdqu_mr(&copy, out);
 
         for at in (0..i32::from(width)).step_by(32) {
             let from = Mem::base(idx, at);
@@ -490,7 +509,7 @@ impl<E: Emit> X64Lower<'_, E> {
             self.e.vmov_from_gpr(Size::B4, bias, Gpr::R11);
             self.e.ybroadcast(Size::B1, bias, bias);
             self.e.ypacked(Packed::Paddusb, order, bias);
-            self.e.ybroadcast16(out, &Mem::base(table, 0));
+            self.e.ymovdqu_rm(out, &copy);
             self.e.yshufb(out, order);
 
             let to = Mem::base(dst, at);
