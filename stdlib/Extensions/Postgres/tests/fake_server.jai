@@ -99,6 +99,7 @@ main :: () {
         Io.close(listener);
         test_scram_exchange_order();
         test_cancel_has_a_deadline();
+        test_pool_closed_under_a_waiter();
         print("ok\n");
     });
 }
@@ -623,6 +624,105 @@ test_cancel_has_a_deadline :: () {
     });
 
     Pg.close(c);
+    Pg.free(*config);
+    Io.close(listener);
+}
+
+// The pool's memory, wiped as it is freed: whoever still reads it sees a pool that is not closed.
+watched_pool: *Pg.Pool;
+underlying: Allocator;
+
+wipe_pool_on_free :: (mode: Allocator_Mode, size: s64, old_size: s64, old_memory: *void, data: *void) -> *void {
+    if mode == .FREE && old_memory && old_memory == watched_pool {
+        memset(old_memory, 0, size_of(Pg.Pool));
+        watched_pool = null;
+    }
+
+    return underlying.proc(mode, size, old_size, old_memory, underlying.data);
+}
+
+// A pool closed while a fiber waits in `acquire` outlives that wait, even when the last borrowed connection is broken.
+test_pool_closed_under_a_waiter :: () {
+    listener, error := Io.tcp_listen("127.0.0.1:0");
+
+    assert(error == .NONE);
+
+    Io.spawn((listener: Io.Tcp_Listener) {
+        greeting := u8.[#char "R", 0, 0, 0, 8, 0, 0, 0, 0, #char "Z", 0, 0, 0, 5, #char "I"];
+        buffer: [512] u8;
+
+        tcp, _ := Io.accept(listener);
+
+        Io.read(Io.reader_of(tcp), buffer);
+        Io.write(Io.writer_of(tcp), greeting);
+
+        while true {
+            count, read_error := Io.read(Io.reader_of(tcp), buffer);
+            if read_error != .NONE || count == 0 break;
+        }
+
+        Io.close(tcp);
+    }, listener);
+
+    address, _ := Io.local_address(listener);
+    config, parse_error := Pg.parse_config(tprint("postgres://u@127.0.0.1:%/d?sslmode=disable", address.port));
+
+    assert(parse_error.kind == .NONE);
+
+    underlying = context.allocator;
+
+    pool: *Pg.Pool;
+    pool_error: Pg.Pg_Error;
+
+    {
+        push_allocator(wipe_pool_on_free, null);
+
+        pool, pool_error = Pg.create_pool(config, .{ max_size = 1 });
+    }
+
+    assert(pool_error.kind == .NONE, Pg.error_text(pool_error));
+
+    watched_pool = pool;
+
+    c, acquire_error := Pg.acquire(pool);
+
+    assert(acquire_error.kind == .NONE, Pg.error_text(acquire_error));
+
+    Waiter :: struct {
+        pool: *Pg.Pool;
+        error: Pg.Pg_Error;
+        done: bool;
+    }
+
+    waiter := Waiter.{ pool = pool };
+
+    Io.spawn((waiter: *Waiter) {
+        // The last fiber out frees the pool, so this one watches too.
+        push_allocator(wipe_pool_on_free, null);
+
+        _, waiter.error = Pg.acquire(waiter.pool);
+        waiter.done = true;
+    }, *waiter);
+
+    Io.sleep(20);
+
+    c.broken = true; // the server went away
+
+    {
+        push_allocator(wipe_pool_on_free, null);
+
+        Pg.close(pool);
+        Pg.release(pool, c);
+
+        for 1..500 {
+            if waiter.done break;
+            Io.sleep(2);
+        }
+    }
+
+    assert(waiter.done && waiter.error.kind == .USAGE, "the waiting acquire: %", Pg.error_text(waiter.error));
+    assert(watched_pool == null, "the closed pool was never freed");
+
     Pg.free(*config);
     Io.close(listener);
 }

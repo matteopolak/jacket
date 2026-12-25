@@ -32,6 +32,7 @@ Pool :: struct {
     changed: Io.Condition;
     closed: bool;
     maintaining: bool; // the background fiber runs: the pool is not freed under it
+    acquiring: s64; // fibers inside `take_connection`: the pool is not freed under them either
     thread_index: u32;
     maintainer: Io.Fiber_Handle;
 }
@@ -70,8 +71,7 @@ close :: (pool: *Pool) {
     pool.open -= pool.idle.count;
     pool.idle.count = 0;
     Io.notify_all(*pool.changed);
-
-    if pool.open == 0 && !pool.maintaining free(pool);
+    free_if_done(pool);
 }
 
 // A connection for this fiber alone, until `release`. Waits for one when `max_size` are in use,
@@ -314,6 +314,13 @@ transaction :: (c: *Connection, body: (tx: *Connection) -> Pg_Error, options := 
 #scope_module
 
 take_connection :: (pool: *Pool) -> *Connection, Pg_Error {
+    pool.acquiring += 1;
+
+    defer {
+        pool.acquiring -= 1;
+        free_if_done(pool);
+    }
+
     while true {
         if pool.closed return null, make_error(.USAGE, "the pool is closed");
 
@@ -377,11 +384,16 @@ slot_freed :: (pool: *Pool) {
     pool.open -= 1;
 
     if pool.closed {
-        if pool.open == 0 && !pool.maintaining free(pool);
+        free_if_done(pool);
         return;
     }
 
     Io.notify_one(*pool.changed);
+}
+
+// Frees a closed pool once nothing is left that would read it: no connection, no fiber.
+free_if_done :: (pool: *Pool) {
+    if pool.closed && pool.open == 0 && !pool.maintaining && !pool.acquiring free(pool);
 }
 
 free :: (pool: *Pool) {
@@ -415,7 +427,7 @@ MAINTAIN_INTERVAL :: 1_000;
 maintain :: (pool: *Pool) {
     defer {
         pool.maintaining = false;
-        if pool.closed && pool.open == 0 free(pool);
+        free_if_done(pool);
     }
 
     while !pool.closed {
