@@ -291,6 +291,18 @@ class TrainingEvidenceTests(unittest.TestCase):
             self.assertFalse((root / "bindings").exists())
             self.assertFalse((root / "dist/bindings").exists())
 
+    def test_bindings_filled_elsewhere_serve_the_training_and_go_to_the_archive(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "made/linux-x64").mkdir(parents=True)
+            (root / "dist").mkdir()
+            with mock.patch.object(build_pgo, "ROOT", root), mock.patch.object(build_pgo, "run") as run:
+                with build_pgo.shipped_bindings("jaic", root / "dist/jacket", root / "w", {}, root / "made"):
+                    self.assertTrue((root / "bindings/linux-x64").is_dir())
+            self.assertFalse((root / "bindings").exists())
+            self.assertTrue((root / "dist/bindings/linux-x64").is_dir())
+            run.assert_not_called()
+
     def test_bindings_already_in_the_checkout_are_not_overwritten(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

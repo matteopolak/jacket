@@ -1,0 +1,148 @@
+name: release leg
+# One platform of release.yml: the bindings an installation ships are filled in a job of their own, which the
+# build's training and its archive both use (docs/maintainers/tools/releases.md).
+on:
+  workflow_call:
+    inputs:
+      name: {type: string, required: true}
+      runner: {type: string, required: true}
+      llvm: {type: string, required: true}
+      pgo: {type: boolean, required: true}
+      bolt: {type: boolean, required: true}
+      rust_target: {type: string, required: false, default: ''}
+      cpu: {type: string, required: false, default: ''}
+      ref: {type: string, required: true}
+permissions:
+  contents: read
+# A called workflow does not inherit its caller's `env`.
+env:
+  CARGO_BUILD_WARNINGS: deny
+  CARGO_INCREMENTAL: '0'
+  PYTHONUTF8: '1'
+jobs:
+  bindings:
+    name: bindings
+    runs-on: ${{ inputs.runner }}
+    timeout-minutes: 90
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ inputs.ref }}
+      - uses: ./.github/actions/release-setup
+        with:
+          llvm: ${{ inputs.llvm }}
+          rust_target: ${{ inputs.rust_target }}
+          cpu: ${{ inputs.cpu }}
+      - name: Install static zlib and zstd (Linux)
+        if: runner.os == 'Linux'
+        # X11 and GL: Window_Creation, which the smoke test's WebGPU triangle links.
+        timeout-minutes: 15
+        run: |
+          bash tools/ci/apt_install.sh zlib1g-dev libzstd-dev libxml2-dev libx11-dev libgl-dev libasound2-dev libpulse-dev libpipewire-0.3-dev libwayland-dev libxkbcommon-dev libxrandr-dev libxcursor-dev libxfixes-dev libxi-dev libxinerama-dev libxss-dev libxtst-dev libdrm-dev libgbm-dev libegl-dev libudev-dev libusb-1.0-0-dev libdecor-0-dev patchelf
+      # A plain build of jacket and jaic, the generator, then every recipe at its default version.
+      - name: Fill the bindings an installation ships
+        run: |
+          llvm=none
+          if [ -n "${{ inputs.llvm }}" ]; then llvm=lazy; fi
+          python3 tools/dev/build_pgo.py --llvm "$llvm" --jobs 4 --fill-bindings target/release-bindings/bindings
+          # One file, so that the upload keeps the libraries' links and modes.
+          tar -czf bindings.tar.gz -C target/release-bindings bindings
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: bindings-for-${{ inputs.name }}-leg
+          path: bindings.tar.gz
+          if-no-files-found: error
+          retention-days: 1
+
+  build:
+    name: build
+    needs: bindings
+    runs-on: ${{ inputs.runner }}
+    timeout-minutes: 90
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ inputs.ref }}
+      - uses: ./.github/actions/release-setup
+        with:
+          llvm: ${{ inputs.llvm }}
+          rust_target: ${{ inputs.rust_target }}
+          cpu: ${{ inputs.cpu }}
+      - name: Install static zlib and zstd (Linux)
+        if: runner.os == 'Linux'
+        # X11 and GL: Window_Creation, which the smoke test's WebGPU triangle links.
+        timeout-minutes: 15
+        run: |
+          bash tools/ci/apt_install.sh zlib1g-dev libzstd-dev libxml2-dev libx11-dev libgl-dev libasound2-dev libpulse-dev libpipewire-0.3-dev libwayland-dev libxkbcommon-dev libxrandr-dev libxcursor-dev libxfixes-dev libxi-dev libxinerama-dev libxss-dev libxtst-dev libdrm-dev libgbm-dev libegl-dev libudev-dev libusb-1.0-0-dev libdecor-0-dev patchelf
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: bindings-for-${{ inputs.name }}-leg
+      - name: Unpack the bindings
+        run: mkdir -p target/release-bindings && tar -xzf bindings.tar.gz -C target/release-bindings && rm bindings.tar.gz
+      # Instrumented build, training run over this repository's tests and examples, then the
+      # profile-guided build into target/pgo/dist. On Linux x86-64 the result is also rewritten by
+      # the llvm-bolt that ships in the official LLVM release (elsewhere: PGO only).
+      - name: Build (PGO, and BOLT on Linux x86-64)
+        id: build
+        run: |
+          llvm=none
+          if [ -n "${{ inputs.llvm }}" ]; then llvm=lazy; fi
+          flags=()
+          if [ "${{ inputs.bolt }}" = true ]; then flags=(--bolt --llvm-bin "$RUNNER_TEMP/llvm/bin"); fi
+          if [ "${{ inputs.pgo }}" = false ]; then flags=(--no-pgo); fi
+          python3 tools/dev/build_pgo.py --llvm "$llvm" --jobs 4 \
+            --bindings target/release-bindings/bindings "${flags[@]}"
+      - name: Retain PGO training evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: pgo-training-${{ inputs.name }}-logs
+          path: target/pgo/training/**
+          if-no-files-found: ignore
+          retention-days: 7
+      # The static LLVM links into the code generation library, not into jaic.
+      - name: Show the failing link
+        if: failure() && steps.build.outcome == 'failure' && inputs.llvm != ''
+        run: cargo rustc --release --locked -p jaic-backend --no-default-features --features static -- -C link-args=-v 2>&1 | tail -60
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: playground
+          path: playground
+      - name: Package
+        env:
+          NAME: ${{ inputs.name }}
+          # `jacket doc` copies it into a site (docs/tools/jacket-doc.md#the-browser-compiler).
+          PLAYGROUND_DIR: playground
+        run: bash tools/ci/package_release.sh
+      - name: Smoke test the packaged compiler outside the checkout
+        env:
+          NAME: ${{ inputs.name }}
+          LLVM: ${{ inputs.llvm }}
+        run: bash tools/ci/smoke_packaged_compiler.sh
+      # What a user does first, on the archive that is about to be published: unpack it, `jacket new`,
+      # `build`, `run` and a language-server hover (the post-release smoke test's project check),
+      # that `-check` and `-interp` never open the code generation library and a build does
+      # (crates/jaic-backend/src/lib.rs), and that the shipped libraries build and run with no
+      # generator, download or network. Catches a tool or library the archive lacks before the
+      # release exists.
+      - name: Smoke test the packaged tools and libraries from the archive
+        shell: bash
+        run: python3 tools/ci/release_smoke.py archive --archive "$ARCHIVE"
+      # generate_bindings on a C header and on the C++ class of issue 26, with the packaged tools
+      # outside the checkout: a helper library the archive lacks fails here.
+      - name: Smoke test Bindings_Generator with the packaged tools
+        shell: bash
+        run: python3 tools/ci/release_smoke.py bindings --bin "$PWD/$PACKAGE_DIR"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ inputs.name }}
+          path: ${{ env.ARCHIVE }}
+          if-no-files-found: error

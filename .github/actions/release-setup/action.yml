@@ -1,0 +1,76 @@
+name: Set up a release leg
+description: Installs the pinned toolchain and the LLVM a release leg builds with; both of its jobs use it.
+inputs:
+  llvm:
+    description: The LLVM release archive to download, with {version} in it, or conda-forge
+    required: true
+  rust_target:
+    description: The Rust target triple (Windows)
+    required: false
+  cpu:
+    description: x64 or arm64 (Windows)
+    required: false
+runs:
+  using: composite
+  steps:
+    # llvm-tools: the llvm-profdata that matches rustc's LLVM, to merge the PGO profiles.
+    - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+      with: {python-version: '3.14'}
+    - name: Install the pinned toolchain
+      shell: bash
+      run: python3 tools/ci/install_pinned.py rust --component llvm-tools
+    - name: Validate dependency ages before building
+      # Read-only GitHub API access for the commit dates of pinned git dependencies.
+      env:
+        GITHUB_TOKEN: ${{ github.token }}
+      shell: bash
+      run: python3 tools/ci/check_dependency_age.py
+    # Downloaded from the LLVM release each run: the archives are 0.8-2 GB, and cached copies would fill the repository's cache budget for no saving.
+    - name: Install the official LLVM release (static libraries)
+      if: inputs.llvm != '' && inputs.llvm != 'conda-forge'
+      env:
+        ARCHIVE: ${{ inputs.llvm }}
+      shell: bash
+      run: python3 tools/ci/install_pinned.py llvm-release "$ARCHIVE"
+    # The official macOS LLVM names Homebrew's static zstd (/opt/homebrew/lib/libzstd.a) in its
+    # system libraries; linking the archive leaves no runtime dependency on Homebrew.
+    # Its static libraries are LTO bitcode that Xcode's ld cannot read, so link with the
+    # release's own clang and lld (which run that LTO) against the Xcode SDK. The release also
+    # ships its own libc++ (static, and a dylib found through @rpath); removing it makes `-lc++`
+    # link the system's /usr/lib/libc++.1.dylib from the SDK.
+    - name: Install static zstd and link with LLVM's lld (macOS arm64)
+      if: runner.os == 'macOS' && inputs.llvm != 'conda-forge'
+      shell: bash
+      run: bash tools/ci/macos_static_zstd.sh
+    # conda-forge's LLVM for osx-64 (static libraries of ordinary objects, which Xcode's ld
+    # links) with its static zstd and libc++; the script deletes the environment's dylibs, so
+    # `-lz -lxml2 -liconv` link the system's and `-lzstd -lc++` the archives. The static libc++ needs the system's libc++abi. Nothing points into the
+    # runner's temp directory afterwards (the smoke test's otool check).
+    - name: Install conda-forge's static LLVM (macOS x64)
+      if: inputs.llvm == 'conda-forge'
+      shell: bash
+      run: |
+        tools/ci/install_ci_llvm_macos.sh --static
+        echo "CARGO_TARGET_X86_64_APPLE_DARWIN_RUSTFLAGS=-C link-arg=-lc++abi" >> "$GITHUB_ENV"
+    # The Windows release's llvm-config names static libraries the archive lacks (libxml2,
+    # and zstd by an absolute build-machine path llvm-sys cannot parse); prepare.sh supplies
+    # them and an llvm-config front (docs/maintainers/tools/llvm-setup.md). The release is built against
+    # the static C runtime (/MT), so jaic must be too, or it crashes at run time.
+    # The release's clang (on PATH) is the smoke test's linker driver.
+    - name: Prepare LLVM and use the static CRT (Windows)
+      if: runner.os == 'Windows'
+      shell: bash
+      run: |
+        llvm="$(cygpath -u "$RUNNER_TEMP")/llvm"
+        bash tools/ci/windows-llvm/prepare.sh "$llvm"
+        # An explicit target keeps the flag off build scripts and proc macros.
+        target="${{ inputs.rust_target }}"
+        echo "CARGO_BUILD_TARGET=$target" >> "$GITHUB_ENV"
+        echo "CARGO_TARGET_$(echo "$target" | tr 'a-z-' 'A-Z_')_RUSTFLAGS=-C target-feature=+crt-static" >> "$GITHUB_ENV"
+        cygpath -w "$llvm/bin" >> "$GITHUB_PATH"
+    # The PGO training sweep runs native programs, which load the crash runtime's DLL.
+    - uses: ./.github/actions/windows-provider
+      if: runner.os == 'Windows'
+      with:
+        cpu: ${{ inputs.cpu }}
+        triple: ${{ inputs.rust_target }}

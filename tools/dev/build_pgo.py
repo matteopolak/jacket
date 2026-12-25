@@ -176,7 +176,7 @@ def pgo_works(target):
     return not (target.startswith("aarch64") and "windows" in target)
 
 
-def cargo_build(args, target_dir, flags):
+def cargo_build(args, target_dir, flags, *, editor_tools=True):
     env = build_env(args.target, os.environ, target_dir, flags)
     common = [
         "cargo",
@@ -196,9 +196,10 @@ def cargo_build(args, target_dir, flags):
             + ["-p", "jaic-backend", "--no-default-features", "--features", "static"],
             env=env,
         )
-    run(common + ["-p", "jai-language-server", "-p", "jailint"], env=env)
+    if editor_tools:
+        run(common + ["-p", "jai-language-server", "-p", "jailint"], env=env)
     out = Path(target_dir) / args.target / "release"
-    built = {tool: out / f"{tool}{EXE}" for tool in TOOLS}
+    built = {tool: out / f"{tool}{EXE}" for tool in (TOOLS if editor_tools else ("jaic",))}
     if args.llvm == "lazy":
         built[BACKEND] = out / BACKEND_FILE
     return built
@@ -228,19 +229,13 @@ def build_jacket(args, work, out):
     )
 
 
-@contextlib.contextmanager
-def shipped_bindings(jaic, jacket, work, env):
-    """The checkout's `bindings/` as an installation has it beside `stdlib/`, for the time of the training.
+def fill_bindings(jaic, jacket, work, env, filled):
+    """Fills `filled` with the bindings an installation has beside `stdlib/`, one folder per platform.
 
-    Afterwards it is moved beside `jacket`, where tools/ci/package_release.sh takes it for the archive.
-
-    Built as tools/ci/package_release.sh builds the archive's: the generator by `jaic`, then every recipe by
-    a copy of `jacket`
-    beside it, through tools/ci/recipe_licences.py. For example, `with shipped_bindings(jaic, jacket, work, env):`.
+    Built as tools/ci/package_release.sh builds them: the generator by `jaic`, then every recipe by a copy of
+    `jacket` beside it, through tools/ci/recipe_licences.py. For example,
+    `fill_bindings(jaic, out / "jacket", work, env, Path("bindings"))`.
     """
-    filled = ROOT / "bindings"
-    if filled.exists():
-        sys.exit(f"build_pgo: {filled} is there already; remove it, since the training fills it")
     generator = Path(work) / "generator"
     # The generator needs an SDK with libclang; LLVM_SYS_<major>_PREFIX would come before LLVM_PREFIX, and on
     # macOS x64 it names a static LLVM without one. The instrumented jaic's work here is not training.
@@ -256,11 +251,28 @@ def shipped_bindings(jaic, jacket, work, env):
     # as tools/ci/package_release.sh builds the others.
     if sys.platform == "darwin":
         env["MACOSX_DEPLOYMENT_TARGET"] = "10.12" if platform.machine() == "x86_64" else "11.0"
+    run([sys.executable, ROOT / "tools/bindings/build_generator.py", "--jaic", jaic, "--out", generator, "--release"],
+        env=env)
+    run([sys.executable, ROOT / "tools/ci/recipe_licences.py", "--fill", filled, "--jacket", beside],
+        env=dict(env, JACKET_BINDGEN=str(generator / f"jaibindgen{EXE}")))
+
+
+@contextlib.contextmanager
+def shipped_bindings(jaic, jacket, work, env, prefilled=None):
+    """The checkout's `bindings/` as an installation has it beside `stdlib/`, for the time of the training.
+
+    Copied from `prefilled` (a `--fill-bindings` folder) or else filled here by `fill_bindings`. Afterwards it
+    is moved beside `jacket`, where tools/ci/package_release.sh takes it for the archive. For example,
+    `with shipped_bindings(jaic, jacket, work, env):`.
+    """
+    filled = ROOT / "bindings"
+    if filled.exists():
+        sys.exit(f"build_pgo: {filled} is there already; remove it, since the training fills it")
     try:
-        run([sys.executable, ROOT / "tools/bindings/build_generator.py", "--jaic", jaic, "--out", generator, "--release"],
-            env=env)
-        run([sys.executable, ROOT / "tools/ci/recipe_licences.py", "--fill", filled, "--jacket", beside],
-            env=dict(env, JACKET_BINDGEN=str(generator / f"jaibindgen{EXE}")))
+        if prefilled:
+            shutil.copytree(prefilled, filled, symlinks=True)
+        else:
+            fill_bindings(jaic, jacket, work, env, filled)
         yield
         shutil.move(filled, Path(jacket).parent / "bindings")
     finally:
@@ -729,6 +741,18 @@ def main():
         "--profile", default="", help="use this merged .profdata instead of training"
     )
     ap.add_argument(
+        "--fill-bindings",
+        default="",
+        metavar="DIR",
+        help="only fill DIR with the bindings an installation ships, with a plain build, and stop",
+    )
+    ap.add_argument(
+        "--bindings",
+        default="",
+        metavar="DIR",
+        help="a folder --fill-bindings made: train with it and put it beside the binaries, not filling again",
+    )
+    ap.add_argument(
         "--bolt", action="store_true", help="also optimize with llvm-bolt (Linux only)"
     )
     ap.add_argument(
@@ -765,6 +789,19 @@ def main():
     reset_training_evidence(work)
     native = args.llvm != "none"
     env = dict(os.environ, JAIC_STDLIB=str(ROOT / "stdlib"))
+    prefilled = Path(args.bindings).resolve() if args.bindings else None
+    if prefilled and not prefilled.is_dir():
+        sys.exit(f"build_pgo: no bindings folder {prefilled}; make one with --fill-bindings")
+
+    if args.fill_bindings:
+        filled = Path(args.fill_bindings).resolve()
+        if filled.exists():
+            sys.exit(f"build_pgo: {filled} is there already; remove it first")
+        build_jacket(args, work, out)
+        bins = cargo_build(args, work / "plain", [], editor_tools=False)
+        fill_bindings(bins["jaic"], out / f"jacket{EXE}", work, env, filled)
+        log(f"bindings in {filled}")
+        return
 
     if args.no_pgo or not pgo_works(args.target):
         reason = "--no-pgo" if args.no_pgo else f"not available for {args.target}"
@@ -774,6 +811,9 @@ def main():
         for tool, path in bins.items():
             shutil.copy2(path, out / file_name(tool))
         build_jacket(args, work, out)
+        shutil.rmtree(out / "bindings", ignore_errors=True)
+        if prefilled:
+            shutil.copytree(prefilled, out / "bindings", symlinks=True)
         log(f"binaries in {out}")
         return
     # Built first: it fills the bindings the training programs import.
@@ -792,7 +832,7 @@ def main():
             # `%4m`: up to four files per binary, merged as processes exit, instead of one
             # file per process (hundreds of jaic runs at several MB each).
             train_env = dict(env, LLVM_PROFILE_FILE=str(raw / "%4m.profraw"))
-            training_bindings.enter_context(shipped_bindings(bins["jaic"], out / f"jacket{EXE}", work, env))
+            training_bindings.enter_context(shipped_bindings(bins["jaic"], out / f"jacket{EXE}", work, env, prefilled))
             filled = True
             fail_on(train(bins, args, train_env, native, work / "training" / "pgo"))
             profile = work / "merged.profdata"
@@ -819,7 +859,7 @@ def main():
 
         if args.bolt:
             if not filled:
-                training_bindings.enter_context(shipped_bindings(bins["jaic"], out / f"jacket{EXE}", work, env))
+                training_bindings.enter_context(shipped_bindings(bins["jaic"], out / f"jacket{EXE}", work, env, prefilled))
             llvm_bolt, merge_fdata = (
                 bolt_tool("llvm-bolt", args.llvm_bin),
                 bolt_tool("merge-fdata", args.llvm_bin),
