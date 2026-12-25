@@ -56,6 +56,15 @@ impl<E: Copy + Eq + std::hash::Hash, V: Clone> SliceMemo<E, V> {
     }
 
     pub(in crate::sema) fn insert(&mut self, key: &[E], value: V) {
+        crate::stats::LARGE_SET_ANSWERS.bump();
+
+        // The value held apart is the one `get` gives.
+        if let Some((last, held)) = &mut self.last
+            && same(last, key)
+        {
+            held.clone_from(&value);
+        }
+
         self.all.insert(key.into(), value);
     }
 }

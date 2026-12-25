@@ -375,6 +375,39 @@ fn looking_for_a_variant_does_not_go_through_every_procedure_of_the_file() {
     );
 }
 
+/// What calls need to know about a large overload set is worked out again while a type in it is still to be
+/// made, and then kept: 200 calls worked it out 403 times when the answer from before was the one found again.
+#[test]
+fn a_large_overload_set_asked_for_too_early_is_worked_out_once_more_and_kept() {
+    const OVERLOADS: usize = 40;
+    const CALLS: usize = 200;
+
+    let mut source = String::from(
+        "#insert #run make();\n\
+         make :: () -> string { v: S0; f(v, 1); return \"Made :: struct { a: s64; }\"; }\n\
+         f :: (x: Made, y: s64) -> s64 { return 1; }\n",
+    );
+    let mut calls = String::new();
+
+    for i in 0..OVERLOADS {
+        source.push_str(&format!(
+            "S{i} :: struct {{ a: s64; }}\nf :: (x: S{i}, y: s64) -> s64 {{ return x.a + y; }}\n"
+        ));
+    }
+
+    for i in 0..CALLS {
+        calls.push_str(&format!("    v{i}: S{}; f(v{i}, 2);\n", i % OVERLOADS));
+    }
+
+    source.push_str(&format!("main :: () {{\n{calls}}}\n"));
+    counts(&source, "total");
+
+    let answers = stat("large-set-answers");
+
+    println!("{answers} answers worked out");
+    assert!(answers <= 10, "{answers} answers worked out");
+}
+
 /// Whether a block holds an `#insert` is looked up in the places the file's directives are written, not by going
 /// through the block's tokens for each variable: 300 unused variables took 300 looks, as many as there are variables,
 /// where a scan of the block takes one for each of its tokens.
