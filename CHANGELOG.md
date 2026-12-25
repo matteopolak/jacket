@@ -184,6 +184,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 
 #### Language and compiler
 
+- `a[f()], x = 1, 2` no longer runs `f` twice.
 - An `ifx` without `then` no longer evaluates its value twice.
 - `n + pointer` no longer evaluates its operands twice.
 - A sign-bit flag reads negative, and named decimal constants no longer wrap.

@@ -863,12 +863,22 @@ impl Compiler {
             // `xx` and inferred members follow it (`v.x, v.y = 42, 108;`, `= xx a, xx b;`).
             let target = match &l.kind {
                 E::Ident(name) if name.as_str() == "_" => None,
-                _ => match self.check_place_expr(f, scope, l)? {
-                    Operand::Place {
-                        ty, ..
-                    } => Some(ty),
-                    _ => None,
-                },
+                // Only its type is wanted here: the store below runs the target, once.
+                _ => {
+                    let mut scratch = self.scratch_ctx(scope);
+
+                    // `` `name `` is the macro caller's.
+                    scratch.backtick_scope = f
+                        .backtick_scope
+                        .or_else(|| f.macros.last().map(|frame| frame.caller_scope));
+
+                    match self.check_place_expr(&mut scratch, scope, l)? {
+                        Operand::Place {
+                            ty, ..
+                        } => Some(ty),
+                        _ => None,
+                    }
+                }
             };
             let op = self.check_expr(f, scope, r, target)?;
             let op = match (&op, target) {
