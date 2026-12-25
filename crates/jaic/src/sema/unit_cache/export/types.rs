@@ -134,7 +134,15 @@ impl Compiler {
                 let entity = if let Some((path, ordinal)) = w.poly_structs.get(&parent) {
                     w.entity(path.clone(), *ordinal)
                 } else {
-                    let id = *self.decl_index(w).polys.get(&parent).ok_or_else(|| {
+                    let mut declared = self.decl_index(w).polys.get(&parent).copied();
+
+                    // As for the types below: the index may be older than the declaration.
+                    if declared.is_none() {
+                        w.index = None;
+                        declared = self.decl_index(w).polys.get(&parent).copied();
+                    }
+
+                    let id = declared.ok_or_else(|| {
                         ExportError::Unsupported(format!(
                             "the polymorphic struct of `{}`",
                             self.ty.types.name(t)
