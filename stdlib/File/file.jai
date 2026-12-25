@@ -121,6 +121,8 @@ file_write :: (file: *File, builder: *String_Builder, do_reset := true) -> bool 
 // Returns `("", false)` when the position or length cannot be read, the position is past the end, memory runs out,
 // or the read fails. With `zero_terminated`, one extra `0` byte follows the text and is not counted in `count`, so the
 // result can go to C. The string comes from `context.allocator` and the caller frees it; the file stays open, at its end.
+// A file that gives its length as zero, or does not give one, as those under `/proc` do, is read until it ends. One that
+// never ends, as `/dev/zero`, is read until memory runs out.
 //
 // ```jai
 // Files :: #import "Extensions/File";
@@ -146,6 +148,10 @@ read_entire_file :: (f: File, zero_terminated := false) -> string, bool {
     if !ok return "", false;
 
     length, valid := file_length(f);
+
+    // A length of nothing may only mean the system does not know it, so reading is what tells.
+    if position == 0 && (!valid || length == 0) return read_until_end(f, zero_terminated);
+
     if !valid || length < position return "", false;
 
     count := length - position;
@@ -175,6 +181,39 @@ read_entire_file :: (f: File, zero_terminated := false) -> string, bool {
 
     return result, true;
 }
+
+#scope_file
+read_until_end :: (f: File, zero_terminated: bool) -> string, bool {
+    builder: String_Builder;
+
+    defer free_buffers(*builder);
+
+    buffer: [4096] u8;
+
+    while true {
+        success, count := file_read(f, buffer.data, buffer.count);
+
+        if !success return "", false;
+        if count == 0 break;
+
+        append(*builder, buffer.data, count);
+    }
+
+    count := builder_string_length(*builder);
+    memory := cast(*u8) alloc(count + (ifx zero_terminated then 1 else 0));
+
+    if !memory && (count > 0 || zero_terminated) return "", false;
+
+    text := builder_to_string(*builder,, temp);
+
+    memcpy(memory, text.data, count);
+
+    if zero_terminated memory[count] = 0;
+
+    return .{ count, memory }, true;
+}
+
+#scope_export
 
 // Reads the whole file `name` into a new string. Returns `("", false)` when it cannot be opened or read.
 //
