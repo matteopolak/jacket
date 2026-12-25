@@ -146,7 +146,8 @@ button :: (r: Rect, text: string, theme: *Button_Theme = null, identifier: s64 =
     if disable_press status &= ~(.PRESSED | .DOWN);
 
     was_just_pressed = (status & .PRESSED) != 0;
-    was_just_released = state.is_on_state_stack && (ui_get_button_state(.MOUSE_BUTTON_LEFT) & .END) != 0;
+    // A press and its release can both arrive between two frames.
+    was_just_released = (state.is_on_state_stack || was_just_pressed) && (ui_get_button_state(.MOUSE_BUTTON_LEFT) & .END) != 0;
 
     if was_just_pressed {
         click_consumed = true;

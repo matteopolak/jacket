@@ -18,6 +18,8 @@ main :: () {
     button_in_subwindow();
     start();
     close_button();
+    start();
+    click_within_a_frame();
     print("pointer presses ok\n");
 }
 
@@ -86,6 +88,24 @@ close_button :: () {
 
     mouse_button(false);
     assert(!info.open, "a click on the close button left the window open");
+}
+
+click_within_a_frame :: () {
+    position = .{ 10, 10 };
+    frame();
+    mouse_button(true);
+    mouse_button(false);
+
+    state: *G.Button_State;
+
+    for 0..2 {
+        _, button_state, _ := G.button(.{ 0, 0, 100, 20 }, "button");
+        state = button_state;
+        frame();
+    }
+
+    assert(!state.pressed, "the button stayed pressed");
+    assert(!G.is_grabbing(), "the pointer stayed grabbed");
 }
 
 //= stdout
