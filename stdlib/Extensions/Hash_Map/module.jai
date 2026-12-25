@@ -720,7 +720,11 @@ rebuild :: (map: *Map, new_capacity: s64) -> old: *u8, old_size: s64 {
     fill_stack: [REBUILD_STACK_GROUPS] u8 = ---;
     fills := fill_stack.data;
 
-    if group_count > REBUILD_STACK_GROUPS fills = map.allocator.proc(.ALLOCATE, group_count, 0, null, map.allocator.data);
+    if group_count > REBUILD_STACK_GROUPS {
+        fills = map.allocator.proc(.ALLOCATE, group_count, 0, null, map.allocator.data);
+
+        assert(fills != null, "hash map allocation failed");
+    }
 
     memset(fills, 0, group_count);
 

@@ -361,6 +361,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 #### Standard library
 
 - On macOS, writing to a child process that closed its input no longer kills a threaded program.
+- `Extensions/Hash_Map` reports a failed scratch allocation instead of crashing.
 - `sprint`, `tprint`, `join`, `replace` and `path_join` report running out of memory instead of returning "".
 - `rpfree(null)` does nothing before initialization instead of aborting.
 - Memory viewer updates no longer crash on an empty stack trace.
