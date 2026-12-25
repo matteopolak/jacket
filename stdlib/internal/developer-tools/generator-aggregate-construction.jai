@@ -96,23 +96,34 @@ gm_array_expression :: (cur: CXCursor, native: CXType, children: [] CXCursor) ->
     return gm_array_literal(session, values);
 }
 
-// The bytes and the zeros after them of an array of characters that a string initializes.
+// The characters and the zeros after them of an array that a string initializes.
 gm_string_array_expression :: (cur: CXCursor, variable: CXCursor) -> *Expression {
     session := gm_current_session();
-    text := gm_native_literal(cur, variable);
+    native := clang_getCanonicalType(clang_getCursorType(variable));
+    element := clang_getCanonicalType(clang_getArrayElementType(native));
+    units, ok := gm_string_units(cur);
 
-    if !text || text.literal_kind != .STRING return null;
+    defer array_free(units);
+
+    if !ok {
+        gm_construction_error("a string whose characters libclang does not give is not supported");
+        return null;
+    }
 
     values: [..] *Expression;
 
     defer array_free(values);
 
-    for 0..clang_getArraySize(clang_getCanonicalType(clang_getCursorType(variable))) - 1 {
-        byte := Generator_Session.new_owned(session, Literal);
-        byte.literal_kind = .INTEGER;
-        byte.int_value = ifx it < text.string_value.count then text.string_value[it] else 0;
-        fill_location(*byte.location, cur);
-        array_add(*values, cast(*Expression) byte);
+    for 0..clang_getArraySize(native) - 1 {
+        unit := ifx it < units.count then units[it] else 0;
+        // A plain `char` is written as a `u8`.
+        if element.kind == .SChar && unit > 0x7f unit -= 0x100;
+
+        character := Generator_Session.new_owned(session, Literal);
+        character.literal_kind = .INTEGER;
+        character.int_value = unit;
+        fill_location(*character.location, cur);
+        array_add(*values, cast(*Expression) character);
     }
 
     return gm_array_literal(session, values);

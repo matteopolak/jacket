@@ -18,6 +18,9 @@ HUES: [2] Hue : .[Hue.BLUE, Hue.RED];
 PAIRS: [2] Pair : .[.{1, 2}, .{3, 4}];
 GRID: [2] [2] s32 : .[.[1, 2], .[3, 4]];
 ROW: Row : .{values = .[0, 4, 0, 0]};
+SWITCHES: [3] bool : .[true, false, false];
+SHADES: [3] Hue : .[Hue.BLUE, cast(Hue) (0), cast(Hue) (0)];
+PANEL: Panel : .{.[true, false], cast(Hue) (0), .[1, 0]};
 END
 
 Pair :: struct {
@@ -32,6 +35,12 @@ Row :: struct {
 Hue :: enum u32 {
     RED;
     BLUE;
+}
+
+Panel :: struct {
+    lit: [2] bool;
+    hue: Hue;
+    rows: [2] s32;
 }
 
 #insert CONSTANTS;
@@ -58,6 +67,7 @@ main :: () {
 
     assert(!contains(text, "RANGE"), "an initializer that cannot be written is not replaced by zeros");
     assert(contains(text, "changing: [2] s32;") && contains(text, "outside: [2] s32;"), "a variable has no constant value");
+    assert(SWITCHES[0] && !SWITCHES[1] && SHADES[1] == .RED && PANEL.lit[0]);
     assert(PLACED[3] == 7 && GRID[1][0] == 3 && ROW.values[1] == 4 && NAMES[1][0] == #char "b");
 }
 

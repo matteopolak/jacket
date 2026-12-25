@@ -1,6 +1,7 @@
 struct Pair { int x; float y; };
 struct Row { int values[4]; };
 enum Hue { RED, BLUE };
+struct Panel { _Bool lit[2]; enum Hue hue; int rows[2]; };
 
 static const int LIST[3] = {1, 2, 3};
 static const int PARTIAL[4] = {1, 2};
@@ -15,6 +16,10 @@ static const enum Hue HUES[2] = {BLUE, RED};
 static const struct Pair PAIRS[2] = {{1, 2}, {3, 4}};
 static const int GRID[2][2] = {{1, 2}, {3, 4}};
 static const struct Row ROW = {.values = {[1] = 4}};
+
+static const _Bool SWITCHES[3] = {1};
+static const enum Hue SHADES[3] = {BLUE};
+static const struct Panel PANEL = {{1}, 0, {1}};
 
 static const int RANGE[4] = {[0 ... 2] = 5};
 extern const int outside[2];

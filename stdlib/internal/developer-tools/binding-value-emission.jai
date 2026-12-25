@@ -537,22 +537,16 @@ jai_struct_literal_fragment :: (builder: *String_Builder, node: *Struct_Literal,
             print_to_builder(builder, "% = ", ifx member then member.output_name else node.member_names[index]);
         }
 
-        unsigned := value.kind == .LITERAL && (cast(*Literal) value).literal_kind == .UNSIGNED_INTEGER;
+        target := ifx element then element else ifx member then member.type;
 
-        if element && (unsigned || value.kind == .STRUCT_LITERAL) {
-            if !jai_target_expression_fragment(builder, value, element, scope, hexadecimal, enum_printed, depth + 1) return false;
-            continue;
-        }
-
-        // An unsigned value is written with the C type it had, which is not the member's: write it as the member's.
-        if member && unsigned {
-            if !jai_target_expression_fragment(builder, value, member.type, scope, hexadecimal, enum_printed, depth + 1) return false;
-        } else if member && value.kind == .STRUCT_LITERAL {
-            // A record inside the record writes its own unsigned values as its members' types too.
+        if member && value.kind == .STRUCT_LITERAL && !(cast(*Struct_Literal) value).is_array {
+            // A record inside the record names its type.
             nested := strip_type(member.type, typedefs = true);
             inner := ifx nested && nested.type_of_struct && !nested.pointer_to && !nested.array_element_type && !(nested.flags & .REFERENCE) then nested.type_of_struct else null;
 
             if !jai_struct_literal_fragment(builder, cast(*Struct_Literal) value, scope, hexadecimal, enum_printed, depth + 1, false, inner) return false;
+        } else if target && (value.kind == .STRUCT_LITERAL || binding_needs_its_type(value, target)) {
+            if !jai_target_expression_fragment(builder, value, target, scope, hexadecimal, enum_printed, depth + 1) return false;
         } else if !jai_expression_fragment(builder, value, scope, hexadecimal, enum_printed, depth + 1) return false;
     }
 
