@@ -158,7 +158,8 @@ get_path_of_running_executable :: () -> string {
     return "";
 }
 
-// How many processors of a kind the machine has.
+// How many processors of a kind the machine has. Linux tells the kinds apart in `/sys`: where that is missing, as in some
+// containers or when code for Linux runs at compile time on another system, every online processor counts.
 //
 // ```jai
 // logical := get_number_of_processors(.ALL_LOGICAL);
@@ -185,19 +186,19 @@ get_number_of_processors :: ($type: Processors.Processor_Kind = .PERFORMANCE_LOG
 
         return 0;
     } else {
-        #if type == .ALL_LOGICAL {
-            count := Posix_Api_Files.sysconf(Posix_Api_Files._SC_NPROCESSORS_ONLN);
-            if count <= 0 || count > 0x7fffffff {
-                native_failure("processor-count lookup failed\n");
-                return 0;
-            }
-
-            return cast(s32) count;
-        } else {
+        #if type != .ALL_LOGICAL {
             count, success := Linux_Processors.count_processors("/sys", type);
-            if !success native_failure("processor-count lookup failed\n");
-            return count;
+            if success return count;
         }
+
+        online := Posix_Api_Files.sysconf(Posix_Api_Files._SC_NPROCESSORS_ONLN);
+
+        if online <= 0 || online > 0x7fffffff {
+            native_failure("processor-count lookup failed\n");
+            return 0;
+        }
+
+        return cast(s32) online;
     }
 }
 
