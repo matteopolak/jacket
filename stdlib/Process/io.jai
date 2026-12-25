@@ -197,6 +197,12 @@ poll_timeout :: (fds: [] Posix_Api_Poll.pollfd, timeout: s64) -> s32 {
 }
 
 protected_write :: (fd: s32, data: *void, count: s64) -> bool, s64 {
+    // Darwin sends the SIGPIPE of a pipe to the process, not to the writing thread, so blocking it here would leave any
+    // other thread to take it. The pipe is told to raise none.
+    #if OS == .MACOS || OS == .IOS {
+        if Posix_Api_Files.fcntl(fd, Posix_Api_Files.F_SETNOSIGPIPE, cast(s32) 1) != 0 return false, 0;
+    }
+
     mask: Posix_Api_Signals.sigset_t;
     old: Posix_Api_Signals.sigset_t;
     pending: Posix_Api_Signals.sigset_t;
