@@ -422,7 +422,7 @@ receive_bytes :: (call: *Call) -> message: [] u8, kind: Receive_Kind {
     return .[], .ERROR;
 }
 
-// Decodes into owned Protobuf storage. Release a MESSAGE with Proto.free.
+// Decodes into owned Protobuf storage. Release a MESSAGE with Proto.free_protobuf.
 //.
 //
 // ```jai,no_run,skip_on(wasm)

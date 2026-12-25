@@ -29,7 +29,7 @@ Repeated_Extension :: struct(Extendee: Type, T: Type, kind: Scalar) {
 // Reads a singular extension. The last occurrence of a scalar wins, and message occurrences
 // merge. Returns the default and false when absent. Strings, bytes and the strings inside a
 // message point into the extendee's unknown fields, so they stay valid until it is changed,
-// freed or decoded into. A message value owns blocks: release it with `free`.
+// freed or decoded into. A message value owns blocks: release it with `free_protobuf`.
 get :: (message: *$E, extension: Extension(E, $T, $kind)) -> T, bool {
     value := extension.default;
     found := false;
@@ -78,7 +78,7 @@ get :: (message: *$E, extension: Extension(E, $T, $kind)) -> T, bool {
 }
 
 // Reads every element of a repeated extension in wire order; packed and expanded forms both
-// count. The result is empty when absent. Release it with `free`. Elements follow the
+// count. The result is empty when absent. Release it with `free_protobuf`. Elements follow the
 // lifetime rules of `get`.
 get :: (message: *$E, extension: Repeated_Extension(E, $T, $kind)) -> [..] T {
     PACKABLE :: #run packable_kind(kind);

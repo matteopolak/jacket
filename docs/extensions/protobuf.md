@@ -51,7 +51,7 @@ address {
 TRUNCATED at name (offset 2)
 ```
 
-Import the runtime with a name (`Proto ::`), since a plain `#import` would put `encode` and `Error` in your scope.
+Import the runtime with a name (`Proto ::`), since a plain `#import` would put `encode` and `Protobuf_Error` in your scope.
 
 ## Schemas
 
@@ -98,19 +98,19 @@ Field names that are keywords get a trailing `_` (`type_`), and `json_name` beco
 
 | Proc | Does |
 | --- | --- |
-| `encode(value)` | bytes and `Error`: one exact-size allocation, or `.TOO_LARGE` past 2 GiB - 1 |
+| `encode(value)` | bytes and `Protobuf_Error`: one exact-size allocation, or `.TOO_LARGE` past 2 GiB - 1 |
 | `encode_into(*[..] u8, value)` | appends; on error the destination is unchanged |
 | `size(value)` | encoded size in bytes |
-| `decode(T, bytes, options)` | value plus `Error`; a failed decode frees what it made and returns zero |
+| `decode(T, bytes, options)` | value plus `Protobuf_Error`; a failed decode frees what it made and returns zero |
 | `merge(*value, bytes, options)` | protobuf merge: scalars replace, repeated append, messages merge, map keys replace |
-| `free_protobuf(*value)` | releases a decoded message; safe to call twice. An `Error` owns nothing: `path` and `message` live in temporary storage |
+| `free_protobuf(*value)` | releases a decoded message; safe to call twice. A `Protobuf_Error` owns nothing: `path` and `message` live in temporary storage |
 | `error_text(error)` | the error on one line |
 | `equal(a, b)` | deep, including unknown fields |
-| `to_json(value, options)` | proto3 JSON text and `Error` |
+| `to_json(value, options)` | proto3 JSON text and `Protobuf_Error` |
 | `write_json(*String_Builder, value, options)` | appends the JSON |
 | `from_json(T, text, options)`, `merge_json(*value, text, options)` | read proto3 JSON; a failed read frees what it made |
 
-`Decode_Options` sets `max_depth` (100), `max_size` (2 GiB - 1), `discard_unknown`, `borrow`, where strings and bytes point into the input, which must outlive the value and which `free_protobuf` leaves alone, and `skip_utf8`, which is faster on text-heavy messages but lets a string hold any bytes, so keep the check for input you don't trust. An `Error` has a `kind` (`.TRUNCATED`, `.BAD_TAG`, `.BAD_WIRE_TYPE`, `.BAD_GROUP`, `.VARINT_TOO_LONG`, `.TOO_DEEP`, `.TOO_LARGE`, `.BAD_UTF8`, `.FIELD_ZERO`, `.MISSING_REQUIRED`, and for JSON `.BAD_JSON`, `.BAD_VALUE`, `.UNKNOWN_FIELD`, `.DUPLICATE_FIELD`, `.UNKNOWN_TYPE`), an `offset`, a `path` such as `address.lines[2]` and a JSON `message`. It owns nothing: its strings are in temporary storage until the next reset.
+`Decode_Options` sets `max_depth` (100), `max_size` (2 GiB - 1), `discard_unknown`, `borrow`, where strings and bytes point into the input, which must outlive the value and which `free_protobuf` leaves alone, and `skip_utf8`, which is faster on text-heavy messages but lets a string hold any bytes, so keep the check for input you don't trust. A `Protobuf_Error` has a `kind` (`.TRUNCATED`, `.BAD_TAG`, `.BAD_WIRE_TYPE`, `.BAD_GROUP`, `.VARINT_TOO_LONG`, `.TOO_DEEP`, `.TOO_LARGE`, `.BAD_UTF8`, `.FIELD_ZERO`, `.MISSING_REQUIRED`, and for JSON `.BAD_JSON`, `.BAD_VALUE`, `.UNKNOWN_FIELD`, `.DUPLICATE_FIELD`, `.UNKNOWN_TYPE`), an `offset`, a `path` such as `address.lines[2]` and a JSON `message`. It owns nothing: its strings are in temporary storage until the next reset.
 
 A copying decode makes a handful of allocations rather than one per field, strings and bytes going into chunks that grow with the input (never more than the bytes left) and repeated fields and nested messages into an arena the top-level message owns, so decoding 2,000 tracing spans takes 18 allocations and a `borrow` decode 14. Free only the top-level value: nested messages, repeated fields and decoded strings are views into its blocks, so don't free them or move them into another message. A message decoded on its own may be moved whole into a field of another one, which then frees it, and `merge`, `merge_json` and `merge_text` can add to it there. `merge` and decoding into an existing value add blocks, earlier values staying valid until `free_protobuf`. Assigning a field your own allocation from the same allocator is fine, but to take a string or bytes from another decoded message copy it with `Proto.set_string(*owner, *owner.field, value)` or `set_bytes`, and a replaced value in a block is never freed early. A message built by hand frees field by field.
 
