@@ -137,6 +137,10 @@ jobs:
         run: cargo build --locked -p jaic-cli -p jacket
       - name: Fill the installation and use it
         run: python3 tools/bindings/recipe_tests.py --filled
+      - name: Run the tests of jacket that need the generator
+        run: |
+          python3 tools/bindings/build_generator.py --jaic target/debug/jaic --out target/generator
+          JACKET_TEST_BINDGEN="$PWD/target/generator/jaibindgen" cargo test --locked -p jacket -- --ignored recipe dep_bindings
       - name: The declarations of bindings/any are what the recipes give
         run: python3 tools/bindings/default_declarations.py --check
       - name: Write them, to commit from the artifact

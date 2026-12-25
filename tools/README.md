@@ -83,11 +83,13 @@ extension's pinned `@resvg/resvg-js`; `--check` compares the result.
 
 | Script | What it does | Called by |
 | --- | --- | --- |
-| `build_generator.py` | Compile the bindings generator, `jaibindgen`, which jacket runs to write a recipe's declarations. | tools |
+| `build_generator.py` | Compile the bindings generator, `jaibindgen`, which jacket runs to write a recipe's declarations. | CI, tools |
+| `default_declarations.py` | Write the declarations in `bindings/any` from the recipes' default versions, or check that they are up to date. | CI, tools |
 | `fetch_wgpu_native.py` | Download the pinned wgpu-native release into target/native-libs/<os>-<arch>/. | CI, tools |
 | `generator/comment_survey.py` | Counts the comment styles of the C headers the bindings are generated from. | - |
 | `generator/generate.py` | Generate stdlib binding modules from pinned C headers with Bindings_Generator. | CI, tools |
 | `prepare_sdl_python_tests.py` | Prepare hash-pinned public C header inputs and explicit SDL test scratch. | CI, tools |
+| `public_names.py` | List the public names of a module as one system sees them, or how two such lists differ. | - |
 | `recipe_tests.py` | Test library recipes against their upstream releases: fetch, check the hash, generate, check the record layouts, | CI, tools |
 | `run_webgpu_native.py` | Run the native WebGPU tests: `headless` and `window` (stdlib/Extensions/WebGPU/tests/driven), `ui-images` | CI |
 | `sources.py` | The upstream sources the generated bindings are read from: check them for newer releases, bump them, fetch them. | tools |
