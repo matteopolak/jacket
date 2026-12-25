@@ -193,10 +193,6 @@ check_server :: (server: Pg.Managed_Server) {
     assert(Pg.get(*result, 0, 1, string) == "off");
 }
 
-//= stdout
-//| ok
-//= stderr
-
 #if OS != .WINDOWS {
     // Trust authentication lets whoever reaches the socket in as superuser, so the socket and the folder managed mode
     // picks for it are this user's alone. Stand-ins for the server's programs keep this offline.
@@ -265,3 +261,7 @@ check_server :: (server: Pg.Managed_Server) {
         assert(!Files.failed(failure) && info.permissions == 0x1C0, "% has mode %", folder, formatInt(info.permissions, base = 8));
     }
 }
+
+//= stdout
+//| ok
+//= stderr
