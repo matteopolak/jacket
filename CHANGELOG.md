@@ -685,6 +685,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - `Extensions/File` `relative_to` and `is_within` are right for `.`.
 - `Extensions/Io_Uring` `wait_cqe_timeout` keeps its limit when signals interrupt it.
 - `Extensions/Vt` with `c1` no longer ends a title at a byte inside a UTF-8 character.
+- `Extensions/Toml` `[[x]]` headers replace a `[] T` field's default instead of adding to it.
 
 #### Bindings
 

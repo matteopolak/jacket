@@ -493,6 +493,10 @@ emit_step :: (g: *Gen, place: string, leaf: *Leaf) {
     }
 
     print(out, "if step == .FINAL_ARRAY {\nif decl.child {\nif %.count {\nelement_mark := toml_path_index(r, %.count - 1);\nif !toml_finish(r, *%[%.count - 1], decl.child, decl.span.start) return false;\nr.path.count = element_mark;\n}\ntoml_free_frame(decl.child);\n}\n", place, place, place, place);
+    // The first header starts the array: what the field held before is a default, and not the declaration's to grow.
+    if shape == .VIEW print(out, "if !decl.child % = .{};\n", place);
+    else print(out, "if !decl.child %.count = 0;\n", place);
+
     print(out, "decl.child = toml_new_frame();\n");
 
     if shape == .VIEW {
