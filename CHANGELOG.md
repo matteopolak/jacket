@@ -682,6 +682,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - `Extensions/Postgres` with `sslmode=prefer` connects without TLS when the handshake fails, as libpq does.
 - `create_process` and `run_command` refuse text with a zero byte instead of cutting it short.
 - `frac` and `fmod_cycling` no longer return the end of their range for tiny negative values.
+- `Extensions/File` `relative_to` and `is_within` are right for `.`.
 
 #### Bindings
 
