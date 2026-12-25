@@ -9,6 +9,7 @@
 //! executable (and every other file) inside it, so there each top-level entry is moved aside
 //! into `.jacket-old` and the new entries are moved in. Whatever could not be deleted at once
 //! (the old `jacket.exe` is still running) is removed by the next `upgrade` ([`clean_stale`]).
+use std::fs::{File, TryLockError};
 use std::path::{Path, PathBuf};
 
 /// Suffix of the sibling folder a new tree is unpacked into.
@@ -48,15 +49,47 @@ fn aside_dir(install: &Path) -> PathBuf {
     install.join(OLD_SUFFIX)
 }
 
-/// Removes what an earlier upgrade left behind. Best effort: a file that is still in use stays
-/// until the next run.
+/// In the folder the old entries go to, the file that says they could not be put back.
+const KEEP: &str = ".jacket-keep";
+
+/// Suffix of the sibling file an upgrade holds locked while it works on the install.
+const LOCK_SUFFIX: &str = ".jacket-lock";
+
+/// Keeps every other upgrade of `install` out until the returned file is dropped. The file stays:
+/// removing it would let a third run lock another one.
+pub(super) fn lock(install: &Path) -> Result<File, String> {
+    let path = sibling(install, LOCK_SUFFIX);
+    let file = File::options()
+        .write(true)
+        .create(true)
+        .truncate(false)
+        .open(&path)
+        .map_err(|e| {
+            format!(
+                "cannot write next to the install ({}): {e}\nhelp: the install folder's parent must be writable; for a system-wide install, run this as its owner",
+                path.display()
+            )
+        })?;
+
+    match file.try_lock() {
+        Ok(()) => Ok(file),
+        Err(TryLockError::WouldBlock) => Err(format!(
+            "another `jacket upgrade` is replacing {}\nhelp: wait for it to finish",
+            install.display()
+        )),
+        Err(TryLockError::Error(e)) => Err(format!("cannot lock {}: {e}", path.display())),
+    }
+}
+
+/// Removes what an earlier upgrade left behind, holding [`lock`]. Best effort: a file that is
+/// still in use stays until the next run. Files that could not be put back stay.
 pub(super) fn clean_stale(install: &Path) {
     for path in [
         sibling(install, NEW_SUFFIX),
         sibling(install, OLD_SUFFIX),
         aside_dir(install),
     ] {
-        if path.exists() {
+        if path.exists() && !path.join(KEEP).exists() {
             let _ = std::fs::remove_dir_all(&path);
         }
     }
@@ -67,20 +100,27 @@ fn rename(from: &Path, to: &Path) -> Result<(), String> {
         .map_err(|e| format!("could not move {} to {}: {e}", from.display(), to.display()))
 }
 
-/// Undoes `done` (renames, oldest first), newest first; errors here are ignored, since there is
-/// nothing better left to do.
-fn roll_back(done: &[(PathBuf, PathBuf)]) {
+/// Undoes `done` (renames, oldest first), newest first. Every one is tried; the error is the
+/// first that failed.
+fn roll_back(done: &[(PathBuf, PathBuf)], rename: Rename) -> Result<(), String> {
+    let mut result = Ok(());
+
     for (from, to) in done.iter().rev() {
-        let _ = std::fs::rename(to, from);
+        result = result.and(rename(to, from));
     }
+
+    result
 }
+
+/// How one file or folder is moved; a test gives one that fails.
+type Rename<'a> = &'a dyn Fn(&Path, &Path) -> Result<(), String>;
 
 /// Makes `fresh` the contents of `install`. `fresh` is consumed (moved into place); on error the
 /// old install is as it was.
 pub(super) fn swap(install: &Path, fresh: &Path, mode: Mode) -> Result<(), String> {
     match mode {
         Mode::Folder => swap_folder(install, fresh),
-        Mode::Entries => swap_entries(install, fresh),
+        Mode::Entries => swap_entries(install, fresh, &rename),
     }
 }
 
@@ -95,7 +135,14 @@ fn swap_folder(install: &Path, fresh: &Path) -> Result<(), String> {
     rename(install, &old)?;
 
     if let Err(error) = rename(fresh, install) {
-        let _ = std::fs::rename(&old, install);
+        if let Err(back) = rename(&old, install) {
+            return Err(format!(
+                "{error}\n{back}\nhelp: the old install is in {}; move it back to {}",
+                old.display(),
+                install.display()
+            ));
+        }
+
         return Err(error);
     }
 
@@ -104,13 +151,21 @@ fn swap_folder(install: &Path, fresh: &Path) -> Result<(), String> {
     Ok(())
 }
 
-fn swap_entries(install: &Path, fresh: &Path) -> Result<(), String> {
+fn swap_entries(install: &Path, fresh: &Path, rename: Rename) -> Result<(), String> {
     let aside = aside_dir(install);
     let old_entries = names(install)?
         .into_iter()
         .filter(|name| name != OLD_SUFFIX)
         .collect::<Vec<_>>();
     let new_entries = names(fresh)?;
+
+    if aside.join(KEEP).exists() {
+        return Err(format!(
+            "{} holds files that an earlier upgrade could not put back\nhelp: move them into {}, then remove that folder",
+            aside.display(),
+            install.display()
+        ));
+    }
 
     if aside.exists() {
         std::fs::remove_dir_all(&aside)
@@ -127,7 +182,20 @@ fn swap_entries(install: &Path, fresh: &Path) -> Result<(), String> {
 
     for (from, to) in moves {
         if let Err(error) = rename(&from, &to) {
-            roll_back(&done);
+            if let Err(back) = roll_back(&done, rename) {
+                let keep = aside.join(KEEP);
+                let mark = match std::fs::write(&keep, "") {
+                    Ok(()) => String::new(),
+                    Err(e) => format!("\ncould not write {}: {e}", keep.display()),
+                };
+
+                return Err(format!(
+                    "{error}\n{back}{mark}\nhelp: the old files that could not be put back are in {}; move them into {}",
+                    aside.display(),
+                    install.display()
+                ));
+            }
+
             let _ = std::fs::remove_dir_all(&aside);
 
             return Err(error);
@@ -250,9 +318,38 @@ mod tests {
             done.push((from, to));
         }
 
-        roll_back(&done);
+        roll_back(&done, &rename).unwrap();
         assert_eq!(read(&install, "a").as_deref(), Some("old-a"));
         assert_eq!(read(&install, "b").as_deref(), Some("old-b"));
+    }
+
+    #[test]
+    fn files_that_could_not_be_put_back_are_kept() {
+        let s = Scratch::new("rollback-fails");
+        let install = s.tree("0.21.0", &[("a", "old-a"), ("b", "old-b")]);
+        let fresh = s.tree("fresh", &[("a", "new-a")]);
+        let moves = std::cell::Cell::new(0);
+        // Both old entries move aside; from then on nothing moves, back or forth.
+        let failing = |from: &Path, to: &Path| {
+            moves.set(moves.get() + 1);
+
+            if moves.get() > 2 {
+                return Err("the disk failed".to_string());
+            }
+
+            rename(from, to)
+        };
+        let error = swap_entries(&install, &fresh, &failing).unwrap_err();
+        let aside = install.join(OLD_SUFFIX);
+
+        assert!(error.contains(&aside.display().to_string()), "{error}");
+        clean_stale(&install);
+        assert_eq!(read(&aside, "a").as_deref(), Some("old-a"));
+        assert_eq!(read(&aside, "b").as_deref(), Some("old-b"));
+
+        // Nor does the next upgrade remove them.
+        swap(&install, &fresh, Mode::Entries).unwrap_err();
+        assert_eq!(read(&aside, "a").as_deref(), Some("old-a"));
     }
 
     #[test]
