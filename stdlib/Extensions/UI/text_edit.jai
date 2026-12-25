@@ -204,9 +204,7 @@ share_text :: (view: *Text_Edit, owner: *Text_Edit) {
     if view.source {
         stop_watching(text_buffer(view), view);
     } else {
-        for view.buffer.watchers {
-            if it.changed == text_changed && it.data != view move_view(cast(*Text_Edit) it.data, root);
-        }
+        for views_on(view) move_view(it, root);
 
         free_buffer(*view.buffer);
     }
@@ -1443,17 +1441,27 @@ character_start :: (buffer: *Text_Buffer, offset: int) -> int {
 
 // The views that show the text of `owner`, which is about to be freed, go on with an empty text of their own.
 detach_views :: (owner: *Text_Edit) {
-    for owner.buffer.watchers {
-        if it.changed != text_changed || it.data == owner continue;
-
-        view := cast(*Text_Edit) it.data;
-
+    for view: views_on(owner) {
         drop_line_widths(view);
         view.source = null;
         view.cursor = 0;
         view.anchor = 0;
         touch(view);
     }
+}
+
+// The views that show the text `owner` holds, besides `owner`, in temporary storage: a copy, because a view that
+// leaves the text changes the list of its watchers.
+views_on :: (owner: *Text_Edit) -> [] *Text_Edit {
+    views: [..] *Text_Edit;
+
+    views.allocator = temp;
+
+    for owner.buffer.watchers {
+        if it.changed == text_changed && it.data != owner array_add(*views, cast(*Text_Edit) it.data);
+    }
+
+    return views;
 }
 
 Editor_Data :: struct {

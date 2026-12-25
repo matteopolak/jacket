@@ -362,6 +362,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - `Io.close(listener, now = true)` on io_uring releases the port when nothing is waiting in `accept`.
 - Clips pushed by custom `Extensions/UI` painting stay inside the surrounding scroll views.
 - The down arrow in a `GetRect` text input keeps typed text.
+- Freeing a shared `Text_Edit` leaves no view attached to its old text.
 - `Simp` loads a font with a newer substitution table without its features.
 - On Linux, closing a window with a `Simp` pixel read pending no longer asserts.
 - On Windows, typed emoji arrive as one character and Ctrl+Backspace types nothing.

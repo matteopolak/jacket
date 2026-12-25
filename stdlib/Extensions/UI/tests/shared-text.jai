@@ -77,6 +77,58 @@
         expect_equal(contents(*view), "mine");
     } @test
 
+    // Ours: a painted view also watches its text for line widths, which it drops as it leaves: every other view
+    // must still be told.
+    every_painted_view_leaves_a_freed_owner :: () {
+        owner: Text_Edit;
+        app: Two_Views;
+
+        defer free(*app.right);
+        defer free(*app.left);
+
+        set_contents(*owner, "gone");
+        share_text(*app.left, *owner);
+        ui := headless(.{ width = 600, height = 200 });
+
+        defer free(*ui);
+        mount(*ui, *app, two_views_build);
+        frame(*ui);
+        share_text(*app.right, *owner); // not painted since
+        free(*owner);
+
+        expect_equal(contents(*app.left), "");
+        expect_equal(contents(*app.right), "");
+
+        set_contents(*owner, "other text");
+        expect_equal(contents(*app.right), "");
+        free(*owner);
+    } @test
+
+    every_painted_view_follows_an_owner_that_shares_another_text :: () {
+        owner: Text_Edit;
+        other: Text_Edit;
+        app: Two_Views;
+
+        defer free(*other);
+        defer free(*app.right);
+        defer free(*app.left);
+
+        set_contents(*owner, "first");
+        set_contents(*other, "second");
+        share_text(*app.left, *owner);
+        ui := headless(.{ width = 600, height = 200 });
+
+        defer free(*ui);
+        mount(*ui, *app, two_views_build);
+        frame(*ui);
+        share_text(*app.right, *owner);
+        share_text(*owner, *other);
+
+        expect_equal(contents(*app.left), "second");
+        expect_equal(contents(*app.right), "second");
+        free(*owner);
+    } @test
+
     carets_move_through_the_other_views_edits :: () {
         app: Two_Views;
 
