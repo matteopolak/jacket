@@ -2,92 +2,105 @@
 source: crates/jailint/tests/rules.rs
 ---
 warning[unused_variable]: unused variable `leftover`
-  --> tests/lint/unused_variable/bad.jai:8:5
+  --> tests/lint/unused_variable/bad.jai:12:5
    |
- 8 |     leftover := 5;
+12 |     leftover := 5;
    |     ^^^^^^^^
    |
 help: remove it
    |
- 8 -     leftover := 5;
+12 -     leftover := 5;
    |
    = note: `unused_variable` is `warn` by default
    = note: see https://jacket.matteopolak.com/lint-rules/unused_variable
 
 warning[unused_variable]: unused variable `noted`
-  --> tests/lint/unused_variable/bad.jai:9:5
+  --> tests/lint/unused_variable/bad.jai:13:5
    |
- 9 |     noted := 7; // the comment stays
+13 |     noted := 7; // the comment stays
    |     ^^^^^
    |
 help: remove it
    |
- 9 ~     // the comment stays
+13 ~     // the comment stays
    |
    = note: `unused_variable` is `warn` by default
    = note: see https://jacket.matteopolak.com/lint-rules/unused_variable
 
 warning[unused_variable]: unused variable `b`
-  --> tests/lint/unused_variable/bad.jai:10:8
+  --> tests/lint/unused_variable/bad.jai:14:8
    |
-10 |     a, b := 1, 2;
+14 |     a, b := 1, 2;
    |        ^
    |
 help: name it `_` if the value is not needed
    |
-10 ~     a, _ := 1, 2;
+14 ~     a, _ := 1, 2;
    |
    = note: `unused_variable` is `warn` by default
    = note: see https://jacket.matteopolak.com/lint-rules/unused_variable
 
 warning[unused_variable]: unused variable `found`
-  --> tests/lint/unused_variable/bad.jai:13:12
+  --> tests/lint/unused_variable/bad.jai:17:12
    |
-13 |     value, found := lookup("key");
+17 |     value, found := lookup("key");
    |            ^^^^^
+   |
+help: name it `_` if the value is not needed
+   |
+17 ~     value, _ := lookup("key");
+   |
+   = note: `unused_variable` is `warn` by default
+   = note: see https://jacket.matteopolak.com/lint-rules/unused_variable
+
+warning[unused_variable]: unused variable `high`
+  --> tests/lint/unused_variable/bad.jai:20:10
+   |
+20 |     low, high := split("key");
+   |          ^^^^
    |
 help: leave it out: later results of a call can be dropped
    |
-13 ~     value := lookup("key");
+20 ~     low := split("key");
    |
    = note: `unused_variable` is `warn` by default
    = note: see https://jacket.matteopolak.com/lint-rules/unused_variable
 
 warning[unused_variable]: unused variable `second`
-  --> tests/lint/unused_variable/bad.jai:16:12
+  --> tests/lint/unused_variable/bad.jai:23:12
    |
-16 |     first, second: string;
+23 |     first, second: string;
    |            ^^^^^^
    |
 help: remove it from the declaration
    |
-16 ~     first: string;
+23 ~     first: string;
    |
    = note: `unused_variable` is `warn` by default
    = note: see https://jacket.matteopolak.com/lint-rules/unused_variable
 
 warning[unused_variable]: unused variable `inside`
-  --> tests/lint/unused_variable/bad.jai:20:14
+  --> tests/lint/unused_variable/bad.jai:27:14
    |
-20 |     for 0..2 inside: int;
+27 |     for 0..2 inside: int;
    |              ^^^^^^
    |
 help: remove it
    |
-20 ~     for 0..2;
+27 ~     for 0..2;
    |
    = note: `unused_variable` is `warn` by default
    = note: see https://jacket.matteopolak.com/lint-rules/unused_variable
 
 warning[unused_variable]: unused variable `commented`
-  --> tests/lint/unused_variable/bad.jai:22:9
+  --> tests/lint/unused_variable/bad.jai:29:9
    |
-22 |         commented: int;
+29 |         commented: int;
    |         ^^^^^^^^^
    |
 help: remove it
    |
-22 ~         ;
+29 ~         ;
    |
    = note: `unused_variable` is `warn` by default
    = note: see https://jacket.matteopolak.com/lint-rules/unused_variable

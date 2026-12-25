@@ -13,6 +13,8 @@
 use crate::ast::{Expr, ExprKind as E};
 use crate::lints::{Edit, Fix};
 use crate::meaning::{Finding, Recorded, Site, State};
+use crate::sema::scope::EntityKind;
+use crate::types::TypeId;
 
 pub fn check(cx: &Site, _state: &State, out: &mut Vec<Finding>) {
     if cx.generated() {
@@ -91,7 +93,20 @@ pub fn check(cx: &Site, _state: &State, out: &mut Vec<Finding>) {
                             text: String::new(),
                         }],
                     )
-                } else if droppable_tail && j > 0 && unused[j..].iter().all(|&u| u) {
+                } else if droppable_tail
+                    && j > 0
+                    && unused[j..].iter().all(|&u| u)
+                    // Leaving out a `bool` is what `dropped_result` reports: `_` says it is meant.
+                    && !cx.locals(name.span).iter().any(|&e| {
+                        matches!(
+                            cx.compiler.entity(e).kind,
+                            EntityKind::Local {
+                                ty: TypeId::BOOL,
+                                ..
+                            }
+                        )
+                    })
+                {
                     (
                         "leave it out: later results of a call can be dropped".to_string(),
                         vec![Edit {

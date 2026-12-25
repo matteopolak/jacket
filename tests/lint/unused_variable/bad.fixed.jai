@@ -4,14 +4,21 @@ lookup :: (key: string) -> int, bool {
     return key.count, key.count > 0;
 }
 
+split :: (key: string) -> int, int {
+    return key.count, key.count * 2;
+}
+
 main :: () {
     // the comment stays
     a, _ := 1, 2;
 
     print("%\n", a);
-    value := lookup("key");
+    value, _ := lookup("key");
 
     print("%\n", value);
+    low := split("key");
+
+    print("%\n", low);
     first: string;
     first = "x";
     print("%\n", first);

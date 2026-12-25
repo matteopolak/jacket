@@ -4,6 +4,10 @@ lookup :: (key: string) -> int, bool {
     return key.count, key.count > 0;
 }
 
+split :: (key: string) -> int, int {
+    return key.count, key.count * 2;
+}
+
 main :: () {
     leftover := 5;
     noted := 7; // the comment stays
@@ -13,6 +17,9 @@ main :: () {
     value, found := lookup("key");
 
     print("%\n", value);
+    low, high := split("key");
+
+    print("%\n", low);
     first, second: string;
     first = "x";
     print("%\n", first);
