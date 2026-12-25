@@ -42,6 +42,12 @@ fn needs_routine(op: WideIntOp) -> bool {
 }
 
 /// Why `func` as a whole is not compiled, if it is not.
-pub(super) fn func(target: Target) -> Option<Refusal> {
-    (target.cpu != TargetCpu::X64).then(|| Refusal::fault("this target's calling convention"))
+pub(super) fn func(func: &Func, target: Target) -> Option<Refusal> {
+    if target.cpu != TargetCpu::X64 {
+        return Some(Refusal::fault("this target's calling convention"));
+    }
+
+    // Frame offsets are 32 bits; half their range is left for spills and outgoing arguments.
+    (func.slots.iter().map(|s| s.size).sum::<u64>() >= 1 << 30)
+        .then(|| Refusal::new(Rule::FrameSize, "a stack frame of 1 GiB or more on x86-64"))
 }

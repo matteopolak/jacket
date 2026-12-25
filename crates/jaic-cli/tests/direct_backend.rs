@@ -1096,3 +1096,18 @@ fn a_procedure_in_a_named_section_is_not_left_in_text() {
 
     assert!(exe.windows(10).any(|w| w == b"jai_placed"));
 }
+
+/// The frame offsets of `direct` are 32 bits, so a frame of 1 GiB or more is LLVM's to write:
+/// one past 2 GiB would move the stack pointer the wrong way.
+#[test]
+#[cfg(all(target_os = "linux", target_arch = "x86_64"))]
+fn a_huge_frame_is_not_wrapped_into_32_bits() {
+    let dir = TempDir::new("direct-backend-huge-frame");
+    let source = dir.write(
+        "main.jai",
+        "huge :: (i: s64) -> u8 { a: [3_000_000_000] u8 = ---; a[i] = 7; return a[i]; }\n\
+         main :: () { huge(0); }\n",
+    );
+
+    assert_fell_back(&backend_of(&dir, &source, &[]), "1 GiB");
+}

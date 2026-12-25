@@ -819,8 +819,8 @@ impl<E: Emit> TargetLower for X64Lower<'_, E> {
         None
     }
 
-    fn refuses_func(_func: &Func, target: Target) -> Option<Refusal> {
-        super::refuse::func(target)
+    fn refuses_func(func: &Func, target: Target) -> Option<Refusal> {
+        super::refuse::func(func, target)
     }
 
     fn code(&mut self) -> &mut dyn Code {
