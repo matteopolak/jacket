@@ -215,11 +215,17 @@ impl Compiler {
         let typed_float = [(lt, lu), (rt, ru)]
             .into_iter()
             .find(|&(t, untyped)| !untyped && self.ty.types.is_float(t));
+        // A typed integer keeps all its digits beside an untyped float (`BIG == 16777216.0`).
+        let typed_integer = [(lt, lu), (rt, ru)]
+            .into_iter()
+            .any(|(t, untyped)| !untyped && self.ty.types.is_integer(t));
         let single = !untyped
             && if self.ty.types.is_float(ty) {
                 is_f32(ty)
             } else {
-                typed_float.map_or(!precision.requires_float64, |(t, _)| is_f32(t))
+                typed_float.map_or(!precision.requires_float64 && !typed_integer, |(t, _)| {
+                    is_f32(t)
+                })
             };
         let operand = |value: &Value, ty: TypeId, untyped: bool| {
             if single || (!untyped && is_f32(ty)) {

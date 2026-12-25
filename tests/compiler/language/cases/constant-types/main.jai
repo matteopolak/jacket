@@ -13,7 +13,13 @@ greatest :: (values: ..$T) -> int {
     return best;
 }
 
+BIG: s64 : 16777217;
+
 main :: () {
+    big: s64 = BIG;
+
+    assert(BIG != 16777216.0 && big != 16777216.0);
+
     first := .[1, 300, #run one()];
     last := .[300, 1, #run one()];
 
