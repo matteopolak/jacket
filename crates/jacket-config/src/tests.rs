@@ -243,7 +243,7 @@ fn known_keys_match_the_structs() {
              [[lint.overrides]]\npaths = [\"c\"]\n[lint.overrides.rules]\nd = \"e\"\n\
              [lint.lifetimes]\nmode = \"strict\"\n\
              [lint.freestanding]\nmax-frame-bytes = 512\n\
-             [lint.portability]\ntargets = [\"linux\"]\nportable = [\"p/**\"]\n[lint.portability.platforms]\n\"q/**\" = [\"linux\"]\n",
+             [lint.portability]\ntargets = [\"linux\"]\ncpus = [\"x64\"]\nportable = [\"p/**\"]\n[lint.portability.platforms]\n\"q/**\" = [\"linux\"]\n",
         ),
         (
             "format",
@@ -274,7 +274,7 @@ fn known_keys_match_the_structs() {
              flaky-fails = true\nrunner = \"node\"\nneeds = [\"network\"]\n\
              [test.profile.ci]\njobs = 1\n\
              [[test.setup]]\nname = \"n\"\nrun = \"r.py\"\nargs = [\"a\"]\nmentions = [\"m\"]\nbelow = \"b\"\n\
-             outputs = [\"o\"]\nroot = \"project\"\nbefore-build = true\nenv = { A = \"b\" }\n",
+             outputs = [\"o\"]\nroot = \"project\"\nbefore-build = true\nevery-run = true\ncheck = [\"c\"]\nenv = { A = \"b\" }\n",
         ),
         (
             "doc",
@@ -301,7 +301,7 @@ fn known_keys_match_the_structs() {
     }
 
     let config =
-        parse("[target.pico]\ntriple = \"t\"\nboard = \"b\"\nrunner = \"r {exe}\"\n").unwrap();
+        parse("[target.pico]\ntriple = \"t\"\nboard = \"b\"\nrunner = \"r {exe}\"\nstack-size = 1\nentry = \"e\"\ngc-sections = true\n").unwrap();
     let value = toml::Value::try_from(&config).unwrap();
     let mut keys: Vec<&str> = value["target"]["pico"]
         .as_table()
@@ -314,6 +314,39 @@ fn known_keys_match_the_structs() {
     keys.sort_unstable();
     known.sort_unstable();
     assert_eq!(keys, known, "[target.<name>]");
+
+    // The tables inside a section have their own lists.
+    for (name, at, toml) in [
+        (
+            "lint.portability",
+            "lint",
+            "[lint.portability]\ntargets = [\"linux\"]\ncpus = [\"x64\"]\nportable = [\"p/**\"]\n\
+             [lint.portability.platforms]\n\"q/**\" = [\"linux\"]\n",
+        ),
+        (
+            "test.setup",
+            "test",
+            "[[test.setup]]\nname = \"n\"\nrun = \"r\"\nargs = [\"a\"]\nmentions = [\"m\"]\nbelow = \"b\"\n\
+             outputs = [\"o\"]\nroot = \"project\"\nbefore-build = true\nevery-run = true\n\
+             check = [\"c\"]\nenv = { A = \"b\" }\n",
+        ),
+    ] {
+        let value = toml::Value::try_from(parse(toml).unwrap()).unwrap();
+        let inner = &value[at][name.rsplit('.').next().unwrap()];
+        let inner = inner.as_array().map_or(inner, |a| &a[0]);
+        let mut keys: Vec<&str> = inner
+            .as_table()
+            .unwrap()
+            .keys()
+            .map(String::as_str)
+            .collect();
+        let mut known = schema::known_keys(name).to_vec();
+
+        keys.sort_unstable();
+        known.sort_unstable();
+        assert_eq!(keys, known, "[{name}]");
+    }
+
     tops.push("target");
     let config = parse(
         "[dependencies.d]\ngit = \"a/b\"\nversion = \"^1\"\ntag = \"t\"\nrev = \"r\"\npath = \"p\"\n\

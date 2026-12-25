@@ -339,6 +339,21 @@ const DOCS: &[(&str, &str, &str)] = &[
         "runner",
         "The command that runs the built program, with `{exe}` standing for its path.",
     ),
+    (
+        "target.<name>",
+        "stack-size",
+        "The program's stack in bytes, for a target that reserves it at link time.",
+    ),
+    (
+        "target.<name>",
+        "entry",
+        "The symbol the program starts at, when it is not the linker's default.",
+    ),
+    (
+        "target.<name>",
+        "gc-sections",
+        "Whether the linker drops what nothing uses.",
+    ),
     ("lint", "lifetimes", "Settings of the lifetime rules."),
     (
         "lint",

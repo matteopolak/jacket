@@ -988,7 +988,7 @@ pub fn known_keys(table: &str) -> &'static [&'static str] {
         ],
         "lint.lifetimes" => &["mode"],
         "lint.freestanding" => &["max-frame-bytes"],
-        "lint.portability" => &["targets", "portable", "platforms"],
+        "lint.portability" => &["targets", "cpus", "portable", "platforms"],
         "format" => FORMAT_KEYS,
         "experimental" => &["parse-threads", "serial-parse", "codegen-units"],
         "output" => &["dir", "max-size"],
@@ -1046,6 +1046,7 @@ pub fn known_keys(table: &str) -> &'static [&'static str] {
             "root",
             "before-build",
             "every-run",
+            "check",
             "env",
         ],
         "doc.page" => &["file", "name"],
@@ -1053,7 +1054,14 @@ pub fn known_keys(table: &str) -> &'static [&'static str] {
         "doc.book" | "doc.spec" => &["file", "name"],
         profile if profile.starts_with("test.profile.") => TEST_RUN_KEYS,
         profile if profile.starts_with("profile.") => crate::profile::KEYS,
-        target if target.starts_with("target.") => &["triple", "board", "runner"],
+        target if target.starts_with("target.") => &[
+            "triple",
+            "board",
+            "runner",
+            "stack-size",
+            "entry",
+            "gc-sections",
+        ],
         _ => &[],
     }
 }
