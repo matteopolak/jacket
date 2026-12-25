@@ -706,10 +706,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - `Simp.pixel_read_is_done` no longer stays false for ever on drivers that wait for a flush.
 - `Gamepad` uses the next controller when one cannot be opened, instead of ending the program.
 - On Linux with ALSA, sound that runs dry for a moment goes on without an error.
-- A program that only allocates a type no longer contains that type's type information, so optimized programs are smaller
-- Every program that prints is smaller: the powers used to write and read floats take less room
-- `print` takes fewer instructions for numbers and strings
-- Adding to a hash table, freeing and temporary allocation take fewer instructions
+- Programs that print or allocate are smaller, and `print` and hash tables are faster.
 
 #### Bindings
 
@@ -835,7 +832,6 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - `jacket doc` drops links that would run code in the browser, such as `javascript:` ones.
 - `jacket dep add lib@99` no longer leaves a `[resolver]` seed in `jacket.toml` when it finds no version.
 - `jailint` is faster on programs that do not compile completely.
-- A language-server session that edits standard library files keeps only the current index of them
 
 #### Examples
 
