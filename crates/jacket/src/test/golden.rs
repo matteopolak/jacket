@@ -75,14 +75,18 @@ fn expectations(source: &Path) -> Result<Expectations, String> {
     })
 }
 
-/// Rewrites the expected output in `source` with `change`; false when the file did not take it.
-fn rewrite(source: &Path, change: impl FnOnce(&mut Expectations)) -> bool {
-    let Ok(mut found) = expectations(source) else {
-        return false;
-    };
+/// Rewrites the expected output in `source` with `change`.
+fn rewrite(source: &Path, change: impl FnOnce(&mut Expectations)) -> Result<(), String> {
+    let mut found = expectations(source)?;
 
     change(&mut found);
-    std::fs::write(source, found.render()).is_ok()
+    std::fs::write(source, found.render()).map_err(|e| {
+        format!(
+            "cannot rewrite {}: {}",
+            file_name(source),
+            jaic::io_reason(&e)
+        )
+    })
 }
 
 /// Compares `got` to the expected output of `stream` in `source` (or to any alternative of it),
@@ -114,8 +118,9 @@ fn expect_text(
             return;
         }
 
-        if rewrite(source, |found| found.set_output(stream, got)) {
-            checked.accept(source);
+        match rewrite(source, |found| found.set_output(stream, got)) {
+            Ok(()) => checked.accept(source),
+            Err(problem) => checked.problems.push(problem),
         }
 
         return;
@@ -679,9 +684,11 @@ pub(super) fn golden(
     if accept && expected.exit().is_some() && code.is_some() {
         if let Some(code) = code
             && code != want_code
-            && rewrite(source, |found| found.set_exit(code))
         {
-            checked.accept(source);
+            match rewrite(source, |found| found.set_exit(code)) {
+                Ok(()) => checked.accept(source),
+                Err(problem) => checked.problems.push(problem),
+            }
         }
     } else if code != Some(want_code) {
         checked.problems.push(format!(
@@ -958,8 +965,11 @@ pub(super) fn compile_fail(
             accept,
             &mut checked,
         );
-    } else if create_missing && rewrite(source, |found| found.set_output(Stream::Stderr, &got)) {
-        checked.created.push(source.to_path_buf());
+    } else if create_missing {
+        match rewrite(source, |found| found.set_output(Stream::Stderr, &got)) {
+            Ok(()) => checked.created.push(source.to_path_buf()),
+            Err(problem) => checked.problems.push(problem),
+        }
     } else {
         checked.problems.push(format!(
             "{} has no expected diagnostics; `jacket test --create-missing` writes them from these diagnostics:\n{got}",
@@ -1254,6 +1264,24 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn a_golden_that_cannot_be_rewritten_is_a_problem() {
+        let mut checked = Checked::default();
+
+        // It reads, and nobody, root included, can write it.
+        expect_text(
+            Path::new("/proc/version"),
+            Stream::Stdout,
+            "changed\n",
+            "standard output",
+            true,
+            &mut checked,
+        );
+        assert!(checked.accepted.is_empty());
+        assert!(!checked.problems.is_empty(), "the run passed");
+    }
+
     #[test]
     fn accepting_rewrites_the_block_in_place() {
         let (dir, source) = scratch(
@@ -1281,7 +1309,7 @@ mod tests {
             true,
             &mut checked,
         );
-        assert!(rewrite(&source, |found| found.set_exit(2)));
+        rewrite(&source, |found| found.set_exit(2)).unwrap();
         assert_eq!(checked.accepted, std::slice::from_ref(&source));
         assert_eq!(
             std::fs::read_to_string(&source).unwrap(),
