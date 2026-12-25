@@ -362,6 +362,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - `Io.close(listener, now = true)` on io_uring releases the port when nothing is waiting in `accept`.
 - Clips pushed by custom `Extensions/UI` painting stay inside the surrounding scroll views.
 - The down arrow in a `GetRect` text input keeps typed text.
+- `Extensions/Audio` keeps playing with large chunk sizes and with short queue buffers.
 - Freeing a shared `Text_Edit` leaves no view attached to its old text.
 - `Simp` loads a font with a newer substitution table without its features.
 - `Simp` leaves out a font's damaged or unfamiliar substitutions instead of stopping the program.

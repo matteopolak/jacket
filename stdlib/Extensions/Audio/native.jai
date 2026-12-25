@@ -54,7 +54,7 @@ open_device :: (device: *Audio_Device, rate: s32, channels: s32, producer: Audio
     sink.clear = device_clear;
     sink.pause = device_pause;
     sink.close = device_release;
-    device.output = make_output(sink, producer, rate, channels, options);
+    device.output = make_output(sink, producer, rate, channels, fitted_options(options, rate, channels));
 
     return true;
 }
@@ -67,6 +67,26 @@ close_device :: (device: *Audio_Device) {
 }
 
 #scope_file
+
+// The most bytes `audio_output_submit` takes at once: one buffer of the system's queue.
+SUBMIT_BYTES :: 96000;
+
+// `options` with the defaults filled in and each size cut to what the system's queue takes: a chunk is one of its
+// buffers, and the queue stays within four of them, half of those a macOS queue has.
+fitted_options :: (options: Audio_Output_Options, rate: s32, channels: s32) -> Audio_Output_Options {
+    most := cast(s64) SUBMIT_BYTES / (channels * size_of(s16));
+    fitted := options;
+
+    if fitted.queue_frames <= 0 fitted.queue_frames = max(cast(s64) 1, cast(s64) rate / 20);
+
+    fitted.queue_frames = min(fitted.queue_frames, 4 * most);
+
+    if fitted.chunk_frames <= 0 fitted.chunk_frames = max(cast(s64) 1, cast(s64) rate / 100);
+
+    fitted.chunk_frames = clamp(fitted.chunk_frames, max(cast(s64) 1, fitted.queue_frames / 4), most);
+
+    return fitted;
+}
 
 device_put :: (data: *void, samples: [] s16) -> bool {
     device := cast(*Audio_Device) data;
