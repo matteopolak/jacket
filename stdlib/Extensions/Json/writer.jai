@@ -447,6 +447,31 @@ tree_literal :: (quoted: string) -> string {
     return text;
 }
 
+// The value raw text spells, read as `from_json` reads it, with no limit on nesting that the text
+// itself does not set.
+tree_raw :: (w: *Json_Writer, text: string) {
+    r: Json_Reader;
+
+    reader_init(*r, text, .{ max_depth = text.count });
+    defer reader_free(*r);
+
+    value: Json_Value;
+
+    if json_read_value(*r, *value) {
+        skip_whitespace(*r);
+
+        if r.pos == r.text.count {
+            tree_put(w, value);
+
+            return;
+        }
+    }
+
+    free_json(*value);
+    log_error("Extensions/Json: json_write_raw was given text that is not one JSON value; null is written there");
+    tree_put(w, json_null());
+}
+
 // A deep copy, owned by context.allocator.
 tree_copy :: (value: *Json_Value) -> Json_Value {
     result: Json_Value;
@@ -725,7 +750,8 @@ json_write_string :: (w: *Json_Writer, value: string) {
     append_json_string(w.builder, value);
 }
 
-// Appends text that is already JSON, as is.
+// Appends text that is already JSON, as is. In a tree (`to_json_value`) the text becomes the value
+// it spells; text that is not exactly one value becomes `null`, and an error is logged.
 //
 // ```jai
 // builder: String_Builder;
@@ -737,11 +763,7 @@ json_write_string :: (w: *Json_Writer, value: string) {
 // ```
 json_write_raw :: (w: *Json_Writer, text: string) {
     if w.tree {
-        copy: Json_Value;
-
-        copy.kind = .STRING;
-        copy.text = tree_literal(text);
-        tree_put(w, copy);
+        tree_raw(w, text);
 
         return;
     }
