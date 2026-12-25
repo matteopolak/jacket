@@ -439,7 +439,7 @@ impl Compiler {
             })
     }
 
-    /// Whether `file` belongs to the standard library, including bootstrap support,
+    /// Whether `file` belongs to the standard library, including bootstrap support, or to a library jacket builds,
     /// canonical through the compiler's file system (the browser's is virtual).
     pub(crate) fn is_library_file(&self, file: FileId) -> bool {
         if self.src.sources.try_get(file).is_none() {
@@ -450,10 +450,8 @@ impl Compiler {
             return known;
         }
 
-        let known = self.options.stdlib_root().is_some_and(|stdlib| {
-            let path = self.src.canon(&self.src.sources.get(file).path.to_path());
-            path.starts_with(self.src.canon(stdlib))
-        });
+        let path = self.src.canon(&self.src.sources.get(file).path.to_path());
+        let known = self.is_library_path(&path);
 
         self.src.library_files.borrow_mut().insert(file.0, known);
         known

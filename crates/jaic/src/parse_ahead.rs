@@ -72,7 +72,7 @@ mod imp {
     use crate::ast::{self, StmtKind, relocate};
     use crate::fxhash::HashMap;
     use crate::ide::marks::Lexed;
-    use crate::sema::{BootstrapModule, FileSystem, NativeFs, Options, find_module_in};
+    use crate::sema::{BootstrapModule, FileSystem, Libraries, NativeFs, Options, find_module_in};
     use crate::source::FileId;
     use crate::target::{TargetCpu, TargetOs};
 
@@ -163,8 +163,12 @@ mod imp {
         import_paths: Vec<PathBuf>,
         package_imports: Vec<crate::sema::PackageImports>,
         preload: Option<PathBuf>,
-        /// The canonical standard library root.
+        /// The canonical folders of the library (`Compiler::library_roots`).
+        library: Vec<PathBuf>,
+        /// What finds a library jacket builds: its builds, the standard library and the target.
+        bindings: jacket_config::bindings::Roots,
         stdlib: Option<PathBuf>,
+        target: crate::target::Target,
         os: TargetOs,
         cpu: TargetCpu,
         /// The `Architecture` member of the target, which `ARCHITECTURE` names.
@@ -224,7 +228,16 @@ mod imp {
                 import_paths: options.import_paths().clone(),
                 package_imports: options.package_imports().clone(),
                 preload: options.preload().clone(),
-                stdlib: options.stdlib_root().map(|root| NativeFs.canonical(root)),
+                library: options
+                    .stdlib_root()
+                    .map(Path::to_path_buf)
+                    .into_iter()
+                    .chain(Libraries::new(options).folders())
+                    .map(|root| NativeFs.canonical(&root))
+                    .collect(),
+                bindings: options.bindings().clone(),
+                stdlib: options.stdlib_root().map(Path::to_path_buf),
+                target: options.target(),
                 os: options.os(),
                 cpu: options.cpu(),
                 architecture: crate::target::architecture_member(
@@ -305,7 +318,10 @@ mod imp {
             import_paths: Vec::new(),
             package_imports: Vec::new(),
             preload: None,
+            library: Vec::new(),
+            bindings: jacket_config::bindings::Roots::default(),
             stdlib: None,
+            target: crate::target::Target::host(),
             os: TargetOs::Linux,
             cpu: TargetCpu::X64,
             architecture: "X64",
@@ -468,10 +484,10 @@ mod imp {
             })
         }
 
-        /// The platform to read `path` for when it is in the standard library, as
+        /// The platform to read `path` for when it is of the library, as
         /// `Compiler::library_platform` decides.
         fn library_platform(&self, path: &Path) -> Option<crate::parser::PlatformTarget> {
-            if !path.starts_with(self.stdlib.as_ref()?) {
+            if !self.library.iter().any(|root| path.starts_with(root)) {
                 return None;
             }
 
@@ -525,7 +541,15 @@ mod imp {
                                 &self.package_imports,
                                 name,
                                 dir,
-                            ),
+                            )
+                            .or_else(|| {
+                                Libraries {
+                                    bindings: &self.bindings,
+                                    stdlib: self.stdlib.as_deref(),
+                                    target: self.target,
+                                }
+                                .find(&NativeFs, name, dir)
+                            }),
                             ast::ImportSource::File(path) => Some(dir.join(&**path)),
                             ast::ImportSource::Dir(path) => {
                                 Some(crate::paths::module_entry(&dir.join(&**path)))

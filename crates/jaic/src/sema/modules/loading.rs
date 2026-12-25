@@ -86,12 +86,13 @@ impl Compiler {
 
         let origin = self.src.source_origin(span.file);
         let from_library = self.src.generated.contains(&origin)
-            || self.src.sources.try_get(origin).is_some_and(|source| {
-                self.src
-                    .canon(&source.path.to_path())
-                    .starts_with(self.src.canon(stdlib))
-            })
-            || self.is_of_a_built_library(origin);
+            // The declarations of a library jacket builds name the types of the system by the modules behind the public
+            // ones, as the standard library does, so that a program can have a `Windows` module of its own.
+            || self
+                .src
+                .sources
+                .try_get(origin)
+                .is_some_and(|source| self.is_library_path(&self.src.canon(&source.path.to_path())));
 
         if from_library {
             return Ok(());
@@ -103,18 +104,6 @@ impl Compiler {
             "standard-library internal sources are private",
             "import a public library module instead, such as `#import \"Basic\";`",
         )
-    }
-
-    /// Whether `file` belongs to a library jacket builds. Its declarations name the types of the system by the modules
-    /// behind the public ones, as the standard library does, so that a program can have a `Windows` module of its own.
-    fn is_of_a_built_library(&self, file: FileId) -> bool {
-        self.src.sources.try_get(file).is_some_and(|source| {
-            let path = self.src.canon(&source.path.to_path());
-
-            self.libraries()
-                .folders()
-                .any(|dir| path.starts_with(self.src.canon(&dir)))
-        })
     }
 
     /// Whether `path` was already loaded (or is being loaded) into `module`.
@@ -258,16 +247,34 @@ impl Compiler {
         Ok(())
     }
 
-    /// The platform to read `path` for when it belongs to the standard library, whose dead
+    /// The canonical folders of the standard library and of the libraries jacket builds (`libraries.rs`).
+    fn library_roots(&self) -> &[PathBuf] {
+        self.src.library_roots.get_or_init(|| {
+            self.options
+                .stdlib_root()
+                .map(Path::to_path_buf)
+                .into_iter()
+                .chain(self.libraries().folders())
+                .map(|dir| self.src.canon(&dir))
+                .collect()
+        })
+    }
+
+    /// Whether the file at the canonical `path` is the standard library's or a library's that jacket builds.
+    pub(in crate::sema) fn is_library_path(&self, path: &Path) -> bool {
+        self.library_roots()
+            .iter()
+            .any(|root| path.starts_with(root))
+    }
+
+    /// The platform to read `path` for when it belongs to the library, whose dead
     /// file-level `#if` branches are then skipped while parsing. User code is parsed in full, so
     /// a syntax error in code the target does not build is still reported.
     pub(in crate::sema) fn library_platform(
         &mut self,
         path: &Path,
     ) -> Option<crate::parser::PlatformTarget> {
-        let stdlib = self.options.stdlib_root()?.to_path_buf();
-
-        if !path.starts_with(self.src.canon(&stdlib)) {
+        if !self.is_library_path(path) {
             return None;
         }
 
@@ -521,7 +528,7 @@ impl Compiler {
         self.libraries().find(&*self.src.fs, name, from_dir)
     }
 
-    fn libraries(&self) -> Libraries<'_> {
+    pub(in crate::sema) fn libraries(&self) -> Libraries<'_> {
         Libraries {
             bindings: self.options.bindings(),
             stdlib: self.options.stdlib_root(),

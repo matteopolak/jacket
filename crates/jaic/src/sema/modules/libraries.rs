@@ -1,7 +1,7 @@
 //! Where an import of a library that jacket builds (`Extensions/Bindings/<Name>`) is found.
 use std::path::{Path, PathBuf};
 
-use super::filesystem::{FileSystem, find_module_in};
+use super::filesystem::{FileSystem, find_module_in, modules_in};
 use super::library_help::library_of;
 use crate::sema::Options;
 use crate::target::Target;
@@ -51,6 +51,18 @@ impl<'a> Libraries<'a> {
     /// Every folder a library of this program can be in.
     pub fn folders(&self) -> impl Iterator<Item = PathBuf> {
         self.built().chain(self.shipped())
+    }
+
+    /// What decides the answers of [`Self::find`], as text: the project's builds, what it asks for a version of, and the
+    /// libraries the installation holds. It is part of the key of what is kept of a module that may import one.
+    pub(in crate::sema) fn state(&self, fs: &dyn FileSystem) -> String {
+        let built: Vec<PathBuf> = self.built().collect();
+        let shipped: Vec<Vec<String>> = self
+            .shipped()
+            .map(|dir| modules_in(fs, &dir.join("Extensions/Bindings")))
+            .collect();
+
+        format!("{built:?} {:?} {shipped:?}", self.bindings.pinned)
     }
 
     fn built(&self) -> impl Iterator<Item = PathBuf> {

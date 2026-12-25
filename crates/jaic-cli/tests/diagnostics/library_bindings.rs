@@ -164,3 +164,88 @@ fn the_default_declarations_are_among_the_files_a_program_reads() {
         "{listed}"
     );
 }
+
+/// A module of the standard library that a build kept with its cache gives what the declarations say now: after an edit of
+/// them, once the installation holds a build, and once the project has one of its own.
+#[test]
+fn a_kept_module_follows_the_declarations_it_imports() {
+    let dir = TempDir::new("bindings-kept");
+    let root = dir.path();
+    let repo = test_support::repo::root().join("stdlib");
+    let platform = jaic::target::Target::host().bindings_platform().unwrap();
+    let write = |path: &str, text: &str| {
+        let path = root.join(path);
+
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, text).unwrap();
+    };
+
+    for file in std::fs::read_dir(repo.join("prelude")).unwrap() {
+        let file = file.unwrap().path();
+
+        if let Some(name) = file.file_name().filter(|_| file.is_file()) {
+            let text = std::fs::read_to_string(&file).unwrap();
+
+            write(&format!("jacket/stdlib/prelude/{}", name.display()), &text);
+        }
+    }
+
+    write(
+        "jacket/stdlib/Mini/module.jai",
+        "Tiny :: #import \"Extensions/Bindings/Tiny\";\nTWICE :: Tiny.SIZE * 2;\ntwice :: () -> int { return TWICE; }\nbytes :: () -> int { return size_of(Tiny.Record); }\n",
+    );
+    write(
+        "main.jai",
+        "#import \"Basic\";\n#import \"Mini\";\nmain :: () { print(\"% %\\n\", twice(), bytes()); }\n",
+    );
+
+    let declarations =
+        |size: i32| format!("SIZE :: {size};\nRecord :: struct {{ a: [{size}] u8; }}\n");
+    let check = |size: i32, flags: &[&str]| {
+        // The first run keeps bodies, the later ones also the modules they are in.
+        for _ in 0..3 {
+            let output = Command::new(env!("CARGO_BIN_EXE_jaic"))
+                .arg(root.join("main.jai"))
+                .arg("-import_dir")
+                .arg(&repo)
+                .args(["-interp", "-cache"])
+                .arg(root.join("cache"))
+                .args(flags)
+                .env("JAIC_STDLIB", root.join("jacket/stdlib"))
+                .env_remove("JACKET_DRIVER")
+                .env_remove("JACKET_RECIPES")
+                .output()
+                .unwrap();
+
+            assert!(output.status.success(), "{}", stderr(&output));
+            assert_eq!(
+                String::from_utf8_lossy(&output.stdout),
+                format!("{} {size}\n", size * 2)
+            );
+        }
+    };
+
+    write(
+        "jacket/bindings/any/Extensions/Bindings/Tiny/module.jai",
+        &declarations(3),
+    );
+    check(3, &[]);
+    write(
+        "jacket/bindings/any/Extensions/Bindings/Tiny/module.jai",
+        &declarations(40),
+    );
+    check(40, &[]);
+    write(
+        &format!("jacket/bindings/{platform}/Extensions/Bindings/Tiny/module.jai"),
+        &declarations(5),
+    );
+    check(5, &[]);
+    write(
+        "built/Extensions/Bindings/Tiny/module.jai",
+        &declarations(6),
+    );
+    let built = format!("{platform}={}", root.join("built").display());
+
+    check(6, &["-bindings_dir", &built]);
+    check(5, &[]);
+}

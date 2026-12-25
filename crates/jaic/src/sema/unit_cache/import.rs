@@ -96,7 +96,7 @@ impl Compiler {
     }
 
     /// What a unit's records were made under: the target and the options the export compile
-    /// read, and the folders `#import` searches.
+    /// read, the folders `#import` searches and the libraries it finds.
     pub(in crate::sema) fn unit_cache_key(
         &self,
         unit: &str,
@@ -119,7 +119,11 @@ impl Compiler {
                 ),
                 o.backtrace_on_crash,
                 (o.debug_info, o.keep_expression_types),
-                (&o.bindings, self.replaced_library_modules()),
+                (
+                    &o.bindings,
+                    self.replaced_library_modules(),
+                    self.libraries().state(&*self.src.fs),
+                ),
             )
         });
 

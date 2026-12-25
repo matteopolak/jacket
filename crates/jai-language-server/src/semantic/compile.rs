@@ -326,8 +326,14 @@ pub(super) fn compile(
     });
     let reads = Shared::<Reads>::default();
 
-    if let Some(root) = options().stdlib_root() {
+    let made = options();
+
+    if let Some(root) = made.stdlib_root() {
         stdlib.watch(canonical.identity(&*env.fs, root));
+
+        for folder in jaic::sema::Libraries::new(&made).folders() {
+            stdlib.watch(canonical.identity(&*env.fs, &folder));
+        }
     }
 
     let fs: SharedFs = Arc::new(OverlayFs {
