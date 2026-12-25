@@ -493,6 +493,9 @@ Accept_Wait :: struct {
         engine := scheduler.engine;
         state := engine.uring;
 
+        note_use(scheduler, handle);
+        if !handle_is_open(handle) return true, 0, .CLOSED;
+
         slot := accept_slot(state, handle.fd);
 
         if !slot {
@@ -663,6 +666,18 @@ Accept_Wait :: struct {
         if !slot.op accept_free(state, slot);
     }
 
+    // Another thread closed `handle`: if this ring accepts on it ahead of time, that ends.
+    uring_closed_elsewhere :: (scheduler: *Scheduler, engine: *Engine, handle: Handle) {
+        slot := accept_slot(engine.uring, handle.fd);
+
+        if !slot || slot.listener.generation != handle.generation return;
+
+        op := slot.op;
+
+        uring_listener_closing(scheduler, engine, handle.fd);
+        if op engine_cancel(scheduler, op);
+    }
+
     // `close(now = true)`: the descriptor is closed without waiting. Requests still in the submission queue name it by
     // number, so they go to the kernel first, and every request on it is canceled, a multishot accept among them.
     uring_close_now :: (scheduler: *Scheduler, engine: *Engine, handle: Handle) {
@@ -708,6 +723,8 @@ Accept_Wait :: struct {
 
     // Does nothing: the io_uring engine exists only on Linux.
     uring_listener_closing :: (scheduler: *Scheduler, engine: *Engine, fd: s64) {}
+    // Does nothing: the io_uring engine exists only on Linux.
+    uring_closed_elsewhere :: (scheduler: *Scheduler, engine: *Engine, handle: Handle) {}
     // Does nothing: the io_uring engine exists only on Linux.
     uring_close_now :: (scheduler: *Scheduler, engine: *Engine, handle: Handle) {}
     // Does nothing: the io_uring engine exists only on Linux.

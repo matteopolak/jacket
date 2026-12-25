@@ -184,6 +184,8 @@ Scheduler :: struct {
     engine: *Engine;
     // Helper threads and the pipe they wake the scheduler through (resolver.jai).
     waker: *Wake_State;
+    // Where other threads leave the handles they closed (close_elsewhere.jai).
+    closed_mail: *Closed_Mail;
     // What libraries keep per scheduler (`scheduler_local`), dropped when the scheduler ends.
     locals: [..] Local_Entry;
     // The alternate signal stack the stack overflow report runs on (overflow.jai).

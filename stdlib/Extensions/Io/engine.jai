@@ -91,8 +91,13 @@ generation_slot :: inline (fd: s64) -> *u32 {
     return page + (index & (GENERATIONS_PER_PAGE - 1));
 }
 
+// Which `io_run` uses `fd` (close_elsewhere.jai).
+user_slot :: inline (fd: s64) -> *u32 {
+    return generation_slot(fd) + GENERATIONS_PER_PAGE;
+}
+
 make_generation_page :: no_inline (page_number: u64) -> *u32 {
-    bytes := GENERATIONS_PER_PAGE * size_of(u32);
+    bytes := 2 * GENERATIONS_PER_PAGE * size_of(u32); // the marks of `user_slot` come second
     fresh := cast(*u32) alloc(bytes,, context.default_allocator);
 
     memset(fresh, 0, bytes);
@@ -194,6 +199,8 @@ Internal_Tag :: enum u8 {
     RESOLVER_WAKE;
     // The eventfd that file pool workers write to (epoll).
     POOL_WAKE;
+    // The pipe that threads write to when they close a handle used here.
+    CLOSED_MAIL;
 }
 
 // One scheduler's link to the system's IO facility: the chosen [Backend], its state, and a free
@@ -294,6 +301,8 @@ engine_start :: (scheduler: *Scheduler) {
 engine_stop :: (scheduler: *Scheduler) {
     engine := scheduler.engine;
     if !engine return;
+
+    close_closed_mail(scheduler);
 
     // Lookups still under way finish first: they need the engine to be woken.
     wake_stop(scheduler);
@@ -494,6 +503,8 @@ await_op :: (op: *Op) -> Io_Error {
     fiber.platform_code = 0;
     if fiber.canceled return .CANCELED;
     if fiber.deadline != 0 && now_nanoseconds() >= fiber.deadline return .TIMED_OUT;
+
+    note_use(scheduler, op.handle);
     if !handle_is_open(op.handle) return .CLOSED;
 
     op.fiber = fiber;
@@ -569,5 +580,6 @@ error_from_result :: (result: s64) -> Io_Error {
 // threads write to (resolver.jai) and the eventfd of the file pool (files_pool.jai).
 internal_completion :: (scheduler: *Scheduler, op: *Op) {
     if op.tag == .POOL_WAKE pool_wake_completed(scheduler, op);
+    else if op.tag == .CLOSED_MAIL closed_mail_arrived(scheduler, op);
     else wake_completed(scheduler, op);
 }

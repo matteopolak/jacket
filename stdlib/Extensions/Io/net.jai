@@ -867,7 +867,7 @@ shutdown_write :: (stream: Tcp_Stream) -> Io_Error {
     return error_from_result(sys_shutdown(stream.handle.fd, SHUT_WR));
 }
 
-// Closes the socket. Fibers still waiting on it return `.CLOSED`, and so does any later use of a
+// Closes the socket. Fibers still waiting on it, of any thread, return `.CLOSED`, and so does any later use of a
 // copy of `stream` or of its readers and writers, also once the system has given its number to
 // another socket. Works for a canceled fiber too,
 // so `defer close(conn)` always cleans up. With `now` it closes at once without waiting, for code
@@ -1442,6 +1442,8 @@ close_handle :: (handle: Handle) -> Io_Error {
 
     scheduler := current_scheduler();
 
+    tell_others_closed(scheduler, handle);
+
     if handle.kind == .SOCKET && scheduler.engine.backend == .IO_URING uring_listener_closing(scheduler, scheduler.engine, handle.fd);
 
     op := begin_op(.CLOSE, handle);
@@ -1472,6 +1474,8 @@ close_without_waiting :: (handle: Handle) -> Io_Error {
     drop_held_accepts(handle);
 
     scheduler := context.io_scheduler;
+
+    tell_others_closed(scheduler, handle);
 
     // Outside `io_run` no operation is left on the handle: the system's close is all there is.
     if !scheduler {
