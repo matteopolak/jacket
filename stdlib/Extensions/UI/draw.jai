@@ -15,7 +15,7 @@ Draw_Kind :: enum u8 {
     GLYPH; // a quad sampling the glyph atlas, tinted with `color`
     CLIP; // sets the clip rectangle for what follows
     CLIP_RESTORE; // inside a node's own drawing: back to the clip in force around the node
-    GPU_VIEW; // a texture view the app rendered on the UI's GPU, shown opaque and stretched into `rect`
+    GPU_VIEW; // a texture view the app rendered on the UI's GPU, shown opaque (unless its node fades) and stretched into `rect`
     LINE; // a thick anti-aliased segment with round ends: `uv` is x0, y0, x1, y1 and `radius` half the width
     ARC; // a stroked circle or arc: `uv` is centre x, y, radius, half the width; `radius` the start angle and `border` the sweep
     ELLIPSE; // `uv` is centre x, y, radius x, y; `border` is the outline width (0 fills it)
@@ -419,7 +419,7 @@ inherited_opacity :: (node: *Node) -> float {
 
 // `cmd` drawn at `opacity`. Polygon data holds vertices, not colours, so it is left alone.
 faded :: (cmd: Draw_Cmd, opacity: float) -> Draw_Cmd {
-    if opacity == 1 || cmd.kind == .POLYGON_DATA || cmd.kind == .CLIP || cmd.kind == .CLIP_RESTORE || cmd.kind == .IMAGE || cmd.kind == .GPU_VIEW return cmd;
+    if opacity == 1 || cmd.kind == .POLYGON_DATA || cmd.kind == .CLIP || cmd.kind == .CLIP_RESTORE return cmd;
 
     result := cmd;
     result.color.a *= opacity;

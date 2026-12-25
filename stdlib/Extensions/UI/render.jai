@@ -533,14 +533,15 @@ fn shape_distance(inst: Inst, idx: u32, p: vec2f) -> f32 {
     }
 
     if (inst.params.z > 2.5) {
-        // A texture the app rendered: opaque, filtered.
+        // A texture the app rendered: opaque but for its node's opacity, filtered.
         let c = textureSampleLevel(atlas, samp, in.uv, 0.0);
-        return vec4f(c.rgb, 1.0);
+        return vec4f(c.rgb, 1.0) * inst.color.a;
     }
 
     if (inst.params.z > 1.5) {
         let c = textureSampleLevel(atlas, samp, in.uv, 0.0);
-        return vec4f(c.rgb * c.a, c.a);
+        let a = c.a * inst.color.a;
+        return vec4f(c.rgb * a, a);
     }
 
     if (inst.params.z > 0.5) {

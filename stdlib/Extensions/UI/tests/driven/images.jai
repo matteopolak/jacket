@@ -163,6 +163,16 @@ main :: () {
     pixel(image, 6, 1, .[115, 50, 85, 255], 1);
     array_free(image.pixels);
 
+    // A faded image lets what is under it through: here half of each, over black.
+    reset_draw_list(*ui.draw);
+    for 0..3 source.pixels[it * 4 + 3] = 255;
+
+    draw_image(*ui, .{ 0, 0, 8, 8 }, source);
+    ui.draw.cmds[0].color.a = 0.5;
+    image = read(renderer, *ui, .{});
+    pixel(image, 3, 3, .[100, 20, 40, 128], 1);
+    array_free(image.pixels);
+
     // Scale and fractional clip: floor(1.25*2)=2, ceil(4.25*2)=9.
     scaled := headless(.{ width = WIDTH, height = HEIGHT, scale = 2 });
 
