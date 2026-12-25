@@ -302,7 +302,8 @@ add_body :: (world: *Physics_World, desc: Body_Desc) -> Body_Id {
     return id;
 }
 
-// Removes a body, its joints, and any contact it was part of (the END events still go out).
+// Removes a body, its joints, and any contact it was part of (the END events still go out). What touched it or hung
+// from it wakes up.
 remove_body :: (world: *Physics_World, id: Body_Id) {
     i := dense_index(world, id);
     if i < 0 return;
@@ -323,7 +324,14 @@ remove_body :: (world: *Physics_World, id: Body_Id) {
 
     for m, mi: world.manifolds {
         if m.a == id.index || m.b == id.index {
-            if m.flags & .TOUCHING emit_manifold_end(world, *world.manifolds[mi]);
+            if m.flags & .TOUCHING {
+                emit_manifold_end(world, *world.manifolds[mi]);
+
+                // A sensor holds nothing up.
+                other := ifx m.a == id.index then m.b else m.a;
+                if !(m.flags & .SENSOR) wake_dense(world, world.slot_dense[other]);
+            }
+
             continue;
         }
 

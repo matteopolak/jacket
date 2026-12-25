@@ -158,14 +158,16 @@ joint_index :: (world: *Physics_World, id: Joint_Id) -> s32 {
     return world.joint_dense[id.index];
 }
 
-// Removes a joint.
+// Removes a joint and wakes the bodies it held.
 remove_joint :: (world: *Physics_World, id: Joint_Id) {
     i := joint_index(world, id);
     if i >= 0 remove_joint_at(world, i);
 }
 
-// Removes the joint at dense index `i`.
+// Removes the joint at dense index `i`, waking its bodies.
 remove_joint_at :: (world: *Physics_World, i: int) {
+    wake_joint_bodies(world, i);
+
     j := world.joints[i];
     last := world.joints.count - 1;
 

@@ -277,3 +277,45 @@ physics_debug_draw_emits_lines :: (t: *Test) {
         expect(it.a.x == it.a.x && it.b.x == it.b.x && it.color.a == it.color.a, "a debug line has a NaN");
     }
 } @test
+
+physics_sleeping_bodies_wake_when_their_support_goes :: (t: *Test) {
+    world := create_world();
+
+    defer close(world);
+
+    floor := add_body(world, .{ shape = create_shape_box(world, .{ 10, 0.5, 10 }), kind = .STATIC, position = .{ 0, -0.5, 0 } });
+    box := create_shape_box(world, .{ 0.5, 0.5, 0.5 });
+    lower := add_body(world, .{ shape = box, position = .{ 0, 0.5, 0 } });
+    upper := add_body(world, .{ shape = box, position = .{ 0, 1.5, 0 } });
+
+    for 1..300 step(world, world.settings.fixed_dt);
+
+    expect(is_asleep(world, lower) && is_asleep(world, upper), "the stack did not fall asleep");
+
+    remove_body(world, floor);
+    for 1..60 step(world, world.settings.fixed_dt);
+
+    expect(get_position(world, lower).y < -2, tprint("the lower box floats at y = %", get_position(world, lower).y));
+    expect(get_position(world, upper).y < -1, tprint("the upper box floats at y = %", get_position(world, upper).y));
+} @test
+
+// A sensor holds nothing up, so removing it leaves what is inside asleep.
+physics_removing_a_sensor_wakes_nothing :: (t: *Test) {
+    world := create_world();
+
+    defer close(world);
+
+    box := create_shape_box(world, .{ 0.5, 0.5, 0.5 });
+
+    add_body(world, .{ shape = create_shape_box(world, .{ 10, 0.5, 10 }), kind = .STATIC, position = .{ 0, -0.5, 0 } });
+    zone := add_body(world, .{ shape = box, kind = .STATIC, position = .{ 0, 0.5, 0 }, sensor = true });
+    resting := add_body(world, .{ shape = box, position = .{ 0, 0.5, 0 } });
+
+    for 1..300 step(world, world.settings.fixed_dt);
+
+    expect(is_asleep(world, resting));
+
+    remove_body(world, zone);
+    step(world, world.settings.fixed_dt);
+    expect(is_asleep(world, resting));
+} @test
