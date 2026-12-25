@@ -1153,12 +1153,12 @@ MODULES :: Module.[
     .{
         name = "C_Runtime_Windows",
         folder = "mingw_w64/mingw-w64-headers/crt",
-        headers = .["stdio.h", "stdlib.h", "string.h", "io.h", "process.h"],
+        headers = .["stdio.h", "stdlib.h", "string.h", "io.h", "process.h", "corecrt_startup.h"],
         // `mingw` holds the `_mingw.h` of the pinned headers, which `generate.py` writes from their template.
         system_includes = .["mingw", "mingw_w64/mingw-w64-headers/crt", "mingw_w64/mingw-w64-headers/include"],
-        only = .["FILE", "_iobuf", "size_t", "uintptr_t", "_beginthreadex_proc_type", "printf", "fflush", "_write", "memcpy", "strlen", "system", "getenv", "_wgetenv", "_beginthreadex", "_endthreadex"],
+        only = .["FILE", "_iobuf", "size_t", "uintptr_t", "_beginthreadex_proc_type", "_PVFV", "printf", "fflush", "_write", "memcpy", "strlen", "system", "getenv", "_wgetenv", "_beginthreadex", "_endthreadex", "_crt_atexit"],
         library = "libc",
-        prefix_libraries = .[.["getenv", "ucrt"], .["_wgetenv", "ucrt"], .["_beginthreadex", "ucrt"], .["_endthreadex", "ucrt"]],
+        prefix_libraries = .[.["_crt_atexit", "ucrt"], .["getenv", "ucrt"], .["_wgetenv", "ucrt"], .["_beginthreadex", "ucrt"], .["_endthreadex", "ucrt"]],
         preamble = "libc :: #library,system \"c\"; @native(external)\nucrt :: #library,system \"ucrt\"; @native(external)",
     },
     .{

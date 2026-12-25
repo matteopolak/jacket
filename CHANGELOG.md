@@ -72,6 +72,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - `d3d12` has the shader component mapping and filter macros.
 - `Extensions/UI` has `text_offset_at` and `text_range_rect` for text editors.
 - `JAI_UI_REPORT` makes a UI program write its clickable and focusable widgets to a file.
+- `Extensions/File` reads single key presses, without Enter or echo, with `start_key_input` and `read_key`.
 
 #### Bindings
 

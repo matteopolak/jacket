@@ -22,6 +22,8 @@ _wgetenv :: (_VarName: *u16) -> *u16 #c_call #foreign ucrt;
 memcpy :: (_Dst: *void, _Src: *void, _Size: u64) -> *void #c_call #foreign libc;
 strlen :: (_Str: *u8) -> u64 #c_call #foreign libc;
 _write :: (_FileHandle: s32, _Buf: *void, _MaxCharCount: u32) -> s32 #c_call #foreign libc; @WritesOutput(0)
+_PVFV :: #type () -> void #c_call;
+_crt_atexit :: (func: _PVFV) -> s32 #c_call #foreign ucrt;
 _beginthreadex_proc_type :: #type (unknown0: *void) -> u32 #c_call;
 _beginthreadex :: (_Security: *void, _StackSize: u32, _StartAddress: _beginthreadex_proc_type, _ArgList: *void, _InitFlag: u32, _ThrdAddr: *u32) -> u64 #c_call #foreign ucrt;
 _endthreadex :: (_Retval: u32) -> void #c_call #foreign ucrt;

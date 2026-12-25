@@ -2,7 +2,7 @@
 //
 // Everything a program does with the file system is here: whole-file reads and writes that replace atomically, streams
 // with seek, cut and sync, metadata, copying, moving and removing, sorted listings and walks, paths as text, temporary
-// files and folders that clean up, memory mapping, and the program's standard input as a stream. Code that imports this module never needs `File`,
+// files and folders that clean up, memory mapping, the program's standard input as a stream, and single key presses. Code that imports this module never needs `File`,
 // `File_Utilities` or an `Extensions` file helper next to it.
 //
 // A few rules hold throughout:
@@ -47,4 +47,18 @@
     #load "backend-windows.jai";
 } else {
     #load "backend-posix.jai";
+}
+
+#if OS == .WASM || OS == .ANDROID {
+    start_key_input :: () #expand {
+        #assert false "start_key_input needs a terminal: Linux, macOS, Windows or iOS.";
+    }
+} else {
+    #load "keys.jai";
+
+    #if OS == .WINDOWS {
+        #load "keys-windows.jai";
+    } else {
+        #load "keys-posix.jai";
+    }
 }
