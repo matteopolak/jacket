@@ -213,7 +213,6 @@ Adds an iOS target, C library bindings at any version, a language specification 
 
 ### Fixed
 
-- On Windows, `SDL` has Windows' own `long`, `wchar_t`, `SDL_RWops` and `SDL_AudioCVT` layouts.
 #### Language and compiler
 
 - `jaifmt` formats a range whose end starts with a point, such as `1.. .5`.
@@ -375,8 +374,16 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - Types and variables over 4 GiB keep their size in optimized builds.
 - `#program_export` on a global variable exports it; on a constant, local or member it is an error.
 - A `$$v: u64` parameter no longer accepts a type or procedure, so an overload taking a `Type` is chosen. (#118, @DeliciousLines)
-- Calls to a name with many overloads check faster in programs that generate types.
-- Checking a program with many overloads of one name takes less time.
+- Programs with many overloads of one name check faster.
+- `#run` results and compile-time constants keep all of a heap block they point into.
+- A `defer` no longer sees variables declared below it.
+- Call arguments are evaluated in the order they are written.
+- A second `remove` in one iteration of a loop no longer writes outside the array.
+- `it` is a copy in a loop whose body calls an overloaded operator.
+- **Breaking:** converting a procedure to a pointer other than `*void` is an error.
+- **Breaking:** an enum needs a cast to become a 128-bit number.
+- **Breaking:** `#if ==` rejects repeated cases and cases of another type.
+- **Breaking:** `using,only` rejects names that its enum or struct does not have.
 
 #### Standard library
 
@@ -677,46 +684,32 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - The HTTP server counts body bytes that arrive with the request head toward `min_data_rate`.
 - A reader or writer of a closed TCP stream stays closed on 32-bit targets.
 - `run_command` no longer aborts a program that ignores `SIGCHLD`.
-- On Unix `make_directory_if_it_does_not_exist` with `recursive` no longer splits a name at `\`.
-- `copy_directory` never copies into itself through a `\` or a link, and leaves out links back up.
-- `Extensions/File` `copy_tree` refuses a destination inside its source when a link leads there.
+- `copy_directory` and `Extensions/File` `copy_tree` no longer copy a folder into itself through a link.
 - `Extensions/File` `copy` with `overwrite` removes what it wrote when it fails.
-- `Extensions/File` `read_all` and `read_text` no longer crash with the largest `max_size`.
-- `run_command` no longer uses a full processor core while a program that closed its output runs on.
-- `write_to_process` writes all of its data when a signal interrupts it, instead of reporting success early.
-- `json_read_signed` checks positive numbers against `low` and negative ones against `high` too.
-- `Extensions/Testing` checks and matchers no longer crash on an empty `Any`.
-- A test that frees a block after a failed `realloc` no longer fails as a bad free.
-- `Extensions/Tls` `write_some` no longer sends bytes twice when a write that timed out is repeated.
-- `Extensions/Postgres` takes no memory for a message length that a server only claims.
-- `Extensions/Postgres` with `sslmode=prefer` connects without TLS when the handshake fails, as libpq does.
+- On Unix, recursive folder creation no longer splits a name at `\`.
+- `run_command` uses no processor time while a program that closed its output runs on.
+- `write_to_process` writes all of its data when a signal interrupts it.
 - `create_process` and `run_command` refuse text with a zero byte instead of cutting it short.
+- `json_read_signed` checks positive numbers against `low` and negative ones against `high` too.
+- A test that frees a block after a failed `realloc` no longer fails as a bad free.
+- `Extensions/Tls` `write_some` no longer sends bytes twice when a timed-out write is repeated.
+- `Extensions/Postgres` with `sslmode=prefer` connects without TLS when the handshake fails, as libpq does.
 - `frac` and `fmod_cycling` no longer return the end of their range for tiny negative values.
-- `Extensions/File` `relative_to` and `is_within` are right for `.`.
-- `Extensions/Io_Uring` `wait_cqe_timeout` keeps its limit when signals interrupt it.
-- `Extensions/Vt` with `c1` no longer ends a title at a byte inside a UTF-8 character.
 - `Extensions/Toml` `[[x]]` headers replace a `[] T` field's default instead of adding to it.
 - `file_read` on Unix reads what was added to a file after its end was reached.
-- Windows: an operation that ended after its handle was closed no longer upsets the next handle's count.
-- `Extensions/Io`: `read_file` and `write_file` work on a named pipe with epoll and kqueue.
-- `Extensions/Io`: after a write in `.APPEND` mode, `position` is the end of the file.
-- HTTP/2: `h2_connection_window` limits what a client sends ahead of the handlers, not only each stream's window.
-- `Mail`: long recipient lists, subjects and names are folded, so servers do not refuse the line.
-- `Extensions/File`: `trash` leaves no `.trashinfo` file when the move fails.
+- `Extensions/Io` named pipes work with `read_file` and `write_file`, and wait for their other end.
 - `Extensions/Io`: closing a socket on another thread wakes the fibers that wait on it with `.CLOSED`.
-- `Extensions/Gltf` checks a file in time that grows with its size, however often its parts are shared
-- `decode_ico` no longer decodes the same broken picture again for each entry that names it
-- A window created while `context.allocator` is temporary storage no longer leads to overwritten memory
-- `Simp.pixel_read_is_done` cannot stay false for ever on drivers that wait for a flush
-- `Gamepad` uses the next controller when one cannot be opened, instead of ending the program
-- On Linux with ALSA, sound that runs dry for a moment goes on at once, without an error
-- `Extensions/Audio` with SDL3 keeps the error of a device that opens but does not start
-- `Extensions/UI`'s `empty_state` shows the start of its rows in a pane that is too narrow
-- `Extensions/Io` pipes answer `.CANCELED` to a canceled fiber also when a read or write need not wait
-- `Extensions/Io` waits for the writer or reader of a named pipe, instead of an early end or a stopped thread
+- `Extensions/Io`: after a write in `.APPEND` mode, `position` is the end of the file.
+- `h2_connection_window` limits what an HTTP/2 client sends ahead of the handlers over all streams.
+- `Mail` folds long recipient lists, subjects and names, so servers do not refuse the line.
+- A window created while `context.allocator` is temporary storage no longer leads to overwritten memory.
+- `Simp.pixel_read_is_done` no longer stays false for ever on drivers that wait for a flush.
+- `Gamepad` uses the next controller when one cannot be opened, instead of ending the program.
+- On Linux with ALSA, sound that runs dry for a moment goes on without an error.
 
 #### Bindings
 
+- On Windows, `SDL` has Windows' own `long`, `wchar_t`, `SDL_RWops` and `SDL_AudioCVT` layouts.
 - `Bindings_Generator` binds a wide `long double` in records and pointers instead of stopping.
 - `ImGui` destructors link on Windows; generated C++ destructors named a symbol no library has.
 - `Bindings_Generator` keeps C's values for grouped macros, constant arrays, record constants and negative casts.
@@ -837,8 +830,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - The language server reports every import of a missing module, not only the first.
 - `jacket doc` drops links that would run code in the browser, such as `javascript:` ones.
 - `jacket dep add lib@99` no longer leaves a `[resolver]` seed in `jacket.toml` when it finds no version.
-- `jailint` is faster on programs whose operators are not declared for their operands
-- `jailint` is much faster on large programs that do not compile completely
+- `jailint` is faster on programs that do not compile completely.
 
 #### Examples
 
