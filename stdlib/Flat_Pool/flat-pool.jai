@@ -35,7 +35,7 @@
 // ```
 // Sources: [@jblow-stream-2022-11-01-delivering-value-people, 0:07:15], [@valigo-2025-11-19-integrating-more-opengl-live-jai-programming, 0:52:51], [@dinkelspiel/lavender, src/compositor/config.jai:239]
 Flat_Pool :: struct {
-    alignment: s32 = 8;
+    alignment: s32 = 16;
     current_point: *u8;
     memory_base: *u8;
     first_uncommitted_page: *u8;

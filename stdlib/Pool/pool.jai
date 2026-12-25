@@ -45,7 +45,7 @@ POOL_OVERSIZED_SIZE_DEFAULT :: 6554;
 Pool :: struct {
     memblock_size: s64 = POOL_BUCKET_SIZE_DEFAULT;
     oversized_size: s64 = POOL_OVERSIZED_SIZE_DEFAULT;
-    alignment := 8;
+    alignment := 16;
     current_memblock: *Memblock;
     current_pos: *u8;
     bytes_left: s64;

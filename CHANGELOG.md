@@ -550,6 +550,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - `Program_Print` no longer prints an extra `#foreign` after a variable's `#elsewhere`.
 - `Default_Metaprogram` accepts a folder in `-exe`, as `jaic` does.
 - `Extensions/Args`: the missing help text warning points at your struct, not into the library.
+- Temporary storage and pools align to 16 bytes, so optimized `float128` code no longer crashes.
 
 #### Bindings
 

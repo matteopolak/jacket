@@ -447,12 +447,12 @@ fn each_run_starts_with_empty_temporary_storage_and_leaves_what_it_wrote() {
            around :: () -> int { talloc(16); inner := #run fill(8) + used(); return used() * 1000 + inner + INNER; }\n\
            #run fill(500);\n\
            #assert(#run used() == 0);\n\
-           #assert(#run keep(0, 24) == 24);\n\
+           #assert(#run keep(0, 24) == 32);\n\
            #assert(#run keep(1, 1000000) == 1000000);\n\
            #assert(#run keep(2, 3000000) >= 3000000);\n\
            #assert(#run used() == 0 && !#run pages());\n\
            #assert(#run whole(0, 24) && whole(1, 1000000) && whole(2, 3000000));\n\
-           #assert(#run around() == 16 * 1000 + 16 + 96);\n\
+           #assert(#run around() == 16 * 1000 + 24 + 96);\n\
            #assert(#run used() == 0);\n\
            main :: () { a := #run most(); }\n"],
     );

@@ -381,4 +381,4 @@ Fill :: #import "internal/temporary-fill";
 // Whether storage that is given up is overwritten, as either parameter asks.
 FILL_FREED_STORAGE :: TEMP_ALLOCATOR_OVERWRITE_MEMORY || TEMP_ALLOCATOR_POISON_FREED_MEMORY;
 
-TEMPORARY_ALIGNMENT :: 8;
+TEMPORARY_ALIGNMENT :: 16;
