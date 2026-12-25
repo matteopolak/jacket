@@ -121,6 +121,11 @@ fn expand(
 
         for file in &files {
             let file = canonical(file);
+
+            if !utf8(&file, config) {
+                continue;
+            }
+
             let read = notes
                 .entry(file.clone())
                 .or_insert_with(|| FileNotes::read(&file));
@@ -130,8 +135,27 @@ fn expand(
             }
         }
     } else if path.is_file() {
-        out.insert(canonical(path));
+        let file = canonical(path);
+
+        if utf8(&file, config) {
+            out.insert(file);
+        }
     }
+}
+
+/// Whether `file` can be linted: findings and fixes name their files as text, so a path that is
+/// not UTF-8 is refused rather than skipped or written under another name.
+fn utf8(file: &Path, config: &Configs) -> bool {
+    let valid = file.to_str().is_some();
+
+    if !valid {
+        config.fail(format!(
+            "the path `{}` is not valid UTF-8, so jailint cannot lint it\nhelp: rename it, or leave it out with `exclude`",
+            file.display()
+        ));
+    }
+
+    valid
 }
 
 /// What the import folders of a program rooted at `path` are made of: the `import-path` of the

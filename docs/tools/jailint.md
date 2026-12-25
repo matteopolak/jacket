@@ -132,7 +132,7 @@ portable = ["stdlib/**"]                                 # patterns that must bu
 
 A malformed pattern is a configuration error.
 
-`exclude` applies to the files found by walking a folder. A file named on the command line is always checked. Walking a folder also skips what git ignores (`.gitignore`, `.git/info/exclude`, your global ignore file), such as build output and downloaded sources, and reads only tracked files and untracked files that are not ignored. Outside a git work tree it walks every folder that is not hidden. Inside one it needs `git`: without it the walk stops with an error, and naming the files avoids it.
+`exclude` applies to the files found by walking a folder. A file named on the command line is always checked. Walking a folder also skips what git ignores (`.gitignore`, `.git/info/exclude`, your global ignore file), such as build output and downloaded sources, and reads only tracked files and untracked files that are not ignored. A path that is not valid UTF-8 is an error; `exclude` leaves it out. Outside a git work tree it walks every folder that is not hidden. Inside one it needs `git`: without it the walk stops with an error, and naming the files avoids it.
 
 The repository's own `jacket.toml` excludes negative compiler cases, lint `bad` cases and fuzzer seeds. CI runs `just lint` over `stdlib examples tools jaifmt tests benchmarks`. Deliberate findings in tests carry an `allow` with the reason.
 

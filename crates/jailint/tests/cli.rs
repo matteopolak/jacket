@@ -743,18 +743,49 @@ fn a_listing_fails_only_when_the_write_itself_does() {
     }
 }
 
-/// A path that is not UTF-8 is a mistake on the command line, not a crash.
+/// A path that is not UTF-8 is refused by name, whether it is an argument, a file a walk finds
+/// (in a git work tree or not) or the folder jailint runs in.
 #[cfg(unix)]
 #[test]
-fn an_argument_that_is_not_utf8_is_reported() {
-    use std::os::unix::ffi::OsStringExt;
+fn a_path_that_is_not_utf8_is_refused_by_name() {
+    use std::ffi::OsStr;
+    use std::os::unix::ffi::OsStrExt as _;
 
-    let output = Command::new(env!("CARGO_BIN_EXE_jailint"))
-        .arg(std::ffi::OsString::from_vec(b"a\xff.jai".to_vec()))
-        .output()
-        .expect("run jailint");
-    let stderr = String::from_utf8_lossy(&output.stderr);
+    let dir = TempDir::new("non-utf8");
+    let run = |dir: &Path, args: &[&OsStr]| {
+        let output = Command::new(env!("CARGO_BIN_EXE_jailint"))
+            .args(args)
+            .current_dir(dir)
+            .output()
+            .unwrap();
+        let said = String::from_utf8_lossy(&output.stderr).into_owned();
 
-    assert_eq!(output.status.code(), Some(2), "{stderr}");
-    assert!(stderr.contains("is not valid UTF-8"), "{stderr}");
+        assert_eq!(output.status.code(), Some(2), "{said}");
+        assert!(said.contains("not valid UTF-8"), "{said}");
+    };
+    let name = OsStr::from_bytes(b"a\xff.jai");
+
+    run(dir.path(), &[name]);
+
+    // Some file systems refuse such a name.
+    if std::fs::write(dir.path().join(name), "main :: () {}\n").is_err() {
+        return;
+    }
+
+    run(dir.path(), &[OsStr::new(".")]);
+
+    if Command::new("git")
+        .args(["init", "-q"])
+        .current_dir(dir.path())
+        .status()
+        .is_ok_and(|s| s.success())
+    {
+        run(dir.path(), &[OsStr::new(".")]);
+    }
+
+    let folder = dir.path().join(OsStr::from_bytes(b"d\xff"));
+
+    std::fs::create_dir(&folder).unwrap();
+    std::fs::write(folder.join("main.jai"), "main :: () {}\n").unwrap();
+    run(&folder, &[OsStr::new("--fix"), OsStr::new("main.jai")]);
 }

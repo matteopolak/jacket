@@ -21,7 +21,7 @@ static ALLOCATOR: jaic::memory_limit::CountingAllocator<mimalloc::MiMalloc> =
 
 fn main() -> ExitCode {
     // Errors about the command line or configuration go to stderr in its own style.
-    // Only for the colour flag: the command line itself is read as the system gave it.
+    // Only the colour flags are looked for here; the parser refuses what is not UTF-8.
     let args: Vec<String> = std::env::args_os()
         .skip(1)
         .map(|a| a.to_string_lossy().into_owned())

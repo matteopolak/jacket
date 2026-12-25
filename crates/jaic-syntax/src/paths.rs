@@ -512,8 +512,7 @@ fn source_stdlib_in(packaged: bool, manifest: &Path) -> Option<PathBuf> {
 /// Whether the last component of `path` starts with a dot.
 pub fn is_hidden(path: &Path) -> bool {
     path.file_name()
-        .and_then(|n| n.to_str())
-        .is_none_or(|n| n.starts_with('.'))
+        .is_none_or(|n| n.as_encoded_bytes().starts_with(b"."))
 }
 
 /// The visible `.jai` files directly inside `dir`, sorted. An unreadable directory has none.
@@ -603,6 +602,12 @@ pub fn jai_files_in_git(
     let mut files: Vec<PathBuf> = Vec::new();
 
     for listed in output.stdout.split(|b| *b == 0).filter(|l| !l.is_empty()) {
+        // As the walk outside git does, names that are not UTF-8 are listed too.
+        #[cfg(unix)]
+        let relative =
+            Path::new(<std::ffi::OsStr as std::os::unix::ffi::OsStrExt>::from_bytes(listed));
+        // git prints UTF-8 elsewhere.
+        #[cfg(not(unix))]
         let Ok(relative) = std::str::from_utf8(listed).map(Path::new) else {
             continue;
         };

@@ -552,8 +552,14 @@ fn command_line() -> Result<bool, std::process::ExitCode> {
     use std::io::IsTerminal;
     let mut untrusted = false;
 
-    for arg in std::env::args().skip(1) {
-        match arg.as_str() {
+    for arg in std::env::args_os().skip(1) {
+        let Some(arg) = arg.to_str() else {
+            eprintln!("error: argument `{}` is not valid UTF-8", arg.display());
+
+            return Err(std::process::ExitCode::from(2));
+        };
+
+        match arg {
             "--stdio" => {}
             "--untrusted" => untrusted = true,
             "--help" | "-h" => {
