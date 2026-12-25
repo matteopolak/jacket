@@ -413,14 +413,38 @@ kill_watched_children :: () #c_call {
     }
 }
 
-// Neither end is passed on to a program started later. On Linux that holds from the moment the pipe is made, so a
-// program another thread starts meanwhile does not get it either.
+// Neither end is passed on to a program started later, one that another thread starts meanwhile included. Linux makes
+// the pipe that way. Elsewhere it is marked afterwards, so `spawn_lock` keeps this module's starts out between the two;
+// a program that other code starts just then still gets the ends.
 new_pipe :: (pair: *[2] s32) -> bool {
     #if OS == .LINUX {
         return Posix_Api_Files.pipe2(pair, Posix_Api_Files.O_CLOEXEC) == 0;
     } else {
+        spawn_acquire();
+        defer spawn_release();
+
         if Posix_Api_Files.pipe(pair) != 0 return false;
+
         return Posix_Api_Files.fcntl(pair.*[0], Posix_Api_Files.F_SETFD, Posix_Api_Files.FD_CLOEXEC) == 0 && Posix_Api_Files.fcntl(pair.*[1], Posix_Api_Files.F_SETFD, Posix_Api_Files.FD_CLOEXEC) == 0;
+    }
+}
+
+// Held while a pipe is made and marked, and while a program is started, where the two are not one step.
+spawn_lock: s32;
+
+spawn_acquire :: () {
+    #if OS != .LINUX {
+        acquired, old := compare_and_swap(*spawn_lock, cast(s32) 0, cast(s32) 1);
+
+        while !acquired acquired, old = compare_and_swap(*spawn_lock, cast(s32) 0, cast(s32) 1);
+    }
+}
+
+spawn_release :: () {
+    #if OS != .LINUX {
+        released := compare_and_swap(*spawn_lock, cast(s32) 1, cast(s32) 0);
+
+        assert(released);
     }
 }
 
@@ -505,7 +529,12 @@ register_watch :: (pid: Posix_Api_Types.pid_t) -> bool {
         if code == 0 code = Posix_Api_Process.posix_spawn_file_actions_addopen(*actions, 1, nothing, Posix_Api_Files.O_RDWR, 0);
         if code == 0 code = Posix_Api_Process.posix_spawn_file_actions_addopen(*actions, 2, nothing, Posix_Api_Files.O_RDWR, 0);
         if code == 0 code = Posix_Api_Process.posix_spawn_file_actions_adddup2(*actions, pair[0], WATCHER_INPUT);
-        if code == 0 code = Posix_Api_Process.posix_spawn(*pid, shell, *actions, null, argv.data, current_environment());
+
+        if code == 0 {
+            spawn_acquire();
+            code = Posix_Api_Process.posix_spawn(*pid, shell, *actions, null, argv.data, current_environment());
+            spawn_release();
+        }
 
         if actions_ready Posix_Api_Process.posix_spawn_file_actions_destroy(*actions);
 
@@ -547,7 +576,12 @@ current_environment :: () -> **u8 {
 
         if !new_pipe(*report) return 0, cast(s32) Posix_Api_Errno.errno();
 
+        spawn_acquire();
+
         pid := Posix_Api_Files.fork();
+
+        // The copy does not use the lock.
+        if pid != 0 spawn_release();
 
         if pid < 0 {
             code := cast(s32) Posix_Api_Errno.errno();
@@ -638,7 +672,9 @@ current_environment :: () -> **u8 {
 
         pid: Posix_Api_Types.pid_t;
 
+        spawn_acquire();
         code = Posix_Api_Process.posix_spawnp(*pid, argv[0], *actions, null, argv, envp);
+        spawn_release();
 
         return pid, code;
     }
