@@ -1,7 +1,7 @@
 // Writes `data` to the child's standard input and returns `(success, bytes_written)`.
 //
 // It blocks until the pipe takes everything, so a child that does not read can hold the caller once the pipe is full. It
-// fails with `0` when the input is closed, which is the case once the child has closed it or exited (a closed pipe does not
+// fails with the number of bytes that did go in when the input is closed, which is the case once the child has closed it or exited (a closed pipe does not
 // raise a signal in the caller). Empty data succeeds with `0`.
 //
 // There is no procedure to close only the input on Unix targets; a child that reads until end of file sees it when the `Process` is released with `deinit`, and `run_command` closes it at once.
@@ -24,7 +24,18 @@
 write_to_process :: (process: *Process, data: [] u8) -> success: bool, bytes_written: int {
     if process.input.handle < 0 || data.count < 0 return false, 0;
     if data.count == 0 return true, 0;
-    return protected_write(process.input.handle, data.data, data.count);
+
+    total := 0;
+
+    // A signal can end a write part of the way through.
+    while total < data.count {
+        ok, count := protected_write(process.input.handle, data.data + total, data.count - total);
+        if !ok || count <= 0 return false, total + max(count, 0);
+
+        total += count;
+    }
+
+    return true, total;
 }
 
 // Reads what is available now from one pipe of a process into `buffer`, without waiting, and returns `(success, bytes_read)`.
