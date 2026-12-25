@@ -15,6 +15,14 @@ notices = ["src/IMG_gif.c", "src/stb_image.h", "src/nanosvg.h", "src/nanosvgrast
 [versions]
 "3.4.10" = "081f583c499b34e0b573d84b7e13cdb6f74328eb35510e1a38504f22a20f7ebb"
 
+# WebP images, still and animated.
+[sources.libwebp]
+version = "1.6.0"
+url = "https://storage.googleapis.com/downloads.webmproject.org/releases/webp/libwebp-{version}.tar.gz"
+root = "libwebp-{version}"
+sha256 = "e4ab7009bf0629fd11982d4c2aa83964cf244cffba7347ecd39019a9e38c4564"
+license = ["COPYING", "PATENTS"]
+
 [dependencies]
 sdl3 = ">=3.4"
 
@@ -23,10 +31,10 @@ headers = ["include/SDL3_image/SDL_image.h"]
 includes = ["include", "@sdl3/include"]
 library = "SDL3_image"
 
-# PNG and JPEG are read and written by the bundled stb_image and tiny_jpeg. AVIF, JPEG XL, TIFF and WebP need
-# libraries of their own, so their functions are there and report that the format is not supported.
+# PNG and JPEG are read and written by the bundled stb_image and tiny_jpeg, WebP by libwebp. AVIF, JPEG XL and
+# TIFF need libraries of their own, so their functions are there and report that the format is not supported.
 [build]
-include = ["include", "src", "@sdl3/include"]
+include = ["include", "src", "@sdl3/include", "@libwebp", "@libwebp/src"]
 units = [
     "src/IMG.c",
     "src/IMG_WIC.c",
@@ -55,12 +63,137 @@ units = [
     "src/IMG_xv.c",
     "src/IMG_xxx.c",
     "src/xmlman.c",
+    "@libwebp/sharpyuv/sharpyuv.c",
+    "@libwebp/sharpyuv/sharpyuv_cpu.c",
+    "@libwebp/sharpyuv/sharpyuv_csp.c",
+    "@libwebp/sharpyuv/sharpyuv_dsp.c",
+    "@libwebp/sharpyuv/sharpyuv_gamma.c",
+    "@libwebp/sharpyuv/sharpyuv_neon.c",
+    "@libwebp/sharpyuv/sharpyuv_sse2.c",
+    "@libwebp/src/dec/alpha_dec.c",
+    "@libwebp/src/dec/buffer_dec.c",
+    "@libwebp/src/dec/frame_dec.c",
+    "@libwebp/src/dec/idec_dec.c",
+    "@libwebp/src/dec/io_dec.c",
+    "@libwebp/src/dec/quant_dec.c",
+    "@libwebp/src/dec/tree_dec.c",
+    "@libwebp/src/dec/vp8_dec.c",
+    "@libwebp/src/dec/vp8l_dec.c",
+    "@libwebp/src/dec/webp_dec.c",
+    "@libwebp/src/demux/anim_decode.c",
+    "@libwebp/src/demux/demux.c",
+    "@libwebp/src/dsp/alpha_processing.c",
+    "@libwebp/src/dsp/alpha_processing_mips_dsp_r2.c",
+    "@libwebp/src/dsp/alpha_processing_neon.c",
+    "@libwebp/src/dsp/alpha_processing_sse2.c",
+    "@libwebp/src/dsp/alpha_processing_sse41.c",
+    "@libwebp/src/dsp/cost.c",
+    "@libwebp/src/dsp/cost_mips32.c",
+    "@libwebp/src/dsp/cost_mips_dsp_r2.c",
+    "@libwebp/src/dsp/cost_neon.c",
+    "@libwebp/src/dsp/cost_sse2.c",
+    "@libwebp/src/dsp/cpu.c",
+    "@libwebp/src/dsp/dec.c",
+    "@libwebp/src/dsp/dec_clip_tables.c",
+    "@libwebp/src/dsp/dec_mips32.c",
+    "@libwebp/src/dsp/dec_mips_dsp_r2.c",
+    "@libwebp/src/dsp/dec_msa.c",
+    "@libwebp/src/dsp/dec_neon.c",
+    "@libwebp/src/dsp/dec_sse2.c",
+    "@libwebp/src/dsp/dec_sse41.c",
+    "@libwebp/src/dsp/enc.c",
+    "@libwebp/src/dsp/enc_mips32.c",
+    "@libwebp/src/dsp/enc_mips_dsp_r2.c",
+    "@libwebp/src/dsp/enc_msa.c",
+    "@libwebp/src/dsp/enc_neon.c",
+    "@libwebp/src/dsp/enc_sse2.c",
+    "@libwebp/src/dsp/enc_sse41.c",
+    "@libwebp/src/dsp/filters.c",
+    "@libwebp/src/dsp/filters_mips_dsp_r2.c",
+    "@libwebp/src/dsp/filters_msa.c",
+    "@libwebp/src/dsp/filters_neon.c",
+    "@libwebp/src/dsp/filters_sse2.c",
+    "@libwebp/src/dsp/lossless.c",
+    "@libwebp/src/dsp/lossless_avx2.c",
+    "@libwebp/src/dsp/lossless_enc.c",
+    "@libwebp/src/dsp/lossless_enc_avx2.c",
+    "@libwebp/src/dsp/lossless_enc_mips32.c",
+    "@libwebp/src/dsp/lossless_enc_mips_dsp_r2.c",
+    "@libwebp/src/dsp/lossless_enc_msa.c",
+    "@libwebp/src/dsp/lossless_enc_neon.c",
+    "@libwebp/src/dsp/lossless_enc_sse2.c",
+    "@libwebp/src/dsp/lossless_enc_sse41.c",
+    "@libwebp/src/dsp/lossless_mips_dsp_r2.c",
+    "@libwebp/src/dsp/lossless_msa.c",
+    "@libwebp/src/dsp/lossless_neon.c",
+    "@libwebp/src/dsp/lossless_sse2.c",
+    "@libwebp/src/dsp/lossless_sse41.c",
+    "@libwebp/src/dsp/rescaler.c",
+    "@libwebp/src/dsp/rescaler_mips32.c",
+    "@libwebp/src/dsp/rescaler_mips_dsp_r2.c",
+    "@libwebp/src/dsp/rescaler_msa.c",
+    "@libwebp/src/dsp/rescaler_neon.c",
+    "@libwebp/src/dsp/rescaler_sse2.c",
+    "@libwebp/src/dsp/ssim.c",
+    "@libwebp/src/dsp/ssim_sse2.c",
+    "@libwebp/src/dsp/upsampling.c",
+    "@libwebp/src/dsp/upsampling_mips_dsp_r2.c",
+    "@libwebp/src/dsp/upsampling_msa.c",
+    "@libwebp/src/dsp/upsampling_neon.c",
+    "@libwebp/src/dsp/upsampling_sse2.c",
+    "@libwebp/src/dsp/upsampling_sse41.c",
+    "@libwebp/src/dsp/yuv.c",
+    "@libwebp/src/dsp/yuv_mips32.c",
+    "@libwebp/src/dsp/yuv_mips_dsp_r2.c",
+    "@libwebp/src/dsp/yuv_neon.c",
+    "@libwebp/src/dsp/yuv_sse2.c",
+    "@libwebp/src/dsp/yuv_sse41.c",
+    "@libwebp/src/enc/alpha_enc.c",
+    "@libwebp/src/enc/analysis_enc.c",
+    "@libwebp/src/enc/backward_references_cost_enc.c",
+    "@libwebp/src/enc/backward_references_enc.c",
+    "@libwebp/src/enc/config_enc.c",
+    "@libwebp/src/enc/cost_enc.c",
+    "@libwebp/src/enc/filter_enc.c",
+    "@libwebp/src/enc/frame_enc.c",
+    "@libwebp/src/enc/histogram_enc.c",
+    "@libwebp/src/enc/iterator_enc.c",
+    "@libwebp/src/enc/near_lossless_enc.c",
+    "@libwebp/src/enc/picture_csp_enc.c",
+    "@libwebp/src/enc/picture_enc.c",
+    "@libwebp/src/enc/picture_psnr_enc.c",
+    "@libwebp/src/enc/picture_rescale_enc.c",
+    "@libwebp/src/enc/picture_tools_enc.c",
+    "@libwebp/src/enc/predictor_enc.c",
+    "@libwebp/src/enc/quant_enc.c",
+    "@libwebp/src/enc/syntax_enc.c",
+    "@libwebp/src/enc/token_enc.c",
+    "@libwebp/src/enc/tree_enc.c",
+    "@libwebp/src/enc/vp8l_enc.c",
+    "@libwebp/src/enc/webp_enc.c",
+    "@libwebp/src/mux/anim_encode.c",
+    "@libwebp/src/mux/muxedit.c",
+    "@libwebp/src/mux/muxinternal.c",
+    "@libwebp/src/mux/muxread.c",
+    "@libwebp/src/utils/bit_reader_utils.c",
+    "@libwebp/src/utils/bit_writer_utils.c",
+    "@libwebp/src/utils/color_cache_utils.c",
+    "@libwebp/src/utils/filters_utils.c",
+    "@libwebp/src/utils/huffman_encode_utils.c",
+    "@libwebp/src/utils/huffman_utils.c",
+    "@libwebp/src/utils/palette.c",
+    "@libwebp/src/utils/quant_levels_dec_utils.c",
+    "@libwebp/src/utils/quant_levels_utils.c",
+    "@libwebp/src/utils/random_utils.c",
+    "@libwebp/src/utils/rescaler_utils.c",
+    "@libwebp/src/utils/thread_utils.c",
+    "@libwebp/src/utils/utils.c",
 ]
 defines = [
     "USE_STBIMAGE",
     "LOAD_ANI", "LOAD_BMP", "LOAD_GIF", "LOAD_JPG", "LOAD_LBM", "LOAD_PCX", "LOAD_PNG", "LOAD_PNM",
-    "LOAD_QOI", "LOAD_SVG", "LOAD_TGA", "LOAD_XCF", "LOAD_XPM", "LOAD_XV",
-    "SAVE_AVIF=0", "SAVE_WEBP=0",
+    "LOAD_QOI", "LOAD_SVG", "LOAD_TGA", "LOAD_WEBP", "LOAD_XCF", "LOAD_XPM", "LOAD_XV",
+    "SAVE_AVIF=0",
 ]
 exports = ["IMG_"]
 # raylib has a QOI codec of its own, so SDL_image's takes names of its own for a program to link both.

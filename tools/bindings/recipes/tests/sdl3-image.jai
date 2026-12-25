@@ -20,11 +20,12 @@ main :: () {
     defer SDL_DestroySurface(surface);
     assert(SDL_FillSurfaceRect(surface, null, COLOR));
 
-    // Lossless formats give the pixels back, and JPEG the size.
+    // Lossless formats give the pixels back, JPEG and WebP the size.
     check(surface, "PNG", IMG_SavePNG_IO, exact = true);
     check(surface, "BMP", IMG_SaveBMP_IO, exact = true);
     check(surface, "TGA", IMG_SaveTGA_IO, exact = true);
     check(surface, "JPG", save_jpg, exact = false);
+    check(surface, "WEBP", save_webp, exact = false);
 
     svg := "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"8\" height=\"5\"><rect width=\"8\" height=\"5\" fill=\"red\"/></svg>";
     vector := IMG_Load_IO(SDL_IOFromConstMem(svg.data, xx svg.count), true);
@@ -39,6 +40,10 @@ main :: () {
 
 save_jpg :: (surface: *SDL_Surface, out: *SDL_IOStream, closeio: bool) -> bool #c_call {
     return IMG_SaveJPG_IO(surface, out, closeio, 90);
+}
+
+save_webp :: (surface: *SDL_Surface, out: *SDL_IOStream, closeio: bool) -> bool #c_call {
+    return IMG_SaveWEBP_IO(surface, out, closeio, 100);
 }
 
 check :: (surface: *SDL_Surface, type: string, save: (*SDL_Surface, *SDL_IOStream, bool) -> bool #c_call, exact: bool) {
