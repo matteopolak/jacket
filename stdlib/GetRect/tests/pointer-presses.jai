@@ -20,6 +20,8 @@ main :: () {
     close_button();
     start();
     click_within_a_frame();
+    start();
+    picker_corner();
     print("pointer presses ok\n");
 }
 
@@ -106,6 +108,22 @@ click_within_a_frame :: () {
 
     assert(!state.pressed, "the button stayed pressed");
     assert(!G.is_grabbing(), "the pointer stayed grabbed");
+}
+
+picker_corner :: () {
+    color := Vector3.{ 1, 0, 0 };
+
+    // Inside the square the circle is drawn in, outside the circle itself.
+    position = .{ 14, 45 };
+
+    for 0..4 {
+        frame();
+        if it == 1 mouse_button(true);
+        if it == 2 mouse_button(false);
+        G.color_picker(.{ 0, 0, 200, 200 }, *color);
+    }
+
+    assert(!G.is_grabbing(), "the picker kept the pointer after a click beside its circle");
 }
 
 //= stdout

@@ -145,7 +145,10 @@ color_picker :: (r: Rect, input_and_output_color_rgb: *Vector3, theme: *Color_Pi
         if (status & .PRESSED) != 0 {
             if radial >= inner && radial <= outer state.dragging_in_ring = true;
             else if radial < inner state.dragging_in_disc = true;
-            active_widget_add(*state.widget, true);
+
+            // Only a drag holds the pointer: beside the circle there is nothing to hold, or to let go of.
+            if state.dragging_in_ring || state.dragging_in_disc active_widget_add(*state.widget, true);
+
             click_consumed = true;
         }
 
