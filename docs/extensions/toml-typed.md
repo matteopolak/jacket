@@ -60,7 +60,7 @@ Integers are range-checked and floats accept integers; `bool`, `string`, `Toml_D
 
 `Table(string, V)` from `Hash_Table` takes a table, its keys coming from inline tables, dotted keys and `[a.key]` headers, with `V` anything listed here including structs, arrays of tables (`[[a.key]]`) and tables; keys are copied and freed with it. `as_number`, `range=`, `message=` and `rename_all=` apply to every value, nested ones included, other options to the field, and the values' own struct notes still apply.
 
-`Toml_Value` takes any value of any shape, such as `extra = { a = 1, b = [1, 'x'] }` or a table made of `[extra.sub]` and `[[extra.list]]` headers, as an untyped tree the target owns and nothing points into the input; `get` and `to_toml` work on it and `free_toml(*value)` releases it. `from_toml(Toml_Value, text)` and `from_toml(Table(string, V), text)` work for a whole document, `[..] Toml_Value` also takes `[[x]]` headers (written back as an inline array) and `*Toml_Value` reads inline values only.
+`Toml_Value` takes any value of any shape, such as `extra = { a = 1, b = [1, 'x'] }` or a table made of `[extra.sub]` and `[[extra.list]]` headers, as an untyped tree the target owns and nothing points into the input; `get` and `to_toml` work on it and `free_toml(*value)` releases it. `from_toml(Toml_Value, text)` and `from_toml(Table(string, V), text)` work for a whole document, `[..] Toml_Value` also takes `[[x]]` headers (written back as an inline array) and `*Toml_Value` reads all of the same, headers included, staying null when the key is absent.
 
 ## Field options
 
