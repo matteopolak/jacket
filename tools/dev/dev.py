@@ -1092,12 +1092,20 @@ def check_editor(hook: Hook) -> None:
 def cmd_precommit(args) -> int:
     """Format and lint the staged files only (the git pre-commit hook; docs/maintainers/tools/development.md#pre-commit-hook)."""
     everything = tracked(staged("all-files"))
-    if not everything:
+    deleted = deleted_files()
+    if not everything and not deleted:
         return 0
-    return precommit_checks(everything)
+    return precommit_checks(everything, deleted)
 
 
-def precommit_checks(everything: list[str]) -> int:
+def deleted_files() -> list[str]:
+    """What the commit removes: nothing to format or lint, but the whole-tree checks may now fail."""
+    status, out = run_captured(["git", "-c", "core.quotepath=off", "diff", "--cached", "--name-only",
+                                "--no-renames", "--diff-filter=D"])
+    return out.splitlines() if status == 0 else []
+
+
+def precommit_checks(everything: list[str], deleted: list[str] = ()) -> int:
     jai, rust, shell = staged("jai"), staged("rust"), staged("shell")
     with tempfile.TemporaryDirectory(prefix="jai-pre-commit.") as tmp:
         hook = Hook(Path(tmp))
@@ -1133,7 +1141,7 @@ def precommit_checks(everything: list[str]) -> int:
             hook.say("repo checks")
             for script, output in repo_check_failures([n for n in REPO_CHECKS if n not in BUILT_REPO_CHECKS], skip_missing=True, staged=True).items():
                 hook.fail(f"python3 {script}", output)
-        staged_text = "\n".join(everything)
+        staged_text = "\n".join([*everything, *deleted])
         if (not hook.skipped("locks") and re.search(r"Cargo\.(toml|lock)$", staged_text, re.M)
                 and hook.need_cargo("check the lock files")):
             check_locks(hook)
