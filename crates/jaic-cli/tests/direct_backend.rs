@@ -1046,3 +1046,35 @@ fn codegen_units_need_llvm() {
         );
     }
 }
+
+/// A `-coverage` build goes to LLVM with the IR `-backend llvm` gets: a library's `inline`
+/// procedures are still called, so their lines are counted.
+#[test]
+#[cfg(all(target_os = "linux", target_arch = "x86_64"))]
+fn a_coverage_build_keeps_the_calls_llvm_gets() {
+    let dir = TempDir::new("direct-fallback-coverage-calls");
+    let source = dir.write(
+        "main.jai",
+        "#import \"Basic\";\n#import \"Math\";\n#import \"Srgb\";\n\
+         main :: () { print(\"%\\n\", linear_to_srgb(Vector3.{1, 0, 0}).x); }\n",
+    );
+    let defined = |name: &str, extra: &[&str]| {
+        let ir = dir.path().join(name);
+        let path = ir.to_str().expect("a UTF-8 path");
+
+        backend_of(
+            &dir,
+            &source,
+            &[&["-coverage", "-emit_ir", path][..], extra].concat(),
+        );
+
+        let text = std::fs::read_to_string(&ir).expect("the IR");
+
+        text.lines().filter(|l| l.starts_with("define ")).count()
+    };
+
+    assert_eq!(
+        defined("default.ll", &[]),
+        defined("llvm.ll", &["-backend", "llvm"])
+    );
+}

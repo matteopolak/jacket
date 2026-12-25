@@ -684,7 +684,13 @@ impl OutputBackend for NativeBackend {
             BitcodeOptimization::O0 | BitcodeOptimization::Unset
         );
 
-        let codegen = self.codegen_for(unoptimized);
+        // `direct` leaves instrumented builds to LLVM, which then takes the IR as it takes its
+        // own: the calls of `inline` procedures, whose lines coverage counts, stay calls.
+        let codegen = if self.codegen.is_none() && !self.sanitize.is_empty() {
+            Some(jaic_cli_args::cli::CodegenBackend::Llvm)
+        } else {
+            self.codegen_for(unoptimized)
+        };
         let mut caps = super::capabilities(codegen, unoptimized);
 
         if codegen.or(unoptimized.then_some(crate::backend::UNOPTIMIZED_DEFAULT))
