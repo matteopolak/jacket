@@ -114,8 +114,9 @@ pub(super) struct FiberRec {
     data: u64,
     /// The address of this record's own `Fiber_Context`.
     key: u64,
-    /// The context that first switched to this fiber; 0 for one the thread started on.
-    parent: u64,
+    /// The context the thread started on when the chain of switches that led to this fiber began;
+    /// 0 for that context itself. The fibers in between may be gone.
+    root: u64,
     /// The interpreted frames of a fiber that is waiting for the compiler (`run_fiber`).
     parked: Vec<SuspFrame>,
     started: bool,
@@ -151,7 +152,7 @@ impl FiberRec {
             entry: FuncId(0),
             data: 0,
             key,
-            parent: 0,
+            root: 0,
             parked: Vec::new(),
             started: true,
             home: Some(std::thread::current().id()),
@@ -402,7 +403,7 @@ impl Interp {
             entry,
             data,
             key,
-            parent: 0,
+            root: 0,
             parked: Vec::new(),
             started: false,
             home: None,
@@ -461,10 +462,7 @@ impl Interp {
         target.interp = this;
         target.program = program;
 
-        if !target.started {
-            target.started = true;
-            target.parent = from;
-        }
+        let started = std::mem::replace(&mut target.started, true);
 
         target.home = Some(here);
 
@@ -478,6 +476,15 @@ impl Interp {
         leaving.exec = Some(state);
         leaving.home = Some(here);
         let from_ctx: *mut Context = &raw mut leaving.ctx;
+        let root = if leaving.root == 0 {
+            from
+        } else {
+            leaving.root
+        };
+
+        if !started && let Some(target) = self.fibers.get_mut(&to) {
+            target.root = root;
+        }
 
         self.put_exec_state(exec);
         // SAFETY: both contexts belong to boxed records, which the map keeps until a fiber is
@@ -573,16 +580,12 @@ impl Interp {
 
     /// The suspended context that the chain of switches to the fiber `key` started in.
     fn root_of(&self, key: u64) -> Option<u64> {
-        let mut at = key;
+        let root = self.fibers.get(&key)?.root;
 
-        for _ in 0..1_000_000 {
-            match self.fibers.get(&at) {
-                Some(rec) if rec.parent != 0 => at = rec.parent,
-                _ => break,
-            }
-        }
-
-        (at != key && self.fibers.get(&at).is_some_and(|r| r.exec.is_some())).then_some(at)
+        self.fibers
+            .get(&root)
+            .is_some_and(|r| r.exec.is_some())
+            .then_some(root)
     }
 
     /// The fiber `key` ended in `trap`: report it from the context the chain of fibers started

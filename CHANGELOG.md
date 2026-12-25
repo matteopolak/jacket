@@ -279,6 +279,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - With `-cache`, a project's module replaces the library's in library code compiled earlier.
 - The default of a `$` parameter no longer takes a value worked out for another procedure of the file.
 - Two `#run,host` in inserted strings each give their own value in a cross build.
+- Compile-time code can free a fiber that started another one.
 - Native x86-64 code runs the bit, CRC32, AES and PCLMUL instructions that `#asm` names. (#115, @nasstymatt)
 - A polymorphic procedure or struct may have any number of instances; only endless recursion errors.
 - Inserting code that names a local into a constant is an error, not a crash.
