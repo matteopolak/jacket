@@ -204,13 +204,7 @@ fn tool_command(command: &str, args: &[OsString], cwd: &Path) -> ExitCode {
 
     match command {
         "lint" => return run_tool(tools::JAILINT, "lint", args),
-        "fmt" => {
-            return run_tool(
-                tools::JAIFMT,
-                "fmt",
-                &workspace::fmt_args(args, loaded.as_ref()),
-            );
-        }
+        "fmt" => return run_tool(tools::JAIFMT, "fmt", args),
         "lsp" => return run_tool(tools::JAILSP, "lsp", args),
         _ => {}
     }

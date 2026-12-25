@@ -3,7 +3,7 @@ use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
-use jacket_config::{Disk, Loaded};
+use jacket_config::Disk;
 
 /// The commands that run in a project and so take `-p/--package`.
 const PACKAGE_COMMANDS: [&str; 9] = [
@@ -144,45 +144,6 @@ pub(crate) fn fan_out(args: &[OsString], cwd: &Path) -> Option<ExitCode> {
     }
 
     Some(ExitCode::from(code))
-}
-
-/// The arguments for `jaifmt` in a workspace member that inherits `[format]` settings. `jaifmt`
-/// reads only the member's own `jacket.toml`, so the merged settings are handed to it as
-/// `--set`. A member that inherits nothing, or whose command line already names settings, is
-/// left to `jaifmt`.
-pub(crate) fn fmt_args(args: &[OsString], loaded: Option<&Loaded>) -> Vec<OsString> {
-    let Some(loaded) = loaded.filter(|l| l.workspace_root.is_some()) else {
-        return args.to_vec();
-    };
-    let own = std::fs::read_to_string(loaded.file())
-        .ok()
-        .and_then(|text| jacket_config::parse(&text).ok())
-        .map(|config| config.format);
-    let named = args.iter().any(|a| {
-        let a = a.to_string_lossy();
-
-        a == "--no-config" || a == "--config" || a == "--set" || a.starts_with("--set=")
-    });
-
-    if named || own.as_ref() == Some(&loaded.config.format) {
-        return args.to_vec();
-    }
-
-    if !loaded.config.format.ignore.is_empty() {
-        crate::status::warning(
-            "`[format] ignore` is not applied to a workspace member that inherits `[workspace.format]`",
-        );
-    }
-
-    let mut out = vec![OsString::from("--no-config")];
-
-    for (name, value) in loaded.config.format.resolved() {
-        out.push("--set".into());
-        out.push(format!("{name}={value}").into());
-    }
-
-    out.extend(args.iter().cloned());
-    out
 }
 
 /// The folder of the member named `name` of the workspace that `cwd` is in (its root, or one
