@@ -23,12 +23,20 @@ def pieces(text):
 
     >>> pieces('A :: 1;\\n// B\\nB :: struct {\\n\\n    x: s32;\\n}\\n\\n#assert(size_of(B) == 4);\\n')
     ['A :: 1;\\n', '// B\\nB :: struct {\\n\\n    x: s32;\\n}\\n\\n', '#assert(size_of(B) == 4);\\n']
+
+    A recipe's text has the comments of a record's members at the start of their lines.
+
+    >>> pieces('C :: struct {\\n x: s32;\\n// About y. {\\n y: s32;\\n}\\nD :: "{";\\n')
+    ['C :: struct {\\n x: s32;\\n// About y. {\\n y: s32;\\n}\\n', 'D :: "{";\\n']
     """
     result = []
     current = []
     declared = False
+    depth = 0
     for line in text.splitlines():
-        top = bool(line) and line[0] not in ' \t}'
+        top = not depth and bool(line) and line[0] not in ' \t}'
+        code = TEXT_OR_COMMENT.sub(lambda found: '""' if found.group(1) else '', line)
+        depth += code.count('{') - code.count('}')
         if top and current and (declared or line.startswith(('#assert', '#scope_'))):
             result.append(current)
             current = []

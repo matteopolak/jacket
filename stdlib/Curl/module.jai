@@ -30,9 +30,9 @@
     LINUX_USE_SYSTEM_LIBRARY := false
 );
 
-// `internal/bindings/curl-api` loads the declarations; the library's own code imports it too,
-// so a project that ships its own `Curl` module never reaches the library internals.
-using Declarations :: #import "internal/bindings/curl-api";
+// The declarations are the recipe's. `Mail` imports them by the same path, so a project's own `Curl` module never
+// reaches the library's code.
+using Declarations :: #import "Extensions/Bindings/Curl";
 
 // The check of native libraries reads this note: libcurl comes from the machine that runs the program.
 #scope_file

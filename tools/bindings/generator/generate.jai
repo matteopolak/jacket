@@ -1190,18 +1190,6 @@ MODULES :: Module.[
         library = "librpmalloc2",
         preamble = "librpmalloc2 :: #library,system \"rpmalloc2\";\n#if OS == .WINDOWS {\n    link_advapi32 :: #library,system,link_always \"advapi32\"; @native(external)\n}",
     },
-    .{
-        name = "Curl",
-        enum_prefixes = .[.["CURLcode", "CURLE_"]],
-        folder = "curl/include",
-        headers = .["curl/curl.h"],
-        includes = .["curl/include"],
-        library = "libcurl",
-        // On Linux the system types the declarations name (`fd_set`, `socklen_t`, `sockaddr`, `time_t`) are the ones of the CPU's headers.
-        linux_bind_referenced_types = true,
-        linux_preamble = "#import \"Math\";\nlibcurl :: #library,system \"curl\";",
-        preamble = "#import \"Math\";\n#if OS == .WINDOWS {\n    #import \"Windows\";\n    time_t :: s64;\n    socklen_t :: s32;\n    FILE :: struct {}\n    SOCKET :: u64;\n    fd_set :: struct {\n        fd_count: u32;\n        fd_array: [64] u64;\n    }\n} else {\n    #import \"POSIX\";\n    socklen_t :: u32;\n    fd_set :: struct {\n        #if OS == .MACOS || OS == .IOS { fds_bits: [32] s32; } else { fds_bits: [16] s64; }\n    }\n}\nsockaddr :: struct {\n    #if OS == .MACOS || OS == .IOS {\n        sa_len: u8;\n        sa_family: u8;\n    } else {\n        sa_family: u16;\n    }\n    sa_data: [14] u8;\n}\nlibcurl :: #library,system \"curl\";",
-    },
 ];
 
 // Takes `--group=NAME`, the first argument after the program's name, off `args` and returns the name; the group of

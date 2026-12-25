@@ -205,19 +205,6 @@
       "latest": null,
       "why": "held: release 2.0.1; tools/bindings/recipes/rpmalloc2/first-class-heaps.patch is written against it"
     },
-    "curl": {
-      "repository": "curl/curl",
-      "revision": "curl-8_24_0",
-      "archive": {
-        "url": "https://codeload.github.com/curl/curl/tar.gz/{revision}",
-        "sha256": "889729e3d720d3d50aecc11a7f28ad9a84d7eb32fa548e78f212640ac47f4932",
-        "root": "curl-{revision}"
-      },
-      "latest": {
-        "git": "https://github.com/curl/curl.git",
-        "tag": "^curl-\\d+_\\d+_\\d+$"
-      }
-    },
     "vulkan_headers": {
       "repository": "KhronosGroup/Vulkan-Headers",
       "revision": "v1.4.372",

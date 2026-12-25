@@ -167,7 +167,7 @@ mail_send :: (smtp: Mail_Server, msg: Mail_Message) -> bool {
 }
 
 #scope_file
-Curl_Api :: #import "internal/bindings/curl-api";
+Curl_Api :: #import "Extensions/Bindings/Curl";
 R :: #import "Runtime_Support";
 #import "Base64";
 

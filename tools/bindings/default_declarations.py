@@ -54,6 +54,7 @@ class Default(NamedTuple):
 
 # The recipes with a text in the repository.
 LIBRARIES = {
+    "curl": Default(None),
     "gl": Default(None),
     "mimalloc": Default("mimalloc"),
     "stb_image_resize": Default("stb_image_resize", ("windows",)),
@@ -97,14 +98,17 @@ def chosen(load: str, branches: list[tuple[str, str]], other: str) -> str:
     """A choice by `OS`: the file of each system of `branches`, and `other` for the rest.
 
     >>> print(chosen("../a.jai", [("linux", "a/linux.jai")], "a/macos.jai"))
-    #if OS == .LINUX {
+    #if OS == .LINUX || OS == .ANDROID {
         #load "../a/linux.jai";
     } else {
         #load "../a/macos.jai";
     }
     """
     up = load[:len(load) - len(load.lstrip("./"))]
-    chain = [f'#if OS == .{system.upper()} {{\n    #load "{up}{file}";\n}}' for system, file in branches]
+    # Android has Linux's C library types, so it reads Linux's text.
+    tests = {"linux": "OS == .LINUX || OS == .ANDROID"}
+    chain = [f'#if {tests.get(system, "OS == ." + system.upper())} {{\n    #load "{up}{file}";\n}}'
+             for system, file in branches]
     return " else ".join([*chain, f'{{\n    #load "{up}{other}";\n}}'])
 
 

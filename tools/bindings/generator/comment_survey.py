@@ -26,7 +26,6 @@ LIBRARIES = {
     'WebGPU': ['webgpu_headers/*/webgpu.h'],
     'Vulkan': ['vulkan_headers/*/include/vulkan/vulkan_core.h'],
     'X11': ['x11/*/include/X11/*.h', 'xorgproto/*/include/X11/*.h', 'xorgproto/*/include/X11/extensions/*.h'],
-    'Curl': ['curl/*/include/curl/*.h'],
     'ImGui': ['imgui/*/imgui.h'],
     'GL': ['opengl_registry/*/api/GL/glcorearb.h', 'opengl_registry/*/api/GL/glext.h', 'libglvnd/*/include/GL/*.h'],
     'EGL': ['egl_registry/*/api/EGL/*.h'],
