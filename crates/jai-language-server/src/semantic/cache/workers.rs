@@ -564,6 +564,12 @@ impl Cache {
         }
     }
 
+    /// A document changed: what lints were stopped for before no longer counts against
+    /// stopping them again, for the compile of the edit.
+    pub(crate) fn edited(&mut self) {
+        self.lints_stopped.clear();
+    }
+
     /// A request has no analysis of `root` here to answer from: when it is lent for lints, they
     /// give way (and go on later), and the request waits for it to come back, as for a compile
     /// (counted in `handed_over`). Whether it waits.

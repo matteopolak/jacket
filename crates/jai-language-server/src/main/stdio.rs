@@ -119,6 +119,13 @@ fn read_input(chunks: std::sync::mpsc::Sender<Event>, limits: jai_language_serve
             Err(_) => (true, true),
         };
 
+        let edits = received.as_ref().is_ok_and(|batch| {
+            batch.messages.iter().any(|m| {
+                serde_json::from_str::<Route<'_>>(m)
+                    .is_ok_and(|route| route.method.is_some_and(|m| m == "textDocument/didChange"))
+            })
+        });
+
         if received
             .as_ref()
             .is_ok_and(|b| !b.ended && b.messages.is_empty() && b.oversized.is_empty())
@@ -148,7 +155,9 @@ fn read_input(chunks: std::sync::mpsc::Sender<Event>, limits: jai_language_serve
 
         // Send before requesting interruption: the worker clears the flag then checks
         // the channel, so it cannot miss an interactive message already waiting there.
-        if urgent {
+        if edits {
+            jaic::interrupt::edit_arrived();
+        } else if urgent {
             jaic::interrupt::request(true);
         }
 
@@ -287,12 +296,10 @@ fn serve(untrusted: bool, stdlib: std::path::PathBuf) -> Result<u8, Box<dyn std:
                             Event::Input(Ok(Input::end()))
                         }
                         Err(std::sync::mpsc::TryRecvError::Empty) => {
-                            // A step stopped once does not give way again: requests that keep
-                            // coming faster than it takes would stop it every time, and it
-                            // would never end. A new edit's step gives way as before.
-                            let own = (stopped == Some((step, revision))).then(Default::default);
-
-                            jaic::interrupt::install(own);
+                            // A step stopped once gives way to edits alone: requests that
+                            // keep coming faster than it takes would stop it every time, and
+                            // it would never end.
+                            jaic::interrupt::only_edits_stop(stopped == Some((step, revision)));
                             let started = std::time::Instant::now();
                             let out = match step {
                                 Step::Publish => session.timed(
@@ -306,7 +313,7 @@ fn serve(untrusted: bool, stdlib: std::path::PathBuf) -> Result<u8, Box<dyn std:
 
                             stopped = (out.is_empty() && jaic::interrupt::requested())
                                 .then_some((step, revision));
-                            jaic::interrupt::install(None);
+                            jaic::interrupt::only_edits_stop(false);
 
                             // A stopped check says nothing about how long one takes.
                             if !out.is_empty() {

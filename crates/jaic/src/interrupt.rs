@@ -9,13 +9,15 @@
 //! and, when it says yes, fails that body at once: the check ends through its ordinary error
 //! returns, and [`disarm`] tells the caller the result is not to be used. Nothing is armed in
 //! the compiler's own command line, where the question stays cheap: a flag that stays clear.
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU8, AtomicU32, Ordering::Relaxed};
 
 const ARMED: u8 = 1;
 const REQUESTED: u8 = 2;
 const FIRED: u8 = 4;
+/// The stop asked for is an edit's.
+const EDITED: u8 = 8;
 
 /// The stop flags of the checks run under it.
 #[derive(Debug, Default)]
@@ -27,7 +29,7 @@ impl Stop {
         if stop {
             self.0.fetch_or(REQUESTED, Relaxed);
         } else {
-            self.0.fetch_and(!REQUESTED, Relaxed);
+            self.0.fetch_and(!(REQUESTED | EDITED), Relaxed);
         }
     }
 
@@ -41,6 +43,7 @@ impl Stop {
 static PROCESS: Stop = Stop(AtomicU8::new(0));
 
 thread_local! {
+    static EDITS_ONLY: Cell<bool> = const { Cell::new(false) };
     static INSTALLED: RefCell<Option<Arc<Stop>>> = const { RefCell::new(None) };
 }
 
@@ -66,11 +69,25 @@ pub fn stop_after(polls: u32) {
     COUNTDOWN.store(polls, Relaxed);
 }
 
+/// Asks for a stop because the text checked was edited: it also stops the checks of a thread
+/// that [`only_edits_stop`].
+pub fn edit_arrived() {
+    with(|stop| stop.0.fetch_or(REQUESTED | EDITED, Relaxed));
+}
+
+/// Whether checks on this thread go on through every stop but an edit's, as work that was
+/// given up too often does. Returns what it was before.
+pub fn only_edits_stop(only: bool) -> bool {
+    EDITS_ONLY.replace(only)
+}
+
 /// Allows a stop to take effect.
 pub fn arm() {
     with(|stop| {
-        stop.0
-            .store(ARMED | (stop.0.load(Relaxed) & REQUESTED), Relaxed);
+        stop.0.store(
+            ARMED | (stop.0.load(Relaxed) & (REQUESTED | EDITED)),
+            Relaxed,
+        );
     });
 }
 
@@ -96,10 +113,18 @@ pub fn requested() -> bool {
 pub fn should_stop() -> bool {
     with(|stop| {
         let state = stop.0.load(Relaxed);
+        let edits_only = EDITS_ONLY.get();
+        let asked = ARMED
+            | if edits_only {
+                EDITED
+            } else {
+                REQUESTED
+            };
 
-        if state & (ARMED | REQUESTED) != (ARMED | REQUESTED) && state & FIRED == 0 {
+        if state & asked != asked && state & FIRED == 0 {
             // Only an armed check counts down, so the unarmed path stays one load.
             if state & ARMED == 0
+                || edits_only
                 || COUNTDOWN.load(Relaxed) == 0
                 || COUNTDOWN.fetch_sub(1, Relaxed) != 1
             {

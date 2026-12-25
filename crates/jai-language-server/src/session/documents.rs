@@ -191,6 +191,7 @@ impl Session {
         }
 
         self.patience.reset();
+        self.semantic.borrow_mut().edited();
 
         if changes.len() > self.limits.edits {
             return Err(Error::Limit("incremental edit count exceeded"));
