@@ -344,6 +344,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - Linux `System.get_number_of_processors` counts physical and performance processors, not all logical ones.
 - `Subtitles` loads a script with very many sections without slowing down quadratically.
 - `Io.close(listener, now = true)` on io_uring releases the port when nothing is waiting in `accept`.
+- `Io.close(listener, now = true)` on io_uring releases the port when nothing is waiting in `accept`.
 - `Extensions/UI` terminal views take input-method text, keep selections on their text and survive resizing during a drag.
 - `Extensions/UI` editors handle invalid UTF-8, tabs after accents and moves after undo; read-only ones ignore undo.
 - Closing a second `Extensions/UI` window with a popup open no longer corrupts memory.
