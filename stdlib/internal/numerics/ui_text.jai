@@ -489,9 +489,13 @@ navigate_history_backward :: (state: *Text_Input_State) {
     refresh_input_from_history(state);
 }
 
-// Shows the next history entry; past the newest it restores the text saved by [activate].
+// Shows the next history entry; past the newest it restores the text saved by [activate]. Does nothing
+// when no history entry is shown.
 // Sources: [@jblow-stream-2025-03-19-macrodata-refinement, 1:12:16], [@jblow-stream-2022-07-28-pressing-keys-computer-keyboard, 2:51:35], [@jblow-stream-2022-03-13-ui-situation, 0:23:12]
 navigate_history_forward :: (state: *Text_Input_State) {
+    // Past the newest entry there is nothing to leave: the text is what the user typed.
+    if state.command_history_index >= state.command_history.count return;
+
     state.command_history_index = min(state.command_history.count, state.command_history_index + 1);
     refresh_input_from_history(state);
 }
