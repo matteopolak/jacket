@@ -39,6 +39,8 @@ mod dep_bindings;
 mod dep_dedupe;
 #[path = "dep_direct.rs"]
 mod dep_direct;
+#[path = "dep_keeps_work.rs"]
+mod dep_keeps_work;
 #[path = "dep_package.rs"]
 mod dep_package;
 #[path = "dep_package_roots.rs"]

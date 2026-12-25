@@ -301,29 +301,33 @@ impl<'a> Repo<'a> {
             return Ok(true);
         }
 
-        self.unpushed(path, &Repo::at(&sub))
+        self.unpushed(path, &Repo::at(&sub), &[])
     }
 
-    /// Whether `clone`, the submodule at `path` or its git folder, has a commit of its own.
-    pub fn unpushed(&self, path: &SubPath, clone: &Repo) -> Result<bool> {
+    /// As [`Repo::unpushed`], for `clone` at a git folder whose checkout may be gone.
+    pub fn unpushed_git_dir(&self, path: &SubPath, clone: &Repo) -> Result<bool> {
+        self.unpushed(path, clone, &["--git-dir=.", "--work-tree=."])
+    }
+
+    /// Whether `clone`, the submodule at `path`, has a commit of its own on a branch or stash,
+    /// or one `HEAD` was at; `at` are the options that open it.
+    fn unpushed(&self, path: &SubPath, clone: &Repo, at: &[&str]) -> Result<bool> {
         // The pin the project records is the dependency's, though no branch may hold it any more.
         let pins: Vec<CommitId> = [format!("HEAD:./{path}"), format!(":./{path}")]
             .iter()
             .filter_map(|spec| self.ask(&["rev-parse", "--verify", "--quiet", spec]).ok())
             .filter_map(|id| clone.commit_of(&Revision::from(&CommitId::parse(id.trim()).ok()?)))
             .collect();
-        let mut args = vec![
-            "rev-list",
-            "--max-count=1",
-            "HEAD",
-            "--all",
-            "--not",
-            "--remotes",
-            "--tags",
-        ];
+        let ask = |args: &[&str]| clone.ask(&[at, args].concat());
+        // A commit made on a detached `HEAD` is on no branch once something else is checked out.
+        let visited = ask(&["log", "--walk-reflogs", "--format=%H", "HEAD", "--"])?;
+        let mut args = vec!["rev-list", "--max-count=1", "HEAD", "--all"];
 
+        args.extend(visited.split_whitespace());
+        args.extend(["--not", "--remotes", "--tags"]);
         args.extend(pins.iter().map(CommitId::as_str));
-        Ok(!clone.ask(&args)?.trim().is_empty())
+        args.push("--");
+        Ok(!ask(&args)?.trim().is_empty())
     }
 
     /// The git folder of the checkout in this folder.

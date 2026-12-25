@@ -284,17 +284,15 @@ impl Project {
         Ok((project, false))
     }
 
-    /// Writes `text` to `jacket.toml`, then reads it back into `config`.
-    ///
-    /// The file is written before `text` is checked, so a `text` that fails the check stays on
-    /// disk and this project keeps its old `text` and `config`.
+    /// Checks `text`, writes it to `jacket.toml` and takes it over into `config`. A `text` that
+    /// fails the check changes neither the file nor this project.
     pub fn save(&mut self, text: String) -> Result<()> {
-        std::fs::write(&self.file, &text)
-            .map_err(|e| DepError::new(format!("could not write {}: {e}", self.file.display())))?;
         let config = jacket_config::parse_noting(&text).map_err(DepError::new)?.0;
         let (config, table) = view(config);
 
         check_entries(&config)?;
+        std::fs::write(&self.file, &text)
+            .map_err(|e| DepError::new(format!("could not write {}: {e}", self.file.display())))?;
         self.config = config;
         self.table = table;
         self.text = text;

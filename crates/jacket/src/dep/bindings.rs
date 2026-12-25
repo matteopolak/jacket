@@ -405,7 +405,11 @@ pub(super) fn remove(ctx: &mut Ctx, project: &mut Project, name: &str) -> Result
     let gone = recipe(name)?;
     let version = shipped_or_recorded(&project.config.dependencies[name], &gone);
     let needed = gone.dependencies(&version)?;
-    let (text, _) = manifest::remove_dependency(&project.text, project.table, name);
+    let (text, found) = manifest::remove_dependency(&project.text, project.table, name);
+
+    if !found {
+        return Err(manifest::not_a_line(name));
+    }
 
     project.save(text)?;
 

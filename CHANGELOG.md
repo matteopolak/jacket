@@ -609,6 +609,9 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - `jacket migrate --apply` refuses to overwrite a file git ignores.
 - `jacket test --accept` fails when it cannot rewrite a golden.
 - `leaked_allocation` reports a `return`, `break` or `continue` that leaves memory unfreed.
+- `jacket dep remove` keeps `jacket.toml` whole when the edit would not parse.
+- `jacket dep` no longer deletes uncommitted edits, branches, stashes or another project's clone.
+- `jacket dep remove` no longer reports removing a library entry it left in `jacket.toml`.
 - A recipe whose source folder is outside its archive no longer moves that folder.
 - `jacket test` runs the tests of both libraries when two share a folder name.
 

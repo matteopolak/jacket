@@ -103,7 +103,7 @@ $ jacket dep remove library
 ✓ removed library
 ```
 
-`dep list` shows what's pinned and whether something newer exists, and `dep update` moves to the newest version that both your range and the waiting period allow. As with `add`, the changes are left for you to commit.
+`dep list` shows what's pinned and whether something newer exists, and `dep update` moves to the newest version that both your range and the waiting period allow. As with `add`, the changes are left for you to commit. `jacket dep` refuses to remove or share a clone that holds uncommitted changes, or commits on a branch or stash that no remote has.
 
 ## On another machine
 

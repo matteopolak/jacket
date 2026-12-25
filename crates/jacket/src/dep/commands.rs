@@ -950,10 +950,7 @@ fn remove(ctx: &mut Ctx, project: &mut Project, name: &str) -> Result<()> {
     let (text, found) = manifest::remove_dependency(&project.text, project.table, name);
 
     if !found {
-        return Err(DepError::new(format!(
-            "`{name}` is not written as a `{name} = ...` line in jacket.toml, so it cannot be removed from it"
-        ))
-        .note("write it as one `name = { ... }` line under its table, then remove it again"));
+        return Err(manifest::not_a_line(name));
     }
 
     project.save(text)?;

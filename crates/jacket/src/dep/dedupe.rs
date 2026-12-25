@@ -590,9 +590,14 @@ fn round(ctx: &mut Ctx, project: &mut Project, fresh: bool) -> Result<bool> {
         };
         let path = path_of(&key, &entry)?;
 
+        let (text, found) = manifest::remove_dependency(&project.text, project.table, &key);
+
+        if !found {
+            return Err(manifest::not_a_line(&key));
+        }
+
         ctx.git.remove(&project.dir, &path)?;
         prune_empty_parents(project, &path);
-        let (text, _) = manifest::remove_dependency(&project.text, project.table, &key);
 
         project.save(text)?;
         let row = ctx.view.info(

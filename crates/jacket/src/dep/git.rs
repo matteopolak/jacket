@@ -2,7 +2,7 @@
 //! never start a process or touch the network. [`RealGit`] runs the `git` on `PATH` through
 //! [`crate::git::Repo`], so SSH keys and credential helpers work as they do for any submodule.
 use std::collections::BTreeMap;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use super::DepError;
 use super::spec::{RepoUrl, Source};
@@ -89,6 +89,125 @@ pub trait Git {
 /// [`Git`] over the `git` on `PATH`.
 pub struct RealGit;
 
+impl RealGit {
+    /// The clone's folder of the submodule at `path` of the project in `dir`: the checkout's git
+    /// folder, or for one that is not checked out the folder `.gitmodules` names.
+    fn clone_dir(&self, dir: &Path, path: &SubPath) -> Result<PathBuf> {
+        if self.initialised(dir, path)? {
+            return Ok(Repo::at(&path.under(dir)).git_dir()?);
+        }
+
+        let repo = Repo::at(dir);
+        let top = repo.toplevel()?;
+        let full = format!("{}{path}", repo.prefix()?);
+        let config = if top.join(".gitmodules").is_file() {
+            Repo::at(&top).gitmodules()?
+        } else {
+            String::new()
+        };
+        let name = submodule_name(&config, &full).unwrap_or(&full);
+
+        Ok(Repo::at(&top).git_path(&format!("modules/{name}"))?)
+    }
+
+    /// The folder, the submodule at `path` or one nested in it, that holds work of your own.
+    fn holds_work(&self, dir: &Path, path: &SubPath) -> Result<Option<PathBuf>> {
+        let repo = Repo::at(dir);
+        let sub = path.under(dir);
+
+        if repo.own_work(dir, path)? {
+            return Ok(Some(sub));
+        }
+
+        for inner in self.submodules(&sub)? {
+            if self.initialised(&sub, &inner.path)?
+                && let Some(folder) = self.holds_work(&sub, &inner.path)?
+            {
+                return Ok(Some(folder));
+            }
+        }
+
+        // A nested submodule that is not checked out keeps its branches in the clone.
+        nested_clone(&repo, path, &self.clone_dir(dir, path)?.join("modules"))
+    }
+}
+
+/// The git folder below `folder`, a clone's `modules`, that has commits of its own.
+fn nested_clone(repo: &Repo, path: &SubPath, folder: &Path) -> Result<Option<PathBuf>> {
+    let unread = |e: std::io::Error| {
+        DepError::new(format!(
+            "cannot read {}: {}",
+            folder.display(),
+            jaic::io_reason(&e)
+        ))
+    };
+    let entries = match std::fs::read_dir(folder) {
+        Ok(entries) => entries,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+        Err(e) => return Err(unread(e)),
+    };
+
+    for entry in entries {
+        let entry = entry.map_err(unread)?;
+
+        if !entry.file_type().map_err(unread)?.is_dir() {
+            continue;
+        }
+
+        let found = entry.path();
+
+        // A name with a `/` in it is folders down to the clone.
+        let below = if found.join("HEAD").is_file() {
+            if repo.unpushed_git_dir(path, &Repo::at(&found))? {
+                return Ok(Some(found));
+            }
+
+            found.join("modules")
+        } else {
+            found
+        };
+
+        if let Some(found) = nested_clone(repo, path, &below)? {
+            return Ok(Some(found));
+        }
+    }
+
+    Ok(None)
+}
+
+/// The error for work of your own in `folder`, which `doing` something to `path` would delete.
+/// Its commands only look: one that discards, run in an emptied folder, would reach the project.
+fn own_work(path: &SubPath, folder: &Path, doing: &str) -> DepError {
+    let shown = folder.display();
+    // A git folder is opened by name, as its checkout may be gone.
+    let at = if folder.join("HEAD").is_file() {
+        " --git-dir=. --work-tree=."
+    } else {
+        ""
+    };
+    let changes = if at.is_empty() {
+        format!("`git -C \"{shown}\" status`, ")
+    } else {
+        String::new()
+    };
+
+    DepError::new(format!(
+        "{path} holds work of your own, which {doing} it would delete"
+    ))
+    .note(format!("it is in {shown}"))
+    .note(format!(
+        "see it with {changes}`git -C \"{shown}\"{at} log HEAD --all --walk-reflogs --` and `git -C \"{shown}\"{at} stash list`, then push it or copy it elsewhere"
+    ))
+}
+
+/// The name `.gitmodules` (`config -z`) gives the submodule at `path` from the top.
+fn submodule_name<'a>(config: &'a str, path: &str) -> Option<&'a str> {
+    config_entries(config)
+        .into_iter()
+        .filter(|(_, value)| *value == path)
+        .find_map(|(key, _)| key.strip_prefix("submodule.")?.strip_suffix(".path"))
+}
+
 impl Git for RealGit {
     fn preflight(&self, dir: &Path) -> Result<()> {
         Repo::anywhere().version()?;
@@ -149,7 +268,7 @@ impl Git for RealGit {
     fn add(&self, dir: &Path, url: &RepoUrl, path: &SubPath, commit: &Target) -> Result<()> {
         let repo = Repo::at(dir);
         let folder = path.under(dir);
-        let clone = repo.git_path(&format!("modules/{path}"))?;
+        let clone = self.clone_dir(dir, path)?;
         let (had_folder, had_clone) = (folder.exists(), clone.exists());
 
         if let Err(error) = repo.submodule_add(url, path) {
@@ -233,6 +352,10 @@ impl Git for RealGit {
         // A copy the project now shares is not kept.
         for inner in all.iter().filter(|p| skip.contains(p)) {
             if self.initialised(&sub, inner)? {
+                if let Some(folder) = self.holds_work(&sub, inner)? {
+                    return Err(own_work(&path.join(inner), &folder, "sharing"));
+                }
+
                 repo.deinit(inner)?;
             }
         }
@@ -250,13 +373,20 @@ impl Git for RealGit {
         let repo = Repo::at(dir);
         let was_initialised = self.initialised(dir, path)?;
 
-        if was_initialised && repo.own_work(dir, path)? {
-            return Err(DepError::new(format!(
-                "{path} holds work of your own, which removing it would delete"
-            ))
-            .note(format!(
-                "commit and push it, or discard it with `git -C {path} reset --hard` and `git -C {path} clean -fd`"
-            )));
+        let clone = self.clone_dir(dir, path)?;
+        // A checkout that was deinitialised leaves its branches in the clone.
+        let holds = if was_initialised {
+            self.holds_work(dir, path)?
+        } else if !clone.join("HEAD").is_file() {
+            None
+        } else if repo.unpushed_git_dir(path, &Repo::at(&clone))? {
+            Some(clone.clone())
+        } else {
+            nested_clone(&repo, path, &clone.join("modules"))?
+        };
+
+        if let Some(folder) = holds {
+            return Err(own_work(path, &folder, "removing"));
         }
 
         repo.deinit(path)?;
@@ -286,7 +416,8 @@ impl Git for RealGit {
         }
 
         let modules = Repo::at(&top).git_path("modules")?;
-        let clone = Repo::at(&top).git_path(&format!("modules/{path}"))?;
+        let real = |folder: &Path| jaic::canonicalize(folder).unwrap_or_else(|_| folder.into());
+        let (modules, clone) = (real(&modules), real(&clone));
 
         if clone.starts_with(&modules) && clone != modules {
             match std::fs::remove_dir_all(&clone) {

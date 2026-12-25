@@ -974,6 +974,23 @@ fn find(folder: &Path, name: &str) -> Option<PathBuf> {
 }
 
 #[test]
+fn removing_a_library_written_as_its_own_table_says_it_cannot() {
+    let world = World::new();
+
+    ok(&world.jacket(&["dep", "add", "small"]));
+    let toml = world.project.toml().replace(
+        "small = { bindings = \"small\" }",
+        "[dependencies.small]\nbindings = \"small\"",
+    );
+
+    std::fs::write(world.project.dir.join("jacket.toml"), &toml).unwrap();
+    let run = world.jacket(&["dep", "remove", "small"]);
+
+    assert_eq!(run.code, 2, "{}{}", run.out, run.err);
+    assert_eq!(world.project.toml(), toml);
+}
+
+#[test]
 fn a_recipe_cannot_take_a_folder_outside_its_archive() {
     let world = World::new();
     let mine = world.project.root.path().join("mine");
