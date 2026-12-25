@@ -248,5 +248,12 @@
     "expected_stderr_contains": "Can't assign to an immutable argument.",
     "expected_error_reason": "an argument may only be read",
     "covers": "`name=` in a multiple declaration cannot write an argument"
+  },
+  {
+    "name": "shift-and-cast",
+    "main": "cases/shift-and-cast/main.jai",
+    "mode": "interp",
+    "expected_stdout": "ok\n",
+    "covers": "a shift count and a cast to bool read the whole value"
   }
 ]

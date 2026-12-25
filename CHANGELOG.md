@@ -316,6 +316,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - Casting a fixed array to a view of another element type is an error, not garbage.
 - `name=` in a multiple declaration can no longer write an argument or iterator.
 - `unused_variable` suggests `_` for a `bool` result, not dropping it, which `dropped_result` reports.
+- `x << 256` on a narrow integer gives zero, not `x`.
 
 #### Standard library
 

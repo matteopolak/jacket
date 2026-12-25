@@ -1,4 +1,5 @@
 //! Unifying operand types and emitting the operation, with its overflow check.
+use std::cmp::Ordering;
 use std::sync::Arc;
 
 use super::{Binary, Unified, arith_op, cmp_op, is_comparison, is_shift};
@@ -363,15 +364,31 @@ impl Compiler {
         let y = if is_shift {
             let rt = self.ir_ty(rhs_ty).unwrap();
 
-            if rt.size(&self.options.layout()) == t.size(&self.options.layout()) {
-                y
-            } else {
-                let conv = if rt.size(&self.options.layout()) > t.size(&self.options.layout()) {
-                    ir::ConvOp::Trunc
-                } else {
-                    ir::ConvOp::ZExt
-                };
-                f.b.conv(conv, rt, t, y)
+            let (from, to) = (
+                rt.size(&self.options.layout()),
+                t.size(&self.options.layout()),
+            );
+
+            match from.cmp(&to) {
+                Ordering::Equal => y,
+                Ordering::Less => f.b.conv(ir::ConvOp::ZExt, rt, t, y),
+                // A rotation by a count and by that count in the value's bits are the same.
+                Ordering::Greater if matches!(op, BinOp::Rotl | BinOp::Rotr) => {
+                    f.b.conv(ir::ConvOp::Trunc, rt, t, y)
+                }
+                Ordering::Greater => {
+                    // A count of the value's width or more gives the same result however large
+                    // it is, so one that does not fit becomes all ones rather than losing its
+                    // high bits.
+                    let width = f.b.iconst(rt, to * 8);
+                    let over = f.b.cmp(CmpOp::UGe, rt, y, width);
+                    let over = f.b.conv(ir::ConvOp::ZExt, Ty::I8, t, over);
+                    let zero = f.b.iconst(t, 0);
+                    let mask = f.b.bin(ir::BinOp::Sub, t, zero, over);
+                    let low = f.b.conv(ir::ConvOp::Trunc, rt, t, y);
+
+                    f.b.bin(ir::BinOp::Or, t, low, mask)
+                }
             }
         } else {
             y
