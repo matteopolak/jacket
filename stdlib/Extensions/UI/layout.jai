@@ -35,6 +35,8 @@ layout_tree :: (ui: *UI_State) {
     }
 
     ui.layout_pending = !settled;
+
+    if settled for ui.virtuals it.list.revealing = false;
 }
 
 #scope_file

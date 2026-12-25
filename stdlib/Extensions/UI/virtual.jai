@@ -203,20 +203,32 @@ scroll_to_index :: (list: *Node, index: int) {
     v := list.list;
     if !v || index < 0 || index >= v.rows_total return;
 
-    top := offset_of(v, index);
-    bottom := top + height_of(v, index);
-    view := viewport_height(v);
-
-    if top < list.scroll_y {
-        list.scroll_y = cast(float) top;
-    } else if bottom > cast(float64) list.scroll_y + view {
-        list.scroll_y = cast(float) (bottom - view);
-    }
-
+    // Rows not measured yet are only estimated, so the layout asks again once it has measured what this shows.
+    v.reveal = index;
+    v.revealing = true;
+    keep_in_view(v, index);
     mark_arrange(list);
 }
 
 #scope_module
+
+// Scroll as little as brings row `index` into view, its top first when it is taller than the view. Returns whether that
+// moved the list.
+keep_in_view :: (v: *Virtual, index: int) -> bool {
+    list := v.node;
+    before := list.scroll_y;
+    top := offset_of(v, index);
+    height := height_of(v, index);
+    view := viewport_height(v);
+
+    if top < list.scroll_y || height > view {
+        list.scroll_y = cast(float) top;
+    } else if top + height > cast(float64) list.scroll_y + view {
+        list.scroll_y = cast(float) (top + height - view);
+    }
+
+    return list.scroll_y != before; // jailint: allow(float_equality) any change at all moves the list
+}
 
 // How many passes of build rows, measure, arrange a layout makes at most. A pass after the first
 // only runs when the rows it built moved the window.
@@ -256,6 +268,10 @@ Virtual :: struct {
     estimate: float;
     measured_any: bool; // the first measured row has set `estimate`, unless the options did
     total_delta: float64;
+
+    // The row `scroll_to_index` asked for, until the layout that follows has shown it.
+    reveal: int;
+    revealing: bool;
 
     // The row that had the keyboard focus when it left the view, so the row that comes back for the
     // same key gets it again: the key, and which of its focusable nodes it was.
@@ -469,6 +485,10 @@ sync_virtual :: (ui: *UI_State, node: *Node) -> bool {
     v := node.list;
     count := v.rows_total;
 
+    moved := false;
+
+    if v.revealing && v.reveal < count moved = keep_in_view(v, v.reveal);
+
     scroll := clamped_scroll(v);
 
     node.scroll_y = scroll;
@@ -482,7 +502,7 @@ sync_virtual :: (ui: *UI_State, node: *Node) -> bool {
         last = min(index_after(v, cast(float64) scroll + view) + v.options.overscan, count);
     }
 
-    if !v.stale && first == v.first && last == v.last return false;
+    if !v.stale && first == v.first && last == v.last return moved;
 
     v.stale = false;
     v.first = first;

@@ -362,6 +362,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - `Io.close(listener, now = true)` on io_uring releases the port when nothing is waiting in `accept`.
 - Clips pushed by custom `Extensions/UI` painting stay inside the surrounding scroll views.
 - The down arrow in a `GetRect` text input keeps typed text.
+- `scroll_to` reaches far rows of a `virtual_list` whose rows differ in height.
 - On X11, `get_window_moves` gives screen coordinates under a window manager.
 - `Simp` loads grayscale images with `srgb = true`.
 - A node's `opacity` in `Extensions/UI` also fades images and GPU views.

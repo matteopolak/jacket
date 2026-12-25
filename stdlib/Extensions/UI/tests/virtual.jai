@@ -297,6 +297,29 @@
         }
     }
 
+    // Where a row lies is only an estimate until the rows before it are measured.
+    scroll_to_shows_a_row_far_past_the_measured_ones :: () {
+        t: Tall;
+        ui := headless(.{ width = 300, height = 200 });
+
+        defer free(*ui);
+        defer array_free(t.lines);
+
+        for 0..999 array_add(*t.lines, ifx it < 40 then 1 else 5);
+
+        mount(*ui, *t, tall_build);
+        frame(*ui);
+
+        for target: u64.[50, 700, 999, 3] {
+            expect(scroll_to(t.list, target));
+            frame(*ui);
+            row := find_label(*ui, tprint("row % line 0", target));
+
+            require(row != null);
+            expect(row.rect.y >= t.list.rect.y && row.rect.y + row.rect.h <= t.list.rect.y + t.list.rect.h);
+        }
+    } @test
+
     measured_rows_give_the_list_an_estimated_extent_that_settles :: () {
         t: Tall;
         ui := headless(.{ width = 300, height = 200 });
