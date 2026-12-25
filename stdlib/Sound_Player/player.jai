@@ -660,6 +660,17 @@ prepare_decoder_pages :: (stream: *Sound_Stream) {
         window.repeat_base = repeat_base;
     }
 
+    // A damaged sound's stream ends where its packets do.
+    if decoder.damaged_end >= 0 {
+        if stream.repeat_end_position > decoder.damaged_end {
+            log_error("Sound_Player: this Ogg sound is damaged; its stream ends at frame %", decoder.damaged_end);
+            stream.repeat_end_position = decoder.damaged_end;
+        }
+
+        stream.samples_needed_to_start_playing = min(stream.samples_needed_to_start_playing, decoder.damaged_end);
+        if stream.repeat_end_position <= stream.repeat_start_position stream.user_flags &= ~ .REPEATING;
+    }
+
     if stream.internal_flags & .WAITING_FOR_INITIAL_DECODER_PAGES {
         first := find_page_by_base_address(decoder, base);
         if first && !page_work_pending(first) {

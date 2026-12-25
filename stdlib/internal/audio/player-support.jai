@@ -400,8 +400,9 @@ refresh_adpcm_page :: (decoder: *Cached_Decoder, page: *Cached_Decoder_Page) {
 
 // Seeks to `_page.start_address` (a frame) and decodes one page of 16-bit samples into it.
 //
-// The page is clipped to the end of the sound. Stops the program if the stream cannot be opened or
-// sought, or ends before its declared length.
+// The page is clipped to the end of the sound. A file whose packets end early, being damaged or declaring too great a
+// length, sets `decoder.damaged_end` there; the page then holds what there was. Stops the program if
+// the stream cannot be opened.
 refresh_vorbis_page :: (decoder: *Cached_Decoder, _page: *Cached_Decoder_Page) {
     ogg := cast(*Cached_Ogg_Decoder) decoder;
 
@@ -410,16 +411,22 @@ refresh_vorbis_page :: (decoder: *Cached_Decoder, _page: *Cached_Decoder_Page) {
     if !opened audio_fatal("Vorbis decoder could not open its stream");
 
     assert(_page.start_address <= 0xffffffff);
-    sought := V.stb_vorbis_seek(ogg.vorbis_file, cast(u32) _page.start_address);
-    if sought == 0 audio_fatal("Vorbis page seek failed");
-
     frames := min(decoder.page_size_in_samples, decoder.uncompressed_length_in_samples - _page.start_address);
     decoded: s64;
 
-    while decoded < frames {
-        count := V.stb_vorbis_get_samples_short_interleaved(ogg.vorbis_file, cast(s32) decoder.num_channels, (cast(*s16) _page.data) + decoded * decoder.num_channels, cast(s32) ((frames - decoded) * decoder.num_channels));
-        if count <= 0 audio_fatal("Vorbis page ended before its declared sample length");
-        decoded += count;
+    if V.stb_vorbis_seek(ogg.vorbis_file, cast(u32) _page.start_address) != 0 {
+        while decoded < frames {
+            count := V.stb_vorbis_get_samples_short_interleaved(ogg.vorbis_file, cast(s32) decoder.num_channels, (cast(*s16) _page.data) + decoded * decoder.num_channels, cast(s32) ((frames - decoded) * decoder.num_channels));
+            if count <= 0 break;
+            decoded += count;
+        }
+    }
+
+    if decoded < frames {
+        end := _page.start_address + decoded;
+
+        // Reported and acted on where the stream is updated: this may be the decode thread.
+        if decoder.damaged_end < 0 || end < decoder.damaged_end decoder.damaged_end = end;
     }
 
     _page.num_samples_contained = decoded;

@@ -263,6 +263,8 @@ Cached_Decoder :: struct {
 
     page_size_in_samples: s64 = -1;
     uncompressed_length_in_samples: s64 = 0;
+    // The frame the packets turned out to end at, short of the length the file declares; -1 while they have not.
+    damaged_end: s64 = -1;
 
     num_channels: s64;
     sampling_rate: s64;
