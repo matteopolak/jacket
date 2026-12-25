@@ -566,7 +566,8 @@ subtree :: (world: *World, root: Entity) -> [..] Entity {
     return list;
 }
 
-// Gives the entities that belong to no prefab a place in prefab `name`, with new source ids.
+// Makes `members` the entities of prefab `name`: those that belong to no prefab get new source ids, and so do copies
+// made inside an instance, which have the id of what they were copied from. The first to have an id keeps it.
 make_members :: (world: *World, members: [] Entity, root: Entity, name: string) {
     next: s32 = 1;
 
@@ -574,6 +575,8 @@ make_members :: (world: *World, members: [] Entity, root: Entity, name: string) 
         member := get(world, it, Prefab_Instance);
         if member && member.prefab == name next = max(next, member.source_id + 1);
     }
+
+    seen := NewArray(next, bool,, temp);
 
     for members {
         member := get(world, it, Prefab_Instance);
@@ -583,6 +586,13 @@ make_members :: (world: *World, members: [] Entity, root: Entity, name: string) 
             next += 1;
         } else if member.prefab == name {
             member.root = root;
+
+            if member.source_id < 0 || seen[member.source_id] {
+                member.source_id = next;
+                next += 1;
+            } else {
+                seen[member.source_id] = true;
+            }
         }
     }
 }

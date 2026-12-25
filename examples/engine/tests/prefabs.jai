@@ -525,3 +525,46 @@ saving_a_prefab_keeps_what_nested_instances_changed :: (t: *Test) {
 
     expect_equal(prefab_intensity(game, prefab_child(game, copy, "crate")), 7);
 } @test
+
+saving_a_prefab_again_gives_copies_ids_of_their_own :: (t: *Test) {
+    game := prefab_game();
+
+    defer destroy_game(game);
+    world := *game.world;
+    lamp := prefab_lamp(game);
+
+    save_prefab(game, lamp, "lamp.prefab", write_file = false);
+    a := instantiate_prefab(game, find_prefab(game, "lamp.prefab"));
+    old_id := get(world, prefab_child(game, lamp, "post"), Prefab_Instance).source_id;
+
+    // Duplicate the post, and the bulb below it, inside the instance.
+    second := copy_entity(world, prefab_child(game, lamp, "post"));
+
+    set_name(game, second, "second post");
+    set_name(game, children_of(world, second)[0], "second bulb");
+    prefab := save_prefab(game, lamp, "lamp.prefab", write_file = false);
+
+    ids: [..] s32;
+    ids.allocator = temp;
+
+    for name: string.["lamp", "post", "bulb", "second post", "second bulb"] {
+        id := get(world, prefab_child(game, lamp, name), Prefab_Instance).source_id;
+        for ids expect(it != id, tprint("% has the id of another entity", name));
+        array_add(*ids, id);
+    }
+
+    expect_equal(ids[1], old_id); // the original keeps its place in the other instances
+
+    // New and old instances both get the whole tree.
+    sync_prefab_instances(game, prefab);
+
+    for root: Entity.[instantiate_prefab(game, prefab), a] {
+        post := prefab_child(game, root, "post");
+        copy := prefab_child(game, root, "second post");
+
+        assert(is_valid(post) && is_valid(copy));
+        expect(parent_of(world, post) == root && parent_of(world, copy) == root);
+        expect(parent_of(world, prefab_child(game, root, "bulb")) == post);
+        expect(parent_of(world, prefab_child(game, root, "second bulb")) == copy);
+    }
+} @test

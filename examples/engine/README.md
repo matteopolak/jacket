@@ -399,6 +399,7 @@ of it. `instantiate_prefab` makes more. Every entity of an instance has a `Prefa
 - **Updates:** when the prefab changes, through hot reload of its `.prefab` file or a new `save_prefab`, the `prefabs`
   system syncs every instance: the prefab's values apply except the overrides. Edits not recorded yet are recorded
   against the old text first. The root's `Transform` and `Parent` are the instance's own.
+- **Copies:** a copy made inside an instance becomes an entity of its own when the instance is saved as the prefab.
 - **Apply and revert:** `apply_to_prefab` makes an instance the new prefab, `revert_instance` drops its overrides.
 - **Nesting:** a prefab may contain instances of another prefab. They stay instances of that prefab and follow it.
 
