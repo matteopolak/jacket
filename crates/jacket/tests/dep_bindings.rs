@@ -343,6 +343,16 @@ fn a_range_chooses_among_the_versions_a_recipe_can_fetch() {
 }
 
 #[test]
+fn an_add_that_finds_no_version_leaves_the_manifest_alone() {
+    let world = World::new();
+    let before = world.project.toml();
+    let run = world.jacket(&["dep", "add", "small@99"]);
+
+    assert_ne!(run.code, 0, "{}{}", run.out, run.err);
+    assert_eq!(world.project.toml(), before);
+}
+
+#[test]
 fn a_range_records_the_newest_release_and_the_hash_of_its_download() {
     let world = World::new();
     let run = world.jacket(&["dep", "add", "small@^1"]);

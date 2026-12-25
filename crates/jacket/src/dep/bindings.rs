@@ -344,15 +344,28 @@ pub(super) fn add(
 
         entry.version = Some(range.clone());
 
+        let parsed = range_of(&recipe, &range)?;
+
         // The seed is part of the policy, so it is chosen before any wait is worked out.
         if project.config.resolver.seed.is_none() {
             project.save(manifest::set_seed(&project.text, &fresh_seed()))?;
         }
 
-        let parsed = range_of(&recipe, &range)?;
-        let version = newest(ctx, project, &recipe, &entry, &[parsed], &range)?;
+        let found = newest(ctx, project, &recipe, &entry, &[parsed], &range)
+            .and_then(|version| resolved_to(ctx, &recipe, &entry, &version));
 
-        entry = resolved_to(ctx, &recipe, &entry, &version)?;
+        entry = match found {
+            Ok(entry) => entry,
+            Err(error) => {
+                // A refusal for age prints a wait worked out with the seed, so the seed is kept for the commands that
+                // follow. Every other failure changes nothing.
+                if !error.too_new() {
+                    project.save(before)?;
+                }
+
+                return Err(error);
+            }
+        };
     }
 
     write(project, library, &entry)?;

@@ -797,6 +797,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - `jacket bench` keeps the saved baseline when every benchmark failed.
 - The language server reports every import of a missing module, not only the first.
 - `jacket doc` drops links that would run code in the browser, such as `javascript:` ones.
+- `jacket dep add lib@99` no longer leaves a `[resolver]` seed in `jacket.toml` when it finds no version.
 
 #### Examples
 
