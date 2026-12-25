@@ -972,3 +972,25 @@ fn find(folder: &Path, name: &str) -> Option<PathBuf> {
             path => (entry.file_name() == name).then_some(path),
         })
 }
+
+#[test]
+fn a_recipe_cannot_take_a_folder_outside_its_archive() {
+    let world = World::new();
+    let mine = world.project.root.path().join("mine");
+
+    std::fs::create_dir_all(&mine).unwrap();
+    std::fs::write(mine.join("keep.txt"), "keep\n").unwrap();
+    let file = world.recipes.join("small.toml");
+    let text = std::fs::read_to_string(&file).unwrap().replace(
+        "root = \"small-{version}\"",
+        &format!("root = '{}'", mine.display()),
+    );
+
+    std::fs::write(&file, text).unwrap();
+    ok(&world.jacket(&["dep", "add", "small"]));
+    world.main("#import \"Extensions/Bindings/Small\";\nmain :: () {}\n");
+    let run = world.fetch();
+
+    assert!(run.err.contains("outside"), "{}{}", run.out, run.err);
+    assert!(mine.join("keep.txt").is_file());
+}

@@ -5,7 +5,7 @@
 //! <root>/builds/<name>/<version>/<target>/<key>/Extensions/Bindings/<Module>/{module.jai, ...}
 //! ```
 use std::collections::BTreeMap;
-use std::path::PathBuf;
+use std::path::{Component, Path, PathBuf};
 
 use super::{Resolved, files};
 use crate::staging::{Staging, publish};
@@ -186,11 +186,7 @@ impl Cache {
 
         std::fs::create_dir(&unpack).map_err(|e| format!("{}: {e}", unpack.display()))?;
         crate::net::unpack(&archive, &unpack, command)?;
-        let inside = unpack.join(root);
-
-        if !inside.is_dir() {
-            return Err(format!("{url} has no folder `{root}`"));
-        }
+        let inside = own_folder(&unpack, root).map_err(|why| format!("{url}: {why}"))?;
 
         let tree = self.source_tree(resolved, &sha256);
 
@@ -198,6 +194,37 @@ impl Cache {
 
         Ok((tree, sha256))
     }
+}
+
+/// The folder `root` of the archive unpacked at `unpack`. It is moved into the cache, so
+/// neither its spelling nor a link in the archive may lead outside.
+fn own_folder(unpack: &Path, root: &str) -> Result<PathBuf, String> {
+    let outside = || format!("the folder `{root}` is outside the archive");
+    let own = Path::new(root)
+        .components()
+        .all(|part| matches!(part, Component::Normal(_) | Component::CurDir));
+
+    if !own {
+        return Err(outside());
+    }
+
+    let inside = unpack.join(root);
+
+    if !inside.is_dir() {
+        return Err(format!("has no folder `{root}`"));
+    }
+
+    let real = |folder: &Path| {
+        jaic::canonicalize(folder).map_err(|e| format!("{}: {e}", folder.display()))
+    };
+    let found = real(&inside)?;
+
+    if !found.starts_with(real(unpack)?) {
+        return Err(outside());
+    }
+
+    // The folder itself, not a link to it, is what gets moved.
+    Ok(found)
 }
 
 /// The hash the source of `resolved` must have: the recipe's pin, else `expected`.
@@ -231,4 +258,26 @@ pub(super) fn not_fetched(resolved: &Resolved) -> String {
         "the source of {} {} is not fetched\nnote: run `jacket dep sync`",
         resolved.name, resolved.version
     )
+}
+
+#[cfg(all(test, unix))]
+mod link_tests {
+    use super::*;
+
+    #[test]
+    fn a_link_cannot_lead_a_recipe_out_of_its_archive() {
+        let dir = test_support::TempDir::new("recipe-link");
+        let (unpack, mine) = (dir.join("unpack"), dir.join("mine"));
+
+        std::fs::create_dir_all(unpack.join("lib/src")).unwrap();
+        std::fs::create_dir_all(&mine).unwrap();
+        std::os::unix::fs::symlink(&mine, unpack.join("lib/out")).unwrap();
+
+        assert!(own_folder(&unpack, "lib/src").is_ok());
+        assert!(
+            own_folder(&unpack, "lib/out")
+                .unwrap_err()
+                .contains("outside")
+        );
+    }
 }
