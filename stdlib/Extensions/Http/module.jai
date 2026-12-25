@@ -4,7 +4,7 @@
 // - Server: register handlers on an [App] with [get] and the other method procedures, then [serve]
 //   it. Handlers return a string, a value encoded as JSON, a [Response] or an [Http_Error].
 // - Client: [get_text] and [get_json] for one call, [get] and [send] on a [Client] for the rest;
-//   free each response with [free].
+//   release each response with [close].
 // - Tests: [test_client] sends requests to an [App] in memory, without a socket.
 // - Codecs: a [Parser] reads HTTP/1.x requests or responses from buffers the caller fills, in pieces
 //   of any size, with strict RFC 9112 framing; the writers build heads and chunked bodies.
@@ -13,7 +13,7 @@
 // touch no socket and build for every target, wasm included; the server and test tools need
 // `Extensions/Io` and are left out on wasm, where the client goes through the page's `fetch`. Failures are values: the parser's `.ERROR` event
 // and `Parser.error`, an [Http_Error] from a handler, a [Client_Error] from a client call. Memory
-// a parser or response owns is released with [free]; everything else is
+// a parser owns is released with [free], a response's with [close]; everything else is
 // borrowed or in temporary storage, as each procedure says.
 //
 // ```jai,skip_on(wasm)
