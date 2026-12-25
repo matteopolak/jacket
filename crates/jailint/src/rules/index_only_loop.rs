@@ -19,7 +19,7 @@
 //! call) make the suggestion `for *xs`. Constant arrays (`xs :: T.[...]`) are reported too, except where the
 //! suggestion would be `for *xs`.
 use jaic::ast::walk::{Node, walk_node};
-use jaic::ast::{BinOp, Expr, ExprKind as E, For, ForOver, Stmt, StmtKind as S};
+use jaic::ast::{AssignOp, BinOp, Expr, ExprKind as E, For, ForOver, Stmt, StmtKind as S, UnOp};
 use jaic::intern::Sym;
 use jaic::types::TypeKind;
 
@@ -435,11 +435,16 @@ fn may_reach(cx: &Cx, body: &Stmt, arr: &Expr, var: Sym) -> bool {
         match n {
             Node::Stmt(s) => match &s.kind {
                 S::Assign {
-                    lhs, ..
+                    lhs,
+                    op,
+                    ..
                 } => {
                     found |= !lhs
                         .iter()
                         .all(|l| super::effects::frame_place(cx, l) || element_of(cx, l, arr, var));
+                    // `+=` on a struct is the program's operator.
+                    found |=
+                        !matches!(op, AssignOp::Assign) && lhs.iter().any(|l| is_struct(cx, l));
                 }
                 // Another type's `for_expansion` is code like a call's.
                 S::For(inner) => {
@@ -463,6 +468,11 @@ fn may_reach(cx: &Cx, body: &Stmt, arr: &Expr, var: Sym) -> bool {
                     found |= !super::effects::leaves_the_caller(cx, callee, args);
                 }
                 E::Asm(_) | E::Backtick(_) => found = true,
+                // So is an operator on a struct.
+                E::Binary(_, a, b) => found |= is_struct(cx, a) || is_struct(cx, b),
+                E::Unary(op, a) => {
+                    found |= !matches!(op, UnOp::Star | UnOp::Deref) && is_struct(cx, a);
+                }
                 _ => {}
             },
         }
@@ -470,6 +480,11 @@ fn may_reach(cx: &Cx, body: &Stmt, arr: &Expr, var: Sym) -> bool {
         !found
     });
     found
+}
+
+fn is_struct(cx: &Cx, e: &Expr) -> bool {
+    cx.ty(e)
+        .is_some_and(|t| matches!(cx.compiler.ty.types.kind(t), TypeKind::Struct(_)))
 }
 
 /// `e` is `arr[var]` or a part of it, and not something behind a pointer in it.

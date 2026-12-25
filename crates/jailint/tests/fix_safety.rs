@@ -111,6 +111,10 @@ main :: () {
 fn counting(body: &str) -> String {
     format!(
         "#import \"Basic\";
+#import \"Sort\";
+
+Mark :: struct {{ at: int; }}
+operator + :: (a: Mark, b: int) -> Mark {{ hp[0] = b; return a; }}
 
 hp: [..] int;
 
@@ -122,6 +126,7 @@ main :: () {{
     array_add(*hp, 3);
     other: [..] int;
     indirect := hit;
+    view: [] int = hp;
     for i: 0..hp.count - 1 {{
         {body}
         print(\"%\\n\", hp[i]);
@@ -140,6 +145,10 @@ fn a_loop_whose_calls_reach_the_array_keeps_its_index() {
         "array_add(*hp, 2);",
         "indirect(i);",
         "p := *hp[0]; p.* = 1;",
+        // A view of the same elements, handed to the library.
+        "quick_sort(view, x => x);",
+        // An operator of the program's own.
+        "m: Mark; m += i;",
     ] {
         kept("index_only_loop", &counting(body));
     }
@@ -394,7 +403,7 @@ main :: () {{
     // Here the loop visits pointers to the elements.
     let out = fixed(
         "index_only_loop",
-        &program("print(\"% %\", things[i].value, things); things[i] = null;"),
+        &program("print(\"%\", things[i].value); things[i] = null;"),
     );
 
     assert!(out.contains("it.*.value"), "{out}");

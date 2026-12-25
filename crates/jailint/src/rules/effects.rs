@@ -241,7 +241,16 @@ pub(super) fn leaves_the_caller(cx: &Cx, callee: &Expr, args: &[Arg]) -> bool {
         && args.iter().all(|a| {
             frame_storage(cx, &a.value)
                 || cx.ty(&a.value).is_some_and(|t| {
-                    !types.is_pointer(t) && !matches!(types.kind(t), TypeKind::Proc(_))
+                    // A view or a resizable array reaches elements it does not own.
+                    !types.is_pointer(t)
+                        && !matches!(
+                            types.kind(t),
+                            TypeKind::Proc(_)
+                                | TypeKind::Array {
+                                    kind: ArrayKind::View | ArrayKind::Resizable,
+                                    ..
+                                }
+                        )
                 })
         })
 }
