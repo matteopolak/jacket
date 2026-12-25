@@ -441,6 +441,7 @@ create_body_2d :: (service: *Physics_2D_Service, e: Entity, rb: *Rigid_Body_2D, 
     link.body.handle = rb.handle;
 }
 
+// Turns the world's events since the last call into entity events. It takes them, so none is reported twice.
 collect_events_2d :: (service: *Physics_2D_Service) {
     for e: service.world.events {
         a := link_of_2d(service, e.a);
@@ -453,6 +454,8 @@ collect_events_2d :: (service: *Physics_2D_Service) {
 
         array_add(*service.events, out);
     }
+
+    service.world.events.count = 0;
 }
 
 run_physics_2d_step :: (game: *Game) {
@@ -466,8 +469,6 @@ run_physics_2d_step :: (game: *Game) {
         service.events.count = 0;
         service.events_frame = game.time.frame;
     }
-
-    world.events.count = 0;
 
     // Remove bodies whose entity or components are gone, or that must be rebuilt, remembering the
     // motion of the rebuilt ones.

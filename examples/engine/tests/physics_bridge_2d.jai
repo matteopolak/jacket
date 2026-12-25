@@ -164,3 +164,30 @@ physics_bridge_2d_kinematic_and_teleport :: (t: *Test) {
     expect(abs(p.x - 10) < 0.1 && p.y > 4.5, tprint("body at %", p)); // velocity is kept
     _ = floor;
 } @test
+
+physics_bridge_2d_bodies_that_go_together_end_each_contact_once :: (t: *Test) {
+    game, floor := game_2d();
+
+    defer destroy_game(game);
+    boxes: [4] Entity;
+
+    for *boxes it.* = spawn_with(*game.world, Transform.{ position = Vec3.{ it_index * 3.0, 0.5, 0 } }, Rigid_Body_2D.{}, Collider_2D.{});
+    for 1..30 tick(game, 1.0 / 60);
+
+    for 0..2 despawn(*game.world, boxes[it]);
+
+    ends: [4] s64;
+
+    for 1..5 {
+        tick(game, 1.0 / 60);
+
+        for event: collision_events_2d(game) {
+            if event.kind != .END continue;
+            for boxes if event.a == it || event.b == it ends[it_index] += 1;
+        }
+    }
+
+    for ends expect_equal(it, ifx it_index < 3 then 1 else 0);
+
+    _ = floor;
+} @test
