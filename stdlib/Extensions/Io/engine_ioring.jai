@@ -288,24 +288,27 @@
         return 0;
     }
 
-    // Starts the thread that waits on the IoRing's completion event, once.
-    ring_start_thread :: (state: *Iocp_State) {
-        if state.ring_thread_started return;
+    // Starts the thread that waits on the IoRing's completion event, once. False if the system would not make one.
+    ring_start_thread :: (state: *Iocp_State) -> bool {
+        if state.ring_thread_started return true;
 
         thread := *state.ring_thread;
 
-        assert(Thread.thread_init(thread, ring_waiter), "Io: could not prepare the IoRing thread");
+        if !Thread.thread_init(thread, ring_waiter) return false;
+
         thread.data = state;
         Thread.thread_start(thread);
 
         state.ring_thread_started = true;
+
+        return true;
     }
 
     // A file read or write in the ring. True: it failed at once. False: its completion will come.
     ring_submit :: (scheduler: *Scheduler, engine: *Engine, op: *Op) -> bool {
         state := engine.iocp;
 
-        ring_start_thread(state);
+        if !ring_start_thread(state) return iocp_fail(op, E_NOMEM);
 
         op.uncancelable = true;
 

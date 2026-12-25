@@ -371,6 +371,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - `Subtitles` loads a script with very many sections without slowing down quadratically.
 - `Io.close(listener, now = true)` on io_uring releases the port when nothing is waiting in `accept`.
 - HTTP/2 servers survive late trailers on a reset upload, and reset an overlong body before the handler reads it.
+- Windows IO and `Web` parallel rendering no longer skip required calls when assertions are off.
 - A timed-out Postgres pool health check no longer leaves other borrowers waiting for the returned connection.
 - Statements a pool borrower prepared under its own names are dropped before the next borrower.
 - The HTTP/2 server no longer queues bodyless answers without limit for a client that doesn't read.

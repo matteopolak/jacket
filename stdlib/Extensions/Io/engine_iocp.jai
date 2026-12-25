@@ -60,7 +60,12 @@ Iocp_State :: struct {
         // `io_run` to the next included.
         wsa_data: Winsock.WSADATA;
 
-        assert(Winsock.WSAStartup(0x0202, *wsa_data) == 0, "Io: Winsock did not start");
+        started := Winsock.WSAStartup(0x0202, *wsa_data);
+
+        if started != 0 {
+            log_error("Io: Winsock did not start (error %)", started);
+            exit(1);
+        }
 
         state.port = cast(s64) Windows_Api.CreateIoCompletionPort(Windows_Api.INVALID_HANDLE_VALUE, null, 0, 1);
         assert(state.port != 0, "Io: could not create a completion port");
