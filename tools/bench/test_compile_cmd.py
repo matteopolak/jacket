@@ -8,6 +8,7 @@ import unittest
 from unittest import mock
 from pathlib import Path
 
+from bench import cmd_compile
 from bench.cmd_compile import (Attempt, Job, JobRunner, codegen_rates, first_difference, normalized, plan_jobs,
                                stage_stats)
 from bench.dialects import (Compiler, Invocation, JaicDialect, Mode, Request, executable_file, expand, host_target,
@@ -384,6 +385,19 @@ class MeasureTests(unittest.TestCase):
 
     def test_failure_text_is_the_last_lines(self):
         self.assertEqual(run(returncode=1, stderr='a\nb\nc\n').failure(), 'exit 1: b | c')
+
+
+class InstallReadsTests(unittest.TestCase):
+    def test_a_compiler_in_the_home_bin_does_not_open_the_home_folder(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp).resolve()
+            (home / 'bin').mkdir()
+            compiler = mock.Mock(path=home / 'bin' / 'jaic')
+            with mock.patch.object(Path, 'home', return_value=home), \
+                    mock.patch.object(cmd_compile, 'library_folders', return_value=[]), \
+                    mock.patch.object(cmd_compile, 'llvm_prefixes', return_value=[]):
+                reads = cmd_compile.install_reads(compiler)
+        self.assertNotIn(home, reads)
 
 
 if __name__ == '__main__':

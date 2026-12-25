@@ -406,7 +406,9 @@ def install_reads(compiler: Compiler) -> list[Path]:
     unpacked next to it in a release, and links with the LLVM install the environment names. A binary in a `bin/` folder reads the whole install around it,
     where compilers keep their modules."""
     folder = compiler.path.parent
-    reads = [folder.parent if folder.name == 'bin' else folder, ROOT / 'stdlib', output_dir('native-libs'), *library_folders(compiler.path),
+    # A `~/bin` is no install: its parent is the whole home folder.
+    install = folder.name == 'bin' and folder.parent != Path.home()
+    reads = [folder.parent if install else folder, ROOT / 'stdlib', output_dir('native-libs'), *library_folders(compiler.path),
              *llvm_prefixes()]
     reads += [Path(os.environ[v]).resolve() for v in ('JAIC_STDLIB', 'JAIC_NATIVE_LIBS') if os.environ.get(v)]
     return [r for r in reads if r.exists()]
