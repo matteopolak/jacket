@@ -57,7 +57,7 @@ npx serve site
 
 The second line serves it locally. Use a server like that one, which resolves `/api/calc` to `api/calc.html`; opening the files directly from disk loses the styles, because the links are absolute.
 
-What the site contains is what the module exports. Declarations under `#scope_module`, such as the calculator's tokenizer and parser, don't appear.
+What the site contains is what the module exports. Declarations under `#scope_module`, such as the calculator's tokenizer and parser, don't appear, except for a type that a public signature names: it gets a page marked as not exported.
 
 ## Making it yours
 

@@ -36,7 +36,7 @@ $ jacket test
 ✓ 9 passed in 0.15 s
 ```
 
-`expect_equal` reports a mismatch and lets the test carry on. Where the rest of the test makes no sense after a failure, `require_equal` returns instead, and every check comes in both forms. A test that takes a `*Test` can also `log` lines that are shown only if it fails, and `assert_that` takes a description of the value you want:
+`expect_equal` reports a mismatch and lets the test carry on. Where the rest of the test makes no sense after a failure, `require_equal` returns instead, and the comparison checks come in both forms. A test that takes a `*Test` can also `log` lines that are shown only if it fails, and `assert_that` takes a description of the value you want:
 
 ```jai fragment program=../examples/calc-library/calc/tests/evaluate.jai
 says_what_it_expected :: (t: *Test) {

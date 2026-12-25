@@ -56,13 +56,13 @@ Since the options are an ordinary value, you can change them between calls:
     build_program(.["client/main.jai"], options, name = "client");
 ```
 
-`jacket run` then runs whichever was built last.
+With several programs, `jacket run` asks which one: `jacket run --bin server`.
 
 ## Copying files next to the program
 
 Data that the program reads at run time has to end up beside it. `copy_next_to_output` takes a file or a whole folder:
 
-Make a build program a `#run,host`. A plain `#run` describes the target, so in a cross build it can't start another program, and paths take the target's form.
+Make a build program a `#run,host`. A plain `#run` describes the target, so in a cross build it has only what jaic can answer for the target ([which is not everything](other-targets.md)), and paths take the target's form.
 
 ```jai fragment program=../examples/build-recipes/assets/build.jai
     if !build_program(.["main.jai"], options) return;

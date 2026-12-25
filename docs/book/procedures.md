@@ -188,7 +188,7 @@ run :: (sources: ..string, trace := false) {
 }
 ```
 
-Inside the procedure, `sources` is an array of strings. Parameters can follow a variadic one as long as they have defaults, and since the variadic parameter would otherwise swallow them, you pass those by name. If the values are already in an array, `run(..lines)` spreads it out into the arguments.
+Inside the procedure, `sources` is an array of strings. Parameters can follow a variadic one, and since the variadic parameter would otherwise swallow them, you pass those by name. If the values are already in an array, `run(..lines)` spreads it out into the arguments.
 
 ## Overloading
 

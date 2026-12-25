@@ -95,7 +95,7 @@ Everything at the top level of a module is visible to whoever imports it, unless
 Function :: Named(Builtin);
 ```
 
-That leaves a short public surface, the declarations in `module.jai`: `calculate`, the `Variable` type a caller needs in order to build the list of names, the two types that one is made of, and the `calc_trace` member of the context. A program that reaches for the tokenizer is told there's no such thing:
+That leaves a short public surface, the declarations in `module.jai`: `calculate`, the `Variable` type a caller needs in order to build the list of names, `Named` and `Builtin`, the types that it and the list of built-in functions are made of, and the `calc_trace` member of the context. A program that reaches for the tokenizer is told there's no such thing:
 
 ```jai fragment program=../examples/modules/calc/private.jai
 main :: () {
