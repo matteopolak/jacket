@@ -1085,6 +1085,14 @@ closed_streams :: (base: string, server: *Server) {
 
     expect_reset(peer, id, .STREAM_CLOSED, "DATA after RST_STREAM");
 
+    // More body than the head declared, before the request has ended.
+    id = request(peer, "POST", "/size", .[.{ name = "content-length", value = "5" }], end_stream = false);
+    out.count = 0;
+    h2_put_data(*out, id, bytes_of("far more than five"), false);
+    send_bytes(peer, out);
+
+    expect_reset(peer, id, .PROTOCOL_ERROR, "a body longer than its Content-Length");
+
     result := fetch(peer, "GET", "/ping");
 
     check(result.status == 200 && text_of(result) == "pong", "the connection carries on");

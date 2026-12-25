@@ -766,6 +766,13 @@ h2_on_data :: (conn: *H2_Conn, header: H2_Frame_Header, payload: [] u8) -> H2_Er
         return .NO_ERROR;
     }
 
+    // More than the head declared: the handler never sees the excess.
+    if stream.declared >= 0 && stream.received + data.count > stream.declared {
+        h2_reset_stream(conn, stream, .PROTOCOL_ERROR);
+
+        return .NO_ERROR;
+    }
+
     // Padding is discarded here, so it has already been consumed by the receiver.
     h2_consumed(stream, payload.count - data.count);
 
