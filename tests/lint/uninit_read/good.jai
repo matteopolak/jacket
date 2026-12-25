@@ -59,3 +59,10 @@ main :: () {
     print("%\n", branches(true));
     print("%\n", sized());
 }
+
+// The deferred read runs after the write.
+deferred_read :: () {
+    x: int = ---;
+    defer print("%\n", x);
+    x = 5;
+}

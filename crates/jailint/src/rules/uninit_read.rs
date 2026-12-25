@@ -104,6 +104,9 @@ fn uninitialized<'a>(cx: &'a Cx, s: &Stmt) -> Option<(EntityId, &'a str)> {
 
 /// The first mention of `var` in `rest`, when it reads the variable.
 fn first_read<'a>(cx: &Cx, var: EntityId, rest: &'a [Stmt]) -> Option<&'a Expr> {
+    // A deferred read runs after the statements that follow it.
+    let mut deferred = None;
+
     for s in rest {
         if opaque(cx, s) {
             return None;
@@ -135,12 +138,14 @@ fn first_read<'a>(cx: &Cx, var: EntityId, rest: &'a [Stmt]) -> Option<&'a Expr> 
             false
         });
 
-        if let Some(found) = decided {
-            return found;
+        match decided {
+            Some(found) if matches!(s.kind, S::Defer { .. }) => deferred = deferred.or(found),
+            Some(found) => return found,
+            None => {}
         }
     }
 
-    None
+    deferred
 }
 
 /// `x += 1;` with `x` itself as the target: it reads `x` first.
