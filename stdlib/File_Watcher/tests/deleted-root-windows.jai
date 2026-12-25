@@ -33,12 +33,16 @@ wait_for :: (watcher: *W.File_Watcher(void), path: string, events: W.File_Change
 }
 
 main :: () {
-    made, ok := F.get_absolute_path(tprint("%/jai-watch-deleted", Files.temp_root()));
+    path := tprint("%/jai-watch-deleted", Files.temp_root());
+
+    U.delete_directory_tree(path);
+    assert(F.make_directory_if_it_does_not_exist(path, recursive = true));
+
+    // Named as the watcher will name it: Windows expands a short name such as `RUNNER~1` only for what exists.
+    made, ok := F.get_absolute_path(path);
 
     assert(ok);
     for *made if it.* == #char "\\" it.* = #char "/";
-
-    U.delete_directory_tree(made);
 
     first := tprint("%/first", made);
     second := tprint("%/second", made);

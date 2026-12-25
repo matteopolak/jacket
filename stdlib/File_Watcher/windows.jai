@@ -20,6 +20,7 @@ Directory_Info :: struct {
 // WinError.h values and signature are verified against official Microsoft SDK
 // documentation; these private bindings do not extend the Windows facade.
 ERROR_OPERATION_ABORTED :: 995;
+ERROR_ACCESS_DENIED :: 5;
 ERROR_IO_INCOMPLETE :: 996;
 ERROR_NOTIFY_ENUM_DIR :: 1022;
 ERROR_NOT_FOUND :: 1168;
@@ -71,7 +72,8 @@ retire_directory :: (info: *Directory_Info) -> bool {
                 return false;
             }
 
-            if error != ERROR_OPERATION_ABORTED report_windows("GetOverlappedResult canceled operation", error);
+            // A deleted folder's read has failed already, with access denied.
+            if error != ERROR_OPERATION_ABORTED && error != ERROR_ACCESS_DENIED report_windows("GetOverlappedResult canceled operation", error);
         }
 
         info.pending = false;
