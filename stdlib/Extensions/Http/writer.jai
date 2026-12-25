@@ -381,7 +381,9 @@ write_last_chunk :: (out: *[..] u8, trailers: [] Header_Field) -> bool {
     if !fields_ok(trailers) return false;
 
     for trailers {
-        if it.id == .CONTENT_LENGTH || it.id == .TRANSFER_ENCODING || it.id == .HOST return false;
+        id := ifx it.id == .UNKNOWN then lookup_header_name(it.name) else it.id;
+
+        if id == .CONTENT_LENGTH || id == .TRANSFER_ENCODING || id == .HOST return false;
     }
 
     put(out, "0\r\n");

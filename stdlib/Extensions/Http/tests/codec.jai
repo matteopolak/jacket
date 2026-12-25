@@ -480,6 +480,12 @@ test_writers :: () {
     write_chunk(*out, "hello");
     write_chunk(*out, "");
     write_chunk(*out, "0123456789abcdef");
+
+    // A field written by hand carries no id; its name still says what it is.
+    for string.["Host", "content-length", "Transfer-Encoding"] {
+        check(!write_last_chunk(*out, .[.{ name = it, value = "1" }]), tprint("a % trailer was written", it));
+    }
+
     check(write_last_chunk(*out, .[.{ name = "Digest", value = "sha-256=abc" }]), "last chunk with a trailer");
     text := text_of(out);
 
