@@ -162,6 +162,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 #### Standard library
 
 - **Breaking:** the enums of `xxHash` are `s32` on Windows, as Microsoft's C compiler has them.
+- **Breaking:** `xxHash` lengths on x86 and ARM are `u32`, the library's `size_t`.
 - `Extensions/File`'s `write` also takes a string.
 - **Breaking:** `Extensions/Testing`'s `expect` and `require` take `loc` by name, not by position.
 - **Breaking:** `Testing.run_tests` runs `.{ name, run }` cases; `jacket test`'s table is now `Registered_Test`.

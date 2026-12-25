@@ -273,6 +273,14 @@ def write(folder: Path, texts: dict[str, str], stale: set[str]) -> None:
         path.write_text(text, encoding="utf-8", newline="\n")
 
 
+def big_endian_stubs(folder: Path) -> None:
+    """Gives the glibc headers of little-endian PowerPC, in `folder`, the file a big-endian read includes.
+
+    Each ABI has a list of the functions its glibc does not implement, which declares nothing.
+    """
+    (folder / "stubs-64-v1.h").write_bytes((folder / "stubs-64-v2.h").read_bytes())
+
+
 def read_other_cpus(recipe: str, jacket: Path, out: Path, system: str) -> None:
     """Adds to `out` the declarations of `recipe` for the CPUs no release build covers, when `system` writes them."""
     library, own, wasm = LIBRARIES[recipe]
@@ -288,6 +296,8 @@ def read_other_cpus(recipe: str, jacket: Path, out: Path, system: str) -> None:
         environment = {}
         if not stand_ins:
             sysroot = generate.debian_sysroot(Manifest().pin("debian_sysroot"), cpu, multiarch)
+            if cpu == "powerpc64":
+                big_endian_stubs(sysroot / "usr/include/gnu")
             environment = {"JAIC_SYSROOT": str(sysroot)}
         recipe_tests.fill(jacket, out, recipe, own=lambda _: environment, declarations=(triple,))
     if wasm:

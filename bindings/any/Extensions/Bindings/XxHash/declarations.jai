@@ -22,11 +22,44 @@ XXH_errorcode :: enum u32 {
 XXH_versionNumber :: () -> u32 #c_call #foreign libxxhash;
 // 32-bit hash
 XXH32_hash_t :: u32;
-// Calculate the 32-bit hash of sequence "length" bytes stored at memory address "input". The memory
-// between input & input+length must be valid (allocated and read-accessible). "seed" can be used to
-// alter the result predictably. Speed on Core 2 Duo @ 3 GHz (single thread, SMHasher benchmark) :
-// 5.4 GB/s
-XXH32 :: (input: *void, length: u64, seed: u32) -> XXH32_hash_t #c_call #foreign libxxhash;
+#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
+    // Calculate the 32-bit hash of sequence "length" bytes stored at memory address "input". The memory
+    // between input & input+length must be valid (allocated and read-accessible). "seed" can be used to
+    // alter the result predictably. Speed on Core 2 Duo @ 3 GHz (single thread, SMHasher benchmark) :
+    // 5.4 GB/s
+    XXH32 :: (input: *void, length: u32, seed: u32) -> XXH32_hash_t #c_call #foreign libxxhash;
+    XXH32_update :: (statePtr: *XXH32_state_t, input: *void, length: u32) -> XXH_errorcode #c_call #foreign libxxhash;
+    // Calculate the 64-bit hash of sequence of length "len" stored at memory address "input". "seed"
+    // can be used to alter the result predictably. This function runs faster on 64-bit systems, but
+    // slower on 32-bit systems (see benchmark).
+    XXH64 :: (input: *void, length: u32, seed: u64) -> XXH64_hash_t #c_call #foreign libxxhash;
+    XXH64_update :: (statePtr: *XXH64_state_t, input: *void, length: u32) -> XXH_errorcode #c_call #foreign libxxhash;
+    XXH128 :: (data: *void, len: u32, seed: u64) -> XXH128_hash_t #c_call #foreign libxxhash;
+    // **Note:** variants without seed produce same result as variant with seed == 0
+    XXH3_64bits :: (data: *void, len: u32) -> XXH64_hash_t #c_call #foreign libxxhash;
+    XXH3_64bits_withSeed :: (data: *void, len: u32, seed: u64) -> XXH64_hash_t #c_call #foreign libxxhash;
+    XXH3_128bits :: (data: *void, len: u32) -> XXH128_hash_t #c_call #foreign libxxhash;
+    XXH3_128bits_withSeed :: (data: *void, len: u32, seed: u64) -> XXH128_hash_t #c_call #foreign libxxhash;
+} else {
+    // Calculate the 32-bit hash of sequence "length" bytes stored at memory address "input". The memory
+    // between input & input+length must be valid (allocated and read-accessible). "seed" can be used to
+    // alter the result predictably. Speed on Core 2 Duo @ 3 GHz (single thread, SMHasher benchmark) :
+    // 5.4 GB/s
+    XXH32 :: (input: *void, length: u64, seed: u32) -> XXH32_hash_t #c_call #foreign libxxhash;
+    XXH32_update :: (statePtr: *XXH32_state_t, input: *void, length: u64) -> XXH_errorcode #c_call #foreign libxxhash;
+    // Calculate the 64-bit hash of sequence of length "len" stored at memory address "input". "seed"
+    // can be used to alter the result predictably. This function runs faster on 64-bit systems, but
+    // slower on 32-bit systems (see benchmark).
+    XXH64 :: (input: *void, length: u64, seed: u64) -> XXH64_hash_t #c_call #foreign libxxhash;
+    XXH64_update :: (statePtr: *XXH64_state_t, input: *void, length: u64) -> XXH_errorcode #c_call #foreign libxxhash;
+    XXH128 :: (data: *void, len: u64, seed: u64) -> XXH128_hash_t #c_call #foreign libxxhash;
+    // **Note:** variants without seed produce same result as variant with seed == 0
+    XXH3_64bits :: (data: *void, len: u64) -> XXH64_hash_t #c_call #foreign libxxhash;
+    XXH3_64bits_withSeed :: (data: *void, len: u64, seed: u64) -> XXH64_hash_t #c_call #foreign libxxhash;
+    XXH3_128bits :: (data: *void, len: u64) -> XXH128_hash_t #c_call #foreign libxxhash;
+    XXH3_128bits_withSeed :: (data: *void, len: u64, seed: u64) -> XXH128_hash_t #c_call #foreign libxxhash;
+}
+
 XXH32_state_s :: struct {
  total_len_32: u32 #align 4;
  large_len: u32;
@@ -44,7 +77,6 @@ XXH32_createState :: () -> *XXH32_state_t #c_call #foreign libxxhash;
 XXH32_freeState :: (statePtr: *XXH32_state_t) -> XXH_errorcode #c_call #foreign libxxhash;
 XXH32_copyState :: (dst_state: *XXH32_state_t, src_state: *XXH32_state_t) -> void #c_call #foreign libxxhash;
 XXH32_reset :: (statePtr: *XXH32_state_t, seed: u32) -> XXH_errorcode #c_call #foreign libxxhash;
-XXH32_update :: (statePtr: *XXH32_state_t, input: *void, length: u64) -> XXH_errorcode #c_call #foreign libxxhash;
 XXH32_digest :: (statePtr: *XXH32_state_t) -> XXH32_hash_t #c_call #foreign libxxhash;
 // Canonical representation
 XXH32_canonical_t :: struct {
@@ -54,27 +86,44 @@ XXH32_canonicalFromHash :: (dst: *XXH32_canonical_t, hash: XXH32_hash_t) -> void
 XXH32_hashFromCanonical :: (src: *XXH32_canonical_t) -> XXH32_hash_t #c_call #foreign libxxhash;
 // 64-bit hash
 XXH64_hash_t :: u64;
-// Calculate the 64-bit hash of sequence of length "len" stored at memory address "input". "seed"
-// can be used to alter the result predictably. This function runs faster on 64-bit systems, but
-// slower on 32-bit systems (see benchmark).
-XXH64 :: (input: *void, length: u64, seed: u64) -> XXH64_hash_t #c_call #foreign libxxhash;
-XXH64_state_s :: struct {
- total_len: u64 #align 8;
- v1: u64;
- v2: u64;
- v3: u64;
- v4: u64;
- mem64: [4] u64;
- memsize: u32;
- reserved: [2] u32; // never read nor write, might be removed in a future version
+#if ARCHITECTURE == .X86 {
+    XXH64_state_s :: struct {
+     total_len: u64 #align 4;
+     v1: u64;
+     v2: u64;
+     v3: u64;
+     v4: u64;
+     mem64: [4] u64;
+     memsize: u32;
+     reserved: [2] u32; // never read nor write, might be removed in a future version
+    }
+    XXH128_hash_t :: struct {
+     low64: XXH64_hash_t #align 4;
+     high64: XXH64_hash_t;
+    }
+} else {
+    XXH64_state_s :: struct {
+     total_len: u64 #align 8;
+     v1: u64;
+     v2: u64;
+     v3: u64;
+     v4: u64;
+     mem64: [4] u64;
+     memsize: u32;
+     reserved: [2] u32; // never read nor write, might be removed in a future version
+    }
+    XXH128_hash_t :: struct {
+     low64: XXH64_hash_t #align 8;
+     high64: XXH64_hash_t;
+    }
 }
+
 // Streaming
 XXH64_state_t :: XXH64_state_s;
 XXH64_createState :: () -> *XXH64_state_t #c_call #foreign libxxhash;
 XXH64_freeState :: (statePtr: *XXH64_state_t) -> XXH_errorcode #c_call #foreign libxxhash;
 XXH64_copyState :: (dst_state: *XXH64_state_t, src_state: *XXH64_state_t) -> void #c_call #foreign libxxhash;
 XXH64_reset :: (statePtr: *XXH64_state_t, seed: u64) -> XXH_errorcode #c_call #foreign libxxhash;
-XXH64_update :: (statePtr: *XXH64_state_t, input: *void, length: u64) -> XXH_errorcode #c_call #foreign libxxhash;
 XXH64_digest :: (statePtr: *XXH64_state_t) -> XXH64_hash_t #c_call #foreign libxxhash;
 // Canonical representation
 XXH64_canonical_t :: struct {
@@ -82,17 +131,6 @@ XXH64_canonical_t :: struct {
 }
 XXH64_canonicalFromHash :: (dst: *XXH64_canonical_t, hash: XXH64_hash_t) -> void #c_call #foreign libxxhash;
 XXH64_hashFromCanonical :: (src: *XXH64_canonical_t) -> XXH64_hash_t #c_call #foreign libxxhash;
-XXH128_hash_t :: struct {
- low64: XXH64_hash_t #align 8;
- high64: XXH64_hash_t;
-}
-XXH128 :: (data: *void, len: u64, seed: u64) -> XXH128_hash_t #c_call #foreign libxxhash;
-// **Note:** variants without seed produce same result as variant with seed == 0
-XXH3_64bits :: (data: *void, len: u64) -> XXH64_hash_t #c_call #foreign libxxhash;
-XXH3_64bits_withSeed :: (data: *void, len: u64, seed: u64) -> XXH64_hash_t #c_call #foreign libxxhash;
-XXH3_128bits :: (data: *void, len: u64) -> XXH128_hash_t #c_call #foreign libxxhash;
-XXH3_128bits_withSeed :: (data: *void, len: u64, seed: u64) -> XXH128_hash_t #c_call #foreign libxxhash;
-
 #scope_file
 #assert(size_of(XXH32_state_s) == 48);
 #assert(align_of(XXH32_state_s) == 4);
@@ -108,8 +146,16 @@ XXH3_128bits_withSeed :: (data: *void, len: u64, seed: u64) -> XXH128_hash_t #c_
 #assert(size_of(XXH32_canonical_t) == 4);
 #assert(align_of(XXH32_canonical_t) == 1);
 #assert(offset_of(XXH32_canonical_t, "digest") == 0);
-#assert(size_of(XXH64_state_s) == 88);
-#assert(align_of(XXH64_state_s) == 8);
+#if ARCHITECTURE == .X86 {
+    #assert(size_of(XXH64_state_s) == 84);
+    #assert(align_of(XXH64_state_s) == 4);
+    #assert(align_of(XXH128_hash_t) == 4);
+} else {
+    #assert(size_of(XXH64_state_s) == 88);
+    #assert(align_of(XXH64_state_s) == 8);
+    #assert(align_of(XXH128_hash_t) == 8);
+}
+
 #assert(offset_of(XXH64_state_s, "total_len") == 0);
 #assert(offset_of(XXH64_state_s, "v1") == 8);
 #assert(offset_of(XXH64_state_s, "v2") == 16);
@@ -122,6 +168,5 @@ XXH3_128bits_withSeed :: (data: *void, len: u64, seed: u64) -> XXH128_hash_t #c_
 #assert(align_of(XXH64_canonical_t) == 1);
 #assert(offset_of(XXH64_canonical_t, "digest") == 0);
 #assert(size_of(XXH128_hash_t) == 16);
-#assert(align_of(XXH128_hash_t) == 8);
 #assert(offset_of(XXH128_hash_t, "low64") == 0);
 #assert(offset_of(XXH128_hash_t, "high64") == 8);
