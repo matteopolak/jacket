@@ -30,6 +30,7 @@ main :: () {
 
     replaces_the_file_whole(tprint("%/whole", root));
     formats_a_file_once(tprint("%/once", root));
+    resolves_dots_before_settings(tprint("%/dots", root));
     print("ok\n");
 }
 
@@ -98,6 +99,22 @@ formats_a_file_once :: (directory: string) {
     put(directory, "src/b.jai", MESSY);
     expect(directory, "ln -s src/a.jai link.jai", 0);
     expect(directory, "\"$JAIFMT\" --check src src/a.jai ./src/a.jai link.jai \"$PWD/src\"", 1, "src/a.jai:1\nsrc/b.jai:1\n");
+}
+
+// The settings are those of the folder a path leads to, not of a folder it only passes through.
+resolves_dots_before_settings :: (directory: string) {
+    put(directory, "a/jacket.toml", "[format]\nindent-width = 2\nignore = [\"gen\"]\n");
+    put(directory, "a/gen/b.jai", MESSY);
+    put(directory, "x.jai", MESSY);
+    put(directory, "other/jacket.toml", "[format]\nindent-width = 3\n");
+    put(directory, "other/deep/c.jai", MESSY);
+    put(directory, "other/y.jai", MESSY);
+    expect(directory, "cd a && \"$JAIFMT\" ../x.jai", 0);
+    expect_file(directory, "x.jai", TIDY);
+    expect(directory, "cd a && \"$JAIFMT\" --is-ignored ./gen/b.jai", 0);
+    // `..` after a link to a folder is the parent of the folder the link leads to, as for every program.
+    expect(directory, "cd a && ln -s ../other/deep link && \"$JAIFMT\" link/../y.jai", 0);
+    expect_file(directory, "other/y.jai", "f :: () {\n   x := 1;\n}\n");
 }
 
 //= stdout

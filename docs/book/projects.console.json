@@ -21,7 +21,7 @@
     [
       {
         "command": "jacket fmt --check .",
-        "output": "./module.jai:5\n\u001b[1;36mhelp\u001b[0m: run again without --check to format them; each rule is described at https://jacket.matteopolak.com/format-rules"
+        "output": "module.jai:5\n\u001b[1;36mhelp\u001b[0m: run again without --check to format them; each rule is described at https://jacket.matteopolak.com/format-rules"
       }
     ],
     [

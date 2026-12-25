@@ -95,7 +95,7 @@ total :: (history: [] float64) -> float64 {
 
 ```console cwd=../examples/projects/lint/calc fails
 $ jacket fmt --check .
-./module.jai:5
+module.jai:5
 help: run again without --check to format them; each rule is described at https://jacket.matteopolak.com/format-rules
 ```
 

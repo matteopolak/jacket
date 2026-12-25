@@ -220,16 +220,30 @@ print_error :: (format: string, args: ..Any) {
     print(format, ..args, to_standard_error = true);
 }
 
-// Paths are kept with forward slashes, which Windows accepts too; `C:/...` counts as absolute.
+// Paths are kept with forward slashes, which Windows accepts too; `C:/...` counts as absolute. `.` and `..` are gone from
+// the result, so walking up from it visits the folders that really hold the file.
 absolute_path :: (path: string) -> string {
-    slashed := replace(path, "\\", "/",, temp);
-    if begins_with(slashed, "/") || (slashed.count > 1 && slashed[1] == #char ":") {
-        return copy_string(trim_trailing_slashes(slashed));
+    full := replace(path, "\\", "/",, temp);
+
+    if !begins_with(full, "/") && !(full.count > 1 && full[1] == #char ":") {
+        full = tprint("%/%", replace(get_working_directory(), "\\", "/",, temp), full);
     }
 
-    cwd := replace(get_working_directory(), "\\", "/",, temp);
+    parts := split(full, "/",, temp);
 
-    return copy_string(trim_trailing_slashes(tprint("%/%", cwd, slashed)));
+    for < parts {
+        if it != ".." continue;
+
+        // Up to the last `..` the file system answers, since a `..` after a symbolic link is not the name before it.
+        passed := join(..array_view(parts, 0, it_index + 1), separator = "/",, temp);
+        folder, ok := get_absolute_path(passed);
+
+        if ok full = tprint("%/%", folder, join(..array_view(parts, it_index + 1), separator = "/",, temp));
+
+        break;
+    }
+
+    return copy_string(Files.normalize(full));
 }
 
 // `path` relative to the working directory when it lies inside it, for messages.
@@ -237,13 +251,6 @@ shown :: (path: string) -> string {
     cwd := tprint("%/", replace(get_working_directory(), "\\", "/",, temp));
     if begins_with(path, cwd) return slice(path, cwd.count, path.count - cwd.count);
     return path;
-}
-
-trim_trailing_slashes :: (path: string) -> string {
-    result := path;
-    while result.count > 1 && result[result.count - 1] == #char "/" result.count -= 1;
-    while begins_with(result, ".") result = slice(result, 2, result.count - 2);
-    return result;
 }
 
 config_for :: (path: string, explicit_config: *Format_Config, totals: *Totals) -> *Format_Config {
