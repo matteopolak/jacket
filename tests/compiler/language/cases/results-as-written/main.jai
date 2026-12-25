@@ -118,6 +118,14 @@ shared :: () -> Shared {
 
 SHARED :: #run shared();
 
+Sized :: struct {
+    x: int;
+}
+
+operator == :: (a: Sized, b: int) -> bool #symmetric {
+    return a.x == b;
+}
+
 main :: () {
     assert(picked(2) == pick(2), "#procedure_of_call took %", picked(2));
 
@@ -186,6 +194,10 @@ main :: () {
     one, two: Flag;
     one, two |= .B, .A;
     assert(one == .B && two == .A, "paired compound assignment gave % %", one, two);
+
+    sized := Sized.{ 3 };
+
+    assert(!(3 != sized) && 4 != sized, "!= with the operands of a #symmetric == exchanged");
 
     print("ok\n");
 }

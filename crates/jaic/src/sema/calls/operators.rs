@@ -571,12 +571,14 @@ impl Compiler {
                 continue;
             }
 
-            if !negate {
-                symmetric = found
-                    .iter()
-                    .copied()
-                    .filter(|&p| self.proc(p).lit.header.flags.symmetric())
-                    .collect();
+            let swappable: Vec<ProcId> = found
+                .iter()
+                .copied()
+                .filter(|&p| self.proc(p).lit.header.flags.symmetric())
+                .collect();
+
+            if !swappable.is_empty() {
+                symmetric.push((swappable, negate));
             }
 
             attempts.push(OperatorAttempt {
@@ -587,11 +589,12 @@ impl Compiler {
             });
         }
 
-        if !symmetric.is_empty() {
+        // Swapped after every written order: `3 != v` is `!(v == 3)` with a `#symmetric` `==`.
+        for (procs, negate) in symmetric {
             attempts.push(OperatorAttempt {
-                procs: symmetric,
+                procs,
                 args: vec![args[1].clone(), args[0].clone()],
-                negate: false,
+                negate,
                 swapped: true,
             });
         }
