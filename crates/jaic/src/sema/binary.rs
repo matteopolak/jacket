@@ -142,8 +142,8 @@ impl Compiler {
     ) -> Result<Operand> {
         let Binary {
             op,
-            a,
             b,
+            ..
         } = node;
 
         self.reject_missing_operator(scope, node, &lhs, &rhs, span)?;
@@ -176,17 +176,8 @@ impl Compiler {
         }
 
         if self.ty.types.is_pointer(rty) && op == BinOp::Add && self.ty.types.is_integer(lty) {
-            return self.check_binary(
-                f,
-                scope,
-                Binary {
-                    op,
-                    a: b,
-                    b: a,
-                },
-                expected,
-                span,
-            );
+            // Both operands are evaluated already, in the order written.
+            return self.pointer_offset(f, op, rhs, lhs, span);
         }
 
         if op == BinOp::Sub && self.ty.types.is_pointer(rty) && self.ty.types.is_integer(lty) {

@@ -184,6 +184,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 
 #### Language and compiler
 
+- `n + pointer` no longer evaluates its operands twice.
 - A sign-bit flag reads negative, and named decimal constants no longer wrap.
 - Padding in a struct that `#run` returns is zero, so building the same program again gives the same bytes.
 - Printing deeply nested values on a fiber no longer overflows the interpreter's stack.

@@ -218,5 +218,12 @@
     "mode": "native",
     "expected_stdout": "7 true\n",
     "covers": "a procedure value converts to *void without a cast"
+  },
+  {
+    "name": "evaluated-once",
+    "main": "cases/evaluated-once/main.jai",
+    "mode": "interp",
+    "expected_stdout": "ok\n",
+    "covers": "operands and targets written once are evaluated once, in the order written"
   }
 ]
