@@ -1922,7 +1922,10 @@ test_file_modes_and_offsets :: () {
     // Append adds to the end of what is there.
     file, error = Io.open_file(path, .APPEND);
     assert(error == .NONE);
-    Io.write(*file, "++");
+    Io.write(*file, "+");
+    assert(file.position == 14, "the position after appending is %", file.position);
+    Io.write(*file, "+");
+    assert(file.position == 15, "the position after appending is %", file.position);
     Io.close(*file);
 
     content, read_error := Io.read_file(path);

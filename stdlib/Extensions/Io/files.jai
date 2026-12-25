@@ -255,7 +255,10 @@ write_some :: (file: *Io_File, data: [] u8) -> s64, Io_Error {
 
     if error != .NONE return 0, error;
 
-    file.position += count;
+    // Another writer may have added to the file too, so its size says where this write ended.
+    size := ifx file.append then sys_file_size(file.handle.fd) else -1;
+
+    file.position = ifx size >= 0 then size else file.position + count;
 
     return count, .NONE;
 }
