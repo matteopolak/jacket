@@ -3,7 +3,7 @@
 //! Every `#import` and `#load` is followed from the starting files, whatever `#if` it is under (a
 //! binding imported for another system is fetched too), except the branch of a module parameter
 //! that no import turns on.
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
 use jaic::lexer::{P, Tok, Token, lex};
@@ -14,8 +14,8 @@ const PREFIX: &str = "Extensions/Bindings/";
 
 /// What the walk from the starting files found.
 pub(super) struct Reached {
-    /// The `<Name>`s of the `Extensions/Bindings/<Name>` imports.
-    pub bindings: BTreeSet<String>,
+    /// The `<Name>`s of the `Extensions/Bindings/<Name>` imports, each with the files that import it.
+    pub bindings: BTreeMap<String, Vec<PathBuf>>,
     /// A starting file, or a file one loads, adds a file to the build whose path only the
     /// compiler can work out.
     pub unfollowed: bool,
@@ -28,7 +28,7 @@ pub(super) struct Reached {
 /// Every `#if` branch is followed but one: `#if NAME {`, where `NAME` is a parameter of the
 /// module that is `false` by default and that no import passes anything else.
 pub(super) fn bindings(files: &[PathBuf], import_dirs: &[PathBuf]) -> Reached {
-    let mut found = BTreeSet::new();
+    let mut found: BTreeMap<String, Vec<PathBuf>> = BTreeMap::new();
     let mut unfollowed = false;
     let mut seen = BTreeSet::new();
     // The files still to read, and whether each is the program's own rather than a module's.
@@ -78,7 +78,13 @@ pub(super) fn bindings(files: &[PathBuf], import_dirs: &[PathBuf]) -> Reached {
                 Target::Module(name, on) => {
                     if let Some(rest) = name.strip_prefix(PREFIX) {
                         // A recipe's second module (`Vulkan/No_Prototypes`) is the same library.
-                        found.extend(rest.split('/').next().map(str::to_string));
+                        if let Some(library) = rest.split('/').next() {
+                            found
+                                .entry(library.to_string())
+                                .or_default()
+                                .push(file.clone());
+                        }
+
                         continue;
                     }
 
@@ -114,7 +120,7 @@ pub fn not_built(
 
         import
             .strip_prefix(PREFIX)
-            .is_some_and(|module| imported.contains(module))
+            .is_some_and(|module| imported.contains_key(module))
             && !folders
                 .iter()
                 .any(|dir| dir.join(&import).join("module.jai").is_file())
@@ -376,8 +382,8 @@ mod tests {
         .unwrap();
 
         assert_eq!(
-            bindings(&[main], &[]).bindings,
-            BTreeSet::from(["Vulkan".to_string()])
+            bindings(std::slice::from_ref(&main), &[]).bindings,
+            BTreeMap::from([("Vulkan".to_string(), vec![main])])
         );
     }
 
@@ -415,7 +421,7 @@ mod tests {
 
             bindings(&[file], &[])
                 .bindings
-                .into_iter()
+                .into_keys()
                 .collect::<Vec<_>>()
         };
 

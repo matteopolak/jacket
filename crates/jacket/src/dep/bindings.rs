@@ -1043,16 +1043,30 @@ pub(super) fn sync(
     }
 
     let recipes = Recipe::all().map_err(DepError::new)?;
+    let defaults = jaic::project::default_bindings_dir(&stdlib);
     let mut wanted = Vec::new();
 
-    for module in imported {
+    for (module, importers) in imported {
         let import = format!("Extensions/Bindings/{module}");
         let found = recipes
             .iter()
             .find(|r| r.import() == import)
             .ok_or_else(|| DepError::new(format!("no recipe writes `{import}`")))?;
 
+        // The standard library's own import of a library the project has no entry for reads the
+        // declarations that come with it, and links the library that does.
+        if !project.config.dependencies.contains_key(found.name())
+            && importers.iter().all(|file| file.starts_with(&stdlib))
+            && defaults.as_deref().is_some_and(|dir| found.ships_in(dir))
+        {
+            continue;
+        }
+
         wanted.push(found);
+    }
+
+    if wanted.is_empty() {
+        return Ok(Vec::new());
     }
 
     let mut targets = Vec::new();

@@ -454,15 +454,13 @@ pub(crate) fn holds(dir: &Path, resolved: &Resolved) -> bool {
         .join(&resolved.module)
         .join("module.jai");
 
-    std::fs::read_to_string(module).is_ok_and(|text| text.starts_with(&header(resolved)))
+    std::fs::read_to_string(module)
+        .is_ok_and(|text| text.starts_with(&header(&resolved.name, &resolved.version)))
 }
 
 /// The first words of a built module's `module.jai`.
-fn header(resolved: &Resolved) -> String {
-    format!(
-        "// {} {}, written by jacket",
-        resolved.name, resolved.version
-    )
+fn header(name: &str, version: &impl std::fmt::Display) -> String {
+    format!("// {name} {version}, written by jacket")
 }
 
 /// Copies a built module's folder.
@@ -657,6 +655,12 @@ impl Cache {
 }
 
 impl Recipe {
+    /// Whether the import folder `dir` holds the version jacket ships.
+    pub(crate) fn ships_in(&self, dir: &Path) -> bool {
+        std::fs::read_to_string(dir.join(self.import()).join("module.jai"))
+            .is_ok_and(|text| text.starts_with(&header(self.name(), &self.shipped_version())))
+    }
+
     /// The targets a release made on `host` has the library for.
     pub(super) fn shipped_targets(&self, host: Target) -> Result<Vec<Target>, String> {
         let mut found = Vec::new();
@@ -1059,7 +1063,7 @@ fn finish(
 
         format!(
             "{} from its recipe. Do not edit.\n\n{loads}{}",
-            header(resolved),
+            header(&resolved.name, &resolved.version),
             links(needs)
         )
     };

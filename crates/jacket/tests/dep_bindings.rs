@@ -469,6 +469,58 @@ fn sync_follows_imports_into_stdlib_modules() {
     assert_eq!(world.server.asked(), ["/small-1.0.0.tar.gz"]);
 }
 
+/// The standard library comes with the declarations its modules import, so only a program that
+/// imports or adds the library itself has it built.
+#[test]
+fn sync_leaves_a_stdlib_module_the_declarations_it_comes_with() {
+    let world = World::new();
+    let root = world.project.root.path().to_path_buf();
+    let write = |path: &str, text: &str| {
+        let path = root.join(path);
+
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, text).unwrap();
+    };
+
+    write("stdlib/Preload.jai", "");
+    write(
+        "stdlib/Wrapper/module.jai",
+        "using Bindings :: #import \"Extensions/Bindings/Small\";\n",
+    );
+    write(
+        "bindings/any/Extensions/Bindings/Small/module.jai",
+        "// small 1.0.0, written by jacket from its recipe. Do not edit.\n",
+    );
+    write("not-a-generator", "");
+    let stdlib = root.join("stdlib");
+    let dummy = root.join("not-a-generator");
+    let sync = || {
+        world.jacket_with(
+            &["dep", "sync"],
+            &[
+                ("JACKET_BINDGEN", dummy.to_str().unwrap()),
+                ("JAIC_STDLIB", stdlib.to_str().unwrap()),
+            ],
+        )
+    };
+
+    world.main("#import \"Wrapper\";\nmain :: () {}\n");
+    ok(&sync());
+    assert!(world.server.asked().is_empty());
+
+    world.main("#import \"Wrapper\";\n#import \"Extensions/Bindings/Small\";\nmain :: () {}\n");
+    sync();
+    assert_eq!(world.server.asked(), ["/small-1.0.0.tar.gz"]);
+
+    world.main("#import \"Wrapper\";\nmain :: () {}\n");
+    ok(&world.jacket(&["dep", "add", "small@^1"]));
+    sync();
+    assert_eq!(
+        world.server.asked(),
+        ["/small-1.0.0.tar.gz", "/small-1.1.0.tar.gz"]
+    );
+}
+
 /// `jacket init` makes `build.jai` the entry and has it add `main.jai`.
 #[test]
 fn sync_follows_the_files_a_build_script_adds() {
