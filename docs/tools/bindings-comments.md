@@ -261,4 +261,4 @@ The rules were checked against Doxygen's "Documenting the code" chapter and comm
 
 ## Regeneration
 
-`lz4`, `stb_image`, `stb_image_resize`, `stb_vorbis`, `WebGPU` and `Linux` have been regenerated with these rules. The other bindings read headers that couldn't be downloaded at the time, so they keep the comments of their last run until `generate.py` runs again.
+`lz4`, `stb_image`, `stb_vorbis`, `WebGPU` and `Linux` have been regenerated with these rules. The other bindings read headers that couldn't be downloaded at the time, so they keep the comments of their last run until `generate.py` runs again.

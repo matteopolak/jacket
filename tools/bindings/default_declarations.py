@@ -55,6 +55,7 @@ class Default(NamedTuple):
 # The recipes with a text in the repository.
 LIBRARIES = {
     "gl": Default(None),
+    "stb_image_resize": Default("stb_image_resize", ("windows",)),
     "stb_image_write": Default("stb_image_write"),
     "xxhash": Default("xxhash070", ("windows",)),
 }

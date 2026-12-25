@@ -322,12 +322,6 @@ MODULES :: Module.[
         preamble = "libstb_image :: #library,system \"stb_image\";\n// C's stream type; only pointers to it cross the API.\nFILE :: struct {}",
     },
     .{
-        name = "stb_image_resize",
-        headers = .["stb/deprecated/stb_image_resize.h"],
-        library = "libstb_image_resize",
-        preamble = "libstb_image_resize :: #library,system \"stb_image_resize\";",
-    },
-    .{
         name = "stb_vorbis",
         headers = .["stb/stb_vorbis.c"],
         defines = .["STB_VORBIS_HEADER_ONLY"],
