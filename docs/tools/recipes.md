@@ -287,7 +287,9 @@ include = ["include", "@sdl3/include"]
 
 These are errors: a name that is no recipe, a recipe that needs itself (also through others), a range that is not one, a name that is also a source's, and `[dependencies]` in a recipe that builds with CMake.
 
-The raylib recipe still carries its own copy of GLFW, so one program cannot link glfw with raylib.
+The raylib recipe compiles a GLFW of its own, with other symbol names, so a program can link it and the glfw recipe.
+A raylib window cannot be driven through the GLFW module. On Windows, initialize only one of the two at a time:
+both register a window class of the same name.
 
 ### Headers beside the recipe
 

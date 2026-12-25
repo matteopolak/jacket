@@ -173,7 +173,7 @@ def imported(recipe: str, known: dict[str, str]) -> list[str]:
     """The other recipes whose modules the test programs of `recipe` import.
 
     >>> imported("raylib", modules())
-    ['lz4', 'stb', 'xxhash']
+    ['glfw', 'lz4', 'stb', 'xxhash']
     >>> imported("lz4", modules())
     []
     """
@@ -184,12 +184,6 @@ def imported(recipe: str, known: dict[str, str]) -> list[str]:
     return sorted(found - {recipe})
 
 
-# Copies of one library that wait for recipe dependencies to be one: the recipes, and which names are the copy's.
-PENDING = (
-    ({"glfw", "raylib"}, lambda symbol: symbol.lstrip("_").startswith("glfw")),
-)
-
-
 def clashes(defined: dict[str, set[str]]) -> list[str]:
     """What two libraries both define, given each recipe's global symbols."""
     owners: dict[str, list[str]] = {}
@@ -197,7 +191,7 @@ def clashes(defined: dict[str, set[str]]) -> list[str]:
         for symbol in symbols:
             owners.setdefault(symbol, []).append(name)
     return sorted(f"{' and '.join(names)} both define {symbol}" for symbol, names in owners.items()
-                  if len(names) > 1 and not any(set(names) <= copies and copy(symbol) for copies, copy in PENDING))
+                  if len(names) > 1)
 
 
 def defined_symbols(filled: Path) -> dict[str, set[str]]:

@@ -193,13 +193,6 @@ class Clashes(unittest.TestCase):
         defined = {"lz4": {"LZ4_compress", "XXH32"}, "xxhash": {"XXH32", "XXH64"}, "lua": {"lua_close"}}
         self.assertEqual(tests.clashes(defined), ["lz4 and xxhash both define XXH32"])
 
-    def test_copies_that_wait_for_recipe_dependencies_are_allowed_between_their_libraries_only(self):
-        defined = {"glfw": {"glfwInit"}, "raylib": {"glfwInit"}}
-        self.assertEqual(tests.clashes(defined), [])
-        self.assertEqual(tests.clashes({"ktx": {"glfwInit"}, "raylib": {"glfwInit"}}),
-                         ["ktx and raylib both define glfwInit"])
-
-
 
 class Sdk(unittest.TestCase):
     DECLARATIONS = '#assert(size_of(A) == 8);\n#assert(align_of(A) == 8);\n#assert(size_of(New) == 4);\n'

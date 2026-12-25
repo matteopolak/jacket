@@ -213,7 +213,10 @@ pub(super) const SHIPPED: &[Shipped] = &[
     (
         "raylib",
         include_str!("../../../../tools/bindings/recipes/raylib.toml"),
-        &[],
+        &[(
+            "glfw-names.h",
+            include_str!("../../../../tools/bindings/recipes/raylib/glfw-names.h"),
+        )],
     ),
     (
         "recast",

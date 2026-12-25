@@ -36,6 +36,8 @@ record-constants = ["src/raylib.h"]
 
 [build]
 include = ["src", "src/external/glfw/include"]
+headers = ["glfw-names.h"]
+forced-includes = ["glfw-names.h"]
 defines = [
     "PLATFORM_DESKTOP",
     "GRAPHICS_API_OPENGL_33",
@@ -150,7 +152,7 @@ unit-flags = { "src/rglfw.c" = ["-D_GLFW_X11"], "src/raudio.c" = ["-DMA_API=stat
 
 # BUILD_LIBTYPE_SHARED exports the API from the DLL.
 [build.windows]
-defines = ["BUILD_LIBTYPE_SHARED"]
+defines = ["BUILD_LIBTYPE_SHARED", "_GLFW_WNDCLASSNAME=L\"raylib\""]
 libraries = ["user32", "gdi32", "shell32", "winmm", "opengl32"]
 unit-flags = { "src/raudio.c" = ["-DMA_API=static"] }
 
