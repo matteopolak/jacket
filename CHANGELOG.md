@@ -704,6 +704,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - `Extensions/File`: `trash` leaves no `.trashinfo` file when the move fails.
 - `Extensions/Io`: closing a socket on another thread wakes the fibers that wait on it with `.CLOSED`.
 - `Extensions/Gltf` checks a file in time that grows with its size, however often its parts are shared
+- `decode_ico` no longer decodes the same broken picture again for each entry that names it
 
 #### Bindings
 
