@@ -346,8 +346,6 @@ copy_matchers :: (matchers: [] Matcher) -> [] Matcher {
 
 // What `Any` holds, however many Any wrappers and variants are around it.
 unwrapped :: (original: Any) -> Any {
-    if !original.type return original;
-
     value := underlying(original);
     while value.type.type == .ANY {
         value = underlying((cast(*Any) value.value_pointer).*);
@@ -546,7 +544,7 @@ holds :: (original: Any, matcher: Matcher) -> bool {
 // A value as it reads in a message: strings quoted, everything else as it prints.
 show :: (value: Any) -> string {
     shown := unwrapped(value);
-    if !shown.type return "";
+    if shown.type.type == .VOID return "an empty Any";
     if shown.type.type == .STRING return quoted((cast(*string) shown.value_pointer).*);
     return tprint("%", shown);
 }

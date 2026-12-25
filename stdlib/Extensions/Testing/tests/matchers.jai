@@ -229,3 +229,22 @@ matchers_work_on_any_value :: () {
         passing(it, not(is_empty()));
     }
 } @test
+
+an_empty_any_is_a_value :: () {
+    empty: Any;
+    five: Any = 5;
+
+    expect_equal(empty, empty);
+    assert_that(empty, is(empty));
+    assert_that(empty, not(is(five)));
+    assert_that(five, not(is(empty)));
+    assert_that(empty, not(any_of(is_empty(), is_null(), is_true(), greater_than(3), near(1.0, 2.0), has_length(0), each(is(2)), contains("a"))));
+    expect_equal(explain(empty, is(five)), "expected an empty Any to equal 5");
+} @test
+
+an_empty_any_differs :: () {
+    empty: Any;
+    five: Any = 5;
+
+    expect_equal(five, empty);
+} @test @should_fail("got a s64 (5), want an empty Any")

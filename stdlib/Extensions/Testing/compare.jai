@@ -73,7 +73,13 @@ describe_difference :: (got: Any, want: Any) -> string {
     if g.type.type == .ARRAY && w.type.type == .ARRAY return array_difference(g, w);
 
     if g.type.type != w.type.type && !(is_number(g) && is_number(w)) {
-        return tprint("got a % (%), want a % (%)", type_name(g), g, type_name(w), w);
+        typed :: (value: Any) -> string {
+            if value.type.type == .VOID return "an empty Any";
+
+            return tprint("a % (%)", type_name(value), value);
+        }
+
+        return tprint("got %, want %", typed(g), typed(w));
     }
 
     builder: String_Builder;
@@ -90,8 +96,10 @@ describe_difference :: (got: Any, want: Any) -> string {
 
 #scope_module
 
-// Variants compare as what they are variants of.
+// Variants compare as what they are variants of. An empty `Any` is a `void`: it has a type then, and equals only another one.
 underlying :: (original: Any) -> Any {
+    if !original.type return .{ type_info(void), null };
+
     value := original;
     while value.type.type == .VARIANT {
         value.type = (cast(*Type_Info_Variant) value.type).variant_of;
