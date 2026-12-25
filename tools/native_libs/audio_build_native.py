@@ -293,6 +293,9 @@ def build(target, out, cc, ar, mingw=False, runtime=False, require_device=False,
             "native_execution": False, "object_sha256": sha256_file(
                 (out / ("windows-abi" + objext)))}, indent=2) + "\n", encoding="utf-8")
         print(f"{target}: public SDK ABI prefix/layout assertions compiled; no runtime implied.", flush=True)
+        com_test = out / "native-com-test.exe"
+        command([*cc, *flags, "-Wall", "-Wextra", "-Werror", "-DNDEBUG",
+                 ROOT / "stdlib/Sound_Player/tests/native/windows-com.c", "-o", com_test, *libraries])
     failure_test = out / ("native-close-test.exe" if windows else "native-close-test")
     command([*cc, *flags, "-Wall", "-Wextra", "-Werror", "-DNDEBUG",
              ROOT / "stdlib/Sound_Player/tests/failure-injection/sdk-close.c",
@@ -317,6 +320,10 @@ def build(target, out, cc, ar, mingw=False, runtime=False, require_device=False,
         routing = subprocess.run([str(routing_test)], cwd=out, env=environment, capture_output=True, text=True, timeout=30, encoding="utf-8")
         write_runtime_receipt(out, "audio-routing-runtime.json", controlled_runtime_receipt(
             routing, target, "controlled channel-byte routing (no device)"))
+        if windows:
+            com = subprocess.run([str(com_test)], cwd=out, env=environment, capture_output=True, text=True, timeout=30, encoding="utf-8")
+            write_runtime_receipt(out, "audio-com-runtime.json", controlled_runtime_receipt(
+                com, target, "real COM apartments across threads (no device)"))
         result = subprocess.run([str(executable), *(["--require-device"] if require_device else [])],
                                 cwd=out, env=environment, capture_output=True, text=True, timeout=30, encoding="utf-8")
         record = sdk_runtime_receipt(result, target, require_device, environment)

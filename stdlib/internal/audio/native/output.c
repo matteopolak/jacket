@@ -30,6 +30,7 @@
 #include <mmdeviceapi.h>
 #include <audioclient.h>
 #include <propsys.h>
+#include <combaseapi.h>
 #elif defined(__APPLE__)
 #include <AudioToolbox/AudioToolbox.h>
 #include <CoreAudio/CoreAudio.h>
@@ -85,7 +86,8 @@ struct AudioOutput {
     UINT32 buffer_frames;
     /* The default endpoint the stream opened on; a different default means the device changed. */
     WCHAR *endpoint;
-    int com_initialized;
+    /* Keeps the multithreaded apartment alive while the stream is open; null when none was taken. */
+    CO_MTA_USAGE_COOKIE com_usage;
     /* The timer period begun at open, so the producer's short sleeps are short; 0 for none. */
     UINT timer_period;
 #elif defined(__APPLE__)
@@ -138,6 +140,18 @@ static int com_enter(void) {
     HRESULT result = CoInitializeEx(NULL, COINIT_MULTITHREADED);
     if (result == S_OK || result == S_FALSE) return 1;
     return result == RPC_E_CHANGED_MODE ? 0 : -1;
+}
+
+/* COM for as long as a stream is open. CoInitialize counts per thread, and a stream is opened, polled
+   and closed on whichever thread is producing then, so the stream holds the process's multithreaded
+   apartment instead, which any thread may give back. Returns -1 on failure. */
+static int com_hold(CO_MTA_USAGE_COOKIE *usage) {
+    *usage = NULL;
+    return FAILED(CoIncrementMTAUsage(usage)) ? -1 : 0;
+}
+
+static void com_release(CO_MTA_USAGE_COOKIE usage) {
+    if (usage) CoDecrementMTAUsage(usage);
 }
 
 /* The default render endpoint, or null with `*error` set. Windows keeps a default per role; a machine
@@ -588,7 +602,7 @@ JAI_AUDIO_API int audio_output_close(AudioOutput *output) {
     if (output->render) IAudioRenderClient_Release(output->render);
     if (output->client) IAudioClient_Release(output->client);
     if (output->endpoint) CoTaskMemFree(output->endpoint);
-    if (output->com_initialized) CoUninitialize();
+    com_release(output->com_usage);
     if (output->timer_period) timeEndPeriod(output->timer_period);
 #elif defined(__APPLE__)
     if (output->queue) error = (int)AudioQueueDispose(output->queue, true);
@@ -623,9 +637,7 @@ JAI_AUDIO_API AudioOutput *audio_output_open(int rate, int channels, int *error)
     for (int i = 0; i < SLOT_COUNT; ++i) atomic_init(&output->occupied[i], 0);
 #endif
 #if defined(_WIN32)
-    int com = com_enter();
-    if (com < 0) *error = -4;
-    output->com_initialized = com > 0;
+    if (com_hold(&output->com_usage)) *error = -4;
     IMMDevice *device = *error ? NULL : default_endpoint(error);
     if (device && FAILED(IMMDevice_GetId(device, &output->endpoint))) output->endpoint = NULL;
     if (device) {
