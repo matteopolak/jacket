@@ -670,6 +670,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - `Extensions/File` `copy_tree` refuses a destination inside its source when a link leads there.
 - `Extensions/File` `copy` with `overwrite` removes what it wrote when it fails.
 - `Extensions/File` `read_all` and `read_text` no longer crash with the largest `max_size`.
+- `run_command` no longer uses a full processor core while a program that closed its output runs on.
 
 #### Bindings
 

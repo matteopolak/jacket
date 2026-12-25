@@ -111,7 +111,8 @@ run_command :: (args: ..string, working_directory := "", capture_and_return_outp
             wait_time = clamp(remaining, 0, wait_time);
         }
 
-        if capture_and_return_output {
+        // With both pipes at their end there is only the program itself to wait for.
+        if capture_and_return_output && !(process.output.eof && process.error.eof) {
             stdout: [16384] u8;
             stderr: [16384] u8;
             read_ok, out_count, error_count := read_from_process(*process, stdout, stderr, wait_time);
