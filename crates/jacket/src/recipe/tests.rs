@@ -985,6 +985,31 @@ fn a_notice_in_line_comments_is_gathered_whole() {
     );
 }
 
+/// A header that names its licence only by identifier, as `pl_mpeg`'s does, keeps that comment; finding
+/// no notice at all is an error, never an empty file beside the library.
+#[test]
+fn a_licence_identifier_is_a_notice_and_no_notice_is_an_error() {
+    let tree = TempDir::new("recipe-spdx-notices");
+
+    std::fs::write(
+        tree.path().join("a.h"),
+        "/*\nSPDX-License-Identifier: MIT\nAnn\n*/\n/* adds */\n",
+    )
+    .unwrap();
+    std::fs::write(tree.path().join("b.h"), "/* adds */\n").unwrap();
+
+    let gathered = super::notices::gather(tree.path(), &["a.h".into()]).unwrap();
+
+    assert_eq!(
+        gathered,
+        "a.h\n\n/*\nSPDX-License-Identifier: MIT\nAnn\n*/\n"
+    );
+
+    let error = super::notices::gather(tree.path(), &["b.h".into()]).unwrap_err();
+
+    assert!(error.contains("no licence notice in b.h"), "{error}");
+}
+
 /// A recipe whose releases are not all at one address, as SQLite's are not.
 #[test]
 fn a_version_can_pin_its_own_url_and_root() {
