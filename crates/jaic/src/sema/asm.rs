@@ -51,6 +51,24 @@ enum Key {
     Value(Val),
 }
 
+/// `text` without the blanks between its tokens; those in a string literal are part of it.
+fn without_blanks(text: &str) -> String {
+    let (mut quoted, mut escaped) = (false, false);
+
+    text.chars()
+        .filter(|&c| {
+            let keep = quoted || !c.is_whitespace();
+
+            if c == '"' && !escaped {
+                quoted = !quoted;
+            }
+
+            escaped = quoted && c == '\\' && !escaped;
+            keep
+        })
+        .collect()
+}
+
 /// The names written in `e`.
 fn names_in(e: &Expr) -> Vec<super::Sym> {
     let mut names = Vec::new();
@@ -302,9 +320,7 @@ impl Compiler {
 
     /// The key of the place `e`, an operand that is more than a name.
     fn asm_place_key(&mut self, scope: ScopeId, e: &Expr) -> Result<Key> {
-        let mut text = self.src.sources.snippet(e.span).to_owned();
-
-        text.retain(|c| !c.is_whitespace());
+        let text = without_blanks(self.src.sources.snippet(e.span));
 
         let entities = names_in(e)
             .into_iter()

@@ -944,7 +944,7 @@ mod operand_places {
     fn operands_that_name_one_place_share_a_register_and_no_others_do() {
         let (c, result) = compile(
             TargetCpu::X64,
-            r"
+            r#"
 S :: struct { x: s64; }
 
 read :: (c: Code) -> s64 #expand {
@@ -968,9 +968,16 @@ spelled_two_ways :: () -> s64 {
     return a[0];
 }
 
+strings_with_blanks :: () -> s64 {
+    a: [3] s64;
+    #asm { inc.64 a["a b".count - 1]; inc.64 a["ab".count - 1]; }
+    return a[1] * 10 + a[2];
+}
+
+#assert #run strings_with_blanks() == 11;
 #assert #run code_operand() == 3;
 #assert #run spelled_two_ways() == 7;
-",
+"#,
         );
 
         if let Err(error) = result {
