@@ -277,6 +277,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - With `-cache`, a `#location` in another file follows lines that moved.
 - Building two tests or examples of the standard library with one `-cache` folder no longer mixes their procedures.
 - With `-cache`, a project's module replaces the library's in library code compiled earlier.
+- The default of a `$` parameter no longer takes a value worked out for another procedure of the file.
 - Native x86-64 code runs the bit, CRC32, AES and PCLMUL instructions that `#asm` names. (#115, @nasstymatt)
 - A polymorphic procedure or struct may have any number of instances; only endless recursion errors.
 - Inserting code that names a local into a constant is an error, not a crash.

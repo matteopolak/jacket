@@ -25,7 +25,6 @@ crates/jaic/tests/operator_literal_operands.rs
 crates/jaic/tests/placed_literal_members.rs
 crates/jaic/tests/pointer_subscript.rs
 crates/jaic/tests/poly_default_check.rs
-crates/jaic/tests/polymorphic_type_values.rs
 crates/jaic/tests/procedure_type_defaults.rs
 crates/jaic/tests/recursive_variadic_struct.rs
 crates/jaic/tests/rejected_forms.rs

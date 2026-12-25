@@ -34,6 +34,9 @@ impl Expanding {
     }
 }
 
+/// Names with the value and type each stands for.
+type Bindings = Vec<(crate::intern::Sym, Value, crate::types::TypeId)>;
+
 /// Modules, scopes and entities: what names resolve against, and the work of filling them.
 pub struct Namespaces {
     /// Names that a body block has used for a declaration outside it (`sema/block_names.rs`).
@@ -70,7 +73,7 @@ pub struct Namespaces {
     /// `#poke_name Module name;` directives: (module expression, name, declaring file scope).
     pub pokes: Vec<(ast::Expr, Sym, ScopeId)>,
     /// Scopes holding the bindings that a polymorphic parameter's default is evaluated in.
-    pub(in crate::sema) default_scopes: HashMap<(ScopeId, Vec<Value>), ScopeId>,
+    pub(in crate::sema) default_scopes: HashMap<(ScopeId, Bindings), ScopeId>,
     /// Whether any `#placeholder` was declared: if none was, no set of names holds one.
     pub placeholders_declared: bool,
     /// Overload sets already checked for identical parameter lists.
