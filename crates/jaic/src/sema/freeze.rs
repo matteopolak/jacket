@@ -110,8 +110,10 @@ impl Compiler {
         span: Span,
     ) -> Result<()> {
         let layout = *self.ty.types.builtins();
+        // A distinct or `isa` type holds the pointers its base does.
+        let repr = self.ty.types.repr_struct(ty);
 
-        match self.ty.types.kind(ty).clone() {
+        match self.ty.types.kind(repr).clone() {
             TypeKind::Struct(s) => {
                 self.layout_struct(s, span)?;
                 let info = self.ty.types.struct_info(s).clone();
