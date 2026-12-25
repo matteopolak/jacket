@@ -172,3 +172,30 @@ fn an_access_far_past_the_heap_names_the_programs_address() {
 
     assert!(error.contains("write to address"), "{error}");
 }
+
+#[test]
+fn a_copy_or_comparison_that_runs_past_a_block_is_a_runtime_trap() {
+    if !jaic::interp::has_heap_arena() {
+        return;
+    }
+
+    for access in [
+        "memcpy(into.data, q, 64);",
+        "memcmp(into.data, q, 64);",
+        "large := cast(*[64] u8) q; into = large.*;",
+    ] {
+        let source = format!(
+            "{MALLOC}\
+             memcpy :: (dest: *void, source: *void, count: s64) #intrinsic;\n\
+             memcmp :: (a: *void, b: *void, count: s64) -> s16 #intrinsic;\n\
+             use :: () -> s64 {{\n\
+                into: [64] u8;\n\
+                q := cast(*u8) malloc(16); {access}\n\
+                return into[0];\n\
+             }}\n#run use();\nmain :: () {{}}"
+        );
+        let error = compile(&source).expect_err("the overrun must trap");
+
+        assert!(error.contains("heap buffer overflow"), "{access}: {error}");
+    }
+}

@@ -543,6 +543,29 @@ impl Interp {
         Ok(())
     }
 
+    /// A trap when a copy or a comparison would read a byte of the `len` at `addr` that a load may
+    /// not: what `check_writable` is to a write. An address no memory has faults, as in a load.
+    #[inline]
+    pub(super) fn check_readable(&self, addr: u64, len: u64) -> Res<()> {
+        if len == 0 {
+            return Ok(());
+        }
+
+        let host = self.host_addr(addr);
+
+        if self.dead_stack(host) || self.dead_stack(host.wrapping_add(len - 1)) {
+            return self.dead_stack_trap("read", addr);
+        }
+
+        let poison = self.heap.poison_in(host, len as usize);
+
+        if poison != 0 {
+            return self.heap_trap("read", addr, poison);
+        }
+
+        Ok(())
+    }
+
     #[cold]
     pub(super) fn refused_store<T>(&self, addr: u64) -> Res<T> {
         if addr < 4096 {

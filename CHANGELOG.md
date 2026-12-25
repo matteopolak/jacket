@@ -185,6 +185,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 
 #### Language and compiler
 
+- Compile-time `memcpy` and `memcmp` now check every byte they read, not the first.
 - `#run` results of distinct string types now keep their text in the executable.
 - `a[f()], x = 1, 2` no longer runs `f` twice.
 - An `ifx` without `then` no longer evaluates its value twice.

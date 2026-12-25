@@ -856,7 +856,7 @@ impl Interp {
 
                     if let Err(trap) = self
                         .check_writable(d, size as usize)
-                        .and_then(|()| self.check_live(s))
+                        .and_then(|()| self.check_readable(s, u64::from(size)))
                     {
                         self.sync_loc(code, here!());
                         return Err(trap.at(self.loc));
@@ -885,8 +885,9 @@ impl Interp {
                             return self.trap("memcpy length exceeds the host address space");
                         };
 
-                        if let Err(trap) =
-                            self.check_writable(d, n).and_then(|()| self.check_live(s))
+                        if let Err(trap) = self
+                            .check_writable(d, n)
+                            .and_then(|()| self.check_readable(s, n as u64))
                         {
                             self.sync_loc(code, here!());
                             return Err(trap.at(self.loc));

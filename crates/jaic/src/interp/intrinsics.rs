@@ -215,6 +215,7 @@ impl Interp {
                     };
 
                     self.check_writable(a[0], len)?;
+                    self.check_readable(a[1], a[2])?;
 
                     if self.near_note(a[1], a[2]) {
                         self.note_read(a[1], a[2]);
@@ -261,6 +262,9 @@ impl Interp {
                     if n > isize::MAX as usize {
                         return self.trap("memcmp length exceeds the host address space");
                     }
+
+                    self.check_readable(a[0], a[2])?;
+                    self.check_readable(a[1], a[2])?;
 
                     let ordering =
                         self.memory()
