@@ -524,25 +524,6 @@ impl Interp {
         Ok(())
     }
 
-    /// A trap when interpreted code would read from `addr` in the stack of a procedure that has
-    /// returned.
-    #[inline(always)]
-    pub(super) fn check_live(&self, addr: u64) -> Res<()> {
-        let host = self.host_addr(addr);
-
-        if self.dead_stack(host) {
-            return self.dead_stack_trap("read", addr);
-        }
-
-        let poison = self.heap.poison(host);
-
-        if poison != 0 {
-            return self.heap_trap("read", addr, poison);
-        }
-
-        Ok(())
-    }
-
     /// A trap when a copy or a comparison would read a byte of the `len` at `addr` that a load may
     /// not: what `check_writable` is to a write. An address no memory has faults, as in a load.
     #[inline]
