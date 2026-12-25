@@ -139,15 +139,18 @@ impl<E: Emit> A64Lower<'_, E> {
             cx.use_reg_in(self, dst, PReg::int(0));
             self.null_check(cx, dst, Gpr(0), kind);
 
-            match src {
-                Some(s) => {
-                    cx.use_reg_in(self, s, PReg::int(1));
-                    self.null_check(cx, s, Gpr(1), kind);
-                }
-                None => self.e.mov_imm(Size::X, Gpr(1), 0),
+            if let Some(s) = src {
+                cx.use_reg_in(self, s, PReg::int(1));
+                self.null_check(cx, s, Gpr(1), kind);
             }
 
             cx.clobber(self, call_clobbers());
+
+            // Only after the clobber is `x1` free of a value still to be saved.
+            if src.is_none() {
+                self.e.mov_imm(Size::X, Gpr(1), 0);
+            }
+
             self.e.mov_imm(Size::X, Gpr(2), n);
 
             let helper = if src.is_some() {
