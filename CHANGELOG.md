@@ -364,6 +364,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - The down arrow in a `GetRect` text input keeps typed text.
 - Freeing a shared `Text_Edit` leaves no view attached to its old text.
 - `Simp` loads a font with a newer substitution table without its features.
+- `Simp` leaves out a font's damaged or unfamiliar substitutions instead of stopping the program.
 - On Linux, closing a window with a `Simp` pixel read pending no longer asserts.
 - On Windows, typed emoji arrive as one character and Ctrl+Backspace types nothing.
 - On Windows a mouse button released outside the window is reported, ending drags.

@@ -15,6 +15,13 @@ Extension_Kind :: struct {
 
 extension_kinds: [..] Extension_Kind;
 
+// Set by a read outside the table or a field with no meaning, while features are being read.
+gsub_damaged: bool;
+
+report_gsub :: (message: string) {
+    context.logger(message, context.logger_data, Log_Info.{ common_flags = .ERROR });
+}
+
 discover_font_features :: (font: *Dynamic_Font) -> bool {
     if (font.private1.face_flags & FT_FACE_FLAG_SFNT) == 0 return true;
 
@@ -23,7 +30,13 @@ discover_font_features :: (font: *Dynamic_Font) -> bool {
 
     if status == 0x8e return true; // FT_Err_Table_Missing: an actual absent optional table.
 
-    if status != 0 || length < 10 || length > 0xffffffff {
+    // Too short to hold its header: the font is used without its features, like any damaged table.
+    if status == 0 && length < 10 {
+        report_gsub("Simp: the font's GSUB table is damaged; its features are left out\n");
+        return true;
+    }
+
+    if status != 0 || length > 0xffffffff {
         report_font_error("native GSUB table query failed", status);
         return false;
     }
@@ -50,6 +63,7 @@ discover_font_features :: (font: *Dynamic_Font) -> bool {
         return true;
     }
 
+    gsub_damaged = false;
     feature_list := cast(int) gsub_u16(data, 6);
     count := gsub_u16(data, feature_list);
 
@@ -61,6 +75,13 @@ discover_font_features :: (font: *Dynamic_Font) -> bool {
         feature.feature_tables_pointer = data.data + offset;
         feature.lookup_lists = gsub_words(data, offset + 4, gsub_u16(data, offset + 2));
         Basic.array_add(*font.features, feature);
+    }
+
+    if gsub_damaged {
+        font.features.count = 0;
+        Basic.free(data.data);
+        report_gsub("Simp: the font's GSUB table is damaged; its features are left out\n");
+        return true;
     }
 
     Basic.array_add(*gsub_storage, Gsub_Storage.{ data });
@@ -87,19 +108,27 @@ expand_font_feature :: (feature: *Font_Feature) {
     }
 
     assert(data.data != null, "unexpanded feature has no retained native GSUB table");
+    gsub_damaged = false;
     list := cast(int) gsub_u16(data, 8);
     count := gsub_u16(data, list);
 
     feature.lookup_tables = Basic.NewArray(feature.lookup_lists.count, Font_Lookup_Table);
     for lookup, index: feature.lookup_lists {
-        assert(lookup < count, "GSUB feature references an invalid lookup index");
+        if lookup >= count {
+            gsub_damaged = true;
+            break;
+        }
+
         offset := list + gsub_u16(data, list + 2 + cast(int) lookup * 2);
         table := *feature.lookup_tables[index];
         table.lookup_type = gsub_u16(data, offset);
         table.lookup_flags = gsub_u16(data, offset + 2);
         sub_count := gsub_u16(data, offset + 4);
 
-        assert((table.lookup_flags & 0x00e0) == 0, "GSUB lookup has reserved flag bits");
+        if table.lookup_flags & 0x00e0 {
+            gsub_damaged = true; // reserved bits
+            break;
+        }
 
         table.subtables = Basic.NewArray(sub_count, Font_Lookup_Subtable);
 
@@ -108,13 +137,18 @@ expand_font_feature :: (feature: *Font_Feature) {
             kind := table.lookup_type;
 
             if kind == 7 {
-                assert(gsub_u16(data, sub) == 1, "invalid GSUB extension format");
+                if gsub_u16(data, sub) != 1 gsub_damaged = true;
                 kind = gsub_u16(data, sub + 2);
                 sub += gsub_u32(data, sub + 4);
                 Basic.array_add(*extension_kinds, Extension_Kind.{ table, kind });
             }
 
-            assert(kind == 1 || kind == 3, "this font feature requires contextual/multiple substitutions outside the current single-glyph path");
+            // Multiple, ligature and contextual substitutions take more than one glyph: that lookup is left out.
+            if kind != 1 && kind != 3 {
+                table.subtables.count = 0;
+                break;
+            }
+
             result := *table.subtables[sub_index];
             result.format = gsub_u16(data, sub);
             result.coverage_table = gsub_coverage(data, sub + gsub_u16(data, sub + 2));
@@ -125,11 +159,12 @@ expand_font_feature :: (feature: *Font_Feature) {
                     if delta >= 32768 delta -= 65536;
                     result.delta_glyph_id = delta;
                 } else {
-                    assert(result.format == 2, "invalid GSUB single-substitution format");
+                    if result.format != 2 gsub_damaged = true;
                     result.glyphs = gsub_words(data, sub + GSUB_SUBTABLE_HEADER_SIZE, gsub_u16(data, sub + 4));
                 }
             } else {
-                assert(result.format == 1, "invalid GSUB alternate-substitution format");
+                if result.format != 1 gsub_damaged = true;
+
                 alternatives := gsub_u16(data, sub + 4);
 
                 result.sequence_table = Basic.NewArray(alternatives, Font_Sequence_Table_Entry);
@@ -140,6 +175,11 @@ expand_font_feature :: (feature: *Font_Feature) {
                 }
             }
         }
+    }
+
+    if gsub_damaged {
+        feature.lookup_tables = .{};
+        report_gsub("Simp: a font feature's GSUB data is damaged; it is left out\n");
     }
 
     feature.expanded = true;
@@ -175,11 +215,13 @@ apply_font_feature :: (feature: *Font_Feature, glyph: u32) -> u32 {
                     if adjusted < 0 adjusted += 65536;
                     result = cast(u32) adjusted;
                 } else {
-                    assert(index < sub.glyphs.count, "GSUB coverage exceeds substitution array");
+                    if index >= sub.glyphs.count continue; // more glyphs covered than substitutes listed
+
                     result = sub.glyphs[index];
                 }
             } else {
-                assert(kind == 3 && index < sub.sequence_table.count && sub.sequence_table[index].glyphs.count > 0);
+                if index >= sub.sequence_table.count || !sub.sequence_table[index].glyphs.count continue;
+
                 result = sub.sequence_table[index].glyphs[0];
             }
 
@@ -194,7 +236,6 @@ coverage_index :: (coverage: *Font_Coverage_Table, glyph: u32) -> int {
     if coverage.format == 1 {
         for candidate, index: coverage.glyphs if candidate == glyph return index;
     } else {
-        assert(coverage.format == 2, "invalid GSUB coverage format");
         for range: coverage.range_records if cast(s64) glyph >= range.start && cast(s64) glyph <= range.end return range.start_coverage_index + cast(int) glyph - range.start;
     }
 
@@ -206,8 +247,9 @@ gsub_coverage :: (data: [] u8, offset: int) -> *Font_Coverage_Table {
     result.format = gsub_u16(data, offset);
     count := gsub_u16(data, offset + 2);
     if result.format == 1 result.glyphs = gsub_words(data, offset + 4, count);
-    else {
-        assert(result.format == 2, "invalid GSUB coverage format");
+    else if result.format != 2 {
+        gsub_damaged = true;
+    } else {
         result.range_records = Basic.NewArray(count, Font_Range_Record);
 
         for index: 0..cast(int) count - 1 {
@@ -226,9 +268,14 @@ gsub_words :: (data: [] u8, offset: int, count: u16) -> [] u16 {
 }
 
 gsub_u16 :: (data: [] u8, offset: int) -> u16 {
-    assert(offset >= 0 && offset + 2 <= data.count, "truncated GSUB word");
+    if offset < 0 || offset + 2 > data.count {
+        gsub_damaged = true;
+        return 0;
+    }
+
     high: u16 = data[offset];
     low: u16 = data[offset + 1];
+
     return (high << 8) | low;
 }
 
