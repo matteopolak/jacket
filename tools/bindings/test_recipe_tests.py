@@ -112,7 +112,7 @@ class Selection(unittest.TestCase):
         self.assertEqual([p.name for p in tests.programs("sdl3")],
                          ["sdl3.jai", "sdl3-audio-unavailable.jai", "sdl3-audio.jai", "sdl3-callbacks.jai",
                           "sdl3-entry.jai", "sdl3-headless.jai"])
-        self.assertEqual([p.name for p in tests.programs("lz4")], ["lz4.jai"])
+        self.assertEqual([p.name for p in tests.programs("lz4")], ["lz4.jai", "lz4-stdlib.jai"])
         # A recipe whose name starts with another's has its own program.
         self.assertFalse({p.stem for p in tests.programs("sdl3")[1:]} & {path.stem for path in tests.RECIPES.glob("*.toml")})
 

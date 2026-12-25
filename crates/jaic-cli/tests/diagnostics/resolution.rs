@@ -860,7 +860,7 @@ fn plain_jaic_reads_the_libraries_dep_sync_built() {
 
     std::fs::write(
         &program,
-        "#import \"Extensions/Bindings/LZ4\";\nmain :: () {}\n",
+        "#import \"Extensions/Bindings/Zstd\";\nmain :: () {}\n",
     )
     .unwrap();
 
@@ -875,7 +875,7 @@ fn plain_jaic_reads_the_libraries_dep_sync_built() {
     );
 
     let built = dir.path().join("built");
-    let module = built.join("Extensions/Bindings/LZ4");
+    let module = built.join("Extensions/Bindings/Zstd");
 
     std::fs::create_dir_all(&module).unwrap();
     std::fs::write(module.join("module.jai"), "").unwrap();
@@ -887,7 +887,7 @@ fn plain_jaic_reads_the_libraries_dep_sync_built() {
         target: target.into(),
         dir: built,
     };
-    let file = jacket_config::bindings::Built::file(dir.path(), "lz4", platform);
+    let file = jacket_config::bindings::Built::file(dir.path(), "zstd", platform);
 
     std::fs::create_dir_all(file.parent().unwrap()).unwrap();
     std::fs::write(file, record.to_text()).unwrap();

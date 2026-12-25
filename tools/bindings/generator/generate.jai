@@ -279,12 +279,6 @@ MODULES :: Module.[
         library = "sdk",
     },
     .{
-        name = "lz4",
-        headers = .["lz4/lib/lz4.h", "lz4/lib/lz4hc.h"],
-        library = "liblz4",
-        preamble = "liblz4 :: #library,system \"lz4\";",
-    },
-    .{
         name = "mbedtls",
         folder = "mbedtls/include",
         // What Extensions/Tls and the keyed digests call, and the glue it links (`tools/bindings/recipes/mbedtls/jai_mbedtls.h`).
