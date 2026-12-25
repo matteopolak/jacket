@@ -538,12 +538,11 @@ load_attributes :: (db: *Connection, columns: [] Column) -> Table_Attributes, Pg
     return attributes, .{};
 }
 
-// The generic plan of the statement, for the outer joins that make columns nullable and the
-// expressions behind computed columns.
+// The generic plan of the statement, for the outer joins and grouping sets that make columns nullable
+// and the expressions behind computed columns.
 Query_Plan :: struct {
     found: bool;
-    outputs: [..] string; // the top node's output expressions, one per result column
-    nullable_aliases: [..] string; // relations on the nullable side of an outer join
+    top: Json_Value; // the node at the top; its outputs are the result columns
 }
 
 explain_plan :: (db: *Connection, sql: string, parameters: s64, columns: s64) -> Query_Plan {
@@ -582,13 +581,12 @@ explain_plan :: (db: *Connection, sql: string, parameters: s64, columns: s64) ->
         return plan;
     }
 
-    text := text_cell(*result, 0, 0);
-    document, parse_error := Json_Module.from_json(Json_Value, text);
+    // Copied: the tree reads its strings from the text.
+    document, parse_error := Json_Module.from_json(Json_Value, copy_string(text_cell(*result, 0, 0)));
 
-    if parse_error.kind != .NONE {
-        free(*result);
-        return plan;
-    }
+    free(*result);
+
+    if parse_error.kind != .NONE return plan;
 
     root := at(*document, 0);
     top: *Json_Value;
@@ -597,21 +595,15 @@ explain_plan :: (db: *Connection, sql: string, parameters: s64, columns: s64) ->
 
     if top {
         plan.found = true;
-        outputs := get(top, "Output");
-
-        if outputs for 0..count(outputs) - 1 {
-            array_add(*plan.outputs, copy_string(string_member_at(outputs, it)));
-        }
-
-        collect_nullable_aliases(top, false, *plan.nullable_aliases);
+        plan.top = top.*;
     }
-
-    free(*result);
 
     return plan;
 }
 
 string_member :: (object: *Json_Value, key: string) -> string {
+    if !object return "";
+
     member := get(object, key);
     if !member return "";
 
@@ -638,50 +630,255 @@ string_member_at :: (array: *Json_Value, index: s64) -> string {
     return text;
 }
 
-// Every relation under the nullable side of an outer join, however deep. A left join makes its
-// inner side nullable, a right join its outer side, a full join both. The planner may flip a join
-// from the one written, so the node's own `Join Type` is what counts.
-collect_nullable_aliases :: (node: *Json_Value, nullable: bool, aliases: *[..] string) {
-    if nullable {
-        alias := string_member(node, "Alias");
-        if alias array_add(aliases, copy_string(alias));
-    }
-
-    join := string_member(node, "Join Type");
-    children := get(node, "Plans");
-
-    if !children return;
-
-    for 0..count(children) - 1 {
-        child := at(children, it);
-        side := string_member(child, "Parent Relationship");
-
-        below := nullable;
-
-        if join == "Left" && side == "Inner" below = true;
-        if join == "Right" && side == "Outer" below = true;
-        if join == "Full" && (side == "Inner" || side == "Outer") below = true;
-
-        collect_nullable_aliases(child, below, aliases);
-    }
+// What a value is followed down a plan for. A column declared NOT NULL holds a value where its table
+// is read, and can only lose it on the way up; anything else must be an expression that is never NULL.
+Plan_Value :: struct {
+    plan: *Query_Plan;
+    origin: string; // `schema.table.column` of a NOT NULL column, or empty
 }
 
-// Table, column and expression, as the planner prints a column: `p.id`.
-output_alias :: (output: string) -> string {
-    if !output.count || output[0] == #char "(" || output[0] == #char "'" return "";
+// Whether output `index` of `node` is never NULL.
+output_never_null :: (value: Plan_Value, node: *Json_Value, index: s64) -> bool {
+    outputs := get(node, "Output");
 
-    dot := find_index_from_left(output, #char ".");
-    if dot <= 0 return "";
+    if outputs && index < count(outputs) return plan_never_null(value, node, string_member_at(outputs, index));
 
-    // Only a plain reference: alias, dot, column, nothing else.
-    for output {
-        if it == #char "(" || it == #char " " || it == #char "," return "";
+    // Append, Merge Append and the like list no output: a row is one child's, column by column.
+    children := input_nodes(node);
+
+    for children if !output_never_null(value, it, index) return false;
+
+    return children.count > 0;
+}
+
+// Whether `text`, an output of `node` or a part of one, is never NULL. A node prints what it gets
+// from below as `alias.column`, or as an expression in parentheses that is an output there; the
+// value is followed to the node that makes it, and is lost on the nullable side of an outer join and
+// where a grouping set leaves it out.
+plan_never_null :: (value: Plan_Value, node: *Json_Value, text: string) -> bool {
+    e := without_parentheses(text);
+    is_column := is_column_reference(e);
+
+    if is_column || e.count != trim(text).count {
+        found := false;
+        silent: *Json_Value; // an input that lists no output, so it may be the one
+
+        for child: input_nodes(node) {
+            source := child;
+            while source && !get(source, "Output") {
+                silent = child;
+                inputs := input_nodes(source);
+                source = ifx inputs then inputs[0] else null;
+            }
+
+            if !source continue;
+
+            outputs := get(source, "Output");
+
+            for 0..count(outputs) - 1 {
+                if without_parentheses(string_member_at(outputs, it)) != e continue;
+
+                found = true;
+                if loses_value(node, child, e) || !output_never_null(value, child, it) return false;
+            }
+        }
+
+        if found return true;
+        if silent && is_column && loses_value(node, silent, e) return false;
     }
 
-    alias := slice(output, 0, dot);
-    if alias.count > 1 && alias[0] == #char "\"" alias = slice(alias, 1, alias.count - 2);
+    if !is_column return known_non_null(e, value, node);
+    if !value.origin return false;
 
-    return alias;
+    kind := string_member(node, "Node Type");
+
+    if kind == "CTE Scan" return subplan_never_null(value, cte_plan(*value.plan.top, string_member(node, "CTE Name")));
+
+    if kind == "Subquery Scan" {
+        for input_nodes(node) return subplan_never_null(value, it);
+    }
+
+    return true;
+}
+
+// Whether the NOT NULL column `value.origin` still holds a value in the output of a CTE or a
+// subquery. The plan does not say which output a name of the scan stands for, so every output that
+// may be that column has to.
+subplan_never_null :: (value: Plan_Value, node: *Json_Value) -> bool {
+    if !node return false;
+    if !can_lose_values(value.plan, node) return true;
+
+    outputs := get(node, "Output");
+    if !outputs return false;
+
+    found := false;
+
+    for 0..count(outputs) - 1 {
+        text := without_parentheses(string_member_at(outputs, it));
+        if !is_column_reference(text) continue;
+
+        alias, column := split_column_reference(text);
+        scan := scan_of_alias(node, alias);
+        table := string_member(scan, "Relation Name");
+
+        if table && tprint("%.%.%", string_member(scan, "Schema"), table, column) != value.origin continue;
+        if scan && !reads_origin(value, scan) continue;
+
+        found = true;
+        if !output_never_null(value, node, it) return false;
+    }
+
+    return found;
+}
+
+// Whether a value of `child` can be NULL in the output of `node`, whatever it is below.
+loses_value :: (node: *Json_Value, child: *Json_Value, text: string) -> bool {
+    join := string_member(node, "Join Type");
+    side := string_member(child, "Parent Relationship");
+
+    // The planner may flip a join from the one written, so the node's own `Join Type` is what
+    // counts. `left join ... where <right side> is null` is an anti join.
+    if (join == "Left" || join == "Anti") && side == "Inner" return true;
+    if (join == "Right" || join == "Right Anti") && side == "Outer" return true;
+    if join == "Full" return true;
+
+    sets := get(node, "Grouping Sets");
+    if !sets return false;
+
+    // Only a key that is in every set always has its value.
+    for 0..count(sets) - 1 {
+        for name: string.["Group Keys", "Hash Keys"] {
+            groups := get(at(sets, it), name);
+            if !groups continue;
+
+            for group_index: 0..count(groups) - 1 {
+                group := at(groups, group_index);
+                has := false;
+
+                for 0..count(group) - 1 {
+                    key := without_parentheses(string_member_at(group, it));
+                    // A key names its table even where the outputs of a one-table plan do not.
+                    if key == text || ends_with(key, tprint(".%", text)) has = true;
+                }
+
+                if !has return true;
+            }
+        }
+    }
+
+    return false;
+}
+
+// Whether an outer join or grouping sets are anywhere in the plan `node`, or in a CTE it reads.
+can_lose_values :: (plan: *Query_Plan, node: *Json_Value) -> bool {
+    if !node return true;
+    if get(node, "Grouping Sets") return true;
+
+    for string.["Left", "Right", "Full", "Anti", "Right Anti"] if string_member(node, "Join Type") == it return true;
+
+    if string_member(node, "Node Type") == "CTE Scan" && can_lose_values(plan, cte_plan(*plan.top, string_member(node, "CTE Name"))) return true;
+
+    for input_nodes(node) if can_lose_values(plan, it) return true;
+
+    return false;
+}
+
+// The nodes whose rows `node` reads: not the subplans its expressions and CTEs run.
+input_nodes :: (node: *Json_Value) -> [] *Json_Value {
+    inputs: [..] *Json_Value;
+    inputs.allocator = temp;
+
+    children := get(node, "Plans");
+    if !children return inputs;
+
+    for 0..count(children) - 1 {
+        side := string_member(at(children, it), "Parent Relationship");
+        if side != "InitPlan" && side != "SubPlan" array_add(*inputs, at(children, it));
+    }
+
+    return inputs;
+}
+
+// The plan of a materialized CTE, which hangs under some node as a subplan; or null.
+cte_plan :: (node: *Json_Value, name: string) -> *Json_Value {
+    if string_member(node, "Subplan Name") == tprint("CTE %", name) return node;
+
+    children := get(node, "Plans");
+    if !children return null;
+
+    for 0..count(children) - 1 {
+        found := cte_plan(at(children, it), name);
+        if found return found;
+    }
+
+    return null;
+}
+
+// The scan named `alias` in the plan `node` (the first one, for an empty alias), or null.
+scan_of_alias :: (node: *Json_Value, alias: string) -> *Json_Value {
+    name := string_member(node, "Alias");
+    if name && (!alias || name == alias) return node;
+
+    for input_nodes(node) {
+        found := scan_of_alias(it, alias);
+        if found return found;
+    }
+
+    return null;
+}
+
+// Whether the plan `node`, or a CTE it reads, scans the table of `value.origin`.
+reads_origin :: (value: Plan_Value, node: *Json_Value) -> bool {
+    table := string_member(node, "Relation Name");
+    if table && begins_with(value.origin, tprint("%.%.", string_member(node, "Schema"), table)) return true;
+
+    if string_member(node, "Node Type") == "CTE Scan" {
+        plan := cte_plan(*value.plan.top, string_member(node, "CTE Name"));
+        if plan && reads_origin(value, plan) return true;
+    }
+
+    for input_nodes(node) if reads_origin(value, it) return true;
+
+    return false;
+}
+
+// `alias.column` or `column`, each a name or a quoted name, and nothing else.
+is_column_reference :: (text: string) -> bool {
+    _, column := split_column_reference(text);
+    return column != "";
+}
+
+split_column_reference :: (text: string) -> alias: string, column: string {
+    first, rest := leading_name(text);
+    if !first return "", "";
+    if !rest return "", ifx is_literal(text) then "" else first;
+    if rest[0] != #char "." return "", "";
+
+    second, after := leading_name(advance(rest, 1));
+    if !second || after return "", "";
+
+    return first, second;
+}
+
+// The name at the start of `text`, without its quotes, and what follows it.
+leading_name :: (text: string) -> name: string, rest: string {
+    if text && text[0] == #char "\"" {
+        end := scan_skip_quoted(text, 0, #char "\"", false);
+        return replace(slice(text, 1, end - 2), "\"\"", "\"",, temp), advance(text, end);
+    }
+
+    end := 0;
+    if text && !scan_is_digit(text[0]) while end < text.count && scan_is_word(text[end]) end += 1;
+
+    return slice(text, 0, end), advance(text, end);
+}
+
+// `text` without the parentheses around the whole of it.
+without_parentheses :: (text: string) -> string {
+    e := trim(text);
+    while e.count > 1 && e[0] == #char "(" && matching_paren(e, 0) == e.count - 1 e = trim(slice(e, 1, e.count - 2));
+
+    return e;
 }
 
 column_entry :: (types: *Described_Types, attributes: *Table_Attributes, plan: *Query_Plan, column: Column, index: s64) -> Query_Column {
@@ -695,8 +892,6 @@ column_entry :: (types: *Described_Types, attributes: *Table_Attributes, plan: *
     entry.base = base_name(types, column.type_oid);
     entry.oid = column.type_oid;
 
-    output := ifx index < plan.outputs.count then plan.outputs[index] else "";
-
     entry.nullable = true;
 
     attribute: *Table_Attribute;
@@ -706,12 +901,9 @@ column_entry :: (types: *Described_Types, attributes: *Table_Attributes, plan: *
         entry.origin = attribute.origin;
         entry.nullable = !attribute.not_null;
 
-        if !entry.nullable && plan.found {
-            alias := output_alias(output);
-            if alias for plan.nullable_aliases if it == alias entry.nullable = true;
-        }
+        if !entry.nullable && plan.found entry.nullable = !output_never_null(.{ plan, attribute.origin }, *plan.top, index);
     } else if plan.found {
-        entry.nullable = !known_non_null(output);
+        entry.nullable = !output_never_null(.{ plan = plan }, *plan.top, index);
     }
 
     if entry.forced == .NON_NULL entry.nullable = false;
@@ -743,14 +935,10 @@ parse_alias :: (alias: string, entry: *Query_Column) {
 }
 
 // An output expression that can never be NULL: the short list the design names. Anything else
-// computed is nullable until the alias says otherwise.
-known_non_null :: (expression: string) -> bool {
-    e := trim(expression);
-
-    // Peel parentheses that wrap the whole expression.
-    while e.count > 1 && e[0] == #char "(" && matching_paren(e, 0) == e.count - 1 {
-        e = trim(slice(e, 1, e.count - 2));
-    }
+// computed is nullable until the alias says otherwise. With `node`, the expression is one that plan
+// node computes, and its parts are followed down the plan.
+known_non_null :: (expression: string, value := Plan_Value.{}, node: *Json_Value = null) -> bool {
+    e := without_parentheses(expression);
 
     if ends_with(e, " IS NULL") || ends_with(e, " IS NOT NULL") return true;
     if is_literal(e) return true;
@@ -767,7 +955,9 @@ known_non_null :: (expression: string) -> bool {
         case "COALESCE";
             values := split_arguments(arguments);
 
-            return !rest && known_non_null(values[values.count - 1]);
+            last := values[values.count - 1];
+
+            return !rest && (ifx node then plan_never_null(value, node, last) else known_non_null(last));
     }
 
     return false;

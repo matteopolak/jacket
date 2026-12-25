@@ -86,6 +86,36 @@ test_statements :: (db: *Connection) {
 STATEMENTS :: Case.[
     // An expression that only starts like one that is never NULL.
     .{ "select count(*) / nullif(sum(score), 0) as r, count(*) as n from users", "?-" },
+    // The plan: outer joins, grouping sets, and what a value passes on its way to the top.
+    .{ "select u.id, p.id as post from users u left join posts p on p.author_id = u.id", "-?" },
+    .{ "select u.id, p.id as post from posts p right join users u on p.author_id = u.id", "-?" },
+    .{ "select u.id, p.id as post from posts p full join users u on p.author_id = u.id", "??" },
+    .{ "select u.id, p.id as post from users u join posts p on p.author_id = u.id", "--" },
+    .{ "select org, code, count(*) as n from teams group by rollup (org, code)", "??-" },
+    .{ "select org, code, count(*) as n from teams group by cube (org, code)", "??-" },
+    .{ "select org, name, count(*) as n from teams group by grouping sets ((org, name), (org))", "-?-" },
+    .{ "select org, name, count(*) as n from teams group by org, rollup (name) order by n", "-?-" },
+    .{ "select t.org, m.name from teams t join members m on m.org = t.org group by cube (t.org, m.name)", "??" },
+    .{ "select u.id, p.id as post from users u left join posts p on p.author_id = u.id where p.id is null", "-?" },
+    .{ "with c as materialized (select u.id, p.id as post, p.title from users u left join posts p on p.author_id = u.id) select c.id, c.post, c.title from c", "-??" },
+    .{ "with c as materialized (select u.id, u.email from users u join posts p on p.author_id = u.id) select c.id, c.email from c", "--" },
+    .{ "with c as materialized (select id, title from posts), d as materialized (select u.id, c.title from users u left join c on c.id = u.id) select d.id, d.title from d", "-?" },
+    .{ "with c as materialized (select org, code from teams group by rollup (org, code)) select org, code from c", "??" },
+    .{ "select s.post, s.id from (select p.id as post, u.id from users u left join posts p on p.author_id = u.id offset 0) s where s.id < 5", "?-" },
+    .{ "select s.n, t.name from teams t left join (select count(*) as n, org from members group by org) s on s.org = t.org", "?-" },
+    .{ "select s.one, t.name from teams t left join (select 1 as one, org from members) s on s.org = t.org", "?-" },
+    .{ "select 1 as n union all select null::int", "?" },
+    .{ "select 1 as n union all select null::int order by 1", "?" },
+    .{ "select 1 as n union all select 2 order by 1", "-" },
+    .{ "select distinct count(*) as n from posts group by author_id", "-" },
+    .{ "select u.id, p.author_id, p.title from users u left join posts p on p.author_id = u.id where p.author_id is null", "-??" },
+    .{ "select u.id, r.kind from users u left join readings r on r.id = u.id", "-?" },
+    .{ "select u.id, r.kind from users u join readings r on r.id = u.id order by u.id", "--" },
+    .{ "select id, kind from readings", "--" },
+    .{ "with c as materialized (select r.kind, u.id from readings r join users u on r.id = u.id) select id, kind from c", "--" },
+    .{ "select u.id, l.title from users u, lateral (select p.title from posts p where p.author_id = u.id limit 1) l", "--" },
+    .{ "select u.id, l.title from users u left join lateral (select p.title from posts p where p.author_id = u.id limit 1) l on true", "-?" },
+    .{ "update posts p set title = 'x' from users u left join members m on m.id = u.id where u.id = p.author_id returning p.id, u.email, m.name", "--?" },
 ];
 
 //= stdout

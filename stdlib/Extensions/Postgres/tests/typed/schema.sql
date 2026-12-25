@@ -56,3 +56,8 @@ values ('acme', 1, 'ann'), ('beta', 1, 'bob'), ('acme', 1, 'cy'), ('acme', null,
 -- A table the statement-cache tests alter under a running program.
 create table drift (a int8 not null, b int8 not null);
 insert into drift values (1, 2);
+
+-- Partitions: a scan of the table is one node per partition under an Append.
+create table readings (id int8 not null, kind int4 not null) partition by list (kind);
+create table readings_low partition of readings for values in (1, 2);
+create table readings_high partition of readings for values in (3, 4);

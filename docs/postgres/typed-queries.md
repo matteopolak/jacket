@@ -67,7 +67,7 @@ Every one of these takes either a `*Pg.Connection` or a [`*Pg.Pool`](../extensio
 
 ## Nulls
 
-A server describing a statement doesn't say whether a result column can be null, so Jacket works it out. A table column is non-null when it's declared `not null` and isn't on the optional side of an outer join, which the query plan shows. A computed column is assumed nullable unless it is a `count`, `exists`, `row_number`, `rank`, `dense_rank`, an `is null` test, a literal, or a `coalesce` whose last argument can't be null.
+A server describing a statement doesn't say whether a result column can be null, so Jacket works it out. A table column is non-null when it's declared `not null` and nothing on the way to the result can leave it out: the query plan shows whether it passes the optional side of an outer join, in a CTE or subquery as well, or a `rollup`, `cube` or `grouping sets` that doesn't always group by it. A computed column is assumed nullable unless it is a `count`, `exists`, `row_number`, `rank`, `dense_rank`, an `is null` test, a literal, or a `coalesce` whose last argument can't be null.
 
 ```jai fragment program=../examples/postgres/library/queries.jai
     rows, error := Pg.query(db, #string SQL
