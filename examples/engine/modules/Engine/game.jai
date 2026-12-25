@@ -286,6 +286,9 @@ step_once :: (game: *Game) {
 // add systems and spawn the scene. Returns false, with the reason logged, when the window or its
 // graphics device cannot be opened.
 //
+// What a frame allocates in temporary storage is gone when the frame ends; what `setup` and the code
+// before `run_game` put there stays.
+//
 // ```jai,no_run
 // main :: () {
 //     if !run_game(.{ title = "Hello" }, (game: *Game) {
@@ -314,12 +317,15 @@ run_game :: (options: Game_Options, setup: (game: *Game)) -> bool #must {
 
     setup(game);
 
+    before_frames := get_temporary_storage_mark();
+
     while !game.quit {
         dt := platform_frame(game);
 
         if game.quit break;
 
         tick(game, dt);
+        set_temporary_storage_mark(before_frames);
 
         if options.frame_limit > 0 && game.time.frame >= options.frame_limit break;
 

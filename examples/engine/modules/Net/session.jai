@@ -208,6 +208,11 @@ new_net :: (game: *Game, role: Net_Role, config: Net_Config) -> *Net {
     net.role = role;
     net.config = config;
 
+    // The caller's strings may be temporary, and these are read as long as the net runs.
+    net.config.name = intern(config.name);
+    net.config.session_name = intern(config.session_name);
+    net.config.map = intern(config.map);
+
     if config.seed {
         net.rng.state = config.seed * 2654435761 + 1;
     } else {

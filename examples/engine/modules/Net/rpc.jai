@@ -76,9 +76,7 @@ deliver_rpc :: (net: *Net, id: u32, sender: u32, target: u32, payload: [] u8, re
 
 // Handles an RPC message: dispatches it here, or (on the server) relays it to its target clients.
 receive_rpc :: (net: *Net, from: u32, body: [] u8, reliable: bool) {
-    push_allocator(temp);
-
-    envelope, error := Proto.decode(Env.Rpc, body);
+    envelope, error := Proto.decode(Env.Rpc, body,, temp);
     if error.kind != .NONE return;
 
     if net.role == .CLIENT {

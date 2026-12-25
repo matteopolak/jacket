@@ -135,11 +135,8 @@ server_handle_packet :: (net: *Net, peer: Peer, data: [] u8) {
 
 // The server side of the handshake: checks version and schema, resumes or creates the client.
 handle_connect :: (net: *Net, peer: Peer, body: [] u8) {
-    persistent := context.allocator;
-
-    push_allocator(temp);
-
-    hello, error := Proto.decode(Env.Hello, body);
+    // Only the message itself is temporary: the client made here, and what the game's callback allocates, live on.
+    hello, error := Proto.decode(Env.Hello, body,, temp);
     if error.kind != .NONE return;
 
     reject :: (net: *Net, peer: Peer, reason: string) {
@@ -188,13 +185,13 @@ handle_connect :: (net: *Net, peer: Peer, body: [] u8) {
             return;
         }
 
-        client = New(Net_Client,, persistent);
+        client = New(Net_Client);
         client.id = net.next_client_id;
         net.next_client_id += 1;
         client.peer = peer;
         client.token = make_uuid(net);
         client.session = net.session;
-        client.name = copy_string(hello.name,, persistent);
+        client.name = copy_string(hello.name);
         conn_init(*client.conn, net.config.mtu);
         array_add(*net.clients, client);
         client.new_client = true;
@@ -268,9 +265,7 @@ server_process_messages :: (net: *Net, client: *Net_Client) {
 
 // Queues a client's input commands (ignoring ones already seen) and its snapshot acknowledgement.
 receive_input :: (net: *Net, client: *Net_Client, body: [] u8) {
-    push_allocator(temp);
-
-    batch, error := Proto.decode(Env.Input_Batch, body);
+    batch, error := Proto.decode(Env.Input_Batch, body,, temp);
     if error.kind != .NONE return;
 
     queue := *client.commands;

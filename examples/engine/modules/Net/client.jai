@@ -25,15 +25,15 @@ client_receive :: (net: *Net) {
 
     if net.state == .CONNECTING && net.now - net.connect_started > net.config.timeout {
         net.state = .DISCONNECTED;
-        set_reason(net, "no answer from the server", context.allocator);
+        set_reason(net, "no answer from the server");
         if net.config.on_disconnected net.config.on_disconnected(net, net.reject_reason);
     }
 }
 
-// Stores a reject or disconnect reason in the persistent allocator, replacing the old one.
-set_reason :: (net: *Net, reason: string, allocator: Allocator) {
-    if net.reject_reason.count free(net.reject_reason.data,, allocator);
-    net.reject_reason = copy_string(reason,, allocator);
+// Stores a copy of a reject or disconnect reason, replacing the old one.
+set_reason :: (net: *Net, reason: string) {
+    if net.reject_reason.count free(net.reject_reason.data);
+    net.reject_reason = copy_string(reason);
 }
 
 // Marks the connection lost (timeout, kick) and leaves the entities in place for a reconnect.
@@ -53,18 +53,14 @@ client_handle_packet :: (net: *Net, data: [] u8) {
         case .ACCEPT;
             if net.state != .CONNECTING return;
 
-            persistent := context.allocator;
-
-            push_allocator(temp);
-
-            welcome, error := Proto.decode(Env.Welcome, body);
+            welcome, error := Proto.decode(Env.Welcome, body,, temp);
             if error.kind != .NONE || welcome.tick_rate > 0x7FFF_FFFF return;
 
             why := compare_schema(*net.schema, welcome.components);
 
             if why.count {
                 net.state = .REJECTED;
-                set_reason(net, why, persistent);
+                set_reason(net, why);
                 return;
             }
 
@@ -84,14 +80,10 @@ client_handle_packet :: (net: *Net, data: [] u8) {
         case .REJECT;
             if net.state != .CONNECTING return;
 
-            persistent := context.allocator;
-
-            push_allocator(temp);
-
-            reject, error := Proto.decode(Env.Reject, body);
+            reject, error := Proto.decode(Env.Reject, body,, temp);
 
             net.state = .REJECTED;
-            set_reason(net, reject.reason, persistent);
+            set_reason(net, reject.reason);
             if net.config.on_disconnected net.config.on_disconnected(net, net.reject_reason);
         case .DISCONNECT;
             if net.state == .CONNECTED || net.state == .CONNECTING client_lost(net, "disconnected by the server");
@@ -857,8 +849,6 @@ send_input :: (net: *Net) {
 
 // Sends (or repeats) the connect request until the server answers.
 send_connect :: (net: *Net) {
-    push_allocator(temp);
-
     hello := Env.Hello.{ protocol = PROTOCOL_VERSION, schema_hash = net.schema.hash, name = net.config.name };
     if net.has_token hello.token = .{ 16, net.token.bytes.data };
 

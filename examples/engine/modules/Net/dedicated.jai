@@ -3,8 +3,9 @@
 // Runs a headless server until `game.quit` is set (or `options.frame_limit` frames have run). `setup` runs once, after
 // the server is listening, to add systems, register `net_predict` and spawn the world. With `pace` the loop sleeps to
 // keep real time at the fixed step; pass `pace = false` in tests to run as fast as possible. A WebSocket server
-// (`config.kind == .WEBSOCKET`) runs its loop on an `Io` fiber. Returns false only if the loop never ran; a server
-// that cannot listen asserts in `net_host`.
+// (`config.kind == .WEBSOCKET`) runs its loop on an `Io` fiber. As in `run_game`, what a frame allocates in temporary
+// storage is gone when the frame ends. Returns false only if the loop never ran; a server that cannot listen asserts in
+// `net_host`.
 //
 // ```jai,no_run
 // main :: () {
@@ -73,9 +74,11 @@ dedicated_loop :: (run: *Dedicated_Run) {
 
     dt := 1.0 / cast(float64) max(run.options.fixed_hz, 1);
     next := monotonic_seconds();
+    before_frames := get_temporary_storage_mark();
 
     while !game.quit {
         tick(game, cast(float) dt);
+        set_temporary_storage_mark(before_frames);
         if run.options.frame_limit > 0 && game.time.frame >= run.options.frame_limit break;
 
         if !run.pace continue;
