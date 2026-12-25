@@ -516,11 +516,12 @@ impl Compiler {
             operands.push(match operanded {
                 Operanded::Source(source) => source,
                 Operanded::Float(value) => {
-                    let bits = if suffix.as_deref() == Some("d") || dynamic == Some(4) {
-                        u64::from((value as f32).to_bits())
-                    } else {
-                        value.to_bits()
-                    };
+                    let bits =
+                        if matches!(suffix.as_deref(), Some("d" | "32")) || dynamic == Some(4) {
+                            u64::from((value as f32).to_bits())
+                        } else {
+                            value.to_bits()
+                        };
 
                     Source::Imm(bits.cast_signed())
                 }

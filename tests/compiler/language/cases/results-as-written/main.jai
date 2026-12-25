@@ -390,5 +390,11 @@ main :: () {
 
     assert((ifx label then 1 else 0) == 1 && !nothing, "a distinct string as a condition");
 
+    #if CPU == .X64 {
+        bits: u32;
+        #asm { mov.32 moved: gpr, 1.5; mov.32 bits, moved; }
+        assert(bits == 0x3FC0_0000, "a float in a 32-bit mov gave %", bits);
+    }
+
     print("ok\n");
 }
