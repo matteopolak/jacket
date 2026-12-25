@@ -81,3 +81,16 @@ fn a_default_that_is_no_enum_leaves_the_argument_its_type() {
 
     assert_eq!(import(module, "3"), Ok(()));
 }
+
+/// An argument without a name is found by the parameter's place.
+#[test]
+fn a_positional_argument_reaches_a_type_the_module_declares() {
+    let aliased = "#module_parameters (N: Index);\nIndex :: u32;\n#assert N == 5;\n";
+
+    for (module, argument) in [(DEFAULTED, "1"), (aliased, "5")] {
+        let main = format!("#import \"Lib\"({argument});\nmain :: () {{ }}");
+        let compiled = compile(&main, &[("Lib", module)]).map_err(|error| error.code);
+
+        assert_eq!(compiled, Ok(()), "{module}");
+    }
+}

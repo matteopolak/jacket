@@ -25,6 +25,9 @@ pub(super) enum ContractCheck {
     /// A literal given to a parameter whose type may be one the module declares after its
     /// header: converted once those declarations are there.
     Literal {
+        /// The parameter's place in `#module_parameters`, which names an argument given
+        /// without a name.
+        position: usize,
         from: TypeFrom,
         own_type: bool,
     },
@@ -431,6 +434,7 @@ impl Compiler {
                     .push(ParameterContract {
                         entity: id,
                         check: ContractCheck::Literal {
+                            position,
                             from,
                             own_type,
                         },
@@ -578,6 +582,7 @@ impl Compiler {
     fn check_literal_argument(
         &mut self,
         (id, eval_scope): (EntityId, ScopeId),
+        position: usize,
         from: &TypeFrom,
         own_type: bool,
     ) -> Result<()> {
@@ -588,7 +593,7 @@ impl Compiler {
         let (value, ty) = self.ns.modules[module.0 as usize]
             .params
             .iter()
-            .find(|(n, ..)| *n == name)
+            .find(|(n, ..)| *n == name || n.as_str() == format!("${position}"))
             .map(|(_, v, ty)| (v.clone(), *ty))
             .expect("the import gives this parameter");
         let wanted = match from {
@@ -675,12 +680,17 @@ impl Compiler {
             let pattern = match &contract.check {
                 ContractCheck::Pattern(pattern) => pattern.clone(),
                 ContractCheck::Literal {
+                    position,
                     from,
                     own_type,
                 } => {
-                    let (from, own_type) = (from.clone(), *own_type);
-                    let checked =
-                        self.check_literal_argument((entity, eval_scope), &from, own_type);
+                    let (position, from, own_type) = (*position, from.clone(), *own_type);
+                    let checked = self.check_literal_argument(
+                        (entity, eval_scope),
+                        position,
+                        &from,
+                        own_type,
+                    );
 
                     self.settle_contract(module, index, checked)?;
                     index += 1;
