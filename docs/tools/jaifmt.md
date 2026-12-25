@@ -10,6 +10,7 @@ jacket fmt --check                         # CI: list files that would change, e
 jaic jaifmt/build.jai                      # build target/jaifmt (add `- wasm` for jaifmt.wasm)
 target/jaifmt stdlib tests                 # rewrite in place
 target/jaifmt --stdin < in.jai > out.jai   # editors
+target/jaifmt --stdin --check < in.jai   # exit 1 when in.jai is not formatted
 target/jaifmt --stdin --range 120:240 < in.jai > out.jai   # only the statements bytes 120..240 touch
 ```
 

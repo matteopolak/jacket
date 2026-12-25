@@ -92,7 +92,7 @@ main :: () {
     if options.range.count && !options.stdin fatal_usage("--range needs --stdin", "as in `jaifmt --stdin --range 120:240 < file.jai`");
 
     if options.stdin {
-        exit(cast(s32) format_stdin(explicit_config, options.range));
+        exit(cast(s32) format_stdin(explicit_config, options.range, options.check));
     }
 
     // With no path, the project: the directory of the nearest jacket.toml, else this one.
@@ -390,7 +390,7 @@ check_ignored :: (file: string, explicit_config: *Format_Config) -> int {
     return ifx is_ignored(config.*, path) then 0 else 1;
 }
 
-format_stdin :: (explicit_config: *Format_Config, range := "") -> int {
+format_stdin :: (explicit_config: *Format_Config, range := "", check := false) -> int {
     source, read_ok := read_all_stdin();
 
     defer free(source);
@@ -434,6 +434,13 @@ format_stdin :: (explicit_config: *Format_Config, range := "") -> int {
     if failure.kind != .NONE {
         report_format_error("<stdin>", error_text(failure));
         return 2;
+    }
+
+    if check {
+        if output == source return 0;
+
+        print_error("<stdin> is not formatted\n");
+        return 1;
     }
 
     Args.write_output(output);

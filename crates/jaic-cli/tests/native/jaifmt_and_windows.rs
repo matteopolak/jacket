@@ -58,6 +58,25 @@ fn refuses_with_a_reason(exe: &Path) {
     assert!(why.contains("<stdin>:1:"), "{why}");
 }
 
+/// `jaifmt --stdin --check` writes nothing and exits 1 for unformatted input.
+fn checks_standard_input(exe: &Path) {
+    for (input, code) in [("x :: 1;\n", 0), ("x   ::   1;\n", 1)] {
+        let mut child = Command::new(exe)
+            .args(["--stdin", "--check"])
+            .stdin(std::process::Stdio::piped())
+            .stdout(std::process::Stdio::piped())
+            .stderr(std::process::Stdio::piped())
+            .spawn()
+            .unwrap();
+
+        std::io::Write::write_all(&mut child.stdin.take().unwrap(), input.as_bytes()).unwrap();
+        let checked = child.wait_with_output().unwrap();
+
+        assert_eq!(checked.status.code(), Some(code), "{input:?}");
+        assert!(checked.stdout.is_empty(), "{input:?}");
+    }
+}
+
 /// `jaifmt/` builds natively and behaves as documented: `--stdin` formats to stdout,
 /// `--check` lists files that would change (exit 1) without writing, a plain run rewrites them,
 /// ignore globs from the nearest jacket.toml apply, and malformed files are refused (exit 2).
@@ -145,6 +164,7 @@ fn jaifmt_builds_and_formats() {
     assert_eq!(format_stdin(b""), "");
 
     refuses_with_a_reason(&exe);
+    checks_standard_input(&exe);
 
     let messy = "main :: () {\nx:=1;\n}\n";
     let bad_source = "f :: () { x := (1; }\n";
