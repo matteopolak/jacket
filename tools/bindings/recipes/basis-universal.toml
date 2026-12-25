@@ -18,11 +18,13 @@ notices = [
     "encoder/3rdparty/*.cpp",
     "transcoder/*.h",
     "transcoder/*.cpp",
-    "zstd/zstd.c",
 ]
 
 [versions]
 "2.50" = "216e49e1f4213d4bfa4afaa07527e16bac28533dddd444197d3aa19230ac130c"
+
+[dependencies]
+zstd = ">=1.5"
 
 [bindings]
 folder = "encoder"
@@ -34,7 +36,7 @@ library = "libbasisu"
 cplusplus = true
 
 [build]
-include = ["encoder", "transcoder", "zstd"]
+include = ["encoder", "transcoder", "@zstd/lib"]
 exports = ["bu_", "bt_"]
 # No SSE: its units need `-msse4.1`, and a recipe cannot give a flag for x86-64 alone, so the same flag would
 # fail the Arm builds. ETC1S compression takes about one and a half times as long for it; UASTC is the same.
@@ -82,7 +84,6 @@ units = [
     "encoder/basisu_wasm_api.cpp",
     "encoder/basisu_wasm_transcoder_api.cpp",
     "encoder/3rdparty/android_astc_decomp.cpp",
-    "zstd/zstd.c",
 ]
 
 [build.linux]

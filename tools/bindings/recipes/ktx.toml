@@ -27,7 +27,6 @@ notices = [
     "external/basisu/encoder/*.cpp",
     "external/basisu/transcoder/*.h",
     "external/basisu/transcoder/*.cpp",
-    "external/basisu/zstd/zstd.c",
     "external/dfdutils/*.c",
     "external/astc-encoder/Source/*.h",
     "external/astc-encoder/Source/*.cpp",
@@ -43,6 +42,9 @@ url = "https://github.com/KhronosGroup/Vulkan-Headers/archive/refs/tags/v{versio
 root = "Vulkan-Headers-{version}"
 sha256 = "836b7b577972bbc7b263a0f42471dae3763f73b1c9936c07995abf53daaaa182"
 license = ["LICENSE.md"]
+
+[dependencies]
+zstd = ">=1.5"
 
 [bindings]
 folder = "include"
@@ -78,7 +80,7 @@ function-macro-types = [
 ]
 
 [build]
-# Its C++ internals, Basis Universal and zstd stay out of the library's symbols.
+# Its C++ internals and Basis Universal stay out of the library's symbols.
 exports = ["ktx"]
 include = [
     "include",
@@ -86,7 +88,7 @@ include = [
     "external",
     "external/basisu",
     "external/basisu/transcoder",
-    "external/basisu/zstd",
+    "@zstd/lib",
     "external/dfdutils",
     "other_include",
 ]
@@ -146,7 +148,6 @@ units = [
     "external/dfdutils/queries.c",
     "external/dfdutils/vk2dfd.c",
     "external/basisu/transcoder/basisu_transcoder.cpp",
-    "external/basisu/zstd/zstd.c",
     "external/basisu/encoder/basisu_backend.cpp",
     "external/basisu/encoder/basisu_basis_file.cpp",
     "external/basisu/encoder/basisu_bc7enc.cpp",

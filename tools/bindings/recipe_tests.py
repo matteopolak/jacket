@@ -184,15 +184,9 @@ def imported(recipe: str, known: dict[str, str]) -> list[str]:
     return sorted(found - {recipe})
 
 
-def of_zstd(symbol: str) -> bool:
-    return re.match(r"_?(ZSTD|ZSTDMT|ZDICT|HUF|FSE|HIST|COVER|POOL|ERR|FASTCOVER)_|g_ZSTD|g_debuglevel|div(sufsort|bwt)",
-                    symbol) is not None
-
-
 # Copies of one library that wait for recipe dependencies to be one: the recipes, and which names are the copy's.
 PENDING = (
     ({"glfw", "raylib"}, lambda symbol: symbol.lstrip("_").startswith("glfw")),
-    ({"basis-universal", "ktx", "zstd"}, of_zstd),
 )
 
 

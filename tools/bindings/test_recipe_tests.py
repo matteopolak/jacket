@@ -194,7 +194,7 @@ class Clashes(unittest.TestCase):
         self.assertEqual(tests.clashes(defined), ["lz4 and xxhash both define XXH32"])
 
     def test_copies_that_wait_for_recipe_dependencies_are_allowed_between_their_libraries_only(self):
-        defined = {"glfw": {"glfwInit"}, "raylib": {"glfwInit"}, "zstd": {"ZSTD_free"}, "ktx": {"ZSTD_free"}}
+        defined = {"glfw": {"glfwInit"}, "raylib": {"glfwInit"}}
         self.assertEqual(tests.clashes(defined), [])
         self.assertEqual(tests.clashes({"ktx": {"glfwInit"}, "raylib": {"glfwInit"}}),
                          ["ktx and raylib both define glfwInit"])
