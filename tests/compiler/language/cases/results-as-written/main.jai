@@ -38,6 +38,19 @@ spread :: (p: Point, rest: ..int) -> int {
     return p.x * 100 + rest[0] * 10 + rest[1];
 }
 
+Held :: struct {
+    a: int;
+}
+
+Holder :: struct {
+    using held: *Held;
+    other: int;
+}
+
+renaming :: (names: [] string) {
+    for *names if it.* == "a" it.* = "renamed";
+}
+
 main :: () {
     assert(picked(2) == pick(2), "#procedure_of_call took %", picked(2));
 
@@ -59,6 +72,14 @@ main :: () {
     assert(indirect(.{ tick() }, tick()) == 34, "the same through a procedure value");
     assert(order(b = tick(), p = .{ tick() }) == 65, "named arguments ran out of written order");
     assert(spread(.{ tick() }, tick(), tick()) == 789, "variadic arguments ran before the literal");
+
+    held := Held.{ a = 7 };
+    holder := Holder.{ held = *held, other = 2 };
+
+    {
+        using,map(renaming) holder;
+        assert(renamed == 7 && other == 2, "a mapped using lost a member behind a pointer");
+    }
 
     print("ok\n");
 }

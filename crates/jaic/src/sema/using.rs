@@ -462,6 +462,26 @@ impl Compiler {
     fn aggregate_using_names(&mut self, ty: TypeId) -> Result<Vec<Sym>> {
         let mut names = Vec::new();
 
+        self.collect_using_names(ty, &mut names, &mut Vec::new())?;
+        Ok(names)
+    }
+
+    /// The names `using` brings in from `ty`, through `using` members too. A member that is a
+    /// pointer (`using parent: *Node`) brings in the pointee's, each type once.
+    fn collect_using_names(
+        &mut self,
+        ty: TypeId,
+        names: &mut Vec<Sym>,
+        seen: &mut Vec<TypeId>,
+    ) -> Result<()> {
+        let ty = self.ty.types.pointee(ty).unwrap_or(ty);
+
+        if seen.contains(&ty) {
+            return Ok(());
+        }
+
+        seen.push(ty);
+
         if let TypeKind::Enum(e) = *self.ty.types.kind(ty) {
             names.extend(self.ty.types.enum_info(e).members.iter().map(|(n, _)| *n));
         } else if let Some(s) = self.ty.types.as_struct(self.ty.types.repr_struct(ty)) {
@@ -469,12 +489,12 @@ impl Compiler {
                 names.extend(field.name);
 
                 if field.using {
-                    names.extend(self.aggregate_using_names(field.ty)?);
+                    self.collect_using_names(field.ty, names, seen)?;
                 }
             }
         }
 
-        Ok(names)
+        Ok(())
     }
 
     /// Resolve the exposed name back to its target, preserving storage identity.
