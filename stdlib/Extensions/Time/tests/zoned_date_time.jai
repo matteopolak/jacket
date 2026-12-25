@@ -89,3 +89,16 @@ zoned_historical_days :: () {
         }
     }
 } @test
+
+// RFC 9557: `Z` says the instant in UTC is known and the local offset is not, so a zone annotation
+// beside it names the zone the instant is read in. A numeric offset still has to agree.
+zulu_with_a_zone_annotation :: () {
+    for text: string.["2024-07-01T12:00:00Z[+05:30]", "2024-07-01T12:00:00z[+05:30]"] {
+        v, e := ZT.parse(ZT.Zoned_Date_Time, text);
+        assert(e.kind == .NONE && v.timestamp.seconds == 1719835200 && v.offset.seconds == 19800, text);
+    }
+
+    _, numeric := ZT.parse(ZT.Zoned_Date_Time, "2024-07-01T12:00:00+00:00[+05:30]");
+
+    assert(numeric.kind == .OFFSET_CONFLICT);
+} @test

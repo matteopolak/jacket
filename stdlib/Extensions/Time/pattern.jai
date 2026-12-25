@@ -38,31 +38,7 @@ parse_format :: ($T: Type, pattern: string, text: string, options: Time_Options 
         }
 
         if d == 122 || d == 99 {
-            read: Offset;
-
-            if d == 99 read = read_offset(*r);
-            else {
-                sign := peek(*r);
-                if sign != 43 && sign != 45 text_fail(*r);
-                else r.at += 1;
-
-                h := read_number(*r, 2);
-                m := read_number(*r, 2);
-                sec: s64;
-
-                if peek(*r) >= 48 && peek(*r) <= 57 sec = read_number(*r, 2);
-
-                off, e := offset((h * 3600 + m * 60 + sec) * (ifx sign == 45 then -1 else 1));
-
-                if m > 59 || sec > 59 || e.kind != .NONE text_fail(*r, .INVALID_VALUE, "invalid numeric offset");
-
-                read = off;
-            }
-
-            if v.has_offset && v.offset.seconds != read.seconds conflicting_fields(*r);
-
-            v.offset = read;
-            v.has_offset = true;
+            read_pattern_offset(*r, *v, d);
             continue;
         }
 
@@ -273,6 +249,7 @@ Pattern_Parse :: struct {
     weekday: s64;
     seen_weekday: bool;
     has_offset: bool;
+    zulu: bool; // the offset read was `Z` alone
     offset: Offset;
     name: string;
     abbreviation: string;
@@ -478,7 +455,7 @@ finish_pattern :: ($T: Type, v: *Pattern_Parse, r: *Text_Reader, options: Time_O
             }
         }
 
-        if v.has_offset && offset_at(zone, instant).seconds != v.offset.seconds return .{}, .{ .OFFSET_CONFLICT, "conflicting offset", r.at };
+        if v.has_offset && !v.zulu && offset_at(zone, instant).seconds != v.offset.seconds return .{}, .{ .OFFSET_CONFLICT, "conflicting offset", r.at };
         if v.abbreviation.count != 0 && !abbreviation_names(v.abbreviation, zone, instant) return .{}, .{ .INVALID_VALUE, "conflicting abbreviation", r.at };
         if v.seen[11] && has_date && compare(to_civil(zone, instant).date, d) != 0 return .{}, .{ .INVALID_VALUE, "conflicting epoch date", r.at };
 
@@ -553,6 +530,40 @@ read_pattern_word :: (r: *Text_Reader, v: *Pattern_Parse, d: u8) {
 
     if which < 0 text_fail(r);
 
+}
+
+// `%z` is a signed `hhmm[ss]` and `%:z` the ISO form, which may be `Z`.
+read_pattern_offset :: (r: *Text_Reader, v: *Pattern_Parse, d: u8) {
+    read: Offset;
+    zulu := false;
+
+    if d == 99 {
+        zulu = peek(r) == 90 || peek(r) == 122;
+        read = read_offset(r);
+    } else {
+        sign := peek(r);
+        if sign != 43 && sign != 45 text_fail(r);
+        else r.at += 1;
+
+        h := read_number(r, 2);
+        m := read_number(r, 2);
+        sec: s64;
+
+        if peek(r) >= 48 && peek(r) <= 57 sec = read_number(r, 2);
+
+        off, e := offset((h * 3600 + m * 60 + sec) * (ifx sign == 45 then -1 else 1));
+
+        if m > 59 || sec > 59 || e.kind != .NONE text_fail(r, .INVALID_VALUE, "invalid numeric offset");
+
+        read = off;
+    }
+
+    if v.has_offset && v.offset.seconds != read.seconds conflicting_fields(r);
+
+    // Any numeric offset makes a claim about local time that `Z` does not.
+    v.zulu = zulu && (v.zulu || !v.has_offset);
+    v.offset = read;
+    v.has_offset = true;
 }
 
 read_pattern_zone :: (r: *Text_Reader, v: *Pattern_Parse, d: u8) {

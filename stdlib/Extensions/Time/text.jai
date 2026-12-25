@@ -1,6 +1,7 @@
 // ISO text parsing and formatting.
 
 // Reads the type's ISO text; Zoned_Date_Time rejects conflicting offsets and accepts bare zone annotations.
+// `Z` is no conflict (RFC 9557): it gives the instant, which is read in the annotated zone.
 //
 // ```jai
 // instant, error := parse(Timestamp, "2024-03-10T07:30:00Z");
@@ -63,6 +64,7 @@ parse :: ($T: Type, text: string, options: Time_Options = .{}) -> T, Time_Error 
     } else #if T == Zoned_Date_Time {
         wall := read_wall(*r);
         has_offset := peek(*r) != 91;
+        zulu := peek(*r) == 90 || peek(*r) == 122;
         o: Offset;
 
         if has_offset o = read_offset(*r);
@@ -81,7 +83,7 @@ parse :: ($T: Type, text: string, options: Time_Options = .{}) -> T, Time_Error 
 
         if has_offset {
             instant, error = to_timestamp(time_zone_fixed(o), wall);
-            if error.kind == .NONE && offset_at(v, instant).seconds != o.seconds error = .{ .OFFSET_CONFLICT, "offset conflicts with zone", r.at };
+            if error.kind == .NONE && !zulu && offset_at(v, instant).seconds != o.seconds error = .{ .OFFSET_CONFLICT, "offset conflicts with zone", r.at };
         } else instant, error = to_timestamp(v, wall);
 
         if error.kind != .NONE {

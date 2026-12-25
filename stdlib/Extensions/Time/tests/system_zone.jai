@@ -174,6 +174,37 @@
         }
     } @test
 
+    // `Z` beside a named zone gives the instant, in that zone's local time.
+    zulu_is_read_in_the_named_zone :: (t: *Test) {
+        tzdir := save_variable("TZDIR");
+
+        defer restore_variable(tzdir);
+
+        zones := make_zone_directory("zulu");
+
+        defer delete_directory(zones);
+
+        set_variable("TZDIR", zones);
+        noon :: 1719835200; // 2024-07-01T12:00:00Z
+
+        iso, e := System_Time.parse(System_Time.Zoned_Date_Time, "2024-07-01T12:00:00Z[Example/Zone]");
+
+        expect_equal(e.kind, System_Time.Time_Error_Kind.NONE);
+        expect_equal(iso.timestamp.seconds, noon);
+        expect_equal(iso.offset.seconds, 7200);
+        System_Time.time_zone_free(*iso.zone);
+
+        text, pe := System_Time.parse_format(System_Time.Zoned_Date_Time, "%Y-%m-%d %H:%M %:z %Q", "2024-07-01 12:00 Z Example/Zone");
+
+        expect_equal(pe.kind, System_Time.Time_Error_Kind.NONE);
+        expect_equal(text.timestamp.seconds, noon);
+        System_Time.time_zone_free(*text.zone);
+
+        _, numeric := System_Time.parse_format(System_Time.Zoned_Date_Time, "%Y-%m-%d %H:%M %:z %Q", "2024-07-01 12:00 +00:00 Example/Zone");
+
+        expect_equal(numeric.kind, System_Time.Time_Error_Kind.OFFSET_CONFLICT);
+    } @test
+
     system_zone_without_tz_reads_the_machine_zone_file :: (t: *Test) {
         tz := save_variable("TZ");
 
