@@ -283,5 +283,19 @@
     "mode": "interp",
     "expected_stdout": "6 true 8\n3\n",
     "covers": "a polymorphic procedure given for a constant procedure parameter"
+  },
+  {
+    "name": "results-as-written",
+    "main": "cases/results-as-written/main.jai",
+    "mode": "interp",
+    "expected_stdout": "ok\n",
+    "covers": "overload choice, argument order and name binding give what the program says (interp)"
+  },
+  {
+    "name": "results-as-written-native",
+    "main": "cases/results-as-written/main.jai",
+    "mode": "native",
+    "expected_stdout": "ok\n",
+    "covers": "overload choice, argument order and name binding give what the program says (native)"
   }
 ]

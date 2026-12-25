@@ -989,10 +989,13 @@ impl Compiler {
         let mut scratch = self.scratch_ctx(scope);
         let call_args = self.precheck_args(&mut scratch, scope, args)?;
 
-        for &p in &procs {
-            if let Ok(c) = self.match_candidate(p, &call_args, call.span) {
-                return Ok(Operand::Procs(vec![c.proc]));
-            }
+        // The overload a call would run, ranked as a call ranks it.
+        let (best, _) = self.rank_candidates(&procs, &call_args, call.span);
+
+        if !best.is_empty() {
+            let (chosen, _) = self.choose_candidate(best, &call_args, call.span, scope)?;
+
+            return Ok(Operand::Procs(vec![chosen.proc]));
         }
 
         let mut d = Diagnostic::new(
