@@ -319,6 +319,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - `x << 256` on a narrow integer gives zero, not `x`.
 - `cast(bool) 0.5` is true, like the same value in a variable.
 - Negating a typed constant wraps to its type, as negating a variable does.
+- Code that steps back from one past a local now reads the local, not garbage.
 
 #### Standard library
 

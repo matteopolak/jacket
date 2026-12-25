@@ -255,5 +255,12 @@
     "mode": "interp",
     "expected_stdout": "ok\n",
     "covers": "a shift count and a cast to bool read the whole value"
+  },
+  {
+    "name": "compile-time-results",
+    "main": "cases/compile-time-results/main.jai",
+    "mode": "interp",
+    "expected_stdout": "",
+    "covers": "a `#run` result agrees with the same code at run time"
   }
 ]

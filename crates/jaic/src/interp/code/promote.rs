@@ -661,8 +661,18 @@ fn pieces(
             Op::FrameAddr {
                 off, ..
             } => {
-                if let Some(s) = slot_of(off) {
+                // An address at the end of a slot, one past its last byte, is still that
+                // slot's (`*x + 1`, stepped back), besides being where the next one starts.
+                for s in (0..offsets.partition_point(|&o| o <= off)).rev() {
+                    if offsets[s] + func.slots[s].size < off {
+                        break;
+                    }
+
                     bad[s] = true;
+
+                    if offsets[s] < off {
+                        break;
+                    }
                 }
 
                 continue;
