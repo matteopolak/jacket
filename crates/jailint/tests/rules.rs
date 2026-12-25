@@ -468,6 +468,14 @@ fn files_generated_with_a_tool_are_skipped_by_enum_member_prefix() {
 }
 
 #[test]
+fn comments_a_generator_copied_from_a_header_hold_no_links() {
+    let file = repo().join("tests/lint/broken_doc_link/generated.jai");
+    let (lints, text) = lint(&file, &[("broken_doc_link", Level::Warn)]);
+
+    assert!(lints.is_empty(), "{}", rendered(&lints, &text, &file));
+}
+
+#[test]
 fn fixed_cases_are_clean() {
     // Applying the fixes must leave code the rule no longer fires on (and that compiles).
     let dir = repo().join("tests/lint");

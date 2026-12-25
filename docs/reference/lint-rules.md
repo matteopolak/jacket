@@ -3192,7 +3192,7 @@ main :: () {
 }
 ```
 
-Only comments directly above a declaration (or trailing a field or parameter) are read. Links resolve like the language server's.
+Only comments directly above a declaration (or trailing a field or parameter) are read. Links resolve like the language server's. Generated files are skipped, since the comments a bindings generator copies from a C header use brackets for other things.
 
 A name declared only in another target's `#if` branch is in no scope of this compile. A link the compile cannot resolve is therefore also looked up in the module's declarations on every target. Those are read by parsing the files its entry reaches in both branches of each `#if` (`jaic::module_files::declarations`, the same files `jacket doc` reads, including those of the `internal/` modules that a facade module such as `Windows` re-exports):
 

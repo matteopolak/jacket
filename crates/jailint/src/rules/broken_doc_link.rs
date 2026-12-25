@@ -19,6 +19,9 @@
 //! reads the module): `[name]` and `[name.member]` when the documented file's module declares
 //! `name` where that file can see it, and `[Module.name]` when that module exports `name`.
 //!
+//! Generated files are skipped: a bindings generator copies the comments of a C header, whose
+//! brackets are not links.
+//!
 //! When exactly one name in scope (or one member of what the path leads to) is a close
 //! misspelling of the link's last segment, the fix replaces it. That is a guess, so it is
 //! never machine applicable.
@@ -240,6 +243,10 @@ pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
 };
 
 pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
+    if cx.generated() {
+        return;
+    }
+
     for b in &cx.doc_links {
         let (help, fix) = match &b.suggestion {
             Some(name) => (
