@@ -273,6 +273,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - A build program that reads calls of a macro that calls itself no longer runs out of memory.
 - With a cache, a `#run` or a library constant made by one is no longer reused after a variable changed.
 - With `-cache`, procedures no longer keep constants and types a `#run` made before a file it reads or calls changed.
+- With `-cache`, changing a build option such as `arithmetic_overflow_check` takes effect in the program's own procedures.
 - Native x86-64 code runs the bit, CRC32, AES and PCLMUL instructions that `#asm` names. (#115, @nasstymatt)
 - A polymorphic procedure or struct may have any number of instances; only endless recursion errors.
 - Inserting code that names a local into a constant is an error, not a crash.

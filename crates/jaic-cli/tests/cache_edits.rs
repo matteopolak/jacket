@@ -720,6 +720,59 @@ fn a_run_of_a_procedure_given_to_the_library_is_new_in_every_body() {
     );
 }
 
+/// The bodies of the program's own files are lowered under the options of their workspace.
+#[test]
+fn a_changed_build_option_shows_in_the_programs_bodies() {
+    let dir = test_support::TempDir::new("cache-options");
+    let dir = std::fs::canonicalize(dir.path()).unwrap();
+    let library = library(&dir);
+    let exe = dir.join(format!("program{}", std::env::consts::EXE_SUFFIX));
+    let succeeds = |check: &str, cache: Option<&str>| {
+        let checked = WORKSPACE.replace(
+            "    set_build_options(options, w);",
+            &format!(
+                "    options.arithmetic_overflow_check = {check};\n    set_build_options(options, w);"
+            ),
+        );
+
+        std::fs::write(dir.join("build.jai"), checked).unwrap();
+        std::fs::remove_file(&exe).ok();
+
+        let mut command = test_support::jaic!();
+
+        command
+            .env("JAIC_STDLIB", &library)
+            .args(["-quiet", "build.jai"])
+            .current_dir(&dir);
+
+        if let Some(cache) = cache {
+            command.args(["-cache", cache]);
+        }
+
+        let output = command.output().unwrap();
+
+        assert!(output.status.success(), "{output:?}");
+        std::process::Command::new(&exe)
+            .output()
+            .unwrap()
+            .status
+            .success()
+    };
+
+    std::fs::write(
+        dir.join("main.jai"),
+        "#import \"Basic\";\n\
+         add :: (a: s32, b: s32) -> s32 { return a + b; }\n\
+         main :: () { x: s32 = 0x7fff_ffff; print(\"%\\n\", add(x, 1)); }\n",
+    )
+    .unwrap();
+
+    for cache in [None, Some("cache"), Some("cache")] {
+        assert!(succeeds(".OFF", cache), "{cache:?}");
+        assert!(!succeeds(".FATAL", cache), "{cache:?}");
+    }
+}
+
 /// What a build keeps is tied to what it read, not to what the file is when the build ends.
 #[test]
 fn a_library_file_that_changes_during_a_build_shows_in_the_next() {

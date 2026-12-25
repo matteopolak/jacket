@@ -909,7 +909,10 @@ impl Compiler {
 
             let program = self.program_key()?;
 
-            return Some(format!("program:main\0{program}").into());
+            // What the compile was asked for changes its bodies too.
+            let options = self.unit_cache_key("main", &[]);
+
+            return Some(format!("program:{options}\0{program}").into());
         };
 
         let params = self.ns.modules[module.0 as usize].params.clone();
