@@ -318,6 +318,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - `unused_variable` suggests `_` for a `bool` result, not dropping it, which `dropped_result` reports.
 - `x << 256` on a narrow integer gives zero, not `x`.
 - `cast(bool) 0.5` is true, like the same value in a variable.
+- Negating a typed constant wraps to its type, as negating a variable does.
 
 #### Standard library
 

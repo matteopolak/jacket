@@ -433,7 +433,13 @@ impl Compiler {
                 Some(Value::Int(v.wrapping_neg()))
             }
             (UnOp::Neg, Value::Int(v)) => {
-                Some(Value::Int(high_bit::read_as(ty, *v).wrapping_neg()))
+                let negated = high_bit::read_as(ty, *v).wrapping_neg();
+
+                // A typed constant keeps its type, so it wraps there as a variable would.
+                Some(Value::Int(match self.ty.types.int_info(ty) {
+                    Some((bits, signed)) if !untyped => wrap(negated, bits, signed),
+                    _ => negated,
+                }))
             }
             (UnOp::Neg, Value::Float(v, required)) => Some(Value::Float(-v, *required)),
             (UnOp::Not, Value::Bool(v)) => Some(Value::Bool(!v)),

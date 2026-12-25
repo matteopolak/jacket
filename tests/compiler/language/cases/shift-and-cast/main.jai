@@ -23,6 +23,16 @@ casts :: () {
     assert(!cast(bool) 0.0);
 }
 
+LOWEST :: cast(s8) -128;
+NEGATED :: -LOWEST;
+
+negations :: () {
+    lowest: s8 = -128;
+    wider: s16 = -LOWEST;
+
+    assert(NEGATED == -128 && !(NEGATED > 0) && NEGATED == -lowest && wider == -128);
+}
+
 Id :: #type,distinct u32;
 
 rotations :: () {
@@ -47,6 +57,7 @@ array_casts :: () {
 main :: () {
     rotations();
     array_casts();
+    negations();
     shifts();
     casts();
     print("ok\n");
