@@ -87,7 +87,7 @@ By default jaic builds a native executable. Options may come before or after the
 | `-linker <program>` | link with this program instead of the one found for the target (also JAIC_LINKER) |
 | `-sysroot <dir>` | the C library folder a cross link uses (also JAIC_SYSROOT) |
 | `-compiler_rt <file>` | the compiler builtins archive a freestanding link uses (also JAIC_COMPILER_RT) |
-| `-link_arg <argument>` | an argument for the linker, in `ld.lld`'s spelling; repeat it for each argument. It is translated for the linker in use (`--gc-sections` is `/OPT:REF` for `link.exe`) |
+| `-link_arg <argument>` | an argument for the linker; repeat it for each argument. `--gc-sections`, `--no-gc-sections`, `--entry=SYM`, `-z stack-size=N` and `-rpath` are translated for the linker in use (`/OPT:REF` for `link.exe`); any other argument reaches it as written |
 | `-sanitize <list>` | address, undefined and/or fuzzer, comma-separated |
 | `-coverage` | record line and function coverage (`tools/coverage/report.py`) |
 | `-deps_file <file>` | after the compile, write the files it read to the file, as -deps lists them |
@@ -465,7 +465,7 @@ jacket test [OPTIONS] [FILTER]... [-- <FLAGS>...]
 | `--deps` | With `--list`: print the source files the test programs read (what `jaic -deps` prints for each), instead of the tests |
 | `--changed <FILE>` | Run only the tests a change to FILE can affect: those whose programs read it (as `--list --deps` shows), the tests of a root it adds an unlisted file to, and tests whose program does not compile. Repeat it for each changed file; it applies before `--partition` |
 | `--coverage` | Report which lines of the code the tests ran (unit tests, golden programs and doc examples), and write them as lcov |
-| `--coverage-out <FILE>` | Where `--coverage` writes its report [default: target/lcov.info, or target/coverage.html] |
+| `--coverage-out <FILE>` | Where `--coverage` writes its report [default: lcov.info or coverage.html in target/out/coverage] |
 | `--coverage-format <COVERAGE_FORMAT>` | The report's format Possible values: - lcov: lcov's text format, with line counts and procedures - html: One self-contained page: modules, files and the source with the count of each line [default: lcov] |
 | `--coverage-by <COVERAGE_BY>` | What a row of the printed table is Possible values: - file - module: The nearest folder with a `module.jai` [default: file] |
 | `--coverage-baseline <FILE>` | Fail when a module (or the total) covers fewer lines than this recorded baseline by more than `--coverage-margin` |
@@ -537,7 +537,7 @@ jacket bench [OPTIONS] [FILTER]... [-- <FLAGS>...]
 | `--deps` | With `--list`: print the source files the test programs read (what `jaic -deps` prints for each), instead of the tests |
 | `--changed <FILE>` | Run only the tests a change to FILE can affect: those whose programs read it (as `--list --deps` shows), the tests of a root it adds an unlisted file to, and tests whose program does not compile. Repeat it for each changed file; it applies before `--partition` |
 | `--coverage` | Report which lines of the code the tests ran (unit tests, golden programs and doc examples), and write them as lcov |
-| `--coverage-out <FILE>` | Where `--coverage` writes its report [default: target/lcov.info, or target/coverage.html] |
+| `--coverage-out <FILE>` | Where `--coverage` writes its report [default: lcov.info or coverage.html in target/out/coverage] |
 | `--coverage-format <COVERAGE_FORMAT>` | The report's format Possible values: - lcov: lcov's text format, with line counts and procedures - html: One self-contained page: modules, files and the source with the count of each line [default: lcov] |
 | `--coverage-by <COVERAGE_BY>` | What a row of the printed table is Possible values: - file - module: The nearest folder with a `module.jai` [default: file] |
 | `--coverage-baseline <FILE>` | Fail when a module (or the total) covers fewer lines than this recorded baseline by more than `--coverage-margin` |

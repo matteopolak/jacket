@@ -280,7 +280,8 @@ pub(crate) struct TestArgs {
     /// examples), and write them as lcov
     #[arg(long, conflicts_with_all = ["list", "review"])]
     pub coverage: bool,
-    /// Where `--coverage` writes its report [default: target/lcov.info, or target/coverage.html]
+    /// Where `--coverage` writes its report [default: lcov.info or coverage.html
+    /// in target/out/coverage]
     #[arg(long, value_name = "FILE", requires = "coverage")]
     pub coverage_out: Option<std::path::PathBuf>,
     /// The report's format

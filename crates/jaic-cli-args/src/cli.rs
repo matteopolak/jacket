@@ -409,8 +409,9 @@ pub struct Cli {
         os
     )]
     pub compiler_rt: Option<PathBuf>,
-    /// an argument for the linker, in `ld.lld`'s spelling; repeat it for each argument.
-    /// It is translated for the linker in use (`--gc-sections` is `/OPT:REF` for `link.exe`)
+    /// an argument for the linker; repeat it for each argument. `--gc-sections`, `--no-gc-sections`,
+    /// `--entry=SYM`, `-z stack-size=N` and `-rpath` are translated for the linker in use (`/OPT:REF`
+    /// for `link.exe`); any other argument reaches it as written
     #[arg(
         name = "-link_arg",
         value = "argument",

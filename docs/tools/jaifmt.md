@@ -105,7 +105,7 @@ Ignore globs follow the same rules as lint paths ([jailint](jailint.md#configuri
 - **Spacing** is none or one space, with no alignment. It follows the dominant style of `stdlib/`.
 - **Left verbatim:** strings, here-strings, `#asm { }` bodies, and everything between `// jaifmt: off` and `// jaifmt: on`.
 - **Doc examples.** With `format-doc-examples`, the `jai` blocks in `//` comment runs are formatted after the main pass and written back with the same prefix. `max-width` is reduced by the prefix width. A block is kept as written unless it formats, keeps its tokens and formats to itself. The file as a whole must keep its non-comment tokens, which catches fence-looking lines inside here-strings and block comments.
-- **Doc example settings.** `[doc.format]` keys apply to those examples only. Unknown keys are dropped and warned about as `doc.format.<key>`.
+- **Doc example settings.** `[doc.format]` keys apply to those examples only. An unknown key is an error that names it as `doc.format.<key>`.
 - **Safety check.** The output is re-lexed and must have the same tokens, comments, and line breaks before the same tokens (the parser is line-sensitive in a few places). On a mismatch the file is left unchanged, the exit status is 2, and the message names the token.
 - **Nesting limit.** Input with more than 1000 open brackets is refused before planning. The compiler refuses the same depth.
 
@@ -113,7 +113,7 @@ For a file whose layout matters, add it to `ignore` or wrap the part in `// jaif
 
 ### TOML validation
 
-Standalone and browser configuration parsing requires a complete valid TOML 1.1 document, including unrelated sections. Malformed statements, repeated keys and dotted-key or table redefinitions are line-specific errors. Unknown valid settings are ignored and warned about.
+Standalone and browser configuration parsing requires a complete valid TOML 1.1 document, including unrelated sections. Malformed statements, repeated keys and dotted-key or table redefinitions are line-specific errors. An unknown setting is an error that names its line.
 
 Settings consume decoded values, so integer spellings such as `indent-width = 0x2`, escaped strings and TOML 1.1 syntax work. `--set` converts values the same way. `[doc.format]` values keep their value spans and source order.
 
