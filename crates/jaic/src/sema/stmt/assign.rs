@@ -815,6 +815,10 @@ impl Compiler {
                         | Operand::Type(_)
                 ) {
                     for l in lhs {
+                        if matches!(&l.kind, E::Ident(name) if name.as_str() == "_") {
+                            continue;
+                        }
+
                         let place = self.check_target(f, scope, l)?.without_callable();
                         let Operand::Place {
                             ty,

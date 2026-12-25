@@ -174,5 +174,9 @@ main :: () {
     s.whole[6] = #char "W";
     assert(s.slice == "World", "a slice no longer shares its string: %", s.slice);
 
+    only: int;
+    only, _ = 5;
+    assert(only == 5, "a discarded target took the value with it");
+
     print("ok\n");
 }
