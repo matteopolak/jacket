@@ -483,7 +483,7 @@ impl Compilers {
             )?;
 
             if matches!(self, Compilers::Msvc { .. }) {
-                check_import_library(&resolved.name, folder)?;
+                finish_import_library(&resolved.name, folder)?;
             }
         }
 
@@ -500,15 +500,25 @@ pub(super) fn import_library(name: &str, folder: &Path) -> PathBuf {
     folder.join("import").join(format!("lib{name}.lib"))
 }
 
-/// Refuses a DLL that exports nothing, for which `link` succeeds and writes no import library.
-fn check_import_library(name: &str, folder: &Path) -> Result<(), String> {
-    if import_library(name, folder).is_file() {
-        return Ok(());
+/// Refuses a DLL that exports nothing, for which `link` succeeds and writes no import library, and
+/// removes the export file `link` writes beside that library, which no program links.
+fn finish_import_library(name: &str, folder: &Path) -> Result<(), String> {
+    let library = import_library(name, folder);
+
+    if !library.is_file() {
+        return Err(format!(
+            "lib{name}.dll exports nothing: name the prefixes of the library's functions in `build.exports`"
+        ));
     }
 
-    Err(format!(
-        "lib{name}.dll exports nothing: name the prefixes of the library's functions in `build.exports`"
-    ))
+    let exports = library.with_extension("exp");
+
+    match std::fs::remove_file(&exports) {
+        Err(e) if e.kind() != std::io::ErrorKind::NotFound => {
+            Err(format!("{}: {e}", exports.display()))
+        }
+        _ => Ok(()),
+    }
 }
 
 pub(super) fn is_cxx(unit: &str) -> bool {
@@ -600,9 +610,21 @@ mod tests {
     }
 
     #[test]
+    fn a_dll_leaves_its_import_library_and_not_its_export_file() {
+        let folder = TempDir::new("import-library");
+
+        folder.write("import/libsmall.lib", "");
+        folder.write("import/libsmall.exp", "");
+        finish_import_library("small", &folder).unwrap();
+        assert!(folder.join("import/libsmall.lib").is_file());
+        assert!(!folder.join("import/libsmall.exp").exists());
+        finish_import_library("small", &folder).unwrap();
+    }
+
+    #[test]
     fn a_dll_that_exports_nothing_is_an_error() {
         let folder = TempDir::new("recipe-exports-nothing");
-        let error = check_import_library("small", folder.path()).unwrap_err();
+        let error = finish_import_library("small", folder.path()).unwrap_err();
 
         assert!(
             error.contains("libsmall.dll exports nothing") && error.contains("`build.exports`"),
@@ -613,7 +635,7 @@ mod tests {
 
         std::fs::create_dir_all(import.parent().unwrap()).unwrap();
         std::fs::write(&import, "").unwrap();
-        check_import_library("small", folder.path()).unwrap();
+        finish_import_library("small", folder.path()).unwrap();
     }
 
     #[test]
