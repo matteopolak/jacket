@@ -252,7 +252,8 @@ browser lists a "dialogues" folder, and the inspector's slot takes a dialogue dr
 ### Property clips
 
 A property clip is a `.anim` file, JSON like a material. The editor's timeline writes one with **Save clip**, to
-`animations/<entity>.anim`, and gives the entity a `Property_Animator`. Scenes name the clip by that path.
+`animations/<entity>.anim`, and gives the entity a `Property_Animator`. Scenes name the clip by that path. A curve on
+an integer or enum field may overshoot its keys: the field stops at the ends of its type.
 
 ```json
 { "format": "jacket-animation", "version": 1, "duration": 2, "looping": true,

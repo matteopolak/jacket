@@ -1,6 +1,7 @@
 #import "Basic";
 #import "Extensions/Linear";
 #import "Base64";
+Property_Math :: #import "Math";
 #import "Extensions/Testing";
 #import "Extensions/Gltf";
 #import,dir "../modules/Engine_Math";
@@ -366,4 +367,68 @@ load_gltf_remaps_skinned_meshes :: (t: *Test) {
     assert(skinned.skin[0].joints[0] == 1 && skinned.skin[0].joints[1] == 0);
     assert(skinned.skin[0].weights.x == 0.75);
     assert(model.nodes[3].skin == 0);
+} @test
+
+Gauge_Mood :: enum s8 {
+    LOW :: -1;
+    HIGH :: 1;
+}
+
+Gauge :: struct {
+    s8_: s8;
+    s16_: s16;
+    s32_: s32;
+    s64_: s64;
+    u8_: u8;
+    u16_: u16;
+    u32_: u32;
+    u64_: u64;
+    mood: Gauge_Mood;
+}
+
+property_integers_stop_at_the_ends_of_their_type :: (t: *Test) {
+    game := property_game();
+
+    defer destroy_game(game);
+    e := spawn_with(*game.world, Gauge.{});
+
+    // Two keys inside the range, and a curve between them that leaves it.
+    clip: Property_Clip;
+
+    defer release_asset(*clip);
+    track := add_track(*clip, "Gauge.u8_");
+
+    add_key(*track.curve, 0, 250);
+    add_key(*track.curve, 1, 250);
+    set_key_tangents(*track.curve, 0, 60, 60);
+    set_key_tangents(*track.curve, 1, -60, -60);
+    assert(curve_bounds(*track.curve).max_value > 256);
+    expect_equal(apply_property_clip(*game.world, e, *clip, 0.5), 1);
+    expect_equal(get(*game.world, e, Gauge).u8_, cast(u8) 255);
+
+    write :: (game: *Game, e: Entity, value: float) {
+        for string.["s8_", "s16_", "s32_", "s64_", "u8_", "u16_", "u32_", "u64_", "mood"] {
+            binding := resolve_property(tprint("Gauge.%", it));
+            assert(binding.valid);
+            assert(write_property(*game.world, e, binding, value));
+        }
+    }
+
+    write(game, e, 1.0e30);
+    high := get(*game.world, e, Gauge).*;
+
+    expect(high.s8_ == Property_Math.S8_MAX && high.s16_ == Property_Math.S16_MAX && high.s32_ == Property_Math.S32_MAX && high.s64_ == Property_Math.S64_MAX, tprint("%", high));
+    expect(high.u8_ == Property_Math.U8_MAX && high.u16_ == Property_Math.U16_MAX && high.u32_ == Property_Math.U32_MAX && high.u64_ == Property_Math.U64_MAX, tprint("%", high));
+
+    write(game, e, -1.0e30);
+    low := get(*game.world, e, Gauge).*;
+
+    expect(low.s8_ == Property_Math.S8_MIN && low.s16_ == Property_Math.S16_MIN && low.s32_ == Property_Math.S32_MIN && low.s64_ == Property_Math.S64_MIN, tprint("%", low));
+    expect(low.u8_ == 0 && low.u16_ == 0 && low.u32_ == 0 && low.u64_ == 0, tprint("%", low));
+
+    // Inside the range they round to the nearest, a signed enum included.
+    write(game, e, 1.4);
+    expect(get(*game.world, e, Gauge).mood == .HIGH && get(*game.world, e, Gauge).s32_ == 1);
+    write_property(*game.world, e, resolve_property("Gauge.mood"), -1);
+    expect(get(*game.world, e, Gauge).mood == .LOW);
 } @test

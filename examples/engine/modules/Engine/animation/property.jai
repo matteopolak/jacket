@@ -348,7 +348,7 @@ resolve_property :: (target: string) -> Property_Binding {
         case .FLOAT; binding.leaf = ifx type.runtime_size == 8 then Property_Leaf.FLOAT64 else .FLOAT32;
         case .BOOL; binding.leaf = .BOOL;
         case .INTEGER; binding.leaf = integer_leaf(cast(*Type_Info_Integer) type);
-        case .ENUM; binding.leaf = unsigned_leaf(type.runtime_size);
+        case .ENUM; binding.leaf = integer_leaf((cast(*Type_Info_Enum) type).internal_type);
         case; return binding;
     }
 
@@ -357,26 +357,26 @@ resolve_property :: (target: string) -> Property_Binding {
     return binding;
 }
 
-// Writes `value` into the property of an entity's component, as the binding says. Returns false if
-// the entity does not have the component.
+// Writes `value` into the property of an entity's component, as the binding says. Integers and enums take
+// the nearest value their type can hold, so a smooth curve may overshoot its keys. Returns false if the
+// entity does not have the component.
 write_property :: (world: *World, entity: Entity, binding: Property_Binding, value: float) -> bool {
     base := component_pointer(world, entity, binding.component);
     if !base return false;
 
     p := base + binding.offset;
-    iv := cast(s64) floor(value + 0.5);
 
     if binding.leaf == {
         case .FLOAT32; (cast(*float32) p).* = value;
         case .FLOAT64; (cast(*float64) p).* = value;
-        case .INT8; (cast(*s8) p).* = cast(s8) iv;
-        case .INT16; (cast(*s16) p).* = cast(s16) iv;
-        case .INT32; (cast(*s32) p).* = cast(s32) iv;
-        case .INT64; (cast(*s64) p).* = iv;
-        case .UINT8; (cast(*u8) p).* = cast(u8) iv;
-        case .UINT16; (cast(*u16) p).* = cast(u16) iv;
-        case .UINT32; (cast(*u32) p).* = cast(u32) iv;
-        case .UINT64; (cast(*u64) p).* = cast(u64) iv;
+        case .INT8; (cast(*s8) p).* = nearest_integer(value, S8_MIN, S8_MAX);
+        case .INT16; (cast(*s16) p).* = nearest_integer(value, S16_MIN, S16_MAX);
+        case .INT32; (cast(*s32) p).* = nearest_integer(value, S32_MIN, S32_MAX);
+        case .INT64; (cast(*s64) p).* = nearest_integer(value, S64_MIN, S64_MAX);
+        case .UINT8; (cast(*u8) p).* = nearest_integer(value, cast(u8) 0, U8_MAX);
+        case .UINT16; (cast(*u16) p).* = nearest_integer(value, cast(u16) 0, U16_MAX);
+        case .UINT32; (cast(*u32) p).* = nearest_integer(value, cast(u32) 0, U32_MAX);
+        case .UINT64; (cast(*u64) p).* = nearest_integer(value, cast(u64) 0, U64_MAX);
         case .BOOL; (cast(*bool) p).* = value > 0.5;
         case .EULER_PITCH; #through;
         case .EULER_YAW; #through;
@@ -449,6 +449,7 @@ update_property_animation :: (game: *Game) {
 
 #scope_file
 
+#import "Math";
 #import "String";
 
 // Splits `a.b.c` into at most `parts.count` pieces; returns how many.
@@ -466,6 +467,17 @@ split_path :: (text: string, parts: [] string) -> s64 {
     }
 
     return n;
+}
+
+// The integer nearest to `value` from `low` to `high`, the ends of its type.
+nearest_integer :: (value: float, low: $T, high: T) -> T {
+    rounded := floor(cast(float64) value + 0.5);
+
+    // As float64 the ends of the 64-bit types round up to a value outside them, so equal is too much already.
+    if rounded >= cast(float64) high return high;
+    if rounded > cast(float64) low return cast(T) rounded;
+
+    return low;
 }
 
 integer_leaf :: (info: *Type_Info_Integer) -> Property_Leaf {
