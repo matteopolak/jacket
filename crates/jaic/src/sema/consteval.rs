@@ -188,7 +188,7 @@ impl Compiler {
                 values.push(self.read_value(addr, ty, span)?);
             }
 
-            self.effects_run_done(&mark);
+            self.effects_run_done(&mark, &tys, &values, span);
             self.ide_keep_snapshot(span, &values, host_before, printed_at);
 
             match slot {

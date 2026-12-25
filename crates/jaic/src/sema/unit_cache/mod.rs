@@ -51,7 +51,9 @@
 //!
 //! A library body is stored with the effects its lowering had: the procedures it needed, in the order it asked for them, and the string literals it made. A compile that finds it asks for the same procedures, makes the same literals and takes the function with its numbers written again instead of checking the body. Storing fails closed: a body whose lowering did anything else (made a procedure or a type, reported something, ran compile-time code, added a global that is not a string) is checked every time. What the lint rules read of a body is kept with it (`marks.rs`) and made again when a compile takes it.
 //!
-//! The key (`body_key`) is the unit, file, name and ordinal of the procedure, a hash of the arguments of an instance, and, for a procedure of the program's own files, the text of its file. A file of the program has two keys (`program_files.rs`): its text, and its interface (its tokens with every procedure body left out), so an edit to one body leaves the stored bodies of other files valid. A file whose bodies could reach into others (a macro, a polymorphic procedure or struct, `#modify`, `#insert`, `#add_context`, `#code`, `#run`, `#assert` and a few more) counts its whole token list as interface, and a program that runs its own code while it compiles takes every file's text as its interface.
+//! The key (`body_key`) is the unit, file, name and ordinal of the procedure, a hash of the arguments of an instance, and, for a procedure of the program's own files, the text of its file. A file of the program has two keys (`program_files.rs`): its text, and its interface (its tokens with every procedure body left out), so an edit to one body leaves the stored bodies of other files valid. A file whose bodies could reach into others (a macro, a polymorphic procedure or struct, `#modify`, `#insert`, `#add_context`, `#code`, `#run`, `#assert` and a few more) counts its whole token list as interface, and a program that runs its own code while it compiles takes every file's text as its interface. In a file with `#location` or a macro the interface has the line and column of each token too. The options are in the key as well.
+//!
+//! What a run gives can come from outside every text: a file it read, the clock, the environment. Such values are hashed into the key of each body looked for from then on (`Outside`), as they reach a body through a constant, a type or a `#if`. One that cannot be hashed (a pointer into memory of the run) ends the use of bodies in that compile.
 //!
 //! ## Compiles that take nothing
 //!
@@ -107,7 +109,7 @@ pub use marks::{MarkEntity, MarkImport, MarkLocal, MarkSpan, StoredMarks};
 pub use memory::{CacheStats, Lookup, UnitCache, UnitKey, UnitUses};
 pub(in crate::sema) use program_files::FileKeys as ProgramFileKeys;
 pub(in crate::sema) use recheck::{Taken, TakenList, TakenRun};
-pub(in crate::sema) use runs::{Cleared, ModifySlot, RunSlot};
+pub(in crate::sema) use runs::{Cleared, ModifySlot, Outside, RunSlot};
 pub use runs::{RunSnapshot, StoredModify, StoredValue};
 pub(in crate::sema) use slots::BodySlot;
 

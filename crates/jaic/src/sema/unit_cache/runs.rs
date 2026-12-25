@@ -69,6 +69,59 @@ pub struct RunSnapshot {
     pub unportable: Option<crate::interp::portability::UnportableCall>,
 }
 
+/// What the runs of this compile gave that no text of the program or the library says: part of the
+/// key of each body looked for after them.
+#[derive(Default)]
+pub(in crate::sema) struct Outside {
+    /// From the library's own runs, which any body can read.
+    library: OutsideValues,
+    /// From the program's runs, which a body of the library sees only as arguments.
+    program: OutsideValues,
+}
+
+#[derive(Default)]
+struct OutsideValues {
+    /// A hash of all the values so far, 0 when there were none.
+    print: u128,
+    /// One had no form outside the compile: no body can be looked for or kept any more.
+    unknown: bool,
+}
+
+impl Outside {
+    fn add(&mut self, library: bool, value: Option<u128>) {
+        let values = if library {
+            &mut self.library
+        } else {
+            &mut self.program
+        };
+
+        match value {
+            Some(value) => {
+                let mut print = Fingerprint::new("values from outside");
+
+                std::hash::Hasher::write_u128(&mut print, values.print);
+                std::hash::Hasher::write_u128(&mut print, value);
+                values.print = print.finish128();
+            }
+            None => values.unknown = true,
+        }
+    }
+
+    /// What a body of the library, or of the `program`, has in its key.
+    pub(in crate::sema) fn key(&self, program: bool) -> Option<(u128, u128)> {
+        let unknown = self.library.unknown || program && self.program.unknown;
+
+        (!unknown).then_some((
+            self.library.print,
+            if program {
+                self.program.print
+            } else {
+                0
+            },
+        ))
+    }
+}
+
 /// What the cache holds for a run about to start.
 pub(in crate::sema) enum RunSlot {
     None,
@@ -87,6 +140,17 @@ pub(in crate::sema) struct Cleared {
     globals: crate::fxhash::HashMap<ir::GlobalId, usize>,
     /// Those of `funcs` that had no code yet when they were looked at.
     missing: crate::fxhash::HashSet<ir::FuncId>,
+}
+
+/// Whose code a run may have executed for its answer to be used again.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Reach {
+    /// Any: the answer is used only in this compile.
+    Any,
+    /// Code whose text the answer is found by: the library's, and with `program` the program's.
+    Known {
+        program: bool,
+    },
 }
 
 /// What was counted when a run started.
@@ -240,20 +304,71 @@ impl Compiler {
     /// its answer is code that ran at compile time, which a stored body leaves out and a replay
     /// need not repeat; any other run did something the logs do not hold. This is the single
     /// point a `#run` of a body is recorded at.
-    pub(in crate::sema) fn effects_run_done(&mut self, mark: &RunMark) {
+    ///
+    /// What such another run gave (a file's size, what a procedure of the program computes) is in
+    /// no text the key of a body has, and reaches bodies that ran nothing themselves, through a
+    /// constant, a type or a `#if`. So the values, `values` of the types `tys`, become part of the
+    /// key of every body looked for from now on (`Outside`).
+    pub(in crate::sema) fn effects_run_done(
+        &mut self,
+        mark: &RunMark,
+        tys: &[TypeId],
+        values: &[Value],
+        span: Span,
+    ) {
         self.effects_answered();
 
-        if self.pr.effects.is_empty() {
+        if self.options.unit_cache.is_none() {
             return;
         }
 
         if self.run_only_computed_in(mark, true) {
             self.effects_modify_run(&mark.counts);
-        } else {
-            for log in &mut self.pr.effects {
-                log.tainted = true;
+            return;
+        }
+
+        self.effects_taint();
+
+        let library = self.is_library_file(span.file);
+
+        for (&ty, value) in tys.iter().zip(values) {
+            let print = self.outside_value(ty, value);
+
+            self.pr.outside.add(library, print);
+        }
+    }
+
+    /// A print of a value a run gave, or `None` for one that has no form outside this compile.
+    fn outside_value(&mut self, ty: TypeId, value: &Value) -> Option<u128> {
+        let mut print = Fingerprint::new("value from outside");
+
+        std::hash::Hasher::write(&mut print, &jaic_codec::to_bytes(&self.sym_type(ty)?));
+
+        match value {
+            Value::Float(n, _) => std::hash::Hash::hash(&(0_u8, n.to_bits()), &mut print),
+            Value::Null | Value::Void => std::hash::Hash::hash(&1_u8, &mut print),
+            Value::Bytes(a) => {
+                std::hash::Hash::hash(&(2_u8, &a.bytes), &mut print);
+                relocs_fingerprint(
+                    &self.out.program,
+                    &a.relocs,
+                    &mut Seen::default(),
+                    &mut print,
+                )?;
+            }
+            Value::Proc(proc) => {
+                let proc = self.body_proc_ref(*proc)?;
+
+                std::hash::Hasher::write(&mut print, &jaic_codec::to_bytes(&*proc));
+            }
+            value => {
+                let value = self.sym_arg(value)?;
+
+                std::hash::Hasher::write(&mut print, &jaic_codec::to_bytes(&value));
             }
         }
+
+        Some(print.finish128())
     }
 
     pub(in crate::sema) fn run_only_computed(&mut self, mark: &RunMark) -> bool {
@@ -267,7 +382,14 @@ impl Compiler {
         self.run_left_nothing(mark, logged)
             && !mark.changed
             && !self.compile_time_state_changed()
-            && self.run_reached_is_known(mark, true)
+            && self.run_reached_is_known(
+                mark,
+                // A body of the program has the text of every file in its key, where the program
+                // runs its own code by what its files show; the answer of a run never has.
+                Reach::Known {
+                    program: logged && self.pr.program_text_is_key,
+                },
+            )
     }
 
     /// Whether the run did nothing that is counted (`logged`: [`Self::run_only_computed_in`]).
@@ -286,9 +408,9 @@ impl Compiler {
     }
 
     /// Whether nothing the run could have executed uses the allocator's variables or reads a type
-    /// descriptor that is not finished and, with `library`, all of it is library code or code made
-    /// for compile time.
-    fn run_reached_is_known(&mut self, mark: &RunMark, library: bool) -> bool {
+    /// descriptor that is not finished, and all of it is code `reach` allows or made for compile
+    /// time.
+    fn run_reached_is_known(&mut self, mark: &RunMark, reach: Reach) -> bool {
         let mut cleared = std::mem::take(&mut self.ct.cleared);
         let program = &self.out.program;
 
@@ -308,7 +430,7 @@ impl Compiler {
         }
 
         let mut seen = Cleared::default();
-        let known = self.reached_is_known(mark, library, &cleared, &mut seen);
+        let known = self.reached_is_known(mark, reach, &cleared, &mut seen);
 
         if known {
             cleared.funcs.extend(seen.funcs);
@@ -325,7 +447,7 @@ impl Compiler {
     fn reached_is_known(
         &mut self,
         mark: &RunMark,
-        library: bool,
+        reach: Reach,
         cleared: &Cleared,
         seen: &mut Cleared,
     ) -> bool {
@@ -352,7 +474,11 @@ impl Compiler {
                 let mut reached: Vec<(ir::RefKind, u32)> = Vec::new();
                 let kept = func.each_ref(|kind, n| reached.push((kind, n)));
 
-                if library && !self.run_func_is_ours(f, origin, &name) {
+                if let Reach::Known {
+                    program,
+                } = reach
+                    && !self.run_func_is_ours(f, origin, &name, program)
+                {
                     return false;
                 }
 
@@ -407,7 +533,15 @@ impl Compiler {
         }
     }
 
-    fn run_func_is_ours(&mut self, f: ir::FuncId, origin: ir::FuncOrigin, name: &str) -> bool {
+    /// Whether the text of `f` is in what a stored thing is found by: code of the library, or with
+    /// `program` also the program's own.
+    fn run_func_is_ours(
+        &mut self,
+        f: ir::FuncId,
+        origin: ir::FuncOrigin,
+        name: &str,
+        program: bool,
+    ) -> bool {
         if origin != ir::FuncOrigin::Procedure {
             return true;
         }
@@ -415,8 +549,10 @@ impl Compiler {
         match self.pr.func_procs.get(&f).copied() {
             Some(proc) => {
                 let module = self.scope(self.proc(proc).scope).module;
+                let of_library = self.ns.main_module != Some(module)
+                    && self.is_library_file(self.proc(proc).span.file);
 
-                self.module_unit_key(module).is_some()
+                (of_library || program) && self.module_unit_key(module).is_some()
             }
             None => name.starts_with("__"),
         }
@@ -486,31 +622,65 @@ impl Compiler {
 /// What global `n` stands for in a fingerprint: its name and layout, and what its bytes and
 /// pointers are.
 fn global_fingerprint(program: &ir::Program, n: usize) -> Option<u128> {
-    use std::hash::Hash;
-
-    let g = program.globals.get(n)?;
     let mut print = Fingerprint::new("run fingerprint");
 
-    (&g.name, g.size, g.align).hash(&mut print);
-    g.init.hash(&mut print);
+    hash_global(program, n, &mut Seen::default(), &mut print)?;
+    Some(print.finish128())
+}
 
-    for r in &g.relocs {
-        (r.offset, r.addend).hash(&mut print);
+/// The globals hashed so far, each with how many came before it.
+type Seen = crate::fxhash::HashMap<usize, usize>;
+
+/// Hashes global `n` and all it points at. One in `seen` is written as its place there: it may
+/// point back at itself.
+fn hash_global(
+    program: &ir::Program,
+    n: usize,
+    seen: &mut Seen,
+    print: &mut Fingerprint,
+) -> Option<()> {
+    use std::hash::Hash;
+
+    if let Some(at) = seen.get(&n) {
+        (0_u8, at).hash(print);
+        return Some(());
+    }
+
+    let g = program.globals.get(n)?;
+
+    seen.insert(n, seen.len());
+    (1_u8, &g.name, g.size, g.align).hash(print);
+    g.init.hash(print);
+    relocs_fingerprint(program, &g.relocs, seen, print)
+}
+
+/// Hashes the pointers `relocs` as what they point at.
+fn relocs_fingerprint(
+    program: &ir::Program,
+    relocs: &[ir::Reloc],
+    seen: &mut Seen,
+    print: &mut Fingerprint,
+) -> Option<()> {
+    use std::hash::Hash;
+
+    relocs.len().hash(print);
+
+    for r in relocs {
+        (r.offset, r.addend).hash(print);
 
         match r.target {
-            RelocTarget::Func(f) => (0_u8, program.func_keys.get(f.0 as usize)?).hash(&mut print),
+            RelocTarget::Func(f) => (0_u8, program.func_keys.get(f.0 as usize)?).hash(print),
             RelocTarget::Global(x) => {
-                let target = program.globals.get(x.0 as usize)?;
-
-                (1_u8, &target.name, target.size).hash(&mut print);
+                1_u8.hash(print);
+                hash_global(program, x.0 as usize, seen, print)?;
             }
             RelocTarget::Foreign(x) => {
-                (2_u8, &program.foreigns.get(x.0 as usize)?.symbol).hash(&mut print);
+                (2_u8, &program.foreigns.get(x.0 as usize)?.symbol).hash(print);
             }
         }
     }
 
-    Some(print.finish128())
+    Some(())
 }
 
 /// What a `#modify` block gave: the final values of its variables, or why it rejected them.
@@ -624,7 +794,7 @@ impl Compiler {
             && run.generation == self.modify_generation(run.key.1)
             && self.run_left_nothing(&run.mark, false)
             && !self.compile_time_globals_changed()
-            && self.run_reached_is_known(&run.mark, false)
+            && self.run_reached_is_known(&run.mark, Reach::Any)
         {
             self.pr
                 .modify_answers

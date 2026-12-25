@@ -81,6 +81,10 @@ pub struct ProcState {
     pub(in crate::sema) unit_modules: HashMap<String, super::ModuleId>,
     /// The files the program key was made from, and the key.
     pub(in crate::sema) program_key: Option<(usize, Option<std::sync::Arc<str>>)>,
+    /// Whether that key has the text of every file, not only the interfaces.
+    pub(in crate::sema) program_text_is_key: bool,
+    /// What runs gave that the program key does not have (`Compiler::effects_run_done`).
+    pub(in crate::sema) outside: super::unit_cache::Outside,
     /// The declarations of the program's files a stored body names (`unit_cache::marks`).
     pub(in crate::sema) mark_index: super::unit_cache::MarkIndex,
     /// What each file of the program shows the others (`unit_cache::program_files`).

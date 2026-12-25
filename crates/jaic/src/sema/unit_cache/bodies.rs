@@ -586,7 +586,7 @@ impl Compiler {
 
     /// The name of `id`: a plain procedure of a unit, or an instance of a polymorphic one with
     /// what it was made with.
-    fn body_proc_ref(&mut self, id: ProcId) -> Option<Arc<ProcRef>> {
+    pub(super) fn body_proc_ref(&mut self, id: ProcId) -> Option<Arc<ProcRef>> {
         if let Some(known) = self.pr.proc_refs.get(&id) {
             return Some(known.clone());
         }
@@ -982,6 +982,9 @@ impl Compiler {
             own.sort_by(|a, b| a.0.cmp(&b.0));
 
             let executes = super::program_files::runs_own_code(own.iter().map(|(_, keys)| &**keys));
+
+            self.pr.program_text_is_key = executes;
+
             let mut h = crate::fxhash::FxHasher::default();
 
             for (path, keys) in &own {
@@ -1369,10 +1372,12 @@ impl Compiler {
             .program_files
             .get(&file)
             .and_then(|keys| keys.as_ref())
-            .map_or(0, |keys| keys.text);
+            .map(|keys| keys.text);
+        let (library, program) = self.pr.outside.key(text.is_some())?;
+        let text = text.unwrap_or_default();
 
         Some(format!(
-            "{}\0{}\0{}\0{}\0{args}\0{text:x}",
+            "{}\0{}\0{}\0{}\0{args}\0{text:x}\0{library:x}\0{program:x}",
             r.at.unit, r.at.file, r.at.name, r.at.ordinal
         ))
     }

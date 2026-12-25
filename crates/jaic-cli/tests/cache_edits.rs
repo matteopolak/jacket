@@ -613,6 +613,113 @@ fn a_module_added_that_shadows_a_library_module_is_the_one_used() {
     );
 }
 
+/// `zed` prints "old" where both of its procedures see the old value, "new" where both see the
+/// new one, and "mixed" where one was kept from before the edit. The first of them to need a value
+/// that compile-time code makes is never kept, so there are two.
+const COMPARES: &str = "#import \"Basic\";\n\
+    zed :: () { a := one(); b := two(); print(\"%\\n\", ifx a != b then \"mixed\" else ifx a then \"new\" else \"old\"); }\n";
+
+/// An edit of `edited`, a path below the project's own module `Zed` (whose `module.jai` is
+/// [`COMPARES`] and `module`) or below the project, from `old` to `new` shows.
+fn both_bodies_see(module: &str, more: &[(&str, &str)], edited: &str, old: &str, new: &str) {
+    let module = format!("{COMPARES}{module}");
+    let mut files = vec![("project/modules/Zed/module.jai", module.as_str())];
+
+    files.extend(more);
+    files.push((edited, old));
+    an_edit_shows_through_a_cache(&files, &[(edited, new)]);
+}
+
+#[test]
+fn a_constant_from_a_file_that_changed_is_new_in_every_body() {
+    both_bodies_see(
+        "#import \"File\";\n\
+         COUNT :: #run read_entire_file(\"data.txt\").count;\n\
+         one :: () -> bool { return COUNT > 3; }\n\
+         two :: () -> bool { return COUNT > 3; }\n",
+        &[],
+        "project/data.txt",
+        "abc",
+        "abcdef",
+    );
+}
+
+#[test]
+fn a_type_a_run_picked_by_a_file_that_changed_is_new_in_every_body() {
+    // `two` names nothing a run made: it sees the type through its parameter.
+    both_bodies_see(
+        "#import \"File\";\n\
+         pick :: () -> Type { if read_entire_file(\"data.txt\").count > 3 return u8; return s64; }\n\
+         T :: #run pick();\n\
+         S :: struct { x: T; }\n\
+         size :: (s: *S) -> int { return size_of(type_of(s.x)); }\n\
+         one :: () -> bool { return size_of(T) == 1; }\n\
+         two :: () -> bool { s: S; return size(*s) == 1; }\n",
+        &[],
+        "project/data.txt",
+        "abc",
+        "abcdef",
+    );
+}
+
+#[test]
+fn texts_from_a_file_that_changed_are_new_in_every_body() {
+    // An array of strings: only what its pointers lead to changes.
+    both_bodies_see(
+        "#import \"File\";\n\
+         words :: () -> [2] string { return .[\"first\", read_entire_file(\"data.txt\")]; }\n\
+         WORDS :: #run words();\n\
+         one :: () -> bool { return WORDS[1] == \"new\"; }\n\
+         two :: () -> bool { return WORDS[1] == \"new\"; }\n",
+        &[],
+        "project/data.txt",
+        "old",
+        "new",
+    );
+}
+
+const COUNT_OLD: &str = "count :: () -> int { return 4; }\n";
+const COUNT_NEW: &str = "count :: () -> int { return 9; }\n";
+
+#[test]
+fn a_length_a_procedure_of_another_file_gives_is_new_in_every_body() {
+    both_bodies_see(
+        "#load \"types.jai\";\n#load \"count.jai\";\n",
+        &[(
+            "project/modules/Zed/types.jai",
+            "Buffer :: struct { bytes: [count()] u8; last: int = count(); }\n\
+             global: [count()] u8;\n\
+             one :: () -> bool { b: Buffer; assert(b.last == b.bytes.count); return b.last == 9; }\n\
+             two :: () -> bool { b: Buffer; assert(b.last == b.bytes.count); return global.count == 9; }\n",
+        )],
+        "project/modules/Zed/count.jai",
+        COUNT_OLD,
+        COUNT_NEW,
+    );
+}
+
+#[test]
+fn a_run_of_a_procedure_given_to_the_library_is_new_in_every_body() {
+    both_bodies_see(
+        "#import \"Apply\";\n#load \"uses.jai\";\n#load \"count.jai\";\n",
+        &[
+            (
+                "library/Apply/module.jai",
+                "apply :: (f: () -> int) -> int { return f(); }\n",
+            ),
+            (
+                "project/modules/Zed/uses.jai",
+                "K :: #run apply(count);\n\
+                 one :: () -> bool { return K == 9; }\n\
+                 two :: () -> bool { return K == 9; }\n",
+            ),
+        ],
+        "project/modules/Zed/count.jai",
+        COUNT_OLD,
+        COUNT_NEW,
+    );
+}
+
 /// What a build keeps is tied to what it read, not to what the file is when the build ends.
 #[test]
 fn a_library_file_that_changes_during_a_build_shows_in_the_next() {
