@@ -906,6 +906,8 @@ serve_connection :: (connection: *Connection) { // jailint: allow(cognitive_comp
         body.link = stream;
         body.buffer = buffer;
         body.pending = *pending;
+        // What came with the head pays for its time as what is read later does.
+        body.received = ifx head.body == .LENGTH then min(pending.count, head.content_length) else pending.count;
         body.out = *out;
         body.collected = *body_buffer;
         body.config = config;

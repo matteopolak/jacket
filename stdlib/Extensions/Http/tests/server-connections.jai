@@ -742,6 +742,25 @@ handler_closes :: (base: string, server: *Server) {
     Io.close(stream);
 }
 
+// Body bytes that arrive with the head count toward `min_data_rate` like any others, so a pause after them is allowed
+// for as long as they pay for.
+early_body :: (base: string, server: *Server) {
+    stream := raw_connect(server);
+    body := alloc_string(8192);
+
+    defer free(body);
+    memset(body.data, #char "x", body.count);
+
+    send_text(stream, tprint("POST /text HTTP/1.1\r\nHost: t\r\nContent-Length: %\r\n\r\n%", body.count + 1, body));
+    Io.sleep(2000);
+    Io.write(stream, "x");
+
+    responses := read_responses(stream, 1, 5000);
+
+    check(responses.count == 1 && responses[0].status == 200, "a pause after an early body: % %", responses.count, ifx responses.count then responses[0].status);
+    Io.close(stream);
+}
+
 // A body sent a byte at a time, each inside `body_timeout`, is refused once the average falls under `min_data_rate`.
 trickled_body :: (base: string, server: *Server) {
     stream := raw_connect(server);
@@ -940,6 +959,7 @@ main :: () {
 
     run_with(paced, trickled_body);
     run_with(paced, steady_body);
+    run_with(paced, early_body);
     run_with(paced, quiet_streams);
 
     reading: Server_Config;
