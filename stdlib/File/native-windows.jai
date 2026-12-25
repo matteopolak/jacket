@@ -165,7 +165,8 @@ file_read :: (f: File, vdata: *void, bytes_to_read: s64) -> (success: bool, tota
             return false, total;
         }
 
-        if received < chunk break;
+        // A pipe or a console gives what it has; only nothing at all is the end.
+        if received == 0 break;
     }
 
     return true, total;

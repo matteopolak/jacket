@@ -604,6 +604,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - On Windows, deleting a watched folder reports it removed instead of failing the whole watcher.
 - On Windows, walking a folder on FAT32 or exFAT lists its files again.
 - On Windows, account and thread names stay as written when the current folder is long.
+- On Windows, `file_read` on a pipe or console no longer returns early.
 
 #### Bindings
 
