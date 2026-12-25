@@ -22,6 +22,8 @@ main :: () {
     click_within_a_frame();
     start();
     picker_corner();
+    start();
+    scroll_thumb();
     print("pointer presses ok\n");
 }
 
@@ -124,6 +126,35 @@ picker_corner :: () {
     }
 
     assert(!G.is_grabbing(), "the picker kept the pointer after a click beside its circle");
+}
+
+scroll_thumb :: () {
+    scroll: float;
+
+    frame();
+    region, content := G.begin_scrollable_region(.{ 0, 0, 100, 300 });
+
+    G.end_scrollable_region(region, 100, -600, *scroll);
+
+    nib := region.nib_state.rect;
+    bar := region.bar_rect;
+
+    assert(abs(nib.y + nib.h - (bar.y + bar.h)) < 1, "unscrolled, the thumb is not at the top: % in %", nib, bar);
+
+    // Dragging the thumb to the bottom of the bar scrolls to the end.
+    position = .{ nib.x + nib.w / 2, nib.y + nib.h / 2 };
+
+    for 0..2 {
+        frame();
+        if it == 0 mouse_button(true);
+        if it == 1 position.y = bar.y;
+
+        region, content = G.begin_scrollable_region(.{ 0, 0, 100, 300 });
+        G.end_scrollable_region(region, 100, -600, *scroll);
+    }
+
+    mouse_button(false);
+    assert(scroll > 0, "dragging the thumb down did not scroll: %", scroll);
 }
 
 //= stdout

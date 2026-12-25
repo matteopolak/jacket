@@ -815,7 +815,11 @@ finish_scroll :: (state: *Scrollable_Region_State, max_x: float, extent: float, 
             nib = shrink_y(nib, r.h * theme.nib_margin);
         } else {
             nib.h = min(r.h, max(theme.minimum_nib_size, r.h * ratio));
-            if max_scroll > 0 nib.y += scroll_value.* / max_scroll * (r.h - nib.h);
+            travel := ifx max_scroll > 0 then scroll_value.* / max_scroll * (r.h - nib.h) else 0.0;
+
+            // Unscrolled is at the top, which is the high end of y unless the axis points down.
+            #if LEFT_HANDED nib.y += travel;
+            else nib.y += r.h - nib.h - travel;
             nib = shrink_x(nib, r.w * theme.nib_margin);
         }
 
@@ -834,7 +838,14 @@ finish_scroll :: (state: *Scrollable_Region_State, max_x: float, extent: float, 
 
         if state.dragging {
             if horizontal && r.w > nib.w scroll_value.* = saturate((mouse_position.x - r.x - nib.w / 2) / (r.w - nib.w)) * max_scroll;
-            if !horizontal && r.h > nib.h scroll_value.* = saturate((mouse_position.y - r.y - nib.h / 2) / (r.h - nib.h)) * max_scroll;
+
+            if !horizontal && r.h > nib.h {
+                #if LEFT_HANDED from_top := mouse_position.y - r.y;
+                else from_top := r.y + r.h - mouse_position.y;
+
+                scroll_value.* = saturate((from_top - nib.h / 2) / (r.h - nib.h)) * max_scroll;
+            }
+
             if (ui_get_button_state(.MOUSE_BUTTON_LEFT) & .DOWN) == 0 state.dragging = false;
         }
     }

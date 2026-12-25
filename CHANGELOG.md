@@ -362,6 +362,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - `Io.close(listener, now = true)` on io_uring releases the port when nothing is waiting in `accept`.
 - Clips pushed by custom `Extensions/UI` painting stay inside the surrounding scroll views.
 - The down arrow in a `GetRect` text input keeps typed text.
+- `GetRect` vertical scrollbar thumbs start at the top.
 - Clicking beside the `GetRect` colour picker circle no longer holds the pointer.
 - A `GetRect` button no longer stays pressed after a click within one frame.
 - Buttons inside a `GetRect` subwindow, and its close button, can be clicked.
