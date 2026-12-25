@@ -25,7 +25,10 @@ fn llvm_ir(source: &str) -> String {
     };
 
     emit_object(&mut compiler.out.program, &options, &dir.join("out.o")).unwrap();
-    std::fs::read_to_string(dir.join("out.ll")).unwrap()
+    // LLVM writes text files with CRLF on Windows.
+    std::fs::read_to_string(dir.join("out.ll"))
+        .unwrap()
+        .replace("\r\n", "\n")
 }
 
 #[test]
