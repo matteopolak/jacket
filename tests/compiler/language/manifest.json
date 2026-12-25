@@ -262,5 +262,12 @@
     "mode": "interp",
     "expected_stdout": "",
     "covers": "a `#run` result agrees with the same code at run time"
+  },
+  {
+    "name": "compile-time-results-native",
+    "main": "cases/compile-time-results/main.jai",
+    "mode": "native",
+    "expected_stdout": "",
+    "covers": "a `#run` result holds in the built program, where compile-time memory is gone"
   }
 ]

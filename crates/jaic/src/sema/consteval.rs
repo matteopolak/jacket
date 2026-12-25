@@ -967,6 +967,15 @@ impl Compiler {
             TypeKind::Enum(_) | TypeKind::Distinct(_) => {
                 let r = self.ty.types.repr(ty);
 
+                // A distinct `*void` handle keeps its number, as a plain one does.
+                if self.ty.types.pointee(r) == Some(TypeId::VOID) {
+                    let pointer = self.ct.program_ptr(addr, span)?;
+
+                    if pointer != 0 && self.ct.interp.global_at(pointer).is_none() {
+                        return Ok(Value::Int(pointer as i128));
+                    }
+                }
+
                 if r != ty && self.ir_ty(r).is_some() && !self.ty.types.is_pointer(r) {
                     return self.read_value(addr, r, span);
                 }

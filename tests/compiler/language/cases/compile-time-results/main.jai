@@ -35,7 +35,21 @@ bounds :: () -> Bounds {
     return .{ table.data, table.data + table.count };
 }
 
+Handle :: #type,distinct * void;
+
+libc :: #library,system "c";
+malloc :: (size: u64) -> *void #foreign libc;
+
+opened :: () -> Handle {
+    return xx malloc(8);
+}
+
 main :: () {
+    handle :: #run opened();
+    kept :: #run cast(*void) handle != null;
+
+    assert(kept);
+
     of_table :: #run bounds();
     ends := of_table;
 
