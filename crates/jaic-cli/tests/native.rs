@@ -20,6 +20,8 @@ mod c_abi;
 mod c_abi_android;
 #[path = "native/c_abi_msvc.rs"]
 mod c_abi_msvc;
+#[path = "native/c_narrow.rs"]
+mod c_narrow;
 #[path = "native/checks.rs"]
 mod checks;
 #[path = "native/constants.rs"]

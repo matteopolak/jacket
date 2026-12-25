@@ -16,7 +16,7 @@
 //! Control flow is the structured code of [`super::cfg`].
 use jaic::abi::{Arch, ParamPlan, Passing, RetPlan, SigPlan};
 use jaic::ir::{
-    BlockId, ConvOp, Func, Inst, NullChecks, Program, Sig, Term, Ty, UnOp, Val, inst_vals,
+    BlockId, ConvOp, Extend, Func, Inst, NullChecks, Program, Sig, Term, Ty, UnOp, Val, inst_vals,
     term_uses,
 };
 use jaic::layout::DataLayout;
@@ -1050,6 +1050,15 @@ impl<E: Emit> Lower<'_, '_, E> {
             Ty::I8 => self.e.op(Op::I32Extend8S),
             Ty::I16 => self.e.op(Op::I32Extend16S),
             _ => {}
+        }
+    }
+
+    /// Pushes `v` for a C callee or caller: widened as `extend` says.
+    fn push_c(&mut self, v: Val, extend: Option<Extend>) {
+        match extend {
+            Some(Extend::Sign) => self.push_sext(v),
+            Some(Extend::Zero) => self.push_zext(v),
+            None => self.push(v),
         }
     }
 

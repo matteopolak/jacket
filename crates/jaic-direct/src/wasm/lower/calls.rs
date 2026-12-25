@@ -5,6 +5,7 @@ use jaic::layout::DataLayout;
 use jaic_object::{SymId, WasmTy};
 
 use super::{LlvmCall, Lower, int_ops};
+use crate::func::calls::c_result_extension;
 use crate::wasm::emit::{Emit, Mem, Op};
 
 impl<E: Emit> Lower<'_, '_, E> {
@@ -75,7 +76,15 @@ impl<E: Emit> Lower<'_, '_, E> {
             let arg = call.args[i];
 
             match p {
-                ParamPlan::Scalar(_) => self.push(arg),
+                ParamPlan::Scalar(_) => {
+                    let extend = sig
+                        .c_abi
+                        .as_ref()
+                        .filter(|_| sig.conv == jaic::ir::Conv::C)
+                        .and_then(|abi| abi.extend.get(i).copied().flatten());
+
+                    self.push_c(arg, extend);
+                }
                 ParamPlan::Agg(_, Passing::Registers(pieces)) => {
                     let pieces = pieces.clone();
                     let base = self.base(arg, false, 0);
@@ -237,8 +246,10 @@ impl<E: Emit> Lower<'_, '_, E> {
 
         match &self.plan.ret {
             RetPlan::Scalars(_) => {
+                let extend = c_result_extension(&self.f.sig);
+
                 for &v in values {
-                    self.push(v);
+                    self.push_c(v, extend);
                 }
             }
             RetPlan::Registers(_, pieces) => {

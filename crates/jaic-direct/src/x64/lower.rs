@@ -9,7 +9,8 @@
 //! compare and a branch not taken.
 use jaic::abi::Arch;
 use jaic::ir::{
-    BlockId, CallInst, CheckReason, CmpOp, Func, Inst, IntrinsicInst, LlvmIntrinsic, Term, Ty, Val,
+    BlockId, CallInst, CheckReason, CmpOp, Extend, Func, Inst, IntrinsicInst, LlvmIntrinsic, Term,
+    Ty, Val,
 };
 use jaic::target::Target;
 use jaic::target_features::{Feature, FeatureSet};
@@ -21,6 +22,7 @@ use super::regs::{REGS, WIN_REGS};
 use crate::abi::{ArgLoc, CallPlan, PieceTy, RetPlan};
 use crate::check::Refusal;
 use crate::func::calls::CallTarget;
+use crate::func::calls::c_result_extension;
 use crate::func::calls::piece_ty;
 use crate::func::cx::{Addr, AddrBase, FuncCx, Moves};
 use crate::func::frame::FrameLayout;
@@ -303,6 +305,14 @@ impl<'a, E: Emit> X64Lower<'a, E> {
 
         for (&v, &r) in values.iter().zip(in_regs) {
             cx.use_reg_in(self, v, r);
+        }
+
+        if let Some(extend) = c_result_extension(&cx.func().sig)
+            && let (Some(&v), Some(&r)) = (values.first(), in_regs.first())
+        {
+            let ty = cx.ty(v);
+
+            self.extend_c(ty, extend == Extend::Sign, r);
         }
 
         self.epilogue();
@@ -953,6 +963,20 @@ impl<E: Emit> TargetLower for X64Lower<'_, E> {
 
     fn zero_extend(&mut self, ty: Ty, r: PReg) {
         self.ext(ty, gpr(r));
+    }
+
+    fn extend_c(&mut self, ty: Ty, signed: bool, r: PReg) {
+        let from = match ty {
+            Ty::I8 => Size::B1,
+            Ty::I16 => Size::B2,
+            _ => return,
+        };
+
+        if signed {
+            self.e.movsx_rr(from, Size::B4, gpr(r), gpr(r));
+        } else {
+            self.e.movzx_rr(from, gpr(r), gpr(r));
+        }
     }
 
     fn load_param(&mut self, ty: Ty, dst: PReg, offset: u32) {

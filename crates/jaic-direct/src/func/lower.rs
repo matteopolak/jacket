@@ -176,6 +176,10 @@ pub trait TargetLower: Moves {
     /// the lowering reads whole registers.
     fn zero_extend(&mut self, ty: Ty, r: PReg);
 
+    /// Widens the narrow integer `ty` in `r` for a C callee or caller that reads more of the
+    /// register: by its sign when `signed`, else with zeros.
+    fn extend_c(&mut self, ty: Ty, signed: bool, r: PReg);
+
     /// Loads the incoming parameter at `offset` in the caller's outgoing area into `dst`.
     fn load_param(&mut self, ty: Ty, dst: PReg, offset: u32) {
         let _ = (ty, dst, offset);

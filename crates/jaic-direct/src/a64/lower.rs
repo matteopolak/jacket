@@ -14,7 +14,7 @@
 //! `x16` and `x17` (`v31` for floats) are the lowering's own scratch registers inside
 //! one instruction; addresses that need more than a base and a displacement are built in `x16`.
 use jaic::ir::{BinOp, BlockId, Callee, CmpOp, Func, Inst, IntrinsicInst};
-use jaic::ir::{Term, Ty, Val};
+use jaic::ir::{Extend, Term, Ty, Val};
 use jaic::target::{Target, TargetCpu, TargetOs};
 use jaic_asm::a64::{
     AddSub, Cond, Emit, Fpr, Gpr, Logic, Mem, ShiftOp, Size, Width, add_imm_ok, load_offset_ok,
@@ -27,6 +27,7 @@ use super::refusals::{refuses_definition, refuses_sig};
 use crate::abi::{ArgLoc, CallPlan, PieceTy, RetPlan};
 use crate::check::{Refusal, Rule};
 use crate::func::calls::CallTarget;
+use crate::func::calls::c_result_extension;
 use crate::func::cx::{Addr, AddrBase, Fits, FuncCx, Moves, Src};
 use crate::func::frame::FrameLayout;
 use crate::func::lower::{Env, TargetLower};
@@ -1076,6 +1077,14 @@ impl<E: Emit> TargetLower for A64Lower<'_, E> {
                     self.store_ty(ty, r, m);
                 }
 
+                if let Some(extend) = c_result_extension(&cx.func().sig)
+                    && let (Some(&v), Some(&r)) = (values.first(), in_regs.first())
+                {
+                    let ty = cx.ty(v);
+
+                    self.extend_c(ty, extend == Extend::Sign, r);
+                }
+
                 self.epilogue();
             }
             Term::Unreachable => self.e.brk(1),
@@ -1113,6 +1122,12 @@ impl<E: Emit> TargetLower for A64Lower<'_, E> {
 
     fn zero_extend(&mut self, ty: Ty, r: PReg) {
         self.extend(ty, false, gpr(r), gpr(r));
+    }
+
+    fn extend_c(&mut self, ty: Ty, signed: bool, r: PReg) {
+        if matches!(ty, Ty::I8 | Ty::I16) {
+            self.extend(ty, signed, gpr(r), gpr(r));
+        }
     }
 
     fn load_param(&mut self, ty: Ty, dst: PReg, offset: u32) {

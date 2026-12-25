@@ -53,7 +53,7 @@
 //! - New architecture or rule: extend `abi.rs` (it has unit tests), then `bind_params` and call lowering in `crates/jaic-llvm/src/lower.rs`, and `interp/native.rs`. Keep all three in step.
 //! - To compare with clang: `clang --target=<triple> -S -emit-llvm structs.c` next to `jaic ... -target <same triple> -emit_ir out.ll`.
 //! - Pieces become separate LLVM parameters (`f32, f32`, not `[2 x float]`).
-//! - Only targets whose C ABI has the caller widen narrow integers (s390x and 64-bit PowerPC, `TargetCpu::caller_extends_integers`) extend them, through `CAbi::extend` and `CAbi::ret_extend`; other targets pass them as the IR holds them.
+//! - Only targets whose C ABI has the caller widen narrow integers (s390x, 64-bit PowerPC, WebAssembly, x86-64 other than Windows and Apple arm64: `TargetCpu::caller_extends_integers`) extend them, through `CAbi::extend` and `CAbi::ret_extend`; other targets pass them as the IR holds them.
 //! - Tests live in `crates/jaic-cli/tests/native.rs` with fixtures in `tests/compiler/native/` (`c-structs-by-value`, `c-struct-returns`, `c-long-double`). They need `cc` (on Windows `clang` and `llvm-ar`). The `c-aggregate-abi` and `c-variadic-aggregates` fixtures are not committed: each test runs `tests/compiler/native/c-aggregate-abi/generate.py` into a temporary folder (`test_support::generated`), so the tests also need Python 3, and fail with an install hint when it is missing.
 use crate::ir::{AggLayout, Ty};
 use crate::layout::DataLayout;

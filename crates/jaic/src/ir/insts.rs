@@ -275,7 +275,7 @@ pub struct CAbi {
     /// Microsoft C++ member function, instead of before every argument.
     pub ret_after_this: bool,
     /// How the caller extends each IR parameter to the register's width, on targets whose C ABI
-    /// has the caller do it (s390x, 64-bit PowerPC). Empty, or `None` for a parameter that
+    /// has the caller do it (`TargetCpu::caller_extends_integers`). Empty, or `None` for a parameter that
     /// needs none.
     pub extend: Vec<Option<Extend>>,
     /// How the callee extends a narrow integer result.

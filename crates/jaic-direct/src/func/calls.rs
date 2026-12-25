@@ -9,7 +9,7 @@
 //! stored through the IR out-pointer, or through the hidden result pointer, which is the IR
 //! out-pointer itself. A callee does the mirror image: pieces are stored into a frame area whose
 //! address is the parameter.
-use jaic::ir::{CallInst, Callee, Conv, LlvmIntrinsic, Sig, Ty, Val};
+use jaic::ir::{CallInst, Callee, Conv, Extend, LlvmIntrinsic, Sig, Ty, Val};
 use jaic_object::SymId;
 
 use super::cx::{Addr, AddrBase, FuncCx};
@@ -62,6 +62,22 @@ fn at_reg(r: PReg, disp: u32) -> Addr {
         index: None,
         disp: disp as i32,
     }
+}
+
+/// How C has IR parameter `i` of `sig` widened in its register.
+fn c_extension(sig: &Sig, i: usize) -> Option<Extend> {
+    sig.c_abi
+        .as_ref()
+        .filter(|_| sig.conv == Conv::C)
+        .and_then(|abi| abi.extend.get(i).copied().flatten())
+}
+
+/// How C has the result of a procedure with `sig` widened by its callee.
+pub fn c_result_extension(sig: &Sig) -> Option<Extend> {
+    sig.c_abi
+        .as_ref()
+        .filter(|_| sig.conv == Conv::C)
+        .and_then(|abi| abi.ret_extend)
 }
 
 /// The size and alignment of IR parameter `i`'s aggregate, and of the aggregate result.
@@ -569,6 +585,18 @@ fn call_with<T: TargetLower>(
             && RegClass::of(*ty) == r.class()
         {
             cx.use_reg_in(t, arg, *r);
+        }
+    }
+
+    for (i, p) in plan.args.iter().enumerate() {
+        if let ArgPlan::Scalar {
+            ty,
+            loc: ArgLoc::Reg(r),
+        } = p
+            && RegClass::of(*ty) == RegClass::Int
+            && let Some(extend) = c_extension(sig, i)
+        {
+            t.extend_c(*ty, extend == Extend::Sign, *r);
         }
     }
 

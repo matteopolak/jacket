@@ -34,7 +34,7 @@ impl Compiler {
         c_abi.extend.reserve_exact(count);
 
         // Targets whose C ABI has the caller widen a narrow integer argument need to know how.
-        let extends = p.c_call && self.options.cpu.caller_extends_integers();
+        let extends = p.c_call && self.options.cpu.caller_extends_integers(self.options.os());
 
         if !p.no_context {
             c_abi.params.push(None);

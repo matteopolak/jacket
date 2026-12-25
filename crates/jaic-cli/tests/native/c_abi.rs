@@ -1297,7 +1297,7 @@ fn c_long_double() {
 }
 
 /// Build each `(name, expected)` program in `dir` with our own code generator and check what it prints (`crates/jaic-direct/src/lib.rs`).
-fn direct_runs(dir: &Path, programs: &[(&str, &str)]) {
+pub(super) fn direct_runs(dir: &Path, programs: &[(&str, &str)]) {
     for &(name, expected) in programs {
         let source = dir.join(format!("{name}.jai"));
         let output = build_and_run_with(
