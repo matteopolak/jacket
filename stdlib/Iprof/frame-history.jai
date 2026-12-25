@@ -84,7 +84,8 @@ update :: (record_data: bool) {
     frame_self_ticks = 0;
     each_node(add_self_ticks);
     elapsed := cast(float64) (now - last_update_tick) * profile_nominal_seconds;
-    counter_delta := ifx profile_calibration_count == 0 then max(cast(s64) 1, frame_self_ticks) else now - last_update_tick;
+    // The clock counted this much over the same stretch. Time spent in no zone is part of both.
+    counter_delta := now - last_update_tick;
 
     if elapsed > 0 {
         rate := cast(float64) counter_delta / elapsed;
