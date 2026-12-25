@@ -427,11 +427,10 @@ mod tests {
     fn supplied_library_fixture() -> BTreeMap<String, Vec<u8>> {
         let mut files: BTreeMap<_, _> = stdlib_sources()
             .into_iter()
-            .map(|(name, bytes)| {
-                (
-                    format!("library/{}", name.strip_prefix("stdlib/").unwrap()),
-                    bytes.to_vec(),
-                )
+            .filter_map(|(name, bytes)| {
+                let name = name.strip_prefix("stdlib/")?;
+
+                Some((format!("library/{name}"), bytes.to_vec()))
             })
             .collect();
 
@@ -1134,6 +1133,16 @@ mod tests {
 
         assert_eq!(r.exit_code, Some(0), "{}\n{:?}", r.rendered, r.stderr);
         assert_eq!(r.stdout, "[one][][two words][last]\n");
+    }
+
+    /// A module that wraps a library finds its declarations beside the bundled standard library.
+    #[test]
+    fn a_module_that_wraps_a_library_is_found() {
+        let r = single(
+            "#import \"Basic\";\n#import \"xxHash\";\nmain :: () {\n    print(\"%\\n\", XXH_VERSION_NUMBER);\n}\n",
+        );
+
+        assert_eq!(r.stdout, "700\n", "{:?}\n{}", r.diagnostics, r.rendered);
     }
 
     /// The C process-exit bridge retains output and returns the supplied status.

@@ -1,8 +1,9 @@
 # Build output
 /target/
 /.work/
-# The libraries an installation ships built (`jacket dep fill`).
-/bindings/
+# The libraries an installation ships built (`jacket dep fill`); `any` holds their declarations for every platform.
+/bindings/*
+!/bindings/any/
 .build/
 /artifacts/
 /result

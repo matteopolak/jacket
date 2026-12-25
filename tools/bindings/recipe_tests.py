@@ -48,6 +48,7 @@ SHARED = (
     "tools/bindings/generator/",
     "tools/bindings/recipe_tests.py",
     "tools/bindings/build_generator.py",
+    "tools/bindings/default_declarations.py",
     "stdlib/Bindings_Generator/",
     "stdlib/internal/developer-tools/",
     "crates/jacket/src/recipe/",
@@ -138,17 +139,19 @@ def affected(changed: list[str], recipes: list[str]) -> list[str]:
     ['lz4', 'raylib']
     >>> affected(["tools/bindings/recipes/vulkan/system.h"], ["raylib", "vulkan"])
     ['vulkan']
+    >>> affected(["bindings/any/Extensions/Bindings/XxHash/declarations.jai"], ["raylib", "vulkan", "xxhash"])
+    ['raylib', 'xxhash']
     """
     if any(path.startswith(SHARED) for path in changed):
         return recipes
-    found = []
+    found, known = [], modules()
     for name in recipes:
         own = (f"tools/bindings/recipes/{name}.", f"tools/bindings/recipes/tests/{name}.",
                f"tools/bindings/recipes/tests/{name}-", f"tools/bindings/recipes/{name}-", f"tools/bindings/recipes/{name}/")
-        if any(path.startswith(own + IMPORTERS.get(name, ())) for path in changed):
+        text = tuple(f"bindings/any/Extensions/Bindings/{module}/" for module, recipe in known.items() if recipe == name)
+        if any(path.startswith(own + text + IMPORTERS.get(name, ())) for path in changed):
             found.append(name)
     # A recipe whose test programs link another is run when that one changes.
-    known = modules()
     return [name for name in recipes if name in found or set(imported(name, known)) & set(found)]
 
 
@@ -436,11 +439,12 @@ def fill(jacket: Path, out: Path, *recipes: str, limit: float = LIMIT,
 
 
 def test_filled(jacket: Path) -> list[str]:
-    """Fills the checkout's `bindings/`, then runs every recipe's test programs with no entry, no generator and an
+    """Fills the checkout's `bindings/<platform>/`, then runs every recipe's test programs with no entry, no generator and an
     empty cache, as a user of a release does; returns the report's lines."""
     filled = ROOT / "bindings"
-    if filled.exists():
-        raise Failed(f"{filled} is there already; remove it first")
+    there = [str(folder) for folder in filled.glob("*") if folder.name != "any"]
+    if there:
+        raise Failed(f"{', '.join(there)} is there already; remove it first")
     lines = []
     try:
         fill(jacket, filled)
@@ -477,7 +481,9 @@ def test_filled(jacket: Path) -> list[str]:
                 lines.append(f"- {name}: the shipped version {worked}")
                 print(lines[-1], flush=True)
     finally:
-        shutil.rmtree(filled, ignore_errors=True)
+        for folder in filled.glob("*"):
+            if folder.name != "any":
+                shutil.rmtree(folder, ignore_errors=True)
     return lines
 
 

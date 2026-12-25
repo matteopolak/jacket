@@ -137,6 +137,16 @@ jobs:
         run: cargo build --locked -p jaic-cli -p jacket
       - name: Fill the installation and use it
         run: python3 tools/bindings/recipe_tests.py --filled
+      - name: The declarations of bindings/any are what the recipes give
+        run: python3 tools/bindings/default_declarations.py --check
+      - name: Write them, to commit from the artifact
+        if: failure()
+        run: python3 tools/bindings/default_declarations.py
+      - if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: default-declarations-${{ matrix.runner }}
+          path: bindings/any
 
   filled-windows:
     name: shipped libraries (${{ matrix.platform.runner }})
@@ -164,6 +174,16 @@ jobs:
         run: cargo build --locked -p jaic-cli -p jacket --no-default-features --features jaic-cli/static-llvm
       - name: Fill the installation and use it
         run: python tools/bindings/recipe_tests.py --filled --jacket "target/${{ matrix.platform.triple }}/debug/jacket.exe"
+      - name: The declarations of bindings/any are what the recipes give
+        run: python tools/bindings/default_declarations.py --check --jacket "target/${{ matrix.platform.triple }}/debug/jacket.exe"
+      - name: Write them, to commit from the artifact
+        if: failure()
+        run: python tools/bindings/default_declarations.py --jacket "target/${{ matrix.platform.triple }}/debug/jacket.exe"
+      - if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: default-declarations-${{ matrix.platform.cpu }}
+          path: bindings/any
 
   newest-unix:
     name: newest releases (${{ matrix.runner }})

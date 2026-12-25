@@ -316,14 +316,6 @@ MODULES :: Module.[
         preamble = "libmbedtls :: #library,system \"mbedtls\";\n#if OS == .WINDOWS {\n    link_bcrypt :: #library,system,link_always \"bcrypt\"; @native(external)\n    link_ws2_32 :: #library,system,link_always \"ws2_32\"; @native(external)\n}",
     },
     .{
-        name = "xxHash",
-        headers = .["xxhash070/xxhash.h"],
-        // The state records are only declared with it, and callers keep them on the stack.
-        defines = .["XXH_STATIC_LINKING_ONLY"],
-        library = "libxxhash",
-        preamble = "libxxhash :: #library,system \"xxhash070\";",
-    },
-    .{
         name = "stb_image",
         headers = .["stb/stb_image.h"],
         library = "libstb_image",

@@ -113,10 +113,10 @@ def external_note(raw):
 
 
 def bindings(stdlib):
-    """Each library binding of the shipped sources (not `tests/`), by file and line."""
-    for path in sorted(stdlib.rglob("*.jai")):
-        if "tests" in path.relative_to(stdlib).parts:
-            continue
+    """Each library binding of the shipped sources (not `tests/`), by file and line: those of `stdlib` and of the
+    declarations beside it that its modules import (`bindings/any`)."""
+    sources = [path for path in sorted(stdlib.rglob("*.jai")) if "tests" not in path.relative_to(stdlib).parts]
+    for path in sources + sorted((stdlib.parent / "bindings/any").rglob("*.jai")):
         for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
             if line.lstrip().startswith("//"):
                 continue

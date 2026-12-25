@@ -13,7 +13,8 @@ class Check(unittest.TestCase):
     def setUp(self):
         scratch = tempfile.TemporaryDirectory()
         self.addCleanup(scratch.cleanup)
-        self.stdlib = Path(scratch.name)
+        self.stdlib = Path(scratch.name, "stdlib")
+        self.stdlib.mkdir()
 
     def bind(self, name, text):
         path = self.stdlib / name
@@ -80,6 +81,10 @@ class Check(unittest.TestCase):
     def test_tests_are_not_scanned(self):
         self.bind("A/tests/probe.jai", 'x :: #library,system "mystery";\n')
         self.assertEqual([p for p in self.problems() if "mystery" in p], [])
+
+    def test_the_declarations_beside_the_stdlib_are_scanned(self):
+        self.bind("../bindings/any/Extensions/Bindings/A/declarations.jai", 'x :: #library,system "mystery";\n')
+        self.assertEqual(len([p for p in self.problems() if "mystery" in p]), 1)
 
     def test_built_libraries_must_be_in_the_archive(self):
         self.bind("A/module.jai", 'img :: #library,system "stb_image";\n')

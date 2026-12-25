@@ -56,7 +56,9 @@ FILES = {
     "stdlib/Mod/module.jai": '#import "Dep";\n#load "part.jai";\n',
     "stdlib/Mod/part.jai": "",
     "stdlib/Dep/module.jai": '#import,file "../Deep/module.jai";\n',
-    "stdlib/Deep/module.jai": "",
+    "stdlib/Deep/module.jai": 'using Bindings :: #import "Extensions/Bindings/Z";\n',
+    "bindings/any/Extensions/Bindings/Z/module.jai": '#load "declarations.jai";\n',
+    "bindings/any/Extensions/Bindings/Z/declarations.jai": "",
     "stdlib/Unrelated/module.jai": "",
     "stdlib/prelude/module.jai": "",
     "crates/app/Cargo.toml": '[package]\nname = "app"\n[dependencies]\nlib = { path = "../lib" }\nserde = "1"\n'

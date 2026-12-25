@@ -111,7 +111,8 @@ EXTRA = {
     "nix": ["flake.nix", "flake.lock"],
 }
 
-# These build and run whatever the standard library holds, so any change to it selects them.
+# These build and run whatever the standard library holds, so any change to it or to the declarations
+# it imports selects them.
 WHOLE_STDLIB = (
     "sanitizers",
     "windows-cross",
@@ -124,7 +125,7 @@ WHOLE_STDLIB = (
     "macos-gui",
 )
 for _job in WHOLE_STDLIB:
-    EXTRA[_job] = EXTRA.get(_job, []) + ["stdlib/**"]
+    EXTRA[_job] = EXTRA.get(_job, []) + ["stdlib/**", "bindings/any/**"]
 
 # The test runner discovers its tests by name; the folders and patterns it is given stand for them.
 RUNNER = "tools/run_tests.py"
@@ -464,6 +465,7 @@ def resolve_jai(repo, here, kind, name):
         f"stdlib/{name}.jai",
         rel(name) + "/module.jai",
         rel(name) + ".jai",
+        f"bindings/any/{name}/module.jai",
     ]
     return [o for o in options if o in repo.fileset][:1]
 

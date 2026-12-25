@@ -288,7 +288,8 @@ blank-line-before-return = true # above a return in a longer body
 # - docs/examples/projects/lint: the book shows what the formatter and the linter report there.
 # - tests/lint bad.fixed.jai: the linter's fixer output, which its test compares byte for byte
 #   (a fix that empties a block leaves the braces on two lines).
-ignore = ["editors/vscode/test/grammar/**", "tests/corpus/**", "stdlib/Extensions/Jai_Format/tests/fixtures/**", "stdlib/Extensions/Jai_Format/tests/range-fixtures/**", "tests/compiler/native/debug-info/**", "tests/fixtures/debug-compile-time/**", "tests/spec/negative/**", "fuzz/**", "tests/lint/*/bad.fixed.jai", "docs/examples/projects/lint/**"]
+# - bindings/any: the text a recipe gives, which CI compares byte for byte.
+ignore = ["bindings/any/**", "editors/vscode/test/grammar/**", "tests/corpus/**", "stdlib/Extensions/Jai_Format/tests/fixtures/**", "stdlib/Extensions/Jai_Format/tests/range-fixtures/**", "tests/compiler/native/debug-info/**", "tests/fixtures/debug-compile-time/**", "tests/spec/negative/**", "fuzz/**", "tests/lint/*/bad.fixed.jai", "docs/examples/projects/lint/**"]
 
 [test]
 # `jacket test` runs every folder under stdlib that has a `tests/` folder or a `module.jai`

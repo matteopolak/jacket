@@ -421,6 +421,7 @@ class FakeWorkflow(unittest.TestCase):
 
     def test_whole_stdlib_jobs_run_for_any_stdlib_file(self):
         self.assertTrue(self.runs("windows", "stdlib/Other/module.jai"))
+        self.assertTrue(self.runs("windows", "bindings/any/Extensions/Bindings/Other/module.jai"))
 
     def test_a_nix_file_names_what_it_reads(self):
         self.assertTrue(self.runs("nix", "nix/app.nix"))

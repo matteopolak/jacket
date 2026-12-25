@@ -1,4 +1,4 @@
-//! Generates the table of bundled `stdlib/` files embedded into the wasm module.
+//! Generates the table of bundled `stdlib/` and `bindings/any/` files embedded into the wasm module.
 //!
 //! Only `.jai` sources are bundled: a compile in the browser reads nothing else from the
 //! stdlib, and the other files (binding metadata, C sources, notices) would only add size.
@@ -32,7 +32,7 @@
 //!
 //! 1. The first call expands the embedded stdlib. `crates/jai-wasm/build.rs` embeds the `.jai` sources, deflate-compressed into one blob that `play.rs` expands once on first use. It also links a 256 MiB shadow stack, because the compiler recurses deeply.
 //! 2. `play.rs::run(files, main)` compiles and runs the program:
-//!    - It builds a `VirtualFs` with the stdlib at `/stdlib/...` and user files at `/workspace/<path>`.
+//!    - It builds a `VirtualFs` with the stdlib at `/stdlib/...`, the declarations of libraries at `/bindings/any/...` and user files at `/workspace/<path>`.
 //!    - It uses `Options::for_program` (target WASM, `OS == .WASM`) and installs a `SandboxHost` (libc shims, in-memory files, captured output).
 //!    - It returns a JSON `PlayResult`.
 //!    - `PlayOptions { budget }` bounds the interpreter in steps.
@@ -154,27 +154,32 @@ fn main() {
         "#[allow(clippy::unreadable_literal)]\npub static INDEX: &[(&str, usize, usize)] = &[\n",
     );
 
-    // Bootstrap support is part of stdlib, so one tree is sufficient for every host.
+    // Bootstrap support is part of stdlib, so these files are sufficient for every host.
     println!("cargo:rerun-if-env-changed=JAIC_STDLIB");
     let source = std::env::var_os("JAIC_STDLIB")
         .map_or_else(|| manifest.join("../../stdlib"), PathBuf::from);
 
-    println!("cargo:rerun-if-changed={}", source.display());
-    let root = source.canonicalize().expect("standard-library source tree");
-    let mut files = Vec::new();
-
-    collect(&root, &root, &mut files);
+    let stdlib = source.canonicalize().expect("standard-library source tree");
+    // The declarations of libraries that its modules import, which jaic finds beside it.
+    let bindings = stdlib.with_file_name("bindings").join("any");
     let mut text = Vec::new();
 
-    for relative in &files {
-        let name = format!("stdlib/{}", jacket_config::slashed(relative));
-        let absolute = root.join(relative);
+    for (root, folder) in [(stdlib, "stdlib"), (bindings, "bindings/any")] {
+        println!("cargo:rerun-if-changed={}", root.display());
+        let mut files = Vec::new();
 
-        println!("cargo:rerun-if-changed={}", absolute.display());
-        let bytes = std::fs::read(&absolute).unwrap();
-        let _ = writeln!(code, "    ({name:?}, {}, {}),", text.len(), bytes.len());
+        collect(&root, &root, &mut files);
 
-        text.extend_from_slice(&bytes);
+        for relative in &files {
+            let name = format!("{folder}/{}", jacket_config::slashed(relative));
+            let absolute = root.join(relative);
+
+            println!("cargo:rerun-if-changed={}", absolute.display());
+            let bytes = std::fs::read(&absolute).unwrap();
+            let _ = writeln!(code, "    ({name:?}, {}, {}),", text.len(), bytes.len());
+
+            text.extend_from_slice(&bytes);
+        }
     }
 
     code.push_str("];\n");

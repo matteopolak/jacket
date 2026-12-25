@@ -161,6 +161,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 
 #### Standard library
 
+- **Breaking:** the enums of `xxHash` are `s32` on Windows, as Microsoft's C compiler has them.
 - `Extensions/File`'s `write` also takes a string.
 - **Breaking:** `Extensions/Testing`'s `expect` and `require` take `loc` by name, not by position.
 - **Breaking:** `Testing.run_tests` runs `.{ name, run }` cases; `jacket test`'s table is now `Registered_Test`.
@@ -171,6 +172,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - **Breaking:** Windows `Socket` declarations follow MinGW-w64: wide strings are `*u16`, not `*s16`.
 - **Breaking:** `MojoShader` has no HLSL compiler, assembler or preprocessor: `MOJOSHADER_compile`, `_assemble`, `_preprocess` and `_parseAst` are gone.
 - `Metal` is generated from Apple's metal-cpp, on any system, and `jacket dep add metal@27` chooses another version.
+- `jacket dep add xxhash@0.8` also changes the version the `xxHash` module gives.
 - **Breaking:** `GLhandleARB` of `GL` is a `u32` on Linux and Windows, as in the OpenGL headers.
 - **Breaking:** `CAMetalLayer`'s `presentsWithTransaction`, `EDRMetadata`, `developerHUDProperties` and `preferredDevice` are procedures of `Metal` that take the layer.
 - `Bindings_Generator` leaves out the comments of Apple SDK headers unless `keep_apple_sdk_comments` is set.

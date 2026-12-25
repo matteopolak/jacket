@@ -3,7 +3,7 @@
 
     python3 tools/ci/check_native_libs.py --stdlib stdlib --platform linux-x64 [--native DIR]
 
-Scans `stdlib/` (not `tests/`) for `#library`, `#system_library`, `#foreign_library` and `#foreign_system_library`
+Scans `stdlib/` (not `tests/`) and the `bindings/any/` beside it for `#library`, `#system_library`, `#foreign_library` and `#foreign_system_library`
 names and looks each up in tools/bindings/sources.json or in the `@native(<kind>)` note on the line that binds it
 (tools/native_libs/build_native_libs.py, tools/native_libs/provided_libs.py):
 

@@ -36,6 +36,7 @@ rustPlatform.buildRustPackage {
       ../Cargo.lock
       ../crates
       ../stdlib
+      ../bindings/any
       ../examples
       # A workspace member: cargo reads its manifest even though no build here uses it.
       ../tools/rust-spacing
@@ -110,6 +111,9 @@ rustPlatform.buildRustPackage {
     # jaic opens the code generation library from beside its executable.
     mv $out/lib/libjaic_backend* $dir/
     cp -R stdlib $dir/
+    # The declarations its modules import of the libraries jacket builds, for every platform.
+    mkdir $dir/bindings
+    cp -R bindings/any $dir/bindings/any
     # The stdlib's own tests and fixtures (stdlib/**/tests) are not part of a module.
     find $dir/stdlib -type d -name tests -prune -exec rm -rf {} +
     # `jacket debugger` prints the paths of the visualizers beside the real executable.

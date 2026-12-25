@@ -77,7 +77,6 @@ def ios_target(cpu='arm64', simulator=False):
 MODULES = {
     'rpmalloc': ['rpmalloc'],
     'lz4': ['lz4', 'debian_sysroot'],
-    'xxHash': ['xxhash070'],
     'mbedtls': ['mbedtls'],
     'stb_image': ['stb', 'debian_sysroot'],
     'stb_image_resize': ['stb'],

@@ -1,8 +1,10 @@
 # C library bindings
 
-The stdlib modules that bind a C library (lz4, xxHash, the stb libraries, meshoptimizer, MojoShader) have a `declarations.jai` that `stdlib/Bindings_Generator` writes from the library's public headers. The headers come from pinned, hash-checked sources:
+The stdlib modules that bind a C library (lz4, the stb libraries, meshoptimizer, MojoShader) have a `declarations.jai` that `stdlib/Bindings_Generator` writes from the library's public headers. The headers come from pinned, hash-checked sources:
 
 - Every source is pinned in `tools/bindings/sources.json` ([header sources](#header-sources)). A library the release builds uses the pin its build uses, so its bindings describe the same version that ships (native libraries).
+
+`xxHash` is a small hand-written module around `Extensions/Bindings/XxHash`, whose default declarations are in `bindings/any`. Its [recipe](../../tools/recipes.md) writes them: `python3 tools/bindings/default_declarations.py xxhash`.
 
 Each generated file starts with the pins it came from. Edit the generator, never the file.
 

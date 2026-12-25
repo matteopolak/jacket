@@ -28,6 +28,9 @@ test -f "$out/$backend" || { echo "the build has no $backend" >&2; exit 1; }
 cp "$out/jaic$exe" "$out/jailsp$exe" "$out/jailint$exe" "$out/jacket$exe" "$out/$backend" "$dir/"
 # Bootstrap definitions are packaged with the standard library.
 cp -R stdlib "$dir/stdlib"
+# The declarations its modules import of the libraries jacket builds, for every platform.
+mkdir "$dir/bindings"
+cp -R bindings/any "$dir/bindings/any"
 cp README.md CHANGELOG.md "$dir/"
 # The license, its runtime exception and the credits for third-party material (docs/third-party.md).
 cp LICENSE LICENSE-EXCEPTION "$dir/"
@@ -84,7 +87,7 @@ done
 # download. The PGO training filled them already (tools/dev/build_pgo.py); a build without a
 # training did not, so there the packaged generator writes them.
 if [ -d "$out/bindings" ]; then
-  cp -R "$out/bindings" "$dir/bindings"
+  cp -R "$out/bindings/." "$dir/bindings/"
 else
   "${with_sdk[@]}" JACKET_BINDGEN="$PWD/$dir/jaibindgen$exe" \
     python3 tools/ci/recipe_licences.py --fill "$dir/bindings" --jacket "$dir/jacket$exe"

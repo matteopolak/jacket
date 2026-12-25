@@ -463,11 +463,22 @@ An import of `Extensions/Bindings/<Name>` that no import folder answers is looke
 2. `bindings/<os>-<cpu>/` of the installation
 3. `bindings/any/` of the installation, which holds declarations that serve every target
 
+The modules of the standard library that wrap a library (`xxHash`) import it this way, so an added version is the one they use too.
+
 When the project asks for a version of the library, only its own build is used, and an import without one is an error that names the command that builds it.
 
 The license files a recipe names are beside each module. The runner fails when one is missing.
 
-A checkout fills its own `bindings/` with `jacket dep fill`, which needs what any build from a recipe needs. Named recipes are filled alone:
+`bindings/any/` is in the repository, so a checkout, a compile for another platform and the browser compiler read a wrapped library with nothing built. Its text is what the recipe of the default version gives, except that the library is the one in `native-libs/<os>-<cpu>/`. Write it again after a change to the generator or to one of those recipes; `--check` compares, as the `library recipes` workflow does on each system:
+
+```sh
+python3 tools/bindings/default_declarations.py
+python3 tools/bindings/default_declarations.py --check
+```
+
+A library whose types differ on a system, such as an enum that is `s32` with Microsoft's compiler, has `declarations/<os>.jai` for it beside the `declarations.jai` of the others. The command writes and checks the files of the system it runs on. When the check fails, the workflow run holds the new text as an artifact.
+
+A checkout fills the rest of its own `bindings/` with `jacket dep fill`, which needs what any build from a recipe needs. Named recipes are filled alone:
 
 ```sh
 jacket dep fill --out bindings
