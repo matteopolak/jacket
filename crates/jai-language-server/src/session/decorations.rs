@@ -13,7 +13,7 @@ use std::sync::Arc;
 
 use super::Session;
 use crate::semantic::DocMap;
-use crate::{DocumentUri, InlayHint, Range, SemanticToken};
+use crate::{DocumentUri, InlayHint, Range, SemanticToken, TextEdit};
 
 /// Type hint answers kept per document: one per range the editor showed.
 const KEPT_HINT_RANGES: usize = 8;
@@ -202,8 +202,18 @@ impl Session {
                 continue;
             };
 
+            // The edit a hint offers is an insertion where the hint is shown.
+            let text_edit = hint.text_edit.as_ref().map(|edit| TextEdit {
+                range: Range {
+                    start: position,
+                    end: position,
+                },
+                new_text: edit.new_text.clone(),
+            });
+
             moved.push(InlayHint {
                 position,
+                text_edit,
                 ..hint.clone()
             });
         }

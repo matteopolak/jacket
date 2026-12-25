@@ -3,6 +3,8 @@
 mod expansion_edits;
 #[path = "features/generated_lenses.rs"]
 mod generated_lenses;
+#[path = "features/hints.rs"]
+mod hints;
 #[path = "features/hover_and_completion.rs"]
 mod hover_and_completion;
 #[path = "features/quick_fixes.rs"]
