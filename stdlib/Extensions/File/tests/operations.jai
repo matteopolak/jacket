@@ -96,6 +96,14 @@ main :: () {
     assert(again == big);
     free(again);
 
+    // A copy that fails part of the way leaves nothing, also where nothing was there before. Reading this file fails.
+    #if OS == .LINUX {
+        half := F.join(root, "half.bin");
+
+        assert(F.failed(F.copy("/proc/self/mem", half)) && !F.exists(half));
+        assert(F.failed(F.copy("/proc/self/mem", half, overwrite = true)) && !F.exists(half));
+    }
+
     // copy_tree: nested folders, an existing destination, and a folder into itself.
     check(F.make_dir(F.join(root, "src/inner"), parents = true));
     check(F.write_text(F.join(root, "src/top.txt"), "top"));

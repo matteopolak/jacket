@@ -235,18 +235,18 @@ copy_file :: (from: string, to: string, overwrite: bool, through_link: bool) -> 
         final = resolved;
     }
 
-    // Over an existing file the copy goes beside it first, so a failure leaves the old file alone.
+    // With `overwrite` the copy goes beside `to` first, so a failure leaves an old file alone.
     target := final;
 
-    if overwrite {
-        _, missing := sys_stat(final, false);
+    if overwrite target = tprint("%.part%", final, temp_suffix());
 
-        if !failed(missing) target = tprint("%.part%", final, temp_suffix());
+    // Always a new file, so the one a failure removes is the one made here.
+    destination, open_failure := open(target, .CREATE_NEW);
+
+    if failed(open_failure) {
+        open_failure.path = to;
+        return open_failure;
     }
-
-    destination, open_failure := open(target, ifx overwrite && target == final then Open_Mode.REPLACE else Open_Mode.CREATE_NEW);
-
-    if failed(open_failure) return open_failure;
 
     block := cast(*u8) alloc(65536);
 
@@ -286,8 +286,7 @@ copy_file :: (from: string, to: string, overwrite: bool, through_link: bool) -> 
     if !failed(problem) && target != final problem = sys_rename(target, final);
 
     if failed(problem) {
-        // Only a file this call made is removed.
-        if target != final || !overwrite sys_remove_file(target);
+        sys_remove_file(target);
 
         return problem;
     }
