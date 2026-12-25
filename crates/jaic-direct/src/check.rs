@@ -95,13 +95,14 @@ pub enum Rule {
     LlvmIntrinsic,
     OverAlignedArgument,
     FrameSize,
+    Section,
     WasmStacks,
     WasmCycleCounter,
 }
 
 impl Rule {
     /// Every rule, in the order of the documented table.
-    pub const ALL: [Rule; 17] = [
+    pub const ALL: [Rule; 18] = [
         Rule::OptimizedBuild,
         Rule::Sanitizers,
         Rule::EmitIr,
@@ -117,6 +118,7 @@ impl Rule {
         Rule::LlvmIntrinsic,
         Rule::OverAlignedArgument,
         Rule::FrameSize,
+        Rule::Section,
         Rule::WasmStacks,
         Rule::WasmCycleCounter,
     ];
@@ -139,6 +141,7 @@ impl Rule {
             Rule::LlvmIntrinsic => "llvm-intrinsic",
             Rule::OverAlignedArgument => "argument-alignment",
             Rule::FrameSize => "frame-size",
+            Rule::Section => "section",
             Rule::WasmStacks => "wasm-fibers",
             Rule::WasmCycleCounter => "wasm-cycle-counter",
         }
@@ -357,6 +360,20 @@ fn scan_alignment(program: &Program) -> Result<(), Error> {
     Ok(())
 }
 
+/// The same for a procedure placed in a section of its own: all code made here goes to the text
+/// section.
+fn scan_sections(program: &Program) -> Result<(), Error> {
+    for func in program.funcs.iter().flatten() {
+        if let Some(section) = &func.section {
+            let why = format!("`@Section(\"{section}\")` on a procedure");
+
+            return Err(unsupported(Rule::Section, why).at(|| format!("in '{}'", func.name)));
+        }
+    }
+
+    Ok(())
+}
+
 /// Finds the first thing this backend cannot compile in `program` for `target`.
 ///
 /// # Errors
@@ -400,6 +417,7 @@ pub fn scan_finding(
         {
             debug_assert_eq!(target.cpu, TargetCpu::X64);
             scan_alignment(program)?;
+            scan_sections(program)?;
             scan_with::<X64Lower<'static, Text<'static>>>(
                 program,
                 target,
@@ -419,6 +437,7 @@ pub fn scan_finding(
             let asked = crate::a64::refusals::Asked::new(program);
 
             scan_alignment(program)?;
+            scan_sections(program)?;
 
             scan_with::<A64Lower<'static, jaic_asm::a64::Text<'static>>>(
                 program,

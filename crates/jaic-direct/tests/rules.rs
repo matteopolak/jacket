@@ -136,6 +136,15 @@ fn build(rule: Rule) -> (Program, &'static str, Options) {
                 b.slot(16 << 20, 16);
             }),
         ),
+        Rule::Section => {
+            let mut p = program(|_| {});
+
+            for func in p.funcs.iter_mut().flatten() {
+                func.section = Some(".placed".into());
+            }
+
+            on(X64, p)
+        }
         Rule::WasmStacks => on(WASM, intrinsic(Intrinsic::FiberFree, 1)),
         Rule::WasmCycleCounter => on(WASM, intrinsic(Intrinsic::CycleCounter, 0)),
     }

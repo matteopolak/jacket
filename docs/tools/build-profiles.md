@@ -66,6 +66,7 @@ help: did you mean `release`?
 | `llvm-intrinsic` | an `llvm.*` procedure `jaic` does not know |
 | `argument-alignment` | a struct aligned above 16 bytes passed to or from C by value as an argument, on x86-64 and arm64 |
 | `frame-size` | a procedure whose locals take 15 MiB of stack or more, on arm64 |
+| `section` | `@Section` on a procedure, on x86-64 and arm64 |
 | `wasm-fibers` | fibers on WebAssembly |
 | `wasm-cycle-counter` | the cycle counter on WebAssembly |
 

@@ -1078,3 +1078,21 @@ fn a_coverage_build_keeps_the_calls_llvm_gets() {
         defined("llvm.ll", &["-backend", "llvm"])
     );
 }
+
+/// `direct` puts all code in the text section, so a procedure with `@Section` is LLVM's to
+/// write, and the program has the section it names.
+#[test]
+#[cfg(all(target_os = "linux", target_arch = "x86_64"))]
+fn a_procedure_in_a_named_section_is_not_left_in_text() {
+    let dir = TempDir::new("direct-backend-section");
+    let source = dir.write(
+        "main.jai",
+        "placed :: () {} @Section(\"jai_placed\")\nmain :: () { placed(); }\n",
+    );
+
+    assert_fell_back(&backend_of(&dir, &source, &[]), "@Section");
+
+    let exe = std::fs::read(dir.path().join("out")).expect("the program was written");
+
+    assert!(exe.windows(10).any(|w| w == b"jai_placed"));
+}
