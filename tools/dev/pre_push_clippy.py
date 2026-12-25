@@ -72,7 +72,9 @@ def changed_files(lines: list[str]) -> set[str]:
         # What the pushed commit changes against the default branch, as `check` lints it: the
         # remote tip of a rebased branch is an old base and would also count main's changes.
         local = parts[1]
-        files.update(git("diff", "--name-only", f"{default_base(local)}...{local}").split())
+        # Both ends of a rename, and names as they are: a space or a non-ASCII letter is part of one.
+        files.update(git("-c", "core.quotepath=off", "diff", "--name-only", "--no-renames",
+                         f"{default_base(local)}...{local}").splitlines())
     return files
 
 
@@ -274,10 +276,9 @@ def lock_check(files: set[str]) -> int:
 
 
 def dirty_rust() -> bool:
-    return any(
-        line[3:].endswith((".rs", "Cargo.toml")) or line[3:] in WORKSPACE_FILES
-        for line in git("status", "--porcelain").splitlines()
-    )
+    # Every untracked file by name, not its folder; `-z` leaves names unquoted.
+    changes = git("status", "--porcelain", "--untracked-files=all", "--no-renames", "-z").split("\0")
+    return any(line[3:].endswith((".rs", "Cargo.toml")) or line[3:] in WORKSPACE_FILES for line in changes)
 
 
 def check() -> int:

@@ -71,13 +71,40 @@ class ChangedFilesTests(unittest.TestCase):
 
         def git(*args):
             calls.append(args)
-            return {"merge-base": "base\n", "diff": "crates/a/src/lib.rs\n"}.get(args[0], "commit\n")
+            if "diff" in args:
+                return "crates/a/src/lib.rs\n"
+            return {"merge-base": "base\n"}.get(args[0], "commit\n")
 
         with mock.patch.object(pre_push_clippy, "git", side_effect=git):
             files = pre_push_clippy.changed_files(["refs/heads/x new refs/heads/x old"])
         self.assertEqual(files, {"crates/a/src/lib.rs"})
         self.assertIn(("merge-base", "new", "origin/main"), calls)
-        self.assertIn(("diff", "--name-only", "base...new"), calls)
+        self.assertIn(("-c", "core.quotepath=off", "diff", "--name-only", "--no-renames", "base...new"), calls)
+
+
+    def test_renamed_non_ascii_and_untracked_files_are_seen(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+
+            def run(*args):
+                subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.com", "-c",
+                                "commit.gpgsign=false", *args], cwd=root, check=True, capture_output=True)
+
+            run("init", "-q")
+            (root / "old name.rs").write_text("fn a() {}\n")
+            run("add", "-A")
+            run("commit", "-qm", "a")
+            run("update-ref", "refs/remotes/origin/main", "HEAD")
+            run("mv", "old name.rs", "n\u00e9w.rs")
+            run("commit", "-qm", "b")
+
+            with mock.patch.object(pre_push_clippy, "ROOT", root):
+                files = pre_push_clippy.changed_files(["HEAD HEAD HEAD x"])
+                self.assertEqual(files, {"old name.rs", "n\u00e9w.rs"})
+                self.assertFalse(pre_push_clippy.dirty_rust())
+                (root / "folder").mkdir()
+                (root / "folder" / "lib.rs").write_text("")
+                self.assertTrue(pre_push_clippy.dirty_rust())
 
 
 class StdlibTests(unittest.TestCase):
