@@ -11,6 +11,8 @@ Api :: #import "Extensions/Protobuf/Schema"(PATH = #run Proto.beside("fixtures/a
 Flat :: #import "Extensions/Protobuf/Schema"(PATH = #run Proto.beside("fixtures/all.proto"), MAP = .ARRAY, STRIP_ENUM_PREFIX = true);
 Tables :: #import "Extensions/Protobuf/Schema"(PATH = #run Proto.beside("fixtures/all.proto"), MAP = .TABLE);
 
+Ext :: #import "Extensions/Protobuf/Schema"(TEXT = "syntax='proto2'; package ext; message Base { extensions 10 to 20; } message Inner { optional string s = 1; } extend Base { repeated Inner inners = 10; }");
+
 // The wire form of `records` and `statuses` entries.
 MAP_BYTES :: u8.[0xba, 0x01, 0x07, 0x0a, 0x01, 0x61, 0x12, 0x02, 0x08, 0x01, 0xba, 0x01, 0x07, 0x0a, 0x01, 0x61, 0x12, 0x02, 0x20, 0x02, 0xc2, 0x01, 0x04, 0x08, 0x01, 0x10, 0x01, 0xc2, 0x01, 0x04, 0x08, 0x01, 0x10, 0x02, 0xc2, 0x01, 0x00];
 
@@ -94,4 +96,32 @@ every_field_kind_is_released :: () {
     sweep(Api.sample.api.All);
     sweep(Flat.sample.api.All);
     sweep(Tables.sample.api.All);
+} @test
+
+// Each element of a repeated message extension records its own borrowed strings, so freeing all of them frees each
+// block once and nothing inside the message.
+repeated_message_extensions_are_released :: () {
+    base: Ext.ext.Base;
+
+    defer Proto.free_protobuf(*base);
+
+    for string.["first element, long enough to matter", "second element, long enough to matter"] {
+        inner: Ext.ext.Inner;
+        inner.s = .{ true, it };
+
+        Proto.add(*base, Ext.ext.inners, inner);
+    }
+
+    tally: Tally;
+
+    {
+        push_allocator(tally_proc, *tally);
+
+        values := Proto.get(*base, Ext.ext.inners);
+
+        expect(values.count == 2);
+        Proto.free_protobuf(*values);
+    }
+
+    expect(tally.outstanding == 0, tprint("% blocks left allocated", tally.outstanding));
 } @test

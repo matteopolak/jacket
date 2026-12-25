@@ -124,7 +124,10 @@ get :: (message: *$E, extension: Repeated_Extension(E, $T, $kind)) -> [..] T {
 
         blocks: *Storage_Block;
 
-        #if kind == .MESSAGE || kind == .GROUP r.storage = *blocks;
+        #if kind == .MESSAGE || kind == .GROUP {
+            r.storage = *blocks;
+            r.borrow_recorded = false; // each element records what it borrows in blocks of its own
+        }
 
         read := read_extension_value(*r, *item, kind, extension.number);
 
