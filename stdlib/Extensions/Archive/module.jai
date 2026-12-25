@@ -3,7 +3,7 @@
 // - [read_archive] indexes an archive from bytes or a seekable [Archive_Source]; [read_entry] and
 //   [copy_entry] read one entry's payload on demand, checking its size and CRC.
 // - [encode_archive] writes to a new buffer and [write_archive] to any [Archive_Writer].
-// - [extract] unpacks files and directories into a folder without following or creating links.
+// - [extract] unpacks files, folders and links into a folder; it follows no link and makes none that leads outside.
 // - [free_package] releases a package read with `Simple_Package`, whose `Load_Package` has no deinitializer.
 //
 // Every call takes [Archive_Limits], so a hostile archive fails with `.LIMIT` instead of exhausting
