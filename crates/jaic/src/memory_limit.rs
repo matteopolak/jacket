@@ -604,7 +604,6 @@ mod sys {
     use super::counted::{charge, record, settle};
 
     unsafe extern "C" {
-        pub(super) fn malloc(size: usize) -> *mut c_void;
         pub(super) fn calloc(count: usize, size: usize) -> *mut c_void;
         pub(super) fn realloc(ptr: *mut c_void, size: usize) -> *mut c_void;
         pub(super) fn free(ptr: *mut c_void);
@@ -759,7 +758,6 @@ mod sys {
     use std::io::Write;
 
     unsafe extern "C" {
-        pub(super) fn malloc(size: usize) -> *mut c_void;
         pub(super) fn calloc(count: usize, size: usize) -> *mut c_void;
         pub(super) fn realloc(ptr: *mut c_void, size: usize) -> *mut c_void;
         pub(super) fn free(ptr: *mut c_void);

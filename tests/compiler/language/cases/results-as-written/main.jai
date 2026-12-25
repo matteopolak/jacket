@@ -169,6 +169,15 @@ kept :: () -> Kept {
 KEPT :: #run kept();
 NAME :: #run to_c_string("hello");
 
+unwritten :: () -> *u8 {
+    first := alloc(256);
+    memset(first, 0xAB, 256);
+    free(first);
+    return alloc(256);
+}
+
+UNWRITTEN :: #run unwritten();
+
 main :: () {
     assert(picked(2) == pick(2), "#procedure_of_call took %", picked(2));
 
@@ -252,6 +261,8 @@ main :: () {
     assert(to_string(kept_values.text).count == 79, "a C string was cut: %", to_string(kept_values.text));
     assert((kept_values.end - 1).* == 4 && (kept_values.end - 4).* == 1, "an end pointer lost its array");
     assert(to_string(NAME) == "hello", "a C string kept %", to_string(NAME));
+
+    for 0..255 assert(UNWRITTEN[it] == 0, "a #run result kept what the heap held before");
 
     print("ok\n");
 }

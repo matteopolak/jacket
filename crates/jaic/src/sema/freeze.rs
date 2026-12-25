@@ -620,7 +620,9 @@ impl Compiler {
     ) -> Result<()> {
         let end = start + contents.len() as u64;
         let pointer = contents
-            .chunks_exact(8)
+            .as_chunks::<8>()
+            .0
+            .iter()
             .skip(typed.div_ceil(8) as usize)
             .map(|word| self.options.layout().read_u64(word))
             .any(|v| {
