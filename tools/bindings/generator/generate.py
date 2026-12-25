@@ -76,7 +76,6 @@ def ios_target(cpu='arm64', simulator=False):
 MODULES = {
     'rpmalloc': ['rpmalloc'],
     'mbedtls': ['mbedtls'],
-    'stb_image': ['stb', 'debian_sysroot'],
     'stb_vorbis': ['stb', 'debian_sysroot'],
     'meshoptimizer': ['meshoptimizer', 'debian_sysroot'],
     'MojoShader': ['mojoshader', 'debian_sysroot'],
@@ -189,7 +188,7 @@ SYSTEM_PARTS = {
 # Bindings of C libraries whose records follow the width of a pointer or of `size_t`. Each is read for the host (`declarations.jai`),
 # for every Linux CPU (`declarations/linux.jai`) and for WebAssembly's memory (`declarations/wasm.jai`), so the 32-bit
 # targets have layouts of their own.
-LAYOUT_MODULES = {'stb_image', 'stb_vorbis', 'meshoptimizer', 'MojoShader', 'SDL'}
+LAYOUT_MODULES = {'stb_vorbis', 'meshoptimizer', 'MojoShader', 'SDL'}
 
 # SDL_config.h would include the configure script's output, which a header pin lacks: the C library headers `SDL_stdinc.h`
 # needs are named here instead. SDL has no WebAssembly build.

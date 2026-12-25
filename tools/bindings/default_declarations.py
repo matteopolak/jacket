@@ -61,6 +61,7 @@ LIBRARIES = {
     "mimalloc": Default("mimalloc"),
     "lz4": Default("lz4", wasm=True),
     "pl_mpeg": Default("pl_mpeg", wasm=True),
+    "stb_image": Default("stb_image", ("windows",), True),
     "stb_image_resize": Default("stb_image_resize", ("windows",)),
     "stb_image_write": Default("stb_image_write"),
     "xxhash": Default("xxhash070", ("windows",)),
@@ -355,20 +356,44 @@ def big_endian_stubs(folder: Path) -> None:
     (folder / "stubs-64-v1.h").write_bytes((folder / "stubs-64-v2.h").read_bytes())
 
 
+def stand_ins(recipe: str) -> bool:
+    """Whether the recipe has stand-ins for the system's headers, so any machine reads them for any system."""
+    return "system-headers" in tomllib.loads(
+        (recipe_tests.RECIPES / f"{recipe}.toml").read_text(encoding="utf-8"))["bindings"]
+
+
+# The CPU whose reading stands for a system's own file.
+OWN_TRIPLES = {"linux": "x86_64-unknown-linux-gnu", "windows": "x86_64-pc-windows-msvc", "macos": "aarch64-apple-darwin"}
+
+
+def of_other_systems(recipe: str, jacket: Path, work: Path, system: str) -> dict[str, str]:
+    """The files of the other systems that have their own and that `system` can read, by name."""
+    library, own, _ = LIBRARIES[recipe]
+    if library is None or not stand_ins(recipe):
+        return {}
+    found = {}
+    for other in own:
+        if other != system:
+            out = work / f"{recipe}-{other}"
+            recipe_tests.fill(jacket, out, recipe, declarations=(OWN_TRIPLES[other],))
+            texts = of_system(made(recipe, out), other, own)
+            found |= {name: text for name, text in texts.items() if name.endswith(f"/{other}.jai")}
+    return found
+
+
 def read_other_cpus(recipe: str, jacket: Path, out: Path, system: str) -> None:
     """Adds to `out` the declarations of `recipe` for the CPUs no release build covers, when `system` writes them."""
     library, own, wasm = LIBRARIES[recipe]
     if system in own:
         return
     # A recipe with stand-ins for the system's headers needs no C library of the CPU.
-    stand_ins = "system-headers" in tomllib.loads(
-        (recipe_tests.RECIPES / f"{recipe}.toml").read_text(encoding="utf-8"))["bindings"]
+    stood_in = stand_ins(recipe)
     for cpu in CPUS:
         triple, multiarch, _ = generate.LINUX_CPUS[cpu]
         # jaic names the big-endian PowerPC, which lays its records out as the little-endian one read here does.
         triple = triple.replace("powerpc64le-", "powerpc64-")
         environment = {}
-        if not stand_ins:
+        if not stood_in:
             sysroot = generate.debian_sysroot(Manifest().pin("debian_sysroot"), cpu, multiarch)
             if cpu == "powerpc64":
                 big_endian_stubs(sysroot / "usr/include/gnu")
@@ -393,7 +418,11 @@ def main() -> int:
             read_other_cpus(recipe, jacket, Path(work), system)
             folder, own = DEFAULTS / module_of(recipe), LIBRARIES[recipe].own
             texts = of_system(made(recipe, Path(work)), system, own)
-            have = held(ROOT / folder, system, own)
+            others_read = of_other_systems(recipe, jacket, Path(work), system)
+            texts |= others_read
+            # A system's file that was read here is compared too.
+            apart_from_here = tuple(o for o in own if not any(name.endswith(f"/{o}.jai") for name in others_read))
+            have = held(ROOT / folder, system, apart_from_here)
             different += differences(folder.as_posix(), have, texts)
             if not args.check:
                 write(ROOT / folder, texts, have.keys() - texts.keys())

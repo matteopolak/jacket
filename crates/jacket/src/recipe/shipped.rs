@@ -352,10 +352,16 @@ pub(super) const SHIPPED: &[Shipped] = &[
     (
         "stb_image",
         include_str!("../../../../tools/bindings/recipes/stb_image.toml"),
-        &[(
-            "stb_image.c",
-            include_str!("../../../../tools/bindings/recipes/stb_image.c"),
-        )],
+        &[
+            (
+                "stb_image.c",
+                include_str!("../../../../tools/bindings/recipes/stb_image/stb_image.c"),
+            ),
+            (
+                "system.h",
+                include_str!("../../../../tools/bindings/recipes/stb_image/system.h"),
+            ),
+        ],
     ),
     (
         "stb_image_resize",

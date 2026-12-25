@@ -310,12 +310,6 @@ MODULES :: Module.[
         preamble = "libmbedtls :: #library,system \"mbedtls\";\n#if OS == .WINDOWS {\n    link_bcrypt :: #library,system,link_always \"bcrypt\"; @native(external)\n    link_ws2_32 :: #library,system,link_always \"ws2_32\"; @native(external)\n}",
     },
     .{
-        name = "stb_image",
-        headers = .["stb/stb_image.h"],
-        library = "libstb_image",
-        preamble = "libstb_image :: #library,system \"stb_image\";\n// C's stream type; only pointers to it cross the API.\nFILE :: struct {}",
-    },
-    .{
         name = "stb_vorbis",
         headers = .["stb/stb_vorbis.c"],
         defines = .["STB_VORBIS_HEADER_ONLY"],

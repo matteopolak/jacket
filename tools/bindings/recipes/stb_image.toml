@@ -31,3 +31,7 @@ defines = ["STBI_NO_STDIO"]
 
 [build.wasm]
 defines = ["STBI_NO_STDIO"]
+
+[bindings.system-headers]
+file = "system.h"
+names = ["stdio.h", "stdlib.h"]
