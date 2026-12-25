@@ -15,6 +15,8 @@ pub(in crate::rules) struct Core<'a> {
     pub(super) stored_loads: std::cell::OnceCell<HashMap<jaic::ir::Val, jaic::ir::Val>>,
     pub(super) write_sources: HashMap<usize, jaic::ir::Val>,
     pub(super) nullable_sources: HashMap<usize, jaic::ir::Val>,
+    /// Constant descriptors with no storage, such as `""`, that nothing writes to.
+    pub(super) empty_values: HashSet<jaic::ir::Val>,
     // Calls in expansions can share both a callee SSA value and a source span.
     pub(super) interfaces: HashMap<*const Event, Summary>,
     pub(super) address_casts: HashMap<jaic::ir::Val, &'a jaic::ide::lifetimes::LifetimeAddressCast>,
@@ -46,6 +48,7 @@ impl<'a> Prepared<'a> {
             stored_loads: std::cell::OnceCell::new(),
             write_sources: HashMap::default(),
             nullable_sources: HashMap::default(),
+            empty_values: HashSet::default(),
             interfaces: interfaces::collect(compiler, body),
             address_casts: body.address_casts.iter().map(|c| (c.value, c)).collect(),
             values: HashMap::default(),

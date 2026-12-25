@@ -951,6 +951,16 @@ fn descriptor_fields_are_defined_before_their_uses_not_unrelated_error_returns()
             if choose result=string.{size,cast(*u8) alloc(size)};
             return result;
         }
+        helped :: (n:s64)->string,bool {
+            if n<0 return "",false;
+            if n==0 return direct(5,false);
+            memory:=cast(*u8) alloc(n);
+            return .{n,memory},true;
+        }
+        either :: (n:s64)->string {
+            if n==0 return copy_string("a");
+            return "static";
+        }
         forward :: (file:File)->string,bool {return read_entire_file(file);}
         main :: () {}
     "#
@@ -975,7 +985,13 @@ fn descriptor_fields_are_defined_before_their_uses_not_unrelated_error_returns()
         );
     }
 
-    for (name, owned) in [("direct", true), ("mixed", false), ("forward", true)] {
+    for (name, owned) in [
+        ("direct", true),
+        ("mixed", false),
+        ("helped", true),
+        ("either", false),
+        ("forward", true),
+    ] {
         let id =
             c.pr.procs
                 .iter()

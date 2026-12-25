@@ -41,6 +41,20 @@ impl super::prepared::Core<'_> {
             })
             .collect();
 
+        self.empty_values = empty_descriptors
+            .iter()
+            .filter(|&(&source, &ty)| {
+                places.existing(source, ty).is_none_or(|p| {
+                    !self.exposed.contains(&places.root_of(p))
+                        && !self.writes.contains_key(&p)
+                        && !places
+                            .descendants(p)
+                            .iter()
+                            .any(|p| self.writes.contains_key(p))
+                })
+            })
+            .map(|(&source, _)| source)
+            .collect();
         self.nullable_sources = self
             .writes
             .iter()
@@ -52,18 +66,7 @@ impl super::prepared::Core<'_> {
                 let mut selected = None;
 
                 for &source in sources {
-                    let empty = empty_descriptors.get(&source).is_some_and(|ty| {
-                        places.existing(source, *ty).is_none_or(|p| {
-                            !self.exposed.contains(&places.root_of(p))
-                                && !self.writes.contains_key(&p)
-                                && !places
-                                    .descendants(p)
-                                    .iter()
-                                    .any(|p| self.writes.contains_key(p))
-                        })
-                    });
-
-                    if empty {
+                    if self.empty_values.contains(&source) {
                         continue;
                     }
 
@@ -712,27 +715,19 @@ impl Resolver<'_> {
         next.return_fields.clear();
         next.adjusted_returns.clear();
         next.allocations.clear();
-        let body = self.body;
         let mut returns = HashMap::default();
         let mut elements = HashMap::default();
         let mut fields: HashMap<usize, HashMap<Vec<super::Step>, super::Path>> = HashMap::default();
 
-        for event in body
-            .blocks
-            .iter()
-            .enumerate()
-            .filter(|(i, _)| live.contains(*i))
-            .flat_map(|(_, b)| &b.events)
-        {
+        for (value, event) in self.returned_values(live) {
             if let Event::Return {
-                value,
                 index,
                 ty,
                 constant,
                 ..
             } = event
             {
-                if self.adjusted_pointer(*value, all, &mut Seen::default(), 0) {
+                if self.adjusted_pointer(value, all, &mut Seen::default(), 0) {
                     next.adjusted_returns.insert(*index);
                 }
 
@@ -740,7 +735,7 @@ impl Resolver<'_> {
                     .storage_fields(*ty, 0)
                     .into_iter()
                     .filter_map(|projections| {
-                        let origin = self.field_origin(*value, *ty, &projections, all, 0)?;
+                        let origin = self.field_origin(value, *ty, &projections, all, 0)?;
 
                         if matches!(origin.root, Root::Local(_)) {
                             return None;
@@ -770,7 +765,7 @@ impl Resolver<'_> {
                     continue;
                 }
 
-                let element = self.element(*value, all).filter(|(p, s)| {
+                let element = self.element(value, all).filter(|(p, s)| {
                     matches!(p.root, Root::Parameter(_))
                         && !matches!(s, Selector::Local(_) | Selector::Unknown)
                 });
@@ -784,7 +779,7 @@ impl Resolver<'_> {
                     })
                     .or_insert(element);
                 let path = self
-                    .trace(*value, all, &mut Seen::default(), 0)
+                    .trace(value, all, &mut Seen::default(), 0)
                     .filter(|p| self.result_carries_storage(*ty, p))
                     .filter(|p| {
                         matches!(
@@ -799,7 +794,7 @@ impl Resolver<'_> {
                                 | Root::Until(_)
                         )
                     })
-                    .zip(self.return_guard(*value, all, &mut Seen::default()));
+                    .zip(self.return_guard(value, all, &mut Seen::default()));
 
                 returns
                     .entry(*index)
@@ -842,15 +837,8 @@ impl Resolver<'_> {
         self.allocation_mode.set(true);
         let mut allocations = HashMap::default();
 
-        for event in body
-            .blocks
-            .iter()
-            .enumerate()
-            .filter(|(i, _)| live.contains(*i))
-            .flat_map(|(_, b)| &b.events)
-        {
+        for (value, event) in self.returned_values(live) {
             if let Event::Return {
-                value,
                 index,
                 ty,
                 constant,
@@ -862,11 +850,11 @@ impl Resolver<'_> {
                 }
 
                 let path = self
-                    .trace(*value, all, &mut Seen::default(), 0)
+                    .trace(value, all, &mut Seen::default(), 0)
                     .filter(|p| {
                         !matches!(p.root, Root::Local(_)) && self.result_carries_storage(*ty, p)
                     })
-                    .zip(self.return_guard(*value, all, &mut Seen::default()));
+                    .zip(self.return_guard(value, all, &mut Seen::default()));
 
                 allocations
                     .entry(*index)
@@ -891,6 +879,78 @@ impl Resolver<'_> {
         self.allocation_mode.set(false);
         self.return_mode.set(false);
         self.field_origins.borrow_mut().clear();
+    }
+
+    /// Every reached `return` of a result, with the value it gives. An aggregate result has one
+    /// place that each `return` stores to; where they store different values, a `return` gives the
+    /// one it just stored, and one that stores an empty descriptor carries no storage to join.
+    fn returned_values(&self, live: &super::flow::Live) -> Vec<(Val, &Event)> {
+        let mut out = Vec::new();
+
+        for (_, block) in self
+            .body
+            .blocks
+            .iter()
+            .enumerate()
+            .filter(|(i, _)| live.contains(*i))
+        {
+            for (at, event) in block.events.iter().enumerate() {
+                let Event::Return {
+                    value,
+                    ty,
+                    ..
+                } = event
+                else {
+                    continue;
+                };
+                let stored = self
+                    .places
+                    .existing(*value, *ty)
+                    .filter(|&p| self.rewritten(p) && self.return_source(p).is_none())
+                    .and_then(|p| self.just_stored(&block.events[..at], p));
+
+                match stored {
+                    Some(stored) if self.empty_values.contains(&stored) => {}
+                    Some(stored) => out.push((stored, event)),
+                    None => out.push((*value, event)),
+                }
+            }
+        }
+
+        out
+    }
+
+    fn rewritten(&self, place: usize) -> bool {
+        self.writes.get(&place).is_some_and(|w| w.len() > 1)
+    }
+
+    /// The value the end of `events` stores to `place`, when nothing runs after that store.
+    fn just_stored(&self, events: &[Event], place: usize) -> Option<Val> {
+        for event in events.iter().rev() {
+            match event {
+                Event::Store {
+                    place: to,
+                    value,
+                    ty,
+                    ..
+                } if self.places.existing(*to, *ty) == Some(place) => return Some(*value),
+                Event::Store {
+                    ..
+                }
+                | Event::Load {
+                    ..
+                }
+                | Event::Return {
+                    ..
+                }
+                | Event::StatementEnd {
+                    ..
+                } => {}
+                _ => return None,
+            }
+        }
+
+        None
     }
 }
 
