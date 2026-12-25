@@ -2140,7 +2140,7 @@ main :: () {
 
 Reports a procedure, struct, enum, constant or variable declared after `#scope_file` whose name appears nowhere else in the file. A mention in its own declaration doesn't count, so a procedure that only calls itself is unused, while mentions in code an `#if` left out do.
 
-`--fix` deletes the declaration with the comments directly above it and one blank line, except a variable whose initializer calls something. The editor also offers to export it, putting `#scope_export` before it (in place of a `#scope_file` right above) and `#scope_file` after it, so that no other declaration changes scope, the latter omitted when the file ends there or another scope directive follows.
+`--fix` deletes the declaration with the comments directly above it and one blank line, except one that runs code at compile time (`#run`, or a call in its value) or a variable whose initializer may have effects. The editor also offers to export it, putting `#scope_export` before it (in place of a `#scope_file` right above) and `#scope_file` after it, so that no other declaration changes scope, the latter omitted when the file ends there or another scope directive follows.
 
 ### unused_result
 
@@ -2396,7 +2396,7 @@ main :: () {
 }
 ```
 
-Reports a loop over `0..xs.count-1` that uses its index to reach the elements of `xs`. It becomes `for xs`, or `for *xs` when elements are written, with other uses of `i` becoming `it_index`.
+Reports a loop over `0..xs.count-1` that uses its index to reach the elements of `xs`. It becomes `for xs`, or `for *xs` when elements are written, with other uses of `i` becoming `it_index`. Loops that could change `xs` some other way are left alone: a call that may write memory the loop doesn't own, or a store through a pointer or to a global. `break i` and `continue i` keep `--fix` away.
 
 ### int_plus_one
 
@@ -2694,7 +2694,7 @@ main :: () {
 }
 ```
 
-Reports `n := 0` right before a forward `for` (in a block, a `case` body or an `#if` branch) with `n += 1` at the end of the body (or `defer n += 1`), where `n` isn't used after the loop, since `it_index` already counts.
+Reports `n := 0` right before a forward `for` (in a block, a `case` body or an `#if` branch) with `n += 1` at the end of the body (or `defer n += 1`), where `n` isn't used after the loop, since `it_index` already counts. Loops that use the counter in a `defer` or where the index's name means something else, and loops with an `#insert`, aren't reported.
 
 ### needless_bool
 
@@ -3574,7 +3574,7 @@ main :: () {
 }
 ```
 
-Reports an import nothing went through. An unnamed one counts as used if any lookup went through it, or, to be safe with unchecked code, if your files mention a name it exports.
+Reports an import nothing went through. An unnamed one counts as used if any lookup went through it, or, to be safe with unchecked code, if your files mention a name it exports. An unnamed import of a module with `#add_context` or a top-level `#run` is never reported: importing it has an effect.
 
 ### unused_parameter
 
@@ -4551,7 +4551,7 @@ main :: () {
 }
 ```
 
-Reports a local holding newly allocated memory that the procedure never frees, returns or passes on. Off by default, since ownership conventions differ and a program that allocates once for its whole run may leak on purpose.
+Reports a local holding newly allocated memory that the procedure never frees, returns or passes on, and a `return`, `break` or `continue` that leaves before it did. An exit is quiet where the local may hold nothing: under a condition that mentions it (`if !x return;`), after `if x { .. }` that always leaves, and, right after `x := read(*r);`, under a member of `r` (`if r.bad return;`). Off by default, since ownership conventions differ and a program that allocates once for its whole run may leak on purpose.
 
 ### lossy_xx
 

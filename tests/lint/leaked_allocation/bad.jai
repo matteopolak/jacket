@@ -41,3 +41,99 @@ main :: () {
     opened := open(*owner);
     opened.depth = 2;
 }
+
+// Freed at the end, but not when the procedure leaves early.
+leaks_on_return :: (stop: bool) {
+    scratch := New(Parser);
+    scratch.depth = 1;
+
+    if stop return;
+
+    free(scratch);
+}
+
+leaks_on_continue :: (depths: [] int) {
+    for depths {
+        parser := New(Parser);
+
+        if it == 0 continue;
+
+        parser.depth = it;
+        free(parser);
+    }
+}
+
+leaks_a_measured_value :: (name: string) -> int {
+    copy := copy_string(name);
+
+    if name.count > 4 {
+        return copy.count;
+    }
+
+    free(copy.data);
+
+    return 0;
+}
+
+// The branch may be skipped with `parser` still held.
+left_only_sometimes :: (stop: bool) -> *Parser {
+    parser := New(Parser);
+
+    if parser {
+        if stop {
+            free(parser);
+            return null;
+        }
+    }
+
+    if stop return null;
+
+    free(parser);
+
+    return null;
+}
+
+// The call's result is not what the branch tests.
+kept_on_another_failure :: () -> bool {
+    name := copy_string("name");
+    other, found := read_name();
+
+    if !found return false;
+
+    free(name);
+    free(other);
+
+    return true;
+}
+
+read_name :: () -> string, bool {
+    return copy_string("name"), true;
+}
+
+Limits :: struct {
+    closed: bool;
+}
+
+// `limits` was not given to the call, so it says nothing about what the call returned.
+left_for_another_reason :: (limits: Limits) -> bool {
+    label := copy_string("label");
+
+    if limits.closed return false;
+
+    free(label);
+    return true;
+}
+
+describe :: (limits: Limits) -> string {
+    return copy_string("limits");
+}
+
+// The call was given a copy of `limits`, so it cannot have said how it went.
+asked_of_a_copy :: (limits: Limits) -> bool {
+    label := describe(limits);
+
+    if limits.closed return false;
+
+    free(label);
+    return true;
+}

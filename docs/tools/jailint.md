@@ -444,7 +444,7 @@ The operands of a division are typed before the result is cast, so two integers 
 Locals live on the stack, which is small (a thread's is often 1 MiB or less) and shared with deep recursion, so a local of a megabyte can overflow it, with nothing but a crash to show for it.
 
 ### leaked_allocation
-Reports a local holding newly allocated memory that the procedure never frees, returns or passes on. Off by default, since ownership conventions differ and a program that allocates once for its whole run may leak on purpose.
+Reports a local holding newly allocated memory that the procedure never frees, returns or passes on, and a `return`, `break` or `continue` that leaves before it did. An exit is quiet where the local may hold nothing: under a condition that mentions it (`if !x return;`), after `if x { .. }` that always leaves, and, right after `x := read(*r);`, under a member of `r` (`if r.bad return;`). Off by default, since ownership conventions differ and a program that allocates once for its whole run may leak on purpose.
 
 ### leaked_temporary
 Reports a call of a procedure that allocates its result (`sprint`, `join`, `copy_string`, ...) where the result is read on the spot and dropped: an operand of a comparison, the receiver of `.count` or of an index, or a value argument of a `@PrintLike` call.

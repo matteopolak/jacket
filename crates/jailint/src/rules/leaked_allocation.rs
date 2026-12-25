@@ -29,14 +29,26 @@
 //! hands the memory to that storage and returns only a borrowed pointer, unless the argument
 //! is the address of the caller's own variable (`open(*local)`), which dies with it.
 //!
+//! When something later does handle `x`, a `return`, or a `break` or `continue` out of the block
+//! that declares it, is still a leak if no statement on the way there handled it. A branch that
+//! may have handled it counts as handled, and an exit under a condition that mentions `x`
+//! (`if !x return;`) is quiet, since `x` may hold nothing there. So is one after `if x { .. }`
+//! that always leaves, and so is one in the statement after `x := read(*r);` under `r.bad`,
+//! which asks `r` how the call went (`r` passed by address or as a pointer). There is no fix: freeing `x` early and again later would
+//! free it twice.
+//!
 //! Off by default: ownership conventions differ, and a program that allocates once for its whole
 //! run may leak on purpose.
 use jaic::ast::walk::{Node, walk};
-use jaic::ast::{BinOp, Block, Decl, Expr, ExprKind as E, ProcHeader, Stmt, StmtKind as S, UnOp};
+use jaic::ast::{
+    BinOp, Block, Decl, Expr, ExprKind as E, ForOver, ProcHeader, Stmt, StmtKind as S, UnOp,
+};
+use jaic::intern::Sym;
 use jaic::sema::EntityId;
+use jaic::source::Span;
 use jaic::types::TypeKind;
 
-use super::{callee_procs, effects, finding, statement_range, suggesting};
+use super::{callee_procs, effects, finding, statement_lists, statement_range, suggesting};
 use crate::syntax::Cx;
 use crate::{Edit, Finding};
 
@@ -77,7 +89,11 @@ pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
                 continue;
             };
 
-            if leaks(cx, p.body, d, var) {
+            let Some(uses) = uses(cx, p.body, d, var) else {
+                continue;
+            };
+
+            if uses.handling.is_empty() {
                 let callee = match &call.kind {
                     E::Call {
                         callee, ..
@@ -116,6 +132,26 @@ pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
                 } else {
                     finding(name.span, message, Some(help))
                 });
+            } else if let Some(exit) = early_exit(cx, p.body, d, call, &uses) {
+                let name_text = name.name.as_str();
+                let mut leak = finding(
+                    exit.span,
+                    format!(
+                        "this `{}` leaks the memory `{name_text}` holds",
+                        match exit.kind {
+                            S::Break(_) => "break",
+                            S::Continue(_) => "continue",
+                            _ => "return",
+                        }
+                    ),
+                    Some(format!(
+                        "free `{name_text}` before leaving, or `defer free({name_text});` after \
+                         the allocation in place of the later release"
+                    )),
+                );
+
+                leak.secondary.push((name.span, "allocated here".into()));
+                out.push(leak);
             }
         }
     }
@@ -198,18 +234,24 @@ fn mentions_context(e: &Expr) -> bool {
     }
 }
 
-/// Every mention of `var` after its declaration is harmless, and none is hidden from the scan.
-fn leaks(cx: &Cx, body: &Block, decl: &Decl, var: EntityId) -> bool {
+/// Where the allocated local is mentioned after its declaration.
+struct Uses {
+    all: Vec<Span>,
+    /// The mentions that free it or may let it escape.
+    handling: Vec<Span>,
+}
+
+/// The mentions of `var`, or `None` when one is hidden from the scan.
+fn uses(cx: &Cx, body: &Block, decl: &Decl, var: EntityId) -> Option<Uses> {
     let name = decl.names[0].name;
     let after = decl.span.end;
-    let mut handled = false;
+    let mut uses = Uses {
+        all: Vec::new(),
+        handling: Vec::new(),
+    };
     let mut seen = 0usize;
 
     walk(&body.stmts, &mut |n, chain| {
-        if handled {
-            return false;
-        }
-
         let Node::Expr(e) = n else {
             return true;
         };
@@ -217,8 +259,12 @@ fn leaks(cx: &Cx, body: &Block, decl: &Decl, var: EntityId) -> bool {
         if matches!(e.kind, E::Ident(sym) if sym == name) && e.span.start >= after {
             seen += 1;
 
-            if cx.entities(e.span).contains(&var) && !harmless(cx, e, chain) {
-                handled = true;
+            if cx.entities(e.span).contains(&var) {
+                uses.all.push(e.span);
+
+                if !harmless(cx, e, chain) {
+                    uses.handling.push(e.span);
+                }
             }
         }
 
@@ -228,7 +274,250 @@ fn leaks(cx: &Cx, body: &Block, decl: &Decl, var: EntityId) -> bool {
     let written = cx
         .name_tokens(name, after, body.span.end.max(after))
         .count();
-    !handled && written == seen
+
+    (written == seen).then_some(uses)
+}
+
+/// The first statement that leaves the block declaring the local while no statement on the
+/// way there has handled it.
+fn early_exit<'a>(
+    cx: &Cx,
+    body: &'a Block,
+    decl: &Decl,
+    call: &Expr,
+    uses: &Uses,
+) -> Option<&'a Stmt> {
+    let mut rest: &[Stmt] = &[];
+
+    statement_lists(&body.stmts, &mut |list| {
+        if let Some(at) = list
+            .iter()
+            .position(|s| matches!(s.kind, S::Decl(_)) && s.span == decl.span)
+        {
+            rest = &list[at + 1..];
+        }
+    });
+
+    let mut paths = Paths {
+        uses,
+        name: decl.names[0].name,
+        reported: rest.first().and_then(|next| failure_check(cx, next, call)),
+        loops: Vec::new(),
+        exit: None,
+    };
+
+    paths.list(
+        rest,
+        State {
+            handled: false,
+            tested: false,
+        },
+    );
+    paths.exit
+}
+
+/// What the statements so far did on a path.
+#[derive(Clone, Copy)]
+struct State {
+    /// The memory was freed or handed on, or may have been.
+    handled: bool,
+    /// The path is under a condition that mentions the local.
+    tested: bool,
+}
+
+/// A walk of the paths through the statements after the declaration.
+struct Paths<'a, 'u> {
+    uses: &'u Uses,
+    /// The allocated local.
+    name: Sym,
+    /// The condition of an `if` that asks the call's own argument how the call went.
+    reported: Option<Span>,
+    /// The names of the loops entered since the declaration.
+    loops: Vec<Sym>,
+    exit: Option<&'a Stmt>,
+}
+
+impl<'a> Paths<'a, '_> {
+    /// The state where `stmts` falls through, or `None` when every path leaves.
+    fn list(&mut self, stmts: &'a [Stmt], mut state: State) -> Option<State> {
+        for s in stmts {
+            state = self.statement(s, state)?;
+        }
+
+        Some(state)
+    }
+
+    fn statement(&mut self, s: &'a Stmt, mut state: State) -> Option<State> {
+        match &s.kind {
+            S::Return {
+                ..
+            } => {
+                self.leave(s, state);
+                None
+            }
+            S::Break(label) | S::Continue(label) => {
+                let leaves = label.map_or(self.loops.is_empty(), |l| !self.loops.contains(&l.name));
+
+                if leaves {
+                    self.leave(s, state);
+                }
+
+                None
+            }
+            S::Block(b) => self.list(&b.stmts, state),
+            S::If {
+                cond,
+                then_branch,
+                else_branch,
+            } => {
+                state.handled |= self.handles(cond.span);
+                let inner = State {
+                    tested: state.tested
+                        || self.mentions(cond.span)
+                        || self.reported == Some(cond.span),
+                    ..state
+                };
+                let then = self.statement(then_branch, inner);
+                let other = match else_branch {
+                    Some(e) => self.statement(e, inner),
+                    None => Some(inner),
+                };
+                let handled = match (then, other) {
+                    (None, None) => return None,
+                    (a, b) => a.is_some_and(|a| a.handled) || b.is_some_and(|b| b.handled),
+                };
+
+                // Whoever holds something left in the branch, so the rest runs without it.
+                let empty = then.is_none() && holds(cond, self.name);
+
+                Some(State {
+                    handled,
+                    tested: state.tested || empty,
+                })
+            }
+            S::While(w) => {
+                let tested = state.tested || self.mentions(w.cond.span);
+                let label = w.label.map(|l| l.name);
+
+                self.looped(
+                    label,
+                    &w.body,
+                    State {
+                        tested,
+                        ..state
+                    },
+                );
+                state.handled |= self.handles(s.span);
+                Some(state)
+            }
+            S::For(f) => {
+                let label = f.it.map_or_else(|| Sym::intern("it"), |i| i.name);
+
+                state.handled |= match &f.over {
+                    ForOver::Collection(over) => self.handles(over.span),
+                    ForOver::Range(a, b) => self.handles(a.span) || self.handles(b.span),
+                };
+                self.looped(Some(label), &f.body, state);
+                state.handled |= self.handles(s.span);
+                Some(state)
+            }
+            S::Switch(switch) => {
+                let tested = state.tested || self.mentions(switch.value.span);
+
+                for case in &switch.cases {
+                    self.list(
+                        &case.body,
+                        State {
+                            tested,
+                            ..state
+                        },
+                    );
+                }
+
+                state.handled |= self.handles(s.span);
+                Some(state)
+            }
+            _ => {
+                state.handled |= self.handles(s.span);
+                Some(state)
+            }
+        }
+    }
+
+    fn looped(&mut self, label: Option<Sym>, body: &'a Stmt, state: State) {
+        // An unnamed `while` still keeps a bare `break` inside it.
+        self.loops.push(label.unwrap_or_else(|| Sym::intern("")));
+        self.statement(body, state);
+        self.loops.pop();
+    }
+
+    fn leave(&mut self, s: &'a Stmt, state: State) {
+        if !state.handled && !state.tested && !self.handles(s.span) && self.exit.is_none() {
+            self.exit = Some(s);
+        }
+    }
+
+    fn mentions(&self, span: Span) -> bool {
+        self.uses.all.iter().any(|&u| within(span, u))
+    }
+
+    fn handles(&self, span: Span) -> bool {
+        self.uses.handling.iter().any(|&u| within(span, u))
+    }
+}
+
+/// The condition of `next` when it reads a member of a value `call` could write to, as in
+/// `x := read(r); if r.bad return;`: the call may have failed and returned nothing.
+fn failure_check(cx: &Cx, next: &Stmt, call: &Expr) -> Option<Span> {
+    let S::If {
+        cond, ..
+    } = &next.kind
+    else {
+        return None;
+    };
+    let E::Call {
+        args, ..
+    } = &call.kind
+    else {
+        return None;
+    };
+    let flag = match &cond.kind {
+        E::Unary(UnOp::Not, inner) => inner,
+        _ => cond,
+    };
+    let E::Member(state, _) = &flag.kind else {
+        return None;
+    };
+    let E::Ident(state) = state.kind else {
+        return None;
+    };
+    let given = |value: &Expr| match &value.kind {
+        E::Unary(UnOp::Star, inner) => matches!(inner.kind, E::Ident(sym) if sym == state),
+        E::Ident(sym) => {
+            *sym == state
+                && cx
+                    .ty(value)
+                    .is_some_and(|t| cx.compiler.ty.types.is_pointer(t))
+        }
+        _ => false,
+    };
+
+    args.iter().any(|a| given(&a.value)).then_some(cond.span)
+}
+
+/// `x`, `x.count`, `x.data` or `x != null`: true only when `x` holds something.
+fn holds(cond: &Expr, name: Sym) -> bool {
+    let is_name = |e: &Expr| matches!(e.kind, E::Ident(sym) if sym == name);
+
+    match &cond.kind {
+        E::Member(base, field) => is_name(base) && matches!(field.name.as_str(), "count" | "data"),
+        E::Binary(BinOp::Ne, a, b) => is_name(a) && matches!(b.kind, E::Null),
+        _ => is_name(cond),
+    }
+}
+
+fn within(outer: Span, inner: Span) -> bool {
+    outer.file == inner.file && outer.start <= inner.start && inner.end <= outer.end
 }
 
 /// A mention of the allocated local that neither frees it nor lets it escape.

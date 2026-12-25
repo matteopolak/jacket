@@ -103,3 +103,101 @@ main :: () {
     registered := open_registered();
     registered.depth = 3;
 }
+
+// Every way out has freed or handed on the memory, or it may hold nothing.
+freed_before_return :: (stop: bool) {
+    parser := New(Parser);
+
+    if stop {
+        free(parser);
+        return;
+    }
+
+    free(parser);
+}
+
+deferred_before_return :: (stop: bool) {
+    parser := New(Parser);
+    defer free(parser);
+
+    if stop return;
+}
+
+failed_allocation :: () {
+    parser := New(Parser);
+
+    if !parser return;
+
+    if parser == null return;
+
+    free(parser);
+}
+
+freed_on_some_path :: (keep_it: bool) {
+    parser := New(Parser);
+
+    if !keep_it free(parser);
+
+    if keep_it return;
+}
+
+returned_early :: (stop: bool) -> *Parser {
+    parser := New(Parser);
+
+    if stop return parser;
+
+    free(parser);
+    return null;
+}
+
+// `break` and `continue` here stay where `parser` lives.
+loops_within :: () {
+    parser := New(Parser);
+
+    for 0..3 {
+        if it == 1 continue;
+        if it == 2 break;
+    }
+
+    while parser.depth < 3 {
+        parser.depth += 1;
+
+        if parser.depth == 2 break;
+    }
+
+    free(parser);
+}
+
+// Past a branch that always leaves, `parser` is null.
+left_when_there :: () -> *Parser {
+    parser := New(Parser);
+
+    if parser {
+        free(parser);
+        return null;
+    }
+
+    return null;
+}
+
+Reader :: struct {
+    bad: bool;
+}
+
+read_from :: (reader: *Reader) -> string {
+    if reader.bad return "";
+
+    return copy_string("name");
+}
+
+// The reader says the read failed, so nothing was returned.
+read_failed :: () -> bool {
+    reader: Reader;
+    text := read_from(*reader);
+
+    if reader.bad return false;
+
+    free(text);
+
+    return true;
+}

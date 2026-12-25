@@ -57,3 +57,87 @@ help: free it when done, for example `defer free(opened);` right after this line
 42 +     defer free(opened);
    |
    = note: see https://jacket.matteopolak.com/lint-rules/leaked_allocation
+
+warning[leaked_allocation]: this `return` leaks the memory `scratch` holds
+  --> tests/lint/leaked_allocation/bad.jai:50:13
+   |
+47 |     scratch := New(Parser);
+   |     ------- allocated here
+   ...
+50 |     if stop return;
+   |             ^^^^^^^
+   |
+   = help: free `scratch` before leaving, or `defer free(scratch);` after the allocation in place of the later release
+   = note: see https://jacket.matteopolak.com/lint-rules/leaked_allocation
+
+warning[leaked_allocation]: this `continue` leaks the memory `parser` holds
+  --> tests/lint/leaked_allocation/bad.jai:59:20
+   |
+57 |         parser := New(Parser);
+   |         ------ allocated here
+   ...
+59 |         if it == 0 continue;
+   |                    ^^^^^^^^^
+   |
+   = help: free `parser` before leaving, or `defer free(parser);` after the allocation in place of the later release
+   = note: see https://jacket.matteopolak.com/lint-rules/leaked_allocation
+
+warning[leaked_allocation]: this `return` leaks the memory `copy` holds
+  --> tests/lint/leaked_allocation/bad.jai:70:9
+   |
+67 |     copy := copy_string(name);
+   |     ---- allocated here
+   ...
+70 |         return copy.count;
+   |         ^^^^^^^^^^^^^^^^^^
+   |
+   = help: free `copy` before leaving, or `defer free(copy);` after the allocation in place of the later release
+   = note: see https://jacket.matteopolak.com/lint-rules/leaked_allocation
+
+warning[leaked_allocation]: this `return` leaks the memory `parser` holds
+  --> tests/lint/leaked_allocation/bad.jai:89:13
+   |
+80 |     parser := New(Parser);
+   |     ------ allocated here
+   ...
+89 |     if stop return null;
+   |             ^^^^^^^^^^^^
+   |
+   = help: free `parser` before leaving, or `defer free(parser);` after the allocation in place of the later release
+   = note: see https://jacket.matteopolak.com/lint-rules/leaked_allocation
+
+warning[leaked_allocation]: this `return` leaks the memory `name` holds
+   --> tests/lint/leaked_allocation/bad.jai:100:15
+    |
+ 97 |     name := copy_string("name");
+    |     ---- allocated here
+    ...
+100 |     if !found return false;
+    |               ^^^^^^^^^^^^^
+    |
+    = help: free `name` before leaving, or `defer free(name);` after the allocation in place of the later release
+    = note: see https://jacket.matteopolak.com/lint-rules/leaked_allocation
+
+warning[leaked_allocation]: this `return` leaks the memory `label` holds
+   --> tests/lint/leaked_allocation/bad.jai:119:22
+    |
+117 |     label := copy_string("label");
+    |     ----- allocated here
+    ...
+119 |     if limits.closed return false;
+    |                      ^^^^^^^^^^^^^
+    |
+    = help: free `label` before leaving, or `defer free(label);` after the allocation in place of the later release
+    = note: see https://jacket.matteopolak.com/lint-rules/leaked_allocation
+
+warning[leaked_allocation]: this `return` leaks the memory `label` holds
+   --> tests/lint/leaked_allocation/bad.jai:133:22
+    |
+131 |     label := describe(limits);
+    |     ----- allocated here
+    ...
+133 |     if limits.closed return false;
+    |                      ^^^^^^^^^^^^^
+    |
+    = help: free `label` before leaving, or `defer free(label);` after the allocation in place of the later release
+    = note: see https://jacket.matteopolak.com/lint-rules/leaked_allocation
