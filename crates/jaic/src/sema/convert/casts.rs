@@ -570,19 +570,31 @@ impl Compiler {
             });
         }
 
-        // Array conversions.
+        // Array conversions. A view and a resizable array begin with a view's header, so theirs
+        // is read in place. A fixed array has none: one is made, for elements that are the same
+        // underneath.
         if let (
             TypeKind::Array {
-                ..
+                elem,
+                kind,
             },
             TypeKind::Array {
+                elem: to_elem,
                 kind: ArrayKind::View,
-                ..
             },
         ) = (
             self.ty.types.kind(fr).clone(),
             self.ty.types.kind(tr).clone(),
-        ) {
+        ) && (!matches!(kind, ArrayKind::Fixed(_))
+            || self.ty.types.repr(elem) == self.ty.types.repr(to_elem))
+        {
+            let op = if matches!(kind, ArrayKind::Fixed(_)) {
+                let view = self.ty.types.array(elem, ArrayKind::View);
+
+                self.convert(f, op, view, Site::opaque(span))?
+            } else {
+                op
+            };
             let (_, addr) = self.address_of(f, op, span)?;
 
             f.lifetime_view(addr, addr, from, to, span);

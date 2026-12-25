@@ -311,6 +311,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - An optimized profile inlines again in the workspaces a build file creates.
 - `compiler_get_nodes` keeps names and types after a `#run` has printed or written.
 - A constant `0.0` or `""` after `&&` or `||` is no longer true.
+- Casting a fixed array to a view of another element type is an error, not garbage.
 
 #### Standard library
 
