@@ -159,6 +159,22 @@ pub(super) fn indented_blocks(md: &str) -> Vec<String> {
     out
 }
 
+/// Whether a link may go to `target`: a web page, a mail address or a place in the site. A target
+/// like `javascript:...` would run in the page of whoever reads the documentation.
+fn is_web_target(target: &str) -> bool {
+    // A browser leaves these characters out of an address before it reads the scheme.
+    let read: String = target
+        .chars()
+        .filter(|c| !c.is_whitespace() && !c.is_control())
+        .collect();
+    let scheme = read
+        .find([':', '/', '?', '#'])
+        .filter(|&at| read[at..].starts_with(':'))
+        .map(|at| read[..at].to_ascii_lowercase());
+
+    scheme.is_none_or(|scheme| matches!(scheme.as_str(), "http" | "https" | "mailto"))
+}
+
 /// The title GitHub shows on an alert (`> [!WARNING]`).
 fn alert_title(kind: BlockQuoteKind) -> &'static str {
     match kind {
@@ -301,7 +317,7 @@ pub(super) fn segments(md: &str, settings: &Settings<'_>) -> Vec<Segment> {
                 dest_url,
                 title,
                 id,
-            }) => match (settings.link)(&dest_url) {
+            }) => match (settings.link)(&dest_url).filter(|target| is_web_target(target)) {
                 Some(target) => {
                     kept_links.push(true);
                     buf.push(Event::Start(Tag::Link {
@@ -454,6 +470,44 @@ mod tests {
             matches!(&parts[1], Segment::Code { info, code } if info == "jai,no_run" && code == "a := 1;\n")
         );
         assert!(matches!(&parts[2], Segment::Html(h) if h.contains("<h3>Title</h3>")));
+    }
+
+    #[test]
+    fn a_link_that_would_run_code_keeps_only_its_text() {
+        let html = |md: &str| match render(md).remove(0) {
+            Segment::Html(html) => html,
+            code @ Segment::Code {
+                ..
+            } => panic!("{code:?}"),
+        };
+
+        for target in [
+            "javascript:alert(1)",
+            "JavaScript:alert(1)",
+            "<java&#9;script:alert(1)>",
+            "&#1;javascript:alert(1)",
+            "data:text/html,x",
+            "vbscript:x",
+        ] {
+            let html = html(&format!("[here]({target})"));
+
+            assert_eq!(html, "<p>here</p>\n", "{target}");
+        }
+
+        for target in [
+            "https://a.org/b:c",
+            "http://a.org",
+            "mailto:ann@a.org",
+            "guide/a.html#b:c",
+            "#a:b",
+            "/x?y=a:b",
+        ] {
+            let html = html(&format!("[here]({target})"));
+
+            assert!(html.contains(&format!("<a href=\"{target}\">")), "{html}");
+        }
+
+        assert!(html("<ann@a.org>").contains("mailto:ann@a.org"));
     }
 
     #[test]
