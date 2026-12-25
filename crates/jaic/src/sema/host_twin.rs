@@ -106,8 +106,10 @@ struct TwinMapping {
     structs: Vec<ScopeId>,
 }
 
-/// A top-level constant `#run`: the file scope it is written in and its byte range there.
-type RunKey = (ScopeId, u32, u32);
+/// A top-level constant `#run`: the file scope it is written in and its byte range there. For one
+/// in the text of an `#insert`, its range in the text, then that of the `#insert`, and so on out to
+/// the file.
+type RunKey = (ScopeId, Vec<(u32, u32)>);
 
 /// Decides from the type of a run expression whether it runs; see `check_run_gated`.
 pub(super) type RunGate<'a> = dyn FnMut(&mut Compiler, TypeId) -> bool + 'a;
@@ -418,9 +420,12 @@ impl Compiler {
         // A top-level run maps to the twin's copy of its file, where the twin keeps its result.
         let key = self
             .twin_run_key(scope, body, span)
-            .map(|(_, start, end)| (twin_scope, start, end));
+            .map(|(_, places)| (twin_scope, places));
 
-        if let Some(found) = key.and_then(|key| twin.ct.twin.results.get(&key).cloned()) {
+        if let Some(found) = key
+            .as_ref()
+            .and_then(|key| twin.ct.twin.results.get(key).cloned())
+        {
             // The twin ran it while loading the program, or for an earlier request.
             if !found
                 .iter()
@@ -545,11 +550,21 @@ impl Compiler {
 
     /// The key under which the twin keeps the result of the constant `#run` at `span`, checked
     /// in `scope`, when it is a top-level expression run: its file scope and its place in the
-    /// file. The two compilers number files apart, so the span's file is not part of it.
+    /// file. The two compilers number files apart, so no file is part of it.
     fn twin_run_key(&self, scope: ScopeId, body: &ast::RunBody, span: Span) -> Option<RunKey> {
         self.top_level_file_scope(scope)
             .filter(|_| matches!(body, ast::RunBody::Expr(_)))
-            .map(|file| (file, span.start, span.end))
+            .map(|file| {
+                let mut places = vec![(span.start, span.end)];
+                let mut at = span.file;
+
+                while let Some(site) = self.src.insert_sites.get(&at) {
+                    places.push((site.start, site.end));
+                    at = site.file;
+                }
+
+                (file, places)
+            })
     }
 
     /// In the twin: run the constant `#run` at `span`, checked in `scope`, with `run`, unless
@@ -564,7 +579,7 @@ impl Compiler {
     ) -> Result<Vec<Operand>> {
         let key = self.twin_run_key(scope, body, span);
 
-        if let Some(found) = key.and_then(|key| self.ct.twin.results.get(&key)) {
+        if let Some(found) = key.as_ref().and_then(|key| self.ct.twin.results.get(key)) {
             return Ok(found.clone());
         }
 

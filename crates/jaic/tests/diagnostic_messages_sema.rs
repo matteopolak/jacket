@@ -598,6 +598,21 @@ fn cross_compiled(source: &str) -> (Compiler, jaic::sema::Result<()>) {
     (compiler, result)
 }
 
+/// The runs stand at one place each of its own inserted text.
+#[test]
+fn host_runs_of_two_inserted_texts_are_two_runs() {
+    let (c, result) = cross_compiled(
+        "twice :: (x: int) -> int { return x * 2; }\n\
+         #insert \"A :: #run,host twice(1);\";\n\
+         #insert \"B :: #run,host twice(5);\";\n\
+         #assert A == 2;\n#assert B == 10;\nmain :: () {}\n",
+    );
+
+    if let Err(error) = result {
+        panic!("{}", error.render(&c.src.sources));
+    }
+}
+
 #[test]
 fn a_host_run_that_names_a_local_of_its_procedure() {
     assert_snapshot!(
