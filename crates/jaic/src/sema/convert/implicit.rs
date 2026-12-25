@@ -230,7 +230,7 @@ impl Compiler {
                     };
                 }
 
-                if to == TypeId::VOID_PTR || (self.ty.types.is_pointer(to) && procs.len() == 1) {
+                if to == TypeId::VOID_PTR {
                     let (_, v) = self.rvalue(f, op, span)?;
 
                     return Ok(Operand::Value {

@@ -313,6 +313,13 @@
     "expected_error_reason": "A spread cannot fill a C ellipsis, through a procedure value either."
   },
   {
+    "name": "procedure-as-int-pointer",
+    "main": "cases/procedure-as-int-pointer/main.jai",
+    "mode": "check_error",
+    "expected_stderr_contains": "expected `*s64`",
+    "expected_error_reason": "A procedure is a `*void`, not a pointer to any type."
+  },
+  {
     "name": "union-heap-string",
     "main": "cases/union-heap-string/main.jai",
     "mode": "check_error",
