@@ -661,6 +661,195 @@ cutter_close :: (data: *void, now: bool) -> Io.Io_Error {
     return Io.close(cutter.tcp, now);
 }
 
+// A writer whose sends can be made to fail after a wait.
+Stalling :: struct {
+    tcp: Io.Tcp_Stream;
+    failing := false;
+}
+
+stalling_write :: (data: *void, bytes: [] u8) -> s64, Io.Io_Error {
+    stalling := cast(*Stalling) data;
+
+    if !stalling.failing return Io.write_some(stalling.tcp, bytes);
+
+    Io.sleep(50);
+
+    return 0, .CONNECTION_RESET;
+}
+
+stalling_close :: (data: *void, now: bool) -> Io.Io_Error {
+    return Io.close((cast(*Stalling) data).tcp, now);
+}
+
+Late_Write :: struct {
+    stream: *Tls.Tls_Stream;
+    done: bool;
+    error: Io.Io_Error;
+}
+
+// A write queued behind a send that then fails did not reach the peer either, and says so.
+test_write_behind_a_failed_send :: () {
+    server_config := make_config("server", "");
+    client_config := make_config("", "ca");
+
+    init(*server_config);
+    init(*client_config);
+
+    listener, error := Io.tcp_listen(LOOPBACK);
+
+    assert(error == .NONE);
+
+    address, _ := Io.local_address(listener);
+
+    serve :: (state: *Cutting) {
+        tcp, error := Io.accept(state.listener);
+
+        assert(error == .NONE);
+
+        stream, handshake_error := Tls.tls_accept(state.config, Io.reader_of(tcp), Io.writer_of(tcp));
+
+        assert(handshake_error.kind == .NONE, "%", Tls.error_text(handshake_error));
+
+        state.stream = stream;
+    }
+
+    state: Cutting;
+    state.config = *server_config;
+    state.listener = listener;
+
+    Io.spawn(serve, *state);
+
+    stalling: Stalling;
+
+    stalling.tcp, error = Io.connect(address);
+    assert(error == .NONE);
+
+    writer := Io.Writer.{ data = *stalling, write_proc = stalling_write, close_proc = stalling_close };
+    stream, handshake_error := Tls.tls_connect(*client_config, Io.reader_of(stalling.tcp), writer, "localhost");
+
+    assert(handshake_error.kind == .NONE, "%", Tls.error_text(handshake_error));
+
+    for 1..1000 {
+        if state.stream break;
+        Io.sleep(1);
+    }
+
+    assert(state.stream != null, "the server did not finish its handshake");
+
+    stalling.failing = true;
+
+    late: Late_Write;
+    late.stream = stream;
+
+    Io.spawn((late: *Late_Write) {
+        Io.sleep(10); // the first write is inside its send by now
+
+        _, late.error = Tls.write_some(late.stream, cast([] u8) "second");
+        late.done = true;
+    }, *late);
+
+    _, first_error := Tls.write_some(stream, cast([] u8) "first");
+
+    wait_all(.[*late.done]);
+
+    assert(first_error == .CONNECTION_RESET, "%", first_error);
+    assert(late.error == .CONNECTION_RESET, "the write behind the failed one returned %", late.error);
+
+    Tls.close(stream, true);
+    Tls.close(state.stream, true);
+    Io.close(listener);
+
+    Tls.tls_config_free(*server_config);
+    Tls.tls_config_free(*client_config);
+}
+
+Corrupted :: struct {
+    listener: Io.Tcp_Listener;
+    config: *Tls.Tls_Config;
+    tcp: Io.Tcp_Stream;
+    stream: *Tls.Tls_Stream;
+}
+
+// A record that does not authenticate breaks the stream, and the peer is told why.
+test_alert_for_a_corrupted_record :: () {
+    server_config := make_config("server", "");
+    client_config := make_config("", "ca");
+
+    init(*server_config);
+    init(*client_config);
+
+    listener, error := Io.tcp_listen(LOOPBACK);
+
+    assert(error == .NONE);
+
+    address, _ := Io.local_address(listener);
+
+    serve :: (state: *Corrupted) {
+        tcp, error := Io.accept(state.listener);
+
+        assert(error == .NONE);
+
+        stream, handshake_error := Tls.tls_accept(state.config, Io.reader_of(tcp), Io.writer_of(tcp));
+
+        assert(handshake_error.kind == .NONE, "%", Tls.error_text(handshake_error));
+
+        state.tcp = tcp;
+        state.stream = stream;
+    }
+
+    state: Corrupted;
+    state.config = *server_config;
+    state.listener = listener;
+
+    Io.spawn(serve, *state);
+
+    tcp: Io.Tcp_Stream;
+    tcp, error = Io.connect(address);
+    assert(error == .NONE);
+
+    stream, handshake_error := Tls.tls_connect(*client_config, Io.reader_of(tcp), Io.writer_of(tcp), "localhost");
+
+    assert(handshake_error.kind == .NONE, "%", Tls.error_text(handshake_error));
+
+    for 1..1000 {
+        if state.stream break;
+        Io.sleep(1);
+    }
+
+    assert(state.stream != null, "the server did not finish its handshake");
+
+    // An application data record of 32 bytes that no key produced, around the server's TLS stream.
+    record: [37] u8;
+    record[0] = 23;
+    record[1] = 3;
+    record[2] = 3;
+    record[4] = 32;
+
+    _, send_error := Io.write_some(state.tcp, record);
+
+    assert(send_error == .NONE, "%", send_error);
+
+    buffer: [64] u8;
+    _, client_error := Tls.read(stream, buffer);
+
+    assert(client_error == .CONNECTION_ABORTED, "%", client_error);
+
+    server_error: Io.Io_Error;
+
+    Io.with_deadline(5000, #code {
+        _, server_error = Tls.read(state.stream, buffer);
+    });
+
+    assert(server_error == .CONNECTION_ABORTED, "the server was not sent an alert: %", server_error);
+
+    Tls.close(stream, true);
+    Tls.close(state.stream, true);
+    Io.close(listener);
+
+    Tls.tls_config_free(*server_config);
+    Tls.tls_config_free(*client_config);
+}
+
 test_cut_in_the_middle_of_a_record :: () {
     server_config := make_config("server", "");
     client_config := make_config("", "ca");
@@ -2108,6 +2297,10 @@ run_all :: () {
     test_close_notify();
     progress("test_cut_in_the_middle_of_a_record");
     test_cut_in_the_middle_of_a_record();
+    progress("test_write_behind_a_failed_send");
+    test_write_behind_a_failed_send();
+    progress("test_alert_for_a_corrupted_record");
+    test_alert_for_a_corrupted_record();
     progress("test_handshake_deadline");
     test_handshake_deadline();
     progress("test_handshake_cancel");

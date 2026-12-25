@@ -36,6 +36,7 @@ Tls_Stream :: struct {
     // Set once the connection is unusable (an Io call failed in the middle of a record, a record
     // did not decrypt, the peer cut the connection short): what every later call returns.
     broken: Io.Io_Error;
+    send_failed: bool; // a write to the connection failed, and what was queued is gone
     // The error behind `broken`, for `last_error`.
     failure: Tls_Error;
 
@@ -1041,6 +1042,10 @@ flush :: (stream: *Tls_Stream, wait: bool) -> Io.Io_Error {
 
     defer Io.unlock(*stream.flush_lock);
 
+    // The write that held the lock failed and dropped what was queued, this caller's bytes among it.
+    // A stream broken by a read still sends what it has queued: the alert that says why.
+    if stream.send_failed return stream.broken;
+
     failure := Io.Io_Error.NONE;
 
     while stream.out.count > 0 && failure == .NONE {
@@ -1076,6 +1081,7 @@ flush :: (stream: *Tls_Stream, wait: bool) -> Io.Io_Error {
 
     if failure != .NONE {
         array_reset(*stream.out);
+        stream.send_failed = true;
 
         // A write that fails because the stream is being closed under it says so.
         if stream.closing failure = .CLOSED;
