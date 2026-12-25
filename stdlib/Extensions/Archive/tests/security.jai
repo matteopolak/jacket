@@ -102,6 +102,33 @@ bombs_and_overlap :: (t: *Test) {
     free(*overlapped);
 } @test
 
+// A symbolic link's target is its payload, the one thing indexing expands, so records are checked against each other
+// first: any number of entries may name the same record.
+overlap_is_found_before_expanding :: (t: *Test) {
+    bytes, error := encode_archive(Archive_Item.[.{ name = "ln", data = cast([] u8) "a" }, .{ name = "ln", data = cast([] u8) "a" }], .ZIP);
+
+    require(error.kind == .NONE);
+    defer free(bytes.data);
+    end := bytes.count - 22;
+    directory := cast(s64) bytes[end + 16] + cast(s64) bytes[end + 17] * 256;
+    second := directory + 46 + 2;
+
+    // Mark both entries as Unix links and point both at the first local record.
+    for record: s64.[directory, second] {
+        bytes[record + 40] = 0xff;
+        bytes[record + 41] = 0xa1;
+    }
+
+    for 0..3 bytes[second + 42 + it] = 0;
+
+    // A target that fails its CRC once read: reading it would be reported instead of the overlap.
+    bytes[30 + 2] ^= 1;
+    a, failure := read_archive(bytes, .ZIP);
+
+    expect(failure.kind == .INVALID && failure.message == "overlapping ZIP entries", tprint("% %", failure.kind, failure.message));
+    free(*a);
+} @test
+
 names_and_limits :: (t: *Test) {
     bytes, error := encode_archive(Archive_Item.[.{ name = "x" }], .ZIP);
 

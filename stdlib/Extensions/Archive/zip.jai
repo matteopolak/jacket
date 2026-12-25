@@ -91,7 +91,6 @@ zip_index :: (a: *Archive) -> Archive_Error {
         error = admit(a, e);
         if error.kind != .NONE {
             free(e.name);
-            free(e.link);
             return error;
         }
 
@@ -115,10 +114,18 @@ zip_index :: (a: *Archive) -> Archive_Error {
         finish = it.record_end;
     }
 
+    // Only now is anything expanded: each record is read once, however many entries the directory lists.
+    for *a.entries {
+        if it.kind != .SYMLINK continue;
+
+        error = zip_link_target(a, it);
+        if error.kind != .NONE return error;
+    }
+
     return .{};
 }
 
-// A symbolic link's target is its payload, so it is read while indexing; [admit] counts it as metadata.
+// A symbolic link's target is its payload, so it is read while indexing, and counted as metadata.
 zip_link_target :: (a: *Archive, e: *Archive_Entry) -> Archive_Error {
     if e.size < 0 || e.size > a.limits.max_metadata - a.metadata || e.size > a.limits.max_entry return problem(.LIMIT, "metadata limit", e.offset, e.name);
 
@@ -140,6 +147,7 @@ zip_link_target :: (a: *Archive, e: *Archive_Entry) -> Archive_Error {
     for input.bytes if !it return problem(.INVALID, "NUL in link target", e.offset, e.name);
 
     e.link = copy_string(cast(string) input.bytes);
+    a.metadata += e.link.count;
 
     return .{};
 }
@@ -357,14 +365,12 @@ zip_central_entry :: (a: *Archive, d: [] u8, at: s64, start: u64, base: s64) -> 
             else if mode && mode != 0x8000 && mode != 0x1000 e.kind = .OTHER;
 
             error = zip_local(a, *e, flags, raw_name, cast(s64) start, need_size || need_packed);
-            if error.kind == .NONE && e.kind == .SYMLINK error = zip_link_target(a, *e);
         }
     }
 
     if error.kind != .NONE {
         if !error.entry.count error.entry = copy_string(name,, temp);
         free(name);
-        free(e.link);
         return .{}, 0, error;
     }
 
