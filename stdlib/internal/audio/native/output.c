@@ -5,6 +5,11 @@
  * Backends: WASAPI on Windows, an AudioQueue on macOS, and on Linux PulseAudio (which PipeWire
  * also serves) when its client library loads and a server answers, else ALSA. */
 #define _POSIX_C_SOURCE 200809L
+/* CoIncrementMTAUsage is Windows 8's, and llvm-mingw's headers declare Windows 7 unless told. */
+#if defined(_WIN32) && (!defined(_WIN32_WINNT) || _WIN32_WINNT < 0x0602)
+#undef _WIN32_WINNT
+#define _WIN32_WINNT 0x0602
+#endif
 #include <stdint.h>
 #include <time.h>
 #include <stdlib.h>
