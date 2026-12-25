@@ -530,10 +530,19 @@ impl Compiler {
             );
         };
 
-        self.entity_mut(id).kind = EntityKind::Const {
+        let entity = self.entity_mut(id);
+
+        entity.kind = EntityKind::Const {
             value,
             ty: expected,
         };
+        // What was answered about it before was about the number the import wrote.
+        entity.state = scope::EntityState::Unresolved;
+        // It has the parameter's type now, and is no longer the number the import wrote.
+        entity.untyped_const = false;
+        entity.own_type = false;
+        entity.complement = false;
+        entity.written = None;
 
         Ok(())
     }
@@ -572,22 +581,6 @@ impl Compiler {
         from: &TypeFrom,
         own_type: bool,
     ) -> Result<()> {
-        let wanted = match from {
-            TypeFrom::Written(written) => self.eval_type(eval_scope, written)?,
-            TypeFrom::EnumDefault(default) => {
-                let Some(wanted) = self.enum_named_by(eval_scope, default)? else {
-                    return Ok(());
-                };
-
-                // A member of that enum is what the parameter has already.
-                if matches!(self.resolve_entity(id)?, scope::Resolved::Const { ty, .. } if ty == wanted)
-                {
-                    return Ok(());
-                }
-
-                wanted
-            }
-        };
         // What the import gives, not what the constant made of it: a number without a type
         // converts as it does in a declaration.
         let name = self.entity(id).name;
@@ -598,6 +591,14 @@ impl Compiler {
             .find(|(n, ..)| *n == name)
             .map(|(_, v, ty)| (v.clone(), *ty))
             .expect("the import gives this parameter");
+        let wanted = match from {
+            TypeFrom::Written(written) => self.eval_type(eval_scope, written)?,
+            TypeFrom::EnumDefault(default) => match self.enum_named_by(eval_scope, default)? {
+                // A member of that enum is what the parameter has already.
+                Some(wanted) if wanted != ty => wanted,
+                _ => return Ok(()),
+            },
+        };
         let span = self.entity(id).span;
 
         self.convert_module_argument((id, eval_scope), (value, ty, own_type), wanted, span)

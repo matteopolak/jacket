@@ -45,6 +45,20 @@ fn what_a_declaration_of_the_enum_accepts_is_accepted() {
 }
 
 #[test]
+fn a_number_takes_the_enums_type_inside_the_module() {
+    let declared = "#module_parameters (E := Kind.X);\nKind :: enum { X; Y; }\n\
+                    #assert type_of(E) == Kind && E == .Y;\n";
+    let header = "#module_parameters (E := Kind.X) {\n    Kind :: enum { X; Y; }\n}\n\
+                  #assert type_of(E) == Kind && E == .Y;\n";
+
+    for module in [declared, header] {
+        for argument in ["1", ".Y"] {
+            assert_eq!(import(module, argument), Ok(()), "E={argument}");
+        }
+    }
+}
+
+#[test]
 fn a_default_the_import_replaces_is_not_computed() {
     let module = "#module_parameters (M := 4, N := 100 / M);\n#assert M == 0 && N == 7;\n";
     let main = "#import \"Lib\"(M = 0, N = 7);\nmain :: () {}";
