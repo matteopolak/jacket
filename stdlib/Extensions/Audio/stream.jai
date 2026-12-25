@@ -296,7 +296,7 @@ read :: (r: *Reader, output: [] s16) -> s64 {
 
 #scope_file
 valid :: (r: *Reader) -> bool {
-    return r.channels > 0 && r.channels <= 2 && r.rate > 0 && r.frames > 0;
+    return r.channels > 0 && r.channels <= 2 && r.rate > 0 && r.frames >= 0;
 }
 
 u16le :: (p: *u8) -> u16 {

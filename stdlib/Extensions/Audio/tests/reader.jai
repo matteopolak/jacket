@@ -221,3 +221,22 @@ write_wav_refuses_what_could_not_be_read :: (t: *Test) {
     expect(!Audio.write_wav(path, samples, 22050, 3));
     expect(!file_exists(path));
 } @test
+
+// What `write_wav` writes, `open` reads, samples or none.
+a_wav_with_no_samples_opens :: (t: *Test) {
+    path := tprint("%/empty.wav", temp_dir(t));
+    none: [] s16;
+
+    require(Audio.write_wav(path, none, 8000));
+
+    reader: Audio.Reader;
+
+    require(Audio.open(*reader, path));
+    defer Audio.close(*reader);
+
+    expect_equal(reader.frames, 0);
+
+    samples: [8] s16;
+
+    expect_equal(Audio.read(*reader, samples), 0);
+} @test
