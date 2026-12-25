@@ -146,3 +146,39 @@ pattern_universal_abbreviations :: () {
 
     assert(offset_only.kind == .INVALID_VALUE);
 } @test
+
+// A field read twice, or said two ways, has to agree with itself: `%p` with `%H` included.
+pattern_repeated_fields_agree :: () {
+    for text: string.["2024-01-01 13 AM", "2024-01-01 09 PM", "2024-01-01 00 PM", "2024-01-01 12 AM"] {
+        _, e := PT.parse_format(PT.Date_Time, "%Y-%m-%d %H %p", text);
+        assert(e.kind == .INVALID_VALUE, text);
+    }
+
+    for text: string.["2024-01-01 13 PM", "2024-01-01 09 AM", "2024-01-01 00 AM", "2024-01-01 12 PM"] {
+        _, e := PT.parse_format(PT.Date_Time, "%Y-%m-%d %H %p", text);
+        assert(e.kind == .NONE, text);
+    }
+
+    _, epoch := PT.parse_format(PT.Timestamp, "%s %p", "0 PM");
+
+    assert(epoch.kind == .INVALID_VALUE);
+    _, halves := PT.parse_format(PT.Time_Of_Day, "%I %p %p", "09 AM PM");
+
+    assert(halves.kind == .INVALID_VALUE);
+    _, days := PT.parse_format(PT.Date, "%Y-%m-%d %a %A", "2024-01-01 Tue Monday");
+
+    assert(days.kind == .INVALID_VALUE);
+    _, offsets := PT.parse_format(PT.Offset, "%z %:z", "+0100 +02:00");
+
+    assert(offsets.kind == .INVALID_VALUE);
+    _, names := PT.parse_format(PT.Time_Zone, "%Q %Q", "Europe/London UTC");
+
+    assert(names.kind == .INVALID_VALUE);
+    _, abbreviations := PT.parse_format(PT.Timestamp, "%Y-%m-%d %H %Z %Z", "2024-01-01 00 EST UTC");
+
+    assert(abbreviations.kind == .INVALID_VALUE && abbreviations.message == "conflicting pattern fields");
+
+    same, se := PT.parse_format(PT.Offset, "%z %:z", "+0100 +01:00");
+
+    assert(se.kind == .NONE && same.seconds == 3600);
+} @test

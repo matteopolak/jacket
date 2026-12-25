@@ -38,7 +38,9 @@ parse_format :: ($T: Type, pattern: string, text: string, options: Time_Options 
         }
 
         if d == 122 || d == 99 {
-            if d == 99 v.offset = read_offset(*r);
+            read: Offset;
+
+            if d == 99 read = read_offset(*r);
             else {
                 sign := peek(*r);
                 if sign != 43 && sign != 45 text_fail(*r);
@@ -54,9 +56,12 @@ parse_format :: ($T: Type, pattern: string, text: string, options: Time_Options 
 
                 if m > 59 || sec > 59 || e.kind != .NONE text_fail(*r, .INVALID_VALUE, "invalid numeric offset");
 
-                v.offset = off;
+                read = off;
             }
 
+            if v.has_offset && v.offset.seconds != read.seconds conflicting_fields(*r);
+
+            v.offset = read;
             v.has_offset = true;
             continue;
         }
@@ -286,10 +291,14 @@ set_pattern_number :: (r: *Text_Reader, v: *Pattern_Parse, d: u8, n: s64) {
         return;
     }
 
-    if v.seen[i] && v.values[i] != n text_fail(r, .INVALID_VALUE, "conflicting pattern fields");
+    if v.seen[i] && v.values[i] != n conflicting_fields(r);
 
     v.values[i] = n;
     v.seen[i] = true;
+}
+
+conflicting_fields :: (r: *Text_Reader) {
+    text_fail(r, .INVALID_VALUE, "conflicting pattern fields");
 }
 
 read_variable_checked :: (r: *Text_Reader) -> s64 {
@@ -409,6 +418,9 @@ finish_pattern :: ($T: Type, v: *Pattern_Parse, r: *Text_Reader, options: Time_O
         hour = h;
     }
 
+    // With `%H`, or no hour at all, the half of the day read has to be the hour's. An epoch's hour is checked below.
+    if v.ampm >= 0 && (v.seen[3] || !v.seen[11]) && hour / 12 != v.ampm return .{}, .{ .INVALID_VALUE, "hour conflicts with AM or PM", r.at };
+
     clock, e := time_of_day(hour, v.values[4], v.values[5], v.values[6]);
     if e.kind != .NONE {
         e.offset = r.at;
@@ -472,7 +484,7 @@ finish_pattern :: ($T: Type, v: *Pattern_Parse, r: *Text_Reader, options: Time_O
 
         if v.seen[11] {
             wall := to_civil(zone, instant);
-            if (v.seen[3] || v.seen[12]) && wall.time.hour != t.hour || v.seen[4] && wall.time.minute != t.minute || v.seen[5] && wall.time.second != t.second return .{}, .{ .INVALID_VALUE, "conflicting epoch clock", r.at };
+            if v.ampm >= 0 && wall.time.hour / 12 != v.ampm || (v.seen[3] || v.seen[12]) && wall.time.hour != t.hour || v.seen[4] && wall.time.minute != t.minute || v.seen[5] && wall.time.second != t.second return .{}, .{ .INVALID_VALUE, "conflicting epoch clock", r.at };
         }
 
         #if T == Timestamp return instant, .{};
@@ -505,7 +517,10 @@ read_pattern_word :: (r: *Text_Reader, v: *Pattern_Parse, d: u8) {
             break;
         }
 
-        if which >= 0 v.ampm = which;
+        if which >= 0 {
+            if v.ampm >= 0 && v.ampm != which conflicting_fields(r);
+            v.ampm = which;
+        }
     } else if d == 97 || d == 65 {
         for word, i: WEEKDAYS {
             part := word;
@@ -518,6 +533,7 @@ read_pattern_word :: (r: *Text_Reader, v: *Pattern_Parse, d: u8) {
         }
 
         if which >= 0 {
+            if v.seen_weekday && v.weekday != which + 1 conflicting_fields(r);
             v.weekday = which + 1;
             v.seen_weekday = true;
         }
@@ -550,6 +566,10 @@ read_pattern_zone :: (r: *Text_Reader, v: *Pattern_Parse, d: u8) {
 
     word := string.{ r.at - begin, r.text.data + begin };
     if word.count == 0 text_fail(r);
+
+    previous := ifx d == 81 then v.name else v.abbreviation;
+    if previous.count != 0 && previous != word conflicting_fields(r);
+
     if d == 81 v.name = word;
     else v.abbreviation = word;
 
