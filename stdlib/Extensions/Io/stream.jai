@@ -229,12 +229,23 @@ read_all :: (reader: Reader, size_hint := 0) -> [] u8, Io_Error {
     capacity := max(size_hint + 1, 4096);
 
     data := cast(*u8) alloc(capacity);
+
+    if !data return .[], .OUT_OF_MEMORY;
+
     used := 0;
 
     while true {
         if used == capacity {
             capacity *= 2;
-            data = cast(*u8) realloc(data, capacity, used);
+            grown := cast(*u8) realloc(data, capacity, used);
+
+            if !grown {
+                free(data);
+
+                return .[], .OUT_OF_MEMORY;
+            }
+
+            data = grown;
         }
 
         count, error := read(reader, .{ capacity - used, data + used });

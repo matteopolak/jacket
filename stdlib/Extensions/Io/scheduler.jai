@@ -57,6 +57,7 @@ error_text :: (error: Io_Error) -> string {
         case .RESOLVE_FAILED; return "the name could not be resolved";
         case .TRUNCATED; return "the datagram was larger than the buffer";
         case .OTHER; return "an operating system error";
+        case .OUT_OF_MEMORY; return "out of memory";
     }
 
     return "unknown error";

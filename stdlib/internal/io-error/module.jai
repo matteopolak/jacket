@@ -36,4 +36,6 @@ Io_Error :: enum u8 {
     TRUNCATED;
     // Anything else; see `platform_code()`.
     OTHER;
+    // There was no memory for what `read_all` was reading.
+    OUT_OF_MEMORY;
 }

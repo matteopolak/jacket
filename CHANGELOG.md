@@ -361,6 +361,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 #### Standard library
 
 - On macOS, writing to a child process that closed its input no longer kills a threaded program.
+- `Sort.sort_by_key` and `Extensions/Io.read_all` report running out of memory instead of crashing.
 - `add_linker_arguments` reports running out of memory instead of crashing.
 - `Extensions/File.read_all` returns `.OUT_OF_MEMORY` instead of crashing.
 - `Extensions/Hash_Map` reports a failed scratch allocation instead of crashing.
