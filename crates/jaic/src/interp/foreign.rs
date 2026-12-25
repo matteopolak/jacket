@@ -118,6 +118,9 @@ const KEEPS_MEMORY: u8 = 2;
 /// The call can have effects outside the interpreter's memory.
 const OBSERVABLE: u8 = 4;
 
+/// The call only computes from its arguments (`unit_events::is_pure_foreign`).
+const PURE: u8 = 8;
+
 /// The symbol is one the interpreter may answer itself or watch (`is_special`): the others go
 /// straight to native code.
 const SPECIAL: u8 = 16;
@@ -230,13 +233,15 @@ impl Interp {
     pub fn foreign_addr(&mut self, program: &Program, id: ForeignId) -> Res<u64> {
         // A required library may register classes/constructors without supplying
         // the symbol being requested. Include libraries added since an earlier lookup.
-        let into_c_library = program.foreigns[id.0 as usize].library.is_some_and(|l| {
-            let library = &program.libraries[l];
+        let into_c_library = || {
+            program.foreigns[id.0 as usize].library.is_some_and(|l| {
+                let library = &program.libraries[l];
 
-            native::is_c_library(&library.name, library.system)
-        });
+                native::is_c_library(&library.name, library.system)
+            })
+        };
 
-        if !(self.compile_time && into_c_library) {
+        if !(self.compile_time && into_c_library()) {
             self.load_required_libraries(program)?;
         }
 
@@ -373,7 +378,7 @@ impl Interp {
         Ok(addr)
     }
 
-    /// The `KEEPS_MEMORY` and `OBSERVABLE` flags of foreign procedure `id`, from its symbol the
+    /// The flags (`KEEPS_MEMORY` and the others) of foreign procedure `id`, from its symbol the
     /// first time.
     #[inline]
     fn foreign_effects(&mut self, program: &Program, id: ForeignId) -> u8 {
@@ -394,6 +399,10 @@ impl Interp {
 
         if !UNOBSERVABLE_SYMBOLS.contains(&symbol) {
             flags |= OBSERVABLE;
+        }
+
+        if super::unit_events::is_pure_foreign(symbol) {
+            flags |= PURE;
         }
 
         if is_special(symbol) {
@@ -441,6 +450,8 @@ impl Interp {
         self.call_foreign_timed(program, id, args, sig)
     }
 
+    /// Every call into C passes here: one that is not timed goes on without a call in between.
+    #[inline]
     fn call_foreign_timed(
         &mut self,
         program: &Program,
@@ -452,6 +463,17 @@ impl Interp {
             return self.call_foreign_untimed(program, id, args, sig);
         }
 
+        self.call_program_foreign(program, id, args, sig)
+    }
+
+    /// Times the programs a call starts or waits for.
+    fn call_program_foreign(
+        &mut self,
+        program: &Program,
+        id: ForeignId,
+        args: &[u64],
+        sig: &ir::Sig,
+    ) -> Res<Rets> {
         let symbol = program.foreigns[id.0 as usize].symbol.as_str();
 
         match symbol {
@@ -576,7 +598,7 @@ impl Interp {
         if effects & OBSERVABLE != 0 {
             self.effects += 1;
 
-            if !super::unit_events::is_pure_foreign(symbol) {
+            if effects & PURE == 0 {
                 self.unit_events.host_call(id);
             }
         }
