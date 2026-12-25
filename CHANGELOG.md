@@ -361,6 +361,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 #### Standard library
 
 - On macOS, writing to a child process that closed its input no longer kills a threaded program.
+- rpmalloc `.DESTROY_HEAP` frees the blocks still allocated from the heap.
 - `Debug` assert handlers stop in an attached debugger on a failed assert.
 - After `Debug.init`, a failed assert asks or aborts instead of only printing and continuing.
 - `Extensions/Io` on Windows: sockets and files keep working in a later `io_run` and on other threads.
