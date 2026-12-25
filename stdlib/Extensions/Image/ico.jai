@@ -178,7 +178,10 @@ dib_decode :: (payload: [] u8) -> image: Image, ok: bool, error: string {
         masks: [4] u32;
 
         if compression == 3 {
-            if payload.count < 52 return .{}, false, "truncated ICO DIB header";
+            // A header of 56 bytes or more holds a fourth mask, for alpha, after the three colours'.
+            masks_end := ifx header >= 56 then 56 else 52;
+
+            if payload.count < masks_end return .{}, false, "truncated ICO DIB header";
 
             for i: 0..2 masks[i] = cast(u32) ico_dword(payload, 40 + 4 * i);
             if header >= 56 masks[3] = cast(u32) ico_dword(payload, 52);
