@@ -5,6 +5,7 @@ use crate::sema::TypeState;
 use crate::sema::Value;
 use crate::sema::block_names::DeclaredBy;
 use crate::sema::convert::Site;
+use crate::sema::exported_variables::{is_exported_procedure, reject_export};
 use crate::sema::lower::{FnCtx, Operand};
 use crate::sema::scope::{EntityKind, Resolved, UsingEntry};
 use crate::sema::{
@@ -27,6 +28,17 @@ impl Compiler {
         scope: ScopeId,
         decl: &Arc<ast::Decl>,
     ) -> Result<()> {
+        if !(decl.kind == ast::DeclKind::Const && is_exported_procedure(decl)) {
+            reject_export(
+                decl,
+                if decl.kind == ast::DeclKind::Const {
+                    "a constant"
+                } else {
+                    "a local variable"
+                },
+            )?;
+        }
+
         let target = if decl.backtick {
             f.macros.last().map_or(scope, |m| m.caller_scope)
         } else {

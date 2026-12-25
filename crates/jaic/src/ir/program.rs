@@ -40,7 +40,7 @@ pub struct Global {
     /// Pointer fixups applied to `init`.
     pub relocs: Vec<Reloc>,
     pub read_only: bool,
-    /// `#program_export` name, if any.
+    /// `#program_export` name, if any: the symbol, visible outside the output.
     pub export: Option<String>,
     /// The linker section the variable is placed in (`@Section(".name")`), or the default one.
     pub section: Option<String>,
@@ -799,6 +799,68 @@ impl Program {
 
         order.sort_unstable_by_key(|&i| (self.global_keys.get(i).copied().unwrap_or(0), i));
         order
+    }
+
+    /// Whether `#program_export` marks a procedure or variable of the program.
+    #[must_use]
+    pub fn exports_symbols(&self) -> bool {
+        self.globals.iter().any(|g| g.export.is_some())
+            || self
+                .funcs
+                .iter()
+                .flatten()
+                .any(|f| matches!(f.linkage, super::Linkage::Export(_)))
+    }
+
+    /// The variable exported as `name`.
+    #[must_use]
+    pub fn exported_global(&self, name: &str) -> Option<GlobalId> {
+        self.globals
+            .iter()
+            .position(|g| g.export.as_deref() == Some(name))
+            .map(|i| GlobalId(i as u32))
+    }
+
+    /// Makes `#elsewhere` data of a name the program itself exports that variable, as a linker
+    /// would: a backend could only declare one symbol of the name.
+    pub fn bind_exported_globals(&mut self) {
+        let bound: Vec<Option<GlobalId>> = self
+            .foreigns
+            .iter()
+            .map(|f| f.is_data.then(|| self.exported_global(&f.symbol)).flatten())
+            .collect();
+
+        if bound.iter().all(Option::is_none) {
+            return;
+        }
+
+        for inst in self
+            .funcs
+            .iter_mut()
+            .flatten()
+            .flat_map(|f| &mut f.blocks)
+            .flat_map(|b| &mut b.insts)
+        {
+            if let Inst::ForeignAddr {
+                dst,
+                foreign,
+            } = *inst
+                && let Some(global) = bound[foreign.0 as usize]
+            {
+                *inst = Inst::GlobalAddr {
+                    dst,
+                    global,
+                };
+            }
+        }
+
+        for reloc in self.globals.iter_mut().flat_map(|g| &mut g.relocs) {
+            if let RelocTarget::Foreign(foreign) = reloc.target
+                && let Some(global) = bound[foreign.0 as usize]
+            {
+                reloc.target = RelocTarget::Global(global);
+            }
+        }
     }
 
     /// Appends `foreign` and returns its id.

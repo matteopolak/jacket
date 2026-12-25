@@ -4,6 +4,7 @@ use crate::ast::ExprKind as E;
 use crate::diagnostics::Code;
 use crate::sema::TypeState;
 use crate::sema::err_help;
+use crate::sema::exported_variables::reject_export;
 use crate::sema::lower::Operand;
 use crate::sema::scope::{EntityKind, Resolved, ScopeKind, UsingEntry};
 use crate::sema::{Arc, Compiler, Result, ScopeId, Span, Sym, TypeId, Value, ast, err};
@@ -332,6 +333,8 @@ impl Compiler {
                 "`#no_reset` marks a global variable, not a struct member",
             );
         }
+
+        reject_export(decl, "a struct member")?;
 
         let ty = self.resolve_field_decl_type(scope, decl)?;
         let filter = self.field_using_filter(scope, decl, ty)?;

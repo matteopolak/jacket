@@ -612,18 +612,29 @@ impl Parser<'_> {
                         ));
                 }
                 Tok::Directive(name) if DECL_FLAGS.contains(&name.as_str()) => {
-                    let deprecated = name.as_str() == "deprecated";
+                    let name = *name;
 
                     decl.rare_mut().flags.push(Ident {
-                        name: *name,
+                        name,
                         span: self.span(),
                     });
                     self.bump();
 
-                    if deprecated && let Tok::Str(message) = *self.tok() {
-                        decl.rare_mut().deprecated_message = Some(self.lits.str(message).clone());
-                        self.bump();
+                    // The flag's own text: the message, or the name to export.
+                    let Tok::Str(text) = *self.tok() else {
+                        continue;
+                    };
+                    let text = Some(self.lits.str(text).clone());
+
+                    match name.as_str() {
+                        "deprecated" => decl.rare_mut().deprecated_message = text,
+                        "program_export" if decl.kind == DeclKind::Var => {
+                            decl.rare_mut().export_name = text;
+                        }
+                        _ => continue,
                     }
+
+                    self.bump();
                 }
                 _ => return Ok(()),
             }

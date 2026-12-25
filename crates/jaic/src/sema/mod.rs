@@ -169,6 +169,7 @@ mod entry_point;
 mod enum_hints;
 pub(crate) mod enums;
 mod epochs;
+mod exported_variables;
 mod expr;
 mod flow;
 mod format_check;

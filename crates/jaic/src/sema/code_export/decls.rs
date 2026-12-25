@@ -2,6 +2,7 @@
 use super::Exporter;
 use super::constants::node;
 use crate::builtin_keys::SyntaxKey;
+use crate::lexicon::directive;
 use crate::records::{Field, FieldRef, Item, Record, RecordTag};
 use crate::sema::scope::Resolved;
 use crate::sema::{Span, Sym, TypeId, Value, ast};
@@ -224,10 +225,22 @@ impl Exporter<'_> {
                 SyntaxKey::Flags,
                 d.flags()
                     .iter()
+                    .filter(|flag| flag.name.as_str() != directive::PROGRAM_EXPORT)
+                    .chain(
+                        d.flags()
+                            .iter()
+                            .filter(|flag| flag.name.as_str() == directive::PROGRAM_EXPORT),
+                    )
                     .map(|flag| format!(" #{}", flag.name))
                     .collect::<String>()
                     .as_bytes(),
             );
+
+        // The name follows the flag it belongs to, which is the last of `Flags`.
+        if let Some(name) = d.export_name() {
+            rec.int(SyntaxKey::ExportNamed, 1)
+                .str(SyntaxKey::ExportName, name);
+        }
 
         if let Some(filter) = d.using_filter() {
             rec.str(SyntaxKey::Filter, Self::filter_syntax(filter).as_bytes());

@@ -101,6 +101,12 @@ impl Convert<'_, '_> {
         rare.align = self.opt_expr(at, ty, "alignment_expression")?;
         rare.flags = self.flag_names(at, SyntaxKey::Flags)?;
 
+        if self.flag(at, SyntaxKey::ExportNamed)? {
+            let name = self.attribute(at, SyntaxKey::ExportName)?;
+
+            rare.export_name = Some(name.into_bytes().into());
+        }
+
         if self.flag(at, SyntaxKey::Foreign)? {
             let library = match self.extra(at, SyntaxKey::ForeignLibrary)? {
                 0 => None,

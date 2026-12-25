@@ -768,6 +768,32 @@ impl Target {
         self.is_windows() && self.abi == TargetAbi::Msvc && !name.is_ascii()
     }
 
+    /// What `/EXPORT:` takes for each `#program_export` of a program with these functions and
+    /// globals: the name, and `,DATA` after a variable's, which an import library then offers
+    /// through its `__imp_` pointer only. `through_linker` chooses the names that go to the linker
+    /// as arguments (`Target::exports_through_linker`) or those the objects carry. Sorted: the
+    /// numbers of functions differ in a build that took modules from a cache.
+    pub fn dll_exports(
+        self,
+        funcs: &[Option<crate::ir::Func>],
+        globals: &[crate::ir::Global],
+        through_linker: bool,
+    ) -> std::collections::BTreeSet<String> {
+        let procedures = funcs.iter().flatten().filter_map(|f| match &f.linkage {
+            crate::ir::Linkage::Export(name) => Some((name, "")),
+            crate::ir::Linkage::Internal => None,
+        });
+        let variables = globals
+            .iter()
+            .filter_map(|g| Some((g.export.as_ref()?, ",DATA")));
+
+        procedures
+            .chain(variables)
+            .filter(|(name, _)| self.exports_through_linker(name) == through_linker)
+            .map(|(name, kind)| format!("{name}{kind}"))
+            .collect()
+    }
+
     /// The file name extension an output of `kind` gets on this target, where the platform
     /// expects one: `exe`, `dll` and `lib` on Windows, `wasm` (or `a`) for WebAssembly, and
     /// `so` or `dylib` for a shared library on Linux, Android and macOS (with no `lib` prefix:

@@ -451,7 +451,7 @@ fn object(
     unwind::emit(&mut product.object, isa, &frames)?;
 
     if target.os == jaic::target::TargetOs::Windows {
-        dll_exports(&mut product.object, program, target);
+        dll_exports(&mut product.object, &symbols.dll_exports);
     }
 
     let patches = if options.debug_info {
@@ -515,31 +515,18 @@ fn object(
     Ok(())
 }
 
-/// The `.drectve` section that puts each `#program_export` procedure in a DLL's export table
+/// The `.drectve` section that puts each `#program_export` in a DLL's export table
 /// (harmless in an executable), as LLVM's `dllexport` does. A name the directives cannot carry
 /// goes to the linker as an argument instead (`Target::exports_through_linker`).
 fn dll_exports(
     object: &mut object::write::Object<'static>,
-    program: &Program,
-    target: jaic::target::Target,
+    exports: &std::collections::BTreeSet<String>,
 ) {
-    let mut directives = String::new();
-    let mut seen: jaic::fxhash::HashSet<&str> = jaic::fxhash::HashSet::default();
-
-    for func in program.funcs.iter().flatten() {
-        if let jaic::ir::Linkage::Export(name) = &func.linkage
-            && !target.exports_through_linker(name)
-            && seen.insert(name.as_str())
-        {
-            directives.push_str(" /EXPORT:");
-            directives.push_str(name);
-        }
-    }
-
-    if directives.is_empty() {
+    if exports.is_empty() {
         return;
     }
 
+    let directives: String = exports.iter().map(|e| format!(" /EXPORT:{e}")).collect();
     let section = object.add_section(
         Vec::new(),
         b".drectve".to_vec(),

@@ -503,11 +503,11 @@ fn lower_into<'a>(
 
     data::define_data(sink, program, &symbols)?;
 
-    program.release_globals();
-
     if is_binary && sink.spec().format == jaic_object::Format::Coff {
-        data::define_exports(sink, &funcs, target);
+        data::define_exports(sink, &target.dll_exports(&funcs, &program.globals, false));
     }
+
+    program.release_globals();
 
     let bodies: Vec<std::sync::Mutex<Option<jaic::ir::Func>>> =
         funcs.into_iter().map(std::sync::Mutex::new).collect();

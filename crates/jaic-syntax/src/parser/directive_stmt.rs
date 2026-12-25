@@ -4,9 +4,9 @@ use std::sync::Arc;
 use super::stmt::stmt;
 use super::{PResult, Parser};
 use crate::ast::{
-    AssertStmt, BinOp, CheckBits, Decl, DirectiveStmt, Expr, ExprKind, Ident, Import, ImportSource,
-    InsertStmt, ModuleParametersStmt, ScopeBindStmt, ScopeKind, StaticIfStmt, Stmt, StmtKind,
-    SwitchStmt, UnOp,
+    AssertStmt, BinOp, CheckBits, Decl, DeclKind, DirectiveStmt, Expr, ExprKind, Ident, Import,
+    ImportSource, InsertStmt, ModuleParametersStmt, ScopeBindStmt, ScopeKind, StaticIfStmt, Stmt,
+    StmtKind, SwitchStmt, UnOp,
 };
 use crate::diagnostics::Code;
 use crate::intern::Sym;
@@ -23,8 +23,14 @@ pub const GENERIC_DIRECTIVES: &[&str] = &[
     "poke_name",
 ];
 
-/// `#program_export "name" f :: () {}` sets the export flag on the procedure itself.
+/// `#program_export "name" f :: () {}` sets the export flag on the procedure itself; a variable
+/// keeps it, with the name.
 fn mark_program_export(decl: &mut Decl, name: Option<Arc<[u8]>>) {
+    if decl.kind == DeclKind::Var {
+        decl.rare_mut().export_name = name;
+        return;
+    }
+
     if let Some(Expr {
         kind: ExprKind::Proc(lit),
         ..

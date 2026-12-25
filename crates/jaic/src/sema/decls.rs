@@ -1,5 +1,6 @@
 //! Resolving global declarations: constants, globals, types, libraries.
 use super::code_export::Expression;
+use super::exported_variables::exported_variable;
 use super::lower::{Operand, Origin};
 use super::scope::{Builtin, EntityKind, EntityState, Found, Resolved, ScopeKind};
 use super::value::LibraryId;
@@ -813,7 +814,11 @@ impl Compiler {
             init: Vec::new(),
             relocs: Vec::new(),
             read_only: false,
-            export: None,
+            export: decl
+                .names
+                .iter()
+                .position(|n| n.name == name)
+                .and_then(|index| exported_variable(decl, index)),
             section: decl
                 .notes
                 .iter()

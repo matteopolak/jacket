@@ -655,22 +655,6 @@ fn discard_objects(object: &Path, output: &Path) {
     }
 }
 
-/// The `#program_export` names that reach the linker as arguments rather than in the objects
-/// (`Target::exports_through_linker`).
-fn linker_exports(program: &jaic::ir::Program, target: Target) -> Vec<String> {
-    program
-        .funcs
-        .iter()
-        .flatten()
-        .filter_map(|f| match &f.linkage {
-            jaic::ir::Linkage::Export(name) if target.exports_through_linker(name) => {
-                Some(name.clone())
-            }
-            _ => None,
-        })
-        .collect()
-}
-
 /// Where the libraries built for `target` are, when it is not the host.
 fn cross_library_dirs(target: Option<Target>) -> Vec<PathBuf> {
     target
@@ -757,9 +741,15 @@ impl OutputBackend for NativeBackend {
             settings.output_type,
             OutputType::ObjectFile | OutputType::NoOutput
         );
-        let exports = linker_exports(program, target.unwrap_or_else(Target::host));
+        // Read before the backend releases what it has written.
+        let exports: Vec<String> = target
+            .unwrap_or_else(Target::host)
+            .dll_exports(&program.funcs, &program.globals, true)
+            .into_iter()
+            .collect();
+        let exports_symbols = program.exports_symbols();
 
-        if let Some(name) = exports.first()
+        if let Some(name) = exports.first().map(|name| name.trim_end_matches(",DATA"))
             && matches!(
                 settings.output_type,
                 OutputType::ObjectFile | OutputType::StaticLibrary
@@ -861,11 +851,7 @@ impl OutputBackend for NativeBackend {
                     debug_info,
                     cross_library_dirs: &cross_library_dirs,
                     exports: &exports,
-                    exports_procedures: program
-                        .funcs
-                        .iter()
-                        .flatten()
-                        .any(|f| matches!(f.linkage, jaic::ir::Linkage::Export(_))),
+                    exports_symbols,
                     unoptimized: options.opt_level == jaic_native::OptLevel::O0,
                 })
             }

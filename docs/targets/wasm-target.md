@@ -61,7 +61,7 @@ add :: (a: s64, b: s64) -> s64 #c_call {
 jaic lib.jai -target wasm64-unknown-unknown -O2 -exe lib.wasm
 ```
 
-The module exports `memory`, `main` and `add`. It also imports the few functions the language's runtime support calls, such as `write`, `malloc`, `realloc` and `exit`, from `env`, so the host has to supply something under those names.
+The module exports `memory`, `main` and `add`. A `#program_export` variable gets its name for the linker, but the module does not export it: give the host a procedure that returns its address. It also imports the few functions the language's runtime support calls, such as `write`, `malloc`, `realloc` and `exit`, from `env`, so the host has to supply something under those names.
 
 ## From a build program
 

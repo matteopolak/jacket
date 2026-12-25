@@ -1199,6 +1199,12 @@ declaration :: (builder: *Basic.String_Builder, decl: *C.Code_Declaration, print
 
     Basic.append(builder, syntax_string(decl, .FLAGS));
 
+    // The name belongs to `#program_export`, the last of the flags.
+    if syntax_int(decl, .EXPORT_NAMED) {
+        Basic.append(builder, " ");
+        quoted(builder, syntax_string(decl, .EXPORT_NAME));
+    }
+
     if syntax_int(decl, .FOREIGN) {
         // Only `#elsewhere` gives a variable a library, and that word is already among its flags.
 

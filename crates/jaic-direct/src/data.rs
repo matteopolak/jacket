@@ -168,37 +168,18 @@ pub fn define_data(
     Ok(())
 }
 
-/// The `.drectve` section that puts each `#program_export` procedure in a DLL's export table
-/// (harmless in an executable), as the other backends do. A name the directives cannot carry goes
-/// to the linker as an argument instead (`Target::exports_through_linker`).
-pub fn define_exports(
-    sink: &mut dyn ObjectSink<'_>,
-    funcs: &[Option<jaic::ir::Func>],
-    target: jaic::target::Target,
-) {
-    // By name: the functions' numbers differ in a build that took modules from a cache.
-    let names: std::collections::BTreeSet<&str> = funcs
-        .iter()
-        .flatten()
-        .filter_map(|func| match &func.linkage {
-            jaic::ir::Linkage::Export(name) if !target.exports_through_linker(name) => {
-                Some(name.as_str())
-            }
-            _ => None,
-        })
-        .collect();
-    let mut directives = String::new();
-
-    for name in names {
-        directives.push_str(" /EXPORT:");
-        directives.push_str(name);
+/// The `.drectve` section that puts each `#program_export` in a DLL's export table (harmless in an
+/// executable), as the other backends do. A name the directives cannot carry goes to the linker
+/// as an argument instead (`Target::exports_through_linker`).
+pub fn define_exports(sink: &mut dyn ObjectSink<'_>, exports: &std::collections::BTreeSet<String>) {
+    if exports.is_empty() {
+        return;
     }
 
-    if !directives.is_empty() {
-        let section = sink.section(SectionKind::Directives, 1);
+    let section = sink.section(SectionKind::Directives, 1);
+    let directives: String = exports.iter().map(|e| format!(" /EXPORT:{e}")).collect();
 
-        sink.append(section, directives.as_bytes(), 1);
-    }
+    sink.append(section, directives.as_bytes(), 1);
 }
 
 /// Appends every global to its section in order, defining its symbol and adding its pointers.

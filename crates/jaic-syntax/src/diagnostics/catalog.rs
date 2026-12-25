@@ -808,6 +808,14 @@ catalog! {
             "`#no_reset` marks a global variable, not a struct member",
             explain = "`#no_reset` keeps what compile-time code stored in a global when the program starts. A struct member has no storage of its own to keep, so the directive can only go on a global.",
             example = "Holder :: struct {\n    value: int #no_reset;\n}";
+        MisplacedProgramExport = "misplaced-program-export", Error,
+            "`#program_export` marks something that has no symbol of its own to export",
+            explain = "`#program_export` gives a procedure or a global variable a name the linker and other programs see. A constant is a value and not a place in memory, and a local variable or a struct member is part of a stack frame or of another value, so none of them can be exported.",
+            example = "#program_export\nLIMIT :: 5;";
+        DuplicateProgramExport = "duplicate-program-export", Error,
+            "a name is exported twice",
+            explain = "The linker needs each exported name to stand for one procedure or variable. Give one of them another name: `#program_export \"name\"`.",
+            example = "#program_export\ntotal: s64;\n#program_export \"total\"\nsum: s64;\nmain :: () {}";
         ReturnInDefer = "return-in-defer", Error,
             "`return` is not allowed in a deferred statement",
             explain = "A deferred statement runs while its scope is already being left, so it cannot leave the procedure by itself. Move the `return` out of the `defer`.",

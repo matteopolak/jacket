@@ -92,6 +92,8 @@ mod emit_references;
 mod examples;
 #[path = "exit_paths.rs"]
 mod exit_paths;
+#[path = "exported_variables.rs"]
+mod exported_variables;
 #[path = "failed_run_not_replayed.rs"]
 mod failed_run_not_replayed;
 #[path = "framework_dlopen.rs"]

@@ -247,6 +247,20 @@ impl Interp {
         }
 
         let foreign = &program.foreigns[id.0 as usize];
+
+        // A variable the program itself exports is what a linker would bind the name to.
+        if foreign.is_data
+            && let Some(global) = program.exported_global(&foreign.symbol)
+        {
+            let addr = self.global_addr(program, global)?;
+
+            self.foreign_addrs
+                .resize(self.foreign_addrs.len().max(id.0 as usize + 1), 0);
+            self.foreign_addrs[id.0 as usize] = addr;
+
+            return Ok(addr);
+        }
+
         // Checked where the address is resolved, so a call through a procedure pointer (a
         // variadic `..Any` foreign procedure, say) is refused as a direct call is.
         let mut symbol = foreign.symbol.as_str();

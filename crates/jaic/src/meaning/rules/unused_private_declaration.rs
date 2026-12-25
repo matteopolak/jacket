@@ -211,7 +211,7 @@ fn has_effects(decl: &Decl) -> bool {
 /// `__` names, the entry point, and procedures with a calling convention, a foreign body or
 /// an operator form that others rely on.
 pub fn read_from_outside(decl: &crate::ast::Decl, name: &str, entry_point: &str) -> bool {
-    if decl.using || decl.backtick || !decl.notes.is_empty() {
+    if decl.using || decl.backtick || decl.is_exported() || !decl.notes.is_empty() {
         return true;
     }
 

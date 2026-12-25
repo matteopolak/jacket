@@ -224,6 +224,7 @@ impl Compiler {
     /// The program declares the global variable `name` of type `ty`.
     pub(in crate::sema) fn note_global(&mut self, name: Sym, ty: TypeId, decl: &ast::Decl) {
         let stays = decl.foreign().is_some()
+            || decl.is_exported()
             || decl.flags().iter().any(|f| f.name.as_str() == "no_reset")
             || self.is_library_file(decl.span.file);
 

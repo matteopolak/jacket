@@ -159,7 +159,7 @@ pub struct LinkRequest<'a> {
     /// (`Target::exports_through_linker`).
     pub exports: &'a [String],
     /// The program has a `#program_export`, in an object or in `exports`.
-    pub exports_procedures: bool,
+    pub exports_symbols: bool,
     /// The build is unoptimized, so its link is a large share of it: on Linux lld links it when
     /// found (`faster_link::lld_arguments`).
     pub unoptimized: bool,
@@ -181,7 +181,7 @@ pub fn link(request: &LinkRequest) -> Result<(), String> {
         debug_info,
         cross_library_dirs,
         exports,
-        exports_procedures,
+        exports_symbols,
         unoptimized,
     } = *request;
     let toolchain = toolchain_for(target);
@@ -291,7 +291,7 @@ pub fn link(request: &LinkRequest) -> Result<(), String> {
             "/SUBSYSTEM:CONSOLE"
         });
 
-        if exports_procedures && !dynamic_library {
+        if exports_symbols && !dynamic_library {
             cmd.args(no_export_files(
                 driver,
                 &linker_found.program,

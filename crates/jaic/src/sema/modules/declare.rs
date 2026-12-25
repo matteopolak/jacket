@@ -2,6 +2,7 @@
 use super::parameters::{ContractCheck, ParameterContract, ParameterContractState};
 use crate::diagnostics::Code;
 use crate::ide::Recorder;
+use crate::sema::exported_variables::{check_export, is_exported_procedure};
 use crate::sema::namespaces::Expanding;
 use crate::sema::scope::{EntityKind, ImportEntry, Pending, PendingState, ScopeKind, UsingEntry};
 use crate::sema::{Arc, Compiler, EntityId, Result, ScopeId, Sym, ast, err, lower, procs};
@@ -254,6 +255,8 @@ impl Compiler {
                 };
                 let mut using_name = None;
 
+                check_export(decl)?;
+
                 for (index, name) in decl.names.iter().enumerate() {
                     let named = entity_name(self, name.name);
 
@@ -282,21 +285,18 @@ impl Compiler {
                     // A value the parser left for later is none of those read here (an
                     // exported procedure, a library, a body that imports). A `using` enum left
                     // for later was made with its member names (`enum_member_names`).
-                    if let Some(ast::Expr {
-                        kind: ast::ExprKind::Proc(lit),
-                        ..
-                    }) = decl.value.get_parsed()
-                        && lit.header.flags.program_export.is_some()
-                    {
+                    if is_exported_procedure(decl) {
                         self.ns.export_entities.push(id);
                     }
 
-                    // A variable placed in a section is wanted by the linker script, not by code.
+                    // An exported variable is wanted by other programs, and one placed in a
+                    // section by the linker script, not by code.
                     if decl.kind != ast::DeclKind::Const
-                        && decl
-                            .notes
-                            .iter()
-                            .any(|n| n.string_argument(SECTION_NOTE).is_some())
+                        && (decl.is_exported()
+                            || decl
+                                .notes
+                                .iter()
+                                .any(|n| n.string_argument(SECTION_NOTE).is_some()))
                     {
                         self.ns.export_entities.push(id);
                     }

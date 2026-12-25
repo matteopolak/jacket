@@ -412,12 +412,13 @@ impl Compiler {
         }
 
         self.collect_module_asm()?;
+        self.check_exported_names()?;
         // A freestanding program, or a shared library, with no entry point still has code to
-        // lower when it exports procedures: it starts at a symbol of its own. A hosted
+        // lower when it exports something: it starts at a symbol of its own. A hosted
         // executable starts at the runtime's `main`, which calls the entry point, so without
         // one (only `#run` and `#assert` directives) there is nothing to lower.
         let starts_by_itself = (self.options.os() == TargetOs::None || self.writes_a_library())
-            && !self.pr.exports.is_empty();
+            && (!self.pr.exports.is_empty() || self.exports_a_variable());
 
         if !has_entry && !starts_by_itself {
             return Ok(false);
@@ -1099,6 +1100,7 @@ impl Compiler {
     /// procedures `ir::legalize_func` calls for them.
     pub fn prepare_compiled_output_for(&mut self, caps: &ir::Capabilities) -> Result<()> {
         self.finalize_runtime_configuration()?;
+        self.out.program.bind_exported_globals();
         self.bake_no_reset_globals();
 
         // Reading a lane loop can run code, such as an `#if` in its body: before the code only

@@ -211,6 +211,11 @@ pub(crate) struct Symbols {
     pub(crate) foreign_sigs: Vec<Option<Lowered>>,
     /// The data object of each global: its own, or the shared one of the constants.
     pub(crate) globals: Vec<DataId>,
+    /// Which globals `#program_export` marks. A shared library reaches such a global through the
+    /// GOT (not on Windows, which has none): the program may define the name too.
+    pub(crate) exported: Vec<bool>,
+    /// What the `/EXPORT:` directives of a Windows object list.
+    pub(crate) dll_exports: std::collections::BTreeSet<String>,
     /// Where each global that lives in the shared read-only object sits in it.
     pub(crate) offsets: Vec<Option<u32>>,
     /// The shared objects, in the order their bytes are kept.
@@ -540,6 +545,12 @@ impl Symbols {
             foreigns,
             foreign_sigs,
             globals,
+            exported: program
+                .globals
+                .iter()
+                .map(|g| g.export.is_some() && target.os != jaic::target::TargetOs::Windows)
+                .collect(),
+            dll_exports: target.dll_exports(&program.funcs, &program.globals, false),
             offsets,
             shared,
             merged: std::sync::Mutex::new(merged),

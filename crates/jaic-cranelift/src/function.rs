@@ -100,7 +100,7 @@ pub(crate) fn lower<'s>(
         .as_ref()
         .ok_or("function has no signature")?;
     let near = shared.near_isa.filter(|_| {
-        !names_imported_address(func) && !copies_struct_argument(shared, func, lowered)
+        !names_imported_address(shared, func) && !copies_struct_argument(shared, func, lowered)
     });
 
     // Where the target has a second form that reaches the object's own symbols directly, a
@@ -175,11 +175,16 @@ fn copies_struct_argument(shared: &Shared, func: &Func, own: &Lowered) -> bool {
             })
 }
 
-fn names_imported_address(func: &Func) -> bool {
-    func.blocks
-        .iter()
-        .flat_map(|b| &b.insts)
-        .any(|i| matches!(i, jaic::ir::Inst::ForeignAddr { .. }))
+fn names_imported_address(shared: &Shared, func: &Func) -> bool {
+    func.blocks.iter().flat_map(|b| &b.insts).any(|i| match i {
+        jaic::ir::Inst::ForeignAddr {
+            ..
+        } => true,
+        jaic::ir::Inst::GlobalAddr {
+            global, ..
+        } => shared.symbols.exported[global.0 as usize],
+        _ => false,
+    })
 }
 
 impl<'a, 'f> Cx<'a, 'f> {
@@ -653,7 +658,7 @@ impl<'a, 'f> Cx<'a, 'f> {
         // no place for an offset: the constant's place is in its code.
         if self.sh.near_isa.is_some() && !self.near {
             let id = self.sh.symbols.globals[global as usize];
-            let mut v = self.data_addr(id, true);
+            let mut v = self.data_addr(id, !self.sh.symbols.exported[global as usize]);
 
             if let Some(offset) = self.sh.symbols.offsets[global as usize] {
                 v = self.b.ins().iadd_imm_u(v, i64::from(offset));

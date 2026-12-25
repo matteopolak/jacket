@@ -368,6 +368,15 @@ impl<'ctx, 'p> Backend<'ctx, 'p> {
                 self.internal_linkage(gv, visible);
             }
 
+            // `#program_export`: in a DLL's export table, as a procedure is.
+            if let Some(name) = &g.export
+                && self.arch.is_windows()
+                && self.owns_global(i)
+                && !self.target.exports_through_linker(name)
+            {
+                gv.set_dll_storage_class(DLLStorageClass::Export);
+            }
+
             if self.imported_globals.get(i).copied().unwrap_or(false) {
                 gv.set_linkage(Linkage::AvailableExternally);
             }
