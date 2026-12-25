@@ -370,6 +370,17 @@ CASE_TIMEOUT = 60.0
 UPSTREAM_TIMEOUT = 600.0
 
 
+def every_nth(found, stride: int) -> list:
+    """Every `stride`th case of each folder (the id up to its last `/`), in id order, so that a folder of any
+    size keeps a case. For example, `every_nth(cases("corpus"), 4)`."""
+    if stride <= 1:
+        return list(found)
+    folders = {}
+    for case in sorted(found, key=lambda case: case[0]):
+        folders.setdefault(case[0].rpartition("/")[0], []).append(case)
+    return [case for group in folders.values() for case in group[::stride]]
+
+
 def default_timeout(sets: list[str]) -> float:
     """The per-case limit when `--timeout` is not given: the upstream limit if any set is `upstream`."""
     return UPSTREAM_TIMEOUT if "upstream" in sets else CASE_TIMEOUT
@@ -699,6 +710,13 @@ def main():
     )
     ap.add_argument("--verbose", "-v", action="store_true")
     ap.add_argument(
+        "--every",
+        type=int,
+        default=1,
+        metavar="N",
+        help="run only every Nth case of each folder, in id order (the release's profile training)",
+    )
+    ap.add_argument(
         "--stop-on-missing-module",
         action="store_true",
         help="exit at the first failing case whose program imports a module that is not there, naming it",
@@ -863,7 +881,7 @@ def main():
         [
             c
             for s in a.sets
-            for c in cases(s)
+            for c in every_nth(cases(s), a.every)
             if a.filter in c[0] and wanted(c[0]) and (not a.mode or c[2] == a.mode)
         ],
         a.shard,

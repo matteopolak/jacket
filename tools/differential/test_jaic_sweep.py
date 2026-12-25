@@ -44,6 +44,17 @@ class MissingModuleTests(unittest.TestCase):
         self.assertNotIn("passed,", done.stdout)
 
 
+class StrideTests(unittest.TestCase):
+    def test_every_folder_keeps_its_every_nth_case_in_id_order(self):
+        found = [(cid,) for cid in ["b/3", "a/2", "a/1", "solo", "b/1", "a/3", "b/2", "a/4", "c/1"]]
+        kept = [c[0] for c in jaic_sweep.every_nth(found, 3)]
+        self.assertEqual(sorted(kept), ["a/1", "a/4", "b/1", "c/1", "solo"])
+
+    def test_a_stride_of_one_keeps_every_case_as_listed(self):
+        found = [("b",), ("a",)]
+        self.assertEqual(jaic_sweep.every_nth(found, 1), found)
+
+
 class CodegenBackendTests(unittest.TestCase):
     def test_the_codegen_row_names_the_backend_without_the_threads(self):
         stderr = (

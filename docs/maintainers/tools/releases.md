@@ -60,6 +60,7 @@ Our Rust code is built with profile-guided optimisation (`tools/dev/build_pgo.py
 
 - Profiles must be merged by the `llvm-profdata` of rustc's LLVM (rustup `llvm-tools`), not the LLVM `jaic` links.
 - The training programs import what an installation has, so `shipped_bindings()` first puts the `bindings` job's folder in the checkout (without `--bindings` it fills it, as `package_release.sh` does), then moves it to `target/pgo/dist/bindings`, which the archive takes instead of filling again. A sweep stops at the first module that is not there.
+- PGO trains on everything. BOLT trains on a subset (`--bolt-stride 4`): the sweeps run every fourth case of each folder in id order (`jaic_sweep.py --every 4`), and `jailint` lints every fourth compiler regression. A new stride needs a comparison with full BOLT training first: instruction counts and wall time of the resulting `jaic` and `jailint`.
 - Change the training in `train()` and `lsp_session()`; heavier training slows the release.
 - Each training pass keeps its logs and a `summary.json` (commands, expected exits, durations, outcomes) in `<target-dir>/pgo/training/pgo/` (or `bolt/`); a new run clears them first. `completed` means the command exited 0, not that training covered everything.
 - Training commands run in their own process group (a Job Object on Windows) killed on timeout or interruption. Programs that start another session are not covered.

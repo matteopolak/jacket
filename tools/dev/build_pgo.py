@@ -524,12 +524,13 @@ LINT_TRAINING_PATHS = (
 )
 
 
-def train(bins, args, env, native, report_dir):
+def train(bins, args, env, native, report_dir, stride=1):
     """Run representative training and retain its command inventory and diagnostics.
 
     A completed step is not a correctness or coverage proof. Unexpected failures are
     returned to the driver, which stops the build. `jailint` exits 1 on a denied finding, so the
-    steps lint code that is clean at its default levels.
+    steps lint code that is clean at its default levels. A `stride` of N runs every Nth sweep case
+    of each folder and lints every Nth regression.
     """
     report_dir = Path(report_dir)
     report_dir.mkdir(parents=True, exist_ok=True)
@@ -547,6 +548,13 @@ def train(bins, args, env, native, report_dir):
         "300",
         "--stop-on-missing-module",
     ]
+    if stride > 1:
+        sweep += ["--every", str(stride)]
+    regressions = ["tests/compiler/regressions"]
+    if stride > 1:
+        # The linter has no --every: it gets the files, by the same rule as the sweeps.
+        found = sorted((ROOT / regressions[0]).glob("*.jai"))
+        regressions = [path.relative_to(ROOT).as_posix() for path in found[::stride]]
     steps = [
         (
             "sweep (check and run)",
@@ -603,7 +611,7 @@ def train(bins, args, env, native, report_dir):
                 # compile; those are reported as incomplete, which is not a lint finding.
                 "--allow-incomplete",
                 "examples",
-                "tests/compiler/regressions",
+                *regressions,
             ],
         ),
     ]
@@ -739,6 +747,13 @@ def main():
     )
     ap.add_argument(
         "--profile", default="", help="use this merged .profdata instead of training"
+    )
+    ap.add_argument(
+        "--bolt-stride",
+        type=int,
+        default=1,
+        metavar="N",
+        help="train BOLT on every Nth sweep case of each folder and every Nth linted regression",
     )
     ap.add_argument(
         "--fill-bindings",
@@ -887,7 +902,8 @@ def main():
             bolt_env = dict(env)
             if BACKEND in instrumented:
                 bolt_env["JAIC_BACKEND"] = str(instrumented[BACKEND])
-            fail_on(train(instrumented, args, bolt_env, native, work / "training" / "bolt"))
+            report = work / "training" / "bolt"
+            fail_on(train(instrumented, args, bolt_env, native, report, args.bolt_stride))
             for tool, path in bins.items():
                 fdata = bolt / f"{tool}.fdata"
                 parts = sorted(

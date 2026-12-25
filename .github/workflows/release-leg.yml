@@ -98,7 +98,7 @@ jobs:
           flags=()
           if [ "${{ inputs.bolt }}" = true ]; then flags=(--bolt --llvm-bin "$RUNNER_TEMP/llvm/bin"); fi
           if [ "${{ inputs.pgo }}" = false ]; then flags=(--no-pgo); fi
-          python3 tools/dev/build_pgo.py --llvm "$llvm" --jobs 4 \
+          python3 tools/dev/build_pgo.py --llvm "$llvm" --jobs 4 --bolt-stride 4 \
             --bindings target/release-bindings/bindings "${flags[@]}"
       - name: Retain PGO training evidence
         if: always()

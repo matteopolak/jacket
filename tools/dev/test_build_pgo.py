@@ -303,6 +303,28 @@ class TrainingEvidenceTests(unittest.TestCase):
             self.assertTrue((root / "dist/bindings/linux-x64").is_dir())
             run.assert_not_called()
 
+    def test_a_stride_thins_the_sweeps_and_the_linted_regressions(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "repo"
+            (root / "tests/compiler/regressions").mkdir(parents=True)
+            (root / "benchmarks").mkdir()
+            for name in "edcba":
+                (root / f"tests/compiler/regressions/{name}.jai").touch()
+            args = mock.Mock(jobs=2, step_timeout=30, verbose=False)
+
+            def step(name, cmd, env, path, timeout, **kwargs):
+                return {"name": name, "command": list(map(str, cmd)), "status": "completed"}
+
+            with mock.patch.object(build_pgo, "ROOT", root), mock.patch.object(build_pgo, "training_step", side_effect=step), mock.patch.object(build_pgo, "lsp_session", return_value=(0, "session")):
+                build_pgo.train({"jaic": "jaic", "jailint": "jailint", "jailsp": "jailsp"}, args, {}, True, Path(tmp) / "report", 2)
+            steps = json.loads((Path(tmp) / "report/summary.json").read_text(encoding="utf-8"))["steps"]
+        for record in steps:
+            if record["name"].startswith("sweep"):
+                self.assertEqual(record["command"][record["command"].index("--every") + 1], "2")
+        linted = next(r["command"] for r in steps if r["name"] == "jailint examples and tests")
+        self.assertIn("examples", linted)
+        self.assertEqual([Path(p).stem for p in linted if p.endswith(".jai")], ["a", "c", "e"])
+
     def test_bindings_already_in_the_checkout_are_not_overwritten(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
