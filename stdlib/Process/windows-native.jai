@@ -6,6 +6,11 @@ native_launch :: (child: *Process, arguments: [] string, working_directory := ""
     if child.info.hProcess || valid_handle(child.job_handle) || valid_handle(child.input.handle) || valid_handle(child.output.handle) || valid_handle(child.error.handle) return false;
     if arguments.count == 0 || arguments[0].count == 0 return false;
 
+    if holds_zero_byte(arguments, working_directory, environment) {
+        report_launch_failure(arguments[0], ERROR_INVALID_PARAMETER);
+        return false;
+    }
+
     command_builder: String_Builder;
 
     defer free_buffers(*command_builder);
@@ -620,6 +625,7 @@ finish_read :: (stream: *Process.Pipe) -> bool, s64 {
 }
 
 #scope_file
+ERROR_INVALID_PARAMETER :: 87;
 ERROR_INSUFFICIENT_BUFFER :: 122;
 ERROR_OPERATION_ABORTED :: 995;
 ERROR_IO_INCOMPLETE :: 996;

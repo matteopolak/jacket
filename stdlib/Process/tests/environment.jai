@@ -52,6 +52,21 @@ main :: () {
     // A file that is not a program is refused as well, after the copy has set up its descriptors.
     assert(!P.create_process(*process, "/etc/hostname"));
     assert(process.pid == 0);
+
+    // Text with a zero byte in it would reach the program cut short there: it is refused, wherever it stands.
+    for string.["one\0two", "\0", "/bin/sh\0"] {
+        assert(!P.create_process(*process, "/bin/sh", "-c", it));
+        assert(Posix_Api_Errno.errno() == Posix_Api_Errno.EINVAL);
+        assert(!P.create_process(*process, tprint("/bin/sh%", it), "-c", "exit 0"));
+        assert(!P.create_process(*process, "/bin/sh", "-c", "exit 0", working_directory = tprint("/%", it)));
+
+        pushed = Environment.swap_child_environment(.[tprint("NAME=%", it)]);
+        started := P.create_process(*process, "/bin/sh", "-c", "exit 0");
+
+        Environment.swap_child_environment(pushed);
+        assert(!started && process.pid == 0);
+    }
+
     print("ok\n");
 }
 

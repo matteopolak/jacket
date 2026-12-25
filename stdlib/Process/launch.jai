@@ -14,6 +14,8 @@
 //
 // A child that fills an output pipe nobody reads blocks until someone does, so read with `read_from_process` while it runs.
 //
+// An argument, folder or variable with a zero byte in it is refused, since the program would get it cut short there.
+//
 // A program the system cannot start gives `false`, after logging its name and the system's reason with the `.ERROR` flag.
 //
 // ```jai,only(linux, macos)
@@ -36,6 +38,11 @@ create_process :: (process: *Process, args: ..string, working_directory := "", c
     environment := child_environment();
 
     if !valid_overrides(environment) return false;
+
+    if holds_zero_byte(args, working_directory, environment) {
+        report_launch_failure(args[0], Posix_Api_Errno.EINVAL);
+        return false;
+    }
 
     handles: Launch_Handles;
 

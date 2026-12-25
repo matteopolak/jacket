@@ -680,6 +680,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - `Extensions/Tls` `write_some` no longer sends bytes twice when a write that timed out is repeated.
 - `Extensions/Postgres` takes no memory for a message length that a server only claims.
 - `Extensions/Postgres` with `sslmode=prefer` connects without TLS when the handshake fails, as libpq does.
+- `create_process` and `run_command` refuse text with a zero byte instead of cutting it short.
 
 #### Bindings
 
