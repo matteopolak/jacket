@@ -32,7 +32,7 @@ main :: () {
     assert(contains(text, "GPUUsage :: enum u64 {") && contains(text, "GPUUsageRead"), "an unnamed enum has the name of its typedef");
     assert(contains(text, "GPUSize :: struct {"), "a record has the C name");
     assert(contains(text, "GPULargest: u64 : cast(u64) (0xffffffffffffffff);"), "a static_cast is a constant");
-    assert(contains(text, "GPULargestInC: u64 : cast(u64) ((cast(u64) (0xffffffffffffffff)));"), "a C cast of a negative number has the value the cast gives it");
+    assert(contains(text, "GPULargestInC: u64 : cast(u64) (0xffffffffffffffff);"), "a C cast of a negative number has the value the cast gives it");
     assert(contains(text, "GPUStart :: (size: GPUSize, usage: GPUUsage) -> s32 #c_call #foreign gpu;"), "a function has the C name and types");
     assert(contains(text, "GPUVersionName: *u8"), "a variable has the C name");
 

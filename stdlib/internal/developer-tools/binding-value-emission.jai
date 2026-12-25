@@ -429,7 +429,7 @@ jai_expression_fragment :: (builder: *String_Builder, expression: *Expression, s
 
     if expression.kind == .PAREN_EXPRESSION {
         append(builder, "(");
-        if !jai_expression_fragment(builder, (cast(*Paren_Expression) expression).child, scope, hexadecimal, enum_printed, depth + 1) return false;
+        if !jai_operand_fragment(builder, (cast(*Paren_Expression) expression).child, scope, hexadecimal, enum_printed, depth + 1) return false;
         append(builder, ")");
         return true;
     }
@@ -444,7 +444,7 @@ jai_expression_fragment :: (builder: *String_Builder, expression: *Expression, s
             print_to_builder(builder, "%(", node.op);
         }
 
-        if !jai_expression_fragment(builder, node.child, scope, hexadecimal, enum_printed, depth + 1) return false;
+        if !jai_operand_fragment(builder, node.child, scope, hexadecimal, enum_printed, depth + 1) return false;
 
         append(builder, ")");
 
@@ -459,10 +459,10 @@ jai_expression_fragment :: (builder: *String_Builder, expression: *Expression, s
         if !valid return false;
 
         append(builder, "(");
-        if !jai_expression_fragment(builder, node.lhs, scope, hexadecimal, enum_printed, depth + 1) return false;
+        if !jai_operand_fragment(builder, node.lhs, scope, hexadecimal, enum_printed, depth + 1) return false;
 
         print_to_builder(builder, " % ", node.op);
-        if !jai_expression_fragment(builder, node.rhs, scope, hexadecimal, enum_printed, depth + 1) return false;
+        if !jai_operand_fragment(builder, node.rhs, scope, hexadecimal, enum_printed, depth + 1) return false;
 
         append(builder, ")");
 
@@ -470,6 +470,37 @@ jai_expression_fragment :: (builder: *String_Builder, expression: *Expression, s
     }
 
     return false;
+}
+
+// Writes an operand. The expression is written only when untyped constants give its value (gm_arithmetic_is_exact), so an
+// unsigned literal needs no type, which would become the expression's: `1u << 4` is a value for a `u32`.
+jai_operand_fragment :: (builder: *String_Builder, operand: *Expression, scope: *Declaration, hexadecimal: bool, enum_printed: *bool, depth: int) -> bool {
+    if operand && operand.kind == .LITERAL {
+        literal := cast(*Literal) operand;
+
+        if literal.literal_kind == .UNSIGNED_INTEGER && literal.uint_value <= 0x7fffffffffffffff {
+            if hexadecimal print_to_builder(builder, "0x%", FormatInt.{ value = literal.uint_value, base = 16 });
+            else print_to_builder(builder, "%", literal.uint_value);
+
+            return !builder.failed;
+        }
+    }
+
+    return jai_expression_fragment(builder, operand, scope, hexadecimal, enum_printed, depth);
+}
+
+// Whether `value` is written as a value of `target`. An unsigned literal has the C type it had, which can be another one, and
+// an integer is no `bool` and no value of an enum.
+binding_needs_its_type :: (value: *Expression, target: *CType) -> bool {
+    if value.kind != .LITERAL return false;
+
+    kind := (cast(*Literal) value).literal_kind;
+    if kind == .UNSIGNED_INTEGER return true;
+    if kind != .INTEGER return false;
+
+    underlying := strip_type(target, typedefs = true);
+
+    return underlying && (underlying.type_of_enum || underlying.flags & .BOOL);
 }
 
 // With the `record` the values initialize, or the type of the array's elements, an unsigned value is written as the type of
