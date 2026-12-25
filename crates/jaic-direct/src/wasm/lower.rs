@@ -727,7 +727,8 @@ impl<E: Emit> Lower<'_, '_, E> {
         off += calls;
         self.frame = off.next_multiple_of(16);
 
-        if self.frame > 0 {
+        // A slot has an address even when every slot of the function is of size 0.
+        if self.frame > 0 || !self.f.slots.is_empty() {
             self.fp = self.new_local(self.ptr);
             self.sp0 = self.new_local(self.ptr);
         }
@@ -785,7 +786,7 @@ impl<E: Emit> Lower<'_, '_, E> {
         let ptr = self.ptr;
         let sp = self.sh.extra.stack_pointer;
 
-        if self.frame > 0 {
+        if self.fp != NONE {
             self.e.global_get(sp);
             self.e.local_tee(self.sp0);
             self.ptr_const(self.frame as i64);

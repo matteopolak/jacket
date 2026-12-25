@@ -251,7 +251,7 @@ impl<E: Emit> Lower<'_, '_, E> {
             RetPlan::Sret => {}
         }
 
-        if self.frame > 0 {
+        if self.fp != super::NONE {
             self.e.local_get(self.sp0);
             self.e.global_set(self.sh.extra.stack_pointer);
         }
