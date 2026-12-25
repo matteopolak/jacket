@@ -15,6 +15,7 @@ render_link :: (url: string) -> (string, [] string) {
     for string.[
         "javascript:alert(1)", "JaVaScRiPt:alert(1)", "  \x01javascript:alert(1)", "java\tscr\nipt:alert(1)",
         "vbscript:x", "data:text/html,<script>", "DATA:image/svg+xml,<svg>",
+        "data:image/s\tvg+xml,<svg>", "data:ima\nge/svg+xml,<svg>",
     ] {
         page, links := render_link(it);
         assert(page == "<a href=\"about:invalid\">x</a>", "% gave %", it, page);

@@ -111,7 +111,20 @@ runs_script :: (url: string) -> bool {
     if name == "javascript" || name == "vbscript" return true;
     if name != "data" return false;
 
-    media := lower(slice(url, i, min(url.count - i, 32)));
+    // Tabs and line breaks are ignored in the media type as they are in the scheme.
+    head: [32] u8;
+    length := 0;
+
+    while i < url.count && length < head.count {
+        if url[i] != 9 && url[i] != 10 && url[i] != 13 {
+            head[length] = url[i];
+            length += 1;
+        }
+
+        i += 1;
+    }
+
+    media := lower(string.{ length, head.data });
 
     for string.["image/", "audio/", "video/", "font/"] if begins_with(media, it) return begins_with(media, "image/svg");
 
