@@ -135,6 +135,14 @@ h2_server_headers :: (conn: *H2_Conn, id: u32, stream: *H2_Stream, block: Hpack_
         return .NO_ERROR;
     }
 
+    // Trailers that were in flight when this side reset the stream and forgot it. The block is decoded already, so
+    // the header table stays in step.
+    if id % 2 == 1 && h2_recently_reset(conn, id) {
+        hpack_block_free(*owned);
+
+        return .NO_ERROR;
+    }
+
     // Streams are opened by the client, with ids that only grow.
     if id % 2 == 0 || id <= conn.last_peer_stream {
         hpack_block_free(*owned);

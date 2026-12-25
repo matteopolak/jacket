@@ -1093,6 +1093,18 @@ closed_streams :: (base: string, server: *Server) {
 
     expect_reset(peer, id, .PROTOCOL_ERROR, "a body longer than its Content-Length");
 
+    // Trailers already on their way when the server answered and reset the upload.
+    id = request(peer, "POST", "/nowhere", .[], false);
+    early: Exchange;
+    early.results.allocator = temp;
+    read_results(peer, *early, .[id]);
+    Io.sleep(50);
+
+    out.count = 0;
+    h2_put_data(*out, id, bytes_of("late"), false);
+    send_bytes(peer, out);
+    send_headers(peer, id, .[.{ name = "x-checksum", value = "1" }], true);
+
     result := fetch(peer, "GET", "/ping");
 
     check(result.status == 200 && text_of(result) == "pong", "the connection carries on");
