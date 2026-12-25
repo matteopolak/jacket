@@ -576,6 +576,7 @@ error_text :: (error: Archive_Error) -> string {
 #import "String";
 #import "Sort";
 Deflate :: #import "Extensions/Deflate";
+Digest :: #import "Extensions/Digest";
 Utf8 :: #import "Extensions/Text";
 Map :: #import "Extensions/Hash_Map";
 

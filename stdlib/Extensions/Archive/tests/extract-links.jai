@@ -189,6 +189,86 @@
         expect(links_dest_is_empty(outside));
     } @test
 
+    // `levels` folders called "a", each ending in `/`.
+    links_folders :: (levels: int) -> string {
+        builder: String_Builder;
+
+        for 1..levels append(*builder, "a/");
+
+        return builder_to_string(*builder,, temp);
+    }
+
+    // The checks before anything is written cost one step a folder: hashing every leading part of each path instead took
+    // minutes for these. A link's target walks the folders the same way.
+    deep_names_are_checked_in_linear_time :: (t: *Test) {
+        folders := links_folders(2000);
+        items: [..] Archive_Item;
+
+        defer array_free(items);
+        for 1..1000 array_add(*items, .{ name = tprint("%f%", folders, it) });
+        for 1..1000 array_add(*items, .{ name = tprint("%l%", folders, it), kind = .SYMLINK, link = "../a/../a/../a/../a/../a/f1" });
+
+        // The last link leaves, so all the others are checked and nothing is written.
+        array_add(*items, .{ name = "out", kind = .SYMLINK, link = ".." });
+
+        dest := temp_dir(t);
+        archive, bytes := links_tar(items);
+
+        defer free(bytes.data);
+        defer free(*archive);
+        start := current_time_monotonic();
+        error := extract(*archive, dest);
+        seconds, _ := to_float64_seconds(current_time_monotonic() - start);
+
+        expect(error.kind == .PATH && error.entry == "out", tprint("% %", error.kind, error.message));
+        expect(seconds < 20, tprint("% s", seconds));
+        expect(links_dest_is_empty(dest));
+    } @test
+
+    paths_past_the_length_and_depth_limits_are_refused :: (t: *Test) {
+        long := NewArray(65536, u8);
+
+        defer array_free(long);
+        memset(long.data, #char "x", long.count);
+
+        // One past each limit, then at it: there the preflight goes on and refuses the link that follows.
+        for over: bool.[true, false] {
+            less := ifx over then 0 else 1;
+            name := cast(string) ([] u8).{ long.count - less, long.data };
+            cases := Archive_Item.[
+                .{ name = name },
+                .{ name = tprint("%f", links_folders(2048 - less)) },
+                .{ name = "l", kind = .SYMLINK, link = name },
+            ];
+            messages := string.["extraction path longer than 65535 bytes", "extraction path deeper than 2048 names", "link target longer than 65535 bytes"];
+
+            for item: cases {
+                // A TAR cannot be written with so long a link target; a ZIP holds it as the entry's data.
+                archive: Archive;
+                bytes: [] u8;
+                leaving := Archive_Item.{ name = "out", data = cast([] u8) ".." };
+
+                if item.kind == .SYMLINK {
+                    archive, bytes = zip_links(.[.{ name = "ln", data = cast([] u8) item.link }, .{ name = "ln-out", data = leaving.data }]);
+                } else {
+                    archive, bytes = links_tar(.[item, .{ name = "out", kind = .SYMLINK, link = ".." }]);
+                }
+
+                defer free(bytes.data);
+                defer free(*archive);
+                dest := tprint("%/%-%", temp_dir(t), over, it_index);
+
+                require(!Links_Fs.failed(Links_Fs.make_dir(dest)));
+                error := extract(*archive, dest);
+
+                if over expect(error.kind == .LIMIT && error.message == messages[it_index], tprint("case %: % %", it_index, error.kind, error.message));
+                else expect(error.kind == .PATH, tprint("case %: % %", it_index, error.kind, error.message));
+
+                expect(links_dest_is_empty(dest));
+            }
+        }
+    } @test
+
     links_modes_and_stripped_folders :: (t: *Test) {
         dest := temp_dir(t);
         archive, bytes := links_tar(Archive_Item.[
