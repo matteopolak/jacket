@@ -116,6 +116,40 @@ echo_text :: (body: *Body) -> string, Http_Error {
 app: App;
 small_app: App;
 
+heads_answered: int;
+
+// A HEAD answer with a header large enough that a few hundred fill a connection.
+wide_head :: () -> Response {
+    heads_answered += 1;
+
+    value := alloc_string(16 * 1024);
+
+    for *value it.* = #char "x";
+
+    response := status_only(200);
+
+    return with_header(response, "x-wide", value);
+}
+
+// Answers with no body wait for room like the others: a client that does not read cannot pile them up.
+unread_heads :: (base: string, server: *Server) {
+    peer := connect_peer(server);
+
+    defer disconnect(peer);
+
+    handshake(peer);
+
+    heads_answered = 0;
+
+    for batch: 0..29 {
+        for 1..40 request(peer, "HEAD", "/wide");
+
+        Io.sleep(10);
+    }
+
+    check(heads_answered < 900, "% answers were queued for a client that reads none of them", heads_answered);
+}
+
 // ---- The peer
 
 Peer :: struct {
@@ -1377,6 +1411,7 @@ main :: () {
     get(*app, "/bad-header", bad_header);
     get(*app, "/sized", ping);
     head(*app, "/sized", sized_head);
+    head(*app, "/wide", wide_head);
     post(*app, "/size", size_of_body, max_body = 8 * 1024 * 1024);
     post(*app, "/echo", echo_text);
 
@@ -1403,6 +1438,7 @@ main :: () {
     run_server(*app, response_injection);
     run_server(*app, request_targets_and_hosts);
     run_server(*app, ping_flood);
+    run_server(*app, unread_heads);
     run_server(*app, shutdown);
 
     app.config.min_data_rate = 500;

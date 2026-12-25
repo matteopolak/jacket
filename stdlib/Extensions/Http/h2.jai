@@ -478,6 +478,8 @@ h2_reset_stream :: (conn: *H2_Conn, stream: *H2_Stream, code: H2_Error) {
     if !conn.dead {
         h2_put_rst_stream(*conn.out, stream.id, code);
 
+        conn.queued_replies += 1;
+
         Io.notify_one(*conn.wake_writer);
     }
 

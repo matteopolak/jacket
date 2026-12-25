@@ -513,7 +513,12 @@ h2_send_response :: (ctx: *H2_Server_Stream, response: *Response) {
         array_add(*fields, .{ name = "content-length", value = tprint("%", length), id = .CONTENT_LENGTH });
     }
 
-    if !h2_send_headers(conn, stream.id, fields, !has_body) return;
+    // Waited for even with no body to follow: the head is queued like any other frame.
+    if !h2_wait_for_room(conn, stream) || !h2_send_headers(conn, stream.id, fields, !has_body) {
+        if response.source close_source(response.source);
+
+        return;
+    }
 
     if !has_body {
         stream.local_ended = true;

@@ -371,6 +371,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - `Subtitles` loads a script with very many sections without slowing down quadratically.
 - `Io.close(listener, now = true)` on io_uring releases the port when nothing is waiting in `accept`.
 - HTTP/2 servers survive late trailers on a reset upload, and reset an overlong body before the handler reads it.
+- The HTTP/2 server no longer queues bodyless answers without limit for a client that doesn't read.
 - Closing an HTTP client response while it is evicted no longer uses it after it is freed.
 - `Web` templates require `Html` in `srcdoc`, `style`, `http-equiv` and SVG animation attributes.
 - WebSocket connections no longer grow their buffers in a reader's or writer's temporary or arena memory.
