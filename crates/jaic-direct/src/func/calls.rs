@@ -431,8 +431,19 @@ fn call_with<T: TargetLower>(
                 loc: ArgLoc::Reg(r),
                 ..
             } => cx.take_reg(t, *r),
+            // Written by a bit move below (Windows variadic floats), so held from the start too.
+            ArgPlan::Scalar {
+                ty,
+                loc: ArgLoc::Reg(r),
+            } if RegClass::of(*ty) != r.class() => cx.take_reg(t, *r),
             _ => {}
         }
+    }
+
+    // As are the integer copies of Win64's variadic floats: the callee's address must not be
+    // left in one.
+    for &(_, r) in &plan.float_copies {
+        cx.take_reg(t, r);
     }
 
     // Memory first: each is stored as soon as it is in a register.
