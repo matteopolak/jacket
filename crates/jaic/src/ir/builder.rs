@@ -341,6 +341,32 @@ impl Builder {
         addr
     }
 
+    /// Makes `addr`, already used by instructions `block` dominates, the address of a new byte
+    /// slot, and has `block` clear it before anything else runs. For a flag that is found to be
+    /// needed only after the code that reads it has been emitted.
+    pub fn clear_flag_on_entry(&mut self, block: BlockId, addr: Val) {
+        let slot = self.slot(1, 1);
+        let zero = self.new_val(Ty::I8);
+        let insts = [
+            Inst::SlotAddr {
+                dst: addr,
+                slot,
+            },
+            Inst::IConst {
+                dst: zero,
+                ty: Ty::I8,
+                value: 0,
+            },
+            Inst::Store {
+                ty: Ty::I8,
+                addr,
+                value: zero,
+            },
+        ];
+
+        self.func.blocks[block.0 as usize].insts.splice(0..0, insts);
+    }
+
     /// Where the next instruction goes, for [`Builder::insts_since`].
     pub fn mark(&self) -> Mark {
         Mark {

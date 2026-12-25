@@ -710,7 +710,9 @@ impl Compiler {
         };
         let esize = self.size_of(elem, span)?;
         let idx = f.b.alloca(8, 8);
-        let removed = f.b.alloca(1, 1);
+        // Whether this iteration has removed its element. It gets a slot only if the body has
+        // a `remove`, which may come from a macro or inserted code.
+        let removed = f.b.new_val(Ty::Ptr);
         let load_count = |f: &mut FnCtx| match fixed {
             Some(n) => f.b.iconst(Ty::I64, n),
             None => f.b.load(Ty::I64, caddr),
@@ -751,9 +753,6 @@ impl Compiler {
         f.lifetime_branch(c, condition_span, body_block, exit);
         f.b.branch(c, body_block, exit);
         f.b.switch_to(body_block);
-        let not_removed = f.b.iconst(Ty::I8, 0);
-
-        f.b.store(Ty::I8, removed, not_removed);
         let data = if fixed.is_some() {
             caddr
         } else {
@@ -854,6 +853,12 @@ impl Compiler {
 
         f.loops.pop();
         result?;
+
+        if let Some(at) = f.removes.iter().position(|&flag| flag == removed) {
+            f.removes.swap_remove(at);
+            f.b.clear_flag_on_entry(body_block, removed);
+        }
+
         f.b.jump(step);
         f.b.switch_to(step);
         f.lifetime_iteration(

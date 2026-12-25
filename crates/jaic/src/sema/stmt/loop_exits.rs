@@ -78,9 +78,14 @@ impl Compiler {
             }
             LoopRemove::Unsupported(message) => return err(Code::RemoveUnsupported, span, message),
         };
+
         // array[it_index] = array[count-1]; count -= 1; it_index -= 1 (going forward: the
         // moved element is visited next; a reverse loop has already seen it). Once per
         // iteration: `it` is gone after the first, so a second `remove it` has nothing to do.
+        if !f.removes.contains(&removed) {
+            f.removes.push(removed);
+        }
+
         let done = f.b.load(Ty::I8, removed);
         let zero = f.b.iconst(Ty::I8, 0);
         let first = f.b.cmp(ir::CmpOp::Eq, Ty::I8, done, zero);

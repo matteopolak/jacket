@@ -373,5 +373,15 @@ main :: () {
 
     assert(chosen(S7.{}) == 7 && chosen(1, 2) == 100, "a large set with a bare T picked wrongly");
 
+    dropped: [5] int = .[1, 2, 3, 4, 5];
+    left: [] int = dropped;
+
+    for left {
+        #insert "if it == 2 then remove it;";
+        if it == 4 then remove it;
+    }
+
+    assert(left.count == 3, "remove from inserted code left %", left);
+
     print("ok\n");
 }

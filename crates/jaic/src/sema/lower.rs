@@ -245,6 +245,8 @@ pub struct FnCtx {
     /// The arguments of the call being resolved that are evaluated once it is chosen
     /// (`calls/order.rs`).
     pub(in crate::sema) postponed_args: Vec<usize>,
+    /// The removal flags of the loops being lowered that a `remove` reads.
+    pub(in crate::sema) removes: Vec<ir::Val>,
     pub(crate) lifetimes: Option<Box<crate::ide::lifetimes::LifetimeRecording>>,
     pub(crate) lifetime_nonuses: [Option<Span>; 2],
     pub(crate) lifetime_comparing: bool,
@@ -591,6 +593,7 @@ impl FnCtx {
             reused: None,
             call_hint: ir::InlineHint::Default,
             postponed_args: Vec::new(),
+            removes: Vec::new(),
             type_only: false,
             backtick_scope: None,
             hoisted_consts: HashSet::default(),
