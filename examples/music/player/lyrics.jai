@@ -51,7 +51,9 @@ parse_lyrics :: (text: string) -> [..] Lyric {
 
 free_lyrics :: (lyrics: *[..] Lyric) {
     for lyrics.* free(it.text);
-    array_free(lyrics.*);
+
+    // The array is left empty: the next track may have no lyrics file to fill it from.
+    array_reset(lyrics);
 }
 
 lyric_at :: (lyrics: [] Lyric, milliseconds: s64) -> s64 {

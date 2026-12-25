@@ -645,6 +645,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 
 #### Examples
 
+- `music` no longer shows freed lyrics for a track without any.
 - Fixes in the `game2d`, `chip8`, `imageview`, `music`, `traceview`, `seek` and chat examples.
 - The editor example asks before discarding unsaved changes or overwriting a file changed outside.
 - The engine redraws shadow maps only when the light's view or what casts them changes.

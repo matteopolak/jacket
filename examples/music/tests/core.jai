@@ -236,3 +236,12 @@ lrc_byte_order_mark_keeps_the_first_line :: () {
     expect_equal(lyrics[0].text, "first");
     expect_equal(lyrics[0].milliseconds, 1000);
 } @test
+
+freed_lyrics_are_empty :: () {
+    lyrics := parse_lyrics("[00:01.00]one\n");
+
+    expect_equal(lyrics.count, 1);
+    free_lyrics(*lyrics);
+    expect_equal(lyrics.count, 0);
+    free_lyrics(*lyrics);
+} @test
