@@ -263,7 +263,7 @@ backend_create_render_target :: (texture: *Texture) {
 is_supported :: (tf: Texture_Format) -> bool {
     description, known := describe_gl_format(tf, false);
     if !known return false;
-    if GL.gl.glGetString(GL.GL_VERSION) == null return false;
+    if !has_gl_context() return false;
 
     require_gl_texture_context();
     major, minor := GL.gl_get_version();
@@ -293,10 +293,17 @@ GL_Texture_State :: struct {
     unpack_buffer, skip_rows, skip_pixels, swap_bytes: s32;
 }
 
+// Whether an OpenGL context is current. macOS crashes on a GL call made before there is one, so CGL is asked there;
+// elsewhere GL is, which also counts a context that something other than the window system made.
+has_gl_context :: () -> bool {
+    #if OS == .MACOS return Contexts.current_native() != null;
+    else return GL.gl.glGetString(GL.GL_VERSION) != null;
+}
+
 // Every draw, clear and texture call checks the context, so the procedure table is resolved
 // only when the current context changes: resolving it looks up each GL entry point by name.
 require_gl_texture_context :: () {
-    assert(GL.gl.glGetString(GL.GL_VERSION) != null, "a current desktop OpenGL context is required");
+    assert(has_gl_context(), "a current desktop OpenGL context is required");
     native := Contexts.current_native();
 
     if native != loaded_gl_context {
@@ -358,14 +365,7 @@ upload_bitmap :: (texture: *Texture, bitmap: *Bitmap) -> bool {
     if !known return false;
     if (flags & .Render_Target) != 0 && description.compressed return false;
 
-    // macOS crashes on a GL call made before there is a context; elsewhere the call answers null.
-    #if OS == .MACOS {
-        has_context := Contexts.current_native() != null;
-    } else {
-        has_context := GL.gl.glGetString(GL.GL_VERSION) != null;
-    }
-
-    if !has_context {
+    if !has_gl_context() {
         context.logger("Simp: no OpenGL context is current: call set_render_target before loading a texture\n", context.logger_data, Log_Info.{ common_flags = .ERROR });
         return false;
     }

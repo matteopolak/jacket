@@ -22,6 +22,7 @@ main :: () {
     new_context.logger = keep_error;
 
     push_context new_context {
+        assert(!is_supported(.RGBA8)); // asking is safe then too
         assert(!texture_load_from_bitmap(*texture, *bitmap));
     }
 
