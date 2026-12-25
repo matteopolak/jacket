@@ -29,6 +29,7 @@ main :: () {
     root := trim_right(arguments[1], "/");
 
     replaces_the_file_whole(tprint("%/whole", root));
+    formats_a_file_once(tprint("%/once", root));
     print("ok\n");
 }
 
@@ -89,6 +90,14 @@ replaces_the_file_whole :: (directory: string) {
         expect(directory, "\"$JAIFMT\" locked.jai", 2);
         expect_file(directory, "locked.jai", MESSY);
     }
+}
+
+// Two workers must not hold one file, whatever names it was given by.
+formats_a_file_once :: (directory: string) {
+    put(directory, "src/a.jai", MESSY);
+    put(directory, "src/b.jai", MESSY);
+    expect(directory, "ln -s src/a.jai link.jai", 0);
+    expect(directory, "\"$JAIFMT\" --check src src/a.jai ./src/a.jai link.jai \"$PWD/src\"", 1, "src/a.jai:1\nsrc/b.jai:1\n");
 }
 
 //= stdout

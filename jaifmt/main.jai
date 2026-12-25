@@ -11,6 +11,7 @@
 #import "String";
 #import "File";
 #import "File_Utilities";
+#import "Hash_Table";
 #import "Sort";
 
 #import "Extensions/Jai_Format";
@@ -129,6 +130,7 @@ main :: () {
         }
     }
 
+    files = distinct_files(files);
     quick_sort(files, compare_strings);
 
     if options.jobs < 0 fatal_usage("--jobs must be at least 1");
@@ -294,6 +296,39 @@ collect_files :: (directory: string, explicit_config: *Format_Config, files: *[.
     visit_files(directory, true, *walk, visitor, visit_directories = true, follow_directory_symlinks = false);
 }
 
+// `paths` with each file once, however many paths lead to it: two workers on one file would undo each other's work. The
+// file's own path is kept over a symbolic link to it, so its messages and settings are those of the file.
+distinct_files :: (paths: [] string) -> [..] string {
+    kept: [..] string;
+    links: [..] string;
+    seen: Table(string, bool);
+
+    defer deinit(*seen);
+
+    for paths {
+        // A path the system cannot follow is kept as it is, and reading it reports why.
+        file, ok := get_absolute_path(it);
+
+        if ok && file != it {
+            array_add(*links, it);
+        } else if !table_contains(*seen, it) {
+            table_add(*seen, it, true);
+            array_add(*kept, it);
+        }
+    }
+
+    for links {
+        file, _ := get_absolute_path(it);
+
+        if table_contains(*seen, file) continue;
+
+        table_add(*seen, file, true);
+        array_add(*kept, it);
+    }
+
+    return kept;
+}
+
 // Prints what happened to one file and adds it to the totals. Called in file order, so output
 // does not depend on how the files were scheduled.
 report_outcome :: (outcome: Outcome, options: Options, totals: *Totals) {
@@ -350,6 +385,9 @@ check_ignored :: (file: string, explicit_config: *Format_Config) -> int {
 
 format_stdin :: (explicit_config: *Format_Config, range := "") -> int {
     source := read_all_stdin();
+
+    defer free(source);
+
     from, to: s64;
 
     if range.count {

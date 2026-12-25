@@ -15,7 +15,7 @@ target/jaifmt --stdin --range 120:240 < in.jai > out.jai   # only the statements
 
 `jacket fmt` runs `jaifmt` with your arguments as you wrote them.
 
-Paths are files or directories. A directory is searched for `*.jai`, skipping dot-directories and symlinks. With no path, `jaifmt` formats the directory of the `jacket.toml` nearest to the working directory, or the working directory if there is none. Flags are declared at the top of `jaifmt/main.jai` and parsed by [`Extensions/Args`](../extensions/args.md).
+Paths are files or directories. A directory is searched for `*.jai`, skipping dot-directories and symlinks. A file given more than once is formatted once. With no path, `jaifmt` formats the directory of the `jacket.toml` nearest to the working directory, or the working directory if there is none. Flags are declared at the top of `jaifmt/main.jai` and parsed by [`Extensions/Args`](../extensions/args.md).
 
 For each file, `jaifmt`:
 
