@@ -480,6 +480,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - Large `u16` and `u32` Postgres parameters no longer fail.
 - Postgres typed queries get nullable columns right with `rollup`, `cube`, `union`, outer joins and CTEs; run `prepare` again.
 - `Program_Print` no longer prints an extra `#foreign` after a variable's `#elsewhere`.
+- `Default_Metaprogram` accepts a folder in `-exe`, as `jaic` does.
 
 #### Bindings
 

@@ -75,6 +75,23 @@ fn default_metaprogram_options() {
         );
     }
 
+    // A folder in `-exe` is where the executable goes, as it is for jaic itself.
+    for (options, built) in [
+        (&["-exe", "out/app"][..], "out/app"),
+        (&["-output_path", "kept", "-exe", "sub/app"], "kept/sub/app"),
+    ] {
+        let output = run(options);
+
+        assert!(
+            output.status.success(),
+            "{options:?}: {}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        let built = dir.join(format!("{built}{}", std::env::consts::EXE_SUFFIX));
+
+        assert!(built.is_file(), "{options:?}");
+    }
+
     let missing = test_support::jaic!()
         .args(["-check", "meta.jai", "-", "-no_check", "-exe"])
         .current_dir(&dir)
