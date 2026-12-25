@@ -708,6 +708,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - `Gamepad` uses the next controller when one cannot be opened, instead of ending the program.
 - On Linux with ALSA, sound that runs dry for a moment goes on without an error.
 - Programs that print or allocate are smaller, and `print` and hash tables are faster.
+- `pow` with a negative whole exponent rounds once, so `pow(10.0, -22.0)` is `1.0e-22`.
 
 #### Bindings
 

@@ -709,19 +709,15 @@ pow :: (x: float64, y: float64) -> float64 {
     // jailint: allow(float_equality): testing for a whole number
     if floor(y) == y && abs(y) < 2147483648.0 {
         n := cast(u32) abs(y);
-        base := x;
+        result := whole_power(x, n);
 
-        if y < 0 base = 1 / x;
+        if y > 0 return result;
 
-        result: float64 = 1;
+        // One division at the end rounds once. When the power is out of range, the inverted base still reaches the
+        // smallest results.
+        if abs(result) >= 2.2250738585072014e-308 && !isinf(result) return 1 / result;
 
-        while n > 0 {
-            if (n & 1) != 0 result *= base;
-            n >>= 1;
-            if n > 0 base *= base;
-        }
-
-        return result;
+        return whole_power(1 / x, n);
     }
 
     neg := signbit(x) != 0;
@@ -1018,6 +1014,21 @@ toward_zero :: inline (x: $T) -> T {
     bits := cast(*Bits) *result;
 
     bits.* -= 1;
+
+    return result;
+}
+
+// `x` multiplied by itself `n` times.
+whole_power :: (x: float64, n: u32) -> float64 {
+    result: float64 = 1;
+    base := x;
+    left := n;
+
+    while left > 0 {
+        if (left & 1) != 0 result *= base;
+        left >>= 1;
+        if left > 0 base *= base;
+    }
 
     return result;
 }
