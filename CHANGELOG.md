@@ -185,6 +185,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 
 #### Language and compiler
 
+- A polymorphic procedure can again be passed to a `$f` procedure parameter.
 - A typed integer constant compared with a float literal no longer rounds to `float32`.
 - Array literals with a `#run` value no longer reject numbers that fit in another order.
 - A `#run` result pointing one past a global array now keeps that address.

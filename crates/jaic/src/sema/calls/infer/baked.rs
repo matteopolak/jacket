@@ -218,6 +218,15 @@ impl Compiler {
                 Operand::Const {
                     value, ..
                 } => value,
+                // A polymorphic procedure is made for the type the parameter asks for, where that
+                // is known (`$f: (int, int) -> int`, or `(T, T) -> bool` once `T` is bound).
+                Operand::Procs(p)
+                    if p.iter().any(|&id| self.proc(id).is_poly)
+                        && let Some(Ok(want)) =
+                            param.ty.as_ref().map(|t| self.eval_type(type_scope, t)) =>
+                {
+                    self.const_value_of_operand(arg.scope, Operand::Procs(p), want, arg.span)?
+                }
                 Operand::Procs(p) if p.len() == 1 => Value::Proc(p[0]),
                 Operand::Procs(p) if !self.proc(p[0]).is_poly => {
                     Value::Proc(self.overload_for_baked(&p, param, def_scope, arg.span)?)

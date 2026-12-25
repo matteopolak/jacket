@@ -276,5 +276,12 @@
     "mode": "interp",
     "expected_stdout": "ok\n",
     "covers": "the type of computed and literal constants does not depend on their order"
+  },
+  {
+    "name": "baked-polymorphic",
+    "main": "cases/baked-polymorphic/main.jai",
+    "mode": "interp",
+    "expected_stdout": "6 true 8\n3\n",
+    "covers": "a polymorphic procedure given for a constant procedure parameter"
   }
 ]
