@@ -217,6 +217,11 @@ class CloseTests(unittest.TestCase):
         self.assertTrue(answered)
         self.assertEqual(clicks, [(140, 240), ("left", True), ("left", False)])
 
+    def test_the_engine_editor_names_the_button_after_what_was_asked(self):
+        answered, clicks = self.run_asked(["Cancel", "Close Without Saving"])
+        self.assertTrue(answered)
+        self.assertEqual(clicks, [(140, 240), ("left", True), ("left", False)])
+
     def test_the_click_goes_by_the_window_size_of_the_report_it_reads(self):
         # The window was resized after the last report of an action: macOS counts a button's place down from the
         # top of the content, which it finds from the reported height.

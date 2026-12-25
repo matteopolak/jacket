@@ -103,7 +103,8 @@ RULES = [
 
 
 # The answer to a program that asks, when its window is closed, whether to lose unsaved changes.
-DISCARD_LABEL = "Discard changes"
+# The engine editor names its button after what was asked, which here is closing.
+DISCARD_LABELS = ("Discard changes", "Close Without Saving")
 
 
 def forbidden(widget, platform):
