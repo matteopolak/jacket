@@ -100,6 +100,7 @@ main :: () {
         test_scram_exchange_order();
         test_cancel_has_a_deadline();
         test_pool_closed_under_a_waiter();
+        test_timed_out_health_check_wakes_a_waiter();
         print("ok\n");
     });
 }
@@ -639,6 +640,101 @@ wipe_pool_on_free :: (mode: Allocator_Mode, size: s64, old_size: s64, old_memory
     }
 
     return underlying.proc(mode, size, old_size, old_memory, underlying.data);
+}
+
+// A health check that the borrower ran out of time for gives the connection back to whoever else is waiting.
+pings: int;
+
+test_timed_out_health_check_wakes_a_waiter :: () {
+    listener, error := Io.tcp_listen("127.0.0.1:0");
+
+    assert(error == .NONE);
+
+    server := Io.spawn((listener: Io.Tcp_Listener) {
+        while true {
+            tcp, accept_error := Io.accept(listener);
+
+            if accept_error != .NONE return;
+
+            Io.spawn((tcp: Io.Tcp_Stream) {
+                greeting := u8.[#char "R", 0, 0, 0, 8, 0, 0, 0, 0, #char "Z", 0, 0, 0, 5, #char "I"];
+                ready := u8.[#char "Z", 0, 0, 0, 5, #char "I"];
+                buffer: [512] u8;
+
+                Io.read(Io.reader_of(tcp), buffer);
+                Io.write(Io.writer_of(tcp), greeting);
+
+                while true {
+                    count, read_error := Io.read(Io.reader_of(tcp), buffer);
+
+                    if read_error != .NONE || count == 0 break;
+
+                    // The first Sync is never answered.
+                    if buffer[0] != #char "S" continue;
+
+                    pings += 1;
+
+                    if pings > 1 Io.write(Io.writer_of(tcp), ready);
+                }
+
+                Io.close(tcp);
+            }, tcp);
+        }
+    }, listener);
+
+    address, _ := Io.local_address(listener);
+    config, parse_error := Pg.parse_config(tprint("postgres://u@127.0.0.1:%/d?sslmode=disable", address.port));
+
+    assert(parse_error.kind == .NONE);
+
+    pool, pool_error := Pg.create_pool(config, .{ max_size = 1, health_check_after = 0, acquire_timeout = 10_000 });
+
+    assert(pool_error.kind == .NONE, Pg.error_text(pool_error));
+
+    c, acquire_error := Pg.acquire(pool);
+
+    assert(acquire_error.kind == .NONE, Pg.error_text(acquire_error));
+    Pg.release(pool, c);
+    Io.sleep(5);
+
+    Waiter :: struct {
+        pool: *Pg.Pool;
+        done: bool;
+    }
+
+    impatient := Waiter.{ pool = pool };
+    patient := Waiter.{ pool = pool };
+
+    Io.spawn((waiter: *Waiter) {
+        Io.with_deadline(100, #code {
+            _, timed_out := Pg.acquire(waiter.pool);
+
+            assert(timed_out.kind == .TIMED_OUT, Pg.error_text(timed_out));
+        });
+        waiter.done = true;
+    }, *impatient);
+
+    Io.sleep(20);
+
+    Io.spawn((waiter: *Waiter) {
+        got, waited := Pg.acquire(waiter.pool);
+
+        assert(waited.kind == .NONE, Pg.error_text(waited));
+        Pg.release(waiter.pool, got);
+        waiter.done = true;
+    }, *patient);
+
+    for 1..300 {
+        if patient.done break;
+        Io.sleep(10);
+    }
+
+    assert(impatient.done && patient.done, "the second borrower was not told the connection is free");
+
+    Pg.close(pool);
+    Pg.free(*config);
+    Io.cancel(server);
+    Io.close(listener);
 }
 
 // A pool closed while a fiber waits in `acquire` outlives that wait, even when the last borrowed connection is broken.

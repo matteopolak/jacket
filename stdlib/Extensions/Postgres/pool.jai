@@ -353,6 +353,7 @@ take_connection :: (pool: *Pool) -> *Connection, Pg_Error {
                 if error.kind == .TIMED_OUT || error.kind == .CANCELED {
                     // The borrower ran out of time, not the connection.
                     array_add(*pool.idle, entry);
+                    Io.notify_one(*pool.changed);
                     return null, error;
                 }
 
