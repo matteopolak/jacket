@@ -296,6 +296,7 @@ ws_connect :: (url: string, options := Ws_Options.{}) -> Ws_Connection, Ws_Error
     connection.state.codec.role = .CLIENT;
     connection.state.codec.limits = config.limits;
     connection.state.codec.compression = compression;
+    keep_buffers(*connection);
     connection.options = config;
     connection.protocol = copy_string(protocol);
     connection.state.link = upgrade.link;
@@ -463,6 +464,15 @@ Upgrade_State :: struct {
     protocol: string;
 }
 
+// The buffers grow during whichever read or write needs them to, under an allocator that may not last as long as the
+// connection.
+keep_buffers :: (connection: *Ws_Connection) {
+    connection.state.dictionary.allocator = context.allocator;
+    connection.state.codec.state.message.allocator = context.allocator;
+    connection.state.codec.state.control.allocator = context.allocator;
+    connection.state.codec.state.dictionary.allocator = context.allocator;
+}
+
 serve_websocket :: (link: Http.Link, pending: [] u8, data: *void) {
     state := cast(*Upgrade_State) data;
     connection: Ws_Connection;
@@ -472,6 +482,7 @@ serve_websocket :: (link: Http.Link, pending: [] u8, data: *void) {
     connection.protocol = copy_string(state.protocol);
     connection.state.codec.limits = state.config.limits;
     connection.state.codec.compression = state.compression;
+    keep_buffers(*connection);
     defer free(*connection);
     if state.typed state.typed(*connection, state.data);
     else state.plain(*connection);
