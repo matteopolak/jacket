@@ -361,6 +361,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 #### Standard library
 
 - On macOS, writing to a child process that closed its input no longer kills a threaded program.
+- Memory viewer updates no longer stall after many allocations.
 - A running memory viewer sees a program's next run on Linux and macOS.
 - rpmalloc allocations no longer slow down sharply as the number of live blocks grows.
 - rpmalloc `.DESTROY_HEAP` frees the blocks still allocated from the heap.

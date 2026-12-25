@@ -83,15 +83,15 @@ visualization_complete_events :: (events: *Visualization_Event, success: bool) {
             } else {
                 frame_allocations -= 1;
                 frame_allocated_bytes -= cast(u64) event.bytes;
-                record := debug_records;
-                while record {
-                    if !record.heap && record.memory == event.memory && record.ordinal == event.ordinal {
+
+                // Looked up in the index of live ranges, not searched for in the list: an update has an event
+                // for every allocation since the last one.
+                for block: bool.[false, true] {
+                    record := find_debug_allocation_locked(event.memory, false, block);
+                    if record && record.ordinal == event.ordinal {
                         record.frame_allocations -= 1;
                         record.frame_bytes -= event.bytes;
-                        break;
                     }
-
-                    record = record.next;
                 }
             }
 
