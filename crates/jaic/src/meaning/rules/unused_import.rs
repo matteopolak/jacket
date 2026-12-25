@@ -8,12 +8,13 @@
 //! or when any identifier in the files that can see the import is a name the module
 //! exports (a guard for code the compiler did not check). A named import
 //! (`M :: #import "X"`) is used when `M` is. Imports with module parameters, imports of
-//! modules with `#program_export` (they add entry points), and files with bodies the
-//! compiler could not check completely are not reported, except for named imports.
+//! modules that act by being imported (`#program_export`, `#add_context`, a top-level
+//! `#run`), and files with bodies the compiler could not check completely are not reported,
+//! except for named imports.
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use crate::ast::{File, Import, ImportSource, StmtKind as S};
+use crate::ast::{File, Import, ImportSource, Stmt, StmtKind as S};
 use crate::fxhash::{HashMap, HashSet};
 use crate::intern::Sym;
 use crate::lexer::{Comment, Tok};
@@ -36,7 +37,7 @@ pub struct Unused {
 #[derive(Default)]
 pub struct ModuleFacts {
     identifiers: HashMap<ModuleId, Arc<HashMap<Sym, usize>>>,
-    entry_points: HashMap<ModuleId, bool>,
+    acting: HashMap<ModuleId, bool>,
     pub kept: Kept,
 }
 
@@ -262,7 +263,7 @@ pub fn prepare(
                         && !crate::meaning::site::generated(text, tokens, comments)
                         && crate::meaning::site::all_bodies_clean(compiler, ast)
             })
-            || exports_entry_points(compiler, cache, m)
+            || acts_by_itself(compiler, cache, m)
         {
             continue;
         }
@@ -330,31 +331,44 @@ fn entry(
     None
 }
 
-/// The module adds program entry points (`#program_export`): importing it has an effect.
-fn exports_entry_points(compiler: &Compiler, cache: &mut ModuleFacts, m: ModuleId) -> bool {
-    if let Some(&exports) = cache.entry_points.get(&m) {
-        return exports;
+/// Importing the module does something whether or not one of its names is written: it adds
+/// entry points (`#program_export`) or context members (`#add_context`, used as
+/// `context.member`), or runs code (a top-level `#run`).
+fn acts_by_itself(compiler: &Compiler, cache: &mut ModuleFacts, m: ModuleId) -> bool {
+    if let Some(&acts) = cache.acting.get(&m) {
+        return acts;
     }
 
-    // Whether any file of the module writes the directive, by its text: lexing every file of a
-    // library module for it is the dearest thing this rule does, and a mention in a comment
-    // only makes it hold back.
-    let exports = compiler
+    // The text first: lexing every file of a library module is the dearest thing this rule
+    // does, and most files write none of these. A mention of the first two in a comment only
+    // makes the rule hold back.
+    let acts = compiler
         .src
         .files
         .iter()
         .filter(|f| f.module == m)
         .any(|f| {
-            compiler
-                .src
-                .sources
-                .get(f.id)
-                .text
-                .contains("#program_export")
+            let text = &compiler.src.sources.get(f.id).text;
+
+            text.contains("#program_export")
+                || text.contains("#add_context")
+                || text.contains("#run")
+                    && crate::parser::parse_file(f.id, text)
+                        .map_or(true, |ast| runs_at_top(&ast.stmts))
         });
 
-    cache.entry_points.insert(m, exports);
-    exports
+    cache.acting.insert(m, acts);
+    acts
+}
+
+/// A `#run` statement at file scope, in an `#if` too.
+fn runs_at_top(stmts: &[Stmt]) -> bool {
+    stmts.iter().any(|s| match &s.kind {
+        S::Run(_) => true,
+        S::Block(b) => runs_at_top(&b.stmts),
+        S::StaticIf(i) => runs_at_top(&i.then_branch) || runs_at_top(&i.else_branch),
+        _ => false,
+    })
 }
 
 /// How often each identifier is written in the files of `module`, including files they

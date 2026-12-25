@@ -211,6 +211,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - VS Code stops tests started from a lens, opens generated code and survives builds that print a lot.
 - In `#insert` replacements, `return` leaves the macro, and backticks and `remove` work.
 - Members below their type's alignment (`#align`, `#no_padding`) no longer fault on strict-alignment targets.
+- `unused_import` no longer removes an import that adds a context member or runs code.
 - An invalid memory access in compile-time code is reported at its own line, not at the last call's.
 - A build program run with `-cache` uses an edited standard library file, not the version it kept.
 - The report of an invalid memory access in compile-time code always lists the calls around it.

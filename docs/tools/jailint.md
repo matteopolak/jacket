@@ -709,7 +709,7 @@ Reports a number with no `_` that has six or more decimal digits, eight or more 
 Ranges include their end, so `0..n-1` visits the `n` indices below `n`, but with an unsigned `n` of `0` the end wraps around (or stops the program, with overflow checks on) instead of giving an empty loop.
 
 ### unused_import
-Reports an import nothing went through. An unnamed one counts as used if any lookup went through it, or, to be safe with unchecked code, if your files mention a name it exports.
+Reports an import nothing went through. An unnamed one counts as used if any lookup went through it, or, to be safe with unchecked code, if your files mention a name it exports. An unnamed import of a module with `#add_context` or a top-level `#run` is never reported: importing it has an effect.
 
 ### unused_note
 Off by default. A note counts as read when compile-time code of the check loaded, copied or compared equal its text (note readers). These notes are not reported:
