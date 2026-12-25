@@ -345,15 +345,23 @@ patch_display_list :: (ui: *UI_State, dirty: [] *Node) -> bool {
         clip := clip_around(ui, it);
 
         for cmd, i: it.cmds {
-            written := cmd;
-            if cmd.kind == .CLIP_RESTORE written = .{ kind = .CLIP, rect = clip };
-
-            ui.draw.cmds[it.cmd_start + i] = written;
+            ui.draw.cmds[it.cmd_start + i] = clipped_to(cmd, clip);
             ui.stats.commands_written += 1;
         }
     }
 
     return true;
+}
+
+// A node's own command as the frame's list holds it: its clips stay inside `around`, the clip in force
+// around the node, and the end of one goes back to it.
+clipped_to :: (cmd: Draw_Cmd, around: UI_Rect) -> Draw_Cmd {
+    if cmd.kind == .CLIP_RESTORE return .{ kind = .CLIP, rect = around };
+
+    result := cmd;
+    if cmd.kind == .CLIP result.rect = intersect(cmd.rect, around);
+
+    return result;
 }
 
 // The clip the commands of `node` are drawn under: the clips of its ancestors, innermost last.
@@ -430,17 +438,10 @@ assemble_node :: (ui: *UI_State, node: *Node, parent_opacity: float) {
     node.placed_len = node.cmds.count;
     ui.stats.commands_written += node.cmds.count;
 
-    for cmd: node.cmds {
-        if cmd.kind != .CLIP_RESTORE {
-            array_add(*list.cmds, faded(cmd, opacity));
-            continue;
-        }
+    around := UI_Rect.{ 0, 0, ui.size.x, ui.size.y };
+    if list.clips.count around = list.clips[list.clips.count - 1];
 
-        rect := UI_Rect.{ 0, 0, ui.size.x, ui.size.y };
-        if list.clips.count rect = list.clips[list.clips.count - 1];
-
-        array_add(*list.cmds, .{ kind = .CLIP, rect = rect });
-    }
+    for cmd: node.cmds array_add(*list.cmds, faded(clipped_to(cmd, around), opacity));
 
     clip := node.style.clip || node.scrolls;
 

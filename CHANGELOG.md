@@ -360,6 +360,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - `Extensions/Tls` writes queued behind a failed send report the failure instead of success.
 - Postgres `sslmode=verify-ca` without a root certificate is an error, not a connection that accepts any host.
 - `Io.close(listener, now = true)` on io_uring releases the port when nothing is waiting in `accept`.
+- Clips pushed by custom `Extensions/UI` painting stay inside the surrounding scroll views.
 - The down arrow in a `GetRect` text input keeps typed text.
 - `font_metrics` follows `set_scale`.
 - `resize` with `.BOX` averages evenly at large downscaling ratios.
