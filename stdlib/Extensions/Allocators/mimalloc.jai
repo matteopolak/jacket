@@ -129,5 +129,5 @@
     #import "Basic";
     Debug_Context :: #import "internal/basic-context";
 
-    #import "internal/bindings/mimalloc";
+    #import "Extensions/Bindings/Mimalloc";
 }

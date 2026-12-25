@@ -134,7 +134,6 @@ MODULES = {
     'nvidia_aftermath': ['nsight_aftermath', 'mingw_w64', 'vulkan_headers', 'debian_sysroot'],
     'Curl': ['curl', 'debian_sysroot'],
     'ImGui': ['imgui', 'debian_sysroot'],
-    'mimalloc': ['mimalloc'],
     'rpmalloc2': ['rpmalloc2'],
     'WebGPU': ['webgpu_headers'],
     # Our own C libraries: the header beside the source (a library of sources.json, not a source).
@@ -152,7 +151,7 @@ MODULES = {
 }
 
 # Modules written below another folder of the stdlib than their own name.
-FOLDERS = {'mimalloc': 'internal/bindings/mimalloc', 'rpmalloc2': 'internal/bindings/rpmalloc2', 'WebGPU': 'Extensions/WebGPU',
+FOLDERS = {'rpmalloc2': 'internal/bindings/rpmalloc2', 'WebGPU': 'Extensions/WebGPU',
            'Audio_Output': 'internal/bindings/audio-output', 'Portable_Watch': 'internal/bindings/portable-watch', 'Callback_Context': 'internal/bindings/callback-context',
            'Debug_Native': 'internal/bindings/debug-native', 'Check_Native': 'internal/bindings/check-native',
            'Clipboard_X11': 'internal/bindings/clipboard-x11', 'Crash_Posix': 'internal/bindings/crash-posix',
@@ -1144,7 +1143,7 @@ def main():
             if module == 'mbedtls':
                 folder = 'internal/bindings/mbedtls'
                 outputs = [('module.jai', 'OS', [macos_target()] if sys.platform == 'darwin' else [])]
-            if module in ('mimalloc', 'rpmalloc2'):
+            if module == 'rpmalloc2':
                 outputs = [('module.jai', 'OS', [])]
             if module == 'rpmalloc':
                 folder = 'internal/bindings/rpmalloc-sdk'

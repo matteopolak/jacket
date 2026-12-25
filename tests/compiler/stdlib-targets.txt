@@ -337,7 +337,7 @@ rpmalloc linux-x86: internal/bindings/rpmalloc-sdk/module.jai: #assert failed: T
 
 # Declarations with the layouts of 64-bit CPUs alone. Their recipes have the layouts of each target: the lines go when
 # the modules import those.
-Extensions/Allocators linux-x86: internal/bindings/mimalloc/module.jai: #assert failed: `(size_of(mi_heap_area_s) == 56)` is false
+Extensions/Allocators linux-x86: ../bindings/any/Extensions/Bindings/Mimalloc/declarations.jai: #assert failed: `(size_of(mi_heap_area_s) == 56)` is false
 Extensions/Font linux-x86: harfbuzz/declarations.jai: #assert failed: `(size_of(hb_color_line_t) == 104)` is false
 Extensions/UI linux-x86: harfbuzz/declarations.jai: #assert failed: `(size_of(hb_color_line_t) == 104)` is false
 harfbuzz linux-x86: harfbuzz/declarations.jai: #assert failed: `(size_of(hb_color_line_t) == 104)` is false

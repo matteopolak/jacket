@@ -1177,14 +1177,6 @@ MODULES :: Module.[
         typedef_enums_from_constants = true,
         library = "libwgpu",
     },
-    // The allocator `Extensions/Allocators` binds, read from the release it is built with.
-    .{
-        name = "mimalloc",
-        folder = "mimalloc/include",
-        headers = .["mimalloc.h"],
-        library = "libmimalloc",
-        preamble = "libmimalloc :: #library,system \"mimalloc\";",
-    },
     // The allocator `Extensions/Allocators` binds beside mimalloc, renamed so that it links with `rpmalloc`'s 1.4.
     .{
         name = "rpmalloc2",

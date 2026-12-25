@@ -4,7 +4,7 @@ The stdlib modules that bind a C library (lz4, the stb libraries, meshoptimizer,
 
 - Every source is pinned in `tools/bindings/sources.json` ([header sources](#header-sources)). A library the release builds uses the pin its build uses, so its bindings describe the same version that ships (native libraries).
 
-`stb_image_resize`, `stb_image_write` and `xxHash` are small hand-written modules around `Extensions/Bindings/<Name>`, whose default declarations are in `bindings/any`. The [recipe](../../tools/recipes.md) of each writes them: `python3 tools/bindings/default_declarations.py xxhash`.
+`stb_image_resize`, `stb_image_write` and `xxHash` are small hand-written modules around `Extensions/Bindings/<Name>`, whose default declarations are in `bindings/any`. The [recipe](../../tools/recipes.md) of each writes them: `python3 tools/bindings/default_declarations.py xxhash`. `Extensions/Allocators` imports `Extensions/Bindings/Mimalloc` the same way.
 
 Each generated file starts with the pins it came from. Edit the generator, never the file.
 
@@ -192,8 +192,6 @@ A part is `<part>/module.jai` (loads `declarations/<system>.jai`, the one genera
 `Android`, `Android/AAudio`, `Android/EGL` and `Android/GLES` are generated from the same NDK sysroot, for arm64, with the native app glue header as the first header of `Android`. `Android` covers the `android/*`, `camera/*` and `media/*` headers, `Android/AAudio` the `aaudio/` headers, `Android/EGL` the `EGL/` and `KHR/` headers and `Android/GLES` the OpenGL ES 2 headers (`GLES2/gl2.h` and `gl2ext.h`). The module's own `glue.jai` names the glue's callback types and, when the program links the C glue, its three `android_app_*` command functions. `Android/EGL/handles.jai` defines the `EGL_NO_*` handles, which the header spells with a function-like macro that the generator does not expand.
 
 `internal/bindings/rpmalloc-sdk` is generated from the pinned `rpmalloc.h`, read with `RPMALLOC_FIRST_CLASS_HEAPS` and `RPMALLOC_CONFIGURABLE` set as the SDK is built. `generate.py` writes the records and constants once and binds each function once per built profile in `tools/binding_providers/ci-rpmalloc-profiles.json`, to that profile's library and symbol name. `rpmalloc_set_main_thread` is bound beside them, because `rpmalloc.c` exports it and the header does not declare it.
-
-`internal/bindings/mimalloc` is generated from the pinned `mimalloc.h`, the allocator `Extensions/Allocators` calls through it.
 
 `internal/bindings/mbedtls` is generated from the mbedTLS headers the `Extensions/Tls` module and keyed digests use (`ssl.h`, `x509.h`, `x509_crt.h`, `x509_crl.h`, `pk.h`, `md.h`, `hkdf.h`, `constant_time.h`, `error.h`, `net_sockets.h`) and from `tools/bindings/recipes/mbedtls/jai_mbedtls.h`, which declares the C glue the library is built with. The library's other headers are read for the types these name. It is read with the `jai_mbedtls_config.h` the library is built with, so its layouts are the built library's. One file serves every system and CPU: `generate.py` also reads the headers for macOS x64, Windows x64 and arm64, and Linux x64, arm64, powerpc64 and s390x, and stops with the first difference when one reading differs from the host's. The functions of `net_sockets.h`, which the library is built without, and the RSA context with the platform's mutex, which only an inline function names, are left out. The module has HMAC (`mbedtls_md_hmac`), HKDF (`mbedtls_hkdf`) and the constant-time comparison (`mbedtls_ct_memcmp`) for the modules that import it.
 
