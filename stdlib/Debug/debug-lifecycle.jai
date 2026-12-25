@@ -83,7 +83,7 @@ trace_assert :: (loc: Source_Code_Location, message: string) -> bool {
 Runtime :: #import "Runtime_Support";
 
 Debug_Native :: #import "internal/bindings/debug-native";
-Crash_Restore :: #import "internal/crash-restore";
+End_Restore :: #import "internal/end-restore";
 
 lifecycle_enable :: Debug_Native.developer_debug_enable_handlers;
 lifecycle_disable :: Debug_Native.developer_debug_disable_handlers;
@@ -97,7 +97,7 @@ deliver_crash :: (trace: *string, count: s64, data: *void) #c_call {
     memcpy(*snapshot, data, size_of(#Context));
 
     push_context snapshot {
-        if Crash_Restore.on_crash Crash_Restore.on_crash();
+        if End_Restore.on_end End_Restore.on_end();
 
         if crash_handler crash_handler(.{ count, trace });
         else for frame: ([] string).{ count, trace } {

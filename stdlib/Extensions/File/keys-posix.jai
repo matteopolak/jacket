@@ -26,7 +26,7 @@ sys_start_key_input :: () -> Fs_Failure {
 
     mode_changed = true;
     // `Debug`'s crash handler exits without calling the handler before it.
-    Crash_Restore.on_crash = restore_at_exit;
+    End_Restore.on_end = restore_at_exit;
 
     if Terminal.tcsetattr(0, Terminal.TCSANOW, *raw_mode) != 0 {
         failure := system_failure("");
@@ -75,7 +75,7 @@ Signals :: #import "internal/bindings/posix/signals";
 Stdlib :: #import "internal/bindings/posix/stdlib";
 Poll :: #import "internal/bindings/posix/poll";
 Errno :: #import "internal/bindings/posix/errno";
-Crash_Restore :: #import "internal/crash-restore";
+End_Restore :: #import "internal/end-restore";
 
 // How long the rest of an escape sequence may take to follow its ESC. A person cannot type that fast.
 SEQUENCE_WAIT_MS :: 50;

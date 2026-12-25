@@ -9,8 +9,9 @@ sys_start_key_input :: () -> Fs_Failure {
 
     key_console = console;
 
-    // The program can end by Ctrl+C or a closed window, by `exit`, or by a crash. `Debug`'s crash handler does not
-    // call the filter before it, so it is told separately.
+    // The program can end by Ctrl+C or a closed window, by returning from `main`, by `exit` or by a crash. `exit`
+    // ends the process without the C runtime's handlers, and `Debug`'s crash handler does not call the filter
+    // before it, so both are told separately.
     if !end_watched {
         end_watched = true;
         Kernel.SetConsoleCtrlHandler(restore_on_control, 1);
@@ -19,7 +20,7 @@ sys_start_key_input :: () -> Fs_Failure {
     }
 
     mode_changed = true;
-    Crash_Restore.on_crash = restore_at_exit;
+    End_Restore.on_end = restore_at_exit;
     repeats = 0;
     high_half = 0;
 
@@ -63,15 +64,13 @@ sys_read_key :: (timeout_ms: s64) -> Key_Press, bool {
 
         if Kernel.ReadConsoleInputW(key_console, *record, 1, *count) == 0 || count == 0 return .{}, false;
 
-        if record.EventType == Kernel.KEY_EVENT {
-            press, known := decode(record.Event.KeyEvent);
+        press, known, count_again := decode(record);
 
-            if known {
-                repeated = press;
-                repeats = max(cast(s64) record.Event.KeyEvent.wRepeatCount - 1, 0);
+        if known {
+            repeated = press;
+            repeats = count_again;
 
-                return press, true;
-            }
+            return press, true;
         }
     }
 
@@ -82,7 +81,7 @@ sys_read_key :: (timeout_ms: s64) -> Key_Press, bool {
 
 Kernel :: #import "internal/bindings/windows-api/kernel";
 C_Runtime :: #import "internal/bindings/c-runtime-windows";
-Crash_Restore :: #import "internal/crash-restore";
+End_Restore :: #import "internal/end-restore";
 
 RIGHT_ALT :: 0x01;
 LEFT_ALT :: 0x02;
@@ -127,12 +126,19 @@ restore_at_exit :: () #c_call {
     restore();
 }
 
-decode :: (event: Kernel.KEY_EVENT_RECORD) -> Key_Press, bool {
-    unit := event.uChar.UnicodeChar;
+// The key press `record` tells of, whether it tells of one, and how many times more the key repeated.
+decode :: (record: Kernel.INPUT_RECORD) -> Key_Press, bool, s64 {
+    if record.EventType != Kernel.KEY_EVENT return .{}, false, 0;
+
+    event := record.Event.KeyEvent;
     virtual := event.wVirtualKeyCode;
 
-    // A character composed with Alt and the number pad arrives as Alt is let go.
-    if !event.bKeyDown && !(virtual == 0x12 && unit) return .{}, false;
+    // Of the keys let go, only Alt can carry a character: one composed on the number pad.
+    if !event.bKeyDown && virtual != 0x12 return .{}, false, 0;
+
+    unit := event.uChar.UnicodeChar;
+
+    if !event.bKeyDown && !unit return .{}, false, 0;
 
     state := event.dwControlKeyState;
     press: Key_Press;
@@ -161,18 +167,18 @@ decode :: (event: Kernel.KEY_EVENT_RECORD) -> Key_Press, bool {
 
             // With Ctrl the console gives a control code, or nothing: the key's own letter or digit says more.
             if code < 32 {
-                if !press.ctrl return .{}, false;
+                if !press.ctrl return .{}, false, 0;
 
                 if virtual >= #char "A" && virtual <= #char "Z" code = virtual + 32;
                 else if virtual >= #char "0" && virtual <= #char "9" || virtual == 0x20 code = virtual;
                 else if code code += 0x40;
-                else return .{}, false;
+                else return .{}, false, 0;
             }
 
             if code >= 0xD800 && code <= 0xDBFF {
                 high_half = unit;
 
-                return .{}, false;
+                return .{}, false, 0;
             }
 
             if code >= 0xDC00 && code <= 0xDFFF {
@@ -191,5 +197,5 @@ decode :: (event: Kernel.KEY_EVENT_RECORD) -> Key_Press, bool {
             press.shift = false;
     }
 
-    return press, true;
+    return press, true, max(cast(s64) event.wRepeatCount - 1, 0);
 }
