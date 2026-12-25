@@ -1260,6 +1260,8 @@
 {"declaration": "Float16.float32_to_float16", "key": "dirthutgames/emberborn-voxel", "locator": "src/voxel/voxel_volume.jai:45", "tier": "code", "date": "2026-01-02"}
 {"declaration": "Float16.float32_to_float16", "key": "kevinw/jai-gpu", "locator": "ir_pipeline/spv_binary_module.jai:757", "tier": "code", "date": "2026-04-22"}
 {"declaration": "Float16.float32_to_float16", "key": "kevinw/peel", "locator": "modules/Gizmo/module.jai:207", "tier": "code", "date": "2026-05-08"}
+{"declaration": "GL.gl", "key": "4iwen/jai-glfw", "locator": "examples/window.jai:29", "tier": "code", "date": "2026-02-06"}
+{"declaration": "GL.gl", "key": "ivo-balbaert/the_way_to_jai", "locator": "examples/33/33.5_gl_sdl.jai:29", "tier": "code", "date": "2026-06-11"}
 {"declaration": "GL.gl_load", "key": "4iwen/jai-glfw", "locator": "examples/window.jai:29", "tier": "code", "date": "2026-02-06"}
 {"declaration": "GL.gl_load", "key": "ivo-balbaert/the_way_to_jai", "locator": "examples/33/33.5_gl_sdl.jai:29", "tier": "code", "date": "2026-06-11"}
 {"declaration": "GL.gl_load", "key": "thegag96/jai-egl", "locator": "main.jai:71", "tier": "code", "date": "2026-08-27"}

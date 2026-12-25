@@ -1,0 +1,10 @@
+// gl 2026.10.6-6af574a1, written by jacket from its recipe. Do not edit.
+
+#if OS == .WINDOWS {
+    #load "../declarations/windows.jai";
+} else #if OS == .LINUX {
+    #load "../declarations/linux.jai";
+} else {
+    #load "../declarations/macos.jai";
+}
+#load "../procedures.jai";

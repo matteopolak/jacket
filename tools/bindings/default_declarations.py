@@ -5,7 +5,8 @@ A module of the standard library that wraps a library imports `Extensions/Bindin
 built for its platform; a checkout and a compile for another platform read the text here (docs/tools/recipes.md). The
 text is what the recipe gives, except for the library it names when jacket builds it: the one the release keeps in
 `native-libs/<platform>`. A library of the system keeps its name, and one fill reads its headers for every system: where
-their texts differ, each is `declarations/<os>.jai` and `module.jai` loads that of the target.
+their texts differ, each is `declarations/<os>.jai` and `module.jai` loads that of the target. The other files of a module, such as a procedure
+table, are split the same way.
 
 A record's layout follows the CPU, so the headers are also read for the 32-bit Linux CPUs, s390x and ppc64
 (`jacket dep fill --declarations`, against the pinned C library headers), and what differs is written once in
@@ -25,6 +26,7 @@ Exit status: 0 written or up to date, 1 a file differs.
 
 import argparse
 import difflib
+import posixpath
 import re
 import sys
 import tempfile
@@ -69,6 +71,35 @@ def of_native_libs(text: str, library: str) -> str:
     return found
 
 
+def is_module(name: str) -> bool:
+    """Whether the file `name` is a `module.jai`, which only loads the others."""
+    return Path(name).name == "module.jai"
+
+
+def target(module: str, load: str) -> str:
+    """The name of the file that the `module.jai` named `module` loads as `load`.
+
+    >>> target("Core/module.jai", "../declarations.jai"), target("module.jai", "declarations.jai")
+    ('declarations.jai', 'declarations.jai')
+    """
+    return posixpath.normpath(posixpath.join(posixpath.dirname(module), load))
+
+
+def chosen(load: str, branches: list[tuple[str, str]], other: str) -> str:
+    """A choice by `OS`: the file of each system of `branches`, and `other` for the rest.
+
+    >>> print(chosen("../a.jai", [("linux", "a/linux.jai")], "a/macos.jai"))
+    #if OS == .LINUX {
+        #load "../a/linux.jai";
+    } else {
+        #load "../a/macos.jai";
+    }
+    """
+    up = load[:len(load) - len(load.lstrip("./"))]
+    chain = [f'#if OS == .{system.upper()} {{\n    #load "{up}{file}";\n}}' for system, file in branches]
+    return " else ".join([*chain, f'{{\n    #load "{up}{other}";\n}}'])
+
+
 def of_system(texts: dict[str, str], system: str, own: tuple[str, ...]) -> dict[str, str]:
     """The files `texts` that `system` built, where each system of `own` has its own of all but `module.jai`.
 
@@ -89,17 +120,20 @@ def of_system(texts: dict[str, str], system: str, own: tuple[str, ...]) -> dict[
     def path(name: str, of: str) -> str:
         return f"{name.removesuffix('.jai')}/{of}.jai" if of in own else name
 
-    def choice(load: re.Match) -> str:
-        branches = [f'#if OS == .{of.upper()} {{\n    #load "{path(load[1], of)}";\n}}' for of in own]
-        if wasm in texts and load[1] == "declarations.jai":
-            branches.insert(0, f'#if OS == .WASM {{\n    #load "{wasm}";\n}}')
-        return " else ".join([*branches, f'{{\n    {load[0]}\n}}'])
+    def choice(module: str, load: re.Match) -> str:
+        loaded = target(module, load[1])
+        if loaded not in texts or (not own and loaded != "declarations.jai"):
+            return load[0]
+        branches = [(of, path(loaded, of)) for of in own]
+        if wasm in texts and loaded == "declarations.jai":
+            branches.insert(0, ("wasm", wasm))
+        return chosen(load[1], branches, loaded) if branches else load[0]
 
     found = {}
     for name, text in texts.items():
-        if name == "module.jai" and (own or wasm in texts):
-            text = LOAD.sub(choice, text)
-        apart = name.endswith(".jai") and name != "module.jai" and not name.startswith("declarations/")
+        if is_module(name) and (own or wasm in texts):
+            text = LOAD.sub(lambda load: choice(name, load), text)
+        apart = name.endswith(".jai") and not is_module(name) and not name.startswith("declarations/")
         found[path(name, system) if apart else name] = text
     return found
 
@@ -110,7 +144,9 @@ def written(module: Path, library: str | None) -> dict[str, str]:
              for path in sorted(module.rglob("*")) if path.is_file() and path.suffix not in BUILT}
     if library is None:
         return texts
-    return {name: of_native_libs(text, library) if name == "declarations.jai" else text for name, text in texts.items()}
+    # A procedure table's file names the library too.
+    return {name: of_native_libs(text, library) if name == "declarations.jai" or LIBRARY.search(text) else text
+            for name, text in texts.items()}
 
 
 # The Linux CPUs a release has no build for, read for their layouts.
@@ -138,53 +174,60 @@ def of_cpus(texts: dict[str, str]) -> str:
     return merge_systems.merge(texts, order=order, conditions=generate.CPU_CONDITIONS)
 
 
-def folded(readings: dict[str, dict[str, str]]) -> dict[str, str]:
-    """One folder of text from that of each CPU: only the declarations may differ."""
+def apart(readings: dict[str, dict[str, str]]) -> list[str]:
+    """The names of the files that differ between `readings`, each a folder of text: only declarations may."""
     first = next(iter(readings.values()))
-    rest = [{name: text for name, text in files.items() if name != "declarations.jai"} for files in readings.values()]
-    if any(files != rest[0] for files in rest):
+    if any(files.keys() != first.keys() for files in readings.values()):
+        raise ValueError("the platforms do not have the same files")
+    names = [name for name in first if any(files[name] != first[name] for files in readings.values())]
+    if any(is_module(name) or not name.endswith(".jai") for name in names):
         raise ValueError("the files beside the declarations are not the same for every platform")
-    if "declarations.jai" not in first:
-        return first
-    return rest[0] | {"declarations.jai": of_cpus({cpu: files["declarations.jai"] for cpu, files in readings.items()})}
+    return names
 
 
-def loader(header: str, systems: list[str]) -> str:
-    """The `module.jai` that loads the declarations of the target's system; the last one serves any other system.
-
-    >>> print(loader("// H", ["linux", "macos"]), end="")
-    // H
-    <BLANKLINE>
-    #if OS == .LINUX {
-        #load "declarations/linux.jai";
-    } else {
-        #load "declarations/macos.jai";
-    }
-    """
-    *tested, last = systems
-    chain = "".join(f'#if OS == .{system.upper()} {{\n    #load "declarations/{system}.jai";\n}} else '
-                    for system in tested)
-    return f'{header}\n\n{chain}{{\n    #load "declarations/{last}.jai";\n}}\n'
+def folded(readings: dict[str, dict[str, str]]) -> dict[str, str]:
+    """One folder of text from that of each CPU."""
+    differing = apart(readings)
+    return next(iter(readings.values())) | {
+        name: of_cpus({cpu: files[name] for cpu, files in readings.items()}) for name in differing}
 
 
 def of_systems(texts: dict[str, dict[str, str]]) -> dict[str, str]:
     """One folder of text from that of each system.
 
-    >>> sorted(of_systems({"linux": {"module.jai": "// H\\n", "declarations.jai": "a"},
-    ...                    "windows": {"module.jai": "// H\\n", "declarations.jai": "b"}}))
+    >>> built = {"module.jai": '// H\\n\\n#load "declarations.jai";\\n', "declarations.jai": "a"}
+    >>> found = of_systems({"linux": built, "windows": built | {"declarations.jai": "b"}})
+    >>> sorted(found)
     ['declarations/linux.jai', 'declarations/windows.jai', 'module.jai']
+    >>> print(found["module.jai"], end="")
+    // H
+    <BLANKLINE>
+    #if OS == .WINDOWS {
+        #load "declarations/windows.jai";
+    } else {
+        #load "declarations/linux.jai";
+    }
     """
+    differing = apart(texts)
     first = next(iter(texts.values()))
-    if all(text == first for text in texts.values()):
+    if not differing:
         return first
-    rest = [{name: text for name, text in files.items() if name != "declarations.jai"} for files in texts.values()]
-    if any(files != rest[0] for files in rest):
-        raise ValueError("the files beside the declarations are not the same for every platform")
     # macOS is last, so its text serves the other Apple systems.
     systems = sorted(texts, key=["windows", "linux", "macos"].index)
-    found = rest[0] | {f"declarations/{system}.jai": texts[system]["declarations.jai"] for system in systems}
-    found["module.jai"] = loader(first["module.jai"].splitlines()[0], systems)
-    return found
+
+    def of(name: str, system: str) -> str:
+        return f"{name.removesuffix('.jai')}/{system}.jai"
+
+    def choice(module: str, load: re.Match) -> str:
+        loaded = target(module, load[1])
+        if loaded not in differing:
+            return load[0]
+        *tested, last = systems
+        return chosen(load[1], [(system, of(loaded, system)) for system in tested], of(loaded, last))
+
+    found = {name: LOAD.sub(lambda load: choice(name, load), text) if is_module(name) else text
+             for name, text in first.items() if name not in differing}
+    return found | {of(name, system): texts[system][name] for name in differing for system in systems}
 
 
 def module_of(recipe: str) -> str:
@@ -238,7 +281,7 @@ def others(name: str, system: str, own: tuple[str, ...]) -> bool:
     >>> [others(name, "windows", ("windows",)) for name in ("module.jai", "declarations.jai", "declarations/windows.jai")]
     [False, True, False]
     """
-    if not name.endswith(".jai") or name == "module.jai":
+    if not name.endswith(".jai") or is_module(name):
         return False
     of = Path(name).stem
     return of != system if of in own else system in own

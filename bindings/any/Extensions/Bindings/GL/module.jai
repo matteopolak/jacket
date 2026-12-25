@@ -7,3 +7,11 @@
 } else {
     #load "declarations/macos.jai";
 }
+#if OS == .WINDOWS {
+    #load "all_procedures/windows.jai";
+} else #if OS == .LINUX {
+    #load "all_procedures/linux.jai";
+} else {
+    #load "all_procedures/macos.jai";
+}
+#load "procedures.jai";

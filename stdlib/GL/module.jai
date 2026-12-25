@@ -27,15 +27,15 @@
 
 #assert OS == .WINDOWS || OS == .LINUX || OS == .MACOS, "GL requires its documented native platform";
 
-using Bindings :: #import "Extensions/Bindings/GL";
-
-// The global `gl` holds the functions that are looked up, and says which versions and extensions there are.
 #if ENABLE_ALL_EXTENSIONS {
-    GL_Procedures :: All_Procedures;
+    using Bindings :: #import "Extensions/Bindings/GL";
 } else {
-    GL_Procedures :: Core_Procedures;
+    using Bindings :: #import "Extensions/Bindings/GL/Core";
 }
 
+// The functions that are looked up, and which versions and extensions there are. `gl_create_context` fills it in, and so
+// does `gl_load(*gl)` for a context made some other way.
+// Sources: [@ivo-balbaert/the_way_to_jai, examples/33/33.5_gl_sdl.jai:29], [@4iwen/jai-glfw, examples/window.jai:29]
 using gl: GL_Procedures;
 
 #load "wrappers.jai";

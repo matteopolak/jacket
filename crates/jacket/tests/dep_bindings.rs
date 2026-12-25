@@ -1014,34 +1014,6 @@ fn a_needed_library_that_does_not_build_for_the_system_is_an_error_naming_both()
     );
 }
 
-/// Another target's declarations need its headers alone: nothing is compiled, and the recipe need
-/// not build a library for that system.
-#[test]
-fn the_declarations_of_another_target_are_written_without_compiling() {
-    let world = World::new();
-
-    world.recipe(
-        "small",
-        &[("description", "systems = [\"linux\"]\ndescription")],
-    );
-    let out = world.project.root.path().join("filled");
-
-    ok(&world.jacket(&[
-        "dep",
-        "fill",
-        "small",
-        "--declarations",
-        "wasm32-unknown-unknown",
-        "--out",
-        out.to_str().unwrap(),
-    ]));
-
-    let module = out.join("wasm-wasm32/Extensions/Bindings/Small");
-
-    assert!(module.join("declarations.jai").is_file());
-    assert!(!module.join("libsmall.a").exists());
-}
-
 /// The file `name` somewhere below `folder`.
 fn find(folder: &Path, name: &str) -> Option<PathBuf> {
     std::fs::read_dir(folder)

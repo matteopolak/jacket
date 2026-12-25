@@ -253,6 +253,8 @@ The headers' sections decide what is in it. A section is `#ifndef GL_KHR_debug`,
 
 The program, or a module over the generated one, makes a variable of the struct and sets its members. A recipe can have several tables. They do not work with `cplusplus`, `groups` or `wrapper-prefix`.
 
+A large table costs every program that imports the module. `without = "Core"` puts the table in a file of its own, `<name in lowercase>.jai`, and adds the module `Extensions/Bindings/<Name>/Core`, which has everything else.
+
 ### Interfaces of Windows
 
 A C++ header gives an interface its identifier with `__declspec(uuid("..."))`. The module has it as the `GUID` constant `<interface>_UID`, for `QueryInterface` and the functions that create objects. Only the MSVC target reads the attribute by default. Set `microsoft-extensions` so that the MinGW target reads it too:

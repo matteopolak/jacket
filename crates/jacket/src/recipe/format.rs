@@ -208,6 +208,27 @@ pub struct ProcedureTable {
     pub name: String,
     /// The sections of the headers it takes, in which a `*` stands for any text and `!` leaves one out.
     pub sections: Vec<String>,
+    /// The module in the library's folder that leaves the struct out. With it, the struct is in the
+    /// file `<name in lowercase>.jai`.
+    #[serde(skip_serializing)]
+    pub without: String,
+}
+
+impl Bindings {
+    /// The files that a module of the library's folder leaves out, each with that module's name.
+    pub fn optional_files(&self) -> impl Iterator<Item = (String, &str)> {
+        let groups = self
+            .groups
+            .iter()
+            .map(|group| (group.name.clone(), group.without.as_str()));
+        let tables = self
+            .procedure_tables
+            .iter()
+            .filter(|table| !table.without.is_empty())
+            .map(|table| (table.name.to_lowercase(), table.without.as_str()));
+
+        groups.chain(tables)
+    }
 }
 
 /// One `[[bindings.groups]]`: declarations that a program can leave out.

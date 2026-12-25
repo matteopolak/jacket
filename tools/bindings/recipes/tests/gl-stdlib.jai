@@ -2,7 +2,7 @@
 
 #import "Basic";
 #import "GL";
-Bound :: #import "Extensions/Bindings/GL";
+Bound :: #import "Extensions/Bindings/GL/Core";
 
 main :: () {
     #assert GL_GLEXT_VERSION == Bound.GL_GLEXT_VERSION;

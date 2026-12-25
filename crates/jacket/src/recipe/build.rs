@@ -129,8 +129,13 @@ impl Resolved {
     #[must_use]
     pub fn key(&self, inputs: &KeyInputs) -> String {
         // Strings, numbers and maps with string keys always serialize.
-        let text =
+        let mut text =
             serde_json::to_string(&(FORMAT, self, preamble(self), inputs)).unwrap_or_default();
+
+        // The generator does not read these names, so `self` does not serialize them.
+        for (file, without) in self.bindings.optional_files() {
+            text.push_str(&format!("\n{file} {without}"));
+        }
 
         crate::sha256::hex_of(text.as_bytes())[..24].to_string()
     }
@@ -656,12 +661,8 @@ impl Cache {
                 copy_tree(&built.dir.join(&relative), &module)?;
                 relink(&module.join("module.jai"), "..", &needs)?;
 
-                for group in &resolved.bindings.groups {
-                    relink(
-                        &module.join(&group.without).join("module.jai"),
-                        "../..",
-                        &needs,
-                    )?;
+                for (_, without) in resolved.bindings.optional_files() {
+                    relink(&module.join(without).join("module.jai"), "../..", &needs)?;
                 }
 
                 if let Some(last) = dirs.last_mut() {
@@ -938,7 +939,49 @@ fn generate(
         run_generator(resolved, tools, libclang, &text, &out)?;
     }
 
+    for table in &resolved.bindings.procedure_tables {
+        if !table.without.is_empty() {
+            move_table(staging, &table.name)?;
+        }
+    }
+
     Ok(())
+}
+
+/// Moves the struct `name` from `declarations.jai` to the file `<name in lowercase>.jai`, with the
+/// imports and libraries its members name.
+fn move_table(staging: &Path, name: &str) -> Result<(), String> {
+    let declarations = staging.join("declarations.jai");
+    let text = std::fs::read_to_string(&declarations)
+        .map_err(|e| format!("{}: {e}", declarations.display()))?;
+    let (rest, table) = split_table(&text, name)
+        .ok_or_else(|| format!("{}: no struct `{name}` to move", declarations.display()))?;
+    let out = staging.join(format!("{}.jai", name.to_lowercase()));
+
+    std::fs::write(&declarations, rest).map_err(|e| format!("{}: {e}", declarations.display()))?;
+    std::fs::write(&out, table).map_err(|e| format!("{}: {e}", out.display()))
+}
+
+/// The declarations `text` without the procedure table `name`, and the text of a file that has it.
+fn split_table(text: &str, name: &str) -> Option<(String, String)> {
+    let head = text.find(&format!("\n{name} :: struct "))?;
+    let start = text[..head].rfind("\n#scope_export\n")?;
+    let end = head + text[head..].find("\n}\n")? + "\n}\n".len();
+    // A function that every library has stays foreign in the struct, so the file needs the
+    // library's declaration as well as the imports.
+    let imports: String = text[..start]
+        .lines()
+        .filter(|line| line.starts_with("#import ") || line.contains(":: #library"))
+        .map(|line| format!("{line}\n"))
+        .collect();
+    let comments: String = text
+        .lines()
+        .take_while(|line| line.starts_with("//"))
+        .map(|line| format!("{line}\n"))
+        .collect();
+    let table = format!("{comments}\n#scope_file\n{imports}{}", &text[start..end]);
+
+    Some((format!("{}{}", &text[..start], &text[end..]), table))
 }
 
 /// Runs the generator with the request `text`, which has it write `out`.
@@ -1068,15 +1111,15 @@ fn finish(
         write(name, text)?;
     }
 
-    let groups = &resolved.bindings.groups;
-    // The text of a module without the group `left_out`, whose files are at `above`.
+    let optional: Vec<(String, &str)> = resolved.bindings.optional_files().collect();
+    // The text of a module without the file `left_out`, whose files are at `above`.
     let module = |left_out: &str, above: &str| {
         let files = std::iter::once("declarations.jai".to_string())
             .chain(
-                groups
+                optional
                     .iter()
-                    .filter(|group| group.name != left_out)
-                    .map(|group| format!("{}.jai", group.name)),
+                    .filter(|(file, _)| file != left_out)
+                    .map(|(file, _)| format!("{file}.jai")),
             )
             .chain(resolved.helpers.iter().map(|(name, _)| name.clone()));
         let loads: String = files
@@ -1092,13 +1135,10 @@ fn finish(
 
     write("module.jai", &module("", ""))?;
 
-    for group in groups {
-        std::fs::create_dir_all(staging.join(&group.without))
+    for (file, without) in &optional {
+        std::fs::create_dir_all(staging.join(without))
             .map_err(|e| format!("{}: {e}", staging.display()))?;
-        write(
-            &format!("{}/module.jai", group.without),
-            &module(&group.name, "../"),
-        )?;
+        write(&format!("{without}/module.jai"), &module(file, "../"))?;
     }
 
     for license in &resolved.source.license {

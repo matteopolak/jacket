@@ -62,6 +62,7 @@ url = "https://raw.githubusercontent.com/KhronosGroup/OpenGL-Registry/6af574a140
 [bindings]
 headers = ["@libglvnd/include/GL/gl.h", "api/GL/glext.h"]
 includes = ["api", "@egl/api"]
+helpers = ["procedures.jai"]
 library = "gl_lib"
 defines = ["GL_GLEXT_PROTOTYPES"]
 # The functions' types are those of the members below.
@@ -141,4 +142,6 @@ sections = [
 
 [[bindings.procedure-tables]]
 name = "All_Procedures"
+# `stdlib/GL` imports `GL/Core` unless a program asks for every extension, which costs each compile.
+without = "Core"
 sections = ["GL_*", "GLX_*", "WGL_*", "!GLX_VERSION_*"]

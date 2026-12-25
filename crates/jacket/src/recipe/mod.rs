@@ -972,6 +972,35 @@ fn check_procedure_tables(bindings: &Bindings) -> Result<(), String> {
         if tables[..place].iter().any(|other| other.name == *name) {
             return Err(format!("two procedure tables are named `{name}`"));
         }
+
+        // Its file is beside these two.
+        if !table.without.is_empty() && ["declarations", "module"].contains(&&*name.to_lowercase())
+        {
+            return Err(format!(
+                "a procedure table with `without` is not named `{name}`"
+            ));
+        }
+
+        let without = &table.without;
+        let module = without.starts_with(|c: char| c.is_ascii_uppercase())
+            && without
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || c == '_');
+
+        if !without.is_empty() && !module {
+            return Err(format!(
+                "`{without}` in `bindings.procedure-tables` names a module, as `Core_Only`: \
+                 letters, digits and `_`, the first a capital"
+            ));
+        }
+
+        if !without.is_empty()
+            && tables[..place]
+                .iter()
+                .any(|other| other.without == *without)
+        {
+            return Err(format!("two procedure tables are left out by `{without}`"));
+        }
     }
 
     // A static function has a wrapper of its own to call, and a C++ one a name that no program looks up.

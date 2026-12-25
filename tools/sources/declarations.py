@@ -6,7 +6,8 @@
               #  "documented": True, "docs_file": "stdlib/Basic/module.jai", "docs_line": 61, ...}
 
 Procedures, structs, enums and aliases at the top level of a module's files count (what
-`check_stdlib_docs.py` calls public); `stdlib/Extensions` and generated bindings do not.
+`check_stdlib_docs.py` calls public); `stdlib/Extensions` and generated bindings do not, nor what a recipe writes
+to `bindings/any/Extensions/Bindings` when a module shares its names.
 `docs_file` and `docs_line` name the declaration whose comment holds the docs: where a
 `Sources:` line goes.
 """
@@ -29,6 +30,6 @@ def public_declarations(binary=None) -> list[dict]:
         if is_extension(name):
             continue
         for row in gaps.gaps_of(binary, module):
-            if row["kind"] != "module":
+            if row["kind"] != "module" and not row["file"].startswith("bindings/"):
                 rows.append({**row, "module": name})
     return rows

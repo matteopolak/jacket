@@ -653,3 +653,106 @@ fn a_published_library_is_fetched_and_not_compiled() {
         run.err
     );
 }
+
+/// Another target's declarations need its headers alone: nothing is compiled, and the recipe need
+/// not build a library for that system.
+#[test]
+#[ignore = "needs a compiled jaibindgen in JACKET_TEST_BINDGEN"]
+fn the_declarations_of_another_target_are_written_without_compiling() {
+    let world = World::new();
+    let generator = jacket_config::env::TEST_BINDGEN
+        .non_empty()
+        .expect("JACKET_TEST_BINDGEN");
+    let env = [("JACKET_BINDGEN", generator.to_str().unwrap())];
+
+    world.recipe(
+        "small",
+        &[("description", "systems = [\"linux\"]\ndescription")],
+    );
+    let out = world.project.root.path().join("filled");
+
+    ok(&world.jacket_with(
+        &[
+            "dep",
+            "fill",
+            "small",
+            "--declarations",
+            "wasm32-unknown-unknown",
+            "--out",
+            out.to_str().unwrap(),
+        ],
+        &env,
+    ));
+
+    let module = out.join("wasm-wasm32/Extensions/Bindings/Small");
+
+    assert!(module.join("declarations.jai").is_file());
+    assert!(!module.join("libsmall.a").exists());
+}
+
+/// A table that only some programs look through goes to a file of its own, and the module
+/// `without` names leaves it out.
+#[test]
+#[ignore = "needs a compiled jaibindgen in JACKET_TEST_BINDGEN"]
+fn a_procedure_table_can_be_left_out_by_a_module() {
+    let world = World::new();
+    let generator = jacket_config::env::TEST_BINDGEN
+        .non_empty()
+        .expect("JACKET_TEST_BINDGEN");
+    let env = [("JACKET_BINDGEN", generator.to_str().unwrap())];
+
+    world.source(
+        "small",
+        &[(
+            "small.h",
+            "#ifndef SM_VERSION_1\n#define SM_VERSION_1 1\nint small_answer(void);\n#endif\nint small_always(void);\n",
+        )],
+        &[
+            ("description", "systems = [\"linux\"]\ndescription"),
+            (
+                "[build]",
+                "[[bindings.procedure-tables]]\nname = \"Core\"\nsections = [\"SM_VERSION_*\"]\n\n\
+                 [[bindings.procedure-tables]]\nname = \"Everything\"\nwithout = \"Lean\"\n\n[build]",
+            ),
+        ],
+    );
+    let out = world.project.root.path().join("filled");
+
+    let fill = || {
+        ok(&world.jacket_with(
+            &[
+                "dep",
+                "fill",
+                "small",
+                "--declarations",
+                "wasm32-unknown-unknown",
+                "--out",
+                out.to_str().unwrap(),
+            ],
+            &env,
+        ));
+    };
+
+    fill();
+
+    let module = out.join("wasm-wasm32/Extensions/Bindings/Small");
+    let read = |file: &str| std::fs::read_to_string(module.join(file)).unwrap();
+    let declarations = read("declarations.jai");
+
+    assert!(declarations.contains("Core :: struct"), "{declarations}");
+    assert!(!declarations.contains("Everything"), "{declarations}");
+    assert!(read("everything.jai").contains("Everything :: struct"));
+    // A function that every library has stays foreign, so the file names the library too.
+    assert!(read("everything.jai").contains(":: #library"));
+    assert!(read("module.jai").contains("#load \"everything.jai\";"));
+
+    let lean = read("Lean/module.jai");
+
+    assert!(lean.contains("#load \"../declarations.jai\";"), "{lean}");
+    assert!(!lean.contains("everything"), "{lean}");
+
+    // The name of the module is part of what was built.
+    world.recipe("small", &[("\"Lean\"", "\"Thin\"")]);
+    fill();
+    assert!(read("Thin/module.jai").contains("#load \"../declarations.jai\";"));
+}
