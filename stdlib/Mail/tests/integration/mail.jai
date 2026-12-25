@@ -13,6 +13,22 @@ capture :: (message: string, data: *void, info: Log_Info) {
     if contains(message, "Mail address") address_refused = true;
 }
 
+to_words :: (count: s64) -> [] string {
+    words := NewArray(count, string);
+
+    for *words it.* = "word";
+
+    return words;
+}
+
+to_name :: (count: s64) -> string {
+    name := alloc_string(count);
+
+    for *name it.* = #char "n";
+
+    return name;
+}
+
 main :: () {
     args := get_command_line_arguments();
 
@@ -43,6 +59,20 @@ main :: () {
     message.body = "portable π body\r\n";
     message.html = args[3] != "plain";
     message.attachments = .[args[2]];
+
+    if args[3] == "long" {
+        // Every line of a header has to stay below the limit of RFC 5322.
+        people := NewArray(100, string);
+
+        for *people it.* = sprint("Person % <person-%@example.invalid>", it_index, it_index);
+
+        message.to = people;
+        message.cc = people;
+        message.bcc = .[];
+        message.subject = join(..to_words(300), separator = " ");
+        message.from = sprint("% <sender@example.invalid>", to_name(1200));
+    }
+
     previous := context.logger;
 
     context.logger = capture;

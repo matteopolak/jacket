@@ -103,7 +103,7 @@ def main():
     if args.native:
         subprocess.run([str(compiler), str(source), "-exe", str(executable)], env=env, cwd=ROOT, check=True)
     for native in ([False, True] if args.native else [False]):
-        for mode in ["plain", "html", "auth", "reject", "tls", "stall"]:
+        for mode in ["plain", "html", "auth", "long", "reject", "tls", "stall"]:
             with socket.socket() as listener:
                 listener.bind(("127.0.0.1", 0))
                 listener.listen(1)
@@ -129,6 +129,17 @@ def main():
                 sender, recipients, payload, authenticated = outcome[0]
                 if mode in {"reject", "tls", "stall"}:
                     assert payload is None, "failed transfer delivered a message"
+                elif mode == "long":
+                    assert payload is not None
+                    headers = payload.split(b"\r\n\r\n", 1)[0]
+                    longest = max(len(line) for line in headers.split(b"\r\n"))
+                    assert longest <= 998, f"a header line has {longest} bytes"
+                    message = email.parser.BytesParser(policy=email.policy.default).parsebytes(payload)
+                    assert str(message["Subject"]) == "word " * 299 + "word"
+                    everyone = {f"person-{i}@example.invalid" for i in range(100)}
+                    for header in ("To", "Cc"):
+                        assert {address for _, address in email.utils.getaddresses([str(message[header])])} == everyone
+                    assert message["From"].addresses[0].display_name == "n" * 1200
                 else:
                     assert sender == b"<sender@example.invalid>"
                     assert authenticated == (mode == "auth")

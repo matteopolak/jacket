@@ -269,11 +269,11 @@ envelope_address :: (value: string) -> address: string, ok: bool, name: string {
     return tprint("<%>", address), true, name;
 }
 
-// `value`, a sender or recipient `envelope_address` accepted, as a header names it: a name outside ASCII becomes
+// `value`, a sender or recipient `envelope_address` accepted, as a header names it: a name outside ASCII or too long becomes
 // encoded words with the address on the next line. In temporary storage when it differs.
 header_address :: (value: string) -> string {
     address, _, name := envelope_address(value);
-    if is_ascii(name) return value;
+    if stands_as_written(name) return value;
 
     // Quotes and their escapes belong to the header's syntax, not to the name: encoded words stand without them.
     if name.count > 1 && name[0] == #char "\"" && name[name.count - 1] == #char "\"" {
@@ -322,15 +322,18 @@ add_date :: (list: **Curl_Api.curl_slist) -> bool {
     return append_list(list, tprint("Date: %, % % % %:%:% +0000", DAYS[now.day_of_week_starting_at_0], formatInt(day, minimum_digits = 2), MONTHS[now.month_starting_at_0], now.year, formatInt(now.hour, minimum_digits = 2), formatInt(now.minute, minimum_digits = 2), formatInt(now.second, minimum_digits = 2)));
 }
 
-is_ascii :: (value: string) -> bool {
+// Whether `value` can stand in a header unchanged: it is ASCII, and short enough to leave room for the rest of its line,
+// which RFC 5322 limits to 998 bytes.
+stands_as_written :: (value: string) -> bool {
+    if value.count > 600 return false;
     for byte: value if byte >= 0x80 return false;
     return true;
 }
 
-// `value` as it may stand in a header: itself when it is ASCII, else RFC 2047 encoded words on folded lines.
+// `value` as it may stand in a header: itself when it can, else RFC 2047 encoded words on folded lines.
 // The result is in temporary storage.
 encoded_words :: (value: string) -> string {
-    if is_ascii(value) return value;
+    if stands_as_written(value) return value;
 
     // 39 bytes make 52 of base64 and a word of 64, which fits a 78 column line after "Subject: ".
     WORD_BYTES :: 39;
@@ -363,6 +366,8 @@ add_header :: (list: **Curl_Api.curl_slist, name: string, values: [] string) -> 
     append(*builder, name);
     append(*builder, ": ");
 
+    length := name.count + 2; // of the line so far
+
     // The values were checked by `mail_send`; encoded words have folds of their own.
     for value, index: values {
         entry := value;
@@ -372,9 +377,15 @@ add_header :: (list: **Curl_Api.curl_slist, name: string, values: [] string) -> 
             entry = header_address(value);
         }
 
-        if index > 0 append(*builder, ifx entry.data == value.data then ", " else ",\r\n ");
+        if index > 0 {
+            folded := entry.data != value.data || length + 2 + entry.count > 78;
+
+            append(*builder, ifx folded then ",\r\n " else ", ");
+            length = ifx folded then 1 else length + 2;
+        }
 
         append(*builder, entry);
+        length += entry.count;
     }
 
     if builder.failed return failure("Mail header allocation failed\n");
