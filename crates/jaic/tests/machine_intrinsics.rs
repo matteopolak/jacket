@@ -933,3 +933,48 @@ mod x86_machine {
         );
     }
 }
+
+#[cfg(target_arch = "x86_64")]
+mod operand_places {
+    //! Which `#asm` operands are one variable.
+    use jaic::target::TargetCpu;
+    use test_support::compiler::compile_for_cpu as compile;
+
+    #[test]
+    fn operands_that_name_one_place_share_a_register_and_no_others_do() {
+        let (c, result) = compile(
+            TargetCpu::X64,
+            r"
+S :: struct { x: s64; }
+
+read :: (c: Code) -> s64 #expand {
+    s: S;
+    s.x = 1;
+    r: s64;
+    #asm { mov.64 r, s.x; add.64 r, c; }
+    return r;
+}
+
+code_operand :: () -> s64 {
+    s: S;
+    s.x = 2;
+    return read(#code s.x);
+}
+
+spelled_two_ways :: () -> s64 {
+    a: [2] s64;
+    a[0] = 5;
+    #asm { inc.64 a[0]; inc.64 a[ 0 ]; }
+    return a[0];
+}
+
+#assert #run code_operand() == 3;
+#assert #run spelled_two_ways() == 7;
+",
+        );
+
+        if let Err(error) = result {
+            panic!("{}", error.render(&c.src.sources));
+        }
+    }
+}

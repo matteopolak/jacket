@@ -320,6 +320,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - `cast(bool) 0.5` is true, like the same value in a variable.
 - Negating a typed constant wraps to its type, as negating a variable does.
 - Code that steps back from one past a local now reads the local, not garbage.
+- An `#asm` `Code` operand no longer reads a macro’s local of the same name.
 
 #### Standard library
 

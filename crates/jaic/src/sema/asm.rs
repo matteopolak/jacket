@@ -39,13 +39,31 @@ mod features;
 mod operands;
 
 /// How two operands are known to be the same variable.
-#[derive(PartialEq, Eq)]
+#[derive(Debug, PartialEq, Eq)]
 enum Key {
     /// A name's declaration.
     Entity(super::EntityId),
-    /// The same expression text (`s.x`, `a[2]`).
-    Text(String),
+    /// A place reached through names (`s.x`, `a[2]`): how it is written without its blanks,
+    /// and what each name in it declares. A `Code` operand's `s` is its own scope's `s`.
+    Place(String, Vec<Option<super::EntityId>>, Option<ScopeId>),
+    /// The address of another key's place, in a register.
+    Address(Box<Key>),
     Value(Val),
+}
+
+/// The names written in `e`.
+fn names_in(e: &Expr) -> Vec<super::Sym> {
+    let mut names = Vec::new();
+
+    walk_node(Node::Expr(e), &mut Vec::new(), &mut |node, _| {
+        if let Some(E::Ident(name)) = node.expr().map(|e| &e.kind) {
+            names.push(*name);
+        }
+
+        true
+    });
+
+    names
 }
 
 /// The variables of the block being lowered.
@@ -269,17 +287,7 @@ impl Compiler {
             return Ok(());
         }
 
-        let mut names = Vec::new();
-
-        walk_node(Node::Expr(e), &mut Vec::new(), &mut |node, _| {
-            if let Some(E::Ident(name)) = node.expr().map(|e| &e.kind) {
-                names.push(*name);
-            }
-
-            true
-        });
-
-        for name in names {
+        for name in names_in(e) {
             let Some(id) = self.lookup_entity(scope, name)? else {
                 continue;
             };
@@ -290,6 +298,22 @@ impl Compiler {
         }
 
         Ok(())
+    }
+
+    /// The key of the place `e`, an operand that is more than a name.
+    fn asm_place_key(&mut self, scope: ScopeId, e: &Expr) -> Result<Key> {
+        let mut text = self.src.sources.snippet(e.span).to_owned();
+
+        text.retain(|c| !c.is_whitespace());
+
+        let entities = names_in(e)
+            .into_iter()
+            .map(|name| self.lookup_entity(scope, name))
+            .collect::<Result<Vec<_>>>()?;
+        // A name `using` brought into scope has no declaration of its own to tell it by.
+        let scope = entities.contains(&None).then_some(scope);
+
+        Ok(Key::Place(text, entities, scope))
     }
 
     /// The instruction a line's mnemonic names.
@@ -751,11 +775,7 @@ impl Compiler {
         key: Key,
         address: Val,
     ) -> usize {
-        let key = match key {
-            Key::Entity(id) => Key::Text(format!("&{id:?}")),
-            Key::Text(text) => Key::Text(format!("&{text}")),
-            Key::Value(value) => Key::Text(format!("&{value:?}")),
-        };
+        let key = Key::Address(Box::new(key));
 
         if let Some(&(_, at)) = lowering.keys.iter().find(|(k, _)| *k == key) {
             return at;
@@ -823,7 +843,7 @@ impl Compiler {
                     E::Ident(name) => self
                         .lookup_entity(scope, *name)?
                         .map_or(Key::Value(addr), Key::Entity),
-                    _ => Key::Text(self.src.sources.snippet(e.span).to_owned()),
+                    _ => self.asm_place_key(scope, e)?,
                 };
 
                 self.asm_place(f, lowering, key, ty, addr, vector, e.span)
