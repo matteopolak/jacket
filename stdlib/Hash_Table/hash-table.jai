@@ -611,12 +611,12 @@ rehash :: (table: *Table, new_allocated: s64) {
 }
 
 // Frees `old`, the entries before a `rehash` or `make_room`, unless the table still uses them.
-free_replaced :: (table: *Table, old: [] table.Entry) {
+free_replaced :: inline (table: *Table, old: [] table.Entry) {
     if old.data && old.data != table.entries.data table.allocator.proc(.FREE, 0, old.count * size_of(table.Entry), old.data, table.allocator.data);
 }
 
 // `table_ensure_space`, leaving the array it replaces (if it replaces one) as `rehash` does.
-make_room :: (table: *Table, items: s64) {
+make_room :: inline (table: *Table, items: s64) {
     assert(items >= 0);
     assert(items <= MAX_SIZED_ENTRIES - table.slots_filled, TOO_LARGE);
 

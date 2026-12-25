@@ -709,6 +709,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - A program that only allocates a type no longer contains that type's type information, so optimized programs are smaller
 - Every program that prints is smaller: the powers used to write and read floats take less room
 - `print` takes fewer instructions for numbers and strings
+- Adding to a hash table, freeing and temporary allocation take fewer instructions
 
 #### Bindings
 

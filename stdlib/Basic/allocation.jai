@@ -274,7 +274,7 @@ NewArray :: (count: s64, $T: Type, $initialize := true, alignment: s32 = -1, all
 // assert(align_forward(16, 8) == 16);
 // ```
 // Sources: [@jblow-stream-2021-03-29-compiler-thread-stuff, 2:34:05], [@tracemyers/ack, allocation/linear_allocator.jai:175], [@tackwin/iceescape, src/WRender.jai:2478]
-align_forward :: (orig_size: s64, alignment: s64) -> s64 {
+align_forward :: inline (orig_size: s64, alignment: s64) -> s64 {
     assert(alignment > 0);
     return ((orig_size + alignment - 1) / alignment) * alignment;
 }

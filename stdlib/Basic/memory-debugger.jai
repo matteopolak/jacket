@@ -353,7 +353,7 @@ debug_release :: (owner: Allocator, memory: *void, heap: bool, block := false, i
 
 // Takes the record of what `owner` holds at `memory` out of the registry and returns it, or null when there is none
 // to take.
-detach_debug_allocation :: (owner: Allocator, memory: *void, heap: bool, block: bool, ignore_other_owners: bool) -> *Allocation {
+detach_debug_allocation :: inline (owner: Allocator, memory: *void, heap: bool, block: bool, ignore_other_owners: bool) -> *Allocation {
     // An allocator that ignores `.FREE` still takes its blocks back when it says so.
     if !heap && !block {
         caps := cast(Allocator_Caps) cast(u64) owner.proc(.CAPS, 0, 0, null, owner.data);
@@ -383,7 +383,7 @@ detach_debug_allocation :: (owner: Allocator, memory: *void, heap: bool, block: 
 }
 
 // Reports `record` as freed, along with the rest of `released`, then drops the lock.
-count_and_finish_release_locked :: (record: *Allocation, released: *Allocation) {
+count_and_finish_release_locked :: inline (record: *Allocation, released: *Allocation) {
     #if VISUALIZE_MEMORY_DEBUGGER if !record.heap {
         frame_frees += 1;
         frame_freed_bytes += cast(u64) record.size;
