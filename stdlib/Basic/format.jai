@@ -87,7 +87,18 @@ formatter_base_type :: (info: *Type_Info) -> *Type_Info {
     return current;
 }
 
-render_item :: (builder: *String_Builder, item: Any, inside: bool, may_be_uninitialized: bool, style: *Print_Style, nesting: *Print_Nesting) {
+// Most items hold no others. They go straight to `render_leaf`, which spares each the call in between.
+render_item :: (builder: *String_Builder, item: Any, inside: bool, may_be_uninitialized: bool, style: *Print_Style, nesting: *Print_Nesting) #expand {
+    value := item;
+
+    if value.type && value.value_pointer && value.type.type != .STRUCT && value.type.type != .ARRAY && value.type.type != .ANY {
+        render_leaf(builder, value, inside, may_be_uninitialized, style, nesting);
+    } else {
+        render_nested(builder, value, inside, may_be_uninitialized, style, nesting);
+    }
+}
+
+render_nested :: (builder: *String_Builder, item: Any, inside: bool, may_be_uninitialized: bool, style: *Print_Style, nesting: *Print_Nesting) {
     info := item.type;
     if !info && !item.value_pointer {
         append(builder, "Any.{}");
@@ -136,7 +147,7 @@ render_item :: (builder: *String_Builder, item: Any, inside: bool, may_be_uninit
     render_leaf(builder, item, inside, may_be_uninitialized, style, nesting);
 }
 
-// What `render_item` hands on: everything that is not itself a struct, an array or an `Any`.
+// What `render_nested` hands on too: everything that is not itself a struct, an array or an `Any`.
 render_leaf :: (builder: *String_Builder, item: Any, inside: bool, may_be_uninitialized: bool, style: *Print_Style, nesting: *Print_Nesting) {
     info := item.type;
 
