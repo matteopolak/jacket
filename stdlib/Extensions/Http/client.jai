@@ -1491,9 +1491,14 @@ drop_connection :: (source: *Body_Source) {
     }
 
     unregister_source(source);
-    close(source.stream);
+
+    // Closing can take a while, and the response's owner may release it meanwhile: the source lets go of the
+    // connection first and is not touched afterwards.
+    stream := source.stream;
 
     source.held = false;
+
+    close(stream);
 }
 
 // A read failed: close the connection and remember that.
@@ -1883,10 +1888,11 @@ register_source :: (source: *Body_Source) {
             continue;
         }
 
-        drop_connection(old);
-
+        // Said first: `old` may be gone by the time its connection has closed.
         old.released = true;
         old.why = "the connection was closed because too many responses were open at once (the client's max_open_responses): read bodies to the end or close responses";
+
+        drop_connection(old);
     }
 }
 
