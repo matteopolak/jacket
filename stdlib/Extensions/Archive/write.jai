@@ -23,8 +23,8 @@ encode_archive :: (items: [] Archive_Item, format: Archive_Format, limits := Arc
 
 // Writes `items` as an archive to `writer`, in order and without seeking back.
 //
-// Every item is checked before anything is written: an invalid name (bad UTF-8, a NUL, or a
-// trailing `/` on anything but a folder), a payload on a non-file, a link in a ZIP, a special
+// Every item is checked before anything is written: bad UTF-8 or a NUL in a name or link, a name with a
+// trailing `/` that is not a folder, a payload on a non-file, a link in a ZIP, a special
 // entry, and what the format cannot hold (a TAR link target over 100 bytes or a time outside
 // ustar's, a ZIP name over 65535 bytes or a time after 2107) fail with `.INVALID` or
 // `.UNSUPPORTED`, and the item limits of `limits` and a too long ZIP name with `.LIMIT`. Only the
@@ -66,6 +66,11 @@ write_archive :: (writer: Archive_Writer, items: [] Archive_Item, format: Archiv
 
         for c: it.name {
             if c == 0 return problem(.INVALID, "NUL in name", 0, it.name);
+        }
+
+        // A header's link field ends at the first NUL, which would cut the target short.
+        for c: it.link {
+            if c == 0 return problem(.INVALID, "NUL in link target", 0, it.name);
         }
 
         // Readers take a name ending in `/` for a folder (a ZIP marks folders no other way).
