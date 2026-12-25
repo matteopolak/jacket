@@ -8,7 +8,7 @@
 use std::borrow::Cow;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::{Arc, Mutex, OnceLock};
+use std::sync::{Arc, Mutex, OnceLock, Weak};
 
 use super::FileSystem;
 use super::modules::module_listed;
@@ -18,8 +18,7 @@ use crate::lang_items::modules;
 use crate::shared::Lock;
 use crate::source::FileId;
 
-/// Indexes kept for reuse (several stdlib folders, or one that changed under a long-running
-/// process).
+/// Indexes kept for reuse, of several stdlib folders or of one that changed while compiles use it.
 const KEPT: usize = 4;
 
 /// A module and the parameter words of each of its declarations of an operator.
@@ -99,8 +98,16 @@ struct Importing {
     names: Option<Vec<String>>,
 }
 
-/// The indexes kept for the compiles after the one that built them, by standard library folder.
-static KEPT_INDEXES: Mutex<Vec<(PathBuf, Arc<StdlibIndex>)>> = Mutex::new(Vec::new());
+/// An index that a compile after the one that built it can use.
+struct KeptIndex {
+    root: PathBuf,
+    index: Weak<StdlibIndex>,
+    /// Set for the last one asked for under `root`. The others, of the library before an edit
+    /// or as another session sees it, stay for as long as a compile uses them.
+    held: Option<Arc<StdlibIndex>>,
+}
+
+static KEPT_INDEXES: Mutex<Vec<KeptIndex>> = Mutex::new(Vec::new());
 
 /// `StdlibIndex::epoch` of an index built for no epoch.
 const NO_EPOCH: u64 = 0;
@@ -244,8 +251,8 @@ impl StdlibIndex {
             crate::placement::lock(&KEPT_INDEXES).map_or_default(|kept| {
                 kept.iter()
                     .rev()
-                    .filter(|(root, _)| root == stdlib)
-                    .map(|(_, index)| index.clone())
+                    .filter(|kept| kept.root == stdlib)
+                    .filter_map(|kept| kept.index.upgrade())
                     .collect()
             });
 
@@ -268,6 +275,7 @@ impl StdlibIndex {
             }),
             None => index.is_current(fs),
         }) {
+            found.hold(stdlib);
             return found;
         }
 
@@ -282,22 +290,44 @@ impl StdlibIndex {
             Arc::new(built)
         });
 
-        if (built.deps.is_some() || epoch.is_some())
-            && let Ok(mut kept) = crate::placement::lock(&KEPT_INDEXES)
-        {
-            kept.retain(|(root, old)| {
-                root != stdlib
-                    || old.epoch.load(Ordering::Relaxed) != NO_EPOCH
-                    || old.is_current(fs)
-            });
-            crate::placement::long_lived(|| kept.push((stdlib.to_path_buf(), built.clone())));
-
-            if kept.len() > KEPT {
-                kept.remove(0);
-            }
+        if built.deps.is_some() || epoch.is_some() {
+            built.hold(stdlib);
         }
 
         built
+    }
+
+    /// Keeps this index for the next compiles over the library at `root`, in place of the one
+    /// kept before it.
+    fn hold(self: &Arc<Self>, root: &Path) {
+        let Ok(mut kept) = crate::placement::lock(&KEPT_INDEXES) else {
+            return;
+        };
+
+        crate::placement::long_lived(|| {
+            let mut known = false;
+
+            for entry in kept.iter_mut().filter(|entry| entry.root == root) {
+                let same = entry.index.as_ptr() == Arc::as_ptr(self);
+
+                known |= same;
+                entry.held = same.then(|| self.clone());
+            }
+
+            kept.retain(|entry| entry.index.strong_count() > 0);
+
+            if !known {
+                kept.push(KeptIndex {
+                    root: root.to_path_buf(),
+                    index: Arc::downgrade(self),
+                    held: Some(self.clone()),
+                });
+            }
+        });
+
+        if kept.len() > KEPT {
+            kept.remove(0);
+        }
     }
 
     fn is_current(&self, fs: &dyn FileSystem) -> bool {

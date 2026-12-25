@@ -1,6 +1,8 @@
 //! An index made for one name answers as the index of the whole library, from fewer files.
+use std::hash::{DefaultHasher, Hash as _, Hasher as _};
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Arc, Weak};
 
 use super::{StdlibIndex, StdlibView, Wanted, import_names, imported_modules};
 use crate::fxhash::HashMap;
@@ -187,4 +189,95 @@ fn the_names_an_import_can_have_include_those_it_has() {
     // Anything else is lexed to find out.
     assert_eq!(import_names("#import /* why */ \"Basic\";"), None);
     assert_eq!(import_names("#import \"a\\\"b\";"), None);
+}
+
+/// A library of one module with text the test sets, under an epoch the test sets, as an editor
+/// session over it has.
+#[derive(Clone)]
+struct Edited(Arc<(Lock<String>, AtomicU64)>);
+
+impl Edited {
+    const ROOT: &str = "/an-edited-library";
+
+    fn edit(&self, text: &str) {
+        *self.0.0.borrow_mut() = text.to_string();
+        self.0.1.fetch_add(1, Ordering::Relaxed);
+    }
+
+    fn index(&self) -> Arc<StdlibIndex> {
+        StdlibIndex::shared(self, Path::new(Self::ROOT))
+    }
+}
+
+impl FileSystem for Edited {
+    fn read(&self, path: &Path) -> Option<Vec<u8>> {
+        self.is_file(path)
+            .then(|| self.0.0.borrow().clone().into_bytes())
+    }
+
+    fn is_file(&self, path: &Path) -> bool {
+        path == Path::new(Self::ROOT).join("One.jai")
+    }
+
+    fn is_dir(&self, path: &Path) -> bool {
+        path == Path::new(Self::ROOT)
+    }
+
+    fn list_dir(&self, path: &Path) -> Vec<(String, bool)> {
+        self.is_dir(path)
+            .then(|| ("One.jai".to_string(), false))
+            .into_iter()
+            .collect()
+    }
+
+    fn canonical(&self, path: &Path) -> PathBuf {
+        path.to_path_buf()
+    }
+
+    fn stamp(&self, path: &Path) -> Option<u64> {
+        let mut hasher = DefaultHasher::new();
+
+        self.read(path).hash(&mut hasher);
+        Some(hasher.finish())
+    }
+
+    fn stdlib_epoch(&self) -> Option<u64> {
+        Some(self.0.1.load(Ordering::Relaxed))
+    }
+
+    fn untracked(&self) -> Option<crate::sema::SharedFs> {
+        Some(Arc::new(self.clone()))
+    }
+}
+
+/// An editor session edits files of the library itself, and each edit makes another index.
+#[test]
+fn an_index_of_the_library_before_an_edit_goes_with_its_last_user() {
+    let library = Edited(Arc::new((Lock::new(String::new()), AtomicU64::new(1))));
+    let mut made: Vec<Weak<StdlibIndex>> = Vec::new();
+    let live = |made: &[Weak<StdlibIndex>]| made.iter().filter(|i| i.strong_count() > 0).count();
+
+    for edit in 0..3 {
+        library.edit(&format!("a{edit} :: 1;\n"));
+        made.push(Arc::downgrade(&library.index()));
+        assert_eq!(live(&made), 1, "after edit {edit}");
+    }
+
+    // A compile that has the index of the text before the edit keeps it, and no longer. One that
+    // sees that text again meanwhile shares it.
+    let used = library.index();
+
+    library.edit("b :: 1;\n");
+    made.push(Arc::downgrade(&library.index()));
+    assert_eq!(live(&made), 2);
+
+    library.edit("a2 :: 1;\n");
+    assert!(Arc::ptr_eq(&used, &library.index()), "made again");
+    assert_eq!(live(&made), 1);
+
+    library.edit("c :: 1;\n");
+    made.push(Arc::downgrade(&library.index()));
+    assert_eq!(live(&made), 2);
+    drop(used);
+    assert_eq!(live(&made), 1);
 }
