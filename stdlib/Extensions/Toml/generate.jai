@@ -682,7 +682,13 @@ emit_free :: (g: *Gen, target: string, info: *Type_Info, default: string) {
 
 emit_free_struct :: (g: *Gen, out: *String_Builder, target: string, info: *Type_Info, default: string) {
     if is_value(info) {
-        print(out, "toml_free_tree(%);\n", address_of(target));
+        if default.count {
+            // A declared tree is its literals: only one that was replaced is released.
+            print(out, "if %.text.data != (%).text.data || %.items.data != (%).items.data || %.members.data != (%).members.data || %.temporal.fraction.data != (%).temporal.fraction.data toml_free_tree(%);\n", target, default, target, default, target, default, target, default, address_of(target));
+            print(out, "% = %;\n", target, default);
+        } else {
+            print(out, "toml_free_tree(%);\n", address_of(target));
+        }
     } else if is_hash_table(info) {
         emit_free_table(g, out, target, info, emit_free_struct);
     } else {

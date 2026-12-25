@@ -1,4 +1,4 @@
-// Ours: a string a fixed array declares as its default is never freed, whether the document
+// Ours: a string, array or tree a field declares as its default is never freed, whether the document
 // is accepted or refused, and everything the decoder allocated is. A tracking allocator counts the
 // blocks left after each free.
 //
@@ -16,6 +16,20 @@ Fixed :: struct @toml(default) {
 Required :: struct {
     names: [2] string = .["a", "b"];
     @toml(default) n: int;
+}
+
+Inner :: struct @toml(default) {
+    name := "guest";
+}
+
+Elements :: struct @toml(default) {
+    inners: [2] Inner = .[.{ name = "x" }, .{ name = "y" }];
+    n: int;
+}
+
+Tree :: struct @toml(default) {
+    extra: Toml_Value = .{ kind = .STRING, text = "literal" };
+    n: int;
 }
 
 // Frees what `text` decoded to, and what a refused document left behind.
@@ -46,6 +60,15 @@ main :: () {
     round(Fixed, "names = ['x', 'y']\nn = false\n", false);
     round(Required, "n = 'x'\n", false);
     round(Required, "names = ['x']\n", false);
+
+    round(Elements, "inners = [{}, {name = 'set'}]\n", true);
+    round(Elements, "inners = [{}, {name = 1}]\n", false);
+    round(Elements, "[[inners]]\nname = 'set'\n[[inners]]\n", true);
+    round(Elements, "[[inners]]\n[[inners]]\nname = 1\n", false);
+
+    round(Tree, "n = 1\n", true);
+    round(Tree, "extra = [1, 'two']\n", true);
+    round(Tree, "extra = [1, 'two']\nn = 'x'\n", false);
 
     print("ok\n");
 }

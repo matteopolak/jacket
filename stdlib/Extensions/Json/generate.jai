@@ -509,7 +509,8 @@ emit_leaf_encode :: (g: *Gen, leaf: *Leaf) {
 // structs. It serves two callers. A decoder that fails frees what it had stored so far (it knows
 // those values are its own, so it frees against zero). The public `free_json` frees a finished
 // value and compares each field with the type's default value first, so a field that kept a
-// default such as `name := "guest"` is left alone.
+// default such as `name := "guest"` is left alone. A decoder writes into a value that may already
+// hold what an enclosing struct declared, so it compares with a copy taken before it wrote.
 
 // Writes the statements that free what `target` owns and reset it (see `emit_free_value`).
 emit_free :: (g: *Gen, out: *String_Builder, target: string, info: *Type_Info, default: string) {
@@ -518,21 +519,26 @@ emit_free :: (g: *Gen, out: *String_Builder, target: string, info: *Type_Info, d
 
 emit_free_struct :: (g: *Gen, out: *String_Builder, target: string, info: *Type_Info, default: string) {
     if is_json_value(info) {
-        print(out, "free_json(%);\n", address_of(target));
+        if default.count {
+            // A declared tree is its literals: only one that was replaced is released.
+            print(out, "if %.text.data != (%).text.data || %.items.data != (%).items.data || %.members.data != (%).members.data free_json(%);\n", target, default, target, default, target, default, address_of(target));
+            print(out, "% = %;\n", target, default);
+        } else {
+            print(out, "free_json(%);\n", address_of(target));
+        }
     } else if is_variant(info) {
         emit_free_variant(g, out, target, info, default);
     } else if is_maybe(info) {
         inner := maybe_value(info);
 
         if owns_memory(inner) {
-            if default.count print(out, "if %.state == .SET && (%).state != .SET {\n", target, default);
-            else print(out, "if %.state == .SET {\n", target);
-
-            emit_free(g, out, tprint("%.value", target), inner, "");
+            print(out, "if %.state == .SET {\n", target);
+            emit_free(g, out, tprint("%.value", target), inner, ifx default.count then tprint("(%).value", default) else "");
             print(out, "}\n");
         }
 
-        print(out, "%.state = .MISSING;\n", target);
+        if default.count print(out, "%.state = (%).state;\n", target, default);
+        else print(out, "%.state = .MISSING;\n", target);
     } else if is_hash_table(info) {
         emit_free_table(g, out, target, info, emit_free_struct);
     } else {
@@ -856,7 +862,7 @@ generate_decoder :: (T: Type, tag_key := "", style := Enum_Style.{}) -> string {
         if leaf.skip_deserializing || leaf.with.count || !owns_memory(leaf.info) continue;
 
         print(*cleanup, "if seen[%] == 2 {\n", it_index);
-        emit_free(*g, *cleanup, tprint("out.%", leaf.path), leaf.info, "");
+        emit_free(*g, *cleanup, tprint("out.%", leaf.path), leaf.info, tprint("before.%", leaf.path));
         print(*cleanup, "}\n");
     }
 
@@ -864,7 +870,7 @@ generate_decoder :: (T: Type, tag_key := "", style := Enum_Style.{}) -> string {
 
     if count print(out, "seen: [%] u8;\n", count);
     // One procedure, not a copy of the cleanup at every `return false`.
-    if cleaned.count print(out, "cleanup :: (out: *T, seen: [] u8) {\n%}\ndone := false;\ndefer if !done cleanup(out, seen);\n", cleaned);
+    if cleaned.count print(out, "cleanup :: (out: *T, before: *T, seen: [] u8) {\n%}\nbefore := out.*;\ndone := false;\ndefer if !done cleanup(out, *before, seen);\n", cleaned);
 
     print(out, "first := true;\nwhile true {\nkey, status := json_object_next(r, *first);\nif status == .ERROR return false;\nif status == .END break;\n");
 
@@ -887,7 +893,7 @@ generate_decoder :: (T: Type, tag_key := "", style := Enum_Style.{}) -> string {
         // A repeated key fails, or with duplicate_keys = .LAST releases the earlier value.
         print(out, "if seen[%] != 0 {\nif !r.duplicate_last { json_duplicate_field(r, key); return false; }\n", it_index);
 
-        if !leaf.with.count && owns_memory(leaf.info) emit_free(*g, out, tprint("out.%", leaf.path), leaf.info, "");
+        if !leaf.with.count && owns_memory(leaf.info) emit_free(*g, out, tprint("out.%", leaf.path), leaf.info, tprint("before.%", leaf.path));
 
         print(out, "}\nseen[%] = 1;\n", it_index);
 
