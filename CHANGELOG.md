@@ -571,6 +571,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - `jacket test` finds tests in files that are not UTF-8 or cannot be read.
 - `jacket test --path` with a path that does not exist is an error.
 - `jacket dep remove` no longer reports success while leaving the entry in `jacket.toml`.
+- `jailint`'s strict lifetime mode no longer reports `for items free(it);` as a double free.
 
 #### Examples
 

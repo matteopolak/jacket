@@ -8,6 +8,8 @@ use jaic::types::TypeId;
 
 mod context;
 
+mod subscripts;
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub(super) enum Projection {
     Field(Sym),
@@ -31,6 +33,13 @@ pub(super) struct Places {
     parents: Vec<Option<usize>>,
     roots: Vec<usize>,
     stable_parameters: jaic::fxhash::HashSet<Val>,
+    /// Elements selected by a local variable, under that variable: `a[k]` names the same
+    /// element wherever it appears, until `k` is written or `a`'s address is taken.
+    subscripted: HashMap<Val, Vec<usize>>,
+    /// The same elements, under their collection and everything that holds it.
+    selected_under: HashMap<usize, Vec<usize>>,
+    /// Element addresses that need no forgetting where they are evaluated.
+    followed: jaic::fxhash::HashSet<Val>,
 }
 
 impl Places {
@@ -41,6 +50,7 @@ impl Places {
         let events: Vec<_> = body.blocks.iter().flat_map(|b| &b.events).collect();
         let contexts = context::aliases(body);
         let slots: HashMap<_, _> = body.slot_aliases.iter().copied().collect();
+        let variables = subscripts::variables(body, &events);
 
         for event in &events {
             let typed = match **event {
@@ -253,10 +263,10 @@ impl Places {
                     ..
                 } => {
                     let parent = this.place(base, base_ty);
-                    let projection = index.map_or(Projection::DynamicElement(result), |i| {
-                        Projection::Element(i.into())
-                    });
-                    let element = this.project(parent, projection);
+                    let element = match index {
+                        Some(i) => this.project(parent, Projection::Element(i.into())),
+                        None => this.element(parent, result, &variables, event),
+                    };
 
                     this.values.insert((result, result_ty), element);
                     this.types.insert(element, result_ty);
@@ -289,6 +299,50 @@ impl Places {
         }
 
         this
+    }
+
+    /// The element a subscript that is not a constant names.
+    fn element(
+        &mut self,
+        parent: usize,
+        result: Val,
+        variables: &HashMap<Val, Val>,
+        event: &Event,
+    ) -> usize {
+        let variable = match *event {
+            Event::Index {
+                subscript, ..
+            } => variables.get(&subscript).copied(),
+            _ => None,
+        };
+        let Some(variable) = variable else {
+            return self.project(parent, Projection::DynamicElement(result));
+        };
+        let element = self.project(parent, Projection::DynamicElement(variable));
+
+        self.followed.insert(result);
+        push_once(self.subscripted.entry(variable).or_default(), element);
+
+        for base in std::iter::successors(Some(parent), |&p| self.parents[p]) {
+            push_once(self.selected_under.entry(base).or_default(), element);
+        }
+
+        element
+    }
+
+    /// Whether the element at `result` is forgotten by writes, not by being evaluated.
+    pub(super) fn follows_variable(&self, result: Val) -> bool {
+        self.followed.contains(&result)
+    }
+
+    /// Elements that may name another one once `variable` is written.
+    pub(super) fn selected_by(&self, variable: Val) -> &[usize] {
+        self.subscripted.get(&variable).map_or(&[], Vec::as_slice)
+    }
+
+    /// Elements that may name another one once something may write through `base`.
+    pub(super) fn selected_within(&self, base: usize) -> &[usize] {
+        self.selected_under.get(&base).map_or(&[], Vec::as_slice)
     }
 
     pub(super) fn place(&mut self, value: Val, ty: TypeId) -> usize {
@@ -450,5 +504,11 @@ impl Places {
         pairs.sort_unstable();
         pairs.dedup();
         pairs
+    }
+}
+
+fn push_once(list: &mut Vec<usize>, item: usize) {
+    if !list.contains(&item) {
+        list.push(item);
     }
 }

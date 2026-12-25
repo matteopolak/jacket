@@ -643,3 +643,45 @@ fn lifetime_a_stored_argument_is_not_freed_with_the_storage_it_is_stored_in() {
         rendered(&lints, &text, &path)
     );
 }
+
+#[test]
+fn lifetime_loop_elements_are_new_on_every_run() {
+    let path = repo().join("tests/lint/pointer_lifetime/strict/loop-elements.jai");
+    let (lints, text) = lint_with(
+        &path,
+        &[
+            ("use_after_free", Level::Warn),
+            ("double_free", Level::Warn),
+        ],
+        Config {
+            lifetime_mode: Some(jacket_config::LifetimeMode::Strict),
+            ..Config::default()
+        },
+    );
+    let bad = text.find("bad_twice_in_one_run ::").unwrap();
+
+    assert!(
+        lints.iter().all(|l| l.start > bad),
+        "{}",
+        rendered(&lints, &text, &path)
+    );
+
+    for name in [
+        "bad_twice_in_one_run ::",
+        "bad_same_pointer_every_run ::",
+        "bad_kept_from_an_earlier_run ::",
+        "bad_copy_and_element ::",
+        "bad_same_subscript_every_run ::",
+        "bad_twice_under_a_moving_subscript ::",
+        "bad_element_twice ::",
+    ] {
+        let from = text.find(name).unwrap();
+        let to = text[from..].find("\n}\n").unwrap() + from;
+
+        assert!(
+            lints.iter().any(|l| l.start > from && l.start < to),
+            "{name} not reported:\n{}",
+            rendered(&lints, &text, &path)
+        );
+    }
+}

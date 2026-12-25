@@ -61,6 +61,8 @@ enum Op {
     LogicalBorrow(usize, usize, Selector, Option<i128>, Span),
     Mutate(usize, Mutation, Span),
     ForgetElement(usize),
+    /// The place of a subscript that is evaluated again: it may name another element now.
+    Select(usize),
     Iteration {
         region: usize,
         index: usize,

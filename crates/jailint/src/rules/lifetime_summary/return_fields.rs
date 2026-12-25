@@ -1068,6 +1068,7 @@ fn leaves_memory(event: &Event) -> bool {
     matches!(
         event,
         Event::Indirect { .. }
+            | Event::IteratorCopy { .. }
             | Event::ContextRead { .. }
             | Event::ContextSet { .. }
             | Event::ContextAlias { .. }

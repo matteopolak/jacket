@@ -844,6 +844,13 @@ impl Resources {
     }
 }
 
+/// The cells of `place` and of everything under it.
+pub(super) fn selected(model: &Model, place: usize) -> impl Iterator<Item = usize> + '_ {
+    std::iter::once(place)
+        .chain(model.places.descendants(place))
+        .filter_map(|p| model.cells.ids.get(&Cell::Place(p)).copied())
+}
+
 fn inside(cx: &Cx, child: ScopeId, parent: ScopeId) -> bool {
     let mut current = Some(child);
 
@@ -1047,10 +1054,8 @@ fn solve(
                 store_copies(&mut state, &copied, marks);
             }
             CfgOp::Replace(place) => {
-                for p in std::iter::once(*place).chain(model.places.descendants(*place)) {
-                    if let Some(&cell) = model.cells.ids.get(&Cell::Place(p))
-                        && let Some(cell) = index(cell)
-                    {
+                for cell in selected(model, *place) {
+                    if let Some(cell) = index(cell) {
                         state[cell] = UNKNOWN;
                     }
                 }
@@ -1063,6 +1068,13 @@ fn solve(
                             } else {
                                 0
                             };
+                    }
+                }
+            }
+            CfgOp::Select(place) => {
+                for cell in selected(model, *place) {
+                    if let Some(cell) = index(cell) {
+                        state[cell] = UNKNOWN;
                     }
                 }
             }

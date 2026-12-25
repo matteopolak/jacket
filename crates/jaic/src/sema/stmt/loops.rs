@@ -346,6 +346,9 @@ impl Compiler {
         f.lifetime_branch(c, a.span.to(b.span), body_block, exit);
         f.b.branch(c, body_block, exit);
         f.b.switch_to(body_block);
+        // Each entry of the body sees other values: `a[it]` names another element.
+        f.lifetime_iterator_copy(it, ty);
+        f.lifetime_iterator_copy(idx, TypeId::S64);
         let names = [it_name, index_name];
 
         self.declare_loop_vars(
@@ -548,6 +551,8 @@ impl Compiler {
 
             f.b.copy(copy, elem_addr, size);
             f.immutable.push((copy, Immutable::Iterator));
+            f.lifetime_iterator_copy(copy, elem);
+
             (elem, copy)
         } else {
             // A scalar element is copied into `it`, which then outlives a `remove`.

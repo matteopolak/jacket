@@ -376,7 +376,7 @@ impl Builder<'_> {
             tasks,
             ..
         } = self;
-        let mut ops = Vec::new();
+        let mut ops = selections(places, event);
 
         match *event {
             Event::Initialize {
@@ -983,6 +983,57 @@ fn keep_shortest(
             chains.insert(key, chain);
         }
     }
+}
+
+/// The elements this event lets be other ones: a write to what a subscript reads, a loop's
+/// next element, or a subscript that follows no variable and is evaluated again.
+fn selections(places: &mut Places, event: &Event) -> Vec<Op> {
+    let selected = match *event {
+        Event::Store {
+            place, ..
+        }
+        | Event::Initialize {
+            place, ..
+        } => places.selected_by(place),
+        Event::Iteration {
+            index, ..
+        } => places.selected_by(index),
+        Event::Address {
+            place,
+            ty,
+            ..
+        } => {
+            let base = places.place(place, ty);
+
+            places.selected_within(base)
+        }
+        Event::IteratorCopy {
+            place,
+            ty,
+        } => {
+            let copy = places.place(place, ty);
+            let elements = places.selected_by(place);
+
+            return std::iter::once(copy)
+                .chain(elements.iter().copied())
+                .map(Op::Select)
+                .collect();
+        }
+        Event::Index {
+            result,
+            result_ty,
+            index: None,
+            ..
+        } if !places.follows_variable(result) => {
+            return vec![Op::Select(places.place(result, result_ty))];
+        }
+        _ => &[],
+    };
+
+    selected
+        .iter()
+        .map(|&element| Op::Select(element))
+        .collect()
 }
 
 #[cfg(test)]

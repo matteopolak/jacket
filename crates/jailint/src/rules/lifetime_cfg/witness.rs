@@ -105,6 +105,12 @@ pub(super) fn strict_path(
                 {
                     continue;
                 }
+                Op::Select(place)
+                    if super::resources::selected(model, *place)
+                        .any(|c| relevant.get(&c) == Some(&before.cell)) =>
+                {
+                    continue;
+                }
                 Op::Barrier => continue,
                 _ => {}
             }

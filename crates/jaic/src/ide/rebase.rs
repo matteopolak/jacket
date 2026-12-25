@@ -473,6 +473,9 @@ impl super::lifetimes::LifetimeBody {
                     | E::Copy {
                         ..
                     }
+                    | E::IteratorCopy {
+                        ..
+                    }
                     | E::IntegerBinary {
                         ..
                     }
