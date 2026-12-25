@@ -4,6 +4,9 @@
     python3 tools/ci/test_in_shards.py --package jai-language-server --test integration --size 200 \
         -- <cargo test flags> -- <test binary flags>
 
+`--slice 2/3` runs one of three equal parts of the large binary's processes, for a run that is
+split over several jobs; the first slice also runs everything else of the package.
+
 Everything of the package runs, as a plain `cargo test -p <package>` would: its library and
 binaries, the test targets other than the large one, and its doc tests. The large binary runs as
 several `cargo test` invocations, each with at most `--size` tests named with `--exact`. A binary
@@ -22,6 +25,16 @@ import sys
 def shards(names, size):
     """`names` in groups of at most `size`, in order."""
     return [names[start : start + size] for start in range(0, len(names), size)]
+
+
+def sliced(groups, part):
+    """The groups that slice `part` ("2/3": the second of three) runs: every third one, from the second."""
+    index, count = (int(number) for number in part.split("/"))
+
+    if not 1 <= index <= count:
+        raise ValueError(f"no slice {part}")
+
+    return groups[index - 1 :: count]
 
 
 def listed(output):
@@ -64,6 +77,7 @@ def main(argv):
     parser.add_argument("--package", required=True)
     parser.add_argument("--test", required=True, help="the test target to split")
     parser.add_argument("--size", type=int, required=True, help="most tests in one process")
+    parser.add_argument("--slice", default="1/1", help="which part of the large binary's processes to run")
     parser.add_argument("flags", nargs=argparse.REMAINDER, help="-- cargo flags [-- test binary flags]")
     args = parser.parse_args(argv)
     flags = args.flags[1:] if args.flags[:1] == ["--"] else args.flags
@@ -80,9 +94,12 @@ def main(argv):
     for name in other_test_targets(metadata, args.package, args.test):
         others += ["--test", name]
 
-    record(cargo_test(cargo_flags, ["-p", args.package, *others], test_flags))
+    first_slice = args.slice.split("/")[0] == "1"
 
-    if has_library(metadata, args.package):
+    if first_slice:
+        record(cargo_test(cargo_flags, ["-p", args.package, *others], test_flags))
+
+    if first_slice and has_library(metadata, args.package):
         record(cargo_test(cargo_flags, ["-p", args.package, "--doc"], test_flags))
 
     selection = ["-p", args.package, "--test", args.test]
@@ -104,10 +121,10 @@ def main(argv):
         print(f"{args.test} lists no tests", file=sys.stderr)
         return 1
 
-    groups = shards(names, args.size)
+    groups = sliced(shards(names, args.size), args.slice)
 
     for number, group in enumerate(groups, 1):
-        print(f"::group::{args.test}: shard {number} of {len(groups)} ({len(group)} tests)", flush=True)
+        print(f"::group::{args.test}: process {number} of {len(groups)} ({len(group)} tests)", flush=True)
         record(cargo_test(cargo_flags, selection, [*test_flags, "--exact", *group]))
         print("::endgroup::", flush=True)
 

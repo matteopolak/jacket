@@ -6,7 +6,7 @@
 #
 # | Job | Runs |
 # | --- | --- |
-# | `sanitizer` (`address`, `thread`) | `cargo test -Zbuild-std --target x86_64-unknown-linux-gnu` for `jaic`, `jaic-syntax`, `jailint`, `jacket-config` and `jai-language-server` with `RUSTFLAGS=-Zsanitizer=...`. `-Zbuild-std` instruments the standard library too. The language server's integration tests run through `tools/ci/test_in_shards.py`, as several processes of at most 150 tests, because the binary's memory grows with every test under ThreadSanitizer. |
+# | `sanitizer` (`address`, `thread`) | `cargo test -Zbuild-std --target x86_64-unknown-linux-gnu` for `jaic`, `jaic-syntax`, `jailint`, `jacket-config` and `jai-language-server` with `RUSTFLAGS=-Zsanitizer=...`. `-Zbuild-std` instruments the standard library too. The language server's integration tests run through `tools/ci/test_in_shards.py`, as several processes of at most 150 tests, because the binary's memory grows with every test under ThreadSanitizer, where two jobs each run half of those processes (`--slice`). |
 # | `sanitizer` (`address` only, second step) | the same for `jaic-cli --test native`; the built programs themselves are not sanitized |
 # | `miri` | `tools/ci/run_miri.py`: `cargo miri nextest run --profile miri --lib` on every library test of `jaic`, `jaic-syntax`, `jai-language-server`, `jailint` and `jacket-config` (the crates the sanitizer jobs test) except those its `SKIP` table names |
 #
@@ -71,17 +71,22 @@ env:
   CARGO_TERM_COLOR: always
 jobs:
   sanitizer:
-    name: ${{ matrix.sanitizer }}, ${{ matrix.part }} (ubuntu-24.04)
+    name: ${{ matrix.sanitizer }}, ${{ matrix.part }}${{ matrix.slice && format(' {0}', matrix.slice) || '' }} (ubuntu-24.04)
     runs-on: ubuntu-24.04
     timeout-minutes: 240
     strategy:
       fail-fast: false
       matrix:
-        sanitizer: [address, thread]
         # One job for each part: the compiler and the language server take over two hours each under ThreadSanitizer.
-        part: [compiler, language-server, native]
-        exclude:
-          - {sanitizer: thread, part: native}
+        # The language server's tests there are slices of two jobs: one took 160 minutes, too near the limit on a
+        # slower machine.
+        include:
+          - {sanitizer: address, part: compiler}
+          - {sanitizer: address, part: language-server}
+          - {sanitizer: address, part: native}
+          - {sanitizer: thread, part: compiler}
+          - {sanitizer: thread, part: language-server, slice: 1/2}
+          - {sanitizer: thread, part: language-server, slice: 2/2}
     env:
       # The sanitizer instruments the standard library too (-Zbuild-std), or its allocations and
       # locks would be invisible to it.
@@ -147,7 +152,8 @@ jobs:
       - name: Test the language server
         if: matrix.part == 'language-server'
         run: |
-          python3 tools/ci/test_in_shards.py --package jai-language-server --test integration --size 150 -- \
+          python3 tools/ci/test_in_shards.py --package jai-language-server --test integration --size 150 \
+            --slice ${{ matrix.slice || '1/1' }} -- \
             --no-fail-fast -Zbuild-std --target x86_64-unknown-linux-gnu --locked -j 2 -- --test-threads 2
       # The native-code tests drive the instrumented jaic through LLVM (the FFI glue and the
       # linker steps) and run the executables it builds; the executables themselves are not
