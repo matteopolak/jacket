@@ -495,3 +495,40 @@ fn i686_linux_is_a_32_bit_x86_target() {
     assert!(Target::parse("i686-pc-windows-msvc").is_err());
     assert!(Target::parse("i686-apple-darwin").is_err());
 }
+
+#[test]
+fn a_triple_with_a_misspelled_or_unknown_ending_is_refused() {
+    for triple in [
+        "x86_64-linux-gnuu",
+        "x86_64-unknown-linux-gnux32",
+        "aarch64-linux-foo",
+        "aarch64-unknown-linux-gnu-extra",
+        "armv7-unknown-linux-foo-gnueabihf",
+        "x86_64-pc-windows-mscv",
+        "x86_64-pc-windows-gnuu",
+        "aarch64-linux-android-gnu",
+        "arm64-apple-tvos",
+        "arm64-apple-macosy",
+        "arm64-apple-ios-macabi",
+    ] {
+        let error = Target::parse(triple).expect_err(triple);
+
+        assert!(error.contains(triple), "{error}");
+    }
+
+    // The vendor is free text, and versions follow Apple's systems.
+    for triple in [
+        "x86_64-redhat-linux-gnu",
+        "x86_64-alpine-linux-musl",
+        "aarch64-linux",
+        "x86_64-w64-mingw32",
+        "x86_64-w64-windows-gnu",
+        "aarch64-pc-windows-gnullvm",
+        "arm64-apple-macosx11.0",
+        "aarch64-macos",
+        "x86_64-apple-darwin23.1.0",
+        "arm64-apple-ios-sim",
+    ] {
+        Target::parse(triple).expect(triple);
+    }
+}

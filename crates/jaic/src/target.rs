@@ -407,6 +407,48 @@ pub fn data_layouts() -> &'static [DataLayout] {
     })
 }
 
+/// Refuses a triple whose words after the system are not an environment of that system, so that a
+/// misspelling is not taken for the plain target.
+fn check_ending(triple: &str, parts: &[&str], os: TargetOs, cpu: TargetCpu) -> Result<(), String> {
+    let (systems, endings): (&[&str], &[&str]) = match os {
+        TargetOs::Linux if cpu == TargetCpu::Arm => (&["linux"], &["gnueabihf", "musleabihf"]),
+        TargetOs::Linux => (&["linux"], &["gnu", "musl"]),
+        TargetOs::Android => (&["android"], &[]),
+        TargetOs::Windows => (&["windows", "mingw32"], &["msvc", "gnu", "gnullvm"]),
+        TargetOs::MacOS => (&["darwin", "macos", "macosx"], &[]),
+        TargetOs::IOS => (&["ios"], &["simulator", "sim"]),
+        TargetOs::Wasm | TargetOs::None => return Ok(()),
+    };
+    // Apple and Android put a version behind the system's name.
+    let is_system = |part: &str| {
+        systems.iter().any(|system| {
+            part.strip_prefix(system)
+                .is_some_and(|version| version.chars().all(|c| c.is_ascii_digit() || c == '.'))
+        })
+    };
+    let ending = match parts.iter().position(|part| is_system(part)) {
+        Some(at) => &parts[at + 1..],
+        None => &parts[1..],
+    };
+
+    match ending {
+        [] => Ok(()),
+        [word] if endings.contains(word) => Ok(()),
+        _ => {
+            let ending = ending.join("-");
+
+            Err(if endings.is_empty() {
+                format!("unsupported target environment `{ending}` in `{triple}`")
+            } else {
+                format!(
+                    "unsupported target environment `{ending}` in `{triple}`\nhelp: use one of: {}",
+                    endings.join(", ")
+                )
+            })
+        }
+    }
+}
+
 impl Target {
     /// The OS and CPU with the usual environment for it: MSVC on Windows, glibc on Linux, WASI on
     /// wasm.
@@ -652,6 +694,8 @@ impl Target {
         } else {
             return Err(format!("unsupported target OS in `{triple}`"));
         };
+
+        check_ending(triple, &parts, os, cpu)?;
 
         Ok(Target {
             os,

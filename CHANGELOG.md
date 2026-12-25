@@ -384,6 +384,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - **Breaking:** an enum needs a cast to become a 128-bit number.
 - **Breaking:** `#if ==` rejects repeated cases and cases of another type.
 - **Breaking:** `using,only` rejects names that its enum or struct does not have.
+- A misspelled target such as `x86_64-linux-gnuu` is an error instead of building for the nearest one.
 
 #### Standard library
 
