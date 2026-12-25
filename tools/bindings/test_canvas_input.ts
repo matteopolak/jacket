@@ -77,6 +77,7 @@ test('keys map to Input key codes', () => {
 test('wheel notches count away from the user', () => {
   assert.equal(wheelUnits({ deltaY: -100, deltaMode: 0 }), 120);
   assert.equal(wheelUnits({ deltaY: 3, deltaMode: 1 }), -120);
+  assert.equal(wheelUnits({ deltaX: -100, deltaMode: 0 }, 'deltaX'), -120);
 });
 
 test('a canvas sends keys, text, pointer, buttons, wheel and focus', () => {
@@ -240,6 +241,7 @@ test(
       { type: CANVAS_POINTER, x: 15, y: 18 },
       { type: CANVAS_KEY, key: 168, pressed: true },
       { type: CANVAS_WHEEL, y: 120 },
+      { type: CANVAS_WHEEL, x: -120, y: 0 },
       { type: CANVAS_FOCUS, pressed: false },
       { type: CANVAS_RESIZE, x: 1280, y: 688 },
     ])
@@ -258,9 +260,11 @@ test(
         'text 119',
         'key 168 1',
         'wheel 120',
+        'wheel -120',
         'focus false',
         'key 87 0',
         'key 168 0',
+        'wheel total 120 -120',
         'pointer 15 18 moved 5 -2',
         'resize 1280 688',
         'w down false',

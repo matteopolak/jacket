@@ -63,10 +63,12 @@ function canvasPoint(canvas, event) {
   return { x: Math.round((event.clientX - rect.left) * sx), y: Math.round((event.clientY - rect.top) * sy) };
 }
 
-// A wheel event in `WHEEL_DELTA` units, positive away from the user (DOM deltaY is positive towards).
-export function wheelUnits(event) {
+// A wheel event's turn along one axis in `WHEEL_DELTA` units: `deltaY` counts positive away from the user
+// and `deltaX` positive to the right (DOM deltaY is positive towards the user).
+export function wheelUnits(event, axis = "deltaY") {
   const scale = event.deltaMode === 1 ? WHEEL_DELTA / 3 : event.deltaMode === 2 ? WHEEL_DELTA * 10 : WHEEL_DELTA / 100;
-  return Math.round(-event.deltaY * scale);
+  const turn = (event[axis] ?? 0) * (axis === "deltaY" ? -scale : scale);
+  return Math.round(turn) || 0;
 }
 
 // Makes the canvas's pixels match its size on screen (CSS size times the display's pixel ratio) and,
@@ -134,7 +136,7 @@ export function attachCanvasInput(canvas, send) {
   on(canvas, "contextmenu", event => event.preventDefault());
   on(canvas, "wheel", event => {
     event.preventDefault();
-    send({ type: CANVAS_WHEEL, y: wheelUnits(event), modifiers: modifiers(event) });
+    send({ type: CANVAS_WHEEL, x: wheelUnits(event, "deltaX"), y: wheelUnits(event), modifiers: modifiers(event) });
   }, { passive: false });
   on(canvas, "focus", () => send({ type: CANVAS_FOCUS, pressed: true }));
   on(canvas, "blur", () => send({ type: CANVAS_FOCUS, pressed: false }));

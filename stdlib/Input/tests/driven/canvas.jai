@@ -1,6 +1,6 @@
 // Run by tools/bindings/test_canvas_input.ts in the browser engine, whose host queued canvas events
-// before the program started: a W press, typed text, a click, pointer moves, a wheel notch and a
-// focus loss with W still held.
+// before the program started: a W press, typed text, a click, pointer moves, a wheel notch up, one
+// to the left and a focus loss with W still held.
 #import "Basic";
 #import "Input";
 WC :: #import "Window_Creation";
@@ -21,6 +21,7 @@ main :: () {
 
     x, y, _ := WC.get_mouse_pointer_position(WT.INVALID_WINDOW, false);
 
+    print("wheel total % %\n", mouse_wheel_delta.vertical, mouse_wheel_delta.horizontal);
     print("pointer % % moved % %\n", x, y, mouse_delta_x, mouse_delta_y);
     for get_window_resizes() print("resize % %\n", it.width, it.height);
 

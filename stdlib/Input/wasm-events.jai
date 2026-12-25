@@ -96,14 +96,23 @@ handle_canvas_event :: (native: Canvas_Event) {
             }
 
         case CANVAS_WHEEL;
-            event: Event;
-            event.type = .MOUSE_WHEEL;
-            event.modifier_flags = flags;
-            event.typical_wheel_delta = WHEEL_DELTA;
-            event.wheel_delta = native.y;
-            event.key_code = ifx native.y >= 0 then Key_Code.MOUSE_WHEEL_UP else .MOUSE_WHEEL_DOWN;
+            mouse_wheel_delta.vertical += native.y;
+            mouse_wheel_delta.horizontal += native.x;
             mouse_delta_z += native.y;
-            add_to_frame(*events_this_frame, event);
+
+            // One event for each axis that turned. A horizontal one names no direction, as elsewhere.
+            for amount, axis: int.[native.y, native.x] {
+                if !amount continue;
+
+                event: Event;
+                event.type = .MOUSE_WHEEL;
+                event.modifier_flags = flags;
+                event.typical_wheel_delta = WHEEL_DELTA;
+                event.wheel_delta = cast(type_of(event.wheel_delta)) amount;
+                if axis == 0 event.key_code = ifx amount > 0 then Key_Code.MOUSE_WHEEL_UP else .MOUSE_WHEEL_DOWN;
+
+                add_to_frame(*events_this_frame, event);
+            }
 
         case CANVAS_QUIT;
             event: Event;
