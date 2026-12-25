@@ -37,6 +37,34 @@ impl Compiler {
             ));
         };
 
+        // `offset_of(T, "member")` takes two; every other one a single argument, by position.
+        let takes = if b == BuiltinProc::OffsetOf {
+            2
+        } else {
+            1
+        };
+
+        if let Some(extra) = args
+            .iter()
+            .enumerate()
+            .find_map(|(i, a)| (i >= takes || a.name.is_some()).then_some(a))
+        {
+            let name = b.name();
+
+            return err(
+                Code::ArgumentCount,
+                extra.value.span,
+                format!(
+                    "`{name}` takes {} by position",
+                    if takes == 1 {
+                        "one argument"
+                    } else {
+                        "two arguments"
+                    }
+                ),
+            );
+        }
+
         match b {
             BuiltinProc::SizeOf | BuiltinProc::AlignOf => {
                 self.builtin_size_or_align(f, b, scope, arg, span)
