@@ -53,15 +53,18 @@ Template :: struct {
     }
     // Appends a typed template hole. An unsupported type is reported at byte `offset` of the
     // template `source`, which starts at `start`.
-    value :: (out: *Out, v: $T, $attribute: bool, $raw: bool, $handler: bool, $link: bool, $hole: string, $source: string, $offset: int, $start: Source_Code_Location) {
+    value :: (out: *Out, v: $T, $attribute: bool, $raw: bool, $parsed: string, $link: bool, $hole: string, $source: string, $offset: int, $start: Source_Code_Location) {
+        // `parsed` names an attribute whose value the browser reads again as script, markup, a style sheet or an
+        // instruction, so that escaping protects nothing; "" for any other place.
         #if T == Html {
-            append_html(out, v);
+            // A whole document: escaped here, and the browser gets back exactly this markup.
+            #if parsed == "`srcdoc`" escape_attribute(out, cast(string) v);
+            else append_html(out, v);
             #if link piece(out, cast(string) v);
         } else #if raw {
             #run report_hole(tprint("Web: hole `{%}` has type %; script/style holes require Html", hole, T), start, source, offset);
-        } else #if handler && T == string {
-            // The browser decodes the attribute before running it, so escaping protects nothing.
-            #run report_hole(tprint("Web: hole `{%}` has type %; event handler attributes require Html", hole, T), start, source, offset);
+        } else #if parsed.count && T == string {
+            #run report_hole(tprint("Web: hole `{%}` has type %; % attributes require Html", hole, T, parsed), start, source, offset);
         } else #if T == string {
             // `Html` is the caller's word that the value is safe; anything else is checked.
             #if attribute out.recorder.url_holed = true;
@@ -131,6 +134,41 @@ runs_script :: (url: string) -> bool {
     return true;
 }
 
+// What an attribute's value is when the browser reads it a second time, after decoding it; "" when it is only text or
+// a URL. `tag_text` is the whole start tag, as the template has it.
+parsed_again :: (tag: string, attribute: string, tag_text: string) -> string {
+    if begins_with(attribute, "on") return "event handler";
+    if attribute == "srcdoc" return "`srcdoc`";
+    if attribute == "style" return "`style`";
+
+    // A refresh goes somewhere and a policy or cookie takes effect.
+    if tag == "meta" && attribute == "content" && contains(lower(tag_text), "http-equiv") return "`http-equiv` `content`";
+
+    // SVG animation writes these into another attribute, a link's address among them.
+    if (tag == "set" || tag == "animate") && (attribute == "to" || attribute == "from" || attribute == "by" || attribute == "values") return "SVG animation value";
+
+    return "";
+}
+
+// The start tag that begins at `start`, up to the first `>` outside quotes.
+start_tag :: (t: string, start: int) -> string {
+    quote: u8;
+
+    for start..t.count - 1 {
+        c := t[it];
+
+        if quote {
+            if c == quote quote = 0;
+        } else if c == #char "\"" || c == #char "'" {
+            quote = c;
+        } else if c == #char ">" {
+            return slice(t, start, it - start);
+        }
+    }
+
+    return slice(t, start, t.count - start);
+}
+
 // Attributes whose value a browser loads or follows as a URL.
 url_attribute :: (name: string) -> bool {
     for string.["href", "src", "xlink:href", "action", "formaction", "data", "poster", "cite", "background", "ping", "manifest", "icon", "codebase"] if it == name return true;
@@ -161,6 +199,7 @@ Scan :: struct {
     self_closing: bool;
     link: bool;
     url: bool; // inside the value of an attribute that holds a URL
+    tag_start: int; // where the current start tag begins in the template
     tags: [..] string;
 }
 
@@ -290,7 +329,10 @@ scan_byte :: (g: *Generator, text: string, i: int) {
     if s.mode == .TEXT {
         if c == #char "<" {
             if begins_with(advance(text, i), "<!--") s.mode = .COMMENT;
-            else s.mode = .TAG;
+            else {
+                s.mode = .TAG;
+                s.tag_start = i;
+            }
         }
     } else if s.mode == .TAG {
         if c == #char "/" s.closing = true;
@@ -545,9 +587,11 @@ compile_template :: (t: string, loc: Code) -> string {
                     start.character_number = g.node.c0;
                 }
 
-                handler := mode == .QUOTED && begins_with(g.scan.attribute, "on");
+                parsed := "";
 
-                print_to_builder(*g.code, "%.Template.value(%, (%), %, %, %, %, %, %_source, %, .{fully_pathed_filename = %, line_number = %, character_number = %});\n", g.module_name, g.output, h, mode == .QUOTED, mode == .RAW, handler, g.scan.link, quoted(h), g.module_name, i, quoted(start.fully_pathed_filename), start.line_number, start.character_number);
+                if mode == .QUOTED parsed = parsed_again(g.scan.name, g.scan.attribute, start_tag(t, g.scan.tag_start));
+
+                print_to_builder(*g.code, "%.Template.value(%, (%), %, %, %, %, %, %_source, %, .{fully_pathed_filename = %, line_number = %, character_number = %});\n", g.module_name, g.output, h, mode == .QUOTED, mode == .RAW, quoted(parsed), g.scan.link, quoted(h), g.module_name, i, quoted(start.fully_pathed_filename), start.line_number, start.character_number);
             }
         }
 

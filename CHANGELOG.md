@@ -372,6 +372,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - `Io.close(listener, now = true)` on io_uring releases the port when nothing is waiting in `accept`.
 - HTTP/2 servers survive late trailers on a reset upload, and reset an overlong body before the handler reads it.
 - Closing an HTTP client response while it is evicted no longer uses it after it is freed.
+- `Web` templates require `Html` in `srcdoc`, `style`, `http-equiv` and SVG animation attributes.
 - WebSocket connections no longer grow their buffers in a reader's or writer's temporary or arena memory.
 - TLS streams no longer keep read-ahead bytes in the reading fiber's temporary or arena memory.
 - Closing a Postgres listener from a canceled fiber waits for it instead of freeing it in use.

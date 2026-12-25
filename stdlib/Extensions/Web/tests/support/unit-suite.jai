@@ -43,6 +43,15 @@ contexts_and_types :: () {
 
     html(*out, "<p>{s}{safe}{n}/{u}/{1 + 2}/{label(1)}</p><a title=\"{s}\" data-x='{s}'></a><script>{cast(Html) (\"x < 2\")}</script><style>{cast(Html) (\"a > b {}\")}</style>");
     expect_equal(as_string(*out), "<p>&lt;&amp;&gt;\"'<b>safe</b>-12/18446744073709551615/3/A &amp; B</p><a title=\"&lt;&amp;&gt;&quot;&#39;\" data-x='&lt;&amp;&gt;&quot;&#39;'></a><script>x < 2</script><style>a > b {}</style>");
+
+    // `srcdoc` is parsed as a document after the attribute is decoded, so markup is escaped into it; other
+    // attributes of `meta` stay plain text.
+    reset(*out);
+
+    frame := cast(Html) "<p class=\"x\">a &amp; b</p>";
+
+    html(*out, "<iframe srcdoc=\"{frame}\"></iframe><meta name=\"d\" content=\"{s}\">");
+    expect_equal(as_string(*out), "<iframe srcdoc=\"&lt;p class=&quot;x&quot;&gt;a &amp;amp; b&lt;/p&gt;\"></iframe><meta name=\"d\" content=\"&lt;&amp;&gt;&quot;&#39;\">");
     reset(*out);
     a: s16 = -32768;
     b: s32 = -123;
