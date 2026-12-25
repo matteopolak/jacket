@@ -345,6 +345,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - `Subtitles` loads a script with very many sections without slowing down quadratically.
 - `Io.close(listener, now = true)` on io_uring releases the port when nothing is waiting in `accept`.
 - HTTP/2 servers survive late trailers on a reset upload, and reset an overlong body before the handler reads it.
+- The HTTP client applies `.` and `..` segments in relative redirects.
 - Postgres migrations from a folder that does not exist are an error, not an empty list.
 - Closing a Postgres pool while a fiber waits in `acquire` no longer reads freed memory.
 - Postgres `cancel_query` gives up after `cancel_timeout` instead of waiting on a silent server.

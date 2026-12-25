@@ -905,13 +905,42 @@ resolve_location :: (base: string, location: string) -> string {
     origin := tprint("%://%", url.scheme, host_with_port(url));
 
     if begins_with(location, "//") return tprint("%:%", url.scheme, location);
-    if begins_with(location, "/") return tprint("%%", origin, location);
+    if begins_with(location, "/") return tprint("%%", origin, without_dot_segments(location));
     if begins_with(location, "?") return tprint("%%%", origin, url.path, location);
 
     slash := find_index_from_right(url.path, #char "/");
     directory := slice(url.path, 0, slash + 1);
 
-    return tprint("%%%", origin, directory, location);
+    return tprint("%%", origin, without_dot_segments(tprint("%%", directory, location)));
+}
+
+// `path`, which starts with `/`, with its `.` and `..` segments applied (RFC 3986 section 5.2.4); what follows a
+// `?` or `#` is kept as it is. In temporary storage.
+without_dot_segments :: (path: string) -> string {
+    end := 0;
+
+    while end < path.count && path[end] != #char "?" && path[end] != #char "#" end += 1;
+
+    kept: [..] string;
+    kept.allocator = temp;
+
+    parts := split(slice(path, 1, end - 1), "/",, temp);
+
+    for parts {
+        last := it_index == parts.count - 1;
+
+        if it == ".." {
+            if kept.count pop(*kept);
+        } else if it != "." {
+            array_add(*kept, it);
+            continue;
+        }
+
+        // A path that ends in a dot segment still ends in a slash.
+        if last array_add(*kept, "");
+    }
+
+    return tprint("/%%", join(..kept, separator = "/",, temp), slice(path, end, path.count - end));
 }
 
 host_with_port :: (url: Url) -> string {

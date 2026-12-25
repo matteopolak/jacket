@@ -10,6 +10,7 @@ heads: [..] string;
 base: string;
 
 reply_to :: (target: string) -> string {
+    if target == "/a/b/start" return "HTTP/1.1 302 Found\r\nContent-Length: 0\r\nLocation: ./../c?x=../y\r\n\r\n";
     if target == "/redirect-query" return "HTTP/1.1 302 Found\r\nContent-Length: 0\r\nLocation: /target?next=http://app/home\r\n\r\n";
     if target == "/dir/page?page=1" return "HTTP/1.1 302 Found\r\nContent-Length: 0\r\nLocation: ?page=2\r\n\r\n";
 
@@ -136,6 +137,13 @@ query_only_location :: (api: *Client) {
     text := answer(api, .{ url = "/dir/page?page=1" });
 
     check(text == "/dir/page?page=2", "a Location of just a query: %", text);
+}
+
+// Dot segments in a relative `Location` are applied before the request.
+dot_segment_location :: (api: *Client) {
+    text := answer(api, .{ url = "/a/b/start" });
+
+    check(text == "/a/c?x=../y", "a Location with dot segments: %", text);
 }
 
 // A redirect to another origin takes no credentials with it, nor the `Host` the caller wrote for the first one.
@@ -342,6 +350,7 @@ main :: () {
 
         relative_with_url_in_query(*api);
         query_only_location(*api);
+        dot_segment_location(*api);
         cross_origin_redirect(*api);
         unsolicited_answer(*api);
         closed_while_idle(*api);
