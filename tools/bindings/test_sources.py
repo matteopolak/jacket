@@ -91,12 +91,9 @@ class Reading(Fixture):
         sys.path.insert(0, str(ROOT / "tools/bindings/generator"))
         import generate
 
-        accepted = set(generate.MODULES) - generate.GL_PARTS
         for name in Manifest().names():
             for module in sources.modules_reading(name):
-                self.assertIn(module, accepted, f"{name} is read by {module}")
-        self.assertIn("GL", sources.modules_reading("x11"))
-        self.assertNotIn("GL_GLX", sources.modules_reading("x11"))
+                self.assertIn(module, generate.MODULES, f"{name} is read by {module}")
 
 
 class Checking(Fixture):

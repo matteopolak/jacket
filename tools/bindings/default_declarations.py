@@ -3,8 +3,9 @@
 
 A module of the standard library that wraps a library imports `Extensions/Bindings/<Name>`. A release holds that module
 built for its platform; a checkout and a compile for another platform read the text here (docs/tools/recipes.md). The
-text is what the recipe gives, except for the library it names: the one the release keeps in `native-libs/<platform>`.
-A system whose C compiler gives other types (an enum is `s32` with Microsoft's) has files of its own,
+text is what the recipe gives, except for the library it names when jacket builds it: the one the release keeps in
+`native-libs/<platform>`. A library of the system keeps its name, and one fill reads its headers for every system: where
+their texts differ, each is `declarations/<os>.jai` and `module.jai` loads that of the target. A system whose C compiler gives other types (an enum is `s32` with Microsoft's) has files of its own,
 `declarations/<os>.jai`, which only that system writes and checks; the others share `declarations.jai`.
 
     python3 tools/bindings/default_declarations.py            # write all of them
@@ -34,12 +35,12 @@ DEFAULTS = Path("bindings/any/Extensions/Bindings")
 
 
 class Default(NamedTuple):
-    library: str  # the library of tools/bindings/sources.json that the text's library is
+    library: str | None  # the library of tools/bindings/sources.json that the text's library is; None: the system's
     own: tuple[str, ...] = ()  # the systems with files of their own
 
 
 # The recipes with a text in the repository.
-LIBRARIES = {"xxhash": Default("xxhash070", ("windows",))}
+LIBRARIES = {"gl": Default(None), "xxhash": Default("xxhash070", ("windows",))}
 BUILT = {".a", ".dll", ".dylib", ".lib", ".pdb", ".so"}
 LOAD = re.compile(r'^#load "([^"]+\.jai)";$', re.M)
 LIBRARY = re.compile(r'^(\w+ :: #library) "[^"]*";$', re.M)
@@ -87,11 +88,51 @@ def of_system(texts: dict[str, str], system: str, own: tuple[str, ...]) -> dict[
     return found
 
 
-def written(module: Path, library: str) -> dict[str, str]:
+def written(module: Path, library: str | None) -> dict[str, str]:
     """The files of the text for the built module in the folder `module`, by name: all but its libraries."""
     texts = {path.relative_to(module).as_posix(): path.read_text(encoding="utf-8")
              for path in sorted(module.rglob("*")) if path.is_file() and path.suffix not in BUILT}
+    if library is None:
+        return texts
     return {name: of_native_libs(text, library) if name == "declarations.jai" else text for name, text in texts.items()}
+
+
+def loader(header: str, systems: list[str]) -> str:
+    """The `module.jai` that loads the declarations of the target's system; the last one serves any other system.
+
+    >>> print(loader("// H", ["linux", "macos"]), end="")
+    // H
+    <BLANKLINE>
+    #if OS == .LINUX {
+        #load "declarations/linux.jai";
+    } else {
+        #load "declarations/macos.jai";
+    }
+    """
+    *tested, last = systems
+    chain = "".join(f'#if OS == .{system.upper()} {{\n    #load "declarations/{system}.jai";\n}} else '
+                    for system in tested)
+    return f'{header}\n\n{chain}{{\n    #load "declarations/{last}.jai";\n}}\n'
+
+
+def of_systems(texts: dict[str, dict[str, str]]) -> dict[str, str]:
+    """One folder of text from that of each system.
+
+    >>> sorted(of_systems({"linux": {"module.jai": "// H\\n", "declarations.jai": "a"},
+    ...                    "windows": {"module.jai": "// H\\n", "declarations.jai": "b"}}))
+    ['declarations/linux.jai', 'declarations/windows.jai', 'module.jai']
+    """
+    first = next(iter(texts.values()))
+    if all(text == first for text in texts.values()):
+        return first
+    rest = [{name: text for name, text in files.items() if name != "declarations.jai"} for files in texts.values()]
+    if any(files != rest[0] for files in rest):
+        raise ValueError("the files beside the declarations are not the same for every platform")
+    # macOS is last, so its text serves the other Apple systems.
+    systems = sorted(texts, key=["windows", "linux", "macos"].index)
+    found = rest[0] | {f"declarations/{system}.jai": texts[system]["declarations.jai"] for system in systems}
+    found["module.jai"] = loader(first["module.jai"].splitlines()[0], systems)
+    return found
 
 
 def module_of(recipe: str) -> str:
@@ -109,15 +150,20 @@ def pinned_revision(library: str) -> str:
 
 
 def made(recipe: str, filled: Path) -> dict[str, str]:
-    """The files of the text of `recipe` from the folder `filled`, which holds its build for this machine."""
-    module = module_of(recipe)
-    folders = [folder for folder in recipe_tests.built_modules(filled) if folder.name == module]
-    texts = [written(folder, LIBRARIES[recipe].library) for folder in folders]
+    """The files of the text of `recipe` from the folder `filled`, which holds its builds by platform."""
+    module, library = module_of(recipe), LIBRARIES[recipe].library
+    texts: dict[str, dict[str, str]] = {}
+    for folder in recipe_tests.built_modules(filled):
+        if folder.name != module:
+            continue
+        # A library of the system is read for each system; one jacket builds reads the same everywhere it is filled.
+        system = folder.relative_to(filled).parts[0].split("-")[0] if library is None else ""
+        text = written(folder, library)
+        if texts.setdefault(system, text) != text:
+            raise ValueError(f"the declarations of {module} are not the same for every platform")
     if not texts:
         raise ValueError(f"{filled} has no {module}")
-    if any(text != texts[0] for text in texts):
-        raise ValueError(f"the declarations of {module} are not the same for every platform")
-    return texts[0]
+    return of_systems(texts)
 
 
 def others(name: str, system: str, own: tuple[str, ...]) -> bool:

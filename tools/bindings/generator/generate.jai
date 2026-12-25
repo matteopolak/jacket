@@ -1028,36 +1028,6 @@ MODULES :: Module.[
         preamble = "#import \"Vulkan\";\n#if OS == .WINDOWS {\n    #import \"Windows\";\n    #import \"d3d11\";\n    #import \"d3d12\";\n}\n#if CPU == .ARM64 {\n    nvidia_aftermath :: #library,system \"GFSDK_Aftermath_Lib.arm64\"; @native(external)\n} else {\n    nvidia_aftermath :: #library,system \"GFSDK_Aftermath_Lib.x64\"; @native(external)\n}",
     },
     .{
-        name = "GL",
-        headers = .["@libglvnd/include/GL/gl.h"],
-        bound_paths = .["glext.h", "khrplatform.h"],
-        defines = .["GL_GLEXT_PROTOTYPES"],
-        system_includes = .["libglvnd/include", "opengl_registry/api", "egl_registry/api"],
-        typedef_overrides = .[.["GLboolean", "bool"]],
-        // GLsizei is `int` in C, and programs written when it was `u32` pass `u32` counts and pointers.
-        typedef_from = .[.{ "GLsizei", .["s32", "u32"] }],
-        library = "gl_lib",
-        preamble = "#if OS == .WINDOWS {\n    #import \"Windows\";\n}\n#if OS == .LINUX {\n    #import \"X11\";\n}\n#if OS == .MACOS {\n    #import \"Objective_C\";\n    #import \"macOS\";\n}\n#if OS == .WINDOWS {\n    gl_lib :: #library,system \"opengl32\"; @native(external)\n} else #if OS == .MACOS {\n    gl_lib :: #library,system \"OpenGL\"; @native(external)\n} else {\n    gl_lib :: #library,system \"GL\"; @native(external)\n}",
-    },
-    // The WGL extension procedures of wglext.h, which `GL` moves into its procedure struct.
-    .{
-        name = "GL_WGL",
-        headers = .["@opengl_registry/api/GL/wglext.h"],
-        windows_forced_includes = .["windows.h", "GL/gl.h"],
-        defines = .["WGL_WGLEXT_PROTOTYPES"],
-        system_includes = .["mingw_w64/mingw-w64-headers/include", "opengl_registry/api", "egl_registry/api"],
-        library = "gl_lib",
-    },
-    // The GLX extension procedures of glxext.h, which `GL` moves into its procedure struct.
-    .{
-        name = "GL_GLX",
-        headers = .["@libglvnd/include/GL/glx.h"],
-        bound_paths = .["glxext.h"],
-        defines = .["GLX_GLXEXT_PROTOTYPES"],
-        system_includes = .["opengl_registry/api", "libglvnd/include", "x11/include", "xorgproto/include", "egl_registry/api"],
-        library = "gl_lib",
-    },
-    .{
         name = "Windows",
         groups = WINDOWS_PARTS,
         remainder = "types",

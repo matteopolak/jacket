@@ -38,8 +38,25 @@ class DefaultDeclarations(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "not the same for every platform"):
                 defaults.made("xxhash", filled)
 
+    def test_declarations_that_differ_by_system_are_loaded_by_the_target(self):
+        with tempfile.TemporaryDirectory() as folder:
+            filled = Path(folder)
+            for platform in ("linux-x64", "macos-arm64", "windows-x64"):
+                module = filled / platform / "Extensions/Bindings/GL"
+                module.mkdir(parents=True)
+                (module / "module.jai").write_text('// GL\n\n#load "declarations.jai";\n', encoding="utf-8")
+                system = platform.split("-")[0]
+                (module / "declarations.jai").write_text(f'lib :: #library,system "{system}";\n', encoding="utf-8")
+            texts = defaults.made("gl", filled)
+            self.assertEqual(sorted(texts), ["declarations/linux.jai", "declarations/macos.jai",
+                                             "declarations/windows.jai", "module.jai"])
+            self.assertEqual(texts["declarations/linux.jai"], 'lib :: #library,system "linux";\n')
+            self.assertTrue(texts["module.jai"].endswith('} else {\n    #load "declarations/macos.jai";\n}\n'))
+
     def test_each_text_is_of_the_version_that_native_libs_builds(self):
         for recipe, (library, _) in defaults.LIBRARIES.items():
+            if library is None:
+                continue
             with self.subTest(recipe):
                 tag = defaults.recipe_tests.load(recipe).tag.replace("{version}", defaults.default_version(recipe))
                 self.assertEqual(defaults.pinned_revision(library), tag)

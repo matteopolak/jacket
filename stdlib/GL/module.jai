@@ -27,5 +27,15 @@
 
 #assert OS == .WINDOWS || OS == .LINUX || OS == .MACOS, "GL requires its documented native platform";
 
-#load "declarations.jai";
+using Bindings :: #import "Extensions/Bindings/GL";
+
+// The global `gl` holds the functions that are looked up, and says which versions and extensions there are.
+#if ENABLE_ALL_EXTENSIONS {
+    GL_Procedures :: All_Procedures;
+} else {
+    GL_Procedures :: Core_Procedures;
+}
+
+using gl: GL_Procedures;
+
 #load "wrappers.jai";

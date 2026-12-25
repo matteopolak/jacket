@@ -510,7 +510,7 @@ backend_draw_immediate_vertices :: (num_vertices: int) {
 
     GL.gl.glBindVertexArray(renderer_vao);
     GL.gl.glBindBuffer(GL.GL_ARRAY_BUFFER, renderer_vbo);
-    GL.gl.glBufferData(GL.GL_ARRAY_BUFFER, num_vertices * size_of(Immediate_Vertex), immediate_state.vertices.data, GL.GL_STREAM_DRAW);
+    GL.gl.glBufferData(GL.GL_ARRAY_BUFFER, cast(GL.GLsizeiptr) (num_vertices * size_of(Immediate_Vertex)), immediate_state.vertices.data, GL.GL_STREAM_DRAW);
     vertex_attribute(shader.position_loc, 3, offset_of(Immediate_Vertex.position));
     vertex_attribute(shader.color_scale_loc, 4, offset_of(Immediate_Vertex.color_scale));
     vertex_attribute(shader.normal_loc, 3, offset_of(Immediate_Vertex.normal));

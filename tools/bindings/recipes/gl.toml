@@ -90,7 +90,8 @@ system-library = "OpenGL"
 headers = ["api/GL/wglext.h"]
 defines = ["WGL_WGLEXT_PROTOTYPES"]
 system-library = "opengl32"
-imports = ["Windows"]
+# The types alone: all of `Windows` costs every program that imports this module.
+imports = ["internal/bindings/windows-api/types"]
 omit-prefixes = ["PFNWGL"]
 
 [bindings.system-headers]

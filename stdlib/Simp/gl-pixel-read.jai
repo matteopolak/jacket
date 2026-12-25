@@ -66,7 +66,7 @@ pixel_read_begin :: (source: *Texture, dest_format: Texture_Format) -> *Pending_
     GL.gl.glGenBuffers(1, *reader.pbo);
     assert(reader.pbo != 0);
     GL.gl.glBindBuffer(GL.GL_PIXEL_PACK_BUFFER, reader.pbo);
-    GL.gl.glBufferData(GL.GL_PIXEL_PACK_BUFFER, reader.dest_size, null, GL.GL_STREAM_READ);
+    GL.gl.glBufferData(GL.GL_PIXEL_PACK_BUFFER, cast(GL.GLsizeiptr) reader.dest_size, null, GL.GL_STREAM_READ);
     GL.gl.glPixelStorei(GL.GL_PACK_ALIGNMENT, 1);
     GL.gl.glPixelStorei(GL.GL_PACK_ROW_LENGTH, 0);
     GL.gl.glPixelStorei(GL.GL_PACK_SKIP_PIXELS, 0);
@@ -128,7 +128,7 @@ pixel_read_end :: (reader: *Pending_Readback, bitmap: *Bitmap) {
 
     GL.gl.glGetIntegerv(GL.GL_PIXEL_PACK_BUFFER_BINDING, *previous);
     GL.gl.glBindBuffer(GL.GL_PIXEL_PACK_BUFFER, reader.pbo);
-    source := cast(*u8) GL.gl.glMapBufferRange(GL.GL_PIXEL_PACK_BUFFER, 0, reader.dest_size, GL.GL_MAP_READ_BIT);
+    source := cast(*u8) GL.gl.glMapBufferRange(GL.GL_PIXEL_PACK_BUFFER, 0, cast(GL.GLsizeiptr) reader.dest_size, GL.GL_MAP_READ_BIT);
 
     assert(source != null, "native pixel buffer mapping failed");
     bitmap_alloc(bitmap, reader.dest_width, reader.dest_height, reader.dest_format);
