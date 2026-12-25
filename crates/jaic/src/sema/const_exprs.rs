@@ -185,6 +185,10 @@ impl Compiler {
                 value: Value::Null,
                 ..
             } => Ok(false),
+            Operand::Const {
+                value: Value::String(text),
+                ..
+            } => Ok(!text.is_empty()),
             // `#code,null` is the empty code; any other code holds.
             Operand::Const {
                 value: Value::Code(code),
@@ -194,7 +198,7 @@ impl Compiler {
                 ast::CodeBody::Null(_)
             )),
             Operand::Const {
-                value: Value::Proc(_) | Value::Type(_) | Value::String(_),
+                value: Value::Proc(_) | Value::Type(_),
                 ..
             }
             | Operand::Type(_)

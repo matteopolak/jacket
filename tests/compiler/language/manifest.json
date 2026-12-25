@@ -225,5 +225,12 @@
     "mode": "interp",
     "expected_stdout": "ok\n",
     "covers": "operands and targets written once are evaluated once, in the order written"
+  },
+  {
+    "name": "constant-truth",
+    "main": "cases/constant-truth/main.jai",
+    "mode": "interp",
+    "expected_stdout": "ok\n",
+    "covers": "a constant float or string holds in a condition as the value would"
   }
 ]

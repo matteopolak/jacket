@@ -1271,8 +1271,7 @@ fn cast_operand_needs_target(e: &ast::Expr) -> bool {
     }
 }
 
-/// `name` or `name.member.member`: a path that only names storage.
-/// The identifier a variable path (`a.b.c`) starts at.
+/// The identifier a path of names (`a.b.c`), which only names storage, starts at.
 fn path_root(expr: &ast::Expr) -> Option<&ast::Expr> {
     match &expr.kind {
         E::Ident(_) => Some(expr),
@@ -1282,11 +1281,7 @@ fn path_root(expr: &ast::Expr) -> Option<&ast::Expr> {
 }
 
 fn names_variable_path(expr: &ast::Expr) -> bool {
-    match &expr.kind {
-        E::Ident(_) => true,
-        E::Member(base, _) => names_variable_path(base),
-        _ => false,
-    }
+    path_root(expr).is_some()
 }
 
 /// The type, format and bits of the `0h` literal `text` when it has 4 hex digits (`float16`) or

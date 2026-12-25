@@ -40,12 +40,9 @@ impl Compiler {
                     value, ..
                 } = &rhs
                 {
-                    let r = match value {
-                        Value::Bool(v) => *v,
-                        Value::Int(v) => *v != 0,
-                        Value::Null => false,
-                        _ => true,
-                    };
+                    // A type or a procedure holds.
+                    let r = value.truth().unwrap_or(true);
+
                     return Ok(Operand::bool(r));
                 }
 
