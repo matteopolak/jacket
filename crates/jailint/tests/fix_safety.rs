@@ -318,3 +318,84 @@ main :: () {{
         );
     }
 }
+
+#[test]
+fn removing_a_rule_comment_leaves_the_code_around_it() {
+    let program = |body: &str| format!("#import \"Basic\";\n\nmain :: () {{\n{body}}}\n");
+
+    for (before, after) in [
+        (
+            "    x := 1 /* ==== */;\n    print(\"%\", x);\n",
+            "    x := 1;\n    print(\"%\", x);\n",
+        ),
+        (
+            "    x := 1; /* ==== */\n    print(\"%\", x);\n",
+            "    x := 1;\n    print(\"%\", x);\n",
+        ),
+        (
+            "    x := /* ==== */ 1;\n    print(\"%\", x);\n",
+            "    x := 1;\n    print(\"%\", x);\n",
+        ),
+        (
+            "    /* ==== */ x := 1;\n    print(\"%\", x);\n",
+            "    x := 1;\n    print(\"%\", x);\n",
+        ),
+        (
+            "    defer/*====*/print(\"a\");\n",
+            "    defer print(\"a\");\n",
+        ),
+    ] {
+        assert_eq!(fixed("banner_comment", &program(before)), program(after));
+    }
+
+    // The notes of a declaration are not the comment's.
+    let noted = "Thing :: struct {\n    value: int; // ----\n    @Hidden\n}\n\nmain :: () {\n    thing: Thing;\n}\n";
+
+    assert_eq!(
+        fixed("banner_comment", noted),
+        noted.replace(" // ----", "")
+    );
+}
+
+#[test]
+fn a_loop_over_pointers_reaches_the_members_behind_each() {
+    let program = |body: &str| {
+        format!(
+            "#import \"Basic\";
+
+Thing :: struct {{
+    value: int;
+}}
+
+show :: (things: [] *Thing) {{
+    for i: 0..things.count - 1 {{
+        {body}
+    }}
+}}
+
+main :: () {{
+    one: Thing;
+    show(.[*one]);
+}}
+"
+        )
+    };
+
+    // A write behind the pointer changes no element, and could change the array.
+    kept("index_only_loop", &program("things[i].value += 1;"));
+
+    let out = fixed(
+        "index_only_loop",
+        &program("print(\"%\", things[i].value);"),
+    );
+
+    assert!(out.contains("for things {"), "{out}");
+
+    // Here the loop visits pointers to the elements.
+    let out = fixed(
+        "index_only_loop",
+        &program("print(\"% %\", things[i].value, things); things[i] = null;"),
+    );
+
+    assert!(out.contains("it.*.value"), "{out}");
+}

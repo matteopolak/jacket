@@ -96,8 +96,23 @@ enum Replace {
     Element,
     /// Replace `node` (an address-of `*arr[i]`) with `it`.
     Address,
-    /// `arr[i].member`: `it` serves both ways.
-    Member,
+    /// `arr[i].member`: `it` serves both ways, except where the element is itself a pointer: a pointer to it reaches
+    /// the member as `it.*.member`.
+    Member {
+        behind_pointer: bool,
+    },
+}
+
+/// Whether `for` over `arr` gives what indexing it gives: arrays and strings (which iterate their
+/// bytes as `u8`, like `str[i]` reads them). A struct with `for_expansion` iterates differently,
+/// and a pointer to an array is not iterable at all.
+fn iterates_as_indexed(cx: &Cx, arr: &Expr) -> bool {
+    cx.ty(arr).is_some_and(|ty| {
+        matches!(
+            cx.compiler.ty.types.kind(ty),
+            TypeKind::Array { .. } | TypeKind::String
+        )
+    })
 }
 
 fn examine(cx: &Cx, stmt: &Stmt, f: &For) -> Option<Finding> {
@@ -119,15 +134,7 @@ fn examine(cx: &Cx, stmt: &Stmt, f: &For) -> Option<Finding> {
         return None;
     }
 
-    // Arrays and strings (which iterate their bytes as `u8`, like `str[i]` reads them); a
-    // struct with `for_expansion` iterates differently, and a pointer to an array is not
-    // iterable at all.
-    let arr_ty = cx.ty(arr)?;
-
-    if !matches!(
-        cx.compiler.ty.types.kind(arr_ty),
-        TypeKind::Array { .. } | TypeKind::String
-    ) {
+    if !iterates_as_indexed(cx, arr) {
         return None;
     }
 
@@ -374,7 +381,13 @@ fn examine(cx: &Cx, stmt: &Stmt, f: &For) -> Option<Finding> {
 
         for (span, how) in &uses.elements {
             let text = match (how, uses.by_pointer) {
-                (Replace::Element, true) => "it.*",
+                (
+                    Replace::Element
+                    | Replace::Member {
+                        behind_pointer: true,
+                    },
+                    true,
+                ) => "it.*",
                 _ => "it",
             };
 
@@ -459,16 +472,21 @@ fn may_reach(cx: &Cx, body: &Stmt, arr: &Expr, var: Sym) -> bool {
     found
 }
 
-/// `e` is `arr[var]` or a part of it.
+/// `e` is `arr[var]` or a part of it, and not something behind a pointer in it.
 fn element_of(cx: &Cx, e: &Expr, arr: &Expr, var: Sym) -> bool {
     match &e.kind {
         E::Index(base, idx) => {
             matches!(idx.kind, E::Ident(v) if v == var) && cx.same_tokens(base, arr)
                 || element_of(cx, base, arr, var)
         }
-        E::Member(base, _) => element_of(cx, base, arr, var),
+        E::Member(base, _) => !is_pointer(cx, base) && element_of(cx, base, arr, var),
         _ => false,
     }
+}
+
+fn is_pointer(cx: &Cx, e: &Expr) -> bool {
+    cx.ty(e)
+        .is_some_and(|t| matches!(cx.compiler.ty.types.kind(t), TypeKind::Pointer(_)))
 }
 
 /// When the loop variable `e` is the index of `arr[e]`: the span to replace, how, and
@@ -501,7 +519,17 @@ fn element_access(
         Some(Node::Expr(Expr {
             kind: E::Member(b, _),
             ..
-        })) if b.span == index.span => (index.span, Replace::Member, written),
+        })) if b.span == index.span => {
+            let behind_pointer = is_pointer(cx, index);
+
+            (
+                index.span,
+                Replace::Member {
+                    behind_pointer,
+                },
+                written && !behind_pointer,
+            )
+        }
         _ => (index.span, Replace::Element, written),
     })
 }
