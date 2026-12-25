@@ -236,7 +236,8 @@ io_run :: (proc: $P, data: $T) {
 }
 
 // Starts `proc` as a new fiber on the current scheduler and returns its handle. It first runs when
-// the calling fiber blocks or yields, and not at all if the scheduler ends first. The new fiber
+// the calling fiber blocks or yields; one that has not run when the root fiber returns runs then,
+// already canceled. The new fiber
 // starts with a copy of the caller's `context` and temporary storage of its own. Fibers share one
 // OS thread, so they can use shared data without locks as long as they do not block in the middle
 // of updating it.
