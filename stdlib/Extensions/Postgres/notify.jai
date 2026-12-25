@@ -65,6 +65,14 @@ wait_for_notification :: (c: *Connection) -> Notification, Pg_Error {
     c.busy = true;
     defer c.busy = false;
 
+    // As a first query would, so that a pooled connection does not hear what its last borrower listened for, and does
+    // not keep the locks they held for as long as the wait lasts.
+    if c.reset_due {
+        queue_session_reset(c);
+        error := send(c);
+        if error.kind != .NONE return .{}, error;
+    }
+
     while true {
         type, body, error := read_message(c);
         if error.kind != .NONE return .{}, error;

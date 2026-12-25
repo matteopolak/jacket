@@ -612,6 +612,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - On Windows, `file_read` on a pipe or console no longer returns early.
 - On macOS, programs started from several threads no longer hold each other's pipes open.
 - `formatInt` pads to any `minimum_digits` instead of stopping at 64.
+- A pooled Postgres connection that first waits for a notification no longer hears the last borrower's.
 
 #### Bindings
 

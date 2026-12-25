@@ -1334,6 +1334,23 @@ test_pool :: () {
     assert_ok(Pg.end_pipeline(pipe), "exit an empty pipeline");
     assert(scalar(c, "select 3::bigint", s64) == 3);
 
+    // Waiting for a notification as the first call undoes what the last borrower left, too.
+    assert(Pg.execute_script(c, "listen left_behind; select pg_advisory_lock(4243)").kind == .NONE);
+    Pg.release(pool, c);
+    c = acquire_ok(pool);
+    teller := acquire_ok(pool);
+
+    assert(teller != c);
+    assert(Pg.notify(teller, "left_behind").kind == .NONE);
+    Io.with_deadline(300, #code {
+        heard, silence := Pg.wait_for_notification(c);
+
+        assert(silence.kind == .TIMED_OUT, "heard % (%)", heard.channel, Pg.error_text(silence));
+    });
+    assert(scalar(teller, tprint("select count(*) from pg_locks where locktype = 'advisory' and pid = %", c.backend_pid), s64) == 0, "lock still held");
+    Pg.release(pool, teller);
+    assert(scalar(c, "select 4::bigint", s64) == 4, "replies out of step");
+
     // A dead connection fails its health check and is replaced.
     dead_pid := c.backend_pid;
     killer := acquire_ok(pool);
