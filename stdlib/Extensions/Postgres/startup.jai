@@ -430,6 +430,7 @@ send_cancel_request :: (c: *Connection) -> Pg_Error {
 
     while true {
         count, io := Io.read(side.reader, buffer);
+        if io == .TIMED_OUT return io_failure(io, "the server did not finish the cancel request");
         if io != .NONE || count == 0 break;
     }
 
@@ -642,9 +643,15 @@ contains_zero :: (text: string) -> bool {
 // Asks the server to cancel the statement `c` is running, as libpq's PQcancel does. Meant for
 // another fiber than the one waiting for the statement (a signal handler's, say): the waiting
 // call then returns the server's "canceling statement due to user request". Does nothing useful
-// when no statement is running.
+// when no statement is running. Gives up after `Config.cancel_timeout` milliseconds.
 //
 // - c: the connection whose statement is to be stopped.
 cancel_query :: (c: *Connection) -> Pg_Error {
-    return send_cancel_request(c);
+    error: Pg_Error;
+
+    Io.with_deadline(c.cancel_timeout, #code {
+        error = send_cancel_request(c);
+    });
+
+    return error;
 }

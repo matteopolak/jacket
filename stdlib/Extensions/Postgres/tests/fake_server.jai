@@ -98,6 +98,7 @@ main :: () {
 
         Io.close(listener);
         test_scram_exchange_order();
+        test_cancel_has_a_deadline();
         print("ok\n");
     });
 }
@@ -577,6 +578,53 @@ put_cstring :: (out: *[..] u8, text: string) {
 
 read32 :: (bytes: [] u8) -> s64 {
     return ((cast(s64) bytes[0]) << 24) | ((cast(s64) bytes[1]) << 16) | ((cast(s64) bytes[2]) << 8) | bytes[3];
+}
+
+// A server that takes a cancel request and never closes its connection does not hold the caller.
+test_cancel_has_a_deadline :: () {
+    listener, error := Io.tcp_listen("127.0.0.1:0");
+
+    assert(error == .NONE);
+
+    Io.spawn((listener: Io.Tcp_Listener) {
+        // Trust login with a cancel key, then silence on both connections.
+        greeting := u8.[#char "R", 0, 0, 0, 8, 0, 0, 0, 0, #char "K", 0, 0, 0, 12, 0, 0, 0, 1, 0, 0, 0, 2, #char "Z", 0, 0, 0, 5, #char "I"];
+        startup: [512] u8;
+
+        first, _ := Io.accept(listener);
+
+        Io.read(Io.reader_of(first), startup);
+        Io.write(Io.writer_of(first), greeting);
+
+        second, _ := Io.accept(listener);
+
+        Io.read(Io.reader_of(second), startup);
+        Io.read(Io.reader_of(first), startup); // until the client closes
+
+        Io.close(second);
+        Io.close(first);
+    }, listener);
+
+    address, _ := Io.local_address(listener);
+    config, parse_error := Pg.parse_config(tprint("postgres://u@127.0.0.1:%/d?sslmode=disable", address.port));
+
+    assert(parse_error.kind == .NONE);
+
+    config.cancel_timeout = 200;
+
+    c, connect_error := Pg.connect(config);
+
+    assert(connect_error.kind == .NONE, Pg.error_text(connect_error));
+
+    Io.with_deadline(5000, #code {
+        cancel_error := Pg.cancel_query(c);
+
+        assert(cancel_error.kind != .NONE, "an unanswered cancel request was reported as sent");
+    });
+
+    Pg.close(c);
+    Pg.free(*config);
+    Io.close(listener);
 }
 
 //= stdout

@@ -344,6 +344,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - Linux `System.get_number_of_processors` counts physical and performance processors, not all logical ones.
 - `Subtitles` loads a script with very many sections without slowing down quadratically.
 - `Io.close(listener, now = true)` on io_uring releases the port when nothing is waiting in `accept`.
+- Postgres `cancel_query` gives up after `cancel_timeout` instead of waiting on a silent server.
 - Managed Postgres keeps its Unix socket private to its user, so other local users cannot log in.
 - `Protobuf`: freeing a repeated message extension with strings no longer aborts.
 - `Extensions/Tls` writes queued behind a failed send report the failure instead of success.
