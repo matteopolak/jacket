@@ -35,3 +35,17 @@ sum :: (values: [] int) -> int {
 main :: () {
     print("%\n", sum(.[1, 2, 3]));
 }
+
+// The mixed form writes `i`.
+mixed_assignment :: () {
+    i := 0;
+
+    while i < 10 {
+        i =, ok := advance(i);
+        print("%\n", ok);
+    }
+}
+
+advance :: (i: int) -> int, bool {
+    return i + 1, true;
+}

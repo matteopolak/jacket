@@ -215,6 +215,15 @@ fn modified(cx: &Cx, body: &jaic::ast::Stmt, vars: &[EntityId]) -> bool {
             found = true;
         }
 
+        // `i=, ok := step(i)` writes `i` without mentioning it as an expression.
+        if let Node::Stmt(s) = n
+            && let jaic::ast::StmtKind::Decl(d) = &s.kind
+        {
+            found |= d.names.iter().zip(d.existing()).any(|(name, &old)| {
+                old && cx.entities(name.span).iter().any(|id| vars.contains(id))
+            });
+        }
+
         // `for x: 0..n` or `while x := ...` could rebind a name; declarations of the same
         // name inside the body are new variables and do not count.
         !found
