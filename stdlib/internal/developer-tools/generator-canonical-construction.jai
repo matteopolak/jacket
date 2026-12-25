@@ -798,6 +798,13 @@ gm_build_type :: (native: CXType, cur: CXCursor, accurate: bool, depth: int, sup
     result.alignment = clang_Type_getAlignOf(native);
 
     if native.kind == .Pointer || native.kind == .LValueReference || native.kind == .RValueReference {
+        if native.kind == .Pointer && gm_points_to_uncallable(cur, native) {
+            result.* = gm_active_generator().type_def_ptr_void.*;
+            result.flags &= ~CType.Flags.SHARED;
+
+            return gm_apply_qualifiers(result, native);
+        }
+
         pointee := gm_build_type(clang_getPointeeType(native), cur, false, depth + 1, supplied, use_supplied, array_dimension);
         if !pointee return null;
 
