@@ -177,6 +177,8 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - `jacket dep add gl@<version>` also changes the version the `GL` module gives.
 - `jacket dep add curl@<version>` also changes the version the `Curl` module gives.
 - **Breaking:** `Curl` on Linux has an opaque `FILE` and no glibc `_IO_` records.
+- `jacket dep add x11@<version>` also changes the version the `X11` module gives.
+- **Breaking:** on ARM, `X11`'s wide character pointers are `*s32`, as on x64.
 - **Breaking:** `GL_Procedures` of `GL` no longer has `gl_version_major` or `gl_version_minor`.
 - **Breaking:** `khronos_boolean_enum_t` of `GL` is signed on Windows.
 - **Breaking:** `GLhandleARB` of `GL` is a `u32` on Linux and Windows, as in the OpenGL headers.

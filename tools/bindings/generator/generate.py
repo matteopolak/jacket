@@ -95,7 +95,6 @@ MODULES = {
     'SDL': ['sdl2-runtime-headers', 'debian_sysroot'],
     'SDL_syswm': ['sdl2-runtime-headers', 'x11', 'xorgproto',
                   'mingw_w64', 'debian_sysroot'],
-    'X11': ['x11', 'xorgproto', 'libglvnd', 'opengl_registry', 'egl_registry', 'debian_sysroot'],
     'macOS': [],
     'ObjC_Runtime': [],
     'Cocoa': [],
@@ -199,7 +198,7 @@ LAYOUT_MODULES = {'lz4', 'stb_image', 'stb_vorbis', 'pl_mpeg', 'meshoptimizer', 
 # needs are named here instead. SDL has no WebAssembly build.
 SDL_LINUX_DEFINES = ['-DSDL_config_h_', '-DHAVE_STDINT_H=1', '-DHAVE_STDLIB_H=1', '-DHAVE_STDIO_H=1', '-DHAVE_STRING_H=1']
 
-CPU_MERGED = {'X11', 'Windows', 'freetype', 'harfbuzz', 'POSIX_macos', 'POSIX_ios', 'POSIX_linux', 'POSIX_android', 'WebGPU', 'ObjC_Runtime', 'SDL_syswm', 'WASI_Libc', 'WASI_Socket_Libc', *SYSTEM_PARTS, *LAYOUT_MODULES}
+CPU_MERGED = {'Windows', 'freetype', 'harfbuzz', 'POSIX_macos', 'POSIX_ios', 'POSIX_linux', 'POSIX_android', 'WebGPU', 'ObjC_Runtime', 'SDL_syswm', 'WASI_Libc', 'WASI_Socket_Libc', *SYSTEM_PARTS, *LAYOUT_MODULES}
 CPU_ORDER = ['x64', 'arm64', 'x86', 'arm', 'powerpc64', 's390x', 'wasm32', 'wasm64']
 CPU_FILE = re.compile(r'^(?P<stem>.+)-(?P<cpu>x64|arm64|x86|arm|powerpc64|s390x|wasm32|wasm64)(?P<group>-[a-z0-9_]+)?\.jai$')
 
@@ -360,11 +359,11 @@ LINUX_CPUS = {
     's390x': ('s390x-unknown-linux-gnu', 's390x-linux-gnu', []),
 }
 
-# Modules that have a Linux file per CPU like `POSIX_linux`, as the folder of the stdlib each is written to. `X11` has
+# Modules that have a Linux file per CPU like `POSIX_linux`, as the folder of the stdlib each is written to. `freetype` has
 # no other file; `freetype`, `Vulkan`, `ImGui` and `nvidia_aftermath` keep `declarations.jai` for the Mac, which only a Mac writes.
 HOST_AND_LINUX = {'freetype', 'Vulkan', 'ImGui', 'nvidia_aftermath', *LAYOUT_MODULES}
 LINUX_MODULES = {'POSIX_linux': 'POSIX', 'freetype': 'freetype', 'Vulkan': 'Vulkan', 'ImGui': 'ImGui',
-                 'nvidia_aftermath': 'nvidia_aftermath', 'X11': 'X11', **{name: name for name in LAYOUT_MODULES}}
+                 'nvidia_aftermath': 'nvidia_aftermath', **{name: name for name in LAYOUT_MODULES}}
 
 # Modules with a WebAssembly file, `declarations/wasm.jai`, and the library of tools/bindings/sources.json they bind.
 # Their headers are read for each memory width as `build_native_libs.py` compiles the library for it: freestanding,

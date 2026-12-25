@@ -563,29 +563,6 @@ MODULES :: Module.[
         preamble = "#if OS == .WINDOWS {\n    #import \"Windows\";\n} else #if OS == .LINUX {\n    #import \"X11\";\n}",
     },
     .{
-        name = "X11",
-        c_enums = true,
-        folder = "x11/include/X11",
-        headers = .["Xlib.h", "Xutil.h", "@xorgproto/include/X11/X.h", "@xorgproto/include/X11/Xdefs.h", "@xorgproto/include/X11/Xatom.h", "@xorgproto/include/X11/keysymdef.h", "@xorgproto/include/X11/extensions/XKB.h", "@xorgproto/include/X11/extensions/XKBstr.h", "XKBlib.h", "Xresource.h", "@libglvnd/include/GL/glx.h", "@libglvnd/include/GL/glxext.h"],
-        system_types = .["GLubyte"],
-        // What glxext.h declares with the OpenGL types that the `GL` module declares.
-        omit = .["glXAllocateMemoryNV", "glXFreeMemoryNV"],
-        omit_prefixes = .["PFNGLX"],
-        system_includes = .["x11/include", "xorgproto/include", "libglvnd/include", "opengl_registry/api", "egl_registry/api"],
-        library = "libX11",
-        prefix_libraries = .[.["glX", "glx"]],
-        // The display macros take the `*Display` a program holds and cast it to `_XPrivDisplay`; a screen number is
-        // only an index, and an image only calls through its own function pointer.
-        type_macros = true,
-        function_macros = true,
-        function_macro_parameter_types = .[.["_XPrivDisplay", "*Display"]],
-        function_macro_types = .[
-            .{ name = "ScreenOfDisplay", parameters = .["", "s32"] },
-            .{ name = "XDestroyImage", parameters = .["*XImage"] },
-        ],
-        preamble = "#import \"POSIX\";\nwchar_t :: s32;\nlibX11 :: #library,system \"X11\";\nglx :: #library,system \"GLX\"; @native(external)",
-    },
-    .{
         name = "POSIX_macos",
         groups = POSIX_PARTS,
         remainder = "types",

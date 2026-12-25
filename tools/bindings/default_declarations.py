@@ -55,6 +55,7 @@ class Default(NamedTuple):
 # The recipes with a text in the repository.
 LIBRARIES = {
     "curl": Default(None),
+    "x11": Default(None),
     "gl": Default(None),
     "mimalloc": Default("mimalloc"),
     "stb_image_resize": Default("stb_image_resize", ("windows",)),
