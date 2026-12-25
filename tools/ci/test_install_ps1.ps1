@@ -8,13 +8,15 @@ $base = Join-Path $temp ('install-ps1-' + [guid]::NewGuid().ToString('N'))
 $root = Join-Path $base 'release'
 $script = Join-Path $PSScriptRoot '..\..\install.ps1'
 
-function Build($version) {
+function Build($version, [switch]$Server) {
   $stage = Join-Path $base "stage-$version"
   $top = Join-Path $stage 'jacket-windows-x64'
   New-Item -ItemType Directory -Force (Join-Path $top 'stdlib\prelude') | Out-Null
   foreach ($tool in 'jacket', 'jaic', 'jailsp', 'jailint', 'jaifmt') { "stub $version" | Set-Content (Join-Path $top "$tool.exe") }
   # The code generation library jaic opens from beside its executable.
   "stub $version" | Set-Content (Join-Path $top 'jaic_backend.dll')
+  # A program that keeps running, standing in for the language server.
+  if ($Server) { Copy-Item (Join-Path $env:SystemRoot 'System32\PING.EXE') (Join-Path $top 'jailsp.exe') -Force }
   $dir = Join-Path $root "v$version"
   New-Item -ItemType Directory -Force $dir | Out-Null
   $zip = Join-Path $dir 'jacket-windows-x64.zip'
@@ -56,5 +58,55 @@ foreach ($case in $vectors.sha256sums_lines) {
   $accepted = $true
   try { Get-Content -Raw $script | Invoke-Expression } catch { $accepted = $false }
   if ($accepted -ne $case.accepted) { throw "SHA256SUMS case '$($case.name)': accepted=$accepted, expected $($case.accepted)" }
+}
+# A relative install folder keeps the version it just installed and links it with an absolute path.
+Set-Location $base
+$env:JAI_INSTALL_DIR = 'relative'
+foreach ($version in '9.0.1', '9.0.2') {
+  Build $version
+  $env:JAI_VERSION = $version
+  Get-Content -Raw $script | Invoke-Expression
+}
+$relative = Join-Path $base 'relative'
+if (-not (Test-Path (Join-Path $relative '9.0.2\jaic.exe'))) { throw 'a relative install folder lost the new version' }
+if (-not (Test-Path (Join-Path $relative 'current\jaic.exe'))) { throw 'a relative install folder left a broken junction' }
+
+# Installing again while jailsp runs leaves a working install, and so does upgrading past it.
+Build '9.0.4' -Server
+Build '9.0.5'
+$env:JAI_INSTALL_DIR = Join-Path $base 'running'
+$env:JAI_VERSION = '9.0.4'
+Get-Content -Raw $script | Invoke-Expression
+$current = Join-Path $env:JAI_INSTALL_DIR 'current'
+$server = Start-Process (Join-Path $current 'jailsp.exe') -ArgumentList '-n', '600', '127.0.0.1' -WindowStyle Hidden -PassThru
+try {
+  foreach ($version in '9.0.4', '9.0.4', '9.0.5') {
+    $env:JAI_VERSION = $version
+    Get-Content -Raw $script | Invoke-Expression
+    foreach ($file in 'jacket.exe', 'jaic.exe', 'jailsp.exe', 'jaic_backend.dll') {
+      if (-not (Test-Path (Join-Path $current $file))) { throw "installing $version while jailsp runs left no $file" }
+    }
+  }
+  if ($server.HasExited) { throw 'the stand-in for jailsp did not keep running, so nothing was checked' }
+} finally {
+  if (-not $server.HasExited) { Stop-Process -Id $server.Id -Force; $server.WaitForExit() }
+}
+
+# The user PATH keeps its %VARIABLES% and its registry type.
+$environment = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey('Environment', $true)
+$saved = $environment.GetValue('Path', $null, 'DoNotExpandEnvironmentNames')
+$savedKind = if ($null -ne $saved) { $environment.GetValueKind('Path') }
+try {
+  $environment.SetValue('Path', '%USERPROFILE%\bin', 'ExpandString')
+  $env:JAI_INSTALL_DIR = Join-Path $base 'path'
+  $env:JAI_VERSION = '9.0.5'
+  Get-Content -Raw $script | Invoke-Expression
+  $written = $environment.GetValue('Path', '', 'DoNotExpandEnvironmentNames')
+  $expected = '%USERPROFILE%\bin;' + (Join-Path $env:JAI_INSTALL_DIR 'current')
+  if ($written -ne $expected) { throw "the user PATH became '$written', expected '$expected'" }
+  if ($environment.GetValueKind('Path') -ne 'ExpandString') { throw 'the user PATH lost its registry type' }
+} finally {
+  if ($null -ne $saved) { $environment.SetValue('Path', $saved, $savedKind) } else { $environment.DeleteValue('Path', $false) }
+  $environment.Close()
 }
 Write-Host 'install.ps1: stub install, upgrade, damaged-archive and shared SHA256SUMS checks passed'

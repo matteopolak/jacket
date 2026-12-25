@@ -1054,7 +1054,10 @@ mod tests {
         let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
 
         for script in ["install.sh", "install.ps1"] {
-            let text = std::fs::read_to_string(root.join(script)).unwrap();
+            // What a script sets for other programs needs no declaration.
+            let text = std::fs::read_to_string(root.join(script))
+                .unwrap()
+                .replace("SetEnvironmentVariable('JAI_", "");
             let mut names = BTreeSet::new();
 
             for word in text.split(|c: char| !(c.is_ascii_uppercase() || c == '_')) {

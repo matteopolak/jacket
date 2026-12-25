@@ -53,6 +53,8 @@
     if ($version -notmatch '^[0-9A-Za-z.-]+$') { throw "JAI_VERSION '$version' is not a version like 0.4.0" }
 
     $installDir = if ($env:JAI_INSTALL_DIR) { $env:JAI_INSTALL_DIR } else { Join-Path $env:LOCALAPPDATA 'Programs\jai' }
+    # Absolute, for the junction, the user PATH and the comparisons below.
+    $installDir = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($installDir)
     $root = "jacket-$platform"
     $archive = "$root.zip"
     $base = "$baseUrl/v$version"
@@ -88,29 +90,68 @@
         New-Item -ItemType Directory -Force $installDir | Out-Null
         $target = Join-Path $installDir $version
         $current = Join-Path $installDir 'current'
-        # Drop the junction first: removing it never touches the folder it points to.
-        if (Test-Path $current) { (Get-Item $current -Force).Delete() }
-        if (Test-Path $target) { Remove-Item -Recurse -Force $target }
-        Move-Item $unpacked $target
-        New-Item -ItemType Junction -Path $current -Target $target | Out-Null
-        # Versions installed by earlier runs.
+        # The new toolchain goes beside the old one first, and nothing is deleted before `current`
+        # points at it: a running jailsp keeps its folder from being moved or deleted.
+        $staged = "$target.new"
+        # A name of its own: an earlier one may still hold a running program.
+        $old = "$target.$([Guid]::NewGuid().ToString('N')).old"
+        if (Test-Path $staged) { Remove-Item -Recurse -Force $staged }
+        Move-Item $unpacked $staged
+        if (Test-Path $target) {
+            try { [IO.Directory]::Move($target, $old) }
+            catch {
+                Remove-Item -Recurse -Force $staged
+                throw "could not replace $target, so nothing was changed; close the editors and programs running from it and run this again ($_)"
+            }
+        }
+        try {
+            [IO.Directory]::Move($staged, $target)
+            # Removing a junction never touches the folder it points to.
+            if (Test-Path $current) { (Get-Item $current -Force).Delete() }
+            New-Item -ItemType Junction -Path $current -Target $target | Out-Null
+        } catch {
+            if (Test-Path $old) {
+                if (Test-Path $target) { [IO.Directory]::Move($target, $staged) }
+                [IO.Directory]::Move($old, $target)
+                if (-not (Test-Path $current)) { New-Item -ItemType Junction -Path $current -Target $target | Out-Null }
+            }
+            throw
+        }
+        # Versions installed by earlier runs. One with a program still running stays for the next run.
         Get-ChildItem -Directory $installDir | Where-Object {
-            $_.Name -match '^[0-9]' -and $_.FullName -ne $target -and (Test-Path (Join-Path $_.FullName 'jaic.exe'))
+            $_.Name -match '^[0-9]' -and $_.FullName -ne $target -and
+            ($_.Name -match '\.(old|new)$' -or (Test-Path (Join-Path $_.FullName 'jaic.exe')))
         } | ForEach-Object {
-            Remove-Item -Recurse -Force $_.FullName
-            Write-Host "Removed the previous version in $($_.FullName)"
+            $previous = $_.FullName
+            try {
+                # Moving is all or nothing, where deleting in place would leave half a toolchain.
+                $doomed = if ($previous -match '\.old$') { $previous } else { "$previous.$([Guid]::NewGuid().ToString('N')).old" }
+                if ($doomed -ne $previous) { [IO.Directory]::Move($previous, $doomed) }
+                Remove-Item -Recurse -Force $doomed
+                Write-Host "Removed the previous version in $previous"
+            } catch {
+                Write-Host "Left $previous in place while a program in it is running; the next install removes it."
+            }
         }
     } finally {
         Remove-Item -Recurse -Force $tmp -ErrorAction SilentlyContinue
     }
 
     Write-Host "Installed jai $version into $target"
-    $userPath = [Environment]::GetEnvironmentVariable('Path', 'User')
+    # Read and written through the registry, unexpanded and with its type, so that entries such as
+    # %USERPROFILE%\bin stay as they are.
+    $environment = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey('Environment', $true)
+    $userPath = [string]$environment.GetValue('Path', '', [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames)
+    $kind = if ($environment.GetValueNames() -contains 'Path') { $environment.GetValueKind('Path') } else { [Microsoft.Win32.RegistryValueKind]::ExpandString }
     $entries = @($userPath -split ';' | Where-Object { $_ })
-    if ($entries -notcontains $current) {
-        [Environment]::SetEnvironmentVariable('Path', (($entries + $current) -join ';'), 'User')
+    if (@($entries | ForEach-Object { [Environment]::ExpandEnvironmentVariables($_) }) -notcontains $current) {
+        $environment.SetValue('Path', (($entries + $current) -join ';'), $kind)
+        # A registry write tells no one; setting and removing a variable makes Explorer read the environment again.
+        [Environment]::SetEnvironmentVariable('JAI_PATH_CHANGED', '1', 'User')
+        [Environment]::SetEnvironmentVariable('JAI_PATH_CHANGED', $null, 'User')
         Write-Host "Added $current to your user PATH; open a new terminal to use jacket, jaic, jailsp, jailint and jaifmt."
     }
+    $environment.Close()
     if (($env:Path -split ';') -notcontains $current) { $env:Path = "$env:Path;$current" }
     Write-Host 'Try it: jaic hello.jai -interp'
     Write-Host 'Generating C bindings also needs libclang, LLVM 21 or newer: winget install LLVM.LLVM'
