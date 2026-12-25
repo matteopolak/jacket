@@ -583,6 +583,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - `use_after_free` reports a dynamic array's `data` read after its storage was freed.
 - `manual_array_find` finds a loop that records the value found, as in `s = it`.
 - `defer free(p); return p;` is reported once, not by `use_after_free` too.
+- `unknown_allow` reports a `/* jailint: ... */` block comment, which is not read.
 
 #### Examples
 

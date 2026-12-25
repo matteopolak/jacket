@@ -715,3 +715,17 @@ fn a_deferred_free_of_a_returned_value_is_reported_once() {
         ]
     );
 }
+
+#[test]
+fn a_suppression_in_a_block_comment_is_reported() {
+    let path = repo().join("tests/lint/unknown_allow/bad.jai");
+    let (lints, _) = lint(&path, &[("unknown_allow", Level::Warn)]);
+
+    assert_eq!(
+        lints
+            .iter()
+            .filter(|l| l.message.contains("block comment"))
+            .count(),
+        2
+    );
+}

@@ -1,4 +1,5 @@
-//! `unknown_allow`: a `// jailint: allow(...)` comment that names a rule jailint does not have.
+//! `unknown_allow`: a `// jailint: allow(...)` comment that names a rule jailint does not have, or
+//! a `jailint:` marker in a block comment, which is not read.
 //!
 //! ```jai
 //! // jailint: allow(unused_varaible)
@@ -11,6 +12,8 @@
 //! or `all`, and suggests the closest rule name when one is near. The editor offers to swap in the
 //! suggestion; `--fix` does not, since the nearest name may not be the one meant. `@jailint_allow(...)` notes are
 //! not checked.
+//!
+//! A block comment has no fix: code may follow it on the line.
 use crate::lexer::CommentKind;
 use crate::lints::{Category, Edit, Fix};
 use crate::meaning::{Finding, Site, State};
@@ -18,7 +21,11 @@ use crate::suppress::{directive, offset_in};
 
 pub fn check(cx: &Site, _: &State, out: &mut Vec<Finding>) {
     for c in cx.comments {
-        if c.kind != CommentKind::Line {
+        if c.kind == CommentKind::Block {
+            if is_marker(c.body(cx.text)) {
+                out.push(unread(c.span.start as usize, c.span.end as usize));
+            }
+
             continue;
         }
 
@@ -63,6 +70,30 @@ pub fn check(cx: &Site, _: &State, out: &mut Vec<Finding>) {
                 }),
             });
         }
+    }
+}
+
+/// Whether a comment's text is a `jailint:` directive rather than prose about one.
+fn is_marker(body: &str) -> bool {
+    body.trim()
+        .strip_prefix("jailint:")
+        .map(str::trim_start)
+        .is_some_and(|rest| {
+            ["allow(", "allow-file(", "platforms("]
+                .iter()
+                .any(|d| rest.starts_with(d))
+        })
+}
+
+fn unread(start: usize, end: usize) -> Finding {
+    Finding {
+        start,
+        end,
+        message: "jailint does not read block comments, so this one does nothing".into(),
+        label: None,
+        help: Some("write it as a line comment: `// jailint: ...`".into()),
+        alternatives: Vec::new(),
+        fix: None,
     }
 }
 

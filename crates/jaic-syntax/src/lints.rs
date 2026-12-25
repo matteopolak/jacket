@@ -693,7 +693,7 @@ const TABLE: &[LintInfo] = &[
     LintInfo::meaning(
         "unknown_allow",
         Category::Suspicious,
-        "a `// jailint: allow(...)` comment naming a rule that does not exist",
+        "a `jailint:` comment that does nothing: an unknown rule, or a block comment",
     ),
     LintInfo::jailint(
         "unnecessary_force_cast",

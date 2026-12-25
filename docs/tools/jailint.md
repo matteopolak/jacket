@@ -148,7 +148,7 @@ callback :: (event: int, data: *void) {
 } @jailint_allow(unused_parameter)        // after a declaration: all of it
 ```
 
-Rules are separated by commas, `all` means every rule, and a `_` prefix marks an unused variable or parameter as intended. `unknown_allow` reports a name that isn't a rule, and `unused_suppression` a suppression that silences nothing.
+Only line comments are read: `unknown_allow` reports a `/* jailint: ... */` block comment. Rules are separated by commas, `all` means every rule, and a `_` prefix marks an unused variable or parameter as intended. `unknown_allow` reports a name that isn't a rule, and `unused_suppression` a suppression that silences nothing.
 
 ## Declaration notes
 
@@ -673,7 +673,7 @@ A union records nothing about which member was written last, so reading one is o
 The help names the likely tag: the field all the members begin with if there is one (`e.type`, or `p.pong.id` when only struct members share it), else the holder's first enum or integer field outside the union. Tagged unions aren't reported. The check goes by shape, so testing the wrong tag value still counts. A helper whose caller checks the tag says so with an `assert` on its first line, and a view of a binary format that is deliberately read as several members takes an `allow` with the reason.
 
 ### unknown_allow
-Reports a name in a comment's `allow(...)` or `allow-file(...)` that isn't a rule, a category or `all`.
+Reports a name in a comment's `allow(...)` or `allow-file(...)` that isn't a rule, a category or `all`, and a block comment holding a `jailint:` marker, which is not read.
 
 ### unnecessary_force_cast
 `,force` reinterprets the bits of a number as a float (or back), or of one aggregate as another of the same size, and skips the range check of a narrowing integer cast. This reports it where a plain cast would do.

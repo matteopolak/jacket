@@ -1918,7 +1918,7 @@ Reports a local that received something from an `@Opens` call and that nothing c
 
 ### unknown_allow
 
-Finds a `// jailint: allow(...)` comment naming a rule that does not exist.
+Finds a `jailint:` comment that does nothing: an unknown rule, or a block comment.
 
 Category `suspicious`, `warn` by default.
 
@@ -1962,7 +1962,7 @@ main :: () {
 }
 ```
 
-Reports a name in a comment's `allow(...)` or `allow-file(...)` that isn't a rule, a category or `all`.
+Reports a name in a comment's `allow(...)` or `allow-file(...)` that isn't a rule, a category or `all`, and a block comment holding a `jailint:` marker, which is not read.
 
 ### unpaired_lock
 
