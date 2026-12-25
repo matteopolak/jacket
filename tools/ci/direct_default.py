@@ -50,7 +50,7 @@ PARTS = ["stdlib", "examples", "corpus", "regressions", "diff", "bench", "native
 # `test` job runs on the same commit.
 CHECK_ONLY = (
     "test(=selectors_take_the_arguments_they_are_sent_with)",
-    "test(=cache_reports::every_program_sends_the_same_messages_from_a_cache)",
+    "test(/^cache_reports::every_program_sends_the_same_messages_from_a_cache_/)",
     "test(/^examples::every_example_program_checks_on_/)",
 )
 STDLIB_CHECK = "test(=every_stdlib_module_checks_for_every_target)"

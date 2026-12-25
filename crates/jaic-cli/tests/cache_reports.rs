@@ -336,9 +336,22 @@ const PHONE_EXAMPLES: [&str; 2] = ["android-hello", "ios-hello"];
 /// Calls `compare` for each of [`programs`] with a cache folder they all share and a folder of
 /// its own, on as many threads as the machine has. It gives how the program differed.
 fn each_program(name: &str, compare: impl Fn(&Path, &Path, &Path) -> Option<String> + Sync) {
+    each_program_of(name, (0, 1), compare);
+}
+
+/// [`each_program`] for one part of the programs: every `parts`th one, from the one at `part`.
+fn each_program_of(
+    name: &str,
+    (part, parts): (usize, usize),
+    compare: impl Fn(&Path, &Path, &Path) -> Option<String> + Sync,
+) {
     let dir = test_support::TempDir::new(name);
     let cache = dir.path().join("cache");
-    let programs = programs(dir.path());
+    let programs: Vec<PathBuf> = programs(dir.path())
+        .into_iter()
+        .skip(part)
+        .step_by(parts)
+        .collect();
     let next = AtomicUsize::new(0);
     let failures = Mutex::new(Vec::new());
     let threads = std::thread::available_parallelism().map_or(1, usize::from);
@@ -458,28 +471,55 @@ fn a_library_of_a_build_program_has_the_same_bytes_from_a_cache() {
     }
 }
 
+/// The programs are checked in this many tests, which run beside each other: one test for all of them
+/// outlasts the time a test is given.
+const MESSAGE_PARTS: usize = 4;
+
 /// What a metaprogram is told of each program is the same with what the others left in the cache.
+fn messages_from_a_cache(part: usize) {
+    each_program_of(
+        &format!("cache-messages-{part}"),
+        (part, MESSAGE_PARTS),
+        |program, cache, own| {
+            // Its `#run` waits for a child process, and which procedures are reached first, so are
+            // reported first, depends on when the child answers.
+            if program.ends_with("compile-time-execution.jai") {
+                return None;
+            }
+
+            let main = own.join("dump.jai");
+            let path = jacket_config::slashed(program);
+
+            std::fs::write(&main, format!("{DUMP}\n#run run(\"{path}\");\n")).unwrap();
+
+            let args = ["-check", "-quiet", "-A", "warnings"];
+            let expected = build(&main, own, &args, None, None);
+
+            if !expected.output.contains("MSG COMPLETE") {
+                return Some(format!("no COMPLETE message: {}", expected.errors));
+            }
+
+            difference(&expected, &build(&main, own, &args, None, Some(cache)))
+        },
+    );
+}
+
 #[test]
-fn every_program_sends_the_same_messages_from_a_cache() {
-    each_program("cache-messages", |program, cache, own| {
-        // Its `#run` waits for a child process, and which procedures are reached first, so are
-        // reported first, depends on when the child answers.
-        if program.ends_with("compile-time-execution.jai") {
-            return None;
-        }
+fn every_program_sends_the_same_messages_from_a_cache_1_of_4() {
+    messages_from_a_cache(0);
+}
 
-        let main = own.join("dump.jai");
-        let path = jacket_config::slashed(program);
+#[test]
+fn every_program_sends_the_same_messages_from_a_cache_2_of_4() {
+    messages_from_a_cache(1);
+}
 
-        std::fs::write(&main, format!("{DUMP}\n#run run(\"{path}\");\n")).unwrap();
+#[test]
+fn every_program_sends_the_same_messages_from_a_cache_3_of_4() {
+    messages_from_a_cache(2);
+}
 
-        let args = ["-check", "-quiet", "-A", "warnings"];
-        let expected = build(&main, own, &args, None, None);
-
-        if !expected.output.contains("MSG COMPLETE") {
-            return Some(format!("no COMPLETE message: {}", expected.errors));
-        }
-
-        difference(&expected, &build(&main, own, &args, None, Some(cache)))
-    });
+#[test]
+fn every_program_sends_the_same_messages_from_a_cache_4_of_4() {
+    messages_from_a_cache(3);
 }
