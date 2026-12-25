@@ -520,9 +520,9 @@ emit_decode_variant :: (g: *Gen, target: string, info: *Type_Info, style: Enum_S
         case .ADJACENT;
             emit_find_tag(g, id, style.tag, tags, on_fail);
 
-            print(out, "if !json_begin_object(r) { % }\nfirst_% := true;\nread_% := false;\n", on_fail, id, id);
+            print(out, "if !json_begin_object(r) { % }\nfirst_% := true;\nread_% := false;\ntagged_% := false;\n", on_fail, id, id, id);
             print(out, "while true {\nkey_%, status_% := json_object_next(r, *first_%);\nif status_% == .ERROR { % }\nif status_% == .END break;\n", id, id, id, id, fail, id);
-            print(out, "if % { if !json_skip_value(r) { % } }\n", key_match(style.tag, tprint("key_%", id)), fail);
+            print(out, "if % { if !json_pass_tag(r, *tagged_%, key_%) { % } }\n", key_match(style.tag, tprint("key_%", id)), id, id, fail);
             print(out, "else if % {\n", key_match(style.content, tprint("key_%", id)));
             print(out, "if read_% { if !r.duplicate_last { json_duplicate_field(r, key_%); % }\n", id, id, fail);
             append(out, release);
@@ -653,6 +653,7 @@ json_decode_unit_tagged :: (r: *Json_Reader, tag_key: string) -> bool {
     if !json_begin_object(r) return false;
 
     first := true;
+    tagged := false;
 
     while true {
         name, status := json_object_next(r, *first);
@@ -660,7 +661,13 @@ json_decode_unit_tagged :: (r: *Json_Reader, tag_key: string) -> bool {
         if status == .ERROR return false;
         if status == .END return true;
 
-        if name != tag_key && r.deny_unknown {
+        if name == tag_key {
+            if !json_pass_tag(r, *tagged, name) return false;
+
+            continue;
+        }
+
+        if r.deny_unknown {
             json_unknown_field(r, name);
 
             return false;
@@ -672,27 +679,46 @@ json_decode_unit_tagged :: (r: *Json_Reader, tag_key: string) -> bool {
     return true;
 }
 
+// Skips the value of a tag the variant has already read, at the member `key`. A second one is a
+// repeated key, which only `duplicate_keys = .LAST` allows.
+json_pass_tag :: (r: *Json_Reader, seen: *bool, key: string) -> bool {
+    if seen.* && !r.duplicate_last {
+        json_duplicate_field(r, key);
+
+        return false;
+    }
+
+    seen.* = true;
+
+    return json_skip_value(r);
+}
+
 // Looks in the object at the reader for the member `key`, which must be a string, and returns it
-// (valid until the next read). The reader is left wherever the search ended: rewind it. `found` is
+// (valid until the next read): the first one, or with `duplicate_keys = .LAST` the last. The reader is left wherever the search ended: rewind it. `found` is
 // false when the object has no such member, and `ok` false after an error was recorded.
 json_find_tag :: (r: *Json_Reader, key: string) -> tag: string, found: bool, ok: bool {
     if !json_begin_object(r) return "", false, false;
 
     first := true;
+    last := "";
+    present := false;
 
     while true {
         name, status := json_object_next(r, *first);
 
         if status == .ERROR return "", false, false;
-        if status == .END return "", false, true;
+        if status == .END return last, present, true;
 
         if name == key {
             tag, ok := json_read_name(r);
 
-            return tag, ok, ok;
-        }
+            if !ok || !r.duplicate_last return tag, ok, ok;
 
-        if !json_skip_value(r) return "", false, false;
+            last = copy_string(tag,, temp);
+            present = true;
+        } else if !json_skip_value(r) {
+            return "", false, false;
+        }
     }
 
     return "", false, false;

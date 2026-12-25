@@ -870,14 +870,16 @@ generate_decoder :: (T: Type, tag_key := "", style := Enum_Style.{}) -> string {
 
     if count print(out, "seen: [%] u8;\n", count);
     // One procedure, not a copy of the cleanup at every `return false`.
+    if tag_key.count print(out, "tagged := false;\n");
     if cleaned.count print(out, "cleanup :: (out: *T, before: *T, seen: [] u8) {\n%}\nbefore := out.*;\ndone := false;\ndefer if !done cleanup(out, *before, seen);\n", cleaned);
 
     print(out, "first := true;\nwhile true {\nkey, status := json_object_next(r, *first);\nif status == .ERROR return false;\nif status == .END break;\n");
 
     chain := false;
 
+    // The variant has read the tag already; only that there is one of it is left to check.
     if tag_key.count {
-        print(out, "if % { if !json_skip_value(r) return false; }\n", key_match(tag_key));
+        print(out, "if % { if !json_pass_tag(r, *tagged, key) return false; }\n", key_match(tag_key));
         chain = true;
     }
 

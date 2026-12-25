@@ -361,6 +361,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 #### Standard library
 
 - On macOS, writing to a child process that closed its input no longer kills a threaded program.
+- A repeated variant tag key follows `duplicate_keys`: an error, or the last one wins.
 - `Regex` searches with large patterns no longer use hundreds of megabytes.
 - `Regex.parse` no longer fails on words like `[yé]es` that its pattern matches.
 - Case-insensitive `[[:^lower:]]` and similar `Regex` classes no longer match letters.
