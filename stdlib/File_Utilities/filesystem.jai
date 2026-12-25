@@ -574,6 +574,8 @@ canonical_destination :: (path: string) -> string, bool {
                 append(*builder, suffix[i]);
             }
 
+            assert(!builder.failed, "File_Utilities: out of memory");
+
             combined := builder_to_string(*builder);
 
             defer free(combined);

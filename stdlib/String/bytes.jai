@@ -727,6 +727,8 @@ join :: (inputs: ..string, separator := "", before_first := false, after_last :=
 
     if after_last append(*builder, separator);
 
+    assert(!builder.failed, "join: out of memory");
+
     return builder_to_string(*builder);
 } @UseResult
 
@@ -759,6 +761,8 @@ replace :: (s: string, old: string, new: string) -> string, ocurrences: int {
         count += 1;
         rest = right;
     }
+
+    assert(!builder.failed, "replace: out of memory");
 
     return builder_to_string(*builder), count;
 } @UseResult

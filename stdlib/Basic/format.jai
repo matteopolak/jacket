@@ -410,8 +410,12 @@ parse_number :: (s: string, cursor: s64) -> (end_cursor: s64, sum: s64) {
 // Sources: [@jblow-2017-01-31-game-engine-programming-console-commands-cool, 0:30:32], [@jblow-stream-2025-03-19-macrodata-refinement, 0:02:32], [@jblow-stream-2025-03-17-documentholio, 1:24:30]
 sprint :: (format_string: string, args: ..Any) -> string {
     builder: String_Builder;
+
     defer free_buffers(*builder);
-    if !print_to_builder(*builder, format_string, ..args) return "";
+    formatted := print_to_builder(*builder, format_string, ..args);
+
+    assert(formatted, "sprint: out of memory");
+
     return builder_to_string(*builder);
 } @UseResult @PrintLike @FormatsToString
 
@@ -429,7 +433,9 @@ tprint :: (format_string: string, args: ..Any) -> string {
     builder: String_Builder;
 
     defer free_buffers(*builder);
-    if !print_to_builder(*builder, format_string, ..args) return "";
+    formatted := print_to_builder(*builder, format_string, ..args);
+
+    assert(formatted, "tprint: out of memory");
 
     push_allocator(temp);
 

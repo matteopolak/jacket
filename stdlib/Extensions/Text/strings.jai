@@ -209,6 +209,8 @@ replace :: (text: string, from: string, to: string, limit := -1) -> string {
 
     append(*builder, slice(text, at, text.count));
 
+    assert(!builder.failed, "Text.replace: out of memory");
+
     return builder_to_string(*builder);
 }
 

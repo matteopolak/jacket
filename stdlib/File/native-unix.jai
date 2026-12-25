@@ -581,6 +581,8 @@ lexical_absolute_path :: (path: string) -> string, bool {
 
     if parts.count == 0 append(*builder, "/");
 
+    assert(!builder.failed, "get_absolute_path: out of memory");
+
     return builder_to_string(*builder), true;
 }
 

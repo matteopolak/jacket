@@ -170,5 +170,7 @@ path_join :: (components: ..string, separator: u8 = PATH_SEPARATOR) -> string {
         append(*builder, part.data, count);
     }
 
+    assert(!builder.failed, "path_join: out of memory");
+
     return builder_to_string(*builder);
 }
