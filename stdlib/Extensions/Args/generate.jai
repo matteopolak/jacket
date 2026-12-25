@@ -715,9 +715,10 @@ generate_description :: (analysis: *Analysis) -> string {
 }
 
 // Warns about options with no help text. Runs in the compiler.
-warn_missing_help :: (type_name: string, field: string, text: string) {
+warn_missing_help :: (type_name: string, field: string, text: string, file: string, line: s64, character: s64) {
     if text.count return;
-    compiler_report(tprint("Args: %.%: no help text; add `%` to the Args.Help literal, or mark the field `@hidden`", type_name, field, field), mode = .WARNING);
+    message := tprint("Args: %.%: no help text; add `%` to the Args.Help literal, or mark the field `@hidden`", type_name, field, field);
+    compiler_report(file, line, character, message, mode = .WARNING);
 }
 
 generate_help_checks :: (analysis: *Analysis) -> string {
@@ -725,7 +726,8 @@ generate_help_checks :: (analysis: *Analysis) -> string {
 
     for *field: analysis.fields {
         if field.kind == .INVALID || field.kind == .SELECTOR || field.kind == .SUBCOMMAND || field.hidden continue;
-        print(*out, "#run warn_missing_help(%, %, help.%);\n", jai_quote(analysis.type_name), jai_quote(field.name), field.name);
+        at := analysis.declared;
+        print(*out, "#run warn_missing_help(%, %, help.%, %, %, %);\n", jai_quote(analysis.type_name), jai_quote(field.name), field.name, jai_quote(at.fully_pathed_filename), at.line_number, at.character_number);
     }
 
     return builder_to_string(*out);
