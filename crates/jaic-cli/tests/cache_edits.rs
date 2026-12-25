@@ -720,6 +720,19 @@ fn a_run_of_a_procedure_given_to_the_library_is_new_in_every_body() {
     );
 }
 
+#[test]
+fn a_place_in_another_file_that_moved_is_new_in_every_body() {
+    both_bodies_see(
+        "#load \"place.jai\";\n\
+         one :: () -> bool { return PLACE.line_number == 4; }\n\
+         two :: () -> bool { return PLACE.line_number == 4; }\n",
+        &[],
+        "project/modules/Zed/place.jai",
+        "PLACE :: #location();\n",
+        "// Moved.\n\n\nPLACE :: #location();\n",
+    );
+}
+
 /// The bodies of the program's own files are lowered under the options of their workspace.
 #[test]
 fn a_changed_build_option_shows_in_the_programs_bodies() {
