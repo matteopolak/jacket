@@ -27,7 +27,7 @@ end
 function M.parse_jailint(output)
   local items, header = {}, nil
   for line in output:gmatch('[^\r\n]+') do
-    local level, rule, text = line:match('^(%a+)%[([%w_]+)%]: (.*)$')
+    local level, rule, text = line:match('^(%a+)%[([%w_-]+)%]: (.*)$')
     if level then
       header = { type = level == 'error' and 'E' or 'W', text = ('%s: %s'):format(rule, text) }
     else

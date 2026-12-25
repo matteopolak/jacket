@@ -12,8 +12,11 @@ T['jailint output becomes quickfix items'] = function()
     '21 |     for i: 0..names.count - 1 {',
     'error[bool_comparison]: comparison with `true`',
     ' --> src/main.jai:3:12',
+    'warning[lint-incomplete]: main.jai did not compile completely',
+    ' --> main.jai:1:1',
   }, '\n'))
-  assert(#items == 2, vim.inspect(items))
+  assert(#items == 3, vim.inspect(items))
+  assert(items[3].text:find('lint-incomplete', 1, true))
   assert(items[1].filename == 'list.jai' and items[1].lnum == 21 and items[1].col == 5 and items[1].type == 'W')
   assert(items[1].text:find('index_only_loop', 1, true))
   assert(items[2].filename == 'src/main.jai' and items[2].type == 'E')
