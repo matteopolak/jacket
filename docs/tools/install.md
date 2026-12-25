@@ -29,7 +29,7 @@ nix run github:matteopolak/jacket -- hello.jai -interp   # run without installin
 nix develop                                              # a shell to build Jacket itself
 ```
 
-The Nix package is laid out like the archives but lacks the bundled native libraries, which are built from pinned sources that need the network. It also has no `jaifmt`, so `jacket fmt` does not work with it. Libraries your program links come from the Nix store or the system. A program built by the Nix `jaic` uses the store's glibc, so it won't run on a system without Nix.
+The Nix package is laid out like the archives but lacks the bundled native libraries, which are built from pinned sources that need the network. It also has no `jaifmt` beside `jacket`, so `jacket fmt` does not work with it; the formatter is the flake's `jaifmt` package (`nix run github:matteopolak/jacket#jaifmt`). Libraries your program links come from the Nix store or the system. A program built by the Nix `jaic` uses the store's glibc, so it won't run on a system without Nix.
 
 On Linux the package holds no libclang: to generate bindings, [install the flake's](recipes.md#libclang). On macOS it uses its own.
 
