@@ -38,7 +38,37 @@ main :: () {
     }
 
     check_fixed_fields();
+    check_unset();
     print("ok\n");
+}
+
+// Ours: a Toml_Datetime with no date or time kind leaves its field out, and where a value has to
+// stand (an array, behind a pointer) the writer refuses it, whatever its value holds.
+check_unset :: () {
+    Listed :: struct {
+        at: [2] Toml_Datetime;
+    }
+
+    Pointed :: struct {
+        at: *Toml_Datetime;
+    }
+
+    listed: Listed;
+    text, error := to_toml(listed);
+
+    assert(error.kind == .OUTPUT && toml_error_path(*error) == "$[\"at\"][0]" && !text, "% % %", error.kind, toml_error_path(*error), text);
+
+    listed.at[0].value.year = 2000;
+    listed.at[0].value.fraction = "5";
+    _, error = to_toml(listed);
+
+    assert(error.kind == .OUTPUT && toml_error_path(*error) == "$[\"at\"][0]", "% %", error.kind, toml_error_path(*error));
+
+    unset: Toml_Datetime;
+    unset.value.year = 2000;
+    _, error = to_toml(Pointed.{ *unset });
+
+    assert(error.kind == .OUTPUT, "%", error.kind);
 }
 
 check_fixed_fields :: () {

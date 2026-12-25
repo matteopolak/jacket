@@ -361,6 +361,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 #### Standard library
 
 - On macOS, writing to a child process that closed its input no longer kills a threaded program.
+- `to_toml` refuses a `Toml_Datetime` with no kind in an array, not writing `{}` or crashing.
 - Refused JSON, or freeing TOML, no longer frees defaults an enclosing struct declared.
 - Freeing decoded JSON or TOML no longer frees a fixed array's default strings.
 - `+Check` accepts correct bindings for C++ `wchar_t`, `long double` pointers and variadic functions.
