@@ -122,6 +122,8 @@ begin_pipeline :: (c: *Connection) -> *Pipeline, Pg_Error {
 
     p := *c.pipeline;
     p.* = .{ connection = c, active = true };
+    p.steps.allocator = c.allocator;
+    p.early.allocator = c.allocator;
     start_result(p);
 
     return p, .{};

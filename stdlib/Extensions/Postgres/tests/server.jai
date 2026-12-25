@@ -92,6 +92,7 @@ main :: () {
         test_listener();
         step("test_multiple_hosts");
         test_multiple_hosts();
+        test_kept_state_outlives_the_caller();
     });
     print("ok\n");
 }
@@ -1743,6 +1744,109 @@ test_pipeline_deadline :: () {
 }
 
 // Notifications: a wait, a callback, one in the middle of a query, and the wait's deadline.
+// An allocator that stops being usable, as an arena that was reset does.
+request_memory: [] u8;
+request_used: s64;
+request_over: bool;
+
+request_allocator :: (mode: Allocator_Mode, size: s64, old_size: s64, old_memory: *void, data: *void) -> *void {
+    if mode != .ALLOCATE && mode != .RESIZE && mode != .FREE return null;
+
+    assert(!request_over, "% through an allocator that is gone", mode);
+
+    if mode == .FREE return null;
+
+    start := (request_used + 15) & ~15;
+
+    assert(start + size <= request_memory.count, "the request's memory is full");
+
+    request_used = start + size;
+
+    result := request_memory.data + start;
+
+    if mode == .RESIZE && old_memory memcpy(result, old_memory, min(old_size, size));
+
+    return result;
+}
+
+// What a connection and a pool keep is not allocated with the allocator of whoever used them first.
+test_kept_state_outlives_the_caller :: () {
+    request_memory = NewArray(4 * 1024 * 1024, u8);
+
+    defer free(request_memory.data);
+
+    request_used = 0;
+    request_over = false;
+
+    pool, error := Pg.create_pool(config_for("postgres"), .{ max_size = 1 });
+
+    assert_ok(error, "pool");
+
+    plain := connect_ok(config_for("postgres"));
+
+    {
+        push_allocator(request_allocator, null);
+
+        use_session(plain, "first");
+
+        c := acquire_ok(pool);
+
+        use_session(c, "first");
+        Pg.release(pool, c);
+    }
+
+    memset(request_memory.data, 0xAB, request_memory.count);
+    request_over = true;
+
+    use_session(plain, "second");
+
+    c := acquire_ok(pool);
+
+    use_session(c, "second");
+    Pg.release(pool, c);
+
+    Pg.close(plain);
+    Pg.close(pool);
+}
+
+// Runs what makes a connection remember something: a parameter report, a prepared statement, a notification and a
+// pipeline.
+use_session :: (c: *Pg.Connection, name: string) {
+    result, error := Pg.query_dynamic(c, tprint("set application_name = '%'", name));
+
+    Pg.free(*result);
+    assert_ok(error, "set");
+    assert(Pg.parameter(c, "application_name") == name, "%", Pg.parameter(c, "application_name"));
+    assert(scalar(c, "select 41 + 1", s64) == 42);
+
+    // A channel of its own, so the other connection's notices do not arrive here.
+    channel := tprint("pg_kept_%", c.backend_pid);
+
+    assert_ok(Pg.listen(c, channel), "listen");
+    assert_ok(Pg.notify(c, channel, name), "notify");
+
+    notification, found := Pg.next_notification(c);
+
+    assert(found && notification.payload == name, "%", notification.payload);
+    Pg.free(*notification);
+
+    pipe, pipe_error := Pg.begin_pipeline(c);
+
+    assert_ok(pipe_error, "pipeline");
+    assert_ok(Pg.query_dynamic(pipe, "select 1"), "queue");
+
+    assert_ok(Pg.sync(pipe), "sync");
+
+    while Pg.unread(pipe) {
+        queued, queued_error := Pg.next_result(pipe);
+
+        assert_ok(queued_error, "read");
+        Pg.free(*queued.result);
+    }
+
+    assert_ok(Pg.end_pipeline(pipe), "end");
+}
+
 test_notifications :: () {
     listener := connect_ok(config_for("postgres"));
     sender := connect_ok(config_for("postgres"));

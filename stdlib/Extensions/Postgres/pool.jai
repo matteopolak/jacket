@@ -32,6 +32,7 @@ Pool :: struct {
     changed: Io.Condition;
     closed: bool;
     maintaining: bool; // the background fiber runs: the pool is not freed under it
+    allocator: Allocator; // the creator's: what the pool and its connections keep is allocated here
     acquiring: s64; // fibers inside `take_connection`: the pool is not freed under them either
     thread_index: u32;
     maintainer: Io.Fiber_Handle;
@@ -47,6 +48,8 @@ create_pool :: (config: Config, settings := Pool_Config.{}) -> *Pool, Pg_Error {
     if settings.min_idle > settings.max_size return null, make_error(.CONFIG, "min_idle is more than max_size");
 
     pool := New(Pool);
+    pool.allocator = context.allocator;
+    pool.idle.allocator = pool.allocator;
     pool.config = copy_config(config);
     pool.settings = settings;
     pool.thread_index = context.thread_index;
@@ -353,7 +356,15 @@ take_connection :: (pool: *Pool) -> *Connection, Pg_Error {
 
         if pool.open < pool.settings.max_size {
             pool.open += 1;
-            c, error := connect(pool.config);
+            c: *Connection;
+            error: Pg_Error;
+
+            {
+                // The connection stays in the pool long after this borrower.
+                push_allocator(pool.allocator);
+
+                c, error = connect(pool.config);
+            }
 
             if error.kind != .NONE {
                 slot_freed(pool); // free for another try
@@ -397,6 +408,8 @@ free_if_done :: (pool: *Pool) {
 }
 
 free :: (pool: *Pool) {
+    push_allocator(pool.allocator);
+
     array_free(pool.idle);
     free(*pool.config);
     // Not `free(pool)`: that is this procedure.

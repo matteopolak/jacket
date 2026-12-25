@@ -68,6 +68,8 @@ free_cached_statement :: (entry: *Cached_Statement) {
 }
 
 free_statement_cache :: (cache: *Statement_Cache) {
+    push_allocator(cache.entries.allocator);
+
     for cache.entries free_cached_statement(it);
 
     array_free(cache.entries);
@@ -79,6 +81,8 @@ statements_enabled :: (c: *Connection) -> bool {
 }
 
 forget_statement :: (cache: *Statement_Cache, entry: *Cached_Statement) {
+    push_allocator(cache.entries.allocator);
+
     for cache.entries {
         if it == entry {
             array_unordered_remove_by_index(*cache.entries, it_index);
@@ -101,6 +105,8 @@ admit_statement :: (c: *Connection, id: u64, sql: string, types: [] u32) -> *Cac
         if oldest.existing put_close(c, #char "S", oldest.name);
         forget_statement(cache, oldest);
     }
+
+    push_allocator(c.allocator);
 
     entry := New(Cached_Statement);
     entry.id = id;
@@ -236,7 +242,7 @@ prepare_checked :: (c: *Connection, entry: *Cached_Statement, expected: string) 
                     return make_error(.USAGE, "statement % was compiled against a different schema: %", entry.name, problem);
                 }
 
-                keep_description(entry, *description);
+                keep_description(entry, *description, c.allocator);
 
                 return .{};
 
@@ -279,15 +285,21 @@ compare_columns :: (columns: [] Column, expected: string) -> string {
 }
 
 // Moves the columns a Describe returned into the cached statement, in the format the results use.
-keep_description :: (entry: *Cached_Statement, description: *Result) {
-    for entry.columns free(it.name);
+keep_description :: (entry: *Cached_Statement, description: *Result, owner: Allocator) {
+    {
+        push_allocator(owner);
 
-    array_free(entry.columns);
+        for entry.columns free(it.name);
 
-    entry.columns = description.columns;
+        array_free(entry.columns);
+
+        // The description is the asking fiber's; the statement outlives it.
+        entry.columns = array_copy(description.columns);
+        for *entry.columns it.name = copy_string(it.name);
+    }
+
     entry.returns_rows = description.returns_rows;
     entry.ready = true;
-    description.columns = .[];
 
     free(description);
 }
@@ -317,6 +329,8 @@ finish_cached :: (c: *Connection, use: *Statement_Use, result: *Result, failure:
         }
 
         if use.described {
+            push_allocator(c.allocator);
+
             for entry.columns free(it.name);
 
             array_free(entry.columns);

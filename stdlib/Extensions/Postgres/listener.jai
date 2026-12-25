@@ -21,6 +21,7 @@
 Listener :: struct {
     // Notifications received and not yet taken, oldest first (`receive`). The reader waits when
     // `LISTENER_QUEUE` of them are queued.
+    allocator: Allocator; // of the listener and what it keeps
     queue: [..] Notification;
     arrived: Io.Condition;
     taken: Io.Condition;
@@ -59,6 +60,9 @@ listen :: (pool: *Pool, channels: ..string) -> *Listener, Pg_Error {
     }
 
     listener := New(Listener);
+    listener.allocator = context.allocator;
+    listener.queue.allocator = listener.allocator;
+    listener.channels.allocator = listener.allocator;
     listener.pool = pool;
     listener.connection = c;
 
@@ -104,6 +108,8 @@ close :: (listener: *Listener) {
     while !listener.finished {
         if Io.wait(*listener.ended) != .NONE break;
     }
+
+    push_allocator(listener.allocator);
 
     for *listener.queue free(it);
 

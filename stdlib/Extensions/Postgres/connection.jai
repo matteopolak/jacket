@@ -18,6 +18,8 @@ Parameter :: struct {
 Connection :: struct {
     status: Transaction_Status;
     backend_pid: s32;
+    // What the connection keeps is allocated here, not with the allocator of whichever fiber is using it.
+    allocator: Allocator;
     // From `server_version`: 170011 for 17.11, 150004 for 15.4.
     server_version: s64;
     // What the server reported with ParameterStatus: server_version, TimeZone, client_encoding,
@@ -162,6 +164,8 @@ close :: (c: *Connection, now := false) {
 
     close_transport(c, now);
 
+    push_allocator(c.allocator);
+
     for c.parameters {
         free(it.name);
         free(it.value);
@@ -246,6 +250,13 @@ connect_host :: (config: Config, host: Host_Port, wanted: Target_Session_Attrs) 
 // One connection attempt to `config.host`. `tls_used` says whether it got as far as using TLS.
 connect_once :: (config: Config, wanted: Target_Session_Attrs) -> *Connection, Pg_Error, tls_used: bool {
     c := New(Connection);
+    c.allocator = context.allocator;
+    c.parameters.allocator = c.allocator;
+    c.notifications.allocator = c.allocator;
+    c.out.allocator = c.allocator;
+    c.input.allocator = c.allocator;
+    c.statements.entries.allocator = c.allocator;
+
     if config.on_notice c.on_notice = config.on_notice;
 
     c.user_data = config.user_data;
@@ -379,6 +390,8 @@ valid_cancel_key :: (c: *Connection, key: [] u8) -> bool {
 }
 
 set_parameter :: (c: *Connection, name: string, value: string) {
+    push_allocator(c.allocator);
+
     for *c.parameters {
         if it.name == name {
             free(it.value);
@@ -434,17 +447,17 @@ handle_async :: (c: *Connection, type: u8, body: [] u8) -> bool {
             notification: Notification;
 
             notification.backend_pid = get_s32(*r);
-            notification.channel = copy_string(get_cstring(*r));
-            notification.payload = copy_string(get_cstring(*r));
+            notification.channel = copy_string(get_cstring(*r),, c.allocator);
+            notification.payload = copy_string(get_cstring(*r),, c.allocator);
 
             if r.bad {
-                free(*notification);
+                free(*notification,, c.allocator);
                 return true; // a malformed one is dropped, like an unknown notice field
             }
 
             if c.on_notification {
                 c.on_notification(c, *notification);
-                free(*notification);
+                free(*notification,, c.allocator);
             } else {
                 array_add(*c.notifications, notification);
             }
