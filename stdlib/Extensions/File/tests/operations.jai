@@ -104,6 +104,13 @@ main :: () {
         assert(F.failed(F.copy("/proc/self/mem", half, overwrite = true)) && !F.exists(half));
     }
 
+    // The largest limit there is means no limit.
+    whole, whole_failure := F.read_all(big_path, max_size = 0x7fff_ffff_ffff_ffff);
+
+    check(whole_failure);
+    assert(whole.count == big.count);
+    free(whole.data);
+
     // copy_tree: nested folders, an existing destination, and a folder into itself.
     check(F.make_dir(F.join(root, "src/inner"), parents = true));
     check(F.write_text(F.join(root, "src/top.txt"), "top"));

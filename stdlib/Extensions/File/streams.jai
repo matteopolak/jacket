@@ -295,7 +295,9 @@ read_all :: (path: string, max_size := 1 << 30) -> [] u8, Fs_Failure {
     if !failed(stat_failure) && info.kind == .DIRECTORY return .[], .{ .IS_A_DIRECTORY, 0, path };
 
     // The size from the system is only a guess for the first allocation: files such as those under /proc report 0.
-    capacity := max(min(info.size + 1, max_size + 1), 64);
+    // One byte more than allowed tells a file that is too long from one that just fits.
+    most := ifx max_size == 0x7fff_ffff_ffff_ffff then max_size else max_size + 1;
+    capacity := max(min(info.size + 1, most), 64);
     data := cast(*u8) alloc(capacity);
 
     if !data return .[], .{ .OUT_OF_MEMORY, 0, path };
@@ -304,7 +306,7 @@ read_all :: (path: string, max_size := 1 << 30) -> [] u8, Fs_Failure {
 
     while true {
         if count == capacity {
-            capacity = min(capacity * 2, max_size + 1);
+            capacity = min(capacity * 2, most);
             grown := cast(*u8) realloc(data, capacity, count);
 
             if !grown {
