@@ -170,6 +170,45 @@ copy :: (from: string, to: string, overwrite := false) -> Fs_Failure {
 
 #scope_file
 
+#if OS != .WASM {
+    // Whether `path`, which may not exist yet, is the folder `folder` or below it, by the folders the system finds.
+    leads_into :: (path: string, folder: string) -> bool, Fs_Failure {
+        device, number, failure := sys_identity(folder);
+
+        if failed(failure) return false, failure;
+
+        at := path;
+
+        while !is_directory(at) {
+            above := parent(at);
+
+            if above == at || !above.count return false, .{};
+
+            at = above;
+        }
+
+        last_device: u64;
+        last_number: u64;
+        first := true;
+
+        // `..` of the topmost folder is that folder again.
+        while true {
+            at_device, at_number, at_failure := sys_identity(at);
+
+            if failed(at_failure) return false, at_failure;
+            if at_device == device && at_number == number return true, .{};
+            if !first && at_device == last_device && at_number == last_number return false, .{};
+
+            first = false;
+            last_device = at_device;
+            last_number = at_number;
+            at = tprint("%/..", at);
+        }
+
+        return false, .{};
+    }
+}
+
 // `copy`. With `through_link` false a link at `to` is itself replaced: what `move` and `copy_tree` need.
 copy_file :: (from: string, to: string, overwrite: bool, through_link: bool) -> Fs_Failure {
     // Asked before opening: Windows refuses to open a folder as a file, with a failure that says nothing of folders.
@@ -286,6 +325,14 @@ copy_tree :: (from: string, to: string, overwrite := false) -> Fs_Failure {
     if failed(from_failure) return from_failure;
     if failed(to_failure) return to_failure;
     if is_within(to_absolute, from_absolute) return .{ .INVALID, 0, to };
+
+    // Two names can lead to one folder, through a link or a letter's case, so the folders themselves are compared too.
+    #if OS != .WASM {
+        inside, inside_failure := leads_into(to_absolute, from);
+
+        if failed(inside_failure) return inside_failure;
+        if inside return .{ .INVALID, 0, to };
+    }
 
     made := make_dir(to, parents = true);
 

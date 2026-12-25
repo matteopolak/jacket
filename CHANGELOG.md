@@ -667,6 +667,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - `run_command` no longer aborts a program that ignores `SIGCHLD`.
 - On Unix `make_directory_if_it_does_not_exist` with `recursive` no longer splits a name at `\`.
 - `copy_directory` never copies into itself through a `\` or a link, and leaves out links back up.
+- `Extensions/File` `copy_tree` refuses a destination inside its source when a link leads there.
 
 #### Bindings
 
