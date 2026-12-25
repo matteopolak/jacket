@@ -609,7 +609,8 @@ impl Compiler {
         self.convert_module_argument((id, eval_scope), (value, ty, own_type), wanted, span)
     }
 
-    /// The enum whose member `default` is written with (`Kind.X`, `Flags.A | Flags.B`). Only
+    /// The enum `default` is a value of, going by how it is written: a member (`Kind.X`) or
+    /// flags joined (`Flags.A | Flags.B`), not a comparison of members, which is a `bool`. Only
     /// the name is read: a default the import replaces is never computed.
     fn enum_named_by(&mut self, scope: ScopeId, default: &ast::Expr) -> Result<Option<TypeId>> {
         match &default.kind {
@@ -620,7 +621,11 @@ impl Compiler {
                 Err(error) if error.code == Code::CircularDependency => Err(error),
                 Err(_) => Ok(None),
             },
-            ast::ExprKind::Binary(_, a, b) => Ok(match self.enum_named_by(scope, a)? {
+            ast::ExprKind::Binary(
+                ast::BinOp::BitOr | ast::BinOp::BitAnd | ast::BinOp::BitXor,
+                a,
+                b,
+            ) => Ok(match self.enum_named_by(scope, a)? {
                 Some(ty) => Some(ty),
                 None => self.enum_named_by(scope, b)?,
             }),

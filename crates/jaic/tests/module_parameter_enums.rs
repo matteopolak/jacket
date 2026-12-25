@@ -31,6 +31,19 @@ fn what_a_declaration_of_the_enum_refuses_is_refused() {
     }
 }
 
+#[test]
+fn a_default_that_compares_members_takes_a_bool() {
+    let module = "#module_parameters (SAME := Kind.X == Kind.Y);\nKind :: enum { X; Y; }\n\
+                  #assert SAME;\n";
+
+    let main = "#import \"Lib\"(SAME=true);\nmain :: () {}";
+
+    assert_eq!(
+        compile(main, &[("Lib", module)]).map_err(|e| e.message),
+        Ok(())
+    );
+}
+
 /// `x: Kind = 3` and `x: Flags = 0` are accepted, so the parameter accepts them too.
 #[test]
 fn what_a_declaration_of_the_enum_accepts_is_accepted() {
