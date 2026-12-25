@@ -133,6 +133,26 @@ a_view_over_a_cleared_scrollback_shows_the_screen :: () {
         expect(wait_for(*session, "13 61"));
     } @test
 
+    // Ours: replies to a child that asks and never reads are bounded, like the grid's reply queue.
+    queries_nobody_reads_do_not_pile_up :: () {
+        session: Session;
+
+        // `\033[6n` eight at a time, for ever, on a terminal that takes input byte by byte.
+        require(start_session(*session, "/bin/sh", "stty raw -echo; q=$(printf '\\033[6n'); while :; do printf '%s' $q$q$q$q$q$q$q$q; done", 80, 24));
+        defer close_session(*session);
+
+        most := 0;
+
+        // A few pumps already read thousands of queries, far more replies than the child's input holds.
+        for 0..99 {
+            pump(*session);
+            most = max(most, session.pending.count);
+            sleep_milliseconds(1);
+        }
+
+        expect(most > 0 && most <= 8192, tprint("% bytes waiting", most));
+    } @test
+
     rejects_bad_sizes_without_starting_a_child :: () {
         session: Session;
 
