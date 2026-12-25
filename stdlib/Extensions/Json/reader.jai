@@ -1155,14 +1155,14 @@ json_read_signed :: (r: *Json_Reader, out: *s64, low: s64, high: s64, type_name:
 
         value := cast,no_check(s64) (~magnitude + 1);
 
-        if value < low return json_fail_at(r, .OUT_OF_RANGE, tprint("number `%` is out of range for %", token, type_name), start);
+        if value < low || value > high return json_fail_at(r, .OUT_OF_RANGE, tprint("number `%` is out of range for %", token, type_name), start);
 
         out.* = value;
 
         return true;
     }
 
-    if magnitude > 0x7fff_ffff_ffff_ffff || cast,no_check(s64) magnitude > high {
+    if magnitude > 0x7fff_ffff_ffff_ffff || cast,no_check(s64) magnitude > high || cast,no_check(s64) magnitude < low {
         return json_fail_at(r, .OUT_OF_RANGE, tprint("number `%` is out of range for %", token, type_name), start);
     }
 

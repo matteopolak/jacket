@@ -672,6 +672,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - `Extensions/File` `read_all` and `read_text` no longer crash with the largest `max_size`.
 - `run_command` no longer uses a full processor core while a program that closed its output runs on.
 - `write_to_process` writes all of its data when a signal interrupts it, instead of reporting success early.
+- `json_read_signed` checks positive numbers against `low` and negative ones against `high` too.
 
 #### Bindings
 
