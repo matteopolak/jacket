@@ -2653,6 +2653,61 @@ run_files :: () {
     test_file_errors();
     test_files_from_many_fibers();
     test_file_cancel_and_close_under_read();
+    #if OS != .WINDOWS test_named_pipe_as_a_file();
+}
+
+#if OS != .WINDOWS {
+    suite_mkfifo :: (path: *u8, mode: u32) -> s32 #foreign suite_libc "mkfifo";
+    suite_open :: (path: *u8, flags: s32) -> s32 #foreign suite_libc "open";
+    suite_close :: (fd: s32) -> s32 #foreign suite_libc "close"; @FreesArgument
+    suite_unlink :: (path: *u8) -> s32 #foreign suite_libc "unlink";
+
+    // A named pipe is read and written like a file, and only the fiber that uses it waits.
+    test_named_pipe_as_a_file :: () {
+        make_scratch();
+
+        path := tprint("%/named-pipe", scratch);
+
+        assert(suite_mkfifo(temp_c_string(path), 0x180) == 0);
+
+        // Open both ways, so that no other open waits for the other end.
+        held := suite_open(temp_c_string(path), 2);
+
+        assert(held >= 0);
+
+        Fed :: struct {
+            path: string;
+            held: s32;
+            ticks: int;
+            done: bool;
+        }
+
+        fed := Fed.{ path = path, held = held };
+
+        Io.spawn((fed: *Fed) {
+            while !fed.done {
+                Io.sleep(1);
+                fed.ticks += 1;
+            }
+        }, *fed);
+
+        Io.spawn((fed: *Fed) {
+            Io.sleep(20);
+            assert(Io.write_file(fed.path, "through a pipe") == .NONE);
+            Io.sleep(20);
+            suite_close(fed.held); // the last writer: the reader meets the end
+        }, *fed);
+
+        data, error := Io.read_file(path);
+
+        fed.done = true;
+
+        assert(error == .NONE && cast(string) data == "through a pipe", "read a pipe: % '%'", error, cast(string) data);
+        assert(fed.ticks > 5, "the other fibers stood still");
+        free(data.data);
+        Io.sleep(5); // the ticking fiber leaves before its state does
+        suite_unlink(temp_c_string(path));
+    }
 }
 
 run_all :: () {

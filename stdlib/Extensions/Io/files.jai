@@ -98,6 +98,13 @@ open_file :: (path: string, mode := File_Mode.READ) -> Io_File, Io_Error {
     file.handle = handle_of(fd, .FILE);
     file.append = mode == .APPEND;
 
+    #if OS != .WINDOWS {
+        // A named pipe or a terminal has no offsets to read at. The readiness backends wait for it as for any stream.
+        backend := current_scheduler().engine.backend;
+
+        if (backend == .EPOLL || backend == .KQUEUE) && sys_file_size(fd) == -E_SPIPE return stream_file(fd);
+    }
+
     return file, .NONE;
 }
 
@@ -127,17 +134,9 @@ open_stream_file :: (path: string) -> Io_File, Io_Error {
         fd := sys_open(temp_c_string(path), O_RDONLY | O_NONBLOCK, 0);
         if fd < 0 return .{}, error_from_result(fd);
 
-        // /dev/fd paths may duplicate a descriptor and ignore open's O_NONBLOCK flag.
-        flags := c_fcntl(cast(s32) fd, F_GETFL);
-        prepared := sys_nonblocking(cast(s32) fd);
+        file, error := stream_file(fd);
 
-        if flags < 0 || prepared < 0 {
-            if flags >= 0 c_fcntl(cast(s32) fd, F_SETFL, flags);
-            sys_close(fd);
-            return .{}, .OTHER;
-        }
-
-        return .{ handle = handle_of(fd, .STREAM), restore_status_flags = flags }, .NONE;
+        return file, error;
     }
 }
 
@@ -443,6 +442,23 @@ write_file :: (path: string, text: string) -> Io_Error {
 }
 
 #scope_module
+
+#if OS != .WINDOWS {
+    // The open descriptor `fd` as a stream that does not block. Closes it when that fails.
+    stream_file :: (fd: s64) -> Io_File, Io_Error {
+        // /dev/fd paths may duplicate a descriptor and ignore open's O_NONBLOCK flag.
+        flags := c_fcntl(cast(s32) fd, F_GETFL);
+        prepared := sys_nonblocking(cast(s32) fd);
+
+        if flags < 0 || prepared < 0 {
+            if flags >= 0 c_fcntl(cast(s32) fd, F_SETFL, flags);
+            sys_close(fd);
+            return .{}, .OTHER;
+        }
+
+        return .{ handle = handle_of(fd, .STREAM), restore_status_flags = flags }, .NONE;
+    }
+}
 
 // Whether `text` holds a zero byte, where the C string the system gets would end.
 has_zero_byte :: (text: string) -> bool {
