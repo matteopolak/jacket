@@ -265,12 +265,21 @@ remember :: (tracker: *Tracker, memory: *void, size: s64) {
     tracker.live_count += 1;
 }
 
-// Removes `memory` from the table; false when it was not live.
-forget :: (tracker: *Tracker, memory: *void) -> bool {
+// Adds an allocation that `forget` took out.
+put_back :: (tracker: *Tracker, allocation: Live_Allocation) {
+    if (tracker.live_count + 1) * 2 > tracker.live.count grow(tracker);
+
+    tracker.live[slot_of(tracker, allocation.memory)] = allocation;
+    tracker.live_count += 1;
+}
+
+// Removes `memory` from the table and gives what was known of it; false when it was not live.
+forget :: (tracker: *Tracker, memory: *void, removed: *Live_Allocation = null) -> bool {
     if !tracker.live.count return false;
 
     index := slot_of(tracker, memory);
     if tracker.live[index].memory != memory return false;
+    if removed removed.* = tracker.live[index];
 
     // Backward-shift deletion keeps every probe sequence unbroken.
     mask := tracker.live.count - 1;
@@ -340,9 +349,11 @@ tracking_proc :: (mode: Allocator_Mode, size: s64, old_size: s64, old_memory: *v
 
             return memory;
         case .RESIZE;
+            before: Live_Allocation;
+
             if old_memory {
                 lock(tracker);
-                known := forget(tracker, old_memory);
+                known := forget(tracker, old_memory, *before);
 
                 unlock(tracker);
 
@@ -356,6 +367,11 @@ tracking_proc :: (mode: Allocator_Mode, size: s64, old_size: s64, old_memory: *v
             if memory {
                 lock(tracker);
                 remember(tracker, memory, size);
+                unlock(tracker);
+            } else if old_memory && size > 0 {
+                // The block could not be resized and is still the program's.
+                lock(tracker);
+                put_back(tracker, before);
                 unlock(tracker);
             }
 

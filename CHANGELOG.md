@@ -674,6 +674,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - `write_to_process` writes all of its data when a signal interrupts it, instead of reporting success early.
 - `json_read_signed` checks positive numbers against `low` and negative ones against `high` too.
 - `Extensions/Testing` checks and matchers no longer crash on an empty `Any`.
+- A test that frees a block after a failed `realloc` no longer fails as a bad free.
 
 #### Bindings
 
