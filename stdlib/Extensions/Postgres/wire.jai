@@ -326,10 +326,11 @@ fill :: (c: *Connection, count: s64) -> Pg_Error {
         c.input_start = 0;
     }
 
-    want := max(count, 16 * 1024);
-    if c.input.allocated < want array_reserve(*c.input, want);
-
     while c.input.count < count {
+        // `count` may come from a message's header, which nothing has vouched for before the login:
+        // room is made as the bytes arrive.
+        if c.input.count == c.input.allocated array_reserve(*c.input, max(min(count, c.input.count * 2), 16 * 1024));
+
         room := [] u8.{ c.input.allocated - c.input.count, c.input.data + c.input.count };
         got, io := Io.read(c.reader, room);
 

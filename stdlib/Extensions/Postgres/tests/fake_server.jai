@@ -98,6 +98,7 @@ main :: () {
 
         Io.close(listener);
         test_scram_exchange_order();
+        test_message_length_is_not_trusted();
         test_cancel_has_a_deadline();
         test_pool_closed_under_a_waiter();
         test_timed_out_health_check_wakes_a_waiter();
@@ -339,6 +340,39 @@ test_scram_exchange_order :: () {
     // A second start of SCRAM.
     refused_login(url, .[sasl, sasl], 1);
 
+    Io.close(listener);
+}
+
+// The length of a message is only a claim: memory is taken for the bytes that arrive.
+test_message_length_is_not_trusted :: () {
+    listener, error := Io.tcp_listen("127.0.0.1:0");
+
+    assert(error == .NONE, "listen");
+
+    Io.spawn((listener: Io.Tcp_Listener) {
+        stream, error := Io.accept(listener);
+        if error != .NONE return;
+
+        startup: [512] u8;
+
+        Io.read(stream, startup);
+        write_all(stream, .[#char "R", 0x3f, 0xff, 0xff, 0xff, 0, 0, 0, 0]); // almost a gibibyte
+        Io.close(stream);
+    }, listener);
+
+    config, config_error := Pg.parse_config(tprint("postgres://u@127.0.0.1:%/d?sslmode=disable&connect_timeout=5", Io.local_address(listener).port));
+
+    assert(config_error.kind == .NONE, Pg.error_text(config_error));
+
+    {
+        parent = context.allocator;
+        push_allocator(small_allocations, null);
+        db, connect_error := Pg.connect(config);
+
+        assert(!db && connect_error.kind != .NONE, "a message that never came was accepted");
+    }
+
+    Pg.free(*config);
     Io.close(listener);
 }
 
