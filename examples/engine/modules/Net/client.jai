@@ -56,6 +56,9 @@ client_handle_packet :: (net: *Net, data: [] u8) {
             welcome, error := Proto.decode(Env.Welcome, body,, temp);
             if error.kind != .NONE || welcome.tick_rate > 0x7FFF_FFFF return;
 
+            // An answer to an earlier attempt: the server's streams are not the ones this attempt starts.
+            if welcome.attempt != net.attempt return;
+
             why := compare_schema(*net.schema, welcome.components);
 
             if why.count {
@@ -133,6 +136,10 @@ client_reset_world :: (net: *Net) {
     net.predicted_entity = NO_ENTITY;
     net.predicted_id = 0;
     net.local_commands.count = 0;
+    net.acked_command = 0;
+    net.last_server_tick = 0; // a restarted server counts from the start again
+    net.last_server_time = 0;
+    net.last_acks_sent = 0;
     net.snapshot_acks = 0;
     net.snapshot_ack_bits = 0;
     net.snapshot_seen = false;
@@ -849,7 +856,7 @@ send_input :: (net: *Net) {
 
 // Sends (or repeats) the connect request until the server answers.
 send_connect :: (net: *Net) {
-    hello := Env.Hello.{ protocol = PROTOCOL_VERSION, schema_hash = net.schema.hash, name = net.config.name };
+    hello := Env.Hello.{ protocol = PROTOCOL_VERSION, schema_hash = net.schema.hash, name = net.config.name, attempt = net.attempt };
     if net.has_token hello.token = .{ 16, net.token.bytes.data };
 
     hello.components = component_descs(net);

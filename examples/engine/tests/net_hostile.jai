@@ -200,6 +200,7 @@ a_welcome_with_an_impossible_tick_rate_is_ignored :: (t: *Test) {
     hello, error := Proto.decode(Env.Hello, bytes_view(event.data, 1, event.data.count - 1),, temp);
 
     assert(error.kind == .NONE);
+    welcome.attempt = hello.attempt;
     for hello.components array_add(*welcome.components, it,, temp);
 
     w := net_hostile_writer();

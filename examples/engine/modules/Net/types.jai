@@ -199,6 +199,7 @@ Net_Client :: struct {
     status: Client_Status;
     name: string;
     token: Uuid;
+    attempt: u64; // the attempt to join that its streams belong to (`Hello.attempt`)
     session: Uuid;
     conn: Conn;
     last_seen: float64;
@@ -319,6 +320,7 @@ Net :: struct {
     reject_reason: string;
     last_connect_attempt: float64;
     connect_started: float64;
+    attempt: u64; // which attempt to join this is (`Hello.attempt`)
     server_tick_rate: s32;
     server_dt: float;
     remote: [..] Client_Entity; // by slot

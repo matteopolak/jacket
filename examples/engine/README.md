@@ -334,6 +334,8 @@ Scenes saved with the old `Text_Label` component load as `Text`.
     from type info.
   - Asset handles travel as the asset's name, as in scenes, so give assets the same names on both ends.
   - Clients predict their own player and reconcile with the server. They interpolate everyone else.
+  - A client that lost its connection joins again with `net_reconnect`, over the same transport or a new one, and gets
+    its entities back within the server's grace period. After a server restart it joins as a new client.
   - Interest management limits what each client receives.
   - Net keeps nothing in temporary storage, so a program with its own loop may reset it after every frame, as `run_game`
     and `run_dedicated_server` do.

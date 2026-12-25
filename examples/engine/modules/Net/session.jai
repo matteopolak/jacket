@@ -49,9 +49,7 @@ net_join :: (game: *Game, address: string, config := Net_Config.{}) -> *Net {
     }
 
     net.server_peer = net.transport.connect(net.transport, address);
-    net.state = .CONNECTING;
-    net.connect_started = game.time.real_time;
-    net.last_connect_attempt = -1000;
+    start_connecting(net);
 
     if config.has_token {
         memcpy(net.token.bytes.data, config.token.data, 16);
@@ -83,7 +81,7 @@ net_close :: (net: *Net) {
 }
 
 // After a lost connection (state `.DISCONNECTED`), joins again with the token of the earlier
-// session. Within the server's grace period the client gets its entities back. `transport` replaces
+// session. The entities the server sent go, and come again once it answers. Within the server's grace period the client gets its entities back. `transport` replaces
 // the old one (needed for loopback, where a dead endpoint cannot be reused); pass null to reuse it.
 net_reconnect :: (net: *Net, transport: *Transport = null) {
     assert(net.role == .CLIENT, "only clients reconnect");
@@ -102,9 +100,7 @@ net_reconnect :: (net: *Net, transport: *Transport = null) {
     conn_free(*net.conn);
     net.server_peer = net.transport.connect(net.transport, net.address);
     net.has_token = true;
-    net.state = .CONNECTING;
-    net.connect_started = net.game.time.real_time;
-    net.last_connect_attempt = -1000;
+    start_connecting(net);
 }
 
 // Sets the procedure that runs a player's input, on the server (the authority) and on the owning
@@ -200,6 +196,15 @@ net_report :: (net: *Net) -> string {
 }
 
 #scope_module
+
+// Begins a new attempt to join. Its number is the wall clock's, so that a program started again also gets a larger one
+// than it had before; within a program it always goes up.
+start_connecting :: (net: *Net) {
+    net.attempt = max(net.attempt + 1, cast(u64) max(lobby_now_ms(), 0));
+    net.state = .CONNECTING;
+    net.connect_started = net.game.time.real_time;
+    net.last_connect_attempt = -1000;
+}
 
 // Allocates a `Net` and attaches it to the game.
 new_net :: (game: *Game, role: Net_Role, config: Net_Config) -> *Net {

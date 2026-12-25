@@ -19,6 +19,14 @@ client_of_peer :: (net: *Net, peer: Peer) -> *Net_Client {
     return null;
 }
 
+// The server's record for the client that was given this reconnect token, or null.
+client_of_token :: (net: *Net, token: [] u8) -> *Net_Client {
+    if token.count != 16 return null;
+    for net.clients if memcmp(it.token.bytes.data, token.data, 16) == 0 return it;
+
+    return null;
+}
+
 // Releases a client record and everything queued for it.
 free_client :: (client: *Net_Client) {
     conn_free(*client.conn);
@@ -158,25 +166,28 @@ handle_connect :: (net: *Net, peer: Peer, body: [] u8) {
     client := client_of_peer(net, peer);
     resumed := false;
 
-    if !client && hello.token.count == 16 {
-        for c: net.clients {
-            if memcmp(c.token.bytes.data, hello.token.data, 16) == 0 {
-                client = c;
-                break;
-            }
-        }
-
-        if client {
-            // The same player on a new connection: start the streams afresh and send the world again.
-            resumed = true;
-            client.peer = peer;
-            reset_client_streams(net, client);
-        }
-    }
-
-    if client && !resumed {
+    if client && hello.attempt == client.attempt {
         // A repeated CONNECT from a client we already accepted: answer again.
         resumed = client.resumed_flag;
+    } else {
+        // A new attempt to join; the token says whose. One older than what we accepted was held up on the way.
+        returning := client_of_token(net, hello.token);
+
+        if client && hello.attempt < client.attempt return;
+        if returning && hello.attempt < returning.attempt return;
+
+        // Someone else is at this address now, so whoever was there is gone.
+        if client && client != returning remove_client(net, client);
+
+        client = returning;
+
+        if client {
+            // The same player again: start the streams afresh and send the world again.
+            resumed = true;
+            client.peer = peer;
+            client.attempt = hello.attempt;
+            reset_client_streams(net, client);
+        }
     }
 
     if !client {
@@ -189,6 +200,7 @@ handle_connect :: (net: *Net, peer: Peer, body: [] u8) {
         client.id = net.next_client_id;
         net.next_client_id += 1;
         client.peer = peer;
+        client.attempt = hello.attempt;
         client.token = make_uuid(net);
         client.session = net.session;
         client.name = copy_string(hello.name);
@@ -209,6 +221,7 @@ handle_connect :: (net: *Net, peer: Peer, body: [] u8) {
         server_tick = net_tick(net),
         resumed = resumed,
         server_time = net.game.time.time,
+        attempt = client.attempt,
     };
 
     welcome.token = .{ 16, client.token.bytes.data };
