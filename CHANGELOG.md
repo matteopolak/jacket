@@ -361,6 +361,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 #### Standard library
 
 - On macOS, writing to a child process that closed its input no longer kills a threaded program.
+- `free_csv` no longer crashes on a borrowed row's empty cell with a pointer default.
 - `write_archive` refuses long link targets, names and times before writing any output.
 - `read_archive` no longer reads a TAR whose first name starts with `PK` as ZIP.
 - `Archive.extract` checks deep paths quickly, and refuses names over 65535 bytes or 2048 deep.

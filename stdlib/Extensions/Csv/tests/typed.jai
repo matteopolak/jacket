@@ -400,6 +400,36 @@ owned_strings :: () {
     expect(!inside(row.plain, input));
 } @test
 
+fallback_nick := "none";
+
+Defaulted_Nick :: struct {
+    id: int;
+    nick: *string = *fallback_nick;
+}
+
+// An empty cell leaves a pointer member null, whatever its default: releasing such a row must not read through it.
+borrowed_empty_cell_with_a_default :: () {
+    tally: Tally;
+
+    {
+        push_allocator(tally_proc, *tally);
+        reader := csv_reader(Defaulted_Nick, cast([] u8) "1,\n2,al\n", .{ borrow = true });
+
+        defer free(*reader);
+
+        for 1..2 {
+            row, ok, error := next(*reader);
+
+            require(ok && error.kind == .NONE);
+            expect((row.nick == null) == (row.id == 1));
+            free_csv(*reader, *row);
+            expect(row.nick == *fallback_nick);
+        }
+    }
+
+    expect_equal(tally.outstanding, 0);
+} @test
+
 empty_fill :: (data: *void, buffer: [] u8) -> s64, string {
     return 0, "";
 }
