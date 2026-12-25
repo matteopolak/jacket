@@ -78,10 +78,11 @@ jobs:
           cpu: ${{ inputs.cpu }}
       - name: Install static zlib and zstd (Linux)
         if: runner.os == 'Linux'
-        # X11 and GL: Window_Creation, which the smoke test's WebGPU triangle links.
+        # X11 and GL: Window_Creation, which the smoke test's WebGPU triangle links. curl, evdev, GLX and Vulkan: the
+        # smoke test links a program against each system library.
         timeout-minutes: 15
         run: |
-          bash tools/ci/apt_install.sh zlib1g-dev libzstd-dev libxml2-dev libx11-dev libgl-dev libasound2-dev libpulse-dev libpipewire-0.3-dev libwayland-dev libxkbcommon-dev libxrandr-dev libxcursor-dev libxfixes-dev libxi-dev libxinerama-dev libxss-dev libxtst-dev libdrm-dev libgbm-dev libegl-dev libudev-dev libusb-1.0-0-dev libdecor-0-dev patchelf
+          bash tools/ci/apt_install.sh zlib1g-dev libzstd-dev libxml2-dev libx11-dev libgl-dev libasound2-dev libpulse-dev libpipewire-0.3-dev libwayland-dev libxkbcommon-dev libxrandr-dev libxcursor-dev libxfixes-dev libxi-dev libxinerama-dev libxss-dev libxtst-dev libdrm-dev libgbm-dev libegl-dev libudev-dev libusb-1.0-0-dev libdecor-0-dev patchelf libcurl4-openssl-dev libevdev-dev libglx-dev libvulkan-dev
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: bindings-for-${{ inputs.name }}-leg
