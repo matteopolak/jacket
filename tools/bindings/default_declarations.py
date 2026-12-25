@@ -63,6 +63,8 @@ LIBRARIES = {
     "gl": Default(None),
     "sdl2": Default("SDL2", ("windows", "macos"), linked=True),
     "mimalloc": Default("mimalloc"),
+    "meshoptimizer": Default("meshoptimizer", wasm=True),
+    "mojoshader": Default("mojoshader", wasm=True),
     "lz4": Default("lz4", wasm=True),
     "pl_mpeg": Default("pl_mpeg", wasm=True),
     "stb_image": Default("stb_image", ("windows",), True),

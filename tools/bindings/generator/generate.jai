@@ -310,20 +310,6 @@ MODULES :: Module.[
         preamble = "libmbedtls :: #library,system \"mbedtls\";\n#if OS == .WINDOWS {\n    link_bcrypt :: #library,system,link_always \"bcrypt\"; @native(external)\n    link_ws2_32 :: #library,system,link_always \"ws2_32\"; @native(external)\n}",
     },
     .{
-        name = "meshoptimizer",
-        headers = .["meshoptimizer/src/meshoptimizer.h"],
-        library = "libmeshoptimizer",
-        preamble = "#if OS == .MACOS {\n    link_cpp :: #library,system,link_always \"c++\"; @native(external)\n} else #if OS == .LINUX {\n    link_stdcxx :: #library,system,link_always \"stdc++\"; @native(external)\n}\nlibmeshoptimizer :: #library,system \"meshoptimizer\";",
-    },
-    .{
-        name = "MojoShader",
-        headers = .["mojoshader/mojoshader.h"],
-        // As the library is built: the version comes from the pin, not a generated header.
-        defines = .["MOJOSHADER_NO_VERSION_INCLUDE"],
-        library = "libmojoshader",
-        preamble = "libmojoshader :: #library,system \"mojoshader\";",
-    },
-    .{
         name = "freetype",
         headers = .["freetype/include/freetype/freetype.h", "freetype/include/freetype/tttables.h"],
         includes = .["freetype/include"],

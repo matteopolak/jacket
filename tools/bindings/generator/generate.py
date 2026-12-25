@@ -76,8 +76,6 @@ def ios_target(cpu='arm64', simulator=False):
 MODULES = {
     'rpmalloc': ['rpmalloc'],
     'mbedtls': ['mbedtls'],
-    'meshoptimizer': ['meshoptimizer', 'debian_sysroot'],
-    'MojoShader': ['mojoshader', 'debian_sysroot'],
     'freetype': ['freetype', 'debian_sysroot'],
     'harfbuzz': ['harfbuzz'],
     'DirectSound': ['mingw_w64'],
@@ -181,9 +179,7 @@ SYSTEM_PARTS = {
 # Bindings of C libraries whose records follow the width of a pointer or of `size_t`. Each is read for the host (`declarations.jai`),
 # for every Linux CPU (`declarations/linux.jai`) and for WebAssembly's memory (`declarations/wasm.jai`), so the 32-bit
 # targets have layouts of their own.
-LAYOUT_MODULES = {'meshoptimizer', 'MojoShader'}
-
-CPU_MERGED = {'Windows', 'freetype', 'harfbuzz', 'POSIX_macos', 'POSIX_ios', 'POSIX_linux', 'POSIX_android', 'WebGPU', 'ObjC_Runtime', 'WASI_Libc', 'WASI_Socket_Libc', *SYSTEM_PARTS, *LAYOUT_MODULES}
+CPU_MERGED = {'Windows', 'freetype', 'harfbuzz', 'POSIX_macos', 'POSIX_ios', 'POSIX_linux', 'POSIX_android', 'WebGPU', 'ObjC_Runtime', 'WASI_Libc', 'WASI_Socket_Libc', *SYSTEM_PARTS}
 CPU_ORDER = ['x64', 'arm64', 'x86', 'arm', 'powerpc64', 's390x', 'wasm32', 'wasm64']
 CPU_FILE = re.compile(r'^(?P<stem>.+)-(?P<cpu>x64|arm64|x86|arm|powerpc64|s390x|wasm32|wasm64)(?P<group>-[a-z0-9_]+)?\.jai$')
 
@@ -346,9 +342,9 @@ LINUX_CPUS = {
 
 # Modules that have a Linux file per CPU like `POSIX_linux`, as the folder of the stdlib each is written to. `freetype` has
 # no other file; `freetype`, `ImGui` and `nvidia_aftermath` keep `declarations.jai` for the Mac, which only a Mac writes.
-HOST_AND_LINUX = {'freetype', 'ImGui', 'nvidia_aftermath', *LAYOUT_MODULES}
+HOST_AND_LINUX = {'freetype', 'ImGui', 'nvidia_aftermath'}
 LINUX_MODULES = {'POSIX_linux': 'POSIX', 'freetype': 'freetype', 'ImGui': 'ImGui',
-                 'nvidia_aftermath': 'nvidia_aftermath', **{name: name for name in LAYOUT_MODULES}}
+                 'nvidia_aftermath': 'nvidia_aftermath'}
 
 # Modules with a WebAssembly file, `declarations/wasm.jai`, and the library of tools/bindings/sources.json they bind.
 # Their headers are read for each memory width as `build_native_libs.py` compiles the library for it: freestanding,
@@ -1006,15 +1002,6 @@ def main():
                     outputs.append((f'declarations/linux-{cpu}.jai', 'Operating_System_Tag.LINUX',
                                     [f'--target={triple}', '-nostdlibinc', f'-isystem{root / "usr/include"}', *defines]))
                     sysroots[f'declarations/linux-{cpu}.jai'] = root
-            if module in LAYOUT_MODULES:
-                # The headers name no WebAssembly C library, and nothing the layouts use comes from the C library headers
-                # but `size_t` and the fixed-width integers, which the target gives: the 32-bit x86 ones stand in, as for WebGPU.
-                multiarch = LINUX_CPUS['x86'][1]
-                root = debian_sysroot(MANIFEST.pin('debian_sysroot'), 'x86', multiarch)
-                for cpu in ('wasm32', 'wasm64'):
-                    outputs.append((f'declarations/wasm-{cpu}.jai', 'OS', [f'--target={cpu}-unknown-unknown', '-nostdlibinc', f'-isystem{root / "usr/include"}',
-                                                                          f'-isystem{root / "usr/include" / multiarch}']))
-                    sysroots[f'declarations/wasm-{cpu}.jai'] = root
             if module == 'WebGPU':
                 # The layout of the header's records follows the pointer width and that of `size_t`, so it is read
                 # for each CPU the stdlib has a Linux file for, and for WebAssembly's 32-bit memory.

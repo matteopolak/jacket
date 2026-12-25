@@ -111,6 +111,13 @@ def write_stb_units(objects):
     return units
 
 
+def write_meshoptimizer_support(objects):
+    """Write the unit of the shared native manifest that serves meshoptimizer's `operator new` from the C heap."""
+    path = objects / 'meshoptimizer_support.cpp'
+    path.write_text(Manifest().libraries()['meshoptimizer']['support'], encoding='utf-8')
+    return path
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--output', type=Path, default=ROOT / '.work/native')
@@ -147,7 +154,7 @@ def main():
     units = {
         'lz4': [vendor/'lz4/lib/lz4.c', vendor/'lz4/lib/lz4hc.c'],
         'xxhash070': [vendor/'xxhash070/xxhash.c'],
-        'meshoptimizer': sorted((vendor/'meshoptimizer/src').glob('*.cpp')),
+        'meshoptimizer': [*sorted((vendor/'meshoptimizer/src').glob('*.cpp')), write_meshoptimizer_support(objects)],
         'binding_callback_context': [ROOT/'stdlib/internal/bindings/callback-context/bridge.c'],
         'graphics_macro_probe': [ROOT/'stdlib/Bindings_Generator/tests/driven/sdk/generated/d3d12_macro_probe.c'],
         'sdl_abi_probe': [ROOT/'stdlib/Bindings_Generator/tests/driven/sdk/sdl_abi_probe.c'],
@@ -179,7 +186,9 @@ def main():
             if name.startswith('binding_rpmalloc_') or name in ('rpmalloc_sdk_probe', 'rpmalloc_callback_probe', 'rpmalloc_storage_probe'):
                 includes = ['-isystem', rpmalloc_source]
                 includes += ['-D'+option+'='+str(value) for option,value in RPMALLOC_SDK_BUILD_OPTIONS.items()]
-            run(['c++' if path.suffix == '.cpp' else 'cc', '-O2', '-fPIC', '-I', vendor/'stb', *includes, '-c', path, '-o', obj])
+            # As the release builds it, so linking it takes no C++ runtime library.
+            flags = ['-fno-exceptions', '-fno-rtti', '-fno-threadsafe-statics'] if name == 'meshoptimizer' else []
+            run(['c++' if path.suffix == '.cpp' else 'cc', '-O2', '-fPIC', *flags, '-I', vendor/'stb', *includes, '-c', path, '-o', obj])
             compiled.append(obj)
         run(['ar', 'rcs', args.output / ('lib' + name + '.a'), *compiled])
         suffix = '.dylib' if platform.system() == 'Darwin' else '.so'
@@ -193,7 +202,7 @@ def main():
             # loader needs the probe's directory in its search path to find the SDK.
             extra = ['-L', args.output, '-lbinding_rpmalloc_sdk'+('_nostats' if name.endswith('_nostats') else ''),
                      '-Wl,-rpath,@loader_path' if suffix == '.dylib' else '-Wl,-rpath,$ORIGIN']
-        run(['c++' if name in ('meshoptimizer','imgui') else 'cc', '-dynamiclib' if suffix == '.dylib' else '-shared', *compiled,
+        run(['c++' if name == 'imgui' else 'cc', '-dynamiclib' if suffix == '.dylib' else '-shared', *compiled,
              '-lm', *extra, '-o', args.output / ('lib' + name + suffix)])
         print('Built ' + name)
     if 'mojoshader' not in selected:
