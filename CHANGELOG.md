@@ -361,6 +361,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 #### Standard library
 
 - On macOS, writing to a child process that closed its input no longer kills a threaded program.
+- Decoding nested untagged variants no longer takes time or message size exponential in the depth.
 - `Extensions/Time` differences rounded to weeks keep the weeks below months and years.
 - `to_toml` refuses a `Toml_Datetime` with no kind in an array, not writing `{}` or crashing.
 - Refused JSON, or freeing TOML, no longer frees defaults an enclosing struct declared.

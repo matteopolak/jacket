@@ -553,7 +553,8 @@ emit_decode_variant :: (g: *Gen, target: string, info: *Type_Info, style: Enum_S
 
 // Tries each case in order on the same text: a case that fails leaves nothing behind (its decoder
 // freed what it allocated), the reader goes back, and the next case gets its turn. Each attempt is
-// a procedure of its own so that its failures can simply return.
+// a procedure of its own so that its failures can simply return. An enclosing attempt that fails
+// brings the reader here again, so what was learned about the value is kept (see `Json_Attempted`).
 emit_decode_untagged :: (g: *Gen, target: string, id: int, cases: [] *Type_Info, style: Enum_Style, on_fail: string) {
     out := *g.out;
     names: String_Builder;
@@ -565,7 +566,17 @@ emit_decode_untagged :: (g: *Gen, target: string, id: int, cases: [] *Type_Info,
 
     name := tprint("Variant(%)", builder_to_string(*names,, temp));
 
-    print(out, "mark_% := json_mark(r);\nwhy_%: String_Builder;\nwhy_%.allocator = temp;\ndone_% := false;\n", id, id, id, id);
+    // The first case with a value of its own: its attempt procedure tells this set of attempts apart.
+    first := 0;
+
+    for cases if !is_void_case(it) {
+        first = it_index;
+        break;
+    }
+
+    key := tprint("cast(*void) attempt_%_%", id, first);
+
+    print(out, "json_peek(r);\nmark_% := json_mark(r);\nknown_% := json_recall_attempts(r, %, mark_%);\nwhy_%: String_Builder;\nwhy_%.allocator = temp;\ndone_% := false;\n", id, id, key, id, id, id, id);
 
     for case_info, k: cases {
         // `null` was taken as the `void` case before any attempt.
@@ -589,14 +600,17 @@ emit_decode_untagged :: (g: *Gen, target: string, id: int, cases: [] *Type_Info,
 
         slot := tprint("slot_%_%", id, k);
 
-        print(out, "if !done_% {\n", id);
+        print(out, "if !done_% && known_%.failed <= % {\n", id, id, k);
         print(out, "memset(%.payload.data, 0, %.payload.count);\n", target, target);
         append(out, case_pointer(g, slot, target, k));
         print(out, "init_%_%: CT_%_%;\n%.* = init_%_%;\n", id, k, id, k, slot, id, k);
-        print(out, "if attempt_%_%(r, %) {\n%.which = cast(type_of(%.which)) %;\ndone_% = true;\n} else json_note_attempt(r, *why_%, %, mark_%);\n}\n", id, k, slot, target, target, k, id, id, jai_quote(case_name(case_info)), id);
+        print(out, "r.attempting += 1;\nheld := attempt_%_%(r, %);\nr.attempting -= 1;\n", id, k, slot);
+        print(out, "if held {\n%.which = cast(type_of(%.which)) %;\ndone_% = true;\njson_remember_attempts(r, %, mark_%, known_%, %, \"\");\n} else json_note_attempt(r, *why_%, %, mark_%);\n}\n", target, target, k, id, key, id, id, k, id, jai_quote(case_name(case_info)), id);
     }
 
-    print(out, "if !done_% {\njson_fail_at(r, .TYPE, tprint(\"no variant of `%` matched: %\", builder_to_string(*why_%,, temp)), mark_%.pos);\n%\n}\n", id, name, "%", id, id, on_fail);
+    print(out, "if !done_% {\nmessage_% := known_%.message;\nif !message_%.count {\n", id, id, id, id);
+    print(out, "message_% = tprint(\"no variant of `%` matched: %\", builder_to_string(*why_%,, temp));\njson_remember_attempts(r, %, mark_%, known_%, %, message_%);\n}\n", id, name, "%", id, key, id, id, cases.count, id);
+    print(out, "json_fail_at(r, .TYPE, message_%, mark_%.pos);\n%\n}\n", id, id, on_fail);
 }
 
 // ---- run time ----
@@ -682,15 +696,80 @@ json_find_tag :: (r: *Json_Reader, key: string) -> tag: string, found: bool, ok:
     return "", false, false;
 }
 
+// A value one set of untagged attempts was made on. The depth is for a tree that holds the same
+// arrays in two places.
+Json_Attempt_Place :: struct {
+    cases: *void; // one of the attempt procedures
+    pos: int;
+    cur: *Json_Value;
+    depth: int;
+}
+
+// What is known about an untagged variant there: the cases before `failed` do not match, and when
+// none does, `message` says why. A document reads the same every time, so neither is tried again:
+// without this each level of nested untagged variants would multiply the work of the level below.
+Json_Attempted :: struct {
+    keep: bool; // whether this place can be read again, and has a subtree worth not repeating
+    failed: int;
+    message: string;
+}
+
+attempt_hash :: (place: Json_Attempt_Place) -> u32 {
+    mixed := (cast(u64) place.pos) ^ (cast(u64) place.cur) ^ ((cast(u64) place.cases) << 20) ^ ((cast(u64) place.depth) << 48);
+
+    return cast,no_check(u32) ((mixed * 0x9e37_79b9_7f4a_7c15) >> 32);
+}
+
+attempt_same :: (a: Json_Attempt_Place, b: Json_Attempt_Place) -> bool {
+    return a.cases == b.cases && a.pos == b.pos && a.cur == b.cur && a.depth == b.depth;
+}
+
+// Only inside another attempt can the reader come back, and only an object or an array has
+// anything under it, so elsewhere nothing is stored.
+json_recall_attempts :: (r: *Json_Reader, cases: *void, mark: Json_Mark) -> Json_Attempted {
+    if !r.attempting return .{};
+
+    c := json_peek(r);
+
+    if c != #char "{" && c != #char "[" return .{};
+
+    found := table_find_pointer(*r.attempted, Json_Attempt_Place.{ cases, mark.pos, mark.cur, mark.depth });
+
+    if found return found.*;
+
+    return .{ keep = true };
+}
+
+json_remember_attempts :: (r: *Json_Reader, cases: *void, mark: Json_Mark, known: Json_Attempted, failed: int, message: string) {
+    if !known.keep return;
+
+    table_set(*r.attempted, Json_Attempt_Place.{ cases, mark.pos, mark.cur, mark.depth }, .{ true, failed, message });
+}
+
+// The most of one case's reason that goes into the message of a variant no case matched. A reason
+// can hold the reasons of nested variants, one per case, so all of each would double with depth.
+ATTEMPT_REASON_BYTES :: 256;
+
 // An attempt at one case of an untagged variant failed: note why in `why`, forget the error and
 // go back to where the attempt began.
 json_note_attempt :: (r: *Json_Reader, why: *String_Builder, name: string, mark: Json_Mark) {
-    error := finish_error(r);
+    message := r.error.message;
+    path := render_path(r);
 
     if why.initialized && builder_string_length(why) > 0 append(why, "; ");
 
-    print(why, "`%`: %", name, error.message);
-    if error.path.count print(why, " (at %)", error.path);
+    if message.count > ATTEMPT_REASON_BYTES {
+        cut := ATTEMPT_REASON_BYTES;
+
+        // Not inside a character.
+        while cut && (message[cut] & 0xc0) == 0x80 cut -= 1;
+
+        print(why, "`%`: %...", name, slice(message, 0, cut));
+    } else {
+        print(why, "`%`: %", name, message);
+    }
+
+    if path.count print(why, " (at %)", path);
 
     r.error = .{};
     json_rewind(r, mark);

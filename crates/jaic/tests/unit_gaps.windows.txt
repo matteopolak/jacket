@@ -1,7 +1,9 @@
 Android (importing it): does not compile alone: #assert failed: Android requires its documented native platform
 Debug_Info/module.jai: rerun cycle ()
 Extensions/Android_App (importing it): does not compile alone: #assert failed: Extensions/Android_App builds only for Android
+Extensions/Archive/module.jai: the polymorphic struct of `Map(Path_Step, s64, step_hash, step_equal)`
 Extensions/Io_Uring (importing it): does not compile alone: #assert failed: Extensions/Io_Uring is Linux only: io_uring is a Linux kernel interface
+Extensions/Json/module.jai: the polymorphic struct of `Table(Json_Attempt_Place, Json_Attempted, attempt_hash, attempt_same, 70, true)`
 Extensions/Storage (importing it): does not compile alone: #assert failed: Extensions/Storage needs the program's name: Storage :: #import "Extensions/Storage"(NAME = "my-game");
 Extensions/Web/module.jai: the polymorphic struct of `Map(string, [] string, null, null)`
 Extensions/iOS_App (importing it): does not compile alone: #assert failed: Extensions/iOS_App builds only for iOS

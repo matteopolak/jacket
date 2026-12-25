@@ -64,6 +64,8 @@ Json_Reader :: struct {
     tree: bool; // reading a parsed `Json_Value` instead of text (see `from_json` on a value)
     cur: *Json_Value; // in a tree, the value the next read consumes
     frames: Inline_Stack(Tree_Frame, INLINE_FRAMES); // the arrays and objects being read in a tree
+    attempting: int; // how many cases of untagged variants are being tried, one inside another
+    attempted: Table(Json_Attempt_Place, Json_Attempted, attempt_hash, attempt_same);
 }
 
 // What [json_object_next] found: a key, the end of the object, or an error.
@@ -122,6 +124,7 @@ reader_free :: (r: *Json_Reader) {
     array_free(r.values);
     array_free(r.members);
     array_free(r.frames.spill);
+    deinit(*r.attempted);
 }
 
 // A reader over a parsed tree: the generated decoders read `value` as they read text, with the
@@ -1597,10 +1600,17 @@ finish_error :: (r: *Json_Reader) -> Json_Error {
     error.line = line;
     error.column = column;
 
+    error.path = render_path(r);
+
+    return error;
+}
+
+// The path of the value the reader failed in, as `Json_Error.path` has it.
+render_path :: (r: *Json_Reader) -> string {
     builder: String_Builder;
     builder.allocator = temp;
 
-    i = r.path.count - 1;
+    i := r.path.count - 1;
 
     while i >= 0 {
         segment := r.path[i];
@@ -1619,9 +1629,7 @@ finish_error :: (r: *Json_Reader) -> Json_Error {
         i -= 1;
     }
 
-    error.path = builder_to_string(*builder,, temp);
-
-    return error;
+    return builder_to_string(*builder,, temp);
 }
 
 // Unaligned loads in the target's byte order for the generated key matchers.
