@@ -476,23 +476,49 @@ file_close_proc :: (data: *void, now: bool) -> Io_Error {
     return close(cast(*Io_File) data, now);
 }
 
-// A socket's reader and writer carry its number (32 bits on every system) and above it the
-// generation, so they are closed when the socket is. The low half is all ones for -1, a stream
-// that was never opened.
-tcp_data :: (stream: Tcp_Stream) -> *void {
-    generation := cast(u64) stream.handle.generation;
-    number := cast,trunc(u32) stream.handle.fd;
+// A socket's reader and writer carry its number and above it the generation, in the one pointer they have, so they are
+// closed when the socket is. A number of all ones is -1, a stream that was never opened.
+//
+// A 4-byte pointer leaves the generation 12 bits: 0 is still a stream built from a number alone, and the others repeat
+// after 4095 closes of that number.
+NUMBER_BITS :: ifx size_of(*void) == 8 then 32 else 20;
+NUMBER_MASK: u64 : (1 << NUMBER_BITS) - 1;
 
-    return cast(*void) (generation << 32 | number);
+packed_generation :: (generation: u32) -> u64 {
+    #if size_of(*void) == 8 {
+        return generation;
+    } else {
+        return ifx generation then cast(u64) (1 + (generation - 1) % 4095) else 0;
+    }
+}
+
+tcp_data :: (stream: Tcp_Stream) -> *void {
+    generation := packed_generation(stream.handle.generation);
+    number := (cast,trunc(u64) stream.handle.fd) & NUMBER_MASK;
+
+    return cast(*void) ((generation << NUMBER_BITS) | number);
 }
 
 tcp_of :: (data: *void) -> Tcp_Stream {
     stream: Tcp_Stream;
     bits := cast(u64) data;
+    number := bits & NUMBER_MASK;
+    packed := bits >> NUMBER_BITS;
 
-    number := bits & 0xffff_ffff;
+    if number == NUMBER_MASK {
+        stream.handle = .{ -1, .SOCKET, cast(u32) packed };
+        return stream;
+    }
 
-    stream.handle = .{ ifx number == 0xffff_ffff then -1 else cast(s64) number, .SOCKET, cast(u32) (bits >> 32) };
+    stream.handle = .{ cast(s64) number, .SOCKET, cast(u32) packed };
+
+    #if size_of(*void) == 4 {
+        if packed {
+            // The number's generation now if it packs to the same, else the one before it, which is closed.
+            current := handle_of(stream.handle.fd, .SOCKET).generation;
+            stream.handle.generation = ifx packed_generation(current) == packed then current else current - 1;
+        }
+    }
 
     return stream;
 }

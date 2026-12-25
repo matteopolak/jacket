@@ -615,6 +615,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - `formatInt` pads to any `minimum_digits` instead of stopping at 64.
 - A pooled Postgres connection that first waits for a notification no longer hears the last borrower's.
 - The HTTP server counts body bytes that arrive with the request head toward `min_data_rate`.
+- A reader or writer of a closed TCP stream stays closed on 32-bit targets.
 
 #### Bindings
 
