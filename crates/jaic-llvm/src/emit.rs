@@ -180,6 +180,7 @@ fn emit_module(
         set_coverage_options(options.sanitize.fuzzer);
     }
 
+    let suffix = lower::output_suffix(program);
     let output = Output {
         machine: &machine,
         options,
@@ -189,6 +190,7 @@ fn emit_module(
         arch,
         target: build_target,
         split_after_opt,
+        suffix: &suffix,
     };
     let written = if let Some(units) = part.and_then(|p| p.units) {
         let bitcode = module.write_bitcode_to_memory();
@@ -252,6 +254,8 @@ struct Output<'a> {
     arch: jaic::abi::Arch,
     target: BuildTarget,
     split_after_opt: bool,
+    /// `lower::output_suffix` of the program.
+    suffix: &'a str,
 }
 
 /// What the modules of a `module_units.rs` build share.
@@ -387,6 +391,7 @@ impl Output<'_> {
                         path,
                         target.is_windows(),
                         fibers.as_deref(),
+                        self.suffix,
                         &make,
                     )
                 });
@@ -954,6 +959,7 @@ mod tests {
             arch,
             target,
             split_after_opt: false,
+            suffix: "",
         };
 
         let mut claimed = std::time::Duration::ZERO;

@@ -24,7 +24,7 @@
 //! - Count: one for sanitized builds, wasm, `-emit_ir` and `output_*` options. Otherwise `-codegen_units`, else one per 5,000 IR instructions (20,000 optimised), at most 8 for optimised builds and 24 for unoptimised ones. The number of threads doesn't change it, so a program builds to the same bytes on every machine. A huge unoptimised program gets more units (up to 64) so modules are freed as they finish and peak memory stays low.
 //! - Unoptimised: functions go largest first to the least loaded unit. Optimised: divided by call graph (below).
 //! - An optimised build also gets a module of code that runs only on failure, built without optimization (below).
-//! - Each module defines its own functions and declares what it uses. A lookup by name (`libc_call`, `llvm.*`) must call `declare_named` first or LLVM renames the later symbol and the link fails. Internal symbols another unit uses become hidden external; use `Backend::internal_linkage` for new ones.
+//! - Each module defines its own functions and declares what it uses. A lookup by name (`libc_call`, `llvm.*`) must call `declare_named` first or LLVM renames the later symbol and the link fails. Internal symbols another unit uses become hidden external; use `Backend::internal_linkage` for new ones. Their names end in a hash of the output's exports (`lower::output_suffix`), so two static libraries that hold the same procedure link into one program.
 //! - Objects are `path`, `path.1.o`, ...; the CLI links and deletes them. `-o x.o` stays one module.
 //!
 //! **Dividing before the optimizer** (`partition.rs`). The optimizer is most of an `-O2` build and serial for one module, so a program of two or more units is divided first and each part runs the whole pipeline on its own thread.

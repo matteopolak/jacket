@@ -175,6 +175,8 @@ mod sandbox_host;
 mod shared_library;
 #[path = "stack_capture.rs"]
 mod stack_capture;
+#[path = "static_libraries.rs"]
+mod static_libraries;
 #[path = "storage.rs"]
 mod storage;
 #[path = "struct_argument_conversion.rs"]

@@ -30,7 +30,7 @@ use jaic::fxhash::HashMap;
 use jaic::ir::{Callee, Inst, Program};
 
 pub(crate) use self::error::Error;
-pub(crate) use self::plan::{LowerOptions, Plan, Shard, lower_program};
+pub(crate) use self::plan::{LowerOptions, Plan, Shard, lower_program, output_suffix};
 use crate::debuginfo::DebugInfo;
 
 type R<T> = Result<T, Error>;
@@ -61,6 +61,8 @@ struct Backend<'ctx, 'p> {
     /// Each distinct signature as lowered, shared by every call through it.
     sigs: RefCell<HashMap<jaic::ir::Sig, std::rc::Rc<plan::Lowered<'ctx>>>>,
     exports: HashMap<&'p str, usize>,
+    /// Ends the names of internal symbols the linker sees (`plan::output_suffix`).
+    suffix: String,
     foreign_ids: HashMap<&'p str, usize>,
     /// `jaic.null_fail`, once a null check needs it.
     null_fail: OnceCell<FunctionValue<'ctx>>,
