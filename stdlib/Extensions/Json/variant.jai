@@ -605,10 +605,12 @@ emit_decode_untagged :: (g: *Gen, target: string, id: int, cases: [] *Type_Info,
         append(out, case_pointer(g, slot, target, k));
         print(out, "init_%_%: CT_%_%;\n%.* = init_%_%;\n", id, k, id, k, slot, id, k);
         print(out, "r.attempting += 1;\nheld := attempt_%_%(r, %);\nr.attempting -= 1;\n", id, k, slot);
-        print(out, "if held {\n%.which = cast(type_of(%.which)) %;\ndone_% = true;\njson_remember_attempts(r, %, mark_%, known_%, %, \"\");\n} else json_note_attempt(r, *why_%, %, mark_%);\n}\n", target, target, k, id, key, id, id, k, id, jai_quote(case_name(case_info)), id);
+        print(out, "if held {\n%.which = cast(type_of(%.which)) %;\ndone_% = true;\njson_remember_attempts(r, %, mark_%, known_%, %, \"\");\n} else if !json_note_attempt(r, *why_%, %, mark_%) {\n%\n}\n}\n", target, target, k, id, key, id, id, k, id, jai_quote(case_name(case_info)), id, on_fail);
     }
 
     print(out, "if !done_% {\nmessage_% := known_%.message;\nif !message_%.count {\n", id, id, id, id);
+    // No case may have read the whole value: text that is not JSON is not a mismatch.
+    print(out, "if !json_check_value(r, mark_%) { % }\n", id, on_fail);
     print(out, "message_% = tprint(\"no variant of `%` matched: %\", builder_to_string(*why_%,, temp));\njson_remember_attempts(r, %, mark_%, known_%, %, message_%);\n}\n", id, name, "%", id, key, id, id, cases.count, id);
     print(out, "json_fail_at(r, .TYPE, message_%, mark_%.pos);\n%\n}\n", id, id, on_fail);
 }
@@ -750,9 +752,22 @@ json_remember_attempts :: (r: *Json_Reader, cases: *void, mark: Json_Mark, known
 // can hold the reasons of nested variants, one per case, so all of each would double with depth.
 ATTEMPT_REASON_BYTES :: 256;
 
+// Reads past the value at the reader and comes back; false with the error recorded when the text
+// is not JSON or goes past a limit.
+json_check_value :: (r: *Json_Reader, mark: Json_Mark) -> bool {
+    if !json_skip_value(r) return false;
+
+    json_rewind(r, mark);
+
+    return true;
+}
+
 // An attempt at one case of an untagged variant failed: note why in `why`, forget the error and
-// go back to where the attempt began.
-json_note_attempt :: (r: *Json_Reader, why: *String_Builder, name: string, mark: Json_Mark) {
+// go back to where the attempt began. False, keeping the error and its place, when the fault is
+// the document's (not JSON, or past a limit): every case would have to read the same text.
+json_note_attempt :: (r: *Json_Reader, why: *String_Builder, name: string, mark: Json_Mark) -> bool {
+    if r.error.kind == .SYNTAX || r.error.kind == .LIMIT return false;
+
     message := r.error.message;
     path := render_path(r);
 
@@ -773,6 +788,8 @@ json_note_attempt :: (r: *Json_Reader, why: *String_Builder, name: string, mark:
 
     r.error = .{};
     json_rewind(r, mark);
+
+    return true;
 }
 
 // Whether two variants of the same type hold the same bytes.

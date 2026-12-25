@@ -42,6 +42,14 @@ R :: struct {
     }
 }
 
+Deeper :: struct {
+    a: [][][] s64;
+}
+
+Either :: struct {
+    v: Variant(s64, Deeper); @json(untagged)
+}
+
 DEPTH :: 16;
 
 nested :: (depth: int, leaf: string) -> string {
@@ -100,6 +108,25 @@ main :: () {
     assert(begins_with(error.message, "no variant of `Variant(L, R)` matched: `L`: "), error.message);
     assert(contains(error.message, "; `R`: "), error.message);
     assert(error.message.count < 1000, "% bytes", error.message.count);
+
+    // Text that is not JSON, or is nested too deeply, is that, whichever case would have read it,
+    // and no other case is tried on it.
+    for string.["[1,}", "tru", "\"open", "{\"a\" 1}"] {
+        decodes = 0;
+        _, error = from_json(Node, nested(DEPTH, it));
+        assert(error.kind == .SYNTAX, "% % %", it, error.kind, error.message);
+        assert(decodes <= DEPTH * DEPTH, "% decodes", decodes);
+
+        _, plain := from_json(Node, tprint("{\"v\": %}", it));
+
+        assert(plain.kind == .SYNTAX, "% % %", it, plain.kind, plain.message);
+    }
+
+    _, error = from_json(Node, nested(DEPTH, "null"), .{ max_depth = DEPTH });
+    assert(error.kind == .LIMIT, "% %", error.kind, error.message);
+
+    _, error = from_json(Either, "{\"v\": {\"a\": [[[1]]]}}", .{ max_depth = 2 });
+    assert(error.kind == .LIMIT && error.path == "v.a", "% % %", error.kind, error.path, error.message);
 
     print("ok\n");
 }
