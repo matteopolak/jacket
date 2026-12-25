@@ -484,3 +484,5 @@ A checkout fills the rest of its own `bindings/` with `jacket dep fill`, which n
 jacket dep fill --out bindings
 jacket dep fill metal --out bindings
 ```
+
+`--declarations <TRIPLE>` writes the declarations alone, as that target reads them, and compiles nothing. Give it once per target. It is how the text for a CPU that no release builds for is read; its C library headers come from `JAIC_SYSROOT`.

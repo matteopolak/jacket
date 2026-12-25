@@ -107,6 +107,9 @@ pub enum Action {
         /// The folder, the installation's `bindings/`
         #[arg(long, value_name = "DIR")]
         out: PathBuf,
+        /// Write the declarations read for this target instead, and compile nothing
+        #[arg(long = "declarations", value_name = "TRIPLE")]
+        targets: Vec<String>,
     },
     /// List the libraries jacket can build, with their tested versions
     Search {

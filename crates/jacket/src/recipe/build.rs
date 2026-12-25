@@ -40,6 +40,9 @@ const COMMAND: &str = "jacket dep sync";
 pub struct Tools {
     /// The compiled bindings generator (tools/bindings/generator/jaibindgen.jai).
     pub generator: PathBuf,
+    /// When not empty, the targets whose declarations alone are made: [`Cache::fill`] makes
+    /// them in place of the shipped ones, and no library is compiled.
+    pub declarations: Vec<Target>,
 }
 
 impl Tools {
@@ -48,6 +51,7 @@ impl Tools {
     pub fn new(generator: PathBuf) -> Tools {
         Tools {
             generator,
+            declarations: Vec::new(),
         }
     }
 }
@@ -173,7 +177,11 @@ impl Cache {
     ) -> Result<Built, String> {
         let system = target::system_of(target)?;
 
-        recipe.builds_for(system)?;
+        // Another target's declarations need its headers alone, so no library has to build there.
+        if tools.declarations.is_empty() {
+            recipe.builds_for(system)?;
+        }
+
         let mut resolved = recipe.resolve_for(version, target)?;
         let mut source = self.fetched(&resolved, sha256)?;
 
@@ -217,7 +225,8 @@ impl Cache {
         } else {
             target::own_headers(target, &self.system_headers(&resolved)?)
         };
-        let builder = if resolved.binds_system_library()
+        let builder = if !tools.declarations.is_empty()
+            || resolved.binds_system_library()
             || resolved.binds_types_only()
             || resolved.build.prebuilt.is_some()
         {
@@ -238,7 +247,12 @@ impl Cache {
             source: &source.sha256,
             generator: &generator,
             target: &platform,
-            compiler: builder.as_ref().map_or("", |b| &b.version),
+            // Declarations alone are never the folder of a library's build.
+            compiler: match &builder {
+                Some(builder) => &builder.version,
+                None if tools.declarations.is_empty() => "",
+                None => "declarations",
+            },
             headers_compiler: &headers_compiler,
             needs: &libraries,
         });
@@ -305,7 +319,9 @@ impl Cache {
             packages::note(error, &resolved.packages, PackageManager::detect(&lookup))
         })?;
 
-        if let Some(prebuilt) = &resolved.build.prebuilt {
+        let prebuilt = resolved.build.prebuilt.as_ref();
+
+        if let Some(prebuilt) = prebuilt.filter(|_| tools.declarations.is_empty()) {
             let tree = source.place(&format!("@{}", prebuilt::SOURCE));
 
             prebuilt.install(&resolved.name, system, &tree, &module)?;
@@ -591,7 +607,13 @@ impl Cache {
 
             dirs.push(BTreeMap::new());
 
-            for target in recipe.shipped_targets(host)? {
+            let targets = if tools.declarations.is_empty() {
+                recipe.shipped_targets(host)?
+            } else {
+                tools.declarations.clone()
+            };
+
+            for target in targets {
                 let platform = target
                     .bindings_platform()
                     .ok_or_else(|| format!("jacket builds no libraries for {target}"))?;

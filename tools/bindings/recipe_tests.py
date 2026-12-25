@@ -415,12 +415,13 @@ def test_version(jacket: Path, environment: dict, recipe: Recipe, version: str) 
 
 
 def fill(jacket: Path, out: Path, *recipes: str, limit: float = LIMIT,
-         own: Callable[[str], dict[str, str]] = lambda name: {}) -> None:
+         own: Callable[[str], dict[str, str]] = lambda name: {}, declarations: tuple[str, ...] = ()) -> None:
     """Builds the default version of `recipes`, or of every recipe, into `out`, the `bindings/` of an installation.
 
     One `jacket dep fill` per recipe, each with its own `limit`, so the time allowed does not shrink as recipes are
     added; its output goes straight to this process's, and a library another one needs comes from the cache. `own`
-    gives the variables that only one recipe's `jacket` has.
+    gives the variables that only one recipe's `jacket` has. With `declarations`, only the declarations read for
+    those target triples are written.
     """
     environment = dict(os.environ)
     if "JACKET_BINDGEN" not in environment:
@@ -429,7 +430,8 @@ def fill(jacket: Path, out: Path, *recipes: str, limit: float = LIMIT,
         print(f"filling {name}", flush=True)
         started = time.monotonic()
         try:
-            done = run_tree([str(jacket), "dep", "fill", name, "--out", str(out.resolve())], env=environment | own(name),
+            only = [word for triple in declarations for word in ("--declarations", triple)]
+            done = run_tree([str(jacket), "dep", "fill", name, "--out", str(out.resolve()), *only], env=environment | own(name),
                             timeout=limit)
         except subprocess.TimeoutExpired:
             raise Failed(f"filling {name} took more than {limit:g} s") from None

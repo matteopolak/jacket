@@ -53,8 +53,25 @@ class DefaultDeclarations(unittest.TestCase):
             self.assertEqual(texts["declarations/linux.jai"], 'lib :: #library,system "linux";\n')
             self.assertTrue(texts["module.jai"].endswith('} else {\n    #load "declarations/macos.jai";\n}\n'))
 
+    def test_what_differs_by_cpu_is_written_once_for_each_cpu(self):
+        with tempfile.TemporaryDirectory() as folder:
+            filled = Path(folder)
+            for platform, size in (("linux-x64", 8), ("linux-x86", 4), ("linux-ppc64", 8), ("wasm-wasm32", 4),
+                                   ("wasm-wasm64", 8)):
+                module = filled / platform / "Extensions/Bindings/XxHash"
+                module.mkdir(parents=True)
+                (module / "module.jai").write_text('#load "declarations.jai";\n', encoding="utf-8")
+                (module / "declarations.jai").write_text(
+                    f'lib :: #library "x";\nSIZE :: {size};\n', encoding="utf-8")
+            texts = defaults.made("xxhash", filled)
+            self.assertIn("#if ARCHITECTURE == .X86 {\n    SIZE :: 4;\n} else {\n    SIZE :: 8;\n}",
+                          texts["declarations.jai"])
+            self.assertIn("ARCHITECTURE == .WASM32", texts["declarations/wasm.jai"])
+            module = defaults.of_system(texts, "linux", ("windows",))["module.jai"]
+            self.assertTrue(module.startswith('#if OS == .WASM {\n    #load "declarations/wasm.jai";\n} else #if'), module)
+
     def test_each_text_is_of_the_version_that_native_libs_builds(self):
-        for recipe, (library, _) in defaults.LIBRARIES.items():
+        for recipe, (library, _, _) in defaults.LIBRARIES.items():
             if library is None:
                 continue
             with self.subTest(recipe):

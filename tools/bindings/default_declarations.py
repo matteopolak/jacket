@@ -5,7 +5,13 @@ A module of the standard library that wraps a library imports `Extensions/Bindin
 built for its platform; a checkout and a compile for another platform read the text here (docs/tools/recipes.md). The
 text is what the recipe gives, except for the library it names when jacket builds it: the one the release keeps in
 `native-libs/<platform>`. A library of the system keeps its name, and one fill reads its headers for every system: where
-their texts differ, each is `declarations/<os>.jai` and `module.jai` loads that of the target. A system whose C compiler gives other types (an enum is `s32` with Microsoft's) has files of its own,
+their texts differ, each is `declarations/<os>.jai` and `module.jai` loads that of the target.
+
+A record's layout follows the CPU, so the headers are also read for the 32-bit Linux CPUs, s390x and ppc64
+(`jacket dep fill --declarations`, against the pinned C library headers), and what differs is written once in
+`#if CPU` and `#if ARCHITECTURE` blocks. A row with `wasm` reads both memory widths too, into `declarations/wasm.jai`.
+
+A system whose C compiler gives other types (an enum is `s32` with Microsoft's) has files of its own,
 `declarations/<os>.jai`, which only that system writes and checks; the others share `declarations.jai`.
 
     python3 tools/bindings/default_declarations.py            # write all of them
@@ -31,12 +37,17 @@ from toolkit.repo import ROOT, cargo_binary
 from toolkit.upstream import Manifest
 import tomllib
 
+sys.path.insert(1, str(ROOT / "tools/bindings/generator"))
+import generate  # the CPUs, their C library headers and how `#if` names them
+import merge_systems
+
 DEFAULTS = Path("bindings/any/Extensions/Bindings")
 
 
 class Default(NamedTuple):
     library: str | None  # the library of tools/bindings/sources.json that the text's library is; None: the system's
     own: tuple[str, ...] = ()  # the systems with files of their own
+    wasm: bool = False  # the library has a WebAssembly build, whose layouts are in declarations/wasm.jai
 
 
 # The recipes with a text in the repository.
@@ -73,18 +84,23 @@ def of_system(texts: dict[str, str], system: str, own: tuple[str, ...]) -> dict[
         #load "declarations.jai";
     }
     """
+    wasm = "declarations/wasm.jai"
+
     def path(name: str, of: str) -> str:
         return f"{name.removesuffix('.jai')}/{of}.jai" if of in own else name
 
     def choice(load: re.Match) -> str:
         branches = [f'#if OS == .{of.upper()} {{\n    #load "{path(load[1], of)}";\n}}' for of in own]
+        if wasm in texts and load[1] == "declarations.jai":
+            branches.insert(0, f'#if OS == .WASM {{\n    #load "{wasm}";\n}}')
         return " else ".join([*branches, f'{{\n    {load[0]}\n}}'])
 
     found = {}
     for name, text in texts.items():
-        if name == "module.jai" and own:
+        if name == "module.jai" and (own or wasm in texts):
             text = LOAD.sub(choice, text)
-        found[path(name, system) if name.endswith(".jai") and name != "module.jai" else name] = text
+        apart = name.endswith(".jai") and name != "module.jai" and not name.startswith("declarations/")
+        found[path(name, system) if apart else name] = text
     return found
 
 
@@ -95,6 +111,42 @@ def written(module: Path, library: str | None) -> dict[str, str]:
     if library is None:
         return texts
     return {name: of_native_libs(text, library) if name == "declarations.jai" else text for name, text in texts.items()}
+
+
+# The Linux CPUs a release has no build for, read for their layouts.
+CPUS = ("x86", "arm", "powerpc64", "s390x")
+WASM = {"wasm32": "wasm32-unknown-unknown", "wasm64": "wasm64-unknown-unknown"}
+# A platform's CPU as `jacket` names it, where generate.py names it otherwise.
+PLATFORM_CPUS = {"ppc64": "powerpc64"}
+
+
+def of_cpus(texts: dict[str, str]) -> str:
+    """One text for the declarations of several CPUs, by CPU.
+
+    >>> of_cpus({"x64": "A :: 1;\\n", "arm64": "A :: 1;\\n"})
+    'A :: 1;\\n'
+    >>> print(of_cpus({"x64": "A :: 8;\\n", "arm64": "A :: 8;\\n", "x86": "A :: 4;\\n"}), end="")
+    #if ARCHITECTURE == .X86 {
+        A :: 4;
+    } else {
+        A :: 8;
+    }
+    """
+    if len(set(texts.values())) == 1:
+        return next(iter(texts.values()))
+    order = [cpu for cpu in generate.CPU_ORDER if cpu in texts]
+    return merge_systems.merge(texts, order=order, conditions=generate.CPU_CONDITIONS)
+
+
+def folded(readings: dict[str, dict[str, str]]) -> dict[str, str]:
+    """One folder of text from that of each CPU: only the declarations may differ."""
+    first = next(iter(readings.values()))
+    rest = [{name: text for name, text in files.items() if name != "declarations.jai"} for files in readings.values()]
+    if any(files != rest[0] for files in rest):
+        raise ValueError("the files beside the declarations are not the same for every platform")
+    if "declarations.jai" not in first:
+        return first
+    return rest[0] | {"declarations.jai": of_cpus({cpu: files["declarations.jai"] for cpu, files in readings.items()})}
 
 
 def loader(header: str, systems: list[str]) -> str:
@@ -152,18 +204,30 @@ def pinned_revision(library: str) -> str:
 def made(recipe: str, filled: Path) -> dict[str, str]:
     """The files of the text of `recipe` from the folder `filled`, which holds its builds by platform."""
     module, library = module_of(recipe), LIBRARIES[recipe].library
-    texts: dict[str, dict[str, str]] = {}
+    # By system, then by CPU. A library jacket builds reads the same on every system it is filled on.
+    readings: dict[str, dict[str, dict[str, str]]] = {}
     for folder in recipe_tests.built_modules(filled):
         if folder.name != module:
             continue
-        # A library of the system is read for each system; one jacket builds reads the same everywhere it is filled.
-        system = folder.relative_to(filled).parts[0].split("-")[0] if library is None else ""
+        system, cpu = folder.relative_to(filled).parts[0].rsplit("-", 1)
+        cpu = PLATFORM_CPUS.get(cpu, cpu)
+        if system != "wasm" and library is not None:
+            system = ""
         text = written(folder, library)
-        if texts.setdefault(system, text) != text:
+        if readings.setdefault(system, {}).setdefault(cpu, text) != text:
             raise ValueError(f"the declarations of {module} are not the same for every platform")
-    if not texts:
+    wasm = readings.pop("wasm", None)
+    if not readings:
         raise ValueError(f"{filled} has no {module}")
-    return of_systems(texts)
+    # The host's one build stands for both 64-bit CPUs, so the same text comes from either.
+    for cpus in readings.values():
+        for one, other in (("x64", "arm64"), ("arm64", "x64")):
+            if one in cpus:
+                cpus.setdefault(other, cpus[one])
+    found = of_systems({system: folded(cpus) for system, cpus in readings.items()})
+    if wasm is not None:
+        found["declarations/wasm.jai"] = folded(wasm)["declarations.jai"]
+    return found
 
 
 def others(name: str, system: str, own: tuple[str, ...]) -> bool:
@@ -209,6 +273,27 @@ def write(folder: Path, texts: dict[str, str], stale: set[str]) -> None:
         path.write_text(text, encoding="utf-8", newline="\n")
 
 
+def read_other_cpus(recipe: str, jacket: Path, out: Path, system: str) -> None:
+    """Adds to `out` the declarations of `recipe` for the CPUs no release build covers, when `system` writes them."""
+    library, own, wasm = LIBRARIES[recipe]
+    if system in own:
+        return
+    # A recipe with stand-ins for the system's headers needs no C library of the CPU.
+    stand_ins = "system-headers" in tomllib.loads(
+        (recipe_tests.RECIPES / f"{recipe}.toml").read_text(encoding="utf-8"))["bindings"]
+    for cpu in CPUS:
+        triple, multiarch, _ = generate.LINUX_CPUS[cpu]
+        # jaic names the big-endian PowerPC, which lays its records out as the little-endian one read here does.
+        triple = triple.replace("powerpc64le-", "powerpc64-")
+        environment = {}
+        if not stand_ins:
+            sysroot = generate.debian_sysroot(Manifest().pin("debian_sysroot"), cpu, multiarch)
+            environment = {"JAIC_SYSROOT": str(sysroot)}
+        recipe_tests.fill(jacket, out, recipe, own=lambda _: environment, declarations=(triple,))
+    if wasm:
+        recipe_tests.fill(jacket, out, recipe, declarations=tuple(WASM.values()))
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("recipe", nargs="*", choices=[[], *LIBRARIES], help="the recipes (default: all)")
@@ -219,7 +304,9 @@ def main() -> int:
     system = {"darwin": "macos", "win32": "windows"}.get(sys.platform, "linux")
     with tempfile.TemporaryDirectory(prefix="default-declarations-") as work:
         for recipe in args.recipe or LIBRARIES:
-            recipe_tests.fill((args.jacket or cargo_binary("jacket")).resolve(), Path(work), recipe)
+            jacket = (args.jacket or cargo_binary("jacket")).resolve()
+            recipe_tests.fill(jacket, Path(work), recipe)
+            read_other_cpus(recipe, jacket, Path(work), system)
             folder, own = DEFAULTS / module_of(recipe), LIBRARIES[recipe].own
             texts = of_system(made(recipe, Path(work)), system, own)
             have = held(ROOT / folder, system, own)

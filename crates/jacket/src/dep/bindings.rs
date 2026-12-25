@@ -1267,8 +1267,8 @@ fn sync_one(
 }
 
 /// Builds the default version of the recipes `names`, or of all of them when there are none, into
-/// `out`, as a release ships them.
-pub(super) fn fill(ctx: &mut Ctx, names: &[String], out: &Path) -> Result<()> {
+/// `out`, as a release ships them. With `triples`, only their declarations for those targets.
+pub(super) fn fill(ctx: &mut Ctx, names: &[String], out: &Path, triples: &[String]) -> Result<()> {
     let recipes = if names.is_empty() {
         Recipe::all().map_err(DepError::new)?
     } else {
@@ -1277,7 +1277,14 @@ pub(super) fn fill(ctx: &mut Ctx, names: &[String], out: &Path) -> Result<()> {
             .map(|name| recipe(name))
             .collect::<Result<_>>()?
     };
-    let tools = Tools::new(generator()?);
+    let declarations = triples
+        .iter()
+        .map(|triple| Target::parse(triple).map_err(DepError::new))
+        .collect::<Result<Vec<_>>>()?;
+    let mut tools = Tools::new(generator()?);
+
+    tools.declarations = declarations;
+
     let filled = cache()?
         .fill(&recipes, out, &tools)
         .map_err(DepError::new)?;

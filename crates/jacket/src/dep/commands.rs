@@ -85,9 +85,10 @@ pub(super) fn dispatch(action: Action, cwd: &Path, ctx: &mut Ctx) -> Result<bool
     if let Action::Fill {
         names,
         out,
+        targets,
     } = &action
     {
-        return bindings::fill(ctx, names, &cwd.join(out)).map(|()| true);
+        return bindings::fill(ctx, names, &cwd.join(out), targets).map(|()| true);
     }
 
     // A program of its own needs no project.
