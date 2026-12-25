@@ -50,6 +50,8 @@ pub static OVERLOAD_CANDIDATES: Counter = Counter::new();
 pub static REDECLARATION_ENTRIES: Counter = Counter::new();
 /// Procedures of a file looked at for a variant of one with an unused parameter.
 pub static VARIANT_PROBES: Counter = Counter::new();
+/// Declarations of a name looked at to tell whether a procedure with parameters is overloaded.
+pub static SHARED_NAME_PROBES: Counter = Counter::new();
 /// Answers worked out for a whole large overload set, first ones and later ones alike.
 pub static LARGE_SET_ANSWERS: Counter = Counter::new();
 /// Tokens and directives looked at to tell whether a block holds an `#insert`.
@@ -93,7 +95,7 @@ pub static LITERAL_TABLE_ELEMENTS: Counter = Counter::new();
 pub static PROBE_COPIES: Counter = Counter::new();
 
 /// `jaic-stat: <name> <count>` lines' contents, in the order they print.
-pub fn all() -> [(&'static str, u64); 23] {
+pub fn all() -> [(&'static str, u64); 24] {
     [
         ("pending-expansions", PENDING_EXPANSIONS.get()),
         ("type-table-passes", TYPE_TABLE_PASSES.get()),
@@ -103,6 +105,7 @@ pub fn all() -> [(&'static str, u64); 23] {
         ("overload-candidates", OVERLOAD_CANDIDATES.get()),
         ("redeclaration-entries", REDECLARATION_ENTRIES.get()),
         ("variant-probes", VARIANT_PROBES.get()),
+        ("shared-name-probes", SHARED_NAME_PROBES.get()),
         ("large-set-answers", LARGE_SET_ANSWERS.get()),
         ("insert-probes", INSERT_PROBES.get()),
         ("stdlib-index-reads", STDLIB_INDEX_READS.get()),

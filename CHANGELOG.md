@@ -366,6 +366,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - `#program_export` on a global variable exports it; on a constant, local or member it is an error.
 - A `$$v: u64` parameter no longer accepts a type or procedure, so an overload taking a `Type` is chosen. (#118, @DeliciousLines)
 - Calls to a name with many overloads check faster in programs that generate types.
+- Checking a program with many overloads of one name takes less time.
 
 #### Standard library
 

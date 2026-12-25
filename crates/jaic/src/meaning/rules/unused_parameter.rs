@@ -197,23 +197,22 @@ fn eligible(cx: &Site, p: &ProcSite) -> bool {
         let info = compiler.proc(id);
         // The name as the file and its module see it (a `#scope_file` overload lives in the
         // file's scope, a public one in the module's).
-        let mut seen = Vec::new();
+        let mut seen = None;
 
         for sc in [info.scope, file.scope, module_scope] {
             for &e in compiler.scope_names(sc, info.name).into_iter().flatten() {
-                if !seen.contains(&e) {
-                    seen.push(e);
+                crate::stats::SHARED_NAME_PROBES.bump();
+
+                // Overloads share a shape. A second one answers it: going through the rest for each
+                // of them would look at every pair.
+                if *seen.get_or_insert(e) != e {
+                    return false;
                 }
             }
         }
 
-        // Overloads share a shape.
-        if seen.len() > 1 {
-            return false;
-        }
-
         // Exported from a module: callers may be anywhere.
-        let private = seen.iter().all(|&e| {
+        let private = seen.is_none_or(|e| {
             let ent = compiler.entity(e);
             ent.file_private || matches!(ent.kind, EntityKind::Local { .. })
         });

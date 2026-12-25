@@ -375,6 +375,35 @@ fn looking_for_a_variant_does_not_go_through_every_procedure_of_the_file() {
     );
 }
 
+/// Whether a procedure is overloaded is known at the second declaration of its name: 100 overloads took 10 000
+/// looks when each went through all of them, and 400 took 160 000.
+#[test]
+fn asking_whether_a_procedure_is_overloaded_does_not_go_through_every_overload() {
+    const OVERLOADS: u64 = 100;
+
+    let mut source = String::new();
+    let mut calls = String::new();
+
+    for i in 0..OVERLOADS {
+        source.push_str(&format!(
+            "S{i} :: struct {{ a: s64; }}\nf :: (x: S{i}, y: s64) -> s64 {{ z := 1; return x.a; }}\n"
+        ));
+        calls.push_str(&format!("    v{i}: S{i}; f(v{i}, 2);\n"));
+    }
+
+    source.push_str(&format!("main :: () {{\n{calls}}}\n"));
+    counts(&source, "total");
+
+    let probes = stat("shared-name-probes");
+
+    println!("{probes} declarations looked at");
+    // The program's own, and those of the few procedures every program has.
+    assert!(
+        probes <= 3 * OVERLOADS,
+        "{probes} declarations looked at for {OVERLOADS} overloads"
+    );
+}
+
 /// What calls need to know about a large overload set is worked out again while a type in it is still to be
 /// made, and then kept: 200 calls worked it out 403 times when the answer from before was the one found again.
 #[test]
