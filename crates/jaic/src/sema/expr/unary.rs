@@ -648,7 +648,10 @@ impl Compiler {
         }
 
         let Some(t) = self.ir_ty(ty) else {
-            if ty == TypeId::STRING {
+            // A `#type,distinct` string or array is tested as the one it is made from.
+            let repr = self.ty.types.repr(ty);
+
+            if repr == TypeId::STRING {
                 let count = f.b.load(Ty::I64, v);
                 let zero = f.b.iconst(Ty::I64, 0);
 
@@ -658,7 +661,7 @@ impl Compiler {
             if let TypeKind::Array {
                 kind: ArrayKind::Fixed(n),
                 ..
-            } = self.ty.types.kind(ty)
+            } = self.ty.types.kind(repr)
             {
                 // A fixed array's count is part of its type.
                 return Ok(f.b.iconst(Ty::I8, (*n != 0) as u64));
@@ -666,7 +669,7 @@ impl Compiler {
 
             if let TypeKind::Array {
                 ..
-            } = self.ty.types.kind(ty)
+            } = self.ty.types.kind(repr)
             {
                 let count = f.b.load(Ty::I64, v);
                 let zero = f.b.iconst(Ty::I64, 0);

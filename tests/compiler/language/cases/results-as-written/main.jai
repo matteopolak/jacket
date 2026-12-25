@@ -282,6 +282,8 @@ chosen :: (a: $T, b: T) -> int {
     return 100;
 }
 
+Label :: #type,distinct string;
+
 main :: () {
     assert(picked(2) == pick(2), "#procedure_of_call took %", picked(2));
 
@@ -382,6 +384,11 @@ main :: () {
     }
 
     assert(left.count == 3, "remove from inserted code left %", left);
+
+    label: Label = xx "a";
+    nothing: Label;
+
+    assert((ifx label then 1 else 0) == 1 && !nothing, "a distinct string as a condition");
 
     print("ok\n");
 }
