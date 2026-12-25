@@ -14,6 +14,27 @@ notices = ["src/stb_rect_pack.h"]
 [versions]
 "3.2.2" = "63547d58d0185c833213885b635a2c0548201cc8f301e6587c0be1a67e1e045d"
 
+# What draws the glyphs a font stores as SVG, such as color emoji, and the vector graphics library under it.
+[sources.plutosvg]
+version = "0.0.8"
+url = "https://github.com/sammycage/plutosvg/archive/refs/tags/v{version}.tar.gz"
+root = "plutosvg-{version}"
+sha256 = "49d5cfe772d3aa10cd4879f2f6e189f5083c08e4c8ea01bf3d5b87c97dfca7d2"
+license = ["LICENSE"]
+
+# plutovg's rasterizer comes from FreeType and it builds in stb headers, whose notices are in those files.
+[sources.plutovg]
+version = "1.3.3"
+url = "https://github.com/sammycage/plutovg/archive/refs/tags/v{version}.tar.gz"
+root = "plutovg-{version}"
+sha256 = "2b0d17a6e016f47b86f9c00e2cb82600041b1ea1f7d2a00c2d46ae542cbfed3c"
+license = ["LICENSE", "source/FTL.TXT"]
+notices = [
+    "source/plutovg-stb-image.h",
+    "source/plutovg-stb-image-write.h",
+    "source/plutovg-stb-truetype.h",
+]
+
 [dependencies]
 sdl3 = ">=3.4"
 freetype = ">=2.13"
@@ -24,9 +45,16 @@ headers = ["include/SDL3_ttf/SDL_ttf.h", "include/SDL3_ttf/SDL_textengine.h"]
 includes = ["include", "@sdl3/include"]
 library = "SDL3_ttf"
 
-# Color emoji in SVG fonts needs plutosvg, which has no recipe.
 [build]
-include = ["include", "src", "@sdl3/include", "@freetype/include", "@harfbuzz/src"]
+include = [
+    "include",
+    "src",
+    "@sdl3/include",
+    "@freetype/include",
+    "@harfbuzz/src",
+    "@plutosvg/source",
+    "@plutovg/include",
+]
 units = [
     "src/SDL_hashtable.c",
     "src/SDL_hashtable_ttf.c",
@@ -34,8 +62,27 @@ units = [
     "src/SDL_renderer_textengine.c",
     "src/SDL_surface_textengine.c",
     "src/SDL_ttf.c",
+    "@plutosvg/source/plutosvg.c",
+    "@plutovg/source/plutovg-blend.c",
+    "@plutovg/source/plutovg-canvas.c",
+    "@plutovg/source/plutovg-font.c",
+    "@plutovg/source/plutovg-ft-math.c",
+    "@plutovg/source/plutovg-ft-raster.c",
+    "@plutovg/source/plutovg-ft-stroker.c",
+    "@plutovg/source/plutovg-matrix.c",
+    "@plutovg/source/plutovg-paint.c",
+    "@plutovg/source/plutovg-path.c",
+    "@plutovg/source/plutovg-rasterize.c",
+    "@plutovg/source/plutovg-surface.c",
 ]
-defines = ["BUILD_SDL", "TTF_USE_HARFBUZZ=1"]
+defines = [
+    "BUILD_SDL",
+    "TTF_USE_HARFBUZZ=1",
+    "TTF_USE_PLUTOSVG=1",
+    "PLUTOSVG_BUILD_STATIC",
+    "PLUTOSVG_HAS_FREETYPE",
+    "PLUTOVG_BUILD_STATIC",
+]
 exports = ["TTF_"]
 
 [build.linux]

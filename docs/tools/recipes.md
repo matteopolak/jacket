@@ -18,7 +18,7 @@ SDL3 on Linux supports the window and audio systems whose development files are 
 
 SDL3_image's module reads PNG and JPEG with the decoders in its source, beside the formats SDL_image handles itself. AVIF, JPEG XL, TIFF and WebP need other libraries, which the recipe does not build, so loading them fails with an error. It uses the `SDL3` module's types.
 
-SDL3_ttf's module draws text with the `freetype` recipe and shapes it with the `harfbuzz` recipe. Color emoji that a font stores as SVG are not drawn, since that needs plutosvg.
+SDL3_ttf's module draws text with the `freetype` recipe and shapes it with the `harfbuzz` recipe. Color emoji that a font stores as SVG are drawn by plutosvg, which the library includes.
 
 HarfBuzz's module has `hb-ft.h`, which shapes text with a face that FreeType opened, so it is built with the `freetype` recipe.
 

@@ -83,7 +83,27 @@ main :: () {
     assert(TTF_DrawSurfaceText(text, 0, 0, target));
     check(target, 16);
 
+    color_glyph();
     print("ok\n");
+}
+
+// A glyph the font draws with SVG, as color emoji fonts do, in its own red.
+color_glyph :: () {
+    data := svg_font();
+    font := TTF_OpenFontIO(SDL_IOFromConstMem(data.data, xx data.count), true, 16);
+
+    assert(font != null, "%", to_string(SDL_GetError()));
+    defer TTF_CloseFont(font);
+
+    rendered := TTF_RenderText_Blended(font, "A", 1, WHITE);
+
+    assert(rendered != null, "%", to_string(SDL_GetError()));
+    defer SDL_DestroySurface(rendered);
+
+    r, g, b, a: u8;
+
+    assert(SDL_ReadSurfacePixel(rendered, rendered.w / 2, rendered.h / 2, *r, *g, *b, *a));
+    assert(r == 255 && g == 0 && b == 0 && a == 255, "% % % %", r, g, b, a);
 }
 
 // The letter whose left edge is at `left` in `surface`.
@@ -99,4 +119,113 @@ check :: (surface: *SDL_Surface, left: int) {
             assert((a != 0) == set, "pixel %, % has alpha %", x, y, a);
         }
     }
+}
+
+// TrueType's numbers are big-endian.
+put16 :: (bytes: *[..] u8, value: int) {
+    array_add(bytes, xx ((value >> 8) & 0xff));
+    array_add(bytes, xx (value & 0xff));
+}
+
+put32 :: (bytes: *[..] u8, value: int) {
+    put16(bytes, value >> 16);
+    put16(bytes, value & 0xffff);
+}
+
+// A TrueType font whose one glyph has no outline, only an SVG document: a red square on an em of 1000 units,
+// which every character maps to.
+svg_font :: () -> [] u8 {
+    svg_table, cmap, glyf, head, hhea, hmtx, loca, maxp: [..] u8;
+
+    document := "<svg xmlns='http://www.w3.org/2000/svg'><g id='glyph1'><rect x='100' y='-800' width='800' height='1000' fill='#ff0000'/></g></svg>";
+
+    put16(*svg_table, 0); // version
+    put32(*svg_table, 10); // the document list is at this offset
+    put32(*svg_table, 0);
+    put16(*svg_table, 1); // one document,
+    put16(*svg_table, 1); // for the glyphs
+    put16(*svg_table, 1); // 1 to 1,
+    put32(*svg_table, 14); // at this offset in the list
+    put32(*svg_table, document.count);
+    for document array_add(*svg_table, it);
+
+    for 1..54 array_add(*head, 0);
+
+    put_at(*head, 12, 0x5F0F); // the magic number's halves
+    put_at(*head, 14, 0x3CF5);
+    put_at(*head, 18, 1000); // units per em
+
+    for 1..36 array_add(*hhea, 0);
+
+    put_at(*hhea, 0, 1);
+    put_at(*hhea, 4, 800); // ascent
+    put_at(*hhea, 6, -200); // descent
+    put_at(*hhea, 34, 2); // glyphs with their own advance
+
+    for 1..2 {
+        put16(*hmtx, 1000); // advance
+        put16(*hmtx, 0); // left side bearing
+    }
+
+    put32(*maxp, 0x00005000); // version 0.5,
+    put16(*maxp, 2); // two glyphs
+
+    put16(*cmap, 0); // version
+    put16(*cmap, 1); // one encoding:
+    put16(*cmap, 3); // Windows,
+    put16(*cmap, 1); // Unicode,
+    put32(*cmap, 12); // at this offset
+    put16(*cmap, 0); // format 0, a byte per character
+    put16(*cmap, 262);
+    put16(*cmap, 0);
+    for 0..255 array_add(*cmap, 1);
+
+    // Both glyphs are empty.
+    for 1..3 put16(*loca, 0);
+
+    put16(*glyf, 0);
+
+    Font_Table :: struct {
+        tag: string;
+        bytes: [] u8;
+    }
+
+    tables := Font_Table.[
+        .{ "SVG ", svg_table },
+        .{ "cmap", cmap },
+        .{ "glyf", glyf },
+        .{ "head", head },
+        .{ "hhea", hhea },
+        .{ "hmtx", hmtx },
+        .{ "loca", loca },
+        .{ "maxp", maxp },
+    ];
+
+    font: [..] u8;
+
+    put32(*font, 0x00010000);
+    put16(*font, tables.count);
+    for 1..3 put16(*font, 0);
+
+    offset := 12 + 16 * tables.count;
+
+    for table: tables {
+        for cast([] u8) table.tag array_add(*font, it);
+
+        put32(*font, 0); // checksum
+        put32(*font, offset);
+        put32(*font, table.bytes.count);
+        offset += table.bytes.count;
+    }
+
+    for table: tables {
+        for table.bytes array_add(*font, it);
+    }
+
+    return font;
+}
+
+put_at :: (bytes: *[..] u8, offset: int, value: int) {
+    bytes.*[offset] = xx ((value >> 8) & 0xff);
+    bytes.*[offset + 1] = xx (value & 0xff);
 }
