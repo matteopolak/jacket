@@ -197,6 +197,9 @@ parse_concat :: (p: *Parser) -> *Node {
             if !p.out.ok return null;
             if !repeated break;
 
+            // What compiles a repetition recurses into it, so stacked ones nest as groups do.
+            if nests_deeper(repeated, MAX_NESTING - p.depth) return fail(p, p.pos - 1, "pattern nests repetitions too deeply", .TOO_LARGE);
+
             atom = repeated;
         }
 
@@ -210,6 +213,13 @@ parse_concat :: (p: *Parser) -> *Node {
     node.children = items;
 
     return node;
+}
+
+// Whether the tree under `node` is more than `levels` deep. It looks no further down than that.
+nests_deeper :: (node: *Node, levels: int) -> bool {
+    if levels <= 0 return true;
+    for node.children if nests_deeper(it, levels - 1) return true;
+    return false;
 }
 
 // One of * + ? {n} {n,} {n,m} after `atom`, with an optional lazy `?`. Null when the next
