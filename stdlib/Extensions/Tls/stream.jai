@@ -440,6 +440,16 @@ write_some :: (stream: *Tls_Stream, bytes: [] u8) -> s64, Io.Io_Error {
 
     defer leave(stream);
 
+    // Held before the library takes a byte: a write that gives up waiting for its turn has taken
+    // nothing, so its caller can send the same bytes again.
+    lock_error := Io.lock(*stream.flush_lock);
+
+    if lock_error != .NONE return 0, lock_error;
+
+    held := true;
+
+    defer if held Io.unlock(*stream.flush_lock);
+
     taken := 0;
 
     while true {
@@ -470,14 +480,24 @@ write_some :: (stream: *Tls_Stream, bytes: [] u8) -> s64, Io.Io_Error {
 
         // Nothing was taken: an alert or a handshake message (a renegotiation, a key update) went
         // into `out`. Send it, then wait for the peer if the library needs to hear from it.
-        error = flush(stream, true);
+        error = flush_held(stream);
 
         if error != .NONE return 0, error;
 
         if result == MBEDTLS_ERR_SSL_WANT_READ {
+            // The peer may be waiting for what another fiber has to send.
+            Io.unlock(*stream.flush_lock);
+            held = false;
+
             error = wait_for_input(stream);
 
             if error != .NONE return 0, error;
+
+            error = Io.lock(*stream.flush_lock);
+
+            if error != .NONE return 0, error;
+
+            held = true;
 
             continue;
         }
@@ -489,7 +509,7 @@ write_some :: (stream: *Tls_Stream, bytes: [] u8) -> s64, Io.Io_Error {
 
     // The write is done when its bytes are on the connection: this is where it waits when the
     // peer is slow, and why a writer cannot pile up unbounded output.
-    error := flush(stream, true);
+    error := flush_held(stream);
 
     if error != .NONE return 0, error;
 
@@ -1047,6 +1067,11 @@ flush :: (stream: *Tls_Stream, wait: bool) -> Io.Io_Error {
 
     defer Io.unlock(*stream.flush_lock);
 
+    return flush_held(stream);
+}
+
+// `flush` for a caller that holds the lock.
+flush_held :: (stream: *Tls_Stream) -> Io.Io_Error {
     // The write that held the lock failed and dropped what was queued, this caller's bytes among it.
     // A stream broken by a read still sends what it has queued: the alert that says why.
     if stream.send_failed return stream.broken;

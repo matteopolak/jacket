@@ -677,6 +677,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - `json_read_signed` checks positive numbers against `low` and negative ones against `high` too.
 - `Extensions/Testing` checks and matchers no longer crash on an empty `Any`.
 - A test that frees a block after a failed `realloc` no longer fails as a bad free.
+- `Extensions/Tls` `write_some` no longer sends bytes twice when a write that timed out is repeated.
 
 #### Bindings
 
