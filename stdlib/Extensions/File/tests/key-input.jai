@@ -151,15 +151,23 @@ child :: (how: string) {
         return;
     }
 
-    press, ok := F.read_key(*keys, 20000);
-
     if how == "io-first" || how == "io-after" {
-        assert(!ok && Io.interrupted(), "read_key returned %", press);
+        // Ctrl+C can arrive before the wait starts, so the wait is short and the flag is what ends it.
+        for 1..400 {
+            press, ok := F.read_key(*keys, 50);
+            assert(!ok, "read_key returned %", press);
+
+            if Io.interrupted() break;
+        }
+
+        assert(Io.interrupted());
         print("caught\n");
         F.stop_key_input(*keys);
 
         return;
     }
+
+    press, ok := F.read_key(*keys, 20000);
 
     assert(ok);
 

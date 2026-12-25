@@ -65,9 +65,10 @@ start_key_input :: () -> Key_Input, Fs_Failure {
 }
 
 // Waits for the next key press, at most `timeout_ms` milliseconds (-1 waits without a limit). `ok` is false when the
-// time ran out, the input ended, or a signal that the program catches arrived (`Io.catch_interrupts`, for one). It
-// blocks the thread: in an `Io` fiber no other fiber runs meanwhile, so call it there with a short timeout and sleep
-// between calls. Function keys and other keys that `Key` does not name are skipped. `stop_key_input` shows an example.
+// time ran out, the input ended, or a signal that the program catches arrived during the wait. A signal that arrives
+// just before the wait starts does not end it: with `Io.catch_interrupts`, give a timeout and check `Io.interrupted`
+// between calls. It blocks the thread: in an `Io` fiber no other fiber runs meanwhile, so call it there with a short
+// timeout and sleep between calls. Function keys and other keys that `Key` does not name are skipped. `stop_key_input` shows an example.
 read_key :: (input: *Key_Input, timeout_ms: s64 = -1) -> Key_Press, ok: bool {
     assert(input.open, "read_key: the key input is closed");
 
