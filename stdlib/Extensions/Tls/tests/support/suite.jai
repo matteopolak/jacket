@@ -2158,6 +2158,79 @@ test_many_connections :: () {
     Tls.tls_config_free(*client_config);
 }
 
+// A buffer the library still holds bytes in does not come from the allocator of the fiber that happened to fill it.
+Lasting :: struct {
+    memory: [] u8;
+    used: s64;
+    over: bool;
+}
+
+lasting_allocator :: (mode: Allocator_Mode, size: s64, old_size: s64, old_memory: *void, data: *void) -> *void {
+    if mode != .ALLOCATE && mode != .RESIZE && mode != .FREE return null;
+
+    arena := cast(*Lasting) data;
+
+    assert(!arena.over, "% through an allocator that is gone", mode);
+
+    if mode == .FREE return null;
+
+    start := (arena.used + 15) & ~15;
+
+    assert(start + size <= arena.memory.count, "the arena is full");
+
+    arena.used = start + size;
+
+    result := arena.memory.data + start;
+
+    if mode == .RESIZE && old_memory memcpy(result, old_memory, min(old_size, size));
+
+    return result;
+}
+
+test_read_ahead_outlives_the_caller :: () {
+    server_config := make_config("server", "");
+    client_config := make_config("", "ca");
+
+    init(*server_config);
+    init(*client_config);
+
+    pair := connect_pair(*server_config, *client_config);
+
+    expect_connected(pair);
+
+    // Two records, both on the connection before the first read asks for one of them.
+    for string.["first", "second"] {
+        count, error := Tls.write(pair.server.stream, it);
+
+        assert(error == .NONE && count == it.count, "write: %", error);
+    }
+
+    Io.sleep(100);
+
+    arena := Lasting.{ memory = NewArray(1024 * 1024, u8) };
+    buffer: [64] u8;
+
+    {
+        push_allocator(lasting_allocator, *arena);
+
+        count, error := Io.read_full(Tls.reader_of(pair.client.stream), .{ 5, buffer.data });
+
+        assert(error == .NONE && string.{ count, buffer.data } == "first", "read: %", error);
+    }
+
+    memset(arena.memory.data, 0xAB, arena.memory.count);
+    arena.over = true;
+
+    count, error := Io.read_full(Tls.reader_of(pair.client.stream), .{ 6, buffer.data });
+
+    assert(error == .NONE && string.{ count, buffer.data } == "second", "read: %", error);
+
+    close_pair(*pair);
+    free(arena.memory.data);
+    Tls.tls_config_free(*server_config);
+    Tls.tls_config_free(*client_config);
+}
+
 // Over a pipe, which cannot say when it is readable
 
 Piped :: struct {
@@ -2346,6 +2419,8 @@ run_all :: () {
     test_many_connections();
     progress("test_over_a_pipe");
     test_over_a_pipe();
+    progress("test_read_ahead_outlives_the_caller");
+    test_read_ahead_outlives_the_caller();
     progress("test_config_errors");
     test_config_errors();
 }

@@ -20,6 +20,8 @@ Tls_Stream :: struct {
     // the receive callback asks the library to retry and the fiber waits outside, and the send
     // callback only appends to `out`.
     lock: Io.Fiber_Mutex;
+    // What the stream keeps is allocated here, not with the allocator of whichever fiber is using it.
+    allocator: Allocator;
 
     // What the library has produced and the connection has not taken yet, in order. Appended to
     // under `lock` by the send callback; `flush` writes it out under `flush_lock`, so the bytes
@@ -737,7 +739,8 @@ open_stream :: (conf: *mbedtls_ssl_config, reader: Io.Reader, writer: Io.Writer)
     stream.writer = writer;
     stream.ssl = ssl;
     stream.can_wait = reader.wait_proc != null;
-    stream.out.allocator = context.allocator;
+    stream.allocator = context.allocator;
+    stream.out.allocator = stream.allocator;
 
     mbedtls_ssl_set_bio(ssl, stream, bio_send, bio_receive, null);
     jai_tls_ssl_set_user(ssl, stream);
@@ -747,6 +750,8 @@ open_stream :: (conf: *mbedtls_ssl_config, reader: Io.Reader, writer: Io.Writer)
 
 release_stream :: (stream: *Tls_Stream) {
     jai_tls_ssl_free(stream.ssl);
+
+    push_allocator(stream.allocator);
 
     array_free(stream.out);
 
@@ -922,13 +927,13 @@ bio_receive :: (context_data: *void, buffer: *u8, length: u64) -> s32 #c_call {
             if stream.can_wait {
                 if stream.ahead_size < READ_AHEAD_MIN stream.ahead_size = READ_AHEAD_MIN;
 
-                stream.ahead = .{ stream.ahead_size, alloc(stream.ahead_size) };
+                stream.ahead = .{ stream.ahead_size, alloc(stream.ahead_size,, stream.allocator) };
 
                 count, error = Io.read(stream.reader, stream.ahead);
 
                 // Nothing was read, so nothing is kept.
                 if error != .NONE || count == 0 {
-                    free(stream.ahead.data);
+                    free(stream.ahead.data,, stream.allocator);
 
                     stream.ahead = .{};
                 }
@@ -980,7 +985,7 @@ serve_ahead :: (stream: *Tls_Stream, buffer: *u8, length: u64) -> s32 {
         stream.ahead_start = 0;
         stream.ahead_end = 0;
 
-        free(stream.ahead.data);
+        free(stream.ahead.data,, stream.allocator);
 
         stream.ahead = .{};
     }
