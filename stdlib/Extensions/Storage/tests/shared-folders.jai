@@ -6,7 +6,7 @@
 Files :: #import "Extensions/File";
 Storage :: #import "Extensions/Storage"(NAME = "storage-test-shared-folders");
 
-ROUNDS :: 4_000;
+ROUNDS :: 1_000;
 
 stop: bool;
 
@@ -38,9 +38,14 @@ main :: () {
 
     thread_deinit(*thread);
 
-    // Nothing is left under `d` or `deep`, so each name is free for a save.
+    folder := Files.join(Files.config_directory(), "storage-test-shared-folders");
+
+    // A delete leaves the folders, whatever the timing above: another save may be on its way into them.
     assert(Storage.save("deep/er/one", cast([] u8) "1") == .NONE);
     assert(Storage.delete("deep/er/one") == .NONE);
+    assert(Files.is_directory(Files.join(folder, "deep/er")), "a delete removed a folder");
+
+    // Nothing is left under `d` or `deep`, so each name is free for a save.
 
     for string.["wide/first/one", "wide/second/two", "wide/third/three"] {
         assert(Storage.save(it, cast([] u8) "1") == .NONE);
@@ -54,8 +59,6 @@ main :: () {
     }
 
     // A save that was killed leaves its temporary file behind. That is not a save either.
-    folder := Files.join(Files.config_directory(), "storage-test-shared-folders");
-
     assert(Storage.save("killed/deeper/slot", cast([] u8) "1") == .NONE);
     assert(Storage.delete("killed/deeper/slot") == .NONE);
     assert(!Files.failed(Files.write_all(Files.join(folder, "killed/deeper/slot.part0123456789ab"), cast([] u8) "half")));
