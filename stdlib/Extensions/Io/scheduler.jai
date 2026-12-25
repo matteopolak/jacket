@@ -798,6 +798,8 @@ run_scheduler :: (block: Spawn_Block) {
     scheduler.thread_index = context.thread_index;
     scheduler.run = cast(u64) Atomics.atomic_add(*runs, 1) + 1;
     scheduler.allocator = context.allocator;
+    scheduler.timers.allocator = scheduler.allocator;
+    scheduler.locals.allocator = scheduler.allocator;
 
     guard_overflow(scheduler);
     engine_start(scheduler);

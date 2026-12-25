@@ -114,9 +114,9 @@ resolve_with_helper :: (host: string, port: u16, found: *Resolved) -> Io_Error {
         wake_grow(state, state.outstanding + 1);
         if state.helpers_started == 0 return .UNSUPPORTED;
 
-        job = New(Resolve_Job);
-        job.allocator = context.allocator;
-        job.host = to_c_string(host);
+        job = allocate_owned(Resolve_Job, scheduler.allocator);
+        job.allocator = scheduler.allocator;
+        job.host = to_c_string(host,, job.allocator);
         job.host_length = host.count;
         job.inflight_next = state.inflight;
 
@@ -221,8 +221,8 @@ abandon_job :: (fiber: *Fiber) {
 wake_ensure :: (scheduler: *Scheduler) -> *Wake_State, s64 {
     if scheduler.waker return scheduler.waker, 0;
 
-    state := New(Wake_State);
-    state.allocator = context.allocator;
+    state := allocate_owned(Wake_State, scheduler.allocator);
+    state.allocator = scheduler.allocator;
 
     #if OS == .WINDOWS {
         state.write_fd = scheduler.engine.iocp.port;
@@ -255,6 +255,9 @@ wake_ensure :: (scheduler: *Scheduler) -> *Wake_State, s64 {
 // Starts helpers until there are `wanted` (at most `RESOLVER_MAX_THREADS`). A helper that cannot be
 // started is left out; the caller checks `helpers_started`.
 wake_grow :: (state: *Wake_State, wanted: s64) {
+    // A thread's records and scratch come from the context, and these threads outlive the fiber asking.
+    push_allocator(state.allocator);
+
     while state.helpers_started < min(wanted, RESOLVER_MAX_THREADS) {
         helper := *state.helpers[state.helpers_started];
 

@@ -75,6 +75,7 @@ Accept_Wait :: struct {
     uring_start :: (engine: *Engine) -> string {
         state := New(Uring_State);
         state.allocator = context.allocator;
+        state.accepts.allocator = state.allocator;
 
         flags := u32.[
             Uring.IORING_SETUP_SINGLE_ISSUER | Uring.IORING_SETUP_DEFER_TASKRUN | Uring.IORING_SETUP_COOP_TASKRUN,
@@ -496,6 +497,7 @@ Accept_Wait :: struct {
 
         if !slot {
             slot = allocate_owned(Accept_Slot, state.allocator);
+            slot.queue.allocator = state.allocator;
             slot.fd = handle.fd;
             slot.listener = handle;
             array_add(*state.accepts, slot);

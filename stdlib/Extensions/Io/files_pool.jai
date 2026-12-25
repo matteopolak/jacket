@@ -131,8 +131,12 @@ env_number :: (name: *u8, fallback: s64) -> s64 {
         pool_lock();
 
         if !file_pool {
-            pool := New(File_Pool);
-            pool.allocator = context.allocator;
+            // Shared by every thread's scheduler and outlives the one that made it.
+            pool := allocate_owned(File_Pool, context.default_allocator);
+            pool.allocator = context.default_allocator;
+
+            // The workers' records come from the context, which may be a fiber's.
+            push_allocator(context.default_allocator);
 
             Thread.init(*pool.mutex);
             Thread.init(*pool.work);
@@ -164,8 +168,8 @@ env_number :: (name: *u8, fallback: s64) -> s64 {
 
         pool_unlock();
 
-        link := New(Pool_Link);
-        link.allocator = context.allocator;
+        link := allocate_owned(Pool_Link, engine.allocator);
+        link.allocator = engine.allocator;
 
         Thread.init(*link.mutex);
 

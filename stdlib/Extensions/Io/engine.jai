@@ -253,6 +253,9 @@ Fd_State :: struct {
 engine_start :: (scheduler: *Scheduler) {
     engine := New(Engine);
     engine.allocator = context.allocator;
+    // What grows later does so under whatever fiber needs it first, whose allocator may not last.
+    engine.fds.allocator = engine.allocator;
+    engine.changes.allocator = engine.allocator;
 
     scheduler.engine = engine;
 
