@@ -759,12 +759,16 @@ ge_code_language :: (rest: string, fallback: string) -> string {
     close := find_index_from_left(rest, #char "}");
     if close < 3 return fallback;
 
-    language := to_lower_copy(slice(rest, 2, close - 2));
-    if language == "py" return "python";
-    if language == "c" || language == "cpp" || language == "cs" || language == "java" || language == "js" || language == "json" || language == "xml" || language == "sh" || language == "bash" || language == "python" || language == "glsl" || language == "hlsl" || language == "asm" || language == "yaml" || language == "rust" || language == "objc" return language;
+    language := slice(rest, 2, close - 2);
+    if equal_nocase(language, "py") return "python";
+
+    for CODE_LANGUAGES if equal_nocase(language, it) return it;
 
     return fallback;
 }
+
+// The fence languages Doxygen files name that Markdown renderers know by the same name.
+CODE_LANGUAGES :: string.["c", "cpp", "cs", "java", "js", "json", "xml", "sh", "bash", "python", "glsl", "hlsl", "asm", "yaml", "rust", "objc"];
 
 // The opening of the fence at `bodies[index]`, which names no language: `c` when the lines in it read as C, else `text`.
 ge_fence_opening :: (bodies: [] string, index: int) -> string {
@@ -889,6 +893,9 @@ ge_plain_label :: (text: string) -> string, string, bool {
     while end < text.count && is_alpha(text[end]) end += 1;
 
     word := to_lower_copy(slice(text, 0, end));
+
+    defer free(word);
+
     if !(word == "note" || word == "notes" || word == "warning" || word == "warnings" || word == "important" || word == "caution" || word == "attention" || word == "deprecated") return "", "", false;
 
     pos := end;

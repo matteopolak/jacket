@@ -487,6 +487,14 @@ fm_node :: (kind: FM_Kind, text := "", children: ..*FM_Node) -> *FM_Node {
     return node;
 }
 
+// Frees `node` and what is below it.
+fm_free :: (node: *FM_Node) {
+    for node.children fm_free(it);
+
+    array_free(node.children);
+    free(node);
+}
+
 ASSIGNMENTS :: string.["=", "+=", "-=", "*=", "/=", "%=", "&=", "|=", "^=", "<<=", ">>="];
 
 fm_parse_body :: (parser: *FM_Parser) -> *FM_Node {
@@ -523,7 +531,12 @@ fm_parse_sequence :: (parser: *FM_Parser) -> *FM_Node {
 
     while fm_accept(parser, ",") {
         next := fm_parse_assignment(parser);
-        if !next return null;
+
+        if !next {
+            fm_free(sequence);
+            return null;
+        }
+
         array_add(*sequence.children, next);
     }
 
@@ -666,13 +679,21 @@ fm_parse_postfix :: (parser: *FM_Parser) -> *FM_Node {
             if !fm_accept(parser, ")") {
                 while true {
                     argument := fm_parse_expression(parser);
-                    if !argument return null;
+
+                    if !argument {
+                        fm_free(call);
+                        return null;
+                    }
 
                     array_add(*call.children, argument);
                     if fm_accept(parser, ")") break;
 
                     fm_expect(parser, ",");
-                    if parser.failed return null;
+
+                    if parser.failed {
+                        fm_free(call);
+                        return null;
+                    }
                 }
             }
 

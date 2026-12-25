@@ -77,7 +77,12 @@ main :: () {
         run.eof = it.finish >= 0;
 
         whole := observe_every_cut(run, it.input, it.id);
+
+        defer free(whole);
+
         expected := canonical(it);
+
+        defer free(expected);
 
         if whole == expected {
             matched += 1;

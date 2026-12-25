@@ -335,7 +335,7 @@ proto_parse_field :: (s: *proto_Schema, node: *proto_Node, oneof: string = "", e
 
 // Parses `extend Name { fields }`; each field becomes an extension node in the enclosing scope.
 proto_parse_extend :: (s: *proto_Schema, scope: *proto_Node) {
-    extendee := proto_qualified(s);
+    extendee := proto_qualified(s,, temp); // As all parsing scratch, until the schema is generated.
 
     if !proto_expect(s, "{") return;
 
