@@ -11,6 +11,7 @@ use crate::syntax::Cx;
 pub(super) enum Effect {
     OwnedReturn,
     Output,
+    NoWrite,
     Exit,
     PushContext,
     Minimum,
@@ -31,6 +32,7 @@ impl Effect {
                     )
             }),
             Self::Output => summary.observable.output,
+            Self::NoWrite => summary.writes_no_memory,
             Self::Exit => summary.observable.exit,
             Self::PushContext => summary.pushes_context,
             Self::Minimum => summary.ordering == Some(lifetime_summary::Ordering::Minimum),
@@ -179,33 +181,69 @@ fn argument<'a>(cx: &Cx, proc: ProcId, formal: usize, args: &'a [Arg]) -> Option
 /// `*x`, `*x.field` or `*x[0]` for a variable `x` of the calling procedure, with no pointer on
 /// the way: the address of storage that dies with the call's frame.
 fn frame_storage(cx: &Cx, e: &Expr) -> bool {
-    fn place(cx: &Cx, e: &Expr) -> bool {
-        let types = &cx.compiler.ty.types;
+    matches!(&e.kind, ExprKind::Unary(UnOp::Star, inner) if frame_place(cx, inner))
+}
 
-        match &e.kind {
-            ExprKind::Ident(_) => match &*cx.entities(e.span) {
-                [only] => matches!(cx.compiler.entity(*only).kind, EntityKind::Local { .. }),
-                _ => false,
-            },
-            ExprKind::Member(base, _) => {
-                cx.ty(base).is_some_and(|t| !types.is_pointer(t)) && place(cx, base)
-            }
-            ExprKind::Index(base, _) => {
-                cx.ty(base).is_some_and(|t| {
-                    matches!(
-                        types.kind(types.repr(t)),
-                        TypeKind::Array {
-                            kind: ArrayKind::Fixed(_),
-                            ..
-                        }
-                    )
-                }) && place(cx, base)
-            }
+/// `x`, `x.field` or `x[0]` for such a variable.
+pub(super) fn frame_place(cx: &Cx, e: &Expr) -> bool {
+    let types = &cx.compiler.ty.types;
+
+    match &e.kind {
+        ExprKind::Ident(_) => match &*cx.entities(e.span) {
+            [only] => matches!(cx.compiler.entity(*only).kind, EntityKind::Local { .. }),
             _ => false,
+        },
+        ExprKind::Member(base, _) => {
+            cx.ty(base).is_some_and(|t| !types.is_pointer(t)) && frame_place(cx, base)
         }
+        ExprKind::Index(base, _) => {
+            cx.ty(base).is_some_and(|t| {
+                matches!(
+                    types.kind(types.repr(t)),
+                    TypeKind::Array {
+                        kind: ArrayKind::Fixed(_),
+                        ..
+                    }
+                )
+            }) && frame_place(cx, base)
+        }
+        _ => false,
+    }
+}
+
+/// The call leaves what the caller can reach as it was: every target writes no memory, or is
+/// the standard library's (which names none of the program's globals) and is handed no
+/// pointer or procedure to reach it by.
+pub(super) fn leaves_the_caller(cx: &Cx, callee: &Expr, args: &[Arg]) -> bool {
+    if calls(cx, callee, Effect::NoWrite) {
+        return true;
     }
 
-    matches!(&e.kind, ExprKind::Unary(UnOp::Star, inner) if place(cx, inner))
+    let procs = callee_procs(cx, callee);
+    let Some(stdlib) = cx.compiler.options.stdlib_root() else {
+        return false;
+    };
+    let fs = &cx.compiler.src.fs;
+    let stdlib = fs.canonical(stdlib);
+    let standard = |proc: &ProcId| {
+        let lit = &cx.compiler.pr.procs[proc.0 as usize].lit;
+        let path = &cx.compiler.src.sources.get(lit.header.span.file).path;
+
+        !lit.header.flags.expand()
+            && path
+                .as_file()
+                .is_some_and(|p| fs.canonical(p).starts_with(&stdlib))
+    };
+    let types = &cx.compiler.ty.types;
+
+    !procs.is_empty()
+        && procs.iter().all(standard)
+        && args.iter().all(|a| {
+            frame_storage(cx, &a.value)
+                || cx.ty(&a.value).is_some_and(|t| {
+                    !types.is_pointer(t) && !matches!(types.kind(t), TypeKind::Proc(_))
+                })
+        })
 }
 
 fn every_target(

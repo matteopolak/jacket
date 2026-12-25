@@ -10,6 +10,8 @@ mod cli;
 mod compile_time_limits;
 #[path = "declaration_notes.rs"]
 mod declaration_notes;
+#[path = "fix_safety.rs"]
+mod fix_safety;
 #[path = "generator_context_roots.rs"]
 mod generator_context_roots;
 #[path = "host_run_reach.rs"]

@@ -16,7 +16,7 @@ main :: () {
     value, _ := lookup("key");
 
     print("%\n", value);
-    low := split("key");
+    low, _ := split("key");
 
     print("%\n", low);
     first: string;

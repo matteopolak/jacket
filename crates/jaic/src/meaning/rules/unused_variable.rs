@@ -1,9 +1,9 @@
 //! `unused_variable`: a local variable nothing reads or writes after declaring it.
 //!
 //! Usually a leftover from an edit, or a sign that the wrong variable is used further down.
-//! Name it `_` (or start its name with `_`) when the value is deliberately dropped. Results
-//! at the end of a multiple-value declaration can be left out instead: `a, unused := f();`
-//! becomes `a := f();`.
+//! Name it `_` (or start its name with `_`) when the value is deliberately dropped. A result of
+//! a multiple-value declaration keeps its place as `_`, since a `#must` result cannot be left
+//! out: `a, unused := f();` becomes `a, _ := f();`.
 //!
 //! The compiler's record of what each name resolved to decides, across every instance of a
 //! polymorphic body and through macro expansions elsewhere (a backticked name). As a guard
@@ -13,8 +13,6 @@
 use crate::ast::{Expr, ExprKind as E};
 use crate::lints::{Edit, Fix};
 use crate::meaning::{Finding, Recorded, Site, State};
-use crate::sema::scope::EntityKind;
-use crate::types::TypeId;
 
 pub fn check(cx: &Site, _state: &State, out: &mut Vec<Finding>) {
     if cx.generated() {
@@ -64,14 +62,6 @@ pub fn check(cx: &Site, _state: &State, out: &mut Vec<Finding>) {
                             })
                 })
                 .collect();
-            // `a, b := f();` where `b` and everything after it is unused: a call's later
-            // results can simply be left out (`a := f();`).
-            let droppable_tail = !single
-                && d.value.is_some()
-                && d.extra_values().is_empty()
-                && d.ty.is_none()
-                && d.existing().is_empty()
-                && d.backtick_names().is_empty();
 
             for (j, name) in d.names.iter().enumerate() {
                 if !unused[j] {
@@ -90,28 +80,6 @@ pub fn check(cx: &Site, _state: &State, out: &mut Vec<Finding>) {
                         vec![Edit {
                             start: a,
                             end: b,
-                            text: String::new(),
-                        }],
-                    )
-                } else if droppable_tail
-                    && j > 0
-                    && unused[j..].iter().all(|&u| u)
-                    // Leaving out a `bool` is what `dropped_result` reports: `_` says it is meant.
-                    && !cx.locals(name.span).iter().any(|&e| {
-                        matches!(
-                            cx.compiler.entity(e).kind,
-                            EntityKind::Local {
-                                ty: TypeId::BOOL,
-                                ..
-                            }
-                        )
-                    })
-                {
-                    (
-                        "leave it out: later results of a call can be dropped".to_string(),
-                        vec![Edit {
-                            start: d.names[j - 1].span.end as usize,
-                            end: name.span.end as usize,
                             text: String::new(),
                         }],
                     )

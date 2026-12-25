@@ -31,9 +31,11 @@
 //! - `using` declarations, declarations that bind several names, and generated files.
 //!
 //! The fix deletes the declaration with the comments written above it, and is applied by
-//! `--fix` unless a variable's initializer may have effects. The editor also offers to export
+//! `--fix` unless compiling the declaration runs code (`#run`, or a call in its value) or a
+//! variable's initializer may have effects. The editor also offers to export
 //! it: `#scope_export` goes before the declaration and `#scope_file` back after it, so no other
 //! declaration changes scope.
+use crate::ast::walk::{Node, walk_node};
 use crate::ast::{Decl, DeclKind, ExprKind as E, ScopeKind, Stmt, StmtKind as S};
 use crate::lints::{Edit, Fix};
 use crate::meaning::site::{FileItem, file_scope, private_to_file};
@@ -105,7 +107,8 @@ pub fn check(cx: &Site, _state: &State, out: &mut Vec<Finding>) {
                     end,
                     text: String::new(),
                 }],
-                machine_applicable: !has_effects(decl),
+                machine_applicable: !has_effects(decl)
+                    && !runs_at_compile_time(cx, stmt.span, decl),
             }),
         });
     }
@@ -171,6 +174,26 @@ fn insert(at: usize, text: &str) -> Edit {
         end: at,
         text: text.into(),
     }
+}
+
+/// Compiling the declaration runs code, which deleting it would lose: it writes `#run`, or its
+/// value calls something (a constant's value is worked out by the compiler).
+fn runs_at_compile_time(cx: &Site, span: Span, decl: &Decl) -> bool {
+    let writes_run = cx.tokens.iter().any(|t| {
+        span.start <= t.span.start
+            && t.span.end <= span.end
+            && t.tok.directive() == Some(crate::lexicon::directive::RUN)
+    });
+    let mut calls = false;
+
+    if let Some(value) = decl.value.get() {
+        walk_node(Node::Expr(value), &mut Vec::new(), &mut |n, _| {
+            calls |= matches!(n, Node::Expr(e) if matches!(e.kind, E::Call { .. }));
+            !calls
+        });
+    }
+
+    writes_run || calls
 }
 
 /// Deleting the declaration drops an initializer that does something: a variable set from a

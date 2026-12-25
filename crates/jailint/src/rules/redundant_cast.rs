@@ -47,13 +47,7 @@ pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
                         && c.target == c.from
                         && spelling(cx, value, &spelled).is_some_and(|s| same(&s, cx.src(t.span)))
                     {
-                        // Keep what follows the `cast(T)`, parentheses included.
-                        let after = cx.text[t.span.end as usize..e.span.end as usize]
-                            .trim_start()
-                            .trim_start_matches(')')
-                            .trim_start();
-
-                        report(cx, e, cx.src(t.span), after, out);
+                        report(cx, e, cx.src(t.span), &without(cx, t.span, value), out);
                     }
                 }
                 Node::Stmt(s) => {
@@ -72,16 +66,29 @@ pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
                         && c.target == c.from
                         && spelling(cx, value, &spelled).is_some_and(|s| same(&s, cx.src(t.span)))
                     {
-                        let after =
-                            cx.text[v.span.start as usize + 2..v.span.end as usize].trim_start();
-
-                        report(cx, v, cx.src(t.span), after, out);
+                        report(cx, v, cx.src(t.span), cx.whole_src(&**value), out);
                     }
                 }
             }
 
             true
         });
+    }
+}
+
+/// What replaces a cast to the type at `ty`, however it is spelled (`cast(T) x`,
+/// `x.(T)`, `cast(T, x)`): the value, with its parentheses.
+fn without(cx: &Cx, ty: Span, value: &Expr) -> String {
+    let text = cx.whole_src(value);
+    // `cast(T) x` takes what follows the whole expression as `x`'s; the other forms do not.
+    let prefix =
+        value.span.start >= ty.end && cx.text[ty.end as usize..].trim_start().starts_with(')');
+
+    // A `cast(T) y` left where a self-contained form stood needs parentheses of its own.
+    if !prefix && matches!(value.kind, E::Cast { .. }) && text.starts_with("cast") {
+        format!("({text})")
+    } else {
+        text.to_string()
     }
 }
 

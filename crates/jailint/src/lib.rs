@@ -264,6 +264,44 @@ impl Source {
     }
 }
 
+/// A fix that rewrites code must not lose a comment written in it: one that would is left to
+/// the editor, and `--fix` does not apply it.
+fn keep_comments(cx: &syntax::Cx, finding: &mut Finding) {
+    let Some(fix) = &mut finding.fix else {
+        return;
+    };
+    let lost = fix.edits.iter().any(|edit| {
+        if !cx.has_comment_between(edit.start, edit.end) {
+            return false;
+        }
+
+        // An edit of nothing but comments and space is about the comments themselves.
+        let first = cx
+            .tokens
+            .partition_point(|t| (t.span.start as usize) < edit.start);
+        let rewrites_code = cx
+            .tokens
+            .get(first)
+            .is_some_and(|t| (t.span.end as usize) <= edit.end);
+        let dropped = cx.comments.iter().any(|c| {
+            let (start, end) = (c.span.start as usize, c.span.end as usize);
+
+            edit.start < end
+                && start < edit.end
+                && !fix
+                    .edits
+                    .iter()
+                    .any(|e| e.text.contains(cx.src(c.span).trim_end()))
+        });
+
+        rewrites_code && dropped
+    });
+
+    if lost {
+        fix.machine_applicable = false;
+    }
+}
+
 /// `f` of `rule` as the lint reported in the file at `path`.
 pub(crate) fn lint_of(
     c: &Compiler,
@@ -684,11 +722,12 @@ fn lint_file(
             kept.extend(found.iter().map(|f| (rule.name, f.clone())));
         }
 
-        for f in found {
+        for mut f in found {
             if suppressions.allows_rule(rule.lint(), f.start) {
                 continue;
             }
 
+            keep_comments(&cx, &mut f);
             out.push(lint_of(c, f, rule, level, &path));
         }
     }

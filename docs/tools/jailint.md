@@ -426,7 +426,7 @@ Reports comparisons that can't all hold. It only looks at integer expressions co
 Lists the enum members that no case mentions. Mark the switch `#complete` so that the compiler keeps the list complete, or add `case;` to name the fallback.
 
 ### index_only_loop
-Reports a loop over `0..xs.count-1` that uses its index to reach the elements of `xs`. It becomes `for xs`, or `for *xs` when elements are written, with other uses of `i` becoming `it_index`.
+Reports a loop over `0..xs.count-1` that uses its index to reach the elements of `xs`. It becomes `for xs`, or `for *xs` when elements are written, with other uses of `i` becoming `it_index`. Loops that could change `xs` some other way are left alone: a call that may write memory the loop doesn't own, or a store through a pointer or to a global. `break i` and `continue i` keep `--fix` away.
 
 ### infinite_loop
 Reports a loop whose condition reads only locals, parameters and literals that the body never changes. Loops whose body has `break`, `return`, `#insert`, `#asm`, `using`, a macro call or a taken address are skipped.
@@ -468,7 +468,7 @@ Reports `x = x + y` where `x += y` says the same. The target has to be free of s
 Reports a clamp written out by hand, for numbers with constant bounds where the lower isn't above the upper (a swapped pair is for `min_max`).
 
 ### manual_index_counter
-Reports `n := 0` right before a forward `for` (in a block, a `case` body or an `#if` branch) with `n += 1` at the end of the body (or `defer n += 1`), where `n` isn't used after the loop, since `it_index` already counts.
+Reports `n := 0` right before a forward `for` (in a block, a `case` body or an `#if` branch) with `n += 1` at the end of the body (or `defer n += 1`), where `n` isn't used after the loop, since `it_index` already counts. Loops that use the counter in a `defer` or where the index's name means something else, and loops with an `#insert`, aren't reported.
 
 ### manual_memcpy
 Reports a `for` over a range from `0` whose only statement is `dst[i] = src[i];`, where `dst` and `src` are different names or member paths, both arrays or pointers, with the same element type.
@@ -730,7 +730,7 @@ The editor offers to remove the note. `--fix` leaves it, since whether the note 
 ### unused_private_declaration
 Reports a procedure, struct, enum, constant or variable declared after `#scope_file` whose name appears nowhere else in the file. A mention in its own declaration doesn't count, so a procedure that only calls itself is unused, while mentions in code an `#if` left out do.
 
-`--fix` deletes the declaration with the comments directly above it and one blank line, except a variable whose initializer calls something. The editor also offers to export it, putting `#scope_export` before it (in place of a `#scope_file` right above) and `#scope_file` after it, so that no other declaration changes scope, the latter omitted when the file ends there or another scope directive follows.
+`--fix` deletes the declaration with the comments directly above it and one blank line, except one that runs code at compile time (`#run`, or a call in its value) or a variable whose initializer may have effects. The editor also offers to export it, putting `#scope_export` before it (in place of a `#scope_file` right above) and `#scope_file` after it, so that no other declaration changes scope, the latter omitted when the file ends there or another scope directive follows.
 
 ### unused_result
 Reports a discarded result of a procedure declared `@UseResult`, as many in `Basic`, `String` and `Math` are. Your own `trim` is left alone unless it carries the note. A call that passes a pointer may change what it points to, so it is left alone, unless the procedure is also noted `@Locks`, as `Io.lock` is.

@@ -59,9 +59,9 @@ warning[unused_variable]: unused variable `high`
 20 |     low, high := split("key");
    |          ^^^^
    |
-help: leave it out: later results of a call can be dropped
+help: name it `_` if the value is not needed
    |
-20 ~     low := split("key");
+20 ~     low, _ := split("key");
    |
    = note: `unused_variable` is `warn` by default
    = note: see https://jacket.matteopolak.com/lint-rules/unused_variable

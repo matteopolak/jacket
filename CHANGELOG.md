@@ -212,6 +212,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - In `#insert` replacements, `return` leaves the macro, and backticks and `remove` work.
 - Members below their type's alignment (`#align`, `#no_padding`) no longer fault on strict-alignment targets.
 - `unused_import` no longer removes an import that adds a context member or runs code.
+- `jailint --fix` no longer breaks code, changes what it does or drops comments.
 - Editor rename, extract and inline are refused where they would change what code does.
 - An invalid memory access in compile-time code is reported at its own line, not at the last call's.
 - A build program run with `-cache` uses an edited standard library file, not the version it kept.
@@ -317,7 +318,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - A constant `0.0` or `""` after `&&` or `||` is no longer true.
 - Casting a fixed array to a view of another element type is an error, not garbage.
 - `name=` in a multiple declaration can no longer write an argument or iterator.
-- `unused_variable` suggests `_` for a `bool` result, not dropping it, which `dropped_result` reports.
+- `unused_variable` suggests `_` for an unused result of a call instead of leaving it out.
 - `x << 256` on a narrow integer gives zero, not `x`.
 - `cast(bool) 0.5` is true, like the same value in a variable.
 - Negating a typed constant wraps to its type, as negating a variable does.
