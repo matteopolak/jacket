@@ -22,6 +22,17 @@ main :: () {
         close_device(*device);
     }
 
+    // SDL's audio starts, and it has no device of so many channels. The reason outlasts closing SDL's audio again.
+    assert(SDL_SetHint(SDL_HINT_AUDIO_DRIVER, "dummy"));
+
+    for 0..1 {
+        SDL_ClearError();
+        assert(!open_device(*device, 48000, 100, .{ null, fill, null }));
+        assert(device.error.count > 0);
+        assert(device.stream == null && !device.audio_started && SDL_WasInit(SDL_INIT_AUDIO) == 0);
+        close_device(*device);
+    }
+
     // Arguments that can never open are refused before SDL is asked.
     assert(!open_device(*device, 0, 2, .{ null, fill, null }));
     assert(!open_device(*device, 48000, 0, .{ null, fill, null }));

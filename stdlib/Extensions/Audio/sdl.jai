@@ -38,12 +38,7 @@ open_device :: (device: *Audio_Device, rate: s32, channels: s32, producer: Audio
     spec.freq = rate;
     device.stream = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, *spec, null, null);
 
-    if !device.stream {
-        device.error = to_string(SDL_GetError());
-        SDL_QuitSubSystem(SDL_INIT_AUDIO);
-        device.audio_started = false;
-        return false;
-    }
+    if !device.stream return open_failed(device);
 
     device.channels = channels;
 
@@ -58,11 +53,7 @@ open_device :: (device: *Audio_Device, rate: s32, channels: s32, producer: Audio
     device.output = make_output(sink, producer, rate, channels, options);
 
     // Devices open paused.
-    if !SDL_ResumeAudioStreamDevice(device.stream) {
-        device.error = to_string(SDL_GetError());
-        close_device(device);
-        return false;
-    }
+    if !SDL_ResumeAudioStreamDevice(device.stream) return open_failed(device);
 
     return true;
 }
@@ -74,6 +65,19 @@ close_device :: (device: *Audio_Device) {
 }
 
 #scope_file
+
+// Closes a device that opened in part and keeps SDL's reason, which closing may replace.
+open_failed :: (device: *Audio_Device) -> bool {
+    reason := copy_string(to_string(SDL_GetError()));
+
+    defer free(reason);
+    device_release(device);
+    close_device(device);
+    SDL_SetError("%.*s", cast(s32) reason.count, reason.data);
+    device.error = to_string(SDL_GetError());
+
+    return false;
+}
 
 device_put :: (data: *void, samples: [] s16) -> bool {
     device := cast(*Audio_Device) data;

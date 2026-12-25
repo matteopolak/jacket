@@ -709,6 +709,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - `Simp.pixel_read_is_done` cannot stay false for ever on drivers that wait for a flush
 - `Gamepad` uses the next controller when one cannot be opened, instead of ending the program
 - On Linux with ALSA, sound that runs dry for a moment goes on at once, without an error
+- `Extensions/Audio` with SDL3 keeps the error of a device that opens but does not start
 
 #### Bindings
 
