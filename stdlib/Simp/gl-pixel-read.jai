@@ -100,7 +100,7 @@ pixel_read_is_done :: (reader: *Pending_Readback) -> bool {
     storage := find_pixel_reader(reader);
 
     require_reader_context(storage.selection.native);
-    result := GL.gl.glClientWaitSync(storage.fence, 0, 0);
+    result := GL.gl.glClientWaitSync(storage.fence, GL.GL_SYNC_FLUSH_COMMANDS_BIT, 0);
 
     assert(result != GL.GL_WAIT_FAILED, "native pixel fence query failed");
 
