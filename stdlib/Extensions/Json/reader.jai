@@ -1312,8 +1312,8 @@ json_reader_free :: (r: *Json_Reader) {
     reader_free(r);
 }
 
-// The reader's error with its line, column and path filled in; the caller owns it and frees it
-// with free.
+// The reader's error with its line, column and path filled in. It owns nothing: `message` and
+// `path` live in temporary storage, so there is nothing to free.
 //
 // ```jai
 // r: Json_Reader;

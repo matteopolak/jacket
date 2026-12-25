@@ -16,7 +16,7 @@
 // text := to_json(ada); // pretty: to_json(ada, pretty = true)
 // user, error := from_json(User, text); // error.kind == .NONE on success
 // value, value_error := from_json(Json_Value, text); // when the shape is unknown
-// free_json(*user); // also for a Json_Value and a Json_Error
+// free_json(*user); // also for a Json_Value; a Json_Error owns nothing
 // ```
 //
 // Credits: the attribute names and the encoding rules are modelled on serde and serde_json
