@@ -1221,6 +1221,8 @@ fn debug_information_lists_globals_alike_from_kept_bodies() {
         let cache = Arc::new(UnitCache::default());
         let source = described_globals(None, &entry, os);
 
+        // Most of them are the default allocator's, and only an x64 host has the one written in
+        // Jai: elsewhere it is the C library's, so the count differs by host.
         assert!(source.len() > 1, "{source:?}");
 
         for _ in 0..3 {
