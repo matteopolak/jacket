@@ -221,7 +221,7 @@ class TrainingEvidenceTests(unittest.TestCase):
         for command in sweeps:
             self.assertIn("--stop-on-missing-module", command)
 
-    def test_training_runs_with_the_bindings_an_installation_ships_and_leaves_none(self):
+    def test_training_runs_with_the_bindings_an_installation_ships_and_keeps_them_for_the_archive(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             env = {"LLVM_SYS_231_PREFIX": "/static", "LLVM_PREFIX": "/sdk", "PATH": "p"}
@@ -231,6 +231,7 @@ class TrainingEvidenceTests(unittest.TestCase):
                 commands.append((list(map(str, cmd)), env))
                 if "--fill" in commands[-1][0]:
                     (root / "bindings/linux-x64").mkdir(parents=True)
+                    (root / "bindings/linux-x64/a.jai").write_text("made once", encoding="utf-8")
 
             for program in ("i/jaic", "dist/jacket"):
                 (root / program).parent.mkdir()
@@ -239,6 +240,8 @@ class TrainingEvidenceTests(unittest.TestCase):
                 with build_pgo.shipped_bindings(root / "i/jaic", root / "dist/jacket", root / "work", env):
                     self.assertTrue((root / "bindings/linux-x64").is_dir())
             self.assertFalse((root / "bindings").exists())
+            kept = root / "dist/bindings/linux-x64/a.jai"
+            self.assertEqual(kept.read_text(encoding="utf-8"), "made once")
         generator, fill = commands
         self.assertIn(str(root / "tools/bindings/build_generator.py"), generator[0])
         self.assertIn(str(root / "i/jaic"), generator[0])
@@ -251,6 +254,22 @@ class TrainingEvidenceTests(unittest.TestCase):
             # What the instrumented jaic does here is not training.
             self.assertEqual(Path(used["LLVM_PROFILE_FILE"]).parent, root / "work/unused-profiles")
         self.assertEqual(Path(fill[1]["JACKET_BINDGEN"]).parent, root / "work/generator")
+
+    def test_a_failed_training_keeps_no_bindings(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for program in ("i/jaic", "dist/jacket"):
+                (root / program).parent.mkdir()
+                (root / program).touch()
+
+            def fill(cmd, **kw):
+                (root / "bindings").mkdir(exist_ok=True)
+
+            with mock.patch.object(build_pgo, "ROOT", root), mock.patch.object(build_pgo, "run", side_effect=fill):
+                with self.assertRaises(SystemExit), build_pgo.shipped_bindings(root / "i/jaic", root / "dist/jacket", root / "w", {}):
+                    raise SystemExit("training failed")
+            self.assertFalse((root / "bindings").exists())
+            self.assertFalse((root / "dist/bindings").exists())
 
     def test_bindings_already_in_the_checkout_are_not_overwritten(self):
         with tempfile.TemporaryDirectory() as tmp:

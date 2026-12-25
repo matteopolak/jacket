@@ -231,6 +231,8 @@ def build_jacket(args, work, out):
 def shipped_bindings(jaic, jacket, work, env):
     """The checkout's `bindings/` as an installation has it beside `stdlib/`, for the time of the training.
 
+    Afterwards it is moved beside `jacket`, where tools/ci/package_release.sh takes it for the archive.
+
     Built as tools/ci/package_release.sh builds the archive's: the generator by `jaic`, then every recipe by
     a copy of `jacket`
     beside it, through tools/ci/recipe_licences.py. For example, `with shipped_bindings(jaic, jacket, work, env):`.
@@ -255,6 +257,7 @@ def shipped_bindings(jaic, jacket, work, env):
         run([sys.executable, ROOT / "tools/ci/recipe_licences.py", "--fill", filled, "--jacket", beside],
             env=dict(env, JACKET_BINDGEN=str(generator / f"jaibindgen{EXE}")))
         yield
+        shutil.move(filled, Path(jacket).parent / "bindings")
     finally:
         shutil.rmtree(filled, ignore_errors=True)
 
@@ -770,6 +773,8 @@ def main():
         return
     # Built first: it fills the bindings the training programs import.
     build_jacket(args, work, out)
+    # One an earlier run left is not this build's.
+    shutil.rmtree(out / "bindings", ignore_errors=True)
     with contextlib.ExitStack() as training_bindings:
         filled = False
         if profile is None:

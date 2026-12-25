@@ -18,7 +18,7 @@ STUB = '#!/bin/sh\necho "$(basename "$0") $* target=${MACOSX_DEPLOYMENT_TARGET:-
 
 @unittest.skipUnless(os.name == "posix" and shutil.which("bash"), "needs bash and shell scripts")
 class MacosDeploymentTarget(unittest.TestCase):
-    def package(self, name):
+    def package(self, name, filled=False):
         with tempfile.TemporaryDirectory() as scratch:
             top = Path(scratch)
             out, stubs, log = top / "target/pgo/dist", top / "stubs", top / "log"
@@ -29,6 +29,10 @@ class MacosDeploymentTarget(unittest.TestCase):
             for program in programs + [stubs / tool for tool in ("python3", "strip", "codesign")]:
                 program.write_text(STUB, encoding="utf-8")
                 program.chmod(0o755)
+            if filled:
+                shutil.rmtree(top / f"jacket-{name}/bindings")
+                (out / "bindings/x/Extensions/Bindings").mkdir(parents=True)
+                (out / "bindings/x/made_by_the_training.jai").touch()
             for file in ("README.md", "CHANGELOG.md", "LICENSE", "LICENSE-EXCEPTION",
                          "playground/jai_wasm.wasm", "playground/THIRD_PARTY_RUST.txt"):
                 (top / file).touch()
@@ -41,6 +45,8 @@ class MacosDeploymentTarget(unittest.TestCase):
                 ["bash", str(ROOT / "tools/ci/package_release.sh")], cwd=top, env=env, capture_output=True, text=True, encoding="utf-8"
             )
             self.assertEqual(result.returncode, 0, result.stderr)
+            if filled:
+                self.assertTrue((top / f"jacket-{name}/bindings/x/made_by_the_training.jai").is_file())
             return log.read_text(encoding="utf-8").splitlines()
 
     def test_everything_that_is_built_runs_on_the_oldest_macos_of_the_archive(self):
@@ -51,6 +57,12 @@ class MacosDeploymentTarget(unittest.TestCase):
                 self.assertEqual(len(built), 4, built)
                 for line in built:
                     self.assertTrue(line.endswith(f"target={target}"), line)
+
+
+    def test_bindings_the_training_filled_are_packaged_and_not_filled_again(self):
+        ran = self.package("macos-arm64", filled=True)
+        self.assertFalse([line for line in ran if "recipe_licences.py" in line], ran)
+        self.assertTrue([line for line in ran if "build_generator.py" in line], ran)
 
 
 if __name__ == "__main__":

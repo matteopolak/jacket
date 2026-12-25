@@ -81,9 +81,14 @@ done
   python3 tools/bindings/build_generator.py --jaic "$dir/jaic$exe" --out "$dir" --release
 # The libraries jacket builds, at each recipe's default version, in bindings/<os>-<cpu> beside
 # stdlib/, where jaic looks: a program that imports one needs no generator, libclang, C compiler or
-# download. The packaged generator writes them.
-"${with_sdk[@]}" JACKET_BINDGEN="$PWD/$dir/jaibindgen$exe" \
-  python3 tools/ci/recipe_licences.py --fill "$dir/bindings" --jacket "$dir/jacket$exe"
+# download. The PGO training filled them already (tools/dev/build_pgo.py); a build without a
+# training did not, so there the packaged generator writes them.
+if [ -d "$out/bindings" ]; then
+  cp -R "$out/bindings" "$dir/bindings"
+else
+  "${with_sdk[@]}" JACKET_BINDGEN="$PWD/$dir/jaibindgen$exe" \
+    python3 tools/ci/recipe_licences.py --fill "$dir/bindings" --jacket "$dir/jacket$exe"
+fi
 ls "$dir/bindings"/*/Extensions/Bindings
 # Metal's declarations are the same for every system that has it; the tar archive holds them once.
 python3 tools/ci/link_identical.py "$dir/bindings"

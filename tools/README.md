@@ -237,7 +237,7 @@ extension's pinned `@resvg/resvg-js`; `--check` compares the result.
 
 | Script | What it does | Called by |
 | --- | --- | --- |
-| `build_pgo.py` | Build jaic, jailsp and jailint with profile-guided optimisation, and optionally BOLT. | CI |
+| `build_pgo.py` | Build jaic, jailsp and jailint with profile-guided optimisation, and optionally BOLT. | CI, tools |
 | `build_slot.py` | A machine-wide build slot: at most N heavy cargo jobs run at once, across every checkout and session. | CI, tools |
 | `check_rust_format.py` | Check the formatting of the workspace's Rust sources, and that every authored crate is part of the checked workspace. | tools |
 | `dev.py` | Developer commands behind the Justfile: build, format, lint and test the repository. | CI, just, hook, tools |
