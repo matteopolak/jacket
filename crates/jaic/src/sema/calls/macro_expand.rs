@@ -844,8 +844,20 @@ impl SourceState {
 
             i
         };
-        let assigns = |i: usize| {
-            let i = skip_ws(i);
+        let assigns = |i: usize, targets: bool| {
+            let mut i = skip_ws(i);
+
+            // `name, other = ...`: the list of targets goes on to the operator.
+            while targets && i < text.len() && text[i] == b',' {
+                i = skip_ws(i + 1);
+
+                while i < text.len() && (word(text[i]) || text[i] == b'.') {
+                    i += 1;
+                }
+
+                i = skip_ws(i);
+            }
+
             let rest = &text[i.min(text.len())..];
 
             match rest {
@@ -855,6 +867,24 @@ impl SourceState {
                 [b'<' | b'>', b'<' | b'>', b'=', ..] => true,
                 _ => false,
             }
+        };
+        // Whether `start` is an argument, so `name, other = ...` there names an argument. Read back
+        // on its line up to the open parenthesis; a string or comment may hold any, so it is not
+        // read past.
+        let argument = |start: usize| {
+            let mut closed = 0;
+
+            for &c in text[..start].iter().rev() {
+                match c {
+                    b')' => closed += 1,
+                    b'(' if closed == 0 => return true,
+                    b'(' => closed -= 1,
+                    b'\n' | b';' | b'{' | b'}' | b'"' | b'/' => return false,
+                    _ => {}
+                }
+            }
+
+            false
         };
         let mut from = 0;
 
@@ -881,7 +911,9 @@ impl SourceState {
                 return true;
             }
 
-            if assigns(end) {
+            let targets = !argument(start);
+
+            if assigns(end, targets) {
                 return true;
             }
 
@@ -895,7 +927,7 @@ impl SourceState {
                     i += 1;
                 }
 
-                if assigns(i) {
+                if assigns(i, targets) {
                     return true;
                 }
             }

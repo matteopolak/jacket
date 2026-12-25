@@ -126,6 +126,12 @@ operator == :: (a: Sized, b: int) -> bool #symmetric {
     return a.x == b;
 }
 
+both :: (n: int) -> int #expand {
+    other: int;
+    n, other = 10, 20;
+    return n + other;
+}
+
 main :: () {
     assert(picked(2) == pick(2), "#procedure_of_call took %", picked(2));
 
@@ -198,6 +204,8 @@ main :: () {
     sized := Sized.{ 3 };
 
     assert(!(3 != sized) && 4 != sized, "!= with the operands of a #symmetric == exchanged");
+
+    assert(both(1) == 30, "a macro's parameter in a list of targets");
 
     print("ok\n");
 }
