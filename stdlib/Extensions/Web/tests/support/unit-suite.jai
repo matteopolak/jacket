@@ -138,6 +138,33 @@ html_and_dangling_links_are_reported :: () {
     expect_equal(partial.count, 2);
 } @test
 
+// Links are what tags say, not what the page's text, comments or scripts look like, and their entities are decoded.
+only_attributes_are_links :: () {
+    w: Site_Writer;
+
+    init(*w, "unused", "/d/", true);
+
+    defer free(*w);
+    out: Out;
+
+    defer free(*out);
+
+    sample := "write href=\"/nope\" here, then a src='";
+
+    html(*out, "<pre>{sample}</pre><!-- <a href=\"/commented\"> --><script>var s = ' href=\"/scripted\"';</script><a title=\"a > b\" href=\"/d/broken\">x</a>");
+    write_page(*w, "", *out);
+    reset(*out);
+
+    name := "/d/it's";
+
+    html(*out, "<a href=\"{name}\">x</a>");
+    write_page(*w, "it's", *out);
+    problems := check_links(*w);
+
+    expect_equal(problems.count, 1);
+    expect_equal(problems[0], "index.html: link `/d/broken` leads to no written file");
+} @test
+
 link_rules_and_assets :: () {
     w: Site_Writer;
 
