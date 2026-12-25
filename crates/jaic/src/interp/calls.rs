@@ -9,7 +9,7 @@ use super::frames::poison_registers;
 use super::host::Hook;
 use super::rets::Rets;
 use super::trap::{Trap, TrapKind};
-use super::{Interp, MAX_DEPTH, Res, STACK_SIZE, exit_forked_child};
+use super::{Interp, MAX_DEPTH, Res, STACK_SIZE, VALUE_STEP_WORDS, exit_forked_child};
 use crate::ir::{self, FuncId, Program};
 use crate::program_memory::Registers;
 
@@ -585,7 +585,7 @@ impl Interp {
         let start = ((stack_start + base + align) & !align) - stack_start;
         let end = start + frame.size + frame.node_size + frame.code.regs as u64 * 8;
 
-        if end > (self.stack.len() * 8) as u64 {
+        if end > (self.stack.len() * 8) as u64 && !self.stack.grow_to(end, VALUE_STEP_WORDS) {
             return self.trap_of(TrapKind::StackOverflow, "interpreter stack overflow");
         }
 

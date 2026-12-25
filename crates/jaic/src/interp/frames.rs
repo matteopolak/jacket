@@ -83,6 +83,9 @@ pub(super) struct ValueStack {
     /// The host address of the first word.
     words: u64,
     len: usize,
+    /// How many words the memory has room for: more than `len` where only the first `len` are
+    /// committed yet ([`ValueStack::grow_to`]).
+    reserved: usize,
     owner: Owner,
 }
 
@@ -102,6 +105,7 @@ impl Default for ValueStack {
         ValueStack {
             words: 8,
             len: 0,
+            reserved: 0,
             owner: Owner::Borrowed,
         }
     }
@@ -120,6 +124,7 @@ impl ValueStack {
         ValueStack {
             words: block.addr(),
             len,
+            reserved: len,
             owner: Owner::Block(block),
         }
     }
@@ -138,19 +143,22 @@ impl ValueStack {
         Some(ValueStack {
             words: window.addresses().host(block.addr()),
             len,
+            reserved: len,
             owner: Owner::Block(block),
         })
     }
 
-    /// `len` words of memory that outlives the stack and is zeroed.
+    /// `len` words of memory that outlives the stack and is zeroed, in a reservation with room
+    /// for `reserved` words: the rest is committed as frames reach it.
     #[cfg(all(
         any(unix, windows),
         any(target_arch = "x86_64", target_arch = "aarch64")
     ))]
-    pub(super) fn borrowed(words: u64, len: usize) -> Self {
+    pub(super) fn borrowed(words: u64, len: usize, reserved: usize) -> Self {
         ValueStack {
             words,
             len,
+            reserved,
             owner: Owner::Borrowed,
         }
     }
@@ -167,6 +175,30 @@ impl ValueStack {
     #[inline(always)]
     pub(super) fn len(&self) -> usize {
         self.len
+    }
+
+    /// Commits words until the first `bytes` are usable, a `step` of words at a time. `false`
+    /// when the reservation has no room for them or the system refuses.
+    #[cold]
+    pub(super) fn grow_to(&mut self, bytes: u64, step: usize) -> bool {
+        use super::host_pages::{self, Access};
+        let Ok(wanted) = usize::try_from(bytes.div_ceil(8)) else {
+            return false;
+        };
+
+        if wanted > self.reserved {
+            return false;
+        }
+
+        let len = wanted.next_multiple_of(step).min(self.reserved);
+        let from = self.words as usize + self.len * 8;
+
+        if !host_pages::commit(from, (len - self.len) * 8, Access::ReadWrite) {
+            return false;
+        }
+
+        self.len = len;
+        true
     }
 
     /// Whether the stack has no words: the placeholder `take_exec_state` leaves behind.

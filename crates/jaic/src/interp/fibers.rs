@@ -82,7 +82,7 @@ const FIBER_DEPTH: usize = (NATIVE_STACK - GUARD) / BYTES_PER_CALL;
     any(unix, windows),
     any(target_arch = "x86_64", target_arch = "aarch64")
 ))]
-const INITIAL_NATIVE: usize = 256 << 10;
+const INITIAL_NATIVE: usize = 128 << 10;
 
 /// Native stack committed each time a fiber's calls get past the committed part.
 #[cfg(all(
@@ -90,6 +90,18 @@ const INITIAL_NATIVE: usize = 256 << 10;
     any(target_arch = "x86_64", target_arch = "aarch64")
 ))]
 const GROW_STEP: usize = 512 << 10;
+
+/// Value stack committed when a fiber starts, where the host charges for committed memory; the
+/// frames that reach past it commit more.
+#[cfg(all(
+    any(unix, windows),
+    any(target_arch = "x86_64", target_arch = "aarch64")
+))]
+const INITIAL_VALUE: usize = if cfg!(windows) {
+    16 << 10
+} else {
+    VALUE_STACK
+};
 
 /// Value stack for interpreted frames, in the same mapping as the native stack.
 #[cfg(all(
@@ -206,7 +218,13 @@ impl Region {
             base + GUARD
         };
 
-        if !host_pages::commit(committed_low, base + len - committed_low, Access::ReadWrite) {
+        let committed_high = base + len - VALUE_STACK + INITIAL_VALUE;
+
+        if !host_pages::commit(
+            committed_low,
+            committed_high - committed_low,
+            Access::ReadWrite,
+        ) {
             host_pages::release(base, len);
             return None;
         }
@@ -389,7 +407,7 @@ impl Interp {
         // The region is the guard, the native stack and, above them, the value stack.
         let low = native.base as u64;
         let top = low + (GUARD + NATIVE_STACK) as u64;
-        let value_stack = ValueStack::borrowed(top, VALUE_STACK / 8);
+        let value_stack = ValueStack::borrowed(top, INITIAL_VALUE / 8, VALUE_STACK / 8);
         let mut rec = Box::new(FiberRec {
             ctx: Context::default(),
             exec: Some(ExecState {
@@ -675,5 +693,28 @@ mod tests {
 
         // SAFETY: the lowest usable byte of the native stack is committed now.
         unsafe { (region.floor() as *mut u8).write(1) };
+    }
+
+    /// A value stack that starts with part of its memory committed commits the rest as frames
+    /// reach it, and ends at its reservation.
+    #[test]
+    fn a_value_stack_grows_into_its_reservation() {
+        use super::super::host_pages::{self, Access};
+        const BYTES: usize = 256 << 10;
+
+        let base = host_pages::reserve(BYTES).unwrap();
+
+        assert!(host_pages::commit(base, 16 << 10, Access::ReadWrite));
+        let mut stack = ValueStack::borrowed(base as u64, (16 << 10) / 8, BYTES / 8);
+
+        assert!(stack.grow_to(40 << 10, (16 << 10) / 8));
+        assert_eq!(stack.len() * 8, 48 << 10);
+        // SAFETY: the words up to `len` are committed.
+        unsafe { (base as *mut u8).add((48 << 10) - 1).write(1) };
+
+        assert!(stack.grow_to(BYTES as u64, (16 << 10) / 8));
+        assert_eq!(stack.len() * 8, BYTES);
+        assert!(!stack.grow_to(BYTES as u64 + 1, (16 << 10) / 8));
+        host_pages::release(base, BYTES);
     }
 }
