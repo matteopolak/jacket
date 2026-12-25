@@ -172,11 +172,16 @@ lex :: (src: string) -> Lex_Result { // jailint: allow(cognitive_complexity)
         } else if is_ident_start(c) {
             lex_ident(src, *at);
 
-            // `group\_fraction`: a backslash (optionally followed by blanks) joins identifier parts.
+            // `group\_fraction`: a backslash (optionally followed by blanks) joins identifier parts. One with no part after it
+            // only pads the name, and belongs to it: `arrow.to\, x` next to `arrow.from, x`.
             while at < src.count && src[at] == #char "\\" {
                 skip := 1;
                 while at + skip < src.count && (src[at + skip] == #char " " || src[at + skip] == #char "\t") skip += 1;
-                if at + skip >= src.count || !name_continues(src, at + skip) break;
+
+                if at + skip >= src.count || !name_continues(src, at + skip) {
+                    at += 1;
+                    break;
+                }
 
                 at += skip;
                 lex_ident(src, *at);
