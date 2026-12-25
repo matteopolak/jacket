@@ -290,7 +290,7 @@ impl Recorder for Editor {
         if let Some(facts) = &mut self.facts
             && facts.failed_entities.remove(&id)
         {
-            for (start, length) in facts.errors.stretches_of(Owner::Entity(id)) {
+            for (start, length) in facts.errors.stretches_of(|by| by == Owner::Entity(id)) {
                 facts.error_removals.push(start, length);
             }
 

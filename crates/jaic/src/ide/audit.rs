@@ -3,6 +3,7 @@ use super::facts::{IdeRef, IdeWhat};
 use super::member_notes::names_target;
 use crate::ast;
 use crate::diagnostics::Diagnostic;
+use crate::fxhash::HashSet;
 use crate::ide::span_index::IndexMark;
 use crate::ide::{Owner, Recorder};
 use crate::sema::procs::BodyState;
@@ -61,6 +62,40 @@ impl Compiler {
         self.ed.facts_mut()?.retract(Owner::Body(id));
 
         Some(index)
+    }
+
+    /// Before `bodies` that failed are all tried again: takes back their longest lists of facts in
+    /// one pass, where doing it before each attempt passes the whole program's facts every time.
+    /// Leaves it to the attempts when an index follows what each of them changes.
+    pub(crate) fn ide_take_back_failed_bodies(&mut self, bodies: &[ProcId]) {
+        if self.ide_index_mark(None).is_some() {
+            return;
+        }
+
+        let epoch = self.lower_epoch();
+        let Some(ide) = self.ed.facts().filter(|ide| !ide.sketching) else {
+            return;
+        };
+        let retried: HashSet<ProcId> = bodies
+            .iter()
+            .copied()
+            .filter(|id| {
+                // One that failed in this epoch may be parked instead, and keeps its facts.
+                ide.failed_body_lits.contains_key(id)
+                    && self.proc(*id).body_state == BodyState::Queued
+                    && self
+                        .pr
+                        .lenient_failures
+                        .get(id)
+                        .is_none_or(|(at, _)| *at != epoch)
+            })
+            .collect();
+
+        if retried.len() > 1
+            && let Some(ide) = self.ed.facts_mut()
+        {
+            ide.retract_lists(&retried);
+        }
     }
 
     /// Bring the index up to what checking the body of `id` recorded, from `mark`.

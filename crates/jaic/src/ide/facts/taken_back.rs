@@ -4,10 +4,34 @@
 use super::{IdeFacts, IdeRef, IdeWhat, MemberIndex, holding};
 use crate::diagnostics::Diagnostic;
 use crate::fxhash::HashSet;
+use crate::ide::SketchRun;
 use crate::ide::owned::{Contributions, Keyed, Located, OwnedLog, OwnedSet, Owner};
+use crate::ide::removals::Removals;
 use crate::sema::scope::EntityId;
 use crate::sema::value::ProcId;
 use crate::source::Span;
+
+/// Takes back the references of the owners `gone` takes. Those of the sketches stay where they
+/// are among the others.
+fn retract_refs(
+    refs: &mut OwnedLog<IdeRef>,
+    sketch_runs: &mut [SketchRun],
+    removals: &mut Removals,
+    gone: impl Fn(Owner) -> bool + Copy,
+) {
+    for mark in sketch_runs
+        .iter_mut()
+        .flat_map(|run| std::iter::once(&mut run.from).chain(run.to.as_mut()))
+    {
+        mark.refs -= refs.count_before(gone, mark.refs);
+    }
+
+    for (start, length) in refs.stretches_of(gone) {
+        removals.push(start, length);
+    }
+
+    refs.retract_all(gone);
+}
 
 impl IdeFacts {
     /// Drops the facts of the text at `span`, whichever owner recorded them: what the check of a
@@ -118,6 +142,34 @@ impl IdeFacts {
             self.ref_removals.push(at, 1);
             self.refs.remove(at);
         }
+    }
+
+    /// Takes back the references, scopes, calls and errors, the longest lists, that `bodies`
+    /// recorded: each one's own `retract`, which has the rest to take back, then goes past none.
+    pub(crate) fn retract_lists(&mut self, bodies: &HashSet<ProcId>) {
+        let gone = |by: Owner| matches!(by, Owner::Body(id) if bodies.contains(&id));
+
+        retract_refs(
+            &mut self.refs,
+            &mut self.sketch_runs,
+            &mut self.ref_removals,
+            gone,
+        );
+        self.scopes.retract_all(gone);
+
+        if !self.calls.retract_all(gone).is_empty() {
+            for &id in bodies {
+                self.call_spans.retract(Owner::Body(id));
+            }
+
+            self.visible_calls.take();
+        }
+
+        for (start, length) in self.errors.stretches_of(gone) {
+            self.error_removals.push(start, length);
+        }
+
+        self.errors.retract_all(gone);
     }
 
     /// Takes back everything `owner` recorded, so it can be checked again.
@@ -272,7 +324,7 @@ impl IdeFacts {
         needed_bodies.retract(owner);
         lookups.retract(owner);
 
-        for (start, length) in errors.stretches_of(owner) {
+        for (start, length) in errors.stretches_of(|by| by == owner) {
             error_removals.push(start, length);
         }
 
@@ -306,19 +358,7 @@ impl IdeFacts {
         receiver_sets.retract(owner);
 
         if refs.has(owner) {
-            // The sketches' references stay where they are among the others.
-            for mark in sketch_runs
-                .iter_mut()
-                .flat_map(|run| std::iter::once(&mut run.from).chain(run.to.as_mut()))
-            {
-                mark.refs -= refs.count_before(owner, mark.refs);
-            }
-
-            for (start, length) in refs.stretches_of(owner) {
-                ref_removals.push(start, length);
-            }
-
-            refs.retract(owner);
+            retract_refs(refs, sketch_runs, ref_removals, |by| by == owner);
         }
 
         if calls.has(owner) {

@@ -37,6 +37,9 @@ pub static TYPE_TABLE_PASSES: Counter = Counter::new();
 /// Struct layouts begun, finished or not: one that fails and is asked for again counts each time.
 pub static STRUCT_LAYOUTS: Counter = Counter::new();
 
+/// Editor facts gone past to take back those of a body or another unit that is checked again.
+pub static FACTS_PASSED: Counter = Counter::new();
+
 /// Struct layouts that failed.
 pub static STRUCT_LAYOUT_FAILURES: Counter = Counter::new();
 

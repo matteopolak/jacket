@@ -61,7 +61,7 @@ mod tests {
             }
         };
         let take_back = |log: &mut OwnedLog<char>, removals: &mut Removals, owner| {
-            for (start, length) in log.stretches_of(body(owner)) {
+            for (start, length) in log.stretches_of(|by| by == body(owner)) {
                 removals.push(start, length);
             }
 

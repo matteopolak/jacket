@@ -426,6 +426,11 @@ impl Compiler {
                 break;
             }
 
+            // A stop between bodies leaves some untried, with the facts of their last attempt.
+            if !between {
+                self.ide_take_back_failed_bodies(&woken);
+            }
+
             self.pr.body_queue.extend(woken.into_iter().rev());
         }
 
@@ -504,7 +509,7 @@ impl Compiler {
     }
 
     /// Counts the events after which a body that failed to lower may succeed.
-    pub(in crate::sema) fn lower_epoch(&self) -> u64 {
+    pub(crate) fn lower_epoch(&self) -> u64 {
         let base = self.source_epoch();
         // Generated declarations/using entries can become visible without loading
         // a file or completing another run. IDE failure reuse must observe that
