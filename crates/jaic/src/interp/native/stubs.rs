@@ -117,54 +117,67 @@ fn new_block(first: usize) -> Option<usize> {
     Some(base)
 }
 
-/// The stubs that are part of this program, `STRIDE` bytes each, from the first multiple of that
-/// on.
+/// One of the stubs that are part of this program. Each is a function of its own, found through
+/// [`BUILT_IN`]: a tool that rewrites the program (BOLT) may move them or put code inside them.
 #[cfg(target_arch = "x86_64")]
 #[unsafe(naked)]
-extern "C" fn built_in() {
-    // The symbol's name must not start with `n` or a digit: in a repetition Apple's assembler
-    // reads `$n` and `$0` as macro arguments.
+extern "C" fn built_in<const NUMBER: usize>() {
     std::arch::naked_asm!(
-        ".set stub, 0",
-        ".rept {count}",
-        ".balign {stride}",
-        "movl $stub, %r11d",
+        "mov r11d, {number}",
         "jmp {common}",
-        ".set stub, stub + 1",
-        ".endr",
-        count = const PER_BLOCK,
-        stride = const STRIDE,
+        number = const NUMBER,
         common = sym cpu::common,
-        options(att_syntax),
     )
 }
 
-/// The stubs that are part of this program, `STRIDE` bytes each, from the first multiple of that
-/// on.
+/// One of the stubs that are part of this program. Each is a function of its own, found through
+/// [`BUILT_IN`]: a tool that rewrites the program (BOLT) may move them or put code inside them.
 #[cfg(target_arch = "aarch64")]
 #[unsafe(naked)]
-extern "C" fn built_in() {
+extern "C" fn built_in<const NUMBER: usize>() {
     std::arch::naked_asm!(
-        ".set number, 0",
-        ".rept {count}",
-        ".balign {stride}",
-        "mov w17, #number",
+        "mov w17, #{number}",
         "b {common}",
-        ".set number, number + 1",
-        ".endr",
-        count = const PER_BLOCK,
-        stride = const STRIDE,
+        number = const NUMBER,
         common = sym cpu::common,
     )
 }
+
+type Planes = [[[extern "C" fn(); 16]; 16]; 16];
+
+/// `built_in::<0>` to `built_in::<4095>`, as many as a block made at run time holds.
+static BUILT_IN: Planes = {
+    macro_rules! row {
+        ($base:expr) => {
+            row!(@ $base; 0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15)
+        };
+        (@ $base:expr; $($i:literal)*) => {
+            [$(built_in::<{ $base + $i }> as extern "C" fn()),*]
+        };
+    }
+
+    macro_rules! plane {
+        ($base:expr) => {
+            plane!(@ $base; 0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15)
+        };
+        (@ $base:expr; $($i:literal)*) => {
+            [$(row!($base + 16 * $i)),*]
+        };
+    }
+
+    macro_rules! planes {
+        ($($i:literal)*) => {
+            [$(plane!(256 * $i)),*]
+        };
+    }
+
+    planes!(0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15)
+};
 
 /// The address of stub `number`, or `None` when the host gives no executable memory.
 pub(super) fn address(number: usize) -> Option<u64> {
     let Some(mapped) = number.checked_sub(PER_BLOCK) else {
-        // The assembly aligns the first stub, not the function that holds them.
-        let first = (built_in as *const () as usize).next_multiple_of(STRIDE);
-
-        return Some((first + number * STRIDE) as u64);
+        return Some(BUILT_IN.as_flattened().as_flattened()[number] as usize as u64);
     };
     let mut blocks = BLOCKS
         .lock()
@@ -378,19 +391,16 @@ mod tests {
     }
 
     #[test]
-    fn stubs_are_evenly_spaced_and_only_later_ones_are_mapped() {
-        let first = super::address(0).unwrap();
+    fn each_stub_has_its_own_address_and_later_ones_are_mapped() {
+        let built_in: std::collections::BTreeSet<u64> = (0..PER_BLOCK)
+            .map(|number| super::address(number).unwrap())
+            .collect();
 
-        for number in [1, 2, PER_BLOCK - 1] {
-            assert_eq!(
-                super::address(number),
-                Some(first + (number * STRIDE) as u64)
-            );
-        }
+        assert_eq!(built_in.len(), PER_BLOCK);
 
         let mapped = super::address(PER_BLOCK).unwrap();
 
-        assert_ne!(mapped, first + (PER_BLOCK * STRIDE) as u64);
+        assert!(!built_in.contains(&mapped));
         assert_eq!(super::address(PER_BLOCK + 1), Some(mapped + STRIDE as u64));
     }
 
