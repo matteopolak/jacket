@@ -1,7 +1,7 @@
 //! The object's symbols: one per function, global, foreign symbol and helper, declared before any
 //! code is made so lowering only looks ids up.
 use jaic::ir::{ForeignId, FuncId, GlobalId, Linkage, Program};
-use jaic::target::Target;
+use jaic::target::{Target, TargetAbi};
 use jaic_object::{Binding, ObjectSink, SymId, SymKind, text::asm_name};
 
 /// How a symbol is reached from code.
@@ -305,6 +305,7 @@ pub struct Symbols<'n> {
     funcs: Vec<SymId>,
     globals: Vec<SymId>,
     foreigns: Vec<Option<(SymId, SymAccess)>>,
+    refptrs: Vec<(SymId, SymId)>,
     helpers: Vec<SymId>,
     /// The exports code reaches through the GOT, ascending.
     preemptible: Vec<SymId>,
@@ -425,6 +426,8 @@ impl<'n> Symbols<'n> {
             (&f.symbol, f.is_data, i)
         });
         let mut foreigns = vec![None; program.foreigns.len()];
+        let mut refptrs: Vec<(SymId, SymId)> = Vec::new();
+        let mut refptr_of = std::collections::BTreeMap::new();
 
         for &i in &foreign_order {
             let f = &program.foreigns[i];
@@ -451,6 +454,21 @@ impl<'n> Symbols<'n> {
                         SymAccess::DllImport,
                     ),
                     (true, false) => (declare(sink, &f.symbol, kind), SymAccess::Got),
+                    // MinGW may take any other variable from a DLL at link time ("auto-import"),
+                    // which only its runtime can fill in, at any distance: the code reads the
+                    // address from a pointer of its own, as GCC and LLVM do with `.refptr`.
+                    (true, true) if target.abi == TargetAbi::Gnu => {
+                        let slot = *refptr_of.entry(f.symbol.clone()).or_insert_with(|| {
+                            let to = declare(sink, &f.symbol, kind);
+                            let name = format!(".refptr.{}", f.symbol);
+                            let slot = sink.symbol(&name, Binding::Local, kind);
+
+                            refptrs.push((slot, to));
+                            slot
+                        });
+
+                        (slot, SymAccess::DllImport)
+                    }
                     _ => (declare(sink, &f.symbol, kind), SymAccess::Direct),
                 }
             });
@@ -465,6 +483,7 @@ impl<'n> Symbols<'n> {
             funcs,
             globals,
             foreigns,
+            refptrs,
             helpers,
             preemptible,
             files: (ffirst.0, fcount),
@@ -483,6 +502,12 @@ impl<'n> Symbols<'n> {
 
     fn keep(self, _target: Target) -> Self {
         self
+    }
+
+    /// The pointers this object defines to reach variables through: each slot and the symbol
+    /// whose address it holds.
+    pub fn refptrs(&self) -> &[(SymId, SymId)] {
+        &self.refptrs
     }
 
     /// The symbol of function `id`.

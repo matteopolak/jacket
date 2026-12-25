@@ -145,6 +145,14 @@ pub fn define_data(
         define_one_by_one(sink, program, symbols, pointer);
     }
 
+    for &(slot, to) in symbols.refptrs() {
+        let section = sink.section(SectionKind::Data, 8);
+        let at = sink.append(section, &[0; 8], 8);
+
+        sink.define(slot, section, at, 8);
+        sink.reloc(section, at, pointer, RelocTarget::Sym(to), 0);
+    }
+
     if let (Some(switch), Some(prepare)) = (symbols.fiber(false), symbols.fiber(true)) {
         use jaic::fiber::code;
 

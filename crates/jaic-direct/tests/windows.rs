@@ -250,3 +250,47 @@ fn windows_walks_the_stack_through_direct_frames() {
         "real Windows frames and unwind tables: ok"
     );
 }
+
+/// MinGW may auto-import a variable from a DLL that loads anywhere, so code reaches one that is
+/// not declared imported through a 64-bit pointer, never by a 32-bit relative address.
+#[test]
+fn mingw_reaches_a_foreign_variable_through_a_pointer() {
+    let dir = TempDir::new("direct-windows-refptr");
+    let source = r#"
+        c_runtime :: #system_library "libc";
+        _HUGE: float64 #elsewhere c_runtime;
+        renamed: float64 #elsewhere c_runtime "_HUGE";
+        read :: () -> float64 #program_export "read_huge" { return _HUGE + renamed; }
+        main :: () {}
+    "#;
+    let path = dir.join("data.obj");
+
+    jaic_direct::emit_objects(
+        &mut compile(source).out.program,
+        &jaic_native::Options {
+            target: Some("x86_64-w64-windows-gnu".parse().unwrap()),
+            ..Default::default()
+        },
+        &path,
+    )
+    .unwrap_or_else(|e| panic!("{e}"));
+
+    let bytes = std::fs::read(&path).unwrap();
+    let file = object::File::parse(&*bytes).unwrap();
+    let mut absolute = 0;
+
+    for section in file.sections() {
+        for (_, reloc) in section.relocations() {
+            let object::RelocationTarget::Symbol(index) = reloc.target() else {
+                continue;
+            };
+
+            if file.symbol_by_index(index).unwrap().name() == Ok("_HUGE") {
+                assert_eq!(reloc.size(), 64, "{reloc:?}");
+                absolute += 1;
+            }
+        }
+    }
+
+    assert_eq!(absolute, 1, "one pointer for both names");
+}
