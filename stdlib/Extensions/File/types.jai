@@ -29,6 +29,8 @@ Fs_Error :: enum u8 {
     UNSUPPORTED;
     // Anything else; `code` has the system's number.
     OTHER;
+    // There was no memory for what `read_all` or `read_text` was reading.
+    OUT_OF_MEMORY;
 }
 
 // What a failing call returns. `error` is `.NONE` when the call worked. `code` is the system's number (`errno`, or
