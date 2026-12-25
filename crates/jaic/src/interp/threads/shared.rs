@@ -347,11 +347,13 @@ impl native::Gate for Shared {
         let interp = self.holder.interp() as *mut Interp;
 
         drop(s);
-        // SAFETY: this thread holds the baton, so nothing else touches the interpreter, and
-        // `program` is the program the thunk was made for, alive while its interpreter is.
-        let (interp, program) = unsafe { (&mut *interp, &*(program as *const Program)) };
+        // SAFETY: `program` is the program the thunk was made for, alive while its interpreter is.
+        let program = unsafe { &*(program as *const Program) };
         let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-            f(&mut |func, args: &[u64]| interp.run_callback(program, func, args));
+            // The interpreter is borrowed for each procedure the callback runs, not for all of `f`,
+            // which may reach it another way between two of them.
+            // SAFETY: this thread holds the baton, so no other thread touches the interpreter.
+            f(&mut |func, args: &[u64]| unsafe { (*interp).run_callback(program, func, args) });
         }));
         let mut s = self.lock();
         // A cancelled thread (`WorkerCancelled`) has lost it to another one.
