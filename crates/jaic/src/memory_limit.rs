@@ -19,8 +19,11 @@
 
 use std::alloc::{GlobalAlloc, Layout, System};
 use std::collections::BTreeMap;
+use std::hash::BuildHasherDefault;
 use std::sync::atomic::{AtomicBool, AtomicIsize, AtomicU64, AtomicUsize, Ordering::Relaxed};
 use std::sync::{Mutex, MutexGuard, PoisonError};
+
+use jaic_syntax::fxhash::HashMap;
 
 /// Exit status of a process stopped by the limit.
 pub const EXIT_CODE: u8 = 120;
@@ -416,20 +419,49 @@ pub fn foreign_override(symbol: &str) -> Option<u64> {
 
 /// The blocks the replacements have handed out and not taken back, by address: the size asked
 /// for. A compile-time value's pointer into one keeps the block it points into (`sema::freeze`).
-static BLOCKS: Mutex<BTreeMap<usize, usize>> = Mutex::new(BTreeMap::new());
+struct Blocks {
+    /// Blocks handed out since the last [`heap_block`]. Most are freed before the next one asks,
+    /// and hashing costs less than keeping an order.
+    new: HashMap<usize, usize>,
+    /// The older blocks, in address order so that an address inside one finds it.
+    ordered: BTreeMap<usize, usize>,
+}
 
-fn blocks() -> MutexGuard<'static, BTreeMap<usize, usize>> {
+impl Blocks {
+    fn record(&mut self, address: usize, size: usize) {
+        self.new.insert(address, size);
+    }
+
+    fn forget(&mut self, address: usize) -> Option<usize> {
+        self.new
+            .remove(&address)
+            .or_else(|| self.ordered.remove(&address))
+    }
+
+    fn holding(&mut self, address: usize) -> Option<(usize, usize)> {
+        self.ordered.extend(self.new.drain());
+
+        let (&start, &size) = self.ordered.range(..=address).next_back()?;
+
+        (address - start <= size).then_some((start, size))
+    }
+}
+
+static BLOCKS: Mutex<Blocks> = Mutex::new(Blocks {
+    new: HashMap::with_hasher(BuildHasherDefault::new()),
+    ordered: BTreeMap::new(),
+});
+
+fn blocks() -> MutexGuard<'static, Blocks> {
     BLOCKS.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
 /// The start and requested size of the recorded block that holds `address`, one past its last
 /// byte included. A block that C code allocated by itself is not recorded.
 pub fn heap_block(address: u64) -> Option<(u64, u64)> {
-    let address = address as usize;
-    let blocks = blocks();
-    let (&start, &size) = blocks.range(..=address).next_back()?;
+    let (start, size) = blocks().holding(address as usize)?;
 
-    (address - start <= size).then_some((start as u64, size as u64))
+    Some((start as u64, size as u64))
 }
 
 /// The counting replacements for the C allocator functions every platform has. The platform
@@ -473,7 +505,7 @@ mod counted {
 
     pub(super) fn record(p: *mut c_void, size: usize) {
         if !p.is_null() {
-            super::blocks().insert(p as usize, size);
+            super::blocks().record(p as usize, size);
         }
     }
 
@@ -482,7 +514,7 @@ mod counted {
             return None;
         }
 
-        super::blocks().remove(&(p as usize))
+        super::blocks().forget(p as usize)
     }
 
     extern "C" fn counted_malloc(size: usize) -> *mut c_void {
