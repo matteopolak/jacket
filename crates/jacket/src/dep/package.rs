@@ -81,11 +81,17 @@ fn published(member: &jacket_config::workspace::Member) -> Result<bool, String> 
 /// The package names of the workspace at `checkout` that can be depended on; empty when it is
 /// not a workspace. A member whose `jacket.toml` is invalid is an error.
 pub fn member_names(checkout: &Path) -> Result<Vec<String>, String> {
-    let Ok(found) = jacket_config::workspace::members(&jacket_config::Disk, checkout) else {
-        return Ok(Vec::new());
-    };
+    published_names(members_of(checkout)?)
+}
 
-    published_names(found)
+/// The members of the workspace at `checkout`: none without a `jacket.toml`, and an error when
+/// it or a member's is invalid.
+fn members_of(checkout: &Path) -> Result<Vec<jacket_config::workspace::Member>, String> {
+    if !checkout.join(jacket_config::FILE_NAME).is_file() {
+        return Ok(Vec::new());
+    }
+
+    jacket_config::workspace::members(&jacket_config::Disk, checkout).map_err(|e| e.to_string())
 }
 
 /// The names of the members that are offered as dependencies.
@@ -108,8 +114,7 @@ fn published_names(members: Vec<jacket_config::workspace::Member>) -> Result<Vec
 /// `jacket.toml`. A module is imported by its folder's name, so a member's folder must be
 /// called `name`.
 pub fn find_member(checkout: &Path, name: &str) -> Result<String, String> {
-    let members =
-        jacket_config::workspace::members(&jacket_config::Disk, checkout).unwrap_or_default();
+    let members = members_of(checkout)?;
 
     if let Some(member) = members.iter().find(|m| m.name == name) {
         if !published(member)? {
@@ -334,6 +339,26 @@ pub fn import_below_root<'a>(module: &'a str, roots: &[String]) -> Option<&'a st
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_member_with_an_invalid_manifest_is_named_not_left_out() {
+        let dir = test_support::TempDir::new("dep-member-invalid");
+
+        dir.write("jacket.toml", "[workspace]\nmembers = [\"a\", \"b\"]\n");
+        dir.write("a/jacket.toml", "[package]\nname = \"a\"\n");
+        dir.write("a/module.jai", "");
+        dir.write("b/jacket.toml", "[package\n");
+
+        for error in [
+            member_names(&dir).unwrap_err(),
+            find_member(&dir, "a").unwrap_err(),
+        ] {
+            assert!(
+                error.contains("b/jacket.toml") || error.contains("b\\jacket.toml"),
+                "{error}"
+            );
+        }
+    }
 
     #[test]
     fn only_package_dependencies_and_import_folders_are_read() {
