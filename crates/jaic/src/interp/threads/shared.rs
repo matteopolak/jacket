@@ -627,6 +627,23 @@ mod native_handoff_tests {
             self.shared.leave_native(me);
         }
 
+        /// What running code does between two of its steps: a callback that waits for the baton
+        /// gets it, as `offer_baton` gives it one. A call into C alone does not promise that.
+        fn offer(&self) {
+            if !self.shared.holder.callback_waiting() {
+                return;
+            }
+
+            let mut s = self.shared.lock();
+            let me = s.current().expect("the caller holds the baton");
+
+            s.set_current(None);
+            s.last = me;
+            s.pick();
+            self.shared.cv.notify_all();
+            drop(self.shared.acquire(s, me));
+        }
+
         /// C calls a Jai procedure on this thread, which itself calls C.
         fn callback(&self) {
             let program = std::ptr::from_ref(&self.program) as u64;
@@ -654,8 +671,11 @@ mod native_handoff_tests {
         3000
     };
 
-    /// Runs `main` on the thread that holds the baton until the threads C started are done, and
+    /// Runs `main` on the thread that holds the baton while the threads C started call back, and
     /// checks that no turn was lost. `main` returns how often it computed.
+    ///
+    /// The turns are bounded and the rest is waited for in C: a thread that takes the
+    /// scheduler's lock over and over can keep the others from it for as long as it likes.
     fn while_c_calls_back(main: impl Fn(&Handoff) -> u64) {
         let mut interp = Box::new(Interp::native(crate::layout::DataLayout::host()));
         let handoff = Handoff::new(&mut interp);
@@ -666,12 +686,16 @@ mod native_handoff_tests {
                 .map(|_| scope.spawn(|| (0..CALLBACKS).for_each(|_| handoff.callback())))
                 .collect();
 
-            while !threads
-                .iter()
-                .all(std::thread::ScopedJoinHandle::is_finished)
-            {
+            for _ in 0..CALLBACKS {
                 turns += main(&handoff);
+                handoff.offer();
             }
+
+            handoff.call(true, || {
+                for thread in threads {
+                    thread.join().unwrap();
+                }
+            });
         });
 
         assert_eq!(handoff.count(), turns + THREADS * CALLBACKS * 2);
