@@ -1,4 +1,5 @@
 //! Lowering of straight-line instructions: calls, arithmetic, loads, stores and address math.
+use super::super::calls::{UNPACKED_CALL, packed_widths};
 use super::super::{divides, mask, shift_of};
 use super::build::{Address, Builder, Known, Offset, imm};
 use super::op::{NO_LOC, Op};
@@ -437,7 +438,7 @@ impl Builder<'_> {
                         }
                     }
                     Inst::Call(call)
-                        if let ir::Callee::Indirect(target, _) = call.callee
+                        if let ir::Callee::Indirect(target, ref sig) = call.callee
                             && u16::try_from(call.args.len()).is_ok()
                             && u16::try_from(call.results.len()).is_ok() =>
                     {
@@ -446,7 +447,15 @@ impl Builder<'_> {
                         self.pool.push(NO_LOC);
                         self.pool.extend(call.args.iter().map(|v| v.0));
                         self.pool.extend(call.results.iter().map(|v| v.0));
-                        self.pool.extend([bi as u32, ii as u32]);
+
+                        let widths = packed_widths(sig).unwrap_or(UNPACKED_CALL);
+
+                        self.pool.extend([
+                            bi as u32,
+                            ii as u32,
+                            widths as u32,
+                            (widths >> 32) as u32,
+                        ]);
                         Op::CallPointer {
                             target: target.0,
                             at,

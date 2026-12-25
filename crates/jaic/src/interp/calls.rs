@@ -21,6 +21,30 @@ fn same_widths(program: &Program, id: FuncId, through: &ir::Sig) -> bool {
     func.is_none_or(|f| f.sig.params == through.params && f.sig.returns == through.returns)
 }
 
+/// The widths `sig` passes as one number, four bits each: calls compare it instead of the lists.
+/// `None` when they do not fit.
+pub(super) fn packed_widths(sig: &ir::Sig) -> Option<u64> {
+    // Stands between the parameters and the results; the types count from one.
+    const RESULTS: u64 = 15;
+
+    if sig.params.len() + sig.returns.len() + 1 > 16 {
+        return None;
+    }
+
+    let types = |list: &[ir::Ty]| list.iter().map(|&ty| ty as u64 + 1).collect::<Vec<_>>();
+
+    let digits = types(&sig.params)
+        .into_iter()
+        .chain([RESULTS])
+        .chain(types(&sig.returns));
+
+    Some(digits.fold(0, |packed, digit| packed << 4 | digit))
+}
+
+/// What a call keeps when its widths do not fit. No procedure has it, so such a call compares the
+/// signatures.
+pub(super) const UNPACKED_CALL: u64 = u64::MAX;
+
 /// Where the stacks go back to when a fault ends a run (`Interp::guarded`).
 pub(super) struct Floor {
     pub(super) sp: u64,
@@ -422,7 +446,8 @@ impl Interp {
     }
 
     /// Call through the procedure value `address`: arguments and results as for `call_by_name`,
-    /// followed in `pool` by the block and index of the call in `func`.
+    /// followed in `pool` by the block and index of the call in `func` and the halves of its
+    /// `packed_widths`.
     #[inline(never)]
     #[expect(
         clippy::too_many_arguments,
@@ -438,14 +463,25 @@ impl Interp {
         nargs: usize,
         nrets: usize,
     ) -> Res<()> {
-        let [block, inst] = [pool[nargs + nrets], pool[nargs + nrets + 1]];
+        let id = self.func_of(address);
+        let &[block, inst, low, high] = &pool[nargs + nrets..nargs + nrets + 4] else {
+            unreachable!("`code::build` puts four words after the registers")
+        };
+
+        // A procedure that ran has its widths in its frame.
+        if let Some(id) = id
+            && let Some(Some(frame)) = self.frames.get(id.0 as usize)
+            && frame.widths == (u64::from(high) << 32 | u64::from(low))
+        {
+            return self.call_by_name(program, regs, pool, id.0, nargs, nrets);
+        }
+
         let ir::Inst::Call(call) = &func.blocks[block as usize].insts[inst as usize] else {
             unreachable!("`code::build` names the call")
         };
         let ir::Callee::Indirect(_, sig) = &call.callee else {
             unreachable!("`code::build` names an indirect call")
         };
-        let id = self.func_of(address);
 
         if let Some(id) = id
             && same_widths(program, id, sig)
@@ -971,5 +1007,48 @@ impl Interp {
         }
 
         Ok(Rets::default())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::packed_widths;
+    use crate::ir::{Conv, Sig, Ty};
+
+    fn sig(params: &[Ty], returns: &[Ty]) -> Sig {
+        Sig {
+            params: params.to_vec(),
+            returns: returns.to_vec(),
+            conv: Conv::Jai,
+            c_varargs: false,
+            c_fixed: 0,
+            c_abi: None,
+        }
+    }
+
+    #[test]
+    fn packed_widths_tell_signatures_apart() {
+        let lists: [&[Ty]; 5] = [
+            &[],
+            &[Ty::I8],
+            &[Ty::I64],
+            &[Ty::I8, Ty::I8],
+            &[Ty::I8, Ty::Ptr],
+        ];
+        let mut seen = crate::fxhash::HashSet::default();
+
+        for params in lists {
+            for returns in lists {
+                assert!(seen.insert(packed_widths(&sig(params, returns)).unwrap()));
+            }
+        }
+    }
+
+    #[test]
+    fn a_signature_that_does_not_fit_has_no_packed_widths() {
+        assert!(
+            packed_widths(&sig(&[Ty::F128; 15], &[])).is_some_and(|w| w != super::UNPACKED_CALL)
+        );
+        assert_eq!(packed_widths(&sig(&[Ty::I8; 15], &[Ty::I8])), None);
     }
 }

@@ -1,4 +1,5 @@
 //! Call frames, the value stack and the saved execution state of a suspended run.
+use super::calls::packed_widths;
 use super::inline::{Inlined, Reach, inline_calls};
 use super::{Call, Interp, Res, code, last_error, profile};
 use crate::ir::{self, FuncId, Program};
@@ -14,6 +15,8 @@ pub(super) struct Frame {
     pub(super) node_size: u64,
     /// The body in the interpreter's form (`code.rs`).
     pub(super) code: code::Code,
+    /// The `packed_widths` of the procedure's signature, 0 when they do not fit.
+    pub(super) widths: u64,
     /// The procedure with the calls to `inline` procedures built into it, which `code` was made
     /// from (`inline.rs`); `None` when the procedure's own IR was.
     pub(super) built: Option<Box<ir::Func>>,
@@ -408,6 +411,7 @@ impl Interp {
             align: frame_align,
             node_size,
             code,
+            widths: packed_widths(&original.sig).unwrap_or(0),
             built,
             calls: std::cell::Cell::new(calls),
             more,

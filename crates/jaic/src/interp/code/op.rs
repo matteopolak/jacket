@@ -283,7 +283,8 @@ pub(in crate::interp) enum Op {
         nrets: u16,
     },
     /// Call through the procedure value in `target`. `at` is as for `Call`, followed by the
-    /// block and index of the IR call, which has the signature.
+    /// block and index of the IR call, which has the signature, and the halves of its
+    /// `packed_widths`.
     CallPointer {
         target: u32,
         at: u32,
