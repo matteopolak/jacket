@@ -76,7 +76,7 @@ get_scalar :: (r: *Byte_Reader, f: *Field_Codec, kind: Wire_Kind, p: *u8) {
         case .QFLOAT; (<<cast(*float) p) = cast(float) get_svarint(r) * f.step;
         case .QUAT3; (<<cast(*Quat) p) = unpack_quaternion(get_fixed32(r));
         case .ENTITY;
-            id := cast(u32) get_varint(r);
+            id := get_varint32(r);
             entity: Entity;
 
             if wire_map.entity_from_wire entity = wire_map.entity_from_wire(wire_map.user, id);

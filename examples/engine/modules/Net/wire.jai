@@ -10,6 +10,9 @@ Wire_Type :: enum u8 {
     FIXED32 :: 5;
 }
 
+// The largest field number protobuf allows.
+MAX_FIELD_NUMBER :: (1 << 29) - 1;
+
 // Appends bytes to a growing buffer.
 Byte_Writer :: struct {
     data: [..] u8;
@@ -125,7 +128,8 @@ end_block :: (w: *Byte_Writer, mark: s64) {
 }
 
 // Reads bytes from a buffer. A read past the end sets `failed` and returns zeros, so a decoder can
-// run to the end of a damaged packet and check once.
+// run to the end of a damaged packet and check once. The bytes come from the other side, which may be
+// hostile: a length or number that cannot be right fails the same way.
 Byte_Reader :: struct {
     data: [] u8;
     position: s64;
@@ -177,6 +181,18 @@ get_varint :: (r: *Byte_Reader) -> u64 {
     return 0;
 }
 
+// Reads a varint that must fit 32 bits; a larger one is damage.
+get_varint32 :: (r: *Byte_Reader) -> u32 {
+    value := get_varint(r);
+
+    if value > 0xFFFF_FFFF {
+        r.failed = true;
+        return 0;
+    }
+
+    return cast(u32) value;
+}
+
 // Reads a zigzag-encoded signed varint.
 get_svarint :: inline (r: *Byte_Reader) -> s64 {
     return unzigzag(get_varint(r));
@@ -211,7 +227,7 @@ get_fixed64 :: (r: *Byte_Reader) -> u64 {
 
 // Reads `count` bytes as a view into the buffer.
 get_bytes :: (r: *Byte_Reader, count: s64) -> [] u8 {
-    if count < 0 || r.position + count > r.data.count {
+    if count < 0 || count > r.data.count - r.position {
         r.failed = true;
         return .[];
     }
@@ -225,8 +241,15 @@ get_bytes :: (r: *Byte_Reader, count: s64) -> [] u8 {
 }
 
 // Reads a length-delimited block (the length, then that many bytes).
-get_block :: inline (r: *Byte_Reader) -> [] u8 {
-    return get_bytes(r, cast(s64) get_varint(r));
+get_block :: (r: *Byte_Reader) -> [] u8 {
+    length := get_varint(r);
+
+    if length > cast(u64) (r.data.count - r.position) {
+        r.failed = true;
+        return .[];
+    }
+
+    return get_bytes(r, cast(s64) length);
 }
 
 // Reads a field tag; `number` is 0 when the input is exhausted or damaged.
@@ -234,9 +257,14 @@ get_tag :: (r: *Byte_Reader) -> number: u32, type: Wire_Type {
     if !more(r) return 0, .VARINT;
 
     tag := get_varint(r);
+    number := tag >> 3;
+    type := cast(Wire_Type) (tag & 7);
+    known := type == .VARINT || type == .FIXED64 || type == .LENGTH || type == .FIXED32;
+
+    if number == 0 || number > MAX_FIELD_NUMBER || !known r.failed = true;
     if r.failed return 0, .VARINT;
 
-    return cast(u32) (tag >> 3), cast(Wire_Type) (tag & 7);
+    return cast(u32) number, type;
 }
 
 // Skips the value of a field whose tag was just read.

@@ -58,7 +58,7 @@ client_handle_packet :: (net: *Net, data: [] u8) {
             push_allocator(temp);
 
             welcome, error := Proto.decode(Env.Welcome, body);
-            if error.kind != .NONE return;
+            if error.kind != .NONE || welcome.tick_rate > 0x7FFF_FFFF return;
 
             why := compare_schema(*net.schema, welcome.components);
 
@@ -255,9 +255,9 @@ apply_spawn :: (net: *Net, body: [] u8) {
         number, type := get_tag(*r);
         if number == 0 break;
 
-        if number == 1 && type == .VARINT id = cast(u32) get_varint(*r);
-        else if number == 2 && type == .VARINT owner = cast(u32) get_varint(*r);
-        else if number == 3 && type == .VARINT tick = cast(u32) get_varint(*r);
+        if number == 1 && type == .VARINT id = get_varint32(*r);
+        else if number == 2 && type == .VARINT owner = get_varint32(*r);
+        else if number == 3 && type == .VARINT tick = get_varint32(*r);
         else if number == 4 && type == .LENGTH array_add(*updates, get_block(*r));
         else skip_value(*r, type);
     }
@@ -265,6 +265,7 @@ apply_spawn :: (net: *Net, body: [] u8) {
     if r.failed || id == 0 return;
 
     slot := id_slot(id);
+    if slot == NO_SLOT return;
     if net.remote.count <= slot array_resize(*net.remote, slot + 1);
 
     ce := *net.remote[slot];
@@ -318,10 +319,12 @@ apply_despawn :: (net: *Net, body: [] u8) {
 
     while more(*r) {
         number, type := get_tag(*r);
-        if number == 1 && type == .VARINT id = cast(u32) get_varint(*r);
+        if number == 1 && type == .VARINT id = get_varint32(*r);
         else if number == 0 break;
         else skip_value(*r, type);
     }
+
+    if r.failed return;
 
     ce := net_remote(net, id);
     if !ce return;
@@ -380,12 +383,12 @@ apply_component_updates :: (net: *Net, state: *Entity_State, base: *Entity_State
             number, type := get_tag(*r);
             if number == 0 break;
 
-            if number == 1 && type == .VARINT index = cast(u32) get_varint(*r);
+            if number == 1 && type == .VARINT index = get_varint32(*r);
             else if number == 2 && type == .LENGTH data = get_block(*r);
             else skip_value(*r, type);
         }
 
-        if index == 0 || index > cast(u32) schema.components.count continue;
+        if r.failed || index == 0 || index > cast(u32) schema.components.count continue;
 
         i := cast(s64) index - 1;
 
@@ -426,10 +429,10 @@ apply_snapshot :: (net: *Net, body: [] u8) {
         number, type := get_tag(*r);
         if number == 0 break;
 
-        if number == 1 && type == .VARINT tick = cast(u32) get_varint(*r);
-        else if number == 2 && type == .VARINT input_tick = cast(u32) get_varint(*r);
+        if number == 1 && type == .VARINT tick = get_varint32(*r);
+        else if number == 2 && type == .VARINT input_tick = get_varint32(*r);
         else if number == 3 && type == .FIXED64 time = bits_double(get_fixed64(*r));
-        else if number == 5 && type == .VARINT sequence = cast(u32) get_varint(*r);
+        else if number == 5 && type == .VARINT sequence = get_varint32(*r);
         else if number == 4 && type == .LENGTH array_add(*raw, get_block(*r));
         else skip_value(*r, type);
     }
@@ -464,12 +467,14 @@ apply_snapshot :: (net: *Net, body: [] u8) {
             number, type := get_tag(*er);
             if number == 0 break;
 
-            if number == 1 && type == .VARINT id = cast(u32) get_varint(*er);
-            else if number == 2 && type == .VARINT baseline_tick = cast(u32) get_varint(*er);
+            if number == 1 && type == .VARINT id = get_varint32(*er);
+            else if number == 2 && type == .VARINT baseline_tick = get_varint32(*er);
             else if number == 3 && type == .LENGTH array_add(*updates, get_block(*er));
-            else if number == 4 && type == .VARINT array_add(*removed, cast(u32) get_varint(*er));
+            else if number == 4 && type == .VARINT array_add(*removed, get_varint32(*er));
             else skip_value(*er, type);
         }
+
+        if er.failed continue;
 
         ce := net_remote(net, id);
         if !ce continue;

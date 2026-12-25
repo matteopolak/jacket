@@ -629,6 +629,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - Engine: saving a scene or prefab keeps what prefab instances changed, and a failed save leaves the old file.
 - Engine: bodies wake when what they rest on is removed, and collision end events come once.
 - Engine: clients reconnect to a restarted server, and a lost packet no longer stalls the reliable channel.
+- Engine: a malformed network packet no longer stops a server or client.
 
 ## [0.47.0] - 2026-12-19
 

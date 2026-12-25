@@ -421,6 +421,10 @@ assign_net_ids :: (net: *Net) {
     }
 }
 
+// What `id_slot` gives for an id that has none.
+NO_SLOT: u32 : 0xFFFF_FFFF;
+
+// The entity table slot in a network id: the low 20 bits, which count from 1.
 id_slot :: inline (id: u32) -> u32 {
     return (id & 0xF_FFFF) - 1;
 }
