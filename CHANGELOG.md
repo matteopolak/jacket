@@ -591,6 +591,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - `jacket test --accept` no longer passes a golden whose program a signal ended.
 - A misspelled `stack-size`, `entry` or `gc-sections` key in `jacket.toml` gets a suggestion.
 - A dependency with an invalid requirement of its own is an error instead of being ignored.
+- `jacket migrate --apply` refuses to overwrite a file git ignores.
 
 #### Examples
 

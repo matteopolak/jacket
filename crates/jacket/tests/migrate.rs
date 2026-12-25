@@ -1200,3 +1200,19 @@ fn a_file_loaded_from_outside_the_work_tree_is_guarded_by_its_own_repository() {
         text(&out)
     );
 }
+
+#[test]
+fn apply_leaves_a_file_git_ignores_alone() {
+    let dir = scratch("migrate-ignored");
+
+    git(&dir, &["init", "-q"]);
+    std::fs::write(dir.join(".gitignore"), "main.jai\n").unwrap();
+    std::fs::write(dir.join("main.jai"), OLD).unwrap();
+    git(&dir, &["add", "-A"]);
+    git(&dir, &["commit", "-q", "-m", "init"]);
+
+    let out = migrate(&dir, &["--apply", "main.jai"]);
+
+    assert!(!out.status.success(), "{}", text(&out));
+    assert_eq!(std::fs::read_to_string(dir.join("main.jai")).unwrap(), OLD);
+}

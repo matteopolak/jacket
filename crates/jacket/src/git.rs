@@ -287,42 +287,60 @@ impl<'a> Repo<'a> {
     }
 
     /// Whether the checkout of the submodule at `path` holds anything that removing it would
-    /// lose: uncommitted changes, or a checked out commit that no remote or tag has.
+    /// lose: uncommitted changes, or a commit of any branch or stash that no remote or tag has.
     pub fn own_work(&self, dir: &Path, path: &SubPath) -> Result<bool> {
         let sub = path.under(dir);
-        let checkout = Repo::at(&sub);
+        let status = [
+            "status",
+            "--porcelain",
+            "--untracked-files=normal",
+            "--ignore-submodules=none",
+        ];
 
-        if !checkout.ask(&["status", "--porcelain"])?.trim().is_empty() {
+        if !Repo::at(&sub).ask(&status)?.trim().is_empty() {
             return Ok(true);
         }
 
-        let head = checkout.ask(&["rev-parse", "HEAD"])?;
+        self.unpushed(path, &Repo::at(&sub))
+    }
+
+    /// Whether `clone`, the submodule at `path` or its git folder, has a commit of its own.
+    pub fn unpushed(&self, path: &SubPath, clone: &Repo) -> Result<bool> {
         // The pin the project records is the dependency's, though no branch may hold it any more.
-        let recorded = self.ask(&["rev-parse", &format!("HEAD:{path}")]).ok();
-
-        if recorded.is_some_and(|recorded| recorded.trim() == head.trim()) {
-            return Ok(false);
-        }
-
-        let unpushed = checkout.ask(&[
+        let pins: Vec<CommitId> = [format!("HEAD:./{path}"), format!(":./{path}")]
+            .iter()
+            .filter_map(|spec| self.ask(&["rev-parse", "--verify", "--quiet", spec]).ok())
+            .filter_map(|id| clone.commit_of(&Revision::from(&CommitId::parse(id.trim()).ok()?)))
+            .collect();
+        let mut args = vec![
             "rev-list",
             "--max-count=1",
             "HEAD",
+            "--all",
             "--not",
             "--remotes",
             "--tags",
-        ])?;
+        ];
 
-        Ok(!unpushed.trim().is_empty())
+        args.extend(pins.iter().map(CommitId::as_str));
+        Ok(!clone.ask(&args)?.trim().is_empty())
     }
 
-    /// The files under `targets` with staged, unstaged or untracked changes (`status -z`).
+    /// The git folder of the checkout in this folder.
+    pub fn git_dir(&self) -> Result<PathBuf> {
+        self.ask(&["rev-parse", "--absolute-git-dir"])
+            .map(|text| PathBuf::from(text.trim()))
+    }
+
+    /// The files under `targets` with staged or unstaged changes, untracked or ignored
+    /// (`status -z`).
     pub fn dirty(&self, targets: &[&Path]) -> Result<Vec<String>> {
         let mut args = vec![
             "status",
             "--porcelain=v1",
             "-z",
             "--untracked-files=all",
+            "--ignored=matching",
             "--",
         ];
         let targets: Vec<String> = targets.iter().map(|t| t.display().to_string()).collect();
