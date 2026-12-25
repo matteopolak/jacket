@@ -13,7 +13,7 @@
 // game registers is saved without code. What is written:
 //  - integers, floats, bools, strings (interned again on load), enums by name, `enum_flags` as a list of names;
 //  - structs as objects and fixed or resizable arrays as lists; `Vec2/3/4`, `Quat`, the matrices
-//    (column by column) as flat lists of numbers;
+//    (column by column) as flat lists of numbers (a number that is not finite is written as 0);
 //  - `Entity` references as the scene-local `id` of the entity (-1: none), remapped when loading;
 //  - asset handles as the asset's name, found again by name. Every `Handle(T)` of a registered asset
 //    type (see asset_types.jai); a name that is a file of the type's extensions is loaded on demand.
@@ -597,6 +597,12 @@ name_less :: (a: string, b: string) -> bool {
     return a.count < b.count;
 }
 
+// The number node for a float: 0 when it is not finite, which JSON cannot hold.
+float_node :: (value: float32) -> Value {
+    if value != value || abs(value) > FLOAT_MAX return number_node(Json.to_json(0.0));
+    return number_node(Json.to_json(value));
+}
+
 // The number node for a float, written as the shortest text that reads back to the same value.
 number_node :: (text: string) -> Value {
     node: Value;
@@ -614,11 +620,7 @@ write_value :: (writer: *Writer, info: *Type_Info, data: *u8) -> Value {
             return Json.json_uint(read_unsigned(info.runtime_size, data));
 
         case .FLOAT;
-            if info.runtime_size == 4 {
-                value := (cast(*float32) data).*;
-                if value != value || abs(value) > FLOAT_MAX return number_node(Json.to_json(0.0));
-                return number_node(Json.to_json(value));
-            }
+            if info.runtime_size == 4 return float_node((cast(*float32) data).*);
 
             value := (cast(*float64) data).*;
             if value != value || abs(value) > DFLOAT_MAX return number_node(Json.to_json(0.0));
@@ -706,10 +708,7 @@ write_struct :: (writer: *Writer, info: *Type_Info_Struct, data: *u8) -> Value {
     if is_float_list(cast(*Type_Info) info) {
         list := Json.json_array();
 
-        for 0..info.runtime_size / 4 - 1 {
-            value := (cast(*float32) data)[it];
-            Json.push(*list, number_node(Json.to_json(value)));
-        }
+        for 0..info.runtime_size / 4 - 1 Json.push(*list, float_node((cast(*float32) data)[it]));
 
         return list;
     }

@@ -755,3 +755,38 @@ scene_save_as :: (game: *Game, e: Entity, name: string, path: string) -> bool {
     if ends_with(name, ".prefab") return is_valid(save_prefab(game, e, name));
     return save_scene(*game.world, *game.assets, path);
 }
+
+scene_vectors_that_are_not_finite_still_load :: (t: *Test) {
+    zero := 0.0;
+    nan := zero / zero;
+    infinity := 1 / zero;
+
+    game := scene_headless();
+
+    defer destroy_game(game);
+    spawn_with(*game.world, Transform.{ position = Vec3.{ nan, infinity, 3 }, scale = Vec3.{ 2, -infinity, 2 } });
+
+    json := scene_to_string(*game.world, *game.assets);
+    toml := save_scene_toml(*game.world, *game.assets);
+
+    defer {
+        Basic.free(json.data);
+        Basic.free(toml.data);
+    }
+
+    for text, form: string.[json, toml] {
+        other := scene_headless();
+
+        defer destroy_game(other);
+        loaded := ifx form == 1 then load_scene_toml(other, text) else load_scene(other, text);
+
+        assert(loaded.ok);
+        expect_equal(loaded.warnings, 0);
+
+        // As for a lone number: what is not finite becomes 0, and the rest of the vector is kept.
+        place := get(*other.world, loaded.entities[0], Transform);
+
+        expect(place.position == Vec3.{ 0, 0, 3 }, tprint("position %", place.position));
+        expect(place.scale == Vec3.{ 2, 0, 2 }, tprint("scale %", place.scale));
+    }
+} @test
