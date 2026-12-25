@@ -637,17 +637,45 @@ impl<E: Emit> X64Lower<'_, E> {
         let ty = cx.ty(results[1]);
         let size = size_of(ty);
 
-        cx.use_reg_in(self, args[1], RAX);
+        self.bits_into(cx, args[1], RAX);
 
         let p = self.int_use(cx, args[0]);
         let n = self.int_use(cx, args[2]);
         let ok = gpr(cx.def_reg(self, results[0]));
+        let float = self.float_of(cx, results[1], RAX);
 
-        cx.def_in(self, results[1], RAX);
         self.e.lock_cmpxchg(size, &Mem::base(p, 0), n);
         self.e.setcc(Cond::E, ok);
         self.e.movzx_rr(Size::B1, ok, ok);
         self.ext(ty, Gpr::RAX);
+
+        if let Some(d) = float {
+            self.e.fbits_from_gpr(prec(ty), d, Gpr::RAX);
+        }
+    }
+
+    /// The bits of `v` in the general register `r`, whatever its class.
+    fn bits_into(&mut self, cx: &mut FuncCx<'_>, v: Val, r: PReg) {
+        if RegClass::of(cx.ty(v)) == RegClass::Int {
+            cx.use_reg_in(self, v, r);
+        } else {
+            cx.take_reg(self, r);
+
+            let from = self.int_use(cx, v);
+
+            self.e.mov_rr(Size::B8, gpr(r), from);
+        }
+    }
+
+    /// Defines `v`, whose bits the instruction leaves in `r`: in `r` itself, or for a float in
+    /// the register returned, which the caller then moves them to.
+    fn float_of(&mut self, cx: &mut FuncCx<'_>, v: Val, r: PReg) -> Option<Xmm> {
+        if RegClass::of(cx.ty(v)) == RegClass::Int {
+            cx.def_in(self, v, r);
+            return None;
+        }
+
+        Some(xmm(cx.def_reg(self, v)))
     }
 
     /// `(ptr, value, ..) -> previous`: `*ptr = op(*ptr, value)` atomically.
@@ -686,9 +714,10 @@ impl<E: Emit> X64Lower<'_, E> {
             }
             AtomicOp::And | AtomicOp::Or | AtomicOp::Xor => {
                 cx.use_reg_in(self, args[0], RDX);
-                cx.use_reg_in(self, args[1], RCX);
+                self.bits_into(cx, args[1], RCX);
                 cx.clobber(self, RegSet::of(&[RAX]));
-                cx.def_in(self, result, RAX);
+
+                let float = self.float_of(cx, result, RAX);
 
                 let m = Mem::base(Gpr::RDX, 0);
                 let again = self.e.label();
@@ -710,6 +739,10 @@ impl<E: Emit> X64Lower<'_, E> {
                 self.e.lock_cmpxchg(size, &m, Gpr::R11);
                 self.e.jcc(Cond::Ne, again);
                 self.ext(ty, Gpr::RAX);
+
+                if let Some(d) = float {
+                    self.e.fbits_from_gpr(prec(ty), d, Gpr::RAX);
+                }
             }
         }
     }

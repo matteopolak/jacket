@@ -32,7 +32,8 @@ impl<E: Emit> Lower<'_, '_, E> {
             Intrinsic::Memcmp => self.memcmp(call),
             Intrinsic::CompareAndSwap | Intrinsic::AtomicCas(..) => {
                 // One thread: a plain load, compare and store.
-                let ty = self.ty(args[1]);
+                // A float is compared, and kept, as its bits.
+                let ty = bits_ty(self.ty(args[1]));
                 let p = self.in_local(args[0]);
                 let old = self.temp(self.sh.wty(ty));
 
@@ -47,12 +48,13 @@ impl<E: Emit> Lower<'_, '_, E> {
                 self.e.local_tee(ok);
                 self.e.if_(None);
                 self.e.local_get(p);
-                self.push(args[2]);
+                self.push_as_bits(args[2]);
                 self.e.mem(self.store_kind(ty), 0);
                 self.e.end();
                 self.e.local_get(ok);
                 self.result(call, 0);
                 self.e.local_get(old);
+                self.bits_as(self.ty(args[1]));
                 self.result(call, 1);
             }
             Intrinsic::AtomicLoad(_) | Intrinsic::VolatileLoad => {
@@ -70,7 +72,7 @@ impl<E: Emit> Lower<'_, '_, E> {
                 self.e.mem(self.store_kind(ty), off);
             }
             Intrinsic::AtomicRmw(op, _) => {
-                let ty = self.ty(args[1]);
+                let ty = bits_ty(self.ty(args[1]));
                 let w = self.sh.wty(ty);
                 let ops = int_ops(w);
                 let p = self.in_local(args[0]);
@@ -85,7 +87,7 @@ impl<E: Emit> Lower<'_, '_, E> {
                     self.e.local_get(old);
                 }
 
-                self.push(args[1]);
+                self.push_as_bits(args[1]);
 
                 match op {
                     AtomicOp::Xchg => {}
@@ -98,6 +100,7 @@ impl<E: Emit> Lower<'_, '_, E> {
 
                 self.e.mem(self.store_kind(ty), 0);
                 self.e.local_get(old);
+                self.bits_as(self.ty(args[1]));
                 self.result(call, 0);
             }
             Intrinsic::DebugBreak => self.e.op(Op::Unreachable),
@@ -274,10 +277,30 @@ impl<E: Emit> Lower<'_, '_, E> {
             self.e.op(Op::I32And);
             self.push_zext(b);
         } else {
-            self.push(b);
+            self.push_as_bits(b);
         }
 
         self.e.op(ops.eq);
+    }
+
+    /// `v`, a float as the integer of its bits.
+    fn push_as_bits(&mut self, v: Val) {
+        self.push(v);
+
+        match self.ty(v) {
+            Ty::F32 => self.e.op(Op::I32ReinterpretF32),
+            Ty::F64 => self.e.op(Op::I64ReinterpretF64),
+            _ => {}
+        }
+    }
+
+    /// The integer bits on the stack as a value of type `ty`.
+    fn bits_as(&mut self, ty: Ty) {
+        match ty {
+            Ty::F32 => self.e.op(Op::F32ReinterpretI32),
+            Ty::F64 => self.e.op(Op::F64ReinterpretI64),
+            _ => {}
+        }
     }
 
     pub(super) fn push_i64(&mut self, v: Val) {
@@ -887,5 +910,14 @@ impl<E: Emit> Lower<'_, '_, E> {
         });
         self.e.local_get(m);
         self.result(call, 0);
+    }
+}
+
+/// The integer type of the same width as `ty`, when `ty` is a float.
+fn bits_ty(ty: Ty) -> Ty {
+    match ty {
+        Ty::F32 => Ty::I32,
+        Ty::F64 => Ty::I64,
+        _ => ty,
     }
 }
