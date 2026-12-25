@@ -255,6 +255,26 @@ class TrainingEvidenceTests(unittest.TestCase):
             self.assertEqual(Path(used["LLVM_PROFILE_FILE"]).parent, root / "work/unused-profiles")
         self.assertEqual(Path(fill[1]["JACKET_BINDGEN"]).parent, root / "work/generator")
 
+    def test_the_bindings_of_a_mac_archive_are_built_for_the_oldest_macos_it_runs_on(self):
+        for machine, oldest in (("arm64", "11.0"), ("x86_64", "10.12")):
+            with self.subTest(machine), tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                for program in ("i/jaic", "dist/jacket"):
+                    (root / program).parent.mkdir()
+                    (root / program).touch()
+                used = []
+
+                def run(cmd, env=None, **kw):
+                    used.append(env.get("MACOSX_DEPLOYMENT_TARGET"))
+                    (root / "bindings").mkdir(exist_ok=True)
+
+                with mock.patch.object(build_pgo, "ROOT", root), mock.patch.object(build_pgo, "run", side_effect=run), \
+                        mock.patch.object(build_pgo.sys, "platform", "darwin"), \
+                        mock.patch.object(build_pgo.platform, "machine", return_value=machine):
+                    with build_pgo.shipped_bindings(root / "i/jaic", root / "dist/jacket", root / "w", {}):
+                        pass
+                self.assertEqual(used, [oldest, oldest])
+
     def test_a_failed_training_keeps_no_bindings(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

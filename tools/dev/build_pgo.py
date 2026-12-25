@@ -25,6 +25,7 @@ import argparse
 import contextlib
 import json
 import os
+import platform
 import shutil
 import subprocess
 import sys
@@ -251,6 +252,10 @@ def shipped_bindings(jaic, jacket, work, env):
     # jacket starts only the tools beside itself, as in an archive.
     beside = Path(jaic).parent / f"jacket{EXE}"
     shutil.copy2(jacket, beside)
+    # The libraries the recipes build go into the archive: for the oldest macOS its programs run on,
+    # as tools/ci/package_release.sh builds the others.
+    if sys.platform == "darwin":
+        env["MACOSX_DEPLOYMENT_TARGET"] = "10.12" if platform.machine() == "x86_64" else "11.0"
     try:
         run([sys.executable, ROOT / "tools/bindings/build_generator.py", "--jaic", jaic, "--out", generator, "--release"],
             env=env)
