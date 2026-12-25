@@ -64,6 +64,7 @@ Undo_Stack :: struct {
 free_command :: (command: *Command) {
     Basic.free(command.label.data);
     Basic.free(command.text.data);
+
     // The removed component's arrays are the command's own, unless its layout has changed since.
     if command.kind == .REMOVE_COMPONENT && command.layout && command.before.count {
         info := *component_registry[command.component];
@@ -159,6 +160,7 @@ end_group :: (ed: *Editor) {
 // Takes back the last edit (and the rest of its group). Returns false when there is nothing to undo.
 undo :: (ed: *Editor) -> bool {
     stack := *ed.undo;
+
     if !can_undo(ed) return false;
 
     floor := undo_floor(ed);
@@ -360,6 +362,7 @@ set_subtree_present :: (ed: *Editor, command: *Command, present: bool) {
 
         preview := timeline_suspend_preview(ed);
         text := serialize_entity(world, *game.assets, command.entity);
+
         timeline_resume_preview(ed, preview);
 
         Basic.free(command.text.data);

@@ -464,6 +464,7 @@ save_selection_as_prefab :: (ed: *Editor, path: string) -> bool {
 
     preview := timeline_suspend_preview(ed);
     prefab := save_prefab(ed.game, e, path);
+
     timeline_resume_preview(ed, preview);
 
     if !is_valid(prefab) {
@@ -520,6 +521,7 @@ fill_edit_menu :: (data: *void, items: *[..] Menu_Entry) {
     undo_text := ifx can_undo(ed) then tprint("Undo %", undo_label(ed)) else "Undo";
 
     redo_label := "Redo";
+
     if ed.undo.undone.count redo_label = tprint("Redo %", ed.undo.undone[ed.undo.undone.count - 1].label);
 
     array_add(items, .{ label = undo_text, icon = .UNDO, shortcut = "Ctrl+Z", enabled = can_undo(ed), on_select = handler(ed, (ed: *Editor) {

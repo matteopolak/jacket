@@ -28,6 +28,7 @@ app_main :: () {
 
     // Draw until the system takes the window away, so a screenshot finds the frame on screen.
     drew := false;
+
     while App.current_window() {
         Gles.glClearColor(1.0, 0.0, 0.0, 1.0);
         Gles.glClear(Gles.GL_COLOR_BUFFER_BIT);

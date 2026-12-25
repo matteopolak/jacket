@@ -165,10 +165,6 @@ apply_setting :: (config: *Format_Config, assignment: string) -> Format_Error {
     key := trim(slice(assignment, 0, split));
     value := trim(slice(assignment, split + 1, assignment.count - split - 1));
 
-    known := false;
-
-    for FORMAT_KEYS if it == key known = true;
-
     if begins_with(key, "doc.format.") {
         name := slice(key, 11, key.count - 11);
         if !is_doc_format_key(name) return .{ kind = .CONFIG, message = tprint("unknown setting `%`", key) };
@@ -176,7 +172,7 @@ apply_setting :: (config: *Format_Config, assignment: string) -> Format_Error {
         return apply_doc_key(config, name, value, 0);
     }
 
-    if !known return .{ kind = .CONFIG, message = tprint("unknown setting `%`", key) };
+    if !is_format_key(key) return .{ kind = .CONFIG, message = tprint("unknown setting `%`", key) };
 
     return apply_setting_text(config, key, value, 0);
 }
@@ -224,10 +220,12 @@ Format_File_Reader :: #type (path: string) -> text: string, ok: bool;
 
 // The settings for files in `directory`: the `[format]` and `[doc.format]` of the nearest jacket.toml
 // in it or one of its parents (up to and including `stop`; "" goes to the top), with `read`
-// supplying file contents. A key that file does not set comes from the next file above it, and
-// so on; `ignore` names paths and stays with the file that wrote it. With no such file the
-// result is the defaults. `file` is the nearest `jacket.toml`, or "" for the defaults, and
-// `config.root` is its directory. When a file cannot be parsed the error is `.CONFIG`.
+// supplying file contents. A key that file does not set comes from the `[workspace.format]` of the
+// workspace it is a member of, then from the next file above it, and so on. The `ignore` of a file
+// above names paths and stays with that file; the one of a workspace applies to each member, relative
+// to the member. With no such file the result is the defaults. `file` is the nearest `jacket.toml`, or
+// "" for the defaults, and `config.root` is its directory. When a file cannot be parsed or holds a
+// wrong setting, the error is `.CONFIG` and `file` is the one that holds it.
 //
 // ```jai
 // reader :: (path: string) -> string, bool {
@@ -267,17 +265,11 @@ find_config :: (directory: string, read: Format_File_Reader, stop := "") -> conf
     config, error := parse_config(texts[0]);
     config.root = copy_string(directories[0]);
 
-    if error.kind != .NONE || texts.count == 1 return config, nearest, error;
+    if error.kind != .NONE || (texts.count == 1 && !contains(texts[0], "workspace")) return config, nearest, error;
 
-    // The files above give the keys this one leaves out: their settings are laid down first,
-    // outermost first, then this file's own on top.
-    merged := inherited_settings(texts);
-    if !merged.count return config, nearest, error;
+    inherited, index, inherited_error := inherited_config(directories, texts, read);
 
-    inherited: Format_Config;
-    inherited_error := parse_config_into(merged, *inherited);
-
-    if inherited_error.kind != .NONE return config, nearest, inherited_error;
+    if inherited_error.kind != .NONE return config, tprint("%/%", ifx directories[index] == "/" then "" else directories[index], JACKET_CONFIG_FILE_NAME), inherited_error;
 
     inherited.root = config.root;
 

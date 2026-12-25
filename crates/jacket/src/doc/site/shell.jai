@@ -9,7 +9,6 @@ Page :: struct($C: Type) {
 
 EARLY :: "window.fold=function(){if(++fold.n>6)return;var f=document.currentScript.parentElement;if(f.scrollHeight<=(+f.getAttribute('data-fold')||440))f.classList.add('open')};fold.n=0;(function(){var d=document.documentElement;d.classList.add('js');if(/Mac|iP(hone|ad|od)/.test(navigator.platform))d.classList.add('mac');try{var t=localStorage.getItem('jacket-docs-theme');if(t==='light'||t==='dark')d.setAttribute('data-theme',t)}catch(e){}})()";
 
-
 // What the sidebar keeps across pages (open groups, scroll): every page with the site-wide
 // sidebar shares one key whatever its label says; an item sidebar is kept per module.
 NavKey :: (view: *Page_View) -> string {
@@ -128,21 +127,27 @@ CategoryStyle :: (out: *Out, site: *Site_View) {
     light, dark: String_Builder;
     light.allocator = temp;
     dark.allocator = temp;
+
     for c: site.categories {
         if !c.styled continue;
         print_to_builder(*light, ".%{--c:%}", c.class, c.color);
         if c.dark_override print_to_builder(*dark, ".%{--c:%}", c.class, c.color_dark);
     }
+
     l := builder_to_string(*light,, temp);
     if l.count == 0 return;
+
     d := builder_to_string(*dark,, temp);
     if d.count {
         explicit := replace(d, ".cat-", ":root[data-theme=\"dark\"] .cat-");
+
         defer free(explicit);
         system := replace(d, ".cat-", ":root[data-theme=\"system\"] .cat-");
+
         defer free(system);
         d = tprint("%@media (prefers-color-scheme: dark){%}", explicit, system);
     }
+
     html(out, "{cast(Html) l}{cast(Html) d}");
 }
 
@@ -153,6 +158,7 @@ Render :: (out: *Out, site: *Site_View, view: *Page_View, module: *Module_View =
     content2 := get_pointer(c, Content_Item);
     content3 := get_pointer(c, Content_Guide);
     content4 := get_pointer(c, Content_Playground);
+
     if content0 {
         page := Page(Content_Index).{ site, view, content0, module, nav_stamps };
         Layout(out, *page);

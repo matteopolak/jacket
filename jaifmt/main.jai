@@ -462,9 +462,9 @@ read_all_stdin :: () -> string, ok: bool {
     return builder_to_string(*builder), true;
 }
 
-// The config for files in `directory`: the nearest jacket.toml's `[format]` in it or a parent,
-// else the defaults. Results are cached per directory, and each jacket.toml is parsed once however
-// many directories use it.
+// The config for files in `directory`: that of the nearest jacket.toml in it or a parent, with what
+// it inherits, else the defaults. Results are cached per directory, and each jacket.toml is parsed
+// once however many directories use it.
 config_for_directory :: (directory: string) -> *Format_Config, ok: bool, error: string {
     for config_cache if it.directory == directory return it.config, it.ok, it.error;
 
@@ -491,7 +491,7 @@ config_for_directory :: (directory: string) -> *Format_Config, ok: bool, error: 
             entry.owner = copy_string(owner);
             entry.config = New(Format_Config);
 
-            config, file, failure_ok := find_config(owner, read_config_file, owner);
+            config, file, failure_ok := find_config(owner, read_config_file);
             ok := failure_ok.kind == .NONE;
             error := error_text(failure_ok);
 

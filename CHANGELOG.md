@@ -589,7 +589,6 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - A playground program that waits for the page, such as with `load_asset`, no longer fails.
 - `jacket doc --check` runs the editor blocks, so one that no longer compiles fails it.
 - `jacket doc` sites fit 320 pixel screens, and short examples keep line numbers beside their lines.
-- `jaifmt --stdin` fails when the formatted source cannot be written.
 - `jacket test` reports a broken declaration that nothing in a doc example calls.
 - `--help`, `--version` and listings no longer panic into `| head`; a full disk fails.
 - `jacket doc --check` checks `program=` blocks in `console-files` too.
@@ -676,6 +675,8 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - `jacket dep remove` no longer reports removing a library entry it left in `jacket.toml`.
 - A recipe whose source folder is outside its archive no longer moves that folder.
 - `jacket test` runs the tests of both libraries when two share a folder name.
+- A nested `jacket.toml` inherits the `[format]` settings of its workspace and the files above it.
+- `jaifmt` never leaves a file half written, and `--stdin` fails when it cannot read or write.
 
 #### Examples
 

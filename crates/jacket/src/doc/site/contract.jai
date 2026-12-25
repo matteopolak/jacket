@@ -180,7 +180,6 @@ Content_Playground :: struct {
 
 Content :: Variant(Content_Index, Content_Module, Content_Item, Content_Guide, Content_Playground);
 
-
 Badge :: struct {
     class: string;
     label: string;

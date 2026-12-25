@@ -41,6 +41,7 @@ RenderOutline :: (out: *Out, entries: [] Outline) {
 OutlineEntry :: (out: *Out, e: *Outline) {
     h0 := get_pointer(e, Outline_Heading);
     list1 := get_pointer(e, Outline_Items);
+
     if h0 {
         html(out, "<li{if h0.sub} class=\"sub\"{end}><a href=\"#{esc(h0.id)}\">{esc(h0.label)}</a></li>\n");
     } else if list1 {
@@ -61,9 +62,12 @@ ItemNav :: (out: *Out, side: *Sidebar_Item, module: *Module_View) {
     assert(module != null);
     links := module.nav[side.nav];
     first := side.start;
+
     if side.end - side.start > 5 first = max(side.start, side.current - 2);
+
     last := side.end;
     if side.end - side.start > 5 last = min(side.end, side.current + 3);
+
     for n: first..last - 1 {
         link := links[n];
         link.current = n == side.current;
@@ -81,6 +85,7 @@ ItemNavList :: (out: *Out, side: *Sidebar_Item, module: *Module_View, nav_stamps
     assert(side.end - side.start <= 5 || nav_stamps.count == module.nav.count);
     first := max(side.start, side.current - 2);
     last := min(side.end, side.current + 3);
+
     // `--before`/`--after` reserve the rows the script fills in, so the list keeps its height.
     html(out, "<ul class=\"nav-list mono\"{if side.end - side.start > 5} data-source=\"{esc(ItemNavPath(module, side.nav))}?v={esc(nav_stamps[side.nav])}\" data-start=\"{side.start}\" data-end=\"{side.end}\" data-first=\"{first}\" style=\"--before:{first - side.start};--after:{side.end - last}\"{end}>\n{ItemNav(side, module)}</ul>");
 }
@@ -89,12 +94,16 @@ ItemNavList :: (out: *Out, side: *Sidebar_Item, module: *Module_View, nav_stamps
 // Returned stamps own their storage and outlive the temporary render buffer.
 WriteItemNav :: (out: *Out, module: *Module_View, writer: *Site_Writer) -> [] string {
     stamps := NewArray(module.nav.count, string);
+
     for links, group: module.nav {
         for link: links NavLink(out, *link);
+
         data := as_string(out);
+
         stamps[group] = copy_string(content_stamp(data));
         write_file(writer, ItemNavPath(module, group), data);
         reset(out);
     }
+
     return stamps;
 }

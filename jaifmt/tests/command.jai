@@ -32,6 +32,7 @@ main :: () {
     formats_a_file_once(tprint("%/once", root));
     resolves_dots_before_settings(tprint("%/dots", root));
     reports_unreadable_input(tprint("%/input", root));
+    inherits_settings(tprint("%/inherit", root));
     print("ok\n");
 }
 
@@ -127,6 +128,58 @@ reports_unreadable_input :: (directory: string) {
 
     assert(status == 2 && !output.count, "exits with % and prints \"%\"", status, output);
     assert(begins_with(errors, "error: could not read standard input"), errors);
+}
+
+// A key the nearest jacket.toml leaves out comes from the files above it, for a file and for `--stdin` in its folder.
+inherits_settings :: (directory: string) {
+    indented :: (width: int) -> string {
+        builder: String_Builder;
+
+        append(*builder, "f :: () {\n");
+        for 1..width append(*builder, " ");
+
+        append(*builder, "x := 1;\n}\n");
+
+        return builder_to_string(*builder,, temp);
+    }
+
+    check :: (directory: string, folder: string, width: int) {
+        put(directory, tprint("%/a.jai", folder), MESSY);
+        expect(directory, tprint("cd % && \"$JAIFMT\" --stdin < a.jai", folder), 0, indented(width));
+        expect(directory, tprint("\"$JAIFMT\" %/a.jai", folder), 0);
+        expect_file(directory, tprint("%/a.jai", folder), indented(width));
+    }
+
+    put(directory, "jacket.toml", "[format]\nindent-width = 3\n");
+    put(directory, "nested/jacket.toml", "[format]\nmax-width = 90\n");
+    check(directory, "nested/src", 3);
+
+    // A workspace's shared settings are nearer to a member than those of the files above it.
+    put(directory, "space/jacket.toml", "[workspace]\nmembers = [\"libs/*\"]\n[workspace.format]\nindent-width = 2\n");
+    put(directory, "space/libs/plain/jacket.toml", "[package]\nname = \"Plain\"\n");
+    put(directory, "space/libs/own/jacket.toml", "[format]\nindent-width = 5\n");
+    put(directory, "space/other/jacket.toml", "[package]\nname = \"Other\"\n");
+    check(directory, "space", 2);
+    check(directory, "space/libs/plain", 2);
+    check(directory, "space/libs/own", 5);
+    check(directory, "space/other", 3);
+
+    // An ignore list is the member's own, or the shared one read from the member's folder.
+    put(directory, "space/jacket.toml", "[workspace]\nmembers = [\"libs/*\"]\n[workspace.format]\nignore = [\"gen\"]\n");
+    put(directory, "space/libs/own/jacket.toml", "[format]\nignore = [\"own\"]\n");
+
+    for string.["plain/gen", "plain/own", "own/gen", "own/own"] put(directory, tprint("space/libs/%/b.jai", it), MESSY);
+
+    expect(directory, "\"$JAIFMT\" --check space/libs/*/*/b.jai", 1, "space/libs/own/gen/b.jai:1\nspace/libs/plain/own/b.jai:1\n");
+
+    // A wrong value is reported where it was written.
+    put(directory, "nested/deep/jacket.toml", "");
+    put(directory, "nested/jacket.toml", "\n[format]\nindent-width = 99\n");
+    put(directory, "nested/deep/a.jai", MESSY);
+
+    status, _, errors := run(directory, "\"$JAIFMT\" nested/deep/a.jai");
+
+    assert(status == 2 && begins_with(errors, "error: in `nested/jacket.toml`, line 3: indent-width must be"), errors);
 }
 
 //= stdout

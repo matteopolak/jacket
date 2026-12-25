@@ -354,6 +354,7 @@ inspector_body :: (ed: *Editor) {
         ];
 
         empty_state("Nothing selected", actions, .{ icon = .SELECT });
+
         return;
     }
 

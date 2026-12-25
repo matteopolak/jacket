@@ -347,68 +347,152 @@ edit_distance :: (a: string, b: string) -> int {
     return previous[b.count];
 }
 
-// The `[format]` and `[doc.format]` of `texts` (a file, then the files above it, nearest first) as one
-// jacket.toml: a key set by a nearer file replaces the same key of a farther one. `ignore` of a file
-// above is dropped, as its globs are relative to its own folder. Empty when none of them sets anything.
 #scope_module
 
-inherited_settings :: (texts: [] string) -> string {
-    keys: [..] string;
-    values: [..] string;
-    tables: [..] string;
+// The settings that apply in `directories[0]`: those of the jacket.toml there, then the shared ones of its workspace, then
+// those of the files above it, nearest first; the first to set a key wins. `texts` are the files of `directories`, the
+// nearest first, and the nearest is known to be valid. On an error `file` is the index of the file that holds it.
+inherited_config :: (directories: [] string, texts: [] string, read: Format_File_Reader) -> config: Format_Config, file: int, Format_Error {
+    documents := NewArray(texts.count, Toml.Toml_Document);
 
-    index := texts.count;
+    defer {
+        for *documents Toml.free_toml(it);
+        array_free(documents);
+    }
 
-    while index > 0 {
-        index -= 1;
+    // A file above that is not TOML gives nothing; the tools that run in its own folder report it.
+    for texts {
+        document, error := Toml.parse_toml(it);
 
-        document, error := Toml.parse_toml(texts[index]);
+        if error.kind == .NONE documents[it_index] = document;
+    }
 
-        defer Toml.free_toml(*document);
+    settings: [..] Inherited_Setting;
 
-        if error.kind != .NONE continue;
+    defer array_free(settings);
 
-        for table: string.["format", "doc.format"] {
-            node := ifx table == "format" then Toml.get(document.root, "format") else Toml.get(Toml.get(document.root, "doc"), "format");
-            if !node || node.kind != .TABLE continue;
+    collect_settings(*settings, documents, texts, 0, .["format"], .["doc", "format"]);
+    workspace := workspace_index(directories, documents, read);
 
-            for member: node.members {
-                if member.key == "ignore" && index > 0 continue;
+    if workspace >= 0 collect_settings(*settings, documents, texts, workspace, .["workspace", "format"], .["workspace", "doc", "format"]);
 
-                key := tprint("%.%", table, member.key);
-                raw := copy_string(slice(document.source, member.value.span.start, member.value.span.end - member.value.span.start));
-                found := -1;
+    for 1..texts.count - 1 collect_settings(*settings, documents, texts, it, .["format"], .["doc", "format"], paths = false);
 
-                for keys if it == key found = it_index;
+    config: Format_Config;
 
-                if found >= 0 {
-                    values[found] = raw;
-                    continue;
-                }
+    for settings {
+        failure: Format_Error;
 
-                array_add(*keys, copy_string(key));
-                array_add(*values, raw);
-                array_add(*tables, table);
-            }
+        if it.doc {
+            if !is_doc_format_key(it.key) return config, it.file, .{ kind = .CONFIG, message = unknown_setting_message(tprint("doc.format.%", it.key)), line = it.line };
+
+            failure = apply_doc_key(*config, it.key, it.value, it.line);
+        } else {
+            if !is_format_key(it.key) return config, it.file, .{ kind = .CONFIG, message = unknown_setting_message(tprint("format.%", it.key)), line = it.line };
+
+            failure = apply_setting_text(*config, it.key, it.value, it.line);
+        }
+
+        if failure.kind != .NONE return config, it.file, failure;
+    }
+
+    return config, 0, .{};
+}
+
+is_format_key :: (key: string) -> bool {
+    for FORMAT_KEYS if it == key return true;
+    return false;
+}
+
+#scope_file
+
+// A key of `[format]`, or of `[doc.format]` when `doc` is set, and the file and line it was written in.
+Inherited_Setting :: struct {
+    doc: bool;
+    key: string;
+    value: string; // as written; in temporary storage
+    file: int;
+    line: int;
+}
+
+// Adds the keys of the tables `format` and `doc_format` of file `file` that no earlier file set. `ignore` holds globs
+// relative to the folder of its own file, so it is left out unless `paths`.
+collect_settings :: (settings: *[..] Inherited_Setting, documents: [] Toml.Toml_Document, texts: [] string, file: int, format: [] string, doc_format: [] string, paths := true) {
+    for table: ([] string).[format, doc_format] {
+        node, _ := Toml.get(documents[file].root, table);
+
+        if !node || node.kind != .TABLE continue;
+
+        doc := it_index == 1;
+
+        for member: node.members {
+            if member.key == "ignore" && !paths continue;
+
+            set := false;
+
+            for settings.* if it.doc == doc && it.key == member.key set = true;
+
+            if set continue;
+
+            span := member.value.span;
+            setting := array_add(settings);
+
+            setting.doc = doc;
+            setting.key = copy_string(member.key,, temp);
+            // A table written as a header has no text of its own; as an empty one it is refused with the setting's message.
+            setting.value = ifx member.value.kind == .TABLE then "{}" else copy_string(slice(texts[file], span.start, span.end - span.start),, temp);
+            setting.file = file;
+            setting.line = config_line(texts[file], member.key_span.start);
+        }
+    }
+}
+
+// Which of `directories` is the root of the workspace that `directories[0]` belongs to, or -1: itself when it lists
+// members, else the nearest one above that lists it. The rules are those of `jacket`.
+workspace_index :: (directories: [] string, documents: [] Toml.Toml_Document, read: Format_File_Reader) -> int {
+    for document, level: documents {
+        list, _ := Toml.get(document.root, .["workspace", "members"]);
+
+        if !list || list.kind != .ARRAY || !list.items.count continue;
+        if level == 0 return 0;
+
+        above := ifx directories[level] == "/" then 1 else directories[level].count + 1;
+        folder := slice(directories[0], above, directories[0].count - above);
+
+        for pattern: list.items {
+            if pattern.kind != .STRING || !names_folder(pattern.text, folder) continue;
+
+            // A `*` also matches the dependencies cloned beside the members.
+            if contains(pattern.text, "*") && is_checkout(directories[0], read) continue;
+
+            return level;
         }
     }
 
-    builder: String_Builder;
+    return -1;
+}
 
-    for table: string.["format", "doc.format"] {
-        wrote := false;
+// Whether the member pattern `pattern` is the relative path `folder`; `*` stays within one part of a path.
+names_folder :: (pattern: string, folder: string) -> bool {
+    parts := split(folder, "/",, temp);
+    matched := 0;
 
-        for keys {
-            if tables[it_index] != table continue;
+    for split(trim_right(pattern, "/"), "/",, temp) {
+        if it == "." continue;
+        if matched >= parts.count || !match_glob(it, parts[matched]) return false;
 
-            if !wrote {
-                print_to_builder(*builder, "[%]\n", table);
-                wrote = true;
-            }
-
-            print_to_builder(*builder, "% = %\n", slice(it, table.count + 1, it.count - table.count - 1), values[it_index]);
-        }
+        matched += 1;
     }
 
-    return builder_to_string(*builder);
+    return matched == parts.count;
+}
+
+// Whether `directory` is a git checkout of its own: a submodule has a `.git` file, a clone a `.git` folder.
+is_checkout :: (directory: string, read: Format_File_Reader) -> bool {
+    _, submodule := read(tprint("%/.git", directory));
+    if submodule return true;
+
+    _, clone := read(tprint("%/.git/HEAD", directory));
+
+    return clone;
 }

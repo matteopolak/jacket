@@ -573,6 +573,7 @@ save_reload_state :: (ed: *Editor, path: string) -> bool {
     state: Reload_State;
 
     preview := timeline_suspend_preview(ed);
+
     state.scene = scene_to_string(*game.world, *game.assets);
     timeline_resume_preview(ed, preview);
 

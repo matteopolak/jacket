@@ -29,6 +29,7 @@ app_main :: () {
 
     while true {
         pool := push_autorelease_pool();
+
         defer pop_autorelease_pool(pool);
 
         drawable := CAMetalLayer.nextDrawable(layer);

@@ -22,7 +22,8 @@ For each file, `jaifmt`:
 1. Finds the nearest `jacket.toml` (read once per directory).
 2. Validates the complete file with [`Extensions/Toml`](../extensions/toml.md).
 3. Reads the `[format]` and `[doc.format]` schemas.
-4. Drops the file if an `ignore` pattern matches it.
+4. Takes the keys that file leaves out from the workspace it is in and the files above it.
+5. Drops the file if an `ignore` pattern matches it.
 
 `--no-config` skips the file, and `-h` lists every flag. `--set KEY=VALUE` overrides one key.
 
@@ -69,7 +70,7 @@ A list is left as written when `jaifmt` can't read one of its return lists: code
 
 ## Settings
 
-Settings are the `[format]` and `[doc.format]` tables of the nearest `jacket.toml`, with the keys it leaves out taken from the files above it ([jacket](jacket.md#jackettoml)). `--config` overrides it.
+Settings are the `[format]` and `[doc.format]` tables of the nearest `jacket.toml`, with the keys it leaves out taken from its [workspace](dependencies.md#workspaces)'s `[workspace.format]` and then from the files above it ([jacket](jacket.md#jackettoml)). `--config` overrides it.
 
 ```toml
 [format]

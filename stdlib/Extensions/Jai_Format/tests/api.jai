@@ -121,6 +121,33 @@ main :: () {
 
     assert(failure_alone.kind == .NONE && alone.indent_width == 8 && alone.max_width != 90);
 
+    // A member of a workspace takes `[workspace.format]` before the files above, and the root takes its own.
+    member, _, failure_member := find_config("/space/libs/a/src", memory_files);
+
+    assert(failure_member.kind == .NONE && member.root == "/space/libs/a" && member.indent_width == 2 && member.max_width == 70);
+    assert(member.doc_format.count == 1 && member.doc_format[0].value == "50");
+    assert(member.ignore.count == 1 && member.ignore[0] == "shared", "the shared list applies to every member");
+
+    root, _, failure_root := find_config("/space", memory_files);
+
+    assert(failure_root.kind == .NONE && root.indent_width == 6 && root.max_width == 70);
+
+    // A folder the member list does not name, or a checkout of its own that a `*` matches, is no member.
+    for string.["/space/tool", "/space/libs/deep/er", "/space/libs/cloned"] {
+        stranger, _, failure_stranger := find_config(it, memory_files);
+
+        assert(failure_stranger.kind == .NONE && stranger.indent_width == 6 && stranger.max_width == 100, it);
+    }
+
+    named, _, failure_named := find_config("/space/app", memory_files);
+
+    assert(failure_named.kind == .NONE && named.max_width == 70);
+
+    // A wrong setting is reported in the file that holds it.
+    _, wrong_file, failure_wrong := find_config("/wrong/sub", memory_files);
+
+    assert(failure_wrong.kind == .CONFIG && wrong_file == "/wrong/jacket.toml" && failure_wrong.line == 3, "% %", wrong_file, error_text(failure_wrong));
+
     // Each way to fail has its kind and, where the input has one, its position.
     _, unclosed := format_source("a := 1;\nf :: () {");
 
@@ -145,6 +172,16 @@ main :: () {
 memory_files :: (path: string) -> string, bool {
     if path == "/proj/jacket.toml" return "[format]\nindent-width = 3\nmax-width = 90\nignore = [\"gen/**\"]\n", true;
     if path == "/proj/sub/jacket.toml" return "[project]\nentry = [\"a.jai\"]\n[format]\nindent-width = 8\n", true;
+    if path == "/space/jacket.toml" return "[format]\nindent-width = 6\nignore = [\"own\"]\n[workspace]\nmembers = [\"libs/*\", \"./app/\"]\n[workspace.format]\nindent-width = 2\nmax-width = 70\nignore = [\"shared\"]\n[workspace.doc.format]\nmax-width = 50\n", true;
+    if path == "/space/libs/a/jacket.toml" return "", true;
+    if path == "/space/tool/jacket.toml" return "", true;
+    if path == "/space/libs/deep/er/jacket.toml" return "", true;
+    if path == "/space/libs/cloned/jacket.toml" return "", true;
+    if path == "/space/libs/cloned/.git" return "gitdir: ../../.git/modules/cloned\n", true;
+    if path == "/space/app/jacket.toml" return "", true;
+    if path == "/space/app/.git/HEAD" return "ref: refs/heads/main\n", true;
+    if path == "/wrong/jacket.toml" return "\n[format]\nindent-width = 99\n", true;
+    if path == "/wrong/sub/jacket.toml" return "", true;
     if path == "/bad/jacket.toml" return "[format]\nindent-width = x\n", true;
 
     return "", false;

@@ -98,6 +98,7 @@ editor_load_preferences :: (ed: *Editor) -> string {
 
     // The theme is kept as the id the library lists, so the preferences own no text; an id it does not know is dropped.
     saved := prefs.theme;
+
     prefs.theme = "";
 
     for bundled_themes() if it.id == saved prefs.theme = it.id;

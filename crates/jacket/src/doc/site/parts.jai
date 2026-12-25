@@ -4,6 +4,7 @@ esc :: (s: string) -> Html {
     b: String_Builder;
     b.allocator = temp;
     start := 0;
+
     for c, i: s {
         replacement := "";
         if c == #char "&" replacement = "&amp;";
@@ -11,12 +12,16 @@ esc :: (s: string) -> Html {
         else if c == #char ">" replacement = "&gt;";
         else if c == #char "\"" replacement = "&quot;";
         if replacement.count == 0 continue;
+
         append(*b, slice(s, start, i - start));
         append(*b, replacement);
         start = i + 1;
     }
+
     if start == 0 return cast(Html) s;
+
     append(*b, advance(s, start));
+
     return cast(Html) builder_to_string(*b,, temp);
 } @TempAllocates
 
@@ -116,6 +121,7 @@ Segments :: (out: *Out, segments: [] Doc_Segment) {
         c2 := get_pointer(s, DocSegment_Code);
         g4 := get_pointer(s, DocSegment_Group);
         d3 := get_pointer(s, DocSegment_Compare);
+
         if h0 append_html(out, cast(Html) h0.prose_html);
         else if e1 ExampleBlock(out, *e1.example);
         else if c2 && c2.console Console(out, c2);

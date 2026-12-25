@@ -106,6 +106,7 @@ timeline_add_key :: (ed: *Editor, track: s64, time: float, value: float) -> s64 
     if track < 0 || track >= timeline.clip.tracks.count return -1;
 
     index := add_key(*timeline.clip.tracks[track].curve, max(time, 0), value);
+
     timeline.dirty = true;
 
     update_clip_duration(*timeline.clip);
@@ -196,9 +197,11 @@ timeline_suspend_preview :: (ed: *Editor) -> [] Previewed_Component {
     for track: timeline.clip.tracks {
         component := resolve_property(track.target).component;
         pointer := component_pointer(world, timeline.entity, component);
+
         if !pointer continue;
 
         bytes := NewArray(component_registry[component].size, u8,, temp);
+
         memcpy(bytes.data, pointer, bytes.count);
         array_add(*previewed, .{ component, bytes });
     }
@@ -266,6 +269,7 @@ timeline_set_entity :: (ed: *Editor, e: Entity) {
 
     pool := asset_pool(*ed.game.assets, Property_Clip);
     animator: *Property_Animator;
+
     if alive(*ed.game.world, e) animator = get(*ed.game.world, e, Property_Animator);
 
     clip: *Property_Clip;
@@ -356,6 +360,7 @@ timeline_commit :: (ed: *Editor, path := "") -> bool {
     }
 
     clip: Property_Clip;
+
     defer release_asset(*clip);
     copy_tracks(*timeline.clip, *clip);
     clip.looping = timeline.looping;
@@ -376,6 +381,7 @@ timeline_commit :: (ed: *Editor, path := "") -> bool {
     handle := find(asset_pool(assets, Property_Clip), target);
 
     saved := copy_string(target);
+
     free(timeline.path);
     timeline.path = saved;
     timeline.dirty = false;
@@ -392,6 +398,7 @@ timeline_commit :: (ed: *Editor, path := "") -> bool {
 
     fields := struct_fields(info.info,, temp);
     where := component_target(timeline.entity, info.id);
+
     set_field_bytes(ed, where, find_field(fields, "clip").*, bytes_of(*handle));
 
     browser_refresh(ed);

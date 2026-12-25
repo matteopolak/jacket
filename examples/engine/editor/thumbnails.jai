@@ -177,6 +177,7 @@ copy_texture :: (from: *Assets, into: *Assets, handle: Texture_Handle) -> Textur
 
     copy := texture.*;
     pixels: [..] u8;
+
     array_copy(*pixels, texture.pixels);
     copy.pixels = pixels;
 

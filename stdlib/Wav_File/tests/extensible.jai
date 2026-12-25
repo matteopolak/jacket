@@ -28,6 +28,7 @@ main :: () {
     large := extensible(1);
     large[37] = 0x80;
     _, _, large_ok := get_wav_header(large);
+
     assert(large_ok);
     print("ok\n");
 }

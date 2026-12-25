@@ -55,6 +55,7 @@ assign_asset :: (ed: *Editor, entry: Asset_Entry) -> bool {
             if member.type != cast(*Type_Info) entry.type.handle || is_hidden_member(*member) continue;
 
             preferred := member_has_note(*member, "assign");
+
             matches += 1;
             if preferred noted += 1;
 
@@ -540,6 +541,7 @@ grid_row :: (ed: *Editor, item: *Each_Item) {
         ];
 
         empty_state("Nothing here yet", actions, .{ icon = .FOLDER });
+
         return;
     }
 

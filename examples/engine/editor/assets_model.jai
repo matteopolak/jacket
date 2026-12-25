@@ -88,6 +88,7 @@ type_filter_names :: () -> [] string {
     array_add(*names, "All types");
     array_add(*names, "Scenes");
     for asset_types() array_add(*names, it.label);
+
     array_add(*names, "Scripts");
     array_add(*names, "Other");
 
@@ -1425,6 +1426,7 @@ browser_confirm :: (ed: *Editor) -> bool {
             return true;
         case .CLOSE_EDITOR;
             if ed.ui close(ed.ui, MAIN_WINDOW);
+
             return true;
         case .NONE; return false;
     }

@@ -20,6 +20,7 @@ update :: (hero: *Hero_2D, entity: Entity, game: *Game, dt: float) {
 
     velocity := linear_velocity_2d(game, entity);
     run := axis(input, .A, .D) + axis(input, .LEFT, .RIGHT) + input.pad.left_stick.x;
+
     velocity.x = clamp(run, -1, 1) * hero.run_speed;
 
     if hero.grounded && (key_pressed(input, .SPACE) || key_pressed(input, .PAD_A)) velocity.y = hero.jump_speed;
