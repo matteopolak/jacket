@@ -190,13 +190,13 @@ class CrashReportTests(unittest.TestCase):
 class CloseTests(unittest.TestCase):
     """A program with unsaved changes may ask before it closes; the harness answers as a user would."""
 
-    def run_asked(self, labels):
+    def run_asked(self, labels, sends=True):
         clicks = []
         desktop = FakeDesktop([[5]], [5])
         desktop.client_rect = lambda window: (100, 200, 800, 600)
         desktop.focus = lambda window: None
         desktop.move = lambda x, y: clicks.append((x, y))
-        desktop.button = lambda name, down: clicks.append((name, down))
+        desktop.button = lambda name, down: clicks.append((name, down)) or sends
         run = fake_run(desktop, 5)
         run.app = apps.App("fake", "x.jai", widgets=True)
         buttons = [{"id": label, "kind": "BUTTON", "label": label, "rect": [0, 0, 80, 20], "point": [40, 10 + 30 * i],
@@ -211,6 +211,10 @@ class CloseTests(unittest.TestCase):
         answered, clicks = self.run_asked(["Save all", "Discard changes", "Cancel"])
         self.assertTrue(answered)
         self.assertEqual(clicks, [(140, 240), ("left", True), ("left", False)])
+
+    def test_a_press_the_driver_keeps_back_does_not_count_as_an_answer(self):
+        answered, _ = self.run_asked(["Discard changes"], sends=False)
+        self.assertFalse(answered)
 
     def test_a_program_that_asks_nothing_is_not_clicked(self):
         self.assertEqual(self.run_asked(["Save all", "Open File"]), (False, []))

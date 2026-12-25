@@ -160,6 +160,18 @@ class MacDesktop(Desktop):
                 return pid == self.target
         return False
 
+    def pointer_report(self):
+        """Where the pointer is, the screen's size and the windows under it, front to back: why a press was kept back."""
+        x, y = self.position
+        width, height = self.screen_size()
+        under = [f"pid {pid:.0f} layer {layer:.0f} at {left:.0f},{top:.0f} {w:.0f}x{h:.0f}"
+                 for _, pid, layer, (left, top, w, h) in self.on_screen()
+                 if left <= x < left + w and top <= y < top + h]
+        own = [f"{left:.0f},{top:.0f} {w:.0f}x{h:.0f}"
+               for _, pid, _, (left, top, w, h) in self.on_screen() if pid == self.target]
+        return (f"pointer {x:.0f},{y:.0f} on a screen {width}x{height}; the program (pid {self.target}) has windows at "
+                f"{own or 'none'}; under the pointer: {under or 'nothing'}")
+
     def target_in_front(self):
         """Whether the keyboard goes to the program under test: the frontmost window or dialog is its own."""
         return next((pid for _, pid, layer, _ in self.on_screen() if layer in PROGRAM_LAYERS), None) == self.target
@@ -277,7 +289,9 @@ class MacDesktop(Desktop):
 
     def button(self, name, down):
         if not self.let_through(name, down, down and self.over_target()):
-            return
+            if down:
+                print(f"macos: {self.pointer_report()}")
+            return False
         kind = MOUSE[name][0 if down else 1]
         event = cg.CGEventCreateMouseEvent(None, kind, CGPoint(*self.position), MOUSE[name][3])
         # AppKit reads how many clicks this is from the event; it does not count posted events itself.

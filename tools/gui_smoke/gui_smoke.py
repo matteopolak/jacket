@@ -406,9 +406,11 @@ class Run:
             perform(desktop, self.window, widgets.random_plan_step(action))
 
     def tap(self, button):
-        self.desktop.button(button, True)
+        """Click `button` where the pointer is. False when the driver kept the press back."""
+        sent = self.desktop.button(button, True) is not False
         time.sleep(0.02)
         self.desktop.button(button, False)
+        return sent
 
     def empty_point(self):
         """A place in the main window, as fractions, that no widget covers."""
@@ -529,7 +531,9 @@ class Run:
             self.note("the program asks about unsaved changes: discarding them")
             self.desktop.move(*self.screen_point(button))
             time.sleep(0.03)
-            self.tap("left")
+            if not self.tap("left"):
+                # The press did not go out, so the question is still unanswered.
+                return False
         except (OSError, UnicodeDecodeError, ValueError, widgets.ReportError):
             # The program is writing the report, or its window went as it exited.
             return False

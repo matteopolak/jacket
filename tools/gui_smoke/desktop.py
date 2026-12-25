@@ -63,7 +63,8 @@ class Desktop:
         raise NotImplementedError
 
     def button(self, name, down):
-        """Press (`down`) or release the `left`, `right` or `middle` button at the pointer."""
+        """Press (`down`) or release the `left`, `right` or `middle` button at the pointer. False when the driver
+        keeps it back, because the program under test would not receive it."""
         raise NotImplementedError
 
     def drag(self, start, end):
