@@ -942,7 +942,10 @@ warn_unsent_asset :: (handle: *Type_Info_Struct, why: string) {
 entity_to_wire :: (user: *void, entity: Entity) -> u32 {
     net := cast(*Net) user;
     networked := get(*net.game.world, entity, Networked);
+
     if !networked return 0;
+    if net.role == .SERVER && !is_net_id_of(net, networked.id, entity) return 0; // it gets its id in the next step
+
     return networked.id;
 }
 

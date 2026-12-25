@@ -333,6 +333,8 @@ Scenes saved with the old `Text_Label` component load as `Text`.
   - Components marked `@Replicated` reach clients without hand-written messages. Their protobuf schema is generated
     from type info.
   - Asset handles travel as the asset's name, as in scenes, so give assets the same names on both ends.
+  - The server gives each `Networked` entity an id for as long as it runs. Copies and entities loaded from a scene get
+    their own.
   - Clients predict their own player and reconcile with the server. They interpolate everyone else.
   - A client that lost its connection joins again with `net_reconnect`, over the same transport or a new one, and gets
     its entities back within the server's grace period. After a server restart it joins as a new client.

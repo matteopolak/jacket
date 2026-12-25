@@ -401,7 +401,17 @@ Owned_Entity :: struct {
     entity: Entity;
 }
 
-// Gives every `Networked` entity without an id one, and files it in the entity table.
+// Whether network id `id` is the one the entity table gave to `e`. Copying an entity copies its component, and one
+// loaded or added by the game may hold any number, so the id in the component alone says nothing.
+is_net_id_of :: (net: *Net, id: u32, e: Entity) -> bool {
+    slot := id_slot(id);
+    if slot >= cast(u32) net.entities.count return false;
+
+    entry := net.entities[slot];
+    return entry.id == id && entry.entity == e;
+}
+
+// Gives every `Networked` entity that has no id of its own one, and files it in the entity table.
 assign_net_ids :: (net: *Net) {
     world := *net.game.world;
 
@@ -409,7 +419,7 @@ assign_net_ids :: (net: *Net) {
         list := entities(view);
 
         for *column(view, Networked) {
-            if it.id != 0 continue;
+            if it.id != 0 && is_net_id_of(net, it.id, list[it_index]) continue;
 
             slot: u32;
 

@@ -630,6 +630,7 @@ Adds an iOS target, C library bindings at any version, a language specification 
 - Engine: bodies wake when what they rest on is removed, and collision end events come once.
 - Engine: clients reconnect to a restarted server, and a lost packet no longer stalls the reliable channel.
 - Engine: a malformed network packet no longer stops a server or client.
+- Engine: copied and loaded `Networked` entities get their own id and reach the clients.
 
 ## [0.47.0] - 2026-12-19
 

@@ -1,4 +1,5 @@
 #import "Basic";
+#import "Sort";
 #import "Extensions/Linear";
 #import "Extensions/Testing";
 #import,dir "../modules/Engine_Math";
@@ -230,4 +231,96 @@ entity_references_are_filled_in_when_the_target_arrives :: (t: *Test) {
     get(*server.world, leader, Transform).position = .{};
     net_rig_run(rig, 60);
     expect(get(*client.game.world, copy, Net_Follow).target == net_remote_entity(client.net, net_id_of(server, leader)));
+} @test
+
+// The x of every replicated entity a client holds, in order and in metres: positions travel in millimetres.
+net_remote_positions :: (client: *Net_Rig_Peer) -> [] float {
+    list: [..] float;
+    list.allocator = temp;
+
+    for client.net.remote if it.id != 0 array_add(*list, round(get(*client.game.world, it.entity, Transform).position.x));
+
+    quick_sort(list, compare_floats);
+
+    return list;
+}
+
+a_copy_of_a_replicated_entity_reaches_the_clients :: (t: *Test) {
+    rig := net_rig(31, .{ latency = 0.02 });
+
+    defer net_rig_free(rig);
+
+    client := net_rig_client(rig);
+    world := *rig.server.game.world;
+
+    original := spawn_with(world, Transform.{ position = Vec3.{ 1, 0, 0 } }, Net_Health.{}, Networked.{});
+
+    net_rig_run(rig, 60);
+    id := get(world, original, Networked).id;
+
+    copy := copy_entity(world, original);
+    get(world, copy, Transform).position.x = 5;
+    net_rig_run(rig, 60);
+
+    assert(get(world, original, Networked).id == id && get(world, copy, Networked).id != id);
+    positions := net_remote_positions(client);
+
+    assert(positions.count == 2 && positions[0] == 1 && positions[1] == 5, "the client has %", positions);
+
+    // The copy outlives the original, and a copy made in the frame the original goes is not mistaken for it.
+    last := copy_entity(world, original);
+    get(world, last, Transform).position.x = 9;
+    despawn(world, original);
+    net_rig_run(rig, 60);
+
+    positions = net_remote_positions(client);
+    assert(positions.count == 2 && positions[0] == 5 && positions[1] == 9, "the client has %", positions);
+} @test
+
+a_loaded_scenes_networked_entities_reach_the_clients :: (t: *Test) {
+    saved := net_rig(32, .{});
+
+    for 1..3 spawn_with(*saved.server.game.world, Transform.{ position = Vec3.{ cast(float) it, 0, 0 } }, Net_Health.{}, Networked.{ owner = 4 });
+
+    net_rig_run(saved, 10);
+
+    text := scene_to_string(*saved.server.game.world, *saved.server.game.assets);
+
+    defer free(text.data);
+    net_rig_free(saved);
+
+    rig := net_rig(33, .{ latency = 0.02 });
+
+    defer net_rig_free(rig);
+
+    client := net_rig_client(rig);
+
+    // An entity of the running server already has the id the first saved one had.
+    spawn_with(*rig.server.game.world, Transform.{ position = Vec3.{ 7, 0, 0 } }, Net_Health.{}, Networked.{});
+    net_rig_run(rig, 60);
+
+    loaded := load_scene(rig.server.game, text);
+
+    assert(loaded.ok && loaded.entities.count == 3);
+
+    for loaded.entities {
+        networked := get(*rig.server.game.world, it, Networked);
+        assert(networked.id == 0 && networked.owner == 4, "saved with id % and owner %", networked.id, networked.owner);
+    }
+
+    net_rig_run(rig, 60);
+
+    positions := net_remote_positions(client);
+
+    assert(positions.count == 4, "the client has %", positions);
+    for float.[1, 2, 3, 7] assert(positions[it_index] == it, "the client has %", positions);
+
+    // Scenes saved with an id, and copies made of a client's entity, hold ids this server never gave out.
+    for id: u32.[0xFFF0_0001, 1 << 20, 0xF_FFFF] {
+        spawn_with(*rig.server.game.world, Transform.{ position = Vec3.{ 20 + cast(float) it_index, 0, 0 } }, Networked.{ id = id });
+    }
+
+    net_rig_run(rig, 60);
+    positions = net_remote_positions(client);
+    assert(positions.count == 7 && positions[6] == 22, "the client has %", positions);
 } @test
